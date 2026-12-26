@@ -172,6 +172,7 @@ def exiger_deplacable(company, demandes, source, destination):
 
 def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, **champs):
     """L'en-tête, puis chaque ligne avec son déplacement et les soldes lus après."""
+    from apps.installations import series_du_depot
     from apps.ventes.utils.references import create_with_reference
 
     from .models import GesteStock, LigneGeste
@@ -184,11 +185,13 @@ def ecrire_geste(*, company, user, type, source, destination, lignes, demandes, 
         produit = produits[ligne['produit']]
         transfert = _deplacer(geste, produit, ligne['quantite'], ligne.get('parti'))
         soldes = soldes_par_lieu(produit)
+        promis = series_du_depot.promesses(company.pk, produit.pk, ligne.get('numeros_serie'))
         LigneGeste.objects.create(
             geste=geste, produit=produit, quantite=ligne['quantite'], transfert=transfert,
             etat=ligne.get('etat') or LigneGeste.Etat.BON, note=ligne.get('note') or '',
-            numeros_serie=ligne.get('numeros_serie') or [], reste_source=soldes.get(source.pk, 0),
+            numeros_serie=ligne.get('numeros_serie') or [], promis_avant=promis, reste_source=soldes.get(source.pk, 0),
             reste_destination=soldes.get(destination.pk, 0), en_tout=produit.quantite_stock)
+    series_du_depot.noter_le_geste(geste, lignes)
     return geste
 
 

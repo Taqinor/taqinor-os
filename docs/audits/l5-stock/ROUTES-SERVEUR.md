@@ -26,7 +26,7 @@ Préfixe : `/api/django/stock/`.
 | Inventaire, TelComptage | `GET lieux/`, `PATCH lieux/<id>/` ; `/api/django/installations/sessions-comptage/`, `…/comptage-lignes/<id>/`, `…/appliquer/` | `lieux_stock.json`, `comptage_par_lieu.json` | ASTK279, 280, 281 | lot 1 |
 | Achats | `POST bons-commande-fournisseur/<id>/whatsapp/` avec `marquer: false`, puis `…/confirmer-envoi/` | `envoi_fournisseur.json` | ASTK285 | lot 1 |
 | Reception, TelReception | `POST receptions-fournisseur/<id>/confirmer/`, clé neuve `trop_recu` | `envoi_fournisseur.json` | ASTK284 | lot 1 |
-| Numero, TelNumero | frise d'un numéro | à écrire | ASTK294 | lot 2 |
+| Numero, TelNumero | frise d'un numéro | `GET series/frise/?numero=&produit=` | `frise_serie.json` | ASTK294, lot 2 |
 | Demarrage | avancement et annulation d'import | à écrire | ASTK297 | lot 2 |
 | Reception, TelReception, Achats : abîmés, photos, numéro du bon, réclamations | `…/recevoir/` (clés `abimes`, `numero_bon`), `receptions-fournisseur/<id>/photos/`, `abimes-reception/` | `reception_abimes.json` | ASTK291 | lot 2, en construction |
 

@@ -509,3 +509,139 @@ class TestLibererUnSeulArticle(TestCase):
         self._post('liberer', corps)
         r = self._post('reserver', corps, cle='cle-refus')
         self.assertEqual(r.status_code, 200, r.content)
+
+
+class TestLeRegistreSuitLeNumero(TestCase):
+    """Le registre du dépôt dit le même état que la vie du numéro : chargé, posé, rendu."""
+
+    NUMERO = 'HW6K-2611-0410'
+
+    def setUp(self):
+        from apps.roles.models import Role
+        from apps.stock.models import EmplacementStock
+        from apps.stock.services import ensure_emplacements
+        from apps.installations.models import SerieEntrepot
+
+        self.company = make_company('resa-serie', 'Resa Serie')
+        role = Role.objects.create(
+            company=self.company, nom='Magasin serie', permissions=['stock_voir', 'stock_magasin'])
+        self.magasin = User.objects.create_user(
+            username='serie_magasin', password='x', company=self.company, role=role)
+        self.depot = ensure_emplacements(self.company)
+        self.van = EmplacementStock.objects.create(company=self.company, nom='Camionnette Karim', ordre=50)
+        self.onduleur = make_produit(self.company, 'Onduleur série', stock=4)
+        self.chantier = Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-1',
+            client=Client.objects.create(company=self.company, nom='Villa Tazi'))
+        self.autre = SerieEntrepot.objects.create(
+            company=self.company, produit=self.onduleur, numero_serie='HW6K-AUTRE', emplacement=self.depot)
+        self.serie = SerieEntrepot.objects.create(
+            company=self.company, produit=self.onduleur, numero_serie=self.NUMERO, emplacement=self.depot)
+
+    def lire(self):
+        self.serie.refresh_from_db()
+        return self.serie.statut, self.serie.installation_id, self.serie.emplacement_id
+
+    def geste(self, nom, **corps):
+        reponse = auth(self.magasin).post(f'/api/django/stock/gestes/{nom}/', {
+            'installation': self.chantier.pk,
+            'lignes': [{'produit': self.onduleur.pk, 'quantite': 1, 'numeros_serie': [self.NUMERO]}],
+            **corps}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        return reponse.json()
+
+    def charger(self):
+        return self.geste('charger', destination=self.van.pk)
+
+    def poser(self):
+        from apps.installations.models import ComponentSerial, Intervention
+        intervention = Intervention.objects.create(company=self.company, installation=self.chantier)
+        return ComponentSerial.objects.create(
+            company=self.company, intervention=intervention, produit=self.onduleur,
+            numero_serie=self.NUMERO, created_by=self.magasin)
+
+    def test_le_numero_suit_la_pose(self):
+        self.charger()
+        self.assertEqual(self.lire(), ('reserve', self.chantier.pk, self.van.pk))
+        releve = self.poser()
+        self.assertEqual(self.lire(), ('pose', self.chantier.pk, None))
+        lecteur = User.objects.create_user(username='serie_lecteur', password='x', company=self.company)
+        reponse = auth(lecteur).get(
+            '/api/django/installations/series-entrepot/', {'produit': self.onduleur.pk})
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        servi = reponse.json()
+        lignes = servi['results'] if isinstance(servi, dict) else servi
+        self.assertIn(('pose', self.chantier.pk),
+                      [(x['statut'], x['installation']) for x in lignes if x['numero_serie'] == self.NUMERO])
+        releve.delete()
+        self.assertEqual(self.lire(), ('reserve', self.chantier.pk, None))
+        self.autre.refresh_from_db()
+        self.assertEqual(self.autre.statut, 'en_stock')
+
+    def test_rendu_puis_annulation_du_retour(self):
+        self.charger()
+        rendu = self.geste('rendre', source=self.van.pk, destination=self.depot.pk)
+        self.assertEqual(self.lire(), ('en_stock', None, self.depot.pk))
+        reponse = auth(self.magasin).post(f"/api/django/stock/gestes/{rendu['id']}/annuler/", {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        self.assertEqual(self.lire()[2], self.van.pk)
+
+    def test_la_serie_saisie_en_lot_est_posee(self):
+        from apps.installations.services import enregistrer_series_lot
+        resultats = enregistrer_series_lot(
+            self.chantier, [{'produit': self.onduleur.pk, 'numero_serie': self.NUMERO}], user=self.magasin)
+        self.assertEqual(resultats[0]['statut'], 'cree', resultats)
+        self.assertEqual(self.lire(), ('pose', self.chantier.pk, None))
+
+    def responsable(self):
+        return User.objects.create_user(
+            username='serie_resp', password='x', company=self.company, role_legacy='responsable')
+
+    def test_reserver_et_sortir_passent_par_l_ecrivain(self):
+        from unittest import mock
+        from apps.installations import series_du_depot
+        api = auth(self.responsable())
+        url = f'/api/django/installations/series-entrepot/{self.serie.pk}'
+        for geste, corps, attendu in (
+                ('reserver', {'installation': self.chantier.pk}, ('reserve', self.chantier.pk)),
+                ('sortir', {}, ('sorti', self.chantier.pk))):
+            ecrivain = getattr(series_du_depot, geste, None)
+            with mock.patch.object(series_du_depot, geste, wraps=ecrivain, create=True) as appel:
+                reponse = api.post(f'{url}/{geste}/', corps, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content)
+            appel.assert_called_once()
+            self.assertEqual((reponse.json()['statut'], reponse.json()['installation']), attendu)
+            self.assertEqual(self.lire()[:2], attendu)
+
+    def test_annuler_un_chargement_rend_la_promesse(self):
+        promis = Installation.objects.create(
+            company=self.company, reference='CHT-SERIE-2', client=self.chantier.client)
+        self.serie.statut, self.serie.installation = 'reserve', promis
+        self.serie.save()
+        charge = self.charger()
+        reponse = auth(self.magasin).post(f"/api/django/stock/gestes/{charge['id']}/annuler/", {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        self.assertEqual(self.lire(), ('reserve', promis.pk, self.depot.pk))
+
+    def test_annuler_un_chargement_d_un_numero_libre(self):
+        charge = self.charger()
+        reponse = auth(self.magasin).post(f"/api/django/stock/gestes/{charge['id']}/annuler/", {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        self.assertEqual(self.lire(), ('en_stock', None, self.depot.pk))
+
+    def test_l_intervention_annulee_defait_la_pose_puis_relevee_la_refait(self):
+        from apps.installations.annulation_intervention import annuler_intervention_motivee
+        from apps.installations.services import _relever_interventions
+        releve = self.poser()
+        annuler_intervention_motivee(releve.intervention, self.magasin, 'erreur de chantier')
+        self.assertEqual(self.lire(), ('reserve', self.chantier.pk, None))
+        _relever_interventions(self.chantier.interventions.all(), self.magasin, 'test')
+        self.assertEqual(self.lire(), ('pose', self.chantier.pk, None))
+
+    def test_le_numero_corrige_sur_le_releve_n_est_plus_pose(self):
+        releve = self.poser()
+        releve.numero_serie = 'HW6K-AUTRE'
+        releve.save()
+        self.assertEqual(self.lire(), ('reserve', self.chantier.pk, None))
+        self.autre.refresh_from_db()
+        self.assertEqual(self.autre.statut, 'pose')

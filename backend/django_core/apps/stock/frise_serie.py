@@ -1,0 +1,191 @@
+"""La vie d'un numéro de série (ASTK294) : reçu, promis, chargé, posé, rendu.
+
+Lecture seule, aucune table d'état en plus : la frise se relit dans la
+réception, les gestes (numéros gardés par ligne), les relevés de pose, le
+registre du dépôt et le parc. Une requête par source, quel que soit le nombre
+d'étapes."""
+from django.utils import timezone
+
+from apps.installations import selectors_series_relevees as chantiers
+from apps.installations.nom_client import nom_personne
+from apps.installations.selectors_rangement import rangements_du_depot
+from apps.sav.selectors_numeros import equipements_du_numero
+
+from .models import LigneGeste, LigneReceptionFournisseur, Produit, ReceptionFournisseur
+from .profil_article import poser_noms_courts
+from .services_gestes import nom_du_chantier
+
+PARTIE_MINIMALE = 3
+ETATS = ('libre', 'promis', 'charge', 'pose', 'sorti', 'retourne')
+ETAPES = ('recu', 'enregistre', 'promis', 'charge', 'rendu', 'pose', 'sorti', 'annule', 'retourne')
+_DU_REGISTRE = {'en_stock': 'libre', 'reserve': 'promis', 'sorti': 'sorti', 'pose': 'pose', 'retourne': 'retourne'}
+
+
+def frise(company, numero, produit_id=None):
+    """La réponse de ``GET series/frise/`` (forme : ``frise_serie.json``)."""
+    numero = (numero or '').strip()
+    servi = {'numero': numero, 'trouves': 0, 'appareils': [], 'appareil': None}
+    if len(numero) < PARTIE_MINIMALE:
+        return servi
+    traces = _traces(company, numero)
+    trouves = _retenus(traces, numero, produit_id)
+    articles = {p.pk: p for p in Produit.objects.filter(company=company, pk__in={pk for pk, _n in trouves})}
+    servi['appareils'] = [_appareil(articles[pk], n) for pk, n in sorted(trouves, key=lambda t: (t[1], t[0]))
+                          if pk in articles]
+    servi['trouves'] = len(servi['appareils'])
+    if servi['trouves'] == 1:
+        seul = servi['appareils'][0]
+        cle = (seul['produit_id'], seul['numero_serie'])
+        servi['appareil'] = {**seul, **_vie(company, articles[cle[0]], cle, traces)}
+    return poser_noms_courts(company.pk, servi)
+
+
+def _appareil(produit, numero):
+    return {'numero_serie': numero, 'produit_id': produit.pk, 'nom': produit.nom, 'sku': produit.sku}
+
+
+def _traces(company, fragment):
+    """``{source: [((article, numéro), objet)]}`` de tout ce qui contient ``fragment``."""
+    partie = fragment.casefold()
+
+    def numeros_de(ligne):
+        return [n for n in ligne.numeros_serie or [] if isinstance(n, str) and partie in n.casefold()]
+
+    receptions = LigneReceptionFournisseur.objects.filter(
+        reception__company=company, numeros_serie__icontains=fragment,
+        reception__statut__in=[ReceptionFournisseur.Statut.CONFIRME, ReceptionFournisseur.Statut.ANNULE],
+    ).select_related('reception__bon_commande__fournisseur', 'reception__recu_par', 'reception__created_by')
+    gestes = LigneGeste.objects.filter(geste__company=company, numeros_serie__icontains=fragment).select_related(
+        'geste__installation__client', 'geste__created_by', 'geste__destination', 'geste__annulation_de')
+    return {
+        'reception': [((li.produit_id, n), li) for li in receptions.order_by('pk') for n in numeros_de(li)],
+        'geste': [((li.produit_id, n), li) for li in gestes.order_by('pk') for n in numeros_de(li)],
+        'releve': [((r.produit_id, r.numero_serie), r) for r in chantiers.releves_du_numero(company, fragment)],
+        'registre': [((s.produit_id, s.numero_serie), s) for s in chantiers.registre_du_numero(company, fragment)],
+        'parc': [((e.produit_id, e.numero_serie), e) for e in equipements_du_numero(company, fragment)],
+    }
+
+
+def _retenus(traces, numero, produit_id):
+    """Le numéro exact d'abord ; à défaut, ceux qui contiennent ce qui est tapé."""
+    cles = {cle for lignes in traces.values() for cle, _o in lignes if cle[0]}
+    if produit_id:
+        cles = {cle for cle in cles if cle[0] == produit_id}
+    exacts = {cle for cle in cles if cle[1].casefold() == numero.casefold()}
+    return exacts or cles
+
+
+def _etape(etape, instant, etat, par=None, chantier=None, lieu=None, reception=None, jour=None):
+    jour = jour or timezone.localdate(instant)
+    return {'etape': etape, 'date': jour, 'instant': instant, 'etat': etat, 'par': nom_personne(par),
+            'chantier': chantier, 'lieu': lieu, 'reception': reception}
+
+
+def _vie(company, produit, cle, traces):
+    de = {source: [o for c, o in lignes if c == cle] for source, lignes in traces.items()}
+    registre = de['registre'][0] if de['registre'] else None
+    etapes = [_reception(li) for li in de['reception']]
+    mouvements = [_geste(li.geste) for li in de['geste']] + _poses(de['releve'], de['parc'])
+    if registre is not None and not etapes:
+        etapes.append(_etape('enregistre', registre.date_creation, 'libre', registre.created_by))
+    etapes = sorted(etapes + mouvements, key=lambda e: (e['date'], e['instant']))
+    etat, derniere = _etat(registre, etapes, mouvements)
+    if etat in ('promis', 'retourne') and derniere['etape'] != etat:
+        derniere = _etape(etat, registre.date_modification, etat, chantier=registre.installation)
+        etapes.append(derniere)
+    chantier = derniere['chantier'] if etat in ('promis', 'charge', 'pose', 'sorti') else None
+    return {
+        'etat': etat, 'lieu': _lieu(company, produit, etat, registre, derniere),
+        'chantier': _chantier(chantier), 'depuis': derniere['date'].isoformat(),
+        'jours_depuis_la_pose': (timezone.localdate() - derniere['date']).days if etat == 'pose' else None,
+        'reception_connue': bool(de['reception']), 'garantie_mois': produit.garantie_mois,
+        'attendus': _attendus(company, cle) if etat == 'libre' else [],
+        'frise': [_servie(e) for e in etapes],
+    }
+
+
+def _etat(registre, etapes, mouvements):
+    """Le dernier mouvement décide ; le registre complète (promesse, retour au
+    fournisseur) ou parle seul quand rien n'a bougé."""
+    bouge = max(mouvements, key=lambda e: (e['date'], e['instant']), default=None)
+    etat = bouge['etat'] if bouge else None
+    ecrit = _DU_REGISTRE.get(registre.statut) if registre is not None else None
+    if ecrit == 'retourne' or (etat is None and ecrit) or (etat == 'libre' and ecrit == 'promis'):
+        etat = ecrit
+    if etat is None:
+        annulee = etapes[-1]['reception'] is not None and etapes[-1]['etat'] == 'retourne'
+        etat = 'retourne' if annulee else 'libre'
+    return etat, bouge or etapes[-1]
+
+
+def _reception(ligne):
+    reception = ligne.reception
+    annulee = reception.statut == ReceptionFournisseur.Statut.ANNULE
+    return _etape(
+        'recu', reception.date_creation, 'retourne' if annulee else 'libre',
+        reception.recu_par or reception.created_by, jour=reception.date_reception,
+        reception={'id': reception.pk, 'reference': reception.reference,
+                   'fournisseur_nom': reception.bon_commande.fournisseur.nom,
+                   'autres': max(len(ligne.numeros_serie) - 1, 0)})
+
+
+def _geste(geste):
+    annule = geste.annulation_de if geste.type == geste.Type.ANNULATION else None
+    a_bord = geste.type == geste.Type.CHARGEMENT or (annule is not None and annule.type == geste.Type.RETOUR)
+    etape = 'annule' if annule else {'chargement': 'charge'}.get(geste.type, 'rendu')
+    return _etape(etape, geste.created_at, 'charge' if a_bord else 'libre', geste.created_by,
+                  chantier=geste.installation, lieu=geste.destination)
+
+
+def _poses(releves, parc):
+    """Une pose par chantier : le relevé sur place, à défaut l'équipement du parc."""
+    poses = {}
+    for releve in releves:
+        chantier = releve.intervention.installation
+        poses.setdefault(chantier.pk, _etape('pose', releve.date_creation, 'pose', releve.created_by, chantier))
+    for equipement in parc:
+        if equipement.installation_id:
+            poses.setdefault(equipement.installation_id, _etape(
+                'pose', equipement.date_creation, 'pose', equipement.created_by, equipement.installation,
+                jour=equipement.date_pose))
+        elif equipement.client_vente_id:
+            poses.setdefault('vente', _etape(
+                'sorti', equipement.date_creation, 'sorti', equipement.created_by, jour=equipement.date_pose))
+    return list(poses.values())
+
+
+def _lieu(company, produit, etat, registre, derniere):
+    """Où est l'appareil ; rien quand il a quitté la société."""
+    if etat not in ('libre', 'promis', 'charge'):
+        return None
+    lieu = derniere['lieu'] if etat == 'charge' else (registre and registre.emplacement) or derniere['lieu']
+    if lieu is None:
+        return None
+    casier = None
+    if etat != 'charge':
+        casier = registre.bin.code if registre and registre.bin else rangements_du_depot(company).get(produit.pk)
+    return {'id': lieu.pk, 'nom': lieu.nom, 'casier': casier}
+
+
+def _attendus(company, cle):
+    return [{'chantier': _chantier(s.installation), 'numero_serie': s.numero_serie,
+             'date_prevue': _jour(s.installation.date_pose_prevue)}
+            for s in chantiers.numeros_promis(company, cle[0]) if s.numero_serie != cle[1]]
+
+
+def _jour(date):
+    return date.isoformat() if date else None
+
+
+def _chantier(installation):
+    if installation is None:
+        return None
+    return {'id': installation.pk, 'reference': installation.reference, 'nom': nom_du_chantier(installation),
+            'ville': installation.site_ville or None, 'date_prevue': _jour(installation.date_pose_prevue)}
+
+
+def _servie(etape):
+    lieu = etape['lieu']
+    return {'etape': etape['etape'], 'date': _jour(etape['date']), 'par': etape['par'],
+            'chantier': _chantier(etape['chantier']), 'lieu': {'id': lieu.pk, 'nom': lieu.nom} if lieu else None,
+            'reception': etape['reception']}
