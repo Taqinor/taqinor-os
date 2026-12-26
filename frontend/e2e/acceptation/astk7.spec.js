@@ -617,8 +617,6 @@ sortie(dict(inst=i.pk, iv=i.iv_pk, lieu=lieu.pk, cam=lieu.nom, chez=i.client.nom
   await expect(ecran(page), 'garantie en durée saisie').toContainText(/2 ans|24 mois/)
   await expect(ecran(page)).toContainText('durée saisie sur l\'article')
   await expect(ecran(page)).toContainText('Départ à confirmer sur le certificat')
-  await expect(bouton(page, 'Signaler une panne au fabricant')).toBeVisible()
-  await expect(ecran(page)).toContainText('Rien ne part tout seul.')
 })
 
 etape('R18-ASTK317-signaler-une-panne', ['ASTK317'], async ({ page }) => {
@@ -634,6 +632,7 @@ e = Equipement.objects.create(company_id=1, produit=p, numero_serie='${numero}',
 e.recompute_garanties(); e.save()
 sortie(p.pk)`)
   await ouvrir(page, `/stock/numero?n=${numero}`)
+  await expect(ecran(page)).toContainText('Rien ne part tout seul.', T)
   await bouton(page, 'Signaler une panne au fabricant').click()
   await expect(bouton(page, 'Signaler une panne au fabricant')).toHaveCount(0, T)
   const demandes = () => base(`from apps.sav.models import WarrantyClaim

@@ -221,7 +221,7 @@ export default function useReception({ telephone = false } = {}) {
       ?? lignes.find((l) => porte(saisieDe(saisie, l).series, saisieDe(saisie, l).seriesAbimes))?.produit
       ?? enPlus.find((a) => porte(a.series))?.produit
     const montre = produit != null && [...lignes, ...enPlus].some((x) => x.produit === produit)
-    return montre ? { produit, numero: data.numero, phrase: data.detail } : null
+    return montre ? { produit, numero: data.numero, phrase: data.detail, contenu: JSON.stringify([saisie, enPlus]) } : null
   }
 
   const agir = async (geste) => {
@@ -266,6 +266,9 @@ export default function useReception({ telephone = false } = {}) {
     return r.etat === 'garde' ? { erreur: "Sans réseau : l'annulation partira au retour du réseau." } : { annule: true }
   })
 
+  // La saisie corrigée après un refus de numéro : le refus n'a plus d'objet.
+  const corrige = etat.vise && etat.vise.contenu !== JSON.stringify([saisie, enPlus])
+
   return {
     commande, droit, lecture, bc: donnees?.bc, lignes, livraisons: donnees?.livraisons, tronque: donnees?.tronque,
     perimes: (donnees?.perimes ?? []).filter(ouvert), autres: (donnees?.autres ?? []).filter(ouvert), brouillon, jeter,
@@ -273,7 +276,7 @@ export default function useReception({ telephone = false } = {}) {
     photosOubliees: lignes.filter((l) => !nombre(saisieDe(saisie, l).abime) && saisieDe(saisie, l).photos.length + photosServies(brouillon, l).length > 0).map(nomCourt), saisie, bl, setBl, changer, setSaisie, photosBon, setPhotosBon,
     photosSaisies: nombrePhotos(), series: lignes.map((l) => [l, parseSeries(saisieDe(saisie, l).series).length]),
     attente: etat.encours ? null : attente, refus: etat.encours ? null : refus,
-    recu, rienAValider, erreurSaisie, garderBrouillon, valider, annuler, reprendrePhotos, ...etat,
+    recu, rienAValider, erreurSaisie, garderBrouillon, valider, annuler, reprendrePhotos, ...etat, ...(corrige ? { vise: null, erreur: null } : {}),
     validable: droit && !rienAValider && !erreurSaisie && !etat.encours && !etat.conflit,
     enPlus, setEnPlus, signalerRefus, ici, relireTout, garde, essai,
   }

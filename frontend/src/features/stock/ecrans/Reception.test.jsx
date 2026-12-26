@@ -305,6 +305,10 @@ describe('Un numéro ou `autres` refusé n’est pas un conflit de brouillon', (
     if (ligne) {
       expect(dit.closest(ligne)).not.toBeNull()
       expect(screen.getByText(body.numero, { selector: '.rec-fautif' })).toBeInTheDocument()
+      const bon = screen.getByRole('textbox', { name: 'En bon état, Panneau 710' })
+      await userEvent.clear(bon)
+      expect(screen.queryByText(body.numero, { selector: '.rec-fautif' })).toBeNull()
+      await userEvent.type(bon, '70')
     }
     expect(screen.queryByRole('button', { name: /^Relire/ })).toBeNull()
     expect(boutonValider().disabled).toBe(false)
