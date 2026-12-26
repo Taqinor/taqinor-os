@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { EtatArticle, EtatLecture } from '../../commun/Pieces'
-import { libre, quantite } from '../../commun/mots'
+import { libre, quantite, uniteDe } from '../../commun/mots'
 import { etatDe, nombre, ou } from './regles'
 
 const COLONNES = [
@@ -36,11 +36,11 @@ const Chiffre = ({ cle, valeur, unite }) => (
   <div role="cell" className={`pr-col pr-col--${cle}`}><span data-zero={nombre(valeur) === 0 || undefined}>{quantite(valeur, nombre(valeur) === 0 ? '' : unite)}</span></div>
 )
 
-function Ligne({ p, choisie, cochee, choisir, cocher }) {
+function Ligne({ p, camionnettes, choisie, cochee, choisir, cocher }) {
   const { disponible: dispo, manque } = libre(p.quantite_disponible)
   const seuil = nombre(p.seuil_alerte)
   const etat = etatDe(p)
-  const places = ou(p).lignes
+  const places = ou(p, camionnettes).lignes
   return (
     <div role="row" className="pr-ligne" aria-selected={choisie} onClick={() => choisir(p.id)}>
       <label className="pr-case" onClick={(e) => e.stopPropagation()}>
@@ -51,14 +51,14 @@ function Ligne({ p, choisie, cochee, choisir, cocher }) {
         <Link to={`/stock/produits/${p.id}`} onClick={(e) => e.stopPropagation()}><span>{p.nom}</span><small>{p.sku}</small></Link>
       </div>
       <div role="cell" className="pr-col pr-col--ou">{places[0] ? <span>{places[0]}</span> : null}{places[1] ? <small>{places[1]}</small> : null}</div>
-      <Chiffre cle="stock" valeur={p.quantite_stock} unite={p.unite} />
-      <Chiffre cle="promis" valeur={p.quantite_reservee} unite={p.unite} />
+      <Chiffre cle="stock" valeur={p.quantite_stock} unite={uniteDe(p)} />
+      <Chiffre cle="promis" valeur={p.quantite_reservee} unite={uniteDe(p)} />
       <div role="cell" className="pr-col pr-col--dispo">
-        {dispo === null ? null : <strong data-manque={manque > 0 || undefined}>{quantite(dispo, p.unite)}</strong>}
-        {manque && !etat?.fort ? <small>il en manque {quantite(manque, p.unite)}</small>
-          : seuil ? <small>seuil {quantite(seuil, p.unite)}</small> : null}
+        {dispo === null ? null : <strong data-manque={manque > 0 || undefined}>{quantite(dispo, uniteDe(p))}</strong>}
+        {manque && !etat?.fort ? <small>il en manque {quantite(manque, uniteDe(p))}</small>
+          : seuil ? <small>seuil {quantite(seuil, uniteDe(p))}</small> : null}
       </div>
-      <Chiffre cle="route" valeur={p.quantite_en_route} unite={p.unite} />
+      <Chiffre cle="route" valeur={p.quantite_en_route} unite={uniteDe(p)} />
       <div role="cell" className="pr-col pr-col--etat" data-fort={etat?.fort || undefined}>
         {etat ? <EtatArticle etat={etat.etat} mot={etat.mot} detail={etat.detail} /> : null}
       </div>
@@ -66,7 +66,7 @@ function Ligne({ p, choisie, cochee, choisir, cocher }) {
   )
 }
 
-export default function Tableau({ liste, choisi, choisir, coches, cocher, cocherTout, ordre, trier, serre, filtree, pied }) {
+export default function Tableau({ liste, choisi, choisir, coches, cocher, cocherTout, camionnettes, ordre, trier, serre, filtree, pied }) {
   const avecEtats = liste.lignes.some((p) => p.etat_stock)
   const tout = liste.lignes.length > 0 && liste.lignes.every((p) => coches.has(p.id))
   const bas = (e) => { const b = e.currentTarget; if (b.scrollHeight - b.scrollTop - b.clientHeight < 200) liste.suite() }
@@ -78,12 +78,17 @@ export default function Tableau({ liste, choisi, choisir, coches, cocher, cocher
           <div className="pr-col pr-col--vignette" />
           {COLONNES.map((c) => <EnTete key={c.cle} colonne={c} ordre={ordre} trier={trier} avecEtats={avecEtats} />)}
         </div>
-        <EtatLecture chargement={liste.chargement} erreur={liste.erreur} relire={liste.relire}
+        <EtatLecture chargement={liste.chargement} erreur={liste.lignes.length ? null : liste.erreur} relire={liste.relire}
           vide={liste.lignes.length ? null : filtree ? 'Aucun article pour ce filtre.' : "Aucun article pour l'instant."} />
         {liste.lignes.map((p) => (
-          <Ligne key={p.id} p={p} choisie={p.id === choisi} cochee={coches.has(p.id)} choisir={choisir} cocher={cocher} />
+          <Ligne key={p.id} p={p} camionnettes={camionnettes} choisie={p.id === choisi} cochee={coches.has(p.id)} choisir={choisir} cocher={cocher} />
         ))}
       </div>
+      {liste.erreur && liste.lignes.length ? (
+        <p className="pr-suite" role="alert">
+          La suite de la liste n&apos;a pas répondu. <button type="button" className="st-bouton st-bouton--lien" onClick={liste.suite}>Réessayer</button>
+        </p>
+      ) : null}
       {pied ?? (
         <div className="pr-pied">
           {liste.total === null ? <span /> : (

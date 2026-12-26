@@ -5,7 +5,7 @@ import Vignette from '../../dessin/Vignette'
 import { lectures } from '../../commun/api'
 import { Compteur, EtatLecture } from '../../commun/Pieces'
 import useLecture from '../../commun/useLecture'
-import { compte, jour, libre, quantite } from '../../commun/mots'
+import { compte, jour, libre, quantite, uniteDe } from '../../commun/mots'
 import { arrivee, explication, nombre, ou } from './regles'
 
 const MONTRES = 4
@@ -14,12 +14,13 @@ function Disponible({ p }) {
   const [stock, promis] = [p.quantite_stock, p.quantite_reservee].map(nombre)
   const { disponible: dispo, manque } = libre(p.quantite_disponible)
   if (dispo === null) return null
-  const q = (n) => quantite(n, p.unite)
+  const q = (n) => quantite(n, uniteDe(p))
+  const deCote = nombre(p.quantite_mise_de_cote)
   return (
     <div className="pr-nuit">
       <p><strong>{q(dispo)}</strong><span>disponible</span></p>
       {stock === null || promis === null ? null : (
-        <small>{q(stock)} en stock − {q(promis)} promis{manque ? ` : il en manque ${q(manque)}` : ` = ${q(dispo)} disponible`}</small>
+        <small>{q(stock)} en stock − {q(promis)} promis{deCote > 0 ? ` − ${q(deCote)} mis de côté` : ''}{manque ? ` : il en manque ${q(manque)}` : ` = ${q(dispo)} disponible`}</small>
       )}
     </div>
   )
@@ -32,7 +33,7 @@ function EnRoute({ p }) {
   return (
     <p className="pr-route">
       <Icone nom="boite" taille={16} />
-      En route : {route ? `${quantite(route, p.unite)}${date ? `, prévu ${jour(date)}` : ''}` : 'aucune arrivée prévue'}
+      En route : {route ? `${quantite(route, uniteDe(p))}${date ? `, prévu ${jour(date)}` : ''}` : 'aucune arrivée prévue'}
     </p>
   )
 }
@@ -69,7 +70,7 @@ function Commander({ p }) {
       <div>
         <Compteur valeur={valeur} onChange={setSaisie} libelle="Quantité à commander" min={1} />
         {Number(valeur) > 0
-          ? <Link className="st-bouton st-bouton--or" to={`/stock/achats?article=${p.id}&quantite=${valeur}`}>Commander {quantite(valeur, p.unite)}</Link>
+          ? <Link className="st-bouton st-bouton--or" to={`/stock/achats?article=${p.id}&quantite=${valeur}`}>Commander {quantite(valeur, uniteDe(p))}</Link>
           : <button type="button" className="st-bouton st-bouton--or" disabled>Indiquez la quantité</button>}
       </div>
       <small>Rien ne part avant votre relecture.</small>
@@ -77,13 +78,13 @@ function Commander({ p }) {
   )
 }
 
-export default function Panneau({ p, droits, or }) {
+export default function Panneau({ p, camionnettes, droits, or }) {
   const gestes = [
     droits.recevoir && { cle: 'recevoir', libelle: 'Recevoir', icone: 'telecharger', to: `/stock/recevoir${p.bcf_sources_en_commande?.[0] ? `?commande=${p.bcf_sources_en_commande[0].bon_commande_id}` : ''}` },
     droits.mouvement && { cle: 'charger', libelle: 'Charger', icone: 'camion', to: `/stock/mouvements?geste=charger&article=${p.id}` },
     droits.mouvement && { cle: 'sortir', libelle: 'Sortir', icone: 'haut', to: `/stock/mouvements?geste=sortir&article=${p.id}` },
   ].filter(Boolean)
-  const place = ou(p).panneau
+  const place = ou(p, camionnettes).panneau
   return (
     <aside className="pr-panneau" aria-label={`Article choisi : ${p.nom}`}>
       <div className="pr-panneau__tete">

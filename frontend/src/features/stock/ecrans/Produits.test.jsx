@@ -4,13 +4,14 @@ import { Provider } from 'react-redux'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../commun/api', () => ({ lectures: { produits: vi.fn(), compteurs: vi.fn(), promis: vi.fn() } }))
+vi.mock('../commun/api', () => ({ lectures: { produits: vi.fn(), compteurs: vi.fn(), promis: vi.fn(), lieux: vi.fn() } }))
 vi.mock('../../../api/stockApi', () => ({ default: { getCategories: vi.fn() } }))
 import stockApi from '../../../api/stockApi'
 import { lectures } from '../commun/api'
 import { ContexteStock } from '../coque/contexteCoque'
 import config from '../module.config.jsx'
 import echantillon from '../../../../../backend/django_core/apps/stock/contract_samples/promis_et_compteurs.json'
+import lieuxStock from '../../../../../backend/django_core/apps/stock/contract_samples/lieux_stock.json'
 import Produits from './Produits'
 
 const PROMIS = echantillon.exemple
@@ -38,6 +39,7 @@ beforeEach(() => {
   lectures.produits.mockReset().mockResolvedValue(liste([ARTICLE]))
   lectures.compteurs.mockReset().mockResolvedValue(COMPTEURS)
   lectures.promis.mockReset().mockResolvedValue(PROMIS)
+  lectures.lieux.mockReset().mockResolvedValue(lieuxStock.exemple.lieux)
   stockApi.getCategories.mockResolvedValue({ data: [] })
 })
 
@@ -45,7 +47,7 @@ describe('Produits — bureau', () => {
   it('montre la ligne servie, les compteurs servis et les chantiers promis', async () => {
     monter()
     expect(await screen.findByText('Villa Idrissi')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Tous/ })).toHaveTextContent(String(COMPTEURS.total))
+    expect(screen.getByRole('button', { name: /^Tous\s*\d/ })).toHaveTextContent(String(COMPTEURS.total))
     expect(screen.getByRole('button', { name: /^À commander/ })).toHaveTextContent(String(COMPTEURS.a_commander))
     expect(screen.getByRole('row', { name: /Huawei/ })).toHaveTextContent('proposé : 5')
     expect(screen.getByText('5 en stock − 4 promis = 1 disponible')).toBeInTheDocument()
@@ -100,6 +102,63 @@ describe('Produits — bureau', () => {
     expect(ligne).toHaveTextContent('il en manque 2')
     expect(screen.getByText('2 en stock − 4 promis : il en manque 2')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/[-−]\s?2(?!\d)/)
+  })
+
+  it('les liens « à compléter » des devis gardent leur requête vers le catalogue', () => {
+    monter({ chemin: '/stock?ci=a_completer&articles=1,2' })
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/stock/catalogue?ci=a_completer&articles=1%2C2')
+  })
+
+  it('sans être administrateur, pas d’étiquettes ; sans permissions fines, l’export suit le rôle', async () => {
+    monter({ role: 'responsable', permissions: [] })
+    await screen.findByText('Villa Idrissi')
+    expect(screen.getByRole('button', { name: 'Exporter' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Cocher Onduleur/ }))
+    expect(screen.queryByRole('button', { name: 'Étiquettes' })).toBeNull()
+  })
+
+  it('seul un lieu dit camionnette est « en camionnette »', async () => {
+    const camion = lieuxStock.exemple.lieux[0]
+    const places = [...ARTICLE.stock_par_emplacement,
+      { emplacement_id: camion.id, emplacement_nom: camion.nom, quantite: 5 },
+      { emplacement_id: 99, emplacement_nom: 'Dépôt Rabat', quantite: 3 }]
+    lectures.produits.mockResolvedValue(liste([{ ...ARTICLE, stock_par_emplacement: places }]))
+    monter()
+    const ligne = await screen.findByRole('row', { name: /Huawei/ })
+    await waitFor(() => expect(ligne).toHaveTextContent('5 en camionnette, 3 · Dépôt Rabat'))
+  })
+
+  it('« Tous les lieux » filtre côté serveur', async () => {
+    const camion = lieuxStock.exemple.lieux[0]
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: /Tous les lieux/ }))
+    fireEvent.click(screen.getByText(camion.nom))
+    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ emplacement: camion.id, page: 1, page_size: 50 }))
+  })
+
+  it('ce qui est mis de côté entre dans le calcul', async () => {
+    lectures.produits.mockResolvedValue(liste([{ ...ARTICLE, quantite_stock: 8, quantite_reservee: 2, quantite_mise_de_cote: 3, quantite_disponible: 3 }]))
+    monter()
+    expect(await screen.findByText('8 en stock − 2 promis − 3 mis de côté = 3 disponible')).toBeInTheDocument()
+  })
+
+  it('une suite de liste en panne se dit au pied, et « Réessayer » relit la page suivante', async () => {
+    lectures.produits.mockResolvedValueOnce({ ...liste([ARTICLE]), next: 'page=2' }).mockRejectedValueOnce(new Error('panne'))
+    monter()
+    await screen.findByRole('row', { name: /Huawei/ })
+    fireEvent.scroll(screen.getByRole('table').firstChild)
+    expect(await screen.findByRole('alert')).toHaveTextContent('La suite de la liste n’a pas répondu.'.replace('’', "'"))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(lectures.produits).toHaveBeenLastCalledWith({ page: 2, page_size: 50 }))
+  })
+
+  it('« Commander la sélection » porte chaque article et sa quantité proposée', async () => {
+    const autre = { ...ARTICLE, id: 12, nom: 'Batterie Dyness', quantite_suggeree: 6 }
+    lectures.produits.mockResolvedValue(liste([ARTICLE, autre]))
+    monter()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Cocher tous les articles' }))
+    expect(screen.getByRole('link', { name: 'Commander la sélection' }))
+      .toHaveAttribute('href', `/stock/achats?articles=${ARTICLE.id}:5,12:6`)
   })
 
   it('les anciennes adresses mènent où elles menaient', () => {

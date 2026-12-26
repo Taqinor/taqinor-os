@@ -1,4 +1,4 @@
-import { jour, libre, lieu, quantite } from '../../commun/mots'
+import { jour, libre, lieu, quantite, uniteDe } from '../../commun/mots'
 import { todayLocalIso } from '../../../../lib/dateLocale'
 
 /* Ce qu'un article dit à l'écran. Les quatre chiffres (en stock, promis, disponible, en route) sont ceux des clés
@@ -11,18 +11,28 @@ export const arrivee = (p) => (p?.bcf_sources_en_commande ?? [])
 
 const jours = (de, a) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86400000)
 
-/** « allée B », « 600 m, allée C » + « 40 m en camionnette ». `rangement` est servi ; sans lui, le nom du lieu. */
-export function ou(p) {
+/** « allée B », « 600 m, allée C » + « 40 m en camionnette ». `rangement` est servi ; sans lui, le nom du lieu.
+    Est camionnette le lieu que `lieux/` dit tel ; les autres lieux gardent leur nom. */
+export function ou(p, camionnettes = new Set()) {
   const places = p.stock_par_emplacement ?? []
+  const unite = uniteDe(p)
   const depot = places.find((e) => e.is_principal)
-  const ailleurs = places.filter((e) => !e.is_principal).reduce((s, e) => s + (nombre(e.quantite) ?? 0), 0)
+  const ailleurs = places.filter((e) => !e.is_principal && nombre(e.quantite))
+  const somme = (liste) => liste.reduce((s, e) => s + nombre(e.quantite), 0)
+  const roulant = ailleurs.filter((e) => camionnettes.has(e.emplacement_id))
+  const autres = ailleurs.filter((e) => !camionnettes.has(e.emplacement_id))
+  const second = [
+    roulant.length ? `${quantite(somme(roulant), unite)} en camionnette` : null,
+    autres.length === 1 ? `${quantite(somme(autres), unite)} · ${autres[0].emplacement_nom}` : null,
+    autres.length > 1 ? `${quantite(somme(autres), unite)} dans ${autres.length} autres lieux` : null,
+  ].filter(Boolean).join(', ')
   const depotQte = nombre(depot?.quantite) ?? 0
   const rangement = p.rangement || null
   const repere = rangement ?? (depot && depotQte > 0 ? lieu(depot.emplacement_nom) : null)
   const panneau = rangement ? `${rangement}, ${lieu(depot?.emplacement_nom ?? 'dépôt').toLowerCase()}` : repere
-  if (!ailleurs) return { lignes: [repere].filter(Boolean), panneau }
-  const premiere = depotQte > 0 ? [quantite(depotQte, p.unite), repere].filter(Boolean).join(', ') : repere
-  return { lignes: [premiere, `${quantite(ailleurs, p.unite)} en camionnette`].filter(Boolean), panneau }
+  if (!second) return { lignes: [repere].filter(Boolean), panneau }
+  const premiere = depotQte > 0 ? [quantite(depotQte, unite), repere].filter(Boolean).join(', ') : repere
+  return { lignes: [premiere, second].filter(Boolean), panneau }
 }
 
 /** { etat, mot, detail, fort } pour la colonne État ; null si le serveur ne sert pas l'état. */
@@ -33,9 +43,9 @@ export function etatDe(p, auj = todayLocalIso()) {
   const date = arrivee(p)
   if (servi === 'a_commander') {
     const { manque } = libre(p.quantite_disponible)
-    if (manque) return { etat: servi, detail: `il en manque ${quantite(manque, p.unite)}`, fort: true }
+    if (manque) return { etat: servi, detail: `il en manque ${quantite(manque, uniteDe(p))}`, fort: true }
     const propose = nombre(p.quantite_suggeree)
-    return { etat: servi, detail: propose ? `proposé : ${quantite(propose, p.unite)}` : null }
+    return { etat: servi, detail: propose ? `proposé : ${quantite(propose, uniteDe(p))}` : null }
   }
   if (date && route > 0 && date < auj) {
     const n = jours(date, auj)
@@ -46,7 +56,7 @@ export function etatDe(p, auj = todayLocalIso()) {
     return { etat: servi, detail: !quand ? null : quand === "aujourd'hui" ? "attendu aujourd'hui" : quand }
   }
   if (servi === 'bon' && route > 0 && date) {
-    return { etat: servi, detail: `${quantite(route, p.unite)} attendu${route > 1 ? 's' : ''} ${jour(date, { auj })}` }
+    return { etat: servi, detail: `${quantite(route, uniteDe(p))} attendu${route > 1 ? 's' : ''} ${jour(date, { auj })}` }
   }
   return { etat: servi }
 }
@@ -55,14 +65,14 @@ export function etatDe(p, auj = todayLocalIso()) {
 export function explication(p) {
   const [seuil, dispo, route, propose] = [p.seuil_alerte, p.quantite_disponible, p.quantite_en_route, p.quantite_suggeree].map(nombre)
   if (!seuil || dispo === null || route === null || !propose || 2 * seuil - dispo - route !== propose) return null
-  const q = (n) => quantite(n, p.unite)
+  const q = (n) => quantite(n, uniteDe(p))
   const vise = 2 * seuil
   if (dispo < 0 && !route) {
     return { texte: `On vise ${q(vise)}, il en manque déjà ${q(-dispo)} : `, calcul: `${vise} + ${-dispo} = ${q(propose)}` }
   }
   if (dispo < 0) return null
   return {
-    texte: `On vise ${q(vise)}, deux fois le seuil de ${q(seuil)}. Il en reste ${q(dispo)}, ${route ? `${q(route)} en route` : "rien n'est en route"} : `,
+    texte: `On vise ${q(vise)}, deux fois le seuil de ${q(seuil)}. Il en reste ${q(dispo)},\n${route ? `${q(route)} en route` : "rien n'est en route"} : `,
     calcul: `${vise} − ${dispo}${route ? ` − ${route}` : ''} = ${q(propose)}`,
   }
 }

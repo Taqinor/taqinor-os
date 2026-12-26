@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { useSelector } from 'react-redux'
 import stockApi from '../../../api/stockApi'
-import { useCanCreateProduit, useHasPermission } from '../../../hooks/useHasPermission'
+import { useCanCreateProduit, useHasPermission, useIsAdmin, useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import ProduitForm from '../../../pages/stock/ProduitForm'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { openPdfInGesture } from '../../../utils/pdfBlob'
@@ -41,7 +42,7 @@ function Ecran() {
   const [etat, setEtat] = useState(null)
   const [famille, setFamille] = useState(null)
   const [ordre, setOrdre] = useState('')
-  const [archives, setArchives] = useState(false)
+  const [lieuChoisi, setLieuChoisi] = useState(null)
   const [serre, setSerre] = useState(false)
   const [choix, setChoix] = useState(null)
   const [coches, setCoches] = useState(() => new Map())
@@ -50,15 +51,23 @@ function Ecran() {
 
   const params = useMemo(() => ({
     ...(etat ? { etat } : {}), ...(famille ? { categorie: famille.id } : {}), ...(ordre ? { ordering: ordre } : {}),
-    ...(archives ? { show_archived: 'true' } : {}),
-  }), [etat, famille, ordre, archives])
+    ...(lieuChoisi ? { emplacement: lieuChoisi.id } : {}),
+  }), [etat, famille, ordre, lieuChoisi])
   const liste = useListe(params)
   const compteurs = useLecture(lectures.compteurs)
   const categories = useLecture(lireCategories)
+  const lieux = useLecture(lectures.lieux).donnees ?? []
+  const camionnettes = new Set(lieux.filter((l) => l.est_camionnette).map((l) => l.id))
   const chiffres = compteurs.donnees
 
   const peutCreer = useCanCreateProduit()
-  const peutExporter = useHasPermission('stock_export')
+  // Le droit d'exporter, comme au catalogue : la permission fine, sinon le rôle pour les comptes sans permissions.
+  const permissionsFines = useSelector((s) => (s.auth?.permissions || []).length > 0)
+  const exportPermis = useHasPermission('stock_export')
+  const exportParRole = useIsAdminOrResponsable()
+  const peutExporter = permissionsFines ? exportPermis : exportParRole
+  // Les étiquettes : le serveur les réserve à l'administrateur.
+  const peutEtiqueter = useIsAdmin()
   const droits = {
     commander: peutOuvrir(coque?.config, '/stock/achats', estPermise),
     recevoir: peutOuvrir(coque?.config, '/stock/recevoir', estPermise),
@@ -94,20 +103,24 @@ function Ecran() {
     } catch { setMessage("Les étiquettes n'ont pas été préparées. Réessayez.") }
   }
 
-  const seule = cochees.length === 1 ? cochees[0] : null
-  const quantiteSeule = Number(seule?.quantite_suggeree) || 0
-  const orBarre = Boolean(seule && droits.commander && quantiteSeule > 0)
+  // « Commander » ne reprend que les articles dont le serveur propose une quantité.
+  const aCommander = droits.commander ? cochees.filter((p) => Number(p.quantite_suggeree) > 0) : []
+  const sansQuantite = droits.commander ? cochees.length - aCommander.length : 0
+  const orBarre = aCommander.length > 0
+  const versAchats = cochees.length === 1
+    ? `/stock/achats?article=${aCommander[0]?.id}&quantite=${Number(aCommander[0]?.quantite_suggeree)}`
+    : `/stock/achats?articles=${aCommander.map((p) => `${p.id}:${Number(p.quantite_suggeree)}`).join(',')}`
   const barre = cochees.length ? (
     <div className="pr-barre" role="group" aria-label="Articles cochés">
       <span>
         <strong>{compte(cochees.length, 'article coché', 'articles cochés')}</strong>
         {fournisseurs ? ` · ${compte(fournisseurs, 'fournisseur')}` : ''}
-        {cochees.length > 1 && droits.commander ? <small>Pour commander, cochez un seul article.</small> : null}
+        {sansQuantite ? <small>{compte(sansQuantite, 'article')} sans quantité proposée, hors commande.</small> : null}
       </span>
-      <button type="button" onClick={etiquettes}>Étiquettes</button>
+      {peutEtiqueter ? <button type="button" onClick={etiquettes}>Étiquettes</button> : null}
       {peutExporter ? <button type="button" onClick={exporter}>Exporter la sélection</button> : null}
       <button type="button" onClick={() => setCoches(new Map())}>Décocher</button>
-      {orBarre ? <Link className="st-bouton st-bouton--or" to={`/stock/achats?article=${seule.id}&quantite=${quantiteSeule}`}>Préparer la commande</Link> : null}
+      {orBarre ? <Link className="st-bouton st-bouton--or" to={versAchats}>{cochees.length === 1 ? 'Préparer la commande' : 'Commander la sélection'}</Link> : null}
     </div>
   ) : null
 
@@ -116,7 +129,6 @@ function Ecran() {
   const autres = [
     ...[['bon', 'Bon'], ['seuil_a_definir', 'Seuil à définir']].filter(() => chiffres).map(([cle, libelle]) => (
       { cle, libelle, coche: etat === cle, agir: () => setEtat(etat === cle ? null : cle) })),
-    { cle: 'archives', libelle: 'Articles archivés', coche: archives, agir: () => setArchives((v) => !v) },
     { cle: 'serre', libelle: 'Lignes serrées', coche: serre, agir: () => setSerre((v) => !v) },
   ]
 
@@ -146,6 +158,12 @@ function Ecran() {
             ...categories.donnees.map((c) => ({ cle: c.id, libelle: c.nom, coche: famille?.id === c.id, agir: () => setFamille(c) })),
           ]} />
         ) : null}
+        {lieux.length ? (
+          <Menu libelle={lieuChoisi?.nom ?? 'Tous les lieux'} chevron choix={[
+            { cle: 'tous', libelle: 'Tous les lieux', coche: !lieuChoisi, agir: () => setLieuChoisi(null) },
+            ...lieux.map((l) => ({ cle: l.id, libelle: l.nom, coche: lieuChoisi?.id === l.id, agir: () => setLieuChoisi(l) })),
+          ]} />
+        ) : null}
         <Menu libelle="Autres filtres" icone="filtre" choix={autres} />
         {peutExporter ? (
           <button type="button" className="pr-bouton" onClick={exporter}><Icone nom="telecharger" taille={17} />Exporter</button>
@@ -159,18 +177,20 @@ function Ecran() {
         </p>
       ) : null}
       <div className="pr-corps">
-        <Tableau liste={liste} choisi={choisi?.id} choisir={setChoix} coches={coches} cocher={cocher} cocherTout={cocherTout}
+        <Tableau liste={liste} choisi={choisi?.id} choisir={setChoix} coches={coches} cocher={cocher} cocherTout={cocherTout} camionnettes={camionnettes}
           ordre={ordre} trier={setOrdre} serre={serre} filtree={Object.keys(params).length > 0} pied={barre} />
-        {choisi ? <Panneau p={choisi} droits={droits} or={!orBarre} /> : <aside className="pr-panneau pr-panneau--vide" />}
+        {choisi ? <Panneau p={choisi} camionnettes={camionnettes} droits={droits} or={!orBarre} /> : <aside className="pr-panneau pr-panneau--vide" />}
       </div>
       {nouveau ? <ProduitForm onClose={() => setNouveau(false)} onSaved={() => { liste.relire(); compteurs.relire() }} /> : null}
     </div>
   )
 }
 
-/* Les anciennes adresses `/stock?produit=…` et `/stock?scan=1` mènent où elles menaient. */
+/* Les anciennes adresses `/stock?produit=…`, `?scan=1`, `?ci=…`, `?pompage=…` mènent où elles menaient. */
 export default function Produits() {
   const [q] = useSearchParams()
+  // Liens du serveur (« à compléter » des devis) : le catalogue les lit, avec la même requête.
+  if (q.has('ci') || q.has('pompage')) return <Navigate replace to={`/stock/catalogue?${q}`} />
   if (q.get('produit')) return <Navigate replace to={`/stock/catalogue?produit=${encodeURIComponent(q.get('produit'))}`} />
   if (q.get('scan') === '1') return <Navigate replace to="/stock/chercher?scan=1" />
   return <Ecran />
