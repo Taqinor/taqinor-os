@@ -3,6 +3,7 @@ from django.contrib import admin
 from core.admin_scoping import CompanyScopedAdminMixin
 
 from .models import AuditLog
+from .redaction import masquer_en_memoire
 
 
 # ── AUD417 — scope société de TOUTE l'administration de ce module ───────────
@@ -48,6 +49,18 @@ class AuditLogAdmin(CompanyScopedAdmin):
         'object_id', 'object_repr', 'detail', 'changes', 'prev_hash',
         'entry_hash', 'timestamp',
     )
+
+    # D10 — ni la liste ni la fiche ne montrent le jeton d'un lien public
+    # (lignes d'avant le masquage) : coupé en mémoire, la base est intacte.
+    def get_changelist_instance(self, request):
+        liste = super().get_changelist_instance(request)
+        for entree in liste.result_list:
+            masquer_en_memoire(entree)
+        return liste
+
+    def get_object(self, request, object_id, from_field=None):
+        return masquer_en_memoire(
+            super().get_object(request, object_id, from_field))
 
     def has_add_permission(self, request):
         return False

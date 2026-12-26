@@ -181,6 +181,33 @@ class NoteClientSansMarqueurTests(TestCase):
         self.assertNotIn('4 500', note_client)
         self.assertIn('Goulotte fendue', note_client)
 
+    def test_facture_intervention_montant_interne_jamais_au_client(self):
+        """D-CHL5-56 — la désignation saisie au chantier (hors nomenclature)
+        devient une ligne de la facture du client, sans son montant écrit ;
+        s'il ne reste rien, le nom du catalogue."""
+        from apps.installations.models import (
+            ConsommationLigne, MaterielConsommation)
+        from apps.ventes.domain.facturation_ops import (
+            generer_facture_intervention)
+        intervention = self._intervention('CHT-ADEV32-3')
+        consommation = MaterielConsommation.objects.create(
+            company=self.company, intervention=intervention)
+        for produit, saisie in (
+                (self.panneau, 'Goulotte neuve, retenue de 4 500 DH sur le '
+                               'sous-traitant'),
+                (self.onduleur, 'Retenue de 900 DH')):
+            ConsommationLigne.objects.create(
+                company=self.company, consommation=consommation,
+                produit=produit, hors_nomenclature=True, designation=saisie,
+                quantite_utilisee=Decimal('1'))
+        facture = generer_facture_intervention(
+            intervention=intervention, user=self.user)
+        designation = facture.lignes.get(produit=self.panneau).designation
+        self.assertNotIn('4 500', designation)
+        self.assertIn('Goulotte neuve', designation)
+        self.assertEqual(facture.lignes.get(produit=self.onduleur).designation,
+                         self.onduleur.nom)
+
     def test_upsell(self):
         """ADEV118 (C-ADEV-VER4-020) — l'origine d'un upsell va au chatter :
         la page publique ne montre plus « Chantier : CHT-… »."""

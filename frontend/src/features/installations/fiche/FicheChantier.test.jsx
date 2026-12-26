@@ -36,6 +36,9 @@ vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNa
 
 import InstallationDetail from '../../../pages/installations/InstallationDetail'
 import FicheChantier from './FicheChantier'
+import { detailAvecMessage } from './messageClient'
+import { dateCourte } from './dates'
+import { todayLocalIso } from '../../../lib/dateLocale'
 import { EtatCarte } from '../../../pages/installations/views/KanbanView'
 import { ContexteCoque } from '../coque/contexteCoque'
 
@@ -421,6 +424,46 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     ouvrirWa.mockRestore()
   })
 
+  describe('FID6-3 — Aujourd’hui dit la pose à déplacer', () => {
+    const servi = { ...detail, prochaine_action: { ...ACTION, geste: 'envoyer_rappel_whatsapp' } }
+    const lignes = documentContrat('installations', 'chantiers_aujourdhui')
+    afterEach(() => { delete api.getChantiersAujourdhui })
+    const aujourdhui = (a_regler) => { api.getChantiersAujourdhui = vi.fn(() => Promise.resolve({ data: { a_regler } })) }
+
+    it.each([['exemple_ligne_pose_a_deplacer', 'installation_id', 'Replanifier et prévenir'], ['exemple_ligne_conflit', 'installation_ids', 'Régler le conflit au planning']])(
+      '%s : la raison est dite, le planning remplace le rappel', async (cle, champ, titre) => {
+        aujourdhui([{ ...lignes[cle], [champ]: champ === 'installation_ids' ? [7, 101] : 101 }])
+        ouvrir({ servi })
+        expect(await screen.findByText(lignes[cle].detail)).toBeInTheDocument()
+        expect(screen.getByText(titre)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeNull()
+        await userEvent.click(screen.getByRole('button', { name: 'Ouvrir le planning' }))
+        expect(screen.getByTestId('ou')).toHaveTextContent('/planification')
+      })
+
+    it('la ligne d’un AUTRE chantier ne change rien ; sans rappel à offrir, aucune lecture', async () => {
+      aujourdhui([lignes.exemple_ligne_pose_a_deplacer])
+      ouvrir({ servi })
+      expect(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeInTheDocument()
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeEnabled())
+      cleanup(); aujourdhui([])
+      ouvrir({ servi: { ...detail, prochaine_action: { cle: 'terminer_pose', libelle: 'Terminer la pose', geste: null } } })
+      await screen.findByText('Terminer la pose')
+      expect(api.getChantiersAujourdhui).not.toHaveBeenCalled()
+    })
+
+    it('maquette : « Il n’a pas encore répondu au message du … » quand le fil porte ce message, jamais sans', async () => {
+      const detailServi = "Tout est prêt de notre côté. Pose du 23 déc. : le client n'a pas encore confirmé."
+      const phrase = (fil) => detailAvecMessage(detailServi, fil)
+      const message = (date) => ({ entrees: [{ genre: 'message_client', date_heure: `${date}T16:05:00+01:00` }] })
+      expect(phrase({ entrees: [] })).toBe(detailServi)
+      expect(phrase(null)).toBe(detailServi)
+      expect(phrase(message('2020-11-16'))).toBe("Tout est prêt de notre côté. Il n'a pas encore répondu au message du 16 nov.")
+      expect(phrase(message(todayLocalIso()))).toBe(`Tout est prêt de notre côté. Il n'a pas encore répondu au message du ${dateCourte(todayLocalIso()).split(' ')[0]}.`)
+      expect(detailAvecMessage('Pose du 23 déc. : le client propose plutôt le 27 déc., à confirmer avec lui.', message('2026-12-16'))).toMatch(/propose plutôt/)
+    })
+  })
+
   it('client opposé APRÈS l’ouverture de la fiche (409 au clic) : la phrase du serveur est dite, aucun aperçu', async () => {
     api.getLienWhatsappChantier = vi.fn(() => Promise.reject({ response: { status: 409, data: { detail: 'Ce client ne veut plus être contacté.' } } }))
     ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [] } })
@@ -719,6 +762,19 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(getComputedStyle(document.querySelector('.ch-fiche-dialogue')).zIndex).toBe('var(--z-overlay)')
     })
 
+    it('« À l’heure » dans l’entête : une coche à la place du point, au corps de l’entête', async () => {
+      const cartes = document.createElement('style')
+      cartes.textContent = readFileSync('src/styles/chantiers/63-tous-les-chantiers.css', 'utf8')
+      document.head.prepend(cartes)
+      ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'tout_va_bien', libelle: 'À l’heure' } } })
+      await screen.findByTestId('bloc-fil')
+      const etat = document.querySelector('.ch-bandeau .cte-etat--tout_va_bien')
+      expect(getComputedStyle(etat.querySelector('.cte-forme')).display).toBe('none')
+      expect(getComputedStyle(etat).fontSize).not.toBe('13px')
+      expect(getComputedStyle(etat).fontWeight).not.toBe('600')
+      cartes.remove()
+    })
+
     it('T3-F9 : la case de la liste de contrôle n’est pas étirée à la hauteur des boutons', async () => {
       api.getChecklist = vi.fn(() => Promise.resolve({ data: { completion: 0, items: [
         { id: 1, cle: 'pan', libelle: 'Panneaux posés', fait: false, photos_count: 0 }] } }))
@@ -752,18 +808,18 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     const contact = () => vus.client.contact
     const liensDeContact = () => document.querySelectorAll('a[href^="tel:"], a[href*="wa.me"]')
 
-    // Chaque rôle du registre, avec ses codes réels. Le serveur garde le numéro à tous sauf au Technicien.
+    // Chaque rôle du registre, avec ses codes réels. Le numéro n'est servi à personne (ACHT1923) ; le champ saisi par le bureau l'est encore.
     const ROLES = JSON.parse(readFileSync('../backend/django_core/apps/roles/golden/registre_permissions.json', 'utf8'))
       .registres_roles.CANONICAL_SYSTEM_ROLES
     it('le registre porte bien les rôles attendus', () => {
       expect(ROLES.map(([nom]) => nom)).toEqual(expect.arrayContaining(['Directeur', 'Admin Ventes', 'Commercial', 'Technicien responsable', 'Technicien']))
     })
     it.each(ROLES.flatMap(([nom, codes]) => ['admin', 'responsable', 'normal'].map((palier) => [nom, palier, codes])))('client opposé, rôle %s (palier %s) : le motif servi, aucun renvoi, aucun lien tel: ni wa.me', async (nom, palier, codes) => {
-      const tel = nom === 'Technicien' ? null : telephone
-      ouvrir({ servi: { ...servi({ ...OPPOSE, telephone: tel }), contact_site_telephone: tel, peut_modifier: codes.includes('installation_gerer') && nom !== 'Technicien' },
+      const saisi = nom === 'Technicien' ? null : telephone
+      ouvrir({ servi: { ...servi({ ...OPPOSE, telephone: null }), contact_site_telephone: saisi, peut_modifier: codes.includes('installation_gerer') && nom !== 'Technicien' },
         auth: { role: palier, role_nom: nom, permissions: codes } })
       await vi.waitFor(() => expect(contact()?.motif).toBe(MOTIF))
-      expect(contact()).toMatchObject({ present: Boolean(tel), appeler: null, whatsapp: null, refus: MOTIF })
+      expect(contact()).toMatchObject({ present: true, appeler: null, whatsapp: null, refus: MOTIF })
       expect(vus.fil.enTete.props.refusContact).toBe(MOTIF)
       expect(screen.getAllByText(MOTIF).length).toBeGreaterThan(0)
       expect(document.body).not.toHaveTextContent(/fiche commerciale/)

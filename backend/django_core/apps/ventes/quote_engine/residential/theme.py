@@ -709,9 +709,13 @@ def marques_correction(d) -> list:
 
     « Document mis à jour le JJ/MM/AAAA » (correction après envoi, D-QJR5-1)
     puis « Remplace le devis <réf> » (révision). Le builder décide
-    (``mis_a_jour_le`` / ``remplace_reference``), les couvertures impriment."""
+    (``mis_a_jour_le`` / ``remplace_reference``), les couvertures impriment.
+    APOD32 — « Modifié le … après acceptation » remplace la première ligne
+    quand ``modifie_apres_acceptation_le`` est posé."""
     out = []
-    if d.get("mis_a_jour_le"):
+    if d.get("modifie_apres_acceptation_le"):
+        out.append(f"Modifié le {d['modifie_apres_acceptation_le']} après acceptation")
+    elif d.get("mis_a_jour_le"):
         out.append(f"Document mis à jour le {d['mis_a_jour_le']}")
     if d.get("remplace_reference"):
         out.append(f"Remplace le devis {d['remplace_reference']}")

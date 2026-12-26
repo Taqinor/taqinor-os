@@ -16,7 +16,8 @@ import Confirmation from './Confirmation'
 import SignatureActeDialog from './SignatureActeDialog'
 import SignaturePapierDialog from './SignaturePapierDialog'
 import {
-  actionPrincipale, annoncerGeste, codeErreur, detailErreur, formaterDh, grouperParRang, idTitreActe,
+  actionPrincipale, annoncerGeste, codeErreur, detailErreur, direReponsePerdue, formaterDh, grouperParRang,
+  idTitreActe,
 } from './outils'
 
 // Ce que le lien WhatsApp permet au client, dit AVANT d'ouvrir WhatsApp. ACTR46 :
@@ -123,6 +124,10 @@ function OngletContrats({
 
   const recharger = () => { setCle((k) => k + 1) }
   const reessayer = () => { setEtat('chargement'); recharger() }
+  // Après une réponse perdue : relire sans remplacer l'écran si la lecture rate.
+  const relire = () => documentsApi.dossierContrats(chantierId)
+    .then((res) => { setDossier(res.data); rechargerApercu?.(); return true })
+    .catch(() => false)
 
   const annule = !!dossier?.chantier?.annule
 
@@ -147,6 +152,10 @@ function OngletContrats({
     } catch (err) {
       // APOD12 — « Annuler » au dialogue du passe-outre : un choix, pas un refus à afficher.
       if (estRefusFranchissable(err)) return false
+      if (!err?.response) {
+        noterErreur(acte.id, await direReponsePerdue(relire))
+        return false
+      }
       noterErreur(acte.id, await detailErreur(err))
       // ACTR73 — un refus d'ÉTAT (409 : acte rouvert ou émis ailleurs) : les
       // gestes affichés sont périmés. Le dossier est relu, le refus reste.
@@ -470,6 +479,7 @@ function OngletContrats({
           acte={aSigner}
           onOpenChange={(o) => { if (!o) setASigner(null) }}
           onConflit={recharger}
+          onPerte={relire}
           onSigned={() => { setASigner(null); recharger(); rechargerApercu?.() }}
         />
       )}
@@ -479,6 +489,7 @@ function OngletContrats({
           acte={surPapier}
           onOpenChange={(o) => { if (!o) setSurPapier(null) }}
           onConflit={recharger}
+          onPerte={relire}
           onDone={() => { setSurPapier(null); recharger(); rechargerApercu?.() }}
         />
       )}
@@ -487,6 +498,7 @@ function OngletContrats({
           open
           acteId={aModifier.id}
           onOpenChange={(o) => { if (!o) setAModifier(null) }}
+          onPerte={relire}
           onSaved={(detail) => {
             // ACTR77 — l'aperçu s'intitule avec l'état RENDU par l'enregistrement.
             setAModifier((a) => (a ? { ...a, ...detail } : a))

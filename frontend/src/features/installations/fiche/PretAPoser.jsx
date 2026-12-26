@@ -98,6 +98,9 @@ export default function PretAPoser({ pretAPoser = null, confirmation = null, onC
           })}
         </ul>
       )}
+      {pretAPoser?.statut_raison ? (
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--ch-or-texte)' }}>{pretAPoser.statut_raison}</p>
+      ) : null}
       {refus ? <p role="alert" className="ch-fiche__refus">{refus}</p> : null}
     </Carte>
   )

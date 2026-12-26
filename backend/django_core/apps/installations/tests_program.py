@@ -14,9 +14,11 @@ Run :
 """
 import itertools
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -280,6 +282,19 @@ class TestFG291Grouping(TestCase):
             f'{BASE}/programmes/{self.projet.id}/attacher_ticket/',
             {'ticket': ticket_b.id}, format='json')
         self.assertEqual(r.status_code, 404, r.data)
+
+
+class CibleDuRattachementTests(SimpleTestCase):
+    def test_un_devis_d_une_autre_societe_n_est_pas_une_cible(self):
+        """``get_devis_by_pk`` n'est pas borné : c'est la vue qui l'est."""
+        from apps.installations.views.program import _cible_du_rattachement
+        ici, ailleurs = SimpleNamespace(pk=1), SimpleNamespace(pk=2)
+        devis = SimpleNamespace(company_id=1)
+        with mock.patch('apps.ventes.selectors.get_devis_by_pk', return_value=devis):
+            self.assertIs(_cible_du_rattachement('devis', 5, ici), devis)
+            self.assertIsNone(_cible_du_rattachement('devis', 5, ailleurs))
+        with mock.patch('apps.ventes.selectors.get_devis_by_pk', return_value=None):
+            self.assertIsNone(_cible_du_rattachement('devis', 5, None))
 
 
 # ── Vues de liaison (CRUD direct) ────────────────────────────────────────────

@@ -23,6 +23,7 @@ vi.mock('../../../api/installationsApi', () => ({
     getHistoriqueMuet: vi.fn(() => Promise.resolve({ data: [] })),
     getInterventionHistoriqueMuet: vi.fn(() => Promise.resolve({ data: [] })),
     getPhotos: vi.fn(() => Promise.reject(new Error('non servi'))),
+    getSafety: vi.fn(() => Promise.reject(new Error('non servi'))),
   },
 }))
 vi.mock('../offline/fieldOutbox', () => ({
@@ -280,11 +281,11 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.getByLabelText("Note pour l'équipe de demain")).toHaveValue('Rangée nord')
   })
 
-  it('ACHT1414 / ACHT1408 C — total servi : « Au total : 148 sur 216 séries relevées », un constat coché', () => {
+  it('ACHT1414 / ACHT1408 C — total servi : « Au total : 148 sur 216, séries relevées », un constat coché', () => {
     const stop = arret('exemple')
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} séries relevées sur ${stop.series.total}`)
+    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} sur ${stop.series.total}, séries relevées`)
     // Maquette TelPhotos : la ligne du total est un relevé fait (coche), pas un rond vide.
     const ligne = within(auj).getByText(/séries relevées/).closest('li')
     expect(ligne).toHaveAttribute('data-fait', 'true')
@@ -307,7 +308,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     const stop = { ...base, series: { jour: 0, faits: 0, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, series_total: 0 } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/^Au total/).closest('li')
-    expect(ligne).toHaveTextContent('Au total : 0 série relevée sur 17')
+    expect(ligne).toHaveTextContent('Au total : 0 sur 17, série relevée')
     expect(ligne).not.toHaveAttribute('data-fait')
     expect(within(ligne).getByRole('img', { name: 'aucune série relevée' })).toHaveClass('lucide-minus')
   })
@@ -358,7 +359,7 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(within(bloc).getByRole('heading', { name: 'Pour le client' })).toBeInTheDocument()
       // Une choisie + une déjà relue par le bureau = 2 sur 3.
       expect(within(bloc).getByText('2 sur 3 choisies')).not.toHaveAttribute('data-complet')
-      expect(bloc).toHaveTextContent('Choisissez 3 photos. Le bureau les relit avant de les montrer au client.')
+      expect(bloc).toHaveTextContent('Choisissez 3 photos. Le bureau les relit avant l’envoi.')
       expect(within(bloc).getByRole('button', { name: 'Photo Panneaux en pose, choisie en premier' })).toHaveAttribute('aria-pressed', 'true')
       // Déjà relue : gardée, ni redemandée ni retirée d'ici.
       expect(within(bloc).getByRole('button', { name: 'Photo Cablage, relue par le bureau, gardée pour le client' })).toBeDisabled()
@@ -459,6 +460,37 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(regle('.chantiers-v2 .ch-fin__mot')).toMatch(/gap: 8px; padding: 12px 16px/)
     })
 
+    it('FID6-10 — sécurité non signée : la carte se resserre de la ligne ajoutée, « Un mot pour demain » reste entier', async () => {
+      const regle = await feuille()
+      expect(regle('.chantiers-v2 .ch-fin__carte:has(.ch-fin__nettoye + span)')).toMatch(/gap: 7px; padding: 12px 16px 9px/)
+      expect(regle('.chantiers-v2 .ch-fin__nettoye + span')).toMatch(/line-height: 16px/)
+      installationsApi.getSafety.mockResolvedValueOnce({ data: { signe: false, items: [] } })
+      const s = arret('exemple')
+      const { container } = render(<FinDeJournee date={DATE} onRetour={() => {}}
+        stop={{ ...s, bilan_du_jour: { ...s.bilan_du_jour, chantier_nettoye: false } }} />)
+      await screen.findByText('Photo possible une fois la sécurité signée.')
+      expect(container.querySelectorAll('.ch-fin__carte:has(.ch-fin__nettoye + span)')).toHaveLength(1)
+    })
+
+    it('FID6-10 — « retour demain » seulement quand le serveur dit que ce chantier est aussi celui de demain', async () => {
+      installationsApi.getPhotosClient.mockResolvedValue(photosClient())
+      const s = { ...arret('exemple'), installation: 73, jour_chantier: { n: 2, total: 4 } }
+      const dit = async (stop, demain) => {
+        const { container, unmount } = render(<FinDeJournee stop={stop} demain={demain} date={DATE} onRetour={() => {}} />)
+        await waitFor(() => expect(pied(container)).toHaveTextContent(/^Le client/))
+        const texte = pied(container).textContent
+        unmount()
+        return texte
+      }
+      const seul = 'Le client verra : étape, 2 photos relues par le bureau.'
+      expect(await dit(s, { installation: 73, installations: [73] }))
+        .toBe('Le client verra : étape, 2 photos relues par le bureau, retour demain.')
+      expect(await dit(s, { installation: 12, installations: [12, 73] })).toMatch(/, retour demain\.$/)
+      expect(await dit(s, { installation: 12, installations: [12] })).toBe(seul)
+      expect(await dit(s, null)).toBe(seul)
+      expect(await dit({ ...s, jour_chantier: { n: 4, total: 4 } }, { installation: 73 })).toBe(seul)
+    })
+
     it('C2 — « Dicter » : rond beige de 60 px, le libellé posé dedans sans prendre l’appui', async () => {
       const regle = await feuille()
       const rond = regle('.chantiers-v2 .ch-fin__dicter')
@@ -479,7 +511,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     it('C3 — avec une photo retenue : une seule phrase, sur ce que le client verra', async () => {
       const { container } = await rendu()
       await waitFor(() => expect(pied(container)).toHaveTextContent(
-        'Le client verra les photos relues par le bureau.'))
+        'Le client verra : étape, 2 photos relues par le bureau.'))
       expect(container.querySelectorAll('.ch-fin__pied .ch-fin__aide')).toHaveLength(1)
     })
 
@@ -489,6 +521,14 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(bouton).toMatch(/height: 20px/)
       expect(bouton).toMatch(/min-height: 0;/)
       expect(regle('.chantiers-v2 .ch-fin__photo-nettoye::before')).toMatch(/inset: -12px -4px/)
+    })
+
+    it('la photo du chantier nettoyé, fermée, ne ressemble plus à un lien à toucher', async () => {
+      const regle = await feuille()
+      const ferme = regle('.chantiers-v2 .ch-fin__photo-nettoye:disabled')
+      expect(ferme).toContain('color: var(--ch-texte-3)')
+      expect(ferme).toContain('text-decoration: none')
+      expect(ferme).toContain('cursor: not-allowed')
     })
 
     it('tour 4 — mot pour demain sans réseau : gardé dans la file, sans alerte', async () => {
@@ -549,7 +589,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     })
     it('un onduleur relevé en plus des panneaux : « séries » le dit, le relevé du jour n’ajoute pas de ligne', () => {
       render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, series_jour: 53 })} date={DATE} onRetour={() => {}} />)
-      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/\d+ séries relevées sur \d+(Chantier|$)/)
+      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/\d+ sur \d+, séries relevées(Chantier|$)/)
     })
     it('jour intermédiaire, avant « Terminer » : une seule phrase sous le bouton or', () => {
       const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
@@ -570,6 +610,12 @@ describe('FinDeJournee (ACHT1361)', () => {
       await user.upload(within(auj).getByLabelText('Photo du chantier nettoyé'), photo)
       expect(envoyerPhoto).toHaveBeenCalledWith(stop.id, photo, 'chantier_nettoye', { apresEnvoi: expect.any(Function) })
       expect(await within(auj).findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
+    })
+    it('D-CHL5-75 — sécurité non signée : la photo du nettoyage attend et dit pourquoi', async () => {
+      installationsApi.getSafety.mockResolvedValueOnce({ data: { signe: false, items: [] } })
+      render(<FinDeJournee stop={avecBilan({ chantier_nettoye: false })} date={DATE} onRetour={() => {}} />)
+      expect(await screen.findByText('Photo possible une fois la sécurité signée.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'prendre la photo' })).toBeDisabled()
     })
     it('photo ni envoyée ni mise en file : la ligne ne se coche pas, la photo reste à prendre', async () => {
       envoyerPhoto.mockResolvedValueOnce(false)
@@ -903,10 +949,32 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       await waitFor(() => expect(onTerminee).toHaveBeenCalledWith(null))
     })
 
+    it('D-CHL5-76 — « Terminer la journée ? » nomme les chantiers du jour sans signature, et laisse terminer', async () => {
+      const ici = arret({ client_nom: 'Usine Atlas Plast' })
+      const autres = [
+        { id: 901, client_nom: 'Villa Idrissi', arrivee_site_le: '2026-03-10T08:00:00Z' },
+        { id: 902, client_nom: 'Riad Fassi', arrivee_site_le: '2026-03-10T10:00:00Z' },
+        { id: 903, client_nom: 'Jamais visité', arrivee_site_le: null },
+      ]
+      installationsApi.getSafety.mockImplementation((id) => Promise.resolve({ data: { signe: id === 902, items: [] } }))
+      const confirmer = vi.fn(() => Promise.resolve(true))
+      installationsApi.retourDepotMuet.mockClear()
+      rendreSeul(
+        <ConfirmContext.Provider value={confirmer}>
+          <FinDeJournee stop={ici} arretsDuJour={[ici, ...autres]} date={DATE} onRetour={() => {}} />
+        </ConfirmContext.Provider>)
+      await waitFor(() => expect(installationsApi.getSafety).toHaveBeenCalledWith(902, expect.anything()))
+      await act(async () => {})
+      await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
+      expect(confirmer.mock.calls[0][0].description).toMatch(/^Sécurité non signée : Usine Atlas Plast, Villa Idrissi\. /)
+      await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalledWith(ici.id))
+      installationsApi.getSafety.mockImplementation(() => Promise.reject(new Error('non servi')))
+    })
+
     it('journée terminée sans la photo du nettoyage : elle se prend encore, le serveur l’accepte et la compte', async () => {
       const stop = arret({ statut: 'terminee', retour_depot_le: '2026-03-10T13:30:00Z' })
       ouvrir({ ...stop, bilan_du_jour: { ...stop.bilan_du_jour, chantier_nettoye: false } })
-      expect(screen.getByRole('button', { name: 'prendre la photo' })).toBeEnabled()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'prendre la photo' })).toBeEnabled())
       fireEvent.change(screen.getByLabelText('Photo du chantier nettoyé'), { target: { files: [new File(['x'], 'p.jpg')] } })
       expect(await screen.findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
     })
@@ -921,6 +989,13 @@ describe('Fin de journée — terminer, rouvrir et recharger, file qui se vide',
       const auj = screen.getByRole('region', { name: "Aujourd'hui" })
       if (dite) expect(within(auj).getByText('sur site').parentElement).toHaveTextContent('1 h 30')
       else expect(within(auj).queryByText('sur site')).not.toBeInTheDocument()
+    })
+
+    it.each([[1, 0, false, '1 photo partira dès'], [3, 0, false, "3 photos partiront dès qu'il y a du réseau."], [3, 0, true, '3 photos en attente.'],
+      [2, 1, false, '3 envois partiront dès']])('%i photo(s) et %i saisie(s) en file, réseau %s : « %s »', (pendingPhotos, pending, online, texte) => {
+      etatFile.courant = { ...SANS_ENVOI, pendingPhotos, pending, online }
+      ouvrir(arret())
+      expect(screen.getByRole('status')).toHaveTextContent(texte)
     })
 
     it.each([[1, '1 envoi partira dès'], [2, '2 envois partiront dès']])('%i en file : %s', (n, texte) => {
@@ -1110,7 +1185,7 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
       await userEvent.type(champ(), 'Voir le coffret.')
       expect(bandeau()).toHaveTextContent('Le mot pour demain partira avec « Terminer la journée ».')
       expect(bandeau()).toHaveAttribute('data-etat', 'attente')
-      expect(pied()).toHaveTextContent('Le client verra les photos relues par le bureau.')
+      expect(pied()).toHaveTextContent('Le client verra : étape, 1 photo relue par le bureau.')
       expect(pied()).not.toHaveTextContent('Le mot part aussi')
     })
 
@@ -1162,7 +1237,7 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
     it('« Au total » : une seule phrase, « séries », sans le relevé du jour', () => {
       ouvrir(arret({ bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: 97, series_jour: 98, series_total: 98 }, series: { total: 222, faits: 98, jour: 98 } }))
       const ligne = screen.getByText(/^Au total/).closest('li')
-      expect(ligne.textContent).toBe('Au total : 98 séries relevées sur 222')
+      expect(ligne.textContent).toBe('Au total : 98 sur 222, séries relevées')
     })
 
     it.each([
@@ -1177,9 +1252,9 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
     })
 
     it.each([
-      [0, '0 panneau posé', '0 photo', 'Au total : 0 série relevée sur 216'],
-      [1, '1 panneau posé', '1 photo', 'Au total : 1 série relevée sur 216'],
-      [2, '2 panneaux posés', '2 photos', 'Au total : 2 séries relevées sur 216'],
+      [0, '0 panneau posé', '0 photo', 'Au total : 0 sur 216, série relevée'],
+      [1, '1 panneau posé', '1 photo', 'Au total : 1 sur 216, série relevée'],
+      [2, '2 panneaux posés', '2 photos', 'Au total : 2 sur 216, séries relevées'],
     ])('%i : le libellé s’accorde au nombre', (n, panneaux, photos, total) => {
       ouvrir(arret({ bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: n, photos: n, series_total: n }, series: { ...base.series, total: 216 } }))
       const chiffres = [...document.querySelectorAll('.ch-fin__chiffre')].map((c) => [...c.children].map((e) => e.textContent).join(' '))

@@ -1,0 +1,65 @@
+{
+ "etape": "c15",
+ "taches": [
+  "ACHT1931",
+  "ACHT1935"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:29:53.326Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "Responsable : la raison servie, écrite en entier, avec l’équipe et la date",
+   "attendu": "la phrase du serveur en entier (« Pose refusée le 01/01/2027 : Équipe Hamza indisponible : Équipe Hamza en formation. Choisissez une autre date ou une autre équipe. »), qui nomme Équipe Hamza et le 01/01/2027 (ou vendredi 1 janvier)",
+   "lu": "Pose refusée le 01/01/2027 : Équipe Hamza indisponible : Équipe Hamza en formation. Choisissez une autre date ou une autre équipe.",
+   "ok": true
+  },
+  {
+   "quoi": "jamais « Replanification impossible. »",
+   "attendu": "jamais /Replanification impossible/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "aucun « Passer outre » pour le Responsable",
+   "attendu": "0",
+   "lu": "0",
+   "ok": true
+  },
+  {
+   "quoi": "après rechargement : la pose n’a pas bougé",
+   "attendu": "2026-12-28 / fiche 2026-12-28",
+   "lu": "2026-12-28 / fiche 2026-12-28",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 POST /api/django/reporting/calendar/reschedule/ :: Pose refusée le 01/01/2027 : Équipe Hamza indisponible : Équipe Hamza en formation. Choisissez une autre date ou une autre équipe."
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c15-….png",
+  "c15-….png"
+ ],
+ "notes": [
+  "préparation : équipe absente du 01/01/2027 au 01/01/2027 (Équipe Hamza en formation) → HTTP 201"
+ ],
+ "verdict": "PASS",
+ "deplacements_envoyes": [
+  {
+   "type": "pose",
+   "id": 70,
+   "date": "2027-01-01",
+   "sort": "envoye"
+  }
+ ],
+ "glisse": {
+  "question": "Déplacer « Pose — CHT-202612-0003 » du 28/12 au 01/01 ? | Annuler | Déplacer",
+  "geste": "clic"
+ },
+ "refus_servi": "Pose refusée le 01/01/2027 : Équipe Hamza indisponible : Équipe Hamza en formation. Choisissez une autre date ou une autre équipe."
+}

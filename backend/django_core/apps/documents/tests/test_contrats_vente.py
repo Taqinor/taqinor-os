@@ -39,8 +39,9 @@ from apps.documents.tests.test_contrats_dossier import (
 from apps.installations.models import Installation
 from apps.ventes.models import Avoir, Devis, Facture, LigneDevis, Paiement
 from core.events import (
-    avoir_annule, devis_accepted, echeancier_vente_modifie, facture_annulee,
-    paiement_rejete, reste_du_facture_augmente,
+    avoir_annule, devis_accepted, devis_modifie_apres_acceptation,
+    echeancier_vente_modifie, facture_annulee, paiement_rejete,
+    reste_du_facture_augmente,
 )
 
 
@@ -282,15 +283,14 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
             abonne(sender=None, **kwargs)
         return apres
 
-    def test_echeancier_reecrit_prepare_le_dossier_apres_le_commit(self):
-        devis, user = SimpleNamespace(pk=3), SimpleNamespace(pk=5)
-        with mock.patch.object(R, 'preparer_dossier_du_devis') as preparer:
-            apres = self._envoyer(R._rouvrir_actes_on_echeancier_vente_modifie,
-                                  devis=devis, user=user)
-            preparer.assert_not_called()
-            for geste in apres:
+    def test_vente_modifiee_prepare_le_dossier_apres_le_commit(self):
+        for abonne in (R._rouvrir_actes_on_echeancier_vente_modifie,
+                       R._rouvrir_actes_on_devis_modifie_apres_acceptation):
+            with mock.patch.object(R, 'preparer_dossier_du_devis') as preparer:
+                (geste,) = self._envoyer(abonne, devis=self, user=None)
+                preparer.assert_not_called()
                 geste()
-        preparer.assert_called_once_with(devis, user)
+            preparer.assert_called_once_with(self, None)
 
     def _facture(self, devis=None, bon_commande=None, sources=()):
         relation = mock.Mock()
@@ -405,10 +405,10 @@ class AbonnesDeLaVentePursTests(SimpleTestCase):
         for signal, uid in (
                 (echeancier_vente_modifie,
                  'documents_rouvrir_actes_on_echeancier_vente_modifie'),
-                (paiement_rejete,
-                 'documents_rouvrir_quitus_on_paiement_rejete'),
-                (facture_annulee,
-                 'documents_rouvrir_quitus_on_facture_annulee'),
+                (devis_modifie_apres_acceptation, 'documents_rouvrir_actes_on_'
+                 'devis_modifie_apres_acceptation'),
+                (paiement_rejete, 'documents_rouvrir_quitus_on_paiement_rejete'),
+                (facture_annulee, 'documents_rouvrir_quitus_on_facture_annulee'),
                 (avoir_annule, 'documents_rouvrir_quitus_on_avoir_annule'),
                 (reste_du_facture_augmente,
                  'documents_rouvrir_quitus_on_reste_du_facture_augmente'),

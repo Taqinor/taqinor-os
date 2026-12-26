@@ -807,7 +807,7 @@ export default function PaiementsPage() {
               Rejeter le règlement de {dh(rejetCible?.montant)}
             </DialogTitle>
             <DialogDescription>
-              Le paiement n’est jamais supprimé : il passe « Rejeté », sort des
+              Le rejet ne supprime pas le paiement : il passe « Rejeté », sort des
               totaux, la facture rouvre et les relances se ré-arment.
             </DialogDescription>
           </DialogHeader>

@@ -194,11 +194,19 @@ describe('InstallationDetail — rejeu N2 technicien affecté', () => {
 
 describe('InstallationDetail — rejeu C1 date de pose', () => {
   it('« Pose prévue le » montre la date de l\'intervention de pose, en lecture, quand elles divergent', async () => {
-    rendre({ ...CHANTIER, date_pose_prevue: '2026-12-26', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null } })
+    rendre({ ...CHANTIER, date_pose_prevue: '2026-12-26', equipe_pose: { equipe_nom: null, date_debut: '2026-12-19', date_fin: null, par_intervention: true } })
     const champ = await screen.findByLabelText('Pose prévue le')
     expect(champ).toHaveValue('2026-12-19')
     expect(champ).toHaveAttribute('readonly')
     expect(screen.getByText(/Date de l'intervention de pose : elle fait foi/)).toBeTruthy()
+  })
+
+  it('une date de pose portée par le seul chantier se modifie sur la fiche', async () => {
+    rendre({ ...CHANTIER, date_pose_prevue: '2026-12-26', equipe_pose: { equipe_nom: null, date_debut: '2026-12-26', date_fin: null, par_intervention: false } })
+    const champ = await screen.findByLabelText('Pose prévue le')
+    expect(champ).toHaveValue('2026-12-26')
+    expect(champ).not.toHaveAttribute('readonly')
+    expect(screen.queryByText(/onglet Interventions/)).toBeNull()
   })
 
   it('sans intervention de pose, le champ reste saisissable', async () => {

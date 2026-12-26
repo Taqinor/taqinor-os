@@ -940,3 +940,93 @@ class ApiEcheancierVente(TestCase):
         devis.refresh_from_db()
         self.assertEqual(devis.echeancier, ECHEANCIER_30_60_10)
         self.assertFalse(lignes_passe_outre(devis.pk).exists())
+
+    def test_passe_outre_journal_en_panne_annule_le_geste(self):
+        """APOD37 — la trace vit dans la transaction du geste."""
+        from unittest import mock
+
+        from apps.ventes.models import DevisActivity
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, lignes_passe_outre, make_directeur)
+        directeur = make_directeur(self.company, 'echeancier_po_dir4')
+        avant = [
+            {'type': 'acompte', 'libelle': 'Acompte', 'unite': 'pct',
+             'pct_or_montant': 30},
+            {'type': 'solde', 'libelle': 'Solde', 'unite': 'pct',
+             'pct_or_montant': 70}]
+        tranches = [
+            {'cle': 'acompte', 'libelle': 'Acompte', 'unite': 'pct',
+             'valeur': '40.00'},
+            {'cle': 'solde', 'libelle': 'Solde', 'unite': 'pct',
+             'valeur': '60.00'}]
+        devis = self._388('DEV-PO-ECH-4', echeancier=avant, statut='expire')
+        api = self._api(directeur)
+        api.raise_request_exception = False
+        url = f'/api/django/ventes/devis/{devis.id}/echeancier/'
+        with mock.patch('core.passe_outre.tracer',
+                        side_effect=RuntimeError('journal en panne')):
+            r = api.put(url, {'tranches': tranches}, format='json',
+                        **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 500)
+        devis.refresh_from_db()
+        self.assertEqual(devis.echeancier, avant)
+        notes = DevisActivity.objects.filter(
+            devis=devis, body__startswith='Passe-outre du directeur')
+        self.assertFalse(notes.exists())
+        r = api.put(url, {'tranches': tranches}, format='json',
+                    **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        devis.refresh_from_db()
+        self.assertEqual(
+            [Decimal(str(e['pct_or_montant'])) for e in devis.echeancier],
+            [Decimal('40'), Decimal('60')])
+        self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
+        self.assertEqual(notes.count(), 1)
+
+    def test_passe_outre_patch_tranche_emise_409(self):
+        """APOD33 — le Directeur qui corrige l'en-tête d'un accepté ne change
+        jamais une tranche déjà facturée (PATCH et replace-lines)."""
+        from apps.ventes.tests.test_echeancier_somme_total import (
+            facture_tranche)
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, make_directeur)
+
+        def tranches(acompte, solde, unite='pct'):
+            return [{'type': 'acompte', 'libelle': 'Acompte',
+                     'unite': unite, 'pct_or_montant': acompte},
+                    {'type': 'solde', 'libelle': 'Solde',
+                     'unite': 'pct', 'pct_or_montant': solde}]
+        api = self._api(make_directeur(self.company, 'echeancier_po_dir4'))
+        devis = self._388('DEV-PO-ECH-4', echeancier=tranches(30, 70),
+                          statut='accepte')
+        facture_tranche(devis, 'FAC-PO-ECH-4', 'acompte', '14700.00',
+                        '12466.00', '2234.00')
+        url = f'/api/django/ventes/devis/{devis.id}/'
+        ligne = devis.lignes.first()
+        lignes = [{'produit': ligne.produit_id, 'quantite': str(ligne.quantite),
+                   'designation': ligne.designation,
+                   'prix_unitaire': str(ligne.prix_unitaire)}]
+        ids = set(devis.lignes.values_list('id', flat=True))
+
+        def par_lignes(echeancier):
+            return api.post(url + 'replace-lines/', {
+                'lignes': lignes, 'entete': {'echeancier': echeancier}},
+                format='json', **ENTETE_PASSE_OUTRE)
+        for r in (api.patch(url, {'echeancier': tranches(50, 50)},
+                            format='json', **ENTETE_PASSE_OUTRE),
+                  par_lignes(tranches(50, 50))):
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertEqual(r.data['code'], 'tranche_facturee')
+            self.assertEqual(r.data['tranche']['cle'], 'acompte')
+            self.assertNotIn('passe_outre', r.data)
+        # Somme au-delà du prix convenu : 400, rien n'est écrit non plus.
+        r = par_lignes(tranches(49000, 10, 'montant'))
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertEqual(str(r.data['code']), 'somme_invalide')
+        devis.refresh_from_db()
+        self.assertEqual(devis.echeancier, tranches(30, 70))
+        self.assertEqual(set(devis.lignes.values_list('id', flat=True)), ids)
+        # Le même échéancier renvoyé avec une autre correction passe.
+        r = api.patch(url, {'echeancier': tranches(30, 70), 'note': 'Vu'},
+                      format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)

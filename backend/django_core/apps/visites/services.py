@@ -26,6 +26,7 @@ import unicodedata
 import logging
 
 from core import texte_libre
+from core.conflit_etat import ConflitEtat
 
 logger = logging.getLogger(__name__)
 
@@ -888,10 +889,43 @@ def conflits_creneau(visite):
     return conflits
 
 
+class VisiteExistante(ConflitEtat):
+    """D-CHL5-74 — 409 : une visite à venir est déjà posée sur ce lead, elle
+    n'est remplacée qu'après une confirmation explicite. Le corps est posé TEL
+    QUEL : DRF changerait l'identifiant et les valeurs absentes en texte."""
+
+    def __init__(self, visite):
+        heure, qui = visite.heure_debut, _commercial_nom(visite)
+        message = f'Une visite existe le {visite.date_prevue:%d/%m/%Y}'
+        if heure:
+            message += f' à {_heure_parlee(heure)}'
+        if qui:
+            message += f', avec {qui}'
+        super().__init__(f'{message}.')
+        self.detail = {
+            'detail': f'{message}.',
+            'code': 'visite_existante',
+            'visite_existante': {
+                'id': visite.pk,
+                'date_prevue': visite.date_prevue.isoformat(),
+                'heure_debut': f'{heure:%H:%M}' if heure else None,
+                'technicien': qui or None,
+            },
+        }
+
+
+def refuser_si_visite_a_venir(lead):
+    """D-CHL5-74 — lève ``VisiteExistante`` si le rendez-vous en attente du lead
+    est encore À VENIR (aujourd'hui compris). N'écrit rien."""
+    existante = visite_en_attente(lead)
+    if existante is not None and not erreur_date_passee(existante.date_prevue):
+        raise VisiteExistante(existante)
+
+
 def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
                      replanifier=False, date_requise=True,
                      assigne_par_defaut=None, heure_debut=None,
-                     duree_minutes=None):
+                     duree_minutes=None, avertir_existante=False):
     """VISITE-CADENCE — POSE un rendez-vous de visite technique sur un lead.
 
     C'est la porte que le CRM appelle depuis la fiche lead (frontière M3 : il
@@ -937,6 +971,10 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
     ``assigne_par_defaut`` n'assigne qu'une visite NOUVELLE quand
     ``commercial`` est absent (le créateur, côté API) — jamais un rendez-vous
     déplacé.
+
+    D-CHL5-74 — ``avertir_existante=True`` (les écrans, tant que la personne n'a
+    pas confirmé) : une visite à venir lève ``VisiteExistante`` (409) et rien
+    n'est écrit. Les appels internes (réservation du client) gardent le défaut.
     """
     from .models import VisiteTerrain
 
@@ -959,6 +997,8 @@ def planifier_visite(lead, user, date_prevue, commercial=None, notes='',
     if erreurs:
         return None, erreurs
 
+    if avertir_existante and date_prevue is not None:
+        refuser_si_visite_a_venir(lead)
     if replanifier and date_prevue is not None:
         en_attente = visite_en_attente(lead)
         if en_attente is not None:

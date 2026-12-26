@@ -13,6 +13,13 @@ def nom_affiche_client(prenom, nom):
     return ' '.join(p.strip() for p in (prenom, nom) if p and p.strip())
 
 
+def libelle_chantier(installation):
+    """« Client (référence) » d'un chantier ; la seule référence sans client."""
+    client = installation.client
+    nom = client and nom_affiche_client(client.prenom, client.nom)
+    return f'{nom} ({installation.reference})' if nom else installation.reference
+
+
 PERSONNE_SANS_NOM = "un membre de l'équipe"
 
 

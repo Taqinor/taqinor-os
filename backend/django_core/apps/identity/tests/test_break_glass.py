@@ -5,9 +5,11 @@ il contourne enforce-SSO ; expire/révoque automatiquement (restaure le rôle) ;
 chaque usage est tracé ; scopé société ; MFA exigée côté Directeur.
 """
 from datetime import timedelta
+from unittest import mock
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 
 from apps.audit.models import AuditLog
 from authentication.models import CustomUser
@@ -19,6 +21,34 @@ from apps.identity.models import BreakGlassGrant, IdentityProvider
 from apps.identity.selectors import (
     is_break_glass_active, local_password_login_blocked,
 )
+
+
+class SoiMemeSansBaseTests(SimpleTestCase):
+    """D-CHL5-73 — personne ne s'accorde l'accès d'urgence."""
+
+    def _accorder(self, cible, par):
+        with mock.patch.object(BreakGlassGrant.objects, 'create') as cree, \
+                mock.patch.object(CustomUser, 'save'), \
+                mock.patch('apps.identity.breakglass._audit'), \
+                mock.patch('apps.identity.breakglass._notify_directeurs'):
+            try:
+                grant_break_glass(target=cible, motif='panne', duree_minutes=30, accorde_par=par)
+            finally:
+                self.octrois = cree.call_count
+
+    def test_soi_meme_refuse_directeur_et_superutilisateur_compris(self):
+        for compte in (CustomUser(pk=1, username='a', role_legacy='admin'),
+                       CustomUser(pk=2, username='s', is_superuser=True)):
+            with self.assertRaises(PermissionDenied) as refus:
+                self._accorder(compte, CustomUser(pk=compte.pk, username=compte.username))
+            self.assertEqual(refus.exception.detail['code'], 'acces_urgence_soi_meme')
+            self.assertIn('demandez à un autre', str(refus.exception.detail['detail']))
+            self.assertEqual(self.octrois, 0)
+
+    def test_un_autre_ou_le_systeme_passe(self):
+        for par in (CustomUser(pk=1, username='a'), None):
+            self._accorder(CustomUser(pk=9, username='z'), par)
+            self.assertEqual(self.octrois, 1)
 
 
 class BreakGlassServiceTests(TestCase):
@@ -71,8 +101,6 @@ class BreakGlassServiceTests(TestCase):
 
     def test_un_octroi_en_echec_n_arrete_pas_les_autres(self):
         """ACEL16 — un octroi qui lève n'empêche pas la révocation du suivant."""
-        from unittest import mock
-
         from apps.identity import breakglass
         autre = UserFactory(company=self.company, username='ops2')
         grants = [grant_break_glass(target=cible, motif='x', duree_minutes=30, accorde_par=None)
@@ -133,6 +161,14 @@ class BreakGlassEndpointTests(TenantAPITestCase):
         self.assertEqual(r.status_code, 201, r.content)
         target.refresh_from_db()
         self.assertEqual(target.role_legacy, CustomUser.ROLE_ADMIN)
+
+    def test_soi_meme_403_et_rien_n_est_eleve(self):
+        admin = self._admin_with_mfa()
+        r = self.client_as(user=admin).post(
+            self.URL, {'user_id': admin.id, 'motif': 'panne'}, format='json')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(r.json()['code'], 'acces_urgence_soi_meme')
+        self.assertFalse(BreakGlassGrant.objects.filter(user=admin).exists())
 
     def test_enf11_corps_mal_forme_400_pas_500(self):
         """ENF11 — motif liste / durée hors bornes / corps non objet = 400."""

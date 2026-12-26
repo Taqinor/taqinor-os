@@ -130,8 +130,12 @@ export function useBrouillonEcran(ctx) {
   const [gesteSur, setGesteSur] = useState(null)
   const snapshotRef = useRef(snapshotJson)
   snapshotRef.current = snapshotJson // eslint-disable-line react-hooks/refs -- dernier écran rendu, lu au geste (D-ENF22)
+  // D1 — une retouche faite PENDANT la fenêtre de capture entre dans la référence : `dirty` ne la voit pas. Elle est
+  // retenue ici, pour ne jamais dire « rien à enregistrer » à qui vient de saisir.
+  const retoucheAbsorbeeRef = useRef(false)
   useEffect(() => {
     if (!editId) return undefined
+    retoucheAbsorbeeRef.current = false
     const suivi = suivreGestes(document, () => { setReferenceEcran(snapshotRef.current); setGesteSur(editId) })
     gestesRef.current = suivi
     return () => { suivi.arreter(); gestesRef.current = null }
@@ -139,6 +143,7 @@ export function useBrouillonEcran(ctx) {
   useEffect(() => {
     const sansGeste = Boolean(editId) && gestesRef.current != null && !gestesRef.current.aGeste()
     if (sansGeste || Date.now() < captureReferenceJusqua.current) {
+      if (!sansGeste) retoucheAbsorbeeRef.current = true
       setReferenceEcran(snapshotJson)
     }
   }, [snapshotJson, editId]) // eslint-disable-line react-hooks/exhaustive-deps -- captureReferenceJusqua est un ref (stable) (D-ENF22)
@@ -163,7 +168,10 @@ export function useBrouillonEcran(ctx) {
     toast.info('Brouillon local ignoré : ce devis a été modifié depuis.')
   }, [brouillonPerime, discard])
   // Après un enregistrement réussi, l'état courant DEVIENT la référence.
-  const marquerEnregistre = () => setReferenceEcran(snapshotJson)
+  const marquerEnregistre = () => {
+    retoucheAbsorbeeRef.current = false
+    setReferenceEcran(snapshotJson)
+  }
 
   // Restauration : réinjecte le snapshot sauvegardé dans tous les setters.
   const handleRestoreDraft = () => {
@@ -267,6 +275,6 @@ export function useBrouillonEcran(ctx) {
   return {
     restored, discard, clear, savedAt, brouillonProposable, marquerEnregistre, handleRestoreDraft,
     // EDC7 — l'état « non enregistré » suivi par le panneau (onDirtyChange).
-    dirty,
+    dirty, retoucheAbsorbeeRef,
   }
 }

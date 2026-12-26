@@ -595,7 +595,7 @@ class ReceptionAbimesTests(_Gestes, TestCase):
 
         self.assertEqual(quantites_en_route_des_chantiers(
             [self.company.id], [chantier.id], [produit.id, autre.id]),
-            {(chantier.id, produit.id): 0, (chantier.id, autre.id): 5})
+            ({(chantier.id, produit.id): 0, (chantier.id, autre.id): 5}, {}))
         self.assertEqual(_en_retard(self.company, [produit.id, autre.id]), {autre.id})
         self.assertEqual(
             atp_produit(self.company, produit)['quantite_a_cette_date'], 0)

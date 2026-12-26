@@ -119,6 +119,20 @@ describe('PlanificationPage — Planning de la semaine : absences', () => {
     expect(propose.title.endsWith(attendu ? `${attendu}.` : 'moins chargés.')).toBe(true)
   })
 
+  it('une absence que la colonne de l’équipe dit déjà ne se redit pas sous la barre de charge', async () => {
+    const d = lot3()
+    Object.assign(d.indisponibilites[0], { libelle: 'véhicule au garage', du: '2026-12-21', au: '2026-12-21', jours: ['2026-12-21'], toute_l_equipe: true, equipe_id: 8 })
+    Object.assign(d.charge[1], { jours_indisponibles: ['2026-12-21'], raisons_indisponibles: [{ date: '2026-12-21', libelle: 'véhicule au garage', jusquau: '2026-12-21' }] })
+    d.indisponibilites = [d.indisponibilites[0]]
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(bandeDe('Équipe Youssef')).toHaveTextContent('véhicule au garage jusqu’au lun. 21')
+    const charge = screen.getByRole('img', { name: /^Équipe Youssef : / })
+    expect(charge.querySelector('.pl-charge__absence')).toBeNull()
+    expect(charge).toHaveAccessibleName(/véhicule au garage lun\. 21/)
+  })
+
   it('G9 · retirer le congé d’UNE personne ne dit pas que l’équipe redevient disponible', async () => {
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')

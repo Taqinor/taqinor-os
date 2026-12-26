@@ -1076,3 +1076,15 @@ describe('CinClientLie — le CIN du client depuis la fiche du lead', () => {
     expect(screen.getByTestId('lw-cin-ouvrir')).toBeDisabled()
   })
 })
+
+const RAISON_OPPOSE = 'Ce client ne veut plus être contacté : pas de message WhatsApp.'
+
+describe('D-CHL5-61 — client qui ne veut plus être contacté : le rail', () => {
+  it('« WhatsApp » disparaît avec sa raison ; « Appeler » reste', async () => {
+    render(<IdentityRail state={makeState({ ne_plus_contacter: true })} onAction={vi.fn()} users={[]} />)
+    expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
+    expect(screen.getByText(RAISON_OPPOSE)).toBeInTheDocument()
+    ouvrirPlus()
+    expect(await screen.findByRole('menuitem', { name: /Appeler/ })).not.toHaveAttribute('aria-disabled', 'true')
+  })
+})

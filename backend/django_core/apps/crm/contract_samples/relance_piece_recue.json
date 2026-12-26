@@ -33,6 +33,7 @@
     "lead_est_junk": false,
     "lead_contact_preference": "",
     "lead_pii_masquee": false,
+    "lead_ne_plus_contacter": false,
     "conditions_suite": {},
     "suites": {},
     "cle": "",

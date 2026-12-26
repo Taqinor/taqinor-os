@@ -1074,9 +1074,9 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
         immédiatement le lien public du devis (proposition ET suivi, même
         jeton) en posant ``ShareLink.revoque_le``. Devis d'une autre société →
         404 (``get_object`` borné à la société). Aucun statut écrit."""
-        from ..domain.suivi import revoquer_liens_publics
+        from ..domain.suivi import revoquer_a_la_main
         devis = self.get_object()
-        nombre, quand = revoquer_liens_publics(devis)
+        nombre, quand = revoquer_a_la_main(devis, request.user)
         return Response({'revoques': nombre, 'revoque_le': quand})
 
     @extend_schema(

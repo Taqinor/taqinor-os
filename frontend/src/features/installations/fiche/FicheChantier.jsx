@@ -16,6 +16,8 @@ import PhotosDuClient from './PhotosDuClient'
 import { dateCourte, dateLongue } from './dates'
 import useConfirmationPose from './useConfirmationPose'
 import useRappelPose from './useRappelPose'
+import usePoseADeplacer from './usePoseADeplacer'
+import { detailAvecMessage } from './messageClient'
 import { journeeAFaire } from './journeeAFaire'
 import ReplanifierTelephone from './ReplanifierTelephone'
 import { useHasPermission } from '../../../hooks/useHasPermission'
@@ -46,7 +48,8 @@ const finDuChantier = (inst) => {
   const etat = inst.etat_fiche ?? inst.etat_carte
   return etat?.niveau === 'a_surveiller' && etat.libelle ? etat.libelle : 'Chantier clôturé'
 }
-const GESTES_CONTACT = ['confirmer_pose', 'envoyer_rappel_whatsapp', 'donner_nouvelles']
+const RAPPELS = ['confirmer_pose', 'envoyer_rappel_whatsapp']
+const GESTES_CONTACT = [...RAPPELS, 'donner_nouvelles']
 
 function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler, contact }) {
   // C2 — acompte / étape à facturer : la vente du devis lié (même lien que
@@ -65,6 +68,7 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peu
     fixer_date_pose: planning,
     replanifier_prevenir: planning,
     commander_manques: materiel,
+    envoyer_commande: materiel,
     preparer_commande: materiel,
     fixer_reception: { libelle: 'Ouvrir les jalons', onClick: () => ouvrirOnglet?.('jalons') },
     confirmer_pose: rappel,
@@ -168,6 +172,9 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   const servie = installation.prochaine_action ?? null
   const actionServie = servie?.cle === 'dossier_82_21' && !servie.geste && bureau && gerer
     ? { ...servie, geste: 'renseigner_dossier' } : servie
+  // FID6-3 — pose à déplacer (dite par Aujourd'hui) : le rappel de la date n'est pas offert.
+  const deplacer = usePoseADeplacer({ id, actif: !chargement && servie?.cle === 'confirmer_pose' && RAPPELS.includes(servie.geste) })
+  const action = deplacer.action ?? (actionServie && { ...actionServie, detail: detailAvecMessage(actionServie.detail, fil) })
   const rappel = useRappelPose({ installation, date: pose?.date_debut || installation.date_pose_prevue })
   const confirmationPose = useConfirmationPose({ id, jourPose, actif: !chargement && installation.peut_lire_confirmation === true, onFait: () => { chargerFil(); rafraichir?.() } })
   // Pose commencée (servi) : son premier jour et « jour 2 sur 4 », jamais la prochaine journée comme date de pose.
@@ -228,13 +235,13 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
           <div className="ch-fiche__haut">
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
-            <ProchaineAction action={actionServie} fin={finDuChantier(installation)}
+            <ProchaineAction action={action} fin={finDuChantier(installation)}
               gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler: rappel.rappeler, contact })}
-              occupe={rappel.occupe} refus={rappel.refus || (GESTES_CONTACT.includes(installation.prochaine_action?.geste) ? contact?.refus : null)} />
+              occupe={rappel.occupe || deplacer.enCours} refus={rappel.refus || (GESTES_CONTACT.includes(action?.geste) ? contact?.refus : null)} />
             {rappel.dialogue}
           </div>
           <div className="ch-fiche__bas">
-            <FilChantier fil={fil} etat={etatFil} onReessayer={reessayerFil} onNoter={ecritureOuverte(installation, 'noter') ? onNoter : undefined} onDeposer={ecritureOuverte(installation, 'joindre') ? onDeposer : undefined} onVoirPlus={voirPlus} onSaisie={onSaisie}
+            <FilChantier fil={fil} vendeur={installation.client_site?.suivi_par ?? null} etat={etatFil} onReessayer={reessayerFil} onNoter={ecritureOuverte(installation, 'noter') ? onNoter : undefined} onDeposer={ecritureOuverte(installation, 'joindre') ? onDeposer : undefined} onVoirPlus={voirPlus} onSaisie={onSaisie}
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
               enTete={<PhotosDuClient id={id} actif={bureau} refusContact={contact?.refus ?? null} client={installation.client_site?.nom || nomClient} />}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />

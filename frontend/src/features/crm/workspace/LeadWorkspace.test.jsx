@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, dupMatches, assigneeReel, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
-import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
 import LeadWorkspace from './LeadWorkspace'
@@ -351,5 +351,28 @@ describe('ACAL1245 — responsable servi dans le sélecteur de la fiche', () => 
     })
     expect(bouton).not.toHaveTextContent('Non assigné')
     assigneeReel.current = false
+  })
+})
+
+describe('D-CHL5-61 — client qui ne veut plus être contacté : la barre du téléphone', () => {
+  it('« WhatsApp » laisse place à sa raison ; « Appeler » et « Note » restent', async () => {
+    const origine = window.matchMedia
+    window.matchMedia = (q) => ({
+      matches: q === '(max-width: 767px)', media: q,
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+    })
+    try {
+      const lead = { ...LEAD_A, telephone: '0612345678', ne_plus_contacter: true }
+      crmApi.getLead.mockResolvedValueOnce({ data: lead })
+      renderEdit({ lead })
+      await settled()
+      const barre = within(screen.getByRole('toolbar', { name: 'Actions rapides' }))
+      expect(barre.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
+      expect(barre.getByText('Ce client ne veut plus être contacté : pas de message WhatsApp.')).toBeInTheDocument()
+      expect(barre.getByRole('button', { name: /Appeler/ })).toBeEnabled()
+      expect(barre.getByRole('button', { name: /Note/ })).toBeInTheDocument()
+    } finally {
+      window.matchMedia = origine
+    }
   })
 })

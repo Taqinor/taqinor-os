@@ -105,7 +105,7 @@ api.interceptors.response.use(
   (response) => {
     noterDansTampon(response.config, response)
     finDeCoupure() // AVIS342 — le serveur répond : la coupure est finie
-    if (response.config?.method !== 'get' && response.config?.url?.startsWith('/installations/')) noterEcritureAcceptee()
+    if (response.config?.method !== 'get' && response.config?.url?.replace(/^\/api\/django/, '').startsWith('/installations/')) noterEcritureAcceptee()
     return response
   },
   async (error) => {

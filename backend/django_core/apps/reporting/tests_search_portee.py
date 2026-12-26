@@ -94,7 +94,8 @@ class RecherchePorteeTests(TestCase):
         ligne = groupes['ticket']['results'][0]
         self.assertEqual(ligne['id'], self.ticket.pk)
         self.assertNotIn(CHIFFRE[:4], str(groupes))
-        self.assertTrue(MENTION.startswith(ligne['sublabel'].partition('reste ')[2]))
+        # La mention se lit entière : « [montant réservé » ne dit rien.
+        self.assertEqual(ligne['sublabel'].partition('reste ')[2], MENTION)
         self.assertEqual([c['id'] for c in groupes['chantier']['results']],
                          [self.chantier.pk])
 
