@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { CalendarClock } from 'lucide-react'
@@ -583,7 +583,6 @@ export default function RelancesSuiviPage() {
   const prenom = useSelector((s) => s.auth.user?.first_name)
   // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
   const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null)
-  const lirePriseEnMain = useCallback(() => Promise.resolve(priseEnMain), [priseEnMain])
   const [carteFermee, setCarteFermee] = useState(false)
   const carte = priseEnMain && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')
@@ -863,7 +862,7 @@ export default function RelancesSuiviPage() {
       {carte && (
         <div className="mb-3 xl:absolute xl:bottom-0 xl:right-0 xl:top-0 xl:mb-0 xl:w-[400px]">
           <div className="xl:sticky xl:top-0 xl:h-[calc(100dvh-7rem)]">
-            <CartePriseEnMain prenom={prenom} lire={lirePriseEnMain}
+            <CartePriseEnMain prenom={prenom} donnees={priseEnMain}
               onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
           </div>
         </div>

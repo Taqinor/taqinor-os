@@ -1545,6 +1545,13 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/', undefined, { suppressErrorToast: true })
   })
 
+  it('une lecture au montage, pas de relecture sans cause', async () => {
+    rendre()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await act(() => new Promise((r) => setTimeout(r, 100)))
+    expect(lecture.mock.calls.filter(([url]) => url === MOI)).toHaveLength(1)
+  })
+
   it('fonction éteinte pour la société : aucune lecture, aucune carte', async () => {
     const auth = { user: { id: 7 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'], modulesDesactives: ['prise_en_main'] }
     render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>

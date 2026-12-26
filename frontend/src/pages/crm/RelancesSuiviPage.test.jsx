@@ -653,6 +653,21 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     expect(lecture).toHaveBeenCalledWith(MOI, { suppressErrorToast: true })
   })
 
+  it('une lecture au montage, une copie, aucune relecture sans cause', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    let copies = 0
+    const compter = () => { copies += 1 }
+    window.addEventListener('priseEnMain:copie', compter)
+    try {
+      mount()
+      await screen.findByRole('complementary', { name: 'Ma prise en main' })
+      await new Promise((r) => setTimeout(r, 100))
+    } finally { window.removeEventListener('priseEnMain:copie', compter) }
+    expect(lecture.mock.calls.filter(([url]) => url === MOI)).toHaveLength(1)
+    // La lecture range sa copie (une fois par couche, au plus deux) : au-delà, c'est une boucle.
+    expect(copies).toBeLessThanOrEqual(2)
+  })
+
   it('sans accord, aucun changement (ni à l’échec de la route)', async () => {
     const rendus = []
     for (const reponse of [
