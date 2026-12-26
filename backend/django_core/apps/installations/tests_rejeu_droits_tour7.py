@@ -143,7 +143,7 @@ class RejeuDroitsTour7Tests(TestCase):
             site = self._fiche(nom)['client_site']
             self.assertEqual((site['peut_appeler'], site['motif']),
                              (False, MOTIF_CONTACT_REFUSE), nom)
-        self.assertIsNone(self._fiche('Technicien')['client_site']['telephone'])
+            self.assertIsNone(site['telephone'], nom)
 
     # ── ACHT1923 — l'opposition suit la personne, pas la fiche du chantier ─
     def _refus(self, **champs):
@@ -171,6 +171,50 @@ class RejeuDroitsTour7Tests(TestCase):
             self.assertEqual(self._refus(lead=lead), (False, MOTIF_CONTACT_REFUSE, None))
             inst = Installation.objects.get(pk=self.inst.pk)
             self.assertEqual(_lien_ou_motif(inst, 'Bonjour'), (None, MOTIF_CONTACT_REFUSE))
+
+    def test_client_oppose_aucun_numero_servi_au_bureau_non_plus(self):
+        """ROUGE sans la correction : ``client_site.telephone`` sortait encore
+        au Directeur et au Responsable. L'opposition vient du lead du
+        chantier, d'un autre lead du client ou d'un lead au même numéro ; ni
+        l'en-tête ni une intervention (liste et fiche) ne sert le numéro.
+        Joignable (ou opposé dans une AUTRE société) : le numéro sort."""
+        from apps.crm.selectors import MOTIF_CONTACT_REFUSE
+        from apps.installations.models import Intervention
+        Installation.objects.filter(pk=self.inst.pk).update(
+            contact_site_nom='Gardien', contact_site_telephone='0612345678')
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            technicien=self.comptes['Technicien'], created_by=self.comptes['Directeur'])
+        base_iv = '/api/django/installations/interventions/'
+
+        def servis(nom):
+            api = APIClient()
+            api.force_authenticate(self.comptes[nom])
+            lus = [api.get(base_iv), api.get(f'{base_iv}{iv.pk}/')]
+            self.assertEqual([r.status_code for r in lus], [200, 200], nom)
+            return self._fiche(nom)['client_site'], json.dumps([r.data for r in lus], default=str)
+        ailleurs = Company.objects.create(slug='rejeu-t7-num', nom='Ailleurs')
+        Lead.objects.create(company=ailleurs, nom='Voisine', telephone='0612345678',
+                            ne_plus_contacter=True)
+        lecteurs = ('Directeur', 'Responsable', 'Technicien')
+        for nom in lecteurs:
+            site, interventions = servis(nom)
+            self.assertEqual((site['telephone'], site['motif']), ('0612345678', None), nom)
+            self.assertIn('0612345678', interventions, nom)
+        for cas, champs in (('lead du chantier', {}), ('autre lead', {'client': self.client_fiche}),
+                            ('même numéro', {'telephone': '+212 6 12 34 56 78'})):
+            Lead.objects.filter(company=self.company).update(ne_plus_contacter=False)
+            if champs:
+                Lead.objects.create(company=self.company, nom=cas, ne_plus_contacter=True, **champs)
+            else:
+                Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
+            for nom in lecteurs:
+                with self.subTest(cas=cas, profil=nom):
+                    site, interventions = servis(nom)
+                    self.assertEqual((site['peut_appeler'], site['motif']),
+                                     (False, MOTIF_CONTACT_REFUSE))
+                    self.assertNotIn('0612345678', json.dumps(site, default=str))
+                    self.assertNotIn('0612345678', interventions)
 
     def test_opposition_du_meme_numero_ecrit_autrement_suivie(self):
         """Un lead opposé SANS lien avec le client, au même numéro (celui du

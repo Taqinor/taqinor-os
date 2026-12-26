@@ -76,7 +76,7 @@ def numero_du_chantier(installation):
     fiche : contact du site, client, puis lead (WhatsApp, téléphone ; le lead du
     devis est recopié sur le chantier à sa création). SANS la garde de contact
     ni le droit sur les coordonnées : l'appelant les applique
-    (``_lien_ou_motif`` ici, ``telephone_servi_au_terrain`` sur la fiche).
+    (``_lien_ou_motif`` ici, ``entete_chantier.client_site`` sur la fiche).
     Aucune requête si ``client`` et ``lead`` sont chargés."""
     client = installation.client if installation.client_id else None
     lead = installation.lead if installation.lead_id else None

@@ -8,7 +8,7 @@ import { ecritureOuverte } from '../ecritures'
 /* Peut-on contacter ce client depuis la fiche ? UNE réponse pour toute la fiche (carte
    du client, Aperçu, prochaine action, photos), lue dans le chantier lui-même :
    `client_site.peut_appeler` et `client_site.motif`, servis à TOUS les profils (P46-01).
-   Le numéro peut rester servi au bureau pour une personne opposée : il n'autorise rien,
+   Aucun numéro n'est servi pour une personne opposée, bureau compris (ACHT1923) ;
    seul `peut_appeler: true` ouvre un geste. Refus : motif dit tel quel, Directeur compris
    (pas de passe-outre), sans renvoi vers un autre écran (T8-1). Clé absente : tout est fermé.
    `whatsapp` est un GESTE : le lien est demandé au serveur à l'appui (`lien-whatsapp`), qui le

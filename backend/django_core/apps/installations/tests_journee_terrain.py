@@ -209,8 +209,8 @@ class JourneeTerrainTests(TestCase):
         """ACHT1516 — UNE règle (``telephone_servi_au_terrain``) pour tout
         lecteur hors Ma journée : ``GET interventions/``, ``GET
         interventions/<id>/``, l'en-tête de la fiche et le compte rendu
-        imprimé. Client opposé : rien au Technicien ; le bureau garde le
-        numéro ; client joignable : le numéro sort."""
+        imprimé. Client opposé : rien au Technicien ; le bureau ne garde que
+        le champ qu'il saisit (ACHT1923) ; client joignable : le numéro sort."""
         from django.core.management import call_command
 
         from apps.installations.entete_chantier import client_site
@@ -238,7 +238,8 @@ class JourneeTerrainTests(TestCase):
         inst = Installation.objects.select_related('lead', 'client').get(pk=self.inst.pk)
         self.assertIsNone(telephone_servi_au_terrain(inst, self.user, '0612345678'))
         self.assertEqual(telephone_servi_au_terrain(inst, bureau, '0612345678'), '0612345678')
-        self.assertIsNone(client_site(inst, self.user)['telephone'])
+        for compte in (self.user, bureau):
+            self.assertIsNone(client_site(inst, compte)['telephone'])
         self.assertEqual(_telephone_imprime(inst, '0612345678'), '')
         # Critique tour 4 — la fiche du chantier (détail et liste) ne sert pas
         # non plus ce numéro au terrain ; le bureau, lui, le garde.
