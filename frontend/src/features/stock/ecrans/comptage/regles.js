@@ -1,4 +1,4 @@
-import { compte, jour, lieu } from '../../commun/mots'
+import { compte, jour, lieu, nomCourt } from '../../commun/mots'
 
 /* Stock L5 — les règles d'un comptage, communes au bureau et au téléphone. Rien n'est calculé qui ne soit
    servi : une valeur absente rend `null` et l'écran omet sa zone. */
@@ -25,7 +25,7 @@ export const signe = (n) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`)
 
 /** La case lue dans `rangement` (« allée B, B1 » se dit « B1 » sur la feuille) ; `null` s'il n'est pas servi. */
 export const codeCase = (article) => article?.rangement?.split(', ').pop() ?? null
-export const nomDit = (article, ligne) => article?.nom_court || ligne.designation
+export const nomDit = (article, ligne) => nomCourt(article) || ligne.designation
 
 /** Les écarts qui restent à appliquer. */
 export const aAppliquer = (lignes) => lignes.filter((l) => ecartDe(l) && !l.applique_le)

@@ -5,8 +5,8 @@ import useLecture from '../../commun/useLecture'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { frenchError } from '../../../../lib/frenchError'
 
-/* Une feuille de comptage et ses gestes. Avant d'écrire un nombre, la feuille est relue : le nombre posé entre
-   temps par un autre n'est jamais remplacé sans qu'on le demande (`conflit`). */
+/* Une feuille de comptage et ses gestes. Chaque nombre part avec `compte_le_lu` (le compte lu à l'écran) : si un
+   autre a compté entre-temps, le serveur répond 409 avec les deux nombres et l'écran demande lequel garder (`conflit`). */
 export default function useComptage(id) {
   const lire = useCallback(() => lectures.comptage(id), [id])
   const { donnees, erreur, chargement, lueA, relire } = useLecture(id ? lire : null)
@@ -23,7 +23,8 @@ export default function useComptage(id) {
      reprise après panne garde la même ; neuve quand le contenu change, ou après une réussite. */
   const gestes = useRef(new Map())
   const unGeste = (place, args) => {
-    const marque = JSON.stringify(args.corps)
+    // `compte_le_lu` hors de la marque : « Prendre N » est le même geste, donc la même clé.
+    const marque = JSON.stringify({ ...args.corps, compte_le_lu: undefined })
     let geste = gestes.current.get(place)
     if (geste?.marque !== marque) {
       geste = { marque, cle: makeOpId(), enCours: null }
@@ -42,32 +43,38 @@ export default function useComptage(id) {
   const lignes = (session?.lignes ?? []).map((l) => ({ ...l, ...posees[l.id] }))
   const article = useCallback((l) => produits?.find((p) => p.id === l.produit) ?? null, [produits])
 
+  /* 409 avec `quantite_en_base` : un autre a compté. La feuille relue dit qui et quand. */
+  const montrerConflit = async (ligne, { quantite_en_base: enBase, quantite_saisie: tapee }) => {
+    let frais = null
+    try { frais = (await lectures.comptage(id)).lignes?.find((l) => l.id === ligne.id) } catch { /* les deux nombres suffisent */ }
+    setConflit({ ligne: { ...ligne, compte_par: null, compte_le: null, ...frais, quantite_comptee: enBase }, valeur: tapee })
+  }
+
   const ecrireLigne = async (ligne, corps) => {
     setRefus(null)
     try {
       const rendu = await unGeste(`${ligne.id}:${Object.keys(corps)[0]}`, { titre: `Comptage : ${ligne.designation}`, methode: 'patch', url: adresses.ligneComptage(ligne.id), corps })
-      setPosees((p) => ({ ...p, [ligne.id]: { ...p[ligne.id], ...corps, ...(rendu.donnees ?? {}) } }))
+      // Gardé sur le téléphone : ce compte-là n'a pas encore de date au serveur, on ne la compare plus.
+      const pose = { ...corps, ...(rendu.donnees ?? {}), ...(rendu.etat === 'garde' ? { enAttente: true } : {}) }
+      delete pose.compte_le_lu
+      setPosees((p) => ({ ...p, [ligne.id]: { ...p[ligne.id], ...pose } }))
       relire()
-      return { ...ligne, ...corps, ...(rendu.donnees ?? {}) }
+      return { ...ligne, ...pose }
     } catch (e) {
-      setRefus(frenchError(e, "Le nombre n'a pas été enregistré."))
+      const data = e?.response?.data
+      if (e?.response?.status === 409 && data?.quantite_en_base !== undefined) await montrerConflit(ligne, data)
+      else setRefus(frenchError(e, "Le nombre n'a pas été enregistré."))
       return null
     }
   }
 
-  /* Rend la ligne enregistrée, ou `null` (refus, ou un autre a compté : l'écran demande lequel garder). */
+  /* Rend la ligne enregistrée, ou `null` (refus, ou un autre a compté). `forcer` : « Prendre N », comparé au compte
+     qui vient d'être montré, pour qu'un troisième ne soit pas écrasé non plus. */
   const saisir = async (ligne, valeur, { forcer = false } = {}) => {
+    const lu = forcer ? (conflit?.ligne.id === ligne.id ? conflit.ligne.compte_le ?? undefined : undefined)
+      : ligne.enAttente ? undefined : ligne.compte_le ?? null
     setConflit(null)
-    if (!forcer) {
-      try {
-        const frais = (await lectures.comptage(id)).lignes?.find((l) => l.id === ligne.id)
-        if (frais?.compte && frais.compte_le !== ligne.compte_le && frais.quantite_comptee !== valeur) {
-          setConflit({ ligne: frais, valeur })
-          return null
-        }
-      } catch { /* la relecture a échoué : l'écriture dira elle-même ce qui ne va pas */ }
-    }
-    const corps = { quantite_comptee: valeur, compte: true }
+    const corps = { quantite_comptee: valeur, compte: true, ...(lu === undefined ? {} : { compte_le_lu: lu }) }
     return ecrireLigne(ligne, corps)
   }
 

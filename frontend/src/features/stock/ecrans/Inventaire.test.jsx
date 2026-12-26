@@ -23,8 +23,8 @@ const LIEUX = exempleContrat('stock', 'lieux_stock')
 const avec = (ligne) => ({ ...FEUILLE, lignes: [{ ...FEUILLE.lignes[0], ...ligne }] })
 const PAS_COMPTEE = { compte: false, quantite_comptee: null, quantite_theorique: null, ecart: null, compte_par: '', compte_le: null }
 
-const monter = (telephone = false) => render(
-  <MemoryRouter initialEntries={[`/stock/inventaire?comptage=${FEUILLE.id}`]}>
+const monter = (telephone = false, url = `/stock/inventaire?comptage=${FEUILLE.id}`) => render(
+  <MemoryRouter initialEntries={[url]}>
     <ContexteStock.Provider value={{ telephone, placeSousTitre: null, placeAction: null, poserTitre: () => {} }}>
       <Inventaire />
     </ContexteStock.Provider>
@@ -62,16 +62,23 @@ describe('Inventaire', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Compter le dernier ici' }))
     await userEvent.type(screen.getByRole('textbox'), '8{Enter}')
     await waitFor(() => expect(ecrire).toHaveBeenCalled())
-    expect(ecrire.mock.calls[0][2]).toEqual({ quantite_comptee: 8, compte: true })
+    expect(ecrire.mock.calls[0][2]).toEqual({ quantite_comptee: 8, compte: true, compte_le_lu: null })
   })
 
-  it('n’écrase pas le nombre qu’un autre vient de poser', async () => {
+  it('409 : un collègue a compté entre-temps, les deux nombres sont montrés, rien n’est écrasé sans choix', async () => {
     lectures.comptage.mockResolvedValueOnce(avec(PAS_COMPTEE)).mockResolvedValue(FEUILLE)
+    ecrire.mockRejectedValueOnce({ response: { status: 409, data: { quantite_en_base: 8, quantite_saisie: 9 } } })
     monter()
     await userEvent.click(await screen.findByRole('button', { name: 'Compter le dernier ici' }))
     await userEvent.type(screen.getByRole('textbox'), '9{Enter}')
-    expect(await screen.findByRole('button', { name: 'Prendre 9' })).toBeInTheDocument()
-    expect(ecrire).not.toHaveBeenCalled()
+    expect(await screen.findByText(/Omar a compté 8 .*vous avez saisi 9/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Garder 8' })).toBeInTheDocument()
+    expect(ecrire).toHaveBeenCalledTimes(1)
+    expect(ecrire.mock.calls[0][2]).toEqual({ quantite_comptee: 9, compte: true, compte_le_lu: null })
+    await userEvent.click(screen.getByRole('button', { name: 'Prendre 9' }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
+    expect(ecrire.mock.calls[1][2].compte_le_lu).toBe(FEUILLE.lignes[0].compte_le)
+    expect(ecrire.mock.calls[1][3]).toBe(ecrire.mock.calls[0][3])
   })
 
   it('sans le droit d’administrateur, pas de bouton « Appliquer »', async () => {
@@ -104,7 +111,7 @@ describe('Inventaire', () => {
     expect(screen.queryByText(/Le système en attendait/)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Garder 9 et continuer' }))
     await waitFor(() => expect(ecrire).toHaveBeenCalled())
-    expect(ecrire.mock.calls[0][2]).toEqual({ quantite_comptee: 9, compte: true })
+    expect(ecrire.mock.calls[0][2]).toEqual({ quantite_comptee: 9, compte: true, compte_le_lu: null })
   })
 
   it('deux appuis = une saisie ; après une panne la clé reste, un autre nombre en prend une neuve', async () => {
@@ -128,5 +135,15 @@ describe('Inventaire', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Garder 8 et continuer' }))
     await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(3))
     expect(ecrire.mock.calls[2][3]).not.toBe(ecrire.mock.calls[0][3])
+  })
+
+  it('crée la feuille du lieu avec sa clé d’envoi', async () => {
+    lectures.lieux.mockResolvedValue([{ ...LIEUX.lieux[0], comptage_en_cours: null }])
+    ecrire.mockResolvedValue({ id: FEUILLE.id })
+    monter(true, '/stock/inventaire')
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(LIEUX.lieux[0].nom) }))
+    await waitFor(() => expect(ecrire).toHaveBeenCalled())
+    expect(ecrire.mock.calls[0][2]).toEqual(expect.objectContaining({ emplacement: LIEUX.lieux[0].id }))
+    expect(ecrire.mock.calls[0][3]).toBeTruthy()
   })
 })

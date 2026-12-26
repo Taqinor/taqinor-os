@@ -3,7 +3,7 @@ import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { genreArticle } from '../../dessin/genreArticle'
 import { Compteur, EtatEnvoi, EtatLecture } from '../../commun/Pieces'
-import { chiffresDe, compte, heure, quantite } from '../../commun/mots'
+import { chiffresDe, compte, heure, quantite, uniteDe } from '../../commun/mots'
 import Segments from './Segments'
 import { Triangle } from './Signes'
 import { codeCase, compteurs, ecartDe, nomDit, motEcart, sensDe, titreComptage } from './regles'
@@ -41,7 +41,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
   const ecart = attendu === null || attendu === undefined || valeur === '' ? null : valeur - attendu
   const inchange = courante?.compte && valeur === courante.quantite_comptee
   const p = courante ? article(courante) : null
-  const unite = p ? quantite(2, p.unite) === '2' ? 'pièces' : p.unite : null
+  const unite = p ? quantite(2, uniteDe(p)) === '2' ? 'pièces' : uniteDe(p) : null
 
   const garder = async (n, options) => {
     setEnvoi(true)
@@ -86,7 +86,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, onFi
           {unite && <p className="st-tc__unite">{unite}</p>}
           {conflit ? (
             <div className="st-tc__bande" role="alert">
-              <div><span>{`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${conflit.ligne.quantite_comptee} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'}.`}</span></div>
+              <div><span>{`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${conflit.ligne.quantite_comptee} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'}, vous avez saisi ${conflit.valeur}.`}</span></div>
               <button type="button" onClick={garderLAutre}>{`Garder ${conflit.ligne.quantite_comptee}`}</button>
               <button type="button" onClick={() => garder(conflit.valeur, { forcer: true })}>{`Prendre ${conflit.valeur}`}</button>
             </div>

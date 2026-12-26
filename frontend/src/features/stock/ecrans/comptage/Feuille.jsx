@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Vignette from '../../dessin/Vignette'
 import { genreArticle } from '../../dessin/genreArticle'
-import { heure } from '../../commun/mots'
+import { heure, uniteDe } from '../../commun/mots'
 import Segments from './Segments'
 import { Coche, Note, Triangle } from './Signes'
 import { codeCase, compteurs, ecartDe, motEcart, nomRaison, personnes, sensDe, titreComptage } from './regles'
@@ -37,7 +37,7 @@ export default function Feuille({ comptage }) {
   const [frappes, setFrappes] = useState({})
   const { total, comptes } = compteurs(lignes)
   const qui = personnes(lignes)
-  const pieces = lignes.length > 0 && lignes.every((l) => ['u', 'pce', 'unité'].includes(article(l)?.unite))
+  const pieces = lignes.length > 0 && lignes.every((l) => ['u', 'pce', 'unité'].includes(uniteDe(article(l))))
   const rangees = lignes.some((l) => codeCase(article(l)))
   const colonnes = rangees ? COLONNES : COLONNES.filter(([c]) => c !== 'case')
   // La feuille se suit dans l'ordre des cases quand elles sont servies.
@@ -77,7 +77,7 @@ export default function Feuille({ comptage }) {
       </div>
       {conflit && (
         <p className="st-inv__conflit" role="alert">
-          {`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${conflit.ligne.quantite_comptee} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'} (${conflit.ligne.designation}).`}
+          {`${conflit.ligne.compte_par ?? 'Une autre personne'} a compté ${conflit.ligne.quantite_comptee} à ${heure(conflit.ligne.compte_le) ?? 'l’instant'}, vous avez saisi ${conflit.valeur} (${conflit.ligne.designation}).`}
           <button type="button" className="st-bouton st-bouton--contour" onClick={garderLAutre}>{`Garder ${conflit.ligne.quantite_comptee}`}</button>
           <button type="button" className="st-bouton st-bouton--contour" onClick={() => saisir(conflit.ligne, conflit.valeur, { forcer: true })}>{`Prendre ${conflit.valeur}`}</button>
         </p>
@@ -119,7 +119,7 @@ export default function Feuille({ comptage }) {
                   <span className="st-inv__saisie">
                     <input type="text" inputMode="numeric" aria-label={`Quantité comptée : ${l.designation}`} value={frappes[l.id] ?? ''}
                       onChange={(e) => setFrappes((f) => ({ ...f, [l.id]: e.target.value.replace(/\D/g, '') }))}
-                      onKeyDown={(e) => { if (e.key === 'Enter') garder(l, e.currentTarget) }} onBlur={() => garder(l)} />
+                      onKeyDown={(e) => { if (e.key === 'Enter') garder(l, e.currentTarget) }} onBlur={() => { if (conflit?.ligne.id !== l.id) garder(l) }} />
                     <span>Entrée pour garder</span>
                   </span>
                 ) : <span className="st-inv__cache">Attendu montré après le comptage</span>}
