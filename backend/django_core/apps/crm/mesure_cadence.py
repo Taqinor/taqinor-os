@@ -35,6 +35,8 @@ import datetime
 import logging
 import re
 
+from .exemple_ouverture import lead_ouvert
+
 logger = logging.getLogger(__name__)
 
 #: Les issues qui valent « on a eu le client au bout du fil ». Reprises à
@@ -309,7 +311,10 @@ def enregistrer_geste_appareil(company, geste, user_agent):
     """CAD178 — incrémente le compteur du jour (Casablanca) pour
     ``(company, geste, famille_appareil)``. BEST-EFFORT, appelée depuis les
     vues APRÈS le geste métier : une erreur ici (société absente, colonne
-    inconnue…) ne doit JAMAIS faire échouer la requête qui l'appelle."""
+    inconnue…) ne doit JAMAIS faire échouer la requête qui l'appelle. Un geste
+    sur la fiche d'exemple (PEM21) ne se compte pas."""
+    if lead_ouvert():
+        return
     from django.db.models import F
     from django.utils import timezone
 

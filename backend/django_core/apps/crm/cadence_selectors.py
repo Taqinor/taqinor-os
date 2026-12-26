@@ -6,6 +6,7 @@ inter-apps). N'importe jamais `.selectors` au niveau module.
 """
 import datetime
 
+from .exemple_ouverture import lead_ouvert
 from .portee_selectors import (
     portee_leads, leads_visibles,
 )
@@ -617,7 +618,8 @@ def relances_du_jour(company, user, scope='today', today=None):
 
 # ── RELANCE FOUNDATION — file des étapes de cadence de relance dues ─────────
 
-def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None):
+def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
+                        exemple=False):
     """RELANCE FOUNDATION — étapes de relance (``RelanceEtape``) DUES, pour le
     panneau « Relances du jour ».
 
@@ -644,6 +646,9 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None)
     compris) : le retard n'y est plus, il est déjà sous les yeux dans
     « maintenant » (avant : « retard + 7 jours », qui le doublait). La
     reconnaissance SQL d'une tâche est ``suite_touche.q_tache`` — la seule.
+
+    PEM21 — ``exemple=True`` : les étapes de la fiche d'exemple de ``user``
+    seulement, jamais mêlées aux vraies ni à leur compte.
     """
     import datetime as _dt
 
@@ -681,7 +686,7 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None)
     # Portée de visibilité : mêmes leads que scope_queryset(..., ['owner'])
     # appliqué à Lead, traduit ici en filtre sur `lead_id`.
     # ACRM28 — portée propriétaire ET périmètre d'entités.
-    visibles = leads_visibles(user, company)
+    visibles = leads_visibles(user, company, exemple=exemple)
     qs = qs.filter(lead_id__in=visibles.values('id'))
 
     if owner:
@@ -930,6 +935,8 @@ def journal_relance(company, user, lead_id):
     lead = scope_queryset(
         Lead.objects.filter(company=company, pk=lead_id), user,
         ['owner']).first()
+    if lead is None and lead_id == lead_ouvert():  # PEM21 — le référent lit
+        lead = Lead.objects.filter(company=company, pk=lead_id).first()
     if lead is None:
         return None
 

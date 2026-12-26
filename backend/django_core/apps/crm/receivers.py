@@ -687,7 +687,7 @@ def _emit_lead_entrees_modifiees(sender, instance, created, raw=False,
                                  **kwargs):
     avant = getattr(instance, '_entrees_moteur_avant', None)
     instance._entrees_moteur_avant = None
-    if raw:
+    if raw or instance.exemple:  # PEM21 — aucun calcul depuis un exemple
         return
     if created:
         # Relecture E5 B1(b) — un lead CRÉÉ avec au moins une entrée part en

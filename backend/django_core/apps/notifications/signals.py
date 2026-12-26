@@ -70,6 +70,8 @@ def lead_post_save(sender, instance, created, **kwargs):
     new_owner = instance.owner_id
     if not new_owner or new_owner == old_owner:
         return
+    if instance.exemple:  # PEM21 — la fiche d'exemple n'est pas un lead reçu
+        return
     if getattr(instance, 'is_deleted', False):
         return  # jamais « Nouveau lead assigné » pour un lead en corbeille
     try:

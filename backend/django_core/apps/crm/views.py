@@ -9,6 +9,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
+from core.conflit_etat import ConflitEtat
 from core.entite_scoping import EntiteScopeMixin
 from core.mixins import TenantMixin
 from core.viewsets import CompanyScopedModelViewSet
@@ -27,6 +28,9 @@ from .serializers import (
     CanalSerializer, _tag_en_usage, _motif_en_usage, SiteProfileSerializer,
     WebsiteLeadPayloadSerializer, SavedViewSerializer,
 )
+from .exemple_ouverture import lead_ouvert
+from .exemple_prise_en_main import (
+    GESTE_REFUSE, OuvreMonExemple, refuser_champs_figes)
 from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _PorteeEnfantsMixin
 from .leads_views import LeadIntakeActionsMixin
 from .clients_views import LeadClientsActionsMixin, _RechercheSansPii
@@ -130,8 +134,15 @@ class _RepliIsAdminMixin:
         return [IsAdminRole()]
 
 
+def _leads_avec_jointures():
+    """Les leads et tout ce que lit leur fiche (voir ``LeadViewSet.queryset``)."""
+    return Lead.objects.select_related(
+        'owner', 'client', 'updated_by', 'archived_by').prefetch_related(
+        *lead_devis_payload.prefetch_devis_liste_leads()).all()
+
+
 @extend_schema_view(list=extend_schema(parameters=[sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE]))
-class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
+class LeadViewSet(OuvreMonExemple, LeadCadenceActionsMixin, LeadIntakeActionsMixin,
                   LeadClientsActionsMixin, LeadVisitesActionsMixin,
                   LeadDevisActionsMixin, _RepliIsAdminMixin, EntiteScopeMixin,
                   CompanyScopedModelViewSet):
@@ -152,9 +163,11 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
     # ``updated_by.username`` / ``archived_by.username``, donc une requête
     # ``authentication_customuser`` PAR LEAD sans elles (mesuré le 02/11/2026 :
     # 155 des 177 requêtes d'une page de 200 leads).
-    queryset = Lead.objects.select_related(
-        'owner', 'client', 'updated_by', 'archived_by').prefetch_related(
-        *lead_devis_payload.prefetch_devis_liste_leads()).all()
+    queryset = _leads_avec_jointures()
+    #: PEM21 — les écritures permises sur la fiche d'exemple (toute autre = 409).
+    GESTES_EXEMPLE = frozenset({
+        'update', 'partial_update', 'noter', 'log_interaction', 'epingler',
+        'desepingler'})
     serializer_class = LeadSerializer
     # VTA4 (12/09/2026) — la frontière « pas d'accès CRM » est SERVEUR : la
     # liste/lecture des leads exige désormais le code fin `crm_voir`. Sans
@@ -312,11 +325,17 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
         return out
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        # Portée de visibilité (Feature F) : un rôle restreint ne voit que ses
-        # leads (responsable). 'all' → inchangé. Un utilisateur voit toujours
-        # ses propres leads (son id est inclus dans la portée).
-        qs = scope_queryset(qs, self.request.user, ['owner'])
+        if lead_ouvert():
+            # PEM21 — SA fiche d'exemple, déjà vérifiée par ``ouvrir_exemple``.
+            # La jointure est refaite : celle de la classe exclut l'exemple.
+            qs = _leads_avec_jointures().filter(
+                pk=lead_ouvert(), company=self.request.user.company)
+        else:
+            qs = super().get_queryset()
+            # Portée de visibilité (Feature F) : un rôle restreint ne voit que
+            # ses leads (responsable). 'all' → inchangé. Un utilisateur voit
+            # toujours ses propres leads (son id est inclus dans la portée).
+            qs = scope_queryset(qs, self.request.user, ['owner'])
         # Optional filters: ?stage=NEW  &  ?source=odoo_import_test
         stage = self.request.query_params.get('stage')
         source = self.request.query_params.get('source')
@@ -511,6 +530,8 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
         # Snapshot avant écriture pour journaliser ancien → nouveau.
         old = Lead.objects.get(pk=serializer.instance.pk)
         instance = serializer.instance
+        if old.exemple:
+            refuser_champs_figes(old, serializer.validated_data)
 
         # ALEA29 — un PATCH SANS changement réel (corps vide ou valeurs
         # identiques) n’écrit rien : ni date_modification ni updated_by
@@ -1270,6 +1291,8 @@ class LeadViewSet(LeadCadenceActionsMixin, LeadIntakeActionsMixin,
         lead = self.get_object()
         body = texte_verifie(request, 'body')
         file = request.FILES.get('file')
+        if file and lead.exemple:  # PEM21 — aucune vraie pièce sur l'exemple
+            raise ConflitEtat(GESTE_REFUSE)
         if not body and not file:
             return Response({'body': 'Note vide.'},
                             status=status.HTTP_400_BAD_REQUEST)

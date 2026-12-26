@@ -93,6 +93,8 @@ def lead_pre_save(sender, instance, **kwargs):
 
 
 def lead_post_save(sender, instance, created, **kwargs):
+    if instance.exemple:  # PEM21 — rien ne sort d'une fiche d'exemple
+        return
     if created:
         _safe_dispatch(instance.company_id, EVENT_LEAD_CREATED, {
             'event': EVENT_LEAD_CREATED,
