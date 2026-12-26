@@ -2562,8 +2562,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         from .. import selectors, selectors_portee
 
         debut, fin = oa.fenetre_semaine(request)
-        data = selectors_portee.conflits_lus(
-            selectors.conflits_affectation(request.user.company, debut, fin), request.user)
+        data = selectors.conflits_affectation(request.user.company, debut, fin)
+        selectors_portee.borner_conflits(data, request.user)
         return Response(data)
 
     # ── FG301 — nivellement de charge (resource levelling) ───────────────────

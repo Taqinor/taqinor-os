@@ -365,7 +365,7 @@ Instantanés régénérés, changement voulu : les dix de l'écran de devis (`ge
 | Relecture ratée après une réponse perdue | L'écran et la saisie restent, la phrase demande de recharger | Rien de saisi n'est perdu | Annuler 5a612bf91c |
 | Client qui a signé sur papier au bureau | « Accepté » sur sa page : rien en base ne distingue cette signature d'un simple clic | Mieux vaut un mot en dessous que dire « signé » à tort | Annuler 75ed87105d |
 | Contenu structuré au Journal | Dit « modifié », sans son contenu | Le contenu enregistré est tronqué et illisible | Annuler 75ed87105d |
-| Conflit dont le Technicien n'ouvre qu'une des deux interventions | Dit, avec le nombre, sans nommer l'autre chantier | Même règle que la carte du chantier (« un autre chantier ») | Retirer `conflits_lus` de la vue |
+| Conflit dont le Technicien n'ouvre qu'une des deux interventions | Dit, avec le nombre, sans nommer l'autre chantier | Même règle que la carte du chantier (« un autre chantier ») | Retirer `borner_conflits` de la vue |
 
 ## Notes, rien de fait (26/12/2026)
 
