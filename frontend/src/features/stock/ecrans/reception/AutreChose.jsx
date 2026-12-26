@@ -89,14 +89,14 @@ export function TropSansCommande({ trop, annule = false }) {
     setEtat({ encours: true, dit: null, erreur: null })
     try {
       const r = await envoyer({ titre: `${trop.nom} : ${decision}`, url: adresses.regler(trop.point_id), corps: { note: '', decision } })
-      setEtat({ encours: false, erreur: null, dit: r.etat === 'garde' ? `${DECIDE[decision]} La décision partira au retour du réseau.` : DECIDE[decision] })
+      setEtat({ encours: false, erreur: null, entre: decision === 'garder' && r.etat !== 'garde', dit: r.etat === 'garde' ? `${DECIDE[decision]} La décision partira au retour du réseau.` : DECIDE[decision] })
     } catch (e) {
       setEtat({ encours: false, dit: null, erreur: e?.response?.data?.detail || frenchError(e, "La décision n'est pas partie.") })
     }
   }
   return (
     <div className="rec-autre__decision">
-      <p>{`${trop.nom} : ${quantite(trop.en_trop)}, pas sur la commande, non ajouté au stock.`}</p>
+      <p>{`${trop.nom} : ${quantite(trop.en_trop)}, pas sur la commande${etat.entre ? '' : ', non ajouté au stock'}.`}</p>
       {!annule && trop.point_id && !etat.dit && (
         <div role="group" aria-label={`Que fait-on de ${trop.nom} ?`}>
           <button type="button" className="st-bouton st-bouton--contour" disabled={etat.encours} onClick={() => regler('garder')}>Garder</button>

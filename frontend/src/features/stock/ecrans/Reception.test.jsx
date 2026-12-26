@@ -6,6 +6,9 @@ import userEvent from '@testing-library/user-event'
 const request = vi.fn()
 const get = vi.fn()
 vi.mock('../../../api/axios', () => ({ default: { request: (...a) => request(...a), get: (...a) => get(...a) } }))
+vi.mock('../../pwa/BarcodeScanner', () => ({
+  default: ({ onDetected }) => <button type="button" onClick={() => onDetected('SN-LU-1')}>lire le code</button>,
+}))
 const toastError = vi.fn()
 vi.mock('../../../lib/toast', async (reel) => ({ ...(await reel()), toastError: (...a) => toastError(...a) }))
 
@@ -19,6 +22,23 @@ import { BROUILLON, COMMANDE, CONTRAT, LU, PANNE, PLUS_TARD, REFUS_409, banc, bo
 const envois = () => request.mock.calls.map(([c]) => [c.method, c.url, c.data])
 beforeEach(() => preparerBureau(request, get, toastError))
 afterEach(ranger)
+
+describe('Recevoir au téléphone : numéro scanné', () => {
+  it('le numéro lu par la caméra part avec la réception', async () => {
+    get.mockImplementation((url) => {
+      if (url.includes('/receptions-fournisseur/')) return Promise.resolve({ data: { results: [] } })
+      if (url.includes('/bons-commande-fournisseur/31/')) return Promise.resolve({ data: { ...COMMANDE, lignes: [{ ...COMMANDE.lignes[0], quantite: 1, produit_nom: 'Onduleur Deye 12 kW' }] } })
+      return Promise.resolve({ data: { id: 1, nom: 'Onduleur Deye 12 kW', suivi_serie: true, numero_serie_obligatoire: true } })
+    })
+    monter(RecevoirTelephone)
+    await userEvent.type(await screen.findByRole('textbox', { name: /^En bon état/ }), '1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Scanner' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'lire le code' }))
+    expect(await screen.findByText('SN-LU-1')).toBeTruthy()
+    await valider()
+    await waitFor(() => expect(envois()[0]?.[2].receptions[0].numeros_serie).toEqual(['SN-LU-1']))
+  })
+})
 
 describe('Recevoir au bureau', () => {
   it('ne préremplit rien, puis reçoit en un appel, les abîmés à part', async () => {
@@ -660,7 +680,7 @@ describe('Réception, relecture 5', () => {
     })
 
     for (const article of ['Onduleur Deye 12 kW', 'Crochet de toiture']) {
-      it(`3. « Garder » ${article} : rien ne dit les numéros de série perdus`, async () => {
+      it(`3. « Garder » ${article} : rien ne dit les numéros de série perdus, ni « non ajouté au stock »`, async () => {
         const [trop] = CONTRAT.autre_arrive.trop_recu
         get.mockImplementation((url) => {
           if (url.includes('/receptions-fournisseur/')) return Promise.resolve({ data: { results: [] } })
@@ -675,6 +695,7 @@ describe('Réception, relecture 5', () => {
         await userEvent.click(await screen.findByRole('button', { name: 'Garder' }))
         expect(await screen.findByText(/Noté : à garder\./)).toBeTruthy()
         expect(screen.queryByText(/numéros de série ne sont pas encore enregistrés/)).toBeNull()
+        expect(screen.queryByText(/non ajouté au stock/)).toBeNull()
       })
     }
   })

@@ -60,7 +60,7 @@
 .stock-l5 .rec-serie strong { font: 600 14px var(--st-titre); letter-spacing: 0.01em; color: var(--st-texte); }
 .stock-l5 .rec-serie__manque { color: var(--st-or-fonce); }
 .stock-l5 .rec-serie input { flex: 1; min-width: 0; height: 44px; min-height: 0; padding: 0 12px; border: 1px solid var(--st-contour); border-radius: 11px; background: var(--st-surface); font: 14px var(--st-police); color: var(--st-texte); }
-.stock-l5 .rec-serie button { height: 44px; padding: 0 20px; border: 0; border-radius: 11px; background: var(--st-surface); box-shadow: 0 1px 3px rgba(12, 19, 53, 0.14); font: 600 13px var(--st-police); color: var(--st-texte); cursor: pointer; }
+.stock-l5 .rec-serie button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border: 0; border-radius: 11px; background: var(--st-surface); box-shadow: 0 1px 3px rgba(12, 19, 53, 0.14); font: 600 13px var(--st-police); color: var(--st-texte); cursor: pointer; }
 .stock-l5 .rec .rec-question, .stock-l5 .rect .rec-question { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; }
 .stock-l5 .rec-effet { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; border-radius: 22px; padding: 18px 20px 16px; }
 .stock-l5 .rec-effet > * { flex-shrink: 0; }

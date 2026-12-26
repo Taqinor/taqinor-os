@@ -6,6 +6,7 @@ import { parseSeries } from '../../../../pages/stock/numerosSerie'
 import { enMots, motAbime, motifBloquant, nomAutre, nombre, nomCourt, nomGenre, resteDe, saisieDe } from './modele'
 import { pluriel, quantite } from '../../commun/mots'
 import { TropSansCommande } from './AutreChose'
+import { VoletScanSerie } from '../gestestelephone/Volet'
 
 export function Stepper({ ligne, champ, valeur, surChange, surRefus, libelle: impose, className = '' }) {
   const libelle = impose ?? `${champ === 'abime' ? 'Abîmés' : 'En bon état'}, ${ligne.produit_nom || ligne.designation}`
@@ -29,9 +30,14 @@ export function RefusNumero({ reception, produit }) {
 }
 
 /** Numéros de série d'un article suivi : écrits ou scannés, jamais obligatoires. */
-export function Series({ ligne, reception }) {
+export function Series({ ligne, reception, telephone = false }) {
   const s = saisieDe(reception.saisie, ligne)
   const [ouvert, setOuvert] = useState(false)
+  const [scan, setScan] = useState(false)
+  const lu = (numero) => {
+    setScan(false)
+    reception.changer(ligne, { series: parseSeries(`${s.series ?? ''}\n${numero}`).join(', ') })
+  }
   const series = parseSeries(s.series)
   const manque = Math.min(nombre(s.bon), resteDe(ligne)) - series.length
   return (
@@ -47,7 +53,9 @@ export function Series({ ligne, reception }) {
         </>}
       {series.length > 0 && manque > 0 && <span className="rec-serie__manque">{`${manque} ${manque > 1 ? 'numéros manquants' : 'numéro manquant'}, à compléter plus tard`}</span>}
       <span className="rec-espace" />
+      {telephone && <button type="button" onClick={() => setScan(true)}><Icone nom="scan" taille={18} />Scanner</button>}
       <button type="button" onClick={() => setOuvert(!ouvert)}>{ouvert ? 'Fermer' : series.length ? 'Changer' : 'Écrire'}</button>
+      {scan && <VoletScanSerie onValider={lu} onTaper={() => { setScan(false); setOuvert(true) }} onFermer={() => setScan(false)} />}
     </div>
   )
 }

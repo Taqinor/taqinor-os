@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../../dessin/Icone'
 import { parseSeries } from '../../../../pages/stock/numerosSerie'
+import { VoletScanSerie } from '../gestestelephone/Volet'
 import { ATTENTES, SUITES, nomGenre, nombre, photosServies, saisieDe } from './modele'
 
 const vignette = (fichier) => (typeof URL.createObjectURL === 'function' ? URL.createObjectURL(fichier) : null)
@@ -63,6 +64,11 @@ export default function Abimes({ ligne, reception, telephone = false }) {
   const changer = (valeurs) => reception.changer(ligne, valeurs)
   const [numeros, setNumeros] = useState(false)
   const [choisir, setChoisir] = useState(false)
+  const [scan, setScan] = useState(false)
+  const lu = (numero) => {
+    setScan(false)
+    changer({ seriesAbimes: parseSeries(`${s.seriesAbimes ?? ''}\n${numero}`).join(', ') })
+  }
   const photos = <Photo libelle={`Photos des abîmés, ${ligne.produit_nom}`} nom={`d'un ${genre} abîmé`} fichiers={s.photos}
     ajouter={(p) => changer({ photos: p })}>{telephone ? 'Photo' : 'Ajouter une photo'}</Photo>
   const champs = <Numeros genre={genre} n={n} valeur={s.seriesAbimes} changer={(v) => changer({ seriesAbimes: v })} />
@@ -80,7 +86,13 @@ export default function Abimes({ ligne, reception, telephone = false }) {
             <Icone nom="scan" taille={18} />{`Numéro : ${parseSeries(s.seriesAbimes).length} sur ${n}`}</button>
           : champs}
       </div>
-      {telephone && numeros && <div className="rec-preuves">{champs}</div>}
+      {telephone && numeros && (
+        <div className="rec-preuves">
+          {champs}
+          {parseSeries(s.seriesAbimes).length < n && <button type="button" className="rec-numeros" onClick={() => setScan(true)}><Icone nom="scan" taille={18} />Scanner</button>}
+        </div>
+      )}
+      {scan && <VoletScanSerie onValider={lu} onTaper={() => setScan(false)} onFermer={() => setScan(false)} />}
       {telephone && (
         <div className="rec-attente">
           <span>On attend : <strong>{ATTENTES.find(([c]) => c === s.attente)[1].toLowerCase()}</strong></span>

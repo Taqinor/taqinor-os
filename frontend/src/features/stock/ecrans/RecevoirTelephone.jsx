@@ -40,7 +40,7 @@ function Ouvert({ ligne, reception }) {
       </div>
       {phrase && <p className="rec-phrase" data-ton={phrase.ton}><Icone nom={phrase.ton === 'ok' ? 'coche' : 'alerte'} taille={14} trait={2.4} />{phrase.texte}</p>}
       {abime > 0 && <Abimes ligne={ligne} reception={reception} telephone />}
-      {suivi(ligne) && nombre(s.bon) > 0 && <Series ligne={ligne} reception={reception} />}
+      {suivi(ligne) && nombre(s.bon) > 0 && <Series ligne={ligne} reception={reception} telephone />}
       <RefusNumero reception={reception} produit={ligne.produit} />
     </section>
   )
