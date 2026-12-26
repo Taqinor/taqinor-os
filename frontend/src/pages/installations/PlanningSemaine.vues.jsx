@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom'
 import { CalendarOff, ChevronDown } from 'lucide-react'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, materielRemede, nomJalon,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, ATTENTE, attenteClient, remedesDe, proposesDe, rangerBande, nomsDuCadre, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, direCiel, direDegres, raisonRemede, suiteProposee, libelleTravail, estReception, minuscule, nomJalon,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -22,6 +22,11 @@ export const Coche = ({ taille = 14 }) => (
 export const Alerte = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></svg>
+)
+
+const Fleche = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
 )
 
 // Le pied de « À placer » : le mode d'emploi, puis le nombre de cartes que le cadre ne montre pas en
@@ -124,6 +129,14 @@ export const Nuage = () => (
     <path d="M7 16a4 4 0 0 1 .6-7.95A5.5 5.5 0 0 1 18 9.5a3.25 3.25 0 0 1-.5 6.5z" /><path d="M9 19.5v1M13 19.5v1M17 19.5v1" />
   </svg>
 )
+// Le signe du ciel : soleil, nuage de pluie, ou nuage ; ciel inconnu, aucun signe.
+const Ciel = ({ ciel }) => (ciel === 'soleil'
+  ? <svg className="pl-meteo__ciel" data-ciel="soleil" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" />
+  </svg>
+  : ['pluie', 'orage', 'neige'].includes(ciel) ? <Nuage /> : ciel
+    ? <svg className="pl-meteo__ciel" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.6A3.3 3.3 0 0117.5 18z" /></svg>
+    : null)
 
 // Bande météo (voir `bandeMeteo`) : une case par jour, ou par suite de jours de même état. Une seule
 // ligne de 36 px, comme la maquette : la case dit court, la phrase entière est à l'infobulle et aux
@@ -131,20 +144,32 @@ export const Nuage = () => (
 const direCourt = (court, entier, ville = false) => (court === entier ? entier :
   <><span className="pl-meteo__court" aria-hidden="true" title={entier}><span>{court}</span>{ville && '*'}</span><span className="sr-only">{entier}</span></>
 )
+// ACHT1940 — un jour, un ciel : « Soleil · 19° ». Des lieux qui diffèrent ne se fondent jamais : le
+// premier se lit avec sa ville, les autres se comptent, et la phrase entière les dit tous.
+function CielDuJour({ g }) {
+  const [un] = g.ciels
+  const dits = [...new Set(g.ciels.map(direCiel))]
+  const court = dits.length === 1 ? dits[0] : [direCiel(un), un.ville].filter(Boolean).join(' · ') + `, +${g.ciels.length - 1}`
+  const lieux = g.ciels.map((c) => [c.ville, direCiel(c)].filter(Boolean).join(' : ')).join(' ; ')
+  return <><Ciel ciel={un.ciel} />{direCourt(court, `${lieux}.${/°/.test(lieux) ? ' Température la plus haute du jour.' : ''} Aucun risque annoncé${g.parVille ? ' (météo de la ville)' : ''}`, g.parVille)}</>
+}
+
 export function BandeMeteo({ bande, jours, onPosition }) {
   const parVille = (g) => (g.etat === 'risque' ? g.risques.some((r) => r.source === 'ville') : g.etat === 'calme' && g.parVille)
   const dire = (g) => {
     const largeur = g.fin - g.debut + 1
     if (g.etat === 'risque') {
       const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
+      const degres = [...new Set(g.risques.map((r) => direDegres(r.temperature_c)))]
       return (<>
         <span className="pl-meteo__risque" title={g.risques.map((r) => r.texte).filter(Boolean).join(' ')}>
-          <Nuage /><span>{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join('\u00a0· ')}{parVille(g) && <i aria-hidden="true">*</i>}</span>
+          <Nuage /><span>{[causesDe(g.risques).join(' et '), villes.length === 1 ? [villes[0], degres.length === 1 && degres[0]].filter(Boolean).join(' ') : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join('\u00a0· ')}{parVille(g) && <i aria-hidden="true">*</i>}</span>
         </span>
         {parVille(g) && <span className="sr-only">météo de la ville</span>}
       </>)
     }
     if (g.etat === 'attente') return direCourt(largeur > 1 ? 'Prévision pas encore disponible' : 'À venir', 'Prévision pas encore disponible')
+    if (g.etat === 'calme' && g.ciels.length) return <CielDuJour g={g} />
     if (g.etat === 'calme') return direCourt(largeur > 1 ? 'Aucun risque annoncé' : 'Sans risque', g.parVille ? 'Aucun risque annoncé (météo de la ville)' : 'Aucun risque annoncé', g.parVille)
     if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
     // PLA6-M1b — la position se saisit d'ici (`onPosition`) ; qui ne peut pas l'écrire lit
@@ -175,7 +200,7 @@ export function BandeMeteo({ bande, jours, onPosition }) {
 // Vue « Mois » : les semaines qui couvrent le mois, lues par la MÊME route que la semaine
 // (six jours, sept quand on pose un dimanche). Un jour dit ses chantiers, toutes équipes
 // confondues, en pointillé tant que le client n'a pas confirmé ; son numéro ouvre la semaine.
-export function PlanningMois({ mois, q, saisie, juger, onSemaine, onMois }) {
+export function PlanningMois({ mois, q, saisie, juger, affiche, onSemaine, onMois }) {
   const [semaines, setSemaines] = useState(null)
   const [erreur, setErreur] = useState(false)
   useEffect(() => {
@@ -187,7 +212,7 @@ export function PlanningMois({ mois, q, saisie, juger, onSemaine, onMois }) {
   }, [mois])
   if (erreur) return <p role="alert" className="pl-refus">Le planning du mois n’a pas pu être lu.</p>
   if (!semaines) return <Spinner />
-  const proposes = remedesDe(semaines).filter((x) => !x.pris).map((x) => juger(x, semaines)).filter((x) => !x.empeche)
+  const proposes = proposesDe(remedesDe(semaines, affiche).map((x) => juger(x, semaines)))
   const trouve = semaines.some((s) => (s.equipes ?? []).some((eq) => (eq.jours ?? []).some((j) => (j.cartes ?? []).some((c) => correspond(q, c.client, c.ville, c.reference, eq.nom))))
     || (s.indisponibilites ?? []).some((x) => correspond(q, x.libelle, x.equipe_nom, ...(x.personnes ?? []))))
   const colonnes = Array.from({ length: Math.max(6, ...semaines.map((s) => (s.jours ?? []).length)) }, (_, i) => i)
@@ -277,13 +302,15 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   // Chantier daté SANS intervention (lot 2, cohérence 3) : ni déplacement ni
   // réaffectation, ni « jour N sur M » ; son seul geste est « Planifier ».
   const sansIntervention = c.intervention_id == null
+  const reprise = etiree && c.type === 'pose' && c.jour_rang > 1
+  const reception = estReception(c)
   const rangs = sansIntervention || !(c.jour_total > 1) ? null
     : etiree ? c.jour_rang === 1 && derniere.jour_rang === c.jour_total ? `jours 1 à ${c.jour_total}` : `jours ${c.jour_rang} à ${derniere.jour_rang} sur ${c.jour_total}` : `Jour ${c.jour_rang} sur ${c.jour_total}`
   // Maquette : une carte d'un jour dit « Fès · Pose » ; les panneaux et la puissance s'écrivent
   // sur une carte étirée, et restent dans l'infobulle des autres.
   const taille = [c.nb_panneaux > 0 && `${c.nb_panneaux} ${c.nb_panneaux > 1 ? 'panneaux' : 'panneau'}`, kwc(c.puissance_kwc)]
   // La suite d'une pose déjà commencée ne dit que son rang (« Jour 4 sur 4 ») : le reste est dans l'infobulle.
-  const morceaux = (!etiree && rangs && c.jour_rang > 1 ? [] : [!etiree && c.ville, c.type_libelle, ...(etiree ? [...taille, rangs] : [])]).filter(Boolean)
+  const morceaux = (!etiree && rangs && c.jour_rang > 1 ? [] : [!etiree && c.ville, reprise ? 'Reprise' : reception ? null : etiree || !c.ville ? libelleTravail(c) : minuscule(libelleTravail(c) ?? ''), ...(etiree ? [...taille, !reprise && rangs] : [])]).filter(Boolean)
   // ACHT1404 écart 2 — UNE phrase qui passe à la ligne comme un texte : l'espace
   // AVANT chaque « · » est insécable (et celle de « 6,96 kWc »), donc une ligne ne
   // commence jamais par le point ; le nom du client s'écrit en entier.
@@ -299,8 +326,8 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   const livraison = c.materiel_en_route ? (arrivee ? `Livraison ${abrege(arrivee)} ${quantieme(arrivee)}` : 'Matériel en route') : null
   const lien = (
     <Link to={`/chantiers?id=${c.installation_id}`} draggable={redatable ? false : undefined} className="pl-carte" data-retard={c.retard_jours > 0 ? 'oui' : undefined} data-conflit={conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
-      title={[c.client, [c.ville, c.type_libelle, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`, livraison].filter(Boolean).join(' — ')}>
-      <span className="pl-carte__client">{etiree && c.ville ? `${c.client} — ${c.ville}` : c.client}</span>
+      title={[c.client, [c.ville, c.type_libelle, reprise && rangs, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`, livraison].filter(Boolean).join(' — ')}>
+      <span className="pl-carte__client">{`${reception ? 'Réception ' : ''}${etiree && c.ville ? `${c.client} — ${c.ville}` : c.client}`}</span>
       {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
       {!etiree && rangs && <span className="pl-carte__detail">{rangs}</span>}
       {risques.map((r) => <span key={r.date} className="pl-carte__alerte" title={r.texte}>{`${causesDe([r]).join(' et ') || 'Météo à risque'} ${(r.causes ?? []).length > 1 ? 'annoncés' : (r.causes ?? [])[0] === 'vent' ? 'annoncé' : 'annoncée'}${etiree ? ` ${abrege(r.date)} ${quantieme(r.date)}` : ''}`}</span>)}
@@ -356,12 +383,12 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
       )
     }
     if (g.propose) {
+      // Maquette : un titre et deux lignes courtes au plus. La personne proposée reste nommée à l'infobulle et au panneau.
+      const suite = suiteProposee(g.propose, g.fin > g.debut)
       return (
-        <div key={`p${g.propose.installation_id}`} title={raisonRemede(g.propose)} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date}>
-          <span className="pl-propose__titre">{`Proposé ici : ${g.propose.client}`}</span>
-          {g.propose.jalon && <span className="pl-propose__qui">{`déplace aussi ${nomJalon(g.propose.jalon)} du ${abrege(g.propose.jalon.date)} ${quantieme(g.propose.jalon.date)}`}</span>}
-          {g.propose.nom_personne && eq.technicien_id == null && <span className="pl-propose__qui">{`avec ${g.propose.nom_personne}`}</span>}
-          {materielRemede(g.propose) && <span className="pl-propose__qui">{g.propose.materiel_manques > 0 ? `${g.propose.materiel_manques} ${g.propose.materiel_manques > 1 ? 'manquent' : 'manque'}` : majuscule(materielRemede(g.propose))}</span>}
+        <div key={`p${g.propose.installation_id}`} title={raisonRemede(g.propose)} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={place(g)}>
+          <span className="pl-propose__titre"><Fleche />{`Proposé ici : ${g.propose.client}`}</span>
+          {suite.map((t) => <span key={t} className="pl-propose__qui">{t}</span>)}
           {onValider && g.propose.modifiable && <button type="button" className="pl-lien" aria-label={`Valider la proposition : ${g.propose.client}`} onClick={() => onValider(g.propose)}>Valider</button>}
         </div>
       )
@@ -421,8 +448,7 @@ function PileDuJour({ pile, rang, date, conflits, cartesServies, ligne, children
       {children}
       {alertes.length > 0 && (
         <div className="pl-rang pl-rang--alerte" data-du={date} data-au={date}>
-          {/* Une case fait 93 px : « En double » tient sur une ligne, la phrase entière reste à l'infobulle et aux lecteurs d'écran. */}
-          {alertes.map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte />{t.endsWith(' le même jour') ? <><span aria-hidden="true">En double</span><span className="sr-only">{t}</span></> : <span>{t}</span>}</span>)}
+          {alertes.map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte /><span>{t}</span></span>)}
         </div>
       )}
     </div>

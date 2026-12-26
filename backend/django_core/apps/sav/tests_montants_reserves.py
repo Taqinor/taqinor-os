@@ -18,7 +18,7 @@ from apps.roles.models import Role
 from core import texte_libre
 
 from . import (
-    activity, selectors_assistant, serializers, serializers_maintenance,
+    activity, dsr_provider, selectors_assistant, serializers, serializers_maintenance,
     textes_reserves, views,
 )
 from .models import (
@@ -67,6 +67,19 @@ class GardeSerialiseursTests(SimpleTestCase):
         with mock.patch.object(texte_libre, 'masque', return_value=True):
             texte = selectors_assistant._texte_activite(note)
         self.assertEqual(texte, MASQUE)
+
+    def test_terme_lu_seulement_dans_un_montant(self):
+        textes = ['Solde de 12 000 DH, passer au 12 rue Atlas']
+        for terme, cache in (('000', True), ('12 000', True), ('12 000 DH', True),
+                             ('12', False), ('SOLDE', False), ('atlas rue', False),
+                             ('ailleurs', False)):
+            self.assertIs(texte_libre.lu_seulement_dans_un_montant(
+                textes, terme), cache, terme)
+
+    def test_export_remplace_le_montant_pour_tout_compte(self):
+        self.assertEqual(
+            dsr_provider._description(SimpleNamespace(description=TEXTE)),
+            MASQUE)
 
     def test_historique_cout_retire_montant_masque_reste_servi(self):
         with mock.patch.object(texte_libre, 'masque', return_value=True), \
@@ -186,6 +199,66 @@ class SavMontantsReservesRouteTest(TestCase):
             self.tech, '/api/django/sav/tickets/?search=refixer')
         self.assertIn('SAV-MNT-1', str(data))
         self.assertNotIn('900 DH', str(data))
+
+    def _references(self, user, cherche):
+        data = self._get(user, f'/api/django/sav/tickets/?search={cherche}')
+        lignes = data['results'] if isinstance(data, dict) else data
+        return [ligne['reference'] for ligne in lignes]
+
+    def test_la_recherche_ne_revele_pas_un_montant(self):
+        solde = 'Client à rappeler, solde de 12 000 DH'
+        self._ticket('SAV-MNT-S', description=solde)
+        for cherche in ('12 000', '"12 000"', 'solde 12'):
+            self.assertEqual(self._references(self.tech, cherche), [], cherche)
+            self.assertEqual(
+                self._references(self.resp, cherche), ['SAV-MNT-S'], cherche)
+        self.assertEqual(
+            self._references(self.tech, 'rappeler'), ['SAV-MNT-S'])
+        # Le même nombre lisible ailleurs, ou écrit par lui : il le retrouve.
+        self._ticket('SAV-12', description=solde)
+        self.assertEqual(self._references(self.tech, 'solde 12'), ['SAV-12'])
+        Ticket.objects.filter(reference='SAV-MNT-S').update(
+            created_by=self.tech)
+        self.assertEqual(self._references(self.tech, '12 000'), ['SAV-MNT-S'])
+
+    def test_les_autres_recherches_ne_revelent_pas_un_montant(self):
+        from apps.sav.models import Probleme
+
+        KbArticle.objects.create(
+            company=self.company, titre='Fiche onduleur',
+            corps='Rail à poser (900 DH) sur le toit')
+        Probleme.objects.create(
+            company=self.company, reference='PRB-MNT', titre='Rail',
+            cause_racine='Retenue de 900 DH')
+        for url in ('/api/django/sav/kb-articles/', '/api/django/sav/problemes/'):
+            for cherche, pour_le_tech in (('900', 0), ('900 DH', 0), ('rail', 1)):
+                for user, attendu in ((self.tech, pour_le_tech), (self.resp, 1)):
+                    data = self._get(user, f'{url}?search={cherche}')
+                    lignes = data['results'] if isinstance(data, dict) else data
+                    self.assertEqual(len(lignes), attendu, (url, cherche, user))
+
+    def test_la_recherche_globale_ne_revele_pas_un_montant(self):
+        from core.recherche_fts import indexer
+
+        def tickets(user, q):
+            data = self._get(user, f'/api/django/reporting/search/?q={q}')
+            return [ligne['label'] for groupe in data['groups']
+                    if groupe['type'] == 'ticket' for ligne in groupe['results']]
+
+        ticket = self._ticket('SAV-GLOB', description='Rail à poser (900 DH) au toit')
+        indexer(Ticket, [ticket.pk])  # chemin plein-texte (ligne indexée)
+        for cherche in ('900', '900 DH', 'toit 900'):
+            self.assertEqual(tickets(self.tech, cherche), [], cherche)
+            self.assertIn('SAV-GLOB', tickets(self.resp, cherche), cherche)
+        for cherche in ('toit', 'rail toit', 'SAV-GLOB'):
+            self.assertIn('SAV-GLOB', tickets(self.tech, cherche), cherche)
+
+    def test_export_des_donnees_personnelles_sans_montant(self):
+        type(self.client_obj).objects.filter(pk=self.client_obj.pk).update(
+            email='mnt@example.invalid')
+        export = dsr_provider.export_sav(self.company, 'mnt@example.invalid')
+        self.assertEqual(
+            [t['description'] for t in export['tickets']], [MASQUE])
 
     def test_historique_masque_les_montants_et_retire_le_cout(self):
         activity.log_note(self.ticket, self.resp, TEXTE)

@@ -143,6 +143,21 @@ class TableContreContrat(_Base):
         with self.assertRaises(ValueError):
             mod.verdict(self._devis(), 'N_IMPORTE_QUOI')
 
+    def test_gel_par_statut_servi(self):
+        """APOD38 — le détail sert ``gel_par_statut`` : l'écran lit la règle
+        du passe-outre au lieu de recopier la liste des statuts."""
+        cas = [(ex['statut'], ex['is_active'], ex['gel_par_statut'])
+               for nom, ex in self.contrat.items()
+               if nom.startswith('exemple')]
+        cas += [('accepte', True, True), ('refuse', False, False),
+                ('envoye', True, False)]
+        for statut, actif, attendu in cas:
+            with self.subTest(statut=statut, is_active=actif):
+                devis = self._devis(statut, is_active=actif)
+                r = self.api.get(f'/api/django/ventes/devis/{devis.id}/')
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertIs(r.data['gel_par_statut'], attendu)
+
 
 class LesHuitEcrituresGardees(_Base):
     """Accepté / refusé / expiré / remplacé → 409, rien n'a bougé ;

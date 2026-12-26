@@ -162,17 +162,15 @@ class SuiviClientTests(TestCase):
     def test_etapes_en_mots_du_client_et_decisions_en_attente(self):
         corps = self._personnel().json()
         self.assertEqual([e['libelle'] for e in corps['etapes']], [
-            'Devis signé', 'Matériel commandé', 'Pose planifiée', 'Pose', 'Mise en service',
+            'Devis accepté', 'Matériel commandé', 'Pose planifiée', 'Pose', 'Mise en service',
             'Réception avec vous', 'Dossier complet et garanties'])
         self.assertEqual(corps['etape_courante'], 3)
         self.assertEqual([e['etat'] for e in corps['etapes'][:4]], ['fait', 'fait', 'en_cours', 'a_venir'])
         self.assertEqual(corps['etapes'][0]['date'], '2026-12-01')
         self.assertEqual(corps['pose']['fenetre_debut'], '08:00:00')
         self.assertEqual(corps['pose']['confirmation_client']['etat'], 'a_confirmer')  # ACHT1902
-        # Décision du 25/12/2026 : le devis signé ; pas de reçu sans acompte.
-        self.assertEqual(corps['documents'], [{
-            'libelle': 'Devis accepté', 'date': '2026-12-01',
-            'url': f'{PUBLIC}{self.token}/devis-signe/'}])
+        # D-CHL5-47 : le devis accepté porte des prix, la page n'en dit rien.
+        self.assertEqual(corps['documents'], [])
         self.assertEqual(corps['equipe'], {'chef_prenom': 'Hamza', 'effectif': 1})
         # ACHT1502 — lead sans commercial : aucun conseiller (l'auteur du
         # devis, « Salma », n'en est pas un) ; la page garde le contact de la
@@ -229,14 +227,14 @@ class SuiviClientTests(TestCase):
         self.assertEqual(corps['nouvelles'], [
             {'type': 'etape', 'date': '2026-12-04', 'texte': 'Votre matériel est commandé.',
              'photo_url': None},
-            {'type': 'etape', 'date': '2026-12-01', 'texte': 'Votre devis est signé.',
+            {'type': 'etape', 'date': '2026-12-01', 'texte': 'Votre devis est accepté.',
              'photo_url': None}])
         # Une étape pas encore atteinte, même datée, n'est pas une nouvelle ;
         # une étape atteinte sans date non plus (rien d'inventé).
         Installation.objects.filter(pk=self.inst.pk).update(
             date_mise_en_service=date(2026, 12, 20), date_materiel_commande=None)
         self.assertEqual([n['texte'] for n in self._personnel().json()['nouvelles']],
-                         ['Votre devis est signé.'])
+                         ['Votre devis est accepté.'])
 
     def test_conseiller_et_salutation_lus_aux_selecteurs_de_l_entete(self):
         """ACHT1501 / ACHT1502 — la page appelle les sélecteurs de l'en-tête,
@@ -277,152 +275,6 @@ class SuiviClientTests(TestCase):
         Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
         r = self._public()
         self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
-
-    # ── Décision du 25/12/2026 — devis signé et reçu d'acompte ──────────────
-    def _pdf(self, document, token=None):
-        """La route publique du document ; moteur et stockage simulés."""
-        from unittest import mock
-        with mock.patch('apps.ventes.quote_engine.generate_premium_devis_pdf',
-                        return_value='devis/moteur.pdf') as moteur, \
-                mock.patch('apps.ventes.utils.pdf.download_pdf', return_value=b'%PDF-devis'), \
-                mock.patch('apps.ventes.utils.pdf.generate_recu_pdf', return_value=b'%PDF-recu') as recu:
-            reponse = APIClient().get(f'{PUBLIC}{token or self.token}/{document}/')
-        self.appels = {'devis-signe': moteur, 'recu-acompte': recu}[document]
-        return reponse
-
-    def _acompte(self, montant='18600.00', type_facture='acompte', **paiement):
-        from apps.ventes.models import Facture, Paiement
-        facture = Facture.objects.create(
-            company=self.company, devis=self.inst.devis, client=self.inst.devis.client,
-            type_facture=type_facture, statut=Facture.Statut.PAYEE,
-            reference=f'FAC-1370-{next(_seq)}', montant_ttc=Decimal('18600'))
-        return Paiement.objects.create(**{
-            'company': self.company, 'facture': facture, 'montant': Decimal(montant),
-            'date_paiement': date(2026, 12, 2), 'mode': 'virement', **paiement})
-
-    def _refuse(self, document, token=None):
-        r = self._pdf(document, token)
-        self.assertEqual((r.status_code, r.json()), (404, NEUTRE), document)
-        self.appels.assert_not_called()
-
-    def test_devis_signe_et_recu_ouverts_par_le_jeton_de_la_page(self):
-        paiement = self._acompte()
-        public = self._public()
-        documents = public.json()['suivi_client']['documents']
-        self.assertEqual(documents, [
-            {'libelle': 'Devis accepté', 'date': '2026-12-01', 'url': f'{PUBLIC}{self.token}/devis-signe/'},
-            {'libelle': "Reçu de l'acompte", 'date': '2026-12-02', 'url': f'{PUBLIC}{self.token}/recu-acompte/'}])
-        self.assertEqual(self._personnel().json(), public.json()['suivi_client'])
-        for cle, servi in zip(('exemple_document_devis_signe', 'exemple_document_recu_acompte'), documents):
-            self.assertEqual(set(CONTRAT[cle]), set(servi))
-            self.assertEqual(CONTRAT[cle]['libelle'], servi['libelle'])
-            self.assertEqual(CONTRAT[cle]['url'].replace('<jeton>', self.token), servi['url'])
-        # Les prix ne sont QUE dans les deux PDF : rien dans la page.
-        for reponse in (public, self._personnel()):
-            texte = reponse.content.decode()
-            for interdit in ('18600', '18 600', 'FAC-1370', self.inst.devis.reference, 'MAD', 'DH'):
-                self.assertNotIn(interdit, texte.replace(self.token, ''))
-        for document, octets in (('devis-signe', b'%PDF-devis'), ('recu-acompte', b'%PDF-recu')):
-            r = self._pdf(document)
-            self.assertEqual((r.status_code, r['Content-Type'], r.content),
-                             (200, 'application/pdf', octets))
-            self.assertIn('no-store', r['Cache-Control'])
-            self.assertIn('noindex', r['X-Robots-Tag'])
-            attendu = self.inst.devis_id if document == 'devis-signe' else paiement
-            self.assertEqual(self.appels.call_args.args[0], attendu)
-
-    def test_exemplaire_signe_fige_servi_avant_tout_rendu(self):
-        from unittest import mock
-
-        from apps.ventes.models import DevisSignature
-        DevisSignature.objects.create(
-            company=self.company, devis=self.inst.devis, signataire_nom='Client',
-            consentement_explicite=True, signed_at=timezone.now(), signed_pdf_key='devis/signe/1370.pdf')
-        with mock.patch('apps.ventes.public_views.download_pdf', return_value=b'%PDF-signe'):
-            r = self._pdf('devis-signe')
-        self.assertEqual((r.status_code, r.content), (200, b'%PDF-signe'))
-        self.appels.assert_not_called()
-
-    def test_documents_de_la_vente_refuses_sans_lien_servi(self):
-        self._acompte()
-        for document in ('devis-signe', 'recu-acompte'):
-            self._refuse(document, 'inconnu-xyz')
-        Installation.objects.filter(pk=self.inst.pk).update(
-            statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=5))
-        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
-        for document in ('devis-signe', 'recu-acompte'):
-            self._refuse(document)  # lien expiré
-        # L'aperçu annonce les mêmes documents, sans promettre un lien mort.
-        self.assertEqual([d['url'] for d in self._personnel().json()['documents']], [None, None])
-        Installation.objects.filter(pk=self.inst.pk).update(
-            statut=Installation.Statut.PLANIFIE, date_reception=None)
-        Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
-        for document in ('devis-signe', 'recu-acompte'):
-            self._refuse(document)  # lien coupé
-
-    def test_le_jeton_d_un_autre_chantier_ne_donne_pas_ces_documents(self):
-        """Autre chantier de la MÊME société : son jeton ne donne que SON
-        devis ; devis non accepté ⇒ ni document, ni ligne sur sa page."""
-        self._acompte()
-        devis = Devis.objects.create(
-            company=self.company, reference=f'DEV-1370-{next(_seq)}', client=self.inst.devis.client,
-            lead=self.inst.devis.lead, statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20'))
-        autre, _ = create_installation_from_devis(devis, self.directeur, self.company)
-        self.assertNotEqual(autre.pk, self.inst.pk)
-        jeton = Intervention.objects.create(
-            company=self.company, installation=autre, type_intervention=Intervention.Type.POSE,
-            date_prevue=date.today() + timedelta(days=3)).ensure_lien_client_token()
-        self.assertEqual(self._pdf('devis-signe', jeton).status_code, 200)
-        self.assertEqual(self.appels.call_args.args[0], devis.pk)  # le SIEN, jamais l'autre
-        self._refuse('recu-acompte', jeton)
-        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
-        for document in ('devis-signe', 'recu-acompte'):
-            self._refuse(document, jeton)
-        self.assertEqual(self._public(jeton).json()['suivi_client']['documents'], [])
-
-    def test_recu_seulement_pour_un_acompte_reellement_encaisse(self):
-        from apps.ventes.models import Paiement
-        self._acompte(statut=Paiement.Statut.REJETE)
-        self._acompte(montant='-500.00')
-        self._acompte(type_facture='solde')
-        self.assertEqual([d['libelle'] for d in self._public().json()['suivi_client']['documents']],
-                         ['Devis accepté'])
-        self._refuse('recu-acompte')
-
-    def test_recu_absent_quand_la_facture_d_acompte_est_annulee(self):
-        from apps.ventes.models import Facture
-        paiement = self._acompte()
-        self.assertEqual(self._pdf('recu-acompte').status_code, 200)
-        Facture.objects.filter(pk=paiement.facture_id).update(statut=Facture.Statut.ANNULEE)
-        self._refuse('recu-acompte')
-        self.assertEqual([d['libelle'] for d in self._public().json()['suivi_client']['documents']],
-                         ['Devis accepté'])
-
-    def test_chantier_ou_intervention_annules_ne_servent_plus_ces_pdf(self):
-        self._acompte()
-        for objet, champ in ((self.inst, 'annule'), (self.interv, 'annulee')):
-            type(objet).objects.filter(pk=objet.pk).update(**{champ: True})
-            for document in ('devis-signe', 'recu-acompte'):
-                self._refuse(document)
-            type(objet).objects.filter(pk=objet.pk).update(**{champ: False})
-        self.assertEqual(self._pdf('devis-signe').status_code, 200)
-
-    def test_rendu_impossible_dit_sans_erreur_500(self):
-        from unittest import mock
-        with mock.patch('apps.ventes.selectors_portail.pdf_devis_signe', side_effect=RuntimeError('stockage')), \
-                self.assertLogs('apps.installations.public_views', 'WARNING'):
-            r = self._pdf('devis-signe')
-        self.assertEqual((r.status_code, r.json()),
-                         (404, {'detail': 'Document indisponible pour le moment.'}))
-
-    def test_apercu_du_bureau_sans_ces_pdf_pour_qui_ne_voit_pas_les_montants(self):
-        """Ces PDF portent des prix : l'aperçu d'un Technicien n'en donne pas
-        l'adresse. Le lien du client, lui, suffit au client."""
-        self._acompte()
-        r = self._personnel(user=self.chef)
-        self.assertEqual((r.status_code, [(d['libelle'], d['url']) for d in r.json()['documents']]),
-                         (200, [('Devis accepté', None), ("Reçu de l'acompte", None)]))
-        self.assertEqual(len(self._personnel().json()['documents']), 2)
 
     def test_autre_societe_404(self):
         autre = _company()
@@ -928,7 +780,7 @@ class SuiviClientTests(TestCase):
         corps = self._public().json()['suivi_client']
         self.assertEqual(corps['etapes'][0]['date'], '2026-11-20')
         self.assertEqual([(n['date'], n['texte']) for n in corps['nouvelles']],
-                         [('2026-11-20', 'Votre devis est signé.')])
+                         [('2026-11-20', 'Votre devis est accepté.')])
 
     def test_civilite_et_telephone_du_conseiller_lus_du_lead(self):
         """ACHT1501 / ACHT1502 — civilité saisie sur le lead ; conseiller = le
@@ -1447,7 +1299,7 @@ class PhotosClientTests(TestCase):
         self.assertEqual({(n['type'], n['date']) for n in corps['nouvelles']}, {
             ('photo', jour.isoformat()), ('etape', (jour - timedelta(days=9)).isoformat())})
         self.assertEqual([n['texte'] for n in corps['nouvelles'] if n['type'] == 'etape'],
-                         ['Votre devis est signé.'])
+                         ['Votre devis est accepté.'])
         self.assertIsNone(next(e['date'] for e in corps['etapes'] if e['cle'] == 'planifie'))
         self.assertEqual([g['cle'] for g in corps['garanties']], ['installation'])
         PhotoClient.objects.all().delete()
@@ -1577,15 +1429,15 @@ class PhotosClientTests(TestCase):
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
 
-    def test_apercu_du_bureau_lit_la_photo_par_la_session(self):
-        """Décision du 24/12/2026 — le client n'a pas encore de lien servi :
-        l'adresse publique répond 404, l'aperçu montre pourtant la photo, par la
-        session et dans la portée de la fiche. Mutant : servir l'adresse
-        publique dans l'aperçu, ou une photo non acceptée ⇒ échec."""
+    def test_acht1963_apercu_du_bureau_adresse_signee_dix_minutes(self):
+        """D-CHL5-59 — sans lien du client servi, le jeton de la photo répond
+        404 ; l'aperçu porte une adresse signée, sans ce jeton. Mutant : servir
+        le jeton, une photo non acceptée ou plus de dix minutes ⇒ échec."""
+        import time
         from unittest import mock
-
         from authentication.models import Company
         from apps.installations.models import PhotoClient
+        from apps.installations.photos_client import signer_apercu
         a, b = self._photo(), self._photo(nom='b.jpg')
         self._choisir([a.pk, b.pk])
         pa, pb = (PhotoClient.objects.get(attachment=x) for x in (a, b))
@@ -1593,25 +1445,25 @@ class PhotosClientTests(TestCase):
         publique = f'{self.PHOTO_PUBLIQUE}{pa.token}/'
         self.assertEqual([n['photo_url'] for n in self._nouvelles_photo()], [publique])
         Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
-
-        corps = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/suivi-client/').json()
-        url = f'{BASE}{self.inst.pk}/photos-client/{pa.pk}/fichier/'
-        self.assertEqual([n['photo_url'] for n in corps['nouvelles'] if n['type'] == 'photo'], [url])
+        fiche = f'{BASE}{self.inst.pk}/suivi-client/'
+        corps = _auth(self.directeur).get(fiche).json()
+        url, = [n['photo_url'] for n in corps['nouvelles'] if n['type'] == 'photo']
+        self.assertTrue(url.startswith(self.PHOTO_PUBLIQUE), url)
         self.assertNotIn(pa.token, json.dumps(corps))
         autre = Company.objects.create(slug=f'conf-pose-x-{next(_seq)}', nom='Autre')
         call_command('init_roles', verbosity=0)
-        etranger = self._user('Directeur', company=autre)
+        self.assertEqual(_auth(self._user('Directeur', company=autre)).get(fiche).status_code, 404)
+        self.assertIn(APIClient().get(fiche).status_code, (401, 403))  # sans session : aucune adresse
+        refusees = [publique, url[:-2] + '/'] + [
+            f'{self.PHOTO_PUBLIQUE}{signer_apercu(*p)}/'  # non relue, autre société, inconnue
+            for p in ((self.inst.company_id, pb.pk), (autre.pk, pa.pk), (self.inst.company_id, 0))]
         with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
-            self.assertEqual(APIClient().get(publique).status_code, 404)
-            r = _auth(self.directeur).get(url)
-            self.assertEqual((r.status_code, r.content, r['Content-Type']), (200, b'image', 'image/jpeg'))
-            self.assertIn(APIClient().get(url).status_code, (401, 403))  # sans session
-            self.assertEqual(_auth(etranger).get(url).status_code, 404)  # autre société
-            for photo_id in (pb.pk, 0, 10 ** 12):  # non relue, inconnues
-                self.assertEqual(_auth(self.directeur).get(
-                    f'{BASE}{self.inst.pk}/photos-client/{photo_id}/fichier/').status_code, 404)
+            self.assertEqual(APIClient().get(url).content, b'image')
+            self.assertEqual({APIClient().get(x).status_code for x in refusees}, {404})
+            with mock.patch('django.core.signing.time.time', return_value=time.time() + 610):
+                self.assertEqual(APIClient().get(url).status_code, 404)
             self.assertEqual(self._relire(pa.pk, 'retirer').status_code, 200)
-            self.assertEqual(_auth(self.directeur).get(url).status_code, 404)
+            self.assertEqual(APIClient().get(url).status_code, 404)
 
     def test_photo_publique_meme_garde_que_la_page(self):
         """Critique M2 — intervention annulée, lien du client coupé ou expiré :
@@ -1948,7 +1800,7 @@ class ContratLot3FormeTests(SimpleTestCase):
                 ('Riad', 'Fassi', None, None, 'Riad'), ('', 'Tazi', None, None, None),
                 ('Ferme', 'Atlas', None, None, None), ('', '', None, None, None),
                 ('', 'Atlas SARL', 'Nadia El Fassi', False, 'Nadia El Fassi'),
-                ('', 'Atlas SARL', ' ', False, None), ('Atlas', 'SARL', None, False, None),
+                ('', 'Atlas SARL', ' ', False, 'Atlas SARL'), ('Atlas', 'SARL', None, False, 'Atlas SARL'),
                 ('', 'Omar Tazi', None, True, 'Omar Tazi')):
             client = SimpleNamespace(
                 prenom=prenom, nom=nom, contact_nom=contact, raison_sociale_a_confirmer=a_confirmer,

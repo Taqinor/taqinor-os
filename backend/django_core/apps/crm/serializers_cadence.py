@@ -103,6 +103,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # Sans ce drapeau, le bouton « Appeler » désactivé ne pouvait pas dire sa
     # cause (règle fondateur : le champ fautif, le message exact).
     lead_pii_masquee = serializers.SerializerMethodField()
+    # D-CHL5-61 — le client a demandé à ne plus être contacté : l'écran retire
+    # « WhatsApp » de la touche et le dit ; « Appeler » reste.
+    lead_ne_plus_contacter = serializers.SerializerMethodField()
     # PARAM-CADENCE (25/09/2026) — la visite du lead, servie sur TOUTE touche
     # pour que la file du jour la montre à côté de « Confirmer la visite » /
     # « Débrief visite » (contrat `relance_etape_v2`, additif).
@@ -138,6 +141,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'lead_est_junk', 'suites', 'conditions_suite',
             # CAD82 — additifs.
             'lead_contact_preference', 'lead_pii_masquee',
+            'lead_ne_plus_contacter',
             # PARAM-CADENCE — additifs : la clé du barreau paramétré (l'écran
             # la lit AVANT le libellé, qu'une société peut renommer) et la
             # visite technique du lead.
@@ -268,6 +272,10 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         demandeur (même règle que ``get_lead_telephone``) : un numéro vide
         n'est alors pas un numéro absent. Aucune requête (drapeau utilisateur)."""
         return self._pii_masquee()
+
+    def get_lead_ne_plus_contacter(self, obj) -> bool:
+        """D-CHL5-61 — opposition du client (lead déjà chargé, aucune requête)."""
+        return bool(getattr(obj.lead, 'ne_plus_contacter', False))
 
     def get_canal_adapte(self, obj) -> str:
         """CAD32 — la phrase qui explique un canal qui n'est pas celui du

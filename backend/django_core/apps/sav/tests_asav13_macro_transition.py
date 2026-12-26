@@ -1,7 +1,7 @@
 """ASAV13 — le statut d'une réponse type passe par la machine d'états.
 
 Une macro ne peut plus sauter le graphe : ``noter`` applique son
-``nouveau_statut`` par ``appliquer_transition_ticket`` (refus 400 sans note
+``nouveau_statut`` par ``appliquer_transition_ticket`` (refus 409 sans note
 ni statut), et ``nouveau_statut`` est limité aux choix de ``Ticket.Statut``.
 
 Run :
@@ -66,7 +66,7 @@ class MacroTransitionTests(TestCase):
         t = self._ticket('SAV-ASAV13-1', Ticket.Statut.NOUVEAU)
         notes = self._notes(t)
         r = self._noter(t, 'cloture')
-        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.status_code, 409, r.content)
         self.assertIn('Transition de statut interdite', str(r.data))
         t.refresh_from_db()
         self.assertEqual(t.statut, Ticket.Statut.NOUVEAU)
@@ -79,7 +79,7 @@ class MacroTransitionTests(TestCase):
             type_intervention=Intervention.Type.DEPANNAGE,
             created_by=self.admin)
         r = self._noter(t, 'cloture')
-        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.status_code, 409, r.content)
         self.assertIn('interventions_ouvertes', r.data)
         t.refresh_from_db()
         self.assertEqual(t.statut, Ticket.Statut.EN_COURS)

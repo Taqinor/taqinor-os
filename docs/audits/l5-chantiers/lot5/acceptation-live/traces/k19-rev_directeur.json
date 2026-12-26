@@ -1,0 +1,120 @@
+{
+ "etape": "k19",
+ "taches": [
+  "ACTR4"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26",
+ "joue_le": "2026-12-26T17:03:58.166Z",
+ "gestes": [
+  {
+   "quoi": "dialogue d’émission",
+   "attendu": null,
+   "lu": "Émettre « Contrat d'installation » ? Émettre fige le texte et le PDF. Tant que l'acte n'est pas signé, vous pourrez le rouvrir ; il repartira alors en version suivante. Annuler Émettre l'acte",
+   "ok": null
+  },
+  {
+   "quoi": "bouton prêt : Émettre l’acte contrat",
+   "attendu": "visible et actif",
+   "lu": {
+    "vu": true,
+    "actif": true
+   },
+   "ok": true
+  },
+  {
+   "quoi": "GESTE Émettre l’acte contrat",
+   "attendu": null,
+   "lu": "joué",
+   "ok": null
+  },
+  {
+   "quoi": "acte émis",
+   "attendu": "statut emis",
+   "lu": {
+    "statut": "emis",
+    "reference": "CTR-202612-0021",
+    "version": 1
+   },
+   "ok": true
+  },
+  {
+   "quoi": "avant : contrat au portail du client",
+   "attendu": 2650,
+   "lu": {
+    "s": 200,
+    "clients": [
+     2650
+    ]
+   },
+   "ok": true
+  },
+  {
+   "quoi": "acceptation annulée",
+   "attendu": "devis « envoye »",
+   "lu": {
+    "s": 200,
+    "statut": "envoye"
+   },
+   "ok": true
+  },
+  {
+   "quoi": "devis corrigé (remise 5 %)",
+   "attendu": 200,
+   "lu": {
+    "s": 200
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ré-accepté",
+   "attendu": "200/201",
+   "lu": {
+    "s": 200,
+    "statut": "accepte"
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR4 : l’ancien lien est mort",
+   "attendu": "Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. ; SANS /\\d ?DH/ ; SANS /Signer le document/ ; SANS /CTR-/",
+   "lu": {
+    "trouve": [
+     "…Ce lien a expiré ou n'est plus valide. Demandez un nouveau lien à votre installateur. انتهت صلاحية هذا الرابط أو لم يعد صالحاً. المرجو طلب رابط جديد من الشركة.…"
+    ],
+    "manque": [],
+    "en_trop": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR4 : portail du client sans le contrat",
+   "attendu": "client absent",
+   "lu": {
+    "s": 200,
+    "clients": []
+   },
+   "ok": true
+  },
+  {
+   "quoi": "ACTR4 : le contrat ne redevient pas « émis »",
+   "attendu": "brouillon",
+   "lu": {
+    "s": "brouillon",
+    "statut": "brouillon"
+   },
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "404 GET /api/django/public/documents/acte/eyJh……/etat/ (page publique)"
+ ],
+ "console_erreurs": [],
+ "captures": [
+  "k19-01-emission-dialogue.png",
+  "k19-02-emission-apres.png",
+  "k19-03-page-client.png",
+  "k19-04-brouillon.png"
+ ],
+ "verdict": "PASS"
+}

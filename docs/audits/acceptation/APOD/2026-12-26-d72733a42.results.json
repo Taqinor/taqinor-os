@@ -1,0 +1,47 @@
+{
+ "sha": "d72733a425a6ec92fc08f0bffb2a221055e37150",
+ "date": "2026-12-26",
+ "groupe": "APOD",
+ "verdict": "PASS",
+ "couvre": [
+  "APOD3",
+  "APOD61",
+  "APOD64",
+  "APOD66",
+  "APOD68",
+  "APOD69",
+  "APOD71"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "cible5",
+   "taches": [
+    "APOD3",
+    "APOD61",
+    "APOD64",
+    "APOD66",
+    "APOD68",
+    "APOD69",
+    "APOD71"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/verdicts/cible5.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Rejeu en direct par un relecteur neuf (opus) sur la pile de revue ; verdict et preuve dans le rapport."
+  }
+ ]
+}

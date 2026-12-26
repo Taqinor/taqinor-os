@@ -339,6 +339,10 @@ class CompanyProfile(models.Model):
     facteur_co2_reseau_date = models.DateField(
         null=True, blank=True,
         verbose_name="Date du facteur d'émission du réseau")
+    # ACHT1951 (D-CHL5-51=c) — heure à laquelle les équipes quittent le dépôt.
+    # Vide = non réglée : rien n'est affiché aux techniciens.
+    heure_depart_depot = models.TimeField(
+        null=True, blank=True, verbose_name='Heure de départ du dépôt')
     # Contrôle de sécurité obligatoire avant la mise en service.
     securite_obligatoire_avant_demarrage = models.BooleanField(default=False)
     # Garantie de production : jamais imprimée tant que la société ne l'a pas

@@ -9,6 +9,7 @@ from rest_framework import serializers
 from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import (
     ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, TexteLie)
+from core.jetons import SansJetonMixin
 from core.texte_libre import SansMontantMixin
 
 from .models import (
@@ -244,7 +245,8 @@ class ActivitySerializer(SansMontantMixin, IdInconnu404Mixin,
         return None
 
 
-class ChatterActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
+class ChatterActivitySerializer(SansJetonMixin, SansMontantMixin,
+                                serializers.ModelSerializer):
     """ARC8/ARC9 — enveloppe de LECTURE uniforme d'une entrée de chatter.
 
     Sérialise une ``records.Activity`` portant une entrée de chatter (``kind``
@@ -274,7 +276,7 @@ class ChatterActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
         return f'{ct.app_label}.{ct.model}'
 
 
-class UniformChatterSerializer(serializers.Serializer):
+class UniformChatterSerializer(SansJetonMixin, serializers.Serializer):
     """ARC9 — enveloppe de LECTURE uniforme, agnostique du modèle source.
 
     Étape 1 (additive) de la convergence des 13 chatters historiques : un

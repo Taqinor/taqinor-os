@@ -55,6 +55,25 @@ class DefautDuModeleTests(TestCase):
         self.assertEqual(profil.appel_heure_debut, datetime.time(9, 0))
 
 
+class HeureDepartDepotTests(TestCase):
+    """ACHT1951 — réglage société, vide à la naissance, enregistré et relu sur
+    l'endpoint du profil ; vidé, il redevient vide."""
+
+    def test_vide_puis_reglee_puis_videe(self):
+        societe = _company('acht1951')
+        self.assertIsNone(
+            CompanyProfile.objects.get(company=societe).heure_depart_depot)
+        user = User.objects.create_user(
+            username='acht1951', password='x', company=societe, role_legacy='admin')
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        for envoye, lu in (('07:30', '07:30'), (None, None)):
+            rep = api.patch(MAJ_URL, {'heure_depart_depot': envoye}, format='json')
+            self.assertEqual(rep.status_code, 200, rep.data)
+            valeur = api.get(PROFIL_URL).data['heure_depart_depot']
+            self.assertEqual(valeur and valeur[:5], lu)
+
+
 class MigrationScinderLesOuverturesTests(TestCase):
     """L'opération de données de la migration 0085, exécutée telle quelle.
 

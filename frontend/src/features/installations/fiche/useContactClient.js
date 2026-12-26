@@ -8,8 +8,9 @@ import { ecritureOuverte } from '../ecritures'
 /* Peut-on contacter ce client depuis la fiche ? UNE réponse pour toute la fiche (carte
    du client, Aperçu, prochaine action, photos), lue dans le chantier lui-même :
    `client_site.peut_appeler` et `client_site.motif`, servis à TOUS les profils (P46-01).
-   Le numéro peut rester servi au bureau pour une personne opposée : il n'autorise rien,
-   seul `peut_appeler: true` ouvre un geste. Refus : motif dit tel quel, Directeur compris
+   Aucun numéro n'est servi pour une personne opposée, bureau compris (ACHT1923) : c'est le
+   motif, pas le numéro, qui garde alors les boutons à l'écran, éteints (`present`).
+   Seul `peut_appeler: true` ouvre un geste. Refus : motif dit tel quel, Directeur compris
    (pas de passe-outre), sans renvoi vers un autre écran (T8-1). Clé absente : tout est fermé.
    `whatsapp` est un GESTE : le lien est demandé au serveur à l'appui (`lien-whatsapp`), qui le
    refuse si le client s'est opposé depuis l'ouverture de la fiche ; tout se ferme alors. */
@@ -45,7 +46,7 @@ export default function useContactClient(installation, actif = true) {
   const ferme = { present: Boolean(tel), ecrire, appeler: null, whatsapp: null, motif: null, refus: null }
   if (!actif) return ferme
   const motif = texte(site?.motif) ?? (dernier?.refuse ? dernier.phrase : null)
-  if (motif) return { ...ferme, motif, refus: motif }
+  if (motif) return { ...ferme, present: true, motif, refus: motif }
   if (!tel) return ferme
   if (site.peut_appeler !== true) return { ...ferme, motif: PANNE_CONTACT }
   const appeler = telHref(tel)

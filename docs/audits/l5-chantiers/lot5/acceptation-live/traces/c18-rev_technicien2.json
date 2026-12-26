@@ -1,0 +1,35 @@
+{
+ "etape": "c18",
+ "taches": [
+  "ACHT1924",
+  "ACHT1961",
+  "ACHT1978",
+  "ACHT1981"
+ ],
+ "sha_servi": "9f1a17487",
+ "date": "2026-12-26T19:00:24.854Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_technicien2",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "(b) pose terminée aujourd’hui",
+   "attendu": "terminee, 2026-12-26",
+   "lu": "[\"terminee\",\"2026-12-26\"]",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c18-….png",
+  "c18-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS",
+ "iv": 26,
+ "gestes_fin": {
+  "g": "clic",
+  "g2": "clic"
+ }
+}

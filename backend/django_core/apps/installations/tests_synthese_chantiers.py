@@ -366,7 +366,7 @@ class SyntheseChantiersTests(TestCase):
 
         Intervention.objects.filter(pk=interv.pk).update(arrivee_site_le=timezone.now())
         data = self._get('aujourdhui')
-        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (1, 1))
+        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (0, 0))
         self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'sur_site')
         terrain = data['sur_le_terrain'][0]
         self.assertEqual((terrain['installation_id'], terrain['equipe'], terrain['statut']),
@@ -448,7 +448,7 @@ class SyntheseChantiersTests(TestCase):
 
         Intervention.objects.filter(installation=inst).update(statut='en_route')
         data = self._get('aujourdhui')
-        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (1, 2))
+        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (0, 1))
         terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
         self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
@@ -591,6 +591,23 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(set(lignes[0]), set(attendu))
         for cle in ('detail', 'bouton', 'geste'):
             self.assertEqual(lignes[0][cle], attendu[cle])
+
+    def test_journee_finie_sans_signature_de_la_securite(self):
+        """D-CHL5-76 — échoue sans la correction : aucune ligne."""
+        from apps.installations.models import SafetySignoff
+        autre, retour = _societe('acht1310-secu'), datetime.now(fuseau.utc)
+        sans, refermee, signee, _vieille, _en_cours, _ailleurs = ivs = [
+            Intervention.objects.create(
+                company=co, installation=self._chantier(company=co), type_intervention='pose',
+                date_prevue=self.jour - timedelta(days=10), retour_depot_le=fin)
+            for co, fin in ((self.company, retour),) * 3 + (
+                (self.company, retour - timedelta(days=9)), (self.company, None), (autre, retour))]
+        for i in ivs[1:3]:
+            SafetySignoff.objects.create(company=self.company, intervention=i, signe=i is signee)
+        lignes = [x for x in self._get('aujourdhui')['a_regler'] if x['genre'] == 'securite_non_signee']
+        self.assertEqual({x['installation_id'] for x in lignes}, {sans.installation_id, refermee.installation_id})
+        attendu = AUJOURDHUI['exemple_ligne_securite_non_signee']
+        self.assertEqual({**lignes[0], **{k: attendu[k] for k in ('installation_id', 'reference', 'titre')}}, attendu)
 
     def test_conflits_de_la_semaine_identiques_au_planning(self):
         """« Hamza Chef » sur deux travaux le même jour : le Planning le dit,
@@ -1591,8 +1608,8 @@ class ContratLot3SyntheseTests(TestCase):
     def test_equipes_sorties_total_est_le_nombre_d_equipes(self):
         """« Équipes sorties : N sur 5 » pour TROIS équipes : deux techniciens
         seuls, pas partis, gonflaient le total (``len(detail)``). Le total est
-        le nombre d'équipes actives ; un technicien seul ne s'y ajoute que
-        lorsqu'il sort, dans ``sorties`` aussi ; il reste dans ``detail``."""
+        le nombre d'équipes actives ; un technicien seul, même sorti, ne s'y
+        ajoute pas, ni à ``sorties`` ; il reste dans ``detail``."""
         from apps.installations.models import Equipe, Intervention
         for nom in ('Équipe Hamza', 'Équipe Karim', 'Équipe Youssef'):
             Equipe.objects.create(company=self.company, nom=nom)
@@ -1606,7 +1623,7 @@ class ContratLot3SyntheseTests(TestCase):
         self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (0, 3, 5))
         Intervention.objects.filter(pk=seuls[0].pk).update(statut='en_route')
         bloc = self._get('aujourdhui')['equipes_sorties']
-        self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (1, 4, 5))
+        self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (0, 3, 5))
 
     def test_equipier_non_designe_voit_son_equipe_sortie(self):
         """L'équipe est sur site, le chef est le technicien désigné : son

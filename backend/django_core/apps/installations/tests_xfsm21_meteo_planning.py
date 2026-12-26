@@ -20,7 +20,7 @@ from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.crm.models import Client
 from apps.installations import weather
@@ -240,6 +240,55 @@ class TestRisqueMeteoBureau(TestCase):
             [{'jour': self.JOUR, 'type': 'mise_en_service', 'lat': 30.42, 'lng': -9.6}])
         self.assertEqual((connues, risques[0]['causes']), (1, ['vent']))
         self.assertTrue(risques[0]['texte'].startswith('Vent fort annoncé lundi 21'))
+
+
+class TestCielDuJour(SimpleTestCase):
+    """ACHT1940 — ciel et température du jour, lus avec la pluie et le vent."""
+
+    JOUR = date(2026, 12, 21)
+
+    def setUp(self):
+        self.ranges = {}
+        self.enterContext(patch.object(
+            weather, '_memoriser',
+            side_effect=lambda lat, lng, jour, prevision: self.ranges.__setitem__(jour, prevision)))
+
+    def _lus(self, *travaux):
+        return [{'jour': self.JOUR, 'source': source, 'ville': ville,
+                 'prevision': {'precipitation_mm': 0, 'windgusts_kmh': 5, **prevision}}
+                for source, ville, prevision in travaux]
+
+    def test_la_plage_range_le_ciel_et_la_temperature_de_chaque_jour(self):
+        daily = {'time': ['2026-12-21', '2026-12-22'], 'precipitation_sum': [0.0, 9.0],
+                 'windgusts_10m_max': [5.0, 6.0], 'weather_code': [0, None],
+                 'temperature_2m_max': [19.4]}
+        with patch.object(weather, '_fetch_json', return_value={'daily': daily}) as appel:
+            self.assertEqual(weather.memoriser_previsions(34.03, -5.0, self.JOUR), 2)
+        self.assertEqual(appel.call_count, 1)
+        self.assertEqual(weather.ciel_du_jour(self.ranges[self.JOUR]), ('soleil', 19))
+        self.assertEqual(self.ranges[date(2026, 12, 22)],
+                         {'precipitation_mm': 9.0, 'windgusts_kmh': 6.0})
+
+    def test_le_balayage_a_j3_garde_aussi_le_ciel(self):
+        daily = {'precipitation_sum': [0.0], 'windgusts_10m_max': [5.0],
+                 'weather_code': [3], 'temperature_2m_max': [17.0]}
+        with patch.object(weather, '_fetch_json', return_value={'daily': daily}):
+            weather.fetch_forecast(34.03, -5.0, self.JOUR)
+        self.assertEqual(weather.ciel_du_jour(self.ranges[self.JOUR]), ('nuageux', 17))
+
+    def test_ce_qui_n_est_pas_connu_n_est_pas_dit(self):
+        self.assertEqual(weather.ciel_du_jour({'precipitation_mm': 0}), (None, None))
+        self.assertEqual(weather.ciel_du_jour({'code_ciel': 42, 'temperature_max_c': 0}), (None, 0))
+        self.assertEqual(weather.ciels_par_jour(self._lus(('site', 'Fès', {}))), [])
+
+    def test_une_ligne_par_lieu_sans_moyenne_ni_doublon(self):
+        fes = ('site', 'Fès', {'code_ciel': 61, 'temperature_max_c': 11.6})
+        rabat = ('ville', 'Rabat', {'code_ciel': 1, 'temperature_max_c': 19})
+        self.assertEqual(weather.ciels_par_jour(self._lus(rabat, fes, fes)), [
+            {'date': '2026-12-21', 'ville': 'Fès', 'source': 'site',
+             'ciel': 'pluie', 'temperature_c': 12},
+            {'date': '2026-12-21', 'ville': 'Rabat', 'source': 'ville',
+             'ciel': 'soleil', 'temperature_c': 19}])
 
 
 class TestAlimentationDuCache(TestCase):

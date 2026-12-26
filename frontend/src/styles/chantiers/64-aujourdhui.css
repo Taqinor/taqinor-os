@@ -73,8 +73,8 @@
       linear-gradient(transparent, var(--auj-ombre)) bottom / 100% 12px no-repeat scroll;
   }
   /* La liste s'arrête au bas d'une ligne entière (`useLignesEntieres`) : jamais collée au pied,
-     et le défilement se pose en haut d'une ligne. */
-  .ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste { margin-bottom: 12px; scroll-snap-type: y proximity; }
+     et le défilement se pose en haut d'une ligne. Sans ombre : le pied écrit ce qui reste plus bas. */
+  .ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste { margin-bottom: 12px; scroll-snap-type: y proximity; background: none; }
   .ch-coque[data-cadre='plein'] .ch-auj__regler > .ch-auj__liste > li { scroll-snap-align: start; }
   /* La place d'une ligne qui n'aurait été vue qu'à moitié se partage entre les lignes entières. */
   .ch-coque[data-cadre='plein'] .ch-auj__liste[style*='--auj-aere'] > .ch-auj__ligne { padding-block: calc(var(--auj-ligne, 14px) + var(--auj-aere) / 2); }

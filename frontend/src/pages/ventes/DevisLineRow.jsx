@@ -337,7 +337,7 @@ function DevisLineRowImpl({
             étroite (table dense) : `title` porte le micro-libellé plutôt
             qu'une ligne de texte séparée qui casserait la hauteur de ligne. */}
         <ChampDecimal
-               className={`h-[var(--control-h-sm)] ta-right w-14 text-xs text-muted-foreground${l._tvaSuggested ? ' vx-suggested-field' : ''}`}
+               className={`h-[var(--control-h-sm)] ta-right w-14 px-1.5 text-xs text-muted-foreground${l._tvaSuggested ? ' vx-suggested-field' : ''}`}
                value={l.taux_tva ?? '20'}
                title={l._tvaSuggested ? 'Suggéré — modifiable' : undefined}
                onValeur={v => onSetField(l._key, 'taux_tva', v)} />

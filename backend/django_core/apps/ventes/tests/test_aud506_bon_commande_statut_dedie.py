@@ -338,6 +338,20 @@ class PasseOutreBonCommandeTests(TestCase):
             statut=BonCommande.Statut.CONFIRME)
         self.url = f'/api/django/ventes/bons-commande/{self.bc.id}/'
 
+    def test_la_boite_annonce_des_lignes_seulement_s_il_y_a_un_devis(self):
+        r = self.directeur.patch(self.url, {'devis': self.d2.id},
+                                 format='json')
+        self.assertIn('nouveau devis', r.data['passe_outre_effet'])
+        autre = Client.objects.create(
+            company=self.company, nom='Autre', prenom='BCPO',
+            telephone='+212600000712')
+        BonCommande.objects.filter(pk=self.bc.pk).update(devis=None)
+        r = self.directeur.patch(self.url, {'client': autre.id},
+                                 format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('aucun devis', r.data['passe_outre_effet'])
+        self.assertNotIn('nouveau devis', r.data['passe_outre_effet'])
+
     def test_changer_de_devis_quatre_cas(self):
         r = self.directeur.patch(self.url, {'devis': self.d2.id},
                                  format='json')
@@ -359,6 +373,14 @@ class PasseOutreBonCommandeTests(TestCase):
         self.bc.refresh_from_db()
         self.assertEqual(self.bc.devis_id, self.d2.id)
         self.assertEqual(_journal_passe_outre(self.bc.id).count(), 1)
+
+    def test_le_motif_ecrit_est_au_journal_du_bon(self):
+        r = self.directeur.patch(
+            self.url, {'devis': self.d2.id, 'motif_passe_outre': ' Erreur de saisie '},
+            format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(_journal_passe_outre(self.bc.id).get().detail.endswith(
+            ' — motif : Erreur de saisie'))
 
     def test_changer_de_devis_avec_livraison_jamais_franchi(self):
         from datetime import date
@@ -491,6 +513,13 @@ class PasseOutreAnnulationBcLivreTests(TestCase):
         champs = {c['field']: c for c in ligne.changes}
         self.assertEqual(champs['statut']['old'], 'livre')
         self.assertEqual(champs['statut']['new'], 'annule')
+
+    def test_le_motif_ecrit_pour_annuler_est_au_journal_du_bon(self):
+        r = self.directeur.post(self.url, {'motif_passe_outre': 'Client parti'},
+                                format='json', **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(_journal_passe_outre(self.bc.pk).get().detail.endswith(
+            ' — motif : Client parti'))
 
     def test_materiel_deja_revenu_par_le_chantier_jamais_rendu_deux_fois(self):
         """Le matériel livré est déjà revenu par un retour de matériel VALIDÉ

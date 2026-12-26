@@ -1,7 +1,7 @@
 // VNT46 (D-VNT-1) — dialogue d'annulation d'une facture, extrait de
 // FactureRow.jsx (ré-export nommé conservé là). Il dit CE QUI SE PASSE : un avoir
 // de contre-passation est créé automatiquement et la facture reste tracée
-// (jamais supprimée) ; un brouillon `BROUILLON-<id>` est annulé sans avoir.
+// (l'annulation ne la supprime pas) ; un brouillon `BROUILLON-<id>` est annulé sans avoir.
 // AFAC13 — une facture qui porte de l'argent ne s'annule jamais sans dire où il
 // va : le choix « transférer » (autre facture ouverte du même client),
 // « rembourser » ou « garder en avance client » est OBLIGATOIRE et NON
@@ -38,7 +38,7 @@ function Corps({ facture, factures, busy, erreur, directiveRequise, onConfirm, o
       <p className="text-sm" data-testid="annulation-avoir">
         {estProvisoire(facture.reference)
           ? "Ce brouillon n'a pas encore de numéro légal : il sera annulé sans avoir."
-          : "Un avoir de contre-passation sera créé automatiquement. La facture reste tracée dans la liste : elle n'est jamais supprimée."}
+          : "Un avoir de contre-passation sera créé automatiquement. La facture reste tracée dans la liste : l'annulation ne la supprime pas."}
       </p>
       {porteArgent && (
         <fieldset className="space-y-2">

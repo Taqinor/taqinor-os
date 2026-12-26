@@ -6,16 +6,19 @@ import { fuseauMaroc } from '../../../lib/dateLocale'
 import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 
 /* Les documents que compte la pastille « Documents » de la fiche : les pièces jointes du chantier
-   (les images sont dans « Photos ») et ceux que la page du client propose. Lecture seule. */
+   (les images sont dans « Photos »), les deux documents à montants de la vente, que seul le bureau
+   ouvre, et les comptes rendus que la page du client propose. Lecture seule. */
 const jour = (d) => (d ? formatDate(d, String(d).length > 10 ? { timeZone: fuseauMaroc(d) } : {}) : null)
 
 const lire = (id) => Promise.allSettled([
   lireToutesLesPages((params) => recordsApi.getAttachments('installations.installation', id, params)),
+  installationsApi.getDocumentsVente(id),
   installationsApi.getSuiviClient(id),
-]).then(([pieces, suivi]) => ({
-  incomplet: pieces.status === 'rejected' || suivi.status === 'rejected',
+]).then(([pieces, vente, suivi]) => ({
+  incomplet: [pieces, vente, suivi].some((lu) => lu.status === 'rejected'),
   documents: [
-    ...(suivi.value?.data?.documents ?? []).map((d) => ({ cle: `client-${d.url ?? d.libelle}-${d.date}`, nom: d.libelle, url: d.url, date: d.date })),
+    ...[vente, suivi].flatMap((lu) => lu.value?.data?.documents ?? [])
+      .map((d) => ({ cle: `chantier-${d.url ?? d.libelle}-${d.date}`, nom: d.libelle, url: d.url, date: d.date })),
     ...(pieces.value ?? []).filter((p) => !String(p.mime ?? '').startsWith('image/'))
       .map((p) => ({ cle: `piece-${p.id}`, nom: p.filename, url: p.url, date: p.created_at })),
   ],
@@ -37,7 +40,7 @@ export default function DocumentsDuChantier({ id }) {
         {etat.documents.map((d) => (
           <li key={d.cle}>
             {d.url ? <a className="underline" href={d.url} target="_blank" rel="noopener noreferrer">{d.nom}</a> : d.nom}
-            <span className="text-muted-foreground">{jour(d.date) ? ` · ${jour(d.date)}` : ''}{d.url ? '' : ' · sur la page du client'}</span>
+            <span className="text-muted-foreground">{jour(d.date) ? ` · ${jour(d.date)}` : ''}{d.url ? '' : ' · accès réservé'}</span>
           </li>
         ))}
       </ul>

@@ -119,10 +119,10 @@ class CaseFigeeParLePvTests(SimpleTestCase):
     def _fige(self, remis, cochee=True, signe=True):
         from apps.installations import remise_client
         with mock.patch.object(remise_client, 'coches',
-                               return_value={'notice': {}} if cochee else {}), \
+                               return_value={'numeros_serie': {}} if cochee else {}), \
                 mock.patch('apps.installations.selectors_recette.pv_reception_signe',
                            return_value=signe):
-            return remise_client.fige_par_le_pv(object(), 'notice', remis)
+            return remise_client.fige_par_le_pv(object(), 'numeros_serie', remis)
 
     def test_seul_decocher_une_piece_cochee_est_fige(self):
         self.assertTrue(self._fige(remis=False))
@@ -268,7 +268,7 @@ class RemiseClientTests(TestCase):
         self.assertEqual(self._noter(self.technicien, remis=False).status_code, 200)
 
     def test_une_piece_absente_du_dossier_ne_se_remet_pas(self):
-        for piece in ('garantie-pose', 'notice', 'numeros_serie'):
+        for piece in ('garantie-pose', 'numeros_serie'):
             r = self._noter(self.directeur, piece)
             self.assertEqual(r.status_code, 409, r.data)
             self.assertIn("n'est pas encore au dossier", r.data['detail'])
@@ -277,10 +277,11 @@ class RemiseClientTests(TestCase):
         self.assertEqual((r.status_code, str(r.data['detail'])), (404, 'Pièce inconnue pour ce chantier.'))
         self.assertEqual(self._remise()['remis'], {})
 
-    def test_notice_et_numeros_de_serie(self):
+    def test_les_numeros_de_serie_se_remettent_jamais_une_notice(self):
+        """D-CHL5-45 — seuls les numéros relevés rejoignent la liste ; une
+        notice rangée au chantier n'y figure pas."""
         from apps.sav.models import Equipement
         remise = self._remise()
-        self.assertIsNone(remise['notice'])
         self.assertEqual(remise['numeros_serie'], {'releves': 0, 'attendus': 3})
         produit_id = self.inst.bom[0]['produit_id']
         for n in range(3):
@@ -290,9 +291,9 @@ class RemiseClientTests(TestCase):
                                       type_doc='manuel_om', titre='Notice simple')
         remise = self._remise()
         self.assertEqual(remise['numeros_serie'], {'releves': 3, 'attendus': 3})
-        self.assertEqual(remise['notice'], {'titre': 'Notice simple'})
-        for piece in ('notice', 'numeros_serie'):
-            self.assertEqual(self._noter(self.directeur, piece).status_code, 200)
+        self.assertNotIn('notice', remise)
+        self.assertEqual(self._noter(self.directeur, 'notice').status_code, 404)
+        self.assertEqual(self._noter(self.directeur, 'numeros_serie').status_code, 200)
 
     def test_droits_portee_et_chantier_annule(self):
         self._garantie_de_pose()

@@ -1,0 +1,36 @@
+{
+ "etape": "c26",
+ "taches": [
+  "ACHT1920"
+ ],
+ "sha_servi": "7f532cdaf",
+ "date": "2026-12-26T17:35:21.022Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_technicien",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "/parametres/ : ni commission, ni remise maximale, ni seuil, ni prix cible",
+   "attendu": "aucune de ces clés (200 sans elles, ou 403)",
+   "lu": "{\"http\":200,\"commission\":[],\"prix\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "/parametres/tarification/ : ni commission, ni remise maximale, ni seuil, ni prix cible",
+   "attendu": "aucune de ces clés (200 sans elles, ou 403)",
+   "lu": "{\"http\":200,\"commission\":[],\"prix\":[]}",
+   "ok": true
+  },
+  {
+   "quoi": "/parametres/config-export/ : ni commission, ni remise maximale, ni seuil, ni prix cible",
+   "attendu": "aucune de ces clés (200 sans elles, ou 403)",
+   "lu": "{\"http\":403,\"commission\":[],\"prix\":[]}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "notes": [],
+ "verdict": "PASS"
+}

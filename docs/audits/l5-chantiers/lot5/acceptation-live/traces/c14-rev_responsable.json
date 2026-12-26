@@ -1,0 +1,111 @@
+{
+ "etape": "c14",
+ "taches": [
+  "ACHT1972",
+  "ACHT1974"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:27:55.815Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_responsable",
+ "taille": "1180x820",
+ "gestes": [
+  {
+   "quoi": "bloc de signature : « M. Omar … »",
+   "attendu": "« M. Omar … »",
+   "lu": "Signature de la réception | M. Omar ZC Réserve — test | le client | Signer ici | Voir le procès-verbal | Faire signer la réception | Après la signature : le client reçoit son dossier par WhatsApp, ses garanties démarrent. Reste ",
+   "ok": true
+  },
+  {
+   "quoi": "libellés des pièces clairs",
+   "attendu": "ni sigle ni nom technique (as_built, PV, commissioning…)",
+   "lu": "— | Garantie des panneaux | à saisir dans Stock | — | Garantie de l'onduleur | à saisir dans Stock | Garantie de pose | 2 ans | — | Schéma de l'installation | manque | — | Numéros de série | 0 sur 3 relevés | — | Fiches techniques des équipements | facultatif | — | Certificat des essais de l'installation | norme IEC 62446-1 | manque | — | Dossier administratif de l'installation | loi 82-21 | facultatif",
+   "ok": true
+  },
+  {
+   "quoi": "ajouter une réserve",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "réserve au serveur",
+   "attendu": "Étiquette du coffret à poser 16h27",
+   "lu": "{\"id\":4,\"bloquante\":false}",
+   "ok": true
+  },
+  {
+   "quoi": "fil : « Réserve ajoutée : … » sans « (Recette) »",
+   "attendu": "Réserve ajoutée : Étiquette du coffret à poser 16h27",
+   "lu": "Responsable · 2026-12-26T16:28 · Réserve ajoutée : Étiquette du coffret à poser 16h27",
+   "ok": true
+  },
+  {
+   "quoi": "ouvrir « Modifier la réserve »",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "après rechargement : nouveau texte",
+   "attendu": "/Étiquette du coffret AC à poser et photo à refaire 16h27/",
+   "lu": "Réserves | 1 réserve notée | Ajouter une photo | Étiquette du coffret AC à poser et photo à refaire 16h27 | Ouverte · bloquante | Modifier | Photo | Ajouter | Rien d'autre à noter ? Passez aux documents remis, à droite. | Aucune autre réserve",
+   "ok": true
+  },
+  {
+   "quoi": "l’ancien texte n’est plus dans la liste",
+   "attendu": "jamais /Étiquette du coffret à poser 16h27 \\|/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "gravité tenue : « Ouverte · bloquante »",
+   "attendu": "/Ouverte · bloquante/",
+   "lu": " Étiquette du coffret AC à poser et photo à refaire 16h27 | Ouverte · bloquante | Modifier | Photo | Ajouter | Rien d'autre à noter ? Passez aux documents remis, à droite. | Aucune autre réserve",
+   "ok": true
+  },
+  {
+   "quoi": "le fil dit l’ancien et le nouveau",
+   "attendu": "une ligne avec les deux textes",
+   "lu": "[\"Responsable · 2026-12-26T16:28 · Réserve modifiée : « Étiquette du coffret à poser 16h27 » → « Étiquette du coffret AC à poser et photo à refaire 16h27 », devient bloquante\"]",
+   "ok": true
+  },
+  {
+   "quoi": "lever la réserve",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "la levée se confirme",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "réserve levée au serveur",
+   "attendu": "levée",
+   "lu": "resolue",
+   "ok": true
+  },
+  {
+   "quoi": "plus de « Modifier » après la levée",
+   "attendu": "0 bouton",
+   "lu": "0",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c14-….png",
+  "c14-….png",
+  "c14-….png",
+  "c14-rev_responsable-1180-fil.png",
+  "c14-rev_responsable-1180-levee.png"
+ ],
+ "notes": [
+  "« ZC Réserve — test » servi sous le nom « Omar ZC Réserve — test » (chantier 108)"
+ ],
+ "verdict": "PASS"
+}

@@ -392,11 +392,15 @@ class DevisEtudesActionsMixin:
             debut_de_geste_devis, fin_de_geste_devis)
         avant_geste = debut_de_geste_devis(devis, request.user)
         from ..domain.modifiabilite import (
+            noter_contenu_identique, photo_du_contenu,
             rebaser_echeancier_ou_409, ttc_du_devis)
         ttc_avant = ttc_du_devis(devis)
+        # D1 — un passe-outre qui ne change rien ne laisse aucune trace.
+        photo_avant = photo_du_contenu(devis, request)
         try:
             with transaction.atomic():
                 bloc = ecrire(devis, proprietaire=ECRAN, **corps)
+                noter_contenu_identique(devis, photo_avant, request)
                 # AGNR63 — option/scénario changés : TTC neuf ⇒ re-base ou 409.
                 rebaser_echeancier_ou_409(devis, ttc_avant=ttc_avant)
         except ValueError as exc:

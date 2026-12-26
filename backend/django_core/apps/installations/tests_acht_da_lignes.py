@@ -97,6 +97,21 @@ class DaLignesTests(TestCase):
         self.da.refresh_from_db()
         self.assertEqual(self.da.montant_estime, Decimal('20'))
 
+    def test_csv_sku_resolu_dans_la_seule_societe(self):
+        """Un SKU connu lie le produit ; celui d'une autre société est inconnu."""
+        autre = Company.objects.create(slug='co-acht11-b', nom='Co ACHT11 B')
+        Produit.objects.create(
+            company=autre, nom='Panneau voisin', sku='PAN-VOISIN',
+            prix_vente=Decimal('100'), quantite_stock=1)
+        csv = (b'sku,quantite,prix_estime\nPAN-ACHT11,2,10\nPAN-VOISIN,1,10\n')
+        r = self.api.post(
+            f'{BASE}/demandes-achat/{self.da.id}/importer-lignes-csv/',
+            {'fichier': SimpleUploadedFile('s.csv', csv)}, format='multipart')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(self.da.lignes.get().produit_id, self.produit.pk)
+        self.assertEqual(r.data['erreurs'], [
+            {'ligne': 3, 'erreur': 'SKU inconnu pour cette société : PAN-VOISIN'}])
+
     def test_csv_vide_est_un_conflit_409(self):
         # ENF11 — fichier multipart bien formé mais sans en-tête : 409 (le
         # schéma publie un FileField, rien n'y distingue un fichier vide) ;

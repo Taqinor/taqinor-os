@@ -36,7 +36,8 @@ __all__ = [
     'frequence_co_achat', 'get_facture_scoped', 'jours_impaye_facture', 'kpis_factures',
     'ligne_compte_dans_totaux', 'lignes_produits_calepinage', 'marquer_declencheur',
     'nombre_proprietes', 'paiements_des_factures', 'paiements_totaux_par_mode',
-    'peremption_layout_devis', 'puissance_kwc_projet', 'references_avoirs', 'references_factures',
+    'peremption_layout_devis', 'prochaine_tranche_a_emettre',
+    'puissance_kwc_projet', 'references_avoirs', 'references_factures',
     'releve_client_pdf_bytes', 'releve_client_portail', 'resume_dossier_8221',
     'resume_portail_client', 'schema_unifilaire_svg', 'logo_entete_html', 'logos_societe_html',
     'signature_velocity_by_month_and_mode',
@@ -1839,6 +1840,7 @@ from .vente_facturation import (  # noqa: E402 — ré-export (VNT23) (D-ENF22)
     acomptes_des_ventes,
     etat_vente,
     etat_vente_map,
+    prochaine_tranche_a_emettre,
 )
 
 
