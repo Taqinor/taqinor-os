@@ -14,11 +14,13 @@ Run :
 import itertools
 import json
 import pathlib
+from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 
@@ -26,8 +28,9 @@ from apps.calepinage.models import Calepinage, CalepinageVariante
 from apps.calepinage.services.variantes import bascule_autorisee
 from apps.crm.models import Client
 from apps.stock.models import Produit
-from apps.installations.models import Installation
+from apps.installations.models import Installation, Intervention
 from apps.installations.serializers import InstallationSerializer
+from apps.roles.models import Role
 from apps.ventes.models import Devis
 from authentication.models import Company
 
@@ -438,3 +441,47 @@ class PlanPoseRouteTest(TestCase):
         api = APIClient()
         api.force_authenticate(intrus)
         self.assertEqual(api.get(self.url).status_code, 404)
+
+    # ACAL589 — le plan suit la portée de la FICHE du chantier, ni plus ni moins.
+    def _terrain(self, role, company=None):
+        """Un compte au VRAI rôle système ``role`` (portée comprise)."""
+        company = company or self.company
+        call_command('init_roles', verbosity=0)
+        return User.objects.create_user(
+            username=f'acal589-terrain-{next(_seq)}', password='x', company=company,
+            role=Role.objects.get(company=company, nom=role))
+
+    def _affecter(self, user, **champs):
+        return Intervention.objects.create(
+            company=self.company, installation=self.chantier, type_intervention='pose',
+            date_prevue=date(2026, 12, 21), technicien=user, **champs)
+
+    def _statuts(self, user):
+        """Statuts HTTP (fiche du chantier, plan de pose) servis à ``user``."""
+        api = APIClient()
+        api.force_authenticate(user)
+        fiche = f'/api/django/installations/chantiers/{self.chantier.pk}/'
+        return api.get(fiche).status_code, api.get(self.url).status_code
+
+    def test_technicien_affecte_lit_le_plan_comme_la_fiche(self):
+        for role in ('Technicien', 'Technicien responsable'):
+            with self.subTest(role=role):
+                user = self._terrain(role)
+                self._affecter(user)
+                self.assertEqual(self._statuts(user), (200, 200))
+
+    def test_technicien_non_affecte_404_comme_la_fiche(self):
+        self._affecter(self.user)  # l'intervention d'un AUTRE n'ouvre rien
+        for role in ('Technicien', 'Technicien responsable'):
+            with self.subTest(role=role):
+                self.assertEqual(self._statuts(self._terrain(role)), (404, 404))
+
+    def test_intervention_annulee_n_ouvre_pas_le_plan(self):
+        user = self._terrain('Technicien')
+        self._affecter(user, annulee=True)
+        self.assertEqual(self._statuts(user), (404, 404))
+
+    def test_technicien_d_une_autre_societe_404_meme_designe(self):
+        user = self._terrain('Technicien', company=make_company())
+        self._affecter(user)
+        self.assertEqual(self._statuts(user), (404, 404))

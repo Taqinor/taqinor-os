@@ -51,8 +51,27 @@ describe('PlanPoseTerrain (ACAL589)', () => {
   it('réseau coupé sans plan jamais ouvert : le dit, aucun plan inventé', async () => {
     api.getPlanPose.mockRejectedValue(new Error('Network Error'))
     render(<PlanPoseTerrain installationId={5} />)
-    expect(await screen.findByTestId('plan-pose-indisponible')).toBeInTheDocument()
+    expect(await screen.findByTestId('plan-pose-indisponible')).toHaveTextContent('réseau coupé')
     expect(screen.queryByTestId('plan-pose-image')).toBeNull()
+  })
+
+  it.each([403, 404])('refus %i du serveur : accès ou chantier absent, jamais « réseau coupé » ni le plan gardé', async (status) => {
+    await readCache.put('plan_pose', 7, PLAN)
+    api.getPlanPose.mockRejectedValue({ response: { status } })
+    render(<PlanPoseTerrain installationId={7} />)
+    const message = await screen.findByTestId('plan-pose-indisponible')
+    expect(message).toHaveTextContent('introuvable ou hors de vos accès')
+    expect(message).not.toHaveTextContent('réseau coupé')
+    expect(screen.queryByTestId('plan-pose-image')).toBeNull()
+    expect(screen.queryByTestId('bandeau-hors-ligne')).toBeNull()
+  })
+
+  it('erreur 500 sans plan gardé : l’erreur du serveur, jamais « réseau coupé »', async () => {
+    api.getPlanPose.mockRejectedValue({ response: { status: 500 } })
+    render(<PlanPoseTerrain installationId={8} />)
+    const message = await screen.findByTestId('plan-pose-indisponible')
+    expect(message).toHaveTextContent('le serveur a répondu par une erreur')
+    expect(message).not.toHaveTextContent('réseau coupé')
   })
 
   it('sans plan : le motif servi, tel quel', async () => {
