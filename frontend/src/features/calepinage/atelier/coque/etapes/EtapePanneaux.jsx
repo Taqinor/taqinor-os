@@ -63,19 +63,25 @@ const LIGNE_PRIX_A_RENSEIGNER = 'Chiffrage indisponible : un prix manque dans le
 // ACAL1340), jamais ici : l'étape ne fait que la lire (couleurAccesActive) pour sa légende.
 
 
+// ACAL1807 — un dossier non simulé : la phrase entière (carte, lecteur d'écran) tient sur la poignée en trois mots.
+const NON_SIMULEE = /pas encore simulée/
+
 /** ACAL1829 — la ligne d'une carte de taille (« 12 panneaux · 6,96 kWc · ≈ 82 % de la consommation ») : le nombre de chaque
     morceau est dessiné en gras (Archivo), le texte reste celui de la lecture ; le « · » ne se voit pas (l'écart le remplace). */
 function Seg({ texte }) {
   const m = /^(≈\s*)?(\d(?:[\d\u00a0\u202f ,.]*\d)?(?:\s%)?)(.*)$/.exec(texte)
   // Un morceau sans chiffre est une PHRASE (« Aucun panneau ne tient… ») : elle se replie, jamais coupée (les chiffres restent d'un bloc).
   if (!m) return <span className="cal-pan-seg-phrase">{texte}</span>
-  return <span>{m[1]}<b>{m[2]}</b>{m[3]}</span>
+  // ACAL1829 — « de la consommation » s'abrège à l'œil (« de la conso. ») pour que la carte reste à 78 px ; le mot reste entier.
+  const fin = m[3] === ' de la consommation'
+    ? <>{' de la conso'}<span className="sr-only">mmation</span><span className="cal-pan-abrege" aria-hidden="true" /></> : m[3]
+  return <span>{m[1]}<b>{m[2]}</b>{fin}</span>
 }
-function Ligne({ texte }) {
+function Ligne({ texte, cache }) {
   return texte.split(' · ').map((seg, i) => (
     <Fragment key={seg}>
       {i > 0 && <span className="cal-pan-sep"> · </span>}
-      <Seg texte={seg} />
+      {seg === cache ? <span className="sr-only">{seg}</span> : <Seg texte={seg} />}
     </Fragment>
   ))
 }
@@ -356,7 +362,7 @@ function ChampAuSolPose({ panneaux }) {
   }
   return (
     <p className="cal-pan-note" data-testid="cal-panneaux-champ-sol">
-      {panneaux > 0 ? `Champ au sol : ${panneaux} panneaux posés par l’onglet « Terrain ».` : 'Champ au sol : les panneaux se posent par l’onglet « Terrain ».'}
+      {panneaux > 0 ? `Champ au sol : ${panneaux} ${panneaux === 1 ? 'panneau posé' : 'panneaux posés'} par l’onglet « Terrain ».` : 'Champ au sol : les panneaux se posent par l’onglet « Terrain ».'}
       {' '}
       <button type="button" className="cal-pan-lien" data-testid="cal-panneaux-champ-sol-ouvrir" onClick={ouvrir}>
         Ouvrir l’onglet « Terrain »
@@ -552,7 +558,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
           <span className="cal-pan-option-nom">Couvrir la facture</span>
           {cible && <span className="cal-pan-badge">Recommandé</span>}
         </span>
-        {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} /></span>}
+        {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} cache={sourceCible} /></span>}
         {/* T4-X8-011 — la conception, dite en entier : une phrase qui se replie, jamais coupée au bord de la carte. */}
         {cible?.conception && <span className="cal-pan-option-phrase" data-zone="conception-du-lead">{cible.conception}</span>}
         {/* Relecture E5 B1 — la conception se calcule (ou, R26-1, sa table de modules se relit) : jamais « 0 panneau ». */}
@@ -947,7 +953,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     : [
       [`Panneaux${pan}`, figures.panneaux ? String(figures.panneaux) : null, <Pourquoi key="?" cle="toit.reco_panneaux" />],
       [`Puissance${pan}`, figures.kwc, <Pourquoi key="?" cle="toit.reco_puissance" />],
-      ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
+      ...(autrePan ? [['Total du site', [`${site.panneaux} ${site.panneaux === 1 ? 'panneau' : 'panneaux'}`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
       // ACAL2022 — la production est celle de la conception SERVIE ; pendant le dessin, « au prochain enregistrement ».
       // ACAL1501 — la production servie avant simulation est celle de la conception, SANS les ombres proches dessinées (cheminée,
       // arbre) : nommée « estimation » (maquette v2) et dite « hors ombres proches » ; « simulation » seulement quand le
@@ -968,11 +974,11 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
   // TEL-FACTURE — une raison écrite à la place d'un chiffre (« non calculée : renseignez la facture ») prend sa propre ligne.
-  const enPhrase = (t) => t.length > 20 && !/^[≈\d]/.test(t)
+  const enPhrase = (t) => t.length > 20 && !/^[≈\d]/.test(t) && !NON_SIMULEE.test(t) // ACAL1807 — dite en trois mots sur la poignée
   // ACAL2138 — Panneaux / Puissance / Production, les valeurs MÊMES de la carte, publiées pour la poignée du tiroir (téléphone).
   const resumeTiroir = lus.filter(([libelle]) => libelle !== 'Total du site' && libelle !== 'De la consommation')
     .map(([libelle, lue]) => [libelle, libelle === 'Production' && prodEtat ? prodEtat.court : lue])
-    .map(([libelle, valeur], i) => ({ libelle, valeur, phrase: enPhrase(valeur), court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
+    .map(([libelle, valeur], i) => ({ libelle, valeur, phrase: enPhrase(valeur), court: NON_SIMULEE.test(valeur) ? 'production non simulée' : i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
       // ACAL1501 — sur la poignée (téléphone), l'estimation reste nommée, en un mot : jamais un chiffre nu pris pour une production ombrée.
       : libelle === 'Production · estimation' ? valeur.replace(/ · hors ombres proches$/, ' · estimation') : valeur }))
   // ACAL2029 — les chiffres du constructeur sont ceux de son dernier calcul (recalcul injoignable) : DIT à côté d'eux, dans la

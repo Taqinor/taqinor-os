@@ -1411,6 +1411,15 @@ describe('ACAL1807 — la puce de Panneaux quitte la carte du téléphone sans r
     expect(document.getElementById(poignee.getAttribute('aria-describedby').split(' ')[0])).toHaveTextContent('Relancez-la à l’étape Les résultats.')
   })
 
+  it('dossier non simulé : la poignée le dit en trois mots, sur une ligne ; la phrase entière reste dans la carte', async () => {
+    const phrase = 'estimation pour une pose plein sud (inclinaison 20°) ; votre pose plein sud 10° n’est pas encore simulée, lancez la simulation (étape Résultats)'
+    document.getElementById('rp9-reco-prod').textContent = `production ${phrase}`
+    const t = await ouvrir()
+    await waitFor(() => expect(t.puce).toHaveTextContent('pas encore simulée'))
+    expect(t.container.querySelector('.cal-tiroir-phrase')).toBeNull()
+    expect(screen.getByTestId('cal-tiroir-resume')).toHaveTextContent('production non simulée')
+  })
+
   it('tiroir ouvert : la poignée ne répète pas l’avis lu juste dessous', async () => {
     const t = await ouvrir({ resultat: PERIMEE, deplie: true })
     await waitFor(() => expect(t.puce).toHaveTextContent('Simulation à refaire'))

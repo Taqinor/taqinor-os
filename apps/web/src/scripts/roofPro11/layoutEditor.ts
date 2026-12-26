@@ -102,7 +102,7 @@ import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMes
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
 const DISPOSITION_PAS_PRETE = 'La disposition n’est pas prête. Fermez puis rouvrez « Modifier la disposition ».';
-import { motifPanExistant, direEcartALaPose, posesSurCible, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, motPoses, suiteAuDevis, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
+import { motifPanExistant, direEcartALaPose, posesSurCible, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, accordS, motPanneaux, motPoses, suiteAuDevis, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; import { avecAutresPans, direPartage, direPoseAuPlusPres, interdirePartieCommune, rapporterAuPavage } from './poseCommune'; // ACAL1521, P102-01
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
 import { estRefus, kwcDuPan, panneauDuPan } from './moduleSelect'; // ACAL1520 ; lot 22 (reprise)
@@ -779,7 +779,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       renderLayoutPanel();
       return false;
     }
-    if (layoutNoteEl) layoutNoteEl.textContent = `Déplacé — ${fmt(members.length)} panneaux (placement libre).`;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Déplacé — ${fmt(members.length)} ${motPanneaux(members.length)} (placement libre).`;
     renderCustomLayout();
     renderLayoutPanel();
     return true;
@@ -847,7 +847,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       renderLayoutPanel();
       return false;
     }
-    if (layoutNoteEl) layoutNoteEl.textContent = `Tourné — ${fmt(members.length)} panneaux (placement libre).`;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Tourné — ${fmt(members.length)} ${motPanneaux(members.length)} (placement libre).`;
     renderCustomLayout();
     renderLayoutPanel();
     return true;
@@ -881,7 +881,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       renderLayoutPanel();
       return false;
     }
-    if (layoutNoteEl) layoutNoteEl.textContent = `Aligné — ${fmt(members.length)} panneaux (placement libre).`;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Aligné — ${fmt(members.length)} ${motPanneaux(members.length)} (placement libre).`;
     renderCustomLayout();
     renderLayoutPanel();
     return true;
@@ -901,7 +901,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       renderLayoutPanel();
       return false;
     }
-    if (layoutNoteEl) layoutNoteEl.textContent = `Distribué — ${fmt(members.length)} panneaux (placement libre).`;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Distribué — ${fmt(members.length)} ${motPanneaux(members.length)} (placement libre).`;
     renderCustomLayout();
     renderLayoutPanel();
     return true;
@@ -924,7 +924,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       const [u, v] = toUV(g, st.panels[i].cx, st.panels[i].cy);
       return { u: u + decalageM, v, angleDeg: st.panels[i].angleDeg, face: st.panels[i].face };
     });
-    const nom = `Dupliqué — ${fmt(src.length)} panneaux copiés à ${fmt1(Math.abs(decalageM))} m`;
+    const nom = `Dupliqué — ${fmt(src.length)} ${motPanneaux(src.length)} copié${accordS(src.length)} à ${fmt1(Math.abs(decalageM))} m`;
     return poserCopies(copies, src, 'Duplication refusée', 'copié', nom);
   }
 
@@ -966,7 +966,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     const g = freeGeom();
     if (!freeActive() || !st || !g) return false;
     const n = memoriserLot(st, g, selection);
-    if (n && layoutNoteEl) layoutNoteEl.textContent = `Copié — ${fmt(n)} panneaux en mémoire.`;
+    if (n && layoutNoteEl) layoutNoteEl.textContent = `Copié — ${fmt(n)} ${motPanneaux(n)} en mémoire.`;
     return n > 0;
   }
 
@@ -985,7 +985,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       return false;
     }
     collageJoue = true;
-    return poserCopies(copies, [], 'Collage refusé', 'collé', `Collé — ${fmt(copies.length)} panneaux`);
+    return poserCopies(copies, [], 'Collage refusé', 'collé', `Collé — ${fmt(copies.length)} ${motPanneaux(copies.length)}`);
   }
 
   /** CALX113 — axe de symétrie : une droite ENU définie par deux points DISTINCTS (cliqués,
@@ -1049,7 +1049,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     }
     // Commit atomique : rien n'a été muté tant que tous les membres n'étaient pas validés.
     for (const r of results) st.panels[r.idx] = { ...st.panels[r.idx], cx: r.cx, cy: r.cy, angleDeg: r.angleDeg };
-    if (layoutNoteEl) layoutNoteEl.textContent = `Symétrisé — ${fmt(src.length)} panneaux (placement libre).`;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Symétrisé — ${fmt(src.length)} ${motPanneaux(src.length)} (placement libre).`;
     renderCustomLayout();
     renderLayoutPanel();
     return true;
@@ -1114,7 +1114,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     syncUndoRedoButtons(); // ACAL1403
     signalerPoseRelue(); // ACAL1521
     const n = freeActive() ? ctx.freeState?.panels.length : ctx.layoutState?.occupied.size;
-    if (layoutNoteEl) layoutNoteEl.textContent = `Action ${sens === 'undo' ? 'annulée' : 'rétablie'} — ${fmt(n ?? 0)} panneaux posés.`;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Action ${sens === 'undo' ? 'annulée' : 'rétablie'} — ${fmt(n ?? 0)} ${motPanneaux(n ?? 0)} posé${accordS(n ?? 0)}.`;
     return true;
   }
   const undo = (): boolean => rejouer('undo');
@@ -1390,7 +1390,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     setSelection(members);
     ctx.layoutSel = null;
     if (layoutNoteEl) {
-      layoutNoteEl.textContent = `Rangée sélectionnée — ${fmt(members.length)} panneaux. Glissez-en un pour déplacer toute la rangée, ou utilisez les flèches.`;
+      layoutNoteEl.textContent = `Rangée sélectionnée — ${fmt(members.length)} ${motPanneaux(members.length)}. Glissez-en un pour déplacer toute la rangée, ou utilisez les flèches.`;
     }
     renderLayoutPanel();
     return members;
@@ -1412,7 +1412,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       setSelection(applySelectionGesture(selection, [cellIndex], 'toggle'));
       if (layoutNoteEl) {
         layoutNoteEl.textContent = selection.length
-          ? `${fmt(selection.length)} panneaux sélectionnés — glissez-en un pour déplacer tout le groupe.`
+          ? `${fmt(selection.length)} ${motPanneaux(selection.length)} sélectionné${accordS(selection.length)} — glissez-en un pour déplacer tout le groupe.`
           : 'Sélection vide.';
       }
     } else {
@@ -1499,7 +1499,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
         deps.confirmDiscard ??
         ((msg: string) => (typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm(msg) : true));
       const ok = confirmFn(
-        `Revenir au mode « emplacements validés » va replacer vos ${st.panels.length} panneaux sur les emplacements calculés : les marges que vous avez réduites seront perdues. Continuer ?`,
+        `Revenir au mode « emplacements validés » va replacer ${st.panels.length === 1 ? 'votre' : 'vos'} ${st.panels.length} ${motPanneaux(st.panels.length)} sur les emplacements calculés : les marges que vous avez réduites seront perdues. Continuer ?`,
       );
       if (!ok) {
         if (layoutNoteEl) layoutNoteEl.textContent = 'Retour annulé — votre placement libre est conservé.';
@@ -1523,7 +1523,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     ctx.layoutSel = null;
     syncFreeInputs();
     if (layoutNoteEl && lat) {
-      layoutNoteEl.textContent = `Mode emplacements validés — ${fmt(lat.occupied.size)} panneaux replacés sur la grille de l’étude.`;
+      layoutNoteEl.textContent = `Mode emplacements validés — ${fmt(lat.occupied.size)} ${motPanneaux(lat.occupied.size)} replacé${accordS(lat.occupied.size)} sur la grille de l’étude.`;
     }
     renderCustomLayout();
     renderLayoutPanel();
@@ -1653,7 +1653,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     for (const idx of reposes) st.occupied.add(idx);
     ctx.layoutSel = null;
     if (layoutNoteEl) {
-      layoutNoteEl.textContent = `Disposition personnalisée conservée — ${occupiedCount(st)} panneaux re-positionnés après la modification.`;
+      layoutNoteEl.textContent = `Disposition personnalisée conservée — ${occupiedCount(st)} ${motPanneaux(occupiedCount(st))} re-positionné${accordS(occupiedCount(st))} après la modification.`;
     }
     renderCustomLayout();
     renderLayoutPanel();
@@ -1724,7 +1724,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       renderCustomLayout();
       renderLayoutPanel();
       signalerPoseRelue(); // ACAL1521
-      direPoseRelue(`Placement libre du dossier rechargé — ${fmt(centers.length)} panneaux reposés à l'identique.`); // R74-O3
+      direPoseRelue(`Placement libre du dossier rechargé — ${fmt(centers.length)} ${motPanneaux(centers.length)} reposé${accordS(centers.length)} à l'identique.`); // R74-O3
       return true;
     }
     st.occupied.clear();
@@ -1742,7 +1742,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     hydrated = true; // PV27 — entrer en mode disposition ne doit plus l'écraser
     renderCustomLayout();
     renderLayoutPanel();
-    if (placed) direPoseRelue(`Disposition du dossier rechargée — ${fmt(placed)} panneaux reposés à l'identique.`); // R74-O3
+    if (placed) direPoseRelue(`Disposition du dossier rechargée — ${fmt(placed)} ${motPanneaux(placed)} reposé${accordS(placed)} à l'identique.`); // R74-O3
     if (placed !== ctx.layoutOptimalCount) direEcartALaPose(placed, ctx, wattDuPanActif(ctx), fmt, true, suiteAuDevis(ctx)); // ACAL1900, ACAL1951 — l'écart est DIT, jamais appliqué (D-ACAL-75) ; égale au gagnant : sa note dit déjà tout
     return placed > 0;
   }
@@ -1808,7 +1808,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       deps.confirmDiscard ??
       ((msg: string) => (typeof window !== 'undefined' && typeof window.confirm === 'function' ? window.confirm(msg) : true));
     const ok = ask(
-      `Vous avez placé ${count} panneaux à la main. Cette action recalcule la disposition et remplacera votre placement. Continuer ?`,
+      `Vous avez placé ${count} ${motPanneaux(count)} à la main. Cette action recalcule la disposition et remplacera votre placement. Continuer ?`,
     );
     if (!ok && layoutNoteEl) layoutNoteEl.textContent = 'Modification annulée — votre disposition est conservée.';
     return ok;
@@ -1925,7 +1925,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     hydrated = false; // PV27 — retour explicite à l'optimum : plus rien à préserver
     resetToOptimal(ctx.layoutState, ctx.layoutOptimalCount);
     ctx.layoutSel = null;
-    if (layoutNoteEl) layoutNoteEl.textContent = `Disposition optimale restaurée — ${occupiedCount(ctx.layoutState)} panneaux.`;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Disposition optimale restaurée — ${occupiedCount(ctx.layoutState)} ${motPanneaux(occupiedCount(ctx.layoutState))}.`;
     renderCustomLayout();
     renderLayoutPanel();
   });
@@ -2083,7 +2083,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     }
     setSelection(res.targets);
     if (ctx.layoutSel != null) ctx.layoutSel = res.targets[0] ?? null;
-    if (layoutNoteEl) layoutNoteEl.textContent = `Déplacé — ${fmt(res.targets.length)} panneaux.`;
+    if (layoutNoteEl) layoutNoteEl.textContent = `Déplacé — ${fmt(res.targets.length)} ${motPanneaux(res.targets.length)}.`;
     renderCustomLayout();
     renderLayoutPanel();
     return true;
@@ -2535,7 +2535,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     for (const t of plan.targets) occ.add(t);
     d.latticePreviewed = true;
     scheduleLatticePreviewPaint(occ, plan.targets);
-    return `Relâchez pour poser — ${fmt(plan.targets.length)} panneaux.`;
+    return `Relâchez pour poser — ${fmt(plan.targets.length)} ${motPanneaux(plan.targets.length)}.`;
   }
   /** Glissé en cours (souris OU doigt) : au-delà du seuil LAYOUT_GRAB_PX, retour visuel
    *  « relâchez sur un emplacement valide / aucun libre ». Le seuil évite qu'un simple
@@ -2561,7 +2561,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       if (layoutNoteEl) {
         const total = lasso.additive ? applySelectionGesture(selection, hits, 'add').length : hits.length;
         layoutNoteEl.textContent = hits.length
-          ? `${fmt(total)} panneaux dans la sélection — relâchez pour les sélectionner.`
+          ? `${fmt(total)} ${motPanneaux(total)} dans la sélection — relâchez pour ${total === 1 ? 'le' : 'les'} sélectionner.`
           : lasso.additive
             ? 'Aucun panneau de plus dans le lasso.'
             : 'Aucun panneau dans le lasso.';
@@ -2588,7 +2588,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       if (layoutNoteEl) {
         const total = marquee.additive ? applySelectionGesture(selection, hits, 'add').length : hits.length;
         layoutNoteEl.textContent = hits.length
-          ? `${fmt(total)} panneaux dans la sélection — relâchez pour les sélectionner.`
+          ? `${fmt(total)} ${motPanneaux(total)} dans la sélection — relâchez pour ${total === 1 ? 'le' : 'les'} sélectionner.`
           : marquee.additive
             ? 'Aucun panneau de plus dans le rectangle.'
             : 'Aucun panneau dans le rectangle.';
@@ -2668,7 +2668,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       setSelection(applySelectionGesture(selection, hits, additive ? 'add' : 'replace'));
       if (layoutNoteEl) {
         layoutNoteEl.textContent = selection.length
-          ? `${fmt(selection.length)} panneaux sélectionnés — glissez-en un pour déplacer tout le groupe.`
+          ? `${fmt(selection.length)} ${motPanneaux(selection.length)} sélectionné${accordS(selection.length)} — glissez-en un pour déplacer tout le groupe.`
           : 'Sélection vide.';
       }
       renderLayoutPanel();
@@ -2705,7 +2705,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       setSelection(applySelectionGesture(selection, hits, additive ? 'add' : 'replace'));
       if (layoutNoteEl) {
         layoutNoteEl.textContent = selection.length
-          ? `${fmt(selection.length)} panneaux sélectionnés — glissez-en un pour déplacer tout le groupe.`
+          ? `${fmt(selection.length)} ${motPanneaux(selection.length)} sélectionné${accordS(selection.length)} — glissez-en un pour déplacer tout le groupe.`
           : 'Sélection vide.';
       }
       renderLayoutPanel();
@@ -2780,7 +2780,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
           const res = moveRowBy(ctx.layoutState, from, dx, { maxSnapM: GROUP_SNAP_M });
           if (res.ok) {
             setSelection(res.targets);
-            if (layoutNoteEl) layoutNoteEl.textContent = `Rangée déplacée — ${fmt(members.length)} panneaux.`;
+            if (layoutNoteEl) layoutNoteEl.textContent = `Rangée déplacée — ${fmt(members.length)} ${motPanneaux(members.length)}.`;
             renderCustomLayout();
             committed = true;
           } else {
@@ -2793,7 +2793,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
           const res = moveGroup(ctx.layoutState, selection, dx, dy, { maxSnapM: GROUP_SNAP_M });
           if (res.ok) {
             setSelection(res.targets);
-            if (layoutNoteEl) layoutNoteEl.textContent = `Groupe déplacé — ${fmt(res.targets.length)} panneaux.`;
+            if (layoutNoteEl) layoutNoteEl.textContent = `Groupe déplacé — ${fmt(res.targets.length)} ${motPanneaux(res.targets.length)}.`;
             renderCustomLayout();
             committed = true;
           } else {

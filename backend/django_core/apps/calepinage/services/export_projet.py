@@ -1006,7 +1006,7 @@ def importer_projet(document, company, *, user=None, lead_id=None,
         plan['titre'] = titre.strip()
     if bool(lead_id) == bool(client_id):
         raise ImportProjetRefuse(
-            'Indiquez le lead OU le client de votre société auquel rattacher '
+            'Indiquez le lead ou le client de votre société auquel rattacher '
             'le projet importé (un seul des deux).', champ='lead', statut=400)
     _trier_produits(plan, company)
     if apercu:

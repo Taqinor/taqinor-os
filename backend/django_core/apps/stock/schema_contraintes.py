@@ -113,6 +113,10 @@ QUANTITE_SELON_TYPE = {'anyOf': [
     {'properties': {'type_mouvement': {'enum': ['ajustement']}, 'quantite': {'minimum': 0}}},
 ]}
 
+MOUVEMENT_LIBRE = {'remplacer': {'type_mouvement': TYPE_MOUVEMENT_LIBRE},
+                   'proprietes': {'quantite': {'maximum': QUANTITE_MAX}},
+                   'racine': QUANTITE_SELON_TYPE}
+
 #: CI #997 fuzz — édition de prix en masse (``apply_product_bulk``) : mode
 #: percent (> -100 %) ou fixed (> 0), bornés à 99 999 999,99 ; les autres
 #: actions ignorent mode/valeur.
@@ -259,9 +263,8 @@ CONTRAINTES = {
     'ProduitRebutCorpsRequest': {'proprietes': QUANTITE_POSITIVE},
     # Un mouvement libre ne déclare pas un rebut (motif obligatoire : la
     # déclaration de rebut) ; le scanner ne rend que ses trois gestes.
-    'MouvementStockRequest': {'remplacer': {'type_mouvement': TYPE_MOUVEMENT_LIBRE},
-                              'proprietes': {'quantite': {'maximum': QUANTITE_MAX}},
-                              'racine': QUANTITE_SELON_TYPE},
+    'MouvementStockRequest': MOUVEMENT_LIBRE,
+    'MouvementSaisiRequest': MOUVEMENT_LIBRE,
     'KitProduitComposantRequest': {'montants_positifs': ['quantite'],
                                    'motifs': {'taux_perte_pct': MOTIF_TAUX_0_100},
                                    'racine': PRODUIT_XOR_SOUS_KIT},

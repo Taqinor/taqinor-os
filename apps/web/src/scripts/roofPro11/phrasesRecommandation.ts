@@ -2,6 +2,7 @@
 // Une carte dit UN nombre de panneaux : celui de la pose annoncée dans son en-tête. Quand ce que le toit TIENT diffère
 // de ce qui est posé (le nombre de panneaux à poser), la phrase nomme les deux nombres au lieu d'en citer un second sans le dire.
 
+import { motPanneaux } from './affichageErp';
 export interface LignePhrase {
   fitCount: number;
   placedCount: number;
@@ -12,7 +13,7 @@ export interface LignePhrase {
 /** Carte « Densité maximale (plein sud) » : le nombre qui TIENT est dit comme tel, le nombre posé aussi s'il diffère. */
 export function phraseDensiteMax(r: LignePhrase): string {
   const lieu = `à ${r.tiltDeg}°, ${r.layoutLabel}`;
-  if (r.placedCount === r.fitCount) return `La plus dense en plein sud : ${r.fitCount} panneaux tiennent ${lieu}.`;
+  if (r.placedCount === r.fitCount) return `La plus dense en plein sud : ${r.fitCount} ${motPanneaux(r.fitCount)} ${r.fitCount === 1 ? 'tient' : 'tiennent'} ${lieu}.`;
   // R74-O4 — « cible » est la cible servie (factures du lead, note sous le champ) : le nombre posé ici est celui des
   // panneaux À POSER (D-ACAL-155), nommé comme tel ; un mot, un nombre.
   return `La plus dense en plein sud : ${r.fitCount} tiennent au total ${lieu}, ${r.placedCount} posés, le nombre de panneaux à poser.`;

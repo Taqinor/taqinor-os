@@ -33,6 +33,7 @@ import { type LngLat } from '../../lib/roof';
 import { $, celluleEconomies, esc, fmt, fmtKwcCourt } from './dom';
 import { type Ctx } from './context';
 import { type RenderConfigOpts } from './types';
+import { motPanneaux } from './affichageErp';
 
 export const VARIANT_TITLES: Record<VariantCardId, string> = {
   'couvre-besoin': 'Couvre le besoin',
@@ -359,7 +360,7 @@ export function estLigneRecommandee(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>,
 /** La courte ligne qui dit POURQUOI aucune ligne n'est recommandée. */
 function phraseSansReco(poseAuto: number | undefined): string {
   return poseAuto != null
-    ? `Aucune ligne n’est recommandée : le remplissage automatique pose ${fmt(poseAuto)} panneaux, un autre nombre que cette ligne.`
+    ? `Aucune ligne n’est recommandée : le remplissage automatique pose ${fmt(poseAuto)} ${motPanneaux(poseAuto)}, un autre nombre que cette ligne.`
     : 'Aucune ligne n’est recommandée pour l’instant : sur un toit à plusieurs ailes, une pose aile par aile peut loger davantage.';
 }
 

@@ -680,7 +680,7 @@ function BoutonDevisCalepinageRendu({
     ? { surfaces_chiffrees: cochees.map((s) => s.cle) } : {}
   const phraseSurfaces = surfaces.length >= 2 && cochees.length > 0
     ? `Le devis chiffre : ${cochees.map((s) => `${s.libelle} (${s.modules})`).join(' + ')} = ${
-      cochees.reduce((total, s) => total + Number(s.modules || 0), 0)} modules`
+      cochees.reduce((total, s) => total + Number(s.modules || 0), 0)} ${cochees.reduce((total, s) => total + Number(s.modules || 0), 0) === 1 ? 'module' : 'modules'}`
     : null
   const variantes = detail.variantes ?? {}
   const totalVariantes = Number(variantes.total) || 0
@@ -1205,7 +1205,7 @@ function BoutonDevisCalepinageRendu({
           <input type="checkbox" className="h-5 w-5" checked={!decochees.includes(s.cle)}
             onChange={() => setDecochees((d) => (d.includes(s.cle)
               ? d.filter((c) => c !== s.cle) : [...d, s.cle]))} />
-          {`${s.libelle} (${s.modules} modules)`}
+          {`${s.libelle} (${s.modules} ${Number(s.modules) === 1 ? 'module' : 'modules'})`}
         </label>
       ))}
     </fieldset>

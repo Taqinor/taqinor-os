@@ -8,6 +8,7 @@
  * moteur seul (page publique), 23/12, 2 158 modules : remplissage 137 ms, glissé 152 ms. Relever ce nombre
  * demande une nouvelle mesure ET une décision.
  */
+import { motPanneaux } from './affichageErp';
 export const PLAFOND_MODULES = 2000;
 
 /** La limite de modules du remplissage automatique (`null` = aucune, pour `refusLimiteModules`). */
@@ -25,8 +26,8 @@ export function refusLimiteModules(total: number, limite: number | null): string
 /** La note « Toit rempli automatiquement » : surplus dit quand le remplissage dépasse le besoin. */
 export function noteToitRempli(count: number, besoin: number, fmt: (n: number) => string): string {
   return besoin > 0 && count > besoin
-    ? `Toit rempli automatiquement — ${fmt(count)} panneaux (le maximum qui tient). C’est plus que votre besoin (${fmt(besoin)}) : le surplus produit n’est pas rémunéré. Retirez-en avec « − » pour coller au besoin.`
-    : `Toit rempli automatiquement — ${fmt(count)} panneaux (le maximum qui tient sur ce toit).`;
+    ? `Toit rempli automatiquement — ${fmt(count)} ${motPanneaux(count)} (le maximum qui tient). C’est plus que votre besoin (${fmt(besoin)}) : le surplus produit n’est pas rémunéré. Retirez-en avec « − » pour coller au besoin.`
+    : `Toit rempli automatiquement — ${fmt(count)} ${motPanneaux(count)} (le maximum qui tient sur ce toit).`;
 }
 
 /** Le refus s'affiche près du bouton « Remplir » (visible volet replié), porteur créé à la demande ;
