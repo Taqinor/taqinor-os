@@ -34,17 +34,17 @@ function brancher() {
   })
 }
 
-// ADRG35 — les gestes d'entrepôt suivent `stock_mouvement` : le store de test le porte.
-const monter = (permissions = ['stock_voir', 'stock_modifier', 'stock_mouvement']) =>
+// ADRG35 — les gestes d'entrepôt suivent `stock_magasin` : le store de test le porte.
+const monter = (permissions = ['stock_voir', 'stock_modifier', 'stock_mouvement', 'stock_magasin']) =>
   renderStockPage(PickingPage, makeAuthStore({ permissions }))
 
 beforeEach(() => { vi.clearAllMocks(); brancher() })
 afterEach(() => { cleanup() })
 
 describe('ASTK217 — PickingPage', () => {
-  it('ADRG35 — sans `stock_mouvement` : ni création, ni lancement, ni prélèvement', async () => {
+  it('ADRG35 — sans `stock_magasin` : ni création, ni lancement, ni prélèvement', async () => {
     etatVagues = { ...VAGUES, results: [...VAGUES.results, { ...VAGUE_LANCEE, id: 999 }] }
-    monter(['stock_voir', 'stock_modifier', 'stock_creer'])
+    monter(['stock_voir', 'stock_modifier', 'stock_creer', 'stock_mouvement'])
     expect((await screen.findAllByText(/ligne\(s\)/)).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /Créer la vague/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /Lancer la vague/i })).toBeNull()

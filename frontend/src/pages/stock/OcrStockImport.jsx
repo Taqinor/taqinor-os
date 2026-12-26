@@ -33,6 +33,7 @@ import {
 import stockApi from '../../api/stockApi'
 import { useCanCreateProduit, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { usePermissionAchats } from '../../features/stock/useVoitPrixAchat'
+import usePeutEcrireStock from './usePeutEcrireStock'
 // APX24 — en-tête UNIQUE de l'app (VX28) + accent de la famille inventaire :
 // les 15 écrans Stock parlaient chacun leur propre idiome d'en-tête.
 import { PageHeader } from '../../ui/PageHeader'
@@ -774,6 +775,13 @@ function Step2Validate({
   const peutCommander = usePermissionAchats('achats_commander')
   const showFournisseur = docType !== 'bon_sortie'
   const isPurchaseDoc = docType === 'facture_achat' || docType === 'bon_livraison'
+  // Appliquer en mouvements exige `stock_magasin` côté serveur ; le bon de
+  // commande reçu (fournisseur choisi) garde sa propre garde.
+  const peutMagasin = usePeutEcrireStock('stock_magasin')
+  const viaBcf = creerBcf && isPurchaseDoc && peutCommander && (
+    (fournisseurMode === 'existing' && !!fournisseurId)
+    || (fournisseurMode === 'new' && !!nouveauFournisseurNom.trim()))
+  const refusMagasin = !peutMagasin && !viaBcf
   // For purchase/delivery docs, prix_vente is not required (falls back to prix_achat)
   const requiresPrixVente = docType === 'bon_sortie' || docType === 'autre' || !docType
 
@@ -923,12 +931,17 @@ function Step2Validate({
         <Button variant="outline" onClick={onReset} disabled={applying}>
           <ChevronLeft /> Recommencer
         </Button>
-        <Button onClick={onApply} loading={applying} disabled={hasErrors || lignes.length === 0}>
+        <Button onClick={onApply} loading={applying} disabled={hasErrors || lignes.length === 0 || refusMagasin}>
           {applying
             ? 'Application en cours…'
             : <>{creerBcf && isPurchaseDoc ? 'Créer le bon de commande reçu' : 'Appliquer les mouvements'} <ChevronRight /></>}
         </Button>
       </div>
+      {refusMagasin && (
+        <p className="text-right text-xs text-muted-foreground">
+          Appliquer des mouvements de stock est réservé au magasin (droit « Gérer le magasin »).
+        </p>
+      )}
     </div>
   )
 }

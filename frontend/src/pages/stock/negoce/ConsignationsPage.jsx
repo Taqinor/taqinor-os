@@ -156,7 +156,7 @@ function Reglages({ onErreur }) {
 
 export default function ConsignationsPage() {
   // ADRG35 — poser un dépôt sort du stock : `stock_mouvement`, comme le serveur.
-  const peutMouvement = usePeutEcrireStock('stock_mouvement')
+  const peutMouvement = usePeutEcrireStock('stock_magasin')
   const peutExporter = usePeutEcrireStock('stock_export')  // ADRG129 — garde de la route d'export
   const [onglet, setOnglet] = useState('depots')
   const [depots, setDepots] = useState([])
