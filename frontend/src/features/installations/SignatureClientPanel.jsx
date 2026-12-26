@@ -99,7 +99,8 @@ export function SignatureClientPanel({ intervention, onChanged }) {
       )}
 
       {showPad && (
-        <>
+        // B4-01 — LA zone de signature : le repère de la prise en main y mène tant qu'elle manque.
+        <div className="flex flex-col gap-3" data-aide={prise ? undefined : 'geste-signer-fin-journee'}>
           <p className="text-[12px] text-muted-foreground">
             Faites signer le client dans le cadre ci-dessous, puis enregistrez.
             {/* EZ7 — la signature n'est plus « une option de plus » : c'est la
@@ -121,7 +122,7 @@ export function SignatureClientPanel({ intervention, onChanged }) {
               </Button>
             )}
           </div>
-        </>
+        </div>
       )}
     </div>
   )

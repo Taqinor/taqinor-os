@@ -45,11 +45,16 @@ export const LIEUX = {
   scanner_series: { partie: 'serials' },
   noter_consommation: { partie: 'conso' },
   signaler_reserve: { partie: 'reserves' },
-  signer_fin_journee: { fin: true },
+  signer_fin_journee: { fin: true, partie: 'signature' },
   cloturer_chantier: { fin: true },
 }
-export const adresseDe = (cle, id) => (LIEUX[cle].fin
-  ? `/ma-journee/fin-de-journee/${id}` : `/ma-journee/sur-le-toit/${id}?detail=${LIEUX[cle].partie}`)
+// B4-01 — la signature du dernier jour se prend dans sa partie du chantier ; la fin de journée
+// n'ouvre qu'une fois le client signé.
+export const adresseDe = (cle, id, { signe } = {}) => {
+  const { fin, partie } = LIEUX[cle]
+  return partie && !(fin && signe)
+    ? `/ma-journee/sur-le-toit/${id}?detail=${partie}` : `/ma-journee/fin-de-journee/${id}`
+}
 
 export const aFaire = (g) => g.etat === 'a_faire' || g.etat === 'nouveau'
 // Ce qui reste à proposer : un geste fait sur ce téléphone, en file d'envoi, ne l'est plus.

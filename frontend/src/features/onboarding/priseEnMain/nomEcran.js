@@ -9,5 +9,5 @@ const duMenu = (g) => moduleNavSections.flatMap((s) => s.items ?? [])
 export const nomEcran = (g) => {
   const lieu = g.cle === 'cocher_materiel' ? null : LIEUX[g.cle]
   if (!lieu) return duMenu(g)
-  return lieu.fin ? 'la fin de journée' : 'le chantier du jour'
+  return lieu.partie ? 'le chantier du jour' : 'la fin de journée'
 }

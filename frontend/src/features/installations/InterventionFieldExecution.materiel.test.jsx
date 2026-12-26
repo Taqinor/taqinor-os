@@ -412,6 +412,39 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
   })
 
+  // B4-01 — la zone de signature porte le repère du geste ; signée, c'est « Terminer la journée » qui le porte.
+  const DERNIER = { ...STOP, jour_chantier: { n: 1, total: 1 }, signe_le: null }
+  const REPERE = '[data-aide="geste-signer-fin-journee"]'
+  const surLeToit = (stop, adresse = '/') => render(
+    <MemoryRouter initialEntries={[adresse]}><SurLeToit intervention={stop} /></MemoryRouter>)
+
+  it('B4-01 — pas signé : la ligne « Signature du client » ouvre la zone, qui porte le repère', async () => {
+    const { container } = surLeToit(DERNIER)
+    const ligne = () => container.querySelector('[data-etape="Signature du client"]')
+    await waitFor(() => expect(ligne()).toHaveTextContent('à faire'))
+    expect(ligne()).not.toHaveTextContent('Le dernier jour seulement')
+    await userEvent.click(within(ligne()).getByRole('button'))
+    const zone = await waitFor(() => {
+      const z = container.querySelector(REPERE)
+      expect(z).not.toBeNull()
+      return z
+    })
+    expect(within(zone).getByRole('button', { name: /Enregistrer la signature/ })).toBeInTheDocument()
+  })
+
+  it('B4-01 — signé : la ligne le dit, et la zone mène à « Terminer la journée »', async () => {
+    const signe = { ...DERNIER, signe_le: '2026-12-18T16:00:00Z', signataire_nom: 'M. Alami' }
+    const vue = surLeToit(signe)
+    const ligne = () => vue.container.querySelector('[data-etape="Signature du client"]')
+    await waitFor(() => expect(ligne()).toHaveTextContent('signée'))
+    expect(ligne()).toHaveAttribute('data-etat', 'fait')
+    vue.unmount()
+    const { container } = surLeToit(signe, '/?detail=signature')
+    const suite = await screen.findByRole('link', { name: 'Terminer la journée' })
+    expect(suite).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+    expect(container.querySelector(REPERE)).toBe(suite)
+  })
+
   it.each([[404], [403]])('C7 — check-list refusée (%s) : dit en clair, jamais « 0 / 8 » sans cases ; le reste marche', async (status) => {
     api.getChecklist.mockRejectedValue({ response: { status, data: { detail: 'Not found.' } } })
     const stop = { ...STOP, checklist: { faits: 0, total: 8 } }

@@ -9,7 +9,7 @@ import contrat from '../../../../../backend/django_core/apps/onboarding/contract
 import CartePriseEnMain from './CartePriseEnMain'
 import PanneauAide from './PanneauAide'
 import { creerFicheExemple, lireFicheExemple, signalerOuverture } from './priseEnMainApi'
-import { LIEUX, chemin } from './commun'
+import { LIEUX, adresseDe, chemin } from './commun'
 import { useViser } from './viser'
 import { nomEcran } from './nomEcran'
 import { tailles } from './taillesEcrites'
@@ -333,7 +333,7 @@ describe('Le technicien n’est jamais dans une impasse (C01, C02)', () => {
   const PARTIES = {
     cocher_materiel: 'prep', pointer_arrivee: 'trajet', signer_securite: 'safety', prendre_photos: 'photos',
     remplir_fiche: 'fiche', scanner_series: 'serials', noter_consommation: 'conso', signaler_reserve: 'reserves',
-    signer_fin_journee: null, cloturer_chantier: null,
+    signer_fin_journee: 'signature', cloturer_chantier: null,
   }
   const DEPARTS = ['/ma-journee', '/ma-journee/sur-le-toit/9', '/ma-journee/fin-de-journee/9', '/crm/leads/9']
   const matrice = Object.keys(PARTIES).flatMap((cle) => DEPARTS.map((depart) => [cle, depart]))
@@ -384,6 +384,14 @@ describe('Le technicien n’est jamais dans une impasse (C01, C02)', () => {
   it('la carte nomme le vrai endroit, pas « Ma journée »', () => {
     expect(nomEcran(gesteDe('signaler_reserve'))).toBe('le chantier du jour')
     expect(nomEcran(gesteDe('cloturer_chantier'))).toBe('la fin de journée')
+  })
+
+  // B4-01 — le geste de signature mène au cadre de signature ; signé, il reste à finir la journée.
+  it('B4-01 — la signature mène à sa zone ; déjà signée, à la fin de journée', () => {
+    expect(adresseDe('signer_fin_journee', 9)).toBe('/ma-journee/sur-le-toit/9?detail=signature')
+    expect(adresseDe('signer_fin_journee', 9, { signe: true })).toBe('/ma-journee/fin-de-journee/9')
+    expect(adresseDe('prendre_photos', 9, { signe: true })).toBe('/ma-journee/sur-le-toit/9?detail=photos')
+    expect(nomEcran(gesteDe('signer_fin_journee'))).toBe('le chantier du jour')
   })
 })
 

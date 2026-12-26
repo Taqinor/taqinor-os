@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { AxiosError } from 'axios'
 
 const toasts = vi.hoisted(() => [])
@@ -247,5 +247,41 @@ describe('réseau muet (connecté, aucune réponse)', () => {
     await act(async () => { repondre() })
     expect(await screen.findByText("rempli par l'appli")).toBeInTheDocument()
     expect(toasts).toEqual([])
+  })
+})
+
+// B4-01 — la signature ne se fait pas sur cet écran : il dit où, et y mène.
+describe('B4-01 — dernier jour sans signature', () => {
+  const REPERE = '[data-aide="geste-signer-fin-journee"]'
+  const monter = (plus) => {
+    const servir = api.defaults.adapter
+    api.defaults.adapter = async (config) => (config.url.includes('ma-tournee')
+      ? { status: 200, data: { ...TOURNEE, stops: [{ ...ARRET, jour_chantier: { n: 1, total: 1 }, ...plus }] }, headers: {}, config, statusText: '' }
+      : servir(config))
+    return render(
+      <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+        <Routes>
+          <Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} />
+          <Route path="/ma-journee/sur-le-toit/:id" element={<AdresseDite />} />
+        </Routes>
+      </MemoryRouter>)
+  }
+  const AdresseDite = () => { const { pathname, search } = useLocation(); return <p>ouvert {pathname + search}</p> }
+
+  it('pas signé : dit où le client signe et y mène ; « Terminer » ne porte pas le repère', async () => {
+    const { container } = monter({ signe_le: null })
+    const aller = await screen.findByRole('button', { name: 'Faire signer le client' })
+    expect(screen.getByText(/Le client n’a pas encore signé/)).toBeInTheDocument()
+    expect(container.querySelector(REPERE)).toBeNull()
+    await userEvent.click(aller)
+    expect(screen.getByText(`ouvert /ma-journee/sur-le-toit/${ARRET.id}?detail=signature`)).toBeInTheDocument()
+  })
+
+  it('signé : rien à redire, le repère est sur « Terminer la journée »', async () => {
+    const { container } = monter({ signe_le: '2026-12-18T16:00:00Z' })
+    const terminer = await screen.findByRole('button', { name: /Terminer la journée/ })
+    expect(terminer).toHaveAttribute('data-aide', 'geste-signer-fin-journee')
+    expect(container.querySelectorAll(REPERE)).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Faire signer le client' })).toBeNull()
   })
 })
