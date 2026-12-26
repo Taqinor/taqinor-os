@@ -12,11 +12,14 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.installations.tests_acht_deja_sorti"
 """
+import itertools
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.db import connection, transaction
 from django.db.models import F, Sum
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -24,17 +27,22 @@ from authentication.models import Company
 
 from apps.crm.models import Client, Lead
 from apps.installations import field_capture
+from apps.installations.carte_chantier import _deja_sorties_en_lot
 from apps.installations.models import (
     Installation, InstallationActivity, Intervention, StockReservation,
 )
 from apps.installations import services
+from apps.installations.selectors import quantites_deja_sorties_chantier
 from apps.installations.services import (
     _apply_stock_statut_effects, solder_reservations_vente,
 )
-from apps.stock.bilan_chantier import reste_charge
+from apps.stock.bilan_chantier import bilans, reste_charge
+from apps.stock.lieux import soldes_par_lieu
 from apps.stock.models import (
     EmplacementStock, GesteStock, LigneGeste, MouvementStock, Produit, StockEmplacement,
 )
+from apps.stock.quantites import quantites
+from apps.stock.services import record_stock_movement
 from apps.ventes.domain.revision import reviser_devis
 from apps.ventes.models import Devis, LigneDevis
 from core.events import devis_accepted
@@ -202,6 +210,7 @@ class SortiDuMagasinTests(DejaSortiTests):
         super().setUp()
         self.depot = EmplacementStock.objects.create(
             company=self.company, nom='Dépôt principal', is_principal=True)
+        self.numeros = itertools.count(1)
         self.karim = EmplacementStock.objects.create(company=self.company, nom='Camionnette Karim')
 
     def _sans_devis(self, quantite=10):
@@ -217,6 +226,11 @@ class SortiDuMagasinTests(DejaSortiTests):
             'produit': self.panneau.pk, 'type_mouvement': 'sortie', 'quantite': quantite,
             'reference': self.inst.reference}, format='json')
         self.assertEqual(r.status_code, attendu, r.data)
+        return r.data.get('id')
+
+    def _annule(self, mouvement):
+        r = self.api.post(f'/api/django/stock/mouvements/{mouvement}/annuler/', {}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
 
     def _pose(self, quantite, camionnette=None):
         interv = Intervention.objects.create(
@@ -240,7 +254,7 @@ class SortiDuMagasinTests(DejaSortiTests):
         StockEmplacement.objects.filter(pk=se.pk).update(quantite=F('quantite') + quantite)
         geste = GesteStock.objects.create(
             company=self.company, type=GesteStock.Type.CHARGEMENT, source=self.depot, destination=lieu,
-            reference=f'CHG-{GesteStock.objects.count() + 1}', installation=self.inst)
+            reference=f'CHG-{next(self.numeros)}', installation=self.inst)
         LigneGeste.objects.create(geste=geste, produit=self.panneau, quantite=quantite)
 
     def _lieu(self, lieu):
@@ -315,6 +329,147 @@ class SortiDuMagasinTests(DejaSortiTests):
             with self.subTest(devis=self.inst.devis_id):
                 self._sortie_magasin(10)
                 self.assertEqual(services.quantite_retournable(self.inst, self.panneau.pk), 10)
+
+    def _promis(self):
+        self.panneau.refresh_from_db()
+        return quantites(self.panneau).promis
+
+    def test_installe_puis_pose_validee_une_seule_sortie(self):
+        """Chantier créé à la main : passé « Installé », puis la pose est validée."""
+        for pose, sorti in ((10, 10), (4, 10), (12, 12)):
+            with self.subTest(pose=pose), transaction.atomic():
+                self._sans_devis()
+                self._charge(10)
+                avant = self._stock()
+                self._installe()
+                self.assertEqual((self._lieu(self.karim), self._stock(), self._promis()), (0, avant - 10, 10))
+                self._pose(pose)
+                self.assertEqual((self._lieu(self.karim), self._stock()), (0, avant - sorti))
+                self.assertEqual(self._sortie(self.panneau), sorti)
+                self.assertEqual(services.quantite_retournable(self.inst, self.panneau.pk), sorti)
+                transaction.set_rollback(True)
+
+    def test_pose_validee_puis_installe_puis_seconde_pose(self):
+        """La pose vient d'abord : 6 posés, « Installé » ne sort rien de plus ;
+        une seconde pose de 4 sort ses 4."""
+        self._sans_devis()
+        self._pose(6)
+        self._installe()
+        self.assertEqual((self._sortie(self.panneau), self._stock()), (6, 94))
+        self._pose(4)
+        self.assertEqual((self._sortie(self.panneau), self._stock()), (10, 90))
+
+    def test_sortie_annulee_puis_pose_validee_sort_du_stock(self):
+        """100, 90, 100, 90 ; le témoin sans annulation finit aussi à 90."""
+        for cree in (lambda: None, self._sans_devis):
+            for annulee, avant_la_pose in ((True, 100), (False, 90)):
+                with self.subTest(annulee=annulee, cree=cree), transaction.atomic():
+                    cree()
+                    sortie = self._sortie_magasin(10)
+                    self.assertEqual(self._stock(), 90)
+                    if annulee:
+                        self._annule(sortie)
+                    deja = 0 if annulee else 10
+                    self.assertEqual(self._stock(), avant_la_pose)
+                    self.assertEqual(services.quantite_deja_sortie_chantier(self.inst, self.panneau.pk), deja)
+                    self.assertEqual(_deja_sorties_en_lot(
+                        [self.inst], {self.inst.pk: {self.panneau.pk: 10}})[self.inst.pk][self.panneau.pk], deja)
+                    self.assertEqual(services.quantite_retournable(self.inst, self.panneau.pk), deja)
+                    self._pose(10)
+                    self.assertEqual(self._stock(), 90)
+                    self._installe()
+                    self.assertEqual(self._stock(), 90)
+                    transaction.set_rollback(True)
+
+    def test_sortie_annulee_puis_installe_sort_du_stock_une_fois(self):
+        """Avec ou sans devis, entière ou non : la promesse rouverte ressort à
+        « Installé », et un recalcul ne promet rien de plus."""
+        for cree in (lambda: None, self._sans_devis):
+            for quantite in (10, 4):
+                with self.subTest(quantite=quantite, cree=cree), transaction.atomic():
+                    cree()
+                    sortie = self._sortie_magasin(quantite)
+                    self.assertEqual((self._stock(), self._resa().quantite), (100 - quantite, 10 - quantite))
+                    self._annule(sortie)
+                    resa = self._resa()
+                    self.assertEqual((self._stock(), resa.quantite, resa.consomme), (100, 10, False))
+                    services._poser_reservation_ecart(self.inst, self.panneau.pk, 10)
+                    self.assertEqual(self._resa().quantite, 10)
+                    self._installe()
+                    self.assertEqual((self._stock(), self._resa().consomme), (90, True))
+                    self._pose(10)
+                    self.assertEqual(self._stock(), 90)
+                    transaction.set_rollback(True)
+
+    def _vendu_puis_charge(self):
+        """La facture a sorti les 10 du stock, puis on les charge."""
+        record_stock_movement(
+            company=self.company, produit=self.panneau, type_mouvement='sortie', quantite=10, quantite_avant=100,
+            quantite_apres=90, reference=self.v1.reference, note='Facture', created_by=self.user)
+        solder_reservations_vente(self.inst, {self.panneau.pk: 10}, self.v1.reference, user=self.user)
+        self._charge(10)
+
+    def _soldes(self):
+        """(au dépôt, dans la camionnette, au total, promis)"""
+        promis, lieux = self._promis(), soldes_par_lieu(self.panneau)
+        return lieux[self.depot.pk], lieux[self.karim.pk], self.panneau.quantite_stock, promis
+
+    def _bilan(self):
+        ligne, = bilans(self.company, [self.inst])[self.inst.pk]
+        return ligne['pose'], ligne['a_rendre']
+
+    def test_vendu_puis_charge_la_pose_vide_la_camionnette_sans_baisser_le_total(self):
+        self._vendu_puis_charge()
+        self.assertEqual(self._soldes(), (80, 10, 90, 0))
+        self._pose(6)
+        self.assertEqual(self._soldes(), (86, 4, 90, 0))
+        self.assertEqual(self._bilan(), (6, 4))
+        self.assertEqual(reste_charge(self.company, self.inst), {(self.panneau.pk, self.karim.pk): 4})
+        self._installe()
+        self.assertEqual(self._soldes(), (86, 4, 90, 0))
+        self._pose(4)
+        self.assertEqual(self._soldes(), (90, 0, 90, 0))
+        self.assertEqual((self._bilan(), reste_charge(self.company, self.inst)), ((10, 0), {}))
+        self.assertEqual(self._sortie(self.panneau), 0)
+        self.assertEqual(services.quantite_deja_sortie_chantier(self.inst, self.panneau.pk), 10)
+
+    def test_vendu_puis_charge_installe_vide_la_camionnette_une_fois(self):
+        self._vendu_puis_charge()
+        for _passage in range(2):
+            self._installe()
+            self.assertEqual((self._soldes(), self._bilan()), ((90, 0, 90, 0), (10, 0)))
+        self._pose(10)
+        self.assertEqual((self._soldes(), self._bilan()), ((90, 0, 90, 0), (10, 0)))
+
+    def test_vendu_puis_charge_la_camionnette_a_moitie_vide(self):
+        """Elle ne contient plus que 3 des 10 : elle ne passe pas sous zéro."""
+        self._vendu_puis_charge()
+        StockEmplacement.objects.filter(produit=self.panneau, emplacement=self.karim).update(quantite=3)
+        self._pose(10)
+        self.assertEqual(self._soldes(), (90, 0, 90, 0))
+
+    def test_l_ecran_en_lot_compte_comme_la_fiche(self):
+        """Magasin, pose et « Installé » : la carte, le matériel et la fiche
+        disent le même déjà-sorti, sans une requête de plus par chantier."""
+        chantiers = [self.inst]
+        for gestes in ((self._sortie_magasin,), (self._pose,), (self._sortie_magasin, self._pose), ()):
+            Installation.objects.filter(reference='CHT-MAIN-1').update(reference=f'CHT-LU-{len(chantiers)}')
+            self._sans_devis()
+            for geste in gestes:
+                geste(6)
+            self._installe()
+            chantiers.append(self.inst)
+        chantiers = list(Installation.objects.filter(pk__in=[c.pk for c in chantiers]).order_by('pk'))
+        voulus = {c.pk: {self.panneau.pk: 10} for c in chantiers}
+        lot = _deja_sorties_en_lot(chantiers, voulus)
+        self.assertEqual([lot[c.pk][self.panneau.pk] for c in chantiers], [0, 10, 6, 6, 10])
+        for chantier in chantiers:
+            self.assertEqual(lot[chantier.pk], quantites_deja_sorties_chantier(chantier, [self.panneau.pk]))
+        with CaptureQueriesContext(connection) as un:
+            _deja_sorties_en_lot(chantiers[1:2], voulus)
+        with CaptureQueriesContext(connection) as quatre:
+            _deja_sorties_en_lot(chantiers[1:], voulus)
+        self.assertEqual(len(un), len(quatre))
 
     def test_reference_d_une_autre_societe_ne_solde_rien(self):
         autre = Company.objects.create(slug='co-voisine', nom='Voisine')

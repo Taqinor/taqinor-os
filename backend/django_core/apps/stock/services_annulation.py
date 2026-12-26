@@ -188,8 +188,18 @@ def _fermer_les_points(company, user, **de_quoi):
         regle_le=timezone.now(), regle_par=user, note_reglement='annulé')
 
 
+def _phrase_promesse(installation, rouvert):
+    if installation is None:
+        return ''
+    if not rouvert:
+        return RESERVATION
+    return f' {rouvert} {"redevient promis" if rouvert == 1 else "redeviennent promis"} à ce chantier.'
+
+
 def _ecrire_l_inverse(mouvement, lieu, installation, user):
-    """Article verrouillé, puis ce que le lieu peut rendre, puis l'écriture."""
+    """Article verrouillé, puis ce que le lieu peut rendre, puis l'écriture. Une
+    sortie faite pour un chantier lui redevient promise."""
+    from apps.installations.promesse_du_magasin import a_rouvrir, rouvrir
     from .models import ContexteMouvement, Produit
     from .services import credit_emplacement_destination, record_stock_movement, stock_breakdown
     company = mouvement.company
@@ -204,15 +214,18 @@ def _ecrire_l_inverse(mouvement, lieu, installation, user):
         type_inverse = types.AJUSTEMENT
     fait = f'{mouvement.get_type_mouvement_display().lower()} du {_a(mouvement.date, True)}'
     ou = f', {"remis à" if ecart > 0 else "repris à"} « {lieu.nom} »' if lieu is not None else ''
+    rouvert = a_rouvrir(installation, mouvement)
     inverse = record_stock_movement(
         company=company, produit=produit, type_mouvement=type_inverse, quantite=abs(ecart),
         quantite_avant=produit.quantite_stock, quantite_apres=produit.quantite_stock + ecart,
         reference=f'ANNUL-{mouvement.pk}', created_by=user, emplacement_source=lieu if ecart < 0 else None,
-        note=f'Annulation {ecart:+d} : {fait}{ou}.{RESERVATION if installation is not None else ""}')
+        note=f'Annulation {ecart:+d} : {fait}{ou}.{_phrase_promesse(installation, rouvert)}')
     credit_emplacement_destination(company, produit, lieu, ecart)
     ContexteMouvement.objects.create(
         company=company, mouvement=inverse, annulation_de=mouvement, installation=installation,
         emplacement=lieu, soldes=[{
             'emplacement_id': li['emplacement_id'], 'nom': li['emplacement_nom'], 'quantite': int(li['quantite'])}
             for li in stock_breakdown(produit) if li['emplacement_id'] is not None])
+    if rouvert:
+        rouvrir(installation, mouvement, rouvert, user)
     return inverse

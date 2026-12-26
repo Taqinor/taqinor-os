@@ -35,6 +35,7 @@ def rouvrir_reservations_vente(installation, reference, user=None):
     réservations rouvertes."""
     from django.db.models import Sum
     from apps.stock.selectors import mouvements_par_reference
+    from apps.stock.selectors_sorties import sans_les_annules
     from apps.stock.services import (
         mouvement_type_entree, mouvement_type_sortie,
     )
@@ -51,7 +52,7 @@ def rouvrir_reservations_vente(installation, reference, user=None):
                 .values_list('new_value', flat=True)}
     signe = {mouvement_type_sortie(): 1, mouvement_type_entree(): -1}
     sorti = {}
-    for row in (mouvements_par_reference(installation.company, reference)
+    for row in (sans_les_annules(mouvements_par_reference(installation.company, reference))
                 .filter(type_mouvement__in=list(signe)).order_by()
                 .values('produit_id', 'type_mouvement')
                 .annotate(t=Sum('quantite'))):

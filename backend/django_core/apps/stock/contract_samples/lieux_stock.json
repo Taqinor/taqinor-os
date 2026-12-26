@@ -1,6 +1,14 @@
 {
   "endpoint": "GET /api/django/stock/lieux/",
   "pourquoi": "Les lieux (dépôt, camionnettes) avec leur dernier comptage. `equipe` rattache une camionnette à son équipe ; se règle par `PATCH /api/django/stock/lieux/<int:pk>/` avec `{\"est_camionnette\": true, \"equipe\": 5}` (droit `stock_magasin`).",
+  "comptage_en_cours_exemple": {
+    "id": 6,
+    "reference": "CYC-202612-0002",
+    "comptes": 9,
+    "total": 12,
+    "par": "Omar",
+    "depuis": "2026-12-28T08:00:00+01:00"
+  },
   "exemple": {
     "lieux": [
       {

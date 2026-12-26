@@ -217,6 +217,29 @@ class TestComptageADeux(TestCase):
             forme = json.load(f)['exemple']
         self.assertEqual(cles(feuille), cles(forme))
 
+    def test_lignes_portent_reference_casier_et_nom_court(self):
+        from apps.installations.models import BinAffectation, BinLocation
+        from apps.stock.models import Produit, ProfilArticle
+        depot = make_emplacement(self.company, 'Dépôt principal')
+        depot.is_principal = True
+        depot.save()
+        produit = Produit.objects.get(
+            pk=ComptageLigne.objects.get(pk=self.lignes[0]).produit_id)
+        Produit.objects.filter(pk=produit.pk).update(sku='A-1', unite_stock='m')
+        ProfilArticle.objects.create(company=self.company, produit=produit, nom_court='Art. 1')
+        casier = BinLocation.objects.create(
+            company=self.company, emplacement=depot, code='B-03', allee='B', casier='03')
+        BinAffectation.objects.create(company=self.company, bin=casier, produit=produit, quantite=2)
+        url = f'{BASE}/sessions-comptage/{self.session.id}/'
+        un, deux = self.api.get(url).json()['lignes'][:2]
+        self.assertEqual(
+            (un['sku'], un['unite'], un['nom_court'], un['rangement']), ('A-1', 'm', 'Art. 1', 'allée B, 03'))
+        self.assertEqual((deux['nom_court'], deux['rangement']), ('Article 2', None))
+        # Sur la feuille d'une camionnette, le casier du dépôt ne dit rien.
+        SessionComptage.objects.filter(pk=self.session.pk).update(
+            emplacement=make_emplacement(self.company, 'Camionnette X'))
+        self.assertIsNone(self.api.get(url).json()['lignes'][0]['rangement'])
+
     def test_appliquer_deux_ecarts_sans_fermer(self):
         a, b, c = self.lignes
         self._compter(a, quantite_comptee=8, raison='casse')
@@ -282,6 +305,138 @@ class TestComptageADeux(TestCase):
         self.assertEqual(ligne.status_code, 201, ligne.content)
         self.assertEqual(self._compter(ligne.data['id'], api=api, quantite_comptee=0).status_code, 200)
         self.assertEqual(self._appliquer(ligne.data['id'], api=api).status_code, 403)
+
+
+class TestOuvrirUneFeuille(TestCase):
+    """La feuille ouverte avec les articles du lieu, prête à compter."""
+
+    def setUp(self):
+        from apps.stock.models import StockEmplacement
+        self.company = make_company()
+        self.admin = make_user(self.company, role='admin')
+        self.admin.first_name = 'Omar'
+        self.admin.save()
+        self.api = auth(self.admin)
+        self.depot = make_emplacement(self.company, 'Dépôt principal')
+        self.depot.is_principal = True
+        self.depot.save()
+        self.van = make_emplacement(self.company, 'Camionnette Hamza')
+        self.coffret = make_produit(self.company, nom='Coffret', stock=10)
+        self.cable = make_produit(self.company, nom='Câble solaire', stock=0)
+        StockEmplacement.objects.create(
+            company=self.company, produit=self.coffret, emplacement=self.van, quantite=4)
+
+    def _ouvrir(self, api=None, cle=None, **corps):
+        extra = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return (api or self.api).post(
+            f'{BASE}/sessions-comptage/', {'avec_les_articles': True, **corps},
+            format='json', **extra)
+
+    def _produits(self, reponse):
+        self.assertEqual(reponse.status_code, 201, reponse.content)
+        return [li['produit'] for li in reponse.json()['lignes']]
+
+    def _casier(self, produit, allee, ordre):
+        from apps.installations.models import BinAffectation, BinLocation
+        casier = BinLocation.objects.create(
+            company=self.company, emplacement=self.depot, code=f'{allee}-{ordre}',
+            allee=allee, ordre=ordre)
+        BinAffectation.objects.create(company=self.company, bin=casier, produit=produit)
+
+    def test_sans_lieu_400_et_sans_la_cle_inchange(self):
+        r = self._ouvrir()
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertIn('emplacement', r.json())
+        r = self.api.post(
+            f'{BASE}/sessions-comptage/', {'emplacement': self.depot.id}, format='json')
+        self.assertEqual((r.json()['statut'], r.json()['lignes']), ('planifie', []), r.content)
+
+    def test_lieu_secondaire_les_presents_attendu_cache(self):
+        r = self._ouvrir(emplacement=self.van.id, intitule='Van')
+        self.assertEqual(self._produits(r), [self.coffret.id])
+        feuille = r.json()
+        self.assertEqual((feuille['statut'], feuille['total'], feuille['comptes']), ('en_cours', 1, 0))
+        self.assertIsNone(feuille['lignes'][0]['quantite_theorique'])
+        self.assertEqual(ComptageLigne.objects.get(session=feuille['id']).quantite_theorique, 4)
+        with open(Path(__file__).parent / 'contract_samples' / 'comptage_par_lieu.json',
+                  encoding='utf-8') as f:
+            self.assertEqual(cles(feuille), cles(json.load(f)['exemple']))
+
+    def test_depot_tout_sauf_prestations_et_archives_zero_compris(self):
+        from apps.stock.models import Produit
+        make_produit(self.company, nom='Installation', stock=0)
+        archive = make_produit(self.company, nom='Vieux coffret', stock=3)
+        Produit.objects.filter(pk=archive.pk).update(is_archived=True)
+        make_produit(make_company(), nom='Ailleurs')
+        r = self._ouvrir(emplacement=self.depot.id)
+        self.assertEqual(self._produits(r), [self.cable.id, self.coffret.id])
+        self.assertEqual(
+            list(ComptageLigne.objects.order_by('id').values_list('quantite_theorique', flat=True)),
+            [0, 6])
+
+    def test_allee_et_ordre_des_casiers(self):
+        rail = make_produit(self.company, nom='Rail', stock=2)
+        self._casier(self.coffret, 'B', 2)
+        self._casier(rail, 'B', 1)
+        self._casier(self.cable, 'A', 3)
+        self.assertEqual(
+            self._produits(self._ouvrir(emplacement=self.depot.id)),
+            [rail.id, self.coffret.id, self.cable.id])
+        r = self._ouvrir(emplacement=self.depot.id, allee='B')  # autre portée : pas de conflit
+        self.assertEqual(self._produits(r), [rail.id, self.coffret.id])
+        self.assertEqual(r.json()['intitule'], 'Allée B')
+        self.assertEqual(self._ouvrir(emplacement=self.depot.id, allee='b').status_code, 409)
+
+    def test_lieu_vide_feuille_sans_ligne(self):
+        vide = make_emplacement(self.company, 'Annexe')
+        self.assertEqual(self._produits(self._ouvrir(emplacement=vide.id)), [])
+
+    def test_deja_en_cours_409_puis_rejeu(self):
+        un = self._ouvrir(emplacement=self.van.id, cle='ouvrir-1')
+        deux = self._ouvrir(emplacement=self.van.id, cle='ouvrir-1')
+        self.assertEqual((un.status_code, deux.status_code), (201, 201), deux.content)
+        self.assertEqual(un.json(), deux.json())
+        self.assertEqual(SessionComptage.objects.filter(company=self.company).count(), 1)
+        r = self._ouvrir(emplacement=self.van.id, cle='ouvrir-2')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual((r.json()['id'], r.json()['comptes'], r.json()['total']), (un.json()['id'], 0, 1))
+        self.assertIn('commencée par Omar, 0 sur 1', r.json()['detail'])
+
+    def test_technicien_seulement_sa_camionnette(self):
+        from apps.installations.models import Equipe
+        from apps.roles import permissions_registre as reg
+        from apps.roles.models import Role
+        from apps.stock.models import ProfilLieu
+        role = Role.objects.create(
+            company=self.company, nom='Technicien feuille',
+            permissions=list(reg.TECHNICIEN_PERMISSIONS))
+        tech = User.objects.create_user(
+            username=f'fg324-{next(_seq)}', password='x', company=self.company, role=role)
+        equipe = Equipe.objects.create(company=self.company, nom='Hamza')
+        equipe.membres.add(tech)
+        ProfilLieu.objects.create(
+            company=self.company, emplacement=self.van, est_camionnette=True, equipe=equipe)
+        api = auth(tech)
+        self.assertEqual(self._ouvrir(api=api, emplacement=self.depot.id).status_code, 403)
+        self.assertEqual(self._ouvrir(api=api, emplacement=self.van.id).status_code, 201)
+
+    def test_cent_articles_sans_requete_par_article(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def requetes():
+            with CaptureQueriesContext(connection) as vues:
+                r = self._ouvrir(emplacement=self.depot.id)
+            total = len(self._produits(r))
+            SessionComptage.objects.filter(pk=r.json()['id']).delete()
+            return total, len(vues)
+
+        petit, avant = requetes()
+        for n in range(100):
+            make_produit(self.company, nom=f'Article {n:03d}')
+        grand, apres = requetes()
+        self.assertEqual((petit, grand), (2, 102))
+        self.assertEqual(apres, avant)
 
 
 class TestFiltresIllisibles(TestCase):

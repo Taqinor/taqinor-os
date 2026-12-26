@@ -7,7 +7,6 @@ chantier, pour que la pose ne ressorte pas les mêmes unités.
 from django.db.models import Q
 
 CLES_DE_SORTIE = ('installation', 'emplacement_source', 'accepter_depassement')
-SORTIE_DU_MAGASIN = 'une sortie du magasin ({} sorti(s))'
 
 
 def noter_contexte(mouvement, *, installation=None, emplacement=None):
@@ -22,6 +21,21 @@ def noter_contexte(mouvement, *, installation=None, emplacement=None):
         emplacement_id=emplacement.pk if emplacement is not None else depot,
         soldes=[{'emplacement_id': li['emplacement_id'], 'nom': li['emplacement_nom'],
                  'quantite': int(li['quantite'])} for li in lignes])
+
+
+def verrouiller_les_articles_du_chantier(installation, produits=None):
+    """Les articles qu'un geste du chantier va bouger (sans ``produits`` : ceux
+    qui lui sont promis ou chargés), verrouillés d'un coup, par numéro, AVANT ses
+    promesses. Un seul ordre partout : chantier, articles, promesses ; le magasin
+    tient déjà l'article quand il solde la promesse."""
+    from .models import LigneGeste, Produit
+    if produits is None:
+        produits = {*installation.reservations.filter(active=True, consomme=False)
+                    .values_list('produit_id', flat=True),
+                    *LigneGeste.objects.filter(geste__company=installation.company, geste__installation=installation)
+                    .values_list('produit_id', flat=True)}
+    list(Produit.objects.select_for_update(of=('self',)).filter(
+        company=installation.company, pk__in=produits).order_by('pk'))
 
 
 def _parts_par_lieu(produit, quantite, charges, emplacement):
@@ -59,24 +73,88 @@ def sortir_pour_la_pose(*, installation, produit, quantite, note, user, charges,
         noter_contexte(mouvement, installation=installation, emplacement=lieu)
 
 
-def sorties_retenues(installation, debut_note):
-    """``[(produit_id, note, quantité)]`` : les sorties non annulées faites pour
-    ce chantier, plus celles de sa référence dont la note commence par
-    ``debut_note`` (écrites avant que le contexte existe)."""
+def note_deja_sorti(installation):
+    """La note EXACTE d'un vidage de camionnette : elle l'écrit et le relit."""
+    return f'Posé au chantier {installation.reference} : déjà sorti du stock'
+
+
+def vider_la_camionnette(*, installation, produit, quantite, user, charges):
+    """Ce qui est posé mais déjà sorti du stock (par la vente, le magasin ou
+    « Installé ») quitte la camionnette chargée pour ce chantier. Le total ne
+    baisse pas une seconde fois : la première sortie avait baissé le dépôt pour
+    des unités qui étaient dans la camionnette, le transfert rend au dépôt ce
+    qu'elle lui avait pris. Borné à ce qui y est chargé et à ce qu'elle
+    contient ; ``charges`` est décompté."""
+    from .lieux import quantite_du_lieu
+    from .models import EmplacementStock
+    from .services import ensure_emplacements, transfer_stock
+    depot, reste = None, int(quantite)
+    for cle in sorted(c for c, q in charges.items() if c[0] == produit.pk and q > 0):
+        part = min(reste, charges[cle], quantite_du_lieu(produit, cle[1]))
+        if part <= 0:
+            continue
+        if depot is None:
+            ensure_emplacements(installation.company)
+            depot = EmplacementStock.objects.get(
+                company=installation.company, is_principal=True, archived=False)
+        transfer_stock(
+            company=installation.company, user=user, produit_id=produit.pk, source_id=cle[1],
+            destination_id=depot.pk, quantite=part, note=note_deja_sorti(installation), demande_approuvee=True)
+        charges[cle] -= part
+        reste -= part
+
+
+def vider_ce_que_la_vente_a_sorti(installation, user, charges):
+    """À « Installé », sans relevé de pose : la part chargée que le bilan compte
+    déjà comme posée (sortie du stock sans dire d'où) quitte sa camionnette."""
+    if not any(charges.values()):
+        return
+    from .bilan_chantier import bilans
+    for ligne in bilans(installation.company, [installation])[installation.pk]:
+        cle = (ligne['produit'].pk, ligne['emplacement'].pk)
+        if ligne['sans_lieu'] and charges.get(cle):
+            vider_la_camionnette(
+                installation=installation, produit=ligne['produit'], quantite=ligne['sans_lieu'],
+                user=user, charges={cle: charges[cle]})
+
+
+def vidages(company, installations):
+    """``[(instant, chantier, article, camionnette, quantité)]`` des
+    :func:`vider_la_camionnette` de ces chantiers. Une requête."""
+    from .models import TransfertStock
+    par_note = {note_deja_sorti(i): i.pk for i in installations}
+    return [(le, par_note[note], produit, lieu, quantite) for le, note, produit, lieu, quantite in (
+        TransfertStock.objects.filter(company=company, note__in=list(par_note), statut=TransfertStock.Statut.RECU)
+        .values_list('date', 'note', 'produit_id', 'source_id', 'quantite'))]
+
+
+def sorties_retenues(installations, debut_note, notes):
+    """``[(installation_id, produit_id, note, quantité)]`` : les sorties non
+    annulées faites pour ces chantiers, plus celles de leur référence dont la
+    note commence par ``debut_note`` ou figure dans ``notes`` (écrites avant que
+    le contexte existe). Une requête, quel que soit le nombre de chantiers."""
     from .models import MouvementStock
-    return list(MouvementStock.objects.filter(
-        Q(contexte__installation=installation)
-        | Q(reference=installation.reference, note__startswith=debut_note),
-        company=installation.company, type_mouvement=MouvementStock.TypeMouvement.SORTIE,
-        contexte_annulation__isnull=True, contexte__annulation_de__isnull=True,
-    ).values_list('produit_id', 'note', 'quantite'))
+    par_reference = {(i.company_id, i.reference): i.pk for i in installations}
+    voulus = set(par_reference.values())
+    retenues = []
+    for chantier, societe, reference, produit_id, note, quantite in MouvementStock.objects.filter(
+            Q(contexte__installation__in=voulus)
+            | Q(reference__in=[ref for _societe, ref in par_reference], note__startswith=debut_note)
+            | Q(reference__in=[ref for _societe, ref in par_reference], note__in=notes),
+            company__in={societe for societe, _ref in par_reference},
+            type_mouvement=MouvementStock.TypeMouvement.SORTIE,
+            contexte_annulation__isnull=True, contexte__annulation_de__isnull=True,
+    ).values_list('contexte__installation_id', 'company_id', 'reference', 'produit_id', 'note', 'quantite'):
+        chantier = chantier or par_reference.get((societe, reference))
+        if chantier in voulus:
+            retenues.append((chantier, produit_id, note, quantite))
+    return retenues
 
 
 def solder_la_promesse(mouvement, installation):
     """La promesse du chantier baisse de ce qui vient de sortir pour lui."""
-    from apps.installations.services import solder_reservations_consommation_terrain
-    solder_reservations_consommation_terrain(
-        installation, {mouvement.produit_id: mouvement.quantite}, cause=SORTIE_DU_MAGASIN)
+    from apps.installations.promesse_du_magasin import solder
+    solder(installation, mouvement)
 
 
 class SortieDuMagasin:

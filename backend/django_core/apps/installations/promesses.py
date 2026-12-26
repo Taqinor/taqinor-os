@@ -22,8 +22,9 @@ REPOSE = ('Elle sera reposée au prochain recalcul du chantier : devis revu, '
 
 
 def _verrouiller(installation):
-    """Le chantier relu sous verrou ; 409 s'il n'engage plus de stock."""
-    chantier = Installation.objects.select_for_update().get(pk=installation.pk)
+    """Le chantier relu sous verrou ; 409 s'il n'engage plus de stock. Le verrou
+    laisse passer un mouvement qui nomme le chantier (``no_key``)."""
+    chantier = Installation.objects.select_for_update(no_key=True).get(pk=installation.pk)
     if not services.chantier_peut_reserver(chantier):
         raise ConflitEtat('Ce chantier est annulé ou clôturé : rien ne se libère ni ne se réserve.')
     return chantier

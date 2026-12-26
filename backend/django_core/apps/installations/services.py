@@ -772,7 +772,7 @@ def annuler_chantiers_desaccepte(devis, user, company):
     annulés."""
     from . import activity
     qs = (Installation.objects
-          .select_for_update()
+          .select_for_update(no_key=True)
           .filter(devis_id=devis.pk, company=company, annule=False)
           .order_by('pk'))
     nb = 0
@@ -1193,10 +1193,10 @@ def seed_reservations(installation):
 
 def quantite_deja_sortie_chantier(installation, produit_id):
     """ACHT1 (D-ACHT-1, « une vente = une sortie ») — LA source unique de la
-    quantité déjà SORTIE du stock pour ce chantier et ce produit HORS
-    réservation N14 : la vente (réservations soldées par
-    ``solder_reservations_vente``) + la consommation terrain F11 validée
-    (lignes ``stock_applique``) ou sortie à la main au magasin pour lui
+    quantité déjà SORTIE du stock pour ce chantier et ce produit : la vente
+    (réservations soldées par ``solder_reservations_vente``) + la consommation
+    terrain F11 validée (lignes ``stock_applique``), ou ce qui est sorti au
+    passage à « Installé » ou à la main au magasin
     (``sorties_de_stock``), arrondie à l'entier comme la nomenclature
     (HALF_UP). Lue par tout écrivain de réservation (``seed_reservations`` —
     V2, réactivation, ``reserver-stock`` — ``reserver_stock_depuis_bc`` et,
@@ -1277,15 +1277,13 @@ def _poser_reservation_ecart(installation, produit_id, besoin,
     return resa
 
 
-def solder_reservations_consommation_terrain(
-        installation, quantites, cause='la consommation terrain ({} posé(s))'):
+def solder_reservations_consommation_terrain(installation, quantites):
     """ACHT1 — la consommation terrain F11 validée SOLDE la réservation N14
     du chantier (au lieu de la libérer) : pour chaque ``{produit_id: qte}``,
     la réservation active non consommée est décrémentée (bornée à 0) ; à 0
     elle porte ``consomme=True`` et une note « soldée par la consommation
     terrain ». `consume_reservations` à « Installé » ne sort donc plus ce
-    qui l'a déjà été. ``cause`` : ce que la note dit d'une autre sortie (celle
-    du magasin). Renvoie le nombre de réservations modifiées."""
+    qui l'a déjà été. Renvoie le nombre de réservations modifiées."""
     from decimal import ROUND_HALF_UP
     from django.utils import timezone
     from . import activity
@@ -1313,7 +1311,7 @@ def solder_reservations_consommation_terrain(
             activity.log_note(
                 installation, None,
                 f"Réservation {resa.produit.sku or resa.produit.nom} soldée "
-                f"par {cause.format(decompte)}.")
+                f"par la consommation terrain ({decompte} posé(s)).")
         resa.save(update_fields=changed)
         modifiees += 1
     return modifiees
@@ -1339,16 +1337,19 @@ def consume_reservations(installation, user):
     from django.utils import timezone
     from apps.stock.selectors import lock_produit
     from apps.stock.bilan_chantier import reste_charge
-    from apps.stock.services_sortie import sortir_pour_la_pose
+    from apps.stock.services_sortie import (
+        sortir_pour_la_pose, verrouiller_les_articles_du_chantier, vider_ce_que_la_vente_a_sorti,
+    )
     from .carte_chantier import prestations_parmi
     from .field_capture import produits_sortis
     from .sortie_quarantaine import detail_manques, sortie_hors_quarantaine
 
     sorties, manques = {}, []
     with transaction.atomic():
+        verrouiller_les_articles_du_chantier(installation)
         reservations = (
             StockReservation.objects
-            .select_for_update()
+            .select_for_update(of=('self',))
             .filter(installation=installation, active=True, consomme=False)
             .select_related('produit')
         )
@@ -1380,6 +1381,7 @@ def consume_reservations(installation, user):
             resa.date_consommation = timezone.now()
             resa.save(update_fields=['consomme', 'date_consommation'])
             sorties[resa.produit_id] = sorties.get(resa.produit_id, 0) + qte_sortie
+        vider_ce_que_la_vente_a_sorti(installation, user, charges)
     if manques:
         from . import activity
         activity.log_note(
@@ -1495,30 +1497,16 @@ def _quantite_sortie_chantier(installation, produit_id):
     """Quantité TOTALE réellement sortie pour ce chantier pour ce produit.
 
     ASTK128 (C-ASTK-034) — TOUTES les sorties réelles du chantier :
-      * F11 : somme des `ConsommationLigne.quantite_utilisee` validées
-        (stock_applique) de toutes les interventions du chantier, ou plus
-        si le magasin en a sorti davantage pour lui (``sorties_de_stock``) ;
-      * N14 : les mouvements SORTIE de `consume_reservations` au passage
-        « Installé » (référence du chantier, note N14), au montant réellement
-        sorti (le manque CHT5 n'est pas compté) ;
+      * pose validée (F11), passage à « Installé » (N14, au montant réellement
+        sorti : le manque CHT5 n'est pas compté) et sorties du magasin, chaque
+        unité une seule fois (``sorties_de_stock.pose_ou_sorti``) ;
       * les réservations soldées par une vente (`solder_reservations_vente`,
         ASTK120) : le matériel est sorti par la facture/BC/livraison.
     Les retours validés sont soustraits par `quantite_retournable`."""
-    from decimal import Decimal
-    from django.db.models import Sum
-    from apps.stock.selectors import mouvements_par_reference
-    from apps.stock.services import mouvement_type_sortie
     from .sorties_de_stock import pose_ou_sorti
     if installation.devis_id:  # AAPV18
         return _sorties_vente_du_chantier(installation, produit_id)
-    n14 = (
-        mouvements_par_reference(installation.company, installation.reference)
-        .filter(produit_id=produit_id,
-                type_mouvement=mouvement_type_sortie(),
-                note=_note_consommation_n14(installation))
-        .aggregate(total=Sum('quantite'))['total']
-    ) or 0
-    return (pose_ou_sorti(installation, produit_id) + Decimal(str(n14))
+    return (pose_ou_sorti(installation, produit_id)
             + _quantite_soldee_par_vente(installation, produit_id))
 
 

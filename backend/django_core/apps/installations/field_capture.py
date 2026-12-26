@@ -472,7 +472,9 @@ def validate_consommation(cons, user):
     from django.db import transaction
     from apps.stock.bilan_chantier import reste_charge
     from apps.stock.selectors import lock_produit
-    from apps.stock.services_sortie import sortir_pour_la_pose
+    from apps.stock.services_sortie import (
+        sortir_pour_la_pose, verrouiller_les_articles_du_chantier, vider_la_camionnette,
+    )
 
     missing = consommation_missing_justifications(cons)
     if missing:
@@ -485,6 +487,8 @@ def validate_consommation(cons, user):
     installation = cons.intervention.installation
     from .carte_chantier import prestations_parmi
     with transaction.atomic():
+        verrouiller_les_articles_du_chantier(installation, {
+            li.produit_id for li in cons.lignes.all() if li.produit_id and not li.stock_applique})
         # ASTK258 — la vente a déjà sorti T (facture, acompte, BC, F11
         # antérieures) : sortie = max(0, posé F11 cumulé − T) ; sans devis :
         # toute la pose (inchangé).
@@ -520,6 +524,8 @@ def validate_consommation(cons, user):
                 # tort. Sans camionnette assignée : comportement historique
                 # inchangé (défaut None).
                 emplacement=cons.intervention.camionnette)
+            vider_la_camionnette(
+                installation=installation, produit=produit, quantite=qte - qte_sortie, user=user, charges=charges)
             li.stock_applique = True
             li.save(update_fields=['stock_applique'])
             sorties[li.produit_id] = sorties.get(li.produit_id, 0) + qte_sortie
