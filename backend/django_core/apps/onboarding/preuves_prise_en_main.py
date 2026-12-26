@@ -11,9 +11,11 @@ Une preuve ne vaut que si son auteur est l'employé lui-même, dans sa société
 après l'accord. Rien ici ne coche à la demande de l'employé. « Nouveau » se
 calcule et ne s'enregistre jamais : la coche d'origine reste en base.
 """
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import F
 from django.utils import timezone
 
+from apps.audit.models import AuditLog
 from core.events import abonne_best_effort
 from core.feature_flags import module_actif, modules_desactives
 
@@ -24,6 +26,8 @@ from .models import (
 )
 
 INTERRUPTEUR = 'prise_en_main'
+# Chaque mot posé est une ligne du journal : l'accord ne garde que le dernier.
+CHAMP_MOT = 'mot_depose'
 REGLES = ('fait', 'sait_deja')
 TITRES_PALIERS = {
     'aujourd_hui': "Aujourd'hui", 'cette_semaine': 'Cette semaine',
@@ -33,6 +37,7 @@ PREUVES_OUVERTURE = {
     'ouvrir_ma_journee': 'Votre journée'}
 NON_ACCORDE = {
     'accorde': False, 'profil': None, 'referent': None, 'mot': None,
+    'mots': [],
     'plus_tard_le': None, 'reponse_referent': None, 'pret': None,
     'geste_suivant': None, 'paliers': []}
 
@@ -182,6 +187,37 @@ def compte(user):
         'telephone': user.phone_number or ''}
 
 
+def journal_de(accord, action):
+    """``(ligne du journal, changement)`` de cet accord, dans l'ordre."""
+    lignes = AuditLog.objects.filter(
+        company_id=accord.company_id, action=action,
+        content_type=ContentType.objects.get_for_model(PriseEnMainAccord),
+        object_id=str(accord.pk)).select_related('user')
+    for ligne in lignes.order_by('timestamp', 'pk'):
+        for champ in ligne.changes or ():
+            yield ligne, champ
+
+
+def mots_de(accord):
+    """Tous les mots, le dernier en tête ; « retirer » n'ôte que celui-là."""
+    def mot(texte, le, auteur):
+        return {'texte': texte, 'le': heure(le),
+                'auteur': auteur and nom_de(auteur)}
+
+    mots = []
+    for ligne, champ in journal_de(accord, AuditLog.Action.UPDATE):
+        if champ.get('field') != CHAMP_MOT:
+            continue
+        if champ['new']:
+            mots.append(mot(champ['new'], ligne.timestamp, ligne.user))
+        elif mots:
+            mots.pop()
+    # Un mot posé avant que le journal ne le note reste lu sur l'accord.
+    if accord.mot and (not mots or mots[-1]['texte'] != accord.mot):
+        mots.append(mot(accord.mot, accord.mot_le, accord.mot_par))
+    return mots[::-1]
+
+
 def _etat(accord, geste, ligne):
     if ligne is None:
         # Un geste arrivé après « Prêt » est une nouveauté, pas un retard.
@@ -227,12 +263,11 @@ def prise_en_main_de(accord, masques):
     plus_tard = accord.plus_tard_le
     if plus_tard and user.last_login and user.last_login > plus_tard:
         plus_tard = None
+    mots = mots_de(accord)
     return {
         'accorde': True, 'profil': accord.profil or None,
         'referent': compte(accord.referent),
-        'mot': {'texte': accord.mot, 'le': heure(accord.mot_le),
-                'auteur': accord.mot_par and nom_de(accord.mot_par)}
-        if accord.mot else None,
+        'mot': mots[0] if mots else None, 'mots': mots,
         'plus_tard_le': heure(plus_tard),
         'reponse_referent': {'reponse': accord.reponse_referent,
                              'le': heure(accord.reponse_referent_le)}

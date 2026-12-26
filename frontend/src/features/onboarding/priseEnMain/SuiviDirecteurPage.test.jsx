@@ -197,7 +197,9 @@ describe('Prises en main — Directeur', () => {
   })
 
   it('D-09 — « Un mot » : envoi confirmé avec l’heure, champ vidé, mot gardé sur la fiche', async () => {
-    const avec = { ...anas, mot: { texte: 'Courage', auteur: 'Reda', le: '2026-12-29T09:31:00+01:00' } }
+    const mot = { texte: 'Courage', auteur: 'Reda', le: '2026-12-29T09:31:00+01:00' }
+    const avant = { texte: 'Bienvenue.', auteur: 'Salma', le: '2026-12-28T10:00:00+01:00' }
+    const avec = { ...anas, mot, mots: [mot, avant] }
     envoyerMot.mockResolvedValue(avec)
     monter('/prises-en-main/31')
     const champ = await screen.findByRole('textbox', { name: 'Un mot pour Anas' })
@@ -208,7 +210,9 @@ describe('Prises en main — Directeur', () => {
     expect(champ).toHaveValue('')
     expect(screen.getByText('« Courage »')).toBeInTheDocument()
     expect(screen.getByText('mar. 29 déc. à 8 h 31, par Reda')).toBeInTheDocument()
-    envoyerMot.mockResolvedValue({ ...avec, mot: null })
+    // Z10 N-07 — le mot d'avant reste lisible, sous le dernier.
+    expect(screen.getByText('lun. 28 déc. à 9 h 00, par Salma')).toBeInTheDocument()
+    envoyerMot.mockResolvedValue({ ...avec, mot: null, mots: [] })
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le mot' }))
     expect(envoyerMot).toHaveBeenLastCalledWith(31, { mot: '' })
   })

@@ -365,6 +365,30 @@ class GestionTests(ApiTestCase):
             'relance', {'cle': 'noter_appel'}, self.referent).status_code,
             400)
 
+    def test_mots_en_historique_aucun_perdu(self):
+        # Z10 N-07 : le mot du référent n'écrase pas celui du Directeur.
+        def lus(rendu):
+            tete = rendu['mot'] and rendu['mot']['texte']
+            self.assertEqual(
+                tete, rendu['mots'][0]['texte'] if rendu['mots'] else None)
+            return [(m['texte'], m['auteur']) for m in rendu['mots']]
+
+        self.agir('mot', {'mot': 'Du Directeur'}, self.directeur)
+        rendu = self.agir('mot', {'mot': 'Du référent'}, self.referent).json()
+        attendu = [('Du référent', 'Salma'), ('Du Directeur', 'Reda')]
+        self.assertEqual(lus(rendu), attendu)
+        self.assertEqual(lus(self.appeler('moi').json()), attendu)
+        self.assertTrue(all(m['le'] for m in rendu['mots']))
+        # La raison jointe à « pas encore » s'ajoute, elle ne remplace pas.
+        rendu = self.repondre(
+            'pas_encore', self.referent, mot='Encore un devis').json()
+        attendu = [('Encore un devis', 'Salma')] + attendu
+        self.assertEqual(lus(rendu), attendu)
+        # « Retirer le mot » ne retire que le dernier.
+        rendu = self.agir('mot', {'mot': ''}, self.directeur).json()
+        self.assertEqual(lus(rendu), attendu[1:])
+        self.assertEqual(lus(self.appeler('moi').json()), attendu[1:])
+
     # ── Valider « Prêt » ──────────────────────────────────────────────────
     def test_pret_refuse_si_un_geste_manque(self):
         reponse = self.repondre('vu_faire', self.referent)

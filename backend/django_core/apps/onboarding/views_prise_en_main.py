@@ -48,6 +48,10 @@ _CHAMPS_MOI = {
     'mot': _forme('Mot', {
         'texte': s.CharField(), 'le': _instant(),
         'auteur': s.CharField(allow_null=True)}, allow_null=True),
+    # Tous les mots, le dernier en tête (``mot`` est le premier).
+    'mots': _forme('MotDeLHistorique', {
+        'texte': s.CharField(), 'le': _instant(),
+        'auteur': s.CharField(allow_null=True)}, many=True),
     'plus_tard_le': _instant(),
     'reponse_referent': _forme('ReponseReferent', {
         'reponse': s.ChoiceField(PriseEnMainAccord.REPONSE_CHOICES),

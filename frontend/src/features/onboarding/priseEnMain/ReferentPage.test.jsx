@@ -136,6 +136,17 @@ describe('Référent — son écran', () => {
     }
   })
 
+  it('Z10 N-07 — le référent lit aussi le mot du Directeur, sous le sien', async () => {
+    const mots = [
+      { texte: 'Beau travail.', auteur: 'Hamza', le: '2027-01-05T10:00:00+01:00' },
+      { texte: 'Bienvenue.', auteur: 'Reda', le: '2027-01-04T09:00:00+01:00' }]
+    lireSuivi.mockResolvedValue(avec({ ...anas, mot: mots[0], mots }))
+    page()
+    const liste = await screen.findByRole('list', { name: 'Mots laissés' })
+    expect(liste.textContent.indexOf('Beau travail.')).toBeLessThan(liste.textContent.indexOf('Bienvenue.'))
+    expect(screen.queryByRole('button', { name: 'Retirer le mot' })).toBeNull()
+  })
+
   it('le mot part aussi seul, et le refus du serveur s’affiche près du geste', async () => {
     envoyerMot.mockRejectedValue({ response: { data: { mot: ['Le mot est trop long.'] } } })
     page()

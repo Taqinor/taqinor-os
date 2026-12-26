@@ -9,7 +9,6 @@ La société vient toujours de l'acteur, jamais du corps de la requête.
 from collections import Counter
 
 from django.contrib.auth import get_user_model
-from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import (
@@ -191,6 +190,12 @@ def changer_sait_deja(acteur, cible, accord, cle, vrai):
 
 
 def _poser_mot(accord, acteur, texte):
+    audit_registry.record(
+        AuditLog.Action.UPDATE, instance=accord, user=acteur,
+        company=accord.company,
+        detail='Mot de prise en main' if texte else 'Mot retiré',
+        changes=[{'field': preuves.CHAMP_MOT, 'old': accord.mot or None,
+                  'new': texte}])
     accord.mot = texte
     accord.mot_par, accord.mot_le = (
         (acteur, timezone.now()) if texte else (None, None))
@@ -222,13 +227,9 @@ def relancer(acteur, cible, cle):
 def _relances(accord):
     """Les rappels partis, lus au journal : le dernier envoi par geste."""
     derniers = {}
-    for ligne in AuditLog.objects.filter(
-            company_id=accord.company_id, action=AuditLog.Action.NOTIFY,
-            content_type=ContentType.objects.get_for_model(PriseEnMainAccord),
-            object_id=str(accord.pk)).order_by('timestamp', 'pk'):
-        for champ in ligne.changes or ():
-            if champ.get('field') == CHAMP_RELANCE:
-                derniers[champ['new']] = preuves.heure(ligne.timestamp)
+    for ligne, champ in preuves.journal_de(accord, AuditLog.Action.NOTIFY):
+        if champ.get('field') == CHAMP_RELANCE:
+            derniers[champ['new']] = preuves.heure(ligne.timestamp)
     return [{'geste': cle, 'le': le} for cle, le in derniers.items()]
 
 

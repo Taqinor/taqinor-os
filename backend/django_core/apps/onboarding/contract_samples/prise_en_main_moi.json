@@ -1,9 +1,9 @@
 {
   "endpoint": "GET /api/django/onboarding/prise-en-main/moi/",
-  "pourquoi": "PEM1. Ce que lit l'employé : son accord, son référent, ses gestes par palier. `faits` et `total` ne comptent jamais un geste « sait_deja ». `etat` : a_faire, fait, sait_deja, nouveau. `preuve` est le texte lisible du fait (client ou document), null tant que rien n'est prouvé. `profil` : debute ou metier. `reponse` : vu_faire ou pas_encore. Compte non accordé ou interrupteur éteint : `exemple_non_accorde`.",
+  "pourquoi": "PEM1. Ce que lit l'employé : son accord, son référent, ses gestes par palier. `faits` et `total` ne comptent jamais un geste « sait_deja ». `etat` : a_faire, fait, sait_deja, nouveau. `mots` : tous les mots laissés, le dernier en tête (`mot` est le premier). `preuve` est le texte lisible du fait (client ou document), null tant que rien n'est prouvé. `profil` : debute ou metier. `reponse` : vu_faire ou pas_encore. Compte non accordé ou interrupteur éteint : `exemple_non_accorde`.",
   "exemple": {
     "accorde": true, "profil": "debute",
-    "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"}, "mot": null,
+    "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"}, "mot": null, "mots": [],
     "plus_tard_le": null, "reponse_referent": null, "pret": null, "geste_suivant": "envoyer_whatsapp",
     "paliers": [
       {"cle": "aujourd_hui", "titre": "Aujourd'hui", "faits": 2, "total": 3, "termine_le": null, "gestes": [
@@ -28,7 +28,7 @@
   "exemple_valide": {
     "accorde": true, "profil": "debute",
     "referent": {"id": 12, "nom": "Salma Idrissi", "role": "Commercial", "telephone": "+212600000012"},
-    "mot": {"texte": "Beau démarrage, Yasmine. Si un cas vous bloque, je suis là.", "le": "2027-01-15T16:10:00+01:00", "auteur": "Salma Idrissi"},
+    "mot": {"texte": "Beau démarrage, Yasmine. Si un cas vous bloque, je suis là.", "le": "2027-01-15T16:10:00+01:00", "auteur": "Salma Idrissi"}, "mots": [{"texte": "Beau démarrage, Yasmine. Si un cas vous bloque, je suis là.", "le": "2027-01-15T16:10:00+01:00", "auteur": "Salma Idrissi"}],
     "plus_tard_le": null, "reponse_referent": {"reponse": "vu_faire", "le": "2027-01-15T16:10:00+01:00"},
     "pret": {"le": "2027-01-15T16:10:00+01:00", "par": "Salma Idrissi", "valide_soi_meme": false}, "geste_suivant": "encaisser_paiement",
     "paliers": [
@@ -52,7 +52,7 @@
     ]
   },
   "exemple_non_accorde": {
-    "accorde": false, "profil": null, "referent": null, "mot": null, "plus_tard_le": null, "reponse_referent": null, "pret": null,
+    "accorde": false, "profil": null, "referent": null, "mot": null, "mots": [], "plus_tard_le": null, "reponse_referent": null, "pret": null,
     "geste_suivant": null, "paliers": []
   }
 }

@@ -9,7 +9,7 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, de, gestesDe, erreursDe, useLecture } from './outils'
-import { Attente, Erreur } from './directeur'
+import { Attente, Erreur, MotsLaisses } from './directeur'
 import { decompte } from './commun'
 
 const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
@@ -132,7 +132,7 @@ function Suivi({ fiche, onFiche, telephone }) {
       )}
       <label htmlFor="mot-referent" className={`${TITRE} mt-1 text-base`}>Un mot pour {nom}</label>
       <span id="mot-facultatif" className="text-xs text-[color:var(--l)]">Facultatif</span>
-      {fiche.mot && <p className="m-0 text-xs text-[color:var(--d)]">Dernier mot : « {fiche.mot.texte} »</p>}
+      <MotsLaisses mots={fiche.mots} />
       <input id="mot-referent" aria-describedby="mot-facultatif" placeholder="Une phrase courte" value={mot}
         onChange={(e) => setMot(e.target.value)} className={`${CHAMP} !min-h-12 !text-base`} />
       {!pret && fiche.validation_possible && (

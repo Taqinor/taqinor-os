@@ -6,7 +6,7 @@ import { useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
 import { envoyerMot, lireReferents, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
-import { Attente, Avatar, Cadre, Erreur, Interrupteur } from './directeur'
+import { Attente, Avatar, Cadre, Erreur, Interrupteur, MotsLaisses } from './directeur'
 import { decompte } from './commun'
 import {
   BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, compter, dateSeule, de, erreursDe, gestesDe, heure, jour, jourAHeure, jourHeure, prenom, useLecture,
@@ -198,13 +198,7 @@ export default function FicheEmployePage() {
             <button type="button" className={`${BOUTON} self-start`} disabled={envoi || !texteMot.trim()} onClick={() => direMot(texteMot)}>Envoyer le mot</button>
             <Erreur>{messages('mot')}</Erreur>
             {dit('mot')}
-            {fiche.mot && (
-              <div className="border-0 border-t border-solid border-[var(--t)] pt-2">
-                <p className="m-0 text-[13px] font-semibold">« {fiche.mot.texte} »</p>
-                <p className="m-0 text-xs text-[color:var(--d)]">{[fiche.mot.le && jourAHeure(fiche.mot.le), fiche.mot.auteur && `par ${fiche.mot.auteur}`].filter(Boolean).join(', ')}</p>
-                <button type="button" className={`${LIEN} self-start`} disabled={envoi} onClick={() => direMot('')}>Retirer le mot</button>
-              </div>
-            )}
+            <MotsLaisses mots={fiche.mots} disabled={envoi} retirer={() => direMot('')} />
           </section>
         )}
 
