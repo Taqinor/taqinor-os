@@ -783,11 +783,32 @@ class DevisAutoExempleTests(SocleExemple):
         from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
         seed_catalogue(self.company)
         self.creer()
-        rep = self.api.patch(
-            f'{LEADS}{self.lead.pk}/',
-            {'ville': 'Casablanca', 'facture_hiver': '900',
-             'type_installation': 'residentiel'}, format='json')
-        self.assertEqual(rep.status_code, 200, rep.content)
+
+    def test_devis_auto_actif_des_l_ouverture(self):
+        """Point 3 — la fiche est semée complète : rien à saisir d'abord."""
+        fiche = self.api.get(f'{LEADS}{self.lead.pk}/').json()
+        self.assertTrue(fiche['devis_auto']['pret'], fiche['devis_auto'])
+        self.assertEqual(fiche['devis_auto']['manquants'], [])
+
+    def test_fiche_a_trous_completee_a_la_lecture(self):
+        """Une fiche créée avant : ses trous se comblent, sa saisie reste."""
+        for lire in (lambda: self.api.get(f'{LEADS}{self.lead.pk}/'),
+                     lambda: self.api.get(URL), lambda: self.api.post(URL)):
+            Lead.all_objects.filter(pk=self.lead.pk).update(
+                ville='Rabat', facture_hiver=None, type_installation=None)
+            self.assertEqual(lire().status_code, 200)
+            lead = Lead.all_objects.get(pk=self.lead.pk)
+            self.assertEqual(lead.ville, 'Rabat')
+            self.assertTrue(lead.facture_hiver)
+            self.assertEqual(lead.type_installation, 'residentiel')
+
+    def test_un_vrai_lead_incomplet_le_reste(self):
+        vrai = Lead.objects.create(
+            company=self.company, nom='Vrai', owner=self.employe)
+        self.assertEqual(
+            self.api.get(f'{LEADS}{vrai.pk}/').status_code, 200)
+        vrai.refresh_from_db()
+        self.assertFalse(vrai.ville or vrai.facture_hiver)
 
     def numero(self):
         from apps.ventes.models import Devis
