@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
-import { compte, pluriel, quantite, uniteDe } from '../../commun/mots'
+import { compte, libre, pluriel, quantite, uniteDe } from '../../commun/mots'
 import { dansLaPhrase } from './textes'
 
 /* La carte « À commander ». Le calcul écrit (`raison`), la règle et la quantité sont ceux du serveur. */
@@ -10,6 +10,12 @@ const DEUX_FOIS = /deux fois le seuil\.?$/
 
 /* Le nombre ne se sépare pas de son unité en fin de ligne. */
 const colle = (t) => t.replace(/(\p{Ll}) (?=\p{Lu}{2,} \d)/gu, '$1\u00a0').replace(/(\d) (kW|kWh|Wc|CV|m|mm²|A)(?![\p{L}])/gu, '$1\u00a0$2').replace(/(\p{Lu}{2,}) (?=\d)/gu, '$1\u00a0')
+
+/* La raison servie commence par le disponible : négatif, il se dit comme sur Produits (0 et « il en manque N »). */
+function raisonDe(a) {
+  const { manque } = libre(a.disponible)
+  return manque ? a.raison?.replace(/^-[\d.,]+ disponible/, `0 disponible, il en manque ${quantite(manque, uniteDe(a))}`) : a.raison
+}
 
 function Raison({ texte }) {
   return String(texte ?? '').split('\n').filter(Boolean).map((ligne) => {
@@ -65,7 +71,7 @@ export default function Commander({ donnees }) {
               {g.articles.map((a) => (
                 <li key={a.produit_id}>
                   <Vignette produit={a} taille={44} />
-                  <div><strong>{a.nom}</strong><Raison texte={a.raison} />{!commune && a.regle_quantite ? <span>{a.regle_quantite}</span> : null}</div>
+                  <div><strong>{a.nom}</strong><Raison texte={raisonDe(a)} />{!commune && a.regle_quantite ? <span>{a.regle_quantite}</span> : null}</div>
                   <em>{quantite(a.quantite, uniteDe(a))}</em>
                 </li>
               ))}

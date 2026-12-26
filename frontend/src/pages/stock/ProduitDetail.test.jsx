@@ -100,6 +100,14 @@ describe('ZSTK3 — onglet « Prévisionnel »', () => {
     expect(screen.getByText('+50')).toBeInTheDocument()
   })
 
+  it('N5 : un disponible négatif s’écrit 0 et « il en manque N »', async () => {
+    stockApi.produitPrevisionnel.mockResolvedValue({ data: { disponible: -20, sorties_attendues: 0, solde_projete: 4, timeline: [] } })
+    render(<ProduitDetail produit={produit} onClose={() => {}} />, { wrapper })
+    await userEvent.click(screen.getByRole('tab', { name: 'Prévisionnel' }))
+    expect(await screen.findByText('il en manque 20')).toBeInTheDocument()
+    expect(screen.queryByText('-20')).toBeNull()
+  })
+
   it('en cas d\'échec serveur : message indisponible honnête', async () => {
     stockApi.produitPrevisionnel.mockRejectedValue(new Error('boom'))
     render(<ProduitDetail produit={produit} onClose={() => {}} />, { wrapper })
