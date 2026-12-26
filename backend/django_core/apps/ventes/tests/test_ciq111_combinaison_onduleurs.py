@@ -653,6 +653,60 @@ class MaterielDcTests(TestCase):
         # Un seul des onduleurs posés sans protections déclarées : retour à 1 000 V.
         self.assertEqual(limites(integre, nu)['sectionneur'], 1000.0)
 
+    def _refus_de_l_etude(self, nb_modules, coupes, specs):
+        """Les bloquants de tension de l'étude sur une découpe à PLUSIEURS modèles,
+        entrées numérotées comme ``chaines_schema_ci.imposer_les_chaines``."""
+        from core.electrique import concevoir
+        from core.electrique.types import EntreeElectrique, GroupePan, OnduleurImpose
+        imposes = tuple(OnduleurImpose(
+            onduleur=specs[c['produit']],
+            entrees=tuple((e['mppt'], e['nb_chaines'], e['longueur']) for e in c['entrees']))
+            for c in coupes)
+        par = max(i.onduleur.n_mppt for i in imposes)
+        onduleur = imposes[0].onduleur
+        if len(imposes) > 1:
+            onduleur = replace(onduleur, n_mppt=par * len(imposes), mppt_par_onduleur=par)
+        resultat = concevoir(EntreeElectrique(
+            module=self._module(), onduleur=onduleur, phases=3, dc_m=30.0, ac_m=15.0,
+            groupes=(GroupePan('Toiture', nb_modules, 0.0, 0.0),), onduleurs_imposes=imposes))
+        return [b for b in resultat.conformite.bloquants if ' V' in b]
+
+    def test_composition_mixte_la_meme_regle_que_l_etude(self):
+        # Un 50 kW et un 100 kW ensemble : la tension intégrée est la plus basse des deux,
+        # et rien (1 000 V) si un seul n'en déclare pas, à la vente comme à l'étude.
+        from apps.ventes.moteur_ci.onduleurs import chaines_des_appareils
+
+        def vivier(integrees_50, integrees_100):
+            return [dict(_cand(pid, 'Huawei %dkW' % kw, kw, prix, replace(
+                _spec_ond(n_mppt, 200, 1000, 1100, 30, kw), prot_dc_integrees_v=v)),
+                tensions_organes_dc=()) for pid, kw, prix, n_mppt, v in (
+                    (1, 50, '45833.33', 4, integrees_50), (2, 100, '75000', 10, integrees_100))]
+
+        for declarees, plus_longue in (((1100.0, None), 19), ((None, 1100.0), 19),
+                                       ((1100.0, 1100.0), 21)):
+            cands = vivier(*declarees)
+            specs = {c['produit']: c['spec'] for c in cands}
+            longueurs, mixtes = [], 0
+            for nb_modules in range(100, 701, 3):
+                with self.subTest(declarees=declarees, nb_modules=nb_modules):
+                    r = self._combiner(nb_modules, cands)
+                    if len(r['combinaison']) < 2:
+                        continue
+                    mixtes += 1
+                    self.assertFalse([a for a in r['alertes'] if a['niveau'] == 'bloquant'])
+                    self.assertEqual(self._refus_de_l_etude(nb_modules, r['chaines'], specs), [])
+                    longueurs += [e['longueur'] for c in r['chaines'] for e in c['entrees']]
+            self.assertTrue(mixtes)
+            self.assertLessEqual(max(longueurs), plus_longue)
+            if plus_longue == 21:
+                self.assertGreater(max(longueurs), 19)
+            # Les appareils VENDUS (le schéma du devis) suivent la même règle.
+            vendus = [dict(c, quantite=1) for c in cands]
+            coupes = [coupe for _c, coupe in chaines_des_appareils(234, self._module(), vendus)]
+            self.assertEqual(self._refus_de_l_etude(234, coupes, specs), [])
+            self.assertLessEqual(
+                max(e['longueur'] for c in coupes for e in c['entrees']), plus_longue)
+
     def test_aucune_taille_vendue_n_est_refusee_par_l_etude(self):
         # Chaque entrée prend 1, puis 3 chaînes (là, le fusible est exigé) ; 1500 V sans fusible
         # assorti ne suffit donc pas.

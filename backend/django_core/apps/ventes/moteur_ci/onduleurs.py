@@ -38,12 +38,14 @@ VENTE HT du catalogue.
 """
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import math
 from decimal import Decimal, InvalidOperation
 
 from core.electrique.onduleurs import bornes_dc_ac as _bornes_par_defaut
 from core.electrique.onduleurs import capacite_dc_appareil_kwc
+from core.electrique.tensions_dc import tension_integree_commune
 from core.electrique.types import TEMP_FROID_DEFAUT_C
 
 from .chaines_ci import (
@@ -354,6 +356,21 @@ def _rendre_cablable(parts, appareils, retenus, module):
     return parts
 
 
+def _protections_communes(combinaison, retenus):
+    """``retenus`` où les appareils de ``combinaison`` portent la MÊME tension de
+    protections DC intégrées, celle que l'étude retiendra pour eux tous
+    (:func:`tension_integree_commune`) : une composition mixte ne vend pas une
+    chaîne que l'étude refuse."""
+    commune = tension_integree_commune(retenus[i]['spec'] for i in combinaison)
+    retenus = list(retenus)
+    for i in combinaison:
+        spec = retenus[i]['spec']
+        if getattr(spec, 'prot_dc_integrees_v', None) not in (None, commune):
+            retenus[i] = dict(retenus[i], spec=dataclasses.replace(
+                spec, prot_dc_integrees_v=commune))
+    return retenus
+
+
 def _essayer_chaines(kwc, module, combinaison, retenus):
     """Conception des chaînes d'une combinaison : ``(sorties, alertes,
     coupe_ko)``. ``sorties`` None => fiche insuffisante (alerte « à vérifier »).
@@ -366,6 +383,7 @@ def _essayer_chaines(kwc, module, combinaison, retenus):
             'chaînes à vérifier : fiche module ou onduleur insuffisante pour '
             'concevoir les chaînes'))
         return None, alertes, False
+    retenus = _protections_communes(combinaison, retenus)
     try:
         pmax = float(module.pmax_wc)
         nb_total = int(math.ceil(kwc * 1000.0 / pmax)) if pmax > 0 else 0
