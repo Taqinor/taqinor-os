@@ -86,8 +86,10 @@ const MOTS_DU_CLIENT = {
 }
 const garantieMateriel = (cle, libelle, p, garanties) => {
   const servie = garanties?.[cle] || null
-  return { cle: `garantie-${cle}`, libelle, compte: p.obligatoire !== false, coche: !!p.present, droite: servie ?? A_RENSEIGNER,
-    sous: servie || !garanties ? null : garanties.sans_vente ? 'aucun devis lié au chantier' : 'à saisir : Stock, fiche du produit' }
+  return { cle: `garantie-${cle}`, libelle, compte: p.obligatoire !== false, coche: !!p.present,
+    // Où saisir la durée se dit à sa place, à droite : dessous, « cochée le … » se lit en entier.
+    droite: servie ?? (!garanties || garanties.sans_vente ? A_RENSEIGNER : 'à saisir dans Stock'),
+    sous: !servie && garanties?.sans_vente ? 'aucun devis lié' : null }
 }
 const horsCompte = (p) => p.reference === 'Non concerné'
 // Une pièce hors du compte le dit SUR sa ligne : l'en-tête ne porte qu'un compte, celui des pièces attendues.
@@ -338,7 +340,7 @@ export default function ReceptionChantier() {
   const bilan = bilanRecette(points, fiche)
   // Le premier temps suit les constats affichés : un constat à renseigner n'est jamais couvert par « Fait ». Les essais
   // conformes suffisent en revanche à passer au temps suivant.
-  const constats = points.length && inst.type_installation !== 'agricole' ? bilanConstats([...constatsClient(fiche), constatNettoye(reception)], reception.pv_signe) : null
+  const constats = points.length && inst.type_installation !== 'agricole' ? bilanConstats([...constatsClient(fiche, inst.entete?.resume_materiel), constatNettoye(reception)], reception.pv_signe) : null
   const verifie = bilan.fait && (constats?.complet ?? true)
   const compteVerifie = constats && [constats.court, bilan.fait && constats.aRenseigner ? `${constats.aRenseigner} à renseigner` : null].filter(Boolean).join(' · ')
   const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
@@ -476,7 +478,7 @@ export default function ReceptionChantier() {
   ].filter(Boolean)
   const etapes = [
     ['verifier', 'Vérifier ensemble', compteVerifie ?? bilan.compte ?? resultat ?? 'aucun essai', verifie],
-    ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : aLeverEnTout ? pluriel(aLeverEnTout, 'ouverte') : (reserves.length ? 'toutes levées' : (versRemise ? 'aucune' : 'aucune notée')), !reservesInconnues && aLeverEnTout === 0 && (reserves.length > 0 || versRemise)],
+    ['reserves', 'Réserves', reservesInconnues ? 'non disponibles' : aLeverEnTout ? pluriel(aLeverEnTout, aLeverEnTout === notees ? 'notée' : 'ouverte') : (reserves.length ? 'toutes levées' : (versRemise ? 'aucune' : 'aucune notée')), !reservesInconnues && aLeverEnTout === 0 && (reserves.length > 0 || versRemise)],
     ['documents', 'Documents remis', pieces.length ? `${remises} sur ${totalLignes}${absentes ? ` · ${absentes} manque${absentes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
     ['signature', 'Signature', annule ? 'Chantier annulé' : receptionneSansPv ? 'Réceptionné sans PV' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
   ]
@@ -559,7 +561,7 @@ export default function ReceptionChantier() {
             colonne (plus d'enveloppe) : la colonne ne défile plus, seules la grille
             des essais et la liste des réserves défilent si elles débordent. */}
         <Verifications id={id} courant={marque('verifier')} lecture={{ fiche, points }} bilan={bilan} resultat={resultat}
-          dateEssai={dateEssai} reception={d.reception} agricole={inst.type_installation === 'agricole'} />
+          dateEssai={dateEssai} reception={d.reception} agricole={inst.type_installation === 'agricole'} materiel={inst.entete?.resume_materiel} />
         <section id="reception-reserves" className="ch-carte ch-reception__reserves" data-courant={marque('reserves')} aria-label="Réserves">
           {reservesInconnues ? (
             /* Rejeu G2 — réserves refusées par le serveur (profil ou portée) : ni liste, ni compte,
