@@ -88,10 +88,10 @@ export function countFromListResponse(data) {
   return Array.isArray(arr) ? arr.length : 0
 }
 
-// ── VX36 — Étapes de prise en main PARTAGÉES (hook) + rejet par société ────────
+// ── VX36 — Étapes de prise en main PARTAGÉES (hook) ─────────────────────────
 // Le hook `useOnboardingSteps()` centralise la dérivation des 3 étapes (profil
-// entreprise / premier produit / premier coéquipier) pour que la bannière du
-// Dashboard ET l'onglet « Prise en main » parlent d'une seule source. Aucun
+// entreprise / premier produit / premier coéquipier) pour que la barre
+// latérale ET l'onglet « Prise en main » parlent d'une seule source. Aucun
 // nouvel endpoint serveur : mêmes lectures que la section historique.
 
 // Construit les 3 étapes à partir des comptes/profil déjà connus. PURE (testable
@@ -124,26 +124,6 @@ export function buildOnboardingSteps({ profile, produitCount, userCount }) {
       cta: "Gérer l'équipe",
     },
   ]
-}
-
-// Clé de rejet PAR SOCIÉTÉ : masquer la bannière ne doit pas fuiter entre
-// sociétés (multi-tenant). Repli sur une clé générique si l'id est absent.
-function dismissKey(companyId) {
-  return `taqinor.onboarding.banner.dismissed.${companyId ?? 'default'}`
-}
-
-export function isOnboardingDismissed(companyId) {
-  try {
-    return window.localStorage.getItem(dismissKey(companyId)) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function dismissOnboarding(companyId) {
-  try {
-    window.localStorage.setItem(dismissKey(companyId), '1')
-  } catch { console.warn('onboardingHelpers (dismissOnboarding) : stockage indisponible : sans effet') }
 }
 
 // Les deux lectures de comptes (produits, utilisateurs) de l'onboarding — UN

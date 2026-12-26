@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { render, screen } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import { exempleContrat } from '../test/fixtures/contractSamples'
 import {
@@ -16,6 +16,7 @@ import {
   ticketsSlaEnRetard,
   lecturesAccueil,
 } from './Dashboard.jsx'
+import api from '../api/axios'
 
 // TCH125 — la carte lit `taches/aujourdhui/` : client mocké, jamais le réseau ; le reste de l'écran est neutralisé.
 const tachesApiMock = vi.hoisted(() => ({ lireAujourdhui: vi.fn() }))
@@ -29,7 +30,6 @@ vi.mock('../api/reportingApi', () => ({ default: { getDashboard: vi.fn(() => Pro
 vi.mock('../components/ActivityFeedWidget', () => ({ default: () => null }))
 vi.mock('../components/MesEquipesCard', () => ({ default: () => null }))
 vi.mock('../components/ApprobationsAttentionCard', () => ({ default: () => null }))
-vi.mock('../components/PremiersPasWidget', () => ({ default: () => null }))
 vi.mock('../components/DemoResumeWidget', () => ({ default: () => null }))
 vi.mock('../features/uxviews/RecentEntitiesWidget', () => ({ default: () => null }))
 vi.mock('../features/uxviews/FavorisWidget', () => ({ default: () => null }))
@@ -184,7 +184,12 @@ describe('Dashboard — TCH125 : carte des tâches avec taches_voir seulement', 
     })
     return render(
       <Provider store={store}>
-        <MemoryRouter initialEntries={['/dashboard']}><Dashboard /></MemoryRouter>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <Routes>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/onboarding/demarrage" element={<p>Assistant de démarrage</p>} />
+          </Routes>
+        </MemoryRouter>
       </Provider>,
     )
   }
@@ -215,5 +220,18 @@ describe('Dashboard — TCH125 : carte des tâches avec taches_voir seulement', 
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.queryByRole('region', { name: /Tâches, aujourd'hui/ })).toBeNull()
     expect(tachesApiMock.lireAujourdhui).not.toHaveBeenCalled()
+  })
+
+  it('PEM49 — aucun widget « Premiers pas », aucun bandeau ; l’assistant de démarrage reste ouvert par le serveur seul', async () => {
+    api.get.mockClear()
+    api.get.mockImplementation((url) => Promise.resolve({
+      data: url === '/onboarding/progress/' ? { assistant_demarrage_auto: true } : [],
+    }))
+    monter([])
+    expect(await screen.findByText('Assistant de démarrage')).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith('/onboarding/progress/')
+    expect(screen.queryByTestId('premiers-pas-widget')).toBeNull()
+    expect(screen.queryByTestId('onboarding-banner')).toBeNull()
+    api.get.mockImplementation(() => Promise.resolve({ data: [] }))
   })
 })

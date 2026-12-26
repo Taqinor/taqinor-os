@@ -665,7 +665,7 @@ const router = createBrowserRouter([
   { path: '/app-non-activee', loader: authLoader, element: <WithLayout><AppNotInstalled /></WithLayout> },
   { path: '/dashboard', loader: authLoader, element: <WithLayout><Dashboard /></WithLayout> },
   // NTDMO26 — assistant first-run « Configurez votre société en 5 minutes »
-  // (société RÉELLE, jamais démo). Auto-déclenché depuis PremiersPasWidget.jsx
+  // (société RÉELLE, jamais démo). Auto-déclenché depuis Dashboard.jsx
   // (lien programmatique, jamais un item de menu statique).
   { path: '/onboarding/demarrage', loader: authLoader, element: <WithLayout><DemarrageWizard /></WithLayout> },
   // VX247(d) — glossaire métier (les HelpTip VX47 y pointent au lieu de dupliquer).

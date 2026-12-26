@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { voice, VOICE_MOMENTS } from './voice'
 
-/* VX156 — contrat de la voix : les 6 moments à forte charge portent chacun une
+/* VX156 — contrat de la voix : les 5 moments à forte charge portent chacun une
    chaîne NON VIDE (pas de moment muet ni de placeholder oublié). */
 describe('VX156 — voix Taqinor', () => {
-  it('expose exactement les 6 moments', () => {
-    expect(VOICE_MOMENTS).toHaveLength(6)
+  it('expose exactement les 5 moments', () => {
+    expect(VOICE_MOMENTS).toHaveLength(5)
   })
 
   it('chaque moment porte une (des) chaîne(s) non vide(s)', () => {
