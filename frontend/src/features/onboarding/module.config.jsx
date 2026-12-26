@@ -12,7 +12,7 @@ const FicheEmployePage = lazy(() => import('./priseEnMain/FicheEmployePage'))
 const BienvenuePage = lazy(() => import('./priseEnMain/BienvenuePage'))
 const PageGestes = lazy(() => import('./priseEnMain/PanneauAide').then((m) => ({ default: m.PageGestes })))
 
-// Miroir de la garde serveur (PEM6) : gérer les comptes ; un compte sans rôle fin retombe sur son palier.
+// Même règle d'accès que la garde serveur (PEM6) : gérer les comptes ; un compte sans rôle fin retombe sur son palier.
 const GARDE = { roles: ['responsable', 'admin'], perm: 'users_gerer', permRepliPalier: true }
 
 const config = {
