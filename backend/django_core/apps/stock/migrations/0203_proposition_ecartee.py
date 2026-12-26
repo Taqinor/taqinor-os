@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("authentication", "0036_apfs66_appartenance_role"),
-        ("stock", "0201_lignegeste_promis_avant"),
+        ("stock", "0202_lignegeste_promis_avant"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("achats", "0011_bcf_lock_version"),
         ("authentication", "0036_apfs66_appartenance_role"),
-        ("stock", "0199_abimereception_detailreception_resteabandonne"),
+        ("stock", "0200_abimereception_detailreception_resteabandonne"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

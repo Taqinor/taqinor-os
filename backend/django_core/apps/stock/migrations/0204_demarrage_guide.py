@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("authentication", "0036_apfs66_appartenance_role"),
         ("dataimport", "0005_externalref_unique_content_type"),
-        ("stock", "0202_proposition_ecartee"),
+        ("stock", "0203_proposition_ecartee"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
