@@ -43,8 +43,8 @@ export default function Demarrage() {
   const { donnees: auj } = useLecture(lectures.aujourdhui)
   const { donnees: lieux } = useLecture(lectures.lieux)
   const { donnees: compteurs } = useLecture(lectures.compteurs)
-  const { incertain, brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire } = useImport()
-  const liste = etapes({ brouillon, bilan, comptage: auj?.comptage_initial, lieux, compteurs })
+  const { incertain, relus, brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire } = useImport()
+  const liste = etapes({ brouillon, incertain, relus, bilan, comptage: auj?.comptage_initial, lieux, compteurs })
 
   return (
     <div className="dm">

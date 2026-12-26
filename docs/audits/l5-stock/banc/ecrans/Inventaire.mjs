@@ -1,5 +1,9 @@
 // Planche Inventaire : données de la table de vérité, dans la forme de lieux_stock, comptage_par_lieu et journal_stock.
+import { readFileSync } from 'node:fs'
 import { page, produit } from '../base.mjs'
+
+// La réponse de `aujourdhui/` : l'échantillon du serveur (droits compris).
+export const AUJOURDHUI = JSON.parse(readFileSync(new URL('../../../../../backend/django_core/apps/stock/contract_samples/aujourdhui_stock.json', import.meta.url))).exemple
 
 // Heure UTC : le Maroc est à UTC+0 à cette date, la planche affiche donc ces heures telles quelles.
 export const jour = (d, h) => `2026-12-${String(d).padStart(2, '0')}T${h}:00+00:00`
@@ -53,6 +57,7 @@ export default {
   maintenant: jour(28, '08:40'),
   reponse(p, q) {
     if (p === '/stock/produits/') return page(CATALOGUE)
+    if (p === '/stock/aujourdhui/') return AUJOURDHUI
     if (p === '/stock/lieux/') return { lieux: LIEUX_PLANCHE }
     if (p === '/installations/sessions-comptage/6/') return feuille()
     if (p === '/stock/journal/') return page(JOURNAL[q.get('produit')] || [])

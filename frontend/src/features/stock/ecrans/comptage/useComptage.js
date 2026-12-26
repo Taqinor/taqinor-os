@@ -27,13 +27,18 @@ export default function useComptage(id) {
   // Le droit d'appliquer est servi (`aujourdhui/.droits`) ; tant qu'il ne l'est pas, `undefined`.
   const droitDAppliquer = useLecture(id ? lectures.aujourdhui : null).donnees?.droits?.appliquer_un_ecart
   const [refus, setRefus] = useState(null)
+  // Ce que le serveur n'a pas enregistré, ligne par ligne : il se lit à côté de sa ligne.
+  const [refusLignes, setRefusLignes] = useState({})
+  // Le refus d'un geste sur toute la feuille (appliquer, terminer), dit près de ses boutons.
+  const [refusGeste, setRefusGeste] = useState(null)
   const [conflit, setConflit] = useState(null)
   const [posees, setPosees] = useState({})
   // Une feuille relue fait foi : ce qui était posé par-dessus l'ancienne s'efface.
   const [lue, setLue] = useState(donnees)
   if (lue !== donnees) { setLue(donnees); setPosees({}) }
   const [pour, setPour] = useState(id)
-  if (pour !== id) { setPour(id); setRefus(null); setConflit(null); setPosees({}) }
+  if (pour !== id) { setPour(id); setRefus(null); setRefusLignes({}); setRefusGeste(null); setConflit(null); setPosees({}) }
+  const oublierRefus = (ligneId) => setRefusLignes((r) => (r[ligneId] ? Object.fromEntries(Object.entries(r).filter(([k]) => k !== String(ligneId))) : r))
 
   /* La clé d'un geste, stable par case (le nombre d'une ligne, sa raison, l'application) : un second appui ou une
      reprise après panne garde la même ; neuve quand le contenu change, ou après une réussite. */
@@ -85,6 +90,7 @@ export default function useComptage(id) {
 
   const ecrireLigne = async (ligne, corps, reprise) => {
     setRefus(null)
+    oublierRefus(ligne.id)
     try {
       const rendu = await unGeste(`${ligne.id}:${Object.keys(corps)[0]}`, { titre: `Comptage : ${ligne.designation}`, methode: 'patch', url: adresses.ligneComptage(ligne.id), corps }, reprise)
       // Gardé sur le téléphone : ce compte-là n'a pas encore de date au serveur, on ne la compare plus.
@@ -96,7 +102,12 @@ export default function useComptage(id) {
     } catch (e) {
       const data = e?.response?.data
       if (e?.response?.status === 409 && data?.quantite_en_base !== undefined) await montrerConflit(ligne, data)
-      else setRefus(frenchError(e, "Le nombre n'a pas été enregistré."))
+      else {
+        const sur = corps.compte ? 'nombre' : 'raison'
+        const texte = frenchError(e, sur === 'nombre' ? "Le nombre n'a pas été enregistré." : "La raison n'a pas été enregistrée.")
+        setRefus(texte)
+        setRefusLignes((r) => ({ ...r, [ligne.id]: { texte, sur, saisi: corps.quantite_comptee, designation: ligne.designation } }))
+      }
       return null
     }
   }
@@ -128,22 +139,30 @@ export default function useComptage(id) {
   }
   const choisirRaison = (ligne, raison) => ecrireLigne(ligne, { raison })
 
-  /* Jamais gardé : appliquer change le stock, sans réponse rien n'est fait et les raisons restent à l'écran. */
-  const appliquer = async (ids) => {
+  /* Appliquer et terminer changent le stock : jamais gardés. Sans réponse, le serveur a pu le faire : la feuille
+     est relue et c'est elle qui dit ce qui reste. */
+  const surLaFeuille = async (place, args, nonFait) => {
     setRefus(null)
+    setRefusGeste(null)
     try {
-      await unGeste(`appliquer:${id}`, { titre: `Appliquer les écarts : ${session.reference}`, url: adresses.appliquer(id), corps: { lignes: ids }, gardable: false })
+      await unGeste(place, { ...args, gardable: false })
       setPosees({})
       relire()
       return true
     } catch (e) {
-      setRefus(frenchError(e, "Rien n'a changé dans le stock."))
+      const sansReponse = !e?.response || e.response.status >= 500
+      setRefusGeste(sansReponse ? "La réponse n'est pas arrivée. La feuille est relue : ce qu'elle montre fait foi." : frenchError(e, nonFait))
+      relire()
       return false
     }
   }
+  const appliquer = (ids) => surLaFeuille(`appliquer:${id}`,
+    { titre: `Appliquer les écarts : ${session.reference}`, url: adresses.appliquer(id), corps: { lignes: ids } }, "Rien n'a changé dans le stock.")
+  const terminer = () => surLaFeuille(`terminer:${id}`,
+    { titre: `Terminer le comptage : ${session.reference}`, url: `${adresses.comptages}${id}/terminer/`, corps: {} }, "Le comptage n'est pas terminé.")
 
   return {
     session, lignes, article, erreur, chargement: chargement && !session, lueA, relire,
-    refus, conflit: aTrancher, saisir, prendre, garderLAutre, choisirRaison, appliquer, droitDAppliquer,
+    refus, refusLignes, refusGeste, oublierRefus, conflit: aTrancher, saisir, prendre, garderLAutre, choisirRaison, appliquer, terminer, droitDAppliquer,
   }
 }

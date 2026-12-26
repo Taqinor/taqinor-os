@@ -43,6 +43,17 @@ async function apercu(fichier, tableur) {
   return { ...data, conflits }
 }
 
+/* Après une réponse coupée : un aperçu (qui n'écrit rien) dit lesquels des articles envoyés sont au catalogue. */
+async function dejaAuCatalogue(brouillon, envoyees) {
+  let nombre = 0
+  for (let debut = 0; ;) {
+    const { data } = await importApi.dryRun(fichierCorrige(brouillon, envoyees.slice(debut), 'relu'), 'products', { mode: 'creer' })
+    nombre += (data.conflits || []).filter((c) => /^doublon/.test(c.raison)).length
+    if (!data.conflits_tronques || !data.conflits?.length) return nombre
+    debut += data.conflits.at(-1).ligne
+  }
+}
+
 export default function useImport() {
   const compte = useSelector((s) => s.auth?.user?.id ?? s.auth?.user?.username ?? s.auth?.username ?? 'moi')
   const cle = `stock:demarrage:${compte}`
@@ -50,6 +61,8 @@ export default function useImport() {
   const [bilan, setBilan] = useState(null)
   const [erreur, setErreur] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  // Ce qu'une relecture a retrouvé après une réponse coupée ; `null` : on ne sait pas.
+  const [relus, setRelus] = useState(null)
   // Un envoi resté sans réponse : gardé à part, il survit au brouillon et au nouveau choix du fichier.
   const cleSans = `${cle}:sans-reponse`
   const [incertain, setIncertain] = useState(() => Boolean(relu(cleSans)))
@@ -66,7 +79,7 @@ export default function useImport() {
 
   const choisir = async (fichier) => {
     if (!fichier) return
-    setOccupe(true); setErreur(null); setBilan(null)
+    setOccupe(true); setErreur(null); setBilan(null); setRelus(null)
     try {
       const tableur = await lireTableur(fichier)
       const data = await apercu(fichier, tableur)
@@ -96,7 +109,7 @@ export default function useImport() {
   const ecarter = (n) => garder({ ...brouillon, ecartees: [...brouillon.ecartees, n] })
 
   const ecrire = async () => {
-    setOccupe(true); setErreur(null)
+    setOccupe(true); setErreur(null); setRelus(null)
     // Posé avant l'envoi : une page fermée en route compte aussi comme « sans réponse ».
     const marquer = (oui) => garderIci(cleSans, oui ? 1 : null)
     marquer(true)
@@ -123,12 +136,17 @@ export default function useImport() {
       const sansReponse = !e?.response || e.response.status >= 500
       if (sansReponse) setIncertain(true)
       else marquer(incertain)
-      setErreur(sansReponse
-        ? "La réponse n'est pas arrivée : l'écriture a peut-être eu lieu. Vous pouvez relancer : un article déjà au catalogue n'est pas recréé."
-        : frenchError(e, "Rien n'a été écrit."))
+      if (sansReponse) {
+        const nombre = await dejaAuCatalogue(brouillon, pretes).catch(() => null)
+        // Zéro retrouvé ne prouve rien : l'écriture peut encore être en route.
+        if (nombre) setRelus({ nombre, sur: pretes.length })
+        setErreur(`La réponse n'est pas arrivée. ${nombre
+          ? `Relu au catalogue : ${nombre} sur ${pretes.length} ${pretes.length > 1 ? 'articles envoyés y sont' : 'article envoyé y est'}.`
+          : "On ne sait pas ce qui est écrit."} Vous pouvez relancer : un article déjà au catalogue n'est pas recréé.`)
+      } else setErreur(frenchError(e, "Rien n'a été écrit."))
     }
     setOccupe(false)
   }
 
-  return { incertain, brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire }
+  return { incertain, relus, brouillon, lignes, pretes, bloquees, bilan, erreur, occupe, choisir, corriger, ecarter, ecrire }
 }
