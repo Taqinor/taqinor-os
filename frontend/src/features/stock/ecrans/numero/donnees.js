@@ -108,8 +108,11 @@ async function releveDuChantier(releves, bilan) {
   return Promise.all([...parArticle].map(async ([id, appareils]) => {
     const pose = bilan?.pose_dite ? bilan.lignes?.find((l) => l.produit_id === id)?.pose : null
     const comptes = appareils.filter(enPlace)
+    // Rien de posé, ou un remplaçant déjà relevé à côté de l'appareil retiré : le total attendu n'est pas sûr, on ne le dit pas.
+    const retires = appareils.length - comptes.length
+    const sur = pose > 0 && pose >= comptes.length && !(comptes.length && retires && pose > comptes.length && pose <= appareils.length)
     const produit = await ou(lectures.produit(id))
-    return { produit: produit ?? { id, nom: appareils[0].produit_nom }, series: comptes.map((e) => e.numero_serie), releves: comptes.length, sur: pose >= comptes.length ? pose : null }
+    return { produit: produit ?? { id, nom: appareils[0].produit_nom }, series: comptes.map((e) => e.numero_serie), releves: comptes.length, sur: sur ? pose : null }
   }))
 }
 

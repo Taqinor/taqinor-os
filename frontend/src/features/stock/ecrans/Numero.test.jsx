@@ -219,6 +219,23 @@ describe('Numero — droits et relevés du chantier', () => {
     expect(screen.queryByRole('button', { name: 'Signaler un problème' })).toBeNull()
   })
 
+  it.each([
+    ['rien de posé au bilan : jamais « 0 sur 0 »', 0, [{ mis_au_rebut: true }], '0 relevé'],
+    ['un remplaçant relevé : jamais « 1 à relever »', 2, [{ statut: 'remplace' }, { id: 10, numero_serie: 'REMPLACANT-1' }], '1 relevé'],
+  ])('%s', async (_, pose, appareils, dit) => {
+    const article = BILAN.lignes.find((l) => l.pose > 0)
+    parc = appareils.map((a) => ({ ...APPAREIL, produit: article.produit_id, ...a }))
+    registre = [{ ...ligne(SERIE, 'sorti', CHANTIER), produit: article.produit_id }]
+    api.get.mockImplementation(async (url, options) => {
+      if (url === `/stock/produits/${article.produit_id}/`) return { data: { ...PRODUIT, id: article.produit_id } }
+      const r = await servir(url, options)
+      return r?.data?.pose_dite ? { data: { ...r.data, lignes: r.data.lignes.map((l) => (l.produit_id === article.produit_id ? { ...l, pose } : l)) } } : r
+    })
+    monter(Numero, SERIE)
+    expect((await screen.findAllByText(dit)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/ sur (0|2)$/)).toBeNull()
+    expect(screen.queryByText(/à relever/)).toBeNull()
+  })
   it.each([['remplacé', { statut: 'remplace' }], ['au rebut', { mis_au_rebut: true }]])('un appareil %s garde la ligne de son article, sans compter', async (_, etat) => {
     const article = BILAN.lignes.find((l) => l.pose > 0)
     parc = [{ ...APPAREIL, produit: article.produit_id, ...etat }]
