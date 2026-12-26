@@ -43,6 +43,7 @@ from .views.a_charger import AChargerView, PreparerChargementView
 from .views.panneau_par_defaut import (  # D-ACAL-169
     DefinirPanneauParDefautView, PanneauParDefautView, RetirerPanneauParDefautView,
 )
+from .views.abimes_reception import AbimeReceptionViewSet
 
 router = DefaultRouter()
 router.register(r'produits', ProduitViewSet)
@@ -199,5 +200,7 @@ urlpatterns = [
          name='stock-produit-retirer-panneau-par-defaut'),
     path('gestes/a-charger/', AChargerView.as_view(), name='stock-a-charger'),
     path('gestes/preparer/', PreparerChargementView.as_view(), name='stock-preparer-chargement'),
+    path('abimes-reception/', AbimeReceptionViewSet.as_view({'get': 'list'})),
+    path('abimes-reception/<int:pk>/regler/', AbimeReceptionViewSet.as_view({'post': 'regler'})),
     path('', include(router.urls)),
 ]

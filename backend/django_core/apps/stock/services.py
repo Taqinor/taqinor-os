@@ -1713,7 +1713,7 @@ def confirm_reception_fournisseur(reception, user):
                     quantite=qte,
                     reference_reception=reception.reference,
                     user=user)
-        if applique_total <= 0:
+        if applique_total <= 0 and not any(lg.abimes.all() for lg in lignes):
             # ASTK59 — toutes les lignes tombent à 0 (reste dû déjà reçu) :
             # confirmer créerait une réception « confirmée » qui n'a rien
             # fait entrer — puis facturable. Refus (transaction annulée).
@@ -2600,7 +2600,7 @@ def _bcf_ouverts_chantier(installation):
         company=installation.company, chantier_origine=installation,
         statut__in=[BonCommandeFournisseur.Statut.BROUILLON,
                     BonCommandeFournisseur.Statut.ENVOYE],
-    ).prefetch_related('lignes'))
+    ).prefetch_related('lignes__restes_abandonnes'))
 
 
 def _en_commande_chantier(installation, statuts=None):
@@ -2614,8 +2614,8 @@ def _en_commande_chantier(installation, statuts=None):
             continue
         for ligne in bon.lignes.all():
             if ligne.produit_id:
-                out[ligne.produit_id] = out.get(ligne.produit_id, 0) + max(
-                    ligne.quantite - ligne.quantite_recue, 0)
+                out[ligne.produit_id] = out.get(ligne.produit_id, 0) + (
+                    ligne.quantite_restante)
     return out
 
 
@@ -2632,8 +2632,8 @@ def en_commande_chantier_par_statut(installation):
                  else brouillon)
         for ligne in bon.lignes.all():
             if ligne.produit_id:
-                cible[ligne.produit_id] = cible.get(ligne.produit_id, 0) + max(
-                    ligne.quantite - ligne.quantite_recue, 0)
+                cible[ligne.produit_id] = cible.get(ligne.produit_id, 0) + (
+                    ligne.quantite_restante)
     return envoye, brouillon
 
 

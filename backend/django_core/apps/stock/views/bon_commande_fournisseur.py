@@ -20,6 +20,7 @@ from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 from ..models import Fournisseur, BonCommandeFournisseur, ReceptionFournisseur
 from ..serializers import BonCommandeFournisseurSerializer, FactureFournisseurSerializer
+from ..abimes_reception import enregistrer_a_la_reception
 from ..trop_recu import (
     BcfRecevoirAvecNoteCorps, BcfRecuSerializer, lignes_trop_recu, note_reception)
 from ..envoi_fournisseur import (
@@ -42,8 +43,14 @@ COMMANDER_ACTIONS = WRITE_ACTIONS + [
 # package __init__ ré-exporte toutes les vues publiques.
 
 
+_UN_STATUT = '(' + '|'.join(BonCommandeFournisseur.Statut.values) + ')'
+_MOTIF_STATUTS = f'^{_UN_STATUT}(,{_UN_STATUT})*$'
+
+
 @extend_schema_view(list=extend_schema(parameters=[
-    P('fournisseur', INT, False, 'Identifiant du fournisseur (fiche 360)')]))
+    P('fournisseur', INT, False, 'Identifiant du fournisseur (fiche 360)'),
+    P('statut', desc='Un ou plusieurs statuts, séparés par des virgules',
+      pattern=_MOTIF_STATUTS, vide=True)]))
 class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC23 — rejeu sans doublon
     """Bons de commande fournisseur (achats). Distinct du BC CLIENT de ventes.
 
@@ -57,7 +64,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
     queryset = BonCommandeFournisseur.objects.select_related(
         'fournisseur', 'created_by',
     ).prefetch_related(
-        'lignes__produit', 'acomptes', 'annonces_livraison').all()
+        'lignes__produit', 'lignes__restes_abandonnes', 'acomptes', 'annonces_livraison').all()
     serializer_class = BonCommandeFournisseurSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['reference', 'fournisseur__nom', 'note']
@@ -69,10 +76,17 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
     def get_queryset(self):
         # ASTK178 — `?fournisseur=<id>` filtré côté serveur (fiche 360).
         from ..selectors import filtrer_par_fournisseur
-        from ..utils.params import entier_ou_400
-        return filtrer_par_fournisseur(
+        from ..utils.params import choix_ou_400, entier_ou_400, valeur_unique_ou_400
+        qs = filtrer_par_fournisseur(
             super().get_queryset(), entier_ou_400(
                 self.request.query_params.get('fournisseur'), 'fournisseur'))
+        # ASTK291 — `?statut=envoye,recu` : toute valeur inconnue répond 400.
+        brut = valeur_unique_ou_400(self.request, 'statut')
+        if brut:
+            valeurs = BonCommandeFournisseur.Statut.values
+            qs = qs.filter(statut__in=[
+                choix_ou_400(v, 'statut', valeurs) for v in brut.split(',')])
+        return qs
 
     def get_permissions(self):
         # QS1 — le PDF (interne) est une LECTURE : il rend exactement les
@@ -811,8 +825,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         )
         plan, series_en_trop = [], []
         for rec in saisie['receptions']:
-            ligne_id = rec['ligne']
-            ligne = lignes.get(ligne_id)
+            ligne = lignes.get(rec['ligne'])
             # ASTK2 — une ligne (héritée) pointant le produit d'une autre
             # société est traitée comme absente : jamais son stock touché.
             if ligne is not None and ligne.produit_id is not None and (
@@ -820,7 +833,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                 ligne = None
             if ligne is None:  # identifiant inconnu de CE bon : 404, comme un id de chemin
                 return Response(
-                    {'detail': f'Ligne {ligne_id} introuvable sur ce BCF.'},
+                    {'detail': f'Ligne {rec["ligne"]} introuvable sur ce BCF.'},
                     status=status.HTTP_404_NOT_FOUND,
                 )
             qte = rec['quantite']
@@ -847,7 +860,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             if motif_series:
                 return Response({'detail': motif_series}, status=status.HTTP_400_BAD_REQUEST)
             series_en_trop += series[qte:]  # leurs unités n'entrent pas
-            if compte > 0:
+            if compte > 0 or rec.get('abimes'):
                 plan.append((ligne, compte, series[:qte], (rec.get('numero_lot') or '').strip() or None,
                              rec.get('date_peremption')))  # AAPV39
 
@@ -879,6 +892,7 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                         produit=ligne.produit if ligne.produit_id else None,
                         quantite=qte, numeros_serie=series or None,
                         numero_lot=lot, date_peremption=peremption)
+                enregistrer_a_la_reception(reception, saisie)  # ASTK291
                 # ASTK62 — survivant UNIQUE (XPUR16 lignes libres, XPUR23
                 # destination, YPROC* GR/IR + réservation, NTWMS34 qualité,
                 # XSTK6 lots) : la confirmation de réception.

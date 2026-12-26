@@ -11,14 +11,23 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
-from core.champs_stricts import ChaineStricte
+from core.champs_stricts import ChaineStricte, EntierStrict
 
+from .abimes_reception import (
+    AbimeSerializer, LigneAbimeeMixin, PhotoSerializer, abandonner_restes, abimes_de,
+    clore_a_l_annulation, photo, photos_par_objet, poser_abimes_brouillon, presenter,
+)
 from .corps_achats import BcfRecevoirCorps
 from .erreurs_achats import ConflitEtat, EtatIncompatible
 from .models import (
-    ContexteMouvement, MouvementStock, PointAVerifier, Produit, ReceptionFournisseur,
+    ContexteMouvement, DetailReception, MouvementStock, PointAVerifier, Produit,
+    ReceptionFournisseur,
 )
-from .serializers import BonCommandeFournisseurSerializer, ReceptionFournisseurSerializer
+from .utils.params import ID_MAX
+from .serializers import (
+    BonCommandeFournisseurSerializer, LigneReceptionFournisseurSerializer,
+    ReceptionFournisseurSerializer,
+)
 
 GARDER = 'garder'
 RENDRE = 'rendre'
@@ -59,6 +68,7 @@ def enregistrer_confirmation(reception, recu_par, lignes, user):
             company=reception.company, type=PointAVerifier.Type.TROP_RECU,
             message=message[:300], produit=ligne.produit, quantite=en_trop,
             reception=reception, created_by=user)
+    abandonner_restes(reception, user)  # ASTK291 — avoir/remboursement
 
 
 def lignes_trop_recu(reception):
@@ -85,12 +95,70 @@ def lignes_trop_recu(reception):
     return sortie
 
 
+@extend_schema_serializer(component_name='LigneReceptionFournisseur')
+class LigneReceptionAbimeeSerializer(LigneAbimeeMixin, LigneReceptionFournisseurSerializer):
+    class Meta(LigneReceptionFournisseurSerializer.Meta):
+        fields = [*LigneReceptionFournisseurSerializer.Meta.fields, 'abimes']
+
+    def validate(self, attrs):
+        partiel = self.root.partial
+        if partiel and 'quantite' not in attrs:
+            return attrs
+        return super().validate(attrs)
+
+
 @extend_schema_serializer(component_name='ReceptionFournisseur')  # même composant publié
 class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
+    lignes = LigneReceptionAbimeeSerializer(many=True)
     trop_recu = serializers.SerializerMethodField()
+    numero_bon = ChaineStricte(
+        source='detail.numero_bon', required=False, allow_blank=True, max_length=80)
+    abimes = serializers.SerializerMethodField()
+    photos_bon = serializers.SerializerMethodField()
+    modifiee_le = serializers.SerializerMethodField()
 
     class Meta(ReceptionFournisseurSerializer.Meta):
-        fields = [*ReceptionFournisseurSerializer.Meta.fields, 'trop_recu']
+        fields = [*ReceptionFournisseurSerializer.Meta.fields, 'trop_recu',
+                  'numero_bon', 'abimes', 'photos_bon', 'modifiee_le']
+
+    def to_representation(self, reception):
+        sortie = super().to_representation(reception)
+        sortie['numero_bon'] = sortie.get('numero_bon') or ''
+        return sortie
+
+    def create(self, validated_data):
+        numero_bon = validated_data.pop('detail', {}).get('numero_bon')
+        lignes = validated_data['lignes']
+        with transaction.atomic():
+            reception = super().create(validated_data)
+            poser_abimes_brouillon(reception, lignes, numero_bon)
+        return reception
+
+    def update(self, reception, validated_data):
+        numero_bon = validated_data.pop('detail', {}).get('numero_bon')
+        lignes = validated_data.pop('lignes', [])
+        with transaction.atomic():
+            reception = super().update(reception, validated_data)
+            poser_abimes_brouillon(reception, lignes, numero_bon)
+        return reception
+
+    @extend_schema_field(AbimeSerializer(many=True))
+    def get_abimes(self, reception):
+        return presenter(abimes_de(reception), reception.company)
+
+    @extend_schema_field(PhotoSerializer(many=True))
+    def get_photos_bon(self, reception):
+        detail = DetailReception.objects.filter(reception=reception).first()
+        if detail is None:
+            return []
+        pieces = photos_par_objet(reception.company, DetailReception, [detail.pk])
+        return [photo(reception.pk, p) for p in pieces.get(detail.pk, [])]
+
+    @extend_schema_field(serializers.DateTimeField())
+    def get_modifiee_le(self, reception):
+        detail = getattr(reception, 'detail', None)
+        quand = (detail and detail.modifiee_le) or reception.date_mise_a_jour
+        return timezone.localtime(quand).isoformat()
 
     @extend_schema_field(TropRecuLigneSerializer(many=True))
     def get_trop_recu(self, reception):
@@ -99,8 +167,11 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
 
 @extend_schema_serializer(component_name='BcfRecevoirCorps')
 class BcfRecevoirAvecNoteCorps(BcfRecevoirCorps):
-    """Le corps de ``recevoir``, avec la note facultative de la réception."""
+    """Le corps de ``recevoir`` : note et numéro du bon de livraison facultatifs."""
     note = ChaineStricte(required=False, allow_blank=True, allow_null=True, max_length=2000)
+    numero_bon = ChaineStricte(required=False, allow_blank=True, max_length=80)
+    # Le brouillon de cette commande que la réception remplace (et annule).
+    brouillon = EntierStrict(required=False, allow_null=True, min_value=1, max_value=ID_MAX)
 
 
 def note_reception(bon_commande, note, series_en_trop):
@@ -122,9 +193,21 @@ class BcfRecuSerializer(BonCommandeFournisseurSerializer):
     sont posés par la vue."""
     trop_recu = TropRecuLigneSerializer(many=True, read_only=True)
     reception = ReceptionRefSerializer(read_only=True)
+    abimes = serializers.SerializerMethodField()
+    brouillon_annule = serializers.SerializerMethodField()
 
     class Meta(BonCommandeFournisseurSerializer.Meta):
-        fields = [*BonCommandeFournisseurSerializer.Meta.fields, 'trop_recu', 'reception']
+        fields = [*BonCommandeFournisseurSerializer.Meta.fields, 'trop_recu', 'reception',
+                  'abimes', 'brouillon_annule']
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_brouillon_annule(self, bon_commande):
+        return getattr(bon_commande.reception, 'brouillon_annule', False)
+
+    @extend_schema_field(AbimeSerializer(many=True))
+    def get_abimes(self, bon_commande):
+        reception = bon_commande.reception
+        return presenter(abimes_de(reception), reception.company)
 
 
 def trancher(point, decision, user):
@@ -211,3 +294,4 @@ def cloturer_annulation(reception, user):
             point.regle_par = user
             point.note_reglement = 'réception annulée'
             point.save(update_fields=['regle_le', 'regle_par', 'note_reglement', 'updated_at'])
+    clore_a_l_annulation(reception, user)  # ASTK291

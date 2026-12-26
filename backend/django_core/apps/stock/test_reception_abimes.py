@@ -1,0 +1,345 @@
+"""ASTK291 — seul le bon état d'une livraison entre en stock ; l'abîmé est
+noté, attendu ou non selon ce qu'on demande au fournisseur, avec ses photos.
+
+Run :
+    python manage.py test apps.stock.test_reception_abimes -v 2
+"""
+import io
+import itertools
+import json
+from decimal import Decimal
+from pathlib import Path
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.roles.models import Role
+from apps.stock.models import (
+    AbimeReception, BonCommandeFournisseur, FactureFournisseur, Fournisseur,
+    MouvementStock, Produit, ReceptionFournisseur, ResteAbandonne,
+)
+from apps.stock.selectors import bcf_sources_en_commande_map
+from authentication.models import Company
+
+User = get_user_model()
+_seq = itertools.count(1)
+BASE = '/api/django/stock'
+FORME = json.loads(
+    (Path(__file__).parent / 'contract_samples' / 'reception_abimes.json').read_text(
+        encoding='utf-8'))
+PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 32
+
+
+def cles(valeur):
+    """La forme d'une réponse : ses clés, récursivement."""
+    if isinstance(valeur, dict):
+        return {k: cles(v) for k, v in valeur.items()}
+    if isinstance(valeur, list):
+        return [cles(valeur[0])] if valeur and isinstance(valeur[0], dict) else []
+    return None
+
+
+class _Depot:
+    """Le stockage de fichiers, en mémoire."""
+
+    def __init__(self):
+        self.objets = {}
+
+    def upload_fileobj(self, fichier, bucket, cle, ExtraArgs=None):
+        self.objets[cle] = fichier.read()
+
+    def get_object(self, Bucket, Key):
+        return {'Body': io.BytesIO(self.objets[Key])}
+
+    def delete_object(self, Bucket, Key):
+        self.objets.pop(Key, None)
+
+
+class ReceptionAbimesTests(TestCase):
+    def setUp(self):
+        self.depot = _Depot()
+        for cible, valeur in (('get_minio_client', lambda: self.depot),
+                              ('ensure_uploads_bucket', lambda: None)):
+            patch = mock.patch(f'apps.records.storage.{cible}', valeur)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.company, self.user, self.api = self._societe(
+            ['stock_modifier', 'stock_voir', 'achats_commander',
+             'achats_receptionner', 'achats_payer'])
+        self.fournisseur = Fournisseur.objects.create(
+            company=self.company, nom='Atlas Solaire')
+
+    def _societe(self, permissions):
+        n = next(_seq)
+        company = Company.objects.create(slug=f'abimes-co-{n}', nom=f'Abîmés {n}')
+        user, api = self._compte(company, permissions)
+        return company, user, api
+
+    def _compte(self, company, permissions):
+        n = next(_seq)
+        role = Role.objects.create(company=company, nom=f'r-abimes-{n}',
+                                   permissions=permissions)
+        user = User.objects.create_user(
+            username=f'abimes-{n}', password='x', company=company, role=role,
+            role_legacy='responsable')
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return user, api
+
+    def _bcf(self, quantite=72):
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau Jinko 710 Wc', sku=f'AB-{next(_seq)}',
+            prix_vente=Decimal('200'), prix_achat=Decimal('100'), quantite_stock=0)
+        bc = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-AB-{next(_seq)}',
+            fournisseur=self.fournisseur, statut=BonCommandeFournisseur.Statut.ENVOYE)
+        ligne = bc.lignes.create(
+            produit=produit, quantite=quantite, prix_achat_unitaire=Decimal('100'))
+        return bc, ligne, produit
+
+    def _abimes(self, quantite=2, attente='remplacement', **autres):
+        return {'quantite': quantite, 'suite': 'garde', 'attente': attente, **autres}
+
+    def _recevoir(self, bc, ligne, bons, abimes=None, cle=None, **autres):
+        rec = {'ligne': ligne.id, 'quantite': bons}
+        if abimes is not None:
+            rec['abimes'] = abimes
+        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return self.api.post(
+            f'{BASE}/bons-commande-fournisseur/{bc.id}/recevoir/',
+            {'receptions': [rec], **autres}, format='json', **entetes)
+
+    def _brouillon(self, bc, ligne, quantite, **autres):
+        saisie = {'ligne_commande': ligne.id, 'quantite': quantite, **autres}
+        return self.api.post(f'{BASE}/receptions-fournisseur/', {
+            'bon_commande': bc.id, 'lignes': [saisie]}, format='json')
+
+    def _photo(self, reception_id, genre='bon', contenu=PNG, cle=None, **autres):
+        entetes = {'HTTP_IDEMPOTENCY_KEY': cle} if cle else {}
+        return self.api.post(
+            f'{BASE}/receptions-fournisseur/{reception_id}/photos/',
+            {'photo': SimpleUploadedFile('a.png', contenu), 'genre': genre, **autres},
+            format='multipart', **entetes)
+
+    def _lire(self, reception_id):
+        return self.api.get(f'{BASE}/receptions-fournisseur/{reception_id}/').data
+
+    def _en_route(self, produit):
+        sources = bcf_sources_en_commande_map(self.company).get(produit.id, [])
+        return sum(s['quantite_restante'] for s in sources)
+
+    def _stock(self, produit):
+        produit.refresh_from_db()
+        return produit.quantite_stock
+
+    def _regler(self, abime_id, corps, api=None):
+        return (api or self.api).post(
+            f'{BASE}/abimes-reception/{abime_id}/regler/', corps, format='json')
+
+    def test_abime_n_entre_pas(self):
+        bc, ligne, produit = self._bcf()
+        corps = dict(numero_bon='BL-88213', abimes=self._abimes(
+            numeros_serie=['JK710-2612-0031']), cle='k1')
+        reponse = self._recevoir(bc, ligne, 70, **corps)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(self._stock(produit), 70)
+        self.assertEqual(self._en_route(produit), 2)
+        self.assertEqual(reponse.data['statut'], 'envoye')
+        self.assertEqual(reponse.data['trop_recu'], [])
+        self.assertIs(reponse.data['brouillon_annule'], False)
+        rejeu = self._recevoir(bc, ligne, 70, **corps)
+        self.assertEqual(rejeu.status_code, 200, rejeu.content)
+        self.assertEqual(ReceptionFournisseur.objects.filter(bon_commande=bc).count(), 1)
+        self.assertEqual(AbimeReception.objects.filter(company=self.company).count(), 1)
+        self.assertEqual(self._stock(produit), 70)
+
+        reception = reponse.data['reception']['id']
+        photo = self._photo(reception, 'abime', abime=reponse.data['abimes'][0]['id'])
+        self.assertEqual(photo.status_code, 201, photo.content)
+        self.assertEqual(cles(photo.data), cles(FORME['photos']['reponse_201']))
+        self.assertEqual(self._photo(reception).status_code, 201)
+
+        relue = self._lire(reception)
+        neuves = FORME['reception']['cles_neuves']
+        self.assertEqual(cles({k: relue[k] for k in neuves}), cles(neuves))
+        self.assertEqual(relue['numero_bon'], 'BL-88213')
+        self.assertEqual(relue['abimes'][0]['quantite'], 2)
+        self.assertEqual(relue['abimes'][0]['suite'], 'garde')
+
+        # Les photos n'existent pas encore à la réponse de « recevoir ».
+        exemple = FORME['exemple']
+        sortie = {k: reponse.data[k] for k in exemple}
+        sortie['abimes'] = [dict(sortie['abimes'][0], photos=exemple['abimes'][0]['photos'])]
+        self.assertEqual(cles(sortie), cles(exemple))
+
+        liste = self.api.get(f'{BASE}/abimes-reception/?ouvert=true')
+        self.assertEqual(liste.status_code, 200, liste.content)
+        self.assertEqual(cles(liste.data), cles(FORME['reclamations']['reponse_200']))
+        self.assertEqual(liste.data['results'][0]['fournisseur'], 'Atlas Solaire')
+        self.assertNotIn('prix', json.dumps(liste.data))
+
+    def test_avoir_retire_de_l_attendu_et_regler_le_rouvre(self):
+        bc, ligne, produit = self._bcf()
+        reponse = self._recevoir(bc, ligne, 70, abimes=self._abimes(attente='avoir'))
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(reponse.data['statut'], 'recu')
+        self.assertEqual(self._en_route(produit), 0)
+        abime = reponse.data['abimes'][0]['id']
+
+        rouvert = self._regler(abime, {'attente': 'remplacement'})
+        self.assertEqual(rouvert.status_code, 200, rouvert.content)
+        self.assertEqual(self._en_route(produit), 2)
+        bc.refresh_from_db()
+        self.assertEqual(bc.statut, 'envoye')
+
+        clos = self._regler(abime, {'attente': 'remboursement', 'note': 'ok', 'clore': True})
+        self.assertEqual(clos.status_code, 200, clos.content)
+        self.assertFalse(clos.data['ouvert'])
+        self.assertEqual(self._en_route(produit), 0)
+        self.assertEqual(self._regler(abime, {'clore': True}).status_code, 409)
+        ouvertes = self.api.get(f'{BASE}/abimes-reception/?ouvert=true').data
+        self.assertEqual(ouvertes['count'], 0)
+
+    def test_tout_abime_puis_annulation(self):
+        bc, ligne, produit = self._bcf(quantite=3)
+        reponse = self._recevoir(bc, ligne, 0, abimes=self._abimes(3, 'avoir'))
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(MouvementStock.objects.filter(company=self.company).count(), 0)
+        self.assertEqual(reponse.data['statut'], 'recu')
+        url = f'{BASE}/receptions-fournisseur/{reponse.data["reception"]["id"]}'
+        facture = self.api.post(f'{url}/facturer/', {}, format='json')
+        self.assertEqual(facture.status_code, 409, facture.content)
+        self.assertEqual(FactureFournisseur.objects.filter(company=self.company).count(), 0)
+
+        annulee = self.api.post(f'{url}/annuler/', {}, format='json')
+        self.assertEqual(annulee.status_code, 200, annulee.content)
+        self.assertFalse(annulee.data['abimes'][0]['ouvert'])
+        self.assertEqual(ResteAbandonne.objects.filter(company=self.company).count(), 0)
+        bc.refresh_from_db()
+        self.assertEqual(bc.statut, 'envoye')
+        self.assertEqual(self._en_route(produit), 3)
+        self.assertEqual(self._stock(produit), 0)
+
+    def test_brouillon_memes_cles_puis_confirmation(self):
+        bc, ligne, produit = self._bcf(quantite=10)
+        saisie = {'ligne_commande': ligne.id, 'quantite': 0,
+                  'abimes': self._abimes(1)}
+        cree = self.api.post(f'{BASE}/receptions-fournisseur/', {
+            'bon_commande': bc.id, 'numero_bon': 'BL-1', 'lignes': [saisie]}, format='json')
+        self.assertEqual(cree.status_code, 201, cree.content)
+        url = f'{BASE}/receptions-fournisseur/{cree.data["id"]}'
+        self.assertEqual(cree.data['numero_bon'], 'BL-1')
+        abime = cree.data['abimes'][0]['id']
+
+        modifie = self.api.patch(f'{url}/', {'numero_bon': 'BL-2', 'lignes': [
+            {**saisie, 'abimes': self._abimes(4, 'avoir')}]}, format='json')
+        self.assertEqual(modifie.status_code, 200, modifie.content)
+        self.assertEqual(modifie.data['numero_bon'], 'BL-2')
+        self.assertEqual(
+            [(a['id'], a['quantite']) for a in modifie.data['abimes']], [(abime, 4)])
+        self.assertEqual(self._en_route(produit), 10)  # rien tant que brouillon
+
+        autre = self.api.patch(f'{url}/', {'lignes': [{**saisie, 'quantite': 5}]}, format='json')
+        self.assertEqual(autre.status_code, 409, autre.content)
+        self.assertEqual(self._brouillon(bc, ligne, 0).status_code, 400)
+
+        confirme = self.api.post(f'{url}/confirmer/', {}, format='json')
+        self.assertEqual(confirme.status_code, 200, confirme.content)
+        self.assertEqual(self._stock(produit), 0)
+        self.assertEqual(self._en_route(produit), 6)
+
+    def test_recevoir_remplace_le_brouillon_sans_double_entree(self):
+        bc, ligne, produit = self._bcf(quantite=74)
+        brouillon = self._brouillon(bc, ligne, 3, abimes=self._abimes(1)).data
+        self._photo(brouillon['id'])
+        self._photo(brouillon['id'], 'abime', abime=brouillon['abimes'][0]['id'])
+        corps = dict(brouillon=brouillon['id'], abimes=self._abimes(1),
+                     numero_bon='BL-9', cle='b1')
+
+        reponse = self._recevoir(bc, ligne, 71, **corps)
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertIs(reponse.data['brouillon_annule'], True)
+        rejeu = self._recevoir(bc, ligne, 71, **corps)
+        self.assertEqual(rejeu.status_code, 200, rejeu.content)
+        self.assertEqual(rejeu.data['reception'], reponse.data['reception'])
+        confirme = self.api.post(
+            f'{BASE}/receptions-fournisseur/{brouillon["id"]}/confirmer/', {}, format='json')
+        self.assertEqual(confirme.status_code, 409, confirme.content)
+        self.assertEqual(self._stock(produit), 71)
+        self.assertEqual(ReceptionFournisseur.objects.filter(
+            bon_commande=bc, statut='confirme').count(), 1)
+
+        nouvelle = self._lire(reponse.data['reception']['id'])
+        self.assertEqual(len(nouvelle['photos_bon']), 1)
+        self.assertEqual(len(nouvelle['abimes'][0]['photos']), 1)
+        self.assertEqual(self.api.get(nouvelle['photos_bon'][0]['url']).status_code, 200)
+        self.assertEqual(self._lire(brouillon['id'])['photos_bon'], [])
+
+    def test_brouillon_refuse_rien_n_est_recu(self):
+        bc, ligne, produit = self._bcf(quantite=10)
+        autre_bc, autre_ligne, _p = self._bcf(quantite=5)
+        ailleurs = self._brouillon(autre_bc, autre_ligne, 1).data['id']
+        annule = self._brouillon(bc, ligne, 1).data['id']
+        self.api.post(f'{BASE}/receptions-fournisseur/{annule}/annuler/', {}, format='json')
+        for brouillon, attendu in ((ailleurs, 409), (annule, 409), (999999999, 404)):
+            reponse = self._recevoir(bc, ligne, 4, brouillon=brouillon)
+            self.assertEqual(reponse.status_code, attendu, reponse.content)
+        self.assertEqual(self._stock(produit), 0)
+        self.assertEqual(ReceptionFournisseur.objects.filter(
+            bon_commande=bc).exclude(pk=annule).count(), 0)
+
+    def test_numeros_et_corps_refuses(self):
+        bc, ligne, produit = self._bcf()
+        trop = self._recevoir(bc, ligne, 1, abimes=self._abimes(
+            1, numeros_serie=['A', 'B']))
+        self.assertEqual(trop.status_code, 400, trop.content)
+        incomplet = self._recevoir(bc, ligne, 1, abimes={'quantite': 1})
+        self.assertEqual(incomplet.status_code, 400, incomplet.content)
+        rien = self._recevoir(bc, ligne, 0)
+        self.assertEqual(rien.status_code, 400, rien.content)
+        self.assertEqual(ReceptionFournisseur.objects.filter(bon_commande=bc).count(), 0)
+        self.assertEqual(self._stock(produit), 0)
+
+    def test_societe_droits_et_photos(self):
+        bc, ligne, _produit = self._bcf()
+        reponse = self._recevoir(bc, ligne, 70, abimes=self._abimes())
+        reception = reponse.data['reception']['id']
+        abime = reponse.data['abimes'][0]['id']
+
+        for contenu in (b'%PDF-1.4 contenu', b'du texte'):
+            refus = self._photo(reception, 'abime', contenu, abime=abime)
+            self.assertEqual(refus.status_code, 400, refus.content)
+        self.assertEqual(self.depot.objets, {})  # le PDF refusé ne reste pas
+        premiere = self._photo(reception, 'abime', cle='p1', abime=abime)
+        rejouee = self._photo(reception, 'abime', cle='p1', abime=abime)
+        self.assertEqual(premiere.data, rejouee.data)
+        self.assertEqual(len(self.depot.objets), 1)
+        fichier = self.api.get(premiere.data['url'])
+        self.assertEqual(fichier.status_code, 200)
+        self.assertEqual(fichier.content, PNG)
+
+        _co, _user, etranger = self._societe(
+            ['stock_voir', 'achats_receptionner', 'achats_commander'])
+        self.assertEqual(etranger.get(premiere.data['url']).status_code, 404)
+        self.assertEqual(self._regler(abime, {'clore': True}, etranger).status_code, 404)
+        self.assertEqual(etranger.get(f'{BASE}/abimes-reception/').data['count'], 0)
+
+        _lecteur, lecteur = self._compte(self.company, ['stock_voir'])
+        self.assertEqual(self._regler(abime, {'clore': True}, lecteur).status_code, 403)
+        _acheteur, acheteur = self._compte(self.company, ['stock_voir', 'achats_commander'])
+        self.assertEqual(self._regler(abime, {'clore': True}, acheteur).status_code, 200)
+
+    def test_filtre_statut_des_commandes(self):
+        self._bcf()
+        url = f'{BASE}/bons-commande-fournisseur/'
+        for filtre, attendu in (('envoye', 1), ('brouillon,envoye', 1), ('recu', 0)):
+            reponse = self.api.get(f'{url}?statut={filtre}')
+            self.assertEqual(reponse.status_code, 200, reponse.content)
+            donnees = reponse.data
+            lignes = donnees['results'] if isinstance(donnees, dict) else donnees
+            self.assertEqual(len(lignes), attendu, filtre)
+        self.assertEqual(self.api.get(f'{url}?statut=envoye,perdu').status_code, 400)

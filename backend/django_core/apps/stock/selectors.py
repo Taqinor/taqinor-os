@@ -716,7 +716,7 @@ def bcf_sources_en_commande_map(company, *, statut=None, produit_id=None):
         lignes = lignes.filter(produit_id=produit_id)
     out = {}
     for ligne in lignes:
-        restant = max(ligne.quantite - ligne.quantite_recue, 0)
+        restant = ligne.quantite_restante
         if restant <= 0:
             continue
         bc = ligne.bon_commande
