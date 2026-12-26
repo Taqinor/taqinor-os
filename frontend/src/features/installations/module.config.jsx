@@ -2,7 +2,7 @@ import { createElement, lazy } from 'react'
 import { CalendarClock, HardHat, ClipboardList, Wrench, Boxes, BarChart3, MapPin } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 import CoqueChantiers from './coque/CoqueChantiers'
-import { LECTURE_CHANTIERS, LECTURE_MATERIEL, LECTURE_MODULE } from './gardesLecture'
+import { LECTURE_CHANTIERS, LECTURE_KITS, LECTURE_MATERIEL, LECTURE_MODULE } from './gardesLecture'
 
 /* ============================================================================
    ARC54 — Migration des routes legacy Chantiers / Installations / Production
@@ -121,7 +121,7 @@ const config = {
       { to: '/planification/suivi-gps', label: 'Suivi GPS',     icon: navIcon(MapPin), roles: ['responsable','admin'] },
       { to: '/parc',                 label: 'Parc installé',    k: 'nav.parc',       icon: navIcon(Boxes),  roles: ['normal','responsable','admin'] },
       { to: '/atelier',              label: 'Atelier',          k: 'nav.atelier',    icon: navIcon(Wrench), ...LECTURE_MODULE },
-      { to: '/atelier/kits',         label: 'Paramétrage des kits', icon: navIcon(Wrench), roles: ['responsable','admin'] },
+      { to: '/atelier/kits',         label: 'Paramétrage des kits', icon: navIcon(Wrench), ...LECTURE_KITS },
       { to: '/production',           label: 'Production',       k: 'nav.production', icon: navIcon(BarChart3),   roles: ['normal','responsable','admin'] },
       { to: '/outillage',            label: 'Outillage',        k: 'nav.outillage',  icon: navIcon(Wrench),  roles: ['normal','responsable','admin'] },
       // ACHT1311 — l'écran du matin du gérant (entrée « Aujourd'hui » du rail).
@@ -158,7 +158,7 @@ const config = {
     { path: '/ma-journee/fin-de-journee/:id', component: FinDeJourneePage, ...LECTURE_MODULE, plein: true },
     { path: '/parc', component: ParcInstallePage, plein: 'bureau' },
     { path: '/atelier', component: AteliersPage, ...LECTURE_MODULE, plein: 'bureau' },
-    { path: '/atelier/kits', component: ParametrageKits, roles: ['responsable', 'admin'], plein: 'bureau' },
+    { path: '/atelier/kits', component: ParametrageKits, ...LECTURE_KITS, plein: 'bureau' },
     { path: '/production', component: ProductionPage, plein: 'bureau' },
     { path: '/production/parc', component: FleetPage, plein: 'bureau' },
     { path: '/production/analytique', component: OmAnalyticsPage, plein: 'bureau' },

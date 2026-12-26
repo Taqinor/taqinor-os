@@ -1,4 +1,4 @@
-import { REPLI_ROLES } from '../../router/moduleGating'
+import { PALIERS_LEGACY, REPLI_ROLES } from '../../router/moduleGating'
 
 /* Gardes de LECTURE des écrans du module Chantiers — posées UNE fois, reprises par la
    route, l'entrée de menu et le rail (module.config.jsx, router/index.jsx). Chacune
@@ -22,6 +22,11 @@ export const ROLES_PERIMETRE_VENTES = ['Admin Ventes']
 
 /** Interventions, écrans du technicien, demandes d'achat. */
 export const LECTURE_MODULE = { roles: TOUS, perm: 'installation_voir', permRepliPalier: true }
+
+/** Paramétrage des kits : la même lecture du module, réservée au palier responsable/admin. */
+export const LECTURE_KITS = {
+  ...LECTURE_MODULE, roles: PALIERS_LEGACY, permRepliPalier: { dansLePalier: true },
+}
 
 /** Aujourd'hui, Planning. */
 export const LECTURE_CHANTIERS = {
