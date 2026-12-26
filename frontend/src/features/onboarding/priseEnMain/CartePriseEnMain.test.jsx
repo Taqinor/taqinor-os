@@ -157,11 +157,18 @@ describe('CartePriseEnMain', () => {
     expect(lien).toHaveAttribute('href', '/crm/leads/9')
   })
 
+  it.each(['bureau', 'journee'])('A-19 : la carte « %s » dépliée se déclare, repliée non', async (variante) => {
+    monter(contrat.exemple, { variante })
+    expect(await carte()).toHaveAttribute('data-carte-detaillee')
+    await userEvent.click(screen.getByRole('button', { name: /Plus tard/ }))
+    expect(await carte()).not.toHaveAttribute('data-carte-detaillee')
+  })
+
   it('pour un technicien : aucun appel fiche-exemple', async () => {
     const technicien = structuredClone(contrat.exemple)
     technicien.paliers[0].gestes[0].cle = 'ouvrir_ma_journee'
     monter(technicien, { variante: 'journee' })
-    await carte()
+    expect(await carte()).not.toHaveAttribute('data-carte-detaillee')
     expect(lireFicheExemple).not.toHaveBeenCalled()
   })
 })

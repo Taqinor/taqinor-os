@@ -208,8 +208,11 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
       <X size={18} aria-hidden="true" />
     </button>
   )
-  const cadre = (contenu, classes) => (
-    <aside aria-label="Ma prise en main" data-variante={forme} className={`${JETONS} box-border max-w-full ${classes} ${className}`}>{contenu}</aside>
+  // A-19 — dépliée, la carte dit déjà le geste : AidePosee ne pose alors aucune bande.
+  // Pas chez le technicien, dont les repères se règlent sur « Ma journée ».
+  const cadre = (contenu, classes, detaillee = false) => (
+    <aside aria-label="Ma prise en main" data-variante={forme} data-carte-detaillee={detaillee && !estTechnicien(donnees) ? '' : undefined}
+      className={`${JETONS} box-border max-w-full ${classes} ${className}`}>{contenu}</aside>
   )
 
   // Z10 N-09 — l'état de fin : ni barre, ni geste, ni bouton doré.
@@ -274,7 +277,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           {lien && <a href={lien} target="_blank" rel="noreferrer" className={`${BOUTON} min-h-12 flex-1 !border border-solid border-[var(--t)] bg-[var(--f)] text-[15px]`}>Demander à {nomReferent}</a>}
           <button type="button" onClick={plusTard} className={`${BOUTON} ml-auto min-h-12 bg-transparent px-3 text-[15px] !text-[color:var(--info)]`}>Plus tard</button>
         </div>
-      </>, `${CARTE} px-3.5 pb-2 pt-2`,
+      </>, `${CARTE} px-3.5 pb-2 pt-2`, true,
     )
   }
 
@@ -311,7 +314,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           </div>
         )}
         <button type="button" onClick={plusTard} className={`${BOUTON} self-end bg-transparent px-3 text-sm !text-[color:var(--info)]`}>Plus tard</button>
-      </>, 'flex flex-col gap-2',
+      </>, 'flex flex-col gap-2', true,
     )
   }
 
@@ -366,6 +369,6 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
       )}
       {introuvable}
     </>,
-    'flex h-full w-[400px] flex-col rounded-[22px] bg-[var(--s)] px-5 pb-5 pt-4 shadow-[0_18px_48px_rgba(12,19,53,0.14)]',
+    'flex h-full w-[400px] flex-col rounded-[22px] bg-[var(--s)] px-5 pb-5 pt-4 shadow-[0_18px_48px_rgba(12,19,53,0.14)]', true,
   )
 }
