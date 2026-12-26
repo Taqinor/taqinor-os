@@ -420,6 +420,46 @@ class TestOuvrirUneFeuille(TestCase):
         self.assertEqual(self._ouvrir(api=api, emplacement=self.depot.id).status_code, 403)
         self.assertEqual(self._ouvrir(api=api, emplacement=self.van.id).status_code, 201)
 
+    def _role_livre(self, nom):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom=nom, est_systeme=True,
+            defaults={'permissions': list(dict(CANONICAL_SYSTEM_ROLES)[nom])})
+        return User.objects.create_user(
+            username=f'fg324-{next(_seq)}', password='x', company=self.company, role=role)
+
+    def test_magasinier_compte_tout_lieu_sans_appliquer(self):
+        from apps.stock.models import MouvementStock
+        api = auth(self._role_livre('Magasinier'))
+        url = f'{BASE}/sessions-comptage/'
+        for lieu in (self.depot, self.van):
+            r = self._ouvrir(api=api, emplacement=lieu.id)
+            self.assertEqual(r.status_code, 201, r.content)
+        feuille = r.json()
+        ligne = f'{BASE}/comptage-lignes/{feuille["lignes"][0]["id"]}/'
+        r = api.patch(ligne, {'quantite_comptee': 3, 'raison': 'perte'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        r = api.post(f'{url}{feuille["id"]}/ajouter-ligne/', {'produit': self.cable.id}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        prevue = api.post(url, {'emplacement': self.depot.id}, format='json').json()
+        self.assertEqual(api.post(f'{url}{prevue["id"]}/demarrer/').status_code, 200)
+        # Corriger le stock (appliquer, ou clore, qui applique) reste au gérant.
+        for geste, corps in (('appliquer', {'lignes': [feuille['lignes'][0]['id']]}), ('terminer', {})):
+            r = api.post(f'{url}{feuille["id"]}/{geste}/', corps, format='json')
+            self.assertEqual(r.status_code, 403, geste)
+        self.assertEqual(api.delete(f'{url}{feuille["id"]}/').status_code, 403)
+        self.assertFalse(MouvementStock.objects.filter(company=self.company).exists())
+        r = self.api.post(f'{url}{feuille["id"]}/terminer/')
+        self.assertEqual((r.status_code, r.json()['statut']), (200, 'termine'), r.content)
+        self.coffret.refresh_from_db()
+        self.assertEqual(self.coffret.quantite_stock, 9)
+
+    def test_lecteurs_ne_comptent_pas(self):
+        for nom in ('Commercial', 'Utilisateur'):
+            r = self._ouvrir(api=auth(self._role_livre(nom)), emplacement=self.van.id)
+            self.assertEqual(r.status_code, 403, nom)
+
     def test_cent_articles_sans_requete_par_article(self):
         from django.db import connection
         from django.test.utils import CaptureQueriesContext

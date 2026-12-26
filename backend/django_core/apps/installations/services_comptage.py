@@ -13,6 +13,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.stock.droits_magasin import gere_le_magasin
 from apps.stock.lieux import articles_a_compter, camionnettes_des_equipes, verrouiller_lieu
 from apps.ventes.utils.references import create_with_reference
+from authentication.permissions import codes_du_module
 from core.conflit_etat import ConflitEtat
 
 from .models import BinAffectation, ComptageLigne, Equipe, Intervention, SessionComptage
@@ -46,11 +47,30 @@ def camionnettes_du_compte(user):
             | set(actives.values_list('camionnette_id', flat=True)))
 
 
+def peut_saisir_un_comptage(user):
+    """Le magasin, ou un compte qui écrit sur les chantiers (règle
+    d'``IsResponsableOrAdmin`` pour ce module) : un simple lecteur ne compte pas."""
+    if gere_le_magasin(user):
+        return True
+    if not (user and user.is_authenticated and user.is_responsable):
+        return False
+    if user.is_superuser or user.is_admin_role or not user.role_id:
+        return True
+    return user._role_grants_write(codes_du_module('installations') & set(user.role.permissions or []))
+
+
+def lieux_comptables(user):
+    """LA règle « qui compte où » : ``None`` = tous les lieux (le magasin), sinon
+    les ids de SES camionnettes (vide pour un simple lecteur)."""
+    if gere_le_magasin(user):
+        return None
+    return camionnettes_du_compte(user) if peut_saisir_un_comptage(user) else set()
+
+
 def exiger_sa_camionnette(user, emplacement_id):
     """Sans le droit sur le magasin, on ne touche qu'au comptage de SA camionnette."""
-    if gere_le_magasin(user):
-        return
-    if emplacement_id not in camionnettes_du_compte(user):
+    lieux = lieux_comptables(user)
+    if lieux is not None and emplacement_id not in lieux:
         raise PermissionDenied(REFUS_PAS_SA_CAMIONNETTE)
 
 
