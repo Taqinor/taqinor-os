@@ -376,12 +376,14 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
       )
     }
     if (g.propose) {
+      // Maquette : un titre et deux lignes courtes au plus. La personne proposée reste nommée à l'infobulle et au panneau.
+      const { jalon, materiel_manques: manques } = g.propose
+      const suite = [jalon && `${majuscule(nomJalon(jalon).replace(/^(son|sa) /, ''))} du ${abrege(jalon.date)} ${quantieme(jalon.date)} aussi`,
+        materielRemede(g.propose) && (manques > 0 ? `${manques} ${manques > 1 ? 'manquent' : 'manque'}` : majuscule(materielRemede(g.propose)))].filter(Boolean)
       return (
         <div key={`p${g.propose.installation_id}`} title={raisonRemede(g.propose)} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={place(g)}>
           <span className="pl-propose__titre">{`Proposé ici : ${g.propose.client}`}</span>
-          {g.propose.jalon && <span className="pl-propose__qui">{`déplace aussi ${nomJalon(g.propose.jalon)} du ${abrege(g.propose.jalon.date)} ${quantieme(g.propose.jalon.date)}`}</span>}
-          {g.propose.nom_personne && eq.technicien_id == null && <span className="pl-propose__qui">{`avec ${g.propose.nom_personne}`}</span>}
-          {materielRemede(g.propose) && <span className="pl-propose__qui">{g.propose.materiel_manques > 0 ? `${g.propose.materiel_manques} ${g.propose.materiel_manques > 1 ? 'manquent' : 'manque'}` : majuscule(materielRemede(g.propose))}</span>}
+          {suite.map((t) => <span key={t} className="pl-propose__qui">{t}</span>)}
           {onValider && g.propose.modifiable && <button type="button" className="pl-lien" aria-label={`Valider la proposition : ${g.propose.client}`} onClick={() => onValider(g.propose)}>Valider</button>}
         </div>
       )

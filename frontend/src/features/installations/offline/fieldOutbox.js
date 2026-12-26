@@ -102,9 +102,12 @@ export const BINARY_OPS = {
   CHOIX_PHOTOS_CLIENT: 'intervention.photos_client',
   // Verdict du tour 4 — le mot pour demain, sans binaire et pour la même raison.
   MOT_POUR_DEMAIN: 'intervention.mot_demain',
+  // Réserve du chantier notée sans réseau sur la Réception (avec sa photo quand il y en a une) : la synchro de
+  // terrain ne connaît que les réserves d'une intervention.
+  RESERVE_CHANTIER: 'chantier.reserve',
 }
 /** Les types de cette file qui ne sont pas des photos : comptés comme des envois ordinaires. */
-export const SANS_PHOTO = [BINARY_OPS.CHOIX_PHOTOS_CLIENT, BINARY_OPS.MOT_POUR_DEMAIN]
+export const SANS_PHOTO = [BINARY_OPS.CHOIX_PHOTOS_CLIENT, BINARY_OPS.MOT_POUR_DEMAIN, BINARY_OPS.RESERVE_CHANTIER]
 
 /** Laisse le mot au journal du chantier (de l'intervention sans chantier). Une réponse perdue n'est pas un échec : le
     renvoi porte la même `cle`, et le serveur n'écrit qu'une note par clé. Jamais de comparaison de textes : le journal
@@ -114,6 +117,21 @@ export async function laisserMot({ chantier, intervention, corps, cle }) {
     : installationsApi.noterInterventionMuet(intervention, corps, cle))
   noterMotEnvoye(intervention, r?.data?.id)
   return r
+}
+
+/* La route des réserves du chantier n'a pas de clé d'idempotence : avant de créer, on relit. Une réserve identique
+   apparue depuis la mise en file (`connues` = celles d'alors) est celle d'un premier essai resté sans réponse. */
+async function envoyerReserve({ meta, bytes, name, type }) {
+  const { chantier, corps, connues = [] } = meta
+  const lues = (await installationsApi.getReservesChantier(chantier))?.data
+  const deja = (Array.isArray(lues) ? lues : []).find((r) => !connues.includes(r.id) && r.description === corps.description
+    && (r.responsable || '') === corps.responsable && (r.date_echeance || null) === corps.date_echeance)
+  const reserve = deja ?? (await installationsApi.ajouterReserveChantier(chantier, corps))?.data
+  if (bytes.byteLength && reserve?.id && !reserve.photo) {
+    const { default: recordsApi } = await import('../../../api/recordsApi')
+    const piece = (await recordsApi.uploadAttachment('installations.installation', chantier, new File([bytes], name, { type }))).data
+    await installationsApi.joindrePhotoReserveChantier(chantier, reserve.id, piece.id)
+  }
 }
 
 const _binaryStore = createBinaryOutboxStore()
@@ -136,6 +154,7 @@ async function envoyerBinaire(entry) {
     return installationsApi.choisirPhotosClient(entry.meta.intervention, entry.meta.photos)
   }
   if (entry.op_type === BINARY_OPS.MOT_POUR_DEMAIN) return laisserMot({ ...entry.meta, cle: entry.client_op_id })
+  if (entry.op_type === BINARY_OPS.RESERVE_CHANTIER) return envoyerReserve(entry)
   const file = new File([entry.bytes], entry.name || 'photo.jpg',
     { type: entry.type || 'image/jpeg' })
   if (entry.op_type === BINARY_OPS.PHOTO_INTERVENTION) {
@@ -242,6 +261,22 @@ export async function filerMot({ cle, ...mot }) {
   if (horsLigne()) coupureDejaDite()
   notifyOfflineOutboxChange()
   requestBackgroundSync()
+}
+
+/** Garde une réserve du chantier (et sa photo) ; elle part seule au retour du réseau. */
+export async function filerReserve({ chantier, corps, connues }, photo) {
+  await binaryOutbox.enqueue(BINARY_OPS.RESERVE_CHANTIER, { chantier, corps, connues },
+    { bytes: photo ? await photo.arrayBuffer() : new ArrayBuffer(0), name: photo?.name || 'reserve', type: photo?.type || 'application/json' })
+  if (horsLigne()) coupureDejaDite()
+  notifyOfflineOutboxChange()
+  requestBackgroundSync()
+}
+
+/** Les réserves de ce chantier que le téléphone garde encore (avec le refus du serveur, s'il y en a un). */
+export async function reservesEnFile(chantier) {
+  return (await binaryOutbox.pending())
+    .filter((op) => op.op_type === BINARY_OPS.RESERVE_CHANTIER && op.meta.chantier === chantier)
+    .map((op) => ({ cle: op.client_op_id, ...op.meta.corps, photo: op.bytes.byteLength > 0, refus: op.serverError ?? null }))
 }
 
 export { OutboxQuotaError }

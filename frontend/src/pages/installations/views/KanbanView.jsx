@@ -513,7 +513,12 @@ const puissanceDe = (inst) => {
   // ACHT1400 écart 3 — le nombre et « kWc » ne se séparent jamais à la coupure de ligne.
   return kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
 }
-const typeDe = (inst) => inst.type_libelle ?? inst.type_installation_display
+// Un code hors de la liste des types revient tel quel du serveur (« commercial ») : il s'écrit avec sa majuscule.
+// eslint-disable-next-line react-refresh/only-export-components -- règle pure, lue aussi par la vue « Liste »
+export const typeDe = (inst) => {
+  const mot = inst.type_libelle ?? inst.type_installation_display
+  return mot && mot === inst.type_installation ? mot.charAt(0).toUpperCase() + mot.slice(1) : mot
+}
 // Tour 8 (C7-2) — « Industriel / Commercial » remplit seul la largeur d'une carte (153 px) : la puissance
 // passe alors à côté de la ville. Rien n'est coupé, rien ne prend une ligne de plus.
 const typeSeul = (inst) => (typeDe(inst) ?? '').length > 20

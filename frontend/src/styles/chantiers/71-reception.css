@@ -72,6 +72,13 @@
 .chantiers-v2 .ch-reception__coche:has(input:disabled) { cursor: default; }
 .chantiers-v2 .ch-reception__coche > input { flex: none; margin: 0; width: 22px; height: 22px; accent-color: var(--ch-ok); }
 .chantiers-v2 .ch-reception__coche > input + span { flex: 1 1 auto; min-width: 0; }
+/* Nom et durée sur le premier rang, la petite ligne dessous sur TOUTE la largeur : « cochée le … » se lit en entier. */
+.chantiers-v2 .ch-reception__coche:has(small):has(.ch-reception__droit) { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-content: center; }
+.chantiers-v2 .ch-reception__coche:has(small):has(.ch-reception__droit) > input { grid-row: 1 / span 2; }
+.chantiers-v2 .ch-reception__coche:has(small):has(.ch-reception__droit) > input + span { display: contents; }
+.chantiers-v2 .ch-reception__coche:has(small) strong { grid-column: 2; grid-row: 1; }
+.chantiers-v2 .ch-reception__coche:has(small) small { grid-column: 2 / -1; grid-row: 2; }
+.chantiers-v2 .ch-reception__pieces li .ch-reception__coche:has(small) > .ch-reception__droit { grid-column: 3; grid-row: 1; max-width: none; }
 /* ACHT1405 écart 6 — à droite de la ligne : la durée ou la référence, en gris
    (maquette « 25 ans ») ; « manque » en or, sans mot rouge à chaque ligne. */
 .chantiers-v2 .ch-reception__droit {
