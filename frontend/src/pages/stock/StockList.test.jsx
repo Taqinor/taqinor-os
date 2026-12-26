@@ -472,21 +472,31 @@ describe('ADRG106 — « Supprimer » du catalogue suit `stock_supprimer`', () =
   })
 })
 
-describe('StockList — mise au rebut suit `stock_mouvement`', () => {
+describe('StockList — mise au rebut suit `stock_magasin`', () => {
   const ouvrirMenu = async () => {
     const grille = await screen.findByRole('grid')
     const ligne = within(grille).getByText('Panneau 550 Wc', { exact: true }).closest('tr')
     await userEvent.click(within(ligne).getByRole('button', { name: "Plus d'actions sur la ligne" }))
     return screen.findByRole('menu')
   }
-  it('Technicien : « Mettre au rebut » au menu de la ligne ; rôle sans `stock_mouvement` : absent', async () => {
-    const vue = renderPage({ role: 'normal', permissions: ['stock_voir', 'stock_mouvement'] })
+  it('Magasin : « Mettre au rebut » au menu de la ligne ; rôle sans `stock_magasin` : absent', async () => {
+    const vue = renderPage({ role: 'normal', permissions: ['stock_voir', 'stock_magasin'] })
     await ouvrirMenu()
     expect(screen.getByRole('menuitem', { name: /Mettre au rebut/ })).toBeInTheDocument()
     vue.unmount()
-    renderPage({ role: 'normal', permissions: ['stock_voir', 'stock_modifier'] })
+    renderPage({ role: 'normal', permissions: ['stock_voir', 'stock_modifier', 'stock_mouvement'] })
     await ouvrirMenu()
     expect(screen.queryByRole('menuitem', { name: /Mettre au rebut/ })).toBeNull()
+  })
+})
+
+describe('StockList — « Transférer » suit `stock_magasin` (ASTK283)', () => {
+  it('`stock_modifier` et `stock_mouvement` sans `stock_magasin` : absent ; avec : présent', () => {
+    const vue = renderPage({ role: 'responsable', permissions: ['stock_voir', 'stock_modifier', 'stock_mouvement'] })
+    expect(screen.queryByRole('button', { name: /Transférer/ })).toBeNull()
+    vue.unmount()
+    renderPage({ role: 'normal', permissions: ['stock_voir', 'stock_magasin'] })
+    expect(screen.getAllByRole('button', { name: /Transférer/ }).length).toBeGreaterThan(0)
   })
 })
 

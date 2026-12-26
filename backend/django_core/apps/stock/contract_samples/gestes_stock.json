@@ -166,6 +166,23 @@
      "reponse_201": "`{mouvements: [forme `exemple` de sortie_pour_un_chantier.json], a_verifier: nombre de points à vérifier créés}`",
      "regle": "Droit `stock_magasin`. Tout ou rien, en-tête `Idempotency-Key`. `source` vide = le dépôt principal. Un article répété est cumulé en un seul mouvement. Au-delà du libre : un seul 409 `depassement` qui liste tous les articles en cause ; rien n'est écrit."
     },
+    "sortir": {
+     "endpoint": "POST /api/django/stock/gestes/sortir/",
+     "corps": {
+      "source": null,
+      "installation": 37,
+      "note": "",
+      "accepter_depassement": false,
+      "lignes": [
+       {
+        "produit": 12,
+        "quantite": 6
+       }
+      ]
+     },
+     "reponse_201": "`{mouvements: [forme `exemple` de sortie_pour_un_chantier.json], a_verifier: nombre de points à vérifier créés}`",
+     "regle": "Droit `stock_magasin`. Tout ou rien, en-tête `Idempotency-Key`. `source` vide = le dépôt principal. Un article répété est cumulé en un seul mouvement. Au-delà du libre : un seul 409 `depassement` qui liste tous les articles en cause ; rien n'est écrit."
+    },
     "liste": {
       "endpoint": "GET /api/django/stock/gestes/",
       "parametres": [
