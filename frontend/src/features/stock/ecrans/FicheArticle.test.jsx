@@ -249,6 +249,13 @@ describe('Fiche article (bureau)', () => {
     expect(await boutons(moi(3, ['stock_voir', 'stock_magasin']))).toBe(2)
   })
 
+  it.each([['stock_mouvement', 0], ['stock_magasin', 1]])('« Charger une camionnette » suit la garde de Mouvements : %s', async (droit, n) => {
+    servir({})
+    ouvrir(moi(3, ['stock_voir', droit]))
+    await zone('Historique')
+    expect(screen.queryAllByRole('link', { name: /Charger une camionnette/ })).toHaveLength(n)
+  })
+
   it('écrit les promesses dans l’unité de l’article', async () => {
     const ligne = { ...PROMIS.lignes[0], quantite: 90, numeros_serie: [] }
     servir({

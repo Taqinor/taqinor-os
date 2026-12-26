@@ -150,7 +150,7 @@ describe('Stock L5 — cinq vues et « Plus »', () => {
     ['Casiers', 'responsable', ['intervention_gerer'], '/stock/entrepot/casiers'],
     ['Casiers', 'responsable', [], '/stock/entrepot/casiers'],
     ['Poste de scan', 'responsable', ['stock_voir'], null],
-    ['Poste de scan', 'responsable', ['stock_mouvement'], '/stock/entrepot/scanner'],
+    ['Poste de scan', 'responsable', ['stock_magasin'], '/stock/entrepot/scanner'],
     ['Poste de scan', 'responsable', [], '/stock/entrepot/scanner'],
     ['Réglages des achats', 'responsable', ['ventes_voir'], null],
     ['Réglages des achats', 'responsable', ['achats_payer'], '/parametres/achats'],

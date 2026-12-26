@@ -118,7 +118,7 @@ export const GROUPES_PLUS = [
   { colonne: 2, titre: 'Dépôt organisé', icone: 'depot', lignes: [
     { nom: 'Vue du dépôt', mot: "Ce qui attend, d'un coup d'œil", to: '/stock/entrepot' },
     { nom: 'Casiers', mot: 'Où chaque article est rangé', to: '/stock/entrepot/casiers', perm: 'installation_voir', permRepliPalier: { octroi: AUTRES_CHANTIERS, repli: 'roles' } },
-    { nom: 'Poste de scan', mot: 'Enchaîner les gestes au lecteur', to: '/stock/entrepot/scanner', perm: 'stock_mouvement', permRepliPalier: true },
+    { nom: 'Poste de scan', mot: 'Enchaîner les gestes au lecteur', to: '/stock/entrepot/scanner', perm: 'stock_magasin', permRepliPalier: true },
     { nom: 'Préparation groupée', mot: 'Plusieurs chantiers en un passage', to: '/stock/entrepot/picking' },
     { nom: 'Quais et rendez-vous', mot: 'Les camions attendus', to: '/stock/entrepot/quais' },
     { nom: 'Colis et expéditions', mot: 'Ce qui part par transporteur', to: '/stock/entrepot/expeditions' },

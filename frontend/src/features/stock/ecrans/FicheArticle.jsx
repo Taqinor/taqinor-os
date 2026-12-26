@@ -31,7 +31,7 @@ function Fiche({ id }) {
   const voitPrix = useVoitPrixAchat()
   const peutCommander = usePermissionAchats('achats_commander')
   const peutRecevoir = usePermissionAchats('achats_receptionner')
-  const peutMouvement = usePeutEcrireStock('stock_mouvement')
+  const peutMouvement = usePeutEcrireStock('stock_magasin') // la garde de Mouvements et du serveur
   const peutModifier = usePeutEcrireStock()
   const peutLiberer = usePeutEcrireStock('stock_magasin')
   const moi = useSelector((s) => s.auth.user?.id)
