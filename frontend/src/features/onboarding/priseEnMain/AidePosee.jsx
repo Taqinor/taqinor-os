@@ -33,7 +33,8 @@ function choisir(donnees) {
   const tous = donnees.paliers.flatMap((p) => p.gestes).filter((g) => aFaire(g) && !POSEES_AILLEURS.has(g.cle))
   tous.sort((a, b) => Number(b.cle === donnees.geste_suivant) - Number(a.cle === donnees.geste_suivant))
   for (const geste of tous) {
-    const repere = document.querySelector(`[data-aide="${geste.ancre}"]`)
+    // Un repère « sans bande » mène au geste sans le répéter (la carte le dit sur le même écran).
+    const repere = document.querySelector(`[data-aide="${geste.ancre}"]:not([data-aide-sans-bande])`)
     if (repere) return { geste, repere }
   }
   return null

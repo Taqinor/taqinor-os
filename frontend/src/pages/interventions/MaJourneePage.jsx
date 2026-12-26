@@ -29,6 +29,7 @@ import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEn
 import useFonctionAllumee from '../../features/onboarding/priseEnMain/useFonctionAllumee'
 import BoutonAide from '../../features/installations/terrain/BoutonAide'
 import useAideTerrain from '../../features/installations/terrain/useAideTerrain'
+import { aFaire } from '../../features/onboarding/priseEnMain/commun'
 import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import { deLigne, mesure } from '../../features/installations/libelleArticle'
 import {
@@ -387,7 +388,7 @@ function JourneesFinies({ finis }) {
   )
 }
 
-function ChantierEnCours({ stop, onToit, onLigne, gps = null, apres = null }) {
+function ChantierEnCours({ stop, onToit, onLigne, gps = null, apres = null, materiel = null }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
   const contact = contactSite(stop)
   const tel = contact.href
@@ -416,6 +417,10 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null, apres = null }) {
   // Valeur d'une ligne : le nombre en gras, l'unité en petit (maquette).
   const val = (n, unite, ton) => ({ n, unite, ton })
   const lignes = [
+    // TelGeste — « Cocher le matériel » à un toucher d'ici, le temps que ce geste reste à faire.
+    // `sansBande` : la carte le dit déjà, pas de seconde invitation posée sur la ligne.
+    ...(materiel ? [{ Icon: Package, label: 'Matériel à charger', tab: 'preparation', repere: 'geste-cocher-materiel',
+      valeur: val(null, materiel.attente ? 'À envoyer' : 'À confirmer', 'or') }] : []),
     { Icon: Camera, label: 'Photos du jour', tab: 'photos', valeur: bilan?.photos == null ? null : val(bilan.photos, bilan.photos > 1 ? 'prises' : 'prise') },
     { Icon: PictoCheckList, label: 'Check-list', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
     { Icon: ScanBarcode, label: 'Numéros de série', tab: 'serials', valeur: !series ? null : series.total != null ? val(series.faits, `sur ${series.total}`) : val(series.faits, series.faits > 1 ? 'saisis' : 'saisi') },
@@ -491,7 +496,8 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null, apres = null }) {
               ) : <span className="ch-journee__valeur" data-vide>{A_RENSEIGNER}</span>}
             </>)
             return l.tab ? (
-              <button key={l.label} type="button" className="ch-journee__ligne" onClick={() => onLigne(stop, l.tab)}>
+              <button key={l.label} type="button" className="ch-journee__ligne" onClick={() => onLigne(stop, l.tab)}
+                data-aide={l.repere} data-aide-sans-bande={l.repere ? '' : undefined}>
                 {contenu}<ChevronRight className="size-5 shrink-0" aria-hidden="true" />
               </button>
             ) : <div key={l.label} className="ch-journee__ligne">{contenu}</div>
@@ -1074,7 +1080,9 @@ export default function MaJourneePage() {
   // fin-tel — sur téléphone l'écran est plein (ni barre du haut ni barre
   // d'onglets de l'ERP, masquées en CSS) et porte sa propre barre du bas.
   const telephone = useEstTelephone()
-  const donneesAide = useAideTerrain()
+  const [relu, setRelu] = useState(0) // un geste fait ici : la carte et l'aide se relisent
+  const donneesAide = useAideTerrain(relu)
+  const lireCarte = useMemo(() => (relu < 0 ? null : () => lirePriseEnMain()), [relu])
   useEffect(() => {
     if (telephone && jourOuvert) jourRef.current?.scrollIntoView?.({ block: 'start' })
   }, [telephone, jourOuvert])
@@ -1134,8 +1142,15 @@ export default function MaJourneePage() {
   const manqueDit = manqueInfo ?? direDemande(courant?.demande_materiel)
   // PEM29 — sous le chantier en cours (TelJournee) ; sans chantier, sous l'en-tête.
   const priseEnMain = aideAllumee && !priseEnMainFermee(compte) && (
-    <CartePriseEnMain variante="journee" prenom={prenom} lire={lirePriseEnMain}
+    <CartePriseEnMain variante="journee" prenom={prenom} lire={lireCarte}
       onFermer={() => fermerPriseEnMain(compte)} className="shrink-0" />)
+  const gesteMateriel = donneesAide?.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'cocher_materiel')
+  const materiel = gesteMateriel && (aFaire(gesteMateriel) || gesteMateriel.attente) ? gesteMateriel : null
+  // « Le faire maintenant » mène à Ma journée, où l'on est déjà : le matériel s'ouvre ici.
+  const surLaCarte = (e) => {
+    if (materiel && courant && donneesAide.geste_suivant === 'cocher_materiel'
+      && e.target.closest('[data-variante="journee"] a[href="/ma-journee"]')) setVolet({ stop: courant, tab: 'preparation' })
+  }
   const besoin = courant && (manqueDit ? (
     <div className="ch-journee__manque-rang">
       <p role="status" className="ch-journee__info" title={manqueDit}><span>{manqueDit}</span></p>
@@ -1153,6 +1168,7 @@ export default function MaJourneePage() {
       data-serre={serre || undefined}
       className="chantiers-v2 ch-journee mx-auto flex max-w-2xl flex-col gap-3 overflow-y-auto p-3 sm:p-4"
       {...containerProps}
+      onClickCapture={surLaCarte}
     >
       <IndicateurTirerPourActualiser pullDistance={pullDistance} refreshing={refreshing} />
       {/* ACHT1341 — TelJournee : le prénom (jamais l'identifiant de connexion)
@@ -1191,6 +1207,7 @@ export default function MaJourneePage() {
       )}
       {courant && <JourneesFinies finis={finis} />}
       {courant && <ChantierEnCours stop={arretAvecSaisies(courant, saisies)} onToit={versLeToit} onLigne={ouvrirLigne} apres={priseEnMain}
+        materiel={materiel}
         gps={sessionGps && (
           <div className="ch-journee__gps">
             {/* L'accord de la personne connectée décide seul ; donné ici, il l'emporte aussi sur une
@@ -1231,6 +1248,14 @@ export default function MaJourneePage() {
         {voletSeries && (
           <div className="ch-journee__series">
             <SerialsPanel intervention={voletSeries} onChanged={load} />
+          </div>)}
+      </VoletSurPlace>
+      <VoletSurPlace titre="Matériel à charger" ouvert={volet?.tab === 'preparation'}
+        description="Cochez ce qui est chargé, puis confirmez : c'est gardé sur le téléphone, même sans réseau."
+        onFermer={() => { setVolet(null); setRelu((n) => n + 1) }}>
+        {volet?.tab === 'preparation' && (
+          <div className="ch-journee__series">
+            <PreparationPanel intervention={volet.stop} onChanged={load} versDemandeAchat={false} />
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Photos du jour" ouvert={volet?.tab === 'photos'}

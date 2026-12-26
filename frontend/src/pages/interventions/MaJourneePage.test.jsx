@@ -1574,6 +1574,46 @@ describe('MaJourneePage (PEM29 — prise en main)', () => {
     } finally { useEstTelephone.mockReturnValue(false) }
   })
 
+  // « Cocher le matériel » n'avait aucune entrée sur Ma journée (Commencer > Tout le détail > Préparation).
+  const materiel = () => {
+    const g = exempleContrat('onboarding', 'prise_en_main_registre').gestes.find((x) => x.cle === 'cocher_materiel')
+    lecture.mockImplementation((url, config) => (url === MOI
+      ? Promise.resolve({ data: { ...exempleContrat('onboarding', 'prise_en_main_moi'), geste_suivant: 'cocher_materiel',
+        paliers: [{ cle: 'aujourd_hui', titre: 'Aujourd\'hui', faits: 0, total: 1, gestes: [{ ...g, etat: 'a_faire', fait_le: null }] }] } })
+      : vraiGet(url, config)))
+  }
+
+  it('matériel à faire : « Matériel à charger » ouvre la préparation ICI, en un toucher', async () => {
+    materiel()
+    const user = userEvent.setup()
+    rendre()
+    const rang = await screen.findByRole('button', { name: /Matériel à charger/ })
+    expect(rang).toHaveAttribute('data-aide', 'geste-cocher-materiel')
+    expect(rang).toHaveAttribute('data-aide-sans-bande') // la carte le dit déjà : pas de seconde invitation
+    await user.click(rang)
+    const volet = await screen.findByRole('dialog', { name: 'Matériel à charger' })
+    await waitFor(() => expect(installationsApi.getPreparation).toHaveBeenCalled())
+    expect(volet).toBeInTheDocument()
+  })
+
+  it('matériel : « Le faire maintenant » de la carte ouvre la préparation, on est déjà sur Ma journée', async () => {
+    materiel()
+    const user = userEvent.setup()
+    rendre()
+    const prise = await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    await user.click(within(prise).getByRole('link', { name: /Le faire maintenant/ }))
+    expect(await screen.findByRole('dialog', { name: 'Matériel à charger' })).toBeInTheDocument()
+  })
+
+  it('sans geste de matériel à faire : la liste du chantier garde sa forme', async () => {
+    lecture.mockImplementation((url, config) => (url === MOI
+      ? Promise.resolve({ data: { accorde: false } }) : vraiGet(url, config)))
+    rendre()
+    await screen.findByRole('region', { name: 'Maintenant' })
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(screen.queryByRole('button', { name: /Matériel à charger/ })).not.toBeInTheDocument()
+  })
+
   it('au téléphone, sans accord : pas de « ? Aide » (B05)', async () => {
     useEstTelephone.mockReturnValue(true)
     lecture.mockImplementation((url, config) => (url === MOI
