@@ -314,8 +314,11 @@ sortie(dict(pk=p.pk, nom=p.nom, inst=i.pk, chez=i.client.nom, lieu=lieu.pk))`)
   await expect(ligne).toBeVisible(T)
   const plus = ligne.getByRole('button', { name: "Plus d'actions sur la ligne" })
   // La page défile en douceur : on attend le bouton dans l'écran avant d'ouvrir son menu (le menu gèle le défilement).
-  await plus.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  await expect(plus).toBeInViewport({ ratio: 1 })
+  // La liste se redessine en arrivant et peut couper le défilement : on le redemande tant que le bouton n'y est pas.
+  await expect(async () => {
+    await plus.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await expect(plus).toBeInViewport({ ratio: 1, timeout: 1_000 })
+  }).toPass(T)
   await plus.click()
   // Validé au clavier : ouvert en plein défilement, le menu peut se poser hors de l'écran.
   await page.getByRole('menuitem', { name: 'Éditer' }).press('Enter')
@@ -481,7 +484,7 @@ p = art(m,'Onduleur', stock=0, achat=${PRIX}, chez=a, serie=True, tarif=True, ga
 sn = f'SN-{m}-7001'
 libre = f'SN-{m}-7002'
 b = commande(m, a, [(p,2)], -40, statut='recu')
-r = ReceptionFournisseur.objects.create(company_id=1, reference=f'REC-{m}', bon_commande=b, statut='confirmee', date_reception=jour(-40),
+r = ReceptionFournisseur.objects.create(company_id=1, reference=f'REC-{m}', bon_commande=b, statut='confirme', date_reception=jour(-40),
     recu_par=qui('demo_omar'), created_by=qui('demo_omar'))
 LigneReceptionFournisseur.objects.create(reception=r, ligne_commande=b.lignes.first(), produit=p, quantite=2, quantite_appliquee=2, numeros_serie=[sn, libre])
 i = chantier(m, [(p,1)], -30)
