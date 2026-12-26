@@ -5,7 +5,7 @@ import { Check } from 'lucide-react'
 import { lireSuivi } from './directeurApi'
 import { Attente, Avatar, Cadre } from './directeur'
 import {
-  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, dateSeule, de, gestesDe, jour, prenom, useLecture,
+  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, compter, dateSeule, de, gestesDe, jour, prenom, useLecture,
 } from './outils'
 
 const titreDe = (fiche, cle) => gestesDe(fiche).find((g) => g.cle === cle)?.titre ?? cle
@@ -52,7 +52,7 @@ function Carte({ fiche }) {
       <div className="min-w-[180px] flex-1 text-[13px]">
         {blocage ? (
           <div className="rounded-xl border border-solid border-[var(--ab)] bg-[var(--af)] px-3.5 py-2.5 text-[color:var(--at)]">
-            <p className="m-0 text-xs">Bloqué depuis {blocage.jours} jours sur</p>
+            <p className="m-0 text-xs">Bloqué depuis {compter(blocage.jours, 'jour')} sur</p>
             <p className="m-0 font-bold">{titreDe(fiche, blocage.geste)}</p>
             <p className="m-0 text-xs">{blocage.ouvertures > 0 ? `Ouvert ${blocage.ouvertures} fois, jamais terminé` : 'Pas encore ouvert'}</p>
           </div>

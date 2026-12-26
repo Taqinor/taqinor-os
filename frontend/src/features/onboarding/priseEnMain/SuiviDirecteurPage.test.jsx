@@ -10,7 +10,7 @@ import listeReferents from '../../../../../backend/django_core/apps/onboarding/c
 import SuiviDirecteurPage from './SuiviDirecteurPage'
 import FicheEmployePage from './FicheEmployePage'
 import { lireReferents, lireSuivi, validerPret } from './directeurApi'
-import { de } from './outils'
+import { compter, de } from './outils'
 import { buildModuleRoutes, moduleConfigs, moduleNavSections } from '../../../router/moduleRoutes'
 import { filterNavSections } from '../../../router/moduleGating'
 import { buildInstalledApps } from '../../../lib/apps/useInstalledApps'
@@ -149,6 +149,14 @@ describe('Prises en main — Directeur', () => {
     lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...yasmine, pret: { le: '2027-01-05T10:00:00+01:00', par: 'Reda Kasri', valide_soi_meme: false } }] })
     monter('/prises-en-main/31')
     expect(await screen.findByRole('heading', { name: 'La prise en main de Yasmine est terminée' })).toBeInTheDocument()
+  })
+
+  it('D-13 — un seul geste, un seul jour : au singulier', async () => {
+    expect([compter(0, 'geste'), compter(1, 'geste'), compter(2, 'jour')]).toEqual(['0 geste', '1 geste', '2 jours'])
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, blocage: { ...anas.blocage, jours: 1 } }] })
+    const { container } = monter()
+    await screen.findByRole('article', { name: 'Anas Berrada' })
+    expect(container.textContent).toContain('Bloqué depuis 1 jour sur')
   })
 
   it('interrupteur éteint (404) : rien n’est montré', async () => {

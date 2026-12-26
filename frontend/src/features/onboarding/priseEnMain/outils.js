@@ -35,6 +35,8 @@ export const prenom = (nom) => nom.split(' ')[0]
 // « de Nour », « d’Anas », « d’Hamid » ; un y suivi d'une voyelle ne s'élide pas (« de Youssef »).
 const ELIDE = /^([aàâeéèêëiîïoôöuùûü]|h|y(?![aàâeéèêëiîïoôöuùûü]))/i
 export const de = (nom) => (ELIDE.test(nom) ? `d’${nom}` : `de ${nom}`)
+// « 0 geste », « 1 geste », « 2 gestes ».
+export const compter = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 export const gestesDe = (fiche) => fiche.paliers.flatMap((p) => p.gestes)
 
 // Le message du serveur, rangé par champ ; `detail` quand il n'en nomme aucun.

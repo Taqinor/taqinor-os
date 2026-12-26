@@ -8,7 +8,7 @@ import { ArrowLeft, Check } from 'lucide-react'
 import { envoyerMot, lireReferents, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
 import { Attente, Avatar, Cadre, Erreur, Interrupteur } from './directeur'
 import {
-  BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, dateSeule, de, erreursDe, gestesDe, jour, jourHeure, prenom, useLecture,
+  BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, compter, dateSeule, de, erreursDe, gestesDe, jour, jourHeure, prenom, useLecture,
 } from './outils'
 
 const PROFILS = [
@@ -31,7 +31,7 @@ function Geste({ geste, blocage }) {
           {fait && <><b className="text-[color:var(--v)]">Fait</b> · {[geste.preuve, geste.fait_le && jourHeure(geste.fait_le)].filter(Boolean).join(', ')}</>}
           {geste.etat === 'sait_deja' && <><b>Sait déjà</b>{geste.preuve && ` · ${geste.preuve}`}</>}
           {!regle && (bloque
-            ? `Bloqué depuis ${blocage.jours} jours${blocage.ouvertures > 0 ? ` · ouvert ${blocage.ouvertures} fois, jamais terminé` : ''}`
+            ? `Bloqué depuis ${compter(blocage.jours, 'jour')}${blocage.ouvertures > 0 ? ` · ouvert ${blocage.ouvertures} fois, jamais terminé` : ''}`
             : <>{geste.etat === 'nouveau' ? 'Nouveau' : 'Pas encore'} · se coche quand {geste.se_coche_quand}</>)}
         </p>
       </div>
