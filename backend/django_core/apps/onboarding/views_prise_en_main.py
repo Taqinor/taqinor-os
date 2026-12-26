@@ -30,7 +30,8 @@ from .registre_gestes import CHAMPS_AFFICHES, PALIERS
 
 # ── Formes du contrat, fabriquées UNE fois (collision de schéma sinon) ──────
 def _forme(nom, champs, **options):
-    return inline_serializer(f'PriseEnMain{nom}', champs, **options)
+    # Une copie : la fabrique vide le dictionnaire qu'on lui donne.
+    return inline_serializer(f'PriseEnMain{nom}', dict(champs), **options)
 
 
 def _instant(**options):

@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.notifications.models import Notification
 from apps.onboarding import preuves_prise_en_main as preuves
 from apps.onboarding import registre_gestes as registre
+from apps.onboarding import views_prise_en_main as vues
 from apps.onboarding.models import (
     PriseEnMainAccord, PriseEnMainAvancement, PriseEnMainOuverture,
     PriseEnMainReglages,
@@ -325,6 +326,19 @@ class GestionTests(ApiTestCase):
         etats = self.etats()
         self.assertEqual(etats['encaisser_paiement']['etat'], 'nouveau')
         self.assertEqual(etats['noter_decision']['etat'], 'a_faire')
+
+    def test_le_schema_dit_toutes_les_cles_du_contrat(self):
+        suivi = echantillon('suivi')['exemple']
+        registre_attendu = echantillon('registre')['exemple']
+        for forme, bloc in (
+                (vues.MOI, echantillon('moi')['exemple']),
+                (vues.SUIVI, suivi),
+                (vues.SUIVI_EMPLOYE, suivi['employes'][0]),
+                (vues.REGISTRE, registre_attendu),
+                (vues.REGISTRE.fields['gestes'].child,
+                 registre_attendu['gestes'][0])):
+            with self.subTest(forme=type(forme).__name__):
+                self.assertEqual(set(forme.fields), set(bloc))
 
     # ── Suivi et registre ─────────────────────────────────────────────────
     def test_suivi_forme_du_contrat(self):
