@@ -8,7 +8,8 @@ const PLURIELS = { panneau: 'panneaux', rail: 'rails' }
 const SUIVIS = ['onduleur', 'batterie', 'pompe', 'variateur']
 
 export const nombre = (v) => Number(v) || 0
-export const resteDe = (l) => Math.max(nombre(l.quantite) - nombre(l.quantite_recue), 0)
+/* `quantite_restante` servie retire aussi ce qu'on n'attend plus (avoir, remboursement) ; sans elle, commandé moins reçu. */
+export const resteDe = (l) => Math.max(nombre(l.quantite_restante ?? nombre(l.quantite) - nombre(l.quantite_recue)), 0)
 export const genreDe = (l) => (l.article ? genreArticle(l.article) : 'boite')
 export const suivi = (l) => SUIVIS.includes(genreDe(l))
 export const nomLong = (l) => l.produit_nom || l.designation || 'Article sans nom'
@@ -40,7 +41,26 @@ const clos = (s) => (s.attente === 'avoir' || s.attente === 'remboursement' ? no
 export const bons = (lignes, saisie) => lignes.map((l) => [l, nombre(saisieDe(saisie, l).bon)])
 /** Ce qui entrera vraiment : le serveur ne prend jamais plus que le reste dû. */
 export const entre = (lignes, saisie) => bons(lignes, saisie).map(([l, n]) => [l, Math.min(n, resteDe(l))])
-export const attendus = (lignes, saisie) => entre(lignes, saisie).map(([l, n]) => [l, Math.max(resteDe(l) - n - clos(saisieDe(saisie, l)), 0)])
+/** Ce qui restera à recevoir de cette ligne une fois la saisie validée. */
+export const resteApres = (l, s) => Math.max(resteDe(l) - nombre(s.bon) - clos(s), 0)
+export const attendus = (lignes, saisie) => lignes.map((l) => [l, resteApres(l, saisieDe(saisie, l))])
+
+/** Ce que le serveur dit avoir fait entrer : `trop_recu[].entre` pour les lignes en trop, le compte sinon. */
+export function recusSelon(comptes, trop = []) {
+  const libres = [...trop]
+  return comptes.map(([l, n]) => {
+    const i = libres.findIndex((t) => t.produit_id === l.produit && t.compte === n)
+    return [l, i >= 0 ? libres.splice(i, 1)[0].entre : n]
+  })
+}
+
+const FEMININS = ['pompe', 'batterie']
+/** « 1 pompe abîmée » : au féminin seulement quand tout ce qui est compté l'est. */
+export function motAbime(paires, n) {
+  const comptees = paires.filter(([, x]) => x > 0)
+  const feminin = comptees.length > 0 && comptees.every(([l]) => FEMININS.includes(genreDe(l)))
+  return pluriel(n, feminin ? 'abîmée' : 'abîmé')
+}
 /** Ce qui ne sera plus « En route » : le bon état entré et les abîmés qu'on ne remplace pas. */
 export const sortiDeRoute = (l, n, saisie) => Math.min(n + clos(saisieDe(saisie, l)), resteDe(l))
 export const totalAbimes = (lignes, saisie) => lignes.reduce((t, l) => t + nombre(saisieDe(saisie, l).abime), 0)
@@ -62,7 +82,7 @@ export function changerAbime(l, s, abime) {
   return { ...s, abime, bon: suite }
 }
 
-const SORT = { remplacement: () => 'à remplacer', avoir: () => 'en avoir', remboursement: () => 'à rembourser', a_decider: (n) => pluriel(n, 'abîmé') }
+const SORT = { remplacement: () => 'à remplacer', avoir: () => 'en avoir', remboursement: () => 'à rembourser', a_decider: (n, l) => motAbime([[l, n]], n) }
 
 export function phraseLigne(l, s) {
   const bon = nombre(s.bon)
@@ -72,14 +92,18 @@ export function phraseLigne(l, s) {
   if (bon > reste) return { ton: 'trop', texte: `${quantite(bon - reste)} en trop : ${bon - reste > 1 ? "ils n'entreront" : "il n'entrera"} pas en stock.` }
   const manque = reste - bon - abime
   const deja = nombre(l.quantite_recue)
+  const plus = Math.max(nombre(l.quantite) - deja - reste, 0)
+  const somme = deja + plus + bon + abime + Math.max(manque, 0)
   const morceaux = [
     deja ? `${quantite(deja)} déjà reçu` : null,
+    plus ? `${quantite(plus)} plus ${pluriel(plus, 'attendu')}` : null,
     `${quantite(bon)} en bon état`,
-    abime ? `${quantite(abime)} ${SORT[s.attente](abime)}` : null,
+    abime ? `${quantite(abime)} ${SORT[s.attente](abime, l)}` : null,
     manque > 0 ? `${quantite(manque)} encore ${pluriel(manque, 'attendu')}` : null,
   ].filter(Boolean)
-  const fin = !manque && abime && s.attente === 'a_decider' ? 'comptés' : pluriel(nombre(l.quantite), 'commandé')
-  return { ton: 'ok', texte: `${morceaux.join(' + ')} = ${quantite(Math.max(nombre(l.quantite), deja + bon + abime))} ${fin}` }
+  // Plus de cartons que commandé (des abîmés en trop) : on les a comptés, on ne les a pas commandés.
+  const comptes = somme > nombre(l.quantite) || (!manque && abime && s.attente === 'a_decider')
+  return { ton: 'ok', texte: `${morceaux.join(' + ')} = ${quantite(somme)} ${pluriel(somme, comptes ? 'compté' : 'commandé')}` }
 }
 
 /** Les lignes comptées : `quantite` = le bon état seulement, les abîmés à part (reception_abimes.json). */
@@ -94,12 +118,21 @@ export const lignesServeur = (lignes, saisie) => lignes.map((l) => [l, saisieDe(
 /** Les lignes d'un brouillon servi, avec ses abîmés rattachés à leur ligne de réception. */
 export const lignesDuBrouillon = (brouillon) => (brouillon.lignes ?? []).map((x) => {
   const a = (brouillon.abimes ?? []).find((y) => y.ligne_reception === x.id)
-  return { ...x, abimes: a ? { quantite: a.quantite, suite: a.suite, attente: a.attente, numeros_serie: a.numeros_serie ?? [] } : undefined }
+  return { ...x, abimes: a ? { quantite: a.quantite, suite: a.suite, attente: a.attente, numeros_serie: a.numeros_serie ?? [], note: a.note ?? '' } : undefined }
 })
 
 export const signature = (lignes) => JSON.stringify(lignes.map((x) => [
   x.ligne_commande, x.quantite, x.numeros_serie ?? [], x.abimes ? [x.abimes.quantite, x.abimes.suite, x.abimes.attente, x.abimes.numeros_serie] : null,
 ]).sort((a, b) => a[0] - b[0]))
+
+/** Ce que le serveur ne change pas dans un brouillon : ses lignes, leurs nombres et leurs numéros. */
+export const lignesFixes = (lignes) => JSON.stringify(lignes.map((x) => [x.ligne_commande, x.quantite, x.numeros_serie ?? []])
+  .sort((a, b) => a[0] - b[0]))
+
+/** Les photos déjà au serveur pour les abîmés de cette ligne du brouillon. */
+export const photosServies = (brouillon, l) => (brouillon?.abimes ?? [])
+  .filter((a) => brouillon.lignes?.some((x) => x.id === a.ligne_reception && x.ligne_commande === l.id))
+  .flatMap((a) => a.photos ?? [])
 
 /** Reprend un brouillon gardé par le serveur. */
 export function depuisBrouillon(lignes, brouillon) {
@@ -181,5 +214,5 @@ export function libelleValider({ encours, rienAValider, recu, lignes, saisie }) 
   }
   if (recu.some(([, n]) => n > 0)) return `Valider : ${dire(recu)}`
   const abimes = lignes.map((l) => [l, nombre(saisieDe(saisie, l).abime)])
-  return `Valider : ${dire(abimes)} ${pluriel(totalAbimes(lignes, saisie), 'abîmé')}, rien en stock`
+  return `Valider : ${dire(abimes)} ${motAbime(abimes, totalAbimes(lignes, saisie))}, rien en stock`
 }

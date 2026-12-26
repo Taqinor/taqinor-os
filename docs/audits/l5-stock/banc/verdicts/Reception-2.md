@@ -1,0 +1,88 @@
+# Réception (ordinateur, 1440x900), deuxième relecture
+
+Branche `lane/l5stk-reception`, 78d35f68d3. Serveur comparé : `origin/claude/l5-stock-lot2`, 900adfe583, **par lecture seulement** (Django n'est pas installé ici).
+Les essais ont été joués dans un vrai navigateur, contre un simulateur écrit pour cette relecture d'après le code du lot 2. Les totaux de stock cités sont ceux du simulateur.
+Les chemins partent de `frontend/src/features/stock/`.
+
+## Verdict : PROCHE. Trois défauts bloquants dans le fonctionnement.
+
+L'image est très près de la planche (2,62 % de pixels différents). Les quatre bloquants de la première relecture ne se reproduisent plus tels quels, mais la correction du brouillon en a ouvert un autre (A).
+
+## Défauts bloquants
+
+**A. Un brouillon gardé ne peut plus être corrigé.** `ecrans/reception/useReception.js::garder`, l.145 et 153.
+L'écran crée le nouveau brouillon avant d'annuler l'ancien. Le serveur (`ReceptionFournisseurSerializer.create`) retire du reste dû ce que l'ancien brouillon contient déjà, donc il refuse.
+Reproduire : commande de 72, garder 70, rouvrir, mettre 71, Garder. Réponse 409 « dépasse le reste dû (2, réceptions en brouillon déduites) ». À la réouverture : 70.
+Même refus si l'on change seulement « À décider » en « Un remplacement », alors que le PATCH du lot 2 accepte ce changement.
+Valider directement fonctionne toujours.
+
+**B. Ce qui est réglé par un avoir ou un remboursement reste « à recevoir ».** `ecrans/reception/modele.js::resteDe`, l.11.
+Le reste est calculé « commandé moins reçu ». Le serveur sert `quantite_restante`, qui retire aussi ce qu'on n'attend plus ; aucun fichier de l'écran ne le lit.
+Reproduire : 72 commandés, 70 entrés, 2 en avoir. La liste annonce 2 panneaux, l'écran dit « 2 panneaux encore attendus », « Tout est arrivé » en remplit 2 et les envoie. Le serveur répond 2 en trop et ouvre un point à vérifier.
+
+**C. « Reçu » annonce un nombre qui n'est pas entré.** `useReception.js::recevoir`, l.118 ; affiché par `ecrans/reception/Communs.jsx::Resultat`, l.49.
+Le nombre vient des anciens chiffres de l'écran, pas de `trop_recu[].entre` rendu par le serveur.
+Reproduire : ouvrir la commande, une autre personne entre 70, valider 72. L'écran dit « Reçu : 72 panneaux. … 70 en trop, non ajouté au stock ». Il en est entré 2.
+
+## Défauts non bloquants
+
+- **D. Refus perdu.** Quitter l'écran pendant « Envoi… », puis réponse 409 : la liste dit « Tout est envoyé », la saisie a disparu et le refus n'est écrit nulle part. `commun/fileEnvois.js::envoyerUn`.
+- **E. « Reste à recevoir » contredit la page.** Avec « Un avoir » ou « Un remboursement », la colonne affiche 2 et la même page dit 0 en route. `ecrans/Reception.jsx`, l.38.
+- **F. Plus d'abîmés que commandé.** 80 abîmés sur 72 : « 0 en bon état + 80 à remplacer = 80 commandés ». On en a commandé 72. `modele.js::phraseLigne`, l.82.
+- **G. Photos.** Un échec après avoir quitté l'écran n'est jamais dit. Après « Annuler », le message « La réception est enregistrée. Réessayer les photos » reste. La photo d'un article remis à 0 abîmé disparaît sans un mot.
+- **H. Brouillon périmé.** Il est bien annoncé (« Ne le validez pas »), mais il bloque « Garder en brouillon » (409) et cet écran n'offre aucun moyen de l'annuler avant validation.
+- **I. Clé réutilisée.** Garder 70, puis 71, puis 70 : l'écran rejoue le premier brouillon, déjà annulé, puis annule le dernier. Il n'en reste aucun, et l'écran dit « Brouillon gardé ». `useReception.js::ecrireUneFois`, l.87. Caché par A aujourd'hui ; il apparaîtra quand A sera corrigé.
+- **J. Réception gardée hors ligne.** Quand elle part, l'écran dit seulement qu'elle est partie : rien sur le trop reçu.
+- **K. Photos rattachées par produit** (`ecrans/reception/photos.js`, l.4-12). Deux lignes du même produit peuvent échanger leurs photos. Lu, non joué.
+- **L. Compteur « Abîmé »** coupé à partir de 4 chiffres (1200 se lit « 12 »). Le champ accepte -1 et 12,7.
+
+## Premiers défauts rejoués
+
+| Premier défaut | Résultat |
+|---|---|
+| Brouillon compté deux fois à la validation | corrigé : `brouillon` part dans le même envoi |
+| Résultat qui reste sur la commande suivante | corrigé |
+| Réception gardée perdue à la suivante | corrigé : 2 clés, les deux entrent |
+| Champs absents du serveur | corrigé avec le lot 2, pas avec le lot 1 |
+| Garder détruit l'ancien brouillon | partiel, et régression A |
+| Brouillon annulé quand la validation est refusée | corrigé |
+| Tout abîmé | corrigé : quantité 0 avec abîmés, rien en stock |
+| Accord des étiquettes, titres serrés à 1180, couleurs | corrigé |
+
+## Écran et serveur, champ par champ (lot 2, lu)
+
+| Champ | Constat |
+|---|---|
+| `numero_bon`, `brouillon`, `numeros_serie`, `abimes{quantite, suite, attente, numeros_serie, note}` | acceptés, mêmes noms, mêmes choix |
+| `quantite: 0` | acceptée seulement avec des abîmés ; l'écran n'envoie pas les lignes vides |
+| Création d'un brouillon alors qu'un autre existe | **refusée** si le total dépasse le reste (A) |
+| PATCH des lignes d'un brouillon | accepté si seuls les abîmés changent ; l'écran ne s'en sert pas |
+| Photos `photo`, `genre`, `abime` | acceptées ; refusées sur une réception annulée |
+| Filtre `statut=envoye` | servi |
+| `quantite_restante` | servi, **ignoré par l'écran** (B) |
+| `photos_bon`, `abimes[].photos` | servis, ignorés par l'écran |
+| `statut_vu` à l'annulation | non vérifié sur le lot 2 |
+
+Avec le lot 1 seul, `numero_bon`, `brouillon` et `abimes` seraient ignorés en silence et `quantite: 0` refusée. **L'écran ne doit pas partir avant le lot 2.**
+
+## Écarts avec la planche
+
+- « Autre chose est arrivé » absent. Le plan le demande (A2, l.218) et le serveur n'a pas de route pour cela. Écart au plan, à trancher par le fondateur.
+- Vignettes de photos d'un brouillon absentes. Le lot 2 les sert : à afficher.
+- « sur son téléphone » absent : acceptable, le serveur ne connaît pas l'appareil.
+- « Livraisons » au lieu d'« Achats » pour le magasinier : acceptable, la page Achats ne lui est pas ouverte.
+- Lien « Lots, dates » retiré : acceptable seulement si un brouillon périmé peut s'annuler (H).
+
+## Essais réussis
+
+Réponse perdue : 2 envois, même clé, une seule entrée. Perdue puis écran rouvert : 3 envois, même clé, 30 entrés. Double appui : 1 envoi. Changement de commande : rien ne passe de l'une à l'autre. 80 comptés sur 72 : 72 entrés, 8 en trop, dit. Photos en échec : « Réessayer » reprend les mêmes clés, 3 photos, aucun double.
+1180x820 : rien ne déborde, Valider visible (260x56). La colonne de droite défile et le bloc « à réclamer » est coupé par le bas.
+`Reception.test.jsx` : 12 sur 12. Aucun de ces tests ne porte sur les photos.
+
+## Non couvert
+
+Serveur réel, vrai appareil photo, mesure au pixel de chaque position et couleur.
+
+## OPTIONNEL
+
+« 1 pompe abîmé » (accord). Texte « (facultatif) » coupé à 1180. Commentaire de `useReception.js`, l.133, dépassé par le lot 2.

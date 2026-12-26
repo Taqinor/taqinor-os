@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import stockApi from '../../../../api/stockApi'
 import { frenchError } from '../../../../lib/frenchError'
-import { todayLocalIso } from '../../../../lib/dateLocale'
 import { makeOpId } from '../../../../lib/offlineOutbox'
 import { erreurComptageSeries, parseSeries } from '../../../../pages/stock/numerosSerie'
 import { usePermissionAchats } from '../../useVoitPrixAchat'
@@ -10,9 +9,11 @@ import { adresses, lectures } from '../../commun/api'
 import useLecture from '../../commun/useLecture'
 import useEnvois from '../../commun/useEnvois'
 import {
-  depuisBrouillon, entre, lignesDuBrouillon, lignesServeur, nombre, resteDe, saisieDe, signature, totalAbimes, trierBrouillons,
+  bons, depuisBrouillon, entre, lignesServeur, nombre, nomCourt, photosServies, recusSelon, resteDe, saisieDe, totalAbimes, trierBrouillons,
 } from './modele'
 import { envoyerPhotos, preparerPhotos } from './photos'
+import { bilanEnvoi, garder } from './serveur'
+import { toastError } from '../../../../lib/toast'
 
 const liste = (d) => d?.results ?? d ?? []
 const REPOS = { encours: false, erreur: null, garde: false, gardee: false, partie: false, fait: null, annule: false, avis: null }
@@ -37,7 +38,8 @@ export default function useReception({ telephone = false } = {}) {
     const tri = trierBrouillons(liste(br.data))
     // Les abîmés et le numéro du bon ne sont servis que par la fiche de la réception.
     const fiche = tri.brouillon ? await stockApi.getReceptionFournisseur(tri.brouillon.id).then((r) => r.data).catch(() => null) : null
-    return { bc: bc.data, lignes, brouillon: tri.brouillon && { ...tri.brouillon, ...fiche }, perimes: tri.perimes, autres: tri.autres }
+    const connues = liste(br.data).map((r) => r.id)
+    return { bc: bc.data, lignes, connues, brouillon: tri.brouillon && { ...tri.brouillon, ...fiche }, perimes: tri.perimes, autres: tri.autres }
   }, [commande])
   const lecture = useLecture(lire)
   const { donnees, relire } = lecture
@@ -47,7 +49,10 @@ export default function useReception({ telephone = false } = {}) {
   const [photosBon, setPhotosBon] = useState([])
   const [brouillon, setBrouillon] = useState(null)
   const [etat, setEtat] = useState(REPOS)
-  const cles = useRef({})
+  const [jetes, setJetes] = useState([])
+  const dernier = useRef(null)
+  const monte = useRef(true)
+  useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
   // La clé de la réception en un appel : la même pour un second appui ou une panne, neuve après une réussite.
   const [cleRecevoir, setCleRecevoir] = useState(makeOpId)
 
@@ -63,16 +68,17 @@ export default function useReception({ telephone = false } = {}) {
   const adresse = commande ? adresses.recevoir(commande) : null
   const attente = gardes.find((g) => g.url === adresse) ?? null
   const refus = refuses.find((g) => g.url === adresse) ?? null
-  const attendait = useRef(false)
+  const attendait = useRef(null)
   useEffect(() => {
     if (etat.encours) return
     const avant = attendait.current
-    attendait.current = Boolean(attente)
+    attendait.current = attente ? { corps: attente.corps, lignes: donnees?.lignes ?? [], connues: donnees?.connues ?? [] } : null
     if (avant && !attente && !refus && !etat.fait) {
       setEtat({ ...REPOS, partie: true })
       relire()
+      bilanEnvoi(commande, avant).then((bilan) => bilan && setEtat((e) => (e.partie ? { ...e, partie: bilan } : e))).catch(() => {})
     }
-  }, [attente, refus, etat.encours, etat.fait, relire])
+  }, [attente, refus, etat.encours, etat.fait, relire, commande, donnees])
 
   const lignes = donnees?.lignes ?? []
   const changer = (l, valeurs) => setSaisie((s) => ({ ...s, [l.id]: { ...saisieDe(s, l), ...valeurs } }))
@@ -83,11 +89,14 @@ export default function useReception({ telephone = false } = {}) {
   const recu = entre(lignes, saisie)
   const rienAValider = !recu.some(([, n]) => n > 0) && totalAbimes(lignes, saisie) === 0
 
-  // Même corps renvoyé = même clé : un deuxième appui n'écrit jamais deux fois.
-  const ecrireUneFois = (quoi, requete) => {
-    const sig = `${quoi}:${JSON.stringify(requete)}`
-    cles.current[sig] ||= makeOpId()
-    return envoyer({ titre: `Réception ${donnees.bc.reference}`, ...requete, cle: cles.current[sig] })
+  /* Un envoi resté sans réponse et redemandé à l'identique garde sa clé ; après une réussite, ou après un autre geste,
+     elle est neuve : 70, puis 71, puis 70 sont trois écritures. */
+  const ecrire = async (requete) => {
+    const sig = JSON.stringify(requete)
+    if (dernier.current?.sig !== sig) dernier.current = { sig, cle: makeOpId() }
+    const r = await envoyer({ titre: `Réception ${donnees.bc.reference}`, ...requete, cle: dernier.current.cle })
+    if (r.etat === 'envoye') dernier.current = null
+    return r
   }
 
   const HORS_LIGNE = 'Sans réseau : le brouillon ne se garde pas. Validez : la réception partira au retour du réseau.'
@@ -97,6 +106,10 @@ export default function useReception({ telephone = false } = {}) {
 
   const photographier = async (reception, photos) => {
     const ratees = await envoyerPhotos(envoyer, reception, photos)
+    if (!monte.current) {
+      if (ratees.length) toastError(`${ratees.length} photo(s) de la réception ${donnees.bc.reference} non envoyée(s). Gardez-les sur le téléphone.`)
+      return
+    }
     setEtat((e) => (e.fait ? { ...e, fait: { ...e.fait, ratees } } : e))
   }
 
@@ -115,12 +128,12 @@ export default function useReception({ telephone = false } = {}) {
     }
     const servi = r.donnees ?? {}
     const fait = {
-      id: servi.reception?.id ?? null, paires: recu, trop: servi.trop_recu ?? [], ratees: [],
+      id: servi.reception?.id ?? null, paires: recusSelon(bons(lignes, saisie), servi.trop_recu), trop: servi.trop_recu ?? [], ratees: [],
       abimes: lignes.map((l) => [l, nombre(saisieDe(saisie, l).abime)]),
       abimesPerdus: receptions.some((x) => x.abimes) && !Array.isArray(servi.abimes),
       brouillonOuvert: brouillon && servi.brouillon_annule !== true ? brouillon.reference : null,
     }
-    const photos = preparerPhotos(servi, lignes, photosBon, (l) => saisieDe(saisie, l).photos, makeOpId)
+    const photos = preparerPhotos(servi, lignes, photosBon, (l) => saisieDe(saisie, l), makeOpId)
     setCleRecevoir(makeOpId())
     setBrouillon(null)
     if (photos.length) {
@@ -128,33 +141,6 @@ export default function useReception({ telephone = false } = {}) {
       else fait.ratees = photos
     }
     return { gardee: false, fait }
-  }
-
-  /* Le serveur ne change pas les lignes d'un brouillon : des nombres différents en créent un NOUVEAU, puis seulement
-     l'ancien est annulé. Une création refusée ou gardée ne détruit rien. */
-  const garder = async () => {
-    const corpsLignes = lignesServeur(lignes, saisie)
-    if (brouillon && signature(lignesDuBrouillon(brouillon)) === signature(corpsLignes)) {
-      if ((brouillon.numero_bon || '') !== bl.trim()) {
-        await ecrireUneFois('numero', { methode: 'patch', url: `${adresses.receptions}${brouillon.id}/`, corps: { numero_bon: bl.trim() } })
-      }
-      const suite = { ...brouillon, numero_bon: bl.trim() }
-      setBrouillon(suite)
-      return {}
-    }
-    const r = await ecrireUneFois('creer', {
-      url: adresses.receptions,
-      corps: { bon_commande: donnees.bc.id, date_reception: todayLocalIso(), ...numeroBon(), lignes: corpsLignes },
-    })
-    if (r.etat === 'garde') return { garde: true }
-    setBrouillon(r.donnees)
-    if (!brouillon) return {}
-    try {
-      await ecrireUneFois('jeter', { url: `${adresses.receptions}${brouillon.id}/annuler/`, corps: { statut_vu: 'brouillon' } })
-      return {}
-    } catch {
-      return { avis: `Le nouveau brouillon est gardé, mais ${brouillon.reference} n'a pas été annulé.` }
-    }
   }
 
   const agir = async (geste) => {
@@ -170,19 +156,28 @@ export default function useReception({ telephone = false } = {}) {
 
   const garderBrouillon = () => agir(async () => {
     if (telephone && sansReseau()) return { erreur: HORS_LIGNE }
-    const suite = await garder()
-    return nombrePhotos() ? { avis: 'Les photos ne sont pas gardées avec le brouillon.', ...suite } : suite
+    const suite = await garder({
+      bc: donnees.bc, brouillon, corpsLignes: lignesServeur(lignes, saisie), bl: bl.trim(), horsLigne: sansReseau(), ecrire, setBrouillon,
+    })
+    return nombrePhotos() && !suite.erreur ? { avis: 'Les photos ne sont pas gardées avec le brouillon.', ...suite } : suite
   })
   const valider = () => agir(recevoir)
+  const jeter = (perime) => agir(async () => {
+    const r = await ecrire({ url: `${adresses.receptions}${perime.id}/annuler/`, corps: { statut_vu: 'brouillon' } })
+    if (r.etat === 'garde') return { avis: "Sans réseau : l'annulation partira au retour du réseau." }
+    setJetes((j) => [...j, perime.id])
+    return {}
+  })
   const reprendrePhotos = () => photographier(etat.fait.id, etat.fait.ratees)
   const annuler = () => agir(async () => {
-    const r = await ecrireUneFois('annuler', { url: `${adresses.receptions}${etat.fait.id}/annuler/`, corps: { statut_vu: 'confirme' } })
+    const r = await ecrire({ url: `${adresses.receptions}${etat.fait.id}/annuler/`, corps: { statut_vu: 'confirme' } })
     return r.etat === 'garde' ? { erreur: "Sans réseau : l'annulation partira au retour du réseau." } : { annule: true }
   })
 
   return {
     commande, droit, lecture, bc: donnees?.bc, lignes, livraisons: donnees?.livraisons, tronque: donnees?.tronque,
-    perimes: donnees?.perimes ?? [], autres: donnees?.autres ?? [], brouillon, saisie, bl, setBl, changer, setSaisie, photosBon, setPhotosBon,
+    perimes: (donnees?.perimes ?? []).filter((r) => !jetes.includes(r.id)), autres: (donnees?.autres ?? []).filter((r) => !jetes.includes(r.id)), brouillon, jeter,
+    photosOubliees: lignes.filter((l) => !nombre(saisieDe(saisie, l).abime) && saisieDe(saisie, l).photos.length + photosServies(brouillon, l).length > 0).map(nomCourt), saisie, bl, setBl, changer, setSaisie, photosBon, setPhotosBon,
     photosSaisies: nombrePhotos(), series: lignes.map((l) => [l, parseSeries(saisieDe(saisie, l).series).length]),
     attente: etat.encours ? null : attente, refus: etat.encours ? null : refus,
     recu, rienAValider, erreurSaisie, garderBrouillon, valider, annuler, reprendrePhotos, ...etat,

@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom'
 import Icone from '../../dessin/Icone'
 import { Compteur, EtatEnvoi, EtatLecture } from '../../commun/Pieces'
 import { parseSeries } from '../../../../pages/stock/numerosSerie'
-import { enMots, motifBloquant, nombre, nomCourt, nomGenre, resteDe, saisieDe } from './modele'
+import { enMots, motAbime, motifBloquant, nombre, nomCourt, nomGenre, resteDe, saisieDe } from './modele'
 import { pluriel, quantite } from '../../commun/mots'
 
 export function Stepper({ ligne, champ, valeur, surChange, className = '' }) {
   const libelle = champ === 'abime' ? `Abîmés, ${ligne.produit_nom || ligne.designation}` : `En bon état, ${ligne.produit_nom || ligne.designation}`
-  const long = String(valeur ?? '').length > 4 ? ' rec-pas--long' : ''
+  // La case « Abîmé » est plus étroite (l'alerte y tient sa place) : elle se resserre dès 4 chiffres.
+  const long = String(valeur ?? '').length > (champ === 'abime' ? 3 : 4) ? ' rec-pas--long' : ''
   return <Compteur libelle={libelle} valeur={champ === 'abime' && !valeur ? 0 : valeur} onChange={surChange} className={`${className}${long}`} />
 }
 
@@ -36,24 +37,42 @@ export function Series({ ligne, reception }) {
   )
 }
 
+const TropRecu = ({ trop }) => trop.map((t, i) => <p key={i}>{`${t.nom} : ${t.en_trop} en trop, non ajouté au stock.`}</p>)
+
+/** La réception gardée hors ligne est partie : ce que le serveur en dit, quand on l'a retrouvée. */
+function Partie({ partie }) {
+  if (!partie) return null
+  return (
+    <div className="rec-alerte" role="status">
+      <p>{`La réception gardée est partie${partie.recus ? ` : ${partie.recus} en stock` : ''}. Voici ce qui reste.`}</p>
+      {partie.trop && <TropRecu trop={partie.trop} />}
+    </div>
+  )
+}
+
 /** Après validation : ce qui est entré, et le retour en arrière. */
 export function Resultat({ reception, telephone = false }) {
   const { fait, annule, annuler, erreur, encours, lignes, reprendrePhotos } = reception
   const abimes = fait.abimes.filter(([, n]) => n > 0)
   const n = abimes.reduce((t, [, x]) => t + x, 0)
   const recus = enMots(fait.paires)
+  const titre = () => {
+    if (annule) return "Annulé : la réception n'est plus en stock."
+    if (recus) return `Reçu : ${recus}.`
+    return n ? `Enregistré : ${enMots(abimes)} ${motAbime(abimes, n)}, rien en stock.` : "Enregistré : rien n'est entré en stock."
+  }
   const rangements = [...new Set(lignes.map((l) => l.article?.rangement).filter(Boolean))]
   return (
     <section className="st-carte rec-fait" role="status">
       <span className="rec-fait__coche" data-annule={annule || undefined}><Icone nom={annule ? 'retour' : 'coche'} taille={34} trait={2.6} /></span>
-      <h2>{annule ? "Annulé : la réception n'est plus en stock." : recus ? `Reçu : ${recus}.` : `Enregistré : ${enMots(abimes)} ${pluriel(n, 'abîmé')}, rien en stock.`}</h2>
+      <h2>{titre()}</h2>
       {!annule && telephone && rangements.length > 0 && <p>{`À ranger : ${rangements.join(' · ')}`}</p>}
-      {fait.trop.map((t) => <p key={t.produit_id}>{`${t.nom} : ${t.en_trop} en trop, non ajouté au stock.`}</p>)}
+      <TropRecu trop={fait.trop} />
       {!annule && fait.brouillonOuvert && (
         <p role="alert" className="rec-alerte">{`L'ancien brouillon ${fait.brouillonOuvert} n'a pas été annulé. Ne le validez pas : sa marchandise vient d'entrer.`}</p>
       )}
       {!annule && fait.abimesPerdus && <p role="alert" className="rec-alerte">{"Les abîmés n'ont pas été enregistrés. Gardez leurs numéros et leurs photos."}</p>}
-      {fait.ratees.length > 0 && (
+      {!annule && fait.ratees.length > 0 && (
         <p role="alert" className="rec-alerte">
           {`${fait.ratees.length} ${pluriel(fait.ratees.length, 'photo')} non ${pluriel(fait.ratees.length, 'envoyée')}. La réception est enregistrée. `}
           {fait.id && <button type="button" className="st-bouton st-bouton--lien" onClick={reprendrePhotos}>Réessayer les photos</button>}
@@ -72,7 +91,12 @@ export function Resultat({ reception, telephone = false }) {
 export function Bloque({ reception }) {
   const { lecture, bc } = reception
   if (!bc) return <EtatLecture chargement={lecture.chargement} erreur={lecture.erreur} relire={lecture.relire} />
-  return <p className="st-etat">{motifBloquant(reception)} <Link className="st-bouton st-bouton--contour" to="/stock/recevoir">Livraisons attendues</Link></p>
+  return (
+    <>
+      <Partie partie={reception.partie} />
+      <p className="st-etat">{motifBloquant(reception)} <Link className="st-bouton st-bouton--contour" to="/stock/recevoir">Livraisons attendues</Link></p>
+    </>
+  )
 }
 
 /** La réception de cette commande attend (ou a été refusée) : rien ne se ressaisit. */
@@ -108,17 +132,32 @@ export function Question({ tout }) {
   )
 }
 
+/** Un brouillon qu'on ne reprend pas compte quand même pour le serveur : il s'annule ici. */
+function ABrouillon({ reception, brouillons, texte }) {
+  if (!brouillons.length) return null
+  return (
+    <div className="rec-alerte" role="status">
+      <p>{texte}</p>
+      {brouillons.map((b) => (
+        <button key={b.id} type="button" className="st-bouton st-bouton--lien" disabled={reception.encours}
+          onClick={() => reception.jeter(b)}>{`Annuler le brouillon ${b.reference}`}</button>
+      ))}
+    </div>
+  )
+}
+
 export function Messages({ reception }) {
-  const { erreur, erreurSaisie, garde, partie, perimes, autres, avis } = reception
+  const { erreur, erreurSaisie, garde, partie, perimes, autres, avis, photosOubliees } = reception
+  const noms = (liste) => liste.map((p) => p.reference).join(', ')
   return (
     <>
-      {partie && <p className="rec-alerte" role="status">La réception gardée est partie. Voici ce qui reste.</p>}
-      {perimes.length > 0 && (
-        <p className="rec-alerte" role="status">
-          {`${perimes.map((p) => p.reference).join(', ')} : brouillon antérieur à la dernière réception, non repris. Ne le validez pas.`}
-        </p>
+      <Partie partie={partie} />
+      <ABrouillon reception={reception} brouillons={perimes}
+        texte={`${noms(perimes)} : brouillon antérieur à la dernière réception, non repris. Ne le validez pas.`} />
+      <ABrouillon reception={reception} brouillons={autres} texte={`Autre brouillon sur cette commande : ${noms(autres)}.`} />
+      {photosOubliees.length > 0 && (
+        <p className="rec-alerte" role="status">{`Les photos de ${photosOubliees.join(', ')} ne partiront pas : 0 abîmé. Remettez l'abîmé pour les joindre.`}</p>
       )}
-      {autres.length > 0 && <p className="rec-alerte" role="status">{`Autre brouillon sur cette commande : ${autres.map((p) => p.reference).join(', ')}.`}</p>}
       {avis && <p className="rec-alerte" role="status">{avis}</p>}
       {(erreurSaisie || erreur) && <p className="rec-alerte" role="alert">{erreurSaisie || erreur}</p>}
       {garde && <p className="rec-alerte" role="status">Sans réseau : gardé sur le téléphone. La réception reste à valider.</p>}

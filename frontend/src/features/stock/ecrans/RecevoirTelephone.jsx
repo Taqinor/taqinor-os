@@ -7,10 +7,10 @@ import { chiffresDe, compte, quantite } from '../commun/mots'
 import useReception from './reception/useReception'
 import Liste from './reception/Liste'
 import { Bloque, EnAttente, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
-import Abimes, { Photo } from './reception/Abimes'
+import Abimes, { Photo, Servies } from './reception/Abimes'
 import useToutArrive from './reception/useToutArrive'
 import {
-  changerAbime, libelleValider, motifBloquant, nomCourt, nombre, phraseLigne, resteDe, saisieDe, suivi, toutArrive,
+  changerAbime, libelleValider, motifBloquant, nomCourt, nombre, phraseLigne, resteApres, saisieDe, suivi, toutArrive,
 } from './reception/modele'
 import { parseSeries } from '../../../pages/stock/numerosSerie'
 
@@ -42,7 +42,7 @@ function Ouvert({ ligne, reception }) {
 
 function Replie({ ligne, reception, ouvrir }) {
   const s = saisieDe(reception.saisie, ligne)
-  const manque = Math.max(resteDe(ligne) - nombre(s.bon), 0)
+  const manque = resteApres(ligne, s)
   const series = parseSeries(s.series)
   return (
     <section className="st-carte rect-replie" aria-label={nomCourt(ligne)}>
@@ -70,6 +70,7 @@ function Saisie({ reception }) {
         </Photo>
         <button type="button" className="rect-tout" onClick={tout.lancer}><Icone nom="coche" taille={20} trait={2.2} /><span>Tout est arrivé <br />comme commandé</span></button>
       </div>
+      {reception.brouillon?.photos_bon?.length > 0 && <div className="rec-preuves"><Servies photos={reception.brouillon.photos_bon} nom="du bon" /></div>}
       <Question tout={tout} />
       {lignes.map((l) => (l.id === courant
         ? <Ouvert key={l.id} ligne={l} reception={reception} />
@@ -85,16 +86,15 @@ function Saisie({ reception }) {
 
 function Ecran() {
   const reception = useReception({ telephone: true })
-  const { bc, commande, lignes, fait, brouillon, lecture, attente, refus } = reception
+  const { bc, commande, lignes, fait, lecture, attente, refus } = reception
   const bloque = commande ? motifBloquant(reception) : null
   const titre = commande ? `Livraison ${bc?.fournisseur_nom ?? ''}` : 'Recevoir une livraison'
-  const instant = brouillon?.modifiee_le ?? brouillon?.date_creation ?? lecture.lueA
   return (
     <div className="rect">
       <TeteTelephone titre={titre} retour={commande ? '/stock/recevoir' : null}>
         {bc && <p>{`Commande ${bc.reference} · ${compte(lignes.length, 'article')}`}</p>}
       </TeteTelephone>
-      <EtatEnvoi apres={instant ? chiffresDe(instant) : null} />
+      <EtatEnvoi apres={lecture.lueA ? chiffresDe(lecture.lueA) : null} />
       {!commande && <Liste reception={reception} />}
       {commande && (fait ? <Resultat reception={reception} telephone />
         : attente || refus ? <EnAttente reception={reception} telephone />

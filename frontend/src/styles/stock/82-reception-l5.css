@@ -54,6 +54,7 @@
 .stock-l5 .rec-entete .rec-photo-bon { flex: none; width: 160px; height: 44px; background: var(--st-surface-2); font-size: 14px; }
 .stock-l5 .rec-photo__compte { font-size: 12px; color: var(--st-texte-2); }
 .stock-l5 .st-compteur.rec-pas--long input { font-size: 16px; }
+.stock-l5 .rec-pas-abime[data-abime] .st-compteur.rec-pas--long input { width: 40px; margin-left: 8px; font-size: 14px; letter-spacing: -0.02em; }
 .stock-l5 .rec-serie { color: var(--st-texte-2); margin-top: 14px; min-height: 56px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 6px 0 16px; border-radius: 14px; background: var(--st-surface-2); font-size: 13px; }
 .stock-l5 .rec-serie > svg:first-child { color: var(--st-texte-2); }
 .stock-l5 .rec-serie strong { font: 600 14px var(--st-titre); letter-spacing: 0.01em; color: var(--st-texte); }
@@ -83,6 +84,7 @@
 .stock-l5 .rec-final p strong { color: var(--st-texte); }
 .stock-l5 .st-bouton.rec-valider { width: 100%; min-height: 56px; gap: 10px; border-radius: 16px; }
 .stock-l5 .rec-final > .st-bouton--discret { width: 100%; border-radius: 12px; font-size: 14px; }
+.stock-l5 .rec .rec-alerte p, .stock-l5 .rect .rec-alerte p { margin: 0; font: inherit; color: inherit; }
 .stock-l5 .rec .rec-alerte, .stock-l5 .rect .rec-alerte { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--st-manque); }
 .stock-l5 .rec-liste { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 12px 24px; }
 .stock-l5 .rec-liste__rang { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--st-filet-2); }
@@ -99,4 +101,4 @@
   .stock-l5 .rec-grille { min-width: 0; grid-template-columns: minmax(140px, 1fr) 64px 64px 150px 150px 56px; column-gap: 8px; }
   .stock-l5 .rec-colonnes, .stock-l5 .rec-ligne { min-width: 664px; }
 }
-@media (max-width: 1350px) { .stock-l5 .rec-entete { gap: 8px; } .stock-l5 .rec-entete > input { width: 240px; } }
+@media (max-width: 1350px) { .stock-l5 .rec-entete { gap: 8px; } .stock-l5 .rec-entete > input { width: 256px; padding: 0 10px; font-size: 12px; } }

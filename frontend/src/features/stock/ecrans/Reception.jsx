@@ -8,16 +8,15 @@ import useReception from './reception/useReception'
 import Liste from './reception/Liste'
 import Effet from './reception/Effet'
 import { Bloque, EnAttente, Messages, Question, Resultat, Series, Stepper } from './reception/Communs'
-import Abimes, { Photo } from './reception/Abimes'
+import Abimes, { Photo, Servies } from './reception/Abimes'
 import useToutArrive from './reception/useToutArrive'
 import {
-  attendus, changerAbime, enMots, libelleValider, livraisonsAttendues, motifBloquant, nombre, phraseLigne, resteDe, saisieDe, suivi, toutArrive,
+  attendus, changerAbime, enMots, libelleValider, livraisonsAttendues, motifBloquant, nombre, phraseLigne, resteApres, saisieDe, suivi, toutArrive,
 } from './reception/modele'
 
 /* Stock L5 — « Recevoir la livraison » au bureau. Styles : 82-reception-l5.css. */
 function Ligne({ ligne, reception }) {
   const s = saisieDe(reception.saisie, ligne)
-  const reste = resteDe(ligne)
   const phrase = phraseLigne(ligne, s)
   const abime = nombre(s.abime)
   return (
@@ -35,7 +34,7 @@ function Ligne({ ligne, reception }) {
           <Stepper ligne={ligne} champ="abime" valeur={s.abime} className="rec-pas"
             surChange={(n) => reception.changer(ligne, changerAbime(ligne, s, nombre(n)))} />
         </div>
-        <span className="rec-nb rec-nb--reste">{quantite(Math.max(reste - nombre(s.bon), 0))}</span>
+        <span className="rec-nb rec-nb--reste">{quantite(resteApres(ligne, s))}</span>
       </div>
       {phrase && (
         <p className="rec-phrase" data-ton={phrase.ton}><Icone nom={phrase.ton === 'ok' ? 'coche' : 'alerte'} taille={14} trait={2.4} />{phrase.texte}</p>
@@ -58,6 +57,7 @@ function Saisie({ reception }) {
           <Link to={achats ? '/stock/achats' : '/stock/recevoir'} className="rec-retour"><Icone nom="gauche" taille={18} />{achats ? 'Achats' : 'Livraisons'}</Link>
           <input aria-label="Numéro du bon de livraison" placeholder="Numéro du bon de livraison (facultatif)" value={bl} onChange={(e) => setBl(e.target.value)} />
           <Photo libelle="Photo du bon" fichiers={photosBon} ajouter={setPhotosBon} className="rec-photo-bon">Photo du bon</Photo>
+          <Servies photos={brouillon?.photos_bon} nom="du bon" />
           <span className="rec-espace" />
           {brouillon && <span className="rec-brouillon"><Icone nom="coche" taille={16} trait={2.4} />{`Brouillon gardé à ${heure(brouillon.modifiee_le ?? brouillon.date_creation)}`}</span>}
         </div>

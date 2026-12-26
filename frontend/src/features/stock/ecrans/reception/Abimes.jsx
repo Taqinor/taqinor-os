@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../../dessin/Icone'
 import { parseSeries } from '../../../../pages/stock/numerosSerie'
-import { ATTENTES, SUITES, nomGenre, nombre, saisieDe } from './modele'
+import { ATTENTES, SUITES, nomGenre, nombre, photosServies, saisieDe } from './modele'
 
 const vignette = (fichier) => (typeof URL.createObjectURL === 'function' ? URL.createObjectURL(fichier) : null)
 
@@ -10,6 +10,9 @@ function Vue({ fichier, nom }) {
   useEffect(() => () => { if (url) URL.revokeObjectURL?.(url) }, [url])
   return url ? <img className="rec-photo" src={url} alt={nom} /> : <span className="rec-photo" role="img" aria-label={nom} />
 }
+
+/** Les images que le serveur garde déjà (même origine : la session les ouvre). */
+export const Servies = ({ photos, nom }) => (photos ?? []).map((p, i) => <img key={p.id} className="rec-photo" src={p.url} alt={`Photo gardée ${i + 1} ${nom}`} />)
 
 /** Un bouton qui ouvre l'appareil photo ou les fichiers ; les images choisies partent après la réception. */
 export function Photo({ libelle, nom, fichiers, ajouter, className = '', children }) {
@@ -70,6 +73,7 @@ export default function Abimes({ ligne, reception, telephone = false }) {
       {!telephone && <Choix titre="On attend" options={ATTENTES} valeur={s.attente} choisir={(attente) => changer({ attente })} />}
       <div className="rec-preuves" role="group" aria-label="Preuves">
         {!telephone && <span className="rec-choix__titre">Preuves</span>}
+        <Servies photos={photosServies(reception.brouillon, ligne)} nom={`d'un ${genre} abîmé`} />
         {photos}
         {telephone
           ? <button type="button" className="rec-numeros" aria-expanded={numeros} onClick={() => setNumeros(!numeros)}>

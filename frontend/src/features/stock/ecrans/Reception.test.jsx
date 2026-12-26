@@ -11,6 +11,8 @@ import { documentContrat } from '../../../test/fixtures/contractSamples'
 const request = vi.fn()
 const get = vi.fn()
 vi.mock('../../../api/axios', () => ({ default: { request: (...a) => request(...a), get: (...a) => get(...a) } }))
+const toastError = vi.fn()
+vi.mock('../../../lib/toast', async (reel) => ({ ...(await reel()), toastError: (...a) => toastError(...a) }))
 
 import { ContexteStock } from '../coque/contexteCoque'
 import Reception from './Reception'
@@ -37,10 +39,11 @@ beforeEach(() => {
   receptions = []
   reponseRecevoir = { brouillon_annule: true, abimes: [] }
   magasin += 1
+  toastError.mockReset()
   request.mockReset()
   request.mockImplementation((c) => Promise.resolve({ data: {
     id: 31, reception: { id: 90, reference: 'REC-0090' }, ...reponseRecevoir,
-    trop_recu: c.data.receptions?.[0].quantite > 72 ? SERVI.trop_recu : [],
+    trop_recu: reponseRecevoir.trop_recu ?? (c.data.receptions?.[0].quantite > 72 ? SERVI.trop_recu : []),
   } }))
   get.mockReset()
   get.mockImplementation((url) => {
@@ -80,6 +83,11 @@ function monter(Ecran, { url = '/stock/recevoir?commande=31', permissions = ['ac
 const envois = () => request.mock.calls.map(([c]) => [c.method, c.url, c.data])
 const valider = () => screen.getByRole('button', { name: /^Valider/ })
 const tout = () => userEvent.click(screen.getByRole('button', { name: /Tout est arrivé comme commandé/ }))
+
+const BROUILLON = {
+  id: 77, reference: 'REC-0077', statut: 'brouillon', date_creation: '2026-12-28T08:52:00Z',
+  lignes: [{ id: 901, ligne_commande: 311, quantite: 70 }], abimes: [],
+}
 
 describe('Recevoir au bureau', () => {
   it('ne préremplit rien, puis reçoit en un appel, les abîmés à part', async () => {
@@ -133,11 +141,6 @@ describe('Recevoir au bureau', () => {
     expect(screen.queryByText('En stock')).toBeNull()
   })
 
-  const BROUILLON = {
-    id: 77, reference: 'REC-0077', statut: 'brouillon', date_creation: '2026-12-28T08:52:00Z',
-    lignes: [{ id: 901, ligne_commande: 311, quantite: 70 }], abimes: [],
-  }
-
   it('le brouillon repris part avec la réception ; non annulé, on le dit', async () => {
     receptions = [BROUILLON]
     reponseRecevoir = {}
@@ -184,6 +187,162 @@ describe('Recevoir au bureau', () => {
   it('sans commande, liste les livraisons attendues', async () => {
     monter(Reception, { url: '/stock/recevoir' })
     expect((await screen.findByRole('link', { name: 'Recevoir' })).getAttribute('href')).toBe('/stock/recevoir?commande=31')
+  })
+})
+
+/* Les brouillons comme le lot 2 les tient : une clé rejouée rend la première réponse, un brouillon annulé sort. */
+function serveurDeBrouillons(refuser = () => false) {
+  const rejeux = new Map()
+  let suivant = 500
+  request.mockImplementation((c) => {
+    const cle = c.headers['Idempotency-Key']
+    if (rejeux.has(cle)) return Promise.resolve(rejeux.get(cle))
+    const annule = /receptions-fournisseur\/(\d+)\/annuler\/$/.exec(c.url)
+    let data = { ok: true }
+    if (annule) receptions = receptions.filter((r) => r.id !== Number(annule[1]))
+    else if (c.method === 'post') {
+      if (refuser(c.data)) return Promise.reject(Object.assign(new Error('409'), { response: { status: 409, data: { detail: 'Dépasse le reste dû.' }, headers: {} } }))
+      suivant += 1
+      data = {
+        id: suivant, reference: `REC-${suivant}`, statut: 'brouillon', date_creation: '2026-12-28T09:00:00Z',
+        lignes: c.data.lignes.map((l, i) => ({ id: suivant * 10 + i, ...l })), abimes: [],
+      }
+      receptions = [...receptions, data]
+    }
+    rejeux.set(cle, { data })
+    return Promise.resolve({ data })
+  })
+}
+const champBon = () => screen.findByRole('textbox', { name: 'En bon état, Panneau 710' })
+async function ecrireEtGarder(n) {
+  const bon = await champBon()
+  await userEvent.clear(bon)
+  await userEvent.type(bon, String(n))
+  const garder = screen.getByRole('button', { name: 'Garder en brouillon' })
+  await userEvent.click(garder)
+  await waitFor(() => expect(garder.disabled).toBe(false))
+}
+
+describe('Brouillon, reste dû et photos', () => {
+  it('A : un brouillon gardé se corrige, un seul reste', async () => {
+    receptions = [BROUILLON]
+    serveurDeBrouillons(() => receptions.length > 0) // le reste dû est pris par le brouillon encore là
+    monter(Reception)
+    await waitFor(async () => expect((await champBon()).value).toBe('70'))
+    await ecrireEtGarder(71)
+    expect(receptions.map((r) => r.lignes[0].quantite)).toEqual([71])
+    expect(screen.queryByText('Dépasse le reste dû.')).toBeNull()
+  })
+
+  it("A : un nouveau refusé remet l'ancien", async () => {
+    receptions = [BROUILLON]
+    serveurDeBrouillons((corps) => corps.lignes[0].quantite === 71)
+    monter(Reception)
+    await waitFor(async () => expect((await champBon()).value).toBe('70'))
+    await ecrireEtGarder(71)
+    expect(receptions.map((r) => r.lignes[0].quantite)).toEqual([70])
+    screen.getByText('Dépasse le reste dû.')
+  })
+
+  it('A : la suite des abîmés seule se modifie sur place', async () => {
+    receptions = [{ ...BROUILLON, abimes: [{ id: 5, ligne_reception: 901, quantite: 2, suite: 'garde', attente: 'a_decider', numeros_serie: [], note: 'coin fendu', photos: [] }] }]
+    monter(Reception)
+    await userEvent.click(await screen.findByRole('button', { name: 'Un remplacement' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Garder en brouillon' }))
+    await waitFor(() => expect(envois()).toEqual([['patch', '/stock/receptions-fournisseur/77/', {
+      numero_bon: '',
+      lignes: [{ ligne_commande: 311, quantite: 70, numeros_serie: [], abimes: { quantite: 2, suite: 'garde', attente: 'remplacement', numeros_serie: [], note: 'coin fendu' } }],
+    }]]))
+  })
+
+  it("B : ce qu'un avoir a réglé n'est plus attendu", async () => {
+    commande = { ...COMMANDE, lignes: [{ ...COMMANDE.lignes[0], quantite_recue: 70, quantite_restante: 0 }] }
+    monter(Reception)
+    await screen.findByText(/Tout est déjà reçu/)
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('C : « Reçu » dit ce qui est entré', async () => {
+    reponseRecevoir = { abimes: [], trop_recu: [{ produit_id: 1, nom: 'Panneau 710', attendu: 2, compte: 72, entre: 2, en_trop: 70, point_id: 4 }] }
+    monter(Reception)
+    await champBon()
+    await tout()
+    await userEvent.click(valider())
+    await screen.findByText('Reçu : 2 panneaux.')
+    screen.getByText('Panneau 710 : 70 en trop, non ajouté au stock.')
+  })
+
+  const photo = () => new File(['x'], 'bon.jpg', { type: 'image/jpeg' })
+  const sansPhotos = (attendre = Promise.resolve()) => {
+    const normal = request.getMockImplementation()
+    request.mockImplementation((c) => (c.url.includes('/photos/') ? attendre.then(() => Promise.reject(PANNE)) : normal(c)))
+  }
+
+  it("G : une photo ratée se dit même après avoir quitté l'écran", async () => {
+    let lacher
+    sansPhotos(new Promise((r) => { lacher = r }))
+    monter(Reception)
+    await champBon()
+    await userEvent.upload(screen.getByLabelText('Photo du bon'), photo())
+    await tout()
+    await userEvent.click(valider())
+    await screen.findByText('Reçu : 72 panneaux.')
+    await act(async () => allerA('/stock/recevoir?commande=32'))
+    await act(async () => lacher())
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining('CF-0031 non envoyée')))
+  })
+
+  it('G : après Annuler, plus de « Réessayer » ; 0 abîmé avec une photo, on prévient', async () => {
+    sansPhotos()
+    monter(Reception)
+    await champBon()
+    const abimes = screen.getByRole('group', { name: 'Abîmés, Panneau 710' })
+    await userEvent.click(abimes.querySelector('[aria-label="Un de plus"]'))
+    await userEvent.upload(screen.getByLabelText('Photos des abîmés, Panneau 710'), photo())
+    await userEvent.click(abimes.querySelector('[aria-label="Un de moins"]'))
+    screen.getByText(/ne partiront pas : 0 abîmé/)
+    await userEvent.upload(screen.getByLabelText('Photo du bon'), photo())
+    await tout()
+    await userEvent.click(valider())
+    await screen.findByRole('button', { name: 'Réessayer les photos' })
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await screen.findByText("Annulé : la réception n'est plus en stock.")
+    expect(screen.queryByRole('button', { name: 'Réessayer les photos' })).toBeNull()
+  })
+
+  it("H : un brouillon périmé s'annule ici", async () => {
+    receptions = [BROUILLON, { id: 80, reference: 'REC-0080', statut: 'confirme', date_creation: '2026-12-28T09:30:00Z' }]
+    monter(Reception)
+    await userEvent.click(await screen.findByRole('button', { name: 'Annuler le brouillon REC-0077' }))
+    await waitFor(() => expect(screen.queryByText(/brouillon antérieur/)).toBeNull())
+    expect(envois()).toEqual([['post', '/stock/receptions-fournisseur/77/annuler/', { statut_vu: 'brouillon' }]])
+  })
+
+  it('I : 70, puis 71, puis 70 laisse un brouillon à 70', async () => {
+    serveurDeBrouillons()
+    monter(Reception)
+    for (const n of [70, 71, 70]) await ecrireEtGarder(n)
+    expect(receptions.map((r) => r.lignes[0].quantite)).toEqual([70])
+  })
+
+  it('J : la réception gardée qui part dit ce qui est entré', async () => {
+    monter(Reception)
+    await champBon()
+    await tout()
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const normal = request.getMockImplementation()
+    request.mockRejectedValue(PANNE)
+    await userEvent.click(valider())
+    await screen.findByText('Réception gardée sur le téléphone.')
+    receptions = [{
+      id: 91, reference: 'REC-0091', statut: 'confirme', date_creation: '2026-12-28T10:00:00Z', lignes: [{ ligne_commande: 311, quantite: 72 }],
+      trop_recu: [{ produit_id: 1, nom: 'Panneau 710', attendu: 2, compte: 72, entre: 2, en_trop: 70 }],
+    }]
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    request.mockImplementation(normal)
+    await act(async () => { window.dispatchEvent(new Event('online')) })
+    await screen.findByText('La réception gardée est partie : 2 panneaux en stock. Voici ce qui reste.')
+    screen.getByText('Panneau 710 : 70 en trop, non ajouté au stock.')
   })
 })
 

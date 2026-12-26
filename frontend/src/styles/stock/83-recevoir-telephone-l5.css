@@ -33,8 +33,8 @@
 .stock-l5 .rect .rec-choix button { flex: 1 1 40%; min-height: 48px; padding: 0 8px; border-radius: 13px; border-color: rgb(216 195 184); text-align: left; white-space: pre-line; }
 .stock-l5 .rect .rec-choix button[aria-pressed='true'] { border-color: var(--st-nuit); }
 .stock-l5 .rect .rec-photo { width: 48px; height: 48px; }
-.stock-l5 .rect .rec-preuves button { min-height: 48px; padding: 0 10px; gap: 5px; border-color: rgb(216 195 184); border-radius: 13px; }
-.stock-l5 .rect .rec-preuves .rec-numeros { flex: 1; min-width: 0; padding: 0; white-space: nowrap; }
+.stock-l5 .rect .rec-preuves button { min-height: 48px; padding: 0 5px; gap: 5px; border-color: rgb(216 195 184); border-radius: 13px; }
+.stock-l5 .rect .rec-preuves .rec-numeros { flex: 1; min-width: max-content; padding: 0; white-space: nowrap; }
 .stock-l5 .rect .rec-preuves input:not([type='file']) { flex: 1 1 100%; height: 48px; }
 .stock-l5 .rect .rec-attente { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 8px; font-size: 15px; color: var(--st-texte-2); }
 .stock-l5 .rect .rec-attente span { flex: 1; }
@@ -60,3 +60,4 @@
 .stock-l5 .rect .rec-abimes p.rec-abimes__signer { display: flex; align-items: center; gap: 8px; padding: 0 4px; font-size: 13px; line-height: 17px; color: rgb(122 46 10); }
 .stock-l5 .rect .rec-abimes__signer svg { flex: none; }
 .stock-l5 .rect .st-compteur.rec-pas--long input { font-size: 15px; letter-spacing: -0.02em; }
+.stock-l5 .rect .rec-abimes__signer span { max-width: 200px; }
