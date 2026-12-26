@@ -62,7 +62,10 @@ export function ouvrirPdfBlob(blob, filename) {
 // bloquée/fermée entre-temps (l'appelant décide alors du repli — toast ou
 // téléchargement direct), pour ne jamais régresser QG1.
 export function openPdfInGesture() {
-  const win = window.open('', '_blank', 'noopener')
+  // Sans 'noopener' : avec lui, `window.open` rend toujours `null` (norme HTML), donc un onglet blanc et un faux
+  // « bloqué ». L'onglet ne reçoit que notre propre blob ; on coupe quand même son lien vers cette page.
+  const win = window.open('', '_blank')
+  try { if (win) win.opener = null } catch { /* déjà coupé */ }
   return {
     win,
     deliver(blob, filename) {
