@@ -281,6 +281,11 @@ class SeuilsAReglerEtProposes(Base):
             company=self.company, produit=article, mois_debut=1, mois_fin=12, seuil_min=9)
         ligne = self._lire()['results'][0]
         self.assertEqual((ligne['seuil'], ligne['etat'], ligne['proposition']), (9, 'a_commander', None))
+        # La liste, la fiche et les compteurs lisent ce même seuil, pas le 0 écrit.
+        self.assertEqual(self.api.get(PRODUITS).json()['results'][0]['etat_stock'], 'a_commander')
+        self.assertEqual(self.fiche(article)['etat_stock'], 'a_commander')
+        compteurs = self.api.get(f'{PRODUITS}compteurs/').json()
+        self.assertEqual((compteurs['a_commander'], compteurs['seuil_a_definir']), (1, 0))
 
     def test_sans_seuil_n_est_pas_bon(self):
         cable = self.article('Câble', 640, 0, promis=480)
