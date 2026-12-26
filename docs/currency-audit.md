@@ -96,12 +96,12 @@ with no rate column at all — mono-MAD in practice.
 | stock | ParametresNegoce | `apps/stock/models_negoce_params.py:16` | cout_rupture_jour_mad |
 | stock | AccordRFAFournisseur | `apps/stock/models_rfa.py:16` | montant_fixe |
 | stock | ExpeditionTransporteur | `apps/stock/models_wms.py:477` | cout_reel |
-| ventes | LigneDevis | `apps/ventes/models.py:625` | prix_manuel, prix_unitaire, remise, taux_tva, tva_base_legale |
-| ventes | AvenantDevis | `apps/ventes/models.py:956` | taux_remise_global |
-| ventes | DevisPreset | `apps/ventes/models.py:1764` | remise_globale, taux_tva |
-| ventes | LignePrixListe | `apps/ventes/models.py:2110` | prix_unitaire |
-| ventes | PalierRemiseVolume | `apps/ventes/models.py:2199` | remise_pct |
-| ventes | PlanCommission | `apps/ventes/models.py:2259` | montant_par_kwc |
+| ventes | LigneDevis | `apps/ventes/models.py:621` | prix_manuel, prix_unitaire, remise, taux_tva, tva_base_legale |
+| ventes | AvenantDevis | `apps/ventes/models.py:952` | taux_remise_global |
+| ventes | DevisPreset | `apps/ventes/models.py:1749` | remise_globale, taux_tva |
+| ventes | LignePrixListe | `apps/ventes/models.py:2095` | prix_unitaire |
+| ventes | PalierRemiseVolume | `apps/ventes/models.py:2184` | remise_pct |
+| ventes | PlanCommission | `apps/ventes/models.py:2244` | montant_par_kwc |
 | ventes | FactureSource | `apps/ventes/models_facturation.py:98` | sous_total_ht |
 | ventes | AffectationPaiement | `apps/ventes/models_facturation.py:418` | montant |
 | ventes | NoteDebit | `apps/ventes/models_facturation.py:452` | montant_ht, montant_ttc, montant_tva, remise_globale, taux_tva, ventilation_tva |
