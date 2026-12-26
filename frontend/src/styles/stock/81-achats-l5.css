@@ -102,6 +102,13 @@
 .stock-l5 .st-achats__factures h3 + .st-achats__somme { margin-top: 14px; font: 700 20px/28px var(--st-titre); color: var(--st-texte); }
 .stock-l5 .st-achats__somme small { margin-left: -3px; font: 500 13px var(--st-police); color: var(--st-texte-3); }
 .stock-l5 .st-achats__somme + p { margin-top: 4px; }
+.stock-l5 .st-achats__reclamation .st-achats__motif { -webkit-line-clamp: 2; }
+.stock-l5 .st-achats__reclamation .st-achats__attente { margin-top: 6px; font-size: 12px; }
+.stock-l5 .st-achats__numeros { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-l5 .st-achats__autres { align-self: flex-start; min-height: 24px; padding: 0; border: 0; background: none; font: 600 13px var(--st-police); color: var(--st-texte); text-decoration: underline; cursor: pointer; }
+.stock-l5 .st-achats__clore { margin-top: 6px; display: flex; gap: 8px; }
+.stock-l5 .st-achats__clore > * { flex: 1; }
+.stock-l5 .st-achats__clore + p { margin-top: 10px; }
 .stock-l5 .st-achats__motif { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .stock-l5 .st-achats__tuile .st-bouton { min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; }
 .stock-l5 .st-achats__barre { margin-top: 12px; box-sizing: border-box; min-height: 48px; padding: 2px; display: flex; gap: 2px; border-radius: 14px; background: var(--st-surface); box-shadow: var(--st-ombre); }

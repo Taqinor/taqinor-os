@@ -1,5 +1,9 @@
 // Achats, lundi 28 décembre : la TABLE DE VÉRITÉ (A2-HARMONISATION, partie A) dans la forme des réponses du serveur.
+import { readFileSync } from 'node:fs'
 import { jour, page, PRODUITS } from '../base.mjs'
+
+/* La réclamation ouverte : l'échantillon de contrat du serveur, tel quel. */
+const RECLAMATIONS = JSON.parse(readFileSync(new URL('../../../../../backend/django_core/apps/stock/contract_samples/reception_abimes.json', import.meta.url))).reclamations.reponse_200
 
 const art = (id, quantite, plus = {}) => {
   const p = PRODUITS[id - 1]
@@ -45,6 +49,7 @@ export default {
   reponse(chemin) {
     if (chemin === '/stock/aujourdhui/') return AUJOURDHUI
     if (chemin === '/stock/bons-commande-fournisseur/') return page(BONS)
+    if (chemin === '/stock/abimes-reception/') return RECLAMATIONS
     if (chemin === '/stock/retours-fournisseur/') {
       return page([{ id: 1, reference: 'RF-0001', fournisseur: 4, fournisseur_nom: 'Pompes du Sud', statut: 'brouillon', motif: '1 variateur VEICHI 5,5 kW refusé à la livraison du 8 décembre', date_creation: jour(8), lignes: [] }])
     }

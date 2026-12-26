@@ -22,7 +22,7 @@ vi.mock('../../../api/stockApi', () => ({
   },
 }))
 vi.mock('../commun/api', async (importe) => ({
-  ...(await importe()), lectures: { aujourdhui: vi.fn(), produit: vi.fn(), promis: vi.fn() },
+  ...(await importe()), lectures: { aujourdhui: vi.fn(), produit: vi.fn(), promis: vi.fn(), reclamations: vi.fn() },
 }))
 
 const SERVI = echantillon.exemple
@@ -85,6 +85,7 @@ beforeEach(() => {
   lectures.aujourdhui.mockResolvedValue(SERVI)
   lectures.produit.mockResolvedValue({ prix_achat: '620' })
   lectures.promis.mockResolvedValue({ lignes: [] })
+  lectures.reclamations.mockResolvedValue([])
   stockApi.getBonsCommandeFournisseur.mockImplementation(() => page([]))
   stockApi.getFournisseurs.mockImplementation(() => page([{ id: groupe.fournisseur_id, nom: groupe.nom, telephone: '0522000000', email: 'ventes@exemple.ma' }]))
   stockApi.getRetoursFournisseur.mockImplementation(() => page([]))
