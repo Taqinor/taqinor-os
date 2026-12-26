@@ -52,7 +52,8 @@
                 "nom": "Camionnette Youssef",
                 "quantite": 24
               }
-            ]
+            ],
+            "numeros_serie": []
           }
         ],
         "annulable": true,
@@ -91,7 +92,8 @@
                 "nom": "Dépôt principal",
                 "quantite": 2
               }
-            ]
+            ],
+            "numeros_serie": []
           }
         ],
         "annulable": false,
