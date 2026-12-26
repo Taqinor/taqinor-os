@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("installations", "0149_comptage_par_lieu"),
+        ("installations", "0151_recette_constats_client"),
     ]
 
     operations = [

@@ -401,6 +401,14 @@ def formater_montant(valeur, devise='DH', decimales=2, canal=CANAL_HTML,
                              espace=espace)
 
 
+def formater_montant_court(valeur):
+    """Montant d'une phrase à l'écran : « 300 000 DH », les centimes seulement
+    s'il y en a."""
+    montant = Decimal(str(valeur))
+    return formater_montant(
+        montant, decimales=0 if montant == montant.to_integral_value() else 2)
+
+
 def formater_pourcentage(valeur, decimales=1, canal=CANAL_HTML, espace=None):
     """Pourcentage → « 12,5 % » (la valeur est DÉJÀ en pourcentage)."""
     return formater_quantite(valeur, '%', decimales=decimales, canal=canal,

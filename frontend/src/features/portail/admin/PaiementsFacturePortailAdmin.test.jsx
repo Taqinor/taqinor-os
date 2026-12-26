@@ -32,13 +32,13 @@ describe('PaiementsFacturePortailAdmin — PACT98', () => {
   it('affiche le montant formaté et le statut', async () => {
     portailApi.admin.paiementsFacture.liste.mockResolvedValue({
       data: enveloppe([{
-        id: 1, facture_id: 77, montant: '150.00', methode: 'virement',
+        id: 1, facture_id: 77, facture_reference: 'FAC-77', montant: '150.00', methode: 'virement',
         statut: 'initie', reference: '', paye_le: null, date_creation: '2026-08-01T08:00:00Z',
       }]),
     })
     renderPage(<PaiementsFacturePortailAdmin />)
     await waitFor(() => expect(
-      screen.getAllByText('Facture #77').length).toBeGreaterThan(0))
+      screen.getAllByText('FAC-77').length).toBeGreaterThan(0))
     // Pas de séparateur de milliers en jeu ici (montant < 1000) : évite toute
     // dépendance à l'espace fine insécable rendue par Intl.NumberFormat('fr-FR').
     expect(screen.getAllByText('150,00 MAD').length).toBeGreaterThan(0)
@@ -48,13 +48,13 @@ describe('PaiementsFacturePortailAdmin — PACT98', () => {
   it('propose Rapprocher pour un paiement initié, jamais de bouton Rejeter', async () => {
     portailApi.admin.paiementsFacture.liste.mockResolvedValue({
       data: enveloppe([{
-        id: 5, facture_id: 3, montant: '900.00', methode: 'virement',
+        id: 5, facture_id: 3, facture_reference: 'FAC-3', montant: '900.00', methode: 'virement',
         statut: 'initie', reference: '', paye_le: null, date_creation: '2026-08-01T08:00:00Z',
       }]),
     })
     portailApi.admin.paiementsFacture.rapprocher.mockResolvedValue({ data: {} })
     renderPage(<PaiementsFacturePortailAdmin />)
-    await waitFor(() => expect(screen.getAllByText('Facture #3').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText('FAC-3').length).toBeGreaterThan(0))
     expect(screen.queryByRole('button', { name: /rejeter/i })).not.toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: /Rapprocher/ })[0])
     await waitFor(() => expect(portailApi.admin.paiementsFacture.rapprocher).toHaveBeenCalledWith(5))
@@ -63,13 +63,13 @@ describe('PaiementsFacturePortailAdmin — PACT98', () => {
   it("n'affiche aucune action pour un paiement déjà payé", async () => {
     portailApi.admin.paiementsFacture.liste.mockResolvedValue({
       data: enveloppe([{
-        id: 9, facture_id: 4, montant: '400.00', methode: 'carte',
+        id: 9, facture_id: 4, facture_reference: 'FAC-4', montant: '400.00', methode: 'carte',
         statut: 'paye', reference: 'CMI-1', paye_le: '2026-08-01T10:00:00Z',
         date_creation: '2026-08-01T08:00:00Z',
       }]),
     })
     renderPage(<PaiementsFacturePortailAdmin />)
-    await waitFor(() => expect(screen.getAllByText('Facture #4').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText('FAC-4').length).toBeGreaterThan(0))
     expect(screen.queryByRole('button', { name: /Rapprocher/ })).not.toBeInTheDocument()
   })
 })

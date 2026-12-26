@@ -34,8 +34,11 @@ import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { phraseDuRefus, raisonEchec } from './terrain/raisonEchec'
 import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTerrain'
+import { usePhotoSecurite } from './terrain/photoSecurite'
+import AvisPhotoSecurite from './terrain/AvisPhotoSecurite'
 import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { useSaisiesConsommees } from './terrain/useSaisiesConsommees'
+import { useQuantitesUtilisees } from './terrain/useQuantitesUtilisees'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne).
 // Le serveur remplace un montant par cette mention pour un profil qui ne voit pas les prix (`texte_libre.py`).
@@ -176,7 +179,28 @@ export function useSuppressionAvecMotif(supprimer, apres) {
   return { busy, champ, remove: (cible) => envoyer(cible, '') }
 }
 
-export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
+// lot 2 (fid-tel) — un bouton en français, jamais le « Choose File » natif du navigateur ; le champ de fichier reste
+// celui lu par add(). La plaque se photographie sur place : elle attend la sécurité signée, le numéro non.
+function PhotoPlaque({ fileRef, nom, onNom, securite }) {
+  return (
+    <div className="flex flex-col gap-1 text-[13px]">
+      <span id="serie-plaque-libelle">Photo de la plaque</span>
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={securite.ferme}
+        className="sr-only" tabIndex={-1} aria-labelledby="serie-plaque-libelle"
+        onChange={(e) => onNom(e.target.files?.[0]?.name ?? '')} />
+      <Button type="button" variant="secondary" disabled={securite.ferme} onClick={() => fileRef.current?.click()}>
+        <Camera className="size-4" aria-hidden="true" /> Choisir une photo
+      </Button>
+      <AvisPhotoSecurite photo={securite} />
+      <span className="text-muted-foreground" data-testid="serie-plaque-nom">
+        {nom || 'Aucune photo choisie'}
+      </span>
+    </div>
+  )
+}
+
+// `terrain` : l'écran de l'équipe sur place, où la photo de la plaque attend la signature de la sécurité.
+export function SerialsPanel({ intervention, onChanged, knownSeries = [], terrain = false }) {
   const id = intervention.id
   const [rows, setRows] = useState([])
   const [attendus, setAttendus] = useState(null)
@@ -196,6 +220,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   const fileRef = useRef(null)
   // lot 2 (fid-tel) — nom de la photo de plaque choisie, dit en français.
   const [plaqueNom, setPlaqueNom] = useState('')
+  const securite = usePhotoSecurite(terrain && ecritureOuverte(intervention, 'ajouter_serial') ? id : null)
   // VX94 — refocus sur le premier champ après un ajout réussi (recette
   // `newCatRef` prouvée dans ProduitForm) : la saisie sérialisée au pouce
   // enchaîne sans viser « Ajouter » puis re-viser le champ.
@@ -448,20 +473,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
               onChange={(e) => setCarac((c) => ({ ...c, fabricant: e.target.value }))} />
           </div>
         </details>
-        {/* lot 2 (fid-tel) — un bouton en français, jamais le « Choose File »
-            natif du navigateur ; le champ de fichier reste celui lu par add(). */}
-        <div className="flex flex-col gap-1 text-[13px]">
-          <span id="serie-plaque-libelle">Photo de la plaque</span>
-          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
-            className="sr-only" tabIndex={-1} aria-labelledby="serie-plaque-libelle"
-            onChange={(e) => setPlaqueNom(e.target.files?.[0]?.name ?? '')} />
-          <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}>
-            <Camera className="size-4" aria-hidden="true" /> Choisir une photo
-          </Button>
-          <span className="text-muted-foreground" data-testid="serie-plaque-nom">
-            {plaqueNom || 'Aucune photo choisie'}
-          </span>
-        </div>
+        <PhotoPlaque fileRef={fileRef} nom={plaqueNom} onNom={setPlaqueNom} securite={securite} />
         <Button size="sm" disabled={busy} onClick={add}>
           <Tag className="size-4" aria-hidden="true" /> Ajouter le relevé
         </Button>
@@ -530,6 +542,9 @@ function EchecsDeLaLigne({ echecs, ligne, onReessayer }) {
   ))
 }
 
+// Panneaux et onduleurs : le serveur les compte sur les numéros de série relevés, le nombre ne se tape pas.
+const parSeries = (li) => li.origine_quantite === 'series'
+
 export function ConsommationPanel({ intervention, onChanged }) {
   const id = intervention.id
   const [data, setData] = useState(null)
@@ -540,10 +555,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   // VX94 — refocus sur le premier champ « hors devis » après un ajout réussi.
   const extraFirstRef = useRef(null)
   const confirm = useConfirm()
-  // Dernière quantité envoyée et pas encore relue (file hors ligne) : la ligne affiche encore l'ancienne.
-  const envoyees = useRef({})
   const [attendus, setAttendus] = useState(null)
-  const [affichees, setAffichees] = useState({}) // quantité « Utilisé » telle qu'à l'écran
   const [reprises, setReprises] = useState({}) // quantité reprise des numéros relevés
   const { ops } = useSaisiesEnAttente()
   useEffect(() => {
@@ -564,19 +576,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   // cet appel partait en direct. Un 4xx APPLICATIF reste visible (il n'est
   // jamais enfilé) — seule une panne réseau met l'op en file.
   const { echecs, enregistrer, enchainer, terminer } = useSaisiesConsommees(id, dernier, poser, QUEUED_MSG)
-  // Quitter le champ sans changer la valeur n'envoie rien (« 216 » = « 216.00 »).
-  const saisirUtilisee = async (ligne, valeur) => {
-    const li = dernier.current?.lignes?.find((l) => l.id === ligne.id) ?? ligne
-    const avant = li.id in envoyees.current ? envoyees.current[li.id] : li.quantite_utilisee
-    setAffichees((a) => ({ ...a, [li.id]: valeur }))
-    if (toNumber(valeur) === toNumber(avant)) return
-    envoyees.current[li.id] = valeur
-    const r = await enregistrer(li, { ligne: li.id, quantite_utilisee: valeur })
-    // Une saisie plus récente de la même ligne garde la main.
-    if (envoyees.current[li.id] !== valeur) return
-    if (!r) envoyees.current[li.id] = avant
-    else if (!r.queued) delete envoyees.current[li.id]
-  }
+  const { affichees, saisir, champ } = useQuantitesUtilisees(dernier, enregistrer)
   const addExtra = async () => {
     if (!extra.designation.trim()) return
     setBusy(true)
@@ -600,7 +600,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
     const articles = (data?.lignes || []).filter((li) => !sorties || sorties.has(li.id))
       .map((li) => `${formatNumber((sorties ? sorties.get(li.id) : li.quantite_utilisee) ?? 0)} × ${li.designation}`).join(', ')
     // Une quantité restée au prévu alors que moins d'appareils sont relevés se redit avant la sortie de stock.
-    const ecarts = (data?.lignes || []).filter((li) => releves(li) > 0 && releves(li) < toNumber(li.quantite_utilisee))
+    const ecarts = (data?.lignes || []).filter((li) => !parSeries(li) && releves(li) > 0 && releves(li) < toNumber(li.quantite_utilisee))
       .map((li) => `${li.designation}, ${formatNumber(releves(li))} sur ${formatNumber(li.quantite_utilisee)}`).join(' ; ')
     if (!(await confirm({
       title: `Valider la consommation de ${nom} ?`,
@@ -631,7 +631,7 @@ export function ConsommationPanel({ intervention, onChanged }) {
   }
   const reprendre = (li, n) => {
     setReprises((r) => ({ ...r, [li.id]: { n, fois: (r[li.id]?.fois ?? 0) + 1 } }))
-    saisirUtilisee(li, String(n))
+    saisir(li, String(n))
   }
 
   if (loading) return <PanelLoading label="du matériel consommé" />
@@ -645,8 +645,9 @@ export function ConsommationPanel({ intervention, onChanged }) {
       {data.valide && <Badge tone="success">{`Validée${effetSurLeStock(data)}`}</Badge>}
       {!data.valide && peutCorriger && (data.lignes || []).some((li) => !li.hors_nomenclature) && (
         <p role="note" className="rounded border border-border p-2 text-[13px]">
-          Comptez les panneaux et les onduleurs réellement posés et saisissez-les dans « Utilisé ». Les
-          autres articles sont pré-remplis avec le prévu : corrigez-les avant de valider.
+          Comptez les panneaux et les onduleurs réellement posés en relevant leurs numéros de série ; sans
+          aucun numéro, saisissez-les dans « Utilisé ». Les autres articles sont pré-remplis avec le prévu :
+          corrigez-les avant de valider.
         </p>
       )}
       {(data.lignes || []).map((li) => (
@@ -657,22 +658,23 @@ export function ConsommationPanel({ intervention, onChanged }) {
             <span className="text-[12px] text-muted-foreground">Prévu : {toNumber(li.quantite_prevue) === null ? 'à renseigner' : formatNumber(li.quantite_prevue)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
-            {peutCorriger ? (<>
+            {peutCorriger && !parSeries(li) ? (<>
               <label className="text-[12px] text-muted-foreground">Utilisé</label>
               <Input key={reprises[li.id]?.fois ?? 'servie'} className="w-24" type="number" step="any"
                 aria-label={`Utilisé : ${li.designation}`}
                 defaultValue={reprises[li.id]?.n ?? toNumber(li.quantite_utilisee) ?? ''}
                 disabled={data.valide || validation}
-                onBlur={(e) => saisirUtilisee(li, e.target.value)} />
+                {...champ(li)} />
             </>) : (
-              <span className="text-[13px]">Utilisé : {toNumber(li.quantite_utilisee) === null ? 'à renseigner' : formatNumber(li.quantite_utilisee)}</span>
+              <span className="text-[13px]">Utilisé : {toNumber(li.quantite_utilisee) === null ? 'à renseigner' : formatNumber(li.quantite_utilisee)}
+                {parSeries(li) && ', compté sur les numéros de série relevés'}</span>
             )}
             {li.justification_requise && (
               <Badge tone="danger" className="flex items-center gap-1">
                 <AlertTriangle className="size-3" aria-hidden="true" /> Justifier l'écart
               </Badge>)}
           </div>
-          {!data.valide && releves(li) > 0
+          {!data.valide && !parSeries(li) && releves(li) > 0
             && releves(li) < toNumber(affichees[li.id] ?? li.quantite_utilisee) && (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px]">
               <span>{formatNumber(releves(li))} {releves(li) > 1 ? 'numéros relevés' : 'numéro relevé'}</span>
@@ -821,7 +823,7 @@ export function MemosPanel({ intervention, onChanged }) {
             <div className="flex items-center justify-between gap-2">
               {m.audio_url && <InterventionLecteurSon src={m.audio_url} className="h-8 w-full min-w-0 max-w-[220px]" classeRepli="text-[12px] text-muted-foreground" />}
               {m.audio_reserve && <span className="text-[12px] text-muted-foreground">Enregistrement réservé au bureau</span>}
-              {/* P48-01 — le droit servi : qui ne peut pas modifier ce mémo n'a pas de corbeille. */}
+              {/* P48-01 — le droit servi : la corbeille n'est offerte qu'à qui la route laisse supprimer ce mémo. */}
               {m.peut_supprimer !== false && ecritureOuverte(intervention, 'supprimer_memo') && (
                 <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m)}
                   title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>

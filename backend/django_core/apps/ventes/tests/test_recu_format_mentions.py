@@ -83,9 +83,10 @@ class CompteRenduTests(SimpleTestCase):
 
 class DocumentDuDevisTests(SimpleTestCase):
     def test_le_pdf_au_cadre_vide_ne_s_appelle_pas_signe(self):
-        from apps.installations import suivi_client
+        from apps.installations import documents_vente
         vente = {'devis_id': 5, 'date_acceptation': None, 'acompte_le': None}
-        chantier = SimpleNamespace(annule=False, devis_id=5, company=None)
-        with mock.patch('apps.ventes.selectors_portail.documents_du_chantier', return_value=vente):
-            documents = suivi_client._documents_de_la_vente(chantier, None, 'jeton', '2026-12-01')
+        chantier = SimpleNamespace(pk=1, annule=False, devis_id=5, company=None)
+        with mock.patch('apps.ventes.selectors_portail.documents_du_chantier', return_value=vente), \
+                mock.patch.object(documents_vente, '_etapes', return_value=(1, [{'date': '2026-12-01'}])):
+            documents = documents_vente.documents_de_la_vente(chantier)
         self.assertEqual([d['libelle'] for d in documents], ['Devis accepté'])

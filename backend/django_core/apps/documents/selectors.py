@@ -39,3 +39,31 @@ def motif_du_refus(chantier, attestation_type=None):
     if attestation_type == 'fin_travaux' and _recette_non_conforme(chantier):
         return MSG_RECETTE_NON_CONFORME
     return None
+
+
+def actes_face_au_prix(devis):
+    """Les actes du chantier de ``devis`` que touche, ou non, un changement de
+    prix : ``(émis, signés)``, en titres. Un acte émis qui porte le prix ou
+    l'échéancier redeviendra un brouillon ; un acte signé ne bouge pas."""
+    from apps.installations.selectors import installation_for_devis
+
+    from .contrats import types as T
+    from .models import ActeContractuel
+    company = getattr(devis, 'company', None)
+    chantier = (installation_for_devis(devis, company=company)
+                if company is not None and devis.pk else None)
+    emis, signes = [], []
+    if chantier is None or chantier.annule:
+        return emis, signes
+    for acte in ActeContractuel.objects.filter(
+            company=company, chantier=chantier,
+            statut__in=(T.EMIS, T.SIGNE)).order_by('id'):
+        if acte.statut == T.SIGNE:
+            liste = signes
+        elif acte.contenu and not ({'prix', 'echeancier'} & set(acte.contenu)):
+            continue
+        else:
+            liste = emis
+        if T.TITRES[acte.type] not in liste:
+            liste.append(T.TITRES[acte.type])
+    return emis, signes

@@ -69,3 +69,16 @@ describe('PV43 — « Conception électrique » (liste des devis)', () => {
     expect(screen.queryByText(`Conception électrique — ${devisBase.reference}`)).toBeNull()
   })
 })
+
+describe('Menu « Plus d\'actions » : un geste le referme', () => {
+  it('« Supprimer » ferme le menu et rend le focus à son bouton', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderList([devisBase])
+    const bouton = within(screen.getByText(devisBase.reference).closest('tr'))
+      .getByRole('button', { name: /Plus d'actions/ })
+    const user = await ouvrirMenu(devisBase.reference)
+    await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(bouton))
+  })
+})

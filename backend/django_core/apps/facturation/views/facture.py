@@ -15,16 +15,18 @@ from .facture_rectificatifs import FactureRectificatifsActionsMixin
 from django.db import transaction
 from .facture_portes import (  # AFAC66 / VNT89 / ACNC76
     refuser_portes_fermees, refuser_portes_sous_verrou)
-from .facture_gardes import PeutEncaisser  # ADRG3
+from .facture_gardes import MOTIF_SANS_ENCAISSER, PeutEncaisser  # ADRG3
 from rest_framework.exceptions import PermissionDenied
 from apps.ventes.gardes_lecture import LectureFactures  # ERR-ASEC11-LISTE-FACTURES
 from authentication.permissions import (
     IsAnyRole,
     IsResponsableOrAdmin,
     IsAdminRole,
+    IsAdminOrResponsableTier,
 )
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50 / D-ASEC-50
 from core.conflit_etat import ConflitEtat
+from core.texte_libre import voit_montants_vente
 from core.events import facture_annulee  # ACSV112
 from core.idempotency import IdempotentCreateMixin  # ACNC2
 from core.permissions import declared_action_permissions
@@ -62,6 +64,48 @@ FACTURE_CHAMPS_RELANCE = frozenset([
 MESSAGE_MONTANT_FIGE = (
     'Montant figé après émission : corrigez par un avoir '
     '(ou remettez la facture en brouillon).')
+
+
+def _montant_devis_retenu(vue, facture):
+    """D-CHL5-81 — acompte en brouillon dont le montant diffère de celui du
+    devis : 409 marqué tant que ``montant_retenu`` ne dit pas lequel garder.
+    Rend le montant du devis s'il est retenu, sinon ``None``."""
+    from apps.ventes.domain.facturation_vente import montant_devis_divergent
+    montant = montant_devis_divergent(facture)
+    if montant is None:
+        return None
+    request = vue.request
+    choix = request.data.get('montant_retenu')
+    if choix == 'facture':
+        return None
+    if choix == 'devis':
+        for garde in (IsAdminOrResponsableTier, IsResponsableOrAdmin):
+            if not garde().has_permission(request, vue):
+                raise PermissionDenied({'detail': (
+                    "Changer le montant d'une facture exige le palier "
+                    'responsable.')})
+        return montant
+    corps = {
+        'code': 'montant_devis_different',
+        'detail': ("Le montant de cet acompte dans le devis diffère de celui "
+                   'de la facture en brouillon : choisissez lequel garder.'),
+    }
+    if voit_montants_vente(request.user):
+        corps['montant_facture'] = str(facture.montant_ttc)
+        corps['montant_devis'] = str(montant)
+    raise ConflitEtat(corps)
+
+
+def _prendre_montant_devis(request, serializer, montant):
+    """Le brouillon prend le montant du devis, par la voie « Modifier le
+    montant » ; la réponse sert la facture relue."""
+    from apps.ventes.domain.facturation_vente import (
+        FacturationVenteRefusee, modifier_montant_tranche)
+    try:
+        serializer.instance = modifier_montant_tranche(
+            serializer.instance, montant, user=request.user)
+    except FacturationVenteRefusee as exc:
+        raise ConflitEtat(exc.corps)
 
 
 @extend_schema_view(list=extend_schema(
@@ -297,6 +341,9 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
             if gels:
                 inv = effet = None
                 if passe_outre.est_directeur(user):
+                    # APOD67 — elle efface les paiements : droit d'encaissement.
+                    if not PeutEncaisser().has_permission(requete, self):
+                        raise PermissionDenied(MOTIF_SANS_ENCAISSER)
                     inv = suppression.inventaire(instance)
                     bloque = suppression.blocage(instance, inv)
                     if bloque is not None:  # une impasse : jamais proposée
@@ -319,6 +366,7 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
             instance.pk = pk  # ACSV112 — mêmes abonnés que l'annulation d'un brouillon (sav, installations)
         facture_annulee.send(sender=Facture, instance=instance, company=instance.company)
 
+    @transaction.atomic
     def perform_update(self, serializer):
         # Refus d'ÉTAT (facture non brouillon) : 409 ConflitEtat (ENF11).
         # ATOT41 — hors brouillon, tout champ de FACTURE_CHAMPS_FINANCIERS
@@ -328,6 +376,7 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
         # AFAC66 / VNT89 — mêmes portes fermées en modification (BC d'un
         # devis, devis posé ou changé par le corps).
         refuser_portes_fermees(serializer.validated_data, facture)
+        montant_devis = _montant_devis_retenu(self, facture)
         from apps.ventes.domain.facturation_ops import argent_modifie  # ATOT35
         argent_touche = argent_modifie(
             facture, serializer.validated_data, FACTURE_CHAMPS_FINANCIERS)
@@ -357,6 +406,8 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
         # AARG26 — édité à la main : le brouillon n'est plus « automatique ».
         serializer.save(updated_by=self.request.user, **(
             {'acompte_auto_le': None} if facture.acompte_auto_le else {}))
+        if montant_devis is not None:
+            _prendre_montant_devis(self.request, serializer, montant_devis)
         if argent_touche:
             from apps.ventes.models import FactureActivity
             instance = serializer.instance

@@ -259,6 +259,50 @@ class CorrectionPaiementTests(_FabriquesAfac17):
         self.assertEqual(p.facture_id, a.id)
         self.assertEqual(p.statut, 'encaisse')
 
+    def test_paiement_remise_cloturee_dit_quoi_faire(self):
+        """APOD68 — une remise clôturée ne rend plus ses paiements : le refus
+        dit le rejet ou l'annulation, jamais « retirez-le de la remise »."""
+        from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+        from apps.ventes.models import (
+            LigneRemiseEncaissement, RemiseEncaissement,
+        )
+        directeur = _api_role(self.company, DIRECTEUR_PERMISSIONS)
+        facture = self._facture()
+        p = self._paiement(facture, mode='cheque')
+        remise = RemiseEncaissement.objects.create(
+            company=self.company, technicien=self.user,
+            reference=f'REM-APOD68-{_nxt()}', date_collecte=date.today(),
+            montant_declare=Decimal('5000'), created_by=self.user)
+        LigneRemiseEncaissement.objects.create(remise=remise, paiement=p)
+
+        def refus():
+            r = self.api.post(f'{BASE}/{p.id}/annuler-saisie/',
+                              {'motif': 'Erreur'}, format='json')
+            self.assertEqual(r.data['code'], 'paiement_remis_en_banque')
+            reponses = [r, directeur.delete(f'{BASE}/{p.id}/', **ENTETE),
+                        directeur.delete('/api/django/ventes/factures/'
+                                         f'{facture.id}/', **ENTETE)]
+            for r in reponses:
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertIn(remise.reference, r.data['detail'])
+                self.assertNotIn('passe_outre', r.data)
+            return [r.data['detail'] for r in reponses]
+
+        for detail in refus():
+            self.assertIn('retirez-le de la remise', detail)
+        for statut, mot in ((RemiseEncaissement.Statut.CLOTUREE, 'clôturée'),
+                            (RemiseEncaissement.Statut.VALIDEE, 'validée')):
+            RemiseEncaissement.objects.filter(pk=remise.pk).update(
+                statut=statut)
+            for detail in refus():
+                self.assertIn(f'{remise.reference}, {mot}.', detail)
+                self.assertIn('Si le chèque est revenu impayé, rejetez-le ; '
+                              'sinon annulez la facture.', detail)
+                self.assertNotIn('retirez-le', detail)
+        p = self._relire(p)
+        self.assertEqual(p.statut, 'encaisse')
+        self.assertEqual(p.facture_id, facture.id)
+
 
 # ── Passe-outre du directeur, vague 2 (règle fondateur du 03/12/2026) ──────
 # Un paiement ne se supprime pas (il se rejette ou sa saisie s'annule) : la

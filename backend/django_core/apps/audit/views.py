@@ -29,7 +29,8 @@ from core.champs_stricts import entier_ou_400
 
 from .models import AuditLog
 from .selectors import reconstruct_as_of
-from .serializers import AuditLogSerializer, ligne_entierement_cachee
+from .serializers import (
+    AuditLogSerializer, VALEUR_RESERVEE, ligne_entierement_cachee, valeur_masquee)
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema_view
 from rest_framework import serializers as drf_serializers
@@ -502,7 +503,8 @@ def object_as_of(request, content_type, object_id):
         'content_type': content_type,
         'object_id': str(object_id),
         'as_of': result['as_of'],
-        'fields': result['fields'],
+        'fields': {champ: VALEUR_RESERVEE if valeur_masquee(ct, champ, user) else valeur
+                   for champ, valeur in result['fields'].items()},
         'covered_changes': result['covered_changes'],
     })
 
@@ -542,6 +544,8 @@ def security_events_export(request):
     fondation ``selectors.security_events`` ; jamais d'autre société."""
 
     from django.http import HttpResponse
+
+    from core.jetons import masquer_jetons
 
     from .selectors import security_events as _security_events
 
@@ -585,6 +589,6 @@ def security_events_export(request):
             entry.actor_username or (
                 entry.user.username if entry.user_id else ''),
             '',
-            (entry.detail or '').replace('\n', ' '),
+            masquer_jetons(entry.detail or '').replace('\n', ' '),
         ])
     return response

@@ -198,6 +198,7 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     from django.conf import settings
     from django.utils import timezone
     from authentication.selectors import active_companies
+    from apps.crm.selectors import partager_oppositions
     from apps.notifications.selectors import fenetre_notifications
     from .models import Intervention
     from .whatsapp_client import (
@@ -231,7 +232,9 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
                       rdv_confirme=False)
               .select_related('installation', 'installation__client', 'installation__lead',
                               'installation__technicien_responsable'))
-        for interv in qs:
+        interventions = list(qs)
+        partager_oppositions(i.installation for i in interventions)  # ACHT1923
+        for interv in interventions:
             if _rappel_deja_traite_aujourdhui(interv):  # AMSG76 — rejoué
                 continue
             cibles += 1

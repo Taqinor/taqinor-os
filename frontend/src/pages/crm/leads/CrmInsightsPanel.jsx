@@ -153,14 +153,17 @@ export function MesChiffresCard({
             </span>
             <span className="font-display text-xl font-semibold tabular-nums">{formatPercent(tauxSignature)}</span>
           </div>
-          <div>
-            <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              CA signé
-            </span>
-            <span className="font-display text-xl font-semibold tabular-nums">
-              {formatMAD(caSigne, { decimals: 0 })}
-            </span>
-          </div>
+          {/* `null` : le lecteur n'a pas le droit aux montants, la case n'existe pas. */}
+          {caSigne !== null && (
+            <div>
+              <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                CA signé
+              </span>
+              <span className="font-display text-xl font-semibold tabular-nums">
+                {formatMAD(caSigne, { decimals: 0 })}
+              </span>
+            </div>
+          )}
         </div>
 
         {attainment != null && attainment.length > 0 && (

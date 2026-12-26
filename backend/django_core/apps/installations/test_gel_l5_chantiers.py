@@ -520,8 +520,11 @@ EMPREINTES = {
         'e92e4463c07812c85de617451e860d2ff424c018b2ef580610ee944195636940',
     ECHANTILLONS / 'calepinage_retenu.json':
         '7b787f5d6a19c448a162ff58a2f77247facb8dd27911c20269e65f6b39375ec6',
+    # Recalé par l'orchestrateur le 26/12/2026 sur la décision D-CHL5-55 du
+    # fondateur : dater une pose ne change plus le responsable du chantier.
+    # Seul le texte « pourquoi » de l'échantillon a changé (commit ebf6702f84).
     ECHANTILLONS / 'chantier_planifier_pose.json':
-        'ba6d959940c9c3cc9ec88288e3261e76ee473757d814c251e41f8c58899209f4',
+        'cfe835d727a2cadea1e46a7b562e2d9ff485672aaea6e57c31efa20585a33fe3',
     ECHANTILLONS / 'etapes_chantier.json':
         '083ed3e418a9243f85efade11601a5208e19de51fd56f86d2b26eac9b36e8273',
     ACTE_PUBLIC:

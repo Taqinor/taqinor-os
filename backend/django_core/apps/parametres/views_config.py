@@ -82,6 +82,7 @@ PROFILE_CONFIG_FIELDS = [
     # contrat MRY25) : elles decident QUAND une touche de cadence tombe
     # et servent de base au KPI premier contact en minutes OUVRÉES.
     'message_heure_debut', 'appel_heure_debut', 'appel_heure_fin',
+    'heure_depart_depot',
     'vendredi_pause_debut', 'vendredi_pause_fin',
     'ramadan_debut', 'ramadan_fin',
     'ramadan_appel_debut', 'ramadan_appel_fin',

@@ -1,0 +1,169 @@
+{
+ "etape": "c04",
+ "taches": [
+  "ACHT1916",
+  "ACHT1964",
+  "ACHT1980"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:18:17.411Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "« Villa Opposée » : chaque alerte de la carte est au bandeau, mot pour mot",
+   "attendu": "Acompte attendu",
+   "lu": "Villa Opposée — test — Rabat | CHT-202612-0014 · Résidentiel | à surveiller : | Acompte attendu | Ce que voit le client",
+   "ok": true
+  },
+  {
+   "quoi": "« Maison Sans Nouvelle » : chaque alerte de la carte est au bandeau, mot pour mot",
+   "attendu": "Acompte attendu + Client sans nouvelle depuis 9 jours",
+   "lu": "Maison Sans Nouvelle — test — Salé | CHT-202612-0015 · Résidentiel | à surveiller : | Acompte attendu | à surveiller : | Client sans nouvelle depuis 9 jours | Ce que voit le client",
+   "ok": true
+  },
+  {
+   "quoi": "« ZC Sans Matériel » : chaque alerte de la carte est au bandeau, mot pour mot",
+   "attendu": "Pose lun. 4 janv., acompte non reçu",
+   "lu": "ZC Sans Matériel — test — Casablanca | CHT-202612-0047 · Résidentiel · 4,4 kWc | à régler : | Pose lun. 4 janv., acompte non reçu | Ce que voit le client",
+   "ok": true
+  },
+  {
+   "quoi": "liste de matériel vide : « à renseigner » dans « Prêt à poser ? »",
+   "attendu": "une ligne « Matériel … à renseigner »",
+   "lu": "{\"t\":\"Liste du matériel | à renseigner\",\"html\":\"<li data-cle=\\\"materiel\\\" style=\\\"display: flex; align-items: center; gap: 10px;\\\"><span role=\\\"img\\\" aria-label=\\\"à faire\\\" style=\\\"flex: 0 0 auto; width: 14px; height: 14px; margin: 0px 2px; box-sizing: border-box; border-radius: 7px; border: 2px solid var(--ch-or);\\\"\"}",
+   "ok": true
+  },
+  {
+   "quoi": "230 signes dans « Horaires d’accès » : refus en français, dit une seule fois",
+   "attendu": "une phrase, une fois (230 signes gardés dans le champ)",
+   "lu": "{\"geste\":\"clic\",\"signes\":230,\"refus\":[\"Horaires d'accès : 230 signes, 200 au plus\"],\"fois\":[1],\"avis\":[\"Horaires d'accès : 230 signes, 200 au plus. Raccourcissez-les, ou écrivez le détail dans les consignes d'accès.\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "jamais la phrase technique",
+   "attendu": "jamais /Assurez-vous que ce champ/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "rien d’enregistré",
+   "attendu": "valeur d’avant",
+   "lu": "inchangé",
+   "ok": true
+  },
+  {
+   "quoi": "Aujourd’hui a une ligne pour le conflit de « ZC Conflit Un »",
+   "attendu": "une ligne « conflit » qui le compte parmi ses chantiers",
+   "lu": "{\"titre\":\"ZC Conflit Deux — test — Casablanca\",\"detail\":\"Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Un — test — Casablanca.\",\"chantiers\":[72,104,105]}",
+   "ok": true
+  },
+  {
+   "quoi": "« ZC Conflit Un », l’autre bout du même conflit : carte et fiche disent la même phrase, qui nomme « ZC Conflit Deux »",
+   "attendu": "une seule phrase, la même",
+   "lu": "{\"carte\":[\"Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Deux — test — Casablanca\"],\"fiche\":[\"Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Deux — test — Casablanca\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "ACHT1964 : même phrase « Conflit … aussi sur … » sur Aujourd’hui, la carte et la fiche",
+   "attendu": "la même phrase, mot pour mot, aux trois",
+   "lu": "{\"aujourdhui\":[\"Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Un — test — Casablanca.\"],\"carte\":[\"Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Un — test — Casablanca\"],\"fiche\":[\"Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Un — test — Casablanca\",\"Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Un — test — Casablanca.\"]}",
+   "ok": true
+  },
+  {
+   "quoi": "ACHT1964 : le même conflit au Planning, semaine suivante",
+   "attendu": "l’Équipe Karim a trois chantiers (celui de la carte, ZC Conflit Deux, et les deux que la phrase nomme), les trois dans le conflit du mardi 29",
+   "lu": "{\"cadres\":[\"2026-12-28 ~ pl-case ~  ~ \",\" ~ pl-pile ~  ~ Usine Atlas Plast | Jour 4 sur 4 | Changer la date | Riad Fassi | Fès · pose | 2 manquent | Client à confirmer | À confirmer | Changer la date | Deux chantiers le même jour\",\" ~ pl-carte ~  ~ Usine Atlas Plast | Jour 4 sur 4\",\" ~ pl-carte ~  ~ Riad Fassi | Fès · pose | 2 manquent | Client à confirmer | À confirmer\",\"2026-12-29 ~ pl-case ~  ~ \",\" ~ pl-carte ~  ~ Hôtel Al Kasbah — Marrakech | Reprise · 64 panneaux · 37 kWc | En retard de 2 jours\",\" ~ pl-pile ~  ~ Hôtel Al Kasbah | ZC Conflit Un — test | Casablanca · pose | Client à confirmer | À confirmer | Changer la date | ZC Conflit Deux — test | Casablanca · pose | Client à confirmer",
+   "ok": true
+  },
+  {
+   "quoi": "liste coupée : dite en français",
+   "attendu": "/pas r[ée]pondu|trop de temps|n'a pas pu|impossible|r[ée]essayer/i",
+   "lu": "Impossible de charger les chantiers | Le serveur met plus de temps que prévu à répondre. Réessayez dans un instant. | Réessayer",
+   "ok": true
+  },
+  {
+   "quoi": "liste coupée : aucun mot anglais, jamais « aucun chantier »",
+   "attendu": "jamais /timeout|network error|failed|aucun chantier/i",
+   "lu": "absent",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [
+  "Failed to load resource: net::ERR_TIMED_OUT"
+ ],
+ "captures": [
+  "c04-rev_directeur-1440-carte-81.png",
+  "c04-rev_directeur-1440-fiche-81.png",
+  "c04-rev_directeur-1440-carte-82.png",
+  "c04-rev_directeur-1440-fiche-82.png",
+  "c04-….png",
+  "c04-….png",
+  "c04-….png",
+  "c04-….png",
+  "c04-….png",
+  "c04-….png",
+  "c04-….png",
+  "c04-….png",
+  "c04-….png"
+ ],
+ "notes": [
+  "« sans coche verte » : à regarder sur la capture fiche-114 (rond vide, pas de coche)",
+  "la ligne d’Aujourd’hui porte « ZC Conflit Deux — test » (chantier 105)"
+ ],
+ "verdict": "PASS",
+ "alertes_81": {
+  "carte": [
+   "Acompte attendu"
+  ],
+  "bandeau": "Villa Opposée — test — Rabat | CHT-202612-0014 · Résidentiel | à surveiller : | Acompte attendu | Ce que voit le client"
+ },
+ "alertes_82": {
+  "carte": [
+   "Acompte attendu",
+   "Client sans nouvelle depuis 9 jours"
+  ],
+  "bandeau": "Maison Sans Nouvelle — test — Salé | CHT-202612-0015 · Résidentiel | à surveiller : | Acompte attendu | à surveiller : | Client sans nouvelle depuis 9 jours | Ce que voit le client"
+ },
+ "alertes_114": {
+  "carte": [
+   "Pose lun. 4 janv., acompte non reçu"
+  ],
+  "bandeau": "ZC Sans Matériel — test — Casablanca | CHT-202612-0047 · Résidentiel · 4,4 kWc | à régler : | Pose lun. 4 janv., acompte non reçu | Ce que voit le client"
+ },
+ "conflit": {
+  "aujourdhui": [
+   "Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Un — test — Casablanca."
+  ],
+  "carte": [
+   "Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Un — test — Casablanca"
+  ],
+  "fiche": [
+   "Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Un — test — Casablanca",
+   "Conflit mardi : Équipe Karim aussi sur Hôtel Al Kasbah — Marrakech, ZC Conflit Un — test — Casablanca."
+  ],
+  "planning": [
+   "2026-12-28 ~ pl-case ~  ~ ",
+   " ~ pl-pile ~  ~ Usine Atlas Plast | Jour 4 sur 4 | Changer la date | Riad Fassi | Fès · pose | 2 manquent | Client à confirmer | À confirmer | Changer la date | Deux chantiers le même jour",
+   " ~ pl-carte ~  ~ Usine Atlas Plast | Jour 4 sur 4",
+   " ~ pl-carte ~  ~ Riad Fassi | Fès · pose | 2 manquent | Client à confirmer | À confirmer",
+   "2026-12-29 ~ pl-case ~  ~ ",
+   " ~ pl-carte ~  ~ Hôtel Al Kasbah — Marrakech | Reprise · 64 panneaux · 37 kWc | En retard de 2 jours",
+   " ~ pl-pile ~  ~ Hôtel Al Kasbah | ZC Conflit Un — test | Casablanca · pose | Client à confirmer | À confirmer | Changer la date | ZC Conflit Deux — test | Casablanca · pose | Client à confirmer | À confirmer | Changer la date | Trois chantiers le même jour",
+   " ~ pl-carte ~  ~ ZC Conflit Un — test | Casablanca · pose | Client à confirmer | À confirmer",
+   " ~ pl-carte ~  ~ ZC Conflit Deux — test | Casablanca · pose | Client à confirmer | À confirmer"
+  ],
+  "semaine_suivante": "clic",
+  "planning_dit": [
+   "Deux chantiers le même jour",
+   "ZC Conflit Un — test",
+   "ZC Conflit Deux — test",
+   "Proposé ici : ZC Conflit Deux — test",
+   "2 CONFLITS, LE PREMIER LUNDI 28",
+   "L'Équipe Hamza a deux chantiers le même jour",
+   "Régler le conflit de lundi"
+  ]
+ }
+}

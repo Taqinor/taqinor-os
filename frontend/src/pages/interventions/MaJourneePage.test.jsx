@@ -502,6 +502,12 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(regle('.chantiers-v2 .ch-journee__h2-rang')).toMatch(/justify-content: space-between/)
   })
 
+  it('passe 3 — feuille : une charge sur deux lignes tient, la carte garde 212 px sans se resserrer', () => {
+    const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
+    expect(regle('.chantiers-v2 .ch-journee__ligne--charge .ch-journee__petit')).toMatch(/line-height: 17px/)
+    expect(regle('.chantiers-v2 .ch-journee__ligne--charge .ch-journee__charge')).toMatch(/line-height: 18px/)
+  })
+
   it('lot 3 — feuille : filet des listes après la tuile (64 px), lien « Voir la liste » en couleur de lien', () => {
     const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
     expect(regle('.chantiers-v2 .ch-journee__ligne + .ch-journee__ligne::before')).toMatch(/left: 64px/)
@@ -710,6 +716,24 @@ describe('MaJourneePage (ACHT1341)', () => {
       expect(regle('.chantiers-v2 .ch-journee__manque-rang')).toMatch(/height: 48px/)
       await userEvent.click(within(rang).getByRole('button', { name: /autre demande/ }))
       expect(await screen.findByRole('dialog', { name: 'Il me manque du matériel' })).toBeInTheDocument()
+    })
+
+    it('manque envoyé puis écran rouvert sans réseau : la copie du téléphone redit la demande', async () => {
+      installationsApi.createDemandeAchat.mockResolvedValue({ data: { id: 41 } })
+      installationsApi.createDemandeAchatLigne.mockResolvedValue({ data: { id: 1 } })
+      installationsApi.soumettreDemandeAchat.mockResolvedValue({ data: {} })
+      const { unmount } = await ecran()
+      installationsApi.getMaTournee.mockRejectedValue(new Error('réseau'))
+      await userEvent.click(screen.getByRole('button', { name: /Il me manque du matériel/ }))
+      const feuille = await screen.findByRole('dialog', { name: 'Il me manque du matériel' })
+      await userEvent.type(within(feuille).getByRole('textbox', { name: 'Désignation' }), 'Connecteur MC4')
+      const lectures = installationsApi.getMaTournee.mock.calls.length
+      await userEvent.click(within(feuille).getByRole('button', { name: /Envoyer la demande/ }))
+      await waitFor(() => expect(installationsApi.getMaTournee.mock.calls.length).toBeGreaterThan(lectures))
+      unmount()
+      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      expect(await screen.findByText('Demande de matériel envoyée : 1 × Connecteur MC4')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Il me manque du matériel' })).toBeNull()
     })
 
     it('demande déjà envoyée, écran rechargé : l’arrêt servi la redit, avec « Autre demande »', async () => {
@@ -930,7 +954,8 @@ describe('MaJourneePage (ACHT1341)', () => {
       const base = { ...arret(data).stops[0], gps_consentement: 'actif', depart_depot_le: DEPART, retour_depot_le: null }
       installationsApi.getMaTournee.mockResolvedValue({
         data: { ...arret(data), stops: champs.map((c, i) => ({ ...base, id: base.id + i, ...c })) } })
-      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      render(<Provider store={configureStore({ reducer: { auth: (s = { user: { id: 5 }, role: 'normal', permissions: ['installation_voir'] }) => s } })}>
+        <MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
       await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     }
     // React affiche la puce AVANT de lancer l'effet qui ouvre le suivi : attendre l'effet, jamais
@@ -977,7 +1002,7 @@ describe('MaJourneePage (ACHT1341)', () => {
       const point = (iso) => ({ lat: 1, lng: 1, accuracy_m: 5, captured_at: iso })
       const { data } = reponseContrat('installations', 'ma_tournee_journee')
       const avant = point('2026-12-23T02:30:00.000Z')
-      localStorage.setItem(`gps-tampon-${data.stops[0].id}`, JSON.stringify([avant, point('2026-12-23T08:00:00.000Z')]))
+      localStorage.setItem(`gps-tampon-5-${data.stops[0].id}`, JSON.stringify([avant, point('2026-12-23T08:00:00.000Z')]))
       installationsApi.pingPositionsBatch.mockClear()
       await ouvrir([decale()])
       await waitFor(() => expect(installationsApi.pingPositionsBatch).toHaveBeenCalled())
@@ -1135,6 +1160,20 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(await screen.findByRole('dialog', { name: 'Photos du jour' })).toBeInTheDocument()
     expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id, expect.anything())
     expect(screen.queryByText(/Sur le toit n°/)).not.toBeInTheDocument()
+  })
+
+  it('D-CHL5-75 — « Photos du jour » : sans sécurité signée, la photo attend et dit pourquoi', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+    installationsApi.getSafety.mockResolvedValueOnce({ data: { signe: false, items: [] } })
+    installationsApi.getPhotos.mockResolvedValueOnce({ data: { autres: [], obligatoires_manquants: [],
+      groupes: { pendant: [{ cle: 'rails', libelle: 'Rails', obligatoire: true, photos: [] }] } } })
+    render(routes(<Lieu />))
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    await userEvent.click(screen.getByRole('button', { name: /Photos du jour/ }))
+    const volet = await screen.findByRole('dialog', { name: 'Photos du jour' })
+    expect(await within(volet).findByText('Photo possible une fois la sécurité signée.')).toBeInTheDocument()
+    for (const nom of [/Photo$/, /Rafale$/, /Caméra$/]) expect(within(volet).getByRole('button', { name: nom })).toBeDisabled()
   })
 
   it('fid-tel-2 — la ligne « Check-list » ouvre la check-list du chantier de l’arrêt', async () => {

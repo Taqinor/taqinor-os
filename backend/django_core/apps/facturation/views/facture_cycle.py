@@ -10,6 +10,8 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from core.formats_fr import formater_montant_court
+
 from authentication.permissions import (
     IsAdminOrResponsableTier, IsAdminRole, IsResponsableOrAdmin,
 )
@@ -45,8 +47,34 @@ def _effet_remise_brouillon(facture, argent, envoyee):
                        'redeviendra « émise » à sa réémission.')
     if envoyee:
         phrases.append('Le client a déjà reçu cette facture : la version '
-                       'corrigée portera le même numéro.')
+                       'corrigée portera le même numéro'
+                       + (' ; la dernière version rendue est gardée.'
+                          if facture.fichier_pdf else '.'))
     return ' '.join(phrases)
+
+
+def _tracer_remise_brouillon(facture, request, argent, envoyee):
+    """La ligne « Passe-outre » de la remise en brouillon ; APOD69 — envoyée,
+    sa dernière version rendue est d'abord gardée, sa clé citée ici et au fil."""
+    from core import passe_outre
+    from apps.ventes.utils.pdf import figer_pdf_envoye
+    garde = ''
+    if envoyee:
+        cle = figer_pdf_envoye(facture)
+        garde = (f'dernière version rendue gardée : {cle}' if cle
+                 else 'aucun PDF stocké à garder')
+        FactureActivity.objects.create(
+            company=facture.company, facture=facture, user=request.user,
+            kind=FactureActivity.Kind.NOTE, body=f'Avant correction, {garde}')
+        garde = f' — {garde}'
+    passe_outre.tracer(
+        facture, request=request,
+        geste=(f'Remise en brouillon de la facture {facture.reference} '
+               f'({facture.get_statut_display()}){garde}'),
+        changes=[{'field': 'statut', 'old': facture.statut,
+                  'new': Facture.Statut.BROUILLON},
+                 {'field': 'argent_rattache', 'old': argent or '',
+                  'new': argent or ''}])
 
 
 class FactureCycleActionsMixin:
@@ -77,18 +105,40 @@ class FactureCycleActionsMixin:
         # ne fait plus que traduire ses refus en 400/403 français.
         from apps.ventes.domain.facturation_ops import EmissionRefusee, emettre_facture
         from apps.ventes.domain.recouvrement import CreditHoldError
+        from core import passe_outre
+        from apps.facturation.reemission import (
+            effet_credit_trop_percu, refus_total_sous_le_paye)
+        # APOD73 — sous son payé, le Directeur passe outre : le trop-perçu
+        # devient une avance de son client.
+        effet = (effet_credit_trop_percu(facture)
+                 if refus_total_sous_le_paye(facture) else None)
+        crediter = bool(effet) and passe_outre.accorde(request)
+        # Lu AVANT d'émettre : un corps illisible refuse sans rien écrire. Lu
+        # après, il répondait 415 sur une facture pourtant émise, sans trace.
+        motif = passe_outre.motif_ecrit(request) if crediter else ''
         try:
             anomalies = emettre_facture(  # VNT32 : lignes OU libellé
                 facture, user=request.user, source='ecran_facture',
-                exiger_lignes=True)
+                exiger_lignes=True, crediter_trop_percu=crediter)
         except EmissionRefusee as exc:
             vide = not (facture.lignes.exists() or facture.libelle)
-            return Response({'detail': exc.motif}, status=(
+            corps = {'detail': exc.motif}
+            if exc.code:
+                corps['code'] = exc.code
+            if effet and exc.code == 'total_sous_le_paye':
+                corps = passe_outre.marquer(corps, request, effet=effet)
+            return Response(corps, status=(
                 status.HTTP_409_CONFLICT if vide or exc.etat
                 else status.HTTP_400_BAD_REQUEST))
         except CreditHoldError as exc:
             return Response({'detail': exc.motif},
                             status=status.HTTP_403_FORBIDDEN)
+        if crediter:
+            passe_outre.tracer(
+                facture, request=request,
+                motif=motif or None,
+                geste=f'Émission de la facture {facture.reference} sous son '
+                      f'payé — {effet}')
         data = FactureSerializer(facture, context={'request': request}).data
         if anomalies:
             data['anomalies'] = anomalies
@@ -192,14 +242,7 @@ class FactureCycleActionsMixin:
                             _effet_remise_brouillon(facture, argent, envoyee)
                             if directeur else None)),
                         status=status.HTTP_409_CONFLICT)
-                passe_outre.tracer(
-                    facture, request=request,
-                    geste=(f'Remise en brouillon de la facture {facture.reference} '
-                           f'({facture.get_statut_display()})'),
-                    changes=[{'field': 'statut', 'old': facture.statut,
-                              'new': Facture.Statut.BROUILLON},
-                             {'field': 'argent_rattache', 'old': argent or '',
-                              'new': argent or ''}])
+                _tracer_remise_brouillon(facture, request, argent, envoyee)
             ancien = facture.statut
             facture.statut = Facture.Statut.BROUILLON
             # AARG27 — jamais envoyée (refus ci-dessus) : la réémission re-fige
@@ -273,9 +316,9 @@ class FactureCycleActionsMixin:
         if reste > tolerance:
             return Response(
                 {'detail': (
-                    f'Cette facture a un reste dû de {reste:.2f} MAD, '
+                    f'Cette facture a un reste dû de {formater_montant_court(reste)}, '
                     f'au-dessus de la tolérance société '
-                    f'({tolerance:.2f} MAD). Utilisez « abandonner-solde » '
+                    f'({formater_montant_court(tolerance)}). Utilisez « abandonner-solde » '
                     f'pour l\'abandonner avec son écriture, ou enregistrez '
                     f'l\'encaissement.'
                 ),

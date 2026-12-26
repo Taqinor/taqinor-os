@@ -929,7 +929,7 @@ def reappliquer_lead(devis, *, user=None, company=None, total_confirme=None, tot
     from apps.crm.selectors import lead_du_devis, lead_values_changed_since
     from apps.ventes.domain.modifiabilite import (
         DevisNonModifiable, consigner_correction_apres_envoi, debut_de_geste_devis,
-        empreinte_visible, rebaser_echeancier_ou_409, ttc_du_devis)
+        empreinte_visible, fin_de_geste_devis, rebaser_echeancier_ou_409, ttc_du_devis)
     from apps.ventes.domain.cable_dc import exiger_total_confirme, refus_sur_place
 
     parti = refus_sur_place(devis)
@@ -961,7 +961,9 @@ def reappliquer_lead(devis, *, user=None, company=None, total_confirme=None, tot
         # ``{detail, echeancier}``, tout le geste annulé.
         rebaser_echeancier_ou_409(devis, ttc_avant=ttc_avant)
         restamper_provenance(devis)
-        if avant is not None and empreinte_visible(devis) != avant:
+        if devis.statut == 'accepte':
+            fin_de_geste_devis(devis, user=user, avant=avant)  # APOD31 — daté
+        elif avant is not None and empreinte_visible(devis) != avant:
             consigner_correction_apres_envoi(
                 devis, user=user, objet='lead',
                 resume='valeurs du lead reprises')

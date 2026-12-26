@@ -109,6 +109,7 @@
   font-size: 14px;
   text-decoration: none;
 }
+.ch-coque button.ch-rail__lien { width: 100%; border: 0; background: none; font-family: inherit; text-align: start; cursor: pointer; }
 .ch-coque .ch-rail__sortie { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--ch-filet); }
 .ch-coque .ch-rail__lien[aria-current='page'] { background: var(--ch-surface-2); font-weight: 600; }
 @media (hover: hover) {

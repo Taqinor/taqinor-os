@@ -352,6 +352,37 @@ class CommanderBesoinTests(ApproBase):
         self.assertEqual(self.chantier.statut,
                          Installation.Statut.MATERIEL_COMMANDE)
 
+    def test_acht1908_la_fiche_redit_la_raison_a_chaque_ouverture(self):
+        """La raison de rester « Signé » se lit sur la fiche tant que le bon
+        est au brouillon, et disparaît dès l'envoi."""
+        fiche = f'{BASE}/{self.chantier.id}/'
+        self.assertIsNone(
+            self.api.get(fiche).data['pret_a_poser']['statut_raison'])
+        r = self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
+                          {}, format='json')
+        for _ in range(2):
+            self.assertEqual(
+                self.api.get(fiche).data['pret_a_poser']['statut_raison'],
+                RAISON_BON_AU_BROUILLON)
+        bon = r.data['bons_commande'][0]['id']
+        self.api.post('/api/django/stock/bons-commande-fournisseur/'
+                      f'{bon}/envoyer/', {}, format='json')
+        self.assertIsNone(
+            self.api.get(fiche).data['pret_a_poser']['statut_raison'])
+
+    def test_le_fil_dit_prepare_tant_que_le_bon_est_au_brouillon(self):
+        """Ni la note ni l'entrée « matériel » ne disent « commandé »."""
+        self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
+                      {}, format='json')
+        BonCommandeFournisseur.objects.filter(
+            chantier_origine=self.chantier).update(
+                date_commande=date(2026, 6, 1))
+        entrees = self.api.get(f'{BASE}/{self.chantier.id}/fil/').data['entrees']
+        textes = [f"{e['titre']} {e['detail'] or ''}" for e in entrees]
+        self.assertFalse([t for t in textes if 'commandé' in t], textes)
+        self.assertEqual(
+            sum('préparation (brouillon)' in t for t in textes), 2, textes)
+
     def test_acht1908_deux_fournisseurs_un_seul_bon_envoye_fait_avancer(self):
         """D-CHL5-17 — « UN bon de commande envoyé » : deux fournisseurs, le
         seul bon du fournisseur A est envoyé (la batterie du fournisseur B

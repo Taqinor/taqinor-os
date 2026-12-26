@@ -125,7 +125,7 @@
   {% if equipement %}
   <div class="section">
     <div class="section-title">Équipement concerné</div>
-    <div class="section-body">{{ equipement.produit.nom if equipement.produit else '' }}{% if equipement.numero_serie %} — N° série : {{ equipement.numero_serie }}{% endif %}</div>
+    <div class="section-body">{{ equipement_nom }}{% if equipement.numero_serie %} — N° série : {{ equipement.numero_serie }}{% endif %}</div>
   </div>
   {% endif %}
 

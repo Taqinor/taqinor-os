@@ -226,14 +226,10 @@ def _kit_for_intervention(intervention):
     """Kit d'outillage à pré-sélectionner : celui (actif) dont le
     `type_intervention` correspond au type de l'intervention, sinon None. Le
     type sur l'intervention est une clé texte (Intervention.Type)."""
-    from apps.outillage.models import KitOutillage
-    company = intervention.company
-    if company is None:
+    from apps.outillage.selectors import kit_du_type
+    if intervention.company_id is None:
         return None
-    return (KitOutillage.objects
-            .filter(company=company, actif=True,
-                    type_intervention=intervention.type_intervention)
-            .order_by('ordre', 'id').first())
+    return kit_du_type(intervention.company_id, intervention.type_intervention)
 
 
 def _shortfall_for(produit, requis, company, anterieures, en_commande=None,
@@ -390,16 +386,14 @@ def cocher_outil_ligne(ligne, coche):
     Décocher libère un outil que CETTE intervention avait sorti et dont le
     retour n'a pas encore été confirmé. Un outil retiré du parc (``outil``
     nul) ne porte que la case."""
-    from apps.outillage.models import Outillage
+    from apps.outillage.selectors import est_sorti, raison_sortie_impossible
+    from apps.outillage.services import remettre_outil, sortir_outil
 
     outil = ligne.outil
     if outil is not None and coche and not ligne.coche:
-        if outil.statut == Outillage.Statut.PERDU:
-            raise OutilIndisponible('Outil perdu.')
-        if outil.statut == Outillage.Statut.EN_REPARATION:
-            raise OutilIndisponible('Outil en réparation.')
-        if outil.statut == Outillage.Statut.EN_INTERVENTION:
-            raise OutilIndisponible('Outil déjà sorti.')
+        refus = raison_sortie_impossible(outil)
+        if refus:
+            raise OutilIndisponible(refus)
         # ACHT121 — l'emplacement quitté est mémorisé sur la ligne de retour
         # (même clé/defaults que `_tool_return_response`), puis vidé.
         interv = ligne.preparation.intervention
@@ -410,19 +404,14 @@ def cocher_outil_ligne(ligne, coche):
         if not cree and tr.confirme_le is None:
             tr.emplacement_retour = outil.emplacement
             tr.save(update_fields=['emplacement_retour'])
-        outil.statut = Outillage.Statut.EN_INTERVENTION
-        outil.emplacement = None
-        outil.save(update_fields=['statut', 'emplacement'])
+        sortir_outil(outil)
     elif outil is not None and not coche and ligne.coche:
         retours = ligne.preparation.intervention.tool_returns
         deja_confirme = retours.filter(
             outil=outil, confirme_le__isnull=False).exists()
-        if outil.statut == Outillage.Statut.EN_INTERVENTION and (
-                not deja_confirme):
+        if est_sorti(outil) and not deja_confirme:
             tr = retours.filter(outil=outil).first()
-            outil.statut = Outillage.Statut.DISPONIBLE
-            outil.emplacement = tr.emplacement_retour if tr else None
-            outil.save(update_fields=['statut', 'emplacement'])
+            remettre_outil(outil, tr.emplacement_retour if tr else None)
     ligne.coche = coche
     ligne.save(update_fields=['coche'])
     return ligne

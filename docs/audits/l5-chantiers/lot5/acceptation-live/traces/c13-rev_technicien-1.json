@@ -1,0 +1,38 @@
+{
+ "etape": "c13",
+ "taches": [
+  "ACHT1967"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:26:38.293Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_technicien",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "mémo « Clé chez le gardien » posé",
+   "attendu": "201 puis 200",
+   "lu": "{\"ajout\":201,\"texte\":200}",
+   "ok": true
+  },
+  {
+   "quoi": "la question cite le mémo",
+   "attendu": "/Clé chez/",
+   "lu": "imer ce mémo ? | Mémo de Hamza Chef du 26/12/2026 16:26 : « Clé chez le gardien ». Il sera effacé définitivement ; l'historique garde la trace de la suppression. | Annuler | Supprimer",
+   "ok": true
+  },
+  {
+   "quoi": "mémo « Clé chez le gardien » supprimé",
+   "attendu": "plus dans la liste",
+   "lu": "{\"voie\":\"écran\",\"reste\":false}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c13-….png"
+ ],
+ "notes": [],
+ "verdict": "PASS"
+}

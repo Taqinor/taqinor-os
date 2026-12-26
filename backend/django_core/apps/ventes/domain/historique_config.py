@@ -140,7 +140,7 @@ def configuration_devis_contenu(devis):
 
 
 def capturer_configuration_devis(devis, *, user=None, avant_correction=False,
-                                 envoye=False):
+                                 envoye=False, version_acceptee=False):
     """NTCPQ20 — Enregistre un instantané de configuration si le devis est
     BROUILLON et que la configuration a RÉELLEMENT changé.
 
@@ -159,6 +159,9 @@ def capturer_configuration_devis(devis, *, user=None, avant_correction=False,
     ``debut_de_geste_devis``) ET l'état corrigé (dernier instantané). Jamais
     un accepté / refusé / expiré : leurs gestes sont refusés en amont.
 
+    APOD31 — ``version_acceptee=True`` capture un ACCEPTÉ avant sa première
+    modification ; sur contenu identique, rend le DERNIER instantané.
+
     QJR550 — la création est enveloppée dans un POINT DE SAUVEGARDE : une
     erreur SQL pendant la capture (appelée sous la transaction de
     replace-lines / atomic) n'avorte plus l'enregistrement qui l'entoure."""
@@ -170,6 +173,8 @@ def capturer_configuration_devis(devis, *, user=None, avant_correction=False,
         return None
     statuts = ((Devis.Statut.BROUILLON, Devis.Statut.ENVOYE)
                if (avant_correction or envoye) else (Devis.Statut.BROUILLON,))
+    if version_acceptee:
+        statuts = (Devis.Statut.ACCEPTE,)
     if devis.statut not in statuts:
         return None
     try:
@@ -178,7 +183,7 @@ def capturer_configuration_devis(devis, *, user=None, avant_correction=False,
             dernier = ConfigurationDevisSnapshot.objects.filter(
                 devis_id=devis.pk).order_by('-date_creation', '-id').first()
             if dernier is not None and dernier.contenu == contenu:
-                return None
+                return dernier if version_acceptee else None
             return ConfigurationDevisSnapshot.objects.create(
                 company=devis.company, devis=devis, contenu=contenu,
                 auteur=user)

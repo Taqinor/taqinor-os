@@ -1,0 +1,29 @@
+{
+ "etape": "c16",
+ "taches": [
+  "ACHT1929",
+  "ACHT1970",
+  "ACHT1982"
+ ],
+ "sha_servi": "51fbb9b14",
+ "date": "2026-12-26T16:34:04.761Z",
+ "jour_du_semis": "2026-12-26",
+ "profil": "rev_directeur",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "préparation : En cours",
+   "attendu": "en_cours",
+   "lu": "{\"http\":200,\"statut\":\"en_cours\"}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [],
+ "notes": [
+  "passe-outre hors écran : chantier amené à En cours → HTTP 200",
+  "étapes configurées qui bloquent sur le dossier 82-21 : 0"
+ ],
+ "verdict": "PASS"
+}

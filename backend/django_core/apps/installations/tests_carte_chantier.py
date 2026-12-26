@@ -32,7 +32,7 @@ _seq = itertools.count(1)
 BASE = '/api/django/installations/chantiers/'
 CLES = ('equipe_nom', 'equipe_initiale', 'materiel_resume', 'livraison_prevue',
         'etat_carte', 'action', 'materiel_manquant', 'reserves_ouvertes',
-        'series_onduleur', 'sans_nouvelle_jours')
+        'series_onduleur', 'sans_nouvelle_jours', 'pompe_cv')
 #: Clés du contrat déjà servies sous un AUTRE nom (jamais dupliquées).
 ALIAS = {'ville': 'site_ville', 'type_libelle': 'type_installation_display',
          'puissance_kwc': 'puissance_installee_kwc'}
@@ -341,7 +341,7 @@ class CarteChantierTests(TestCase):
         inst = self._chantier()
         ligne = self._liste()[inst.pk]
         for exemple in ('exemple', 'exemple_equipe_a_choisir_sans_materiel',
-                        'exemple_manque', 'exemple_en_retard'):
+                        'exemple_manque', 'exemple_en_retard', 'exemple_pompage'):
             for cle in CONTRAT[exemple]:
                 self.assertIn(ALIAS.get(cle, cle), ligne, (exemple, cle))
         self.assertEqual(set(ligne['etat_carte']), set(CONTRAT['exemple']['etat_carte']))
@@ -376,6 +376,15 @@ class CarteChantierTests(TestCase):
         if annule.pk in lignes:
             self.assertIsNone(lignes[annule.pk]['etat_carte'])
             self.assertIsNone(lignes[annule.pk]['action'])
+
+    def test_acht1949_la_liste_sert_le_cv_de_la_pompe_d_un_pompage(self):
+        from apps.installations.tests_prochaine_action import _chantier
+        inst, devis, _client = _chantier(self.company, self.user)
+        devis.etude_params = {**(devis.etude_params or {}), 'pompe_cv': 7.5}
+        devis.save(update_fields=['etude_params'])
+        for genre, attendu in (('agricole', 7.5), ('residentiel', None)):
+            Installation.objects.filter(pk=inst.pk).update(type_installation=genre)
+            self.assertEqual(self._liste()[inst.pk]['pompe_cv'], attendu, genre)
 
     def test_livraison_prevue_du_bcf_envoye_seulement(self):
         inst = self._chantier()
@@ -1436,6 +1445,9 @@ def _lectures_directes(source):
             if nom == 'get_model' and str(app).split('.')[0] != 'installations':
                 fautes.append((noeud.lineno, f'get_model({app!r})'))
             continue
+        if isinstance(noeud, ast.Attribute) and noeud.attr == 'related_model':
+            fautes.append((noeud.lineno, 'related_model'))
+            continue
         if isinstance(noeud, ast.Import):
             modules = [a.name for a in noeud.names]
         elif isinstance(noeud, ast.ImportFrom) and not noeud.level:
@@ -1476,6 +1488,29 @@ class ClotureAvecResteDuTests(SimpleTestCase):
         self.assertEqual(self._faits('0.00', True), (None, 'tout_va_bien', 'Clôturé'))
 
 
+class PuissanceDuPompageTests(SimpleTestCase):
+    """ACHT1949 — un pompage se dit en CV, celui que l'étude du devis connaît."""
+
+    def _cv(self, etude, genre='agricole', societe=1):
+        from apps.installations.carte_chantier import pompe_cv
+        return pompe_cv(SimpleNamespace(
+            type_installation=genre, company_id=1,
+            devis=SimpleNamespace(company_id=societe, etude_params=etude)))
+
+    def test_cv_connu_sinon_rien_jamais_tire_des_panneaux(self):
+        self.assertEqual(self._cv({'pompe_cv': 7.5, 'puissance_kwc': 8.8}), 7.5)
+        for etude in (None, {}, {'pompe_cv': None}, {'pompe_cv': 0}, {'pompe_cv': True},
+                      {'puissance_kwc': 8.8, 'champ_kwc': 8.8, 'pompe_kw': 5.5}):
+            self.assertIsNone(self._cv(etude), etude)
+
+    def test_autre_type_autre_societe_ou_sans_devis_rien(self):
+        from apps.installations.carte_chantier import pompe_cv
+        self.assertIsNone(self._cv({'pompe_cv': 7.5}, genre='industriel'))
+        self.assertIsNone(self._cv({'pompe_cv': 7.5}, societe=2))
+        self.assertIsNone(pompe_cv(SimpleNamespace(
+            type_installation='agricole', company_id=1, devis=None)))
+
+
 class FrontiereDesLecturesTests(SimpleTestCase):
     """ACHT1983 — ces écrans lisent le stock, les achats, la vente, le SAV et
     les visites par les sélecteurs de ces apps, jamais par leurs modèles."""
@@ -1498,11 +1533,27 @@ class FrontiereDesLecturesTests(SimpleTestCase):
                 self.assertEqual([faute for faute in _lectures_directes(source)
                                   if not faute[1].startswith(self.SOCLE)], [])
 
+    def test_aucun_fichier_du_module_n_ouvre_un_modele_d_un_autre_metier(self):
+        """Tout le module, hors tests et migrations ; seul le socle est permis."""
+        dossier = Path(__file__).resolve().parent
+        fautes, lus = [], 0
+        for chemin in sorted(dossier.rglob('*.py')):
+            relatif = chemin.relative_to(dossier)
+            if 'migrations' in relatif.parts or relatif.parts[0].startswith('test'):
+                continue
+            lus += 1
+            fautes += [(str(relatif), *faute) for faute
+                       in _lectures_directes(chemin.read_text(encoding='utf-8'))
+                       if not faute[1].startswith(self.SOCLE)]
+        self.assertGreater(lus, 100)
+        self.assertEqual(fautes, [])
+
     def test_la_garde_voit_les_deux_facons_d_ouvrir_un_modele(self):
         for ligne in ("apps.get_model('sav', 'Equipement')",
                       "get_model('sav.Equipement')", 'apps.get_model(app, nom)',
                       'from apps.sav.models import Equipement',
-                      'from apps.stock import models', 'import apps.stock.models_wms'):
+                      'from apps.stock import models', 'import apps.stock.models_wms',
+                      "X._meta.get_field('devis').related_model.objects"):
             self.assertTrue(_lectures_directes(ligne), ligne)
         for ligne in ("apps.get_model('installations', 'Livraison')",
                       'from .models import Installation',

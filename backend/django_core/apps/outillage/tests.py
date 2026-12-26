@@ -5,7 +5,10 @@ serveur (jamais du corps), filtres statut/emplacement + recherche, séparation
 stricte d'avec le stock vendable, et les kits — semés par défaut, items dont la
 société suit le kit parent, écriture réservée à l'admin.
 """
-from django.test import TestCase
+from types import SimpleNamespace
+from unittest import mock
+
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -255,3 +258,53 @@ class OutillageTests(TestCase):
         self.assertEqual(
             api.get('/api/django/outillage/outils/?a_calibrer=true').status_code,
             200)
+
+
+class GestesDesChantiersTests(SimpleTestCase):
+    """Ce que le module Chantiers lit et écrit du parc, sans ouvrir ses modèles."""
+
+    def _outil(self, statut, **champs):
+        outil = Outillage(pk=4, nom='Megger', statut=statut, **champs)
+        outil.save = mock.Mock()
+        return outil
+
+    def test_seul_un_outil_disponible_peut_sortir(self):
+        from apps.outillage.selectors import est_sorti, raison_sortie_impossible
+        statuts = Outillage.Statut
+        dits = {s: raison_sortie_impossible(self._outil(s)) for s in statuts}
+        self.assertEqual(dits, {
+            statuts.DISPONIBLE: None, statuts.PERDU: 'Outil perdu.',
+            statuts.EN_REPARATION: 'Outil en réparation.',
+            statuts.EN_INTERVENTION: 'Outil déjà sorti.'})
+        self.assertEqual([s for s in statuts if est_sorti(self._outil(s))],
+                         [statuts.EN_INTERVENTION])
+
+    def test_sortir_remettre_garder(self):
+        from apps.outillage.services import garder_sorti, remettre_outil, sortir_outil
+        depot = EmplacementStock(pk=9, nom='Dépôt')
+        outil = self._outil('disponible', emplacement=depot)
+        sortir_outil(outil)
+        self.assertEqual((outil.statut, outil.emplacement), ('en_intervention', None))
+        outil.save.assert_called_once_with(update_fields=['statut', 'emplacement'])
+        remettre_outil(outil, depot)
+        self.assertEqual((outil.statut, outil.emplacement), ('disponible', depot))
+        perdu = self._outil('en_intervention', emplacement=depot)
+        garder_sorti(perdu)
+        self.assertEqual((perdu.statut, perdu.emplacement), ('en_intervention', depot))
+        perdu.save.assert_called_once_with(update_fields=['statut'])
+
+    def test_cocher_un_outil_passe_par_ces_gestes(self):
+        from apps.installations.field_services import OutilIndisponible, cocher_outil_ligne
+        perdu = SimpleNamespace(outil=self._outil('perdu'), coche=False)
+        with self.assertRaisesMessage(OutilIndisponible, 'Outil perdu.'):
+            cocher_outil_ligne(perdu, True)
+        perdu.outil.save.assert_not_called()
+        retours = mock.Mock()
+        retours.get_or_create.return_value = (SimpleNamespace(), True)
+        ligne = SimpleNamespace(
+            outil=self._outil('disponible'), coche=False, save=mock.Mock(),
+            preparation=SimpleNamespace(intervention=SimpleNamespace(
+                company=None, tool_returns=retours)))
+        with mock.patch('apps.outillage.services.sortir_outil') as sortie:
+            cocher_outil_ligne(ligne, True)
+        sortie.assert_called_once_with(ligne.outil)

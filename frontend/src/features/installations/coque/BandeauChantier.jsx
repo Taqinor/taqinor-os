@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { motDuMarche } from '../statuses'
 
 /* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche). Props pures :
    rien n'est chargé ni calculé ici. Le retard est celui SERVI (`retard`
@@ -28,7 +29,7 @@ export default function BandeauChantier({
   const zone = useRef(null)
   const boutonMenu = useRef(null)
   const lieu = [entete?.client, entete?.ville].filter(Boolean).join(' — ')
-  const sousLigne = [reference, entete?.type_libelle, entete?.resume_materiel].filter(Boolean).join(' · ')
+  const sousLigne = [reference, motDuMarche(entete?.type_libelle), entete?.resume_materiel].filter(Boolean).join(' · ')
   const delai = etatDelai(retard)
 
   useEffect(() => {

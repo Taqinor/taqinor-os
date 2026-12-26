@@ -15,6 +15,7 @@ vi.mock('../../api/axios', () => ({
 
 import PlanifierVisitePage from './PlanifierVisitePage'
 import { installerShimsJsdom } from '../../test/shimsEcran'
+import { documentContrat } from '../../test/fixtures/contractSamples'
 
 beforeEach(() => { installerShimsJsdom({ pointerCapture: true }) })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -88,6 +89,40 @@ describe('PlanifierVisitePage — AVIS28 (créneau et conflits)', () => {
       lead: 9, date_prevue: '2026-12-10', heure_debut: '09:30', duree_minutes: 120,
     }))
     expect(await screen.findByText('Fiche visite ouverte')).toBeInTheDocument()
+  })
+
+  it('D-CHL5-74 : une visite existe déjà — dite à l’écran, remplacée après confirmation seulement', async () => {
+    post.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: documentContrat('visites', 'visite_planifier').exemple_visite_existante,
+      },
+    }).mockResolvedValueOnce({ data: { id: 13 } })
+    await choisirClient()
+    fireEvent.change(screen.getByLabelText('Date prévue'), { target: { value: '2026-12-10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
+    expect(await screen.findByTestId('visite-existante'))
+      .toHaveTextContent('Une visite existe le 24/09/2026 à 9h30, avec Youssef Alami.')
+    expect(post).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Remplacer la visite' }))
+    await waitFor(() => expect(post).toHaveBeenLastCalledWith('/visites/visites/', {
+      lead: 9, date_prevue: '2026-12-10', duree_minutes: 60, replanifier: true,
+    }))
+    expect(await screen.findByText('Fiche visite ouverte')).toBeInTheDocument()
+  })
+
+  it('D-CHL5-74 : changer de client retire l’avertissement', async () => {
+    post.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: documentContrat('visites', 'visite_planifier').exemple_visite_existante,
+      },
+    })
+    await choisirClient()
+    fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
+    await screen.findByTestId('visite-existante')
+    fireEvent.click(screen.getByRole('button', { name: 'Changer de client' }))
+    expect(screen.queryByTestId('visite-existante')).not.toBeInTheDocument()
   })
 
   it('AVIS333 : libellé « Technicien », types nommés, colonne bornée, bouton à la taille de son libellé', async () => {

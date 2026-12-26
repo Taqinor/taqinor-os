@@ -102,6 +102,7 @@ export const installationsLecturesVides = {
   getHistorique: vide,
   getTypesIntervention: vide,
   getSuiviClient: () => Promise.resolve({ data: { documents: [] } }),
+  getDocumentsVente: () => Promise.resolve({ data: { documents: [] } }),
 }
 
 // Stubs des trois blocs de l'onglet « Jalons & gates » (hors périmètre).

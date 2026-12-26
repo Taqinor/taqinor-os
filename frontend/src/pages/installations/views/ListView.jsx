@@ -13,7 +13,7 @@ import {
   equipeDe,
   INSTALLATION_STATUSES,
 } from '../../../features/installations/statuses'
-import { CadreTousLesChantiers, EtatCarte, MaterielCarte, TypePuissance, estSituee, niveauDe, NIVEAUX, sansEquipe } from './KanbanView'
+import { CadreTousLesChantiers, EtatCarte, MaterielCarte, TypePuissance, estSituee, niveauDe, NIVEAUX, sansEquipe, typeDe } from './KanbanView'
 import { escapeHtml } from '../../../components/MapView'
 import {
   DataTable, StatusPill, Button, Badge,
@@ -221,7 +221,7 @@ export default function ListView({
         id: 'type_installation',
         header: 'Type',
         width: 160,
-        accessor: (r) => r.type_installation_display ?? '',
+        accessor: (r) => typeDe(r) ?? '',
       },
       {
         id: 'technicien_nom',

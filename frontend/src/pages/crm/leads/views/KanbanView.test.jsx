@@ -297,3 +297,13 @@ describe('AERR189 — la fenêtre de relance ouverte depuis le menu ⋯ reste ou
     await waitFor(() => expect(document.querySelector('[data-call-log-popover]')).not.toBeInTheDocument())
   })
 })
+
+describe('D-CHL5-61 — client qui ne veut plus être contacté : la carte', () => {
+  it('le bouton WhatsApp laisse place à sa raison, « Appeler » reste', () => {
+    const { container, getByRole } = monter(lead({
+      telephone: '0612345678', whatsapp: '0612345678', ne_plus_contacter: true }))
+    expect(container.querySelector('.kb-quick-wa')).toBeNull()
+    expect(getByRole('img', { name: 'Ce client ne veut plus être contacté : pas de message WhatsApp.' })).toBeInTheDocument()
+    expect(container.querySelector('.kb-quick-tel')).not.toBeNull()
+  })
+})
