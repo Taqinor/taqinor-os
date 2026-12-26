@@ -56,7 +56,7 @@ export default {
     let m = chemin.match(/^\/stock\/produits\/(\d+)\/prix-fournisseurs\/$/)
     if (m) {
       const t = TARIFS[m[1]]
-      return page(t ? [{ id: +m[1], produit: +m[1], fournisseur: t[0], prix_achat: String(t[1]), delai_livraison_jours: t[2] }] : [])
+      return t ? [{ id: +m[1], produit: +m[1], fournisseur: t[0], prix_achat: String(t[1]), delai_livraison_jours: t[2] }] : []
     }
     m = chemin.match(/^\/stock\/produits\/(\d+)\/promis\/$/)
     if (m) {

@@ -85,7 +85,7 @@ beforeEach(() => {
   stockApi.getFournisseurs.mockImplementation(() => page([{ id: groupe.fournisseur_id, nom: groupe.nom, telephone: '0522000000', email: 'ventes@exemple.ma' }]))
   stockApi.getRetoursFournisseur.mockImplementation(() => page([]))
   stockApi.getFacturesFournisseur.mockImplementation(() => page([]))
-  stockApi.getProduitPrixFournisseurs.mockImplementation(() => page([]))
+  stockApi.getProduitPrixFournisseurs.mockResolvedValue({ data: [] })
   stockApi.performanceFournisseur.mockResolvedValue({ data: { otd_nb_mesures: 2, otd_a_lheure_pct: 100 } })
   stockApi.getBonCommandeFournisseur.mockImplementation(() => Promise.resolve({ data: bonEcrit() }))
   window.open = vi.fn()

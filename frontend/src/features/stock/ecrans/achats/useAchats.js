@@ -38,7 +38,7 @@ export default function useAchats({ voitPrix, ajouts }) {
     const [fiches, promis, tarifs, performances] = await Promise.all([
       parId(ids, lectures.produit),
       parId(ids, lectures.promis),
-      voitPrix ? parId(ids, (id) => stockApi.getProduitPrixFournisseurs(id).then((r) => r.data?.results ?? r.data)) : {},
+      voitPrix ? parId(ids, (id) => stockApi.getProduitPrixFournisseurs(id).then((r) => r.data)) : {},
       parId(ponctuels, (id) => stockApi.performanceFournisseur(id).then((r) => r.data)),
     ])
     return { fiches, promis, tarifs, performances }
