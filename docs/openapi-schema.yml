@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5463, operations: 8347, components: 4214}
+counts: {paths: 5465, operations: 8349, components: 4215}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -3910,6 +3910,7 @@ operations:
 - get /api/django/ventes/devis/{id}/economie-pompage/ -> django_ventes_devis_economie_pompage_retrieve
 - get /api/django/ventes/devis/{id}/economie/ -> django_ventes_devis_economie_retrieve
 - post /api/django/ventes/devis/{id}/envoyer-email/ -> django_ventes_devis_envoyer_email_create
+- post /api/django/ventes/devis/{id}/envoyer-exemple/ -> django_ventes_devis_envoyer_exemple_create
 - get /api/django/ventes/devis/{id}/etat-pdf/ -> django_ventes_devis_etat_pdf_retrieve
 - get /api/django/ventes/devis/{id}/etude-params/ -> django_ventes_devis_etude_params_retrieve
 - patch /api/django/ventes/devis/{id}/etude-params/ -> django_ventes_devis_etude_params_partial_update
@@ -8081,6 +8082,7 @@ operations:
 - get /api/v1/ventes/devis/{id}/economie-pompage/ -> v1_ventes_devis_economie_pompage_retrieve
 - get /api/v1/ventes/devis/{id}/economie/ -> v1_ventes_devis_economie_retrieve
 - post /api/v1/ventes/devis/{id}/envoyer-email/ -> v1_ventes_devis_envoyer_email_create
+- post /api/v1/ventes/devis/{id}/envoyer-exemple/ -> v1_ventes_devis_envoyer_exemple_create
 - get /api/v1/ventes/devis/{id}/etat-pdf/ -> v1_ventes_devis_etat_pdf_retrieve
 - get /api/v1/ventes/devis/{id}/etude-params/ -> v1_ventes_devis_etude_params_retrieve
 - patch /api/v1/ventes/devis/{id}/etude-params/ -> v1_ventes_devis_etude_params_partial_update
@@ -9159,7 +9161,7 @@ query_params:
   get /api/django/ventes/courbes-iv/: defaut ordering page page_size recette search
   get /api/django/ventes/dashboard/: end mine month start
   get /api/django/ventes/devis-lignes/: ordering page page_size search
-  get /api/django/ventes/devis/: actifs auteurs concevable entite forme lead ordering page page_size q search statut statut_effectif
+  get /api/django/ventes/devis/: actifs auteurs avec_exemple concevable entite forme lead ordering page page_size q search statut statut_effectif
   get /api/django/ventes/devis/assistant-liste/: depuis jusqu_a limite q statut
   get /api/django/ventes/devis/prefill-site/: client
   get /api/django/ventes/devis/{id}/assistant-taille/apercu/: batterie_nb_modules nb_panneaux
@@ -10021,7 +10023,7 @@ query_params:
   get /api/v1/ventes/courbes-iv/: defaut ordering page page_size recette search
   get /api/v1/ventes/dashboard/: end mine month start
   get /api/v1/ventes/devis-lignes/: ordering page page_size search
-  get /api/v1/ventes/devis/: actifs auteurs concevable entite forme lead ordering page page_size q search statut statut_effectif
+  get /api/v1/ventes/devis/: actifs auteurs avec_exemple concevable entite forme lead ordering page page_size q search statut statut_effectif
   get /api/v1/ventes/devis/assistant-liste/: depuis jusqu_a limite q statut
   get /api/v1/ventes/devis/prefill-site/: client
   get /api/v1/ventes/devis/{id}/assistant-taille/apercu/: batterie_nb_modules nb_panneaux
@@ -11140,6 +11142,7 @@ components:
 - DevisEconomie
 - DevisEconomieCi
 - DevisEconomiePompage
+- DevisEnvoiExempleResponse
 - DevisEnvoyerEmailEchec
 - DevisEnvoyerEmailRequestRequest
 - DevisEnvoyerEmailResponse

@@ -678,6 +678,8 @@
     code:inconnu, detail:inconnu, devis_statut:inconnu, email_statut:inconnu, log_id:inconnu, proposal_path:inconnu, statut:texte
 - frontend/src/api/ventesApi.js :: envoyerEmailFacture -> /api/django/ventes/factures/<>/envoyer-email
     detail:inconnu, email_log_id:inconnu, to_email:inconnu
+- frontend/src/api/ventesApi.js :: envoyerExempleDevis -> /api/django/ventes/devis/<>/envoyer-exemple
+    devis_statut:inconnu
 - frontend/src/api/ventesApi.js :: etatPdfDevis -> /api/django/ventes/devis/<>/etat-pdf
     date:inconnu, devis:inconnu, erreur:inconnu, fichier_pdf:booleen, statut:inconnu
 - frontend/src/api/ventesApi.js :: etudeCiPreview -> /api/django/ventes/etude-ci/preview
@@ -749,7 +751,7 @@
 - frontend/src/api/visitesApi.js :: getTableauDeBordListe -> /api/django/visites/tableau-de-bord/liste
     count:nombre, indicateur:inconnu, results:inconnu, titre:inconnu
 - frontend/src/api/visitesApi.js :: getVisite -> /api/django/visites/visites/<>
-    _non_releves:inconnu, arrivee_le:inconnu, checklist:inconnu, client_panel:objet, commercial:inconnu, completude:objet, date_prevue:inconnu, date_realisee:inconnu, declare:inconnu, devis:inconnu, devis_final_propose:inconnu, duree_minutes:inconnu, en_route_le:inconnu, fin_prevue:inconnu, gabarit:inconnu, heure_debut:inconnu, id:inconnu, lead:inconnu, liens:objet, mesures:inconnu, modifiable:inconnu, notes:texte, photo_toit:inconnu, qualification:inconnu, raison_lecture_seule:inconnu, releve_ci:inconnu, retour_terrain:texte, signature:inconnu, statut:inconnu, updated_at:inconnu
+    _non_releves:inconnu, arrivee_le:inconnu, checklist:inconnu, client_panel:objet, commercial:inconnu, completude:objet, date_prevue:inconnu, date_realisee:inconnu, declare:inconnu, devis:inconnu, devis_final_propose:inconnu, duree_minutes:inconnu, en_route_le:inconnu, exemple:inconnu, fin_prevue:inconnu, gabarit:inconnu, heure_debut:inconnu, id:inconnu, lead:inconnu, liens:objet, mesures:inconnu, modifiable:inconnu, notes:texte, photo_toit:inconnu, qualification:inconnu, raison_lecture_seule:inconnu, releve_ci:inconnu, retour_terrain:texte, signature:inconnu, statut:inconnu, updated_at:inconnu
 - frontend/src/api/visitesApi.js :: rechercherLeads -> /api/django/visites/leads-recherche
     results:inconnu
 - frontend/src/api/visitesApi.js :: reviserDevisApresVisite -> /api/django/ventes/etude-ci/reviser-apres-visite
