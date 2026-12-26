@@ -740,7 +740,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
   })
 
   it('ACAL901 — « Non vérifiable » (compatibilité du matériel) reste déplié, hors « Autres contrôles », avec la fiche nommée', async () => {
-    const cause = 'fiche de la BATTERIE « Batterie 16 kWh » : tension nominale inconnue'
+    const cause = 'fiche de la batterie « Batterie 16 kWh » : tension nominale inconnue'
     const compat = { ...ligne(modeleInfo, 'compatibilite_equipements'), valeur_texte: 'Non vérifiable', cause }
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
       ...quinze().filter((c) => c.code !== 'compatibilite_equipements'), compat]))
