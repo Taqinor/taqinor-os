@@ -134,6 +134,55 @@ class BcfStatutTests(TestCase):
             lu = self.api.get(f'{BCF}{self.brouillon.pk}/').data
             self.assertEqual(str(lu['date_commande']), attendue.isoformat())
 
+    def test_reception_qui_fait_partir_un_brouillon_le_date_comme_un_envoi(self):
+        """Défaut attrapé (ACHT1960) : un brouillon que la confirmation d'une
+        réception fait partir restait sans jour d'envoi ; la page du client
+        montrait « Matériel commandé » sans date, ou avec celle du brouillon.
+        Un bon déjà parti garde, lui, son jour."""
+        from datetime import timedelta
+
+        from apps.achats.selectors import date_de_commande_du_chantier
+        from apps.crm.models import Client
+        from apps.installations.models import Installation
+        from apps.stock.services import confirm_reception_fournisseur
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local()
+        avant = jour - timedelta(days=9)
+        Statut = BonCommandeFournisseur.Statut
+        client = Client.objects.create(company=self.company, nom='Client réception')
+        # (statut, date d'envoi, date saisie, quantité reçue sur 2) →
+        # (statut, date d'envoi, date de commande).
+        cas = (
+            ((Statut.BROUILLON, None, None, 1), (Statut.ENVOYE, jour, jour)),
+            ((Statut.BROUILLON, None, avant, 1), (Statut.ENVOYE, jour, avant)),
+            ((Statut.BROUILLON, None, None, 2), (Statut.RECU, jour, jour)),
+            ((Statut.ENVOYE, avant, avant, 1), (Statut.ENVOYE, avant, avant)),
+            ((Statut.ENVOYE, None, avant, 1), (Statut.ENVOYE, None, avant)),
+        )
+        for rang, ((statut, envoi, saisie, recue), attendu) in enumerate(cas):
+            with self.subTest(rang=rang):
+                chantier = Installation.objects.create(
+                    company=self.company, reference=f'CH-RECEP-{rang}', client=client)
+                bon = BonCommandeFournisseur.objects.create(
+                    company=self.company, reference=f'BCF-RECEP-{rang}',
+                    fournisseur=self.fournisseur, chantier_origine=chantier,
+                    statut=statut, date_envoi=envoi, date_commande=saisie)
+                ligne = LigneBonCommandeFournisseur.objects.create(
+                    bon_commande=bon, produit=self.produit, quantite=2,
+                    prix_achat_unitaire=Decimal('1000'))
+                rec = ReceptionFournisseur.objects.create(
+                    company=self.company, reference=f'REC-RECEP-{rang}',
+                    bon_commande=bon, created_by=self.user,
+                    statut=ReceptionFournisseur.Statut.BROUILLON)
+                rec.lignes.create(ligne_commande=ligne, produit=self.produit,
+                                  quantite=recue)
+                confirm_reception_fournisseur(rec, self.user)
+                bon.refresh_from_db()
+                self.assertEqual(
+                    (bon.statut, bon.date_envoi, bon.date_commande), attendu)
+                self.assertEqual(date_de_commande_du_chantier(chantier),
+                                 attendu[1] or attendu[2])
+
     def test_patch_statut_ignore(self):
         for cible in ('envoye', 'recu'):
             rep = self.api.patch(f'{BCF}{self.brouillon.pk}/',
