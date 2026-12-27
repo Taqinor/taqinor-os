@@ -851,8 +851,11 @@ export default function RelancesSuiviPage() {
   const ouvertes = groupes.flatMap(([, liste]) => liste).filter((e) => e.statut === 'a_faire')
   // La fiche d'exemple d'abord : on ne désigne jamais un vrai client pour s'exercer.
   const joignable = (e) => e.canal !== 'email' && e.lead_telephone
+  // Tant que la personne n'est pas « prête », seule sa ligne d'exemple porte les repères : absente
+  // de l'onglet affiché, aucun repère (le geste mène alors à sa fiche d'exemple).
+  const sExerce = Boolean(priseEnMain?.accorde && !priseEnMain.pret)
   const etapeAncree = (ouvertes.find((e) => e.exemple && joignable(e)) ?? ouvertes.find((e) => e.exemple)
-    ?? ouvertes.find(joignable) ?? ouvertes[0])?.id
+    ?? (sExerce ? undefined : ouvertes.find(joignable) ?? ouvertes[0]))?.id
 
   // PEM28 — « N leads dans votre file » : ce qu'il reste à faire, la fiche
   // d'exemple à part. Dit seulement quand la file affichée est la sienne.
