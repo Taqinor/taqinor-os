@@ -94,7 +94,7 @@ describe('RepriseVisite (CALX365) — visite déjà reprise', () => {
     const bandeau = screen.getByTestId('cal-reprise-bandeau')
     expect(bandeau).toHaveTextContent('Visite reprise le 19/09/2026')
     expect(bandeau).toHaveTextContent(`par ${releve.releve_par}`)
-    expect(bandeau).toHaveTextContent(`${releve.photos.length} photo(s)`)
+    expect(bandeau).toHaveTextContent(`${releve.photos.length} photo${releve.photos.length > 1 ? 's' : ''} rattachée`)
   })
 })
 

@@ -26,6 +26,7 @@ import {
   ETAPES_PUCES, STATUTS_CALEPINAGE, apercuVide, etatCarte, identiteCarte, initiales, modifieDe, morceauxMesures,
   nombreProjets, signalCarte, traceDuToit,
 } from './CalepinageList.helpers'
+import { accord, compte } from '@roofpro/accord'
 
 /* ============================================================================
    CAL35 — L'ÉCRAN LISTE `/calepinage` : la porte autonome, enfin.
@@ -265,7 +266,10 @@ export function VignetteCalepinage({ calepinage, selection = null }) {
           {/* Référence et rattachement : pour les lecteurs d'écran et en infobulle. */}
           <span className="sr-only">{`${calepinage?.reference || ''} · ${rattachementDe(calepinage)}`}</span>
           <div className="cliste-pied">
-            <span className="cliste-modifie">{modifie || '—'}</span>
+            <span className="cliste-modifie">
+              {/* Lot 90 — carte étroite avec un signal : le mot « Modifié » n'est plus que lu, la date reste entière (57-liste.css). */}
+              {modifie ? <><span className="cliste-modifie-mot">Modifié </span>{modifie.replace(/^Modifié /, '')}</> : '—'}
+            </span>
             {signal ? (
               <span className="cliste-signal" data-ton={signal.ton} data-testid={`cal-signal-${calepinage.id}`}
                 title={signal.ton === 'relire' ? 'Le document a changé depuis le dernier « Prêt à envoyer ? »' : undefined}>
@@ -521,7 +525,7 @@ export default function CalepinageList() {
         <Card className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
           data-testid="cal-barre-comparaison">
           <span>
-            {`${selection.length} / ${BORNE_COMPARAISON} calepinage(s) sélectionné(s)`}
+            {`${selection.length} / ${BORNE_COMPARAISON} ${accord(selection.length, 'calepinage sélectionné')}`}
             {selection.length < 2 ? ' — cochez-en au moins deux.' : ''}
           </span>
           <Button size="sm" disabled={selection.length < 2} onClick={ouvrirComparaison}
@@ -699,7 +703,7 @@ export default function CalepinageList() {
             ))}
           </div>
           <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>{`${lignes.length} calepinage(s) affiché(s)${typeof total === 'number' ? ` sur ${total}` : ''}`}</span>
+            <span>{`${compte(lignes.length, 'calepinage affiché')}${typeof total === 'number' ? ` sur ${total}` : ''}`}</span>
             <div className="flex gap-2">
               <Button
                 size="sm"

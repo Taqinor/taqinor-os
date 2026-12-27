@@ -663,6 +663,31 @@ describe('ACAL1838/1839 — le fond neutre opaque ne cache pas le ciel de la vue
     poserPresentation(carte as never, false);
     expect(vis['fond-sans-imagerie']).toBe('visible');
   });
+
+  it('Lot 90 — sans aucun repos de la carte (`idle`), un calque posé ou rallumé après l’entrée se tait quand même, sans réécrire', () => {
+    const vis: Record<string, string> = {};
+    const ev: Record<string, (() => void)[]> = {};
+    let ecritures = 0;
+    const emettre = () => (ev.styledata ?? []).forEach((f) => f());
+    const carte = {
+      getLayer: (id: string) => (id in vis ? {} : undefined),
+      getLayoutProperty: (id: string) => vis[id],
+      setLayoutProperty: (id: string, _n: string, v: string) => { vis[id] = v; ecritures += 1; if (ecritures < 50) emettre(); },
+      on: (t: string, f: () => void) => { (ev[t] ??= []).push(f); },
+      off: (t: string, f: () => void) => { ev[t] = (ev[t] ?? []).filter((g) => g !== f); },
+    };
+    poserPresentation(carte as never, true); // la vue client s'ouvre avant le style : aucun calque encore
+    Object.assign(vis, { 'fond-sans-imagerie': 'visible', 'rp9-zones': 'visible', 'rp9-zones-label': 'visible' });
+    emettre();
+    expect(vis).toEqual({ 'fond-sans-imagerie': 'none', 'rp9-zones': 'none', 'rp9-zones-label': 'none' });
+    expect(ecritures).toBe(3);
+    vis['rp9-zones-label'] = 'visible'; // le panneau des calques le rallume
+    emettre();
+    expect(vis['rp9-zones-label']).toBe('none');
+    poserPresentation(carte as never, false);
+    expect(vis['rp9-zones-label']).toBe('visible');
+    expect(ev.styledata).toEqual([]);
+  });
 });
 
 // J1 (tour 4) — la vue client TENUE de trois quarts : posée à l'entrée, reposée après tout mouvement qui n'est pas un

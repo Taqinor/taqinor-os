@@ -239,12 +239,12 @@ describe('T4-U1-023 — phraseOmbrageParModule : sur les panneaux posés seuleme
   it('3 posés (dont 2 à l’ombre) sur 6 cellules : « 2 module(s) sur 3 », jamais « sur 6 »', () => {
     const lectures = moduleShadeReadingsForPanels(LAT, [cheminee], grille, true) as ModuleShadeReading[];
     const phrase = phraseOmbrageParModule(lectures, [0, 1, 4], 6) as string;
-    expect(phrase).toContain('2 module(s) sur 3 couvert(s)');
+    expect(phrase).toContain('2 modules sur 3 couverts');
     expect(phrase).not.toContain('sur 6');
   });
   it('sans cellules rendues : les `count` premières cellules (règle du rendu 3D)', () => {
     const lectures = moduleShadeReadingsForPanels(LAT, [cheminee], grille, true) as ModuleShadeReading[];
-    expect(phraseOmbrageParModule(lectures, [], 3)).toContain('3 module(s) sur 3 couvert(s)');
+    expect(phraseOmbrageParModule(lectures, [], 3)).toContain('3 modules sur 3 couverts');
   });
 });
 
@@ -303,7 +303,7 @@ describe('CALX115 — filtrerEmplacementsSousSeuil : écarter des emplacements, 
     expect(r.ecartes).toEqual([0]); // le module dans l'ombre de la cheminée
     expect(r.retenus).toEqual([1]);
     expect(r.retenus.length).toBe(panels.length - r.ecartes.length);
-    expect(r.motif).toContain(`${r.ecartes.length} emplacement(s) sur ${panels.length}`);
+    expect(r.motif).toContain(`1 emplacement sur ${panels.length}`);
   });
 
   it('seuil à 1 : tout ce qui est ombragé sort du posable, rien n’est inventé', () => {
@@ -731,7 +731,7 @@ describe('ACAL714 — seuil de retrait réglé par la société', () => {
     expect(proposeShadedRemoval(tous, 0.5, 0.98)).toBeNull(); // le moteur ne vide jamais un pan
     const html = htmlProposition(null, 0.98, true, '', 'dossier', tous.length);
     expect(html).not.toContain('Retirer ces modules');
-    expect(html).toContain('Aucun retrait proposé : les 3 module(s) de ce pan sont sous 98 % (seuil de ce dossier)');
+    expect(html).toContain('Aucun retrait proposé : les 3 modules de ce pan sont sous 98 % (seuil de ce dossier)');
     expect(htmlProposition(null, 0.98, true, '', 'societe', 3)).toContain('(seuil de votre société)');
     expect(htmlProposition(null, 0.98, true, '')).toBe(''); // rien sous le seuil : rien à dire
   });
@@ -1705,8 +1705,8 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     expect(servis.average).not.toBeCloseTo(tous.average, 3); // sinon le test ne prouverait rien
     const bloc = document.getElementById('rp9-solar-access')!;
     const pct = (v: number) => `${(v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
-    expect(bloc.textContent).toContain('sur 6 module(s)');
-    expect(bloc.textContent).not.toContain('sur 13 module(s)');
+    expect(bloc.textContent).toContain('sur 6 modules');
+    expect(bloc.textContent).not.toContain('sur 13 modules');
     expect(bloc.textContent).toContain(`moyenne du pan ${pct(servis.average)}`);
     expect(ui.solarAccess()!.count).toBe(6);
   });
@@ -1750,11 +1750,11 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
     try {
       const { bloc, occupe } = carteAvecDixModules({ actif: false });
       const avant = bloc.textContent!;
-      expect(avant).toContain('sur 10 module(s)');
+      expect(avant).toContain('sur 10 modules');
       bloc.querySelector<HTMLElement>('#rp9-solar-access-apply')!.click();
       expect(occupe().size).toBeLessThan(10);
-      expect(bloc.textContent).toContain(`sur ${occupe().size} module(s)`);
-      expect(bloc.textContent).not.toContain('sur 10 module(s)');
+      expect(bloc.textContent).toContain(`sur ${occupe().size} modules`);
+      expect(bloc.textContent).not.toContain('sur 10 modules');
       expect(bloc.querySelector('#rp9-solar-access-apply')).toBeNull(); // plus rien d'ombragé sous le seuil à proposer
     } finally { poserChoixOptimisation(null); }
   });
@@ -1783,18 +1783,18 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
       panne.actif = true;
       bloc.querySelector<HTMLElement>('#rp9-solar-access-apply')!.click();
       expect(occupe().size).toBeLessThan(10);
-      expect(bloc.textContent).toContain(`sur ${occupe().size} module(s)`);
-      expect(bloc.textContent).not.toContain('sur 10 module(s)');
+      expect(bloc.textContent).toContain(`sur ${occupe().size} modules`);
+      expect(bloc.textContent).not.toContain('sur 10 modules');
     } finally { window.removeEventListener('error', ignorer); poserChoixOptimisation(null); }
   });
 
   it('Lot 20 — un redessin après une retouche de la pose (même plan, autres modules posés) relit la carte', () => {
     try {
       const { ui, bloc, occupe } = carteAvecDixModules({ actif: false });
-      expect(bloc.textContent).toContain('sur 10 module(s)');
+      expect(bloc.textContent).toContain('sur 10 modules');
       for (const i of [0, 1, 2]) occupe().delete(i); // retrait à la main / annulation : le plan, lui, ne change pas
       ui.refreshHeatmap();
-      expect(bloc.textContent).toContain('sur 7 module(s)');
+      expect(bloc.textContent).toContain('sur 7 modules');
     } finally { poserChoixOptimisation(null); }
   });
 
@@ -1841,7 +1841,7 @@ describe('ACAL1407 + ACAL1501 — ombre proche mesurée sur les panneaux posés'
       bouton!.click();
       expect(appels).toHaveLength(1);
       expect(libres().length).toBe(avant - visibles);
-      expect(bloc.textContent).toContain(`sur ${libres().length} module(s)`); // la carte se relit sur la pose d'après retrait
+      expect(bloc.textContent).toContain(`sur ${libres().length} modules`); // la carte se relit sur la pose d'après retrait
     } finally { poserChoixOptimisation(null); }
   });
 
@@ -2072,13 +2072,13 @@ describe('Lot 22 — « Effacer les ombres » relit l’accès solaire et la lec
   it('capacité du pavage > 0 mais aucune cellule posée indexée : « non calculé », jamais un compte inventé', () => {
     const texte = ombrageParModuleAvecIndices([]);
     expect(texte).toContain('non calculé');
-    expect(texte).not.toMatch(/module\(s\)/);
+    expect(texte).not.toMatch(/\d+ modules? /);
   });
 
   it('cellules posées indexées : la lecture compte les POSÉS, pas la capacité', () => {
     const texte = ombrageParModuleAvecIndices([0, 1, 2]);
     expect(texte).not.toContain('non calculé');
-    expect(texte).toMatch(/3 module\(s\)|sur 3 couvert/);
+    expect(texte).toMatch(/3 modules|sur 3 couvert/);
   });
 
   it('une ombre tracée puis effacée : accès et lecture par module « non renseigné », plus de « Obstacle ajouté »', () => {

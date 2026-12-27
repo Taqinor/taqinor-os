@@ -4,20 +4,22 @@
    P98-03 — deux cartes par article (devis / calepinage), puis « Garder ce choix et mettre à jour » : `POST
    arbitrer-devis/`, puis l'hôte relance la mise à jour (`onChoisi`) — l'aperçu reste le seul chemin qui écrit le devis.
    Un choix par article : l'onduleur du devis et la batterie du calepinage, par exemple ; le serveur n'en fait qu'un devis.
-   `demande` `{n, detail}` : le 409 `choix_article` (ou son annonce par l'aperçu) — relu et amené à l'écran, jamais
+   `demande` `{n, detail, avis}` : `avis` = la phrase de l'hôte quand on demande la mise à jour avant le choix ; `detail` = le 409 `choix_article` (ou son annonce par l'aperçu) — relu et amené à l'écran, jamais
    montré comme une erreur.
+   D-ACAL-322 — un pompage compare la pompe et le variateur (jamais un onduleur) ; `choisi` : le choix déjà noté.
    R104 — `onduleur_du_devis` : l'onduleur vendu est trop petit pour la pose, même sans aucun écart ; dit sans choix à
    faire. `dejaDit` : la phrase que l'hôte montre déjà au-dessus, pour ne pas la répéter. */
 import { useEffect, useId, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ecouterMateriel, publierMateriel } from '../../../api/calepinageMateriel'
 import { formatNumber } from '../../../lib/format'
+import { choixAMettreAJour, choixAttendu, ecartsSansChoix, suitLaMiseAJour } from './ecartsDevis'
 import { refusServeur } from './refusServeur'
 
 const MESSAGE_CHOIX_ECHOUE = 'Votre choix n’a pas été enregistré. Réessayez.'
 
 const elementLisible = (element, cle) => {
-  if (!element) return cle === 'batterie' ? 'Aucune' : 'Aucun'
+  if (!element) return cle === 'batterie' || cle === 'pompe' ? 'Aucune' : 'Aucun'
   const nom = element.designation || 'modèle non précisé'
   return element.quantite == null ? nom : `${element.quantite} × ${nom}`
 }
@@ -69,8 +71,10 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   const donnees = lu.cle === cle ? lu.donnees : null
   const ecarts = donnees?.ecarts ?? []
   // P98-03 — l'écran hôte apprend qu'un choix est attendu, et sur quel devis : il ne dit plus « à jour ».
-  const devisEnEcart = ecarts.length ? donnees.devis?.id ?? null : null
-  useEffect(() => { onDifferences?.(devisEnEcart) }, [devisEnEcart, onDifferences])
+  // `attendu` : un matériel (pas les seuls panneaux) attend ce choix, la mise à jour du devis ne passe pas avant lui.
+  const devisEnEcart = ecartsSansChoix(ecarts).length ? donnees.devis?.id ?? null : null
+  const attendu = choixAttendu(ecarts)
+  useEffect(() => { onDifferences?.(devisEnEcart, attendu) }, [devisEnEcart, attendu, onDifferences])
   const juge = donnees?.onduleur_du_devis
   const onduleurJuge = juge && !dejaDit?.includes(juge) ? juge : null
   const question = donnees?.phrase || demande?.detail
@@ -80,7 +84,9 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   }, [numeroDemande, visible])
   if (!visible) return null
 
-  const cotes = choisis.jeton === donnees?.jeton ? choisis.cotes : {}
+  const dejaChoisis = Object.fromEntries(ecarts.filter((e) => e.choisi).map((e) => [e.element, e.choisi]))
+  const cotes = { ...dejaChoisis, ...(choisis.jeton === donnees?.jeton ? choisis.cotes : {}) }
+  const rienDeNeuf = ecarts.every((e) => e.choisi && cotes[e.element] === e.choisi)
   const garde = ecarts.every((e) => cotes[e.element])
     ? Object.fromEntries(ecarts.map((e) => [e.element, cotes[e.element]])) : null
   const bloque = desactive || enCours
@@ -94,7 +100,7 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
         { suppressErrorToast: true })
       setLu({ cle, donnees: res?.data ?? null })
       publierMateriel(calepinageId) // l'onduleur ou la batterie désignés ont pu changer
-      await onChoisi?.(garde)
+      await onChoisi?.(garde, { mettreAJour: choixAMettreAJour(garde) })
     } catch (erreur) {
       const { message, champs } = refusServeur(erreur)
       setRefus(message || Object.values(champs)[0] || MESSAGE_CHOIX_ECHOUE)
@@ -126,6 +132,7 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
       aria-labelledby={titre} data-testid="cal-ecarts-devis">
       <h3 id={titre} className="font-semibold">Quel matériel garder ?</h3>
       {question && <p role="status">{question}</p>}
+      {demande?.avis && attendu && <p role="status" className="font-semibold">{demande.avis}</p>}
       {onduleurJuge && <p role="status">{onduleurJuge}</p>}
       <ul className="space-y-2">
         {ecarts.map((e) => (
@@ -134,17 +141,17 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
               <legend className="font-semibold">{e.libelle}</legend>
               <div className="grid grid-cols-2 gap-2">
                 {carte(e, 'devis', `Devis${donnees.devis?.reference ? ` ${donnees.devis.reference}` : ''} — garder le devis`)}
-                {carte(e, 'calepinage', 'Calepinage — mettre à jour le devis')}
+                {carte(e, 'calepinage', `Calepinage — ${suitLaMiseAJour(e.element) ? 'mettre à jour le devis' : 'garder le calepinage'}`)}
               </div>
               {e.geste && <p className="text-xs text-muted-foreground">{e.geste}</p>}
             </fieldset>
           </li>
         ))}
       </ul>
-      {ecarts.length > 0 && (
+      {ecarts.length > 0 && !rienDeNeuf && (
         <button type="button" disabled={bloque || !garde} onClick={choisir}
           className="min-h-[44px] rounded-md border border-border px-3 text-sm font-semibold text-foreground disabled:opacity-60">
-          Garder ce choix et mettre à jour
+          {ecarts.some((e) => suitLaMiseAJour(e.element)) ? 'Garder ce choix et mettre à jour' : 'Garder ce choix'}
         </button>
       )}
       {refus && <p role="alert" className="text-destructive">{refus}</p>}

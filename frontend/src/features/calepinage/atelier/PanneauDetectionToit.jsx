@@ -3,6 +3,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import { OBSTACLE_TYPES } from '@roofpro/types'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    ACAL488 — L'ONGLET « DÉTECTION DU TOIT » : le serveur PROPOSE un contour,
@@ -93,7 +94,7 @@ export default function PanneauDetectionToit({ calepinageId, builderApi = null, 
       else motifs.push(verdict?.motif || 'Le contour n’a pas pu être posé comme pan.')
     }
     setRefus(motifs)
-    setMessage(poses ? `${poses} pan(s) posé(s) : enregistrez le calepinage pour les conserver.` : null)
+    setMessage(poses ? `${compte(poses, 'pan posé')} : enregistrez le calepinage pour les conserver.` : null)
   }
 
   // ACAL531 — les obstacles proposés ne sont posés QUE sur « Utiliser les obstacles cochés » : provenance
@@ -110,7 +111,7 @@ export default function PanneauDetectionToit({ calepinageId, builderApi = null, 
     }
     setRefus(motifs)
     setCoches([])
-    setMessage(poses ? `${poses} obstacle(s) posé(s) : à vérifier sur le toit, puis enregistrez le calepinage.` : null)
+    setMessage(poses ? `${compte(poses, 'obstacle posé')} : à vérifier sur le toit, puis enregistrez le calepinage.` : null)
   }
 
   if (!dispo) return <Spinner />
@@ -157,7 +158,7 @@ export default function PanneauDetectionToit({ calepinageId, builderApi = null, 
       {proposition && (
         <div className="space-y-2" data-testid="cal-detection-proposition">
           <p className="text-sm">
-            Proposition à confirmer : {proposition.pans?.length || 1} pan(s) détecté(s).
+            Proposition à confirmer : {compte(proposition.pans?.length || 1, 'pan détecté')}.
           </p>
           <Button onClick={utiliser} disabled={!actif || !builderApi?.ajouterPanDepuisContour} data-testid="cal-detection-utiliser">
             Utiliser ce contour

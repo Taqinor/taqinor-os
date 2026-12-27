@@ -1863,7 +1863,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
       `La fiche du module ne porte pas sa dégradation : le tableau pluriannuel est OMIS et seule l'année 1 est publiée. ${champs}`,
       `La fiche du module ne porte pas sa dégradation : les années suivantes ne sont pas projetées et seule l'année 1 est publiée. ${champs}`,
     ]
-    const attendu = `${PHRASE_SANS_DEGRADATION} ${champs} Voir la fiche du module`
+    const attendu = `${PHRASE_SANS_DEGRADATION} ${champs.replace("é(s)", "é")} Voir la fiche du module`
     expect(PHRASE_SANS_DEGRADATION).toBe('Production sur la durée : la fiche du module ne porte pas sa dégradation.')
     localStorage.setItem(CLE_EXPERT, '1')
     const complet = exempleContrat('calepinage', 'calepinage_resultat')
@@ -1889,7 +1889,7 @@ describe('PanneauProduction — sur la durée (ACAL710)', () => {
     localStorage.setItem(CLE_EXPERT, '1')
     const complet = exempleContrat('calepinage', 'calepinage_resultat')
     for (const horizon of [25, 30]) {
-      const attendu = `Production dans ${horizon} ans : la fiche du module ne porte pas sa dégradation. ${champs} Voir la fiche du module`
+      const attendu = `Production dans ${horizon} ans : la fiche du module ne porte pas sa dégradation. ${champs.replace("é(s)", "é")} Voir la fiche du module`
       servirDuree((p) => { Object.assign(p.duree_de_vie, { motif_omission: motif, horizon_annees: horizon }); p.projection = projectionSur(1) })
       sousRoute(<PanneauProduction calepinageId={7} />)
       expect((await screen.findByTestId('acal710-motif')).textContent).toBe(attendu)

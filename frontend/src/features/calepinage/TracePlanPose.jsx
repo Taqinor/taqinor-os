@@ -1,5 +1,6 @@
 import { formatCote, milieu } from './plan2d'
 import { formatNumber } from '../../lib/format'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    ENF19 — LE TRACÉ SVG PARTAGÉ DES PLANS DE POSE (terrain, ombrière, vue 2D).
@@ -119,7 +120,7 @@ export default function TracePlanPose({ vue, champ, ids, nom, titre }) {
         viewBox={`0 0 ${vue.largeurPx} ${vue.hauteurPx}`}
         width="100%"
         role="img"
-        aria-label={`${titre} — ${vue.tables.length} ${nom}(s) posée(s) par le moteur`}
+        aria-label={`${titre} — ${compte(vue.tables.length, `${nom} posée`)} par le moteur`}
         className="mt-2 text-primary-text"
       >
         <ContourPlan sommets={vue.contour} testid={ids.contour} />
@@ -134,7 +135,7 @@ export default function TracePlanPose({ vue, champ, ids, nom, titre }) {
       </svg>
 
       <p className="mt-2 text-xs text-muted-foreground" data-testid={ids.emprise}>
-        {vue.tables.length} {nom}(s) dessinée(s) — emprise{' '}
+        {compte(vue.tables.length, `${nom} dessinée`)} — emprise{' '}
         {formatNumber(champ.empriseTablesM2, { decimals: 1 })} m² ;{' '}
         {champ.modules ?? '—'} {champ.modules === 1 ? 'module posé' : 'modules posés'} par le moteur.
       </p>

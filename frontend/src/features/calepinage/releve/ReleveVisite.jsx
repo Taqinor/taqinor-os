@@ -562,7 +562,7 @@ export default function ReleveVisite() {
                 un technicien les prend pour ses mesures. Seul le détail (pan par pan, contour non rectangle) reste replié. */}
             {reprises && (
               <p className="cal-tel-aide" data-testid="releve-cotes-reprises">
-                {nomsRepris.length === 2 ? 'Reprises' : `${nomsRepris[0]} reprise`} du toit (cotes vues de dessus), non mesurée{nomsRepris.length === 2 ? 's' : ''}.
+                {nomsRepris.length === 2 ? 'Cotes reprises du toit dessiné, jamais mesurées' : `${nomsRepris[0]} reprise du toit dessiné, jamais mesurée`} (cotes vues de dessus).
               </p>
             )}
             {(pansNommes.length > 0 || toitSansPanRectangle) && (

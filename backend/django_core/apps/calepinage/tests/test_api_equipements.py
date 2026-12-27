@@ -389,6 +389,52 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(choix.status_code, 200, choix.data)
         self.assertEqual([e for e in choix.data['ecarts'] if e['element'] == 'onduleur'], [])
 
+    def test_lot90_pompage_compare_pompe_et_variateur_jamais_un_onduleur(self):
+        """D-ACAL-321/322 — un devis avec pompe et variateur : la question porte sur la pompe et le variateur du
+        dimensionnement, jamais sur l'onduleur que l'étape Électrique jugerait. Le choix est noté, le devis intact ;
+        le variateur du calcul change : sa question se repose."""
+        pompe, autre, variateur, calcule = (Produit.objects.create(
+            company=self.company, nom=nom, sku=f'LOT90-{nom}', prix_achat=Decimal('999'), prix_vente=Decimal('1500'),
+            role_pompage=role, pompe_kw=Decimal(kw)) for nom, role, kw in (
+                ('Pompe 5,5 kW', 'pompe', '5.5'), ('Pompe 7,5 kW', 'pompe', '7.5'),
+                ('Variateur 5,5 kW', 'variateur_pompage', '5.5'),
+                ('Variateur 7,5 kW', 'variateur_pompage', '7.5')))
+        self.lie.lignes.all().delete()
+        for produit in (pompe, variateur):
+            LigneDevis.objects.create(devis=self.lie, produit=produit, designation=produit.nom, quantite=Decimal('1'),
+                                      prix_unitaire=Decimal('100'), type_ligne='produit')
+
+        def dimensionner(du_calcul):
+            self.calepinage.refresh_from_db()
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={**self.calepinage.resultat, **{
+                'pompage_dernier': {'pompe': {'produit': autre.pk, 'nom': autre.nom},
+                                    'variateur': {'produit': du_calcul.pk, 'nom': du_calcul.nom}}}})
+
+        dimensionner(calcule)
+        servi = self.api.get(self.url).data
+        self.assertEqual([(e['element'], e['devis']['produit'], e['calepinage']['produit'], e['choisi'])
+                          for e in servi['ecarts']],
+                         [('pompe', pompe.pk, autre.pk, None), ('variateur', variateur.pk, calcule.pk, None)])
+        self.assertIn('pompe, variateur', servi['phrase'])
+        self.assertNotIn('prix', str(servi))
+        exemple = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples' / 'calepinage_ecarts_devis.json'
+                              ).read_text(encoding='utf-8'))['exemple_pompage']
+        self.assertEqual([set(e) for e in servi['ecarts']], [set(e) for e in exemple['ecarts']])
+        lignes = list(self.lie.lignes.order_by('pk').values_list('produit_id', 'quantite'))
+        reponse = self.api.post(self.url_choix, {'garde': {'pompe': 'devis', 'variateur': 'calepinage'},
+                                                 'jeton': servi['jeton']}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual([e['choisi'] for e in reponse.data['ecarts']], ['devis', 'calepinage'])
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat['pompage_saisie']['pompe_gardee'], 'devis')
+        self.assertEqual(self.calepinage.resultat['entree_electrique'],
+                         {'onduleur_produit': self.choisi.pk, 'nombre_onduleurs': 1})
+        self.assertEqual(list(self.lie.lignes.order_by('pk').values_list('produit_id', 'quantite')), lignes)
+        dimensionner(autre)
+        self.assertEqual([e['choisi'] for e in self.api.get(self.url).data['ecarts']], ['devis', None])
+        dimensionner(variateur)
+        self.assertEqual([e['element'] for e in self.api.get(self.url).data['ecarts']], ['pompe'])
+
     def test_garder_le_devis_ramene_l_onduleur_du_devis(self):
         jeton = self.api.get(self.url).data['jeton']
         reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': jeton}, format='json')

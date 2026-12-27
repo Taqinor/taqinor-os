@@ -878,18 +878,27 @@ export default function EtapeResultats({
     </>
   )
 
-  return (
-    <div className="cal-res" data-zone="etape-resultats">
-      {valeursGardees}
+  const alertes = (
+    <>
       {/* N23 — pendant l'enregistrement, ou la simulation déjà repartie, le geste n'est plus demandé. */}
       {autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} sansGeste={enregistrementEnCours || auto?.en_cours === true} />}
-      {!complet && paves}
       {simule && <PanneauxNonRaccordes data={data} />}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
           carte du bouton de calcul qui le dit). */}
       {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
+      {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
+          `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
+      {simule && <RendementHorsPlage parcours={parcours} />}
+      {complet && <PointsElectriquesARegler calepinageId={id} parcours={parcours} />}
+    </>
+  )
+  return (
+    <div className="cal-res" data-zone="etape-resultats">
+      {valeursGardees}
+      {!complet && paves}
+      {!complet && alertes}
       {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} raison={auto?.raison || raisonPerimee} />}
       {!simule && !enCours && <SimulationEnAttente calepinageId={id} manquants={auto?.manquants} />}
       {!simule && !enCours && (
@@ -900,9 +909,6 @@ export default function EtapeResultats({
       {(incomplet || (simule && periodeMeteo(data))) && (
         <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes} />
       )}
-      {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
-          `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
-      {simule && <RendementHorsPlage parcours={parcours} />}
       {/* R104-11 — résultat incomplet (pas de tuiles) : la batterie du devis (lié, ou reçu du lead) que la simulation ne compte pas reste dite
           (phrase et geste SERVIS, ceux de la tuile « De la consommation » du résultat complet). */}
       {(incomplet || periodePartielle) && batterieDuDevis(data) && (
@@ -916,13 +922,16 @@ export default function EtapeResultats({
           <TuilesResultat data={data} nomProduction={autrePose ? 'Production la première année · pose enregistrée' : null}
             phraseCouverture={phraseCouvertureConception(data, contexte)}
             leadId={leadId} />
-          <PointsElectriquesARegler calepinageId={id} parcours={parcours} />
           {/* ACAL2170 — le milieu suit la tête : sa hauteur (feuille 54, `100cqh - 286px`) suppose les tuiles et une ligne
               au-dessus de lui. Les blocs de hauteur variable (conception, devis, câbles) viennent dessous, sinon à
-              1440 × 900 les noms des mois passent sous le pied. */}
+              1440 × 900 les noms des mois passent sous le pied. Lot 90 : les alertes du résultat non plus ne le poussent pas,
+              elles se lisent à DROITE du graphique (colonne qui défile dans sa hauteur). */}
           <section className="cal-res-milieu">
             <MoisParMois data={data} calepinageId={id} />
-            <DuSoleilAuReseau cascade={data?.cascade} note={note} />
+            <div className="cal-res-droite">
+              <div className="cal-res-alertes" data-zone="alertes-resultat">{alertes}</div>
+              <DuSoleilAuReseau cascade={data?.cascade} note={note} />
+            </div>
           </section>
           {paves}
           <ChutesTension resultat={data} className="cal-res-carte flex flex-col gap-1"

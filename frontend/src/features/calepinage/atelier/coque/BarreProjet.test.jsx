@@ -69,7 +69,7 @@ describe('BarreProjet — ACAL2176 : au doigt, « Montrer au client » s’attei
       expect(client).toHaveAttribute('href', '/calepinage/7/client')
       expect(within(barre).getByRole('link', { name: 'Montrer au client' })).toBe(client)
       expect(within(barre).getByTestId('cal-barre-releve')).toHaveAttribute('href', '/calepinage/7/releve')
-      expect(client).toHaveClass('cal-barre-entree') // la règle 58-telephone.css lui donne 44 × 44
+      expect(client).toHaveClass('cal-barre-entree') // la règle 56-coque-responsive.css lui donne 44 × 44
     } finally { restaurer() }
   })
   it('tablette (P89-9) : « Relevé » et « Montrer au client » sont rangés dans « Plus », les deux liens restent', () => {
@@ -1343,7 +1343,7 @@ describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
 describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se gardent leur place', () => {
   const ouvrir = (expert, toitCotesHidden, coteHidden) => {
     const s = document.createElement('style'); const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
-    s.textContent = css.replace(/@layer base \{([\s\S]*?\n\})\n\}/, '$1') // jsdom ignore le contenu de @layer : on retire l'enveloppe
+    s.textContent = css.replace(/@layer base \{([\s\S]*?)\n\}/, '$1') // jsdom ignore le contenu de @layer : on retire l'enveloppe
     expect(css).toMatch(/@layer base \{\s*\.cal-coque/); document.head.appendChild(s) // hors couche, le [hidden] du preflight gagne
     document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><form id="rp9-toit-cotes" ${toitCotesHidden ? 'hidden' : ''}></form>
       <div id="rp9-trace-chips"><span id="rp9-cote" ${coteHidden ? 'hidden' : ''}></span></div></div>`
@@ -1374,10 +1374,10 @@ describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se g
 /* ACAL2166 — Expert, tracé en cours : à 136 px du bas (place de la pastille d'état du Guidé) la bande des deux boutons remontait
    sur la consigne « un clic par coin » dès que la carte est courte (1 100 px de large). La règle est lue (jsdom n'évalue pas
    @media) ; la géométrie se mesure au navigateur. */
-describe('ACAL2166 — feuille 42 : en Expert hors téléphone, la bande du tracé reste au bas de la carte', () => {
+describe('ACAL2166 — feuille 56 : en Expert hors téléphone, la bande du tracé reste au bas de la carte', () => {
   it('bottom 12 px, dans un bloc min-width 640 px', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
-    expect(css).toMatch(/@media \(min-width: 640px\) \{\s*\.cal-coque\.cal-coque\[data-expert='1'\] [^{]*> div:has\(> #rp9-finish\) \{\s*bottom: 12px;/)
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(css).toMatch(/@media all and \(min-width: 640px\) \{\s*\.cal-coque\.cal-coque\[data-expert='1'\] [^{]*> div:has\(> #rp9-finish\) \{\s*bottom: 12px;/)
   })
 })
 
@@ -1537,7 +1537,7 @@ describe('Lot 69 — bandeau du brouillon périmé : ce qui s’est passé, sans
 describe('Toasts de l’atelier au téléphone (ACAL1346)', () => {
   it('sous le bandeau du projet, à la largeur où le Toaster se place en haut, et seulement atelier monté', async () => {
     const { readFileSync } = await import('node:fs')
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
     expect(css).toMatch(/@media \(max-width: 640px\) \{\s*body\[data-cal-atelier\] \[data-sonner-toaster\]\[data-y-position='top'\] \{ top: calc\(env\(safe-area-inset-top, 0px\) \+ 176px\); \}/)
   })
 })
@@ -1900,7 +1900,7 @@ describe('T109-2 — écran couché et bas : la tête de la feuille de droite se
 describe('T109-6 — au téléphone le bandeau du projet tient en deux rangées', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
   it('enregistrement et devis partagent la seconde rangée ; mode et entrée restent sur la première', () => {
-    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css', '58-telephone.css']
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
       .map((f) => poser(feuille(f)))
     poser(posees.flatMap((s) => [...s.sheet.cssRules])
       .filter((r) => ['(max-width: 639px)', 'all and (max-width: 639px)'].includes(r.media?.mediaText))
@@ -1925,7 +1925,7 @@ describe('T109-6 — au téléphone le bandeau du projet tient en deux rangées'
 describe('T109-9 — au téléphone, date du soleil entière, liens de 44 px ; couché, la pile de zoom tient', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
   const appliquer = (medias) => {
-    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '56-coque-responsive.css', '58-telephone.css']
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '56-coque-responsive.css']
       .map((f) => poser(feuille(f)))
     poser(posees.flatMap((s) => [...s.sheet.cssRules]).filter((r) => medias.includes(r.media?.mediaText))
       .flatMap((r) => [...r.cssRules].map((c) => c.cssText)).join('\n'))

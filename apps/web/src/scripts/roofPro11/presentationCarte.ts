@@ -12,6 +12,7 @@ export const CALQUES_EDITION = [
   'rp9-cotes', // ACAL1328 — cotes d'arêtes
   'rp9-superposition-fond', 'rp9-superposition-ligne', // P102-01 — pans superposés
   'rp9-contour-choisi', 'rp9-obs-degagement', 'rp9-obs', 'rp9-obs-outline', 'rp9-zones', 'rp9-zones-outline', // ACAL2042 — contour or du toit choisi ; OBS-DEGAGEMENT — pointillé du dégagement
+  'rp9-env', 'rp9-env-lignes', 'rp9-parcelle-line', 'rp9-shade-lines', 'rp9-shade-lines-pts', 'rp9-grille', // Lot 90 — repères de travail (arbres et murs voisins, parcelle, ombres, grille)
   // ACAL1838/1839 — le « fond neutre sans photo » (calque `background` opaque) recouvrait le ciel dégradé et le soleil que la vue
   // client pose DERRIÈRE la carte : en présentation il se tait (la carte est transparente), à la sortie il revient tel quel.
   'fond-sans-imagerie',
@@ -74,7 +75,9 @@ export const enPresentation = (map: object): boolean => etats.get(map)?.actif ==
 /** Un module de scène (poignées 3D) se ré-applique à chaque bascule. */
 export function surPresentation(map: object, fn: () => void): void { etatDe(map).ecouteurs.add(fn); }
 
-/** Masque les calques d'édition présents (ceux ajoutés plus tard le sont au prochain `idle`). */
+/** Masque les calques d'édition présents. Lot 90 : ceux ajoutés ou rallumés plus tard le sont au `styledata` qui suit ; le seul `idle`
+ *  pouvait ne jamais venir (tuiles qui tardent, rendu continu) et laissait au client « Bande technique — interdite » et le fond
+ *  beige opaque sur le ciel. Un calque déjà éteint n'est pas réécrit : aucune boucle. */
 function taire(map: CartePresentable, e: Etat): void {
   for (const id of CALQUES_EDITION) {
     if (!map.getLayer?.(id)) continue;
@@ -205,11 +208,11 @@ export function poserPresentation(map: CartePresentable, actif: boolean, vue?: V
   const veiller = () => { if (e.actif) taire(map, e); };
   if (actif) {
     taire(map, e);
-    map.on?.('idle', veiller);
+    for (const t of ['idle', 'styledata']) map.on?.(t, veiller);
     const tenue = vue ? tenirVue(map, e, vue) : null;
     const finRotation = tournerUnDoigt(map, () => tenue?.geste(), vue?.pivot);
     const finToile = nommerToile(map);
-    e.quitter = () => { map.off?.('idle', veiller); finRotation(); finToile(); tenue?.fin(); };
+    e.quitter = () => { for (const t of ['idle', 'styledata']) map.off?.(t, veiller); finRotation(); finToile(); tenue?.fin(); };
   } else {
     e.quitter?.();
     e.quitter = null;

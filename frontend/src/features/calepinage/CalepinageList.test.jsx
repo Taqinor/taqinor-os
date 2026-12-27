@@ -411,11 +411,11 @@ describe('CalepinageList (CAL35)', () => {
     rendre()
     expect(await screen.findByText('2 projets')).toBeInTheDocument()
     expect(mocks.list.mock.calls.at(-1)[0]).toMatchObject({ page_size: 24 })
-    const avant = screen.getByText(/calepinage\(s\) affiché\(s\)/).textContent
+    const avant = screen.getByText(/calepinages? affichés?/).textContent
     mocks.list.mockReturnValue(new Promise(() => {}))
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'toit' } })
     expect(await screen.findByText('Actualisation de la liste…')).toBeInTheDocument()
-    expect(screen.getByText(/calepinage\(s\) affiché\(s\)/).textContent).toBe(avant)
+    expect(screen.getByText(/calepinages? affichés?/).textContent).toBe(avant)
   })
 
   // Lot 69 — une page qui échoue ou se charge ne vide rien et ne fait jamais sauter de page.
@@ -753,6 +753,9 @@ describe('CalepinageList — maquette Liste', () => {
       expect(getComputedStyle(date).flexShrink).toBe('0')
       expect(getComputedStyle(date).textOverflow).not.toBe('ellipsis')
       expect(getComputedStyle(date).whiteSpace).toBe('nowrap')
+      // Lot 90 — seul le mot « Modifié » peut céder dans une carte étroite (`@container`) : il reste lu, la date est hors de ce mot.
+      expect(date.querySelector('.cliste-modifie-mot').textContent).toBe('Modifié ')
+      expect(date.textContent).toMatch(/^Modifié \S/)
       expect(getComputedStyle(within(pied).getByTestId('cal-signal-321')).flexShrink).toBe('0')
       expect(pied.lastElementChild).toBe(screen.getByTestId('cal-responsable-321'))
       expect(getComputedStyle(carte.closest('.grid')).gridAutoRows).toBe('1fr')

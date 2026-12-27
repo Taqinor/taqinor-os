@@ -17,6 +17,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '../../ui'
 import ZoneEcriture from './commun/ZoneEcriture'
+import { accord, compte } from '@roofpro/accord'
 
 /* ============================================================================
    CAL42 — COMPARER LES VARIANTES d'un calepinage (CAL105 fondue ici).
@@ -467,12 +468,12 @@ function HypothesesComparees({ hypotheses, lignes }) {
       )}
       {nonSimulees > 0 && (
         <p className="text-muted-foreground" data-testid="acal884-non-simulees">
-          {`${nonSimulees} variante(s) non comparée(s) : pas encore simulée(s)`}
+          {`${compte(nonSimulees, 'variante non comparée', 'variantes non comparées')} : pas encore ${accord(nonSimulees, 'simulée')}`}
         </p>
       )}
       {aRelancer > 0 && (
         <p className="text-muted-foreground" data-testid="acal884-perimees">
-          {`${aRelancer} variante(s) non comparée(s) : simulation périmée, à relancer`}
+          {`${compte(aRelancer, 'variante non comparée', 'variantes non comparées')} : simulation périmée, à relancer`}
         </p>
       )}
     </div>

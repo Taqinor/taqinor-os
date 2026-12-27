@@ -1,9 +1,10 @@
 // QJR533 — « Réviser » dit ce qui se passe et ouvre la V2 en Édition complète.
 // Run : npx vitest run src/features/ventes/reviserDevis.test.jsx
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
 
 vi.mock('../../api/ventesApi', () => ({
-  default: { reviserDevis: vi.fn() },
+  default: { reviserDevis: vi.fn(), getDevisById: vi.fn() },
 }))
 
 import ventesApi from '../../api/ventesApi'
@@ -18,6 +19,8 @@ beforeEach(() => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
 })
+
+afterEach(() => { vi.useRealTimers() })
 
 describe('QJR533 — reviserEtOuvrir', () => {
   it('409 {detail} → toast.error du message serveur, pas de navigation', async () => {
@@ -44,11 +47,55 @@ describe('QJR533 — reviserEtOuvrir', () => {
     expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
   })
 
-  it('R5A-N1 — requête sans réponse (coupée) : le message dit que la version a peut-être été créée', async () => {
+  it('R5A-N1 — requête sans réponse, aucune version relue en 3 minutes : le message dit qu’elle a peut-être été créée', async () => {
+    vi.useFakeTimers()
     const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
     ventesApi.reviserDevis.mockRejectedValue(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
-    await reviserEtOuvrir({ devis: DEVIS, navigate: vi.fn() })
+    ventesApi.getDevisById.mockResolvedValue({ data: { id: 12, superseded_by: null } })
+    const fini = reviserEtOuvrir({ devis: DEVIS, navigate: vi.fn() })
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(erreur).not.toHaveBeenCalled() // rien n'est dit échoué tant que l'écran relit
+    await vi.advanceTimersByTimeAsync(130000)
+    expect(await fini).toBeNull()
     expect(erreur).toHaveBeenCalledWith(expect.stringContaining('peut-être été créée'))
+  })
+
+  it.each([['délai dépassé', { code: 'ECONNABORTED' }], ['passerelle', { response: { status: 504, data: '<html>' } }]])(
+    'lot 90 — %s mais la version existe : elle est dite et ouverte, jamais « a échoué »', async (_cas, panne) => {
+      vi.useFakeTimers()
+      const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+      const ok = vi.spyOn(toast, 'success').mockImplementation(() => {})
+      const navigate = vi.fn()
+      ventesApi.reviserDevis.mockRejectedValue(Object.assign(new Error('sans réponse'), panne))
+      ventesApi.getDevisById.mockResolvedValueOnce({ data: { id: 12, superseded_by: null } })
+        .mockResolvedValueOnce({ data: { id: 12, superseded_by: 13 } })
+        .mockResolvedValueOnce({ data: { id: 13, reference: 'DEV-202609-0013', version: 2 } })
+      const fini = reviserEtOuvrir({ devis: DEVIS, navigate })
+      await vi.advanceTimersByTimeAsync(11000)
+      expect((await fini).id).toBe(13)
+      expect(ok).toHaveBeenCalledWith('La version 2 du devis est créée : DEV-202609-0013.', expect.anything())
+      expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
+      expect(erreur).not.toHaveBeenCalled()
+      expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1)
+    })
+
+  it('lot 90 — les lignes changées sont montrées avant d’ouvrir la version ; « Rester ici » n’ouvre rien', async () => {
+    vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const navigate = vi.fn()
+    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 13, reference: 'DEV-202609-0013', version: 2, changements: [
+      { type: 'retiree', designation: 'Coffret AC', avant: '1', apres: null },
+      { type: 'changee', designation: 'Panneau 710 Wc', avant: '10', apres: '12' }] } })
+    const confirmer = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    const debrancher = brancherConfirmation(confirmer)
+    try {
+      await reviserEtOuvrir({ devis: DEVIS, navigate })
+      expect(navigate).not.toHaveBeenCalled()
+      render(confirmer.mock.calls[0][0].description)
+      const lignes = screen.getAllByRole('listitem').map((l) => l.textContent)
+      expect(lignes).toEqual(['Retirée : Coffret ACAvant : 1', 'Changée : Panneau 710 WcAvant : 10Après : 12'])
+      await reviserEtOuvrir({ devis: DEVIS, navigate })
+      expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
+    } finally { debrancher() }
   })
 
   it('échec sans message → texte de repli, pas de navigation', async () => {
