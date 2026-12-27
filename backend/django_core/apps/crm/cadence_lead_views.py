@@ -11,7 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from apps.parametres.models_relance import CADENCES_MOTEUR, Cadence
-from .models import PlanActivite, RelanceEtape
+from .models import PlanActivite
 from .serializers_cadence import RelanceEtapeSerializer
 from . import schema_docs as sd
 from .params_requete import corps_objet, entier_param, texte_verifie
@@ -151,63 +151,28 @@ class LeadCadenceActionsMixin:
             return Response(
                 {'detail': 'Lead marqué « ne plus contacter ».'},
                 status=status.HTTP_409_CONFLICT)
+        from .cadence_initialisation import (
+            OUI, DevisHorsRelance, devis_pour_relance, remplacement_a_confirmer)
         from .cadence_plan import (
-            MESSAGE_RELANCE_PLUSIEURS_DEVIS,
-            MESSAGE_RELANCE_SANS_DEVIS,
             CadenceActiveConflit,
             CadenceRemplacementAConfirmer,
-            apercu_remplacement_cadence,
-            choix_devis_relance,
-            devis_envoyes_pour_relance,
             initialiser_plan_relance,
-            message_remplacement_cadence,
         )
-        oui = (True, 'true', 'True', '1', 1)
-        confirme = request.data.get('confirmer_remplacement') in oui
+        confirme = request.data.get('confirmer_remplacement') in OUI
         motif = str(request.data.get('motif') or '').strip()
-        questions, erreurs, messages = {}, {}, []
-        # CAD55 — le devis que le suivi « après devis » citera. Un plan
-        # après-devis déjà OUVERT est renvoyé tel quel (idempotence MRY5,
-        # inchangée) : aucune question, et jamais un second plan à côté.
-        # SUIVI E1 (30/09/2026) — un plan ouvert = un BARREAU du protocole :
-        # une étape de visite ouverte (même cadence) ne l'est pas.
-        from .cadence_reperes import q_visite
-        devis = None
-        if cadence == Cadence.APRES_DEVIS and not lead.relance_etapes.filter(
-                cadence=Cadence.APRES_DEVIS,
-                statut=RelanceEtape.Statut.A_FAIRE,
-        ).exclude(q_visite()).exists():
-            envoyes = devis_envoyes_pour_relance(lead)
-            devis_id = request.data.get('devis')
-            if devis_id not in (None, ''):
-                devis = next(
-                    (d for d in envoyes if str(d.pk) == str(devis_id)), None)
-                if devis is None:
-                    return Response(
-                        {'detail': "Ce devis n'est pas un devis envoyé de ce "
-                                   'lead, en attente de réponse.',
-                         'erreurs': {'devis': [
-                             "Ce devis n'est pas un devis envoyé de ce lead, "
-                             'en attente de réponse.']}},
-                        status=status.HTTP_404_NOT_FOUND)
-            elif len(envoyes) == 1:
-                devis = envoyes[0]
-            elif len(envoyes) > 1:
-                questions['devis_a_choisir'] = {
-                    'choix': choix_devis_relance(envoyes),
-                    'propose': envoyes[0].pk}
-                erreurs['devis'] = [MESSAGE_RELANCE_PLUSIEURS_DEVIS]
-            elif request.data.get('sans_devis_confirme') not in oui:
-                questions['sans_devis'] = True
-                erreurs['devis'] = [MESSAGE_RELANCE_SANS_DEVIS]
-        # CAD51 — ce que ce démarrage ARRÊTERAIT, lu sans rien écrire.
-        apercu = apercu_remplacement_cadence(lead, cadence, devis=devis)
-        message = message_remplacement_cadence(apercu) if apercu else ''
-        if apercu is not None and not confirme:
-            questions['remplacement'] = apercu
-            erreurs['confirmer_remplacement'] = [message]
-            messages.append(message)
-        messages.extend(erreurs.get('devis', []))
+        try:
+            devis, questions, erreurs = devis_pour_relance(
+                lead, cadence, request.data)
+        except DevisHorsRelance:
+            return Response(
+                {'detail': "Ce devis n'est pas un devis envoyé de ce "
+                           'lead, en attente de réponse.',
+                 'erreurs': {'devis': [
+                     "Ce devis n'est pas un devis envoyé de ce lead, "
+                     'en attente de réponse.']}},
+                status=status.HTTP_404_NOT_FOUND)
+        apercu, message, messages = remplacement_a_confirmer(
+            lead, cadence, devis, confirme, questions, erreurs)
         if questions:
             return Response(
                 {'detail': ' '.join(messages), 'erreurs': erreurs,
@@ -329,22 +294,14 @@ class LeadCadenceActionsMixin:
             return Response(
                 {'apply': 'Booléen attendu (true pour appliquer).'},
                 status=status.HTTP_400_BAD_REQUEST)
+        from .cadence_initialisation import limite_du_lot_de_placement
         from .cadence_placement import (
             PLACEMENT_LOT_DEFAUT,
             PLACEMENT_LOT_MAX,
             placer_anciens_leads,
         )
-        # ERR-ENF11-FUZZ-CRM — ``limite`` est un ENTIER JSON (schéma) :
-        # absente = lot par défaut ; ``null``, une chaîne ou un booléen
-        # (`bool` est un `int` en Python : `{"limite": true}` passerait pour
-        # un lot de 1) sont refusés au lieu d'être lus comme le défaut.
-        if 'limite' not in request.data:
-            limite = PLACEMENT_LOT_DEFAUT
-        else:
-            limite = request.data.get('limite')
-            if isinstance(limite, bool) or not isinstance(limite, int):
-                limite = None
-        if limite is None or not 1 <= limite <= PLACEMENT_LOT_MAX:
+        limite = limite_du_lot_de_placement(request.data)
+        if limite is None:
             # LEVÉ, pas renvoyé : `check_api_shapes` lit le CONTRAT d'une vue
             # comme l'union de tous ses `return Response({…})` littéraux — un
             # refus rendu de cette façon ferait entrer `limite` dans la forme
