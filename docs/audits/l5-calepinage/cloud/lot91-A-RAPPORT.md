@@ -1,4 +1,4 @@
-PAS PRÊT
+PRÊT À JUGER 38afd3f153
 
 # Lot 91, cloud A (serveur) : rapport
 
@@ -8,7 +8,8 @@ Branche `lot91/cloud-a-serveur`, tirée de `dev-lot90` (5b1c637200). Le retrait 
 
 - **Retrait des doubles (D-ACAL-387) : corrigé, branche `lot91/retrait-doubles`, 7dbb797913.** Le défaut du critique était réel, rejoué sur le code d'avant : trois échecs.
 - **Une question au fondateur sur la pente d'un pompage (D-ACAL-386)**, plus bas.
-- D1, D3, D4, C21, C22 et A70 à A73 étaient déjà finis et sont partis avec le lot 90 (`lot90-A-RAPPORT.md`). Il reste A74.
+- D1, D3, D4, C21, C22 et A70 à A73 étaient déjà finis et sont partis avec le lot 90 (`lot90-A-RAPPORT.md`).
+- **A74 finie : 106 tests rouges ici, les 106 rouges aussi sur `origin/main`. Zéro dû au lot.**
 
 ## Le retrait des doubles (D-ACAL-387)
 
@@ -40,4 +41,19 @@ Test : `test_agr123_rafraichir_pompage.py::PoseReellePompageTests::test_d_acal_3
 
 ## A74, la grande passe
 
-En cours. Voir la prochaine poussée.
+- **Joué** : `apps.ventes`, `apps.calepinage`, `apps.installations` et `core` en entier, 29 752 tests. Les 29 premières tranches ont tourné sur 37b5a36e68, les 11 autres sur f6bfdcb489 ; les modules `ventes` des
+  29 premières ont été rejoués ensuite sur f6bfdcb489 (8 972 tests). Le code de f6bfdcb489 est celui de la tête du lot 90 : après lui, seul le rapport a changé.
+- **Limites** : la fusion avec les fichiers serveur de cloud B n'a pas été jouée en entier ici, c'est la CI qui la juge. Sur 5b1c637200, sept lots de tests serveur sur huit y sont verts ; le huitième a été annulé
+  par une poussée plus récente. `lot91/retrait-doubles` est postérieure à cette passe : seuls son module et les tests de révision voisins ont été joués.
+- **Preuve** : chaque rouge a été rejoué sur `origin/main` (094de81818), même machine. Les 106 y sont rouges.
+
+| Rouges | Classement | Sortie sur `main` |
+|---|---|---|
+| 94 | environnement : ces tests rangent ou relisent un fichier, et MinIO est absent | `Could not connect to the endpoint URL: "http://localhost:9000/…"`, ou l'effet : `500 != 201`, `502 != 200`, `0 != 1`, `None` |
+| 3 | environnement : mes bases sont créées sans les migrations | `NodeNotFoundError` : `test_acal_empreinte_imprimee` (2), `tests_apdf_bom_nature` (1) |
+| 3 | environnement probable : rendus témoins d'une autre machine | `test_moteur_golden_legacy`, `test_split_devis_solar`, `test_quote_engine_snapshot` (écart visuel 18,40 %) |
+| 1 | environnement : ordre alphabétique de ma base | `test_acal_liste_forme`, tri par titre |
+| 3 | déjà sur `main`, cause non cherchée | `test_parquer_app` (2), `test_startapp_erp` (1) |
+| 2 | déjà sur `main`, cause non cherchée | `test_aud131_cadence_relance` |
+
+Pour les 94, la cause MinIO est lue directement dans une partie des traces ; pour les autres elle est déduite de ce que fait le test. Le point prouvé pour tous est « rouge aussi sur `main` ».
