@@ -249,6 +249,11 @@ def _table_ecarts(ecarts):
         entete, ''.join(lignes))
 
 
+def _compte_modules(nombre):
+    """ACAL2164 — « 1 module », « -1 module », « 4 modules »."""
+    return '%s module%s' % (_cellule_nombre(nombre), '' if nombre in (-1, 0, 1) else 's')
+
+
 def _bloc_totaux(ecarts):
     source = LIBELLE_SOURCE_PREVU.get(ecarts.get('source_prevu'),
                                       ecarts.get('source_prevu') or '—')
@@ -256,21 +261,19 @@ def _bloc_totaux(ecarts):
         '<p class="grandeur">Prévu lu depuis : %s.</p>' % escape(source),
         '<p>Pans relevés : %s</p>' % _cellule_nombre(ecarts.get(
             'pans_releves')),
-        '<p>Total prévu : %s module(s)</p>' % _cellule_nombre(ecarts.get(
-            'total_prevu')),
+        '<p>Total prévu : %s</p>' % _compte_modules(ecarts.get('total_prevu')),
     ]
     total_pose = ecarts.get('total_pose')
-    lignes.append('<p>Total posé : %s%s</p>' % (
-        _cellule_nombre(total_pose),
-        ' module(s)' if total_pose is not None else ''))
+    lignes.append('<p>Total posé : %s</p>' % (
+        _cellule_nombre(None) if total_pose is None else _compte_modules(total_pose)))
     ecart_total = ecarts.get('ecart_total')
     if ecart_total is None:
         lignes.append(
             '<p class="motif">Écart total non affiché : aucun pan n\'a '
             'encore été relevé.</p>')
     else:
-        lignes.append('<p>Écart total : %s module(s)</p>'
-                      % _cellule_nombre(ecart_total))
+        lignes.append('<p>Écart total : %s</p>'
+                      % _compte_modules(ecart_total))
     return ''.join(lignes)
 
 

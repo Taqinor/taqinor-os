@@ -127,6 +127,8 @@ class ApprouverEtapeCodeFinTests(TestCase):
         da = self._soumettre()
         appro = make_role_user(
             self.company, ['installation_voir'], 'ntp2p36-lecture')
+        # Hors achats et magasin, on ne lit que ses demandes.
+        DemandeAchat.objects.filter(pk=da.pk).update(created_by=appro)
         resp = auth(appro).get(
             f'{BASE}/demandes-achat/{da.pk}/etapes-approbation/')
         self.assertEqual(resp.status_code, status.HTTP_200_OK, resp.content)

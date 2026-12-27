@@ -89,3 +89,30 @@ class AutomationTriggersBusTests(TestCase):
             uids = [entree[0][0] for entree in signal.receivers]
             self.assertIn(
                 uid, uids, f'{uid} non câblé (récepteurs : {uids}).')
+
+
+class StockBasMuetTests(TestCase):
+    def test_stock_bas_muet_pour_ne_plus_prevenir_et_prestation(self):
+        from apps.automation.models import (
+            ActionType, AutomationRule, AutomationRun, TriggerType)
+        from apps.stock.models import Produit
+        from apps.stock.models_gestes import ProfilArticle
+        from authentication.models import Company
+
+        company = Company.objects.create(nom='auto-muet', slug='auto-muet')
+        AutomationRule.objects.create(
+            company=company, nom='Stock bas',
+            trigger_type=TriggerType.STOCK_BELOW_THRESHOLD, trigger_config={},
+            action_type=ActionType.CREATE_ACTIVITY, action_config={'body': 'x'})
+        muet = Produit.objects.create(
+            company=company, nom='Vis muette', sku='MUET-1', prix_vente=10,
+            quantite_stock=10, seuil_alerte=5)
+        ProfilArticle.objects.create(company=company, produit=muet, sans_seuil=True)
+        muet = Produit.objects.get(pk=muet.pk)
+        muet.quantite_stock = 2
+        muet.save()
+        Produit.objects.create(
+            company=company, nom='Installation', sku='MUET-2', prix_vente=10,
+            quantite_stock=0, seuil_alerte=5)
+        self.assertFalse(AutomationRun.objects.filter(
+            rule__trigger_type=TriggerType.STOCK_BELOW_THRESHOLD).exists())

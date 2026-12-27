@@ -916,8 +916,15 @@ export default function EtapeResultats({
           <TuilesResultat data={data} nomProduction={autrePose ? 'Production la première année · pose enregistrée' : null}
             phraseCouverture={phraseCouvertureConception(data, contexte)}
             leadId={leadId} />
-          {paves}
           <PointsElectriquesARegler calepinageId={id} parcours={parcours} />
+          {/* ACAL2170 — le milieu suit la tête : sa hauteur (feuille 54, `100cqh - 286px`) suppose les tuiles et une ligne
+              au-dessus de lui. Les blocs de hauteur variable (conception, devis, câbles) viennent dessous, sinon à
+              1440 × 900 les noms des mois passent sous le pied. */}
+          <section className="cal-res-milieu">
+            <MoisParMois data={data} calepinageId={id} />
+            <DuSoleilAuReseau cascade={data?.cascade} note={note} />
+          </section>
+          {paves}
           <ChutesTension resultat={data} className="cal-res-carte flex flex-col gap-1"
             classeTitre="cal-res-sourdine font-medium" />
           {/* ACAL995 — « Le futur devis annoncerait … » (ou « Le devis annonce ») : LA ligne du bandeau, au niveau essentiel, sous
@@ -925,10 +932,6 @@ export default function EtapeResultats({
           {!((!uniqueChiffre && typeof data?.ecart_devis?.production_devis_kwh === 'number') || (uniqueChiffre && !!data?.conception?.devis_lie)) && (
             <AnnonceDuDevis calepinageId={id} data={data} contexte={contexteAtelier ?? (contexte.etat === 'ok' ? contexte.donnees : null)} />
           )}
-          <section className="cal-res-milieu">
-            <MoisParMois data={data} calepinageId={id} />
-            <DuSoleilAuReseau cascade={data?.cascade} note={note} />
-          </section>
           {expert && <CeQueCeResultatSuppose cascade={data?.cascade} />}
         </>
       )}

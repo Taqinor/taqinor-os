@@ -78,3 +78,24 @@ class TestValorisationAchatGatee(TestCase):
         resp = _api(admin).get(URL)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data['valorisation_achat'], '300.00')
+
+    def test_bas_stock_suit_ne_plus_prevenir_et_ignore_les_prestations(self):
+        """Le rapport et le tableau de bord lisent la règle du Stock."""
+        from apps.stock.models_gestes import ProfilArticle
+
+        def article(nom, sku):
+            return Produit.objects.create(
+                company=self.company, nom=nom, sku=sku, prix_vente=Decimal('10'),
+                quantite_stock=1, seuil_alerte=5)
+
+        article('Rail', 'AANA26-R')
+        muet = article('Vis muette', 'AANA26-M')
+        ProfilArticle.objects.create(company=self.company, produit=muet, sans_seuil=True)
+        article('Installation', 'AANA26-I')
+        admin = User.objects.create_user(
+            username='aana26_bas', password='x', role_legacy='admin',
+            company=self.company)
+        rapport = _api(admin).get(URL)
+        self.assertEqual([a['nom'] for a in rapport.data['bas_stock']], ['Rail'])
+        bord = _api(admin).get('/api/django/reporting/dashboard/')
+        self.assertEqual([a['nom'] for a in bord.data['stock_alerte']], ['Rail'])

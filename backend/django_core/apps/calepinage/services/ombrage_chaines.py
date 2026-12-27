@@ -321,9 +321,10 @@ def ombrage_des_chaines(layout, affectation, *, ecart_signale=None):
 
     if sans_acces:
         avertissements.append(
-            f'{len(sans_acces)} module(s) affecté(s) n’ont pas d’accès solaire '
-            'dans le document : ils n’entrent dans aucun écart, sans valeur '
-            'supposée.')
+            ('1 module affecté n’a pas d’accès solaire dans le document : il n’entre'
+             if len(sans_acces) == 1 else f'{len(sans_acces)} modules affectés n’ont pas '
+             'd’accès solaire dans le document : ils n’entrent')
+            + ' dans aucun écart, sans valeur supposée.')
 
     publiees = []
     for cle in sorted(chaines, key=lambda c: (c[0], c[1])):

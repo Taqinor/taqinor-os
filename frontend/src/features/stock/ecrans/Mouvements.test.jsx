@@ -74,7 +74,7 @@ const depasse = (id) => ({ response: { data: { code: 'depassement', lignes: [{ p
 const entree = async () => {
   deux()
   monter('/stock/mouvements?geste=recevoir')
-  fireEvent.click(await screen.findByRole('button', { name: 'Entrée sans commande' }))
+  await screen.findByRole('heading', { name: 'Entrée sans commande' })
   fireEvent.change(screen.getByLabelText('Raison (obligatoire)'), { target: { value: 'don' } })
   for (const id of [1, 2, 3]) await ajouter(id)
   return screen.getByRole('button', { name: 'Entrer 3 articles' })

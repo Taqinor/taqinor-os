@@ -84,7 +84,7 @@ function BlocMasse({ masse }) {
         <>
           <p className="mt-2 text-sm" data-testid="calx17-masse-totale">
             Masse totale posée : {mesure(masse.masse_totale_kg, 'kg')} pour
-            {' '}{masse.total_modules} module(s).
+            {' '}{masse.total_modules} {masse.total_modules === 1 ? 'module' : 'modules'}.
           </p>
           <p className="text-xs text-muted-foreground" data-testid="calx17-poids-unitaire">
             Poids unitaire : {mesure(poids.module_kg, 'kg')} — provenance :

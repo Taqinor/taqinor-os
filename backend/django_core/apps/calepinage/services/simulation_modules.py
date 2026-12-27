@@ -148,7 +148,7 @@ MOTIF_SERIE_AGREGEE_HETEROGENE = (
     'heures différentes.')
 
 MOTIF_ENERGIE_ILLISIBLE = (
-    '{modules} module(s) n’ont pas d’énergie lisible dans leur série de '
+    '{modules} sans énergie lisible dans la série de '
     'sortie : le total reste nul (au sens « inconnu »), jamais un zéro qui '
     'se lirait « ces modules ne produisent rien ».')
 
@@ -293,7 +293,8 @@ def production_module_par_module(contexte, *, chaine=None):
             modules=len(par_module), plafond=plafond['valeur'],
             cle=CLE_PLAFOND) if tronque else ''),
         'motif_serie_agregee': motif_agregee,
-        'motif_energie': (MOTIF_ENERGIE_ILLISIBLE.format(modules=sans_energie)
+        'motif_energie': (MOTIF_ENERGIE_ILLISIBLE.format(
+                              modules='%d module%s' % (sans_energie, 's' if sans_energie > 1 else ''))
                           if sans_energie else ''),
         # Lot 69 — les pans dont la table d'accès est d'une autre pose : la
         # table n'est pas lue, tous les panneaux posés sont simulés sans ombre

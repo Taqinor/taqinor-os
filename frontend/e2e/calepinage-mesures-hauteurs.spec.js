@@ -58,8 +58,25 @@ const apresMiseEnPage = (page) => page.evaluate(() => new Promise((fin) => reque
 
 // ACAL2170 — le graphique « Mois par mois » n'existe que sur un résultat SIMULÉ avec une série mensuelle : la CI n'a ni météo ni
 // PVGIS, on sert donc l'exemple simulé du contrat committé (`calepinage_resultat.json`, `exemple`) à la place de `resultat/`.
+// Le dossier RÉEL sert aussi ce que l'exemple laisse vide et qui mange la hauteur : la conception (bloc au-dessus ou sous les
+// tuiles), les chutes de tension des câbles et un motif de durée qui grandit le pied (rejeu du 26/12 : noms à 877, pied à 699).
 async function resultatSimule(context) {
-  const { exemple } = JSON.parse(readFileSync(CONTRAT_RESULTAT, 'utf8'))
+  const contrat = JSON.parse(readFileSync(CONTRAT_RESULTAT, 'utf8'))
+  const exemple = {
+    ...contrat.exemple,
+    conception: contrat.acal2015_conception,
+    cables: [
+      { repere: 'W1', longueur_m: 14, section_mm2: 6, chute_tension_pct: 0.63 },
+      { repere: 'W2', longueur_m: 10, section_mm2: 10, chute_tension_pct: 0.7 },
+    ],
+    production: {
+      ...contrat.exemple.production,
+      duree_de_vie: {
+        ...contrat.exemple.production.duree_de_vie,
+        motif_omission: 'la fiche du module ne porte pas sa dégradation. Non renseigné(s) : « dégradation annuelle du module (%/an) », « dégradation du module la première année (%) ».',
+      },
+    },
+  }
   await context.route(/\/calepinage\/calepinages\/\d+\/resultat\/(\?.*)?$/, (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     const id = Number(route.request().url().match(/calepinages\/(\d+)\//)[1])
@@ -82,6 +99,8 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
   await expect(page.getByTestId('cal-etape-resultats')).toHaveAttribute('aria-current', 'step')
   const mois = page.getByTestId('cal-resultats-mois')
   await expect(mois, 'le graphique « Mois par mois » est servi sur un résultat simulé').toBeVisible({ timeout: 180_000 })
+  await expect(page.getByTestId('p102-chutes-tension'), 'le bloc des câbles est servi (cas réel)').toBeAttached()
+  await expect(page.getByTestId('cal-resultats-pied-motif'), 'le pied porte le motif de durée (cas réel)').toBeVisible()
   await apresMiseEnPage(page)
   const lu = await page.evaluate(() => {
     const boite = (el) => { const r = el.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, h: r.height } }

@@ -27,6 +27,7 @@ domaine.
 from __future__ import annotations
 
 from django.http import JsonResponse
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 import logging
@@ -253,6 +254,21 @@ def lit_les_coordonnees_bancaires(user) -> bool:
     """Vrai si ``user`` lit le RIB d'un fournisseur ou d'un sous-traitant.
     La règle UNIQUE : fournisseurs, articles, sous-traitants et tiers."""
     return any(_user_has_or_legacy(user, code) for code in DROITS_COORDONNEES_BANCAIRES)
+
+
+REFUS_ECRIRE_RIB = (
+    'Des coordonnées bancaires ne s\'écrivent que par qui commande ou paie.')
+
+
+def garder_le_rib(user, valeurs, cles=('rib',), instance=None):
+    """Qui ne lit pas un RIB ne l'écrit pas : vide, il est ignoré ; non vide
+    et différent de l'enregistré, l'écriture est refusée (403)."""
+    if lit_les_coordonnees_bancaires(user):
+        return
+    garder_le_non_lu(valeurs, cles)
+    for cle in cles:
+        if cle in valeurs and valeurs[cle] != getattr(instance, cle, None):
+            raise PermissionDenied(REFUS_ECRIRE_RIB)
 
 
 def garder_le_non_lu(valeurs, cles) -> None:

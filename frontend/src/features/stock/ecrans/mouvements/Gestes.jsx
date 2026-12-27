@@ -186,7 +186,6 @@ export function Rendre({ chantier, onFait, onEcrit, tenues }) {
 }
 
 export function Recevoir({ auj, aujLu, article, produits, onFait, onEcrit, tenues }) {
-  const [libre, setLibre] = useState(false)
   const [raison, setRaison] = useState('')
   const s = useLignes(produits, article)
   const partent = s.lignes.filter((l) => qte(l.quantite) > 0)
@@ -230,15 +229,11 @@ export function Recevoir({ auj, aujLu, article, produits, onFait, onEcrit, tenue
           ))}
         </ul>
         {auj?.livraisons && !livraisons.length ? <p>Aucune livraison attendue.</p> : null}
-        <button type="button" className="mv-lien" aria-expanded={libre} onClick={() => setLibre(!libre)}>Entrée sans commande</button>
-        {libre ? (
-          <>
-            <label className="mv-remis"><b>Raison (obligatoire)</b><input type="text" value={raison} onChange={(e) => setRaison(e.target.value)} /></label>
-            <Saisies s={s} produits={produits} reste={false} />
-          </>
-        ) : null}
+        <h3>Entrée sans commande</h3>
+        <label className="mv-remis"><b>Raison (obligatoire)</b><input type="text" value={raison} onChange={(e) => setRaison(e.target.value)} /></label>
+        <Saisies s={s} produits={produits} reste={false} />
       </div>
-      {libre ? <Pied geste={geste} titre="Entrer" envois={envois} pret={partent.length > 0 && raison.trim() !== ''} libelle={`Entrer ${pluriel(partent.length)}`} onPasse={onPasse} /> : null}
+      <Pied geste={geste} titre="Entrer" envois={envois} pret={partent.length > 0 && raison.trim() !== ''} libelle={`Entrer ${pluriel(partent.length)}`} onPasse={onPasse} />
     </>
   )
 }

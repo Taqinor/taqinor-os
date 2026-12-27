@@ -119,7 +119,7 @@ export default function Vue2DPlan({ plan, compte3d, titre, panId }) {
       {plan && (
         <>
           <p className="mb-2 text-sm" data-testid="v2d-resume">
-            <span data-testid="v2d-compte">{plan.panelCount}</span> module(s) — emprise{' '}
+            <span data-testid="v2d-compte">{plan.panelCount}</span> {plan.panelCount === 1 ? 'module' : 'modules'} — emprise{' '}
             {formatCote(plan.spanEastWestM)} (E-O) × {formatCote(plan.spanNorthSouthM)} (N-S).
           </p>
           {plan.existant === true && (
@@ -127,7 +127,7 @@ export default function Vue2DPlan({ plan, compte3d, titre, panId }) {
           )}
           {divergence != null && (
             <p className="mb-2 text-sm text-destructive" data-testid="v2d-divergence">
-              La vue 3D affiche {divergence} module(s) : le plan n’a pas été reprojeté depuis le
+              La vue 3D affiche {divergence} {divergence === 1 ? 'module' : 'modules'} : le plan n’a pas été reprojeté depuis le
               dernier calcul — rouvrez la 3D pour resynchroniser.
             </p>
           )}

@@ -62,7 +62,7 @@
 .stock-l5 .st-achats__ressort { flex: 1; }
 .stock-l5 .st-achats__carte > .st-achats__ressort { flex: 0 0 10px; }
 .stock-l5 .st-achats__gestes { display: flex; gap: 10px; }
-.stock-l5 .st-achats__gestes .st-bouton { min-height: 52px; border-radius: 14px; font-size: 14px; }
+.stock-l5 .st-achats__gestes .st-bouton { min-height: 56px; border-radius: 14px; font-size: 14px; }
 .stock-l5 .st-achats__envoyer { flex: 0 1 460px; font-weight: 700; }
 .stock-l5 .st-achats__second { background: var(--st-surface); box-shadow: inset 0 0 0 1.5px var(--st-nuit); }
 .stock-l5 .st-achats__garder { flex: 0 0 202px; background: var(--st-surface); box-shadow: inset 0 0 0 1.5px rgba(12, 19, 53, 0.28); font-weight: 600; }
@@ -100,12 +100,13 @@
 .stock-l5 .st-achats__tuile small { font-size: 12px; line-height: 16px; color: var(--st-texte-3); }
 .stock-l5 .st-achats__factures > small { margin-top: 8px; }
 .stock-l5 .st-achats__factures h3 + .st-achats__somme { margin-top: 14px; font: 700 20px/28px var(--st-titre); color: var(--st-texte); }
-.stock-l5 .st-achats__somme small { margin-left: -3px; font: 500 13px var(--st-police); color: var(--st-texte-3); }
+.stock-l5 .st-achats__somme small { font: 500 13px var(--st-police); color: var(--st-texte-3); }
 .stock-l5 .st-achats__somme + p { margin-top: 4px; }
 .stock-l5 .st-achats__reclamation .st-achats__motif { -webkit-line-clamp: 2; }
 .stock-l5 .st-achats__reclamation .st-achats__attente { margin-top: 6px; font-size: 12px; }
 .stock-l5 .st-achats__numeros { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stock-l5 .st-achats__autres { align-self: flex-start; min-height: 24px; padding: 0; border: 0; background: none; font: 600 13px var(--st-police); color: var(--st-texte); text-decoration: underline; cursor: pointer; }
+.stock-l5 .st-achats__reclamation p > a { display: inline-block; margin: -14px -11px; padding: 14px 11px; }
+.stock-l5 .st-achats__autres { align-self: flex-start; min-height: 44px; margin: -10px 0; padding: 0; border: 0; background: none; font: 600 13px var(--st-police); color: var(--st-texte); text-decoration: underline; cursor: pointer; }
 .stock-l5 .st-achats__clore { margin-top: 6px; display: flex; gap: 8px; }
 .stock-l5 .st-achats__clore > * { flex: 1; }
 .stock-l5 .st-achats__clore + p { margin-top: 10px; }

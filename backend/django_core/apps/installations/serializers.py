@@ -27,7 +27,7 @@ from .champs_detail import (
     ComplementDetail, CorpsDHistorique, PeutSupprimerMemo, PeutSupprimerSerie, SonDuMemoSerializer,
     SortiesPrevuesSerializer,
 )
-from .serializers_droits import DroitsDuDetailMixin, NumeroDuJournalMixin
+from .serializers_droits import DroitsDuDetailMixin, NumeroDuJournalMixin, SansSecretsDAchatMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve, url_photo_reserve
 from core.texte_libre import SansMontantMixin
@@ -1601,7 +1601,7 @@ def _retirer_estimations_achat(serializer, fields):
     return fields
 
 
-class DemandeAchatLigneSerializer(PrixEstimeNonNegatifMixin, IdInconnu404Mixin,
+class DemandeAchatLigneSerializer(SansSecretsDAchatMixin, PrixEstimeNonNegatifMixin, IdInconnu404Mixin,
                                   SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     """FG310 — ligne d'une demande d'achat (produit catalogue OU désignation
     libre, quantité, prix estimé INTERNE)."""
@@ -1643,6 +1643,7 @@ class DemandeAchatLigneSerializer(PrixEstimeNonNegatifMixin, IdInconnu404Mixin,
 
 
 class DemandeAchatSerializer(
+    SansSecretsDAchatMixin,
     IdInconnu404Mixin,
     ChampsStrictsMixin,
     SameCompanyFKSerializerMixin,

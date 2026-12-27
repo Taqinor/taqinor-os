@@ -5,6 +5,8 @@
 // - réseau coupé : le même onglet relit `readCache.get('plan_pose', id)` et le
 //   bandeau dit « Données hors-ligne, dernière synchro à HH:MM » (jamais un
 //   ancien plan sans sa mention d'âge) ;
+// - refus du serveur (403 / 404) : accès ou chantier absent, dit comme tel, et
+//   le plan gardé n'est pas remontré ; seule une requête SANS réponse est « réseau coupé » ;
 // - sans plan (`plan_pose_svg: null`) : le `motif` servi, tel quel.
 // Le SVG est affiché dans une <img> d'URL data:image/svg+xml — jamais injecté
 // dans le DOM, aucun script ne peut s'y exécuter. Défilable, et zoomable au
@@ -14,11 +16,15 @@ import installationsApi from '../../api/installationsApi'
 import { readCache } from '../offlinesync/readCache'
 import DonneesHorsLigneBanner from '../offlinesync/DonneesHorsLigneBanner'
 
+const MOTIF_RESEAU = 'réseau coupé et plan jamais ouvert sur ce téléphone.'
+const MOTIF_REFUS = 'ce chantier est introuvable ou hors de vos accès.'
+const MOTIF_SERVEUR = 'le serveur a répondu par une erreur. Réessayez plus tard.'
+
 const imageDuSvg = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 
 export default function PlanPoseTerrain({ installationId }) {
-  // { plan, cachedAt } une fois lu ; `erreur` si ni le serveur ni le cache.
-  const [etat, setEtat] = useState({ plan: null, cachedAt: null, erreur: false, charge: false })
+  // { plan, cachedAt } une fois lu ; `erreur` : le motif si ni le serveur ni le cache.
+  const [etat, setEtat] = useState({ plan: null, cachedAt: null, erreur: null, charge: false })
 
   useEffect(() => {
     if (!installationId) return undefined
@@ -28,14 +34,21 @@ export default function PlanPoseTerrain({ installationId }) {
         const plan = r?.data ?? null
         readCache.put('plan_pose', installationId, plan)
           .catch(() => console.warn('PlanPoseTerrain : cache de lecture indisponible'))
-        if (actif) setEtat({ plan, cachedAt: null, erreur: false, charge: true })
+        if (actif) setEtat({ plan, cachedAt: null, erreur: null, charge: true })
       })
-      .catch(() => readCache.get('plan_pose', installationId).catch(() => null).then((entree) => {
-        if (!actif) return
-        setEtat(entree
-          ? { plan: entree.data, cachedAt: entree.cachedAt, erreur: false, charge: true }
-          : { plan: null, cachedAt: null, erreur: true, charge: true })
-      }))
+      .catch((echec) => {
+        const statut = echec?.response?.status
+        if (statut === 403 || statut === 404) {
+          if (actif) setEtat({ plan: null, cachedAt: null, erreur: MOTIF_REFUS, charge: true })
+          return undefined
+        }
+        return readCache.get('plan_pose', installationId).catch(() => null).then((entree) => {
+          if (!actif) return
+          setEtat(entree
+            ? { plan: entree.data, cachedAt: entree.cachedAt, erreur: null, charge: true }
+            : { plan: null, cachedAt: null, erreur: statut ? MOTIF_SERVEUR : MOTIF_RESEAU, charge: true })
+        })
+      })
     return () => { actif = false }
   }, [installationId])
 
@@ -46,7 +59,7 @@ export default function PlanPoseTerrain({ installationId }) {
   if (etat.erreur) {
     return (
       <p className="text-sm text-muted-foreground" role="status" data-testid="plan-pose-indisponible">
-        Plan de pose indisponible : réseau coupé et plan jamais ouvert sur ce téléphone.
+        Plan de pose indisponible : {etat.erreur}
       </p>
     )
   }

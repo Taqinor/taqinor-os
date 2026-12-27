@@ -183,7 +183,7 @@ class LibelleVersionTest(SimpleTestCase):
     def test_pans_en_ecart_et_non_releves(self):
         libelle = service._libelle_version(ecarts())
         self.assertTrue(libelle.startswith(service.PREFIXE_VERSION_POSE))
-        self.assertIn('11 module(s) posé(s) sur 14 prévu(s)', libelle)
+        self.assertIn('11 modules posés sur 14 prévus', libelle)
         self.assertIn('PAN-B (-1)', libelle)
         self.assertIn('non relevé(s) : PAN-C', libelle)
         self.assertNotIn('PAN-A (', libelle)

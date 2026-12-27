@@ -102,7 +102,7 @@ def _tronc_de_pan(pan, numeros):
     pan = pan[4:].strip() if pan.lower().startswith('pan ') else pan
     suite = all(b == a + 1 for a, b in zip(numeros, numeros[1:]))
     if None in numeros:
-        plage = '%d modules' % len(numeros)
+        plage = '%d module%s' % (len(numeros), 's' if len(numeros) > 1 else '')
     elif len(numeros) > 1 and suite:
         plage = 'du n°%d au n°%d' % (numeros[0], numeros[-1])
     else:
@@ -120,8 +120,9 @@ def _libelle_de_chaine(chaine, lignes):
         else:
             troncs.append((ligne.get('pan'), [_numero(ligne.get('module'))]))
     morceaux = [_tronc_de_pan(pan, numeros) for pan, numeros in troncs]
-    texte = 'Chaîne %s : %d modules, %s, dans l\'ordre de l\'affectation ' \
-        'publiée' % (lignes[0].get('chaine_affichee', chaine), len(lignes), ' puis '.join(morceaux))
+    texte = 'Chaîne %s : %d module%s, %s, dans l\'ordre de l\'affectation ' \
+        'publiée' % (lignes[0].get('chaine_affichee', chaine), len(lignes),
+                     's' if len(lignes) > 1 else '', ' puis '.join(morceaux))
     for cle, nom in (('mppt', 'entrée MPPT'), ('onduleur', 'onduleur')):
         valeurs = []
         for ligne in lignes:

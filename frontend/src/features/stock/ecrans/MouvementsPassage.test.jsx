@@ -84,7 +84,7 @@ describe('Mouvements — l’envoi gardé quitte la file', () => {
     publier([attend(url, corps)])
     monter(`/stock/mouvements?geste=${geste}`)
     if (geste === 'recevoir') {
-      fireEvent.click(await screen.findByRole('button', { name: 'Entrée sans commande' }))
+      await screen.findByRole('heading', { name: 'Entrée sans commande' })
       fireEvent.change(screen.getByLabelText('Raison (obligatoire)'), { target: { value: 'don' } })
     }
     await ajouter(1)

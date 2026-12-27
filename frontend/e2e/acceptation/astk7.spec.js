@@ -1,13 +1,12 @@
 // Module Stock, second lot : la « recette en direct » de la réception (bureau et téléphone), des gestes faits sans
 // réseau et de la frise d'un numéro de série, rejouée sur un VRAI serveur. Chaque étape crée SES données (Django) et
 // relit la base après le geste. Lancement comme astk6.spec.js (E2E_ACCEPTATION, E2E_BASE_URL, E2E_DJANGO_EXEC).
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, fermerDjangoApresTout } from './_django.js'
-import { assurerSessionPage, connexionApi, API_DJANGO as API } from '../helpers.js'
+import { API_DJANGO as API } from '../helpers.js'
+import { T, marque, echapper, PRIX, PRIX_VU, preparerSession, comme, bureau, telephone, api, poster, ecran, ouvrir,
+  PRE_COMMUN, appareil, installer, fermerRouvrirPuisReseau, sansAccueil } from './_stock.js'
 
 const etape = groupe('ASTK', ['ASTK302', 'ASTK314', 'ASTK317', 'ASTK325', 'ASTK327',
   'ASTK330', 'ASTK331', 'ASTK332', 'ASTK333', 'ASTK334'])
@@ -15,62 +14,19 @@ const etape = groupe('ASTK', ['ASTK302', 'ASTK314', 'ASTK317', 'ASTK325', 'ASTK3
 fermerDjangoApresTout()
 test.describe.configure({ timeout: 600_000 })
 
-const sansAccueil = () => {
-  try { localStorage.setItem('taqinor-pwa-install-dismissed', '1') } catch { /* mode privé */ }
-  try { localStorage.setItem('taqinor:welcome:seen:v1', '1') } catch { /* mode privé */ }
-}
+preparerSession()
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(sansAccueil)
-  await assurerSessionPage(page)
-})
-
-const T = { timeout: 60_000 }
-const marque = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`.toUpperCase()
-const echapper = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const PRIX = 7331
-const PRIX_VU = /7\s?331/
-
-const PRE = `from apps.stock.lieux import quantite_du_lieu
-from apps.stock.models import (Produit, Fournisseur, EmplacementStock, StockEmplacement, ProfilLieu, GesteStock,
-    ReceptionFournisseur as Rec, BonCommandeFournisseur as Bon, LigneBonCommandeFournisseur as LBon)
-from apps.crm.models import Client
-from apps.installations.models import Installation, Intervention, SerieEntrepot, Equipe, SessionComptage, ComptageLigne, ComponentSerial
-from apps.installations.services import seed_reservations
-from core.dates import aujourd_hui_local
-def qui(n): return U.objects.get(username=n)
-def jour(d=0): return aujourd_hui_local() + datetime.timedelta(days=d)
-def depot(): return EmplacementStock.objects.get(company_id=1, is_principal=True)
-def four(m, nom='Atlas'): return Fournisseur.objects.create(company_id=1, nom=f'{nom} {m}', email=f'{nom}.{m}@accept.test'.lower(), telephone='+212600000000')
-def art(m, nom, stock=0, serie=False, garantie=None):
+/* Fabriques propres à cette recette, à la suite des communes. */
+const PRE = `${PRE_COMMUN}def art(m, nom, stock=0, serie=False, garantie=None):
     n = Produit.objects.filter(company_id=1, sku__startswith=m).count()
     return Produit.objects.create(company_id=1, nom=f'{nom} {m}', sku=f'{m}-{n+1}', prix_vente=999, prix_achat=${PRIX},
         quantite_stock=stock, suivi_serie=serie, garantie_mois=garantie)
-def camion(m, equipe_de=None):
-    eq = Equipe.objects.create(company_id=1, nom=f'Nord {m}', chef=qui(equipe_de) if equipe_de else None)
-    if equipe_de: eq.membres.add(qui(equipe_de))
-    lieu = EmplacementStock.objects.create(company_id=1, nom=f'Camionnette {m}', ordre=50)
-    ProfilLieu.objects.create(company_id=1, emplacement=lieu, est_camionnette=True, equipe=eq)
-    return lieu, eq
-def chantier(m, lignes, dans=1, tech='demo_tech', lieu=None, equipe=None, nom='Villa'):
-    c = Client.objects.create(company_id=1, nom=f'{nom} {m}')
-    n = Installation.objects.filter(company_id=1, reference__startswith=f'CHT-{m}').count()
-    i = Installation.objects.create(company_id=1, reference=f'CHT-{m}-{n+1}', client=c, site_ville='Bouskoura', statut='planifie',
-        date_pose_prevue=jour(dans), technicien_responsable=qui(tech),
-        bom=[{'produit_id': p.pk, 'designation': p.nom, 'quantite': q} for p, q in lignes])
-    iv = Intervention.objects.create(company_id=1, installation=i, type_intervention='pose', date_prevue=jour(dans),
-        technicien=qui(tech), equipe_ref=equipe, camionnette=lieu)
-    seed_reservations(i)
-    i.iv_pk = iv.pk
-    return i
 def commande(m, chez, lignes):
     b = Bon.objects.create(company_id=1, reference=f'BCF-{m}', fournisseur=chez, statut='envoye', date_livraison_prevue=jour(0))
     for p, q in lignes: LBon.objects.create(bon_commande=b, produit=p, quantite=q, prix_achat_unitaire=p.prix_achat or 0)
     return b
 def serie(p, numero, statut='en_stock', inst=None):
     return SerieEntrepot.objects.create(company_id=1, produit=p, numero_serie=numero, statut=statut, installation=inst, emplacement=depot())
-def stock_de(pk): return float(Produit.objects.get(pk=pk).quantite_stock)
-def au_lieu(pk, lieu): return float(sum(x.quantite for x in StockEmplacement.objects.filter(produit_id=pk, emplacement_id=lieu)))
 def au_depot(pk): return float(quantite_du_lieu(Produit.objects.get(pk=pk), depot().pk))
 def recu(bon, ids):
     ls = {l.produit_id: l for l in LBon.objects.filter(bon_commande_id=bon)}
@@ -94,37 +50,6 @@ sortie(dict(bon=b.pk, ref=b.reference, chez=f.nom, ids=[p.pk for p in ps], noms=
   return { m, ...d, etat: () => base(`sortie(recu(${d.bon}, ${JSON.stringify(d.ids)}))`) }
 }
 
-// Une session par compte (la connexion est limitée en fréquence).
-async function comme(page, context, username) {
-  const fichier = join(tmpdir(), `astk7-session-${username}.json`)
-  await context.clearCookies()
-  if (existsSync(fichier)) {
-    await context.addCookies(JSON.parse(readFileSync(fichier, 'utf-8')))
-    const r = await page.request.get(`${API}/auth/me/`)
-    if (r.status() === 200) return
-    await context.clearCookies()
-  }
-  await connexionApi(page.request, { username, password: 'Demo@2026!' })
-  writeFileSync(fichier, JSON.stringify(await context.cookies()))
-}
-const bureau = (page) => page.setViewportSize({ width: 1440, height: 900 })
-const telephone = (page) => page.setViewportSize({ width: 390, height: 844 })
-
-async function api(page, chemin) {
-  const r = await page.request.get(`${API}${chemin}`)
-  expect(r.status(), `GET ${chemin}`).toBe(200)
-  return r.json()
-}
-async function poster(page, chemin, data) {
-  const r = await page.request.post(`${API}${chemin}`, { data, headers: { 'Idempotency-Key': `rec-${marque()}` } })
-  expect(r.status(), `POST ${chemin} → ${(await r.text()).slice(0, 300)}`).toBeLessThan(300)
-  return r.json().catch(() => ({}))
-}
-const ecran = (page) => page.locator('.st-coque__ecran')
-async function ouvrir(page, adresse) {
-  await page.goto(adresse)
-  await expect(ecran(page)).toBeVisible(T)
-}
 const bouton = (page, name) => ecran(page).getByRole('button', { name, exact: typeof name === 'string' })
 const champ = (page, name) => ecran(page).getByRole('textbox', { name, exact: true })
 const valider = (page) => ecran(page).getByRole('button', { name: /^Valider : / })
@@ -422,62 +347,6 @@ etape('R12-ASTK325-telephone-numero-scanne', ['ASTK325'], async ({ page, context
 })
 
 // ═══════════════════════════════ ASTK302 · geste fait sans réseau, gardé, parti une seule fois ═══════════════════════
-/** Un « téléphone » avec son service worker (le projet les bloque) : on peut fermer puis rouvrir l'appli sans réseau. */
-async function appareil({ context, suivi, testInfo }) {
-  const { baseURL, locale, timezoneId } = testInfo.project.use
-  const ctx = await context.browser().newContext({
-    baseURL, locale, timezoneId, serviceWorkers: 'allow', viewport: { width: 390, height: 844 },
-    storageState: await context.storageState(),
-  })
-  await ctx.addInitScript(sansAccueil)
-  // Hors réseau, seuls les échecs SANS code HTTP sont attendus (statut 0 : aucun 4xx ni 5xx n'est excusé).
-  suivi.attendre(/\/api\/django\/|\/ws\//, 0)
-  const nouvelle = async () => suivi.surveiller(await ctx.newPage())
-  return { ctx, nouvelle }
-}
-
-/** Charge l'écran avec le réseau, service worker en place. */
-async function installer(page, adresse) {
-  await ouvrir(page, adresse)
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
-  await page.reload()
-  await expect(ecran(page)).toBeVisible(T)
-  await page.waitForLoadState('networkidle')
-}
-
-/** Ferme l'appli sans réseau, la rouvre : le geste doit toujours attendre ; puis le réseau revient. */
-async function fermerRouvrirPuisReseau({ ctx, nouvelle }, page, adresse, serveur, attendu) {
-  // Hors réseau, l'écran le dit (A2-DECISIONS, règle 5) ; le compte « à envoyer » se lit dès que le réseau revient.
-  const horsReseau = 'Sans réseau : gardé sur le téléphone'
-  await expect(ecran(page)).toContainText(horsReseau, T)
-  expect(await serveur(), 'rien au serveur sans réseau').toEqual(attendu.avant)
-  await page.close()
-  const rouverte = await nouvelle()
-  await rouverte.goto(adresse)
-  // `soft` : l'écran manquant rougit l'étape, et la suite (rien de perdu, un seul envoi) est tout de même vérifiée.
-  await expect.soft(rouverte.getByText(horsReseau).first(), 'appli rouverte sans réseau : l’état d’envoi est dit').toBeVisible(T)
-  expect(await serveur(), 'toujours rien au serveur').toEqual(attendu.avant)
-  // Le réseau revient, le serveur tarde à répondre : le geste gardé se compte à l'écran. La réponse est retenue
-  // moins longtemps que le délai d'abandon de l'appli (20 s), pour ne pas fabriquer une coupure de plus.
-  let lacher
-  const porte = new Promise((resoudre) => { lacher = resoudre })
-  const retenu = async (route) => {
-    if (route.request().method() !== 'GET') await porte
-    await route.continue()
-  }
-  await ctx.route(/\/api\/django\/(stock|installations)\//, retenu)
-  await ctx.setOffline(false)
-  await expect.soft(rouverte.locator('.st-envoi').first(), 'après fermeture : toujours « 1 à envoyer »').toContainText('1 à envoyer', { timeout: 10_000 })
-  expect(await serveur()).toEqual(attendu.avant)
-  lacher()
-  await expect.poll(serveur, { timeout: 90_000, message: 'parti au retour du réseau' }).toEqual(attendu.apres)
-  await expect(rouverte.getByText('1 à envoyer')).toHaveCount(0, T)
-  await rouverte.reload()
-  await expect(ecran(rouverte)).toBeVisible(T)
-  await rouverte.waitForLoadState('networkidle')
-  expect(await serveur(), 'une seule fois, même après rechargement').toEqual(attendu.apres)
-}
-
 etape('R13-ASTK302-chargement-sans-reseau', ['ASTK302'], async ({ page, context, suivi, testInfo }) => {
   await comme(page, context, 'demo_omar')
   const m = marque()

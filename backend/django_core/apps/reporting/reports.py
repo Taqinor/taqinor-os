@@ -338,8 +338,9 @@ def stock_report(request):
     # ERR57 — `seuil_alerte=0` signifie « aucun seuil » : exclu de la liste bas
     # stock (cohérent avec le dashboard), sinon tout produit à 0 en stock par
     # défaut serait faussement signalé.
+    from apps.stock.selectors_promis import sans_les_muets
     bas_stock = list(
-        qs.exclude(seuil_alerte=0)
+        sans_les_muets(qs).exclude(seuil_alerte=0)
         .filter(quantite_stock__lte=F('seuil_alerte'))
         .values('nom', 'sku', 'quantite_stock', 'seuil_alerte')[:200])
 

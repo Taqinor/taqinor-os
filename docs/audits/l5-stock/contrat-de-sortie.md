@@ -77,6 +77,12 @@ En-tête
 | D16 | Le Magasinier termine-t-il un comptage ? | non : il ouvre et compte tout lieu, le gérant termine et applique (règle 8) | tranché par l'orchestrateur le 26/12, réversible |
 | D17 | Prendre dans une camionnette ce qui est chargé pour un autre chantier | possible une fois confirmé, le message nomme ce chantier, un point « à vérifier » s'ouvre | tranché par l'orchestrateur le 26/12, réversible |
 | D18 | « À commander » quand une commande envoyée couvre déjà le seuil | rien n'est proposé si disponible + en route couvre le seuil ; « bas, mais en route » reste montré à part | tranché par l'orchestrateur le 26/12, réversible |
+| D19 | Qui voit une demande d'achat | qui achète, approuve ou gère le magasin les voit toutes ; les autres les leurs et celles de leurs chantiers, sans fournisseur suggéré ni prix | tranché par l'orchestrateur le 26/12, réversible (`installations/portee_demandes_achat.py`) |
+| D20 | Qui lit le téléphone d'un sous-traitant, qui écrit un RIB | téléphone, courriel, adresse : la règle du fournisseur, plus qui gère chantiers ou interventions ; un RIB ne s'écrit que par qui commande ou paie | tranché par l'orchestrateur le 26/12, réversible |
+| D21 | Réapprovisionner avec un fournisseur choisi à la main | inchangé : tous les besoins vont chez lui (deux tests le figent, et un article sans tarif connu resterait sinon sans commande) | tranché par l'orchestrateur le 26/12 |
+| D22 | « ≤ 7 commandes visibles » sur « Aujourd'hui » (K7) | on compte les gestes DIFFÉRENTS visibles sans dérouler ; un même geste répété par ligne (« Relancer » trois fois) compte une fois, sinon une journée chargée échouerait par ses données | tranché par la session front le 26/12, réversible |
+| D23 | Un dessin sur chaque ligne d'article (K8) : le petit bilan de « Rendre » | le bilan reste un tableau de chiffres comme sur la planche ; l'article à rendre est dessiné sur sa carte, juste dessous | tranché par la session front le 26/12, réversible |
+| D24 | Dire l'état de chaque article rendu | rien n'est prérempli (règle de D11), mais un geste « Tout revient en bon état » les dit tous ; chacun reste modifiable | tranché par la session front le 26/12, réversible |
 
 ## 4. Journal du contrat
 - 26/12/2026 — contrat écrit au tour 0 (session cloud). K10 non enregistré : première tâche de la session suivante,
@@ -97,3 +103,8 @@ En-tête
   camionnette (201 → 403) (D5, D13). L'ancienne clé `is_low_stock` garde sa règle sur le stock brut. Aucune autre valeur
   du gel n'a bougé.
 - 26/12/2026 — lot 1, contre-vérification et rejeu des écrans sur un vrai serveur : 5 puis 4 défauts corrigés avec leur test ; D15 à D17 tranchées.
+- 26/12/2026 — recette finale ASTK340 sur une base neuve, un vrai serveur et le lot 3 du serveur : K5 (trois essais), K6, K7, K8, K13, K14, K15 et
+  K16 PASS (`docs/audits/acceptation/ASTK/2026-12-26-9937f0ed0.md`). Le premier passage avait trouvé des écarts, corrigés avant le PASS : gestes en trop
+  (entrée sans commande, comptage, retour), boutons dorés du bureau sous 56 px, trois liens trop petits, quinze violations d'accessibilité, envoi en
+  attente invisible au bureau. Recherche jugée sur la médiane de cinq essais (79 ms). K13 joué sous Chromium seulement, pas sous WebKit (non installé ici).
+  « Aucun état par la couleur seule » (K8) jugé par les relecteurs, non mesuré par le script. Courriel au fournisseur : la pile de revue n'en envoie pas.
