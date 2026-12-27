@@ -391,6 +391,33 @@ class DocumentsSignesFigesTests(TestCase):
         self.assertIsNone(self._document(
             builders._source_attestation('fin_travaux')))
 
+    def test_attestation_a_reemettre_quand_le_client_change(self):
+        """D-CHL5-87 — le chantier passe de A à B : l'attestation déjà ouverte
+        au nom de A est signalée, et « Régénérer » la refait au nom de B. ROUGE
+        si le changement de client ne la signale pas."""
+        self._get('attestation', type='installation')
+        document = self._document(builders._source_attestation('installation'))
+        # Figée avant que la fiche client ne soit notée : sa trace est absente.
+        document.custom_data = {
+            k: v for k, v in document.custom_data.items()
+            if k != builders.CLIENT_DU_GEL_KEY}
+        document.save(update_fields=['custom_data'])
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier), {})
+        a = self.chantier.client_id
+        b = Client.objects.create(company=self.company, nom='Alaoui', prenom='Sara').pk
+        Installation.objects.filter(pk=self.chantier.pk).update(client_id=b)
+        self.chantier.refresh_from_db()
+        builders.aligner_partage_portail_chantier(self.chantier, a)
+        self.assertEqual(
+            builders.attestations_a_reemettre(self.chantier),
+            {'installation': builders.PHRASE_ATTESTATION_AUTRE_CLIENT})
+        # Sans régénération, le document garde le nom de A.
+        self.assertIn('Berrada', _texte(self._get('attestation', type='installation')))
+        refaite = _texte(self._get('attestation', type='installation', regenerer=1))
+        self.assertIn('Alaoui', refaite)
+        self.assertNotIn('Berrada', refaite)
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier), {})
+
     def test_aligner_partage_retire_l_ancien_client_et_l_annule(self):
         """ACSV33 (C-ACSV-043) — PV et BL figés lus par le seul client courant
         d'un chantier non annulé ; idempotent. Décision du fondateur
@@ -606,6 +633,47 @@ class PartagePortailDuChantierTests(SimpleTestCase):
         builders.aligner_partage_portail_chantier(self.chantier)
         self.assertEqual(self._vus_par(self.A), attendus)
         self.assertEqual(self._vus_par(self.B), set())
+
+
+class AttestationAReemettreTests(SimpleTestCase):
+    """D-CHL5-87 — la règle seule, sans base : la GED est un dictionnaire
+    « source → document »."""
+
+    A, B = 1, 2
+
+    def setUp(self):
+        self.ged = {}
+        self.chantier = SimpleNamespace(pk=7, client_id=self.A)
+        p = patch('apps.documents.builders._document_ged',
+                  side_effect=lambda c, source: self.ged.get(source))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _figee(self, attestation_type, meta):
+        document = SimpleNamespace(custom_data=meta, save=lambda **k: None)
+        self.ged[builders._source_attestation(attestation_type)] = document
+        return document
+
+    def test_seule_l_attestation_d_un_autre_client_est_dite(self):
+        self._figee('installation', {builders.CLIENT_DU_GEL_KEY: self.A})
+        self._figee('fin_travaux', {builders.CLIENT_DU_GEL_KEY: self.B})
+        phrase = builders.PHRASE_ATTESTATION_AUTRE_CLIENT
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier),
+                         {'fin_travaux': phrase})
+        self.chantier.client_id = self.B
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier),
+                         {'installation': phrase})
+
+    def test_une_attestation_sans_trace_recoit_le_client_quitte(self):
+        ancienne = self._figee('installation', None)
+        tracee = self._figee('fin_travaux', {builders.CLIENT_DU_GEL_KEY: self.B})
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier), {'fin_travaux': (
+            builders.PHRASE_ATTESTATION_AUTRE_CLIENT)})
+        self.chantier.client_id = self.B
+        builders._noter_client_des_attestations(self.chantier, self.A)
+        self.assertEqual(ancienne.custom_data, {builders.CLIENT_DU_GEL_KEY: self.A})
+        self.assertEqual(tracee.custom_data, {builders.CLIENT_DU_GEL_KEY: self.B})
+        self.assertEqual(list(builders.attestations_a_reemettre(self.chantier)), ['installation'])
 
 
 class ActeRangeSeulementSiLaGedLePorteTests(TestCase):

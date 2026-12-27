@@ -131,7 +131,8 @@ def _payer(company, facture):
 
 
 COMPLEMENTS = ('entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose',
-               'client_site', 'tickets_sav', 'equipements_parc', 'series_chantier')
+               'client_site', 'tickets_sav', 'equipements_parc', 'series_chantier',
+               'attestations_a_reemettre')
 
 
 def _point(pret, cle):

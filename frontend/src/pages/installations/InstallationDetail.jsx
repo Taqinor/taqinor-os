@@ -62,6 +62,7 @@ import {
 } from '../../features/installations/statuses'
 import ProduitPicker from '../../components/ProduitPicker'
 import OwnerChain from '../../components/OwnerChain'
+import AttestationsChantier from '../../features/installations/fiche/AttestationsChantier'
 import DocumentsDuChantier from '../../features/installations/fiche/DocumentsDuChantier'
 import ChantierChecklist from './ChantierChecklist'
 // Revue chantier 26/10/2026 — onglet « Matériel & BC » : besoin, commandes,
@@ -968,10 +969,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   })
 
   // Ouvre l'aperçu d'un document après-vente standard (PV, bon de livraison…).
-  // ADOC73 — `type` (attestation : 'installation' | 'fin_travaux') est transmis
-  // tel quel au serveur ; les autres documents l'ignorent.
-  const openDocument = (kind, filename, title, type) =>
-    openPreview(title, filename, () => documentsApi[kind](current.id, type))
+  const openDocument = (kind, filename, title) =>
+    openPreview(title, filename, () => documentsApi[kind](current.id))
 
   // Fiche de remise / garantie après-vente PREMIUM (langage visuel du devis).
   const openFicheRemise = () =>
@@ -1950,16 +1949,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 {!pvReady && (
                   <span className="w-full text-xs text-muted-foreground">{pvTooltip}</span>
                 )}
-                {/* ADOC73 — deux attestations distinctes, soumises à pvReady comme
-                    PV/BL/dossier ; le type part au serveur. */}
-                <Button size="sm" variant="outline" disabled={!pvReady} title={pvTooltip}
-                        onClick={() => openDocument('attestation', `attestation-installation-${current.reference}.pdf`, 'Attestation d’installation', 'installation')}>
-                  Attestation d’installation
-                </Button>
-                <Button size="sm" variant="outline" disabled={!pvReady} title={pvTooltip}
-                        onClick={() => openDocument('attestation', `attestation-fin-travaux-${current.reference}.pdf`, 'Attestation de fin de travaux', 'fin_travaux')}>
-                  Attestation de fin de travaux
-                </Button>
+                <AttestationsChantier installation={current} pret={pvReady} motif={pvTooltip} peutRegenerer={peutGerer}
+                                      ouvrirApercu={openPreview} onRegeneree={refreshInstallation} />
                 <Button size="sm" variant="outline" onClick={() => navigate(`/reporting/archive/chantier/${current.id}`)}>Archive documentaire</Button>
               </div>
             </Section>

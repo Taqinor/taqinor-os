@@ -79,6 +79,6 @@ describe('InstallationDetail — ADOC73 attestations', () => {
       type_installation: 'industriel', date_reception_definitive: '2026-11-06' })
     await user.click(await screen.findByRole('tab', { name: /Jalons/ }))
     await user.click(await screen.findByRole('button', { name: 'PV de réception définitive' }))
-    await waitFor(() => expect(docs.pvReceptionDefinitive).toHaveBeenCalledWith(12, undefined))
+    await waitFor(() => expect(docs.pvReceptionDefinitive).toHaveBeenCalledWith(12))
   })
 })
