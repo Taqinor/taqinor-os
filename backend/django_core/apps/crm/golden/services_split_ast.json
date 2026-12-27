@@ -781,7 +781,7 @@
    "sha256": "0051c6e2a9f59715a1352eb5dc634aa6c8c1a7cdd771bb5056e3d573d39c76c5"
   },
   "ISSUES_CLIENT_JOINT": {
-   "cible": "cadence_plan",
+   "cible": "cadence_echeances",
    "debut": 1546,
    "fin": 1546,
    "genre": "assign",
@@ -2034,7 +2034,7 @@
    "sha256": "91de78ec4deaefc7044f15c7a7ad95d218eb412756b94d1329a3f7d75c9f0273"
   },
   "_TAG_DECISION_A_PLUSIEURS": {
-   "cible": "cadence_plan",
+   "cible": "cadence_echeances",
    "debut": 897,
    "fin": 897,
    "genre": "assign",
@@ -2048,14 +2048,14 @@
    "sha256": "8d07eccf345fb959f0ff3743b9fa7fd6c153849ecd2c2e8cece36c588b836d8e"
   },
   "_TEMPLATE_DIMANCHE_FAMILLE": {
-   "cible": "cadence_plan",
+   "cible": "cadence_echeances",
    "debut": 879,
    "fin": 879,
    "genre": "assign",
    "sha256": "6b86e3a858f734d2f6ce118e940871812e42729d7d8571f76080b240b2813914"
   },
   "_TEMPLATE_PREUVE_J4": {
-   "cible": "cadence_plan",
+   "cible": "cadence_echeances",
    "debut": 880,
    "fin": 880,
    "genre": "assign",
@@ -2783,7 +2783,7 @@
    "sha256": "04169d44189b2d71b83bf4fddd9b6b9d04e5c56c88ac55f54648d1c87da57345"
   },
   "_normaliser_depart": {
-   "cible": "cadence_plan",
+   "cible": "cadence_echeances",
    "debut": 900,
    "fin": 920,
    "genre": "def",
@@ -3112,7 +3112,7 @@
    "sha256": "ee09c0d8ccb665e5d34c159cdbacbcce86142d994c22164ee916491f2c447014"
   },
   "_realisation_eligible": {
-   "cible": "cadence_plan",
+   "cible": "cadence_echeances",
    "debut": 883,
    "fin": 894,
    "genre": "def",
@@ -3602,7 +3602,7 @@
    "sha256": "e797473e103081dcb7173b1398d6ee15994b099cf0fb4cff5525043bdc377421"
   },
   "calculer_echeances_cadence": {
-   "cible": "cadence_plan",
+   "cible": "cadence_echeances",
    "debut": 923,
    "fin": 1115,
    "genre": "def",
