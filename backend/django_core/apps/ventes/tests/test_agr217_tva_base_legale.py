@@ -148,6 +148,48 @@ class ReplaceLinesTests(_Base):
         self.assertIn('exonération : ' + BASE, data['tva_note'])
 
 
+class OnduleurOuBatterieAuPompageTests(_Base):
+    """Lot 90, A60 (C17) — un onduleur ou une batterie ajoutés à la main à un pompage : acceptés, et dits."""
+
+    CODE = 'pompage_onduleur_ou_batterie'
+
+    def setUp(self):
+        super().setUp()
+        self.kit = [ProduitFactory(company=self.company, nom=nom, role_pompage=role) for nom, role in (
+            ('Pompe immergée 5,5 kW', 'pompe'), ('Variateur onduleur de pompage 5,5 kW', 'variateur_pompage'))]
+
+    def _lignes(self):
+        pompe, variateur = self.kit
+        return [self._ligne(produit=produit, designation=nom, ordre=i) for i, (produit, nom) in enumerate((
+            (pompe.id, pompe.nom), (variateur.id, variateur.nom), (self.produit.id, 'Onduleur réseau 10 kW'),
+            (self.produit.id, 'Batterie 5 kWh'), (self.produit.id, 'Installation')))]
+
+    def _messages(self, reponse):
+        return [a['message'] for a in reponse.data['alertes'] if a['code'] == self.CODE]
+
+    def _verifier(self, reponse, statut):
+        self.assertEqual(reponse.status_code, statut, reponse.content)
+        dits = self._messages(reponse)
+        self.assertEqual([m.split(' : ')[0] for m in dits], ['« Onduleur réseau 10 kW »', '« Batterie 5 kWh »'])
+        self.assertIn('sans onduleur ni batterie', dits[0])
+
+    def test_lot90_a60_modifier_un_pompage_enregistre_et_avertit(self):
+        type(self.devis).objects.filter(pk=self.devis.pk).update(mode_installation='agricole')
+        self._verifier(self._replace(self._lignes()), 200)
+        self.assertEqual(self.devis.lignes.count(), 5)
+        self.assertEqual(self._messages(self._replace(self._lignes()[:2])), [])
+
+    def test_lot90_a60_creer_un_pompage_avertit_une_maison_non(self):
+        for mode, attendu in (('agricole', True), ('residentiel', False)):
+            corps = {'client': self.devis.client_id, 'mode_installation': mode, 'lignes': self._lignes()}
+            reponse = self.api.post('/api/django/ventes/devis/atomic/', corps, format='json')
+            with self.subTest(mode=mode):
+                if attendu:
+                    self._verifier(reponse, 201)
+                else:
+                    self.assertEqual((reponse.status_code, self._messages(reponse)), (201, []), reponse.content)
+
+
 class LigneViewSetTests(_Base):
     def test_serialiseur_refuse_zero_sans_base(self):
         from apps.ventes.serializers import LigneDevisSerializer

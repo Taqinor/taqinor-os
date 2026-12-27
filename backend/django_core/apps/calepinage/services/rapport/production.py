@@ -413,6 +413,12 @@ def _note_sans_ecart_devis(resultat, langue='fr', envoye_nomme=False):
     return '<p class="note note-ecart-devis-motif">%s</p>' % escape(motif) if motif else ''
 
 
+#: Lot 90, A58 — où le devis range la production qu'il a retenue (``production_origine`` servi) → son libellé.
+SOURCES_PRODUCTION_DEVIS = {'etude_horaire': 'prod_source_etude_horaire',
+                            'etude_horaire_sans': 'prod_source_etude_horaire',
+                            'production_annuelle': 'prod_source_enregistree', 'etude_ci': 'prod_source_etude_ci'}
+
+
 def _version_plus_recente(resultat):
     conception = resultat.get('conception')
     envoye = conception.get('devis_envoye') if isinstance(conception, dict) else None
@@ -485,6 +491,26 @@ def _bloc_devis_envoye(resultat, total, langue='fr'):
                _ligne_devis(titre, energie_kwh_fr(envoye['production_annuelle_kwh'], langue))))
 
 
+def _note_production_retenue(resultat, total, nomme, langue='fr'):
+    """Lot 90, A58 (ACAL2035, D2) — le devis REÇU dont la production n'est encore dans aucun tableau (même chiffre
+    que l'étude, ou dossier sans conception rangée) : sa phrase, chiffre SERVI (``production_devis``) et source.
+    ``nomme`` : un tableau l'a déjà dit, il ne manque que la source. ``''`` sans devis reçu, sans production, ou
+    quand le devis imprime un autre chiffre que celui qu'il range (règle 5)."""
+    devis = resultat.get('production_devis')
+    kwh = nombre(devis.get('production_annuelle_kwh')) if isinstance(devis, dict) else None
+    origine = str(devis.get('production_origine') or '').split('.')[0] if kwh is not None else ''
+    source = SOURCES_PRODUCTION_DEVIS.get(origine)
+    if source is None or resultat.get('ecart_devis_motif') == MOTIFS_ECART_DEVIS['production_recalculee_au_rendu']:
+        return ''
+    if nomme:
+        phrase = libelle('prod_devis_source', langue) % libelle(source, langue)
+    else:
+        egal = _meme_chiffre(kwh, nombre((total or {}).get('p50_kwh')))
+        phrase = libelle('prod_devis_retenue_egale' if egal else 'prod_devis_retenue', langue) % (
+            devis.get('reference') or '', energie_kwh_fr(kwh, langue), libelle(source, langue))
+    return '<p class="note note-production-devis">%s</p>' % escape(phrase)
+
+
 def html_de_section(contexte):
     """Le corps de la section ``production`` (le titre est posé par
     l'assembleur)."""
@@ -518,6 +544,8 @@ def html_de_section(contexte):
                   == ((resultat.get('conception') or {}).get('devis_envoye') or {}).get('devis'))
     envoye = '' if ecart and meme_devis else _bloc_devis_envoye(resultat, total, langue)
     blocs.append((ecart or '') + envoye + ('' if ecart else _note_sans_ecart_devis(resultat, langue, bool(envoye)))
+                 + _note_production_retenue(
+                     resultat, total, bool(envoye or (ecart and ecart_servi.get('recu'))), langue)
                  + (_note_raison_ecart(resultat, langue) if envoye or (ecart and meme_devis) else '')
                  + (_note_version_plus_recente(resultat, langue) if envoye else ''))
     # ACAL694 — le tableau pluriannuel, en fin de section.

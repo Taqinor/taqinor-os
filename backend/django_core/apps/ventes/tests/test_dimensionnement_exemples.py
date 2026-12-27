@@ -1334,6 +1334,48 @@ class ExemplesFondateurTest(TestCase):
         self.assertAlmostEqual(
             servie['dimensionnement_options']['sans']['production_annuelle_kwh'], 98576, delta=1)
 
+    def test_lot90_a56_avec_facture_l_annee_et_les_douze_mois_sont_les_memes_partout_au_kwh(self):
+        """Lot 90, A56 (ACAL973) — un devis avec facture, envoyé, sur une pose aux douze mois inégaux : le document
+        ``/proposal`` (HTML et barres qu'il dessine), l'étude rangée et la page du client, au kWh près."""
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.ventes.models import Devis, ShareLink
+        from apps.ventes.quote_engine.residential import charts, render, renderer
+        from apps.ventes.services import rafraichir_etude_horaire_devis
+        # Le devis part APRÈS la mise en service des barres de la pose (avant : il garde ses barres, C2).
+        en_service = mock.patch('apps.ventes.selectors_deploiement.instant_barres_de_la_pose',
+                                return_value=timezone.now() - timezone.timedelta(days=1))
+        en_service.start()
+        self.addCleanup(en_service.stop)
+        par_kwc = [70.0, 80.0, 110.0, 125.0, 140.0, 145.0, 148.0, 140.0, 120.0, 105.0, 80.0, 70.0]
+        servi = dict(self._servi_973(sum(par_kwc)), kwh_kwc_mensuel=par_kwc)
+        devis = self._devis_973(15)
+        self.assertEqual(devis.lead.facture_hiver, 2500)
+        self.assertTrue(renderer.is_residential(devis))  # ce rendu EST celui de /proposal
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi', return_value=servi):
+            rafraichir_etude_horaire_devis(devis)
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now())
+        devis = Devis.objects.get(pk=devis.pk)
+        lien = ShareLink.objects.create(devis=devis, company=self.company)
+        with mock.patch.object(charts, 'production_mensuelle', wraps=charts.production_mensuelle) as barres:
+            html = render.build_html(renderer._augment(self._document_973(devis, servi)))
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi', return_value=servi):
+            page = self.client.get('/api/django/ventes/proposal/%s/' % lien.token).json()
+        annee, mois = 71.0 * sum(par_kwc), [71.0 * kwh for kwh in par_kwc]
+        rangee = devis.etude_params['etude_horaire']
+        self.assertIn('%d' % round(annee), re.sub(r'[\s\u202f\xa0]|&nbsp;|&#8239;|&#160;', '', html))
+        for source, lue, douze in (
+                ('document', annee, barres.call_args.args[0]),
+                ('étude rangée', rangee['annuel']['production_kwh'], [m['production_kwh'] for m in rangee['mois']]),
+                ('page du client', page['quote']['prod_kwh'], page['monthly_production'])):
+            with self.subTest(source=source):
+                self.assertAlmostEqual(lue, annee, delta=1)
+                self.assertEqual(len(douze), 12)
+                for lu, attendu in zip(douze, mois):
+                    self.assertAlmostEqual(lu, attendu, delta=1)
+
     def test_lot90_acal1219_le_pdf_ne_dit_rien_d_une_facture_recalee(self):
         """Lot 90, A48 (ACAL1219, D-AMOT-12) — 900 MAD tombe dans un saut du barème : l'étude le sait (l'écran du
         générateur le dit), le PDF n'imprime ni le mot, ni le montant retenu, ni celui au-dessus du saut."""

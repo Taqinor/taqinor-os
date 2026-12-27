@@ -341,13 +341,15 @@ def _garde_capacite_totaux(devis):
                 'champ': nom})
 
 
-def _alertes_d_ecriture(resultat):
+def _alertes_d_ecriture(resultat, devis):
     """T4-X6-008 (classe) — les avertissements de l'écrivain de lignes
     (``appliquer`` en mode écrire) à la forme ``alertes`` du devis
     automatique (``[{code, message}]``, rendue par ``AlertesDevisAuto``) ;
-    ``[]`` quand l'écrivain n'a rien changé ni gardé."""
+    ``[]`` quand l'écrivain n'a rien changé ni gardé. Lot 90, A60 — un onduleur
+    ou une batterie posés sur un pompage y sont dits aussi, jamais refusés."""
+    from ..domain.pompage_resync import alertes_onduleur_ou_batterie
     return [{'code': 'enregistrement', 'message': str(a)}
-            for a in ((resultat or {}).get('avertissements') or ()) if a]
+            for a in ((resultat or {}).get('avertissements') or ()) if a] + alertes_onduleur_ou_batterie(devis)
 
 
 def _jeton_sous_verrou(devis, request):
@@ -559,9 +561,9 @@ class DevisEditionActionsMixin:
         # change rien, mais le contrat cesse d'être « espéré » selon le chemin.
         appliquer(devis, IntentionDevis(
             origine=ORIGINE_ECRAN, mode=MODE_RAFRAICHIR, company=company))
-        return Response(DevisSerializer(
-            devis, context={'request': request}).data,
-            status=status.HTTP_201_CREATED)
+        return Response(dict(DevisSerializer(devis, context={'request': request}).data,
+                             alertes=_alertes_d_ecriture(None, devis)),
+                        status=status.HTTP_201_CREATED)
 
     @extend_schema(request=D.ReplaceLinesRequest, responses=DevisSerializer,
                    extensions=D.CORPS_REPLACE_LINES)
@@ -746,7 +748,7 @@ class DevisEditionActionsMixin:
         # réécrite par la taille du devis, sœurs qui suivent, saisie gardée) :
         # la forme ``alertes`` du devis automatique, rendue par le même composant.
         return Response(dict(DevisSerializer(devis, context={'request': request}).data,
-                             alertes=_alertes_d_ecriture(ecrit)))
+                             alertes=_alertes_d_ecriture(ecrit, devis)))
 
     def perform_update(self, serializer):
         # YDOCF2 / QJR516 / QJR521 / ERR8 / QJR539 — les gardes d'une mise à
