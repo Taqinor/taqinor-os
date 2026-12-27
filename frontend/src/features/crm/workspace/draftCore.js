@@ -238,11 +238,19 @@ const groupeDe = (cle) => CHAMPS_ENSEMBLE.find((g) => g.includes(cle)) || [cle]
 export const groupeInchange = (cle, avant, apres) => groupeDe(cle)
   .every((k) => JSON.stringify(avant?.[k]) === JSON.stringify(apres?.[k]))
 
+// Ces clés d'une réponse de refus ne nomment aucun champ (`error` et `code` : la forme technique de l'erreur).
+export const CLES_SANS_CHAMP = ['detail', 'non_field_errors', 'error', 'code']
+
+// Le champ de la fiche qu'un nom d'erreur désigne. Un champ personnalisé est nommé par son code, inconnu de la fiche : c'est
+// `custom_data` qui est en cause. Attribution fausse : `custom_data` attend à tort, le reste repart une fois de plus, pas davantage.
+const champDe = (nom) => (TRACKED_KEYS.includes(nom) || CLES_SANS_CHAMP.includes(nom) ? nom : 'custom_data')
+
 // Parmi les champs ENVOYÉS, ceux qu'un refus met en cause : nommés par le serveur, ou du groupe d'un champ nommé (il
 // peut nommer celui qui MANQUAIT). Liste vide : le refus ne désigne aucun champ envoyé (`detail` seul…).
 export function champsMisEnCause(reponse, envoyes) {
   if (!reponse || typeof reponse !== 'object' || Array.isArray(reponse)) return []
-  return envoyes.filter((k) => groupeDe(k).some((membre) => has(reponse, membre)))
+  const nommes = Object.keys(reponse).map(champDe)
+  return envoyes.filter((k) => groupeDe(k).some((membre) => nommes.includes(membre)))
 }
 
 // L5F-137 — les champs MIS DE CÔTÉ après un refus (`state.ecartes`) : `valeurs` = la valeur refusée de chacun et celle de
@@ -262,7 +270,7 @@ export function clesRetenues(state) {
 export function erreursRetenues(state) {
   const retenues = clesRetenues(state)
   return Object.fromEntries(Object.entries(state.ecartes?.erreurs || {})
-    .filter(([nom]) => groupeDe(nom).some((k) => retenues.includes(k))))
+    .filter(([nom]) => groupeDe(champDe(nom)).some((k) => retenues.includes(k))))
 }
 
 function mettreDeCote(state, { cles, erreurs }, message) {

@@ -444,6 +444,15 @@ test('champs mis en cause — un champ sans groupe est seul ; un refus sans cham
   }
 })
 
+test('champs mis en cause — un nom inconnu de la fiche désigne les champs personnalisés, s\'ils sont partis', () => {
+  const envoyes = ['custom_data', 'note']
+  assert.deepEqual(champsMisEnCause({ profondeur_essai: REFUS, error: { code: 'validation_error' } }, envoyes), ['custom_data'])
+  assert.deepEqual(champsMisEnCause({ profondeur_essai: REFUS }, ['note']), [])
+  for (const rien of [{ detail: 'Verrouillé.' }, { non_field_errors: REFUS }, { error: {} }, { code: 'conflit_version' }, { ville: REFUS }]) {
+    assert.deepEqual(champsMisEnCause(rien, envoyes), [])
+  }
+})
+
 // L5F-137 — un champ mis de côté attend un vrai changement de la saisie, ou de son groupe.
 test('champ mis de côté — retenu tant que rien ne change ; un nombre égal écrit autrement est une correction', () => {
   const saisi = { gps_lat: '33.5731100', gps_lng: '-7.5', note: 'a' }

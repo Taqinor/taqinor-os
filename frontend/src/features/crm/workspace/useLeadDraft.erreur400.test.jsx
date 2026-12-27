@@ -453,6 +453,23 @@ describe('L5F-137 — le champ refusé est mis de côté, les autres partent aus
     expect(rendu).toBe(false)
   })
 
+  it('champ personnalisé refusé (l’erreur porte son code) : les autres champs sont enregistrés, corriger le champ le renvoie', async () => {
+    crmApi.updateLead.mockImplementation((id, envoye) => (
+      envoye.custom_data?.profondeur_essai === 'abc' ? refus(400, { profondeur_essai: ['Nombre attendu.'] }) : accepter(id, envoye)))
+    const h = ouvrir()
+    taper(h, { custom_data: { profondeur_essai: 'abc' }, facture_hiver: '900', note: 'a' })
+    await attendre(20000)
+    expect(corps().slice(1)).toEqual([{ facture_hiver: '900', note: 'a' }])
+    expect(h.result.current.state.draft).toEqual({ custom_data: { profondeur_essai: 'abc' } })
+    expect(h.result.current.saveState).toBe('error')
+    expect(h.result.current.state.saveError).toContain('Nombre attendu.')
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    taper(h, { custom_data: { profondeur_essai: 12 } })
+    await attendre()
+    expect(corps().slice(2)).toEqual([{ custom_data: { profondeur_essai: 12 } }])
+    expect(h.result.current.saveState).toBe('saved')
+  })
+
   it('« Réessayer » renvoie tout, l’e-mail compris ; il rend `false` tant qu’un champ reste refusé', async () => {
     const h = ouvrir()
     taper(h, { email: FAUX, note: 'a' })
