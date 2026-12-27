@@ -1,4 +1,4 @@
-PAS PRÊT
+PRÊT À JUGER 5b0a9d6fa6
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -18,6 +18,10 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
   parmi 137 états essayés avec le corps du fuzz. Après : la ligne sans quantité est recopiée telle quelle, 201. Test :
   `ventes/tests/test_qj15_variants.py::TestDupliquerVariante::test_lot90_une_ligne_sans_quantite_se_recopie_telle_quelle`, rouge sans
   le correctif. Aucune exception ajoutée au fuzz.
+- **A65, un chiffre change sur les nouveaux devis** : un panneau dont la ligne porte un autre nom (« Entretien inclus ») compte dans l'étude commerciale et
+  industrielle, 18 panneaux au lieu de 0 dans mon cas d'essai. « Structure de montage pour panneaux » prend sa quantité de la règle des structures quand le nombre de
+  panneaux change : 10 pour 10 panneaux au sol, au lieu de rester à 3. Un devis déjà envoyé garde ses chiffres.
+- **A66** : l'écran de la liste faisait 24 lectures complètes de simulation pour afficher 24 vignettes. Corrigé.
 - **C16, un vrai défaut de contenu, corrigé** : « Nettoyage des panneaux » créé avant C8, vendu sous l'article « Installation » et
   jamais retouché, était retiré de la V2 à la révision. Il y reste. Seules des versions neuves changent.
 - **C17 et A60, tranché le 27/12/2026** : un onduleur ou une batterie ajoutés à la main à un devis de pompage sont acceptés avec un
@@ -1036,22 +1040,154 @@ libre, sans produit, n'est pas comparée. Si le dossier 853 ne montre toujours r
 - Test par la route `ecarts-devis/` (e9e95bb50d) : `test_api_equipements.py::…::test_lot90_a64_un_nettoyage_range_panneau_n_est_pas_compte`. 9 avec C16 ; en retirant
   C16, `11 != 9`. La pose du calepinage est fournie par une doublure. À rejouer à l'écran sur les devis 907 et 919.
 
+### A65, les deux points « à aligner » : corrigés, sous la coupure de C8 (940c8db5da, 926d5a16f4)
+
+- **(a) Étude commerciale et industrielle.** `economie_ci._est_panneau` lit maintenant la règle de `classe_ligne`. Un panneau dont la ligne s'appelle « Entretien
+  inclus » compte : 18 panneaux au lieu de 0 dans le test. Un nettoyage ne compte toujours pas.
+- **(b) « Structure de montage pour panneaux »** (et « Structure aluminium pour pose de panneaux ») est rangée `structure` par `classer_produit`, et n'est plus
+  ni un panneau ni « rien ». Son nombre suit donc la règle de la structure : une par panneau posé en surélévation, **zéro** quand la pose est affleurante. Il ne
+  suit pas le compte de panneaux comme une ligne de panneaux. « Pose de la structure et des panneaux » reste un travail.
+- **Devis déjà envoyés** : inchangés. `pipeline._categorie_soeur` ne passait pas par la coupure ; il y passe. Les deux tests rejouent un devis envoyé avant la clé.
+- **Tests** : `ventes/tests/test_err_qjr570_ligne_composee.py`, `test_lot90_a65_un_panneau_renomme_est_compte_par_l_etude_economique` et
+  `test_lot90_a65_la_structure_pour_panneaux_suit_sa_regle_jamais_le_compte`. Trois mutants (chaque fichier remis à hier) : rouges (`0 != 18.0`,
+  `[None, None] != ['structure', 'structure']`, `['0', '0'] != ['3', '3']`).
+- **Catalogue de semis** : `classer_produit` avant et après sur les 810 textes de ma liste (les 806 noms compris) : aucune différence.
+- **Modules voisins** : 71 modules qui lisent un classement ou l'étude C&I. Tous joués en entier, en passes séparées : aucun rouge.
+
+### A66, ACAL2173 à l'écran : 44 appels par ouverture, les 24 vignettes dominaient ; corrigé (fa9802cf8e, c10e9e8c0f)
+
+**Pourquoi 9 à 27,9 s le 26/12 et 0,16 à 0,49 s chez moi : ce n'est pas le même code.** La mesure du 26/12 porte sur 497c21adc, et A5 (b6cfab1399) n'y est pas
+(`git merge-base --is-ancestor` : non). Elle visait l'appel `?page_size=50` lui-même, dont chaque simulation était décompressée douze fois. C'est ce
+qu'A5 a corrigé. La mesure du 27/12, après A5 (`preuves/L90D-A5.md`), donne 1,4 et 3,3 s à l'écran. L'écran demande d'ailleurs 24 lignes, pas 50.
+
+**Ce que l'écran appelle vraiment**, relevé par le navigateur sur l'écran construit (`/calepinage`, 1 050 dossiers, 30 avec une simulation de 3,3 Mo, 3 processus de
+4 fils comme en production, ordinateur à 4 cœurs, tests en parallèle) :
+
+| Appel | Nombre | Temps, 1re ouverture | Qui le demande |
+|---|---|---|---|
+| `calepinages/<id>/roof-image/fichier/` | **24** | avant : 167 à 1 153 ms, **17,1 s cumulées** ; après : 54 à 629 ms, 5,8 s | une vignette par carte |
+| `calepinages/?page_size=24` | 1 | 411 ms (360 avant) | la liste, compteurs compris |
+| `stock/produits/?page_size=1` | 1 | 380 ms | cadre de l'ERP |
+| `notifications/attention-summary/` | 2 | 266 et 326 ms | cadre |
+| `parametres/` | 1 | 249 ms | cadre |
+| `core/theme/courant/` | 1 | 234 ms | cadre |
+| `notifications/messages-accueil/a-lire/` | 1 | 206 ms | cadre |
+| `core/maintenance-windows/actives/` | 1 | 179 ms | cadre |
+| `entites/entites/mes-entites/` | 1 | 175 ms | cadre |
+| `notifications/notifications/?unread=0` | 1 | 162 ms | cadre |
+| `monitoring/configs/co2-fleet/` | 1 | 150 ms | cadre |
+| `adminops/impersonation/session-active/` | 1 | 145 ms | cadre |
+| `users/` | 1 | 129 ms | noms des responsables |
+| `reporting/notifications/` | 1 | 112 ms | cadre |
+| `notifications/notifications/unread-count/` | 1 | 66 ms | cadre |
+| `auth/me/`, `adminops/tracker-usage/`, `parametres/traductions/effective/`, `core/health/ready/`, `core/jobs-status/` | 5 | 37 à 48 ms | cadre |
+
+- **Cause corrigée** : pour servir un fichier image, la route chargeait tout le dossier, donc la simulation entière. 24 fois par ouverture, sur les douze fils du serveur.
+  Elle ne lit plus que les colonnes légères. Seule, une vignette répond en 16 ms (médiane), 30 ms au pire. La dernière image arrive 2,2 s après l'ouverture,
+  contre 3,4 s. À la seconde ouverture, le navigateur les a gardées (4 à 15 ms).
+- **La liste après correction** : `?page_size=50`, onze pages réparties sur les 1 050 dossiers, médiane 0,18 s, pire 0,48 s ; second passage 0,16 et 0,45 s. La clause « moins de
+  5 s pour 50 lignes » tient ici. La mesure sur l'ERP d'essai chargé reste à refaire.
+- **Test** : `calepinage/tests/test_api_image.py::ActionRoofImageTest::test_lot90_la_vignette_ne_recharge_pas_la_simulation`, rouge sans le correctif
+  (`"resultat" unexpectedly found`). Module entier : 7 tests, OK.
+- **Limites** : pas de MinIO ici, donc le temps de lecture du fichier n'est pas compté. L'écran relevé est celui de ma branche.
+- **Pour cloud B, sans urgence** : charger les vignettes des cartes hors écran à la demande (`loading="lazy"`), et l'écran relance une fois la liste après 20 s d'attente
+  (`lireAvecReprise`), ce qui double la charge d'un serveur déjà lent. `attention-summary/` part deux fois.
+
+### A67, les coches candidates côté serveur
+
+La liste reconstruite depuis les plans : 87 tâches non cochées sur `origin/main`, 77 ici (dix fermées sur le lot), 43 une fois retirées celles de `juge-des-coches.md`. Trente-deux
+demandent un écran, un spec, une acceptation en direct ou une décision du fondateur (`GATED`). Voici les onze qui touchent au serveur. Tous les tests cités ont été joués
+verts aujourd'hui, modules entiers.
+
+| Tâche | Clause du « fini quand » | Preuve | Verdict |
+|---|---|---|---|
+| ACAL2044 | vingt simulations différentes dans un processus, sous un plafond écrit dans le test | `test_acal_empreinte_simulation.py::test_vingt_simulations_la_memoire_ne_grossit_pas_au_dela_du_plafond` (étiquette `slow`, jouée à part : OK en 16 s), `::test_vingt_simulations_le_cache_reste_borne`, `::test_acal2044_le_cache_reel_du_processus_porte_la_borne_apres_vingt_simulations` | TENUE |
+| ACAL2044 | preuve en direct : `remplir_conceptions --ecarts-sans-toit --limite 60` dans 1 500 Mo, sur la copie de la production | je n'ai pas cette copie | MANQUE |
+| ACAL2060 | le retrait lit un instant posé une fois par le déploiement | `test_regles_calcul_nouveaux_rendus.py::InstantRetraitCoupuresTests` (cinq tests) et `test_regles_calcul_rendu_origine.py::test_annexe_avant_et_apres_la_pose_de_l_instant_reel` | TENUE |
+| ACAL2060 | aucune date écrite pour ces deux coupures | `RETRAIT_COUPURES_LOT21_LE` : 0 occurrence dans le code ; `test_retrait_du_schema_a_l_instant_reel_du_deploiement` | TENUE |
+| ACAL2060 | question de `RETRAIT_COUPURES_LE` posée avec sa cause | elle est posée et répondue : `docs/claude-memory/calepinage-decisions-fondateur.md` l.160, aucune signature entre cette date (23:00 UTC) et le déploiement (23:24 UTC), constante gardée. Pas d'entrée dans `decisions.yml` | TENUE |
+| ACAL2060 | preuve en direct PA2.3 : l'annexe d'un devis envoyé et d'un signé, en captures | aucune capture | MANQUE |
+| ACAL2149 | la commande imprime les devis touchés sans rien écrire | `test_acal_ecart_devis.py::test_lot69_liste_des_devis_deux_productions_lecture_seule` | TENUE |
+| ACAL2149 | la liste est montrée au fondateur | jamais montrée | MANQUE |
+| ACAL2150 | un écart arrondi à zéro n'imprime aucune mention | `test_acal_ecart_devis.py::test_lot69_un_ecart_arrondi_a_zero_ne_porte_aucune_mention` et `::test_acal2150_la_carte_de_l_assistant_ne_recoit_aucun_ecart_a_zero` | TENUE |
+| ACAL1201 | le m³/jour d'un brouillon de niveau 15 suit le plan servi | `test_agr123_rafraichir_pompage.py::PoseReellePompageTests::test_niveau_15_m3_jour_de_la_pose_besoin_inchange` | TENUE |
+| ACAL1201 | un devis envoyé garde le sien après une nouvelle simulation | `…::test_envoye_garde_son_m3_jour_apres_re_simulation` | TENUE |
+| ACAL1201 | niveau 14 ou moins : dérivées et empreinte identiques | `…::test_niveau_14_derivees_et_empreinte_identiques` | TENUE |
+| ACAL2019 | le bouton et l'enregistrement passent par le moteur, aucun appel direct | `test_calx5_simulation.py::SimulationParLeMoteurTest` et `test_moteur_async.py` (cas ACAL2019) au niveau 15 | TENUE |
+| ACAL2019 | la même clause sous le niveau 15 | l'appel direct reste, voulu par D-ACAL-97 (`views/simulation.py`, `simulation_auto.py`) ; le libellé cité par la tâche est périmé (D-ACAL-146) | texte à réécrire |
+| ACAL1606 | la perte envoyée à PVGIS exclut réflexion, température, éclairement, spectre | `test_calx195_validation.py::test_la_perte_envoyee_exclut_iam_et_thermique` et `::test_acal1606_le_poste_principal_est_nomme_par_l_appelant_et_le_bloc_se_range_tel_quel` | TENUE |
+| ACAL1606 | la tuile du calepinage 1898 n'affiche plus + 17,3 % | écran ; phrase remplacée par ACAL1933 | MANQUE |
+| ACAL1675 | 400 au lieu de 409 | sans objet : D-ACAL-360 garde 409, plage nommée par son rang (`test_calx190_autoconsommation.py`) | contestée, à confirmer par le fondateur |
+| ACAL464, ACAL2147, ACAL2148 | fiches de module, production du rapport, option batterie | `GATED` : champs du plan stock, puis liste à montrer au fondateur | hors périmètre |
+
+Prêtes à cocher sur leur « fini quand » : **ACAL1201 et ACAL2150**. **ACAL2044 et ACAL2060** le sont aussi si une preuve par tests suffit à la place de la preuve en direct (D-ACAL-230 le
+permet pour une tâche sans écran ; ACAL2060 touche un PDF). Rien n'a été construit pour A67 : aucune clause serveur ne manquait de test.
+
+### A68, ACAL2026 : le geste en ligne de commande est joué ; il n'écrit rien
+
+Joué par `manage.py shell` (`GESTE_PA25`, le texte exact de `test_plan_par_defaut.py`) sur ma base semée de 1 050 dossiers. La connexion était mise en **lecture seule** par
+PostgreSQL : une écriture aurait fait échouer le geste. Seule la météo est rejouée, PVGIS étant en panne.
+
+```
+pente non dite : pente_deg 20.0, 30 panneaux, 21,3 kWc, azimut 180, moteur 3.1.0, production 142.0, complete True
+pente 18       : pente_deg 18.0, 30 panneaux, 21,3 kWc, azimut 180, moteur 3.1.0, production 141.2, complete True
+CREES 0
+27 requêtes, 0 écriture ; 752 tables comptées avant et après : aucune différence
+```
+
+La production est petite parce que la météo rejouée ne couvre que quelques heures : c'est une preuve de chemin, pas un chiffre. Le toit supposé ne porte aucune ombre proche, et la même pose
+enregistrée à plat plein sud rend la même production (`test_lot90_acal2026_le_geste_en_ligne_de_commande`, vert).
+
+**Sûr sur la production ?** Oui pour les données : rien n'est écrit en base. Trois précautions. (1) Il appelle PVGIS pour de vrai et, si PVGIS est en panne, il pose
+un repère de panne temporaire dans le cache partagé : les autres simulations n'appellent plus cette source tant qu'il dure. (2) Il prend la **première** société, qui doit avoir une fiche de module de 710 Wc et une fiche d'onduleur,
+sinon il s'arrête sur une erreur Python. (3) Sans mode météo réglé, il refuse avec « Choisissez le mode météo » (vu ici avant réglage). Je ne l'ai pas joué en production.
+
+### A69, la fenêtre de déploiement : mêmes chiffres, clé absente puis posée (test ajouté, 7c788c217d)
+
+| Clé neuve du lot | Ce qu'elle ouvre | Qui la pose |
+|---|---|---|
+| `en-service:ventes.barres_de_la_pose` | les 12 barres suivent la pose | le **démarrage** : à la toute première connexion à la base d'un processus qui sert (gunicorn, uvicorn, daphne, celery) |
+| `en-service:ventes.prestation_jamais_panneau` | une prestation n'est plus un panneau (C8, A65) | la même écriture, en une fois |
+
+- Ni une migration, ni une première lecture, ni une commande : `migrate`, `shell` et `test` ne posent rien. Le premier processus gagne, les suivants ne changent rien. Si la mise en ligne
+  échoue et revient en arrière, `scripts/auto-deploy.sh` efface les clés posées dans ce cycle.
+- **Clé absente, devis envoyé** : lu comme parti avant, donc avec la règle d'hier. **Clé posée ensuite** : sa date d'envoi est antérieure, donc encore la règle d'hier. Mêmes chiffres. Un brouillon lit
+  toujours la règle neuve.
+- **Test** : `ventes/tests/test_acal_ombrage_etude_devis.py::OmbrageEtudeDevisTest::test_lot90_a69_un_devis_envoye_pendant_le_deploiement_garde_ses_chiffres`. Le même devis, avec pose
+  simulée et nettoyage × 2 : données du PDF et empreinte identiques dans les deux états (26 panneaux comptés, barres d'hier) ; envoyé après la clé, 24 panneaux et barres de la pose. Module entier :
+  35 tests, OK. Mutant (clé absente lue comme règle neuve) : rouge.
+- **Reste un trou étroit, non testé** : pendant le remplacement des conteneurs, un ancien processus encore vivant peut envoyer un devis juste **après** la pose de la clé. Ce devis sort
+  avec l'ancienne règle et serait relu avec la neuve. Il faut un devis avec une ligne de nettoyage, ou une pose simulée, envoyé dans ces secondes. Déployer hors des heures de travail suffit.
+
 ### Points optionnels du critique : mon avis (rien corrigé)
 
 - **Arrondi du taux sans batterie** : laisser. Diviser les sommes brutes est plus juste ; l'écart possible est d'une unité à la 4e décimale, à une nouvelle simulation.
-- **`economie_ci._est_panneau`** : à aligner dans un lot à part. Il dit « prestation » si la ligne OU le produit le dit : un vrai panneau dont la ligne s'appelle
-  « Entretien inclus » n'y est pas compté. Cas rare ; l'aperçu sans devis suit la règle neuve, ce qui est voulu.
-- **« Structure de montage pour panneaux » non rangée `structure`** : à corriger dans un lot à part. Son nombre ne suit pas celui des panneaux. Aucun nom du catalogue
-  de semis n'est touché.
+- **`economie_ci._est_panneau`** et **« Structure de montage pour panneaux »** : corrigés, voir A65.
 - **Commande à blanc sur toutes les sociétés** : laisser. Elle ne fait que lire, et `--company` existe.
 - **Exception avalée dans `suivre_le_lien_calepinage`** : laisser. Poser un lien ne doit pas échouer à cause d'une étude, et l'erreur est journalisée avec sa trace.
 - **Table `ventes_devis` en SQL brut dans `lecture_liste`** : laisser. L'ORM la traversait déjà, et c'est ce SQL qui tient les temps d'A57.
 
 ## Gardes avant la dernière poussée
 
+**A65 à A69**, `origin/dev-lot90` (b850bce921) fusionnée : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`,
+`codemap_fingerprint --check`, `lint-imports` (22 contrats), `check_duplicats_litteraux`, `check_money_rounding` : verts. `ci_guards.py backend-lint-fast` : 58 gardes
+vertes sur 59 ; la 59e, `lint-imports`, n'était pas sur le chemin de ce lancement (code 127) et est verte jouée à part.
+Modules entiers des fichiers touchés : `test_err_qjr570_ligne_composee` (dans les voisins d'A65), `test_api_image` (7, OK),
+`test_acal_ombrage_etude_devis` (35, OK). `test_acal_liste_forme` : un rouge ici, le tri par titre, rouge aussi sur mon code d'avant A65 (ordre alphabétique de ma base) ; la CI doit juger.
+
+Le rouge `FICHIER_MUR` de `views/calepinages.py`, venu d'A66 (fa9802cf8e), est corrigé par c10e9e8c0f, sans dérogation.
+
+**Rouge `stage-names` de la PR #1770, corrigé par 5b0a9d6fa6** : `check_test_determinism` refusait l'heure réelle dans le test d'A65. L'heure y est gelée
+(`testkit.time.frozen`), rien n'est ajouté à la liste blanche. Garde verte ; module `test_err_qjr570_ligne_composee` entier : 42 tests, OK (un échec attendu, A41) ;
+`economie_ci` remis à hier : toujours rouge (`0 != 18.0`). `ci_guards.py stage-names` rejoué en entier : 198 gardes vertes sur 200. Les deux rouges sont propres à cette machine :
+`test_nightly_qa_scripts` (« pwsh introuvable ») et `test_ci_guards::test_feuille_neuve_jugee_par_les_tests_de_logique_pure` (« node:test interrompu », rouge aussi
+sur `origin/main` ici). La CI doit les juger.
+
+**Avant A65 :**
+
 Rejouées après fusion de `dev-lot90` (703c51eea9) : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`,
 `codemap_fingerprint --check`, `lint-imports` (22 contrats tenus), `check_duplicats_litteraux`, `check_money_rounding` : verts.
-`ci_guards.py backend-lint-fast` : vert, code 0. `ci_guards.py stage-names` : pas rejoué depuis C17 (deux rouges alors, outils Windows absents).
+`ci_guards.py backend-lint-fast` : vert, code 0. `ci_guards.py stage-names` : voir ci-dessus.
 
 Rejoués après la fusion, modules entiers : `test_err_qjr570_ligne_composee`, `test_ciq620_equipements_figes`, `test_qx21_edition_atomique`,
 `test_classification_parity`, `test_dimensionnement_exemples` (99, OK) ; `test_agr217_tva_base_legale`, `test_imports_croises_ventes`,
