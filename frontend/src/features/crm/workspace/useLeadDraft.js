@@ -123,7 +123,15 @@ const prevenir = (...faits) => fenetres.forEach(({ recevoir }) => recevoir(...fa
 const oublierLesFermees = () => fenetres.forEach((fenetre) => { if (fenetre.finie()) fenetres.delete(fenetre) })
 /** oublierEchanges — plus aucune écriture attendue (tests, et déconnexion : la session suivante n'attend pas celles d'avant). */
 export function oublierEchanges() { echanges.clear(); dernieresOuvertures.clear(); horsSession.clear(); doutesConnus.clear() }
-if (typeof window !== 'undefined') window.addEventListener(LOGOUT_EVENT, oublierEchanges)
+// Déconnexion : les doutes gardés en session sont ceux de la personne qui part ; la suivante ne renvoie rien à sa place.
+function oublierDoutesGardes() {
+  try {
+    const session = window.sessionStorage
+    const cles = Array.from({ length: session.length }, (_, i) => session.key(i)).filter((cle) => cle?.startsWith(PREFIXE_DOUTE))
+    cles.forEach((cle) => session.removeItem(cle))
+  } catch { /* stockage refusé : rien n'y a été gardé */ }
+}
+if (typeof window !== 'undefined') window.addEventListener(LOGOUT_EVENT, () => { oublierEchanges(); oublierDoutesGardes() })
 
 // Aucune réponse du serveur, ou une panne : l'envoi a peut-être été écrit. Un refus (4xx), lui, n'a rien écrit.
 const reponsePerdue = (err) => !(err?.response?.status >= 400 && err.response.status < 500)

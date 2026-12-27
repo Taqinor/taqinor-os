@@ -11,6 +11,7 @@ import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { NEW_STAGE, PIPELINE_STAGES } from '../stages'
 import { useLeadDraft, oublierEchanges } from './useLeadDraft'
+import { LOGOUT_EVENT } from './leadPrefetch'
 
 // Seul le réseau est simulé, avec le toast et la question de sortie (réponse pilotée par test, « Rester » par défaut).
 const question = vi.hoisted(() => ({ poser: vi.fn() }))
@@ -631,6 +632,25 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
       expect(envois()).toHaveLength(2)
       expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
     })
+
+  it('déconnexion : le doute gardé en session ne passe pas à la personne suivante, qui n’envoie que sa saisie', async () => {
+    lecture = 'panne'
+    const premiere = await remettre('écrit')
+    premiere.unmount()
+    await attendre(0)
+    expect(sessionStorage.getItem(CLE_DOUTE)).not.toBeNull()
+    act(() => { window.dispatchEvent(new Event(LOGOUT_EVENT)) })
+    expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
+    envoi = 'ok'; lecture = 'ok'
+    const h = rouvrir()
+    await attendre(10 * DELAI_MS)
+    expect(h.result.current.field('ville')).toBe('Rabat')
+    expect(h.result.current.state.restored).toBe(false)
+    taper(h, { note: 'B' })
+    await attendre(DELAI_MS)
+    expect(envois().slice(1)).toEqual([{ note: 'B' }])
+    expect(base.ville).toBe('Rabat')
+  })
 
   it('lecture d’ouverture en échec pendant qu’une relecture de doute est en route, en échec elle aussi : la fiche se dit non relue', async () => {
     const dormir = (ms) => new Promise((fin) => { setTimeout(fin, ms) })
