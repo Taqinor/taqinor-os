@@ -46,8 +46,10 @@ describe('Fiche lead — listes de référence illisibles', () => {
     crmApi.getMotifsPerte.mockImplementationOnce(delaiDepasse)
     crmApi.getAssignableUsers.mockImplementationOnce(delaiDepasse)
     renderLeadWorkspace({ lead: LEAD_A }, 42, { role: 'admin' })
-    await waitFor(() => expect(screen.getByText(/Non chargé : tags, motifs de perte, responsables/))
-      .toBeInTheDocument())
+    const signal = await screen.findByText(/Non chargé : tags, motifs de perte, responsables/)
+    // Il arrive après le premier affichage : il ne doit pas se poser avant la note (elle descendrait).
+    const note = document.querySelector('.chatter-note-input')
+    expect(note.compareDocumentPosition(signal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument())
     expect(crmApi.getTags).toHaveBeenCalledTimes(2)

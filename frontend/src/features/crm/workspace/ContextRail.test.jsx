@@ -346,3 +346,23 @@ describe('ContextRail — compteurs non lus', () => {
     recordsApi.getActivities.mockImplementation(() => Promise.resolve({ data: [{ id: 1, done: false }, { id: 2, done: true }] }))
   })
 })
+
+describe('Rail de droite — un compteur non lu ne pousse pas la note', () => {
+  it('l’échec arrive tard : rien de neuf avant la note, le signalement vient après', async () => {
+    let rater
+    recordsApi.getActivities.mockImplementationOnce(() => new Promise((_, reject) => { rater = reject }))
+    renderWithStore(<ContextRail {...baseProps()} />)
+    const rail = screen.getByTestId('lw-context-rail')
+    const note = rail.querySelector('.chatter-note-input')
+    const avantLaNote = () => [...rail.querySelectorAll('*')].filter((el) => !el.contains(note)
+      && (note.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING))
+    const avant = avantLaNote()
+
+    await waitFor(() => expect(rater).toBeTypeOf('function'))
+    rater({ code: 'ECONNABORTED' })
+
+    const signal = await screen.findByText(/Non chargé : nombre d’activités/)
+    expect(avantLaNote()).toEqual(avant)
+    expect(note.compareDocumentPosition(signal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
