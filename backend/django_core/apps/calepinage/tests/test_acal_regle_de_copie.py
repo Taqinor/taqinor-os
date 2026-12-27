@@ -1531,6 +1531,28 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual((resultat.get('entree_electrique') or {}).get('onduleur_produit'), produit)
         self.assertEqual(resultat['onduleur_repris'], {'calepinage': original, 'onduleur_produit': produit})
 
+    def test_lot90_un_champ_au_sol_sans_puissance_de_module_dit_celle_qui_est_supposee(self):
+        """Lot 90, A21 — 16 modules au sol sans « Module — puissance (Wc) » : l'en-tête disait un kWc, compté au module
+        désigné à l'étape Électrique sans le dire, alors que le devis était refusé. Le résultat dit la supposition et la
+        case à remplir ; la case remplie, plus rien n'est supposé."""
+        champ = {'id': 'champ-1', 'kind': 'sol', 'label': 'Champ sud', 'tiltDeg': 20, 'rowAzimuthDeg': 180,
+                 'engine': {'modules': 16}}
+        self._poser({'module_produit': self.p710.pk})
+
+        def servi(**saisi):
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(
+                roof_layout={'version': 2, 'zones': [], 'poseSurfaces': [dict(champ, **saisi)]})
+            data = self.api.get('/api/django/calepinage/calepinages/%s/resultat/' % self.calepinage.pk).data
+            return data['pose']['kwc'], [s for s in data['suppose'] if s['code'] == 'puissance_module_surface']
+
+        self.assertEqual(servi(), (11.36, [{
+            'code': 'puissance_module_surface', 'valeur': 710.0,
+            'libelle': 'Champ au sol « Champ sud » : puissance du module non renseignée, 710 Wc supposés (le module '
+                       'désigné) pour ses 16 modules',
+            'champ': 'Module — puissance (Wc), dans l’étape Toit, onglet Terrain (mode Expert)',
+            'cible': {'onglet': 'terrain', 'champ': 'cal-terrain-puissanceWc'}}]))
+        self.assertEqual(servi(moduleWc=700), (11.2, []))
+
     def test_74_un_devis_envoye_accepte_ou_signe_ne_prend_pas_le_nombre_saisi(self):
         """Lot 74 — figé : ni les lignes, ni le total, ni le statut ne bougent après un nombre saisi (refusé 409
         quand le devis est accepté) puis « Resynchroniser le devis »."""
