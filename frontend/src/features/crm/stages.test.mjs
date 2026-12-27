@@ -14,6 +14,7 @@ import {
   isPerdu,
   tagList,
   latestDevisTotal,
+  devisRetenu,
   initials,
   EMPTY_FILTERS,
   funnelRank,
@@ -598,4 +599,42 @@ test('L5F-085 : tris exportés — clés, libellés, et sortLeads ne mute pas so
   const sortie = sortLeads(entree)
   assert.deepEqual(sortie.map((l) => l.id), [2, 1])
   assert.deepEqual(entree.map((l) => l.id), [1, 2])
+})
+
+// ── Le montant de devis lu d'un lead ────────────────────────────────────────
+// Lignes du contrat ``lead_devis_ligne.json`` (statut, is_active, superseded_by),
+// servies du plus récent au plus ancien.
+const D = (id, total_ttc, champs = {}) => ({
+  id, total_ttc, statut: 'envoye', is_active: true, superseded_by: null, ...champs,
+})
+
+test('montant de devis : jamais celui d’un devis refusé, même le plus récent', () => {
+  const lead = { devis: [D(2, '90000.00', { statut: 'refuse' }), D(1, '48500.00')] }
+  assert.equal(latestDevisTotal(lead), 48500)
+  assert.equal(devisRetenu(lead).id, 1)
+})
+
+test('montant de devis : jamais celui d’un devis remplacé', () => {
+  const lead = {
+    devis: [D(2, '47200.00', { is_active: false, superseded_by: 3 }), D(3, '48500.00')],
+  }
+  assert.equal(latestDevisTotal(lead), 48500)
+})
+
+test('montant de devis : que des devis refusés ou remplacés = aucun montant', () => {
+  const lead = {
+    devis: [D(2, '90000.00', { statut: 'refuse' }), D(1, '47200.00', { is_active: false })],
+  }
+  assert.equal(latestDevisTotal(lead), 0)
+  assert.equal(devisRetenu(lead), null)
+  assert.equal(groupLeadsByStage([{ id: 1, stage: ETAPE_A, ...lead }])[0].totalDevis, 0)
+})
+
+// Devis à DEUX options : le serveur sert dans ``total_ttc`` le total d'UNE
+// option (l'acceptée, sinon celle du total affiché ; ``Devis._totaux_argent``),
+// jamais la somme. L'écran prend ce chiffre tel quel. Lu dans le code du
+// serveur, NON vérifié sur l'ERP d'essai.
+test('montant de devis à deux options : le total servi est repris tel quel', () => {
+  const lead = { devis: [D(1, '48500.00', { option_acceptee: null })] }
+  assert.equal(latestDevisTotal(lead), 48500)
 })

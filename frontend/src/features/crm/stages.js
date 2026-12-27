@@ -184,10 +184,17 @@ export const devisAccepteReference = (lead) => (
   (lead?.devis ?? []).find((d) => d?.statut === 'accepte')?.reference ?? null
 )
 
-// Total TTC du devis le plus récent du lead (le serializer trie déjà du plus
-// récent au plus ancien) — 0 si aucun devis.
+// Devis dont le montant vaut pour le lead : le plus récent (le serializer trie
+// déjà du plus récent au plus ancien) qui n'est ni refusé ni remplacé par une
+// version suivante — null si aucun.
+export const devisRetenu = (lead) => (
+  (lead?.devis ?? []).find((d) => d?.statut !== 'refuse' && d?.is_active !== false) ?? null
+)
+
+// Total TTC de ce devis, tel que le serveur le sert (à deux options : celui
+// d'UNE option, jamais la somme) — 0 si aucun.
 export const latestDevisTotal = (lead) => {
-  const d = lead?.devis?.[0]
+  const d = devisRetenu(lead)
   const n = d ? parseFloat(d.total_ttc) : NaN
   return Number.isFinite(n) ? n : 0
 }
