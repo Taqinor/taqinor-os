@@ -893,13 +893,6 @@ export default function LeadWorkspace({
         </div>
       )}
 
-      {refNonLus.length > 0 && (
-        <div className="lw-banner lw-banner--warning">
-          <NonCharge quoi={['tags', 'motifs de perte', 'responsables'].filter((n) => refNonLus.includes(n)).join(', ')}
-            onReessayer={() => lireReferentiels(refNonLus)} />
-        </div>
-      )}
-
       {mode === 'create' ? (
         <div className="lw-body lw-body--create">
           <SectionsPane
@@ -1025,6 +1018,14 @@ export default function LeadWorkspace({
             />
           </SheetContent>
         </Sheet>
+      )}
+
+      {/* Arrive après le premier affichage : SOUS le corps, pour ne pousser ni la note ni le reste. */}
+      {refNonLus.length > 0 && (
+        <div className="lw-banner lw-banner--warning lw-banner--bas">
+          <NonCharge quoi={['tags', 'motifs de perte', 'responsables'].filter((n) => refNonLus.includes(n)).join(', ')}
+            onReessayer={() => lireReferentiels(refNonLus)} />
+        </div>
       )}
 
       {/* LW34 — barre-pouce mobile (<768) : les 3 actions rapides du rail

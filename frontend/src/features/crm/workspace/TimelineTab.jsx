@@ -246,17 +246,6 @@ export default function TimelineTab({
 
   return (
     <div className="lw-context-timeline">
-      {touch && touch.count > 0 && (
-        <div className="lw-context-touch-summary">
-          <span>1er contact&nbsp;: {formatDate(touch.timeline?.[0]?.date_contact)}</span>
-          <span>
-            Dernier contact&nbsp;:
-            {' '}{formatDate(touch.timeline?.[touch.timeline.length - 1]?.date_contact)}
-          </span>
-          <span>{touch.count} touche{touch.count > 1 ? 's' : ''}</span>
-        </div>
-      )}
-
       <div className="lw-context-touch-add">
         <Button type="button" variant="ghost" size="sm" onClick={() => setPcOpen((o) => !o)}>
           {pcOpen ? 'Annuler' : 'Ajouter un point de contact'}
@@ -390,6 +379,18 @@ export default function TimelineTab({
             ✕
           </button>
         </p>
+      )}
+
+      {/* Arrive après une lecture réseau : SOUS la zone de note, qui ne descend pas. */}
+      {touch && touch.count > 0 && (
+        <div className="lw-context-touch-summary">
+          <span>1er contact&nbsp;: {formatDate(touch.timeline?.[0]?.date_contact)}</span>
+          <span>
+            Dernier contact&nbsp;:
+            {' '}{formatDate(touch.timeline?.[touch.timeline.length - 1]?.date_contact)}
+          </span>
+          <span>{touch.count} touche{touch.count > 1 ? 's' : ''}</span>
+        </div>
       )}
 
       {nonLus.length > 0 && <NonCharge quoi={nonLus.join(', ')} onReessayer={toutRelire} />}

@@ -255,7 +255,6 @@ export default function ContextRail({
           {/* VT5 — visite technique terrain. */}
           <TabsTrigger value="visite">Visite</TabsTrigger>
         </TabsList>
-        {nonComptes.length > 0 && <NonCharge quoi={nonComptes.join(', ')} onReessayer={loadCounts} />}
 
         <TabsContent value="historique">
           <TimelineTab
@@ -316,6 +315,13 @@ export default function ContextRail({
       <div className="lw-context-conception">
         <CarteConception key={leadId} leadId={leadId} creeLe={state.server?.date_creation ?? null} calepinage={state.server?.conception?.calepinage ?? null} />
       </div>
+
+      {/* L'échec arrive après le premier affichage : en bas du rail (collé au bord visible), jamais avant la note. */}
+      {nonComptes.length > 0 && (
+        <div className="lw-context-nonlu">
+          <NonCharge quoi={nonComptes.join(', ')} onReessayer={loadCounts} />
+        </div>
+      )}
     </aside>
   )
 }

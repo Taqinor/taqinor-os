@@ -182,6 +182,11 @@
   background: color-mix(in oklch, var(--warning) 12%, transparent);
 }
 
+/* Bandeau posé sous le corps : il garde la même marge avec le bord bas. */
+.lw-banner--bas {
+  margin-bottom: 0.5rem;
+}
+
 /* Corps : la grille 3 zones (edit) ou colonne unique (create). */
 .lw-body {
   flex: 1 1 auto;
@@ -998,6 +1003,13 @@
 /* La carte Conception vit sous les onglets : un peu d'air quand elle est là. */
 .lw-context-conception:not(:empty) {
   margin-top: 0.75rem;
+}
+
+/* Compteurs non lus : collé au bas visible du rail, sans rien pousser. */
+.lw-context-nonlu {
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
 }
 
 /* Onglet Activités : bouton « Appliquer un plan » au-dessus du panneau. */
