@@ -1,0 +1,23 @@
+# L5 suivi commercial : décisions du fondateur (27/12/2026)
+
+Réponses données avec l'outil de question, après la maquette redessinée (« much better »).
+À recopier dans `docs/claude-memory/` par la première PR de la campagne qui touche `main`.
+
+| N° | Question | Réponse |
+|---|---|---|
+| D-SUIVI-1 | Les heures du 01/11 (10 h à 14 h, 16 h à 18 h) valent-elles pour les appels d'après devis ? | Oui. Les nouvelles étapes d'après devis tombent dans ces heures ; le réglage de 18 h du 21/09 est remplacé. Une heure promise au client est toujours gardée. |
+| D-SUIVI-2 | Qui suit les fiches des comptes B, C et D ? | Les confier une fois, toutes, au compte A (le compte le plus actif). |
+| D-SUIVI-3 | Que veut dire « joint » ? | Une visite acceptée compte. Signaux, cockpit et contrôle rendent le même nombre. (Réponse donnée à la session fiche.) |
+| D-SUIVI-4 | Message sans réponse en un geste ? | Oui : un bouton « Sans réponse », actif seulement après ouverture du message depuis l'ERP, avec « Annuler » pendant 24 h. La règle « on ne coche pas un geste non fait » reste. |
+| D-SUIVI-5 | Cockpit d'équipe | Une seule vue d'équipe ; la file y conduit. |
+| D-SUIVI-6 | Script d'appel | Deux formes : pour l'habituée, la raison de l'appel et trois questions sous la ligne ; pour une recrue, le script entier ouvert. Mesure sur quatre semaines. Cinq questions au plus. |
+| D-SUIVI-7 | Gestes écrits par ligne | Quatre, le reste sous « … ». |
+| D-SUIVI-8 | Vieux retard | 5 jours ouvrés, congés du responsable déduits (même seuil pour la pastille de la liste des leads). |
+| D-SUIVI-9 | Permanence du week-end | Le compte A. |
+| D-SUIVI-10 | Dessin | Le style maison (chantiers, calepinage), jetons communs aux deux sessions CRM ; la maquette `maquette/maquette-suivi.html` fait foi. |
+
+Restent des choix pris à sa place, non confirmés : les raisons de « Froid », les motifs de « Perdue », qui compte
+comme recrue (`maquette/CHOIX-PRIS.md`).
+
+D-SUIVI-2 et D-SUIVI-9 sont des gestes sur les données réelles : la campagne construit l'outil ; le transfert en
+production se fait par le fondateur, ou sur sa demande expresse, après une liste à blanc.
