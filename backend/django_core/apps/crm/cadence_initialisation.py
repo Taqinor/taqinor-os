@@ -34,6 +34,7 @@ from .cadence_messages import (
 )
 from .cadence_reperes import _canal_effectif, _lead_premier_argument, q_visite
 from .models import Lead, LeadActivity, RelanceEtape
+from .portee_selectors import peut_contacter
 
 logger = logging.getLogger(__name__)
 
@@ -586,6 +587,11 @@ def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
     ouvertes_deja = _plan_deja_ouvert(lead, cadence, devis)
     if ouvertes_deja:
         return ouvertes_deja
+    # Avant d'arbitrer : rien n'est touché. La fiche d'exemple garde son plan
+    # (la veille longue arrête puis repose) ; l'opposition, elle, gagne.
+    if not peut_contacter(lead) and (
+            lead.ne_plus_contacter or not lead.exemple):
+        return []
     _arbitrer_les_cadences(
         lead, user, cadence, devis, exiger_confirmation, motif_remplacement)
 
