@@ -2843,7 +2843,7 @@
 .cal-client-decor-soleil {
   position: absolute;
   left: 78%;
-  top: 21%;
+  top: max(21%, 118px); /* téléphone : à 118 px, sous la carte du nom, comme la maquette */
   width: clamp(164px, 42%, 300px);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);

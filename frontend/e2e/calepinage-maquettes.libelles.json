@@ -618,18 +618,31 @@
       "Retour à l'atelier",
       "Envoyer le lien",
       "Votre toit produirait",
-      "kWh par an",
-      "Estimation",
       "panneaux",
-      "de votre facture",
-      "Estimation pour une année moyenne à",
       "Les montants figurent dans le devis",
       "Glissez pour tourner autour",
       "Soleil",
       "Hiver",
       "Été"
     ],
-    "acceptes_absents": []
+    "acceptes_absents": [
+      {
+        "libelle": "Estimation",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulation à jour » quand la simulation l’est, « Estimation de la pose » sinon."
+      },
+      {
+        "libelle": "kWh par an",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « kWh la première année »."
+      },
+      {
+        "libelle": "de votre facture",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « de votre consommation »."
+      },
+      {
+        "libelle": "Estimation pour une année moyenne à",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulée sur votre toit pour une année moyenne à … »."
+      }
+    ]
   },
   "Tablette": {
     "attendus": [
@@ -745,15 +758,31 @@
       "Saison",
       "Hiver",
       "Été",
-      "Estimation",
-      "kWh par an",
       "panneaux",
-      "de votre facture",
-      "Estimation pour une année moyenne à",
       "Les montants figurent dans le devis",
-      "Retour au relevé",
       "Envoyer le lien"
     ],
-    "acceptes_absents": []
+    "acceptes_absents": [
+      {
+        "libelle": "Estimation",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulation à jour » quand la simulation l’est, « Estimation de la pose » sinon."
+      },
+      {
+        "libelle": "kWh par an",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « kWh la première année »."
+      },
+      {
+        "libelle": "de votre facture",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « de votre consommation »."
+      },
+      {
+        "libelle": "Estimation pour une année moyenne à",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulée sur votre toit pour une année moyenne à … »."
+      },
+      {
+        "libelle": "Retour au relevé",
+        "raison": "Dépend de la provenance : ouvert depuis le relevé, le bouton dit « Retour au relevé » ; depuis l’atelier, « Retour à l’atelier »."
+      }
+    ]
   }
 }

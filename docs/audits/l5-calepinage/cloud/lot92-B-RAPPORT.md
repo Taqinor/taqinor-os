@@ -117,10 +117,45 @@ Corrigé :
 - **Tests** : `EtapeResultats.test.jsx` (« trois pertes servies »), `themeAtelier.test.mjs` (« R41-2 »).
 - **Geste** : 1440 × 900 puis 1280 × 800, étape Résultats d'un dossier simulé.
 
+## P3b — ACAL1314, vue client au téléphone 390 × 844 (`TelephoneClient.dc.html`), et ACAL1838 au bureau
+
+Corrigé :
+
+| Écart | Maquette | Avant | Après |
+|---|---|---|---|
+| Angle de la maison | de trois quarts, face aux panneaux, pignon à droite, presque à hauteur d'homme | par le coin, inclinaison 58° | face aux panneaux, décalé de 32°, inclinaison 68° : l'égout descend et le pignon remonte comme sur le dessin |
+| Murs | crème | gris clair | crème |
+| Porte | sur le mur de face | hors du cadre au téléphone | sur le mur de face |
+| Soleil | disque à y 118, à droite de l'aide | y 81, derrière la carte du nom | y 118 |
+| Phrase sous les chiffres | 2 lignes | 3 lignes | 2 lignes : « Simulée sur votre toit pour une année moyenne à Casablanca. Les montants figurent dans le devis. » |
+| Haut de la feuille | y 426 | y 361 | y 379 avec simulation ; y 424 sur un dossier à deux chiffres |
+| Bureau 1440 × 900 : largeur de la maison | 680 px | 345 px | 484 px |
+
+Écarts restants :
+
+| Écart | Maquette | Écran | Pourquoi |
+|---|---|---|---|
+| Haut de la feuille, sans devis lié | y 426 | y 379 | 48 px pour « Aucun devis n'est lié… », qui explique le bouton grisé (D-ACAL-191) ; elle part avec un devis lié |
+| Hauteur des murs | 176 px pour 484 de façade | plus hauts | la hauteur et l'emprise sont celles du dossier, jamais redessinées |
+| « kWh par an », « de votre facture », « Estimation » | présents | « kWh la première année », « de votre consommation », « Simulation à jour » | D-ACAL-382 : mots actuels gardés |
+| « Retour au relevé » | présent | « Retour à l'atelier » | selon l'écran d'où l'on vient |
+
+- Vu aussi sur un toit-terrasse (30 panneaux), un toit à deux bâtiments et un pan orienté 206° : la face des panneaux est montrée.
+- **Changement voulu** : la vue client a son propre angle ; « 3/4 » de l'atelier ne change pas. Les murs crème et la porte valent aussi
+  pour la visionneuse des liens de confiance, qui partage ce décor : pas regardée à l'écran ici.
+- **Tests** : `scene3d.test.ts` (« ACAL435 : cibleVue »), `VueClient.test.jsx` (vue demandée, cadrage, phrase).
+- **Geste** : « Montrer au client » à 390 × 844 et à 1440 × 900, toit en pente puis terrasse.
+
+## P3c — ACAL1312, tablette 1180 × 820
+
+- L'écran jugé est celui de P1. La clause des `@media` est tenue : `git grep -n '@media' -- frontend/src/styles/calepinage` ne trouve
+  plus aucune règle dans les feuilles 42 et 50 à 55 ; restent la 56, la 58 (téléphone, D-ACAL-359) et la 57 (page de liste, hors coque).
+
 ## Pour cloud A
 
 - **Rampe v2.** `LANGAGE.md` fixe sept teintes à pas égaux : `[0,34,78] [42,63,109] [87,93,109] [125,124,120] [165,156,116] [210,192,96]
   [254,232,56]` aux accès 0, 1/6, 2/6, 3/6, 4/6, 5/6, 1. `RAMPE_ATELIER` (écran) est tenue par le contrat
   `contract_samples/legende_acces_solaire.json` (`stops_atelier`) et par `rapport_ombrage.py`, tous deux côté serveur : changer l'écran
   seul mettrait la CI au rouge. Il faut les trois fichiers dans le même commit.
-
+- **Plage de pertes totales** : `cascade.plages.total` est toujours nul (« aucune bande sourcée »). L'écran sait dessiner la réglette et dire
+  « Dans la plage habituelle » (maquette Résultats) dès qu'une bande totale sourcée est servie.

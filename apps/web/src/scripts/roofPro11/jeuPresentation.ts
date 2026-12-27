@@ -8,8 +8,8 @@ import { type JeuPanneau } from './panelTexture';
 import { ELEVATION_AFFICHAGE_MIN_DEG, ringsBBox } from './threeShared';
 
 export const TEINTES_PRESENTATION = {
-  mur: 0xf3e9d6,
-  pignon: 0xe6d6ba,
+  mur: 0xf4dfb8,
+  pignon: 0xe2c799,
   tuile: 0xb8714f,
   beton: 0xd9d5cc,
   cheminee: 0x9a7b66,
@@ -86,5 +86,5 @@ export function teintesBatiment(jeu: JeuPanneau, enPente: boolean): { mur: numbe
 /** Les murs d'un client sont CLAIRS même à l'ombre du soleil affiché (maquette) : une lueur propre de leur teinte. Vide hors
  *  présentation (aucune teinte) : matériau de travail inchangé. */
 export function eclatPresentation(teinte: number | undefined): { emissive?: number; emissiveIntensity?: number } {
-  return teinte == null ? {} : { emissive: teinte, emissiveIntensity: 0.38 };
+  return teinte == null ? {} : { emissive: teinte, emissiveIntensity: 0.62 };
 }
