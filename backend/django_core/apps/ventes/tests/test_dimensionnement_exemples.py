@@ -26,6 +26,7 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \\
         -Modules "apps.ventes.tests.test_dimensionnement_exemples"
 """
+import re
 from decimal import Decimal
 from io import StringIO
 
@@ -1305,6 +1306,46 @@ class ExemplesFondateurTest(TestCase):
         from apps.ventes.quote_engine.pricing import PRODUCTION_DERATE
         self.assertEqual(ancien['prod_kwh'], round(71.0 * 1651 * PRODUCTION_DERATE))  # ville × derate, golden
         self.assertFalse(any('calepinage enregistré' in h for h in ancien['hypotheses']['items']))
+
+    def test_lot90_acal973_avec_facture_pdf_bloc_range_et_page_publique_au_kwh(self):
+        """Lot 90, A44 — le même devis AVEC facture : le PDF, l'étude rangée et la page du client."""
+        from unittest import mock
+
+        from apps.ventes.models import Devis, ShareLink
+        from apps.ventes.quote_engine.generate_devis_premium import render_html_for
+        from apps.ventes.services import rafraichir_etude_horaire_devis
+        devis = self._devis_973(15)
+        servi = self._servi_973(1388.4)
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi', return_value=servi):
+            rafraichir_etude_horaire_devis(devis)
+        devis = Devis.objects.get(pk=devis.pk)
+        pdf = self._document_973(devis, servi)
+        self.assertIn('98576', re.sub(r'[\s\u202f\xa0]|&nbsp;|&#8239;|&#160;', '', render_html_for(pdf)))
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+        lien = ShareLink.objects.create(devis=devis, company=self.company)
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi', return_value=servi):
+            page = self.client.get('/api/django/ventes/proposal/%s/' % lien.token)
+        self.assertEqual(page.status_code, 200)
+        servie = page.json()
+        options = [pdf[cle] for cle in ('prod_kwh', 'prod_kwh_sans', 'prod_kwh_avec')]
+        self.assertEqual(options, [98576] * 3)
+        self.assertEqual([servie['quote'][cle] for cle in ('prod_kwh', 'prod_kwh_sans', 'prod_kwh_avec')], options)
+        self.assertAlmostEqual(devis.etude_params['etude_horaire']['annuel']['production_kwh'], 98576, delta=1)
+        self.assertAlmostEqual(
+            servie['dimensionnement_options']['sans']['production_annuelle_kwh'], 98576, delta=1)
+
+    def test_lot90_acal973_commercial_industriel_agricole_ne_lisent_pas_la_pose(self):
+        """Lot 90, A44 — hors résidentiel, le document est le même avec et sans pose simulée servie."""
+        from apps.ventes.models import Devis
+        from apps.ventes.quote_engine.builder import empreinte_donnees_pdf
+        devis = self._devis_973(15)
+        for marche in ('commercial', 'industriel', 'agricole', 'residentiel'):
+            Devis.objects.filter(pk=devis.pk).update(mode_installation=marche)
+            devis = Devis.objects.get(pk=devis.pk)
+            avec, sans = (self._document_973(devis, servi) for servi in (self._servi_973(1388.4), None))
+            with self.subTest(marche=marche):
+                egal = empreinte_donnees_pdf(avec) == empreinte_donnees_pdf(sans)
+                self.assertEqual(egal, marche != 'residentiel')  # le témoin : le résidentiel la lit
 
     def test_acal973_envoye_puis_calepinage_resimule_toujours_98576_sur_le_chemin_servi(self):
         """ACAL973 (clause 6) — le brouillon imprime 98 576 ; passé « envoyé »

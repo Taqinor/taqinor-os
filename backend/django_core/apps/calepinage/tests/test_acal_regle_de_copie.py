@@ -1134,6 +1134,57 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual(self._copie(self.p4), [(self.p4.nom, None)])
         self.assertEqual(self._onduleurs_du_devis(), [self.p4.nom])
 
+    def test_lot90_acal2052_le_geste_complet_vers_le_meme_lead_puis_un_autre(self):
+        """Lot 90, A47 (ACAL2052, PA2.3) — le geste entier par les routes de l'écran : l'onduleur est DÉSIGNÉ à la
+        main sur l'original, l'original copié vers le même lead (original archivé : un seul ouvert par lead) puis
+        vers un autre, l'aperçu ouvert, FERMÉ et ROUVERT. Puis une fiche incomplète, complétée ensuite."""
+        from django.utils import timezone
+
+        from apps.calepinage.services.variantes import CLE_ONDULEUR_NON_REPRIS, CLE_ONDULEUR_REPRIS
+        from apps.stock.models import FicheTechnique
+
+        racine = '/api/django/calepinage/calepinages/%s/'
+
+        def ouvrir(pk):
+            apercu = self.api.get(racine % pk + 'apercu-devis/')
+            self.assertEqual(apercu.status_code, 200, apercu.data)
+            return [(o['onduleur'], o.get('onduleur_note')) for o in apercu.data['options']]
+        original = self.calepinage
+        for onduleur in (self.p4, self.p150):
+            for corps in ({}, {'lead': self.lead_2.pk}):
+                with self.subTest(onduleur=onduleur.nom, corps=corps):
+                    Calepinage.objects.exclude(pk=original.pk).delete()
+                    Calepinage.objects.filter(pk=original.pk).update(archive_le=None)
+                    self.calepinage = Calepinage.objects.get(pk=original.pk)
+                    self._poser()
+                    choix = self.api.post(racine % original.pk + 'entree-electrique/',
+                                          {'onduleur_produit': onduleur.pk, 'nombre_onduleurs': 1}, format='json')
+                    self.assertEqual(choix.status_code, 200, choix.data)
+                    Calepinage.objects.filter(pk=original.pk).update(archive_le=None if corps else timezone.now())
+                    copie = self.api.post(racine % original.pk + 'dupliquer/', corps, format='json')
+                    self.assertEqual(copie.status_code, 201, copie.data)
+                    pk = copie.data['calepinage']
+                    ouvert = ouvrir(pk)
+                    self.assertEqual(ouvrir(pk), ouvert)  # rouvert : identique
+                    relu = Calepinage.objects.get(pk=pk)
+                    self.assertEqual(relu.lead_id, corps.get('lead', self.lead.pk))
+                    marque = relu.resultat[CLE_ONDULEUR_REPRIS if onduleur == self.p4 else CLE_ONDULEUR_NON_REPRIS]
+                    self.assertEqual((marque['calepinage'], marque['onduleur_produit']), (original.pk, onduleur.pk))
+                    (porte, note), = ouvert
+                    if onduleur == self.p4:
+                        self.assertEqual((porte, note), (self.p4.nom, None))
+                        continue
+                    self.assertNotEqual(porte, self.p150.nom)
+                    self.assertIn('n’est pas repris : il ne convient pas à cette pose', note)
+        # Fiche incomplète : dite à l'aperçu ; complétée, la copie rouverte porte l'onduleur de l'original.
+        Calepinage.objects.exclude(pk=original.pk).delete()
+        self.calepinage = Calepinage.objects.get(pk=original.pk)
+        FicheTechnique.objects.filter(produit=self.p4).update(ond_ac_kw=None)
+        (_porte, note), = self._copie(self.p4)
+        self.assertIn('sa fiche technique est à compléter', note)
+        FicheTechnique.objects.filter(produit=self.p4).update(ond_ac_kw=Decimal('4.00'))
+        self.assertEqual(ouvrir(self.calepinage.pk), [(self.p4.nom, None)])
+
     def test_l_onduleur_choisi_par_le_vendeur_sur_la_copie_reste_le_sien(self):
         """« On avertit, on ne remplace pas » : un choix fait à la main SUR LA COPIE n'est jamais écarté."""
         self._copie(self.p150)
