@@ -1308,9 +1308,15 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
   it('lot 90 — « Resynchroniser » avant le choix : la question reste et le dit, aucun aperçu demandé', async () => {
     calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS })
     calepinageApi.calepinages.apercuResync.mockClear()
+    // Le clic part à l'instant où la carte apparaît : le bouton doit déjà savoir qu'un choix est attendu (rouge de CI, lot 90).
+    const observateur = new MutationObserver(() => {
+      if (!screen.queryByTestId('cal-ecart-onduleur')) return
+      observateur.disconnect()
+      fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    })
+    observateur.observe(document.body, { childList: true, subtree: true })
     monter(brouillon(2186))
     await screen.findByTestId('cal-ecart-onduleur')
-    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
     expect(await screen.findByText(/Choisissez d’abord quel matériel garder/)).toBeInTheDocument()
     expect(screen.getByTestId('cal-ecart-onduleur')).toBeInTheDocument()
     expect(calepinageApi.calepinages.apercuResync).not.toHaveBeenCalled()
