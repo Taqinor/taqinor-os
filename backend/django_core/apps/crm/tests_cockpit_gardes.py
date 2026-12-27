@@ -11,12 +11,20 @@
     Reporter la toute première touche d'un lead neuf ne l'horodate pas et
     n'éteint pas l'escalade.
 
+L5S-003 — (c) la table « rôle × route » de TOUTES les routes du suivi : code
+HTTP et nombre de lignes reçues par un Directeur, un Commercial, un Technicien
+et le Directeur d'une AUTRE société. Une route ajoutée sans ligne rougit.
+
 Horloge FIXE : mercredi 30/09/2026, 10 h à Casablanca (jour ouvré).
 """
 import datetime
 import itertools
+import json
+from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core import mail
+from django.db import transaction
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -25,14 +33,19 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages, cadence_touche
-from apps.crm import cadence_reperes
+from apps.crm import cadence_reperes, urls as crm_urls
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import (
     CLE_DECIDER_SUITE, CLE_DEVIS, CLE_DEVIS_MODIFIE, CLE_PLANIFIER)
-from apps.crm.models import Lead, LeadActivity, RelanceEtape
+from apps.crm.models import (
+    EquipeCommerciale, Lead, LeadActivity, RelanceEtape)
 from apps.crm.cadence_views import (
-    MESSAGE_ETAPE_DEJA_TRAITEE, MESSAGE_TACHE_NON_SAUTABLE)
+    MESSAGE_ETAPE_DEJA_TRAITEE, MESSAGE_TACHE_NON_SAUTABLE,
+    LeadCadenceActionsMixin, RelanceEtapeViewSet)
+from apps.crm.views import LeadViewSet
 from apps.parametres.models import CompanyProfile
+from apps.roles.models import Role
+from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 
 User = get_user_model()
 
@@ -238,3 +251,279 @@ class ReportNePosePasLePremierContactTests(_Base):
             self.touche, self.acteur, RelanceEtape.Statut.FAIT)
         self.lead.refresh_from_db()
         self.assertIsNotNone(self.lead.first_contacted_at)
+
+
+# ── L5S-003 — la table « rôle × route » du suivi ─────────────────────────────
+CRM = '/api/django/crm/'
+ROLES = ('directeur', 'commercial', 'technicien', 'autre_societe')
+PERIODE = 'date_debut=2026-09-01&date_fin=2026-10-31'
+
+#: (action, méthode, chemin sous ``crm/``, corps, puis pour chacun des ROLES :
+#: (code HTTP, lignes reçues ; ``None`` quand la route ne rend pas de liste)).
+#: « constat » = accès jugé trop ouvert, FIGÉ tel quel (correctif hors lot).
+TABLE = (
+    ('list', 'get', 'relance-etapes/?scope=all',
+     {},
+     (200, 3), (200, 2), (403, None), (200, 0)),
+    ('list', 'get', 'relance-etapes/?lead={lead}',
+     {},
+     (200, 2), (200, 2), (403, None), (200, 0)),
+    ('suivi', 'get', 'relance-etapes/suivi/?' + PERIODE,
+     {},
+     (200, 4), (200, 3), (403, None), (200, 0)),
+    ('journal', 'get', 'relance-etapes/journal/?lead={lead}',
+     {},
+     (200, 1), (200, 1), (403, None), (404, None)),
+    ('cadences_echues', 'get', 'relance-etapes/cadences-echues/?jours=0',
+     {},
+     (200, 1), (200, 1), (403, None), (200, 0)),
+    ('chaine_commerciale', 'get', 'relance-etapes/chaine-commerciale/',
+     {},
+     (200, 0), (200, 0), (403, None), (200, 0)),
+    # constat : le Technicien (aucun droit CRM) est servi sur ``controle/``.
+    ('controle', 'get', 'relance-etapes/controle/',
+     {},
+     (200, 2), (200, 1), (200, 0), (200, 0)),
+    ('message', 'get', 'relance-etapes/{whatsapp}/message/',
+     {},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('fait', 'post', 'relance-etapes/{etape}/fait/',
+     {'outcome': 'joint'},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('sauter', 'post', 'relance-etapes/{etape}/sauter/',
+     {},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('annuler', 'post', 'relance-etapes/{faite}/annuler/',
+     {},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('whatsapp', 'post', 'relance-etapes/{whatsapp}/whatsapp/',
+     {},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('appel_compose', 'post', 'relance-etapes/{etape}/appel-compose/',
+     {},
+     (204, None), (204, None), (403, None), (404, None)),
+    ('langue', 'post', 'relance-etapes/{etape}/langue/',
+     {'langue': 'fr'},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('piece_recue', 'post', 'relance-etapes/{etape}/piece-recue/',
+     {'type_piece': 'facture'},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('reporter', 'post', 'relance-etapes/{etape}/reporter/',
+     {'rappel_le': '2026-10-01'},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('relances', 'get', 'leads/relances/',
+     {},
+     (200, 2), (200, 1), (403, None), (200, 0)),
+    # constat : agrégats de TOUTE la société, portée « ses dossiers » ignorée.
+    ('kpi_cadences', 'get', 'leads/kpi-cadences/',
+     {},
+     (200, None), (200, None), (403, None), (200, None)),
+    ('mesure_cadence', 'get', 'leads/mesure-cadence/',
+     {},
+     (200, None), (200, None), (403, None), (200, None)),
+    ('panneau_appel', 'get', 'leads/{lead}/panneau-appel/',
+     {},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('liste_froide', 'get', 'leads/liste-froide/',
+     {},
+     (200, 0), (200, 1), (403, None), (200, 0)),
+    ('liste_froide', 'post', 'leads/liste-froide/',
+     {'nombre': 1},
+     (409, None), (200, None), (403, None), (409, None)),
+    ('deleguer', 'get', 'leads/deleguer/?de={commercial}',
+     {},
+     (200, 3), (403, None), (403, None), (404, None)),
+    ('deleguer', 'post', 'leads/deleguer/',
+     {'vers': '{commercial}'},
+     (200, None), (403, None), (403, None), (404, None)),
+    ('appliquer_plan', 'post', 'leads/{lead}/appliquer-plan/',
+     {},
+     (400, None), (400, None), (403, None), (404, None)),
+    ('initialiser_relance', 'post', 'leads/{lead}/relance/initialiser/',
+     {},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('arreter_relance', 'post', 'leads/{lead}/relance/arreter/',
+     {'motif': 'essai'},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('recontact', 'post', 'leads/{froid}/recontact/',
+     {'canal': 'appel'},
+     (200, None), (200, None), (403, None), (404, None)),
+    ('placement_cadences', 'post', 'leads/placement-cadences/',
+     {},
+     (200, None), (200, None), (403, None), (200, None)),
+    # constat : sans ``?equipe``, tout rôle reçoit 200 (liste vide).
+    ('cockpit_equipe', 'get', 'cockpit-equipe/',
+     {},
+     (200, 2), (200, 0), (200, 0), (200, 0)),
+    ('cockpit_equipe', 'get', 'cockpit-equipe/?equipe={equipe}',
+     {},
+     (200, 2), (403, None), (403, None), (404, None)),
+)
+
+
+def _lignes(data):
+    """Le nombre de lignes d'une réponse, quelle que soit sa forme."""
+    if isinstance(data, list):
+        return len(data)
+    for cle in ('results', 'lignes', 'membres', 'par_commercial'):
+        if isinstance(data.get(cle), list):
+            return len(data[cle])
+    if 'joints_sans_devis' in data:
+        return sum(data[c]['total'] for c in (
+            'joints_sans_devis', 'visites_a_venir', 'devis_a_preparer'))
+    if 'restes_odoo' in data:
+        return (data['restes_odoo'] + data['dossiers_chiffres']
+                + data['demandes_sans_reponse'])
+    return data.get('dossiers')
+
+
+def _routes_reelles():
+    """Les (action, méthode) que le serveur expose VRAIMENT pour le suivi."""
+    routes = {('cockpit_equipe', 'get')}
+    for motif in crm_urls.router.urls:
+        if getattr(motif.callback, 'cls', None) is RelanceEtapeViewSet:
+            routes |= {(action, methode) for methode, action
+                       in motif.callback.actions.items() if methode != 'head'}
+    actions = [f for f in vars(LeadCadenceActionsMixin).values()
+               if hasattr(f, 'mapping')]
+    actions += [LeadViewSet.deleguer, LeadViewSet.liste_froide]
+    for fonction in actions:
+        routes |= {(fonction.__name__, methode)
+                   for methode in fonction.mapping}
+    return routes
+
+
+class TableRolesRoutesTests(_Base):
+    """L5S-003 — ce que chaque route du suivi rend, par rôle et par société."""
+
+    def setUp(self):
+        super().setUp()
+        for cible in ('notify', 'notify_many'):
+            patcheur = mock.patch(f'apps.notifications.services.{cible}')
+            patcheur.start()
+            self.addCleanup(patcheur.stop)
+        directeur = self._compte(self.company, 'Directeur')
+        self.comptes = {
+            'directeur': directeur,
+            'commercial': self._compte(self.company, 'Commercial', directeur),
+            'technicien': self._compte(self.company, 'Technicien', directeur),
+        }
+        autre = Company.objects.create(
+            nom=f'Essai suivi autre {self.n}', slug=f'essai-autre-{self.n}')
+        CompanyProfile.objects.get_or_create(company=autre)
+        self.comptes['autre_societe'] = self._compte(autre, 'Directeur')
+        self.ids = self._donnees(self.company, directeur,
+                                 self.comptes['commercial'])
+
+    def _compte(self, company, nom_role, superieur=None):
+        """Un compte portant le rôle SYSTÈME ``nom_role`` du registre."""
+        role, _ = Role.objects.get_or_create(
+            company=company, nom=nom_role, defaults={
+                'permissions': list(dict(CANONICAL_SYSTEM_ROLES)[nom_role]),
+                'est_systeme': True})
+        return User.objects.create_user(
+            username=f'essai-{nom_role.lower()}-{company.pk}', password='x',
+            company=company, role=role, supervisor=superieur)
+
+    def _fiche(self, company, owner, rang, **champs):
+        return Lead.objects.create(
+            company=company, owner=owner, nom=f'Essai suivi {company.pk}-{rang}',
+            telephone=f'+212600{company.pk % 1000:03d}{rang:03d}', **champs)
+
+    def _touche(self, lead, *, heures=1, **champs):
+        quand = GEL + datetime.timedelta(hours=heures)
+        valeurs = {'cadence': 'contact', 'ordre': 2, 'libelle': 'Appel',
+                   'canal': RelanceEtape.Canal.APPEL}
+        valeurs.update(champs)
+        return RelanceEtape.objects.create(
+            company=lead.company, lead=lead, due_at=quand,
+            due_date=quand.astimezone(horaires.CASABLANCA).date(),
+            cadence_depart=GEL, **valeurs)
+
+    def _donnees(self, company, directeur, commercial):
+        """Une fiche due par responsable, une fiche en retard à message, une
+        touche déjà faite, une fiche au froid et une équipe."""
+        jour = GEL.date()
+        a, b = (self._fiche(company, qui, rang, stage=stages.CONTACTED,
+                            relance_date=jour)
+                for rang, qui in ((1, commercial), (2, directeur)))
+        message = self._fiche(company, commercial, 3, stage=stages.CONTACTED)
+        froid = self._fiche(company, commercial, 4, stage=stages.COLD)
+        etape = self._touche(a)
+        self._touche(b)
+        whatsapp = self._touche(
+            message, heures=-72, ordre=1, libelle="Message d'identité",
+            canal=RelanceEtape.Canal.WHATSAPP)
+        faite = self._touche(
+            a, heures=-1, ordre=1, statut=RelanceEtape.Statut.FAIT,
+            traite_le=GEL, traite_par=commercial)
+        equipe = EquipeCommerciale.objects.create(
+            company=company, nom=f'Équipe essai {company.pk}',
+            responsable=directeur)
+        equipe.membres.add(commercial)
+        return {'etape': etape.pk, 'whatsapp': whatsapp.pk, 'faite': faite.pk,
+                'lead': a.pk, 'froid': froid.pk, 'equipe': equipe.pk,
+                'commercial': commercial.pk}
+
+    def _appeler(self, role, methode, chemin, corps):
+        """Une case de la table, dans son point de sauvegarde ANNULÉ : un geste
+        qui écrit ne change rien à la case suivante."""
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(self.comptes[role])}'))
+        url = CRM + chemin.format(**self.ids)
+        with transaction.atomic():
+            if methode == 'get':
+                reponse = api.get(url)
+            else:
+                reponse = api.post(url, {
+                    cle: self.ids['commercial'] if v == '{commercial}' else v
+                    for cle, v in corps.items()}, format='json')
+            transaction.set_rollback(True)
+        return reponse
+
+    def test_chaque_route_a_sa_ligne(self):
+        ecrites = {(ligne[0], ligne[1]) for ligne in TABLE}
+        self.assertEqual(_routes_reelles() - ecrites, set(),
+                         'Route du suivi SANS ligne dans la table rôle × route.')
+        self.assertEqual(ecrites - _routes_reelles(), set(),
+                         'Ligne de table pour une route qui n’existe plus.')
+
+    def test_table_roles_routes(self):
+        for action, methode, chemin, corps, *attendus in TABLE:
+            for role, attendu in zip(ROLES, attendus):
+                with self.subTest(route=f'{methode} {chemin}', role=role):
+                    reponse = self._appeler(role, methode, chemin, corps)
+                    lignes = None
+                    if reponse.status_code == 200 and methode == 'get':
+                        lignes = _lignes(reponse.data)
+                    self.assertEqual(
+                        (reponse.status_code, lignes), attendu,
+                        getattr(reponse, 'data', None))
+        self.assertEqual(mail.outbox, [])
+
+    def _lectures(self, roles):
+        """Le corps JSON de chaque GET de la table, pour ces rôles."""
+        return {(role, chemin): json.dumps(
+                    getattr(self._appeler(role, methode, chemin, corps),
+                            'data', None), sort_keys=True, default=str)
+                for _, methode, chemin, corps, *_reste in TABLE
+                if methode == 'get' for role in roles}
+
+    def test_les_donnees_d_une_societe_ne_changent_rien_chez_l_autre(self):
+        """Aucune ligne, aucun compteur : les lectures d'une société sont
+        identiques avant et après la création de données chez l'autre."""
+        notres = ('directeur', 'commercial', 'technicien')
+        avant = self._lectures(notres)
+        voisin = self.comptes['autre_societe']
+        membre = self._compte(voisin.company, 'Commercial', voisin)
+        self._donnees(voisin.company, voisin, membre)
+        apres = self._lectures(notres)
+        for cle, corps in avant.items():
+            with self.subTest(cle=cle):
+                self.assertEqual(apres[cle], corps)
+                self.assertNotIn(
+                    f'Essai suivi {voisin.company_id}-', apres[cle])
+        for cle, corps in self._lectures(('autre_societe',)).items():
+            with self.subTest(cle=cle):
+                self.assertNotIn(f'Essai suivi {self.company.pk}-', corps)
