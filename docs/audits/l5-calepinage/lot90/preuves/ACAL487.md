@@ -1,0 +1,5 @@
+# ACAL487 — HORS DE PORTÉE   (ERP d'essai, code f3f422e05, 27/12/2026 02:36)
+Clause 1 : la visionneuse expose un réglage de l'heure et du mois qui déplace le soleil et les ombres → NON JOUÉE — l'ERP d'essai ne sert pas la page publique (site Astro) : `/proposition/abc`, `/devis/mon-toit` et une adresse inventée rendent la même coquille de l'ERP (même empreinte md5 c9d28832…), `roof3d-soleil` y apparaît 0 fois.
+Clause 2 : les chiffres affichés restent ceux du devis → NON JOUÉE — même raison.
+Tests lus, non rejoués : `apps/web/tests/propositionViewerFull.test.ts` l.654, 673 et 681 (« le réglage du mois : le soleil se pose le 20 du mois choisi… », « chiffres inchangés : mois, heure, saisons et lecture ne touchent que la barre… aucune requête ») ; `apps/web/tests/propositionSldWJ128.test.ts` l.572. Code présent : commits d484bb9a87 et 9e4627aab8.
+Pour trancher : servir le site public contre l'API d'essai, ouvrir le lien « confiance » d'un devis avec toit 3D, à 390x844 et 1440x900 ; bouger mois puis heure, comparer les ombres et les chiffres avant et après.
