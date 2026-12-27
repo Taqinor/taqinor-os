@@ -30,9 +30,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from datetime import timedelta
 
-from django.db import IntegrityError, models, transaction
+from django.db import DatabaseError, IntegrityError, connection, models, transaction
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
@@ -191,7 +192,51 @@ class IdempotencyEnCours(APIException):
 
 # Une réservation « en cours » plus vieille que ce délai est abandonnée (le
 # processus qui la tenait est mort) : la clé est reprise, jamais bloquée à vie.
+# Le verrou ci-dessous le dit tout de suite ; ce délai reste le repli sans lui.
 RESERVATION_EXPIREE = timedelta(minutes=15)
+
+#: Les verrous tenus par CE processus : un verrou de session PostgreSQL est ré-entrant sur sa propre connexion.
+_VERROUS_TENUS = set()
+_GARDE_VERROUS = threading.Lock()
+
+
+def _prendre_verrou(company, endpoint, key):
+    """Lot 91, N3 (L90I-2) — le verrou de session PostgreSQL de la requête qui s'exécute. Un processus tué (délai de
+    gunicorn, mémoire, redémarrage : l'écran reçoit une 502) ne libère pas sa réservation, et le même
+    « Enregistrer » restait refusé un quart d'heure ; PostgreSQL, lui, rend le verrou dès que la connexion tombe.
+
+    Rend l'entier du verrou pris, ``False`` si la même requête tourne vraiment, ``None`` quand on ne peut pas le
+    savoir (autre base, ou pgbouncer en mode transaction) : seule l'expiration décide alors."""
+    if connection.vendor != 'postgresql' or connection.settings_dict.get('DISABLE_SERVER_SIDE_CURSORS'):
+        return None
+    empreinte = hashlib.sha256(json.dumps([company.pk, endpoint, key]).encode('utf-8')).digest()
+    cle = int.from_bytes(empreinte[:8], 'big', signed=True)
+    with _GARDE_VERROUS:
+        if cle in _VERROUS_TENUS:
+            return False
+        _VERROUS_TENUS.add(cle)
+    pris = False
+    try:
+        with connection.cursor() as curseur:
+            curseur.execute('SELECT pg_try_advisory_lock(%s)', [cle])
+            pris = curseur.fetchone()[0]
+    finally:
+        if not pris:
+            _VERROUS_TENUS.discard(cle)
+    return cle if pris else False
+
+
+def _rendre_verrou(cle):
+    """Rend le verrou de :func:`_prendre_verrou` (sans effet sur ``None`` / ``False``). Ne lève jamais."""
+    if cle is None or cle is False:
+        return
+    try:
+        with connection.cursor() as curseur:
+            curseur.execute('SELECT pg_advisory_unlock(%s)', [cle])
+    except DatabaseError:  # connexion perdue : PostgreSQL a déjà rendu le verrou
+        logger.warning("idempotence : verrou non rendu, la fin de la connexion le rendra", exc_info=True)
+    finally:
+        _VERROUS_TENUS.discard(cle)
 
 
 def _fingerprint(body) -> str:
@@ -260,26 +305,34 @@ class IdempotentCreateMixin:
         if isinstance(reservation, Response):
             return reservation
         try:
-            response = creer()
-        except BaseException:
-            _liberer(reservation)
-            raise
-        if response.status_code >= 400:
-            # Un refus n'est pas mémorisé : corriger puis renvoyer la même
-            # clé doit pouvoir créer (le rejeu ne vaut que pour un succès).
-            _liberer(reservation)
-            return response
-        try:
-            reservation.etat = IdempotencyRecord.Etat.TERMINE
-            reservation.response_status = response.status_code
-            reservation.response_body = response.data
-            with transaction.atomic():
-                reservation.save(update_fields=['etat', 'response_status', 'response_body'])
-        except Exception:  # noqa: BLE001 — l'idempotence est un CONFORT, ne (D-ENF22-BLE001)
-            # doit jamais faire échouer une création qui a déjà réussi.
-            logger.warning("avec idempotence : échec ignoré, comportement dégradé", exc_info=True)
-            _liberer(reservation)
+            return _executer_reserve(reservation, creer)
+        finally:
+            _rendre_verrou(reservation.verrou)
+
+
+def _executer_reserve(reservation, creer):
+    """``creer()`` sous sa réservation : la réponse y est mémorisée, un refus ou un échec la rend."""
+    try:
+        response = creer()
+    except BaseException:
+        _liberer(reservation)
+        raise
+    if response.status_code >= 400:
+        # Un refus n'est pas mémorisé : corriger puis renvoyer la même
+        # clé doit pouvoir créer (le rejeu ne vaut que pour un succès).
+        _liberer(reservation)
         return response
+    try:
+        reservation.etat = IdempotencyRecord.Etat.TERMINE
+        reservation.response_status = response.status_code
+        reservation.response_body = response.data
+        with transaction.atomic():
+            reservation.save(update_fields=['etat', 'response_status', 'response_body'])
+    except Exception:  # noqa: BLE001 — l'idempotence est un CONFORT, ne (D-ENF22-BLE001)
+        # doit jamais faire échouer une création qui a déjà réussi.
+        logger.warning("avec idempotence : échec ignoré, comportement dégradé", exc_info=True)
+        _liberer(reservation)
+    return response
 
 
 def _reserver(company, endpoint, key, fingerprint):
@@ -288,12 +341,29 @@ def _reserver(company, endpoint, key, fingerprint):
     ``(company, endpoint, key)``, donc deux arrivées concurrentes ne peuvent
     jamais toutes deux créer. Rend la ligne réservée, ou une ``Response`` à
     rejouer (requête déjà terminée) ; lève ``IdempotencyConflict`` (corps
-    différent) ou ``IdempotencyEnCours`` (même requête encore en vol)."""
+    différent) ou ``IdempotencyEnCours`` (même requête encore en vol).
+
+    La ligne rendue porte ``verrou`` : l'appelant le rend (:func:`_rendre_verrou`) quand il a fini."""
+    verrou = _prendre_verrou(company, endpoint, key)
+    reservation = None
+    try:
+        reservation = _reserver_sous_verrou(company, endpoint, key, fingerprint, verrou)
+        return reservation
+    finally:
+        if isinstance(reservation, IdempotencyRecord):
+            reservation.verrou = verrou
+        else:
+            _rendre_verrou(verrou)
+
+
+def _reserver_sous_verrou(company, endpoint, key, fingerprint, verrou):
     from django.utils import timezone
     from rest_framework.response import Response
 
     for _essai in range(3):
         try:
+            if verrou is False:  # la même requête tourne : on lit sa ligne, on n'en pose jamais une seconde
+                raise IntegrityError
             with transaction.atomic():
                 return IdempotencyRecord.objects.create(
                     company=company, endpoint=endpoint, key=key,
@@ -303,14 +373,17 @@ def _reserver(company, endpoint, key, fingerprint):
             existing = IdempotencyRecord.objects.filter(
                 company=company, endpoint=endpoint, key=key).first()
             if existing is None:
+                if verrou is False:
+                    break
                 continue  # réservation libérée entre-temps : on retente
             if existing.request_fingerprint != fingerprint:
                 raise IdempotencyConflict()
             if existing.etat == IdempotencyRecord.Etat.TERMINE:
                 return Response(
                     existing.response_body, status=existing.response_status)
-            if existing.created_at < timezone.now() - RESERVATION_EXPIREE:
-                # Réservation abandonnée (processus mort) : reprise.
+            if verrou is not False and (
+                    verrou is not None or existing.created_at < timezone.now() - RESERVATION_EXPIREE):
+                # Réservation abandonnée (processus mort : son verrou est libre) : reprise.
                 IdempotencyRecord.objects.filter(
                     pk=existing.pk, etat=IdempotencyRecord.Etat.EN_COURS,
                     created_at=existing.created_at).delete()
