@@ -54,7 +54,7 @@ function installerSondePointermove() {
   }, { capture: true, passive: true })
 }
 const mediane = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
-const nombreLu =(nb) => new RegExp(`${String(nb).replace(/\B(?=(\d{3})+(?!\d))/g, '[\\s\\u00a0\\u202f]?')} posés`)
+const nombreLu = (nb) => new RegExp(`(^|\\D)${String(nb).replace(/\B(?=(\d{3})+(?!\d))/g, '[\\s\\u00a0\\u202f]?')} panneaux reposés à l['’]identique`)
 
 test.describe.configure({ timeout: 600_000 })
 test.use({ viewport: { width: 1600, height: 1000 }, actionTimeout: 60_000 })
@@ -128,7 +128,9 @@ async function mesurerGlisse(page, id, nb = NB) {
   await expect(barre.getByRole('button', { name: /Enregistrer le calepinage/ }).or(barre.getByTestId('cal-etat-enregistrement')))
     .toBeEnabled({ timeout: 240_000 })
   await expect(page.locator('#rp9-status')).not.toHaveText(/^Chargement/)
-  await expect(page.locator('#rp9-need-note'), `${nb} modules posés avant la mesure`).toContainText(nombreLu(nb), T)
+  // Lot 90 (ACAL1347) — les panneaux du document se lisent sur la note de la disposition (« 500 panneaux reposés à l'identique »). La note
+  // du besoin parle de la cible et de la grille automatique (400) ; sans cible au calepinage, elle ne dit plus « 500 posés ».
+  await expect(page.locator('#rp9-layout-note'), `${nb} panneaux du document reposés avant la mesure`).toContainText(nombreLu(nb), T)
   console.log(`[ACAL440-diag] barre de résumé : « ${await page.getByTestId('cal-resume-panneaux').innerText()} »`)
   // « Déplacer les panneaux » : hors mode disposition, `beginLayoutDrag` refuse et le glissé déplacerait la CARTE.
   // Coque (22/11) : les contrôles du constructeur (`#rp9-layout-*`, `#rp9-need-*`, `#rp9-results`, rangées sous

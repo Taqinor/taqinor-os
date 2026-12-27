@@ -12,7 +12,7 @@ import { cotesDePavage } from '../../lib/roofPro2';
 import type { LngLat } from '../../lib/roof';
 import { phraseBesoinRefuse, texteSurDevis } from './affichageErp';
 import { STATUT_PAN_TROP_PETIT, statutSurfaceTropPetite } from './statutPanVide';
-import { autreSensDe, brancherPoseDuPanActif, causeDuPanVide, estTraceTropGrand, motifPenteNord, noteSansBesoin, phrasePanneauxTiennent, tiennentSurPan, contourPanENU, ecrireMotifsDansDocument, mesurerPanVide, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument } from './motifPanVide';
+import { autreSensDe, brancherPoseDuPanActif, causeDuPanVide, ceQuiEstPose, estTraceTropGrand, motifPenteNord, noteSansBesoin, phrasePanneauxTiennent, tiennentSurPan, contourPanENU, ecrireMotifsDansDocument, mesurerPanVide, noterMotifPanVide, retraitApplique, semerMotifsDepuisDocument } from './motifPanVide';
 
 const MODULE = cotesDePavage(undefined);
 const LAT = 33.57;
@@ -92,6 +92,12 @@ describe('ACAL1504 — note sans besoin : la cause mesurée dès que 0 module ti
   it('des modules tiennent, ou aucune cause mesurée → la consigne reste', () => {
     expect(noteSansBesoin(consigne, 12, motif(rect(6, 1.8), {}, 0.5))).toBe(consigne);
     expect(noteSansBesoin(consigne, 0, null)).toBe(consigne);
+  });
+
+  it('Lot 90 — une pose dessinée rouverte à l’identique (500) n’est pas « on pose ce qui tient (400) »', () => {
+    expect(ceQuiEstPose(400, 500)).toBe('la pose dessinée garde 500 panneaux (la grille automatique : 400)');
+    expect(ceQuiEstPose(400)).toBe('on pose ce qui tient (400)');
+    expect(ceQuiEstPose(400, 400)).toBe('on pose ce qui tient (400)');
   });
 });
 
