@@ -14,7 +14,9 @@ vraie horloge gelée.
 import datetime
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -23,10 +25,13 @@ from testkit.time import frozen
 
 from apps.crm import horaires, stages
 from apps.crm.cadence_selectors import retard_max_par_lead
-from apps.crm.controle_suivi import controle_suivi, seuil_retard
+from apps.crm.cockpit_equipe import _relances_en_retard
+from apps.crm.controle_suivi import (
+    compter_en_retard, controle_suivi, seuil_retard)
+from apps.crm.delegation import apercu_delegation
 from apps.crm.management.commands.notifier_relances_dues import (
     _ligne_dossier)
-from apps.crm.models import Lead, RelanceEtape
+from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.models import PeriodeAbsence
 from apps.crm.selectors import (
     STATUT_EN_RETARD, chaine_commerciale, ma_file_commercial_items,
@@ -249,3 +254,121 @@ class RetardMaxParLeadTests(TestCase):
         with self.assertNumQueries(0):
             self.assertEqual(
                 retard_max_par_lead([], self.company, LUNDI.date()), {})
+
+
+MERCREDI = datetime.datetime(2026, 10, 14, 10, 0, tzinfo=horaires.CASABLANCA)
+LUNDI_5 = datetime.date(2026, 10, 5)
+
+
+class ComptageCommunTests(TestCase):
+    """L5S-041/042 — congé du 12 au 14/10, férié le 13/10, lu le 14/10.
+
+    Deux dossiers de la même personne : échéance du 05/10 (en retard) et du
+    09/10 (aucun jour compté depuis : PAS en retard, alors qu'elle précède le
+    seuil société du 14/10)."""
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            nom='Retard Commun', slug='l5s041-retard')
+        CompanyProfile.objects.get_or_create(company=self.company)
+        role = Role.objects.create(
+            company=self.company, nom='Commercial',
+            permissions=COMMERCIAL_PERMISSIONS, est_systeme=True)
+        self.absente = User.objects.create_user(
+            username='l5s041-absente', password='x', company=self.company,
+            role=role)
+        self.chef = User.objects.create_user(
+            username='l5s041-chef', password='x', company=self.company,
+            role_legacy='responsable')
+        Holiday.objects.create(company=self.company, nom='Férié société',
+                               date=datetime.date(2026, 10, 13))
+        PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.absente,
+            date_debut=LUNDI.date(), date_fin=MERCREDI.date())
+        self.poses = 0
+        for jour in (LUNDI_5, VENDREDI):
+            self._dossier(jour)
+
+    def _dossier(self, jour):
+        """Un dossier « joint sans devis » avec sa touche « faire le devis »."""
+        self.poses += 1
+        lead = Lead.objects.create(
+            company=self.company, owner=self.absente, stage=stages.CONTACTED,
+            nom=f'Essai retard {self.poses:03d}', telephone='06 00 00 00 01')
+        LeadActivity.objects.bulk_create([LeadActivity(
+            company=self.company, lead=lead, user=self.absente,
+            kind=LeadActivity.Kind.APPEL, outcome='joint', body='appel')])
+        RelanceEtape.objects.create(
+            company=self.company, lead=lead, cadence='generique', ordre=1,
+            canal=RelanceEtape.Canal.APPEL, libelle='Faire le devis',
+            cle='devis', due_date=jour,
+            due_at=datetime.datetime.combine(
+                jour, datetime.time(9, 0), tzinfo=horaires.CASABLANCA))
+
+    def _etapes(self):
+        return RelanceEtape.objects.filter(company=self.company)
+
+    def _pastilles(self):
+        return sum(RelanceEtapeSerializer(e).data['overdue']
+                   for e in self._etapes().select_related('lead'))
+
+    def _file(self):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(self.absente)}'))
+        resp = api.get('/api/django/crm/relance-etapes/', {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return sum(ligne['overdue'] for ligne in resp.data['results'])
+
+    def _ecrans(self):
+        company, moi = self.company, self.absente
+        suivi, resume = relance_etapes_periode(
+            company, moi, date_debut=LUNDI_5, date_fin=MERCREDI.date(),
+            statut=STATUT_EN_RETARD)
+        chaine = chaine_commerciale(moi, company)
+        controle = controle_suivi(company, moi, maintenant=MERCREDI)
+        return {
+            'file': self._file(),
+            'suivi_resume': resume['en_retard'],
+            'suivi_liste': len(suivi),
+            'chaine_joints': sum(
+                x['en_retard']
+                for x in chaine['joints_sans_devis']['leads']),
+            'chaine_devis': sum(
+                x['en_retard']
+                for x in chaine['devis_a_preparer']['leads']),
+            'equipe': _relances_en_retard(company, [moi.pk]).get(moi.pk, 0),
+            'delegation': apercu_delegation(
+                self.chef, moi)['etapes_en_retard'],
+            'controle': controle['exceptions']['en_retard']['total'],
+        }
+
+    def test_compte_egale_les_pastilles_avec_un_conge(self):
+        with frozen(MERCREDI):
+            self.assertEqual(self._pastilles(), 1)
+            self.assertEqual(
+                compter_en_retard(self._etapes(), self.company), 1)
+
+    def test_compte_d_une_autre_societe_vide(self):
+        autre = Company.objects.create(
+            nom='Retard Commun Ailleurs', slug='l5s041-ailleurs')
+        with frozen(MERCREDI):
+            self.assertEqual(compter_en_retard(self._etapes(), autre), 0)
+
+    def test_meme_nombre_de_requetes_a_2_et_40_etapes(self):
+        comptes = []
+        with frozen(MERCREDI):
+            for total in (2, 40):
+                while self.poses < total:
+                    self._dossier(LUNDI_5 - datetime.timedelta(self.poses))
+                with CaptureQueriesContext(connection) as ctx:
+                    compter_en_retard(self._etapes(), self.company)
+                comptes.append(len(ctx.captured_queries))
+        self.assertEqual(comptes[0], comptes[1])
+
+    def test_tous_les_ecrans_rendent_le_nombre_de_pastilles(self):
+        with frozen(MERCREDI):
+            pastilles = self._pastilles()
+            ecrans = self._ecrans()
+        self.assertEqual(pastilles, 1)
+        self.assertEqual(ecrans, {nom: pastilles for nom in ecrans})
