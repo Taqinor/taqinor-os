@@ -68,7 +68,7 @@ export default function useRetourCouche(couches) {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
       }
       // La couche (ou une autre) peut rester ouverte : revoir au rendu suivant.
-      relancer((n) => n + 1)
+      queueMicrotask(() => relancer((n) => n + 1))
       return
     }
 
