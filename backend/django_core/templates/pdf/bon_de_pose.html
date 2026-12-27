@@ -15,11 +15,12 @@
     .meta-row { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
     .meta-item { background: #f8fafc; border-radius: 4px; padding: 8px 14px; min-width: 140px; }
     .meta-item strong { display: block; color: #555; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; }
-    table { width: 100%; border-collapse: collapse; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .c-article { width: 33%; } .c-quantite { width: 12%; } .c-unite { width: 13%; } .c-numeros { width: 23%; } .c-lieu { width: 19%; }
     thead tr { background: {{ couleur_principale }}; color: white; }
     thead th { padding: 8px 10px; text-align: left; font-size: 10px; text-transform: uppercase; }
     tbody tr { page-break-inside: avoid; }
-    tbody td { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; font-size: 11.5px; vertical-align: top; overflow-wrap: anywhere; }
+    tbody td { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; font-size: 11.5px; vertical-align: top; overflow-wrap: break-word; }
     .text-right { text-align: right; }
     .signature-block { margin-top: 40px; display: flex; justify-content: space-between; page-break-inside: avoid; }
     .signature-box { width: 47%; height: 110px; border: 1px solid #94a3b8; border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #555; }
@@ -50,11 +51,11 @@
   <table>
     <thead>
       <tr>
-        <th>Article</th>
-        <th class="text-right">Quantité</th>
-        <th>Unité</th>
-        <th>Numéros de série</th>
-        <th>Parti de</th>
+        <th class="c-article">Article</th>
+        <th class="c-quantite text-right">Quantité</th>
+        <th class="c-unite">Unité</th>
+        <th class="c-numeros">Numéros de série</th>
+        <th class="c-lieu">Parti de</th>
       </tr>
     </thead>
     <tbody>

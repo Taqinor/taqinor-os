@@ -300,14 +300,25 @@ class TestComptageADeux(TestCase):
         en_cours = comptages(self.company)[0]
         self.assertEqual((en_cours['comptes'], en_cours['ecarts']), (1, 1))
         self.assertEqual(comptage_initial(self.company)['comptes'], 1)
+        # Un seul avancement partout : la feuille, la tuile du lieu, le refus « déjà en cours ».
+        from apps.installations.services_comptage import comptages_par_lieu
+        servie = self.api.get(url).json()
+        self.assertEqual((servie['comptes'], servie['ecarts']), (1, 1))
+        lieu = make_emplacement(self.company, 'Dépôt compté')
+        SessionComptage.objects.filter(pk=self.session.pk).update(emplacement=lieu)
+        tuile = comptages_par_lieu(self.company)[lieu.pk]['en_cours']
+        self.assertEqual((tuile.comptes, tuile.ecarts), (1, 1))
+        SessionComptage.objects.filter(pk=self.session.pk).update(emplacement=None)
         r = self._appliquer(a)
         self.assertEqual(r.status_code, 400, r.content)  # « Appliquer » exige la raison
         self.assertEqual(self.api.post(f'{url}terminer/').status_code, 200)  # « Terminer » non
         self.assertEqual([(m.quantite_avant, m.quantite_apres) for m in self._ajustements()], [(10, 8)])
         self.assertIsNotNone(self.api.get(url).json()['lignes'][0]['applique_le'])
+        self.assertEqual([x['compte'] for x in self.api.get(url).json()['lignes']], [True, False, False])
         self._d_avant(c, 4)  # feuille déjà terminée : rien ne bouge
         self.assertEqual(self.api.post(f'{url}terminer/').status_code, 200)
         self.assertEqual(self._ajustements().count(), 1)
+        self.assertFalse(self.api.get(url).json()['lignes'][2]['compte'])  # close : rien à expliquer
 
     def test_une_quantite_non_comptee_ne_bouge_pas_le_stock(self):
         a, b, c = self.lignes

@@ -523,6 +523,8 @@ class ReceptionAbimesTests(_Gestes, TestCase):
             self.assertEqual(reponse.status_code, 400, reponse.content)
             self.assertEqual((reponse.data['produit'], reponse.data['numero']), (produit.pk, 'N3'))
             self.assertEqual(reponse.data['detail'], reponse.data['lignes'][0])
+            self.assertIn(produit.nom, reponse.data['detail'])
+            self.assertIn('N3', reponse.data['detail'])
             self.assertEqual(set(reponse.data) - {'error', 'lignes'}, set(forme))
 
         refuse(self._brouillon(bc, ligne, 2, numeros_serie=['N1', 'N2', 'N3']))

@@ -106,6 +106,8 @@ def refuser_trop_de_numeros(lignes):
         motif = None if compte is None else motif_series_en_trop(len(numeros), compte)
         if motif:
             commande = saisie.get('ligne_commande')
+            article = commande and (getattr(commande.produit, 'nom', None) or commande.designation)
+            motif = f'{article or "Ligne"} : {motif[0].lower()}{motif[1:]} Premier en trop : {numeros[compte]}.'
             raise NumeroRefuse('lignes', motif, commande and commande.produit_id, numeros[compte])
 
 

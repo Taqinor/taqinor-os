@@ -205,6 +205,7 @@ def terminer(session, user):
     session.statut = SessionComptage.Statut.TERMINE
     session.termine_le = timezone.now()
     session.save(update_fields=['statut', 'termine_le', 'date_modification'])
+    session.lignes.filter(ComptageLigne.q_comptee()).update(compte=True)  # close, la feuille se relit telle quelle
     _corriger_le_stock(session, list(session.lignes.select_for_update().filter(applique_le__isnull=True)), user)
 
 
@@ -219,7 +220,7 @@ def _exiger_pas_deja_en_cours(company, lieu, allee):
         'compte_par').order_by('compte_le').first()
     par = _auteur(feuille, premiere and premiere.compte_par)
     total = feuille.lignes.count()
-    comptes = feuille.lignes.filter(quantite_comptee__isnull=False).count()
+    comptes = feuille.lignes.filter(ComptageLigne.q_comptee()).count()
     conflit = ConflitEtat()
     conflit.detail = {
         'detail': (f'La feuille {feuille.reference} est déjà en cours ici : commencée par '
@@ -292,12 +293,12 @@ def equipe_de_la_societe(company, pk):
 
 def comptages_par_lieu(company):
     """``{emplacement_id: {'dernier': …, 'en_cours': …}}``, en deux requêtes."""
-    compte = Q(lignes__quantite_comptee__isnull=False)
+    compte = ComptageLigne.q_comptee('lignes__')
     sessions = SessionComptage.objects.filter(
         company=company, emplacement__isnull=False,
     ).select_related('created_by').exclude(statut=SessionComptage.Statut.PLANIFIE).annotate(
         total=Count('lignes'), comptes=Count('lignes', filter=compte),
-        ecarts=Count('lignes', filter=compte & ~Q(
+        ecarts=Count('lignes', filter=compte & Q(lignes__quantite_comptee__isnull=False) & ~Q(
             lignes__quantite_comptee=F('lignes__quantite_theorique'))),
     ).order_by(F('termine_le').desc(nulls_last=True), '-id')
     lieux = {}
