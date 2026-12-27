@@ -391,7 +391,7 @@ describe('L5F-137 — le champ refusé est mis de côté, les autres partent aus
     expect(corps()).toHaveLength(2)
   })
 
-  it('l’e-mail corrigé PENDANT l’envoi refusé repart avec les autres, sans attendre', async () => {
+  it('l’e-mail corrigé PENDANT l’envoi refusé : les autres champs repartent aussitôt, lui après l’attente habituelle', async () => {
     let rendre
     crmApi.updateLead.mockImplementationOnce(() => new Promise((_, ko) => { rendre = ko }))
     const h = ouvrir()
@@ -399,7 +399,75 @@ describe('L5F-137 — le champ refusé est mis de côté, les autres partent aus
     await attendre()
     taper(h, { email: 'essai@example.com' })
     await act(async () => { await refus(400, { email: ['E-mail faux.'] }).catch(rendre) })
-    expect(corps().slice(1)).toEqual([{ email: 'essai@example.com', note: 'a' }])
+    expect(corps().slice(1)).toEqual([{ note: 'a' }])
+    expect(h.result.current.dirty).toBe(true)
+    await attendre()
+    expect(corps().slice(2)).toEqual([{ email: 'essai@example.com' }])
+    expect(h.result.current.saveState).toBe('saved')
+  })
+
+  it('l’e-mail refusé puis retapé lettre par lettre : un seul envoi de plus, 1,5 s après la dernière', async () => {
+    crmApi.updateLead.mockImplementation((id, envoye) => new Promise((ok, ko) => {
+      setTimeout(() => (envoye.email && !envoye.email.endsWith('.com') ? refus(400, { email: ['E-mail faux.'] }) : accepter(id, envoye)).then(ok, ko), 300)
+    }))
+    const h = ouvrir()
+    taper(h, { email: 'essai' })
+    await attendre(1600)   // l'envoi est parti, son refus arrive pendant la frappe
+    let texte = 'essai'
+    for (const lettre of '@example.com') {
+      texte += lettre
+      taper(h, { email: texte })
+      await attendre(200)
+    }
+    expect(corps()).toEqual([{ email: 'essai' }])
+    await attendre(5000)
+    expect(corps().slice(1)).toEqual([{ email: 'essai@example.com' }])
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(h.result.current.saveState).toBe('saved')
+  })
+
+  it('un autre champ retapé pendant l’envoi refusé attend lui aussi ; un second refus sans champ ne le bloque pas', async () => {
+    let rendre
+    crmApi.updateLead.mockImplementationOnce(() => new Promise((_, ko) => { rendre = ko }))
+    crmApi.updateLead.mockImplementationOnce(() => refus(400, { detail: 'Refusé.' }))
+    const h = ouvrir()
+    taper(h, { email: FAUX, note: 'a', societe: 'Essai' })
+    await attendre()
+    taper(h, { note: 'ab' })
+    await act(async () => { await refus(400, { email: ['E-mail faux.'] }).catch(rendre) })
+    expect(corps().slice(1)).toEqual([{ societe: 'Essai' }])
+    await attendre()
+    expect(corps().slice(2)).toEqual([{ note: 'ab', societe: 'Essai' }])
+    expect(h.result.current.state.draft).toEqual({ email: FAUX })
+  })
+
+  it('sortie demandée pendant l’envoi refusé, e-mail corrigé entre-temps : pas « tout est enregistré »', async () => {
+    let rendre
+    crmApi.updateLead.mockImplementationOnce(() => new Promise((_, ko) => { rendre = ko }))
+    const h = ouvrir()
+    taper(h, { email: FAUX, note: 'a' })
+    let rendu
+    await act(async () => { h.result.current.flush().then((r) => { rendu = r }) })
+    taper(h, { email: 'essai@example.com' })
+    await act(async () => { await refus(400, { email: ['E-mail faux.'] }).catch(rendre) })
+    expect(corps().slice(1)).toEqual([{ note: 'a' }])
+    expect(rendu).toBe(false)
+  })
+
+  it('champ personnalisé refusé (l’erreur porte son code) : les autres champs sont enregistrés, corriger le champ le renvoie', async () => {
+    crmApi.updateLead.mockImplementation((id, envoye) => (
+      envoye.custom_data?.profondeur_essai === 'abc' ? refus(400, { profondeur_essai: ['Nombre attendu.'] }) : accepter(id, envoye)))
+    const h = ouvrir()
+    taper(h, { custom_data: { profondeur_essai: 'abc' }, facture_hiver: '900', note: 'a' })
+    await attendre(20000)
+    expect(corps().slice(1)).toEqual([{ facture_hiver: '900', note: 'a' }])
+    expect(h.result.current.state.draft).toEqual({ custom_data: { profondeur_essai: 'abc' } })
+    expect(h.result.current.saveState).toBe('error')
+    expect(h.result.current.state.saveError).toContain('Nombre attendu.')
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    taper(h, { custom_data: { profondeur_essai: 12 } })
+    await attendre()
+    expect(corps().slice(2)).toEqual([{ custom_data: { profondeur_essai: 12 } }])
     expect(h.result.current.saveState).toBe('saved')
   })
 
@@ -449,6 +517,53 @@ describe('L5F-137 — le champ refusé est mis de côté, les autres partent aus
     taper(h, { motif_perte: 'Prix' })
     await attendre()
     expect(corps().slice(2)).toEqual([{ perdu: true, motif_perte: 'Prix' }])
+  })
+
+  // Fiche fermée pendant l'envoi, puis rouverte : la suite de l'ancien envoi ne porte que ce que l'utilisateur veut encore.
+  describe('fiche fermée puis rouverte pendant l’envoi refusé', () => {
+    const lent = (ms) => crmApi.updateLead.mockImplementationOnce((id, envoye) => new Promise((ok, ko) => {
+      setTimeout(() => serveur(id, envoye).then(ok, ko), ms)
+    }))
+    const rouvrir = async () => {
+      const ancienne = ouvrir()
+      taper(ancienne, { email: FAUX, note: 'lundi' })
+      await attendre(100)
+      ancienne.unmount()
+      await attendre(300)
+      return renderHook(() => useLeadDraft(base, { mode: 'edit', currentUserId: 42 }))
+    }
+
+    it.each([500, 1500, 2500, 4000])('refus rendu en %i ms : « mardi », tapé après la réouverture, reste enregistré', async (ms) => {
+      lent(ms)
+      const h = await rouvrir()
+      taper(h, { email: 'essai@example.com', note: 'mardi' })
+      await attendre(20000)
+      expect(base).toMatchObject({ email: 'essai@example.com', note: 'mardi' })
+      expect(corps().slice(1)).toEqual([{ email: 'essai@example.com', note: 'mardi' }])
+      expect(h.result.current.saveState).toBe('saved')
+      expect(miroir()).toBeUndefined()
+    })
+
+    it('rien touché après la réouverture : la suite part quand même', async () => {
+      lent(1500)
+      await rouvrir()
+      await attendre(20000)
+      expect(corps().slice(1)).toEqual([{ note: 'lundi' }])
+      expect(miroir()).toEqual({ email: FAUX })
+    })
+
+    it('un seul des champs retapé : l’autre part encore', async () => {
+      lent(1500)
+      const ancienne = ouvrir()
+      taper(ancienne, { email: FAUX, note: 'lundi', societe: 'Essai' })
+      await attendre(100)
+      ancienne.unmount()
+      const h = ouvrir()
+      taper(h, { note: 'mardi' })
+      await attendre(20000)
+      expect(corps()[1]).toEqual({ societe: 'Essai' })
+      expect(base).toMatchObject({ note: 'mardi', societe: 'Essai' })
+    })
   })
 })
 

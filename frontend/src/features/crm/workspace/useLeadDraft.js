@@ -7,7 +7,7 @@ import {
   reducer, initState, getField, isDirty, dirtyKeys, isSuggested, signatureCharge,
   toPayload, chargeCreation,
   CLES_DETAIL_CALCULEES,
-  champsMisEnCause, clesRetenues, erreursRetenues, chargeDejaRefusee, delaiAvantEnvoi,
+  champsMisEnCause, clesRetenues, erreursRetenues, chargeDejaRefusee, groupeInchange, CLES_SANS_CHAMP, delaiAvantEnvoi,
 } from './draftCore'
 import { refusEtape } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
@@ -73,6 +73,10 @@ function suiviDe(suivis, id) {
   return suivis.get(id)
 }
 
+// Par lead, la dernière fenêtre (le `suivisRef.current` de son hook) à l'avoir ouvert. Un envoi encore en file quand la fiche
+// est rouverte ailleurs garde les valeurs d'AVANT : il ne porte alors que ce que le brouillon en session demande toujours.
+const dernieresOuvertures = new Map()
+
 // LW24 — voisin déjà pré-chargé en idle (cf. leadPrefetch.js) : premier rendu
 // INSTANTANÉ avec la donnée COMPLÈTE en cache, superposée à la ligne partielle
 // reçue (le cache gagne sur les clés qu'il connaît). Le GET frais repart
@@ -94,10 +98,9 @@ function withPrefetched(lead, mode) {
 // aucun champ exploitable (detail/non_field_errors seuls, ou pas un 400) —
 // l'appelant retombe alors sur le message générique historique.
 // L5F-138 — `error` est l'enveloppe technique ajoutée par `core/exceptions.py` à côté des champs : jamais comptée.
-const PAS_UN_CHAMP = ['detail', 'non_field_errors', 'error']
 function messageChampErreur(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
-  const entries = Object.entries(data).filter(([k]) => !PAS_UN_CHAMP.includes(k))
+  const entries = Object.entries(data).filter(([k]) => !CLES_SANS_CHAMP.includes(k))
   if (!entries.length) return null
   const [firstKey, firstVal] = entries[0]
   const msg = Array.isArray(firstVal) ? firstVal.find((v) => typeof v === 'string') : firstVal
@@ -116,7 +119,6 @@ function direNomRequis(data, envoi) {
 }
 
 // L5F-137 — le refus d'un envoi, champ par champ : la valeur du serveur, et la phrase à montrer si ce champ reste seul fautif.
-const RESTE = 'reste'
 function erreursParChamp(data, envoyes) {
   return Object.fromEntries(Object.keys(data).filter((k) => champsMisEnCause({ [k]: data[k] }, envoyes).length)
     .map((k) => [k, { brut: data[k], texte: messageChampErreur({ [k]: data[k] }) }]))
@@ -252,12 +254,18 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // envoyé (valeur remise à celle du serveur) — sinon « … plage de 0 h » survivait à l'enregistrement réussi.
   const refusesRef = useRef([])
   // UN envoi. Au départ : le corps est ce que l'utilisateur veut MAINTENANT pour ce lead. Rend `true` si tout est enregistré,
-  // `RESTE` si le refus a mis des champs de côté et que d'autres peuvent partir.
-  const envoyerUneFois = useCallback(async (id) => {
+  // ou, après un refus qui désigne des champs, la liste des autres champs de CET envoi à faire repartir (`suite`).
+  const envoyerUneFois = useCallback(async (id, suite = null) => {
     const affichee = () => stateRef.current.leadId === id
     const etat = etatDe(id)
     let keys = etat ? dirtyKeys(etat) : []
-    if (!keys.length) return true
+    if (suite) keys = keys.filter((k) => suite.includes(k))
+    if (!keys.length) return !suite
+    if (dernieresOuvertures.get(id) !== suivisRef.current) {
+      const voulu = readMirror(id)?.draft
+      keys = keys.filter((k) => groupeInchange(k, etat.draft, voulu))
+      if (!keys.length) return false   // enregistré, retapé ou abandonné depuis la réouverture
+    }
     // Règle métier (critique Fable #6) : « perdu » sans motif ne part JAMAIS —
     // l'ancien formulaire bloquait la soumission ; en autosauvegarde on retient
     // la clé et on marque le champ motif jusqu'à ce qu'il soit rempli.
@@ -276,7 +284,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     const libres = keys.filter((k) => !retenues.includes(k))
     if (libres.length) keys = libres
     else if (motifManquant) return false
-    const signature = signatureCharge(etat)   // ALEA18 — charge telle que tentée
+    // ALEA18 — charge telle que tentée. Une suite partie sans une saisie plus récente ne dit rien de celle-ci : pas de signature.
+    const signature = suite && dirtyKeys(etat).some((k) => !keys.includes(k) && !retenues.includes(k)) ? null : signatureCharge(etat)
     const subset = {}
     for (const k of keys) subset[k] = etat.draft[k]
     agir(id, { type: 'FLUSH_START', keys })
@@ -305,7 +314,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         }
         onSavedRef.current?.(res)
       }
-      return !clesRetenues(etatDe(id) ?? {}).length
+      const reste = etatDe(id) ?? {}
+      return !(suite ? isDirty(reste) : clesRetenues(reste).length)
     } catch (err) {
       // RÈGLE FONDATEUR 08/09/2026 — le message NOMME le champ fautif quand la
       // réponse 400 en porte un exploitable (messageChampErreur ci-dessus) ;
@@ -335,9 +345,11 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         ecartes: enCause.length ? { cles: enCause, erreurs: erreursParChamp(reponse, keys) } : null,
       })
       const apres = etatDe(id) ?? {}
-      const suite = enCause.length && !chargeDejaRefusee({ ...apres, refused: null }) ? RESTE : false
+      // Repartent aussitôt les seuls champs non mis en cause et intacts depuis le départ : une frappe suit l'attente habituelle.
+      const aSuivre = enCause.length > 0
+        && keys.filter((k) => !enCause.includes(k) && groupeInchange(k, etat.draft, apres.draft))
       // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
-      if (!affichee()) return suite
+      if (!affichee()) return aSuivre
       if (aDire) toast.error(message)
       if (refuse) refusesRef.current = [...new Set([...(enCause.length ? enCause : keys), ...clesRetenues(apres)])]
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
@@ -346,16 +358,16 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         onFieldErrorsRef.current?.(retenues.length && enCause.length
           ? { ...alertesRetenues(apres), ...reponse } : reponse)
       }
-      return suite
+      return aSuivre
     }
   }, [agir, etatDe, patcher, relire])
   // L5F-137 — après un refus, les champs non mis en cause repartent AUSSITÔT, dans le même tour de file (la fiche peut être
-  // quittée entre-temps). Chaque refus met au moins un champ de côté : la suite s'arrête.
+  // quittée entre-temps). Chaque refus retire au moins un champ de la liste : la suite s'arrête.
   const envoyerChamps = useCallback(async (id) => {
     const etat = etatDe(id)
     if (stateRef.current.leadId !== id && etat && chargeDejaRefusee(etat)) return false  // refusée depuis que la fiche est quittée : le miroir la garde
-    let issue
-    do { issue = await envoyerUneFois(id) } while (issue === RESTE)
+    let issue = await envoyerUneFois(id)
+    while (Array.isArray(issue)) issue = issue.length > 0 && await envoyerUneFois(id, issue)
     return issue
   }, [envoyerUneFois, etatDe])
   // Jamais plus d'UNE écriture de champs en file par lead : une demande de plus rejoint celle qui attend, puisqu'elle
@@ -554,6 +566,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   useEffect(() => {
     const id = leadRef.current && leadRef.current.id != null ? leadRef.current.id : null
     const quittee = stateRef.current
+    if (mode === 'edit' && id != null) dernieresOuvertures.set(id, suivisRef.current)
     if (quittee.leadId === id && quittee.mode === mode) return
     visiteRef.current += 1
     // MAJEUR2 — une écriture de la fiche quittée est encore attendue : son état est gardé, elle y lira ses valeurs.
