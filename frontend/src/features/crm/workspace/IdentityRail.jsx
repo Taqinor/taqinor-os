@@ -461,6 +461,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // ouverte (le script s'affiche seul et l'issue se note via « Journaliser »).
   const [touchesAppel, setTouchesAppel] = useState(null)
   const [friseAppelToken, setFriseAppelToken] = useState(0)
+  // A6-01 — une issue vient d'être notée dans CETTE fenêtre : sans autre touche,
+  // elle le dit, au lieu du texte « Aucune étape » qui se lisait comme un échec.
+  const [appelNote, setAppelNote] = useState(false)
   const call = () => {
     if (!callPhone) return
     if (leadId) { setTouchesAppel(null); setPanneauAppel(true) } else composer()
@@ -1019,7 +1022,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         rafraîchit la fiche par le moteur (`onAction('refresh')`) : le
         brouillon relit la valeur et le score recalculés par le serveur. */}
     {panneauAppel && leadId && (
-      <Dialog open onOpenChange={(o) => { if (!o) setPanneauAppel(false) }}>
+      <Dialog open onOpenChange={(o) => { if (!o) { setPanneauAppel(false); setAppelNote(false) } }}>
         <DialogContent className="lw-appel-dialog" aria-describedby={undefined}>
           <DialogTitle>Appel — {nom}</DialogTitle>
           {/* La ligne de la prochaine touche, panneau d'appel ouvert : mêmes
@@ -1033,7 +1036,10 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
               seulementActionnable
               appelOuvert
               onEtapes={setTouchesAppel}
-              onChanged={() => { setFriseAppelToken((k) => k + 1); onAction('refresh') }}
+              onChanged={(geste) => {
+                if (geste === 'fait') setAppelNote(true)
+                setFriseAppelToken((k) => k + 1); onAction('refresh')
+              }}
             />
           </div>
           {/* AERR102 — lecture des étapes en échec : jamais « relancez la cadence ». */}
@@ -1048,7 +1054,18 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
               </Button>
             </div>
           )}
-          {Array.isArray(touchesAppel) && touchesAppel.length === 0 && (
+          {Array.isArray(touchesAppel) && touchesAppel.length === 0 && appelNote && (
+            <div className="flex flex-wrap items-center gap-2" role="status" data-testid="lw-appel-note">
+              <p className="text-sm">Appel noté.</p>
+              <Button
+                type="button" size="sm" variant="outline"
+                onClick={() => { setPanneauAppel(false); setAppelNote(false) }}
+              >
+                Fermer et continuer
+              </Button>
+            </div>
+          )}
+          {Array.isArray(touchesAppel) && touchesAppel.length === 0 && !appelNote && (
             <>
               <p className="text-xs text-muted-foreground" data-testid="lw-appel-sans-touche">
                 Aucune étape de suivi ouverte sur ce lead : le script reste lisible ci-dessous ;

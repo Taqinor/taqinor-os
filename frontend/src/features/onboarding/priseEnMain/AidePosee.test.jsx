@@ -259,7 +259,36 @@ describe('AidePosee', () => {
   })
 })
 
+describe('A6-02 — le geste suivant proposé suit l’ordre des paliers', () => {
+  const de = (cle, etat = 'a_faire') => ({ ...gestes.find((g) => g.cle === cle), etat })
+  const moiLu = {
+    ...moi.exemple, geste_suivant: 'planifier_visite',
+    paliers: [{ cle: 'cette_semaine', titre: 'Cette semaine', gestes: [de('envoyer_devis', 'fait'), de('planifier_visite')] },
+      { cle: 'ensuite', titre: 'Ensuite', gestes: [de('noter_decision')] }],
+  }
+
+  it.each([['au poste', false], ['au téléphone', true]])('%s, sur la liste des devis, la suite passe avant « Ensuite »', (_, tel) => {
+    telephone = tel
+    render(<MemoryRouter><PanneauAide donnees={moiLu} ecran="/ventes/devis" onFermer={() => {}} /></MemoryRouter>)
+    const titre = screen.getByRole('heading', { name: 'Le geste suivant' })
+    expect(titre.nextElementSibling).toHaveTextContent(de('planifier_visite').titre)
+    expect(titre.nextElementSibling.querySelector('a')).toHaveAttribute('href', de('planifier_visite').chemin.replace(/\/:[^/]+/g, ''))
+    expect(screen.queryByRole('link', { name: 'Le faire maintenant' })).toBeNull()
+    expect(document.querySelector('[aria-current="step"]')?.textContent ?? '').not.toContain(de('noter_decision').titre)
+  })
+})
+
 describe('A4-14 — « Tous mes gestes » sans palier vide', () => {
+  it('A6-04 : les gestes de la semaine faits, la page dit qui doit confirmer', async () => {
+    const paliers = moi.exemple.paliers.map((p) => (p.cle === 'ensuite' ? p
+      : { ...p, gestes: p.gestes.map((g) => ({ ...g, etat: 'fait' })) }))
+    const lire = () => Promise.resolve({ ...moi.exemple, paliers, accorde: true })
+    render(<MemoryRouter><PageGestes lire={lire} /></MemoryRouter>)
+    expect(await screen.findByText(
+      `Vos gestes sont faits. ${moi.exemple.referent.nom.split(' ')[0]} doit maintenant confirmer que vous êtes prêt.`,
+    )).toBeInTheDocument()
+  })
+
   it('une section sans geste n’est pas affichée', async () => {
     const paliers = moi.exemple.paliers.map((p) => (p.cle === 'ensuite' ? { ...p, gestes: [] } : p))
     const lire = () => Promise.resolve({ ...moi.exemple, paliers, accorde: true })

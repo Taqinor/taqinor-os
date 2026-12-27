@@ -497,7 +497,7 @@ export default function DevisRow({ d, ctx }) {
             size="sm"
             variant="outline"
             onClick={() => openPdfModal(d)}
-            data-aide="geste-voir-pdf-devis"
+            data-aide={ctx.repere?.('geste-voir-pdf-devis', estDevisExemple(d))}
             loading={isGenerating}
             title="Générer le PDF (choix du format)"
           >
@@ -523,7 +523,7 @@ export default function DevisRow({ d, ctx }) {
               variant="outline"
               loading={statutActionId === d.id}
               onClick={() => handleEnvoyer(d)}
-              data-aide="geste-envoyer-devis"
+              data-aide={ctx.repere?.('geste-envoyer-devis', estDevisExemple(d))}
               title="Envoyer par WhatsApp (message + lien de proposition) — le devis passe « Envoyé » quand vous ouvrez WhatsApp"
             >
               <Send /> Envoyer
@@ -557,7 +557,7 @@ export default function DevisRow({ d, ctx }) {
               size="sm"
               title="Marquer accepté (date + nom + option) — déclenche la création du chantier"
               onClick={() => openAcceptModal(d)}
-              data-aide="geste-noter-decision"
+              data-aide={ctx.repere?.('geste-noter-decision', false)}
             >
               <Check /> Accepter
             </Button>

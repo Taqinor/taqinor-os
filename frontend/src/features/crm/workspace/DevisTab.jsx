@@ -446,7 +446,8 @@ export default function DevisTab({
                 className={`lw-context-devis-lectures${(Number(d.lecture?.nombre_vues ?? 0) > 0) ? ' is-lu' : ''}`}
               >
                 <Eye size={13} aria-hidden="true" />
-                <span>{lectureClientLabel(d.lecture, d.corrige_le, d.statut)}</span>
+                <span>{estDevisExemple(d) && d.statut === 'envoye' ? 'Envoyé à titre d’exemple — rien n’est parti'
+                  : lectureClientLabel(d.lecture, d.corrige_le, d.statut)}</span>
               </div>
               {/* L-NIV-UI — badge d'état du lien, TOUJOURS visible sur la carte
                   (le dialogue d'envoi ci-dessous n'a pas à être ouvert pour
@@ -469,7 +470,7 @@ export default function DevisTab({
                   ShareLink public, ce n'est pas un envoi. */}
               <div className="lw-context-devis-links">
                 {/* Exemple : l'envoi à blanc se fait depuis la liste des devis. */}
-                {estDevisExemple(d) && (
+                {estDevisExemple(d) && d.statut !== 'envoye' && (
                   <Button asChild size="sm">
                     <Link to={`/ventes/devis?devis=${d.id}&envoyer=1`} data-aide="geste-envoyer-devis">
                       <Send size={14} aria-hidden="true" /> Envoyer au client

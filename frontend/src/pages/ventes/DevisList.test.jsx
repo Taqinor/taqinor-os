@@ -104,7 +104,7 @@ function makeStore({
   return configureStore({
     reducer: {
       ventes: (state = { devis, loading, error }) => state,
-      auth: (state = { role, role_nom, permissions }) => state,
+      auth: (state = { role, role_nom, permissions, modulesDesactives: ['prise_en_main'] }) => state,
     },
   })
 }
@@ -1337,7 +1337,7 @@ describe('DevisList — calendrier hégirien (NTI18N12)', () => {
       reducer: {
         ventes: (state = { devis: DEVIS_HEGIRIEN, loading: false, error: null }) => state,
         auth: (state = {
-          role: 'admin', role_nom: 'Directeur', permissions: [],
+          role: 'admin', role_nom: 'Directeur', permissions: [], modulesDesactives: ['prise_en_main'],
           user: { calendrier_hegirien: calendrierHegirien },
         }) => state,
       },
@@ -1912,7 +1912,7 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
           loading: false, error: null, devisCount: null, devisSynthese: null,
           devisSyntheseEchec: false, ...ventes,
         }) => s,
-        auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [] }) => s,
+        auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [], modulesDesactives: ['prise_en_main'] }) => s,
       },
     })
     return renderListAvecStore(store)

@@ -344,3 +344,16 @@ describe('A4-09 PlanifierVisiteModal — fiche d’exemple', () => {
       .toHaveBeenCalledWith('Fiche d’exemple : rien n’est réellement planifié.'))
   })
 })
+
+describe('Prise en main — le repère du geste ne vit que sur la fiche d’exemple', () => {
+  it('sur un vrai lead, « Planifier la visite » ne porte aucun repère', async () => {
+    monter()
+    expect(await screen.findByRole('button', { name: 'Planifier la visite' })).not.toHaveAttribute('data-aide')
+  })
+
+  it('sur la fiche d’exemple, le bouton le porte', async () => {
+    monter({ exemple: true })
+    expect(await screen.findByRole('button', { name: 'Essayer : rien n’est planifié' }))
+      .toHaveAttribute('data-aide', 'geste-planifier-visite')
+  })
+})

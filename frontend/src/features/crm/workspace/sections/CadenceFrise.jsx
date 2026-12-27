@@ -212,7 +212,7 @@ export default function CadenceFrise({
   // appelé qu'après un succès) : la ligne garde son panneau ouvert.
   const traiter = (id, action, payload) => traiterGesteTouche({
     action, id, payload, setBusyId,
-    surSucces: () => onChanged?.(),
+    surSucces: () => onChanged?.(action),
   })
 
   // RLC1 — le retour arrière d'une touche traitée par erreur. Le serveur

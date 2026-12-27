@@ -33,6 +33,7 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import { useHasPermission, useCanValiderVente, useIsAdminOrResponsable, useEstDirecteur } from '../../hooks/useHasPermission'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
+import useRepere from '../../features/onboarding/priseEnMain/useRepere'
 // VX248 — raccourci d'ACTION sur le devis focalisé (le deep-link ?devis=,
 // même « record focalisé » que la surbrillance de ligne existante).
 import { useFocusedRecordShortcuts } from '../../providers/focusedRecordShortcuts'
@@ -126,6 +127,7 @@ export default function DevisList({ ficheId = null } = {}) {
   const fiche = ficheId != null
   // VX82 — titre d'onglet dédié (chrome navigateur vivant).
   useDocumentTitle('Devis')
+  const repere = useRepere()
   const dispatch = useDispatch()
   const navigate = useNavigate()
   // APX17 — confirmations maison (VX19/L152) : plus une seule popup du système.
@@ -986,7 +988,7 @@ export default function DevisList({ ficheId = null } = {}) {
     ...pdf, ...envoi,
     // T4-X4-005 — le dialogue PDF lit les lignes : relecture d'une ligne légère.
     openPdfModal: ouvrirPdf,
-    selectedIds, toggleSelected, effStatutOf, navigate, dispatch,
+    repere, selectedIds, toggleSelected, effStatutOf, navigate, dispatch,
     versionsOpenId, setVersionsOpenId, roofOpenId, setRoofOpenId,
     // WIR225 - comparaison des variantes servie par le serveur.
     variantesEtat, basculerVersions,

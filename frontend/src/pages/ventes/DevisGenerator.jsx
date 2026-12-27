@@ -9,7 +9,7 @@ import {
   ArrowLeft, Target, ClipboardList,
   // QJR100 — `ShoppingCart` et `Trash2` sont partis avec la table de lignes
   // (`generator/LigneTable.jsx`), qui les importe désormais elle-même.
-  FileText, Sun,
+  FileText,
   // SPL55 — `Zap` et `RefreshCw` (Auto-remplir / Recalculer) sont partis avec
   // la carte « Paramètres Techniques » (`generator/CarteParametresTechniques.jsx`).
 } from 'lucide-react'
@@ -205,6 +205,7 @@ import {
 } from '../../features/ventes/quote/ecranDefauts.js'
 import { useLibelleFil } from '../../components/layout/libelleFil'
 import DialogueRenommage from './generator/DialogueRenommage'
+import BoutonCreerDevis from './generator/BoutonCreerDevis'
 
 // QX43 — 4 marchés réels : industriel et commercial sont désormais distincts.
 const MODE_OPTIONS = [
@@ -2235,10 +2236,7 @@ export default function DevisGenerator({
                            agricole={modeInstallation === 'agricole'} optionArgent={optionArgent} />
             </div>
             <div className="flex flex-col gap-2 pt-1">
-              <Button type="submit" form="gen-form" loading={saving} data-aide="geste-creer-devis">
-                {saving ? 'Enregistrement...'
-                  : (editDevis ? <><Sun /> Enregistrer</> : <><Sun /> Créer le devis</>)}
-              </Button>
+              <BoutonCreerDevis saving={saving} editDevis={editDevis} exemple={selectedLead?.exemple} />
               <Button type="button" variant="ghost" onClick={annuler}>Annuler</Button>
             </div>
           </CardContent>
