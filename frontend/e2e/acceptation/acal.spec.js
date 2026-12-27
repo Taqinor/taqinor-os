@@ -410,7 +410,11 @@ etape('P2.5+P6.4+P7.6', ['ACAL280'], async ({ page, suivi }) => {
   const corps = await r.json()
   const motif = corps.roof_layout?.[0]
   expect(motif, 'motif serveur').toMatch(/accepté : révisez-le/)
-  await expect(page.getByTestId('cal-horizon').getByRole('status')).toContainText(motif)
+  // Lot 90 — le compte d'essai est Directeur : le refus est dit dans « Passer outre en tant que directeur ? » ; « Annuler » n'écrit rien.
+  const passeOutre = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasText: 'Passer outre en tant que directeur ?' })
+  await expect(passeOutre).toContainText(motif)
+  await passeOutre.getByRole('button', { name: 'Annuler' }).click()
+  await expect(passeOutre).toHaveCount(0)
   await expect(page.getByText(/n’a pas pu être enregistré|n'a pas pu être enregistré/)).toHaveCount(0)
   // Rien n'est écrit sur refus : rouvrir → document inchangé.
   await page.reload()
@@ -501,8 +505,14 @@ etape('P4.6', ['ACAL284'], async ({ page }) => {
   if (!alerte) throw new Error(`aucune alerte non bloquante servie : ${JSON.stringify(res.electrique?.verdicts)}`)
   expect(res.derogations, 'aucune dérogation avant le geste').toEqual([])
 
+  // Lot 90 — `verdict-electrique` est l'ouverture de l'étape : le détail du verdict reste replié sous « Réglages avancés ».
+  const ouvrirLeVerdict = async () => {
+    await ongletOuvert(page)
+    await page.getByTestId('cal-electrique-avances').getByRole('button', { name: 'Réglages avancés' }).click({ timeout: 30_000 })
+    await page.getByTestId('cal-electrique-section-verdict-electrique').getByRole('button').first().click()
+  }
   await page.goto(`/calepinage/${cal.id}?onglet=verdict-electrique`)
-  await ongletOuvert(page)
+  await ouvrirLeVerdict()
   const ligne = page.getByTestId(`acal284-alerte-${alerte.code}`)
   await expect(ligne).toBeVisible({ timeout: 30_000 })
   await page.getByTestId(`acal284-passer-outre-${alerte.code}`).click()
@@ -526,7 +536,7 @@ etape('P4.6', ['ACAL284'], async ({ page }) => {
   await expect(phrase).toContainText(motif)
   // Persistance : recharger relit le même fil ; un double clic n'en écrit qu'UNE.
   await page.reload()
-  await ongletOuvert(page)
+  await ouvrirLeVerdict()
   await expect(page.getByTestId(`acal284-derogation-${alerte.code}`)).toContainText(motif, { timeout: 30_000 })
   const relu = await lireJson(await page.request.get(`${CAL}/calepinages/${cal.id}/resultat/`, T), 'résultat relu')
   expect(relu.derogations.filter((d) => d.code === alerte.code), 'une seule dérogation écrite').toHaveLength(1)
