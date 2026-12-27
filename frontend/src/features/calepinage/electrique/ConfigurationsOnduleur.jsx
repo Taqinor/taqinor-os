@@ -5,6 +5,7 @@ import { Badge, Button, Spinner } from '../../../ui'
 import { AlerteEcriture, AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
+import { accord } from '@roofpro/accord'
 
 /* ============================================================================
    ACAL617 — « COMPARER AVEC D'AUTRES ONDULEURS » sous le champ Onduleur.
@@ -85,7 +86,7 @@ export default function ConfigurationsOnduleur({
                 {retenue && <Badge tone="primary" data-testid="acal617-retenu">Retenu</Badge>}
               </div>
               <p className="mt-1 text-sm text-foreground">
-                {nombre(c.nombre_onduleurs, 0)} onduleur(s) de {nombre(c.puissance_ac_totale_kw, 1)} kW
+                {nombre(c.nombre_onduleurs, 0)} {accord(c.nombre_onduleurs, 'onduleur')} de {nombre(c.puissance_ac_totale_kw, 1)} kW
                 {' · '}Rapport DC/AC {nombre(c.ratio_dc_ac, 2)}
                 {' · '}Entrées utilisées {nombre(c.mppt_utilises, 0)} sur {nombre(c.mppt_disponibles, 0)}
               </p>

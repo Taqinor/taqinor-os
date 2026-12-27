@@ -279,7 +279,7 @@ function lireOmbre() {
   const perte = Number(zone?.dataset?.ombrePerte) >= (simulation ? Number.MIN_VALUE : 1) ? Number(zone.dataset.ombrePerte) : null
   const bouton = $('rp9-solar-access-apply')
   const texte = texteDe('rp9-solar-access')
-  const retirer = bouton ? /retirer les (\d+) module/.exec(texte) : null
+  const retirer = bouton ? /retirer (?:les )?(\d+) module/.exec(texte) : null
   // Rejeu 18 — le seuil de la proposition (% , `data-ombre-seuil`) PUBLIÉ par le script : l'alerte dit « passent sous le seuil de X % ».
   const seuilBrut = zone?.dataset?.ombreSeuil
   const seuil = seuilBrut != null && seuilBrut !== '' && Number(seuilBrut) > 0 && Number(seuilBrut) <= 100 ? Number(seuilBrut) : null

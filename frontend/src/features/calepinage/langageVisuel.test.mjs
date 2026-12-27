@@ -33,6 +33,25 @@ test("les 5 fichiers de l'enveloppe n'ont plus aucune classe de L", () => {
 test('ACAL479 : aucune classe héritée du site public, nulle part, sans exception', () => {
   for (const f of cibles) assert.equal(compte(f), 0, `${f} : ${(readFileSync(join(SRC, f), 'utf8').match(L) || []).join(', ')} (classe(s) du site public)`)
 })
+// Lot 90 (B9) — plus aucun « module(s) » ni « panneau(x) » écrit à l'écran, dans l'ERP comme dans l'outil de toit : les accords
+// passent par `roofPro11/accord.ts`. Commentaires ôtés ; `mot(s)` collé à un mot ACCENTUÉ ou précédé d'un nombre, d'un guillemet ou
+// d'une espace dans un TEXTE. Mutant : réécrire « ${n} module(s) » dans un écran.
+test('lot 90 : aucune forme « (s) » dans les textes du calepinage (écrans et outil de toit)', () => {
+  const OUTIL = join(SRC, '../../apps/web/src/scripts/roofPro11')
+  const outil = readdirSync(OUTIL).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).map((f) => join(OUTIL, f))
+  const FORME = /(?:[\s>}][a-zà-ÿ]+|\})\((?:s|x|es|nt)\)(?=[\s.,;:)<`'"$])/gi
+  const fautifs = []
+  for (const p of [...cibles.map((f) => join(SRC, f)), ...outil]) {
+    const texte = readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
+    for (const m of texte.matchAll(FORME)) {
+      if (/^[\s>}](?:module|pan|panneau|obstacle|chaîne|point|heure|jour|surface|ligne|calepinage|variante|produit|string|onduleur|photo|sommet|coin|étage|hypothèse|.*[éè].*)\(/i.test(m[0]) || m[0].startsWith('}(')) {
+        const suite = texte.slice(m.index, m.index + 60).split('\n')[0]
+        if (!/renseigné\(s\)', accord\(/.test(suite)) fautifs.push(`${relative(SRC, p)} : ${suite}`) // le motif SERVI, lu pour être accordé
+      }
+    }
+  }
+  assert.deepEqual(fautifs, [])
+})
 // ACAL1823 — plus aucun fond noir/blanc translucide littéral (`bg-black/30` : pavé gris moyen en thème clair).
 // Le champ actif lit `--cal-surface`, qui suit le thème.
 test('ACAL1823 : aucune classe bg-black/ ni bg-white/ dans les écrans du module', () => {

@@ -12,6 +12,7 @@
 import { geodesicAreaM2, type LngLat } from '../../lib/roof';
 import { DEG2RAD, WGS84_RADIUS } from './constants';
 import { type Ctx } from './context';
+import { compte } from './accord';
 
 export type MeasureKind = 'distance' | 'area' | 'angle';
 
@@ -205,7 +206,7 @@ export function motifMesureIncomplete(kind: MeasureKind, poses: number): string 
   const genre = (LIBELLE_GENRE_MESURE[kind] ?? 'Mesure').toLowerCase();
   const manquants = Math.max(0, minimum - poses);
   return (
-    `Mesure incomplète : une ${genre} demande ${minimum} points, ${poses} posé(s) — ` +
+    `Mesure incomplète : une ${genre} demande ${minimum} points, ${compte(poses, 'posé')} — ` +
     `il en manque ${manquants}. Rien n’est enregistré.`
   );
 }
@@ -396,7 +397,7 @@ export function gestesMesure(mesure: MesureUi, curseur: () => LngLat | null): Ge
         return { ok: false, motif: 'Rien à annuler : aucun point de mesure n’est posé.' };
       }
       mesure.undoPoint();
-      return { ok: true, texte: `Dernier point annulé — ${mesure.sessionPoints().length} point(s) restant(s).` };
+      return { ok: true, texte: `Dernier point annulé — ${compte(mesure.sessionPoints().length, 'point restant')}.` };
     },
     terminer: () => {
       const kind = mesure.activeKind();

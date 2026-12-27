@@ -898,7 +898,7 @@ describe('ACAL418 — barre de sélection : Retirer la sélection', () => {
     editor.setSelection([0, 2, 4]);
     clic('Retirer la sélection');
     expect(nombre()).toBe(2);
-    expect(statuts.at(-1)).toContain('3 panneau(x) retiré(s)');
+    expect(statuts.at(-1)).toContain('3 panneaux retirés');
     expect(editor.undo()).toBe(true);
     expect(nombre()).toBe(5);
   });

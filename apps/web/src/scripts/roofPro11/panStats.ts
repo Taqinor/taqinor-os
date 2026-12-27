@@ -19,6 +19,7 @@ import {
   type SyntheseModules,
 } from './moduleSelect';
 import { motModules } from './affichageErp';
+import { compte } from './accord';
 
 /** Surface au sol (m²) d'UN panneau — même constante physique que le reste de l'outil
  *  (PANEL_LENGTH_M × PANEL_WIDTH_M). Sert à CALCULER le taux d'occupation, jamais à
@@ -273,9 +274,9 @@ function totaliser(buildingId: string | null, lignes: readonly LigneSite[]): Tot
   const gardees = lignes.filter((l) => l.surfaceGardee).length;
   const refusees = lignes.filter((l) => l.surfaceRefusee).length - gardees;
   const manques: string[] = [];
-  if (modules.manquants) manques.push(`${modules.manquants} surface(s) sans plan du moteur`);
+  if (modules.manquants) manques.push(`${compte(modules.manquants, 'surface')} sans plan du moteur`);
   if (kwc.manquants > modules.manquants) manques.push('puissance de module non renseignée');
-  if (aire.manquants > refusees + gardees) manques.push(`${aire.manquants - refusees - gardees} surface(s) sans contour mesuré`);
+  if (aire.manquants > refusees + gardees) manques.push(`${compte(aire.manquants - refusees - gardees, 'surface')} sans contour mesuré`);
   if (refusees) manques.push(motifSurfacesRefusees(refusees));
   if (gardees) manques.push(motifSurfacesGardees(gardees));
   return {

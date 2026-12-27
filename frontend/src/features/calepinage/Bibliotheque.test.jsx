@@ -155,7 +155,7 @@ describe('CAL201 — les quatre listes, depuis les DEUX endpoints réels', () =>
     const cle = Object.keys(REGLAGES.favoris_materiel)[0]
     const attendu = REGLAGES.favoris_materiel[cle]
     const ligne = await screen.findByTestId(`cal-biblio-favori-${cle}`)
-    expect(ligne).toHaveTextContent(`${attendu.length} produit(s)`)
+    expect(ligne).toHaveTextContent(`${attendu.length} produit${attendu.length > 1 ? 's' : ''}`)
     // T4-X3-005 — des NOMS de produits (catalogue servi), jamais « #412 ».
     const noms = CATALOGUE[cle].filter((p) => attendu.includes(p.id)).map((p) => p.libelle)
     expect(noms).toHaveLength(attendu.length)

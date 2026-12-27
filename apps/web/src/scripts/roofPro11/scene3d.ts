@@ -83,6 +83,7 @@ import {
   construireAcrotere,
 } from './batiment'; // CALX100/101/102 — hauteur, acrotère et lucarne viennent du DOCUMENT
 import { type PerimeterSetbacks } from '../../lib/roofPro2';
+import { compte } from './accord';
 import { construireMaillagesPose, enMotsDOmbriere } from './poseSurfaces'; // CALX124
 
 import { teinterAllees } from './teinteAllees'; // CALX403
@@ -2417,7 +2418,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       texte += r.firstShaded
         ? ` Auto-ombrage entre rangées : première occurrence vers ${MONTHS_FR[r.firstShaded.monthIndex]}, ` +
           `${Math.floor(r.firstShaded.hour)} h (soleil à ${r.firstShaded.sunElevationDeg.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}°) — ` +
-          `${r.shadedHours} heure(s) concernée(s) dans l’année. Augmentez le pas pour repousser ce moment.`
+          `${compte(r.shadedHours, 'heure concernée')} dans l’année. Augmentez le pas pour repousser ce moment.`
         : ' Auto-ombrage entre rangées : aucun sur l’année échantillonnée, au pas appliqué.';
     }
     el.textContent = texte;

@@ -21,6 +21,7 @@
    ========================================================================== */
 
 import { CLASSES_PASTILLE_PERIMEE, estPerime } from './BadgePerime.helpers'
+import { compte } from '@roofpro/accord'
 
 export default function BadgePerime({ layoutStale, layoutNbPanneaux = null }) {
   if (!estPerime(layoutStale)) return null
@@ -30,7 +31,7 @@ export default function BadgePerime({ layoutStale, layoutNbPanneaux = null }) {
       data-testid="cal-badge-perime"
       title={
         layoutNbPanneaux != null
-          ? `Cette vue 3D a été étudiée pour ${layoutNbPanneaux} panneau(x) : `
+          ? `Cette vue 3D a été étudiée pour ${compte(layoutNbPanneaux, 'panneau')} : `
             + 'les chiffres du devis ne correspondent plus à cette conception.'
           : 'Les chiffres du devis ne correspondent plus à cette conception.'
       }

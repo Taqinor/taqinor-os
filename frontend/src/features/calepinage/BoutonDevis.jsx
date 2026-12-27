@@ -37,6 +37,7 @@ import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
   poserIssueDevis,
 } from './atelier/contexteAtelier'
+import { compte } from '@roofpro/accord'
 
 /* R52 reprise — « Régler » d'un bloquant du refus ouvre l'onglet où il se RÈGLE, lu dans la table des domaines du
    verdict (`VerdictElectrique.helpers.js::DOMAINES`) : un contrôle de chaînes (`CH_*`, affectation imposée refusée)
@@ -138,7 +139,7 @@ function messagesDuServeur(data, cles = ['avertissements', 'marques_manquantes']
 function libelleLignesAjoutees(n) {
   const nombre = Number(n) || 0
   if (nombre <= 0) return null
-  return nombre === 1 ? '1 ligne ajoutée au devis' : `${nombre} lignes ajoutées au devis`
+  return `${compte(nombre, 'ligne ajoutée')} au devis`
 }
 
 /* ACAL94 — l'écran est ENREGISTRÉ avant « Générer / Resynchroniser » (prop

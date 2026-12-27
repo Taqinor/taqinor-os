@@ -26,6 +26,7 @@ import {
   ETAPES_PUCES, STATUTS_CALEPINAGE, apercuVide, etatCarte, identiteCarte, initiales, modifieDe, morceauxMesures,
   nombreProjets, signalCarte, traceDuToit,
 } from './CalepinageList.helpers'
+import { accord, compte } from '@roofpro/accord'
 
 /* ============================================================================
    CAL35 — L'ÉCRAN LISTE `/calepinage` : la porte autonome, enfin.
@@ -521,7 +522,7 @@ export default function CalepinageList() {
         <Card className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
           data-testid="cal-barre-comparaison">
           <span>
-            {`${selection.length} / ${BORNE_COMPARAISON} calepinage(s) sélectionné(s)`}
+            {`${selection.length} / ${BORNE_COMPARAISON} ${accord(selection.length, 'calepinage sélectionné')}`}
             {selection.length < 2 ? ' — cochez-en au moins deux.' : ''}
           </span>
           <Button size="sm" disabled={selection.length < 2} onClick={ouvrirComparaison}
@@ -699,7 +700,7 @@ export default function CalepinageList() {
             ))}
           </div>
           <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>{`${lignes.length} calepinage(s) affiché(s)${typeof total === 'number' ? ` sur ${total}` : ''}`}</span>
+            <span>{`${compte(lignes.length, 'calepinage affiché')}${typeof total === 'number' ? ` sur ${total}` : ''}`}</span>
             <div className="flex gap-2">
               <Button
                 size="sm"

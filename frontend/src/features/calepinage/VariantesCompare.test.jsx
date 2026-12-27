@@ -586,7 +586,7 @@ describe('VariantesCompare (ACAL113)', () => {
     const avant = screen.getByTestId(`cal-variante-sans-simulation-${NON_SIMULEE.id}`)
     expect(avant).toHaveTextContent('Simulation périmée')
     expect(avant).not.toHaveTextContent(/non simulée/i)
-    expect(screen.getByTestId('acal884-perimees')).toHaveTextContent('1 variante(s) non comparée(s) : simulation périmée, à relancer')
+    expect(screen.getByTestId('acal884-perimees')).toHaveTextContent('1 variante non comparée : simulation périmée, à relancer')
     expect(screen.queryByTestId('acal884-non-simulees')).toBeNull()
   })
 })
@@ -645,7 +645,7 @@ describe('VariantesCompare — hypothèses comparées (ACAL884)', () => {
       expect(ligne).toHaveTextContent(`${v} chez ${CONTRAT.lignes.find((l) => String(l.id) === id).nom}`)
     }
     expect(within(bloc).getByTestId('acal884-non-simulees'))
-      .toHaveTextContent(`${CONTRAT.lignes.filter((l) => !l.simulee).length} variante(s) non comparée(s)`)
+      .toHaveTextContent(`${CONTRAT.lignes.filter((l) => !l.simulee).length} variante`)
   })
 
   it('ACAL884 — plusieurs différences : une ligne chacune, dans l\'ordre servi', async () => {
