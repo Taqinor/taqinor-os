@@ -18,6 +18,7 @@ import {
 import { ouFaire } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
 import GesteAbsent from './GesteAbsent'
+import { Nouveaute } from './EtatsDeFin'
 import Nouvelles from './Nouvelles'
 import { cibleDe, useViser } from './viser'
 import { getApiError } from '../../../lib/apiError'
@@ -214,6 +215,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const forme = variante ?? (telephone ? 'journee' : 'bureau')
   // Maquette `Geste` — « ? Aide » prend la colonne de la carte.
   if (aideOuverte && forme === 'bureau') return null
+  const nouveaux = tous.filter((g) => g.etat === 'nouveau')
   const replie = repliChoisi ?? Boolean(donnees.plus_tard_le)
   const nomReferent = referent ? prenomDe(referent.nom) : null
   const suite = phraseAConfirmer(donnees)
@@ -237,6 +239,11 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
     <aside aria-label="Ma prise en main" data-variante={forme} data-carte-detaillee={detaillee && !estTechnicien(donnees) ? '' : undefined}
       className={`${JETONS} box-border max-w-full ${classes} ${className}`}>{contenu}</aside>
   )
+
+  // K11 — validée, un geste arrivé depuis : la petite carte seule, ni paliers ni bouton doré.
+  if (forme === 'bureau' && donnees.pret && nouveaux.length) {
+    return cadre(<Nouveaute donnees={donnees} nouveaux={nouveaux} titre="h2" onPlusTard={fermer} />, 'ml-auto w-[340px]', true)
+  }
 
   // Z10 N-09 — l'état de fin : ni barre, ni geste, ni bouton doré.
   if (fin) {
