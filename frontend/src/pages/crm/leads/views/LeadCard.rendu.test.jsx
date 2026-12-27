@@ -239,6 +239,20 @@ describe('LeadCard — préparation au devis (icônes, jamais un « manquant »)
     if (attendu.length) expect(zone('reveal')).toContainElement(carte().querySelector('.kb-readi'))
     else expect(carte().querySelector('.kb-readi')).toBeNull()
   })
+
+  it('contour tracé et repère GPS se distinguent à l’œil : deux dessins d’icône', () => {
+    const dessin = (champs) => {
+      monter(fiche(champs))
+      const svg = carte().querySelector('.kb-readi [role="img"] svg').innerHTML
+      cleanup()
+      return svg
+    }
+    const trace = dessin({ roof_outline: contour, roof_point: { lat: 0 } })
+    const repere = dessin({ roof_point: { lat: 0 } })
+    expect(trace).not.toBe('')
+    expect(repere).not.toBe('')
+    expect(trace).not.toBe(repere)
+  })
 })
 
 describe('LeadCard — menu : devis auto et motif de perte partagé', () => {
