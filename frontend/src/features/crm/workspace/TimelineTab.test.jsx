@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { initState } from './draftCore'
 import TimelineTab from './TimelineTab'
@@ -434,5 +434,25 @@ describe('Zone de note — ordre fondateur : 3 à 8 lignes, pleine largeur, puis
     } finally {
       espion.mockRestore()
     }
+  })
+})
+
+describe('TimelineTab — rien ne s’insère au-dessus de la note', () => {
+  it('les points de contact arrivent tard : mêmes éléments avant la note, le résumé vient après', async () => {
+    let repondre
+    getLeadPointsContact.mockImplementationOnce(() => new Promise((resolve) => { repondre = resolve }))
+    const { container } = renderTab()
+    const note = container.querySelector('.chatter-note-box')
+    const avantLaNote = () => [...container.querySelectorAll('*')].filter((el) => !el.contains(note)
+      && (note.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING))
+    const avant = avantLaNote()
+
+    await act(async () => repondre({
+      data: { count: 2, timeline: [{ date_contact: '2026-01-01T10:00:00Z' }, { date_contact: '2026-01-10T10:00:00Z' }] },
+    }))
+
+    const resume = screen.getByText(/2 touches/)
+    expect(avantLaNote()).toEqual(avant)
+    expect(note.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
