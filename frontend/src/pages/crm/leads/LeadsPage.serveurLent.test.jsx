@@ -336,6 +336,63 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     expect(colonne(PREMIERE).querySelector('.kb-col-money')).toHaveProperty('textContent', total)
   })
 
+  /* La relecture de TOUTE la liste échoue : les lignes déjà là restent, et l'écran le dit. */
+  describe('liste entière non relue après un geste : rien ne disparaît, « Liste pas à jour »', () => {
+    const lignes = () => document.querySelectorAll('tr.lv-row').length
+    const relectureEnPanne = () => {
+      const attente = porte()
+      crmApi.getLeads.mockClear()
+      crmApi.getLeads.mockImplementation(async () => {
+        await attente.attente
+        throw Object.assign(new Error('Request failed with status code 500'), { response: { status: 500 } })
+      })
+      return attente
+    }
+    const constater = async (attente, nombre) => {
+      await waitFor(() => expect(crmApi.getLeads).toHaveBeenCalled())
+      await reposer()
+      expect(lignes()).toBe(nombre)
+      await attente.ouvrir()
+      expect(await screen.findByTestId('leads-pas-a-jour')).toHaveTextContent(/^Liste pas à jour — /)
+      await reposer(200)
+      expect(lignes()).toBe(nombre)
+    }
+
+    it('fusion de doublons', async () => {
+      serveur(lead(301, 'Alpha'), lead(302, 'Bravo'), lead(303, 'Delta'))
+      crmApi.getDoublons.mockImplementation(async () => ({
+        data: [{ members: [fiches.get(301), fiches.get(302)], reasons: ['telephone'], suggested_survivor_id: 301 }],
+      }))
+      crmApi.mergeLeads.mockImplementation(async (garde) => ({ data: fiches.get(garde) }))
+      monter({ url: VUE_LISTE_ })
+      await attendreLead('Alpha')
+      const attente = relectureEnPanne()
+      await fusionnerLeGroupe()
+      await constater(attente, 3)
+    })
+
+    it.each(['Archiver', 'Étape'])('« %s » en masse sur 26 leads', async (geste) => {
+      serveur(...Array.from({ length: 26 }, (_, i) => lead(400 + i, `Fiche ${i}`)))
+      monter({ url: VUE_LISTE_ })
+      await attendreLead('Fiche 0')
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
+      const attente = relectureEnPanne()
+      await (geste === 'Étape' ? etapeEnMasse(SECONDE) : masse(geste))
+      await constater(attente, 26)
+      expect(crmApi.bulkLeads.mock.lastCall[0].ids).toHaveLength(26)
+      expect(crmApi.getLead).not.toHaveBeenCalled()
+    })
+  })
+
+  const fusionnerLeGroupe = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
+    await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
+    await userEvent.click(document.querySelector('.modal-close'))
+  }
+
   describe('doublons fusionnés : les devis de l\'absorbé passent au lead gardé', () => {
     const devis = [{ id: 9, reference: 'DEV-9', statut: 'envoye', total_ttc: 90000, total_ttc_affiche: 90000, date_creation: '2026-09-01' }]
     const fusionner = async (url, afficher, ...autres) => {
@@ -350,12 +407,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
       monter({ url })
       await afficher()
       const avant = document.querySelector('.kb-col-money')?.textContent
-      await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-      await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
-      await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
-      await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
-      await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
-      await userEvent.click(document.querySelector('.modal-close'))
+      await fusionnerLeGroupe()
       await reposer(200)
       return avant
     }
