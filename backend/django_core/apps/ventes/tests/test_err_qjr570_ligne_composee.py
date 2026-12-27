@@ -967,7 +967,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         for ordre, (nom, champs) in enumerate(ajouts.items(), 90):
             fiche = (champs := dict(champs)).pop('fiche', None)
             article = company.produits.filter(
-                nom=champs.get('nom', '')).first() or ProduitFactory(company=company, **{'nom': nom, 'prix_vente': Decimal('700'), **champs})
+                nom=champs.get('nom', '')).first() or ProduitFactory(
+                company=company, **{'nom': nom, 'prix_vente': Decimal('700'), **champs})
             if fiche:
                 FicheTechnique.objects.update_or_create(produit=article, defaults={'company': company, **fiche})
             devis.lignes.create(produit=article, designation=nom, quantite=1, prix_unitaire=Decimal('700'), ordre=ordre)
@@ -1081,7 +1082,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
 
         from apps.ventes.domain.revision_lignes import _genre_du_nom_seul
         for nom, article, rang in (("Main d'oeuvre et pose", 'Câble 6 mm²', 1),
-                                   ('Structure de montage', 'Rail alu', None), ('Kit de montage', 'Kit de fixation', None)):
+                                   ('Structure de montage', 'Rail alu', None),
+                                   ('Kit de montage', 'Kit de fixation', None)):
             self.assertEqual(_genre_du_nom_seul(N(designation=nom, produit=N(nom=article)), 'structure'), rang, nom)
 
     def test_lot91_une_ligne_en_option_n_est_jamais_retiree(self):

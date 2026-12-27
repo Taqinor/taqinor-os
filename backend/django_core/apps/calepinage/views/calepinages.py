@@ -57,7 +57,7 @@ from core.champs_stricts import ChaineStricte
 from core.parseurs import ObjetJSON
 from core.idempotency import (
     IDEMPOTENCY_KEY_HEADER, IdempotencyRecord,
-    _fingerprint, _liberer, _reserver,
+    _fingerprint, _liberer, _rendre_verrou, _reserver,
 )
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.permissions import (
@@ -171,6 +171,13 @@ class ActionIdempotenteMixin:
         reservation = _reserver(company, endpoint, cle, empreinte)
         if isinstance(reservation, Response):
             return reservation
+        try:
+            return self._executer_reserve(reservation, calcul)
+        finally:
+            _rendre_verrou(reservation.verrou)
+
+    @staticmethod
+    def _executer_reserve(reservation, calcul):
         try:
             reponse = calcul()
         except BaseException:
