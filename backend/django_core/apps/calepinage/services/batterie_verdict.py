@@ -13,9 +13,8 @@ dispatch, sans aucun mot de verdict (ACAL794) ni montant :
   « au plancher » si l'état de charge à sa fin est au plus le plancher
   (réserve de secours en ``backup``, sinon 0) ;
 * ``part_surplus_injecte`` = export ÷ (production − autoconsommation directe) ;
-* ``taux_autoconsommation_sans_batterie`` = celui de
-  ``services/autoconsommation.py::bilan_autoconsommation`` (même moteur) sur
-  la production AVANT batterie.
+* ``taux_autoconsommation_sans_batterie`` = autoconsommation directe ÷
+  production AVANT batterie, lues sur les flux.
 
 Fractions de 0 à 1, ``None`` si le dénominateur est nul ; jours et nuits
 ramenés à l'année moyenne de la fenêtre (``annees``).
@@ -76,8 +75,6 @@ def faits_de_la_serie(flux, *, capacite, plancher=0.0, pas_heures=1.0,
         pas_heures: la durée d'un pas.
         annees: le N de la fenêtre météo.
     """
-    from .autoconsommation import bilan_autoconsommation
-
     annees = annees if annees and annees > 1 else 1
     par_jour = max(1, int(round(HEURES_PAR_JOUR / pas_heures)))
     jours = [flux[debut:debut + par_jour]
@@ -91,17 +88,14 @@ def faits_de_la_serie(flux, *, capacite, plancher=0.0, pas_heures=1.0,
             au_plancher += 1
     production = sum(pas['prod'] for pas in flux)
     direct = sum(pas['direct'] for pas in flux)
-    sans_batterie = bilan_autoconsommation(
-        [pas['conso'] for pas in flux], [pas['prod'] for pas in flux],
-        pas_heures=pas_heures)
     return {
         'jours_total': round(len(jours) / annees, 1),
         'jours_pleine': round(pleines / annees, 1),
         'nuits_au_plancher': round(au_plancher / annees, 1),
         'part_surplus_injecte': _fraction(
             sum(pas['export'] for pas in flux), production - direct),
-        'taux_autoconsommation_sans_batterie': (
-            sans_batterie['taux_autoconsommation']),
+        # ACAL2024 — ``direct`` est déjà min(conso, prod) : aucun second bilan de la même valeur.
+        'taux_autoconsommation_sans_batterie': _fraction(direct, production) or 0.0,
     }
 
 
