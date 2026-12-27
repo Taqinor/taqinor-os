@@ -518,6 +518,52 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
         for servi, mois in zip(_monthly_production(premier), avant['kwh_kwc_mensuel'], strict=True):
             self.assertAlmostEqual(servi, mois * premier['puissance_kwc'], delta=1)  # A48 : la clause à la lettre
 
+    def test_lot90_a69_un_devis_envoye_pendant_le_deploiement_garde_ses_chiffres(self, *_m):
+        """Lot 90, A69 — fenêtre de déploiement : le code neuf sert, aucune clé « en-service » n'est posée. Un devis
+        envoyé là a les mêmes données de PDF une fois les clés posées ; un devis envoyé après suit les règles neuves."""
+        from decimal import Decimal
+
+        from django.utils import timezone
+
+        from apps.ventes import selectors_deploiement as sd
+        from apps.ventes.coherence.contexte import rendu_sans_reseau
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.models import LigneDevis
+        from apps.ventes.quote_engine.builder import build_quote_data, empreinte_donnees_pdf
+        from apps.ventes.tests._quote_engine_common import make_produit
+        from core.models import IdempotencyKey
+
+        for rang, (nom, qte, pu) in enumerate((('Panneau Canadian Solar 710W', '24', '1166.67'),
+                                               ('Onduleur réseau Huawei 15kW Triphasé', '1', '20000'),
+                                               ('Nettoyage des panneaux, 1re année', '2', '600'))):
+            LigneDevis.objects.create(
+                devis=self.devis, produit=make_produit(self.company, nom, 'A69-%d' % rang, pu),
+                designation=nom, quantite=Decimal(qte), prix_unitaire=Decimal(pu), remise=Decimal('0'))
+        cles = IdempotencyKey.objects.filter(cle__in=sd.CLES_MISE_EN_SERVICE)
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+
+        def lu():
+            sd.oublier_instant_retrait_coupures()  # chaque lecture est celle d'un processus neuf
+            with rendu_sans_reseau():
+                donnees = build_quote_data(Devis.objects.get(pk=self.devis.pk), {})
+            return donnees, empreinte_donnees_pdf(donnees)
+        self._niveau(15, etude_params={})
+        self._simulation_complete()
+        cles.delete()
+        with self._materiel_complet():
+            geler_document_engage(self.devis, self.user, statut=Devis.Statut.ENVOYE)
+            Devis.objects.filter(pk=self.devis.pk).update(date_envoi=timezone.now())
+            sans_cle = lu()
+            sd.marquer_mise_en_service()
+            self.assertEqual(cles.count(), len(sd.CLES_MISE_EN_SERVICE))
+            cle_posee = lu()
+            Devis.objects.filter(pk=self.devis.pk).update(date_envoi=timezone.now())
+            envoye_apres = lu()
+        self.assertEqual(cle_posee, sans_cle)
+        self.assertNotIn('prod_profil_mensuel', sans_cle[0])
+        self.assertIn('prod_profil_mensuel', envoye_apres[0])
+        self.assertEqual((sans_cle[0]['nb_panneaux'], envoye_apres[0]['nb_panneaux']), (26, 24))
+
 
 _SERVI_POSE = {
     'perime': False, 'motif': '', 'kwc_simule': 71.0,
