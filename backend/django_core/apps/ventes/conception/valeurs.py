@@ -214,6 +214,9 @@ def valeurs(resultat, option, investissement, *, froid, company=None):
     payback, entrees_payback = _payback(resultat, option, investissement, economies, company)
     devis = resultat.lignes[0].devis if resultat.lignes else None
     kwc = kwc_des_lignes(panneaux, nb, watt, devis)
+    verdicts = _verdicts(resultat, onduleurs, kwc, chaines, company,
+                         ailleurs=bool(design) and _portee_ailleurs(resultat, option))
+    ratio = (verdicts.get('ratio_dc_ac') or {}).get('valeur') or ratio  # lot 90, A14 : le ratio JUGÉ, le seul
     return {
         'nb_panneaux': _v(nb, 'panneaux'), 'puissance_kwc': _v(kwc, 'kWc'),
         'module': _v(panneaux[0].designation if panneaux else None), 'onduleurs': _v(onduleurs),
@@ -231,8 +234,7 @@ def valeurs(resultat, option, investissement, *, froid, company=None):
         'forme_horaire_24': _v(resultat.forme_horaire_24 if resultat.marche == 'residentiel' else None,
                                'part', source_forme),
         **_produits(panneaux, onduleurs, batteries),
-        'verdicts': _v(_verdicts(resultat, onduleurs, kwc, chaines, company,
-                                 ailleurs=bool(design) and _portee_ailleurs(resultat, option))),
+        'verdicts': _v(verdicts),
     }
 
 

@@ -81,6 +81,22 @@ def _verdict_longueur(chaines):
                 '/'.join(str(n) for n in sorted(set(longueurs))), 'toutes' if conforme else 'pas toutes')}
 
 
+def _ratio_des_retenus(company, ratio, onduleurs, ac_premier, puissance_kwc):
+    """Lot 90, A14 — le ratio DC/AC de l'installation RETENUE : kWc ÷ somme des kW AC de tous ses onduleurs. La
+    conception électrique d'une option (ou la pose) peut avoir rapporté le champ entier à UN appareil : 291,72 kWc
+    sur quinze 20 kW se disait 14,59. Un ratio plus bas (une part du champ raccordée) reste le sien ; un seul
+    onduleur, ou une puissance non publiée : ``ratio`` tel quel."""
+    if ratio is None or puissance_kwc is None or sum(int(o.get('quantite') or 0) for o in onduleurs) < 2:
+        return ratio
+    total = 0.0
+    for rang, ligne in enumerate(onduleurs):
+        ac_kw = ac_premier if rang == 0 else _nombre(_onduleur_lu(company, ligne.get('produit'))[0].get('ac_kw'))
+        if not ac_kw:
+            return ratio
+        total += ac_kw * int(ligne.get('quantite') or 0)
+    return min(ratio, round(puissance_kwc / total, 3)) if total else ratio
+
+
 def verdicts_electriques(company, design, onduleurs, puissance_kwc):
     """ACAL2016 — ``{ratio_dc_ac, capacite_hybride, longueur_chaine}`` de l'option dont la
     conception électrique ``design`` porte l'onduleur (``onduleurs`` : ses lignes, forme
@@ -106,7 +122,7 @@ def verdicts_electriques(company, design, onduleurs, puissance_kwc):
                                dc_max_kwc=fiche.get('dc_max_kwc'))
     ac_kw = _nombre(materiel.get('ac_kw')) or _nombre(fiche.get('ac_kw')) or 0.0
     evaluation = SimpleNamespace(nombre=nombre, puissance_ac_kw=nombre * ac_kw)
-    ratio = _nombre(design.get('ratio_dc_ac'))
+    ratio = _ratio_des_retenus(company, _nombre(design.get('ratio_dc_ac')), onduleurs, ac_kw, _nombre(puissance_kwc))
     return {
         'ratio_dc_ac': (_verdict_ratio(ratio, evaluation, SimpleNamespace(entree=SimpleNamespace(onduleur=onduleur)),
                                        _reglages_electriques(company)) if ratio is not None else None),
