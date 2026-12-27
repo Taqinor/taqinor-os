@@ -140,6 +140,20 @@ function SaveChip({ saveState, saveError, errorField, onRetry }) {
   return null
 }
 
+// Aides de `lireReferentiels`, posées ici (hors du composant) : une liste lue ou non lue tient le bandeau à jour.
+function lireListe(nom, charger, poser, setRefNonLus, seulement) {
+  if (seulement && !seulement.includes(nom)) return
+  charger()
+    .then((rows) => { poser(rows); setRefNonLus((l) => l.filter((x) => x !== nom)) })
+    .catch(() => setRefNonLus((l) => (l.includes(nom) ? l : [...l, nom])))
+}
+// ENF15 : référentiels paginés (PAGE_SIZE 50) — lecture COMPLÈTE, pas la seule page 1.
+function lireTout(get) {
+  return fetchAllPages((page, { page_size: pageSize } = {}) =>
+    get({ page, page_size: pageSize }).then((r) => r.data))
+    .then((rows) => (Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((x) => !x.archived))
+}
+
 export default function LeadWorkspace({
   lead = null, onClose, onSaved,
   leadsQueue = null, onNavigateLead = null,
@@ -230,20 +244,10 @@ export default function LeadWorkspace({
   // Listes dont la lecture a échoué : nommées dans un bandeau, avec « Réessayer » (qui ne relit qu'elles).
   const [refNonLus, setRefNonLus] = useState([])
   const lireReferentiels = useCallback((seulement) => {
-    const lire = (nom, charger, poser) => {
-      if (seulement && !seulement.includes(nom)) return
-      charger()
-        .then((rows) => { poser(rows); setRefNonLus((l) => l.filter((x) => x !== nom)) })
-        .catch(() => setRefNonLus((l) => (l.includes(nom) ? l : [...l, nom])))
-    }
-    // ENF15 : référentiels paginés (PAGE_SIZE 50) — lecture COMPLÈTE, pas la seule page 1.
-    const complet = (get) => fetchAllPages((page, { page_size: pageSize } = {}) =>
-      get({ page, page_size: pageSize }).then((r) => r.data))
-      .then((rows) => (Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((x) => !x.archived))
-    lire('tags', () => complet(crmApi.getTags), setTagOptions)
-    lire('motifs de perte', () => complet(crmApi.getMotifsPerte), setMotifOptions)
+    lireListe('tags', () => lireTout(crmApi.getTags), setTagOptions, setRefNonLus, seulement)
+    lireListe('motifs de perte', () => lireTout(crmApi.getMotifsPerte), setMotifOptions, setRefNonLus, seulement)
     if (peutAssignables) {
-      lire('responsables', () => crmApi.getAssignableUsers().then((r) => r.data.results ?? r.data), setUsers)
+      lireListe('responsables', () => crmApi.getAssignableUsers().then((r) => r.data.results ?? r.data), setUsers, setRefNonLus, seulement)
     }
   }, [peutAssignables])
   useEffect(() => { lireReferentiels() }, [lireReferentiels])
