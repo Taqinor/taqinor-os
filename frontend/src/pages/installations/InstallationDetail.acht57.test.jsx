@@ -186,6 +186,8 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     expect(fakeServer.patches).toEqual([])
     servir({ data: APERCU })
     expect(await screen.findByText(APERCU.a_reemettre[0])).toBeInTheDocument()
+    // Le même texte que sur la carte de la fiche : ce qui reste à l'ancien client est nommé.
+    expect(screen.getByRole('list', { name: 'Restent au nom de Youssef Bennani' })).toHaveTextContent('Devis DEV-2026-0012 : à réviser')
     await user.click(screen.getByRole('button', { name: 'Changer le client' }))
     await waitFor(() => expect(fakeServer.patches).toEqual([{ client: 13 }]))
     // Fiche relue sur B : le champ suit le serveur.
@@ -218,14 +220,15 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
   })
 
   it.each([
-    ['équipe, chantier clôturé', 3, AUTH_EQUIPE, 'Client A'],
-    ['fiche en lecture pour ce compte', 8, AUTH_EQUIPE, 'Client A'],
-  ])('%s : client en lecture, aucun geste', async (_cas, id, auth, nom) => {
+    ['équipe, chantier clôturé', 3, AUTH_EQUIPE, 'Client A', 1],
+    ['fiche en lecture pour ce compte', 8, AUTH_EQUIPE, 'Client A', 0],
+  ])('%s : client en lecture, aucun geste', async (_cas, id, auth, nom, phrase) => {
     renderInstallationDetail({ ...db[id] }, auth)
     const champ = await screen.findByLabelText('Client')
     expect(champ).toHaveAttribute('readonly')
     expect(champ).toHaveValue(nom)
     expect(screen.queryByRole('button', { name: 'Corriger le client' })).toBeNull()
+    expect(screen.queryAllByText('Chantier clôturé : seul le Directeur corrige le client ou rouvre le chantier.')).toHaveLength(phrase)
   })
 
   // ACHT102 — le formulaire « mise en service » suit le serveur comme `fields`.

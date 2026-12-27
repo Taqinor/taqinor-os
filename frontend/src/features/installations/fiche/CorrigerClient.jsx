@@ -9,25 +9,35 @@ import { SelectClient } from '../../../pages/ventes/ElementsListeVentes'
 import { updateInstallation } from '../store/installationsSlice'
 
 /* D-CHL5-94 — corriger le client du chantier, à tout statut. Avant d'enregistrer, le dialogue dit ce qui
-   va suivre (contrat chantier_changement_client) : documents du portail déplacés, actes à réémettre, actes signés inchangés.
+   change (contrat chantier_changement_client), pièce par pièce : ce qui passe au nouveau client, ce qui est à
+   réémettre, ce qui reste au nom de l'ancien et le geste à faire. Aucune phrase générale : elle contredirait la liste.
    Rien ne part tant que cette réponse n'est pas arrivée. Après la clôture, le serveur demande le passe-outre
    du Directeur : la fenêtre commune « Passer outre » suit, une fois celle-ci fermée. */
-const LISTES = [
-  ['documents_deplaces', 'Passent sur le portail du nouveau client'],
-  ['a_reemettre', 'À réémettre au nom du nouveau client'],
-  ['signes_inchanges', 'Déjà signés, inchangés'],
-]
+function groupesDe({ client_nouveau: nouveau, brouillons, documents_deplaces: deplaces, a_reemettre: aReemettre, restent }) {
+  const anciens = [...new Set(restent.map((r) => r.au_nom_de))]
+  return [
+    [`S'établiront au nom de ${nouveau}`, brouillons],
+    [`Passent sur l'espace client de ${nouveau}`, deplaces],
+    [`À réémettre au nom de ${nouveau}`, aReemettre],
+    ...anciens.map((nom) => [
+      nom ? `Restent au nom de ${nom}` : "Restent au nom d'un autre client",
+      restent.filter((r) => r.au_nom_de === nom).map((r) => `${r.piece} : ${r.a_faire}`),
+    ]),
+  ].filter(([, pieces]) => pieces.length)
+}
 
-function CeQuiSuit({ apercu }) {
-  const listes = LISTES.filter(([cle]) => apercu[cle]?.length)
-  if (!listes.length) return <p role="status">Aucun document ne change de client et rien n'est à réémettre.</p>
+function CeQuiChange({ apercu }) {
+  const groupes = groupesDe(apercu)
+  if (!groupes.length) return <p role="status">Aucun document n'est concerné : seul le client du chantier change.</p>
   return (
     <div role="status">
-      {listes.map(([cle, titre]) => (
-        <div key={cle}>
+      {apercu.brouillons.length || apercu.documents_deplaces.length ? null
+        : <p style={{ margin: '0 0 10px' }}>{`Aucun document ne passe à ${apercu.client_nouveau}.`}</p>}
+      {groupes.map(([titre, pieces]) => (
+        <div key={titre}>
           <strong>{titre}</strong>
           <ul aria-label={titre} style={{ margin: '4px 0 10px', paddingLeft: 18, listStyle: 'disc' }}>
-            {apercu[cle].map((nom, i) => <li key={`${nom}-${i}`}>{nom}</li>)}
+            {pieces.map((piece, i) => <li key={`${piece}-${i}`}>{piece}</li>)}
           </ul>
         </div>
       ))}
@@ -63,13 +73,13 @@ export default function CorrigerClient({ installation, onFait }) {
     if (!valeur) return
     api.get(`/installations/chantiers/${installation.id}/changement-client/`, { params: { client: valeur }, suppressErrorToast: true })
       .then((r) => { if (demande.current === valeur) setApercu(r.data) })
-      .catch((err) => { if (demande.current === valeur) setRefusApercu(frenchError(err, 'Impossible de dire ce qui va suivre. Réessayez.')) })
+      .catch((err) => { if (demande.current === valeur) setRefusApercu(frenchError(err, 'Impossible de dire ce qui va changer. Réessayez.')) })
   }
   const ouvrir = () => {
     setOuvert(true)
     setRefus(null)
     if (liste.etat !== 'pret') lireClients()
-    if (choix) choisir(choix) // un choix refusé est gardé ; ce qui suit se relit
+    if (choix) choisir(choix) // un choix refusé est gardé ; ce qui change se relit
   }
   const fermer = () => { setOuvert(false); demande.current = '' }
   const enregistrer = (e) => {
@@ -92,7 +102,7 @@ export default function CorrigerClient({ installation, onFait }) {
       {refus ? <p role="alert" className="ch-client__motif" style={{ flexBasis: '100%' }}>{refus}</p> : null}
       {ouvert ? (
         <Confirmation open titre="Corriger le client de ce chantier" destructif={false}
-          description="Les documents du chantier suivent le client. Un acte déjà signé n'est jamais réécrit."
+          description="Choisissez le nouveau client : ce qui change pour chaque document se lit ici avant d'enregistrer."
           enfants={(
             <>
               <label htmlFor="ch-corriger-client">Nouveau client</label>
@@ -104,11 +114,11 @@ export default function CorrigerClient({ installation, onFait }) {
                   <button type="button" className="contrats-acte__bouton" onClick={lireClients}>Réessayer</button>
                 </p>
               ) : null}
-              {choix && !apercu && !refusApercu ? <p role="status">Lecture de ce qui va suivre…</p> : null}
+              {choix && !apercu && !refusApercu ? <p role="status">Lecture de ce qui va changer…</p> : null}
               {refusApercu ? <p role="alert">{refusApercu}</p> : null}
-              {apercu ? <CeQuiSuit apercu={apercu} /> : null}
+              {apercu ? <CeQuiChange apercu={apercu} /> : null}
               {manque && !refusApercu && !apercu ? (
-                <p role="alert">{choix ? 'Attendez de voir ce qui va suivre avant de changer.' : 'Choisissez le nouveau client.'}</p>
+                <p role="alert">{choix ? 'Attendez de voir ce qui va changer avant de continuer.' : 'Choisissez le nouveau client.'}</p>
               ) : null}
             </>
           )}

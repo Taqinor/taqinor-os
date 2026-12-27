@@ -11,6 +11,7 @@ Run :
 """
 import itertools
 import json
+from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -22,7 +23,7 @@ from rest_framework.test import APIClient
 from apps.audit.models import AuditLog
 from apps.crm.models import Client
 from apps.documents import builders
-from apps.documents.contrats import services as contrats, types as T
+from apps.documents.contrats import contenu as contenu_acte, services as contrats, types as T
 from apps.documents.contrats.identite_client import autre_client
 from apps.documents.models import ActeContractuel
 from apps.ged import services as ged
@@ -31,15 +32,21 @@ from apps.ged.selectors import documents_partages_client_portail as partages
 from apps.installations import selectors
 from apps.installations.models import Installation, InstallationActivity
 from apps.roles.models import Role
+from apps.ventes.models import Devis, Facture
 from authentication.models import Company
 
 BASE = '/api/django/installations/chantiers'
 ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
-CLES = {'client_actuel', 'client_nouveau', 'documents_deplaces',
-        'a_reemettre', 'signes_inchanges'}
+CLES = {'client_actuel', 'client_nouveau', 'brouillons', 'documents_deplaces',
+        'a_reemettre', 'restent'}
 _CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                        / 'chantier_changement_client.json').read_text(encoding='utf-8'))
 _seq = itertools.count(1)
+LISTES = ('brouillons', 'documents_deplaces', 'a_reemettre', 'restent')
+ACTE_SIGNE = {
+    'piece': 'Livraison du matériel LIV-1', 'au_nom_de': 'Youssef Bennani',
+    'a_faire': 'déjà signé, jamais réécrit ; le Directeur peut le rouvrir '
+               'pour le faire signer par Sara Alaoui'}
 
 
 class ChantierClientTests(TestCase):
@@ -148,12 +155,65 @@ class ChangementClientTest(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.data, {
             'client_actuel': 'Youssef Bennani', 'client_nouveau': 'Sara Alaoui',
+            'brouillons': ['Réception des travaux'],
             'documents_deplaces': ['PV de réception', 'Contrat CTR-1'],
             'a_reemettre': ["Contrat d'installation CTR-1", "Attestation d'installation"],
-            'signes_inchanges': ['Livraison du matériel LIV-1']})
+            'restent': [ACTE_SIGNE]})
         self.chantier.refresh_from_db()
         self.assertEqual(self.chantier.client_id, self.a.pk)
         self.assertEqual(self._portail(self.b), set())
+
+    def _vente(self):
+        """Le devis accepté du chantier, une facture émise, une en brouillon,
+        une annulée : toutes au nom de A."""
+        self.devis = Devis.objects.create(
+            company=self.company, client=self.a, reference='DEV-CHL594',
+            statut=Devis.Statut.ACCEPTE, date_acceptation=timezone.localdate())
+        Installation.objects.filter(pk=self.chantier.pk).update(devis=self.devis)
+        self.factures = [Facture.objects.create(
+            company=self.company, devis=self.devis, client=self.a, statut=statut,
+            reference=reference, type_facture=nature, cle_tranche=nature,
+            montant_ht=Decimal('15000'), montant_tva=Decimal('3000'),
+            montant_ttc=Decimal('18000'))
+            for reference, statut, nature in (
+                ('FAC-CHL594', 'emise', 'acompte'),
+                ('FAC-CHL594-B', 'brouillon', 'solde'),
+                ('FAC-CHL594-X', 'annulee', 'intermediaire'))]
+
+    def test_devis_et_factures_restent_a_l_ancien_client_et_sont_nommes(self):
+        """A-01 — rien ne suit : l'aperçu le dit, et nomme ce qui reste."""
+        self._vente()
+        r = self._apercu(self.bureau, self.b.pk)
+        self.assertEqual([r.data[c] for c in LISTES[:3]], [[], [], []])
+        self.assertEqual(r.data['restent'], [
+            {'piece': 'Devis DEV-CHL594', 'au_nom_de': 'Youssef Bennani',
+             'a_faire': 'à réviser au nom de Sara Alaoui'},
+            {'piece': 'Facture FAC-CHL594', 'au_nom_de': 'Youssef Bennani',
+             'a_faire': 'à refaire, par un avoir puis une nouvelle facture au nom de Sara Alaoui'},
+            {'piece': 'Facture FAC-CHL594-B', 'au_nom_de': 'Youssef Bennani',
+             'a_faire': "encore en brouillon, à mettre au nom de Sara Alaoui avant de l'émettre"}])
+        self.assertNotIn('000', r.content.decode())  # jamais un montant
+        self.assertEqual(self._changer(self.bureau, self.b).status_code, 200)
+        # L'aperçu a dit vrai : aucune pièce de la vente n'a changé de client.
+        for piece in (self.devis, *self.factures):
+            piece.refresh_from_db()
+            self.assertEqual(piece.client_id, self.a.pk, piece.reference)
+        # Le retour au client d'origine n'a donc rien à refaire.
+        self.assertEqual(self._apercu(self.bureau, self.a.pk).data['restent'], [])
+        # Vers un troisième client, elles restent au nom de A, pas de B.
+        tiers = self._client('Tazi', 'Omar', '0661000004')
+        self.assertEqual({p['au_nom_de'] for p in self._apercu(self.bureau, tiers.pk).data['restent']},
+                         {'Youssef Bennani'})
+
+    def test_un_acte_en_brouillon_suit_le_client(self):
+        brouillon = self._acte(T.RECEPTION, 'brouillon', '')
+        ActeContractuel.objects.filter(pk=brouillon.pk).update(contenu=None)
+        self.assertEqual(self._apercu(self.bureau, self.b.pk).data['brouillons'],
+                         ['Réception des travaux'])
+        self.assertEqual(self._changer(self.bureau, self.b).status_code, 200)
+        acte = ActeContractuel.objects.get(pk=brouillon.pk)
+        client = contenu_acte.construire_contenu(acte, 'fr')['client']
+        self.assertIn('alaoui', client['nom_complet'].lower())
 
     def test_la_forme_est_celle_du_contrat_partage(self):
         self.assertEqual(set(_CONTRAT['exemple']), CLES)
@@ -162,14 +222,13 @@ class ChangementClientTest(TestCase):
     def test_le_client_deja_en_place_ne_fait_rien_suivre(self):
         self._dossier()
         r = self._apercu(self.bureau, self.a.pk)
-        self.assertEqual([r.data[c] for c in ('documents_deplaces', 'a_reemettre', 'signes_inchanges')],
-                         [[], [], []])
+        self.assertEqual([r.data[c] for c in LISTES], [[], [], [], []])
 
     def test_revenir_au_client_d_origine_ne_demande_plus_de_reemettre(self):
         self._dossier()
         self.assertEqual(self._changer(self.bureau, self.b).status_code, 200)
         r = self._apercu(self.bureau, self.a.pk)
-        self.assertEqual((r.data['a_reemettre'], r.data['signes_inchanges']), ([], []))
+        self.assertEqual((r.data['a_reemettre'], r.data['restent']), ([], []))
         self.assertIn('PV de réception', r.data['documents_deplaces'])
 
     def test_refus_de_l_apercu(self):

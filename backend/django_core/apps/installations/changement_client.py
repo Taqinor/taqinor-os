@@ -5,29 +5,76 @@ Lecture seule, montrée AVANT le geste. L'écriture reste le PATCH de la fiche
 ce qui est à réémettre : rien n'est décidé ici, on lit les mêmes règles
 (D-CHL5-87) — ``documents_remis_au_client`` pour le portail,
 ``identite_client.autre_client`` pour les actes, la trace du client pour les
-attestations.
+attestations. Le devis, le bon de commande et les factures portent LEUR client
+et ne le suivent jamais : ils sont nommés, avec ce qu'il faut en faire.
 """
 from .nom_client import nom_affiche_client
 from .serializers_gel_cloture import documents_remis_au_client
 
 
-def _actes_au_nom_d_un_autre(chantier, nouveau):
-    """``(à réémettre, signés)`` : les actes en vigueur qui se liront au nom
-    d'un autre client une fois ``nouveau`` posé. Le client n'est posé que sur
-    l'instance, le temps de poser la question à la règle, puis rendu."""
+def _nom(client):
+    return (nom_affiche_client(client.prenom, client.nom) or None) if client else None
+
+
+def _reste(piece, au_nom_de, a_faire):
+    return {'piece': piece, 'au_nom_de': au_nom_de, 'a_faire': a_faire}
+
+
+def _nom_acte(acte):
+    from apps.documents.contrats import types as T
+    return ' '.join(filter(None, (T.TITRES[acte.type], acte.reference)))
+
+
+def _actes(chantier, nouveau):
+    """``(brouillons, à réémettre, signés qui restent)``. Un brouillon n'est
+    figé au nom de personne : il se bâtit au nom du client du chantier. Un
+    acte en vigueur est jugé une fois ``nouveau`` posé ; le client n'est posé
+    que sur l'instance, le temps de poser la question à la règle, puis rendu."""
     from apps.documents.contrats import identite_client, types as T
-    emis, signes = [], []
-    ancien = chantier.client
-    chantier.client = nouveau
-    try:
-        for acte in chantier.actes_contractuels.filter(statut__in=(T.EMIS, T.SIGNE)).order_by('pk'):
-            acte.chantier = chantier
-            if identite_client.autre_client(acte):
-                nom = ' '.join(filter(None, (T.TITRES[acte.type], acte.reference)))
-                (emis if acte.statut == T.EMIS else signes).append(nom)
-    finally:
-        chantier.client = ancien
-    return emis, signes
+    actes = list(chantier.actes_contractuels
+                 .filter(statut__in=(T.BROUILLON, T.EMIS, T.SIGNE)).order_by('pk'))
+    ancien, emis, signes = chantier.client, [], []
+
+    def au_nom_d_un_autre_que(client, acte):
+        chantier.client = client
+        try:
+            return identite_client.autre_client(acte)
+        finally:
+            chantier.client = ancien
+
+    for acte in actes:
+        acte.chantier = chantier
+        if not au_nom_d_un_autre_que(nouveau, acte):
+            continue
+        if acte.statut == T.EMIS:
+            emis.append(_nom_acte(acte))
+            continue
+        fige = acte.contenu['client']['nom_complet']
+        signes.append(_reste(
+            _nom_acte(acte), fige if au_nom_d_un_autre_que(ancien, acte) else _nom(ancien) or fige,
+            'déjà signé, jamais réécrit ; le Directeur peut le rouvrir '
+            f'pour le faire signer par {_nom(nouveau)}'))
+    return [_nom_acte(a) for a in actes if a.statut == T.BROUILLON], emis, signes
+
+
+def _pieces_de_vente(chantier, nouveau):
+    """Le devis, le bon de commande et les factures de la vente au nom d'un
+    autre que ``nouveau`` : numéro et geste, JAMAIS un montant."""
+    from apps.ventes.selectors import devis_de_la_societe, factures_de_la_vente
+    from apps.ventes.selectors_portail import documents_du_chantier
+    devis, commande, nom = chantier.devis, chantier.bon_commande, _nom(nouveau)
+    signe = documents_du_chantier(chantier.devis_id, chantier.company)
+    if signe:
+        devis = devis_de_la_societe(signe['devis_id'], chantier.company)
+    brouillon = f"encore en brouillon, à mettre au nom de {nom} avant de l'émettre"
+    pieces = [('Devis', devis, f'à réviser au nom de {nom}'),
+              ('Bon de commande', commande, f'à refaire au nom de {nom}, avec le devis révisé')]
+    pieces += [('Facture', f, f'à refaire, par un avoir puis une nouvelle facture au nom de {nom}')
+               for f in (factures_de_la_vente(devis) if devis else ())]
+    return [_reste(f'{genre} {p.reference}', _nom(p.client),
+                   brouillon if p.statut == 'brouillon' else a_faire)
+            for genre, p, a_faire in pieces
+            if p and p.client_id and p.client_id != nouveau.pk and p.statut != 'annule']
 
 
 def _attestations_a_refaire(chantier, nouveau):
@@ -52,16 +99,17 @@ def _attestations_a_refaire(chantier, nouveau):
 def ce_qui_suit(chantier, nouveau):
     """Le contenu du dialogue (contrat ``chantier_changement_client.json``).
     Le client déjà en place ne fait rien suivre : listes vides."""
-    documents, emis, signes, attestations = [], [], [], []
+    brouillons, documents, a_reemettre, restent = [], [], [], []
     if nouveau.pk != chantier.client_id:
         documents = documents_remis_au_client(chantier, chantier.client)
-        emis, signes = _actes_au_nom_d_un_autre(chantier, nouveau)
-        attestations = _attestations_a_refaire(chantier, nouveau)
-    ancien = chantier.client
+        brouillons, emis, signes = _actes(chantier, nouveau)
+        a_reemettre = emis + _attestations_a_refaire(chantier, nouveau)
+        restent = _pieces_de_vente(chantier, nouveau) + signes
     return {
-        'client_actuel': (nom_affiche_client(ancien.prenom, ancien.nom) or None) if ancien else None,
+        'client_actuel': _nom(chantier.client),
         'client_nouveau': nom_affiche_client(nouveau.prenom, nouveau.nom),
+        'brouillons': brouillons,
         'documents_deplaces': documents,
-        'a_reemettre': emis + attestations,
-        'signes_inchanges': signes,
+        'a_reemettre': a_reemettre,
+        'restent': restent,
     }
