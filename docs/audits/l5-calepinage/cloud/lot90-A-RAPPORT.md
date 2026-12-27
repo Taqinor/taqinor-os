@@ -1,4 +1,4 @@
-PRÊT À JUGER 0417471778
+PRÊT À JUGER 0c9628e259
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -115,6 +115,28 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
   6 OK ; `test_reviser_devis_service`, `test_qjr407_…`, `test_acal_devis_revise_evenement` : 45 OK.
 - Contrat OpenAPI : la forme de la réponse n'a pas changé ; résultat de la vérification dans « Gardes ».
 - Fichiers : `ventes/domain/revision_lignes.py`, `ventes/conception/brouillons.py`.
+
+### Gardes d'architecture rouges sur b8b641af76 (PR #1770) : les cinq corrigées
+- **1, `test_qjr_pipeline_appliquer`** (A12) : `suivre_le_lien_calepinage` appelait `appliquer`. Un lien ne change aucune ligne :
+  il relit maintenant les études par `rafraichir_etudes_du_devis`, comme le fait déjà `calepinage/services/devis.py`. Liste
+  des chemins **non élargie**.
+- **2, `test_imports_croises_ventes`** (A21) : `suppositions.py` était le 47e fichier à importer `ventes`. Il lit la même
+  primitive à sa source, `core.calepinage.pans_poses.lire_pans`. Plafond **inchangé** (46).
+- **3, `test_qjr165_lecteur_layout`** (A13) : `toiture_avec_les_surfaces` relisait le compte de la racine. Elle demande ce
+  compte à `lire_layout`, le lecteur unique. Liste **inchangée**.
+- **4, `test_services_surface`** (A12) : nom `suivre_le_lien_calepinage` **ajouté à la liste**, comme la garde le demande pour un nom public neuf.
+- **5, `test_split_devis_domaine`** (A13) : empreinte de `_calepinage_range` **recapturée**, elle seule. La fonction a été changée
+  exprès après son déplacement ; même geste que les recaptures des 18, 20 et 23/12.
+- **Cause commune** : je ne jouais que les tests voisins de chaque tâche. Je joue désormais, avant chaque poussée, les modules
+  de `ventes`, `calepinage` et `core` qui lisent les sources, puis ceux qui portent un cliquet ou une empreinte.
+- Commit 0c9628e259. Les gardes, rejouées ensemble avec leurs modules : 1, 4 et 5 « Ran 29 tests, OK » ; 2, 3 et
+  `test_services_liens` (A12) « Ran 30 tests, OK ». Rouges reproduits d'abord pour les gardes 1 à 4 ; pour la 5, l'écart relevé
+  directement (un seul symbole).
+- **Les 129 modules qui lisent les sources** : 2 339 tests, 2 erreurs, `core.tests.test_parquer_app` (`test_coquille_complete`,
+  `test_relance_est_un_noop`) : migration d'essai non créée, ma base étant montée sans migrations. Cause probable, à lire en CI.
+- **Les 44 modules à cliquet ou à empreinte** : 1 382 tests, 9 échecs, `test_calx182_module_par_module` (8 sous-tests) et
+  `test_split_devis_solar` (1). Rejoués sur `origin/main` dans ce même environnement : mêmes 9 échecs, donc pas de cette
+  branche. Le premier dit lui-même dépendre de l'image de production.
 
 ## Tâches
 
@@ -428,6 +450,6 @@ E2E_ACCEPTATION=1 E2E_BASE_URL=http://localhost E2E_DJANGO_EXEC="env -C <chemin 
 ## Gardes avant la dernière poussée
 Marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`, `lint-imports`
 (22 contrats) et `check_duplicats_litteraux` : verts. `makemigrations calepinage --check` : aucun écart.
-Rejouées sur 0417471778. Contrat OpenAPI vérifié sur 462fc0a26a (C7) : à jour, 0 avertissement ; aucun de mes commits suivants
+Rejouées sur 0c9628e259. Contrat OpenAPI vérifié sur 462fc0a26a (C7) : à jour, 0 avertissement ; aucun de mes commits suivants
 ne touche un sérialiseur ou une route. Pas revérifié après la fusion de `dev-lot90` (b8b641af76).
 Suite Django complète : non jouée ici, la CI juge.
