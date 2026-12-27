@@ -408,9 +408,8 @@ def raison_onduleur_repris_inadapte(calepinage):
         identifiant = int(repris.get('onduleur_produit'))
     except (TypeError, ValueError):
         return RAISON_REPRIS_HORS_CATALOGUE
-    company = getattr(calepinage, 'company', None)  # lot 90 : un produit actif à fiche incomplète le dit, champ nommé
-    if _produit_actif(company, identifiant, 'onduleur') is None:
-        return raison_fiche_a_completer(company, identifiant, 'onduleur') or RAISON_REPRIS_HORS_CATALOGUE
+    if _produit_actif(getattr(calepinage, 'company', None), identifiant, 'onduleur') is None:
+        return raison_fiche_a_completer(calepinage, identifiant, 'onduleur') or RAISON_REPRIS_HORS_CATALOGUE
     from .chaines import evaluer_onduleurs
     from .configurations_onduleur import _alerte_du_ratio
     from .electrique import _reglages_electrique_societe, conception_du_calepinage
@@ -420,7 +419,7 @@ def raison_onduleur_repris_inadapte(calepinage):
         reglages = _reglages_electrique_societe(calepinage)
         evaluation = evaluer_onduleurs(conception, reglages=reglages)
         if evaluation is None or not getattr(evaluation, 'nombre', None):
-            return raison_fiche_a_completer(company, identifiant, 'onduleur') or RAISON_REPRIS_NON_EVALUE
+            return raison_fiche_a_completer(calepinage, identifiant, 'onduleur') or RAISON_REPRIS_NON_EVALUE
         bloquants = [str(b) for b in getattr(evaluation, 'bloquants', ()) or () if str(b).strip()]
         if bloquants:
             return RAISON_REPRIS_NON_CONFORME % ' ; '.join(bloquants)

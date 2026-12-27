@@ -291,8 +291,8 @@ _TYPE_DIT = {'module': 'Module (panneau)', 'onduleur': 'Onduleur'}
 RAISON_FICHE_A_COMPLETER = 'sa fiche technique est à compléter : %s'
 
 
-def raison_fiche_a_completer(company, identifiant, type_fiche):
-    """ACAL2052 (lot 90) — la vraie cause quand un produit de la société, NON archivé, n'est pas utilisable
+def raison_fiche_a_completer(calepinage, identifiant, type_fiche):
+    """ACAL2052 (lot 90) — la vraie cause quand un produit de la société du calepinage, NON archivé, n'est pas utilisable
     faute de fiche : fiche absente, type de fiche autre que ``type_fiche``, ou champs exigés par le contrôle
     électrique vides (``chaines.CHAMPS_ONDULEUR`` / ``CHAMPS_MODULE``), nommés. ``None`` quand la fiche n'est pas
     en cause : produit supprimé, archivé ou d'une autre société (l'appelant dit alors « plus au catalogue »), ou
@@ -301,6 +301,7 @@ def raison_fiche_a_completer(company, identifiant, type_fiche):
 
     from .chaines import CHAMPS_MODULE, CHAMPS_ONDULEUR, _manquantes
 
+    company = getattr(calepinage, 'company', None)
     if company is None or not isinstance(identifiant, int) or isinstance(identifiant, bool):
         return None
     produit = get_produit_scoped(company, identifiant)
