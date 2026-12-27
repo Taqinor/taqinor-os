@@ -62,6 +62,7 @@ import {
 } from '../../features/installations/statuses'
 import ProduitPicker from '../../components/ProduitPicker'
 import OwnerChain from '../../components/OwnerChain'
+import AttestationsChantier from '../../features/installations/fiche/AttestationsChantier'
 import DocumentsDuChantier from '../../features/installations/fiche/DocumentsDuChantier'
 import ChantierChecklist from './ChantierChecklist'
 // Revue chantier 26/10/2026 — onglet « Matériel & BC » : besoin, commandes,
@@ -336,14 +337,14 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // champ NON touché suit la nouvelle valeur serveur, un champ édité par
   // l'utilisateur garde sa saisie. Le diff envoyé à « Mettre à jour » se
   // calcule contre `initialFields`, donc un champ périmé n'est jamais renvoyé.
-  useResyncForm(initialFields, setFields)
+  // C4 — « Mettre à jour » réussi : ce qui est parti (`fields`), « Enregistré. » tant que rien n'est retouché.
+  const [enregistre, setEnregistre] = useState(false)
+  useResyncForm(initialFields, setFields, enregistre)
   const set = (k, v) => setFields(f => ({ ...f, [k]: v }))
   const dirty = JSON.stringify(fields) !== JSON.stringify(initialFields)
 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
-  // C4 — « Mettre à jour » réussi : « Enregistré. » tant que rien n'est retouché.
-  const [enregistre, setEnregistre] = useState(false)
   // CHT22 — un seul niveau de qualité pour changer le statut : le chemin
   // Select legacy affiche désormais les MÊMES raisons formatées (ch6-blocked-
   // reasons) que le stepper CH6, au lieu d'un message d'erreur brut. Même
@@ -678,7 +679,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       // Sans lui (parc installé), comportement historique : `onSaved` ferme.
       if (onEnregistre) {
         setCurrent((c) => ({ ...c, ...(maj && typeof maj === 'object' ? maj : data) }))
-        setEnregistre(true)
+        setEnregistre(fields) // parti : plus une saisie en attente, même remis en forme par le serveur
         onEnregistre()
         refreshInstallation()
       } else {
@@ -862,6 +863,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const [previewNetworkFailed, setPreviewNetworkFailed] = useState(false)
   const [previewRenderFailed, setPreviewRenderFailed] = useState(false)
   const [previewReloadKey, setPreviewReloadKey] = useState(0)
+  const [versionPhotos, setVersionPhotos] = useState(0) // photo ajoutée ou retirée : la fiche recompte « Photos N »
   const [previewDownloading, setPreviewDownloading] = useState(false)
 
   // Ouvre le panneau d'aperçu pour un document donné (sans télécharger).
@@ -968,10 +970,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   })
 
   // Ouvre l'aperçu d'un document après-vente standard (PV, bon de livraison…).
-  // ADOC73 — `type` (attestation : 'installation' | 'fin_travaux') est transmis
-  // tel quel au serveur ; les autres documents l'ignorent.
-  const openDocument = (kind, filename, title, type) =>
-    openPreview(title, filename, () => documentsApi[kind](current.id, type))
+  const openDocument = (kind, filename, title) =>
+    openPreview(title, filename, () => documentsApi[kind](current.id))
 
   // Fiche de remise / garantie après-vente PREMIUM (langage visuel du devis).
   const openFicheRemise = () =>
@@ -1173,7 +1173,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   )
   const champMotifReouverture = (
     <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
-      Motif de réouverture (Directeur)
+      Motif de la réouverture (Directeur)
       <Input id="ch-motif-reouverture" value={motifReouverture} onChange={(e) => setMotifReouverture(e.target.value)} />
     </label>
   )
@@ -1200,7 +1200,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          {fiche ? fiche({ installation: current, contact, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
+          {fiche ? fiche({ installation: current, contact, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil, versionPhotos })
             : bannieres(Boolean)}
           {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
               calculée ici n'y est rendue que si le serveur ne sert PAS de
@@ -1418,10 +1418,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* « Annuler » du passe-outre : le motif saisi reste en vue, sans refus. */}
               {!statutBlockedReasons && !!motifReouverture && champMotifReouverture}
               {statutBlockedReasons ? (
-                <RaisonsBlocageGate raisons={statutBlockedReasons}>
+                <RaisonsBlocageGate raisons={statutBlockedReasons} champAttendu="#ch-motif-reouverture, #ch-motif-acompte">
                   {/* CIQ621/CIQ630 — un Directeur peut passer outre avec un
-                      motif, journalisé ; il part au prochain enregistrement. */}
-                  {estDirecteur && <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">
+                      motif, journalisé (envoyé au prochain enregistrement). ZB-4 : pas si la réouverture est seule refusée. */}
+                  {estDirecteur && !statutBlockedReasons.every((r) => /r[ée]ouverture/i.test(r)) && <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">
                     Motif de dérogation (Directeur)
                     <Input id="ch-derogation" value={motifDerogation}
                            onChange={(e) => setMotifDerogation(e.target.value)} />
@@ -1773,7 +1773,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             <TabsContent value="photos" className="flex flex-col gap-4">
             {/* ── Photos & fichiers avant/pendant/après (N5) ── */}
             <Section icon={Camera} title="Photos & fichiers">
-              <PhotosReservees><ChantierPhotos installationId={id} installation={current} /></PhotosReservees>
+              <PhotosReservees><ChantierPhotos installationId={id} installation={current} onChange={() => setVersionPhotos((n) => n + 1)} /></PhotosReservees>
             </Section>
             </TabsContent>
 
@@ -1950,16 +1950,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 {!pvReady && (
                   <span className="w-full text-xs text-muted-foreground">{pvTooltip}</span>
                 )}
-                {/* ADOC73 — deux attestations distinctes, soumises à pvReady comme
-                    PV/BL/dossier ; le type part au serveur. */}
-                <Button size="sm" variant="outline" disabled={!pvReady} title={pvTooltip}
-                        onClick={() => openDocument('attestation', `attestation-installation-${current.reference}.pdf`, 'Attestation d’installation', 'installation')}>
-                  Attestation d’installation
-                </Button>
-                <Button size="sm" variant="outline" disabled={!pvReady} title={pvTooltip}
-                        onClick={() => openDocument('attestation', `attestation-fin-travaux-${current.reference}.pdf`, 'Attestation de fin de travaux', 'fin_travaux')}>
-                  Attestation de fin de travaux
-                </Button>
+                <AttestationsChantier installation={current} pret={pvReady} motif={pvTooltip} peutRegenerer={peutGerer}
+                                      ouvrirApercu={openPreview} onRegeneree={refreshInstallation} />
                 <Button size="sm" variant="outline" onClick={() => navigate(`/reporting/archive/chantier/${current.id}`)}>Archive documentaire</Button>
               </div>
             </Section>

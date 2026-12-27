@@ -22,6 +22,7 @@ __all__ = [
     'acomptes_des_ventes', 'acomptes_payes_par_devis',
     'analyse_facturation', 'annotations_engagement_proposition', 'ca_devis_factures_par_clients',
     'calepinage_du_devis', 'carnet_commande_par_mois', 'classer_produit_nom',
+    'cles_des_tranches_a_emettre',
     'comparaison_calepinage_devis', 'compatibilite_du_materiel', 'compatibilites_du_produit', 'comportement_paiement',
     'compter_factures', 'config_carte', 'contexte_conception_devis', 'date_encaissement_prevue',
     'dates_declencheurs', 'declencheurs_actifs', 'devis_a_facturer',
@@ -1838,6 +1839,7 @@ from .selectors_sorties_vente import sorties_de_la_vente  # noqa: E402,F401 — 
 # frontière M3, lecture cross-app par `selectors`.
 from .vente_facturation import (  # noqa: E402 — ré-export (VNT23) (D-ENF22)
     acomptes_des_ventes,
+    cles_des_tranches_a_emettre,
     etat_vente,
     etat_vente_map,
     prochaine_tranche_a_emettre,

@@ -21,6 +21,7 @@ import { detailAvecMessage } from './messageClient'
 import { journeeAFaire } from './journeeAFaire'
 import ReplanifierTelephone from './ReplanifierTelephone'
 import { useHasPermission } from '../../../hooks/useHasPermission'
+import { cheminPlanning } from '../cheminPlanning'
 import usePeutOuvrirPlanning from './usePeutOuvrirPlanning'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { todayLocalIso } from '../../../lib/dateLocale'
@@ -51,12 +52,12 @@ const finDuChantier = (inst) => {
 const RAPPELS = ['confirmer_pose', 'envoyer_rappel_whatsapp']
 const GESTES_CONTACT = [...RAPPELS, 'donner_nouvelles']
 
-function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler, contact }) {
+function tableGestes({ action, installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler, contact }) {
   // C2 — acompte / étape à facturer : la vente du devis lié (même lien que
   // « Voir le devis » du détail), pour qui lit les ventes seulement.
   const vente = peutLireVentes && installation.devis
     && { libelle: 'Ouvrir la vente', onClick: () => navigate(`/ventes/devis?devis=${installation.devis}`) }
-  const planning = peutPlanning && { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
+  const planning = peutPlanning && { libelle: 'Ouvrir le planning', onClick: () => navigate(cheminPlanning(action?.jour, installation.id)) }
   const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
   // Ouvert par la garde servie (`client_site.peut_appeler`), jamais par le numéro seul.
   const whatsapp = contact?.whatsapp && { libelle: 'Écrire sur WhatsApp', onClick: contact.whatsapp }
@@ -87,7 +88,7 @@ const ONGLET_DE_LA_PASTILLE = {
   materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'plan', detail: 'apercu',
 }
 
-export default function FicheChantier({ installation, alertes = null, fermer, retourVers, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false, onSaisie, contact = null }) {
+export default function FicheChantier({ installation, alertes = null, fermer, retourVers, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false, onSaisie, contact = null, versionPhotos = 0 }) {
   const navigate = useNavigate()
   const peutLireVentes = usePeutLireVentes()
   const peutPlanning = usePeutOuvrirPlanning(installation)
@@ -117,6 +118,8 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
     chargerFil()
     return () => { vivant = false }
   }, [id, chargerFil, peutLireVentes])
+  // Photo ajoutée ou retirée depuis l'onglet : la pastille « Photos N » et le fil se relisent.
+  useEffect(() => { if (versionPhotos) chargerFil() }, [versionPhotos, chargerFil])
 
   // « Voir les N entrées plus anciennes » : page suivante du fil (clé `suite`),
   // ajoutée sous les entrées déjà là (une entrée déjà reçue n'est pas doublée).
@@ -236,7 +239,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
             <ProchaineAction action={action} fin={finDuChantier(installation)}
-              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler: rappel.rappeler, contact })}
+              gestes={tableGestes({ action, installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler: rappel.rappeler, contact })}
               occupe={rappel.occupe || deplacer.enCours} refus={rappel.refus || (GESTES_CONTACT.includes(action?.geste) ? contact?.refus : null)} />
             {rappel.dialogue}
           </div>

@@ -1,0 +1,108 @@
+{
+ "etape": "c28",
+ "taches": [
+  "ACHT2000",
+  "ACHT1944",
+  "ACHT2030",
+  "ACHT1954",
+  "ACHT1984"
+ ],
+ "sha_servi": "02a683f4e2",
+ "date": "2026-12-27T00:25:11.037Z",
+ "jour_du_semis": "2026-12-27",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "dossier incomplet au départ",
+   "attendu": "au moins une pièce obligatoire manquante",
+   "lu": "[\"Garanties matériel & production (Garantie non renseignée : ZB Installation — test)\",\"Certificat de recette IEC 62446-1\"]",
+   "ok": true
+  },
+  {
+   "quoi": "avant signature : aucun message « dossier prêt »",
+   "attendu": "aucun lien",
+   "lu": "false",
+   "ok": true
+  },
+  {
+   "quoi": "PV de réception présent sur le chantier d’essai",
+   "attendu": "un acte",
+   "lu": "[[\"contrat_installation\",\"brouillon\"],[\"pv_livraison\",\"brouillon\"],[\"pv_livraison\",\"brouillon\"],[\"pv_reception\",\"brouillon\"],[\"cloture_garanties\",\"brouillon\"]]",
+   "ok": true
+  },
+  {
+   "quoi": "PV émis (passe-outre Directeur : chantier d’essai pas encore « Installé »)",
+   "attendu": "HTTP 200",
+   "lu": "{\"http\":200}",
+   "ok": true
+  },
+  {
+   "quoi": "réception signée (route réelle de signature sur place)",
+   "attendu": "HTTP 200",
+   "lu": "{\"http\":200}",
+   "ok": true
+  },
+  {
+   "quoi": "PV relu signé",
+   "attendu": "pv_signe=true",
+   "lu": "true",
+   "ok": true
+  },
+  {
+   "quoi": "pièce manquante : aucun message « dossier prêt »",
+   "attendu": "aucun lien et pas de wa_url",
+   "lu": "{\"lien\":false,\"wa\":false}",
+   "ok": true
+  },
+  {
+   "quoi": "chaque pièce manquante est nommée dans le motif servi",
+   "attendu": "Garanties matériel & production + Certificat de recette IEC 62446-1",
+   "lu": "il manque au dossier : Garanties matériel & production, Certificat de recette IEC 62446-1",
+   "ok": true
+  },
+  {
+   "quoi": "et à l’écran du bureau",
+   "attendu": "les mêmes noms",
+   "lu": "Pas de message au client : il manque au dossier : Garanties matériel & production, Certificat de recette IEC 62446-1 ",
+   "ok": true
+  },
+  {
+   "quoi": "plus aucune pièce obligatoire ne manque",
+   "attendu": "liste vide",
+   "lu": "[]",
+   "ok": true
+  },
+  {
+   "quoi": "le bureau a le message prêt en un toucher",
+   "attendu": "lien « Dire au client que son dossier est prêt » vers WhatsApp",
+   "lu": "https://wa.me/21260134",
+   "ok": true
+  },
+  {
+   "quoi": "texte préparé (lien non cliqué, rien n’est envoyé)",
+   "attendu": "/votre dossier est prêt/i",
+   "lu": "Bonjour, la réception de votre installation est signée et votre dossier est prêt. Répondez à ce message pour nous dire comment vous souhaitez le recevoir.",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c28-….png",
+  "c28-….png",
+  "c28-….png"
+ ],
+ "notes": [
+  "préparation : lead neuf ZS C28 013478-1 → HTTP 201",
+  "préparation : devis d'essai aux lignes de DEV-202612-0003 (1 lignes) → HTTP 201",
+  "préparation : étude électrique du devis d'essai → HTTP 200 0 modules × 0 Wc = 0,00 kWc crête installés,fenêtre de tension entre -5 °C et 70",
+  "préparation : devis DEV-202612-0014 accepté au bureau → HTTP 200",
+  "préparation : chantier du devis DEV-202612-0014 → HTTP 200",
+  "préparation : garantie 12 mois sur l'article 22810 (remise après) → HTTP 200",
+  "préparation : fiche de recette ouverte → HTTP 201",
+  "préparation : douze essais de recette conformes → HTTP 200",
+  "nettoyage : garantie de l'article 22810 remise à vide"
+ ],
+ "verdict": "PASS"
+}

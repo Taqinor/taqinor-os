@@ -1,0 +1,21 @@
+{
+  "endpoint": "POST /api/django/installations/chantiers/<int:pk>/dossier-as-built/",
+  "forme_serveur": "partielle",
+  "pourquoi": "Réception, « Déposer le dossier as-built » : range le schéma unifilaire ou le plan des chaînes relevé après la pose. CORPS multipart : `type_doc` = `schema_unifilaire` ou `plan_chaines`, `file` = PDF, PNG, JPEG ou WebP (10 Mo au plus). DROITS : ceux de la mise à jour de la fiche (Responsable ou Administrateur, chantiers en « Gérer », jamais le Technicien), sinon 403 ; autre société ou hors portée : 404. RÉPONSE 201 : `detail` = la phrase à dire (avec ce qui manque encore quand le document ne compte pas au dossier : site professionnel, pose réelle non datée ou du jour), `indice` et `date_revision` = la révision ajoutée (jamais un remplacement), `piece` = la ligne « as_built » du pack de remise relue. REFUS : 400 {type_doc|file: [...]} ou {detail} (format, taille) ; 409 {detail} sur un chantier annulé (passe-outre du Directeur).",
+  "corps": {
+    "type_doc": "schema_unifilaire"
+  },
+  "exemple": {
+    "detail": "Document déposé.",
+    "type_doc": "schema_unifilaire",
+    "indice": "A",
+    "date_revision": "2026-12-28",
+    "piece": {
+      "type": "as_built",
+      "libelle": "Dossier as-built / schéma unifilaire",
+      "reference": "Schéma unifilaire (as-built)",
+      "present": true,
+      "obligatoire": true
+    }
+  }
+}

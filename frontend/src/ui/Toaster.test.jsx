@@ -3,6 +3,8 @@ import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { ThemeProvider } from '../design/ThemeProvider'
 import { Toaster, toast, TOASTER_ETROIT, ANNONCE_ASSERTIVE_MS } from './Toaster'
 import { toastError, toastSuccess, toastInfo, toastWarning } from '../lib/toast'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from './Sheet'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from './Dialog'
 
 describe('Toaster (VX196 — announceur assertif des erreurs)', () => {
   it('relaie toastError vers une région role="alert"/aria-live="assertive"', async () => {
@@ -162,5 +164,47 @@ describe('AERR179 — toast cliquable sous une modale', () => {
     fireEvent.click(screen.getByText('Annuler'))
     expect(onClick).toHaveBeenCalledTimes(1)
     document.body.style.pointerEvents = ''
+  })
+})
+
+// D3 — la croix d'un toast fermait la fiche ouverte dessous (l'appui, hors de la fenêtre pour Radix,
+// passait pour un clic sur le fond) et s'annonçait « Close toast ».
+describe('la croix d’un toast ne ferme que le toast', () => {
+  const FENETRES = {
+    fiche: [Sheet, SheetContent, SheetTitle, SheetDescription],
+    dialogue: [Dialog, DialogContent, DialogTitle, DialogDescription],
+  }
+  // Un vrai clic : appui, relâchement, clic (Radix écoute l'appui sur document).
+  const cliquer = (el) => {
+    fireEvent.pointerDown(el, { button: 0 })
+    fireEvent.pointerUp(el, { button: 0 })
+    fireEvent.click(el)
+  }
+
+  it.each(Object.keys(FENETRES))('%s : reste ouverte ; un appui sur le fond la ferme toujours', async (nom) => {
+    const [Racine, Contenu, Titre, Description] = FENETRES[nom]
+    const onOpenChange = vi.fn()
+    render(
+      <ThemeProvider>
+        <Racine open onOpenChange={onOpenChange}>
+          <Contenu showClose={false}><Titre>Chantier</Titre><Description>Contrats</Description></Contenu>
+        </Racine>
+        <Toaster />
+      </ThemeProvider>,
+    )
+    await act(async () => { toastError(`Refus, ${nom} ouverte.`) })
+    // Radix pose son écouteur au tour suivant.
+    await act(async () => { await new Promise((r) => { setTimeout(r, 0) }) })
+    // Les toasts des tests précédents restent dans le magasin de sonner : seul le nôtre compte.
+    const leToast = () => [...document.querySelectorAll('[data-sonner-toast]')]
+      .find((el) => el.textContent.includes(`Refus, ${nom} ouverte.`))
+    await waitFor(() => expect(leToast()).toBeTruthy())
+    const croix = leToast().querySelector('[data-close-button]')
+    expect(croix).toHaveAttribute('aria-label', 'Fermer')
+    await act(async () => { cliquer(croix) })
+    expect(onOpenChange).not.toHaveBeenCalled()
+    await waitFor(() => expect(leToast()).toBeUndefined())
+    await act(async () => { cliquer(document.body) })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

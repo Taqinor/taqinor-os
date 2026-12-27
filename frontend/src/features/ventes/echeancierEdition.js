@@ -133,10 +133,22 @@ export function sommePourcentages(saisie) {
 
 const pctFr = (n) => String(Math.round(n * 10) / 10).replace('.', ',')
 
+/** D1 — la DERNIÈRE tranche, en MAD et telle que le serveur l'a posée, vaut
+ *  le reste : il la recalcule au nouveau total (`echeancier_au_reste`). */
+function derniereEstLeReste(saisie) {
+  const t = saisie[saisie.length - 1]
+  const o = t._origine
+  return saisie.length > 1 && t.unite === UNITE_MONTANT && !!o
+    && MOTS_MONTANT.has(String(o.unite ?? '').trim().toLowerCase())
+    && nombre(o.pct_or_montant) === nombre(t.valeur)
+}
+
 /** AGNR37 — la raison (phrase) qui interdit d'enregistrer cette saisie, ou
  *  `null` : tranche vide ; tout en % dont Σ ≠ 100 (tolérance 0,01, comme
  *  `valider_echeancier`) ; une tranche en MAD : Σ convertie en % du TTC ≠ 100
- *  (sans TTC connu, aucune conversion n'est inventée). */
+ *  (sans TTC connu, aucune conversion n'est inventée). Dernière tranche = reste
+ *  posé par le serveur : seules les autres sont jugées (elles tiennent dans le
+ *  TTC), un prix qui change ne bloque donc pas l'enregistrement. */
 export function erreurEcheancier(saisie, totalTtc) {
   if (!Array.isArray(saisie) || !saisie.length) return null
   const vide = saisie.findIndex(t => String(t.valeur ?? '').trim() === '')
@@ -144,11 +156,12 @@ export function erreurEcheancier(saisie, totalTtc) {
   const total = nombre(totalTtc)
   const enMontant = saisie.some(t => t.unite === UNITE_MONTANT)
   if (enMontant && total <= 0) return null
+  const reste = enMontant && derniereEstLeReste(saisie)
   const somme = enMontant
-    ? saisie.reduce((s, t) => s + (t.unite === UNITE_MONTANT
+    ? (reste ? saisie.slice(0, -1) : saisie).reduce((s, t) => s + (t.unite === UNITE_MONTANT
       ? (nombre(t.valeur) / total) * 100 : nombre(t.valeur)), 0)
     : sommePourcentages(saisie)
-  if (Math.abs(somme - 100) <= 0.01) return null
+  if (Math.abs(somme - 100) <= 0.01 || (reste && somme < 100)) return null
   return `Total des tranches : ${pctFr(somme)} %${enMontant ? ' du TTC' : ''} — il doit faire 100 %.`
 }
 

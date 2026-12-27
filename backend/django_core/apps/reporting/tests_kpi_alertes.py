@@ -123,6 +123,56 @@ class TestKpiAlerteCrud(KpiAlerteBase):
         self.assertTrue(corps[tech.pk].endswith('— seuil franchi.'), corps[tech.pk])
         self.assertFalse(any(ch.isdigit() for ch in corps[tech.pk]), corps[tech.pk])
 
+    def test_valeur_de_stock_de_la_societe_selon_la_portee_du_role(self):
+        """Même règle que la tuile (``lit_la_valeur_du_stock``) : le Commercial
+        livré voit les prix de vente mais reste borné à ses chiffres — ni
+        valeur servie, ni alerte à créer, ni chiffre notifié ; le Directeur,
+        si."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        livres = dict(CANONICAL_SYSTEM_ROLES)
+        comptes, apis = {}, {}
+        for nom in ('Commercial', 'Directeur'):
+            role = Role.objects.create(company=self.company, nom=nom,
+                                       permissions=list(livres[nom]))
+            comptes[nom] = User.objects.create_user(
+                username=f'xplt6_{nom}', password='x',
+                company=self.company, role=role)
+            apis[nom] = APIClient()
+            apis[nom].credentials(
+                HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(comptes[nom])}')
+        alerte = KpiAlerte.objects.create(
+            company=self.company, kpi=KpiAlerte.Kpi.VALEUR_STOCK_TOTALE,
+            operateur=KpiAlerte.Operateur.SUP, seuil=Decimal('60'),
+            derniere_valeur=Decimal('98765.43'))
+        url = '/api/django/reporting/kpi-alertes/'
+
+        borne = apis['Commercial'].get(f'{url}{alerte.id}/')
+        self.assertEqual(borne.status_code, 200, borne.data)
+        self.assertIsNone(borne.data['derniere_valeur'])
+        entier = apis['Directeur'].get(f'{url}{alerte.id}/')
+        self.assertEqual(entier.status_code, 200, entier.data)
+        self.assertEqual(Decimal(str(entier.data['derniere_valeur'])),
+                         Decimal('98765.43'))
+
+        # L'export accordé lui ouvre l'écriture de la vue, jamais la valeur.
+        role = comptes['Commercial'].role
+        role.permissions = [*role.permissions, 'reporting_export']
+        role.save(update_fields=['permissions'])
+        sonde = apis['Commercial'].post(url, {
+            'nom': 'Sonde', 'kpi': KpiAlerte.Kpi.VALEUR_STOCK_TOTALE,
+            'operateur': KpiAlerte.Operateur.SUP, 'seuil': '0'}, format='json')
+        self.assertEqual(sonde.status_code, 400, sonde.data)
+
+        alerte.destinataires_utilisateurs.add(*comptes.values())
+        with mock.patch('apps.reporting.kpi_alertes._compute_valeur_stock_totale',
+                        return_value=Decimal('98765.43')), \
+                mock.patch('apps.notifications.services.notify') as notify:
+            evaluate_kpi_alerte(alerte)
+        corps = {appel.args[0].pk: appel.kwargs['body'] for appel in notify.call_args_list}
+        self.assertTrue(corps[comptes['Commercial'].pk].endswith('— seuil franchi.'))
+        self.assertIn('98765.43', corps[comptes['Directeur'].pk])
+
     def test_gated_to_responsable_or_admin(self):
         limited = User.objects.create_user(
             username='limited_kpi', password='x', company=self.company)

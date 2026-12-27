@@ -59,8 +59,8 @@ from django.utils import timezone
 from core.dates import aujourd_hui_local, maintenant_local
 
 from .carte_chantier import (
-    etape_utile, initiale_equipe, niveaux_des_chantiers, phrase_du_fait, phrase_finie,
-    position_du_site, resumes_materiel)
+    cles_a_emettre, etape_utile, geste_de_la_tranche, initiale_equipe, niveaux_des_chantiers,
+    phrase_du_fait, phrase_finie, position_du_site, resumes_materiel)
 from .conflits_chantier import a_dire_hors_conflit, lignes_des_conflits, phrase_du_conflit
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
 from .gps_tracking_service import fin_de_l_arret
@@ -768,8 +768,9 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     heritees = equipes_heritees(company, [*interventions, *planifiees], datees, jour)
     prefetch_related_objects([e for e, _t in heritees.values() if e is not None], 'membres')
     equipes_dites = _equipes_dites(heritees)
-    detail = _equipes_sorties(interventions, du_jour, company, user, heritees,
-                              [i for i in planifiees if i.date_prevue == jour], datees)
+    detail, equipes_cachees = _equipes_sorties(interventions, du_jour, company, user, heritees,
+                                               [i for i in planifiees if i.date_prevue == jour], datees,
+                                               portee[1] if portee else ())
     absences = _absences_des_equipes(company, detail, jour)
     for d in detail:
         info = absences.get(d['equipe_id'], {}).get(jour)
@@ -811,7 +812,8 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         # technicien seul, même sur site, reste dans ``detail`` et ``sur_le_terrain``.
         'equipes_sorties': {
             'sorties': sum(1 for d in equipes if d['statut'] in ('sur_site', 'en_route')),
-            'total': len(equipes), 'detail': detail},
+            'total': len(equipes), 'detail': detail,
+            'lecture_partielle': equipes_cachees or any(d['lecture_partielle'] for d in detail)},
         'a_regler': a_regler,
         # Deux unités pour « À régler » : la tuile compte des CHANTIERS
         # (``synthese.nb_a_regler``), le panneau liste des FAITS (ses lignes,
@@ -823,8 +825,10 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
 
 
 def _equipes_sorties(interventions, du_jour, company, user, heritees,
-                     planifiees_du_jour=(), datees=None):
-    """Détail des équipes (et techniciens seuls) du jour avec leur statut.
+                     planifiees_du_jour=(), datees=None, mes_equipes=()):
+    """``(détail, cachees)`` : les équipes (et techniciens seuls) du jour avec
+    leur statut, puis ``cachees`` : la société a au moins une équipe active que
+    ce compte ne voit pas. Une liste vide n'est alors pas « aucune équipe ».
 
     ``planifiees_du_jour`` : les interventions du jour lues par le Planning
     (``qui_sort``), équipes de ``user`` comprises. ``du_jour`` ne porte, pour
@@ -835,10 +839,15 @@ def _equipes_sorties(interventions, du_jour, company, user, heritees,
     N3 — l'équipe est celle qui pose (``planning_semaine._qui_pose``), héritée
     du chantier comprise (``heritees``) : la même que « sur le terrain ».
 
+    ``lecture_partielle`` — la règle du Planning (G1) : pour un compte borné,
+    l'équipe d'un autre (hors ``mes_equipes``) n'est jamais dite sans chantier,
+    il ne lit pas toute sa journée. Dit pour toute équipe d'un autre, occupée
+    ou non : la réponse ne révèle pas qu'un chantier existe.
+
     Statut, heure (``depuis``) et mots (``etat_libelle``) : ``_journee``."""
     from core.scoping import visible_user_ids
     from .planning_semaine import _qui_pose
-    par_equipe, seuls = {}, {}
+    par_equipe, seuls, comptes = {}, {}, visible_user_ids(user)
     connues = {i.pk for i in du_jour}
     d_equipe = [i for i in planifiees_du_jour
                 if i.pk not in connues and _qui_pose(i, heritees)[0] is not None]
@@ -849,26 +858,29 @@ def _equipes_sorties(interventions, du_jour, company, user, heritees,
         elif technicien is not None:
             seuls.setdefault(technicien.pk, (technicien, []))[1].append(i)
     equipes = Equipe.objects.filter(company=company, actif=True).order_by('nom', 'pk')
-    if visible_user_ids(user) is not None:
+    if comptes is not None:
         qui = [_qui_pose(i, heritees)[0] for i in interventions]
         qui += [heritees.get(c.pk, (None, None))[0] for lot in (datees or {}).values() for c in lot]
         visibles = {e.pk for e in qui if e is not None}
-        equipes = [e for e in equipes.prefetch_related('membres')
+        actives = list(equipes.prefetch_related('membres'))
+        equipes = [e for e in actives
                    if e.pk in visibles or any(m.pk == user.pk for m in e.membres.all())]
     else:
-        equipes = list(equipes)
+        actives = equipes = list(equipes)
     maintenant = _maintenant()
     detail = [{'equipe_id': e.pk, 'technicien_id': None, 'nom': e.nom,
                'initiale': initiale_equipe(e.nom),
-               **_journee(par_equipe.get(e.pk, ()), maintenant), 'motif': None, 'jusquau': None}
+               **_journee(par_equipe.get(e.pk, ()), maintenant), 'motif': None, 'jusquau': None,
+               'lecture_partielle': comptes is not None and e.pk not in mes_equipes}
               for e in equipes]
     for tech_id, (tech, siennes) in sorted(seuls.items(), key=lambda kv: (_nom_technicien(kv[1][0]), kv[0])):
         nom = _nom_technicien(tech)
         detail.append({'equipe_id': None, 'technicien_id': tech_id, 'nom': nom,
                        'initiale': initiale_equipe(nom),
                        **_journee(siennes, maintenant, feminin=False),
-                       'motif': None, 'jusquau': None})
-    return detail
+                       'motif': None, 'jusquau': None,
+                       'lecture_partielle': comptes is not None and tech_id not in comptes})
+    return detail, len(actives) > len(equipes)
 
 
 def _meteo_a_risque(interventions, datees, user, jour):
@@ -1121,7 +1133,7 @@ def _ligne_conflit(conflit, ivs, jour):
         'installation_ids': list(dict.fromkeys(i.installation_id for i in ivs))}
 
 
-def _etat_argent(chantier, tranches, faits):
+def _etat_argent(chantier, tranches, faits, a_emettre=()):
     """ACHT1512 — ``{niveau, libelle}`` de l'argent dû, dans les mots de la
     carte (``phrase_du_fait``) : l'acompte pas reçu avant la pose, sinon la
     première tranche due, celle que la carte nomme."""
@@ -1130,27 +1142,38 @@ def _etat_argent(chantier, tranches, faits):
             and Installation.canonical_statut(chantier.statut) in statuts_avant_pose()):
         fait = 'acompte'
     niveau, libelle = phrase_du_fait(
-        fait, chantier, {**faits, 'tranche_due': tranches[0]['libelle']})
+        fait, chantier, {**faits, 'tranche_due': tranches[0]['libelle'],
+                         'tranche_a_facturer': tranches[0]['cle'] in a_emettre})
     return {'niveau': niveau, 'libelle': libelle}
 
 
-def _ligne_argent(chantier, tranches, faits=None):
+def _ligne_argent(chantier, tranches, faits=None, a_emettre=()):
     """ACHT1530 — UNE ligne par chantier, qui nomme chaque tranche due (jamais
     deux lignes du même chantier) ; montant dit seulement s'il est servi.
     ACHT1512 — ``etat`` redit l'argent dû avec les mots de la carte, sans
-    montant ; ``faits`` : ceux de la carte (aucun pour un chantier clôturé)."""
+    montant ; ``faits`` : ceux de la carte (aucun pour un chantier clôturé).
+
+    ``a_emettre`` : les clés dont la facture n'est pas émise (à créer ou en
+    brouillon), lues par ``cles_a_emettre`` comme la carte. Ces tranches se
+    disent « À facturer », les autres « À encaisser » ; ``cles_a_facturer``
+    les nomme pour l'écran, qui regroupe les lignes."""
     from .fil_chantier import _en_dh
-    detail = ', '.join(
-        t['libelle'] + (f" ({_en_dh(t['montant_ttc'])})" if t['montant_ttc'] is not None else '')
-        for t in tranches)
+    dites = {}
+    for t in sorted(tranches, key=lambda t: t['cle'] in a_emettre):
+        dites.setdefault(geste_de_la_tranche(t['cle'] in a_emettre), []).append(
+            t['libelle'] + (f" ({_en_dh(t['montant_ttc'])})" if t['montant_ttc'] is not None else ''))
+    detail = ' '.join(
+        phrase_finie(f"{geste[0].upper()}{geste[1:]} : {', '.join(noms)}")
+        for geste, noms in dites.items())
     acompte_seul = [t['cle'].split('#')[0] for t in tranches] == ['acompte']
     return {
         'genre': 'a_encaisser', 'installation_id': chantier.pk, 'reference': chantier.reference,
-        'titre': _titre(chantier), 'detail': phrase_finie(f'À encaisser : {detail}'),
-        'etat': _etat_argent(chantier, tranches, faits or {}),
+        'titre': _titre(chantier), 'detail': detail,
+        'etat': _etat_argent(chantier, tranches, faits or {}, a_emettre),
         'bouton': "Demander l'acompte" if acompte_seul else "Voir l'argent",
         'geste': 'demander_acompte' if acompte_seul else 'facturer_etape',
-        'nb_tranches': len(tranches), 'total_ttc': _total_servi(tranches)}
+        'nb_tranches': len(tranches), 'total_ttc': _total_servi(tranches),
+        'cles_a_facturer': [t['cle'] for t in tranches if t['cle'] in a_emettre]}
 
 
 def _a_regler(donnees, actifs, materiel, peut_commander, jour, oppositions=None):
@@ -1182,7 +1205,10 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour, oppositions=None)
     from .whatsapp_client import refus_de_contact
     a_regler = []
     faits = donnees.get('_faits', {})
-    argent = [_ligne_argent(c, tranches, faits.get(c.pk)) for c, tranches in donnees.get('_argent', ())]
+    dus = donnees.get('_argent', ())
+    a_emettre = cles_a_emettre([c for c, _tranches in dus])
+    argent = [_ligne_argent(c, tranches, faits.get(c.pk), a_emettre.get(c.devis_id, ()))
+              for c, tranches in dus]
     dits = {x['installation_id'] for x in argent if x['etat']['niveau'] == 'a_regler'}
     a_dire = {c.pk: (c, etat) for c, etat in a_dire_hors_conflit(
         donnees.get('_a_regler', ()), faits) if c.pk not in dits}

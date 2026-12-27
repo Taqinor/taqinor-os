@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5529, operations: 8409, components: 4303}
+counts: {paths: 5531, operations: 8411, components: 4307}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1796,6 +1796,7 @@ operations:
 - get /api/django/installations/chantiers/{id}/documents-vente/ -> django_installations_chantiers_documents_vente_retrieve
 - get /api/django/installations/chantiers/{id}/documents-vente/devis-signe/ -> django_installations_chantiers_documents_vente_devis_signe_retrieve
 - get /api/django/installations/chantiers/{id}/documents-vente/recu-acompte/ -> django_installations_chantiers_documents_vente_recu_acompte_retrieve
+- post /api/django/installations/chantiers/{id}/dossier-as-built/ -> django_installations_chantiers_dossier_as_built_create
 - get /api/django/installations/chantiers/{id}/etapes/ -> django_installations_chantiers_etapes_retrieve
 - get /api/django/installations/chantiers/{id}/etat-assistant/ -> django_installations_chantiers_etat_assistant_retrieve
 - get /api/django/installations/chantiers/{id}/fil/ -> django_installations_chantiers_fil_retrieve
@@ -6047,6 +6048,7 @@ operations:
 - get /api/v1/installations/chantiers/{id}/documents-vente/ -> v1_installations_chantiers_documents_vente_retrieve
 - get /api/v1/installations/chantiers/{id}/documents-vente/devis-signe/ -> v1_installations_chantiers_documents_vente_devis_signe_retrieve
 - get /api/v1/installations/chantiers/{id}/documents-vente/recu-acompte/ -> v1_installations_chantiers_documents_vente_recu_acompte_retrieve
+- post /api/v1/installations/chantiers/{id}/dossier-as-built/ -> v1_installations_chantiers_dossier_as_built_create
 - get /api/v1/installations/chantiers/{id}/etapes/ -> v1_installations_chantiers_etapes_retrieve
 - get /api/v1/installations/chantiers/{id}/etat-assistant/ -> v1_installations_chantiers_etat_assistant_retrieve
 - get /api/v1/installations/chantiers/{id}/fil/ -> v1_installations_chantiers_fil_retrieve
@@ -11190,6 +11192,7 @@ components:
 - Departement
 - DepartementRequest
 - DeplacerPoseRequeteRequest
+- DepotAsBuiltRequeteRequest
 - DepotConsignation
 - DepotConsignationRequest
 - DepotPublic
@@ -11256,6 +11259,8 @@ components:
 - DevisFacturerCompletRequestRequest
 - DevisFacturerCompletResponse
 - DevisFacturerVenteApercu
+- DevisFacturerVenteBrouillonAEmettre
+- DevisFacturerVenteBrouillonFacture
 - DevisFacturerVenteErreur
 - DevisFacturerVenteFacture
 - DevisFacturerVenteMontants
@@ -14242,6 +14247,7 @@ components:
 - TypeChampSignatureRequest
 - TypeContenuEnum
 - TypeDemandeEnum
+- TypeDocEnum
 - TypeDossierEnum
 - TypeEchangeEnum
 - TypeEquipementEnum

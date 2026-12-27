@@ -9,6 +9,7 @@ import json
 import pathlib
 
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.installations.models import (
@@ -72,8 +73,12 @@ class RecetteCIPortailTests(TestCase):
         self.assertEqual(vue['reserves_ouvertes'], [{
             'description': 'Étiquette de repérage manquante',
             'date_echeance': '2026-10-26'}])
-        self.assertEqual(vue['date_reception_provisoire'], '2026-10-13')
+        # Sans PV signé, la réception n'est pas dite au client.
+        self.assertIsNone(vue['date_reception_provisoire'])
         self.assertIsNone(vue['date_reception_definitive'])
+        Installation.objects.filter(pk=self.chantier.pk).update(signe_le=timezone.now())
+        vue = self._get(self.chantier).data['recette_ci']
+        self.assertEqual(vue['date_reception_provisoire'], '2026-10-13')
 
     def test_g1_le_montant_d_une_reserve_n_arrive_jamais_au_portail(self):
         """Critique finale lot 3 (G1) — ROUGE AVANT : le client lisait

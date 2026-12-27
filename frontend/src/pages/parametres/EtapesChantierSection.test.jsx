@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, act, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { AxiosError } from 'axios'
+import { toast } from 'sonner'
+import api from '../../api/axios'
 
 /* CH5 — smoke de l'éditeur d'étapes/gates chantier : il se monte, charge les
    étapes, montre les commandes de configuration au Directeur et les cache à un
@@ -26,10 +29,12 @@ import installationsApi from '../../api/installationsApi'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import EtapesChantierSection from './EtapesChantierSection'
 
-function makeStore({ role = 'admin', role_nom = 'Directeur' } = {}) {
+function makeStore({
+  role = 'admin', role_nom = 'Directeur', permissions = ['passe_outre_directeur'],
+} = {}) {
   return configureStore({
     reducer: {
-      auth: (s = { role, role_nom, permissions: [], user: null }) => s,
+      auth: (s = { role, role_nom, permissions, user: null }) => s,
     },
   })
 }
@@ -76,13 +81,20 @@ describe('CH5 EtapesChantierSection', () => {
     expect(screen.getByPlaceholderText('Nouvelle étape…')).toBeInTheDocument()
   })
 
-  it('passe en lecture seule pour un non-Directeur', async () => {
-    await renderSection({ role: 'normal', role_nom: 'Technicien' })
+  // Le serveur refuse l'Administrateur en 403 (`est_directeur`) : rien ne lui est offert.
+  it.each([
+    { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] },
+    { role: 'admin', role_nom: 'Administrateur', permissions: ['roles_gerer', 'parametres_modifier'] },
+  ])('passe en lecture seule pour un non-Directeur ($role_nom)', async (compte) => {
+    await renderSection(compte)
     await waitFor(() =>
       expect(screen.getByDisplayValue('Visite technique')).toBeInTheDocument())
     // Message lecture seule + pas de champ d'ajout.
     expect(screen.getByText(/lecture seule/i)).toBeInTheDocument()
     expect(screen.queryByPlaceholderText('Nouvelle étape…')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Rendre|Désactiver|Activer|Monter|Descendre|Supprimer/ })).toBeNull()
+    expect(screen.getByDisplayValue('Visite technique')).toBeDisabled()
   })
 
   it('enregistre le renommage d’une étape au blur', async () => {
@@ -129,9 +141,38 @@ describe('CH5 EtapesChantierSection', () => {
   })
 
   it('désactive les seuils en lecture seule', async () => {
-    await renderSection({ role: 'normal', role_nom: 'Technicien' })
+    await renderSection({ role: 'normal', role_nom: 'Technicien', permissions: [] })
     await screen.findByLabelText('Photos minimum')
     expect(screen.getByLabelText('Photos minimum')).toBeDisabled()
     expect(screen.getByLabelText('% de checklist minimum')).toBeDisabled()
+  })
+})
+
+/* ZB-1 — clé d'étape en doublon : le message commun (intercepteur) et l'écran
+   disaient tous deux le refus, sous le nom technique « Cle ». L'écriture passe
+   par la VRAIE api et la vraie instance axios (seul le transport est simulé). */
+describe('ZB-1 — un doublon de clé se dit une seule fois, sous « Clé »', () => {
+  const PHRASE = "Cette clé d'étape existe déjà."
+
+  it('« Ajouter » un libellé déjà pris : un seul message', async () => {
+    const reel = (await vi.importActual('../../api/installationsApi')).default
+    installationsApi.saveStageChantier.mockImplementationOnce(reel.saveStageChantier)
+    const adapterAvant = api.defaults.adapter
+    api.defaults.adapter = async (config) => {
+      const response = { status: 409, data: { cle: [PHRASE] }, headers: {}, config, statusText: '' }
+      throw new AxiosError('refus', 'ERR_BAD_REQUEST', config, null, response)
+    }
+    const erreurs = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    try {
+      await renderSection()
+      fireEvent.change(screen.getByPlaceholderText('Nouvelle étape…'), { target: { value: 'Visite technique' } })
+      fireEvent.click(screen.getByRole('button', { name: /Ajouter/ }))
+      await waitFor(() => expect(erreurs).toHaveBeenCalled())
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+      expect(erreurs.mock.calls.map((c) => c[0])).toEqual([`Clé : ${PHRASE}`])
+    } finally {
+      api.defaults.adapter = adapterAvant
+      erreurs.mockRestore()
+    }
   })
 })

@@ -10,13 +10,14 @@ import SignatureActeDialog from '../../../pages/installations/contrats/Signature
 import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../../lib/champsIgnores'
 import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
-import { actionPrincipale, detailErreur, libelleStatut, raisonAncienClient } from '../../../pages/installations/contrats/outils'
+import { actionPrincipale, detailErreur, direReponsePerdue, libelleStatut, raisonAncienClient } from '../../../pages/installations/contrats/outils'
 import LiensProcesVerbal from './LiensProcesVerbal'
 import AccesClient from './AccesClient'
 import GestesReserve from './GestesReserve'
 import IdentifiantsManquants from './IdentifiantsManquants'
 import PrevenirClient, { PrevenirDossier } from './PrevenirClient'
 import ListePieces from './ListePieces'
+import PiecesAFournir from './PiecesAFournir'
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
 import pointsRecette, { bilanConstats, bilanRecette, constatNettoye, constatsClient } from './pointsRecette'
@@ -232,6 +233,7 @@ export default function ReceptionChantier() {
   const ciblePhoto = useRef(null)
   const [photoNouvelle, setPhotoNouvelle] = useState(null)
   const [packDit, setPackDit] = useState(false)
+  const [asBuiltDit, setAsBuiltDit] = useState(null)
   const [accesDit, setAccesDit] = useState(null) // la phrase du serveur après « Créer maintenant »
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
@@ -397,6 +399,8 @@ export default function ReceptionChantier() {
     if (action === 'signer') { if (rappels.length) setAvantSigner(true); else setASigner(true) }
     else if (action === 'emettre') setAEmettre(true)
   }
+  // Réponse perdue sur un geste d'acte : même phrase que l'onglet Contrats, après relecture — l'acte est peut-être émis.
+  const relireApresPerte = () => documentsApi.dossierContrats(id, { suppressErrorToast: true }).then(charger).then((etat) => !etat.sansReponse, () => false)
   const emettrePuisSigner = async () => {
     setAEmettre(false)
     setOccupe(true)
@@ -409,7 +413,9 @@ export default function ReceptionChantier() {
       const frais = (await charger())?.dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte)
       if (frais && actionPrincipale(frais) === 'signer') setASigner(true)
       else setSuite("L'acte est émis, mais le serveur ne l'ouvre pas encore à la signature : voyez l'onglet Contrats du chantier.")
-    } catch (err) { noterRefus('acte', err) } finally { setOccupe(false) }
+    } catch (err) {
+      noterRefus('acte', err?.response ? err : { response: { data: { detail: await direReponsePerdue(relireApresPerte) } } })
+    } finally { setOccupe(false) }
   }
   // D-CHL5-18 — l'aperçu et l'envoi suivent ce que le serveur sert (`lisible`,
   // `peut_envoyer`) ; sans le droit des prix, le PDF et le lien sont sans montant.
@@ -707,6 +713,8 @@ export default function ReceptionChantier() {
               {auDossier && remise.peut_cocher === true ? <p className="ch-reception__note ch-reception__liens"><button type="button" className="ch-reception__lien" onClick={() => setACocher(true)}>Noter les pièces remises une à une</button></p> : null}
               {/* Tour 3 (Y5) — la carte des identifiants sort du défilement : toujours visible. */}
               {identifiantsManquants}
+              <PiecesAFournir pieces={pieces} droits={reception.pieces_a_fournir} chantier={id} occupe={occupe} dit={asBuiltDit} refus={refusDe('as_built')}
+                onDeposer={(type, fichier) => { setAsBuiltDit(null); geste('as_built', () => installationsApi.deposerAsBuilt(id, type, fichier).then((r) => setAsBuiltDit(r?.data?.detail)), null, { quoi: 'La pièce déposée' }) }} />
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
           {!pieces.length && genererPack ? <p className="ch-reception__note ch-reception__liens">{genererPack}</p> : null}
@@ -843,7 +851,7 @@ export default function ReceptionChantier() {
         onFermer={() => setWa(null)}
         onOuvrir={() => { if (wa?.wa_url) window.open(wa.wa_url, '_blank', 'noopener'); setWa(null) }} />
       {aSigner && acte && (
-        <SignatureActeDialog open acte={acte} onOpenChange={(o) => { if (!o) setASigner(false) }}
+        <SignatureActeDialog open acte={acte} onPerte={relireApresPerte} onOpenChange={(o) => { if (!o) setASigner(false) }}
           onSigned={() => { setASigner(false); charger() }} />
       )}
     </main>

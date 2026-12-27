@@ -225,7 +225,8 @@ def _consommation_payload(intervention, public=False):
 
     ``public`` — porte du client (page et PDF de son lien) : ce qui est posé, et
     rien d'autre. Le prévu, l'écart et la justification, écrite pour le bureau,
-    ne sortent pas."""
+    ne sortent pas ; une quantité à 0 non plus (rien n'a été posé). Le bureau,
+    lui, garde cette ligne avec sa justification."""
     from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
     if cons is None or not cons.valide:
@@ -251,7 +252,7 @@ def _consommation_payload(intervention, public=False):
             else not est_prestation(None, designation=li.designation))]
     if public:
         return [{'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
-                 'quantite_utilisee': dites[id(li)]} for li in servies]
+                 'quantite_utilisee': dites[id(li)]} for li in servies if dites[id(li)]]
     return [
         {
             'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
@@ -347,6 +348,40 @@ def _acces_au_site(inst, public):
     }
 
 
+def statut_imprime(intervention):
+    """Le statut du compte rendu, jamais en retard sur les heures imprimées à
+    côté : l'arrivée et le retour se notent sans avancer le statut
+    (``field_services.enregistrer_arrivee``), d'où « À préparer » à côté d'un
+    retour. Terminée ou validée : le statut lui-même. Sinon la plus avancée des
+    deux lectures ; rentré sans terminer : « Non terminée ». Rien n'est écrit."""
+    S = intervention.Statut
+    if intervention.statut in (S.TERMINEE, S.VALIDEE):
+        return intervention.get_statut_display()
+    arrivee, retour = intervention.arrivee_site_le, intervention.retour_depot_le
+    # Une arrivée notée APRÈS un retour ouvre un second passage.
+    if retour and not (arrivee and arrivee > retour):
+        return 'Non terminée'
+    selon_les_heures = (S.SUR_SITE if arrivee
+                        else S.EN_ROUTE if intervention.depart_depot_le else S.A_PREPARER)
+    ordre = intervention.STATUT_ORDER
+    return str(max(S(intervention.statut), selon_les_heures, key=ordre.index).label)
+
+
+def jour_realise_imprime(intervention):
+    """Le jour « Réalisée le » du compte rendu : celui de la page du client
+    (``jours_reels.jour_du_compte_rendu``), jamais le jour d'un clic. ``None``
+    tant que l'intervention n'est pas finie (la page n'existe pas encore) ou
+    sans jour connu : le gabarit imprime alors la date prévue."""
+    from datetime import date
+
+    from .jours_reels import jour_du_compte_rendu
+    S = intervention.Statut
+    if intervention.statut not in (S.TERMINEE, S.VALIDEE):
+        return None
+    jour = jour_du_compte_rendu(intervention)
+    return date.fromisoformat(jour) if jour else None
+
+
 def compte_rendu_pdf(intervention, prenoms=False):
     """Génère le compte-rendu d'intervention (PDF, octets). Client-facing.
     ``prenoms`` : porte publique du client — intervenants par leur prénom."""
@@ -357,7 +392,7 @@ def compte_rendu_pdf(intervention, prenoms=False):
     context.update({
         'intervention': intervention,
         'type_intervention': intervention.get_type_intervention_display(),
-        'statut': intervention.get_statut_display(),
+        'statut': statut_imprime(intervention),
         'chantier_reference': inst.reference if inst else '',
         'client': client,
         'client_telephone': _telephone_imprime(inst, getattr(client, 'telephone', '')),
@@ -370,7 +405,7 @@ def compte_rendu_pdf(intervention, prenoms=False):
         # publique du client (``prenoms`` : P47-02).
         **_acces_au_site(inst, public=prenoms),
         'date_prevue': intervention.date_prevue,
-        'date_realisee': intervention.date_realisee,
+        'date_realisee': jour_realise_imprime(intervention),
         'arrivee_site_le': _heure_locale(intervention.arrivee_site_le),
         'depart_depot_le': _heure_locale(intervention.depart_depot_le),
         'retour_depot_le': _heure_locale(intervention.retour_depot_le),

@@ -123,6 +123,7 @@ class TestLienRapportToken(TestCase):
 
     def test_date_realisee_jamais_le_jour_du_clic(self):
         from datetime import timedelta
+        from unittest import mock
 
         from django.utils import timezone
 
@@ -135,11 +136,23 @@ class TestLienRapportToken(TestCase):
             company=self.company, intervention=self.interv, field='statut',
             kind=InterventionActivity.Kind.MODIFICATION,
             new_value=str(Intervention.Statut.VALIDEE.label))
+
+        def dit_par_le_pdf():
+            # Le PDF du même jeton remet au gabarit le jour de la page.
+            with mock.patch('apps.installations.intervention_pdf._render_html',
+                            return_value='') as rendu, \
+                    mock.patch('apps.installations.intervention_pdf._html_to_pdf',
+                               return_value=b'%PDF'):
+                self.assertEqual(APIClient().get(f'{url}pdf/').status_code, 200)
+            return rendu.call_args[0][1]['date_realisee']
+
         self.assertIsNone(APIClient().get(url).data['date_realisee'])
+        self.assertIsNone(dit_par_le_pdf())
         arrivee = timezone.now() - timedelta(days=8)
         Intervention.objects.filter(pk=self.interv.pk).update(arrivee_site_le=arrivee)
         self.assertEqual(APIClient().get(url).data['date_realisee'],
                          timezone.localtime(arrivee).date().isoformat())
+        self.assertEqual(dit_par_le_pdf(), timezone.localtime(arrivee).date())
 
     def test_public_page_no_login(self):
         token = self.interv.ensure_lien_rapport_token()

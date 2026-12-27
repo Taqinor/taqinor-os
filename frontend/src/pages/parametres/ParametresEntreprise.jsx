@@ -783,6 +783,14 @@ export default function ParametresEntreprise() {
 
   const handleSave = (e) => {
     e.preventDefault()
+    // Un seul <form> couvre tous les onglets : un bouton sans `type`, la touche
+    // Entrée ou un dialogue (portail React) d'une section qui s'enregistre
+    // elle-même ne doit jamais écrire le profil de la société.
+    if (saveModelForTab(tab) !== 'form') return
+    enregistrerProfil()
+  }
+
+  const enregistrerProfil = () => {
     // APAR16 — le payload est construit par la MÊME coercition pour l'état
     // chargé (`initialSnapshot`) et pour la saisie : seuls les champs dont la
     // valeur envoyée diffère partent, avec l'`updated_at` lu au chargement
@@ -906,7 +914,7 @@ export default function ParametresEntreprise() {
   const accent = form.couleur_principale || '#1d4ed8'
   // Le bouton d'enregistrement du profil n'apparaît que sur les onglets qui
   // portent des champs du profil (les autres réglages s'enregistrent seuls).
-  const showSave = ['societe', 'leads', 'devis', 'avance'].includes(tab)
+  const showSave = saveModelForTab(tab) === 'form'
   const lectureSeule = !canModifier && TABS_ECRITURE_PARAMETRES.includes(tab)
 
   // AERR169 — écran d'attente seulement tant qu'AUCUN profil n'est là : une relecture
@@ -921,8 +929,8 @@ export default function ParametresEntreprise() {
   // Bouton d'enregistrement du profil. Le NOM ACCESSIBLE reste exactement
   // « Enregistrer » (contrat e2e) : pendant l'envoi le bouton est désactivé et
   // affiche un spinner, l'état « Enregistré ! » n'apparaît qu'après succès.
-  const saveButton = (
-    <Button type="submit" loading={saving} disabled={saving || lectureSeule}
+  const boutonProfil = (props) => (
+    <Button {...props} loading={saving}
       variant={saved ? 'success' : 'default'} className="self-start">
       {saving ? 'Enregistrement…' : saved ? (
         <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>
@@ -931,6 +939,7 @@ export default function ParametresEntreprise() {
       )}
     </Button>
   )
+  const saveButton = boutonProfil({ type: 'submit', disabled: saving || lectureSeule })
 
   // Tout l'état + tous les handlers passés tels quels aux sections. Chaque
   // section ne destructure que ce dont elle a besoin ; comme le sac contient
@@ -1083,7 +1092,16 @@ export default function ParametresEntreprise() {
           <SectionGardee actif={tab === 'documents'} vue={vues.documents}><DocumentsSection /></SectionGardee>
           {/* N64/N65 — section autonome (barème ONEE + ROI/productible). */}
           <SectionGardee actif={tab === 'tarification'} vue={vues.tarification}><TarificationSection /></SectionGardee>
-          {tab === 'stock'    && <StockSection {...ctx} />}
+          {/* L'onglet Stock enregistre ses capacités par SON bouton : `type`
+              « button », car ses référentiels (marques, catégories…) ne doivent
+              jamais écrire le profil en soumettant le formulaire. */}
+          {tab === 'stock' && (
+            <StockSection {...ctx} lectureSeule={!canModifier}
+              boutonEnregistrer={boutonProfil({
+                type: 'button', onClick: enregistrerProfil,
+                disabled: saving || !canModifier,
+              })} />
+          )}
           {/* WR5 — opérations stock avancées + export/sauvegarde (admin). */}
           <SectionGardee actif={tab === 'donnees'} vue={vues.donnees}><DonneesSection /></SectionGardee>
           {/* N58 — section autonome (charge & enregistre sa propre config). */}

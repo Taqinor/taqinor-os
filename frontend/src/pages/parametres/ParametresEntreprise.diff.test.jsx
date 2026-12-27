@@ -215,3 +215,39 @@ describe('Réglages d’argent selon le profil (D-CHL5-67, D-CHL5-69)', () => {
     expect(screen.queryByText(/^\s*(Prestations commerce|Contrôle interne du prix)/)).toBeNull()
   })
 })
+
+describe('Onglet Stock — son bouton « Enregistrer » écrit les interrupteurs', () => {
+  const PROFIL_STOCK = {
+    ...PROFIL,
+    stock_lots_series_actif: true, stock_colisage_actif: true, stock_scan_actif: true,
+  }
+  const LIBELLES = [/Lots & numéros de série/, /Colisage/, /Scan code-barres/]
+
+  beforeEach(() => { definirProfil(PROFIL_STOCK) })
+  afterEach(() => { cleanup(); updateProfile.mockReset() })
+
+  async function basculerEtEnregistrer() {
+    rendreParametresEntreprise(undefined, '/?onglet=stock')
+    await screen.findByRole('switch', { name: LIBELLES[0] })
+    LIBELLES.forEach((name) => fireEvent.click(screen.getByRole('switch', { name })))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1))
+  }
+
+  it('envoie les trois interrupteurs et annonce le succès', async () => {
+    updateProfile.mockImplementation((data) => Promise.resolve({ data: { ...PROFIL_STOCK, ...data } }))
+    await basculerEtEnregistrer()
+    expect(updateProfile.mock.calls[0][0]).toEqual({
+      stock_lots_series_actif: false, stock_colisage_actif: false, stock_scan_actif: false,
+      updated_at: PROFIL.updated_at,
+    })
+    expect(await screen.findByText('Profil enregistré avec succès.')).toBeInTheDocument()
+  })
+
+  it('dit le refus du serveur en clair', async () => {
+    updateProfile.mockImplementation(() => Promise.reject(
+      { response: { status: 403, data: { detail: 'Réglage refusé par le serveur.' } } }))
+    await basculerEtEnregistrer()
+    expect(await screen.findByText(/Réglage refusé par le serveur\./)).toBeInTheDocument()
+  })
+})
