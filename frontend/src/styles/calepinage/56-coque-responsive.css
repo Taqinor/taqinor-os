@@ -248,6 +248,9 @@
      de 44 px réservée sur toute la hauteur coupait chaque phrase à 262 px. Compté avec les avis les plus longs (facteur CO₂ non
      renseigné, chaînes non calculables, simulation absente) : c'est l'avis CO₂ qui coupait la 5ᵉ carte sur une société neuve. */
   .cdoc-ecran .cdoc-carte { position: relative; gap: 14px; min-height: 0; padding: 5px 8px 5px 13px; }
+  /* Lot 92 — vignette de 66 px (maquette v2) tant que les cartes sont courtes ; un avis servi les allonge : vignette de 42 px, sinon la 5e carte sort du cadre. */
+  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-carte { gap: 10px; padding-left: 8px; }
+  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-vignette { width: 42px; height: auto; aspect-ratio: 66 / 89; }
   .cdoc-ecran .cdoc-carte-texte { display: flow-root; }
   .cdoc-ecran .cdoc-carte-texte::before { content: ''; float: right; padding: 20px; }
   .cdoc-ecran .cdoc-carte > .cdoc-icone { position: absolute; top: 2px; right: 4px; }

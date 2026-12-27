@@ -174,6 +174,26 @@ Corrigé :
 L'écran n'attend que ces deux appels. Les 34,8 s et 36,2 s, relevées pendant des 502, viennent probablement de l'ERP d'essai saturé : non
 prouvé, ses journaux n'ont pas été lus. Pour trancher : rejouer le clic sur la pile de revue au repos, onglet réseau ouvert.
 
+## P6 — tâches encore ouvertes, une ligne chacune
+
+@@E2E@@
+
+| Tâche | État côté écran |
+|---|---|
+| ACAL1917 | Code et tests faits. L'attente après enregistrement est acceptée par le fondateur (D-ACAL-393) : prête à juger |
+| ACAL2170 | Faite : le cas « Lot 69 (a) » n'est plus en `fixme`, il passe sur ma pile |
+| ACAL1286 | @@1286@@ |
+| ACAL1346 | @@1346@@ |
+| ACAL1347 | @@1347@@ |
+| ACAL1426, ACAL384 | P4 |
+| ACAL1302, 1312, 1314, 1834, 1835 | P1 à P3, à juger par un relecteur neuf |
+| ACAL464, 2173 | Serveur (cloud A dit ACAL464 prête à juger) |
+| ACAL2060 | Serveur, plan transverse |
+| ACAL487 | Bloquée : la page publique qui porterait la vue 3D n'est pas routée ; son corps de tâche reste à écrire |
+| ACAL2149 | Geste de l'orchestrateur : lancer la commande sur la vraie base et montrer la liste à Reda |
+| ACAL2147, 2148 | Bloquées fondateur. Question : « Voici les devis dont le chiffre changerait : on applique le calcul unique ? » (la liste vient d'ACAL2149) |
+| ACAL351, 490, 1031, 1254, 1327, 1449, 1554, 1673, 1757, 1841, 1975, 2028, 2029, 2035, 2052 | Acceptations en direct : jouées par l'orchestrateur, jamais par une lane. Celles qui demandent une simulation neuve attendent PVGIS |
+
 ## P7 — ACAL1219, facture recalée au barème dans le générateur : défaut réel, corrigé
 
 - **Trouvé en écrivant le test** : la carte « Aperçu de la Simulation » ne disait plus JAMAIS le recalage. Elle lisait `consommation.detail`,
@@ -191,6 +211,19 @@ prouvé, ses journaux n'ont pas été lus. Pour trancher : rejouer le clic sur l
   « Installation » ». Les autres phrases du serveur ne changent pas.
 - **Test** : `reviserDevis.test.jsx` (« lot 90 (B37) »), nourri de la phrase produite par `LIGNE_GARDEE_A_VERIFIER`. Pas vu à l'écran.
 - **Geste** : réviser un devis envoyé portant « Main d'oeuvre et pose » en plus de « Installation ».
+
+## Corrigé en rejouant les specs
+
+- **Régression de P3a** : à 1280 × 720, les initiales des mois passaient sous l'écran (bas à 746 px pour 704). Ma règle « une ligne de devis
+  suit » l'emportait sur celle des fenêtres basses. Corrigé dans la feuille 56 ; `calepinage-mesures-hauteurs.spec.js` (B78) repasse.
+- **Régression de P2** : sur un dossier avec avis (facteur CO₂ absent), la carte DXF sortait du cadre (962 px pour 884) à cause des vignettes
+  de 66 px. Elles reviennent à 42 px dès qu'un avis est servi ; sans avis, 66 px comme la maquette. `calepinage-parcours.spec.js` (« cinq
+  cartes entières ») repasse.
+- **Cinq autres cas de `calepinage-parcours.spec.js` sont rouges sur ma pile, et le sont aussi sur la base gelée c5952c3183**, construite et
+  jouée à part : CAL221, CALX130, CALX386, ACAL987, ACAL1641. Pas causés par le lot 92 ; causes non cherchées.
+- **Deux attentes de cette spec changées, voulu** : le pied de Résultats fait 104 px (la maquette) au lieu de 168, son plancher passe de 160
+  à 104 ; Guidé / Expert est attendu dans le bandeau de la tablette et non dans « Plus ». Le plafond de 22 ne bouge pas ; le curseur
+  d'heure, que la liste de D-ACAL-283 ne compte pas, est mis hors compte par son nom.
 
 ## Goldens régénérés (changement voulu, P2)
 
