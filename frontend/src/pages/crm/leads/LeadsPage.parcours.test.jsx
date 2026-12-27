@@ -16,9 +16,12 @@ import { render, cleanup, screen, waitFor, fireEvent, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
 import crmReducer from '../../../features/crm/store/crmSlice'
-import { PIPELINE_STAGES, EMPTY_FILTERS } from '../../../features/crm/stages'
+import {
+  PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, EMPTY_FILTERS,
+} from '../../../features/crm/stages'
+import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
 
 vi.mock('../../../api/crmApi', () => {
   const vide = () => Promise.resolve({ data: [] })
@@ -27,12 +30,15 @@ vi.mock('../../../api/crmApi', () => {
 })
 
 import crmApi from '../../../api/crmApi'
+import recordsApi from '../../../api/recordsApi'
 import LeadsPage from './LeadsPage'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../../design/ThemeProvider'
 import { Toaster } from '../../../ui/Toaster'
 import { mockMatchMedia } from '../../../test/matchMedia'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
+import { installerShimsJsdom } from '../../../test/shimsEcran'
+import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 
 // La vue liste est `lazy` : elle se transforme ici, pas sous le délai d'un `findBy`.
 await import('./views/ListView')
@@ -53,12 +59,13 @@ const LEADS = [
 const PERMISSIONS = ['crm_voir', 'crm_creer', 'crm_modifier', 'crm_export']
 
 function Adresse() {
-  return <div data-testid="adresse">{useLocation().search}</div>
+  // `data-navigation` : PUSH, REPLACE ou POP (dernière écriture d'adresse).
+  return <div data-testid="adresse" data-navigation={useNavigationType()}>{useLocation().search}</div>
 }
 const params = () => new URLSearchParams(screen.getByTestId('adresse').textContent)
 
-function monter({ role = 'responsable', url = '/crm/leads' } = {}) {
-  const auth = { role, permissions: PERMISSIONS, user: { id: 5, username: 'moi', is_staff: false } }
+function monter({ role = 'responsable', url = '/crm/leads', permissions = PERMISSIONS } = {}) {
+  const auth = { role, permissions, user: { id: 5, username: 'moi', is_staff: false } }
   const store = configureStore({
     reducer: { crm: crmReducer, auth: (s = auth) => s },
     middleware: (gdm) => gdm({ serializableCheck: false, immutableCheck: false }),
@@ -87,6 +94,8 @@ const chip = (nom) => screen.getByRole('button', { name: nom })
 beforeEach(() => {
   mockMatchMedia(false)
   crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, results: LEADS, next: null } })
+  // `clearAllMocks` garde les réponses posées : sans vue enregistrée par défaut.
+  crmApi.listSavedViews.mockResolvedValue({ data: [] })
 })
 afterEach(() => {
   cleanup()
@@ -309,5 +318,382 @@ describe('LeadsPage — gestes', () => {
     expect(crmApi.getLeads).toHaveBeenLastCalledWith(
       { archived: 'all', page: 1, page_size: expect.any(Number) }, expect.anything())
     expect(screen.queryByText(/Aucun lead actif ne correspond/)).toBeNull()
+  })
+})
+
+/* ── Barre d'actions en masse, sélection, perdu, relance ─────────────────── */
+
+const VUE_LISTE_ = '/crm/leads?view=liste'
+const barreMasse = () => screen.queryByRole('region', { name: 'Actions en masse' })
+const coche = (nom) => screen.getByRole('checkbox', { name: `Sélectionner ${nom}` })
+const menuCarte = async (nom) => {
+  await userEvent.click(await screen.findByRole(
+    'button', { name: `Actions du lead ${nom}` }, { timeout: 10000 }))
+}
+const servir = (...leads) => crmApi.getLeads.mockResolvedValue({
+  data: { ...LISTE, count: leads.length, results: leads, next: null },
+})
+
+async function ouvrirListeEtCocher(...noms) {
+  installerShimsJsdom({ pointerCapture: true })
+  const rendu = monter({ url: VUE_LISTE_ })
+  await attendreLead(noms[0])
+  for (const nom of noms) await userEvent.click(coche(nom))
+  return rendu
+}
+
+describe('LeadsPage — barre d\'actions en masse', () => {
+  it('vers l\'étape « au froid » : la raison est exigée, sans « plus tard à date », et envoyée', async () => {
+    crmApi.bulkLeads.mockResolvedValue({ data: { updated: 1, unchanged: 0, skipped: [] } })
+    await ouvrirListeEtCocher('Alpha')
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Étape' }))
+    await userEvent.click(within(barreMasse()).getByRole('combobox'))
+    await userEvent.click(await screen.findByRole('option', { name: STAGE_LABELS[COLD_STAGE] }))
+
+    const appliquer = within(barreMasse()).getByRole('button', { name: 'Appliquer' })
+    expect(appliquer).toBeDisabled()
+
+    await userEvent.click(within(barreMasse()).getByRole('combobox', { name: 'Raison de mise au Froid' }))
+    const proposees = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(proposees).toEqual(RAISONS_FROID.map(([, libelle]) => libelle))
+    // Le contrat serveur fait foi : tous ses codes sauf ceux en attente.
+    const attendus = Object.entries(documentContrat('crm', 'lead').notes.codes_raison)
+      .filter(([, etat]) => etat !== 'standby').map(([code]) => code).sort()
+    expect(RAISONS_FROID.map(([code]) => code).sort()).toEqual(attendus)
+    expect(attendus).not.toContain('plus_tard_date')
+
+    const [code, libelle] = RAISONS_FROID[0]
+    await userEvent.click(screen.getByRole('option', { name: libelle }))
+    await userEvent.click(appliquer)
+    await waitFor(() => expect(crmApi.bulkLeads.mock.calls).toEqual([[{
+      ids: [1], action: 'set_stage', stage: COLD_STAGE, parc_raison: code,
+    }]]))
+  })
+
+  it('la barre flotte dans son enveloppe, exporte la sélection et « Désélectionner » la ferme', async () => {
+    crmApi.exportLeadsXlsx.mockRejectedValue(new Error('hors ligne'))
+    await ouvrirListeEtCocher('Alpha', 'Bravo')
+    expect(barreMasse().closest('.lp-bulk-float')).not.toBeNull()
+    expect(barreMasse()).toHaveTextContent('2 sélectionnés')
+
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Exporter Excel' }))
+    await waitFor(() => expect(crmApi.exportLeadsXlsx.mock.calls).toEqual([[[1, 2]]]))
+
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Désélectionner' }))
+    expect(barreMasse()).toBeNull()
+    expect(coche('Alpha')).not.toBeChecked()
+  })
+
+  it('Échap ferme la barre, et ses écouteurs clavier sont tous retirés', async () => {
+    const actifs = new Set()
+    const { addEventListener, removeEventListener } = window
+    const poser = vi.spyOn(window, 'addEventListener').mockImplementation((type, fn, opts) => {
+      if (type === 'keydown') actifs.add(fn)
+      addEventListener.call(window, type, fn, opts)
+    })
+    const oter = vi.spyOn(window, 'removeEventListener').mockImplementation((type, fn, opts) => {
+      if (type === 'keydown') actifs.delete(fn)
+      removeEventListener.call(window, type, fn, opts)
+    })
+    try {
+      const { unmount } = await ouvrirListeEtCocher('Alpha')
+      fireEvent.keyDown(document.body, { key: 'Enter' })
+      expect(barreMasse()).not.toBeNull()
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(barreMasse()).toBeNull()
+
+      await userEvent.click(coche('Alpha'))
+      unmount()
+      expect(actifs.size).toBe(0)
+    } finally {
+      poser.mockRestore()
+      oter.mockRestore()
+    }
+  })
+
+  it('Échap ne vide jamais la sélection à travers une couche ouverte', async () => {
+    await ouvrirListeEtCocher('Alpha')
+
+    // Échap déjà consommé par un autre composant.
+    const consommer = (e) => e.preventDefault()
+    document.body.addEventListener('keydown', consommer)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    document.body.removeEventListener('keydown', consommer)
+    expect(barreMasse()).not.toBeNull()
+
+    // Menu « Plus » réellement ouvert : Échap ferme le menu, pas la sélection.
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: "Plus d'actions en masse" }))
+    await screen.findByRole('menu')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    expect(barreMasse()).not.toBeNull()
+
+    // Chaque forme de couche ouverte, une par une.
+    for (const attributs of [
+      { role: 'dialog', 'data-state': 'open' },
+      { role: 'menu', 'data-state': 'open' },
+      { 'data-radix-popper-content-wrapper': '' },
+    ]) {
+      const couche = document.createElement('div')
+      Object.entries(attributs).forEach(([k, v]) => couche.setAttribute(k, v))
+      document.body.appendChild(couche)
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      couche.remove()
+      expect(barreMasse()).not.toBeNull()
+    }
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(barreMasse()).toBeNull()
+  })
+
+  it('pendant un glisser, la copie de la carte passe au-dessus de la barre (z 1200)', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    const carte = document.querySelector('[data-lead-id="1"]')
+    fireEvent.mouseDown(carte, { button: 0, clientX: 100, clientY: 50 })
+    fireEvent.mouseMove(document, { clientX: 140, clientY: 50 })
+    await waitFor(() => expect(document.querySelector('[style*="z-index: 1200"]')).not.toBeNull())
+    fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' })
+    fireEvent.mouseUp(document)
+  })
+
+  it('chaque vue du sélecteur a une infobulle qui commence par son nom accessible', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    const radios = within(screen.getByRole('radiogroup', { name: 'Changer de vue' })).getAllByRole('radio')
+    expect(radios).toHaveLength(6)
+    for (const radio of radios) {
+      const nom = radio.textContent.trim()
+      expect(nom).not.toBe('')
+      expect(radio.getAttribute('title')?.split(' — ')[0]).toBe(nom)
+    }
+    expect(screen.getByRole('radio', { name: 'Vue liste' }))
+      .toHaveAttribute('title', 'Vue liste — la vue la plus dense')
+  })
+})
+
+describe('LeadsPage — sélection élaguée par le filtre', () => {
+  const TROIS = [lead(1, 'Alpha'), lead(2, 'Bravo'), lead(3, 'Charlie')]
+
+  it('le filtre réduit la sélection agie sans la perdre : 3, puis 1, puis 3', async () => {
+    servir(...TROIS)
+    crmApi.bulkLeads.mockResolvedValue({ data: { updated: 1, unchanged: 0, skipped: [] } })
+    await ouvrirListeEtCocher('Alpha', 'Bravo', 'Charlie')
+    expect(barreMasse()).toHaveTextContent('3 sélectionnés')
+
+    await userEvent.type(recherche(), 'Bravo')
+    await waitFor(() => expect(barreMasse()).toHaveTextContent('1 sélectionné'))
+    await userEvent.clear(recherche())
+    await waitFor(() => expect(barreMasse()).toHaveTextContent('3 sélectionnés'))
+
+    await userEvent.type(recherche(), 'Bravo')
+    await waitFor(() => expect(barreMasse()).toHaveTextContent('1 sélectionné'))
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
+    await waitFor(() => expect(crmApi.bulkLeads.mock.calls[0]).toEqual([{ ids: [2], action: 'archive' }]))
+  })
+
+  it('un lead sélectionné mais disparu à la relecture sort du compte', async () => {
+    servir(...TROIS)
+    crmApi.bulkLeads.mockResolvedValue({ data: { updated: 3, unchanged: 0, skipped: [] } })
+    await ouvrirListeEtCocher('Alpha', 'Bravo', 'Charlie')
+
+    // La relecture qui suit l'action de masse ne rend plus Bravo.
+    servir(TROIS[0], TROIS[2])
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Bravo' })).toBeNull())
+    await waitFor(() => expect(barreMasse()).toHaveTextContent('2 sélectionnés'))
+  })
+})
+
+describe('LeadsPage — marquer perdu depuis la carte, la ligne et la prévision', () => {
+  // `perdus=avec` : par défaut un lead perdu quitte l'écran.
+  // Un seul mot : depuis une carte du kanban, l'espace est avalé (cas figé plus bas).
+  const MOTIF = 'Budget'
+  const perduOk = () => crmApi.updateLead.mockImplementation((id, data) => Promise.resolve({
+    data: { ...LEADS[0], ...data, id },
+  }))
+  async function saisirMotif() {
+    await userEvent.type(await screen.findByPlaceholderText('Motif de perte'), MOTIF)
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+  }
+  async function depuisCarte(url) {
+    monter({ url })
+    await menuCarte('Alpha')
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Marquer perdu/ }))
+  }
+  async function depuisLigne() {
+    monter({ url: `${VUE_LISTE_}&perdus=avec` })
+    await attendreLead('Alpha')
+    const rangee = screen.getByRole('button', { name: 'Alpha' }).closest('tr')
+    await userEvent.click(within(rangee).getByRole('button', { name: 'Marquer perdu' }))
+  }
+
+  it.each([
+    ['la carte du kanban', () => depuisCarte('/crm/leads?perdus=avec'), 'affiche'],
+    ['la ligne de la liste', depuisLigne, 'affiche'],
+    ['la carte de la prévision', () => depuisCarte('/crm/leads?view=prevision&perdus=avec'), 'retire'],
+  ])('depuis %s : envoie le motif et met l\'écran à jour sans relire la liste', async (_, ouvrir, apres) => {
+    perduOk()
+    await ouvrir()
+    const lectures = crmApi.getLeads.mock.calls.length
+
+    await saisirMotif()
+
+    await waitFor(() => expect(crmApi.updateLead.mock.calls).toEqual(
+      [[1, { perdu: true, motif_perte: MOTIF }]]))
+    if (apres === 'affiche') {
+      expect(await screen.findByText('Perdu', { selector: '.lv-badge-perdu, .kb-card *' }))
+        .toBeInTheDocument()
+    } else {
+      // La prévision ne compte que les leads ouverts : la carte en sort.
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Actions du lead Alpha' })).toBeNull())
+    }
+    expect(screen.queryByPlaceholderText('Motif de perte')).toBeNull()
+    expect(crmApi.getLeads.mock.calls.length).toBe(lectures)
+  })
+
+  it('en échec : la fenêtre reste ouverte, le message serveur est sous le champ, sans toast', async () => {
+    crmApi.updateLead.mockRejectedValue({
+      response: { status: 400, data: { motif_perte: ['Motif refusé par le serveur.'] } },
+    })
+    await depuisCarte('/crm/leads')
+
+    await saisirMotif()
+
+    expect(await screen.findByText('Motif refusé par le serveur.')).toHaveAttribute('role', 'alert')
+    expect(screen.getByPlaceholderText('Motif de perte')).toHaveValue(MOTIF)
+    expect(screen.getAllByText('Motif refusé par le serveur.')).toHaveLength(1)
+    expect(screen.queryByText('Perdu')).toBeNull()
+  })
+
+  // Comportement ACTUEL, figé tel quel (défaut) : la fenêtre ouverte depuis une
+  // carte du kanban laisse la touche Espace remonter au glisser clavier de la
+  // carte, qui l'intercepte ; l'espace du motif n'est jamais saisi.
+  it('carte du kanban : l\'espace tapé dans le motif est avalé par le glisser clavier', async () => {
+    await depuisCarte('/crm/leads')
+    const champ = await screen.findByPlaceholderText('Motif de perte')
+    await userEvent.type(champ, 'Trop cher')
+    expect(champ).toHaveValue('Tropcher')
+    // Clôt le glisser clavier ainsi démarré (ses écouteurs vivent sur `document`).
+    fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' })
+  })
+
+  it('sans le droit de modifier : aucune action « perdu », ni au menu ni en ligne', async () => {
+    const droits = PERMISSIONS.filter((p) => p !== 'crm_modifier')
+    monter({ permissions: droits })
+    await attendreCarte('Alpha')
+    await menuCarte('Alpha')
+    expect(await screen.findByRole('menuitem', { name: 'Ouvrir' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Marquer perdu/ })).toBeNull()
+
+    cleanup()
+    monter({ url: VUE_LISTE_, permissions: droits })
+    await attendreLead('Alpha')
+    expect(screen.queryByRole('button', { name: 'Marquer perdu' })).toBeNull()
+  })
+})
+
+describe('LeadsPage — planifier une relance depuis une carte', () => {
+  const fenetre = () => document.querySelector('[data-call-log-popover]')
+  // Le refus posé par le cas « perdu en échec » survit à `clearAllMocks`.
+  // Accolades : une fonction rendue par `beforeEach` serait rejouée au nettoyage.
+  beforeEach(() => {
+    crmApi.updateLead.mockResolvedValue({ data: {} })
+  })
+
+  async function ouvrirDepuisMenu(nom) {
+    await menuCarte(nom)
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Planifier une relance' }))
+    await waitFor(() => expect(fenetre()).not.toBeNull())
+  }
+
+  it('menu de carte : la planification s\'ouvre sans issue d\'appel, puis enregistre et relit', async () => {
+    servir(lead(1, 'Alpha'))
+    const activite = vi.spyOn(recordsApi, 'createActivity').mockResolvedValue({ data: {} })
+    monter()
+    await attendreCarte('Alpha')
+    await ouvrirDepuisMenu('Alpha')
+    expect(within(fenetre()).getByText('Planifier une relance')).toBeInTheDocument()
+    expect(within(fenetre()).queryByRole('group')).toBeNull()
+    const lectures = crmApi.getLeads.mock.calls.length
+
+    // La saisie survit à une fermeture puis une réouverture (fenêtre montée).
+    await userEvent.type(within(fenetre()).getByLabelText('Objet (facultatif)'), 'Rappeler le matin')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(fenetre()).toBeNull())
+    await ouvrirDepuisMenu('Alpha')
+    expect(within(fenetre()).getByLabelText('Objet (facultatif)')).toHaveValue('Rappeler le matin')
+
+    await userEvent.click(within(fenetre()).getByRole('button', { name: 'Demain' }))
+    await userEvent.click(within(fenetre()).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(
+      1, expect.objectContaining({ relance_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })))
+    await waitFor(() => expect(fenetre()).toBeNull())
+    await waitFor(() => expect(crmApi.getLeads.mock.calls.length).toBeGreaterThan(lectures))
+    expect(activite).toHaveBeenCalledWith(expect.objectContaining({ id: 1, summary: 'Rappeler le matin' }))
+    activite.mockRestore()
+  })
+
+  it('ligne d\'action de la carte : ouvre la planification du lead concerné', async () => {
+    servir(lead(1, 'Alpha'), lead(2, 'Bravo', { stage: PIPELINE_STAGES[2] }))
+    monter()
+    await attendreCarte('Bravo')
+    const raccourci = screen.getByRole('button', { name: '→ Planifier une relance' })
+    expect(raccourci.closest('[data-lead-id]')).toHaveAttribute('data-lead-id', '2')
+
+    await userEvent.click(raccourci)
+    await waitFor(() => expect(fenetre()).not.toBeNull())
+    await userEvent.click(within(fenetre()).getByRole('button', { name: 'Demain' }))
+    await userEvent.click(within(fenetre()).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(crmApi.updateLead.mock.calls[0]?.[0]).toBe(2))
+  })
+
+  it('une relance déjà prévue est affichée dans la fenêtre', async () => {
+    servir(lead(1, 'Alpha', { relance_date: '2031-03-04' }))
+    monter()
+    await attendreCarte('Alpha')
+    await ouvrirDepuisMenu('Alpha')
+    await userEvent.click(within(fenetre()).getByRole('button', { name: 'Demain' }))
+    expect(within(fenetre()).getByRole('group', { name: 'Relance déjà planifiée' }))
+      .toHaveTextContent('Une relance est déjà prévue le 04/03/2031.')
+  })
+
+  it('la fiche ouverte sur `focusSection` déplie la section visée et l\'amène à l\'écran', async () => {
+    installerShimsJsdom()
+    const defilement = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const fiche = { ...LEADS[0], note: '' }
+    crmApi.getLead.mockResolvedValue({ data: fiche })
+    const ouvrirFiche = (focusSection) => {
+      const store = configureStore({
+        reducer: { crm: crmReducer, auth: (s = { permissions: PERMISSIONS, user: { id: 5 } }) => s },
+      })
+      return render(
+        <Provider store={store}>
+          <MemoryRouter>
+            <ConfirmProvider>
+              <LeadWorkspace lead={fiche} onClose={vi.fn()} onSaved={vi.fn()} focusSection={focusSection} />
+            </ConfirmProvider>
+          </MemoryRouter>
+        </Provider>,
+      )
+    }
+    const sections = () => [...document.querySelectorAll('[data-nav-id]')]
+      .filter((n) => n.querySelector('button[aria-expanded]'))
+
+    ouvrirFiche(null)
+    await waitFor(() => expect(sections().length).toBeGreaterThan(0))
+    const repliee = sections().find((n) => n.querySelector('button[aria-expanded="false"]'))
+    const cible = repliee.getAttribute('data-nav-id')
+    cleanup()
+    localStorage.clear()
+    defilement.mockClear()
+
+    ouvrirFiche(cible)
+    await waitFor(() => expect(document.querySelector(`[data-nav-id="${cible}"] button[aria-expanded]`))
+      .toHaveAttribute('aria-expanded', 'true'))
+    await waitFor(() => expect(defilement.mock.contexts.map((n) => n.getAttribute?.('data-nav-id')))
+      .toContain(cible))
+    defilement.mockRestore()
   })
 })
