@@ -1645,7 +1645,7 @@ def _contour(outline):
     return None
 
 
-def parametres_de_societe(company):
+def parametres_de_societe(company, avec_origine=False):
     """CAL45 — les réglages calepinage de ``company``, TOUJOURS complets.
 
     ÉQUIVALENCE GARANTIE : une société qui n'a JAMAIS réglé quoi que ce soit
@@ -1655,28 +1655,16 @@ def parametres_de_societe(company):
     parce qu'elle est vide ou parce que le serveur l'a omise.
 
     Lecture PURE : aucun enregistrement n'est créé ici (un GET qui écrit en
-    base est un GET qui ment).
+    base est un GET qui ment). ``avec_origine`` : plus les textes d'origine, pour l'empreinte de
+    simulation seule (``services.parametres.lire_les_reglages``).
     """
-    from .models import ParametresCalepinage
+    from .services.parametres import lire_les_reglages, sans_origine
 
-    vide = {section: {} for section in SECTIONS_PARAMETRES}
-    if company is None:
-        return vide
-
-    def lire():
-        reglages = (ParametresCalepinage.objects
-                    .filter(company=company)
-                    .order_by('id')
-                    .first())
-        if reglages is None:
-            return vide
-        return {
-            section: (getattr(reglages, section, None) or {})
-            for section in SECTIONS_PARAMETRES
-        }
     # ACAL2085 — une fois par PAGE de liste des devis (copie servie) ; ailleurs, lu à chaque appel.
     cle = ('parametres_calepinage', _societe(company))
-    return _lu_pour_le_detail(cle, lambda: lu_pour_la_page(cle, lire))  # et une fois par détail (lot 25)
+    lus = _lu_pour_le_detail(  # et une fois par détail (lot 25)
+        cle, lambda: lu_pour_la_page(cle, lambda: lire_les_reglages(company)))
+    return lus if avec_origine else sans_origine(lus)
 
 
 def imagerie_site(company):

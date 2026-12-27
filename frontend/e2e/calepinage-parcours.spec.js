@@ -30,11 +30,11 @@
 // par `POST /api/django/calepinage/calepinages/<id>/variantes/`, exactement
 // comme d'autres specs sèment leur donnée ; les gestes suivants (retenir,
 // générer le devis) passent, eux, par l'INTERFACE RÉELLE.
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage, poserToitParApi, repondreEnModifiant, listeDe, telephoneMobileUnique } from './helpers'
 import { poserBanc } from './calepinage-maquettes.banc'
 
 const API = '/api/django/calepinage'
@@ -973,6 +973,163 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
   }
   // Une lecture relayée (`route.fetch`) encore en vol à la fermeture ne doit pas rougir le test.
   for (const p of context.pages()) await p.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+// Lot 90 (ACAL1307, ACAL1726) — devis lié ET « Quel matériel garder ? » : le pied entier restait collé (540 × 631 px) et couvrait la
+// liste (« 4 points à régler » annoncés, aucun lisible) ; à droite, quatre cartes entières sur cinq. Le dossier du runner n'a pas de
+// simulation : ses cartes portent leurs mentions les plus longues (« Il manque… », motif, avis du DXF), le cas le plus haut.
+test('Lot 90: Documents, devis lié et question de la batterie — aucun point sous le pied collé, cinq cartes entières (1440 × 900)', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L90 Lead'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L90 Documents') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  const devis = { id: 987654, reference: 'DEV-2026-0412', statut: 'brouillon', signe: false }
+  const quatre = new Set(['verdict_electrique', 'materiel_designe', 'chutes_tension', 'ombrage_chiffre'])
+  const controles = CONTROLES_R20.map((x) => (quatre.has(x.code) || x.etat === 'ok' ? x : { ...x, etat: 'ok', valeur_texte: 'Réglé' }))
+  let servis = controles
+  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({ json: {
+    calepinage: id, etape: null, pret: false, nombre_bloquants: 0, nombre_a_regler: servis.filter((x) => x.etat === 'a_regler').length, controles: servis,
+  } }))
+  await context.route(new RegExp(`/calepinage/calepinages/${id}/$`), async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    return repondreEnModifiant(route, (corps) => { corps.devis = devis })
+  })
+  const ecart = (element, libelle, duDevis, duCalepinage) => ({
+    element, libelle, devis: duDevis, calepinage: duCalepinage, reprise_possible: true, choisi: null,
+    geste: 'Le devis prendra ce matériel à la prochaine mise à jour, avec son prix du catalogue.',
+  })
+  await context.route(/\/calepinages\/\d+\/ecarts-devis\//, (route) => route.fulfill({ json: {
+    jeton: 'l90', phrase: 'Le devis porte une batterie que le calepinage ne porte pas.', devis, onduleur_du_devis: null,
+    ecarts: [
+      ecart('onduleur', 'Onduleur', { designation: 'Onduleur hybride', quantite: 1, puissance_kw: 10 }, { designation: 'Onduleur réseau', quantite: 1, puissance_kw: 8 }),
+      ecart('batterie', 'Batterie', { designation: 'Batterie lithium', quantite: 2, capacite_kwh: 10 }, null),
+    ],
+  } }))
+  // D-ACAL-374 — une société sans facteur CO₂ (la base de la CI) ajoute un avis à la carte « Rapport d'étude » : servi ici partout,
+  // avec la phrase du contrat, pour que la mesure soit la même sur toute base.
+  const { motif } = JSON.parse(lireSource('..', '..', 'backend', 'django_core', 'apps', 'calepinage', 'contract_samples', 'calepinage_documents.json')).co2_omis.facteur_incomplet
+  await context.route(/\/calepinages\/\d+\/documents\/(\?.*)?$/, (route) => repondreEnModifiant(route, (corps) => { corps.co2_omis = { motif } }))
+  await page.goto(`/calepinage/${id}`)
+  await page.getByTestId('cal-etape-documents').click()
+  await expect(page.getByTestId('cal-ecarts-devis')).toBeVisible()
+  await expect(page.getByTestId('cal-docs-carte')).toHaveCount(5)
+  await expect(page.getByTestId('cal-docs-avis-rapport_etude')).toBeVisible()
+
+  const mesure = () => page.getByTestId('cal-etape-documents-ecran').evaluate((el) => {
+    const boite = (n) => n.getBoundingClientRect()
+    const cadre = boite(el.closest('.cal-coque-plein'))
+    const colles = [...el.querySelectorAll('.cdoc-pret *')].filter((n) => getComputedStyle(n).position === 'sticky' && boite(n).height > 0)
+    const points = [...el.querySelectorAll('.cdoc-ligne[data-etat="a_regler"]')]
+    return {
+      hauteurCollee: Math.round(Math.max(0, ...colles.map((n) => boite(n).height))),
+      actionEnVue: colles.some((n) => n.querySelector('[data-testid="cal-resynchroniser-devis"]') && boite(n).bottom <= cadre.bottom + 1),
+      points: points.length,
+      couverts: points.filter((p) => boite(p).bottom > cadre.bottom + 1 || colles.some((n) => boite(n).top < boite(p).bottom - 1 && boite(n).bottom > boite(p).top + 1)).map((p) => p.textContent.slice(0, 40)),
+      cartesCoupees: [...el.querySelectorAll('.cdoc-carte')].filter((c) => boite(c).bottom > cadre.bottom + 1).map((c) => `${c.dataset.document} : bas à ${Math.round(boite(c).bottom)} pour ${Math.round(cadre.bottom)}`),
+    }
+  })
+  await expect.poll(async () => (await mesure()).points, { message: 'quatre points à régler' }).toBe(4)
+  // B55 — les trois colonnes de la maquette v2 (`Documents.dc.html`) : contrôles 580, aperçu 320, cartes 386.
+  const colonnes = await page.getByTestId('cal-etape-documents-ecran').evaluate((el) => ['.cdoc-pret', '.cdoc-apercu-col', '.cdoc-cartes']
+    .map((s) => el.querySelector(s).getBoundingClientRect().width))
+  ;[580, 320, 386].forEach((px, i) => expect(Math.abs(colonnes[i] - px), `colonnes ${colonnes.map(Math.round).join(' / ')}`).toBeLessThanOrEqual(4))
+  await expect.poll(async () => (await mesure()).cartesCoupees, { message: 'carte(s) de document coupée(s) par le bas du cadre' }).toEqual([])
+  const m = await mesure()
+  expect(m.couverts, 'point(s) à régler sous le pied collé').toEqual([])
+  expect(m.actionEnVue, 'le bouton du devis reste en vue').toBe(true)
+  expect(m.hauteurCollee, 'le pied collé ne garde que le bouton et une ligne (px)').toBeLessThanOrEqual(90)
+  // B41 — huit points : la liste dépasse le cadre, le bouton du devis reste entier à l'ouverture et les cinq cartes aussi.
+  const deux = new Set(['pentes_confirmees', 'obstacle_hors_pan'])
+  servis = CONTROLES_R20.map((x) => (deux.has(x.code) ? { ...x, etat: 'a_regler', valeur_texte: 'À compléter : une information manque sur la fiche' } : x))
+  await page.reload()
+  await page.getByTestId('cal-etape-documents').click()
+  await expect(page.getByTestId('cal-ecarts-devis')).toBeVisible()
+  await expect.poll(async () => (await mesure()).points, { message: 'huit points à régler' }).toBe(8)
+  await expect.poll(async () => (await mesure()).actionEnVue, { message: 'le bouton du devis reste entier avec huit points' }).toBe(true)
+  expect((await mesure()).cartesCoupees, 'carte(s) coupée(s) avec huit points').toEqual([])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+// Lot 90 (B51, ACAL2035 clause 10) — « Réviser le devis » depuis l'étape Résultats, joué sur un VRAI devis envoyé : la V2 est créée, le devis
+// envoyé se relit identique. Seules les deux productions sont servies ici (forme du contrat `production_devis`) : le runner n'a pas de
+// simulation. Ce que le rapport d'étude en imprime est tenu par `test_acal_ecart_devis.py`.
+test('Lot 90: Résultats, deux productions nommées, « Réviser le devis » crée la V2 et laisse le devis envoyé identique', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const produits = listeDe(await lireJson(await page.request.get(`${API_DJANGO}/stock/produits/?page_size=200`), 'catalogue')).filter((p) => parseFloat(p.prix_vente) > 0)
+  const materiel = [/^panneau/i, /^onduleur réseau/i].map((nom) => produits.find((p) => nom.test(p.nom)))
+  expect(materiel.every(Boolean), 'panneau et onduleur réseau chiffrés au catalogue').toBe(true)
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+    data: { nom: uniq('L90 Réviser'), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800' } }), 'lead')
+  const devis = await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/`, { data: { lead: lead.id, taux_tva: '20.00', mode_installation: 'residentiel' } }), 'devis')
+  await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/${devis.id}/replace-lines/`, { data: { lignes: materiel.map((p, ordre) => ({
+    produit: p.id, designation: p.nom, quantite: ordre ? '1.00' : '10.00', prix_unitaire: '5000.00', remise: '0.00', taux_tva: '20.00', type_ligne: 'produit', ordre })) } }), 'lignes')
+  await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/${devis.id}/whatsapp/`, { data: {} }), 'envoi du devis')
+  const lire = async () => {
+    const d = await lireJson(await page.request.get(`${API_DJANGO}/ventes/devis/${devis.id}/`), 'devis envoyé relu')
+    return { statut: d.statut, reference: d.reference, version: d.version, total: d.total_ttc, lignes: d.lignes.map((l) => [l.id, l.designation, l.quantite, l.prix_unitaire]) }
+  }
+  const avant = await lire()
+  expect(avant.statut).toBe('envoye')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L90 Réviser') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  const { exemple: SIMULE } = JSON.parse(lireSource('..', '..', 'backend', 'django_core', 'apps', 'calepinage', 'contract_samples', 'calepinage_resultat.json'))
+  let p50 = 13000
+  await context.route(new RegExp(`/calepinages/${id}/resultat/`), (route) => repondreEnModifiant(route, (corps) => {
+    Object.assign(corps, SIMULE, { simulation_perimee: false, ecart_devis: null, conception: null })
+    corps.production = { ...SIMULE.production, total: { ...SIMULE.production.total, p50_kwh: p50 } }
+    corps.production_devis = { devis: devis.id, reference: avant.reference, statut: 'envoye', production_annuelle_kwh: 13000, production_origine: 'production_annuelle' }
+  }))
+  const zone = page.locator('[data-zone="production-devis"]')
+  const ouvrir = async () => { await page.goto(`/calepinage/${id}`); await page.getByTestId('cal-etape-resultats').click() }
+
+  await ouvrir()
+  await expect(zone).toHaveAttribute('data-chiffre', 'un-seul')
+  await expect(page.getByTestId('cal-reviser-devis-ecart')).toHaveCount(0)
+
+  p50 = 15000
+  await ouvrir()
+  await expect(zone).toContainText('Production retenue par le devis')
+  await expect(zone).toContainText('Production la première année')
+  const cree = page.waitForResponse((r) => r.request().method() === 'POST' && /\/devis\/\d+\/reviser\/$/.test(new URL(r.url()).pathname))
+  await page.getByTestId('cal-reviser-devis-ecart').click()
+  const reponse = await cree
+  expect(reponse.status(), await reponse.text()).toBeLessThan(300)
+  const v2 = await reponse.json()
+  await expect(page).toHaveURL(new RegExp(`/ventes/devis/${v2.id}/design`))
+  expect(v2.id).not.toBe(devis.id)
+  expect([v2.statut, v2.version]).toEqual(['brouillon', (avant.version ?? 1) + 1])
+  expect(await lire(), 'le devis envoyé n’a pas bougé').toEqual(avant)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+// Lot 90 (B14) — ce que « Montrer au client » rend vraiment : le document d'exemple porte une « Bande technique » interdite, un arbre et
+// un mur voisins. Aucun repère de travail de la carte n'est visible, et le ciel, le soleil et les arbres du décor le sont.
+test('Lot 90: vue client — aucune étiquette ni repère d’atelier sur la carte, le décor visible derrière', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L90 Client'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L90 Client') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, (route) => repondreEnModifiant(route, (corps) => {
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-lot90', mapboxToken: null }
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}' }))
+  await page.addInitScript(sondeCarte)
+  await page.goto(`/calepinage/${id}/client`)
+  const visibles = () => page.evaluate(() => {
+    const calques = window.__carte440?.()?.getStyle()?.layers ?? [] // la carte n'est pas encore montée : le poll relit
+    return {
+      zones: calques.some((c) => c.id === 'rp9-zones-label'),
+      restes: calques.filter((c) => c.layout?.visibility !== 'none' && (c.type === 'background' || (c.id.startsWith('rp9-') && !['raster', 'custom'].includes(c.type)))).map((c) => c.id),
+    }
+  })
+  await expect.poll(async () => (await visibles()).zones, { message: 'le calque des zones est monté', timeout: 60_000 }).toBe(true)
+  await expect(page.getByTestId('client-repli-2d')).toHaveCount(0, { timeout: 60_000 }) // la 3D est montrée
+  await expect.poll(async () => (await visibles()).restes, { message: 'calque(s) d’atelier visibles par le client' }).toEqual([])
+  for (const piece of ['client-ciel', 'client-decor-soleil', 'client-decor-arbre-gauche']) await expect(page.getByTestId(piece)).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })
 

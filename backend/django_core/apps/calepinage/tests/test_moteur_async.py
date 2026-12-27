@@ -1046,8 +1046,41 @@ class MemeResultatParLesDeuxCheminsTest(TestCase):
                 self.assertIn("le calepinage lit le module « Module A 550 W » et l'onduleur "
                               "« Onduleur réseau 5 kW » à l'étape Électrique", motif)
                 self.assertTrue(motif.endswith(geste))
+                # Lot 90, A16 — la simulation rangée est périmée : jamais « reste celle d'avant ».
+                self.assertIn("La simulation affichée n'est donc pas à jour.", motif)
                 self.assertEqual(tasks._refus_de_la_pose(calepinage, relance, {}, {}),
                                  ('simulation', tasks.MOTIF_POSE_JAMAIS_SIMULEE))
+
+    def test_lot90_la_pose_se_simule_avec_l_onduleur_de_l_option_que_porte_le_devis(self):
+        """Lot 90, A16 — devis généré puis « Simuler » : le moteur impose l'hybride de « avec batterie », l'étape
+        Électrique lit l'onduleur réseau de l'option que porte la pose. La simulation, périmée dès son écriture,
+        échouait à chaque relance. Un onduleur qu'aucune option de la conception ne porte reste imposé."""
+        from apps.calepinage.services.pose_pour_moteur import simuler_pose
+
+        from .acal_livrables_helpers import MATERIEL, patch_materiel
+
+        self._enregistrer_puis_executer_la_file()
+        conception = {'etat': 'complet', 'option_retenue': 'avec', 'valeurs': {
+            'avec': {'onduleur_produit': {'valeur': 2}}, 'sans': {'onduleur_produit': {'valeur': 3}}}}
+        for option_portee, moteur, impose in (('sans', 2, None), ('avec', 2, 2), ('sans', 9, 9)):
+            with self.subTest(option=option_portee, moteur=moteur):
+                entrees = []
+
+                def resoudre(_societe, entree, **_kwargs):
+                    entrees.append(dict(entree))
+                    return MATERIEL
+
+                with patch_materiel(), \
+                        mock.patch('apps.calepinage.services.electrique.resoudre_materiel', side_effect=resoudre), \
+                        mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                                   return_value=conception), \
+                        mock.patch('apps.ventes.selectors_calepinage.option_du_devis_pour_la_pose',
+                                   return_value=option_portee), \
+                        mock.patch('apps.calepinage.services.pose_pour_moteur.onduleur_du_devis', return_value=None):
+                    simuler_pose(self.calepinage, materiel={'module': 1, 'onduleur': moteur},
+                                 client=calx5._ClientRejoue())
+                self.assertEqual(entrees[0].get('module_produit'), 1)
+                self.assertEqual(entrees[0].get('onduleur_produit') or None, impose)
 
     def test_lot69_verdict_en_erreur_finit_en_echec_jamais_en_cours(self):
         """Lot 69 — la relance a tourné, puis le verdict (lecture de la pose et du matériel) lève, ici la

@@ -1058,7 +1058,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       if (!confirme) {
         confirme = true;
         ok.textContent = 'Confirmer';
-        note.textContent = `${mains.length ? `Déjà réglés à la main, ils seront écrasés : ${mains.map(nom).join(', ')}. ` : ''}${fmt(cibles.length)} pans seront re-pavés.`;
+        note.textContent = `${mains.length ? `Déjà réglés à la main, ils seront écrasés : ${mains.map(nom).join(', ')}. ` : ''}${compte(cibles.length, 'pan sera re-pavé', 'pans seront re-pavés')}.`;
         return;
       }
       snapshotActiveAreaGeometry(); // D2 — l'enregistrement du pan actif dit ses curseurs AVANT la photo : ↶ ne lui rend pas une pente périmée
@@ -1068,7 +1068,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       snapshotActiveAreaGeometry();
       appliquerReglagesAuxPans(source, cibles);
       for (const id of [...cibles.map((c) => c.id), sourceId]) aller(id);
-      deps.setStatus?.(`Réglages de ${nom(source)} appliqués à ${fmt(cibles.length)} pans, re-pavés.`);
+      deps.setStatus?.(`Réglages de ${nom(source)} appliqués à ${compte(cibles.length, 'pan, re-pavé', 'pans, re-pavés')}.`);
       box.remove();
     });
     hote.appendChild(box);
@@ -1135,7 +1135,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     ctx.areas.push(verdict.zone);
     renderAreasPanel();
     deps.setStatus?.(
-      `${nomDuPanActif()} dupliqué — la copie porte ses ${verdict.zone.obstacles.length} obstacle(s) et ses réglages. Ouvrez-la avec « Voir ».`,
+      `${nomDuPanActif()} dupliqué — la copie porte ses ${compte(verdict.zone.obstacles.length, 'obstacle')} et ses réglages. Ouvrez-la avec « Voir ».`,
     );
     return true;
   }
@@ -1472,6 +1472,7 @@ export const ZONE_MAX_HEIGHT_M = 60;
 
 const ZONE_DEG2RAD = Math.PI / 180;
 import { WGS84_RADIUS as ZONE_WGS84_RADIUS } from '../../lib/geo';
+import { compte } from './accord';
 const ZONE_DEG2M = ZONE_DEG2RAD * ZONE_WGS84_RADIUS;
 
 function clampNum(v: number, lo: number, hi: number): number {

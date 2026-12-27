@@ -124,6 +124,23 @@ class TestDupliquerVariante(TestCase):
                 self.assertEqual(resp.status_code, 400, resp.data)
         self.assertEqual(Devis.objects.count(), avant)
 
+    def test_lot90_une_ligne_sans_quantite_se_recopie_telle_quelle(self):
+        """Lot 90 (api-fuzz, 500 déjà sur main) — un titre, une note ou une quantité vide ne se mettent pas à
+        l'échelle : la duplication tombait en erreur serveur. Corps du fuzz ; les autres lignes suivent la taille."""
+        d = make_devis(self.company, self.user, self.client_obj, 'DEV-QJ15-SQ')
+        Devis.objects.filter(pk=d.pk).update(mode_installation='commercial')  # ajusté ligne par ligne
+        add_ligne(d, self.produit, qty='10')
+        for type_ligne, designation in (
+                ('section', 'Toiture'), ('note', 'Accès par la cour'), ('produit', 'À compter')):
+            LigneDevis.objects.create(
+                devis=d, designation=designation, type_ligne=type_ligne, quantite=None, prix_unitaire=None)
+        resp = self.api.post(url_variante(d.id) + '?search=', {'scales': [], 'variante_pct': 0}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(
+            [{ligne['designation']: ligne['quantite'] for ligne in v['lignes']} for v in resp.data],
+            [{'Panneau 550W': panneaux, 'Toiture': None, 'Accès par la cour': None, 'À compter': None}
+             for panneaux in ('8.00', '10.00', '13.00')])
+
     def test_all_variants_are_brouillon(self):
         d = make_devis(self.company, self.user, self.client_obj, 'DEV-QJ15-V2')
         add_ligne(d, self.produit, qty='8')

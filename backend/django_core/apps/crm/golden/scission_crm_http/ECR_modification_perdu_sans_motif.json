@@ -1,0 +1,18 @@
+{
+ "appel": "ECR modification perdu sans motif",
+ "compte": "responsable",
+ "corps": {
+  "detail": "Motif de perte obligatoire.",
+  "error": {
+   "code": "state_conflict",
+   "fields": null,
+   "message": "Motif de perte obligatoire.",
+   "request_id": "<masque>"
+  },
+  "motif_perte": [
+   "Motif de perte obligatoire."
+  ]
+ },
+ "journal": [],
+ "statut": 409
+}

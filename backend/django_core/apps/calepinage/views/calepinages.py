@@ -1199,10 +1199,10 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         from ..services.photos import lire_octets_piece
         from .photos import fichier_introuvable, reponse_fichier
 
+        # Lot 90, A66 : la liste demande une vignette par carte — ni la simulation ni la pose ne sont chargées.
+        self.queryset = lecture_liste.annoter(self.queryset)
         calepinage = self.get_object()  # borné société par get_queryset
-        reponse = reponse_fichier(
-            lire_octets_piece(_texte(calepinage.roof_image)))
-        return reponse if reponse is not None else fichier_introuvable()
+        return reponse_fichier(lire_octets_piece(_texte(calepinage.roof_image))) or fichier_introuvable()
 
 
 def _corps_de_layout(donnees):

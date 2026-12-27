@@ -47,6 +47,38 @@ class LireLayoutSurfacesDePoseTest(SimpleTestCase):
         self.assertEqual(lecture.watt, 550)
         self.assertAlmostEqual(lecture.pans[0]['kwc'], 187.0)
 
+    def test_lot90_la_toiture_du_devis_dit_le_champ_au_sol_jamais_une_zone_vide(self):
+        """Lot 90, A13 — 28 modules au sol face 180 : le devis servait « Zone 2 », Nord, 0 panneau, 0 kWc."""
+        from types import SimpleNamespace
+
+        from apps.ventes.domain.creation_calepinage import _calepinage_range, toiture_a_ranger
+        from apps.ventes.domain.geometrie import extract_roof_config
+        from apps.ventes.domain.pose_dessinee import pans_dessines
+
+        vide = {'id': 'z2', 'label': 'Zone 2', 'roofType': 'flat', 'pitchDeg': 0, 'facingAzimuthDeg': 0,
+                'vertices': [[-7.59, 33.57], [-7.5899, 33.57], [-7.5899, 33.5701]]}
+        layout = dict(_layout_sol(28, moduleWc=715), zones=[vide])
+        brute = extract_roof_config(layout, toit_plat_corrige=True)
+        creee = _calepinage_range(layout, brute, 20.02)[1]['toiture']
+        self.assertEqual(toiture_a_ranger(layout, brute, []), {'toiture': creee})  # création et resynchronisation
+        self.assertEqual({c: creee[c] for c in ('nb_pans', 'nb_panneaux', 'kwc', 'orientation_principale',
+                                                'azimut_deg', 'inclinaison_deg', 'surface_m2')},
+                         {'nb_pans': 1, 'nb_panneaux': 28, 'kwc': 20.02, 'orientation_principale': 'Sud',
+                          'azimut_deg': 180, 'inclinaison_deg': 25, 'surface_m2': 1000.0})
+        self.assertEqual([(p['label'], p['nb_panneaux'], p['orientation']) for p in creee['pans']],
+                         [('Champ au sol', 28, 'Sud')])
+        # Un lecteur qui ajoute lui-même les surfaces ne compte pas le champ deux fois.
+        lus = pans_dessines(SimpleNamespace(roof_layout=layout, etude_params={'toiture': creee}))
+        self.assertEqual([p['poids'] for p in lus], [28])
+        # Toit posé ET champ au sol : les deux ; toit seul : la lecture d'avant, à l'octet.
+        pose = dict(vide, result={'count': 10, 'kwc': 7.15, 'areaM2': 30})
+        mixte = dict(layout, zones=[pose])
+        deux = _calepinage_range(mixte, extract_roof_config(mixte), 27.17)[1]['toiture']
+        self.assertEqual((deux['nb_pans'], deux['nb_panneaux'], deux['kwc'], deux['orientation_principale']),
+                         (2, 38, 27.17, 'Sud'))
+        seul = extract_roof_config({'zones': [pose]})
+        self.assertEqual(_calepinage_range({'zones': [pose]}, seul, 7.15)[1]['toiture'], seul)
+
     def test_sans_puissance_saisie_aucun_kwc_invente(self):
         pan, = pans_du_document(_layout_sol())
         self.assertEqual(pan['modules'], 340)

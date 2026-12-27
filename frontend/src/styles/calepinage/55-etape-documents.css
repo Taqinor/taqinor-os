@@ -140,6 +140,11 @@
 }
 .cdoc-pied-texte { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 7px; }
 .cdoc-note { font-size: 12px; line-height: 1.4; color: var(--cal-texte-2); }
+/* Lot 90 (B73, B74) — un lien dans une phrase : cible de 44 px sans épaissir la ligne. */
+.cdoc-lien {
+  margin-block: -14px; padding: 14px 2px; border: 0; background: none; cursor: pointer;
+  color: var(--cal-lien, var(--cal-texte-1)); font: inherit; font-weight: 600; text-decoration: underline;
+}
 .cdoc-legende { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--cal-texte-2); }
 .cdoc-legende > span { display: inline-flex; align-items: center; gap: 5px; }
 /* « Générer le devis » (BoutonDevis, reçu tel quel) : le bouton doré v2 (`.cal-bouton-or.cal-bouton-or-grand`, posé par
@@ -150,6 +155,9 @@
 .cdoc-devis [data-testid='cal-devis-bloquants'], .cdoc-devis [data-testid='cal-devis-bloque-avant'] {
   align-self: stretch; min-width: 0; overflow-wrap: anywhere;
 }
+/* Lot 90 (ACAL2178) — « Quel matériel garder ? » dans le pied : la colonne entière, jamais la moitié laissée par le texte. */
+.cdoc-devis:has([data-testid='cal-ecarts-devis']) { flex: 1 0 100%; align-items: stretch; }
+.cdoc-devis:has([data-testid='cal-ecarts-devis']) > [data-testid='cal-bouton-devis'] { align-items: stretch; }
 /* Rejeu 31 (4) — « Le devis portera » : pleine largeur de la carte, sous les contrôles, au-dessus du pied du bouton ;
    aucun aperçu servi ⇒ aucune place prise. */
 .cdoc-apercu-devis { flex: none; min-width: 0; }
@@ -174,6 +182,9 @@
   flex: 1 1 auto; min-height: 220px; display: flex; align-items: center; justify-content: center; overflow: hidden;
   background: var(--cal-surface-2);
 }
+/* Lot 90 (B74) — page COUCHÉE : la carte prend la hauteur de la page, au lieu d'un cadre debout entre deux bandes vides. */
+.cdoc-apercu[data-sens='couche'] { flex: 0 0 auto; }
+.cdoc-apercu[data-sens='couche'] > .cdoc-apercu-feuille { min-height: 0; padding: 8px 0; }
 .cdoc-apercu-feuille[data-disponible='non'] .cdoc-vignette { opacity: 0.55; }
 .cdoc-feuille-reelle {
   position: relative; display: block; width: 304px; aspect-ratio: 1 / 1.414; overflow: hidden; flex: none;

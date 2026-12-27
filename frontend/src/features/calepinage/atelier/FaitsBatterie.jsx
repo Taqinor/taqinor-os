@@ -1,6 +1,7 @@
 import { formatNumber } from '../../../lib/format'
 import { Badge } from '../../../ui'
 import useExpertParUrl from '../production/useExpertParUrl'
+import { accord } from '@roofpro/accord'
 
 /* ============================================================================
    ACAL795 — EN TÊTE DE L'ONGLET BATTERIE (mode expert) : le garde-fou et les
@@ -50,7 +51,7 @@ export default function FaitsBatterie({ batterie }) {
       <ul className="space-y-1 text-sm">
         <li data-testid="acal795-pleine">
           {connu(faits.jours_pleine)
-            ? `La batterie atteint 100 % ${entier(faits.jours_pleine)} jours${sur}`
+            ? `La batterie atteint 100 % ${entier(faits.jours_pleine)} ${accord(faits.jours_pleine, 'jour')}${sur}`
             : 'Jours où la batterie atteint 100 % : non calculé'}
         </li>
         <li data-testid="acal795-vide">

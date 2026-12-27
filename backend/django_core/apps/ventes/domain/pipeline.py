@@ -643,15 +643,26 @@ def _deux_options(lignes_in):
 
 def _categorie_soeur(spec, devis=None):
     """Lecteurs aval (suite 4) — la catégorie d'une spec sœur : son rôle RANGÉ (``structure_*``
-    → ``structure``) quand ``devis`` le lit (``domain.classe_ligne``), sinon ``classer_produit``
-    comme hier. Le kit de fixation n'a pas de rôle (``core.product_roles.ROLES_DEVIS``)."""
-    from apps.ventes.domain.catalogue import classer_produit
+    → ``structure``) quand ``devis`` le lit (``domain.classe_ligne``), sinon celui du libellé, sous la
+    coupure des devis déjà partis (``role_du_texte``, lot 90 A65). Le kit de fixation n'a pas de rôle
+    (``core.product_roles.ROLES_DEVIS``)."""
     from apps.ventes.domain.classe_ligne import role_stocke
+    from apps.ventes.domain.role_ligne import role_du_texte
 
     range_ = role_stocke(spec, devis)
     if range_:
         return 'structure' if range_.startswith('structure') else range_
-    return classer_produit(spec.get('designation') or '')
+    return role_du_texte(spec.get('designation') or '', spec, devis=devis)
+
+
+def _article_de_la_spec(spec, devis):
+    """Le produit d'une spec : l'objet qu'elle porte, sinon celui de la société du devis par son id."""
+    from apps.stock.selectors import get_produit_scoped
+
+    produit, company = spec.get('produit'), getattr(devis, 'company', None)
+    if produit is None or hasattr(produit, 'nom'):
+        return produit
+    return get_produit_scoped(company, produit) if company is not None else None
 
 
 def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissements=None, devis=None):
@@ -676,10 +687,11 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
     hors périmètre, comme pour la dominante.
     """
     from apps.ventes.domain.composition import quantites_derivees_du_compte
+    from apps.ventes.domain.composition_residentielle import est_kit_de_fixation
 
     derivees = quantites_derivees_du_compte(nb_panneaux, affleurants)  # ACAL927
-    # ACAL1238 — le kit de fixation suit les affleurants comme à la composition (mot-clé de
-    # ``composition_residentielle._kit_de_fixation``, quantité ``min(affleurants, nb)``).
+    # ACAL1238 — le kit de fixation suit les affleurants comme à la composition (reconnu par
+    # ``composition_residentielle.est_kit_de_fixation``, quantité ``min(affleurants, nb)``).
     kit = min(int(affleurants or 0), int(nb_panneaux or 0))
     for spec in lignes_in:
         if not isinstance(spec, dict):
@@ -689,7 +701,7 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
         if spec.get('optionnelle') or spec.get('quantite_manuelle'):
             continue
         categorie = _categorie_soeur(spec, devis)
-        if kit > 0 and 'kit de fixation' in (spec.get('designation') or '').lower():
+        if kit > 0 and est_kit_de_fixation(spec.get('designation'), _article_de_la_spec(spec, devis)):
             categorie, derivees = 'kit', dict(derivees, kit=kit)
         if categorie in derivees:
             if _entier_lisible(spec.get('quantite')) != _entier_lisible(derivees[categorie]):
@@ -701,8 +713,7 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
 def _panneaux_par_variante(lignes, devis=None):
     """``{variante: nb panneaux}`` de lignes (specs dict ou ``LigneDevis``) : lignes produit non
     optionnelles de rôle RANGÉ ``panneau`` (``domain.classe_ligne``), sinon dites panneau par ``classer_produit``."""
-    from apps.ventes.domain.catalogue import classer_produit
-    from apps.ventes.domain.classe_ligne import role_de_ligne
+    from apps.ventes.domain.role_ligne import role_de_ligne
 
     def lire(li, champ, defaut=None):
         return li.get(champ, defaut) if isinstance(li, dict) else getattr(li, champ, defaut)
@@ -710,7 +721,7 @@ def _panneaux_par_variante(lignes, devis=None):
     for li in lignes:
         if (lire(li, 'type_ligne') or 'produit') != 'produit' or lire(li, 'optionnelle'):
             continue
-        if role_de_ligne(li, lambda li=li: classer_produit(lire(li, 'designation') or ''), devis=devis) != 'panneau':
+        if role_de_ligne(li, lire(li, 'designation'), devis=devis) != 'panneau':
             continue
         try:
             q = int(float(lire(li, 'quantite') or 0))
@@ -903,7 +914,8 @@ def restamper_provenance(devis):
     return ecrire_etude(devis, proprietaire=PIPELINE, provenance=stamp)
 
 
-def reappliquer_lead(devis, *, user=None, company=None, total_confirme=None, total_montre=False):
+def reappliquer_lead(devis, *, user=None, company=None, total_confirme=None, total_montre=False,
+                     nb_panneaux=None):
     """QJR588 (contrat QJR505) — « Reprendre les valeurs du lead ».
 
     Sous UNE transaction, sur le devis VIVANT (jamais une recomposition) :
@@ -925,6 +937,9 @@ def reappliquer_lead(devis, *, user=None, company=None, total_confirme=None, tot
     une longueur de câble inhabituelle attend sa confirmation
     (``cable_dc.exiger_total_confirme``). Rend ``{champs_repris,
     corrige_apres_envoi, avertissements}``.
+
+    ``nb_panneaux`` (lot 90, C9) — le compte déjà décidé par la conception COURANTE du lead (la pose de son
+    calepinage comprise) ; absent, le moteur en recommande un pour le lead seul.
     """
     from apps.crm.selectors import lead_du_devis, lead_values_changed_since
     from apps.ventes.domain.modifiabilite import (
@@ -953,7 +968,7 @@ def reappliquer_lead(devis, *, user=None, company=None, total_confirme=None, tot
             force_etudes=True))
         if lead is not None and residentiel:
             avertissements.extend(
-                _reconcilier_sur_le_lead(devis, lead, company, user))
+                _reconcilier_sur_le_lead(devis, lead, company, user, nb=nb_panneaux))
         elif lead is not None:
             avertissements.append(PHRASE_TAILLE_CI)
         devis.refresh_from_db()
@@ -996,9 +1011,9 @@ def _retirer_copies_du_lead(devis, lead):
         ecrire_etude(devis, proprietaire=PIPELINE, **retire)
 
 
-def _reconcilier_sur_le_lead(devis, lead, company, user):
+def _reconcilier_sur_le_lead(devis, lead, company, user, *, nb=None):
     """QJR588 — porte le compte de panneaux du devis à la recommandation du
-    moteur pour le lead COURANT, par le mode RÉCONCILIER (``exact``). Rend
+    moteur pour le lead COURANT (ou à ``nb``, déjà décidé), par le mode RÉCONCILIER (``exact``). Rend
     les avertissements (jamais une exception pour une recommandation
     impossible : on le DIT et le reste du geste continue)."""
     from apps.ventes import offres_tailles
@@ -1014,9 +1029,10 @@ def _reconcilier_sur_le_lead(devis, lead, company, user):
     try:
         # D-ACAL-169 — un devis EXISTANT se redimensionne sur SA ligne panneau
         # (brouillon) ; envoyé : la sonde d'aujourd'hui — jamais le défaut.
-        nb, _watt, _source, _avec = _panneaux_dimensionnement_horaire(
-            lead=lead, company=company,
-            phase=phase_client_pour_dimensionnement(lead), panneau=panneau_du_devis(devis))
+        if nb is None:
+            nb, _watt, _source, _avec = _panneaux_dimensionnement_horaire(
+                lead=lead, company=company,
+                phase=phase_client_pour_dimensionnement(lead), panneau=panneau_du_devis(devis))
     except AutoDevisError as erreur:
         return ['Taille non recalculée : %s' % erreur]
     if not nb:

@@ -117,14 +117,15 @@ function BoutonLever({ calepinageId, point }) {
 
 /** Lot 69 — « Prêt » n'est dit que si « Prêt à envoyer ? » le permet, sur le MÊME calcul que la colonne : contrôle pas
     encore lu ou en échec, devis signé (P95-03 : les points sont relevés pour information, rien ne bloque), lecture à
-    refaire, ou un contrôle bloque. */
+    refaire, ou un contrôle bloque l'ENVOI. A17 (cloud A) : le serveur ne refuse pas la pièce pour ce contrôle
+    (`disponible` reste vrai, le bouton télécharge), la carte n'écrit donc pas « Bloqué ». */
 function etatSelonLesControles(etat, { colonne, signe, lecture, point }) {
   if (etat.ton !== 'pret') return etat
   if (colonne?.etat === 'echec') return { ton: 'manque', texte: 'Contrôle non lu', echec: colonne }
   if (colonne?.etat === 'attente') return { ton: 'manque', texte: `Contrôles : ${LIBELLE_LECTURE_PRET.en_cours}` }
   if (signe) return etat
   if (lecture) return { ton: 'manque', texte: `Contrôles : ${LIBELLE_LECTURE_PRET[lecture]}` }
-  if (point) return { ton: 'manque', texte: `Bloqué : ${point.libelle}`, point }
+  if (point) return { ton: 'manque', texte: `À régler avant l’envoi : ${point.libelle}`, point }
   return etat
 }
 
@@ -170,6 +171,13 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
             <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
           </span>
           {destinataire ? <span className="cdoc-carte-public" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
+          {carte.livre ? (
+            // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
+            <button type="button" className="cdoc-carte-lien" disabled={!disponible || !carte.entree?.disponible || enCours}
+              data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
+              Plan de câblage
+            </button>
+          ) : null}
         </div>
         <AvisDeCarte carte={carte} />
         {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point} /> : null}
@@ -184,15 +192,9 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
             Relancer dans Résultats
           </Link>
         ) : null}
-        {carte.livre ? (
-          // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
-          <button type="button" className="cdoc-carte-lien" disabled={!disponible || !carte.entree?.disponible || enCours}
-            data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
-            Plan de câblage
-          </button>
-        ) : null}
         {!disponible && carte.motif ? (
-          <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}>{carte.motif}</p>
+          <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}
+            data-deja-dit={etat.texte.startsWith('Il manque') ? 'oui' : undefined}>{carte.motif}</p>
         ) : null}
         {preparation ? (
           <Attente className="cdoc-carte-motif cdoc-carte-mention" role="status" data-testid="cal-docs-attente"
@@ -249,6 +251,12 @@ export default function ColonneDocuments({
       <div className="cdoc-docs-tete">
         <h2 id="cdoc-docs-titre" className="cdoc-titre">Documents du projet</h2>
         {heure ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée à ${heure}.`}</span> : null}
+        {/* D107-9 — le Guidé ne montre que cinq pièces : il dit où sont les autres et y mène. B74 : en tête, les cinq cartes
+            se partagent toute la hauteur, comme la maquette. */}
+        {!expert && cartes.length > 0 && (
+          <button type="button" data-testid="cal-docs-vers-expert" onClick={() => basculerExpert(true)} className="cdoc-sous cdoc-lien focus-ring"
+            title="Voir les autres documents, classés par destinataire (mode Expert)">Voir les autres (Expert)</button>
+        )}
         {devisEnvoye}
       </div>
       {cartes.length === 0 ? (
@@ -265,13 +273,6 @@ export default function ColonneDocuments({
               <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} publics={publics} controles={controles} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)} enFond={enFondDe(carte)}
                 erreurs={erreursDe(carte)} onChoisir={setCleChoisie} onTelecharger={onTelecharger} />
             ))}
-            {/* D107-9 — le Guidé ne montre que cinq pièces : il dit où sont les autres et y mène. */}
-            {!expert && (
-              <button type="button" data-testid="cal-docs-vers-expert" onClick={() => basculerExpert(true)}
-                className="min-h-11 text-left text-sm font-medium text-primary hover:underline focus-ring">
-                Voir les autres documents, classés par destinataire (mode Expert)
-              </button>
-            )}
           </div>
         </div>
       )}

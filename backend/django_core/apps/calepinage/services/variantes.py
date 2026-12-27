@@ -585,7 +585,7 @@ def dernier_retour(calepinage):
 
 
 #: L'étude de pompage (``views/pompage.py`` : saisie, dernier dimensionnement) : ni remise ni effacée par un retour.
-CLES_POMPAGE_GARDEES = ('pompage_saisie', 'pompage_dernier')
+CLES_POMPAGE_GARDEES = ('pompage_saisie', 'pompage_dernier', 'pompage_choix')
 
 
 def _resultat_remis(actuel, version):
@@ -764,16 +764,18 @@ def _ecarter_l_onduleur_inadapte(copie):
     à la pose de la copie (``devis.raison_onduleur_repris_inadapte``) n'entre pas dans son entrée électrique. Le
     schéma, le verdict électrique, l'aperçu et la génération du devis lisent alors TOUS la même chose (le devis
     choisit son onduleur) et la raison reste dite (:data:`CLE_ONDULEUR_NON_REPRIS`). Seule la POSE l'écarte ici
-    (non conforme, non raccordé) : non évalué ou hors catalogue, rien n'est écarté, la lecture le juge à chaque
-    aperçu, comme avant."""
+    (non conforme, non raccordé) : non évalué, fiche à compléter ou hors catalogue, rien n'est écarté, la lecture
+    le juge à chaque aperçu, comme avant."""
     from .devis import RAISON_REPRIS_HORS_CATALOGUE, RAISON_REPRIS_NON_EVALUE, raison_onduleur_repris_inadapte
     from .electrique import CLE_ENTREE
+    from .equipements import RAISON_FICHE_A_COMPLETER
     from .resultat import modifier_resultat
 
     resultat = getattr(copie, 'resultat', None)
     marque = onduleur_repris_valide(resultat)
     raison = raison_onduleur_repris_inadapte(copie) if marque is not None else None
-    if raison in (None, RAISON_REPRIS_NON_EVALUE, RAISON_REPRIS_HORS_CATALOGUE):
+    if (raison in (None, RAISON_REPRIS_NON_EVALUE, RAISON_REPRIS_HORS_CATALOGUE)
+            or raison.startswith(RAISON_FICHE_A_COMPLETER % '')):
         return
 
     def ecarter(frais):
@@ -825,6 +827,7 @@ def _resultat_de_la_copie(calepinage, lead_cible):
     choisi à la main SUR LA COPIE ensuite (autre onduleur : le marqueur devient caduc) est un choix du
     vendeur, imposé comme toute désignation."""
     from .electrique import CLE_ENTREE
+    from .devis_apercu import onduleur_du_calepinage_lie
     from .equipements import (
         _sans_onduleur_d_une_autre_taille, materiel_de_la_conception, options_de_la_conception,
     )
@@ -847,6 +850,11 @@ def _resultat_de_la_copie(calepinage, lead_cible):
     # proposé, donc rien à reprendre (il reste à désigner) ; comptes égaux : lecture inchangée.
     lu = _sans_onduleur_d_une_autre_taille(calepinage, materiel_de_la_conception(calepinage))
     onduleur = (lu.get('produits') or {}).get('onduleur')
+    if onduleur in (None, ''):
+        # Lot 90 (A22) — la conception n'en donne aucun : la carte de l'original affiche celui de son devis LIÉ
+        # (R92-12). Rien n'était repris, la copie relisait le sien au catalogue. Sans devis lié, l'onduleur affiché
+        # n'est qu'une proposition du calcul : la copie fait la sienne.
+        onduleur = onduleur_du_calepinage_lie(calepinage)[0]
     if onduleur in (None, ''):
         return resultat
     options = options_de_la_conception({}, calepinage, {})

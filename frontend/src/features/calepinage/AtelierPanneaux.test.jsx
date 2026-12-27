@@ -525,6 +525,22 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
   })
 })
 
+/* Lot 90 (B30) — après « Version 3 créée », l'en-tête disait la V3 et la ligne « Devis lié : » encore la V2. */
+it('B30 — un nouveau devis lié au contexte : la ligne « Devis lié : » relit et dit la même référence', async () => {
+  mocks.hasPermission.mockReturnValue(true)
+  const lie = CTX.calepinage.devis_lie
+  const v3 = { ...lie, id: lie.id + 1, reference: 'DEV-ESSAI-V3', statut: 'brouillon' }
+  const lu = (devis) => ({ data: { id: CTX.calepinage.id, layout_hash: 'x', devis } })
+  calepinageApi.calepinages.get.mockResolvedValue(lu({ ...lie, statut: 'brouillon' }))
+  const vue = (devis) => (
+    <MemoryRouter><AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={{ ...CTX, calepinage: { ...CTX.calepinage, devis_lie: devis } }} /></MemoryRouter>)
+  const { rerender } = render(vue(lie))
+  expect(await screen.findByTestId('cal-devis-lie-lien')).toHaveTextContent(lie.reference)
+  calepinageApi.calepinages.get.mockResolvedValue(lu(v3))
+  rerender(vue(v3))
+  await waitFor(() => expect(screen.getByTestId('cal-devis-lie-lien')).toHaveTextContent('DEV-ESSAI-V3'))
+})
+
 /* ACAL351 S-H (lot 54, rejeu 23) — devis lié FIGÉ (`devis_lie.statut`, lu par `projet.phraseDevisFige`, la source du haut) :
    l'étape Documents ne l'offre plus en bouton principal, elle DIT « Devis … : lecture seule » (texte). Le chemin « Passer
    outre » du Directeur reste le bouton à filet de l'Avancé. Un brouillon ou un envoyé garde son bouton doré.
@@ -1189,9 +1205,13 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     expect(within(within(carte).getByTestId('cal-ecart-panneau')).getAllByRole('radio')[0]).toBeDisabled() // le dessin fait foi
     const bouton = within(carte).getByRole('button', { name: BOUTON })
     expect(bouton).toBeDisabled()
+    const [nomOnduleur, ...autres] = ECARTS.ecarts.map((e) => e.libelle)
+    expect(bouton).toHaveAccessibleDescription(new RegExp(`: ${[nomOnduleur, ...autres].join(', ')}\\.$`)) // B45
     fireEvent.click(within(onduleur).getAllByRole('radio')[0])
     expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAccessibleDescription(new RegExp(`: ${autres.join(', ')}\\.$`))
     cocher(carte, 1)
+    expect(bouton).not.toHaveAccessibleDescription()
     fireEvent.click(within(onduleur).getAllByRole('radio')[0]) // l’onduleur du devis, le reste du calepinage
     fireEvent.click(bouton)
     expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument() // la mise à jour est relancée
@@ -1220,12 +1240,13 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
   })
 
   it('409 `choix_article` de la mise à jour : jamais une erreur, « Quel matériel garder ? » avec la puissance servie', async () => {
-    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS })
+    // À l'ouverture tout concorde ; l'écart naît entre l'aperçu et la confirmation (le serveur le refuse).
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS }).mockResolvedValueOnce({ data: SANS_ECART })
     calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: ECARTS_REFUS })
     calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU_2178 })
     calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: REFUS }, config: {} })
     monter(brouillon(2182))
-    await screen.findByTestId('cal-ecarts-devis')
+    await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalled())
     fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
     fireEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
     await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis.mock.calls.length).toBeGreaterThan(1))
@@ -1241,11 +1262,11 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
   })
 
   it('aperçu qui annonce `choix_article` : le choix s’ouvre à la place de la carte d’aperçu', async () => {
-    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS })
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS }).mockResolvedValueOnce({ data: SANS_ECART })
     calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({
       data: exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_choix_article') })
     monter(brouillon(2183))
-    await screen.findByTestId('cal-ecarts-devis')
+    await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalled())
     fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
     await waitFor(() => expect(screen.getByTestId('cal-ecarts-devis')).toHaveTextContent('Puissance : 5 kW'))
     expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
@@ -1265,6 +1286,42 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     expect(await screen.findByTestId('cal-ecart-batterie')).toHaveTextContent(/Calepinage — mettre à jour le devis ?Aucune/)
   })
 
+  it('lot 90 (B61) — « Aucune » que le serveur refuserait (hybride désigné) est grisée, avec la raison servie', async () => {
+    const [, , batterie] = ECARTS.ecarts
+    const geste = 'L’onduleur désigné au calepinage (« Onduleur hybride 8 kW ») est hybride : le devis le vend avec une batterie.'
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: { ...ECARTS, ecarts: [{
+      ...batterie, devis: batterie.calepinage, calepinage: null, reprise_possible: true, geste, calepinage_refuse: geste }] } })
+    monter(brouillon(2186))
+    const [duDevis, aucune] = within(await screen.findByTestId('cal-ecart-batterie')).getAllByRole('radio')
+    expect(duDevis).toBeEnabled()
+    expect(aucune).toBeDisabled()
+    expect(aucune).toHaveAccessibleDescription(geste)
+  })
+
+  it('lot 90 (B61) — devis écrit, réponse en attente : le bouton dit « Devis mis à jour », plus « Resynchronisation »', async () => {
+    const contexte = (aJour) => ({ data: { calepinage: { id: 2187, devis_lie: { id: DETAIL.devis.id, statut: 'brouillon', a_jour: aJour } } } })
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: SANS_ECART })
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...APERCU_2178, statut: 'brouillon', version_creee: null } })
+    calepinageApi.calepinages.designContext.mockResolvedValueOnce(contexte(false)).mockResolvedValue(contexte(true))
+    let repondre
+    calepinageApi.calepinages.syncDevis.mockImplementationOnce(() => new Promise((ok) => { repondre = ok }))
+    monter(brouillon(2187))
+    fireEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    const confirmer = await screen.findByTestId('cal-devis-resync-confirmer')
+    vi.useFakeTimers()
+    try {
+      await act(async () => { fireEvent.click(confirmer) })
+      const bouton = () => screen.getByTestId('cal-resynchroniser-devis')
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) }) // pas encore écrit
+      expect(bouton()).toHaveTextContent('Resynchronisation du devis…')
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+      expect(bouton()).toHaveTextContent('Devis mis à jour, études en cours…')
+      expect(bouton()).toBeDisabled()
+      await act(async () => { repondre({ data: { inchange: false, avertissements: [], lignes_ajoutees: [] } }) })
+      expect(screen.queryByText('Devis mis à jour, études en cours…')).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+
   it('mise à jour réussie, plus aucun écart au serveur : la question part sans attendre « J’ai lu »', async () => {
     let ecrit = false // la carte se remonte et se relit PENDANT l'écriture : elle lit alors l'état d'avant
     calepinageApi.calepinages.ecartsDevis.mockReset()
@@ -1272,9 +1329,11 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU_2178 })
     let repondre
     calepinageApi.calepinages.syncDevis.mockImplementationOnce(() => new Promise((ok) => { repondre = ok }))
+    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: ECARTS })
     monter(brouillon(2185))
-    await screen.findByTestId('cal-ecarts-devis')
-    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    cocher(carte, 1)
+    fireEvent.click(within(carte).getByRole('button', { name: BOUTON }))
     fireEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
     await waitFor(() => expect(repondre).toBeTypeOf('function'))
     expect(await screen.findByTestId('cal-ecarts-devis')).toBeInTheDocument()
@@ -1284,6 +1343,81 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     })
     expect(await screen.findByRole('button', { name: /J.ai lu/ })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByTestId('cal-ecarts-devis')).toBeNull())
+  })
+
+  it('lot 90 — « Resynchroniser » avant le choix : la question reste et le dit, aucun aperçu demandé', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS })
+    calepinageApi.calepinages.apercuResync.mockClear()
+    // Le clic part à l'instant où la carte apparaît : le bouton doit déjà savoir qu'un choix est attendu (rouge de CI, lot 90).
+    const observateur = new MutationObserver(() => {
+      if (!screen.queryByTestId('cal-ecart-onduleur')) return
+      observateur.disconnect()
+      fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    })
+    observateur.observe(document.body, { childList: true, subtree: true })
+    monter(brouillon(2186))
+    await screen.findByTestId('cal-ecart-onduleur')
+    expect(await screen.findByText(/Choisissez d’abord quel matériel garder/)).toBeInTheDocument()
+    expect(screen.getByTestId('cal-ecart-onduleur')).toBeInTheDocument()
+    expect(calepinageApi.calepinages.apercuResync).not.toHaveBeenCalled()
+  })
+
+  it('lot 90 (B72) — la question est annoncée près du bouton et amenée à l’écran ; étape remontée pendant l’écriture : tout reste fermé', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU_2178 })
+    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: ECARTS })
+    let repondre
+    calepinageApi.calepinages.syncDevis.mockImplementationOnce(() => new Promise((ok) => { repondre = ok }))
+    const { unmount } = monter(brouillon(2191), { compact: true })
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    carte.scrollIntoView = vi.fn()
+    fireEvent.click(await screen.findByTestId('cal-devis-question-attend'))
+    expect(carte.scrollIntoView).toHaveBeenCalled()
+    cocher(carte, 1)
+    fireEvent.click(within(carte).getByRole('button', { name: BOUTON }))
+    fireEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+    await waitFor(() => expect(repondre).toBeTypeOf('function'))
+    unmount()
+    monter(brouillon(2191), { compact: true })
+    const reste = await screen.findByTestId('cal-ecarts-devis')
+    cocher(reste, 1)
+    expect(within(reste).getByRole('button', { name: BOUTON })).toBeDisabled()
+    expect(screen.getByTestId('cal-resynchroniser-devis')).toBeDisabled()
+    expect(screen.queryByTestId('cal-devis-question-attend')).toBeNull()
+    await act(async () => { repondre({ data: { inchange: true, avertissements: [] } }) })
+    await waitFor(() => expect(screen.getByTestId('cal-resynchroniser-devis')).toBeEnabled())
+  })
+
+  it('lot 90 — les seuls panneaux du dessin diffèrent : la mise à jour du devis reste à un clic', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: { ...ECARTS, ecarts: [ECARTS.ecarts[1]] } })
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: APERCU_2178 })
+    monter(brouillon(2187))
+    await screen.findByTestId('cal-ecart-panneau')
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
+  })
+
+  it('lot 90 (D-ACAL-322) — pompage : la pompe et le variateur se choisissent, jamais un onduleur ; choix noté', async () => {
+    const POMPAGE = exempleContrat('calepinage', 'calepinage_ecarts_devis', 'exemple_pompage')
+    const choisis = { ...POMPAGE, jeton: 'apres', ecarts: POMPAGE.ecarts.map((e) => ({ ...e, choisi: 'devis' })) }
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: choisis }).mockResolvedValueOnce({ data: POMPAGE })
+    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: choisis })
+    calepinageApi.calepinages.apercuResync.mockClear()
+    const onRelire = vi.fn()
+    monter(brouillon(2188), { onRelire })
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    expect(within(carte).getByTestId('cal-ecart-pompe')).toHaveTextContent('1 × Pompe immergée 5,5 kW')
+    expect(within(carte).getByTestId('cal-ecart-pompe')).toHaveTextContent('Pompe immergée 7,5 kW')
+    expect(within(carte).getByTestId('cal-ecart-variateur')).toHaveTextContent('Variateur 5,5 kW')
+    expect(within(carte).queryByTestId('cal-ecart-onduleur')).toBeNull()
+    expect(carte).not.toHaveTextContent('mettre à jour le devis')
+    cocher(carte, 0)
+    fireEvent.click(within(carte).getByRole('button', { name: 'Garder ce choix' }))
+    await waitFor(() => expect(onRelire).toHaveBeenCalled()) // le calcul de pompage relit la pompe gardée
+    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls.at(-1)[1].garde).toEqual({ pompe: 'devis', variateur: 'devis' })
+    await waitFor(() => expect(within(carte).queryByRole('button', { name: 'Garder ce choix' })).toBeNull())
+    expect(within(carte).getAllByRole('radio', { checked: true })).toHaveLength(2) // le choix noté reste lisible
+    expect(calepinageApi.calepinages.apercuResync).not.toHaveBeenCalled() // la mise à jour ne touche pas ces lignes
   })
 
   it('un refus du serveur est dit sur la carte, qui relit les différences', async () => {
@@ -1323,7 +1457,10 @@ describe('BoutonDevis — attente et succès', () => {
   const APERCU = exempleContrat('calepinage', 'calepinage_apercu_resync')
   const DETAIL_VIDE = DETAIL_AVEC_UN_PAN
   const monter = (props = {}) => render(<MemoryRouter><BoutonDevis calepinageId={DETAIL.id} detail={DETAIL} {...props} /></MemoryRouter>)
-  beforeEach(() => { oublierIssuesDevis(); sessionStorage.clear(); mocks.hasPermission.mockReturnValue(true) })
+  beforeEach(() => {
+    oublierIssuesDevis(); sessionStorage.clear(); mocks.hasPermission.mockReturnValue(true)
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_ecarts_devis', 'exemple_sans_ecart') })
+  })
   afterEach(() => { cleanup(); vi.useRealTimers() })
 
   it('P98-02 — calepinage encore occupé pendant l’attente de simulation : l’attente continue, aucun refus', async () => {
@@ -1356,6 +1493,18 @@ describe('BoutonDevis — attente et succès', () => {
     vue.unmount()
     redireSuccesDevis(DETAIL.id) // l'atelier rechargé
     expect(sessionStorage.getItem(cle)).toBeNull()
+  })
+
+  it('lot 90 (B46) — la mise à jour n’a touché aucune ligne : elle n’est jamais annoncée « mis à jour »', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU })
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({
+      data: { inchange: false, avertissements: [], lignes_modifiees: 0, lignes_ajoutees: 0 } })
+    monter({ onRecharger: vi.fn() })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    await userEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+    const cle = `taqinor.calepinage.succes-devis.${DETAIL.id}`
+    await waitFor(() => expect(sessionStorage.getItem(cle)).toContain('aucune ligne n’a changé'))
+    expect(sessionStorage.getItem(cle)).not.toContain('mis à jour')
   })
 
   it('P98-04 — l’aperçu dit l’étude avant → après ; une valeur inconnue s’écrit « à confirmer par la simulation »', async () => {

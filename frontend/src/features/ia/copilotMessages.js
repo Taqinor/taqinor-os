@@ -42,6 +42,20 @@ export function displayMessageText(msg) {
   return content
 }
 
+// B21 (lot 90) — l'assistant n'est pas servi (route absente, page d'erreur HTML, réponse illisible) : cette phrase, jamais le corps reçu.
+export const ASSISTANT_INDISPONIBLE_FR = 'L’assistant n’est pas disponible pour l’instant'
+
+/** Le corps d'une réponse de l'assistant est un objet JSON ; tout le reste (page HTML, texte, vide) est illisible. */
+export const reponseLisible = (data) => data != null && typeof data === 'object' && !Array.isArray(data)
+
+/** L'erreur d'un appel à l'assistant, rangée pour l'écran : le motif servi en JSON est gardé, une absence de réponse garde
+    sa phrase (réseau, délai) ; 404 ou corps non JSON ⇒ l'assistant n'est pas disponible. */
+export function erreurAssistant(err) {
+  if (!err?.response) return frenchError(err?.code || err?.message === 'Network Error' ? err : null, ASSISTANT_INDISPONIBLE_FR)
+  const { status, data } = err.response
+  return status !== 404 && reponseLisible(data) ? data : ASSISTANT_INDISPONIBLE_FR
+}
+
 // Normalise une erreur de thunk (chaîne, objet `{detail}` ou objet quelconque)
 // en message FR affichable. Reconnaît aussi le cas « clé manquante ».
 export function formatAgentError(error) {
@@ -50,6 +64,7 @@ export function formatAgentError(error) {
   // l'utilisateur. Le contrat canonique en tire une phrase française.
   const raw = typeof error === 'string' ? error : frenchError(error, 'Réponse indisponible.')
   if (isConfigMissing(raw)) return CONFIG_MISSING_FR
+  if (raw === ASSISTANT_INDISPONIBLE_FR || /<[a-z!/][^>]*>/i.test(raw)) return ASSISTANT_INDISPONIBLE_FR
   return `Erreur : ${raw}`
 }
 

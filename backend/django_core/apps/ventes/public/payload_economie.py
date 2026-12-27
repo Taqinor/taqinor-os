@@ -9,11 +9,6 @@ relatifs locaux change), prouvé par ``tests/golden/split_pv_economie.json``.
 import logging
 
 from ..models import ShareLink
-# ── Profil saisonnier de production solaire au Maroc (T4) ────────────────────
-# M1 — poids mensuels IMPORTÉS de la source unique (quote_engine/constants.py,
-# table GHI verrouillée par le drift-lock DC9). Ce module en portait une copie
-# manuelle de la table : une seconde vérité qu'aucun test ne surveillait.
-from ..quote_engine.constants import MOROCCO_SOLAR_MONTHLY_WEIGHTS
 
 # Même émetteur de journal qu'avant le déplacement (filtres et tests inchangés).
 logger = logging.getLogger("apps.ventes.public_views")
@@ -24,16 +19,11 @@ def _monthly_production(data) -> list:
 
     Source : production annuelle RÉELLE du devis (``build_quote_data`` →
     ``prod_kwh``, qui reprend déjà l'étude/PVGIS stockée quand elle existe). On
-    distribue ce total RÉEL via ``MOROCCO_SOLAR_MONTHLY_WEIGHTS`` (profil GHI
-    Maroc normalisé). On ne fabrique jamais le total ; sans annuel → []."""
-    annual = data.get('prod_kwh')
-    try:
-        annual = float(annual)
-    except (TypeError, ValueError):
-        return []
-    if annual <= 0:
-        return []
-    return [round(annual * w) for w in MOROCCO_SOLAR_MONTHLY_WEIGHTS]
+    distribue ce total RÉEL selon les 12 mois de la base de production du devis
+    quand elle les porte (ACAL999), sinon selon le profil GHI Maroc : LA dérivation
+    du graphe du PDF. On ne fabrique jamais le total ; sans annuel → []."""
+    from ..quote_engine.productible import production_mensuelle
+    return production_mensuelle(data.get('prod_kwh'), data.get('prod_profil_mensuel'))
 
 
 #: Sources de consommation du bloc horaire canonique qui reposent sur une

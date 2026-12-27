@@ -4,6 +4,7 @@
 // facture ne vaut pas pour un objectif tapé).
 import { type MatrixEvalV6, type MatrixV6Result } from '../../lib/estimatorBrainV6';
 import { motPanneaux } from './affichageErp';
+import { compte } from './accord';
 
 export type SensPose = 'portrait' | 'landscape';
 
@@ -108,7 +109,7 @@ export function phraseCouvertureMax(result: MatrixV6Result | null | undefined, p
     return `Aucune pose ne tient la cible (${cible.origine}, ${f(cible.panneaux)} ${motPanneaux(cible.panneaux)}) : le toit en tient au plus ${f(tient)}.`;
   }
   const max = rows.reduce((a, r) => (pctAuMax(r) > pctAuMax(a) ? r : a)), n = Math.max(max.fitCount ?? 0, max.placedCount);
-  if (!servie) return `Aucune pose ne couvre le besoin (estimation) : le toit donne au plus ${Math.round(pctAuMax(max))} % (${n} panneaux).`;
+  if (!servie) return `Aucune pose ne couvre le besoin (estimation) : le toit donne au plus ${Math.round(pctAuMax(max))} % (${compte(n, 'panneau')}).`;
   return servie.pct != null && servie.panneaux === n
     ? `Aucune pose ne couvre le besoin : le toit donne au plus ${Math.round(servie.pct)} % (${n} ${motPanneaux(n)}).`
     : `Aucune pose ne couvre le besoin, même au maximum du toit (${n} ${motPanneaux(n)}).`;

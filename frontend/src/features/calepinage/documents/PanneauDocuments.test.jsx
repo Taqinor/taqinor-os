@@ -1031,7 +1031,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.getByTestId('cal-documents-synthese')).toHaveTextContent('9 contrôles sur 10 sont bons.')
     expect(within(gauche).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
       .toEqual(['Toit', 'Panneaux — 2 bons', 'Électrique — 3 bons', 'Résultats — 3 bons']) // ACAL1725 : sans point ⇒ replié ; R81 : `ombrage_chiffre` se range sous Résultats
-    expect(gauche).toHaveTextContent('1 point à régler')
+    expect(gauche).toHaveTextContent('1 point à régler (toutes les étapes)') // B44
     expect(within(screen.getByTestId('cal-pret-ligne-pentes_confirmees'))
       .getByRole('button', { name: 'Régler dans Toit' })).toBeTruthy()
     expect(within(gauche).getByRole('group', { name: 'Légende' })).toHaveTextContent('BonÀ réglerBloque le devis')
@@ -1232,11 +1232,11 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     monter()
     const colonne = await screen.findByTestId('cal-docs-colonne-apercu')
     const feuille = await within(colonne).findByTestId('cal-docs-colonne-feuille-pdf')
-    expect(feuille.querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
-    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Aperçu de la première page')
-    expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalled()
-    cleanup()
-    calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500'))
+    const img = feuille.querySelector('img')
+    expect(img).toHaveAttribute('src', 'data:image/png;base64,AAAA')
+    Object.defineProperties(img, { naturalWidth: { value: 1190 }, naturalHeight: { value: 842 } }); fireEvent.load(img) // B74 : page couchée
+    expect([colonne.querySelector('.cdoc-apercu').dataset.sens, within(colonne).getByTestId('cal-docs-colonne-legende').textContent]).toEqual(['couche', 'Aperçu de la première page'])
+    cleanup(); calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500'))
     monter()
     const colonne2 = await screen.findByTestId('cal-docs-colonne-apercu')
     await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(2))
