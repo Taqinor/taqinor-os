@@ -110,6 +110,11 @@ describe('QJR533 — reviserEtOuvrir', () => {
       expect(document.body).toHaveTextContent('Total TTC : 43 800,00 MAD → 53 400,00 MAD')
       await reviserEtOuvrir({ devis: DEVIS, navigate })
       expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
+      // B79 : l'avis « La version… est créée » passe APRÈS la fenêtre (il couvrait son total et ses boutons), même si on reste ici.
+      const ordre = (f) => f.mock.invocationCallOrder
+      expect(ordre(toast.success)).toHaveLength(2)
+      expect(ordre(toast.success)[0]).toBeGreaterThan(ordre(confirmer)[0])
+      expect(ordre(toast.success)[1]).toBeGreaterThan(ordre(confirmer)[1])
     } finally { debrancher() }
   })
 

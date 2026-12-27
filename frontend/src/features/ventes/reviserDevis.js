@@ -166,7 +166,9 @@ export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onR
     }
   }
   if (onApres) onApres(nouveau)
+  // Lot 90 (B79) — la fenêtre « ce qui change » nomme déjà la version : l'avis passe APRÈS elle, il couvrait son total et ses boutons.
+  const ouvrir = nouveau?.id != null && await montrerLesChangements(nouveau)
   annoncerVersionCreee(nouveau, navigate)
-  if (nouveau?.id != null && await montrerLesChangements(nouveau)) navigate(`/ventes/devis/nouveau?edit=${nouveau.id}`)
+  if (ouvrir) navigate(`/ventes/devis/nouveau?edit=${nouveau.id}`)
   return nouveau
 }
