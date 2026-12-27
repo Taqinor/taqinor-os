@@ -8,9 +8,10 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
-import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, de, gestesDe, erreursDe, useLecture } from './outils'
+import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, de, gestesDe, erreursDe, useLecture, aValider, PASTILLE_A_VALIDER } from './outils'
 import { Attente, ConfirmerVuFaire, Erreur, MotsLaisses } from './directeur'
 import { decompte } from './commun'
+import { relireSuivis } from './referentAcces'
 
 const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
 const fait = (g) => g.etat === 'fait' || g.etat === 'sait_deja'
@@ -202,7 +203,11 @@ export default function ReferentPage() {
   const suivis = donnees.employes.filter((e) => e.referent?.id === compte)
   const fiche = suivis.find((e) => String(e.employe.id) === id)
   if (!fiche) return <Introuvable />
-  const onFiche = (neuve) => remplacer({ ...donnees, employes: donnees.employes.map((e) => (e.employe.id === neuve.employe.id ? neuve : e)) })
+  const onFiche = (neuve) => {
+    remplacer({ ...donnees, employes: donnees.employes.map((e) => (e.employe.id === neuve.employe.id ? neuve : e)) })
+    if (neuve.pret) relireSuivis() // la coque relit : plus personne à valider de ce côté
+  }
+  const attendent = suivis.filter(aValider).length
   return (
     <div className={`${PAGE} p-4 pb-24 md:pb-4`}>
       {suivis.length > 1 && (
@@ -211,8 +216,10 @@ export default function ReferentPage() {
             <Link key={e.employe.id} to={`/prise-en-main/suivi/${e.employe.id}`} aria-current={e === fiche ? 'page' : undefined}
               className={`${BOUTON} !min-h-12 aria-[current=page]:!bg-[#0c1335] aria-[current=page]:!text-white`}>
               {e.employe.nom}
+              {aValider(e) && <> <span className={PASTILLE_A_VALIDER}>À valider</span></>}
             </Link>
           ))}
+          {attendent > 0 && <p className="m-0 self-center text-sm font-bold">{attendent} à valider</p>}
         </nav>
       )}
       <Suivi key={fiche.employe.id} fiche={fiche} onFiche={onFiche} telephone={telephone} />

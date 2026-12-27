@@ -1,6 +1,6 @@
 /* PEM42 — l'écran du référent, sur l'échantillon du contrat ; puis son entrée. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -9,7 +9,7 @@ import contrat from '../../../../../backend/django_core/apps/onboarding/contract
 import api from '../../../api/axios'
 import ReferentPage from './ReferentPage'
 import AccesReferent from './AccesReferent'
-import { oublierSuivis } from './referentAcces'
+import { mesSuivis, oublierSuivis } from './referentAcces'
 import { jour, jourFinDePhrase } from './outils'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 
@@ -167,6 +167,26 @@ describe('Référent — son écran', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Le mot est trop long.')
   })
 
+  it('B5-05 — qui attend sa confirmation se lit « À valider », et la coque est relue après', async () => {
+    const aya = { ...anas, employe: { ...anas.employe, id: 32, nom: 'Aya Alami' } }
+    lireSuivi.mockResolvedValue({ ...suivi, a_valider: 1, employes: [prete, aya] })
+    validerPret.mockResolvedValue({ ...prete, validation_possible: false, pret: { par: 'Salma Idrissi', le: '2026-12-26', valide_soi_meme: false } })
+    api.get.mockResolvedValue({ data: suivi })
+    await mesSuivis(anas.referent.id)
+    page()
+    const liste = await screen.findByRole('navigation', { name: 'Les collègues que vous accompagnez' })
+    expect(liste.textContent).toContain('1 à valider')
+    expect(within(liste).getByRole('link', { name: `${anas.employe.nom} À valider` })).toBeInTheDocument()
+    expect(within(liste).getByRole('link', { name: 'Aya Alami' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Je l’ai vu faire' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Oui/ }))
+    expect(await within(liste).findByRole('link', { name: anas.employe.nom })).toBeInTheDocument()
+    expect(liste.textContent).not.toContain('à valider')
+    api.get.mockClear()
+    await mesSuivis(anas.referent.id)
+    expect(api.get).toHaveBeenCalledTimes(1)
+  })
+
   it('un autre collègue reçoit « introuvable »', async () => {
     page({ id: 99 })
     expect(await screen.findByText('Cette prise en main est introuvable.')).toBeInTheDocument()
@@ -194,6 +214,18 @@ describe('Référent — son entrée dans la coque', () => {
     monter(<AccesReferent />)
     expect(await screen.findByRole('link', { name: 'Accompagner Anas' })).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledTimes(1)
+  })
+
+  it('B5-05 — une pastille dit qu’un collègue attend, à l’en-tête comme au tiroir', async () => {
+    api.get.mockResolvedValue({ data: { ...suivi, employes: [prete] } })
+    const entete = monter(<AccesReferent />)
+    const lien = await screen.findByRole('link', { name: 'Accompagner Anas · 1 à valider' })
+    expect(lien.querySelector('[data-pastille]')).toHaveTextContent('1')
+    entete.unmount()
+    telephone.mockReturnValue(true)
+    monter(<AccesReferent tiroir />)
+    expect(await screen.findByRole('link', { name: 'Accompagner Anas · 1 à valider' })).toBeInTheDocument()
+    telephone.mockReturnValue(false)
   })
 
   it('qui n’accompagne personne (/auth/me/) : aucune lecture de suivi/, donc aucun 403', async () => {

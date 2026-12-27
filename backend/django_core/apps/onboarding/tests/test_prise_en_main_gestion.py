@@ -459,6 +459,48 @@ class GestionTests(SocleGestion):
         self.assertEqual(
             self.repondre('vu_faire', self.referent).status_code, 200)
 
+    def test_le_referent_apprend_qu_on_l_attend_une_seule_fois(self):
+        # B5-05 — rien n'attend tant qu'il reste un geste.
+        def recues():
+            return Notification.objects.filter(recipient=self.referent)
+
+        self.tout_regler(sauf=('creer_devis',))
+        rendu = self.appeler(
+            'suivi', user=self.referent, methode='get').json()
+        self.assertEqual((rendu['a_valider'], recues().count()), (0, 0))
+        self.agir('sait-deja', {'cle': 'creer_devis'}, self.directeur)
+        rappel = recues().get()
+        self.assertEqual(rappel.link,
+                         f'/prise-en-main/suivi/{self.employe.pk}')
+        self.assertIn(preuves.nom_de(self.employe), rappel.title)
+        # Ni une relecture, ni une coche refaite ne la renvoient.
+        self.agir('sait-deja', {'cle': 'creer_devis', 'sait_deja': False},
+                  self.directeur)
+        self.agir('sait-deja', {'cle': 'creer_devis'}, self.directeur)
+        self.appeler('moi')
+        self.assertEqual(recues().count(), 1)
+
+    def test_le_fait_qui_complete_le_parcours_previent_le_referent(self):
+        # B5-05 — la coche par un fait, pas seulement par « sait déjà ».
+        ouverture = 'ouvrir_file_du_jour'
+        self.tout_regler(sauf=(ouverture,))
+        self.assertEqual(
+            self.appeler('ouvertures', {'cle': ouverture}).status_code, 200)
+        self.assertEqual(
+            Notification.objects.filter(recipient=self.referent).count(), 1)
+
+    def test_qui_attend_remonte_en_tete_et_se_compte(self):
+        # Elle passe après l'autre dans l'ordre alphabétique.
+        autre = self.creer_compte('aya', self.societe, first_name='Aaa')
+        self.accorder(autre, referent=self.referent)
+        self.tout_regler()
+        rendu = self.appeler(
+            'suivi', user=self.referent, methode='get').json()
+        self.assertEqual(rendu['a_valider'], 1)
+        self.assertEqual(
+            [e['employe']['id'] for e in rendu['employes']],
+            [self.employe.pk, autre.pk])
+
     def test_pas_encore_ne_valide_pas(self):
         self.tout_regler()
         rendu = self.repondre('pas_encore', self.referent).json()

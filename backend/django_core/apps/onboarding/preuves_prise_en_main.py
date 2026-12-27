@@ -28,6 +28,7 @@ INTERRUPTEUR = 'prise_en_main'
 # Chaque mot posé est une ligne du journal : l'accord ne garde que le dernier.
 CHAMP_MOT = 'mot_depose'
 CHAMP_RELANCE = 'relance'
+CHAMP_A_VALIDER = 'a_valider'  # B5-05 — le référent prévenu, au journal
 REGLES = ('fait', 'sait_deja')
 TITRES_PALIERS = {
     'aujourd_hui': "Aujourd'hui", 'cette_semaine': 'Cette semaine',
@@ -109,12 +110,15 @@ def _cocher(accord, geste, le, texte):
     ligne, neuve = PriseEnMainAvancement.objects.get_or_create(
         user_id=accord.user_id, cle=geste.cle,
         defaults={'company_id': accord.company_id, **preuve})
-    if neuve:
-        return
-    lignes = PriseEnMainAvancement.objects.filter(pk=ligne.pk)
-    if not lignes.exclude(etat__in=REGLES).update(**preuve):
-        # Déjà réglé : refaire le geste vaut seulement « nouveauté vue ».
-        _nouveaute_vue(lignes, geste)
+    if not neuve:
+        lignes = PriseEnMainAvancement.objects.filter(pk=ligne.pk)
+        if not lignes.exclude(etat__in=REGLES).update(**preuve):
+            # Déjà réglé : refaire le geste vaut seulement « nouveauté vue ».
+            _nouveaute_vue(lignes, geste)
+            return
+    # Import tardif : ``services_prise_en_main`` importe déjà ce module.
+    from .services_prise_en_main import prevenir_le_referent
+    prevenir_le_referent(accord)
 
 
 def _retenir(accord, geste, fait):

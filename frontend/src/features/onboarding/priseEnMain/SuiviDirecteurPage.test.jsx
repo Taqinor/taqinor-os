@@ -51,6 +51,14 @@ describe('Prises en main — Directeur', () => {
     expect(screen.queryByRole('link', { name: 'Aider Anas' })).toBeNull()
   })
 
+  it('B5-05 — qui attend sa confirmation porte « À valider », et le résumé les compte', async () => {
+    lireSuivi.mockResolvedValue({ ...suivi, a_valider: 1, employes: [{ ...anas, blocage: null, a_aider: false, validation_possible: true }] })
+    const { container } = monter()
+    const carte = await screen.findByRole('article', { name: 'Anas Berrada' })
+    expect(within(carte).getByText('À valider')).toBeInTheDocument()
+    expect(container.textContent).toContain('1 à valider')
+  })
+
   it('montre l’employé à aider sans ouvrir de fiche, puis les autres', async () => {
     const { container } = monter()
     const carte = await screen.findByRole('article', { name: 'Anas Berrada' })

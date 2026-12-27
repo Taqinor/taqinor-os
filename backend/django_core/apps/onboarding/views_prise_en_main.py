@@ -168,6 +168,7 @@ SUIVI_EMPLOYE = _forme('Employe', {
     'peut_ecrire': s.BooleanField()})
 SUIVI = _forme('Suivi', {
     'en_cours': s.IntegerField(), 'a_aider': s.IntegerField(),
+    'a_valider': s.IntegerField(),
     'employes': type(SUIVI_EMPLOYE)(many=True)})
 REGISTRE = _forme('Registre', {
     'total': s.IntegerField(), 'en_service': s.IntegerField(),

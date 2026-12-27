@@ -5,7 +5,11 @@ import api from '../../../api/axios'
 
 let memoire = null
 
+const abonnes = new Set()
 export const oublierSuivis = () => { memoire = null }
+// B5-05 — après une validation, la coque déjà affichée relit (sa pastille tombe).
+export const relireSuivis = () => { oublierSuivis(); abonnes.forEach((relire) => relire()) }
+export const suivreSuivis = (relire) => { abonnes.add(relire); return () => abonnes.delete(relire) }
 
 export function mesSuivis(compte) {
   if (memoire?.compte !== compte) {
