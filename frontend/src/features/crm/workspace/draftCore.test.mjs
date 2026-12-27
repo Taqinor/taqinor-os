@@ -537,6 +537,17 @@ test('deux envois sans réponse — l\'un ou l\'autre au serveur, l\'origine est
   }
 })
 
+test('origine renvoyée par la fiche fermée puis refusée — la fiche rouverte la garde à vérifier', () => {
+  const s = reducer(remettreApres(true), { type: 'AILLEURS', valeurs: { note: 'n0' } })
+  const refusee = reducer(s, { type: 'AILLEURS_FINI', valeurs: { note: 'n0' }, res: null, perdue: false, reste: null, encore: false })
+  assert.deepEqual(aVerifier(refusee), ['note'])
+  assert.deepEqual(clesAEnvoyer(reducer(refusee, { type: 'SET_SERVER', res: { ...FICHE, note: 'erreur' } })), ['note'])
+  const passee = reducer(s, { type: 'AILLEURS_FINI', valeurs: { note: 'n0' }, res: FICHE, reste: null, encore: false })
+  assert.deepEqual([dirtyKeys(passee), aVerifier(passee)], [[], []])
+  const autre = reducer(remettreApres(true), { type: 'AILLEURS', valeurs: { note: 'liste' } })
+  assert.equal('note' in autre.draft, false)                     // une autre valeur part : c'est elle, le dernier geste
+})
+
 test('réponse d\'une écriture alors qu\'une autre est en route — aucun doute n\'est levé', () => {
   let s = remettreApres(true)
   s = reducer(s, { type: 'SET_SERVER', res: { id: 7, note: 'collègue' }, encore: true })
