@@ -272,7 +272,7 @@ export default function BienvenuePage({ lire }) {
         <h1 id="bienvenue-titre" className={`${TITRE} mt-2 text-[40px] font-bold leading-[1.08] !tracking-[-0.03em] lg:text-[58px]`}>
           Bienvenue<br />{prenom}
         </h1>
-        <p className="m-0 mt-6 text-base leading-[1.55] lg:text-lg">
+        <p className="m-0 mt-3 text-base leading-[1.55] lg:mt-6 lg:text-lg">
           {societe ? `Bienvenue chez ${societe}. ` : ''}Prenez vos marques à votre rythme{referent ? `, ${prenomDe(referent.nom)} est avec vous` : ''}.
         </p>
         {par && <p className="m-0 mt-2 text-[13px] text-[color:var(--l)]">{par} vous a ouvert cette prise en main.</p>}
@@ -280,14 +280,14 @@ export default function BienvenuePage({ lire }) {
         <Nouvelles donnees={donnees} className="mt-4" />
       </section>
 
-      <section aria-labelledby="premiere-journee" className={`${PANNEAU} flex min-w-0 flex-1 flex-col px-5 pb-6 pt-7 lg:px-9 lg:pt-[34px]`}>
+      <section aria-labelledby="premiere-journee" className={`${PANNEAU} flex min-w-0 flex-1 flex-col px-5 pb-6 pt-4 lg:px-9 lg:pt-[34px]`}>
         <h2 id="premiere-journee" className={`${TITRE} text-2xl font-semibold`}>
           Votre première journée en {premier.gestes.length} geste{premier.gestes.length > 1 ? 's' : ''}
         </h2>
         <p className="m-0 mt-2 text-sm leading-normal text-[color:var(--d)]">
           Dans l’ordre que vous voulez. Chaque geste se coche tout seul quand vous faites le vrai travail.
         </p>
-        <ul className="m-0 mt-[22px] list-none p-0">
+        <ul className="m-0 mt-2 list-none p-0 lg:mt-[22px]">
           {premier.gestes.map((g) => {
             const Icone = ICONES[g.cle] ?? SquarePen
             return (
