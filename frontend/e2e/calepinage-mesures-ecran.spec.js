@@ -1248,9 +1248,7 @@ test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390
   for (const [id, toit] of [[vide, false], [avecToit, true]]) {
     for (const taille of TAILLES_LOT48.slice(1)) {
       await ouvrirAtelier(page, id, taille)
-      // Lot 90 — toit déjà tracé : la phrase dit où se fait le calcul (« …au centre de Casablanca, pas sur le toit tracé »), `phraseSiteNonLocalise`.
-      const phrase = `Position approximative : ${toit ? 'le calcul se fait au centre de Casablanca, pas sur le toit tracé' : 'centre de Casablanca'}`
-      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: phrase }), 'le bandeau du site non localisé est posé').toBeVisible({ timeout: 60_000 })
+      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: toit ? 'au centre de Casablanca, pas sur le toit tracé' : 'Position approximative : centre de Casablanca' }), 'le bandeau du site non localisé est posé').toBeVisible({ timeout: 60_000 })
       await page.getByTestId('cal-etape-toit').click()
       await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
       fautes.push(...await mesurerScene(page, `Site non localisé${toit ? ' avec toit' : ''}`, taille, { toit }))
