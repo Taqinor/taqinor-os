@@ -49,28 +49,40 @@ def _valeur_lisible(valeur):
     return 'vide' if valeur in (None, '') else str(valeur)
 
 
-def documents_remis_au_client(instance, client):
+def _sources_des_actes(actes):
+    from apps.documents.contrats import services as contrats
+    return [(contrats.source_ged(acte, langue), acte.pk)
+            for acte in actes for langue in ('fr', 'ar')]
+
+
+def acte_remis_au_client(acte, client):
+    """Le PDF de cet acte est-il déjà au portail de ``client`` ?"""
+    from apps.ged import selectors as ged_selectors
+    return bool(client and ged_selectors.noms_documents_partages_par_sources(
+        acte.company, client.pk, _sources_des_actes([acte])))
+
+
+def documents_remis_au_client(instance, client, actes=None):
     """APOD14 — noms des documents du chantier déjà au portail de ``client`` :
     PV de réception, bon de livraison, PV définitif et actes du dossier
-    contractuel déposés en GED ET partagés avec lui. Lecture seule ; liste
-    vide sans client ou sans document partagé."""
+    contractuel (tous, ou les seuls ``actes`` donnés) déposés en GED ET
+    partagés avec lui. Lecture seule ; liste vide sans client ou sans document
+    partagé. Un même nom n'est dit qu'une fois."""
     if client is None:
         return []
     from apps.documents import builders
-    from apps.documents.contrats import services as contrats
     from apps.ged import selectors as ged_selectors
     sources = [(source, instance.pk)
                for source in (builders.SOURCE_PV_RECEPTION,
                               builders.SOURCE_BON_LIVRAISON,
                               builders.SOURCE_PV_RECEPTION_DEFINITIVE)]
-    for acte in instance.actes_contractuels.all():
-        sources += [(contrats.source_ged(acte, langue), acte.pk)
-                    for langue in ('fr', 'ar')]
+    sources += _sources_des_actes(
+        instance.actes_contractuels.all() if actes is None else actes)
     # Critique du lot 4 (M1) — on part des documents VIVANTS que le client a,
     # jamais du plus ancien dépôt d'une source (qui peut être à la corbeille
     # alors qu'un redépôt, lui, est partagé).
-    return ged_selectors.noms_documents_partages_par_sources(
-        instance.company, client.pk, sources)
+    return list(dict.fromkeys(ged_selectors.noms_documents_partages_par_sources(
+        instance.company, client.pk, sources)))
 
 
 #: APOD16 — ce que le Directeur relit avant de rouvrir ou d'annuler.

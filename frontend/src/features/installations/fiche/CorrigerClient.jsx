@@ -31,8 +31,8 @@ function CeQuiChange({ apercu }) {
   if (!groupes.length) return <p role="status">Aucun document n'est concerné : seul le client du chantier change.</p>
   return (
     <div role="status">
-      {apercu.brouillons.length || apercu.documents_deplaces.length ? null
-        : <p style={{ margin: '0 0 10px' }}>{`Aucun document ne passe à ${apercu.client_nouveau}.`}</p>}
+      {apercu.rien_ne_passe
+        ? <p style={{ margin: '0 0 10px' }}>{`Aucun document ne passe à ${apercu.client_nouveau}.`}</p> : null}
       {groupes.map(([titre, pieces]) => (
         <div key={titre}>
           <strong>{titre}</strong>
