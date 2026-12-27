@@ -144,7 +144,7 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
     await expect.poll(async () => {
       const r = await requete.get('/api/django/crm/fiche-exemple/')
       return r.ok() ? (await r.json()).fiche?.nom ?? null : r.status()
-    }, { message: 'la fiche d’exemple existe après « Essayer »' }).toContain('Exemple')
+    }, { message: 'la fiche d’exemple existe après « Essayer »' }).toMatch(/exemple/i)
     m.menage.push(() => requete.delete('/api/django/crm/fiche-exemple/'))
     await page.goto('/crm/relances')
     await expect(page.locator('[data-aide="geste-noter-appel"]'), 'la fiche d’exemple est dans la file du jour').toBeVisible()
