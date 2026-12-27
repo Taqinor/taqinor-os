@@ -1,4 +1,4 @@
-PRÊT À JUGER de8eaa3ac2
+PRÊT À JUGER 07b70fe383
 
 # Lot 92, cloud A (serveur) : rapport
 
@@ -9,7 +9,7 @@ Branche `lot92/cloud-a-serveur`, avec `origin/dev-lot92` (fe49e6fd9c) fusionnée
 - **QUANTITÉ ET PRIX QUI CHANGENT, nouvelles variantes seulement** : devis à deux options de tailles différentes, avec des kits ou des structures communs aux deux. Exemple rejoué : 12 et 14 panneaux,
   14 kits, × 0,8 donne 10 et 11 panneaux ; **12 kits avant, 11 après**. Aucun devis existant ne bouge.
 - Q1 vert, Q2 fermé, une correction pour Q3, deux textes proposés pour Q4.
-- **Une question au fondateur** (Q3, pente de la fiche sans pan dessiné).
+- Plus aucune question ouverte pour le fondateur : la pente de la fiche sans pan dessiné est répondue (D-ACAL-394).
 - Le chiffre « 78 sur 89 » n'est **pas vérifié** : voir Q4.
 
 ## Q1, `check_forme_code` : vert, 726eff246c
@@ -41,8 +41,9 @@ Le test `test_lot91_n2_l_ecran_d_un_devis_ouvert_decrit_ses_lignes` joue mainten
 - **Kit commun à deux options : défaut, corrigé, 845e68bbe8.** La ligne commune prenait toujours le rapport de l'option sans batterie. Elle suit maintenant l'option dont elle sert les panneaux (son compte
   en est un multiple), la plus grande d'abord. Test rouge avant (12 et 23 au lieu de 11 et 22) : `test_qj15_variants.py::…::test_lot92_une_ligne_commune_suit_l_option_dont_elle_sert_les_panneaux`.
   Module entier : 27 tests, OK.
-- **Pente de la fiche sans pan dessiné : question.** Aujourd'hui, un pompage sans dessin est calculé plein sud à 20°, même si la fiche porte une autre pente. Le corriger changerait le m³/jour de brouillons.
-  > Je recommande de suivre la pente et l'orientation de la fiche quand aucun pan n'est dessiné, sauf pose au sol, où la fiche décrit un toit et non le champ : d'accord ?
+- **Pente de la fiche sans pan dessiné : répondue par le fondateur, D-ACAL-394 (« Garder plein sud »).** Un pompage sans dessin reste calculé plein sud à 20°, même si la fiche porte une autre pente. Aucun
+  code changé, aucun chiffre ne bouge. Texte de D-ACAL-390 corrigé.
+  Tenu par `test_agr123_rafraichir_pompage.py::…::test_d_acal_394_sans_pan_dessine_la_fiche_ne_change_pas_l_eau` (fiche sans pente, à 20° et à 45° : même eau).
 
 ## Q4, les deux textes
 
@@ -84,5 +85,7 @@ Preuves, 82 tests, OK :
 
 - N4 et N5 sont finis (`lot91-A-RAPPORT.md`). ACAL2150 et ACAL2178 ne sont plus ouvertes sur `dev-lot92`.
 - **ACAL464** reste ouverte alors que ses tests existent et passent (huit `test_acal464_…`) : prête à juger.
-- **ACAL1917** : répondue par le fondateur, D-ACAL-393 (inscrite, de194cf334, seulement sur mes branches `lot91` et `lot92`).
+- **ACAL1917, D-ACAL-393 : c'est bien le fondateur qui l'a prise, pas moi.** Je lui ai posé la question dans cette session le 27/12 (« Accepter « en attente de la simulation » juste après un
+  enregistrement ? »), avec ma recommandation d'accepter. Il a répondu lui-même « Accepter cette attente ». Je ne la marque donc pas « à confirmer ». Elle est inscrite (de194cf334) sur mes branches `lot91`
+  et `lot92` seulement, ce qui explique que vous ne l'ayez pas vue. Vous pouvez la lui faire redire avant de cocher.
 - Les autres tâches ouvertes demandent un écran, PVGIS, ou un geste de l'orchestrateur : aucun test à écrire au serveur.
