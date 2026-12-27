@@ -68,6 +68,17 @@ describe('LW42 — changeStage messages d’erreur fidèles', () => {
     expect(toast.error).toHaveBeenCalledWith("Échec du changement d'étape — réessayez.")
   })
 
+  it.each([['réponse perdue : relue une fois, l’étape écrite s’affiche', undefined, 'CONTACTED', 1], ['refus : aucune relecture', 400, 'NEW', 0]])(
+    'étape sans succès, %s', async (_, status, affichee, lectures) => {
+      crmApi.updateLead.mockRejectedValueOnce(Object.assign(new Error('x'), status ? { response: { status, data: {} } } : {}))
+      crmApi.getLead.mockResolvedValue({ data: { ...LEAD_A, stage: 'CONTACTED', date_modification: 'b' } })
+      const { result } = renderHook(() => useLeadDraft(LEAD_A, { mode: 'edit', currentUserId: 42 }))
+      await act(async () => { await result.current.changeStage('CONTACTED') })
+      expect(result.current.field('stage')).toBe(affichee)
+      expect(crmApi.getLead).toHaveBeenCalledTimes(lectures)
+      expect(result.current.state.nonRelue).toBeFalsy()
+    })
+
   it('400 SANS `detail` → toast générique aussi (jamais silencieux)', async () => {
     crmApi.updateLead.mockRejectedValueOnce({ response: { status: 400, data: {} } })
     const { result } = renderHook(() => useLeadDraft(LEAD_A, { mode: 'edit', currentUserId: 42 }))

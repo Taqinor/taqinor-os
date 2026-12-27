@@ -4,13 +4,19 @@ import { LOGOUT_EVENT } from './leadPrefetch'
 
 // Les écritures d'un lead, TOUTES fenêtres confondues : une fiche fermée laisse partir son envoi, la fiche rouverte doit le
 // connaître. `ecritures` = combien sont parties, `enAttente` = combien attendent leur réponse, `fin` = la fin de la dernière
-// demandée, `enVol` = l'auteur et les valeurs de celle que la fiche a chez le serveur, `rendue` = la fiche rendue par la
-// dernière réussie.
+// demandée, `enVol` = l'auteur et les valeurs de chacune de celles qui sont chez le serveur, `rendue` = la fiche la plus récente
+// que le serveur a rendue.
 const echanges = new Map()
 export function echangeDe(id) {
   const cle = String(id)   // l'adresse donne un texte, la fiche un nombre
-  if (!echanges.has(cle)) echanges.set(cle, { ecritures: 0, enAttente: 0, fin: null, enVol: null, rendue: null })
+  if (!echanges.has(cle)) echanges.set(cle, { ecritures: 0, enAttente: 0, fin: null, enVol: new Set(), rendue: null })
   return echanges.get(cle)
+}
+/** plusAncienne — `a` date d'avant `b`, d'après le serveur (`date_modification`). */
+export const plusAncienne = (a, b) => String(a?.date_modification ?? '') < String(b?.date_modification ?? '')
+/** retenir — une réponse du serveur pour le lead `id` : gardée, sauf si une plus récente l'est déjà. */
+export function retenir(echange, id, lead) {
+  if (lead && String(lead.id) === String(id) && !plusAncienne(lead, echange.rendue)) echange.rendue = lead
 }
 /** viderEchanges — plus aucune écriture attendue ; à la déconnexion, la session suivante n'attend pas celles d'avant. */
 export function viderEchanges() { echanges.clear() }
@@ -26,7 +32,7 @@ export function suivreEcriture(id, faire) {
   const travail = (async () => {
     try {
       const lead = await faire()
-      if (lead && String(lead.id) === String(id)) echange.rendue = lead
+      retenir(echange, id, lead)
       return lead
     } finally {
       echange.enAttente -= 1   // avant `fin` : qui attend `fin` relit ce compte

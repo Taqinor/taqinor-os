@@ -22,6 +22,8 @@ import {
   CHAMPS_ENSEMBLE,
   champsMisEnCause,
   clesRetenues,
+  clesAEnvoyer,
+  aVerifier,
   usersAvecResponsable,
   DEFAULT_CANAL,
 } from './draftCore.js'
@@ -498,20 +500,53 @@ test('brouillon retrouvé, égal à la copie affichée — à enregistrer tant q
   assert.deepEqual(dirtyKeys(reducer(s, { type: 'SET_SERVER', res: FICHE })), [])
 })
 
-test('frappe avant la première relecture — à enregistrer même égale à la copie ; après elle, l\'égalité suffit', () => {
-  const frappe = { type: 'SET_FIELD', key: 'note', value: 'n0', incertain: true }
-  const ouverte = initState({ mode: 'edit', lead: FICHE })
-  assert.deepEqual(dirtyKeys(reducer(ouverte, frappe)), ['note'])
-  const relue = reducer(ouverte, { type: 'SET_SERVER', res: FICHE })
-  assert.deepEqual(dirtyKeys(reducer(relue, frappe)), [])
+test('valeur d\'origine retapée sans que rien ne soit parti — rien à envoyer, et la valeur suivante du serveur l\'emporte', () => {
+  const s = saisir(initState({ mode: 'edit', lead: FICHE }), { note: 'x' })
+  const remise = saisir(s, { note: 'n0' })
+  assert.deepEqual(dirtyKeys(remise), [])
+  assert.equal(reducer(remise, { type: 'SET_SERVER', res: { id: 7, note: 'collègue' } }).draft.note, undefined)
 })
 
-test('envoi sans réponse — l\'ancienne valeur remise repart ; après un refus, rien n\'est écrit et rien ne repart', () => {
-  const remise = (perdue) => {
-    let s = saisir(initState({ mode: 'edit', lead: FICHE }), { note: 'erreur' })
-    s = reducer(s, { type: 'FLUSH_START', keys: ['note'] })
-    return dirtyKeys(saisir(reducer(s, { type: 'FLUSH_ERROR', error: 'x', perdue }), { note: 'n0' }))
+// Un envoi resté sans réponse (« erreur »), puis la valeur d'origine (« n0 ») remise.
+const envoyer = (s, key = 'note') => reducer(s, { type: 'FLUSH_START', keys: [key] })
+const remettreApres = (perdue) => saisir(reducer(
+  envoyer(saisir(initState({ mode: 'edit', lead: FICHE }), { note: 'erreur' })), { type: 'FLUSH_ERROR', error: 'x', perdue }), { note: 'n0' })
+
+test('envoi sans réponse, origine remise — rien à envoyer ; ce que le serveur porte tranche', () => {
+  const remise = remettreApres(true)
+  assert.deepEqual(dirtyKeys(remise), [])
+  assert.deepEqual(aVerifier(remise), ['note'])
+  assert.equal(remise.saveState, 'idle')
+  const relue = (note) => reducer(remise, { type: 'SET_SERVER', res: { id: 7, note } })
+  assert.deepEqual(clesAEnvoyer(relue('erreur')), ['note'])      // l'envoi avait été écrit
+  assert.equal(relue('erreur').draft.note, 'n0')
+  for (const note of ['n0', 'collègue']) {                       // il ne l'avait pas été, ou un collègue a écrit après
+    assert.deepEqual(dirtyKeys(relue(note)), [])
+    assert.equal(getField(relue(note), 'note'), note)
+    assert.deepEqual(aVerifier(relue(note)), [])
   }
-  assert.deepEqual(remise(true), ['note'])
-  assert.deepEqual(remise(false), [])
+  assert.deepEqual(aVerifier(reducer(remise, { type: 'SET_SERVER', res: { id: 7, ville: 'Fès' } })), ['note'])
+  assert.deepEqual(aVerifier(remettreApres(false)), [])          // un refus n'a rien écrit
+})
+
+test('deux envois sans réponse — l\'un ou l\'autre au serveur, l\'origine est à renvoyer', () => {
+  let s = envoyer(saisir(remettreApres(true), { note: 'erreur 2' }))
+  s = saisir(reducer(s, { type: 'FLUSH_ERROR', error: 'x', perdue: true }), { note: 'n0' })
+  for (const note of ['erreur', 'erreur 2']) {
+    assert.deepEqual(clesAEnvoyer(reducer(s, { type: 'SET_SERVER', res: { id: 7, note } })), ['note'])
+  }
+})
+
+test('réponse d\'une écriture alors qu\'une autre est en route — aucun doute n\'est levé', () => {
+  let s = remettreApres(true)
+  s = reducer(s, { type: 'SET_SERVER', res: { id: 7, note: 'collègue' }, encore: true })
+  assert.deepEqual(aVerifier(s), ['note'])
+  s = reducer(initState({ mode: 'edit', lead: FICHE }), { type: 'AILLEURS', valeurs: { note: 'A', ville: 'Rabat' } })
+  s = saisir(s, { note: 'n0' })                                  // retapée ici : le dernier geste
+  s = reducer(s, { type: 'AILLEURS_FINI', valeurs: { ville: 'Rabat' }, reste: { note: 'A' }, encore: true, res: { ...FICHE, ville: 'Rabat' } })
+  assert.deepEqual(dirtyKeys(s), ['note'])
+  assert.deepEqual(clesAEnvoyer(s), [])                          // pas avant la réponse de l'autre
+  s = reducer(s, { type: 'AILLEURS_FINI', valeurs: { note: 'A' }, reste: null, encore: false, res: { ...FICHE, note: 'A' } })
+  assert.deepEqual(clesAEnvoyer(s), ['note'])
+  assert.equal(s.draft.note, 'n0')
 })

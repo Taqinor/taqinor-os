@@ -593,24 +593,34 @@ describe('valeur voulue, égale à une copie périmée de la fiche', () => {
     expect(base.ville).toBe('Fès')
   })
 
-  it('retapée après la réouverture, avant la relecture, puis fiche refermée : elle part', async () => {
-    base = { ...LEAD, ville: 'Rabat' }
-    const h = rouvrir()
-    taper(h, 'Tanger'); taper(h, 'Fès')
-    h.unmount()
-    await attendre(0)
-    expect(enRoute).toHaveLength(1)
-    await repondre()
-    expect(base.ville).toBe('Fès')
-  })
+  // La valeur dont une frappe se distingue est la dernière que le serveur a CONFIRMÉE, pas celle de la ligne de liste.
+  it.each([['enregistrée par cette fiche', true, 'Fès'], ['écrite par un collègue', false, 'Rabat']])(
+    '« Rabat » %s ; « Fès » retapé après la réouverture, avant la relecture, puis fiche refermée', async (_, parNous, enBase) => {
+      if (parNous) {
+        const premiere = ouvrir()
+        taper(premiere, 'Rabat')
+        await attendre(DELAI_MS); await repondre()
+        premiere.unmount()
+      } else base = { ...LEAD, ville: 'Rabat', date_modification: `${LEAD.date_modification}+` }
+      const h = rouvrir()
+      taper(h, 'Tanger'); taper(h, 'Fès')
+      h.unmount()
+      await attendre(0)
+      expect(enRoute).toHaveLength(parNous ? 1 : 0)
+      if (parNous) await repondre()
+      expect(base.ville).toBe(enBase)
+      expect(miroir(1)).toBeNull()
+    })
 
-  it('réponse perdue après l’écriture, puis ancienne valeur remise : elle repart', async () => {
+  it('réponse perdue après l’écriture, puis ancienne valeur remise : relue, puis elle repart', async () => {
     const h = ouvrir()
     taper(h, 'Rabat')
     await attendre(DELAI_MS)
     taper(h, 'Fès')
     await repondre('perdue')
     expect(base.ville).toBe('Rabat')
+    expect(h.result.current.dirty).toBe(false)   // rien ne part sans relire
+    await attendre(DELAI_MS + LECTURE_MS)
     expect(h.result.current.dirty).toBe(true)
     await attendre(10 * DELAI_MS)   // l'envoi suivant attend la reprise après une panne
     await repondre()
@@ -618,7 +628,7 @@ describe('valeur voulue, égale à une copie périmée de la fiche', () => {
     expect(h.result.current.dirty).toBe(false)
   })
 
-  it('réponse perdue de la fiche déjà fermée, ancienne valeur retapée à la réouverture : elle repart', async () => {
+  it('réponse perdue de la fiche déjà fermée, ancienne valeur retapée à la réouverture : relue, puis elle repart', async () => {
     const premiere = ouvrir()
     taper(premiere, 'Rabat')
     premiere.unmount()
@@ -626,7 +636,8 @@ describe('valeur voulue, égale à une copie périmée de la fiche', () => {
     taper(h, 'Fès')
     await repondre('perdue')
     expect(perdues).toBe(1)
-    expect(h.result.current.dirty).toBe(true)
+    expect(h.result.current.dirty).toBe(false)
+    await attendre(10 * DELAI_MS)
     await attendre(10 * DELAI_MS)
     await repondre()
     expect(base.ville).toBe('Fès')
@@ -641,6 +652,171 @@ describe('valeur voulue, égale à une copie périmée de la fiche', () => {
     expect(h.result.current.dirty).toBe(false)
     expect(miroir(1)).toBeNull()
     expect(enRoute).toHaveLength(0)
+  })
+})
+
+// Un envoi resté sans réponse a peut-être été écrit. La valeur d'origine remise ensuite n'est jamais envoyée sans relire : elle
+// ne part que si le serveur porte la valeur de cet envoi. Sinon un collègue a pu écrire, et sa valeur reste.
+describe('valeur remise à l’origine après un envoi sans réponse', () => {
+  const CLE_DOUTE = 'taqinor.lead.doute.1'
+  let base, envoi, lecture
+  const taper = (h, valeurs) => act(() => { Object.entries(valeurs).forEach(([k, v]) => h.result.current.setField(k, v)) })
+  const collegue = (ville) => { base = { ...base, ville, date_modification: `${base.date_modification}+` } }
+  const envois = () => crmApi.updateLead.mock.calls.map(([, corps]) => corps)
+  const rouvrir = () => { const h = ouvrir({ ...LEAD }); act(() => { h.result.current.loadFresh(1) }); return h }
+  const sortir = async (h) => { const action = vi.fn(); await act(async () => { await h.result.current.leaveGuard(action) }); return action }
+  beforeEach(() => {
+    base = { ...LEAD }; envoi = 'ok'; lecture = 'ok'
+    crmApi.getLead.mockImplementation(async () => { if (lecture !== 'ok') throw new Error('réseau'); return { data: { ...base } } })
+    crmApi.updateLead.mockImplementation(async (id, corps) => {
+      if (typeof envoi === 'number') throw Object.assign(new Error('refus'), { response: { status: envoi, data: { detail: 'refus' } } })
+      if (envoi !== 'jamais écrit') base = { ...base, ...corps, date_modification: `${base.date_modification}+` }
+      if (envoi !== 'ok') throw new Error('réseau')
+      return { data: { ...base } }
+    })
+  })
+  // « Rabat » part, sans réponse ; « Fès », la valeur d'origine, est remise.
+  const remettre = async (issue, h = ouvrir()) => {
+    envoi = issue
+    taper(h, { ville: 'Rabat' })
+    await attendre(DELAI_MS)
+    expect(envois()).toEqual([{ ville: 'Rabat' }])
+    taper(h, { ville: 'Fès' })
+    return h
+  }
+
+  it('jamais écrit, un collègue a mis Agadir : relue une fois, rien ne part, Agadir s’affiche, sortie sans question', async () => {
+    const h = await remettre('jamais écrit')
+    expect(h.result.current.dirty).toBe(false)
+    expect(h.result.current.saveState).toBe('idle')
+    collegue('Agadir'); envoi = 'ok'
+    await attendre(20 * DELAI_MS)
+    expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+    expect(envois()).toHaveLength(1)
+    expect(base.ville).toBe('Agadir')
+    expect(h.result.current.field('ville')).toBe('Agadir')
+    expect(await sortir(h)).toHaveBeenCalledTimes(1)
+    expect(question.poser).not.toHaveBeenCalled()
+    expect(miroir(1)).toBeNull()
+    expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
+  })
+
+  it.each([['fiche ouverte', false], ['fiche fermée aussitôt', true]])(
+    'écrit malgré la panne (%s) : relue, puis « Fès » est renvoyé', async (_, fermee) => {
+      const h = await remettre('écrit')
+      envoi = 'ok'
+      if (fermee) h.unmount()
+      await attendre(10 * DELAI_MS)
+      await attendre(10 * DELAI_MS)
+      expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+      expect(envois()).toEqual([{ ville: 'Rabat' }, { ville: 'Fès' }])
+      expect(base.ville).toBe('Fès')
+      expect(miroir(1)).toBeNull()
+      expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
+    })
+
+  it('jamais écrit et personne n’a rien changé : relue une fois, rien ne part', async () => {
+    const h = await remettre('jamais écrit')
+    envoi = 'ok'
+    await attendre(20 * DELAI_MS)
+    expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+    expect(envois()).toHaveLength(1)
+    expect(h.result.current.field('ville')).toBe('Fès')
+    expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
+  })
+
+  it('fiche fermée pendant la panne, puis rouverte après un collègue : la note tapée part seule', async () => {
+    lecture = 'panne'
+    const premiere = await remettre('jamais écrit')
+    premiere.unmount()
+    await attendre(0)
+    expect(miroir(1)).toBeNull()
+    expect(JSON.parse(sessionStorage.getItem(CLE_DOUTE)).ville.valeurs).toEqual(['Rabat'])
+    collegue('Agadir'); envoi = 'ok'; lecture = 'ok'
+    const h = rouvrir()
+    expect(h.result.current.state.restored).toBe(false)
+    await attendre(0)
+    expect(h.result.current.field('ville')).toBe('Agadir')
+    taper(h, { note: 'n9' })
+    await attendre(DELAI_MS)
+    expect(envois().slice(1)).toEqual([{ note: 'n9' }])
+    expect(base.ville).toBe('Agadir')
+  })
+
+  it('page rechargée après la panne, envoi écrit : « Fès » revient comme brouillon et part au premier geste', async () => {
+    lecture = 'panne'
+    const premiere = await remettre('écrit')
+    premiere.unmount()
+    await attendre(0)
+    oublierEchanges()   // la page est rechargée : il ne reste que la session du navigateur
+    envoi = 'ok'; lecture = 'ok'
+    const h = rouvrir()
+    await attendre(10 * DELAI_MS)
+    expect(h.result.current.field('ville')).toBe('Fès')
+    expect(h.result.current.state.restored).toBe(true)
+    expect(miroir(1)).toEqual({ draft: { ville: 'Fès' }, note: '' })
+    expect(envois()).toHaveLength(1)   // ouvrir une fiche n'écrit rien
+    act(() => { h.result.current.clearRestored() })
+    await attendre(DELAI_MS)
+    expect(envois().slice(1)).toEqual([{ ville: 'Fès' }])
+  })
+
+  it('panne de dix minutes : un seul envoi, une seule relecture ; au retour du réseau, une de plus tranche', async () => {
+    lecture = 'panne'
+    const h = await remettre('écrit')
+    await attendre(600000)
+    expect(envois()).toHaveLength(1)
+    expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+    expect(h.result.current.dirty).toBe(false)
+    expect(h.result.current.saveState).toBe('idle')
+    envoi = 'ok'; lecture = 'ok'
+    act(() => { window.dispatchEvent(new Event('online')) })
+    await attendre(0)
+    await attendre(DELAI_MS)
+    expect(crmApi.getLead).toHaveBeenCalledTimes(2)
+    expect(envois().slice(1)).toEqual([{ ville: 'Fès' }])
+  })
+
+  it.each([400, 403])('le serveur répondrait ensuite %s : rien n’est envoyé, la fiche n’est pas en erreur et l’on sort', async (statut) => {
+    const h = await remettre('jamais écrit')
+    envoi = statut
+    await attendre(20 * DELAI_MS)
+    expect(envois()).toHaveLength(1)
+    expect(h.result.current.saveState).toBe('idle')
+    expect(await sortir(h)).toHaveBeenCalledTimes(1)
+    expect(question.poser).not.toHaveBeenCalled()
+  })
+
+  it('« Fès » remis pendant l’envoi, réponse perdue : pas d’erreur, la relecture tranche', async () => {
+    let perdre
+    crmApi.updateLead.mockImplementationOnce(() => new Promise((_, ko) => { perdre = () => ko(new Error('réseau')) }))
+    const h = ouvrir()
+    taper(h, { ville: 'Rabat' })
+    await attendre(DELAI_MS)
+    taper(h, { ville: 'Fès' })
+    expect(h.result.current.dirty).toBe(true)   // l'envoi est chez le serveur
+    collegue('Agadir')
+    await act(async () => { perdre(); await vi.advanceTimersByTimeAsync(0) })
+    expect(h.result.current.saveState).toBe('idle')
+    expect(toast.error).not.toHaveBeenCalled()
+    await attendre(20 * DELAI_MS)
+    expect(envois()).toHaveLength(1)
+    expect(h.result.current.field('ville')).toBe('Agadir')
+  })
+
+  it('jamais envoyée : remise avant l’envoi sur une fiche non relue, rien ne part et la relecture suivante l’emporte', async () => {
+    lecture = 'panne'
+    const h = rouvrir()
+    await attendre(0)
+    taper(h, { ville: 'Rabat' }); taper(h, { ville: 'Fès' })
+    expect(h.result.current.dirty).toBe(false)
+    expect(miroir(1)).toBeNull()
+    collegue('Agadir'); lecture = 'ok'
+    await attendre(10 * DELAI_MS)
+    await act(async () => { await h.result.current.refreshServer() })
+    await attendre(10 * DELAI_MS)
+    expect(envois()).toEqual([])
+    expect(h.result.current.field('ville')).toBe('Agadir')
   })
 })
 

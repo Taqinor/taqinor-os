@@ -196,16 +196,87 @@ export function dirtyKeys(state) {
   // MAJEUR2 — un champ en cours d'envoi n'est enregistré qu'à la réponse : retaper l'ancienne valeur entre-temps reste
   // à envoyer (l'envoi en vol, lui, écrira l'autre). De même si l'envoi vient d'une autre fenêtre (`ailleurs`) : l'ancienne
   // valeur lue avant lui ne dit pas ce que le serveur aura après. Et de même pour un champ `aConfirmer`.
-  const server = state.server || {}
-  return Object.keys(state.draft || {}).filter((k) => has(state.inflight, k) || has(state.ailleurs, k)
-    || state.aConfirmer?.includes(k) || !canonEq(state.draft[k], server[k]))
+  return Object.keys(state.draft || {}).filter((k) => enCours(state, k) || !canonEq(state.draft[k], referenceDe(state, k))
+    || (!has(state.doutes, k) && state.aConfirmer?.includes(k)))
+}
+const enCours = (state, k) => has(state.inflight, k) || has(state.ailleurs, k)
+// La valeur dont une saisie se distingue : la dernière que le serveur a confirmée.
+const referenceDe = (state, k) => (has(state.doutes, k) ? state.doutes[k].origine : state.server?.[k])
+
+// Remise à la valeur d'origine pendant qu'une écriture partie d'ailleurs est en route : c'est la réponse de celle-ci qui dira
+// s'il reste quelque chose à enregistrer.
+export const clesAEnvoyer = (state) => dirtyKeys(state).filter((k) => (
+  !has(state.ailleurs, k) || has(state.inflight, k) || !canonEq(state.draft[k], referenceDe(state, k))))
+
+// `state.aConfirmer` — les champs d'un brouillon retrouvé dans la session, posé sur une fiche pas encore relue : une vraie
+// saisie, à enregistrer même égale à cette copie, jusqu'à ce qu'une réponse du serveur porte le champ.
+//
+// `state.doutes` — un envoi resté SANS RÉPONSE a peut-être été écrit. Par champ : `origine` = la valeur confirmée avant lui,
+// `valeurs` = celles des envois perdus depuis, `remise` = l'utilisateur veut l'origine (elle n'est alors plus dans le draft).
+// Une autre valeur que l'origine est une saisie, elle part. L'origine, elle, ne part JAMAIS sans relire (`accueillir`) : un
+// collègue a pu écrire entre-temps.
+function douter(state, envoyees) {
+  const doutes = { ...state.doutes }
+  for (const [k, valeur] of Object.entries(envoyees)) {
+    if (k === 'stage' || !TRACKED_KEYS.includes(k)) continue
+    const { valeurs = [], remise = false } = doutes[k] || {}
+    doutes[k] = { origine: referenceDe(state, k), valeurs: valeurs.some((x) => memeValeur(x, valeur)) ? valeurs : [...valeurs, valeur], remise }
+  }
+  return doutes
+}
+// Le serveur range un texte sans ses espaces de bord.
+const memeValeur = (a, b) => canonEq(a, b) || canonEq(String(a ?? '').trim(), String(b ?? '').trim())
+
+// Les champs dont l'origine est voulue alors qu'un envoi perdu a pu la remplacer : rien à envoyer, une relecture à faire.
+export const aVerifier = (state) => Object.keys(state.doutes || {}).filter((k) => !enCours(state, k)
+  && (has(state.draft, k) ? canonEq(state.draft[k], state.doutes[k].origine) : state.doutes[k].remise))
+
+// Ce qui se garde en session : la seule saisie à enregistrer, et les doutes. Un envoi en route y compte déjà comme perdu
+// (`enRoute`) : si la page est rechargée, sa réponse n'arrivera jamais.
+export const brouillonAGarder = (state) => Object.fromEntries(dirtyKeys(state).map((k) => [k, state.draft[k]]))
+export function doutesAGarder(state, enRoute = false) {
+  const etat = enRoute ? { ...state, doutes: douter(state, { ...state.ailleurs, ...state.inflight }), inflight: null, ailleurs: null } : state
+  const remises = aVerifier(etat)
+  return Object.fromEntries(Object.entries(etat.doutes || {}).map(([k, doute]) => [k, { ...doute, remise: remises.includes(k) }]))
 }
 
-// `state.aConfirmer` — les champs dont la copie affichée (`server`) ne dit pas sûrement ce que le serveur a : brouillon retrouvé
-// posé sur une ligne de liste, frappe avant la première relecture, envoi dont la réponse s'est perdue (peut-être écrit). Leur
-// valeur voulue reste à enregistrer, même égale à cette copie, jusqu'à ce qu'une réponse du serveur porte le champ.
-const douter = (state, cles) => [...new Set([...(state.aConfirmer || []), ...cles])]
-const encoreADouter = (state, res) => (state.aConfirmer || []).filter((k) => !has(res, k))
+// La fiche rendue par le serveur, posée sur `avant`, l'état d'avant cette réponse. `encore` : une autre écriture du lead est en
+// route, la réponse ne lève donc aucun doute. Sinon, pour un champ remis à l'origine après un envoi perdu : le serveur porte cet
+// envoi (ou celui auquel il répond, `envoyees`), l'origine est à renvoyer ; il porte autre chose, sa valeur l'emporte.
+function accueillir(avant, suivant, res, { encore = false, envoyees = null } = {}) {
+  if (!res) return suivant
+  const sales = dirtyKeys(avant)
+  const remises = aVerifier(suivant)
+  const draft = { ...suivant.draft }
+  const doutes = { ...suivant.doutes }
+  let ramenee = false
+  for (const k of encore ? [] : Object.keys(doutes)) {
+    if (!has(res, k) || enCours(suivant, k)) continue
+    const { origine, valeurs } = doutes[k]
+    delete doutes[k]
+    if (!remises.includes(k) || canonEq(res[k], origine)) continue
+    if ((has(envoyees, k) && has(draft, k)) || valeurs.some((x) => memeValeur(x, res[k]))) { draft[k] = has(draft, k) ? draft[k] : origine; ramenee = true }
+    else delete draft[k]
+  }
+  // Un champ remis à l'origine sans que rien ne soit parti n'est pas une saisie : une valeur plus récente du serveur l'emporte.
+  for (const k of Object.keys(draft)) {
+    if (has(avant.draft, k) && !sales.includes(k) && !has(avant.doutes, k) && has(res, k) && !canonEq(draft[k], res[k])) delete draft[k]
+  }
+  // R5A-N5b — ramenée sur une fiche ouverte sans geste, l'origine y attend un geste, comme tout brouillon retrouvé.
+  return apaiser({
+    ...suivant,
+    draft,
+    doutes,
+    aConfirmer: encore ? suivant.aConfirmer : (suivant.aConfirmer || []).filter((k) => !has(res, k)),
+    restored: suivant.restored || (ramenee && !suivant.touched),
+  })
+}
+
+// Après une panne, plus rien à enregistrer : la fiche n'est plus en erreur ni en panne. (Un refus, lui, se lève par `REFUS_RESOLU`.)
+function apaiser(state) {
+  if (state.mode !== 'edit' || state.saveState !== 'error' || state.refused || state.ecartes || isDirty(state)) return state
+  return { ...state, saveState: 'idle', saveError: null, panne: null }
+}
 
 export function isDirty(state) {
   return dirtyKeys(state).length > 0
@@ -627,23 +698,26 @@ export function initState({
   restoredDraft = null,
   ailleurs = null,
   verifiee = false,
+  doutes = {},
 } = {}) {
   const server = mode === 'create'
     ? buildCreateDefaults({ currentUserId, lastVille })
     : (lead || {})
-  const restored = !!(restoredDraft
-    && restoredDraft.draft
-    && Object.keys(restoredDraft.draft).length)
-  return {
+  // L'origine remise après un envoi perdu n'est pas une saisie à reprendre : elle attend la relecture (`doutes`).
+  const draft = Object.fromEntries(Object.entries(restoredDraft?.draft || {})
+    .filter(([k, v]) => !has(doutes, k) || has(ailleurs, k) || !canonEq(v, doutes[k].origine)))
+  const restored = Object.keys(draft).length > 0
+  const etat = {
     leadId: lead && lead.id != null ? lead.id : null,
     mode,
     server,
     // draft SPARSE : uniquement les clés touchées.
-    draft: restored ? { ...restoredDraft.draft } : {},
+    draft,
     inflight: null,          // { clé: valeur } envoyée, en attente | null
     ailleurs,                // { clé: valeur } qu'une autre fenêtre du même lead est en train d'enregistrer | null
-    aConfirmer: restored && !verifiee ? Object.keys(restoredDraft.draft) : [],   // cf. `douter`
-    verifiee,                // `server` vient du serveur : lu par la page à l'ouverture, relu ou enregistré depuis
+    aConfirmer: Object.keys(draft),   // cf. `douter`
+    doutes: Object.fromEntries(Object.entries(doutes).map(([k, doute]) => (
+      [k, { ...doute, remise: doute.remise || (has(restoredDraft?.draft, k) && !has(draft, k)) }]))),   // cf. `douter`
     saveState: 'idle',       // 'idle' | 'saving' | 'saved' | 'error'
     saveError: null,
     refused: null,           // ALEA18 — signature de la charge refusée en 400 | null
@@ -659,6 +733,8 @@ export function initState({
     wa: { selected: [], langue: (lead && lead.langue_preferee) || 'fr', preview: null },
     bill: { editing: false, hiver: '', ete: '', error: null },
   }
+  // `verifiee` : la fiche que la page vient de lire vaut une relecture.
+  return verifiee ? accueillir(etat, etat, server) : etat
 }
 
 // ── ERR-QAH-CRM-HISTORIQUE-VIDE-RELANCE — clés du GET détail seulement ─────
@@ -691,7 +767,7 @@ export function fusionnerServeur(server, res) {
 
 // ── applyFlushSuccess — la garde de navigation + « typed-during-flight » ─────
 // Extrait pour être testable directement. `res` = lead renvoyé par le PATCH.
-export function applyFlushSuccess(state, res) {
+export function applyFlushSuccess(state, res, encore = false) {
   // Garde de navigation : une réponse pour un AUTRE lead est JETÉE — elle ne
   // peut pas corrompre le lead courant (course refreshLead/quickChangeStage,
   // recon 01 §6.3).
@@ -706,16 +782,15 @@ export function applyFlushSuccess(state, res) {
     // champ lit désormais la valeur (canonisée) du serveur.
     if (draft[k] === inflight[k]) delete draft[k]
   }
-  return apresRefus({
+  return apresRefus(accueillir(state, {
     ...state,
     server: fusionnerServeur(state.server, res),
     draft,
     inflight: null,
     panne: null,
-    aConfirmer: encoreADouter(state, res),
-    verifiee: state.verifiee || Boolean(res),
     restored: false,
-  }, { saveState: 'saved' })
+    touched: true,
+  }, res, { encore, envoyees: inflight }), { saveState: 'saved' })
 }
 
 // ── Le réducteur PUR ─────────────────────────────────────────────────────────
@@ -736,7 +811,7 @@ export function reducer(state, action) {
 
     // MAJEUR2 — « Abandonner » : la saisie de cette fiche est jetée, rien ne reste à envoyer.
     case 'ABANDONNER':
-      return { ...state, draft: {}, inflight: null, saveState: 'idle', saveError: null, refused: null, ecartes: null, panne: null, restored: false }
+      return { ...state, draft: {}, doutes: {}, inflight: null, saveState: 'idle', saveError: null, refused: null, ecartes: null, panne: null, restored: false }
 
     case 'SET_FIELD': {
       const { key, value } = action
@@ -759,9 +834,10 @@ export function reducer(state, action) {
       // Une frappe après une confirmation « ✓ Enregistré » remet le chip global
       // à « idle » ; on ne dégrade jamais 'saving'/'error' ici.
       const saveState = state.saveState === 'saved' ? 'idle' : state.saveState
-      // `incertain` : la relecture demandée à l'ouverture n'est pas encore revenue.
-      const aConfirmer = action.incertain && !state.verifiee ? douter(state, [key]) : state.aConfirmer
-      return { ...state, draft, saveState, aConfirmer, touched: true }
+      // Une frappe remplace le brouillon retrouvé, et ce que l'on voulait après un envoi perdu.
+      const aConfirmer = (state.aConfirmer || []).filter((k) => k !== key)
+      const doutes = has(state.doutes, key) ? { ...state.doutes, [key]: { ...state.doutes[key], remise: false } } : state.doutes
+      return apaiser({ ...state, draft, saveState, aConfirmer, doutes, touched: true })
     }
 
     case 'FLUSH_START': {
@@ -772,14 +848,14 @@ export function reducer(state, action) {
     }
 
     case 'FLUSH_SUCCESS':
-      return applyFlushSuccess(state, action.res)
+      return applyFlushSuccess(state, action.res, action.encore)
 
     case 'FLUSH_ERROR': {
       const inflight = state.inflight || {}
       // `inflight` retourne dans `draft` SANS écraser une frappe-en-vol : rien
       // n'est jamais perdu, le champ reste éditable.
       const draft = { ...inflight, ...state.draft }
-      return {
+      return apaiser({
         ...state,
         draft,
         inflight: null,
@@ -788,8 +864,8 @@ export function reducer(state, action) {
         refused: action.refused ?? null,
         panne: action.panneA == null ? null : { echecs: (state.panne?.echecs ?? 0) + 1, depuis: action.panneA },
         ecartes: action.ecartes ? mettreDeCote(state, action.ecartes, action.error) : state.ecartes ?? null,
-        aConfirmer: action.perdue ? douter(state, Object.keys(inflight)) : state.aConfirmer,
-      }
+        doutes: action.perdue ? douter(state, inflight) : state.doutes,
+      })
     }
 
     // Écriture PONCTUELLE (changement d'étape, facture inline, refresh) : met à
@@ -799,30 +875,34 @@ export function reducer(state, action) {
       const { res } = action
       if (res && res.id != null && state.leadId != null && res.id !== state.leadId) return state
       const server = fusionnerServeur(state.server, res)
-      if (action.provisoire) return { ...state, server }   // lue pendant un envoi : elle complète l'écran, ne confirme rien
-      return { ...state, server, aConfirmer: encoreADouter(state, res), verifiee: state.verifiee || Boolean(res) }
+      if (action.provisoire) return accueillir(state, { ...state, server }, res, { encore: true })   // lue pendant un envoi : ne confirme rien
+      return accueillir(state, { ...state, server }, res, { encore: action.encore })
     }
 
     // Une autre fenêtre du même lead (la fiche fermée avant la réponse) enregistre `valeurs`…
-    case 'AILLEURS':
-      return { ...state, ailleurs: action.valeurs }
-    // … et le serveur a répondu. Enregistré : ce que ce brouillon demandait à l'identique est fait, le reste se juge contre
-    // la fiche rendue. Échec (`res` absent) : le brouillon reste entier ; réponse `perdue`, l'envoi a pu être écrit quand même.
+    // Un champ de ce brouillon remis à l'origine n'est pas une saisie : l'écriture qui part est le dernier geste.
+    case 'AILLEURS': {
+      const sales = dirtyKeys(state)
+      const draft = Object.fromEntries(Object.entries(state.draft).filter(([k]) => !has(action.valeurs, k) || sales.includes(k)))
+      return { ...state, draft, ailleurs: action.valeurs }
+    }
+    // … et le serveur a répondu ; `reste` = ce que les autres écritures encore en route portent. Enregistré : ce que ce brouillon
+    // demandait à l'identique est fait, le reste se juge contre la fiche rendue. Échec (`res` absent) : le brouillon reste entier ;
+    // réponse `perdue`, l'envoi a pu être écrit quand même.
     case 'AILLEURS_FINI': {
       const { res, valeurs } = action
-      if (!res) {
-        return { ...state, ailleurs: null, aConfirmer: action.perdue ? douter(state, Object.keys(valeurs)) : state.aConfirmer }
-      }
+      const ailleurs = action.reste ?? null
+      if (!res) return apaiser({ ...state, ailleurs, doutes: action.perdue ? douter(state, valeurs) : state.doutes })
+      // Tapée ici et une autre écriture du champ suit : elle la remplacera, la saisie reste donc à enregistrer.
       const fait = (k) => has(valeurs, k) && JSON.stringify(state.draft[k]) === JSON.stringify(valeurs[k])
-      const suivant = {
+        && !(has(ailleurs, k) && !state.aConfirmer?.includes(k))
+      const suivant = accueillir(state, {
         ...state,
-        ailleurs: null,
+        ailleurs,
         server: fusionnerServeur(state.server, res),
         draft: Object.fromEntries(Object.entries(state.draft).filter(([k]) => !fait(k))),
-        aConfirmer: encoreADouter(state, res),
-        verifiee: true,
-      }
-      return { ...suivant, restored: state.restored && isDirty(suivant) }
+      }, res, { encore: action.encore, envoyees: valeurs })
+      return { ...suivant, restored: suivant.restored && isDirty(suivant) }
     }
 
     // MAJEUR2 — issue d'une relecture, pour CE lead seulement (même garde que SET_SERVER).
