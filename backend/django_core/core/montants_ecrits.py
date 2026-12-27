@@ -782,8 +782,8 @@ _PAS_UNE_MARQUE = (
     r"|propose|offre|accord|ok|oui|non|environ|pour|avec|chez|contre|entre|jusqu|moins|plus|encore|autour|vers|sous|sur"
     r"|dans|par|sans|et|ou|soit|donc|puis|mais|il|elle|on|le|la|les|un|une|des|du|de|au|aux|ce|cette|son|sa|ses|mon|ma"
     r"|leur|notre|votre|ici|total|maximum|minimum|max|min|forfait|main|pose|transport|nacelle"
-    r"|gasoil|carburant|repas|p[ée]age|taxi|camion|grue|peinture|ma[çc]ons?|\w+iciens?|sous-?traitants?|parts?|valeurs?"
-    r"|villa|client|patron|chef|gardien|voisin|monsieur|madame|si|sidi|lalla|haj"
+    r"|gasoil|carburant|repas|p[ée]age|taxi|camion|grue|peinture|ma[çc]ons?|\w+iciens?|sous-?traitants?|parts?"
+    r"|valeurs?|villa|client|patron|chef|gardien|voisin|monsieur|madame|si|sidi|lalla|haj"
     r"|hajj?a?|mme|mr|dhs?|mad|euros?|ttc|ht|px)")
 
 
