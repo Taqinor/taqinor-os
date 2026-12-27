@@ -81,6 +81,42 @@ describe('AGNR31 — lignes que l’enregistrement ne gardera pas', () => {
     expect(lignes).toHaveLength(2)
   }, 60000)
 
+  // Lot 90 (B67) — le serveur additionne TOUTES les lignes d'un devis à une option : 21 120 + 19 420 + 19 200 (batterie) = 59 740 TTC.
+  it('lot 90 — pompage avec une ligne de batterie : le total la compte et l’enregistrement la garde', async () => {
+    const batterie = CATALOGUE.find((p) => /Batterie/.test(p.nom))
+    const devis = {
+      ...DEVIS_AGRICOLE_POMPE,
+      lignes: [...DEVIS_AGRICOLE_POMPE.lignes, {
+        id: 5, produit: batterie.id, designation: batterie.nom, quantite: '1.00', prix_unitaire: '16000.00',
+        taux_tva: '20.00', remise: '0.00', ordre: 4, type_ligne: 'produit', optionnelle: false, variante: '',
+      }],
+    }
+    const vue = await monter(`/ventes/devis/nouveau?edit=${devis.id}`, { devis })
+    await attendreStable(vue.container, act)
+    const total = Number(screen.getByTestId('gen-rail-total').textContent.replace(/\D/g, ''))
+    expect(Math.abs(total - 59740), `total affiché ${total}`).toBeLessThanOrEqual(100) // palier commercial de 100 MAD
+    await enregistrer()
+    await waitFor(() => expect(vue.ventesApi.replaceLignesDevis).toHaveBeenCalled(), { timeout: 5000 })
+    const [, lignes] = vue.ventesApi.replaceLignesDevis.mock.calls.at(-1)
+    expect(lignes.map((l) => l.designation)).toEqual(devis.lignes.map((l) => l.designation))
+  }, 60000)
+
+  it('lot 90 — « Nettoyage des panneaux » × 2 ne gonfle pas l’éditeur : 12 panneaux, 8,58 kWc', async () => {
+    const [panneau, ...autres] = DEVIS_REGISTRE.lignes
+    const devis = {
+      ...DEVIS_REGISTRE,
+      lignes: [{ ...panneau, quantite: '12' }, ...autres, {
+        id: 3, produit: SMART.id, designation: 'Nettoyage des panneaux, 1re année', quantite: '2', prix_unitaire: '500.00',
+        taux_tva: '20.00', remise: '0.00', ordre: 2, type_ligne: 'produit', optionnelle: false, variante: '', prix_manuel: true,
+      }],
+    }
+    const vue = await monter(`/ventes/devis/nouveau?edit=${devis.id}`, { devis })
+    await attendreStable(vue.container, act)
+    const rail = screen.getByTestId('gen-rail-systeme').textContent
+    expect(rail).toMatch(/8,58\s*kWc/)
+    expect(rail).toContain('12 panneaux')
+  }, 60000)
+
   it('ligne_composee_a_quantite_zero_annoncee — AGNR59 : une ligne COMPOSÉE passée à 0 est annoncée', async () => {
     const devis = {
       ...DEVIS_REGISTRE,
