@@ -1917,23 +1917,11 @@ def creer_lead_proprietaire(locataire, user, donnees, *, queryset=None):
 def clore_locataire_sans_proprietaire(lead, user):
     """CAD164 — le locataire ne communique pas son propriétaire (ou il est
     injoignable) : « Perdu — Locataire », motif EXISTANT, et toutes ses
-    touches s'arrêtent (même conséquence que la bascule « perdu » de la
-    fiche, MRY9). Idempotente. Renvoie ``True`` si le lead vient de passer
-    perdu."""
-    import copy
-
+    touches s'arrêtent (``marquer_lead_perdu``). Idempotente. Renvoie
+    ``True`` si le lead vient de passer perdu."""
     _marquer_locataire(lead, user)
     if lead.perdu:
         return False
     motif = (motif_refus_valide(lead.company, MOTIF_PERTE_LOCATAIRE)
              or MOTIF_PERTE_LOCATAIRE)
-    avant = copy.copy(lead)
-    lead.perdu = True
-    lead.motif_perte = motif
-    lead.save(update_fields=['perdu', 'motif_perte'])
-    activity.log_changes(avant, lead, user)
-    arreter_cadence(lead, user=user, motif=motif)
-    # ACVI24 — le rendez-vous en attente s'annule avec le lead perdu.
-    from .cadence_visite import annuler_rendez_vous_sur_arret, cause_rdv_perdu
-    annuler_rendez_vous_sur_arret(lead, user, cause=cause_rdv_perdu(motif))
-    return True
+    return marquer_lead_perdu(lead, user, motif)
