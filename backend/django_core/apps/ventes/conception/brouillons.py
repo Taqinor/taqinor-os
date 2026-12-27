@@ -668,12 +668,16 @@ def reviser_et_dire(devis, user, *, sur_la_conception=False):
     from apps.parametres.pvgis_profils import source_meteo_a_un_essai
     from apps.ventes.domain.modifiabilite import ttc_du_devis
     from apps.ventes.domain.revision import reviser_devis
-    from apps.ventes.domain.revision_lignes import lignes_changees
+    from apps.ventes.domain.revision_lignes import doubles_possibles, lignes_changees
 
     non_appliquees = []
     with source_meteo_a_un_essai() as meteo:
         nouveau = (reviser_sur_la_conception(devis, user, non_appliquees=non_appliquees) if sur_la_conception
                    else reviser_devis(devis, user=user))
+    # Lot 90, C15 — une version retouchée ou copiée ne passe pas par la recomposition, seule à dire les doubles.
+    dites = {avis['raison'] for avis in non_appliquees}
+    non_appliquees.extend({'champ': 'composition', 'raison': raison} for raison in _dire_les_lignes_gardees(
+        doubles_possibles(nouveau)) if raison not in dites)
     return nouveau, {
         'lignes_changees': lignes_changees(devis, nouveau),
         'total_ttc_avant': '%.2f' % ttc_du_devis(devis), 'total_ttc_apres': '%.2f' % ttc_du_devis(nouveau),

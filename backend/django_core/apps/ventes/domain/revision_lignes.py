@@ -143,6 +143,18 @@ def _double_possible(ligne, composees, marche):
     return ''
 
 
+def doubles_possibles(devis):
+    """Lot 90, C15 — ``[(désignation, ligne qu'elle peut doubler)]`` de toutes les lignes de ``devis``, quel que soit
+    le chemin qui l'a écrit (recomposé, retouché, copié). Une ligne que son rôle, sa fiche ou son nom classe, ou que
+    le moteur a posée, n'est jamais dite en double : elle est ce qu'une autre double."""
+    marche, reconnues, inconnues = devis.mode_installation, [], []
+    for ligne in _produits(devis):
+        connue = ligne.ligne_composee is True or classe_de_la_ligne(ligne) or _role_de_marche(ligne, marche)
+        (reconnues if connue else inconnues).append(ligne)
+    paires = ((ligne.designation, _double_possible(ligne, reconnues, marche)) for ligne in inconnues)
+    return [(nom, double) for nom, double in paires if double]
+
+
 def _contredite(ligne, composees, classes, marche):
     """La conception a-t-elle décidé cette ligne autrement (ou la vend-elle déjà) ?"""
     from .resynchronisation import _onduleur_huawei_present

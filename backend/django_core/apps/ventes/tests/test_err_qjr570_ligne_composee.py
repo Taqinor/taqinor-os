@@ -838,10 +838,11 @@ class ReviserSansPerdreUneLigneTests(TestCase):
     def test_lot90_ligne_inconnue_gardee_agricole(self):
         self._ligne_inconnue_gardee('agr_pompe_courbe')
 
-    def _reviser_avec(self, cas, ajouts, catalogue=()):
+    def _reviser_avec(self, cas, ajouts, catalogue=(), *, retouche=False, sur_la_conception=True):
         """« Réviser » par la route, sur un devis envoyé du marché de ``cas`` où ``ajouts`` (``{nom: champs du produit,
         dont ``fiche``}``) sont des lignes déjà là, de provenance inconnue ; ``catalogue`` : les
-        articles que la composition trouve en plus. Rend le devis révisé et son bilan."""
+        articles que la composition trouve en plus ; ``retouche`` : les quantités d'``ajouts`` sont tapées à la main.
+        Rend le devis révisé et son bilan."""
         from django.utils import timezone
 
         from apps.stock.models import FicheTechnique
@@ -862,10 +863,11 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 FicheTechnique.objects.update_or_create(produit=article, defaults={'company': company, **fiche})
             devis.lignes.create(produit=article, designation=nom, quantite=1, prix_unitaire=Decimal('700'), ordre=ordre)
         devis.lignes.update(ligne_composee=None)
+        devis.lignes.filter(designation__in=ajouts).update(quantite_manuelle=retouche)
         Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now(), conception_source=None)
         with self.captureOnCommitCallbacks(execute=True):
             reponse = self._api(user).post('/api/django/ventes/devis/%d/reviser/' % devis.pk,
-                                           {'sur_la_conception': True}, format='json')
+                                           {'sur_la_conception': sur_la_conception}, format='json')
         self.assertEqual(reponse.status_code, 201, reponse.data)
         return Devis.objects.get(pk=reponse.data['id']), reponse.data['revision']
 
@@ -907,3 +909,22 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         """Lot 90, C7 (a) — la fiche passe avant le nom : une fiche « protection » dit le rôle du tableau décidé, la
         ligne part et ``lignes_changees`` le dit."""
         self.assertEqual(self._face_aux_lignes_decidees({'type_fiche': 'protection'}), (False, True, False))
+
+    def test_lot90_c15_l_avis_de_double_est_dit_quel_que_soit_le_chemin_de_la_revision(self):
+        """Lot 90, C15 — l'avis n'existait que dans la recomposition : une V1 retouchée à la main, ou révisée sans
+        suivre la conception, gardait les deux lignes sans un mot. Une fois par ligne, par la route."""
+        from django.db import transaction
+
+        coffret, pose = 'Coffret de protection AC/DC', "Main d'oeuvre et pose"
+        tableau, installation = 'Tableau De Protection AC/DC', 'Installation'
+        avis = '%s : gardée, à vérifier : peut faire double avec « %s »'
+        for chemin, etat in (('recomposée', {}), ('retouchée', {'retouche': True}),
+                             ('copie', {'sur_la_conception': False})):
+            with self.subTest(chemin=chemin), transaction.atomic():
+                devis, bilan = self._reviser_avec(
+                    'res_batterie_avec', {coffret: {}, pose: {}, 'Gravier de propreté': {}}, (tableau, installation),
+                    **etat)
+                self.assertLessEqual({coffret, pose}, set(devis.lignes.values_list('designation', flat=True)))
+                doubles = [n['raison'] for n in bilan['non_appliquees'] if 'faire double' in n['raison']]
+                self.assertEqual(sorted(doubles), [avis % (coffret, tableau), avis % (pose, installation)])
+                transaction.set_rollback(True)
