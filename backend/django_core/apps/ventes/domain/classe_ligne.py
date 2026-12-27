@@ -21,6 +21,11 @@ connu SANS requête (passé par l'appelant, ou déjà chargé sur la ligne).
 """
 from __future__ import annotations
 
+import re
+
+#: Lot 90, C16 — un travail d'entretien, jamais l'installation.
+SERVICE_D_ENTRETIEN = re.compile(r'nettoyage|lavage|entretien|maintenance|d[eé]pannage')
+
 PANNEAU = 'panneau'
 BATTERIE = 'batterie'
 RESEAU = 'onduleur_reseau'
@@ -89,6 +94,14 @@ def _textes(ligne):
         return ligne.get('designation') or '', ligne.get('_produit_nom') or ''
     produit = getattr(ligne, 'produit', None) if en_cache(ligne, 'produit') else None
     return getattr(ligne, 'designation', '') or '', getattr(produit, 'nom', '') or ''
+
+
+def entretien_sous_un_autre_article(ligne):
+    """Lot 90, C16 et C19 — un service d'entretien vendu sous l'article d'une autre ligne (« Installation » renommée
+    « Nettoyage des panneaux ») : ni le rôle ni le barème de cet article ne parlent de lui."""
+    nom = ' '.join((ligne.designation or '').split()).casefold()
+    return bool(SERVICE_D_ENTRETIEN.match(nom)) and not SERVICE_D_ENTRETIEN.search(
+        (getattr(ligne.produit, 'nom', '') or '').casefold())
 
 
 def vend_une_prestation(ligne):

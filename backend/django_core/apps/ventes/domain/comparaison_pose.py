@@ -56,8 +56,10 @@ def _part_forfait(ligne, nombre, geles):
     from types import SimpleNamespace
 
     from apps.ventes.domain.catalogue import porte_bareme_par_panneau, prix_forfait_ht
+    from apps.ventes.domain.classe_ligne import entretien_sous_un_autre_article
     produit = getattr(ligne, 'produit', None)
-    if not porte_bareme_par_panneau(produit) or getattr(ligne, 'prix_manuel', False):
+    if (not porte_bareme_par_panneau(produit) or getattr(ligne, 'prix_manuel', False)
+            or entretien_sous_un_autre_article(ligne)):
         return None
     bareme = geles.get(str(getattr(produit, 'pk', '')))
     if isinstance(bareme, dict):

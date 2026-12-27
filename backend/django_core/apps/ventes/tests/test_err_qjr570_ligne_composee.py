@@ -1018,6 +1018,62 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 self.assertEqual(sorted(doubles), [avis % (coffret, tableau), avis % (pose, installation)])
                 transaction.set_rollback(True)
 
+    def test_lot90_c18_le_double_est_dit_meme_quand_l_article_est_classe(self):
+        """Lot 90, C18 — l'avis ne sortait que si l'article de la ligne n'était classé nulle part ; C19 — un nettoyage
+        vendu sous l'article « Installation » n'est jamais le double de la main-d'œuvre."""
+        from django.db import transaction
+
+        coffret, pose, nettoyage = 'Coffret de protection AC/DC', "Main d'oeuvre et pose", 'Nettoyage des panneaux'
+        tableau, installation = 'Tableau De Protection AC/DC', 'Installation'
+        avis = '%s : gardée, à vérifier : peut faire double avec « %s »'
+        ajouts = {coffret: {'role_devis': 'accessoires'}, pose: {'role_devis': 'installation'},
+                  nettoyage: {'role_devis': 'installation'}}
+        attendus = [avis % (coffret, tableau), avis % (pose, installation)]
+        for chemin, etat, dits in (('recomposée', {}, attendus[:1]),  # la main-d'œuvre classée part, et c'est dit
+                                   ('retouchée', {'retouche': True}, attendus),
+                                   ('copie', {'sur_la_conception': False}, attendus)):
+            with self.subTest(chemin=chemin), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', ajouts, (tableau, installation), **etat)
+                self.assertEqual(sorted(n['raison'] for n in bilan['non_appliquees'] if 'faire double' in n['raison']),
+                                 dits)
+                noms = set(devis.lignes.values_list('designation', flat=True))
+                self.assertEqual((pose in noms) != (pose in {li['designation'] for li in bilan['lignes_changees']}),
+                                 True)
+                transaction.set_rollback(True)
+
+    def test_lot90_c18_un_devis_automatique_ne_se_double_pas_lui_meme(self):
+        from django.db import transaction
+
+        from apps.ventes.domain.revision_lignes import doubles_possibles
+        from apps.ventes.models import Devis
+        from apps.ventes.services import build_devis_auto
+
+        for cas in ('res_batterie_avec', 'agr_pompe_courbe', 'ci_commercial', 'ci_fiches_completes',
+                    'ci_industriel'):
+            with self.subTest(cas=cas), transaction.atomic():
+                company, lead = self._cas(cas)
+                self._tcl()._reglages_de_la_societe(company)
+                devis = build_devis_auto(lead=lead, user=self._utilisateur(company), company=company)
+                devis.lignes.update(ligne_composee=None)
+                self.assertEqual(doubles_possibles(Devis.objects.get(pk=devis.pk)), [])
+                transaction.set_rollback(True)
+
+    def test_lot90_c19_un_nettoyage_n_herite_pas_du_bareme_de_l_installation(self):
+        """Lot 90, C19 — le nettoyage vendu 350 sous l'article « Installation » prenait son barème (5 000)."""
+        v1, user = self._avec_nettoyage(envoye=False)
+        lignes = v1.lignes.filter(designation__startswith='Nettoyage')
+        lignes.update(prix_unitaire=Decimal('350'), prix_manuel=False)
+        Produit.objects.filter(pk=lignes.get().produit_id).update(
+            prix_fixe_ht=Decimal('5000'), prix_par_panneau_ht=Decimal('0'))
+        for nom in ("Main d'oeuvre et pose", 'Installation'):
+            reponse = self._api(user).post('/api/django/ventes/devis-lignes/', {
+                'devis': v1.pk, 'produit': lignes.get().produit_id, 'designation': nom, 'quantite': '1',
+                'prix_unitaire': '4000'}, format='json')
+            self.assertEqual(reponse.status_code, 201, reponse.data)
+            v1.lignes.filter(pk=reponse.data['id']).update(prix_manuel=False)
+        self.assertEqual(lignes.get().prix_unitaire, Decimal('350'))
+        self.assertEqual(v1.lignes.get(designation="Main d'oeuvre et pose").prix_unitaire, Decimal('5000'))
+
     def test_lot90_c16_une_prestation_rangee_panneau_hier_reste_a_la_revision(self):
         """Lot 90, C16 — un « Nettoyage des panneaux » créé avant C8 porte encore le rôle rangé « panneau » : la
         révision le prenait pour un panneau décidé par la conception, donc le retirait de la V2."""

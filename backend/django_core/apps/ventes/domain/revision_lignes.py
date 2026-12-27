@@ -13,6 +13,8 @@ from decimal import Decimal
 
 from core.money import quantize_mad
 
+from .classe_ligne import SERVICE_D_ENTRETIEN, entretien_sous_un_autre_article
+
 #: Ce que la conception décide toujours : l'absence dans la composition est un choix, jamais un oubli.
 CLASSES_DECIDEES = frozenset({
     'panneau', 'onduleur', 'onduleur_reseau', 'onduleur_hybride', 'onduleur_offgrid', 'batterie', 'structure',
@@ -42,9 +44,9 @@ GENRES_PAR_LE_NOM = (re.compile(r'coffret|tableau|protection|parafoudre|disjonct
                      re.compile(r'transport|livraison'), re.compile(r'suivi|monitoring|supervision'))
 
 
-#: Lot 90, C16 — un service d'entretien vendu sous l'article d'une autre ligne (« Installation » renommée
-#: « Nettoyage des panneaux ») : c'est un autre travail, l'article commun ne le dit pas déjà vendu.
-SERVICE_D_ENTRETIEN = re.compile(r'nettoyage|lavage|entretien|maintenance|d[eé]pannage')
+#: Lot 90, C18 — le rang, dans :data:`GENRES_PAR_LE_NOM`, du genre que dit un rôle rangé, déclaré ou de marché.
+GENRE_DU_ROLE = {**dict.fromkeys(COTES_PROTEGES, 0), 'installation': 1, 'installation_pompage': 1, 'transport': 2,
+                 'transport_ci': 2, 'suivi': 3, 'logger_supervision': 3}
 
 #: Ce que :func:`classe_de_la_ligne` lit du produit, chargé d'un coup.
 RELATIONS = ('produit', 'produit__fiche_technique', 'produit__categorie')
@@ -129,46 +131,64 @@ def _deja_protege(ligne, classes):
     return ({fiche.prot_cote} if fiche.prot_cote in ('ac', 'dc') else {'ac', 'dc'}) <= decides
 
 
-def _double_possible(ligne, composees, marche):
-    """Lot 90, C7 — la désignation de la ligne décidée du même genre PAR SON NOM, quand cette ligne gardée n'a ni rôle
-    ni fiche pour le trancher ; ``''`` sinon. Elle n'est pas retirée en silence : le vendeur a pu l'ajouter."""
-    from apps.stock.selectors import type_fiche_produit
-    from core.product_roles import role_declare
+#: Lot 90, C18 — les appareils qu'un coffret réunit ; seuls, l'un ne double pas l'autre (kit minimum d'un pompage).
+APPAREILS = ('parafoudre', 'disjoncteur', 'fusible', 'sectionneur')
 
-    from .classe_ligne import role_range
 
-    produit = ligne.produit
-    if role_declare(role_range(ligne)) or (produit and (
-            role_declare(produit.role_devis) or produit.role_ci or produit.role_pompage
-            or type_fiche_produit(produit) not in (None, '', 'autre'))):
-        return ''
-    genres = [genre for genre in GENRES_PAR_LE_NOM if genre.search(_nom(ligne))]
-    for decidee in composees:
-        role = (_role_de_marche(decidee, marche) or ('', ''))[1]
-        texte = ' '.join((_nom(decidee), classe_de_la_ligne(decidee) or '', role))
-        if any(genre.search(texte) for genre in genres):
-            return decidee.designation
+def _genre(ligne, marche):
+    """Lot 90, C18 et C19 — ``(rang du genre, protections couvertes)`` d'une ligne : son rôle, sinon son nom ; ``None`` pour un
+    matériel que la conception décide et pour un service d'entretien, qui n'est jamais l'installation."""
+    if entretien_sous_un_autre_article(ligne) or SERVICE_D_ENTRETIEN.match(_nom(ligne)):
+        return None
+    nom, classe = _nom(ligne), classe_de_la_ligne(ligne)
+    role = (_role_de_marche(ligne, marche) or ('', None))[1] or classe
+    if classe in CLASSES_DECIDEES or (role is not None and role not in GENRE_DU_ROLE and role != 'accessoires'):
+        return None
+    rang = GENRE_DU_ROLE.get(role)
+    if rang is None:
+        rang = next((i for i, genre in enumerate(GENRES_PAR_LE_NOM) if genre.search(nom)), None)
+    if rang != 0:
+        return None if rang is None else (rang, frozenset())
+    fiche = getattr(ligne.produit, 'fiche_technique', None)
+    cote = getattr(fiche, 'prot_cote', None) if getattr(fiche, 'type_fiche', None) == 'protection' else None
+    cotes = (COTES_PROTEGES.get(role) or ({cote} if cote in ('ac', 'dc') else None)
+             or re.findall(r'\b(ac|dc)\b', nom) or ('ac', 'dc'))
+    seuls = [] if re.search(r'coffret|tableau', nom) else [a for a in APPAREILS if a in nom]
+    return rang, frozenset((c, a) for c in cotes for a in seuls or APPAREILS)
+
+
+def _double_possible(ligne, autres, marche):
+    """Lot 90, C7 et C18 — la désignation de la première ligne d'``autres`` du même genre que ``ligne``, que leurs
+    articles soient classés ou non (deux protections : au moins un appareil commun, au même côté) ; ``''`` sinon. Rien n'est retiré :
+    le vendeur a pu l'ajouter."""
+    genre = _genre(ligne, marche)
+    for autre in autres if genre else ():
+        sien = _genre(autre, marche)
+        if sien and sien[0] == genre[0] and (genre[0] != 0 or genre[1] & sien[1]):
+            return autre.designation
     return ''
 
 
 def doubles_possibles(devis):
-    """Lot 90, C15 — ``[(désignation, ligne qu'elle peut doubler)]`` de toutes les lignes de ``devis``, quel que soit
-    le chemin qui l'a écrit (recomposé, retouché, copié). Une ligne que son rôle, sa fiche ou son nom classe, ou que
-    le moteur a posée, n'est jamais dite en double : elle est ce qu'une autre double."""
-    marche, reconnues, inconnues = devis.mode_installation, [], []
-    for ligne in _produits(devis):
-        connue = ligne.ligne_composee is True or classe_de_la_ligne(ligne) or _role_de_marche(ligne, marche)
-        (reconnues if connue else inconnues).append(ligne)
-    paires = ((ligne.designation, _double_possible(ligne, reconnues, marche)) for ligne in inconnues)
-    return [(nom, double) for nom, double in paires if double]
+    """Lot 90, C15 et C18 — ``[(désignation, ligne qu'elle peut doubler)]`` des lignes de ``devis`` que le moteur n'a
+    pas posées, quel que soit le chemin qui l'a écrit (recomposé, retouché, copié). Une seule phrase par paire : la
+    ligne posée par le moteur, sinon la mieux classée, est celle que l'autre peut doubler."""
+    marche, reconnues, sorties = devis.mode_installation, [], []
+    for ligne in sorted(_produits(devis), key=lambda li: (
+            li.ligne_composee is not True, not (classe_de_la_ligne(li) or _role_de_marche(li, marche)))):
+        double = '' if ligne.ligne_composee is True else _double_possible(ligne, reconnues, marche)
+        if double:
+            sorties.append((ligne.designation, double))
+        else:
+            reconnues.append(ligne)
+    return sorties
 
 
 def _contredite(ligne, composees, classes, marche):
     """La conception a-t-elle décidé cette ligne autrement (ou la vend-elle déjà) ?"""
     from .resynchronisation import _onduleur_huawei_present
 
-    if (SERVICE_D_ENTRETIEN.match(_nom(ligne))
-            and not SERVICE_D_ENTRETIEN.search((getattr(ligne.produit, 'nom', '') or '').casefold())):
+    if entretien_sous_un_autre_article(ligne):
         return _nom(ligne) in {_nom(li) for li in composees}
     classe, role = classe_de_la_ligne(ligne), _role_de_marche(ligne, marche)
     if (marche == 'agricole' and _hors_pompage(ligne, role)) or _deja_protege(ligne, classes):
