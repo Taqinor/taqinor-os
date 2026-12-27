@@ -73,14 +73,14 @@ def _garde_ecriture(vue):
 
 
 class _RechercheSansPii(filters.SearchFilter):
-    """ALEC32 — sans ``client_pii_voir``, ``?search=`` ignore e-mail, téléphone
-    et CIN. S19 — une vue peut fournir sa ``condition_recherche(termes,
+    """ALEC32 — sans ``client_pii_voir``, ``?search=`` ignore e-mail, téléphone,
+    WhatsApp et CIN. S19 — une vue peut fournir sa ``condition_recherche(termes,
     champs)`` ; elle ne reçoit que les champs permis à l'appelant."""
 
     def get_search_fields(self, view, request):
         champs = super().get_search_fields(view, request) or []
         masque = pii_masquee_pour(request.user)
-        return [c for c in champs if not (masque and c in ('email', 'telephone', 'cin'))]
+        return [c for c in champs if not (masque and c in ('email', 'telephone', 'whatsapp', 'cin'))]
 
     def filter_queryset(self, request, queryset, view):
         condition = getattr(view, 'condition_recherche', None)

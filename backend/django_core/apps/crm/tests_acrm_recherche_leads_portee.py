@@ -168,6 +168,33 @@ class RechercheListeLeadsTests(TestCase):
         self._attendre([court], ['05 22-14', '22-14', '052214'])
         self._attendre([court_wa], ['4 47 81', '44781'])
 
+    # ── L5F-063 : masquage, portée, société ────────────────────────────────
+    def test_sans_droit_aucune_coordonnee_ne_se_cherche(self):
+        self._attendre([], [
+            '06 12 34 56 78', '+212612345678', '612345678', '0612345678',
+            '06 98 76 54 32', '+212 698-76-54-32', '698765432',
+            'fixe.s19@example.test', 'fixe.s19', 'example.test'], self.masque)
+        # Le même rôle trouve ces fiches par leur nom : seul le numéro est fermé.
+        self._attendre([self.tel, self.wa], ['numero'], self.masque)
+        self._attendre([self.tel], ['fixe.s19@example.test'])
+
+    def test_sans_droit_un_numero_ne_se_devine_pas(self):
+        for cle in ('612345678', '698765432'):
+            for n in range(2, 10):
+                self._attendre([], [cle[:n], cle[-n:], f'numero {cle[:n]}'], self.masque)
+        court = self._lead(nom='Numero Court', telephone='052214', whatsapp='44781')
+        self._attendre([], ['052214', '52214', '44781', '4 47 81'], self.masque)
+        self.assertIn(court.pk, self._trouves('44781'))
+
+    def test_whatsapp_retire_des_champs_cherches_sans_droit(self):
+        from types import SimpleNamespace
+
+        from apps.crm.clients_views import _RechercheSansPii
+        vue = SimpleNamespace(search_fields=['nom', 'email', 'telephone', 'whatsapp', 'cin'])
+        champs = _RechercheSansPii().get_search_fields
+        self.assertEqual(champs(vue, SimpleNamespace(user=self.masque)), ['nom'])
+        self.assertEqual(champs(vue, SimpleNamespace(user=self.directeur)), vue.search_fields)
+
     def test_portee_et_societe(self):
         sien = self._lead(nom='Zéroual', prenom='Sami', owner=self.commercial,
                           telephone='+212612345678', whatsapp='+212698765432')
