@@ -394,6 +394,23 @@ def option_que_le_devis_porte(calepinage, conception):
     return option if option in valeurs else retenue
 
 
+def onduleur_d_une_autre_option(calepinage, onduleur):
+    """Lot 90, A16 — vrai quand ``onduleur`` (le produit donné par le moteur) est celui d'une AUTRE option de la
+    conception courante que celle que l'étape Électrique lit (:func:`option_que_le_devis_porte`), et que celle-ci
+    en a un : le sien fait foi. Un onduleur que la conception rangée ne connaît pas (le moteur vient d'en
+    changer) n'est pas concerné. Lecture seule."""
+    from .devis_retenu import conception_du_calepinage
+
+    conception = conception_du_calepinage(calepinage) if onduleur not in (None, '') else None
+    if not conception or conception.get('etat') != 'complet':
+        return False
+    par_option = {option: ((valeurs or {}).get('onduleur_produit') or {}).get('valeur')
+                  for option, valeurs in (conception.get('valeurs') or {}).items()}
+    lu = par_option.get(option_que_le_devis_porte(calepinage, conception))
+    return (lu not in (None, '') and str(lu) != str(onduleur)
+            and str(onduleur) in {str(pk) for pk in par_option.values()})
+
+
 def materiel_de_la_conception(calepinage):
     """ACAL2013 (D-ACAL-97) — le matériel que la conception COURANTE retient (option du
     moteur), DÉFAUT du calcul électrique quand rien n'est désigné : ``{produits: {module?,
