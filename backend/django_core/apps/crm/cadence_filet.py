@@ -26,9 +26,9 @@ from .cadence_config import (
     cle_de,
     q_etape,
 )
+from .cadence_reperes import _lead_premier_argument
 from .cadence_plan import (
     _a_un_historique_client,
-    _lead_premier_argument,
     _recaler_file,
     _sous_verrou_du_lead,
     deplacer_echeance_etape,
