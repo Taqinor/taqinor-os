@@ -750,6 +750,20 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/simulation|étape|kWh|MAD/i)
   })
 
+  it('lot 90 (B70) — le calcul finit pendant que l’écran est ouvert : « en cours » s’efface sans recharger, puis plus aucune lecture', async () => {
+    const ville = { ...CHIFFRAGE, production_annuelle_kwh: { ...CHIFFRAGE.production_annuelle_kwh, source: 'standard_ville' },
+      plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } }
+    const pose = { ...INCOMPLET, pose: { ...INCOMPLET.pose, pans: [{ ...INCOMPLET.pose?.pans?.[0], azimut_deg: 90, inclinaison_deg: 10 }] } }
+    api.designContext.mockResolvedValue(contexteAvec(ville))
+    api.resultat.mockResolvedValue({ data: pose }).mockResolvedValueOnce({ data: { ...pose, conception: { en_recalcul: true } } })
+    rendre()
+    expect(await screen.findByText('Production en cours de calcul pour votre toiture')).toBeInTheDocument()
+    expect(await screen.findByText('Production pas encore calculée pour votre toiture', {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(api.resultat).toHaveBeenCalledTimes(2)
+    await act(() => new Promise((r) => { setTimeout(r, 3500) }))
+    expect(api.resultat).toHaveBeenCalledTimes(2)
+  }, 20_000)
+
   it('3D : la production est celle de la conception, jamais l’estimation du constructeur ; les pertes par défaut sont dites', async () => {
     api.designContext.mockResolvedValue(contexteAvec({
       ...CHIFFRAGE, production_annuelle_kwh: { ...CHIFFRAGE.production_annuelle_kwh, source: 'standard_ville' },
