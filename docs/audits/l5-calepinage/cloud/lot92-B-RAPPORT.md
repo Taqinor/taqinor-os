@@ -151,6 +151,11 @@ Corrigé :
 - L'écran jugé est celui de P1. La clause des `@media` est tenue : `git grep -n '@media' -- frontend/src/styles/calepinage` ne trouve
   plus aucune règle dans les feuilles 42 et 50 à 55 ; restent la 56, la 58 (téléphone, D-ACAL-359) et la 57 (page de liste, hors coque).
 
+## Goldens régénérés (changement voulu, P2)
+
+`toitureDesign.calepinage.html` et `toitureDesign.devis.html` : un seul attribut de plus, `title="Retour aux calepinages"` /
+`title="Retour aux devis"`, sur la flèche de retour qui n'a plus de texte visible au bureau. Rien d'autre ne change.
+
 ## Pour cloud A
 
 - **Rampe v2.** `LANGAGE.md` fixe sept teintes à pas égaux : `[0,34,78] [42,63,109] [87,93,109] [125,124,120] [165,156,116] [210,192,96]
