@@ -32,8 +32,23 @@ Au plus trois agents locaux à la fois. Budget de recherches web écrit par lane
 ## Round 4 — deux sujets du périmètre presque absents des rounds 1 à 3
 | Lane | Sujet | État | Neuf |
 |---|---|---|---|
-| Z7 | Le script d'appel à l'écran | en cours | |
-| Z8 | Le passage d'étape déclenché par le suivi ; le contrôle du suivi pour une très petite équipe | en cours | |
+| Z7 | Le script d'appel à l'écran | rendu | 10 thèmes nouveaux ; correction : les « 23 fois » comptent le numéro composé, pas l'ouverture du script |
+| Z8 | Le passage d'étape déclenché par le suivi ; le contrôle du suivi pour une très petite équipe | rendu | 7 thèmes nouveaux |
+
+Part de neuf estimée par l'auteur de la synthèse : 14 % au round 3, 21 % au round 4 (thèmes regroupés, ordre de grandeur). Règle d'arrêt non remplie.
+
+## Round 5 — notre code, notre production, recontrôle, dernier zoom
+| Lane | Sujet | État | Neuf |
+|---|---|---|---|
+| Z9 | Douze questions tranchées par lecture de notre code (`comprendre/06-questions-au-code.md`) | rendu | lève les « à vérifier » de la synthèse ; un défaut trouvé : « Reporter » décale les étapes suivantes sans recalage |
+| Z10 | Recontrôle par un agent neuf (opus) de Z3, Z6, Z7, Z8 | rendu | 77 affirmations : 63 confirmées, 13 en partie, 1 déformée ; 4 thèmes nouveaux |
+| Z11 | Faire sa file au téléphone ; dossiers froids ; relais entre personnes | rendu | 5 thèmes nouveaux, 9 confirmations ; aucun sur la beauté |
+| prod | Délai du premier geste contre résultat (`comprendre/03-production.md`, zoom du round 5) | rendu | joindre dépend peu du délai ; arriver au devis baisse d'environ 15 points après 24 h (lien, pas cause) |
+
+## Round 6 — balayage de contrôle
+| Lane | Sujet | État | Neuf |
+|---|---|---|---|
+| Z12 | Métiers voisins (immobilier, automobile, artisans), avec verdict de sécheresse par point | en cours | |
 
 ## Contre-lecture (agent neuf, opus)
 
