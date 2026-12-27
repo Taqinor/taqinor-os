@@ -183,6 +183,12 @@ describe('Prises en main — Directeur', () => {
     expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveTextContent('Terminée le mar. 5 janv. à 9 h 00')
   })
 
+  it('B5-08 — sous le nom du référent : « validera », jamais « valide »', async () => {
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, pret: null }] })
+    monter()
+    expect(await screen.findByText('validera')).toBeInTheDocument()
+  })
+
   // Z5-6 — un palier entièrement « déjà su » ne se lit pas « 0 sur 0 » en vert (un seul décompte : `commun.js`).
   const toutSu = {
     ...anas,

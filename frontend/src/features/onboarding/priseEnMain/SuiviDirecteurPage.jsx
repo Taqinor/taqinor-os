@@ -48,7 +48,7 @@ function Carte({ fiche }) {
       <div className="w-[96px] flex-none text-[13px]">
         <p className="m-0 text-xs text-[color:var(--l)]">Référent</p>
         <p className="m-0 font-semibold">{referent ? prenom(referent.nom) : 'Aucun'}</p>
-        {referent && <p className="m-0 text-xs text-[color:var(--l)]">{fiche.pret ? 'a validé' : 'valide'}</p>}
+        {referent && <p className="m-0 text-xs text-[color:var(--l)]">{fiche.pret ? 'a validé' : 'validera'}</p>}
       </div>
       <div className="min-w-[150px] flex-1 text-[13px]">
         {blocage ? (
