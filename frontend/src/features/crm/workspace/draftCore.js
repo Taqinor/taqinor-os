@@ -880,10 +880,12 @@ export function reducer(state, action) {
     }
 
     // Une autre fenêtre du même lead (la fiche fermée avant la réponse) enregistre `valeurs`…
-    // Un champ de ce brouillon remis à l'origine n'est pas une saisie : l'écriture qui part est le dernier geste.
+    // Un champ de ce brouillon remis à l'origine n'est pas une saisie : l'écriture qui part est le dernier geste. Sauf si elle porte
+    // cette origine même, encore à vérifier ici : refusée, elle resterait à demander.
     case 'AILLEURS': {
       const sales = dirtyKeys(state)
-      const draft = Object.fromEntries(Object.entries(state.draft).filter(([k]) => !has(action.valeurs, k) || sales.includes(k)))
+      const demandee = (k) => sales.includes(k) || (has(state.doutes, k) && memeValeur(state.draft[k], action.valeurs[k]))
+      const draft = Object.fromEntries(Object.entries(state.draft).filter(([k]) => !has(action.valeurs, k) || demandee(k)))
       return { ...state, draft, ailleurs: action.valeurs }
     }
     // … et le serveur a répondu ; `reste` = ce que les autres écritures encore en route portent. Enregistré : ce que ce brouillon
