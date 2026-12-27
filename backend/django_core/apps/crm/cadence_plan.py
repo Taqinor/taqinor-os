@@ -176,20 +176,6 @@ _OUTCOMES_ARRET_CADENCE = frozenset({'joint', 'interesse', 'refuse'})
 ISSUES_CLIENT_JOINT = ('joint', 'interesse', OUTCOME_VISITE_ACCEPTEE)
 
 
-#: CKP2 × VISITE-CADENCE — les issues qui ne font naître AUCUNE touche
-#: générique suivante. Les trois premières parce que la cadence s'arrête
-#: (récepteur MRY9) ; « visite acceptée » parce que la suite n'est pas un
-#: barreau du protocole mais un rendez-vous à caler.
-#: CAD1 — cette table ne DÉCIDE plus : elle était trop grossière, puisqu'elle
-#: rangeait « intéressé » parmi les arrêts sans regarder la cadence de la
-#: touche, et faisait donc rejouer tout le suivi de proposition. La décision
-#: vit désormais dans ``issue_fait_naitre_la_suite`` (bas de fichier), qui lit
-#: l'issue ET la cadence. Le jeu reste exposé pour les écrans et les tests qui
-#: nomment « les issues qui ne font naître aucun barreau générique ».
-_OUTCOMES_SANS_MATERIALISATION = (
-    _OUTCOMES_ARRET_CADENCE | {OUTCOME_VISITE_ACCEPTEE})
-
-
 class RaisonSuite:
     """ACRM12 (C-ACRM-007) — POURQUOI ``materialiser_touche_suivante`` n'a
     rien fait naître. Seule ``FIN_GABARIT`` (aucun barreau ACTIF d'ordre

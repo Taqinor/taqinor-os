@@ -424,11 +424,6 @@ VISITE_DEBRIEF_LIBELLE = gabarit_relance.LIBELLE_DEBRIEF
 #: existante ; rien n'est câblé ici pour ça.
 VISITE_DEVIS_LIBELLE = gabarit_relance.LIBELLE_DEVIS_MODIFIE
 
-#: Les deux libellés PAR DÉFAUT que peut porter l'étape de débrief. Elle est
-#: UNE, quelle que soit sa nature : la retrouver par ses DEUX clés (et jamais
-#: par une seule) est ce qui empêche une re-qualification de laisser deux
-#: débriefs dans la file.
-_LIBELLES_DEBRIEF = (VISITE_DEBRIEF_LIBELLE, VISITE_DEVIS_LIBELLE)
 _CLES_DEBRIEF = (CLE_DEBRIEF, CLE_DEVIS_MODIFIE)
 
 #: Les libellés PAR DÉFAUT des quatre gestes de visite (lecteurs historiques

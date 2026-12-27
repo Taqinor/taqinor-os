@@ -86,34 +86,6 @@ from .leads_doublons import _marquer_lead_ne_plus_contacter, find_duplicates_by_
 logger = logging.getLogger(__name__)
 
 
-# ── CAD-A ── CAD18 — l'étape de filet hérite d'un script ─────────────────────
-#
-#: CAD18 — clé de gabarit de message pour une étape de FILET, par libellé.
-#:
-#: LE TROU : en régime réactif, seule la touche 1 existe. Un lead qui RÉPOND
-#: au message d'identité avant l'appel J0+3 min se fait marquer « joint », ce
-#: qui arrête la prise de contact ; le filet pose alors « appeler le client —
-#: il a répondu au message », et cette étape naissait SANS aucun gabarit. Le
-#: dossier le plus chaud du portefeuille était le seul appel sans script.
-#:
-#: POURQUOI PAS ``appel_ouverture`` : ce script ouvre par « vous venez de
-#: remplir notre formulaire », ce qui est FAUX pour quelqu'un qui vient de
-#: répondre — il a déjà eu un échange. D'où une clé propre,
-#: ``appel_apres_reponse``.
-#:
-#: Les autres étapes de filet n'ont PAS de gabarit : aucun texte validé
-#: n'existe pour elles, et on n'en invente pas.
-#:
-#: PARAM-CADENCE (25/09/2026) — la clé de gabarit vit désormais SUR LE
-#: BARREAU (« Après l'appel (avant devis) », ``template_cle``), réglable par
-#: société : ce dictionnaire est la lecture des DÉFAUTS, plus jamais lue par
-#: le moteur.
-FILET_TEMPLATE_CLES = {
-    e['libelle']: e['template_cle']
-    for e in gabarit_relance.CADENCE_APRES_CONTACT_DEFAUT if e['template_cle']
-}
-
-
 def _palier_sans_reponse(touche_close, issue_touche_close, company=None):
     """CAD102 — le palier suivant de l'escalier « ne décroche pas », ou
     ``None`` si cette clôture n'en déclenche aucun.

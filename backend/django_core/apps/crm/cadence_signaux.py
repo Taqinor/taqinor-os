@@ -785,13 +785,6 @@ def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
             getattr(lead, 'pk', '?'), exc)
 
 
-#: ACRM63 — source de registre et libellé de chatter d'une opposition levée
-#: PAR la personne elle-même (demande de rappel depuis sa proposition).
-CONSENT_SOURCE_OPPOSITION_LEVEE_CLIENT = (
-    'opposition levée à la demande du client (rappel demandé)')
-NOTE_OPPOSITION_LEVEE_CLIENT = 'opposition levée à la demande du client'
-
-
 #: QW4 — marqueur de note système : posé UNE FOIS par lead pour éviter de
 #: notifier plusieurs fois la même demande de rappel (idempotence, même
 #: patron que ``ESCALATION_MARKER`` de ``recycler_leads_non_travailles``).

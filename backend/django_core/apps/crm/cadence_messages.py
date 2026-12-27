@@ -1262,13 +1262,6 @@ def _date_validite_comme_le_pdf(devis):
 # avant. Voir aussi le commentaire jumeau dans
 # `apps/parametres/models_relance.py` (clé `unique_together` du gabarit).
 
-#: CAD124 — la trace lisible de la décision, pour un futur audit qui se
-#: demanderait pourquoi le gabarit ignore le segment.
-CAD124_PAS_D_AXE_SEGMENT = (
-    'pas d’axe segment dans le gabarit de cadence — décision du 21/09/2026'
-)
-
-
 # ── CAD-J ── CAD125 — le dossier 82-21 et le dossier FDA ont une parole ────
 #
 # `Lead.regularisation_8221` est capté, LU par le scoring (+5 points) — et par
