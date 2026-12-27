@@ -2,7 +2,10 @@
 réponses du client, « Reporter »), descendues de ``cadence_views.py``.
 
 Aucune ``Response`` n'est construite ici : les vues rendent les réponses.
-Ce module n'importe JAMAIS ``cadence_views`` (c'est elle qui l'importe).
+Les phrases de refus que d'autres lisent restent définies dans
+``cadence_views`` (leur module d'origine, pas de ré-export) : les contrôles les
+lisent par un import LOCAL, jamais au chargement (``cadence_views`` importe ce
+module).
 """
 from typing import NamedTuple
 
@@ -12,38 +15,6 @@ from core.conflit_etat import ConflitEtat
 
 from .cadence_temps import instant_utc
 from .models import LeadActivity, RelanceEtape
-
-
-#: CAD4 (résiduel) — le refus d'un appel coché « Fait » sans issue NOMME les
-#: réponses que le panneau propose RÉELLEMENT (`RelanceEtapeRow.jsx`,
-#: QUESTIONS) : « Intéressé » n'existe plus à l'écran depuis CAD4 (un seul mot,
-#: « Client joint »), le citer ici renvoyait vers un bouton introuvable.
-MESSAGE_ISSUE_APPEL_OBLIGATOIRE = (
-    "Issue de l'appel obligatoire : Client joint, Pas de réponse, "
-    'À rappeler le… ou Client refuse. C\'est elle qui programme le prochain geste.')
-
-
-#: SUIVI E8 (30/09/2026) — « Fait », « Sauter » et « Reporter » sur une
-#: touche DÉJÀ traitée (deux onglets, double clic, liste périmée) rejouaient
-#: toute la suite du moteur sur une touche close. Refus nommé, sous le champ
-#: ``etape`` (même esprit que ``refus_reponse_touche`` / ``refus_piece_recue``).
-MESSAGE_ETAPE_DEJA_TRAITEE = (
-    'Cette étape est déjà traitée — rechargez la liste.')
-
-
-#: SUIVI E2 (30/09/2026) — « refus » n'est pas une réponse de « Décider la
-#: suite » : c'est la décision elle-même qui se prend ici.
-MESSAGE_REFUS_SUR_DECIDER_SUITE = (
-    '« Décider la suite » : choisissez « Perdu — clore le dossier » (avec '
-    'son motif) ou une relance ultérieure.')
-
-
-#: COCKPIT-CONTRÔLE B4 (30/09/2026) — une TÂCHE (préparer le devis, planifier
-#: la visite, décider la suite, devis modifié, question de prix) ne se saute
-#: pas : l'écran masquait le bouton, le serveur ne gardait rien — un « Sauter »
-#: envoyé à la main effaçait une tâche du cockpit sans trace de traitement.
-MESSAGE_TACHE_NON_SAUTABLE = (
-    '« Sauter » : une tâche ne se saute pas — traitez-la ou reportez-la.')
 
 
 def _parse_rappel(date_str, heure_str=''):
@@ -96,32 +67,6 @@ def _refus_date_passee(quand, libelle_champ):
             'choisissez aujourd’hui ou une date à venir.')
 
 
-def _message_ouvert_sur_touche(etape):
-    """CAD45 — le message de CETTE touche a-t-il été ouvert depuis l'ERP ?
-
-    Les boutons « Appeler » et « WhatsApp » sont rendus sur CHAQUE ligne quel
-    que soit le canal : le geste est donc déjà libre, et la commerciale écrit
-    parfois au lieu d'appeler. L'issue restait pourtant OBLIGATOIRE dès que le
-    canal vaut « appel » — elle devait répondre « Joint / Non joint » à propos
-    d'un appel qu'elle n'avait pas passé. C'est ce frottement-là qui gênait,
-    pas une impossibilité d'agir.
-
-    La preuve est celle que RLC3 écrit déjà : l'activité « WhatsApp ouvert »
-    portant le préfixe de cette touche, posée par le clic humain — jamais une
-    mémoire d'écran. Le préfixe vient de ``services`` (la même fonction que
-    l'écriture), jamais d'un second littéral.
-
-    Coût : une requête d'existence, et seulement quand la clôture arrive SANS
-    issue sur un canal « appel » — le seul cas où la réponse sert.
-    """
-    from .cadence_reperes import prefixe_activite_message_ouvert
-    return LeadActivity.objects.filter(
-        company_id=etape.company_id, lead_id=etape.lead_id,
-        kind=LeadActivity.Kind.WHATSAPP,
-        body__startswith=prefixe_activite_message_ouvert(etape),
-    ).exists()
-
-
 class Refus(NamedTuple):
     """Un refus à rendre par la vue : statut HTTP, champ fautif, phrase.
     ``a_plat`` : corps ``{champ: phrase}`` au lieu de
@@ -136,6 +81,7 @@ class Refus(NamedTuple):
 def refus_deja_traitee(etape):
     """SUIVI E8 — jamais un second « Fait » sur une touche close.
     ERR-ENF11-FUZZ-CRM — c'est un ÉTAT (409), pas une erreur de corps."""
+    from .cadence_views import MESSAGE_ETAPE_DEJA_TRAITEE
     if etape.statut == RelanceEtape.Statut.A_FAIRE:
         return None
     return Refus(status.HTTP_409_CONFLICT, 'etape', MESSAGE_ETAPE_DEJA_TRAITEE)
@@ -146,6 +92,7 @@ def refus_tache_non_sautable(etape, statut):
     écriture (« déjà traitée » prime, SUIVI E8). ERR-ENF11-FUZZ-CRM — le corps
     est conforme, c'est la nature de la touche enregistrée qui s'y oppose :
     409."""
+    from .cadence_views import MESSAGE_TACHE_NON_SAUTABLE
     from .suite_touche import est_tache
     if statut == RelanceEtape.Statut.SAUTEE and est_tache(etape):
         return Refus(status.HTTP_409_CONFLICT, 'etape',
@@ -167,6 +114,7 @@ def refus_refus_sur_decider_suite(etape, outcome):
     la clé de la touche close : la ceinture anti-tapis-roulant ne
     jouait pas). La décision se prend par « Perdu » (avec son motif) ou
     par une relance ultérieure."""
+    from .cadence_views import MESSAGE_REFUS_SUR_DECIDER_SUITE
     from .cadence_config import CLE_DECIDER_SUITE, est_etape
     if outcome == 'refuse' and est_etape(etape, CLE_DECIDER_SUITE):
         return Refus(status.HTTP_409_CONFLICT, 'outcome',
@@ -257,6 +205,8 @@ def refus_issue_obligatoire(etape, statut, outcome):
     SUIVI E13 (30/09/2026) — EXCEPTION « Préparer le devis modifié » :
     c'est une TÂCHE (comme l'étape devis), son « Fait » sans issue vaut
     « devis modifié envoyé »."""
+    from .cadence_views import (
+        MESSAGE_ISSUE_APPEL_OBLIGATOIRE, _message_ouvert_sur_touche)
     from .cadence_config import CLE_DEVIS_MODIFIE, est_etape
     if (statut == RelanceEtape.Statut.FAIT
             and etape.canal == RelanceEtape.Canal.APPEL
