@@ -204,13 +204,16 @@ class ACAL927PoseAffleuranteKitDeFixation(_Base):
                       avertissements)
 
     def _kit_retenu(self, *articles):
-        """Les lignes composées au-delà du catalogue du simulateur, ``articles`` ajoutés : ``(nom, prix, champs, fiche)``."""
+        """Les lignes composées au-delà du catalogue du simulateur, ``articles`` ajoutés.
+
+        Un article est ``(nom, prix, champs, fiche)``."""
         from apps.stock.models import FicheTechnique, Produit
         from apps.ventes.domain.composition import composition_residentielle
         produits = self._catalogue(kit=False)
         for rang, (nom, prix, champs, fiche) in enumerate(articles):
-            produit = Produit.objects.create(company=self.company, nom=nom, sku='K-%s-%s' % (rang, Produit.objects.count()),
-                                             prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=9, **champs)
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku='K-%s-%s' % (rang, Produit.objects.count()),
+                prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=9, **champs)
             if fiche:
                 FicheTechnique.objects.update_or_create(produit=produit, defaults={'company': self.company, **fiche})
             produits.append(Produit.objects.get(pk=produit.pk))

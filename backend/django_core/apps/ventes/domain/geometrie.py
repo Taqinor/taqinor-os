@@ -349,7 +349,8 @@ def toiture_avec_les_surfaces(layout, toiture):
               'source_orientation': 'pose'} for p in surfaces]
     pans = du_toit + poses
     toiture.update(
-        surface_m2=round((toiture.get('surface_m2') or 0.0 if du_toit else 0.0) + sum(p['surface_m2'] for p in poses), 2),
+        surface_m2=round((toiture.get('surface_m2') or 0.0 if du_toit else 0.0)
+                         + sum(p['surface_m2'] for p in poses), 2),
         nb_pans=(toiture.get('nb_pans') or 0 if du_toit else 0) + len(poses), pans=pans,
         nb_panneaux=(toiture.get('nb_panneaux') or 0) + sum(p['nb_panneaux'] for p in poses),
         kwc=round((toiture.get('kwc') or 0.0) + sum(p['kwc'] for p in poses), 3))

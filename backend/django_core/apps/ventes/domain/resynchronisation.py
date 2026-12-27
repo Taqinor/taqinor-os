@@ -373,7 +373,8 @@ def _avertissements_de_depart(verrou):
 
 def _toiture_rangee(layout, toiture, avertissements):
     """D-ACAL-149 (ii) — la toiture à ranger dans ``etude_params`` (servi au client), sans
-    ``suppositions``, surfaces de pose comprises (lot 90, A13) ; leurs phrases vont aux ``avertissements`` de la resynchro (le vendeur)."""
+    ``suppositions``, surfaces de pose comprises (lot 90, A13) ; leurs phrases vont aux
+    ``avertissements`` de la resynchro (le vendeur)."""
     from apps.ventes.domain.creation_calepinage import phrases_des_suppositions, toiture_sans_suppositions
 
     from apps.ventes.domain.geometrie import toiture_avec_les_surfaces
