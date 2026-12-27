@@ -1031,8 +1031,8 @@ test('ACAL1801 : le fond translucide (--cal-flottante) du bandeau et du rail est
   for (const f of ['50-coque-atelier.css', '56-coque-responsive.css']) {
     for (const { sel, corps } of regles(feuille(`calepinage/${f}`))) {
       if (declarations(corps).background !== 'var(--cal-flottante)') continue
-      if (/\.cal-(?:client|tel)-[a-z-]+$/.test(sel)) continue // les pièces de la vue client (ex-feuille 58), ni bandeau ni rail
-      if (!sel.split(',').every((s) => s.includes("[data-cadre='carte']"))) hors.push(`${f} › ${sel}`)
+      // Les pièces de la vue client (ancienne feuille 58) ne sont ni bandeau ni rail.
+      if (!/\.cal-(?:client|tel)-[a-z-]+$/.test(sel) && !sel.split(',').every((s) => s.includes("[data-cadre='carte']"))) hors.push(`${f} › ${sel}`)
     }
   }
   assert.deepEqual(hors, [], `fond translucide hors du cadre carte : ${hors.join(' | ')}`)
