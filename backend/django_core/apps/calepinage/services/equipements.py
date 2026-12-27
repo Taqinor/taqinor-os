@@ -292,7 +292,7 @@ RAISON_FICHE_A_COMPLETER = 'sa fiche technique est à compléter : %s'
 
 
 def raison_fiche_a_completer(calepinage, identifiant, type_fiche):
-    """ACAL2052 (lot 90) — la vraie cause quand un produit de la société du calepinage, NON archivé, n'est pas utilisable
+    """ACAL2052 (lot 90) — la vraie cause quand un produit actif de la société du calepinage n'est pas utilisable
     faute de fiche : fiche absente, type de fiche autre que ``type_fiche``, ou champs exigés par le contrôle
     électrique vides (``chaines.CHAMPS_ONDULEUR`` / ``CHAMPS_MODULE``), nommés. ``None`` quand la fiche n'est pas
     en cause : produit supprimé, archivé ou d'une autre société (l'appelant dit alors « plus au catalogue »), ou
