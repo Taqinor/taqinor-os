@@ -14,7 +14,8 @@ from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
 from . import schema_docs as sd
 from .actions_crud import READ_ACTIONS, _PorteeEnfantsMixin
 from .models import SiteProfile, WebsiteLeadPayload
-from .serializers import SiteProfileSerializer, WebsiteLeadPayloadSerializer
+from .serializers import SiteProfileSerializer
+from .serializers_referentiels import WebsiteLeadPayloadSerializer
 
 
 # ── QX16 — Surface de rejeu des payloads leads site web ──────────────────────

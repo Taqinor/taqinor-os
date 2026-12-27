@@ -36,7 +36,8 @@ from .models import (
     RevueCompte, SalleVente, SalleVenteItem, VisiteExterne,
 )
 from .parcage import ApporteursParquesMixin
-from .serializers import LeadActivitySerializer, masquer_pii_dict, pii_masquee_pour
+from .serializers_journal import LeadActivitySerializer
+from .serializers_communs import masquer_pii_dict, pii_masquee_pour
 from .serializers_clients import (
     AppareilEquipeSerializer, ClientSerializer, PartenaireSerializer,
     SalleVenteSerializer, SalleVenteItemSerializer, ApporteurSerializer,
@@ -968,7 +969,6 @@ class ClientViewSet(CompanyScopedModelViewSet):
         }
         # ACRM53 — même règle que ``ClientSerializer`` : un rôle sans
         # ``client_pii_voir`` reçoit l'export sans téléphone/email/adresse.
-        from .serializers import masquer_pii_dict
         masquer_pii_dict(identite, request.user)
         documents = {
             'devis': [

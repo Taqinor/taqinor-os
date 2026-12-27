@@ -9,9 +9,8 @@ from rest_framework import serializers
 from . import cadence_temps
 from .champs_api import MAPPING_TEXTE_STRICT, CorpsGabarit
 from .models import Lead, LeadActivity, MessageTemplate, RelanceEtape
-from .serializers import (
-    nom_affichable_lead, nom_affichable_responsable, pii_masquee_pour,
-)
+from .serializers import nom_affichable_lead, nom_affichable_responsable
+from .serializers_communs import pii_masquee_pour
 import logging
 
 logger = logging.getLogger(__name__)

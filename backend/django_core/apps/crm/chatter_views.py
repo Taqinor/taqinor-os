@@ -23,7 +23,7 @@ from .exemple_prise_en_main import refuser_piece_exemple
 from .models import LeadActivity
 from .params_requete import (
     CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, NOTER_REPERE, texte_verifie)
-from .serializers import LeadActivitySerializer
+from .serializers_journal import LeadActivitySerializer
 
 # Rangement S13 : ancien nom du journal conservé (ces lignes sortent de
 # ``views.py`` ; rien d'observable ne change, journaux compris).

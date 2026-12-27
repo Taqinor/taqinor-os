@@ -17,7 +17,7 @@ from . import schema_docs as sd
 from .actions_crud import READ_ACTIONS
 from .models import Canal, Lead, LeadTag, MotifPerte
 from .params_requete import PARAMETRES_MENU
-from .serializers import (
+from .serializers_referentiels import (
     CanalSerializer, LeadTagSerializer, MotifPerteSerializer, _motif_en_usage,
     _tag_en_usage,
 )

@@ -22,7 +22,7 @@ from .models import (
     AppareilEquipe, Apporteur, Client, DealEnregistre, Defi, Partenaire, SalleVente,
     SalleVenteItem, VisiteExterne,
 )
-from .serializers import (
+from .serializers_communs import (
     _ClientEnPorteeMixin, _CompanyScopedRelationsMixin, _CurrentCompanyDefault,
     _LeadEnPorteeMixin, _scope_unique_validators,
 )

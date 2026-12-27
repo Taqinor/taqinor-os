@@ -12,7 +12,7 @@ from core.entite_scoping import EntiteScopeMixin
 from core.viewsets import CompanyScopedModelViewSet
 from .params_requete import corps_objet, texte_verifie
 from .models import Lead
-from .serializers import LeadSerializer
+from .serializers_lead import LeadSerializer
 from .exemple_prise_en_main import refuser_champs_figes
 from .exemple_views import ExempleDuLead, _leads_avec_jointures
 from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _RepliIsAdminMixin
@@ -587,7 +587,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         from apps.ventes.utils.whatsapp import build_wa_url
 
         from .models import LeadActivity
-        from .serializers import pii_masquee_pour
+        from .serializers_communs import pii_masquee_pour
         from .cadence_messages import garde_contact_du_lead, message_resume_associe
 
         if pii_masquee_pour(request.user):
