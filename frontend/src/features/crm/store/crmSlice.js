@@ -37,7 +37,7 @@ function fusionnerLead(state, lead) {
   if (state.fetchLeadsInFlight) state.leadsEditedDuringFetch[lead.id] = lead
 }
 
-// L5F-111 — un lead relu seul reste dans la liste selon le même filtre
+// L5F-111/112 — un lead relu seul reste dans la liste selon le même filtre
 // « archivés » que la lecture serveur qui l'a chargée.
 const vueArchives = (state) => JSON.parse(state.leadsParams ?? '{}').archived
 
@@ -271,6 +271,24 @@ const crmSlice = createSlice({
     leadPatchedFromServer(state, action) { fusionnerLead(state, action.payload) },
     leadRelu(state, action) { relireLigne(state, action.payload) },
     leadsRetires(state, action) { retirerLeads(state, action.payload) },
+    // Fusion : les fiches absorbées sont archivées par le serveur, sans relecture.
+    leadsAbsorbes(state, action) {
+      if (!vueArchives(state)) {
+        retirerLeads(state, action.payload)
+        return
+      }
+      for (const lead of state.leads.filter((l) => action.payload.includes(l.id))) {
+        fusionnerLead(state, { ...lead, is_archived: true })
+      }
+    },
+    // Changement d'étape optimiste (drag-and-drop kanban) : l'UI bouge tout de
+    // suite, le conteneur redéclenche cette action avec l'ancienne étape si le
+    // PATCH échoue (retour-arrière).
+    leadStagePatched(state, action) {
+      const { id, stage } = action.payload
+      const lead = state.leads.find(l => l.id === id)
+      if (lead) lead.stage = stage
+    },
   },
   extraReducers: (builder) => {
     // VX165 — compteur `pendingCount` partagé : voir lib/reducersChargement.js.
@@ -375,10 +393,10 @@ const crmSlice = createSlice({
 
 export const {
   setSelectedClient, clearError, leadStagePatched, leadPatchedFromServer,
-  leadRelu, leadsRetires,
+  leadRelu, leadsRetires, leadsAbsorbes,
 } = crmSlice.actions
 
-// L5F-111 — après un geste, seuls les leads touchés sont relus (3 à la
+// L5F-111/112 — après un geste, seuls les leads touchés sont relus (3 à la
 // fois). Introuvable (404) = il sort de la liste. Rend `false` si une lecture
 // a échoué autrement : à l'écran de relire alors la liste.
 export const relireLeads = (ids) => async (dispatch) => {

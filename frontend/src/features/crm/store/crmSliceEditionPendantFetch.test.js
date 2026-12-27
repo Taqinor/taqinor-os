@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { configureStore } from '@reduxjs/toolkit'
 import reducer, {
   fetchLeads, fetchClients, updateLead, createLead, leadsChunkReceived,
-  leadPatchedFromServer, leadRelu, leadsRetires,
+  leadPatchedFromServer, leadRelu, leadsRetires, leadsAbsorbes,
 } from './crmSlice'
 import crmApi from '../../../api/crmApi'
 import { dedupeInFlight } from '../../../lib/thunkHelpers'
@@ -100,6 +100,17 @@ describe('ALEA21 — édition pendant un fetch de liste', () => {
     st = reducer(st, leadRelu({ ...lead(1), is_archived: true }))
     st = reducer(st, fetchLeads.fulfilled({ results: [lead(1), lead(2), lead(3)] }, 'fetch-6', {}))
     expect(st.leads.map((l) => l.id)).toEqual([3])
+  })
+
+  it('vue « tous » : une fiche absorbée reste, marquée archivée ; vue active : elle sort', () => {
+    const charger = (params) => {
+      let st = reducer(etatInitial(), fetchLeads.pending('f', params))
+      st = reducer(st, leadsChunkReceived({ requestId: 'f', results: [lead(1), lead(2)], first: true }))
+      return reducer(st, leadsAbsorbes([2]))
+    }
+    expect(charger({ archived: 'all' }).leads.map((l) => [l.id, Boolean(l.is_archived)]))
+      .toEqual([[1, false], [2, true]])
+    expect(charger({}).leads.map((l) => l.id)).toEqual([1])
   })
 
   it('le rejected d’un fetch annulé ne lève pas la protection du suivant', () => {

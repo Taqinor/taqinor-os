@@ -67,7 +67,7 @@ function ClusterCard({ cluster, onMerged }) {
     try {
       await crmApi.mergeLeads(survivor, others)
       setDone(true)
-      onMerged?.()
+      onMerged?.(survivor, others)
     } catch (err) {
       setError(err?.response?.data?.detail ?? 'La fusion a échoué — réessayez.')
     } finally {
@@ -213,7 +213,7 @@ export default function DoublonsPanel({ onClose, onAnyMerge }) {
             <ClusterCard
               key={c.members.map(m => m.id).join('-') + i}
               cluster={c}
-              onMerged={() => { onAnyMerge?.(); reload() }}
+              onMerged={(survivant, absorbes) => { onAnyMerge?.(survivant, absorbes); reload() }}
             />
           ))}
         </div>

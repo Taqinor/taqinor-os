@@ -12,7 +12,7 @@ import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — 
 import StateBlock from '../../../components/StateBlock'
 import { useSaisieCourte } from '../../../features/crm/useSaisieCourte'
 import { fetchLeads, updateLead, leadStagePatched, leadPatchedFromServer,
-  relireLeads, leadsRetires } from '../../../features/crm/store/crmSlice'
+  relireLeads, leadsRetires, leadsAbsorbes } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { filterLeads, EMPTY_FILTERS, archivedParam, CONVERSION_STAGE, devisAccepteReference } from '../../../features/crm/stages'
@@ -591,7 +591,7 @@ export default function LeadsPage() {
         { ids: sautes, action, ...(motif ? { [CHAMP_MOTIF_PASSE_OUTRE]: motif } : {}) }, avecPasseOutre())).data,
     })
     : data)
-  // L5F-111 — après un geste, seuls les leads touchés sont relus ; la
+  // L5F-111/112 — après un geste, seuls les leads touchés sont relus ; la
   // liste entière ne l'est que si l'une de ces lectures échoue.
   const relire = useCallback(async (ids) => {
     if (!await dispatch(relireLeads(ids))) refetch()
@@ -680,9 +680,13 @@ export default function LeadsPage() {
     }
   }
   // AERR100 — l'autosauvegarde passe la réponse du PATCH : sa seule ligne
-  // change, sans relire toute la liste ; création/fusion/etc. relisent.
-  const onSaved = (res) => (res && res.id != null
-    ? dispatch(leadPatchedFromServer(res)) : refetch())
+  // change. Sans réponse (étape, fusion, relecture de la fiche), le lead de la
+  // fiche ouverte est relu seul ; en création, la liste est relue.
+  const onSaved = (res) => {
+    if (res && res.id != null) return dispatch(leadPatchedFromServer(res))
+    const id = (showForm ? editLead : deepLead)?.id
+    return id != null ? relire([id]) : refetch()
+  }
 
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue
   // vers /crm/leads?new=1 : câblage MINIMAL du paramètre — ouvre directement le
@@ -1395,7 +1399,11 @@ export default function LeadsPage() {
       {showDoublons && (
         <DoublonsPanel
           onClose={() => { setShowDoublons(false); refreshDoublonsCount() }}
-          onAnyMerge={() => { refetch(); refreshDoublonsCount() }}
+          onAnyMerge={(survivant, absorbes) => {
+            dispatch(leadsAbsorbes(absorbes))
+            relire([survivant])
+            refreshDoublonsCount()
+          }}
         />
       )}
 
@@ -1412,15 +1420,15 @@ export default function LeadsPage() {
         <SigneDialog
           lead={signeLead}
           saisieInitiale={signeSaisie}
-          onClose={() => { setSigneLead(null); setSigneSaisie(null); refetch() }}
+          onClose={() => { setSigneLead(null); setSigneSaisie(null); relire([signeLead.id]) }}
           onConfirmed={() => {
             // La carte passe en « Signé » tout de suite (fête dès le clic) ;
             // le serveur confirme pendant la fête, puis on resynchronise.
             dispatch(leadStagePatched({ id: signeLead.id, stage: CONVERSION_STAGE }))
             setSigneLead(null)
           }}
-          onAccepted={() => { setSigneSaisie(null); refetch() }}
-          onFailed={(echec) => { refetch(); rouvrirSigne(signeLead, echec) }}
+          onAccepted={() => { setSigneSaisie(null); relire([signeLead.id]) }}
+          onFailed={(echec) => { relire([signeLead.id]); rouvrirSigne(signeLead, echec) }}
         />
       )}
 
@@ -1428,7 +1436,7 @@ export default function LeadsPage() {
       {showExpressModal && (
         <LeadExpressModal
           onClose={() => setShowExpressModal(false)}
-          onSaved={() => { setShowExpressModal(false); refetch() }}
+          onSaved={(cree) => { setShowExpressModal(false); relire([cree.id]) }}
         />
       )}
 

@@ -19,7 +19,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
 import crmReducer from '../../../features/crm/store/crmSlice'
 import {
-  PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, EMPTY_FILTERS,
+  PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS,
 } from '../../../features/crm/stages'
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
 
@@ -31,6 +31,7 @@ vi.mock('../../../api/crmApi', () => {
 
 import crmApi from '../../../api/crmApi'
 import recordsApi from '../../../api/recordsApi'
+import ventesApi from '../../../api/ventesApi'
 import LeadsPage from './LeadsPage'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../../design/ThemeProvider'
@@ -871,10 +872,13 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
   const changer = (id, plus) => fiches.set(id, { ...fiches.get(id), ...plus })
   const pages = () => crmApi.getLeads.mock.calls.length
   const lus = () => crmApi.getLead.mock.calls.map(([id]) => id)
+  const ligne = (nom) => screen.getByRole('button', { name: nom }).closest('tr')
   const rangee = (nom) => screen.queryByRole('button', { name: nom })
   // La file des toasts est globale : les cas précédents y laissent les leurs.
   const annulerDe = (message) =>
     within(screen.getAllByText(message)[0].closest('li')).getByRole('button', { name: 'Annuler' })
+  const confirmer = async (nom) => userEvent.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: nom }))
   beforeEach(() => {
     crmApi.getLead.mockImplementation((id) => (fiches.has(id)
       ? Promise.resolve({ data: fiches.get(id) })
@@ -884,6 +888,7 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
   afterEach(() => {
     crmApi.getLead.mockReset()
     crmApi.bulkLeads.mockReset()
+    vi.restoreAllMocks()
   })
 
   it('action de masse puis « Annuler » : seuls les leads touchés sont relus, aucune page', async () => {
@@ -926,5 +931,107 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     const avant = pages()
     await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
     await waitFor(() => expect(pages()).toBe(avant + 1))
+  })
+
+  it('« Signé » depuis la liste : le seul lead signé est relu, à l\'annulation comme à l\'acceptation', async () => {
+    poser(lead(1, 'Alpha'), lead(2, 'Bravo'))
+    vi.spyOn(ventesApi, 'getDevis').mockResolvedValue({
+      data: { results: [{
+        id: 77, reference: 'DEV-ESSAI-77', statut: 'envoye', total_ttc: 90000, nb_options: 1,
+        date_creation: '2026-09-01', mode_installation: 'residentiel',
+      }] },
+    })
+    const accepter = vi.spyOn(ventesApi, 'accepterDevis').mockImplementation(async () => {
+      changer(1, { stage: CONVERSION_STAGE })
+      return { data: {} }
+    })
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Alpha')
+    const avant = pages()
+    const choisirSigne = async () => {
+      await userEvent.click(within(ligne('Alpha')).getByText(STAGE_LABELS[PREMIERE]))
+      await userEvent.selectOptions(within(ligne('Alpha')).getByRole('combobox'), CONVERSION_STAGE)
+      await userEvent.tab()
+      await screen.findByLabelText('Devis accepté')
+    }
+
+    await choisirSigne()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(lus()).toEqual([1]))
+    expect(pages()).toBe(avant)
+
+    await choisirSigne()
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Confirmer|Marquer|Passer/ }))
+    await waitFor(() => expect(accepter).toHaveBeenCalled())
+    await waitFor(() => expect(lus()).toEqual([1, 1]))
+    expect(pages()).toBe(avant)
+  })
+
+  it('saisie express : le lead créé est lu seul et entre dans la liste', async () => {
+    poser(lead(1, 'Alpha'))
+    crmApi.createLead.mockImplementation(async () => {
+      fiches.set(9, lead(9, 'Charlie'))
+      return { data: { id: 9, nom: 'Charlie' } }
+    })
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Alpha')
+    const avant = pages()
+    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Express' }))
+    const saisie = await screen.findByRole('dialog')
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
+    await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
+
+    await attendreLead('Charlie')
+    expect(lus()).toEqual([9])
+    expect(pages()).toBe(avant)
+  })
+
+  it('fusion depuis « Doublons » : l\'absorbé sort sans être lu, le seul survivant est relu', async () => {
+    poser(lead(1, 'Alpha'), lead(2, 'Bravo'))
+    crmApi.getDoublons.mockResolvedValue({
+      data: [{
+        members: [lead(1, 'Alpha'), lead(2, 'Bravo')], reasons: ['telephone'], suggested_survivor_id: 1,
+      }],
+    })
+    crmApi.mergeLeads.mockImplementation(async (survivant) => ({ data: fiches.get(survivant) }))
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Alpha')
+    const avant = pages()
+    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
+    await confirmer('Fusionner')
+
+    await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
+    expect(crmApi.mergeLeads.mock.calls).toEqual([[1, [2]]])
+    await waitFor(() => expect(lus()).toEqual([1]))
+    await userEvent.click(document.querySelector('.modal-close'))
+    await waitFor(() => expect(rangee('Bravo')).toBeNull())
+    expect(rangee('Alpha')).not.toBeNull()
+    expect(pages()).toBe(avant)
+  })
+
+  it('fusion depuis la fiche, qui la relit : aucune page, l\'absorbé sort de la liste', async () => {
+    poser(lead(1, 'Alpha'), lead(2, 'Bravo'))
+    crmApi.getLeadDuplicates.mockResolvedValue({ data: [{ id: 2, nom: 'Bravo' }] })
+    crmApi.mergeLeads.mockResolvedValue({ data: {} })
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Alpha')
+    const avant = pages()
+    await userEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+    const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
+    await userEvent.click(await within(fiche).findByRole('button', { name: 'Examiner' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Fusionner ici/ }))
+    await confirmer('Fusionner')
+
+    await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalledWith(1, [2]))
+    // Ouverture de la fiche, puis sa relecture et celle de la ligne (la fiche
+    // précharge aussi la voisine : lecture hors de ce geste).
+    await waitFor(() => expect(lus().filter((id) => id === 1).length).toBeGreaterThanOrEqual(3))
+    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(rangee('Bravo')).toBeNull())
+    expect(rangee('Alpha')).not.toBeNull()
+    expect(pages()).toBe(avant)
   })
 })

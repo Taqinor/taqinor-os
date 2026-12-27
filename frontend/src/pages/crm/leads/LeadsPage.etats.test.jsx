@@ -454,9 +454,11 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await waitFor(() => expect(lectures()).toBe(avant + 1))
   })
 
-  it('fusionner des doublons relit la liste', async () => {
+  it('fusionner des doublons relit le seul survivant, pas la liste', async () => {
     crmApi.getDoublons.mockResolvedValue({
-      data: [{ members: [fiche(1, 'Alpha'), fiche(2, 'Bravo')], reasons: ['telephone'] }],
+      data: [{
+        members: [fiche(1, 'Alpha'), fiche(2, 'Bravo')], reasons: ['telephone'], suggested_survivor_id: 1,
+      }],
     })
     const avant = await liste()
     await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
@@ -464,7 +466,8 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
     await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
-    await waitFor(() => expect(lectures()).toBe(avant + 1))
+    await waitFor(() => expect(crmApi.getLead.mock.calls.map(([id]) => id)).toEqual([1]))
+    expect(lectures()).toBe(avant)
   })
 
   it('importer un fichier relit la liste', async () => {

@@ -107,7 +107,7 @@ function demanderALAssistant(leadId) {
   }))
 }
 
-export default function IdentityRail({ state, onAction, users = [], archiveBusy = false }) {
+export default function IdentityRail({ state, onAction, onFusion, users = [], archiveBusy = false }) {
   const server = state.server || {}
 
   // ── Triade (LW15) : responsable · prochaine action · relance ────────────────
@@ -194,6 +194,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
     if (!ok) return
     try {
       await crmApi.mergeLeads(leadId, [otherId])
+      onFusion?.([otherId])
       setDups((d) => d.filter((x) => x.id !== otherId))
       onAction('refresh')
       setDupOpen(false)

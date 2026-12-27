@@ -7,7 +7,7 @@ import ventesApi from '../../../api/ventesApi'
 import { toastPromise, useConfirmDialog } from '../../../ui/confirm'
 import { toastWithUndo } from '../../../lib/toast'
 import {
-  createLead, archiveLead, restoreLead,
+  createLead, archiveLead, restoreLead, leadsAbsorbes,
 } from '../store/crmSlice'
 import {
   Button, IconButton, FormActions,
@@ -937,7 +937,8 @@ export default function LeadWorkspace({
         >
           <div className="lw-body lw-body--edit">
             {isMobile && bandeauExemple}
-            <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy} />
+            <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy}
+              onFusion={(ids) => dispatch(leadsAbsorbes(ids))} />
             <SectionsPane
               state={state}
               setField={setField}
