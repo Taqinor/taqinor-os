@@ -1,14 +1,14 @@
 /* Tableau dans son enveloppe défilante : `<div enveloppe><table …>` …
    `</table></div>` d'un seul tenant. `enveloppe` / `enveloppeStyle` vont sur
-   le `div`, `avant` est rendu dans le `div` juste avant le tableau
+   le `div` (`enveloppeProps` aussi : `tabIndex` d'une zone qui défile), `avant` est rendu dans le `div` juste avant le tableau
    (pagination…), tout le reste (className, aria-*, style…) va sur le `table`.
    Un seul endroit — le balisage de fermeture n'est plus recopié écran par
    écran. */
 export default function TableauDefilant({
-  enveloppe, enveloppeStyle, avant, children, ...table
+  enveloppe, enveloppeStyle, enveloppeProps, avant, children, ...table
 }) {
   return (
-    <div className={enveloppe} style={enveloppeStyle}>
+    <div className={enveloppe} style={enveloppeStyle} {...enveloppeProps}>
       {avant}
       <table {...table}>{children}</table>
     </div>

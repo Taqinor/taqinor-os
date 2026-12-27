@@ -40,6 +40,8 @@ _DOSSIERS_EXCLUS = {'migrations', 'golden', '__pycache__', 'tests', 'node_module
 _FICHIERS_EXCLUS = {
     'apps/roles/permissions_registre.py',   # le catalogue lui-même
     'apps/accessreview/sod.py',             # paires incompatibles, pas une application
+    # PEM7 — droits SANS geste d'accueil : une liste les nomme, rien ne les vérifie.
+    'apps/onboarding/exemptions_prise_en_main.py',
     # ASEC73 — registres de l'agent : déclarent les droits d'une action
     # d'assistant, ne gardent aucune vue (un code lu là seul est décoratif).
     'apps/agent/registry.py',

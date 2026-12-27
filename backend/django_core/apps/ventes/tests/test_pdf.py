@@ -345,7 +345,8 @@ class TestPdfEndpoints(TestCase):
         # R1-02/R1-03 — la tâche reçoit l'identifiant de CETTE demande.
         self.assertTrue(resp.data['demande'])
         mock_task.delay.assert_called_once_with(
-            devis.id, dict(DEFAULT_PDF_OPTIONS), demande=resp.data['demande'])
+            devis.id, dict(DEFAULT_PDF_OPTIONS), demande=resp.data['demande'],
+            user_id=self.user.id)
 
     @patch('apps.ventes.tasks.task_generate_devis_pdf')
     def test_generer_pdf_devis_passes_format_options(self, mock_task):

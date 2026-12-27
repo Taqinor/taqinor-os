@@ -5,6 +5,10 @@ la table ``ModuleToggle``. ``core`` ne connaît AUCUN module métier (contrat
 import-linter ``core-foundation-is-a-base-layer``) : ``module`` est une clé libre
 fournie par l'appelant. Politique : ACTIVÉ PAR DÉFAUT (l'absence de ligne ⇒
 actif) ; une ligne ``actif=False`` désactive le module pour la société.
+
+Une FONCTION déclarée par un module (``core.modules.collect_fonctions``) suit la
+politique inverse : livrée éteinte, l'absence de ligne ⇒ éteinte. Le catalogue
+la propose quand même, et l'allumer crée sa ligne.
 """
 from __future__ import annotations
 
@@ -76,7 +80,13 @@ def module_actif(company, module, *, defaut=True):
 
     SOL9 — un module INCLUS côté toggle mais HORS du plan de licence est
     inactif : les deux axes se composent en ET, sur ce seul point d'entrée.
+
+    Une fonction livrée éteinte demande sa ligne ET son module actif.
     """
+    from . import modules as modules_infra
+    fonction = modules_infra.collect_fonctions().get(module)
+    if fonction is not None:
+        defaut = False
     if company is None:
         return defaut
     from .models import ModuleToggle
@@ -86,6 +96,8 @@ def module_actif(company, module, *, defaut=True):
               .first())
     actif = defaut if toggle is None else bool(toggle)
     if not actif:
+        return False
+    if fonction is not None and not module_actif(company, fonction['module']):
         return False
     return acces_module_autorise(company, module)
 
@@ -115,16 +127,19 @@ def modules_desactives(company):
     C'est la MÊME liste que sert ``/auth/me`` et que lit le masquage de nav
     côté frontend : un module hors plan disparaît donc de l'UI exactement comme
     un module éteint, et l'API le renvoie en 404 par le même middleware.
+    Une fonction livrée éteinte y figure tant que personne ne l'a allumée.
     """
     if company is None:
         return set()
+    from . import modules as modules_infra
     from .models import ModuleToggle
-    hors = set(
-        ModuleToggle.objects
-        .filter(company=company, actif=False)
-        .values_list('module', flat=True)
-    )
+    etats = dict(ModuleToggle.objects.filter(company=company)
+                 .values_list('module', 'actif'))
+    hors = {module for module, actif in etats.items() if not actif}
     hors |= _modules_hors_perimetre(company)
+    hors |= {
+        key for key, fonction in modules_infra.collect_fonctions().items()
+        if not etats.get(key) or fonction['module'] in hors}
     return hors
 
 
@@ -143,10 +158,19 @@ def societes_avec_module(module, queryset=None):
     d'accès n'a pas à être traduisible en SQL pour être respecté.
     """
     from authentication.models import Company
+    from . import modules as modules_infra
     from .models import ModuleToggle
 
     if queryset is None:
         queryset = Company.objects.all()
+    fonction = modules_infra.collect_fonctions().get(module)
+    if fonction is not None:
+        # Livrée éteinte : seules les sociétés qui l'ont allumée comptent.
+        allumees = set(ModuleToggle.objects.filter(module=module, actif=True)
+                       .values_list('company_id', flat=True))
+        return [
+            c for c in societes_avec_module(fonction['module'], queryset)
+            if c.pk in allumees and acces_module_autorise(c, module)]
     eteints = set(
         ModuleToggle.objects
         .filter(module=module, actif=False)
@@ -236,22 +260,26 @@ def catalogue_modules(company):
     # Sans cette union, le semis SOL8 l'éteindrait sans qu'aucun écran ne
     # puisse la rallumer — une porte à sens unique. Reste GÉNÉRIQUE : `core`
     # n'énumère aucun module métier, il ne fait que refléter ce que la table
-    # contient déjà. Aucune ligne ⇒ liste identique à l'historique.
+    # contient déjà, plus les fonctions livrées éteintes : sans ligne, elles
+    # doivent rester proposées, sinon personne ne pourrait les allumer.
     for key in sorted(_cles_togglees_sans_manifeste(company, manifests)):
         out.append(_manifest_synthetique(key, actif=key not in desactives))
     return out
 
 
 def _cles_togglees_sans_manifeste(company, manifests):
-    """Clés ayant une ligne ModuleToggle mais aucun manifeste déclaré."""
+    """Clés sans manifeste : portées par une ligne ModuleToggle, ou
+    déclarées par un module comme fonction livrée éteinte."""
     if company is None:
         return set()
+    from . import modules as modules_infra
     from .models import ModuleToggle
     portees = set(
         ModuleToggle.objects
         .filter(company=company)
         .values_list('module', flat=True)
     )
+    portees |= set(modules_infra.collect_fonctions())
     return {k for k in portees if k and k not in manifests}
 
 
@@ -260,17 +288,20 @@ def _manifest_synthetique(key, *, actif):
 
     Même FORME qu'un manifeste normalisé (``core.modules``) : les consommateurs
     (écran Applications, sérialisation) n'ont aucun cas particulier à gérer.
+    Une fonction déclarée apporte ses mots et dépend de son module.
     """
     from . import modules as modules_infra
 
+    fonction = modules_infra.collect_fonctions().get(key, {})
     return {
         'key': key,
-        'label': key.replace('_', ' ').capitalize(),
+        'label': fonction.get('label') or key.replace('_', ' ').capitalize(),
         'icone': '',
-        'depends': [],
+        'depends': [fonction['module']] if fonction else [],
         'installable': True,
-        'description': "Surface sans manifeste backend, activable par société.",
-        'categorie': 'Technique',
+        'description': fonction.get('description') or (
+            "Surface sans manifeste backend, activable par société."),
+        'categorie': fonction.get('categorie', 'Technique'),
         'sku': modules_infra.SKU_OPTIONAL,
         'app_label': key,
         'actif': actif,
@@ -309,11 +340,13 @@ def activer_module(company, key, *, user=None):
     basculé : il ne change ni le résultat ni les droits. Un événement
     ``module_toggled`` est émis PAR module réellement (ré)activé — donc rien
     pour un module déjà actif (politique FG391 : absence de ligne = actif).
+    Une fonction livrée éteinte reçoit ici sa ligne, et réactive son module.
     """
     from . import modules as modules_infra
     from .models import ModuleToggle
 
     manifests = modules_infra.collect_manifests()
+    fonctions = modules_infra.collect_fonctions()
     if key not in manifests:
         # SOL8 — une clé SANS manifeste reste pilotable si la société porte
         # déjà une ligne pour elle (surface frontend éteinte au semis) : sinon
@@ -321,6 +354,13 @@ def activer_module(company, key, *, user=None):
         if key not in _cles_togglees_sans_manifeste(company, manifests):
             raise ModuleInconnu(f'Module inconnu : « {key} ».')
     a_activer = {key} | modules_infra.dependency_closure(key, manifests)
+    if key in fonctions:
+        parent = fonctions[key]['module']
+        a_activer |= {parent} | modules_infra.dependency_closure(
+            parent, manifests)
+        # Sans ligne = éteinte : la ligne naît éteinte, puis bascule.
+        ModuleToggle.objects.get_or_create(
+            company=company, module=key, defaults={'actif': False})
     active = []
     bascules = []
     for k in sorted(a_activer):
@@ -391,6 +431,7 @@ def desactiver_module(company, key, *, cascade=False, user=None):
             a_desactiver.add(cur)
             pile.extend(dependants_actifs(cur))
 
+    fonctions = modules_infra.collect_fonctions()
     bascules = []
     for k in sorted(a_desactiver):
         toggle, cree = ModuleToggle.objects.get_or_create(
@@ -399,7 +440,7 @@ def desactiver_module(company, key, *, cascade=False, user=None):
             toggle.actif = False
             toggle.save(update_fields=['actif', 'updated_at'])
             bascules.append(toggle)
-        elif cree:
+        elif cree and k not in fonctions:
             # La ligne vient d'être créée à `actif=False` : c'est bien un
             # franchissement (le défaut FG391 « pas de ligne = actif » vient
             # d'être quitté), même si aucun `save` supplémentaire n'a eu lieu.

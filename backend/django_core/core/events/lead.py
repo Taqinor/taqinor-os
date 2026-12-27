@@ -81,6 +81,18 @@ visite_planifiee = django.dispatch.Signal()
 # notification au RESPONSABLE du lead (« rappeler sous 24-48 h »).
 visite_terminee = django.dispatch.Signal()
 
+# Émis quand un nouveau commercial termine À BLANC la visite de SA fiche
+# d'exemple. Arguments : visite, user. JAMAIS ``visite_terminee`` : l'essai
+# n'écrit ni historique, ni relance, ni notification. Abonné dans ce repo :
+# ``onboarding``, qui coche le geste — aucun autre ne doit s'y brancher.
+visite_exemple_terminee = django.dispatch.Signal()
+
+# Émis quand un nouveau commercial date À BLANC la visite de SA fiche
+# d'exemple. Arguments : visite, user. JAMAIS ``visite_planifiee`` : ni
+# rendez-vous d'agenda, ni recalage du suivi, ni notification. Abonné dans ce
+# repo : ``onboarding`` seul.
+visite_exemple_planifiee = django.dispatch.Signal()
+
 # NTCRM12 — Émis quand ``crm.Lead.stage`` change (à N'IMPORTE quel point
 # d'entrée : avance auto premier contact, avance auto devis envoyé/accepté,
 # réactivation YLEAD11, avance manuelle depuis l'écran lead). Arguments :
@@ -142,6 +154,7 @@ __all__ = [
     'visite_validee',
     'visite_planifiee',
     'visite_terminee',
+    'visite_exemple_terminee', 'visite_exemple_planifiee',
     'lead_stage_changed',
     'deal_commission_due',
     'appointment_effectue',

@@ -415,6 +415,20 @@ describe('ControleSuiviPanel — frise', () => {
     expect(await screen.findByText('Aucune étape n\'était due ce jour-là.')).toBeInTheDocument()
   })
 
+  it('la fiche d’exemple du demandeur n’a ni ligne ni compte dans la liste du jour', async () => {
+    const exemple = { ...SUIVI.results[0], id: 901, exemple: true, libelle: 'Appel d’essai' }
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: { ...SUIVI, results: [exemple, { ...exemple, id: 902, statut: 'annulee' }, ...SUIVI.results] },
+    })
+    monter()
+    await attendreVerdict()
+    fireEvent.click(screen.getByTestId('controle-jour-2026-09-29'))
+    const liste = await screen.findByTestId('controle-jour-liste')
+    expect(await within(liste).findAllByTestId('controle-jour-ligne')).toHaveLength(SUIVI.results.length)
+    expect(liste).not.toHaveTextContent('Appel d’essai')
+    expect(liste).not.toHaveTextContent(/annulée/i)
+  })
+
   describe('étapes « annulée » (retirées du plan par le moteur)', () => {
     // Le même exemple du contrat, auquel on ajoute des touches `annulee` : la liste
     // du jour n'en montre AUCUNE ligne (autant de lignes que le `du` de la case) et

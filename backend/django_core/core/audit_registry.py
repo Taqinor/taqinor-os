@@ -47,6 +47,24 @@ def desenregistrer() -> None:
     _CURRENT_REQUEST = None
 
 
+# Callable(instance, action) -> lignes du journal de cet objet, dans l'ordre.
+# Enregistré à part : la lecture ne dépend pas de l'enregistreur.
+_LIRE = None
+
+
+def enregistrer_lecteur(fn) -> None:
+    """Enregistre la lecture du journal d'un objet (idempotent)."""
+    global _LIRE
+    _LIRE = fn
+
+
+def lignes(instance, action):
+    """Lignes du journal de cet objet ; vide sans lecteur enregistré."""
+    if _LIRE is None:
+        return []
+    return _LIRE(instance, action)
+
+
 def record(*args, **kwargs):
     """Relaie vers l'enregistreur. No-op (log debug) si aucun n'est enregistré."""
     if _RECORD is None:

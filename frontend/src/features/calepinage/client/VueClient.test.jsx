@@ -406,7 +406,8 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
   it('H6/J1 — la vue de trois quarts TENUE par le constructeur ; la 3D montrée quand elle est prête ; rendu à la sortie', async () => {
     let prete = null
     const modePresentation = vi.fn((actif, vue) => { if (actif) prete = vue.surPrete; return actif })
-    reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation, cadrerToit: vi.fn(() => true) })
+    const cadrerToit = vi.fn(() => Boolean(screen.queryByTestId('client-aide-geste')))
+    reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation, cadrerToit })
     const { unmount } = rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(modePresentation).toHaveBeenCalledWith(true, expect.objectContaining({
@@ -427,6 +428,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     expect(screen.getByTestId('client-voir-3d').closest('a')).toBeNull()
     act(() => prete())
     expect(await screen.findByTestId('client-aide-geste')).toHaveTextContent('Glissez un doigt pour tourner autour')
+    expect(cadrerToit.mock.results.at(-1).value).toBe(true) // lot 90 (B59) — recadrée une fois l'aide à l'écran
     // Lot 64 (B62-G4-F1, 390 × 844 : maison 116 × 135 px, 10 % du canvas) — le haut de la zone libre est le bas MESURÉ de l'aide
     // (112 px), plus un ciel forfaitaire de 150 px qui la tassait : la maison grandit sans passer sous l'aide.
     vi.spyOn(screen.getByTestId('client-aide-geste'), 'getBoundingClientRect').mockReturnValue(boite(80, 16, 241, 32))

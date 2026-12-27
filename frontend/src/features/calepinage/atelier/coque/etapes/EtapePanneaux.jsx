@@ -923,7 +923,8 @@ function SourcesDesChiffres({ lus }) {
   const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
   return (
     <details className="cal-pan-puce-phrase cal-pan-puce-sources" open={ouvert}>
-      <summary onClick={basculer}>Plus : d’où viennent ces chiffres ?</summary>
+      {/* Lot 90 (B60) — un « ? » de 44 px : la phrase entière prenait une seconde rangée (maquette v2 : une seule). */}
+      <summary onClick={basculer} title="D’où viennent ces chiffres ?"><span aria-hidden="true">?</span><span className="sr-only">Plus : d’où viennent ces chiffres ?</span></summary>
       {ouvert && lus.filter(([, , aide]) => aide).map(([libelle, , aide]) => (
         <p key={libelle} className="cal-pan-puce-source"><span>{libelle}</span>{aide}</p>
       ))}

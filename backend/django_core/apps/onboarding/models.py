@@ -178,3 +178,117 @@ class TourProgress(TenantModel):
     def __str__(self):
         etat = 'vu' if self.vu_le else 'à faire'
         return f'{self.user_id} · {self.tour_key} ({etat})'
+
+
+# ── PEM3 — Prise en main (accord, avancement, ouvertures, réglages) ─────────
+
+
+class PriseEnMainAccord(TenantModel):
+    """La prise en main d'UN employé : accord, référent, mot et validation."""
+    PROFIL_CHOICES = [
+        ('debute', 'Débute dans le métier'),
+        ('metier', 'A déjà du métier')]
+    REPONSE_CHOICES = [
+        ('vu_faire', "Je l'ai vu faire"), ('pas_encore', 'Pas encore')]
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,  # on_delete: lié à l'utilisateur
+        related_name='prise_en_main')
+    accorde = models.BooleanField(default=False)
+    accorde_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+')
+    # Un fait ne coche un geste que s'il est postérieur à cette date.
+    accorde_le = models.DateTimeField(null=True, blank=True)
+    profil = models.CharField(
+        max_length=10, choices=PROFIL_CHOICES, blank=True, default='')
+    referent = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='prises_en_main_suivies')
+    mot = models.TextField(blank=True, default='')
+    mot_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+')
+    mot_le = models.DateTimeField(null=True, blank=True)
+    plus_tard_le = models.DateTimeField(null=True, blank=True)
+    reponse_referent = models.CharField(
+        max_length=10, choices=REPONSE_CHOICES, blank=True, default='')
+    reponse_referent_le = models.DateTimeField(null=True, blank=True)
+    pret_le = models.DateTimeField(null=True, blank=True)
+    pret_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+')
+    # Le Directeur a validé à la place du référent (« Valider moi-même »).
+    valide_soi_meme = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = 'Prise en main'
+        verbose_name_plural = 'Prises en main'
+
+    def __str__(self):
+        etat = 'accordée' if self.accorde else 'non accordée'
+        return f'{self.user_id} ({etat})'
+
+
+class PriseEnMainAvancement(TenantModel):
+    """Où en est un employé sur UN geste du registre."""
+    ETAT_CHOICES = [
+        ('a_faire', 'À faire'), ('fait', 'Fait'),
+        ('sait_deja', 'Sait déjà'), ('nouveau', 'Nouveau')]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,  # on_delete: lié à l'utilisateur
+        related_name='prise_en_main_gestes')
+    cle = models.SlugField(max_length=60)
+    version = models.PositiveSmallIntegerField(default=1)
+    etat = models.CharField(
+        max_length=10, choices=ETAT_CHOICES, default='a_faire')
+    fait_le = models.DateTimeField(null=True, blank=True)
+    preuve = models.CharField(max_length=255, blank=True, default='')
+    sait_deja_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['user', 'cle'], name='pem_un_geste_par_employe')]
+        verbose_name = 'Geste de prise en main'
+        verbose_name_plural = 'Gestes de prise en main'
+
+    def __str__(self):
+        return f'{self.user_id} · {self.cle} ({self.etat})'
+
+
+class PriseEnMainOuverture(TenantModel):
+    """Combien de fois un employé a ouvert l'écran d'un geste, et quand."""
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,  # on_delete: lié à l'utilisateur
+        related_name='prise_en_main_ouvertures')
+    cle = models.SlugField(max_length=60)
+    nombre = models.PositiveIntegerField(default=0)
+    premiere_le = models.DateTimeField(null=True, blank=True)
+    derniere_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['user', 'cle'], name='pem_une_ouverture_par_geste')]
+        verbose_name = "Ouverture d'un geste"
+        verbose_name_plural = "Ouvertures d'un geste"
+
+    def __str__(self):
+        return f'{self.user_id} · {self.cle} ({self.nombre})'
+
+
+class PriseEnMainReglages(TenantModel):
+    """Réglages de la société : une seule ligne, créée au premier réglage."""
+    gestes_masques = models.JSONField(default=list, blank=True)
+    proposer_nouveaux_comptes = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['company'], name='pem_un_reglage_par_societe')]
+        verbose_name = 'Réglages de la prise en main'
+        verbose_name_plural = 'Réglages de la prise en main'
+
+    def __str__(self):
+        return f'{self.company_id} ({len(self.gestes_masques)} masqués)'

@@ -9,6 +9,8 @@ régression inchangés.
 from decimal import Decimal
 import logging
 
+from core.numbering import est_reference_exemple
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_PREFIXES = {
@@ -148,7 +150,10 @@ def doc_prefix(company, key):
     prof = _profile(company)
     px = getattr(prof, 'doc_prefixes', None) if prof else None
     if isinstance(px, dict) and px.get(key):
-        return str(px[key]).strip() or DEFAULT_PREFIXES.get(key, key.upper())
+        choisi = str(px[key]).strip()
+        # PEM23 — « EXEMPLE » est réservé aux devis d'exemple, cachés partout.
+        if choisi and not est_reference_exemple(f'{choisi}-'):
+            return choisi
     return DEFAULT_PREFIXES.get(key, key.upper())
 
 

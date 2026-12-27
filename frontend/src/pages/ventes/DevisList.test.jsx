@@ -105,7 +105,7 @@ function makeStore({
   return configureStore({
     reducer: {
       ventes: (state = { devis, loading, error }) => state,
-      auth: (state = { role, role_nom, permissions }) => state,
+      auth: (state = { role, role_nom, permissions, modulesDesactives: ['prise_en_main'] }) => state,
     },
   })
 }
@@ -1338,7 +1338,7 @@ describe('DevisList — calendrier hégirien (NTI18N12)', () => {
       reducer: {
         ventes: (state = { devis: DEVIS_HEGIRIEN, loading: false, error: null }) => state,
         auth: (state = {
-          role: 'admin', role_nom: 'Directeur', permissions: [],
+          role: 'admin', role_nom: 'Directeur', permissions: [], modulesDesactives: ['prise_en_main'],
           user: { calendrier_hegirien: calendrierHegirien },
         }) => state,
       },
@@ -1911,7 +1911,7 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
           loading: false, error: null, devisCount: null, devisSynthese: null,
           devisSyntheseEchec: false, ...ventes,
         }) => s,
-        auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [] }) => s,
+        auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [], modulesDesactives: ['prise_en_main'] }) => s,
       },
     })
     return renderListAvecStore(store)
@@ -1920,10 +1920,10 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
   it('demande la page 1 de 25, versions remplacées masquées, puis le statut choisi au serveur', () => {
     fetchDevis.mockClear()
     renderPage({ devis: [ligne(1)], devisCount: 1, devisSynthese: synthese })
-    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, actifs: 1 })
+    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, avec_exemple: 1, actifs: 1 })
     fireEvent.click(screen.getByRole('radio', { name: 'Envoyé' }))
     expect(fetchDevis).toHaveBeenLastCalledWith(
-      { page: 1, page_size: 25, actifs: 1, statut_effectif: 'envoye' })
+      { page: 1, page_size: 25, avec_exemple: 1, actifs: 1, statut_effectif: 'envoye' })
   })
 
   it('en-tête lu dans la synthèse servie (toute la portée), pages servies par le serveur', () => {
@@ -1937,7 +1937,7 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     const pages = screen.getByTestId('devis-pagination')
     expect(pages.textContent).toContain('Page 1 sur 3 · 60 devis')
     fireEvent.click(within(pages).getByRole('button', { name: 'Page suivante' }))
-    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 2, page_size: 25, actifs: 1 })
+    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 2, page_size: 25, avec_exemple: 1, actifs: 1 })
   })
 
   it('T4-X9-015 — un seul compte de devis : l’en-tête dit le nombre de la pagination et nomme les versions remplacées', () => {
@@ -1964,7 +1964,7 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     expect(avis.textContent).toContain('Les totaux par statut n’ont pas pu être calculés')
     fetchDevis.mockClear()
     fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
-    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, actifs: 1 })
+    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, avec_exemple: 1, actifs: 1 })
   })
 
   it('lot 42 : totaux périmés servis tout de suite, l’écran dit combien de devis attendent leur recalcul', () => {

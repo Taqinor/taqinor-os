@@ -1,0 +1,258 @@
+[
+ {
+  "paire": "p01",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : une liste de clients avec Appeler/WhatsApp à côté du panneau, alors que A affiche des tableaux de taux et « 0 lead » qui noient le geste demandé."
+ },
+ {
+  "paire": "p02",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "egalite",
+  "choix": "A",
+  "raison": "A : le panneau nomme le geste suivant et son bouton, tandis que B est une fenêtre de bienvenue qui bloque et ne dit pas quoi faire."
+ },
+ {
+  "paire": "p03",
+  "utilite": "egalite",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : même accueil en 4 gestes, mais le menu à icônes et la barre du haut sont plus calmes que le grand bandeau sombre vide et l'en-tête ERP de A."
+ },
+ {
+  "paire": "p04",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : prénom, référente, 4 gestes et un bouton « Essayer » au lieu d'un slogan suivi de « Commencer »."
+ },
+ {
+  "paire": "p05",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : le geste en cours est posé au-dessus des vrais clients avec le bouton WhatsApp doré ; B le montre sur une fiche d'exemple perdue au milieu de tableaux."
+ },
+ {
+  "paire": "p06",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "egalite",
+  "choix": "A",
+  "raison": "A : l'aide liste les gestes et entoure le bouton à toucher, alors que B floute tout pour un tour générique en 4 étapes."
+ },
+ {
+  "paire": "p07",
+  "utilite": "egalite",
+  "facilite": "egalite",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : même écran de réussite, mais trois colonnes plus aérées, tout tient dans la page, sans bandeau sombre vide."
+ },
+ {
+  "paire": "p08",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : un message clair et un seul bouton de retour à la file, contre une grille d'icônes et une invite « Gérer l'équipe » hors sujet."
+ },
+ {
+  "paire": "p09",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : la file de clients avec un seul bouton doré « Appeler » à côté de la nouveauté ; A empile des tableaux illisibles et un titre qui ne correspond pas au bouton."
+ },
+ {
+  "paire": "p10",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "egalite",
+  "choix": "B",
+  "raison": "B : la carte « Nouveau » propose un geste sans bloquer, alors que A floute l'écran pour décrire un tableau de bord."
+ },
+ {
+  "paire": "p11",
+  "utilite": "B",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "B",
+  "raison": "B : la question « Vous avez vu Yasmine faire ces gestes ? » avec « Je l'ai vu faire / Pas encore » dit plus clairement au référent ce qu'il affirme, malgré une présentation un peu plus chargée."
+ },
+ {
+  "paire": "p12",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : la prise en main de la personne et un bouton de validation ; B est un tableau de bord rempli de zéros sans rapport."
+ },
+ {
+  "paire": "p13",
+  "utilite": "egalite",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : même formulaire, mais sans le long menu Paramètres, moins de champs et des cartes de gestes qui respirent."
+ },
+ {
+  "paire": "p14",
+  "utilite": "A",
+  "facilite": "B",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : on voit quoi remplir et quels gestes seront donnés au nouvel arrivant ; B n'est qu'une fenêtre de bienvenue sur une grille d'applications."
+ },
+ {
+  "paire": "p15",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : deux personnes en cours, l'une clairement à aider, et les autres résumées ; B aligne des comptes d'essai et des décomptes confus, coupés en bas."
+ },
+ {
+  "paire": "p16",
+  "utilite": "B",
+  "facilite": "egalite",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : on voit qui aider avec un bouton doré, alors que A est un tour générique en 6 étapes sur fond flouté."
+ },
+ {
+  "paire": "p17",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : les gestes faits et le seul blocage ressortent nettement, avec des lignes courtes ; A est plus terne et plein de « Sait déjà » et « Pas encore »."
+ },
+ {
+  "paire": "p18",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : on voit où Anas est bloqué et quoi faire ; B est une grille d'une vingtaine d'icônes sans indication."
+ },
+ {
+  "paire": "p19",
+  "utilite": "egalite",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : mêmes réglages, mais sur toute la largeur avec une ligne par geste, bien plus lisibles."
+ },
+ {
+  "paire": "p20",
+  "utilite": "B",
+  "facilite": "A",
+  "beaute": "egalite",
+  "choix": "B",
+  "raison": "B : la page explique que chaque geste se coche seul et permet d'en masquer, alors que A est une liste de configuration déjà finie noyée dans les Paramètres."
+ },
+ {
+  "paire": "p21",
+  "utilite": "egalite",
+  "facilite": "egalite",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : presque identiques, mais l'en-tête de A n'est pas tronqué (B affiche « TAQINOR D... »)."
+ },
+ {
+  "paire": "p22",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : référent, 5 gestes numérotés et un bouton « Ouvrir ma journée », contre un slogan dans une fenêtre qui bloque."
+ },
+ {
+  "paire": "p23",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : chantier, geste à faire et boutons bien séparés ; dans B des boutons empilés recouvrent le titre « À faire sur ce chantier »."
+ },
+ {
+  "paire": "p24",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : un geste précis avec « Le faire maintenant » ; B parle d'inviter un membre d'équipe au-dessus d'une grille d'icônes."
+ },
+ {
+  "paire": "p25",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : consigne plus courte, compteur cohérent à 0 et bouton Scanner net ; B affiche « 2 sur 17 » et « Aucun numéro » à la fois."
+ },
+ {
+  "paire": "p26",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : écran de scan utilisable, alors que dans A la fenêtre du tour sort de l'écran, texte et boutons coupés."
+ },
+ {
+  "paire": "p27",
+  "utilite": "egalite",
+  "facilite": "egalite",
+  "beaute": "egalite",
+  "choix": "egalite",
+  "raison": "Écrans pratiquement identiques (mêmes blocs et même bouton) ; seuls les chiffres, les dates et de menus libellés changent."
+ },
+ {
+  "paire": "p28",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : un bouton « Le faire maintenant » et le référent ; B est un long mur de conditions de géolocalisation sans bouton visible."
+ },
+ {
+  "paire": "p29",
+  "utilite": "egalite",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : un premier geste, des cercles vides et le même bouton doré, moins dense que la grande carte et la liste cochée de A."
+ },
+ {
+  "paire": "p30",
+  "utilite": "A",
+  "facilite": "B",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : on sait que le premier geste est d'ouvrir la file et pourquoi ; B ne donne qu'un slogan et « Commencer »."
+ },
+ {
+  "paire": "p31",
+  "utilite": "egalite",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B : même alerte et même bouton, sans onglets ni bandeau en trop et sans contenu coupé sous la barre du bas."
+ },
+ {
+  "paire": "p32",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A : le blocage d'Anas et l'action à mener sont immédiats ; B est une journée vide sans rien à faire."
+ }
+]

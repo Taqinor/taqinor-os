@@ -20,7 +20,7 @@
     ],
     "libelle": "Présence en journée",
     "nature": "choix",
-    "question": "Question à l'appel : « Y a-t-il quelqu'un à la maison en journée ? » (Présent/Absent/Présence partielle — vide = pas encore posée). Renseigné : PILOTE la silhouette de consommation servie (apps/ventes/courbes_journalieres.py _occupation) — sinon repli sur le défaut fondateur actuel, inchangé.",
+    "question": "Question à l'appel : « Y a-t-il quelqu'un à la maison en journée ? »",
     "section": "occupation"
    },
    {
@@ -28,7 +28,7 @@
     "choix": null,
     "libelle": "Nombre de personnes au foyer",
     "nature": "nombre",
-    "question": "Question à l'appel : « Combien de personnes vivent dans ce logement ? » (vide = pas encore posée). Le moteur dit lui-même que son absence l'empêche de chiffrer le chauffe-eau par ordre de grandeur : sans ce nombre, la couche est OMISE plutôt qu’inventée.",
+    "question": "Question à l'appel : « Combien de personnes vivent dans ce logement ? »",
     "section": "occupation"
    },
    {
@@ -45,7 +45,7 @@
     ],
     "libelle": "Chauffage électrique en hiver",
     "nature": "choix",
-    "question": "Question à l'appel : « Vous chauffez-vous à l'électricité en hiver ? » (Oui/Non — vide = pas encore posée). Champ INFORMATIF : décision fondateur du 21/09/2026 — aucune couche de chauffage d'hiver n'est composée, donc il n’ajuste AUCUNE courbe.",
+    "question": "Question à l'appel : « Vous chauffez-vous à l'électricité en hiver ? »",
     "section": "occupation"
    },
    {
@@ -103,7 +103,7 @@
     ],
     "libelle": "Créneau de filtration de la piscine",
     "nature": "choix",
-    "question": "Question à l'appel : « À quel moment la pompe de filtration tourne-t-elle le plus (matin/après-midi/soir/toute la journée) ? » Change l'heure de DÉPART de la fenêtre (equip_piscine_heures_jour en contrôle toujours la longueur). Seul, ne change rien.",
+    "question": "Question à l'appel : « À quel moment la pompe de filtration tourne-t-elle le plus (matin/après-midi/soir/toute la journée) ? »",
     "section": "equipements"
    },
    {
@@ -128,7 +128,7 @@
     "choix": null,
     "libelle": "VE — km parcourus/semaine",
     "nature": "nombre",
-    "question": "Question à l'appel : « Combien de km parcourez-vous par semaine avec ce véhicule ? » SAISIE OBLIGATOIRE pour chiffrer la recharge (aucun défaut : mémo étage 2 — conversion ADEME 19,8 kWh/100 km, sans hypothèse de kilométrage).",
+    "question": "Question à l'appel : « Combien de km parcourez-vous par semaine avec ce véhicule ? »",
     "section": "equipements"
    },
    {
@@ -157,7 +157,7 @@
     ],
     "libelle": "Créneau de recharge du VE",
     "nature": "choix",
-    "question": "Question à l'appel : « À quel moment rechargez-vous le véhicule (nuit/jour/soir) ? » Avec la puissance ci-dessus : borne la fenêtre de recharge réelle. Seul, ne change rien.",
+    "question": "Question à l'appel : « À quel moment rechargez-vous le véhicule (nuit/jour/soir) ? »",
     "section": "equipements"
    },
    {
@@ -182,7 +182,7 @@
     "choix": null,
     "libelle": "Clim — nombre de pièces/unités",
     "nature": "nombre",
-    "question": "Question à l'appel : « Combien de pièces/unités climatisées ? » (chaque unité ≈ 1,4 kWh/h pour un split 12000 BTU non-inverter — mémo étage 2).",
+    "question": "Question à l'appel : « Combien de pièces/unités climatisées ? »",
     "section": "equipements"
    },
    {
@@ -215,7 +215,7 @@
     ],
     "libelle": "Créneau de fonctionnement de la clim",
     "nature": "choix",
-    "question": "Question à l'appel : « À quel moment la climatisation tourne-t-elle le plus (matin/après-midi/soir/toute la journée) ? » Avec la puissance déclarée (ou à défaut l'estimation par pièces) : place la couche « clim » sur ce créneau au lieu du bloc 13h-21h par défaut. Seul, ne change rien.",
+    "question": "Question à l'appel : « À quel moment la climatisation tourne-t-elle le plus (matin/après-midi/soir/toute la journée) ? »",
     "section": "equipements"
    },
    {
@@ -232,7 +232,7 @@
     ],
     "libelle": "Chauffe-eau électrique",
     "nature": "choix",
-    "question": "Question à l'appel : « Votre chauffe-eau est-il électrique ? » Champ INFORMATIF uniquement : le mémo ne donne qu'un ordre de grandeur kWh/personne/an (aucun champ « nombre de personnes » collecté) — il n'ajuste AUCUNE courbe (omission plutôt qu'un défaut inventé).",
+    "question": "Question à l'appel : « Votre chauffe-eau est-il électrique ? »",
     "section": "equipements"
    },
    {
@@ -265,7 +265,7 @@
     ],
     "libelle": "Créneau de chauffe du chauffe-eau",
     "nature": "choix",
-    "question": "Question à l'appel : « À quel moment le chauffe-eau chauffe-t-il le plus (matin/soir/nuit/toute la journée) ? » Avec la puissance ci-dessus : compose une couche « impulsion » sur ce créneau. Seul, ne produit rien.",
+    "question": "Question à l'appel : « À quel moment le chauffe-eau chauffe-t-il le plus (matin/soir/nuit/toute la journée) ? »",
     "section": "equipements"
    },
    {
@@ -480,7 +480,7 @@
     ],
     "libelle": "Type de bien",
     "nature": "choix",
-    "question": "Question à l'appel : « De quel type de bien s'agit-il — villa, appartement, immeuble, riad, ferme ? » (vide = pas encore posée). Remplace l'idée de faire saisir le type de toit au téléphone : ce chemin-là est fermé depuis la décision du 18/08/2026.",
+    "question": "Question à l'appel : « De quel type de bien s'agit-il — villa, appartement, immeuble, riad, ferme ? »",
     "section": "toiture"
    },
    {

@@ -38,11 +38,30 @@ toucher une seule donnée (``SeparateDatabaseAndState``, zéro SQL) :
 from django.conf import settings
 from django.db import models
 
+from core.exemple_ouverture import lead_ouvert
 from core.models import TenantModel
+
+
+class VisiteManager(models.Manager):
+    """PEM24 — la visite d'une fiche d'exemple ne compte nulle part (liste,
+    agenda, carte, tuile, recherche). Elle n'est rendue qu'à la requête qui a
+    ouvert CETTE fiche. Sous-requête, jamais une jointure :
+    ``select_for_update`` ne verrouille que la visite."""
+
+    def get_queryset(self):
+        lead = self.model._meta.get_field('lead').related_model
+        exemples = lead._base_manager.filter(
+            pk=models.OuterRef('lead_id'), exemple=True)
+        ouvert = lead_ouvert()
+        if ouvert:
+            exemples = exemples.exclude(pk=ouvert)
+        return super().get_queryset().filter(~models.Exists(exemples))
 
 
 class VisiteTerrain(TenantModel):
     """Une visite technique terrain sur un lead (VT1)."""
+
+    objects = VisiteManager()
 
     class Statut(models.TextChoices):
         BROUILLON = 'brouillon', 'Brouillon'

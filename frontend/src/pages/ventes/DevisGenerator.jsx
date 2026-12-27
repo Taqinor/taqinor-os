@@ -9,7 +9,7 @@ import {
   ArrowLeft, Target, ClipboardList,
   // QJR100 — `ShoppingCart` et `Trash2` sont partis avec la table de lignes
   // (`generator/LigneTable.jsx`), qui les importe désormais elle-même.
-  FileText, Sun,
+  FileText,
   // SPL55 — `Zap` et `RefreshCw` (Auto-remplir / Recalculer) sont partis avec
   // la carte « Paramètres Techniques » (`generator/CarteParametresTechniques.jsx`).
 } from 'lucide-react'
@@ -205,6 +205,7 @@ import {
 } from '../../features/ventes/quote/ecranDefauts.js'
 import { useLibelleFil } from '../../components/layout/libelleFil'
 import DialogueRenommage from './generator/DialogueRenommage'
+import BoutonCreerDevis from './generator/BoutonCreerDevis'
 
 // QX43 — 4 marchés réels : industriel et commercial sont désormais distincts.
 const MODE_OPTIONS = [
@@ -1301,7 +1302,7 @@ function EcranDevis({
     // `applyLead` réécrirait les 12 factures réelles stockées par une
     // estimation hiver/été sans aucun geste du vendeur.
     if (!leadParam || autoRan.current || editId) return
-    if (!leads.length || !produits.length) return
+    if ((refsLoading && !leads.length) || !produits.length) return // PEM23 — liste vide : relu par son id
     autoRan.current = true
     // AGNR19 — le lead d'ARRIVÉE est relu PAR SON ID (jamais cherché dans la
     // page 1 d'une liste paginée) ; la liste chargée ne sert que de repli, et
@@ -1336,7 +1337,7 @@ function EcranDevis({
         if (lead) setLeadDuDevis(lead)
         appliquerArrivee(lead)
       })
-  }, [leads, produits]) // eslint-disable-line react-hooks/exhaustive-deps -- arrivée par ?lead= appliquée une seule fois (autoRan), au premier chargement de leads et produits (D-ENF22)
+  }, [leads, produits, refsLoading]) // eslint-disable-line react-hooks/exhaustive-deps -- arrivée par ?lead= appliquée une seule fois (autoRan), au premier chargement de leads et produits (D-ENF22)
 
   // AGNR19 — le client d'arrivée (`?client=<id>`, plein écran sans lead) est
   // relu par son id, une fois.
@@ -2230,10 +2231,7 @@ function EcranDevis({
                            agricole={modeInstallation === 'agricole'} optionArgent={optionArgent} />
             </div>
             <div className="flex flex-col gap-2 pt-1">
-              <Button type="submit" form="gen-form" loading={saving}>
-                {saving ? 'Enregistrement...'
-                  : (editDevis ? <><Sun /> Enregistrer</> : <><Sun /> Créer le devis</>)}
-              </Button>
+              <BoutonCreerDevis saving={saving} editDevis={editDevis} exemple={selectedLead?.exemple} />
               <Button type="button" variant="ghost" onClick={annuler}>Annuler</Button>
             </div>
           </CardContent>

@@ -27,6 +27,7 @@ export async function lireAvecCopie(type, id, appel, tard) {
 const MUET = { suppressErrorToast: true } // l'écran dit lui-même ce qui n'a pas pu être lu
 export const lirePhotos = (id, tard) => lireAvecCopie('photos', id, () => installationsApi.getPhotos(id, MUET), tard)
 export const lirePhotosClient = (id, tard) => lireAvecCopie('photos-client', id, () => installationsApi.getPhotosClient(id, MUET), tard)
+export const lirePreparation = (id) => lireAvecCopie('preparation', id, () => installationsApi.getPreparation(id, MUET))
 // D-CHL5-75 — chaque lecture de la sécurité se dit aux écrans ouverts : la signature libère la photo sans les quitter.
 const suiveursSecurite = new Set()
 const direSecurite = (id, data) => suiveursSecurite.forEach((f) => f(id, data))

@@ -131,6 +131,16 @@ function renderTab(props = {}) {
   return { ...utils, onAction, onWaToggle, onWaLangue, onWaPreview, onWaReset }
 }
 
+describe('A3-04 — le devis de la fiche d’exemple', () => {
+  it('« Envoyer au client » mène à la fenêtre d’envoi à blanc, jamais à l’envoi réel', () => {
+    const state = leadState({ devis: [{ id: 61, reference: 'EXEMPLE-61', statut: 'brouillon', is_active: true, total_ttc: 1 }] })
+    renderTab({ state })
+    const envoyer = screen.getByRole('link', { name: /Envoyer au client/ }) // Z22 : la cible du geste « Envoyer le devis »
+    expect([envoyer.getAttribute('href'), envoyer.dataset.aide]).toEqual(['/ventes/devis?devis=61&envoyer=1', 'geste-envoyer-devis'])
+    expect(screen.queryByRole('button', { name: /Envoyer au client/ })).toBeNull()
+  })
+})
+
 describe('LW21 — logique pure (co-localisée, testable sans DOM)', () => {
   it('devisTrackCurrent : accepté sans chantier → "accepte" ; avec chantier → "chantier"', () => {
     expect(devisTrackCurrent({ chantier: null })).toBe('accepte')

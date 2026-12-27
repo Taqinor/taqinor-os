@@ -10,6 +10,7 @@ from core.models import TenantModel
 from core.product_roles import ROLES_DEVIS
 # L3 lien public — champs de preuve déportés (mixins abstraits, models_preuves).
 from .models_preuves import PreuveSignatureB2B, SuiviLienPublic
+from .exemple_devis import DevisAvecExemple, refuser_exemple
 import logging
 import secrets
 from datetime import timedelta
@@ -34,7 +35,7 @@ __all__ = [
 # stock⇄ventes import cycles without any schema change).
 
 
-class Devis(VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
+class Devis(DevisAvecExemple, VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
     class Statut(models.TextChoices):
         BROUILLON = 'brouillon', 'Brouillon'
         ENVOYE = 'envoye', 'Envoyé'
@@ -1371,17 +1372,6 @@ class ShareLink(SuiviLienPublic, models.Model):
             for section, v in data.items()
         }
 
-    @property
-    def friction_alert(self):
-        """ANALYT1 — résumé de l'alerte de relecture (``None`` tant qu'aucune
-        section n'a franchi le seuil de visites distinctes)."""
-        if not self.friction_alert_logged_at:
-            return None
-        return {
-            'section': self.friction_alert_section,
-            'declenche_le': self.friction_alert_logged_at.isoformat(),
-        }
-
     @classmethod
     def for_devis(cls, devis):
         """Réutilise un lien encore valide pour ce devis, sinon en crée un.
@@ -1392,6 +1382,7 @@ class ShareLink(SuiviLienPublic, models.Model):
         # CIQ511 — le lien vit AU MOINS jusqu'à la fin du jour de validité
         # effective du devis : à la création comme à la réutilisation (un lien
         # qui expirerait avant est prolongé, jamais raccourci).
+        refuser_exemple(devis)  # PEM23 — jamais de lien client
         cible = cls.expiration_pour_devis(devis)
         link = cls.objects.filter(
             models.Q(expires_at__gt=timezone.now())

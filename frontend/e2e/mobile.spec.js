@@ -33,16 +33,23 @@ async function urlFicheLead(page) {
   return rows?.length ? `/crm/leads/${rows[0].id}` : null
 }
 
-test('E16: no horizontal overflow on key pages', async ({ page }) => {
+test('E16: no horizontal overflow on key pages', async ({ page, context }) => {
   const fiche = await urlFicheLead(page)
   for (const path of [...PAGES, ...(fiche ? [fiche] : [])]) {
-    await page.goto(path)
-    await expect(page.locator('.header-title')).toBeVisible()
-    await page.waitForLoadState('networkidle').catch(() => {})
-    const overflow = await page.evaluate(
+    // Un onglet neuf par écran. Demander la suite à un onglet qui charge encore un
+    // morceau d'écran coupe cet import sous WebKit : l'application le croit perdu
+    // (`vite:preloadError`), recharge l'écran quitté et interrompt la navigation.
+    const onglet = await context.newPage()
+    await onglet.goto(path)
+    await expect(onglet.locator('.header-title')).toBeVisible()
+    // Sur téléphone, le tableau de bord renvoie vers l'accueil mobile : on mesure l'arrivée.
+    if (path === '/dashboard') await onglet.waitForURL((url) => url.pathname !== '/dashboard')
+    await onglet.waitForLoadState('networkidle').catch(() => {})
+    const overflow = await onglet.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     )
     expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(1)
+    await onglet.close()
   }
 })
 

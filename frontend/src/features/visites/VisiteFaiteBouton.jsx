@@ -30,6 +30,8 @@ function peutConstater(visite, aujourdhui = jourLocal()) {
 }
 
 function phraseSuite(visite, aujourdhui = jourLocal()) {
+  // Z34 — sur la fiche d'exemple, ni appel ni note ne sont posés : ne pas l'annoncer.
+  if (visite.exemple) return 'Répétition : la visite d’exemple sera notée faite. Rien n’est réellement posé.'
   return joursDepuis(visite?.date_prevue, aujourdhui) < JOURS_AVEC_DEBRIEF
     ? 'La visite sera notée faite, sans relevé. Un appel « Débrief visite » sera posé pour demain '
       + '(ou la préparation du devis si aucun devis n’est encore parti).'

@@ -18,10 +18,13 @@ from decimal import Decimal
 from urllib.parse import parse_qs
 
 import httpx
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from authentication.models import Company
 from apps.crm.models import Client, Lead
+from apps.crm.services import creer_exemple
+from apps.crm.stages import SIGNED
 from apps.installations.models import Installation
 from apps.ventes.models import Devis, ShareLink
 
@@ -409,6 +412,40 @@ class Pub58DevisViewAudiencesTests(TestCase):
         self.assertEqual(result['jamais_ouvert']['matched_rows'], 1)
         self.assertNotIn(_sha('oppose58@example.ma'), _televerse(client))
         self.assertIn(_sha('x@example.ma'), _televerse(client))
+
+    @override_settings(META_CUSTOM_AUDIENCE_CONSENT='1')
+    def test_fiche_exemple_absente(self):
+        """PEM25 — devis d'essai ouvert puis expiré, fiche signée en canal
+        Meta : la fiche n'entre dans aucune audience ; le témoin, si."""
+        employe = get_user_model().objects.create_user(
+            username='pem25', password='x', company=self.company,
+            phone_number='+212661850999')
+        fiche = creer_exemple(employe)[0]
+        essai = 'essai25@example.ma'
+        Client.all_objects.filter(pk=fiche.client_id).update(email=essai)
+        Lead.all_objects.filter(pk=fiche.pk).update(
+            email=essai, stage=SIGNED, canal=Lead.Canal.META_ADS)
+        self._devis('DEV-PUB58-TEMOIN')
+        for rang, statut in enumerate((Devis.Statut.ENVOYE,
+                                       Devis.Statut.EXPIRE,
+                                       Devis.Statut.ACCEPTE)):
+            devis = Devis.all_objects.create(
+                company=self.company, reference=f'EXEMPLE-{rang}',
+                client_id=fiche.client_id, lead=fiche,
+                taux_tva=Decimal('20'), statut=statut)
+            ShareLink.objects.create(
+                company=self.company, devis=devis, view_count=2)
+        client = RecordingClient()
+        vus = aud.sync_devis_view_audiences(self.company, client=client)
+        self.assertEqual(vus['jamais_ouvert']['matched_rows'], 1)
+        self.assertEqual(vus['ouvert_non_signe']['matched_rows'], 0)
+        aud.sync_expired_devis_audience(self.company, client=client)
+        aud.sync_installed_base_upsell_audiences(self.company, client=client)
+        aud.build_signed_customers_lookalike(self.company, client=client)
+        envoye = _televerse(client)
+        self.assertIn(_sha('x@example.ma'), envoye)
+        for brut in (essai, '212661850999'):
+            self.assertNotIn(_sha(brut), envoye)
 
 
 class Pub59ExpiredDevisAudienceTests(TestCase):

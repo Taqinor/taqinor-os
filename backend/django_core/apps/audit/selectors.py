@@ -22,6 +22,18 @@ from django.core.exceptions import FieldDoesNotExist, ValidationError
 from .models import AuditLog
 
 
+def lignes_de(instance, action):
+    """Lignes du journal d'UN objet, dans sa société, dans l'ordre d'écriture.
+
+    Lu à travers ``core.audit_registry.lignes`` par les apps qui ne peuvent
+    pas importer ``apps.audit``."""
+    return AuditLog.objects.filter(
+        company_id=instance.company_id, action=action,
+        content_type=ContentType.objects.get_for_model(instance),
+        object_id=str(instance.pk),
+    ).select_related('user').order_by('timestamp', 'pk')
+
+
 def nom_de_reference(modele, champ, valeur, company_id, cache=None):
     """Une clé étrangère journalisée se LIT par le nom ou la référence de ce
     qu'elle désigne, jamais par son numéro. Résolu à la lecture : la ligne

@@ -1429,7 +1429,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
             <FileText /> Rapport d'intervention (PDF)
           </Button>
           <Button type="button" variant="ghost" onClick={() => confirmLeaveIfDirty(isAnyFormDirty()).then((ok) => ok && onClose())}>Fermer</Button>
-          {peutGerer && <Button type="button" loading={saving} onClick={save}><Save /> Mettre à jour</Button>}
+          {peutGerer && <Button data-aide="geste-traiter-ticket" type="button" loading={saving} onClick={save}><Save /> Mettre à jour</Button>}
         </FormActions>
 
         <Dialog open={!!clotureCible} onOpenChange={(o) => { if (!o) setClotureCible(null) }}>

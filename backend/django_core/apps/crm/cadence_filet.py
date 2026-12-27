@@ -184,7 +184,7 @@ def assurer_prochaine_etape_apres_succes(lead, user,
     # L'instance peut être périmée (même précaution que `cloturer_cadence`).
     lead.refresh_from_db(
         fields=['stage', 'perdu', 'is_archived', 'ne_plus_contacter'])
-    if (lead.perdu or lead.is_archived
+    if (lead.perdu or lead.is_archived or lead.exemple  # K7
             or getattr(lead, 'ne_plus_contacter', False)):
         return None
     if lead.stage in (stages.SIGNED, stages.COLD):
@@ -462,11 +462,12 @@ def cloturer_reveils_sans_reponse(lead, user):
 def _lead_relancable(lead):
     """Vrai si l'on a le droit de poser une relance sur ce lead.
 
-    Les trois refus de ``initialiser_plan_relance``, relus ICI parce que les
-    étapes de visite ne passent pas par lui : un lead perdu, archivé ou « ne
-    plus contacter » ne reçoit AUCUNE touche — même pour une visite qui aurait
-    été calée avant la décision."""
+    Les refus de ``initialiser_plan_relance``, relus ICI parce que les étapes
+    de visite ne passent pas par lui : un lead perdu, archivé, « ne plus
+    contacter » ou d'exemple (K7) ne reçoit AUCUNE touche — même pour une
+    visite qui aurait été calée avant la décision."""
     return not (getattr(lead, 'ne_plus_contacter', False)
+                or getattr(lead, 'exemple', False)
                 or getattr(lead, 'perdu', False)
                 or getattr(lead, 'is_archived', False))
 

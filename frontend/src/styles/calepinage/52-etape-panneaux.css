@@ -146,6 +146,11 @@
 /* Téléphone et tablette (56-coque-responsive.css) : les enfants au-delà du troisième sont cachés et chaque enfant prend
    `flex: 1 1 auto` — la phrase reste visible, sur sa propre ligne. */
 .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase { display: block; flex: 1 0 100%; }
+/* Lot 90 (B60) — tablette : le « ? » qui dit d'où viennent les chiffres, sur leur rangée ; déplié, il prend la sienne. */
+.rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > details.cal-pan-puce-sources:not([open]) { flex: 0 0 44px; padding: 0; }
+.cal-coque .cal-pan-puce-sources > summary {
+  display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; list-style: none; cursor: pointer; font-weight: 600;
+}
 /* T109-1 — la raison d'un chiffre absent (bande du Toit : surface refusée) : sa propre rangée sous les indicateurs, entière. La puce
    Panneaux a la sienne par TEL-FACTURE (56-coque-responsive.css).
    La carte grandit et passe à la ligne ; 0,5,0 au moins : au-dessus du `nowrap` et des enfants cachés de la feuille 56. */

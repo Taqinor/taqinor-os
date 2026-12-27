@@ -24,8 +24,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole,
-    est_operateur_plateforme,
+    IsAdminRole, est_operateur_plateforme,
 )
 from core.openapi_operations import SchemaObjetUnique
 
@@ -36,29 +35,8 @@ from apps.publicapi.portees import SCOPE_READ_LICENCE
 
 from . import services, textes_csv
 from .selectors import (
-    items_masquables_pour_societe, pourcentage_activation_societe,
-    resume_pour_utilisateur, tours_pour_utilisateur,
+    pourcentage_activation_societe, resume_pour_utilisateur,
 )
-
-
-# Classe PARTAGEE (fabriquee UNE SEULE fois) : appeler inline_serializer() a
-# nouveau creerait une deuxieme classe Python de meme nom, vue par
-# drf-spectacular comme un composant en collision (« identical names,
-# different identities »). Les 3 endpoints (list/vu/revoir) renvoient tous
-# une liste (many=True) de la MEME classe.
-_ProductTourSerializer = inline_serializer('ProductTour', {
-    'tour_key': drf_serializers.CharField(),
-    'ecran_cible': drf_serializers.CharField(),
-    'vu': drf_serializers.BooleanField(),
-    'vu_le': drf_serializers.DateTimeField(allow_null=True),
-    'etapes': drf_serializers.ListField(child=inline_serializer(
-        'ProductTourEtape', {
-            'ordre': drf_serializers.IntegerField(),
-            'selecteur': drf_serializers.CharField(),
-            'titre': drf_serializers.CharField(),
-            'texte': drf_serializers.CharField(),
-        })),
-}).__class__
 
 
 # ERR-ENF11-FUZZ-ONBOARDING — champs TYPES du résumé (``selectors.
@@ -101,15 +79,12 @@ _VIEWS_ONBOARDING_PROGRESS_VIEW_SET_LIST_REPONSE = inline_serializer('ViewsOnboa
 })
 
 
-#: ENF11 — paramètres de chemin des deux ``ViewSet`` sans queryset ci-dessous
-#: (drf-spectacular ne peut pas les typer seul) : l'item de la checklist est
-#: désigné par sa PK entière, un tour guidé par sa CLÉ texte.
+#: ENF11 — paramètre de chemin du ``ViewSet`` sans queryset ci-dessous
+#: (drf-spectacular ne peut pas le typer seul) : l'item de la checklist est
+#: désigné par sa PK entière.
 _ID_ITEM_CHECKLIST = [OpenApiParameter(
     'id', OpenApiTypes.INT, OpenApiParameter.PATH,
     description="Identifiant de l'item de la checklist « Premiers pas ».")]
-_CLE_TOUR = [OpenApiParameter(
-    'id', OpenApiTypes.STR, OpenApiParameter.PATH,
-    description='Clé du tour guidé (ex. « devis »).')]
 
 
 class OnboardingProgressViewSet(viewsets.ViewSet):
@@ -179,117 +154,10 @@ class OnboardingProgressViewSet(viewsets.ViewSet):
             status=status.HTTP_200_OK)
 
 
-class ProductTourViewSet(viewsets.ViewSet):
-    """NTDMO14/15/16 — catalogue des visites guidées (« product tours »),
-    company + user scopés côté serveur (jamais lus du corps).
-
-    * ``GET  /api/django/onboarding/tours/`` — catalogue des 6 tours + statut
-      vu/non-vu pour l'utilisateur courant (un seul appel réseau) ;
-    * ``POST /api/django/onboarding/tours/{key}/vu/`` — marque un tour
-      vu/fermé (idempotent) ;
-    * ``POST /api/django/onboarding/tours/{key}/revoir/`` — NTDMO16, remet le
-      tour à zéro pour l'utilisateur courant SEULEMENT (bouton « Revoir » des
-      Paramètres)."""
-    permission_classes = [IsAuthenticated]
-
-    def _company(self, request):
-        return getattr(request.user, 'company', None)
-
-    @extend_schema(responses=_ProductTourSerializer(many=True))
-    def list(self, request):
-        return Response(tours_pour_utilisateur(self._company(request), request.user))
-
-    @extend_schema(request=inline_serializer('TourVuCorps', {
-        'issue': drf_serializers.ChoiceField(
-            choices=['termine', 'ferme'], required=False)}),
-        parameters=_CLE_TOUR, responses=_ProductTourSerializer(many=True))
-    @action(detail=True, methods=['post'], url_path='vu',
-            permission_classes=[IsAuthenticated])
-    def vu(self, request, pk=None):
-        services.marquer_tour_vu(
-            self._company(request), request.user, pk,
-            issue=request.data.get('issue', ''))
-        return Response(
-            tours_pour_utilisateur(self._company(request), request.user),
-            status=status.HTTP_200_OK)
-
-    @extend_schema(request=None, parameters=_CLE_TOUR,
-                   responses=_ProductTourSerializer(many=True))
-    @action(detail=True, methods=['post'], url_path='revoir',
-            permission_classes=[IsAuthenticated])
-    def revoir(self, request, pk=None):
-        services.reinitialiser_tour(self._company(request), request.user, pk)
-        return Response(
-            tours_pour_utilisateur(self._company(request), request.user),
-            status=status.HTTP_200_OK)
-
-
-_ItemMasquableSerializer = inline_serializer('OnboardingItemMasquable', {
-    'id': drf_serializers.IntegerField(),
-    'key': drf_serializers.CharField(),
-    'libelle': drf_serializers.CharField(),
-    'masque': drf_serializers.BooleanField(),
-}).__class__
-
-# ``OnboardingItemsMasquesViewSet`` est un ``viewsets.ViewSet`` SANS queryset
-# (le catalogue vient de ``OnboardingChecklistItem`` via le sélecteur, jamais
-# une queryset de vue) : drf-spectacular ne peut donc pas déduire seul le
-# type du paramètre de chemin ``id`` des actions ``detail=True`` — annoté ici
-# explicitement (entier, pk de ``OnboardingChecklistItem``) plutôt que laissé
-# en avertissement.
-_ID_PATH_PARAMETER = [OpenApiParameter(
-    'id', OpenApiTypes.INT, OpenApiParameter.PATH,
-    description="Identifiant de l'item du catalogue « Premiers pas ».")]
-
-
-class OnboardingItemsMasquesViewSet(viewsets.ViewSet):
-    """NTDMO28 — masquage PAR SOCIÉTÉ d'items du catalogue « Premiers pas »
-    (jamais une suppression du catalogue global — réversible, Paramètres →
-    Démo & Onboarding). APUB57 — la LISTE reste au palier ; ``masquer`` /
-    ``demasquer`` (réglage de toute la société) exigent en plus
-    ``parametres_modifier`` (patron D-ASEC-4/5).
-
-    * ``GET  /api/django/onboarding/items-masques/`` — catalogue global +
-      statut masqué/visible pour la société courante ;
-    * ``POST /api/django/onboarding/items-masques/{id}/masquer/`` ;
-    * ``POST /api/django/onboarding/items-masques/{id}/demasquer/``.
-    """
-    permission_classes = [IsAdminOrResponsableTier]
-
-    def _company(self, request):
-        return getattr(request.user, 'company', None)
-
-    @extend_schema(responses=_ItemMasquableSerializer(many=True))
-    def list(self, request):
-        return Response(items_masquables_pour_societe(self._company(request)))
-
-    @extend_schema(request=None, responses=_ItemMasquableSerializer(many=True),
-                   parameters=_ID_PATH_PARAMETER)
-    @action(detail=True, methods=['post'], url_path='masquer',
-            permission_classes=[IsAdminOrResponsableTier,
-                                HasPermissionOrLegacy('parametres_modifier')])
-    def masquer(self, request, pk=None):
-        services.masquer_item_pour_societe(self._company(request), pk)
-        return Response(
-            items_masquables_pour_societe(self._company(request)),
-            status=status.HTTP_200_OK)
-
-    @extend_schema(request=None, responses=_ItemMasquableSerializer(many=True),
-                   parameters=_ID_PATH_PARAMETER)
-    @action(detail=True, methods=['post'], url_path='demasquer',
-            permission_classes=[IsAdminOrResponsableTier,
-                                HasPermissionOrLegacy('parametres_modifier')])
-    def demasquer(self, request, pk=None):
-        services.demasquer_item_pour_societe(self._company(request), pk)
-        return Response(
-            items_masquables_pour_societe(self._company(request)),
-            status=status.HTTP_200_OK)
-
-
 # NTDMO36 — export/réimport CSV des textes FR (admin société uniquement).
 class OnboardingTextesExportView(APIView):
-    """``GET /api/django/onboarding/export-textes.csv`` — libellés FR des tours
-    et de la checklist (clé stable, écran cible, texte FR)."""
+    """``GET /api/django/onboarding/export-textes.csv`` — libellés FR de la
+    checklist (clé stable, écran cible, texte FR)."""
     permission_classes = [IsAdminRole]
 
     @extend_schema(responses={(200, "text/csv"): OpenApiTypes.STR})

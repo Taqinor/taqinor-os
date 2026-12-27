@@ -209,6 +209,51 @@ class TestFG54Reappro(TestCase):
         ref = r.json()['reference']
         self.assertTrue(ref.startswith('BCF'), f"Référence incorrecte: {ref}")
 
+    def _generer(self):
+        return self.client.post(
+            '/api/django/stock/produits/generer-bcf-reappro/',
+            {'fournisseur_id': self.fournisseur.id}, format='json')
+
+    def test_generer_bcf_quantite_hors_capacite_409(self):
+        """ERR fuzz : seuil au maximum de sa colonne -> la quantité à commander
+        (seuil x 2) déborde celle de la ligne : 409, jamais 500."""
+        self.produit_bas.seuil_alerte = 2147483647
+        self.produit_bas.save()
+        r = self._generer()
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('Quantité impossible', r.json()['detail'])
+        self.assertFalse(BonCommandeFournisseur.objects.filter(company=self.company).exists())
+
+    def test_generer_bcf_fusion_hors_capacite_409(self):
+        """ERR fuzz : même refus quand le débordement vient du cumul sur le
+        brouillon déjà ouvert ; sa ligne reste telle quelle."""
+        # Prix bas : seule la QUANTITÉ déborde, pas le total du document.
+        PrixFournisseur.objects.filter(produit=self.produit_bas).update(
+            prix_achat=Decimal('1'))
+        self.produit_bas.quantite_reappro_cible = 2147483000
+        self.produit_bas.save()
+        self.assertEqual(self._generer().status_code, 201)
+        ligne = LigneBonCommandeFournisseur.objects.get(produit=self.produit_bas)
+        avant = ligne.quantite
+        self.produit_bas.quantite_reappro_cible = None
+        self.produit_bas.seuil_alerte = 2147483647
+        self.produit_bas.save()
+        r = self._generer()
+        self.assertEqual(r.status_code, 409, r.content)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.quantite, avant)
+
+    def test_generer_bcf_montant_hors_capacite_409(self):
+        """Quantité x prix au-delà du total qu'un BCF sait servir : 409, et
+        aucun brouillon illisible n'est laissé en base."""
+        PrixFournisseur.objects.filter(produit=self.produit_bas).update(
+            prix_achat=Decimal('99999999.99'))
+        self.produit_bas.seuil_alerte = 1000000
+        self.produit_bas.save()
+        r = self._generer()
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertFalse(BonCommandeFournisseur.objects.filter(company=self.company).exists())
+
     def test_cross_company_isolation(self):
         company2 = make_company('fg54-other')
         admin2 = make_admin(company2, 'admin_fg54_b')

@@ -1,0 +1,128 @@
+[
+ {
+  "tache": "PEM30",
+  "clause": "(a) fonction éteinte : aucune trace sur /crm/relances (Commercial accordé) ni Ma journée (Technicien accordé)",
+  "verdict": "PASS",
+  "preuve": "cap/pem30a-off.png, pem30a-commercial-off.png, pem30a-tech-off.png (interrupteur vérifié éteint avant et après, puis rallumé)"
+ },
+ {
+  "tache": "PEM30",
+  "clause": "(b) rallumée : geste Commercial coché sans clic sur une coche (noter un appel, fiche d'exemple)",
+  "verdict": "PASS",
+  "preuve": "cap/pem30b-1..4*.png ; moi/ noter_appel=fait ; « Fait à 6 h 21 · Client d'exemple »"
+ },
+ {
+  "tache": "PEM35",
+  "clause": "première connexion 1440x900 : aucune boîte modale",
+  "verdict": "PASS",
+  "preuve": "cap/pem35-1-premiere-connexion.png (page /prise-en-main, 0 dialog)"
+ },
+ {
+  "tache": "PEM35",
+  "clause": "un geste : aucune boîte modale",
+  "verdict": "PASS",
+  "preuve": "cap/pem35-2..10*.png (0 dialog ouvert par la prise en main)"
+ },
+ {
+  "tache": "PEM35",
+  "clause": "la fin : aucune boîte modale",
+  "verdict": "PASS",
+  "preuve": "cap/pem35-23-fin-file.png, pem35-21-fin-sur-fiche.png"
+ },
+ {
+  "tache": "PEM35",
+  "clause": "nouveauté (ga_nadia) : carte « Nouveau pour vous », aucune modale ; bouton « L’essayer maintenant »",
+  "verdict": "PASS",
+  "preuve": "cap/pem35-26-nouveaute-file.png -> 27 (message « n'est pas à l'écran » + « Ouvrir ma fiche d’exemple ») -> 28 (/crm/leads/137, bulle sur « Relance le »)"
+ },
+ {
+  "tache": "PEM30",
+  "clause": "(b) rallumée : geste Technicien coché sans clic sur une coche (matériel confirmé)",
+  "verdict": "PASS",
+  "preuve": "cap/pem39-4-materiel-confirme.png, pem39-5-apres-materiel.png (2 sur 5) ; moi/ cocher_materiel=fait"
+ },
+ {
+  "tache": "PEM39",
+  "clause": "Technicien 390x844 : première journée ; scan de série réseau coupé puis rétabli, coche au retour",
+  "verdict": "PASS",
+  "preuve": "cap/pem39-1..16 (5/5 du jour) ; pem39-19 (« à envoyer », hors ligne) ; pem39-21 (synchronisé) ; moi/ scanner_series=fait après retour. Lecteur de code-barres factice injecté (Chromium Linux sans BarcodeDetector ni caméra)"
+ },
+ {
+  "tache": "EN PLUS",
+  "clause": "(i) « Prendre les photos » désigné : bulle entière dans la fenêtre, bouton non recouvert",
+  "verdict": "PASS",
+  "preuve": "cap/pem39-14-photos-bulle.png (bulle y 80-257 sur 844, « Plus tard » 195-243, 1er bouton « Photo » à 602)"
+ },
+ {
+  "tache": "EN PLUS",
+  "clause": "(ii) geste « matériel » : bulle visible",
+  "verdict": "PASS",
+  "preuve": "cap/pem39-3-materiel-bulle.png (bulle y 512-687)"
+ },
+ {
+  "tache": "PEM41",
+  "clause": "accueil téléphone d'un Commercial accordé : rouvrir la fiche d'exemple",
+  "verdict": "PASS",
+  "preuve": "cap/pem41-1-full.png (« Ma fiche d’exemple · Rouvrir » sur /apps et /crm/relances) -> pem41-4-rouvert.png (/crm/leads/124)"
+ },
+ {
+  "tache": "EN PLUS",
+  "clause": "(iii) référent sans téléphone : « Votre référent : <Prénom> » en texte simple",
+  "verdict": "PASS",
+  "preuve": "cap/pem41-1-full.png (« Votre référent : Jamila », SPAN sans lien ni bouton)"
+ },
+ {
+  "tache": "EN PLUS",
+  "clause": "(v) gestes faits avant validation : phrase exacte, aucun « Prêt »",
+  "verdict": "PASS",
+  "preuve": "cap/pem41-1-full.png : « Vos gestes sont faits. Jamila doit maintenant confirmer vous avoir vu faire. »"
+ },
+ {
+  "tache": "EN PLUS",
+  "clause": "(iv) écran du référent : « n à valider » entier à 390 px",
+  "verdict": "PASS",
+  "preuve": "cap/pem43-planche.png : « 1 à valider » x 30-360 sur 390, non tronqué (pem43-2/3)"
+ },
+ {
+  "tache": "PEM43",
+  "clause": "(a) geste compté manquant : validation inactive ou absente",
+  "verdict": "PASS",
+  "preuve": "cap/pem43-2-incomplet.png : pas de « Je l’ai vu faire », « Il reste 3 gestes à faire aujourd'hui et 5 cette semaine »"
+ },
+ {
+  "tache": "PEM43",
+  "clause": "(b) « Pas encore » ne valide pas ; ce que voit l'employé",
+  "verdict": "PASS",
+  "preuve": "cap/pem43-5-employe-pas-encore.png : « Jamila Essai a répondu « pas encore », le dim. 27 déc. à 6 h 40. » ; moi/ pret=null"
+ },
+ {
+  "tache": "PEM43",
+  "clause": "(c) « Je l’ai vu faire » valide : écran employé changé, prénom du référent et date",
+  "verdict": "PASS",
+  "preuve": "cap/pem43-6a, pem43-7-employe-valide.png : « Jamila Essai a validé votre prise en main, le dim. 27 déc. à 6 h 41. » (confirmation préalable « sans retour possible »)"
+ },
+ {
+  "tache": "PEM43",
+  "clause": "(d) un collègue ne voit rien de la prise en main de l'employé",
+  "verdict": "PASS",
+  "preuve": "cap/pem43-8..11 (ja_autre) : aucune carte, /prise-en-main/suivi/210 « introuvable », /prises-en-main 403, API suivi/ 403"
+ },
+ {
+  "tache": "PEM47",
+  "clause": "Directeur : créer un compte accordé depuis « Nouvel employé », le retrouver dans le suivi, ouvrir sa fiche, masquer puis démasquer un geste",
+  "verdict": "PASS",
+  "preuve": "cap/pem47-3 -> /prises-en-main/274 ; pem47-5 (dans « Qui en est où ») ; pem47-6 ; pem47-8 (« masqué par vous », fiche 0 sur 3) ; démasqué (0 sur 4) ; pem47-planche.png"
+ },
+ {
+  "tache": "PEM53",
+  "clause": "Aucun des cinq anciens accueils (ancien vidé, neuf non accordé, accordé ; bureau et téléphone)",
+  "verdict": "PASS",
+  "preuve": "cap/pem53-planche.png, cap/pem53-*-{bureau,tel}-{1,2,3}.png ; reste un 6e mécanisme au téléphone, voir D6"
+ },
+ {
+  "tache": "PEM53",
+  "clause": "API : tours/ et items-masques/ 404, progress/ 200 (jeton pem_directeur)",
+  "verdict": "PASS",
+  "preuve": "réponses lues : 404, 404, 200 {\"items\":[],\"faits\":0,\"total\":0,\"pourcentage\":100,\"termine\":true,\"assistant_demarrage_auto\":false}"
+ }
+]

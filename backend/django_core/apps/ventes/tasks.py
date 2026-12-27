@@ -215,7 +215,8 @@ def _signaler_pdf_genere(obj_id, kind='devis', user_id=None):
     default_retry_delay=30,
     acks_late=True,
 )
-def task_generate_devis_pdf(self, devis_id, pdf_options=None, demande=None):
+def task_generate_devis_pdf(self, devis_id, pdf_options=None, demande=None,
+                            user_id=None):
     """Generate the quote PDF for a Devis and store in MinIO. Retries on failure.
 
     Uses the premium quote engine when USE_PREMIUM_QUOTE_ENGINE is on (default),
@@ -233,6 +234,8 @@ def task_generate_devis_pdf(self, devis_id, pdf_options=None, demande=None):
     R1-02/R1-03 — ``demande`` (posé par ``generer-pdf``) : la tâche clôt CETTE
     demande (``done`` au rendu ou au saut d'idempotence, ``error`` à l'échec
     définitif), jamais une autre.
+
+    PEM11 — ``user_id`` (optionnel) : le demandeur, porté par l'événement.
     """
     try:
         from django.conf import settings
@@ -261,7 +264,7 @@ def task_generate_devis_pdf(self, devis_id, pdf_options=None, demande=None):
         logger.info('task_generate_devis_pdf OK: %s', key)
         # ADEV22 (C-ADEV-028) — l'entrée d'audit « PDF devis généré » est
         # écrite au RENDU réussi (plus à la demande ``generer-pdf``).
-        _signaler_pdf_genere(devis_id)
+        _signaler_pdf_genere(devis_id, user_id=user_id)
         # WIR217 — un rendu réussi PURGE l'échec précédent : un « Réessayer »
         # qui aboutit ne doit pas laisser l'écran en échec pendant 24 h.
         _terminer_demande(devis_id, demande)

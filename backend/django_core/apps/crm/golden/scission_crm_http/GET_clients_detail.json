@@ -19,6 +19,7 @@
   "derniere_alerte_dormance": null,
   "devis_count": 0,
   "email": "client.golden@example.test",
+  "exemple": false,
   "fin_de_mois": false,
   "ice": null,
   "id": "client#1",

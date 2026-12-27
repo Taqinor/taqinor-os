@@ -1,0 +1,258 @@
+[
+ {
+  "paire": "p32",
+  "utilite": "A",
+  "facilite": "B",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A dit que Anas est bloqué 3 jours sur le scan et offre le bouton « Lui montrer sur le chantier », alors que B est un écran presque vide qui ne propose aucune action."
+ },
+ {
+  "paire": "p31",
+  "utilite": "A",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B montre le même blocage avec un seul bouton, la progression réelle et une phrase courte, sans barre ERP ni onglets de personnes qui chargent A (dont le bas est coupé)."
+ },
+ {
+  "paire": "p30",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A dit précisément quel geste faire et pourquoi avec un bouton « Ouvrir ma file du jour », tandis que B est une fenêtre de slogan « Commencer » qui masque l'écran sans dire quoi faire."
+ },
+ {
+  "paire": "p28",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A propose « Le faire maintenant », des gestes à revoir et le référent, tandis que B est un mur de conditions juridiques qui bloque l'accès."
+ },
+ {
+  "paire": "p29",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "egalite",
+  "choix": "B",
+  "raison": "B, sans rien de fait, désigne un geste cliquable et un bouton bas cohérent, alors que dans A le bloc « Enregistrer une visite » et le bouton « visite de 15 h » demandent plus de lecture au milieu d'une liste cochée."
+ },
+ {
+  "paire": "p27",
+  "utilite": "egalite",
+  "facilite": "egalite",
+  "beaute": "egalite",
+  "choix": "egalite",
+  "raison": "Les deux pages d'aide sont pratiquement identiques (même geste à faire, mêmes blocs, même référent) ; seules des dates et des libellés changent."
+ },
+ {
+  "paire": "p26",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B montre une consigne claire et le bouton Scanner, alors que dans A la bulle de bienvenue est coupée hors écran sur un fond flouté, sans bouton visible."
+ },
+ {
+  "paire": "p25",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A a une consigne plus courte et des onglets qui tiennent dans la largeur, là où B a une consigne de quatre lignes et des onglets coupés."
+ },
+ {
+  "paire": "p24",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A nomme le geste « Cocher le matériel » avec « Le faire maintenant », alors que B est une grille d'applications avec une carte de réglage tronquée."
+ },
+ {
+  "paire": "p23",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A montre un seul geste avec « Le faire maintenant » sans chevauchement, alors que dans B deux gros boutons collés en bas recouvrent le titre « À faire sur ce chantier »."
+ },
+ {
+  "paire": "p22",
+  "utilite": "A",
+  "facilite": "B",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A annonce les cinq gestes du jour, leur raison, le référent et un bouton « Ouvrir ma journée », tandis que B, plus courte à lire, n'est qu'un slogan qui ne dit pas quoi faire."
+ },
+ {
+  "paire": "p21",
+  "utilite": "egalite",
+  "facilite": "egalite",
+  "beaute": "egalite",
+  "choix": "egalite",
+  "raison": "Les deux écrans d'accueil « Bienvenue Anas » sont pratiquement identiques (référent, cinq gestes, même bouton) ; seuls la date et quelques mots changent."
+ },
+ {
+  "paire": "p20",
+  "utilite": "B",
+  "facilite": "A",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B explique en une phrase que les gestes se cochent seuls, qu'on peut les masquer ou voir comme un commercial, alors que A est une configuration déjà à 100 % noyée dans un long menu de paramètres."
+ },
+ {
+  "paire": "p19",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B affiche le même tableau sans la barre latérale ni l'en-tête ERP, avec des lignes plus aérées et l'interrupteur bien visible, là où A est plus tassé."
+ },
+ {
+  "paire": "p18",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A montre où en est Anas, le geste bloqué et les actions possibles, alors que B est une simple grille d'applications sans aucune indication."
+ },
+ {
+  "paire": "p17",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B est plus aéré, sans menu latéral, avec des faits datés pour chaque geste et le blocage bien isolé au milieu de la progression."
+ },
+ {
+  "paire": "p16",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B propose clairement « Aider Anas » et montre l'avancement de chacun, tandis que A est un tour guidé sur fond flouté qui bloque l'écran."
+ },
+ {
+  "paire": "p15",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A ne montre que deux personnes en cours puis « Les autres » en liste compacte, alors que B aligne 27 comptes, dont des essais, en grosses cartes."
+ },
+ {
+  "paire": "p14",
+  "utilite": "A",
+  "facilite": "B",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A permet réellement de créer le compte avec la liste des gestes et un bouton nommé, tandis que B se lit vite mais n'est qu'un slogan posé sur l'écran."
+ },
+ {
+  "paire": "p13",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A a un formulaire plus court, sans le menu Paramètres, avec les trois colonnes de gestes bien larges et le bouton « Créer le compte » dégagé."
+ },
+ {
+  "paire": "p12",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A demande une chose nette, confirmer les gestes vus avec « Je l'ai vu faire », alors que B est un tableau de bord plein de zéros et de cartes."
+ },
+ {
+  "paire": "p11",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A offre un seul bouton explicite « Valider : Yasmine est prête » et une liste complète sur trois colonnes sans le chrome ERP présent dans B."
+ },
+ {
+  "paire": "p10",
+  "utilite": "B",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "B",
+  "raison": "B dit quoi essayer (« Fixer un rappel ») et pourquoi sans bloquer l'écran, alors que A est une bulle générique sur fond flouté qui décrit seulement le tableau de bord, même si elle se lit plus vite."
+ },
+ {
+  "paire": "p09",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B montre la nouveauté à côté d'une file claire avec un bouton « Appeler » en évidence, alors que A l'entoure de tableaux statistiques denses et d'un long menu."
+ },
+ {
+  "paire": "p08",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B annonce clairement « Vous êtes autonome », détaille les gestes et propose « Retour à ma file du jour », tandis que A est une grille d'applications avec une étape d'équipe peu adaptée à un commercial."
+ },
+ {
+  "paire": "p07",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B est le même bilan sans le menu latéral sombre ni la barre chargée, avec les trois paliers côte à côte et une composition plus calme."
+ },
+ {
+  "paire": "p06",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A indique le geste à faire, surligne le bouton WhatsApp et offre le référent, alors que B est un tour générique sur fond flouté."
+ },
+ {
+  "paire": "p05",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A place la consigne au-dessus d'une vraie liste de clients avec le bouton WhatsApp en évidence, alors que B a une seule fiche d'exemple entourée de filtres, tableaux et menu."
+ },
+ {
+  "paire": "p04",
+  "utilite": "B",
+  "facilite": "A",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B liste les quatre gestes, le référent et un bouton « Essayer sur la fiche d'exemple », tandis que A, plus courte, n'est qu'un slogan qui ne dit pas quoi faire."
+ },
+ {
+  "paire": "p03",
+  "utilite": "egalite",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "Même contenu d'accueil, mais B est plus calme : pas de menu latéral noir vide ni de barre ERP chargée."
+ },
+ {
+  "paire": "p02",
+  "utilite": "A",
+  "facilite": "A",
+  "beaute": "A",
+  "choix": "A",
+  "raison": "A salue, montre l'avancement et le geste en cours avec un gros bouton « Envoyer le message WhatsApp », alors que B est un slogan bloquant sans consigne."
+ },
+ {
+  "paire": "p01",
+  "utilite": "B",
+  "facilite": "B",
+  "beaute": "B",
+  "choix": "B",
+  "raison": "B montre le même panneau de prise en main à côté d'une file de clients lisible, sans les tableaux de statistiques ni le long menu de A."
+ }
+]

@@ -13,6 +13,7 @@
   "due_date": "2026-10-02",
   "due_initial_at": "2026-09-30T11:00:00Z",
   "est_tache": false,
+  "exemple": false,
   "id": "etape#1",
   "lead": "lead#1",
   "lead_contact_preference": "",

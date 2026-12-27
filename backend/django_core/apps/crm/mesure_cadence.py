@@ -35,6 +35,8 @@ import datetime
 import logging
 import re
 
+from core.exemple_ouverture import lead_ouvert
+
 logger = logging.getLogger(__name__)
 
 #: Les issues qui valent « on a eu le client au bout du fil ». Reprises à
@@ -156,7 +158,7 @@ def taux_joint_par_creneau(company, *, jours=JOURS_MESURE_DEFAUT):
 
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
     touches = RelanceEtape.objects.filter(
-        company=company, traite_le__gte=depuis,
+        company=company, traite_le__gte=depuis, lead__exemple=False,
         statut__in=STATUTS_CLOS_HUMAIN).filter(q_barreau())
     issues = _issues_par_touche(touches, company)
 
@@ -216,7 +218,8 @@ def signatures_par_touches_consommees(company, *, jours=JOURS_MESURE_DEFAUT):
     signatures = list(
         LeadActivity.objects
         .filter(company=company, field='stage', created_at__gte=depuis,
-                new_value=stages.STAGE_LABELS[stages.SIGNED])
+                new_value=stages.STAGE_LABELS[stages.SIGNED],
+                lead__exemple=False)
         .values('lead_id', 'created_at'))
     if not signatures:
         return []
@@ -309,7 +312,10 @@ def enregistrer_geste_appareil(company, geste, user_agent):
     """CAD178 — incrémente le compteur du jour (Casablanca) pour
     ``(company, geste, famille_appareil)``. BEST-EFFORT, appelée depuis les
     vues APRÈS le geste métier : une erreur ici (société absente, colonne
-    inconnue…) ne doit JAMAIS faire échouer la requête qui l'appelle."""
+    inconnue…) ne doit JAMAIS faire échouer la requête qui l'appelle. Un geste
+    sur la fiche d'exemple (PEM21) ne se compte pas."""
+    if lead_ouvert():
+        return
     from django.db.models import F
     from django.utils import timezone
 
@@ -617,7 +623,7 @@ def courbe_premier_joint(company, *, jours=JOURS_MESURE_DEFAUT):
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
     touches = (RelanceEtape.objects
                .filter(company=company, statut__in=STATUTS_CLOS_HUMAIN,
-                       lead__is_archived=False,
+                       lead__is_archived=False, lead__exemple=False,
                        lead__date_creation__gte=depuis)
                .exclude(lead__source=Lead.Source.ODOO_IMPORT_TEST)
                .filter(q_barreau()))
@@ -871,7 +877,8 @@ def _messages_reactivation(company, *, depuis=None, avant=None):
 
     seau_de = {trace_reactivation(s): s for s in SEAUX_REACTIVATION}
     lignes = LeadActivity.objects.filter(
-        company=company, kind=LeadActivity.Kind.NOTE, body__in=list(seau_de))
+        company=company, kind=LeadActivity.Kind.NOTE, body__in=list(seau_de),
+        lead__exemple=False)
     if depuis is not None:
         lignes = lignes.filter(created_at__gte=depuis)
     if avant is not None:
@@ -949,6 +956,7 @@ def _motif_arret_lot(company, maintenant, debut, fin):
         etapes = list(
             RelanceEtape.objects
             .filter(company=company, cadence='contact', lead__is_archived=False,
+                    lead__exemple=False,
                     due_date__range=(debut.date(), fin.date() - datetime.timedelta(days=1)))
             .exclude(statut=RelanceEtape.Statut.ANNULEE).select_related('lead'))
         ponctualite = _a_temps_pct(
@@ -1002,7 +1010,7 @@ def lot_reactivation(company, maintenant=None, *, seau=None):
     commerciaux = get_user_model().objects.filter(
         company=company, is_active=True, role__nom='Commercial').count()
     faites = RelanceEtape.objects.filter(
-        company=company, statut=RelanceEtape.Statut.FAIT,
+        company=company, statut=RelanceEtape.Statut.FAIT, lead__exemple=False,
         traite_le__gte=debut, traite_le__lt=fin).count()
     taille = max(0, min(CAPACITE_HEBDO_COMMERCIAL * commerciaux - faites, LOT_PLAFOND))
     return {'taille': taille, 'motif_arret': None if taille else 'marge_nulle'}

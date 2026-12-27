@@ -1,9 +1,12 @@
 """NTDMO11 — modèles + catalogue onboarding + résolution par rôle."""
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from authentication.models import Company
-from apps.onboarding.models import OnboardingChecklistItem, OnboardingProgress
+from apps.onboarding.models import (
+    OnboardingChecklistItem, OnboardingProgress, PriseEnMainAccord,
+    PriseEnMainAvancement, PriseEnMainOuverture, PriseEnMainReglages)
 from apps.onboarding.selectors import checklist_pour_utilisateur
 from apps.onboarding.services import seed_default_items
 
@@ -77,3 +80,38 @@ class OnboardingModelsTest(TestCase):
         self.assertNotIn('premier_devis', keys_tech)
         # Les listes diffèrent, toujours company-scopées.
         self.assertNotEqual(keys_com, keys_tech)
+
+
+class PriseEnMainModelsTest(TestCase):
+    """PEM3 — les quatre tables de la prise en main."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='Co', slug='co-pem')
+        self.yasmine, self.anas = (
+            User.objects.create_user(nom, password='x', company=self.company)
+            for nom in ('yasmine', 'anas'))
+
+    def refuse(self, modele, **champs):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            modele.objects.create(company=self.company, **champs)
+
+    def test_un_geste_une_ligne_par_employe(self):
+        for modele in (PriseEnMainAvancement, PriseEnMainOuverture):
+            for user, cle in ((self.yasmine, 'creer_devis'),
+                              (self.yasmine, 'envoyer_devis'),
+                              (self.anas, 'creer_devis')):
+                modele.objects.create(
+                    company=self.company, user=user, cle=cle)
+            self.refuse(modele, user=self.yasmine, cle='creer_devis')
+            self.assertEqual(modele.objects.count(), 3)
+
+    def test_un_accord_par_employe_un_reglage_par_societe(self):
+        accord = PriseEnMainAccord.objects.create(
+            company=self.company, user=self.yasmine)
+        # Rien n'est accordé ni proposé tant que le Directeur n'a rien dit.
+        self.assertFalse(accord.accorde)
+        self.refuse(PriseEnMainAccord, user=self.yasmine)
+        reglages = PriseEnMainReglages.objects.create(company=self.company)
+        self.assertEqual(reglages.gestes_masques, [])
+        self.assertFalse(reglages.proposer_nouveaux_comptes)
+        self.refuse(PriseEnMainReglages)

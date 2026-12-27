@@ -1,0 +1,10 @@
+{
+  "endpoint": "GET /api/django/onboarding/prise-en-main/referents/",
+  "pourquoi": "PEM6. Les référents que le serveur acceptera, pour un compte (`?employe=`) ou pour le rôle d'un compte à créer (`?role=`) : la liste et le refus sont la même règle. Deux homonymes du même rôle portent leur identifiant.",
+  "exemple": {
+    "referents": [
+      {"id": 12, "nom": "Salma Idrissi", "role": "Commercial"},
+      {"id": 3, "nom": "Reda Kasri", "role": "Directeur"}
+    ]
+  }
+}

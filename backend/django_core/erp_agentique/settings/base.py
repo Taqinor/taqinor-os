@@ -892,6 +892,9 @@ SPECTACULAR_SETTINGS = {
         # ses codes de pièce ; le « code » des paliers API (core.ApiUsagePlan) garde
         # son nom historique « CodeEnum ». Nommage de schéma uniquement.
         'CodeEnum': 'core.models.ApiUsagePlan.Palier',
+        # PEM5/PEM6 — le profil de la prise en main (« débute » / « connaît le métier ») : nom
+        # de schéma propre, pour ne pas entrer en collision avec un autre champ « profil ».
+        'ProfilPriseEnMainEnum': 'apps.onboarding.models.PriseEnMainAccord.PROFIL_CHOICES',
         # CI #997 (14/10/2026) — `ordre_lignes` ET les rôles par gamme de
         # `marques` (ParametresGammes) publient le MÊME jeu
         # ROLES_AUTO_COMPOSITION : un seul nom de schéma, sinon drf-spectacular

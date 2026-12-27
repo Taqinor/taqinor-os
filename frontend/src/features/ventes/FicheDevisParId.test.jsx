@@ -196,3 +196,22 @@ describe('FicheDevisParId — écran de détail d’un devis', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'DEV-FICHE-0062' })).toBeNull()
   })
 })
+
+describe('PEM44 — bandeau du devis d’essai', () => {
+  const BANDEAU = 'Fiche d’exemple — rien n’est envoyé à un client'
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('un devis EXEMPLE- le montre', async () => {
+    ventesApi.getDevisById.mockResolvedValue({ data: devisServi({ reference: 'EXEMPLE-62' }) })
+    rendre()
+    expect(await screen.findByRole('heading', { level: 1, name: 'EXEMPLE-62' })).toBeTruthy()
+    expect(screen.getByRole('note')).toHaveTextContent(BANDEAU)
+  })
+
+  it('un vrai devis ne le montre pas', async () => {
+    ventesApi.getDevisById.mockResolvedValue({ data: devisServi() })
+    rendre()
+    expect(await screen.findByRole('heading', { level: 1, name: 'DEV-FICHE-0062' })).toBeTruthy()
+    expect(screen.queryByText(BANDEAU)).toBeNull()
+  })
+})

@@ -213,6 +213,19 @@ export function useDevisEnvoi({
   const closeWaModal = () => {
     setWaTarget(null); setWaData(null); setWaSending(false); setRelanceMode(false)
   }
+  // Devis d'exemple : même fenêtre, mais ni WhatsApp ouvert ni message envoyé.
+  const envoyerExemple = async () => {
+    setWaSending(true)
+    try {
+      await ventesApi.envoyerExempleDevis(waTarget.id)
+      dispatch(rafraichirDevis(waTarget.id))
+      toast.success('Exemple envoyé : rien n’est parti.')
+    } catch (err) {
+      toast.error(frenchError(err, 'L’envoi d’exemple a échoué.'))
+    } finally {
+      closeWaModal()
+    }
+  }
   // QX22 — clic réel sur « Ouvrir WhatsApp » : ouvre wa.me PUIS marque le devis
   // « Envoyé » côté serveur (whatsappDevis, l'action d'envoi véritable — jamais
   // au moment de l'ouverture de la modale). Le lien s'ouvre même si le marquage
@@ -311,6 +324,7 @@ export function useDevisEnvoi({
     handleRelancer,
     closeWaModal,
     openWhatsApp,
+    envoyerExemple,
     superieurBusyId,
     superieurStatus,
     handleContacterSuperieur,

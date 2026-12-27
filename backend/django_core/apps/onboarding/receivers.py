@@ -24,11 +24,14 @@ aucun import de modèle d'une autre app.
 """
 from django.dispatch import receiver
 
+from core import events
 from core.events import (
     abonne_best_effort, devis_accepted, devis_sent, facture_payee,
     intervention_completed,
 )
 
+from . import registre_gestes
+from .preuves_prise_en_main import noter_evenement
 from .services import completer_par_evenement
 
 
@@ -67,3 +70,29 @@ def _complete_on_intervention_completed(
     # WIR59 — ``user`` peut être None (action système) :
     # ``completer_par_evenement`` est no-op sans utilisateur.
     completer_par_evenement('chantier', company, user)
+
+
+# PEM4 — UN abonné générique par événement nommé dans le registre des gestes.
+# Une app qui déclare un geste n'a donc aucun abonné à écrire ici.
+def _abonne_du_geste(nom):
+    def _cocher_sur_preuve(sender, signal=None, **kwargs):
+        noter_evenement(nom, kwargs)
+    # Un nom par événement : le journal d'une panne dit lequel a échoué.
+    _cocher_sur_preuve.__name__ = f'_cocher_sur_preuve_{nom}'
+    _cocher_sur_preuve.__qualname__ = _cocher_sur_preuve.__name__
+    return abonne_best_effort(_cocher_sur_preuve)
+
+
+def abonner_les_gestes():
+    """Abonne chaque événement du registre, une seule fois chacun."""
+    for geste in registre_gestes.collecter_gestes().values():
+        for nom in geste.evenements:
+            signal = getattr(events, nom, None)
+            if signal is None:
+                raise registre_gestes.RegistreGestesError(
+                    f'geste {geste.cle!r} : événement inconnu {nom!r}')
+            signal.connect(_abonne_du_geste(nom), weak=False,
+                           dispatch_uid=f'prise_en_main:{nom}')
+
+
+abonner_les_gestes()

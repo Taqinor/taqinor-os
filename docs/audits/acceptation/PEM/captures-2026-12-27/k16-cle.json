@@ -1,0 +1,194 @@
+{
+ "p01": {
+  "ecran": "Main",
+  "contre": "maquette",
+  "A": "construit",
+  "B": "maquette"
+ },
+ "p02": {
+  "ecran": "Main",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ },
+ "p03": {
+  "ecran": "Bienvenue",
+  "contre": "maquette",
+  "A": "construit",
+  "B": "maquette"
+ },
+ "p04": {
+  "ecran": "Bienvenue",
+  "contre": "avant",
+  "A": "avant",
+  "B": "construit"
+ },
+ "p05": {
+  "ecran": "Geste",
+  "contre": "maquette",
+  "A": "maquette",
+  "B": "construit"
+ },
+ "p06": {
+  "ecran": "Geste",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ },
+ "p07": {
+  "ecran": "Termine",
+  "contre": "maquette",
+  "A": "construit",
+  "B": "maquette"
+ },
+ "p08": {
+  "ecran": "Termine",
+  "contre": "avant",
+  "A": "avant",
+  "B": "construit"
+ },
+ "p09": {
+  "ecran": "Nouveaute",
+  "contre": "maquette",
+  "A": "construit",
+  "B": "maquette"
+ },
+ "p10": {
+  "ecran": "Nouveaute",
+  "contre": "avant",
+  "A": "avant",
+  "B": "construit"
+ },
+ "p11": {
+  "ecran": "Referent",
+  "contre": "maquette",
+  "A": "maquette",
+  "B": "construit"
+ },
+ "p12": {
+  "ecran": "Referent",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ },
+ "p13": {
+  "ecran": "DirNouvelEmploye",
+  "contre": "maquette",
+  "A": "maquette",
+  "B": "construit"
+ },
+ "p14": {
+  "ecran": "DirNouvelEmploye",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ },
+ "p15": {
+  "ecran": "DirSuivi",
+  "contre": "maquette",
+  "A": "maquette",
+  "B": "construit"
+ },
+ "p16": {
+  "ecran": "DirSuivi",
+  "contre": "avant",
+  "A": "avant",
+  "B": "construit"
+ },
+ "p17": {
+  "ecran": "DirFiche",
+  "contre": "maquette",
+  "A": "construit",
+  "B": "maquette"
+ },
+ "p18": {
+  "ecran": "DirFiche",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ },
+ "p19": {
+  "ecran": "DirReglages",
+  "contre": "maquette",
+  "A": "construit",
+  "B": "maquette"
+ },
+ "p20": {
+  "ecran": "DirReglages",
+  "contre": "avant",
+  "A": "avant",
+  "B": "construit"
+ },
+ "p21": {
+  "ecran": "TelBienvenue",
+  "contre": "maquette",
+  "A": "maquette",
+  "B": "construit"
+ },
+ "p22": {
+  "ecran": "TelBienvenue",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ },
+ "p23": {
+  "ecran": "TelJournee",
+  "contre": "maquette",
+  "A": "maquette",
+  "B": "construit"
+ },
+ "p24": {
+  "ecran": "TelJournee",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ },
+ "p25": {
+  "ecran": "TelGeste",
+  "contre": "maquette",
+  "A": "maquette",
+  "B": "construit"
+ },
+ "p26": {
+  "ecran": "TelGeste",
+  "contre": "avant",
+  "A": "avant",
+  "B": "construit"
+ },
+ "p27": {
+  "ecran": "TelAide",
+  "contre": "maquette",
+  "A": "construit",
+  "B": "maquette"
+ },
+ "p28": {
+  "ecran": "TelAide",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ },
+ "p29": {
+  "ecran": "TelCommercial",
+  "contre": "maquette",
+  "A": "maquette",
+  "B": "construit"
+ },
+ "p30": {
+  "ecran": "TelCommercial",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ },
+ "p31": {
+  "ecran": "TelReferent",
+  "contre": "maquette",
+  "A": "construit",
+  "B": "maquette"
+ },
+ "p32": {
+  "ecran": "TelReferent",
+  "contre": "avant",
+  "A": "construit",
+  "B": "avant"
+ }
+}

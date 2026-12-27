@@ -15,7 +15,7 @@
 //     spec vit en e2e COMPLET (release-verify), pas dans le palier smoke
 //     par-merge de ci.yml (qui ne seed pas `taqinor-demo-full`).
 import { test, expect } from '@playwright/test'
-import { uiLoginJusquAuxApps, fermerMomentAccueil, rafraichirEtatPartage, AUTH_FILE } from './helpers'
+import { uiLoginJusquAuxApps, rafraichirEtatPartage, AUTH_FILE } from './helpers'
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
@@ -53,8 +53,6 @@ test('NTDMO38 — reset-demo sur taqinor-demo-full laisse taqinor-demo stricteme
   // dans la minute du throttle « login » (429, nocturne 37803204581) :
   // attendue puis rejouée jusqu'à `/apps`.
   await uiLoginJusquAuxApps(page, DEMO_FULL_ADMIN)
-  // CAD177 — premier login à froid : moment d'accueil VX156 à fermer.
-  await fermerMomentAccueil(page)
 
   await page.goto('/parametres')
   await page.getByRole('button', { name: 'Démo & Onboarding' }).click()

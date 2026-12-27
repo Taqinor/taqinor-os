@@ -1838,11 +1838,11 @@
   /* Panneaux : la puce rend la place du zoom (16 + 74 + 16) ; en sombre « 9 609 kWh » l'allongeait sous lui — elle revient à la ligne. */
   .cal-coque .cal-coque-sur-carte .cal-pan-puce { max-width: calc(100% - 106px); height: auto; min-height: 62px; white-space: normal; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
   .cal-coque .cal-coque-sur-carte .cal-pan-puce > * { flex: 0 1 auto; min-width: 0; }
-  .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur { padding: 0 12px; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur { padding: 0 8px; }
   .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur-valeur { white-space: nowrap; }
   /* Résultats : « Mois par mois » et « Du soleil au réseau » prennent la hauteur de leur contenu (« Poussière – 3,0 % » n'est plus coupé). */
   .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 auto; min-height: 448px; max-height: none; grid-template-rows: none; }
-  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { height: auto; min-height: 0; overflow: visible; } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { height: auto; min-height: 0; overflow: visible; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { min-height: 0; overflow: visible; } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte:not(.cal-res-carte-mois) { contain: none; } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { contain: none; overflow: visible; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 220px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 40px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste[data-poste='soleil'],
@@ -2299,6 +2299,7 @@
 @media (pointer: coarse) and (min-width: 640px) and (min-height: 500px) and (max-width: 1279px) {
   .rp9-host.cal-coque.cal-coque.cal-coque[data-etape] .rp9-map-wrap:not([data-plein-ecran='1']) .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran,
   .rp9-host.cal-coque.cal-coque.cal-coque[data-etape] .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-compass { display: none; }
+  .rp9-host.cal-coque[data-avance='0'] .rp9-map-wrap:not([data-plein-ecran='1']) .maplibregl-ctrl-top-right .maplibregl-ctrl-group:first-child { border-radius: var(--cal-rayon-pile); }
   .cal-coque .cal-barre-plus-menu button.cal-barre-entree { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .cal-coque .cal-barre-plus-carte { display: flex; flex-direction: column; align-items: flex-start; }
   .cal-coque[data-cadre='plein'] .cal-barre-plus-carte { display: none; }

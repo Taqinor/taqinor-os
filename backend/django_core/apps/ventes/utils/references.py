@@ -12,14 +12,16 @@ de l'algorithme se fait dans `core/numbering.py`.
 """
 from core.numbering import (  # ré-export public — importeurs existants
     MAX_ATTEMPTS,
+    PREFIXE_EXEMPLE,
     _SUFFIX_RE,
     _bucket_prefix,
     _period_segment,
     create_with_reference,
+    est_reference_exemple,
     next_reference,
 )
 
 __all__ = [
     'next_reference', 'create_with_reference', 'MAX_ATTEMPTS', '_SUFFIX_RE', '_bucket_prefix',
-    '_period_segment',
+    '_period_segment', 'PREFIXE_EXEMPLE', 'est_reference_exemple',
 ]

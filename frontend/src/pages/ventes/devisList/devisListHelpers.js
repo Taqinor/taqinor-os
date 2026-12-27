@@ -135,3 +135,6 @@ export function libelleFormatComplet({ targetIsAgricole, targetMode }) {
   }
   return 'Devis premium — options, analyse, garanties'
 }
+
+/* Le devis d'une fiche d'exemple se reconnaît à sa référence (`EXEMPLE-…`), comme côté serveur. */
+export const estDevisExemple = (d) => String(d?.reference ?? '').startsWith('EXEMPLE-')

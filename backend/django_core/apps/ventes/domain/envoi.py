@@ -437,6 +437,34 @@ def exiger_lignes_prix(devis):
     })
 
 
+def envoyer_a_blanc(*, devis, user):
+    """L'envoi d'un devis d'EXEMPLE : le statut suit, et rien ne part.
+
+    Ni message, ni lien client, ni relance : ``devis_sent`` n'est PAS émis,
+    c'est ``devis_exemple_envoye`` qui coche le geste de prise en main. Un vrai
+    devis est refusé (409). Refaire l'essai ne réécrit rien."""
+    from django.db import transaction
+    from django.utils import timezone
+    from apps.ventes import activity
+    from apps.ventes.exemple_devis import est_reference_exemple
+    from apps.ventes.models import Devis
+    from core.conflit_etat import ConflitEtat
+    from core.events import devis_exemple_envoye
+
+    if not est_reference_exemple(devis.reference):
+        raise ConflitEtat("Ce devis n'est pas un exemple : envoyez-le au client.")
+    with transaction.atomic():
+        devis = Devis.all_objects.select_for_update().get(pk=devis.pk)
+        if devis.statut == Devis.Statut.BROUILLON:
+            devis.statut = Devis.Statut.ENVOYE
+            devis.date_envoi = timezone.now()
+            devis.save(update_fields=['statut', 'date_envoi'])
+            activity.log_devis_note(
+                devis, user, "Envoi d'essai : aucun message envoyé.")
+    devis_exemple_envoye.send(sender=Devis, devis=devis, user=user)
+    return devis
+
+
 def mark_devis_sent(*, devis, user=None, paire=True):
     """U4 — flip a Devis to « envoyé » through the ONE status-change path.
 

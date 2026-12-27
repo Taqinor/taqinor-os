@@ -54,6 +54,21 @@ describe('AGNR19 — lead et client d’arrivée résolus par leur id', () => {
     expect(document.body.textContent).toMatch(/Lead introuvable \(n° 999\)/)
   }, 60000)
 
+  it('liste des leads VIDE (seule la fiche d’exemple existe) : le lead d’arrivée est appliqué', async () => {
+    const exemple = { id: 7, nom: 'Exemple', prenom: '', societe: '', exemple: true, facture_hiver: '900', ete_differente: false }
+    const vue = await monter('/ventes/devis/nouveau?lead=7', {
+      avant: ({ crmApi }) => {
+        crmApi.getLeads.mockResolvedValue({ data: [] })
+        crmApi.getClients.mockResolvedValue({ data: [] })
+        crmApi.getLead.mockImplementation(parId([exemple]))
+      },
+    })
+    await waitFor(() => expect(vue.crmApi.getLead).toHaveBeenCalledWith('7'))
+    await attendreStable(vue.container, act)
+    expect(document.getElementById('gen-lead')?.textContent).toContain('Exemple')
+    expect(document.getElementById('gen-hiver')?.value).toBe('900')
+  }, 60000)
+
   it('?client=<plus ancien> : client résolu (adresse affichée)', async () => {
     const vue = await monter('/ventes/devis/nouveau?client=1', { avant: serveur })
     await waitFor(() => expect(vue.crmApi.getClient).toHaveBeenCalledWith('1'))

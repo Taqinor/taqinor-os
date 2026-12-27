@@ -18,6 +18,9 @@ Un manifest a la forme ::
         'description': '…',           # (optionnel)
         'categorie': 'Services',      # Ventes/Finance/RH/Stock/Services/…
         'sku': 'solar_core',          # SOL1 — titre d'appartenance au produit
+        # Fonctions du module livrées ÉTEINTES (optionnel) : sans ligne
+        # ModuleToggle, éteintes ; le catalogue les propose quand même.
+        'fonctions': [{'key': '…', 'label': '…', 'description': '…'}],
     }
 
 Les apps techniques/fondation (roles, records, customfields, parametres,
@@ -133,6 +136,25 @@ def collect_manifests():
                 f'Clé de module dupliquée : « {key} » (apps '
                 f'{out[key]["app_label"]} et {norm["app_label"]}).')
         out[key] = norm
+    return out
+
+
+def collect_fonctions():
+    """Fonctions livrées ÉTEINTES, déclarées par le manifest de leur module.
+
+    Renvoie ``{key: {'key', 'label', 'description', 'module', 'categorie'}}``.
+    Une fonction n'a pas de manifest à elle : elle suit son ``module``, et
+    aucun plan de licence ne la borne en propre.
+    """
+    from django.apps import apps as django_apps
+
+    out = {}
+    for app_config in django_apps.get_app_configs():
+        manifest = getattr(app_config, 'module_manifest', None) or {}
+        for fonction in manifest.get('fonctions') or ():
+            out[fonction['key']] = {
+                **fonction, 'module': manifest['key'],
+                'categorie': manifest.get('categorie', 'Technique')}
     return out
 
 

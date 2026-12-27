@@ -50,9 +50,14 @@ def lead_photo_toit(request, lead_id):
     from apps.visites import selectors  # noqa: PLC0415 — frontière M3 (D-ENF22)
 
     from .portee_selectors import leads_visibles  # noqa: PLC0415 — import différé (D-ENF22)
+    from .services import lead_ouvrable  # noqa: PLC0415 — import différé
 
     # ALEC39 — dans la PORTÉE du rôle, comme la fiche du lead (même 404).
     lead = leads_visibles(request.user, request.user.company).filter(pk=lead_id).first()
     if lead is None:
+        # N-06 — la fiche d'exemple n'a pas de visite : vide, pas « introuvable ».
+        if lead_ouvrable(request.user, lead_id, lecture=True):
+            return Response(
+                {'visite_id': None, 'url': None, 'texture_calage': None})
         raise NotFound('Lead introuvable.')
     return Response(selectors.texture_toit_pour_lead(lead))

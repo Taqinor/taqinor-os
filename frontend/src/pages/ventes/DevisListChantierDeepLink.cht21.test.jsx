@@ -20,6 +20,12 @@ vi.mock('../../api/installationsApi', () => ({
 }))
 
 const navigateMock = vi.fn()
+// Z28 — ce que la prise en main dit de la personne : « non accordé » sauf test qui dit le contraire.
+const lirePriseEnMain = vi.fn()
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  lirePriseEnMain: (...a) => lirePriseEnMain(...a),
+}))
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual, useNavigate: () => navigateMock }
@@ -31,17 +37,18 @@ import installationsApi from '../../api/installationsApi'
 // qui EXIGE un <ThemeProvider> (présent en prod via <Layout>).
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { renderListAvecStore } from './devisList.testHelpers.jsx'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 
-function makeStore(devis) {
+function makeStore(devis, permissions = []) {
   return configureStore({
     reducer: {
       ventes: (state = { devis, loading: false, error: null }) => state,
-      auth: (state = { role: 'admin', role_nom: 'Directeur', permissions: [] }) => state,
+      auth: (state = { role: 'admin', role_nom: 'Directeur', permissions }) => state,
     },
   })
 }
 
-const renderList = (devis) => renderListAvecStore(makeStore(devis))
+const renderList = (devis, permissions) => renderListAvecStore(makeStore(devis, permissions))
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -71,5 +78,32 @@ describe('DevisList — CHT21(a) deep-link chantier', () => {
     await user.click(await screen.findByRole('menuitem', { name: /Créer le chantier/ }))
     await waitFor(() => expect(installationsApi.createFromDevis).toHaveBeenCalledWith(7))
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/chantiers?id=99'))
+  })
+})
+
+describe('DevisList — prise en main : tant qu’elle s’exerce, aucun vrai devis ne porte de repère', () => {
+  const devis = [
+    ['DEV-PEM-0001', 'brouillon'], ['DEV-PEM-0002', 'envoye'], ['EXEMPLE-9', 'brouillon'],
+  ].map(([reference, statut], i) => ({
+    id: 900 + i, reference, statut, client_nom: 'ACME', date_creation: '2026-07-01',
+    total_ttc: 5000, nb_options: 1, version: 1, is_active: true,
+  }))
+  const reperes = (ref) => [...screen.getByText(ref).closest('tr').querySelectorAll('[data-aide]')]
+    .map((n) => n.getAttribute('data-aide'))
+
+  it('seul le devis d’exemple porte « Voir le PDF » et « Envoyer »', async () => {
+    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi'))
+    renderList(devis, ['ventes_valider'])
+    await waitFor(() => expect(reperes('EXEMPLE-9')).toContain('geste-envoyer-devis'))
+    expect(reperes('EXEMPLE-9')).toContain('geste-voir-pdf-devis')
+    expect(reperes('DEV-PEM-0001')).toEqual([])
+    expect(reperes('DEV-PEM-0002')).toEqual([])
+  })
+
+  it('une fois validée, ses vrais devis les portent', async () => {
+    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_valide'))
+    renderList(devis, ['ventes_valider'])
+    await waitFor(() => expect(reperes('DEV-PEM-0001')).toContain('geste-envoyer-devis'))
+    expect(reperes('DEV-PEM-0002')).toContain('geste-noter-decision')
   })
 })

@@ -415,6 +415,9 @@ test('helpers de carte : tags, initiales, total du dernier devis', () => {
   assert.equal(initials('meryem'), 'ME')
   assert.equal(initials('Reda Kasri'), 'RK')
   assert.equal(initials(null), '')
+  // C-11 — des lettres seulement (la parenthèse de la fiche d'exemple n'en est pas une).
+  assert.equal(initials('Exemple (votre fiche d’essai)'), 'EV')
+  assert.equal(initials('z5_(essai)'), 'ZE')
   assert.equal(latestDevisTotal({ devis: [{ total_ttc: '1234.56' }] }), 1234.56)
   assert.equal(latestDevisTotal({ devis: [] }), 0)
   assert.equal(latestDevisTotal({}), 0)

@@ -36,12 +36,18 @@ from .leads_doublons import (  # façade
     normalize_phone,
 )
 
+from .exemple_prise_en_main import (  # façade
+    GESTE_REFUSE, OuvreMonExemple, accord_exemple, creer_exemple, exemple_de,
+    lead_ouvrable, resume_exemple, retirer_exemple)
+
 from .leads_consentement import enregistrer_consentements_intake_web  # façade
 
 from .visites_rdv import (  # façade
     deriver_rdv_de_visite, public_booking_url, send_due_appointment_reminders)
 
 from .visites_retour_lead import journaliser_visite  # façade
+
+from .cadence_visite import dater_visite_exemple, noter_visite_exemple_faite  # façade
 
 from .cadence_messages import (  # façade
     _corps_pour_segment,
@@ -185,6 +191,8 @@ from .visites import (  # réexport public délibéré
 
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
 __all__ = [
+    'OuvreMonExemple', 'accord_exemple', 'creer_exemple', 'exemple_de', 'resume_exemple', 'retirer_exemple',
+    'GESTE_REFUSE', 'dater_visite_exemple', 'noter_visite_exemple_faite', 'lead_ouvrable',
     'CALLBACK_REQUESTED_MARKER', 'CHAMP_AUTO_CADENCE', 'CHAMP_AUTO_INCHANGE', 'CHAMP_AUTO_INVALIDE',
     'COOKIE_APPAREIL', 'COOKIE_EQUIPE', 'PUBLIC_LEAD_WRITABLE_FIELDS',
     'SIGNAL_PROPOSITION_ROUVERTE', '_apply_meta_form_extras', '_company_fallback_managers',

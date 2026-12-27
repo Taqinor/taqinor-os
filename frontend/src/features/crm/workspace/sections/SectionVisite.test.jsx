@@ -88,6 +88,47 @@ describe('VISCAD5 SectionVisite', () => {
     expect(screen.getByTestId('planifier-modal-ouverte')).toBeInTheDocument()
   })
 
+  it('A3-02 — fiche d’exemple : le repère du geste est sur la date « Visite prévue le », le bouton y mène', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
+    const { unmount } = render(<SectionVisite state={initState({ lead: { id: 1489, exemple: true }, mode: 'edit' })} {...base} />)
+    const date = screen.getByLabelText('Visite prévue le')
+    expect(date).toHaveAccessibleDescription(/rien n’est réellement planifié/i)
+    expect(date).toHaveAttribute('data-aide', 'geste-planifier-visite')
+    // La fenêtre de planification est refusée sur l'exemple : le bouton mène à la date.
+    fireEvent.click(screen.getByRole('button', { name: /Planifier la visite technique/ }))
+    await waitFor(() => expect(date).toHaveFocus())
+    expect(screen.queryByTestId('planifier-modal-ouverte')).toBeNull()
+    unmount()
+    render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
+    expect(screen.getByLabelText('Visite prévue le')).not.toHaveAttribute('data-aide')
+  })
+
+  it('Z34 — fiche d’exemple : au moment où le bouton mène à la date, l’écran dit quoi y faire', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
+    const lire = (lead) => render(<SectionVisite state={initState({ lead: { id: 1489, exemple: true, ...lead }, mode: 'edit' })} {...base} />)
+    const { unmount } = lire()
+    fireEvent.click(screen.getByRole('button', { name: /Planifier la visite technique/ }))
+    const date = screen.getByLabelText('Visite prévue le')
+    await waitFor(() => expect(date).toHaveFocus())
+    expect(date).toHaveAccessibleDescription(
+      'Choisissez la date d’aujourd’hui : elle s’enregistre toute seule. Rien n’est réellement planifié.')
+    unmount()
+    lire({ visite_prevue_le: '2026-12-27' })
+    expect(screen.getByLabelText('Visite prévue le')).toHaveAccessibleDescription(
+      'Date gardée. Notez maintenant la visite depuis l’onglet « Visite ». Rien n’est réellement planifié.')
+  })
+
+  it('Z34 — fiche d’exemple : « Visite effectuée » ne se coche pas à la main (le serveur le refuse)', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
+    const { unmount } = render(<SectionVisite state={initState({ lead: { id: 1489, exemple: true }, mode: 'edit' })} {...base} />)
+    const coche = screen.getByRole('checkbox', { name: 'Visite effectuée' })
+    expect(coche).toBeDisabled()
+    expect(screen.getByText('Se coche quand la visite est notée faite, onglet « Visite ».')).toBeInTheDocument()
+    unmount()
+    render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
+    expect(screen.getByRole('checkbox', { name: 'Visite effectuée' })).toBeEnabled()
+  })
+
   it('AppointmentBooker (RDV général) est REPLIÉ derrière une disclosure, jamais supprimé', async () => {
     crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
     render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)

@@ -9,11 +9,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import visitesApi from '../../../api/visitesApi'
+import crmApi from '../../../api/crmApi'
 import frenchError from '../../../lib/frenchError'
 import { Button, Card, Spinner, Badge } from '../../../ui'
 import { toast } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 import MessageVisiteDialog from '../relances/MessageVisiteDialog'
+import { montrerDateDeVisite } from '../../onboarding/priseEnMain/viser'
+import PhraseExemple from '../../onboarding/priseEnMain/PhraseExemple'
 import VisiteFaiteBouton from '../../visites/VisiteFaiteBouton'
 import DevisFinalPropose from '../../visites/DevisFinalPropose'
 import { STATUT_VISITE_LABEL } from '../../../pages/visites/visiteHelpers'
@@ -56,7 +59,7 @@ const MESSAGES_VISITE = [
   ['en_route', 'En route'], ['compte_rendu', 'Compte rendu'],
 ]
 
-function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, children }) {
+function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, repere, children }) {
   const statut = ligne?.statut_libelle ?? STATUT_VISITE_LABEL[visite.statut] ?? visite.statut
   const debut = visite.heure_debut ? String(visite.heure_debut).slice(0, 5) : ''
   const fin = heureFin(visite.fin_prevue)
@@ -89,7 +92,7 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, children }) {
       )}
       {/* CADV134 / R2-11 — « Visite faite » DANS la carte de sa visite. */}
       {children}
-      <Button type="button" className="min-h-12 w-full" onClick={onOuvrir}>
+      <Button type="button" className="min-h-12 w-full" onClick={onOuvrir} data-aide={repere}>
         Ouvrir la visite
       </Button>
       <div role="group" aria-label="Messages au client" className="space-y-1">
@@ -106,7 +109,7 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, children }) {
   )
 }
 
-export default function VisiteTab({ leadId }) {
+export default function VisiteTab({ leadId, exemple, datePrevue, onConstat }) {
   const navigate = useNavigate()
   const [visites, setVisites] = useState([])
   const [loading, setLoading] = useState(true)
@@ -115,13 +118,18 @@ export default function VisiteTab({ leadId }) {
   const [messageType, setMessageType] = useState(null)
   // T2-02 (b) — visite notée faite ICI : son encadré vit dans le bouton.
   const [constatIci, setConstatIci] = useState(null)
+  const repere = exemple ? 'geste-terminer-visite' : undefined
 
   const load = useCallback(() => {
     if (!leadId) return
     setLoading(true)
     // AVIS13 — la forme courte « résumé » (statut_libelle, photos_count, créneau)
     // de `GET /visites/visites/resume/?lead=` : l'agrégat ne sert ni l'un ni l'autre.
-    visitesApi.getVisitesResume({ lead: leadId })
+    // Les listes du module Visites écartent la fiche d'exemple : ses visites se lisent par la fiche.
+    const lecture = exemple
+      ? crmApi.getLeadVisites(leadId).then((r) => ({ data: r.data?.visites }))
+      : visitesApi.getVisitesResume({ lead: leadId })
+    lecture
       .then((res) => {
         const d = res?.data
         const l = Array.isArray(d) ? d : (Array.isArray(d?.results) ? d.results : [])
@@ -132,18 +140,20 @@ export default function VisiteTab({ leadId }) {
         if (triees[0]) {
           visitesApi.getVisite(triees[0].id)
             .then((res) => setRiche(res.data))
-            .catch(() => setRiche(null))
+            .catch(() => setRiche(false)) // illisible : la ligne garde le repère
         } else setRiche(null)
       })
       .catch(() => toast.error('Impossible de charger les visites techniques.'))
       .finally(() => setLoading(false))
-  }, [leadId])
+  }, [leadId, exemple])
 
+  // `datePrevue` : la date posée sur la fiche crée la visite, on la relit.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial au montage (D-ENF22)
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, datePrevue])
 
   const apresConstat = (agregat) => {
     setConstatIci(agregat.id)
+    if (exemple) onConstat?.() // Z34 — la fiche relit « Visite effectuée »
     setRiche(agregat)
     setVisites((liste) => liste.map((v) => (v.id === agregat.id ? {
       ...v, statut: agregat.statut, statut_libelle: STATUT_VISITE_LABEL[agregat.statut] ?? v.statut_libelle,
@@ -177,7 +187,9 @@ export default function VisiteTab({ leadId }) {
     <div className="space-y-3" data-testid="visite-tab">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-medium">Visite technique</h3>
-        <Button type="button" size="sm" onClick={creerVisite} disabled={creating}>
+        <Button type="button" size="sm" disabled={creating}
+          onClick={exemple ? montrerDateDeVisite : creerVisite}
+          data-aide={visites.length === 0 ? repere : undefined}>
           Planifier une visite
         </Button>
       </div>
@@ -186,6 +198,7 @@ export default function VisiteTab({ leadId }) {
           visite={riche} ligne={visites[0]}
           onOuvrir={() => navigate(`/visites/${riche.id}`)}
           onMessage={setMessageType}
+          repere={repere}
         >
           {/* CADV134 — « Visite faite » en un geste, puis « Devis final » proposé ;
               R2-09 : la carte et la ligne prennent le statut renvoyé (sans
@@ -201,12 +214,18 @@ export default function VisiteTab({ leadId }) {
         />
       )}
       {visites.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aucune visite technique planifiée pour ce lead.</p>
+        exemple ? (
+          <PhraseExemple>
+            Commencez par la date : « Planifier une visite » vous y mène. Choisissez aujourd’hui, puis
+            « Visite faite » paraît ici.
+          </PhraseExemple>
+        ) : <p className="text-sm text-muted-foreground">Aucune visite technique planifiée pour ce lead.</p>
       ) : (
         <ul className="space-y-2">
-          {visites.map((v) => (
+          {visites.map((v, i) => (
             <li key={v.id}>
               <Card
+                data-aide={riche === false && i === 0 ? repere : undefined}
                 className="cursor-pointer p-3 text-sm hover:border-primary/50"
                 onClick={() => navigate(`/visites/${v.id}`)}
               >
