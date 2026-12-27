@@ -1,6 +1,6 @@
 # CRM partie 2 (le suivi commercial) : les tâches, dans l'ordre
 
-Écrit le 27/12/2026. Seul cahier des charges des sessions qui codent. Sources : `STANDARDS-SUIVI.md` (règles S-xx, SS-xx, C-xx), `SYNTHESE.md` section 5 (exigences EX-xx) et section 6 (questions Q1 à Q6), `maquette/CHOIX-PRIS.md` et `maquette/VERDICT.md`, `comprendre/*.md` (défauts), `FRONTIERE.md` (demandes D1 à D18). 65 lots, 200 tâches : file serveur 36 lots et 100 tâches, file écran 29 lots et 90 tâches, plus 10 tâches à part.
+Écrit le 27/12/2026, remis à jour le même jour après le nouveau dessin, la fusion de la PR 1752 et les réponses du fondateur (section I). Seul cahier des charges des sessions qui codent. Sources : `STANDARDS-SUIVI.md` (règles S-xx, SS-xx, C-xx), `SYNTHESE.md` section 5 (exigences EX-xx) et `DECISIONS-FONDATEUR.md` (D-SUIVI-1 à 10), `maquette/maquette-suivi.html`, qui fait foi pour le dessin, `maquette/CHOIX-PRIS.md`, `maquette/VERDICT.md` et `maquette/VERDICT-BEAUTE.md`, `comprendre/*.md` (défauts), `FRONTIERE.md` (demandes D1 à D18). 67 lots, 215 tâches : file serveur 36 lots et 104 tâches, file écran 31 lots et 99 tâches, plus 12 tâches à part.
 
 **Où sont les documents.** Ce dossier vit sur la branche `origin/claude/l5-crm-suivi-notes`, pas sur `main`. Règles S-xx : `git show origin/claude/loving-mclaren-fe7288:docs/audits/l5-crm-fiche/STANDARDS-CODE.md`. Règles SS-xx et C-xx : `STANDARDS-SUIVI.md`, à côté de ce fichier.
 
@@ -9,8 +9,10 @@
 - Deux sessions en parallèle, une par file : **serveur** = `backend/django_core/apps/crm`, **écran** = `frontend`. Une seule PR ouverte à la fois par file. Au plus 5 tâches par agent. Lire `STANDARDS-SUIVI.md` avant le premier lot.
 - **Fichiers interdits, dans les deux files.** Serveur : `models.py`, `models_cadence.py`, les migrations, `views.py`, `leads_views.py`, `serializers.py`, `urls.py`, `services.py`, `selectors.py`, `receivers.py`, `tasks.py`, `fiche_funnel.py`, `signaux.py`, `webhooks.py`, `dispatch*.py`, `horaires.py`, `apps/parametres`. Écran : `features/crm/workspace/`, `features/crm/stages.js`, `crmSlice.js`, `src/api/crmApi.js`, `features/queue`, `features/ia`. Un besoin là-bas est une demande Dn à la session « Fiche et liste leads CRM », jamais un geste de notre part. La tâche le dit sous « Dépend ».
 - Un lot = un sujet = une PR. Jamais un rangement et un changement de comportement dans la même PR (S-07, S-46). Jamais un retrait de code mort avec autre chose (SS-15).
-- « Bloqué par 1752 » = oui : ne pas commencer tant que la PR 1752 n'est ni fusionnée ni fermée (S-08) ; « par SEnn » : bloqué à travers ce lot. Vue ouverte et en brouillon le 27/12/2026. Elle re-capture treize noms de la table figée, donc gelés : `_emit_stage_changed`, `sync_relance_activity`, `_ecrire_registre_contact`, `enregistrer_consentement_lead`, `journaliser_message_visite_ouvert`, `journaliser_whatsapp_ouvert`, `marquer_etape_relance`, `repondre_attente_accord`, `repondre_plus_tard`, `repondre_rappel_convenu`, `reporter_prochaine_touche`, `tracer_levee_opposition_registre`, `_lead_premier_argument`. Ne pas toucher leur corps avant elle. Elle change aussi, chez nous, côté serveur : `cadence_filet`, `cadence_messages`, `cadence_plan`, `cadence_reperes`, `cadence_reponses`, `cadence_selectors`, `cadence_touche`, `cadence_views`, `cadence_visite`, `cockpit_equipe`, `mesure_cadence`, `panneau_appel`, `portee_selectors`, `serializers_cadence`, `tests_cad148_questions_appel`, les exemples `relance_etape_v2.json` et `relance_piece_recue.json`, `scripts/check_garde_contact.py` ; côté écran : `PlanifierVisiteModal`, `RelanceEtapeRow`, `ToucheMessageDialog`, `fusionSuivi.js`, `ControleSuiviPanel`, `RelancesDuJourWidget`, `RelancesSuiviPage` et leurs tests (`git diff --numstat` du 27/12/2026). Un lot non bloqué qui touche un de ces fichiers fait des changements courts et relit sa version avant de pousser.
-- « Reda » = le lot suit un choix que le fondateur n'a pas confirmé. On construit le choix par défaut, écrit dans le lot.
+- **La PR 1752 est fusionnée (27/12/2026, 10:15 UTC) : elle ne bloque plus aucun lot.** Toujours partir de `origin/main` à jour. Elle a changé treize noms de la table figée : `_emit_stage_changed`, `sync_relance_activity`, `_ecrire_registre_contact`, `enregistrer_consentement_lead`, `journaliser_message_visite_ouvert`, `journaliser_whatsapp_ouvert`, `marquer_etape_relance`, `repondre_attente_accord`, `repondre_plus_tard`, `repondre_rappel_convenu`, `reporter_prochaine_touche`, `tracer_levee_opposition_registre`, `_lead_premier_argument`. Les relire sur `origin/main` avant de les déplacer ou de les changer (lots SS06, SS08, SS10, SS12, SS17, SS25). Les numéros de ligne écrits dans ce cahier datent d'avant elle.
+- **Fichiers communs avec la session fiche** : `src/features/crm/module.config.jsx`, `src/components/layout/routes.meta.js`, `src/index.css`, `src/styles/lead/jetons-crm.css`, `src/features/crm/signes/`. Chacun ses lignes, un commit à part, prévenir l'autre avant de pousser.
+- **Le fondateur a répondu à toutes les questions** (`DECISIONS-FONDATEUR.md`, 27/12/2026) : aucun lot n'attend sa réponse. Trois choix restent pris à sa place, voir D1.
+- **Le dessin** : la maquette `maquette/maquette-suivi.html` fait foi, dans le style des Chantiers et du Calepinage (D-SUIVI-10). Les écrans portent les classes `chantiers-v2 crm-l5` : les couleurs, rayons et ombres viennent des variables `--ch-*` et `--crm-*` (SE30), jamais d'une valeur écrite sur place.
 - La file serveur seule touche les gardes de `scripts/`, sauf `check_tests_source_regex.py` et `check_choices_declares.py` (file écran). Une clé de garde suit son symbole dans le même commit (S-28). `liste_page1_non_paginees.txt` et `palier_seul_dette.txt` servent aussi à d'autres sessions : relire `origin/main` avant de les éditer.
 - **Table figée des noms** (`crm/golden/services_split_ast.json`) : chaque session ne change que les lignes de ses noms. Toute tâche qui change le corps ou la description d'un nom de cette table met à jour sa ligne dans le même commit, même si « Fichiers » ne le dit pas : l'empreinte couvre la fonction entière, description comprise. Un nom retiré change aussi le total. Prévenir la session fiche du nouveau total (665 aujourd'hui) ; la seconde à fusionner refait ses lignes sur `main` à jour.
 - **Une règle de mesure neuve** (contrôle, cockpit, mesure) s'écrit d'abord dans le contrat (`contract_samples/controle_suivi.json`), puis dans le serveur ET dans l'oracle (`crm/cockpit_oracle_outils.py`). L'oracle recalcule sans importer la fonction testée (`docs/claude-memory/cockpit-controle-suivi.md`).
@@ -20,7 +22,7 @@
 - **Un fichier de test neuf** n'est accepté par `check_test_placement.py` que si la ligne cochée dans un plan (`docs/plans/*.md`) contient « Nouveau fichier car : » et le chemin entre accents graves. Ce fichier-ci n'est pas un plan : recopier la phrase dans le plan. Le nom ne porte pas de numéro de tâche.
 - `check_forme_code.py` : une fonction neuve fait 60 lignes au plus, une fonction de plus de 100 lignes ne grossit pas, un fichier de 2 000 lignes ne grossit pas. Garder un ancien nom importable après un déplacement demande la ligne « Exception C20 : FACADE <chemin> car : » sur la tâche du plan.
 - Un module de vues neuf finit par `_views.py` : la garde des droits ne lit que ces noms.
-- Les identifiants L5S sont provisoires. En passant dans un plan, chaque tâche prend le numéro du plan propriétaire : colonne « Plan », LEAD = `docs/plans/PLAN_AUDIT_LEAD.md`, TRANSVERSE = `docs/plans/PLAN_AUDIT_TRANSVERSE.md`. Réserver par `python scripts/plan_claims.py claim`.
+- Les identifiants L5S sont provisoires, mais ils ne bougent plus : une tâche neuve prend le numéro suivant (201 et plus), une tâche récrite garde le sien. L'ordre est celui du tableau, pas celui des numéros. En passant dans un plan, chaque tâche prend le numéro du plan propriétaire : colonne « Plan », LEAD = `docs/plans/PLAN_AUDIT_LEAD.md`, TRANSVERSE = `docs/plans/PLAN_AUDIT_TRANSVERSE.md`. Réserver par `python scripts/plan_claims.py claim`.
 - Une PR par lot, corps relu, `gh pr merge --auto --merge`. Jamais de force-push, jamais `--amend`, jamais de squash. Cette campagne ne déploie rien.
 - Chemins courts, valables partout ci-dessous : `crm/` = `backend/django_core/apps/crm/` ; `relances/` = `frontend/src/features/crm/relances/` ; `pages/` = `frontend/src/pages/crm/` ; `src/` = `frontend/src/`. « (neuf) » = le fichier n'existe pas encore sur `main` ; il peut avoir été créé par un lot d'avant. « Attention » = le piège connu, ce qu'il ne faut pas faire.
 
@@ -34,7 +36,7 @@
 
 **Contrôle R** (tout RANGEMENT). Tests existants verts sans changer une attente (S-43). `tests_parcours_suivi.py` et `tests_cad17_parite_promesse_effet.py` verts avant et après chaque commit ; ni `parcours_suivi.json` ni `controle_suivi.json` touchés (SS-01). Réponses figées et `contract_samples/` du suivi identiques à l'octet (SS-04). Dans `golden/`, seules changent les lignes de nos noms déplacés (S-30). Un déplacement par commit, relu avec `git diff --color-moved=zebra`. Schéma d'API entier identique avant et après (S-05), `makemigrations --check --dry-run` sans changement, `lint-imports` vert. `cadence_views.py` et `cadence_plan.py` ne gagnent pas une ligne. Aucun texte modifié (SS-11). Écran : accroches des tests et des e2e inchangées (S-34), `npm run build` vert.
 
-**Contrôle E** (tout ÉCRAN de la file écran). Trois files d'essai : vide, 20 lignes, 393 lignes. Tailles 1440 × 900 (menu de l'ERP ouvert) et 390 × 844, en clair et en sombre. Chaque capture est posée à côté de la maquette (`docs/audits/l5-crm-suivi/maquette/maquette-suivi.html`). Un relecteur neuf rend son verdict : FIDÈLE, PROCHE ou ÉLOIGNÉ. ÉLOIGNÉ ne se fusionne pas. Aucun geste d'aujourd'hui ne disparaît sans être nommé dans la PR. Les défauts connus de la maquette (`VERDICT.md`) ne se recopient pas.
+**Contrôle E** (tout ÉCRAN de la file écran). Trois files d'essai : vide, 20 lignes, 393 lignes. Tailles 1440 × 900 et 390 × 844, en clair et en sombre ; une fois à 1279 × 800, pour la disposition étroite sur ordinateur. Chaque capture est posée à côté de DEUX images : la même vue de la maquette (`docs/audits/l5-crm-suivi/maquette/maquette-suivi.html`), et un écran des Chantiers déjà livré (« Aujourd'hui » ou « Matériel », même taille, même thème). Un relecteur neuf rend son verdict : FIDÈLE, PROCHE ou ÉLOIGNÉ, avec ce qui diffère. ÉLOIGNÉ ne se fusionne pas. Il colle aussi quatre mesures prises dans la page : ligne de 64 px au plus (140 au téléphone) ; première ligne sous 320 px (420 au téléphone) ; contraste de 4,5 pour 1 au moins ; cibles de 44 px au téléphone. Et un compte : un seul bouton doré. Aucun geste d'aujourd'hui ne disparaît sans être nommé dans la PR. Les défauts connus de la maquette (`VERDICT.md`, `VERDICT-BEAUTE.md` section 2) ne se recopient pas ; un texte trop long, un nom arabe et zéro donnée se jugent aussi.
 
 **Toujours vrai.** Étapes de la fiche lues dans `STAGES.py` côté serveur, `stages.js` côté écran. Lecture entre applications par `selectors.py`, écriture par `services.py`. Tout filtré par société et par portée. Aucun prénom en dur. L'erreur désigne le champ fautif. Une liste ne se vide jamais sur un rafraîchissement en échec. Aucune touche seule ne ferme, n'archive ni n'arrête. AUCUN envoi réel de message pendant les essais. Dépôt public : aucun nom de client, aucun numéro, aucun secret. Jamais un prix d'achat ni une marge à l'écran du suivi. Cette campagne ne déploie rien.
 
@@ -42,83 +44,83 @@
 
 L'ordre de chaque file est celui du tableau. Un lot bloqué se saute ; il se reprend dès qu'il est libre. Les lots qui attendent une demande Dn sont à la fin de leur file.
 
-| Lot | File | Sujet | Type | Dépend de | Bloqué par 1752 | Plan | Tâches | Reda |
-|---|---|---|---|---|---|---|---|---|
-| SS01 | serveur | Figer le tri, les réponses et les effets d'un geste | GEL | aucun | non | LEAD | 5 | non |
-| SS02 | serveur | Figer les tâches planifiées du CRM | GEL | aucun | non | TRANSVERSE | 3 | non |
-| SS03 | serveur | Figer l'annulation, l'arrêt, le report et les poses | GEL | aucun | non | LEAD | 4 | non |
-| SS04 | serveur | Sortir les modèles de message de `cadence_views.py` | RANGEMENT | SS01 | non | LEAD | 1 | non |
-| SS05 | serveur | Sortir les actions de suivi d'une fiche de `cadence_views.py` | RANGEMENT | SS04 | non | LEAD | 3 | non |
-| SS06 | serveur | Descendre les règles de « Fait » dans un service | RANGEMENT | SS01, SS03, PR 1752 fusionnée | oui | LEAD | 3 | non |
-| SS07 | serveur | Un sérialiseur qui ne fait plus de requête | RANGEMENT | SS01 | non | LEAD | 2 | non |
-| SS08 | serveur | Découper `cadence_plan.py` | RANGEMENT | SS03, SS05 | non | LEAD | 3 | non |
-| SS09 | serveur | Une seule écriture de l'ordre « prochaine étape » | NETTOYAGE | SS01, SS08 | non | TRANSVERSE | 2 | non |
-| SS10 | serveur | Un seul service pour reporter depuis la fiche | NETTOYAGE | SS03 | non | TRANSVERSE | 2 | non |
-| SS11 | serveur | Retrait de code mort prouvé | NETTOYAGE | SS01 | non | LEAD | 2 | non |
-| SS12 | serveur | Retrait de code mort à l'intérieur du code vivant | NETTOYAGE | SS11 | non | LEAD | 3 | non |
-| SS36 | serveur | Retirer les constantes lues par des tests seulement | NETTOYAGE | SS12 | non | LEAD | 1 | non |
-| SS13 | serveur | Réunir les doublons serveur | NETTOYAGE | SS03, SS12 | non | LEAD | 2 | non |
-| SS35 | serveur | Le rôle « Commercial » n'est plus cherché par son nom | DÉFAUT | SS13 | non | LEAD | 1 | non |
-| SS14 | serveur | Ne plus rien poser sur une fiche « ne plus contacter » | DÉFAUT | SS03, SS08 | non | TRANSVERSE | 3 | non |
-| SS15 | serveur | Un seul nombre de retards | DÉFAUT | SS01, SS09 | non | LEAD | 2 | non |
-| SS16 | serveur | Chaque route du suivi dit qui la lit | DÉFAUT | SS01 | non | LEAD | 2 | non |
-| SS17 | serveur | « Reporter » ne pose plus une étape la nuit | DÉFAUT | SS03, SS10, PR 1752 fusionnée | oui | LEAD | 3 | non |
-| SS18 | serveur | Une seule définition de « joint » | DÉFAUT | SS13 | non | LEAD | 2 | Q3 |
-| SS19 | serveur | Aucune fiche ouverte sans suite ni décision | DÉFAUT | SS03, SS05 | non | LEAD | 5 | non |
-| SS20 | serveur | Toute mise au Froid écrit sa raison | DÉFAUT | SS19 | non | LEAD | 3 | non |
-| SS21 | serveur | L'écran sait d'avance si « Annuler » marchera | ÉCRAN | SS03, SS07 | non | LEAD | 3 | non |
-| SS22 | serveur | L'ordre et les groupes de la file | ÉCRAN | SS09, SS15, SS20 | non | LEAD | 5 | non |
-| SS26 | serveur | « Sans suite » et le compte du jour | ÉCRAN | SS19, SS20 | non | LEAD | 4 | non |
-| SS23 | serveur | La phrase et les faits de chaque ligne | ÉCRAN | SS22 | non | LEAD | 4 | non |
-| SS24 | serveur | Une file servie par pages | ÉCRAN | SS22 | non | LEAD | 3 | non |
-| SS25 | serveur | « Il a répondu », sur toute ligne | DÉFAUT | SS06, SS19 | oui | LEAD | 2 | non |
-| SS27 | serveur | Des repères dans le contrôle | ÉCRAN | SS26 | non | LEAD | 3 | non |
-| SS28 | serveur | Une absence, et ce qui tombe pendant | ÉCRAN | SS17, SS22 | oui | LEAD | 2 | non |
-| SS29 | serveur | Voir la liste froide avant d'y prendre des fiches | ÉCRAN | aucun | non | LEAD | 2 | non |
-| SS30 | serveur | Les heures des étapes calculées | DÉFAUT | SS08, SS17 | oui | LEAD | 2 | Q1 |
-| SS31 | serveur | Message de passage d'étape : la partie serveur | ÉCRAN | SS06, SS21 | oui | LEAD | 1 | non |
-| SS32 | serveur | Annuler partout, et l'étape choisie à la main tient | DÉFAUT | SS20, SS21 | oui | LEAD | 2 | non |
-| SS33 | serveur | Remarques, décisions, numéros à corriger, compteur du script | ÉCRAN | SS06, SS22, SS23 | oui | LEAD | 5 | non |
-| SS34 | serveur | Confier des fiches choisies, et les derniers raccords | ÉCRAN | SS05, SS16, SS20 | non | LEAD | 5 | Q2 |
-| SE01 | écran | Figer la ligne du suivi dans ses quatre écrans | GEL | aucun | non | LEAD | 4 | non |
-| SE02 | écran | Figer les écrans autour de la file et leurs accroches | GEL | SE01 | non | LEAD | 4 | non |
-| SE03 | écran | Retirer les prénoms et les mots internes du dépôt public | NETTOYAGE | aucun | non | LEAD | 2 | non |
-| SE04 | écran | Une seule écriture des dates et des libellés | NETTOYAGE | SE02 | non | LEAD | 3 | non |
-| SE05 | écran | Découper `RelanceEtapeRow.jsx` et la page du suivi | RANGEMENT | SE01, SE04, PR 1752 fusionnée | oui | LEAD | 4 | non |
-| SE06 | écran | Découper le panneau d'appel et le contrôle | RANGEMENT | SE02 | non | LEAD | 2 | non |
-| SE07 | écran | Mettre la logique de la file dans un hook | RANGEMENT | SE02 | non | LEAD | 1 | non |
-| SE08 | écran | Retirer le code mort de l'écran | NETTOYAGE | SE05 | par SE05 | LEAD | 3 | non |
-| SE09 | écran | Un geste ne relit plus toute la file | DÉFAUT | SE07 | non | LEAD | 2 | non |
-| SE10 | écran | Une panne se dit et se relance | DÉFAUT | SE02 | non | LEAD | 3 | non |
-| SE11 | écran | Rien ne se perd, rien ne ment sur la date | DÉFAUT | SE05 | oui | LEAD | 5 | non |
-| SE12 | écran | La coque : la file en tête | ÉCRAN | SE07, SE09, SE10, SS01, SS22, SS26 | non | LEAD | 4 | non |
-| SE13 | écran | La ligne neuve | ÉCRAN | SE12, SS23 | non | LEAD | 4 | non |
-| SE14 | écran | Noter en un geste | ÉCRAN | SE05, SE13, SS21 | oui | LEAD | 4 | Q4 |
-| SE15 | écran | Annuler, et ne rien perdre en route | ÉCRAN | SE14 | oui | LEAD | 4 | non |
-| SE16 | écran | Reporter en deux gestes | ÉCRAN | SE05, SE13, SE14, SS17 | oui | LEAD | 3 | non |
-| SE17 | écran | L'appel, sous la ligne | ÉCRAN | SE06, SE13 | non | LEAD | 5 | Q6 |
-| SE18 | écran | La fiche à côté | ÉCRAN | SE12 | non | LEAD | 2 | non |
-| SE19 | écran | Le contrôle, en une ligne puis par-dessus | ÉCRAN | SE06, SE12, SE13, SS26, SS27 | non | LEAD | 5 | non |
-| SE20 | écran | Sans suite, Froid, liste froide | ÉCRAN | SE19, SS29 | non | LEAD | 3 | non |
-| SE21 | écran | Une seule vue d'équipe | ÉCRAN | SE19, SS27 | non | LEAD | 5 | Q2 et Q5 |
-| SE22 | écran | Les états de la file | ÉCRAN | SE15, SS26 | par SE15 | LEAD | 3 | non |
-| SE23 | écran | Au téléphone | ÉCRAN | SE15, SE16, SE17 | par SE15, SE16 | LEAD | 3 | non |
-| SE24 | écran | Au clavier et au lecteur d'écran | ÉCRAN | SE15 | par SE15 | LEAD | 2 | non |
-| SE25 | écran | Les couleurs | ÉCRAN | SE22, SE23 | par SE22, SE23 | LEAD | 2 | non |
-| SE26 | écran | Les mots et les titres | ÉCRAN | SE03, SE21, SE22 | par SE22 | LEAD | 2 | non |
-| SE27 | écran | Retirer l'ancienne file | NETTOYAGE | SE23, SE24, SE25, SE26 | par SE23, SE24, SE25, SE26 | LEAD | 2 | deux ou quatre gestes |
-| SE28 | écran | Passage d'étape annoncé | ÉCRAN | SE15, SS31 | par SE15, SS31 | LEAD | 1 | non |
-| SE29 | écran | Remarques, décisions, numéros à corriger, questions réglables | ÉCRAN | SE14, SE17, SE19, SS33 | par SE14, SS33 | LEAD | 3 | non |
+| Lot | File | Sujet | Type | Dépend de | Plan | Tâches |
+|---|---|---|---|---|---|---|
+| SS01 | serveur | Figer le tri, les réponses et les effets d'un geste | GEL | aucun | LEAD | 5 |
+| SS02 | serveur | Figer les tâches planifiées du CRM | GEL | aucun | TRANSVERSE | 3 |
+| SS03 | serveur | Figer l'annulation, l'arrêt, le report et les poses | GEL | aucun | LEAD | 4 |
+| SS04 | serveur | Sortir les modèles de message de `cadence_views.py` | RANGEMENT | SS01 | LEAD | 1 |
+| SS05 | serveur | Sortir les actions de suivi d'une fiche de `cadence_views.py` | RANGEMENT | SS04 | LEAD | 3 |
+| SS06 | serveur | Descendre les règles de « Fait » dans un service | RANGEMENT | SS01, SS03 | LEAD | 3 |
+| SS07 | serveur | Un sérialiseur qui ne fait plus de requête | RANGEMENT | SS01 | LEAD | 2 |
+| SS08 | serveur | Découper `cadence_plan.py` | RANGEMENT | SS03, SS05 | LEAD | 3 |
+| SS09 | serveur | Une seule écriture de l'ordre « prochaine étape » | NETTOYAGE | SS01, SS08 | TRANSVERSE | 3 |
+| SS10 | serveur | Un seul service pour reporter depuis la fiche | NETTOYAGE | SS03 | TRANSVERSE | 2 |
+| SS11 | serveur | Retrait de code mort prouvé | NETTOYAGE | SS01 | LEAD | 2 |
+| SS12 | serveur | Retrait de code mort à l'intérieur du code vivant | NETTOYAGE | SS11 | LEAD | 3 |
+| SS36 | serveur | Retirer les constantes lues par des tests seulement | NETTOYAGE | SS12 | LEAD | 1 |
+| SS13 | serveur | Réunir les doublons serveur | NETTOYAGE | SS03, SS12 | LEAD | 2 |
+| SS35 | serveur | Le rôle « Commercial » n'est plus cherché par son nom | DÉFAUT | SS13 | LEAD | 1 |
+| SS14 | serveur | Ne plus rien poser sur une fiche « ne plus contacter » | DÉFAUT | SS03, SS08 | TRANSVERSE | 3 |
+| SS15 | serveur | Un seul nombre de retards | DÉFAUT | SS01, SS09 | LEAD | 2 |
+| SS16 | serveur | Chaque route du suivi dit qui la lit | DÉFAUT | SS01 | LEAD | 2 |
+| SS17 | serveur | « Reporter » ne pose plus une étape la nuit | DÉFAUT | SS03, SS10 | LEAD | 3 |
+| SS18 | serveur | Une seule définition de « joint » | DÉFAUT | SS13 | LEAD | 2 |
+| SS19 | serveur | Aucune fiche ouverte sans suite ni décision | DÉFAUT | SS03, SS05 | LEAD | 5 |
+| SS20 | serveur | Toute mise au Froid écrit sa raison | DÉFAUT | SS19 | LEAD | 3 |
+| SS21 | serveur | L'écran sait d'avance si « Annuler » marchera | ÉCRAN | SS03, SS07 | LEAD | 3 |
+| SS22 | serveur | L'ordre et les groupes de la file | ÉCRAN | SS09, SS15, SS20 | LEAD | 5 |
+| SS26 | serveur | « Sans suite » et le compte du jour | ÉCRAN | SS19, SS20 | LEAD | 4 |
+| SS23 | serveur | La phrase et les faits de chaque ligne | ÉCRAN | SS22 | LEAD | 5 |
+| SS24 | serveur | Une file servie par pages | ÉCRAN | SS22 | LEAD | 4 |
+| SS25 | serveur | « Il a répondu », sur toute ligne | DÉFAUT | SS06, SS19 | LEAD | 2 |
+| SS27 | serveur | Des repères dans le contrôle | ÉCRAN | SS26 | LEAD | 3 |
+| SS28 | serveur | Une absence, et ce qui tombe pendant | ÉCRAN | SS17, SS22 | LEAD | 2 |
+| SS29 | serveur | Voir la liste froide avant d'y prendre des fiches | ÉCRAN | aucun | LEAD | 2 |
+| SS30 | serveur | Les heures des étapes calculées | DÉFAUT | SS08, SS17 | LEAD | 3 |
+| SS31 | serveur | Message de passage d'étape : la partie serveur | ÉCRAN | SS06, SS21 | LEAD | 1 |
+| SS32 | serveur | Annuler partout, et l'étape choisie à la main tient | DÉFAUT | SS20, SS21 | LEAD | 2 |
+| SS33 | serveur | Remarques, décisions, numéros à corriger, compteur du script | ÉCRAN | SS06, SS22, SS23 | LEAD | 5 |
+| SS34 | serveur | Confier des fiches choisies, et les derniers raccords | ÉCRAN | SS05, SS16, SS20 | LEAD | 5 |
+| SE01 | écran | Figer la ligne du suivi dans ses quatre écrans | GEL | aucun | LEAD | 4 |
+| SE02 | écran | Figer les écrans autour de la file et leurs accroches | GEL | SE01 | LEAD | 4 |
+| SE30 | écran | Jetons et coque du suivi | ÉCRAN | SE02 | LEAD | 3 |
+| SE31 | écran | Le bloc « Prochaine action » | ÉCRAN | SE30 | LEAD | 3 |
+| SE03 | écran | Retirer les prénoms et les mots internes du dépôt public | NETTOYAGE | aucun | LEAD | 2 |
+| SE04 | écran | Une seule écriture des dates et des libellés | NETTOYAGE | SE02 | LEAD | 3 |
+| SE05 | écran | Découper `RelanceEtapeRow.jsx` et la page du suivi | RANGEMENT | SE01, SE04 | LEAD | 4 |
+| SE06 | écran | Découper le panneau d'appel et le contrôle | RANGEMENT | SE02 | LEAD | 2 |
+| SE07 | écran | Mettre la logique de la file dans un hook | RANGEMENT | SE02 | LEAD | 1 |
+| SE08 | écran | Retirer le code mort de l'écran | NETTOYAGE | SE05 | LEAD | 3 |
+| SE09 | écran | Un geste ne relit plus toute la file | DÉFAUT | SE07 | LEAD | 2 |
+| SE10 | écran | Une panne se dit et se relance | DÉFAUT | SE02 | LEAD | 3 |
+| SE11 | écran | Rien ne se perd, rien ne ment sur la date | DÉFAUT | SE05 | LEAD | 5 |
+| SE12 | écran | La coque et la file en une seule pièce | ÉCRAN | SE07, SE09, SE10, SE30, SE31, SS01, SS22, SS26 | LEAD | 5 |
+| SE13 | écran | La ligne neuve | ÉCRAN | SE12, SS23 | LEAD | 5 |
+| SE14 | écran | Noter en un geste | ÉCRAN | SE05, SE13, SS21 | LEAD | 4 |
+| SE15 | écran | Annuler, et ne rien perdre en route | ÉCRAN | SE14 | LEAD | 4 |
+| SE16 | écran | Reporter en deux gestes | ÉCRAN | SE05, SE13, SE14, SS17 | LEAD | 3 |
+| SE17 | écran | L'appel, sous la ligne | ÉCRAN | SE06, SE13, SE31 | LEAD | 5 |
+| SE18 | écran | La fiche à côté | ÉCRAN | SE12 | LEAD | 2 |
+| SE19 | écran | Le contrôle : une pièce à droite, puis par-dessus | ÉCRAN | SE06, SE12, SE13, SS26, SS27 | LEAD | 5 |
+| SE20 | écran | Sans suite, Froid, liste froide | ÉCRAN | SE19, SS29 | LEAD | 3 |
+| SE21 | écran | Une seule vue d'équipe | ÉCRAN | SE19, SS27 | LEAD | 5 |
+| SE22 | écran | Les états de la file | ÉCRAN | SE15, SS26 | LEAD | 3 |
+| SE23 | écran | Au téléphone | ÉCRAN | SE15, SE16, SE17 | LEAD | 3 |
+| SE24 | écran | Au clavier et au lecteur d'écran | ÉCRAN | SE15 | LEAD | 2 |
+| SE25 | écran | Les couleurs et le thème sombre | ÉCRAN | SE19, SE21, SE22, SE23 | LEAD | 3 |
+| SE26 | écran | Les mots et les titres | ÉCRAN | SE03, SE21, SE22 | LEAD | 2 |
+| SE27 | écran | Retirer l'ancienne file | NETTOYAGE | SE23, SE24, SE25, SE26 | LEAD | 2 |
+| SE28 | écran | Passage d'étape annoncé | ÉCRAN | SE15, SS31 | LEAD | 1 |
+| SE29 | écran | Remarques, décisions, numéros à corriger, questions réglables | ÉCRAN | SE14, SE17, SE19, SS33 | LEAD | 3 |
 
-**À lancer tout de suite.** Serveur : SS01, puis SS02, SS03, SS04, SS05. Écran : SE01, puis SE02, SE03, SE04, SE06.
+**À lancer tout de suite.** Serveur : SS01, puis SS02, SS03, SS04, SS05. Écran : SE01, SE02, puis SE30 et SE31 (la session fiche attend SE31), SE03, SE04, SE05, SE06.
 
-**Ensuite, sans attendre la PR 1752.** Serveur : SS07 à SS16 avec SS36 et SS35, SS18 à SS24, SS26, SS27, SS29. SS26 passe juste après SS22, car SE12 attend les deux. Écran : SE07, SE09, SE10, puis SE12, SE13, SE17 à SE21. Dans SS19, SS24 et SE17, une ou deux tâches attendent un lot bloqué : elles font une PR à part.
+**Ensuite, dans l'ordre du tableau.** Serveur : SS06 à SS30, avec SS36 après SS12, SS35 après SS13 et SS26 après SS22, car SE12 attend SS22 et SS26. SS09 passe tôt : quatre lots de la session fiche l'attendent. Écran : SE07 à SE11, puis SE12, le premier lot visible, et la suite jusqu'à SE27.
 
-**Après la PR 1752.** Serveur : SS06, SS17, SS25, SS28, SS30. Écran : SE05, SE08, SE11, SE14, SE15, SE16, SE22 à SE27.
+**À la fin, sur demande acceptée.** SS31 (D8), SS32 (D9, D16), SS33 (D10, D11, D17), SS34 (S09 et S22 de la session fiche, D12, D13, D15, D18), SE28, SE29. SS28 attend aussi une ligne de `crm/urls.py` (acceptée, L5F-266). La troisième tâche de SS30 attend D17.
 
-**À la fin, sur demande acceptée.** SS31 (D8), SS32 (D9, D16), SS33 (D10, D11, D17), SS34 (S09 et S22 de la session fiche, D12, D13, D15, D18), SE28, SE29. SS28 attend aussi une ligne de `crm/urls.py` (demande neuve), en plus de la PR 1752.
-
-**La session fiche attend de nous** : SS05 (module des routes, pour ses tâches L5F-031 et L5F-032), SS09 (`annoter_prochaine_touche`, pour L5F-046), SS10 (`reporter_depuis_la_fiche`, pour L5F-047), SS11 (noms morts, pour L5F-072). Ne refaire aucune de ces quatre tâches chez nous. Son lot S05 change le délai du premier contact lu par notre contrôle : les nombres bougeront sans faute de notre part. Ses lots E27, E39, E41 et E46 lisent `relances/` : la prévenir avant de changer une propriété de `RelanceEtapeRow`, de `PanneauScriptAppel` ou du bandeau.
+**La session fiche attend de nous** : SS05 (module des routes, pour ses tâches L5F-031 et L5F-032), SS09 (`annoter_prochaine_touche` pour L5F-046, `ordre_prochaine_touche` pour L5F-264, `retard_max_par_lead` pour L5F-248), SS10 (`reporter_depuis_la_fiche`, pour L5F-047), SS11 (noms morts, pour L5F-072), SS18 (« joint », pour L5F-267), SS22 (`est_un_rappel_promis`, pour L5F-265), SS24 (`ordre_de_la_file`, pour L5F-269), SS28 et SS33 (vues des absences et des remarques, pour L5F-266), SE31 (« Prochaine action », pour son lot E53). La prévenir à l'ouverture de chacune de ces PR. Ne refaire chez nous aucune de ces tâches L5F. Son lot S05 change le délai du premier contact lu par notre contrôle : les nombres bougeront sans faute de notre part. Ses lots E27, E39, E41 et E46 lisent `relances/` : la prévenir avant de changer une propriété de `RelanceEtapeRow`, de `PanneauScriptAppel` ou du bandeau.
 
 
 ## B1. File serveur
@@ -136,7 +138,7 @@ Aucune ligne de produit ne change. Ces tests doivent être verts sur le code act
   Fichiers : `crm/tests_suivi_e14_table_reponses.py`.
   À faire : Pour chaque branche de `RelanceEtapeViewSet._marquer` et `._repondre` (`crm/cadence_views.py`) : statut HTTP, clé du champ refusé, étapes fermées, étapes nées, activités écrites, dans l'ordre. Couvrir le refus « déjà traitée », le motif de refus, l'issue obligatoire d'un appel (409), le rappel passé, le frein principal, et les branches de rappel (planifier, créneau, dernier réveil, dernière étape, filet).
   Fini quand : une ligne de table par branche ; retirer l'appel `definir_frein_principal` ou inverser deux contrôles rend le test rouge. Preuve : test serveur, `apps.crm.tests_suivi_e14_table_reponses`.
-  Dépend : PR 1752 modifie ces deux fonctions : relire sa version avant d'écrire, et ne figer aucun texte qu'elle change.
+  Attention : la PR 1752, fusionnée, a changé ces deux fonctions : écrire l'essai sur `origin/main`, jamais sur une branche plus ancienne.
 - [ ] **L5S-003** Figer ce que chaque route du suivi rend, par rôle et par société. (SS01 · GEL · SS-04 · EX-78 · EX-81)
   Fichiers : `crm/tests_cockpit_gardes.py`.
   À faire : Pour chaque route de `crm/relance-etapes/` et pour `leads/relances/`, `leads/kpi-cadences/`, `leads/mesure-cadence/`, `leads/<id>/panneau-appel/`, `leads/liste-froide/`, `leads/deleguer/`, `cockpit-equipe/` : le code rendu à un Directeur, un Commercial, un Technicien et une personne d'une autre société, avec le nombre de lignes reçues.
@@ -222,7 +224,7 @@ Dépend de : SS04. Donne à la session fiche le nom qu'elle attend : son lot S09
 
 ### SS06. Descendre les règles de « Fait » dans un service (RANGEMENT)
 
-Dépend de : SS01, SS03, PR 1752 fusionnée. La PR 1752 modifie `_marquer` et `_repondre`, et re-capture `marquer_etape_relance` et cinq réponses. Partir de `main` après elle. Deux commits au moins : d'abord le déplacement, corps identiques ; ensuite l'extraction en fonctions (S-16).
+Dépend de : SS01, SS03. Libre depuis la fusion de la PR 1752, qui a changé `_marquer`, `_repondre`, `marquer_etape_relance` et des réponses (`repondre_attente_accord`, `repondre_plus_tard`, `repondre_rappel_convenu`). Repartir de `origin/main` et relire ces noms avant de déplacer une ligne. Deux commits au moins : d'abord le déplacement, corps identiques ; ensuite l'extraction en fonctions (S-16).
 
 - [ ] **L5S-017** Extraire les contrôles de `_marquer`, sans changer leur ordre. (SS06 · RANGEMENT · SS-06 · S-16 · S-22)
   Fichiers : `crm/geste_touche.py` (neuf), `crm/cadence_views.py`.
@@ -240,7 +242,7 @@ Dépend de : SS01, SS03, PR 1752 fusionnée. La PR 1752 modifie `_marquer` et `_
 
 ### SS07. Un sérialiseur qui ne fait plus de requête (RANGEMENT)
 
-Dépend de : SS01. Seule addition de la PR 1752 dans ce fichier : un champ. Conflit léger possible. Deux commits au moins : d'abord le déplacement, corps identiques ; ensuite le passage à la lecture par lot (S-16).
+Dépend de : SS01. La PR 1752 a ajouté un champ à ce fichier : repartir de `origin/main`. Deux commits au moins : d'abord le déplacement, corps identiques ; ensuite le passage à la lecture par lot (S-16).
 
 - [ ] **L5S-020** Sortir les lectures par lot de `RelanceEtapeSerializer`. (SS07 · RANGEMENT · SS-07 · S-16)
   Fichiers : `crm/lecture_touches.py` (neuf), `crm/serializers_cadence.py`.
@@ -253,7 +255,7 @@ Dépend de : SS01. Seule addition de la PR 1752 dans ce fichier : un champ. Conf
 
 ### SS08. Découper `cadence_plan.py` (RANGEMENT)
 
-Dépend de : SS03, SS05. Le fichier fait 1 997 lignes : il ne peut plus recevoir une ligne. Les noms re-capturés par la PR 1752 (`sync_relance_activity`, `reporter_prochaine_touche`) restent où ils sont. Seules les lignes « cible » de NOS noms changent dans `golden/services_split_ast.json`.
+Dépend de : SS03, SS05. Le fichier fait 1 997 lignes : il ne peut plus recevoir une ligne. Repartir de `origin/main` : la PR 1752 a changé `sync_relance_activity` et `reporter_prochaine_touche` ; relire ces deux noms, et les laisser où ils sont. Seules les lignes « cible » de NOS noms changent dans `golden/services_split_ast.json`.
 
 - [ ] **L5S-022** Déplacer le calcul des échéances. (SS08 · RANGEMENT · S-16 · S-18 · S-30 · SS-01)
   Fichiers : `crm/cadence_echeances.py` (neuf), `crm/cadence_plan.py`, `crm/golden/services_split_ast.json`.
@@ -277,16 +279,21 @@ Dépend de : SS01, SS08. Lot à part, exigé par SS-03. Débloque le lot S14 de 
   Fichiers : `crm/cadence_reperes.py`, `crm/cadence_plan.py`, `crm/panneau_appel.py`, `crm/cadence_selectors.py`, `crm/cadence_signaux.py`, `crm/cadence_visite.py`, `crm/cadence_placement.py`, `crm/golden/services_split_ast.json`.
   À faire : Ajouter dans `cadence_reperes.py` la fonction `ordre_prochaine_touche()` (heure, vides en dernier, puis date, puis ordre). Remplacer les sept `order_by` écrits à la main. Ne pas toucher aux exclusions propres à chaque copie.
   Fini quand : le test de SS01 est vert sans modification ; `git grep -n "asc(nulls_last=True)" -- backend/django_core/apps/crm` est collé dans la PR et chaque ligne restante est nommée avec sa raison : `cadence_reperes.py` (la source), `views.py`, `views_assistant.py`, `parcours_suivi_outils.py` (l'essai garde sa propre écriture), et les trois tris de `cadence_selectors.py` qui ne sont pas « prochaine étape » (lignes 469, 840 et 1586 le 27/12/2026). Preuve : test serveur, `apps.crm.tests_cockpit_file`.
-  Attention : `views_assistant.py` n'est pas dans nos fichiers : ne pas le modifier ; demande NEUVE pour qu'il lise `ordre_prochaine_touche()`. Le total des noms ne change pas.
+  Attention : `views_assistant.py` n'est pas dans nos fichiers : ne pas le modifier ; demande acceptée (L5F-264) : prévenir la session fiche à l'ouverture de la PR. Le total des noms ne change pas.
 - [ ] **L5S-026** Donner à la liste des leads son sélecteur. (SS09 · NETTOYAGE · demande D1 · S-09)
   Fichiers : `crm/cadence_selectors.py`, `crm/tests_cockpit_file.py`, `docs/audits/l5-crm-suivi/FRONTIERE.md`.
   À faire : Écrire `annoter_prochaine_touche(qs)` : mêmes annotations que `LeadViewSet._annoter_prochaine_touche` (`prochaine_touche_at`, `prochaine_touche_canal`, `plus_ancienne_touche_ouverte`). Envoyer ce nom à la session fiche.
   Fini quand : un test compare les deux annotations sur le même jeu de fiches : valeurs identiques, une seule requête. Preuve : test serveur, `apps.crm.tests_cockpit_file`.
-  Attention : ne pas modifier `views.py` : la session fiche fait le remplacement après la PR 1752.
+  Attention : ne pas modifier `views.py` : la session fiche fait le remplacement (L5F-046).
+- [ ] **L5S-201** Donner le plus grand retard de chaque fiche. (SS09 · NETTOYAGE · EX-23 · demande de la session fiche)
+  Fichiers : `crm/cadence_selectors.py`, `crm/tests_alea_retard_unique.py`, `docs/audits/l5-crm-suivi/FRONTIERE.md`.
+  À faire : Écrire `retard_max_par_lead(lead_ids, company, today) -> dict[int, int]` : une seule requête groupée sur les étapes ouvertes et échues de ces fiches, filtrée par société, avec le responsable de la fiche ; puis `jours_de_retard_par_etape` de `crm/controle_suivi.py`, qui retire déjà les jours non ouvrés et les congés du responsable. Garder le plus grand nombre par fiche. Une fiche sans retard, ou à 0 jour ouvré, est ABSENTE du dictionnaire. Aucune seconde définition du retard. Envoyer le nom à la session fiche.
+  Fini quand : dates fixées : étape du vendredi lue le lundi : 1 ; étape du samedi lue le dimanche : absente ; férié et congé du responsable non comptés ; deux étapes : la plus en retard ; fiche d'une autre société passée dans la liste : absente ; même nombre de requêtes pour 1 et 200 fiches, écrit dans le test ; 0 fiche : 0 requête. Preuve : test serveur, `apps.crm.tests_alea_retard_unique`.
+  Attention : le lot S25 de la session fiche (L5F-248) l'attend, et lit `.get(id, 0)`. Les jours ouvrés et les congés se lisent en deux ou trois requêtes de plus, jamais une par fiche.
 
 ### SS10. Un seul service pour reporter depuis la fiche (NETTOYAGE)
 
-Dépend de : SS03. Débloque L5F-047 (lot S14 de la session fiche). Type NETTOYAGE, car une fonction neuve naît (S-46) ; aucun comportement ne change. `reporter_prochaine_touche` n'est pas modifiée : la PR 1752 la re-capture.
+Dépend de : SS03. Débloque L5F-047 (lot S14 de la session fiche). Type NETTOYAGE, car une fonction neuve naît (S-46) ; aucun comportement ne change. `reporter_prochaine_touche` n'est pas modifiée ici ; la relire sur `origin/main`, la PR 1752 l'a changée.
 
 - [ ] **L5S-027** Écrire `reporter_depuis_la_fiche`. (SS10 · NETTOYAGE · demande D2 · S-22)
   Fichiers : `crm/report_touche.py` (neuf), `crm/tests_mry10_journal_rappel.py`.
@@ -327,7 +334,7 @@ Dépend de : SS11.
   Fichiers : `crm/cadence_reveil_saison.py`, `crm/cadence_visite.py`, `crm/cadence_reponses.py`, `crm/cadence_views.py`, `crm/cadence_messages.py`, `crm/cadence_placement.py`, `crm/cadence_plan.py`, `crm/cadence_reperes.py`, `crm/cadence_selectors.py`, `crm/cadence_signaux.py`, `crm/serializers_cadence.py`, `crm/delegation.py`, `crm/golden/services_split_ast.json`.
   À faire : « Le crochet planifié n'existe pas encore » : il existe. L'import de `.services` cité : il n'existe plus. Remplacer tout prénom d'employée dans les commentaires de nos fichiers par « la commerciale », et celui du fondateur par « le fondateur ».
   Fini quand : aucune ligne exécutable changée (`git diff` relu) ; la recherche des prénoms ne rend plus rien dans les fichiers cités, hors tests et `parcours_suivi_outils.py`, `cockpit_oracle_outils.py`, `suite_touche.py`, qui citent un ordre daté du fondateur. Preuve : relecture du diff, et `apps.crm.tests_services_split_golden`.
-  Attention : une description fait partie de l'empreinte de la table figée : seules les lignes de ces noms changent. Ne pas toucher la description des treize noms gelés par la PR 1752.
+  Attention : une description fait partie de l'empreinte de la table figée : seules les lignes de ces noms changent. Relire sur `origin/main` les treize noms changés par la PR 1752 (en tête de ce fichier) avant d'en toucher la description.
 
 ### SS36. Retirer les constantes lues par des tests seulement (NETTOYAGE)
 
@@ -410,7 +417,7 @@ Dépend de : SS01. Défaut prouvé : `controle/` est servi au Technicien (`IsAny
 
 ### SS17. « Reporter » ne pose plus une étape la nuit (DÉFAUT)
 
-Dépend de : SS03, SS10, PR 1752 fusionnée. Défaut prouvé : le même écart est ajouté à toutes les étapes suivantes, sans les recaler. La PR 1752 re-capture `reporter_prochaine_touche`.
+Dépend de : SS03, SS10. Défaut prouvé : le même écart est ajouté à toutes les étapes suivantes, sans les recaler. La PR 1752, fusionnée, a changé `reporter_prochaine_touche` : repartir de `origin/main` et la relire avant d'écrire.
 
 - [ ] **L5S-045** Recaler chaque étape suivante dans les heures de travail. (SS17 · DÉFAUT · EX-71)
   Fichiers : `crm/cadence_plan.py`, `crm/cadence_temps.py`, `crm/tests_mry10_journal_rappel.py`, `crm/golden/services_split_ast.json`.
@@ -428,13 +435,13 @@ Dépend de : SS03, SS10, PR 1752 fusionnée. Défaut prouvé : le même écart e
 
 ### SS18. Une seule définition de « joint » (DÉFAUT)
 
-Dépend de : SS13. **Reda : Q3**. Deux définitions : avec ou sans « visite acceptée ». Par défaut, sans réponse du fondateur : « joint » compte les visites acceptées, et les anciens chiffres sont recalculés avec la même règle.
+Dépend de : SS13. Décidé par le fondateur le 27/12/2026 (D-SUIVI-3) : « joint » compte la visite acceptée ; les signaux, le cockpit et le contrôle rendent un seul nombre. Les anciens chiffres sont recalculés avec la même règle. La définition unique vit ici ; la session fiche la fera lire à `crm/signaux.py` après la fusion de ce lot (demande acceptée, L5F-267).
 
 - [ ] **L5S-048** Faire lire une seule définition par nos comptes. (SS18 · DÉFAUT · EX-25)
   Fichiers : `crm/mesure_cadence.py`, `crm/cadence_selectors.py`, `crm/controle_suivi.py`, `crm/cockpit_oracle_outils.py`, `crm/tests_mry21_kpi_cadences.py`.
   À faire : Ne changer que les COMPTES : `ISSUES_JOINT` (`mesure_cadence.py`) et la liste écrite dans `kpi_cadences` lisent `ISSUES_CLIENT_JOINT` (`crm/cadence_plan.py`). Le premier contact garde sa règle déjà décidée.
   Fini quand : un seul jeu de fiches, dont une visite acceptée : cockpit, contrôle et mesure rendent le même nombre de « joints » ; le motif écrit pour une visite acceptée reste « visite acceptée », et `cadences_arretees_joint` la compte aussi. Preuve : test serveur, `apps.crm.tests_mry21_kpi_cadences`.
-  Attention : les branches de `receivers_cadence.py`, `suite_touche.py` et `cadence_reperes.py` décident d'un comportement : ne pas les toucher. `kpi_cadences` compte aussi des arrêts en lisant le mot « joint » dans une note : y ajouter la note « visite acceptée », pas changer la note. `crm/signaux.py` porte sa propre liste : demande NEUVE.
+  Attention : les branches de `receivers_cadence.py`, `suite_touche.py` et `cadence_reperes.py` décident d'un comportement : ne pas les toucher. `kpi_cadences` compte aussi des arrêts en lisant le mot « joint » dans une note : y ajouter la note « visite acceptée », pas changer la note. `crm/signaux.py` porte sa propre liste et n'est pas à nous : demande acceptée, prévenir la session fiche à l'ouverture de la PR et lui donner le nom à importer.
 - [ ] **L5S-049** Écrire la définition à côté du nombre. (SS18 · DÉFAUT · EX-25 · EX-70)
   Fichiers : `crm/controle_suivi.py`, `crm/cadence_selectors.py`, `crm/contract_samples/controle_suivi.json`, `crm/contract_samples/kpi_cadences.json`.
   À faire : Les deux réponses portent `definition_joint`, une phrase unique posée à côté d'`ISSUES_CLIENT_JOINT`.
@@ -442,7 +449,7 @@ Dépend de : SS13. **Reda : Q3**. Deux définitions : avec ou sans « visite acc
 
 ### SS19. Aucune fiche ouverte sans suite ni décision (DÉFAUT)
 
-Dépend de : SS03, SS05. Les cas marqués « constat » en SS03 disent où cela arrive aujourd'hui. Les deux dernières tâches attendent SS06, donc la PR 1752 : elles peuvent faire une PR à part.
+Dépend de : SS03, SS05. Les cas marqués « constat » en SS03 disent où cela arrive aujourd'hui. Les deux dernières tâches attendent SS06 : elles peuvent faire une PR à part.
 
 - [ ] **L5S-050** Laisser une suite quand on arrête un suivi à la main. (SS19 · DÉFAUT · EX-06)
   Fichiers : `crm/cadence_lead_views.py` (neuf), `crm/cadence_filet.py`, `crm/tests_mry9_arrets.py`, `crm/golden/services_split_ast.json`.
@@ -521,8 +528,8 @@ Dépend de : SS09, SS15, SS20. Partie serveur du lot d'écran SE12. Ajouts seule
   Attention : les tests qui figent l'ancien ordre changent dans la même PR, et la PR les nomme.
 - [ ] **L5S-063** Servir les groupes, leurs comptes et la phrase de l'ordre. (SS22 · ÉCRAN · EX-01 · EX-04 · EX-60)
   Fichiers : `crm/cadence_views.py`, `crm/file_suivi.py` (neuf), `crm/contract_samples/relance_etape_v2.json`, `crm/tests_cockpit_file.py`.
-  À faire : `GET crm/relance-etapes/?scope=all` ajoute à chaque ligne `groupe`, et au bloc `file` : `groupes` (clé, titre, compte), `ordre_phrase` et `jours_ouvres` (les dix prochains jours ouvrés de la société et leur fenêtre d'appel et de message, lus par `horaires.fenetre_du_jour`). La vue ne fait qu'appeler ; elle ne grossit pas.
-  Fini quand : la somme des comptes égale `count` ; les titres et la phrase viennent du serveur ; un férié et un congé de la société n'apparaissent pas dans `jours_ouvres` ; budget de requêtes de SS01 tenu à 3 près, écrit dans le test. Preuve : test serveur, `apps.crm.tests_cockpit_file` et `apps.crm.tests_cockpit_touche_servie`.
+  À faire : `GET crm/relance-etapes/?scope=all` ajoute à chaque ligne `groupe`, et au bloc `file` : `groupes` (clé, titre, compte), `canaux` (compte par appel, message, tâche et e-mail), `ordre_phrase` et `jours_ouvres` (les dix prochains jours ouvrés de la société et leur fenêtre d'appel et de message, lus par `horaires.fenetre_du_jour`). La vue ne fait qu'appeler ; elle ne grossit pas.
+  Fini quand : la somme des groupes et la somme des canaux égalent chacune `count` ; les titres et la phrase viennent du serveur ; un férié et un congé de la société n'apparaissent pas dans `jours_ouvres` ; budget de requêtes de SS01 tenu à 3 près, écrit dans le test. Preuve : test serveur, `apps.crm.tests_cockpit_file` et `apps.crm.tests_cockpit_touche_servie`.
 - [ ] **L5S-064** Montrer le lundi les demandes du week-end. (SS22 · ÉCRAN · EX-08)
   Fichiers : `crm/file_suivi.py` (neuf), `crm/tests_cockpit_file.py`.
   À faire : Fiches créées entre la fermeture du vendredi et l'ouverture du lundi (`fenetre_du_jour` de `crm/horaires.py`), la plus ancienne d'abord. Rendre l'heure de rappel annoncée au client quand elle existe.
@@ -531,7 +538,7 @@ Dépend de : SS09, SS15, SS20. Partie serveur du lot d'écran SE12. Ajouts seule
   Fichiers : `crm/file_suivi.py` (neuf), `crm/cadence_views.py`, `crm/tests_cockpit_file.py`.
   À faire : Champs `promis_le` (rappel fixé avec le client) et `file.prochain_rappel_promis_a`, pour que l'écran sache quand montrer « 1 rappel promis est dû ». Une seule fonction `est_un_rappel_promis(etape)`, que SS28 lira.
   Fini quand : heure fixée une minute avant puis une minute après : le groupe change. Preuve : test serveur, `apps.crm.tests_cockpit_file`.
-  Attention : le report en lot existant (`set_relance`, `crm/fiche_bulk.py`) est à la session fiche : demande NEUVE pour qu'il écarte les rappels promis, avec cette fonction.
+  Attention : le report en lot existant (`set_relance`, `crm/fiche_bulk.py`) est à la session fiche : demande acceptée (L5F-265), il écartera les rappels promis avec cette fonction. La prévenir à l'ouverture de la PR.
 
 ### SS26. « Sans suite » et le compte du jour (ÉCRAN)
 
@@ -576,14 +583,19 @@ Dépend de : SS22. Partie serveur du lot d'écran SE13. Les phrases vivent côt�
   À faire : Quand le texte demandé en darija n'existe pas, la réponse du message porte `langue_manquante: "darija"` avec le texte français.
   Fini quand : un modèle sans darija rend le français et ce champ ; un modèle avec darija ne le porte pas. Preuve : test serveur, `apps.crm.tests_cad64_repli_langue`.
   Attention : ne jamais écrire ni traduire un texte en darija.
+- [ ] **L5S-202** Rendre les jours de retard de chaque ligne. (SS23 · ÉCRAN · EX-60 · EX-09 · EX-23)
+  Fichiers : `crm/file_suivi.py` (neuf), `crm/serializers_cadence.py`, `crm/contract_samples/relance_etape_v2.json`, `crm/tests_alea_retard_unique.py`.
+  À faire : Champ `jours_retard` : jours ouvrés, congés du responsable retirés, lus en lot par `jours_de_retard_par_etape` (`crm/controle_suivi.py`) ; 0 si l'étape n'est pas en retard.
+  Fini quand : vrai pour la pastille et 0 jour n'arrivent jamais ensemble ; le plus grand nombre d'une fiche égale `retard_max_par_lead` ; pas une requête de plus par ligne. Preuve : test serveur, `apps.crm.tests_alea_retard_unique`.
+  Attention : l'écran en fait la pastille « 7 j » et le vieux retard (5 jours ouvrés, D-SUIVI-8) : il ne compte jamais lui-même.
 
 ### SS24. Une file servie par pages (ÉCRAN)
 
-Dépend de : SS22. Partie serveur du lot d'écran SE12. Trois écrans mobiles lisent la même route : rien ne change sans le paramètre. La deuxième tâche attend SS06, donc la PR 1752.
+Dépend de : SS22. Partie serveur du lot d'écran SE12. Trois écrans mobiles lisent la même route : rien ne change sans le paramètre. La deuxième tâche attend SS06.
 
 - [ ] **L5S-074** Servir 50 lignes à la fois, sur demande. (SS24 · ÉCRAN · EX-43)
   Fichiers : `crm/cadence_views.py`, `crm/file_suivi.py` (neuf), `scripts/liste_page1_non_paginees.txt`, `crm/contract_samples/relance_etape_v2.json`, `crm/tests_cockpit_file.py`.
-  À faire : `?limite=50&curseur=<clé>` : les comptes restent ceux de la file entière. Sans `limite`, réponse d'aujourd'hui à l'octet près.
+  À faire : `?limite=50&curseur=<clé>` : les comptes restent ceux de la file entière. `&canal=` choisit appel, message, tâche ou e-mail avant la coupe. Sans `limite`, réponse d'aujourd'hui à l'octet près.
   Fini quand : 393 étapes : 50 rendues, huit pages, 0 doublon et 0 oubli même si une étape est traitée entre deux pages ; requêtes identiques pour 50 et 393. Preuve : test serveur, `apps.crm.tests_cockpit_file`.
 - [ ] **L5S-075** Rendre la fiche touchée après un geste. (SS24 · ÉCRAN · EX-43)
   Fichiers : `crm/geste_touche.py` (neuf), `crm/cadence_views.py`, `crm/contract_samples/relance_etape_v2.json`, `crm/tests_suivi_e9_prochaine_touche_nommee.py`.
@@ -594,10 +606,14 @@ Dépend de : SS22. Partie serveur du lot d'écran SE12. Trois écrans mobiles li
   Fichiers : `crm/cadence_views.py`, `crm/file_suivi.py` (neuf), `crm/tests_cockpit_file.py`.
   À faire : `?scope=all&depuis=<instant>&compte=1` rend seulement `{nouvelles, promis_dus}`, sans aucune ligne.
   Fini quand : deux demandes créées après l'instant : 2 ; trois requêtes SQL au plus ; un instant illisible est refusé en nommant `depuis`. Preuve : test serveur, `apps.crm.tests_cockpit_file`.
+- [ ] **L5S-203** Donner l'ordre de la file à la fiche. (SS24 · ÉCRAN · EX-38 · accord du 27/12)
+  Fichiers : `crm/file_suivi.py` (neuf), `crm/cadence_views.py`, `crm/contract_samples/relance_etape_v2.json`, `scripts/liste_page1_non_paginees.txt`, `crm/tests_cockpit_file.py`, `docs/audits/l5-crm-suivi/FRONTIERE.md`.
+  À faire : `GET crm/relance-etapes/?scope=all&ordre=1` rend seulement `{count, ordre: [{lead, etape}]}` : la file entière, dans l'ordre servi à l'écran, sans nom ni numéro. Une fonction `ordre_de_la_file` dans `file_suivi.py` ; la vue ne grossit pas. Envoyer le nom à la session fiche, pour ses flèches précédent et suivant (L5F-269).
+  Fini quand : l'ordre et le nombre égalent ceux de `?scope=all` ; même portée et même société ; 393 étapes : même nombre de requêtes que pour 2 ; sans `ordre`, réponse inchangée à l'octet près. Preuve : test serveur, `apps.crm.tests_cockpit_file`.
 
 ### SS25. « Il a répondu », sur toute ligne (DÉFAUT)
 
-Dépend de : SS06, SS19. Les réponses sont aujourd'hui limitées à certaines cadences (`REPONSES_TOUCHE`, `crm/cadence_reponses.py`) : une ligne hors plan n'a pas les quatre réponses.
+Dépend de : SS06, SS19. Repartir de `origin/main` : la PR 1752 a changé `repondre_attente_accord`, `repondre_plus_tard` et `repondre_rappel_convenu` ; les relire. Les réponses sont aujourd'hui limitées à certaines cadences (`REPONSES_TOUCHE`, `crm/cadence_reponses.py`) : une ligne hors plan n'a pas les quatre réponses.
 
 - [ ] **L5S-077** Accepter les quatre réponses sur toute étape ouverte. (SS25 · DÉFAUT · EX-02)
   Fichiers : `relances/parcours_suivi.json`, `crm/parcours_suivi_outils.py`, `crm/cadence_reponses.py`, `crm/tests_suivi_e14_table_reponses.py`, `crm/tests_parcours_suivi.py`, `scripts/generer_guide_suivi.py`, `docs/meryem/Suivi_commercial_etapes_et_reponses.pdf`, `docs/meryem/source/suivi_commercial_etapes_et_reponses.html`, `docs/meryem/manifest.json`, `crm/golden/services_split_ast.json`.
@@ -635,7 +651,7 @@ Dépend de : SS17, SS22. Partie serveur du lot d'écran SE21. La table des absen
   Fichiers : `crm/cadence_absence.py`, `crm/absences_views.py` (neuf), `crm/tests_cad35_absence.py`.
   À faire : Un aperçu : rappels promis (avec leurs lignes et le remplaçant) et autres étapes, comptés à part, pour une personne et deux dates. Rien n'est écrit.
   Fini quand : dates fixées : 3 rappels promis et 12 étapes comptés à part ; un Commercial ne lit que ses propres dates. Preuve : test serveur, `apps.crm.tests_cad35_absence`.
-  Dépend : la route demande une ligne dans `crm/urls.py` : demande NEUVE à la session fiche, à envoyer ; à défaut, une action du viewset du suivi.
+  Dépend : la route : une ligne de `crm/urls.py`, demande acceptée (L5F-266), posée par la session fiche une fois `absences_views.py` fusionné ; la prévenir.
 - [ ] **L5S-083** Déclarer l'absence, avec « Reporter au retour ». (SS28 · ÉCRAN · EX-10 · EX-82)
   Fichiers : `crm/cadence_absence.py`, `crm/absences_views.py` (neuf), `crm/tests_cad35_absence.py`.
   À faire : Enregistrer la période et, si c'est demandé, reporter les étapes ordinaires au premier jour ouvré du retour, par `reporter_prochaine_touche` : un seul appel par fiche et par plan, sur la première étape touchée, avec `compter_report=False`, car cette fonction décale déjà les suivantes. Un plan qui contient un rappel promis (`est_un_rappel_promis`) n'est pas déplacé : il est rendu dans une liste à traiter à la main. Société et auteur posés par le serveur.
@@ -656,7 +672,7 @@ Partie serveur du lot d'écran SE20. La route existe et reste chez la session fi
 
 ### SS30. Les heures des étapes calculées (DÉFAUT)
 
-Dépend de : SS08, SS17. **Reda : Q1**. Par défaut, sans réponse : rien ne change dans les réglages ; l'écart avec les heures décidées est écrit et compté. Une heure promise au client est toujours gardée.
+Dépend de : SS08, SS17. Décidé par le fondateur le 27/12/2026 (D-SUIVI-1) : les heures du 01/11 (10 h à 14 h, 16 h à 18 h) valent aussi pour les appels d'après devis. Elles remplacent les 18 h du 21/09 (`CRENEAU_APPEL`, `backend/django_core/apps/parametres/models_relance.py`). Une heure promise au client est toujours gardée. Le réglage change donc, par la demande D17 : ce fichier n'est pas à nous.
 
 - [ ] **L5S-086** Essayer un plan complet pour chaque jour de la semaine. (SS30 · DÉFAUT · EX-07)
   Fichiers : `crm/tests_mry8_fenetres_appel.py`.
@@ -666,7 +682,11 @@ Dépend de : SS08, SS17. **Reda : Q1**. Par défaut, sans réponse : rien ne cha
   Fichiers : `crm/cadence_echeances.py` (neuf), `crm/cadence_temps.py`, `crm/tests_mry8_fenetres_appel.py`.
   À faire : Corriger les chemins que le test précédent trouve hors des heures réglées, sans toucher `horaires.py` ni les réglages.
   Fini quand : 0 étape calculée hors des heures réglées sur les 14 plans. Preuve : test serveur, `apps.crm.tests_mry8_fenetres_appel`.
-  Dépend : les réglages eux-mêmes sont dans `apps/parametres` : demande D17, après la réponse à Q1.
+- [ ] **L5S-204** Faire changer l'heure des appels d'après devis. (SS30 · DÉFAUT · EX-07)
+  Fichiers : `docs/audits/l5-crm-suivi/FRONTIERE.md`, `crm/tests_mry8_fenetres_appel.py`.
+  À faire : Envoyer la demande D17 au propriétaire des réglages : remplacer `CRENEAU_APPEL` (18 h) et ses bornes (17 h 30 à 18 h 30) par une heure des plages du 01/11, 16 h proposé, dans le modèle de départ et dans les réglages déjà posés des sociétés restés à 18 h ; un réglage changé à la main n'est pas touché. Une fois sa PR fusionnée, l'essai de la première tâche passe des heures d'essai aux réglages livrés.
+  Fini quand : avec les réglages livrés, sept départs : 0 appel d'après devis hors de 10 h à 14 h et 16 h à 18 h ; un rappel promis à 18 h 30 reste à 18 h 30. Preuve : test serveur, `apps.crm.tests_mry8_fenetres_appel`.
+  Dépend : demande D17, décision D-SUIVI-1.
 
 ### SS31. Message de passage d'étape : la partie serveur (ÉCRAN)
 
@@ -701,7 +721,7 @@ Dépend de : SS06, SS22, SS23. Attend les demandes D10 et D11 : des champs et de
   Fichiers : `crm/remarques_views.py` (neuf), `crm/file_suivi.py` (neuf), `crm/tests_cockpit_gardes.py`.
   À faire : Écrire et lire remarque, réponse et demande de décision, avec « la relance attend » ou « la relance continue ». Rien ne part au client. Seule la personne concernée et son responsable les lisent.
   Fini quand : la remarque paraît dans `phrase` ; 0 message sortant créé ; autre société : 404. Preuve : test serveur, `apps.crm.tests_cockpit_gardes`.
-  Dépend : demande D11, et une ligne de `crm/urls.py` (demande neuve).
+  Dépend : demande D11, et une ligne de `crm/urls.py` (demande acceptée, L5F-266).
 - [ ] **L5S-092** Montrer les demandes sans réponse après deux jours ouvrés. (SS33 · ÉCRAN · EX-77)
   Fichiers : `crm/controle_listes.py` (neuf), `crm/tests_cockpit_controle.py`.
   À faire : Liste `decisions_en_attente` du contrôle, en jours ouvrés, absences comprises.
@@ -721,11 +741,11 @@ Dépend de : SS06, SS22, SS23. Attend les demandes D10 et D11 : des champs et de
   Fichiers : `crm/panneau_appel.py`, `crm/tests_cad148_questions_appel.py`.
   À faire : `questions_a_poser` lit la liste réglée, cinq au plus, et garde la liste d'aujourd'hui sans réglage.
   Fini quand : changer un réglage d'essai change les questions servies ; six questions : refus avec son motif. Preuve : test serveur, `apps.crm.tests_cad148_questions_appel`.
-  Dépend : demande D17 (`apps/parametres`), après la réponse à Q6.
+  Dépend : demande D17 (`apps/parametres`) ; cinq questions au plus, D-SUIVI-6.
 
 ### SS34. Confier des fiches choisies, et les derniers raccords (ÉCRAN)
 
-Dépend de : SS05, SS16, SS20. **Reda : Q2**. Attend S09 de la session fiche (déplacement de la route), D12, D13, D15 et D18. Par défaut pour Q2 : rien n'est déplacé tout seul ; le contrôle montre les fiches avec « Confier à ».
+Dépend de : SS05, SS16, SS20. Attend S09 de la session fiche (déplacement de la route), D12, D13, D15 et D18. Décidé par le fondateur (D-SUIVI-2) : les fiches des comptes B, C et D sont confiées une fois au compte A. Ce lot construit l'outil ; il ne déplace aucune fiche réelle : le transfert est une tâche à part (section B3).
 
 - [ ] **L5S-096** Confier seulement les fiches cochées. (SS34 · ÉCRAN · EX-11 · EX-82)
   Fichiers : `crm/delegation.py`, `crm/contract_samples/lead_deleguer.json`, `crm/tests_cad54_reattribution.py`.
@@ -798,6 +818,55 @@ Dépend de : SE01.
   Fini quand : trois tailles, deux écrans, gestes vérifiés jusqu'au corps d'API. Preuve : test écran, ces deux fichiers.
   Attention : ne pas corriger ici ce qui paraît faux.
 
+### SE30. Jetons et coque du suivi (ÉCRAN)
+
+Dépend de : SE02. Premier lot du nouveau dessin, à lancer dès que les deux gels sont fusionnés. Rien ne change encore à l'écran : SE12 monte la coque. À lire d'abord sur `origin/main`, comme modèles : `src/styles/chantiers/60-jetons-v2.css` (les jetons `--ch-*`, posés sous la seule classe `.chantiers-v2`, chargés par un `@import` de `src/index.css`), `src/features/installations/coque/CoqueChantiers.jsx`, `src/features/installations/coque/RailChantiers.jsx`, `src/features/installations/coque/EnteteModule.jsx`, et `enCoque` dans `src/features/installations/module.config.jsx`.
+
+- [ ] **L5S-205** Poser les jetons du CRM sur ceux des Chantiers. (SE30 · ÉCRAN · EX-58 · EX-59 · EX-61)
+  Fichiers : `src/styles/lead/jetons-crm.css` (neuf), `src/styles/lead/jetons-crm.test.mjs` (neuf), `src/index.css`.
+  À faire : La racine du suivi porte deux classes : `chantiers-v2 crm-l5`. Les variables neuves `--crm-*` vivent sous `.crm-l5` seulement. Quand la valeur commune du CRM est celle des Chantiers, écrire `var(--ch-…)`, sans recopier : fond, surface, surface 2, trait à venir, textes 1 à 3, filet fort, or, vert, rouge, lien, rayons, cible, police de titre. Les autres se posent en `rgb()` depuis le fichier commun des deux sessions (`docs/audits/l5-crm-commun/jetons-maquette.css`, branche `origin/claude/loving-mclaren-fe7288`) : filet, surface 3, or de texte, haut du bouton doré, ombres, retard pâle et fort, à surveiller, WhatsApp, aujourd'hui, panneau bleu nuit. En sombre, sous `.dark .crm-l5`. Nouveau fichier car : aucune feuille de jetons du CRM n'existe.
+  Fini quand : un essai compare chaque valeur claire à une copie datée du fichier commun ; 0 variable `--crm-` hors de `.crm-l5`, 0 sur `:root` ; chaque couple texte et fond de la liste à 4,5 pour 1 dans les deux thèmes ; le texte 3 sur la surface 2 est refusé ; aucun autre écran ne bouge. Preuve : `node --test src/styles/lead/jetons-crm.test.mjs src/styles/structure.test.mjs src/styles/chantiers/jetons-v2.test.mjs`.
+  Attention : en sombre, `--ch-navy` devient clair et `--ch-actif` devient doré : le bleu nuit, l'actif et le panneau ont donc leur propre valeur. Pas de nom sans préfixe : `--surface` existe déjà dans `src/design/tokens.css`. Les panneaux et fenêtres posés hors de la page (`src/ui/Sheet.jsx`) portent aussi les deux classes. `src/styles/structure.test.mjs` refuse une feuille posée à la racine de `src/styles` : le nom prévu par la session fiche (L5F-162) ne passerait pas, lui proposer celui-ci ; la première des deux qui fusionne le crée, l'autre le lit.
+- [ ] **L5S-206** Écrire la coque : bandeau flottant, rail, pièces blanches. (SE30 · ÉCRAN · EX-31 · EX-65)
+  Fichiers : `relances/coque/CoqueSuivi.jsx` (neuf), `relances/coque/BandeauSuivi.jsx` (neuf), `relances/coque/RailCrm.jsx` (neuf), `relances/coque/Piece.jsx` (neuf), `relances/coque/CoqueSuivi.test.jsx` (neuf), `src/styles/lead/suivi.css` (neuf), `src/index.css`.
+  À faire : Fond papier. Bandeau de 56 px à 16 px des bords, rayon 16 : titre, date, avancement « 4 faites sur 21 », « à jour, 10 h 42 ». Rail de 76 px, rayon 20, tuiles de 64 px : Relances, Contrôle (compte en rouge), Équipe, Leads, puis « Plus » avec toutes les autres entrées du menu CRM et la sortie vers le reste de l'ERP. Les droits se lisent par `estAutoriseEntree` et par la route, comme le rail des Chantiers. Pièces blanches, rayon 22, écart 16, ombre douce, aucun cadre. Au téléphone : ni bandeau ni rail, la barre du bas de l'ERP reste. Nouveau fichier car : composants neufs.
+  Fini quand : un essai par rôle : chaque entrée du menu CRM d'aujourd'hui se retrouve sur le rail ou sous « Plus », aucune de trop ; la vue courante porte `aria-current="page"` ; un seul repère `main` ; aucune couleur écrite dans `suivi.css`, seulement des variables. Preuve : test écran, `npx vitest run src/features/crm/relances/coque/CoqueSuivi.test.jsx`.
+  Attention : ne pas importer la coque des Chantiers (autre module) : reprendre son patron. Un seul menu pour les deux sessions CRM : la maquette de la session fiche montre Ma file, Leads, Cockpit, Devis. La liste des tuiles vit dans une seule constante ; lui envoyer le nom du fichier et la liste, ne pas en laisser naître un second.
+- [ ] **L5S-207** Dessiner les signes : retard, état, personne, filtre. (SE30 · ÉCRAN · EX-58 · EX-60 · EX-61)
+  Fichiers : `src/features/crm/signes/PastilleRetard.jsx` (neuf), `src/features/crm/signes/SigneEtat.jsx` (neuf), `src/features/crm/signes/RondPersonne.jsx` (neuf), `src/features/crm/signes/signes.test.jsx` (neuf), `relances/PastilleFiltre.jsx` (neuf), `src/styles/lead/suivi.css` (neuf).
+  À faire : Retard : pastille « 7 j », pâle de 1 à 4, forte dès 5 jours OUVRÉS (D-SUIVI-8) ; le seuil s'écrit une fois (`SEUIL_RETARD_FORT`), et la règle des vieux retards de SE13 le lit. État : triangle rouge « à régler », anneau ambre « à surveiller », point vert « tout va bien », toujours avec le mot. Personne : rond à initiales. Filtre : 44 px, rayon 22, le compte à côté du mot, bleu nuit quand il est choisi.
+  Fini quand : essais à 0 (rien), 1, 4, 5 et 12 jours ; nom lu : « 7 jours ouvrés de retard » ; le nombre vient du serveur, 0 calcul de date dans ces fichiers ; chaque signe se comprend en noir et blanc. Preuve : test écran, `npx vitest run src/features/crm/signes/signes.test.jsx`.
+  Attention : la session fiche a prévu les mêmes composants au même endroit (L5F-249 à L5F-251) : mêmes noms, mêmes essais. Le premier lot fusionné les crée, l'autre les lit.
+
+### SE31. Le bloc « Prochaine action » (ÉCRAN)
+
+Dépend de : SE30. UN seul composant, à nous. SE12 le pose à droite de la file, SE17 y met l'issue d'un appel, et la session fiche le pose en haut de sa fiche (son lot E53) : ce lot passe tôt, elle l'attend. Il n'appelle aucune API et ne calcule rien. Ses propriétés, à ne pas changer sans la prévenir :
+
+| Propriété | Forme | Règle |
+|---|---|---|
+| `titre` | texte ou élément, obligatoire | « Rappeler » et le nom, écrit par l'appelant ; le nom dans une balise `bdi` |
+| `raison` | texte, facultatif | la phrase du serveur, telle quelle |
+| `numero` | `{ affiche, tel, aCorriger }`, facultatif | lien d'appel au toucher, « Copier » sur ordinateur ; barré si `aCorriger` |
+| `retard` | `{ jours, texte, signe }`, facultatif | jours ouvrés du serveur ; `texte` pour une heure promise ; `signe` : `regler`, `surveiller` ou rien |
+| `gestePrincipal` | `{ code, libelle, icone, onClick, href, occupe, dore }`, facultatif | 52 px, doré ; `dore: false` quand un autre panneau ouvert porte le bouton doré |
+| `gestesSecondaires` | liste de `{ code, libelle, onClick, href, inactif }`, six au plus | dans l'ordre reçu, sans contour, jamais dorés |
+| `nePlusContacter` | oui ou non, non par défaut | oui : aucun geste d'appel ni de message |
+| `surtitre`, `niveauTitre`, `refus`, `children` | facultatifs | « Prochaine action » et 2 par défaut ; `refus` : texte d'un enregistrement refusé ; `children` remplace les gestes (l'issue d'un appel) |
+
+- [ ] **L5S-208** Écrire le composant et ses propriétés. (SE31 · ÉCRAN · EX-31 · EX-57 · EX-58 · EX-33)
+  Fichiers : `relances/ProchaineAction.jsx` (neuf), `relances/ProchaineAction.test.jsx` (neuf), `src/styles/lead/suivi.css` (neuf).
+  À faire : Fond bleu nuit et lumière dorée légère, dans les deux thèmes. Surtitre doré de 12 px, titre en Archivo gras, raison de 13 px, numéro en Archivo de 24 px, bouton doré de 52 px, puis les gestes secondaires sur une ou deux rangées. Il porte lui-même les deux classes de SE30 : il se pose dans n'importe quel écran. Nouveau fichier car : composant neuf.
+  Fini quand : un essai par propriété absente : ni trou ni bouton mort ; un seul bouton doré, aucun si `dore` est faux ; un nom en arabe et six gestes tiennent dans 400 px et dans 358 px ; texte à 4,5 pour 1 dans les deux thèmes. Preuve : test écran, `npx vitest run src/features/crm/relances/ProchaineAction.test.jsx`.
+  Attention : les Chantiers ont un composant du même nom (`src/features/installations/coque/ProchaineAction.jsx`) : lire son patron (« aucun faux bouton »), ne pas l'importer.
+- [ ] **L5S-209** Lui donner ses états. (SE31 · ÉCRAN · EX-40 · EX-82 · EX-42)
+  Fichiers : `relances/ProchaineAction.jsx` (neuf), `relances/ProchaineAction.test.jsx` (neuf).
+  À faire : Rien de prévu, « ne plus contacter », enregistrement en cours, refus écrit avant le bouton, numéro à corriger, chargement.
+  Fini quand : un essai par état ; `nePlusContacter` : 0 geste d'appel et 0 geste de message, même si l'appelant en envoie ; en chargement, la hauteur est celle du bloc plein. Preuve : test écran, ce fichier de test.
+- [ ] **L5S-210** Annoncer le composant à la session fiche. (SE31 · ÉCRAN · accord du 27/12)
+  Fichiers : `docs/audits/l5-crm-suivi/FRONTIERE.md`.
+  À faire : Écrire et envoyer : le chemin, la table des propriétés relue contre le code fusionné, la hauteur mesurée à 1440 et à 390, et les classes à poser. Lui demander de poser ce composant au lieu du sien (`PanneauAction`, L5F-258 et L5F-259).
+  Fini quand : la note porte la hauteur et chaque propriété du code ; elle est envoyée avant son lot E53. Preuve : relecture de la note.
+
 ### SE03. Retirer les prénoms et les mots internes du dépôt public (NETTOYAGE)
 
 - [ ] **L5S-109** Remplacer les prénoms écrits dans les commentaires. (SE03 · NETTOYAGE · règle « aucun prénom en dur » · dépôt public)
@@ -812,7 +881,7 @@ Dépend de : SE01.
 
 ### SE04. Une seule écriture des dates et des libellés (NETTOYAGE)
 
-Dépend de : SE02. Réunir des doublons est un lot à part, avec ses tests (S-38). La PR 1752 touche quatre de ces fichiers : changements courts, relire sa version avant de pousser.
+Dépend de : SE02. Réunir des doublons est un lot à part, avec ses tests (S-38). La PR 1752, fusionnée, a changé quatre de ces fichiers : repartir de `origin/main`.
 
 - [ ] **L5S-111** Réunir les copies de « aujourd'hui à Casablanca ». (SE04 · NETTOYAGE · S-38 · S-16)
   Fichiers : `relances/datesSuivi.js` (neuf), `pages/RelancesDuJourWidget.jsx`, `pages/RelancesSuiviPage.jsx`, `relances/RelanceEtapeRow.jsx`, `relances/PlanifierVisiteModal.jsx`.
@@ -830,7 +899,7 @@ Dépend de : SE02. Réunir des doublons est un lot à part, avec ses tests (S-38
 
 ### SE05. Découper `RelanceEtapeRow.jsx` et la page du suivi (RANGEMENT)
 
-Dépend de : SE01, SE04, PR 1752 fusionnée. Le fichier fait 1 856 lignes. La PR 1752 le touche en dix-huit endroits : partir de `main` après elle. Elle ajoute aussi 158 lignes à `RelancesSuiviPage.jsx`. La frise et l'assistant gardent la même ligne, avec les mêmes propriétés.
+Dépend de : SE01, SE04. Libre depuis la fusion de la PR 1752. Sur `origin/main` du 27/12/2026, le fichier fait 1 885 lignes et `RelancesSuiviPage.jsx` 1 060 : repartir de là, et relire ce que la PR y a ajouté (l'exemple de la « Prise en main »). La frise et l'assistant gardent la même ligne, avec les mêmes propriétés.
 
 - [ ] **L5S-114** Déplacer les sous-composants déjà séparés. (SE05 · RANGEMENT · S-16 · S-34 · S-53)
   Fichiers : `relances/RelanceEtapeRow.jsx`, `relances/TexteDeTouche.jsx` (neuf), `relances/brouillonTouche.js` (neuf).
@@ -851,7 +920,7 @@ Dépend de : SE01, SE04, PR 1752 fusionnée. Le fichier fait 1 856 lignes. La PR
 
 ### SE06. Découper le panneau d'appel et le contrôle (RANGEMENT)
 
-Dépend de : SE02. La PR 1752 change cinq lignes de `ControleSuiviPanel.jsx` : conflit léger possible.
+Dépend de : SE02. La PR 1752 a changé quelques lignes de `ControleSuiviPanel.jsx` : repartir de `origin/main`.
 
 - [ ] **L5S-118** Séparer le panneau d'appel en trois composants. (SE06 · RANGEMENT · S-16 · S-35 · S-53)
   Fichiers : `relances/PanneauScriptAppel.jsx`, `relances/QuestionsAppel.jsx` (neuf), `relances/IssuesAppel.jsx` (neuf).
@@ -864,7 +933,7 @@ Dépend de : SE02. La PR 1752 change cinq lignes de `ControleSuiviPanel.jsx` : c
 
 ### SE07. Mettre la logique de la file dans un hook (RANGEMENT)
 
-Dépend de : SE02. La PR 1752 change quatre endroits de `RelancesDuJourWidget.jsx` : conflit léger possible.
+Dépend de : SE02. La PR 1752 a changé quatre endroits de `RelancesDuJourWidget.jsx` : repartir de `origin/main`.
 
 - [ ] **L5S-120** Sortir la logique de la file du cockpit. (SE07 · RANGEMENT · S-16 · S-35 · S-53)
   Fichiers : `relances/useFileSuivi.js` (neuf), `pages/RelancesDuJourWidget.jsx`.
@@ -923,7 +992,7 @@ Dépend de : SE02. Défaut prouvé : la file, la vue d'équipe et les chiffres d
 
 ### SE11. Rien ne se perd, rien ne ment sur la date (DÉFAUT)
 
-Dépend de : SE05. Conflit probable avec la PR 1752 sur `RelanceEtapeRow.jsx` et `RelancesSuiviPage.jsx` : partir de `main` après elle.
+Dépend de : SE05. Libre depuis la fusion de la PR 1752, qui a changé `RelanceEtapeRow.jsx` et `RelancesSuiviPage.jsx` : repartir de `origin/main`, après SE05.
 
 - [ ] **L5S-129** Garder la réponse et la date quand le panneau « Fait » se ferme. (SE11 · DÉFAUT · EX-51 · SYNTHESE § 5.5)
   Fichiers : `relances/RelanceEtapeRow.jsx`, `relances/brouillonTouche.js` (neuf), `relances/RelanceEtapeRow.test.jsx`.
@@ -946,19 +1015,24 @@ Dépend de : SE05. Conflit probable avec la PR 1752 sur `RelanceEtapeRow.jsx` et
   À faire : Un refus de « Fait », « Reporter » et « Confier » se place sous le champ nommé par le serveur, avec le nom du champ. La saisie reste.
   Fini quand : un test par refus : texte sous le champ, `aria-describedby` posé, saisie intacte, aucun message général seul. Preuve : test écran, ce fichier de test.
 
-### SE12. La coque : la file en tête (ÉCRAN)
+### SE12. La coque et la file en une seule pièce (ÉCRAN)
 
-Dépend de : SE07, SE09, SE10, SS01, SS22, SS26. Premier lot visible. Un seul composant de file sert `/crm/cockpit` (premier bloc) et l'onglet « Aujourd'hui » de `/crm/relances` : la même file, le même ordre. Si SS24 n'est pas fusionné, l'écran découpe lui-même par 50.
+Dépend de : SE07, SE09, SE10, SE30, SE31, SS01, SS22, SS26. Premier lot visible. Un seul composant de file sert `/crm/cockpit` (premier bloc) et l'onglet « Aujourd'hui » de `/crm/relances` : la même file, le même ordre. Si SS24 n'est pas fusionné, l'écran découpe lui-même par 50. **Deux dispositions.** Large, dès 1280 px : la file à gauche, en une seule pièce blanche ; à droite, 400 px (430 dès 1600) avec « Prochaine action », puis la pièce Contrôle, puis la pièce Équipe. Étroite (sous 1280 px, au téléphone, ou fiche ouverte à côté) : contrôle et équipe en une ligne chacun au-dessus de la file, et la ligne marquée devient la carte bleu nuit.
 
-- [ ] **L5S-134** Poser la file en tête, contrôle et équipe en une ligne chacun. (SE12 · ÉCRAN · EX-31 · EX-65)
-  Fichiers : `relances/FileSuivi.jsx` (neuf), `pages/CrmCockpit.jsx`, `pages/RelancesSuiviPage.jsx`, `src/styles/suivi/suivi.css` (neuf), `src/index.css`.
-  À faire : Au-dessus de la première ligne : le titre, « 7 faites, 5 restantes », une ligne pour le contrôle, une pour l'équipe. Tout le reste descend sous la file. Les styles neufs entrent par un `@import` dans `index.css`.
-  Fini quand : première ligne entière à moins de 320 px du haut en 1440 × 900 et 420 px en 390 × 844, contrôle en alerte compris (« 3 points à voir ») ; mesuré dans la page. Preuve : ERP d'essai (contrôle E), et `npx vitest run src/pages/crm/CrmCockpit.test.jsx`.
+- [ ] **L5S-211** Monter la coque sur les trois écrans du suivi. (SE12 · ÉCRAN · EX-31 · EX-65)
+  Fichiers : `src/features/crm/module.config.jsx`, `src/features/crm/module.config.test.jsx`, `pages/CrmCockpit.jsx`, `pages/RelancesSuiviPage.jsx`, `pages/CockpitEquipePage.jsx`.
+  À faire : `/crm/cockpit`, `/crm/relances` et `/crm/cockpit-equipe` passent dans `CoqueSuivi`, avec `plein: 'bureau'` sur ces trois routes : pleine fenêtre sur ordinateur, cadre de l'ERP au téléphone. Chemins, droits et entrées de menu inchangés. Les vieux blocs gardent leur contenu, posés en pièces blanches.
+  Fini quand : un essai par route : la coque est là, une seule fois ; un rôle sans droit va toujours sur « Accès refusé » ; F5 et Retour rendent le même écran ; 0 défilement de côté de 1280 à 1920 px ; les routes des leads n'ont pas changé d'une ligne. Preuve : test écran, `npx vitest run src/features/crm/module.config.test.jsx src/pages/crm`, puis ERP d'essai (contrôle E).
+  Attention : `module.config.jsx` est commun : nos trois lignes seulement, un commit à part, prévenir la session fiche. En pleine fenêtre, l'en-tête de l'ERP disparaît : dire dans la PR par où l'on atteint la cloche, la recherche et le compte.
+- [ ] **L5S-134** Poser la file à gauche, et les trois blocs à droite. (SE12 · ÉCRAN · EX-31 · EX-65)
+  Fichiers : `relances/FileSuivi.jsx` (neuf), `relances/ColonneSuivi.jsx` (neuf), `pages/CrmCockpit.jsx`, `pages/RelancesSuiviPage.jsx`, `src/styles/lead/suivi.css` (neuf).
+  À faire : La file est une seule pièce qui défile dans son cadre, avec un pied et un fondu au bas. À droite, « Prochaine action » suit la ligne marquée ; les pièces Contrôle et Équipe ont leur place, SE19 et SE21 les remplissent ; la dernière descend jusqu'au bas de la file. Sous 1280 px : la disposition étroite. Les autres blocs du cockpit suivent plus bas, en pièces blanches.
+  Fini quand : première ligne entière sous 320 px en 1440 × 900 et à 1279 px de large, sous 420 px en 390 × 844, contrôle en alerte compris ; passer de 1279 à 1280 px garde la ligne marquée et la saisie ; mesuré dans la page. Preuve : ERP d'essai (contrôle E), et `npx vitest run src/pages/crm/CrmCockpit.test.jsx`.
   Attention : ne retirer aucun bloc : chacun descend, et la PR dit où il est.
-- [ ] **L5S-135** Montrer les groupes et la phrase de l'ordre. (SE12 · ÉCRAN · EX-01 · EX-04 · EX-08 · EX-60 · EX-76)
-  Fichiers : `relances/FileSuivi.jsx` (neuf), `relances/GroupeSuivi.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
-  À faire : Titres et comptes viennent du serveur (`file.groupes`, `file.ordre_phrase`). Un groupe vide ne paraît pas. « En retard » se replie. Le premier groupe dit qu'il dépend de ce qu'on note. Nouveau fichier car : le composant est neuf.
-  Fini quand : un jeu par groupe ; un titre absent pour un groupe vide ; replier garde le compte ; ordre identique après une relecture. Preuve : test écran, `npx vitest run src/features/crm/relances/FileSuivi.test.jsx`.
+- [ ] **L5S-135** Montrer les groupes, la phrase de l'ordre et les pastilles de filtre. (SE12 · ÉCRAN · EX-01 · EX-04 · EX-08 · EX-60 · EX-76)
+  Fichiers : `relances/FileSuivi.jsx` (neuf), `relances/GroupeSuivi.jsx` (neuf), `relances/PastilleFiltre.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
+  À faire : Titres et comptes viennent du serveur (`file.groupes`, `file.canaux`, `file.ordre_phrase`). « En retard · 4 » se replie. Un groupe vide ne paraît pas. Le premier groupe dit qu'il dépend de ce qu'on note. Filtres en haut de la file : Tout, Appels, Messages, Tâches, E-mails, chacun avec son compte. Nouveau fichier car : le composant est neuf.
+  Fini quand : un jeu par groupe ; replier garde le compte ; la somme des pastilles égale « Tout » ; au téléphone, la pastille choisie est toujours visible ; ordre identique après une relecture. Preuve : test écran, `npx vitest run src/features/crm/relances/FileSuivi.test.jsx`.
   Attention : aucun tri écrit dans l'écran.
 - [ ] **L5S-136** Ne dessiner que 50 lignes à l'ouverture. (SE12 · ÉCRAN · EX-43)
   Fichiers : `relances/useFileSuivi.js` (neuf), `relances/FileSuivi.jsx` (neuf), `relances/suiviApi.js` (neuf), `relances/FileSuivi.test.jsx` (neuf).
@@ -966,43 +1040,48 @@ Dépend de : SE07, SE09, SE10, SS01, SS22, SS26. Premier lot visible. Un seul co
   Fini quand : 393 étapes : 50 lignes dans la page, puis 100 ; première ligne en moins de 1,5 s sur l'ERP d'essai, médiane de trois mesures collée dans la PR. Preuve : test écran, puis ERP d'essai.
 - [ ] **L5S-137** Annoncer sans rien déplacer. (SE12 · ÉCRAN · EX-41 · EX-76)
   Fichiers : `relances/BandeauNouveautes.jsx` (neuf), `relances/useFileSuivi.js` (neuf), `relances/FileSuivi.test.jsx` (neuf).
-  À faire : Au retour sur l'onglet : « 2 nouvelles demandes ». À l'heure promise : « 1 rappel promis est dû ». Un clic fait entrer les lignes à leur place. Le bandeau prend la place de la phrase d'ordre : rien ne descend.
-  Fini quand : événement de retour déclenché dans l'essai : bandeau présent, position des lignes identique au pixel ; clic : elles entrent. Preuve : test écran, ce fichier de test.
+  À faire : Au retour sur l'onglet : « 2 nouvelles demandes ». À l'heure promise : « 1 rappel promis est dû ». Un clic fait entrer les lignes à leur place. Le message prend la place de la phrase d'ordre, à la même hauteur : rien ne descend.
+  Fini quand : événement de retour déclenché dans l'essai : message présent, position des lignes identique au pixel ; clic : elles entrent. Preuve : test écran, ce fichier de test.
   Dépend : lot SS24 pour le compte des demandes ; sans lui, seul le rappel promis est annoncé.
 
 ### SE13. La ligne neuve (ÉCRAN)
 
 Dépend de : SE12, SS23. La ligne neuve ne sert que la file. La frise de la fiche et l'assistant gardent `RelanceEtapeRow` : ne pas la modifier ici. Tant que SE14 n'est pas fusionné, un geste ouvre sous la ligne neuve les panneaux actuels de `RelanceEtapeRow` : aucun geste ne se perd entre deux lots.
 
-- [ ] **L5S-138** Dessiner la ligne : nom, heure promise, une phrase, les gestes. (SE13 · ÉCRAN · EX-03 · EX-16 · EX-56 · EX-61 · EX-62)
-  Fichiers : `relances/LigneSuivi.jsx` (neuf), `relances/FileSuivi.jsx` (neuf), `src/styles/suivi/suivi.css` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
-  À faire : Ligne 1 : nom, heure promise, gestes. Ligne 2 : la phrase du serveur, coupée à la fin. Aucune pastille sauf un signal de retard en mots. Hauteur prise dans `src/design/tokens.css`. Nouveau fichier car : composant neuf.
-  Fini quand : 64 px au plus en 1440 × 900 ; huit lignes visibles à l'ouverture ; nom de 40 lettres et heure promise jamais coupés ; 3 couleurs de texte et 2 fonds au plus. Preuve : test écran, puis ERP d'essai (contrôle E).
-- [ ] **L5S-139** Offrir quatre gestes au plus, selon le canal. (SE13 · ÉCRAN · EX-57 · EX-09 · EX-02 · EX-12)
+- [ ] **L5S-138** Dessiner la ligne : nom, heure promise ou retard, une phrase, les gestes. (SE13 · ÉCRAN · EX-03 · EX-16 · EX-56 · EX-60 · EX-61 · EX-62)
+  Fichiers : `relances/LigneSuivi.jsx` (neuf), `relances/FileSuivi.jsx` (neuf), `src/styles/lead/suivi.css` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
+  À faire : Nom en 14 px gras, phrase du serveur en 13 px. À droite du nom : l'heure promise, ou la pastille « 7 j » (`jours_retard`, SS23), jamais deux signaux rouges. Un trait fin entre les lignes, aucun cadre. 60 px ; une phrase longue passe sur deux lignes et se lit en entier. Le rond d'initiales paraît si la file fait 1000 px ou plus. Nouveau fichier car : composant neuf.
+  Fini quand : 64 px au plus à 1280, 1366, 1440 et 1920 ; sept lignes entières à l'ouverture en 1440 × 900, huit une fois la file en haut ; nom de 40 lettres et heure promise jamais coupés ; 3 couleurs de texte et 2 fonds au plus, pastille de retard à part. Preuve : test écran, puis ERP d'essai (contrôle E).
+- [ ] **L5S-139** Offrir quatre gestes, sans contour, selon le canal. (SE13 · ÉCRAN · EX-57 · EX-09 · EX-02 · EX-12)
   Fichiers : `relances/gestesLigne.js` (neuf), `relances/LigneSuivi.jsx` (neuf), `relances/MenuPlus.jsx` (neuf), `relances/LigneSuivi.test.jsx` (neuf), `relances/parcours_suivi.json`, `docs/meryem/Suivi_commercial_etapes_et_reponses.pdf`, `docs/meryem/source/suivi_commercial_etapes_et_reponses.html`, `docs/meryem/manifest.json`.
-  À faire : Appel : Appeler, Pas joint, Il a répondu, Reporter. Message : WhatsApp, Envoyé sans réponse, Il a répondu, Reporter. Tâche : son propre premier geste. Sous « Plus » : Passer, Noter, Confier, Classer, Arrêter. À 5 jours ouvrés de retard, Confier et Classer passent sur la ligne ; Appeler ou WhatsApp et Reporter restent visibles ; les deux gestes remplacés passent en tête du menu « Plus », et après Appeler ou WhatsApp l'annonce dit « sous Plus ». Les codes et les libellés viennent de `parcours.js` ; `gestesLigne.js` choisit seulement lesquels montrer, et dans quel ordre.
-  Fini quand : un test « canal × ancienneté » donne la liste exacte des gestes ; aucune étiquette écrite dans `gestesLigne.js` ; sur un vieux retard, l'annonce nomme le bon endroit ; aucun geste visible au survol seulement ; colonnes alignées d'une ligne à l'autre. Preuve : test écran, puis ERP d'essai.
-  Attention : « Classer » demande toujours sa raison et « Confier » à qui : la maquette l'oubliait. Confier, Classer, Noter et Arrêter manquent dans `gestes` de la table unique : les y ajouter avec leur effet, puis refaire le guide par `python scripts/generer_guide_suivi.py` sur le poste (Edge) ; `apps.crm.tests_parcours_suivi` et `apps.ged.tests_guide_suivi_a_jour` verts. Ne pas toucher aux `etapes` de la table : c'est SS25.
+  À faire : Quatre gestes (D-SUIVI-7). Appel : Appeler, Pas joint, Il a répondu, Reporter. Message : WhatsApp (fond vert pâle), Envoyé sans réponse (écrit « Sans réponse »), Il a répondu, Reporter. Tâche : son propre premier geste. Sous « ⋯ » : Passer, Noter, Confier, puis un filet, Classer et Arrêter. Dessin : le premier geste sur un fond papier de 40 px, les autres en texte seul, chacun dans sa colonne. À 5 jours ouvrés de retard (`SEUIL_RETARD_FORT`), Confier et Classer passent sur la ligne ; Appeler ou WhatsApp et Reporter restent visibles ; les deux gestes remplacés passent en tête du menu, et après Appeler ou WhatsApp l'annonce dit « sous Plus ». Les codes et les libellés viennent de `parcours.js` ; `gestesLigne.js` choisit seulement lesquels montrer, et dans quel ordre.
+  Fini quand : un test « canal × ancienneté » donne la liste exacte des gestes ; aucune étiquette écrite dans `gestesLigne.js` ; le libellé entier reste le nom lu quand un mot court est affiché ; aucun geste visible au survol seulement ; colonnes alignées d'une ligne à l'autre. Preuve : test écran, puis ERP d'essai.
+  Attention : « Classer » demande toujours sa raison et « Confier » à qui. Confier, Classer, Noter et Arrêter manquent dans `gestes` de la table unique : les y ajouter avec leur effet, puis refaire le guide par `python scripts/generer_guide_suivi.py` sur le poste (Edge) ; `apps.crm.tests_parcours_suivi` et `apps.ged.tests_guide_suivi_a_jour` verts. Ne pas toucher aux `etapes` de la table : c'est SS25.
+- [ ] **L5S-212** Marquer une ligne : fond papier, ou carte bleu nuit. (SE13 · ÉCRAN · EX-36 · EX-56 · EX-58)
+  Fichiers : `relances/LigneSuivi.jsx` (neuf), `relances/FileSuivi.jsx` (neuf), `src/styles/lead/suivi.css` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
+  À faire : Disposition large : la ligne marquée a un fond papier, son premier geste est blanc, et le seul bouton doré est dans « Prochaine action ». Disposition étroite : la ligne marquée devient la carte bleu nuit, à sa place dans la file, et porte le bouton doré. Le doré s'éteint quand un panneau ouvert a le sien.
+  Fini quand : essai aux deux dispositions, avec et sans panneau ouvert : jamais deux boutons dorés, aucun pendant un appel ; la ligne marquée ne change ni de place ni de hauteur ; `aria-current` posé. Preuve : test écran, puis ERP d'essai (contrôle E).
 - [ ] **L5S-140** Déplier la ligne en cours. (SE13 · ÉCRAN · EX-03 · EX-17 · EX-33 · EX-74)
   Fichiers : `relances/LigneDepliee.jsx` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
-  À faire : Phrase entière, numéro en lien `tel:` (`telHref`) avec « Copier » sur ordinateur, montant TTC du devis si servi, « Reporté 2 fois, prévu au départ le 12 ».
+  À faire : Clic sur la phrase : le numéro en lien `tel:` (`telHref`) avec « Copier » sur ordinateur, le montant TTC du devis si servi, « Reporté 2 fois, prévu au départ le 12 », l'étape de la fiche, les autres raisons.
   Fini quand : numéro lisible groupé par deux ; copier met le bon numéro ; montant absent si le serveur ne l'envoie pas ; aucun texte lu au survol seulement. Preuve : test écran, puis ERP d'essai.
 - [ ] **L5S-141** Séparer les lignes et isoler l'arabe. (SE13 · ÉCRAN · EX-66 · EX-67)
-  Fichiers : `src/styles/suivi/suivi.css` (neuf), `relances/LigneSuivi.jsx` (neuf), `src/ui/contrast.test.mjs`.
+  Fichiers : `src/styles/lead/suivi.css` (neuf), `relances/LigneSuivi.jsx` (neuf), `src/styles/lead/jetons-crm.test.mjs` (neuf).
   À faire : Trait entre les lignes au seuil Lc 15 dans les deux thèmes. Nom dans une balise `bdi`, numéro et date de gauche à droite.
-  Fini quand : calcul du contraste du trait dans le test, clair et sombre ; un nom en arabe suivi d'un numéro et d'une date garde l'ordre (capture). Preuve : `node --test src/ui/contrast.test.mjs`, puis ERP d'essai.
+  Fini quand : calcul du contraste du trait dans l'essai, clair et sombre ; un nom en arabe suivi d'un numéro et d'une date garde l'ordre (capture). Preuve : `node --test src/styles/lead/jetons-crm.test.mjs`, puis ERP d'essai.
+  Attention : la maquette pâlit le trait en sombre dans ses dernières retouches : si 15 n'est plus atteint, le seuil l'emporte, et la PR le dit.
 
 ### SE14. Noter en un geste (ÉCRAN)
 
-Dépend de : SE05, SE13, SS21. **Reda : Q4**. Q4 : « Envoyé, pas de réponse » en un seul geste. Par défaut, sans réponse : un geste, quand le message a été ouvert depuis l'ERP, avec « Annuler » pendant 24 h.
+Dépend de : SE05, SE13, SS21. Décidé par le fondateur (D-SUIVI-4) : « Sans réponse » se note en un seul geste, actif seulement après l'ouverture du message depuis l'ERP, avec « Annuler » pendant 24 h. La règle « on ne coche pas un geste non fait » reste.
 
 - [ ] **L5S-142** « Pas joint » depuis la ligne, puis WhatsApp prêt. (SE14 · ÉCRAN · EX-34 · EX-13)
   Fichiers : `relances/LigneSuivi.jsx` (neuf), `relances/envoiFait.js` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
   À faire : Un clic note l'issue ; la ligne propose « Écrire sur WhatsApp ». Le texte de la suite est lisible sur le bouton ou juste dessous, avant le clic.
   Fini quand : deux gestes jusqu'au message ouvert ; rien ne part tout seul ; corps d'API identique à celui d'aujourd'hui. Preuve : test écran, puis ERP d'essai.
-- [ ] **L5S-143** « Envoyé, pas de réponse » en un toucher. (SE14 · ÉCRAN · EX-32)
+- [ ] **L5S-143** « Sans réponse » en un toucher. (SE14 · ÉCRAN · EX-32)
   Fichiers : `relances/LigneSuivi.jsx` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
-  À faire : Sans « Confirmer » si `message_ouvert_le` est rempli. Sinon, « Pas encore ouvert » en pointillé ouvre la case « parti de mon téléphone ».
+  À faire : Sans « Confirmer » si `message_ouvert_le` est rempli. Sinon, « Pas ouvert » (nom lu : « Pas encore ouvert ») ouvre la case « parti de mon téléphone ».
   Fini quand : un clic, un appel d'API ; sans ouverture, la case est exigée comme aujourd'hui. Preuve : test écran, ce fichier de test.
 - [ ] **L5S-144** « Il a répondu » : quatre réponses. (SE14 · ÉCRAN · EX-02 · EX-13)
   Fichiers : `relances/PanneauReponse.jsx` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
@@ -1010,8 +1089,8 @@ Dépend de : SE05, SE13, SS21. **Reda : Q4**. Q4 : « Envoyé, pas de réponse �
   Fini quand : deux gestes ; l'avertissement et la confirmation de « Ne plus me contacter » restent affichés ; aucune réponse écrite dans l'écran ; 100 % des réponses ont leur suite écrite ; aucune réponse envoyée sans sa date quand elle est exigée. Preuve : test écran, puis ERP d'essai.
   Dépend : lot SS25 pour les lignes hors plan.
 - [ ] **L5S-145** Marquer la ligne suivante, replier celle qui est faite. (SE14 · ÉCRAN · EX-36 · EX-68 · EX-14)
-  Fichiers : `relances/FileSuivi.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf), `src/styles/suivi/suivi.css` (neuf).
-  À faire : La ligne part après l'accord du serveur, en 0,2 s, seulement après un clic ou un toucher. La suivante est marquée et reçoit le clavier. L'étape fermée est nommée dans l'annonce.
+  Fichiers : `relances/FileSuivi.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf), `src/styles/lead/suivi.css` (neuf).
+  À faire : La ligne part après l'accord du serveur, en 0,2 s, seulement après un clic ou un toucher. La suivante est marquée et reçoit le clavier ; « Prochaine action » montre aussitôt cette fiche. L'étape fermée est nommée dans l'annonce.
   Fini quand : avec « moins d'animations », rien ne bouge ; après un geste au clavier, aucun repli ; la frappe suivante n'attend pas. Preuve : test écran, puis ERP d'essai.
 
 ### SE15. Annuler, et ne rien perdre en route (ÉCRAN)
@@ -1020,7 +1099,7 @@ Dépend de : SE14.
 
 - [ ] **L5S-146** Un bandeau « Annuler » qui reste. (SE15 · ÉCRAN · EX-39)
   Fichiers : `relances/BandeauAnnuler.jsx` (neuf), `relances/useFileSuivi.js` (neuf), `relances/FileSuivi.test.jsx` (neuf).
-  À faire : Bas de l'écran, au centre. Il ne prend jamais le clavier et ne part pas seul. Après un « Annuler », il propose le geste d'avant. La fermeture est un bouton séparé, à 8 px au moins d'« Annuler ».
+  À faire : Message flottant bleu nuit, au bas de la file, au centre, 16 px au-dessus du pied. Il ne prend jamais le clavier et ne part pas seul. Après un « Annuler », il propose le geste d'avant. La fermeture est un bouton séparé, à 8 px au moins d'« Annuler ».
   Fini quand : cinq gestes puis cinq annulations dans l'ordre inverse ; la ligne annulée reprend sa place ; le bandeau ne couvre pas la ligne marquée. Preuve : test écran, puis ERP d'essai.
 - [ ] **L5S-147** « Fait aujourd'hui », avec « Annuler » par ligne. (SE15 · ÉCRAN · EX-39)
   Fichiers : `relances/FaitAujourdhui.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
@@ -1041,7 +1120,7 @@ Dépend de : SE05, SE13, SE14, SS17.
 
 - [ ] **L5S-150** Des boutons datés. (SE16 · ÉCRAN · EX-35)
   Fichiers : `relances/ReporterRapide.jsx` (neuf), `relances/datesSuivi.js` (neuf), `relances/ReporterRapide.test.jsx` (neuf).
-  À faire : « demain », « lundi 4 », « dans une semaine », « date précise ». Jamais un jour non travaillé : lire `file.jours_ouvres` (SS22), jamais `src/lib/feriesMaroc.js`, qui ne connaît ni les heures réglées ni les congés de la société, jamais deux boutons pour la même date. Heure prise dans les heures d'appel. Nouveau fichier car : composant neuf.
+  À faire : Dans l'ordre : le jour, l'heure, la note, la suite ; une seule phrase d'aide, au pied. Jours : « demain », « lundi 4 », « dans une semaine », « date précise ». Jamais un jour non travaillé : lire `file.jours_ouvres` (SS22), jamais `src/lib/feriesMaroc.js`, qui ne connaît ni les heures réglées ni les congés de la société, jamais deux boutons pour la même date. Heure prise dans les heures d'appel. Nouveau fichier car : composant neuf.
   Fini quand : deux gestes ; un vendredi, une veille de férié et un lundi donnent les bonnes dates, une seule fois chacune. Preuve : test écran, `npx vitest run src/features/crm/relances/ReporterRapide.test.jsx`.
 - [ ] **L5S-151** Le même choix par les deux chemins. (SE16 · ÉCRAN · EX-35)
   Fichiers : `relances/PanneauReporter.jsx` (neuf), `relances/PanneauReponse.jsx` (neuf), `relances/ReporterRapide.test.jsx` (neuf).
@@ -1055,7 +1134,7 @@ Dépend de : SE05, SE13, SE14, SS17.
 
 ### SE17. L'appel, sous la ligne (ÉCRAN)
 
-Dépend de : SE06, SE13. **Reda : Q6**. Q6 : que devient le script d'appel. Par défaut, sans réponse : deux formes (courte et entière), le choix est gardé, et on mesure quatre semaines avant de proposer un retrait.
+Dépend de : SE06, SE13, SE31. Décidé par le fondateur (D-SUIVI-6) : deux formes. L'habituée voit la raison et trois questions sous la ligne ; une recrue voit le script entier ouvert ; cinq questions au plus ; on mesure quatre semaines. Qui compte comme recrue n'est pas confirmé : par défaut, qui n'a jamais choisi sa forme.
 
 - [ ] **L5S-153** La forme courte : raison et trois questions. (SE17 · ÉCRAN · EX-50 · EX-63)
   Fichiers : `relances/AppelSousLigne.jsx` (neuf), `relances/QuestionsAppel.jsx` (neuf), `relances/PanneauScriptAppel.test.jsx`.
@@ -1066,9 +1145,9 @@ Dépend de : SE06, SE13. **Reda : Q6**. Q6 : que devient le script d'appel. Par 
   À faire : Un clic passe d'une forme à l'autre. Le choix est gardé par personne et par appareil (`safeStorage`). Ouvert par défaut pour qui n'a jamais choisi.
   Fini quand : changer de forme garde réponses et note ; recharger garde le choix ; la fiche (`workspace/IdentityRail.jsx`) montre toujours son panneau. Preuve : test écran, ce fichier de test.
 - [ ] **L5S-155** Numéro et issues toujours visibles. (SE17 · ÉCRAN · EX-48)
-  Fichiers : `relances/IssuesAppel.jsx` (neuf), `src/styles/suivi/suivi.css` (neuf).
-  À faire : À droite sur ordinateur, en haut et en bas au téléphone. Le script défile entre les deux.
-  Fini quand : 0 défilement pour composer ou noter, script entier ouvert, aux deux tailles. Preuve : ERP d'essai (contrôle E).
+  Fichiers : `relances/IssuesAppel.jsx` (neuf), `relances/ProchaineAction.jsx` (neuf), `src/styles/lead/suivi.css` (neuf).
+  À faire : Disposition large : « Prochaine action » devient « L'appel », avec le numéro et les issues à la place des gestes ; aucune issue n'est dorée. Disposition étroite et téléphone : le numéro en haut, les issues en bas, le script défile entre les deux.
+  Fini quand : 0 bouton doré pendant l'appel ; 0 défilement pour composer ou noter, script entier ouvert, aux deux tailles. Preuve : ERP d'essai (contrôle E).
 - [ ] **L5S-156** Des coches sans bruit, rien de perdu. (SE17 · ÉCRAN · EX-51)
   Fichiers : `relances/QuestionsAppel.jsx` (neuf), `relances/brouillonTouche.js` (neuf), `relances/PanneauScriptAppel.test.jsx`.
   À faire : Chaque réponse enregistrée montre une coche à sa place, sans message empilé. Elle se corrige. Fermer puis rouvrir rend texte, réponses, note et date.
@@ -1081,30 +1160,30 @@ Dépend de : SE06, SE13. **Reda : Q6**. Q6 : que devient le script d'appel. Par 
 
 ### SE18. La fiche à côté (ÉCRAN)
 
-Dépend de : SE12. Le contenu de la fiche attend la demande D14 (session fiche). Le cadre se construit avant, avec la vraie page en attendant.
+Dépend de : SE12. Le contenu de la fiche attend la demande D14, acceptée par la session fiche (ses tâches L5F-268 et L5F-269). Le cadre se construit avant, avec la vraie page en attendant. Fiche ouverte : la colonne de droite s'efface, la file passe en disposition étroite.
 
 - [ ] **L5S-158** Ouvrir à côté, garder la file. (SE18 · ÉCRAN · EX-38)
   Fichiers : `relances/FicheACote.jsx` (neuf), `relances/FileSuivi.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
-  À faire : Clic sur le nom : panneau à droite (`src/ui/Sheet.jsx`). Au téléphone : plein écran avec retour. L'adresse porte `?lead=<id>&file=suivi&etape=<id>` pour que Retour ferme d'abord le panneau.
+  À faire : Clic sur le nom : une pièce blanche à droite de la file, à la place des trois blocs. Au téléphone : plein écran avec retour. L'adresse porte `?lead=<id>&file=suivi&etape=<id>` pour que Retour ferme d'abord le panneau.
   Fini quand : fermer rend la même ligne, le même défilement au pixel et les mêmes filtres ; Retour ferme le panneau. Preuve : test écran, puis ERP d'essai.
 - [ ] **L5S-159** Relier la file et la fiche. (SE18 · ÉCRAN · EX-38 · EX-43)
   Fichiers : `relances/FicheACote.jsx` (neuf), `relances/useFileSuivi.js` (neuf), `relances/FileSuivi.test.jsx` (neuf).
   À faire : Un geste fait dans la fiche met à jour la seule ligne concernée.
   Fini quand : modifier l'étape de la fiche change la ligne sans relire la file. Preuve : test écran, ce fichier de test.
-  Dépend : demande D14 : contenu du panneau et adresse. Attention : aucun fichier de `workspace/` n'est modifié par nous.
+  Dépend : demande D14 : contenu du panneau ; l'adresse est acceptée telle quelle, et l'ordre des flèches vient de SS24. Attention : aucun fichier de `workspace/` n'est modifié par nous.
 
-### SE19. Le contrôle, en une ligne puis par-dessus (ÉCRAN)
+### SE19. Le contrôle : une pièce à droite, puis par-dessus (ÉCRAN)
 
-Dépend de : SE06, SE12, SE13, SS26, SS27.
+Dépend de : SE06, SE12, SE13, SS26, SS27. Titres et grands chiffres en Archivo. Un seul bouton doré quand le contrôle est ouvert : « Répondre » à la décision attendue ; s'il n'y en a pas, aucun.
 
-- [ ] **L5S-160** Une ligne repliée qui dit tout. (SE19 · ÉCRAN · EX-53 · EX-65)
-  Fichiers : `relances/controle/BandeauControle.jsx` (neuf), `pages/controleSuiviTexte.js`, `pages/ControleSuiviPanel.test.jsx`.
-  À faire : « Contrôle : 3 points à voir », ou « rien à signaler », ou « indisponible, réessayer ». Une seule ligne, dans tous les cas.
-  Fini quand : la somme annoncée égale celle des sections ; une panne est écrite ; hauteur d'une ligne aux deux tailles. Preuve : test écran, puis ERP d'essai.
+- [ ] **L5S-160** La pièce Contrôle, ou sa ligne. (SE19 · ÉCRAN · EX-53 · EX-65)
+  Fichiers : `relances/controle/PieceControle.jsx` (neuf), `relances/controle/BandeauControle.jsx` (neuf), `pages/controleSuiviTexte.js`, `pages/ControleSuiviPanel.test.jsx`.
+  À faire : Disposition large : une pièce à droite, avec le signe et « 3 points à voir », trois nombres (étapes en retard, fiches sans suite, décisions attendues) et « Ouvrir ». Disposition étroite et téléphone : une seule ligne, « Contrôle : 3 points à voir », « rien à signaler » ou « indisponible, réessayer ». Le rail porte le même compte en rouge.
+  Fini quand : les trois nombres font la somme annoncée, égale à celle des sections et au compte du rail ; une panne est écrite, jamais « rien à signaler » ; une ligne de haut en disposition étroite. Preuve : test écran, puis ERP d'essai (contrôle E).
 - [ ] **L5S-161** Le détail par-dessus la file. (SE19 · ÉCRAN · EX-65)
-  Fichiers : `relances/controle/PanneauControle.jsx` (neuf), `pages/ControleSuiviPanel.jsx`, `pages/ControleSuiviPanel.test.jsx`.
-  À faire : Panneau à droite sur ordinateur, plein écran au téléphone ; aussi en page entière par une adresse. La file ne bouge pas dessous.
-  Fini quand : ouvrir et fermer garde la ligne marquée et le défilement ; l'adresse ouvre le même contenu. Preuve : test écran, puis ERP d'essai.
+  Fichiers : `relances/controle/PanneauControle.jsx` (neuf), `pages/ControleSuiviPanel.jsx`, `pages/ControleSuiviPanel.test.jsx`, `src/styles/lead/suivi.css` (neuf).
+  À faire : Panneau à droite sur ordinateur, plein écran au téléphone ; aussi en page entière par une adresse, que le rail ouvre. Page entière : un bloc bleu nuit avec le nombre de retards et une barre par personne, trois cartes de chiffres, puis les listes, en pièces blanches sur une grille de 12. La file ne bouge pas dessous.
+  Fini quand : ouvrir et fermer garde la ligne marquée et le défilement ; l'adresse ouvre le même contenu ; la longueur d'une barre est le nombre divisé par le plus grand (9 retards : neuf fois 1 ; 0 : piste vide), vérifié dans l'essai ; une valeur identique à la même hauteur dans les quatre cartes. Preuve : test écran, puis ERP d'essai (contrôle E).
 - [ ] **L5S-162** Six nombres qui font le total, chacun ouvre sa liste. (SE19 · ÉCRAN · EX-24 · EX-62)
   Fichiers : `relances/controle/DetailControle.jsx` (neuf), `relances/suiviApi.js` (neuf), `pages/ControleSuiviPanel.test.jsx`.
   À faire : Faites, tentées sans joindre, reportées, sautées, retirées, encore ouvertes. Un clic ouvre la liste (`?liste=`).
@@ -1139,13 +1218,13 @@ Dépend de : SE19, SS29.
 
 ### SE21. Une seule vue d'équipe (ÉCRAN)
 
-Dépend de : SE19, SS27. **Reda : Q2 et Q5**. Q5 : par défaut, sans réponse, une seule vue sur `/crm/cockpit-equipe`, et le suivi y conduit par une ligne. Q2 : par défaut, rien n'est déplacé tout seul.
+Dépend de : SE19, SS27. Décidé par le fondateur (D-SUIVI-5) : une seule vue d'équipe, sur `/crm/cockpit-equipe` ; la file y conduit. D-SUIVI-2 : l'outil « Confier » se construit ici, aucune fiche réelle n'est déplacée par ce lot. Le seul bouton doré de la page : « Confier ses fiches » du compte arrêté.
 
 - [ ] **L5S-168** Réunir les deux vues d'équipe. (SE21 · ÉCRAN · EX-54 · EX-65)
-  Fichiers : `pages/CockpitEquipePage.jsx`, `pages/RelancesEquipePanel.jsx`, `pages/RelancesSuiviPage.jsx`, `pages/CockpitEquipePage.test.jsx`.
-  À faire : Le bloc du suivi devient une ligne qui mène à la page. La page garde tout ce que le bloc savait faire. Aucun classement de personnes.
+  Fichiers : `relances/PieceEquipe.jsx` (neuf), `pages/CockpitEquipePage.jsx`, `pages/RelancesEquipePanel.jsx`, `pages/RelancesSuiviPage.jsx`, `pages/CockpitEquipePage.test.jsx`, `src/features/crm/module.config.jsx`.
+  À faire : Le bloc du suivi devient la pièce Équipe à droite (une rangée par personne : rond, nom, « 9 retards » ou « à l'heure », et « Ouvrir »), et une seule ligne en disposition étroite. La page est en pièces blanches : le tableau à gauche, compte arrêté, permanence et absence à droite. La page garde tout ce que le bloc savait faire. Aucun classement de personnes.
   Fini quand : chaque geste et chaque nombre de l'ancien bloc est retrouvé sur la page (liste dans la PR) ; un vieux lien y conduit. Preuve : test écran, puis ERP d'essai.
-  Attention : l'entrée du menu se règle dans `src/features/crm/module.config.jsx`, qui n'est pas à nous : demande NEUVE à la session fiche.
+  Attention : l'entrée du menu et son droit se règlent dans `src/features/crm/module.config.jsx`, fichier commun : nos lignes seulement, un commit à part. La session fiche avait prévu de les poser (L5F-270) : la prévenir, une seule des deux le fait.
 - [ ] **L5S-169** Dire quoi faire quand elle est vide. (SE21 · ÉCRAN · EX-54 · EX-42)
   Fichiers : `pages/CockpitEquipePage.jsx`, `pages/CockpitEquipePage.test.jsx`.
   À faire : « Aucune équipe réglée » avec un bouton vers le réglage pour qui en a le droit ; une phrase seule pour les autres.
@@ -1171,11 +1250,11 @@ Dépend de : SE15, SS26.
 
 - [ ] **L5S-173** Trois écrans vides différents. (SE22 · ÉCRAN · EX-42)
   Fichiers : `relances/EtatsFile.jsx` (neuf), `relances/FileSuivi.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
-  À faire : « C'est fait pour aujourd'hui » avec la suite de demain ; « Aucun résultat pour ce filtre » avec « Enlever le filtre » ; « Pas chargé » avec « Réessayer ». Ton calme.
-  Fini quand : trois textes, trois gestes ; jamais « c'est fait » pendant un chargement ou après une panne. Preuve : test écran, puis ERP d'essai.
+  À faire : Au centre de la pièce de la file, un signe de 56 px, un texte, un geste. « C'est fait pour aujourd'hui » avec la suite de demain ; « Aucun résultat pour ce filtre » avec « Enlever le filtre » ; « Pas chargé » avec « Réessayer ». Ton calme.
+  Fini quand : trois textes, trois gestes ; jamais « c'est fait » pendant un chargement ou après une panne ; tant que la file n'est pas arrivée, aucun nombre nulle part (titre, pastilles, avancement) et « pas à jour » dans le bandeau. Preuve : test écran, puis ERP d'essai.
 - [ ] **L5S-174** Un chargement qui ne fait rien sauter. (SE22 · ÉCRAN · EX-43 · EX-42)
-  Fichiers : `relances/EtatsFile.jsx` (neuf), `src/styles/suivi/suivi.css` (neuf).
-  À faire : Lignes grises de la hauteur exacte des vraies (`src/ui/Skeleton.jsx`).
+  Fichiers : `relances/EtatsFile.jsx` (neuf), `src/styles/lead/suivi.css` (neuf).
+  À faire : Lignes grises de la hauteur exacte des vraies (`src/ui/Skeleton.jsx`), dans la même pièce blanche ; la colonne de droite garde sa largeur.
   Fini quand : décalage de la première ligne entre chargement et contenu : 0 px, mesuré aux deux tailles. Preuve : ERP d'essai (contrôle E).
 - [ ] **L5S-175** « Version darija à écrire ». (SE22 · ÉCRAN · EX-80)
   Fichiers : `relances/ToucheMessageDialog.jsx`, `relances/ToucheMessageDialog.test.jsx`.
@@ -1187,12 +1266,12 @@ Dépend de : SE15, SS26.
 Dépend de : SE15, SE16, SE17. Jugé en mode tactile du navigateur, 390 × 844. Le vrai téléphone est une tâche à part.
 
 - [ ] **L5S-176** Une ligne pensée pour le pouce. (SE23 · ÉCRAN · EX-46 · EX-45 · EX-56)
-  Fichiers : `relances/LigneSuivi.jsx` (neuf), `src/styles/suivi/suivi.css` (neuf).
-  À faire : 140 px au plus. Tout le texte déplie la ligne ; les gestes sont en dessous.
-  Fini quand : quatre lignes visibles une fois la file en haut ; largeur 390 sans défilement de côté ; nom et heure promise entiers. Preuve : ERP d'essai (contrôle E).
+  Fichiers : `relances/LigneSuivi.jsx` (neuf), `src/styles/lead/suivi.css` (neuf).
+  À faire : Contrôle et équipe en une ligne chacun, puis la file en pièces blanches. La ligne marquée est la carte bleu nuit, jusqu'aux bords de la pièce, avec le bouton doré. 140 px au plus. Tout le texte déplie la ligne ; les gestes sont en dessous, dans des colonnes fixes ; mots courts : « Répondu ».
+  Fini quand : première ligne entière sous 420 px ; quatre lignes visibles une fois la file en haut ; un seul bouton doré ; largeur 390 sans défilement de côté ; nom et heure promise entiers. Preuve : ERP d'essai (contrôle E).
 - [ ] **L5S-177** Des cibles de 44 pixels, à 8 pixels l'une de l'autre. (SE23 · ÉCRAN · EX-45)
-  Fichiers : `src/styles/suivi/suivi.css` (neuf), `relances/MenuPlus.jsx` (neuf), `frontend/e2e/mobile.spec.js`.
-  À faire : Tout le parcours : ligne, menu « Plus », réponses, report, bandeau « Annuler », contrôle, équipe.
+  Fichiers : `src/styles/lead/suivi.css` (neuf), `relances/MenuPlus.jsx` (neuf), `frontend/e2e/mobile.spec.js`.
+  À faire : Tout le parcours : ligne, menu « Plus » (une feuille qui monte du bas), pastilles de filtre, réponses, report, bandeau « Annuler », contrôle, équipe.
   Fini quand : un essai automatique mesure chaque cible : 0 sous 44 px, 0 écart sous 8 px. Preuve : ERP d'essai et `npx playwright test e2e/mobile.spec.js`.
 - [ ] **L5S-178** Appeler et revenir en deux touchers. (SE23 · ÉCRAN · EX-47 · EX-33)
   Fichiers : `relances/RetourAppel.jsx` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
@@ -1205,26 +1284,30 @@ Dépend de : SE15.
 
 - [ ] **L5S-179** Parcourir la file sans souris. (SE24 · ÉCRAN · EX-44 · EX-36 · SS-13)
   Fichiers : `relances/clavierFile.js` (neuf), `relances/FileSuivi.jsx` (neuf), `relances/FileSuivi.test.jsx` (neuf).
-  À faire : Flèches ou J et K, Entrée ouvre, P passe, Échap ferme, « ? » aide. Partir de `src/features/taches/lib/clavierListe.js`. Désactivable dans l'aide, choix gardé.
+  À faire : Flèches ou J et K, Entrée ouvre, P passe, Échap ferme, « ? » aide. Partir de `src/features/taches/lib/clavierListe.js`. Désactivable dans l'aide, choix gardé. Le cadre du clavier fait 2 px, visible sur le papier, sur le bleu nuit et sur le doré.
   Fini quand : la file entière se parcourt ; dans un champ de saisie, aucune lettre n'agit ; aucune touche seule ne ferme, n'archive ni n'arrête. Preuve : test écran, ce fichier de test.
 - [ ] **L5S-180** Un nom sur chaque champ, une annonce par geste. (SE24 · ÉCRAN · EX-55)
   Fichiers : `relances/FileSuivi.jsx` (neuf), `relances/LigneSuivi.jsx` (neuf), `src/test/a11y.test.jsx`.
   À faire : Une zone d'annonce unique : « noté pas joint, étape suivante jeudi ». Le bandeau « Annuler » est annoncé et atteignable au clavier.
   Fini quand : 0 erreur axe sur file, ligne dépliée, report, appel et contrôle ; un geste donne une annonce, une seule. Preuve : test écran, `npx vitest run src/test/a11y.test.jsx`.
 
-### SE25. Les couleurs (ÉCRAN)
+### SE25. Les couleurs et le thème sombre (ÉCRAN)
 
-Dépend de : SE22, SE23.
+Dépend de : SE19, SE21, SE22, SE23. Les jetons et leur essai viennent de SE30 ; ce lot juge les écrans finis, dans les deux thèmes.
 
-- [ ] **L5S-181** Séparer l'alerte du bouton. (SE25 · ÉCRAN · EX-58 · EX-60)
-  Fichiers : `src/styles/suivi/suivi.css` (neuf), `src/ui/contrast.test.mjs`.
-  À faire : L'or seulement sur le premier geste de la ligne marquée. L'alerte en rouge (variable `--destructive`), un seul signal par ligne, toujours en mots. Le cadre du clavier se voit sur l'or.
-  Fini quand : lisible en noir et blanc (capture) ; un seul bouton doré à la fois ; deux couleurs distinctes dans les deux thèmes, calculées. Preuve : `node --test src/ui/contrast.test.mjs`, puis ERP d'essai.
-  Attention : la campagne « Prise en main » (PR 1752) compte aussi un seul bouton doré par écran (`useCarteDoree`) : lire sa règle avant.
+- [ ] **L5S-181** Un seul bouton doré par écran, et l'alerte à part. (SE25 · ÉCRAN · EX-58 · EX-60)
+  Fichiers : `src/styles/lead/suivi.css` (neuf), `src/styles/lead/jetons-crm.test.mjs` (neuf), `relances/FileSuivi.test.jsx` (neuf).
+  À faire : L'or va à l'action suivante, à rien d'autre. L'alerte est rouge, un seul signal par ligne, toujours en mots. « Choisi » se montre d'une seule façon : bleu nuit.
+  Fini quand : un essai compte les boutons dorés sur chaque écran et chaque panneau ouvert : 0 ou 1 ; lisible en noir et blanc (capture) ; or et rouge distincts dans les deux thèmes, calculés ; le cadre du clavier se voit sur l'or. Preuve : `node --test src/styles/lead/jetons-crm.test.mjs`, le test écran, puis ERP d'essai.
+  Attention : la « Prise en main » (PR 1752) compte aussi un seul bouton doré par écran (`useCarteDoree`) : lire sa règle avant.
 - [ ] **L5S-182** Tout se lit, en clair comme en sombre. (SE25 · ÉCRAN · EX-59 · EX-61)
-  Fichiers : `src/styles/suivi/suivi.css` (neuf), `src/ui/contrast.test.mjs`.
-  À faire : Chaque couple texte et fond du suivi est écrit dans le test. Une couleur de fond prise comme couleur de texte est refusée.
-  Fini quand : 4,5 pour 1 partout, dans les deux thèmes ; mettre `--primary` sur un texte rend le test rouge. Preuve : `node --test src/ui/contrast.test.mjs`.
+  Fichiers : `src/styles/lead/suivi.css` (neuf), `src/styles/lead/jetons-crm.test.mjs` (neuf).
+  À faire : Chaque couple texte et fond employé dans `suivi.css` est écrit dans l'essai. Un couple neuf sans sa ligne rend l'essai rouge.
+  Fini quand : 4,5 pour 1 partout, dans les deux thèmes ; le texte 3 sur la surface 2 rend l'essai rouge ; 0 couleur écrite sur place dans nos feuilles et nos composants. Preuve : `node --test src/styles/lead/jetons-crm.test.mjs`.
+- [ ] **L5S-213** Finir le thème sombre. (SE25 · ÉCRAN · EX-59 · EX-58 · EX-66)
+  Fichiers : `src/styles/lead/jetons-crm.css` (neuf), `src/styles/lead/suivi.css` (neuf).
+  À faire : Les surfaces montent par marches : papier, pièce, ligne marquée. Le panneau bleu nuit et le message d'annulation restent bleu nuit, bordés d'un filet clair : jamais l'inversion claire des Chantiers. Le bouton doré ne change pas.
+  Fini quand : chaque vue capturée en sombre, à côté de la maquette en sombre et de l'écran « Aujourd'hui » des Chantiers en sombre ; les trois marches se distinguent ; aucun bloc blanc ; un seul doré. Preuve : ERP d'essai (contrôle E).
 
 ### SE26. Les mots et les titres (ÉCRAN)
 
@@ -1235,14 +1318,14 @@ Dépend de : SE03, SE21, SE22.
   À faire : Appliquer le lexique de SE03 aux écrans du suivi, du contrôle et de l'équipe.
   Fini quand : un test lit les textes rendus de chaque écran : 0 mot interdit ; un seul mot pour « en retard ». Preuve : test écran, ce fichier de test.
 - [ ] **L5S-184** Le bon titre et le nom des personnes. (SE26 · ÉCRAN · EX-70)
-  Fichiers : `pages/RelancesSuiviPage.jsx`, `pages/CockpitEquipePage.jsx`, `pages/RelancesSuiviPage.test.jsx`.
+  Fichiers : `pages/RelancesSuiviPage.jsx`, `pages/CockpitEquipePage.jsx`, `src/components/layout/routes.meta.js`, `pages/RelancesSuiviPage.test.jsx`.
   À faire : Titre de l'onglet par `useDocumentTitle`. Afficher `formatPersonName` au lieu de l'identifiant de connexion dans les listes de responsables.
   Fini quand : trois écrans, trois titres justes (le suivi dit « Clients » aujourd'hui) ; aucun identifiant affiché. Preuve : test écran, ce fichier de test.
-  Attention : le titre par défaut vit dans `src/components/layout/routes.meta.js`, qui n'est pas à nous : demande NEUVE.
+  Attention : le titre par défaut vit dans `src/components/layout/routes.meta.js`, fichier commun : nos lignes seulement, un commit à part, prévenir la session fiche.
 
 ### SE27. Retirer l'ancienne file (NETTOYAGE)
 
-Dépend de : SE23, SE24, SE25, SE26. **Reda : deux ou quatre gestes**. Seulement quand chaque lot d'écran a son verdict FIDÈLE ou PROCHE. Par défaut : quatre gestes, comme construit.
+Dépend de : SE23, SE24, SE25, SE26. Seulement quand chaque lot d'écran a son verdict FIDÈLE ou PROCHE. Quatre gestes par ligne : décidé (D-SUIVI-7), la version à deux gestes de la maquette n'est pas construite.
 
 - [ ] **L5S-185** Prouver que rien n'a disparu. (SE27 · NETTOYAGE · S-34 · SS-14)
   Fichiers : `relances/E2E_HOOKS.md` (neuf).
@@ -1303,10 +1386,10 @@ Aucune de ces tâches ne bloque un lot de code, et aucune n'est cochée par une 
 - [ ] **L5S-195** Compter les numéros faux. (à part · EX-75)
   À faire : Lecture seule : l'issue ne permet pas de les compter aujourd'hui ; chercher dans les notes, sans copier aucun numéro.
   Fini quand : un ordre de grandeur, avec la méthode écrite. Preuve : production, lecture seule.
-- [ ] **L5S-196** Régler les heures après la réponse du fondateur. (à part · EX-07)
-  À faire : Le fondateur ou une personne désignée change le réglage en production ; Claude vérifie en lecture seule que les nouvelles étapes tombent dedans.
+- [ ] **L5S-196** Vérifier en production les heures des appels d'après devis. (à part · EX-07)
+  À faire : Après la demande D17 et son déploiement par le fondateur : lire si le réglage posé en production est bien passé aux heures du 01/11 ; sinon, le fondateur ou une personne désignée le change dans l'écran des réglages. Puis vérifier, en lecture seule, que les nouvelles étapes tombent dedans.
   Fini quand : 0 nouvelle étape calculée hors des heures sur une semaine. Preuve : production.
-  Dépend : Reda : Q1, demande D17.
+  Dépend : demande D17, lot SS30 ; décision D-SUIVI-1.
 - [ ] **L5S-197** Mesurer le script quatre semaines. (à part · EX-30 · EX-50)
   À faire : Lire le compteur après quatre semaines, puis proposer de garder, réduire ou retirer le script.
   Fini quand : une note avec les deux nombres, sans nom de personne. Preuve : production, après quatre semaines.
@@ -1323,15 +1406,23 @@ Aucune de ces tâches ne bloque un lot de code, et aucune n'est cochée par une 
   À faire : Vérifier un matin ouvré que le message arrive une fois et ouvre la file.
   Fini quand : un message, un seul, le bon lien. Preuve : production, après la tâche planifiée.
   Dépend : demande D12, déploiement par le fondateur.
+- [ ] **L5S-214** Confier une fois au compte A les fiches des comptes B, C et D. (à part · EX-11 · EX-73)
+  À faire : Geste sur des données réelles, fait par le fondateur, ou sur sa demande expresse. D'abord une liste à blanc : combien de fiches et d'étapes par compte, combien de rappels promis, aucune fiche signée, aucun nom dans la note. Après son accord : l'outil « Confier », « Prévenir le client » décoché. La liste d'avant est gardée, pour pouvoir revenir.
+  Fini quand : le nombre de fiches passées égale celui de la liste à blanc ; 0 message parti ; 0 fiche ouverte chez B, C et D ; l'historique de chaque fiche dit le changement. Preuve : production, avant et après, en nombres seulement.
+  Dépend : décision D-SUIVI-2 ; l'outil d'aujourd'hui (`crm/delegation.py`) passe tout un compte d'un coup, SS34 permet de choisir.
+- [ ] **L5S-215** Mettre le compte A de permanence le week-end. (à part · EX-08)
+  À faire : Réglage en production, dans l'écran des permanences de l'équipe, par le fondateur ou sur sa demande : samedi et dimanche au compte A.
+  Fini quand : une demande d'essai du samedi arrive chez le compte A sur l'ERP d'essai ; en production, lecture seule : les deux demi-journées de chaque jour portent ce compte. Preuve : production, lecture seule après le geste.
+  Dépend : décision D-SUIVI-9.
 
 ## Contrôle de sortie de la campagne
 
 - [ ] Chaque lot du tableau est fusionné, ou nommé avec ce qu'il attend.
 - [ ] `tests_parcours_suivi.py`, `tests_cad17_parite_promesse_effet.py`, les deux tables figées et `check_garde_contact.py` verts sur `main`.
-- [ ] Les trois files d'essai rejouées de bout en bout, aux deux tailles, dans les deux thèmes : aucun ÉLOIGNÉ.
-- [ ] Mesures de la page collées : première ligne sous 320 px et 420 px, moins de 1,5 s avec 393 lignes, 0 relecture entière après un geste, 0 cible sous 44 px.
+- [ ] Les trois files d'essai rejouées de bout en bout, aux deux tailles, dans les deux thèmes, à côté de la maquette et d'une capture des Chantiers : aucun ÉLOIGNÉ.
+- [ ] Mesures de la page collées : première ligne sous 320 px et 420 px, ligne de 64 px au plus (140 au téléphone), contraste de 4,5, un seul bouton doré, moins de 1,5 s avec 393 lignes, 0 relecture entière après un geste, 0 cible sous 44 px.
 - [ ] Aucun message réel envoyé pendant la campagne.
-- [ ] La liste des choix pris par défaut, avec les questions Q1 à Q6, est relue par le fondateur.
+- [ ] Les choix non confirmés (raisons de « Froid », motifs de « Perdue », qui compte comme recrue) sont relus par le fondateur.
 
 
 ## C. Le compte
@@ -1340,12 +1431,12 @@ Aucune de ces tâches ne bloque un lot de code, et aucune n'est cochée par une 
 |---|---|---|---|---|
 | GEL | 3 | 12 | 2 | 8 |
 | RANGEMENT | 5 | 12 | 3 | 7 |
-| NETTOYAGE | 6 | 12 | 4 | 10 |
-| DÉFAUT | 11 | 27 | 3 | 10 |
-| ÉCRAN | 11 | 37 | 17 | 55 |
-| Total | 36 | 100 | 29 | 90 |
+| NETTOYAGE | 6 | 13 | 4 | 10 |
+| DÉFAUT | 11 | 28 | 3 | 10 |
+| ÉCRAN | 11 | 39 | 19 | 64 |
+| Total | 36 | 104 | 31 | 99 |
 
-Plus 10 tâches à part. En tout : 200 tâches.
+Plus 12 tâches à part. En tout : 215 tâches.
 
 Dans la file serveur, le type ÉCRAN veut dire « ce que le serveur doit rendre pour un lot d'écran ».
 
@@ -1353,41 +1444,68 @@ Dans la file serveur, le type ÉCRAN veut dire « ce que le serveur doit rendre 
 
 ### D1. Le fondateur
 
-| Question | Lots et tâches | Sans réponse, on fait |
-|---|---|---|
-| Q1 | SS30 (L5S-086 à L5S-087) | rien ne change dans les réglages ; l'écart est compté ; une heure promise est gardée |
-| Q2 | SS34 (L5S-096 à L5S-100) ; SE21 (L5S-168 à L5S-172) | rien n'est déplacé tout seul ; le contrôle montre les fiches avec « Confier à » |
-| Q3 | SS18 (L5S-048 à L5S-049) | « joint » compte les visites acceptées, anciens chiffres recalculés |
-| Q4 | SE14 (L5S-142 à L5S-145) | un seul geste après un message ouvert depuis l'ERP, avec « Annuler » 24 h |
-| Q5 | SE21 (L5S-168 à L5S-172) | une seule vue d'équipe, sur `/crm/cockpit-equipe` ; le suivi y conduit |
-| Q6 | SE17 (L5S-153 à L5S-157) | deux formes de script, mesure sur quatre semaines |
-| deux ou quatre gestes | SE27 (L5S-185 à L5S-186) | quatre gestes par ligne |
+**Plus aucune question n'arrête ni ne conditionne un lot.** Les réponses du 27/12/2026 (`DECISIONS-FONDATEUR.md`), et où elles vivent :
 
-Aucun lot n'est arrêté par ces questions : le choix par défaut est construit, et une autre réponse se corrige dans un lot neuf. Seule SS30 ne change aucun réglage sans réponse.
+| Décision | Réponse | Lots et tâches |
+|---|---|---|
+| D-SUIVI-1 | les heures du 01/11 valent aussi pour l'après-devis ; heure promise gardée | SS30, avec la demande D17 ; vérification à part (L5S-196) |
+| D-SUIVI-2 | les fiches de B, C et D confiées une fois au compte A | l'outil : SS34, SE21 ; le transfert réel : à part (L5S-214) |
+| D-SUIVI-3 | « joint » compte la visite acceptée | SS18 |
+| D-SUIVI-4 | « Sans réponse » en un geste, après ouverture | SE14 |
+| D-SUIVI-5 | une seule vue d'équipe | SE21 |
+| D-SUIVI-6 | deux formes de script, cinq questions au plus, quatre semaines de mesure | SE17, SS33 |
+| D-SUIVI-7 | quatre gestes par ligne | SE13 ; SE27 ne garde que le retrait de l'ancienne file |
+| D-SUIVI-8 | vieux retard à 5 jours ouvrés, congés déduits | SE30 (le seuil), SE13, SS09, SS23 |
+| D-SUIVI-9 | permanence du week-end au compte A | à part (L5S-215) |
+| D-SUIVI-10 | style maison, la maquette fait foi | tous les lots d'écran à partir de SE30 |
+
+**Encore pris à sa place, non confirmés** (`maquette/CHOIX-PRIS.md`) : on construit le choix par défaut, une autre réponse se corrige dans un lot neuf.
+
+| Choix | Par défaut | Où |
+|---|---|---|
+| Les raisons de « Froid » | les quatre raisons de la maquette, dans une seule liste | SE13 (« Classer »), SS20, SE20 |
+| Les motifs de « Perdue » | les motifs que l'ERP a déjà (table `MotifPerte`) | SE13 (« Classer »), SE14 |
+| Qui compte comme recrue | qui n'a jamais choisi sa forme de script voit le script entier | SE17 |
+
+**Gestes réels en production.** Confier les fiches et poser la permanence ne sont pas des tâches de code. Le fondateur les fait, ou les demande expressément, après une liste à blanc.
 
 ### D2. Une autre session
 
 | Attente | Chez qui | Tâches |
 |---|---|---|
-| Demandes neuves | session fiche, sauf mention, à envoyer : lire `ordre_prochaine_touche()` dans `crm/views_assistant.py` (SS09) ; appeler la garde du gabarit avant d'enregistrer dans `apps/parametres/views_referentiels.py` (SS14, propriétaire des réglages) ; écarter les rappels promis du report en lot de `crm/fiche_bulk.py` (SS22) ; une ligne dans `crm/urls.py` pour les absences (SS28) et les remarques (SS33) ; droit de l'entrée « équipe » dans `src/features/crm/module.config.jsx` (SE21) ; titre dans `src/components/layout/routes.meta.js` (SE26) ; `ISSUES_JOINT` dans `crm/signaux.py` (SS18) ; avertir à la fermeture d'un compte (SS27, propriétaire des comptes) | voir les lots cités |
 | D1 | session fiche (remplacement dans `views.py`) | rien chez nous après SS09 |
 | D2 | session fiche (remplacement dans `views.py`) | rien chez nous après SS10 |
 | D3 | session fiche (lot S09, L5F-031) | SS34 attend ce lot |
 | D4 | session fiche (lot S22, L5F-072) | L5S-100 |
 | D5 | session fiche (lot S09, L5F-032) | rien chez nous après SS05 |
-| D8 | session fiche, `fiche_funnel.py` | L5S-088, L5S-187 |
-| D9 | session fiche, `fiche_funnel.py` | L5S-089, L5S-090, L5S-166, L5S-187 |
-| D10 | session fiche, champ sur la fiche | L5S-093 |
-| D11 | session fiche, tables neuves | L5S-091, L5S-092, L5S-094 |
-| D12 | session fiche, message du matin | L5S-098, L5S-200 |
-| D13 | session fiche, choisir des fiches | L5S-096, L5S-170 |
-| D14 | session fiche, contenu du panneau et adresse | L5S-159 |
+| D8 | session fiche, `fiche_funnel.py` : **acceptée**, dans un lot à elle après ses gels | L5S-088, L5S-187 |
+| D9 | session fiche, `fiche_funnel.py` : pas de tâche chez elle à ce jour | L5S-089, L5S-090, L5S-166, L5S-187 |
+| D10 | session fiche, champ sur la fiche : pas de tâche chez elle à ce jour | L5S-093 |
+| D11 | session fiche, tables neuves : pas de tâche chez elle à ce jour | L5S-091, L5S-092, L5S-094 |
+| D12 | session fiche, message du matin : pas de tâche chez elle à ce jour | L5S-098, L5S-200 |
+| D13 | session fiche, choisir des fiches : **acceptée**, dans un lot à elle après ses gels | L5S-096, L5S-170 |
+| D14 | session fiche, contenu du panneau : **acceptée** (L5F-268, L5F-269), avec notre adresse | L5S-159 |
 | D15 | propriétaire de l'entrée des leads, `dispatch_views.py` | L5S-099 |
 | D16 | ventes, devis expiré | L5S-090, L5S-166 |
-| D17 | réglages, `apps/parametres` | L5S-087, L5S-095, L5S-196 |
+| D17 | réglages, `apps/parametres` : heures décidées (D-SUIVI-1), à envoyer | L5S-204, L5S-095, L5S-196 |
 | D18 | propriétaire de « Ma file », `frontend/src/features/queue` | L5S-099 |
+| Neuve 1 | session fiche, **acceptée** (L5F-264) : `crm/views_assistant.py` lit `ordre_prochaine_touche()` | déclenchée par la fusion de SS09 |
+| Neuve 2 | session fiche, **acceptée** (L5F-265) : `crm/fiche_bulk.py` écarte les rappels promis | déclenchée par la fusion de SS22 |
+| Neuve 3 | session fiche, **acceptée** (L5F-266) : les lignes de `crm/urls.py` pour les absences et les remarques | déclenchée par SS28, puis SS33 |
+| Neuve 4 | session fiche, **acceptée** (L5F-267) : `crm/signaux.py` lit notre définition de « joint » | déclenchée par la fusion de SS18 |
+| Garde du gabarit | propriétaire des réglages, `apps/parametres/views_referentiels.py` : à envoyer | SS14 |
+| Compte fermé | propriétaire des comptes, avertir à la fermeture : à envoyer | SS27 |
+| Un seul rail CRM | session fiche : à envoyer, elle n'a pas répondu | SE30 |
 
-La PR 1752 retient les lots marqués « oui » dans le tableau A, et ceux qui en dépendent.
+**Ce que nous devons à la session fiche**
+
+| Elle attend | Chez nous | Ses tâches |
+|---|---|---|
+| `retard_max_par_lead`, pour la pastille de retard de sa liste | L5S-201 | L5F-248 (son lot S25) |
+| l'ordre de notre file, pour ses flèches précédent et suivant | L5S-203 | L5F-269 |
+| le bloc « Prochaine action », à poser en haut de sa fiche | L5S-208 à L5S-210 | son lot E53 (L5F-258, L5F-259) |
+
+**Fichiers communs.** `src/features/crm/module.config.jsx` et `src/components/layout/routes.meta.js` : chaque session écrit ses propres lignes, dans un commit à part, et prévient l'autre. Son lot E57 (L5F-270) avait prévu de poser les nôtres : il n'a plus lieu d'être. Les demandes acceptées partent à l'ouverture de notre PR, pas après.
 
 ## E. Couverture des 79 exigences
 
@@ -1399,11 +1517,11 @@ La PR 1752 retient les lots marqués « oui » dans le tableau A, et ceux qui en
 | EX-04 | 062, 063, 135 |  |
 | EX-05 | 066, 165, 193 |  |
 | EX-06 | 012, 050, 051, 052, 165 |  |
-| EX-07 | 086, 087, 196 | D17 (réglages) |
-| EX-08 | 064, 135 |  |
-| EX-09 | 097, 139, 163 |  |
+| EX-07 | 086, 087, 204, 196 | D17 (réglages) |
+| EX-08 | 064, 135, 215 |  |
+| EX-09 | 202, 097, 139, 163 |  |
 | EX-10 | 082, 083, 172 |  |
-| EX-11 | 096, 097, 170 | D13 |
+| EX-11 | 096, 097, 170, 214 | D13 |
 | EX-12 | 002, 053, 139, 149, 157, 192 |  |
 | EX-13 | 078, 142, 144 |  |
 | EX-14 | 002, 054, 145 |  |
@@ -1414,26 +1532,26 @@ La PR 1752 retient les lots marqués « oui » dans le tableau A, et ceux qui en
 | EX-19 | 088, 089, 187 | D8 |
 | EX-20 | 012, 055, 056, 057, 090, 166 | D9, D16 |
 | EX-22 | 012, 090 | D9, D16 |
-| EX-23 | 041, 042 |  |
+| EX-23 | 201, 041, 042, 202 |  |
 | EX-24 | 060, 067, 068, 162 |  |
-| EX-25 | 048, 049, 164 | liste de `crm/signaux.py` |
+| EX-25 | 048, 049, 164 | liste de `crm/signaux.py` (acceptée) |
 | EX-26 | 091, 188 | D11 |
 | EX-27 | 098, 200 | D12 |
 | EX-28 | 099 | D18 |
 | EX-29 | 095, 190 | D17 |
 | EX-30 | 094, 190, 197 | D11 |
-| EX-31 | 134 |  |
+| EX-31 | 206, 208, 211, 134 |  |
 | EX-32 | 143 |  |
-| EX-33 | 140, 178, 191 |  |
+| EX-33 | 208, 140, 178, 191 |  |
 | EX-34 | 142 |  |
 | EX-35 | 150, 151 |  |
-| EX-36 | 145, 179 |  |
+| EX-36 | 212, 145, 179 |  |
 | EX-37 | 149 |  |
-| EX-38 | 158, 159 | D14 |
+| EX-38 | 203, 158, 159 | D14 |
 | EX-39 | 009, 058, 059, 060, 089, 146, 147 | D9 |
-| EX-40 | 148 |  |
+| EX-40 | 209, 148 |  |
 | EX-41 | 076, 126, 127, 137 |  |
-| EX-42 | 005, 069, 169, 173, 174 |  |
+| EX-42 | 005, 069, 209, 169, 173, 174 |  |
 | EX-43 | 004, 005, 074, 075, 106, 124, 125, 136, 159, 174 |  |
 | EX-44 | 179 |  |
 | EX-45 | 176, 177, 191 |  |
@@ -1444,25 +1562,25 @@ La PR 1752 retient les lots marqués « oui » dans le tableau A, et ceux qui en
 | EX-51 | 129, 156 |  |
 | EX-52 | 056, 068, 163, 166 |  |
 | EX-53 | 128, 160 |  |
-| EX-54 | 168, 169, 198 | menu, demande neuve |
+| EX-54 | 168, 169, 198 |  |
 | EX-55 | 180, 199 |  |
-| EX-56 | 070, 138, 176 |  |
-| EX-57 | 139 |  |
-| EX-58 | 181 |  |
-| EX-59 | 182 |  |
-| EX-60 | 061, 063, 135, 181 |  |
-| EX-61 | 138, 182 |  |
+| EX-56 | 070, 138, 212, 176 |  |
+| EX-57 | 208, 139 |  |
+| EX-58 | 205, 207, 208, 212, 181, 213 |  |
+| EX-59 | 205, 182, 213 |  |
+| EX-60 | 061, 063, 202, 207, 135, 138, 181 |  |
+| EX-61 | 205, 207, 138, 182 |  |
 | EX-62 | 138, 162, 164 |  |
 | EX-63 | 153 |  |
 | EX-64 | 079, 164 |  |
-| EX-65 | 069, 134, 160, 161, 168 |  |
-| EX-66 | 141 |  |
+| EX-65 | 069, 206, 211, 134, 160, 161, 168 |  |
+| EX-66 | 141, 213 |  |
 | EX-67 | 141 |  |
 | EX-68 | 145 |  |
-| EX-70 | 049, 110, 183, 184 | titre, demande neuve |
+| EX-70 | 049, 110, 183, 184 |  |
 | EX-71 | 010, 045, 046, 194 |  |
 | EX-72 | 084, 085, 167 |  |
-| EX-73 | 080, 171 | fermeture de compte, demande neuve |
+| EX-73 | 080, 171, 214 | fermeture de compte, demande à envoyer |
 | EX-74 | 072, 140 |  |
 | EX-75 | 093, 189, 195 | D10 |
 | EX-76 | 061, 062, 065, 135, 137 |  |
@@ -1471,7 +1589,7 @@ La PR 1752 retient les lots marqués « oui » dans le tableau A, et ceux qui en
 | EX-79 | 011, 038, 039 |  |
 | EX-80 | 073, 175 |  |
 | EX-81 | 003, 044 |  |
-| EX-82 | 083, 096, 133, 152, 170, 172 |  |
+| EX-82 | 083, 096, 209, 133, 152, 170, 172 |  |
 
 Les nombres sont ceux des tâches L5S-nnn. Aucune exigence n'est sans tâche.
 
@@ -1490,7 +1608,9 @@ Les nombres sont ceux des tâches L5S-nnn. Aucune exigence n'est sans tâche.
 - Les seuils de taille après découpe (« sous 1 750 lignes », « sous 700 lignes ») sont estimés d'après la longueur actuelle des fonctions.
 - « Deux options » d'un devis (EX-74) : je n'ai pas trouvé de sélecteur côté ventes. La tâche dit quoi rendre en attendant.
 - Les noms et numéros des lots de la session fiche viennent de son cahier du 27/12 ; ils peuvent changer quand il entre dans un plan.
-- Les fichiers de la PR 1752 ont été lus par ses différences, pas exécutés. Elle peut encore bouger.
+- La PR 1752 est fusionnée ; ses fichiers ont été lus par leurs différences, pas exécutés. Les numéros de ligne de ce cahier datent d'avant elle, sauf mention.
+- Le nouveau dessin n'a été vu que dans la maquette, encore en retouche le 27/12. Ni la pleine fenêtre des trois routes, ni la place de la cloche, de la recherche et du compte sans l'en-tête de l'ERP n'ont été essayées.
+- La session fiche n'a pas encore répondu sur trois points : un seul rail pour tout le CRM, le nom `src/styles/lead/jetons-crm.css`, et notre bloc « Prochaine action » à la place du sien.
 - Comment les 393 étapes de l'ERP d'essai y sont nées. La restauration d'une fiche archivée n'a pas été essayée : la tâche L5S-052 commence par ce test.
 - La vitesse avec 393 lignes, la fenêtre à côté sans le contenu de D14, et la hauteur de ligne avec la vraie police n'ont pas été essayées.
 - Le compte des anciennes étapes posées la nuit, des appels sans issue et des numéros faux vit en production : tâches à part.
@@ -1537,3 +1657,47 @@ Source : `CONTRE-LECTURE-TACHES.md`, 27/12/2026. Chaque preuve a été relue dan
 | CT-34 | appliqué ailleurs | aucun test ne la nomme : cas ajouté à L5S-012, qui parle du Froid et des réveils, plutôt qu'à l'annulation |
 
 Facultatif, section 10 : les trois remarques sont reprises (L5S-167, L5S-094, et la règle « Se passer la main »).
+
+## I. Mise à jour du 27/12/2026
+
+Quatre causes : le nouveau dessin, la fusion de la PR 1752, les réponses du fondateur, les accords avec la session fiche. Les numéros L5S-001 à L5S-200 n'ont pas bougé ; les tâches neuves vont de L5S-201 à L5S-215.
+
+**Pour les sessions déjà lancées.** SS01 à SS05, SE01 à SE04 et SE06 : mêmes tâches, mêmes fichiers, même « fini quand ». Seul change ce qui parlait de la PR 1752 (SS01, SE04, SE06) : repartir de `origin/main`.
+
+| Lot | Ce qui a changé |
+|---|---|
+| SS01, SS07, SE04, SE06, SE07 | mention de la PR 1752 mise à jour, rien d'autre |
+| SS06, SS17, SE05 | n'attendent plus la PR 1752 ; repartir de `origin/main` et relire les noms qu'elle a changés |
+| SS08, SS10, SS12, SS25, SE11 | libres ; mêmes noms à relire avant de les déplacer ou d'en changer la description |
+| SS09 | tâche neuve L5S-201 : `retard_max_par_lead` ; demande `views_assistant.py` acceptée |
+| SS18 | n'est plus une question : « joint » compte la visite acceptée ; la session fiche lira notre définition |
+| SS19 | n'attend plus la PR 1752, seulement SS06 pour deux tâches |
+| SS22 | sert aussi le compte par canal, pour les pastilles de filtre ; demande `fiche_bulk.py` acceptée |
+| SS23 | tâche neuve L5S-202 : `jours_retard` sur chaque ligne |
+| SS24 | filtre par canal ; tâche neuve L5S-203 : l'ordre de la file, pour les flèches de la fiche |
+| SS28, SS33 | leurs lignes de `crm/urls.py` sont acceptées |
+| SS30 | le réglage change vraiment : tâche neuve L5S-204, par la demande D17 |
+| SS34 | plus de question ; l'outil seulement, aucun transfert réel |
+| SE30 | **lot neuf** : jetons, coque, signes d'état |
+| SE31 | **lot neuf** : le bloc « Prochaine action », un seul composant pour les deux sessions |
+| SE12 | récrit : coque montée (L5S-211, neuve), file en une seule pièce, colonne de droite dès 1280 px, une ligne chacun en dessous, pastilles de filtre avec compte |
+| SE13 | récrit : ligne de 60 px, quatre gestes sans contour, pastille « 7 j » ; tâche neuve L5S-212 : ligne marquée, papier ou carte bleu nuit |
+| SE14 | décidé : « Sans réponse » en un geste ; le bloc de droite suit la ligne marquée |
+| SE15 | l'annulation devient un message flottant bleu nuit |
+| SE16 | ordre fixe : jour, heure, note, suite ; une seule phrase d'aide |
+| SE17 | décidé : deux formes ; en disposition large, l'appel se conclut dans « Prochaine action » ; aucun bouton doré pendant l'appel |
+| SE18 | la fiche à côté remplace la colonne de droite ; D14 acceptée |
+| SE19 | le contrôle devient une pièce à trois nombres, ou une ligne ; barres vraies ; page sur une grille de 12 |
+| SE21 | décidé : une seule vue ; pièce Équipe, ou une ligne ; nous écrivons nos lignes du menu |
+| SE22 | aucun nombre tant que la file n'est pas arrivée |
+| SE23 | la ligne marquée est la carte bleu nuit ; « Plus » est une feuille qui monte |
+| SE24 | cadre du clavier visible sur le bleu nuit et sur le doré |
+| SE25 | récrit : un seul doré par écran, essai des contrastes ; tâche neuve L5S-213 : thème sombre |
+| SE26 | nous écrivons nos titres dans `routes.meta.js` |
+| SE27 | la question « deux ou quatre gestes » disparaît ; seul reste le retrait de l'ancienne file |
+| Contrôle E | deux images à côté de chaque capture (maquette et Chantiers), quatre mesures collées, un passage à 1279 px |
+| À part | trois tâches précisées ou neuves : heures en production (L5S-196), transfert réel au compte A (L5S-214), permanence (L5S-215) |
+
+Sans changement : SS02 à SS05, SS11, SS13 à SS16, SS20, SS21, SS26, SS27, SS29, SS31, SS32, SS35, SS36, SE01 à SE03, SE08 à SE10, SE20, SE28, SE29.
+
+Retiré du cahier : la colonne « Bloqué par 1752 » et la colonne « Reda » du tableau A. La feuille `src/styles/suivi/` prévue devient `src/styles/lead/suivi.css` : le registre des propriétaires range déjà `styles/lead` chez le lead.

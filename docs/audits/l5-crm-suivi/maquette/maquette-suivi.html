@@ -99,6 +99,8 @@
   --survol:#ebe9e2;--geste-marque:#ffffff;--voile:rgba(12,19,53,.38);--habillage:#ebe9e2;
   /* le croquis de la ligne et du cockpit d'aujourd'hui : les couleurs de l'ancien écran */
   --vieux-fond:#f6f8fc;--vieux-trait:#dde3f0;--vieux-bord:#adb5cd;--vieux-pale:#5a6488;--vieux-puce:#eef1f8;--vieux-rouge:#b3402a;--vieux-or:#e8b54a;--vieux-encre:#1a1505;
+  --vieux-papier:#ffffff;
+  --fleche:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%234a5072' stroke-width='1.800' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   color-scheme:light;
 }
 /* ===== Thème sombre : le fichier commun ne donne que le panneau (#1a2350) ; le reste est de cette page ===== */
@@ -106,7 +108,7 @@
   --fond:#070b20;--surface:#121a3f;--surface-2:#1a2350;--surface-3:#1f2a5c;--a-venir:rgba(255,255,255,.16);
   --texte-1:#f3f5fb;--texte-2:#a9b0cf;--texte-3:#9aa1c2;
   --filet:rgba(255,255,255,.09);--filet-fort:rgba(255,255,255,.16);--contour-champ:#7f88b5;
-  --trait-lignes:rgba(255,255,255,.26);--actif:#3a4a98;--or-trait:#e2b54a;--or-texte:#e2b54a;
+  --trait-lignes:var(--filet-fort);--actif:#3a4a98;--or-trait:#e2b54a;--or-texte:#e2b54a;
   --panneau-nuit:#1a2350;
   --panneau-lumiere:radial-gradient(130% 150% at 100% 0,rgba(226,181,74,.10),rgba(226,181,74,0) 55%),linear-gradient(165deg,#212c64,#1a2350 58%);
   --panneau-filet:rgba(255,255,255,.18);
@@ -121,6 +123,8 @@
   --ombre-menu:inset 0 0 0 1px rgba(255,255,255,.12),0 18px 48px -8px rgba(0,0,0,.6);
   --ombre-nuit:0 14px 34px rgba(0,0,0,.35);
   --survol:#2a3670;--geste-marque:#2d3a7a;--voile:rgba(3,5,16,.66);--habillage:#0d1330;
+  --vieux-fond:#dedbd1;--vieux-papier:#ebe9e2;--vieux-puce:#dedbd1;--vieux-pale:#4a5072;
+  --fleche:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a9b0cf' stroke-width='1.800' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -666,6 +670,144 @@ label.caseb{display:inline-flex;gap:10px;align-items:center;font-weight:400;min-
 [data-ecran="tel"] .ligne:first-child::before{display:none}
 [data-ecran="tel"] .gestes,[data-ecran="tel"][data-gestes="2"] .gestes{margin-top:8px}
 [data-ecran="tel"] .bloc.cas-l{background:none;box-shadow:none;padding:0}
+
+/* ===== Passe du 27/12, après VERDICT-BEAUTE.md ===== */
+/* la file : colonnes de gestes au même pas, ligne marquée allégée quand le panneau est là */
+.gestes{grid-template-columns:104px 74px 86px 64px 32px}
+[data-gestes="2"] .gestes{grid-template-columns:104px 74px 32px}
+.gestes.seul .plus{grid-column:-2/-1}
+[lang="ar"]{position:relative;top:-2px}
+.liste .ordre{height:60px;padding:14px 0 0}
+.liste .avis{height:48px;margin:12px 0 0;padding:0 8px 0 16px;border-radius:var(--r-tuile)}.liste .avis .b{min-height:32px}
+.ordre+.groupe,.avis+.groupe{padding-top:6px}
+.liste .defile{padding-bottom:120px}
+.pied{position:relative;min-height:36px;border-top:0}
+[data-ecran="ord"] .pied::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:32px;background:linear-gradient(to bottom,transparent,var(--surface));pointer-events:none}
+.tl,.tab td{border-top-color:var(--trait-lignes)}
+.pastille{top:3px;right:4px}
+.ajour.non{color:var(--texte-2)}
+/* à droite, la dernière pièce va jusqu'en bas */
+.cote>:last-child{flex:1 0 auto;display:flex;flex-direction:column}
+.cote>:last-child .equipiers{margin-block:auto}
+.action .gris{background:var(--panneau-tuile-2)}
+/* le message d'un geste */
+.flot{position:absolute;left:12px;right:12px;bottom:52px;z-index:30;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.flot>*{pointer-events:auto}
+.bandeau{position:static;transform:none;max-width:100%}
+.coche.neutre{background:var(--surface-3);color:var(--texte-2)}
+.vide .gros span{color:var(--texte-2)}
+/* champs : pleins, sans contour */
+.champ{border:0;min-height:44px;background:var(--surface-3);padding:11px 12px;line-height:20px}
+.champ:hover{background:var(--survol)}
+select.champ{appearance:none;background-image:var(--fleche);background-repeat:no-repeat;background-position:right 10px center;padding-right:34px}
+.form>*,.form>div:has(>textarea){max-width:none}
+.form>p{max-width:78ch}
+.form>.nu{margin-left:-14px}
+/* reporter : le jour, l'heure, la note, la suite */
+.repo{gap:10px;padding:14px 16px 10px}
+.repo .lh{width:52px;flex:none}
+.repo .caseb{margin-left:8px;min-height:40px}
+.repo .ln{flex-wrap:nowrap}
+.repo .une-l{margin:0;flex:1;min-height:40px;height:40px;padding:10px 12px;resize:none}
+.repo .une-l::placeholder{color:var(--texte-2);opacity:1}
+.repo>p,.repo .pied-r p{max-width:none}
+.repo .pied-r{flex-wrap:nowrap}
+/* contrôle : une grille de 12, six et six ; tous les chiffres sur la même ligne */
+.haut{grid-template-columns:repeat(12,minmax(0,1fr))}
+.haut>.bloc-nuit{grid-column:span 6}.haut>.chiffre{grid-column:span 2}
+.bloc-nuit,.chiffre{min-height:176px}
+.bloc-nuit{padding:18px 24px 16px}
+.chiffre{padding:18px 18px 16px}
+.chiffre .lab2{margin-bottom:0;line-height:18px}
+.haut .gros{margin-top:8px;flex-wrap:nowrap;height:48px;align-items:baseline}
+.haut .c58{line-height:48px}.haut .c38{line-height:61px}
+.haut .chiffre .p13{margin-top:auto;font-size:var(--t-12);line-height:16px;min-height:0;padding-top:8px}
+.barres{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:auto;padding-top:12px}
+.barres>*::before{display:none}
+.barres i{display:block;height:6px;border-radius:var(--r-bouton);background:var(--panneau-tuile-2);margin-bottom:6px;overflow:hidden}
+.barres i::before{content:"";display:block;height:100%;width:calc(var(--n)*100%);border-radius:var(--r-bouton);background:var(--panneau-regler)}
+.barres .c{display:inline;margin-right:6px}
+@container zone (max-width:1000px){.haut>.bloc-nuit{grid-column:1/-1}.haut>.chiffre{grid-column:span 4}}
+/* équipe : les deux colonnes finissent ensemble */
+.cg.eq{align-items:stretch}
+.cg.eq>.pile{align-content:stretch;display:flex;flex-direction:column}
+.cg.eq>.pile>*{flex:none}.cg.eq>.pile>:last-child{flex:1 0 auto}
+.page>.pile:has(>.eq){min-height:100%;grid-template-rows:auto}
+.page:has(.eq){padding-bottom:16px}
+.tab.gens th:nth-child(4),.tab.gens td:nth-child(4){text-align:center}
+.tab .nb{text-align:center;margin:0}
+.du-au .champ{flex:1 1 118px;min-width:0;width:auto;padding:11px 8px}
+.du-au label[for="arem"]{flex-basis:100%;margin-bottom:-4px}
+[data-theme="sombre"] .av.arrete{background:var(--survol)}
+/* menu « Plus » au téléphone : une feuille qui monte du bas */
+[data-ecran="tel"] .feuille .menu{position:static;width:auto;padding:0;box-shadow:none;background:none}
+[data-ecran="tel"] .menu button{padding:0 4px;font-size:var(--t-14)}
+[data-ecran="tel"] .menu hr{margin:0}
+.mq-essai{z-index:34}
+/* avant / après : deux vraies vues réduites, à la même taille */
+.ecrans{grid-template-columns:420px 420px minmax(0,1fr)}
+.vieux{background:var(--vieux-papier)}
+.vgt{width:420px;height:251px;margin:12px 0;border-radius:var(--r-tuile);overflow:hidden;box-shadow:var(--ombre-menu)}
+.vg{width:1440px;height:860px;transform:scale(.29167);transform-origin:0 0;background:var(--fond);display:flex;flex-direction:column;position:relative;pointer-events:none}
+.vg *{transition:none!important}
+.anc{background:var(--vieux-fond);color:var(--nuit);padding:20px;gap:12px;font-size:var(--t-18);line-height:24px}
+.anc .ca{flex:none;background:var(--vieux-papier);border:1px solid var(--vieux-trait);border-radius:var(--r-tuile);padding:18px 24px;overflow:hidden}
+.anc .ca b,.anc .ca>span{display:block}.anc .ca>span{color:var(--vieux-pale)}
+.anc .g{font-size:var(--t-24);line-height:32px}
+.anc i{display:inline-block;border-radius:var(--r-puce);background:var(--vieux-trait)}
+.anc i.f{background:var(--vieux-bord)}.anc i.bl{background:var(--vieux-bord);opacity:.7}
+.anc p{margin-top:12px}
+.anc .lg{display:flex;gap:16px;margin-top:20px}.anc .pt{width:300px;display:grid;gap:12px}
+.anc .al{display:inline-block;margin:10px 0 2px;padding:4px 16px;border-radius:var(--r-puce);background:var(--vieux-puce);color:var(--vieux-rouge);font-weight:600}
+.anc .tr{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;flex:1;min-height:0}
+@container zone (max-width:1000px){.ecrans{grid-template-columns:repeat(auto-fit,420px)}}
+/* l'équipe : une rangée par personne quand la hauteur le permet, des ronds sinon */
+.equipiers b{display:none}
+@media (min-height:860px){.cote .equipiers{display:flex;flex-direction:column;justify-content:space-evenly;flex:1;gap:4px;margin:8px 0 10px}
+.cote>:last-child .equipiers{margin-block:8px 10px}
+.cote .equipiers>span{display:flex;align-items:center;gap:12px;font-size:var(--t-13);line-height:18px}.cote .equipiers b{display:block;margin-right:auto;color:var(--texte-1);font-weight:400}.cote .equipiers .av{width:28px;height:28px;font-size:var(--t-12)}}
+.sans-ini .ini{display:none}
+@container zone (min-width:1000px){.sans-ini .rang{grid-template-columns:minmax(0,1fr) auto}}
+.quatre{flex-wrap:nowrap}.quatre .b{flex:1;padding:0 6px;white-space:nowrap}
+.page>.pile:has(>.eq){align-content:stretch}
+/* téléphone */
+[data-ecran="tel"] .defile>.ordre{height:24px;padding:0 2px}
+[data-ecran="tel"] .ordre+.groupe{padding-top:6px}
+[data-ecran="tel"] .lignes{padding:0}
+[data-ecran="tel"] .ligne{padding:0 14px}
+[data-ecran="tel"] .ligne::before{left:14px;right:14px}
+[data-ecran="tel"] .marquee{border-radius:var(--r-panneau)}
+[data-ecran="tel"] .ligne.ouverte.marquee .rang{margin:0 -14px;padding-left:14px;padding-right:14px;border-radius:var(--r-panneau)}
+[data-ecran="tel"] .gestes{display:grid;grid-template-columns:106px repeat(3,minmax(0,1fr));gap:10px}
+[data-ecran="tel"][data-gestes="2"] .gestes{display:grid;grid-template-columns:106px minmax(0,1fr);gap:10px}
+[data-ecran="tel"] .gestes .b{padding:0;justify-content:flex-start}
+[data-ecran="tel"] .gestes .b.un{padding:0;justify-content:center}
+[data-ecran="tel"] .gestes .plus{justify-content:center;top:-5px;right:-10px}
+[data-ecran="tel"] .flot{left:0;right:0;bottom:0;gap:0;align-items:stretch}
+[data-ecran="tel"] .bandeau{border-radius:var(--r-carte) var(--r-carte) 0 0}
+[data-ecran="tel"] .flot .avis{margin:0 8px 8px;background:linear-gradient(var(--surveiller-fond),var(--surveiller-fond)),var(--surface);box-shadow:inset 0 0 0 1px var(--surveiller-filet),var(--ombre-menu)}
+[data-ecran="tel"] .haut{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-ecran="tel"] .haut>.bloc-nuit{grid-column:1/-1;min-height:0}[data-ecran="tel"] .haut>.chiffre{grid-column:auto;min-height:0;padding:12px}
+[data-ecran="tel"] .haut .gros{height:auto;margin-top:4px}
+[data-ecran="tel"] .haut .bloc-nuit .gros{flex-direction:column;align-items:flex-start;gap:4px}
+[data-ecran="tel"] .haut .c38{line-height:40px}
+[data-ecran="tel"] .repo .rangee{flex-wrap:wrap}
+[data-ecran="tel"] .repo .jours .b{flex:1 1 40%}
+[data-ecran="tel"] .repo .une-l{min-height:44px;height:44px}
+[data-ecran="tel"] .repo .pied-r p{flex:1 1 100%}
+[data-ecran="tel"] .cg.eq>.pile>:last-child{flex:none}
+[data-ecran="tel"] .coche.neutre{background:var(--surface)}
+[data-ecran="tel"] .ligne.ouverte.marquee .plus{right:4px}
+[data-ecran="tel"] .repo .date{align-items:flex-start;text-align:left;padding:8px 12px}
+[data-ecran="tel"] .repo .caseb{margin-left:0}[data-ecran="tel"] .repo .lh{width:100%}
+[data-ecran="tel"] .txt{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.barres>*{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left}
+.barres>*>span:last-child{display:inline}
+[data-ecran="tel"] .ecrans{grid-template-columns:1fr 1fr;gap:16px}
+[data-ecran="tel"] .ecrans>:last-child{grid-column:1/-1}
+[data-ecran="tel"] .vgt{width:154px;height:308px}
+[data-ecran="tel"] .vg{width:390px;height:780px;transform:scale(.39487)}
+[data-ecran="tel"] .anc{padding:12px;font-size:var(--t-14)}[data-ecran="tel"] .anc .tr{grid-template-columns:1fr}[data-ecran="tel"] .anc .pt{width:140px}
 </style>
 </head>
 <body>
@@ -717,8 +859,8 @@ function lignesDepart(){const T=[
    raisons:{devis:'A rouvert son devis 3 fois depuis samedi : demandez ce qui la fait hésiter.',ordinaire:'Appel prévu 14 jours après le devis.'}}),
  /* Arrivées depuis vendredi soir */
  L(4,'Hicham Ouazzani','appel','weekend',{etape:'NEW',seg:'res',du:j(12,25),arrive:'ven. 25, 19 h 12',action:'Premier appel',raisons:{ordinaire:'Demande arrivée vendredi soir, facture de 1 800 DH par mois : premier appel.'}}),
- L(5,'Nadia Chraibi','appel','weekend',{etape:'NEW',seg:'res',du:j(12,26),arrive:'rappel annoncé, 11 h 30',action:'Premier appel',raisons:{ordinaire:'Demande arrivée samedi. Notre message lui annonce un appel ce matin à 11 h 30.'}}),
- L(6,'Riad des Oliviers','message','weekend',{etape:'NEW',seg:'pro',du:j(12,26),arrive:'sam. 26, 21 h 40',action:'Premier message',raisons:{ordinaire:'Maison d\'hôtes, 12 chambres. Présentez-vous et demandez ses factures d\'électricité.'}}),
+ L(5,'Nadia Chraibi','appel','weekend',{etape:'NEW',seg:'res',du:j(12,26),arrive:'rappel annoncé, 11 h 30',action:'Premier appel',raisons:{ordinaire:'Demande arrivée samedi : notre message lui annonce cet appel.'}}),
+ L(6,'Riad des Oliviers','message','weekend',{etape:'NEW',seg:'pro',du:j(12,26),arrive:'sam. 26, 21 h 40',action:'Premier message',raisons:{ordinaire:'Maison d\'hôtes, 12 chambres : demandez ses factures d\'électricité.'}}),
  L(7,'Ferme Aït Baha','appel','weekend',{etape:'NEW',seg:'agri',du:j(12,27),arrive:'dim. 27, 10 h 18',action:'Premier appel',raisons:{ordinaire:'Demande de pompage arrivée dimanche : demandez la profondeur du forage.'}}),
  /* En retard */
  L(8,'Abdelilah Sefrioui','appel','retard',{du:j(12,17),action:'Appel, jour 28 après le devis',montant:'145 000 DH TTC',main:'Étape « Relance » choisie à la main le 15 décembre : le programme n\'y touche pas.',raisons:{ordinaire:'Pas encore joint depuis le devis : appelez, ou décidez de la suite de la fiche.'}}),
@@ -733,7 +875,8 @@ function lignesDepart(){const T=[
  L(16,'Villa Zniber','message','jour',{heure:'16 h',montant:'134 000 DH TTC',action:'Message, validité du devis',expire:'2026-12-30',raisons:{ordinaire:'Devis envoyé, jamais ouvert : renvoyez-lui le lien.'}}),
  L(17,'Imane Rhazi','tache','jour',{heure:'dès maintenant',etape:'CONTACTED',seg:'res',tache:'devis',action:'Tâche : préparer le devis',raisons:{ordinaire:'Facture reçue ce matin : préparez son devis.'}}),
  /* Cas d'école : seulement dans la vue « La ligne » */
- L(31,'Karim Lahlou','appel','jour',{cas:'Une ligne d\'appel ordinaire',heure:'12 h',raisons:{ordinaire:'Devis envoyé lundi 21 : demandez-lui ce qu\'il en pense.'},montant:'84 000 DH TTC'}),
+ L(30,'Karim Lahlou','appel','attend',{cas:'La ligne marquée, quand le panneau de droite n\'est pas à l\'écran : elle porte le bouton doré',heure:'9 h 30',promis:true,passe:true,montant:'84 000 DH TTC',raisons:{rappel:'Vous lui avez promis un rappel à 9 h 30 : il veut parler du prix de la batterie.'}}),
+ L(31,'Hicham Ouazzani','appel','jour',{cas:'Une ligne d\'appel ordinaire',heure:'12 h',raisons:{ordinaire:'Devis envoyé lundi 21 : demandez-lui ce qu\'il en pense.'},montant:'84 000 DH TTC'}),
  L(32,'Rachid Bennis','message','jour',{cas:'Un message déjà ouvert depuis l\'ERP : « Envoyé sans réponse » en un seul toucher',heure:'10 h 30',ouvert:'10 h 25',raisons:{ordinaire:'Devis envoyé jeudi 24 : demandez-lui s\'il a pu l\'ouvrir.'}}),
  L(33,'Mounia Filali','message','jour',{cas:'Un message pas encore ouvert : le bouton dit pourquoi, et garde la case « parti de mon téléphone »',heure:'16 h',raisons:{ordinaire:'Prenez de ses nouvelles avant la fin de l\'année.'}}),
  L(34,'Abdelilah Sefrioui','appel','retard',{cas:'5 jours ouvrés de retard ou plus : « Confier » et « Classer » viennent sur la ligne',du:j(12,17),montant:'145 000 DH TTC',raisons:{ordinaire:'Pas encore joint depuis le devis : appelez, ou décidez de la suite de la fiche.'}}),
@@ -795,17 +938,17 @@ const ctlDepart=()=>({sel:new Set(),ouvert:null,msg:null,rem:null,act:null,panne
 const LIB={faites:'Faites, client joint ou message répondu',tentees:'Tentées sans joindre',reportees:'Reportées',sautees:'Sautées, ou fiche classée à la main',retirees:'Retirées par le programme',ouvertes:'Encore ouvertes, en retard'};
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const IC={tel:'<path d="M5 3h3l1.500 4-2 1.500a10 10 0 0 0 4 4L13 10.500l4 1.500v3a2 2 0 0 1-2 2A13 13 0 0 1 3 5a2 2 0 0 1 2-2z"/>',msg:'<path d="M3 16.500l1-3.200A6.500 6.500 0 1 1 7 16z"/>',tache:'<path d="M5 3h7l3 3v11H5zM8 9h4M8 12h4"/>',dots:'<path d="M4.500 10h.01M10 10h.01M15.500 10h.01" stroke-width="2.600"/>',bas:'<path d="M5 8l5 5 5-5"/>',croix:'<path d="M5 5l10 10M15 5L5 15"/>',ok:'<path d="M4 10.500l4 4 8-9"/>',file:'<path d="M8 5h9M8 10h9M8 15h6M3.500 5h.01M3.500 10h.01M3.500 15h.01"/>',gens:'<path d="M7.500 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 17c0-3 2.300-5 5.500-5s5.500 2 5.500 5M13.500 4a3 3 0 0 1 0 5.200M15.500 12.300c1.700.7 2.500 2.500 2.500 4.700"/>',jauge:'<path d="M3 15a7.500 7.500 0 1 1 14 0M10 14l3.500-5"/>',mail:'<path d="M3 5h14v10H3zM3 6l7 5 7-5"/>',fiche:'<path d="M4 3.500h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM7 8h6M7 12h4"/>',copie:'<path d="M7 7h9v9H7zM4 13V4h9"/>',droite:'<path d="M8 5l5 5-5 5"/>'};
+const IC={tel:'<path d="M5 3h3l1.500 4-2 1.500a10 10 0 0 0 4 4L13 10.500l4 1.500v3a2 2 0 0 1-2 2A13 13 0 0 1 3 5a2 2 0 0 1 2-2z"/>',msg:'<path d="M3 16.500l1-3.200A6.500 6.500 0 1 1 7 16z"/>',tache:'<path d="M5 3h7l3 3v11H5zM8 9h4M8 12h4"/>',dots:'<path d="M4.500 10h.01M10 10h.01M15.500 10h.01" stroke-width="2.600"/>',bas:'<path d="M5 8l5 5 5-5"/>',coupe:'<path d="M15.800 7.500A6.300 6.300 0 0 0 4.500 6.500M4.200 3.500v3.300h3.300M4.200 12.500a6.300 6.300 0 0 0 11.300 1M15.800 16.500v-3.300h-3.300"/>',filtre:'<path d="M3.500 5h13M6 10h8M8.500 15h3"/>',croix:'<path d="M5 5l10 10M15 5L5 15"/>',ok:'<path d="M4 10.500l4 4 8-9"/>',file:'<path d="M8 5h9M8 10h9M8 15h6M3.500 5h.01M3.500 10h.01M3.500 15h.01"/>',gens:'<path d="M7.500 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 17c0-3 2.300-5 5.500-5s5.500 2 5.500 5M13.500 4a3 3 0 0 1 0 5.200M15.500 12.300c1.700.7 2.500 2.500 2.500 4.700"/>',jauge:'<path d="M3 15a7.500 7.500 0 1 1 14 0M10 14l3.500-5"/>',mail:'<path d="M3 5h14v10H3zM3 6l7 5 7-5"/>',fiche:'<path d="M4 3.500h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM7 8h6M7 12h4"/>',copie:'<path d="M7 7h9v9H7zM4 13V4h9"/>',droite:'<path d="M8 5l5 5-5 5"/>'};
 const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 20 20" aria-hidden="true">${IC[n]}</svg>`;
 
 const VUES=[['file','1. File du jour'],['ligne','2. La ligne, dans tous ses cas'],['noter','3. Noter en un geste'],['appel','4. L\'appel'],['reporter','5. Reporter'],['etape','6. Passage d\'étape'],['controle','7. Contrôle du suivi'],['equipe','8. Équipe'],['etats','9. États'],['tel','10. Au téléphone'],['avant','Avant / après']];
 const GUIDES={
  avant:'La ligne d\'aujourd\'hui, puis la nouvelle. Les chiffres d\'aujourd\'hui viennent de nos mesures du 27 décembre, ceux de la maquette sont mesurés dans cette page.',
- file:'« Pas joint » sur la première ligne, puis « Annuler ». « Sans réponse » chez Salma Berrada. « Ouvrir » dans le contrôle, à droite. Un clic sur la phrase déplie la ligne, un clic sur le nom ouvre la fiche à côté.',
- ligne:'La hauteur mesurée de chaque cas est écrite au-dessus. Cliquez la phrase d\'une ligne pour lire tout le reste. Changez « Gestes visibles » en haut.',
- noter:'« Sans réponse » (un toucher), puis « Annuler » dans le bandeau, ou « Rouvrir » dans « Fait aujourd\'hui ». Chez Riad des Oliviers : ouvrez d\'abord WhatsApp, ou cochez la case.',
+ file:'« Pas joint » sur la première ligne, puis « Annuler ». « Sans rép. » chez Salma Berrada. « Ouvrir » dans le contrôle, à droite. Un clic sur la phrase déplie la ligne, un clic sur le nom ouvre la fiche à côté.',
+ ligne:'La hauteur est mesurée une fois, sous le titre. Cliquez la phrase d\'une ligne pour lire tout le reste. Changez « Gestes visibles » en haut.',
+ noter:'« Sans rép. » (un toucher), puis « Annuler » dans le bandeau, ou « Rouvrir » dans « Fait aujourd\'hui ». Chez Riad des Oliviers : ouvrez d\'abord WhatsApp, ou cochez la case.',
  appel:'Cochez des réponses, ouvrez « Voir tout le script » (la version pour une recrue), puis choisissez une issue : chacune dit ce qu\'elle va poser. « Compte d\'une recrue », ci-dessous : le script est déjà ouvert.',
- reporter:'Un bouton daté suffit. « Date précise » refuse un jour férié sous le champ. Cochez « heure promise au client », puis choisissez 18 h 30. Reportez à demain avec une note, puis « Mardi » ci-dessous : la ligne est là, avec la note.',
+ reporter:'Un jour touché suffit : il part avec l\'heure et la note. « Date précise » refuse un jour férié sous le champ. Cochez « heure promise au client », puis choisissez 18 h 30. Reportez à demain avec une note, puis « Mardi » ci-dessous : la ligne est là, avec la note.',
  etape:'« Annuler » dans le bandeau défait la réponse ET le passage d\'étape. Puis « Classer » chez Abdelilah Sefrioui : la sortie vers le Froid demande sa raison.',
  controle:'Chaque nombre s\'ouvre. Compte B, 9 : cochez des fiches, puis « à Compte A ». Laissez une remarque sur une fiche de Compte A, puis retournez à la file.',
  equipe:'« Déclarer une absence » : choisissez Compte B, puis C : les nombres changent. « Confier ses fiches » ouvre celles de Compte D.',
@@ -864,22 +1007,25 @@ const phrase=r=>{const x=raisonsDe(r);return x[RANG.find(k=>x[k])]||''};
 /* [mots, rouge, signe] : triangle « à régler », anneau « à surveiller », rien quand tout va bien */
 function quand(r){
  const g=groupeDe(r);
- if(r.promis&&(g==='attend'||g==='jour')){const hier=duDe(r)<auj(),x=(!!r.passe||hier)&&!r.echec;return[`promis ${hier?JOURS[duDe(r).getDay()]:'au client'}, ${r.heure}`,x,x?'regler':'']}
- if(g==='retard')return[`${accord(jrs(r),'jour ouvré','jours ouvrés')} de retard`,!r.echec,r.echec?null:'regler',jrs(r)];
+ if(r.promis&&(g==='attend'||g==='jour')){const hier=duDe(r)<auj(),x=!!r.passe||hier;return[`promis ${hier?JOURS[duDe(r).getDay()]:'au client'}, ${r.heure}`,x,x?'regler':'']}
+ if(g==='retard')return[`${accord(jrs(r),'jour ouvré','jours ouvrés')} de retard`,true,'regler',jrs(r)];
  if(g==='weekend')return[r.arrive,false,/annoncé/.test(r.arrive)?'':null];
  return[r.heure,false,null]}
 /* [mot entier, pictogramme, mot court sur la ligne] */
-const G={appeler:['Appeler','tel'],whatsapp:['WhatsApp','msg'],pasjoint:['Pas joint'],sansreponse:['Envoyé sans réponse','','Sans réponse'],pasouvert:['Pas encore ouvert','','Pas ouvert'],repondu:['Il a répondu','','Il a répondu'],reporter:['Reporter'],confier:['Confier'],classer:['Classer'],devis:['Créer le devis'],visiter:['Planifier'],email:['Écrire l\'e-mail'],retirer:['D\'accord'],verif:['On vérifie…'],reessayer:['Réessayer']};
+const G={appeler:['Appeler','tel'],whatsapp:['WhatsApp','msg'],pasjoint:['Pas joint'],sansreponse:['Envoyé sans réponse','','Sans rép.','Sans réponse'],pasouvert:['Pas encore ouvert','','Pas ouvert'],repondu:['Il a répondu','','Il a répondu'],reporter:['Reporter'],confier:['Confier','','Confier à…'],classer:['Classer'],devis:['Créer le devis'],visiter:['Planifier'],email:['Écrire l\'e-mail'],retirer:['D\'accord'],verif:['On vérifie…'],reessayer:['Réessayer']};
 /* Une seule règle dit quels moyens restent possibles : elle sert à la ligne et au menu « Plus » */
 const moyens=r=>['appeler','whatsapp','email'].filter(m=>!(m==='appeler'&&r.numKO||m==='whatsapp'&&r.waKO));
 function gestesDe(r){
  const un=r.echec?(r.echec.verif?'verif':r.echec.ok?'retirer':'reessayer'):{appel:'appeler',message:'whatsapp',email:'email',tache:r.tache==='visite'?'visiter':'devis'}[r.canal];
  const deux=r.canal==='appel'?'pasjoint':r.canal==='tache'?null:r.ouvert?'sansreponse':'pasouvert';
- if(vieux(r))return S.gestes===2?[un,'reporter']:[un,'confier','classer','reporter'];
+ if(vieux(r))return S.gestes===2?[un,'reporter']:[un,'classer','confier','reporter'];
  return S.gestes===2?[un,deux||'reporter']:[un,deux,'repondu','reporter']}
 const LETTRES={appeler:'a',repondu:'i',reporter:'r'};
 /* Le panneau « Prochaine action » n'est à l'écran que sur grand écran, à côté de la file */
-const cote=()=>S.ecran==='ord'&&enFile()&&!S.fiche&&innerWidth>=1280;
+let vig=false;
+const cote=()=>vig||S.ecran==='ord'&&enFile()&&!S.fiche&&S.etat!=='pascharge'&&innerWidth>=1280;
+/* Tant que la file n'est pas là, aucun nombre ne s'affiche */
+const vide=()=>['pascharge','chargement'].includes(S.etat);
 /* Un seul aplat doré par écran : il quitte « Appeler » dès qu'une question ouverte ou une fenêtre a son propre bouton */
 const orPris=r=>!!(S.sim||S.retour||S.panneauCtl||S.aide||S.matin||S.ouvert&&S.ouvert.id===r.id&&['pasouvert','noter','decision','numero','reporter'].includes(S.ouvert.p));
 function boutonGeste(r,a,m,i){
@@ -895,18 +1041,18 @@ const arabe=n=>/[\u0600-\u06ff]/.test(n);
 const bdi=r=>`<bdi${arabe(r.nom)?' lang="ar"':''}>${esc(r.nom)}</bdi>`;
 const initiales=n=>arabe(n)?n[0]:n.split(' ').filter(x=>/^[A-ZÉ]/.test(x)).slice(0,2).map(x=>x[0]).join('');
 const signe=(sg,mots,cl='')=>`<span class="s ${sg||''} ${cl}">${mots}</span>`;
-function ligne(r){
- const m=S.marque===r.id,[q,rouge,sg,jr]=quand(r),tel=S.ecran==='tel';
+function ligne(r,libre){
+ const m=!libre&&S.marque===r.id,nu=m&&cote(),[q,rouge,sg,jr]=quand(r),tel=S.ecran==='tel';
  const ph=r.echec?r.echec.texte:phrase(r),raté=r.echec&&!r.echec.ok&&!r.echec.verif,p=S.ouvert&&S.ouvert.id===r.id?S.ouvert.p:'',ouv=p&&p!=='menu'&&!(tel&&p==='appel');
- const date=q&&r.echec?`<span class="quand">${q}</span>`:jr?`<span class="quand"><span class="pst${jr>=5?' fort':''}" title="${q}"><span aria-hidden="true">${jr} j</span><span class="sr">${q}</span></span></span>`:q?`<span class="quand${sg==null?'':' s '+(sg||(m&&!cote()?'':'ambre'))}${rouge?' rouge':''}">${tel?q.replace(' au client',''):q}</span>`:'';
+ const date=q&&r.echec?`<span class="quand${sg==null?'':' s '+sg}${rouge?' rouge':''}">${q}</span>`:jr?`<span class="quand"><span class="pst${jr>=5?' fort':''}" title="${q}"><span aria-hidden="true">${jr} j</span><span class="sr">${q}</span></span></span>`:q?`<span class="quand${sg==null?'':' s '+(sg||(m&&!cote()?'':'ambre'))}${rouge?' rouge':''}">${tel?q.replace(' au client',''):q}</span>`:'';
  const l1=`<span class="l1">${tel?`<span class="nom">${bdi(r)}</span>`:`<button class="nom" data-g="fiche" data-id="${r.id}" data-cle="nom-${r.id}" title="Ouvrir la fiche à côté">${bdi(r)}</button>`}${date}</span>`;
  const depl=`data-g="deplier" data-id="${r.id}" data-cle="ph-${r.id}" aria-expanded="${!!p&&p!=='menu'}"`;
  const mots=raté?signe('regler','<span>'+esc(ph).replace(/^Non enregistré/,'<b class="rouge">Non enregistré</b>')+'</span>'):esc(ph);
  const txt=tel?`<button class="txt" ${depl}>${l1}<span class="phrase" dir="auto">${mots}</span></button>`:`<div class="txt">${l1}<button class="phrase" ${depl}>${mots}</button></div>`;
  return`<li class="ligne${m?' marquee':''}${ouv?' ouverte':''}" data-ligne="${r.id}" tabindex="${m?0:-1}"${m?' aria-current="true"':''} aria-label="${esc(r.nom)}. ${esc(ph)}">
  <div class="rang">${tel?'':`<span class="ini" aria-hidden="true">${initiales(r.nom)}</span>`}${txt}
- <div class="gestes">${gestesDe(r).map((a,i)=>boutonGeste(r,a,m,i)).join('')}<button class="b plus" data-g="menu" data-id="${r.id}" data-cle="menu-${r.id}" aria-expanded="${p==='menu'}" aria-label="Plus de gestes pour ${esc(r.nom)}">${ic('dots')}</button></div></div>
- ${p==='menu'?menu(r):ouv?`<div class="dessous">${(PAN[p]||PAN.detail)(r)}</div>`:''}</li>`}
+ <div class="gestes${nu?' seul':''}">${nu?'':gestesDe(r).map((a,i)=>boutonGeste(r,a,m,i)).join('')}<button class="b plus" data-g="menu" data-id="${r.id}" data-cle="menu-${r.id}" aria-expanded="${p==='menu'}" aria-label="Plus de gestes pour ${esc(r.nom)}">${ic('dots')}</button></div></div>
+ ${p==='menu'?(tel?'':menu(r)):ouv?`<div class="dessous">${(PAN[p]||PAN.detail)(r)}</div>`:''}</li>`}
 function menu(r){
  const v=gestesDe(r),x=[];const aj=(a,t)=>{if(!v.includes(a))x.push([a,t])};
  if(r.canal==='appel')aj('pasjoint','Pas joint');if(['message','email'].includes(r.canal))aj(r.ouvert?'sansreponse':'pasouvert',r.ouvert?'Envoyé sans réponse':'Envoyé sans réponse…');
@@ -914,10 +1060,10 @@ function menu(r){
  const y=[];moyens(r).forEach(m=>{if(!v.includes(m)&&(m!=='email'||r.numKO||r.waKO))y.push([m,G[m][0]])});
  y.push(['passer','Passer à la suivante, sans rien écrire','P'],['noter','Noter (une note libre)'],['decision','Demander une décision']);
  if(r.numKO||r.waKO||r.canal!=='message')y.push(['numero',r.numKO||r.waKO?'Corriger le numéro':'Numéro à corriger']);if(r.canal==='message'&&!r.waKO&&!r.numKO)y.push(['paswa','Pas sur WhatsApp']);
- if(!v.includes('confier'))y.push(['confier','Confier à quelqu\'un'],['classer','Classer la fiche']);
- y.push(['arreter','Arrêter le suivi']);if(S.ecran==='tel')y.push(['fiche','Ouvrir la fiche à côté']);
- const b=([a,t,k])=>`<button data-g="${a}" data-id="${r.id}" data-cle="m-${a}-${r.id}">${t}${k?`<kbd>${k}</kbd>`:''}</button>`;
- return`<div class="menu">${x.map(b).join('')}${x.length?'<hr>':''}${y.map(b).join('')}</div>`}
+ const fin=[];if(!v.includes('confier')){y.push(['confier','Confier à quelqu\'un']);fin.push(['classer','Classer la fiche'])}
+ fin.push(['arreter','Arrêter le suivi']);if(S.ecran==='tel')y.push(['fiche','Ouvrir la fiche à côté']);
+ const b=([a,t,k])=>`<button data-g="${a}" data-id="${r.id}" data-cle="m-${a}-${r.id}">${t}${k&&S.ecran!=='tel'?`<kbd>${k}</kbd>`:''}</button>`;
+ return`<div class="menu">${x.map(b).join('')}${x.length?'<hr>':''}${y.map(b).join('')}<hr>${fin.map(b).join('')}</div>`}
 
 /* ===== Ce qui se déplie sous la ligne ===== */
 const NOMR={rappel:'Rappel promis',reponse:'Réponse du client',remarque:'Remarque du responsable',devis:'Devis',note:'Votre note',ordinaire:'Suivi prévu'};
@@ -966,7 +1112,7 @@ function choixDates(){
 /* Les étapes suivantes, si l'on prend le premier bouton : décalées du même nombre de jours ouvrés, jamais un jour fermé */
 function glisse(r){if(!r.suivantes)return'';const c=choixDates()[0],k=(()=>{let n=0;for(let d=plus(auj(),1);d<=c[2];d=plus(d,1))if(!ferme(d))n++;return n})();
  const av=d=>{for(let i=0;i<k;i++)d=ouvrable(plus(d,1));return d};
- return`<div><p class="lab">La suite, si vous prenez « ${c[0]} »</p><ul>${r.suivantes.map(([t,d,h])=>{const x=new Date(d+'T00:00');return`<li class="p13 doux">${t} prévu ${dit(x)}, ${h} : passe à ${dit(av(x),true)}, ${h}</li>`}).join('')}</ul></div>`}
+ return`<p class="p13 doux"><b class="lab" style="color:var(--texte-1)">La suite, avec « ${c[0]} » :</b> ${r.suivantes.map(([t,d,h])=>{const x=new Date(d+'T00:00');return`${t.toLowerCase()} de ${dit(x)}, ${h}, passe à ${dit(av(x),true)}`}).join(' ; ')}.</p>`}
 const RAISONS=['Projet repoussé','Trop cher pour lui','Déjà équipé','Injoignable après plusieurs essais'],MOTIFS=['Prix trop élevé','Parti chez un concurrent','Projet abandonné','Ne veut plus être contacté'];
 const PAN={
  detail:r=>`${toutesRaisons(r)}${numero(r)}${faits(r)}${etapes(r)}<div class="rangee" style="margin-top:16px">${r.canal==='appel'?`<button class="b" data-g="preparer" data-id="${r.id}" data-cle="prep-${r.id}">Préparer l'appel</button>`:''}${bf(r)}${fermer(r)}</div>`,
@@ -975,16 +1121,16 @@ const PAN={
  pasouvert:r=>`<div class="form zone-r"><p>« Envoyé sans réponse » paraît ici, en un seul geste, dès que vous ouvrez le message depuis l'ERP. Pas encore fait pour ce message.</p>
   <label class="caseb"><input type="checkbox" data-g="case" data-id="${r.id}" data-cle="case-${r.id}" ${S.brouillon['case-'+r.id]?'checked':''}> Le message est parti de mon téléphone</label>
   <div class="rangee"><button class="b or" data-g="sansreponse" data-id="${r.id}" data-cle="sr-${r.id}" ${S.brouillon['case-'+r.id]?'':'disabled'}>Envoyé sans réponse</button>${fermer(r)}</div></div>`,
- repondu:r=>{const n=r.etape==='NEW'||r.etape==='CONTACTED';return`<div class="zone-r"><h4>Qu'a-t-il répondu ? Le suivi automatique s'arrête, et votre choix pose la suite.</h4><div class="issues">${[['r1','Il veut avancer',n?'Pose « Préparer le devis », aujourd\'hui':'Pose « Planifier la visite », aujourd\'hui'],['r2','Il pose une question','La ligne reste en tête : le client nous attend'],['rappeler','Il veut un rappel','Vous choisissez le jour et l\'heure promise'],['refus','Il refuse','Vous choisissez la raison, puis Perdu ou Froid']].map(([a,t,s])=>`<button class="issue" data-g="${a}" data-id="${r.id}" data-cle="ir-${a}-${r.id}"><b class="s ${SIGNE[a]}">${t}</b><span>${s}</span></button>`).join('')}</div><div style="margin-top:8px">${fermer(r)}</div></div>`},
- reporter:r=>{const h=S.brouillon['h-'+r.id]||(HEURES.includes(r.heure)?r.heure:'11 h'),pr=S.brouillon['p-'+r.id]??!!r.promis,dp=S.brouillon['dp-'+r.id];
-  return`<div class="form zone-r">${r.reports?`<p>Reporté ${r.reports} fois, prévu au départ le ${r.depart}.</p>`:''}${r.promis?`<p>Le client attend ce rappel à ${r.heure} : prévenez-le avant de changer l'heure.</p>`:''}
-  <div class="rangee" role="group" aria-label="Heure"><span class="lab" style="margin-right:4px">À quelle heure ?</span>${HEURES.map(x=>`<button class="b heure" data-g="hh" data-id="${r.id}" data-v="${x}" data-cle="h-${r.id}-${x}" aria-pressed="${h===x}">${x}</button>`).join('')}${pr?`<button class="b heure" data-g="hh" data-id="${r.id}" data-v="18 h 30" data-cle="h-${r.id}-18" aria-pressed="${h==='18 h 30'}">18 h 30</button>`:''}</div>
-  <label class="caseb"><input type="checkbox" data-g="promis" data-id="${r.id}" data-cle="pr-${r.id}" ${pr?'checked':''}> Heure promise au client (elle est gardée telle quelle, même le soir)</label>
-  <div class="rangee">${choixDates().map(([t,s,d],i)=>`<button class="b date${i===0?' or':''}" data-g="date" data-id="${r.id}" data-v="${cle(d)}" data-cle="d-${r.id}-${i}"><span class="j">${t}</span><small>${s}, ${h}</small></button>`).join('')}<button class="b date" data-g="precise" data-id="${r.id}" data-cle="dp-${r.id}" aria-expanded="${dp!=null}"><span class="j">Date précise…</span><small>vous choisissez</small></button></div>
+ repondu:r=>{const n=r.etape==='NEW'||r.etape==='CONTACTED';return`<div class="zone-r"><h4>Qu'a-t-il répondu ? Le suivi automatique s'arrête, et votre choix pose la suite.</h4><div class="issues">${[['r1','Il veut avancer',n?'Pose « Préparer le devis », aujourd\'hui':'Pose « Planifier la visite », aujourd\'hui'],['r2','Il pose une question','La ligne reste en tête : le client nous attend'],['rappeler','Il veut un rappel','Vous choisissez le jour et l\'heure promise'],['refus','Il refuse','Vous choisissez la raison, puis Perdu ou Froid']].map(([a,t,s])=>`<button class="issue" data-g="${a}" data-id="${r.id}" data-cle="ir-${a}-${r.id}"><b class="s ${SIGNE[a]}">${t}</b><span>${s}</span></button>`).join('')}</div><div style="margin-top:8px">${fermer(r,'Fermer','bord')}</div></div>`},
+ reporter:r=>{const h=S.brouillon['h-'+r.id]||(HEURES.includes(r.heure)?r.heure:'11 h'),pr=S.brouillon['p-'+r.id]??!!r.promis,dp=S.brouillon['dp-'+r.id],k='nr-'+r.id;
+  const dit1=[r.reports?`Reporté ${r.reports} fois, prévu au départ le ${r.depart}.`:'',r.promis?`Promis à ${r.heure} : prévenez le client avant de changer.`:''].filter(Boolean).join(' ');
+  return`<div class="form zone-r repo">${dit1?`<p class="p13 doux">${dit1}</p>`:''}
+  <div class="rangee jours" role="group" aria-label="Jour">${choixDates().map(([t,s,d],i)=>`<button class="b date${i===0?' or':''}" data-g="date" data-id="${r.id}" data-v="${cle(d)}" data-cle="d-${r.id}-${i}"><span class="j">${t}</span><small>${s}, ${h}</small></button>`).join('')}<button class="b date" data-g="precise" data-id="${r.id}" data-cle="dp-${r.id}" aria-expanded="${dp!=null}"><span class="j">Date précise…</span><small>vous choisissez</small></button></div>
   ${dp!=null?`<div><label for="dd-${r.id}">Quel jour ?</label><div class="rangee"><input type="date" id="dd-${r.id}" class="champ court ${faux('date')}" value="${dp}" min="${cle(plus(auj(),1))}" data-b="dp-${r.id}" data-cle="dd-${r.id}"><button class="b" data-g="datep" data-id="${r.id}" data-cle="ddb-${r.id}">Reporter à cette date</button></div>${err('date')}</div>`:''}
-  ${zoneNote(r,'nr','Une note pour ce jour-là (facultatif) : elle reviendra sur la ligne')}
+  <div class="rangee" role="group" aria-label="Heure"><span class="lab lh">Heure</span>${HEURES.concat(pr?['18 h 30']:[]).map(x=>`<button class="b heure" data-g="hh" data-id="${r.id}" data-v="${x}" data-cle="h-${r.id}-${x==='18 h 30'?18:x}" aria-pressed="${h===x}">${x}</button>`).join('')}<label class="caseb"><input type="checkbox" data-g="promis" data-id="${r.id}" data-cle="pr-${r.id}" ${pr?'checked':''}> Promise au client</label></div>
+  <div class="rangee ln"><label class="lab lh" for="z-${k}">Note</label><textarea class="champ une-l" rows="1" id="z-${k}" placeholder="facultatif, elle reviendra sur la ligne ce jour-là" data-b="${k}" data-cle="z-${k}">${esc(S.brouillon[k]||'')}</textarea></div>
   ${glisse(r)}
-  <p class="p13 doux">Les samedis, dimanches et jours fériés ne sont pas proposés. Le reste du suivi glisse aussi, toujours entre 10 h et 14 h ou entre 16 h et 18 h.</p>${fermer(r)}</div>`},
+  <div class="rangee pied-r">${fermer(r,'Fermer','bord')}<p class="p12 doux">Toucher un jour enregistre tout de suite. Jours travaillés seulement, entre 10 h et 14 h ou entre 16 h et 18 h, sauf une heure promise.</p></div></div>`},
  confier:r=>`<div class="form zone-r"><p>À qui ? Toutes les étapes de cette fiche suivent, et la personne est prévenue.</p><div class="rangee">${COMPTES.filter(c=>c!==r.qui).map(c=>`<button class="b" data-g="a-qui" data-id="${r.id}" data-v="${c}" data-cle="aq-${r.id}-${c}">${c}</button>`).join('')}${fermer(r)}</div></div>`,
  classer:r=>`<div class="form zone-r"><p>Pourquoi classer cette fiche ? Elle passe en « Froid », avec cette raison écrite. Elle se reprend à tout moment.</p><div class="rangee">${RAISONS.map(c=>`<button class="b" data-g="froid" data-id="${r.id}" data-v="${c}" data-cle="fr-${r.id}-${c}">${c}</button>`).join('')}${fermer(r)}</div></div>`,
  refus:r=>`<div class="form zone-r"><p><b>Il refuse. Quel motif ?</b> La fiche devient « Perdue », avec ce motif, et le suivi s'arrête.</p><div class="rangee">${MOTIFS.map(c=>`<button class="b" data-g="perdu" data-id="${r.id}" data-v="${c}" data-cle="pe-${r.id}-${c}">${c}</button>`).join('')}</div><p>Il ne refuse pas pour toujours ?</p><div class="rangee"><button class="b" data-g="classer" data-id="${r.id}" data-cle="rf-${r.id}">Plutôt la classer en « Froid »</button>${fermer(r)}</div></div>`,
@@ -1008,47 +1154,59 @@ function phraseEquipe(tel){
 const equipeASurveiller=()=>arretes().length||!(S.perm&&S.perm!=='?');
 const av=(q,c='')=>q===SANS?`<span class="av vide-av ${c}" aria-hidden="true">?</span>`:`<span class="av ${INACTIF[q]?'arrete':''} ${c}" aria-hidden="true">${q.slice(-1)}</span>`;
 const avisMaj=q=>S.maj?`<div class="avis" role="status" style="margin:0"><span>La mise à jour n'a pas marché. ${q} à jour à 10 h 42.</span><button class="b" data-g="maj-ok" data-cle="maj-ok">Réessayer</button></div>`:'';
-const pasArrive=(q)=>`<div class="vide"><h2 class="t t24">${q} n'est pas arrivé${/^La|^L'équipe/.test(q)?'e':''}</h2><p>La connexion a coupé pendant le chargement. Rien n'est perdu, et rien n'est marqué comme fait.</p><button class="b or" data-g="charger" data-cle="charger">Réessayer</button></div>`;
-function ordre(){
- const we=S.jour==='lun'?', puis les demandes arrivées depuis vendredi soir':'';
+const rond=(i,c='')=>`<span class="coche ${c}">${ic(i)}</span>`;
+const pasArrive=(q)=>`<div class="vide">${rond('coupe','neutre')}<h2 class="t t24">${q} n'est pas arrivé${/^La|^L'équipe/.test(q)?'e':''}</h2><p>La connexion a coupé pendant le chargement. Rien n'est perdu, et rien n'est marqué comme fait.</p><button class="b or" data-g="charger" data-cle="charger">Réessayer</button></div>`;
+/* Un avis, ou rien. Au téléphone il se pose en bas : la file ne bouge pas. */
+function avisFile(){
  const a=(t,g,b)=>`<div class="avis" role="status"><span>${t}</span><button class="b" data-g="${g}" data-cle="${g}">${b}</button></div>`;
  if(S.maj)return a('La mise à jour n\'a pas marché. Liste à jour à 10 h 42.','maj-ok','Réessayer');
  if(S.du)return a('1 rappel promis est dû : <bdi>Omar Tazi</bdi>, 11 h.','du-ok','Le mettre en tête');
  if(S.neuves)return a('2 nouvelles demandes sont arrivées.','neuves-ok','Les afficher');
+ return''}
+function ordre(){
+ const we=S.jour==='lun'?', puis les demandes arrivées depuis vendredi soir':'',a=S.ecran==='tel'?'':avisFile();
+ if(a)return a;
+ if(S.ecran==='tel')return`<p class="ordre">Ordre : du plus urgent au moins urgent.</p>`;
  return`<p class="ordre">Ordre : le client qui nous attend${we}, puis les retards (le plus ancien d'abord), puis aujourd'hui par heure.</p>`}
 function tete(){
  const v=ouvertes(),n=v.length,tel=S.ecran==='tel',F=[['tout','Tout'],['appels','Appels','appel'],['messages','Messages','message'],['taches','Tâches','tache'],['emails','E-mails','email']];
- const h1=`<h1 class="t t24">${n?accord(n,'relance','relances')+' à faire':'Tout est fait'}</h1>`;
- const puces=`<div class="puces" role="group" aria-label="Filtrer la file">${F.map(([k,t,c])=>`<button class="puce" data-g="filtre" data-v="${k}" data-cle="f-${k}" aria-pressed="${S.filtre===k}">${t}<span class="c">${c?v.filter(r=>r.canal===c).length:n}</span></button>`).join('')}</div>`;
- return tel?`<div class="th"><div>${h1}<p class="p13">${dit(auj(),true)}</p></div><button class="lien fin ok" data-g="voir-fait" data-cle="vf">${ic('ok')}${accord(nbFaits(),'faite','faites')}</button></div>${etages()}<div class="tete">${puces}</div>`:`<div class="tete">${h1}${puces}</div>${cote()?'':etages()}`}
+ const h1=`<h1 class="t t24">${vide()?'Relances à faire':n?accord(n,'relance','relances')+' à faire':'Tout est fait'}</h1>`;
+ const puces=`<div class="puces" role="group" aria-label="Filtrer la file">${F.map(([k,t,c])=>`<button class="puce" data-g="filtre" data-v="${k}" data-cle="f-${k}" aria-pressed="${S.filtre===k}">${t}${vide()?'':`<span class="c">${c?v.filter(r=>r.canal===c).length:n}</span>`}</button>`).join('')}</div>`;
+ return tel?`<div class="th"><div>${h1}<p class="p13">${dit(auj(),true)}</p></div>${vide()?'<span class="p13 fin">'+majNon()+'</span>':`<button class="lien fin ok" data-g="voir-fait" data-cle="vf">${ic('ok')}${accord(nbFaits(),'faite','faites')}</button>`}</div>${etages()}<div class="tete">${puces}</div>`:`<div class="tete">${h1}${puces}</div>${cote()?'':etages()}`}
 /* Le contrôle et l'équipe, une ligne chacun : téléphone, écran étroit, fiche ouverte à côté */
-function etages(){const p=pointsCtl(),tel=S.ecran==='tel';
- return`<div class="etages"><button class="piece une" data-g="ctl" data-cle="ctl">${signe(p.n?'regler':'bien',`<span>${tel?(p.n?accord(p.n,'point à voir','points à voir'):'Rien à signaler'):`<b>Contrôle : ${p.n?accord(p.n,'point à voir','points à voir'):'rien à signaler'}</b>`}</span>`)}<span class="sr">, ouvrir le contrôle</span>${ic('droite')}</button><button class="piece une" data-g="vers-equipe" data-cle="veq">${signe(equipeASurveiller()?'':'bien',`<span>${tel?phraseEquipe(1):`<b>Équipe :</b> <span class="doux">${phraseEquipe()}</span>`}</span>`)}<span class="sr">, ouvrir l'équipe</span>${ic('droite')}</button></div>`}
+const majNon=()=>S.etat==='chargement'?'chargement en cours':'pas à jour';
+function etages(){if(vide())return'';const p=pointsCtl(),tel=S.ecran==='tel';
+ return`<div class="etages"><button class="piece une" data-g="ctl" data-cle="ctl">${signe(p.n?'regler':'bien',`<span>${tel?(p.n?accord(p.n,'point à voir','points à voir'):'Rien à signaler'):`<b>Contrôle : ${p.n?accord(p.n,'point à voir','points à voir'):'rien à signaler'}</b>`}</span>`)}<span class="sr">, ouvrir le contrôle</span>${ic('droite')}</button><button class="piece une" data-g="vers-equipe" data-cle="veq">${signe(equipeASurveiller()?'':'bien',`<span>${tel?phraseEquipe(1):`<b>Équipe :</b> <span class="doux">${phraseEquipe().replace(', personne d\'absent','')}</span>`}</span>`)}<span class="sr">, ouvrir l'équipe</span>${ic('droite')}</button></div>`}
 function groupes(){
  return GROUPES.map(([g,t,s,p])=>{const l=aFaire(MOI).filter(r=>passe(r)&&groupeDe(r)===g).sort((a,b)=>tri(a,b,g));if(!l.length)return'';
  const pl=S.replie[g],h=`<h2 class="t t18">${t} <span class="n">· ${l.length}<span class="sr"> ${l.length>1?p:s}</span></span></h2>`;
  return`<section class="groupe" aria-label="${t}"><div class="gt">${g==='retard'?`<button class="plier" data-g="plier" data-v="retard" data-cle="pl" aria-expanded="${!pl}">${h}${ic('bas')}</button>`:h}</div>${pl?'':`<ul class="lignes">${l.map(ligne).join('')}</ul>`}</section>`}).join('')}
 /* À droite : le geste d'après, puis le contrôle, puis l'équipe */
 const titreAction=r=>({message:'Écrire à ',email:'Écrire un e-mail à ',tache:r.tache==='visite'?'Planifier la visite de ':'Préparer le devis de '}[r.canal]||(r.promis||r.reports||r.etape!=='NEW'?'Rappeler ':'Appeler '))+bdi(r);
+/* Le panneau dit ce que la ligne ne dit pas : le devis, les reports, la langue. La raison et l'heure restent sur la ligne. */
+function enPlus(r){const a=[];if(r.montant)a.push('Devis '+r.montant.replace('2 options : ','').replace(' DH et ',' et '));if(r.reports)a.push(`reporté ${r.reports} fois`);if(!a.length&&r.canal!=='tache')a.push(r.action);if(r.langue!=='fr')a.push('en darija');if(!a.length)a.push('Suivi par '+r.qui);return a.join(', ')}
 function prochaine(){
- const r=vis().find(x=>x.id===S.marque);if(!r||['chargement','pascharge'].includes(S.etat))return'';
- const[q,rouge,sg]=quand(r),p=S.ouvert&&S.ouvert.id===r.id?S.ouvert.p:'',no=`<div class="lno"><span class="t no"${r.numKO?' style="text-decoration:line-through"':''}>${r.tel}</span>${r.numKO?'':copier(r,'pcop')}</div>`;
- const haut=t=>`<div class="rangee" style="justify-content:space-between"><p class="sur">${t}</p>${q&&sg!=null?signe(sg,q,'p13 '+(rouge?'rouge':'ambre')):q?`<span class="p13" style="color:var(--nuit-detail)">${q}</span>`:''}</div>`;
- if(p==='appel')return`<section class="action" aria-label="L'appel">${haut('L\'appel')}<h2 class="t t24">${bdi(r)}</h2>${no}<p style="font-weight:600;margin-bottom:8px">Comment s'est passé l'appel ?</p>${grilleIssues(r)}<p class="p12" style="color:var(--nuit-detail);margin:12px 0 4px">${uneSeule(r)}</p>${fermer(r,'Fermer sans noter : l\'étape reste à faire','bord')}</section>`;
- const[a,...z]=gestesDe(r).filter(Boolean),bt=(x,c)=>`<button class="b ${c}" data-g="${x}" data-id="${r.id}" data-cle="p-${x}-${r.id}"${x==='verif'?' disabled':''}${G[x][2]&&G[x][2]!==G[x][0]?` aria-label="${G[x][0]}" title="${G[x][0]}"`:''}>${c&&G[x][1]?ic(G[x][1],'g'):''}${G[x][c?0:2]||G[x][0]}</button>`;
- return`<section class="action" aria-label="Prochaine action">${haut('Prochaine action')}<h2 class="t t24">${titreAction(r)}</h2><p class="pq" dir="auto">${esc(r.echec?r.echec.texte:phrase(r))}</p>${no}${bt(a,orPris(r)?'grand':'or')}<div class="suite">${z.map(x=>bt(x,'')).join('')}</div></section>`}
+ const v=vis(),r=v.find(x=>x.id===S.marque)||(v.length?null:ouvertes()[0]);if(!r)return'';
+ const p=S.ouvert&&S.ouvert.id===r.id?S.ouvert.p:'',no=`<div class="lno"><span class="t no"${r.numKO?' style="text-decoration:line-through"':''}>${r.tel}</span>${r.numKO?'':copier(r,'pcop')}</div>`;
+ if(p==='appel')return`<section class="action" aria-label="L'appel"><p class="sur">L'appel</p><h2 class="t t24">${bdi(r)}</h2>${no}<p style="font-weight:600;margin-bottom:8px">Comment s'est passé l'appel ?</p>${grilleIssues(r)}<p class="p12" style="color:var(--nuit-detail);margin:12px 0 4px">${uneSeule(r)}</p>${fermer(r,'Fermer sans noter : l\'étape reste à faire','bord')}</section>`;
+ const[a,...z]=gestesDe(r).filter(Boolean),bt=(x,c)=>{const t=c?G[x][0]:G[x][3]||G[x][2]||G[x][0],u=S.clavier&&clavierDernier&&LETTRES[x]?`<u>${t[0]}</u>${t.slice(1)}`:t;
+  return`<button class="b ${c}" data-g="${x}" data-id="${r.id}" data-cle="p-${x}-${r.id}"${x==='verif'?' disabled':''}${t!==G[x][0]?` aria-label="${G[x][0]}" title="${G[x][0]}"`:''}${['pasouvert','repondu','reporter','confier','classer'].includes(x)?` aria-expanded="${p===x}"`:''}>${c&&G[x][1]?ic(G[x][1],'g'):''}<span>${u}</span></button>`};
+ return`<section class="action" aria-label="Prochaine action"><p class="sur">Prochaine action</p><h2 class="t t24">${titreAction(r)}</h2><p class="pq">${esc(enPlus(r))}</p>${no}${bt(a,orPris(r)?'grand':'or')}<div class="suite">${z.map(x=>bt(x,'')).join('')}</div></section>`}
 function carteCtl(){const p=pointsCtl(),x=(n,t)=>`<div><span class="c c38">${n}</span><span class="p13 doux">${t}</span></div>`;
  return`<section class="piece carte" aria-label="Contrôle du suivi"><header><h2 class="t t18">Contrôle</h2>${signe(p.n?'regler':'bien',p.n?accord(p.n,'point à voir','points à voir'):'rien à signaler','p13 '+(p.n?'rouge':'ok'))}<button class="lien fin" data-g="ctl" data-cle="ctl">Ouvrir<span class="sr"> le contrôle</span></button></header><div class="trois">${x(p.R,p.R>1?'étapes en retard':'étape en retard')}${S.ctl.panne?x('–','bloc pas arrivé'):x(p.s,p.s>1?'fiches sans suite':'fiche sans suite')}${x(p.d,p.d>1?'décisions attendues':'décision attendue')}</div></section>`}
-function carteEquipe(){return`<section class="piece carte" aria-label="Équipe"><header><h2 class="t t18">Équipe</h2><button class="lien fin" data-g="vers-equipe" data-cle="veq">Ouvrir<span class="sr"> l'équipe</span></button></header><div class="equipiers">${[...COMPTES,SANS].filter(q=>q!==SANS||fiches(q).length).map(q=>{const n=retards(q).length;return`<span title="${q}">${av(q)}<span><span class="sr">${q} : </span>${n?accord(n,'retard','retards'):'à l\'heure'}</span></span>`}).join('')}</div><p class="p13 doux">${phraseEquipe()}.</p></section>`}
-const colonne=()=>cote()?`<aside class="cote" aria-label="Prochaine action, contrôle, équipe">${prochaine()}${S.etat==='chargement'?'<div class="piece carte"><div class="gris" style="width:40%"></div><div class="gris" style="width:70%;margin-top:14px"></div></div>':carteCtl()+carteEquipe()}</aside>`:'';
+function carteEquipe(){return`<section class="piece carte" aria-label="Équipe"><header><h2 class="t t18">Équipe</h2><button class="lien fin" data-g="vers-equipe" data-cle="veq">Ouvrir<span class="sr"> l'équipe</span></button></header><div class="equipiers">${[...COMPTES,SANS].filter(q=>q!==SANS||fiches(q).length).map(q=>{const n=retards(q).length;return`<span>${av(q)}<b>${q}</b><span class="${n?'':'pale'}">${n?accord(n,'retard','retards'):'à l\'heure'}</span></span>`}).join('')}</div><p class="p13 doux">${phraseEquipe()}.</p></section>`}
+const formes=(...l)=>l.map((w,i)=>`<div class="gris" style="width:${w}%${i?';margin-top:14px':''}"></div>`).join('');
+function carteDemain(){const{d,l}=demain(),p=l.filter(r=>r.promis).length;if(!l.length)return'';
+ return`<section class="piece carte" aria-label="Demain"><header><h2 class="t t18">Demain, ${dit(d)}</h2></header><p class="gros" style="margin:10px 0 8px"><span class="c c38" style="color:var(--texte-1)">${l.length}</span> <span>${l.length>1?'étapes':'étape'}, dont ${accord(p,'rappel promis','rappels promis')}</span></p><ul class="puces-l p13">${l.slice(0,4).map(r=>`<li><b>${r.heure}</b> · ${bdi(r)}${r.promis?' <span class="doux">· promis au client</span>':''}</li>`).join('')}</ul></section>`}
+const colonne=()=>!cote()?'':`<aside class="cote" aria-label="Prochaine action, contrôle, équipe">${S.etat==='chargement'?`<div class="action" aria-hidden="true" style="min-height:276px">${formes(34,72,58)}</div><div class="piece carte">${formes(40,78)}</div><div class="piece carte">${formes(30,70,54)}</div>`:prochaine()+(ouvertes().length?'':carteDemain())+carteCtl()+carteEquipe()}</aside>`;
 /* « Demain » est lu dans la même liste : les fiches dont la prochaine date est ce jour-là */
 function demain(){const d=ouvrable(plus(auj(),1));return{d,l:S.lignes.filter(r=>!r.cas&&!r.clos&&!r.sans&&!r.froide&&!(r.dec&&r.dec.attend)&&pour(r)===MOI&&r.du&&r.du>auj()&&r.du<=d).sort((a,b)=>minutes(a.heure)-minutes(b.heure)||a.id-b.id)}}
 function corpsFile(){
  if(S.etat==='chargement')return`<div aria-busy="true" class="groupe"><p class="sr" role="status">La file se charge.</p><div class="gt"><div class="gris" style="width:190px"></div></div><ul class="lignes">${[1,.75,.5,.3].map((o,i)=>`<li class="ligne" style="cursor:progress;opacity:${o}"><div class="rang" style="display:flex;justify-content:space-between"><div style="display:grid;gap:9px;flex:1;padding:12px 0"><div class="gris" style="width:${120+i*23%60}px"></div><div class="gris" style="width:${62-i*9}%"></div></div><div class="gris" style="height:40px;width:${S.ecran==='tel'?90:220}px"></div></div></li>`).join('')}</ul></div>`;
  if(S.etat==='pascharge')return pasArrive('La file');
  const v=ouvertes();
- if(!v.length){const{d,l}=demain(),p=l.filter(r=>r.promis).length;return`<div class="vide"><span class="coche">${ic('ok')}</span><h2 class="sr">C'est fait pour aujourd'hui</h2><p class="gros" style="color:inherit"><span class="c c58" style="color:var(--texte-1)">${nbFaits()}</span> étapes faites aujourd'hui</p><p>Toute la file est traitée. ${l.length?`Demain, ${dit(d)} : ${accord(l.length,'étape','étapes')}, dont ${accord(p,'rappel promis','rappels promis')}. La première est à ${l[0].heure}.`:`Rien n'est prévu demain, ${dit(d)}.`}</p>${l.length?`<button class="b" data-g="demain" data-cle="demain" aria-expanded="${S.voirDemain}">Voir demain</button>`:''}${S.voirDemain?`<ul>${l.map(r=>`<li><b>${r.heure}</b> · ${bdi(r)}, <span class="doux">${r.promis?'rappel promis au client':{appel:'appel',message:'message',email:'e-mail',tache:'tâche'}[r.canal]}</span></li>`).join('')}</ul>`:''}</div>${faitAuj()}`}
- if(!v.some(passe)){const t={emails:'E-mails',taches:'Tâches',appels:'Appels',messages:'Messages'}[S.filtre];return`<div class="vide"><h2 class="t t24">Aucun résultat pour ce filtre</h2><p>Rien dans « ${t} » aujourd'hui. ${accord(v.length,'étape vous attend','étapes vous attendent')} dans le reste de la file.</p><button class="b" data-g="filtre" data-v="tout" data-cle="ftout">Voir toute la file</button></div>${faitAuj()}`}
+ if(!v.length){const{d,l}=demain(),p=l.filter(r=>r.promis).length;return`<div class="vide"><span class="coche">${ic('ok')}</span><h2 class="sr">C'est fait pour aujourd'hui</h2><p class="gros" style="color:inherit"><span class="c c58" style="color:var(--texte-1)">${nbFaits()}</span> étapes faites aujourd'hui</p><p>Toute la file est traitée. ${cote()?'':l.length?`Demain, ${dit(d)} : ${accord(l.length,'étape','étapes')}, dont ${accord(p,'rappel promis','rappels promis')}. La première est à ${l[0].heure}.`:`Rien n'est prévu demain, ${dit(d)}.`}</p>${l.length?`<button class="b" data-g="demain" data-cle="demain" aria-expanded="${S.voirDemain}">Voir demain</button>`:''}${S.voirDemain?`<ul>${l.map(r=>`<li><b>${r.heure}</b> · ${bdi(r)}, <span class="doux">${r.promis?'rappel promis au client':{appel:'appel',message:'message',email:'e-mail',tache:'tâche'}[r.canal]}</span></li>`).join('')}</ul>`:''}</div>${faitAuj()}`}
+ if(!v.some(passe)){const t={emails:'E-mails',taches:'Tâches',appels:'Appels',messages:'Messages'}[S.filtre];return`<div class="vide">${rond('filtre','neutre')}<h2 class="t t24">Aucun résultat pour ce filtre</h2><p>Rien dans « ${t} » aujourd'hui. ${accord(v.length,'étape vous attend','étapes vous attendent')} dans le reste de la file.</p><button class="b" data-g="filtre" data-v="tout" data-cle="ftout">Voir toute la file</button></div>${faitAuj()}`}
  return groupes()+faitAuj()+froide()}
 const legende=()=>`<div class="pied"><span>D'après ce que vous notez : l'ERP ne lit pas WhatsApp.</span>${S.ecran==='tel'?'':`<span class="fin s regler">à régler</span><span class="s">à surveiller</span>`}</div>`;
 function faitAuj(){
@@ -1077,15 +1235,15 @@ function controle(){
  const nb=(k,n,l)=>`<button class="nb" data-g="ctl-ouvre" data-v="${k}" data-cle="nb-${k}" aria-expanded="${c.ouvert===k}" aria-label="${n} ${l}, ouvrir la liste">${n}</button>`;
  const coul={faites:'var(--ok)',tentees:'var(--lien)',reportees:'var(--or-trait)',sautees:'var(--contour-champ)',retirees:'var(--a-venir)',ouvertes:'var(--regler)'};
  const act=(x,k)=>c.act&&c.act.id===x.id&&c.act.k===k,vieille=R?Math.max(...par.flatMap(x=>x[1].map(jrs))):0;
- const chiffre=(t,n,u,p)=>`<div class="piece chiffre"><p class="lab2">${t}</p><p class="gros"><span class="c c38">${n}</span><span>${u}</span></p><p class="p13">${p}</p></div>`;
+ const chiffre=(t,n,u,p)=>`<div class="piece chiffre"><p class="lab2">${t}</p><p class="gros"><span class="c c38">${n}</span><span>${u}</span></p><p class="p13">${p}</p></div>`,plusGrand=Math.max(1,...par.map(x=>x[1].length));
  const qui=q=>q===SANS?'Sans<span class="nm-l"> resp.</span>':q;
  const li=(p,vide)=>p||`<li class="tl doux">${vide}</li>`;
  const rq=c.ouvert&&c.ouvert.startsWith('r-')?c.ouvert.slice(2):'',rl=rq?retards(rq):[];
- return`<div class="pile">${avisMaj('Chiffres')}<div class="phrasectl"><h2 class="t t24">${pt.n?accord(pt.n,'point à voir','points à voir'):'Rien à signaler'}</h2><p class="doux p13">${pt.n?pt.p.map(x=>x[1]).join(', '):'aucun retard, aucune fiche sans suite, aucune décision attendue'}</p></div>${msgCtl()}
- <div class="haut"><section class="bloc-nuit" data-bloc="retard"><p class="p13" style="color:var(--nuit-detail)">Étapes en retard</p><p class="gros"><span class="c c58" style="color:#fff">${R}</span><span>${R?`la plus ancienne a ${accord(vieille,'jour ouvré','jours ouvrés')} ; `:''}${AVANT.ouvertes} un mois plus tôt</span></p><div class="barres">${par.map(([q,l])=>l.length?`<button style="--n:${l.length}" data-g="ctl-ouvre" data-v="r-${q}" data-cle="nb-r-${q}" aria-expanded="${c.ouvert==='r-'+q}" aria-label="${l.length} retards de ${q}, ouvrir la liste"><span class="c">${l.length}</span>${qui(q).replace('Compte ','<span class="nm-l">Compte </span>')}</button>`:`<div style="--n:.5"><span class="c">0</span>${qui(q).replace('Compte ','<span class="nm-l">Compte </span>')}</div>`).join('')}</div></section>
- ${c.panne?chiffre('Sans suite','–','pas arrivé','Le reste du contrôle est à jour.'):chiffre('Sans suite',san.length,san.length>1?'fiches':'fiche','Ouvertes, où rien n\'est prévu. Repère : 0.')}${chiffre('Décisions attendues',dec.length,dec.length>1?'demandes':'demande','Depuis 2 jours ouvrés ou plus. Repère : 0.')}${chiffre('Passées en « Froid »',fr.length,fr.length>1?'fiches':'fiche','7 derniers jours. La semaine d\'avant : 5.')}</div>
+ return`<div class="pile">${avisMaj('Chiffres')}<div class="phrasectl"><h2 class="t t24">${pt.n?accord(pt.n,'point à voir','points à voir'):'Rien à signaler'}</h2><p class="doux p13${c.panne?'':' sr'}">${pt.n?pt.p.map(x=>x[1]).join(', '):'aucun retard, aucune fiche sans suite, aucune décision attendue'}</p></div>${msgCtl()}
+ <div class="haut"><section class="bloc-nuit" data-bloc="retard"><p class="p13" style="color:var(--nuit-detail)">Étapes en retard</p><p class="gros"><span class="c c58" style="color:#fff">${R}</span><span>${R?`la plus ancienne a ${accord(vieille,'jour ouvré','jours ouvrés')} ; `:''}${AVANT.ouvertes} un mois plus tôt</span></p><div class="barres">${par.map(([q,l])=>{const x=`<i style="--n:${l.length/plusGrand}"></i><span><span class="c">${l.length}</span>${qui(q).replace('Compte ','<span class="nm-l">Compte </span>')}</span>`;return l.length?`<button data-g="ctl-ouvre" data-v="r-${q}" data-cle="nb-r-${q}" aria-expanded="${c.ouvert==='r-'+q}" aria-label="${l.length} retards de ${q}, ouvrir la liste">${x}</button>`:`<div>${x}</div>`}).join('')}</div></section>
+ ${c.panne?chiffre('Sans suite','–','pas arrivé','Le reste du contrôle est à jour.'):chiffre('Sans suite',san.length,san.length>1?'fiches':'fiche','Rien n\'est prévu. Le bon nombre est 0.')}${chiffre('Décisions attendues',dec.length,dec.length>1?'demandes':'demande','Depuis 2 jours ouvrés. Le bon nombre est 0.')}${chiffre('Passées en « Froid »',fr.length,fr.length>1?'fiches':'fiche','En 7 jours. La semaine d\'avant : 5.')}</div>
  ${rl.length?`<section class="piece bloc">${chap(`Retards de ${rq}`,`${accord(rl.length,'étape','étapes')}, congés déduits. Même nombre dans la file et l'équipe.`)}${listeFiches(rq,rl)}</section>`:''}
- <div class="cg trois-col"><div class="pile">
+ <div class="cg"><div class="pile">
  <section class="piece bloc">${c.panne?`${chap('Sans suite')}<p><b>Ce bloc n'est pas arrivé.</b> Le reste du contrôle est à jour.</p><button class="b" data-g="ctl-recharge" data-cle="ctl-recharge">Réessayer</button>`:`${chap('Sans suite',accord(san.length,'fiche','fiches'))}<p>Un retard n'est jamais compté ici.</p><ul>${li(san.map(x=>ligneCtl(x,esc(x.sans),bc('suite',x.id,'Poser une suite')+bc('sans-classer',x.id,'Classer','nu')+bc('attribuer',x.id,'Attribuer','nu')+(act(x,'classer')?`<div class="form"><p>Pour quelle raison ? Elle passe en « Froid ».</p><div class="rangee">${RAISONS.map(v=>`<button class="b" data-g="sans-froid" data-v="${x.id}|${v}" data-cle="sf-${v}">${v}</button>`).join('')}</div></div>`:act(x,'attribuer')?`<div class="form"><p>À qui ? Un appel est posé ${D1()}, 11 h.</p><div class="rangee">${COMPTES.filter(q=>!INACTIF[q]).map(q=>`<button class="b" data-g="sans-a" data-v="${x.id}|${q}" data-cle="sa-${q}">${q}</button>`).join('')}</div></div>`:''))).join(''),signe('bien','Chaque fiche ouverte a sa suite.'))}</ul>`}</section>
  <section class="piece bloc">${chap('Ce qui était prévu sur 30 jours',accord(tot,'étape','étapes'))}<p>Jusqu'à hier soir. Les six lignes font le total. Période d'avant : ${totA} étapes.</p><div class="bande" aria-hidden="true">${Object.entries(d).map(([k,n])=>`<i style="flex:${n};background:${coul[k]}"></i>`).join('')}</div>${Object.entries(d).map(([k,n])=>`<div class="tl"><i class="carre" style="background:${coul[k]}"></i><div class="g"><b>${LIB[k]}</b><span>période d'avant : ${AVANT[k]}</span></div>${nb('t-'+k,n,LIB[k])}</div>${c.ouvert==='t-'+k?(k==='ouvertes'?`<div class="sous"><ul>${li(par.filter(x=>x[1].length).map(([q,l])=>ligneCtl({nom:q},accord(l.length,'étape en retard','étapes en retard'),`<button class="b" data-g="ctl-ouvre" data-v="r-${q}" data-cle="to-${q}">Voir ces fiches</button>`)).join(''),'Aucun retard.')}</ul></div>`:exemple(k,n)):''}`).join('')}</section>
  <section class="piece bloc">${chap('Clients joints','30 jours')}<p>« Joint » veut dire : on a parlé au client, visite acceptée comprise. Même nombre dans l'équipe.</p><div class="tl"><div class="g"><b>Fiches jointes</b><span>sur 142 fiches appelées ; période d'avant : 84 sur 139</span></div>${nb('j-joint',J,'fiches jointes')}</div>${c.ouvert==='j-joint'?`<div class="sous"><ul>${COMPTES.map(q=>`<li class="tl"><div class="g"><b>${q}</b></div><b>${accord(joints(q),'fiche jointe','fiches jointes')}</b></li>`).join('')}</ul><button class="b" data-g="vers-equipe" data-cle="vj">Voir l'équipe</button></div>`:''}<div class="tl"><div class="g"><b>Premier contact, valeur du milieu</b><span>heures d'horloge, jours non travaillés retirés ; période d'avant : 55 minutes</span></div>${nb('j-prem','42 minutes','premier contact')}</div>${c.ouvert==='j-prem'?`<div class="sous"><p class="p13" style="margin-top:6px">La moitié des demandes est appelée en moins de 42 minutes. Celles qui attendent encore leur premier contact : ${neuf.length}.</p><ul>${neuf.map(r=>ligneCtl(r,`${esc(r.arrive||r.heure)}, suivie par ${pour(r)}`,`<button class="b" data-g="voir-ligne" data-v="${r.id}" data-cle="vl-${r.id}">Voir dans la file</button>`)).join('')}</ul></div>`:''}</section></div>
@@ -1103,28 +1261,40 @@ function equipe(){
  const a=S.abs,D=x=>new Date(x+'T00:00'),m=d=>dit(d,true),abs=absences(),libres=COMPTES.filter(q=>!abs.some(x=>x.qui===q)),ok=a.qui&&a.du&&a.au&&a.au>=a.du,t=ok?tombe(a.qui,a.du,a.au):null;
  const T=[...COMPTES,SANS].map(q=>({q,f:faites(q),r:aFaire(q).length,l:retards(q).length,d:fiches(q).length,j:JOINTS[q]==null?0:joints(q)})).filter(x=>x.q!==SANS||x.d),som=k=>T.reduce((n,x)=>n+x[k],0),z=n=>n?`<span class="c">${n}</span>`:'<span class="zero">0</span>';
  return`<div class="pile">${avisMaj('Équipe')}${msgCtl()}<div class="cg eq"><div class="pile">
- <section class="piece bloc" data-bloc="jour">${chap('Aujourd\'hui',accord(som('r'),'étape à faire','étapes à faire'))}<p class="phrase-eq">${phraseEquipe()}.</p><table class="tab gens"><thead><tr><th scope="col">Personne</th><th scope="col">Faites</th><th scope="col">Restantes</th><th scope="col">En retard</th><th scope="col">Fiches suivies</th><th scope="col">Jointes, 30 jours</th></tr></thead><tbody>${T.map(x=>{const v=abs.find(y=>y.qui===x.q);return`<tr data-qui="${x.q}"><td><div class="qui">${av(x.q)}<div><b>${x.q}</b>${v?`<div class="p12">absent du ${m(D(v.du))} au ${m(D(v.au))}, remplacé par ${v.rem}</div>`:INACTIF[x.q]&&x.d?`<div class="p12 s">aucune activité depuis ${INACTIF[x.q]} jours</div>`:''}</div></div></td><td>${z(x.f)}</td><td>${z(x.r)}</td><td>${x.l?`<button class="nb" data-g="eq-retard" data-v="${x.q}" data-cle="eqr-${x.q}" aria-label="${x.l} retards de ${x.q}, ouvrir la liste">${x.l}</button>`:z(0)}</td><td>${z(x.d)}</td><td>${x.q===SANS?'':z(x.j)}</td></tr>`}).join('')}<tr class="total" data-qui="Total"><td>Total</td>${['f','r','l','d','j'].map(k=>`<td><span class="c">${som(k)}</span></td>`).join('')}</tr></tbody></table><p class="p13 pale" style="margin-top:10px">Les retards sont comptés comme dans la file et le contrôle.</p></section>
+ <section class="piece bloc" data-bloc="jour">${chap('Aujourd\'hui',accord(som('r'),'étape à faire','étapes à faire'))}<p class="phrase-eq">${phraseEquipe()}.</p><table class="tab gens"><thead><tr><th scope="col">Personne</th><th scope="col">Faites</th><th scope="col">Restantes</th><th scope="col">En retard</th><th scope="col">Fiches suivies</th><th scope="col">Jointes, 30 jours</th></tr></thead><tbody>${T.map(x=>{const v=abs.find(y=>y.qui===x.q);return`<tr data-qui="${x.q}"><td><div class="qui">${av(x.q)}<div><b>${x.q}</b>${v?`<div class="p12">absent du ${m(D(v.du))} au ${m(D(v.au))}, remplacé par ${v.rem}</div>`:INACTIF[x.q]&&x.d?`<div class="p12 s">aucune activité depuis ${INACTIF[x.q]} jours</div>`:''}</div></div></td><td>${z(x.f)}</td><td>${z(x.r)}</td><td>${x.l?`<button class="nb" data-g="eq-retard" data-v="${x.q}" data-cle="eqr-${x.q}" aria-label="${x.l} retards de ${x.q}, ouvrir la liste">${x.l}</button>`:z(0)}</td><td>${z(x.d)}</td><td>${x.q===SANS?'<span class="zero" title="pas mesuré">–</span>':z(x.j)}</td></tr>`}).join('')}<tr class="total" data-qui="Total"><td>Total</td>${['f','r','l','d','j'].map(k=>`<td><span class="c">${som(k)}</span></td>`).join('')}</tr></tbody></table><p class="p13 pale" style="margin-top:10px">Les retards sont comptés comme dans la file et le contrôle.</p></section>
  ${S.eqOuvert?`<section class="piece bloc">${chap(`Fiches de ${S.eqOuvert}`,accord(fiches(S.eqOuvert).length,'fiche','fiches'))}${listeFiches(S.eqOuvert,fiches(S.eqOuvert))}</section>`:''}
- <section class="piece bloc">${chap('Déclarer une absence',abs.length?accord(abs.length,'absence déclarée','absences déclarées'):'aucune absence déclarée')}${abs.map(x=>{const p=x.pro.map(ligneDe).filter(Boolean);return`<div class="sous" role="status"><div class="form"><p><b>${x.qui} est absent du ${m(D(x.du))} au ${m(D(x.au))}, remplacé par ${x.rem}.</b></p><p>${x.n?`${accord(x.n,'étape est reportée','étapes sont reportées')} à son retour, ${m(ouvrable(plus(D(x.au),1)))}.`:'Aucune étape à reporter.'} ${p.length?`${accord(p.length,'rappel promis reste','rappels promis restent')} à l'heure dite, chez ${x.rem} :`:'Aucun rappel promis pendant ces dates.'}</p>${p.length?`<ul class="p13">${p.map(r=>`<li><b>${esc(r.nom)}</b> · promis au client, ${dit(r.du)}, ${r.heure}</li>`).join('')}</ul>`:''}<p class="p13 doux">Pendant l'absence, aucun retard ne s'ajoute à son nom. Voyez « Mardi », dans « Essayer ».</p><div><button class="b" data-g="abs-annule" data-v="${x.e.cle}" data-cle="abs-annule-${x.qui}">Annuler cette absence</button></div></div></div>`}).join('')}<div class="form" style="margin-top:14px"><div><p class="lab" style="margin-bottom:8px">Qui sera absent ?</p><div class="rangee">${libres.map(q=>`<button class="b" data-g="abs-qui" data-v="${q}" data-cle="aqq-${q}" aria-pressed="${a.qui===q}">${q}</button>`).join('')}</div>${err('absq')}</div><div class="rangee"><label for="adu">Du</label><input type="date" class="champ court" id="adu" data-a="du" data-cle="adu" value="${a.du}"><label for="aau">au</label><input type="date" class="champ court ${faux('absd')}" id="aau" data-a="au" data-cle="aau" value="${a.au}"><label for="arem" style="margin-left:8px">Remplacé par</label><select class="champ court" id="arem" data-a="rem" data-cle="arem">${COMPTES.filter(q=>q!==a.qui&&!INACTIF[q]).map(q=>`<option ${q===a.rem?'selected':''}>${q}</option>`).join('')}</select></div>${err('absd')}${t?`<p><b>${accord(t.p.length,'rappel promis','rappels promis')} et ${accord(t.s.length,'étape','étapes')} tombent pendant ces dates.</b> <span class="doux">${t.s.length?'Les étapes sont reportées au retour. ':''}${t.p.length?`Les rappels promis ne bougent pas : ${a.rem} les fait. `:''}Les fiches gardent leur responsable.</span></p>`:''}<div><button class="b nuit" data-g="abs-ok" data-cle="abs-ok">Déclarer, et reporter au retour</button></div></div></section></div>
+ <section class="piece bloc">${chap('Permanence du week-end')}<p>Samedi 10 h et dimanche 17 h, un week-end sur deux.</p><div class="tl">${S.perm&&S.perm!=='?'?av(S.perm):av(SANS)}<div class="g"><b>${S.perm&&S.perm!=='?'?S.perm+' est de permanence':'Personne n\'est encore nommé'}</b><span>Les demandes du week-end passent en tête le lundi</span></div><button class="b" data-g="eq-perm" data-cle="eqp">${S.perm&&S.perm!=='?'?'Changer':'Nommer'}</button></div>${S.perm?`<div class="rangee" style="margin-top:8px">${COMPTES.filter(q=>!INACTIF[q]).map(q=>`<button class="b" data-g="eq-nom" data-v="${q}" data-cle="eqn-${q}" aria-pressed="${S.perm===q}">${q}</button>`).join('')}</div>`:''}</section></div>
  <div class="pile">${COMPTES.filter(q=>INACTIF[q]&&fiches(q).length).map(q=>`<section class="action"><p class="sur">À confier</p><h2 class="t t24">${q} ne travaille plus la file</h2><p class="pq">${accord(fiches(q).length,'fiche attend','fiches attendent')} une autre personne, dont ${retards(q).length} en retard. Aucune activité depuis ${INACTIF[q]} jours.</p><button class="b or" style="margin-top:16px" data-g="eq-fiches" data-v="${q}" data-cle="eqd" aria-expanded="${S.eqOuvert===q}">Confier ses fiches</button></section>`).join('')}
- <section class="piece bloc">${chap('Permanence du week-end')}<p>Samedi 10 h et dimanche 17 h, un week-end sur deux.</p><div class="tl">${S.perm&&S.perm!=='?'?av(S.perm):av(SANS)}<div class="g"><b>${S.perm&&S.perm!=='?'?S.perm+' est de permanence':'Personne n\'est encore nommé'}</b><span>Les demandes du week-end passent en tête le lundi</span></div><button class="b" data-g="eq-perm" data-cle="eqp">${S.perm&&S.perm!=='?'?'Changer':'Nommer'}</button></div>${S.perm?`<div class="rangee" style="margin-top:8px">${COMPTES.filter(q=>!INACTIF[q]).map(q=>`<button class="b" data-g="eq-nom" data-v="${q}" data-cle="eqn-${q}" aria-pressed="${S.perm===q}">${q}</button>`).join('')}</div>`:''}</section></div></div></div>`}
+ <section class="piece bloc">${chap('Déclarer une absence',abs.length?accord(abs.length,'absence déclarée','absences déclarées'):'aucune absence déclarée')}${abs.map(x=>{const p=x.pro.map(ligneDe).filter(Boolean);return`<div class="sous" role="status"><div class="form"><p><b>${x.qui} est absent du ${m(D(x.du))} au ${m(D(x.au))}, remplacé par ${x.rem}.</b></p><p>${x.n?`${accord(x.n,'étape est reportée','étapes sont reportées')} à son retour, ${m(ouvrable(plus(D(x.au),1)))}.`:'Aucune étape à reporter.'} ${p.length?`${accord(p.length,'rappel promis reste','rappels promis restent')} à l'heure dite, chez ${x.rem} :`:'Aucun rappel promis pendant ces dates.'}</p>${p.length?`<ul class="p13">${p.map(r=>`<li><b>${esc(r.nom)}</b> · promis au client, ${dit(r.du)}, ${r.heure}</li>`).join('')}</ul>`:''}<p class="p13 doux">Pendant l'absence, aucun retard ne s'ajoute à son nom. Voyez « Mardi », dans « Essayer ».</p><div><button class="b" data-g="abs-annule" data-v="${x.e.cle}" data-cle="abs-annule-${x.qui}">Annuler cette absence</button></div></div></div>`}).join('')}<div class="form" style="margin-top:14px"><div><p class="lab" style="margin-bottom:8px">Qui sera absent ?</p><div class="rangee quatre">${libres.map(q=>`<button class="b" data-g="abs-qui" data-v="${q}" data-cle="aqq-${q}" aria-pressed="${a.qui===q}">${q}</button>`).join('')}</div>${err('absq')}</div><div class="rangee du-au"><label for="adu">Du</label><input type="date" class="champ court" id="adu" data-a="du" data-cle="adu" value="${a.du}"><label for="aau">au</label><input type="date" class="champ court ${faux('absd')}" id="aau" data-a="au" data-cle="aau" value="${a.au}"><label for="arem">Remplacé par</label><select class="champ court" id="arem" data-a="rem" data-cle="arem">${COMPTES.filter(q=>q!==a.qui&&!INACTIF[q]).map(q=>`<option ${q===a.rem?'selected':''}>${q}</option>`).join('')}</select></div>${err('absd')}${t?`<p><b>${accord(t.p.length,'rappel promis','rappels promis')} et ${accord(t.s.length,'étape','étapes')} tombent pendant ces dates.</b> <span class="doux">${t.s.length?'Les étapes sont reportées au retour. ':''}${t.p.length?`Les rappels promis ne bougent pas : ${a.rem} les fait. `:''}Les fiches gardent leur responsable.</span></p>`:''}<div><button class="b nuit" data-g="abs-ok" data-cle="abs-ok">Déclarer, et reporter au retour</button></div></div></section></div></div></div>`}
 /* Ce qui tombe pendant une absence : compté sur la liste, pour la personne et les dates choisies */
 function tombe(q,du,au){const l=S.lignes.filter(r=>!r.cas&&!r.clos&&!r.froide&&!r.sans&&pour(r)===q&&r.du&&cle(r.du)>=du&&cle(r.du)<=au);return{p:l.filter(r=>r.promis),s:l.filter(r=>!r.promis)}}
 
 /* ===== Avant / après ===== */
 /* Mesures relevées sur cette page le 27/12/2026 (voir EXIGENCES-MONTREES.md) */
 const MES={ligneOrd:'60 à 64',ligneTel:'110 à 140',hautOrd:'240',hautTel:'290'};
+/* Une vraie vue de la maquette, réduite : même code, mêmes données, sans aucun geste */
+function vignette(){
+ const g={vue:S.vue,marque:S.marque,ouvert:S.ouvert,fiche:S.fiche,filtre:S.filtre,bandeau:S.bandeau,etat:S.etat},tel=S.ecran==='tel';
+ Object.assign(S,{vue:tel?'tel':'file',ouvert:null,fiche:null,filtre:'tout',bandeau:null,etat:''});S.marque=vis()[0]?.id??null;vig=!tel;
+ const h=coque();vig=false;Object.assign(S,g);
+ return`<div class="vg" inert aria-hidden="true">${h.replace(/ (?:data-(?:cle|g|id|v|ligne|bloc)|id|for|role|tabindex|title|aria-[a-z]+)="[^"]*"/g,'')}</div>`}
+/* L'écran d'aujourd'hui, redessiné d'après nos captures : hauteurs mesurées, chiffres remplacés par des traits */
+function ancien(tel){
+ const t=(w,h=12,c='')=>`<i class="${c}" style="width:${w}px;height:${h}px"></i>`,car=(x,b)=>`<div class="ca"><b>${x}</b>${b}</div>`;
+ const barres=[90,150,60,190,120].map(w=>`<p>${t(w,14,'bl')}</p>`).join('');
+ return`<div class="vg anc" inert aria-hidden="true"><div class="ca" style="height:${tel?300:270}px"><b class="g">CRM</b><span>Pistes, clients, activités et carte commerciale</span><div class="lg">${[1,2].map(()=>`<div class="ca pt">${t(110)}${t(64,34,'f')}</div>`).join('')}</div></div>
+ <div class="ca" style="height:${tel?420:230}px"><b>Contrôle du suivi</b><div class="al">Action requise</div><p>${t(tel?290:760)}</p><p>${t(tel?210:540)}</p></div>
+ <div class="tr">${car('Objectifs',`<p>${t(80,34,'f')}</p>${barres}`)}${car('Retour par source',barres+barres)}${car('Délai du premier contact',`<p>${t(80,34,'f')}</p>${barres}`)}</div></div>`}
 function avant(){
- const r=ligneDe(1),tel=S.ecran==='tel',v=(t,x='',o='')=>`<span class="${o}">${x}${t}</span>`,px=n=>(n*.235)+'px';
- const bl=(h,b,t,f)=>`<i class="${f?'f':''}" style="top:${px(h)};height:${px(b-h-10)}">${t}</i>`;
+ const r=ligneDe(1),tel=S.ecran==='tel',v=(t,x='',o='')=>`<span class="${o}">${x}${t}</span>`;
  return`<div class="pile"><section class="piece bloc">${chap('La ligne d\'aujourd\'hui',`${tel?'211 à 370 pixels de haut sur téléphone':'117 pixels de haut'}, six boutons, plus « Arrêter la cadence » dessous`)}<div class="vieux" role="img" aria-label="Croquis de la ligne d'aujourd'hui" style="margin:12px 0 26px"><span class="s-v">65</span><div class="n">Karim Lahlou</div><div class="m">Appel de suivi · Compte A</div><div class="p">${v('Suivi de proposition')}${v('En retard · 9 h 30','','d')}${v('Reportée 2×')}${v('Appel')}${v('Français')}</div><div class="bs">${v('Appeler',ic('tel'))}${v('WhatsApp',ic('msg'))}${v('Reporter')}${v('Pièce reçue')}${v('Sauter')}${v('Fait','','or2')}</div></div>
- <div class="chap"><h2 class="t t18">La nouvelle ligne</h2><span><span data-mesure="ligne">…</span> pixels de haut, ${S.gestes===4?'quatre':'deux'} gestes, une phrase qui dit pourquoi et quoi faire</span></div><div class="zone" style="margin-top:12px"><ul class="lignes">${ligne(r)}</ul></div></section>
- <section class="piece bloc"><div class="ecrans"><div>${chap('Le cockpit d\'aujourd\'hui')}<div class="vieil-ecran" role="img" aria-label="Schéma du cockpit d'aujourd'hui : la première ligne de la file arrive après le bas de l'écran" style="margin-top:12px">${bl(20,300,'Titre et compteurs')}${bl(310,540,'Contrôle du suivi')}${bl(552,1110,'Trois cartes de chiffres')}${bl(1120,1476,'Où en est la chaîne')}${bl(1486,1703,'Titre de la file, onglets, filtres')}${bl(1713,1990,'Première ligne de la file',1)}<span class="pli" style="top:${px(900)}">bas de l'écran</span></div></div>
- <div>${chap('L\'écran de la maquette')}<div class="mini" role="img" aria-label="Schéma de la maquette : la file dès l'ouverture, la prochaine action à droite" style="margin-top:12px"><div></div><div></div><div class="ml">${'<i></i>'.repeat(2)}<i class="m"></i>${'<i></i>'.repeat(9)}</div><div class="md"><div>Prochaine action</div><div></div><div></div></div></div><p class="p13 doux" style="margin-top:12px">La file dès l'ouverture, l'action suivante à droite, le contrôle et l'équipe dessous. Rien à faire défiler pour commencer.</p></div>
+ <div class="chap"><h2 class="t t18">La nouvelle ligne</h2><span><span data-mesure="ligne">…</span> pixels de haut, ${S.gestes===4?'quatre':'deux'} gestes, une phrase qui dit pourquoi et quoi faire</span></div><div class="zone sans-ini" style="margin-top:12px"><ul class="lignes">${ligne(r,true)}</ul></div></section>
+ <section class="piece bloc"><div class="ecrans"><div>${chap(tel?'Aujourd\'hui':'L\'écran d\'aujourd\'hui',tel?'':'redessiné')}<div class="vgt" role="img" aria-label="L'écran d'aujourd'hui, à l'ouverture : les compteurs, le contrôle et les cartes de chiffres ; aucune ligne de la file n'est visible">${ancien(tel)}</div><p class="p13 doux">À l'ouverture, aucune ligne de la file. La première arrive à ${tel?'1 545':'1 713'} pixels du haut, ${tel?'un écran':'un écran entier'} plus bas.</p></div>
+ <div>${chap('La maquette',tel?'':'même taille')}<div class="vgt" role="img" aria-label="La maquette, à l'ouverture : la file, la prochaine action à droite, le contrôle et l'équipe">${vignette()}</div><p class="p13 doux">À l'ouverture, ${tel?'la file dès le premier regard':'sept lignes entières et le geste à faire'}. La première est à ${tel?MES.hautTel:MES.hautOrd} pixels du haut.</p></div>
  <div>${chap('Ce qui change pour la personne')}<ul class="puces-l" style="margin-top:4px">${['La file ouvre l\'écran, dans un ordre écrit.','Une phrase remplace cinq pastilles.','Le numéro, le montant et les reports se lisent à côté ou sous la ligne ouverte.','L\'action suivante est toujours prête, avec le numéro.','Tout geste s\'annule pendant 24 heures.','Le rouge ne dit que l\'urgent. L\'or ne dit que « cliquez ici ».'].map(x=>`<li>${x}</li>`).join('')}</ul></div></div></section>
  <section class="piece bloc">${chap('Les mesures')}<table class="tab"><thead><tr><th scope="col">Ce qu'on mesure</th><th scope="col">Aujourd'hui</th><th scope="col">Dans la maquette</th></tr></thead><tbody>
  ${[['Hauteur d\'une ligne, ordinateur','117 pixels',MES.ligneOrd+' pixels'],['Hauteur d\'une ligne, téléphone','211 à 370 pixels',MES.ligneTel+' pixels'],['Début de la première ligne, ordinateur','952 pixels (suivi), 1 713 (cockpit)',MES.hautOrd+' pixels'],['Début de la première ligne, téléphone','1 545 pixels',MES.hautTel+' pixels'],['Noter « message sans réponse »','4 clics','1 clic, une fois le message ouvert'],['Boutons par ligne','6','4 ou 2, et « Plus »']].map(([a,b,c])=>`<tr><td>${a}</td><td class="doux">${b}</td><td><b>${c}</b></td></tr>`).join('')}</tbody></table></section></div>`}
-const catalogue=()=>`<section class="piece bloc cas-l"><div class="zone">${vis().map(r=>`<div class="cas"><p>${r.cas}<span data-h="${r.id}"></span></p><ul class="lignes">${ligne(r)}</ul></div>`).join('')||'<p>Tous les cas ont été notés. « Annuler », ou « Remettre à zéro » dans « Essayer ».</p>'}</div></section>`;
+const catalogue=()=>`<section class="piece bloc cas-l"><p class="p13 doux" style="margin-bottom:16px">Hauteur mesurée ici : <b style="color:var(--texte-1)"><span data-mesure="toutes">…</span> pixels</b>, dans tous les cas.</p><div class="zone sans-ini">${vis().map(r=>`<div class="cas"><p>${r.cas}</p><ul class="lignes">${ligne(r)}</ul></div>`).join('')||'<p>Tous les cas ont été notés. « Annuler », ou « Remettre à zéro » dans « Essayer ».</p>'}</div></section>`;
 
 /* ===== Par-dessus ===== */
 function bandeau(){
@@ -1138,6 +1308,8 @@ function dessus(){
  if(S.retour){const r=ligneDe(S.retour.id);
   h+=S.retour.p===1?`<div class="voile"><div class="feuille" role="dialog" aria-label="Appel, simulation"><header><h2 class="t t24">Votre téléphone compose</h2></header><div class="milieu"><p class="c c38" style="direction:ltr;font-weight:600">${r.tel}</p><p style="margin-top:6px">${bdi(r)}</p><p class="doux p13" style="margin-top:8px">Simulation : aucun appel ne part de la maquette.</p></div><div class="bas rangee"><button class="b or" style="flex:1;min-height:52px" data-g="raccroche" data-cle="racc">Je raccroche et je reviens</button></div></div></div>`
   :`<div class="voile"><div class="feuille" role="dialog" aria-label="Alors, cet appel ?"><header><h2 class="t t24">Alors, cet appel ?</h2></header><div class="milieu"><p style="margin-bottom:12px"><b>${bdi(r)}</b>, <span class="doux">${esc(r.action.toLowerCase())}</span></p>${grilleIssues(r)}<div class="form" style="margin-top:14px">${zoneNote(r,'ap','Une note (vous pouvez la dicter)')}</div></div><div class="bas"><button class="b nu" style="width:100%" data-g="retour-x" data-cle="retx">Fermer sans noter : l'étape reste à faire</button></div></div></div>`}
+ if(S.ecran==='tel'&&S.ouvert&&S.ouvert.p==='menu'&&!S.sim&&!S.retour){const r=ligneDe(S.ouvert.id);
+  h+=`<div class="voile" data-g="replier" data-id="${r.id}"><div class="feuille" role="dialog" aria-label="Plus de gestes pour ${esc(r.nom)}" data-g="rien"><header><h2 class="t t24">${bdi(r)}</h2>${x('replier','fx',`data-id="${r.id}"`)}</header><div class="milieu">${menu(r)}</div></div></div>`}
  if(S.ecran==='tel'&&S.ouvert&&['appel','preparer'].includes(S.ouvert.p)&&!S.sim&&!S.retour){const r=ligneDe(S.ouvert.id);
   h+=`<div class="voile"><div class="feuille" style="height:calc(100% - 24px)" role="dialog" aria-label="Préparer l'appel"><header style="margin-bottom:0"><h2 class="t t24">${bdi(r)}</h2>${x('replier','fx',`data-id="${r.id}"`)}</header>${numero(r)}<div class="milieu"><p class="entier doux">${esc(phrase(r))}</p>${S.script?script(r).replace('class="script"','class="script" style="max-height:none"'):questions(r)}<div style="margin:10px 0">${boutonScript(r)}</div></div><div class="bas">${grilleIssues(r)}</div></div></div>`}
  if(S.aide)h+=`<div class="voile" data-g="aide-x"><div class="feuille" role="dialog" aria-label="Aide du clavier" data-g="rien"><header><h2 class="t t24">Au clavier</h2>${x('aide-x','aidex')}</header><div class="milieu"><ul class="puces-l aide">${[['Ligne suivante','↓ ou J'],['Ligne précédente','↑ ou K'],['Ouvrir ou replier la ligne','Entrée'],['Ouvrir l\'appel','A'],['Ouvrir « Il a répondu »','I'],['Ouvrir « Reporter »','R'],['Passer à la suivante, sans rien écrire','P'],['Replier ce qui est ouvert','Échap'],['Cette aide','?']].map(([a,b])=>`<li>${a}<kbd class="fin">${b}</kbd></li>`).join('')}</ul><p class="doux p13" style="margin:14px 0 6px">Aucune touche ne ferme une étape, n'archive une fiche ni n'arrête un suivi.</p><label class="caseb"><input type="checkbox" data-g="clavier" data-cle="clav" ${S.clavier?'checked':''}> Raccourcis allumés</label></div></div></div>`;
@@ -1149,23 +1321,27 @@ function fiche(){if(!S.fiche)return'';const r=ligneDe(S.fiche);return`<aside cla
 /* ===== Assemblage ===== */
 const enFile=()=>['file','noter','appel','reporter','etape','etats','tel'].includes(S.vue);
 function essai(){return`<button class="mq-essai" data-mq="guide" aria-expanded="${S.guide}">Essayer</button>${S.guide?`<div class="mq-bas" id="bas" role="dialog" aria-label="À essayer dans la maquette"><p><b>À essayer.</b> ${GUIDES[S.vue]}</p><h2>Voir un état</h2><div class="rangee">${etatsVue().map(([k,t])=>`<button class="mq-b" data-etat="${k}">${t}</button>`).join('')}</div><div class="rangee" style="margin-top:14px;justify-content:space-between"><button class="mq-b" data-etat="raz">Remettre à zéro</button><button class="mq-b" data-mq="guide">Replier</button></div></div>`:''}`}
+/* Tout l'écran de l'ERP, sans ce qui passe par-dessus */
+function coque(){
+ const tel=S.ecran==='tel';
+ const titre={avant:'Avant / après',ligne:'La ligne, dans tous ses cas',controle:'Contrôle du suivi',equipe:'Équipe'}[S.vue]||'Relances';
+ const ici=S.vue==='controle'?1:S.vue==='equipe'?2:0,p=pointsCtl(),nf=nbFaits(),no=ouvertes().length;
+ const nav=[['file','Relances','file'],['jauge','Contrôle','controle'],['gens','Équipe','equipe'],['fiche','Leads','']];
+ const rail=t=>nav.map(([i,n,v],k)=>`<button class="${k===ici?'ici':''}" ${v?`data-g="nav" data-v="${v}" data-cle="nav-${v}"`:'tabindex="-1" title="Autre session"'}${k===ici?' aria-current="page"':''}>${t?`<span class="ov">${ic(i,'g')}</span>`:ic(i,'g')}${n}${k===1&&p.n&&!vide()?`<span class="pastille">${p.n}<span class="sr"> points à voir</span></span>`:''}</button>`).join('');
+ const heure=vide()?`<span class="ajour non">${majNon()}</span>`:S.maj?`<span class="ajour vieille">à jour à 10 h 42</span>`:`<span class="ajour">${ic('ok')}À jour, ${heureVue()}</span>`;
+ const page=S.vue==='avant'?avant():S.vue==='ligne'?catalogue():S.vue==='controle'?controle():S.vue==='equipe'?equipe():'';
+ const corps=page?`<main class="defile page" id="defile">${tel?`<div class="th"><h1 class="t t24">${titre}</h1></div>`:''}${page}</main>`
+  :tel?`<main class="defile" id="defile">${tete()}${!vide()&&(ouvertes().length||S.maj)?ordre():''}${corpsFile()}${legende()}</main>`
+  :`${tete()}<div class="piece liste"><main class="defile" id="defile">${!vide()&&(ouvertes().length||S.maj)?ordre():''}${corpsFile()}</main>${legende()}</div>`;
+ return`<div class="erp"><header class="piece entete"><${page?'h1':'p'} class="t t18">${titre}</${page?'h1':'p'}><span class="jourd">${dit(auj(),true)}</span><button class="jauge fin" data-g="voir-fait" data-cle="${tel?'vf2':'vf'}" ${page||vide()?'hidden':''}><i style="--part:${nf+no?Math.round(100*nf/(nf+no)):0}%"></i><span><b>${accord(nf,'faite','faites')}</b> sur ${nf+no}</span></button><span class="${page||vide()?'fin':''}">${heure}</span><button class="b nu" data-g="aide" data-cle="aide">Clavier <kbd>?</kbd></button>${av(MOI)}<span class="sr">${MOI}</span></header><nav class="piece rail" aria-label="Menu de l'ERP (schéma)">${rail()}</nav><div class="corps"><div class="principal">${corps}<div class="flot">${tel&&!page?avisFile():''}${bandeau()}</div></div>${colonne()}${fiche()}</div><nav class="onglets-tel" aria-label="Menu de l'ERP au téléphone (schéma)">${tel?rail(1):''}</nav></div>`}
 function rendre(opt={}){
- const d=document.documentElement,tel=S.ecran==='tel';d.dataset.theme=S.theme;d.dataset.ecran=S.ecran;d.dataset.gestes=S.gestes;d.dataset.cote=cote()?'oui':'non';
+ const d=document.documentElement,tel=S.ecran==='tel';d.dataset.theme=S.theme;d.dataset.ecran=S.ecran;d.dataset.gestes=S.gestes;d.dataset.cote=cote()||S.vue==='avant'&&!tel?'oui':'non';
  const act=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.cle:null,def=$('.defile'),pan=$('.panneau'),scr=$('.script'),mil=$('.feuille .milieu'),cot=$('.cote'),pos=[def,pan,scr,mil,cot].map(x=>x?x.scrollTop:0);
  const seg=(l,k,o)=>`<span class="mq-seg"><span>${l}</span>${o.map(([v,t])=>`<button data-reg="${k}" data-v="${v}" aria-pressed="${String(S[k])===String(v)}">${t}</button>`).join('')}</span>`;
  if(document.activeElement?.id!=='vues'||!$('#vues'))$('#reglages').innerHTML='';
  $('#reglages').innerHTML=`<b>Maquette du suivi</b><select id="vues" aria-label="Vue de la maquette">${VUES.map(([k,t])=>`<option value="${k}"${S.vue===k?' selected':''}>${t}</option>`).join('')}</select><span>tout est inventé, rien n'est envoyé</span><span class="fin"></span>${seg('Thème','theme',[['clair','Clair'],['sombre','Sombre']])}${seg('Écran','ecran',[['ord','Ordinateur'],['tel','Téléphone']])}${seg('Gestes visibles','gestes',[[2,'Deux'],[4,'Quatre']])}<button class="mq-l" data-mq="choix">Choix pris pour vous</button>`;
  $('#essai').innerHTML=essai();
- const titre={avant:'Avant / après',ligne:'La ligne, dans tous ses cas',controle:'Contrôle du suivi',equipe:'Équipe'}[S.vue]||'Relances';
- const ici=S.vue==='controle'?1:S.vue==='equipe'?2:0,p=pointsCtl(),nf=nbFaits(),no=ouvertes().length;
- const nav=[['file','Relances','file'],['jauge','Contrôle','controle'],['gens','Équipe','equipe'],['fiche','Leads','']];
- const rail=t=>nav.map(([i,n,v],k)=>`<button class="${k===ici?'ici':''}" ${v?`data-g="nav" data-v="${v}" data-cle="nav-${v}"`:'tabindex="-1" title="Autre session"'}${k===ici?' aria-current="page"':''}>${t?`<span class="ov">${ic(i,'g')}</span>`:ic(i,'g')}${n}${k===1&&p.n?`<span class="pastille">${p.n}<span class="sr"> points à voir</span></span>`:''}</button>`).join('');
- const heure=S.maj?`<span class="ajour vieille">à jour à 10 h 42</span>`:`<span class="ajour">${ic('ok')}À jour, ${heureVue()}</span>`;
- const page=S.vue==='avant'?avant():S.vue==='ligne'?catalogue():S.vue==='controle'?controle():S.vue==='equipe'?equipe():'';
- const corps=page?`<main class="defile page" id="defile">${tel?`<div class="th"><h1 class="t t24">${titre}</h1></div>`:''}${page}</main>`
-  :tel?`<main class="defile" id="defile">${tete()}${ouvertes().length||S.maj?ordre():''}${corpsFile()}${legende()}</main>`
-  :`${tete()}<div class="piece liste"><main class="defile" id="defile">${ouvertes().length||S.maj?ordre():''}${corpsFile()}</main>${legende()}</div>`;
- $('#cadre').innerHTML=`<div class="erp"><header class="piece entete"><${page?'h1':'p'} class="t t18">${titre}</${page?'h1':'p'}><span class="jourd">${dit(auj(),true)}</span><button class="jauge fin" data-g="voir-fait" data-cle="${tel?'vf2':'vf'}" ${page?'hidden':''}><i style="--part:${nf+no?Math.round(100*nf/(nf+no)):0}%"></i><span><b>${accord(nf,'faite','faites')}</b> sur ${nf+no}</span></button><span class="${page?'fin':''}">${heure}</span><button class="b nu" data-g="aide" data-cle="aide">Clavier <kbd>?</kbd></button>${av(MOI)}<span class="sr">${MOI}</span></header><nav class="piece rail" aria-label="Menu de l'ERP (schéma)">${rail()}</nav><div class="corps"><div class="principal">${corps}${bandeau()}</div>${colonne()}${fiche()}</div><nav class="onglets-tel" aria-label="Menu de l'ERP au téléphone (schéma)">${tel?rail(1):''}</nav></div>${dessus()}`;
+ $('#cadre').innerHTML=coque()+dessus();
  $('#choix').innerHTML=S.choix?tiroir():'';
  [$('.defile'),$('.panneau'),$('.script'),$('.feuille .milieu'),$('.cote')].forEach((x,i)=>{if(x&&!((i===0||i===4)&&opt.haut))x.scrollTop=pos[i]});
  insecables();
@@ -1173,7 +1349,9 @@ function rendre(opt={}){
  else if(opt.focus){const e=$(`[data-cle="${CSS.escape(opt.focus)}"]`);if(e)e.focus({preventScroll:!opt.montre})}
  else if(act){const e=$(`[data-cle="${CSS.escape(act)}"]`);if(e)e.focus({preventScroll:true})}
  if(act&&document.activeElement===document.body&&S.ouvert){const e=$(`[data-ligne="${S.ouvert.id}"] .dessous button, .feuille button`);if(e)e.focus({preventScroll:true});else focusMarque()}
- $$('[data-h]').forEach(e=>{const r=$(`[data-ligne="${e.dataset.h}"] .rang`);if(r)e.textContent=', '+Math.round(r.getBoundingClientRect().height)+' pixels de haut'});
+ /* téléphone : le filtre choisi reste à l'écran */
+ {const f=$('.puces'),c=tel&&f&&$('.puce[aria-pressed="true"]',f);if(c)f.scrollLeft=Math.max(0,c.offsetLeft+c.offsetWidth-f.clientWidth+16)}
+ {const e=$('[data-mesure="toutes"]');if(e){const h=$$('.cas .rang').map(x=>Math.round(x.getBoundingClientRect().height)),a=Math.min(...h),b=Math.max(...h);e.textContent=a===b?a:a+' à '+b}}
  const m=$('[data-mesure="ligne"]');if(m)m.textContent=Math.round(m.closest('.bloc').querySelector('.rang').getBoundingClientRect().height)}
 const heureVue=()=>S.maj?'10 h 58':S.du||S.duFait?'11 h 02':HEURE;
 function etatsVue(){
@@ -1184,7 +1362,7 @@ function etatsVue(){
  return[['fini','Tout est fait'],['filtre','Aucun résultat'],['chargement','Chargement'],P,['rate','Enregistrement raté'],M,['du','Heure promise due'],['neuves','Nouvelles demandes'],c,['matin','Message du matin'],J]}
 function insecables(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode()){const t=w.currentNode;if(/^(SCRIPT|STYLE|TEXTAREA)$/.test(t.parentElement.tagName))continue;const v=t.data.replace(/ ([»:;?!])/g,'\u00a0$1').replace(/« /g,'«\u00a0').replace(/(\d) h(?= \d|\b)( (?=\d))?/g,(m,d,e)=>d+'\u00a0h'+(e?'\u00a0':'')).replace(/(\d) (?=\d{3}\b|DH\b)/g,'$1\u00a0');if(v!==t.data)t.data=v}}
 function focusMarque(){const e=$(`[data-ligne="${S.marque}"]`);if(!e)return;e.focus({preventScroll:true});montrer(e)}
-function montrer(e){const d=$('#defile');if(!d||!e)return;const a=e.getBoundingClientRect(),b=d.getBoundingClientRect(),bas=S.ecran==='tel'?130:84;if(a.top<b.top)d.scrollTop-=b.top-a.top+8;else if(a.bottom>b.bottom-bas)d.scrollTop+=Math.min(a.bottom-b.bottom+bas,a.top-b.top-8)}
+function montrer(e){const d=$('#defile');if(!d||!e)return;const a=e.getBoundingClientRect(),b=d.getBoundingClientRect(),bas=S.ecran==='tel'?130:120;if(a.top<b.top)d.scrollTop-=b.top-a.top+8;else if(a.bottom>b.bottom-bas)d.scrollTop+=Math.min(a.bottom-b.bottom+bas,a.top-b.top-8)}
 const annonce=t=>{$('#annonce').textContent='';setTimeout(()=>$('#annonce').textContent=t,30)};
 function tiroir(){
  const q=[['1. Les appels d\'après devis tombent dans vos heures du 1er novembre (10 h à 14 h, 16 h à 18 h).','Autre option : garder 18 h, et quelqu\'un travaille jusqu\'à 19 h. Tant que vous n\'avez pas répondu, rien ne change dans l\'ERP.'],
@@ -1195,7 +1373,6 @@ function tiroir(){
  ['6. Le script a deux formes : trois questions sous la ligne, ou le script entier. On mesure quatre semaines.','Autres options : le garder à part avec le numéro en haut, ou le retirer et ne garder que les issues.']];
  const c=[['Ordre de la file','client qui attend, arrivées du week-end, retards, aujourd\'hui.'],['Une seule phrase par ligne','le rappel promis d\'abord, la raison ordinaire en dernier.'],['Gestes visibles','quatre au plus, selon appel ou message. Le réglage « Deux / Quatre » montre les deux versions : à vous de choisir.'],['Vieux retard','à partir de 5 jours ouvrés, « Confier » et « Classer » viennent sur la ligne ; « Appeler » ou « WhatsApp » et « Reporter » restent.'],['Absence','les étapes se reportent au retour, sauf les rappels promis, montrés à part.'],['Étape choisie à la main','seul un signe neuf du client peut la rouvrir.'],['Sorties vers le Froid','le contrôle liste celles des 7 derniers jours, avec leur raison.'],['« Sans suite »','une section de plus dans le contrôle.'],['Demande de décision','elle paraît dans le contrôle après 2 jours ouvrés sans réponse.'],['Technicien','le suivi lui répond vide, et c\'est voulu. Cela ne se voit pas ici.']];
  return`<div class="mq-tiroir" data-mq="choix-x"><div role="dialog" aria-label="Choix pris pour vous"><div class="rangee"><h2 class="t t24" style="margin-right:auto">Choix pris pour vous</h2><button class="croix" data-mq="choix-x" aria-label="Fermer">${ic('croix')}</button></div><p class="doux">Vous pouvez changer chacun d'eux. La maquette montre toujours la première ligne.</p><h3 class="t t18">Les six questions</h3><ul>${q.map(x=>`<li><p><b>${x[0]}</b></p><p>${x[1]}</p></li>`).join('')}</ul><h3 class="t t18">Les autres choix</h3><ul>${c.map(x=>`<li><p><b>${x[0]}</b> : ${x[1]}</p></li>`).join('')}</ul><h3 class="t t18">Un mot, un seul sens</h3><ul>${LEXIQUE.map(x=>`<li><p><b>${x[0]}</b> : ${x[1]}</p></li>`).join('')}</ul></div></div>`}
-
 const LEXIQUE=[['Fiche','un client et tout ce qu\'on sait de lui. Jamais « dossier » à l\'écran.'],['Étape','une chose à faire pour une fiche, à une date.'],['Faite','l\'étape a reçu sa réponse aujourd\'hui : client joint, pas joint, reportée, classée ou confiée. Une note ne compte pas.'],['En retard','une étape encore ouverte après son jour, en jours ouvrés, congés déduits.'],['Reporter','changer la date, d\'accord avec le client ou non.'],['Passer','aller à la suivante sans rien écrire ; l\'étape reste à faire.'],['Sautée','l\'étape ne sera pas faite, par choix d\'une personne.'],['Sans suite','une fiche ouverte où plus rien n\'est prévu.'],['Joint','on a parlé au client, visite acceptée comprise. « Pas de réponse » au retour d\'appel se note « Pas joint ».'],['Froid','plus de suivi pour l\'instant, avec une raison ; la fiche se reprend.'],['Perdue','le client a refusé, avec un motif.']];
 
 /* ===== Gestes ===== */
@@ -1225,7 +1402,7 @@ function annuler(k){
  const p=S.histo.filter(e=>!e.depart&&!e.abs&&e.ids.length&&e.jour===S.jour).pop();S.bandeau=p?p.cle:null;S.ouvert=null;if(S.ctl.msg&&S.ctl.msg.cle===k)S.ctl.msg=null;rendre({focus:'marque'});annonce(`${h.nom} : geste annulé.`)}
 const passeEtape=(r,k,pq)=>{if(r.etape===k)return'';const t=`Passée de ${nomEtape(r.etape)} à ${nomEtape(k)}, car ${pq}.`;return t};
 const D1=()=>dit(premierTravail(1));
-const ouvrir=(id,p)=>{S.erreur=null;S.marque=id;S.ouvert=S.ouvert&&S.ouvert.id===id&&S.ouvert.p===p?null:{id,p};if(S.ouvert&&p==='appel'&&S.script)S.scr.ouv++;rendre();montrer($(`[data-ligne="${id}"]`));const m=$('.menu'),d=$('#defile');if(m&&d){const x=m.getBoundingClientRect().bottom-d.getBoundingClientRect().bottom+8;if(x>0)d.scrollTop+=x}};
+const ouvrir=(id,p)=>{S.erreur=null;if(!vis().some(r=>r.id===id))S.filtre='tout';S.marque=id;S.ouvert=S.ouvert&&S.ouvert.id===id&&S.ouvert.p===p?null:{id,p};if(S.ouvert&&p==='appel'&&S.script)S.scr.ouv++;rendre();montrer($(`[data-ligne="${id}"]`));const m=$('.menu'),d=$('#defile');if(m&&d){const x=m.getBoundingClientRect().bottom-d.getBoundingClientRect().bottom+8;if(x>0)d.scrollTop+=x}};
 const garde=x=>x.raisons.note?{note:x.raisons.note}:{};
 const avance=(x,d,h,canal,mot,action)=>{x.du=d;x.heure=h;x.promis=false;x.passe=false;x.groupe='jour';x.ouvert='';x.arrive='';x.autre='';if(canal&&!(x.numKO&&canal==='appel'))x.canal=canal;x.tache='';x.raisons={...garde(x),ordinaire:mot};if(action)x.action=action};
 const avant2=r=>r.etape==='NEW'||r.etape==='CONTACTED';
@@ -1316,16 +1493,16 @@ const B={
 };
 function aller(v){
  const avant=S.vue;if(v==='equipe'||v==='controle')S.ctl.act=null;S.eqOuvert='';if(v==='tel'&&avant!=='tel')S.ecranAvant=S.ecran;S.vue=v;S.panneauCtl=false;S.fiche=null;S.ouvert=null;S.sim=null;S.retour=null;S.aide=false;S.matin=false;S.erreur=null;S.etat='';
- if(v==='tel')S.ecran='tel';else if(avant==='tel')S.ecran=innerWidth<700?'tel':S.ecranAvant;
+ if(v==='tel')S.ecran='tel';else if(avant==='tel')S.ecran=innerWidth<720?'tel':S.ecranAvant;
  const ctl=S.ctl.ouvert;if(['noter','appel','reporter','etape'].includes(v)){S.jour='lun';raz()}S.ctl.ouvert=ctl;
- if(v==='ligne')S.marque=31;else if(['file','tel','etats'].includes(v)&&!vis().some(r=>r.id===S.marque))S.marque=vis()[0]?.id??null;
+ if(v==='ligne')S.marque=30;else if(['file','tel','etats'].includes(v)&&!vis().some(r=>r.id===S.marque))S.marque=vis()[0]?.id??null;
  if(v==='noter'){S.marque=2;S.faitOuvert=true}
  if(v==='appel'){S.script=false;S.marque=1;S.ouvert={id:1,p:'appel'}}
  if(v==='reporter'){S.marque=1;S.ouvert={id:1,p:'reporter'}}
  if(v==='etape'){S.marque=4;const r=ligneDe(4);clavierDernier=true;rendre({haut:1});A.joint(r);clavierDernier=false}
  rendre({haut:1});const d=$('#defile');if(d){d.scrollTop=0;if(['noter'].includes(v))montrer($(`[data-ligne="${S.marque}"]`))}}
 function etat(k){
- if(k==='raz'){const j0='lun';S.jour=j0;raz();S.ouvert=null;if(!enFile()&&S.vue!=='ligne'){rendre({haut:1});return}if(S.vue==='ligne')S.marque=31;rendre({haut:1});return}
+ if(k==='raz'){const j0='lun';S.jour=j0;raz();S.ouvert=null;if(!enFile()&&S.vue!=='ligne'){rendre({haut:1});return}if(S.vue==='ligne')S.marque=30;rendre({haut:1});return}
  if(k==='alerte'){const c=!S.calme,p=S.panneauCtl;raz();S.panneauCtl=p;S.calme=c;if(c){const d=premierTravail(1);S.lignes.forEach(r=>{if(groupeDe(r)==='retard'){r.du=d;r.heure='11 h';r.raisons.ordinaire='Appel de suivi, prévu après le devis.'}if(r.sans){r.sans='';r.du=d;r.heure='11 h';r.raisons.ordinaire='Appel de suivi.'}if(r.dec)r.dec=null})}S.marque=vis()[0]?.id??null;rendre();return}
  if(k==='ctlpanne'){S.ctl.panne=!S.ctl.panne;rendre();return}
  if(k==='recrue'){aller('appel');S.script=true;S.recrue=true;S.scr.ouv++;rendre({haut:1});return}
@@ -1373,10 +1550,10 @@ document.addEventListener('keydown',e=>{
  else if(i>=0&&(e.key==='a'||e.key==='i'||e.key==='r')&&S.ecran!=='tel'){e.preventDefault();const x=v[i];if(e.key==='a'){if(moyens(x).includes('appeler')&&!x.echec)ouvrir(x.id,'appel')}else ouvrir(x.id,e.key==='i'?'repondu':'reporter');focusMarque()}
  else if(e.key==='Enter'&&i>=0&&!c.closest('button,a,input')){e.preventDefault();A.deplier(v[i]);focusMarque()}});
 let large=innerWidth>=1280;
-addEventListener('resize',()=>{const l=innerWidth>=1280;if(innerWidth<700&&S.ecran!=='tel'){S.ecran='tel';rendre()}else if(l!==large)rendre();large=l});
+addEventListener('resize',()=>{const l=innerWidth>=1280;if(innerWidth<720&&S.ecran!=='tel'){S.ecran='tel';rendre()}else if(l!==large)rendre();large=l});
 
 raz();
-{const h=decodeURIComponent(location.hash.slice(1)).split(',');if(h.includes('sombre'))S.theme='sombre';if(h.includes('deux'))S.gestes=2;if(h.includes('telephone')||innerWidth<700)S.ecran='tel';S.ecranAvant=S.ecran;const v=h.find(x=>VUES.some(y=>y[0]===x));aller(v||'file')}
+{const h=decodeURIComponent(location.hash.slice(1)).split(',');if(h.includes('sombre'))S.theme='sombre';if(h.includes('deux'))S.gestes=2;if(h.includes('telephone')||innerWidth<720)S.ecran='tel';S.ecranAvant=S.ecran;const v=h.find(x=>VUES.some(y=>y[0]===x));aller(v||'file')}
 </script>
 <!-- Polices de la maison, copiées dans la page (Hanken Grotesk, Archivo, Noto Sans Arabic) -->
 <style>
