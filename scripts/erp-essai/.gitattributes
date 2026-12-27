@@ -1,0 +1,2 @@
+# Ces scripts tournent sous bash / Linux : fins de ligne LF, meme sur Windows.
+* text eol=lf
