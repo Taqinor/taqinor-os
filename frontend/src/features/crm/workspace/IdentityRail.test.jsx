@@ -1261,3 +1261,49 @@ describe('A4-07 — « Relance le » n’accepte pas un jour passé', () => {
     expect(min).toBe(`${d.getFullYear()}-${mm}-${jj}`)
   })
 })
+
+describe('Rail de gauche — gestes relayés au cockpit', () => {
+  it.each([
+    ['Envoyer un questionnaire', 'questionnaire'],
+    ['Relancer la cadence', 'relance-cadence'],
+    ['Arrêter la cadence', 'relance-arreter'],
+  ])('menu « %s » → onAction(%s)', async (libelle, action) => {
+    const onAction = vi.fn()
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    ouvrirPlus()
+    fireEvent.click(await screen.findByRole('menuitem', { name: libelle }))
+    expect(onAction.mock.calls).toEqual([[action]])
+  })
+
+  it('« Fusionner ici » confirmé : un seul POST de fusion, puis rafraîchissement', async () => {
+    const onAction = vi.fn()
+    const oui = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    crmApi.getLeadDuplicates.mockResolvedValueOnce({ data: [
+      { id: 11, nom: 'Karim', prenom: 'B.', telephone: '0612345678', ville: 'Agadir' },
+    ] })
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Examiner/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Fusionner ici/ }))
+    await waitFor(() => expect(onAction).toHaveBeenCalledWith('refresh'))
+    expect(crmApi.mergeLeads.mock.calls).toEqual([[7, [11]]])
+    oui.mockRestore()
+  })
+
+  it('« lw:open-appel » (barre du pouce) ouvre la fenêtre d’appel guidé du lead', async () => {
+    crmApi.getPanneauAppel.mockResolvedValue(reponseContrat('crm', 'panneau_appel'))
+    render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    act(() => { window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId: 7 } })) })
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await waitFor(() => expect(crmApi.getPanneauAppel).toHaveBeenCalledWith(7))
+  })
+
+  it('« lw:open-whatsapp » n’ouvre rien pour un client qui ne veut plus être contacté', async () => {
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    render(<IdentityRail state={makeState({ ne_plus_contacter: true })} onAction={vi.fn()} users={[]} />)
+    await act(async () => { window.dispatchEvent(new Event('lw:open-whatsapp')) })
+    expect(ouvrir).not.toHaveBeenCalled()
+    expect(crmApi.getMessagePremiereTouche).not.toHaveBeenCalled()
+    ouvrir.mockRestore()
+  })
+})
