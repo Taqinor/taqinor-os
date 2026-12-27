@@ -715,11 +715,19 @@ class EcartDevisTest(BaseApiCalepinage):
                     lire()
             lire()
         self.assertEqual(vues, [('a', False), ('a', True), ('b', True), ('a', True), ('a', True)])
+        # Le compte du vérificateur (lot 92) : 30 lectures du même dossier pour une phrase, chacune relue de la base.
+        vues.clear()
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule', side_effect=calcul), \
+                une_publication_par_dossier():
+            servis = [lire(publication_croisee=bool(rang % 2)) for rang in range(30)]
+        self.assertEqual(vues, [('a', False), ('a', True)])
+        self.assertTrue(all(servi['complet'] for servi in servis[1:]))
 
     def test_lot93_une_boucle_traverse_les_lectures_du_cycle(self):
-        """R2 — les quatre lectures avalaient ``RecursionError`` et passaient à la suivante, donc la boucle du lot 92
+        """R2 — ces lectures avalaient ``RecursionError`` et passaient à la suivante, donc la boucle du lot 92
         ne finissait pas. Une autre panne reste avalée."""
-        from apps.ventes.domain import ecretage_onduleur
+        from apps.ventes import selectors_conception
+        from apps.ventes.domain import ecretage_onduleur, inclinaison_residentielle
         from apps.ventes.horaire import ombrage, productible_pose
 
         devis = self.devis
@@ -730,6 +738,9 @@ class EcartDevisTest(BaseApiCalepinage):
             ('apps.ventes.horaire.productible_pose._servi_du_brouillon', productible_pose._base_du_brouillon,
              (devis, None)),
             ('apps.ventes.domain.ecretage_onduleur.empreinte', ecretage_onduleur.bloc_frais, (devis,)),
+            ('apps.ventes.horaire.productible_pose.base_de_production', inclinaison_residentielle._base_sert, (devis,)),
+            ('apps.ventes.selectors_conception._empreinte_des_entrees', selectors_conception._perimee,
+             (SimpleNamespace(pk=1),)),
         )
         for cible, lire, args in sites:
             with self.subTest(cible):
