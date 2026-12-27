@@ -86,7 +86,7 @@ export function joursEntre(debut, fin) {
 
 // CAD80 — « Appeler » cède la main au téléphone (`tel:`) : sur mobile la page
 // se décharge et se recharge au retour d'appel, et la saisie du panneau « Fait »
-// disparaissait. Le BROUILLON (note, réponse, motif et date de rappel) est
+// disparaissait. Le BROUILLON (note, réponse, motifs, rappel, frein, langue) est
 // donc gardé dans le stockage de SESSION de l'onglet — il survit au
 // rechargement, meurt avec l'onglet — et restauré au remontage. Effacé dès
 // que la touche est enregistrée ou que le panneau est annulé. Lecture et
@@ -105,7 +105,7 @@ export function lireBrouillon(id) {
 
 const CHAMPS_BROUILLON = [
   'note', 'parAppel', 'reponse', 'groupe', 'rappelLe', 'rappelHeure',
-  'motifRefus', 'motifPerte', 'perduJunk', 'motifJunk',
+  'motifRefus', 'motifPerte', 'perduJunk', 'motifJunk', 'raisonAttente', 'frein', 'queDarija',
 ]
 
 /** La saisie à garder : les seuls champs REMPLIS. `null` quand rien n'est saisi

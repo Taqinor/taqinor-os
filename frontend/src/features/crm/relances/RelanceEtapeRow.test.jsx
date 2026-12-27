@@ -1449,4 +1449,37 @@ describe('RelanceEtapeRow — la saisie « Fait » se retrouve après fermeture 
     await screen.findByRole('option', { name: 'Prix' })
     expect(screen.getByLabelText('Motif du refus (facultatif)')).toHaveValue('Prix')
   })
+
+  const monterEtape = (etape) => render(
+    <RelanceEtapeRow etape={etape} onFait={vi.fn()} onSauter={noop} onReporter={noop}
+      onOuvrirMessage={noop} />,
+  )
+
+  it('la raison de l’attente et la date reviennent', () => {
+    const industriel = { ...ETAPE_APPEL, lead_segment: 'industriel' }
+    const premier = monterEtape(industriel)
+    fireEvent.click(bouton(/^Fait$/))
+    cliquerDans('Plus tard…', 'En attente d\'un accord')
+    fireEvent.change(screen.getByLabelText('Rappeler le'), { target: { value: '2027-02-25' } })
+    fireEvent.change(screen.getByLabelText('Raison de l’attente'), { target: { value: 'financement' } })
+    premier.unmount()
+
+    monterEtape(industriel)
+    expect(screen.getByLabelText('Rappeler le')).toHaveValue('2027-02-25')
+    expect(screen.getByLabelText('Raison de l’attente')).toHaveValue('financement')
+  })
+
+  it('le frein principal choisi et la case « darija » reviennent', () => {
+    const decision = exempleContrat('crm', 'relance_etape_v2', 'exemple_appel_decision').results[0]
+    const premier = monterEtape(decision)
+    fireEvent.click(bouton(/^Fait$/))
+    fireEvent.click(bouton('Client joint'))
+    fireEvent.change(screen.getByLabelText('Frein principal (obligatoire)'), { target: { value: 'prix' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /ne parle que darija/ }))
+    premier.unmount()
+
+    monterEtape(decision)
+    expect(screen.getByLabelText('Frein principal (obligatoire)')).toHaveValue('prix')
+    expect(screen.getByRole('checkbox', { name: /ne parle que darija/ })).toBeChecked()
+  })
 })
