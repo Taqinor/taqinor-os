@@ -10,7 +10,7 @@ import {
   CIBLE_AFFECTATION, cibleDuReglage, estNonJoue, inviteAAffecter, etatPret, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 import useExplications, { remplirPhrase } from './useExplications'
-import { LIBELLE_LECTURE_PRET, reessayerRelecture } from './lecturePretAEnvoyer'
+import { LIBELLE_LECTURE_PRET, bloqueLeDevis, reessayerRelecture } from './lecturePretAEnvoyer'
 import { PORTEE_TOUTES_ETAPES, avecPortee } from '../electrique/etatVerdict'
 import { EmplacementApercuDevis } from './emplacementApercuDevis'
 
@@ -403,8 +403,12 @@ function Groupe({ groupe, onRegler, serre = false }) {
 function messagePied(controles) {
   const bloquants = controles.filter((c) => c.etat === 'bloquant').length
   const aRegler = controles.filter((c) => c.etat === 'a_regler').length
+  const refusent = controles.filter(bloqueLeDevis).length
+  if (refusent > 0) {
+    return `${refusent > 1 ? 'Ces points bloquent' : 'Ce point bloque'} le devis : à régler avant de le générer.`
+  }
   if (bloquants > 0) {
-    return `${bloquants > 1 ? 'Ces points bloquent' : 'Ce point bloque'} le devis : à régler avant de le générer.`
+    return `${bloquants > 1 ? 'Ces points bloquent' : 'Ce point bloque'} l’envoi au client : le devis peut être mis à jour, pas envoyé.`
   }
   if (aRegler > 0) {
     return `${aRegler > 1 ? 'Les points à régler n’empêchent' : 'Le point à régler n’empêche'} pas le devis : `

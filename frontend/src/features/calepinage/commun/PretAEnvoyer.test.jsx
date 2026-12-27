@@ -1452,6 +1452,16 @@ describe('Prêt à envoyer ? sur un devis signé (P95-03)', () => {
   })
 })
 
+describe('Lot 90 (B61) — un point qui ne ferme que l’envoi ne dit pas « bloque le devis »', () => {
+  it.each([['ombrage_chiffre', false], ['kwh_declare', false], ['pans_superposes', true], ['verdict_electrique', true]])('%s', async (code, refuseLeDevis) => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ligne(modeleBloquant, code)]))
+    monter({ calepinageId: 9061, groupes: true })
+    await waitFor(() => expect(screen.getByTestId('cal-pret-a-envoyer')).toHaveTextContent(refuseLeDevis
+      ? 'Ce point bloque le devis : à régler avant de le générer.'
+      : 'Ce point bloque l’envoi au client : le devis peut être mis à jour, pas envoyé.'))
+  })
+})
+
 describe('M3 (lot 69) — « Terre et protections » : le motif à côté de « Régler »', () => {
   it('la ligne dit ce qui manque et qui le fait ; « Régler » vise la case', async () => {
     const terre = { ...ligne(modeleBloquant, 'terre_protections'),

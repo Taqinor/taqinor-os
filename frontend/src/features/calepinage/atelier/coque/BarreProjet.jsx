@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
 import useDroitMetier from '../../../sav/useDroitMetier'
-import { usePointsBloquants } from '../../commun/lecturePretAEnvoyer'
+import { usePointsBloquantLeDevis } from '../../commun/lecturePretAEnvoyer'
 import {
   EtatDevisAJour, PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
 } from '../../BoutonDevis'
@@ -194,7 +194,7 @@ export default function BarreProjet({
   // BLOQUANT refuserait le devis (409) ; sans droit de dérogation (`calepinage_approuver`, le droit que le serveur sert en
   // `permissions.peut_deroger`), le bouton du haut se désactive et dit le même motif court. Lecture absente ou périmée : rien.
   const peutDeroger = useDroitMetier('calepinage_approuver')
-  const bloquants = usePointsBloquants(calepinageId)
+  const bloquants = usePointsBloquantLeDevis(calepinageId)
   const motifBloque = !peutDeroger && bloquants?.length > 0
     ? `Devis bloqué : ${[...new Set(bloquants.map((p) => p.libelle).filter(Boolean))].join(', ') || 'un point à régler'}.`
     : null
