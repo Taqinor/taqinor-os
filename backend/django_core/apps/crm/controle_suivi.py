@@ -937,6 +937,48 @@ def _cohorte_hebdo(company, portee, owner, debut):
     } for lundi, bloc in sorted(semaines.items())]
 
 
+# ── Le contrôle VIDE (L5S-043) ───────────────────────────────────────────────
+
+def controle_vide(raison):
+    """Le contrôle sans aucune ligne ni aucun nom, qui DIT pourquoi (``raison``) :
+    la forme d'``exemple_vide``, neuve à chaque appel. Aucune société n'est lue :
+    ``premier_contact_heures`` et ``delai_heures`` restent ``None``."""
+    return {
+        'periode_jours': JOURS_DEFAUT, 'owner': None, 'segment': None,
+        'commerciaux': [],
+        'seuils': {'retard_alerte_jours': RETARD_ALERTE_JOURS,
+                   'tache_attente_jours': TACHE_ATTENTE_JOURS,
+                   'reports_min': REPORTS_MIN, 'premier_contact_heures': None},
+        'verdict': {'niveau': NIVEAU_VIDE, 'du': 0, A_TEMPS: 0, EN_RETARD: 0,
+                    SAUTEES: 0, OUVERT: 0, 'reportees': 0, 'a_temps_pct': None,
+                    'precedent_a_temps_pct': None},
+        'jours': [], 'par_commercial': [],
+        'exceptions': {
+            'en_retard': {'total': 0, 'lignes': []},
+            'taches_en_attente': {'total': 0, 'lignes': []},
+            'reports': {'total': 0, 'plusieurs_fois': 0, 'lignes': []},
+            'sans_prochaine_etape': {'total': 0, 'lignes': []},
+            'standby_echus': {'total': 0, 'lignes': []},
+            'premier_contact_hors_delai': {'total': 0, 'lignes': []}},
+        'par_type': [],
+        'premier_contact': {'nouveaux': 0, 'dans_le_delai': 0,
+                            'mediane_minutes': None, 'delai_heures': None,
+                            'plus_longue_attente_heures': None},
+        'resultats': {'visites_planifiees': 0, 'devis_envoyes': 0,
+                      'devis_acceptes': 0},
+        'cohorte_hebdo': [],
+        'raison': raison,
+    }
+
+
+def a_des_fiches_a_suivre(company, user):
+    """Vrai si ``user`` est responsable d'au moins un lead actif de ``company``."""
+    from .models import Lead
+
+    return Lead.objects.filter(
+        company=company, owner=user, is_archived=False).exists()
+
+
 # ── LA lecture ───────────────────────────────────────────────────────────────
 
 def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
@@ -1126,4 +1168,6 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         'resultats': _resultats(company, portee, owner, debut),
         # CADV65 — additif : la cohorte hebdomadaire (créés → joints → devis).
         'cohorte_hebdo': _cohorte_hebdo(company, portee, owner, debut),
+        # L5S-043 — servi ; seul ``controle_vide`` porte une raison.
+        'raison': None,
     }
