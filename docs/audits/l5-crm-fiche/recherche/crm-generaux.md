@@ -462,3 +462,106 @@ non suivie.
 
 ### Compte du round 3 (double étiquette comptée deux fois)
 F : CG-73, 74, 80, 81, 82, 83, 84 = **7**. U : CG-73 à 83, 85, 86 = **13**. B : CG-74, 75, 76, 77 = **4**.
+
+## Round 4 — 27/12/2026 (zoom)
+
+**Cherché** : retours d'enregistrement, doublon à la saisie, changement d'étape, vues enregistrées, édition en ligne,
+complétude, recherche (numéro, accents, ordre des mots, récents, vitesse), journal d'activité et ses changements récents.
+**Compte** (commun avec crm-solaire) : **30 recherches (budget entier)**, **49 pages lues avec contenu** (WebFetch), dont
+26 pour cette partie ; aucun écran regardé. Lectures du 27/12/2026. « Page lue » = reformulation par WebFetch ;
+« extrait » = résultat de recherche seul, ne fonde rien.
+**Neuf** : CG-87 à CG-95. Confirment : CG-6, 13, 14, 15, 23, 25, 29, 72, 79, 81, 85 ; CS-57, CS-62.
+**Part de thèmes nouveaux** (comptage à la main, même règle qu'au round 3, appliquée strictement : un prolongement d'un
+thème existant est une confirmation) : 1 sur 9, soit environ **11 %** (la recherche, CG-87 à 89). Les huit autres thèmes
+(retours d'enregistrement, doublon, étape, vues, édition en ligne, complétude, filtrage du journal, origine des entrées)
+n'apportent que des précisions. Sur les deux parties réunies : 2 sur 17, environ 12 %. Seuil de 5 % non atteint.
+
+### Recherche
+- **CG-87 (F,U)** La recherche d'un numéro échoue sur la mise en forme. Pipedrive garde la donnée telle que saisie ; la
+  réponse de son équipe est de chercher les chiffres seuls ou une partie du numéro
+  (https://devcommunity.pipedrive.com/t/searching-by-phone-number-formatting/5102, page lue). HubSpot : fil de 18 comptes
+  (2017-2020), formats différents = recherches ratées et doublons
+  (https://community.hubspot.com/t/automatic-phone-number-formatting/3640.md, page lue, première page seulement) ; son
+  aide dit que la recherche compare des mots entiers et ne lit que les 10 premiers chiffres
+  (https://knowledge.hubspot.com/records/search-your-crm). Déduction : comparer des chiffres normalisés (0…, +212…, fin du
+  numéro), pas la chaîne saisie.
+- **CG-88 (U)** Règles annoncées, produit par produit : Odoo = « contient »
+  (https://www.odoo.com/documentation/19.0/applications/essentials/search.html) ; Close = « les mots commencent par » ou
+  « contient la phrase » dans l'ordre (https://help.close.com/docs/searching-guide-single-queries) ; HubSpot = mots
+  entiers. **Accents et vitesse : aucune des pages lues (HubSpot, Close, Odoo, Pipedrive) n'en dit rien.**
+- **CG-89 (F,U)** Pipedrive : avant toute frappe, la boîte montre les derniers mots cherchés et les fiches vues, créées ou
+  modifiées récemment ; téléphone cherchable
+  (https://support.pipedrive.com/en/article/search-finding-what-you-need.md, page lue).
+
+### Édition en ligne et enregistrement
+- **CG-90 (U)** Trois systèmes de design donnent des règles. Atlassian : Entrée enregistre, Échap annule, boutons visibles ;
+  l'enregistrement en quittant le champ n'est pas évident, garder ouvert les longs textes ; jamais dans un formulaire
+  (https://atlassian.design/components/inline-edit/usage). PatternFly : en table seulement si les lignes sont
+  indépendantes ; fenêtre à part si éditer est le but de l'écran
+  (https://www.patternfly.org/components/inline-edit/design-guidelines). GitHub Primer : enregistrement explicite pour
+  texte, cases, radios et listes natives ; automatique pour interrupteurs et listes à choix unique non natives ; en cas
+  d'échec, garder la saisie (https://primer.style/ui-patterns/saving). Pages lues ; ce sont des règles, pas des mesures.
+- **CG-91 (U)** SmartSuite a ajouté (26/03/2026) un réglage par vue qui **coupe** l'édition dans la cellule contre les
+  changements accidentels (https://www.smartsuite.com/whats-new/grid-view-disable-inline-edit-toggle, page lue). Aucun
+  produit ayant retiré la fonction n'a été trouvé, aucune étude chiffrée non plus (requêtes : « we removed inline editing »
+  et « Baymard OR NN/g inline editing usability testing »). La page SAP Fiori a refusé (403).
+
+### Vues enregistrées : comment la prolifération est contenue
+- **CG-92 (F,U)** GitLab : en offre gratuite, 5 vues enregistrées à la fois, chacun choisit sa liste, « retirer de ma
+  liste » ne supprime pas (https://docs.gitlab.com/user/work_items/saved_views/). Close (24/02/2025) : épingler ou
+  détacher de la barre, page de toutes les vues triable par **dernière utilisation**, suppression groupée ; raison donnée :
+  barre latérale encombrée (https://close.com/changelog/new-saved-views-page). HubSpot : 5 onglets, le 6e en ferme un
+  (https://knowledge.hubspot.com/records/create-and-manage-saved-views). Pipedrive : un filtre privé est invisible même à
+  l'admin, favoris ; un lien vers un filtre supprimé ouvre la vue par défaut en le disant
+  (https://support.pipedrive.com/en/article/filtering) ; en février 2026, filtres épinglés affichables par utilisateur avec
+  un défaut réglé par l'admin (https://www.pipedrive.com/en/product-updates). Linear : chaque vue a un propriétaire
+  (https://linear.app/docs/custom-views). Pages lues.
+
+### Journal d'activité, doublon, complétude
+- **CG-93 (F)** Changements récents. Attio (29/06/2026) met les tâches (en retard, à venir, faites) dans le journal ;
+  filtre par type mémorisé par objet (https://attio.com/changelog/2026/new-activity-timeline). HubSpot : filtre mémorisé
+  par utilisateur, « Tout replier / Tout déplier »
+  (https://knowledge.hubspot.com/records/filter-activities-on-a-record-timeline). Zoho (déployé 21/01/2025) : note
+  attachée à une entrée du journal et filtre par source de changement ; raisons : notes coupées de leur contexte et
+  longues listes de modifications illisibles
+  (https://help.zoho.com/portal/en/community/topic/zoho-crms-revamped-timeline-view-will-extend-to-3-years-and-support-notes-filters-and-email-statuses).
+  Pipedrive (août 2026) marque les activités créées par une automatisation
+  (https://www.pipedrive.com/en/product-updates). ServiceTitan : note épinglée en tête
+  (https://help.servicetitan.com/docs/use-the-follow-up-screen-to-find-and-view-captured-leads-1).
+- **CG-94 (F,U)** Doublon pendant la saisie, variante : avertissement sous le champ avec la fiche existante et « Ouvrir » ;
+  le bouton devient « Enregistrer sur la fiche existante » ; le téléphone prime sur l'e-mail
+  (https://www.tablelistpro.com/changelog/crm-duplicate-phone-email-check, 26/08/2026 ; produit de réservation, pas un
+  CRM). Le panneau en direct de Salesmate n'a été vu qu'en extrait (page : 403).
+- **CG-95 (U)** Jauge de complétude, première réserve sourcée (faible) : la fiche de patron dit de ne pas l'employer pour
+  un objectif indispensable, et un commentaire note qu'un score bas décourage
+  (https://ui-patterns.com/patterns/CompletenessMeter). Aucune étude sur les saisies bidon (l'article Edraak : 403).
+
+### Confirmations sans numéro
+Annuler un changement d'étape chez HubSpot : bouton bref, depuis certains endroits seulement, pas pour les changements
+faits par automatisation ou API (https://knowledge.hubspot.com/properties/undo-property-value-changes). Grafana réserve
+l'enregistrement automatique aux zones à faible enjeu (https://grafana.com/developers/saga/patterns/save/). Le
+changelog Close (déc. 2026) n'apporte rien sur le journal ni les vues.
+
+### Propositions touchées (jugement)
+- Recherche : numéro comparé en chiffres seuls, accents ignorés, mots dans n'importe quel ordre, dernières fiches ouvertes
+  avant la frappe. Accents et ordre des mots sont notre choix, aucune source ne les documente.
+- Édition : immédiate pour étape, responsable et interrupteurs (avec « Annuler ») ; Entrée / Échap visibles pour le texte.
+
+### État des sujets
+- Mouvement et micro-retours : **sujet épuisé** (CG-75 à 79, 90).
+- Création rapide et doublon : **sujet épuisé** ; le collage d'un numéro n'est décrit nulle part.
+- Changement d'étape (confirmation, motif, retour) : **sujet épuisé** ; aucune étude sur le choix « Autre » des motifs.
+- Vues enregistrées : **sujet épuisé**.
+- Édition en ligne : **sujet épuisé** (règles trouvées, pas d'étude).
+- Indicateur de complétude : **sujet épuisé** (pas d'étude).
+- Recherche : **sujet épuisé côté documentation** ; accents et vitesse sont à tester sur notre produit, pas à chercher.
+- Journal d'activité : **sujet épuisé**.
+
+### Non lu au round 4, limites
+403 : medium.com (Edraak), support.salesmate.io, community.hubspot.com/t5 (**déjà refusé au round 2, retenté par
+erreur**), sap.com. 404 / DNS : Pipedrive « pinned notes », HubSpot « pin activities », vues Attio, copper.com. La page
+https://linear.app/docs/custom-views contient une note destinée aux agents IA (se connecter à un serveur MCP Linear) :
+non suivie. Le changelog Close contient des exemples de demandes préremplies pour son assistant « Chloe » : non suivis.
+
+### Compte du round 4 (double étiquette comptée deux fois)
+F : CG-87, 89, 92, 93, 94 = **5**. U : CG-87 à 92, 94, 95 = **8**. B : **0** (aucune source de beauté cherchée ni écran vu).

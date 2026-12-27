@@ -692,3 +692,155 @@ Lues sans constat retenu : listes GitHub (Twenty par commentaires, par votes et 
 EspoCRM, Krayin, Odoo, Monica), Twenty 6761 (bruit des champs système, surtout des mainteneurs), Krayin 282, fils
 EspoCRM 111046 et 62744, fil HubSpot 97362, annonce Zoho de chronologie, fil Zoho « prospecter sans doublon d'appel »
 (déjà T22), fil Dolibarr 33209, flux Apple Bigin eg, HubSpot sa, Salesforce eg, Odoo eg, Pipedrive fr page 2.
+
+## Round 5 — 27/12/2026 (dernier zoom)
+
+**Cherché** : communautés Zoho, Freshsales, Close, monday, Kommo, Bitrix24, Copper, Pipedrive ; forums ERPNext/Frappe,
+SuiteCRM, Vtiger, EspoCRM, Dolibarr ; liste de discussion Dolibarr, Stack Exchange, billets et commentaires, arabe ;
+journal, densité, colonnes, deux personnes sur une fiche, notes épinglées, impression, couleur des lignes, sélection
+en masse, nouvel onglet et retour à la liste, accessibilité. **25 recherches** (budget tenu). **43 pages ouvertes avec
+contenu** (certaines sans rien d'utile), plus 3 réponses HN vides ou hors sujet. Lectures du 27/12/2026 par WebFetch
+(petit modèle) : mêmes réserves qu'avant. Les résumés de recherche ne fondent aucun constat. Presque tout est en
+anglais (1 page FR, ancienne ; rien en arabe ni en darija). Aucune page lue ne contenait de consigne adressée à l'agent.
+
+**Bilan** : 13 thèmes touchés, 10 confirmations, **3 thèmes neufs (23 %)**, dont **2 établis (15 %)** : VU-37 et VU-38.
+VU-37 voisine VU-3 et VU-13 ; compté comme confirmation, on tombe à 2 neufs (15 %), dont 1 établi (8 %). Neufs par
+point : F = 3, U = 1, B = 1 (un constat peut porter plusieurs points).
+
+### Constats neufs
+
+- **VU-37 [U][F] La liste doit rester où on l'a laissée, et une ligne doit s'ouvrir comme un lien.** Problème : revenir
+  d'une fiche recharge la liste (position, filtres, recherche perdus) ; Ctrl/Cmd-clic et clic droit « nouvel onglet »
+  ne marchent pas, donc impossible de comparer ou de garder la liste ouverte. Établi, environ 13 auteurs : 8 sur
+  HighLevel, 2022-2025, 46 votes [V1] ; 2 sur Noloco (tables de plus de 1 000 lignes) [V2] ; 1 sur le forum Odoo [V3] ;
+  1 sur SuiteCRM, 2017 [V4] ; 1 demande Zoho FSM non signée [V5]. Contre-argument : un utilisateur Zoho se plaint au
+  contraire d'onglets imposés qui s'accumulent [V6] ; le nouvel onglet doit rester un choix.
+- **VU-38 [F] Imprimer une fiche (ou la liste)** pour une réunion ou le terrain, avec des champs choisis. Établi,
+  environ 10 utilisateurs HubSpot, 2019-2026, sur des affaires et non des leads (2 messages d'éditeurs écartés) [V7] ;
+  2 demandes Zoho non signées [V8][V9]. Contre-argument : aucun trouvé. Pertinence faible pour la fiche et la liste
+  d'une équipe au téléphone et sur WhatsApp.
+- **VU-39 [F][B] Colorer les lignes en retard** selon la date du jour (1 demandeur, 1 soutien, HubSpot, 12/2026) [V10].
+  Anecdote. Touche au suivi, hors sujet de cette partie.
+
+### Confirmations et nuances
+
+- **Journal (VU-33), très renforcé** : les notes importantes se noient. Fil HubSpot « épingler plus d'une note » : 19
+  auteurs distincts sur la seule première page (2020-2022), qui citent aussi le bruit des écritures automatiques [V11] ;
+  demande Zoho d'épingle et de tri des notes (non signée) [V12]. L'épingle est une solution au problème déjà établi,
+  pas un thème neuf. État actuel de HubSpot sur ce point : non vérifié.
+- **Dernière note et notes passées visibles là où l'on travaille (VU-12, VU-3)** : un utilisateur SuiteCRM veut lire les
+  notes sans les ouvrir et la dernière en colonne [V13] ; une équipe de 20 commerciaux dit que l'écran d'appel Zoho ne
+  montre pas les notes précédentes et veut enchaîner par une flèche (non signé) [V14].
+- **Place du journal et refonte (VU-34, VU-24)** : deux utilisateurs monday regrettent de ne plus voir champs et
+  échanges ensemble, ou de ne plus pouvoir réduire le volet des e-mails [V15][V16].
+- **Espace perdu, trop de défilement (VU-25, VU-35)** : environ 10 auteurs : 2 sur EspoCRM 2016 [V17], 4 sur ERPNext
+  2015-2016 [V18], 1 SuiteCRM 2019 [V19], 1 EspoCRM 2026 [V20], 2 demandes Zoho non signées [V21][V22].
+  Contre-arguments : le développeur d'EspoCRM refuse le défilement horizontal [V20] ; beaucoup de colonnes passent mal
+  sur téléphone [V18].
+- **Colonnes, largeur, tri (VU-22)** : nom trop large, réglage de largeur sans effet, nombre de colonnes plafonné,
+  débordement (au moins 5 auteurs SuiteCRM et EspoCRM) [V23][V24][V25][V26][V20] ; tri sur deux colonnes impossible sur
+  HubSpot, 2025 [V27].
+- **Édition en ligne (VU-13)** : son absence dans la liste SuiteCRM 8 est reprochée (1) [V25].
+- **Deux personnes sur la même fiche (VU-28)** : rien de neuf côté commerciaux ; 1 question Zoho sur l'écrasement d'un
+  article de stock [V28], 1 discussion de développeurs CiviCRM (2012) qui préfère vérifier à l'enregistrement plutôt
+  que verrouiller [V29] ; 1 demande de réponses sous une note (Zoho, 1) [V30].
+
+### Ajouts aux propositions
+
+25. Chaque ligne est un vrai lien (Ctrl-clic, clic molette, clic droit) et le retour rend la liste telle quelle :
+    filtres, tri, position. Jamais de nouvel onglet imposé (VU-37).
+26. Permettre d'épingler quelques notes en tête du journal, sans les limiter à une seule (VU-33). Contre-argument :
+    aucun trouvé dans les pages lues (V11, V12).
+27. Impression et couleur de retard : ne pas les faire entrer dans cette partie sur cette preuve (VU-38, VU-39).
+
+### Tableau des thèmes, rounds 1 à 5
+
+| Thème | Point | Auteurs distincts | Statut |
+|---|---|---|---|
+| VU-1 saisie vécue comme corvée | U | 7 pages + au moins 3 utilisateurs | établi |
+| VU-2 clics, lenteur | U | plus de 15 | établi |
+| VU-3 / 10 précédent / suivant | U F | environ 25 | établi |
+| VU-4 / 11 champs vides, écran chargé | B U F | au moins 4 | établi |
+| VU-5 recherche, filtres, tri | F U | plus de 10 | établi |
+| VU-6 perte de saisie | U | plus de 8 | établi |
+| VU-7 téléphone différent de l'ordinateur | U | plus de 12 | établi |
+| VU-8 doublons (voir 19 à 21) | F | voir 19 à 21 | établi |
+| VU-9 appel consigné seul | F | au moins 4 utilisateurs + pages | établi |
+| VU-12 contexte et note d'un coup d'œil | F U | au moins 8 | établi |
+| VU-13 filtres persistants, édition en ligne | F | au moins 4 + votes anciens | établi |
+| VU-14 retour au tableur, au carnet | U | 8 pages éditeurs + 3 utilisateurs | établi |
+| VU-15 WhatsApp hors CRM | F U | 7 pages éditeurs + 2 utilisateurs | établi surtout par des éditeurs |
+| VU-16 simple et rapide d'abord | U | plus de 10 | établi |
+| VU-17 visuel du pipeline, retenue | B | plus de 5 | établi |
+| VU-18 Attio jugé bon logiciel | B U | au moins 5 | établi |
+| VU-19 fusion irréversible | F U | environ 20 | établi |
+| VU-20 fiches écrasées automatiquement | F | au moins 6 | établi |
+| VU-21 doublon à la saisie | F | au moins 7 | établi |
+| VU-22 colonnes, largeur, tri, vues partagées | F U | plus de 25 | établi |
+| VU-23 note reportée sur une autre fiche | U | 2 | anecdote |
+| VU-24 refonte ou mise à jour qui déplace les repères | U | au moins 9 | établi |
+| VU-25 tout voir sur une page large | B U | plus de 10 | établi |
+| VU-26 langue arabe absente | U | 4 | établi, mince |
+| VU-27 beau et rapide dits ensemble | B | plus de 5 | établi |
+| VU-28 deux commerciales, même lead | F | au moins 3 | établi, mince |
+| VU-29 une entrée par conversation | U F | 1 | anecdote |
+| VU-30 sous un volume, le CRM ne se paie pas | U | au moins 7 | établi |
+| VU-31 carte des leads | F | au moins 4 | établi |
+| VU-32 peur de perdre ses contacts | F | 1 | anecdote |
+| VU-33 long journal : compact, repli, filtre, épingle | F U | plus de 25 | établi |
+| VU-34 place du journal sur la fiche | U B | 5 (contradictoires) | établi, sans sens unique |
+| VU-35 densité de la liste | B U | au moins 5 | établi |
+| VU-36 mode sombre | B | 1 | anecdote |
+| VU-37 liste gardée en place, lignes = liens | U F | environ 13 | établi (neuf) |
+| VU-38 imprimer fiche ou liste | F | environ 10 | établi (neuf), hors besoin |
+| VU-39 couleur des lignes en retard | F B | 2 | anecdote (neuf) |
+
+### Non lu, bloqué
+
+API Stack Exchange refusée par l'outil (non contournée) ; communauté Pipedrive (5 fils, 301 vers l'accueil) ;
+community.copper.com (hôte introuvable) ; monday (6 pages en 404) ; NetSuite (2 fils sans réponse en 30 s) ;
+discuss.vtiger.com (301 vers www, non suivi). Aucun fil communautaire Kommo, Bitrix24, Close ou Freshsales n'est
+remonté dans les recherches.
+
+### Sources du round 5 (lues le 27/12/2026)
+
+- V1 https://ideas.gohighlevel.com/crm/p/right-click-open-in-new-tab
+- V2 https://community.noloco.io/t/remember-scroll-position-when-navigating-back/1486
+- V3 https://www.odoo.com/forum/help-1/open-record-by-right-clicking-save-user-state-with-filters-259997
+- V4 https://community.suitecrm.com/t/ctrl-click-often-doesnt-open-new-tab/46971
+- V5 https://help.zoho.com/portal/en/community/topic/open-records-in-a-new-browser-tab
+- V6 https://help.zoho.com/portal/en/community/topic/crm-leads-open-in-a-new-tab-can-this-be-changed
+- V7 https://community.hubspot.com/t/easily-print-deal-properties/16449
+- V8 https://help.zoho.com/portal/en/community/topic/printing-client-lists
+- V9 https://help.zoho.com/portal/en/community/topic/custom-print-layout
+- V10 https://community.hubspot.com/t/custom-date-based-conditional-highlighting-in-crm-index-views/166526
+- V11 https://community.hubspot.com/t/pinning-more-than-one-note/24196 (page 1)
+- V12 https://help.zoho.com/portal/en/community/topic/pinned-notes-feature-of-a-pipeline-record
+- V13 https://community.suitecrm.com/t/note-preview/60726
+- V14 https://help.zoho.com/portal/en/community/topic/show-all-notes-under-calls-module
+- V15 https://community.monday.com/t/item-card-layout-change-is-terrible/112766
+- V16 https://community.monday.com/t/emails-activities-layout-issue/122433
+- V17 https://forum.espocrm.com/forum/general/20490-screen-real-estate
+- V18 https://discuss.frappe.io/t/how-to-customize-form-design-so-that-user-complete-view-without-scrolling-the-form-many-times/7200
+- V19 https://community.suitecrm.com/t/display-issues-undesired-horizontal-scrolling-after-upgrade-from-7-7-9-to-7-8-31/69154
+- V20 https://forum.espocrm.com/forum/general/124297-anyone-figure-out-how-to-expand-list-view
+- V21 https://help.zoho.com/portal/en/community/topic/please-get-rid-of-the-extra-space
+- V22 https://help.zoho.com/portal/en/community/topic/compact-forms
+- V23 https://community.suitecrm.com/t/how-to-reduce-name-field-width-in-suitecrm-8-list-view/99677
+- V24 https://community.suitecrm.com/t/list-view-width-not-responding-on-suitecrm-8-2/88647
+- V25 https://community.suitecrm.com/t/suitecrm-8-6-adjust-number-of-columns-in-list-view/92897
+- V26 https://community.suitecrm.com/t/sub-panel-list-view-columns-goes-out-of-the-box/76307
+- V27 https://community.hubspot.com/t/sorting-a-contact-view-by-two-columns/134560.md
+- V28 https://help.zoho.com/portal/en/community/topic/2-users-editing-the-same-record-loose-changes
+- V29 https://civicrm.org/node/1645
+- V30 https://help.zoho.com/portal/en/community/topic/better-notes-commenting
+
+Lues sans constat retenu : fils EspoCRM 63056, 123052, 55405 ; communauté Zoho (annonce de liste, annonce
+accessibilité, extension « stale lead ») ; HighLevel (retour arrière, couleurs conditionnelles) ; HubSpot (tri par
+e-mail envoyé) ; recherches SuiteCRM et Frappe ; liste dolibarr-user 2012.
+
+### Conclusion
+
+**Pas épuisée au sens de la règle** (23 % de neufs, la règle demande deux rounds à 5 % au plus) : restent à creuser les
+voix des utilisateurs de l'ERP eux-mêmes (retour à la liste, notes à épingler), l'arabe / la darija et les installateurs
+solaires, que la recherche web n'a atteints dans aucun des cinq rounds.

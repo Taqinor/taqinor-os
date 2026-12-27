@@ -528,3 +528,81 @@ solaire ; Interakt, Zoko, Sell.Do : extraits seulement.
 
 ### Compte du round 3
 F : CS-53 à 61, 63 = **10**. U : CS-54 à 60, 61, 62, 64 = **10**. B : CS-53, 54, 55, 58, 61, 63 = **6**.
+
+## Round 4 — 27/12/2026 (zoom)
+
+**Cherché** : fiche solaire de bureau (documentations Enerflo, OpenSolar, Reonic, Solo, Sunbase, Coperniq) ; listes et
+tableau de pipeline des métiers voisins (Jobber, ServiceTitan, JobNimbus, AccuLynx, Housecall Pro) ; geste WhatsApp sans
+compte Business connecté (Inde, Brésil, Indonésie). **Compte** : voir crm-generaux (30 recherches et 49 pages avec
+contenu pour les deux parties, 23 pages pour celle-ci ; aucun écran regardé). Lectures du 27/12/2026 par WebFetch
+(reformulation).
+**Neuf** : CS-65 à CS-71. Confirment : CS-1, 3, 6, 14, 18, 23, 35, 54, 57, 59 ; CG-36, 37.
+**Part de thèmes nouveaux** (même règle stricte) : 1 sur 8, soit environ **12 %** (indicateurs en tête de liste, CS-67).
+Sur les deux parties réunies : 2 sur 17, environ 12 %. Seuil de 5 % non atteint.
+
+### Fiche solaire de bureau : toujours aucune vue
+Lu sans résultat d'écran : index de l'API Enerflo (notes et tâches rattachées au client et au chantier, aucune
+description d'interface ; https://docs.enerflo.io/), référence « client » Enerflo (aucun champ listé), API OpenSolar
+(étapes qui portent des actions ; https://developers.opensolar.com/api/workflows/), annonce OpenSolar de 2026
+(https://www.opensolar.com/?p=19938), page Sunbase (reprend CS-3). La page Solo relue confirme CS-1 et CS-6 (quatre
+sections, épingle indépendante de l'adresse, facture jointe ; https://help.gosolo.io/customer-page-walkthrough).
+- **CS-65 (F)** Reonic : la demande envoyée par le client (message, offre souhaitée, données de compteur) est dans une vue
+  **non modifiable**, à part des rubriques qu'on édite (contact, lieu, bâtiment, solaire existant)
+  (https://docs.reonic.com/docs/en/leads-overview-lead-characteristics, page lue). La page ne décrit pas l'écran de bureau
+  lui-même.
+
+### Métiers voisins : liste et tableau du commercial
+- **CS-66 (F,U)** ServiceTitan, table des leads : colonnes Next Task, Last Activity, Age (mis à jour chaque minute), motif
+  d'abandon ; vue par défaut « Open Leads », vues enregistrables et défaut réglable
+  (https://help.servicetitan.com/docs/leads-overview-in-crm.md). Son panneau d'opportunité (accès anticipé, pas un
+  lead) : en-tête modifiable (nom, client, responsables dont un principal, étape), onglets Overview / Contacts / Tasks /
+  Attachments / Activity (https://help.servicetitan.com/docs/crm-opportunities-drawer-overview.md). Pages lues.
+- **CS-67 (F)** Jobber met des **chiffres en tête de liste** : nouveaux leads et clients sur 30 jours avec tendance ; sur
+  les demandes, répartition par statut et taux de conversion, cliquables vers le rapport
+  (https://help.getjobber.com/en/articles/clients-list-page-and-key-metrics/ ;
+  https://help.getjobber.com/hc/en-us/articles/39132874167959-Requests-List-Page-and-Key-Metrics). Contre-argument
+  (jugement) : ces chiffres prennent la hauteur des premières lignes et ne disent pas qui appeler.
+- **CS-68 (U)** Jobber dit la portée de la recherche dans le champ lui-même (« chercher dans les clients filtrés » ou
+  « tous ») et titre la liste « filtrée » quand un filtre est actif (mêmes pages). Statuts de demande calculés des dates :
+  à planifier, aujourd'hui, à venir, en retard.
+- **CS-69 (F,U)** Jobber, tableau de pipeline : carte avec nom, date de création, montant ; pastille de fraîcheur verte
+  sous 1 h, rouge au-delà de 24 h ; **une seule tâche** (la plus proche) puis « +2 » ; filtre commercial dont « non
+  attribué » ; tri par temps dans l'étape
+  (https://help.getjobber.com/hc/en-us/articles/34647017424023-Sales-Pipeline-Beta, page lue).
+
+### WhatsApp sans compte connecté
+- **CS-70 (F,U)** Privyr (éditeur indien) : depuis la fiche, choisir un modèle, personnalisé seul, relire (relecture
+  désactivable), l'envoyer par l'application WhatsApp de l'appareil, sur téléphone **et sur ordinateur** ; l'envoi
+  s'inscrit dans l'historique et le rappel de suivi s'affiche aussitôt
+  (https://help.privyr.com/knowledge-base/quick-responses/, page lue). Son envoi automatique, lui, demande l'API et un
+  numéro Business (https://help.privyr.com/?p=140). Remarque (jugement) : un lien ouvre la discussion, il ne prouve pas
+  que le message est parti ; l'entrée doit le dire.
+- **CS-71 (F,U)** Lien officiel : `wa.me/<numéro international sans zéros ni signes>?text=<texte encodé>` ; le texte
+  arrive dans le champ, modifiable avant envoi (https://faq.whatsapp.com/5913398998672934/?locale=en_US, page lue ;
+  https://support.wati.io/en/articles/11462980-how-to-create-whatsapp-click-to-chat-links). C'est l'appareil qui choisit
+  l'application : avec WhatsApp et WhatsApp Business installés, le mauvais numéro peut s'ouvrir (Privyr ci-dessus ;
+  réglage décrit par https://telecrm.tawk.help/article/how-to-change-default-whatsapp-number-settings).
+- Avec l'API (Frappe CRM) : onglet de discussion, accusés, bandeau de fenêtre de 24 h
+  (https://docs.frappe.io/crm/whatsapp.md) ; confirme CG-64.
+
+### Propositions touchées (jugement)
+- Un bouton WhatsApp qui propose 2 à 4 textes, consigne « discussion ouverte » et offre de dater la suite (CS-70, 71).
+- Le champ de recherche dit sa portée ; la ligne montre la prochaine tâche seule, avec « +N » (CS-68, 69).
+- Ce que le client a déclaré (formulaire du site, publicité) reste lisible tel quel à côté des champs corrigés (CS-65).
+
+### État des sujets
+- Fiche de prospect de bureau solaire : **reste à chercher : une vue réelle**. La lecture de pages publiques est épuisée ;
+  il faudrait un compte d'essai (accord de Reda) ou une vidéo de démonstration regardée.
+- Listes et tableau des métiers voisins : **reste à chercher : la carte géographique et les listes AccuLynx, JobNimbus,
+  Housecall Pro** (adresses essayées en 404) ; colonnes, vues et pipeline sont couverts.
+- Outils des marchés WhatsApp : **sujet épuisé pour le geste par lien direct** ; aucune page lue d'un outil africain ou
+  latino-américain (peu de chances de changer l'écran, jugement).
+
+### Non lu au round 4, limites
+403 : community.getjobber.com (filtres non conservés : titre vu, contenu non lu), support.salesmate.io. 410 :
+jobnimbus.uservoice.com (**déjà noté au round 1, retenté par erreur**). 404 / 500 / DNS : support.coperniq.io/projects,
+docs.coperniq.io, AccuLynx, liste client Housecall Pro, contacts JobNimbus, LeadSquared (liste), Kommo (liste, WhatsApp),
+rdstation.com, telecrm.in, OpenSolar 3.15, Reonic (création manuelle).
+
+### Compte du round 4
+F : CS-65, 66, 67, 69, 70, 71 = **6**. U : CS-66, 68, 69, 70, 71 = **5**. B : **0**.
