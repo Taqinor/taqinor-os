@@ -22,7 +22,6 @@ from apps.parametres.models_relance import Cadence
 from .activity import journal_systeme
 from .cadence_echeances import (
     _normaliser_depart,
-    calculer_echeances_cadence,
 )
 from .cadence_messages import (
     MOTIF_VALIDITE_SUBVENTION,
@@ -593,6 +592,10 @@ def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
     gabarits = CadenceRelanceEtape.cadence_pour(lead.company, cadence)
     if not gabarits:
         return []
+
+    # Lu dans ``cadence_plan`` : c'est là que les appelants le remplacent
+    # (essai d'entrelacement de ``tests_acrm_cadence_verrou``).
+    from .cadence_plan import calculer_echeances_cadence
 
     ancre = _normaliser_depart(depart)
     echeances = calculer_echeances_cadence(
