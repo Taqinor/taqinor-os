@@ -160,7 +160,8 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     ['bâtiment long', [rect(-7.62, 33.59, 40, 9)], 6, []],
     ['toit loin du repère, obstacle resté ailleurs', [rect(-7.62, 33.59, 12, 9)], 6, [obstacleAilleurs]],
   ])('B23 / B59 — vue client au téléphone (`largeurMin`), %s : 80 à 95 %% de la largeur, jamais de débordement', (_nom, pans, h, ailleurs) => {
-    for (const [H, bas] of [[844, 496], [450, 26]]) { // la carte plein écran, puis celle, basse, qui s'arrête à la feuille
+    // La carte plein écran ; celle qui s'arrête à la feuille ; puis (B76, dossier simulé : la feuille monte à 361 px) plus basse que large.
+    for (const [H, bas] of [[844, 496], [450, 26], [387, 26]]) {
     const { map, boite } = carteInclinee(390, H);
     const src = { ...sources(pans), volume: () => [...pans.flat().map(([lng, lat]) => [lng, lat, h] as const), ...ailleurs] };
     cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas } });
