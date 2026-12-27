@@ -522,3 +522,46 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         # Le rôle prime aussi dans l'autre sens : un coffret nommé d'après la batterie qu'il protège reste.
         coffret = produit('Coffret pour batterie', role_devis='accessoires')
         self.assertEqual(gardees('Coffret pour batterie', coffret), ['Coffret pour batterie'])
+
+    def _recompose_un_brouillon_ancien(self, cas):
+        """Un brouillon automatique du marché de ``cas``, ses lignes sans provenance, deux ajouts du vendeur et un
+        matériel décidé que la conception ne vend plus, recomposé comme « Réviser » / « Mettre à jour »."""
+        from apps.ventes.conception.brouillons import _recomposer_par_la_decision
+        from apps.ventes.models import ConceptionLead, Devis
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._cas(cas)
+        self._tcl()._reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        with self.captureOnCommitCallbacks(execute=True):
+            devis = build_devis_auto(lead=lead, user=user, company=company)
+        composees = sorted(devis.lignes.values_list('designation', 'quantite', 'variante'))
+        retire = {'role_pompage': 'pompe'} if cas.startswith('agr') else {'role_ci': 'onduleur_string_tri'}
+        for ordre, (nom, champs) in enumerate((('Gravier de propreté', {}), ('Ancien matériel XZ-9', retire)), 90):
+            article = ProduitFactory(company=company, nom=nom, prix_vente=Decimal('700'), **champs)
+            devis.lignes.create(produit=article, designation=nom, quantite=Decimal('1.5'),
+                                prix_unitaire=Decimal('700'), ordre=ordre)
+        devis.lignes.create(designation='Remise en état du mur', quantite=1, prix_unitaire=Decimal('300'), ordre=95)
+        devis.lignes.update(ligne_composee=None)
+        version = ConceptionLead.objects.filter(company=company, lead_id=lead.pk).order_by('-version').first()
+        devis = Devis.objects.get(pk=devis.pk)
+        avertissements = _recomposer_par_la_decision(devis, version, user)
+        return composees, Devis.objects.get(pk=devis.pk), avertissements
+
+    def _ligne_inconnue_gardee(self, cas):
+        composees, devis, avertissements = self._recompose_un_brouillon_ancien(cas)
+        ajouts = {'Gravier de propreté': Decimal('1.5'), 'Remise en état du mur': Decimal('1')}
+        lignes = list(devis.lignes.all())
+        self.assertEqual({li.designation: li.quantite for li in lignes if li.designation in ajouts}, ajouts)
+        self.assertEqual(sorted((li.designation, li.quantite, li.variante) for li in lignes
+                                if li.designation not in ajouts), composees)  # rien en double, l'ancien matériel parti
+        self.assertEqual(avertissements, ['%s : ligne hors conception, gardée' % nom for nom in ajouts])
+
+    def test_lot90_ligne_inconnue_gardee_commercial(self):
+        self._ligne_inconnue_gardee('ci_commercial_deux_options')
+
+    def test_lot90_ligne_inconnue_gardee_industriel(self):
+        self._ligne_inconnue_gardee('ci_industriel')
+
+    def test_lot90_ligne_inconnue_gardee_agricole(self):
+        self._ligne_inconnue_gardee('agr_pompe_courbe')
