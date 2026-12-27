@@ -20,9 +20,9 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
   le correctif. Aucune exception ajoutée au fuzz.
 - **C16, un vrai défaut de contenu, corrigé** : « Nettoyage des panneaux » créé avant C8, vendu sous l'article « Installation » et
   jamais retouché, était retiré de la V2 à la révision. Il y reste. Seules des versions neuves changent.
-- **C17 et A60, à confirmer par le fondateur** : « Ajouter à la main un onduleur ou une batterie à un devis de pompage doit-il être
-  refusé à l'enregistrement, ou accepté avec un avertissement ? » L'avertissement est construit, sur consigne de
-  l'orchestrateur. Aucun prix, total ou document ne change.
+- **C17 et A60, tranché le 27/12/2026** : un onduleur ou une batterie ajoutés à la main à un devis de pompage sont acceptés avec un
+  avertissement, jamais refusés (réponse « Garder l'avertissement » reçue dans cette session). C'est ce qui est construit. Aucun prix,
+  total ou document ne change.
 - **A58, un document change** : le rapport d'étude PDF gagne une phrase quand un devis a été envoyé (production retenue, source).
   Aucun chiffre existant ne bouge.
 - **A50 : ma coupure C8 fuyait sur des devis déjà envoyés. Corrigé, rien n'avait été mis en ligne.** Détail en A50.
