@@ -360,6 +360,42 @@ describe('UsersManagement — DataTable (J145)', () => {
     compteMock.actuel = {}
   })
 
+  // D-CHL5-95 — la barre groupée suit la ligne : jamais un bouton offert que le serveur refusera.
+  it.each([
+    ['Administrateur, un Directeur coché', ['roles_gerer'], ['sami', 'patron'], /contient un Directeur : seul un Directeur gère ce compte \(patron\)/],
+    ['Administrateur, un super-utilisateur coché', ['roles_gerer'], ['racine'], /contient un Directeur : seul un Directeur gère ce compte \(racine\)/],
+    ['Administrateur, un collègue coché', ['roles_gerer'], ['sami'], null],
+    ['Directeur, un autre Directeur coché', ['roles_gerer', 'passe_outre_directeur'], ['sami', 'patron'], null],
+  ])('actions groupées — %s', async (_cas, permissions, choisis, raison) => {
+    compteMock.actuel = { role: 'admin', role_nom: 'Administrateur', permissions }
+    apiMock.get.mockResolvedValue({ data: [...USERS, DIRECTEUR, SUPER] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('patron')
+    for (const nom of choisis) {
+      await user.click(within(ligneDe(container, nom)).getByRole('checkbox', { name: /Sélectionner la ligne/ }))
+    }
+    const barre = screen.getByRole('region', { name: `${choisis.length} ligne(s) sélectionnée(s)` })
+    const desactiver = within(barre).getByRole('button', { name: 'Désactiver' })
+    expect(within(barre).getByRole('button', { name: 'Activer' })).toBeEnabled()
+    if (raison) {
+      expect(desactiver).toBeDisabled()
+      expect(desactiver).toHaveAccessibleDescription(raison)
+      expect(within(barre).getByText(raison)).toBeInTheDocument()
+      // Décocher le compte réservé rend l'action.
+      if (choisis.length > 1) {
+        await user.click(within(ligneDe(container, 'patron')).getByRole('checkbox', { name: /Sélectionner la ligne/ }))
+        const reste = screen.getByRole('region', { name: '1 ligne(s) sélectionnée(s)' })
+        expect(within(reste).getByRole('button', { name: 'Désactiver' })).toBeEnabled()
+        expect(screen.queryByText(raison)).toBeNull()
+      }
+    } else {
+      expect(desactiver).toBeEnabled()
+      expect(within(barre).queryByText(/seul un Directeur/)).toBeNull()
+    }
+    compteMock.actuel = {}
+  })
+
   it('désactivation groupée : les Directeurs réservés et le dernier administrateur restent', () => {
     const estAdmin = (u) => u.role_nom === 'Administrateur' || u.role_nom === 'Directeur'
     const trier = (choisis, comptes, estDirecteur) => {

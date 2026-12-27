@@ -31,7 +31,7 @@ import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
   motDePasseReserve, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_RETRAIT_RESERVE,
-  roleReserve, SUFFIXE_RESERVE, trierDesactivation,
+  raisonSelectionGardee, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
 import { isPortalUser } from '../../features/portail/portalScope'
 
@@ -502,6 +502,7 @@ export default function UsersManagement() {
       id: 'bulk-deactivate',
       label: 'Désactiver',
       icon: UserX,
+      disabledReason: raisonSelectionGardee(rows, estDirecteur), // D-CHL5-95 : éteint, jamais offert puis refusé
       onClick: async () => {
         // VX235(d), D-CHL5-95 — le tri est dans `roleReserveDirecteur.js`.
         const { aDesactiver, gardes } = trierDesactivation(

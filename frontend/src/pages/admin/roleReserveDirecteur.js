@@ -42,6 +42,13 @@ export const raisonCompteGarde = (compte, estDirecteur, comptes) => {
   return compte.is_active && !unAutre ? RAISON_DERNIER_DIRECTEUR : null
 }
 
+/** Pourquoi une sélection ne se désactive pas en bloc, ou `null` : même règle que la ligne, le compte est nommé. */
+export const raisonSelectionGardee = (choisis, estDirecteur) => {
+  const reserves = estDirecteur ? [] : choisis.filter(porteLeDirecteur).map((c) => c.username)
+  return reserves.length
+    ? `La sélection contient un Directeur : seul un Directeur gère ce compte (${reserves.join(', ')}).` : null
+}
+
 /** VX235(d) — désactivation groupée : les comptes à désactiver et les noms laissés actifs. Le sien et
  *  un propriétaire protégé sont écartés ; il reste toujours un administrateur actif dans la société. */
 export const trierDesactivation = (choisis, comptes, { soi, estDirecteur, estAdmin }) => {
