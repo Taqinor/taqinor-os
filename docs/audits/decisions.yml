@@ -10230,3 +10230,75 @@ decisions:
     date: "2026-12-26"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Oui, comme la maquette »)"
     taches: []
+  - id: D-ACAL-376
+    question: "Écran « Montrer au client » (ACAL1837, ACAL1838) : garde-t-on les mots actuels (« kWh la première année », « de votre consommation ») ou ceux de la maquette (« kWh par an », « % de votre facture ») ?"
+    options:
+      - cle: actuels
+        texte: "Mots actuels : la maquette est corrigée sur ce point"
+      - cle: maquette
+        texte: "Mots de la maquette"
+      - cle: mixte
+        texte: "Maquette, sauf « de votre consommation »"
+    reponse: actuels
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Mots actuels »)"
+    taches: [ACAL1837, ACAL1838]
+  - id: D-ACAL-377
+    question: "Textes de réglages déjà enregistrés portant des mots d'insistance en majuscules (« SUPPOSÉE », « CONCEPTION », ACAL2152) : les réécrit-on en minuscules ?"
+    options:
+      - cle: jamais_modifies
+        texte: "Oui, seulement les textes jamais modifiés par la société ; aucun chiffre changé"
+      - cle: nouveaux
+        texte: "Non, seulement les nouveaux textes"
+    reponse: jamais_modifies
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Oui, textes jamais modifiés »)"
+    taches: [ACAL2152]
+  - id: D-ACAL-378
+    question: "La carte du devis compte les points de toutes les étapes et le résumé électrique seulement les siens (ACAL935) : que fait-on ?"
+    options:
+      - cle: deux_nommes
+        texte: "Deux comptes, chacun nommé : le résumé dit « (électrique) »"
+      - cle: meme_total
+        texte: "Le même total partout"
+      - cle: electrique_seul
+        texte: "Électrique seul aux deux endroits"
+    reponse: deux_nommes
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Deux comptes nommés »)"
+    taches: [ACAL935]
+  - id: D-ACAL-379
+    question: "Limite de modules de l'atelier (ACAL890) : 2 000 fixe dans le code, ou limite lue d'une mesure ?"
+    options:
+      - cle: fixe
+        texte: "2 000 fixe, la tâche est réécrite"
+      - cle: mesuree
+        texte: "Limite lue d'une mesure automatique des trois tailles (2 000, 5 000, 10 000)"
+    reponse: mesuree
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Non, limite mesurée »)"
+    taches: [ACAL890]
+  - id: D-ACAL-380
+    question: "Lignes de devis « Protection DC par chaîne » et « Parafoudre DC par chaîne » : le devis écrit-il leur tension ?"
+    options:
+      - cle: fiche
+        texte: "Oui, celle de la fiche de l'article ; rien tant que la fiche est vide"
+      - cle: etude
+        texte: "Oui, celle calculée par l'étude"
+      - cle: non
+        texte: "Non, laisser ainsi"
+    reponse: fiche
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Oui, celle de la fiche »)"
+    taches: []
+  - id: D-ACAL-381
+    question: "ACAL2147 / ACAL2148 : les listes d'essai ne chiffrent pas ce qui changerait et PVGIS est en panne ; attend-on une vraie liste chiffrée avant de construire ?"
+    options:
+      - cle: attendre
+        texte: "Attendre une vraie liste chiffrée (condition de D-ACAL-310 et D-ACAL-311)"
+      - cle: construire
+        texte: "Construire sans attendre"
+    reponse: attendre
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Attendre la liste »)"
+    taches: [ACAL2147, ACAL2148, ACAL2149]
