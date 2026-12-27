@@ -450,14 +450,16 @@ def _points_du_dossier(motifs, defaut):
     """T4-U4-007 — les points que « Bloquant : N » / « À compléter » comptent :
     code, phrase du verdict (servie telle quelle), geste et onglet."""
     from .etat_dossier_electrique import motifs_comptes
+    from .raccordement import cible_du_manque
 
     points = []
     for motif in motifs_comptes(motifs):
         geste, onglet = _geste_et_onglet(motif.get('code'), motif.get('libelle'), defaut)
         points.append({'code': motif.get('code'), 'phrase': motif.get('libelle') or '',
                        'geste': geste,
-                       'cible': _cible_du_code(motif.get('code'),
-                                               {'etape': 'electrique', 'onglet': onglet, 'champ': ''})})
+                       'cible': cible_du_manque(motif.get('libelle')) or _cible_du_code(
+                           motif.get('code'),
+                           {'etape': 'electrique', 'onglet': onglet, 'champ': ''})})
     return points
 
 
@@ -507,8 +509,10 @@ def _verdict_electrique(publication, autres=()):
     cause = detail[0]['phrase'] if detail else ''
     if etat == ETATS_DOSSIER[1]:
         # ACAL1539 — « À compléter » seul : les motifs sont détaillés au Verdict.
+        # Lot 90, A19 — « Régler » ouvre la première case réellement vide, sinon le Verdict.
+        case = next((p['cible'] for p in detail if p['cible'].get('champ')), None)
         return _elec('verdict_electrique', libelle, 'a_regler', 'À compléter',
-                     geste=geste, cause=cause, points=detail)
+                     geste=geste, cause=cause, points=detail, **({'cible': case} if case else {}))
     return _elec('verdict_electrique', libelle, 'bloquant',
                  'Bloquant : %d' % points, geste=geste, cause=cause,
                  points=detail)

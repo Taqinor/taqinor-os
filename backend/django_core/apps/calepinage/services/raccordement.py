@@ -173,6 +173,19 @@ MOTIF_SANS_TENSION_NOMINALE = (
     _titre('tension_nominale_v') + " n'est pas saisie : ni 230 V ni 400 V "
     "ne sont supposés. Saisissez la tension nominale du branchement.")
 
+#: Lot 90, A19 — la phrase d'une saisie MANQUANTE → la case de l'onglet « Raccordement » qui la reçoit
+#: (``Raccordement.jsx::idChamp``). La phrase, pas le code : un même code dit aussi un dépassement ou une fiche muette.
+PREFIXE_CASE_RACCORDEMENT = 'calx244-champ-'
+CASES_DES_MANQUES = {
+    MOTIF_SANS_PUISSANCE_SOUSCRITE: 'puissance_souscrite_kva', MOTIF_SANS_PHASES: 'phases',
+    MOTIF_SANS_TENSION_NOMINALE: 'tension_nominale_v', MOTIF_SANS_LIMITE: 'limite_elevation_pct'}
+
+
+def cible_du_manque(libelle):
+    """La cible ``{etape, onglet, champ}`` de la saisie que ``libelle`` réclame, ou ``None``."""
+    case = CASES_DES_MANQUES.get(libelle)
+    return case and {'etape': 'electrique', 'onglet': 'raccordement', 'champ': PREFIXE_CASE_RACCORDEMENT + case}
+
 
 class RaccordementInvalide(ValueError):
     """Refus métier sur la saisie de raccordement — champ fautif NOMMÉ.
