@@ -31,11 +31,15 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages, cadence_reperes
+from apps.crm import (
+    cadence_placement, cadence_plan, cadence_selectors, cadence_signaux,
+    cadence_visite, panneau_appel, views_assistant)
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import (
-    CADENCE_DE_LA_CLE, CLE_DEVIS, CLE_PLANIFIER)
-from apps.crm.models import Lead, RelanceEtape
+    CADENCE_DE_LA_CLE, CLE_DEBRIEF, CLE_DEVIS, CLE_PLANIFIER)
+from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.selectors import relance_etapes_dues
+from apps.crm.views import LeadViewSet
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import Cadence, barreau_par_defaut
 
@@ -228,6 +232,158 @@ class OrdreTests(_Base):
             self._ids('all'),
             [sans_heure.pk, retard.pk, aujourdhui.pk, tache_demain.pk,
              tache_loin.pk])
+
+
+# L5S-001 (SS01, GEL) — les NEUF copies du tri « prochaine étape ». Le jeu est
+# écrit dans l'ordre ATTENDU : (nom, échéance à l'heure ou None, jour, ordre,
+# canal). Le couple (échéance, canal) est unique : il suffit à reconnaître une
+# étape pour les copies qui ne rendent pas d'identifiant.
+JEU_TRI = (
+    ('heure la plus tôt, jour le plus tard', _a(1, 9), 5, 80, 'appel'),
+    ('heure suivante', _a(2, 9), 2, 10, 'appel'),
+    ('même heure, jour avant', _a(3, 9), 3, 30, 'appel'),
+    ('même heure, jour après', _a(3, 9), 4, 20, 'whatsapp'),
+    ('même heure même jour, ordre bas', _a(4, 9), 4, 40, 'whatsapp'),
+    ('même heure même jour, ordre haut', _a(4, 9), 4, 50, 'appel'),
+    ('sans heure, jour le plus ancien', None, -5, 70, 'appel'),
+    ('sans heure, même jour, ordre bas', None, -4, 55, 'whatsapp'),
+    ('sans heure, même jour, ordre haut', None, -4, 60, 'email'),
+)
+#: Ordre d'INSERTION, mélangé : l'ordre de la base ne doit rien prouver.
+INSERTION = (5, 8, 1, 3, 6, 0, 7, 2, 4)
+
+
+class OrdreNeufCopiesTests(_Base):
+    """L5S-001 — chaque copie du tri désigne la même étape, rang après rang."""
+
+    def _poser(self, nom, quand, jour, ordre, canal='appel',
+               cadence=cadence_reperes.VISITE_CADENCE, **champs):
+        return RelanceEtape.objects.create(
+            company=self.company, lead=self.lead, cadence=cadence,
+            libelle=nom, due_at=quand, due_date=_a(jour).date(), ordre=ordre,
+            canal=canal, **champs)
+
+    def _joint_sans_devis(self):
+        """Ce qui fait entrer le lead dans ``chaine_commerciale``."""
+        LeadActivity.objects.create(
+            company=self.company, lead=self.lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, outcome='joint')
+
+    def _copies(self):
+        """Les neuf copies, nommées : chacune rend le LIBELLÉ de l'étape
+        qu'elle place en tête."""
+        lead, company = self.lead, self.company
+        etapes = list(lead.relance_etapes.all())
+        par_cle = {(e.due_at, e.canal): e.libelle for e in etapes}
+        cadence = cadence_reperes.VISITE_CADENCE
+
+        def par_lead():
+            due_at, _jour, _cadence, canal = (
+                cadence_selectors.prochaine_touche_par_lead(
+                    company, [lead.pk])[lead.pk])
+            return par_cle[(due_at, canal)]
+
+        def chaine():
+            bloc = cadence_selectors.chaine_commerciale(self.acteur, company)
+            (ligne,) = bloc['joints_sans_devis']['lignes']
+            return ligne['prochaine_etape']
+
+        def annotation():
+            annote = LeadViewSet._annoter_prochaine_touche(
+                Lead.objects.filter(pk=lead.pk), company).get()
+            return par_cle[(annote.prochaine_touche_at,
+                            annote.prochaine_touche_canal)]
+
+        return {
+            '_prochaine_touche_a_faire': lambda: (
+                cadence_plan._prochaine_touche_a_faire(lead).libelle),
+            '_touche_en_cours': lambda: (
+                panneau_appel._touche_en_cours(lead).libelle),
+            'prochaine_touche_par_lead': par_lead,
+            'chaine_commerciale': chaine,
+            '_prochaine_touche_du_plan': lambda: (
+                cadence_signaux._prochaine_touche_du_plan(
+                    lead, cadence_signaux._libelles_touche_signal()).libelle),
+            '_touche_pendante_du_plan': lambda: (
+                cadence_visite._touche_pendante_du_plan(lead).libelle),
+            '_placement_touches_creees': lambda: (
+                cadence_placement._placement_touches_creees(
+                    lead, cadence)[0].libelle),
+            'prochaine_touche_at (liste des leads)': annotation,
+            'prochaines_touches': lambda: (
+                views_assistant.prochaines_touches(
+                    company, [lead.pk])[lead.pk].libelle),
+        }
+
+    def _tetes(self):
+        return {nom: copie() for nom, copie in self._copies().items()}
+
+    def test_les_neuf_copies_rendent_le_meme_ordre(self):
+        for rang in INSERTION:
+            self._poser(*JEU_TRI[rang])
+        self._joint_sans_devis()
+        noms = list(self._copies())
+        self.assertEqual(len(noms), 9)
+        rendus = {nom: [] for nom in noms}
+        attendu = [ligne[0] for ligne in JEU_TRI]
+        # On retire la tête attendue à chaque tour : l'ordre ENTIER est lu.
+        # (Retrait et non clôture : le placement ignore le statut.)
+        for tete in attendu:
+            for nom, rendu in self._tetes().items():
+                rendus[nom].append(rendu)
+            self.lead.relance_etapes.filter(libelle=tete).delete()
+        self.assertEqual(rendus, {nom: attendu for nom in noms})
+
+    def _assert_tetes(self, commune, **ecarts):
+        noms = list(self._copies())
+        attendu = {nom: commune for nom in noms}
+        attendu.update(ecarts)
+        self.assertEqual(self._tetes(), attendu)
+
+    def test_constat_signaux_et_visite_ecartent_un_geste_de_visite(self):
+        self._poser('barreau du plan', _a(2), 2, 1)
+        for rang, cle in enumerate((CLE_PLANIFIER, CLE_DEBRIEF), start=2):
+            self._poser(f'geste {cle}', _a(1, 8 + rang), 1, rang, cle=cle)
+        self._joint_sans_devis()
+        self._assert_tetes(
+            f'geste {CLE_PLANIFIER}',
+            _prochaine_touche_du_plan='barreau du plan',
+            _touche_pendante_du_plan='barreau du plan')
+
+    def test_constat_seuls_les_signaux_ecartent_un_filet(self):
+        self._poser('barreau du plan', _a(2), 2, 1)
+        self._poser('filet devis', _a(1), 1, 2, cle=CLE_DEVIS)
+        self._joint_sans_devis()
+        self._assert_tetes(
+            'filet devis', _prochaine_touche_du_plan='barreau du plan')
+
+    def test_constat_seuls_les_signaux_ecartent_une_touche_signal(self):
+        self._poser('barreau du plan', _a(2), 2, 1)
+        signal = cadence_signaux._libelles_touche_signal()[0]
+        self._poser(signal, _a(1), 1, 2)
+        self._joint_sans_devis()
+        self._assert_tetes(
+            signal, _prochaine_touche_du_plan='barreau du plan')
+
+    def test_constat_seule_la_visite_ecarte_une_autre_cadence(self):
+        self._poser('barreau après devis', _a(2), 2, 1)
+        self._poser('barreau contact', _a(1), 1, 2, cadence='contact')
+        self._joint_sans_devis()
+        # Le placement est borné à la cadence qu'on lui demande.
+        self._assert_tetes(
+            'barreau contact',
+            _touche_pendante_du_plan='barreau après devis',
+            _placement_touches_creees='barreau après devis')
+
+    def test_constat_le_placement_ne_filtre_pas_le_statut(self):
+        self._poser('barreau à faire', _a(2), 2, 1)
+        self._poser('barreau déjà fait', _a(1), 1, 2,
+                    statut=RelanceEtape.Statut.FAIT, traite_le=GEL,
+                    traite_par=self.acteur)
+        self._joint_sans_devis()
+        self._assert_tetes(
+            'barreau à faire',
+            _placement_touches_creees='barreau déjà fait')
 
 
 class BlocFileTests(_Base):
