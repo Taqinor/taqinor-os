@@ -456,7 +456,8 @@ def _recomposer_residentiel(devis, version, user):
         if completer is not None:
             completer(ecrit)
     # Lot 92, U4 (D-ACAL-39) — un toit incliné à panneaux affleurants garde son kit, ni structure ni socle.
-    intention = replace(intention, completer_etude=remettre_puis_completer, pose_portee=getattr(devis, 'roof_layout', None))
+    intention = replace(intention, completer_etude=remettre_puis_completer,
+                        pose_portee=getattr(devis, 'roof_layout', None))
     avertissements = list(appliquer(devis, intention).get('avertissements') or [])
     avertissements.extend(_dire_les_lignes_gardees(gardees))
     devis.refresh_from_db()
