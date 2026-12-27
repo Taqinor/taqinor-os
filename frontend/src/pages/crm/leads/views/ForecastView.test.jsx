@@ -3,7 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testi
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import ForecastView from './ForecastView'
-import { formatMAD } from '../../../../features/crm/stages'
+import { formatMAD, QUOTE_SENT_STAGE } from '../../../../features/crm/stages'
 // Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
 import contrat from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
 
@@ -394,7 +394,7 @@ describe('ForecastView — déplacer une carte', () => {
 
 describe('ForecastView — le glisser clavier ne part que de la carte elle-même', () => {
   const fiche = {
-    id: 81, nom: 'Delta', stage: 'QUOTE_SENT', devis: [], date_cloture_prevue: thisMonthDate,
+    id: 81, nom: 'Delta', stage: QUOTE_SENT_STAGE, devis: [], date_cloture_prevue: thisMonthDate,
   }
 
   it('Entrée sur la carte ouvre la fiche, sans saisir la carte', async () => {
