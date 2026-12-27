@@ -68,16 +68,29 @@ class SeriesReceptionTests(TestCase):
                 'numero_serie', flat=True))
 
     def test_series_plafonnees_quantite_appliquee(self):
-        # AAPV68 — plus de séries que d'unités ENTRÉES : la confirmation est
-        # refusée (409) au lieu de tronquer en silence ; rien au registre.
-        from apps.stock.erreurs_achats import EtatIncompatible
+        # ASTK341 (D25) — 5 comptés pour 2 commandés : confirmé comme
+        # « Recevoir ». Seules les 2 unités entrées ont leur numéro au
+        # registre ; les suivants attendent avec le surplus, et la note le dit.
+        from apps.stock.models import DetailReception
         ligne = self._ligne_cmd(2)
-        with self.assertRaises(EtatIncompatible):
-            self._reception(ligne, 5, ['S1', 'S2', 'S3', 'S4', 'S5'])
-        self.assertEqual(self._en_stock(), set())
+        reception = self._reception(ligne, 5, ['S1', 'S2', 'S3', 'S4', 'S5'])
+        self.assertEqual(self._en_stock(), {'S1', 'S2'})
         self.assertFalse(SerieEntrepot.objects.filter(
             company=self.company, numero_serie__in=['S3', 'S4', 'S5'])
             .exists())
+        gardes = DetailReception.objects.get(
+            reception=reception).saisie['series_en_trop']
+        self.assertEqual(list(gardes.values()), [['S3', 'S4', 'S5']])
+        self.assertIn('S3, S4, S5', reception.note)
+
+    def test_plus_de_numeros_que_d_unites_comptees_refuse(self):
+        # AAPV68 — la confirmation est refusée (409) au lieu de tronquer en
+        # silence ; rien au registre.
+        from apps.stock.erreurs_achats import EtatIncompatible
+        ligne = self._ligne_cmd(5)
+        with self.assertRaises(EtatIncompatible):
+            self._reception(ligne, 2, ['S1', 'S2', 'S3'])
+        self.assertEqual(self._en_stock(), set())
 
     def test_re_reception_remet_en_stock(self):
         ligne = self._ligne_cmd(4)
