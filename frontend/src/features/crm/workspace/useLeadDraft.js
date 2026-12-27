@@ -581,11 +581,16 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // entrées (menu d'étape LW16 et raccourcis « 1-4 » LW23), exactement comme
   // le 400 est géré ici et non au point d'appel. Le marqueur est write-only
   // côté serveur : il n'est jamais persisté sur le lead.
-  const ecrireEtape = useCallback((id, corps) => mettreEnFile(id, async () => {
-    const res = await patcher(id, corps)
-    agir(id, { type: 'SET_SERVER', res, encore: echangeDe(id).enVol.size > 0 })
-    if (res) setOpenedAt(res.id, res.date_modification)
-  }), [agir, mettreEnFile, patcher])
+  const ecrireEtape = useCallback((id, corps) => {
+    const travail = mettreEnFile(id, async () => {
+      const res = await patcher(id, corps)
+      agir(id, { type: 'SET_SERVER', res, encore: echangeDe(id).enVol.size > 0 })
+      if (res) setOpenedAt(res.id, res.date_modification)
+    })
+    // Réponse perdue : l'étape a peut-être été écrite, la relecture dira laquelle afficher.
+    travail.catch((err) => { if (reponsePerdue(err)) relire(id, { suppressErrorToast: true }, { discrete: true }) })
+    return travail
+  }, [agir, mettreEnFile, patcher, relire])
   const changeStage = useCallback(async (newStage, { confirmeRecul = false, parcRaison } = {}) => {
     const st = stateRef.current
     const prev = getField(st, 'stage')
