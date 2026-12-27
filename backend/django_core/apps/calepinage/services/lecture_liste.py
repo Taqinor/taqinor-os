@@ -41,7 +41,7 @@ from core import cache as cache_societe
 
 from ..selectors import ETAPES_COMMERCIALES, annoter_etape_commerciale
 from .approbation import annoter_statut_derive
-from .comparaison import CLE_EMPREINTE_POSE, pose_simulee_perimee
+from .comparaison import pose_simulee_perimee
 from .fraicheur import NATURE_SIMULATION_NON_VERIFIEE, NATURE_SIMULATION_PERIMEE, nature_de_la_simulation
 from .valeurs import nombre
 
@@ -93,23 +93,37 @@ def annoter(queryset):
     return queryset.defer(*COLONNES_LOURDES)
 
 
-def _chemins():
-    """Où chaque valeur rangée se lit dans ``resultat`` : ``{attribut: (chemin, lue en JSON ?)}``."""
-    from .electrique import CLE_ENTREE, CLE_SIMULATION
-    from .raccordement import CLE_SAISIE
+#: Ce que rend :data:`REQUETE_EXTRAITS` après ``c.id``, dans l'ordre de ses colonnes.
+_COLONNES_EXTRAITES = (
+    _ATTR_P50, _ATTR_PERIODE, _ATTR_KWC_PRODUCTION, _ATTR_MODULES_SIMULES, _ATTR_KWC_SIMULE, _ATTR_EMPREINTE_POSE,
+    _ATTR_HASH_SIMULATION, _ATTR_VERSION_SIMULATION, _ATTR_CALCULE_LE, _ATTR_PARTIES, _ATTR_ENTREE,
+    _ATTR_RACCORDEMENT, _ATTR_DOCUMENT, _ATTR_DOCUMENT_DEVIS)
+#: Celles que la base rend en JSON (objets), les autres en texte.
+_COLONNES_JSON = frozenset({_ATTR_PARTIES, _ATTR_ENTREE, _ATTR_RACCORDEMENT})
 
-    return {_ATTR_P50: (('production', 'total', 'p50_kwh'), False),
-            _ATTR_PERIODE: (('production', 'total', 'periode_kwh'), False),
-            _ATTR_KWC_PRODUCTION: (('production', 'total', 'kwc'), False),
-            _ATTR_MODULES_SIMULES: (('pose', 'total_modules'), False),
-            _ATTR_KWC_SIMULE: (('pose', 'kwc'), False),
-            _ATTR_EMPREINTE_POSE: ((CLE_EMPREINTE_POSE,), False),
-            _ATTR_HASH_SIMULATION: ((CLE_SIMULATION, 'hash_entree'), False),
-            _ATTR_VERSION_SIMULATION: ((CLE_SIMULATION, 'version_simulation'), False),
-            _ATTR_CALCULE_LE: ((CLE_SIMULATION, 'calcule_le'), False),
-            _ATTR_PARTIES: ((CLE_SIMULATION, 'parties'), True),
-            _ATTR_ENTREE: ((CLE_ENTREE,), True),
-            _ATTR_RACCORDEMENT: ((CLE_SAISIE,), True)}
+#: Écrite en toutes lettres (aucun SQL assemblé) : seuls la société et les identifiants sont des paramètres.
+REQUETE_EXTRAITS = """SELECT c.id,
+       r.production #>> '{total,p50_kwh}',
+       r.production #>> '{total,periode_kwh}',
+       r.production #>> '{total,kwc}',
+       r.pose ->> 'total_modules',
+       r.pose ->> 'kwc',
+       r.empreinte_pose_simulee #>> '{}',
+       r.simulation ->> 'hash_entree',
+       r.simulation ->> 'version_simulation',
+       r.simulation ->> 'calcule_le',
+       r.simulation -> 'parties',
+       r.entree_electrique,
+       r.raccordement_saisie,
+       md5(c.roof_layout::text),
+       md5(d.roof_layout::text)
+FROM calepinage_calepinage c
+LEFT JOIN ventes_devis d ON d.id = c.devis_id
+LEFT JOIN LATERAL jsonb_to_record(CASE WHEN jsonb_typeof(c.resultat) = 'object' THEN c.resultat END)
+     AS r(production jsonb, pose jsonb, empreinte_pose_simulee jsonb, simulation jsonb, entree_electrique jsonb,
+          raccordement_saisie jsonb) ON true
+WHERE c.company_id = %s AND c.id = ANY(%s)
+"""
 
 
 def _lire_les_extraits(company, pks):
@@ -120,30 +134,11 @@ def _lire_les_extraits(company, pks):
     et n'en rend que les clés demandées ; les valeurs se lisent dans ces petits blocs."""
     from django.db import connection
 
-    from ..models import Calepinage
-
-    chemins = _chemins()
-    racines = sorted({chemin[0] for chemin, _json in chemins.values()})
-    nom = connection.ops.quote_name
-    colonnes, params = [], []
-    for chemin, en_json in chemins.values():
-        colonnes.append('r.%s %s %%s::text[]' % (nom(chemin[0]), '#>' if en_json else '#>>'))
-        params.append(list(chemin[1:]))
-    devis = Calepinage._meta.get_field('devis').remote_field.model._meta.db_table
-    requete = (
-        'SELECT c.id, {colonnes}, md5(c.roof_layout::text), md5(d.roof_layout::text) FROM {table} c '
-        'LEFT JOIN {devis} d ON d.id = c.devis_id '
-        "LEFT JOIN LATERAL jsonb_to_record(CASE WHEN jsonb_typeof(c.resultat) = 'object' THEN c.resultat END) "
-        'AS r({racines}) ON true WHERE c.company_id = %s AND c.id = ANY(%s)').format(
-            colonnes=', '.join(colonnes), table=nom(Calepinage._meta.db_table), devis=nom(devis),
-            racines=', '.join('%s jsonb' % nom(racine) for racine in racines))
     with connection.cursor() as curseur:
-        curseur.execute(requete, [*params, company.pk, list(pks)])
+        curseur.execute(REQUETE_EXTRAITS, [company.pk, list(pks)])
         lues = curseur.fetchall()
-    noms = [*chemins, _ATTR_DOCUMENT, _ATTR_DOCUMENT_DEVIS]
-    en_json = {attribut for attribut, (_chemin, json_) in chemins.items() if json_}
-    return {pk: {attribut: json.loads(valeur) if attribut in en_json and isinstance(valeur, str) else valeur
-                 for attribut, valeur in zip(noms, valeurs)}
+    return {pk: {attribut: json.loads(valeur) if attribut in _COLONNES_JSON and isinstance(valeur, str) else valeur
+                 for attribut, valeur in zip(_COLONNES_EXTRAITES, valeurs, strict=True)}
             for pk, *valeurs in lues}
 
 
