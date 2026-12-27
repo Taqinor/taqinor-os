@@ -1,7 +1,7 @@
 # Maquette CRM, partie 1 : les choix pris
 
 Fichier : `maquette.html` (cinq écrans : fiche, liste et kanban sur ordinateur 1440 × 900 ; fiche et liste sur
-téléphone 390 × 844). Toutes les données sont inventées : aucun vrai client, aucun vrai chiffre.
+téléphone 390 × 844). Toutes les données sont inventées : noms, numéros et nombres.
 La maquette montre la mise en page et les règles. Elle ne montre pas : les fenêtres (journal d'appel, création,
 motif de perte), les états de panne et d'attente, le bandeau « Ne plus contacter », la sélection de plusieurs lignes.
 Ces états sont décrits dans les exigences et seront jugés sur l'écran réel.
@@ -24,16 +24,48 @@ Ces états sont décrits dans les exigences et seront jugés sur l'écran réel.
 | 12 | La note épinglée, sinon la dernière note, reste en haut du suivi | Savoir en deux secondes où l'on en était | EX-F-07 |
 | 13 | Liste ouverte sur la vue « À traiter » : sans Froid, sans archivés, sans Signé ; un bandeau dit combien de fiches sont masquées | 62 % de Froid et 38 % d'archivés cachent le travail du jour | EX-F-14, EX-F-16 |
 | 14 | Une seule rangée de vues, chacune avec son nombre : À traiter, En retard, Aujourd'hui, Rien de prévu, Sans responsable, Tous, Mes vues | Remplace les deux systèmes de vues actuels | EX-F-15 |
-| 15 | Tableau de 9 colonnes, lignes de 36 px, 20 lignes visibles ; tri par défaut sur la prochaine action | L'action à faire n'est plus hors de l'écran | EX-U-17, EX-B-07 |
+| 15 | Tableau de 9 colonnes, lignes de 36 px, 18 lignes visibles dans la vraie coque ; tri par défaut sur la prochaine action | L'action à faire n'est plus hors de l'écran | EX-U-17, EX-B-07 |
 | 16 | L'étape est un mot sans couleur dans la liste ; la couleur ne sert qu'à « en retard » (rouge), « aujourd'hui » (bleu) et « gagné » (vert), toujours avec un mot et un signe | La couleur garde un sens | EX-B-10 |
 | 17 | Kanban : cinq colonnes qui tiennent dans l'écran, « Froid » repliée en bande avec son nombre ; carte = nom, ville, puissance, prochaine action | Plus de carte coupée ni de survol qui pousse | EX-B-08 |
 | 18 | Téléphone, fiche : nom, étape, prochaine action et dernière note à l'arrivée ; groupes fermés ; barre du pouce Note, WhatsApp, Appeler | La barre du pouce actuelle est gardée | EX-U-22, EX-U-23 |
 | 19 | Téléphone, liste : carte basse (9 leads visibles) avec nom, ville, étape, prochaine action, et deux boutons de 44 px | 1,3 lead visible aujourd'hui | EX-B-12 |
 | 20 | Les touches 1 à 4 ne changent plus l'étape | Proposé par la recherche, mais Reda les avait acceptées le 13/11 : question posée | EX-U-09 |
 
+## Après le verdict d'un autre agent (`VERDICT.md`, 27/12)
+
+Verdict sur la première version : 22 exigences tenues, 15 en partie, 3 non, 23 non montrables sur une maquette fixe
+(aucune contredite). Corrigé dans cette version :
+
+- La vraie coque de l'ERP est dessinée (menu de 240 px, barre du haut de 52 px). Le tableau tient dans la largeur qui reste.
+- La liste dit la vérité : triée par urgence avec 41 fiches en retard, tout le premier écran est en retard. Seuls le point et
+  les mots « en retard de N jours » sont rouges, pour que l'écran reste lisible. Le retard se compte en jours ouvrés (règle du cockpit).
+- Kanban : le nom est un lien, chaque carte a un bouton « ⋯ » (Déplacer vers), « Voir les N suivantes » en bas de colonne,
+  Signé et Froid en bandes « hors de cette vue ».
+- Cibles : 24 px au moins à la souris, 44 px au téléphone. Deux graisses. « ✓ Enregistré » n'est plus vert ; les liens ne sont plus bleus.
+- « Annuler » après un changement d'étape est montré. Le journal est du plus récent au plus ancien. Une seule écriture de l'heure (18:30).
+
+Gestes d'aujourd'hui : où ils sont dans la maquette (rien n'est retiré)
+
+| Geste actuel | Où |
+|---|---|
+| Parcours de relance : Fait, Reporter, Sauter, Script d'appel | En haut de fiche, à côté de la prochaine action. Le dessin de ce bloc appartient à la partie 2 (suivi) : la place est réservée |
+| Devis auto, Ouvrir le calepinage | Sur la ligne des groupes « Devis » et « Conception », visibles sans ouvrir |
+| Archiver, questionnaire, arrêter la cadence | Bouton « ⋯ Plus » en haut de fiche |
+| Dictée et pièce jointe dans la note | Sous la zone de note |
+| Score | Groupe « Origine et suivi » |
+| Mes leads | Dans la rangée de vues |
+| Sans responsable, Tous, Archivés, mes vues enregistrées | « Autres listes » |
+| Importer, Exporter, Doublons, saisie Express | « ⋯ Plus » de la liste |
+| Téléphone et appel depuis la ligne | Colonne « Téléphone » du tableau (elle remplace « Type », qui reste un filtre) |
+| Graphiques, Calendrier, Carte, Prévision | « Autres vues » |
+| Fiche ouverte en fenêtre sur la liste | Gardé : la maquette dessine la fiche en pleine page (ouverture par adresse) ; depuis la liste, la même mise en page s'ouvre en fenêtre, comme aujourd'hui |
+| Question avant de quitter, bandeau des doublons, recherche des archivés | Gardés tels quels ; non dessinés |
+
+Reste non montré : attente et pannes, journal d'appel, liste des messages préparés, création courte, sélection de plusieurs
+lignes, champ ouvert au téléphone. Ces points sont jugés sur l'écran réel, lot par lot.
+
 ## Points laissés ouverts sur la maquette
 
 - La carte de kanban montre la puissance (kWc), pas un montant : un montant affiché doit être celui du dernier devis, ou rien.
-- La colonne « Signé » apparaît dans le kanban alors que la vue « À traiter » la masque dans le tableau. À trancher.
 - « Message préparé » : la liste des textes n'est pas dessinée.
 - La teinte or sur fond pâle pour l'étape en cours est un premier essai, à juger à l'écran.
