@@ -34,7 +34,7 @@ import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { testSessionFraiche as test, uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage, poserToitParApi, repondreEnModifiant, listeDe, telephoneMobileUnique } from './helpers'
 import { poserBanc } from './calepinage-maquettes.banc'
 
 const API = '/api/django/calepinage'
@@ -1044,6 +1044,59 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
   await expect.poll(async () => (await mesure()).points, { message: 'huit points à régler' }).toBe(8)
   await expect.poll(async () => (await mesure()).actionEnVue, { message: 'le bouton du devis reste entier avec huit points' }).toBe(true)
   expect((await mesure()).cartesCoupees, 'carte(s) coupée(s) avec huit points').toEqual([])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+// Lot 90 (B51, ACAL2035 clause 10) — « Réviser le devis » depuis l'étape Résultats, joué sur un VRAI devis envoyé : la V2 est créée, le devis
+// envoyé se relit identique. Seules les deux productions sont servies ici (forme du contrat `production_devis`) : le runner n'a pas de
+// simulation. Ce que le rapport d'étude en imprime est tenu par `test_acal_ecart_devis.py`.
+test('Lot 90: Résultats, deux productions nommées, « Réviser le devis » crée la V2 et laisse le devis envoyé identique', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const produits = listeDe(await lireJson(await page.request.get(`${API_DJANGO}/stock/produits/?page_size=200`), 'catalogue')).filter((p) => parseFloat(p.prix_vente) > 0)
+  const materiel = [/^panneau/i, /^onduleur réseau/i].map((nom) => produits.find((p) => nom.test(p.nom)))
+  expect(materiel.every(Boolean), 'panneau et onduleur réseau chiffrés au catalogue').toBe(true)
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+    data: { nom: uniq('L90 Réviser'), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800' } }), 'lead')
+  const devis = await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/`, { data: { lead: lead.id, taux_tva: '20.00', mode_installation: 'residentiel' } }), 'devis')
+  await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/${devis.id}/replace-lines/`, { data: { lignes: materiel.map((p, ordre) => ({
+    produit: p.id, designation: p.nom, quantite: ordre ? '1.00' : '10.00', prix_unitaire: '5000.00', remise: '0.00', taux_tva: '20.00', type_ligne: 'produit', ordre })) } }), 'lignes')
+  await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/${devis.id}/whatsapp/`, { data: {} }), 'envoi du devis')
+  const lire = async () => {
+    const d = await lireJson(await page.request.get(`${API_DJANGO}/ventes/devis/${devis.id}/`), 'devis envoyé relu')
+    return { statut: d.statut, reference: d.reference, version: d.version, total: d.total_ttc, lignes: d.lignes.map((l) => [l.id, l.designation, l.quantite, l.prix_unitaire]) }
+  }
+  const avant = await lire()
+  expect(avant.statut).toBe('envoye')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L90 Réviser') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  const { exemple: SIMULE } = JSON.parse(lireSource('..', '..', 'backend', 'django_core', 'apps', 'calepinage', 'contract_samples', 'calepinage_resultat.json'))
+  let p50 = 13000
+  await context.route(new RegExp(`/calepinages/${id}/resultat/`), (route) => repondreEnModifiant(route, (corps) => {
+    Object.assign(corps, SIMULE, { simulation_perimee: false, ecart_devis: null, conception: null })
+    corps.production = { ...SIMULE.production, total: { ...SIMULE.production.total, p50_kwh: p50 } }
+    corps.production_devis = { devis: devis.id, reference: avant.reference, statut: 'envoye', production_annuelle_kwh: 13000, production_origine: 'production_annuelle' }
+  }))
+  const zone = page.locator('[data-zone="production-devis"]')
+  const ouvrir = async () => { await page.goto(`/calepinage/${id}`); await page.getByTestId('cal-etape-resultats').click() }
+
+  await ouvrir()
+  await expect(zone).toHaveAttribute('data-chiffre', 'un-seul')
+  await expect(page.getByTestId('cal-reviser-devis-ecart')).toHaveCount(0)
+
+  p50 = 15000
+  await ouvrir()
+  await expect(zone).toContainText('Production retenue par le devis')
+  await expect(zone).toContainText('Production la première année')
+  const cree = page.waitForResponse((r) => r.request().method() === 'POST' && /\/devis\/\d+\/reviser\/$/.test(new URL(r.url()).pathname))
+  await page.getByTestId('cal-reviser-devis-ecart').click()
+  const reponse = await cree
+  expect(reponse.status(), await reponse.text()).toBeLessThan(300)
+  const v2 = await reponse.json()
+  await expect(page).toHaveURL(new RegExp(`/ventes/devis/${v2.id}/design`))
+  expect(v2.id).not.toBe(devis.id)
+  expect([v2.statut, v2.version]).toEqual(['brouillon', (avant.version ?? 1) + 1])
+  expect(await lire(), 'le devis envoyé n’a pas bougé').toEqual(avant)
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })
