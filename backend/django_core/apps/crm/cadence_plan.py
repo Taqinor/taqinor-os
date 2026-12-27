@@ -53,9 +53,6 @@ from .cadence_reperes import (
     q_visite,
     tag_injoignable,
 )
-from .cadence_reperes import (  # noqa: F401
-    _lead_premier_argument,
-)
 from .fiche_funnel import (
     RAISON_STANDBY_TRIMESTRIEL,
     ParcRefuse,

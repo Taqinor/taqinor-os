@@ -13,11 +13,11 @@ from core.user_display import nom_affiche
 from . import activity, stages
 from .cadence_config import CLE_DEVIS, CLE_DEVIS_MODIFIE, cle_de, est_etape
 from .cadence_filet import assurer_prochaine_etape_apres_succes, poser_filet_visite_a_planifier
+from .cadence_reperes import _lead_premier_argument
 from .cadence_plan import (
     CadenceActiveConflit,
     ISSUES_CLIENT_JOINT,
     RaisonSuite,
-    _lead_premier_argument,
     _prochaine_touche_a_faire,
     _recaler_file,
     _sous_verrou_du_lead,
