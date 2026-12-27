@@ -6,12 +6,12 @@
 // Run : npx vitest run src/pages/crm/leads/LeadDetailPage.test.jsx
 import { StrictMode } from 'react'
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { render, screen, act, waitFor } from '@testing-library/react'
+import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
 // En premier : neutralise les enfants de la vraie fiche qui liraient le réseau au montage.
 import '../../../test/leadWorkspaceMocks'
 import { makeStore } from '../../../test/leadWorkspaceHarness'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation, Link } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 
 const etat = vi.hoisted(() => ({
@@ -54,6 +54,7 @@ vi.mock('../../../features/uxviews/FavoriButton', () => ({ default: () => null }
 import LeadDetailPage from './LeadDetailPage'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 import { resetPrefetchCache, setPrefetched } from '../../../features/crm/workspace/leadPrefetch'
+import { oublierEchanges } from '../../../features/crm/workspace/useLeadDraft'
 import crmApi from '../../../api/crmApi'
 
 beforeAll(() => { if (typeof window.matchMedia !== 'function') mockMatchMedia(false) })
@@ -154,6 +155,7 @@ describe('LeadDetailPage — la fiche n’est lue qu’une fois', () => {
   beforeEach(() => {
     etat.reelle = true
     resetPrefetchCache()
+    oublierEchanges()
     crmApi.getLead.mockReset()
     crmApi.getLead.mockImplementation(() => Promise.resolve({ data: { ...FICHE } }))
     return () => { etat.reelle = false }
@@ -179,6 +181,42 @@ describe('LeadDetailPage — la fiche n’est lue qu’une fois', () => {
     await waitFor(() => expect(ville()).not.toBeNull())
     await calme()
     expect(ville()).toHaveValue('Rabat')
+  })
+
+  it('fiche quittée pendant un envoi puis rouverte : lue avant l’enregistrement, elle est relue et montre la valeur enregistrée', async () => {
+    let base = { ...FICHE }; let enregistrer; let servir
+    const envoi = vi.spyOn(crmApi, 'updateLead').mockImplementation((id, corps) => new Promise((ok) => {
+      enregistrer = () => { base = { ...base, ...corps }; ok({ data: { ...base } }) }
+    }))
+    crmApi.getLead.mockImplementation(() => Promise.resolve({ data: { ...base } }))
+    const suivre = (nom) => act(async () => { fireEvent.click(screen.getByRole('link', { name: nom })) })
+    render(
+      <Provider store={makeStore()}>
+        <MemoryRouter initialEntries={['/crm/leads/12']}>
+          <Link to="/crm/leads">Vers la liste</Link>
+          <Link to="/crm/leads/12">Vers la fiche</Link>
+          <Routes>
+            <Route path="/crm/leads" element={<p>Liste</p>} />
+            <Route path="/crm/leads/:id" element={<LeadDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    )
+    await waitFor(() => expect(ville()).toHaveValue('Rabat'))
+    fireEvent.change(ville(), { target: { value: 'Fès' } })
+    await suivre('Vers la liste')
+    await waitFor(() => expect(envoi).toHaveBeenCalledTimes(1))
+    // La page relit : le serveur répond « Rabat » (pas encore enregistré), et cette réponse n'arrive qu'après l'enregistrement.
+    crmApi.getLead.mockImplementationOnce(() => { const lue = { ...base }; return new Promise((ok) => { servir = () => ok({ data: lue }) }) })
+    await suivre('Vers la fiche')
+    await act(async () => { enregistrer() })
+    const avant = lectures()
+    await act(async () => { servir() })
+    await waitFor(() => expect(ville()).not.toBeNull())
+    await calme()
+    expect(ville()).toHaveValue('Fès')
+    expect(lectures()).toBe(avant + 1)
+    envoi.mockRestore()
   })
 
   it('depuis la liste : la ligne partielle est toujours complétée par une relecture', async () => {

@@ -13,8 +13,8 @@ import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import { finDeCoupure } from '../../../lib/apiError'
 import { toast } from '../../../ui'
-import { NEW_STAGE } from '../stages'
-import { useLeadDraft, oublierEchanges } from './useLeadDraft'
+import { NEW_STAGE, PIPELINE_STAGES } from '../stages'
+import { useLeadDraft, oublierEchanges, departLecture, marquerFicheLue } from './useLeadDraft'
 
 // Seul le réseau est simulé, avec le toast et la question de sortie (réponse pilotée par test, « Rester » par défaut).
 const question = vi.hoisted(() => ({ poser: vi.fn() }))
@@ -330,6 +330,81 @@ describe('fiche fermée puis rouverte avant la réponse de l’envoi', () => {
     expect(h.result.current.dirty).toBe(true)
     expect(miroir(1)).toEqual({ draft: { ville: 'Rabat' }, note: '' })
     h.unmount()
+  })
+
+  // Ouverture par adresse : la page lit la fiche, puis la passe au moteur. L'écriture de la fiche fermée croise cette lecture.
+  describe('la page a lu la fiche avant la fin de cet envoi', () => {
+    const partir = () => { const depart = departLecture(1); const lue = { ...base }; return () => marquerFicheLue(lue, depart) }
+    const ouvrirLue = (fiche) => {
+      const h = ouvrir(fiche)
+      act(() => { h.result.current.loadFresh(1) })
+      return h
+    }
+
+    it('réponse arrivée avant l’ouverture : la valeur enregistrée est à l’écran dès le premier rendu, puis relue', async () => {
+      (await envoyerRabat()).unmount()
+      const arriver = partir()
+      await repondre()
+      const h = ouvrirLue(arriver())
+      expect(h.result.current.field('ville')).toBe('Rabat')
+      await attendre(0)
+      expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+      expect(h.result.current.field('ville')).toBe('Rabat')
+      taper(h, 'Fès')   // la valeur lue avant l'envoi : une vraie correction
+      await attendre(DELAI_MS); await repondre()
+      expect(base.ville).toBe('Fès')
+    })
+
+    it('ancienne valeur retapée puis fiche refermée avant la relecture : elle part', async () => {
+      (await envoyerRabat()).unmount()
+      const arriver = partir()
+      await repondre()
+      const h = ouvrirLue(arriver())
+      taper(h, 'Fès')
+      h.unmount()
+      await attendre(0); await repondre()
+      expect(base.ville).toBe('Fès')
+      expect(miroir(1)).toBeNull()
+    })
+
+    it('réponse arrivée après l’ouverture : une relecture suit, jamais avant la réponse', async () => {
+      (await envoyerRabat()).unmount()
+      const h = ouvrirLue(partir()())
+      await attendre(0)
+      expect(crmApi.getLead).not.toHaveBeenCalled()
+      await repondre()
+      expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+      expect(h.result.current.field('ville')).toBe('Rabat')
+      expect(h.result.current.dirty).toBe(false)
+    })
+
+    it('étape changée puis fiche fermée : l’étape enregistrée est à l’écran, et l’ancienne peut être remise', async () => {
+      const [avant, apres] = PIPELINE_STAGES
+      const premiere = ouvrir()
+      act(() => { premiere.result.current.changeStage(apres) })
+      await attendre(0)
+      expect(enRoute).toHaveLength(1)
+      premiere.unmount()
+      const arriver = partir()
+      await repondre()
+      const h = ouvrirLue(arriver())
+      expect(h.result.current.field('stage')).toBe(apres)
+      await attendre(0)
+      expect(h.result.current.field('stage')).toBe(apres)
+      question.poser.mockResolvedValue(true)   // revenir en arrière se confirme
+      act(() => { h.result.current.changeStage(avant) })
+      await attendre(0); await repondre()
+      expect(base.stage).toBe(avant)
+    })
+
+    it('aucun envoi pendant la lecture : la fiche lue par la page n’est pas redemandée', async () => {
+      (await envoyerRabat()).unmount()
+      await repondre()
+      const h = ouvrirLue(partir()())
+      await attendre(0)
+      expect(crmApi.getLead).not.toHaveBeenCalled()
+      expect(h.result.current.field('ville')).toBe('Rabat')
+    })
   })
 })
 

@@ -6,7 +6,7 @@ import { useDirtyGuard, confirmLeaveIfDirty } from '../../../ui/useDirtyGuard'
 import {
   reducer, initState, getField, isDirty, dirtyKeys, isSuggested, signatureCharge,
   toPayload, chargeCreation,
-  CLES_DETAIL_CALCULEES,
+  CLES_DETAIL_CALCULEES, fusionnerServeur,
   champsMisEnCause, clesRetenues, erreursRetenues, chargeDejaRefusee, groupeInchange, CLES_SANS_CHAMP, delaiAvantEnvoi,
 } from './draftCore'
 import { refusEtape } from '../raisonsFroid'
@@ -75,11 +75,12 @@ function suiviDe(suivis, id) {
 
 // Les écritures d'un lead, TOUTES fenêtres confondues : une fiche fermée laisse partir son envoi, la fiche rouverte doit le
 // connaître. `ecritures` = combien sont parties, `enAttente` = combien attendent leur réponse, `fin` = la fin de la dernière
-// demandée, `enVol` = l'auteur et les valeurs de celle qui est chez le serveur. Une seule est en vol à la fois par lead.
+// demandée, `enVol` = l'auteur et les valeurs de celle qui est chez le serveur, `rendue` = la fiche rendue par la dernière
+// réussie. Une seule est en vol à la fois par lead.
 const echanges = new Map()
 function echangeDe(id) {
   const cle = String(id)   // l'adresse donne un texte, la fiche un nombre
-  if (!echanges.has(cle)) echanges.set(cle, { ecritures: 0, enAttente: 0, fin: null, enVol: null })
+  if (!echanges.has(cle)) echanges.set(cle, { ecritures: 0, enAttente: 0, fin: null, enVol: null, rendue: null })
   return echanges.get(cle)
 }
 // Les valeurs qu'une AUTRE fenêtre est en train d'enregistrer sur ce lead, ou `null`.
@@ -104,15 +105,34 @@ const dernieresOuvertures = new Map()
 // la source de vérité.
 // L5F-142 — fiches que la page pleine vient de lire en entier : `loadFresh` ne les redemande pas à l'ouverture, et la
 // copie pré-chargée (plus ancienne) ne les recouvre pas. L'objet lui-même est marqué : une ligne de liste ne l'est jamais.
-const fichesLues = new WeakSet()
-export function marquerFicheLue(fiche) {
-  if (fiche && typeof fiche === 'object') fichesLues.add(fiche)
+// Une fiche lue garde son `depart`, pris AVANT la requête : une écriture du lead en route à ce moment, ou partie depuis,
+// peut manquer à la copie. Elle est alors relue, et complétée d'ici là par la fiche que cette écriture a rendue.
+const fichesLues = new WeakMap()
+/** departLecture — à appeler juste avant de lire la fiche `id`, puis à donner à `marquerFicheLue` avec la réponse. */
+export function departLecture(id) {
+  const echange = echangeDe(id)
+  return { echange, ecritures: echange.enAttente ? null : echange.ecritures, rendue: echange.rendue }
+}
+export function marquerFicheLue(fiche, depart) {
+  if (fiche && typeof fiche === 'object') fichesLues.set(fiche, depart)
   return fiche
+}
+function lueApresLesEcritures(fiche) {
+  const depart = fichesLues.get(fiche)
+  const echange = echangeDe(fiche.id)
+  return depart?.echange === echange && !echange.enAttente && depart.ecritures === echange.ecritures
+}
+// La fiche lue par la page, avec ce qu'une écriture terminée PENDANT cette lecture a rendu (elle peut l'avoir manquée).
+function completerFicheLue(fiche) {
+  const depart = fichesLues.get(fiche)
+  const { rendue } = echangeDe(fiche.id)
+  return depart?.echange === echangeDe(fiche.id) && depart.rendue !== rendue ? fusionnerServeur(fiche, rendue) : fiche
 }
 
 function withPrefetched(lead, mode) {
   const id = lead && lead.id != null ? lead.id : null
-  if (mode !== 'edit' || id == null || fichesLues.has(lead)) return lead
+  if (mode !== 'edit' || id == null) return lead
+  if (fichesLues.has(lead)) return completerFicheLue(lead)
   const cached = getPrefetched(id)
   return cached ? { ...lead, ...cached } : lead
 }
@@ -205,7 +225,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // dernière écriture réussie).
   // Fraîcheur keyée par LEAD (critique Fable #3-bis) : {id, at} — une réponse
   // tardive du lead A ne peut plus écraser la baseline de fraîcheur du lead B.
-  const openedAtRef = useRef({ id: lead && lead.id, at: lead && lead.date_modification })
+  const openedAtRef = useRef({ id: state.leadId, at: state.server?.date_modification })
   const setOpenedAt = (id, at) => {
     if (openedAtRef.current.id === id && at) openedAtRef.current = { id, at }
   }
@@ -250,6 +270,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     let res = null
     try {
       res = (await (config ? crmApi.updateLead(id, corps, config) : crmApi.updateLead(id, corps))).data
+      if (res?.id === id) echange.rendue = res
       return res
     } finally {
       clearPrefetched(id)  // LW24 — la copie pré-chargée date d'avant l'écriture
@@ -588,9 +609,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     if (id == null) return
     const fiche = leadRef.current
     const suivi = suiviDe(suivisRef.current, id)
-    // L5F-142 — déjà lue en entier par la page, et ni relue ni écrite depuis : pas de deuxième GET. Rien n'est consommé
-    // (l'effet d'ouverture peut se rejouer).
-    if (fiche?.id === id && fichesLues.has(fiche) && !suivi.lecture && !suivi.ecritures) return
+    // L5F-142 — déjà lue en entier par la page, et ni relue ni écrite depuis le DÉPART de cette lecture (par cette fenêtre
+    // ou par la même fiche fermée juste avant) : pas de deuxième GET. Rien n'est consommé (l'effet d'ouverture peut se rejouer).
+    if (fiche?.id === id && fichesLues.has(fiche) && !suivi.lecture && lueApresLesEcritures(fiche)) return
     try {
       await relire(id)
     } catch { console.warn('useLeadDraft (loadFresh) : fiche non relue — le premier rendu reste affiché, avec un avertissement') }
