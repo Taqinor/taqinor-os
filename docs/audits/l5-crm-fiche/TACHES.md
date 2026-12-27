@@ -131,19 +131,19 @@
 
 ### S01. Figer les écritures d'un lead (POST, PATCH, actions) (GEL)
 Capturer une surface neuve par `UPDATE_GOLDEN=1` est permis une seule fois, ici. La PR 1752 modifie 3 lignes de ce fichier et ajoute le champ `exemple` : S11 refait ces captures après elle.
-- [ ] **L5F-001** Capturer la création d'un lead : corps minimal, corps complet, sans nom (400), société envoyée dans le corps (ignorée). (S-01, S-02)
+- [x] **L5F-001** Capturer la création d'un lead : corps minimal, corps complet, sans nom (400), société envoyée dans le corps (ignorée). (S-01, S-02)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : `apps.crm.tests_scission_golden` vert ; quatre captures neuves dans le dossier golden ; en renommant à la main une clé de la réponse, le test devient rouge (sortie collée dans la PR).
 - [ ] **L5F-002** Capturer la modification d'un lead : champ simple, étape qui avance, étape qui recule sans confirmation, « perdu » sans motif (409) puis avec motif, « ne plus contacter ». (S-02)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : six captures neuves ; le code HTTP et la liste exacte des clés du corps sont comparés ; sabotage de la règle « perdu exige un motif » : rouge.
-- [ ] **L5F-003** Capturer la sortie de l'étape SIGNED, acceptée et refusée (409), et le journal écrit par chacune. (S-02, S-22)
+- [x] **L5F-003** Capturer la sortie de l'étape SIGNED, acceptée et refusée (409), et le journal écrit par chacune. (S-02, S-22)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : deux captures ; le nombre et le type des lignes de journal sont dans la capture ; sabotage de l'ordre des effets : rouge.
-- [ ] **L5F-004** Capturer le conflit de version : `lock_version` périmée renvoie 409 avec `code`, `lock_version` et `actuel`. (S-02, EX-F-12)
+- [x] **L5F-004** Capturer le conflit de version : `lock_version` périmée renvoie 409 avec `code`, `lock_version` et `actuel`. (S-02, EX-F-12)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : une capture 409 ; envoyer la bonne version rend 200 dans le même test.
 - [ ] **L5F-005** Rejouer les captures d'écriture avec trois rôles (Directeur, Commercial responsable, Commercial) et sans `client_pii_voir`. (S-02)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : les réponses sans ce droit portent `•••` à la place du téléphone, du WhatsApp et de l'e-mail ; un refus de droit est capturé avec son code.
-- [ ] **L5F-006** Capturer la liste avec `?search`, `?ordering`, `?archived`, `?page_size` et une page hors bornes. (S-02)
+- [x] **L5F-006** Capturer la liste avec `?search`, `?ordering`, `?archived`, `?page_size` et une page hors bornes. (S-02)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : cinq captures GET ; retirer un champ de `search_fields` rend le test rouge.
-- [ ] **L5F-007** Capturer les actions qui écrivent : noter, journal d'appel, archiver, restaurer, épingler, action de masse. (S-02, S-04)
+- [x] **L5F-007** Capturer les actions qui écrivent : noter, journal d'appel, archiver, restaurer, épingler, action de masse. (S-02, S-04)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : six captures ; une seconde exécution de la suite ne change aucun fichier golden (`git status` propre).
 
 ### S02. Figer la forme des vues et les budgets de requêtes (GEL)
@@ -1040,7 +1040,7 @@ Constats sans tâche, et pourquoi :
 - Un vrai iPhone et le doigt sur une journée de travail : aucune session cloud ne peut le prouver. À faire par Reda ou une commerciale.
 
 ## E. Trouvé par les gels et leur relecture (27/12/2026), à planifier
-Fusionnés : E01 (PR 1771), E02 (PR 1772). Verdict du relecteur : `C:/dev/taqinor-pile-revue/preuves-crm-fiche/verdict-pr-1772-1773.md` (hors dépôt).
+Fusionnés : E01 (PR 1771), E02 (PR 1772), S01 (PR 1773, 14:13 UTC ; L5F-002 et L5F-005 restent ouvertes jusqu'à la PR de suite `s01b`). Verdict du relecteur : `C:/dev/taqinor-pile-revue/preuves-crm-fiche/verdict-pr-1772-1773.md` (hors dépôt).
 Corrections de gel demandées aux sessions : comparaison des ensembles de clés dans `_ecarts` (PR 1773) ; captures par rôle étendues (L5F-005) ; liste des champs suivis écrite en clair (L5F-083, reste ouverte jusque-là).
 Comportements actuels surprenants, figés tels quels, chacun à transformer en tâche DÉFAUT après accord sur la règle voulue :
 - Après une sortie de « Signé », le journal dit le chantier défait mais la réponse le montre encore signé (`installations/selectors.py::installation_summaries_for_devis` ignore l'état annulé : sélecteur d'une autre application).
