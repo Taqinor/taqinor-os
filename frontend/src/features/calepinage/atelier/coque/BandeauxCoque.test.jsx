@@ -1089,6 +1089,45 @@ describe('ACAL2166 — téléphone : la mention d’état ne change pas la haute
   })
 })
 
+/* Lot 90 (B69) — pose de 12 panneaux, devis lié de 9 : l'en-tête ne disait que les 12, sans un mot de l'écart. */
+describe('Lot 90 (B69) — l’en-tête dit la pose et le devis lié quand leurs nombres de panneaux diffèrent', () => {
+  const lie = (statut) => ({ calepinage: { devis_lie: { id: 412, reference: 'DEV-1', statut } }, revision_possible: true })
+  const RESULTAT = { pose: { total_modules: 12, kwc: 8.58 }, electrique: { onduleurs: [] } }
+  const monterCoque = ({ contexte, resultat = RESULTAT, duDevis = 9, onReviser = null }) => {
+    const { calepinages } = calepinageApi
+    vi.spyOn(calepinages, 'resultat').mockResolvedValue({ data: resultat })
+    vi.spyOn(calepinages, 'ecartsDevis').mockResolvedValue({ data: { devis: { id: 412 },
+      ecarts: [{ element: 'panneau', devis: { quantite: duDevis }, calepinage: { quantite: 12 } }] } })
+    render(<MemoryRouter><CoqueAtelier calepinageId={7} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+      ecranProps={{ contexte }} onReviser={onReviser} /></MemoryRouter>)
+  }
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+  it('brouillon : « pose : 12 panneaux · devis : 9 », et le clic ouvre l’étape Documents', async () => {
+    monterCoque({ contexte: lie('brouillon') })
+    const ligne = await screen.findByRole('button', { name: /pose : 12 panneaux · devis : 9/ })
+    expect(ligne).toHaveTextContent('pose : 12 panneaux · devis : 9 · 8,58 kWc')
+    expect(ligne).toHaveAccessibleName(/mettre le devis à jour/)
+    fireEvent.click(ligne)
+    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'documents'))
+  })
+
+  it('devis envoyé : le nombre servi par la conception, et le geste est « Réviser »', async () => {
+    const onReviser = vi.fn()
+    const conception = { devis_envoye: { devis: 412, ecart_devis: [{ valeur: 'nb_panneaux', devis: 9, conception: 12 }] } }
+    monterCoque({ contexte: lie('envoye'), resultat: { ...RESULTAT, conception }, onReviser })
+    fireEvent.click(await screen.findByRole('button', { name: /devis : 9.*Réviser/ }))
+    expect(onReviser).toHaveBeenCalledWith(412, 'DEV-1')
+    expect(calepinageApi.calepinages.ecartsDevis).not.toHaveBeenCalled()
+  })
+
+  it('même nombre : la ligne d’avant, sans bouton', async () => {
+    monterCoque({ contexte: lie('brouillon'), duDevis: 12 })
+    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent(/^12 panneaux · 8,58 kWc$/))
+    expect(screen.getByTestId('cal-projet-sous-titre').tagName).toBe('SPAN')
+  })
+})
+
 const FEUILLE_COQUE = () => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
 describe('TEL-COUCHE — téléphone couché : la feuille de réglages monte à côté du bandeau d’alertes', () => {
   it('au-dessous de 520 px de haut, le panneau reprend la hauteur des alertes et sa tête se tasse', () => {

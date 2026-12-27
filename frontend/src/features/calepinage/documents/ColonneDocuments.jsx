@@ -251,6 +251,12 @@ export default function ColonneDocuments({
       <div className="cdoc-docs-tete">
         <h2 id="cdoc-docs-titre" className="cdoc-titre">Documents du projet</h2>
         {heure ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée à ${heure}.`}</span> : null}
+        {/* D107-9 — le Guidé ne montre que cinq pièces : il dit où sont les autres et y mène. B74 : en tête, les cinq cartes
+            se partagent toute la hauteur, comme la maquette. */}
+        {!expert && cartes.length > 0 && (
+          <button type="button" data-testid="cal-docs-vers-expert" onClick={() => basculerExpert(true)} className="cdoc-sous cdoc-lien focus-ring"
+            title="Voir les autres documents, classés par destinataire (mode Expert)">Voir les autres (Expert)</button>
+        )}
         {devisEnvoye}
       </div>
       {cartes.length === 0 ? (
@@ -267,13 +273,6 @@ export default function ColonneDocuments({
               <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} publics={publics} controles={controles} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)} enFond={enFondDe(carte)}
                 erreurs={erreursDe(carte)} onChoisir={setCleChoisie} onTelecharger={onTelecharger} />
             ))}
-            {/* D107-9 — le Guidé ne montre que cinq pièces : il dit où sont les autres et y mène. */}
-            {!expert && (
-              <button type="button" data-testid="cal-docs-vers-expert" onClick={() => basculerExpert(true)}
-                className="min-h-11 text-left text-sm font-medium text-primary hover:underline focus-ring">
-                Voir les autres documents, classés par destinataire (mode Expert)
-              </button>
-            )}
           </div>
         </div>
       )}

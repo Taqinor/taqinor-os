@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ChevronRight, Info } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../ui/Popover'
 import { Icone as Picto } from '../atelier/coque/primitives'
 import { ETAPES, etapeDeOnglet } from '../atelier/parcoursGuide'
 import { amenerDansLaVue } from '../atelier/ouvrirChamp'
+import { dernierResultat, ecouterResultat } from '../atelier/resultatPartage'
 import {
   CIBLE_AFFECTATION, cibleDuReglage, estNonJoue, inviteAAffecter, etatPret, phraseDesBons, pointsServis, rangerControles, sansCleInterne, valeurAffichee,
 } from './PretAEnvoyer.helpers'
@@ -19,9 +20,9 @@ import { EmplacementApercuDevis } from './emplacementApercuDevis'
    cible vient du contrôle SERVI ; les longues explications (cause, registre, geste) sont derrière
    le « ? » de la ligne — rien n'est supprimé. */
 
-const LEGENDE = [
-  ['ok', 'Bon'], ['a_regler', 'À régler'], ['bloquant', 'Bloque le devis'],
-]
+// Lot 90 (B72) — la croix rouge dit ce qu'elle ferme VRAIMENT ici : l'envoi seul quand la mise à jour du devis passe.
+const legende = (controles) => [['ok', 'Bon'], ['a_regler', 'À régler'],
+  ['bloquant', controles.some((c) => c.etat === 'bloquant') && !controles.some(bloqueLeDevis) ? 'Bloque l’envoi' : 'Bloque le devis']]
 const libelleEtape = (cible) => ETAPES.find((e) => e.cle === etapeDeOnglet(cible?.onglet))?.libelle ?? null
 
 /* ACAL1834 — les pastilles d'état de la maquette v2 : rond plein clair + coche (bon), triangle (à régler), octogone
@@ -396,13 +397,22 @@ function Groupe({ groupe, onRegler, serre = false }) {
   )
 }
 
-function messagePied(controles) {
+/** Lot 90 (B73) — une surface posée sans « Module — puissance (Wc) » : le devis la refuse, et le résultat servi le dit AVANT le
+    clic (`suppose[]`). La phrase « les points à régler n'empêchent pas le devis » serait alors fausse. */
+function useSurfaceSansPuissance(calepinageId) {
+  const suivre = useCallback((f) => ecouterResultat(calepinageId, f), [calepinageId])
+  const resultat = useSyncExternalStore(suivre, () => dernierResultat(calepinageId), () => null)
+  return (Array.isArray(resultat?.suppose) ? resultat.suppose : []).find((s) => s?.code === 'puissance_module_surface') ?? null
+}
+
+function messagePied(controles, surface = null) {
   const bloquants = controles.filter((c) => c.etat === 'bloquant').length
   const aRegler = controles.filter((c) => c.etat === 'a_regler').length
   const refusent = controles.filter(bloqueLeDevis).length
   if (refusent > 0) {
     return `${refusent > 1 ? 'Ces points bloquent' : 'Ce point bloque'} le devis : à régler avant de le générer.`
   }
+  if (surface) return `Le devis refusera une surface dont la puissance de module manque. À renseigner : ${surface.champ}.`
   if (bloquants > 0) {
     return `${bloquants > 1 ? 'Ces points bloquent' : 'Ce point bloque'} l’envoi au client : le devis peut être mis à jour, pas envoyé.`
   }
@@ -424,10 +434,22 @@ const MOTIF_EN_CLAIR = {
     + ' existante est bonne, en cochant « Justification de la continuité de la terre existante ». Un approbateur peut déroger.',
 }
 
-function LigneCourte({ c, premierARegler, onRegler, suite = null }) {
+// Lot 90 (B71) — `attente` : la liste se relit (onduleur changé, pose enregistrée) ; la valeur lue AVANT n'est ni montrée ni cochée.
+function LigneCourte({ c, premierARegler, onRegler, suite = null, attente = false }) {
   const cible = cibleDuReglage(c) // T4-U4-007 — la cible du point servi
   const aRegler = (c.etat === 'a_regler' || c.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
   const motif = aRegler ? MOTIF_EN_CLAIR[cible.champ] : ''
+  if (attente) {
+    return (
+      <li data-testid={`cal-pret-ligne-${c.code}`} data-etat="info" className="cel-pret-ligne">
+        <Pastille etat="info" taille={18} />
+        <span className="cel-pret-texte">
+          <span className="cel-pret-titre">{c.libelle}</span>
+          <span className="cel-pret-detail">en cours de vérification</span>
+        </span>
+      </li>
+    )
+  }
   return (
     <li data-testid={`cal-pret-ligne-${c.code}`} data-etat={c.etat} className="cel-pret-ligne">
       {c.etat === 'ok'
@@ -506,7 +528,7 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
           <ul className="cel-pret-lignes cel-pret-lignes-regler">
             {/* ACAL1830 — « et N autres » se lit sur la ligne de détail du point montré : la carte garde la hauteur de la maquette. */}
             {dansCarte.map((c) => (
-              <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler}
+              <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} attente={attente}
                 suite={reportes.length > 0 ? (
                   <button type="button" data-testid="cal-pret-autres" className="cel-pret-autres" aria-expanded={deplie}
                     onClick={montrerLesAutres}>
@@ -525,7 +547,7 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
           <summary>{/* Décision 15/12 : un seul compte visible (la pastille « N à régler ») ; ici, aucun second chiffre. */}
           {nbBons > 0 || reportes.length > 0 ? 'Contrôles' : 'Autres contrôles'}</summary>
           <ul className="cel-pret-lignes">
-            {dansSection.map((c) => <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} />)}
+            {dansSection.map((c) => <LigneCourte key={c.code} c={c} premierARegler={premierARegler} onRegler={onRegler} attente={attente} />)}
           </ul>
         </details>
       )}
@@ -619,6 +641,7 @@ function Groupes({
   portee = null, // B44 (D-ACAL-378) : ce que compte la pastille de la liste courte ; celle des groupes compte toutes les étapes
 }) {
   const liste = useRef(null)
+  const sansPuissance = useSurfaceSansPuissance(useContext(CalepinageDeLaListe))
   useRangeesEntieres(liste, `${court}|${attente}|${groupes?.map((g) => g.controles.map((c) => `${c.code}${c.etat}`).join()).join('/')}`)
   // Lot 22 (compte-pose-vivante) — `compte` ('en_cours' | 'a_relire' | 'non_relu') : le compte lu date d'une autre pose ;
   // aucun nombre ('non_relu' : la relecture a échoué, « Réessayer la lecture » est offert).
@@ -634,7 +657,7 @@ function Groupes({
   const avecVerdict = tous.filter((c) => ['ok', 'a_regler', 'bloquant'].includes(c.etat) || estNonJoue(c))
   const bons = avecVerdict.filter((c) => c.etat === 'ok').length
   const etat = etatPret(tous)
-  const message = messagePied(tous)
+  const message = messagePied(tous, sansPuissance)
   return (
     <section data-testid="cal-pret-a-envoyer" aria-labelledby="cdoc-pret-titre" className="cdoc-pret">
       <div className="cdoc-pret-tete">
@@ -662,9 +685,16 @@ function Groupes({
       </div>
       <PiedAvecApercu pied={pied} toujours>
         <div className="cdoc-pied-texte">
-          {message && <span className="cdoc-note">{message}</span>}
+          {message && (
+            <span className="cdoc-note">
+              {message}
+              {sansPuissance?.cible?.onglet && message.startsWith('Le devis refusera') && (
+                <> <button type="button" className="cdoc-lien focus-ring" onClick={() => onRegler(sansPuissance.cible)}>Régler</button></>
+              )}
+            </span>
+          )}
           <div role="group" aria-label="Légende" className="cdoc-legende">
-            {LEGENDE.map(([etat, libelle]) => (
+            {legende(tous).map(([etat, libelle]) => (
               <span key={etat}><Pastille etat={etat} taille={16} />{libelle}</span>
             ))}
           </div>

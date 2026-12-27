@@ -153,7 +153,7 @@ function CommandesCarte() {
 }
 
 export default function BarreProjet({
-  retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
+  retour, titre, sousTitre = '', onEcart = null, enregistrement = null, expert = false, onExpert,
   libelleDevis = 'Générer le devis', onDevis = null, lienDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
   // R41-8 — `{id, reference}` du brouillon lié À JOUR (serveur : `devis_lie.a_jour`), scène non modifiée ; sinon `null`.
   devisAJour = null,
@@ -233,7 +233,12 @@ export default function BarreProjet({
       <h1 className="cal-projet">
         <span className="cal-projet-titre" data-testid="cal-projet-titre" title={titre || undefined}>{titre}</span>
         {/* ACAL2139 — à 820 px le sous-titre est coupé (« … ») : son texte entier reste lu en info-bulle. */}
-        {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre" title={sousTitre}>{sousTitre}</span>}
+        {sousTitre && !onEcart && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre" title={sousTitre}>{sousTitre}</span>}
+        {/* Lot 90 (B69) — la pose et le devis lié n'ont pas le même nombre de panneaux : la ligne le dit ET mène au geste. */}
+        {sousTitre && onEcart && (
+          <button type="button" className="cal-projet-sous-titre cal-projet-ecart" data-testid="cal-projet-sous-titre" onClick={onEcart.onClick}
+            title={`${sousTitre}. ${onEcart.geste}`} aria-label={`${sousTitre}. ${onEcart.geste}`}>{sousTitre}</button>
+        )}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
       {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,

@@ -119,7 +119,7 @@ const ongletVisible = () => document.visibilityState !== 'hidden'
 /** Lot 61 (R26-1) — `relire()` (une promesse) relu tant que `enCalcul`, espacé selon `DELAIS_CALCUL_MS` (la suite
     commune `suiteDeRelectures`, jamais un second mécanisme) ; onglet caché : suspendu, relu aussitôt au retour puis la
     suite reprend à 3 s. Rend `vrai` passé `CALCUL_LONG_MS` d'un même calcul. Minuteries nettoyées au démontage. */
-function useRelireTantQueCalcul(enCalcul, relire) {
+export function useRelireTantQueCalcul(enCalcul, relire) {
   const visible = useSyncExternalStore(suivreOnglet, ongletVisible, () => true)
   const [long, setLong] = useState(false)
   const relireMaintenant = useEffectEvent(() => relire())

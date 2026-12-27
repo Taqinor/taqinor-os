@@ -13,7 +13,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ecouterMateriel, publierMateriel } from '../../../api/calepinageMateriel'
 import { formatNumber } from '../../../lib/format'
-import { choixAMettreAJour, choixAttendu, ecartsSansChoix, suitLaMiseAJour } from './ecartsDevis'
+import { ID_QUESTION_MATERIEL, choixAMettreAJour, choixAttendu, ecartsSansChoix, suitLaMiseAJour } from './ecartsDevis'
 import { refusServeur } from './refusServeur'
 
 const MESSAGE_CHOIX_ECHOUE = 'Votre choix n’a pas été enregistré. Réessayez.'
@@ -133,7 +133,7 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   }
 
   return (
-    <section ref={cadre} className="space-y-2 rounded-md border border-border p-3 text-sm text-foreground"
+    <section ref={cadre} id={ID_QUESTION_MATERIEL} className="space-y-2 rounded-md border border-border p-3 text-sm text-foreground"
       aria-labelledby={titre} data-testid="cal-ecarts-devis">
       <h3 id={titre} className="font-semibold">Quel matériel garder ?</h3>
       {question && <p role="status">{question}</p>}
