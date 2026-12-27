@@ -16,6 +16,7 @@ SAUF si le journal la montre saisie AVANT le clic (``_jours_estampilles``).
 La MÊME règle vaut pour toutes les étapes dites au client
 (``dates_dites_au_client``) : date réelle, sinon date prévue dite « prévue »,
 sinon aucune. Le bureau, lui, garde le passage noté au journal (frise)."""
+from copy import copy
 from datetime import date
 
 from django.utils import timezone
@@ -181,21 +182,66 @@ def dates_dites_au_client(installation):
     }
 
 
+def reception_dite(installation, reelle, prevue):
+    """LA règle de la réception lue par le client : ``(réelle, prévue)``. Sans
+    PV SIGNÉ (ZB-2 : la mise en service seule pose ``date_reception``), aucun
+    jour réel ni jour prévu dépassé ; seul un jour à venir reste « prévu »."""
+    from .selectors_recette import pv_reception_signe
+    if pv_reception_signe(installation):
+        return reelle, prevue
+    return None, prevue if prevue and prevue >= aujourd_hui_local() else None
+
+
+def statut_dit_au_client(installation):
+    """``{statut, statut_display}`` du portail : « Réceptionné » et « Clôturé »
+    disent que la réception a eu lieu, sans PV signé le chantier y est
+    « Installé »."""
+    from .selectors_recette import pv_reception_signe
+    apres = (Installation.Statut.RECEPTIONNE, Installation.Statut.CLOTURE)
+    if (Installation.canonical_statut(installation.statut) in apres
+            and not pv_reception_signe(installation)):
+        installe = Installation.Statut.INSTALLE
+        return {'statut': str(installe), 'statut_display': str(installe.label)}
+    return {'statut': installation.statut,
+            'statut_display': installation.get_statut_display()}
+
+
 def jour_de_reception_provisoire(installation):
     """La réception provisoire dite au portail du client (ISO ou ``None``)."""
-    jour = dates_dites_au_client(installation)[Installation.Statut.RECEPTIONNE][0]
+    reelle = dates_dites_au_client(installation)[Installation.Statut.RECEPTIONNE][0]
+    jour = reception_dite(installation, reelle, None)[0]
     return jour.isoformat() if jour else None
+
+
+def _jalons_sans_reception_non_signee(chantier, jalons):
+    """Sans PV signé, le jalon « réception » du portail n'est ni atteint ni
+    daté d'un jour passé (copies : rien n'est écrit)."""
+    from .selectors_recette import pv_reception_signe
+    if not any(j.cle_phase == 'reception' for j in jalons) or pv_reception_signe(chantier):
+        return jalons
+    aujourd_hui, servis = aujourd_hui_local(), []
+    for jalon in jalons:
+        if jalon.cle_phase == 'reception':
+            jalon = copy(jalon)
+            if jalon.atteint or (jalon.date_jalon and jalon.date_jalon < aujourd_hui):
+                jalon.date_jalon = None
+            jalon.atteint = False
+        servis.append(jalon)
+    return servis
 
 
 def jalons_dits_au_client(company, chantier_id, jalons):
     """``[(jalon, libellé, date)]`` des jalons PORTAIL d'un chantier, datés par
     LA règle : un jalon publié par la synchronisation (date vide ou égale à
     celle du jalon interne) dit la date réelle, sinon « prévue le… » au libellé,
-    sinon rien. Une date corrigée au portail par le bureau est gardée."""
+    sinon rien. Une date corrigée au portail par le bureau est gardée, sauf
+    celle d'une réception sans PV signé."""
     from .suivi_client import _jour_en_lettres
 
     jalons = list(jalons)
     chantier = Installation.objects.filter(company=company, pk=chantier_id).first()
+    if chantier is not None:
+        jalons = _jalons_sans_reception_non_signee(chantier, jalons)
     internes = {} if chantier is None else dict(chantier.jalons.filter(
         company=company).values_list('phase', 'date_reelle'))
     phases = {'appro': Installation.Statut.MATERIEL_COMMANDE, 'pose': None,

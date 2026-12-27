@@ -110,6 +110,77 @@ class ReceptionDiteAuPvSigneTests(SimpleTestCase):
                 self.assertEqual('prévue le' in etape['libelle'], prevue_dite)
 
 
+class SansPvSigneRienNeDitLaReceptionTests(SimpleTestCase):
+    """Portail « Mes chantiers » et page de suivi : sans PV signé, ni date, ni
+    jalon atteint, ni statut « Réceptionné » / « Clôturé », ni « tout est fait »
+    (sans base)."""
+
+    PV = 'apps.installations.selectors_recette.pv_reception_signe'
+    DATES = 'apps.installations.jours_reels.dates_dites_au_client'
+
+    def test_chantier_cloture_reste_a_faire_la_reception(self):
+        from apps.installations.suivi_client import _etapes
+        for pv, rang, etats in ((False, 6, ['en_cours', 'a_venir']), (True, 7, ['fait', 'fait'])):
+            with self.subTest(pv=pv), mock.patch(self.DATES, return_value={}), mock.patch(
+                    'apps.achats.selectors.date_materiel_recu_du_chantier', return_value=None), \
+                    mock.patch(self.PV, return_value=pv):
+                courante, etapes = _etapes(Installation(statut=Installation.Statut.CLOTURE))
+                self.assertEqual(courante, rang)
+                self.assertEqual([e['etat'] for e in etapes[-2:]], etats)
+
+    def test_reception_provisoire_du_portail(self):
+        from apps.installations.jours_reels import jour_de_reception_provisoire
+        jour = timezone.localdate() - timedelta(days=3)
+        dates = {Installation.Statut.RECEPTIONNE: (jour, None)}
+        for pv, dit in ((False, None), (True, jour.isoformat())):
+            with self.subTest(pv=pv), mock.patch(self.DATES, return_value=dates), \
+                    mock.patch(self.PV, return_value=pv):
+                self.assertEqual(jour_de_reception_provisoire(Installation()), dit)
+
+    def test_jalon_reception_du_portail(self):
+        """Publié par la synchronisation ou daté à la main au portail."""
+        from apps.installations.jours_reels import jalons_dits_au_client
+        statut = Installation.Statut
+        jour = timezone.localdate()
+        passe, futur = jour - timedelta(days=3), jour + timedelta(days=5)
+        dates = {statut.MATERIEL_COMMANDE: (None, None), statut.INSTALLE: (None, None),
+                 statut.RECEPTIONNE: (passe, futur)}
+        for pv, interne, atteint, dit in (
+                (False, passe, True, (False, None, True)),
+                (True, passe, True, (True, passe, False)),
+                (False, None, True, (False, None, True)),
+                (True, None, True, (True, passe, False))):
+            chantier = mock.MagicMock(pk=1, date_pose_prevue=None)
+            chantier.jalons.filter.return_value.values_list.return_value = (
+                [('reception', interne)] if interne else [])
+            jalon = SimpleNamespace(cle_phase='reception', atteint=atteint,
+                                    date_jalon=passe, libelle='Réception')
+            with self.subTest(pv=pv, interne=interne), mock.patch.object(
+                    Installation, 'objects') as chantiers, \
+                    mock.patch(self.DATES, return_value=dates), mock.patch(self.PV, return_value=pv), \
+                    mock.patch('apps.installations.jours_reels.jours_reels_de_pose', return_value={}), \
+                    mock.patch('apps.installations.jours_reels.date_saisie', return_value=None), \
+                    mock.patch('apps.installations.jours_reels._estampilles', return_value=set()):
+                chantiers.filter.return_value.first.return_value = chantier
+                (servi, libelle, date_dite), = jalons_dits_au_client('co', 1, [jalon])
+                attendu_atteint, attendu_date, prevue = dit
+                self.assertEqual((servi.atteint, date_dite), (attendu_atteint, attendu_date))
+                if interne:
+                    self.assertEqual('prévue le' in libelle, prevue, libelle)
+                self.assertTrue(jalon.atteint)  # rien n'est écrit
+
+    def test_statut_dit_au_portail(self):
+        from apps.installations.jours_reels import statut_dit_au_client
+        statut = Installation.Statut
+        for reel, pv, dit in ((statut.RECEPTIONNE, False, statut.INSTALLE),
+                              (statut.CLOTURE, False, statut.INSTALLE),
+                              (statut.CLOTURE, True, statut.CLOTURE),
+                              (statut.EN_COURS, False, statut.EN_COURS)):
+            with self.subTest(statut=reel, pv=pv), mock.patch(self.PV, return_value=pv):
+                self.assertEqual(statut_dit_au_client(Installation(statut=reel)),
+                                 {'statut': str(dit), 'statut_display': str(dit.label)})
+
+
 class NouvellesSurLaPageTests(TestCase):
     """La page publique, sur le jeu de données de ``SuiviClientTests``."""
 

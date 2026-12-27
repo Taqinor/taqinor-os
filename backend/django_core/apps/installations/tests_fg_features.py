@@ -23,7 +23,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -409,6 +409,27 @@ class TestFG75Releves(TestCase):
         phases = {att['phase'] for att in r.data}
         self.assertEqual(phases, {'releve', 'drone'})
 
+    def test_supprimer_releve_part_a_la_corbeille(self):
+        """Sur un chantier rien n'est détruit : ligne et fichier restent."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.installations.models import PieceChantierRetiree
+        from apps.records.models import Attachment
+        att = Attachment.objects.create(
+            company=self.company, object_id=self.inst.id, phase='releve',
+            content_type=ContentType.objects.get_for_model(Installation),
+            file_key='fg75/toiture.png', filename='toiture.png', size=3,
+            mime='image/png', uploaded_by=self.user)
+        base = f'/api/django/installations/chantiers/{self.inst.id}'
+        with mock.patch('apps.records.storage.delete_attachment') as efface:
+            r = self.api.post(f'{base}/supprimer-releve/', {'releve': att.id}, format='json')
+        self.assertEqual(r.status_code, 204)
+        efface.assert_not_called()
+        self.assertTrue(Attachment.objects.filter(pk=att.pk).exists())
+        self.assertEqual(PieceChantierRetiree.objects.get(attachment=att).retiree_par, self.user)
+        self.assertEqual(self.api.get(f'{base}/releves/').data, [])
+        r = self.api.post(f'{base}/supprimer-releve/', {'releve': att.id}, format='json')
+        self.assertEqual(r.status_code, 409)
+
     def test_invalid_phase_rejected(self):
         """FG75 — phase invalide renvoie 400."""
         r = self.api.post(
@@ -786,3 +807,24 @@ class TestFG80Calibration(TestCase):
             {'date_calibration': '2026-06-21'},
             format='json')
         self.assertIn(r.status_code, [403, 404])
+
+
+class SupprimerReleveNeDetruitRienTests(SimpleTestCase):
+    """Sans base : le relevé « supprimé » est retiré à la corbeille."""
+
+    def test_retrait_sans_destruction(self):
+        from apps.installations.views.installation import InstallationViewSet
+        vue_module = 'apps.installations.views.installation'
+        piece = mock.MagicMock()
+        with mock.patch('django.contrib.contenttypes.models.ContentType.objects.get_for_model'), \
+                mock.patch(f'{vue_module}.sans_pieces_retirees') as en_place, \
+                mock.patch(f'{vue_module}.activity.log_note'), \
+                mock.patch(f'{vue_module}.retirer', create=True) as retirer, \
+                mock.patch('apps.records.storage.delete_attachment') as efface:
+            en_place.return_value.filter.return_value.first.return_value = piece
+            reponse = InstallationViewSet.supprimer_releve(
+                mock.MagicMock(), mock.MagicMock(data={'releve': 1}, user='u'), pk=1)
+        self.assertEqual(reponse.status_code, 204)
+        efface.assert_not_called()
+        piece.delete.assert_not_called()
+        retirer.assert_called_once_with(piece, 'u')
