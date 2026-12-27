@@ -133,3 +133,23 @@ Maquette v1.2 : `maquettes/CORRECTIONS-v1.2.md`.
   promesse partagée annulée) ; course sur `interventions/<id>/safety/` (500 IntegrityError à deux lectures simultanées).
 - **Limites à dire** : schéma de la pile tiré des modèles (les deux migrations neuves ne sont jouées que par la CI) ;
   Chromium seulement, aucun vrai téléphone ; les tests serveur complets ne tournent que dans la file de fusion.
+
+## Point du 27/12/2026, 02:45 UTC (après les tours 4, 5 et 6 de relecteurs neufs)
+
+Branche `claude/gallant-mendel-qn8nn0`, tête poussée `b268659036`, PR #1752 (brouillon). Rien de fusionné, rien de déployé.
+
+**Technicien** : tour 6 = « donnable demain à un technicien seul : OUI », aucun constat S1 ni S2. Les dix gestes, la clôture, la validation du référent et l'écran de fin sont atteints au téléphone (390×844) en suivant le produit. Corrigé depuis le tour 4 : signature du client atteignable, un relevé sans numéro de série ne coche plus le geste, « Signer la sécurité » après un refus, pourcentage de préparation hors ligne, heure après minuit, signaux « À valider » pour le référent (mention, ligne en tête, compte, pastille, une cloche).
+
+**Commerciale** : tour 6 = les neuf gestes se cochent seuls sans contournement, « Prête » et écran de fin atteints ; un S1 trouvé puis corrigé : un repère pouvait désigner un VRAI client pour s'exercer (onglet « 7 prochains jours », puis cinq autres écrans). Règle depuis : tant que la personne n'est pas « prête », seul un écran d'exemple porte un repère (`useRepere.js`, et `sExerce` dans `RelancesSuiviPage.jsx`). Tour 7 de confirmation en cours sur `b268659036`.
+
+**Modes à blanc sur la fiche d'exemple** (rien ne part, rien n'entre dans un chiffre) : envoi du devis, planification de la visite, visite sur place. Les gestes sans répétition possible disent « Ce geste se fera sur votre premier vrai client. »
+
+**Plans** : PEM21, 23, 24, 27, 28, 29, 31-34, 36-38, 40, 42, 44-46, 49, 50 cochées (vérifiées contre le code). Restent : PEM48 (parcours rejoués trois fois + accessibilité, à cocher après le rejeu final), les acceptations PEM30, 35, 39, 41, 43, 47, 53 (enregistrement `docs/audits/acceptation/PEM/`), PEM52 (gated, non construite).
+
+**Choisi sans demander, à relire par Reda** : deux migrations additives ; interrupteur dans Paramètres → Applications ; Directeur = droit `users_gerer` ; « À aider » = bloqué depuis 3 jours ; téléphone facultatif à la création du compte (avec avertissement) ; modes à blanc ; gestes non proposables ni comptés ni proposés ; `envoyer_exemple` exige `ventes_creer` ; libellé « Validé directement » ; le bouton du référent dit « Je l'ai vu faire » puis une confirmation (pas le libellé exact de la maquette) ; hors ligne, la phrase dit « Presque tout marche sans réseau ».
+
+**Décisions ouvertes (non bloquantes)** : un référent Responsable qui gère les comptes garde « Valider moi-même » ; rappels et « sait déjà » ouverts à tout `users_gerer` ; un responsable peut accorder ou valider pour un autre métier ; PEM52 ; collision de nom avec l'ancien onglet « Prise en main » de Paramètres ; le Commercial terrain n'a pas de visite d'exemple à lui.
+
+**Restes connus après fusion** : rien n'est désigné à l'intérieur de la visite d'exemple (A5-07) ; gênes S3/S4 des tours 5 et 6 (`scratchpad` : `revue5/`, `revue6/`) ; ce qui n'a jamais été vu : un vrai téléphone, WebKit, les deux migrations jouées sur une base réelle (la file de fusion les joue), les tâches planifiées.
+
+**Hors périmètre, à déposer à part** : liste des leads vide en mode développement (StrictMode + dédoublonnage) ; course sur `interventions/<id>/safety/` (500 IntegrityError) ; rejeu hors ligne du lendemain dans `field_sync.py`.
