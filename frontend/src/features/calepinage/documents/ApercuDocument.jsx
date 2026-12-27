@@ -36,19 +36,19 @@ function PremierePage({ html, titre }) {
 
 export default function ApercuDocument({ carte, enCours, apercuEnVol = false, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null }) {
   const [lu, setLu] = useState({ cle: null, html: null })
-  const [page, setPage] = useState({ cle: null, image: null })
+  const [page, setPage] = useState({ cle: null, image: null, pages: 1 })
   const [couchee, setCouchee] = useState(null) // B74 — la page dont l'image est plus large que haute
   const pdfReel = carte.apercu === 'pdf' && carte.disponible && typeof chargerPdf === 'function'
   useEffect(() => {
     if (!pdfReel) return undefined
     let vivant = true
-    const dire = (image) => { if (vivant) setPage({ cle: carte.cle, image }) }
+    const dire = (lue) => { if (vivant) setPage({ cle: carte.cle, image: lue?.image ?? lue, pages: lue?.pages ?? 1 }) }
     avecDelai((async () => {
       const blob = await chargerPdf(carte)
       if (!blob) return null
       const { default: premierePagePdf } = await import('./premierePagePdf')
       return premierePagePdf(blob, LARGEUR_FEUILLE)
-    })(), DELAI_PDF_MS).then((image) => dire(typeof image === 'string' && image ? image : null)).catch(() => dire(null))
+    })(), DELAI_PDF_MS).then((image) => dire(typeof (image?.image ?? image) === 'string' && image ? image : null)).catch(() => dire(null))
     return () => { vivant = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relire seulement quand la pièce choisie change
   }, [pdfReel, carte.cle])
@@ -70,7 +70,7 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
         <div className="cdoc-apercu-feuille" data-disponible={carte.disponible ? 'oui' : 'non'}>
           {html ? <PremierePage html={html} titre={carte.titre} /> : image ? (
             <span className="cdoc-feuille-reelle cdoc-feuille-image" data-testid="cal-docs-colonne-feuille-pdf">
-              <img src={image} alt={`Première page : ${carte.titre}`}
+              <img src={image} alt={`${page.pages > 1 ? 'Deux premières pages' : 'Première page'} : ${carte.titre}`}
                 onLoad={({ target }) => setCouchee(target.naturalWidth > target.naturalHeight ? image : null)} />
             </span>
           ) : <Vignette nom={carte.vignette} grande />}
@@ -79,7 +79,7 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
           <div className="cdoc-apercu-titres">
             <span className="cdoc-apercu-titre">{carte.titre}</span>
             <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-legende">
-              {html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
+              {image && page.pages > 1 ? 'Aperçu des deux premières pages' : html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
             </span>
             {carte.sansApercu
               ? <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-sans-apercu">{carte.sansApercu}</span> : null}

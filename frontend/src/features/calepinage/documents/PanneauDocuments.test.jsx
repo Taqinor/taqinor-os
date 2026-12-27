@@ -53,6 +53,7 @@ vi.mock('../commun/useExplications', async (original) => {
   const vrai = await original()
   return { ...vrai, default: () => { const lu = vrai.default(); return registre.force ?? lu } }
 })
+import premierePagePdf from './premierePagePdf'
 vi.mock('./premierePagePdf', () => ({ default: vi.fn(() => Promise.resolve('data:image/png;base64,AAAA')) }))
 
 import calepinageApi from '../../../api/calepinageApi'
@@ -1052,8 +1053,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(within(cartes[0]).queryByRole('button', { name: 'Aperçu' })).toBeNull()
     const apercu = within(droite).getByTestId('cal-docs-colonne-apercu')
     expect(within(apercu).getByRole('button', { name: 'Aperçu' })).toBeTruthy()
-    expect(droite).toHaveTextContent('Ces documents ne sont pas le devis : le devis du client, avec ses prix, est un document à part.')
-    expect(droite.textContent).not.toContain('prépare ce devis')
+    expect(droite).toHaveTextContent('Le devis remis au client ne se fait pas ici : il est créé à partir du devis, avec ses prix. « Générer le devis » prépare ce devis avec ce calepinage.')
     expect(droite.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
     // lot 69 (ACAL1307) — la pièce DXF choisie dit pourquoi elle n’a pas d’aperçu et quoi ouvrir à la place
     await userEvent.setup().click(within(droite).getByRole('button', { name: 'Plan au format DXF' }))
@@ -1236,10 +1236,10 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(img).toHaveAttribute('src', 'data:image/png;base64,AAAA')
     Object.defineProperties(img, { naturalWidth: { value: 1190 }, naturalHeight: { value: 842 } }); fireEvent.load(img) // B74 : page couchée
     expect([colonne.querySelector('.cdoc-apercu').dataset.sens, within(colonne).getByTestId('cal-docs-colonne-legende').textContent]).toEqual(['couche', 'Aperçu de la première page'])
-    cleanup(); calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500'))
+    cleanup(); premierePagePdf.mockResolvedValueOnce({ image: 'data:image/png;base64,BBBB', pages: 2 }); monter(); expect(await screen.findByText('Aperçu des deux premières pages')).toBeTruthy(); expect(screen.getByRole('img', { name: /^Deux premières pages/ })).toHaveAttribute('src', 'data:image/png;base64,BBBB'); cleanup(); calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500')); calepinageApi.calepinages.telechargerSortie.mockClear()
     monter()
     const colonne2 = await screen.findByTestId('cal-docs-colonne-apercu')
-    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(1))
     expect(within(colonne2).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
     expect(within(colonne2).queryByTestId('cal-docs-colonne-feuille-pdf')).toBeNull()
   })

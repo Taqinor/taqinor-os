@@ -322,6 +322,12 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   background: var(--cal-ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6L9 17l-5-5'/%3E%3C/svg%3E") center / 10px 10px no-repeat;
   box-shadow: 0 0 0 2px var(--cal-surface);
 }
+/* Lot 91 (P2) — Documents.dc.html : l'étape qui a des points à régler porte la pastille or « ! », en plus de « N à régler ». */
+.cal-coque .cal-rail-etape:not([aria-current='step']):has(.cal-rail-a-regler:not([data-lecture]))::after {
+  content: '!'; position: absolute; top: 9px; right: 9px; width: 16px; height: 16px; border-radius: 8px;
+  background: var(--cal-action); color: var(--cal-action-texte, var(--cal-marine)); box-shadow: 0 0 0 2px var(--cal-surface);
+  font: 700 12px/16px var(--cal-police-titre); text-align: center;
+}
 .cal-coque .cal-rail-avance[aria-expanded='true'] { color: var(--cal-texte-1); background: var(--cal-piste); }
 /* « N à régler » : 12 px 600 or, SUR UNE LIGNE dans la tuile de 60 px (maquette v2 Documents.dc.html : « 1 à régler » sans
    pastille). Lot 40 : la pastille de 7 px (+ 4 px) portait la ligne à ~69 px et la cassait en deux, tuile de 98 px. */

@@ -59,7 +59,7 @@ import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeA
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
 import { teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
-import { CAP_TROIS_QUARTS_DEG } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
+import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; // ACAL1839 ; suites v2 — l'étape
 import { type Ctx } from './context';
 import { poserEtiquettesNumeros } from './numerotation'; // CALX111
@@ -1438,10 +1438,10 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   // ACAL1839 (suite) — les trois matériaux du décor des ouvertures : créés une fois, libérés à onRemove (cache partagé).
   let matsOuvertures: THREE.MeshStandardMaterial[] | null = null;
   /** Fenêtres et porte sur les murs réels de `ring`, EN PRÉSENTATION seulement (`teintes` : le jeu client) ; l'atelier : rien. La
-   *  vue de départ est le trois-quarts : la porte va sur un mur qu'elle montre. */
-  function poserOuvertures(ring: readonly (readonly [number, number])[], wallH: number, teintes: unknown) {
+   *  vue de départ est celle du client (face aux panneaux, `azimutPanDeg`) : la porte va sur un mur qu'elle montre. */
+  function poserOuvertures(ring: readonly (readonly [number, number])[], wallH: number, teintes: unknown, azimutPanDeg = 180) {
     if (!teintes) return;
-    const geo = geometrieOuvertures(ring, ouverturesDesMurs(ring, wallH, (CAP_TROIS_QUARTS_DEG + 180) % 360));
+    const geo = geometrieOuvertures(ring, ouverturesDesMurs(ring, wallH, (cibleVue('client', azimutPanDeg).bearing + 180) % 360));
     if (!geo) return;
     if (!matsOuvertures) { matsOuvertures = materiauxOuvertures(); for (const m of matsOuvertures) sharedResources.add(m); }
     const ouvertures = new THREE.Mesh(geo, matsOuvertures);
@@ -1859,7 +1859,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     building.receiveShadow = true;
     poserOmbreDesMurs(building, shape, wallH + (flush ? 0 : ridgeLiftM)); // ACAL2042
     sceneRoot!.add(building);
-    if (!dim) poserOuvertures(ring, wallH, teintes); // ACAL1839 (suite)
+    if (!dim) poserOuvertures(ring, wallH, teintes, pack.azimuthDeg); // ACAL1839 (suite)
 
     // CAL61 — pan PLAT : `ridgeLiftM` est inclus ICI (dans baseZ), donc chaque usage plus
     // bas (dalle, panneaux, rails, platines…) en hérite automatiquement. Pan EN PENTE :
@@ -2257,7 +2257,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     building.receiveShadow = true;
     poserOmbreDesMurs(building, shape, wallH); // ACAL2042
     sceneRoot!.add(building);
-    poserOuvertures(ring, wallH, teintes); // ACAL1839 (suite)
+    poserOuvertures(ring, wallH, teintes, pente?.azimuthDeg); // ACAL1839 (suite)
     // Dalle nue subduée posée sur le toit (lecture « toit plat sans panneaux »).
     const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0x8b9099, roughness: 0.95, metalness: 0, transparent: !teintes, opacity: teintes ? 1 : 0.7 });
     if (!teintes) teintesDalle.poser(deckMat, 0x8b9099, racineSombre(racineTheme())); // ACAL1828
