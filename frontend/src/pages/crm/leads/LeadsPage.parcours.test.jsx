@@ -1597,3 +1597,45 @@ describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie exp
     expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
   })
 })
+
+describe('LeadsPage — le Retour du téléphone garde « Abandonner les modifications ? »', () => {
+  beforeEach(() => {
+    mockMatchMedia(true)
+    installerShimsJsdom({ pointerCapture: true })
+    crmApi.getLead.mockResolvedValue({ data: { ...LEADS[1], note: '' } })
+    crmApi.updateLead.mockImplementation(() => Promise.reject(
+      Object.assign(new Error('400'), { response: { status: 400, data: { nom: ['Saisie refusée.'] } } }),
+    ))
+  })
+
+  it('un champ en erreur : Retour pose la question ; « Rester » laisse la fiche et l\'historique intacts', async () => {
+    const router = monterAvecHistorique()
+    await userEvent.click(await attendreLead('Bravo'))
+    const fiche = await screen.findByRole('dialog')
+    const champ = await waitFor(() => {
+      const trouve = fiche.ownerDocument.getElementById('lf-tags')
+      expect(trouve).not.toBeNull()
+      return trouve
+    })
+    await userEvent.type(champ, 'toiture')
+
+    await retour(router)
+
+    const question = await screen.findByRole('alertdialog')
+    expect(within(question).getByText('Abandonner les modifications ?')).toBeInTheDocument()
+    await waitFor(() => expect(etapeOuverte(router)).toBe(true))
+    await userEvent.click(within(question).getByRole('button', { name: 'Rester' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(screen.getByDisplayValue('toiture')).toBeInTheDocument()
+    expect(chemin(router)).toBe('/crm/leads')
+    expect(etapeOuverte(router)).toBe(true)
+
+    // Redemandé, puis abandonné : la fiche se ferme, sans étape en trop.
+    await retour(router)
+    await userEvent.click(await screen.findByRole('button', { name: 'Abandonner' }))
+    await sansDialogue()
+    await waitFor(() => expect(etapeOuverte(router)).toBe(false))
+    await retour(router)
+    expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
+  })
+})
