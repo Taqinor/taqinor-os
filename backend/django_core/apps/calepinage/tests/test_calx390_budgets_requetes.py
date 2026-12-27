@@ -42,6 +42,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
+from django.db.models import BigIntegerField, F, Func, Sum
 from django.test.utils import CaptureQueriesContext
 
 from apps.calepinage.models import Calepinage, CalepinageVersion
@@ -352,10 +353,10 @@ class BudgetsRequetesCalepinageEnBaseTest(
         apercu.assert_not_called()
         servies = {ligne['production_kwh_an'] for ligne in reponse.data['results']}
         self.assertEqual(servies, {12000 + rang for rang in range(50)})
-        table, lus = Calepinage._meta.db_table, 0
+        lus = 0
+        ranges = Calepinage.objects.aggregate(
+            octets=Sum(Func(F('resultat'), function='pg_column_size', output_field=BigIntegerField())))['octets'] / 8192
         with connection.cursor() as curseur:
-            curseur.execute('SELECT sum(pg_column_size(resultat)) FROM ' + connection.ops.quote_name(table))
-            ranges = curseur.fetchone()[0] / 8192
             for requete in capture.captured_queries:
                 if requete['sql'].startswith('SELECT') and 'resultat' in requete['sql']:
                     curseur.execute('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' + requete['sql'])
