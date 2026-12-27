@@ -1772,3 +1772,29 @@ describe('ControleSuiviPanel — ce qui se voit quand un chargement échoue', ()
     expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
   })
 })
+
+// ── L'heure d'une étape autour de minuit (Casablanca) ───────────────────────
+describe('ControleSuiviPanel — l’heure affichée autour de minuit', () => {
+  async function ligneDuJour(dueAt) {
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: { ...SUIVI, count: 1, results: [{ ...SUIVI.results[1], due_at: dueAt }] },
+    })
+    monter()
+    await attendreVerdict()
+    fireEvent.click(screen.getByTestId('controle-jour-2026-09-29'))
+    return within(await screen.findByTestId('controle-jour-liste')).findByTestId('controle-jour-ligne')
+  }
+
+  it.each([
+    ['hiver, 23 h 30', '2026-01-14T22:30:00Z', 'prévue à 23:30'],
+    ['hiver, 0 h 30', '2026-01-14T23:30:00Z', 'prévue à 00:30'],
+    ['été, 23 h 30', '2026-07-14T22:30:00Z', 'prévue à 23:30'],
+    ['été, 0 h 30', '2026-07-14T23:30:00Z', 'prévue à 00:30'],
+  ])('%s', async (_, instant, texte) => {
+    expect(await ligneDuJour(instant)).toHaveTextContent(texte)
+  })
+
+  it('sans heure, rien n’est « prévu à »', async () => {
+    expect(await ligneDuJour(null)).not.toHaveTextContent('prévue à')
+  })
+})
