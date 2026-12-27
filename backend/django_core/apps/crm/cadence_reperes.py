@@ -215,7 +215,7 @@ _OUTCOMES_SANS_CLOTURE = frozenset({'joint', 'interesse', 'rappel', 'refuse',
 #: Le tag NOMME la raison : « injoignable » et « devis sans suite » ne se
 #: traitent pas de la même façon au réveil.
 #: « 6 appels » et non « 7 tentatives » : le Protocole v3 compte SIX appels
-#: (plus cinq WhatsApp) — l'étiquette affichée à Meryem doit dire ce que la
+#: (plus cinq WhatsApp) — l'étiquette affichée à la commerciale doit dire ce que la
 #: cadence a réellement fait. Migration 0093 pour l'existant.
 _CLOTURE_TAG_INJOIGNABLE = 'Injoignable 6 appels'
 #: SUIVI E26 (décision fondateur du 30/09/2026) — la cadence COURTE « deuxième
@@ -552,7 +552,7 @@ VISITE_ORDRE_FILET = 92
 VISITE_CADENCE = 'apres_devis'
 
 #: Délai (jours) du filet : DEMAIN, recalé sur le prochain créneau d'appel de
-#: la société (fenêtres MRY4). Si Meryem donne une date de rappel en marquant
+#: la société (fenêtres MRY4). Si la commerciale donne une date de rappel en marquant
 #: la touche, `reporter_prochaine_touche` déplace ce filet sur SA date — le
 #: J+1 n'est que le défaut quand aucune date n'est saisie.
 FILET_JOINT_DELAI_JOURS = 1

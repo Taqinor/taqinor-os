@@ -71,7 +71,7 @@ logger = logging.getLogger(__name__)
 PLACEMENT_FENETRE_JOURS = 14
 
 #: Réveils démarrés par JOUR OUVRÉ. Lancer 200 réveils le même matin
-#: saturerait la journée de Meryem et ferait partir 200 messages en rafale
+#: saturerait la journée de la commerciale et ferait partir 200 messages en rafale
 #: depuis le même numéro — le meilleur moyen de se faire signaler comme spam.
 PLACEMENT_REVEILS_PAR_JOUR = 8
 

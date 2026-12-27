@@ -1,5 +1,5 @@
 """Déléguer ses dossiers (fondateur, 17/11/2026) — « mes leads deviennent ceux
-de Meryem », en un geste.
+de la commerciale », en un geste.
 
 Une touche de relance n'a PAS de responsable propre : l'écran la montre au
 responsable de son lead. Changer le responsable des leads déplace donc leurs

@@ -67,7 +67,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # l'activité « WhatsApp ouvert » (posée par le clic humain,
     # ``services.journaliser_whatsapp_ouvert`` — jamais un envoi), ou ``null``.
     # Le panneau « Fait » d'une touche MESSAGE le rappelle et, à défaut,
-    # demande une confirmation explicite : Meryem peut avoir écrit depuis son
+    # demande une confirmation explicite : la commerciale peut avoir écrit depuis son
     # téléphone, donc jamais un blocage — seulement une question.
     message_ouvert_le = serializers.SerializerMethodField()
     # CAD32 — sur un lead « WhatsApp uniquement », les barreaux d'appel du
@@ -285,7 +285,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
 
     def get_devis_reference(self, obj) -> str:
         # `select_related('devis')` côté sélecteur : jamais une requête par
-        # ligne dans la file de Meryem.
+        # ligne dans la file de la commerciale.
         return getattr(obj.devis, 'reference', '') or ''
 
     def get_overdue(self, obj) -> bool:

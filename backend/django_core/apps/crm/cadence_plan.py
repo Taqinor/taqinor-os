@@ -213,7 +213,7 @@ def _materialiser_touche_suivante(etape_close, user=None):
     C'est le cœur de la cadence RÉACTIVE (décision fondateur 2026-09-10) : on
     ne programme que le prochain geste, et c'est l'issue saisie (« pas de
     réponse ») qui programme celui d'après. Les trois appels J0 créés d'avance
-    encombraient la file de Meryem de rappels que le premier appel rendait
+    encombraient la file de la commerciale de rappels que le premier appel rendait
     caducs.
 
     ÉCHÉANCE, deux régimes — c'est là que tout se joue :
@@ -433,7 +433,7 @@ def cloturer_cadence(lead, user, cadence):
     """MRY11 — Fin de cadence : dormance COLD, étiquette, réveils J30/J60.
 
     Un lead dont les touches sont toutes traitées sans réponse ne doit pas
-    rester au milieu du pipeline à encombrer la vue de Meryem : il part au
+    rester au milieu du pipeline à encombrer la vue de la commerciale : il part au
     PARKING (COLD) avec une étiquette qui dit POURQUOI, et deux réveils
     J30/J60 qui le rendront un jour. C'est ce qui distingue « mis de côté »
     de « oublié ». CADV25 — la prise de contact d'un lead jamais joint ni chiffré
@@ -638,7 +638,7 @@ def demarrer_cadence_contact(lead, *, user=None, origine=''):
     Déclenchement EXPLICITE, appelé par chaque créateur de lead — JAMAIS un
     ``post_save(Lead)`` global : un signal se déclencherait aussi sur
     l'``dataimport``, sur l'import Odoo (930 leads miroir) et sur les tests,
-    et inonderait la file de Meryem de milliers de touches qui ne
+    et inonderait la file de la commerciale de milliers de touches qui ne
     correspondent à aucune demande réelle.
 
     Six gardes, dans cet ordre (``_garde_cadence_contact``, fonction PURE — la
@@ -675,13 +675,13 @@ def demarrer_cadence_contact(lead, *, user=None, origine=''):
             if code in _GARDES_CADENCE_TRACEES:
                 # MRY6/MRY10 — les deux refus « rattrapables à la main » sont
                 # ÉCRITS : sans numéro exploitable ou sur un doublon vivant,
-                # Meryem doit savoir que le lead n'est PAS suivi.
+                # La commerciale doit savoir que le lead n'est PAS suivi.
                 return _refus_cadence(lead, user, motif)
             return []          # gardes muettes (import, déjà contacté…)
         return initialiser_plan_relance(
             lead, user, cadence='contact', depart=timezone.now())
     except CadenceActiveConflit as exc:
-        # CADX — le refus est ÉCRIT (chatter) : Meryem voit pourquoi le lead
+        # CADX — le refus est ÉCRIT (chatter) : la commerciale voit pourquoi le lead
         # n'a pas reçu de nouvelle prise de contact.
         return _refus_cadence(lead, user, str(exc))
     except Exception:  # noqa: BLE001 — jamais vers l'appelant (D-ENF22-BLE001)
@@ -906,7 +906,7 @@ def arreter_cadence(lead, *, user, motif, cadences=None, exclure=None, garder=No
     CKP1 (fondateur 2026-09-10) — ``traite_par`` est mis à NULL, délibérément :
     ARRÊTER une cadence est un geste du MOTEUR, pas de l'humain qui a
     déclenché l'événement. Estampiller son nom sur les neuf touches restantes
-    les affichait « Sautée par Meryem » et les comptait comme neuf
+    les affichait « Sautée par la commerciale » et les comptait comme neuf
     manquements dans les KPI d'adhérence — l'inverse exact de la vérité (le
     client avait répondu). Le motif, lui, reste écrit dans ``note``.
     UNE note chatter. ``Lead.relance_date`` est recalculée sur la prochaine
@@ -1047,8 +1047,8 @@ def _saisie_relance_echue(lead):
 # Le câblage vit dans `apps/crm/cadence_reveil_saison.py` (module autonome —
 # ce fichier est partagé par des dizaines de tâches). Ces deux passe-plats
 # sont le point d'entrée attendu par les appelants de `services` ; ils ne
-# dupliquent aucune logique. Crochet planifié : AUCUN aujourd'hui — la pose
-# se déclenche par un appel explicite, jamais à l'insu de la commerciale.
+# dupliquent aucune logique. Crochet planifié : la tâche quotidienne
+# ``crm.poser_reveils_saisonniers`` (``tasks.py``) ; aucun message envoyé.
 
 
 def _poser_reveil_saisonnier(lead, user=None, *, maintenant=None):

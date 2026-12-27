@@ -1,8 +1,8 @@
 """Réponses de touche : replis, passation, opposition, veille, perdu (SPL4, extrait de crm/services.py : déplacement
 pur).
 
-Module RACINE de la scission : il importe ``.services`` au niveau module ;
-aucun module de type (a) ne l'importe et ``services`` ne le réexporte pas.
+Module RACINE de la scission : aucun module de type (a) ne l'importe au niveau
+module et ``services`` ne le réexporte pas.
 """
 import datetime
 import logging
@@ -1481,7 +1481,7 @@ def repondre_rappel_convenu(etape, user, quand, *, note='', body='',
 # le texte, et un message entrant est une note SYSTÈME (``user=None``) que les
 # récepteurs d'arrêt ignorent — volontairement : un « merci » ne doit jamais
 # tuer une cadence (décision confirmée au round 2, CAD61). Le geste reste donc
-# HUMAIN : Meryem dit « pièce reçue » sur la touche ouverte.
+# HUMAIN : la commerciale dit « pièce reçue » sur la touche ouverte.
 
 #: Les pièces qu'un client envoie spontanément, et leur libellé.
 TYPES_PIECE_RECUE = {

@@ -216,7 +216,7 @@ def notifier_signal_client(lead, signal, *, detail='') -> None:
 # ── CAD-K ── CAD130 — un signal du client fait BOUGER la cadence ────────────
 #
 # Audit L3 du 21/09/2026. Le client rouvre sa proposition trois fois dans la
-# soirée : une note, une notification — et la file de Meryem ne bouge pas d'un
+# soirée : une note, une notification — et la file de la commerciale ne bouge pas d'un
 # millimètre. L'avance d'étape sur ouverture a été débranchée à juste titre
 # (règle fondateur du 07/09 : le FUNNEL ne bouge que sur une réponse
 # confirmée), mais rien n'avait pris sa place côté RAPPEL.

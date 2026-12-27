@@ -205,8 +205,8 @@ def _omettre_phrases_incompletes(texte, manquants):
 
 
 def _nom_affiche_conseiller(lead, user):
-    """Règle fondateur du 08/09/2026 : aucun prénom de personne (Meryem,
-    Reda) n'est codé en dur dans un message client — l'expéditeur affiché
+    """Règle fondateur du 08/09/2026 : aucun prénom de personne (ni celui de la
+    commerciale, ni celui du fondateur) n'est codé en dur dans un message client — l'expéditeur affiché
     est TOUJOURS le RESPONSABLE du lead (``lead.owner``), jamais forcément
     l'utilisateur qui clique sur « Envoyer ». Repli sur le responsable par
     défaut des leads de la société (``CompanyProfile.responsable_defaut_leads``

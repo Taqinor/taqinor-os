@@ -204,7 +204,7 @@ def kpi_cadences(company, *, jours=30):
 
 # ── CKP3 — ADHÉRENCE AU PROTOCOLE (cockpit CRM « suivre les étapes ») ────────
 #
-# Fondateur 2026-09-10 : « moi et Meryem on ne voit pas assez ce qu'elle fait
+# Fondateur 2026-09-10 : « moi et la commerciale on ne voit pas assez ce qu'elle fait
 # et si elle le fait bien — je parle du suivi des étapes ». TRANSPARENCE
 # TOTALE (décision actée) : les deux agrégats ci-dessous sont lisibles par
 # TOUS les rôles, seule la mise en page diffère à l'écran.
@@ -637,7 +637,7 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
 
     MRY30 — deux scopes S'AJOUTENT, sans rien changer aux trois précédents :
     ``tomorrow`` (échéance DEMAIN, ce que la file du jour ne montre jamais —
-    Meryem prépare sa journée la veille) et ``week``.
+    la commerciale prépare sa journée la veille) et ``week``.
 
     COCKPIT-CONTRÔLE (fondateur, 30/09/2026) — la file du cockpit SUIT LA
     CADENCE : une TÂCHE (préparer le devis, planifier la visite, décider la
@@ -746,7 +746,7 @@ def file_du_cockpit(company, user, *, owner=None, today=None):
 
 #: MRY30 — le statut VIRTUEL du suivi : « en retard » n'existe pas en base
 #: (c'est un ``a_faire`` dont l'échéance est passée), mais c'est l'onglet que
-#: Meryem ouvre en premier. Le nommer ici évite qu'il soit recalculé — donc
+#: la commerciale ouvre en premier. Le nommer ici évite qu'il soit recalculé — donc
 #: défini autrement — dans la vue puis dans l'écran.
 STATUT_EN_RETARD = 'en_retard'
 
@@ -1221,7 +1221,7 @@ def devis_a_cadence_active(devis_id):
     """MRY7 — ce devis porte-t-il une cadence MRY encore À FAIRE ?
 
     Consommé par ``ventes.domain.recouvrement`` pour SUPPRIMER la relance
-    vendeur QJ4 sur un devis déjà suivi par le moteur de Meryem : sans cette
+    vendeur QJ4 sur un devis déjà suivi par le moteur de la commerciale : sans cette
     porte, le client recevrait deux relances pour le même devis, le même jour,
     de deux systèmes différents. Lecture seule ; ``ventes`` l'appelle par ce
     sélecteur, jamais en important ``crm.models``."""
