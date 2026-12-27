@@ -136,7 +136,7 @@
       "libelle": "Archivage ou fusion de doublons",
       "declencheur": {
         "type": "http",
-        "source": "apps/crm/views.py::LeadViewSet.archiver"
+        "source": "apps/crm/archivage_views.py::LeadArchivageMixin.archiver"
       },
       "fonction_entree": "apps/crm/leads_fusion.py::merge_leads",
       "checkpoint": {
@@ -146,7 +146,7 @@
       "regles_aval": [
         {
           "regle": "Le lead archivé se restaure à l’identique.",
-          "source": "apps/crm/views.py::LeadViewSet.restaurer"
+          "source": "apps/crm/archivage_views.py::LeadArchivageMixin.restaurer"
         }
       ]
     },
