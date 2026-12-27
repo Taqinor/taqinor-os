@@ -3,14 +3,31 @@
 Ces choix ne sont dictés par aucune exigence de la synthèse version 4. Chacun tient en une ligne, avec sa raison.
 Les six questions au fondateur et les choix de la section 6 bis se lisent dans la maquette, sous « Choix pris pour vous ».
 
+## Le nouveau dessin (27/12/2026)
+
+- **Écart au cahier : le contrôle et l'équipe sont à droite, plus au-dessus de la file, dès 1 280 pixels de large.** La file commence plus haut et l'action suivante se voit d'un coup. En dessous de 1 280, au téléphone, ou quand la fiche est ouverte à côté, ils redeviennent une ligne chacun au-dessus de la file.
+- **Écart au cahier : les couleurs sont celles du style maison (Calepinage, Chantiers), plus celles de `tokens.css` ni la ligne des Tâches.** Le fondateur a déjà approuvé ce style. Les valeurs viennent du fichier commun aux deux maquettes du CRM, version 3, recopié tel quel en tête de la page.
+- **Un panneau bleu nuit « Prochaine action » montre la ligne marquée, avec le seul bouton doré de l'écran.** L'œil a un seul point fort.
+- **Sans ce panneau, la ligne marquée devient elle-même la carte bleu nuit, à sa place dans la file.** Elle est en tête à l'ouverture ; la déplacer ferait perdre l'endroit où l'on est.
+- **Le doré quitte « Appeler » quand un panneau ouvert a son propre bouton (« Demain », « Garder la note »).** Il n'y a jamais deux boutons dorés. Pendant un appel, il n'y en a aucun : on choisit une issue, aucune n'est conseillée.
+- **« Choisi » se montre d'une seule façon : bleu nuit.** Filtre, heure, réponse, onglet.
+- **« Envoyé sans réponse » s'écrit « Sans réponse » sur la ligne, et « Pas encore ouvert » s'écrit « Pas ouvert ».** Le nom entier reste dans l'infobulle et pour les lecteurs d'écran. Au téléphone, « Il a répondu » devient « Répondu ».
+- **Retard : une pastille « 7 j », plus foncée dès 5 jours ouvrés, et le titre « En retard · 4 ».** Même règle que l'autre maquette du CRM. La pastille ajoute un troisième fond sur ces lignes-là seulement.
+- **« WhatsApp » a un fond vert pâle.** On sépare d'un coup d'œil les appels et les messages ; le mot reste écrit.
+- **Les initiales du client ne paraissent que sur grand écran (file d'au moins 1 000 pixels).** À 1 440, elles feraient passer presque toutes les phrases sur deux lignes.
+- **Une phrase trop longue passe sur deux lignes, jamais coupée.** La ligne reste à 64 pixels au plus.
+- **En sombre, l'actif est un bleu plus clair et les surfaces montent par marches.** Le fichier commun ne donne pour le sombre que le panneau ; le reste est proposé ici.
+- **Grands chiffres de 38 et 58 pixels dans le contrôle.** C'est la taille des chiffres de Chantiers ; le fichier commun s'arrête à 24.
+
 ## Le décor
 
 - **Date fictive : lundi 28 décembre 2026, 10 h 42.** Un lundi montre le groupe du week-end, et le 1er janvier montre un jour férié refusé.
-- **Bouton « Mardi » en bas.** Il prouve que le groupe du week-end disparaît le lendemain.
-- **Le menu de l'ERP est réduit à une bande de 72 pixels.** C'est un schéma : seul le suivi est redessiné.
+- **Bouton « Mardi », sous « Essayer ».** Il prouve que le groupe du week-end disparaît le lendemain.
+- **Le menu de l'ERP est réduit à quatre tuiles.** C'est un schéma : seul le suivi est redessiné ; « Leads » ne mène nulle part.
 - **« Leads » reste écrit dans ce menu.** C'est le nom actuel de ce menu dans l'ERP, et cet écran appartient à une autre session.
-- **Bandeau de la maquette en bleu nuit, en haut et en bas.** On ne le confond pas avec l'ERP ; « Cacher le bas » rend la place.
-- **Polices de la maison copiées dans le fichier.** La page s'ouvre sans réseau et garde le bon aspect ; elle pèse environ 380 Ko.
+- **L'habillage de la maquette tient dans une barre claire de 40 pixels et un petit bouton « Essayer » en pointillé.** On voit l'écran d'abord, pas l'outil de démonstration.
+- **La maquette s'ouvre sur « File du jour ».** « Avant / après » reste une vue du menu.
+- **Polices de la maison copiées dans le fichier.** La page s'ouvre sans réseau et garde le bon aspect ; elle pèse environ 420 Ko.
 - **Au téléphone, un cadre de 390 × 844.** C'est la taille fixée par la synthèse pour les mesures.
 - **Une seule liste d'environ 120 fiches inventées, et tous les nombres comptés dessus.** Un même nombre ne peut plus différer d'un écran à l'autre ; seuls les 30 jours passés sont écrits.
 - **« Contrôle au calme » est un autre jour, sans aucun retard nulle part.** La phrase et les listes disent alors la même chose.
@@ -18,15 +35,15 @@ Les six questions au fondateur et les choix de la section 6 bis se lisent dans l
 
 ## La ligne
 
-- **Ligne de 57 pixels, boutons de 36 pixels sur ordinateur.** Il reste 7 pixels de marge sous la limite de 64.
+- **Ligne de 60 pixels, 64 quand la phrase passe sur deux lignes ; premier bouton de 40 pixels sur ordinateur.** La limite est 64.
 - **Chaque geste garde sa colonne, d'une ligne à l'autre.** La main retrouve « Reporter » sans lire.
-- **L'or ne va que sur le premier geste de la ligne marquée.** Un seul bouton doré à la fois dit où cliquer.
+- **L'or ne va que sur le premier geste de la ligne marquée**, dans le panneau de droite quand il est là. Un seul bouton doré à la fois dit où cliquer.
 - **Le rouge va à l'heure promise dépassée ou au nombre de jours de retard, jamais aux deux.** Un seul signal par ligne.
-- **La ligne marquée a un fond bleu clair et un trait à gauche.** Elle se voit aussi en noir et blanc.
+- **La ligne marquée a un fond papier et son premier bouton en blanc.** Le panneau à côté répète son nom en grand.
 - **Clic sur le nom : la fiche à côté. Clic sur la phrase : la ligne se déplie.** Au téléphone, tout le texte déplie la ligne, car le nom seul est une cible trop basse.
 - **« Pas encore ouvert » en pointillé, au lieu d'un bouton absent.** On comprend pourquoi le geste manque ; un clic ouvre la case « parti de mon téléphone ».
 - **Une tâche (créer un devis) a son propre premier geste.** « Appeler » n'y aurait pas de sens.
-- **Traits entre les lignes plus foncés que ceux de l'ERP.** Ceux d'aujourd'hui ne se voient presque pas en clair.
+- **Un trait fin entre les lignes, aucun autour des boutons.** Il est un peu plus marqué que le filet du fichier commun, trop pâle pour l'exigence EX-66.
 - **Au téléphone, les gestes sont sur chaque ligne, pas dans une barre en bas.** Une barre commune oblige à choisir la ligne d'abord : un toucher de plus.
 - **Sur un vieux retard, « Appeler » reste visible.** Correction de l'orchestrateur ; elle remplace EX-09 et EX-57 sur ce point.
 
@@ -51,7 +68,7 @@ Les six questions au fondateur et les choix de la section 6 bis se lisent dans l
 
 - **Un « À savoir » par question du script.** Il est écrit pour la maquette et reste à relire par une commerciale.
 - **Trois questions au plus sous la ligne, cinq dans le script.** Les questions changent selon maison, entreprise ou ferme.
-- **Numéro et issues à droite sur ordinateur, en haut et en bas au téléphone.** Ils restent visibles pendant qu'on défile.
+- **Numéro et issues dans le panneau de droite sur ordinateur, en haut et en bas au téléphone.** Ils restent visibles pendant qu'on défile.
 - **« Compte d'une recrue » est un bouton de la maquette.** Dans l'ERP, qui est une recrue reste à décider.
 - **Au téléphone, un faux écran d'appel avec « Je raccroche ».** Il permet d'essayer le retour sans passer d'appel.
 
