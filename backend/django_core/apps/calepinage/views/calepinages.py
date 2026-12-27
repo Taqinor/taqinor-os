@@ -435,9 +435,6 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
     # ── Liste : des filtres qui filtrent VRAIMENT ──────────────────────────
     def get_queryset(self):
         params = getattr(self.request, 'query_params', {}) or {}
-        base = super().get_queryset()
-        if getattr(self, 'action', None) == 'roof_image_fichier':  # lot 90, A66 : une vignette par carte de la liste
-            base = lecture_liste.annoter(base)
         # ACAL295 — LE prédicat d'accès (``selectors.calepinages_visibles``) :
         # société + filtres de liste + vue restreinte au responsable, le même
         # pour la liste, le détail et chaque action ``detail=True``.
@@ -445,7 +442,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         # action sur un calepinage de sa société le retrouve (lectures 200
         # avec mention « archivé », écritures 409 nommées — jamais 404).
         lignes = selectors.calepinages_visibles(
-            self.request.user, base=base,
+            self.request.user, base=super().get_queryset(),
             inclure_archives=getattr(self, 'action', None) != 'list',
             # ACAL1349 — un exemple se LIT par son identifiant (Résultats) ; seule la liste l'écarte.
             inclure_exemples=(getattr(self, 'action', None) != 'list'
@@ -1202,10 +1199,10 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         from ..services.photos import lire_octets_piece
         from .photos import fichier_introuvable, reponse_fichier
 
+        # Lot 90, A66 : la liste demande une vignette par carte — ni la simulation ni la pose ne sont chargées.
+        self.queryset = lecture_liste.annoter(self.queryset)
         calepinage = self.get_object()  # borné société par get_queryset
-        reponse = reponse_fichier(
-            lire_octets_piece(_texte(calepinage.roof_image)))
-        return reponse if reponse is not None else fichier_introuvable()
+        return reponse_fichier(lire_octets_piece(_texte(calepinage.roof_image))) or fichier_introuvable()
 
 
 def _corps_de_layout(donnees):
