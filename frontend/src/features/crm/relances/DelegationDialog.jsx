@@ -12,7 +12,7 @@ import { toastSuccess } from '../../../lib/toast'
 
 /* ============================================================================
    « Déléguer mes dossiers » (fondateur, 17/11/2026) — confier d'un geste les
-   dossiers encore à travailler d'un responsable à un collègue (Meryem). Les
+   dossiers encore à travailler d'un responsable à un collègue (la commerciale). Les
    touches de relance suivent le responsable de leur lead : elles passent donc
    avec lui. Contrat : `apps/crm/contract_samples/lead_deleguer.json`
    (`GET`/`POST /crm/leads/deleguer/`) — la phrase de l'aperçu lit les chiffres
