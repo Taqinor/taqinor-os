@@ -50,9 +50,13 @@ test('DevisGenerator importe fetchAllPages (VX54) — même bug, même correctif
   assert.match(DG, /import\s*\{\s*fetchAllPages\s*\}\s*from\s*'\.\.\/\.\.\/utils\/fetchAllPages'/)
 })
 
-test('DevisGenerator ne rappelle plus stockApi.getProduits() SANS paramètre (code réel, hors commentaires)', () => {
-  assert.doesNotMatch(DG_CODE, /stockApi\.getProduits\(\)/)
-  assert.match(DG_CODE, /fetchAllPages\(\(page, \{ page_size: pageSize \} = \{\}\)\s*=>\s*stockApi\.getProduits\(\{\s*page, page_size: pageSize\s*\}\)/)
+// B80 (lot 91) — la lecture vit dans `useCatalogueProduits` : même exigence là-bas, et le générateur ne lit plus rien lui-même.
+test('DevisGenerator lit le catalogue ENTIER par useCatalogueProduits (code réel, hors commentaires)', () => {
+  const HOOK_CODE = codeSansCommentaires(read('../../../hooks/useCatalogueProduits.js'))
+  assert.match(DG_CODE, /useCatalogueProduits\(\)/)
+  assert.doesNotMatch(DG_CODE, /stockApi\.getProduits/)
+  assert.doesNotMatch(HOOK_CODE, /stockApi\.getProduits\(\)/)
+  assert.match(HOOK_CODE, /fetchAllPages\(\(page, \{ page_size: pageSize \} = \{\}\)\s*=>\s*stockApi\.getProduits\(\{\s*page, page_size: pageSize\s*\}\)/)
 })
 
 // QJR652 — le téléchargement passe par le helper partagé (chemin iOS / PWA) :

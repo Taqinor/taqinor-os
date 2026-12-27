@@ -239,6 +239,7 @@ function DevisLineRowImpl({
         <ProduitPicker
           produits={produits}
           value={l.produit}
+          designation={l.designation}
           onChange={id => onProduitChange(l._key, id)}
           // STKCAT24 — le rôle STOCKÉ de la ligne (`role_devis`, posé à la
           // création par STKCAT23) l'emporte sur la re-devinette par mots-clés :

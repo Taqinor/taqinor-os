@@ -158,6 +158,29 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
   }
 })
 
+test('Lot 90 (B78): Résultats Guidé 1280 × 720 — les douze initiales des mois (maquette : J à D) sont visibles sans défiler', async ({ page }) => {
+  test.setTimeout(300_000)
+  await carteRefusee(page.context())
+  await resultatSimule(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Lot90 Resultats 720', { toit: true })
+  await ouvrirAtelier(page, id, { largeur: 1280, hauteur: 720 })
+  await page.getByTestId('cal-etape-resultats').click()
+  await expect(page.getByTestId('cal-resultats-mois')).toBeVisible({ timeout: 180_000 })
+  await expect(page.locator('.cal-coque-alertes')).toBeVisible()
+  for (const bandeaux of [1, 2]) {
+    if (bandeaux === 2) await page.evaluate(() => { const b = document.querySelector('.cal-coque-alertes'); b.after(b.cloneNode(true)) })
+    await apresMiseEnPage(page)
+    const m = await page.evaluate(() => {
+      const bas = Math.min(innerHeight, document.querySelector('.cal-coque-centre').getBoundingClientRect().bottom)
+      const noms = [...document.querySelectorAll('.cal-res-mois-noms > span')].map((x) => x.getBoundingClientRect())
+      return { visibles: noms.filter((r) => r.height > 0 && r.bottom <= bas).length, bas: noms.at(-1)?.bottom, limite: bas, trace: document.querySelector('.cal-res-graphe .cal-res-mois').getBoundingClientRect().height }
+    })
+    expect(m.visibles, `${bandeaux} bandeau(x) : bas des initiales ${m.bas}, limite ${m.limite}`).toBe(12)
+    expect(m.trace, `hauteur du tracé, ${bandeaux} bandeau(x)`).toBeGreaterThanOrEqual(TRACE_PLANCHER_PX)
+  }
+})
+
 // Limite assumée : aucun spec existant ne pose un coin par un clic sur la carte (le fond de repli ne place pas de point : « Surface
 // trop petite » dans calepinage-mesures-ecran.spec.js). On rejoue donc l'échange que fait le script au premier coin — la rangée
 // `#rp9-toit-cotes` reçoit `hidden`, la saisie `#rp9-cote` le perd — et on mesure la carte avant / après. Le vrai clic reste à la
@@ -251,6 +274,45 @@ test.describe('Lot 90 (d): tablette au doigt', () => {
       })
     })
     expect(coupees).toEqual([])
+  })
+
+  // B77 — dossier NON simulé : quatre raisons, un avis et le « total du site » prenaient 3 à 4 rangées (193 px).
+  test('Lot 90 (B77): 1180 × 820, étape Panneaux sans simulation — la bande des chiffres tient sur une rangée', async ({ page, context }) => {
+    test.setTimeout(300_000)
+    await carteRefusee(context)
+    await amorcerSession(page)
+    const id = await calepinageParApi(page.request, 'E2E tablette sans simulation', { toit: true })
+    await ouvrirAtelier(page, id, { largeur: 1180, hauteur: 820 })
+    await page.getByTestId('cal-etape-panneaux').click()
+    const bande = page.getByTestId('cal-sur-carte-resume')
+    await expect(bande).toContainText('Production')
+    await apresMiseEnPage(page)
+    // `longs` : les textes les plus longs de la bande (estimation nommée, total chiffré), marqués comme `PuceResume` les marque. Posés, mesurés
+    // et RENDUS dans le même appel : ces nœuds sont à React.
+    const mesure = (longs) => bande.evaluate((el, textes) => {
+      const avant = el.innerHTML
+      const copie = el.cloneNode(false)
+      copie.innerHTML = avant
+      el.after(copie)
+      el.style.display = 'none'
+      for (const [nom, texte] of textes) {
+        const c = [...copie.querySelectorAll('.cal-indicateur')].find((x) => x.textContent.startsWith(nom))
+        if (c) { c.querySelector('.cal-indicateur-valeur').textContent = texte; c.classList.add('cal-pan-puce-long') }
+      }
+      const cases = [...copie.children].map((e) => e.getBoundingClientRect())
+      const lu = { h: copie.getBoundingClientRect().height, n: cases.length, rangees: cases.filter((r, i) => i > 0 && r.left < cases[i - 1].right - 1).length + 1, deborde: copie.scrollWidth - copie.clientWidth }
+      copie.remove()
+      el.style.display = ''
+      return lu
+    }, longs)
+    const m = await mesure([])
+    expect(m.n, 'les chiffres et le bouton des sources').toBeGreaterThanOrEqual(4)
+    const pire = await mesure([['Production', '≈ 210 400 kWh/an · hors ombres proches'], ['De la consommation', '≈ 100 % · estimation'], ['Total du site', '148 panneaux · 106,56 kWc']])
+    for (const lu of [m, pire]) {
+      expect(lu.rangees, JSON.stringify(lu)).toBe(1)
+      expect(lu.h, JSON.stringify(lu)).toBeLessThanOrEqual(84)
+      expect(lu.deborde, JSON.stringify(lu)).toBeLessThanOrEqual(1)
+    }
   })
 })
 
