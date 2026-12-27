@@ -375,10 +375,8 @@ def appliquer_visite_planifiee(lead, user, date_prevue, commercial_nom=''):
             q_etape(CLE_DEVIS), statut=RelanceEtape.Statut.A_FAIRE)
         libelle_devis = (en_attente.values_list('libelle', flat=True)
                          .first() or '')
-        devis_en_attente = en_attente.update(
-            statut=RelanceEtape.Statut.ANNULEE,
-            note=NOTE_DEVIS_APRES_VISITE, traite_par=None,
-            traite_le=timezone.now())
+        devis_en_attente = annuler_etapes_moteur_ouvertes(
+            lead, CLE_DEVIS, note=NOTE_DEVIS_APRES_VISITE)
 
     quand = date_prevue.strftime('%d/%m/%Y')
     corps = f'Visite technique planifiée le {quand}'
@@ -415,11 +413,8 @@ def appliquer_visite_planifiee(lead, user, date_prevue, commercial_nom=''):
     # l'ANNULE (statut moteur CKP1, jamais « sautée par un humain »). ACVI37 — la
     # prise de contact aussi : le rendez-vous la remplace ; le plan est décalé.
     arreter_cadence(lead, user=user, motif=MOTIF_VISITE_PLANIFIEE, cadences=['contact'])
-    lead.relance_etapes.filter(
-        q_etape(CLE_PLANIFIER),
-        statut=RelanceEtape.Statut.A_FAIRE).update(
-            statut=RelanceEtape.Statut.ANNULEE, note='visite planifiée',
-            traite_par=None, traite_le=timezone.now())
+    annuler_etapes_moteur_ouvertes(
+        lead, CLE_PLANIFIER, note='visite planifiée')
 
     # PARAM-CADENCE — les deux gestes suivent le gabarit « Visite technique »
     # de la société : ``delai_jours`` de la confirmation = jours AVANT la
@@ -869,12 +864,8 @@ def appliquer_retour_visite(lead, user, retour, auteur='',
     # (veille) » encore ouverte (retour saisi avant que la confirmation soit
     # cochée) n'a plus d'objet. Annulée par le moteur (CKP1, jamais « sautée
     # par un humain »), comme le filet « planifier » l'est à la planification.
-    lead.relance_etapes.filter(
-        q_etape(CLE_CONFIRMATION),
-        statut=RelanceEtape.Statut.A_FAIRE).update(
-            statut=RelanceEtape.Statut.ANNULEE,
-            note=NOTE_CONFIRMATION_VISITE_FAITE, traite_par=None,
-            traite_le=timezone.now())
+    annuler_etapes_moteur_ouvertes(
+        lead, CLE_CONFIRMATION, note=NOTE_CONFIRMATION_VISITE_FAITE)
     cle, jours, rappel_choisi = _plan_du_debrief(qualification, lead)
     if (cle == CLE_DEBRIEF and _lead_relancable(lead)
             and _aucun_devis_parti(lead)):
@@ -885,10 +876,9 @@ def appliquer_retour_visite(lead, user, retour, auteur='',
         if etape is not None:
             debrief = _debrief_ouvert(lead)
             if debrief is not None:
-                RelanceEtape.objects.filter(pk=debrief.pk).update(
-                    statut=RelanceEtape.Statut.ANNULEE,
-                    note=NOTE_RETOUR_SANS_DEVIS, traite_par=None,
-                    traite_le=timezone.now())
+                annuler_etapes_moteur_ouvertes(
+                    lead, *_CLES_DEBRIEF, note=NOTE_RETOUR_SANS_DEVIS,
+                    seulement=debrief)
             corps += ('\nSuite : préparer et envoyer le devis (pour le '
                       f'{etape.due_date:%d/%m/%Y}).')
             activity.journal_systeme(

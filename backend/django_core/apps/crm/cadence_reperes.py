@@ -436,18 +436,22 @@ def q_etape_moteur():
     return _q_filet() | q_visite()
 
 
-def annuler_etapes_moteur_ouvertes(lead, *cles, note):
+def annuler_etapes_moteur_ouvertes(lead, *cles, note, seulement=None):
     """SUIVI-PARCOURS — ANNULE (statut moteur CKP1 : ``traite_par`` NULL, le
     motif dans ``note``) les étapes moteur encore ouvertes de ces CLÉS —
     reconnues par la clé, ou le libellé par défaut d'une étape posée avant
     la clé (``q_etape``). Une étape qui a rempli son office n'est jamais
-    « sautée par un humain ». Renvoie le nombre d'étapes annulées."""
+    « sautée par un humain ». ``seulement`` borne l'annulation à cette
+    étape-là. Renvoie le nombre d'étapes annulées."""
     if not cles:
         return 0
-    return lead.relance_etapes.filter(
-        q_etape(*cles), statut=RelanceEtape.Statut.A_FAIRE,
-    ).update(statut=RelanceEtape.Statut.ANNULEE, note=(note or '')[:500],
-             traite_par=None, traite_le=timezone.now())
+    ouvertes = lead.relance_etapes.filter(
+        q_etape(*cles), statut=RelanceEtape.Statut.A_FAIRE)
+    if seulement is not None:
+        ouvertes = ouvertes.filter(pk=seulement.pk)
+    return ouvertes.update(
+        statut=RelanceEtape.Statut.ANNULEE, note=(note or '')[:500],
+        traite_par=None, traite_le=timezone.now())
 
 
 def _canal_configure(config):
