@@ -7,17 +7,18 @@
      rendent jamais la page ;
    - ArchivedAccess.test.jsx : composants isolés (FilterBar, ArchivedSearchHint),
      pas la page ;
-   - views/ListView.confirmMaison.test.jsx : la vue liste seule, sans la page.
+   - views/ListView.confirmMaison.test.jsx : la vue liste seule, sans la page ;
+     il simule le toast, donc ne voit ni le texte affiché ni « Annuler ».
 
    Store Redux et page réels ; seul le réseau (`crmApi`) est simulé. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, cleanup, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import crmReducer from '../../../features/crm/store/crmSlice'
-import { PIPELINE_STAGES } from '../../../features/crm/stages'
+import { PIPELINE_STAGES, EMPTY_FILTERS } from '../../../features/crm/stages'
 
 vi.mock('../../../api/crmApi', () => {
   const vide = () => Promise.resolve({ data: [] })
@@ -172,5 +173,141 @@ describe('LeadsPage — adresse et session', () => {
     fireEvent.click(chip('☎ Rappels'))
     await waitFor(() => expect(recherche()).toHaveValue(''))
     expect(screen.getByText('Alpha')).toBeInTheDocument()
+  })
+})
+
+// Gestes de la page : chacun vérifie l'appel à `crmApi` ET le texte affiché.
+describe('LeadsPage — gestes', () => {
+  const VUE_LISTE = '/crm/leads?view=liste'
+  const ligne = (nom) => screen.getByRole('button', { name: nom }).closest('tr')
+  const barre = () => screen.getByRole('region', { name: 'Actions en masse' })
+
+  // La file des toasts est globale : on vise le « Annuler » du message voulu.
+  const annulerDe = (message) =>
+    within(screen.getByText(message).closest('li')).getByRole('button', { name: 'Annuler' })
+
+  async function monterListe() {
+    monter({ url: VUE_LISTE })
+    await attendreLead('Alpha')
+  }
+
+  it('ouvrir : cliquer le nom lit la fiche du lead et l\'affiche', async () => {
+    crmApi.getLead.mockResolvedValue({ data: { ...LEADS[0], note: '' } })
+    await monterListe()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(crmApi.getLead).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+
+    const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
+    expect(within(fiche).getByRole('button', { name: 'Fermer' })).toBeInTheDocument()
+    expect(fiche).toHaveTextContent('Alpha')
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1))
+  })
+
+  it('archiver depuis une ligne : confirmation nommée, « Lead archivé. », « Annuler » restaure', async () => {
+    crmApi.archiverLead.mockResolvedValue({ data: { ...LEADS[0], is_archived: true } })
+    crmApi.restaurerLead.mockResolvedValue({ data: LEADS[0] })
+    await monterListe()
+
+    await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Archiver' }))
+    const dialogue = await screen.findByRole('alertdialog')
+    expect(dialogue).toHaveTextContent('Archiver « Alpha » ?')
+    expect(crmApi.archiverLead).not.toHaveBeenCalled()
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Archiver' }))
+
+    expect(await screen.findByText('Lead archivé.')).toBeInTheDocument()
+    expect(crmApi.archiverLead.mock.calls).toEqual([[1]])
+    expect(within(ligne('Alpha')).getByRole('button', { name: 'Restaurer' })).toBeInTheDocument()
+
+    await userEvent.click(annulerDe('Lead archivé.'))
+    await waitFor(() => expect(crmApi.restaurerLead.mock.calls).toEqual([[1]]))
+    expect(await within(ligne('Alpha')).findByRole('button', { name: 'Archiver' })).toBeInTheDocument()
+  })
+
+  it('action de masse : la charge envoyée, le bilan affiché, la relecture et « Annuler »', async () => {
+    crmApi.bulkLeads.mockResolvedValue({
+      data: { updated: 1, unchanged: 0, skipped: [{ id: 2, nom: 'Bravo', reason: 'devis en cours' }] },
+    })
+    await monterListe()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Alpha' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Bravo' }))
+    expect(barre()).toHaveTextContent('2 sélectionnés')
+    const lectures = crmApi.getLeads.mock.calls.length
+
+    await userEvent.click(within(barre()).getByRole('button', { name: 'Archiver' }))
+
+    expect(await screen.findByText('1 mis à jour · 1 ignoré — Bravo (devis en cours)')).toBeInTheDocument()
+    expect(crmApi.bulkLeads.mock.calls).toEqual([[{ ids: [1, 2], action: 'archive' }]])
+    expect(await screen.findByText('Leads archivés.')).toBeInTheDocument()
+    await waitFor(() => expect(crmApi.getLeads.mock.calls.length).toBeGreaterThan(lectures))
+
+    await userEvent.click(annulerDe('Leads archivés.'))
+    await waitFor(() => expect(crmApi.bulkLeads).toHaveBeenLastCalledWith({ ids: [1, 2], action: 'unarchive' }))
+  })
+
+  it('vue enregistrée : l\'appliquer filtre la liste et donne son nom au sélecteur', async () => {
+    crmApi.listSavedViews.mockResolvedValue({
+      data: [{ id: 7, name: 'Chauds du jour', rank: 0, payload: { filters: { score: 'chaud' }, view: 'liste' } }],
+    })
+    // Une session existe déjà : la vue de rang 1 ne s'applique pas d'office.
+    sessionStorage.setItem('taqinor.leads.view', 'liste')
+    await monterListe()
+    expect(crmApi.listSavedViews).toHaveBeenCalledWith('crm.leads')
+    await userEvent.click(screen.getByRole('button', { name: 'Vues — vue active : Pipeline 2' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Chauds du jour/ }))
+
+    expect(await screen.findByRole('button', { name: 'Vues — vue active : Chauds du jour 1' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull())
+    await waitFor(() => expect(params().get('score')).toBe('chaud'))
+  })
+
+  it('vue enregistrée : la vue de rang 1 s\'applique d\'office à une connexion nue', async () => {
+    crmApi.listSavedViews.mockResolvedValue({
+      data: [{ id: 7, name: 'Chauds du jour', rank: 0, payload: { filters: { score: 'chaud' }, view: 'liste' } }],
+    })
+    monter()
+    expect(await screen.findByRole('button', { name: 'Vues — vue active : Chauds du jour 1' },
+      { timeout: 10000 })).toBeInTheDocument()
+    expect(await attendreLead('Bravo')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull()
+  })
+
+  it('vue enregistrée : « Enregistrer la vue actuelle… » envoie les filtres et la vue, puis la liste', async () => {
+    let vues = []
+    crmApi.listSavedViews.mockImplementation(() => Promise.resolve({ data: vues }))
+    crmApi.createSavedView.mockImplementation((corps) => {
+      vues = [{ id: 8, rank: 0, ...corps }]
+      return Promise.resolve({ data: vues[0] })
+    })
+    await monterListe()
+    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Enregistrer la vue actuelle/ }))
+    await userEvent.type(await screen.findByLabelText('Nom de la vue enregistrée'), 'Ma vue')
+    await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
+
+    await waitFor(() => expect(crmApi.createSavedView.mock.calls).toEqual([[{
+      page: 'crm.leads', name: 'Ma vue', payload: { filters: EMPTY_FILTERS, view: 'liste' },
+    }]]))
+    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    expect(await screen.findByRole('menuitem', { name: /Ma vue/ })).toBeInTheDocument()
+  })
+
+  it('recherche sans lead actif : les archivés sont proposés et le clic les lit', async () => {
+    const archive = lead(3, 'Charlie', { is_archived: true })
+    crmApi.getLeads.mockImplementation((p) => Promise.resolve({
+      data: { ...LISTE, results: p?.archived ? [...LEADS, archive] : LEADS, next: null },
+    }))
+    await monterListe()
+    expect(crmApi.getLeads.mock.calls[0][0]).not.toHaveProperty('archived')
+
+    await userEvent.type(recherche(), 'Charlie')
+    expect(await screen.findByText(/Aucun lead actif ne correspond à « Charlie »/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Chercher aussi dans les leads archivés' }))
+
+    expect(await attendreLead('Charlie')).toBeInTheDocument()
+    expect(crmApi.getLeads).toHaveBeenLastCalledWith(
+      { archived: 'all', page: 1, page_size: expect.any(Number) }, expect.anything())
+    expect(screen.queryByText(/Aucun lead actif ne correspond/)).toBeNull()
   })
 })
