@@ -240,6 +240,8 @@ describe('SerialsPanel — aide du scan (PEM37)', () => {
     const aide = await screen.findByRole('complementary', { name: 'Aide pour scanner' })
     const scan = screen.getByRole('button', { name: /^Scanner/ })
     expect(aide.compareDocumentPosition(scan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Z32 — la phrase nomme d'abord le bouton que l'on voit, au pied de l'écran.
+    expect(aide).toHaveTextContent('Touchez « Scanner »')
     // B14 — en HAUT de la liste (maquette TelGeste), jamais entre deux champs du relevé.
     const composant = screen.getByRole('combobox', { name: 'Composant' })
     expect(aide.compareDocumentPosition(composant) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

@@ -201,7 +201,7 @@ function AideScan({ replie, enAttente }) {
       className={`${JETONS} rounded-2xl border border-solid border-[rgba(12,19,53,0.14)] border-l-4 !border-l-[var(--a)] bg-[var(--s)] py-2.5 pl-3.5 pr-2 shadow-[0_8px_24px_rgba(12,19,53,0.07)]`}>
       <div className="flex items-start gap-2">
         <p className="m-0 flex-1 text-base leading-[23px]">
-          Visez l’étiquette au dos du panneau, puis « Ajouter le relevé » : c’est noté. Sans réseau, c’est gardé sur le téléphone.
+          Touchez « Scanner » et visez l’étiquette au dos du panneau, puis ajoutez le relevé : c’est noté. Sans réseau, c’est gardé sur le téléphone.
           {enAttente > 0 && <strong> {enAttente} à envoyer.</strong>}
         </p>
         <button type="button" aria-label="Fermer cette aide" onClick={() => setFerme(true)} className={`${BOUTON} size-12 flex-none bg-[var(--p)] !px-0`}><X className="size-5" aria-hidden="true" /></button>
