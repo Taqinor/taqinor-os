@@ -66,8 +66,44 @@ export function nommerErreurs(erreurs, libelleDate) {
   const champs = { ...CHAMPS_REFUSES, rappel_le: libelleDate, rappel_heure: 'Heure' }
   const nommees = Object.fromEntries(Object.entries(erreurs).map(([cle, message]) => (
     [cle, champs[cle] && message ? nommerRefus(champs[cle], message) : message])))
-  nommees.rappel_le = nommees.rappel_le || nommees.rappel_heure
+  const date = [nommees.rappel_le, nommees.rappel_heure].filter(Boolean)
+  if (date.length) nommees.rappel_le = date.join(' ')
   return nommees
+}
+
+// Le champ de la ligne où chaque clé de refus se place.
+const EMPLACEMENTS = {
+  rappel_le: 'rappel', motif_refus: 'motif', perdu_junk: 'motif', motif_perte: 'motif',
+  raison_attente: 'raison', frein_principal: 'frein', langue: 'langue',
+}
+
+/** Les champs que le panneau ouvert MONTRE, donc où un refus peut se lire. */
+function champsMontres(panneau, reponse) {
+  if (panneau === 'sauter') return []
+  if (panneau === 'reporter') return ['rappel']
+  return [...(reponse?.date ? ['rappel'] : []), 'motif', 'raison', 'frein', 'langue']
+}
+
+/** Répartit les `erreurs` nommées : chaque champ montré sous son champ, TOUT le
+ *  reste (inconnu, ou champ absent du panneau) dans `general`. `muet` : rien à
+ *  montrer nulle part, à l'appelant de dire la phrase du statut. */
+export function repartirRefus(erreurs, panneau, reponse) {
+  const montres = champsMontres(panneau, reponse)
+  const places = {}
+  const general = []
+  for (const [cle, message] of Object.entries(erreurs ?? {})) {
+    if (cle === 'rappel_heure') continue // déjà joint à la date
+    const textes = [message].flat().filter((m) => typeof m === 'string' && m)
+    const place = EMPLACEMENTS[cle]
+    if (!textes.length) continue
+    if (place && montres.includes(place)) places[place] = textes.join(' ')
+    else general.push(...textes)
+  }
+  return {
+    ...places,
+    general: [...new Set(general)].join(' '),
+    muet: !general.length && !Object.keys(places).length,
+  }
 }
 
 /** Traite un geste de bout en bout pour un écran : `setBusyId(id)` pendant
