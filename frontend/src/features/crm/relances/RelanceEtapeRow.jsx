@@ -11,7 +11,7 @@ import {
   VEILLE_PROPOSEE_APRES_JOURS, composerPayload, envoyerFait,
   confirmerReporter, confirmerSauter, confirmerPiece,
 } from './envoiFait'
-import { nommerErreurs, nommerRefus } from './refusGeste'
+import { erreursDuRefus, nommerErreurs, nommerRefus } from './refusGeste'
 import BarreGestes from './BarreGestes'
 import EnteteEtape from './EnteteEtape'
 import PanneauFait from './PanneauFait'
@@ -429,8 +429,7 @@ export default function RelanceEtapeRow({
   // manquante, réponse sans valeur sur cette touche…) répond 409 avec le MÊME
   // corps `{erreurs: {champ: message}}` qu'un 400 : on lit les deux.
   const afficherRefus = (err) => {
-    const statut = err?.response?.status
-    const erreurs = nommerErreurs((statut === 400 || statut === 409) ? err?.response?.data?.erreurs : null,
+    const erreurs = nommerErreurs(erreursDuRefus(err),
       panel === 'reporter' ? 'Reporter au' : 'Rappeler le')
     const champ = erreurs?.outcome || erreurs?.reponse || erreurs?.etape
     if (champ) setErreurOutcome(champ)
