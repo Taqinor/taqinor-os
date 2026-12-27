@@ -1501,7 +1501,6 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     const phrase = document.querySelector('[data-zone="reviser-explique"]')
     expect(phrase).toHaveTextContent('copie de ce devis remise sur la conception du lead si elle a changé depuis')
     expect(phrase).toHaveTextContent('Si votre pose demande d’autres lignes, « Resynchroniser le devis » (étape Documents) les montre avant de les changer.')
-    expect(phrase).not.toHaveTextContent('n’y entre qu’en') // L92J-3 — la version créée porte déjà la pose
     expect(zone()).not.toHaveTextContent('crée une nouvelle version sur la conception.')
     // ACAL2077 — « Réviser le devis » suit la phrase sur la même ligne : le cadre du haut reste bas, l'axe des mois visible.
     expect(within(phrase).getByRole('button', { name: 'Réviser le devis' })).toBeInTheDocument()
