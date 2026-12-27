@@ -659,6 +659,13 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(tuilesClient(document, memePose, CHIFFRAGE).find((t) => t.cle === 'couverture').valeur).toBe('82 %')
   })
 
+  it('lot 90 — 4 718 kWh autoconsommés sur 5 856 : « 81 % de votre consommation », jamais les 99 % de la conception', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const { autoconsommation } = exempleContrat('calepinage', 'calepinage_resultat', 'part_consommation')
+    expect(tuilesClient({ zones: [ZONE] }, { ...RESULTAT, autoconsommation }, CHIFFRAGE).find((t) => t.cle === 'couverture'))
+      .toMatchObject({ valeur: '81 %', libelle: 'de votre consommation' })
+  })
+
   it('ACAL2024 — simulation faite sans consommation : le taux de la conception servi à l’atelier n’est jamais montré au client', async () => {
     const { tuilesClient } = await tuilesAvecMoteur()
     const document = { zones: [ZONE] }

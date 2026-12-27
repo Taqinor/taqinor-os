@@ -4,12 +4,12 @@ import { ecartEstNul, formatNumber } from '../../../lib/format'
 import { lectureMensuelle } from './GraphiqueMensuel.helpers'
 import { lienManque } from './lienManque'
 import { lecturesSurLaDuree } from './lecturesSurLaDuree'
-import { batterieDuDevis as lireBatterieDuDevis, champDeLaConsommation, MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux, raisonPartAbsente } from './chiffresServis'
+import { batterieDuDevis as lireBatterieDuDevis, champDeLaConsommation, MOTIF_PRODUCTION_NULLE, partServie, productionNulleAvecPanneaux, raisonPartAbsente } from './chiffresServis'
 
 /* LA RANGÉE DE QUATRE TUILES de l'étape Résultats (maquette v2 Resultats.dc.html) :
    « Production la première année » (héros bleu nuit à mini-barres mensuelles), « De la consommation » (anneau),
    « Pertes au total » et « Écart avec PVGIS » (réglettes). Aucun calcul : chaque tuile lit une valeur SERVIE
-   (`production.total`, `production.mensuel`, `autoconsommation.taux_couverture`, `cascade.plages.total`,
+   (`production.total`, `production.mensuel`, `chiffresServis.js::partServie`, `cascade.plages.total`,
    `validation`). ACAL1302 (arbitrage fondateur du 05/12/2026) : une tuile dont la valeur n'est pas servie RESTE à sa
    place avec « — » et la raison servie (à défaut, une phrase de repli) — jamais un 0 à sa place ; SAUF « Écart avec
    PVGIS », qui n'apparaît que si l'écart est calculé (D-ACAL-202). Les phrases sous les
@@ -108,7 +108,7 @@ const CIRCONFERENCE = 2 * Math.PI * RAYON
 
 function Consommation({ autoconsommation, phraseTailles = null, resultat = null, leadId = null }) {
   const [ouvert, setOuvert] = useState(false)
-  const taux = autoconsommation?.taux_couverture
+  const taux = partServie(autoconsommation)
   /* P94-02 — le devis lié vend une batterie que ce taux ne compte pas : la phrase et le geste SERVIS.
      R104-11 — dits sur CHAQUE état de la tuile (anneau, phrase des deux tailles, « — »), jamais perdus en silence. */
   const phraseBatterie = lireBatterieDuDevis(resultat)
@@ -156,7 +156,7 @@ function Consommation({ autoconsommation, phraseTailles = null, resultat = null,
       </div>
     )
   }
-  const definition = typeof autoconsommation?.definition === 'string' ? autoconsommation.definition : ''
+  const definition = [autoconsommation?.part_definition, autoconsommation?.definition].find((d) => typeof d === 'string') ?? ''
   const pct = taux * 100
   const arc = CIRCONFERENCE * borne(taux, 0, 1)
   return (

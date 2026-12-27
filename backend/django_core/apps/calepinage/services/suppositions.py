@@ -27,8 +27,9 @@ from core.calepinage.types import Parametres
 
 from .degagements import SECTION, allee_technique
 
-__all__ = ['avec_consommation_a_renseigner', 'avec_phrases_justes', 'liste_des_suppositions', 'reference_de_longueur',
-           'repli_longueur_dossier', 'supposition_conso_du_lead', 'suppositions_de_l_onduleur']
+__all__ = ['avec_consommation_a_renseigner', 'avec_part_de_la_consommation', 'avec_phrases_justes',
+           'liste_des_suppositions', 'reference_de_longueur', 'repli_longueur_dossier', 'supposition_conso_du_lead',
+           'suppositions_de_l_onduleur']
 
 CHAMP_FICHES = 'fiche technique du module et de l\'onduleur'
 CHAMP_ALLEE = ("panneau Allées de l'atelier (largeur de l'allée technique)")
@@ -206,6 +207,31 @@ def avec_consommation_a_renseigner(servi, calepinage):
     else:
         raison = motif_lisible(motif) or RAISON_NON_SERVIE
     return dict(servi, consommation_a_renseigner={'raison': raison, 'champ': champ, 'cible': cible})
+
+
+#: Lot 90 — « Pourquoi ce chiffre ? » de la part lue sur les énergies de la pose simulée.
+DEFINITION_PART = ('Part de la consommation = énergie solaire consommée sur place (%s kWh par an) ÷ consommation '
+                   '(%s kWh par an), les deux énergies de la simulation heure par heure de cette pose.')
+
+
+def avec_part_de_la_consommation(servi):
+    """Lot 90 — ``servi`` avec ``autoconsommation.part_consommation`` (0..1, et sa ``part_definition``) : les kWh
+    autoconsommés ÷ les kWh consommés PUBLIÉS dans le même bloc. ``taux_couverture`` reste le taux de la conception du
+    lead (ACAL2024 : batterie, marché professionnel), un autre calcul : écrit « de votre consommation » à côté des
+    énergies de la simulation, il les contredisait (99 % pour 4 718 kWh sur 5 856). Clé absente quand le taux servi
+    est déjà celui de ces énergies, ou quand l'une manque. Posée à la LECTURE par la vue : aucune empreinte ne bouge."""
+    from .diagramme_pertes import kwh_entiers
+    from .etapes.autoconsommation import TAUX_DE_LA_CONCEPTION, _taux_des_energies
+
+    bloc = servi.get('autoconsommation')
+    if not isinstance(bloc, dict) or bloc.get('taux_source') != TAUX_DE_LA_CONCEPTION:
+        return servi
+    energie = bloc.get('energie')
+    taux = _taux_des_energies(energie)
+    if taux is None or not energie['consommation_kwh'] > 0:
+        return servi
+    definition = DEFINITION_PART % tuple(kwh_entiers(energie[cle]) for cle in ('autoconsomme_kwh', 'consommation_kwh'))
+    return dict(servi, autoconsommation=dict(bloc, part_consommation=taux[1], part_definition=definition))
 
 
 #: Le champ où l'onduleur de la production se choisit (étape Électrique de l'atelier).

@@ -29,7 +29,10 @@ import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
-import { declarerSource, publierResultat } from '../atelier/simulationFraiche'
+import { declarerSource, partFraiche, publierResultat } from '../atelier/simulationFraiche'
+import { partDeLaPosePubliee } from '../atelier/coque/etapes/panneaux/partPubliee'
+import TuileCouverture from './TuileCouverture'
+import TuilesResultat from './TuilesResultat'
 import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
 
 beforeEach(() => {
@@ -651,6 +654,26 @@ describe('Expert, simulation à jour : la part absente sans « relancez la simul
     }
     cleanup()
     render(<ModeExpert actif={false} />)
+  })
+})
+
+/* Lot 90 — « 99 % de votre consommation » pour 4 718 kWh autoconsommés sur 5 856 : `taux_couverture` est le taux de la
+   conception ; sous ces mots, les écrans lisent la part SERVIE des énergies de la pose. */
+describe('Part de la consommation : kWh autoconsommés ÷ kWh consommés (lot 90)', () => {
+  it('tuile des Résultats (et sa définition), tuile Expert et relais de l’atelier : 81 %, jamais 99 %', () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    d.autoconsommation = { ...d.autoconsommation, ...exempleContrat('calepinage', 'calepinage_resultat', 'part_consommation').autoconsommation }
+    Object.assign(d, { simule: true, simulation_perimee: false })
+    d.production.total.complete = true
+    render(<MemoryRouter><TuilesResultat data={d} /><TuileCouverture autoconsommation={d.autoconsommation} /></MemoryRouter>)
+    const tuile = document.querySelector('[data-tuile="couverture"]')
+    expect(tuile).toHaveTextContent(/81\s?%/)
+    expect(screen.getByTestId('acal709-couverture')).toHaveTextContent(/81\s?%/)
+    fireEvent.click(within(tuile).getByText('Pourquoi ce chiffre ?'))
+    expect(tuile).toHaveTextContent('Part de la consommation = énergie solaire consommée sur place (4 718 kWh par an) ÷ consommation (5 856 kWh par an)')
+    expect(document.body).not.toHaveTextContent(/99\s?%/)
+    expect(partFraiche(d)).toBe(0.8057) // relayée au constructeur (étape Panneaux, « De la consommation »)
+    expect(partDeLaPosePubliee(d, null).valeur).toMatch(/^81\s%$/)
   })
 })
 
