@@ -625,7 +625,7 @@ def designations_du_calepinage(company, calepinage_id, calepinage=None):
     return _designations(company, calepinage_id, calepinage)[0]
 
 
-def designations_ecartees(company, calepinage_id):
+def designations_ecartees(company, calepinage_id, calepinage=None):
     """Relecture E6 B2 — les suppositions (forme du contrat) des désignations du calepinage
     que le catalogue de vente refuse : la conception garde le matériel du moteur et le DIT,
     le produit nommé (jamais son identifiant)."""
@@ -633,7 +633,7 @@ def designations_ecartees(company, calepinage_id):
              'message': (MESSAGE_DESIGNATION_ECARTEE % (e['nom'], *e['cause']) if e['cause'] else
                          MESSAGE_HORS_CATALOGUE % e['nom'] if e['nom'] else
                          MESSAGE_HORS_CATALOGUE.replace('« %s »', "à l'étape Électrique"))}
-            for e in _designations(company, calepinage_id)[1]]
+            for e in _designations(company, calepinage_id, calepinage)[1]]
 
 
 # Cliquet ACAL1009 — portes minces pour le reste de ``ventes`` (pur ré-acheminement,

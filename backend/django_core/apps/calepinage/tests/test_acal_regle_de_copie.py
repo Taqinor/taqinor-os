@@ -1146,6 +1146,32 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertNotIn('n’est pas repris', note)  # averti peut-être, jamais remplacé
         self.assertEqual(self._onduleurs_du_devis(), [self.p150.nom])
 
+    def test_lot90_un_onduleur_designe_hors_du_catalogue_de_vente_n_est_pas_dit_designe(self):
+        """Lot 90, A20 — le bandeau de la conception disait l'onduleur hors du catalogue de vente, le contrôle
+        « Matériel électrique désigné » restait vert. Un seul jugement : la phrase du bandeau est celle du contrôle."""
+        from apps.stock.models import Produit
+        from apps.ventes.conception.porte_calepinage import designations_ecartees
+
+        self._poser({'onduleur_produit': self.p4.pk, 'nombre_onduleurs': 1})
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+
+        def materiel():
+            (ligne,) = [c for c in self.api.get(url + 'pret-a-envoyer/').data['controles']
+                        if c['code'] == 'materiel_designe']
+            return ligne
+        self.assertNotEqual(materiel()['etat'], 'a_regler')
+        prix = Produit.objects.get(pk=self.p4.pk).prix_vente
+        for champs, dit in (({'prix_vente': 0}, "n'a pas de prix de vente"),
+                            ({'prix_vente': prix, 'is_archived': True}, "n'est plus au catalogue de vente")):
+            with self.subTest(champs=champs):
+                Produit.objects.filter(pk=self.p4.pk).update(**champs)
+                ligne = materiel()
+                self.assertEqual((ligne['etat'], ligne['valeur_texte']),
+                                 ('a_regler', 'Désigné, absent du catalogue de vente'))
+                self.assertIn(dit, ligne['cause'])
+                (bandeau,) = designations_ecartees(self.company, self.calepinage.pk)
+                self.assertEqual(ligne['cause'], bandeau['message'])
+
     def _entree_lue_sans_ecrire(self):
         """``GET entree-electrique/`` de la copie ; la ligne du calepinage relue avant et après est la même."""
         avant = Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
