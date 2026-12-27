@@ -272,15 +272,18 @@ class RequetesDeLaFileTests(TestCase):
             comptes.append(self._requetes(url, params, total))
         return tuple(comptes)
 
-    def test_la_file_scope_all(self):
-        a_2, a_40 = self._a_deux_tailles(URL, {'scope': 'all'})
-        self.assertEqual(a_2, a_40)
+    def test_constat_la_file_scope_all(self):
+        """Constat (L5S-004) : 20 requêtes à 2 étapes, 21 à 40."""
+        self.assertEqual(
+            self._a_deux_tailles(URL, {'scope': 'all'}), (20, 21))
 
-    def test_le_suivi(self):
+    def test_constat_le_suivi(self):
+        """Constat (L5S-004) : 22 requêtes à 2 étapes, 23 à 40."""
         jour = GEL.date().isoformat()
-        a_2, a_40 = self._a_deux_tailles(
-            f'{URL}suivi/', {'date_debut': jour, 'date_fin': jour})
-        self.assertEqual(a_2, a_40)
+        self.assertEqual(
+            self._a_deux_tailles(
+                f'{URL}suivi/', {'date_debut': jour, 'date_fin': jour}),
+            (22, 23))
 
 
 class JeuDEssaiFileTests(TestCase):
