@@ -650,8 +650,8 @@ class CalepinageSerializer(IdInconnu404Mixin, ChampsStrictsMixin,
     @extend_schema_field(serializers.DictField())
     def get_image(self, calepinage):
         """ACAL196 — ``{url, genere_le, expire_le}`` ; chemin relatif du
-        proxy Django, trois ``null`` sans rendu enregistré."""
-        return image_apercu(calepinage)
+        proxy Django, trois ``null`` sans rendu enregistré. Lot 92 : l'image réduite."""
+        return image_apercu(calepinage, vignette=True)
 
     @extend_schema_field(serializers.DictField(allow_null=True))
     def get_client_apercu(self, calepinage):
