@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import {
   render, screen, cleanup, waitFor, fireEvent, within,
 } from '@testing-library/react'
@@ -499,3 +499,9 @@ describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
       .toHaveBeenCalledWith(APPEL.lead, { motif: 'Client injoignable' }))
   })
 })
+
+// Après un geste, la file se relit 1 s plus tard (`setTimeout` du widget). Si le
+// dernier test finit avant, cette relecture part quand l'environnement du test
+// est déjà démonté (« window is not defined », erreur non rattrapée qui rougit
+// la suite par intermittence). On laisse donc passer ce délai avant de rendre la main.
+afterAll(() => new Promise((resolve) => { setTimeout(resolve, 1100) }))
