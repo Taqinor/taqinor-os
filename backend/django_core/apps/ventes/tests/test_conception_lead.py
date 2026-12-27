@@ -3082,12 +3082,12 @@ class RelanceEnTacheTests(_emprunt(RelanceConceptionTests, '_relancer'),
         """Relecture E6 B2 — un module désigné puis archivé : la conception reste
         ``complet`` avec le module du moteur et la phrase qui nomme le produit (jamais son
         identifiant) ; mutant « imposer quand même » : refus."""
-        self._hors_catalogue('archive', {'is_archived': True})
+        self._hors_catalogue('archive', {'is_archived': True}, 'n\'est plus au catalogue de vente')
 
     def test_e6b1_designation_sans_prix_jamais_un_refus(self):
-        self._hors_catalogue('sans_prix', {'prix_vente': Decimal('0')})
+        self._hors_catalogue('sans_prix', {'prix_vente': Decimal('0')}, 'n\'a pas de prix de vente')
 
-    def _hors_catalogue(self, cas, champs):
+    def _hors_catalogue(self, cas, champs, cause):
         from apps.stock.models import Produit
         from apps.ventes.selectors import conception_courante
 
@@ -3110,10 +3110,9 @@ class RelanceEnTacheTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertEqual(lue['etat'], 'complet', lue['refus'])
         retenue = lue['valeurs'][lue['option_retenue']]
         self.assertNotEqual(retenue['module_produit']['valeur'], module.pk)
-        self.assertIn(
-            'Le matériel désigné « Panneau Désigné 600W » n\'est plus au catalogue de vente : la conception '
-            'utilise le matériel choisi par le moteur. Désignez un autre produit à l\'étape Électrique, ou '
-            'remettez celui-ci en vente dans Stock.', [s['message'] for s in lue['suppositions']])
+        self.assertTrue([s for s in lue['suppositions'] if s['message'].startswith(
+            'Le matériel désigné « Panneau Désigné 600W » %s : la conception utilise le matériel choisi par le moteur. '
+            % cause)], lue['suppositions'])
         self.assertFalse([t for t in _textes(lue) if str(module.pk) in t.split()
                           or 'n° %s' % module.pk in t or 'Produit %s' % module.pk in t])
         self.assertFalse(lue['perimee'])

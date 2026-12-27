@@ -764,16 +764,18 @@ def _ecarter_l_onduleur_inadapte(copie):
     à la pose de la copie (``devis.raison_onduleur_repris_inadapte``) n'entre pas dans son entrée électrique. Le
     schéma, le verdict électrique, l'aperçu et la génération du devis lisent alors TOUS la même chose (le devis
     choisit son onduleur) et la raison reste dite (:data:`CLE_ONDULEUR_NON_REPRIS`). Seule la POSE l'écarte ici
-    (non conforme, non raccordé) : non évalué ou hors catalogue, rien n'est écarté, la lecture le juge à chaque
+    (non conforme, non raccordé) : non évalué, fiche à compléter ou hors catalogue, rien n'est écarté, la lecture le juge à chaque
     aperçu, comme avant."""
     from .devis import RAISON_REPRIS_HORS_CATALOGUE, RAISON_REPRIS_NON_EVALUE, raison_onduleur_repris_inadapte
     from .electrique import CLE_ENTREE
+    from .equipements import RAISON_FICHE_A_COMPLETER
     from .resultat import modifier_resultat
 
     resultat = getattr(copie, 'resultat', None)
     marque = onduleur_repris_valide(resultat)
     raison = raison_onduleur_repris_inadapte(copie) if marque is not None else None
-    if raison in (None, RAISON_REPRIS_NON_EVALUE, RAISON_REPRIS_HORS_CATALOGUE):
+    if (raison in (None, RAISON_REPRIS_NON_EVALUE, RAISON_REPRIS_HORS_CATALOGUE)
+            or raison.startswith(RAISON_FICHE_A_COMPLETER % '')):
         return
 
     def ecarter(frais):

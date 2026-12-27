@@ -1107,6 +1107,29 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertIn('n’est pas repris : il ne se raccorde pas au panneau « %s »' % self.p710.nom, note)
         self.assertEqual(self._onduleurs_du_devis(), [porte])
 
+    def test_lot90_un_onduleur_actif_a_fiche_incomplete_dit_le_champ_a_remplir_jamais_plus_au_catalogue(self):
+        from apps.calepinage.services.devis import RAISON_REPRIS_HORS_CATALOGUE, raison_onduleur_repris_inadapte
+        from apps.stock.models import FicheTechnique, Produit
+
+        FicheTechnique.objects.filter(produit=self.p4).update(ond_ac_kw=None)
+        (porte, note), = self._copie(self.p4)
+        self.assertNotEqual(porte, self.p4.nom)
+        self.assertIn('n’est pas repris : sa fiche technique est à compléter : « puissance AC » non renseigné (dans '
+                      'le catalogue, sur la fiche du produit)', note)
+
+        def raison():
+            return raison_onduleur_repris_inadapte(Calepinage.objects.get(pk=self.calepinage.pk))
+        FicheTechnique.objects.filter(produit=self.p4).update(type_fiche='')
+        self.assertIn('son « Type de fiche » n’est pas « Onduleur »', raison())
+        FicheTechnique.objects.filter(produit=self.p4).delete()
+        self.assertIn('elle n’existe pas encore', raison())
+        for champs in ({'is_archived': True}, {'is_archived': False, 'company': self.autre}):
+            with self.subTest(champs=champs):
+                Produit.objects.filter(pk=self.p4.pk).update(**champs)
+                self.assertEqual(raison(), RAISON_REPRIS_HORS_CATALOGUE)
+        Produit.objects.filter(pk=self.p4.pk).delete()
+        self.assertEqual(raison(), RAISON_REPRIS_HORS_CATALOGUE)
+
     def test_l_onduleur_qui_convient_est_porte_sans_note_par_l_apercu_et_par_le_devis(self):
         self.assertEqual(self._copie(self.p4), [(self.p4.nom, None)])
         self.assertEqual(self._onduleurs_du_devis(), [self.p4.nom])
