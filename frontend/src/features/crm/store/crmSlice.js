@@ -22,7 +22,8 @@ function isStaleResourceUpdate(seqMap, id, requestId) {
 // modification (étape déplacée pendant le chargement = revenue en arrière).
 // `leadsEditedDuringFetch[id]` retient la dernière version locale (écrite par
 // updateLead.fulfilled non périmé, donc cohérente avec `leadUpdateSeq`) ;
-// `leadsCreatedDuringFetch` les ids créés pendant le chargement ;
+// `leadsCreatedDuringFetch` les ids créés, restaurés ou archivés pendant le
+// chargement (toujours avec leur version dans `leadsEditedDuringFetch`) ;
 // `leadsRemovedDuringFetch` les ids sortis de la liste pendant ce même vol.
 function surLesLocaux(state, results) {
   const edites = state.leadsEditedDuringFetch
@@ -30,46 +31,68 @@ function surLesLocaux(state, results) {
   return results.filter((l) => !partis.has(l.id)).map((l) => edites[l.id] ?? l)
 }
 
-// AERR100 — corps de updateLead.fulfilled, extrait (une seule implémentation).
-function fusionnerLead(state, lead) {
-  const idx = state.leads.findIndex(l => l.id === lead.id)
-  if (idx !== -1) state.leads[idx] = lead
-  if (state.fetchLeadsInFlight) state.leadsEditedDuringFetch[lead.id] = lead
+// L5F-111/112 — même filtre « archivés » que la lecture serveur de ces paramètres.
+function dansLaVue(params, lead) {
+  const vue = JSON.parse(params ?? '{}').archived
+  return vue === 'all' || (vue === 'only') === Boolean(lead.is_archived)
 }
 
-// L5F-111/112 — un lead relu seul reste dans la liste selon le même filtre
-// « archivés » que la lecture serveur qui l'a chargée.
-const vueArchives = (state) => JSON.parse(state.leadsParams ?? '{}').archived
-
-function retirerLeads(state, ids) {
-  const partis = new Set(ids)
-  state.leads = state.leads.filter((l) => !partis.has(l.id))
-  if (state.fetchLeadsInFlight) state.leadsRemovedDuringFetch.push(...ids)
+// À sa place dans la liste : les plus récents d'abord, sans date en tête.
+function inserer(liste, lead) {
+  const i = liste.findIndex((l) => (l.date_creation ?? '') <= (lead.date_creation ?? ''))
+  liste.splice(i === -1 ? liste.length : i, 0, lead)
 }
 
-// Absent de la liste : inséré à sa place (les plus récents d'abord).
-function relireLigne(state, lead) {
-  if (lead?.id == null) return
-  const vue = vueArchives(state)
-  if (vue !== 'all' && (vue === 'only') !== Boolean(lead.is_archived)) {
-    retirerLeads(state, [lead.id])
+// La liste AFFICHÉE et la liste EN CHARGEMENT peuvent différer (« Actifs »
+// puis « Archivés ») : ce que le vol en cours doit retenir se juge selon SES
+// paramètres. `ajouter` : sa réponse peut dater d'avant le geste et ignorer ce
+// lead, on l'y remet.
+function noterPourLeVol(state, lead, ajouter) {
+  if (!state.fetchLeadsInFlight) return
+  if (!dansLaVue(state.fetchLeadsParams, lead)) {
+    oublierDansLeVol(state, [lead.id])
     return
   }
   state.leadsRemovedDuringFetch = state.leadsRemovedDuringFetch.filter((id) => id !== lead.id)
-  if (!state.leads.some((l) => l.id === lead.id)) {
-    const i = state.leads.findIndex((l) => (l.date_creation ?? '') < (lead.date_creation ?? ''))
-    state.leads.splice(i === -1 ? state.leads.length : i, 0, lead)
-    if (state.fetchLeadsInFlight) state.leadsCreatedDuringFetch.push(lead.id)
-  }
-  fusionnerLead(state, lead)
+  state.leadsEditedDuringFetch[lead.id] = lead
+  if (ajouter && !state.leadsCreatedDuringFetch.includes(lead.id)) state.leadsCreatedDuringFetch.push(lead.id)
+}
+
+function oublierDansLeVol(state, ids) {
+  for (const id of ids) delete state.leadsEditedDuringFetch[id]
+  state.leadsCreatedDuringFetch = state.leadsCreatedDuringFetch.filter((id) => !ids.includes(id))
+  state.leadsRemovedDuringFetch.push(...ids)
+}
+
+// AERR100 — une réponse d'écriture remplace SA ligne, sur place.
+function fusionnerLead(state, lead, ajouter = false) {
+  const idx = state.leads.findIndex(l => l.id === lead.id)
+  if (idx !== -1) state.leads[idx] = lead
+  noterPourLeVol(state, lead, ajouter)
+}
+
+function retirerLeads(state, ids) {
+  state.leads = state.leads.filter((l) => !ids.includes(l.id))
+  if (state.fetchLeadsInFlight) oublierDansLeVol(state, ids)
+}
+
+// Un lead relu seul entre dans la liste affichée, y change ou en sort.
+function placerLead(state, lead) {
+  if (lead?.id == null) return
+  const connu = state.leads.some((l) => l.id === lead.id)
+  if (!dansLaVue(state.leadsParams ?? state.fetchLeadsParams, lead)) {
+    state.leads = state.leads.filter((l) => l.id !== lead.id)
+  } else if (!connu) inserer(state.leads, lead)
+  fusionnerLead(state, lead, true)
 }
 
 function avecLesCreesLocaux(state, liste) {
   const presents = new Set(liste.map((l) => l.id))
-  const crees = state.leads.filter(
-    (l) => state.leadsCreatedDuringFetch.includes(l.id) && !presents.has(l.id),
-  )
-  return crees.length ? [...crees, ...liste] : liste
+  const complete = [...liste]
+  for (const id of state.leadsCreatedDuringFetch) {
+    if (!presents.has(id)) inserer(complete, state.leadsEditedDuringFetch[id])
+  }
+  return complete
 }
 
 // L5F-105 — relecture de la MÊME liste : la page fusionne dans ce qui est
@@ -269,16 +292,14 @@ const crmSlice = createSlice({
     // AERR100 — une autosauvegarde réussie change SA seule ligne (aucun
     // GET /leads) : même fusion que updateLead.fulfilled.
     leadPatchedFromServer(state, action) { fusionnerLead(state, action.payload) },
-    leadRelu(state, action) { relireLigne(state, action.payload) },
+    leadRelu(state, action) { placerLead(state, action.payload) },
     leadsRetires(state, action) { retirerLeads(state, action.payload) },
     // Fusion : les fiches absorbées sont archivées par le serveur, sans relecture.
     leadsAbsorbes(state, action) {
-      if (!vueArchives(state)) {
-        retirerLeads(state, action.payload)
-        return
-      }
-      for (const lead of state.leads.filter((l) => action.payload.includes(l.id))) {
-        fusionnerLead(state, { ...lead, is_archived: true })
+      for (const id of action.payload) {
+        const connu = state.leads.find((l) => l.id === id) ?? state.leadsEditedDuringFetch[id]
+        if (connu) placerLead(state, { ...connu, is_archived: true })
+        else if (!dansLaVue(state.fetchLeadsParams, { is_archived: true })) retirerLeads(state, [id])
       }
     },
     // Changement d'étape optimiste (drag-and-drop kanban) : l'UI bouge tout de
@@ -366,7 +387,7 @@ const crmSlice = createSlice({
       })
       .addCase(createLead.fulfilled, (state, action) => {
         state.leads.unshift(action.payload)
-        if (state.fetchLeadsInFlight) state.leadsCreatedDuringFetch.push(action.payload.id)
+        noterPourLeVol(state, action.payload, true)
       })
       .addCase(updateLead.pending, (state, action) => {
         state.leadUpdateSeq[action.meta.arg.id] = action.meta.requestId
@@ -375,18 +396,11 @@ const crmSlice = createSlice({
         if (isStaleResourceUpdate(state.leadUpdateSeq, action.payload.id, action.meta.requestId)) return
         fusionnerLead(state, action.payload)
       })
-      .addCase(archiveLead.fulfilled, (state, action) => {
-        const idx = state.leads.findIndex(l => l.id === action.payload.id)
-        if (idx !== -1) state.leads[idx] = action.payload
-      })
-      .addCase(restoreLead.fulfilled, (state, action) => {
-        const idx = state.leads.findIndex(l => l.id === action.payload.id)
-        if (idx !== -1) state.leads[idx] = action.payload
-      })
+      .addCase(archiveLead.fulfilled, (state, action) => { fusionnerLead(state, action.payload, true) })
+      .addCase(restoreLead.fulfilled, (state, action) => { fusionnerLead(state, action.payload, true) })
       .addCase(deleteLead.fulfilled, (state, action) => {
         // VX96 — payload = { id, corbeille_id } (soft-delete réversible).
-        const deletedId = action.payload?.id ?? action.payload
-        state.leads = state.leads.filter(l => l.id !== deletedId)
+        retirerLeads(state, [action.payload?.id ?? action.payload])
       })
   },
 })
@@ -416,4 +430,9 @@ export const relireLeads = (ids) => async (dispatch) => {
   await Promise.all(Array.from({ length: Math.min(3, file.length) }, suivant))
   return complet
 }
+
+// La liste DEMANDÉE en dernier, pas celle du geste : on a pu changer de filtre.
+export const relireListe = () => (dispatch, getState) => dispatch(
+  fetchLeads(JSON.parse(getState().crm.fetchLeadsParams ?? '{}')))
+
 export default crmSlice.reducer

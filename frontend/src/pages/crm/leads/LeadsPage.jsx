@@ -12,7 +12,7 @@ import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — 
 import StateBlock from '../../../components/StateBlock'
 import { useSaisieCourte } from '../../../features/crm/useSaisieCourte'
 import { fetchLeads, updateLead, leadStagePatched, leadPatchedFromServer,
-  relireLeads, leadsRetires, leadsAbsorbes } from '../../../features/crm/store/crmSlice'
+  relireLeads, relireListe, leadsRetires, leadsAbsorbes } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { filterLeads, EMPTY_FILTERS, archivedParam, CONVERSION_STAGE, devisAccepteReference } from '../../../features/crm/stages'
@@ -592,10 +592,10 @@ export default function LeadsPage() {
     })
     : data)
   // L5F-111/112 — après un geste, seuls les leads touchés sont relus ; la
-  // liste entière ne l'est que si l'une de ces lectures échoue.
+  // liste entière (celle demandée à ce moment-là) ne l'est que si l'une de ces lectures échoue.
   const relire = useCallback(async (ids) => {
-    if (!await dispatch(relireLeads(ids))) refetch()
-  }, [dispatch, refetch])
+    if (!await dispatch(relireLeads(ids))) dispatch(relireListe())
+  }, [dispatch])
   const runBulk = async (action, params = {}) => {
     if (!visibleSelected.size) return
     const ids = [...visibleSelected]

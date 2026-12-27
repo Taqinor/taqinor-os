@@ -3,6 +3,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import reducer, {
   fetchLeads, fetchClients, updateLead, createLead, leadsChunkReceived,
   leadPatchedFromServer, leadRelu, leadsRetires, leadsAbsorbes,
+  archiveLead, restoreLead, deleteLead,
 } from './crmSlice'
 import crmApi from '../../../api/crmApi'
 import { dedupeInFlight } from '../../../lib/thunkHelpers'
@@ -558,5 +559,56 @@ describe('fetchLeads — relecture d’une liste déjà chargée', () => {
     liberer()
     await fin
     expect(ids(store)).toEqual(TOUS)
+  })
+})
+
+/* La liste AFFICHÉE et la liste DEMANDÉE diffèrent tant que la première page
+   n'est pas là : un lead touché entre les deux se juge pour chacune. */
+describe('un geste pendant le passage d’une liste à l’autre (actifs, archivés, tous)', () => {
+  const ACTIFS = {}
+  const ARCHIVES = { archived: 'only' }
+  const TOUS = { archived: 'all' }
+  const actif = (id) => ({ ...lead(id), is_archived: false, date_creation: `2026-01-0${id}` })
+  const archive = (id) => ({ ...actif(id), is_archived: true })
+  const ids = (st) => st.leads.map((l) => l.id)
+  const recevoir = (st, params, id, results) => reducer(st, fetchLeads.fulfilled({ results }, id, params))
+  const passer = (de, affiches, vers) => {
+    let st = recevoir(reducer(etatInitial(), fetchLeads.pending('f1', de)), de, 'f1', affiches)
+    st = reducer(st, fetchLeads.pending('f2', vers))
+    return st
+  }
+
+  it.each([
+    ['actifs → archivés', ACTIFS, [actif(2), actif(1)], ARCHIVES, archive(1), [archive(3)], [3, 1]],
+    ['archivés → actifs', ARCHIVES, [archive(2), archive(1)], ACTIFS, actif(1), [actif(3)], [3, 1]],
+    ['actifs → tous', ACTIFS, [actif(2), actif(1)], TOUS, archive(1), [actif(2), actif(1)], [2, 1]],
+    ['tous → actifs', TOUS, [actif(2), actif(1)], ACTIFS, archive(1), [actif(2), actif(1)], [2]],
+  ])('%s : le lead relu suit la liste demandée', (_, de, affiches, vers, relu, servis, attendus) => {
+    // la page servie peut dater d'avant le geste : le lead relu fait foi
+    let st = reducer(passer(de, affiches, vers), leadRelu(relu))
+    st = recevoir(st, vers, 'f2', servis)
+    expect(ids(st)).toEqual(attendus)
+    if (attendus.includes(1)) expect(st.leads.find((l) => l.id === 1).is_archived).toBe(relu.is_archived)
+  })
+
+  it('archiver ou restaurer une seule ligne : même règle', () => {
+    let st = reducer(passer(ACTIFS, [actif(1)], ARCHIVES), archiveLead.fulfilled(archive(1), 'a', 1))
+    expect(ids(recevoir(st, ARCHIVES, 'f2', []))).toEqual([1])
+    st = reducer(passer(ARCHIVES, [archive(1)], ARCHIVES), restoreLead.fulfilled(actif(1), 'r', 1))
+    expect(ids(recevoir(st, ARCHIVES, 'f2', [archive(1)]))).toEqual([])
+  })
+
+  it('fusion : l’absorbée connue va dans les archivés, l’inconnue ne revient pas dans les actifs', () => {
+    let st = reducer(passer(ACTIFS, [actif(2), actif(1)], ARCHIVES), leadsAbsorbes([1]))
+    expect(ids(st)).toEqual([2])
+    expect(ids(recevoir(st, ARCHIVES, 'f2', []))).toEqual([1])
+    st = reducer(passer(ARCHIVES, [archive(1)], ACTIFS), leadsAbsorbes([3]))
+    expect(ids(recevoir(st, ACTIFS, 'f2', [actif(3), actif(2)]))).toEqual([2])
+  })
+
+  it('un lead supprimé pendant le chargement ne revient pas', () => {
+    let st = reducer(passer(ACTIFS, [actif(2), actif(1)], TOUS), deleteLead.fulfilled({ id: 1 }, 'd', 1))
+    st = recevoir(st, TOUS, 'f2', [actif(2), actif(1)])
+    expect(ids(st)).toEqual([2])
   })
 })

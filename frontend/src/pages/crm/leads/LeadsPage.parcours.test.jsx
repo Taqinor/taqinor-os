@@ -1362,6 +1362,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   afterEach(() => {
     for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads']) crmApi[nom].mockReset()
   })
+  const bouton = (nom) => screen.queryByRole('button', { name: nom })
   // Fiche ouverte, le reste de la page est masqué aux rôles : la ligne se lit par son texte.
   const ligne = (nom) => screen.getByText(nom, { selector: 'tr button' }).closest('tr')
   const reposer = () => act(() => new Promise((resolve) => { setTimeout(resolve, 60) }))
@@ -1405,5 +1406,68 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
       expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[PREMIERE])
       expect(ligne('Bravo')).toHaveTextContent(STAGE_LABELS[PREMIERE])
     })
+  })
+
+  const masse = async (geste) => {
+    if (geste === 'Archiver') {
+      await userEvent.click(within(barreMasse()).getByRole('button', { name: geste }))
+    } else {
+      await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Plus d\'actions en masse' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: geste }))
+    }
+  }
+  const versTous = async () => {
+    await userEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+    await userEvent.click(within(await screen.findByRole('radiogroup', { name: 'Filtre leads archivés' }))
+      .getByRole('radio', { name: 'Tous' }))
+    await userEvent.keyboard('{Escape}')
+  }
+  const versBouton = (nom) => () => userEvent.click(bouton(nom))
+
+  it.each([
+    ['« Actifs » → « Archivés »', '', 'Archiver', versBouton('Voir les leads archivés'), 'only'],
+    ['« Archivés » → « Actifs »', '&archived=seuls', 'Restaurer', versBouton('Revenir aux leads actifs'), undefined],
+    ['« Actifs » → « Tous »', '', 'Archiver', versTous, 'all'],
+  ])('%s pendant la relecture d\'une action de masse : le lead touché est à l\'écran', async (_, url, geste, changerDeListe, demande) => {
+    const archives = geste === 'Restaurer'
+    serveur(lead(1, 'Alpha', { is_archived: archives }), lead(2, 'Bravo', { is_archived: archives }))
+    monter({ url: VUE_LISTE_ + url })
+    await attendreLead('Alpha')
+    await userEvent.click(coche('Alpha'))
+    portes = { fiche: porte(), liste: porte() }
+    await masse(geste)
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1, expect.anything()))
+    await changerDeListe()
+    await waitFor(() => expect(crmApi.getLeads.mock.lastCall[0].archived).toBe(demande))
+
+    await portes.fiche.ouvrir()
+    await reposer()
+    await portes.liste.ouvrir()
+    await waitFor(() => expect(bouton('Alpha')).not.toBeNull())
+    await reposer()
+    expect(bouton('Alpha')).not.toBeNull()
+    expect(Boolean(bouton('Bravo'))).toBe(demande === 'all')
+  })
+
+  it('relecture en échec après un changement de liste : c\'est la liste demandée qui est relue', async () => {
+    serveur(lead(1, 'Alpha'), lead(2, 'Bravo'))
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Alpha')
+    await userEvent.click(coche('Alpha'))
+    portes.fiche = porte()
+    crmApi.getLead.mockImplementation(async () => {
+      await portes.fiche.attente
+      throw { response: { status: 500 } }
+    })
+    await masse('Archiver')
+    await versBouton('Voir les leads archivés')()
+    await waitFor(() => expect(bouton('Bravo')).toBeNull())
+    const avant = crmApi.getLeads.mock.calls.length
+    await portes.fiche.ouvrir()
+    await waitFor(() => expect(crmApi.getLeads.mock.calls).toHaveLength(avant + 1))
+    expect(crmApi.getLeads.mock.lastCall[0].archived).toBe('only')
+    await reposer()
+    expect(bouton('Bravo')).toBeNull()
+    expect(bouton('Alpha')).not.toBeNull()
   })
 })
