@@ -1407,20 +1407,33 @@ class RefusJugeLOnduleurDesigneTest(SimpleTestCase):
 
     DEYE, HUAWEI = 'Onduleur hybride Deye 12kW', 'Onduleur réseau Huawei 5kW'
 
-    def _refus(self, designes, motif_deye):
+    def _refus(self, designes, motif_deye, moteur_convient=False):
         from apps.ventes.conception import moteur as M
-        from apps.ventes.conception import porte_calepinage as P
         from apps.ventes.domain.taille import AutoDevisError
 
         def calcul(resultat, lead, company, entrees, toit=None, imposes=None, completer=False):
             designe = (imposes or {}).get('onduleur_produit_id') == 31
             if designe and motif_deye is None:
                 return None
+            if not designe and moteur_convient:
+                return None
             raise AutoDevisError(motif_deye if designe else 'Couple Panneau 710 Wc / %s incompatible.' % self.HUAWEI,
                                  field='panneau_produit_id')
-        with mock.patch.object(P, '_nom_produit', return_value=self.DEYE):
-            resultat = M.ResultatConception(marche='residentiel', entrees_utilisees={}, empreinte='e', niveau_regles=15)
-            return M._calcul_et_repli(resultat, calcul, ('lead', 'societe', None), None, {'nb_panneaux': 12}, designes)
+        # Le catalogue seul est doublé (lot 90, C1) : doubler un nom de ``porte_calepinage`` cachait un import mort.
+        fiche = SimpleNamespace(nom=self.DEYE, is_archived=False, prix_vente=Decimal('9000'))
+        with mock.patch('apps.stock.selectors.get_produit_scoped', return_value=fiche):
+            self.resultat = M.ResultatConception(marche='residentiel', entrees_utilisees={}, empreinte='e',
+                                                 niveau_regles=15)
+            return M._calcul_et_repli(self.resultat, calcul, ('lead', 'societe', None), None, {'nb_panneaux': 12},
+                                      designes)
+
+    def test_lot90_designe_refuse_le_materiel_du_moteur_prend_le_relais_et_c_est_dit(self):
+        """Lot 90, C1 — le désigné refusé et le matériel du moteur accepté : la conception aboutit, sans lui."""
+        self.assertIsNone(self._refus({'onduleur_produit_id': 31}, 'Tension trop haute pour cet onduleur.', True))
+        self.assertEqual(self.resultat.imposes_retenus, {'nb_panneaux': 12})
+        [ecartee] = self.resultat.designations_ecartees
+        self.assertIn('Tension trop haute pour cet onduleur', ecartee['message'])
+        self.assertIn('le matériel choisi par le moteur', ecartee['message'])
 
     def test_le_refus_nomme_l_onduleur_designe_et_se_tait_quand_il_convient(self):
         deye = {'onduleur_produit_id': 31}
@@ -1622,7 +1635,8 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
             intention = pl.IntentionDevis(origine=pl.ORIGINE_AUTO, company=None,
                                           cible=pl.CibleDevis(nb_panneaux=compte))
             devis = SimpleNamespace(pk=5, company='societe', lead=None, taux_tva=None, remise_globale=None,
-                                    statut='brouillon', refresh_from_db=lambda *a, **k: None)
+                                    statut='brouillon', refresh_from_db=lambda *a, **k: None,
+                                    lignes=SimpleNamespace(select_related=lambda *_: []))
             with mock.patch.object(B, '_imposition_de_la_version', return_value=None), \
                     mock.patch.object(R, 'dimensionneur_de_la_conception', return_value=None), \
                     mock.patch.object(decisions, 'decider_taille_residentielle', return_value=None), \

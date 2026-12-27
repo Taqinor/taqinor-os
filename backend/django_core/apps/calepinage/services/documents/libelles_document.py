@@ -308,6 +308,18 @@ LIBELLES = {
     'prod_devis_envoye': {
         'fr': 'Devis %s envoyé%s (kWh/an)',
         'en': 'Quote %s sent%s (kWh/year)'},
+    # Lot 90, A58 — la production du devis reçu et d'où elle vient, quand aucun tableau ne la dit.
+    'prod_devis_retenue': {
+        'fr': "Production retenue par le devis %s : %s kWh par an, lue dans %s.",
+        'en': 'Yield used by quote %s: %s kWh per year, read from %s.'},
+    'prod_devis_retenue_egale': {
+        'fr': "Production retenue par le devis %s : %s kWh par an, le même chiffre que cette étude ; lue dans %s.",
+        'en': 'Yield used by quote %s: %s kWh per year, the same figure as this study; read from %s.'},
+    'prod_devis_source': {
+        'fr': 'La production du devis est lue dans %s.', 'en': "The quote's yield is read from %s."},
+    'prod_source_etude_horaire': {'fr': 'son étude heure par heure', 'en': 'its hour-by-hour study'},
+    'prod_source_etude_ci': {'fr': "son étude d'autoconsommation", 'en': 'its self-consumption study'},
+    'prod_source_enregistree': {'fr': 'le chiffre enregistré avec lui', 'en': 'the figure saved with it'},
     'prod_option_sans': {'fr': ', option sans batterie', 'en': ', option without battery'},
     'prod_option_avec': {'fr': ', option avec batterie', 'en': ', option with battery'},
     'prod_devis_envoye_autre_conception': {

@@ -832,7 +832,7 @@ etape('PA2.5-ACAL392-ACAL395-ACAL443-ACAL453-ACAL446-ACAL444-resultats', ['ACAL3
     // L3 (maquette Electrique) : la liste COURTE de l'étape ne compte que SES contrôles (`PretAEnvoyer filtre="electrique"`).
     const n = (pret.controles ?? []).filter((c) => groupeDuControle(c) === 'electrique'
       && (c.etat === 'bloquant' || c.etat === 'a_regler')).length
-    const attendu = n > 0 ? `${n} point${n > 1 ? 's' : ''} à régler` : 'Prêt à envoyer'
+    const attendu = n > 0 ? `${n} point${n > 1 ? 's' : ''} à régler (électrique)` : 'Prêt à envoyer'
     await expect(page.getByTestId('cal-electrique-synthese'), `synthèse (${n} points électriques servis)`).toHaveText(attendu, T)
     // L3 — aucune section au premier niveau : les 8 vivent sous « Réglages avancés » (replié).
     const sections = page.locator('[data-testid^="cal-electrique-section-"]')

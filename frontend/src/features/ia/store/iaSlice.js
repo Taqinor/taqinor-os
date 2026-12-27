@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
 import iaApi from '../../../api/iaApi'
 import {
   marquerNote, construireContexte, ditUnePanne, normaliserCapacites, CAPACITES_PAR_DEFAUT,
+  ASSISTANT_INDISPONIBLE_FR, erreurAssistant, reponseLisible,
 } from '../copilotMessages.js'
 import { instantaneDiagnostic } from '../../../lib/tamponDiagnostic.js'
 import {
@@ -68,9 +69,10 @@ export const queryAgent = createAsyncThunk('ia/queryAgent', async (arg, { reject
     const images = imagesDe(arg)
     // Sans image, l'appel garde EXACTEMENT sa forme d'avant (trois arguments).
     const res = await iaApi.queryAgent(questionDe(arg), contexte, progressionId, ...(images.length ? [images] : []))
+    if (!reponseLisible(res?.data)) return rejectWithValue(ASSISTANT_INDISPONIBLE_FR)
     return { ...res.data, recu_le: Date.now() }
   } catch (err) {
-    return rejectWithValue(err.response?.data ?? err.message)
+    return rejectWithValue(erreurAssistant(err))
   } finally {
     clearInterval(sonde)
   }
@@ -126,6 +128,8 @@ export const confirmAgentAction = createAsyncThunk(
   async ({ token }, { rejectWithValue }) => {
     try {
       const res = await iaApi.confirmAction(token)
+      // B21 — une page HTML en 200 ne dit pas que l'action est faite : « incertain », jamais « confirmée ».
+      if (!reponseLisible(res?.data)) return rejectWithValue({ message: null, incertain: true })
       if (res.data && res.data.ok === false) {
         const message = refusNomme(res.data.detail)
         // D-COP-5 — l'assistant reprend aussi après un ÉCHEC (il dit pourquoi

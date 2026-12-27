@@ -415,7 +415,34 @@ PANNEAU_MARQUES = (
 WATT_RE = re.compile(r'(\d{3,4})\s*(?:wc|w)\b', re.IGNORECASE)
 
 
-def est_panneau(nom, exclut=None):
+#: Lot 90, C8 — un nom de PRESTATION (« Nettoyage des panneaux ») n'est pas un panneau. Deux listes : le
+#: travail d'entretien, puis les mots qu'un vrai panneau peut porter aussi (« Fourniture et pose panneaux 710 W »).
+ENTRETIEN_RE = re.compile(r"nettoyage|lavage|entretien|maintenance|d[eé]pannage|visite|main[ -]d.\s?(?:oe|œ)uvre")
+POSE_RE = re.compile(r"\bpose\b|installation|montage|d[eé]pose|transport|livraison|manutention|mise en service")
+
+
+#: Un kit vendu par sa puissance : « Kit installation solaire 3 kWc : 6 panneaux ».
+KIT_KWC_RE = re.compile(r'\bkit\b.*\d\s*kwc\b')
+#: « sans maintenance », « sans pose » : le travail est nié, il n'est pas vendu.
+TRAVAIL_NIE_RE = re.compile(r"\bsans\s+(?:aucune?\s+)?(?:%s|%s)" % (ENTRETIEN_RE.pattern, POSE_RE.pattern))
+
+
+def est_prestation(nom):
+    """Lot 90, C8 et A61 — le texte ``nom`` nomme-t-il un travail plutôt qu'un article ? Un mot d'entretien ou de pose,
+    sauf écrit APRÈS le panneau vendu (« Panneau solaire Jinko, entretien offert », « Panneau solaire (pose
+    comprise) »), après une fourniture (« Fourniture et pose de panneaux ») ou nié (« sans maintenance ») ; pour la
+    pose, sauf aussi un wattage lisible ou un kit chiffré en kWc (« Kit installation solaire 3 kWc : 6 panneaux »).
+    LA règle du PDF, du calcul et de la révision. Fonction PURE."""
+    d = TRAVAIL_NIE_RE.sub(' ', (nom or '').lower())
+    travail = ENTRETIEN_RE.search(d) or (
+        None if WATT_RE.search(d) or KIT_KWC_RE.search(d) else POSE_RE.search(d))
+    if travail is None:
+        return False
+    avant = d[:travail.start()]
+    return 'fourniture' not in avant and not est_panneau(avant)
+
+
+def est_panneau(nom, exclut=None, prestation_exclue=True):
     """Le texte ``nom`` désigne-t-il un PANNEAU photovoltaïque ?
 
     ``exclut`` — prédicat OPTIONNEL ``(texte minusculé) -> bool`` qui dit
@@ -425,9 +452,14 @@ def est_panneau(nom, exclut=None):
     marque de panneau n'est jamais un panneau. Absent ⇒ aucune exclusion
     (l'appelant a déjà filtré lui-même, comme le fait le seeder).
 
+    ``prestation_exclue`` — lot 90, C8 : une prestation (:func:`est_prestation`) n'est jamais un panneau ;
+    faux pour relire un devis déjà envoyé comme il est parti.
+
     Fonction PURE : ni Django, ni base, ni I/O.
     """
     d = (nom or '').lower()
+    if prestation_exclue and est_prestation(d):
+        return False
     if PANNEAU_RE.search(d):
         return True
     if exclut is not None and exclut(d):

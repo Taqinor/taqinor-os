@@ -73,6 +73,7 @@ import { TEINTE_OMBRAGE_NON_CALCULE, creerPlageDuToit, couleurSurPlage, phraseCo
 import { signerSources, tableOmbrage, type TableOmbrage } from './tableOmbrage'; // ACAL459
 import { facteurVueCiel, vueCielDuPan, type FacteurVueCiel } from './vueCiel'; // ACAL460
 import { type Ctx } from './context';
+import { accord, compte } from './accord';
 import { redessinerSansReposer } from './panExistant'; // ACAL1900
 
 export interface ShadingUiDeps {
@@ -508,14 +509,14 @@ export function phraseOmbrageParModule(
   if (!posees.length) return null;
   const shaded = posees.filter((r) => r.maskedHours > 0);
   if (!shaded.length) {
-    return `Ombrage par module (lecture géométrique, ${posees.length} module(s)) : aucune heure masquée — `
+    return `Ombrage par module (lecture géométrique, ${compte(posees.length, 'module')}) : aucune heure masquée — `
       + 'les obstructions renseignées ne couvrent la trajectoire solaire d’aucun module.';
   }
   const hours = shaded.map((r) => r.maskedHours);
   const firstMonths = shaded.map((r) => r.firstMonthIndex).filter((m): m is number => m != null);
   const earliestMonth = firstMonths.length ? Math.min(...firstMonths) : null;
   return 'Ombrage par module (lecture géométrique, sur 288 heures représentatives = 12 mois × 24 h) : '
-    + `${shaded.length} module(s) sur ${posees.length} couvert(s) par une obstruction, de ${heuresLisibles(Math.min(...hours))} à ${heuresLisibles(Math.max(...hours))} heure(s)`
+    + `${compte(shaded.length, 'module')} sur ${posees.length} ${accord(shaded.length, 'couvert')} par une obstruction, de ${heuresLisibles(Math.min(...hours))} à ${heuresLisibles(Math.max(...hours))} ${accord(Math.max(...hours), 'heure')}`
     + (earliestMonth != null ? `, dès ${HEATMAP_MONTH_LABELS[earliestMonth]}` : '')
     + '. Aucune production n’est calculée ici.';
 }
@@ -655,7 +656,7 @@ export function filtrerEmplacementsSousSeuil(
     refuse: false,
     champ: null,
     motif: ecartes.length
-      ? `Seuil d’accès solaire de ${pctAcces(seuilSaisi)} : ${ecartes.length} emplacement(s) sur ${total} écarté(s) ` +
+      ? `Seuil d’accès solaire de ${pctAcces(seuilSaisi)} : ${compte(ecartes.length, 'emplacement')} sur ${total} ${accord(ecartes.length, 'écarté')} ` +
         `du posable avant le pavage (accès solaire calculé sous le seuil).`
       : `Seuil d’accès solaire de ${pctAcces(seuilSaisi)} : aucun des ${total} emplacements n’est sous le seuil — ` +
         `la pose est celle d’aujourd’hui.`,
@@ -808,15 +809,15 @@ export function htmlProposition(
   }
   if (!proposal && tousSous != null && tousSous > 0) {
     // ACAL1296 (d) — le moteur ne propose pas de vider le pan (`proposeShadedRemoval`) : ce silence est DIT, jamais tu.
-    return `<div class="mt-1 opacity-80" id="rp9-solar-access-tous">Aucun retrait proposé : les ${tousSous} module(s) de ce pan sont sous ` +
+    return `<div class="mt-1 opacity-80" id="rp9-solar-access-tous">Aucun retrait proposé : ${accord(tousSous, 'le seul module de ce pan est', `les ${tousSous} modules de ce pan sont`)} sous ` +
       `${esc(pctFr(seuil))} (${origine === 'dossier' ? 'seuil de ce dossier' : 'seuil de votre société'}) ; les retirer viderait le pan.</div>`;
   }
   if (!proposal) return '';
   return `<div class="mt-2 border border-white/10 bg-nuit-900/40 p-2">` +
-    `<div><span class="font-semibold text-white">Proposition</span> — retirer les ` +
-    `<span class="fig">${proposal.count}</span> module(s) dont l’accès solaire est sous ` +
+    `<div><span class="font-semibold text-white">Proposition</span> — retirer ${accord(proposal.count, '', 'les ')}` +
+    `<span class="fig">${proposal.count}</span> ${accord(proposal.count, 'module')} dont l’accès solaire est sous ` +
     `${esc(pctFr(proposal.threshold))} (${origine === 'dossier' ? `seuil de ce dossier (${esc(pctFr(proposal.threshold))})` : 'seuil de votre société'}) : <span class="fig">−${esc(proposal.kwcLost.toLocaleString('fr-FR', { maximumFractionDigits: 2 }))}</span> kWc, ` +
-    `accès solaire moyen des ${proposal.remaining} restants ` +
+    `accès solaire moyen ${accord(proposal.remaining, 'du restant', `des ${proposal.remaining} restants`)} ` +
     `<span class="fig">${esc(pctFr(proposal.averageBefore))}</span> → <span class="fig">${esc(pctFr(proposal.averageAfter))}</span>.</div>` +
     `<div class="mt-1 opacity-80">Modules visés : ${esc(modulesVises)}.</div>` + // CALX111 câblage
     (peutRetirer
@@ -1120,7 +1121,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
    *  entrent dans le calcul (`activeShadeEntries` ne lit que `obstaclesDuPan`, ceux rangés au pan actif). */
   const sansObstructionSaisie = (): string => {
     const n = (ctx.areas ?? []).reduce((s, a) => s + (a.id === ctx.activeAreaId ? ctx.obstacles : a.obstacles ?? []).length, 0) - obstaclesDuPan(ctx).length;
-    return n > 0 ? `aucune obstruction sur ce pan ; ${n} sur le reste du toit, non prise(s) en compte dans le calcul de ce pan`
+    return n > 0 ? `aucune obstruction sur ce pan ; ${n} sur le reste du toit, non ${accord(n, 'prise')} en compte dans le calcul de ce pan`
       : 'aucune obstruction n’a été saisie';
   };
 
@@ -1242,7 +1243,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const lossPct = Math.round((1 - s.annualFactor) * 100);
     horizonNoteEl.textContent =
       s.maskedHours > 0
-        ? `Horizon PVGIS : ${s.maskedHours} heure(s) sur 288 (12 mois × 24 h) masquée(s) par le relief lointain — ` +
+        ? `Horizon PVGIS : ${compte(s.maskedHours, 'heure')} sur 288 (12 mois × 24 h) ${accord(s.maskedHours, 'masquée')} par le relief lointain — ` +
           `−${lossPct} % de production annuelle (part diffuse et réfléchie conservée, selon la hauteur du soleil). Poste séparé de l’ombrage proche.`
         : 'Horizon PVGIS renseigné : aucune heure masquée pour ce champ.';
   }
@@ -1528,7 +1529,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const proposalHtml = htmlProposition(proposal, seuil, !!deps.removePanels, modulesVises, origineSeuil, tousSous);
     el.innerHTML =
       `<div><span class="font-semibold text-white">Accès solaire (${esc(periode)})</span> — ` +
-      `moyenne du pan <span class="fig">${esc(pct(s.average))}</span> sur ${s.count} module(s), ` +
+      `moyenne du pan <span class="fig">${esc(pct(s.average))}</span> sur ${compte(s.count, 'module')}, ` +
       `du plus ombragé <span class="fig">${esc(pct(s.min))}</span> au plus dégagé <span class="fig">${esc(pct(s.max))}</span>` +
       (s.lowCount && seuil != null ? `, dont ${s.lowCount} sous le seuil ${origineSeuil === 'dossier' ? 'de ce dossier' : 'de votre société'} (${esc(pct(seuil))})` : '') +
       '.</div>' +
@@ -1586,7 +1587,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const r = cellIndex >= 0 && cellIndex < readings.length ? readings[cellIndex] : null;
     if (!r) return null;
     const ombrage = r.maskedHours > 0 && r.firstMonthIndex != null
-      ? `Ombrage : ${heuresLisibles(r.maskedHours)} heure(s) sur 288 masquée(s) par une obstruction, dès ${HEATMAP_MONTH_LABELS[r.firstMonthIndex]}.`
+      ? `Ombrage : ${heuresLisibles(r.maskedHours)} ${accord(r.maskedHours, 'heure')} sur 288 ${accord(r.maskedHours, 'masquée')} par une obstruction, dès ${HEATMAP_MONTH_LABELS[r.firstMonthIndex]}.`
       : 'Ombrage : aucune heure masquée pour ce module.';
     // ACAL729 — accès annuel du module et sa chaîne (table servie), en TÊTE ; rien d'inventé sinon.
     return teteInfoBulleModule(accesAnnuelDuModule(cellIndex), chaine) + ombrage;
@@ -1736,8 +1737,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
         noteEl.textContent = perte
           ? `Ombrage (ombres tracées, obstacles de toiture à hauteur saisie, objets d’environnement), ${perte} (${servie != null ? 'simulation' : 'estimation : heures masquées ramenées à la part diffuse ~25 %'}).${renvoiHypothese}`
           : !lastEntryCount
-            ? 'Obstruction(s) renseignée(s) sous le niveau du toit : aucune heure masquée pour ce champ.'
-            : 'Obstruction(s) renseignée(s) : aucune heure masquée pour ce champ.';
+            ? 'Obstructions renseignées sous le niveau du toit : aucune heure masquée pour ce champ.'
+            : 'Obstructions renseignées : aucune heure masquée pour ce champ.';
       }
     }
     if (!listEl) return;
@@ -1891,7 +1892,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       setStatus('Retrait impossible sur cette disposition — rien n’a changé.');
       return;
     }
-    setStatus(`${removed} module(s) retiré(s) — Ctrl+Z annule ce geste.`);
+    setStatus(`${compte(removed, 'module retiré')} — Ctrl+Z annule ce geste.`);
     // Lot 20 — la carte se relit D'ABORD sur la pose d'après retrait : un redessin qui échoue (ou une pose remise plus tard) ne la
     // laisse jamais sur l'ancienne proposition (mêmes modules, bouton encore actif) pendant que l'en-tête dit le nouveau compte.
     rafraichirAccesPublie();

@@ -1144,7 +1144,7 @@ def production_annoncee_du_devis(devis_id, company):
     jour = cree.date() if hasattr(cree, 'date') else cree
     return {'regles_a_jour': regles_au_moins(devis, REGLES_POSE_REELLE_2111),
             # D-ACAL-325 : une base ESTIMÉE aux pans dessinés n'est pas une pose simulée servie
-            'servie': base is not None and base.get('source') != 'pose_dessinee', 'motif': motif,
+            'servie': bool(base) and not base.get('estimee') and base.get('source') != 'pose_dessinee', 'motif': motif,
             # D-ACAL-310 : base servie mais simulation incomplète (borne haute), lu sur le fait
             'incomplete': isinstance(base, dict) and base.get('complete') is False,
             'signe': devis_est_signe(devis),
@@ -1350,15 +1350,14 @@ def comparaison_calepinage_devis(devis):
     brouillon : la comparaison reste LISIBLE (elle informe l'arbitrage), mais
     aucun appelant n'a le droit de l'appliquer.
     """
-    from .services import _is_panel, compte_moteur_du_layout
+    from .domain.classe_ligne import texte_de_panneau
+    from .services import compte_moteur_du_layout
 
     if devis is None:
         return None
     statut = getattr(devis, 'statut', '')
-    stocke = 0
-    for ligne in devis.lignes.all():
-        if _is_panel(ligne.designation):
-            stocke += int(ligne.quantite or 0)
+    stocke = sum(int(ligne.quantite or 0) for ligne in devis.lignes.all()
+                 if texte_de_panneau(ligne, ligne.designation, devis=devis))
 
     if statut != STATUT_RECALCULABLE:
         return {

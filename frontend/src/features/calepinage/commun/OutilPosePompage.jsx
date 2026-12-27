@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { manquesAtelierPompage } from '../../ventes/quote/entreesPompageLead'
 import { PHRASE_SANS_VARIATEUR } from '../../ventes/etudePompagePreviewPur'
 import { totalPose } from '../surfacePose'
+import { compte } from '@roofpro/accord'
 
 /* ACAL1268 (D-ACAL-66 = outil_pose) — l'atelier d'un lead de POMPAGE est un outil de pose : le renvoi clair vers le devis
    agricole, là où le pompage se chiffre. `phrase` dit ce que l'écran ne montre pas. Le lien ouvre le devis agricole dont la
@@ -50,7 +51,7 @@ function EcartDevisPompage({ contexte }) {
   const id = devis.lie ? contexte?.cible?.devis_agricole?.id : null
   return (
     <p role="alert" className="m-0">
-      {devis.panneaux} {devis.panneaux === 1 ? 'panneau' : 'panneaux'} au devis, {poses} posés dans l’atelier.
+      {devis.panneaux} {devis.panneaux === 1 ? 'panneau' : 'panneaux'} au devis, {compte(poses, 'posé')} dans l’atelier.
       {id != null && <> <Link to={`/ventes/devis/${id}`} className="cal-res-lien">Mettre à jour le devis</Link></>}
     </p>
   )

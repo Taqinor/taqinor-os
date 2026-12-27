@@ -9,6 +9,7 @@ import EtatEcranAtelier from './atelier/EtatEcranAtelier'
 import { refusServeur } from './commun/refusServeur'
 import Pourquoi from './commun/Pourquoi'
 import ZoneEcriture from './commun/ZoneEcriture'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    CAL196 — L'ÉCRAN « DOSSIERS RÉGLEMENTAIRES » DU CALEPINAGE.
@@ -428,7 +429,7 @@ function Dossier({ dossier, calepinageId, onGenere, onEnregistre }) {
             className="rounded border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs text-destructive"
             data-testid={`acal824-perime-${dossier.id}`}
           >
-            Vérifié il y a plus de {gabarit.verification_max_jours} jours : redemandez le formulaire au distributeur
+            Vérifié il y a plus de {compte(gabarit.verification_max_jours, 'jour')} : redemandez le formulaire au distributeur
           </p>
         )
         : null}

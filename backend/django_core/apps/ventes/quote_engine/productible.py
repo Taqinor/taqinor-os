@@ -67,12 +67,25 @@ _CITY_ALIASES = {
 }
 
 
-def production_mensuelle(annuel) -> list:
+def _poids_du_profil(profil):
+    """Les parts mensuelles (somme 1) des 12 mois ``profil`` d'une base de production, ``None`` si illisible."""
+    try:
+        mois = [float(m) for m in profil or ()]
+    except (TypeError, ValueError):
+        return None
+    if len(mois) != 12 or min(mois) < 0 or not 0 < sum(mois) < float("inf"):
+        return None
+    return [m / sum(mois) for m in mois]
+
+
+def production_mensuelle(annuel, profil=None) -> list:
     """PRODMOIS — 12 productibles MENSUELS (kWh/mois) à partir du productible
     ANNUEL RÉEL du devis. ``[]`` quand l'annuel est absent, nul ou illisible.
 
-    MÊME DÉRIVATION, AU CARACTÈRE PRÈS, que ``public_views._monthly_production``
-    (la série servie à la proposition en ligne) : on distribue un total RÉEL
+    SEULE DÉRIVATION, lue aussi par ``public_views._monthly_production``
+    (la série servie à la proposition en ligne). ACAL999 — ``profil`` : les 12 mois
+    (kWh/kWc) de la base de production du devis, quand elle les porte ; le total annuel
+    est alors réparti selon EUX, inchangé. Sans eux : on distribue un total RÉEL
     (``build_quote_data`` → ``prod_kwh``, qui reprend l'étude/PVGIS stockée
     quand elle existe) sur les poids GHI normalisés du Maroc
     (``constants.MOROCCO_SOLAR_MONTHLY_WEIGHTS``, dérivation UNIQUE de la table
@@ -88,7 +101,7 @@ def production_mensuelle(annuel) -> list:
         return []
     if annuel <= 0:
         return []
-    return [round(annuel * w) for w in MOROCCO_SOLAR_MONTHLY_WEIGHTS]
+    return [round(annuel * w) for w in _poids_du_profil(profil) or MOROCCO_SOLAR_MONTHLY_WEIGHTS]
 
 
 def _normalize_city(city) -> str:

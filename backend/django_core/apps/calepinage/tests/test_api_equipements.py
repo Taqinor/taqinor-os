@@ -327,6 +327,19 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(ecart['calepinage']['produit'], self.choisi.pk)
         self.assertNotIn('prix', str(reponse.data))
 
+    def test_lot90_a64_un_nettoyage_range_panneau_n_est_pas_compte(self):
+        """Lot 90, A64 — « Quel matériel garder ? » disait 11 panneaux pour 9 vendus : l'ancienne ligne « Nettoyage des
+        panneaux » × 2 porte encore le rôle rangé « panneau »."""
+        panneau = self._produit(nom='Panneau Jinko 550W', type_fiche='panneau')
+        service = Produit.objects.create(company=self.company, nom='Nettoyage des panneaux', sku='NET', prix_vente=100)
+        for produit, quantite in ((panneau, 9), (service, 2)):
+            self.lie.lignes.create(produit=produit, designation=produit.nom, quantite=quantite, prix_unitaire=100,
+                                   role_devis='panneau')
+        pose = {'produit': panneau.pk, 'designation': panneau.nom, 'quantite': 10}
+        with mock.patch('apps.calepinage.services.arbitrage_devis._panneaux_retenus', return_value=pose):
+            ecarts = {e['element']: e for e in self.api.get(self.url).data['ecarts']}
+        self.assertEqual(ecarts['panneau']['devis']['quantite'], 9)
+
     def _onduleur_juge(self, pct, *, statut='brouillon'):
         """Le même onduleur des deux côtés, la même pose, et ``pct`` d'écrêtage rangé par la simulation du jour."""
         from apps.ventes.domain import ecretage_onduleur
@@ -389,6 +402,52 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(choix.status_code, 200, choix.data)
         self.assertEqual([e for e in choix.data['ecarts'] if e['element'] == 'onduleur'], [])
 
+    def test_lot90_pompage_compare_pompe_et_variateur_jamais_un_onduleur(self):
+        """D-ACAL-321/322 — un devis avec pompe et variateur : la question porte sur la pompe et le variateur du
+        dimensionnement, jamais sur l'onduleur que l'étape Électrique jugerait. Le choix est noté, le devis intact ;
+        le variateur du calcul change : sa question se repose."""
+        pompe, autre, variateur, calcule = (Produit.objects.create(
+            company=self.company, nom=nom, sku=f'LOT90-{nom}', prix_achat=Decimal('999'), prix_vente=Decimal('1500'),
+            role_pompage=role, pompe_kw=Decimal(kw)) for nom, role, kw in (
+                ('Pompe 5,5 kW', 'pompe', '5.5'), ('Pompe 7,5 kW', 'pompe', '7.5'),
+                ('Variateur 5,5 kW', 'variateur_pompage', '5.5'),
+                ('Variateur 7,5 kW', 'variateur_pompage', '7.5')))
+        self.lie.lignes.all().delete()
+        for produit in (pompe, variateur):
+            LigneDevis.objects.create(devis=self.lie, produit=produit, designation=produit.nom, quantite=Decimal('1'),
+                                      prix_unitaire=Decimal('100'), type_ligne='produit')
+
+        def dimensionner(du_calcul):
+            self.calepinage.refresh_from_db()
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={**self.calepinage.resultat, **{
+                'pompage_dernier': {'pompe': {'produit': autre.pk, 'nom': autre.nom},
+                                    'variateur': {'produit': du_calcul.pk, 'nom': du_calcul.nom}}}})
+
+        dimensionner(calcule)
+        servi = self.api.get(self.url).data
+        self.assertEqual([(e['element'], e['devis']['produit'], e['calepinage']['produit'], e['choisi'])
+                          for e in servi['ecarts']],
+                         [('pompe', pompe.pk, autre.pk, None), ('variateur', variateur.pk, calcule.pk, None)])
+        self.assertIn('pompe, variateur', servi['phrase'])
+        self.assertNotIn('prix', str(servi))
+        exemple = json.loads((Path(__file__).resolve().parents[1] / 'contract_samples' / 'calepinage_ecarts_devis.json'
+                              ).read_text(encoding='utf-8'))['exemple_pompage']
+        self.assertEqual([set(e) for e in servi['ecarts']], [set(e) for e in exemple['ecarts']])
+        lignes = list(self.lie.lignes.order_by('pk').values_list('produit_id', 'quantite'))
+        reponse = self.api.post(self.url_choix, {'garde': {'pompe': 'devis', 'variateur': 'calepinage'},
+                                                 'jeton': servi['jeton']}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual([e['choisi'] for e in reponse.data['ecarts']], ['devis', 'calepinage'])
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat['pompage_saisie']['pompe_gardee'], 'devis')
+        self.assertEqual(self.calepinage.resultat['entree_electrique'],
+                         {'onduleur_produit': self.choisi.pk, 'nombre_onduleurs': 1})
+        self.assertEqual(list(self.lie.lignes.order_by('pk').values_list('produit_id', 'quantite')), lignes)
+        dimensionner(autre)
+        self.assertEqual([e['choisi'] for e in self.api.get(self.url).data['ecarts']], ['devis', None])
+        dimensionner(variateur)
+        self.assertEqual([e['element'] for e in self.api.get(self.url).data['ecarts']], ['pompe'])
+
     def test_garder_le_devis_ramene_l_onduleur_du_devis(self):
         jeton = self.api.get(self.url).data['jeton']
         reponse = self.api.post(self.url_choix, {'garde': 'devis', 'jeton': jeton}, format='json')
@@ -409,7 +468,7 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         batterie, choisi », pour que la mise à jour du devis retire la batterie. Mutant « rien d'écrit » : rouge."""
         batterie = self._produit(nom='Batterie 5 kWh', type_fiche='batterie')
         LigneDevis.objects.create(devis=self.lie, produit=batterie, designation=batterie.nom, quantite=Decimal('1'),
-                                  prix_unitaire=Decimal('100'), type_ligne='produit', variante='')
+                                  prix_unitaire=batterie.prix_vente, type_ligne='produit', variante='')
         Calepinage.objects.filter(pk=self.calepinage.pk).update(
             roof_layout={'version': 2, 'zones': [], 'scenario': 'avec_batterie', 'battery': {'kwh': 5}})
         servi = self.api.get(self.url).data
@@ -454,6 +513,61 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(refus.status_code, 409, refus.data)
         self.assertIn('Onduleur hybride 8 kW', refus.data['garde'])
         self.assertEqual(self.api.get(self.url).data['jeton'], jeton)
+
+    def test_hybride_designe_le_devis_garde_sa_batterie_et_la_question_le_dit(self):
+        """Lot 90 (B46) — l'hybride du calepinage est celui du devis, seule la batterie diffère. « Garder le
+        calepinage » laissait la batterie au devis (D-ACAL-159) : le geste promettait son retrait, et la question
+        revenait. Mutant « refus seulement quand l'onduleur diffère » : 200, rouge."""
+        hybride = self._produit(nom='Onduleur hybride 8 kW', type_fiche='onduleur')
+        batterie = self._produit(nom='Batterie 5 kWh', type_fiche='batterie')
+        self.lie.lignes.update(produit=hybride, designation=hybride.nom)
+        LigneDevis.objects.create(devis=self.lie, produit=batterie, designation=batterie.nom, quantite=Decimal('1'),
+                                  prix_unitaire=Decimal('100'), type_ligne='produit', variante='')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            resultat={'entree_electrique': {'onduleur_produit': hybride.pk, 'nombre_onduleurs': 1}})
+        Devis.objects.filter(pk=self.lie.pk).update(roof_layout={'_designations': {'onduleur': hybride.pk}})
+        servi = self.api.get(self.url).data
+        ecart, = servi['ecarts']
+        self.assertEqual(ecart['element'], 'batterie')
+        self.assertNotIn('retirée', ecart['geste'])
+        self.assertIn('Onduleur hybride 8 kW', ecart['geste'])
+        refus = self.api.post(self.url_choix, {'garde': 'calepinage', 'jeton': servi['jeton']}, format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertIn('onduleur réseau', refus.data['garde'])
+        self.assertEqual(ecart['calepinage_refuse'], refus.data['garde'])  # B61 : dit avant, l'écran grise ce côté
+        self.assertEqual(self.api.get(self.url).data['jeton'], servi['jeton'])
+
+    def test_batterie_saisie_a_la_main_la_question_dit_qu_elle_reste(self):
+        """Lot 90 (B48) — « sans batterie » devant une batterie au prix ou à la quantité tapés : la mise à jour la
+        gardait et la question revenait. Le refus la nomme ; au prix du catalogue, le choix passe."""
+        batterie = self._produit(nom='Batterie 5 kWh', type_fiche='batterie')
+        LigneDevis.objects.create(devis=self.lie, produit=batterie, designation=batterie.nom, quantite=Decimal('1'),
+                                  prix_unitaire=batterie.prix_vente, type_ligne='produit', variante='')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(roof_layout={'version': 2, 'zones': []})
+        ligne = self.lie.lignes.filter(produit=batterie)
+
+        def choisir_sans():
+            servi = self.api.get(self.url).data
+            ecart, = [e for e in servi['ecarts'] if e['element'] == 'batterie']
+            return ecart['geste'], self.api.post(
+                self.url_choix, {'garde': 'calepinage', 'jeton': servi['jeton']}, format='json')
+
+        for champs in ({'prix_unitaire': batterie.prix_vente + 1}, {'quantite_manuelle': True},
+                       {'prix_manuel': True}, {'remise': Decimal('5')}):
+            with self.subTest(**champs):
+                avant = ligne.values(*champs).get()
+                ligne.update(**champs)
+                geste, refus = choisir_sans()
+                self.assertEqual(refus.status_code, 409, refus.data)
+                for phrase in (geste, refus.data['garde']):
+                    self.assertIn('« Batterie 5 kWh » porte un prix ou une quantité saisis à la main', phrase)
+                self.assertTrue(ligne.exists())
+                ligne.update(**avant)
+        geste, accepte = choisir_sans()
+        self.assertNotIn('saisis à la main', geste)
+        self.assertEqual(accepte.status_code, 200, accepte.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.roof_layout['scenarioSource'], 'choix')
 
     def test_choix_par_article_mal_forme_nomme_le_champ(self):
         for garde in ({}, {'structure': 'devis'}, {'onduleur': 'autre'}, {'onduleur': ['devis']}, ['devis'], None):

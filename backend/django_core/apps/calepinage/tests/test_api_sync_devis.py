@@ -474,6 +474,8 @@ class ApercuBrouillonLibreSansBaseTest(SimpleTestCase):
         self.assertEqual(_role_de_ligne(ligne(None, 'Désignation libre', produit)), 'onduleur_reseau')
         self.assertEqual(_role_de_ligne(ligne(None, 'Onduleur réseau Huawei 20 kW')), 'onduleur_reseau')
         self.assertEqual(_role_de_ligne(ligne('', 'Onduleur hybride Deye 5kW Monophasé')), 'onduleur_hybride')
+        self.assertNotEqual(_role_de_ligne(ligne('panneau', 'Nettoyage des panneaux')), 'panneau')  # lot 90, C16
+        self.assertEqual(_role_de_ligne(ligne('panneau', 'Panneau Jinko 550W')), 'panneau')
         self.assertFalse(str(_role_de_ligne(ligne(None, 'Pompe immergée 4 pouces')) or '').startswith('onduleur_'))
 
     def test_phrase_ne_dit_jamais_aucun_onduleur(self):

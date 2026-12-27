@@ -12,6 +12,7 @@ Run :
 """
 import contextlib
 import copy
+import datetime
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -296,25 +297,24 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
             base_de_production, base_depuis_servi)
         from apps.ventes.horaire.public import production_annuelle_pour_kwc
         self._niveau(15)
-        with patch_materiel():
+        type(self.lead).objects.filter(pk=self.lead.pk).update(facture_hiver=2500, ete_differente=False)
+        self.devis.refresh_from_db()
+        self._simulation_complete()  # lot 90, A48 : sans elle la base est nulle et rien n'était vérifié
+        with self._materiel_complet():
             servi = productible_pose_servi(self.devis.pk, self.company,
                                            tolerance_kwc_ratio=0.02)
             base = base_de_production(self.devis)
             entrees = entrees_depuis_devis(self.devis)
+        self.assertIsNotNone(base)
         self.assertEqual(base, base_depuis_servi(servi)[0])
         self.assertEqual(entrees.base_production, base)
-        if base is not None:  # simulation complète : servie partout
-            kwargs = kwargs_moteur_ombre(entrees)
-            self.assertEqual(kwargs['base_production'], base)
-            self.assertNotIn('perte_ombrage_pct', kwargs)
-            self.assertNotIn('productible_kwh_kwc', kwargs)
-            self.assertEqual(
-                production_annuelle_pour_kwc(servi['kwc_simule'],
-                                             ville='Casablanca',
-                                             base_production=base),
-                round(servi['kwc_simule'] * sum(base['kwh_kwc_mensuel'])))
-        else:  # périmé (autre qu'incomplet seulement, ACAL2147) : jamais servi, la ville sert
-            self.assertTrue(servi is None or servi['perime'])
+        kwargs = kwargs_moteur_ombre(entrees)
+        self.assertEqual(kwargs['base_production'], base)
+        self.assertNotIn('perte_ombrage_pct', kwargs)
+        self.assertNotIn('productible_kwh_kwc', kwargs)
+        self.assertEqual(
+            production_annuelle_pour_kwc(servi['kwc_simule'], ville='Casablanca', base_production=base),
+            round(servi['kwc_simule'] * sum(base['kwh_kwc_mensuel'])))
 
     def test_acal999_envoye_puis_resimule_relit_la_base_rangee(self, *_m):
         from apps.ventes.horaire.productible_pose import base_de_production
@@ -442,6 +442,31 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
             self.assertEqual(base_pose, avant)
             self.assertEqual(kwh, kwh_avant)
 
+    def _barres_en_service(self, heures):
+        from django.utils import timezone
+
+        from apps.ventes import selectors_deploiement as sd
+        from core.models import IdempotencyKey
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+        sd.oublier_instant_retrait_coupures()
+        self.assertIn(sd.CLE_BARRES_DE_LA_POSE, sd.CLES_MISE_EN_SERVICE)
+        IdempotencyKey.objects.update_or_create(cle=sd.CLE_BARRES_DE_LA_POSE)
+        IdempotencyKey.objects.filter(cle=sd.CLE_BARRES_DE_LA_POSE).update(
+            created_at=timezone.now() + datetime.timedelta(hours=heures))
+
+    def _barres_d_avant(self, neuf, *deja_partis):
+        """Lot 90, C2 (ACAL999, « devis déjà envoyés : inchangés ») — envoyé ou signé avant la mise en service :
+        les données d'avant la règle au bit près, donc la même empreinte et les mêmes 12 barres."""
+        from apps.ventes.public.payload_economie import _monthly_production
+        from apps.ventes.quote_engine.builder import empreinte_donnees_pdf
+        d_avant = {cle: valeur for cle, valeur in neuf.items() if cle != 'prod_profil_mensuel'}
+        for donnees in deja_partis:
+            self.assertNotIn('prod_profil_mensuel', donnees)
+            self.assertEqual(_monthly_production(donnees), _monthly_production(d_avant))
+            self.assertNotEqual(_monthly_production(donnees), _monthly_production(neuf))
+        self.assertEqual(deja_partis[0], d_avant)  # le signé porte en plus le drapeau de sa page « Bon pour accord »
+        self.assertEqual(empreinte_donnees_pdf(deja_partis[0]), empreinte_donnees_pdf(d_avant))
+
     def test_acal1237_meme_pdf_rendu_deux_fois_apres_envoi_meme_base_de_production(self, *_m):
         """ACAL1237 — « re-rendre deux fois ⇒ même PDF » : sans consommation, niveau 15, les données du PDF
         (``build_quote_data``) d'un devis envoyé sont identiques d'un rendu à l'autre, même empreinte, et
@@ -474,13 +499,70 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
             geler_document_engage(self.devis, self.user, statut=Devis.Statut.ENVOYE)
             self.devis.refresh_from_db()
             self.assertEqual(self.devis.etude_params.get(CLE_BASE_ENVOI), avant)
+            self._barres_en_service(-1)
             premier, second = donnees(), donnees()
+            self._barres_en_service(1)  # lot 90, C2 : envoyé AVANT la mise en service
+            deja_parti = donnees()
+            self.devis.statut = Devis.Statut.ACCEPTE
+            signe = donnees()
+        self._barres_d_avant(premier, deja_parti, signe)
         self.assertEqual(premier, second)
         self.assertIsNotNone(empreinte_donnees_pdf(premier))
         self.assertEqual(empreinte_donnees_pdf(premier), empreinte_donnees_pdf(second))
         self.assertGreater(premier['prod_kwh'], 0)
         self.assertEqual(premier['prod_kwh'], brouillon['prod_kwh'])  # même kWh/an avant et après l'envoi
         self.assertEqual(premier['prod_kwh'], round(avant['kwh_kwc_annuel'] * premier['puissance_kwc']))
+        self.assertEqual(brouillon['prod_profil_mensuel'], avant['kwh_kwc_mensuel'])  # lot 90, A4 : page et PDF
+        self.assertEqual(premier['prod_profil_mensuel'], avant['kwh_kwc_mensuel'])  # envoyé depuis : idem
+        from apps.ventes.public.payload_economie import _monthly_production
+        for servi, mois in zip(_monthly_production(premier), avant['kwh_kwc_mensuel'], strict=True):
+            self.assertAlmostEqual(servi, mois * premier['puissance_kwc'], delta=1)  # A48 : la clause à la lettre
+
+    def test_lot90_a69_un_devis_envoye_pendant_le_deploiement_garde_ses_chiffres(self, *_m):
+        """Lot 90, A69 — fenêtre de déploiement : le code neuf sert, aucune clé « en-service » n'est posée. Un devis
+        envoyé là a les mêmes données de PDF une fois les clés posées ; un devis envoyé après suit les règles neuves."""
+        from decimal import Decimal
+
+        from django.utils import timezone
+
+        from apps.ventes import selectors_deploiement as sd
+        from apps.ventes.coherence.contexte import rendu_sans_reseau
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.models import LigneDevis
+        from apps.ventes.quote_engine.builder import build_quote_data, empreinte_donnees_pdf
+        from apps.ventes.tests._quote_engine_common import make_produit
+        from core.models import IdempotencyKey
+
+        for rang, (nom, qte, pu) in enumerate((('Panneau Canadian Solar 710W', '24', '1166.67'),
+                                               ('Onduleur réseau Huawei 15kW Triphasé', '1', '20000'),
+                                               ('Nettoyage des panneaux, 1re année', '2', '600'))):
+            LigneDevis.objects.create(
+                devis=self.devis, produit=make_produit(self.company, nom, 'A69-%d' % rang, pu),
+                designation=nom, quantite=Decimal(qte), prix_unitaire=Decimal(pu), remise=Decimal('0'))
+        cles = IdempotencyKey.objects.filter(cle__in=sd.CLES_MISE_EN_SERVICE)
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+
+        def lu():
+            sd.oublier_instant_retrait_coupures()  # chaque lecture est celle d'un processus neuf
+            with rendu_sans_reseau():
+                donnees = build_quote_data(Devis.objects.get(pk=self.devis.pk), {})
+            return donnees, empreinte_donnees_pdf(donnees)
+        self._niveau(15, etude_params={})
+        self._simulation_complete()
+        cles.delete()
+        with self._materiel_complet():
+            geler_document_engage(self.devis, self.user, statut=Devis.Statut.ENVOYE)
+            Devis.objects.filter(pk=self.devis.pk).update(date_envoi=timezone.now())
+            sans_cle = lu()
+            sd.marquer_mise_en_service()
+            self.assertEqual(cles.count(), len(sd.CLES_MISE_EN_SERVICE))
+            cle_posee = lu()
+            Devis.objects.filter(pk=self.devis.pk).update(date_envoi=timezone.now())
+            envoye_apres = lu()
+        self.assertEqual(cle_posee, sans_cle)
+        self.assertNotIn('prod_profil_mensuel', sans_cle[0])
+        self.assertIn('prod_profil_mensuel', envoye_apres[0])
+        self.assertEqual((sans_cle[0]['nb_panneaux'], envoye_apres[0]['nb_panneaux']), (26, 24))
 
 
 _SERVI_POSE = {
@@ -548,6 +630,22 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
         sans = base_depuis_servi(_SERVI_POSE, kwc=71.0)[0]
         self.assertNotIn('meteo_source', sans)
         self.assertNotIn('meteo_source', bloc_base_production(sans))  # bloc d'hier, à l'octet
+
+    def test_lot90_la_page_sert_les_douze_mois_de_la_base_sinon_le_profil_du_maroc(self):
+        """Lot 90, A4 (ACAL999) — la page répartissait toujours l'annuel sur des poids fixes, au lieu des
+        12 mois de la base servie. Le total annuel ne bouge pas ; sans les 12 mois, rien ne change."""
+        from apps.ventes.public.payload_economie import _monthly_production
+        from apps.ventes.quote_engine.constants import MOROCCO_SOLAR_MONTHLY_WEIGHTS
+        from apps.ventes.quote_engine.productible import production_mensuelle
+
+        mois = _SERVI_POSE['kwh_kwc_mensuel']
+        servie = _monthly_production({'prod_kwh': 12668, 'prod_profil_mensuel': mois})
+        self.assertEqual(servie, [round(12668 * m / sum(mois)) for m in mois])
+        self.assertLessEqual(abs(sum(servie) - 12668), 6)
+        self.assertEqual(servie, production_mensuelle(12668, mois))  # la série du graphe du PDF
+        for illisible in (None, [], mois[:11], [0] * 12, [None] * 12, [-1, *mois[1:]]):
+            self.assertEqual(_monthly_production({'prod_kwh': 12668, 'prod_profil_mensuel': illisible}),
+                             [round(12668 * w) for w in MOROCCO_SOLAR_MONTHLY_WEIGHTS])
 
     def test_brouillon_niveau_15_lit_le_servi(self):
         (base, motif), lu = self._diag(self._devis())

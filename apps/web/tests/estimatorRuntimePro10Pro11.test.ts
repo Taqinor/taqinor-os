@@ -11,7 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoofTypeSelect } from '../src/lib/roofTypeSelect';
 
-import { FakeMap, PANEL_KWC_TEST, fakeMaps, fakeMarkers, loadTool, perKwcFixture, setBill, setupDom, squareCorners, traceRoof, txt } from './estimatorRuntimePro11.harnais';
+import { FakeMap, PANEL_KWC_TEST, fakeMaps, fakeMarkers, loadTool, perKwcFixture, pvgisGenereux, setBill, setupDom, squareCorners, traceRoof, tracerRectangle, txt } from './estimatorRuntimePro11.harnais';
 
 describe('runtime pro-10/pro-11 — montage du script sans crash', () => {
   beforeEach(() => {
@@ -2156,30 +2156,26 @@ describe('runtime ACAL777 — la facture du lead sert de repli d affichage aux c
   }, 60000);
 });
 
-describe('runtime ACAL853 — un seul nombre de production pour un toit à un seul pan', () => {
-  beforeEach(() => {
-    fakeMaps.length = 0;
-    setupDom();
-    // PVGIS généreux (comme W97 §4) : la base de la carte diffère de celle du solveur.
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: { body?: string }) => {
-      const body = init?.body ? (JSON.parse(init.body) as { legs?: { kwc?: number }[] }) : {};
-      const annual = (body.legs || []).reduce((a, lg) => a + (lg.kwc || 1) * 1900, 0);
-      return { ok: true, json: async () => ({ ok: true, annualKwh: annual }) } as unknown as Response;
-    }));
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    vi.resetModules();
-  });
-
-  it('#rp9-reco-prod == #rp9-areas-total-prod', async () => {
+describe('runtime ACAL853 — la carte et le Total lisent la même production', () => {
+  beforeEach(() => { fakeMaps.length = 0; setupDom(); vi.stubGlobal('fetch', pvgisGenereux()); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules(); });
+  const kwh = (id: string) => Number(txt(id).split('kWh')[0].replace(/\D/g, ''));
+  // T1-S1-005 : quatre clics, sans facture, 182 modules (coordonnées jamais archivées : ce rectangle redonne les 182). La carte
+  // disait 154 312 kWh/an, le Total 162 678 (× 1,054) : la 2e zone, écrêtée, retrouve ce même rapport si le Total ne lit pas la carte.
+  it('tracé de T1-S1-005, un pan puis deux : un seul nombre, et le Total est la somme des zones', async () => {
     const init = await loadTool();
     init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document) });
-    setBill('1500');
-    traceRoof(fakeMaps[0], 30);
+    tracerRectangle(fakeMaps[0], 32, 19);
     await flushPvgis();
-    expect(txt('rp9-reco-prod')).toMatch(/kWh\/an/);
-    expect(txt('rp9-areas-total-prod')).toBe(txt('rp9-reco-prod'));
+    expect(txt('rp9-reco-panels')).toMatch(/^182 /);
+    const zone1 = kwh('rp9-reco-prod');
+    expect(zone1).toBeGreaterThan(0);
+    expect(kwh('rp9-areas-total-prod')).toBe(zone1);
+    (document.getElementById('rp9-add-area') as HTMLButtonElement).click();
+    tracerRectangle(fakeMaps[0], 25, 25, -7.6, 33.6);
+    await flushPvgis();
+    const zone2 = kwh('rp9-reco-prod'); // la zone active, avec le kWh de SA carte
+    expect(zone2).not.toBe(zone1);
+    expect(Math.abs(kwh('rp9-areas-total-prod') - (zone1 + zone2))).toBeLessThanOrEqual(1);
   }, 60000);
 });

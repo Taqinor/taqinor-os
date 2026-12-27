@@ -9,6 +9,7 @@ import { oublierLecturesServies, useLectureServie } from '../atelier/coque/etape
 import { totalPose } from '../surfacePose'
 import { formatNumber } from '../../../lib/format'
 import { libelleSource } from '../production/DiagrammePertes.helpers'
+import { accord, compte } from '@roofpro/accord'
 
 /* ============================================================================
    CAL159 — L'ÉCRAN POMPAGE DU MODULE : puits, besoin, réservoir, volumes.
@@ -382,7 +383,7 @@ function BilanReservoir({ bilan }) {
       <div className="mt-2 grid h-16 grid-cols-12 items-end gap-0.5" aria-label="Jours où l’eau manque, mois par mois">
         {MOIS.map((nom, i) => (
           <div key={nom} className="flex min-w-0 flex-col items-center" data-mois-manque={parMois[i] ?? ''}
-            title={`${nom} : ${valeur(parMois[i])} jour(s) de manque`}>
+            title={`${nom} : ${valeur(parMois[i])} ${accord(parMois[i], 'jour')} de manque`}>
             <div className="w-full rounded-t bg-red-400/70" style={{ height: `${((parMois[i] ?? 0) / 31) * 48}px` }} />
             <span className="text-xs text-muted-foreground" aria-hidden="true">{nom.charAt(0)}</span>
             <span className="sr-only">{nom}</span>
@@ -513,19 +514,25 @@ function phraseChaine(motif) {
   return null
 }
 
+/* Lot 90 (B28) — une valeur absente se dit par ce qui manque et où le saisir, jamais par « — » à la place du nombre. */
+function phraseDesChaines(chaines, etat) {
+  if (chaines.serie == null) {
+    return `${etat} : le nombre de modules par chaîne manque. Saisissez-le dans « Modules en série ».`
+  }
+  const froid = chaines.voc_froid_v == null ? 'tension à froid non calculée' : `Voc à froid ${valeur(chaines.voc_froid_v, ' V')}`
+  const f = chaines.fenetre
+  const accepte = f ? `le variateur accepte ${f.longueur_min} à ${compte(f.longueur_max, 'module')}`
+    : 'plage de tension du variateur inconnue'
+  return `${compte(chaines.serie, 'module')} en série : ${froid}, ${accepte} : ${etat}`
+}
+
 function VerdictChaines({ chaines }) {
   if (!chaines) return null
   const [etat, couleur] = ETAT_CHAINE[chaines.verdict] ?? ['⚠ À vérifier', COULEUR_A_VERIFIER]
   const t = chaines.temperatures ?? {}
-  const fenetre = chaines.fenetre
   return (
     <div className={`mt-2 text-sm ${couleur}`} data-testid="cal-pompage-chaines">
-      <p>
-        {`${valeur(chaines.serie)} ${Number(chaines.serie) === 1 ? 'module' : 'modules'} en série : Voc à froid ${valeur(chaines.voc_froid_v, ' V')}, `}
-        {fenetre ? `le variateur accepte ${fenetre.longueur_min} à ${fenetre.longueur_max} modules`
-          : 'fenêtre du variateur inconnue'}
-        {` : ${etat}`}
-      </p>
+      <p>{phraseDesChaines(chaines, etat)}</p>
       {phraseChaine(chaines.motif) && <p>{phraseChaine(chaines.motif)}</p>}
       {chaines.motif && (
         <p className="text-xs">

@@ -163,6 +163,7 @@ def simuler_pose(calepinage, *, materiel=None, client=None, forcer=False, varian
     production_annuelle, production_mensuelle, hash_entree}``."""
     from .devis_retenu import lecture_de_liste
     from .electrique import entree_stockee, resoudre_materiel
+    from .equipements import onduleur_d_une_autre_option
     from .simulation import CLE_SIMULATION, SimulationRefusee, simuler_calepinage
     from .simulation_auto import coupure_pvgis, oublier_reprise_pvgis, programmer_reprise_pvgis
 
@@ -185,6 +186,10 @@ def simuler_pose(calepinage, *, materiel=None, client=None, forcer=False, varian
             # prendrait (« proposé par le calcul ») : l'imposer ici simulait la pose avec celui de la
             # conception, périmée dès son écriture (« le matériel retenu par le moteur n'est pas celui
             # que lit le calepinage » sur une pose neuve). La simulation lit celui que l'écran montre.
+            del imposes['onduleur_produit']
+        elif onduleur_d_une_autre_option(calepinage, imposes.get('onduleur_produit')):
+            # Lot 90, A16 — devis lié : le moteur donne l'hybride d'« avec batterie » d'abord, l'étape Électrique
+            # lit l'onduleur de l'option que la pose porte. L'imposer périmait la simulation dès son écriture.
             del imposes['onduleur_produit']
         resolu = (resoudre_materiel(calepinage.company, {**entree, **imposes}, calepinage=calepinage)
                   if imposes else None)

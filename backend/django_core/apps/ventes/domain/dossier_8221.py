@@ -203,7 +203,9 @@ def alertes_modification_dossier(dossier):
     blocage : la révision reste possible (décisions QJR5)."""
     if dossier.statut not in STATUTS_DEPOSES or not dossier.equipements_figes:
         return []
-    fige = _signature(dossier.equipements_figes)
+    # Lot 90, A62 — la liste figée est relue par la règle d'aujourd'hui, comme l'autre côté : un « Nettoyage des
+    # panneaux » figé avant C8 n'a jamais été un équipement, son absence n'est pas une modification du dossier.
+    fige = _signature(e for e in dossier.equipements_figes if _est_declare(e.get('modele')))
     alertes = []
     revision = _derniere_revision(dossier.devis)
     if _signature(equipements_du_devis(revision)) != fige:

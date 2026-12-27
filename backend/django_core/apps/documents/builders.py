@@ -285,7 +285,7 @@ def _ligne_composant(designation, quantite, produit, marque='', devis=None):
 ROLES_PRESTATION = ('installation', 'transport', 'suivi')
 
 
-def _role_de_ligne(produit, designation):
+def _role_de_ligne(produit, designation, devis=None):
     """Rôle de composition d'une ligne, par la chaîne CANONIQUE
     ``core.product_roles.role_effectif`` (rôle déclaré sur la fiche → famille
     de la catégorie → mots-clés du nom par le classifieur ventes
@@ -298,11 +298,11 @@ def _role_de_ligne(produit, designation):
         role_devis=getattr(produit, 'role_devis', None) if produit else None,
         type_equipement=getattr(categorie, 'type_equipement', None),
         nom=designation or (getattr(produit, 'nom', '') if produit else ''),
-        classer_nom=classer_produit_nom)
+        classer_nom=lambda nom: classer_produit_nom(nom, devis))
     return role
 
 
-def _est_service(produit, nature=None, designation=''):
+def _est_service(produit, nature=None, designation='', devis=None):
     """APDF33 — une ligne est une prestation (Installation, Transport…) si sa
     nature gelée (``Installation.bom[].nature``, APDF40) vaut ``service`` ; à
     défaut de nature (nomenclature ancienne), lue sur la catégorie du produit.
@@ -321,12 +321,12 @@ def _est_service(produit, nature=None, designation=''):
         return True
     if nature == 'service':
         return True
-    if _role_de_ligne(produit, designation) in ROLES_PRESTATION:
+    if _role_de_ligne(produit, designation, devis) in ROLES_PRESTATION:
         return True
     # La règle commune du besoin : une catégorie fourre-tout (« accessoire »,
     # « protection ») ne dit pas ce qu'est l'article, son nom le dit.
     from apps.stock.selectors_prestation import est_prestation
-    return est_prestation(produit, nature, designation)
+    return est_prestation(produit, nature, designation, devis)
 
 
 def _composants(chantier, services=False):
@@ -376,7 +376,7 @@ def _composants(chantier, services=False):
                         cache[produit_id] = None
                 produit = cache[produit_id]
             if _est_service(produit, row.get('nature'),
-                            row.get('designation') or '') != services:
+                            row.get('designation') or '', devis) != services:
                 continue
             items.append(_ligne_composant(
                 row.get('designation'), quantite, produit,
@@ -404,7 +404,7 @@ def _composants(chantier, services=False):
         if quantite is None:
             continue
         if _est_service(getattr(ligne, 'produit', None), None,
-                        getattr(ligne, 'designation', '') or '') != services:
+                        getattr(ligne, 'designation', '') or '', devis) != services:
             continue
         items.append(_ligne_composant(
             ligne.designation, quantite, getattr(ligne, 'produit', None), devis=devis))

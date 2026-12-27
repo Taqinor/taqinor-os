@@ -1,3 +1,4 @@
+import { accord } from '@roofpro/accord'
 /* ACAL1657 — « Année basse » nomme ce que le P90 compte. Les composantes d'incertitude SERVIES
    (`incertitude.composantes[].nom`) sont dites en mots de tous les jours ; sans autre composante que la
    variabilité météo (ou sans composante servie), la phrase dit « variabilité météo seule ». Aucun calcul. */
@@ -39,7 +40,8 @@ export function phraseDuMotifDuree(motif, horizon = null) {
   if (!SANS_DEGRADATION.test(texte)) return texte
   const phrase = phraseSansDegradation(horizon)
   const champs = /Non renseigné\(s\)\s*:.*$/s.exec(texte)
-  return champs ? `${phrase} ${champs[0].trim()}` : phrase
+  // Lot 90 (B9) — le serveur écrit « Non renseigné(s) : … » : accordé au nombre de champs nommés.
+  return champs ? `${phrase} ${champs[0].trim().replace('Non renseigné(s)', accord((champs[0].match(/«/g) ?? []).length, 'Non renseigné', 'Non renseignés'))}` : phrase
 }
 
 /* ACAL1634 (revue) — où mène le motif d'omission de la projection sur la durée. Le serveur en sert quatre
