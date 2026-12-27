@@ -677,6 +677,9 @@ export default function RelancesSuiviPage() {
           setMessageEtape(null)
           if (!fusionnerUneLigne(data?.etape)) rafraichirLead(leadId)
         }}
+        // CAD63 — la langue écrite sur la fiche : seules les touches du lead
+        // sont relues, la fenêtre reste ouverte.
+        onLangueEnregistree={() => rafraichirLead(messageEtape?.lead)}
       />
     </div>
   )
