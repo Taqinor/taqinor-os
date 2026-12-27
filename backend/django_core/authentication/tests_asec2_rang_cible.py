@@ -10,8 +10,13 @@ garde le comportement 200 d'origine.
 D-CHL5-89 (ASEC97, Reda, 26/12/2026) — l'accès d'urgence donne les droits
 d'Administrateur, et le rôle « Directeur » ne se retire que par un Directeur,
 jamais au dernier (``RetraitDirecteur…Tests``).
+
+D-CHL5-95 (Reda, 27/12/2026) — le super-administrateur compte toujours pour un
+Directeur ; un compte de Directeur ne sort (désactivé, supprimé) que par un
+Directeur, et le dernier Directeur actif jamais (``SortieDirecteur…Tests``).
 """
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -21,6 +26,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 
+from apps.identity import selectors
 from apps.identity.breakglass import grant_break_glass, revoke_expired
 from apps.identity.models import BreakGlassGrant
 from apps.roles import services as roles_services
@@ -33,8 +39,10 @@ from apps.roles.permissions_registre import (
     DIRECTEUR_PERMISSIONS,
     TECHNICIEN_RESP_PERMISSIONS,
 )
-from authentication import role_tiers
+from authentication import role_tiers, services
 from authentication.models import Company
+from authentication.serializers import RegisterSerializer, UserSerializer
+from core.conflit_etat import ConflitEtat
 from core.passe_outre import est_directeur
 
 User = get_user_model()
@@ -213,7 +221,7 @@ class RangCibleTests(TestCase):
                 self.assertEqual(resp.status_code, 200, resp.data)
 
 
-class RetraitDirecteurSansBaseTests(SimpleTestCase):
+class _ComptesSansBase(SimpleTestCase):
     def setUp(self):
         self.societe = Company(pk=1, nom='A')
 
@@ -228,6 +236,8 @@ class RetraitDirecteurSansBaseTests(SimpleTestCase):
         self.admin, self.commercial = compte(3, self.r_admin), compte(4, self.r_com)
         self.proprietaire = compte(5, None, role_legacy='admin')
 
+
+class RetraitDirecteurSansBaseTests(_ComptesSansBase):
     def _refus(self, acteur, cible, apres, reste=True):
         with mock.patch.object(role_tiers, '_reste_un_directeur', return_value=reste):
             return role_tiers.refus_retrait_directeur(acteur, cible, apres)
@@ -276,6 +286,96 @@ class RetraitDirecteurSansBaseTests(SimpleTestCase):
             self.assertTrue(est_directeur(cible))
 
 
+class SortieDirecteurSansBaseTests(_ComptesSansBase):
+    """D-CHL5-95 — qui désactive ou supprime qui, sans base."""
+
+    def setUp(self):
+        super().setUp()
+        self.superadmin = User(pk=6, username='6', company=self.societe,
+                               role=self.r_admin, is_superuser=True)
+        self._poser(role_tiers, '_reste_un_directeur', True)
+        self._poser(User, 'est_dernier_proprietaire', False)
+        self._poser(selectors, 'retrouvera_role_directeur', False)
+
+    def _poser(self, cible, nom, valeur):
+        faux = mock.patch.object(cible, nom, return_value=valeur)
+        faux.start()
+        self.addCleanup(faux.stop)
+
+    def _refuse(self, classe, code, geste, *args, **kwargs):
+        with self.assertRaises(classe) as refus:
+            geste(*args, **kwargs)
+        self.assertEqual(refus.exception.detail['code'], code)
+        return refus.exception
+
+    def test_le_super_administrateur_est_toujours_un_directeur(self):
+        self.assertTrue(est_directeur(self.superadmin))
+        self.assertFalse(est_directeur(self.admin))
+        self.assertFalse(est_directeur(self.commercial))
+
+    def test_qui_fait_sortir_un_directeur(self):
+        cibles = (self.directeur, self.proprietaire, self.superadmin)
+        for cible in cibles:
+            for acteur in (self.admin, self.commercial, None):
+                refus = self._refuse(PermissionDenied, 'role_directeur',
+                                     services.exiger_sortie_directeur, acteur, cible)
+                self.assertEqual(refus.status_code, 403)
+                self.assertEqual(refus.detail['detail'], services.REFUS_SORTIE_DIRECTEUR)
+            for acteur in (self.second, self.superadmin):
+                services.exiger_sortie_directeur(acteur, cible)
+        services.exiger_sortie_directeur(self.admin, self.commercial)
+
+    def test_le_dernier_directeur_ne_sort_par_personne(self):
+        self._poser(role_tiers, '_reste_un_directeur', False)
+        for acteur in (self.directeur, self.second, self.superadmin):
+            refus = self._refuse(ConflitEtat, 'dernier_directeur',
+                                 services.exiger_sortie_directeur, acteur, self.directeur)
+            self.assertEqual(refus.status_code, 409)
+            self.assertIn('donnez', str(refus.detail['detail']).lower())
+        # Déjà inactif : il ne compte plus, le supprimer ne retire personne.
+        self.directeur.is_active = False
+        services.exiger_sortie_directeur(self.second, self.directeur)
+        services.exiger_sortie_directeur(self.second, self.commercial)
+
+    def test_le_dernier_directeur_ne_se_retrograde_pas(self):
+        self._poser(role_tiers, '_reste_un_directeur', False)
+        self._refuse(ConflitEtat, 'dernier_directeur', services.exiger_compte_conserve,
+                     self.superadmin, self.directeur, desactive=False, role_apres=self.r_admin)
+        self._refuse(PermissionDenied, 'retrait_directeur', services.exiger_compte_conserve,
+                     self.admin, self.directeur, desactive=False, role_apres=self.r_admin)
+
+    def test_la_fiche_refuse_sur_la_valeur_lue(self):
+        def lire(acteur, cible, valeur):
+            return UserSerializer(instance=cible, context={
+                'request': SimpleNamespace(user=acteur)}).validate_is_active(valeur)
+        self._refuse(PermissionDenied, 'role_directeur', lire, self.admin, self.directeur, False)
+        self.assertFalse(lire(self.second, self.directeur, False))
+        self.assertFalse(lire(self.admin, self.commercial, False))
+        self.assertTrue(lire(self.admin, self.directeur, True))
+        self.directeur.is_active = False  # déjà inactif : rien à garder, il se réactive
+        self.assertFalse(lire(self.admin, self.directeur, False))
+        self.assertTrue(lire(self.admin, self.directeur, True))
+
+    def test_is_superuser_ne_s_ecrit_par_aucun_corps(self):
+        self.assertTrue(UserSerializer().fields['is_superuser'].read_only)
+        self.assertTrue(UserSerializer().fields['is_protected'].read_only)
+        for champ in ('is_superuser', 'is_staff', 'is_protected', 'role_legacy', 'company'):
+            self.assertNotIn(champ, RegisterSerializer().fields)
+        self.assertNotIn('is_staff', UserSerializer().fields)
+
+    def test_dormants_le_dernier_directeur_reste(self):
+        def lister(comptes, reste):
+            with mock.patch.object(role_tiers, 'directeurs_actifs') as actifs:
+                actifs.return_value.exclude.return_value.exists.return_value = reste
+                return role_tiers.sans_le_dernier_directeur(1, comptes)
+        self.directeur.derniere_activite = None
+        self.second.derniere_activite = timezone.now()
+        comptes = [self.directeur, self.commercial, self.second]
+        self.assertEqual(lister(comptes, True), (comptes, None))
+        self.assertEqual(lister(comptes, False), ([self.directeur, self.commercial], self.second))
+        self.assertEqual(lister([self.commercial], False), ([self.commercial], None))
+
+
 class RetraitDirecteurRouteTests(TestCase):
     def setUp(self):
         self.societe = Company.objects.create(nom='Retrait dir', slug='retrait-directeur')
@@ -286,9 +386,9 @@ class RetraitDirecteurRouteTests(TestCase):
         self.directeur = self._compte('dir', 'Directeur')
         self.admin = self._compte('adm', 'Administrateur')
 
-    def _compte(self, nom, role):
+    def _compte(self, nom, role, **champs):
         return User.objects.create_user(username=f'retrait_{nom}', password='Mdp-initial-123!',
-                                        role=self.roles[role], company=self.societe)
+                                        role=self.roles[role], company=self.societe, **champs)
 
     def _role(self, acteur, cible, role):
         api = APIClient()
@@ -302,9 +402,63 @@ class RetraitDirecteurRouteTests(TestCase):
         self.assertTrue(est_directeur(self.directeur))
 
     def test_le_dernier_directeur_reste(self):
-        self.assertEqual(self._role(self.directeur, self.directeur, 'Administrateur').status_code, 403)
+        reponse = self._role(self.directeur, self.directeur, 'Administrateur')
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(reponse.data['code'], 'dernier_directeur')
+        self.assertEqual(reponse.data['detail'], role_tiers.REFUS_DERNIER_DIRECTEUR)
         second = self._compte('dir2', 'Directeur')
         self.assertEqual(self._role(second, self.directeur, 'Administrateur').status_code, 200)
+
+    def _api(self, acteur):
+        api = APIClient()
+        api.force_authenticate(acteur)
+        return api
+
+    def _sortir(self, acteur, cible, supprimer=False):
+        api, url = self._api(acteur), f'/api/django/users/{cible.pk}/'
+        return api.delete(url) if supprimer else api.patch(url, {'is_active': False}, format='json')
+
+    def test_desactiver_ou_supprimer_un_directeur(self):
+        self._compte('dir2', 'Directeur')
+        for acteur in (self.admin, self._compte('com', 'Commercial')):
+            for supprimer in (False, True):
+                with self.subTest(acteur=acteur.username, supprimer=supprimer):
+                    reponse = self._sortir(acteur, self.directeur, supprimer)
+                    self.assertEqual(reponse.status_code, 403, reponse.data)
+                    if acteur == self.admin:
+                        self.assertEqual(reponse.data['code'], 'role_directeur')
+                    self.assertTrue(User.objects.get(pk=self.directeur.pk).is_active)
+        superadmin = self._compte('su', 'Administrateur', is_superuser=True)
+        self.assertEqual(self._sortir(superadmin, self.directeur).status_code, 200)
+        self.assertFalse(User.objects.get(pk=self.directeur.pk).is_active)
+
+    def test_un_administrateur_ne_desactive_pas_un_super_administrateur(self):
+        superadmin = self._compte('su', 'Commercial', is_superuser=True)
+        for supprimer in (False, True):
+            reponse = self._sortir(self.admin, superadmin, supprimer)
+            self.assertEqual(reponse.status_code, 403, reponse.data)
+        self.assertTrue(User.objects.get(pk=superadmin.pk).is_active)
+
+    def test_le_dernier_directeur_actif_ne_se_desactive_pas(self):
+        endormi = self._compte('dir2', 'Directeur')
+        User.objects.filter(pk=endormi.pk).update(is_active=False)
+        reponse = self._sortir(self.directeur, self.directeur)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertEqual(reponse.data['code'], 'dernier_directeur')
+        self.assertTrue(User.objects.get(pk=self.directeur.pk).is_active)
+        # Un super-administrateur de la société compte : le Directeur peut partir.
+        self._compte('su', 'Administrateur', is_superuser=True)
+        self.assertEqual(self._sortir(self.directeur, self.directeur).status_code, 200)
+
+    def test_une_autre_societe_reste_introuvable(self):
+        ailleurs = Company.objects.create(nom='Ailleurs', slug='retrait-ailleurs')
+        for nom, champs in (('dir_b', {'role_legacy': 'admin'}), ('su_b', {'is_superuser': True})):
+            acteur = User.objects.create_user(
+                username=nom, password='Mdp-initial-123!', company=ailleurs, **champs)
+            for supprimer in (False, True):
+                with self.subTest(acteur=nom, supprimer=supprimer):
+                    self.assertEqual(self._sortir(acteur, self.directeur, supprimer).status_code, 404)
+        self.assertTrue(User.objects.get(pk=self.directeur.pk).is_active)
 
     def test_l_annuaire_externe_ne_retire_pas_le_role(self):
         self.assertFalse(roles_services.remove_role_from_user(self.directeur, self.directeur.role_id))
