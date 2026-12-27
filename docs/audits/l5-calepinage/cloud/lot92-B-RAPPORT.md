@@ -151,6 +151,24 @@ Corrigé :
 - L'écran jugé est celui de P1. La clause des `@media` est tenue : `git grep -n '@media' -- frontend/src/styles/calepinage` ne trouve
   plus aucune règle dans les feuilles 42 et 50 à 55 ; restent la 56, la 58 (téléphone, D-ACAL-359) et la 57 (page de liste, hors coque).
 
+## P7 — ACAL1219, facture recalée au barème dans le générateur : défaut réel, corrigé
+
+- **Trouvé en écrivant le test** : la carte « Aperçu de la Simulation » ne disait plus JAMAIS le recalage. Elle lisait `consommation.detail`,
+  toujours nul depuis que l'écran suit le moteur unique ; le serveur sert ce détail dans `blocs.etude_horaire.detail_consommation`.
+- **Corrigé** : `ApercuSimulation.jsx` lit cette forme, et nomme la facture d'après ce qui est tapé (`entrees`).
+- **Test** (rouge avant) : `DevisGeneratorPaybackMoteur.test.jsx`, « ACAL1219 — facture à 900 MAD… » monte tout le générateur, tape 900 et lit
+  « Facture d'hiver déclarée 900 MAD : … le calcul retient 831,61 MAD (510 kWh/mois) » ; à 1 400, la ligne disparaît.
+- **Limite** : devis rouvert sans rien taper, la phrase dit « Facture déclarée… » sans « d'hiver » (les factures ne sont pas dans le corps).
+- **Geste** : Ventes → Devis → nouveau, lead résidentiel, facture d'hiver 900 → la ligne orange est dans « Aperçu de la Simulation ».
+
+## P8 — fenêtre de révision : « peut faire double »
+
+- L'avis arrivait déjà à l'écran (`non_appliquees[].raison`, quel que soit l'article porteur), noyé dans une seule phrase.
+- **Maintenant**, sous « À vérifier dans la nouvelle version » : la ligne en gras, « ligne gardée », puis dessous « Peut faire double avec
+  « Installation » ». Les autres phrases du serveur ne changent pas.
+- **Test** : `reviserDevis.test.jsx` (« lot 90 (B37) »), nourri de la phrase produite par `LIGNE_GARDEE_A_VERIFIER`. Pas vu à l'écran.
+- **Geste** : réviser un devis envoyé portant « Main d'oeuvre et pose » en plus de « Installation ».
+
 ## Goldens régénérés (changement voulu, P2)
 
 `toitureDesign.calepinage.html` et `toitureDesign.devis.html` : un seul attribut de plus, `title="Retour aux calepinages"` /
