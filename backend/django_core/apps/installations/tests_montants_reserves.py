@@ -988,6 +988,96 @@ class AutresLecteursTests(_Socle, TestCase):
         reserve.refresh_from_db()
         self.assertEqual(reserve.description, 'Joint à refaire')
 
+    def _geste(self, user, geste, **corps):
+        r = _api(user).post(f'{BASE}/interventions/{self.iv.id}/{geste}/', corps, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.json()
+
+    def test_caracteristiques_d_un_releve_lues_masquees_puis_renvoyees(self):
+        """Lues par le Technicien, renvoyées telles quelles : l'original reste."""
+        from apps.installations.models import ComponentSerial
+        original = {'puissance': '5 kW', 'phases': 3, 'note': f'Repris contre {CHIFFRE} DH au client'}
+        serie = ComponentSerial.objects.create(
+            company=self.company, intervention=self.iv, designation='Onduleur', numero_serie='SN-J1',
+            caracteristiques=original, created_by=self.resp)
+        url = f'{BASE}/interventions/{self.iv.id}/serials/'
+
+        def lues(user):
+            return next(x for x in _api(user).get(url).json() if x['id'] == serie.pk)['caracteristiques']
+
+        def envoyer(user, valeur):
+            rendu = self._geste(user, 'modifier-serial', serial=serie.pk, caracteristiques=valeur)
+            serie.refresh_from_db()
+            return rendu
+        lu = lues(self.tech)
+        self.assertEqual(lu['note'], f'Repris contre {texte_libre.MENTION} au client')
+        for envoi in (lu, json.dumps(lu)):   # objet, ou chaîne d'un corps multipart
+            self.assertNotIn('champs_ignores', envoyer(self.tech, envoi))
+            self.assertEqual(serie.caracteristiques, original)
+        self.assertEqual(lues(self.resp), original)   # le bureau lit son texte entier
+        # Le reste s'écrit ; le texte réservé vidé, retiré ou remplacé reste, et la réponse le dit.
+        for note in ({'note': ''}, {}, {'note': 12}):
+            rendu = envoyer(self.tech, {'puissance': '6 kW', 'tension': 400, **note})
+            self.assertEqual(serie.caracteristiques,
+                             {'puissance': '6 kW', 'tension': 400, 'note': original['note']})
+            self.assertEqual(rendu['champs_ignores'],
+                             [{'champ': 'caracteristiques', 'motif': 'montant_reserve_au_bureau'}])
+            self.assertNotIn(CHIFFRE, json.dumps(rendu))
+        envoyer(self.tech, None)
+        self.assertEqual(serie.caracteristiques, {'note': original['note']})
+        # Une ligne ajoutée suit le texte du bureau ; trop longue, le texte du bureau reste entier.
+        envoyer(self.tech, {'note': lu['note'] + '\nVis changées'})
+        self.assertEqual(serie.caracteristiques, {'note': original['note'] + '\nVis changées'})
+        envoyer(self.tech, {'note': 'x' * 250 + '\n' + lu['note']})
+        self.assertIn(original['note'], serie.caracteristiques['note'])
+        # Le bureau écrit tout, sauf la mention d'un écran recopiée.
+        envoyer(self.resp, {'note': f'Devis {texte_libre.MENTION}', 'autre': texte_libre.MENTION})
+        self.assertNotIn(texte_libre.MENTION, json.dumps(serie.caracteristiques, ensure_ascii=False))
+        self.assertNotIn('champs_ignores', envoyer(self.resp, {'phases': 1}))
+        self.assertEqual(serie.caracteristiques, {'phases': 1})
+        envoyer(self.tech, {'puissance': '3 kW'})   # rien de réservé : il écrit librement
+        self.assertEqual(serie.caracteristiques, {'puissance': '3 kW'})
+
+    def test_dessin_d_une_photo_lu_masque_puis_renvoye(self):
+        """Lu par le Technicien, renvoyé tel quel : l'original reste."""
+        from apps.installations.models import PhotoAnnotation
+        trait = {'type': 'trait', 'points': [[0.1, 0.2], [0.3, 0.4]]}
+        texte = {'type': 'texte', 'x': 0.5, 'texte': f'Retenue de {CHIFFRE} DH'}
+        piece = self._piece('toit.jpg', 'image/jpeg')
+        dessin = PhotoAnnotation.objects.create(
+            company=self.company, attachment=piece, drawing=[trait, texte], created_by=self.resp)
+
+        def lu_par(user):
+            # Seule la réponse de ce geste rend le dessin : une annotation sans dessin le relit.
+            return self._geste(user, 'annoter-photo', photo=piece.pk)['drawing']
+
+        def envoyer(user, valeur):
+            rendu = self._geste(user, 'annoter-photo', photo=piece.pk, drawing=valeur)
+            dessin.refresh_from_db()
+            return rendu
+        lu = lu_par(self.tech)
+        self.assertEqual(lu, [trait, {**texte, 'texte': f'Retenue de {texte_libre.MENTION}'}])
+        self.assertNotIn('champs_ignores', envoyer(self.tech, lu))
+        self.assertEqual(dessin.drawing, [trait, texte])
+        self.assertEqual(lu_par(self.resp), [trait, texte])
+        # Texte déplacé, trait ajouté, ordre changé : la saisie s'écrit, le montant reste.
+        cercle = {'type': 'cercle', 'x': 1}
+        envoyer(self.tech, [cercle, {**lu[1], 'x': 0.9}, trait])
+        self.assertEqual(dessin.drawing, [cercle, {**texte, 'x': 0.9}, trait])
+        # Retiré ou réécrit : il est remis, et la réponse le dit.
+        for envoi in ([cercle], [cercle, {**lu[1], 'texte': f'Vu {texte_libre.MENTION}'}]):
+            rendu = envoyer(self.tech, envoi)
+            self.assertEqual(dessin.drawing, [cercle, {**texte, 'x': 0.9}])
+            self.assertEqual(rendu['champs_ignores'],
+                             [{'champ': 'drawing', 'motif': 'montant_reserve_au_bureau'}])
+            self.assertNotIn(CHIFFRE, json.dumps(rendu))
+        # Légende seule : le dessin ne bouge pas. Le bureau efface tout.
+        self._geste(self.tech, 'annoter-photo', photo=piece.pk, caption='Tuile fendue')
+        dessin.refresh_from_db()
+        self.assertEqual(dessin.drawing, [cercle, {**texte, 'x': 0.9}])
+        self.assertNotIn('champs_ignores', envoyer(self.resp, []))
+        self.assertEqual(dessin.drawing, [])
+
 
 class GelMenaceTests(_Socle, TestCase):
     """N° 40 (vérité d'un document du client) et N° 11 (synchro terrain)."""
