@@ -1162,6 +1162,32 @@ def prochaine_touche_par_lead(company, lead_ids):
     return out
 
 
+def annoter_prochaine_touche(qs):
+    """L5S-026 — annote un queryset de fiches de ``prochaine_touche_at``,
+    ``prochaine_touche_canal`` et ``plus_ancienne_touche_ouverte``, par
+    sous-requêtes : aucune requête de plus quand le queryset est lu.
+
+    Mêmes annotations que ``LeadViewSet._annoter_prochaine_touche`` (sans
+    ``nb_tentatives``). Une fiche sans touche ouverte reste dans le queryset,
+    avec les trois valeurs à ``None``. La portée (société) est celle de ``qs``."""
+    from django.db.models import DateTimeField, OuterRef, Subquery
+
+    from .cadence_reperes import ordre_prochaine_touche
+    from .models import RelanceEtape
+
+    ouvertes = RelanceEtape.objects.filter(
+        lead=OuterRef('pk'), statut=RelanceEtape.Statut.A_FAIRE)
+    prochaines = ouvertes.order_by(*ordre_prochaine_touche())
+    return qs.annotate(
+        prochaine_touche_at=Subquery(
+            prochaines.values('due_at')[:1], output_field=DateTimeField()),
+        prochaine_touche_canal=Subquery(prochaines.values('canal')[:1]),
+        plus_ancienne_touche_ouverte=Subquery(
+            ouvertes.filter(due_date__isnull=False)
+            .order_by('due_date').values('due_date')[:1]),
+    )
+
+
 def devis_a_cadence_active(devis_id):
     """MRY7 — ce devis porte-t-il une cadence MRY encore À FAIRE ?
 
