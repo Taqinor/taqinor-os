@@ -151,7 +151,7 @@ describe('ControleSuiviPanel — verdict', () => {
       + '1 étape reportée plusieurs fois, 1 premier contact hors délai.')
   })
 
-  it('« alerte » (exemple_alerte du contrat) : ▲ rouge, « Action requise », les cinq listes dans la phrase', async () => {
+  it('« alerte » (exemple_alerte du contrat) : ▲ rouge, « Action requise », toutes les listes dans la phrase', async () => {
     crmApi.getControleSuivi.mockResolvedValue({ data: ALERTE })
     monter()
     const verdict = await attendreVerdict()
@@ -164,7 +164,7 @@ describe('ControleSuiviPanel — verdict', () => {
     // Le dossier sorti du suivi entre dans la phrase, à sa place (avant le premier contact).
     expect(verdict).toHaveTextContent(
       '2 étapes en retard, 1 tâche en attente depuis 4 jours ouvrés, 1 étape reportée plusieurs fois, '
-      + '1 dossier sans prochaine étape, 1 premier contact hors délai.')
+      + '1 dossier sans prochaine étape, 1 standby échu, 1 premier contact hors délai.')
   })
 
   it('« ok » : ● vert, « Tout est à jour » — la phrase dit que rien n\'est en retard', async () => {

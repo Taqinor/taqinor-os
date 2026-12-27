@@ -145,7 +145,27 @@ describe('phraseExceptions', () => {
     expect(phraseExceptions(VIDE.exceptions, 'ok')).toBe('Rien n\'est en retard ni en attente.')
     expect(phraseExceptions(VIDE.exceptions, 'vide')).toBe('Aucune étape n\'était due sur cette période.')
     expect(phraseExceptions(VIDE.exceptions, 'attention')).toBe('')
-    expect(phraseExceptions(undefined, 'ok')).toBe('Rien n\'est en retard ni en attente.')
+  })
+
+  it('réponse manquante : « Contrôle indisponible », jamais « rien en retard »', () => {
+    expect(phraseExceptions(undefined, 'ok')).toBe('Contrôle indisponible.')
+    expect(phraseExceptions(null, 'vide')).toBe('Contrôle indisponible.')
+  })
+
+  it('la somme de la phrase égale celle des sections, standby échus compris', () => {
+    const { exceptions } = exempleContrat('crm', 'controle_suivi', 'exemple_alerte')
+    const totaux = Object.values(exceptions).map((section) => section.total)
+    totaux.forEach((total) => expect(total).toBeGreaterThan(0))
+    const dits = phraseExceptions(exceptions, 'alerte').split(', ')
+      .map((morceau) => Number(morceau.match(/^\d+/)[0]))
+    const somme = (liste) => liste.reduce((a, b) => a + b, 0)
+    expect(somme(dits)).toBe(somme(totaux))
+    expect(phraseExceptions(exceptions, 'alerte')).toContain('1 standby échu')
+  })
+
+  it('accorde les standby échus au pluriel', () => {
+    expect(phraseExceptions({ ...VIDE.exceptions, standby_echus: { total: 2, lignes: [] } }, 'attention'))
+      .toBe('2 standby échus.')
   })
 })
 
