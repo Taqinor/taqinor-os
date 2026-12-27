@@ -1581,6 +1581,17 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         produit = devis.lignes.get(designation=nom).produit_id
         self.assertEqual((resultat.get('entree_electrique') or {}).get('onduleur_produit'), produit)
         self.assertEqual(resultat['onduleur_repris'], {'calepinage': original, 'onduleur_produit': produit})
+        # Lot 90, A48 (ACAL1253) — « même P50 que l'original » : les deux simulés, même météo rejouée.
+        from apps.calepinage.services.simulation import simuler_calepinage
+
+        from .test_calx5_simulation import REGLAGES, _ClientRejoue
+        p50 = []
+        with mock.patch('apps.calepinage.services.electrique.parametres_societe', return_value=REGLAGES):
+            for pk in (original, reponse.data['calepinage']):
+                rendu = simuler_calepinage(Calepinage.objects.get(pk=pk), forcer=True, client=_ClientRejoue())
+                p50.append(rendu['blocs']['production']['total']['p50_kwh'])
+        self.assertGreater(p50[0], 0)
+        self.assertEqual(p50[0], p50[1])
 
     def test_lot90_un_champ_au_sol_sans_puissance_de_module_dit_celle_qui_est_supposee(self):
         """Lot 90, A21 — 16 modules au sol sans « Module — puissance (Wc) » : l'en-tête disait un kWc, compté au module
