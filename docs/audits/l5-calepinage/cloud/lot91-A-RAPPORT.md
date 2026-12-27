@@ -83,7 +83,7 @@ docker compose exec -T django_core python manage.py acal_dryrun_coupures_signatu
 | ACAL2173 | nombre de requêtes et file prouvés par test (deux tests `test_lot90_…`, OK) | écran : 50 lignes en moins de 5 s sur la pile de revue au repos |
 | ACAL2149 | commande prouvée par test | bloquée PVGIS, puis liste à montrer au fondateur |
 | ACAL2147, ACAL2148 | bloquées PVGIS et fondateur | déjà répondu : attendre la liste chiffrée (D-ACAL-381) |
-| ACAL1917 | bloquée PVGIS, ou fondateur | question : « Je recommande d'accepter « en attente de la simulation » juste après un enregistrement, le % revenant ensuite : d'accord ? » |
+| ACAL1917 | **répondue par le fondateur (D-ACAL-393, « Accepter cette attente »)** : « en attente de la simulation » est admis juste après un enregistrement | orchestrateur : préciser le « fini quand » et juger la coche ; le retour du % après simulation n'a pas été joué (PVGIS) |
 | ACAL487 | écran ; l'étiquette GATED semble périmée, le réglage du mois est dans `viewerSoleil.ts` | voir la page client |
 | ACAL2166, ACAL2170, ACAL1286, ACAL1346, ACAL1347, ACAL1426 | écran | cloud B ou orchestrateur ; ACAL2170 demande aussi un résultat simulé (PVGIS) |
 | ACAL351, 490, 1031, 1254, 1327, 1449, 1554, 1673, 1757, 1841, 1975, 2028, 2029, 2035, 2052 | écran (acceptations) | orchestrateur ; celles qui relisent une production attendent PVGIS |

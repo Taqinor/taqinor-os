@@ -10507,3 +10507,14 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Tout suit les panneaux ») ; code : apps/ventes/domain/variantes_taille.py. Nouvelles variantes seulement, aucun devis existant ne change"
     taches: []
+  - id: D-ACAL-393
+    question: "ACAL1917 : juste après un enregistrement, la carte « Couvrir la facture » peut-elle dire « en attente de la simulation » à la place de son pourcentage ?"
+    options:
+      - cle: accepter
+        texte: "Oui : l'attente est dite, le pourcentage revient une fois la simulation faite"
+      - cle: refuser
+        texte: "Non : un pourcentage est exigé à chaque étape"
+    reponse: accepter
+    date: "2026-12-27"
+    source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Accepter cette attente ») ; aucun code changé"
+    taches: [ACAL1917]
