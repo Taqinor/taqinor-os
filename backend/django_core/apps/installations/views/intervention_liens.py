@@ -352,25 +352,35 @@ def ligne_a_supprimer(cons, request):
 MESSAGE_PHOTO_RESERVEE = (
     "La légende de cette photo contient un montant réservé au bureau : vous ne "
     "pouvez pas supprimer la photo. Demandez au bureau de la supprimer.")
+MESSAGE_DESSIN_RESERVE = (
+    "Le dessin de cette photo contient un montant réservé au bureau : vous ne "
+    "pouvez pas supprimer la photo. Demandez au bureau de la supprimer.")
 MESSAGE_SERIE_RESERVEE = (
     "La désignation de ce relevé contient un montant réservé au bureau : vous ne "
     "pouvez pas le supprimer. Demandez au bureau de le supprimer.")
+MESSAGE_CARACTERISTIQUES_RESERVEES = (
+    "Les caractéristiques de ce relevé contiennent un montant réservé au bureau : "
+    "vous ne pouvez pas le supprimer. Demandez au bureau de le supprimer.")
 
 
 def refus_photo(piece, memos, user):
     """LE verdict de la corbeille d'une photo : l'exception à lever, ou
     ``None``. Même règle que ``memo_a_supprimer``, sur les textes attachés à la
     pièce : le son d'un mémo réservé (``memos`` : ceux dont elle est le son) ne
-    s'efface pas par ce chemin, ni une photo dont la légende est réservée. Lu
-    par la route (``photo_a_supprimer``) ET par la réponse
+    s'efface pas par ce chemin, ni une photo dont la légende ou le dessin est
+    réservé. Lu par la route (``photo_a_supprimer``) ET par la réponse
     (``photos_supprimables``)."""
     from core import texte_libre
+    from ..textes_json import porte_un_texte_reserve
     for memo in memos:
         refus = refus_memo(memo, user)
         if refus is not None:
             return refus
-    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
+    annotation = getattr(piece, 'annotation', None)
+    if texte_libre.reserve(annotation, 'caption', user):
         return PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE))
+    if porte_un_texte_reserve(annotation, 'drawing', user):
+        return PermissionDenied(refus_de_role(MESSAGE_DESSIN_RESERVE))
     return None
 
 
@@ -409,15 +419,18 @@ def photo_de_la_reserve(interv, pk, user):
 def refus_serie(serie, user):
     """LE verdict de la corbeille d'un relevé de n° de série : l'exception à
     lever, ou ``None``. Déjà au parc : supprimable par personne (409, ACHT37) ;
-    désignation réservée pour ce compte : 403. Lu par la route
-    (``serie_a_supprimer``) ET par la réponse (``serie_supprimable``)."""
+    désignation ou caractéristiques réservées pour ce compte : 403. Lu par la
+    route (``serie_a_supprimer``) ET par la réponse (``serie_supprimable``)."""
     from core import texte_libre
     from core.conflit_etat import ConflitEtat
     from ..field_capture import MESSAGE_SERIE_AU_PARC
+    from ..textes_json import porte_un_texte_reserve
     if serie.pousse_parc:
         return ConflitEtat({'detail': MESSAGE_SERIE_AU_PARC})
     if texte_libre.reserve(serie, 'designation', user):
         return PermissionDenied(refus_de_role(MESSAGE_SERIE_RESERVEE))
+    if porte_un_texte_reserve(serie, 'caracteristiques', user):
+        return PermissionDenied(refus_de_role(MESSAGE_CARACTERISTIQUES_RESERVEES))
     return None
 
 

@@ -697,6 +697,45 @@ class AutresLecteursTests(_Socle, TestCase):
         self._verdicts(self.resp, 'supprimer-serial', 'serial', {reserve: 204, au_parc: 409})
         self._verdicts(self._lecture_seule(), 'supprimer-serial', 'serial', {au_parc: 403})
 
+    def test_supprimer_un_releve_dont_seules_les_caracteristiques_sont_reservees(self):
+        from apps.installations.models import ComponentSerial
+
+        def releve(caracteristiques):
+            return ComponentSerial.objects.create(
+                company=self.company, intervention=self.iv, designation='Onduleur',
+                numero_serie='SN-1', created_by=self.resp,
+                caracteristiques=caracteristiques).pk
+        reserve = releve({'Remarque': f'payé {CHIFFRE} DH'})
+        libre = releve({'Puissance': '5 kW'})
+        r = _api(self.tech).post(f'{BASE}/interventions/{self.iv.id}/supprimer-serial/',
+                                 {'serial': reserve}, format='json')
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+        self.assertIn('caractéristiques', str(r.data['detail']))
+        self.assertNotIn(CHIFFRE, str(r.data))
+        self.assertTrue(ComponentSerial.objects.filter(pk=reserve).exists())
+        self._verdicts(self.tech, 'supprimer-serial', 'serial', {reserve: 403, libre: 204})
+        self._verdicts(self.resp, 'supprimer-serial', 'serial', {reserve: 204})
+
+    def test_supprimer_une_photo_dont_seul_le_dessin_est_reserve(self):
+        from apps.installations.models import PhotoAnnotation
+        from apps.records.models import Attachment
+
+        def photo(texte):
+            piece = self._piece('toit.jpg', 'image/jpeg')
+            PhotoAnnotation.objects.create(
+                company=self.company, attachment=piece, caption='', created_by=self.resp,
+                drawing=[{'type': 'texte', 'x': 1, 'y': 2, 'texte': texte}])
+            return piece.pk
+        reservee, libre = photo(f'payé {CHIFFRE} DH'), photo('fissure ici')
+        r = _api(self.tech).post(f'{BASE}/interventions/{self.iv.id}/supprimer-photo/',
+                                 {'photo': reservee}, format='json')
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+        self.assertIn('dessin', str(r.data['detail']))
+        self.assertNotIn(CHIFFRE, str(r.data))
+        self.assertTrue(Attachment.objects.filter(pk=reservee).exists())
+        self._verdicts(self.tech, 'supprimer-photo', 'photo', {reservee: 403, libre: 204})
+        self._verdicts(self.resp, 'supprimer-photo', 'photo', {reservee: 204})
+
     def test_photo_d_une_reserve_du_chantier_et_non_reservee(self):
         """Par l'intervention et par la fiche : une pièce d'ailleurs ou qui
         n'est pas une image, 409 ; une légende réservée, 403 ; rien n'est écrit."""
