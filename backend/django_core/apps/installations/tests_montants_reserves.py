@@ -61,49 +61,6 @@ class RegleSansBaseTests(SimpleTestCase):
         self.assertFalse(texte_libre.masque(client))
         self.assertEqual(texte_libre.sans_montant(TEXTE, client), TEXTE)
 
-    def test_zf6_le_compte_rendu_dit_au_technicien_ce_qui_a_ete_retire(self):
-        """ZF-6 — PDF du compte rendu : le montant part pour tout le monde ; le
-        technicien qui le télécharge lit la mention à sa place, comme à
-        l'écran. Le Directeur et le client (sans ``lecteur``) : document sans
-        montant ni mention. Un texte sans montant sort mot pour mot."""
-        from apps.installations import intervention_pdf as pdf
-        chantier = SimpleNamespace(
-            contact_site_nom='Gardien Ahmed', contact_site_telephone='',
-            horaires_acces='8h-17h', acces_instructions=TEXTE)
-        saisie = SimpleNamespace(produit_id=None, designation='Location nacelle 900 DH')
-        calibre = SimpleNamespace(produit_id=None, designation='Coffret DH 40')
-        fiche = {'modele': 'Tiger 1 200 DH', 'puissance_wc': 710}
-        reserve = SimpleNamespace(
-            description=TEXTE, resolution='Repris, 300 DH.', retiree_le=None,
-            assignee_id=None, get_statut_display=lambda: 'Ouverte')
-        visite = SimpleNamespace(company=None, signataire_nom='M. Alami',
-                                 reserves=SimpleNamespace(all=lambda: [reserve]))
-
-        def imprime(lecteur):
-            ligne, = pdf._reserves_payload(visite, lecteur=lecteur)
-            return [pdf._acces_au_site(chantier, False, lecteur)['acces_instructions'],
-                    pdf._designation_imprimee(saisie, lecteur=lecteur),
-                    pdf._details_serie(fiche, lecteur),
-                    ligne['description'], ligne['resolution']]
-        technicien = imprime(_compte(TECHNICIEN_PERMISSIONS))
-        self.assertEqual(technicien[0], texte_libre.sans_montant(
-            TEXTE, _compte(TECHNICIEN_PERMISSIONS)))
-        self.assertEqual(technicien[1], f'Location nacelle {texte_libre.MENTION}')
-        for texte in technicien:
-            self.assertIn(texte_libre.MENTION, texte)
-        bureau = _compte(['ventes_voir', 'prix_vente_voir'])
-        self.assertEqual(imprime(bureau), imprime(None))
-        for texte in imprime(None):
-            self.assertNotIn(texte_libre.MENTION, texte)
-        for texte in technicien + imprime(None):
-            self.assertNotRegex(texte, f'{CHIFFRE}|900|1 200|300')
-        for lecteur in (None, bureau, _compte(TECHNICIEN_PERMISSIONS)):
-            acces = pdf._acces_au_site(chantier, False, lecteur)
-            self.assertEqual((acces['contact_site_nom'], acces['horaires_acces']),
-                             ('Gardien Ahmed', '8h-17h'))
-            self.assertEqual(pdf._designation_imprimee(calibre, lecteur=lecteur), 'Coffret DH 40')
-            self.assertEqual(pdf._signataire_imprime(visite, lecteur), 'M. Alami')
-
     def test_un_champ_reserve_est_ignore_jamais_refuse_sans_base(self):
         tech = _compte(TECHNICIEN_PERMISSIONS)
         reserve = SimpleNamespace(description=TEXTE, _meta=SimpleNamespace(label_lower='essai.reserve'))
@@ -866,10 +823,8 @@ class AutresLecteursTests(_Socle, TestCase):
 
     def test_p47_01_compte_rendu_pdf_de_l_intervention_lu_par_le_technicien(self):
         """P47-01 — le PDF « Compte-rendu » téléchargé par le technicien : la
-        section « Accès au site » passe par le même point de masque que l'écran.
-        ZF-6 — le montant retiré y est DIT au technicien (« [montant réservé au
-        bureau] ») ; le Directeur, lui, imprime le document du client : ni
-        montant ni mention."""
+        section « Accès au site » passe par le même point de masque que l'écran
+        (ni montant ni mention interne), pour tout profil — document du client."""
         from unittest import mock
 
         from apps.installations import intervention_pdf
@@ -889,9 +844,7 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertNotIn('4 500', technicien)
         self.assertNotIn(CHIFFRE, technicien)
         self.assertIn('Gardien', technicien)
-        self.assertIn(texte_libre.MENTION, technicien)
-        self.assertIn('au portail vert', technicien)
-        self.assertNotIn(texte_libre.MENTION, directeur)
+        self.assertNotIn(texte_libre.MENTION, technicien)
         # CHOIX (24/12) : document remis au client — aucun montant écrit,
         # quel que soit le profil qui l'imprime (Directeur compris).
         self.assertEqual(directeur.count('900 DH') + directeur.count('4 500'), 0)

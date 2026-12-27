@@ -2152,7 +2152,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         interv = self.get_object()
         # ACHT37 — un GET n'écrit RIEN : la poussée des n° de série vers le
         # parc installé (F9) se fait à la clôture de l'intervention.
-        pdf_bytes = intervention_pdf.compte_rendu_pdf(interv, lecteur=request.user)
+        pdf_bytes = intervention_pdf.compte_rendu_pdf(interv)
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
         resp['Content-Disposition'] = (
             f'inline; filename="compte-rendu-intervention-{interv.id}.pdf"')
