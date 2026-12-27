@@ -338,7 +338,7 @@ def _productible_canonique(devis, client_city, co_productible, mode_ci, *, avec_
     return productible, co_productible, base_pose
 
 
-def _roi_principal(base_pose, puissance_kwc, total_sans, total_avec, roi_kwargs):
+def _roi_principal(devis, base_pose, puissance_kwc, total_sans, total_avec, roi_kwargs):
     """L'appel principal de ``calculate_savings_roi`` de ``chiffrer_etude``.
 
     ACAL973 — base de la pose réelle servie : ``productible`` pertes et
@@ -352,7 +352,9 @@ def _roi_principal(base_pose, puissance_kwc, total_sans, total_avec, roi_kwargs)
                                 **roi_kwargs)
     if base_pose:
         roi["productible_source"] = base_pose["source"]
-        roi["prod_profil_mensuel"] = base_pose.get("kwh_kwc_mensuel")  # ACAL999 — les 12 mois de CETTE pose
+        from apps.ventes.domain.regles_calcul import barres_de_la_pose_ouvertes
+        if barres_de_la_pose_ouvertes(devis):  # ACAL999 — les 12 mois de CETTE pose
+            roi["prod_profil_mensuel"] = base_pose.get("kwh_kwc_mensuel")
     return roi
 
 
@@ -588,7 +590,7 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     # dérivent toutes). ``calculate_savings_roi`` rend alors des zéros ; le
     # drapeau ``puissance_inconnue`` fait OMETTRE ces vignettes au rendu, au
     # lieu d'imprimer « 0 kWh » / « 0 MAD/an » / « Retour en 0 ans ».
-    roi = _roi_principal(_base_pose, puissance_kwc or 0, total_sans, total_avec,
+    roi = _roi_principal(devis, _base_pose, puissance_kwc or 0, total_sans, total_avec,
                          roi_kwargs)  # ACAL973
     # ── F1/L-2OPT (26/08/2026) — LA CHAÎNE ÉCONOMIQUE SE CALCULE PAR OPTION ──
     # ``calculate_savings_roi`` dérive TOUT (production, autoconsommation,

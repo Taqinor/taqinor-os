@@ -12,6 +12,7 @@ Run :
 """
 import contextlib
 import copy
+import datetime
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -442,6 +443,31 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
             self.assertEqual(base_pose, avant)
             self.assertEqual(kwh, kwh_avant)
 
+    def _barres_en_service(self, heures):
+        from django.utils import timezone
+
+        from apps.ventes import selectors_deploiement as sd
+        from core.models import IdempotencyKey
+        self.addCleanup(sd.oublier_instant_retrait_coupures)
+        sd.oublier_instant_retrait_coupures()
+        self.assertIn(sd.CLE_BARRES_DE_LA_POSE, sd.CLES_MISE_EN_SERVICE)
+        IdempotencyKey.objects.update_or_create(cle=sd.CLE_BARRES_DE_LA_POSE)
+        IdempotencyKey.objects.filter(cle=sd.CLE_BARRES_DE_LA_POSE).update(
+            created_at=timezone.now() + datetime.timedelta(hours=heures))
+
+    def _barres_d_avant(self, neuf, *deja_partis):
+        """Lot 90, C2 (ACAL999, « devis déjà envoyés : inchangés ») — envoyé ou signé avant la mise en service :
+        les données d'avant la règle au bit près, donc la même empreinte et les mêmes 12 barres."""
+        from apps.ventes.public.payload_economie import _monthly_production
+        from apps.ventes.quote_engine.builder import empreinte_donnees_pdf
+        d_avant = {cle: valeur for cle, valeur in neuf.items() if cle != 'prod_profil_mensuel'}
+        for donnees in deja_partis:
+            self.assertNotIn('prod_profil_mensuel', donnees)
+            self.assertEqual(_monthly_production(donnees), _monthly_production(d_avant))
+            self.assertNotEqual(_monthly_production(donnees), _monthly_production(neuf))
+        self.assertEqual(deja_partis[0], d_avant)  # le signé porte en plus le drapeau de sa page « Bon pour accord »
+        self.assertEqual(empreinte_donnees_pdf(deja_partis[0]), empreinte_donnees_pdf(d_avant))
+
     def test_acal1237_meme_pdf_rendu_deux_fois_apres_envoi_meme_base_de_production(self, *_m):
         """ACAL1237 — « re-rendre deux fois ⇒ même PDF » : sans consommation, niveau 15, les données du PDF
         (``build_quote_data``) d'un devis envoyé sont identiques d'un rendu à l'autre, même empreinte, et
@@ -474,14 +500,21 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
             geler_document_engage(self.devis, self.user, statut=Devis.Statut.ENVOYE)
             self.devis.refresh_from_db()
             self.assertEqual(self.devis.etude_params.get(CLE_BASE_ENVOI), avant)
+            self._barres_en_service(-1)
             premier, second = donnees(), donnees()
+            self._barres_en_service(1)  # lot 90, C2 : envoyé AVANT la mise en service
+            deja_parti = donnees()
+            self.devis.statut = Devis.Statut.ACCEPTE
+            signe = donnees()
+        self._barres_d_avant(premier, deja_parti, signe)
         self.assertEqual(premier, second)
         self.assertIsNotNone(empreinte_donnees_pdf(premier))
         self.assertEqual(empreinte_donnees_pdf(premier), empreinte_donnees_pdf(second))
         self.assertGreater(premier['prod_kwh'], 0)
         self.assertEqual(premier['prod_kwh'], brouillon['prod_kwh'])  # même kWh/an avant et après l'envoi
         self.assertEqual(premier['prod_kwh'], round(avant['kwh_kwc_annuel'] * premier['puissance_kwc']))
-        self.assertEqual(premier['prod_profil_mensuel'], avant['kwh_kwc_mensuel'])  # lot 90, A4 : page et PDF
+        self.assertEqual(brouillon['prod_profil_mensuel'], avant['kwh_kwc_mensuel'])  # lot 90, A4 : page et PDF
+        self.assertEqual(premier['prod_profil_mensuel'], avant['kwh_kwc_mensuel'])  # envoyé depuis : idem
 
 
 _SERVI_POSE = {
