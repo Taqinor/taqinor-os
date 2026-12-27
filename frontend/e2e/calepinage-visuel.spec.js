@@ -6,8 +6,8 @@
 // relues puis rangées sous e2e/calepinage-visuel.spec.js-snapshots/ (sans elles, la spec est rouge). Jamais produites à la main.
 // Écrans : liste, atelier (rail + étape toit = page /calepinage/:id), onglets
 // production et documents (le registre atelier/onglets.js n'a pas de clé `toit`).
-import { test, expect } from '@playwright/test'
-import { AUTH_FILE, uniq, gotoLeads, createLead, repondreEnModifiant } from './helpers'
+import { expect } from '@playwright/test'
+import { testSessionFraiche as test, AUTH_FILE, uniq, gotoLeads, createLead } from './helpers'
 
 const API = '/api/django/calepinage'
 // État figé : animations coupées, curseur de saisie caché, échelle CSS (même taille d'image quel que soit l'écran du runner).
@@ -25,18 +25,13 @@ test.describe.configure({ mode: 'serial' })
 
 let calepinageId = null
 let titreCal = null
-let designContextOk = false
+let carteServie = null // null : design-context illisible ; sinon `carte.available` tel que servi
 let creeLe = null // horloge de la page figée juste après la création des données (voir `figerHorloge`)
 
-// Fond de repli ACAL377 (même montage que acceptation/acal6.spec.js::carteRefusee) : le serveur
-// « publie » une clé factice, le style d'imagerie répond 403 -> l'atelier dessine sur son fond de
-// repli, sans MapTiler, de façon déterministe (le runner n'a aucune clé).
-async function carteRefusee(context) {
-  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    await repondreEnModifiant(route, (corps) => {
-      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal384', mapboxToken: null }
-    })
-  })
+// Lot 90 (ACAL1426) — la spec ne réécrit plus la réponse du serveur : la carte est SERVIE (`design-context.carte.available`) ou les écrans qui en
+// ont besoin sautent en le disant. Seul le fournisseur de fond est coupé (403) : l'atelier dessine sur son fond de repli (ACAL377), de façon
+// déterministe, avec une vraie clé comme avec la clé de banc que `calepinage-visuel-images.yml` donne à son serveur.
+async function tuilesRefusees(context) {
   await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
     status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
   }))
@@ -68,7 +63,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
     await page.waitForURL(/\/calepinage\/\d+/)
     calepinageId = /\/calepinage\/(\d+)/.exec(new URL(page.url()).pathname)?.[1] ?? null
     const res = await page.request.get(`${API}/calepinages/${calepinageId}/design-context/`)
-    designContextOk = res.ok()
+    if (res.ok()) carteServie = Boolean((await res.json()).carte?.available)
   } finally {
     await ctx.close()
   }
@@ -104,16 +99,17 @@ const ECRANS = [
 for (const theme of THEMES) {
   for (const ecran of ECRANS) {
     test(`${ecran.nom} — capture ${theme}`, { tag: '@visual' }, async ({ page }) => {
-      test.skip(ecran.carte && !designContextOk,
-        'design-context illisible : l’atelier ne peut pas booter même sur le fond de repli (ACAL377)')
-      test.skip(calepinageId == null, 'calepinage de départ non créé (beforeAll)')
+      expect(calepinageId, 'calepinage de départ créé (beforeAll)').not.toBeNull()
+      expect(carteServie, 'design-context lisible').not.toBeNull()
+      test.skip(ecran.carte && !carteServie,
+        'carte non servie : PUBLIC_MAPTILER_KEY (ou PUBLIC_MAPBOX_TOKEN) absent du serveur, l’atelier n’ouvre pas sa carte')
       if (theme === 'sombre') {
         await page.addInitScript(() => {
           try { localStorage.setItem('taqinor-theme', 'dark') } catch { /* mode privé */ }
         })
       }
       await figerHorloge(page)
-      if (ecran.carte) await carteRefusee(page.context())
+      if (ecran.carte) await tuilesRefusees(page.context())
       // ACAL1426 — le panneau d'onglet défile sous le bandeau : capturé dans une fenêtre ordinaire, son image dépendait de
       // la position de défilement (4 % de pixels d'écart d'un passage à l'autre). Une fenêtre haute le montre en entier.
       if (ecran.panneau) await page.setViewportSize({ width: 1280, height: 2400 })
