@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 131c3a245691856faf4a40c3588bdd75bf69ab12499785c6ffc441183cdc6e85
+Structure fingerprint: c3ee22bc1432e81d619e7fe4a932306aa800b5a4773f0721b82c1990870639a3
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -346,7 +346,7 @@ Model counts are the real class count across `models*.py`/`models/`.
 - **ventes — option « avec batterie » C&I (17/11/2026)** : un hybride porte la puissance PV maximale de SA fiche (`stock.FicheTechnique.ond_dc_max_kwc`, `moteur_ci/onduleurs.combiner_onduleurs(fiche_fait_foi=True)`) ; banque recommandée mémorisée (`etude_params.banque_recommandee`) ; suppositions dites à la commerciale (`domain/suppositions_ci.py`, clé `champ_lead`). Écran : `pages/ventes/generator/OptionRecommandeeEtBatteries.jsx` + `ControleBatteriesDepart.jsx` (« Batteries au départ », `features/ventes/calc/batteriesDepart.js`) ; fiche produit : `pages/stock/ChampsRendementEtPvMaxOnduleur.jsx`.
 - **ventes — nombre de batteries au choix (17/11/2026)** : `POST ventes/etude-ci/recomposer-batteries/` (`domain/recomposition_batteries_ci.py`) recompose l'option « avec » d'un devis C&I BROUILLON pour N batteries (1 … banque calculée) : panneaux redimensionnés (`moteur_ci/batterie.dimensionner_option_avec(modules_choisis=…)`), onduleur de la banque maximale gardé (`onduleurs.combiner_impose`) ; `option_avec.onduleur_extension` + phrase FR/EN/AR sur le PDF (`quote_engine/ci/mentions.extension_option_avec`) et la page client ; socles C&I : 2 par panneau sur toit plat lesté (`moteur_ci/composition._socles`).
 - **ventes — pompage agricole** : `domain/pompage.py` (`etudier_pompage`, calcul unique) ; `POST /ventes/etude-pompage/preview/` (`etude_pompage_view.py`, AGR121, sans écriture) ; `POST /ventes/economie-pompage/preview/` + `GET devis/<pk>/economie-pompage/` (`views/economie_pompage.py`, AGR206) ; `quote_engine/agricole/mentions.py` (mentions du document agricole 3 p.).
-- **crm** : `audit_energetique.py` ; `public_affiner_views.py` → `GET/POST /crm/public/lead-affiner/<idempotency_key>/` (CIQ413, questionnaire PRO du site public, 404 opaque) ; `@action` lead `references-proches` (GET) et `resume-associe` (POST, responsable/admin).
+- **crm** : `audit_energetique.py` ; `public_affiner_views.py` → `GET/POST /crm/public/lead-affiner/<idempotency_key>/` (CIQ413, questionnaire PRO du site public, 404 opaque) ; `@action` lead `references-proches` (GET) et `resume-associe` (POST, responsable/admin). Vues hors lead sorties de `views.py` (L5F-037 à 040, URL inchangées) : `referentiels_views.py` (tags, motifs de perte, canaux, employés assignables), `site_views.py` (`WebsiteLeadPayloadViewSet`, `SiteProfileViewSet`), `vues_views.py` (`SavedViewViewSet`).
 - **parametres** : `tarifs_officiels.py` (CIQ202, tarifs réglementés lus par le moteur C&I).
 - **visites** : gabarit `ci` (CIQ600, migrations 0006-0007 : zones de toiture, relevé C&I, `validee_le`).
 - **core** : `core/reglementaire/` (`regime_8221.py` : régime loi 82-21) ; `core/calepinage/contenance_declaree.py` + `ilots.py` (contenance déclarée, îlots de toiture).
