@@ -8,7 +8,7 @@ import contrat from '../../../../../backend/django_core/apps/onboarding/contract
 import BienvenuePage from './BienvenuePage'
 import CartePriseEnMain from './CartePriseEnMain'
 import PanneauAide from './PanneauAide'
-import { decompte } from './commun'
+import { decompte, heure } from './commun'
 
 vi.mock('./priseEnMainApi', () => ({
   lirePriseEnMain: vi.fn(),
@@ -54,4 +54,9 @@ describe('decompte', () => {
     expect(compte.className).not.toContain('--v)')
     expect(screen.queryByText(/0 sur 0/)).not.toBeInTheDocument()
   })
+})
+
+it('A5-03 — après minuit, l’heure 0 reste écrite (« 0 h 36 », jamais « h 36 »)', () => {
+  // Deux instants à une heure d’écart : l’un des deux tombe à 0 h au Maroc.
+  for (const iso of ['2026-12-26T23:36:00Z', '2026-12-27T00:36:00Z']) expect(heure(iso)).toMatch(/^\d{1,2} h 36$/)
 })

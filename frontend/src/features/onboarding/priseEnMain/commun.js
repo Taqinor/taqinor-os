@@ -158,7 +158,7 @@ export function retourDuMetier(donnees) {
     : { libelle: 'Retour à l’accueil', vers: '/apps', essayer }
 }
 export const jour = (iso) => format(iso, { weekday: 'short', day: 'numeric', month: 'short' })
-export const heure = (iso) => format(iso, { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0/, '')
+export const heure = (iso) => format(iso, { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0(?=\d h)/, '')
 
 // Un geste vient d'être coché : la carte, l'aide et l'accueil relisent tous la réponse « moi ».
 export const COCHEE = 'priseEnMain:cochee'
