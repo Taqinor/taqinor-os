@@ -138,3 +138,11 @@ lancés par cette session. Mesure fine à faire par `cout_session.py` à la prem
   et bouton WhatsApp EXISTENT déjà chez nous — les vrais manques sont la fiche ouverte par son adresse, le Retour du
   téléphone, la recherche côté serveur.
 - Synthèse `recherche/SYNTHESE.md` : lancée (agent opus).
+
+## Mise à jour du 27/12 (après la maquette)
+
+- Seconde contre-lecture faite (`recherche/CONTRE-LECTURE-2.md`) : 70 lignes contrôlées, aucune exigence retirée, 20 corrigées dans `recherche/SYNTHESE.md`, 13 contradictions listées à la fin de la synthèse.
+- Maquette écrite et regardée à l'écran : `maquette/maquette.html` (cinq écrans), choix pris dans `maquette/CHOIX.md`. Teinte : bleu nuit `#0c1335` et or `#e8b54a` de `frontend/src/design/tokens.css`.
+- En cours : verdict par exigence par un autre agent (`maquette/VERDICT.md`) ; liste ordonnée des tâches (`TACHES.md`).
+- Ensuite : corriger la maquette d'après le verdict ; poser les questions à Reda en une fois ; ajuster les deux cartes cloud d'après `TACHES.md` (elles ne démarrent que sur son clic) ; reporter les tâches dans les plans au premier lot.
+- Toujours vrai : aucun fichier de produit modifié, aucun test lancé, aucune PR ouverte.
