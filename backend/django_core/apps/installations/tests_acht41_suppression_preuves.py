@@ -654,6 +654,67 @@ class PhotosPvTest(TestCase):
         self.assertEqual(self._supprimer(self.tech, libre).status_code, 204)
         self.efface_storage.assert_called_once()
 
+    def test_intervention_figee_la_route_des_pieces_suit_la_meme_regle(self):
+        """``DELETE attachments/<id>/`` : la photo d'une intervention n'y est ni
+        détruite, ni retirée en silence d'un PV signé."""
+        photo = self._photo(self.iv)
+        reserve = self._reserve(photo, installation=None, intervention=self.iv)
+        self._signer()
+        for user in (self.tech, self.bureau):  # le droit de retirer d'abord
+            self.assertEqual(self._retirer(user, photo, **ENTETE).status_code, 403)
+        r = self._retirer(self.admin, photo, **ENTETE)
+        self.assertEqual(self._refus(r), (409, {'detail': MESSAGE_RESERVE}))
+        r = self._retirer(self.directeur, photo)
+        self.assertEqual(self._refus(r), (409, {
+            'detail': MESSAGE_RESERVE, 'passe_outre': 'directeur',
+            'passe_outre_effet': EFFET_RETRAIT}))
+        autre = Company.objects.create(nom='Autre', slug='chl596-iv-autre')
+        call_command('init_roles', verbosity=0)
+        etranger = self._compte('Directeur', company=autre)
+        self.assertEqual(self._retirer(etranger, photo, **ENTETE).status_code, 404)
+        self._intacte(photo)
+        r = self._retirer(self.directeur, photo, **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.efface_views.assert_not_called()
+        marque = PieceChantierRetiree.objects.get(attachment=photo)
+        self.assertEqual(marque.installation_id, self.chantier.pk)
+        self.assertEqual(self._journal().get().user, self.directeur)
+        self.assertIsNone(self._servie(self.directeur, photo))
+        # Restaurée : elle revient sur l'intervention ET sur sa réserve.
+        self._restaurer_la_seule_piece()
+        self.assertIsNotNone(self._servie(self.directeur, photo))
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.photo_id, photo.pk)
+
+    def _restaurer_la_seule_piece(self):
+        api = self._api(self.directeur)
+        r = api.get(CORBEILLE)
+        lignes = r.data['results'] if isinstance(r.data, dict) else r.data
+        entree, = [e for e in lignes if e['modele'] == 'installations.piecechantierretiree']
+        r = api.post(f"{CORBEILLE}{entree['id']}/restaurer/", {}, format='json')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+
+    def test_intervention_photo_libre_par_la_route_des_pieces_va_a_la_corbeille(self):
+        # Un chantier qui porte le NUMÉRO de l'intervention : jamais le sien.
+        Intervention.objects.filter(pk=self.iv.pk).delete()
+        self.iv = Intervention.objects.create(
+            pk=self.chantier.pk + 500, company=self.company, installation=self.chantier,
+            technicien=self.tech, created_by=self.bureau)
+        voisin = Installation.objects.create(
+            pk=self.iv.pk, company=self.company, reference='CHT-VOISIN',
+            client=self.chantier.client, created_by=self.directeur)
+        photo = self._photo(self.iv)
+        self.assertEqual(self._retirer(self.admin, photo).status_code, 204)
+        self.efface_views.assert_not_called()
+        marque = PieceChantierRetiree.objects.get(attachment=photo)
+        self.assertEqual(marque.installation_id, self.chantier.pk)
+        self.assertFalse(voisin.activites.filter(body__startswith='Photo retirée').exists())
+        self.assertTrue(self.chantier.activites.filter(
+            body='Photo retirée du chantier : toit.jpg').exists())
+        self.assertFalse(self._journal().exists())
+        self._restaurer_la_seule_piece()
+        self.assertIsNotNone(self._servie(self.directeur, photo))
+
     def test_intervention_terminee_l_equipe_lit_le_vrai_refus_d_abord(self):
         photo = self._photo(self.iv)
         self._reserve(photo)
