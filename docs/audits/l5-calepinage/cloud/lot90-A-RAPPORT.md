@@ -1,4 +1,4 @@
-PAS PRÊT
+PRÊT À JUGER 5168315312
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -1052,7 +1052,7 @@ libre, sans produit, n'est pas comparée. Si le dossier 853 ne montre toujours r
   `test_lot90_a65_la_structure_pour_panneaux_suit_sa_regle_jamais_le_compte`. Trois mutants (chaque fichier remis à hier) : rouges (`0 != 18.0`,
   `[None, None] != ['structure', 'structure']`, `['0', '0'] != ['3', '3']`).
 - **Catalogue de semis** : `classer_produit` avant et après sur les 810 textes de ma liste (les 806 noms compris) : aucune différence.
-- **Modules voisins** : 71 modules qui lisent un classement ou l'étude C&I. @@A65@@
+- **Modules voisins** : 71 modules qui lisent un classement ou l'étude C&I. Tous joués en entier, en passes séparées : aucun rouge.
 
 ### A66, ACAL2173 à l'écran : 44 appels par ouverture, les 24 vignettes dominaient ; corrigé (fa9802cf8e, c10e9e8c0f)
 
@@ -1169,11 +1169,13 @@ sinon il s'arrête sur une erreur Python. (3) Sans mode météo réglé, il refu
 
 ## Gardes avant la dernière poussée
 
-**A65 à A69**, `origin/dev-lot90` déjà contenue (aucun commit en plus à cette heure) : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`,
+**A65 à A69**, `origin/dev-lot90` (b850bce921) fusionnée : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`,
 `codemap_fingerprint --check`, `lint-imports` (22 contrats), `check_duplicats_litteraux`, `check_money_rounding` : verts. `ci_guards.py backend-lint-fast` : 58 gardes
 vertes sur 59 ; la 59e, `lint-imports`, n'était pas sur le chemin de ce lancement (code 127) et est verte jouée à part.
 Modules entiers des fichiers touchés : `test_err_qjr570_ligne_composee` (dans les voisins d'A65), `test_api_image` (7, OK),
 `test_acal_ombrage_etude_devis` (35, OK). `test_acal_liste_forme` : un rouge ici, le tri par titre, rouge aussi sur mon code d'avant A65 (ordre alphabétique de ma base) ; la CI doit juger.
+
+Le rouge `FICHIER_MUR` de `views/calepinages.py`, venu d'A66 (fa9802cf8e), est corrigé par c10e9e8c0f, sans dérogation.
 
 **Avant A65 :**
 
