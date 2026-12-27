@@ -4,10 +4,91 @@
  "groupe": "ACHT",
  "verdict": "PASS",
  "couvre": [
-  "ACHT1920"
+  "ACHT1920",
+  "ACHT1924",
+  "ACHT1944",
+  "ACHT1954",
+  "ACHT1984",
+  "ACHT2000",
+  "ACHT2004",
+  "ACHT2030"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
+  {
+   "id": "c18",
+   "taches": [
+    "ACHT1924"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/acceptation-live/traces/c18-rev_responsable-suivi-pose.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  },
+  {
+   "id": "c28",
+   "taches": [
+    "ACHT1944",
+    "ACHT1954",
+    "ACHT1984",
+    "ACHT2000",
+    "ACHT2030"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/acceptation-live/traces/c28-rev_responsable.json",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Script joué par l’orchestrateur sur la pile de revue, tous les points attendus lus."
+  },
+  {
+   "id": "rejuge14",
+   "taches": [
+    "ACHT1924",
+    "ACHT2004"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/verdicts/rejuge14.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Rejeu en direct par un relecteur neuf (opus) sur la pile de revue ; verdict et preuve dans le rapport."
+  },
   {
    "id": "rejuge13",
    "taches": [
