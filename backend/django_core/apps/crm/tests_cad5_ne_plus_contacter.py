@@ -180,15 +180,15 @@ class ToutesCadencesTests(_Base):
                 self.assertEqual(self._ouvertes(), [])
 
 
-#: L5S-011 — ce que CHAQUE pose d'étape fait AUJOURD'HUI sur une fiche « ne
-#: plus contacter ». « pose » = une étape est créée quand même (constat).
+#: L5S-011/L5S-038 — ce que CHAQUE pose d'étape fait sur une fiche « ne plus
+#: contacter » : toutes refusent, sauf le rappel que le client demande.
 POSES_SUR_UN_OPPOSE = {
-    '_poser_etape_de_filet': 'pose',  # constat
-    '_poser_etape_visite': 'pose',  # constat
+    '_poser_etape_de_filet': 'refuse',
+    '_poser_etape_visite': 'refuse',
     'initialiser_plan_relance': 'refuse',
     'poser_touche_signal': 'refuse',
-    '_poser_touche_rappel_demande': 'pose',  # constat
-    '_poser_etape_passation': 'pose',  # constat
+    '_poser_touche_rappel_demande': 'pose',  # D-APUB-1 : le client le demande
+    '_poser_etape_passation': 'refuse',
     'assurer_prochaine_etape_apres_succes': 'refuse',
 }
 
@@ -244,7 +244,7 @@ class PosesSurUnOpposeTests(_Base):
             with self.subTest(pose=nom):
                 self.assertEqual(self._resultat(appel, oppose=False), 'pose')
 
-    def test_constat_quatre_poses_sur_sept_posent_encore_une_etape(self):
+    def test_seul_le_rappel_demande_par_le_client_reste_pose(self):
         resultats = {
             nom: self._resultat(appel, oppose=True)
             for nom, appel in _appels_de_pose(self.acteur).items()}

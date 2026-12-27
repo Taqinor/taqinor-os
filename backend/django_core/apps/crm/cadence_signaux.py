@@ -25,6 +25,7 @@ from .cadence_reperes import (
 from .leads_notifications import _build_lead_wa_reply_url
 from .leads_socle import lead_notification_recipients
 from .models import Lead, LeadActivity, RelanceEtape
+from .portee_selectors import peut_contacter
 from .visites import avec_direction
 
 logger = logging.getLogger(__name__)
@@ -381,6 +382,8 @@ def poser_touche_signal(lead, signal, *, user=None, maintenant=None):
         if (getattr(lead, 'contact_preference', '')
                 == cadence_temps.PREFERENCE_WHATSAPP_ONLY):
             canal = RelanceEtape.Canal.WHATSAPP
+        if not peut_contacter(lead, canal):
+            return None
         genre = _genre_du_canal(canal)
 
         # 3. Les dates, par la règle PURE (cadence_temps.echeances_signal).
@@ -496,7 +499,7 @@ def poser_etape_preparer_devis(lead, *, origine, user=None, jours=None,
         etape = _poser_etape_de_filet(
             lead, cle=CLE_DEVIS, jours=jours, note=f'Posée : {origine}.')
         _recaler_file(lead, user)
-        if not journaliser:
+        if etape is None or not journaliser:
             return etape
         quand = etape.due_at.astimezone(horaires.CASABLANCA)
         # Note SYSTÈME (``user=None``) : poser une tâche n'est pas un contact.
