@@ -27,6 +27,8 @@ import { ecrireStockage, retirerStockage } from '../../../lib/stockageBestEffort
 // Debounce d'autosauvegarde : ~1 PATCH par champ QUITTÉ, jamais par frappe
 // (blueprint D2#9). Le flush-au-blur borne encore la fréquence.
 const AUTOSAVE_DEBOUNCE_MS = 1500
+// Ouverture d'une fiche dont un envoi attend encore sa réponse : au-delà, elle s'affiche avec l'avertissement « non relue ».
+const PATIENCE_OUVERTURE_MS = 1000
 
 // VX93 — dernière ville saisie (création). Miroir de LeadForm.jsx.
 const LAST_VILLE_KEY = 'vx93.lead.ville'
@@ -40,8 +42,11 @@ export const rememberVille = (v) => {
 // Miroir sessionStorage `taqinor.lead.draft.<id>` (blueprint D2#6) : le draft
 // (+ note du composer) y est recopié à chaque changement, purgé au flush
 // réussi. Même un crash d'onglet ne perd plus une frappe.
+// `horsSession` le remplace, le temps de la page, quand le navigateur refuse d'écrire (navigation privée, quota plein).
 const MIRROR_PREFIX = 'taqinor.lead.draft.'
+const horsSession = new Map()
 function readMirror(id) {
+  if (horsSession.has(id)) return horsSession.get(id)
   try {
     const raw = window.sessionStorage.getItem(MIRROR_PREFIX + id)
     if (!raw) return null
@@ -51,9 +56,11 @@ function readMirror(id) {
   } catch { return null }
 }
 function writeMirror(id, data) {
-  ecrireStockage('session', MIRROR_PREFIX + id, JSON.stringify(data))
+  if (ecrireStockage('session', MIRROR_PREFIX + id, JSON.stringify(data))) horsSession.delete(id)
+  else horsSession.set(id, data)
 }
 function clearMirror(id) {
+  horsSession.delete(id)
   retirerStockage('session', MIRROR_PREFIX + id)
 }
 // Après un enregistrement : seules les valeurs ENVOYÉES quittent le miroir, une frappe plus récente y reste.
@@ -89,8 +96,11 @@ function enVolAilleurs(id, moi = null) {
 const fenetres = new Set()   // chaque fenêtre ouverte : `(id, auteur, action)` à chaque départ et retour d'écriture
 const prevenir = (...faits) => fenetres.forEach((recevoir) => recevoir(...faits))
 /** oublierEchanges — plus aucune écriture attendue (tests, et déconnexion : la session suivante n'attend pas celles d'avant). */
-export function oublierEchanges() { echanges.clear() }
+export function oublierEchanges() { echanges.clear(); dernieresOuvertures.clear(); horsSession.clear() }
 if (typeof window !== 'undefined') window.addEventListener(LOGOUT_EVENT, oublierEchanges)
+
+// Aucune réponse du serveur, ou une panne : l'envoi a peut-être été écrit. Un refus (4xx), lui, n'a rien écrit.
+const reponsePerdue = (err) => !(err?.response?.status >= 400 && err.response.status < 500)
 
 // Par lead, la dernière fenêtre (le `suivisRef.current` de son hook) à l'avoir ouvert. Un envoi encore en file quand la fiche
 // est rouverte ailleurs garde les valeurs d'AVANT : il ne porte alors que ce que le brouillon en session demande toujours.
@@ -199,13 +209,17 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // Filet navigateur (beforeunload) — même contrat que les 7 adoptants VX166.
   useDirtyGuard(isDirty(state))
 
-  const setField = useCallback((key, value) => { dispatch({ type: 'SET_FIELD', key, value }) }, [dispatch])
 
   // MAJEUR2 — l'ordre des réponses est tenu PAR LEAD. Les écritures d'un lead se suivent (une à la fois) ; une lecture
   // n'est posée que si aucune écriture de CE lead n'est partie entre son départ et son retour. D'où : une réponse
   // ne vaut que pour son lead, et rien de plus ancien que l'état affiché n'est posé.
   // `tache` s'exécute quand son tour vient ; elle compte pour attendue jusqu'à ce que sa réponse soit posée.
   const suivisRef = useRef(new Map())
+  // Tant que la dernière relecture demandée n'est pas revenue, l'égalité avec la copie affichée ne prouve rien (`incertain`).
+  const setField = useCallback((key, value) => {
+    const suivi = suivisRef.current.get(stateRef.current.leadId)
+    dispatch({ type: 'SET_FIELD', key, value, incertain: Boolean(suivi) && suivi.lecture > suivi.posee })
+  }, [dispatch])
   const mettreEnFile = useCallback((id, tache) => {
     const suivi = suiviDe(suivisRef.current, id)
     const echange = echangeDe(id)
@@ -233,13 +247,17 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     echange.enVol = { auteur, valeurs }
     prevenir(id, auteur, { type: 'AILLEURS', valeurs })
     let res = null
+    let perdue = false
     try {
       res = (await crmApi.updateLead(id, corps)).data
       return res
+    } catch (err) {
+      perdue = reponsePerdue(err)
+      throw err
     } finally {
       clearPrefetched(id)  // LW24 — la copie pré-chargée date d'avant l'écriture
       echange.enVol = null
-      prevenir(id, auteur, { type: 'AILLEURS_FINI', valeurs, res })
+      prevenir(id, auteur, { type: 'AILLEURS_FINI', valeurs, res, perdue })
     }
   }, [])
   // Une écriture de cette fiche partie d'une autre fenêtre (la même fiche, fermée avant la réponse) compte ici aussi.
@@ -373,7 +391,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // isolable et toute la charge attend, comme avant.
       const enCause = refuse400 ? champsMisEnCause(reponse, keys) : []
       agir(id, {
-        type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null,
+        type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null, perdue: reponsePerdue(err),
         ecartes: enCause.length ? { cles: enCause, erreurs: erreursParChamp(reponse, keys) } : null,
       })
       const apres = etatDe(id) ?? {}
@@ -553,12 +571,29 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // `refreshServer` : ne notifie PAS `onSaved` (ouvrir/naviguer une fiche
   // n'est pas un enregistrement — `onSaved` sert au parent à rafraîchir SA
   // liste après une vraie mutation, pas à chaque simple consultation).
+  // Rend la main (la fiche s'affiche) dès qu'elle est relue. Un envoi sans réponse ne la masque pas au-delà de la patience :
+  // elle est alors dite non relue, complétée par une lecture provisoire, et la vraie relecture suit la réponse.
   const loadFresh = useCallback(async (id) => {
     if (id == null) return
-    try {
-      await relire(id)
-    } catch { console.warn('useLeadDraft (loadFresh) : fiche non relue — le premier rendu reste affiché, avec un avertissement') }
-  }, [relire])
+    const echange = echangeDe(id)
+    const enAttente = echange.enAttente > 0
+    let relue = false
+    const relecture = relire(id)
+      .catch(() => console.warn('useLeadDraft (loadFresh) : fiche non relue — le premier rendu reste affiché, avec un avertissement'))
+      .then(() => { relue = true })
+    if (!enAttente) { await relecture; return }
+    let minuteur
+    await Promise.race([relecture, new Promise((fin) => { minuteur = setTimeout(fin, PATIENCE_OUVERTURE_MS) })])
+    clearTimeout(minuteur)
+    if (relue || stateRef.current.leadId !== id) return
+    if (!echange.enAttente) { await relecture; return }   // la réponse est là, la relecture est partie
+    dispatch({ type: 'RELECTURE', id, echec: true })
+    const { ecritures } = echange
+    crmApi.getLead(id, { suppressErrorToast: true }).then(({ data }) => {
+      // Une écriture partie ou une réponse arrivée depuis : cette lecture est plus ancienne que l'écran.
+      if (echange.enAttente && ecritures === echange.ecritures) dispatch({ type: 'SET_SERVER', res: data, provisoire: true })
+    }).catch(() => console.warn('useLeadDraft (loadFresh) : lecture provisoire impossible — la fiche reste dite non relue'))
+  }, [dispatch, relire])
 
   // Recharge la vérité serveur sans toucher au draft (après devis/facture/fusion).
   const refreshServer = useCallback(async () => {

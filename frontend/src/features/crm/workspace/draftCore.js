@@ -195,11 +195,17 @@ export function dirtyKeys(state) {
   // n'envoie rien, mais l'AFFICHAGE garde toujours le texte tapé (SET_FIELD).
   // MAJEUR2 — un champ en cours d'envoi n'est enregistré qu'à la réponse : retaper l'ancienne valeur entre-temps reste
   // à envoyer (l'envoi en vol, lui, écrira l'autre). De même si l'envoi vient d'une autre fenêtre (`ailleurs`) : l'ancienne
-  // valeur lue avant lui ne dit pas ce que le serveur aura après.
+  // valeur lue avant lui ne dit pas ce que le serveur aura après. Et de même pour un champ `aConfirmer`.
   const server = state.server || {}
-  return Object.keys(state.draft || {})
-    .filter((k) => has(state.inflight, k) || has(state.ailleurs, k) || !canonEq(state.draft[k], server[k]))
+  return Object.keys(state.draft || {}).filter((k) => has(state.inflight, k) || has(state.ailleurs, k)
+    || state.aConfirmer?.includes(k) || !canonEq(state.draft[k], server[k]))
 }
+
+// `state.aConfirmer` — les champs dont la copie affichée (`server`) ne dit pas sûrement ce que le serveur a : brouillon retrouvé
+// posé sur une ligne de liste, frappe avant la première relecture, envoi dont la réponse s'est perdue (peut-être écrit). Leur
+// valeur voulue reste à enregistrer, même égale à cette copie, jusqu'à ce qu'une réponse du serveur porte le champ.
+const douter = (state, cles) => [...new Set([...(state.aConfirmer || []), ...cles])]
+const encoreADouter = (state, res) => (state.aConfirmer || []).filter((k) => !has(res, k))
 
 export function isDirty(state) {
   return dirtyKeys(state).length > 0
@@ -621,6 +627,8 @@ export function initState({
     draft: restored ? { ...restoredDraft.draft } : {},
     inflight: null,          // { clé: valeur } envoyée, en attente | null
     ailleurs,                // { clé: valeur } qu'une autre fenêtre du même lead est en train d'enregistrer | null
+    aConfirmer: restored ? Object.keys(restoredDraft.draft) : [],   // cf. `douter`
+    verifiee: false,         // `server` a été rendu par le serveur depuis l'ouverture (relecture ou enregistrement)
     saveState: 'idle',       // 'idle' | 'saving' | 'saved' | 'error'
     saveError: null,
     refused: null,           // ALEA18 — signature de la charge refusée en 400 | null
@@ -687,6 +695,8 @@ export function applyFlushSuccess(state, res) {
     server: fusionnerServeur(state.server, res),
     draft,
     inflight: null,
+    aConfirmer: encoreADouter(state, res),
+    verifiee: state.verifiee || Boolean(res),
     restored: false,
   }, { saveState: 'saved' })
 }
@@ -732,7 +742,9 @@ export function reducer(state, action) {
       // Une frappe après une confirmation « ✓ Enregistré » remet le chip global
       // à « idle » ; on ne dégrade jamais 'saving'/'error' ici.
       const saveState = state.saveState === 'saved' ? 'idle' : state.saveState
-      return { ...state, draft, saveState, touched: true }
+      // `incertain` : la relecture demandée à l'ouverture n'est pas encore revenue.
+      const aConfirmer = action.incertain && !state.verifiee ? douter(state, [key]) : state.aConfirmer
+      return { ...state, draft, saveState, aConfirmer, touched: true }
     }
 
     case 'FLUSH_START': {
@@ -758,6 +770,7 @@ export function reducer(state, action) {
         saveError: action.error || "Échec d'enregistrement",
         refused: action.refused ?? null,
         ecartes: action.ecartes ? mettreDeCote(state, action.ecartes, action.error) : state.ecartes ?? null,
+        aConfirmer: action.perdue ? douter(state, Object.keys(inflight)) : state.aConfirmer,
       }
     }
 
@@ -767,23 +780,29 @@ export function reducer(state, action) {
     case 'SET_SERVER': {
       const { res } = action
       if (res && res.id != null && state.leadId != null && res.id !== state.leadId) return state
-      return { ...state, server: fusionnerServeur(state.server, res) }
+      const server = fusionnerServeur(state.server, res)
+      if (action.provisoire) return { ...state, server }   // lue pendant un envoi : elle complète l'écran, ne confirme rien
+      return { ...state, server, aConfirmer: encoreADouter(state, res), verifiee: state.verifiee || Boolean(res) }
     }
 
     // Une autre fenêtre du même lead (la fiche fermée avant la réponse) enregistre `valeurs`…
     case 'AILLEURS':
       return { ...state, ailleurs: action.valeurs }
     // … et le serveur a répondu. Enregistré : ce que ce brouillon demandait à l'identique est fait, le reste se juge contre
-    // la fiche rendue. Échec (`res` absent) : rien n'est enregistré, le brouillon reste entier.
+    // la fiche rendue. Échec (`res` absent) : le brouillon reste entier ; réponse `perdue`, l'envoi a pu être écrit quand même.
     case 'AILLEURS_FINI': {
       const { res, valeurs } = action
-      if (!res) return { ...state, ailleurs: null }
+      if (!res) {
+        return { ...state, ailleurs: null, aConfirmer: action.perdue ? douter(state, Object.keys(valeurs)) : state.aConfirmer }
+      }
       const fait = (k) => has(valeurs, k) && JSON.stringify(state.draft[k]) === JSON.stringify(valeurs[k])
       const suivant = {
         ...state,
         ailleurs: null,
         server: fusionnerServeur(state.server, res),
         draft: Object.fromEntries(Object.entries(state.draft).filter(([k]) => !fait(k))),
+        aConfirmer: encoreADouter(state, res),
+        verifiee: true,
       }
       return { ...suivant, restored: state.restored && isDirty(suivant) }
     }
