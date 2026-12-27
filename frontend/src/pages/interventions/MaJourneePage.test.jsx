@@ -1120,7 +1120,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     const acces = screen.getByRole('button', { name: 'Carte et liste du jour' })
     expect(acces).toHaveAttribute('aria-expanded', 'false')
-    // Ni visite guidée, ni seconde page « Ma journée » sous le chantier en cours.
+    // Ni bandeau d'astuces, ni seconde page « Ma journée » sous le chantier en cours.
     expect(screen.queryByTestId('onboarding-terrain')).not.toBeInTheDocument()
     expect(screen.queryByTestId('mes-positions-du-jour')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Photo rapide' })).not.toBeInTheDocument()
@@ -1130,7 +1130,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(screen.getByRole('button', { name: 'Photo rapide' })).toBeInTheDocument()
   })
 
-  it('fin-tel — le pli n’a ni second titre « Ma journée » ni visite imposée : un lien la propose', async () => {
+  it('fin-tel — le pli n’a ni second titre « Ma journée » ni visite guidée, même sur demande', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
@@ -1138,8 +1138,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     expect(screen.queryByRole('heading', { name: 'Ma journée' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('onboarding-terrain')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Revoir la visite guidée' }))
-    expect(screen.getByTestId('onboarding-terrain')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Revoir la visite guidée' })).not.toBeInTheDocument()
   })
 
   const routes = (cible) => (

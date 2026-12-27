@@ -137,34 +137,28 @@ describe('CommercialHome (NTMOB4)', () => {
     expect(lirePriseEnMain).toHaveBeenCalledTimes(1)
   })
 
-  it('accordé : jamais les deux aides ensemble', async () => {
+  it('accordé : la fiche d’exemple est proposée', async () => {
     lirePriseEnMain.mockResolvedValue(contrat.exemple)
     renderPage()
     await screen.findByRole('complementary', { name: 'Ma prise en main' })
-    expect(screen.queryByTestId('onboarding-terrain')).toBeNull()
     expect(await screen.findByRole('button', { name: 'Créer ma fiche d’exemple' })).toBeInTheDocument()
   })
 
-  it('non accordé ou lecture refusée : l’écran d’avant, avec l’ancienne aide', async () => {
+  it('non accordé ou lecture refusée : l’écran d’avant, sans bandeau d’astuces', async () => {
     renderPage()
-    expect(await screen.findByTestId('onboarding-terrain')).toBeInTheDocument()
+    expect(await screen.findByText('Visite chantier')).toBeInTheDocument()
+    await waitFor(() => expect(lirePriseEnMain).toHaveBeenCalled())
+    expect(screen.queryByTestId('onboarding-terrain')).toBeNull()
     expect(screen.queryByRole('complementary', { name: 'Ma prise en main' })).toBeNull()
     expect(screen.queryByRole('link', { name: /Ouvrir ma file du jour|Le faire maintenant/ })).toBeNull()
   })
 
-  it('fonction éteinte pour la société : aucune lecture, l’ancienne aide reste', async () => {
+  it('fonction éteinte pour la société : aucune lecture', async () => {
     authUtilisateur7.modulesDesactives = ['prise_en_main']
     lirePriseEnMain.mockResolvedValue(contrat.exemple)
     renderPage()
-    expect(await screen.findByTestId('onboarding-terrain')).toBeInTheDocument()
     expect(await screen.findByText('Visite chantier')).toBeInTheDocument()
     expect(lirePriseEnMain).not.toHaveBeenCalled()
     expect(screen.queryByRole('complementary', { name: 'Ma prise en main' })).toBeNull()
-  })
-
-  it('lecture en échec : l’ancienne aide reste', async () => {
-    lirePriseEnMain.mockRejectedValue(new Error('404'))
-    renderPage()
-    expect(await screen.findByTestId('onboarding-terrain')).toBeInTheDocument()
   })
 })

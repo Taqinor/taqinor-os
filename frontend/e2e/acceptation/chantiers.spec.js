@@ -193,7 +193,6 @@ async function avecTechnicien({ page, suivi, testInfo, context }, corps, onglet 
     await avecChantier(page.request, techId, async (t) => {
       await p.context().addInitScript(([ident, tab]) => {
         try {
-          localStorage.setItem('taqinor.onboardingTerrain.anonyme', '1')
           sessionStorage.setItem('mj.activeId', String(ident))
           sessionStorage.setItem('mj.tab', tab)
         } catch { /* stockage indisponible */ }

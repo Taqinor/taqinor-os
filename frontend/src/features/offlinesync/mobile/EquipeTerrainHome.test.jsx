@@ -77,6 +77,7 @@ describe('EquipeTerrainHome (NTMOB25)', () => {
     renderPage()
     expect(await screen.findByText('Client A')).toBeTruthy()
     expect(screen.queryByText('Client hors équipe')).toBeNull()
+    expect(screen.queryByTestId('onboarding-terrain')).toBeNull()
     // Le nom du technicien de l'équipe est affiché sous l'intervention.
     expect(screen.getByText(/karim — Casablanca/)).toBeTruthy()
   })
