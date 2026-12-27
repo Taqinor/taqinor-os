@@ -75,3 +75,44 @@ test('la barre en masse remonte d’une lane de scrollbar et garde la réserve d
   }
   assert.match(mobile, /52px \+ env\(safe-area-inset-bottom\) \+ 12px/)
 })
+
+/* ── Chrome vertical et colonnes du board (L5F-095) ──────────────────────── */
+
+/** Les règles d'un bloc nommé, de son en-tête jusqu'au bandeau suivant. */
+function bloc(titre) {
+  const i = CSS.indexOf(titre)
+  assert.ok(i > -1, `bloc « ${titre} » introuvable`)
+  const suivant = CSS.indexOf('/* ====', i)
+  return regles(CSS.slice(CSS.lastIndexOf('/*', i), suivant > -1 ? suivant : undefined))
+}
+
+const HEX = /#[0-9a-fA-F]{3,8}\b/
+const corpsDe = (liste) => liste.map((r) => r.corps).join('\n')
+
+test('chrome vertical : règles bornées au board leads, seuls les postes hauts sont resserrés', () => {
+  const chrome = bloc('APX3 — REPRENDRE LE CHROME VERTICAL DU BOARD')
+  const selecteurs = chrome.flatMap((r) => r.selecteurs)
+  assert.ok(selecteurs.length >= 8, `trop peu de sélecteurs (${selecteurs.length})`)
+  // `.lp-page` / `.kb-*` sont partagés avec d'autres boards : tout est scopé.
+  assert.deepEqual(selecteurs.filter((s) => !s.includes('[data-view]')), [])
+  const shell = chrome.find((r) => r.selecteurs[0].startsWith('.layout-content:has('))
+  assert.equal(shell.corps.trim(), 'padding-top: 1rem;')
+  const de = (selecteur, propriete) => valeur(selecteur, propriete, { dans: chrome })
+  assert.equal(de('.lp-page[data-view] > .lp-view-area', 'margin-top'), '0.25rem')
+  assert.equal(de('.lp-page[data-view] > .lp-view-area', 'padding'), '0.25rem')
+  assert.equal(de('.lp-page[data-view] .kb-board', 'padding'), '0.5rem')
+  assert.equal(de('.lp-page[data-view] .kb-col-header', 'padding'), '0.3rem 0.55rem 0.25rem')
+})
+
+test('chrome vertical : cible tactile de 44 px, chaîne de hauteur intacte, aucun hex', () => {
+  const chrome = bloc('APX3 — REPRENDRE LE CHROME VERTICAL DU BOARD')
+  const tactile = { medias: ['pointer: coarse'], dans: chrome }
+  const zone = '.lp-page[data-view] .kb-col-collapse-btn::before'
+  assert.equal(valeur(zone, 'width', tactile), '44px')
+  assert.equal(valeur(zone, 'height', tactile), '44px')
+  assert.equal(valeur('.layout-content > .route-fade:has(> .lp-page)', 'height'), '100%')
+  assert.equal(valeur('.lp-page > .lp-view-area', 'flex'), '1 1 auto')
+  assert.equal(valeur('.lp-page > .lp-view-area', 'min-height'), '0')
+  assert.doesNotMatch(corpsDe(chrome), /height: 100%|flex: 1 1 auto|overflow/)
+  assert.doesNotMatch(corpsDe(chrome), HEX)
+})

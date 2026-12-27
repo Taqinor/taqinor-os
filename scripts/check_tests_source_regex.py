@@ -177,7 +177,6 @@ _CRM_RAISON_GELEE = (
 
 CRM_ALLOWLIST: dict[str, str] = {
     "frontend/src/pages/crm/CrmIdentity.apx10.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsBoardChrome.apx3.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/LeadsBoardColumns.apx4.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/VX95ForgivenessKanbanArchive.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/features/crm/workspace/devisAutoKwc.ez5.test.mjs": _CRM_RAISON_GELEE,
