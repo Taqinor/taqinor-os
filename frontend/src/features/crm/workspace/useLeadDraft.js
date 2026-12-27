@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { useConfirmDialog } from '../../../ui/confirm'
@@ -12,7 +12,7 @@ import {
 import { refusEtape } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
 import { toastWithUndo } from '../../../lib/toast'
-import { getPrefetched, clearPrefetched } from './leadPrefetch'
+import { getPrefetched, clearPrefetched, LOGOUT_EVENT } from './leadPrefetch'
 import { relireConceptionLead } from './useConceptionLead'
 import fieldLabels from './fieldLabels'
 import { ecrireStockage, retirerStockage } from '../../../lib/stockageBestEffort.js'
@@ -65,13 +65,33 @@ function retirerDuMiroir(id, envoye) {
   else clearMirror(id)
 }
 
-// MAJEUR2 — le suivi des échanges d'UN lead : numéros de la dernière lecture demandée, posée et échouée, nombre
-// d'écritures parties, nombre encore en attente de réponse, fin de la dernière demandée, l'écriture de champs EN FILE
-// (une au plus, sans valeur : son corps est lu quand elle part), et si un geste a demandé l'envoi (son échec se dit).
+// MAJEUR2 — ce qu'UNE fenêtre suit pour un lead : numéros de la dernière lecture demandée, posée et échouée, nombre de ses
+// écritures en attente de réponse, l'écriture de champs EN FILE (une au plus, sans valeur : son corps est lu quand elle part),
+// et si un geste a demandé l'envoi (son échec se dit).
 function suiviDe(suivis, id) {
-  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, ecritures: 0, enAttente: 0, fin: null, enFile: null, geste: false })
+  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, enAttente: 0, enFile: null, geste: false })
   return suivis.get(id)
 }
+
+// Les écritures d'un lead, TOUTES fenêtres confondues : une fiche fermée laisse partir son envoi, la fiche rouverte doit le
+// connaître. `ecritures` = combien sont parties, `enAttente` = combien attendent leur réponse, `fin` = la fin de la dernière
+// demandée, `enVol` = l'auteur et les valeurs de celle qui est chez le serveur. Une seule est en vol à la fois par lead.
+const echanges = new Map()
+function echangeDe(id) {
+  const cle = String(id)   // l'adresse donne un texte, la fiche un nombre
+  if (!echanges.has(cle)) echanges.set(cle, { ecritures: 0, enAttente: 0, fin: null, enVol: null })
+  return echanges.get(cle)
+}
+// Les valeurs qu'une AUTRE fenêtre est en train d'enregistrer sur ce lead, ou `null`.
+function enVolAilleurs(id, moi = null) {
+  const enVol = id == null ? null : echangeDe(id).enVol
+  return enVol && enVol.auteur !== moi ? enVol.valeurs : null
+}
+const fenetres = new Set()   // chaque fenêtre ouverte : `(id, auteur, action)` à chaque départ et retour d'écriture
+const prevenir = (...faits) => fenetres.forEach((recevoir) => recevoir(...faits))
+/** oublierEchanges — plus aucune écriture attendue (tests, et déconnexion : la session suivante n'attend pas celles d'avant). */
+export function oublierEchanges() { echanges.clear() }
+if (typeof window !== 'undefined') window.addEventListener(LOGOUT_EVENT, oublierEchanges)
 
 // Par lead, la dernière fenêtre (le `suivisRef.current` de son hook) à l'avoir ouvert. Un envoi encore en file quand la fiche
 // est rouverte ailleurs garde les valeurs d'AVANT : il ne porte alors que ce que le brouillon en session demande toujours.
@@ -137,7 +157,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     const effectiveLead = withPrefetched(lead, mode)
     const id = effectiveLead && effectiveLead.id != null ? effectiveLead.id : null
     const restoredDraft = (mode === 'edit' && id != null) ? readMirror(id) : null
-    return initState({ lead: effectiveLead, mode, currentUserId, lastVille: readLastVille(), restoredDraft })
+    return initState({ lead: effectiveLead, mode, currentUserId, lastVille: readLastVille(), restoredDraft, ailleurs: enVolAilleurs(id) })
   })
   // MAJEUR2 — UN état par lead. `stateRef` est l'état de la fiche affichée, à jour dès l'action (l'écran suit au rendu) ;
   // `quitteesRef` garde celui des fiches quittées dont une écriture est encore attendue.
@@ -195,39 +215,65 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   const suivisRef = useRef(new Map())
   const mettreEnFile = useCallback((id, tache) => {
     const suivi = suiviDe(suivisRef.current, id)
-    const precedente = suivi.enAttente ? suivi.fin : null
+    const echange = echangeDe(id)
+    const precedente = echange.enAttente ? echange.fin : null
     suivi.enAttente += 1
+    echange.enAttente += 1
     const travail = (async () => {
       try {
         if (precedente) await precedente
         return await tache()
       } finally {
         suivi.enAttente -= 1
+        echange.enAttente -= 1
         if (!suivi.enAttente) quitteesRef.current.delete(id)   // le miroir garde ce qui n'est pas enregistré
       }
     })()
-    suivi.fin = travail.then(() => {}, () => {})  // la fin seule : l'échec est traité par l'appelant
+    echange.fin = travail.then(() => {}, () => {})  // la fin seule : l'échec est traité par l'appelant
     return travail
   }, [])
-  // Le PATCH lui-même, appelé seulement depuis une tâche de la file.
-  const patcher = useCallback(async (id, corps, config) => {
-    suiviDe(suivisRef.current, id).ecritures += 1
+  // Le PATCH lui-même, appelé seulement depuis une tâche de la file. `valeurs` : ce qu'il écrit, tel que saisi.
+  const patcher = useCallback(async (id, corps, valeurs = corps, config = undefined) => {
+    const auteur = suivisRef.current
+    const echange = echangeDe(id)
+    echange.ecritures += 1
+    echange.enVol = { auteur, valeurs }
+    prevenir(id, auteur, { type: 'AILLEURS', valeurs })
+    let res = null
     try {
-      return (await (config ? crmApi.updateLead(id, corps, config) : crmApi.updateLead(id, corps))).data
+      res = (await (config ? crmApi.updateLead(id, corps, config) : crmApi.updateLead(id, corps))).data
+      return res
     } finally {
       clearPrefetched(id)  // LW24 — la copie pré-chargée date d'avant l'écriture
+      echange.enVol = null
+      prevenir(id, auteur, { type: 'AILLEURS_FINI', valeurs, res })
     }
   }, [])
+  // Une écriture de cette fiche partie d'une autre fenêtre (la même fiche, fermée avant la réponse) compte ici aussi.
+  // En LAYOUT : aucune réponse ne peut arriver entre l'affichage de la fiche et cet abonnement.
+  useLayoutEffect(() => {
+    const recevoir = (id, auteur, action) => {
+      if (auteur === suivisRef.current) return
+      agir(id, action)
+      if (action.res) setOpenedAt(id, action.res.date_modification)
+    }
+    const { leadId, ailleurs } = stateRef.current
+    const enVol = enVolAilleurs(leadId, suivisRef.current)
+    if (enVol !== ailleurs) agir(leadId, { type: 'AILLEURS', valeurs: enVol })
+    fenetres.add(recevoir)
+    return () => { fenetres.delete(recevoir) }
+  }, [agir])
   // Rend la fiche posée, ou `null` quand cette lecture n'a plus d'objet : fiche quittée, ou lecture plus récente qui
   // prend le relais. Pas de boucle : chaque GET de plus suppose une écriture locale de plus, et seule la dernière
   // lecture demandée est rejouée. Un échec de la dernière lecture est dit à l'écran (`state.nonRelue`).
   const relire = useCallback(async (id, config) => {
     const suivi = suiviDe(suivisRef.current, id)
+    const echange = echangeDe(id)
     const numero = ++suivi.lecture
     for (;;) {
-      while (suivi.enAttente) await suivi.fin
+      while (echange.enAttente) await echange.fin
       if (stateRef.current.leadId !== id) return null
-      const { ecritures } = suivi
+      const { ecritures } = echange
       if (numero !== suivi.lecture) return null  // une lecture plus récente est en route
       let res
       try {
@@ -240,7 +286,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         throw err
       }
       if (stateRef.current.leadId !== id || numero < suivi.posee) return null
-      if (ecritures !== suivi.ecritures) continue
+      if (ecritures !== echange.ecritures) continue
       suivi.posee = numero
       dispatch({ type: 'SET_SERVER', res })
       dispatch({ type: 'RELECTURE', id, echec: suivi.echec > numero })
@@ -294,7 +340,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // L5F-140 — un essai automatique pendant la panne se tait aussi côté intercepteur global (`api/axios.js`) ; un refus
       // reçu par cet essai est dit plus bas.
       const muet = Boolean(etat.panne) && !suivi.geste
-      const res = await patcher(id, toPayload(subset), muet ? { suppressErrorToast: true } : undefined)
+      const res = await patcher(id, toPayload(subset), subset, muet ? { suppressErrorToast: true } : undefined)
       agir(id, { type: 'FLUSH_SUCCESS', res })
       suivi.geste = false
       // ALEA18 — un enregistrement réussi EFFACE l'erreur périmée sous les
@@ -396,15 +442,15 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     // Garde stale (VX243c) — uniquement sur les flushs manuels / de sortie
     // (jamais un GET par frappe débouncée). Un échec de vérif ne bloque JAMAIS.
     if (checkStale && !force && id != null) {
-      const suivi = suiviDe(suivisRef.current, id)
-      while (suivi.enAttente) await suivi.fin     // nos propres écritures changent `date_modification`
+      const echange = echangeDe(id)
+      while (echange.enAttente) await echange.fin     // nos propres écritures changent `date_modification`
       if (!isDirty(etatDe(id) ?? {})) return true
-      const { ecritures } = suivi
+      const { ecritures } = echange
       try {
         const latest = (await crmApi.getLead(id)).data
         const latestAt = latest && latest.date_modification
         // Une écriture de cette fiche partie entre-temps : la date lue ne dit plus rien d'un autre utilisateur.
-        if (ecritures === suivi.ecritures && latestAt && openedAtRef.current.id === id
+        if (ecritures === echange.ecritures && latestAt && openedAtRef.current.id === id
             && openedAtRef.current.at && latestAt !== openedAtRef.current.at) {
           agir(id, {
             type: 'SET_STALE',
@@ -549,7 +595,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
 
   // Écriture ponctuelle générique (ex. StageControl/point-write d'un autre lane).
   const patchServer = useCallback((res) => {
-    if (res?.id != null) suiviDe(suivisRef.current, res.id).ecritures += 1
+    if (res?.id != null) echangeDe(res.id).ecritures += 1
     dispatch({ type: 'SET_SERVER', res })
   }, [dispatch])
 
@@ -591,7 +637,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     openedAtRef.current = { id: effectiveLead && effectiveLead.id, at: effectiveLead && effectiveLead.date_modification }
     dispatch({
       type: 'LOAD_LEAD',
-      payload: { lead: effectiveLead, mode, currentUserId, lastVille: readLastVille(), restoredDraft },
+      payload: {
+        lead: effectiveLead, mode, currentUserId, lastVille: readLastVille(), restoredDraft,
+        ailleurs: enVolAilleurs(id, suivisRef.current),
+      },
     })
     // On lit `leadRef.current` (jamais `lead` directement) pour ne recharger
     // qu'à un VRAI changement d'id/mode (un simple re-rendu du parent ne doit

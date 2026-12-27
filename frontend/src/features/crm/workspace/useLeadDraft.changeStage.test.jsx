@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { renderHook, act, render, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
-import { useLeadDraft } from './useLeadDraft'
+import { useLeadDraft, oublierEchanges } from './useLeadDraft'
 import { getPrefetched, setPrefetched } from './leadPrefetch'
 import StageControl from './StageControl'
 import { PIPELINE_STAGES, STAGE_LABELS } from '../stages'
@@ -39,7 +39,7 @@ vi.mock('../../../ui/confirm', async (importOriginal) => (
 
 const LEAD_A = { id: 1, nom: 'Ali', stage: 'NEW', is_archived: false, date_modification: 'a' }
 
-beforeEach(() => { vi.clearAllMocks(); question.poser.mockReset().mockResolvedValue(false) })
+beforeEach(() => { oublierEchanges(); vi.clearAllMocks(); question.poser.mockReset().mockResolvedValue(false) })
 afterEach(() => { vi.clearAllMocks() })
 
 describe('LW42 — changeStage messages d’erreur fidèles', () => {
@@ -551,7 +551,7 @@ describe('MAJEUR2 — lectures et écritures ordonnées par lead', () => {
     const hasard = alea(graine); const tire = (liste) => liste[Math.floor(hasard() * liste.length)]
     const voulu = { 1: {}, 2: {} }; const calculs = { 1: 0, 2: 0 }
     let courant = 1; let ouvertures = 1; let gestes = 0
-    sessionStorage.clear(); envois = []; base = { 1: detail(1), 2: detail(2) }; lignes = { ...LIGNE }
+    oublierEchanges(); sessionStorage.clear(); envois = []; base = { 1: detail(1), 2: detail(2) }; lignes = { ...LIGNE }
     repondu = (id) => { const { conception: _, ...sans } = base[id]; return sans }
     const h = ouvrir(); const etat = () => h.result.current.state
     const faute = (quoi) => fautes.push(`${graine} ${quoi} : ${trace.join(' ')}`)

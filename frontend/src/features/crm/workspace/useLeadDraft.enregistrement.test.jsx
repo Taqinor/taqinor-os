@@ -14,7 +14,7 @@ import crmApi from '../../../api/crmApi'
 import { finDeCoupure } from '../../../lib/apiError'
 import { toast } from '../../../ui'
 import { NEW_STAGE } from '../stages'
-import { useLeadDraft } from './useLeadDraft'
+import { useLeadDraft, oublierEchanges } from './useLeadDraft'
 
 // Seul le réseau est simulé, avec le toast et la question de sortie (réponse pilotée par test, « Rester » par défaut).
 const question = vi.hoisted(() => ({ poser: vi.fn() }))
@@ -47,6 +47,7 @@ const ouvrir = (lead = LEAD, options = {}) => renderHook(
 const miroir = (id) => JSON.parse(sessionStorage.getItem(CLE_MIROIR(id)))
 
 beforeEach(() => {
+  oublierEchanges()   // un envoi laissé sans réponse par un test ne retient pas ceux du suivant
   vi.useFakeTimers()
   sessionStorage.clear()
   vi.clearAllMocks()
@@ -234,6 +235,101 @@ describe('le départ — fermer ou changer de lead envoie le brouillon', () => {
       expect(result.current.state.restored).toBe(false)
       expect(result.current.field('nom')).toBe('Karim')
     })
+  })
+})
+
+// Une fiche fermée laisse partir son envoi ; rouverte avant la réponse, elle repart d'une lecture d'AVANT cet envoi. Le serveur
+// factice écrit en base quand on lui dit de répondre, et compte les envois en route en même temps.
+describe('fiche fermée puis rouverte avant la réponse de l’envoi', () => {
+  let base, enRoute, ensemble
+  const villes = () => crmApi.updateLead.mock.calls.map(([, corps]) => corps.ville)
+  const taper = (h, ville) => act(() => { h.result.current.setField('ville', ville) })
+  const repondre = (issue = 'ok') => act(async () => { enRoute.shift()(issue); await vi.advanceTimersByTimeAsync(0) })
+  // Première ouverture : « Rabat » est parti, sans réponse encore.
+  const envoyerRabat = async () => {
+    const h = ouvrir()
+    taper(h, 'Rabat')
+    await attendre(DELAI_MS)
+    expect(villes()).toEqual(['Rabat'])
+    return h
+  }
+  const rouvrir = () => ouvrir({ ...LEAD })
+  beforeEach(() => {
+    base = { ...LEAD }; enRoute = []; ensemble = 0
+    crmApi.getLead.mockImplementation(() => Promise.resolve({ data: { ...base } }))
+    crmApi.updateLead.mockImplementation((id, corps) => new Promise((ok, ko) => {
+      enRoute.push((issue) => {
+        if (issue !== 'ok') { ko(new Error('réseau')); return }
+        base = { ...base, ...corps, date_modification: `${base.date_modification}+` }
+        ok({ data: { ...base } })
+      })
+      ensemble = Math.max(ensemble, enRoute.length)
+    }))
+  })
+
+  it('ancienne valeur remise avant de fermer : elle finit en base, à l’écran, et le brouillon n’est vidé qu’alors', async () => {
+    const premiere = await envoyerRabat()
+    taper(premiere, 'Fès')
+    premiere.unmount()
+    const h = rouvrir()
+    await attendre(0)
+    expect(miroir(1)).toEqual({ draft: { ville: 'Fès' }, note: '' })
+    await repondre()
+    expect(villes()).toEqual(['Rabat', 'Fès'])
+    expect(miroir(1)).toEqual({ draft: { ville: 'Fès' }, note: '' })   // pas encore confirmé
+    await repondre()
+    expect(base.ville).toBe('Fès')
+    expect(h.result.current.field('ville')).toBe('Fès')
+    expect(h.result.current.dirty).toBe(false)
+    expect(h.result.current.state.restored).toBe(false)
+    expect(miroir(1)).toBeNull()
+  })
+
+  it('ancienne valeur retapée après la réouverture : elle part après la réponse, jamais deux envois à la fois', async () => {
+    (await envoyerRabat()).unmount()
+    const h = rouvrir()
+    taper(h, 'Fès')
+    expect(h.result.current.dirty).toBe(true)
+    await attendre(10 * DELAI_MS)
+    expect(villes()).toEqual(['Rabat'])
+    await repondre(); await repondre()
+    expect(villes()).toEqual(['Rabat', 'Fès'])
+    expect(base.ville).toBe('Fès')
+    expect(ensemble).toBe(1)
+    expect(h.result.current.dirty).toBe(false)
+  })
+
+  it('ancienne valeur retapée puis fiche refermée aussitôt : elle part quand même', async () => {
+    (await envoyerRabat()).unmount()
+    const h = rouvrir()
+    taper(h, 'Fès')
+    h.unmount()
+    await repondre(); await repondre()
+    expect(base.ville).toBe('Fès')
+    expect(miroir(1)).toBeNull()
+  })
+
+  it('valeur enregistrée après la réouverture : l’écran la montre, et la sortie ne dit pas « modifiée ailleurs »', async () => {
+    (await envoyerRabat()).unmount()
+    const h = rouvrir(); const fermer = vi.fn()
+    act(() => { h.result.current.setField('nom', 'Ali B') })
+    await act(async () => { h.result.current.leaveGuard(fermer) })
+    expect(fermer).not.toHaveBeenCalled()
+    await repondre(); await repondre()
+    expect(h.result.current.state.stale).toBeNull()
+    expect(fermer).toHaveBeenCalledTimes(1)
+    expect(base).toMatchObject({ ville: 'Rabat', nom: 'Ali B' })
+    expect(h.result.current.field('ville')).toBe('Rabat')
+  })
+
+  it('l’envoi échoue après la réouverture : la saisie reste à l’écran et dans le brouillon', async () => {
+    (await envoyerRabat()).unmount()
+    const h = rouvrir()
+    await repondre('panne')
+    expect(h.result.current.field('ville')).toBe('Rabat')
+    expect(h.result.current.dirty).toBe(true)
+    expect(miroir(1)).toEqual({ draft: { ville: 'Rabat' }, note: '' })
+    h.unmount()
   })
 })
 
