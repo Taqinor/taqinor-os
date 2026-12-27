@@ -311,20 +311,11 @@ export function libelleSegment(cle) {
 // ── Table du parcours ──────────────────────────────────────────────────────
 const TYPES = new Map(PARCOURS.etapes.map((t) => [t.id, t]))
 
-/** Le type d'étape de la table pour son identifiant, ou `undefined`. */
-export const typeDeLaTable = (id) => TYPES.get(id)
-
 /** Le NOM du type lu dans la table ; identifiant tel quel s'il n'y figure pas, '' s'il est vide. */
 export function nomType(id) {
   if (!id) return ''
   return TYPES.get(id)?.nom ?? id
 }
-
-/** La FAMILLE du type lue dans la table (« Visite technique »…), '' si inconnue. */
-export const familleType = (id) => TYPES.get(id)?.famille ?? ''
-
-/** Une TÂCHE selon la table (préparer le devis, décider la suite…). */
-export const typeEstTache = (id) => Boolean(TYPES.get(id)?.tache)
 
 /** REPLI UNIQUE : le libellé GÉNÉRIQUE de chaque issue enregistrée par le
  *  serveur (`par_type[].reponses[].cle`). Il sert quand la clé ne désigne pas UNE
