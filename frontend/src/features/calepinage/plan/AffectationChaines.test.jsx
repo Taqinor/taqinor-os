@@ -201,7 +201,8 @@ describe('AffectationChaines (reprise R42) — le résumé attend le compte serv
     await waitFor(() => expect(etat).toHaveTextContent('Le compte des points à régler n’a pas pu être lu'))
     expect(etat).not.toHaveTextContent(/\d/)
     fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
-    await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('À compléter : 4 points'))
+    // Lot 90 (D-ACAL-378) — le compte dit sa portée : ce ne sont pas les points de toutes les étapes (carte du devis).
+    await waitFor(() => expect(screen.getByTestId('cal234-verdict-etat')).toHaveTextContent('À compléter : 4 points (électrique)'))
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
   })
 

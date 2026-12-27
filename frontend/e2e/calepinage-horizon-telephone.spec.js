@@ -63,6 +63,23 @@ async function ouvrirHorizon(page) {
   return id
 }
 
+// Lot 90 — ce que l'utilisateur VOIT et touche sur la barre du bas : la pièce du dessus (`elementFromPoint`) sur une grille de points serrée
+// (8 px, plus petite que toute commande de 44 px). La pastille vit dans une colonne qui défile et qui la COUPE au-dessus de la barre :
+// comparer les boîtes la disait « sur la barre » alors qu'elle n'y est ni peinte ni touchable.
+const piecesSurLaBarre = (page) => page.evaluate(() => {
+  const barre = document.querySelector('.cal-rail')
+  const r = barre.getBoundingClientRect()
+  if (r.width < 300 || r.height < 44) return [`barre du bas non mesurable (${r.width} × ${r.height})`]
+  const dessus = new Set()
+  for (let y = r.top + 2; y < Math.min(r.bottom, window.innerHeight) - 1; y += 8) {
+    for (let x = r.left + 2; x < r.right - 1; x += 8) {
+      const e = document.elementFromPoint(x, y)
+      if (!barre.contains(e)) dessus.add(e?.id || e?.className?.toString() || e?.tagName)
+    }
+  }
+  return [...dessus]
+})
+
 const debordement = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 
 test('ACAL521 : le navigateur joué est bien WebKit', async ({ browserName }) => {
@@ -104,11 +121,7 @@ test('ACAL521 : douze visées simulées donnent un profil enregistré avec son r
   // ACAL1815 (revue) — INCONDITIONNEL : la pastille est affichée dans cet état (jamais masquée par `ensureCalageChip`) ;
   // un `if (isVisible)` laissait passer le test sans rien mesurer. Si elle disparaît, c'est le test qui échoue.
   await expect(pastille, 'la pastille « Caler le fond » doit être affichée dans cet état').toBeVisible()
-  const [p, rail] = [await boite(pastille), await boite(page.locator('.cal-rail'))]
-  expect(p, 'boîte de la pastille mesurable').toBeTruthy()
-  expect(rail, 'boîte de la barre du bas (.cal-rail) mesurable').toBeTruthy()
-  const recouvre = p.x < rail.x + rail.width && p.x + p.width > rail.x && p.y < rail.y + rail.height && p.y + p.height > rail.y
-  expect(recouvre, 'la pastille « Caler le fond » recouvre la barre du bas').toBe(false)
+  expect(await piecesSurLaBarre(page), 'ce qui recouvre la barre du bas (dont « Caler le fond »)').toEqual([])
 
   // Le document de conception se lit sur `layout/` (le détail du calepinage ne le porte plus).
   const detail = await page.request.get(`${API}/calepinages/${id}/layout/`)
@@ -166,5 +179,5 @@ test('ACAL1815 : après Enregistrer le profil, message et bouton ne se chevauche
   }
   const pastille = page.locator('#rp9-fond-chip')
   await expect(pastille, 'la pastille « Caler le fond » doit être affichée').toBeVisible()
-  expect(chevauche(await boite(pastille), await boite(page.locator('.cal-rail'))), 'la pastille recouvre la barre du bas').toBe(false)
+  expect(await piecesSurLaBarre(page), 'ce qui recouvre la barre du bas (dont « Caler le fond »)').toEqual([])
 })

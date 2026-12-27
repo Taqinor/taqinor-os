@@ -120,12 +120,103 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
 - **À rejouer** : générateur, 1440 × 900, lead à 5 kWc souhaités sans facture, puis lead sans rien : « à chiffrer : renseignez
   la facture hiver / été du lead » ; le lien ouvre la fiche sur le champ.
 
+## B11 — portée du compte « à régler » : corrigée
+
+- **Commit** : `a21ba9e6e2`.
+- **Correctif** : l'affectation des chaînes dit « À compléter : 4 points (électrique) » ; la carte du devis dit son total du rail
+  « (toutes les étapes) ». Deux nombres différents ne se contredisent plus.
+- **Tests** : `AffectationChaines.test.jsx`, `BoutonDevis.test.jsx` (249 OK sur les fichiers touchés).
+- **À rejouer** : 1440 × 900, étape Électrique puis carte du devis : chaque compte porte sa portée.
+
+## B12 — limite de « Remplir automatiquement » lue du fichier de mesure (ACAL890) : corrigée, avec un choix à relire
+
+- **Commit** : `c63b9b7675`.
+- **Correctif** : `limiteModules.ts` lit `limite_modules` de `frontend/e2e/calepinage-perf.limite.json`.
+- **À relire** : le fichier disait 500, le produit appliquait 2 000. Prendre 500 à la lettre aurait baissé la limite du produit. J'ai
+  écrit 2 000 dans le fichier, avec sa source (mesure locale du 20/12 : 400 ms à 2 000 panneaux, plafond de 500 ms).
+- **Job** (hors de mon périmètre strict, demandé) : `.github/workflows/calepinage-perf-limite.yml`. Le fichier doit d'abord être sur
+  `main`. Commande : `gh workflow run calepinage-perf-limite.yml --ref <branche> -f marge_pct=100` ; l'artefact
+  `calepinage-perf-limite` se range sous `frontend/e2e/`. Une nouvelle mesure peut donc changer la limite du produit.
+- **Test** : `layoutEditor.test.ts` (109 OK). Le job n'a jamais tourné.
+
+## B13 — étape Documents, pied collé et cinq cartes : corrigée
+
+- **Cause (a)** : le pied restait collé avec tout son contenu. B3 l'avait décollé pour « Quel matériel garder ? » seulement, et
+  le bouton partait avec. Seule la rangée « bouton + Devis lié » reste maintenant collée, pour tout encadré du devis.
+- **Cause (b)** : à côté des contrôles (700 px) et de l'aperçu (320 px), une carte ne gardait que 262 px, son texte environ 100.
+  L'aperçu passe à 196 px, la carte retrouve les 386 px de la maquette. Sous 960 px de haut seulement.
+- **Écart voulu avec la maquette** : l'aperçu y fait 320 px. Les 580 px de la colonne des contrôles restent incompatibles avec les
+  rejeux 19 et 20, donc c'est l'aperçu qui cède.
+- **Une ligne en moins** : quand la pastille dit « Il manque : … », le motif coupé à une ligne n'est plus répété dans la carte. Il se
+  lit en entier dans l'aperçu.
+- **Mesure** : dossier semé sans simulation (mentions les plus longues), sous un bandeau d'alerte. Avant : cartes de 161 à 454 px, la
+  dernière à y = 1671 pour un cadre à 884. Après : les cinq dans le cadre.
+- **Test** : `e2e/calepinage-parcours.spec.js`, « Lot 90 » (rouge puis vert) ; rejeux 19, 20 et lot 52 verts ; vitest documents,
+  commun et BoutonDevis 366 OK. Joué par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage-parcours.spec.js -g "Lot 90" --project=chromium --trace off`.
+- **À rejouer** : 1440 × 900, dossier à devis brouillon lié qui diffère par sa batterie : les points à régler se lisent, le bouton
+  reste en bas de la carte, la question défile, les cinq cartes sont entières.
+
+## B14 — vue client, étiquette d'atelier et fond beige : établie, corrigée
+
+- **Établi** : « Bande technique — interdite » et le fond beige ont une même cause probable, lue dans le code et mesurée sous
+  Chromium. La vue client éteignait les calques de travail à l'entrée, puis seulement quand la carte passait au repos (`idle`).
+  Mesuré avant correctif : ces calques restent allumés environ une seconde, jusqu'au premier repos. Sur une carte qui n'y arrive
+  pas (tuiles qui tardent), ils restent.
+- **Pas vérifié** : WebKit n'est pas installé ici ; je n'ai pas revu le constat d'origine sur ce navigateur.
+- **Trouvé en plus** : la pastille verte d'un arbre voisin était visible du client à chaque ouverture ; les murs voisins, la
+  parcelle, les lignes d'ombre et la grille n'étaient pas non plus dans la liste à éteindre.
+- **Correctif** : `presentationCarte.ts` éteint aussi à chaque changement de style, et la liste est complétée.
+- **Tests** : `cadrageToit.test.ts`, « Lot 90 » (rouge avant, vert après) ; `e2e/calepinage-parcours.spec.js`, « Lot 90: vue
+  client », joué par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage-parcours.spec.js -g "Lot 90: vue" --project=chromium --trace off`.
+- **À rejouer** : « Montrer au client », Safari et Chrome, 1440 × 900 et 390 × 844, dossier avec bande interdite : ciel, soleil et
+  arbres visibles, aucun texte ni pastille sur la carte.
+
+## B15 — document de 500 modules « on pose ce qui tient (400) » : spec périmée, et une phrase fausse corrigée
+
+- **Cause** : aucun panneau perdu. Relevé à l'ouverture : la note de la disposition dit « 500 panneaux reposés à l'identique », le
+  total « 646 panneaux » (500 du pan, le reste aux autres surfaces de l'exemple), aucun enregistrement ne part. 400 est ce que
+  tient la grille automatique ; la spec cherchait « 500 posés » dans la note du besoin, qui ne le dit plus sans cible.
+- **Défaut du produit** : cette note affirmait « on pose ce qui tient (400) » devant 500 panneaux dessinés. Elle dit maintenant « la
+  pose dessinée garde 500 panneaux (la grille automatique : 400) ».
+- **Spec** : `e2e/calepinage-perf.spec.js` lit la note de la disposition ; aucun seuil touché.
+- **ACAL1347 mesurée ici** : 184 / 184 / 168 ms, médiane 184 ms pour un plafond de 200 (charge 1,4 sur 4 cœurs, Chromium sans carte
+  graphique). Mode bas de gamme : 176 ms.
+- **Tests** : `motifPanVide.test.ts`, « Lot 90 » ; `optimizer.test.ts` (188 OK les deux).
+- **Joué par** : `e2e-full` de `release-verify.yml`, jamais par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage-perf.spec.js -g ACAL440 --project=chromium --trace off`.
+- **À rejouer** : 1440 × 900, Expert, dossier sans cible dont la pose a été dessinée à la main : la note du besoin et le compte
+  de panneaux disent le même nombre.
+
+## B16 — téléphone : un bouton posé sur un autre, une carte de liste trop haute, une mesure de spec fausse
+
+- **« Reprendre » couvert : défaut du produit, corrigé.** « +1 alerte » était posé exactement sur « Reprendre », et « Détail » sur
+  « Effacer ». Cause : deux blocs de règles de même poids dans `56-coque-responsive.css`, le plus récent annulait les colonnes
+  réservées à cette rangée. Mesuré à 390 × 664, 390 × 844, 360 × 640, 430 × 932 et 390 × 500 : deux recouvrements par taille avant,
+  aucun après.
+- **Carte de la liste, 355 px pour 338 au plus : défaut du produit, corrigé** (bureau, 1440 × 900 : c'est la hauteur, pas la largeur).
+  Le pied demandait environ 325 px pour 308 et passait sur deux lignes. Dans une carte étroite avec un signal, le mot « Modifié »
+  n'est plus affiché (il reste lu par les lecteurs d'écran), la date et l'heure restent entières.
+- **« Caler le fond » sur la barre du bas : spec fausse, produit juste.** La pastille vit dans une colonne qui défile et qui la coupe
+  au-dessus de la barre ; elle n'y est ni visible ni touchable (capture et `elementFromPoint`). La spec compare maintenant ce qui est
+  réellement au-dessus de la barre, tous les 8 px. Contre-épreuve : la pastille forcée sur la barre fait échouer les deux tests.
+- **Tests** (Chromium, tous verts) : `calepinage-horizon-telephone` (3, avec `E2E_MOTEUR_TELEPHONE=chromium`),
+  `calepinage-mesures-ecran` « 390 × 664 avec bandeau », « ACAL1819 », « Rejeu 19: liste », sans seuil changé ;
+  `CalepinageList.test.jsx` 73 OK. Non joué ici : WebKit, absent de cette machine.
+- **Joué par** : `e2e-full` de `release-verify.yml`, jamais par la CI de PR. À la main :
+  `E2E_MOTEUR_TELEPHONE=chromium npx playwright test e2e/calepinage-horizon-telephone.spec.js --project=chromium --trace off` et
+  `npx playwright test e2e/calepinage-mesures-ecran.spec.js -g "avec bandeau|Rejeu 19: liste" --project=chromium --trace off`.
+- **À rejouer** : téléphone 390 × 664, dossier avec un brouillon d'un autre poste et une autre alerte : une rangée « +1 alerte ·
+  Détail · Reprendre · Effacer », rien l'un sur l'autre. Bureau 1440 × 900, liste : pied de carte sur une ligne, cartes ≤ 338 px.
+
 ## Contrôles joués
 
 Sur `56c19d9bf3` : marqueurs de conflit, eslint (fichiers changés), `check_forme_code`, `check_test_placement`, `node --test`, couleurs hex,
 flake8, `codemap_fingerprint --check` : tous en code 0.
-Les suites vitest complètes du calepinage et du générateur n'ont pas fini dans ce conteneur au moment d'écrire : la CI les juge.
+Suites vitest complètes jouées sur B10 : calepinage et pages de vente 2 870 OK et 1 échec, générateur 539 OK. L'échec
+(`ToitureDesign.cibleServie`, « renseignez la facture ») passe quand il est rejoué seul ; cause non établie, la CI le juge.
 
 ## Reste à faire
 
-B11 à B19 (ajouts de la session d'orchestration).
+B17 à B19 (ajouts de la session d'orchestration).

@@ -266,7 +266,10 @@ export function VignetteCalepinage({ calepinage, selection = null }) {
           {/* Référence et rattachement : pour les lecteurs d'écran et en infobulle. */}
           <span className="sr-only">{`${calepinage?.reference || ''} · ${rattachementDe(calepinage)}`}</span>
           <div className="cliste-pied">
-            <span className="cliste-modifie">{modifie || '—'}</span>
+            <span className="cliste-modifie">
+              {/* Lot 90 — carte étroite avec un signal : le mot « Modifié » n'est plus que lu, la date reste entière (57-liste.css). */}
+              {modifie ? <><span className="cliste-modifie-mot">Modifié </span>{modifie.replace(/^Modifié /, '')}</> : '—'}
+            </span>
             {signal ? (
               <span className="cliste-signal" data-ton={signal.ton} data-testid={`cal-signal-${calepinage.id}`}
                 title={signal.ton === 'relire' ? 'Le document a changé depuis le dernier « Prêt à envoyer ? »' : undefined}>

@@ -18,12 +18,13 @@
       "limite_ms": 432
     }
   ],
-  "limite_modules": 500,
+  "limite_modules": 2000,
+  "limite_source": "mesures_locales_sans_gpu : 2 000 modules a 400 ms, sous le seuil de 500 ms (5 000 a 496 ms : au ras du seuil, non retenu). Mesure locale faute de mesure sur runner ; remplacee par la plus grande taille sous le seuil des que calepinage-perf-limite.yml est lance et son fichier committe.",
   "mesures_locales_sans_gpu": {
     "date": "2026-12-20",
     "commit": "9d3b5c23d9",
     "machine": "4 cœurs, 15 Go, Chromium headless (chrome-headless-shell 1243), pas de GPU (rendu WebGL logiciel)",
-    "reserve": "Sans carte graphique (rendu WebGL logiciel), poste local et non runner CI : indication seulement. Ces tailles ne sont PAS des limites appliquees : la spec ne compare que `mesures`, et l'ecran ne lit que `limite_modules`.",
+    "reserve": "Sans carte graphique (rendu WebGL logiciel), poste local et non runner CI : indication seulement. Ces tailles ne servent PAS de seuil a la spec ; la spec ne compare que `mesures`.",
     "methode": "mesurerGlisse de calepinage-perf.spec.js, 3 passes par taille, deux series independantes (nouveau navigateur, nouveaux calepinages) ; inp_ms = la plus haute des deux medianes de serie.",
     "charge_avant": [
       "1.41 sur 4 cœurs",
