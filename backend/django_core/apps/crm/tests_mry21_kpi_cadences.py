@@ -25,6 +25,8 @@ from authentication.models import Company
 from apps.crm import horaires, stages
 from apps.crm.management.commands.bilan_hebdo_relances import (
     LIGNES, bilan_hebdo_relances, formater_bilan)
+from apps.crm.controle_suivi import controle_suivi
+from apps.crm.mesure_cadence import mesure_cadence
 from apps.crm.models import Client, Lead, LeadActivity, RelanceEtape
 from apps.crm.selectors import kpi_cadences
 from apps.notifications.models import Notification
@@ -32,6 +34,7 @@ from apps.notifications.types_evenements import EventType
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
 from apps.ventes.models import Devis
+from testkit.time import frozen
 
 User = get_user_model()
 
@@ -173,6 +176,67 @@ class KpiChiffresTests(TestCase):
         voisine = _company('mry21-voisine')
         self._lead(perdu=True, motif_perte='Prix')
         self.assertIsNone(kpi_cadences(voisine)['perdus_avec_motif_pct'])
+
+
+class UneSeuleDefinitionDeJointTests(TestCase):
+    """L5S-048 (D-SUIVI-3) — une visite acceptée compte comme « joint », et
+    cockpit, contrôle et mesure rendent le même nombre sur le même jeu."""
+
+    CONTACT = datetime.datetime(2026, 9, 7, 10, 0, tzinfo=CASA)
+    LECTURE = datetime.datetime(2026, 10, 5, 10, 0, tzinfo=CASA)
+
+    def setUp(self):
+        self.company = _company('mry21-joint')
+        self.acteur = User.objects.create_user(
+            username='mry21-joint-u', password='x',
+            role_legacy='responsable', company=self.company)
+        with frozen(self.CONTACT):
+            self.leads = {issue: self._fiche(issue) for issue in (
+                'visite_acceptee', 'joint', 'non_joint')}
+
+    def _fiche(self, issue):
+        """Un appel clos avec ``issue``, une touche encore ouverte, puis la
+        ligne de journal qui déclenche l'arrêt réel du moteur."""
+        lead = Lead.objects.create(
+            company=self.company, nom=issue, owner=self.acteur)
+        commun = {'company': self.company, 'lead': lead, 'canal': 'appel',
+                  'cadence': 'contact', 'due_date': self.CONTACT.date()}
+        RelanceEtape.objects.create(
+            ordre=1, statut=RelanceEtape.Statut.FAIT, outcome=issue,
+            traite_par=self.acteur, traite_le=timezone.now(), **commun)
+        RelanceEtape.objects.create(ordre=2, **commun)
+        LeadActivity.objects.create(
+            company=self.company, lead=lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, outcome=issue)
+        return lead
+
+    def test_meme_nombre_de_joints_sur_chaque_ecran(self):
+        with frozen(self.LECTURE):
+            kpi = kpi_cadences(self.company, jours=90)
+            controle = controle_suivi(
+                self.company, self.acteur, jours=30, maintenant=self.LECTURE)
+            mesure = mesure_cadence(self.company, jours=90)
+        segment = [s for s in mesure['par_segment'] if s['nb_leads']]
+        self.assertEqual({
+            'cockpit': kpi['joints_sous_5j_pct'],
+            'contrôle': [s['joints_14j'] for s in controle['cohorte_hebdo']],
+            'mesure, créneaux': sum(
+                c['joints'] for c in mesure['taux_joint_par_creneau']),
+            'mesure, cohorte': [
+                s['joint_14j_pct'] for s in mesure['cohorte']],
+            'mesure, segment': [s['taux_joint_pct'] for s in segment],
+        }, {
+            'cockpit': 66.7, 'contrôle': [2], 'mesure, créneaux': 2,
+            'mesure, cohorte': [66.7], 'mesure, segment': [66.7]})
+
+    def test_la_visite_acceptee_garde_son_motif_et_compte_comme_arret(self):
+        note = RelanceEtape.objects.get(
+            lead=self.leads['visite_acceptee'], ordre=2).note
+        self.assertIn('visite acceptée', note)
+        self.assertNotIn('joint', note)
+        with frozen(self.LECTURE):
+            kpi = kpi_cadences(self.company, jours=90)
+        self.assertEqual(kpi['cadences_arretees_joint'], 2)
 
 
 class SeuilCinqJoursOuvresTests(TestCase):

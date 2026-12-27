@@ -37,14 +37,14 @@ import re
 
 from core.exemple_ouverture import lead_ouvert
 
+from .cadence_plan import ISSUES_CLIENT_JOINT
+
 logger = logging.getLogger(__name__)
 
-#: Les issues qui valent « on a eu le client au bout du fil ». Reprises à
-#: l'identique de ``kpi_cadences`` (``selectors.py``) et de la définition de
-#: CAD131 (« issue joint ou intéressé ») : deux KPI qui comptent « joint »
-#: autrement seraient impossibles à confronter. ``visite_acceptee`` en est
-#: volontairement absente pour cette seule raison de comparabilité.
-ISSUES_JOINT = ('joint', 'interesse')
+#: Les issues qui valent « joint » dans les COMPTES (D-SUIVI-3, 27/12/2026) :
+#: LA définition unique, ``cadence_plan.ISSUES_CLIENT_JOINT``, visite acceptée
+#: comprise — le même nombre au cockpit, au contrôle et à la mesure.
+ISSUES_JOINT = ISSUES_CLIENT_JOINT
 
 #: Les statuts de touche CLOSE PAR UN HUMAIN (CKP3, ``_STATUTS_CLOS_HUMAIN``).
 #: Une annulation MOTEUR (`annulee`) n'a jamais été tentée par personne : la
@@ -850,7 +850,7 @@ def _reactions_reactivation(company, lead_ids):
     par_lead = {}
     for lead_id, instant, issue, champ in (
             LeadActivity.objects.filter(company=company, lead_id__in=list(lead_ids))
-            .filter(Q(outcome__in=ISSUES_JOINT + ('rappel', 'refuse', 'visite_acceptee'))
+            .filter(Q(outcome__in=ISSUES_JOINT + ('rappel', 'refuse'))
                     | Q(outcome='non_joint', body__contains=NOTE_A_BLOQUE)
                     | Q(field='ne_plus_contacter', new_value=activity._BOOL_LABELS[True])
                     | Q(field='stage', new_value=stages.STAGE_LABELS[stages.SIGNED]))

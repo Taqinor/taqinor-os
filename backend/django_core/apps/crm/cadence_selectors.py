@@ -69,6 +69,7 @@ def kpi_cadences(company, *, jours=30):
     from django.utils import timezone
 
     from . import horaires, stages
+    from .cadence_plan import ISSUES_CLIENT_JOINT
     from .models import Lead, LeadActivity, RelanceEtape
 
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
@@ -86,7 +87,7 @@ def kpi_cadences(company, *, jours=30):
              .exclude(source=Lead.Source.ODOO_IMPORT_TEST))
     nb_leads = leads.count()
 
-    # « Joint » = une issue d'appel joint/intéressé dans les 5 jours OUVRÉS
+    # « Joint » = une issue ``ISSUES_CLIENT_JOINT`` dans les 5 jours OUVRÉS
     # suivant la création. Le délai est OUVRÉ pour la même raison que le KPI
     # de premier contact : un week-end n'est pas du temps perdu. Le SEUIL doit
     # l'être aussi : comparer des minutes OUVRÉES à `5 * 24 * 60` (7 200
@@ -100,7 +101,7 @@ def kpi_cadences(company, *, jours=30):
     premieres_issues = dict(
         LeadActivity.objects
         .filter(company=company, lead_id__in=leads.values('id'),
-                outcome__in=('joint', 'interesse'), user__isnull=False)
+                outcome__in=ISSUES_CLIENT_JOINT, user__isnull=False)
         .values('lead_id').annotate(premiere=Min('created_at'))
         .values_list('lead_id', 'premiere'))
     joints = 0
@@ -153,8 +154,10 @@ def kpi_cadences(company, *, jours=30):
     # commercial qui sautait une touche à la main en notant « pas joint »
     # gonflait ce chiffre ; et la note reste filtrée parce que le moteur
     # annule aussi pour « lead signé », « reprise : déjà passée », etc.
+    # D-SUIVI-3 — l'arrêt sur visite acceptée écrit son propre motif.
     cadences_arretees_joint = touches.filter(
-        statut=RelanceEtape.Statut.ANNULEE, note__icontains='joint').count()
+        Q(note__icontains='joint') | Q(note__icontains='visite acceptée'),
+        statut=RelanceEtape.Statut.ANNULEE).count()
 
     perdus = leads.filter(perdu=True)
     nb_perdus = perdus.count()
