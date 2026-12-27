@@ -432,6 +432,31 @@ class RetraitDirecteurRouteTests(TestCase):
         self.assertEqual(self._sortir(superadmin, self.directeur).status_code, 200)
         self.assertFalse(User.objects.get(pk=self.directeur.pk).is_active)
 
+    def test_un_administrateur_ne_change_pas_l_identifiant_d_un_directeur(self):
+        """D-CHL5-95 — ni celui d'un super-administrateur ; l'identifiant
+        renvoyé tel quel passe, un autre Directeur le change."""
+        def renommer(acteur, cible, nom, **autres):
+            return self._api(acteur).patch(
+                f'/api/django/users/{cible.pk}/', {'username': nom, **autres}, format='json')
+        second = self._compte('dir2', 'Directeur')
+        for cible in (self.directeur, self._compte('su', 'Commercial', is_superuser=True)):
+            with self.subTest(cible=cible.username):
+                reponse = renommer(self.admin, cible, 'pirate', poste='Pirate')
+                self.assertEqual(reponse.status_code, 403, reponse.data)
+                self.assertEqual(reponse.data['code'], 'role_directeur')
+                self.assertEqual(reponse.data['detail'], services.REFUS_IDENTIFIANT_DIRECTEUR)
+                en_base = User.objects.get(pk=cible.pk)
+                self.assertEqual(en_base.username, cible.username)
+                self.assertNotEqual(en_base.poste, 'Pirate')
+        permis = ((self.admin, self.directeur, self.directeur.username),
+                  (second, self.directeur, 'dir_renomme'),
+                  (self.admin, self._compte('com', 'Commercial'), 'com_renomme'))
+        for acteur, cible, nom in permis:
+            with self.subTest(acteur=acteur.username, nom=nom):
+                reponse = renommer(acteur, cible, nom, poste='Gérant')
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(User.objects.get(pk=cible.pk).username, nom)
+
     def test_un_administrateur_ne_desactive_pas_un_super_administrateur(self):
         superadmin = self._compte('su', 'Commercial', is_superuser=True)
         for supprimer in (False, True):
