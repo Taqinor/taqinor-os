@@ -411,11 +411,11 @@ describe('CalepinageList (CAL35)', () => {
     rendre()
     expect(await screen.findByText('2 projets')).toBeInTheDocument()
     expect(mocks.list.mock.calls.at(-1)[0]).toMatchObject({ page_size: 24 })
-    const avant = screen.getByText(/calepinage\(s\) affiché\(s\)/).textContent
+    const avant = screen.getByText(/calepinages? affichés?/).textContent
     mocks.list.mockReturnValue(new Promise(() => {}))
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'toit' } })
     expect(await screen.findByText('Actualisation de la liste…')).toBeInTheDocument()
-    expect(screen.getByText(/calepinage\(s\) affiché\(s\)/).textContent).toBe(avant)
+    expect(screen.getByText(/calepinages? affichés?/).textContent).toBe(avant)
   })
 
   // Lot 69 — une page qui échoue ou se charge ne vide rien et ne fait jamais sauter de page.

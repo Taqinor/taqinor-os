@@ -33,6 +33,25 @@ test("les 5 fichiers de l'enveloppe n'ont plus aucune classe de L", () => {
 test('ACAL479 : aucune classe héritée du site public, nulle part, sans exception', () => {
   for (const f of cibles) assert.equal(compte(f), 0, `${f} : ${(readFileSync(join(SRC, f), 'utf8').match(L) || []).join(', ')} (classe(s) du site public)`)
 })
+// Lot 90 (B9) — plus aucun « module(s) » ni « panneau(x) » écrit à l'écran, dans l'ERP comme dans l'outil de toit : les accords
+// passent par `roofPro11/accord.ts`. Commentaires ôtés ; `mot(s)` collé à un mot ACCENTUÉ ou précédé d'un nombre, d'un guillemet ou
+// d'une espace dans un TEXTE. Mutant : réécrire « ${n} module(s) » dans un écran.
+test('lot 90 : aucune forme « (s) » dans les textes du calepinage (écrans et outil de toit)', () => {
+  const OUTIL = join(SRC, '../../apps/web/src/scripts/roofPro11')
+  const outil = readdirSync(OUTIL).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).map((f) => join(OUTIL, f))
+  const FORME = /(?:[\s>}][a-zà-ÿ]+|\})\((?:s|x|es|nt)\)(?=[\s.,;:)<`'"$])/gi
+  const fautifs = []
+  for (const p of [...cibles.map((f) => join(SRC, f)), ...outil]) {
+    const texte = readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
+    for (const m of texte.matchAll(FORME)) {
+      if (/^[\s>}](?:module|pan|panneau|obstacle|chaîne|point|heure|jour|surface|ligne|calepinage|variante|produit|string|onduleur|photo|sommet|coin|étage|hypothèse|.*[éè].*)\(/i.test(m[0]) || m[0].startsWith('}(')) {
+        const suite = texte.slice(m.index, m.index + 60).split('\n')[0]
+        if (!/renseigné\(s\)', accord\(/.test(suite)) fautifs.push(`${relative(SRC, p)} : ${suite}`) // le motif SERVI, lu pour être accordé
+      }
+    }
+  }
+  assert.deepEqual(fautifs, [])
+})
 // ACAL1823 — plus aucun fond noir/blanc translucide littéral (`bg-black/30` : pavé gris moyen en thème clair).
 // Le champ actif lit `--cal-surface`, qui suit le thème.
 test('ACAL1823 : aucune classe bg-black/ ni bg-white/ dans les écrans du module', () => {
@@ -163,4 +182,17 @@ test('ACAL1312 : aucune règle @media dans les feuilles de la coque, les trois d
 }
 `,
   ]) assert.ok(feuille56.includes(bloc), `bloc absent ou changé : ${bloc.split('\n')[0]}`)
+})
+
+// Lot 90 (ACAL1312) — AUCUNE autre feuille du module n'a de règle @media qui vise la coque (elles vivaient aussi dans les
+// feuilles 42, 58 et 59). Mutant : remettre un `@media { .cal-coque … }` dans 42-trace-toit.css.
+test('lot 90 (ACAL1312) : les règles @media de la coque vivent dans la seule 56-coque-responsive.css', () => {
+  const dossier = join(SRC, 'styles/calepinage')
+  const feuilles = readdirSync(dossier).filter((f) => f.endsWith('.css') && f !== '56-coque-responsive.css')
+  const visent = feuilles.flatMap((f) => readFileSync(join(dossier, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('@media').slice(1).map((bloc) => {
+    let profondeur = 0
+    const fin = [...bloc].findIndex((c) => { profondeur += c === '{' ? 1 : c === '}' ? -1 : 0; return c === '}' && profondeur === 0 })
+    return /\.cal-coque(?![\w-])/.test(bloc.slice(0, fin)) ? `${f} › @media${bloc.split('{')[0]}` : null
+  })).filter(Boolean)
+  assert.deepEqual(visent, [])
 })

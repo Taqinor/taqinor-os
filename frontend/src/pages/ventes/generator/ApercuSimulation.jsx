@@ -43,10 +43,18 @@ export default function ApercuSimulation({
 }) {
   // Deux options montrées ET deux champs PV : une production par option.
   const productionParOption = apercuProductionKwhAvec != null && showSans && showAvec
-  // ACAL1216 — un chiffre non servi (`null`) dit pourquoi à la place du nombre, jamais « 0 ».
-  const motifSiAbsent = (v) => (v != null ? null
-    : facturesSaisies ? 'non chiffré par le moteur pour cet aperçu'
-      : `à chiffrer : renseignez la facture hiver / été${leadId ? ' du lead' : ''}`)
+  // ACAL1216 — un chiffre non servi (`null`) dit pourquoi à la place du nombre, jamais « 0 ». Sans facture, un 0 servi est
+  // le même manque : la carte mène au champ de la fiche du lead (`?champ=facture_hiver`, ouvert et focalisé là-bas).
+  const inviteFacture = (<>
+    renseignez la {leadId
+      ? <Link className="underline" to={`/crm/leads/${leadId}?champ=facture_hiver`}>facture hiver / été du lead</Link>
+      : 'facture hiver / été'}
+  </>)
+  const motifSiAbsent = (v) => (facturesSaisies
+    ? (v != null ? null : 'non chiffré par le moteur pour cet aperçu')
+    : v > 0 ? null : <>à chiffrer : {inviteFacture}</>)
+  // Pas de retour sur investissement sans économie : sans facture, la carte ROI dit le même manque, jamais « N/A ».
+  const motifRoi = (economie) => (facturesSaisies ? null : motifSiAbsent(economie))
   // R2-07 — une facture déclarée recalée par le barème (saut de tranche) est DITE.
   // Revue de l'écran (25/11) — la ligne sous le tableau, composée des valeurs servies.
   const motivation = motivationAffichable(etudeHoraireDonnees?.dimensionnement)
@@ -409,10 +417,14 @@ export default function ApercuSimulation({
                   Production, économies et retour sur investissement ne sont pas calculés tant que ce
                   point n’est pas réglé.
                 </span>
+                {!facturesSaisies && /facture/i.test(roi.message) && (
+                  <span className="mt-1 block text-xs">Sans facture : {inviteFacture}.</span>
+                )}
               </>
             ) : (<>
               Renseignez le nombre de panneaux et les factures, puis la simulation
               s'actualise automatiquement.
+              {!facturesSaisies && leadId ? <span className="mt-1 block text-xs">Sans facture : {inviteFacture}.</span> : null}
             </>)}
           </p>
         ) : (
@@ -530,7 +542,7 @@ export default function ApercuSimulation({
                                  valeur={signerEcoOuRoi(
                                    apercuPaybackSansJamais ? 'Non rentabilisé sur 25 ans'
                                      : apercuPaybackSans != null ? apercuPaybackSans + ' ans' : apercuPaybackSansAbsent)}
-                                 unit="retour sur invest." accent
+                                 unit="retour sur invest." accent motifAbsent={motifRoi(apercuEcoSans)}
                                  figure="payback_ans" figureOption="sans" />
                   {/* QJR426 — le coût est celui, certain, des lignes du
                       devis (`optionTotalsTTC`) : jamais de disclaimer
@@ -575,7 +587,7 @@ export default function ApercuSimulation({
                                          valeur={signerEcoOuRoi(
                                            apercuPaybackAvecJamais ? 'Non rentabilisé sur 25 ans'
                                              : apercuPaybackAvec != null ? apercuPaybackAvec + ' ans' : apercuPaybackAvecAbsent)}
-                                         unit="retour sur invest." accent
+                                         unit="retour sur invest." accent motifAbsent={motifRoi(apercuEcoAvec)}
                                          figure="payback_ans" figureOption="avec" />
                         </>
                       )}

@@ -18,6 +18,7 @@ import { useOuvrirChamp } from '../atelier/ouvrirChamp'
 import { refusServeur } from '../commun/refusServeur'
 import LectureSeuleSociete from '../commun/LectureSeuleSociete'
 import { PHRASE_RECALCUL_RESERVE, usePeutReglerSociete } from '../commun/useReglagesSociete'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    CALX69 / ACAL133 — LES RÉGLAGES DE SIMULATION ET D'ÉLECTRIQUE, AVEC
@@ -423,7 +424,7 @@ function CarteHistorique({ servi, peutGerer }) {
       const suivant = relu == null ? '' : String(relu)
       setBase(suivant)
       setTexte(suivant)
-      setMessage(relu == null ? 'Toutes les versions sont conservées.' : `${relu} versions conservées au plus.`)
+      setMessage(relu == null ? 'Toutes les versions sont conservées.' : `${compte(relu, 'version conservée')} au plus.`)
     } catch (e) {
       setErreur(motifDuRefus(e))
     } finally {

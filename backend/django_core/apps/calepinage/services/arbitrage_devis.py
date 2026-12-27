@@ -15,6 +15,7 @@ import json
 
 from django.db import transaction
 
+from . import arbitrage_pompage
 from .valeurs import nombre
 
 GARDER_DEVIS = 'devis'
@@ -24,7 +25,8 @@ GARDER_CALEPINAGE = 'calepinage'
 ROLE_ONDULEUR_RESEAU = 'onduleur_reseau'
 ROLE_ONDULEUR_HYBRIDE = 'onduleur_hybride'
 
-LIBELLES = {'onduleur': 'Onduleur', 'panneau': 'Panneaux', 'batterie': 'Batterie'}
+LIBELLES = {'onduleur': 'Onduleur', 'pompe': 'Pompe', 'variateur': 'Variateur', 'panneau': 'Panneaux',
+            'batterie': 'Batterie'}
 
 GESTE_ONDULEUR = '« Garder le devis » désigne cet onduleur dans le calepinage.'
 GESTE_ONDULEUR_A_LA_MAIN = ('Le devis ne désigne pas un onduleur unique du catalogue : choisissez-le à l’étape '
@@ -43,6 +45,9 @@ AUCUNE_BATTERIE = 'aucune batterie'
 
 PHRASE = ('Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : %s. Le contrôle électrique '
           'juge ceux du calepinage tant que vous n’avez pas choisi.')
+PHRASE_POMPAGE = ('Le devis en brouillon et le dimensionnement du pompage ne portent pas les mêmes éléments : %s. '
+                  'Dites lequel garder.')
+PHRASE_CHOIX_NOTE = 'Votre choix est noté. Le devis et le calepinage portent toujours un matériel différent : %s.'
 ALERTE = ('Ce contrôle juge les éléments du calepinage (%s) ; ils diffèrent de ceux du devis en brouillon. '
           'Choisissez lequel garder.')
 MESSAGE_PERIME = ('Le devis ou le calepinage a changé depuis l’affichage : relisez les différences, puis '
@@ -51,7 +56,7 @@ MESSAGE_RIEN_A_REPRENDRE = ('Aucun de ces éléments ne peut être repris du dev
                             'calepinage, ou mettez à jour le devis.')
 MESSAGE_CHOIX = 'Choisissez « devis » ou « calepinage ».'
 MESSAGE_CHOIX_VIDE = 'Choisissez « devis » ou « calepinage » pour chaque article affiché.'
-MESSAGE_CHOIX_INCONNU = '« %s » n’est pas un article à choisir : onduleur, panneau ou batterie.'
+MESSAGE_CHOIX_INCONNU = '« %s » n’est pas un article à choisir : onduleur, pompe, variateur, panneau ou batterie.'
 MESSAGE_CHOIX_COTE = '%s : choisissez « devis » ou « calepinage ».'
 MESSAGE_CHOIX_SANS_ECART = '%s : le devis et le calepinage sont d’accord, il n’y a rien à choisir.'
 MESSAGE_CHOIX_MANQUANT = '%s : dites aussi ce que vous gardez, le devis ou le calepinage.'
@@ -157,6 +162,8 @@ def _reprise(element, devis, calepinage, seules=True):
     if element == 'panneau':
         return False, GESTE_PANNEAUX
     unique = seules and bool(devis) and devis['produit'] is not None
+    if element in arbitrage_pompage.ELEMENTS.values():
+        return arbitrage_pompage.reprise(element, unique)
     if element == 'onduleur':
         return unique, GESTE_ONDULEUR if unique else GESTE_ONDULEUR_A_LA_MAIN
     if devis is None:
@@ -192,7 +199,7 @@ def _comparer(lignes, retenus, ligne_comparee=lambda element, retenu: None):
 def _element_du_role(role):
     from core.product_roles import est_onduleur_devis
 
-    return 'onduleur' if est_onduleur_devis(role) else role if role in LIBELLES else None
+    return 'onduleur' if est_onduleur_devis(role) else role if role in ('panneau', 'batterie') else None
 
 
 def _le_nom_seul_dit_batterie(ligne):
@@ -304,14 +311,19 @@ def _ecarts(calepinage, devis, *, entree=None, layout=None):
     from .ecart_devis import ligne_comparee_au_calepinage  # la porte de ventes (cliquet des imports croisés)
     from .electrique import entree_stockee
 
-    lignes = _lignes_du_devis(devis)
+    lignes, pompage = _lignes_du_devis(devis), arbitrage_pompage.lignes_du_pompage(devis)
+    layout_juge = calepinage.roof_layout if layout is None else layout
+    if pompage is not None:  # D-ACAL-322 — un pompage ne propose jamais d'onduleur ni de batterie
+        lignes = [ligne for ligne in lignes if ligne['element'] == 'panneau'] + pompage
+        return arbitrage_pompage.avec_le_choix(calepinage, _comparer(lignes, {
+            'panneau': _panneaux_retenus(calepinage, layout_juge),
+            **arbitrage_pompage.retenus_du_pompage(calepinage, pompage)}))
     if not lignes:
         return []
     a_chaud = entree is not None or layout is not None
     entree = entree_stockee(calepinage) if entree is None else entree
-    layout = calepinage.roof_layout if layout is None else layout
     return _comparer(lignes, {'onduleur': _onduleur_retenu(calepinage, entree, a_chaud),
-                              'panneau': _panneaux_retenus(calepinage, layout),
+                              'panneau': _panneaux_retenus(calepinage, layout_juge),
                               'batterie': _batterie_retenue(calepinage, entree)},
                      lambda element, retenu: ligne_comparee_au_calepinage(devis, element, retenu['produit'],
                                                                           retenu['designation']))
@@ -338,6 +350,16 @@ def _avec_caracteristiques(company, ecarts):
     return [{**ecart, 'devis': cote(ecart['devis']), 'calepinage': cote(ecart['calepinage'])} for ecart in ecarts]
 
 
+def _phrase(ecarts):
+    """La question posée ; une fois la pompe et le variateur choisis, le choix noté est dit (le devis, lui, n'a pas
+    changé). ``None`` sans écart."""
+    if not ecarts:
+        return None
+    modele = (PHRASE if not any('choisi' in ecart for ecart in ecarts)
+              else PHRASE_CHOIX_NOTE if all(ecart.get('choisi') for ecart in ecarts) else PHRASE_POMPAGE)
+    return modele % ', '.join(ecart['libelle'].lower() for ecart in ecarts)
+
+
 def ecarts_avec_le_devis(calepinage, user):
     """Le document servi (contrat ``calepinage_ecarts_devis.json``). Lecture PURE, sans aucun prix."""
     from .devis import lit_les_devis
@@ -351,16 +373,17 @@ def ecarts_avec_le_devis(calepinage, user):
     if not lit_les_devis(user):
         return {**servi, 'motif': MOTIF_LECTURE_VENTES}
     ecarts = _ecarts(calepinage, devis)
-    noms = ', '.join(ecart['libelle'].lower() for ecart in ecarts)
     return {**servi, 'ecarts': _avec_caracteristiques(calepinage.company, ecarts),
             'devis': {'id': devis.pk, 'reference': devis.reference},
-            'phrase': PHRASE % noms if ecarts else None, 'jeton': _jeton(ecarts),
+            'phrase': _phrase(ecarts), 'jeton': _jeton(ecarts),
             'onduleur_du_devis': onduleur_du_devis_sur_la_pose(devis, calepinage)}
 
 
 def _signaler_au_verdict(evaluation, ecarts):
     """Le verdict électrique DIT qu'il juge les éléments du calepinage : une alerte, et « conforme » devient
     « alerte ». « bloquant » et « indetermine » restent ; seul le calepinage est nommé (aucun détail du devis)."""
+    # Le contrôle électrique ne juge ni la pompe ni le variateur : la carte seule pose leur question.
+    ecarts = [ecart for ecart in ecarts if ecart['element'] not in arbitrage_pompage.ELEMENTS.values()]
     if not ecarts:
         return evaluation
     noms = ', '.join((ecart['calepinage']['designation'] or ecart['libelle'].lower()) if ecart['calepinage']
@@ -383,7 +406,7 @@ def _reprises_du_devis(ecarts, batterie_stockee):
     """L'entrée électrique à enregistrer pour « Garder le devis ». Fonction PURE ; ``{}`` : rien à reprendre."""
     donnees = {}
     for ecart in ecarts:
-        if not ecart['reprise_possible']:
+        if not ecart['reprise_possible'] or ecart['element'] in arbitrage_pompage.ELEMENTS.values():
             continue
         devis = ecart['devis']
         quantite = (devis or {}).get('quantite')
@@ -493,7 +516,8 @@ def arbitrer(calepinage, garde, jeton, *, user):
     du_devis, du_calepinage = ([ecart for ecart in vus['ecarts'] if choix[ecart['element']] == cote]
                                for cote in (GARDER_DEVIS, GARDER_CALEPINAGE))
     donnees = _reprises_du_devis(du_devis, entree_stockee(calepinage).get('batterie'))
-    if du_devis and not donnees:
+    note = arbitrage_pompage.ranger_le_choix(calepinage, vus['ecarts'], choix)
+    if du_devis and not donnees and not note:
         raise ArbitrageRefuse(MESSAGE_RIEN_A_REPRENDRE, champ='garde')
     if du_calepinage and not onduleur_designe_a_la_main(calepinage):
         # La resynchronisation ne porte au devis qu'un onduleur DÉSIGNÉ : celui qui est jugé le devient.

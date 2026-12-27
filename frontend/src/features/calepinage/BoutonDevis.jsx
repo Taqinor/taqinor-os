@@ -1,4 +1,4 @@
-import { useContext, useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
@@ -37,6 +37,7 @@ import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
   poserIssueDevis,
 } from './atelier/contexteAtelier'
+import { compte } from '@roofpro/accord'
 
 /* R52 reprise — « Régler » d'un bloquant du refus ouvre l'onglet où il se RÈGLE, lu dans la table des domaines du
    verdict (`VerdictElectrique.helpers.js::DOMAINES`) : un contrôle de chaînes (`CH_*`, affectation imposée refusée)
@@ -138,7 +139,7 @@ function messagesDuServeur(data, cles = ['avertissements', 'marques_manquantes']
 function libelleLignesAjoutees(n) {
   const nombre = Number(n) || 0
   if (nombre <= 0) return null
-  return nombre === 1 ? '1 ligne ajoutée au devis' : `${nombre} lignes ajoutées au devis`
+  return `${compte(nombre, 'ligne ajoutée')} au devis`
 }
 
 /* ACAL94 — l'écran est ENREGISTRÉ avant « Générer / Resynchroniser » (prop
@@ -576,8 +577,10 @@ function BoutonDevisCalepinageRendu({
   // P98-03 — le 409 `choix_article` (ou son annonce) ouvre « Quel matériel garder ? », jamais une erreur.
   const [demandeChoix, setDemandeChoix] = useIssueRetenue(calepinageId, 'choixArticle', utilisateurId)
   const [devisEnEcart, setDevisEnEcart] = useState(null)
+  const [choixAttendu, setChoixAttendu] = useState(false) // ACAL2178 — un matériel attend son choix
+  const noterLesEcarts = useCallback((devis, attendu) => { setDevisEnEcart(devis); setChoixAttendu(attendu) }, [])
   const demanderLeChoix = (refus) => setDemandeChoix((avant) => ({
-    n: (avant?.n ?? 0) + 1, detail: refus.detail }))
+    n: (avant?.n ?? 0) + 1, detail: refus.detail, avis: refus.avis }))
   const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime` (ou `version_a_confirmer` : sa phrase)
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
@@ -998,7 +1001,13 @@ function BoutonDevisCalepinageRendu({
     setApercuResync(data)
   }
   // R41-11 — « Resynchroniser le devis » enregistre aussi d'abord : occupé dès le clic, comme « Générer ».
-  const apercevoir = unSeulGeste(async () => {
+  // ACAL2178 (lot 90) — tant qu'un matériel attend son choix, le bouton ramène la question à l'écran au lieu de proposer
+  // un remplacement que personne n'a choisi ; `choixFait` : la mise à jour lancée par ce choix.
+  const apercevoir = unSeulGeste(async ({ choixFait = false } = {}) => {
+    if (!choixFait && choixAttendu && devisEnEcart === devisLie?.id) {
+      demanderLeChoix({ avis: MESSAGE_CHOIX_D_ABORD })
+      return undefined
+    }
     poserPhaseDevis(calepinageId, 'enregistrement')
     try { return await lireApercu() } finally { poserPhaseDevis(calepinageId, null) }
   })
@@ -1422,11 +1431,12 @@ function BoutonDevisCalepinageRendu({
       {/* ACAL2178 — le devis en brouillon et le calepinage diffèrent : le vendeur choisit lequel garder. */}
       {devisLie?.statut === 'brouillon' && !lectureSeule && !apercuResync && (
         <EcartsDevis calepinageId={calepinageId} signature={detail?.layout_hash ?? ''} desactive={desactive}
-          demande={demandeChoix} onDifferences={setDevisEnEcart}
+          demande={demandeChoix} onDifferences={noterLesEcarts}
           // « Garder le devis » change le calepinage : fiche et dossier relus (jamais la page rechargée), puis la mise à jour.
-          onChoisi={async (garde) => {
-            if (Object.values(garde).includes('devis')) { onRelire?.(); await onRafraichir?.() }
-            await apercevoir()
+          onChoisi={async (garde, { mettreAJour = true } = {}) => {
+            if (Object.values(garde).includes('devis') || !mettreAJour) { onRelire?.(); await onRafraichir?.() }
+            if (mettreAJour) await apercevoir({ choixFait: true })
+            else setDemandeChoix(null)
           }} />
       )}
 
@@ -1681,6 +1691,8 @@ export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suf
     </div>
   )
 }
+
+const MESSAGE_CHOIX_D_ABORD = 'Choisissez d’abord quel matériel garder : la mise à jour du devis suivra votre choix.'
 
 /** D-ACAL-106 — sans le droit de la route `generer-devis` (`calepinage_gerer`, usePeutGenererDevis), ni génération, ni resynchronisation,
     ni révision n'est proposée (le Technicien relève, il ne chiffre pas). Le serveur reste l'autorité. */

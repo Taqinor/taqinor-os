@@ -8,6 +8,7 @@ import PageErreurChargement from '../../components/PageErreurChargement'
 import SelecteurRattachement from './SelecteurRattachement'
 import LectureSeuleSociete from './commun/LectureSeuleSociete'
 import { usePeutReglerSociete } from './commun/useReglagesSociete'
+import { accord, compte } from '@roofpro/accord'
 
 /* ============================================================================
    CAL201 — L'ÉCRAN « BIBLIOTHÈQUE » DU MODULE (presets, kits, modèles,
@@ -1009,7 +1010,7 @@ export default function Bibliotheque() {
                       {' — '}
                       <span className="text-muted-foreground">
                         {ids.length > 0
-                          ? `${ids.length} produit(s)${nomsFavoris(catalogue?.[cle], ids)}`
+                          ? `${compte(ids.length, 'produit')}${nomsFavoris(catalogue?.[cle], ids)}`
                           : 'aucun produit'}
                       </span>
                     </li>
@@ -1067,7 +1068,7 @@ export default function Bibliotheque() {
                 <div key={`favori-${rang}`} className="border border-border p-2"
                   data-testid={`acal960-autre-${ligne.role}`}>
                   <span className="text-sm text-foreground">
-                    {ligne.role} — {ligne.ids.length} produit(s), non lu(s) par le calcul
+                    {ligne.role} — {compte(ligne.ids.length, 'produit')}, non {accord(ligne.ids.length, 'lu')} par le calcul
                   </span>
                   <button type="button" disabled={ecritureFavoris}
                     className="ml-3 min-h-[44px] text-xs text-destructive underline"

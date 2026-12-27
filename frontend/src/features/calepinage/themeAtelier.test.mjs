@@ -165,7 +165,7 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
     .replace(/\/\*[\s\S]*?\*\//g, ''))
   const titres = {
     '50-coque-atelier.css': ['.cal-coque .cal-projet-titre', '.cal-coque .cal-panneau-etape-titre'],
-    '58-telephone.css': ['.cal-tel-projet-titre', '.cal-tel-h', '.cal-client-puce-titre'],
+    '56-coque-responsive.css': ['.cal-tel-projet-titre', '.cal-tel-h', '.cal-client-puce-titre'],
     '55-etape-documents.css': ['.cdoc-titre'], // « Documents du projet », « Prêt à envoyer ? » (maquette v2 Documents.dc.html : Archivo)
   }
   for (const [f, selecteurs] of Object.entries(titres)) {
@@ -183,7 +183,7 @@ test('ACAL1941 : le jeton de police des titres commence par Archivo ; coque, té
 test('ACAL1941 : le texte et les boutons du téléphone lisent --cal-police-texte (Hanken en tête)', () => {
   const pile = blocDe(RACINES)?.['--cal-police-texte'] ?? ''
   assert.ok(pile.startsWith("'Hanken Grotesk'"), `--cal-police-texte : ${pile}`)
-  const regs = regles(readFileSync(new URL('../../styles/calepinage/58-telephone.css', import.meta.url), 'utf8')
+  const regs = regles(readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, ''))
   const familles = regs.filter((r) => r.sel === '.cal-tel').map((r) => declarations(r.corps)['font-family']).filter(Boolean)
   assert.deepEqual(familles.map((v) => v.replace(/\s+/g, '')), ['var(--cal-police-texte)'])
@@ -366,14 +366,14 @@ test('ACAL1942 : « Localiser » et « Recalculer » sont des boutons à contour
   }
 })
 
-// ACAL1978 — « Montrer au client » à 1440 × 900 : la mise en page grand écran existe (58-telephone.css, @media ≥ 1024 px) —
+// ACAL1978 — « Montrer au client » à 1440 × 900 : la mise en page grand écran existe (56-coque-responsive.css, @media ≥ 1024 px) —
 // pied « Retour à l'atelier / Envoyer le lien » posé en haut à droite, sans barre ; la carte de production flotte. Le libellé
 // vient de `PiedClient` (VueClient.test.jsx). Ce cas fige la règle : sans elle la vue client redevient la colonne du téléphone.
 test('ACAL1978 : au bureau (≥ 1024 px) le pied de la vue client est posé en haut à droite, sans barre', () => {
-  const source = readFileSync(new URL('../../styles/calepinage/58-telephone.css', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
-  const debut = source.indexOf('@media (min-width: 1024px)')
-  assert.ok(debut >= 0, 'bloc @media (min-width: 1024px) absent')
+  const debut = source.indexOf('@media all and (min-width: 1024px) {')
+  assert.ok(debut >= 0, 'bloc @media all and (min-width: 1024px) absent')
   const bloc = source.slice(debut, source.indexOf('\n}\n', debut))
   const regle = regles(bloc).find((r) => /\.cal-tel-pied\s*$/.test(r.sel))
   assert.ok(regle, 'aucune règle .cal-tel-pied dans le bloc grand écran')
@@ -589,6 +589,7 @@ test('lot 54 (1980) : à 900 px un refus long reste borné et la liste « Prêt 
 // `min-width: 0` à côté d'un devis de 60 %), l'encadré rouge débordait et « Le devis portera » passait sous le pied collé.
 // Les DERNIERS blocs de la feuille 56 (ils l'emportent) : pied refusé non collé, puis, sous 960 px de haut, texte et devis
 // chacun sur une rangée entière. Mutant : retirer un bloc ou rendre `nowrap` ⇒ échec.
+// Lot 90 (ACAL2178) — « Quel matériel garder ? » suit la même règle : la colonne entière, jamais 60 % du pied.
 test('lot 69 : un pied de devis refusé ne se serre plus et ne recouvre plus « Le devis portera »', () => {
   const src = feuille('calepinage/56-coque-responsive.css')
   const dernierBloc = (entete) => {
@@ -596,7 +597,7 @@ test('lot 69 : un pied de devis refusé ne se serre plus et ne recouvre plus « 
     assert.ok(debut >= 0, `bloc ${entete} absent`)
     return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
   }
-  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'])"
+  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis'])"
   const vise = (bloc, sel) => Object.assign({}, ...bloc.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
   const colle = vise(dernierBloc('@media (min-width: 901px)'), `.cdoc-pret > ${refuse}`)
   assert.equal(colle.position, 'static')
@@ -835,7 +836,7 @@ test('ACAL1982 : téléphone court (hauteur ≤ 700 px), la légende se resserre
 // ACAL1982 (reste) — téléphone court (390 × 664) : la note d'état (« Imagerie satellite indisponible… ») ne passe plus sur 2 lignes
 // à travers le toit : une seule ligne tronquée (le texte entier reste en infobulle). La mesure se prend au navigateur : ce test garde la RÈGLE.
 test('ACAL1982 : téléphone court, la note d’état tient sur une ligne tronquée', () => {
-  const court = blocMedia(feuille('calepinage/58-telephone.css'), '@media (max-width: 639px) and (max-height: 700px)')
+  const court = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-height: 700px) and (max-width: 639px)')
   const pastille = court.find((r) => /cal-coque-statut$/.test(r.sel))
   assert.ok(pastille, 'règle de la pastille au téléphone court')
   assert.ok(pastille.sel.includes("data-expert='0'"), 'Guidé seulement')
@@ -1030,7 +1031,8 @@ test('ACAL1801 : le fond translucide (--cal-flottante) du bandeau et du rail est
   for (const f of ['50-coque-atelier.css', '56-coque-responsive.css']) {
     for (const { sel, corps } of regles(feuille(`calepinage/${f}`))) {
       if (declarations(corps).background !== 'var(--cal-flottante)') continue
-      if (!sel.split(',').every((s) => s.includes("[data-cadre='carte']"))) hors.push(`${f} › ${sel}`)
+      // Les pièces de la vue client (ancienne feuille 58) ne sont ni bandeau ni rail.
+      if (!/\.cal-(?:client|tel)-[a-z-]+$/.test(sel) && !sel.split(',').every((s) => s.includes("[data-cadre='carte']"))) hors.push(`${f} › ${sel}`)
     }
   }
   assert.deepEqual(hors, [], `fond translucide hors du cadre carte : ${hors.join(' | ')}`)
@@ -1405,7 +1407,7 @@ test('Y-5 (ex R41-25) : téléphone, le titre du projet tient sur une ligne avec
 })
 
 // R41-26 — 390 × 664, tracé en cours : (a) la consigne (#rp9-status, 489 px de texte dans 308) était coupée en « … » par la
-// règle d'une ligne de 58-telephone.css (ACAL1982, 1,3,0) ; (b) « Terminer le tracé » / « Annuler le dernier point »
+// règle d'une ligne de 56-coque-responsive.css (ACAL1982, 1,3,0) ; (b) « Terminer le tracé » / « Annuler le dernier point »
 // flottaient SUR la carte : le 3e coin touché tombait sur un bouton. La consigne passe à la ligne ; les boutons prennent une
 // bande opaque pleine largeur au-dessus du tiroir, la barre d'outils remonte au-dessus. Mutant : retirer le bloc ⇒ échec.
 test('R41-26 : téléphone, pendant le tracé la consigne est entière et les boutons ont leur bande, hors de la carte', () => {
@@ -1468,9 +1470,9 @@ test('R42-14 : téléphone, la phrase de la puce prend sa rangée, les chiffres 
 // du tiroir ET du rail du bas (la bande est `fixed`, le tiroir s'arrête au rail). La règle est lue, la hauteur rendue se mesure
 // au navigateur (390 × 664 : les deux boutons ≥ 44 px, un toucher sur la carte pose un point).
 test('ACAL2105 : au téléphone, les boutons du tracé ne recouvrent pas la carte ni ne passent sous le tiroir', () => {
-  const tel = blocMedia(feuille('calepinage/42-trace-toit.css'), '@media (max-width: 639px)')
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media all and (max-width: 639px)')
   const bande = tel.find((r) => /> div:has\(> :is\(#rp9-finish/.test(r.sel))
-  assert.ok(bande, 'règle de la bande du tracé absente de 42-trace-toit.css')
+  assert.ok(bande, 'règle de la bande du tracé absente de 56-coque-responsive.css')
   assert.equal(declarations(bande.corps).bottom, 'calc(var(--cal-tiroir) + var(--cal-rail-bas))')
 })
 
@@ -1547,7 +1549,7 @@ test('ACAL2131 (R45-3) : tablette 820, le titre du bandeau se lit entier (passe 
 // (deux lignes de texte) finit là où commencent les pièces. Mutant : retirer la règle ACAL2114 ⇒ rouge aux trois étapes.
 const PLACEMENT = ['position', 'inset', 'top', 'bottom', 'left', 'right', 'height', 'max-width', 'margin']
 const bandePastille = (etape) => {
-  const tel = ['calepinage/56-coque-responsive.css', 'calepinage/58-telephone.css']
+  const tel = ['calepinage/56-coque-responsive.css']
     .flatMap((f) => reglesDesBlocs(feuille(f), '@media (max-width: 639px)'))
   const visePastille = (s) => /\.cal-coque-statut(:has\([^()]*\))?$/.test(s.trim())
     && !/data-expert='1'|data-presentation='1'\]\)?\s*\./.test(s) && [etape, undefined].includes(/data-etape='(\w+)'/.exec(s)?.[1])
@@ -1918,7 +1920,7 @@ test('lot 69 : à la tablette, les cartes « Mois par mois » et « Du soleil au
   const milieu = valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu")
   assert.equal(milieu['max-height'], 'none')
   assert.equal(milieu['grid-template-rows'], 'none')
-  assert.equal(valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte").overflow, 'visible')
+  assert.equal(valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte").overflow, 'visible')
 })
 
 test('lot 69 : au doigt (640 px et plus) chaque petite cible a une zone de 44 px en ::after, sans agrandir le dessin', () => {
@@ -1954,7 +1956,7 @@ test('lot 69 : en mode guidé, la règle qui masque les rangées du constructeur
   assert.equal(valeursFeuille(`${masquante.sel} {${masquante.corps}}`, masquante.sel).display, 'none')
   // Le décor (`.cal-client-decor`, enfant de la scène) ne doit PAS être masqué : sinon fond beige, sans ciel ni soleil.
   assert.ok(masquante.sel.includes(':not(.cal-client-decor)'), 'le décor client est masqué par la règle des rangées du constructeur')
-  const decor = valeursFeuille(feuille('calepinage/58-telephone.css'), '.cal-client-decor')
+  const decor = valeursFeuille(feuille('calepinage/56-coque-responsive.css'), '.cal-client-decor')
   assert.equal(decor.position, 'absolute')
   assert.equal(decor['z-index'], 'var(--z-derriere)')
   assert.notEqual(decor.display, 'none')
@@ -1987,7 +1989,7 @@ test('lot 70 : sous 640 px le pied d’action de « Nouveau calepinage » est co
    Sans Arabic, ACAL1941). La source corrigée : chaque police de titre du module lit `--cal-police-…`, `--font-display` n'y
    est plus qu'un repli ; l'arabe reste servi, en deuxième, par la pile du jeton. */
 const FEUILLES_POLICE = ['50-coque-atelier.css', '51-etape-toit.css', '52-etape-panneaux.css', '53-etape-electrique.css',
-  '54-etape-resultats.css', '55-etape-documents.css', '56-coque-responsive.css', '57-liste.css', '58-telephone.css']
+  '54-etape-resultats.css', '55-etape-documents.css', '56-coque-responsive.css', '57-liste.css']
 const REPLI_POLICE = /var\(--cal-police-[a-z-]+,\s*var\(--font-display(?:,\s*[a-z]+)?\)\)/g
 
 test('ACAL1829 : aucune police du calepinage ne lit --font-display en tête (Noto Sans Arabic passait devant Archivo)', () => {

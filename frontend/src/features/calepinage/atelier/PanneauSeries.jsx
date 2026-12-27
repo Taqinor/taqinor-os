@@ -10,6 +10,7 @@ import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/tel
 import { SelecteurFichier } from '../reglages/ReglagesGabarits'
 import { COLONNES_CSV, COLONNES_D_OFFICE, colonnesAEnvoyer } from './colonnesCsv'
 import ZoneEcriture from '../commun/ZoneEcriture'
+import { accord } from '@roofpro/accord'
 
 /* ============================================================================
    CALX6 — LE PANNEAU « SÉRIES » : les trois exports de la simulation.
@@ -549,15 +550,15 @@ function QualiteFichier({ qualite }) {
     ['couverture', `Couverture : ${heures(couverture.heures_lues)} sur ${couverture.periode ?? 'période non servie'} ; `
       + `mois sans mesure : ${absents.length ? absents.join(' ; ') : 'aucun'}`],
     ['decalage', decalage
-      ? `Décalage horaire : le milieu des journées mesurées tombe ${formatNumber(Math.abs(ecart))} minutes `
-        + `${ecart < 0 ? 'avant' : 'après'} le midi solaire calculé (sur ${formatNumber(decalage.jours_mesures)} jours)`
+      ? `Décalage horaire : le milieu des journées mesurées tombe ${formatNumber(Math.abs(ecart))} ${accord(ecart, 'minute')} `
+        + `${ecart < 0 ? 'avant' : 'après'} le midi solaire calculé (sur ${formatNumber(decalage.jours_mesures)} ${accord(decalage.jours_mesures, 'jour')})`
       : `Décalage horaire : ${nonCalcule('decalage')}`],
     ['negatifs', nbNegatifs
-      ? `Valeurs négatives : ${formatNumber(nbNegatifs)} valeurs négatives (la plus petite : −${formatNumber(Math.abs(plusPetite))} W/m²)`
+      ? `Valeurs négatives : ${formatNumber(nbNegatifs)} ${accord(nbNegatifs, 'valeur négative')} (la plus petite : −${formatNumber(Math.abs(plusPetite))} W/m²)`
       : 'Valeurs négatives : aucune'],
     ['extraterrestre', extraterrestre
       ? `Au-dessus du soleil du jour : ${extraterrestre.heures_au_dessus
-        ? `${formatNumber(extraterrestre.heures_au_dessus)} heures au-dessus de l’irradiance extraterrestre `
+        ? `${formatNumber(extraterrestre.heures_au_dessus)} ${accord(extraterrestre.heures_au_dessus, 'heure')} au-dessus de l’irradiance extraterrestre `
           + `(la plus forte : ${formatNumber(extraterrestre.plus_forte_w_m2)} W/m²)`
         : 'aucune'}`
       : `Au-dessus du soleil du jour : ${nonCalcule('extraterrestre')}`],

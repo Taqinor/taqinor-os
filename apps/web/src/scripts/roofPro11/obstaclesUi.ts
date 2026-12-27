@@ -88,6 +88,7 @@ import {
   tousLesObstacles, // ACAL64
 } from './zones';
 import { suivreAlt } from './altTracker';
+import { accord, compte } from './accord';
 import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN } from './bandeauAnnuler'; // ACAL413
 import { bandesDepuisGabarit, estBande } from './bandeGabarit'; // ACAL1432
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
@@ -1288,11 +1289,11 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     const surface = allees.reduce((s, z) => s + aireAlleeM2(z), 0);
     const reperes = modulesSurAllees();
     const phrase = reperes.length
-      ? ` ${reperes.length} module(s) posé(s) en travers : ${reperes.join(', ')} — ils sont signalés, pas supprimés.`
+      ? ` ${compte(reperes.length, 'module posé')} en travers : ${reperes.join(', ')} — ${accord(reperes.length, 'il est signalé, pas supprimé', 'ils sont signalés, pas supprimés')}.`
       : '';
     alleeBandeauEl.hidden = false;
     alleeBandeauEl.textContent =
-      `${allees.length} allée(s) de circulation · ${fmt1(surface)} m² retirés du posable.${phrase}`;
+      `${compte(allees.length, 'allée')} de circulation · ${fmt1(surface)} m² retirés du posable.${phrase}`;
   }
 
   obsPolygoneBtn?.addEventListener('click', () => armerTrace(modeTrace === 'polygone' ? null : 'polygone'));
@@ -1483,7 +1484,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     const names = blockers.map((o) => `${esc(o.type ? OBSTACLE_TYPES.find((t) => t.id === o.type)?.label ?? o.type : 'obstacle')} (${esc(String(labelFor(o.provenance)))})`);
     obsEngageEl.hidden = false;
     obsEngageEl.textContent =
-      `Compte NON engageable : ${blockers.length} obstacle(s) reposent sur une provenance non mesurée — ${names.join(', ')}. Passez-les en « Relevé sur place » (ou toute provenance mesurée) pour lever le blocage.`;
+      `Compte NON engageable : ${compte(blockers.length, 'obstacle repose', 'obstacles reposent')} sur une provenance non mesurée — ${names.join(', ')}. Passez-${accord(blockers.length, 'le')} en « Relevé sur place » (ou toute provenance mesurée) pour lever le blocage.`;
   }
 
   function selectObstacle(id: string | null) {
@@ -1945,7 +1946,7 @@ export function createObstaclesUi(ctx: Ctx, deps: ObstaclesUiDeps): ObstaclesUi 
     // ACAL2143 — une trame qui déborde du pan est DITE (les copies dehors n'agissent pas, « À régler » les nomme) ; lot 65 : chacune jugée sur SON pan.
     const dehors = ctx.closed ? copies.filter((c) => !obstacleDansLePan(c, ctx.areas.find((a) => a.id === panQuiContient(c, ctx) && a.id !== ctx.activeAreaId)?.vertices ?? ctx.vertices)).length : 0;
     ranger(copies, o.id); // lot 65 — chaque copie au pan qui contient son centre
-    setStatus(`${positions.length} obstacles posés en trame (${cols} × ${rows}, pas ${fmt1(spacing)} m).${dehors ? ` ${dehors} dépasse${dehors > 1 ? 'nt' : ''} du pan : à régler.` : ''}`);
+    setStatus(`${compte(positions.length, 'obstacle posé')} en trame (${cols} × ${rows}, pas ${fmt1(spacing)} m).${dehors ? ` ${dehors} dépasse${dehors > 1 ? 'nt' : ''} du pan : à régler.` : ''}`);
   });
 
   syncEngageBanner(); // CAL72 — état initial (dossier rechargé avec des obstacles PLAN/DEVINE)

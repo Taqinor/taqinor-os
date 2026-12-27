@@ -150,6 +150,9 @@
 .cdoc-devis [data-testid='cal-devis-bloquants'], .cdoc-devis [data-testid='cal-devis-bloque-avant'] {
   align-self: stretch; min-width: 0; overflow-wrap: anywhere;
 }
+/* Lot 90 (ACAL2178) — « Quel matériel garder ? » dans le pied : la colonne entière, jamais la moitié laissée par le texte. */
+.cdoc-devis:has([data-testid='cal-ecarts-devis']) { flex: 1 0 100%; align-items: stretch; }
+.cdoc-devis:has([data-testid='cal-ecarts-devis']) > [data-testid='cal-bouton-devis'] { align-items: stretch; }
 /* Rejeu 31 (4) — « Le devis portera » : pleine largeur de la carte, sous les contrôles, au-dessus du pied du bouton ;
    aucun aperçu servi ⇒ aucune place prise. */
 .cdoc-apercu-devis { flex: none; min-width: 0; }

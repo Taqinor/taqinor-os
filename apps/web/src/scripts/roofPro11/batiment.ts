@@ -34,6 +34,7 @@ import * as THREE from 'three';
 import { FLOORS, FLOOR_HEIGHT_M, DEG2RAD, DEG2M } from './constants';
 import { type LngLat } from '../../lib/roof';
 import { type Obstacle } from '../../lib/obstacles';
+import { compte } from './accord';
 
 // ═══════════════ CALX84 — LE BÂTIMENT TEL QUE LE DOCUMENT LE DÉCRIT ═══════════════
 
@@ -185,7 +186,7 @@ export function mentionEtages(batiment?: Batiment | null): string | null {
   const he = batiment?.hauteurEtageM;
   if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return null;
   if (!estMesure(he)) return null;
-  return `${n} étage(s) × ${fmt1(he)} m = ${fmt1(n * he)} m saisis — information d'écran, la hauteur extrudée reste celle du champ « hauteur ».`;
+  return `${compte(n, 'étage')} × ${fmt1(he)} m = ${fmt1(n * he)} m saisis — information d'écran, la hauteur extrudée reste celle du champ « hauteur ».`;
 }
 
 // ═══════════════ CALX100 — SAISIE, NORMALISATION, SÉRIALISATION ═══════════════

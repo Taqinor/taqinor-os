@@ -1,4 +1,5 @@
 import { formatNumber } from '../../../lib/format'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    Maquettes Électrique / Schéma (22/11) — CE QUE LA CARTE ET LE SCHÉMA DISENT DU RACCORDEMENT.
@@ -48,7 +49,7 @@ export function texteChaines(chaines) {
   if (!chaines.length) return null
   const tailles = chaines.map((c) => c.nombre)
   if (tailles.every((t) => t === tailles[0])) {
-    return `${chaines.length} × ${tailles[0]} panneau${tailles[0] > 1 ? 'x' : ''}`
+    return `${chaines.length} × ${compte(tailles[0], 'panneau')}`
   }
   return `${tailles.join(' + ')} panneaux`
 }
@@ -180,7 +181,7 @@ export function phraseRaccordement(resultat) {
   const tailles = chaines.map((c) => c.nombre)
   const egales = tailles.every((t) => t === tailles[0])
   const morceaux = [egales
-    ? `${chaines.length} chaîne${chaines.length > 1 ? 's' : ''} de ${tailles[0]} panneau${tailles[0] > 1 ? 'x' : ''}`
+    ? `${compte(chaines.length, 'chaîne')} de ${compte(tailles[0], 'panneau')}`
     : `${chaines.length} chaînes (${tailles.join(', ')} panneaux)`]
   const metres = longueurCableDc(resultat)
   if (metres !== null) morceaux.push(`${nb(metres)} m de câble côté panneaux au total`)

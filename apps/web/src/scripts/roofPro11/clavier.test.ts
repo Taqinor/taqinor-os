@@ -351,7 +351,7 @@ describe('CALX128 — chaque refus du tracé émet une annonce qui nomme sa rais
     const a = frappe(draw, 'Enter', { ctrlKey: true });
     expect(a?.nature).toBe('refus');
     expect(a?.texte).toContain('au moins 3 coins');
-    expect(a?.texte).toContain('1 posé(s)');
+    expect(a?.texte).toContain('1 posé');
   });
 
   it('poser sur un contour DÉJÀ FERMÉ : refus nommé, et rien n’est ajouté', () => {
@@ -491,7 +491,7 @@ describe('CALX128 — une mesure est affichée AVEC sa précision', () => {
   it('une mesure incomplète est refusée en disant combien de points manquent', () => {
     const motif = motifMesureIncomplete('area', 2);
     expect(motif).toContain(`${POINTS_MINIMUM_MESURE.area} points`);
-    expect(motif).toContain('2 posé(s)');
+    expect(motif).toContain('2 posés');
     expect(motif).toContain('il en manque 1');
     expect(motif).toContain('Rien n’est enregistré');
   });

@@ -27,7 +27,7 @@ import { AlerteEcriture, AvisConflit, AvisLectureSeule } from './AvisSaisies'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
-import { ligneCalculSansModele, refusParChamp } from './entreeElectrique'
+import { ligneCalculSansModele, modeleDuResultat, raisonOnduleurNonPropose, refusParChamp } from './entreeElectrique'
 import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
 import {
   CASE_CABLE, casesPastille, chainesServies, conceptionEnRecalcul, libelleChaine, provenanceLiaisonDc,
@@ -226,8 +226,14 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   const provenance = perime ? null : entree?.onduleur_provenance ?? null
   const repris = choisi && provenance?.produit_id != null && String(provenance.produit_id) === String(choisi.produit_id) ? provenance : null
   const catalogue = !choisi && provenance?.designation ? provenance : null
+  // Lot 90 — le texte visible (le sélecteur est transparent par-dessus) : l'onduleur que l'en-tête, les Résultats et le schéma
+  // comptent, tant que l'entrée n'en nomme aucun ; « à désigner » ne se dit qu'une fois l'entrée LUE, jamais pendant l'attente.
+  const nomSansChoix = (perime ? null : modeleDuResultat(resultat))
+    || (entree ? 'Onduleur à désigner' : attenteCatalogue ? 'Lecture de l’onduleur en cours…' : echecCatalogue ? 'Onduleur non lu' : 'Onduleur à désigner')
+  const nonPropose = entree && !choisi && !catalogue && !retenue && !perime && !modeleDuResultat(resultat)
+    ? raisonOnduleurNonPropose(resultat, entree.devis_retenu) : null
   const ligne = perime || proposeServi ? null : catalogue ? catalogue.mot
-    : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus, mot: repris?.mot }) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
+    : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus, mot: repris?.mot }) || (choisi || retenue || !entree ? null : ligneCalculSansModele(resultat)))
 
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.
@@ -261,7 +267,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
         <span className="cel-choix-texte" aria-hidden="true">
           {/* L66R-G1-02 — conception en recalcul, onduleur non désigné à la main : son modèle va changer, il n'est pas nommé. */}
           <span className="cel-choix-nom">{enRecalcul && !aLaMain ? 'Onduleur en cours de calcul'
-            : choisi?.designation || catalogue?.designation || (proposeServi ? null : retenue?.libelle) || 'Onduleur à désigner'}</span>
+            : choisi?.designation || catalogue?.designation || (proposeServi ? null : retenue?.libelle) || nomSansChoix}</span>
           {ligne && <span className="cel-choix-ligne">{ligne}</span>}
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -302,8 +308,10 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
       )}
       {/* ACAL1952 — le devis dont vient l'onduleur, nommé ici : « Repris du devis DEV-… (option …) », avec l'écart d'une saisie contraire. */}
       {entree?.devis_retenu && (
-        <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart" />
+        <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart"
+          repris={!nonPropose} />
       )}
+      {nonPropose && <p role="status" data-raison="onduleur-non-propose" className="cel-devis-retenu">{nonPropose}</p>}
       {/* P102-04 — un seul écart à la fois : `devis_retenu` et `onduleur_non_repris` portent déjà le leur. */}
       {entree && !perime && !enRecalcul && pose?.entree !== entree && !entree.devis_retenu && !entree.onduleur_non_repris?.length && (
         <EcartOnduleurDuDevis id={id} entree={entree} />

@@ -125,7 +125,7 @@ function EntreeVisite({ id }) {
   const client = { vers: 'client', testid: 'cal-barre-montrer-client', libelle: 'Montrer au client', titre: 'Montrer au client',
     picto: <><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4" /></> }
   // ACAL2176 — au doigt, « Montrer au client » reste atteignable d'un toucher à côté de « Relevé » : même lien, même route que
-  // celui d'« Avancé » (`AtelierPanneaux.jsx`), cible de 44 px (58-telephone.css), nom lu par les lecteurs d'écran.
+  // celui d'« Avancé » (`AtelierPanneaux.jsx`), cible de 44 px (56-coque-responsive.css), nom lu par les lecteurs d'écran.
   return (doigt ? [releve, client] : [client]).map((pose) => (
     <Link key={pose.vers} to={`/calepinage/${id}/${pose.vers}`} className="cal-barre-entree" data-testid={pose.testid} title={pose.titre}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"

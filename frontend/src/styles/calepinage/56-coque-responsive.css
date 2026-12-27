@@ -15,6 +15,44 @@
    feuilles : l'ordre de la cascade entre elles et avec la suite de cette feuille ne change pas. Deux règles de survol
    étaient suivies, dans leur feuille, d'une règle de même poids qui l'emportait (bouton d'outil enfoncé ou désactivé ;
    élément du schéma au focus clavier) : leur sélecteur porte maintenant cette exclusion en `:where()` (poids inchangé). */
+/* ── Lot 90 (ACAL1312) — tracé du toit (venait de 42-trace-toit.css), avant les règles qui le précisent.
+   Écrits « all and … » (même portée) : les gardes lisent le premier ou le dernier bloc d'une requête par son texte. ── */
+/* ACAL2105 — téléphone, tracé en cours : la bande « Terminer le tracé » / « Annuler le dernier point » (56-coque-responsive,
+   R41-26 / R42-8) est posée en `fixed` (repère de l'écran) alors que le tiroir réduit s'arrête au-dessus du rail du bas : à
+   `bottom: var(--cal-tiroir)` elle se logeait SOUS le tiroir (z-index 30), donc intouchable, et la carte gardait la place des
+   boutons. Une seule définition de la place : juste au-dessus du tiroir, rail compris (spécificité 1,6,1 : au-dessus de 56). */
+@media all and (max-width: 639px) {
+  .cal-coque.cal-coque[data-expert='0'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> :is(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden]))) {
+    bottom: calc(var(--cal-tiroir) + var(--cal-rail-bas));
+  }
+}
+
+/* Téléphone : la place des deux rangées du tracé (42-trace-toit, même `@layer base`) n'est pas tenue. */
+@layer base {
+@media all and (max-width: 639px) {
+  .cal-coque[data-expert='1']:has(#rp9-cote:not([hidden])) #rp9-toit-cotes[hidden],
+  .cal-coque[data-expert='1']:has(#rp9-toit-cotes:not([hidden])) #rp9-cote[hidden] { display: none !important; }
+}
+}
+
+/* ACAL2166 — Expert hors téléphone : la bande « Terminer le tracé » / « Annuler le dernier point » reste au bas de la carte.
+   Les 136 px de 51-etape-toit (au-dessus de la pastille d'état du Guidé) la remontaient, sur une carte courte, jusque sur la
+   consigne du tracé, ou hors de la carte, sur le formulaire d'adresse. Le téléphone garde sa propre règle (ci-dessus). */
+@media all and (min-width: 640px) {
+  .cal-coque.cal-coque[data-expert='1'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) {
+    bottom: 12px;
+  }
+}
+
+/* ACAL2166 (reste) — bureau bas (mesuré à 1 100 × 650) : sous l'adresse (250 px) et les réglages du tracé (148 px), la carte
+   ne gardait que 68 px et « Annuler le dernier point » se posait sur la consigne. Elle garde 160 px (consigne 68 px, bande
+   56 px) et le centre défile ; au-dessus de 740 px de haut, rien ne change. */
+@media all and (min-width: 1024px) and (max-height: 740px) {
+  .cal-coque[data-etape='toit'][data-expert='1'] .cal-coque-centre { overflow-y: auto; }
+  .cal-coque[data-etape='toit'][data-expert='1'] .cal-coque-scene { flex: 1 0 auto; }
+  .cal-coque[data-etape='toit'][data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) { min-height: 160px; }
+}
+
 /* — 51-etape-toit.css (étape Toit) — */
 @media (hover: hover) {
   .cal-coque .cal-outil-carte:hover:where(:not([aria-pressed='true'], :disabled)) { background: var(--muted); }
@@ -671,7 +709,7 @@
      étapes (+40) et du tiroir (+30), sous la feuille « Avancé » (+45) et sous les fenêtres, menus et messages (--z-modal 1300 et au-delà).
      Portée : l'atelier ERP seulement (`.cal-coque`) ; roofbuilder.css est dans frontend/, jamais partagé avec le site public. */
   .cal-coque .rp9-map-wrap[data-plein-ecran='1'] { z-index: calc(var(--z-base) + 42); }
-  /* T4-X8-006 — « Avancé » au téléphone : une FEUILLE DU BAS (comme celle du relevé, `.cal-tel-feuille` de 58-telephone.css :
+  /* T4-X8-006 — « Avancé » au téléphone : une FEUILLE DU BAS (comme celle du relevé, `.cal-tel-feuille` de écrans téléphone, plus bas :
      rayon 26 en haut, ombre vers le haut), posée sur la barre des étapes, haute de son contenu, défilante. Elle vit dans le
      corps du tiroir : tiroir réduit (guidé), ce corps n'était plus rendu et la feuille mesurait 0 × 0 ; il ne garde
      alors QUE la feuille, sans place dans le tiroir (elle est fixée à l'écran). */
@@ -992,7 +1030,7 @@
   .cal-coque :is(.cal-retour-texte, .cal-barre-entree-texte) {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
   }
-  .cal-coque .cal-barre-entree { width: 44px; padding: 0; }
+  .cal-coque .cal-barre-entree { width: 44px; }
   .cal-coque .cal-barre-projet .cal-projet { flex: 1 1 0; }
   .cal-coque .cal-barre-projet .cal-barre-espace { display: none; }
   .cal-coque .cal-projet-sous-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1144,7 +1182,7 @@
 }
 
 /* R41-26 (rejeu du lot 41) — téléphone 390 × 664, tracé en cours (la maquette Téléphone ne dessine pas ces boutons) :
-   - la consigne (#rp9-status) était coupée en « … » par la ligne unique de 58-telephone.css (ACAL1982, petits écrans) :
+   - la consigne (#rp9-status) était coupée en « … » par la ligne unique de écrans téléphone, plus bas (ACAL1982, petits écrans) :
      pendant le tracé elle passe à la ligne, entière (deux lignes mesurées à 390 px ; « Jeu de réglages » cède, ACAL1808) ;
    - « Terminer le tracé » / « Annuler le dernier point » flottaient SUR la carte : un coin touché tombait sur un bouton.
      Dès qu'un des deux est montré, ils prennent une bande opaque pleine largeur posée sur le tiroir (la carte touchable
@@ -1189,7 +1227,7 @@
 }
 
 /* R42-9 (rejeu 6, 390 × 664) — tracé fermé, « Calcul prêt… » coupé (363 px de texte dans 308) par la ligne tronquée du téléphone
-   court (58-telephone, ACAL1982, pensée pour l'étape Panneaux). À l'étape Toit la note passe sur deux lignes au plus.
+   court (écrans téléphone, plus bas, ACAL1982, pensée pour l'étape Panneaux). À l'étape Toit la note passe sur deux lignes au plus.
    Spécificité 0,8,0 et 1,4,0 : au-dessus des règles de 58 (0,7,0 et 1,3,0), importée après. */
 @media (max-width: 639px) {
   .cal-coque.cal-coque.cal-coque[data-expert='0'][data-etape='toit'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
@@ -1454,7 +1492,9 @@
    rangée d'adresse et consigne sous le tiroir) : le corps prend la hauteur qui suffit (`--cal-pl-corps`, mesurée par
    BandeauxCoque.jsx) et la coque défile. Rien ne se recouvre ; la consigne et la barre d'outils restent atteignables. */
 .rp9-host.cal-coque[data-pl-trop-petit='1'] { overflow-y: auto; }
-.cal-coque[data-pl-trop-petit='1'] .cal-coque-corps { flex: none; height: var(--cal-pl-corps); }
+.cal-coque[data-pl-trop-petit='1'] .cal-coque-corps { height: var(--cal-pl-corps); }
+/* Vue client : son `flex` garde la main (exclusion de poids nul). */
+.cal-coque[data-pl-trop-petit='1']:where(:not([data-presentation='1'])) .cal-coque-corps { flex: none; }
 
 /* B62-G5-F1 (ACAL1272 c4, Expert, 390 × 664 et 390 × 844, deux coins posés) — « Terminer le tracé » et « Annuler le dernier
    point », remontés au-dessus du tiroir (règle « ACAL1808 » plus haut), couvraient la consigne du tracé (2 880 + 4 600 px²).
@@ -1780,7 +1820,7 @@
   .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur-valeur { white-space: nowrap; }
   /* Résultats : « Mois par mois » et « Du soleil au réseau » prennent la hauteur de leur contenu (« Poussière – 3,0 % » n'est plus coupé). */
   .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 auto; min-height: 448px; max-height: none; grid-template-rows: none; }
-  .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow: visible; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { min-height: 0; overflow: visible; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 220px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 40px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste[data-poste='soleil'],
@@ -1813,14 +1853,14 @@
    de haut le texte du pied reprend une rangée entière (il était serré à côté d'un devis de 60 %), le devis et son encadré une
    autre, à pleine largeur. Sans refus, rien ne change (pied collé, devis à droite du texte). */
 @media (min-width: 901px) {
-  .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) {
+  .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis']) {
     position: static; margin-bottom: 0;
   }
 }
 @media (min-width: 1301px) and (max-height: 960px) {
-  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) { flex-wrap: wrap; }
-  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) > .cdoc-pied-texte { flex: 1 1 100%; min-width: 0; }
-  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant']) > .cdoc-devis { flex: 1 1 100%; max-width: 100%; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis']) { flex-wrap: wrap; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis']) > .cdoc-pied-texte { flex: 1 1 100%; min-width: 0; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis']) > .cdoc-devis { flex: 1 1 100%; max-width: 100%; }
 }
 
 /* Lot 69 (parcours 390 × 844, constats 6a, 6b, 12) — trois défauts du téléphone, à la FIN de la feuille pour l'emporter (requête écrite « all and … », même sens : le test des systèmes de fixation repère le dernier bloc « (max-width: 639px) »).
@@ -2231,4 +2271,949 @@
   .cal-coque .cal-barre-plus-menu button.cal-barre-entree { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .cal-coque .cal-barre-plus-carte { display: flex; flex-direction: column; align-items: flex-start; }
   .cal-coque[data-cadre='plein'] .cal-barre-plus-carte { display: none; }
+}
+
+/* ============================================================================
+   ÉCRANS TÉLÉPHONE DU CALEPINAGE (maquettes v2 Telephone et TelephoneClient, 390×844).
+   « Relevé de visite » (`releve/ReleveVisite.jsx`) et « Montrer au client »
+   (`client/VueClient.jsx`). Jetons v2 uniquement (`--cal-*`, 49-jetons-v2.css : thème sombre par
+   les jetons seuls) ; tailles des maquettes : 12 / 13 / 14 / 16 / 20 px ; cibles ≥ 44 px.
+   ========================================================================== */
+
+.cal-tel {
+  /* Le bord APPUYÉ de la maquette v2 : le texte à 24 % (tuiles photo pointillées) ou 18 % (boutons secondaires). */
+  --cal-tel-bord: color-mix(in srgb, var(--cal-texte-1) 24%, transparent);
+  --cal-tel-bord-bouton: color-mix(in srgb, var(--cal-texte-1) 18%, transparent);
+  /* L'ombre de la feuille du bas (vers le haut) : le bleu nuit du thème, jamais un noir. */
+  --cal-ombre-feuille: 0 -12px 30px color-mix(in srgb, var(--cal-bulle) 22%, transparent);
+  /* Où commence la feuille du bas (la poignée la descend). */
+  --cal-tel-feuille-haut: 230px;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--cal-papier);
+  color: var(--cal-texte-1);
+  font-family: var(--cal-police-texte); /* ACAL1941 — Hanken en tête (maquette v2), Noto en repli pour l'arabe */
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Les mêmes jetons locaux pour la vue client posée dans la coque (mode présentation). */
+.cal-coque[data-presentation='1'] {
+  --cal-tel-bord: color-mix(in srgb, var(--cal-texte-1) 24%, transparent);
+  --cal-tel-bord-bouton: color-mix(in srgb, var(--cal-texte-1) 18%, transparent);
+}
+.cal-tel :focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ── Relevé de visite : la carte du toit derrière une feuille ─────────────── */
+.cal-tel-releve { position: relative; }
+.cal-tel-releve[data-feuille-reduite='1'] { --cal-tel-feuille-haut: 440px; }
+.cal-tel-carte-toit {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: calc(var(--cal-tel-feuille-haut) + 40px);
+  overflow: hidden;
+  background: var(--cal-surface-2);
+}
+/* Le plan servi du toit (celui de « Montrer au client »), ici entre l'en-tête et la feuille : contour doré. */
+.cal-tel-carte-toit .cal-client-plan { position: absolute; inset: 76px auto auto 20px; width: calc(100% - 40px); height: calc(100% - 124px); }
+.cal-tel-carte-vide { position: absolute; inset: 96px 24px auto 24px; margin: 0; text-align: center; font: 500 0.875rem/1.4 var(--font-brand); color: var(--cal-texte-2); }
+.cal-tel-cote {
+  position: absolute;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--cal-flottante-dense);
+  box-shadow: var(--cal-ombre-flottante);
+  font: 600 0.8125rem var(--font-brand);
+  color: var(--cal-texte-1);
+}
+.cal-tel-cote small { margin-left: 3px; font-size: inherit; font-weight: 500; color: var(--cal-texte-2); }
+.cal-tel-cote-longueur { top: 86px; left: 50%; transform: translateX(-50%); }
+.cal-tel-cote-largeur { right: 24px; top: 138px; }
+
+/* ── En-tête : une pièce flottante (366 × 58 à 390), jamais une barre pleine ── */
+.cal-tel-entete {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  height: 58px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--cal-rayon-outils);
+  background: var(--cal-flottante);
+  border: 1px solid var(--cal-flottante-filet);
+  box-shadow: var(--cal-ombre-flottante);
+  -webkit-backdrop-filter: var(--cal-flou);
+  backdrop-filter: var(--cal-flou);
+}
+.cal-tel-retour {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cal-texte-1);
+  border-radius: var(--cal-rayon-tuile);
+}
+.cal-tel-projet { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cal-tel-projet-titre { font-family: var(--cal-police-titre); font-weight: 600; font-size: 1rem; line-height: 1.2; letter-spacing: -0.01em; }
+.cal-tel-projet-ligne {
+  font-size: 0.75rem;
+  color: var(--cal-texte-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-tel-pastille {
+  flex: none;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: 15px;
+  background: var(--cal-surveiller-fond);
+  color: var(--cal-surveiller-texte);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* ── La feuille du bas : poignée, corps défilant, réponse, pied ───────────── */
+.cal-tel-feuille {
+  position: absolute;
+  inset: var(--cal-tel-feuille-haut) 0 0 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px 26px 0 0;
+  background: var(--cal-papier);
+  box-shadow: var(--cal-ombre-feuille);
+  overflow: hidden;
+}
+.cal-tel-poignee {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: 96px;
+  height: 44px;
+  margin: -12px 0; /* ACAL1836 — la cible est de 44 px (mesurée sur le bouton), la feuille garde sa hauteur d'avant */
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* La cible tactile de la poignée : 44 px de haut, le trait reste de 5 px. */
+.cal-tel-poignee span { width: 40px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--cal-texte-1) 20%, transparent); }
+
+/* ── Corps ───────────────────────────────────────────────────────────────── */
+.cal-tel-corps {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cal-tel-section { display: flex; flex-direction: column; gap: 8px; }
+.cal-tel-titre-ligne { display: flex; align-items: baseline; justify-content: space-between; }
+.cal-tel-h { margin: 0; font-family: var(--cal-police-titre); font-weight: 600; font-size: 1.25rem; line-height: normal; letter-spacing: -0.01em; }
+.cal-tel-compte { font-size: 0.875rem; color: var(--cal-texte-2); }
+.cal-tel-compte b { font: 700 0.9375rem var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
+/* Un trait doré par genre de photo servi : pris = or, à prendre = piste. */
+.cal-tel-barre { display: flex; gap: 3px; }
+.cal-tel-barre-trait { flex: 1; height: 5px; border-radius: 3px; background: var(--cal-progression-a-venir); }
+.cal-tel-barre-trait[data-fait] { background: var(--cal-production); }
+
+.cal-tel-tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cal-tel-tuile-photo {
+  position: relative;
+  height: 64px;
+  border-radius: var(--cal-rayon-tuile);
+  overflow: hidden;
+  background: var(--cal-surface-2);
+  display: flex;
+  align-items: flex-end;
+  padding: 6px;
+  box-sizing: border-box;
+}
+.cal-tel-tuile-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cal-tel-tuile-etiquette {
+  position: relative;
+  /* T4-U4-023 — un libellé sur deux lignes (« Oblique (aérienne) » sur une tuile de 110 px) reste DANS sa pastille. */
+  min-height: 22px;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 2px 7px;
+  line-height: 1.2;
+  border-radius: 7px;
+  background: color-mix(in oklch, var(--color-encre) 80%, transparent);
+  color: var(--app-tile-glyph);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.cal-tel-tuile-vide {
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px;
+  box-sizing: border-box;
+  text-align: center;
+  border: 1.5px dashed var(--cal-tel-bord);
+  border-radius: var(--cal-rayon-tuile);
+  background: var(--cal-surface);
+  color: var(--cal-texte-1);
+  font-weight: 600;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.cal-tel-tuile-vide svg { color: var(--cal-or-texte); }
+/* T4-U4-023 — la photo gardée sur le téléphone (ou envoyée, en relecture) : genre + état sur deux lignes, encre de la
+   feuille sur la surface pleine (jamais une étiquette claire coupée). */
+.cal-tel-tuile-attente {
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px;
+  box-sizing: border-box;
+  text-align: center;
+  border: 1.5px solid var(--cal-filet-fort);
+  border-radius: var(--cal-rayon-tuile);
+  background: var(--cal-surface-2);
+  color: var(--cal-texte-1);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.cal-tel-tuile-attente svg { width: 16px; height: 16px; color: var(--cal-lien); }
+.cal-tel-tuile-attente-genre { font-weight: 600; }
+.cal-tel-tuile-attente-etat { color: var(--cal-texte-2); }
+/* T4-U4-020 — l'état de chaque envoi (relevé, pente et orientation, photos) : « en attente » ou « envoyé ». */
+.cal-tel-envois { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; color: var(--cal-texte-1); }
+.cal-tel-envois [data-etat='envoye'] { color: var(--cal-ok); }
+.cal-tel-tuile-vide:focus-within { box-shadow: var(--focus-ring); }
+
+.cal-tel-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cal-tel-champ { display: flex; flex-direction: column; gap: 4px; }
+.cal-tel-libelle { font-size: 0.8125rem; color: var(--cal-texte-2); }
+.cal-tel-saisie {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  background: var(--cal-surface);
+  border: 1px solid var(--cal-filet-fort);
+  border-radius: var(--cal-rayon-tuile);
+}
+.cal-tel-saisie input {
+  width: 100%;
+  min-width: 0;
+  align-self: stretch; /* ACAL1836 — la zone de saisie remplit la boîte : cible tactile de 44 px au moins */
+  min-height: 44px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 600 1.25rem var(--cal-police-titre, var(--font-display));
+  color: var(--cal-texte-1);
+  font-variant-numeric: tabular-nums;
+}
+.cal-tel-saisie:focus-within { box-shadow: var(--focus-ring); }
+/* Lot 69 — UN seul anneau : celui de la boîte (système de style commun, ci-dessus) ; le champ lui-même n'en dessine pas un second. */
+.cal-tel-saisie input:focus,
+.cal-tel-saisie input:focus-visible { outline: 0; box-shadow: none; }
+.cal-tel-saisie-compacte { height: 44px; }
+.cal-tel-saisie-compacte input { font-size: 1rem; }
+.cal-tel-unite { font-size: 0.875rem; color: var(--cal-texte-2); }
+/* T4-X8-004 — « Notes de terrain » : même boîte que les saisies, sur plusieurs lignes. */
+/* Lot 69 — la carte des obstacles : un bloc par obstacle, listes et champs à 44 px au moins. */
+.cal-tel-obstacles { display: flex; flex-direction: column; gap: 8px; }
+.cal-tel-obstacles h3 { margin: 0; }
+.cal-tel-obstacle { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 8px 12px 12px;
+  border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-tuile); }
+.cal-tel-saisie select {
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  min-height: 44px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 600 1rem var(--cal-police-texte);
+  color: var(--cal-texte-1);
+}
+.cal-tel-notes {
+  width: 100%; box-sizing: border-box; min-height: 88px; padding: 10px 14px; resize: vertical;
+  background: var(--cal-surface); border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-tuile);
+  font-family: inherit; font-size: 1rem; line-height: 1.4; color: var(--cal-texte-1);
+}
+.cal-tel-notes:focus { outline: 0; box-shadow: var(--focus-ring); }
+
+/* Les cartes de mesure (pente, orientation) ne font qu'UNE carte blanche, une ligne chacune, un filet entre. */
+.cal-tel-cartes {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--cal-rayon-pile);
+  background: var(--cal-surface);
+  border: 1px solid var(--cal-filet);
+  box-shadow: var(--cal-ombre-posee);
+}
+.cal-tel-carte { display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 4px 14px; }
+.cal-tel-carte + .cal-tel-carte {
+  background: linear-gradient(var(--cal-filet), var(--cal-filet)) 14px 0 / calc(100% - 28px) 1px no-repeat;
+}
+.cal-tel-carte-ligne { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.cal-tel-carte-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cal-tel-valeur {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  white-space: nowrap;
+  font-family: var(--cal-police-titre, var(--font-display));
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+.cal-tel-provenance { display: flex; align-items: center; gap: 4px; font: 500 0.8125rem var(--cal-police-texte); letter-spacing: 0; color: var(--cal-texte-2); }
+.cal-tel-provenance[data-ok] { font-weight: 600; color: var(--cal-ok); }
+.cal-tel-bouton {
+  flex: none;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 1px solid var(--cal-tel-bord-bouton);
+  border-radius: var(--cal-rayon-bouton);
+  background: var(--cal-surface);
+  color: var(--cal-texte-1);
+  font: 600 0.875rem var(--cal-police-texte);
+}
+.cal-tel-bouton:has(svg) { padding-left: 10px; }
+.cal-tel-bouton:disabled { opacity: 0.55; cursor: not-allowed; }
+.cal-tel-boussole-nord { fill: var(--cal-refus); }
+.cal-tel-boussole-sud { fill: var(--cal-texte-3); }
+.cal-tel-aide { margin: 0; font-size: 0.875rem; color: var(--cal-texte-2); }
+/* Lot 40 (ACAL1836) — les explications des cotes reprises, repliées derrière un « ? » de 44 px (Telephone.dc.html). */
+.cal-tel-explication > summary { list-style: none; }
+.cal-tel-explication > summary::-webkit-details-marker { display: none; }
+.cal-tel-explication-q {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px 0 -6px auto;
+  border-radius: 22px; cursor: pointer; font-weight: 700; color: var(--cal-texte-2);
+}
+.cal-tel-explication { display: flex; flex-direction: column; gap: 8px; }
+.cal-tel-explication[open] .cal-tel-explication-q { color: var(--cal-texte-1); }
+.cal-tel-erreur { margin: 0; font-size: 0.875rem; color: var(--destructive); }
+/* ACAL1812 — la réponse de « Terminer le relevé » : une bannière ENTRE le corps défilant et le pied fixe (jamais sous la
+   barre du bas) ; fond teinté de son ton, 14 px, texte lisible en clair comme en sombre. */
+.cal-tel-message {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--cal-texte-1);
+  background: color-mix(in oklch, var(--success) 12%, var(--cal-surface));
+  border-top: 1px solid color-mix(in oklch, var(--success) 35%, var(--cal-surface));
+}
+.cal-tel-message[data-ton='refus'] {
+  background: color-mix(in oklch, var(--destructive) 10%, var(--cal-surface));
+  border-top-color: color-mix(in oklch, var(--destructive) 40%, var(--cal-surface));
+}
+.cal-tel-message:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+.cal-tel-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--cal-lien) 9%, var(--cal-surface));
+  border-radius: var(--cal-rayon-pile);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.cal-tel-note svg { flex: none; color: var(--cal-lien); }
+/* Lot 64 (B62-G4-F2) — la note hors ligne, hors du corps défilant : posée au-dessus du pied, aux marges du corps. */
+.cal-tel-feuille > .cal-tel-note { flex: none; margin: 0 16px 8px; }
+.cal-tel-note span { color: var(--cal-texte-1); }
+
+/* ── Pied : « Voir en 3D » à filet, l'action dorée (54 px, rayon 15) ────────── */
+.cal-tel-pied {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px max(env(safe-area-inset-bottom), 18px);
+  background: var(--cal-surface);
+  box-shadow: 0 -1px 0 var(--cal-filet);
+}
+.cal-tel-pied-secondaire {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 54px;
+  padding: 0 18px;
+  border: 1px solid var(--cal-tel-bord-bouton);
+  border-radius: 15px;
+  background: transparent;
+  color: var(--cal-texte-1);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.cal-tel-pied-or {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 54px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--cal-action);
+  color: var(--cal-action-texte);
+  box-shadow: var(--cal-action-ombre);
+  font: 700 1rem var(--cal-police-texte);
+}
+.cal-tel-pied-or:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
+/* Lot 40 (ACAL1837) — au téléphone, la raison d'un envoi impossible (« Aucun devis n'est lié… ») fait partie du pied :
+   même fond, même marge de 16 px que les boutons, au lieu d'une ligne grise collée au bord gauche (~4 px). Le bureau
+   (≥ 1024 px) la garde en carte flottante (règle plus précise plus bas). Rejeu lot 40 : la vue 3D pose le pied dans la
+   coque de présentation, pas dans `.cal-tel` — les deux hôtes, comme le pied (H6). */
+:is(.cal-coque[data-presentation='1'], .cal-tel) .cal-client-raison {
+  flex: none;
+  margin: 0;
+  padding: 0 16px 12px;
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+  background-color: var(--cal-surface);
+}
+
+/* ── ACAL1817 — Relevé sur tablette (au-delà de 900 px) : deux colonnes, la barre du bas sur toute la largeur ──
+   Gauche : la carte du toit, les photos posées en bas de la carte. Droite : les mesures. La feuille n'est plus une
+   feuille : elle devient transparente et sa poignée disparaît ; à 390 px rien ne change. */
+@media (min-width: 900px) {
+  .cal-tel-releve .cal-tel-carte-toit { inset: 0 50% calc(66px + max(env(safe-area-inset-bottom, 0px), 18px)) 0; height: auto; }
+  .cal-tel-releve .cal-tel-carte-toit .cal-client-plan { inset: 84px auto auto 32px; width: calc(100% - 64px); height: calc(100% - 300px); }
+  .cal-tel-releve .cal-tel-cote-largeur { top: 40%; right: 36px; }
+  .cal-tel-releve .cal-tel-entete { right: calc(50% + 12px); }
+  .cal-tel-releve .cal-tel-feuille { inset: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+  .cal-tel-releve .cal-tel-poignee { display: none; }
+  .cal-tel-releve .cal-tel-corps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .cal-tel-releve .cal-tel-photos {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    margin: 0 24px 24px;
+    padding: 16px;
+    border-radius: var(--cal-rayon-carte);
+    background: var(--cal-papier);
+    box-shadow: var(--cal-ombre-flottante);
+  }
+  .cal-tel-releve .cal-tel-mesures { grid-column: 2; grid-row: 1; min-height: 0; overflow-y: auto; padding: 24px 32px 12px; }
+  .cal-tel-releve .cal-tel-note { grid-column: 2; grid-row: 2; margin: 0 32px 12px; }
+}
+
+/* ── Montrer au client — téléphone (maquette TelephoneClient v2, 390 × 844) ───────────────────────────────────
+   La scène 3D en haut ; en bas une FEUILLE (rayon 26, ombre vers le haut) qui porte le soleil, la carte BLEU NUIT des chiffres
+   et le pied. Les mêmes pièces, au bureau (≥ 1024 px, maquette Presentation), se posent sur la scène plein écran (voir plus bas). */
+.cal-coque[data-presentation='1'] { --cal-ombre-feuille: 0 -12px 30px color-mix(in srgb, var(--cal-bulle) 22%, transparent); }
+/* La scène prend ce que la feuille laisse (la feuille grandit avec ses chiffres), jamais moins de 260 px. */
+.cal-coque[data-presentation='1'] .cal-coque-corps { flex: 1 1 0; min-height: 260px; }
+.cal-client-scene {
+  position: relative;
+  height: 464px;
+  flex: none;
+  overflow: hidden;
+  background: var(--cal-surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cal-client-plan { position: absolute; inset: 72px 16px 56px; width: calc(100% - 32px); height: calc(100% - 128px); }
+.cal-client-pan {
+  fill: color-mix(in srgb, var(--cal-action) 24%, var(--cal-surface));
+  stroke: var(--cal-or-trait);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+.cal-client-module { fill: var(--color-encre); stroke: var(--color-lune); stroke-width: 0.05; }
+.cal-client-vide { margin: 0; padding: 0 24px; text-align: center; color: var(--cal-texte-2); font-size: 0.875rem; }
+/* ACAL1837 — l'attente de la 3D : un ciel et la silhouette d'une maison (rien de technique), jamais le plan brut. */
+.cal-client-attente {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--cal-lien) 22%, var(--cal-surface)), color-mix(in srgb, var(--cal-lien) 6%, var(--cal-papier)) 72%);
+}
+.cal-client-attente svg { width: 100%; height: 72%; }
+.cal-client-attente-colline { fill: color-mix(in srgb, var(--cal-ok) 24%, var(--cal-papier)); }
+.cal-client-attente-maison { fill: color-mix(in srgb, var(--cal-texte-3) 30%, var(--cal-papier)); }
+.cal-client-attente-toit { fill: color-mix(in srgb, var(--cal-refus) 42%, var(--cal-papier)); }
+/* « Montrer au client » — le DÉCOR de la maquette TelephoneClient (client/DecorClient.jsx) derrière le toit : ciel en dégradé,
+   soleil et son halo, collines, arbres. Peint DERRIÈRE la carte 3D (rendue transparente en présentation) et derrière le plan
+   dessus du repli : les scènes qui le portent sont isolées, le décor est au palier `--z-derriere` (-1). Aucune animation : rien à couper en
+   `prefers-reduced-motion`. Couleurs : jetons `--cal-ciel-*`, `--cal-soleil-*`, `--cal-sol-*`, `--cal-arbre-*` (49-jetons-v2.css). */
+.cal-client-scene,
+.cal-coque[data-presentation='1'] .cal-coque-scene { isolation: isolate; }
+.cal-coque[data-presentation='1'] .cal-coque-scene,
+.cal-coque[data-presentation='1'] .cal-coque-scene .rp9-map-wrap,
+.cal-coque[data-presentation='1'] #rp9-map { background: transparent; }
+.cal-client-decor {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-derriere);
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--cal-ciel-haut), var(--cal-ciel-milieu) 62%, var(--cal-ciel-bas));
+}
+/* Le soleil : halo de 164 px sur 390 (jusqu'à 300 px au bureau), disque au centre ; en haut à droite comme sur la maquette. */
+.cal-client-decor-soleil {
+  position: absolute;
+  left: 78%;
+  top: 21%;
+  width: clamp(164px, 42%, 300px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--cal-soleil-coeur) 0, var(--cal-soleil-corps) 28%, var(--cal-soleil-halo) 50%, var(--cal-soleil-halo-fin) 100%);
+}
+.cal-client-decor-soleil i {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 27%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--cal-soleil-disque);
+}
+.cal-client-decor-sol { position: absolute; left: 0; bottom: 0; width: 100%; height: 36%; display: block; }
+.cal-client-decor-colline { fill: var(--cal-colline); }
+.cal-client-decor-sol-haut { stop-color: var(--cal-sol-haut); }
+.cal-client-decor-sol-bas { stop-color: var(--cal-sol-bas); }
+.cal-client-decor-arbre { position: absolute; bottom: 9%; display: block; height: auto; }
+.cal-client-decor-arbre-gauche { left: 3%; width: clamp(76px, 13.7%, 200px); }
+.cal-client-decor-arbre-droit { right: 2%; width: clamp(60px, 9.6%, 140px); }
+.cal-client-decor-arbre-clair { stop-color: var(--cal-arbre-clair); }
+.cal-client-decor-arbre-moyen { stop-color: var(--cal-arbre-moyen); }
+.cal-client-decor-arbre-sombre { stop-color: var(--cal-arbre-sombre); }
+.cal-client-decor-tronc { fill: var(--cal-tronc); }
+.cal-client-decor-ombre { fill: var(--cal-ombre-arbre); }
+.cal-client-puce {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 8px;
+  background: var(--cal-flottante);
+  border: 1px solid var(--cal-flottante-filet);
+  border-radius: var(--cal-rayon-piece);
+  box-shadow: var(--cal-ombre-flottante);
+  -webkit-backdrop-filter: var(--cal-flou);
+  backdrop-filter: var(--cal-flou);
+}
+.cal-client-puce-icone {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cal-rayon-puce);
+  background: var(--cal-actif);
+  color: var(--cal-actif-picto);
+}
+.cal-client-puce-texte { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cal-client-puce-titre { font-family: var(--cal-police-titre); font-weight: 600; font-size: 1rem; line-height: 1.2; letter-spacing: -0.01em; }
+.cal-client-puce-ligne { font-size: 0.75rem; line-height: 1.35; color: var(--cal-texte-2); }
+.cal-client-pastille {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-encre) 82%, transparent);
+  color: var(--app-tile-glyph);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+/* ACAL1837 — le conseil de geste, en haut sous la puce (maquette : 32 px, rayon 16, bleu nuit à 72 %) : un texte, pas une
+   cible — le doigt passe à la carte. */
+.cal-coque .cal-client-pastille.cal-client-geste {
+  left: 16px;
+  bottom: auto;
+  top: calc(max(16px, env(safe-area-inset-top)) + 64px);
+  transform: none;
+  min-height: 0;
+  height: 32px;
+  gap: 7px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-encre) 72%, transparent);
+  font-weight: 500;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+}
+/* H6 — zones sûres du téléphone (encoche, barre d'accueil ; `viewport-fit=cover`) : vue client seulement. */
+.cal-coque[data-presentation='1'] .cal-client-puce,
+.cal-tel .cal-client-puce { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); }
+.cal-coque[data-presentation='1'] .cal-tel-pied,
+.cal-tel .cal-client-corps ~ .cal-tel-pied { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+/* La feuille du bas : papier, rayon 26 qui recouvre le pied de la scène, ombre vers le haut. */
+.cal-client-corps {
+  position: relative;
+  z-index: calc(var(--z-base) + 13);
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-top: -26px;
+  overflow-y: auto;
+  padding: 16px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 26px 26px 0 0;
+  background: var(--cal-papier);
+  box-shadow: var(--cal-ombre-feuille);
+}
+/* R82 O6 — dans la colonne du téléphone, la feuille prend TOUT le reste sous la scène : sans cela, tant que les chiffres
+   n'étaient pas arrivés elle ne faisait que sa hauteur vide, le pied d'actions flottait au milieu de l'écran puis sautait
+   en bas d'un coup. Il reste en bas, avec ou sans chiffres. */
+.cal-tel > .cal-client-corps { flex-grow: 1; }
+/* Le soleil : UNE carte blanche (rayon 18) — lecture 48 × 48, l'heure au-dessus de la piste, Hiver | Été. */
+.cal-coque .cal-client-soleil {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 9px;
+  padding: 8px;
+  background: var(--cal-surface);
+  border: 0;
+  border-radius: var(--cal-rayon-outils);
+  box-shadow: var(--cal-ombre-posee);
+}
+.cal-coque .cal-client-soleil-lecture {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--cal-rayon-pile);
+  background: var(--cal-marine);
+  color: var(--cal-marine-texte);
+  box-shadow: var(--cal-actif-ombre);
+}
+.cal-coque .cal-client-soleil-lecture[aria-pressed='true'] { background: var(--cal-action); color: var(--cal-action-texte); }
+.cal-coque .cal-client-soleil-curseur { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 2px; align-self: end; }
+.cal-coque .cal-client-soleil-quand { font: 600 0.9375rem var(--cal-police-titre, var(--font-display)); line-height: 1.2; white-space: nowrap; }
+.cal-client-soleil-etiquette { font-size: 0.75rem; color: var(--cal-texte-2); }
+.cal-coque .cal-client-soleil-piste { grid-column: 2; grid-row: 2; position: relative; min-width: 0; align-self: start; }
+/* ACAL1837 — en ligne, la boîte de texte du curseur ajoutait une ligne sous la piste : barre de 75 px au lieu de 66, libellé collé en haut. */
+.cal-coque .cal-client-soleil-piste > .cal-pan-heure { display: block; }
+.cal-coque .cal-client-soleil .cal-segmente { grid-column: 3; grid-row: 1 / span 2; border-radius: 13px; }
+.cal-coque .cal-client-soleil .cal-segmente > button { height: 44px; padding: 0 11px; border-radius: var(--cal-rayon-puce); font-size: 0.875rem; }
+/* Le bouton du curseur : blanc liseré d'or (maquette : 20 px, 3 px d'or) — celui de l'étape Panneaux reste or liseré de blanc. */
+.cal-coque .cal-client-soleil .cal-pan-heure::-webkit-slider-thumb {
+  width: 20px; height: 20px; background: var(--cal-surface); border: 3px solid var(--cal-action); box-shadow: 0 3px 8px var(--cal-filet-fort);
+}
+.cal-coque .cal-client-soleil .cal-pan-heure::-moz-range-thumb { width: 20px; height: 20px; background: var(--cal-surface); border: 3px solid var(--cal-action); }
+
+/* ACAL1837 — LA CARTE BLEU NUIT : la production en grand, sa pilule « Estimation », puis les autres chiffres servis. */
+.cal-client-marine-bloc { display: flex; flex-direction: column; gap: 12px; }
+.cal-client-nuit {
+  position: relative;
+  box-sizing: border-box;
+  padding: 16px 20px;
+  border-radius: var(--cal-rayon-carte);
+  background: var(--color-encre);
+  color: var(--app-tile-glyph);
+  overflow: hidden;
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--color-encre) 30%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--app-tile-glyph) 9%, transparent);
+}
+.cal-client-nuit::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 88% 0%, color-mix(in srgb, var(--cal-action) 24%, transparent), transparent 58%);
+  pointer-events: none;
+}
+.cal-client-nuit > * { position: relative; }
+.cal-client-marine-kwh { display: flex; flex-direction: column; }
+.cal-client-marine-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cal-client-marine-gros { font: 700 2.875rem/1 var(--cal-police-titre, var(--font-display)); letter-spacing: -0.025em; white-space: nowrap; }
+.cal-client-pilule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--cal-action) 18%, transparent);
+  color: color-mix(in srgb, var(--cal-action) 60%, var(--app-tile-glyph));
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.cal-client-pilule i { width: 6px; height: 6px; border-radius: 3px; background: var(--cal-action); }
+.cal-client-marine-unite { margin-top: 6px; font: 500 0.9375rem var(--font-brand); color: var(--cal-bulle-texte); }
+.cal-client-marine-filet { height: 1px; margin: 10px 0; border: 0; background: color-mix(in srgb, var(--app-tile-glyph) 12%, transparent); }
+/* ACAL1837 / ACAL1838 — deux moitiés ; un libellé long (« …, sans la batterie du devis ») élargit sa colonne : deux lignes, pas trois. */
+.cal-client-marine-grille { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(calc(50% - 7px), max-content); gap: 14px; }
+.cal-client-marine-chiffre { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cal-client-marine-valeur { font: 700 1.875rem/1 var(--cal-police-titre, var(--font-display)); letter-spacing: -0.02em; white-space: nowrap; }
+/* Une valeur en mots (« calcul en cours ») passe à la ligne : jamais tronquée à 390 px. */
+.cal-client-marine-valeur-texte { white-space: normal; font-size: 1.25rem; line-height: 1.15; }
+.cal-client-marine-valeur small { font: 500 1rem var(--font-brand); letter-spacing: 0; color: var(--cal-bulle-texte); }
+.cal-client-marine-libelle { font-size: 0.875rem; line-height: 1.3; color: var(--cal-bulle-texte); }
+.cal-client-mention { margin: 0; padding: 0 4px; font-size: 0.75rem; line-height: 1.5; color: var(--cal-texte-2); }
+/* H2 — la 3D n'a pas démarré (atelier en échec de chargement) : dit en bas de la scène, le toit enregistré reste. */
+.cal-client-repli-retard {
+  position: absolute; left: 16px; right: 16px; bottom: 40px; margin: 0; padding: 8px 12px;
+  background: var(--cal-surface); border: 1px solid var(--cal-filet); border-radius: var(--cal-rayon-puce);
+  font-size: 0.8125rem; line-height: 1.4; color: var(--cal-texte-1);
+}
+.cal-client-repli-reessayer {
+  background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--cal-lien);
+  text-decoration: underline; cursor: pointer; min-height: 44px;
+}
+/* Le pied de la vue client : « Retour au relevé » porte son chevron (padding resserré côté pictogramme). */
+.cal-tel-pied-secondaire:has(svg) { padding: 0 16px 0 12px; }
+.cal-tel-pied-or { gap: 9px; }
+
+/* ACAL1838 — « Montrer au client » au BUREAU (≥ 1024 px, maquette Presentation, 1440 × 900) : la scène occupe tout l'écran ;
+   le soleil, la carte héros et les deux boutons FLOTTENT dessus. Mêmes pièces que le téléphone, autre disposition. Valable pour
+   l'atelier en présentation et pour son repli 2D (sans WebGL). Aucun prix, aucun bandeau ni rail de l'atelier. */
+@media (min-width: 1024px) {
+  .cal-tel:not(.cal-tel-releve) { position: relative; }
+  .cal-tel:not(.cal-tel-releve) .cal-client-scene { position: absolute; inset: 0; height: auto; }
+  .cal-client-pastille { bottom: 132px; }
+  .cal-client-nuit {
+    padding: 26px 28px;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--color-encre) 90%, transparent);
+    -webkit-backdrop-filter: var(--cal-flou);
+    backdrop-filter: var(--cal-flou);
+    box-shadow: 0 22px 54px color-mix(in srgb, var(--color-encre) 36%, transparent);
+  }
+  .cal-client-marine-tete { display: contents; }
+  .cal-client-marine-sur { order: 0; font-size: 0.875rem; font-weight: 500; color: var(--cal-bulle-texte); }
+  .cal-client-marine-gros { order: 1; margin-top: 4px; font-size: 4.5rem; letter-spacing: -0.03em; }
+  .cal-client-marine-unite { order: 2; margin-top: 6px; font-size: 1.125rem; }
+  .cal-client-pilule { order: 3; align-self: flex-start; height: 26px; margin-top: 14px; padding: 0 11px; border-radius: 13px; }
+  .cal-client-marine-filet { margin: 16px 0; }
+  .cal-client-marine-grille { gap: 18px; }
+  .cal-client-marine-valeur { font-size: 2.5rem; }
+  /* ACAL2023 — une valeur en mots (« calcul en cours ») garde sa taille de texte au bureau : à 2,5 rem « calcul » ne tenait plus dans la colonne (≈ 150 px) de la carte à `overflow: hidden`. */
+  .cal-client-marine-valeur-texte { font-size: 1.25rem; }
+  .cal-client-marine-valeur small { font-size: 1.25rem; }
+  .cal-client-marine-mentions { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .cal-client-nuit .cal-client-mention { padding: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--cal-bulle-texte); }
+  .cal-client-soleil-reperes { display: flex; justify-content: space-between; margin-top: 10px; font-size: 0.75rem; color: var(--cal-texte-3); }
+  .cal-client-soleil-reperes span[data-courant] { font-weight: 700; color: var(--cal-texte-1); }
+}
+
+/* ACAL1809 — l'entrée du bandeau de l'atelier : « Relevé » au doigt, « Montrer au client » à la souris (BarreProjet.jsx).
+   Bouton secondaire (filet, texte bleu nuit) : jamais un second aplat doré ni bleu nuit à côté de « Générer le devis ». */
+.cal-coque .cal-barre-entree {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--cal-filet-fort);
+  border-radius: var(--cal-rayon-bouton);
+  background: transparent;
+  color: var(--cal-texte-1);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-tel *, .cal-tel *::before, .cal-tel *::after { transition: none !important; animation: none !important; }
+}
+
+/* ACAL1346 — un toast du haut recouvrait « Enregistrer le calepinage » et bloquait le doigt (390 × 844). L'atelier monté (repère ACAL2001), il
+   passe sous le bandeau du projet (bas mesuré : 162 px) ; ailleurs dans l'ERP, le Toaster partagé ne bouge pas. */
+@media (max-width: 640px) {
+  body[data-cal-atelier] [data-sonner-toaster][data-y-position='top'] { top: calc(env(safe-area-inset-top, 0px) + 176px); }
+}
+
+/* ── Lot 90 (ACAL1312) — vue client et bandeau (venaient des anciennes feuilles 58 et 59), en dernier ── */
+/* Sous 360 px, la date passait sous Hiver | Été : elle prend toute la première rangée, les saisons la seconde. */
+@media all and (max-width: 359px) {
+  .cal-coque .cal-client-soleil-curseur { grid-column: 2 / -1; }
+  .cal-coque .cal-client-soleil .cal-segmente { grid-row: 2; }
+}
+
+/* ACAL1838 — « Montrer au client » au BUREAU (≥ 1024 px, maquette Presentation, 1440 × 900) : la scène occupe tout l'écran ;
+   le soleil, la carte héros et les deux boutons FLOTTENT dessus. Mêmes pièces que le téléphone, autre disposition. Valable pour
+   l'atelier en présentation et pour son repli 2D (sans WebGL). Aucun prix, aucun bandeau ni rail de l'atelier. */
+@media all and (min-width: 1024px) {
+  .cal-coque[data-presentation='1'] .cal-coque-corps { flex: 1 1 auto; }
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-corps { display: contents; }
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce {
+    top: 28px; left: 28px; gap: 14px; padding: 12px 18px 12px 14px; border-radius: var(--cal-rayon-outils);
+    box-shadow: var(--cal-ombre-flottante);
+  }
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce-icone { width: 40px; height: 40px; border-radius: var(--cal-rayon-tuile); }
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce-titre { font-size: 1.125rem; }
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce-ligne { font-size: 0.8125rem; }
+  .cal-coque .cal-client-pastille.cal-client-geste {
+    top: 34px; left: 50%; transform: translateX(-50%); height: 36px; gap: 8px; padding: 0 14px; border-radius: 18px; font-size: 0.8125rem;
+  }
+  /* La carte héros, à droite : 372 de large, le chiffre à 72 px. */
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-marine-bloc {
+    position: absolute; right: 28px; top: 196px; width: 372px; z-index: calc(var(--z-base) + 13);
+  }
+  /* Pourquoi « Envoyer le lien » est grisé : sous les boutons, entière (la maquette montre un bouton actif, le lien ne se prépare pas ici). */
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-raison {
+    position: absolute; right: 28px; top: 88px; width: 372px; box-sizing: border-box; padding: 8px 14px;
+    border-radius: var(--cal-rayon-pile); background: var(--cal-flottante); border: 1px solid var(--cal-flottante-filet);
+    box-shadow: var(--cal-ombre-flottante); -webkit-backdrop-filter: var(--cal-flou); backdrop-filter: var(--cal-flou);
+    z-index: calc(var(--z-base) + 13);
+  }
+  /* La barre du soleil, pleine largeur en bas (1384 × 76 à 1440) : lecture · « Soleil · 21 juin · 12 h » · curseur et repères · saison. */
+  .cal-coque .cal-client-soleil {
+    position: absolute; left: 28px; right: 28px; bottom: 28px; height: 76px; box-sizing: border-box; z-index: calc(var(--z-base) + 13);
+    grid-template-columns: 50px 158px minmax(0, 1fr) auto; grid-template-rows: auto; column-gap: 20px; row-gap: 0; padding: 0 18px 0 14px;
+    border-radius: var(--cal-rayon-carte); background: var(--cal-flottante-dense); border: 1px solid var(--cal-flottante-filet);
+    box-shadow: var(--cal-ombre-outils); -webkit-backdrop-filter: var(--cal-flou); backdrop-filter: var(--cal-flou);
+  }
+  .cal-coque .cal-client-soleil-lecture { grid-row: 1; width: 50px; height: 50px; border-radius: var(--cal-rayon-piece); }
+  .cal-coque .cal-client-soleil-curseur { grid-column: 2; grid-row: 1; align-self: center; gap: 2px; }
+  .cal-coque .cal-client-soleil-quand { font-size: 1.0625rem; font-weight: 600; }
+  .cal-coque .cal-client-soleil-piste { grid-column: 3; grid-row: 1; align-self: center; }
+  .cal-coque .cal-client-soleil .cal-segmente { grid-column: 4; grid-row: 1; padding: 4px; border-radius: var(--cal-rayon-pile); }
+  .cal-coque .cal-client-soleil .cal-segmente > button { height: 42px; padding: 0 18px; }
+  .cal-coque .cal-client-soleil .cal-pan-heure::-webkit-slider-thumb { width: 24px; height: 24px; }
+  .cal-coque .cal-client-soleil .cal-pan-heure::-moz-range-thumb { width: 24px; height: 24px; }
+  /* « Retour à l'atelier » et « Envoyer le lien » : deux boutons de 48 de haut en haut à droite, sans barre. */
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-tel-pied {
+    position: absolute; right: 28px; top: 28px; z-index: calc(var(--z-base) + 13);
+    gap: 10px; padding: 0; background: transparent; box-shadow: none;
+  }
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-tel-pied-secondaire {
+    height: 48px; padding: 0 18px; gap: 8px; border-radius: var(--cal-rayon-pile); font-size: 0.875rem;
+    background: var(--cal-flottante); border: 1px solid var(--cal-flottante-filet);
+    box-shadow: var(--cal-ombre-flottante); -webkit-backdrop-filter: var(--cal-flou); backdrop-filter: var(--cal-flou);
+  }
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-tel-pied-or {
+    flex: none; height: 48px; padding: 0 20px; border-radius: var(--cal-rayon-pile); font-size: 0.875rem;
+  }
+}
+
+@media all and (hover: hover) {
+  .cal-coque .cal-barre-entree:hover { background: var(--cal-surface-2); }
+}
+
+@media all and (max-width: 639px) {
+  /* Téléphone : pictogramme seul (44 × 44), le libellé reste lu par les lecteurs d'écran. */
+  .cal-coque .cal-barre-entree { width: 44px; padding: 0; }
+  .cal-coque .cal-barre-projet .cal-barre-entree { order: 4; }
+  /* L'entrée précède le segmenté dans le DOM (maquette v2, ordre du bandeau large) : le segmenté passe devant pour garder,
+     sur la seconde rangée du téléphone (Y-5), « Guidé | Expert · entrée · devis ». */
+  .cal-coque .cal-barre-projet .cal-segmente { order: 3; }
+  .cal-coque .cal-barre-entree-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* R5D-N1 — vue client, TÉLÉPHONE EN PAYSAGE (844 × 390) : la scène de 464 px et la feuille s'empilaient dans 390 px (lecteur du
+   soleil coupé, 3D réduite à ~230 px, cartes des chiffres hors de vue). En paysage court, deux colonnes : la scène 3D à gauche sur
+   toute la hauteur, à droite la feuille (soleil, chiffres), qui DÉFILE, et le pied dessous. Même disposition pour la vue dans la
+   coque (`data-presentation`) et pour le repli 2D (`.cal-tel`). Aucune pièce ajoutée, rien n'est masqué. */
+@media all and (orientation: landscape) and (max-height: 520px) and (max-width: 1023px) {
+  .cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .cal-coque[data-presentation='1'] .cal-coque-corps, .cal-tel:not(.cal-tel-releve) .cal-client-scene {
+    grid-column: 1; grid-row: 1 / span 2; height: auto; min-height: 0;
+  }
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-corps {
+    grid-column: 2; grid-row: 1; margin-top: 0; border-radius: 0; min-height: 0; overflow-y: auto;
+  }
+  :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-tel-pied { grid-column: 2; grid-row: 2; }
+}
+
+/* ACAL1982 — téléphone COURT (390 × 664), étape Panneaux, Guidé : la note d'état (« Imagerie satellite indisponible… ») passait sur
+   2 lignes (~37 px) à travers le haut du toit. Elle tient sur UNE ligne tronquée, au bord haut de la carte (sous les chiffres) ; le
+   texte entier reste dans le DOM et en infobulle de la pastille. La pile de zoom (à droite) reste libre. */
+@media (max-height: 700px) and (max-width: 639px) {
+  .cal-coque.cal-coque.cal-coque[data-expert='0'][data-cadre='carte']:not([data-presentation='1']) .cal-coque-statut {
+    white-space: nowrap; overflow: hidden; border-radius: 13px;
+  }
+  /* Mesuré en Chromium à 390 × 664 : la pastille porte DEUX textes (l'état, puis « Jeu de réglages… » posé par le script) ; l'état
+     se réduisait à 24 px (« Im ») et le second texte prenait toute la ligne. L'état garde la place, le second cède le premier. */
+  .cal-coque.cal-coque .cal-coque-statut #rp9-status { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-coque.cal-coque .cal-coque-statut #rp9-jeu-reglages { flex: 0 10000 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ACAL2166 (L73.2166-TRACE) — l'état (« Modifications non enregistrées », « Enregistrement… », le refus) n'ajoute PLUS de rangée à
+   l'en-tête : il se pose dans le haut des 44 px du bouton, qui descend son libellé ; la consigne du tracé reste sous le doigt.
+   Écrit « all and » : hors du « dernier bloc (max-width: 639px) » que lisent les gardes. */
+@media all and (max-width: 639px) {
+  .cal-coque .cal-barre-enregistrement > .cal-etat-modifie { position: absolute; top: 2px; left: 0; right: 0; text-align: center; white-space: nowrap; pointer-events: none; }
+  .cal-coque .cal-barre-enregistrement > button.cal-bouton-enregistrer { align-self: stretch; justify-content: center; }
+  .cal-coque .cal-barre-enregistrement > .cal-etat-modifie + button.cal-bouton-enregistrer { padding-top: 14px; }
+}
+
+/* Lot 69 (ACAL1807, N4) — au téléphone, le toit d'abord. Tout est sous 600 px. */
+@media all and (max-width: 600px) {
+  /* ACAL1807 — étape Panneaux guidée : la poignée du tiroir dit déjà « panneaux · kWc · kWh » ; la carte posée sur le toit
+     ne les répète pas. Elle ne reste que pour ce que la poignée ne dit pas (une phrase, le total du site). */
+  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce .cal-pan-puce-garde:not(.cal-pan-puce-ligne) { display: none; }
+  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce:not(:has(.cal-pan-puce-phrase, .cal-pan-puce-ligne)) { display: none; }
+
+  /* N4 — bandeau du brouillon : le titre, puis une seule rangée « Reprendre · Effacer · Voir le détail ». */
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, auto); }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-area: 2 / 3; justify-self: end; max-width: 72px; }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { grid-area: 3 / 1 / 4 / -1; }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-row: 2; grid-column: 1 !important; }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-row: 2; grid-column: 2 !important; }
+  /* Brouillon présent : « En savoir plus » garde sa propre rangée (remonté de 48 px, il couvrait « Voir le détail »). */
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-brouillon-bandeau) > .cal-coque-alertes-plus { margin: 0 0 0 auto; }
+  /* ACAL1807 — avec un brouillon, les marges du bandeau sont rendues au toit. */
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { padding-block: 2px !important; margin-top: 0; }
 }

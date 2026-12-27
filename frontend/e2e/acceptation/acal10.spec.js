@@ -541,7 +541,7 @@ etape('PA2.5-ACAL418-retirer-selection', ['ACAL418'], async ({ page, context, su
     const nb0 = chiffres(await page.getByTestId('cal-resume-panneaux').innerText())
     await selectionner(page, pans.slice(0, 3))
     await barre.getByRole('button', { name: 'Retirer la sélection' }).click()
-    await expect(page.locator('#rp9-status')).toContainText('3 panneau(x) retiré(s) — Ctrl + Z les rend.', T)
+    await expect(page.locator('#rp9-status')).toContainText('3 panneaux retirés — Ctrl + Z les rend.', T)
     await expect.poll(async () => (await panneauxEcran(page)).length, { timeout: 5_000 }).toBe(2)
     await expect.poll(async () => chiffres(await page.getByTestId('cal-resume-panneaux').innerText()),
       { timeout: 3_000, message: 'le compteur suit' }).toBe(nb0 - 3)

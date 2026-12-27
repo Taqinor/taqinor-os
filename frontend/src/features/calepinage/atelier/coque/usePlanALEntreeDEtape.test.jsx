@@ -298,7 +298,7 @@ describe('ACAL2077 — Guidé, étape Résultats : graphique et axe des mois dan
     expect(milieu.querySelector('.cal-res-graphe')).not.toBeNull()
     expect(getComputedStyle(milieu.querySelector('.cal-res-graphe')).minHeight).toBe('150px')
     expect(milieu.querySelectorAll('.cal-res-mois-noms > span')).toHaveLength(12)
-    const cartes = [...milieu.children]
+    const cartes = [...milieu.querySelectorAll('.cal-res-carte')]
     expect(cartes.map((c) => c.getAttribute('data-testid'))).toEqual(['cal-resultats-mois', 'cal-resultats-pertes'])
     for (const carte of cartes) {
       expect(getComputedStyle(carte).overflowY).toBe('auto')
@@ -359,10 +359,11 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
     const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
     poser(lire('styles/calepinage/50-coque-atelier.css'))
     poser(lire('styles/calepinage/56-coque-responsive.css'))
-    const feuille = poser(lire('styles/calepinage/59-coque-telephone.css'))
-    const regles = Array.from(feuille.sheet.cssRules)
-    expect(regles.map((r) => r.media?.mediaText)).toEqual(['(max-width: 600px)'])
-    feuille.textContent = Array.from(regles[0].cssRules).map((r) => r.cssText).join('\n')
+    // Le bloc du téléphone (ex-feuille 59) est le DERNIER de la feuille 56 (lot 90, ACAL1312).
+    const feuille = poser(lire('styles/calepinage/56-coque-responsive.css'))
+    const bloc = Array.from(feuille.sheet.cssRules).at(-1)
+    expect(bloc.media?.mediaText).toBe('all and (max-width: 600px)')
+    feuille.textContent = Array.from(bloc.cssRules).map((r) => r.cssText).join('\n')
   }
   const vu = (s) => getComputedStyle(document.querySelector(s)).display
   const puce = (dedans) => `<div class="cal-coque" data-etape="panneaux" data-expert="0" data-pl="1">
@@ -402,7 +403,7 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
         .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
     }
     // La feuille du téléphone est posée la PREMIÈRE : elle doit l'emporter par sa priorité, pas par l'ordre d'import.
-    aplatir('styles/calepinage/59-coque-telephone.css', '(max-width: 600px)')
+    aplatir('styles/calepinage/56-coque-responsive.css', 'all and (max-width: 600px)')
     aplatir('styles/calepinage/56-coque-responsive.css', '(min-width: 360px) and (max-width: 479px)')
     document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0">
       <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>

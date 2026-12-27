@@ -196,9 +196,9 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
   }
 
   // « Garder le devis » a changé le calepinage : le devis est relu, puis la mise à jour est relancée dans les deux cas.
-  const apresLeChoix = async (garde) => {
+  const apresLeChoix = async (garde, { mettreAJour = true } = {}) => {
     if (Object.values(garde).includes('devis')) await relireDevis()
-    await apercevoir()
+    if (mettreAJour) await apercevoir() // D-ACAL-322 — une pompe ou un variateur gardés n'écrivent pas le devis
   }
 
   return (
