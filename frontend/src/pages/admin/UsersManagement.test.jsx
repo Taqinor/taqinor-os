@@ -629,6 +629,8 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     await accorder(user)
     expect(screen.getByText('11 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
     expect(screen.getByText('C’est Salma qui dira quand la prise en main de yasmine est terminée.')).toBeInTheDocument()
+    // DirNouvelEmploye — le bouton doré reste dans la fenêtre : sa barre colle au bas de l'écran.
+    expect(screen.getByRole('button', { name: /^Créer le compte/ }).parentElement).toHaveClass('sticky')
     // D-03 — la liste est celle du serveur, pour ce rôle, avec le rôle à côté du nom.
     expect(apiMock.get).toHaveBeenCalledWith('/onboarding/prise-en-main/referents/',
       { params: { role: 4 }, suppressErrorToast: true })
