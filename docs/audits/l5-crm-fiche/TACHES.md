@@ -354,24 +354,24 @@ Deux sujets : une PR par tâche. La première est décidée ; la seconde attend 
 
 ### E01. Retirer un vrai nom de lead du dépôt public (NETTOYAGE)
 `LeadWorkspace.jsx` est aussi modifié par la PR 1752 : un seul commentaire change, le conflit éventuel se règle en une minute. L'historique git garde le nom : c'est à dire à Reda.
-- [ ] **L5F-077** Remplacer le nom réel par « un lead réel » dans les deux commentaires de code (incident du 02/10/2026). Ne pas recopier ce nom dans la PR. (règle dépôt public)
+- [x] **L5F-077** Remplacer le nom réel par « un lead réel » dans les deux commentaires de code (incident du 02/10/2026). Ne pas recopier ce nom dans la PR. (règle dépôt public)
   Fichiers : `src/providers/focusedRecordShortcuts.jsx`, `workspace/LeadWorkspace.jsx`. Fini quand : `git grep -i` du nom ne rend plus ces deux fichiers ; `git diff` ne montre que des commentaires.
-- [ ] **L5F-078** Le remplacer aussi par un nom inventé dans les deux tests qui le portent. (règle dépôt public)
+- [x] **L5F-078** Le remplacer aussi par un nom inventé dans les deux tests qui le portent. (règle dépôt public)
   Fichiers : `workspace/LeadWorkspace.nestedShortcuts.test.jsx`, `leads/ArchivedAccess.test.jsx`. Fini quand : `git grep -i` du nom ne rend plus aucun fichier ; les deux tests sont verts.
 
 ### E02. Figer le brouillon et l'enregistrement automatique de la fiche (GEL)
 Aucun fichier produit modifié.
-- [ ] **L5F-079** Figer ce qui part : un seul PATCH, avec les seuls champs changés, 1,5 s après la dernière frappe ; rien en mode création. (S-39, S-40)
+- [x] **L5F-079** Figer ce qui part : un seul PATCH, avec les seuls champs changés, 1,5 s après la dernière frappe ; rien en mode création. (S-39, S-40)
   Fichiers : `workspace/useLeadDraft.enregistrement.test.jsx` (neuf). Fini quand : test vert avec horloge simulée ; passer le délai à 0 le rend rouge.
-- [ ] **L5F-080** Figer le refus 400 ou 409 : un seul envoi, un seul message, la saisie reste, « Réessayer » renvoie. (S-39)
+- [x] **L5F-080** Figer le refus 400 ou 409 : un seul envoi, un seul message, la saisie reste, « Réessayer » renvoie. (S-39)
   Fichiers : `workspace/useLeadDraft.erreur400.test.jsx`. Fini quand : les cas manquants sont ajoutés au fichier existant et verts sur le code actuel.
-- [ ] **L5F-081** Figer le départ : changer de lead ou fermer envoie le brouillon ; un brouillon retrouvé ne part qu'après un geste. (S-39, geste protégé)
+- [x] **L5F-081** Figer le départ : changer de lead ou fermer envoie le brouillon ; un brouillon retrouvé ne part qu'après un geste. (S-39, geste protégé)
   Fichiers : `workspace/useLeadDraft.enregistrement.test.jsx` (neuf). Fini quand : test vert ; retirer l'envoi au démontage le rend rouge.
-- [ ] **L5F-082** Figer la question avant de quitter quand l'enregistrement a échoué, et l'avertissement si la fiche a changé ailleurs. (S-39, geste protégé)
+- [x] **L5F-082** Figer la question avant de quitter quand l'enregistrement a échoué, et l'avertissement si la fiche a changé ailleurs. (S-39, geste protégé)
   Fichiers : `workspace/useLeadDraft.enregistrement.test.jsx` (neuf). Fini quand : test vert sur `leaveGuard` et `checkStale`.
 - [ ] **L5F-083** Figer la charge de création pour tous les champs suivis, et noter en clair les trois champs qui manquent aujourd'hui. (S-39, EX-F-22)
   Fichiers : `workspace/draftCore.test.mjs`. Fini quand : test vert sur le code actuel ; le lot E19 changera cette attente, et elle seule.
-- [ ] **L5F-084** Figer le changement d'étape : enregistrer d'abord le brouillon, puis l'étape, puis « Annuler ». (S-39, EX-U-08)
+- [x] **L5F-084** Figer le changement d'étape : enregistrer d'abord le brouillon, puis l'étape, puis « Annuler ». (S-39, EX-U-08)
   Fichiers : `workspace/useLeadDraft.changeStage.test.jsx`. Fini quand : les cas manquants sont ajoutés et verts ; la touche 1 à 4 a son cas, tel quel.
 
 ### E03. Figer la liste : filtre, recherche, tranches, gestes (GEL)
@@ -1038,3 +1038,17 @@ Constats sans tâche, et pourquoi :
 - Le nombre de lignes de `TerritoireCommercial` en production : pas encore compté (L5F-075).
 - Les objectifs « notre choix » (300 ms, 50 ms, 3 s, 20 requêtes, délais de E22) n'ont été confrontés à aucune mesure de production.
 - Un vrai iPhone et le doigt sur une journée de travail : aucune session cloud ne peut le prouver. À faire par Reda ou une commerciale.
+
+## E. Trouvé par les gels et leur relecture (27/12/2026), à planifier
+Fusionnés : E01 (PR 1771), E02 (PR 1772). Verdict du relecteur : `C:/dev/taqinor-pile-revue/preuves-crm-fiche/verdict-pr-1772-1773.md` (hors dépôt).
+Corrections de gel demandées aux sessions : comparaison des ensembles de clés dans `_ecarts` (PR 1773) ; captures par rôle étendues (L5F-005) ; liste des champs suivis écrite en clair (L5F-083, reste ouverte jusque-là).
+Comportements actuels surprenants, figés tels quels, chacun à transformer en tâche DÉFAUT après accord sur la règle voulue :
+- Après une sortie de « Signé », le journal dit le chantier défait mais la réponse le montre encore signé (`installations/selectors.py::installation_summaries_for_devis` ignore l'état annulé : sélecteur d'une autre application).
+- `prochaine_touche_at` reste daté après la sortie de « Signé ».
+- Les refus 409 portent tantôt le code `state_conflict`, tantôt `api_error`.
+- Supprimer ou épingler n'écrit rien au journal.
+- Sans le droit `client_pii_voir`, les coordonnées saisies à la création sont perdues sans message ; la réponse porte `null` + `pii_masked` (le texte de L5F-005 disait « ••• »).
+- `ne_plus_contacter`, `lien_maps`, `ville_reference` saisis à la création ne sont pas enregistrés (couvert par E19).
+- « Modifiée ailleurs » n'empêche pas l'enregistrement automatique d'écraser l'autre personne (couvert par E47, à vérifier).
+- En panne réseau, l'envoi se répète sans fin (couvert par E22).
+
