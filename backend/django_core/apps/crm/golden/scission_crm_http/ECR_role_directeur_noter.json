@@ -1,0 +1,35 @@
+{
+ "appel": "ECR role directeur noter",
+ "compte": "directeur",
+ "corps": {
+  "attachment_filename": null,
+  "attachment_mime": null,
+  "attachment_url": null,
+  "body": "Note du rôle",
+  "bulk": false,
+  "created_at": "<masque>",
+  "field": null,
+  "field_label": null,
+  "id": "activite?#1",
+  "kind": "note",
+  "new_value": null,
+  "old_value": null,
+  "outcome": "",
+  "pinned": false,
+  "user_nom": "golden-ecr-directeur"
+ },
+ "journal": [
+  {
+   "body": "Note du rôle",
+   "bulk": false,
+   "field": null,
+   "kind": "note",
+   "lead": "lead#6",
+   "new_value": null,
+   "old_value": null,
+   "outcome": "",
+   "user": "user#2"
+  }
+ ],
+ "statut": 201
+}

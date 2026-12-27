@@ -1,0 +1,15 @@
+{
+ "appel": "ECR liste page hors bornes",
+ "compte": "responsable",
+ "corps": {
+  "detail": "Page non valide.",
+  "error": {
+   "code": "not_found",
+   "fields": null,
+   "message": "Page non valide.",
+   "request_id": "<masque>"
+  }
+ },
+ "journal": [],
+ "statut": 404
+}
