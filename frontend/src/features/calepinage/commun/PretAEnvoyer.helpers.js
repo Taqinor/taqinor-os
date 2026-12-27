@@ -5,6 +5,7 @@
 
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { libelleEtat } from '../electrique/etatVerdict'
+import { domaineDuMotif } from '../electrique/VerdictElectrique.helpers'
 import { heureMaroc } from '../../../lib/dateLocale'
 
 export const GROUPES = [
@@ -157,10 +158,25 @@ export const inviteAAffecter = (c) => (CODES_CHAINE.includes(c?.code) && c.etat 
 /* Le schéma ne règle rien : le ratio panneaux / onduleur se règle au choix de l'onduleur. */
 const CIBLE_ONDULEUR = { etape: 'electrique', onglet: 'materiel-electrique', champ: 'acal149-champ-onduleur_produit' }
 
+/* Lot 90 (B36, ACAL865 clause 3) — « Dossier électrique · À compléter » sert une cible sans champ, à l'onglet du Verdict : « Régler »
+   posait le curseur sur un titre. Un motif du raccordement réseau (le domaine que le Verdict nomme en lien) mène à la case
+   qui lui manque ; motif sans case propre : la première du formulaire. */
+const CASE_DU_RACCORDEMENT = {
+  puissance_souscrite: 'puissance_souscrite_kva', regime_phases: 'phases', tension_nominale: 'tension_nominale_v',
+  elevation_tension: 'limite_elevation_pct',
+}
+function caseDuRaccordement(controle) {
+  const cite = pointsServis(controle).find((p) => domaineDuMotif(p.code).cle === 'raccordement' || /raccordement réseau/i.test(p.phrase))
+  if (!cite && !/raccordement réseau/i.test(String(controle?.cause ?? ''))) return null
+  return { etape: 'electrique', onglet: 'raccordement', champ: `calx244-champ-${CASE_DU_RACCORDEMENT[cite?.code] ?? 'puissance_souscrite_kva'}` }
+}
+
 /** La cible de « Régler » : celle du premier point servi quand il en porte une, sinon celle du contrôle. */
 export function cibleDuReglage(controle) {
   const lue = pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible
-  const servie = controle?.code === 'ratio_dc_ac' && lue?.onglet === 'schema' ? CIBLE_ONDULEUR : lue
+  const auVerdict = lue?.onglet === 'verdict-electrique' && !lue.champ
+  const servie = controle?.code === 'ratio_dc_ac' && lue?.onglet === 'schema' ? CIBLE_ONDULEUR
+    : (auVerdict && caseDuRaccordement(controle)) || lue
   // N15-BOUTON — la facture servie sans onglet ni lead (la cible ne porte aucun id : pas de lien vers la fiche) : le geste
   // s'ouvre à l'étape Panneaux, au lieu d'un point sans bouton.
   const cible = servie?.champ === 'facture' && !servie.onglet && !servie.lead ? { etape: 'panneaux', onglet: '', champ: '' } : servie
