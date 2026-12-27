@@ -1,7 +1,7 @@
 // Nouveau fichier car : LeadsPage.parcours.test.jsx dépassait 2 000 lignes (garde FICHIER_MUR) ; le bloc
 // « un geste suit son lead » en sort tel quel.
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { screen, waitFor, within, act } from '@testing-library/react'
+import { screen, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE } from '../../../features/crm/stages'
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
@@ -61,6 +61,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     })
   }
   afterEach(() => {
+    vi.useRealTimers()
     for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads', 'getDoublons', 'mergeLeads', 'createLead']) crmApi[nom].mockReset()
   })
   const bouton = (nom) => screen.queryByRole('button', { name: nom })
@@ -105,13 +106,20 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
 
     it('puis « Annuler » : la ligne d\'Alpha reprend l\'étape d\'origine', async () => {
       await changerEtapeDansLaFiche()
+      // L'annonce, et son « Annuler », vivent 6 s : ce temps est simulé, la lenteur de la machine ne compte pas.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      const passer = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
       await portes.etape.ouvrir()
-      await waitFor(() => expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE]))
-      const annonce = (await screen.findAllByText(`Lead « Alpha » → ${STAGE_LABELS[SECONDE]}`))[0]
-      await leadSuivant()
-      await userEvent.click(within(annonce.closest('li')).getByRole('button', { name: 'Annuler' }))
-      await waitFor(() => expect(fiches.get(41).stage).toBe(PREMIERE))
-      await reposer()
+      await passer(100)
+      expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE])
+      const annonce = screen.getAllByText(`Lead « Alpha » → ${STAGE_LABELS[SECONDE]}`)[0]
+      fireEvent.click(screen.getByLabelText(/^Lead (suivant|précédent)/, { selector: 'button:not([disabled])' }))
+      await passer(5000)
+      expect(screen.getByRole('dialog')).toHaveTextContent('Bravo')
+      expect(annonce).toBeInTheDocument()
+      fireEvent.click(within(annonce.closest('li')).getByRole('button', { name: 'Annuler' }))
+      await passer(500)
+      expect(fiches.get(41).stage).toBe(PREMIERE)
       expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[PREMIERE])
       expect(ligne('Bravo')).toHaveTextContent(STAGE_LABELS[PREMIERE])
     })
