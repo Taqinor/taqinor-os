@@ -10,7 +10,16 @@ vi.mock('../../../api/crmApi', () => ({
     getAppointments: vi.fn(),
     updateAppointment: vi.fn(() => Promise.resolve({ data: {} })),
     createAppointment: vi.fn(),
+    getAppointmentIcs: vi.fn(),
   },
+}))
+vi.mock('../../../ui/confirm', async (importOriginal) => ({
+  ...(await importOriginal()),
+  toast: { error: vi.fn(), success: vi.fn() },
+}))
+vi.mock('../../../utils/downloadBlob', async (importOriginal) => ({
+  ...(await importOriginal()),
+  downloadBlobInGesture: vi.fn(),
 }))
 vi.mock('../../../utils/fetchAllPages', () => ({
   default: vi.fn(),
@@ -19,6 +28,8 @@ vi.mock('../../../utils/fetchAllPages', () => ({
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import AppointmentBooker from './AppointmentBooker'
+import { toast } from '../../../ui/confirm'
+import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
 
 const RDV = { id: 5, statut: 'planifie', scheduled_at: '2030-11-14T10:00:00', notes: '' }
@@ -136,5 +147,95 @@ describe('L\'heure d\'un rendez-vous est celle du Maroc, jamais celle du poste',
     fireEvent.click(annuler)
     await waitFor(() => expect(confirmer).toHaveBeenCalledTimes(1))
     expect(confirmer.mock.calls[0][0]).toContain('28/12/2026 à 11:00')
+  })
+})
+
+describe('« Ajouter à mon agenda » : la fenêtre s\'ouvre dans le geste', () => {
+  const cliquerAgenda = async (reponse) => {
+    fetchAllPages.mockResolvedValue([RDV])
+    const attente = { win: { close: vi.fn() }, deliver: vi.fn() }
+    downloadBlobInGesture.mockReturnValue(attente)
+    crmApi.getAppointmentIcs.mockImplementation(reponse)
+    render(<AppointmentBooker leadId={9} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Agenda/ }))
+    // Sans attendre : la fenêtre est déjà ouverte, avant l'appel au serveur.
+    expect(downloadBlobInGesture).toHaveBeenCalledTimes(1)
+    expect(downloadBlobInGesture.mock.invocationCallOrder[0])
+      .toBeLessThan(crmApi.getAppointmentIcs.mock.invocationCallOrder[0])
+    return attente
+  }
+
+  it('livre le fichier du serveur dans cette fenêtre', async () => {
+    const attente = await cliquerAgenda(() => Promise.resolve({ data: 'ics', headers: {} }))
+    expect(crmApi.getAppointmentIcs).toHaveBeenCalledWith(5)
+    await waitFor(() => expect(attente.deliver).toHaveBeenCalledWith('ics', 'rdv-5.ics'))
+  })
+
+  it('en échec, referme la fenêtre sans rien livrer', async () => {
+    const attente = await cliquerAgenda(() => Promise.reject(new Error('réseau')))
+    await waitFor(() => expect(attente.win.close).toHaveBeenCalledTimes(1))
+    expect(attente.deliver).not.toHaveBeenCalled()
+  })
+})
+
+describe('La saisie d\'un rendez-vous sans formulaire imbriqué', () => {
+  const ouvrir = async () => {
+    fetchAllPages.mockResolvedValue([])
+    crmApi.createAppointment.mockReset()
+    crmApi.createAppointment.mockResolvedValue({ data: {} })
+    const vue = render(<AppointmentBooker leadId={9} />)
+    const declencheur = await screen.findByRole('button', { name: /Planifier/ })
+    expect(declencheur).toHaveAttribute('aria-expanded', 'false')
+    expect(declencheur).toHaveAttribute('aria-controls', 'appt-booker-form')
+    fireEvent.click(declencheur)
+    expect(screen.getByRole('group', { name: 'Planifier un rendez-vous' }))
+      .toHaveAttribute('id', 'appt-booker-form')
+    expect(vue.container.querySelector('form')).toBeNull()
+    fireEvent.change(screen.getByLabelText(/Date et heure/), { target: { value: '2030-11-14T10:00' } })
+  }
+  const PARTI = { lead: 9, scheduled_at: '2030-11-14T10:00', notes: '' }
+
+  it.each([/Date et heure/, /Notes/])('Entrée dans le champ %s envoie, sans soumission native', async (champ) => {
+    await ouvrir()
+    // `false` : l'action par défaut du navigateur est bloquée.
+    expect(fireEvent.keyDown(screen.getByLabelText(champ), { key: 'Enter' })).toBe(false)
+    await waitFor(() => expect(crmApi.createAppointment.mock.calls).toEqual([[PARTI]]))
+  })
+
+  it('Entrée sur un bouton n\'envoie rien ; le clic sur « Confirmer » envoie', async () => {
+    await ouvrir()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Annuler' }), { key: 'Enter' })
+    expect(crmApi.createAppointment).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(crmApi.createAppointment.mock.calls).toEqual([[PARTI]]))
+  })
+})
+
+describe('Annulation d\'un rendez-vous : l\'échec se voit', () => {
+  const annulerEtConfirmer = async () => {
+    fetchAllPages.mockResolvedValue([RDV])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<AppointmentBooker leadId={9} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(crmApi.updateAppointment).toHaveBeenCalledTimes(1))
+  }
+
+  it('bouton inerte pendant la requête ; en échec, message et liste inchangée', async () => {
+    let refuser
+    crmApi.updateAppointment.mockImplementationOnce(
+      () => new Promise((_resolve, reject) => { refuser = reject }))
+    await annulerEtConfirmer()
+    expect(screen.getByRole('button', { name: 'Annulation…' })).toBeDisabled()
+    refuser(new Error('réseau'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Annuler' })).toBeEnabled())
+    expect(toast.error.mock.calls).toEqual([['Annulation du rendez-vous impossible — réessayez.']])
+    expect(fetchAllPages).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Visites planifiées')).toBeInTheDocument()
+  })
+
+  it('en succès, la liste est relue et aucun message d\'erreur ne sort', async () => {
+    await annulerEtConfirmer()
+    await waitFor(() => expect(fetchAllPages).toHaveBeenCalledTimes(2))
+    expect(toast.error).not.toHaveBeenCalled()
   })
 })

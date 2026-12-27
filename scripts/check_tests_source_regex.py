@@ -177,15 +177,11 @@ _CRM_RAISON_GELEE = (
 
 CRM_ALLOWLIST: dict[str, str] = {
     "frontend/src/pages/crm/CrmIdentity.apx10.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/AppointmentBooker.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/ConvertirClientDialog.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/LeadDevisPanel.wiring.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/LeadsBoardChrome.apx3.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/LeadsBoardColumns.apx4.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/LeadsPageBulkFloat.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/LeadsPageBulkFloatScrollbar.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/PerduPopover.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/PlanActiviteDialog.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/SigneDialog.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/views/ForecastView.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/views/KanbanActivityBar.apx6.test.mjs": _CRM_RAISON_GELEE,
