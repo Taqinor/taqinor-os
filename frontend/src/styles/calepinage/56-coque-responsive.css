@@ -580,7 +580,7 @@
     row-gap: 10px;
     padding: 8px 16px 12px;
   }
-  .cal-coque .cal-panneau-etape[data-tiroir='1'][data-deplie='1']:not([hidden]) { height: calc(100% - var(--cal-rail-bas) - 16px); }
+  .cal-coque .cal-panneau-etape[data-tiroir='1'][data-deplie='1']:not([hidden]) { height: calc(100% - var(--cal-rail-bas) - max(16px, var(--cal-consigne-place, 0px))); }
   .cal-coque[data-expert='0'] .cal-panneau-etape[data-tiroir='1'][data-deplie='0']:not([hidden]) {
     height: var(--cal-tiroir);
     grid-template-areas: "poignee poignee" "tete pied";
