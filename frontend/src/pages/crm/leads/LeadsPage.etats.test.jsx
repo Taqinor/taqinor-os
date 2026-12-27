@@ -1,0 +1,511 @@
+/* Nouveau fichier car : aucun test rendu de la page ne couvre ses états (vide,
+   chargement, erreur) ni ce qu'une frappe ou un enregistrement coûtent.
+   Regardés :
+   - LeadsPage.parcours.test.jsx : adresse, session et gestes, pas ces états ;
+   - LeadsPage.droits.test.jsx : droits par code seulement ;
+   - views/ListView.confirmMaison.test.jsx : la vue liste seule, sans la page.
+
+   Store Redux et page réels ; le réseau est simulé (`crmApi`, et `importApi`
+   pour que la fenêtre d'import s'ouvre). Deux espions, qui laissent passer le
+   code réel, comptent les rendus d'une carte (`useCallEndedNudge`) et d'une
+   ligne (`useConfirmerRecul`) ; un troisième compte ceux de l'enveloppe
+   déplaçable (`useDraggable`). */
+import { createElement } from 'react'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { render, cleanup, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
+
+const rendus = vi.hoisted(() => ({ cartes: 0, lignes: 0, enveloppes: 0, isole: false }))
+
+// `isole` coupe la carte du contexte de glisser-déposer, qui redessine tous ses
+// abonnés : on voit alors si le parent, lui, redessine une enveloppe inchangée.
+vi.mock('@dnd-kit/core', async (charger) => {
+  const reel = await charger()
+  const inerte = { attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: false }
+  return {
+    ...reel,
+    useDraggable: (arg) => {
+      if (!rendus.isole) return reel.useDraggable(arg)
+      rendus.enveloppes += 1
+      return inerte
+    },
+  }
+})
+// Appelé une fois par rendu du corps d'une carte, derrière son `memo`.
+vi.mock('../../../features/crm/CallLogPopover', async (charger) => {
+  const reel = await charger()
+  return { ...reel, useCallEndedNudge: () => { rendus.cartes += 1; return reel.useCallEndedNudge() } }
+})
+vi.mock('../../../features/crm/confirmRecul', async (charger) => {
+  const reel = await charger()
+  return { ...reel, useConfirmerRecul: () => { rendus.lignes += 1; return reel.useConfirmerRecul() } }
+})
+
+// Chaque fonction d'API est créée à la première demande et répond une liste vide.
+const fauxApi = vi.hoisted(() => () => {
+  const fonctions = {}
+  return new Proxy(fonctions, {
+    get(_, nom) {
+      if (nom === 'then') return undefined
+      fonctions[nom] ??= vi.fn(async () => ({ data: [] }))
+      return fonctions[nom]
+    },
+  })
+})
+vi.mock('../../../api/crmApi', () => ({ default: fauxApi() }))
+vi.mock('../../../api/importApi', () => ({
+  default: fauxApi(), downloadBlob: vi.fn(), filenameFromResponse: vi.fn(),
+}))
+
+import crmApi from '../../../api/crmApi'
+import importApi from '../../../api/importApi'
+import LeadsPage from './LeadsPage'
+import crm from '../../../features/crm/store/crmSlice'
+import { PIPELINE_STAGES, PRIORITE_LABELS, STAGE_LABELS } from '../../../features/crm/stages'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
+import { ThemeProvider } from '../../../design/ThemeProvider'
+import { Toaster } from '../../../ui/Toaster'
+import { mockMatchMedia } from '../../../test/matchMedia'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
+
+// Vues `lazy` transformées une fois pour toutes, hors du délai des `findBy`.
+await Promise.all([
+  import('./views/ListView'), import('./views/ChartsView'), import('./views/CarteView'),
+])
+
+const CONTRAT = exempleContrat('crm', 'lead_list')
+const [ETAPE_1, ETAPE_2] = PIPELINE_STAGES
+const fiche = (id, nom, plus) => ({
+  ...CONTRAT.results[0],
+  id, nom, prenom: '', societe: '', stage: ETAPE_1, owner: null, owner_nom: '',
+  devis: [], tags: [], perdu: false, is_archived: false, stage_since_days: 1,
+  priorite: 'normale', gps_lat: null, gps_lng: null, ...plus,
+})
+const DEUX = [fiche(1, 'Alpha'), fiche(2, 'Bravo')]
+
+let leadsServis
+const servir = (liste) => { leadsServis = liste }
+// `count` suit la liste servie, sinon la page redemande et double les fiches.
+const page = (liste) => ({ data: { ...CONTRAT, count: liste.length, results: liste, next: null } })
+const lectures = () => crmApi.getLeads.mock.calls.length
+const ECRITS = () => crmApi.updateLead.mock.calls
+
+beforeEach(() => {
+  mockMatchMedia(false)
+  servir(DEUX)
+  crmApi.getLeads.mockImplementation(async () => page(leadsServis))
+  crmApi.updateLead.mockImplementation(async (id, corps) => ({
+    data: { ...leadsServis.find((l) => l.id === id), ...corps },
+  }))
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.resetAllMocks()
+  sessionStorage.clear()
+  localStorage.clear()
+  rendus.cartes = 0
+  rendus.lignes = 0
+  rendus.enveloppes = 0
+  rendus.isole = false
+  role = 'responsable'
+})
+
+let role = 'responsable'
+function ouvrir(recherche = '') {
+  const permissions = ['crm_voir', 'crm_creer', 'crm_modifier', 'crm_export', 'crm_reassign']
+  const session = { role, permissions, user: { id: 5, username: 'moi' } }
+  const enveloppes = [
+    [Provider, { store: configureStore({ reducer: { crm, auth: () => session } }) }],
+    [ThemeProvider, {}],
+    [MemoryRouter, { initialEntries: [`/crm/leads${recherche}`] }],
+    [ConfirmProvider, {}],
+  ]
+  const arbre = enveloppes.reduceRight(
+    (dedans, [enveloppe, props]) => createElement(enveloppe, props, dedans),
+    <><LeadsPage /><Toaster /></>,
+  )
+  return render(arbre)
+}
+
+const LONG = { timeout: 10000 }
+const voir = (texte) => screen.findByText(texte, {}, LONG)
+const champRecherche = () => screen.getByPlaceholderText('Rechercher nom, téléphone, email…')
+const rechercheAppliquee = (q) => waitFor(() =>
+  expect(JSON.parse(sessionStorage.getItem('taqinor.leads.filters')).q).toBe(q))
+const boutons = (nom) => screen.queryAllByRole('button', { name: nom })
+// Le bloc d'un état vide : le parent de sa phrase.
+const blocVide = async (phrase) => within((await voir(phrase)).parentElement)
+const ligne = (nom) => screen.getByRole('button', { name: nom }).closest('tr')
+const COACH = 'Créez votre premier lead ou importez votre liste pour démarrer le pipeline.'
+const FILTRE_A_ZERO = 'Aucun lead ne correspond à ces filtres.'
+
+describe('LeadsPage — états vides', () => {
+  it('kanban sans aucun lead : « + Nouveau lead » ouvre la création, « Importer » l\'import', async () => {
+    servir([])
+    ouvrir()
+    const vide = await blocVide(COACH)
+    expect(screen.getByText(COACH).parentElement.firstElementChild.tagName).toBe('svg')
+    expect(vide.queryByRole('button', { name: 'Effacer les filtres' })).toBeNull()
+
+    await userEvent.click(vide.getByRole('button', { name: '+ Nouveau lead' }))
+    const creation = await screen.findByRole('dialog', {}, LONG)
+    expect(within(creation).getByRole('button', { name: 'Créer le lead' })).toBeInTheDocument()
+    await userEvent.click(within(creation).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    expect(document.querySelector('input[type="file"]')).toBeNull()
+    await userEvent.click((await blocVide(COACH)).getByRole('button', { name: 'Importer' }))
+    expect(document.querySelector('input[type="file"]')).not.toBeNull()
+  })
+
+  it('au téléphone : un seul « + Nouveau lead » (le bouton flottant), « Importer » reste', async () => {
+    mockMatchMedia(true)
+    servir([])
+    ouvrir()
+    const vide = await blocVide(COACH)
+    expect(vide.getByRole('button', { name: 'Importer' })).toBeInTheDocument()
+    expect(vide.queryByRole('button', { name: '+ Nouveau lead' })).toBeNull()
+    expect(boutons('+ Nouveau lead')).toHaveLength(1)
+  })
+
+  it.each([
+    ['kanban', FILTRE_A_ZERO],
+    ['graphique', 'Aucun résultat pour ces filtres'],
+  ])('%s filtré à zéro : « Effacer les filtres » ramène les leads', async (vue, phrase) => {
+    ouvrir(`?view=${vue}&q=zzz`)
+    const vide = await blocVide(phrase)
+    expect(screen.queryByText(COACH)).toBeNull()
+    expect(screen.getByText(phrase).parentElement.firstElementChild.tagName).toBe('SPAN')
+    await userEvent.click(vide.getByRole('button', { name: 'Effacer les filtres' }))
+    await waitFor(() => expect(screen.queryByText(phrase)).toBeNull())
+    expect(champRecherche()).toHaveValue('')
+  })
+
+  it('graphiques sans aucun lead : le message d\'accueil, pas « Effacer les filtres »', async () => {
+    servir([])
+    ouvrir('?view=graphique')
+    await voir('Aucun lead — créez votre premier lead')
+    expect(boutons('Effacer les filtres')).toHaveLength(0)
+  })
+
+  it.each(['liste', 'carte'])('%s vide : un état « Aucun lead » titré et expliqué', async (vue) => {
+    ouvrir(`?view=${vue}&q=zzz`)
+    const vide = await blocVide(FILTRE_A_ZERO)
+    expect(vide.getByText('Aucun lead')).toBeInTheDocument()
+    expect(screen.queryByText('Aucun lead à afficher avec ces filtres.')).toBeNull()
+  })
+
+  it('carte avec des leads sans GPS : le bandeau le dit, pas l\'état vide', async () => {
+    ouvrir('?view=carte')
+    await voir(/Aucun lead dans cette sélection n'a de coordonnées GPS/)
+    expect(screen.queryByText(FILTRE_A_ZERO)).toBeNull()
+  })
+})
+
+describe('LeadsPage — premier chargement et erreur', () => {
+  const avance = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const spinner = () => screen.queryByText('Chargement des leads…')
+  const colonnes = () => [...document.querySelectorAll('.lp-skeleton-col')]
+  // FadeSwap garde les deux calques : celui du squelette n'est lu que chargement en cours.
+  const squeletteVisible = () => document.querySelector('[class^="lp-skeleton-"]')
+    ?.parentElement.getAttribute('aria-hidden') === 'false'
+
+  function enAttente(recherche) {
+    vi.useFakeTimers()
+    let repondre
+    let refuser
+    crmApi.getLeads.mockImplementation(() => new Promise((oui, non) => { repondre = oui; refuser = non }))
+    ouvrir(recherche)
+    return {
+      livrer: () => repondre(page(DEUX)),
+      echouer: () => refuser(new Error('panne')),
+    }
+  }
+
+  it('l\'en-tête et les filtres sont là tout de suite ; rien, puis l\'attente seule, puis le squelette seul', async () => {
+    const serveur = enAttente('')
+    expect(champRecherche()).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mes leads' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Vues —/ })).toBeInTheDocument()
+    await avance(299)
+    expect(spinner()).toBeNull()
+    expect(squeletteVisible()).toBe(false)
+
+    await avance(2)
+    expect(spinner()).toBeInTheDocument()
+    expect(colonnes()).toHaveLength(0)
+
+    await avance(200)
+    expect(spinner()).toBeNull()
+    expect(squeletteVisible()).toBe(true)
+    expect(colonnes().map((c) => c.children.length)).toEqual([3, 3, 3, 3, 3, 3])
+    expect(champRecherche().closest('.lp-view-area')).toBeNull()
+
+    await act(async () => { serveur.livrer() })
+    await avance(50)
+    expect(squeletteVisible()).toBe(false)
+    expect(screen.getByText('Alpha')).toBeInTheDocument()
+  })
+
+  it('vue liste : le squelette est un tableau de lignes à sept cellules', async () => {
+    enAttente('?view=liste')
+    await avance(600)
+    const lignes = [...document.querySelectorAll('.lp-skeleton-liste tr')]
+    expect(lignes).toHaveLength(8)
+    expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([7]))
+    expect(colonnes()).toHaveLength(0)
+  })
+
+  it('vue prévision : même squelette en colonnes que le kanban', async () => {
+    enAttente('?view=prevision')
+    await avance(600)
+    expect(colonnes()).toHaveLength(6)
+  })
+
+  it('échec du premier chargement : bloc d\'erreur à la place de la page, « Réessayer » relit', async () => {
+    const serveur = enAttente('')
+    await avance(600)
+    await act(async () => { serveur.echouer() })
+    expect(screen.getByText(/^Erreur : /)).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(/^Rechercher nom/)).toBeNull()
+    expect(document.querySelector('.page-error, .page-loading')).toBeNull()
+
+    const avant = lectures()
+    fireEvent.click(screen.getByRole('button', { name: /Réessayer/ }))
+    await avance(0)
+    expect(lectures()).toBe(avant + 1)
+    // La relecture ne s'annule pas au démontage : on la termine ici.
+    await act(async () => { serveur.livrer() })
+  })
+})
+
+describe('LeadsPage — une frappe ne redessine pas les cartes', () => {
+  it.each([
+    ['le corps d\'une carte', false, () => rendus.cartes],
+    ['son enveloppe déplaçable', true, () => rendus.enveloppes],
+  ])('kanban : la recherche s\'applique sans redessiner %s', async (_, isole, compte) => {
+    rendus.isole = isole
+    ouvrir()
+    await voir('Alpha')
+    await new Promise((fini) => setTimeout(fini, 400))
+    const avant = compte()
+    expect(avant).toBeGreaterThan(0)
+
+    await userEvent.type(champRecherche(), 'a')
+    await rechercheAppliquee('a')
+    await new Promise((fini) => setTimeout(fini, 400))
+    expect(screen.getByText('Bravo')).toBeInTheDocument()
+    expect(compte()).toBe(avant)
+  })
+
+  it('liste : la recherche s\'applique sans redessiner une seule ligne', async () => {
+    ouvrir('?view=liste')
+    await screen.findByRole('button', { name: 'Alpha' }, LONG)
+    await new Promise((fini) => setTimeout(fini, 400))
+    const avant = rendus.lignes
+    expect(avant).toBeGreaterThan(0)
+
+    await userEvent.type(champRecherche(), 'a')
+    await rechercheAppliquee('a')
+    await new Promise((fini) => setTimeout(fini, 400))
+    expect(rendus.lignes).toBe(avant)
+  })
+
+  it.each([
+    ['', async () => {
+      await userEvent.click(screen.getByRole('button', { name: /^Actions du lead Alpha/ }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: /Marquer perdu/ }))
+    }, () => rendus.cartes],
+    ['?view=liste', () => userEvent.click(
+      within(ligne('Alpha')).getByRole('button', { name: 'Marquer perdu' })), () => rendus.lignes],
+  ])('saisir un motif de perte ne redessine ni carte ni ligne (%s)', async (url, ouvrirMotif, compte) => {
+    ouvrir(url)
+    await voir('Alpha')
+    await ouvrirMotif()
+    const motif = await screen.findByPlaceholderText('Motif de perte')
+    await new Promise((fini) => setTimeout(fini, 400))
+    const avant = compte()
+    // Un seul mot : sur une carte, la barre d'espace est prise par le glisser-déposer.
+    await userEvent.type(motif, 'Concurrent')
+    expect(motif).toHaveValue('Concurrent')
+    expect(compte()).toBe(avant)
+  })
+})
+
+describe('LeadsPage — aucune lecture en trop', () => {
+  async function liste(leads = DEUX) {
+    servir(leads)
+    ouvrir('?view=liste')
+    await screen.findByRole('button', { name: leads[0].nom }, LONG)
+    return lectures()
+  }
+  // Une case éditable de la ligne : on l'ouvre, on choisit, la sortie enregistre.
+  async function choisir(nomLead, caseAffichee, valeur) {
+    await userEvent.click(caseAffichee(within(ligne(nomLead))))
+    await userEvent.selectOptions(within(ligne(nomLead)).getByRole('combobox'), valeur)
+  }
+  const annuler = async (message) => userEvent.click(
+    within((await screen.findByText(message)).closest('li')).getByRole('button', { name: 'Annuler' }))
+
+  it('édition en place : le PATCH porte le seul champ édité, sans relire la liste', async () => {
+    const avant = await liste()
+    await choisir('Alpha', (l) => l.getByTitle(PRIORITE_LABELS.normale), 'haute')
+    await userEvent.tab()
+    await waitFor(() => expect(ECRITS()).toEqual([[1, { priorite: 'haute' }]]))
+    expect(lectures()).toBe(avant)
+  })
+
+  it('recul d\'étape confirmé puis annulé : `confirme_recul`, puis `undo`, sans relire', async () => {
+    const avant = await liste([fiche(1, 'Alpha', { stage: ETAPE_2 })])
+    await choisir('Alpha', (l) => l.getByText(STAGE_LABELS[ETAPE_2]), ETAPE_1)
+    await userEvent.tab()
+    const question = await screen.findByRole('alertdialog')
+    await userEvent.click(within(question).getAllByRole('button').at(-1))
+    await waitFor(() => expect(ECRITS()).toEqual([[1, { stage: ETAPE_1, confirme_recul: true }]]))
+
+    await annuler(/Étape/)
+    await waitFor(() => expect(ECRITS()[1]).toEqual([1, { stage: ETAPE_2, undo: true }]))
+    expect(lectures()).toBe(avant)
+  })
+
+  const AGENTS = [{ id: 9, username: 'collegue' }]
+  async function reassigner(hote) {
+    await userEvent.click(within(hote).getByTitle('Assigner un responsable'))
+    await userEvent.click(await screen.findByRole('button', { name: /collegue/ }))
+  }
+
+  it('réassigner depuis la liste : un PATCH, aucune relecture, aucun second message en échec', async () => {
+    crmApi.getAssignableUsers.mockResolvedValue({ data: AGENTS })
+    const avant = await liste()
+    crmApi.updateLead.mockRejectedValue(new Error('refus'))
+    const trace = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await reassigner(ligne('Alpha'))
+    await waitFor(() => expect(trace).toHaveBeenCalledWith(expect.stringContaining('(reassign)')))
+    expect(ECRITS()).toEqual([[1, { owner: 9 }]])
+    expect(screen.queryByText(/échoué|impossible|Erreur/i)).toBeNull()
+    expect(lectures()).toBe(avant)
+    trace.mockRestore()
+  })
+
+  it('réassigner depuis une carte : l\'échec remonte au board, qui le dit', async () => {
+    crmApi.getAssignableUsers.mockResolvedValue({ data: AGENTS })
+    crmApi.updateLead.mockRejectedValue(new Error('refus'))
+    ouvrir()
+    await voir('Alpha')
+    await reassigner(screen.getByText('Alpha').closest('[data-lead-id]'))
+    await voir(/échoué/)
+    expect(screen.queryByText('Responsable modifié.')).toBeNull()
+  })
+
+  it.each([
+    ['la liste filtrée', async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: /Exporter Excel/ }))
+    }],
+    ['la sélection', async () => {
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Alpha' }))
+      const barre = screen.getByRole('region', { name: 'Actions en masse' })
+      await userEvent.click(within(barre).getByRole('button', { name: /Export/ }))
+    }],
+  ])('export de %s en échec : le message le dit', async (_, exporter) => {
+    crmApi.exportLeadsXlsx.mockRejectedValue(new Error('panne'))
+    await liste()
+    await exporter()
+    await voir('Export indisponible — réessayez.')
+    expect(crmApi.exportLeadsXlsx).toHaveBeenCalledTimes(1)
+  })
+
+  it('archiver puis restaurer en échec : chacun le dit, sans relire la liste', async () => {
+    crmApi.archiverLead.mockRejectedValue(new Error('panne'))
+    crmApi.restaurerLead.mockRejectedValue(new Error('panne'))
+    const avant = await liste([fiche(1, 'Alpha'), fiche(2, 'Bravo', { is_archived: true })])
+    await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Archiver' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Archiver' }))
+    await voir('L\'archivage a échoué — réessayez.')
+    await userEvent.click(within(ligne('Bravo')).getByRole('button', { name: 'Restaurer' }))
+    await voir('La restauration a échoué — réessayez.')
+    expect(lectures()).toBe(avant)
+  })
+
+  it('supprimer : la liste est relue, et encore après « Annuler » (corbeille)', async () => {
+    crmApi.deleteLead.mockResolvedValue({ data: { corbeille_id: 77 } })
+    role = 'admin'
+    const avant = await liste()
+    await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Supprimer' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(lectures()).toBe(avant + 1))
+    await annuler('Lead supprimé.')
+    await waitFor(() => expect(crmApi.restaurerCorbeille).toHaveBeenCalledWith(77))
+    await waitFor(() => expect(lectures()).toBe(avant + 2))
+  })
+
+  it('créer un lead relit la liste', async () => {
+    const avant = await liste()
+    crmApi.createLead.mockResolvedValue({ data: fiche(3, 'Charlie') })
+    await userEvent.click(screen.getByRole('button', { name: '+ Nouveau lead' }))
+    const creation = await screen.findByRole('dialog', {}, LONG)
+    await userEvent.type(within(creation).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
+    await userEvent.click(within(creation).getByRole('button', { name: 'Créer le lead' }))
+    await waitFor(() => expect(lectures()).toBe(avant + 1))
+  })
+
+  it('fusionner des doublons relit la liste', async () => {
+    crmApi.getDoublons.mockResolvedValue({
+      data: [{ members: [fiche(1, 'Alpha'), fiche(2, 'Bravo')], reasons: ['telephone'] }],
+    })
+    const avant = await liste()
+    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
+    await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
+    await waitFor(() => expect(lectures()).toBe(avant + 1))
+  })
+
+  it('importer un fichier relit la liste', async () => {
+    importApi.dryRun.mockResolvedValue({
+      data: { total_lignes: 1, mapping: { Nom: 'nom' }, non_mappees: [], apercu: [] },
+    })
+    importApi.commit.mockResolvedValue({ data: { created: 1, skipped: [], errors: [] } })
+    const avant = await liste()
+    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Importer/ }))
+    await userEvent.upload(document.querySelector('input[type="file"]'),
+      new File(['Nom'], 'leads.csv', { type: 'text/csv' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Importer 1 ligne(s)' }))
+    await waitFor(() => expect(lectures()).toBe(avant + 1))
+  })
+
+  it('enregistrer une fiche existante met la liste à jour sans la relire', async () => {
+    crmApi.getLead.mockResolvedValue({ data: fiche(1, 'Alpha') })
+    const avant = await liste()
+    await userEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+    const ouverte = await screen.findByRole('dialog', {}, LONG)
+    const montant = await within(ouverte).findByRole('textbox', { name: /^Montant estimé/ })
+    await userEvent.type(montant, '1000')
+    await userEvent.tab()
+    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalled(), LONG)
+    await new Promise((fini) => setTimeout(fini, 400))
+    expect(lectures()).toBe(avant)
+  })
+
+  it('la liste offre « tout cocher », qui ouvre les actions en masse', async () => {
+    await liste()
+    await userEvent.click(screen.getByRole('checkbox', { name: /^(Tout sélectionner|Sélectionner tout)/ }))
+    expect(screen.getByRole('region', { name: 'Actions en masse' })).toBeInTheDocument()
+  })
+
+  it('une carte offre ses gestes : devis auto et relance', async () => {
+    servir([fiche(1, 'Alpha', { devis_auto: { pret: true } })])
+    ouvrir('?view=kanban')
+    await voir('Alpha')
+    await userEvent.click(screen.getByRole('button', { name: /^Actions du lead Alpha/ }))
+    expect(await screen.findByRole('menuitem', { name: /Devis auto/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Planifier une relance' }))
+    expect(await screen.findByRole('dialog', {}, LONG)).toHaveTextContent(/relance/i)
+  })
+})
