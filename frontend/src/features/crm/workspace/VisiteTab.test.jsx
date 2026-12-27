@@ -116,6 +116,13 @@ describe('AVIS13 — historique des visites du lead', () => {
     expect(visitesApi.createVisite).not.toHaveBeenCalled()
   })
 
+  it('Z34 — fiche d’exemple sans visite : l’onglet dit de commencer par la date', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { ...visitesDeLaFiche(), visites: [] } })
+    monterExemple()
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Commencez par la date : « Planifier une visite » vous y mène. Choisissez aujourd’hui, puis « Visite faite » paraît ici.')
+  })
+
   it('Z22 — la date posée sur la fiche relit les visites de l’onglet', async () => {
     crmApi.getLeadVisites.mockResolvedValue({ data: { ...visitesDeLaFiche(), visites: [] } })
     const { rerender } = monterExemple({ datePrevue: null })
