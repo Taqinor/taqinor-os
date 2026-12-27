@@ -169,7 +169,7 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     fireEvent.blur(select)
   }
 
-  it('Froid : la raison choisie part avec le PATCH, sans « Annuler »', async () => {
+  it('Froid : la raison part avec le PATCH, puis « Annuler » renvoie l’étape d’avant', async () => {
     const onInlineSave = vi.fn(() => Promise.resolve({}))
     const user = userEvent.setup()
     rendre({ onInlineSave })
@@ -179,7 +179,9 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     fireEvent.click(bouton)
     await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
       LEAD, 'stage', 'COLD', expect.objectContaining({ parcRaison: 'budget' })))
-    expect(toastWithUndo).not.toHaveBeenCalled()
+    await waitFor(() => expect(toastWithUndo).toHaveBeenCalled())
+    await toastWithUndo.mock.calls[0][0].onUndo()
+    expect(onInlineSave).toHaveBeenLastCalledWith(LEAD, 'stage', 'NEW', { undo: true })
   })
 
   it('avancée : « Annuler » renvoie l’étape d’avant avec le marqueur undo', async () => {

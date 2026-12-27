@@ -891,17 +891,15 @@ export default function LeadsPage() {
       if (confirmeRecul) data.confirme_recul = true
       if (parcRaison) data.parc_raison = parcRaison
       await dispatch(updateLead({ id: lead.id, data })).unwrap()
-      // ACVI9 — le parcage écrit état, raison et chatter : un « Annuler » ne
-      // re-PATCHerait que l'étape et laisserait un lead parqué hors du Froid.
-      if (parcRaison) {
-        toastSuccess('Lead rangé au Froid.')
-        return
-      }
       // Décision fondateur 08/10/2026 — sortir de « Signé » a DÉS-ACCEPTÉ le
       // devis côté serveur : un « Annuler » qui re-PATCHerait l'étape Signé
       // laisserait un lead signé sans devis accepté. Pas d'undo ici : on
       // revient en « Signé » par le SigneDialog (ré-acceptation, célébrée).
       if (prev === CONVERSION_STAGE) {
+        if (parcRaison) {
+          toastSuccess('Lead rangé au Froid.')
+          return
+        }
         const ref = devisAccepteReference(lead)
         toastSuccess(ref
           ? `Étape modifiée — le devis ${ref} est repassé en « Envoyé ».`
@@ -921,8 +919,9 @@ export default function LeadsPage() {
       // `undo` n'AUTORISE rien à lui seul — le serveur revérifie dans le
       // chatter que c'est bien le mouvement inverse exact du dernier
       // changement d'étape de ce lead, dans une fenêtre courte.
+      // L5F-274 — le Froid s'annule comme les autres étapes.
       toastWithUndo({
-        message: 'Étape modifiée.',
+        message: parcRaison ? 'Lead rangé au Froid.' : 'Étape modifiée.',
         onUndo: async () => {
           dispatch(leadStagePatched({ id: lead.id, stage: prev }))
           try {

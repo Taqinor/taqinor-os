@@ -1498,13 +1498,22 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     expect(await within(rangee).findByRole('button', { name: geste })).toBeInTheDocument()
   })
 
-  // Le Froid et la sortie de « Signé » n'offrent pas « Annuler » ; l'écriture est relue de même.
+  it('le passage au Froid offre « Annuler » : étape d\'avant avec `undo`, le lead seul est relu', async () => {
+    ecrire()
+    await deplacerParMenu(ETAPE_1, COLD_STAGE)
+    const motif = within(await screen.findByRole('dialog'))
+    await userEvent.selectOptions(motif.getByRole('combobox'), RAISONS_FROID[0][0])
+    await userEvent.click(motif.getByRole('button', { name: 'Mettre au Froid' }))
+    await screen.findByText('Lead rangé au Froid.')
+    const listes = crmApi.getLeads.mock.calls.length
+    await annulerPuisRelire('Lead rangé au Froid.', crmApi.updateLead)
+    expect(ecrits()[1]).toEqual([1, { stage: ETAPE_1, undo: true }])
+    expect(carteDans(ETAPE_1)).toHaveTextContent(RELU)
+    expect(crmApi.getLeads.mock.calls).toHaveLength(listes)
+  })
+
+  // La sortie de « Signé » n'offre pas « Annuler » ; l'écriture est relue de même.
   it.each([
-    ['le passage au Froid', ETAPE_1, COLD_STAGE, 'Lead rangé au Froid.', async () => {
-      const motif = within(await screen.findByRole('dialog'))
-      await userEvent.selectOptions(motif.getByRole('combobox'), RAISONS_FROID[0][0])
-      await userEvent.click(motif.getByRole('button', { name: 'Mettre au Froid' }))
-    }],
     ['la sortie de « Signé »', CONVERSION_STAGE, ETAPE_2, 'Étape modifiée.', async () => {
       await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
     }],

@@ -816,11 +816,10 @@ export default function ListView({
     if (precedent === valeur) return onInlineSave(lead, champ, valeur, opts)
     // ERR-W33-INLINE-STAGE — les marqueurs de la cellule Stade (`confirmeRecul`,
     // `parcRaison`) vont jusqu'au PATCH, et l'annulation porte `undo` : sans lui
-    // le serveur refuse le mouvement inverse. Mêmes exclusions que le glisser du
-    // kanban (LeadsPage `changeStage`) : un parcage et une entrée ou sortie de
-    // « Signé » ne s'annulent pas par un simple PATCH d'étape.
-    if (champ === 'stage' && (opts.parcRaison
-        || valeur === CONVERSION_STAGE || precedent === CONVERSION_STAGE)) {
+    // le serveur refuse le mouvement inverse. Même exclusion que le glisser du
+    // kanban (LeadsPage `changeStage`) : une entrée ou sortie de « Signé » ne
+    // s'annule pas par un simple PATCH d'étape.
+    if (champ === 'stage' && (valeur === CONVERSION_STAGE || precedent === CONVERSION_STAGE)) {
       return onInlineSave(lead, champ, valeur, opts)
     }
     await mutateWithUndo({

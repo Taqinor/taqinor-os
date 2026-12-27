@@ -123,11 +123,22 @@ describe('changeStage — Annuler comme le kanban (AERR119)', () => {
     expect(result.current.state.server.stage).toBe('CONTACTED')
   })
 
-  it('recul confirmé ou Froid avec raison : pas d\'« Annuler »', async () => {
+  it('recul confirmé : pas d\'« Annuler »', async () => {
     const { result } = renderHook(() => useLeadDraft(AHMED, { mode: 'edit', currentUserId: 42 }))
     await act(async () => { await result.current.changeStage('NEW', { confirmeRecul: true }) })
-    await act(async () => { await result.current.changeStage('COLD', { parcRaison: 'pas_interesse' }) })
     expect(undoToast.fn).not.toHaveBeenCalled()
+  })
+
+  it('Froid avec raison : « Annuler » renvoie l\'étape d\'avant avec undo', async () => {
+    crmApi.updateLead
+      .mockResolvedValueOnce({ data: { ...AHMED, stage: 'COLD' } })
+      .mockResolvedValueOnce({ data: { ...AHMED, stage: 'CONTACTED' } })
+    const { result } = renderHook(() => useLeadDraft(AHMED, { mode: 'edit', currentUserId: 42 }))
+    await act(async () => { await result.current.changeStage('COLD', { parcRaison: 'pas_interesse' }) })
+    expect(undoToast.fn).toHaveBeenCalledTimes(1)
+    await act(async () => { await undoToast.fn.mock.calls[0][0].onUndo() })
+    expect(crmApi.updateLead).toHaveBeenNthCalledWith(2, 1, { stage: 'CONTACTED', undo: true })
+    expect(result.current.state.server.stage).toBe('CONTACTED')
   })
 })
 
