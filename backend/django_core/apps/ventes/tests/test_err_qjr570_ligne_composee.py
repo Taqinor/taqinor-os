@@ -744,6 +744,7 @@ class ReviserSansPerdreUneLigneTests(TestCase):
 
         from apps.ventes.economie_ci import lignes_pour_economie_ci
         from apps.ventes.models import Devis, LigneDevis
+        from testkit.time import frozen
 
         v1, _user = self._avec_nettoyage(envoye=False)
         ligne = next(li for li in v1.lignes.all() if li.designation.startswith('Panneau'))
@@ -754,9 +755,10 @@ class ReviserSansPerdreUneLigneTests(TestCase):
             return sum(li['quantite'] for li in lignes_pour_economie_ci(Devis.objects.get(pk=v1.pk)) if li['panneau'])
         for role in ('panneau', None):
             LigneDevis.objects.filter(pk=ligne.pk).update(designation='Entretien inclus', role_devis=role)
-            with self.subTest(role=role):
+            with self.subTest(role=role), frozen('2026-12-27 10:00:00'):
                 self.assertEqual(panneaux(statut='brouillon', date_envoi=None), float(ligne.quantite))
-                self.assertEqual(panneaux(statut='envoye', date_envoi=timezone.now()), 2.0)  # le seul nettoyage
+                parti = {'statut': 'envoye', 'date_envoi': timezone.now()}
+                self.assertEqual(panneaux(**parti), 2.0)  # le seul nettoyage
 
     def test_lot90_a65_la_structure_pour_panneaux_suit_sa_regle_jamais_le_compte(self):
         """Lot 90, A65 — « Structure de montage pour panneaux » est la structure du devis : une par panneau au sol,
