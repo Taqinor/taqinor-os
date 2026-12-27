@@ -148,7 +148,7 @@ const ouvrir = async () => {
   return dialogue
 }
 const choisir = (dialogue, id) => fireEvent.change(within(dialogue).getByLabelText('Nouveau client'), { target: { value: String(id) } })
-const VIDE = { brouillons: [], documents_deplaces: [], a_reemettre: [], restent: [] }
+const VIDE = { brouillons: [], documents_deplaces: [], a_reemettre: [], restent: [], rien_ne_passe: true }
 const lireGroupes = (dialogue) => within(dialogue).queryAllByRole('list')
   .map((l) => [l.getAttribute('aria-label'), within(l).getAllByRole('listitem').map((li) => li.textContent)])
 const changer = (dialogue) => fireEvent.click(within(dialogue).getByRole('button', { name: 'Changer le client' }))
@@ -199,6 +199,15 @@ describe('D-CHL5-94 — CorrigerClient', () => {
       'Facture FAC-2026-0030 : à refaire, par un avoir puis une nouvelle facture au nom de Sara Alaoui',
     ]]])
     expect(dialogue).not.toHaveTextContent(/suivent|ne change de client/)
+  })
+
+  it('un acte signé dont le PDF passe : la phrase « Aucun document ne passe » n’est pas dite', async () => {
+    http.get.mockResolvedValue({ data: { ...apercu, ...VIDE, restent: apercu.restent.slice(3, 4), rien_ne_passe: false } })
+    monter()
+    const dialogue = await ouvrir()
+    choisir(dialogue, 9)
+    expect(await within(dialogue).findByText(/même s'il passe sur l'espace client de Sara Alaoui/)).toBeInTheDocument()
+    expect(within(dialogue).queryByText(/Aucun document/)).toBeNull()
   })
 
   it('des pièces au nom de deux anciens clients se lisent sous chacun', async () => {

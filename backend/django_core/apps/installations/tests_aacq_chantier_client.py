@@ -32,13 +32,13 @@ from apps.ged.selectors import documents_partages_client_portail as partages
 from apps.installations import selectors
 from apps.installations.models import Installation, InstallationActivity
 from apps.roles.models import Role
-from apps.ventes.models import BonCommande, Devis, Facture
+from apps.ventes.models import BonCommande, Devis, Facture, Paiement
 from authentication.models import Company
 
 BASE = '/api/django/installations/chantiers'
 ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
 CLES = {'client_actuel', 'client_nouveau', 'brouillons', 'documents_deplaces',
-        'a_reemettre', 'restent'}
+        'a_reemettre', 'restent', 'rien_ne_passe'}
 _CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                        / 'chantier_changement_client.json').read_text(encoding='utf-8'))
 _seq = itertools.count(1)
@@ -47,6 +47,10 @@ ACTE_SIGNE = {
     'piece': 'Livraison du matériel LIV-1', 'au_nom_de': 'Youssef Bennani',
     'a_faire': 'déjà signé, jamais réécrit ; le Directeur peut le rouvrir '
                'pour le faire signer par Sara Alaoui'}
+RECEPTION = {
+    'piece': 'Signature de réception', 'au_nom_de': 'Youssef Bennani',
+    'a_faire': 'déjà signée sur le chantier, jamais réécrite ; à faire signer '
+               'à nouveau par Sara Alaoui, avec un motif'}
 
 
 class ChantierClientTests(TestCase):
@@ -129,7 +133,7 @@ class ChangementClientTest(TestCase):
         self.signe = self._acte(T.LIVRAISON, 'signe', 'LIV-1')
         self._acte(T.RECEPTION, 'brouillon', '')
         self.contrat_pdf = self._document(
-            'Contrat CTR-1', contrats.source_ged(self.emis), self.emis.pk)
+            "Contrat d'installation CTR-1", contrats.source_ged(self.emis), self.emis.pk)
         # Attestation d'avant la trace du client : faite au nom de A.
         self.attestation = self._document(
             'Attestation', f'{builders.SOURCE_ATTESTATION}.installation',
@@ -156,9 +160,10 @@ class ChangementClientTest(TestCase):
         self.assertEqual(r.data, {
             'client_actuel': 'Youssef Bennani', 'client_nouveau': 'Sara Alaoui',
             'brouillons': ['Réception des travaux'],
-            'documents_deplaces': ['PV de réception', 'Contrat CTR-1'],
-            'a_reemettre': ["Contrat d'installation CTR-1", "Attestation d'installation"],
-            'restent': [ACTE_SIGNE]})
+            'documents_deplaces': ['PV de réception'],
+            'a_reemettre': ["Contrat d'installation CTR-1 (passe sur l'espace client "
+                            "de Sara Alaoui en attendant)", "Attestation d'installation"],
+            'restent': [ACTE_SIGNE], 'rien_ne_passe': False})
         self.chantier.refresh_from_db()
         self.assertEqual(self.chantier.client_id, self.a.pk)
         self.assertEqual(self._portail(self.b), set())
@@ -185,6 +190,7 @@ class ChangementClientTest(TestCase):
         self._vente()
         r = self._apercu(self.bureau, self.b.pk)
         self.assertEqual([r.data[c] for c in LISTES[:3]], [[], [], []])
+        self.assertIs(r.data['rien_ne_passe'], True)
         self.assertEqual(r.data['restent'], [
             {'piece': 'Devis DEV-CHL594', 'au_nom_de': 'Youssef Bennani',
              'a_faire': 'à réviser au nom de Sara Alaoui'},
@@ -204,6 +210,76 @@ class ChangementClientTest(TestCase):
         tiers = self._client('Tazi', 'Omar', '0661000004')
         self.assertEqual({p['au_nom_de'] for p in self._apercu(self.bureau, tiers.pk).data['restent']},
                          {'Youssef Bennani'})
+
+    def _payer_l_acompte(self):
+        return Paiement.objects.create(
+            company=self.company, facture=self.factures[0], montant=Decimal('18000'),
+            mode='virement', date_paiement=timezone.localdate())
+
+    def test_le_recu_de_l_acompte_suit_sa_facture_et_est_annonce(self):
+        self._vente()
+        self._payer_l_acompte()
+        r = self._apercu(self.bureau, self.b.pk)
+        self.assertEqual([p for p in r.data['restent'] if 'Reçu' in p['piece']], [
+            {'piece': "Reçu de l'acompte", 'au_nom_de': 'Youssef Bennani',
+             'a_faire': "établi d'après la facture d'acompte, à refaire avec elle"}])
+        self.assertNotIn('000', r.content.decode())  # jamais un montant
+        self.assertEqual(self._changer(self.bureau, self.b).status_code, 200)
+        self.assertEqual(self._apercu(self.bureau, self.a.pk).data['restent'], [])
+
+    def _signer_sur_le_chantier(self):
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            signe_le=timezone.now(), signature_client='data:image/png;base64,AA==',
+            signataire_nom='Youssef Bennani')
+
+    def test_la_reception_signee_sur_le_chantier_est_nommee(self):
+        self._signer_sur_le_chantier()
+        self.assertEqual(self._apercu(self.bureau, self.b.pk).data['restent'], [RECEPTION])
+        self.assertEqual(self._changer(self.bureau, self.b).status_code, 200)
+        # Vers un troisième client elle reste à A, qui a signé ; de retour chez A, rien.
+        tiers = self._client('Tazi', 'Omar', '0661000004')
+        self.assertEqual([p['au_nom_de'] for p in self._apercu(self.bureau, tiers.pk).data['restent']],
+                         ['Youssef Bennani'])
+        self.assertEqual(self._apercu(self.bureau, self.a.pk).data['restent'], [])
+        # B signe à son tour : c'est désormais la sienne.
+        self._signer_sur_le_chantier()
+        self.assertEqual([p['au_nom_de'] for p in self._apercu(self.bureau, tiers.pk).data['restent']],
+                         ['Sara Alaoui'])
+
+    def test_un_document_n_apparait_qu_une_fois(self):
+        """L'acte signé, partagé au portail : une ligne, qui dit les deux faits."""
+        signe = self._acte(T.LIVRAISON, 'signe', 'LIV-1')
+        for suffixe, langue in (('', 'fr'), (' (traduction arabe)', 'ar')):
+            self._document(f'Livraison du matériel LIV-1{suffixe}',
+                           contrats.source_ged(signe, langue), signe.pk)
+        r = self._apercu(self.bureau, self.b.pk)
+        self.assertEqual(r.data['documents_deplaces'], [])
+        self.assertEqual(r.data['restent'], [{**ACTE_SIGNE, 'a_faire': (
+            "déjà signé, jamais réécrit, même s'il passe sur l'espace client de Sara Alaoui ; "
+            'le Directeur peut le rouvrir pour le faire signer par Sara Alaoui')}])
+        self.assertIs(r.data['rien_ne_passe'], False)
+        self.assertEqual(self._changer(self.bureau, self.b).status_code, 200)
+        self.assertIn('Livraison du matériel LIV-1', self._portail(self.b))
+        # Vers son signataire, l'acte repasse : là, il est nommé avec ce qui passe.
+        self.assertIn('Livraison du matériel LIV-1',
+                      self._apercu(self.bureau, self.a.pk).data['documents_deplaces'])
+
+    def test_deux_depots_vivants_du_meme_document_ne_font_qu_une_ligne(self):
+        premier = self._document('PV de réception', builders.SOURCE_PV_RECEPTION, self.chantier.pk)
+        second = Document.objects.create(
+            company=self.company, folder=premier.folder, nom=premier.nom,
+            custom_data=premier.custom_data)
+        ged.partager_document_avec_client_portail(second, self.a.pk)
+        self.assertEqual(self._apercu(self.bureau, self.b.pk).data['documents_deplaces'],
+                         ['PV de réception'])
+
+    def test_un_acte_annule_encore_partage_ne_passe_pas(self):
+        annule = self._acte(T.CONTRAT, 'annule', 'CTR-9')
+        self._document("Contrat d'installation CTR-9", contrats.source_ged(annule), annule.pk)
+        r = self._apercu(self.bureau, self.b.pk)
+        self.assertEqual((r.data['documents_deplaces'], r.data['rien_ne_passe']), ([], True))
+        self.assertEqual(self._changer(self.bureau, self.b).status_code, 200)
+        self.assertEqual(self._portail(self.b), set())
 
     def test_le_bon_de_commande_reste_a_l_ancien_client_sauf_annule(self):
         commande = BonCommande.objects.create(
@@ -297,7 +373,7 @@ class ChangementClientTest(TestCase):
         self.chantier.refresh_from_db()
         self.assertEqual(self.chantier.client_id, self.a.pk)
         self.assertEqual(self._apercu(self.directeur, self.b.pk).data['documents_deplaces'],
-                         ['PV de réception', 'Contrat CTR-1'])
+                         ['PV de réception'])
         r = self._changer(self.directeur, self.b, **ENTETE)
         self.assertEqual(r.status_code, 200, r.content)
         self.chantier.refresh_from_db()
