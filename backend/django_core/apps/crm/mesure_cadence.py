@@ -52,16 +52,8 @@ ISSUES_JOINT = ('joint', 'interesse')
 #: geste n'ait changé.
 STATUTS_CLOS_HUMAIN = ('fait', 'sautee')
 
-#: Nom de la colonne d'issue portée par ``RelanceEtape`` depuis CAD118. Tant
-#: qu'elle n'existe pas, l'issue se retrouve par la fenêtre d'appariement
-#: ci-dessous — c'est exactement le bricolage que CAD118 supprime.
+#: Nom de la colonne d'issue portée par ``RelanceEtape`` depuis CAD118.
 CHAMP_ISSUE = 'outcome'
-
-#: Fenêtre d'appariement de REPLI entre une touche close et la ligne de
-#: chatter écrite par la MÊME requête (même valeur et même raisonnement que
-#: ``selectors._JOURNAL_FENETRE`` : une requête HTTP, pas une journée). Elle
-#: casse en silence dès qu'un traitement ralentit — d'où CAD118.
-FENETRE_APPARIEMENT = datetime.timedelta(minutes=2)
 
 #: Profondeur par défaut des mesures, en jours. 90 et non 30 : un agrégat
 #: croisé (touche × heure × jour × canal) sur 30 jours n'a presque aucune
@@ -77,52 +69,10 @@ def _colonne_issue_disponible():
 
 
 def _issues_par_touche(touches, company):
-    """``{id de touche: issue}`` pour un lot de touches closes.
-
-    Deux chemins, un seul contrat de sortie :
-
-    * la colonne d'issue existe (CAD118) → elle est lue telle quelle, en UNE
-      requête ;
-    * sinon → repli d'appariement : la ligne de chatter écrite par la même
-      requête que la clôture (même lead, même auteur, à moins de deux minutes
-      de ``traite_le``). Deux requêtes au total, jamais une par touche.
-    """
-    from .models import LeadActivity
-
-    if _colonne_issue_disponible():
-        return {ligne['id']: (ligne.get(CHAMP_ISSUE) or '')
-                for ligne in touches.values('id', CHAMP_ISSUE)}
-
-    closes = list(touches.values('id', 'lead_id', 'traite_par_id', 'traite_le'))
-    if not closes:
-        return {}
-    instants = [c['traite_le'] for c in closes if c['traite_le'] is not None]
-    if not instants:
-        return {}
-    activites = list(
-        LeadActivity.objects
-        .filter(company=company,
-                lead_id__in={c['lead_id'] for c in closes},
-                created_at__gte=min(instants) - FENETRE_APPARIEMENT,
-                created_at__lte=max(instants) + FENETRE_APPARIEMENT)
-        .exclude(outcome='')
-        .values('lead_id', 'user_id', 'created_at', 'outcome'))
-    par_lead = {}
-    for activite in activites:
-        par_lead.setdefault(activite['lead_id'], []).append(activite)
-
-    issues = {}
-    for close in closes:
-        instant = close['traite_le']
-        if instant is None:
-            continue
-        for activite in par_lead.get(close['lead_id'], ()):
-            if activite['user_id'] != close['traite_par_id']:
-                continue
-            if abs(activite['created_at'] - instant) <= FENETRE_APPARIEMENT:
-                issues[close['id']] = activite['outcome'] or ''
-                break
-    return issues
+    """``{id de touche: issue}`` pour un lot de touches closes, lu sur la
+    colonne d'issue de CAD118, en UNE requête."""
+    return {ligne['id']: (ligne.get(CHAMP_ISSUE) or '')
+            for ligne in touches.values('id', CHAMP_ISSUE)}
 
 
 def _pct(numerateur, denominateur):
