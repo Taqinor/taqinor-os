@@ -109,3 +109,38 @@ class VeilleSansReveilTests(TestCase):
         self.assertEqual(self.touche.statut, ANNULEE)
         self.assertTrue(self.lead.relance_etapes.filter(
             cadence='reveil', statut=A_FAIRE).exists())
+
+    def _veille_avec_suite(self):
+        """L5S-046 — appel de mercredi 18 h mis en veille à jeudi 9 h
+        (+15 h), trois étapes derrière lui."""
+        def le(jour, heure, minute=0):
+            return datetime.datetime(2026, 9, jour, heure, minute,
+                                     tzinfo=horaires.CASABLANCA)
+
+        self.touche.due_at = le(23, 18)
+        self.touche.save(update_fields=['due_at'])
+        suivantes = [
+            RelanceEtape.objects.create(
+                company=self.company, lead=self.lead, cadence='contact',
+                ordre=ordre, canal=canal, libelle=canal, due_at=quand,
+                due_date=quand.date(), cadence_depart=GEL)
+            for ordre, canal, quand in (
+                (3, 'appel', le(24, 10)), (4, 'whatsapp', le(24, 18)),
+                (5, 'appel', le(27, 16, 30)))]
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.touche.pk}/reporter/',
+            {'mode': 'veille', 'due_at': le(24, 9).isoformat()},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        for etape in [self.touche, *suivantes]:
+            etape.refresh_from_db()
+        return [e.due_at.astimezone(horaires.CASABLANCA)
+                for e in [self.touche, *suivantes]], le
+
+    def test_la_veille_ne_pose_rien_la_nuit_ni_le_week_end(self):
+        echeances, le = self._veille_avec_suite()
+
+        # Heure choisie gardée ; jeudi 1 h devient vendredi 9 h ; le message
+        # ne le précède pas ; l'appel du dimanche reste le dimanche.
+        self.assertEqual(echeances, [
+            le(24, 9), le(25, 9), le(25, 9), le(27, 16, 30)])
