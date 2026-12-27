@@ -1,4 +1,4 @@
-"""L5F-065 (D-CRXB, S-49) — champs servis et écrits en liste explicite.
+"""L5F-065 / L5F-066 (D-CRXB, S-49) — champs servis et écrits en liste explicite.
 
 Un champ AJOUTÉ au modèle ne doit plus entrer dans l'API tant que personne ne
 l'a ajouté à ``Meta.fields``. Sans migration ni modèle de test : on prouve la
@@ -6,11 +6,12 @@ propriété sur la classe — ``Meta.fields`` est une liste écrite, et les cham
 du modèle qui n'y sont pas sont exactement ceux figés ici. Un champ neuf rougit
 donc ce test tant qu'on n'a pas décidé s'il est servi.
 
-Fichier neuf : aucun test existant ne porte sur le contrat du
-sérialiseur sans base de données.
+Fichier neuf : aucun test existant ne porte sur le contrat des deux
+sérialiseurs sans base de données.
 """
 from django.test import SimpleTestCase
 
+from apps.crm.serializers_clients import ClientSerializer
 from apps.crm.serializers_lead import LeadSerializer
 
 
@@ -37,4 +38,9 @@ class _ChampsExplicites:
 
 class LeadChampsExplicitesTests(_ChampsExplicites, SimpleTestCase):
     serializer = LeadSerializer
+    non_servis = ['search_vector']
+
+
+class ClientChampsExplicitesTests(_ChampsExplicites, SimpleTestCase):
+    serializer = ClientSerializer
     non_servis = ['search_vector']
