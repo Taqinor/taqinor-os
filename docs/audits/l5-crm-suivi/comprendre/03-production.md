@@ -44,8 +44,11 @@ A est la commerciale principale. Limite : un appel passé sans être noté dans 
 
 ## 6. Les appareils
 - Ordinateur : 2 071 « Fait », 971 ouvertures de WhatsApp, 49 reports. Téléphone : 362 « Fait », 321 WhatsApp, 9 reports.
-- Le bouton « Appeler » de l'ERP n'a servi que 23 fois en 90 jours pour 1 143 appels faits : le numéro est composé
-  ailleurs (son téléphone), l'ERP sert à noter l'issue.
+- Le numéro n'a été composé depuis l'ERP que 23 fois en 90 jours pour 1 143 appels faits : il est composé ailleurs
+  (son téléphone), l'ERP sert à noter l'issue.
+  **Correction du 27/12 (trouvée par la lane Z7)** : ce compteur (`cadence_views.py::appel_compose`) compte le geste
+  de composition du numéro, PAS l'ouverture du script d'appel. Aucun compteur de l'ouverture du script n'a été lu :
+  on ne sait donc pas combien de fois le script est ouvert.
 
 ## Ce que cela dit pour la suite
 1. La file du jour est faite, à l'heure, par la personne principale : le mécanisme de base marche et ne doit pas être cassé.
@@ -75,3 +78,38 @@ Autres faits :
 - Notes : 342 étapes faites sur 2 315 portent une note (15 %), longueur médiane 27 caractères ; 259 appels sur 1 144.
 - WhatsApp : 1 292 ouvertures depuis l'ERP pour 1 169 messages faits : les messages sont bien ouverts depuis l'outil. Les
   enchaînements de moins d'une minute sont donc compatibles avec des envois en série, pas forcément des coches à vide.
+
+## Zoom du round 5 (27/12, script `lecture_prod_suivi3.py`, lecture seule) : le délai change-t-il le résultat ?
+
+238 fiches arrivées entre 90 et 14 jours avant la lecture (200 venues de la publicité Meta, 38 saisies), import
+d'essai exclu. « Jointe » = un appel noté avec une issue de contact. « Devis ou plus » = étape devis envoyé, relance
+ou signé au jour de la lecture.
+
+| Arrivée | Fiches | Jointes au téléphone | Devis ou plus | Signées |
+|---|---|---|---|---|
+| Semaine, 9 h à 18 h | 93 | 57 (61 %) | 57 (61 %) | 3 |
+| Semaine, hors heures | 82 | 46 (56 %) | 41 (50 %) | 0 |
+| Week-end | 63 | 36 (57 %) | 29 (46 %) | 0 |
+
+| Délai du premier geste humain | Fiches | Jointes au téléphone | Devis ou plus | Signées |
+|---|---|---|---|---|
+| Moins d'une heure | 57 | 36 (63 %) | 37 (64 %) | 2 |
+| 1 à 4 h | 21 | 15 (71 %) | 11 (52 %) | 0 |
+| 4 à 24 h | 77 | 50 (64 %) | 41 (53 %) | 0 |
+| Plus de 24 h | 67 | 38 (56 %) | 33 (49 %) | 0 |
+| Jamais de geste | 16 | 0 | 5 (31 %) | 1 |
+
+Ce que cela dit, et ce que cela ne dit pas :
+- Joindre le client dépend peu du délai : 63 % sous une heure, 56 % après 24 h.
+- Arriver au devis baisse avec le délai (64 % sous une heure, 49 % après 24 h) et avec l'arrivée le week-end
+  (46 % contre 61 % en semaine aux heures de travail). L'écart est de 15 points sur de petits nombres.
+- Ce n'est PAS une preuve de cause : les fiches du soir et du week-end peuvent être différentes (moins décidées),
+  et 3 signatures ne permettent aucune conclusion sur la vente.
+- 40 des 63 fiches du week-end reçoivent leur premier geste après plus de 24 h ; 1 seule sous une heure.
+- 5 fiches sans aucun geste humain sont pourtant à « devis ou plus », dont 1 signée : le travail s'est fait hors de
+  la file.
+
+**Non réconcilié** : avec ce filtre (fiches de moins de 90 jours, ouvertes, hors « ne plus contacter », hors import
+d'essai), 2 fiches seulement sont sans prochaine étape, toutes deux nouvelles et sans aucune étape. La lecture
+précédente en comptait 25. L'écart vient au moins en partie du filtre « ne plus contacter », absent du premier
+comptage ; je n'ai pas vérifié le reste. Le chiffre de 25 ne doit donc pas fonder une exigence sans recomptage.
