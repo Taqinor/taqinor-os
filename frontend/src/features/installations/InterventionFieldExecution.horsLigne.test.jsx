@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 // « Sur le toit », ses photos et ses gestes avec la VRAIE file et la VRAIE copie du téléphone (en mémoire sous jsdom).
 const api = vi.hoisted(() => Object.fromEntries([
@@ -1067,6 +1067,21 @@ describe('D-CHL5-75 — aucune photo de chantier avant la sécurité signée', (
     monter(<PhotosPanel intervention={{ id: 77 }} terrain />)
     expect(await screen.findByText(PHRASE)).toBeInTheDocument()
     for (const geste of gestes()) expect(geste).toBeDisabled()
+  })
+
+  it('B5-11 — sous la phrase, un bouton mène à la signature de la sécurité', async () => {
+    const Adresse = () => { const l = useLocation(); return <span data-testid="adresse">{l.pathname + l.search}</span> }
+    monter(<><PhotosPanel intervention={{ id: 77 }} terrain /><Adresse /></>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Signer la sécurité' }))
+    expect(screen.getByTestId('adresse')).toHaveTextContent('/ma-journee/sur-le-toit/77?detail=safety')
+  })
+
+  it('B5-11 — dans « Tout le détail », le même bouton ouvre la partie Sécurité, même si l’adresse la nommait déjà', async () => {
+    render(<MemoryRouter initialEntries={['/x?detail=safety']}><SurLeToit intervention={{ id: 77 }} /></MemoryRouter>)
+    const parties = within(await screen.findByRole('navigation', { name: 'Parties de l’intervention' }))
+    await userEvent.click(parties.getByRole('button', { name: 'Photos' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Signer la sécurité' }))
+    expect(parties.getByRole('button', { name: 'Sécurité' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('la signature, posée dans le panneau d’à côté, libère la photo sans quitter l’écran', async () => {

@@ -1793,7 +1793,7 @@ function InterventionFlowSheet({
           <TabsContent value="safety" forceMount hidden={tab !== 'safety'}><SafetyPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="fiche" forceMount hidden={tab !== 'fiche'}><FichePanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="plan" hidden={tab !== 'plan'}><PlanPoseTerrain installationId={interv.installation} /></TabsContent>
-          <TabsContent value="photos" forceMount hidden={tab !== 'photos'}><PhotosPanel intervention={interv} onChanged={panelChanged} terrain /></TabsContent>
+          <TabsContent value="photos" forceMount hidden={tab !== 'photos'}><PhotosPanel intervention={interv} onChanged={panelChanged} terrain versSecurite={() => changeTab('safety')} /></TabsContent>
           <TabsContent value="serials" forceMount hidden={tab !== 'serials'}><SerialsPanel intervention={interv} onChanged={panelChanged} terrain /></TabsContent>
           <TabsContent value="conso" forceMount hidden={tab !== 'conso'}><ConsommationPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="memos" forceMount hidden={tab !== 'memos'}><MemosPanel intervention={interv} onChanged={panelChanged} /></TabsContent>

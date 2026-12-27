@@ -838,7 +838,7 @@ function RafaleAVerifier({ rafale, busy, onPivoter, onRetirer, onEnvoyer, onEffa
   )
 }
 // `terrain` : l'écran de l'équipe sur place, où la photo attend la signature de la sécurité ; le bureau n'est pas concerné.
-export function PhotosPanel({ intervention, onChanged, terrain = false }) {
+export function PhotosPanel({ intervention, onChanged, terrain = false, versSecurite }) {
   const id = intervention.id
   // Ajout refusé par le serveur : les photos se voient, sans aucun geste de prise. La corbeille suit `peut_supprimer`.
   const ajoutOuvert = ecritureOuverte(intervention, 'ajouter_photo')
@@ -1015,7 +1015,7 @@ export function PhotosPanel({ intervention, onChanged, terrain = false }) {
       <OfflineSyncIndicator />
       {copieDu && <p role="status" className="text-[13px] text-muted-foreground">Copie gardée sur ce téléphone à {heureMaroc(copieDu)}</p>}
       {ajoutOuvert && (<>
-        <AvisPhotoSecurite photo={securite} />
+        <AvisPhotoSecurite photo={securite} versSecurite={versSecurite ?? (() => navigate(`/ma-journee/sur-le-toit/${id}?detail=safety`))} />
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
           className="hidden" onChange={onFile} />
         <input ref={burstRef} type="file" accept="image/png,image/jpeg,image/webp"
@@ -1325,7 +1325,7 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
         {onglet === 'safety' && <SafetyPanel {...p} />}
         {onglet === 'fiche' && <FichePanel {...p} />}
         {onglet === 'plan' && <PlanPoseTerrain installationId={stop.installation} />}
-        {onglet === 'photos' && <PhotosPanel {...p} terrain />}
+        {onglet === 'photos' && <PhotosPanel {...p} terrain versSecurite={() => setOnglet('safety')} />}
         {onglet === 'serials' && <SerialsPanel {...p} terrain />}
         {onglet === 'conso' && <ConsommationPanel {...p} />}
         {onglet === 'memos' && <MemosPanel {...p} />}
