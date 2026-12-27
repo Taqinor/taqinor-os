@@ -49,7 +49,6 @@ backend/django_core/apps/adsengine/serializers.py::FlightPhaseSerializer.plan  #
 backend/django_core/apps/crm/serializers.py::AppointmentSerializer.lead  # validateur manuel : à convertir
 backend/django_core/apps/crm/serializers.py::PointContactSerializer.lead  # validateur manuel : à convertir
 backend/django_core/apps/crm/serializers.py::SavedViewSerializer.user  # validateur manuel : à convertir
-backend/django_core/apps/crm/serializers.py::SiteProfileSerializer.client  # validateur manuel : à convertir
 backend/django_core/apps/crm/serializers_clients.py::ConcurrentPerteSerializer.lead  # validateur manuel : à convertir
 backend/django_core/apps/crm/serializers_clients.py::ParrainageSerializer.filleul_client  # validateur manuel : à convertir
 backend/django_core/apps/crm/serializers_clients.py::ParrainageSerializer.filleul_lead  # validateur manuel : à convertir

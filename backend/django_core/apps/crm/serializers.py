@@ -5,6 +5,7 @@ from rest_framework import serializers
 from core.champs_stricts import (
     ChampsStrictsBornesMixin, ChampsStrictsMixin, IdInconnu404Mixin,
 )
+from core.mixins import SameCompanyFKSerializerMixin
 from core.parseurs import ObjetJSON
 
 from .params_requete import UniciteEn409Mixin
@@ -43,12 +44,13 @@ def nom_affichable_responsable(user) -> str | None:
 # DC12 — Profil site/énergie réutilisable par client ─────────────────────────
 
 class SiteProfileSerializer(UniciteEn409Mixin, _ClientEnPorteeMixin,
-                            ChampsStrictsMixin, serializers.ModelSerializer):
+                            SameCompanyFKSerializerMixin, ChampsStrictsMixin,
+                            serializers.ModelSerializer):
     """DC12 — profil site/énergie réutilisable, attaché au client.
 
     Société posée CÔTÉ SERVEUR (HiddenField — jamais lue du corps de requête,
     multi-tenant). Le client référencé doit appartenir à la même société
-    (validate_client). Une seule fiche par client (OneToOne).
+    (``same_company_fields``) et à la portée du rôle. Une seule fiche par client (OneToOne).
 
     CI #997 api-fuzz : décimaux / textes / booléens STRICTS (``ChampsStrictsMixin``)
     — un nombre JSON pour un décimal-chaîne (``pompe_debit_m3h: 0``) est un 400,
@@ -56,6 +58,7 @@ class SiteProfileSerializer(UniciteEn409Mixin, _ClientEnPorteeMixin,
     company = serializers.HiddenField(default=_CurrentCompanyDefault())
     gps_lat = CoordonneeGps(90)
     gps_lng = CoordonneeGps(180)
+    same_company_fields = ('client',)
 
     class Meta:
         model = SiteProfile
@@ -71,12 +74,6 @@ class SiteProfileSerializer(UniciteEn409Mixin, _ClientEnPorteeMixin,
             'date_creation', 'date_modification',
         ]
         read_only_fields = ['date_creation', 'date_modification']
-
-    def validate_client(self, value):
-        req = self.context.get('request')
-        if req and value and value.company_id != req.user.company_id:
-            raise serializers.ValidationError('Client inconnu.')
-        return value
 
 
 # FG36 — Modèles de messages WhatsApp/SMS ─────────────────────────────────────
