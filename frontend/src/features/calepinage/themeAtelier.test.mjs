@@ -1198,7 +1198,7 @@ test('R41-2 : la colonne « Du soleil au réseau » ne descend jamais sous la la
   const pistes = poste['grid-template-columns'].split(/\s+(?![^(]*\))/)
   const gap = px(poste.gap)
   const rangee = pistes.reduce((s, p) => s + (px(p) || 0), 0) + gap * (pistes.length - 1)
-  assert.equal(rangee, 282)
+  assert.equal(rangee, 228) // lot 92 : le nom du poste à 146 px, la maquette v2
   const [, droite] = valeursFeuille(src, '.cal-res-milieu')['grid-template-columns'].split(/\s+(?![^(]*\))/)
   const min = px(/^minmax\((\d+px),/.exec(droite)?.[1])
   assert.ok(min >= rangee + 2 * 24 + 15, `colonne de droite : ${droite}`)

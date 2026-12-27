@@ -263,13 +263,9 @@
       "Avancé",
       "Production la première année",
       "par kWc",
-      "Année basse",
-      "Dans 25 ans",
       "De la consommation",
       "Pourquoi ce chiffre ?",
       "Pertes au total",
-      "Dans la plage habituelle",
-      "Même site, mêmes panneaux",
       "Mois par mois",
       "produits",
       "consommés",
@@ -277,7 +273,6 @@
       "Année",
       "Journée type",
       "Du soleil au réseau",
-      "Voir les 22 étapes",
       "Soleil reçu",
       "Ombres proches",
       "Poussière",
@@ -297,6 +292,26 @@
       {
         "libelle": "Écart avec PVGIS",
         "raison": "Dépend de l’état (D-ACAL-202) : la tuile n’apparaît que si l’écart avec PVGIS est réellement calculé ; sans écart servi, trois tuiles et aucun « — »."
+      },
+      {
+        "libelle": "Année basse",
+        "raison": "Dépend de l’état : la pastille existe quand le P90 est servi ; le banc n’a ni plusieurs années de météo ni variabilité saisie, le serveur ne le calcule pas."
+      },
+      {
+        "libelle": "Dans 25 ans",
+        "raison": "Dépend de l’état : la pastille existe quand la fiche du module porte sa dégradation ; sans elle, le pied dit le champ à renseigner."
+      },
+      {
+        "libelle": "Dans la plage habituelle",
+        "raison": "Dépend de l’état : le serveur ne publie aucune plage de pertes totales (« aucune bande sourcée ») ; servie, la réglette et la phrase s’affichent."
+      },
+      {
+        "libelle": "Même site, mêmes panneaux",
+        "raison": "Phrase de la tuile « Écart avec PVGIS », absente tant que l’écart n’est pas calculé (D-ACAL-202)."
+      },
+      {
+        "libelle": "Voir les 22 étapes",
+        "raison": "Le nombre d’étapes est celui de la simulation : « Voir les 26 étapes » sur le banc."
       }
     ]
   },

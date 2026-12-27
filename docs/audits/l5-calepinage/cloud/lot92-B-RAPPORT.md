@@ -80,6 +80,43 @@ Le banc ne trouve plus de libellé manquant sur « Documents » : 18 sont passé
   `themeAtelier.test.mjs` (« lot 40 »).
 - **Geste** : 1440 × 900, étape Documents, un dossier avec un point à régler, puis un dossier avec plusieurs points.
 
+## P3a — ACAL1302, étape Résultats 1440 × 900 (`Resultats.dc.html`)
+
+Corrigé :
+
+| Écart | Maquette | Avant | Après |
+|---|---|---|---|
+| « Mois par mois » | 760 × 448 | 760 × 312 | 760 × 448 |
+| « Du soleil au réseau » | tous les postes visibles | coupée à « Chaleur » | tous visibles, postes de 44 px, bouts de 52 px |
+| Barres des postes | 264 px, nom à 146 px | 210 px, nom à 200 px | 264 px, nom à 146 px |
+| Point doré des valeurs publiées | Poussière, Autres pertes | absent | présent |
+| Paragraphe « Effet sur la production… » | absent | deux lignes sous le titre | dans « Voir les N étapes », là où les deux grandeurs se lisent |
+| « Soleil reçu » | « Soleil reçu » | « Soleil reçu par les panneaux » | « Soleil reçu » |
+| Rangée du bas | une carte de 970 × 104 et le bouton | trois blocs, sous un filet | une carte de 970 × 104 et le bouton |
+| Titre du bas | « Ce que ce résultat suppose », « 3 valeurs publiées, pas mesurées… » | « Pertes supposées », « 3 pertes appliquées au calcul » | celui de la maquette, si les trois sont bien des valeurs publiées |
+| « Préparer les documents » | 330 × 104, rayon 22 | 340 × 52 | 330 × 104, rayon 22 (résultat complet, Guidé, bureau) |
+| Phrase sous la production | « année moyenne », 10 px sous le chiffre | « année moyenne (P50) », 44 px sous le chiffre | « année moyenne », 10 px sous le chiffre |
+| Points de la courbe | sur le trait | cachés par le trait | sur le trait |
+
+Écarts restants :
+
+| Écart | Maquette | Écran | Pourquoi |
+|---|---|---|---|
+| Tuile « Écart avec PVGIS » | présente | absente | D-ACAL-202 : seulement si l'écart est calculé ; PVGIS injoignable |
+| Pastilles « Année basse » et « Dans 25 ans » | présentes | absentes | valeurs non servies sur ce dossier : pas de variabilité météo, pas de dégradation sur la fiche du module |
+| Réglette et « Dans la plage habituelle » | présentes | absentes | le serveur ne publie aucune plage totale (« aucune bande sourcée ») |
+| « Production sur la durée… » dans la carte du bas | absent | 2 lignes de 12 px | dit le champ à renseigner ; disparaît avec la dégradation |
+| « 4 points électriques restent à régler » | absent | 33 px au-dessus de la carte de droite | état du dossier |
+| « + N étapes non comptées », « non compté » | absents | sous 4 postes | état du dossier |
+| « Montrer au client » | absent | bandeau | D-ACAL-271 |
+
+- **Changement voulu** : ACAL1958 donnait un seul gabarit de 340 × 52 au bouton du bas. La maquette v2, qui fait foi (D-ACAL-233), le
+  veut à 330 × 104 sur le résultat complet ; les états « incomplet » et « avant simulation » gardent 340 × 52.
+- Avec un devis lié, le milieu descend de 448 à 390 px : la ligne qui dit ce que le devis annonce reste visible sans défiler. Écrit
+  dans la feuille de style, pas encore vu à l'écran avec un tel dossier.
+- **Tests** : `EtapeResultats.test.jsx` (« trois pertes servies »), `themeAtelier.test.mjs` (« R41-2 »).
+- **Geste** : 1440 × 900 puis 1280 × 800, étape Résultats d'un dossier simulé.
+
 ## Pour cloud A
 
 - **Rampe v2.** `LANGAGE.md` fixe sept teintes à pas égaux : `[0,34,78] [42,63,109] [87,93,109] [125,124,120] [165,156,116] [210,192,96]
