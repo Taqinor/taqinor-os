@@ -466,6 +466,29 @@ describe('Un refus nommé se place sous SON champ, avec le nom du champ, la sais
     expect(screen.getByTestId('erreur-rappel-le')).toHaveTextContent(DATE_INVALIDE)
   })
 
+  it('date ET heure refusées : les deux messages, chacun sous son nom', async () => {
+    await faireRefuser({ erreurs: { rappel_le: 'Jour refusé.', rappel_heure: 'Horaire refusé.' } })
+    const erreur = await screen.findByTestId('erreur-rappel-le')
+    expect(erreur).toHaveTextContent('« Rappeler le » : Jour refusé.')
+    expect(erreur).toHaveTextContent('« Heure » : Horaire refusé.')
+  })
+
+  it.each([
+    ['sous « erreurs »', { erreurs: { rappel_le: REFUS, cle_future: 'Autre refus.' } }],
+    ['à la racine', { rappel_le: REFUS, cle_future: 'Autre refus.' }],
+  ])('champ connu et clé inconnue (%s) : rien n’est perdu', async (_forme, data) => {
+    await faireRefuser(data)
+    expect(await screen.findByTestId('erreur-rappel-le')).toHaveTextContent(REFUS)
+    expect(screen.getByTestId('erreur-outcome')).toHaveTextContent('Autre refus.')
+  })
+
+  it('« Sauter » refusé sur un champ que son panneau ne montre pas : dit quand même', async () => {
+    monter({ onSauter: vi.fn(() => Promise.reject(refus400({ rappel_le: REFUS }))) })
+    ouvrirSauter()
+    confirmer()
+    expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent(REFUS)
+  })
+
   it('« Reporter » refusé : le message est décrit par la date, qui reste', async () => {
     monter({ onReporter: vi.fn(() => Promise.reject(refus400({ rappel_le: REFUS }))) })
     ouvrirReporter()
@@ -503,4 +526,15 @@ describe('Un refus nommé se place sous SON champ, avec le nom du champ, la sais
     expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 
+  it('« Déléguer » refusé sur une clé inconnue : le message s’affiche', async () => {
+    await deleguer({ cle_future: ['Autre refus.'] })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Autre refus.')
+  })
+
+  it('« Déléguer » refusé sur un champ et une clé inconnue : les deux s’affichent', async () => {
+    await deleguer({ vers: [REFUS], cle_future: ['Autre refus.'] })
+    await screen.findByText('Autre refus.')
+    expect(screen.getAllByRole('alert').map((a) => a.textContent))
+      .toEqual([`« Collègue » : ${REFUS}`, 'Autre refus.'])
+  })
 })

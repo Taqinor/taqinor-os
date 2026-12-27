@@ -76,6 +76,11 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
     clearAll()
   }
 
+  // Un refus sur une clé que la boîte ne range sous aucun champ se dit quand même.
+  const autresRefus = Object.entries(errors)
+    .filter(([cle]) => !['vers', 'de', 'prevenir_clients'].includes(cle))
+    .map(([, message]) => message).join(' ')
+
   const deleguer = () => {
     if (!vers) {
       setFromResponse({ vers: ['Choisissez le collègue à qui confier les dossiers.'] })
@@ -144,8 +149,8 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
             {nommerRefus('Étape de passation', errors.prevenir_clients)}
           </p>
         )}
-        {errors.submit && (
-          <p role="alert" className="text-sm text-destructive">{errors.submit}</p>
+        {autresRefus && (
+          <p role="alert" className="text-sm text-destructive">{autresRefus}</p>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Annuler</Button>

@@ -11,7 +11,7 @@ import {
   VEILLE_PROPOSEE_APRES_JOURS, composerPayload, envoyerFait,
   confirmerReporter, confirmerSauter, confirmerPiece,
 } from './envoiFait'
-import { erreursDuRefus, nommerErreurs, nommerRefus } from './refusGeste'
+import { erreursDuRefus, nommerErreurs, nommerRefus, repartirRefus } from './refusGeste'
 import BarreGestes from './BarreGestes'
 import EnteteEtape from './EnteteEtape'
 import PanneauFait from './PanneauFait'
@@ -431,34 +431,16 @@ export default function RelanceEtapeRow({
   const afficherRefus = (err) => {
     const erreurs = nommerErreurs(erreursDuRefus(err),
       panel === 'reporter' ? 'Reporter au' : 'Rappeler le')
-    const champ = erreurs?.outcome || erreurs?.reponse || erreurs?.etape
-    if (champ) setErreurOutcome(champ)
-    // CAD27 — la date refusée par le serveur s'affiche SOUS son champ.
-    if (erreurs?.rappel_le) setErreurRappel(erreurs.rappel_le)
-    // CAD10 — de même pour le motif de refus, le motif junk (CAD11) et le
-    // motif de perte (« Perdu — clore le dossier »).
-    if (erreurs?.motif_refus) setErreurMotif(erreurs.motif_refus)
-    if (erreurs?.perdu_junk) setErreurMotif(erreurs.perdu_junk)
-    if (erreurs?.motif_perte) setErreurMotif(erreurs.motif_perte)
-    // CIQ509 — la raison d'attente refusée s'affiche SOUS son sélecteur.
-    if (erreurs?.raison_attente) setErreurRaison(erreurs.raison_attente)
-    // CADV119 — le frein refusé (409) s'affiche SOUS son sélecteur, le choix reste.
-    if (erreurs?.frein_principal) setErreurFrein(nommerRefus('Frein principal', REFUS_FREIN_DECISION))
-    // CAD63 — la langue refusée s'affiche SOUS sa case.
-    if (erreurs?.langue) setErreurLangue(erreurs.langue)
-    // SUIVI-REFUS — Fait, Sauter et Reporter passent ici, et le parent ne
-    // double plus un refus NOMMÉ par un toast : ce refus ne doit donc JAMAIS
-    // rester muet. Une clé que l'écran ne range sous aucun champ (le `mode`
-    // d'un report, une clé future du serveur) montre son premier message sous
-    // le geste ; sans message du tout, la phrase claire du statut HTTP.
-    const rangee = champ || erreurs?.rappel_le || erreurs?.motif_refus
-      || erreurs?.perdu_junk || erreurs?.motif_perte || erreurs?.langue
-      || erreurs?.raison_attente || erreurs?.frein_principal
-    if (!rangee) {
-      const premier = erreurs
-        ? Object.values(erreurs).flat().find((m) => typeof m === 'string' && m) : null
-      setErreurOutcome(premier || messageRefus(err))
-    }
+    // Chaque champ sous SON champ (date, motifs, raison, frein, langue) ; le
+    // reste sous le geste. Un refus NOMMÉ n'a pas de toast : jamais muet.
+    const refus = repartirRefus(erreurs, panel, reponseChoisie)
+    if (refus.rappel) setErreurRappel(refus.rappel)
+    if (refus.motif) setErreurMotif(refus.motif)
+    if (refus.raison) setErreurRaison(refus.raison)
+    // CADV119 — le frein refusé (409) garde le choix et dit sa phrase d'écran.
+    if (refus.frein) setErreurFrein(nommerRefus('Frein principal', REFUS_FREIN_DECISION))
+    if (refus.langue) setErreurLangue(refus.langue)
+    if (refus.general || refus.muet) setErreurOutcome(refus.general || messageRefus(err))
   }
 
   // L'envoi lui-même vit dans `envoiFait.js` ; la ligne lui passe son état.
