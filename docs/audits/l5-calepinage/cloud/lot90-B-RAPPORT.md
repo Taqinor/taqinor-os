@@ -210,6 +210,54 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
 - **À rejouer** : téléphone 390 × 664, dossier avec un brouillon d'un autre poste et une autre alerte : une rangée « +1 alerte ·
   Détail · Reprendre · Effacer », rien l'un sur l'autre. Bureau 1440 × 900, liste : pied de carte sur une ligne, cartes ≤ 338 px.
 
+## B17 — specs périmées, rouges tactiles et onglet « photos » : corrigée, sauf un rouge WebKit non reproductible ici
+
+- **« Site non localisé » (`calepinage-mesures-ecran`)** : spec périmée. Toit déjà tracé, la phrase dit « le calcul se fait au centre de
+  Casablanca, pas sur le toit tracé ». La spec attend la phrase de chaque cas. Vert.
+- **Lot 64, trois tailles (`calepinage_tactile`)** : le bandeau « tri quotidien » ne paraît que pour un super-utilisateur, et `seed_demo` n'en
+  crée aucun (`is_superuser=False`). **Écart avec la consigne** : elle demandait le rôle par le semis, or ce semis est dans `backend/`, chez
+  cloud A, et ce serait donner tous les droits au compte de toutes les specs. La spec réécrit seulement la réponse `auth/me` lue par l'écran,
+  comme elle le fait déjà pour la date du tri ; le compte garde ses droits. Trois verts.
+- **Onglet « photos » (`calepinage-parcours`, ACAL987)** : le produit est juste. Le 401 est l'expiration normale du jeton d'accès (30 min) en
+  plein test ; même cause et même correctif que B18. Vert.
+- **WebKit, geste « − » (`calepinage_tactile`, ACAL988) : NON CORRIGÉ, cause non établie.** « ResizeObserver loop completed… » : WebKit est
+  absent de cette machine, et 192 changements de taille provoqués sous Chromium (iPhone 13 émulé) n'ont donné aucune boucle. L'erreur
+  n'est pas filtrée. À la place, l'échec citera l'observateur en cause (ligne de création, cibles, six derniers rappels) : le prochain
+  run dira quoi corriger.
+- **Joué par** : `e2e-full` de `release-verify.yml` ; `calepinage-parcours` est aussi jouée par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage_tactile.spec.js --project=chromium --trace off` (lance WebKit s'il est installé).
+- **À rejouer** : rien à l'écran, le produit ne change pas.
+
+## B18 — « + Nouveau lead » introuvable (douze tests) : cause établie, corrigée
+
+- **Cause** : ni libellé, ni droit, ni écran déplacé. Le jeton d'accès vit 30 minutes et le jeton de renouvellement ne sert qu'une fois. ACAL987
+  l'a renouvelé dans son propre contexte (d'où son 401) ; la session enregistrée pour toutes les specs était alors morte, et les tests
+  suivants arrivaient sur la page de connexion. Seuls passaient ceux qui se reconnectent eux-mêmes.
+- **Preuve** : session usée à la main de cette façon, même échec que la nuit, même message ; avec le correctif et la même session, vert.
+- **Correctif** : onze specs du calepinage prennent `testSessionFraiche` (`e2e/helpers.js`, déjà utilisée par `mobile`, `tablet` et `monkey`),
+  qui vérifie la session avant chaque test. `calepinage-maquettes` le faisait déjà. Le repère du bouton n'a pas changé.
+- **Tests** : les douze, plus ACAL987 : 13 verts.
+- **Hors périmètre, à savoir** : les autres specs du projet `chromium` gardent le `test` ordinaire et le même risque après 30 minutes.
+- **Joué par** : `e2e-full` ; `calepinage-parcours`, `calepinage-onglets` et `calepinage-mesures-hauteurs` aussi par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage-parite-crm.spec.js e2e/calepinage-studio.spec.js --project=chromium --trace off`.
+- **À rejouer** : rien à l'écran.
+
+## B19 — images de référence du calepinage (ACAL1426, ACAL384) : prête, images à produire par l'orchestrateur
+
+- **Couverture** : liste, atelier (rail + toit), Production, Documents, en clair et en sombre, soit 8 images.
+- **Spec** : elle ne force plus de clé dans la réponse du serveur. Carte non servie : les six écrans qui en ont besoin sautent avec « carte non
+  servie : PUBLIC_MAPTILER_KEY (ou PUBLIC_MAPBOX_TOKEN) absent du serveur ». Un calepinage non créé fait échouer la spec au lieu de la sauter.
+- **Job** : `calepinage-visuel-images.yml` (déjà sur `main`) donne à son serveur une clé de banc, sans quoi il ne produirait que 2 images sur 8.
+  Fichier hors de mon périmètre, une seule variable ajoutée. Les tuiles sont coupées et leur rendu caché, l'image ne dépend pas de la clé.
+- **Commande** : `gh workflow run calepinage-visuel-images.yml --ref <branche>`, puis relire et committer les 8 PNG de l'artefact
+  `calepinage-visuel-images` sous `frontend/e2e/calepinage-visuel.spec.js-snapshots/`.
+- **À décider** : la passe visuelle de nuit (`release-verify.yml`) tourne sans clé. Images commitées, elle ne comparera que la liste ; les six autres
+  sauteront. Pour les comparer chaque nuit, il faut donner la même variable au serveur de cette passe. Je n'y ai pas touché : ce serveur sert
+  aussi toutes les autres specs.
+- **Joué ici** : sans clé, les écrans à carte sautent ; avec la clé de banc, 8 images écrites puis 8 comparaisons vertes à la seconde passe. Ces
+  images locales ont été effacées. Le job lui-même n'a pas été lancé.
+- **À rejouer** : relire les 8 images du runner avant de les committer.
+
 ## Contrôles joués
 
 Sur `56c19d9bf3` : marqueurs de conflit, eslint (fichiers changés), `check_forme_code`, `check_test_placement`, `node --test`, couleurs hex,
