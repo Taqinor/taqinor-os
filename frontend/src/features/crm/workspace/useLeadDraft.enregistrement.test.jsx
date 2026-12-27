@@ -1003,6 +1003,26 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
     expect(miroir(1)).toBeNull()
   })
 
+  it('brouillon retrouvé sur une ligne ancienne, envoi perdu, fiche refermée puis rouverte : la saisie repart, la relecture ne l’abandonne pas', async () => {
+    sessionStorage.setItem(CLE_MIROIR(1), JSON.stringify({ draft: { nom: 'Ali' }, note: '' }))
+    base = { ...base, nom: 'Cid' }               // un collègue ; la ligne ouverte, plus ancienne, dit encore « Ali »
+    envoi = 'jamais écrit'; lecture = 'panne'
+    const premiere = ouvrir()
+    act(() => { premiere.result.current.clearRestored() })
+    await attendre(DELAI_MS)
+    expect(envois()).toEqual([{ nom: 'Ali' }])
+    premiere.unmount()
+    await attendre(0)
+    envoi = 'ok'; lecture = 'ok'
+    const h = rouvrir()
+    await attendre(DELAI_MS)
+    taper(h, { note: 'n9' })
+    await attendre(20 * DELAI_MS)
+    expect(base.nom).toBe('Ali')
+    expect(h.result.current.field('nom')).toBe('Ali')
+    expect(miroir(1)).toBeNull()
+  })
+
   it('déconnexion : le doute gardé en session ne passe pas à la personne suivante, qui n’envoie que sa saisie', async () => {
     lecture = 'panne'
     const premiere = await remettre('écrit')
