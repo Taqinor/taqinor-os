@@ -102,7 +102,6 @@ class ChatterChampsFicheTests(TestCase):
             set(activity.TRACKED_FIELDS) & set(activity.CHAMPS_NON_SUIVIS))
 
 
-
 MENSUELLE = 'Facture mensuelle (MAD/mois)'
 HIVER = 'Facture Hiver (MAD/mois)'
 ETE = 'Facture Été (MAD/mois)'
