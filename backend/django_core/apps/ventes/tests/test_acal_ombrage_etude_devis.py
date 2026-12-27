@@ -297,25 +297,24 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
             base_de_production, base_depuis_servi)
         from apps.ventes.horaire.public import production_annuelle_pour_kwc
         self._niveau(15)
-        with patch_materiel():
+        type(self.lead).objects.filter(pk=self.lead.pk).update(facture_hiver=2500, ete_differente=False)
+        self.devis.refresh_from_db()
+        self._simulation_complete()  # lot 90, A48 : sans elle la base est nulle et rien n'était vérifié
+        with self._materiel_complet():
             servi = productible_pose_servi(self.devis.pk, self.company,
                                            tolerance_kwc_ratio=0.02)
             base = base_de_production(self.devis)
             entrees = entrees_depuis_devis(self.devis)
+        self.assertIsNotNone(base)
         self.assertEqual(base, base_depuis_servi(servi)[0])
         self.assertEqual(entrees.base_production, base)
-        if base is not None:  # simulation complète : servie partout
-            kwargs = kwargs_moteur_ombre(entrees)
-            self.assertEqual(kwargs['base_production'], base)
-            self.assertNotIn('perte_ombrage_pct', kwargs)
-            self.assertNotIn('productible_kwh_kwc', kwargs)
-            self.assertEqual(
-                production_annuelle_pour_kwc(servi['kwc_simule'],
-                                             ville='Casablanca',
-                                             base_production=base),
-                round(servi['kwc_simule'] * sum(base['kwh_kwc_mensuel'])))
-        else:  # périmé (autre qu'incomplet seulement, ACAL2147) : jamais servi, la ville sert
-            self.assertTrue(servi is None or servi['perime'])
+        kwargs = kwargs_moteur_ombre(entrees)
+        self.assertEqual(kwargs['base_production'], base)
+        self.assertNotIn('perte_ombrage_pct', kwargs)
+        self.assertNotIn('productible_kwh_kwc', kwargs)
+        self.assertEqual(
+            production_annuelle_pour_kwc(servi['kwc_simule'], ville='Casablanca', base_production=base),
+            round(servi['kwc_simule'] * sum(base['kwh_kwc_mensuel'])))
 
     def test_acal999_envoye_puis_resimule_relit_la_base_rangee(self, *_m):
         from apps.ventes.horaire.productible_pose import base_de_production
@@ -515,6 +514,9 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
         self.assertEqual(premier['prod_kwh'], round(avant['kwh_kwc_annuel'] * premier['puissance_kwc']))
         self.assertEqual(brouillon['prod_profil_mensuel'], avant['kwh_kwc_mensuel'])  # lot 90, A4 : page et PDF
         self.assertEqual(premier['prod_profil_mensuel'], avant['kwh_kwc_mensuel'])  # envoyé depuis : idem
+        from apps.ventes.public.payload_economie import _monthly_production
+        for servi, mois in zip(_monthly_production(premier), avant['kwh_kwc_mensuel'], strict=True):
+            self.assertAlmostEqual(servi, mois * premier['puissance_kwc'], delta=1)  # A48 : la clause à la lettre
 
 
 _SERVI_POSE = {

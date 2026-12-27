@@ -1334,6 +1334,30 @@ class ExemplesFondateurTest(TestCase):
         self.assertAlmostEqual(
             servie['dimensionnement_options']['sans']['production_annuelle_kwh'], 98576, delta=1)
 
+    def test_lot90_acal1219_le_pdf_ne_dit_rien_d_une_facture_recalee(self):
+        """Lot 90, A48 (ACAL1219, D-AMOT-12) — 900 MAD tombe dans un saut du barème : l'étude le sait (l'écran du
+        générateur le dit), le PDF n'imprime ni le mot, ni le montant retenu, ni celui au-dessus du saut."""
+        from apps.ventes.etude_horaire import profil_conso_du_devis
+        from apps.ventes.quote_engine import bareme
+        from apps.ventes.quote_engine.generate_devis_premium import render_html_for
+        from apps.ventes.services import rafraichir_etude_horaire_devis
+        devis = self._devis_973(15)
+        type(devis.lead).objects.filter(pk=devis.lead_id).update(facture_hiver=900)
+        devis = type(devis).objects.get(pk=devis.pk)
+        _kwh, _source, detail = profil_conso_du_devis(devis)
+        self.assertEqual([s['montant_declare_mad'] for s in detail['montants_dans_un_saut']], [900.0])
+        rafraichir_etude_horaire_devis(devis)
+        devis = type(devis).objects.get(pk=devis.pk)
+        html = re.sub(r'data:[^"\')]+|[\s\u202f\xa0]|&nbsp;|&#8239;|&#160;', '',
+                      render_html_for(self._document_973(devis, None)))
+        self.assertIn('DEV-ACAL1170-15', html)
+        saut = bareme.kwh_depuis_facture_mad(900.0)['montant_dans_un_saut']
+        self.assertNotRegex(html.lower(), r'recalée|recalage|sautdubar|dansunsaut|aucuneconsommation')
+        for cle in ('montant_retenu_mad', 'montant_au_dessus_du_saut_mad'):
+            exact = '%.2f' % saut[cle]
+            for ecrit in (exact, exact.replace('.', ',')):
+                self.assertNotIn(ecrit, html)
+
     def test_lot90_acal973_commercial_industriel_agricole_ne_lisent_pas_la_pose(self):
         """Lot 90, A44 — hors résidentiel, le document est le même avec et sans pose simulée servie."""
         from apps.ventes.models import Devis
