@@ -107,7 +107,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `motif-perte-aucun` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/acceptation/aerr2.spec.js`, `relances/RelanceEtapeRow.motifs_chargement.test.jsx` |
 | `motif-perte-illisibles` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/acceptation/aerr2.spec.js`, `relances/RelanceEtapeRow.motifs_chargement.test.jsx` |
 | `ne-parle-que-darija` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
-| `ouvrir-messagerie` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/suivi-commercial.spec.js`, `relances/RelanceEtapeRow.ciq507.test.jsx` |
+| `ouvrir-messagerie` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `e2e/suivi-commercial.spec.js`, `relances/RelanceEtapeRow.ciq507.test.jsx` |
 | `panneau-piece-recue` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/parcours.test.jsx` |
 | `preference-contact` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `proposition-perdu-junk` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
@@ -122,11 +122,11 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `suite-piece-recue` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `suite-reponse` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx`, `relances/suite.test.jsx` |
 | `suite-sauter` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `pages/RelancesDuJourWidget.suivi_blocage.test.jsx`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.refus_geste.test.jsx` (+1) |
-| `texte-touche` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/suivi-commercial.spec.js`, `relances/PanneauScriptAppel.test.jsx`, `relances/RelanceEtapeRow.canaux.test.jsx` |
-| `texte-touche-contenu` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx`, `relances/RelanceEtapeRow.cad176.test.jsx`, `relances/RelanceEtapeRow.canaux.test.jsx` (+1) |
-| `texte-touche-destinataire` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.cad176.test.jsx` |
-| `texte-touche-objet` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/suivi-commercial.spec.js`, `relances/RelanceEtapeRow.ciq507.test.jsx` |
-| `texte-touche-pdf` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.ciq507.test.jsx` |
+| `texte-touche` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `e2e/suivi-commercial.spec.js`, `relances/PanneauScriptAppel.test.jsx`, `relances/RelanceEtapeRow.canaux.test.jsx` |
+| `texte-touche-contenu` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx`, `relances/RelanceEtapeRow.cad176.test.jsx`, `relances/RelanceEtapeRow.canaux.test.jsx` (+1) |
+| `texte-touche-destinataire` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `relances/RelanceEtapeRow.cad176.test.jsx` |
+| `texte-touche-objet` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `e2e/suivi-commercial.spec.js`, `relances/RelanceEtapeRow.ciq507.test.jsx` |
+| `texte-touche-pdf` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `relances/RelanceEtapeRow.ciq507.test.jsx` |
 | `touche-en-avance` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `pages/RelancesDuJourWidget.test.jsx`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
 | `veille-proposee` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
 | `visite-infos` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.visite_infos.test.jsx` |
@@ -251,16 +251,16 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
-| `aide-incoherents` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
-| `mesure-attentes-par-raison` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
-| `mesure-cadence-panel` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
-| `mesure-delais-signature` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
-| `mesure-gestes-appareil` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
-| `mesure-joints-par-creneau` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
-| `mesure-par-segment` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx`, `pages/RelancesSuiviPage.test.jsx` |
-| `mesure-segment-*` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
-| `mesure-taux-joint` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
-| `mesure-touches-converties` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
+| `aide-incoherents` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
+| `mesure-attentes-par-raison` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
+| `mesure-cadence-panel` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
+| `mesure-delais-signature` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
+| `mesure-gestes-appareil` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
+| `mesure-joints-par-creneau` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
+| `mesure-par-segment` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx`, `pages/RelancesSuiviPage.test.jsx` |
+| `mesure-segment-*` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
+| `mesure-taux-joint` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
+| `mesure-touches-converties` | `features/crm/relances/MesureCadence.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
 | `suivi-pas-a-jour` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.test.jsx` |
 
 ## Identifiants
@@ -292,14 +292,14 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `opacity-50` | `'opacity-50'` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `ring-2` | `'ring-2 ` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `is-invalid` | `is-invalid` | `features/crm/relances/RelanceEtapeRow.jsx` | 5 | `relances/RelanceEtapeRow.test.jsx` |
-| `overflow-x-auto` | `"overflow-x-auto"` | `pages/crm/RelancesSuiviPage.jsx` | 2 | `pages/RelancesSuiviPage.test.jsx` |
+| `overflow-x-auto` | `"overflow-x-auto"` | `features/crm/relances/MesureCadence.jsx` | 2 | `pages/RelancesSuiviPage.test.jsx` |
 | `md:grid-cols-2` | `md:grid-cols-2` | `pages/crm/CrmCockpit.jsx` | 1 | `pages/CrmCockpit.test.jsx` |
 
 ## Clés de stockage
 
 | Accroche | Fragment attendu | Fichier | Fois | Lu par |
 |---|---|---|---|---|
-| `taqinor.relance.brouillon.<id> (session)` | `` `taqinor.relance.brouillon.${id}` `` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
+| `taqinor.relance.brouillon.<id> (session)` | `` `taqinor.relance.brouillon.${id}` `` | `features/crm/relances/brouillonTouche.js` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `crm.cockpit.controle.detail (local)` | `'crm.cockpit.controle.detail'` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `crm.priseEnMainFermee.<compte> (session)` | `` `crm.priseEnMainFermee.${compte}` `` | `pages/crm/RelancesSuiviPage.jsx` | 1 | aucun test (clé de stockage du code) |
 
