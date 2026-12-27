@@ -863,6 +863,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const [previewNetworkFailed, setPreviewNetworkFailed] = useState(false)
   const [previewRenderFailed, setPreviewRenderFailed] = useState(false)
   const [previewReloadKey, setPreviewReloadKey] = useState(0)
+  const [versionPhotos, setVersionPhotos] = useState(0) // photo ajoutée ou retirée : la fiche recompte « Photos N »
   const [previewDownloading, setPreviewDownloading] = useState(false)
 
   // Ouvre le panneau d'aperçu pour un document donné (sans télécharger).
@@ -1199,7 +1200,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          {fiche ? fiche({ installation: current, contact, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
+          {fiche ? fiche({ installation: current, contact, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil, versionPhotos })
             : bannieres(Boolean)}
           {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
               calculée ici n'y est rendue que si le serveur ne sert PAS de
@@ -1772,7 +1773,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             <TabsContent value="photos" className="flex flex-col gap-4">
             {/* ── Photos & fichiers avant/pendant/après (N5) ── */}
             <Section icon={Camera} title="Photos & fichiers">
-              <PhotosReservees><ChantierPhotos installationId={id} installation={current} /></PhotosReservees>
+              <PhotosReservees><ChantierPhotos installationId={id} installation={current} onChange={() => setVersionPhotos((n) => n + 1)} /></PhotosReservees>
             </Section>
             </TabsContent>
 

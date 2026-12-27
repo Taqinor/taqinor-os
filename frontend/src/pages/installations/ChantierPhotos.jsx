@@ -103,7 +103,7 @@ function BeforeAfterCompare({ before, after, index, label }) {
   )
 }
 
-export default function ChantierPhotos({ installationId, installation }) {
+export default function ChantierPhotos({ installationId, installation, onChange }) {
   const isAdmin = useIsAdmin()
   // Droit servi par le serveur : sans lui, ni dépôt ni changement de phase ; les photos restent lisibles.
   const peutJoindre = ecritureOuverte(installation, 'joindre')
@@ -224,6 +224,7 @@ export default function ChantierPhotos({ installationId, installation }) {
       const toSend = await compressPhotoForUpload(file)
       await recordsApi.uploadAttachment('installations.installation', installationId, toSend, phase)
       load()
+      onChange?.()
     } catch {
       setUploadError("Échec de l'envoi. Réessayez.")
     } finally { setBusyPhase(null) }
@@ -235,6 +236,7 @@ export default function ChantierPhotos({ installationId, installation }) {
     try {
       await recordsApi.deleteAttachment(toDelete.id)
       load()
+      onChange?.()
     } catch {
       setUploadError('Le fichier n’a pas été retiré : il est toujours sur la fiche. Réessayez.')
     }

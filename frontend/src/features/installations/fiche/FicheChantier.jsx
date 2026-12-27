@@ -88,7 +88,7 @@ const ONGLET_DE_LA_PASTILLE = {
   materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'plan', detail: 'apercu',
 }
 
-export default function FicheChantier({ installation, alertes = null, fermer, retourVers, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false, onSaisie, contact = null }) {
+export default function FicheChantier({ installation, alertes = null, fermer, retourVers, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false, onSaisie, contact = null, versionPhotos = 0 }) {
   const navigate = useNavigate()
   const peutLireVentes = usePeutLireVentes()
   const peutPlanning = usePeutOuvrirPlanning(installation)
@@ -118,6 +118,8 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
     chargerFil()
     return () => { vivant = false }
   }, [id, chargerFil, peutLireVentes])
+  // Photo ajoutée ou retirée depuis l'onglet : la pastille « Photos N » et le fil se relisent.
+  useEffect(() => { if (versionPhotos) chargerFil() }, [versionPhotos, chargerFil])
 
   // « Voir les N entrées plus anciennes » : page suivante du fil (clé `suite`),
   // ajoutée sous les entrées déjà là (une entrée déjà reçue n'est pas doublée).
