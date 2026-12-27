@@ -40,6 +40,7 @@ from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_touche import annuler_touche_relance, AnnulationToucheRefusee
 from apps.crm.cadence_reperes import FILET_REFUS_LIBELLE
 from apps.crm.cadence_reponses import MOTIF_NE_PLUS_CONTACTER
+from apps.crm.tests_fiche_exemple import SocleExemple
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -374,3 +375,32 @@ class ContratPartageTests(_Base):
             {'cle': 'offre_reda'})
         self.assertEqual(resp.status_code, 400)
         self.assertIn('cle', resp.data['erreurs'])
+
+
+class VeilleSurLaFicheExempleTests(SocleExemple):
+    """L5S-038 — la fiche d'exemple garde son plan de réveil.
+
+    ``peut_contacter`` la refuse, mais la veille longue arrête la cadence
+    PUIS pose le réveil : refuser là laisserait la fiche sans aucune étape."""
+
+    def setUp(self):
+        gel = frozen(MERCREDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        super().setUp()
+
+    def test_la_veille_a_quarante_jours_pose_les_touches_de_reveil(self):
+        lead = self.creer()
+
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/reporter/',
+            {'mode': 'veille', 'rappel_le': (
+                MERCREDI.date() + datetime.timedelta(days=40)).isoformat()},
+            format='json')
+
+        self.assertEqual(resp.status_code, 200, resp.data)
+        ouvertes = RelanceEtape.objects.filter(
+            lead=lead, statut=RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(
+            sorted(ouvertes.values_list('cadence', flat=True)),
+            ['reveil', 'reveil'])
