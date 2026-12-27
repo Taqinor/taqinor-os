@@ -56,9 +56,6 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
 - **Commit** : `69b818bd57`.
 - **Correctif** : délai dépassé, réseau coupé ou 502/503/504 ⇒ l'écran relit le devis jusqu'à trouver la version créée, la dit
   et l'ouvre ; il n'annonce plus un échec. Les lignes changées se lisent avant l'ouverture.
-- **Champ attendu de cloud A, pas encore servi** : `changements` dans la réponse de la révision, liste de
-  `{type: retiree|ajoutee|changee, designation, avant, apres}`. Je ne l'ai trouvé ni dans son rapport ni dans `ventes` sur sa
-  branche. Absent, l'écran ouvre la version sans liste.
 - **Test** : `features/ventes/reviserDevis.test.jsx` (17 OK).
 - **À rejouer** : « Réviser » un devis accepté en coupant la réponse : « on relit la version… », puis la V2 s'ouvre.
 
@@ -268,6 +265,31 @@ et un second cas lit « 2 pans seront re-pavés. ».
 - **Joué ici** : sans clé, les écrans à carte sautent ; avec la clé de banc, 8 images écrites puis 8 comparaisons vertes à la seconde passe. Ces
   images locales ont été effacées. Le job lui-même n'a pas été lancé.
 - **À rejouer** : relire les 8 images du runner avant de les committer.
+
+## B20 — consigne du tracé au téléphone (ACAL2166 clause 4) : corrigée et mesurée
+
+- **Commit** : `a437eb0154`.
+- **Mesuré avant, Expert 390 × 844** : 29 px de la consigne sous le tiroir à l'ouverture, −33 px quand la raison « Aucun panneau posé… » quitte
+  l'en-tête, +52 px quand « Terminer le tracé » arrive au 3e coin. À 1440 × 900 : 396,7 px partout.
+- **Correctif** : la place des deux boutons (deux rangées sous 474 px) et celle de la raison sont tenues tant que la consigne est là ; à
+  l'ouverture, le centre défile de ce qui manque sans faire sortir le champ d'adresse, et ne défile plus dès qu'on touche ou fait
+  défiler. La consigne s'élargit entre le plein écran et la pile de zoom (3 lignes au lieu de 4).
+- **Mesuré après** : 591,7 px du premier au dernier coin, entière. À 390 × 664 : 303,7 px partout, entière.
+- **Prix à payer** : la rangée vide de 33 px reste dans l'en-tête pendant le tracé (la place réservée demandée).
+- **Test** : `calepinage_tactile.spec.js`, « ACAL2166 — consigne du tracé » à 390 × 844 et 1440 × 900, verts ; sur l'ancien code, 390 × 844 rouge
+  (29 px cachés). Cette spec n'est pas dans la CI de PR : elle tourne dans la matrice de `release-verify`.
+- **Fichiers** : `BandeauxCoque.jsx`, `56-coque-responsive.css`, la spec.
+- **À rejouer** : Expert, 390 × 844, dossier sans toit : lire la consigne à l'ouverture, poser trois coins ; elle ne bouge pas.
+
+## B21 — Copilote sans assistant : corrigée
+
+- **Commit** : `61bd553694`.
+- **Cause** : le corps de la réponse, page HTML comprise, était rangé puis affiché tel quel après « Erreur : ».
+- **Correctif** : 404, corps non JSON, ou page HTML reçue en 200 ⇒ « L’assistant n’est pas disponible pour l’instant ». Un motif servi en JSON
+  (422, 503…) reste dit. Trouvé en passant : une page HTML en 200 sur « Confirmer » passait pour une action faite ; elle est maintenant dite incertaine
+  (corrigé, sans test dédié).
+- **Test** : `CopilotPanel.test.jsx`, groupe B21 : 4 cas rouges avant, 5 verts après. La page `/ia` partage le même code.
+- **À rejouer** : assistant éteint, ouvrir le Copilote, envoyer une question.
 
 ## Contrôles joués
 
