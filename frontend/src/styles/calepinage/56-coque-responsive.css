@@ -247,8 +247,7 @@
   /* Le téléchargement reste en haut à droite et le texte coule SOUS lui (un vide flottant de 44 px lui garde sa place) : la colonne
      de 44 px réservée sur toute la hauteur coupait chaque phrase à 262 px. Compté avec les avis les plus longs (facteur CO₂ non
      renseigné, chaînes non calculables, simulation absente) : c'est l'avis CO₂ qui coupait la 5ᵉ carte sur une société neuve. */
-  .cdoc-ecran .cdoc-carte { position: relative; gap: 10px; min-height: 0; padding: 5px 8px 5px 8px; }
-  .cdoc-ecran .cdoc-carte .cdoc-vignette { width: 42px; height: auto; aspect-ratio: 66 / 89; }
+  .cdoc-ecran .cdoc-carte { position: relative; gap: 14px; min-height: 0; padding: 5px 8px 5px 13px; }
   .cdoc-ecran .cdoc-carte-texte { display: flow-root; }
   .cdoc-ecran .cdoc-carte-texte::before { content: ''; float: right; padding: 20px; }
   .cdoc-ecran .cdoc-carte > .cdoc-icone { position: absolute; top: 2px; right: 4px; }
@@ -267,6 +266,13 @@
    (aucun autre bloc ne règle ces propriétés sur ces éléments : la cascade ne change pas). */
 /* ACAL2093 — la poignée du BORD GAUCHE du panneau flottant n'existe qu'à la taille tablette (bloc 640 à 1 279 px). */
 .cal-coque .cal-tiroir-poignee[data-bord='gauche'] { display: none; }
+
+/* Lot 91 (P2) — les huit écrans v2 à 1 440 px ont la flèche seule, puis un filet ; le mot reste lu et en info-bulle. */
+@media (min-width: 1280px) {
+  .cal-coque .cal-retour { position: relative; width: 44px; justify-content: center; margin-right: 12px; }
+  .cal-coque .cal-retour::after { content: ''; position: absolute; right: -10px; top: 10px; width: 1px; height: 24px; background: var(--cal-filet); }
+  .cal-coque .cal-retour-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 
 @media (hover: hover) {
   .cal-coque .cal-retour:hover { color: var(--foreground); }

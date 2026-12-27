@@ -194,7 +194,7 @@
 .cdoc-feuille-reelle > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* R52 — la première page d'un PDF garde SES proportions : un plan ou un schéma en paysage n'est plus noyé dans un cadre
    portrait (une bande de 215 px au milieu de 430, traits illisibles) ; il occupe toute la largeur de la feuille. */
-.cdoc-feuille-image { aspect-ratio: auto; }
+.cdoc-feuille-image { aspect-ratio: auto; overflow: visible; background: transparent; box-shadow: none; filter: drop-shadow(0 8px 14px var(--cal-filet-fort)); }
 .cdoc-feuille-image > img { height: auto; }
 .cdoc-apercu-pied { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
 .cdoc-apercu-titres { display: flex; flex-direction: column; gap: 2px; }
@@ -257,6 +257,13 @@
   background: color-mix(in srgb, var(--cal-ok) 14%, var(--cal-surface)); color: var(--cal-ok);
 }
 .cdoc-pastille[data-ton='manque'] { height: auto; min-height: 22px; background: var(--cal-surveiller-fond); color: var(--cal-surveiller-texte); }
+/* Lot 91 (P2) — la pastille « À régler avant l'envoi : … » mène au réglage ; cible de 44 px sans l'épaissir. */
+.cdoc-pastille-geste {
+  position: relative; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; text-align: left;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.cdoc-pastille-geste::after { content: ''; position: absolute; inset: -11px -9px; }
+.cdoc-pastille-geste:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
 .cdoc-pastille-point { flex: none; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
 .cdoc-icone {
   flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;

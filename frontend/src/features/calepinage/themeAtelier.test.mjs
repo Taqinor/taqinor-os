@@ -201,7 +201,7 @@ test('lot 40 : « N à régler » du rail sur une ligne, sans pastille devant (m
     .replace(/\/\*[\s\S]*?\*\//g, ''))
   const decl = feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler').map((r) => declarations(r.corps))
   assert.ok(decl.some((d) => d['white-space'] === 'nowrap'), 'white-space: nowrap attendu')
-  assert.equal(feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler::before').length, 0)
+  assert.equal(feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler::before').length, 0); assert.match(readFileSync(new URL('../../styles/calepinage/50-coque-atelier.css', import.meta.url), 'utf8'), /\.cal-rail-etape:not\(\[aria-current='step'\]\):has\(\.cal-rail-a-regler:not\(\[data-lecture\]\)\)::after \{\s*content: '!'/) // lot 91 (P2) : la pastille « ! » de Documents.dc.html
 })
 
 /* ACAL1280 / D-ACAL-233 — la maquette v2 (Main.dc.html, ToitSombre.dc.html) met la tuile du rail en Hanken Grotesk 12 px, pas en

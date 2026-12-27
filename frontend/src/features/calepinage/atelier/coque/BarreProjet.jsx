@@ -219,12 +219,12 @@ export default function BarreProjet({
       {/* « ‹ Calepinages » referme l'atelier comme le geste qui l'a ouvert (`retour.onClick`, qui
           confirme d'abord une conception non enregistrée) ; à défaut, un lien vers la liste. */}
       {retour.onClick ? (
-        <button type="button" onClick={retour.onClick} className="cal-retour" data-testid="cal-retour-liste">
+        <button type="button" onClick={retour.onClick} className="cal-retour" title={`Retour aux ${retour.libelle.toLowerCase()}`} data-testid="cal-retour-liste">
           <Icone nom="retour" taille={18} epaisseur={2} />
           <span className="cal-retour-texte">{retour.libelle}</span>
         </button>
       ) : (
-        <Link to={retour.to} className="cal-retour" data-testid="cal-retour-liste">
+        <Link to={retour.to} className="cal-retour" title={`Retour aux ${retour.libelle.toLowerCase()}`} data-testid="cal-retour-liste">
           <Icone nom="retour" taille={18} epaisseur={2} />
           <span className="cal-retour-texte">{retour.libelle}</span>
         </Link>
