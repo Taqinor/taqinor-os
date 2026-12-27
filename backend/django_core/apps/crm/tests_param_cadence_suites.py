@@ -19,6 +19,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_reperes
 from apps.crm import suite_touche as st
 from apps.crm.models import Lead, RelanceEtape
@@ -26,6 +27,9 @@ from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import (
     CADENCES_DEFAUT, Cadence, CadenceRelanceEtape,
 )
+
+(LIB_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_APPEL_APRES_REPONSE)
 
 User = get_user_model()
 
@@ -132,7 +136,7 @@ class PalierDesactivePromesseEtEffetTests(TestCase):
 
     def _appel_apres_reponse(self):
         return self._touche(cadence='generique', ordre=1, canal=APPEL,
-                            libelle=cadence_reperes.FILET_APPEL_LIBELLE,
+                            libelle=LIB_APPEL,
                             cle='appel_apres_reponse')
 
     def test_message_creneau_desactive(self):

@@ -248,17 +248,11 @@ def _visite_sans_devis(lead):
 #: envoyer le devis » mises EN ATTENTE par une visite planifiée sans devis.
 NOTE_DEVIS_APRES_VISITE = ('visite planifiée : le devis se prépare après la '
                            'visite')
-#: … et la phrase ajoutée, dans ce cas, à la note de planification.
-#: PARAM-CADENCE — la phrase porte le libellé RÉEL de l'étape annulée
-#: (``_mention_devis_apres_visite``) ; cette constante est la phrase au
-#: libellé par défaut.
-MENTION_DEVIS_APRES_VISITE = (
-    f'Étape « {FILET_JOINT_LIBELLE} » mise en attente : le devis se prépare '
-    'après la visite.')
 
 
 def _mention_devis_apres_visite(libelle):
-    """La phrase de ``MENTION_DEVIS_APRES_VISITE`` au libellé réel."""
+    """La phrase ajoutée à la note de planification quand le devis est mis en
+    attente ; PARAM-CADENCE : au libellé RÉEL de l'étape annulée."""
     return (f'Étape « {libelle or FILET_JOINT_LIBELLE} » mise en attente : '
             'le devis se prépare après la visite.')
 

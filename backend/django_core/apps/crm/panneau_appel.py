@@ -134,8 +134,6 @@ ETAPES_PRO = (
     ('surface', ('type_surface', 'type_toiture', 'surface_toiture_m2')),
     ('decideur', ('decideur',)),
 )
-CHAMPS_ORAUX_PRO = tuple(
-    champ for _etape, champs in ETAPES_PRO for champ in champs)
 
 #: CIQ410 — la question PRO de chaque colonne, reprise MOT POUR MOT du
 #: contrat CIQ1 (``lead_pro.json`` : ``questions_pro`` pour les variantes

@@ -28,6 +28,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_signaux
 from apps.crm import cadence_reperes
 from apps.crm import cadence_reponses
@@ -36,6 +37,9 @@ from apps.crm.cadence_config import CLE_DEVIS, q_etape
 from apps.crm.models import Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
+
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
 
 User = get_user_model()
 
@@ -165,7 +169,7 @@ class SuiviSansDevisPoursuiviTests(_Base):
         decider = RelanceEtape.objects.create(
             company=self.company, lead=self.lead, cadence='generique',
             ordre=1, canal=RelanceEtape.Canal.APPEL,
-            libelle=cadence_reperes.FILET_REFUS_LIBELLE, due_at=GEL,
+            libelle=LIB_REFUS, due_at=GEL,
             due_date=GEL.date())
         self._fait(decider)
         [ouverte] = self._ouvertes()

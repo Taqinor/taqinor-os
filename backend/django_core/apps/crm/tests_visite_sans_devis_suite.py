@@ -120,7 +120,7 @@ class PlanificationSansDevisTests(_Base):
         # UNE note, qui le dit (après la mention CAD123).
         note = self._notes('Visite technique planifiée').get()
         self.assertIn(cadence_visite.MENTION_VISITE_SANS_DEVIS, note.body)
-        self.assertIn(cadence_visite.MENTION_DEVIS_APRES_VISITE, note.body)
+        self.assertIn(cadence_visite._mention_devis_apres_visite(''), note.body)
         self.assertIsNone(note.user)
         # Les deux gestes du rendez-vous sont là ; plus aucune étape devis.
         self.assertEqual(self._ouvertes(DEVIS).count(), 0)
@@ -138,8 +138,8 @@ class PlanificationSansDevisTests(_Base):
         notes = list(self._notes('Visite technique planifiée')
                      .order_by('created_at', 'pk'))
         self.assertEqual(len(notes), 2)
-        self.assertIn(cadence_visite.MENTION_DEVIS_APRES_VISITE, notes[0].body)
-        self.assertNotIn(cadence_visite.MENTION_DEVIS_APRES_VISITE, notes[1].body)
+        self.assertIn(cadence_visite._mention_devis_apres_visite(''), notes[0].body)
+        self.assertNotIn(cadence_visite._mention_devis_apres_visite(''), notes[1].body)
 
     def test_avec_un_devis_envoye_l_etape_devis_reste(self):
         self._devis_envoye()
@@ -150,7 +150,7 @@ class PlanificationSansDevisTests(_Base):
         etape.refresh_from_db()
         self.assertEqual(etape.statut, A_FAIRE)
         note = self._notes('Visite technique planifiée').get()
-        self.assertNotIn(cadence_visite.MENTION_DEVIS_APRES_VISITE, note.body)
+        self.assertNotIn(cadence_visite._mention_devis_apres_visite(''), note.body)
 
     def test_un_devis_parti_hors_erp_compte_aussi(self):
         # TREADMILL-1538 — le suivi de proposition a démarré sans objet devis

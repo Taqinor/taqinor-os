@@ -44,7 +44,6 @@ from .cadence_filet import (
     _poser_etape_visite,
     _visite_a_venir,
     assurer_prochaine_etape_apres_succes,
-    prochain_palier_sans_reponse,
 )
 from .cadence_plan import (
     CADENCE_DEUXIEME_AFFAIRE,
@@ -74,7 +73,6 @@ from .cadence_reperes import (
     VISITE_ORDRE_DEBRIEF,
     VISITE_ORDRE_FILET,
     _CANAL_VERS_KIND,
-    _canal_configure,
     _lead_porte_tag,
     annuler_etapes_moteur_ouvertes,
     prefixe_activite_touche,
@@ -85,33 +83,6 @@ from .leads_consentement import (
 from .leads_doublons import _marquer_lead_ne_plus_contacter, find_duplicates_by_contact, normalize_phone
 
 logger = logging.getLogger(__name__)
-
-
-def _palier_sans_reponse(touche_close, issue_touche_close, company=None):
-    """CAD102 — le palier suivant de l'escalier « ne décroche pas », ou
-    ``None`` si cette clôture n'en déclenche aucun.
-
-    Rend ``(libelle, canal, delai_jours)`` — ceux du barreau de ``company``
-    (Paramètres), ou les défauts livrés sans société. ``touche_close`` : la
-    touche close, ou son libellé (reconnu s'il est un libellé par défaut)."""
-    if isinstance(touche_close, str):
-        touche_close = RelanceEtape(libelle=touche_close)
-    if company is None:
-        def _config(cle):
-            defaut = gabarit_relance.barreau_par_defaut(
-                cadence_config.CADENCE_DE_LA_CLE[cle], cle)
-            return dict(defaut, actif=True)
-    else:
-        def _config(cle):
-            return cadence_config.config_cle(company, cle)
-    cle = prochain_palier_sans_reponse(
-        cle_de(touche_close), issue_touche_close,
-        lambda c: _config(c)['actif'])
-    if cle is None:
-        return None
-    config = _config(cle)
-    return (config['libelle'], _canal_configure(config),
-            config['delai_jours'])
 
 
 # ── CAD-D ── CAD54 — réattribuer un lead : la passation se dit ───────────────
@@ -135,7 +106,8 @@ def _palier_sans_reponse(touche_close, issue_touche_close, company=None):
 PASSATION_TEMPLATE_CLE = 'passation'
 
 #: Le libellé de la touche, lui, est déclaré plus haut avec ses sœurs de
-#: FILET (``PASSATION_LIBELLE``) : `_LIBELLES_FILET` doit le connaître, et un
+#: FILET (``PASSATION_LIBELLE``) : `_LIBELLES_FILET_HORS_GABARIT` doit le
+#: connaître, et un
 #: second littéral aurait dérivé au premier ajustement de la phrase.
 
 #: Rang hors de la plage des gabarits (1-10), même précaution que les étapes
