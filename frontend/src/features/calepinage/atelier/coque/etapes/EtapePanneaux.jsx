@@ -917,14 +917,19 @@ function productionDeLaPuce(production) {
   return simulation ? ['Production · simulation', valeur] : ['Production · estimation', `${valeur} · hors ombres proches`]
 }
 
-/** P89-9 — sur tablette, les « ? » des chiffres de la carte sont rangés derrière ce « Plus » ; montés ouvert seulement. */
-function SourcesDesChiffres({ lus }) {
+/** P89-9 — sur tablette, les « ? » des chiffres de la carte sont rangés derrière ce « Plus » ; montés ouvert seulement. Lot 90 (B77) —
+    les phrases d'état aussi (sans simulation elles prenaient trois rangées) : le bouton devient « ! » et NOMME la plus grave. */
+function SourcesDesChiffres({ lus, avis = [] }) {
   const [ouvert, setOuvert] = useState(false)
   const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
   return (
     <details className="cal-pan-puce-phrase cal-pan-puce-sources" open={ouvert}>
       {/* Lot 90 (B60) — un « ? » de 44 px : la phrase entière prenait une seconde rangée (maquette v2 : une seule). */}
-      <summary onClick={basculer} title="D’où viennent ces chiffres ?"><span aria-hidden="true">?</span><span className="sr-only">Plus : d’où viennent ces chiffres ?</span></summary>
+      <summary onClick={basculer} data-avis={avis.length ? '1' : undefined} title={avis.length ? avis.map(([, court]) => court).join(' · ') : 'D’où viennent ces chiffres ?'}>
+        <span aria-hidden="true">{avis.length ? '!' : '?'}</span>
+        <span className="sr-only">{avis.length ? `${avis.map(([, court]) => court).join(', ')}. ` : ''}Plus : d’où viennent ces chiffres ?</span>
+      </summary>
+      {ouvert && avis.map(([texte]) => <p key={texte} className="cal-pan-puce-source">{texte}</p>)}
       {ouvert && lus.filter(([, , aide]) => aide).map(([libelle, , aide]) => (
         <p key={libelle} className="cal-pan-puce-source"><span>{libelle}</span>{aide}</p>
       ))}
@@ -1013,35 +1018,36 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const raisonsNulle = publiee ? null : raisonsProductionNulle(resultat)
   const nulleTexte = raisonsNulle ? [TITRE_PRODUCTION_NULLE, ...causesProductionNulle(raisonsNulle), GESTE_PRODUCTION_NULLE].join(' ') : null
   // ACAL1807 — téléphone : les phrases sont en tête du tiroir ; réduit, la poignée en dit une en quelques mots, la plus grave d'abord.
-  if (dansTiroir) {
-    const avis = [
-      [echecLecture && !publiee ? 'La production simulée n’a pas pu être lue.' : null, 'Production simulée non lue'],
-      [nulleTexte, 'Aucune production simulée'], [aRefaireTexte, 'Simulation à refaire'], [incompleteTexte, 'Simulation incomplète'],
-      [nonRaccordesTexte, 'Panneaux non raccordés'], [phrase, 'Deux tailles différentes'],
-      [enCoursTexte, relectureArretee ? 'Simulation non suivie' : 'Simulation en cours'],
-    ]
-    for (const [valeur, court] of avis) if (valeur) resumeTiroir.push({ libelle: 'Avis', valeur, court, avis: true })
-  }
+  const avis = [
+    [echecLecture && !publiee ? 'La production simulée n’a pas pu être lue.' : null, 'Production simulée non lue'],
+    [nulleTexte, 'Aucune production simulée'], [aRefaireTexte, 'Simulation à refaire'], [incompleteTexte, 'Simulation incomplète'],
+    [nonRaccordesTexte, 'Panneaux non raccordés'], [phrase, 'Deux tailles différentes'],
+    [enCoursTexte, relectureArretee ? 'Simulation non suivie' : 'Simulation en cours'],
+  ].filter(([valeur]) => valeur)
+  if (dansTiroir) for (const [valeur, court] of avis) resumeTiroir.push({ libelle: 'Avis', valeur, court, avis: true })
   usePublierResume(resumeTiroir)
+  const range = tablette && !dansTiroir && lus.some(([, , aide]) => aide) // B77 : les phrases derrière « ! », une seule rangée
   if (lus.length === 0 && !phrase && !echecLecture && !aRefaireTexte && !enCoursTexte && !incompleteTexte && !nonRaccordesTexte && !nulleTexte) return null
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
       {/* Lot 90 (B29) — une phrase qui CONTIENT un chiffre (« … inclinaison 20° … ») n'en est pas un : jamais en très gros. */}
       {lus.map(([libelle, valeur, aide]) => (
-        <Indicateur key={libelle} className={libelle === 'De la consommation' ? '' : libelle === 'Total du site' || enPhrase(valeur) ? 'cal-pan-puce-garde cal-pan-puce-ligne' : 'cal-pan-puce-garde'} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/^[≈\d]/.test(valeur) ? <ValeurUnite texte={valeur} />
+        <Indicateur key={libelle} className={`${libelle === 'De la consommation' ? '' : libelle === 'Total du site' || enPhrase(valeur) ? 'cal-pan-puce-garde cal-pan-puce-ligne' : 'cal-pan-puce-garde'}${tablette && valeur.length > 16 ? ' cal-pan-puce-long' : ''}`} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/^[≈\d]/.test(valeur) ? <ValeurUnite texte={valeur} />
           : valeur === '—' && libelle === 'Production' && prodEtat ? <PartPuceOmise court={prodEtat.court} motif={prodEtat.motif} />
           : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} postes={prixManquants} />
             : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart} postes={prixManquants}
               court={calculEnCours ? 'calcul en cours' : null} />)
             : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
-      {tablette && lus.some(([, , aide]) => aide) && <SourcesDesChiffres lus={lus} />}
-      {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
-      {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}
-      {nonRaccordesTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-non-raccordes">{nonRaccordesTexte}</p>}
-      {aRefaireTexte && <p className="cal-pan-puce-phrase">{aRefaireTexte}</p>}
-      {enCoursTexte && <p className="cal-pan-puce-phrase" role="status" data-testid="cal-puce-simulation-en-cours">{enCoursTexte}</p>}
-      {incompleteTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-simulation-incomplete">{incompleteTexte}</p>}
+      {range && <SourcesDesChiffres lus={lus} avis={[...(horsLigne ? [[horsLigne, 'Calcul hors ligne']] : []), ...avis.filter(([t]) => t !== nulleTexte && !(echecLecture && t.startsWith('La production simulée n’a pas')))]} />}
+      {!range && <>
+        {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
+        {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}
+        {nonRaccordesTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-non-raccordes">{nonRaccordesTexte}</p>}
+        {aRefaireTexte && <p className="cal-pan-puce-phrase">{aRefaireTexte}</p>}
+        {enCoursTexte && <p className="cal-pan-puce-phrase" role="status" data-testid="cal-puce-simulation-en-cours">{enCoursTexte}</p>}
+        {incompleteTexte && <p className="cal-pan-puce-phrase" data-testid="cal-puce-simulation-incomplete">{incompleteTexte}</p>}
+      </>}
       {nulleTexte && <p className="cal-pan-puce-phrase" role="status" data-zone="production-nulle">{nulleTexte}</p>}
       {echecLecture && !publiee && (
         <p className="cal-pan-puce-phrase" role="alert" data-zone="resultat-echec">
