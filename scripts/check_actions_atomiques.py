@@ -69,7 +69,7 @@ def _appel_ecriture(f) -> bool:
 
 #: Liste blanche MOTIVÉE : ``fichier::Classe.action`` -> raison propre.
 ALLOWLIST: dict = {
-    "backend/django_core/apps/crm/views.py::LeadViewSet.locataire":
+    "backend/django_core/apps/crm/geo_views.py::LeadGeoMixin.locataire":
         "deux branches EXCLUSIVES (retour anticipé après "
         "clore_locataire_sans_proprietaire) : une seule écriture de service "
         "par requête, rien à rendre atomique",
