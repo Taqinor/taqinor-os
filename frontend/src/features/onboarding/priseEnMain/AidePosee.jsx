@@ -93,6 +93,7 @@ export default function AidePosee({ donnees, ecran = '' }) {
         const cible = geste.repere.closest('[data-aide-tete]')?.firstElementChild ?? pointDInsertion(geste.repere)
         hote = document.createElement(/^(UL|OL)$/.test(cible.parentElement.tagName) ? 'li' : 'div')
         hote.style.listStyle = 'none'
+        hote.dataset.aideBulle = geste.geste.ancre // « Le faire maintenant » la montre avec son repère
         cible.parentElement.insertBefore(hote, cible)
         // Une nouveauté montrée est une nouveauté vue : le serveur la garde.
         if (geste.geste.etat === 'nouveau' && !preuveParEcran(geste.geste)) Promise.resolve(signalerOuverture(geste.geste.cle)).catch(() => {})
