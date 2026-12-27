@@ -37,7 +37,7 @@ const crmApi = {
   getLeads: (params, config) => api.get('/crm/leads/', { params, ...config }),
   getLead: (id, config) => api.get(`/crm/leads/${id}/`, config),
   createLead: (data) => api.post('/crm/leads/', data),
-  updateLead: (id, data) => api.patch(`/crm/leads/${id}/`, data),
+  updateLead: (id, data, config) => api.patch(`/crm/leads/${id}/`, data, config),
   // Garde serveur du « Devis auto » : 200 {ok:true} si le lead est prêt,
   // 400 {detail:'Manque : …'} sinon — la règle vit côté backend.
   checkDevisAuto: (id) => api.post(`/crm/leads/${id}/devis-auto/`),

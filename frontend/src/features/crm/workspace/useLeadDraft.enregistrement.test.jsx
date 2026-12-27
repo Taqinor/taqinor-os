@@ -7,7 +7,11 @@
 // Gel du comportement ACTUEL avant restructuration : un défaut constaté est écrit tel quel et dit « tel quel ».
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
+import { AxiosError } from 'axios'
+import { toast as toastGlobal } from 'sonner'
+import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
+import { finDeCoupure } from '../../../lib/apiError'
 import { toast } from '../../../ui'
 import { NEW_STAGE } from '../stages'
 import { useLeadDraft } from './useLeadDraft'
@@ -473,6 +477,7 @@ describe('quitter la fiche (leaveGuard)', () => {
 // Une panne : le serveur ne répond pas (réseau coupé) ou répond 5xx. Ce n'est pas un refus, l'envoi est retenté tout seul.
 describe('panne : les nouveaux essais s’espacent, la saisie reste', () => {
   const PANNE = "Échec d'enregistrement — réessayez."
+  const MUET = { suppressErrorToast: true }   // un essai automatique ne fait rien dire à l'intercepteur global
   const couper = () => crmApi.updateLead.mockImplementation(() => Promise.reject(new Error('Network Error')))
   const retablir = () => crmApi.updateLead.mockImplementation((id, corps) => Promise.resolve({
     data: { ...LIGNES[id], ...corps, date_modification: 'b' },
@@ -525,7 +530,7 @@ describe('panne : les nouveaux essais s’espacent, la saisie reste', () => {
     retablir()
     await patienter(2000)
     expect(envois()).toBe(2)
-    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { nom: 'Ali B' })
+    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { nom: 'Ali B' }, MUET)
     expect(h.result.current.saveState).toBe('saved')
     expect(h.result.current.dirty).toBe(false)
     expect(sessionStorage.getItem(CLE_MIROIR(1))).toBeNull()
@@ -558,7 +563,7 @@ describe('panne : les nouveaux essais s’espacent, la saisie reste', () => {
     expect(envois()).toBe(3)
     expect(miroir(1).draft).toEqual({ nom: 'Ali B', ville: 'Salé' })
     await patienter(1)
-    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { nom: 'Ali B', ville: 'Salé' })
+    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { nom: 'Ali B', ville: 'Salé' }, MUET)
     expect(envois()).toBe(4)
   })
 
@@ -603,6 +608,75 @@ describe('panne : les nouveaux essais s’espacent, la saisie reste', () => {
     expect(envois()).toBe(2)
     expect(toast.error).toHaveBeenCalledTimes(2)
     expect(toast.error.mock.lastCall[0]).toContain('Trop long.')
+  })
+
+  // Le client HTTP et son intercepteur sont les VRAIS ici : seule la réponse du serveur est simulée.
+  describe('le message de l’intercepteur global ne se répète pas à chaque essai', () => {
+    const adaptateur = api.defaults.adapter
+    let patchs
+    let messageGlobal
+    let fiche
+    beforeEach(async () => {
+      const { default: reel } = await vi.importActual('../../../api/crmApi')
+      crmApi.updateLead.mockImplementation(reel.updateLead)
+      finDeCoupure()   // l'intercepteur ne dit une coupure qu'une fois : chaque test part d'un réseau qui marchait
+      patchs = 0
+      messageGlobal = vi.spyOn(toastGlobal, 'error').mockImplementation(() => {})
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: async () => ({}) })))
+    })
+    afterEach(async () => {
+      // Fermer envoie la saisie restante : on attend cet envoi ici, sinon son message tombe dans le test suivant.
+      await act(async () => { fiche.unmount(); await vi.advanceTimersByTimeAsync(0) })
+      api.defaults.adapter = adaptateur
+      messageGlobal.mockRestore()
+      vi.unstubAllGlobals()
+    })
+    const repondre = (code, reponse) => {
+      api.defaults.adapter = async (config) => {
+        patchs += 1
+        throw new AxiosError(code, code, config, {}, reponse && { headers: {}, config, ...reponse })
+      }
+    }
+    const saisir = async () => {
+      fiche = ouvrir()
+      const h = fiche
+      taper(h, 'nom', 'Ali B')
+      await patienter(DELAI_MS)
+      return h
+    }
+
+    it.each([
+      ['erreur 503', 'ERR_BAD_RESPONSE', { status: 503, data: '<html>' }, 2],
+      ['réseau coupé', 'ERR_NETWORK', undefined, 1],
+      ['délai dépassé', 'ECONNABORTED', undefined, 2],
+    ])('%s : le premier échec se dit, les essais automatiques se taisent, un geste le redit', async (_cas, code, reponse, apresGeste) => {
+      repondre(code, reponse)
+      const h = await saisir()
+      expect(patchs).toBe(1)
+      expect(messageGlobal).toHaveBeenCalledTimes(1)
+      expect(toast.error).toHaveBeenCalledTimes(1)
+      await patienter(60000 - DELAI_MS)
+      expect(patchs).toBe(5)
+      expect(messageGlobal).toHaveBeenCalledTimes(1)
+      act(() => { window.dispatchEvent(new Event('online')) })
+      await attendre(0)
+      expect(patchs).toBe(6)
+      expect(messageGlobal).toHaveBeenCalledTimes(1)
+      expect(toast.error).toHaveBeenCalledTimes(1)
+      await act(async () => { await h.result.current.retry() })
+      expect(patchs).toBe(7)
+      expect(toast.error).toHaveBeenCalledTimes(2)
+      expect(messageGlobal).toHaveBeenCalledTimes(apresGeste)
+    })
+
+    it('un refus (400) reçu par un essai automatique se dit toujours', async () => {
+      repondre('ERR_BAD_RESPONSE', { status: 503, data: '<html>' })
+      await saisir()
+      repondre('ERR_BAD_REQUEST', { status: 400, data: { nom: ['Trop long.'] } })
+      await patienter(2000)
+      expect(patchs).toBe(2)
+      expect(toast.error.mock.lastCall[0]).toContain('Trop long.')
+    })
   })
 
   describe('le réseau revient (événement `online`)', () => {

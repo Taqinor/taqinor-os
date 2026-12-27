@@ -210,10 +210,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     return travail
   }, [])
   // Le PATCH lui-même, appelé seulement depuis une tâche de la file.
-  const patcher = useCallback(async (id, corps) => {
+  const patcher = useCallback(async (id, corps, config) => {
     suiviDe(suivisRef.current, id).ecritures += 1
     try {
-      return (await crmApi.updateLead(id, corps)).data
+      return (await (config ? crmApi.updateLead(id, corps, config) : crmApi.updateLead(id, corps))).data
     } finally {
       clearPrefetched(id)  // LW24 — la copie pré-chargée date d'avant l'écriture
     }
@@ -291,7 +291,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     agir(id, { type: 'FLUSH_START', keys })
     const suivi = suiviDe(suivisRef.current, id)
     try {
-      const res = await patcher(id, toPayload(subset))
+      // L5F-140 — un essai automatique pendant la panne se tait aussi côté intercepteur global (`api/axios.js`) ; un refus
+      // reçu par cet essai est dit plus bas.
+      const muet = Boolean(etat.panne) && !suivi.geste
+      const res = await patcher(id, toPayload(subset), muet ? { suppressErrorToast: true } : undefined)
       agir(id, { type: 'FLUSH_SUCCESS', res })
       suivi.geste = false
       // ALEA18 — un enregistrement réussi EFFACE l'erreur périmée sous les
