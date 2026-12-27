@@ -19,9 +19,18 @@ from types import SimpleNamespace
 from django.db import models
 from django.utils import timezone
 
+from core.montants_ecrits import portees
 from core.texte_libre import TexteLu, sans_montant
 
 from .models import Activity, Attachment
+
+
+def _creneau_et_nom(piece):
+    """Le nom de fichier en deux : le créneau d'une photo de terrain, et le nom
+    où « _ » se lit comme une espace."""
+    complet = piece.filename or ''
+    creneau = re.match(r'slot:[^|]*\||', complet).group()
+    return creneau, complet[len(creneau):].replace('_', ' ')
 
 
 def nom_lu(piece, user=None):
@@ -31,9 +40,7 @@ def nom_lu(piece, user=None):
     d'une photo de terrain (« slot:panneaux_en_pose|… ») n'en fait pas partie :
     ses mots changeraient le verdict."""
     complet = piece.filename or ''
-    creneau = re.match(r'slot:[^|]*\||', complet).group()
-    nom = complet[len(creneau):]
-    lisible = nom.replace('_', ' ')
+    creneau, lisible = _creneau_et_nom(piece)
     lu = sans_montant(lisible, user, piece, 'filename')
     if lu != lisible:
         return TexteLu(creneau + lu)
@@ -43,8 +50,12 @@ def nom_lu(piece, user=None):
 def document_reserve_au_bureau(piece, user):
     """Le DOCUMENT dont le NOM porte un montant réservé pour ``user`` (« devis
     45 000 DH.pdf ») ne lui est pas servi : son contenu est ce montant. Une
-    image reste servie, seul son nom est masqué : une photo sert au terrain."""
-    return not (piece.mime or '').startswith('image/') and nom_lu(piece, user) != (piece.filename or '')
+    image reste servie, seul son nom est masqué : une photo sert au terrain. Le
+    refus se juge sur un montant ÉCRIT (``montants_ecrits.portees``) : un nombre
+    nu dans un nom (« Document 1234.pdf », « schema 12K.pdf ») est un numéro ou
+    une puissance, et le document reste servi."""
+    return (not (piece.mime or '').startswith('image/') and nom_lu(piece, user) != (piece.filename or '')
+            and bool(portees(_creneau_et_nom(piece)[1])))
 
 
 def _activites_de(user):
