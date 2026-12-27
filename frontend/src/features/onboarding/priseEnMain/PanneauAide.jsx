@@ -2,7 +2,7 @@
    référent. La page « tous mes gestes » reprend le même panneau, palier par palier. */
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { Check, ChevronLeft, ChevronRight, MessageCircle, Minus, Phone, Search, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, MessageCircle, Minus, Phone, ScanBarcode, Search, X } from 'lucide-react'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
@@ -183,9 +183,10 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
                 <p className="m-0 text-[17px] font-semibold">{courant.titre}</p>
                 <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
                 {sansCible(courant) ? <p className="m-0 mb-1 font-semibold">{PHRASE_VRAI_CLIENT}</p>
-                  : <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl !text-[17px]`}>Le faire maintenant</Link>}
+                  : <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl !text-[17px]`}>{courant.cle === 'scanner_series' && <ScanBarcode size={18} aria-hidden="true" />}Le faire maintenant</Link>}
               </>)}
-              {autres.length > 0 && liste(autres, undefined, aller)}
+              {/* Maquette `TelAide` : sur le chantier, le seul geste en cours ; le bureau les liste tous. */}
+              {autres.length > 0 && !estTechnicien(donnees) && liste(autres, undefined, aller)}
             </div>
           ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
           <h3 className={SOUS_TITRE}>Revoir un geste</h3>
