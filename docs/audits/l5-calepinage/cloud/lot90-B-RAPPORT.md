@@ -62,6 +62,14 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
 - **Test** : `features/ventes/reviserDevis.test.jsx` (17 OK).
 - **À rejouer** : « Réviser » un devis accepté en coupant la réponse : « on relit la version… », puis la V2 s'ouvre.
 
+**Correction du 27/12 (défaut majeur trouvé après livraison)** : l'écran lisait `changements`, une forme que j'avais supposée ; le serveur sert
+`revision.lignes_changees` (`{designation, avant, apres, variante}`), donc aucune ligne retirée n'était dite. L'écran lit la vraie forme :
+« Retirée », « Ajoutée » ou « Changée » selon la quantité vide, les quantités, et l'option concernée. Test
+nourri de la réponse écrite dans `test_err_qjr570_ligne_composee.py` : `reviserDevis.test.jsx`, 17 OK. Deux limites : quand la réponse du
+serveur est perdue et la version relue, le bilan n'est pas relisible, donc les lignes changées ne sont pas montrées ; et
+`revision.message_simulation` / `non_appliquees`, servis eux aussi, ne sont affichés nulle part (non demandé).
+**À rejouer** : réviser un devis envoyé dont la conception a changé : la fenêtre nomme chaque ligne avec ses deux quantités.
+
 ## B5 — étape Résultats, noms des mois sous le pied : corrigée et mesurée
 
 - **Commit** : `b99fbccc88`.
@@ -110,6 +118,9 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
   « 1 modules, minimum 6 » et « 1 hypothèse(s) à confirmer » n'existent pas dans le front : ils viennent sans doute du
   serveur, origine non trouvée.
 - **À rejouer** : outil de toit, retirer un seul panneau : « 1 panneau retiré — Ctrl + Z le rend. »
+
+**Correction du 27/12** : `jeuReglages.test.ts` (`apps/web`) attendait encore « 1 pans seront re-pavés. ». Il attend « 1 pan sera re-pavé. »
+et un second cas lit « 2 pans seront re-pavés. ».
 
 ## B10 — générateur sans facture (ACAL1216) : corrigée
 
