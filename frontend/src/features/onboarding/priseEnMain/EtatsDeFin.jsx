@@ -156,7 +156,7 @@ export function Nouveaute({ donnees, nouveaux, titre = 'h1', onPlusTard }) {
             ? <p className="m-0 mt-3.5 text-[13px] font-semibold leading-[19px]">Vous n’avez pas encore d’intervention : ce geste se fera sur la prochaine.</p>
             : (
               <Link to={chemin(geste)} onClick={essayer}
-                className={`${BOUTON} mt-3.5 bg-[#0c1335] !text-white dark:bg-[#e2b54a] dark:!text-[#0c1335]`}>{retourDuMetier(donnees).essayer}</Link>
+                className={`${BOUTON} mt-3.5 bg-[#0c1335] !text-white dark:bg-[#e2b54a] dark:!text-[#0c1335]`}>{/devis|ma-journee/.test(chemin(geste)) ? retourDuMetier(donnees).essayer : 'L’essayer maintenant'}</Link>
             )}
           {absent && <GesteAbsent geste={absent} donnees={donnees} />}
           <button type="button" onClick={plusTard} className={`${BOUTON} mx-auto mt-2 bg-transparent !text-[color:var(--info)]`}>Plus tard</button>

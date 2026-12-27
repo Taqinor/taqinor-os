@@ -193,7 +193,7 @@ describe('EtatsDeFin', () => {
     expect(screen.getByRole('heading', { name: 'Encaisser un paiement' })).toBeInTheDocument()
     expect(screen.getByText('Prise en main terminée, rien n’a été décoché.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Plus tard' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Essayer sur mon prochain devis' })).toHaveAttribute('href', '/ventes/paiements')
+    expect(screen.getByRole('link', { name: 'L’essayer maintenant' })).toHaveAttribute('href', '/ventes/paiements')
     await userEvent.click(screen.getByRole('button', { name: 'Fermer pour de bon' }))
     expect(signalerOuverture).toHaveBeenCalledWith('encaisser_paiement')
     expect(screen.queryByText(/Nouveau pour vous/)).not.toBeInTheDocument()

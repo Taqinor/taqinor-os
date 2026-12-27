@@ -285,7 +285,7 @@ describe('A4-14 — « Tous mes gestes » sans palier vide', () => {
     const lire = () => Promise.resolve({ ...moi.exemple, paliers, accorde: true })
     render(<MemoryRouter><PageGestes lire={lire} /></MemoryRouter>)
     expect(await screen.findByText(
-      `Vos gestes sont faits. ${moi.exemple.referent.nom.split(' ')[0]} doit maintenant dire « Prêt ».`,
+      `Vos gestes sont faits. ${moi.exemple.referent.nom.split(' ')[0]} doit maintenant confirmer vous avoir vu faire.`,
     )).toBeInTheDocument()
   })
 

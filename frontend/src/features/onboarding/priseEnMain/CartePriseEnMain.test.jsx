@@ -93,7 +93,7 @@ describe('CartePriseEnMain', () => {
     const c = screen.getByRole('complementary', { name: 'Ma prise en main' })
     expect(within(c).getByRole('region', { name: 'Nouveau pour vous' })).toHaveTextContent('Nouveau pour vous · 1 geste')
     expect(within(c).getByRole('heading', { level: 2, name: 'Encaisser un paiement' })).toBeInTheDocument()
-    expect(within(c).getByRole('link', { name: 'Essayer sur mon prochain devis' })).toHaveAttribute('href', '/ventes/paiements')
+    expect(within(c).getByRole('link', { name: 'L’essayer maintenant' })).toHaveAttribute('href', '/ventes/paiements')
     expect(c.textContent).toContain('Prise en main terminée, rien n’a été décoché.')
     expect(c.textContent).not.toMatch(/Bonjour|Cette semaine|Ensuite|Créer ma fiche/)
     await userEvent.click(within(c).getByRole('button', { name: 'Plus tard' }))
@@ -110,7 +110,7 @@ describe('CartePriseEnMain', () => {
         { cle: 'cette_semaine', titre: 'Cette semaine', gestes: [g('a', 'fait'), g('b', 'sait_deja')] },
         { cle: 'ensuite', titre: 'Ensuite', gestes: [g('e', 'a_faire')] }],
     }
-    const dit = 'Vos gestes sont faits. Salma doit maintenant dire « Prêt ».'
+    const dit = 'Vos gestes sont faits. Salma doit maintenant confirmer vous avoir vu faire.'
     for (const variante of ['journee', 'bureau', 'paliers']) {
       const { container, unmount } = render(<MemoryRouter><CartePriseEnMain donnees={donnees} variante={variante} /></MemoryRouter>)
       const texte = container.textContent

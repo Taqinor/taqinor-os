@@ -101,7 +101,7 @@ export function phraseAConfirmer(donnees) {
   if (!donnees?.referent || donnees.pret) return null
   const debut = donnees.paliers.filter((p) => p.cle !== 'ensuite').flatMap((p) => p.gestes)
   return debut.length && debut.every((g) => g.etat !== 'a_faire')
-    ? `Vos gestes sont faits. ${prenomDe(donnees.referent.nom)} doit maintenant dire « Prêt ».` : null
+    ? `Vos gestes sont faits. ${prenomDe(donnees.referent.nom)} doit maintenant confirmer vous avoir vu faire.` : null
 }
 
 /* Z10 N-09 — validée et rien de nouveau : l'état de fin se voit une fois sur ce poste, puis plus
