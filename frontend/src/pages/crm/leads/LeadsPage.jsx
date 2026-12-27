@@ -175,7 +175,9 @@ export default function LeadsPage() {
   useDocumentTitle('Leads')
   const dispatch = useDispatch()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { leads, leadsLoading, leadsError, leadsErrorStatus, leadsNonRelus } = useSelector(s => s.crm)
+  const {
+    leads, leadsLoading, leadsError, leadsErrorStatus, leadsNonRelus, leadsParams, fetchLeadsInFlight,
+  } = useSelector(s => s.crm)
   // VX224 — « Mes leads » par défaut : résout le toggle FilterBar.jsx contre
   // l'utilisateur COURANT (jamais un nom codé en dur) + décide du défaut par
   // rôle ci-dessous (normal=ON, manager=OFF, comportement historique inchangé).
@@ -1393,7 +1395,10 @@ export default function LeadsPage() {
         {/* VX186 — Suspense autour des vues lazy uniquement (Kanban reste
             synchrone, jamais de flash sur le rendu par défaut). */}
         <Suspense fallback={<div className="lp-view-loading"><Spinner /> Chargement de la vue…</div>}>
-          {view === 'liste' && <ListView {...viewProps} filtres={filters} ficheOuverte={Boolean(fiche)} />}
+          {view === 'liste' && (
+            <ListView {...viewProps} filtres={filters} ficheOuverte={Boolean(fiche)}
+              listeComplete={leadsParams != null && !fetchLeadsInFlight} />
+          )}
           {view === 'calendrier' && <CalendarView {...viewProps} />}
           {view === 'graphique' && (
             <ChartsView

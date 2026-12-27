@@ -444,28 +444,38 @@ describe('ListView — plafond d’affichage', () => {
   }, 120000)
 })
 
+// Les tableaux de 200 lignes ne montrent que les quatre colonnes obligatoires : le reste n'est pas regardé ici.
+const colonnesReduites = () => localStorage.setItem('taqinor.leads.columns.columnPrefs', JSON.stringify({
+  order: [], pinned: {}, widths: {},
+  hidden: Object.fromEntries(['score', 'telephone', 'ville', 'facture', 'canal', 'owner', 'priorite', 'next_activity', 'tags']
+    .map((id) => [id, true])),
+}))
+const page = (props) => (
+  <Provider store={magasin()}>
+    <ThemeProvider>
+      <MemoryRouter><ConfirmProvider><ListView onRefetch={vi.fn()} {...props} /></ConfirmProvider></MemoryRouter>
+    </ThemeProvider>
+  </Provider>
+)
+
 describe('ListView — le plafond reste en place quand un lead change', () => {
   const montees = () => document.querySelectorAll('tr.lv-row').length
-  const fiches = Array.from({ length: 401 }, (_, i) => lead(i + 1))
-  const page = (props) => (
-    <Provider store={magasin()}>
-      <ThemeProvider>
-        <MemoryRouter><ConfirmProvider><ListView onRefetch={vi.fn()} {...props} /></ConfirmProvider></MemoryRouter>
-      </ThemeProvider>
-    </Provider>
-  )
+  // Deux de plus que le palier : les lignes au-delà se comptent sans en monter 400.
+  const fiches = Array.from({ length: 202 }, (_, i) => lead(i + 1))
 
-  it('400 lignes restent montées après un changement d’étape ; filtre, ordre et groupe repartent à 200', async () => {
+  it('les lignes au-delà de 200 restent montées après un changement d’étape ; filtre, ordre et groupe repartent à 200', () => {
+    colonnesReduites()
     const filtres = { q: '' }
     const vue = render(page({ leads: fiches, filtres }))
-    fireEvent.click(screen.getByText('Charger plus (201 restants)'))
-    expect(montees()).toBe(400)
+    const encore = () => fireEvent.click(screen.getByText('Charger plus (2 restants)'))
+    expect(montees()).toBe(200)
+    encore()
+    expect(montees()).toBe(202)
 
     const changees = fiches.map((f) => (f.id === 3 ? { ...f, stage: PIPELINE_STAGES[1] } : f))
     vue.rerender(page({ leads: changees, filtres }))
-    expect(montees()).toBe(400)
+    expect(montees()).toBe(202)
 
-    const encore = () => fireEvent.click(screen.getByText('Charger plus (201 restants)'))
     vue.rerender(page({ leads: changees, filtres: { q: 'Fiche' } }))
     expect(montees()).toBe(200)
     encore()
@@ -473,7 +483,8 @@ describe('ListView — le plafond reste en place quand un lead change', () => {
     expect(montees()).toBe(200)
     encore()
     fireEvent.click(screen.getByText('Par étape'))
-    expect(montees()).toBeLessThanOrEqual(201)
+    // 201 à la première étape, coupés à 200, et celui qui a changé d'étape.
+    expect(montees()).toBe(201)
   }, 180000)
 })
 
@@ -483,32 +494,54 @@ describe('ListView — retour à la ligne de départ', () => {
   }))
   const ligne = (id) => document.querySelector(`tr.lv-row[data-lead-id="${id}"]`)
   const reperees = () => [...document.querySelectorAll('tr.lv-row-repere')].map((r) => r.dataset.leadId)
+  const defile = vi.fn()
+  // La fenêtre fait 768 px : le tableau en occupe 600, l'en-tête 40 ; chaque ligne est posée à `haut`.
+  let haut = 0
+  beforeEach(() => {
+    haut = 2000
+    defile.mockClear()
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function noter() { defile(this.dataset.leadId) })
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function cadre() {
+      if (this.matches('.lv-wrap')) return new DOMRect(0, 100, 900, 600)
+      if (this.matches('thead')) return new DOMRect(0, 100, 900, 40)
+      return this.matches('tr.lv-row') ? new DOMRect(0, haut, 900, 50) : new DOMRect()
+    })
+  })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
-  it('après la fiche en pleine page : même tri, ligne montée, à l’écran et repérée 2 s', async () => {
-    const defile = vi.fn()
-    const origine = HTMLElement.prototype.scrollIntoView
-    HTMLElement.prototype.scrollIntoView = function scroll() { defile(this.dataset.leadId) }
-    try {
-      rendre(FICHES(), { onOpenLead: vi.fn() })
-      fireEvent.click(entete('Lead').querySelector('button.lv-th-btn'))
-      fireEvent.click(screen.getByText('Charger plus (50 restants)'))
-      fireEvent.click(ligne(240))
-      expect(reperees()).toEqual([])
+  // Fiche ouverte depuis une ligne, puis la même liste avec d'autres props.
+  const partirDe = (id) => {
+    const vue = render(page({ leads: TROIS(), filtres: { q: '' } }))
+    fireEvent.click(ligne(id))
+    vue.rerender(page({ leads: TROIS(), filtres: { q: '' }, ficheOuverte: true }))
+    return (props) => vue.rerender(page({ leads: TROIS(), filtres: { q: '' }, ...props }))
+  }
+  const sansLe2 = () => TROIS().filter((l) => l.id !== 2)
 
-      cleanup()
-      rendre(FICHES(), { onOpenLead: vi.fn() })
-      expect(entete('Lead')).toHaveAttribute('aria-sort', 'ascending')
-      await waitFor(() => expect(reperees()).toEqual(['240']))
-      expect(defile.mock.calls).toEqual([['240']])
-      await waitFor(() => expect(reperees()).toEqual([]), { timeout: 4000 })
+  it('après la fiche en pleine page : même tri, ligne montée, à l’écran et repérée 2 s', () => {
+    vi.useFakeTimers()
+    colonnesReduites()
+    rendre(FICHES(), { onOpenLead: vi.fn() })
+    fireEvent.click(entete('Lead').querySelector('button.lv-th-btn'))
+    fireEvent.click(screen.getByText('Charger plus (50 restants)'))
+    fireEvent.click(ligne(240))
+    expect(reperees()).toEqual([])
 
-      // Le repère a servi : un nouveau montage ne le repose pas.
-      cleanup()
-      rendre(FICHES(), { onOpenLead: vi.fn() })
-      expect(reperees()).toEqual([])
-    } finally {
-      HTMLElement.prototype.scrollIntoView = origine
-    }
+    cleanup()
+    rendre(FICHES(), { onOpenLead: vi.fn() })
+    expect(entete('Lead')).toHaveAttribute('aria-sort', 'ascending')
+    expect(reperees()).toEqual(['240'])
+    expect(defile.mock.calls).toEqual([['240']])
+    act(() => { vi.advanceTimersByTime(1900) })
+    expect(reperees()).toEqual(['240'])
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(reperees()).toEqual([])
+
+    // Le repère a servi : un nouveau montage ne le repose pas.
+    cleanup()
+    rendre([lead(240), lead(1)], { onOpenLead: vi.fn() })
+    expect(ligne(240)).not.toBeNull()
+    expect(reperees()).toEqual([])
   }, 180000)
 
   it('rien n’est repéré tant que la fiche est ouverte', () => {
@@ -520,6 +553,76 @@ describe('ListView — retour à la ligne de départ', () => {
     cleanup()
     rendre(TROIS())
     expect(reperees()).toEqual(['2'])
+  })
+
+  it.each([
+    ['au milieu du tableau', 300, []],
+    ['sous le bas du tableau', 690, [['2']]],
+    ['cachée par l’en-tête', 90, [['2']]],
+  ])('ligne de départ %s : repérée, et la page ne défile que si elle n’est pas visible', (_cas, position, attendu) => {
+    haut = position
+    partirDe(2)({})
+    expect(reperees()).toEqual(['2'])
+    expect(defile.mock.calls).toEqual(attendu)
+  })
+
+  it('le lead a quitté la vue : sa réapparition ne fait plus rien', () => {
+    const montrer = partirDe(2)
+    montrer({ leads: sansLe2() })
+    montrer({})
+    expect(ligne(2)).not.toBeNull()
+    expect(reperees()).toEqual([])
+    expect(defile).not.toHaveBeenCalled()
+  })
+
+  it('liste encore en chargement : la ligne est attendue, puis amenée une seule fois', () => {
+    const montrer = partirDe(2)
+    montrer({ leads: sansLe2(), listeComplete: false })
+    montrer({ listeComplete: false })
+    expect(reperees()).toEqual(['2'])
+    montrer({ leads: TROIS().map((l) => ({ ...l, score: 1 })) })
+    expect(defile.mock.calls).toEqual([['2']])
+  })
+
+  it.each([
+    ['le filtre', () => ({ filtres: { q: 'a' } })],
+    ['l’ordre', () => ({ tri: 'ancien' })],
+    ['le tri de colonne', () => { fireEvent.click(entete('Lead').querySelector('button.lv-th-btn')); return {} }],
+    ['le groupe', () => { fireEvent.click(screen.getByText('Par étape')); return {} }],
+  ])('%s change pendant le chargement : le retour est abandonné', (_quoi, changer) => {
+    const montrer = partirDe(2)
+    montrer({ leads: sansLe2(), listeComplete: false })
+    const props = changer()
+    montrer({ leads: sansLe2(), listeComplete: false, ...props })
+    montrer({ ...props })
+    expect(ligne(2)).not.toBeNull()
+    expect(reperees()).toEqual([])
+    expect(defile).not.toHaveBeenCalled()
+  })
+
+  it('« Charger plus » pendant le chargement : le retour est abandonné', () => {
+    colonnesReduites()
+    sessionStorage.setItem('taqinor.leads.listRetour', '1000')
+    const deux = Array.from({ length: 201 }, (_, i) => lead(i + 1))
+    const vue = render(page({ leads: deux, listeComplete: false }))
+    fireEvent.click(screen.getByText('Charger plus (1 restant)'))
+    vue.rerender(page({ leads: [lead(1000), ...deux] }))
+    expect(ligne(1000)).not.toBeNull()
+    expect(reperees()).toEqual([])
+  }, 60000)
+
+  it('ligne dans un groupe replié : rouvrir le groupe plus tard ne fait pas défiler', () => {
+    localStorage.setItem('taqinor.leads.listGroup', 'stage')
+    const montrer = partirDe(2)
+    const basculer = () => fireEvent.click(document.querySelectorAll('.lv-group-toggle')[1])
+    basculer()
+    expect(ligne(2)).toBeNull()
+    montrer({})
+    basculer()
+    montrer({ leads: TROIS().map((l) => ({ ...l, score: 1 })) })
+    expect(ligne(2)).not.toBeNull()
+    expect(reperees()).toEqual([])
+    expect(defile).not.toHaveBeenCalled()
   })
 })
 

@@ -178,6 +178,14 @@ const lireSession = (cle) => {
   try { return JSON.parse(sessionStorage.getItem(cle)) }
   catch { return null }
 }
+// Le milieu de la ligne se voit : dans le tableau, sous son en-tête collé, et dans la fenêtre.
+const ligneVisible = (ligne, tableau, entete) => {
+  const { top, bottom } = ligne.getBoundingClientRect()
+  const cadre = tableau.getBoundingClientRect()
+  const milieu = (top + bottom) / 2
+  return milieu >= Math.max(0, cadre.top + entete.getBoundingClientRect().height)
+    && milieu <= Math.min(window.innerHeight, cadre.bottom)
+}
 const lireTri = () => {
   const tri = lireSession(LIST_SORT_KEY)
   return tri && (tri.key === null || tri.key in SORTERS) ? tri : { key: null, dir: 'asc' }
@@ -663,6 +671,8 @@ export default function ListView({
   filtres,
   // La fiche est ouverte par-dessus la liste : le repère attend sa fermeture.
   ficheOuverte = false,
+  // Toutes les pages sont arrivées : un lead absent n'est plus attendu.
+  listeComplete = true,
 }) {
   const dispatch = useDispatch()
   const { confirm } = useConfirmDialog()
@@ -928,7 +938,16 @@ export default function ListView({
      moins qu'une carte, et la Liste EST la vue dense — la faire cliquer tous
      les 40 leads irait contre sa raison d'être. */
   const [limiteRendu, setLimiteRendu] = useState(LIST_RENDER_CAP)
-  const chargerPlus = () => setLimiteRendu((n) => n + LIST_RENDER_CAP)
+  // Un retour commence au montage ou à la fermeture de la fiche, et ne sert qu'une fois.
+  const retourAttendu = useRef(true)
+  const finirRetour = () => {
+    retourAttendu.current = false
+    retirerStockage('session', LIST_RETOUR_KEY)
+  }
+  const chargerPlus = () => {
+    finirRetour()
+    setLimiteRendu((n) => n + LIST_RENDER_CAP)
+  }
   // Un changement de tri/filtre/groupe repart du premier palier (sinon on
   // garderait « 400 lignes montées » sur une liste qui n'en a plus que 12).
   // Un lead modifié (nouveau tableau `leads`) garde les lignes déjà montées.
@@ -941,26 +960,39 @@ export default function ListView({
   const restants = Math.max(0, sorted.length - limiteRendu)
 
   // Au retour (fiche fermée, ou liste remontée après une autre page), la ligne
-  // de départ est montée si le palier l'exclut, amenée à l'écran et repérée.
+  // de départ est montée si le palier l'exclut et repérée ; la page ne défile
+  // que si elle ne se voit pas. Lead sorti de la liste, groupe replié, ou liste
+  // changée entre-temps (filtre, tri, groupe, « Charger plus ») : le retour est
+  // abandonné, il ne ferait que déplacer la page plus tard.
   const [repereId, setRepereId] = useState(null)
+  const affichage = JSON.stringify([sort, tri, listGroup, filtres])
+  const affichageVu = useRef(affichage)
   useEffect(() => {
-    if (ficheOuverte) return
+    if (affichageVu.current !== affichage) {
+      affichageVu.current = affichage
+      finirRetour()
+    }
+    if (ficheOuverte) retourAttendu.current = true
+    if (ficheOuverte || !retourAttendu.current) return
     const id = lireSession(LIST_RETOUR_KEY)
-    if (id == null) return
     const ligne = wrapRef.current?.querySelector(`tr.lv-row[data-lead-id="${id}"]`)
     if (ligne) {
-      retirerStockage('session', LIST_RETOUR_KEY)
-      ligne.scrollIntoView?.({ block: 'center' })
+      finirRetour()
+      if (!ligneVisible(ligne, wrapRef.current, theadRef.current)) ligne.scrollIntoView?.({ block: 'center' })
       setRepereId(id)
       return
     }
     const lead = sorted.find((l) => l.id === id)
-    if (!lead) return
+    if (!lead) {
+      if (id == null || listeComplete) finirRetour()
+      return
+    }
     const groupe = listGroup === 'stage' ? sorted.filter((l) => l.stage === lead.stage) : sorted
     const palier = Math.ceil((groupe.indexOf(lead) + 1) / LIST_RENDER_CAP) * LIST_RENDER_CAP
     // eslint-disable-next-line react-hooks/set-state-in-effect -- palier élargi une fois, au retour
     if (palier > limiteRendu) setLimiteRendu(palier)
-  }, [ficheOuverte, sorted, listGroup, limiteRendu])
+    else finirRetour()
+  }, [ficheOuverte, sorted, affichage, listGroup, limiteRendu, listeComplete])
   useEffect(() => {
     if (repereId == null) return undefined
     const t = setTimeout(() => setRepereId(null), REPERE_MS)
