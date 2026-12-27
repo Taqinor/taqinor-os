@@ -65,6 +65,8 @@ MOTS_NEUTRES = frozenset('a au aux avec c d de des du en et i kit l la le les po
 CALIBRE = re.compile(r'(?:ip|t)?\d+(?:ma|a|v|vac|vdc|w|kw|kwc|kva|p|ph|mm2)?|'
                      r'ma|v|vac|vdc|kw|kwc|kva|mono|tri|monophase|triphase')
 MATERIEL = re.compile(r'panneau|module|onduleur|batterie|structure|pompe|variateur')
+#: Critique du lot 92 — une fixation nommée « … de montage » ou « … et pose » est une structure, pas de la main d'œuvre.
+MATERIEL_DE_STRUCTURE = re.compile(r'\b(?:rail|support|fixation|socle)s?\b')
 #: Ce qui, dit AVANT le mot d'entretien, est le vrai sujet (« Panneau 715 W, entretien inclus »).
 SUJET_AVANT = re.compile(MATERIEL.pattern + '|' + '|'.join(genre.pattern for genre in GENRES_PAR_LE_NOM))
 
@@ -143,7 +145,8 @@ def _genre_du_nom_seul(ligne, role):
     nom = _nom(ligne)
     rang = next((i for i, genre in enumerate(GENRES_PAR_LE_NOM) if genre.search(nom)), None)
     du_role = GENRE_DU_ROLE.get(role)
-    if rang is None or MATERIEL.search(nom) or (du_role is not None and GENRES_PAR_LE_NOM[du_role].search(nom)):
+    if rang is None or MATERIEL.search(nom) or MATERIEL_DE_STRUCTURE.search(nom) or (
+            du_role is not None and GENRES_PAR_LE_NOM[du_role].search(nom)):
         return None
     communs = set(_mots(nom)) & set(_mots(getattr(ligne.produit, 'nom', ''))) - (MOTS_NEUTRES - {'kit'})
     return None if communs else rang

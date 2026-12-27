@@ -1109,8 +1109,21 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         from apps.ventes.domain.revision_lignes import _genre_du_nom_seul
         for nom, article, rang in (("Main d'oeuvre et pose", 'Câble 6 mm²', 1),
                                    ('Structure de montage', 'Rail alu', None),
-                                   ('Kit de montage', 'Kit de fixation', None)):
+                                   ('Kit de montage', 'Kit de fixation', None),
+                                   ('Rails de montage', 'Structure acier galva', None),
+                                   ('Support de montage', 'Kit toiture', None),
+                                   ('Fixation et pose sur toiture', 'Structure acier galva', None)):
             self.assertEqual(_genre_du_nom_seul(N(designation=nom, produit=N(nom=article)), 'structure'), rang, nom)
+
+    def test_lot92_critique_une_fixation_de_montage_part_avec_l_ancienne_structure(self):
+        """Critique du lot 92 — « Rails de montage », « Support de montage » ou « Fixation et pose… » sous un article de
+        structure restaient à côté de la nouvelle structure, prises pour de la main d'œuvre. Par la route."""
+        ajoutees = ('Rails de montage', 'Support de montage', 'Fixation et pose sur toiture')
+        article = {'nom': 'Structure acier galva', 'role_devis': 'structure_acier'}
+        devis, bilan = self._reviser_avec('res_batterie_avec', dict.fromkeys(ajoutees, article),
+                                          ('Installation', 'Structures acier'))
+        self.assertFalse(devis.lignes.filter(designation__in=ajoutees).exists())
+        self.assertFalse([n for n in bilan['non_appliquees'] if 'montage' in n['raison'] or 'Fixation' in n['raison']])
 
     def test_lot91_une_ligne_en_option_n_est_jamais_retiree(self):
         """Lot 91 — hors total, une option ne vend rien deux fois : gardée, même de l'article composé."""
