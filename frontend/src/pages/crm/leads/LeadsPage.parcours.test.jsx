@@ -12,7 +12,7 @@
 
    Store Redux et page réels ; seul le réseau (`crmApi`) est simulé. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { render, cleanup, screen, waitFor, fireEvent, within, configure } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -36,6 +36,10 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 // La vue liste est `lazy` : elle se transforme ici, pas sous le délai d'un `findBy`.
 await import('./views/ListView')
+
+// La page entière est lourde à rendre : sur une machine chargée, la seconde par défaut d'un `findBy` ne suffit pas
+// (vu une fois : « recherche sans lead actif » en échec dans une passe du dossier entier, vert seul).
+configure({ asyncUtilTimeout: 10000 })
 
 const [PREMIERE] = PIPELINE_STAGES
 const LISTE = exempleContrat('crm', 'lead_list')

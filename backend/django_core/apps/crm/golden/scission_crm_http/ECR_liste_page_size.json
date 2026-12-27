@@ -1,0 +1,21 @@
+{
+ "appel": "ECR liste page_size",
+ "compte": "responsable",
+ "corps": {
+  "count": 16,
+  "next": "http://testserver/api/django/crm/leads/?page=2&page_size=2",
+  "previous": null,
+  "results": [
+   {
+    "id": "lead#1",
+    "nom": "Prospect Fiche Neuf"
+   },
+   {
+    "id": "lead#2",
+    "nom": "Prospect Fiche Joint"
+   }
+  ]
+ },
+ "journal": [],
+ "statut": 200
+}
