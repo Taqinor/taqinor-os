@@ -655,9 +655,12 @@ def display_filename(att):
     """Nom de fichier sans le préfixe technique de créneau, ni le montant qu'un
     lecteur sans le droit des prix ne lit pas (``records.selectors.nom_lu``)."""
     from apps.records.selectors import nom_lu
+    from core.texte_libre import TexteLu
     name = nom_lu(att)
     if name.startswith(_SLOT_PREFIX) and _SLOT_SEP in name:
-        return name.split(_SLOT_SEP, 1)[1]
+        # ``split`` rend un texte ordinaire : sans ce type, la vue rejugerait
+        # le nom avec la détection large du texte libre.
+        return TexteLu(name.split(_SLOT_SEP, 1)[1])
     return name
 
 

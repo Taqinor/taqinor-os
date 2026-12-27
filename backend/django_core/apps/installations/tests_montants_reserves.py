@@ -993,6 +993,20 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         return r.json()
 
+    def test_nom_d_une_photo_a_creneau_lu_comme_un_nom_de_fichier(self):
+        """Sans son préfixe de créneau, le nom reste jugé comme un nom de
+        fichier : une puissance se lit, un montant écrit est masqué."""
+        noms = {'schema 12K.jpg': 'schema 12K.jpg',
+                f'devis {CHIFFRE} DH.jpg': f'devis {texte_libre.MENTION}.jpg'}
+        pieces = {self._piece(f'slot:pose|{nom}', 'image/jpeg').pk: nom for nom in noms}
+        for user in (self.tech, self.resp):
+            r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/photos/')
+            self.assertEqual(r.status_code, 200, r.data)
+            corps = json.loads(r.content)
+            photos = [p for creneau in corps['autres'] for p in creneau['photos']]
+            lus = {pieces[p['id']]: p['filename'] for p in photos if p['id'] in pieces}
+            self.assertEqual(lus, noms if user == self.tech else {n: n for n in noms}, user.username)
+
     def test_caracteristiques_d_un_releve_lues_masquees_puis_renvoyees(self):
         """Lues par le Technicien, renvoyées telles quelles : l'original reste."""
         from apps.installations.models import ComponentSerial
