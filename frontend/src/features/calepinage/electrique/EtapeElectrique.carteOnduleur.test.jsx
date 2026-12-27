@@ -69,6 +69,28 @@ describe('CarteOnduleur sans modèle désigné', () => {
   const rendreSansModele = (resultat) => render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] } }}
     configs={{ configurations: [] }} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
 
+  /* Lot 90 — l'en-tête dit « 1 onduleur 10 kW », les Résultats et le schéma le nomment : le sélecteur (transparent par-dessus le
+     texte visible) disait « Onduleur à désigner » tant que l'entrée n'était pas lue, puis à côté d'un devis à une autre taille. */
+  it('lot 90 — entrée pas encore lue : l’onduleur compté par le résultat est nommé, jamais « à désigner »', () => {
+    const resultat = { electrique: { onduleurs: [{ nombre: 1, taille_kw: 10, reference: 'Deye 10 kW' }] } }
+    render(<CarteOnduleur id={1} entree={null} entreeEtat={{ enCours: true }} configs={null} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
+    expect(document.querySelector('.cel-choix-nom').textContent).toBe('Deye 10 kW')
+    expect(screen.queryByText(/à désigner|plus désigné/)).toBeNull()
+  })
+
+  it('lot 90 — devis lié à 8 panneaux, 12 posés : la phrase servie dit pourquoi, et le devis n’est pas dit « repris »', () => {
+    const motif = 'onduleur du devis lié (« Onduleur 15kW ») non proposé : le devis porte 8 panneaux, la pose en compte 12'
+    const devis_retenu = { reference: 'DEV-202612-0001', option: 'sans', onduleur: { produit_id: 7, designation: 'Onduleur 15kW' }, nombre_onduleurs: 1, ecarts: [] }
+    const carte = (avertissements) => (
+      <CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] }, devis_retenu }} configs={{ configurations: [] }}
+        resultat={{ electrique: { onduleurs: [] }, avertissements }} lectureSeule={false} onApplique={() => {}} />)
+    const { rerender } = render(carte(['autre message', motif]))
+    expect(screen.getByText(/^Onduleur du devis lié .* non proposé : le devis porte 8 panneaux, la pose en compte 12\.$/)).toBeVisible()
+    expect(screen.getByTestId('cal-elec-devis-retenu')).toHaveTextContent('Au devis DEV-202612-0001 (option sans batterie) : Onduleur 15kW · 1 onduleur.')
+    rerender(carte([]))
+    expect(screen.getByText('Onduleur du devis lié (« Onduleur 15kW ») non retenu par le calcul : choisissez-le ici pour le garder.')).toBeVisible()
+  })
+
   it('modèle jamais désigné (aucune référence servie) : la phrase d’origine, sans nom de modèle', () => {
     rendreSansModele({ electrique: { onduleurs: [{ nombre: 1, taille_kw: 5, reference: '' }] } })
     expect(screen.getByText('Le calcul compte 1 onduleur 5 kW ; aucun modèle n’est encore désigné ici.')).toBeTruthy()
@@ -505,7 +527,8 @@ describe('CarteOnduleur : le catalogue des onduleurs n’est jamais une liste vi
       expect(choix.value).toBe('')
       expect(choix.textContent).not.toContain('Onduleur désigné 5 kW')
       expect(choix.textContent).toContain(etat.enCours ? 'Chargement des onduleurs' : '— à désigner —')
-      expect(document.querySelector('.cel-choix-nom').textContent).toBe('Onduleur à désigner')
+      // Lot 90 — rien n'est lu : la carte dit l'attente ou l'échec, jamais « à désigner » d'un onduleur qu'elle n'a pas lu.
+      expect(document.querySelector('.cel-choix-nom').textContent).toBe(etat.enCours ? 'Lecture de l’onduleur en cours…' : 'Onduleur non lu')
       expect(screen.getByTestId('cal-elec-onduleur-propose').textContent).toBe('proposé par le calcul : Onduleur désigné 5 kW')
       unmount()
     }
