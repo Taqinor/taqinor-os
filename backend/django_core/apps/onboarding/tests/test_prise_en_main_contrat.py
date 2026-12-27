@@ -44,7 +44,7 @@ class ContratTests(SimpleTestCase):
     def test_cles_requises(self):
         for bloc in self.moi:
             self.assertEqual(set(bloc), CLES_ACCORD)
-        self.assertEqual(set(self.suivi), {'en_cours', 'a_aider', 'employes'})
+        self.assertEqual(set(self.suivi), {'en_cours', 'a_aider', 'a_valider', 'employes'})
         for bloc in self.suivi['employes']:
             self.assertEqual(set(bloc), CLES_EMPLOYE)
         self.assertTrue(self.paliers)

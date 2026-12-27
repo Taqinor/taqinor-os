@@ -9,7 +9,7 @@ import monitoringApi from '../../api/monitoringApi'
 import { mesSuivis } from '../../features/onboarding/priseEnMain/referentAcces'
 
 vi.mock('../../features/onboarding/priseEnMain/referentAcces', () => ({
-  mesSuivis: vi.fn(() => Promise.resolve([])), oublierSuivis: vi.fn(),
+  mesSuivis: vi.fn(() => Promise.resolve([])), oublierSuivis: vi.fn(), suivreSuivis: vi.fn(() => () => {}),
 }))
 const telephone = vi.fn(() => false)
 vi.mock('../../hooks/useEstTelephone', () => ({ default: () => telephone() }))
