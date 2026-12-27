@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
+from core.texte_libre import EcritureSansMentionMixin
 
 from ..changement_client import ce_qui_suit
 from ..models import Installation
@@ -15,7 +16,7 @@ from ..permissions import FicheReserveeAuBureau, LectureDeLEtatSeulement
 from . import _openapi as oa
 
 
-class ChangementClientView(APIView):
+class ChangementClientView(EcritureSansMentionMixin, APIView):
     """L'effet annoncé avant de corriger le client d'un chantier."""
     permission_classes = [LectureDeLEtatSeulement, IsResponsableOrAdmin,
                           DroitDeLaGrille('installation_gerer'), FicheReserveeAuBureau]
