@@ -4,6 +4,15 @@ PRÊT À JUGER 4a98349b12 (ACAL2173 et S1 ; U1 à U4 en cours)
 
 Branche `lot92/cloud-a-serveur`, avec `origin/dev-lot92` (fe49e6fd9c) fusionnée.
 
+## Critique du lot 92, C1, C2 et captures du générateur : 2b080a06bd
+
+- **C1** : « Auto-remplir » d'un pompage prend les panneaux et les kWc du kit posé (`kit.inclus`), jamais le `champ` du devis enregistré. Test `DevisGeneratorGoldenGestes.test.jsx`, « lot 92 — Auto-remplir agricole sur un devis de 8 panneaux » : message « 9.94 kWc (14 panneaux) », champ à 14, aucun avis « la cible en vise » après deux clics. Rouge sans le correctif. `test_lot91_n2_…` ne fige pas le défaut : il décrit la réponse du serveur, où `champ` dit bien les lignes enregistrées ; il est inchangé.
+- **Reste, vu dans le code** : la carte d'étude agricole (`PanneauAgricole.jsx:191`) continue de décrire les lignes enregistrées jusqu'à l'enregistrement. C'est la règle de N2.
+- **C2** : « Rails de montage », « Support de montage », « Fixation et pose sur toiture » partent avec l'ancienne structure. Test par la route `test_lot92_critique_une_fixation_de_montage_part_avec_l_ancienne_structure` ; l'option jamais retirée reste verte (47 tests du fichier OK).
+- **Captures du générateur (11 rouges en CI)** : la cause est S1, demandé dans la liste. Dans les onze gestes, les seules lignes changées sont les deux mêmes, `crmApi.getClients` et `crmApi.getLeads` : `page_size` 200 devient 50. Voulu, aucun autre écart. Les gestes : auto-remplir agricole, auto-remplir résidentiel, brouillon, lead et client, lignes, pied de création, recalcul, surcharge, refus de validation, version restaurée, villas. « Auto-remplir agricole » lisait déjà 14 panneaux dans le `champ` et dans le `kit` : C1 n'y change rien, d'où le nouveau test.
+- Contrôle : tous les tests du générateur, 76 fichiers, 587 tests verts ; lint vert ; gardes vertes ; `check_tests_source_regex` OK.
+- **Hors de mon périmètre, même CI** : `e2e-shard (1)` a trois échecs d'écran, `calepinage-mesures-hauteurs.spec.js:286` et `:387`, `calepinage-parcours.spec.js:982`. Je ne les ai pas étudiés.
+
 ## ACAL2173, jugement de chaque ligne : FAIT, d394ae1503 et 4a98349b12 (D-ACAL-395)
 
 Le verdict de l'ouverture du dossier est rangé sur la ligne quand quelque chose change, et la liste le lit avec la ligne.
