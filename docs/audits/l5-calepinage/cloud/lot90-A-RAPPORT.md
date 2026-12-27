@@ -22,6 +22,11 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
   d'un devis dont la pose est un champ au sol disait « Zone 2, Nord, 0 panneau, 0 kWc » ; elle dit la vraie pose (cas
   d'essai : 28 panneaux, 20,02 kWc, Sud). A14 : le ratio DC/AC d'un devis à plusieurs onduleurs passe de 14,59 à 0,97
   (verdict conforme). Les données rangées des devis envoyés ou signés ne sont pas touchées.
+- **C7, décision de l'orchestrateur, à confirmer par le fondateur demain** : « on ne supprime PAS en silence une ligne qu'un
+  vendeur a pu ajouter ; mais (a) une ligne dont la FICHE dit le même rôle qu'une ligne décidée (fiche protection face au
+  coffret décidé) est traitée comme contredite, la fiche passant avant le nom ; (b) toute ligne gardée sans rôle ni fiche à
+  côté d'une ligne décidée du même genre par son nom est signalée dans la réponse ». C6 et C7 ne changent que le contenu, donc
+  le total, des versions créées ou brouillons recomposés après la mise en service ; aucun devis envoyé ou signé.
 - **A15 attend une décision du fondateur** (question exacte à sa section).
 - **Deux règles se contredisent sur ce point, à trancher par l'orchestrateur** : ACAL999 dit « devis déjà envoyés :
   inchangés », D-ACAL-181 (05/12/2026) dit que toute correction touche aussi les devis envoyés, sans nouvelle coupure.
@@ -47,8 +52,12 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
   `GET sorties/` ; le contrôle reste un avertissement (« À régler avant l'envoi : … »), pas « Bloqué ».
 - **A13** : nouvelle clé `etude_params.toiture.pans[].kind`, valeurs `sol`, `ombriere`, `facade` ; absente sur un pan de toit.
 - **A2** : le champ reste `revision.lignes_changees`.
+- **C7** : `revision.non_appliquees[]` garde sa forme `{champ, raison}`. Une ligne douteuse y arrive avec `champ: 'composition'` et
+  `raison: « <ligne> : gardée, à vérifier : peut faire double avec « <ligne décidée> » »`. L'écran doit montrer cette liste
+  après « Réviser » comme après « Mettre à jour » (`BandeauConception.jsx` la lit déjà ; je n'ai pas vérifié l'autre).
+- **A20** : le contrôle « Matériel électrique désigné » peut dire « Désigné, absent du catalogue de vente » (`a_regler`).
 
-## Constats de la critique (C1 à C5)
+## Constats de la critique (C1 à C7)
 
 ### C1, onduleur désigné et refusé : corrigée
 - Commit : c279e9f0e7. `ventes/conception/moteur.py` importait un nom que j'avais renommé en A1 : la conception tombait.
@@ -80,6 +89,25 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
   est scindée, `LigneDevisVarianteEnum` en sort). `sans_insistance` devient privée (son seul lecteur est dans son module). `test_mettre_a_jour_le_brouillon…` :
   la doublure de devis porte des lignes. `test_public_views_importe_les_poids…` exige maintenant que la page passe par la
   dérivation unique et que celle-ci importe les poids. 14 OK.
+
+### C6, pompage : ni onduleur, ni batterie, ni accessoire de batterie : corrigée
+- Commit : f154a91d2d. En agricole, le rôle C&I déclaré ou lu sur la fiche compte aussi, puis le nom. La ligne écartée est dite
+  dans `revision.lignes_changees`.
+- Test : `ventes/tests/test_err_qjr570_ligne_composee.py::ReviserSansPerdreUneLigneTests::test_lot90_pompage_ni_onduleur_ni_batterie_ni_accessoire_de_batterie_garde`,
+  par la route `reviser/` : boîtier BOS-B-PDU-2-A, rack BOS-B Pro, onduleur et batterie qui n'ont que `role_ci`, « Coffret pour
+  batterie ». Rouge avant ; vert sur ce commit seul (5 tests du même sujet OK).
+- Fichier : `ventes/domain/revision_lignes.py`.
+
+### C7, lignes sans « Rôle de devis » à côté du tableau et de l'installation : corrigée selon la décision en tête
+- Commit : 462fc0a26a. (a) fiche « protection » face à un coffret décidé du même côté (AC, DC, ou les deux) : la ligne part, dite
+  dans `lignes_changees`. Un rôle déclaré sur le produit garde la main. (b) sans rôle ni fiche : gardée, et la réponse
+  nomme la ligne qu'elle peut doubler (protection, pose, transport, suivi).
+- Conséquence à savoir : un « Coffret parafoudre » ajouté à la main sera aussi signalé à côté d'un tableau. Il reste sur le devis.
+- Tests : même classe, `test_lot90_double_possible_sans_role_ni_fiche_garde_et_dit` et
+  `test_lot90_fiche_protection_face_au_coffret_decide_contredite`, rouges sans le correctif. La classe : 10 OK ; le reste du fichier :
+  6 OK ; `test_reviser_devis_service`, `test_qjr407_…`, `test_acal_devis_revise_evenement` : 45 OK.
+- Contrat OpenAPI : la forme de la réponse n'a pas changé ; résultat de la vérification dans « Gardes ».
+- Fichiers : `ventes/domain/revision_lignes.py`, `ventes/conception/brouillons.py`.
 
 ## Tâches
 
@@ -271,6 +299,28 @@ PY
 - **Pas prouvé** : que ce soit la cause exacte du 500 vu à l'écran, dont je n'ai pas la trace. `page_size` est plafonné à 200.
 - Joués : le fichier hors tri par titre 58 OK ; `test_api_liste` + budgets 172 OK.
 - Fichier : `calepinage/services/lecture_liste.py`.
+
+### A19, « Dossier électrique · À compléter » sans champ : corrigée
+- Commit : 18b8d06beb. La cible servie est la première case de raccordement vraiment vide (onglet et champ).
+- Test : `calepinage/tests/test_calx245_terre_continuite.py::CibleDeLaJustificationTest::test_lot90_dossier_a_completer_mene_a_la_premiere_case_vide`,
+  rouge avant, fichier 16 OK. Voisins : 129 et 62 OK. L'id du champ est lu dans `Raccordement.jsx`, l'écran n'est pas joué.
+- Fichiers : `calepinage/services/{raccordement,pret_a_envoyer}.py`.
+
+### A20, onduleur « introuvable » et « Désigné » : corrigée
+- Commit : be4fbdc5c5. Cause : le calepinage acceptait tout produit de la société avec une fiche, le moteur exige le catalogue
+  vendable (actif, avec prix, bon genre). Le contrôle lit maintenant le jugement du bandeau, avec sa phrase.
+- Test : `calepinage/tests/test_acal_regle_de_copie.py::OnduleurReprisCheminReelTest::test_lot90_un_onduleur_designe_hors_du_catalogue_de_vente_n_est_pas_dit_designe`
+  (sans prix, puis archivé), rouge sans le correctif. Voisins : 167, 108 et 78 OK.
+- Fichiers : `calepinage/services/pret_a_envoyer.py`, `ventes/conception/porte_calepinage.py`, `ventes/selectors_conception.py`.
+
+### A22, ACAL1253, copie sans « repris de l'original » : corrigée
+- Commit : e18ccf0bc7. Cause : quand la conception du lead ne donne pas d'onduleur, l'original affiche celui de son devis lié ;
+  la copie ne lisait que la conception et n'écrivait rien. Elle reprend maintenant l'onduleur du devis lié, avec sa marque.
+- Deux cas n'écrivent toujours rien, exprès : un original sans devis lié (l'onduleur affiché n'est qu'une proposition du calcul),
+  et une copie sur le même lead. Je n'ai pas pu vérifier que les deux dossiers du constat sont dans le cas corrigé.
+- Test : même classe, `test_lot90_la_copie_reprend_l_onduleur_du_devis_quand_la_conception_n_en_donne_aucun`, rouge avant.
+  Le fichier et ses voisins (`test_acal_dupliquer_cible`, `test_api_variantes`) : 23 + 92 OK.
+- Fichier : `calepinage/services/variantes.py`.
 
 ## Gardes avant la dernière poussée
 Marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`, `lint-imports`
