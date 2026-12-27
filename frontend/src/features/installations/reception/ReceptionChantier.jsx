@@ -17,6 +17,7 @@ import GestesReserve from './GestesReserve'
 import IdentifiantsManquants from './IdentifiantsManquants'
 import PrevenirClient, { PrevenirDossier } from './PrevenirClient'
 import ListePieces from './ListePieces'
+import PiecesAFournir from './PiecesAFournir'
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
 import pointsRecette, { bilanConstats, bilanRecette, constatNettoye, constatsClient } from './pointsRecette'
@@ -232,6 +233,7 @@ export default function ReceptionChantier() {
   const ciblePhoto = useRef(null)
   const [photoNouvelle, setPhotoNouvelle] = useState(null)
   const [packDit, setPackDit] = useState(false)
+  const [asBuiltDit, setAsBuiltDit] = useState(null)
   const [accesDit, setAccesDit] = useState(null) // la phrase du serveur après « Créer maintenant »
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
@@ -711,6 +713,8 @@ export default function ReceptionChantier() {
               {auDossier && remise.peut_cocher === true ? <p className="ch-reception__note ch-reception__liens"><button type="button" className="ch-reception__lien" onClick={() => setACocher(true)}>Noter les pièces remises une à une</button></p> : null}
               {/* Tour 3 (Y5) — la carte des identifiants sort du défilement : toujours visible. */}
               {identifiantsManquants}
+              <PiecesAFournir pieces={pieces} droits={reception.pieces_a_fournir} chantier={id} occupe={occupe} dit={asBuiltDit} refus={refusDe('as_built')}
+                onDeposer={(type, fichier) => { setAsBuiltDit(null); geste('as_built', () => installationsApi.deposerAsBuilt(id, type, fichier).then((r) => setAsBuiltDit(r?.data?.detail)), null, { quoi: 'La pièce déposée' }) }} />
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
           {!pieces.length && genererPack ? <p className="ch-reception__note ch-reception__liens">{genererPack}</p> : null}

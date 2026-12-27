@@ -923,6 +923,13 @@ const installationsApi = {
   // D-CHL5-46 — créer l'accès du client à son espace (contrat chantier_acces_client.json) ; le refus est dit par l'écran.
   creerAccesClient: (id) =>
     api.post(`/installations/chantiers/${id}/acces-client/`, {}, { suppressErrorToast: true }),
+  // Déposer le dossier as-built (contrat chantier_dossier_as_built.json) ; le refus est dit par l'écran.
+  deposerAsBuilt: (id, type, fichier) => {
+    const corps = new FormData()
+    corps.append('type_doc', type)
+    corps.append('file', fichier)
+    return api.post(`/installations/chantiers/${id}/dossier-as-built/`, corps, { suppressErrorToast: true })
+  },
   // ACHT1509 — rattacher une photo déjà envoyée (pièce jointe du chantier) à une réserve
   // (contrat chantier_reserve_photo.json).
   joindrePhotoReserveChantier: (id, reserveId, photo) =>

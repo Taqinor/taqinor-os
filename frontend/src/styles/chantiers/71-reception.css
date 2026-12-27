@@ -106,6 +106,12 @@
 .chantiers-v2 .ch-reception__docs .ch-reception__identifiants .ch-reception__bouton {
   align-self: center; min-height: 44px; margin: -2px 0; padding: 0 16px; border-radius: 11px; box-shadow: 0 0 0 1px var(--ch-filet);
 }
+/* Fournir la pièce qui manque : le type du document, puis le dépôt ; à la ligne sur un écran étroit. */
+.chantiers-v2 .ch-reception__fournir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.chantiers-v2 .ch-reception__type {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--ch-filet); border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-surface); color: var(--ch-texte-1); font: inherit; font-size: 14px;
+}
 .chantiers-v2 .ch-reception__rond { flex: none; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--ch-or); }
 .chantiers-v2 .ch-reception__separateur { width: 100%; margin: 14px 0; border: 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-reception__cache {
