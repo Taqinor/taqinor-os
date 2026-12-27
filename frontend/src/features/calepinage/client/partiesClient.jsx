@@ -27,6 +27,15 @@ const RAISON_DROITS = 'L’envoi du lien au client est réservé aux responsable
 const RAISON_OPPOSE = 'Contact refusé : la personne a demandé à ne plus être contactée.'
 const RAISON_PERDU_ARCHIVE = 'Envoi refusé : le lead de ce devis est perdu ou archivé.'
 
+/** ACAL1314 — la raison d'un bouton grisé AVANT tout geste, en trois mots dans le bouton : la phrase entière (lecteur d'écran et
+ *  info-bulle) prenait deux lignes sous le pied, remontait la feuille de 47 px au téléphone et couvrait le soleil au bureau. */
+const RAISON_COURTE = {
+  [RAISON_LECTURE]: 'Recherche du devis…',
+  [RAISON_SANS_DEVIS]: 'Aucun devis lié',
+  [RAISON_OPPOSE]: 'Contact refusé',
+  [RAISON_PERDU_ARCHIVE]: 'Lead perdu ou archivé',
+}
+
 /** Le toit enregistré vu de dessus (pans + modules du document). */
 export function PlanDessus({ plan }) {
   const marge = 2
@@ -121,32 +130,33 @@ export function PuceProjet({ titre, sousTitre }) {
 /** La mention sous les chiffres, seulement avec ses données servies (jamais un montant). Lot 23 — les mots de l'étape
     Résultats : « Production la première année » (simulation à jour ; « année moyenne » seulement quand le résultat le sert,
     `portee`) ; avant un résultat complet, « Estimation de la pose » (D-ACAL-88) — jamais à côté du P50. */
-function Mentions({ tuiles, ville }) {
+function Mentions({ tuiles, ville, sansDevis = false }) {
   const miseAJour = tuiles.find((t) => t.cle === 'miseajour')
   const kwh = tuiles.find((t) => t.cle === 'kwh')
+  // ACAL1314 — sans devis lié, « Les montants figurent dans le devis » renvoyait à un devis qui n'existe pas.
+  const montants = sansDevis ? '' : ' Les montants figurent dans le devis.'
   const lieu = ville ? ` à ${ville}` : ''
   return (
     <>
       {miseAJour && <span className="cal-client-mention" data-testid="client-mention-miseajour">{miseAJour.libelle}</span>}
       {kwh?.nature === 'simulation' && (
         <span className="cal-client-mention" data-testid="client-mention-simulation">
-          {`Simulée sur votre toit${kwh.anneeMoyenne ? ` pour une année moyenne${lieu}` : ''}. `
-            + 'Les montants figurent dans le devis.'}
+          {`Simulée sur votre toit${kwh.anneeMoyenne ? ` pour une année moyenne${lieu}` : ''}.${montants}`}
         </span>
       )}
       {kwh?.comptee && <span className="cal-client-mention" data-testid="client-mention-comptee">{kwh.comptee}</span>}
       {kwh?.devisEnvoye && <span className="cal-client-mention" data-testid="client-mention-devis-envoye">{kwh.devisEnvoye}</span>}
       {kwh && !kwh.nature && (
         <span className="cal-client-mention">
-          {`Estimation de la pose${lieu}. Les montants figurent dans le devis.`}
+          {`Estimation de la pose${lieu}.${montants}`}
         </span>
       )}
-      {!kwh && (
+      {!kwh && !sansDevis && (
         <span className="cal-client-mention" data-testid="client-mention-montants">Les montants figurent dans le devis.</span>
       )}
       {kwh?.nature === 'pertes' && (
         <span className="cal-client-mention" data-testid="client-mention-pertes">
-          {'Estimation de la pose : pertes par défaut. Les montants figurent dans le devis.'}
+          {`Estimation de la pose : pertes par défaut.${montants}`}
         </span>
       )}
     </>
@@ -170,7 +180,7 @@ function Chiffre({ tuile }) {
  * bureau) avec sa pilule (lot 23 : le mot de l'atelier, `tuile.etiquette` — « Simulation à jour » ou « Conception »), puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
  * donnée non servie est omise, jamais fabriquée. Au bureau, le sur-titre et les mentions entrent dans la carte.
  */
-export function TuilesClient({ tuiles, ville, bureau = false }) {
+export function TuilesClient({ tuiles, ville, bureau = false, sansDevis = false }) {
   const kwh = tuiles.find((t) => t.cle === 'kwh') ?? null
   const autres = tuiles.filter((t) => t.cle !== 'kwh' && t.cle !== 'miseajour')
   return (
@@ -194,9 +204,9 @@ export function TuilesClient({ tuiles, ville, bureau = false }) {
                 {autres.map((t) => <Chiffre key={t.cle} tuile={t} />)}
               </div>
             )}
-            {bureau && <div className="cal-client-marine-mentions"><Mentions tuiles={tuiles} ville={ville} /></div>}
+            {bureau && <div className="cal-client-marine-mentions"><Mentions tuiles={tuiles} ville={ville} sansDevis={sansDevis} /></div>}
           </section>
-          {!bureau && <Mentions tuiles={tuiles} ville={ville} />}
+          {!bureau && <Mentions tuiles={tuiles} ville={ville} sansDevis={sansDevis} />}
         </div>
       )}
     </>
@@ -251,6 +261,7 @@ export function PiedClient({ id, contexte = null }) {
   const refus = refusContact(lead)
   const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS : refus
     || envoi.echec || null
+  const courte = RAISON_COURTE[raison] ?? null
   const envoyer = async () => {
     // Motif VX48 / ACAL1271 (IdentityRail) : Safari iOS bloque un `window.open` après un await ; l'onglet s'ouvre
     // donc vide DANS le geste, puis reçoit l'adresse WhatsApp quand le lien est prêt.
@@ -284,15 +295,18 @@ export function PiedClient({ id, contexte = null }) {
       )}
       {peutDevis && (
         <button type="button" className="cal-tel-pied-or" disabled={devisId == null || !!refus || envoi.enCours}
-          aria-busy={envoi.enCours || undefined} aria-describedby={raison ? 'client-lien-raison' : undefined}
+          aria-busy={envoi.enCours || undefined} aria-describedby={raison ? 'client-lien-raison' : undefined} title={courte ? raison : undefined}
           onClick={envoyer} data-testid="client-envoyer-lien">
           <Icone nom="partager" taille={18} epaisseur={2} />
-          Envoyer le lien
+          <span className="cal-tel-pied-mots">
+            Envoyer le lien
+            {courte && <small aria-hidden="true" data-testid="client-lien-raison-courte">{courte}</small>}
+          </span>
         </button>
       )}
     </footer>
     {peutDevis && raison && (
-      <p id="client-lien-raison" className="cal-client-mention cal-client-raison" role="status" data-vue-client=""
+      <p id="client-lien-raison" className={courte ? 'sr-only' : 'cal-client-mention cal-client-raison'} role="status" data-vue-client=""
         data-testid="client-lien-raison">{raison}</p>
     )}
     </>

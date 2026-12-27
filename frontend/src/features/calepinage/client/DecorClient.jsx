@@ -1,8 +1,9 @@
 /* ============================================================================
    « MONTRER AU CLIENT » — LE DÉCOR DERRIÈRE LA MAISON (maquette TelephoneClient / Presentation) :
-   le ciel en dégradé, le soleil et son halo, deux collines et deux arbres.
+   le ciel en dégradé, le soleil et son halo, deux collines, un arbre au téléphone et deux au bureau.
    Pur décor : du SVG en ligne et du CSS, aux jetons `--cal-ciel-*`, `--cal-soleil-*`, `--cal-sol-*`, `--cal-arbre-*`
-   (thème sombre compris) ; aucune image, aucune donnée, aucun chiffre, aucune animation. Il se pose DERRIÈRE la carte
+   (thème sombre compris) ; aucune image, aucun chiffre, aucune animation. Une seule donnée : la place du soleil (`soleil`,
+   L92L-1), calculée par l'hôte pour l'heure et la saison montrées ; sans elle, il reste où la maquette le dessine. Il se pose DERRIÈRE la carte
    3D (transparente en présentation) et derrière le toit de repli (écran sans WebGL) : la géométrie du toit et des panneaux
    reste celle du calepinage, jamais une maison dessinée ici.
    ========================================================================== */
@@ -27,10 +28,11 @@ function Arbre({ classe, testid }) {
 }
 
 /** Le décor entier : à poser en PREMIER dans une scène isolée (`isolation: isolate`), il se peint derrière tout le reste. */
-export default function DecorClient() {
+export default function DecorClient({ soleil = null }) {
   return (
     <div className="cal-client-decor" data-testid="client-ciel" aria-hidden="true">
-      <span className="cal-client-decor-soleil" data-testid="client-decor-soleil"><i /></span>
+      <span className="cal-client-decor-soleil" data-testid="client-decor-soleil"
+        style={soleil ? { '--cal-soleil-x': `${(soleil.x * 100).toFixed(1)}%`, '--cal-soleil-bas': soleil.bas.toFixed(3) } : undefined}><i /></span>
       <svg className="cal-client-decor-sol" viewBox="0 0 390 160" preserveAspectRatio="none" focusable="false" data-testid="client-decor-sol">
         <defs>
           <linearGradient id="cal-decor-sol" x1="0" y1="0" x2="0" y2="1">

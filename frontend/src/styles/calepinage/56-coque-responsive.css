@@ -2740,7 +2740,9 @@
   box-shadow: var(--cal-action-ombre);
   font: 700 1rem var(--cal-police-texte);
 }
-.cal-tel-pied-or:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
+.cal-tel-pied-or:disabled { background: color-mix(in srgb, var(--cal-action) 55%, var(--cal-surface)); cursor: not-allowed; box-shadow: none; }
+.cal-tel-pied-mots { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.cal-tel-pied-mots small { font-size: 0.75rem; font-weight: 500; white-space: nowrap; }
 /* Lot 40 (ACAL1837) — au téléphone, la raison d'un envoi impossible (« Aucun devis n'est lié… ») fait partie du pied :
    même fond, même marge de 16 px que les boutons, au lieu d'une ligne grise collée au bord gauche (~4 px). Le bureau
    (≥ 1024 px) la garde en carte flottante (règle plus précise plus bas). Rejeu lot 40 : la vue 3D pose le pied dans la
@@ -2839,11 +2841,14 @@
   pointer-events: none;
   background: linear-gradient(to bottom, var(--cal-ciel-haut), var(--cal-ciel-milieu) 62%, var(--cal-ciel-bas));
 }
-/* Le soleil : halo de 164 px sur 390 (jusqu'à 300 px au bureau), disque au centre ; en haut à droite comme sur la maquette. */
+/* Le soleil : halo de 164 px sur 390 (jusqu'à 300 px au bureau), disque au centre. L92L-1 — sa place vient de l'heure et de la
+   saison montrées (`--cal-soleil-x`, `--cal-soleil-bas` : 0 au plus haut, 1 à l'horizon des collines) ; sans elles, celle de la
+   maquette, en haut à droite (téléphone : à 118 px, sous la carte du nom). */
 .cal-client-decor-soleil {
+  --cal-soleil-haut: max(21%, 118px);
   position: absolute;
-  left: 78%;
-  top: max(21%, 118px); /* téléphone : à 118 px, sous la carte du nom, comme la maquette */
+  left: var(--cal-soleil-x, 78%);
+  top: calc(var(--cal-soleil-haut) + (68% - var(--cal-soleil-haut)) * var(--cal-soleil-bas, 0));
   width: clamp(164px, 42%, 300px);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
@@ -2863,9 +2868,10 @@
 .cal-client-decor-colline { fill: var(--cal-colline); }
 .cal-client-decor-sol-haut { stop-color: var(--cal-sol-haut); }
 .cal-client-decor-sol-bas { stop-color: var(--cal-sol-bas); }
+/* ACAL1314 — au téléphone la maquette n'a qu'UN arbre, à droite (couronne de 60 px sur 390) ; au bureau les deux de `Presentation`. */
 .cal-client-decor-arbre { position: absolute; bottom: 9%; display: block; height: auto; }
-.cal-client-decor-arbre-gauche { left: 3%; width: clamp(76px, 13.7%, 200px); }
-.cal-client-decor-arbre-droit { right: 2%; width: clamp(60px, 9.6%, 140px); }
+.cal-client-decor-arbre-gauche { display: none; left: 2.4%; width: clamp(140px, 13.7%, 200px); }
+.cal-client-decor-arbre-droit { left: 83%; width: 20.5%; }
 .cal-client-decor-arbre-clair { stop-color: var(--cal-arbre-clair); }
 .cal-client-decor-arbre-moyen { stop-color: var(--cal-arbre-moyen); }
 .cal-client-decor-arbre-sombre { stop-color: var(--cal-arbre-sombre); }
@@ -3064,6 +3070,9 @@
    le soleil, la carte héros et les deux boutons FLOTTENT dessus. Mêmes pièces que le téléphone, autre disposition. Valable pour
    l'atelier en présentation et pour son repli 2D (sans WebGL). Aucun prix, aucun bandeau ni rail de l'atelier. */
 @media (min-width: 1024px) {
+  .cal-client-decor-soleil { --cal-soleil-haut: 16.7%; left: var(--cal-soleil-x, 75.7%); }
+  .cal-client-decor-arbre-gauche { display: block; bottom: 16%; }
+  .cal-client-decor-arbre-droit { left: 67.8%; bottom: 19.5%; width: 9.65%; }
   .cal-tel:not(.cal-tel-releve) { position: relative; }
   .cal-tel:not(.cal-tel-releve) .cal-client-scene { position: absolute; inset: 0; height: auto; }
   .cal-client-pastille { bottom: 132px; }

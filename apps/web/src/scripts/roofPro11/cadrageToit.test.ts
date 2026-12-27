@@ -8,6 +8,7 @@ import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
+import { avantToit, hauteurMurClient } from './jeuPresentation';
 import { cibleFermetureToit, PART_FERMETURE_ATELIER, ZOOM_MAX_CARTE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
@@ -838,6 +839,48 @@ describe('modePresentation — vue client tenue de trois quarts (J1)', () => {
       vi.useRealTimers();
     }
   });
+  it('L92L-2 — sur un téléphone, un glissé d’un bord à l’autre fait au moins un demi-tour, la maison est recadrée au lever, et le navigateur ne prend pas le geste', () => {
+    vi.useFakeTimers();
+    try {
+      const c = carteCamera();
+      const style = { touchAction: 'pan-x pan-y' };
+      Object.assign(c.map, { project: () => ({ x: 0, y: 0 }) });
+      const conteneur = Object.assign(c.map.getCanvasContainer(), { clientWidth: 390, style });
+      Object.assign(c.map, { getCanvasContainer: () => conteneur });
+      const volume = () => toit.flatMap(([lng, lat]): [number, number, number][] => [[lng, lat, 3]]);
+      const api = apiCamera(c.map, { ...sources(), volume }, true);
+      const caps: number[] = [];
+      api.modePresentation(true, { vue: 'trois-quarts', cadrage: { zoomMax: 22 }, surCap: (cap) => caps.push(cap) });
+      vi.runAllTimers();
+      expect(style.touchAction).toBe('none');
+      expect(caps).toEqual([45]); // le cap de l’ouverture
+      const centre = [c.cam.lng, c.cam.lat, c.cam.zoom];
+      for (let tour = 1; tour <= 3; tour++) {
+        const avant = c.cam.bearing;
+        const poses = c.map.jumpTo.mock.calls.length;
+        c.dom.pointerdown({ pointerId: 1, button: 0, clientX: 370 });
+        for (let x = 360; x >= 20; x -= 10) c.dom.pointermove({ pointerId: 1, clientX: x });
+        const glisse = c.map.jumpTo.mock.calls.length;
+        c.dom.pointerup({ pointerId: 1 });
+        expect(c.cam.bearing - avant).toBeGreaterThanOrEqual(180);
+        expect(glisse - poses).toBe(35);
+        expect(c.map.jumpTo.mock.calls.length).toBeGreaterThan(glisse); // recadrée
+        expect([c.cam.lng, c.cam.lat].every((v, i) => Math.abs(v - centre[i]) < 3e-5)).toBe(true); // ≈ 3 m : elle n’est jamais partie
+      }
+      expect(caps.at(-1)).toBeCloseTo(c.cam.bearing, 6);
+      // Le client a zoomé lui-même (molette) : son zoom est gardé, plus aucun recadrage.
+      c.dom.wheel({});
+      c.dom.pointerdown({ pointerId: 1, button: 0, clientX: 100 });
+      c.dom.pointermove({ pointerId: 1, clientX: 120 });
+      const n = c.map.jumpTo.mock.calls.length;
+      c.dom.pointerup({ pointerId: 1 });
+      expect(c.map.jumpTo.mock.calls.length).toBe(n);
+      api.modePresentation(false);
+      expect(style.touchAction).toBe('pan-x pan-y');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('la toile est nommée en français et sort de l\'ordre de tabulation ; ses attributs sont rendus à la sortie', () => {
     const c = carteCamera();
     const api = apiCamera(c.map, sources(), true);
@@ -845,5 +888,27 @@ describe('modePresentation — vue client tenue de trois quarts (J1)', () => {
     expect(c.attrs).toMatchObject({ 'aria-label': 'Vue 3D de la maison', role: 'img', tabindex: '-1' });
     api.modePresentation(false);
     expect(c.attrs).toMatchObject({ 'aria-label': 'Map', role: 'region', tabindex: '0' });
+  });
+});
+
+describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
+  it('hauteur de DESSIN : un seul niveau au client ; une hauteur saisie, un voisin dessiné ou l’atelier la gardent', () => {
+    expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'presentation', false)).toBe(3);
+    expect(hauteurMurClient({ hauteurM: 6.4, origine: 'saisie' }, 'presentation', false)).toBe(6.4);
+    expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'presentation', true)).toBe(6);
+    expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'atelier', false)).toBe(6);
+  });
+  it('l’avant-toit dépasse à l’égout et aux rampants, jamais au faîtage ni sur une arête partagée ; rien dans l’atelier', () => {
+    const pan: [number, number][] = [[0, 0], [10, 0], [10, 6], [0, 6]]; // égout au sud, faîtage au nord
+    const plan = { azimutDeg: 180, penteDeg: 20, dessus: (_x: number, y: number) => 3 + y * Math.tan(Math.PI / 9) };
+    const boite = (voisins: [number, number][][]) => {
+      const m = avantToit(pan, plan, voisins, { dalle: 0xb8714f })!;
+      m.geometry.computeBoundingBox();
+      const b = m.geometry.boundingBox!;
+      return [b.min.x, b.min.y, b.max.x, b.max.y].map((v) => Math.round(v * 100) / 100 + 0);
+    };
+    expect(boite([])).toEqual([-0.4, -0.4, 10.4, 6]);
+    expect(boite([[[10, 0], [20, 0], [20, 6], [10, 6]]])).toEqual([-0.4, -0.4, 10, 6]); // un pan accolé à l’est
+    expect(avantToit(pan, plan, [], null)).toBeNull();
   });
 });
