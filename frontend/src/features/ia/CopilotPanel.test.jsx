@@ -82,6 +82,34 @@ async function poserUneQuestion(user) {
   await screen.findByText(CONTRAT.exemple.resume_reponse)
 }
 
+describe('B21 — assistant non servi : une phrase courte, jamais la page HTML reçue', () => {
+  const PAGE = '<!DOCTYPE html><html><head><title>Not Found</title></head><body><h1>Not Found</h1></body></html>'
+  const INDISPONIBLE = 'L’assistant n’est pas disponible pour l’instant'
+  const demander = async () => {
+    const user = userEvent.setup()
+    monter()
+    await user.type(screen.getByRole('textbox'), 'Bonjour{Enter}')
+  }
+
+  it.each([
+    ['404 en HTML', () => Promise.reject({ response: { status: 404, data: PAGE, headers: { 'content-type': 'text/html' } } })],
+    ['404 en JSON anglais', () => Promise.reject({ response: { status: 404, data: { detail: 'Not Found' }, headers: {} } })],
+    ['502 en HTML sans doctype', () => Promise.reject({ response: { status: 502, data: '<html><h1>502 Bad Gateway</h1></html>', headers: {} } })],
+    ['200 en HTML (page de l’application)', () => Promise.resolve({ data: PAGE })],
+  ])('%s', async (_nom, reponse) => {
+    iaApi.queryAgent.mockImplementation(reponse)
+    await demander()
+    expect(await screen.findByText(INDISPONIBLE)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/<html|<h1|Not Found|Bad Gateway/i)
+  })
+
+  it('un motif servi en JSON reste dit', async () => {
+    iaApi.queryAgent.mockRejectedValue({ response: { status: 422, data: { detail: 'Question trop longue.' }, headers: {} } })
+    await demander()
+    expect(await screen.findByText('Erreur : Question trop longue.')).toBeTruthy()
+  })
+})
+
 describe('CopilotPanel — note de la réponse (AIC8)', () => {
   it('clic 👎 puis Envoyer ⇒ noterEvenement(id, −1) et « merci »', async () => {
     const user = userEvent.setup()

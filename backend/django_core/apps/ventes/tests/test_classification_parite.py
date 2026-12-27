@@ -1020,6 +1020,50 @@ class LecteursAvalSuite3Test(SimpleTestCase):
                 return iter(self._lignes)
         return SimpleNamespace(**vars(devis), lignes=_Filtrables(lignes))
 
+    def test_lot90_a70_une_prestation_n_est_le_module_d_aucun_lecteur(self):
+        """Lot 90, A70 — « Nettoyage des panneaux » avant le vrai panneau : le matériel que le moteur simule, les
+        valeurs de la conception, l'aperçu d'étude et la comparaison de pose ne lisent que le panneau. Un devis
+        parti avant la règle garde sa lecture. Mutant : chacun relisant les mots-clés d'hier ⇒ rouge."""
+        from unittest import mock
+
+        from apps.ventes.conception import valeurs
+        from apps.ventes.domain import apercu_etude, comparaison_pose
+        noms = ('Nettoyage des panneaux', 'Panneau Jinko 710W')
+
+        def panneaux_vendus(devis, lignes):
+            with mock.patch.object(comparaison_pose, '_lignes', return_value=lignes):
+                return comparaison_pose.nombre_de_panneaux(devis)
+
+        def lus(devis):
+            lignes = [_ligne(nom, devis=devis, quantite=nb, variante='avec') for nom, nb in zip(noms, (2, 12))]
+            return (self._materiel(devis, *((nom, None) for nom in noms))['module'],
+                    [role for _li, role in valeurs._lignes_classees(SimpleNamespace(lignes=lignes), 'avec')],
+                    [role or '' for role in apercu_etude._roles(devis, lignes)],
+                    panneaux_vendus(devis, lignes))
+        self.assertEqual(lus(_BROUILLON), (2, ['', 'panneau'], ['', 'panneau'], 12))
+        parti = SimpleNamespace(statut='envoye', regles_calcul=14, signature=None,
+                                date_envoi=_avant_la_coupure().date_envoi)
+        with mock.patch('apps.ventes.selectors_deploiement.instant_prestation_jamais_panneau', return_value=None):
+            self.assertEqual(lus(parti), (1, ['panneau', 'panneau'], ['panneau', 'panneau'], 14))
+
+    def test_lot90_a70_la_conception_sert_le_ratio_juge(self):
+        """Lot 90, A14 — le ratio DC/AC servi est celui du verdict (0,97 sur quinze onduleurs), pas celui d'un seul
+        appareil (14,59) ; sans verdict, celui de la conception électrique."""
+        from unittest import mock
+
+        from apps.ventes.conception import valeurs
+        resultat = SimpleNamespace(marche='industriel', lignes=[], conception_electrique={}, etude_params={})
+        with mock.patch.multiple(
+                valeurs, _materiel=mock.DEFAULT, _electrique=mock.DEFAULT, _bilan=mock.DEFAULT, _payback=mock.DEFAULT,
+                _source_de_la_production=mock.DEFAULT, _produits=mock.DEFAULT, _verdicts=mock.DEFAULT) as m:
+            m['_materiel'].return_value = ([], (408, 715), [{'quantite': 15}], [], [])
+            m['_electrique'].return_value = ([], None, 14.586)
+            m['_bilan'].return_value = (None,) * 8
+            m['_payback'].return_value, m['_produits'].return_value = (None, {}), {}
+            for verdicts, servi in (({'ratio_dc_ac': {'valeur': 0.972}}, 0.972), ({'ratio_dc_ac': None}, 14.586)):
+                m['_verdicts'].return_value = verdicts
+                self.assertEqual(valeurs.valeurs(resultat, 'avec', None, froid=None)['ratio_dc_ac']['valeur'], servi)
+
     def test_3_comptes_des_brouillons_lisent_le_role_range(self):
         """Cas B — les 30 « CS7N-715TB » rangés ``panneau`` comptent dans la taille du
         brouillon (historique « 30 », avance du pointeur) ; avant la coupure : 0, comme hier."""

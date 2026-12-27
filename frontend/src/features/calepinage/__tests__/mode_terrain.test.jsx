@@ -722,7 +722,7 @@ describe('TracePlanPose (ENF19)', () => {
     it('le texte alternatif nomme l’écran et compte les formes posées', () => {
       monterTrace()
       expect(screen.getByTestId('x-svg'))
-        .toHaveAttribute('aria-label', 'Ombrière en plan — 3 travée(s) posée(s) par le moteur')
+        .toHaveAttribute('aria-label', 'Ombrière en plan — 3 travées posées par le moteur')
     })
 
     it('sans identifiants de pas, aucune cote de pas n’est tracée', () => {
@@ -742,7 +742,7 @@ describe('TracePlanPose (ENF19)', () => {
     it('reprend l’emprise et le compte de modules du service', () => {
       monterTrace()
       const ligne = screen.getByTestId('x-emprise')
-      expect(ligne).toHaveTextContent(/3 travée\(s\) dessinée\(s\) — emprise/)
+      expect(ligne).toHaveTextContent(/3 travées dessinées — emprise/)
       expect(ligne).toHaveTextContent(/18 modules posés par le moteur\./)
     })
 

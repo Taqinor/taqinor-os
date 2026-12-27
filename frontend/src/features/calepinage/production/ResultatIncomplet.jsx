@@ -6,7 +6,7 @@ import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helper
 import { nomDePerte } from './nomsPertes'
 import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
-import { champsDuResultat, compteDuResultat, socleServi } from './ResultatIncomplet.helpers'
+import { champsDuResultat, compteDuResultat, pertesSansLigne, socleServi } from './ResultatIncomplet.helpers'
 import { libelleChamp } from '../equipements/FichesIncompletes.helpers'
 
 /* ACAL700 / ACAL1833 — L'ÉTAT « RÉSULTAT INCOMPLET » (maquette v2 ResultatsIncomplet.dc.html) :
@@ -298,7 +298,10 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   const socle = socleServi(total)
   // ACAL1652 — une ligne par champ, même si deux étapes le demandent ; ceux du socle d'abord, puis les facultatifs.
   const { comptes: champs, facultatifs } = champsDuResultat(aRenseigner, socle)
-  const pastilles = [...champs, ...facultatifs].slice(0, MAX_PASTILLES).map((l) => nomDePerte(l.etape, l.libelle).nom)
+  // Lot 90 (B26) — les pastilles nomment les pertes COMPTÉES : celles de la liste, puis celles sans ligne ici ; jamais une facultative.
+  const sansLigne = pertesSansLigne(aRenseigner, socle)
+    .map((nom) => nomDePerte((data?.cascade?.etapes ?? []).find((e) => e?.libelle === nom)?.etape ?? nom, nom).nom)
+  const pastilles = [...champs.map((l) => nomDePerte(l.etape, l.libelle).nom), ...sansLigne].slice(0, MAX_PASTILLES)
   // Le compte annoncé (« N pertes ») égale les lignes listées, sinon « et K autres » avec « Voir les étapes ».
   const compte = compteDuResultat(aRenseigner, socle)
   const { autres, reglagesVides: societe } = compte
@@ -370,7 +373,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
                 <li className="cal-resinc-ligne cal-resinc-autres" data-testid="acal700-autres">
                   <span className="cal-resinc-texte">
                     <span className="cal-resinc-nom">{`et ${autres} ${autres > 1 ? 'autres' : 'autre'}`}</span>
-                    <span className="cal-resinc-raison">{`${manquantes(autres)}, dans le détail du calcul`}</span>
+                    <span className="cal-resinc-raison">{`${manquantes(autres)}, dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`}</span>
                   </span>
                   {onVoirEtapes && (
                     <button type="button" className="cal-resinc-bouton" onClick={() => voirLesEtapes(onVoirEtapes)}>Voir les étapes</button>

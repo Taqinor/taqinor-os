@@ -1,0 +1,45 @@
+{
+ "appel": "ECR liste search",
+ "compte": "responsable",
+ "corps": {
+  "count": 8,
+  "next": null,
+  "previous": null,
+  "results": [
+   {
+    "id": "lead#10",
+    "nom": "Zone 7700"
+   },
+   {
+    "id": "lead#11",
+    "nom": "Recherche prenom"
+   },
+   {
+    "id": "lead#12",
+    "nom": "Recherche societe"
+   },
+   {
+    "id": "lead#13",
+    "nom": "Recherche email"
+   },
+   {
+    "id": "lead#14",
+    "nom": "Recherche telephone"
+   },
+   {
+    "id": "lead#15",
+    "nom": "Recherche ville"
+   },
+   {
+    "id": "lead#16",
+    "nom": "Recherche client_ref"
+   },
+   {
+    "id": "lead#17",
+    "nom": "Recherche client_ref_provisoire"
+   }
+  ]
+ },
+ "journal": [],
+ "statut": 200
+}

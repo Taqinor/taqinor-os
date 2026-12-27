@@ -114,10 +114,13 @@ export function batterieDuDevis(resultat) {
    LA PART DE LA CONSOMMATION — les trois lectures de l'atelier, une seule fois.
    --------------------------------------------------------------------------- */
 
-/** La part servie par la simulation (`autoconsommation.taux_couverture`, 0..1), celle de la tuile « De la consommation »
-    de l'étape Résultats ; `null` quand elle n'est pas servie (l'atelier y dit « — » et le motif). */
+/** La part servie par la simulation (0..1), celle de la tuile « De la consommation » de l'étape Résultats ; `null` quand elle
+    n'est pas servie (l'atelier y dit « — » et le motif). Lot 90 — kWh autoconsommés ÷ kWh consommés de la pose simulée
+    (`autoconsommation.part_consommation`, servie quand `taux_couverture` est le taux de la CONCEPTION, un autre calcul que les
+    énergies affichées à côté) ; sans elle, `taux_couverture` est déjà cette part. */
 export function partServie(autoconsommation) {
-  const taux = autoconsommation?.taux_couverture
+  const part = autoconsommation?.part_consommation
+  const taux = typeof part === 'number' ? part : autoconsommation?.taux_couverture
   return typeof taux === 'number' && Number.isFinite(taux) ? taux : null
 }
 

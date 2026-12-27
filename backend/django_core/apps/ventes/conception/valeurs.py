@@ -28,12 +28,10 @@ def options(resultat):
 
 def _lignes_classees(resultat, option):
     """``[(ligne, rôle)]`` des lignes de produit de ``option``."""
-    from apps.ventes.domain.catalogue import classer_produit
     lignes = [li for li in resultat.lignes if li.type_ligne == 'produit' and not li.optionnelle
               and (li.variante or '') in ('', option)]
-    from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ à l'écriture, puis le nom
-    return [(li, role_de_ligne(li, lambda li=li: classer_produit(
-        getattr(li.produit, 'nom', '') or li.designation)) or '') for li in lignes]
+    from apps.ventes.domain.role_ligne import role_de_ligne  # rôle RANGÉ à l'écriture, puis le nom
+    return [(li, role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation) or '') for li in lignes]
 
 
 def batteries_de_l_option(resultat, option):
@@ -138,7 +136,6 @@ def _payback(resultat, option, investissement, economie, company):
     if investissement is None:
         return None, {}
     from apps.ventes import offres_tailles
-    from apps.ventes.domain.catalogue import classer_produit
     from apps.ventes.quote_engine.pricing import payback_publiable
     from apps.ventes.utils.options import AVEC_BATTERIE, SANS_BATTERIE, filter_lines_for_option
 
@@ -148,12 +145,11 @@ def _payback(resultat, option, investissement, economie, company):
         lignes = filter_lines_for_option(lignes, AVEC_BATTERIE if option == 'avec' else SANS_BATTERIE, devis=devis)
     portees = [li for li in lignes if li.type_ligne == 'produit']
     remise = float(getattr(devis, 'remise_globale', 0) or 0)
-    from apps.ventes.domain.classe_ligne import role_de_ligne
+    from apps.ventes.domain.role_ligne import role_de_ligne
     # Lecteurs aval (suite 4) — le rôle RANGÉ d'abord, comme ``selectors_conception._payback_servi``
     # et le PDF ; devis envoyé avant ``COUPURE_CLASSE_PAR_ROLE`` : le classifieur d'hier.
     cout = offres_tailles._cout_onduleur_ttc(
-        portees, [role_de_ligne(li, lambda li=li: classer_produit(
-            getattr(li.produit, 'nom', '') or li.designation), devis=devis) for li in portees],
+        portees, [role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) for li in portees],
         1 - remise / 100, getattr(devis, 'taux_tva', None), company, devis)
     horaire = {'part_batterie': 0} if resultat.marche == 'residentiel' else {}
     annees = payback_publiable(investissement, economie, stockage=option == 'avec', cout_onduleur_ttc=cout,
@@ -214,6 +210,9 @@ def valeurs(resultat, option, investissement, *, froid, company=None):
     payback, entrees_payback = _payback(resultat, option, investissement, economies, company)
     devis = resultat.lignes[0].devis if resultat.lignes else None
     kwc = kwc_des_lignes(panneaux, nb, watt, devis)
+    verdicts = _verdicts(resultat, onduleurs, kwc, chaines, company,
+                         ailleurs=bool(design) and _portee_ailleurs(resultat, option))
+    ratio = (verdicts.get('ratio_dc_ac') or {}).get('valeur') or ratio  # lot 90, A14 : le ratio JUGÉ, le seul
     return {
         'nb_panneaux': _v(nb, 'panneaux'), 'puissance_kwc': _v(kwc, 'kWc'),
         'module': _v(panneaux[0].designation if panneaux else None), 'onduleurs': _v(onduleurs),
@@ -231,8 +230,7 @@ def valeurs(resultat, option, investissement, *, froid, company=None):
         'forme_horaire_24': _v(resultat.forme_horaire_24 if resultat.marche == 'residentiel' else None,
                                'part', source_forme),
         **_produits(panneaux, onduleurs, batteries),
-        'verdicts': _v(_verdicts(resultat, onduleurs, kwc, chaines, company,
-                                 ailleurs=bool(design) and _portee_ailleurs(resultat, option))),
+        'verdicts': _v(verdicts),
     }
 
 

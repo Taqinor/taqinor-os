@@ -1,5 +1,6 @@
 import { formatNumber } from '../../../lib/format'
 import useExpertParUrl from '../production/useExpertParUrl'
+import { accord } from '@roofpro/accord'
 
 /* ============================================================================
    ACAL789 — « DÉTAILS DE LA BATTERIE », MODE EXPERT SEULEMENT.
@@ -64,7 +65,7 @@ export default function ModeExpertBatterie({ batterie }) {
         <li data-testid="acal789-depassements">
           Dépassements restants :{' '}
           {nombre(total.nombre_depassements_residuels)
-            ? `${formatNumber(total.nombre_depassements_residuels)} heures par an`
+            ? `${formatNumber(total.nombre_depassements_residuels)} ${accord(total.nombre_depassements_residuels, 'heure')} par an`
             : <NonCalcule motif={motif} />}
         </li>
       </ul>

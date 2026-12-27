@@ -37,11 +37,10 @@ async function avecIntervention(page, corps, onglet = 'reserves') {
   } })
   expect(iv.ok(), `intervention créée (${iv.status()})`).toBeTruthy()
   const id = (await iv.json()).id
-  // Technicien habitué (aide terrain déjà vue) ; la fiche de CETTE intervention
+  // La fiche de CETTE intervention
   // s'ouvre au chargement sur l'onglet demandé (restauration VX105 de Ma journée).
   await page.context().addInitScript(([ident, tab]) => {
     try {
-      localStorage.setItem('taqinor.onboardingTerrain.anonyme', '1')
       sessionStorage.setItem('mj.activeId', String(ident))
       sessionStorage.setItem('mj.tab', tab)
     } catch { /* stockage indisponible */ }

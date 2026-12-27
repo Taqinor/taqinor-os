@@ -5,8 +5,8 @@
 // n'est pas jugée ici. Le thème est posé par `localStorage['taqinor-theme']` puis `emulateMedia`.
 // L'atelier monte sans clé MapTiler (fond de repli ACAL377) : le test ne se saute que si sa racine ne monte pas.
 import AxeBuilder from '@axe-core/playwright'
-import { test, expect } from '@playwright/test'
-import { uniq, gotoLeads, createLead } from './helpers'
+import { expect } from '@playwright/test'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead } from './helpers'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 

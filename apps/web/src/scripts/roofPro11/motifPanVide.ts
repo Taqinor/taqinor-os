@@ -6,6 +6,7 @@
 import { resolveSetbacks, type Panel2Module, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { type PackResult, type PanelGrid } from '../../lib/estimatorBrainV2';
 import { projectRingENU } from '../../lib/roofGrid'; import { SURFACE_TOIT_MAX_M2, surfaceToitRefusee, type LngLat } from '../../lib/roof'; // ACAL1966, ACAL2167 — le contour du pan en mètres
+import { compte } from './accord';
 import { nomDeFace } from './hypotheses'; // ACAL1970 — le nom de la face, vocabulaire partagé
 
 export type CodeMotifPanVide = 'retrait_rive' | 'obstacles' | 'seuil_acces_solaire' | 'module_trop_grand' | 'orientation_nord' | 'inconnue';
@@ -250,3 +251,10 @@ export function ecrireMotifsDansDocument(layout: unknown, relu?: Record<string, 
   cible[CLE_MOTIFS_PANS_VIDES] = sortie;
   return true;
 }
+
+const nombre = (n: number): string => new Intl.NumberFormat('fr-FR').format(n);
+/** Lot 90 (ACAL1347) — sans cible, ce qui est VRAIMENT posé : une pose dessinée rouverte à l'identique (500 panneaux) n'est pas
+ *  « on pose ce qui tient (400) », le compte de la grille automatique. */
+export const ceQuiEstPose = (tient: number, dessines?: number): string => (dessines == null || dessines === tient
+  ? `on pose ce qui tient (${nombre(tient)})`
+  : `la pose dessinée garde ${compte(dessines, 'panneau')} (la grille automatique : ${nombre(tient)})`);

@@ -170,6 +170,29 @@ describe('PanneauOptimiser (ACAL469)', () => {
     expect(screen.getByTestId('acal469-message')).toHaveTextContent('Inclinaison 15° et azimut 150° posés sur « Champ au sol 1 »')
   })
 
+  /* Lot 90 (B27) — le champ passait de 110 à 88 panneaux sans un mot : le message dit le nombre avant → après, et se tait s'il tient. */
+  it.each([
+    [110, 88, 'Le nombre de panneaux change : 110 → 88 (78,65 → 62,92 kWc). Enregistrez le calepinage'],
+    [88, 88, null],
+  ])('B27 — « Appliquer pour ce mois » : %i → %i panneaux', async (avant, apres, phrase) => {
+    const champ = { ...champSeme(), moduleWc: 715 }
+    champ.engine = { ...champ.engine, modules: avant }
+    servirDetail([{ numero: 1, cle: champ.id, libelle: champ.label, optimisable: true, motif: null }])
+    const point = { inclinaison_deg: 35, azimut_deg: 180, p50_kwh: 1100, rendement_specifique_kwh_kwc: 1100 }
+    servir({ grille: [point, { ...point, inclinaison_deg: 20, rendement_specifique_kwh_kwc: 1000 }], optimum: point,
+      optimum_mois: point, ecart_mois_kwh: 0, complete: true, socle_manquant: [] })
+    const pose = exempleContrat('calepinage', 'pose', 'exemple_sol')
+    calepinageApi.moteur.pose.mockResolvedValue({ data: { ...pose, plans: [{ ...pose.plans[0], modules: apres }] } })
+    render(<PanneauOptimiser calepinageId={7} builderApi={{ appliquerSection: vi.fn(), serializeLayout: () => ({ poseSurfaces: [champ] }) }} />)
+    fireEvent.change(screen.getByLabelText('Optimiser pour le mois de'), { target: { value: '1' } })
+    fireEvent.click(await lancerPret())
+    fireEvent.click(await screen.findByTestId('acal813-appliquer'))
+    const message = screen.getByTestId('acal469-message')
+    await waitFor(() => expect(message).toHaveTextContent('posés sur'))
+    if (phrase) expect(message).toHaveTextContent(phrase)
+    else expect(message).not.toHaveTextContent('nombre de panneaux')
+  })
+
   /* Lot 67 (e2-F1) — « Appliquer pour ce mois » sur la copie de « Exemple — champ au sol » : le champ SEMÉ (lu tel quel
      dans `exemples/champ_sol_sud.json`) part au moteur ; un champ sans dimensions du module est refusé en NOMMANT la
      surface par son nom affiché (jamais son identifiant) et en disant quoi remplir et où (D-ACAL-228). */

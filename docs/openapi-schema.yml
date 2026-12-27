@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5551, operations: 8437, components: 4339}
+counts: {paths: 5551, operations: 8437, components: 4344}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -11344,10 +11344,15 @@ components:
 - DevisRecomposerBatteriesSaisie
 - DevisRefuserRequestRequest
 - DevisReplaceLinesRequestRequest
+- DevisRevise
 - DevisReviseVisiteIntrouvable
 - DevisReviseVisiteRefus
 - DevisReviseVisiteRequestRequest
 - DevisReviseVisiteResponse
+- DevisRevisionBilan
+- DevisRevisionLigneChangee
+- DevisRevisionLigneChangeeVarianteEnum
+- DevisRevisionNonAppliquee
 - DevisRevoquerLienPublicResponse
 - DevisRoofImageResponse
 - DevisSavePresetRequestRequest
@@ -11962,6 +11967,7 @@ components:
 - LigneDemandeeRequest
 - LigneDevis
 - LigneDevisRequest
+- LigneDevisVarianteEnum
 - LigneEquipementRequeteRequest
 - LigneFacture
 - LigneFactureFournisseur
@@ -14380,7 +14386,6 @@ components:
 - ValidationOcrDocument
 - ValidationRequest
 - VanStockCreerTransfertCorpsRequest
-- VarianteEnum
 - VeilleAnnonceur
 - VeilleDecouverte
 - VeilleDecouverteStatutEnum

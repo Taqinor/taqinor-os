@@ -26,6 +26,12 @@ export function libelleEtat(etat, points) {
   return libelleDe(etat, points)
 }
 
+/** Lot 90 (D-ACAL-378) — un compte dit SA portée : « À compléter : 2 points (électrique) » au résumé de l'affectation,
+    « … : 5 points (toutes les étapes) » sur la carte du devis. Sans nombre, rien à préciser. */
+export const PORTEE_ELECTRIQUE = 'électrique'
+export const PORTEE_TOUTES_ETAPES = 'toutes les étapes'
+export const avecPortee = (libelle, portee) => (/\d/.test(libelle ?? '') ? `${libelle} (${portee})` : libelle)
+
 /** ACAL1535 / R42 — l'état à afficher pour une proposition : UN seul nombre de points, celui du dossier enregistré.
     - le verdict à chaud dit « prêt » et le dossier enregistré (`publication`, servi par `evaluer-electrique` sans corps)
       reste « à compléter » ou « bloquant » : le résumé ne contredit pas le dossier ;

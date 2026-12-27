@@ -209,6 +209,21 @@ class TestZeroTraceCompteurDeVues(TestCase):
         self.assertEqual(link.view_count, 0)
         self.assertIsNone(link.first_viewed_at)
 
+    def test_lot90_acal1242_le_jeton_interne_d_un_brouillon_repond_sans_session_ni_trace(self):
+        """Lot 90, A48 (ACAL1242, D-APUB-6) — un BROUILLON : 200 sans session sur la page et le PDF, et aucune trace
+        de lecture (compteur, dates, visite tracée)."""
+        from apps.crm.models import VisiteExterne
+        devis, link = self._devis_et_lien('DEV-IP-S6')
+        Devis.objects.filter(pk=devis.pk).update(statut='brouillon')
+        visites = VisiteExterne.objects.count()
+        racine = f'/api/django/public/proposal/{link.token_interne}/'
+        with _PATCH_GEN, _PATCH_DL:
+            codes = [DjangoClient().get(racine + suite).status_code for suite in ('data/', 'pdf/')]
+        self.assertEqual(codes, [200, 200])
+        link.refresh_from_db()
+        self.assertEqual((link.view_count, link.first_viewed_at, link.last_viewed_at), (0, None, None))
+        self.assertEqual(VisiteExterne.objects.count(), visites)
+
     def test_deux_ouvertures_via_interne_deux_fois_zero(self):
         """Idempotent : répéter l'aperçu interne n'accumule jamais rien."""
         _, link = self._devis_et_lien('DEV-IP-S5')

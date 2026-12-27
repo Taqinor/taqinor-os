@@ -2,15 +2,66 @@
 // pour la liste et le cockpit lead : avertit si un chantier est en cours, appelle
 // le serveur, DIT ce qui se passe (toast) puis ouvre la V2 en Édition complète.
 // Aucun masquage par rôle : le droit est porté par le serveur (IsResponsableOrAdmin).
+import { createElement } from 'react'
 import ventesApi from '../../api/ventesApi'
 import { toast } from '../../ui'
 import { chantierEnCours } from './devisStatuts'
 import { demanderConfirmation } from '../../lib/demandeConfirmation'
+import { relireCreationVersion } from '../calepinage/useVersion2AConfirmer'
+import ChangementsVersion from './ChangementsVersion'
 
 const MESSAGE_ECHEC = 'La révision a échoué — réessayez.'
 // R5A-N1 — la requête est partie mais aucune réponse n'est revenue : le serveur a peut-être créé la version.
-const MESSAGE_SANS_REPONSE = 'La révision a échoué — réessayez. Sans réponse du serveur : la nouvelle version a peut-être été créée, '
-  + 'regardez la liste des devis avant de relancer.'
+const MESSAGE_SANS_REPONSE = 'Le serveur n’a pas répondu et la révision n’apparaît pas encore : la nouvelle version a peut-être '
+  + 'été créée, regardez la liste des devis avant de relancer.'
+
+const MESSAGE_RELECTURE = 'Le serveur met du temps à répondre : la nouvelle version est peut-être déjà créée. '
+  + 'Vérification en cours, ne relancez pas.'
+// Aucune réponse du serveur lui-même : délai du navigateur, réseau coupé, ou passerelle qui a cessé d'attendre.
+const CODES_SANS_REPONSE = ['ECONNABORTED', 'ETIMEDOUT', 'ERR_NETWORK']
+const estSansReponse = (err) => (err?.response ? [502, 503, 504].includes(err.response.status)
+  : CODES_SANS_REPONSE.includes(err?.code))
+
+/** Lot 90 (B4) — la révision restée sans réponse a pu aboutir (244 s mesurées) : le devis révisé est RELU (toutes les 10 s,
+    3 minutes au plus). Remplacé ⇒ la version qui le remplace, relue ; sinon `null`. */
+async function relireVersionCreee(devis) {
+  const lire = async (id) => {
+    try { return (await ventesApi.getDevisById(id))?.data ?? null } catch { return null }
+  }
+  const relu = await relireCreationVersion(() => lire(devis.id), (d) => d?.superseded_by != null)
+  if (!relu) return null
+  return (await lire(relu.superseded_by)) ?? { id: relu.superseded_by, reference: relu.superseded_by_ref }
+}
+
+/** Les avis servis avec la version créée, en phrases ; `[]` quand le serveur n'en dit aucun. */
+function avisDeLaRevision(revision) {
+  const raisons = (Array.isArray(revision?.non_appliquees) ? revision.non_appliquees : []).map((n) => n?.raison)
+  return [...new Set([...raisons, revision?.message_simulation].map((p) => String(p ?? '').trim()).filter(Boolean))]
+}
+
+/** `{changements, avis, total}` à montrer avant d'ouvrir la version ; `null` quand il n'y a rien à dire. */
+function bilanDeLaRevision(revision) {
+  // Lot 90 (B65) — mêmes quantité et prix des deux côtés : rien à lire, la ligne n'est pas listée.
+  const changements = (Array.isArray(revision?.lignes_changees) ? revision.lignes_changees : [])
+    .filter((l) => l.avant !== l.apres || l.prix_avant !== l.prix_apres)
+  const avis = avisDeLaRevision(revision)
+  const { total_ttc_avant: avant, total_ttc_apres: apres } = revision ?? {}
+  const total = avant && apres ? { avant, apres } : null // C11 : servis ensemble, option recommandée
+  return changements.length || avis.length || (total && avant !== apres) ? { changements, avis, total } : null
+}
+
+/** Les lignes changées et les avis (lignes gardées à vérifier, simulation à relancer), lus AVANT d'ouvrir la version ; faux quand la personne préfère rester où elle est. */
+async function montrerLesChangements(nouveau) {
+  const bilan = bilanDeLaRevision(nouveau?.revision)
+  if (!bilan) return true
+  return demanderConfirmation({
+    title: `${nouveau.reference || 'La nouvelle version'} : ${bilan.changements.length || (bilan.total && bilan.total.avant !== bilan.total.apres) ? 'ce qui change dans le devis' : 'à vérifier'}`,
+    description: createElement(ChangementsVersion, bilan),
+    confirmLabel: 'Ouvrir la nouvelle version',
+    cancelLabel: 'Rester ici',
+    destructive: false,
+  })
+}
 
 /**
  * VNT80 — un refus serveur qui NOMME un autre devis (forme unique VNT24 :
@@ -89,8 +140,13 @@ export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onR
       : ventesApi.reviserDevis(devis.id))
     nouveau = res?.data
   } catch (err) {
+    if (estSansReponse(err)) {
+      const attente = toast.info?.(MESSAGE_RELECTURE, { duration: Infinity })
+      nouveau = await relireVersionCreee(devis)
+      if (attente != null) toast.dismiss?.(attente)
+    }
     const data = err?.response?.data
-    const c = conflitDevis(data)
+    const c = nouveau ? null : conflitDevis(data)
     if (c && onConflit) {
       onConflit({ conflit: c.conflit, successeur: c.successeur })
       return { conflit: c.conflit, successeur: c.successeur }
@@ -102,13 +158,15 @@ export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onR
       })
       return { conflit: c.conflit, successeur: c.successeur }
     }
-    const phrase = (typeof data?.detail === 'string' && data.detail) || (err?.response ? MESSAGE_ECHEC : MESSAGE_SANS_REPONSE)
-    toast.error(phrase)
-    onRefus?.(phrase)
-    return null
+    const phrase = (typeof data?.detail === 'string' && data.detail) || (estSansReponse(err) || !err?.response ? MESSAGE_SANS_REPONSE : MESSAGE_ECHEC)
+    if (!nouveau) {
+      toast.error(phrase)
+      onRefus?.(phrase)
+      return null
+    }
   }
   if (onApres) onApres(nouveau)
   annoncerVersionCreee(nouveau, navigate)
-  if (nouveau?.id != null) navigate(`/ventes/devis/nouveau?edit=${nouveau.id}`)
+  if (nouveau?.id != null && await montrerLesChangements(nouveau)) navigate(`/ventes/devis/nouveau?edit=${nouveau.id}`)
   return nouveau
 }
