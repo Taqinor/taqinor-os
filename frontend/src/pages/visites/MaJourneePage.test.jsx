@@ -35,6 +35,13 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   useNavigate: () => naviguer,
 }))
 
+// PEM — ce que la prise en main dit de la personne : « non accordé » sauf test qui dit le contraire.
+const lirePriseEnMain = vi.fn()
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  lirePriseEnMain: (...a) => lirePriseEnMain(...a),
+}))
+
 vi.mock('../../api/visitesApi', () => ({
   default: {
     getMaJournee: (...a) => getMaJournee(...a),
@@ -52,13 +59,6 @@ vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
   default: (p) => (p.open
     ? <div data-testid="dialogue-message" data-visite={p.visiteId} data-lead={p.leadId} data-type={p.type} />
     : null),
-}))
-
-// PEM — ce que la prise en main dit de la personne : « non accordé » sauf test qui dit le contraire.
-const lirePriseEnMain = vi.fn()
-vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
-  ...(await importOriginal()),
-  lirePriseEnMain: (...a) => lirePriseEnMain(...a),
 }))
 
 import MaJourneePage from './MaJourneePage'

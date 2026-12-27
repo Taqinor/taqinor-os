@@ -132,14 +132,6 @@ function renderTab(props = {}) {
 }
 
 describe('A3-04 — le devis de la fiche d’exemple', () => {
-  it('A6-03 : envoyé à blanc, une seule lecture et aucun second bouton d’envoi', () => {
-    const state = leadState({ devis: [{ id: 61, reference: 'EXEMPLE-61', statut: 'envoye', is_active: true, total_ttc: 1 }] })
-    renderTab({ state })
-    expect(screen.getByText('Envoyé à titre d’exemple — rien n’est parti')).toBeInTheDocument()
-    expect(screen.queryByText('Pas encore envoyé au client')).toBeNull()
-    expect(screen.queryByRole('link', { name: /Envoyer au client/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Envoyer au client/ })).toBeNull()
-  })
   it('« Envoyer au client » mène à la fenêtre d’envoi à blanc, jamais à l’envoi réel', () => {
     const state = leadState({ devis: [{ id: 61, reference: 'EXEMPLE-61', statut: 'brouillon', is_active: true, total_ttc: 1 }] })
     renderTab({ state })

@@ -123,3 +123,13 @@ describe('D-ACAL-154 — taille visée portée par la fiche', () => {
     expect(onAction).toHaveBeenCalledWith('open-devis', { mode: 'auto', targetKwc: '6.5' })
   })
 })
+
+describe('A6-03 — le devis d’exemple envoyé à blanc', () => {
+  it('une seule lecture et aucun second bouton d’envoi', () => {
+    rendre([{ ...base, id: 61, reference: 'EXEMPLE-61', statut: 'envoye' }])
+    expect(screen.getByText('Envoyé à titre d’exemple — rien n’est parti')).toBeTruthy()
+    expect(screen.queryByText('Pas encore envoyé au client')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Envoyer au client/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Envoyer au client/ })).toBeNull()
+  })
+})
