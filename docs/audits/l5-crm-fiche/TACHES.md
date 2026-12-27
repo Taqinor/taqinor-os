@@ -1050,6 +1050,8 @@ Comportements actuels surprenants, figés tels quels, chacun à transformer en t
 - Un lead perdu sort de la prévision même avec `?perdus=avec`.
 - La boîte « Express » n'a pas de nom accessible et son titre garde un emoji.
 - Corriger le délai de premier contact (lot S05) change par ricochet l'alerte Meta (`adsengine/alerts.py`, l. 418-456) : perdus et opposés n'y sont plus signalés. À dire dans la PR du lot.
+- Règle de rangement précisée le 27/12 (relecteur du lot S03) : la garde `check_forme_code.py` interdit les façades de ré-export ; un lot de RANGEMENT réoriente donc les appelants vers le nouveau module au lieu de garder l'ancien chemin importable, et garde l'ancien nom de logger. Toute phrase « reste importable depuis l'ancien chemin » des lots S03 et suivants se lit ainsi.
+- L5F-005 : la réponse masquée rend `null` et `pii_masked`, pas « ••• » ; le texte de la tâche se lit ainsi.
 - `prochaine_touche_at` reste daté après la sortie de « Signé ».
 - Les refus 409 portent tantôt le code `state_conflict`, tantôt `api_error`.
 - Supprimer ou épingler n'écrit rien au journal.
