@@ -17,12 +17,14 @@ const REPONSE_EN_AVANCE = 'Touche à venir : la réponse est enregistrée à la 
 export default function PanneauFait({
   etape, busy, navigate, enAvance,
   valeurs: {
-    questionsTouche, toucheMessage, messageOuvertLe, issueAppel, sansOuverture, libelleSansOuverture,
-    affichageReponses, reponseId, groupeOuvert, groupeActif, reponseChoisie, confirmationCochee,
-    perduJunk, erreurOutcome, aujourdhui, messageRappel, rappelLe, rappelHeure, estTacheLibre,
-    messageRaison, raisonEffective, exigeFrein, messageFrein, freinEffectif, aideFrein,
-    erreurMotif, motifRefus, motifs, motifPerte, motifsIllisibles, motifsJunk, motifJunkEffectif,
-    afficherDarija, queDarija, erreurLangue, note, raisonConfirmerGrise,
+    questionsTouche, toucheMessage, messageOuvertLe, issueAppel, sansOuverture,
+    libelleSansOuverture, affichageReponses, reponseId, groupeOuvert, groupeActif,
+    reponseChoisie, confirmationCochee, perduJunk, erreurOutcome, aujourdhui,
+    messageRappel, rappelLe, rappelHeure, estTacheLibre, messageRaison,
+    raisonEffective, exigeFrein, messageFrein, freinEffectif, aideFrein,
+    erreurMotif, motifRefus, motifs, motifPerte, motifsIllisibles, motifsJunk,
+    motifJunkEffectif, afficherDarija, queDarija, erreurLangue, note,
+    raisonConfirmerGrise,
   },
   gestes: {
     setSansOuverture, setGroupeOuvert, choisirReponse, cliquerGroupe, setConfirmationCochee,
