@@ -9,7 +9,7 @@ import {
   identifiantDeNumero, numerosAffiches, renumeroter, grilleDesModules, positionsDesModules,
 } from './AffectationChaines.helpers'
 import { phrasesChaines } from '../electrique/tensionsChaines'
-import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
+import { PORTEE_ELECTRIQUE, avecPortee, etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
 import { reessayerRelecture, useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
 import { AlerteEcriture, AvisConflit } from '../electrique/AvisSaisies'
 import { useEcritureElectrique } from '../electrique/useEcritureElectrique'
@@ -956,7 +956,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
             <p className="text-sm" data-testid="cal234-verdict-etat">
               Verdict du serveur :
               {' '}
-              {etatLu?.libelle}
+              {avecPortee(etatLu?.libelle, PORTEE_ELECTRIQUE)}
               {etatLu?.lecture === 'echec'
                 ? (
                   <>

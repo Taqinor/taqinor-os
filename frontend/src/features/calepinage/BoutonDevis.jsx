@@ -9,7 +9,7 @@ import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import EcartsDevis from './commun/EcartsDevis'
 import { RefusReplie } from './commun/GroupesPretAEnvoyer'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
-import { libelleEtat } from './electrique/etatVerdict'
+import { PORTEE_ELECTRIQUE, PORTEE_TOUTES_ETAPES, avecPortee, libelleEtat } from './electrique/etatVerdict'
 import {
   useAReglerPret, useEtatLecturePret, useLecturePartielle, useLecturePretInitiale, usePhraseUnSeulChiffre, usePointARegler,
   usePointsBloquants,
@@ -565,8 +565,8 @@ function BoutonDevisCalepinageRendu({
     ? totalARegler({ pret: lectureRail, refus: refusRail, manque: parcours?.manque, chargement: chargementRail }) : null
   const phraseServie = usePhraseUnSeulChiffre(calepinageId)
   const titreCarte = !retour?.etatTitre ? null
-    : totalRail == null ? retour.etatTitre
-      : totalRail > 0 ? `${libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre}${SUFFIXE_TOUTES_ETAPES}` : null
+    : totalRail == null ? avecPortee(retour.etatTitre, PORTEE_ELECTRIQUE)
+      : totalRail > 0 ? avecPortee(libelleEtat('a_completer', totalRail).libelle, PORTEE_TOUTES_ETAPES) : null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
   // ACAL2146 — retenus hors de l'écran comme les autres issues (ACAL1946) : l'enregistrement préalable relit le contexte et
@@ -1696,10 +1696,6 @@ const MESSAGE_CHOIX_D_ABORD = 'Choisissez d’abord quel matériel garder : la m
 
 /** D-ACAL-106 — sans le droit de la route `generer-devis` (`calepinage_gerer`, usePeutGenererDevis), ni génération, ni resynchronisation,
     ni révision n'est proposée (le Technicien relève, il ne chiffre pas). Le serveur reste l'autorité. */
-// Revue lot 69 : le total de la carte est celui du rail (toutes les étapes), pas les seuls points de l'étape Électrique.
-// Il le dit, pour ne plus passer pour un second compte du même dossier.
-const SUFFIXE_TOUTES_ETAPES = ' (toutes les étapes)'
-
 export default function BoutonDevis(props) {
   const peut = usePeutGenererDevis()
   return peut ? <BoutonDevisCalepinage {...props} /> : null
