@@ -83,3 +83,44 @@ Quota hebdomadaire à 24 % au lancement. Mesure par `cout_session.py` à la prem
    supprimé. Territoires commerciaux (modèle sans lecteur ni route) : retirer ?
 6. Ce que le web ne donne pas : 20 minutes avec Meryem sur ses irritants ; un compte d'essai chez un éditeur solaire
    pour voir une vraie fiche de bureau (son accord est nécessaire pour créer un compte).
+
+## REPRENDRE ICI (27/12/2026, fin de la session de lancement — contexte de l'orchestrateur à 87 %)
+
+Tout ce qui précède reste vrai. État exact au moment d'écrire :
+- **Recherche terminée par lane** : `crm-generaux` (4 rounds), `crm-solaire` (4), `voix-utilisateurs` (5),
+  `etudes-standards` (4 ; courbe 100 / 43 / 36 / 22 %). Aucune n'a atteint « 5 % deux rounds de suite » : toutes
+  arrêtées à « moins de 3 constats neufs par point » ou au plafond de rounds — à dire tel quel dans la synthèse.
+- **Encore en cours au moment d'écrire** (agents de la session de lancement) : `recherche/beaute.md` (opus, écrans
+  réellement regardés) et `recherche/CONTRE-LECTURE.md` (opus, sources rouvertes). S'ils manquent ou sont incomplets à la
+  reprise : les relancer avec les mêmes consignes (voir `recherche/BRIEF.md`).
+- **Ce que le web ne donnera pas** : voix en arabe / darija, installateurs à la première personne, une fiche solaire de
+  bureau réelle, l'écran pendant un appel sortant, le conflit d'édition. Suite utile : observer les deux commerciales,
+  essayer à deux comptes sur l'ERP d'essai.
+
+### Prochaines étapes, dans l'ordre (une session NEUVE, ouverte sur ce fichier)
+1. Lire `CONTRE-LECTURE.md` et `beaute.md` ; retirer de la suite toute affirmation « sans fondement ».
+2. Faire écrire par UN agent opus `recherche/SYNTHESE.md` : notre usage (prod + écrans réels) ; par point F / U / B : les
+   meilleurs / nous / l'écart / la proposition ; tableau d'exigences (id, point, preuve, référence nommée, exigence
+   observable, « fini quand », décision retenue / différenciateur / rejetée) ; courbe des rounds par lane.
+3. Maquette de la fiche et de la liste (ordinateur 1440 × 900 et téléphone 390 × 844), rangée dans `maquette/`, avec la
+   liste des choix pris à la place de Reda ; puis verdict par exigence par un AUTRE agent (tenue / en partie / non).
+4. Tâches avec « fini quand » : réutiliser CRXB2/3/6/7/8 (`docs/PLAN2.md`, D-CRXB = lancer) ; nouvelles tâches dans
+   `PLAN_AUDIT_LEAD.md` (models, serializers, écrans) et `PLAN_AUDIT_CRM.md` (views, selectors, services) ; demandes
+   D1-D5 de la session « suivi » ; défauts mesurés (`comprendre/ecran-*.md`, `ecrans-reels.md`, `api.md`).
+5. Questions à Reda en UNE fois (liste « Questions pour Reda » ci-dessus), avec l'outil de question.
+6. Sessions cloud : les deux cartes proposées (« figer le serveur », « figer l'écran ») ne démarrent que sur un clic ou
+   un mot de Reda ; à corriger avant de les lancer : S-08 (pas de déplacement dans `models.py` / `views.py` / la fiche
+   avant la PR #1752) → leur liste 2 se limite à `serializers.py` et à la LISTE des leads ; S-02 / S-03 / S-05 / S-06
+   à ajouter à la liste 1 du serveur.
+7. Réveil toutes les 30 minutes une fois les sessions cloud lancées (chôment-elles ? plier, relever la CI).
+
+### Instruments
+- ERP d'essai : `bash C:/dev/taqinor-pile-revue/serveur-essai/tunnel.sh` → http://127.0.0.1:5260 ; lead d'essai n° 2312
+  (préfixe `CRM-`) laissé par le relecteur ; captures dans `C:/dev/taqinor-pile-revue/preuves-crm-fiche/` (hors dépôt).
+- Le panneau navigateur est PARTAGÉ entre agents : un seul agent à la fois y a droit ; les autres lisent par texte brut.
+- Session voisine : « Cockpit et relances CRM » (partie 2) — accords écrits plus haut ; ses standards Celery :
+  `docs/audits/l5-crm-suivi/STANDARDS-SUIVI.md` (branche `claude/l5-crm-suivi-notes`).
+
+### Coût
+Quota hebdomadaire : 24 % au lancement, 29 % à cette écriture (toutes sessions du compte confondues). Environ 25 agents
+lancés par cette session. Mesure fine à faire par `cout_session.py` à la première fusion.

@@ -53,7 +53,7 @@ en CG-44 ; ici mesurée) [IMG]
 - **À éviter** : heures en #8c8c8c (3,4).
 
 **BEA-4 · Intercom, ticket + colonne « Details »** — https://www.intercom.com/ [IMG]
-- Environ 3 tailles, 2 graisses. Lignes d'attributs serrées, sans filet entre elles ; filet seulement entre groupes.
+- Environ 3 tailles, 2 graisses ; libellé 3,1, valeur 9,7. Lignes d'attributs serrées, sans filet entre elles ; filet seulement entre groupes.
   Groupes en petites capitales grasses, repliables.
 - Couleur : 0,4 % de pixels colorés ; un bleu lavande tient l'état et **nos** messages ; ceux du client sont gris.
 - Accent unique : l'état « Submitted » en haut à droite. Ambiance : dense, doux, conversationnel, ordonné.
@@ -72,7 +72,7 @@ ici mesuré) [IMG]
 
 **BEA-6 · Linear, page projet (sombre)** — https://linear.app/ [CSS]
 - Texte : 5 tailles (24, 19, 15, 13, 12), graisses 400 / 510 / 590 ; 13 px domine. Lignes de menu de 28 px.
-- Contraste : le plus faible mesuré est **5,7** ; principal 17,9. C'est le seul écran sans aucun texte sous 4,5.
+- Contraste : le plus faible mesuré est **5,7** ; principal 17,9. C'est le seul écran dont **tous** les textes ont été mesurés et passent 4,5.
 - Couleur : icône de projet turquoise, étoile jaune ; le reste gris. Panneaux séparés par 3 à 5 points de clarté.
 - Partage : navigation 22 %. Accent unique : le titre blanc. Ambiance : concentré, feutré, technique, précis.
 - **À garder** : navigation plus pâle que le contenu ; propriétés sur une seule rangée sous le titre.
@@ -174,14 +174,16 @@ règles ci-dessous, elles, se vérifient à l'écran.
 | R6 | Étape = **point ou icône + mot** en noir, ou pastille pâle à texte foncé. Jamais de blanc sur pastel ou couleur vive. | BEA-9, 11, 13 |
 | R7 | Une forme par sens : l'étape ne ressemble pas à une étiquette. | BEA-9, 11 |
 | R8 | Ligne de liste = **2,5 à 2,8 fois** le corps (texte 14 px → 36 px environ) sur une ligne ; 32 à 36 px pour un champ de fiche. | BEA-2, 3, 9, 10, 11, 12 |
-| R9 | Un seul séparateur à la fois : filet très pâle **ou** espace. Ni zébrure ni ombre dans les seize écrans. | toutes |
+| R9 | Un seul séparateur à la fois : filet très pâle **ou** espace. Aucune zébrure vue dans les seize écrans. | toutes |
 | R10 | Le vide est **discret et à sa place**, au plus un mot ou un tiret ; les champs rarement remplis sont derrière « Tout voir ». | BEA-1, 2, 4, 5 |
 | R11 | Navigation et commandes plus pâles que le contenu ; première ligne utile avant 25 % de la hauteur. | BEA-6, 9, 11 |
 | R12 | Heures et dates alignées à droite, même colonne, sur toute la page. | BEA-1, 3, 7, 12 |
 
 **Contre-constat important** : les beaux écrans **trichent sur le contraste** des textes secondaires. Sous 4,5:1 :
 dates d'Attio (3,3) et de Folk (3,4), en-têtes de Twenty (2,8), aperçu de Superhuman (3,9), vides d'Attio et invites de
-Notion (2,6 et 2,4). Seul l'écran Linear BEA-6 n'en a aucun. Copier leur gris serait copier leur défaut : garder l'écart entre
+Notion (2,6 et 2,4). Libellés d'Intercom : 3,1 (petit texte, valeur prudente). Seul
+BEA-6 est mesuré en entier sans défaut ; BEA-5 et BEA-13 n'en montrent aucun sur les textes échantillonnés.
+Copier le gris des autres serait copier leur défaut : garder l'écart entre
 libellé et valeur, mais arrêter le gris à 4,5:1 (soit #767676 sur blanc).
 
 ## 4. Trois directions possibles
@@ -219,7 +221,7 @@ aujourd'hui, gagné). La teinte d'accent doit venir de l'identité TAQINOR : je 
 ## 6. Contre-arguments
 
 - **Beau ne veut pas dire plus rapide.** Étude en laboratoire, 80 participants, quatre versions d'une boutique : la beauté n'a
-  pas changé l'utilité perçue, et c'est la mauvaise utilité qui a fait baisser la note de beauté
+  pas changé la facilité d'usage perçue, et c'est la mauvaise facilité d'usage qui a fait baisser la note de beauté
   (https://www.research.google/blog/is-beautiful-usable-what-is-the-influence-of-beauty-and-usability-on-reactions-to-a-product/,
   page lue, 2012, boutique en ligne et non outil de travail). Une expérience plus large (Thielsch et al., 2019, 331
   personnes) ne trouverait pas d'effet sur la vitesse : **extrait seulement**, page bloquée, ne fonde rien.
