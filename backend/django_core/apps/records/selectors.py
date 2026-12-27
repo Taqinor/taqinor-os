@@ -19,8 +19,8 @@ from types import SimpleNamespace
 from django.db import models
 from django.utils import timezone
 
-from core.montants_ecrits import portees
-from core.texte_libre import TexteLu, sans_montant
+from core.montants_ecrits import portees, sans_montant
+from core.texte_libre import MENTION, TexteLu, est_auteur, masque
 
 from .models import Activity, Attachment
 
@@ -36,26 +36,28 @@ def _creneau_et_nom(piece):
 def nom_lu(piece, user=None):
     """Le nom de fichier de ``piece`` tel que ``user`` (défaut : le lecteur de la
     requête) le lit : entier pour qui a le droit des prix et pour qui l'a déposé,
-    sinon sans le montant. Dans un nom de fichier « _ » tient lieu d'espace (« acompte_12000.pdf »), et le créneau
-    d'une photo de terrain (« slot:panneaux_en_pose|… ») n'en fait pas partie :
-    ses mots changeraient le verdict."""
+    sinon sans le montant ÉCRIT (``montants_ecrits.portees``, la détection des
+    documents) : un nombre nu dans un nom (« Document 1234.pdf », « schema
+    12K.pdf ») est un numéro ou une puissance, il se lit. Dans un nom de fichier
+    « _ » tient lieu d'espace (« acompte_12000.pdf »), et le créneau d'une photo
+    de terrain (« slot:panneaux_en_pose|… ») n'en fait pas partie : ses mots
+    changeraient le verdict. Le nom rendu est JUGÉ (``TexteLu``) : le passage de
+    la vue ne le relit pas avec la détection large du texte libre."""
     complet = piece.filename or ''
+    if not masque(user):
+        return complet
     creneau, lisible = _creneau_et_nom(piece)
-    lu = sans_montant(lisible, user, piece, 'filename')
-    if lu != lisible:
-        return TexteLu(creneau + lu)
-    return TexteLu(complet) if isinstance(lu, TexteLu) else complet
+    if not portees(lisible) or est_auteur(piece, 'filename', user):
+        return TexteLu(complet)
+    return TexteLu(creneau + sans_montant(lisible, MENTION, expression=True))
 
 
 def document_reserve_au_bureau(piece, user):
     """Le DOCUMENT dont le NOM porte un montant réservé pour ``user`` (« devis
     45 000 DH.pdf ») ne lui est pas servi : son contenu est ce montant. Une
     image reste servie, seul son nom est masqué : une photo sert au terrain. Le
-    refus se juge sur un montant ÉCRIT (``montants_ecrits.portees``) : un nombre
-    nu dans un nom (« Document 1234.pdf », « schema 12K.pdf ») est un numéro ou
-    une puissance, et le document reste servi."""
-    return (not (piece.mime or '').startswith('image/') and nom_lu(piece, user) != (piece.filename or '')
-            and bool(portees(_creneau_et_nom(piece)[1])))
+    refus suit le nom affiché (``nom_lu``) : nom lu entier, document servi."""
+    return not (piece.mime or '').startswith('image/') and nom_lu(piece, user) != (piece.filename or '')
 
 
 def _activites_de(user):

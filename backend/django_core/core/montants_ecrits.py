@@ -8,9 +8,11 @@ jamais une expression à part. Deux MODES, ici aussi (``sans_montant``) :
 LECTURE (seule l'expression part) et ACTE (la ligne entière part).
 Une détection PLUS LARGE, à part (D-CHL5-92) : ``portees_pour_lecteur_sans_droit``
 y ajoute le nombre NU qui ressemble à un prix (« Karim 12K », « 18 500 »,
-« 20 % ») sauf si un des ``CONTEXTES_TECHNIQUES`` lui est attaché. Réservée à
-``core.texte_libre``, pour le texte libre LU par un compte interne sans le
-droit : jamais un document, un export ni un refus d'émission.
+« 20 % ») sauf si un des ``CONTEXTES_TECHNIQUES`` lui est attaché. Elle sert
+le texte libre LU par un compte interne sans le droit (``core.texte_libre``) et
+les gardes d'écriture de ce même texte (``apps.visites.textes_reserves``), qui
+doivent reconnaître ce que la lecture a masqué : jamais un document, un nom de
+fichier, un export ni un refus d'émission.
 
 Ce qui est un montant :
 - un nombre et une devise, dans un sens ou dans l'autre (« 900 DH »,
@@ -750,6 +752,18 @@ _JUSQU_AU_NOMBRE = (
     rf"(?:[\s:=.'’(]+(?!(?:remplac|pos[ée]|install|chang|mont[ée])|{_NOM_D_ARGENT})[^\W\d]+){{0,4}}"
     rf"[\s:=.(]*(?:[A-Z]+\d*[{_ESP}])?$")
 
+#: Les instruments de mesure et leurs marques : « Fluke 1664 », « pince 4210 ».
+_INSTRUMENT = (
+    r"(?:fluke|metrel|chauvin(?:[\s-]+arnoux)?|hioki|megger|kyoritsu|testo|flir|benning|gossen|metrawatt|seaward|sonel"
+    r"|uni-?t|extech|amprobe|hikmicro|solmetric|instruments?|multim[èe]tres?|pinces?|m[ée]g(?:a|ohm)?m[èe]tres?"
+    r"|(?:tellur|lux|therm|solari|pyran|amp[èe]r|volt|watt|ohm|hygr|an[ée]m|tachy|t[ée]l[ée]|sono)o?m[èe]tres?"
+    r"|contr[ôo]leurs?|testeurs?|analyseurs?|mesureurs?|traceurs?|oscilloscopes?|enregistreurs?|cam[ée]ras?"
+    r"|v[ée]rificateurs?|d[ée]tecteurs?|localisateurs?|perceuses?|visseuses?|perforateurs?|meuleuses?|sertisseuses?)")
+#: Ce que l'instrument mesure, entre son nom et son modèle.
+_USAGE_D_INSTRUMENT = (
+    r"(?:amp[èe]rem[ée]triques?|thermiques?|infrarouges?|num[ée]riques?|multifonctions?|digita(?:l|le|ux|les)"
+    r"|(?:de\s+la|de|du|des)\s+(?:terre|boucle|courbes?|mesures?|r[ée]seau|tension|courant|installations?|prises?)"
+    r"|d['’](?:isolement|[ée]nergie|installations?|irradiance)|mod[èe]le|type|ref|r[ée]f[ée]rence)")
 #: Un contexte qui rend un nombre nu TECHNIQUE, donc lisible. ``formes`` : celles de
 #: ``_FORMES_DE_PRIX`` qu'il protège. ``place`` : ``apres`` (collé derrière le nombre),
 #: ``avant`` (dans le segment, jusqu'au nombre), ``segment`` (dans le segment),
@@ -811,6 +825,11 @@ CONTEXTES_TECHNIQUES = (
               rf"|\d+\s?mm[²2]?))*\s*[:(]?\s*$"),
     _contexte('modèle d\'appareil', 'compact', 'avant',
               rf"\b{_MATERIEL_NOMME}(?:\s+(?:de|hybrides?|lithium|{_PHASES}))*\s+$"),
+    # Une marque ou un outil LISTÉ, jamais un nom propre quelconque : rien ne
+    # distingue « Bennani 4500 » d'une marque et de son modèle.
+    _contexte('instrument / modèle', 'compact', 'avant',
+              rf"\b(?i:{_INSTRUMENT})(?:\s+(?:(?i:{_INSTRUMENT}|{_USAGE_D_INSTRUMENT})\b"
+              r"|(?!DH|HT|PX)[A-Z]{1,2}\b)){0,3}\s+$", casse=True),
     _contexte('pièce « montant »', 'long', 'avant', r"\bmontants?\s+(?:(?:gauche|droit|central)\s+)?$"),
     _contexte('manque déjà jugé', 'long', 'avant', r"\bmanque(?:nt)?\s+(?:encore\s+|toujours\s+)?$"),
     # Un calibre en K : le matériel nommé, l'article ou le geste de pose.
@@ -928,7 +947,9 @@ def portees_pour_lecteur_sans_droit(texte):
     """D-CHL5-92 — les portées ``(début, fin)`` de tout ce qu'un lecteur sans le droit ne
     lit pas, dans l'ordre, sans chevauchement : les montants écrits
     (``portees``) et les nombres nus qui ressemblent à un prix. Appelée par
-    ``core.texte_libre`` seul : un document garde ``portees``."""
+    ``core.texte_libre`` (lecture) et par les gardes d'écriture du texte libre
+    (``apps.visites.textes_reserves``) : un document et un nom de fichier
+    gardent ``portees``."""
     marques = portees(texte)
     if not isinstance(texte, str) or not re.search(r"\d", texte):
         return marques
