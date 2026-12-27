@@ -1133,8 +1133,8 @@ describe('RelancesSuiviPage — le jour lu autour de minuit à Casablanca', () =
   it.each([
     ['hiver, 23 h 30', '2026-01-14T22:30:00Z', '2026-01-14', '2026-01-15'],
     ['hiver, 0 h 30', '2026-01-14T23:30:00Z', '2026-01-15', '2026-01-16'],
-    ['été, 23 h 30', '2026-07-14T22:30:00Z', '2026-07-14', '2026-07-15'],
-    ['été, 0 h 30', '2026-07-14T23:30:00Z', '2026-07-15', '2026-07-16'],
+    ['été, 23 h 30', '2026-08-03T22:30:00Z', '2026-08-03', '2026-08-04'],
+    ['été, 0 h 30', '2026-08-03T23:30:00Z', '2026-08-04', '2026-08-05'],
   ])('%s : les bornes envoyées partent de ce jour-là', async (_, instant, jour, lendemain) => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(instant))
