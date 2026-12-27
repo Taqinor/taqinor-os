@@ -16,6 +16,7 @@ import {
   useHasPermission,
   useHasRole,
   useEstDirecteur,
+  useEstTechnicien,
   useIsAdmin,
   useIsAdminOrResponsable,
   useCanCreateProduit,
@@ -314,6 +315,11 @@ describe.each([
     expect(lire({ role: 'admin', role_nom: 'Administrateur', permissions: [], user: { is_superuser: true } })).toBe(true)
     expect(lire({ role: 'normal', role_nom: 'Commercial', permissions: [], user: { is_superuser: true } })).toBe(true)
   })
+})
+
+it.each([[false, true], [true, false]])('compte au rôle Technicien, super-administrateur %s : traité en technicien %s', (is_superuser, attendu) => {
+  const wrapper = renderWithAuth({ role: is_superuser ? 'admin' : 'normal', role_nom: 'Technicien', user: { is_superuser } })
+  expect(renderHook(() => useEstTechnicien(), { wrapper }).result.current).toBe(attendu)
 })
 
 it('super-administrateur : crée un produit comme un Directeur, comme au serveur', () => {

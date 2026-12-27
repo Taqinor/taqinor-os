@@ -162,6 +162,24 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     expect(supprimer.className).not.toMatch(/\bbg-destructive\b/)
   })
 
+  // D-CHL5-95 — ce que /auth/me/ sert à un super-administrateur sans rôle : les droits du Directeur livré.
+  it('chantier clôturé, super-administrateur sans rôle : les gestes du Directeur, pas la lecture seule', async () => {
+    const roles = JSON.parse(readFileSync('../backend/django_core/apps/roles/golden/registre_permissions.json', 'utf8'))
+      .registres_roles.CANONICAL_SYSTEM_ROLES
+    const permissions = roles.find(([nom]) => nom === 'Directeur')[1]
+    const gestes = async (auth) => {
+      const vue = renderInstallationDetail({ ...db[3] }, auth)
+      expect(await screen.findByLabelText('Puissance installée (kWc)')).toBeEnabled()
+      expect(screen.queryByText(/Lecture seule/)).toBeNull()
+      const noms = screen.getAllByRole('button').map((b) => [b.textContent, b.disabled])
+      vue.unmount()
+      return noms
+    }
+    const duDirecteur = await gestes({ role: 'admin', role_nom: 'Directeur', permissions })
+    expect(duDirecteur.map(([nom]) => nom)).toEqual(expect.arrayContaining(['Mettre à jour', 'Corriger le client']))
+    expect(await gestes({ role: 'admin', role_nom: null, permissions, user: { is_superuser: true } })).toEqual(duDirecteur)
+  })
+
   // D-CHL5-94 — le client se corrige par son dialogue : rien ne part avant qu'il ait dit ce qui suit.
   const ouvrirLeChoix = async (user) => {
     await user.click(await screen.findByRole('button', { name: 'Corriger le client' }))

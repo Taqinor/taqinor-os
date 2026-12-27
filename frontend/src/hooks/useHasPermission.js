@@ -1,5 +1,5 @@
 import { useSelector } from 'react-redux'
-import estDirecteurDe, { estSuperAdministrateur } from './estDirecteurDe'
+import estDirecteurDe, { estSuperAdministrateur, estTechnicienDe } from './estDirecteurDe'
 
 /**
  * QG5 / ARC47 — rôle/permission helper partagé (frontend).
@@ -86,7 +86,7 @@ export function useEstDirecteur() {
 // Rôle système Technicien — la règle de `peut_modifier_la_fiche`
 // (apps/installations/permissions.py) : il lit la planification, le bureau la change.
 export function useEstTechnicien() {
-  return useSelector((s) => s.auth?.role_nom) === 'Technicien'
+  return useSelector((s) => estTechnicienDe(s.auth))
 }
 
 // Alias lisibles pour les deux paliers les plus fréquents.

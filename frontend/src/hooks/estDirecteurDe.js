@@ -4,6 +4,10 @@
    store. Jamais une garde : le serveur décide. */
 export const estSuperAdministrateur = (auth) => auth?.user?.is_superuser === true
 
+// Rôle système Technicien — la règle de `peut_modifier_la_fiche` (apps/installations/permissions.py) :
+// un super-administrateur n'en est jamais un, même s'il en porte le rôle.
+export const estTechnicienDe = (auth) => auth?.role_nom === 'Technicien' && !estSuperAdministrateur(auth)
+
 export default function estDirecteurDe(auth) {
   if (!auth) return false
   if (estSuperAdministrateur(auth)) return true
