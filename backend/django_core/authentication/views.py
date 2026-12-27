@@ -35,7 +35,9 @@ from .serializers import (
     UserSessionSerializer,
 )
 from rest_framework.settings import api_settings
-from .services import exiger_compte_conserve, exiger_sortie_directeur
+from .services import (
+    exiger_compte_conserve, exiger_identifiant, exiger_sortie_directeur,
+)
 from .throttles import (
     ChangementMotDePasseThrottle,
     Desactivation2FAThrottle,
@@ -1338,6 +1340,8 @@ class UserViewSet(viewsets.ModelViewSet):
                 request.user, target, desactive=desactive,
                 role_apres=role_demande(
                     self.get_serializer().fields['role'], data.get('role')))
+        if 'username' in data:
+            exiger_identifiant(request.user, target, data.get('username'))
         # ASEC2 — l'autorisation (rang de la cible) passe AVANT la validation
         # du corps : un acteur qui ne peut pas gérer la cible reçoit 403
         # ``rang_cible`` quel que soit le champ envoyé, mot de passe compris.

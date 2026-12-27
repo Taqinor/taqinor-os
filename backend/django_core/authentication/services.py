@@ -168,6 +168,9 @@ REFUS_REINIT_DIRECTEUR = (
 REFUS_COURRIEL_DIRECTEUR = (
     'Seul un Directeur change l\'adresse e-mail d\'un Directeur : '
     'demandez à un autre Directeur.')
+REFUS_IDENTIFIANT_DIRECTEUR = (
+    'Seul un Directeur change l\'identifiant d\'un Directeur : '
+    'demandez à un autre Directeur.')
 
 
 def est_compte_de_directeur(cible):
@@ -200,6 +203,13 @@ def exiger_courriel(acteur, cible, nouveau):
     (annuaire externe) n'est pas un Directeur."""
     if (nouveau or '') != (cible.email or ''):
         _exiger_directeur_ou_soi(acteur, cible, REFUS_COURRIEL_DIRECTEUR)
+
+
+def exiger_identifiant(acteur, cible, nouveau):
+    """D-CHL5-95 — même refus quand un non-Directeur remplace l'identifiant de
+    connexion d'un Directeur. Un identifiant renvoyé tel quel passe."""
+    if nouveau != cible.username:
+        _exiger_directeur_ou_soi(acteur, cible, REFUS_IDENTIFIANT_DIRECTEUR)
 
 
 # D-CHL5-95 — un compte de Directeur ne sort que par un Directeur, jamais le dernier.
