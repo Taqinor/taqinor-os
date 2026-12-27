@@ -10,6 +10,7 @@ import {
 } from './commun'
 import installationsApi from '../../../api/installationsApi'
 import { todayLocalIso } from '../../../lib/dateLocale'
+import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 const gestesDe = (donnees) => donnees.paliers.flatMap((p) => p.gestes)
@@ -113,9 +114,9 @@ function useSansIntervention(terrain) {
   useEffect(() => {
     if (!terrain) return undefined
     let vivant = true
-    Promise.resolve()
-      .then(() => installationsApi.getInterventions({ date_from: todayLocalIso() }, { suppressErrorToast: true }))
-      .then((r) => { if (vivant) setVide((r.data?.results ?? r.data)?.length === 0) })
+    fetchAllPages((page, taille) => Promise.resolve(installationsApi.getInterventions(
+      { date_from: todayLocalIso(), page, ...taille }, { suppressErrorToast: true })).then((r) => r.data))
+      .then((d) => { if (vivant) setVide((d?.results ?? d)?.length === 0) })
       .catch(() => {})
     return () => { vivant = false }
   }, [terrain])
