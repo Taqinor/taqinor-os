@@ -762,7 +762,7 @@ _INSTRUMENT = (
 #: Ce que l'instrument mesure, entre son nom et son modèle.
 _USAGE_D_INSTRUMENT = (
     r"(?:amp[èe]rem[ée]triques?|thermiques?|infrarouges?|num[ée]riques?|multifonctions?|digita(?:l|le|ux|les)"
-    r"|(?:de|du|des|la)\s+(?:terre|boucle|courbes?|mesures?|r[ée]seau|tension|courant|installations?|prises?)"
+    r"|(?:de\s+la|de|du|des)\s+(?:terre|boucle|courbes?|mesures?|r[ée]seau|tension|courant|installations?|prises?)"
     r"|d['’](?:isolement|[ée]nergie|installations?|irradiance)|mod[èe]le|type|ref|r[ée]f[ée]rence)")
 _PRENOM = (
     r"(?:karim|kamal|kamel|mohamm?ed|mohamed|mehdi|ahmed|hamid|hamza|hassan|hasan|hicham|hocine|houssam|hussein|hussine"
@@ -778,10 +778,10 @@ _PRENOM = (
 _PAS_UNE_MARQUE = (
     rf"(?:{_PRENOM}|{_NOM_D_ARGENT}|\w+(?:ez|er|ers|é|ée|és|ées|oirs?|ages?|[ts]ions?|ments?|erie)\b"
     r"|restes?|totale?|totaux|sommes?|montants?|cash|esp[èe]ces?"
-    r"|liquide|esp|prends?|prendre|voir|vu|demandes?|donnes?|dit|dis|dire|mets?|mettre|fais|faire|fait|laisses?|veut|veux"
-    r"|propose|offre|accord|ok|oui|non|environ|pour|avec|chez|contre|entre|jusqu|moins|plus|encore|autour|vers|sous|sur"
-    r"|dans|par|sans|et|ou|soit|donc|puis|mais|il|elle|on|le|la|les|un|une|des|du|de|au|aux|ce|cette|son|sa|ses|mon|ma"
-    r"|leur|notre|votre|ici|total|maximum|minimum|max|min|forfait|main|pose|transport|nacelle"
+    r"|liquide|esp|prends?|prendre|voir|vu|demandes?|donnes?|dit|dis|dire|mets?|mettre|fais|faire|fait|laisses?|veut"
+    r"|veux|propose|offre|accord|ok|oui|non|environ|pour|avec|chez|contre|entre|jusqu|moins|plus|encore|autour|vers"
+    r"|sous|sur|dans|par|sans|et|ou|soit|donc|puis|mais|il|elle|on|le|la|les|un|une|des|du|de|au|aux|ce|cette|son|sa"
+    r"|ses|mon|ma|leur|notre|votre|ici|total|maximum|minimum|max|min|forfait|main|pose|transport|nacelle"
     r"|gasoil|carburant|repas|p[ée]age|taxi|camion|grue|peinture|ma[çc]ons?|\w+iciens?|sous-?traitants?|parts?"
     r"|valeurs?|villa|client|patron|chef|gardien|voisin|monsieur|madame|si|sidi|lalla|haj"
     r"|hajj?a?|mme|mr|dhs?|mad|euros?|ttc|ht|px)")
@@ -851,8 +851,8 @@ CONTEXTES_TECHNIQUES = (
     _contexte('modèle d\'appareil', 'compact', 'avant',
               rf"\b{_MATERIEL_NOMME}(?:\s+(?:de|hybrides?|lithium|{_PHASES}))*\s+$"),
     _contexte('instrument / modèle', 'compact', 'avant',
-              rf"\b(?i:{_INSTRUMENT})(?:\s+(?!(?i:{_PAS_UNE_MARQUE})\b)(?:(?i:{_USAGE_D_INSTRUMENT})\b"
-              r"|[A-ZÀ-Ý][\w-]*)){0,3}\s+$", casse=True),
+              rf"\b(?i:{_INSTRUMENT})(?:\s+(?:(?i:{_USAGE_D_INSTRUMENT})\b"
+              rf"|(?!(?i:{_PAS_UNE_MARQUE})\b)[A-ZÀ-Ý][\w-]*)){{0,3}}\s+$", casse=True),
     # « Marque + nombre » en général. Après « vu avec », « chez », « pour » ou
     # un titre, le nom propre est une personne, et le nombre son prix.
     _contexte('marque et modèle', 'compact', 'marque',

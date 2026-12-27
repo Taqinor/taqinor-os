@@ -864,7 +864,8 @@ NOMBRES_TECHNIQUES = [
  'Fluke 1664', 'FLUKE 1664', 'Fluke 1664 FC n° 4512', 'Metrel MI 3109', 'Metrel MI 3109, étalonné 2026',
  'Chauvin Arnoux 4210', 'Hioki 3280', 'testeur 1653B', 'multimètre 1500', 'Pince ampèremétrique Hioki 3280',
  'mégohmmètre 5060', 'contrôleur 2500', "Contrôleur d'installation Metrel 3152", 'analyseur 8335',
- 'caméra thermique 2400', 'Mesuré au Fluke 1664, terre 12 ohms', 'Zorglub 1664', 'Zorglub ZX 1664',
+ 'caméra thermique 2400',
+ 'testeur de terre 1625', 'Mesuré au Fluke 1664, terre 12 ohms', 'Zorglub 1664', 'Zorglub ZX 1664',
  # Pourcentages techniques
  'pente 15 %', 'ombrage 20 %', 'batterie à 80 %', 'rendement 98 %', 'SOC 20 %', 'charge à 50 %', 'inclinaison 30 %',
  'Humidité 45 %', 'Chute de tension 2 %', 'Travaux à 80 %', 'Accès solaire 79,7 %',
