@@ -450,7 +450,7 @@ class DevisExempleTests(SocleExemple):
         """K22 — chaque porte refuse ; la même garde sert les appels internes."""
         devis = self.essai()
         mail.outbox = []
-        for geste in ('envoyer-email', 'whatsapp', 'whatsapp-preview',
+        for geste in ('envoyer-email', 'whatsapp',
                       'share-link', 'pdf-partage', 'contacter-superieur',
                       'generer-pdf', 'convertir-bc', 'generer-facture',
                       'facturer', 'facturer-complet', 'proforma-pdf',
@@ -459,6 +459,12 @@ class DevisExempleTests(SocleExemple):
                 rep = self.api.post(self.url(devis, f'{geste}/'), {},
                                     format='json')
                 self.assertEqual(rep.status_code, 409, rep.content)
+        # PEM24 — l'aperçu est la porte de l'envoi à blanc : il répond, sans
+        # lien wa.me ni lien client (et, plus bas, sans ``ShareLink``).
+        rep = self.api.post(self.url(devis, 'whatsapp-preview/'), {},
+                            format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        self.assertEqual((rep.data['wa_url'], rep.data['url']), (None, None))
         for nom, envoi in (
                 ('statut', lambda: mark_devis_sent(
                     devis=devis, user=self.employe)),
