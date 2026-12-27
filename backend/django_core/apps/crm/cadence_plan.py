@@ -14,6 +14,11 @@ from apps.records.provenance import ecrire_si_libre
 
 from . import stages
 from .cadence_config import CLES_APRES_CONTACT, est_etape
+from .cadence_echeances import (
+    _canal_touche_de_plus,
+    _creneau_dans,
+    calculer_echeances_cadence,
+)
 from .cadence_echeances import (  # noqa: F401
     ISSUES_CLIENT_JOINT,
     REVEIL_PILOTE_FACTURE_MIN_MAD,
@@ -21,39 +26,38 @@ from .cadence_echeances import (  # noqa: F401
     _TEMPLATE_DIMANCHE_FAMILLE,
     _TEMPLATE_PREUVE_J4,
     _a_un_historique_client,
-    _canal_touche_de_plus,
-    _creneau_dans,
     _normaliser_depart,
     _realisation_eligible,
-    calculer_echeances_cadence,
     nombre_reveils_permis,
 )
-from .cadence_initialisation import (  # noqa: F401
+from .cadence_initialisation import (
     CadenceActiveConflit,
+    _adapter_gabarits_reveil,
+    _refus_cadence,
+    _verrouiller_lead,
+    initialiser_plan_relance,
+)
+from .cadence_initialisation import (  # noqa: F401
     CadenceRemplacementAConfirmer,
     MOTIF_VALIDITE_ATTENTE,
     REFUS_REVEIL_PRO,
     _PRIORITE_CADENCE,
     _REVEIL_CLES_SEEDEES,
     _REVEIL_GABARITS,
-    _adapter_gabarits_reveil,
     _libelle_cadence,
-    _refus_cadence,
     _sous_verrou_du_lead,
-    _verrouiller_lead,
     apercu_remplacement_cadence,
     choix_devis_relance,
     devis_envoyes_pour_relance,
-    initialiser_plan_relance,
     message_remplacement_cadence,
 )
-from .cadence_reperes import (  # noqa: F401
+from .cadence_reperes import (
     CLES_ETAPES_MOTEUR,
     FIN_NOTE_REPORT,
     MOTIF_PARQUE_AU_FROID,
     OUTCOME_VISITE_ACCEPTEE,
-    CHAMP_RAPPEL_POSE, PREFIXE_NOTE_REPORT,
-    _lead_premier_argument,
+    CHAMP_RAPPEL_POSE,
+    PREFIXE_NOTE_REPORT,
     _CLOTURE_PLAFOND,
     _CLOTURE_TAGS,
     _LIBELLES_FILET_HORS_GABARIT,
@@ -61,6 +65,9 @@ from .cadence_reperes import (  # noqa: F401
     est_etape_de_visite,
     q_visite,
     tag_injoignable,
+)
+from .cadence_reperes import (  # noqa: F401
+    _lead_premier_argument,
 )
 from .fiche_funnel import (
     RAISON_STANDBY_TRIMESTRIEL,
