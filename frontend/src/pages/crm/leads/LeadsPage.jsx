@@ -684,6 +684,18 @@ export default function LeadsPage() {
   const [menuPlus, setMenuPlus] = useState(false)
   const voletFiltres = useState(false)
   const fermerDoublons = () => { setShowDoublons(false); refreshDoublonsCount() }
+  // Le panneau « Doublons » n'est pas un dialogue Radix : Échap le ferme ici, sur `document`,
+  // avant les écouteurs de `window` (plein écran, sélection), qui voient alors la touche prise.
+  useEffect(() => {
+    if (!showDoublons) return undefined
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || echapDejaPris(e)) return
+      e.preventDefault()
+      fermerDoublons()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  })
   const adresseLibre = useRetourCouche([
     [showForm],
     [showExpressModal, () => setShowExpressModal(false)],

@@ -1168,6 +1168,31 @@ describe('LeadsPage — habillage du board', () => {
     expect(localStorage.getItem(PLEIN)).toBe('0')
   }, 20000)
 
+  it('« Doublons » en plein écran : Échap ferme la confirmation, puis le panneau, puis sort du plein écran', async () => {
+    localStorage.setItem(PLEIN, '1')
+    crmApi.getDoublons.mockImplementation(async () => ({
+      data: [{ members: LEADS.slice(0, 2), reasons: ['telephone'], suggested_survivor_id: 1 }],
+    }))
+    monter()
+    await attendreCarte('Alpha')
+    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
+    await screen.findByRole('alertdialog')
+    const panneau = () => document.querySelector('.dbl-panel')
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(panneau()).not.toBeNull()
+
+    await userEvent.keyboard('{Escape}')
+    expect(panneau()).toBeNull()
+    expect(racine()).toHaveClass('lp-page--fullscreen')
+
+    await userEvent.keyboard('{Escape}')
+    expect(racine()).not.toHaveClass('lp-page--fullscreen')
+  }, 20000)
+
   it('au téléphone, pas de bouton « Plein écran »', async () => {
     mockMatchMedia(true)
     monter()
