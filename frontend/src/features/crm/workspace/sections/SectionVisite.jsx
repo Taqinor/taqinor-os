@@ -18,6 +18,7 @@ import { getField, leadOppose } from '../draftCore'
 import crmApi from '../../../../api/crmApi'
 import PlanifierVisiteModal from '../../relances/PlanifierVisiteModal'
 import { montrerDateDeVisite } from '../../../onboarding/priseEnMain/viser'
+import PhraseExemple from '../../../onboarding/priseEnMain/PhraseExemple'
 import { STATUT_VISITE_TONE } from '../../relances/visiteGuidance'
 import AppointmentBooker from '../../../../pages/crm/leads/AppointmentBooker'
 
@@ -48,6 +49,13 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
   const exemple = !!state.server?.exemple
   // Une date posée sur la fiche crée ou déplace la visite : la liste se relit après l'enregistrement.
   const datePrevue = state.server?.visite_prevue_le ?? null
+  // Z34 — sur l'exemple, le bouton mène à la date : l'indice dit alors quoi y faire.
+  const aFaire = state.server?.visite_effectuee ? '' : datePrevue
+    ? 'Date gardée. Notez maintenant la visite depuis l’onglet « Visite ». '
+    : 'Choisissez la date d’aujourd’hui : elle s’enregistre toute seule. '
+  const indiceExemple = aFaire
+    ? <PhraseExemple>{aFaire}Rien n’est réellement planifié.</PhraseExemple>
+    : 'Fiche d’exemple : rien n’est réellement planifié.'
 
   const [visites, setVisites] = useState([])
   // CAD123 — textes du SERVEUR (contrat `lead_visites`) : la règle « la
@@ -161,11 +169,12 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
       <div className="form-row">
         <FormField
           label="Visite prévue le" htmlFor="lf-visite-prevue" error={errors.visite_prevue_le}
-          hint={exemple ? 'Fiche d’exemple : rien n’est réellement planifié.' : undefined}
+          hint={exemple ? indiceExemple : undefined}
         >
           <Input
             id="lf-visite-prevue" type="date" invalid={!!errors.visite_prevue_le}
             data-aide={exemple ? 'geste-planifier-visite' : undefined}
+            aria-describedby={exemple ? 'lf-visite-prevue-hint' : undefined}
             value={v('visite_prevue_le')} onChange={(e) => setField('visite_prevue_le', e.target.value)}
           />
         </FormField>
