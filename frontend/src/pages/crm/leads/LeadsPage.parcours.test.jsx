@@ -1575,6 +1575,13 @@ function monterAvecHistorique(url = VUE_LISTE_, charge = undefined) {
 const retour = (router) => act(async () => { await router.navigate(-1) })
 const chemin = (router) => router.state.location.pathname
 const etapeOuverte = (router) => Boolean(router.state.location.state?.lpCouche)
+// L'étape est reprise quand l'historique a reculé. Sa marque seule ne le dit pas : l'adresse que la page
+// réécrit 300 ms après son montage l'efface un instant, l'étape encore là.
+const guetterReprise = (router) => {
+  let reculs = 0
+  const fin = router.subscribe((etat) => { if (etat.historyAction === 'POP') reculs += 1 })
+  return () => waitFor(() => expect(reculs).toBeGreaterThan(0)).finally(fin)
+}
 const sansDialogue = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
 describe('LeadsPage — le Retour du téléphone ferme d\'abord la fiche', () => {
@@ -1607,11 +1614,13 @@ describe('LeadsPage — le Retour du téléphone ferme d\'abord la fiche', () =>
     await userEvent.click(await attendreLead('Bravo'))
     const fiche = await screen.findByRole('dialog')
     await waitFor(() => expect(etapeOuverte(router)).toBe(true))
+    const etapeReprise = guetterReprise(router)
 
     await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
 
     await sansDialogue()
-    await waitFor(() => expect(etapeOuverte(router)).toBe(false))
+    await etapeReprise()
+    expect(etapeOuverte(router)).toBe(false)
     await retour(router)
     expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
   })
@@ -1693,11 +1702,13 @@ describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie exp
 
   it.each(COUCHES)('fermer $nom à la main ne laisse pas d\'étape fantôme', async (couche) => {
     const router = await ouvrirCouche(couche)
+    const etapeReprise = guetterReprise(router)
 
     await couche.fermer()
 
     await waitFor(() => expect(couche.ouverte()).toBeFalsy())
-    await waitFor(() => expect(etapeOuverte(router)).toBe(false))
+    await etapeReprise()
+    expect(etapeOuverte(router)).toBe(false)
     await retour(router)
     expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
   })
