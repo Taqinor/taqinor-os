@@ -123,7 +123,7 @@ function bornesOnglet(onglet, today) {
 // fenêtre — aucun filtrage supplémentaire.
 function visiblesPourOnglet(onglet, results, today) {
   if (onglet !== 'aujourdhui') return results
-  return results.filter((e) => e.due_date === today || estEnRetard(e, today))
+  return results.filter((e) => e.due_date === today || estEnRetard(e))
 }
 
 // SUIVI-FILTRE — les cinq cases à cocher, dans l'ordre des compteurs ; `cle`
@@ -148,10 +148,10 @@ function lireStatuts(searchParams) {
 }
 
 /** Aucune case cochée = tout ; sinon l'UNION des règles cochées. */
-function visiblesPourStatuts(coches, results, today) {
+function visiblesPourStatuts(coches, results) {
   if (coches.size === 0) return results
   const regles = STATUTS_FILTRE.filter((s) => coches.has(s.cle))
-  return results.filter((e) => regles.some((s) => s.retient(e, today)))
+  return results.filter((e) => regles.some((s) => s.retient(e)))
 }
 
 
@@ -348,7 +348,7 @@ export default function RelancesSuiviPage() {
   const fusionnerUneLigne = (ligne) => {
     if (ligne?.id == null) return false
     setDonnees((prev) => (prev
-      ? fusionnerLignes(prev, new Set([ligne.id]), [ligne], bornes, today)
+      ? fusionnerLignes(prev, new Set([ligne.id]), [ligne], bornes)
       : prev))
     return true
   }
@@ -375,7 +375,7 @@ export default function RelancesSuiviPage() {
           const ids = new Set(prev.results
             .filter((e) => e.lead === leadId).map((e) => e.id))
           return fusionnerLignes(
-            prev, ids, servies.filter((e) => e.lead === leadId), bornes, today)
+            prev, ids, servies.filter((e) => e.lead === leadId), bornes)
         })
       })
       .catch(() => setPasAJour(true))
@@ -446,7 +446,7 @@ export default function RelancesSuiviPage() {
 
   const groupes = useMemo(() => {
     const lignes = donnees
-      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, today), today)
+      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, today))
       : []
     const map = new Map()
     // PEM28 — la fiche d'exemple (`exemple`, PEM21) passe devant les jours.
