@@ -1486,7 +1486,7 @@ describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contr
   it('dit le contrôle qui bloque et le geste qui le lève', async () => {
     publierLecturePret(9101, null, [BLOQUE])
     monter(9101)
-    expect(pastille().textContent).toBe('Bloqué : Terre et protections')
+    expect(pastille().textContent).toBe('À régler avant l’envoi : Terre et protections')
     await userEvent.click(screen.getByTestId('cal-docs-lever'))
     expect(screen.getByTestId('onglet').textContent).toBe('materiel-electrique')
   })
@@ -1541,7 +1541,7 @@ describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contr
     expect(await within(carte).findByText(MESSAGE_ECHEC)).toBeTruthy()
     expect(pastille().textContent).toBe('Contrôle non lu')
     await userEvent.click(within(carte).getByRole('button', { name: 'Réessayer' }))
-    await waitFor(() => expect(pastille().textContent).toBe('Bloqué : Terre et protections'))
+    await waitFor(() => expect(pastille().textContent).toBe('À régler avant l’envoi : Terre et protections'))
   })
 })
 

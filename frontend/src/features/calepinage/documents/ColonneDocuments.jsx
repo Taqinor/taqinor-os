@@ -117,14 +117,15 @@ function BoutonLever({ calepinageId, point }) {
 
 /** Lot 69 — « Prêt » n'est dit que si « Prêt à envoyer ? » le permet, sur le MÊME calcul que la colonne : contrôle pas
     encore lu ou en échec, devis signé (P95-03 : les points sont relevés pour information, rien ne bloque), lecture à
-    refaire, ou un contrôle bloque. */
+    refaire, ou un contrôle bloque l'ENVOI. A17 (cloud A) : le serveur ne refuse pas la pièce pour ce contrôle
+    (`disponible` reste vrai, le bouton télécharge), la carte n'écrit donc pas « Bloqué ». */
 function etatSelonLesControles(etat, { colonne, signe, lecture, point }) {
   if (etat.ton !== 'pret') return etat
   if (colonne?.etat === 'echec') return { ton: 'manque', texte: 'Contrôle non lu', echec: colonne }
   if (colonne?.etat === 'attente') return { ton: 'manque', texte: `Contrôles : ${LIBELLE_LECTURE_PRET.en_cours}` }
   if (signe) return etat
   if (lecture) return { ton: 'manque', texte: `Contrôles : ${LIBELLE_LECTURE_PRET[lecture]}` }
-  if (point) return { ton: 'manque', texte: `Bloqué : ${point.libelle}`, point }
+  if (point) return { ton: 'manque', texte: `À régler avant l’envoi : ${point.libelle}`, point }
   return etat
 }
 

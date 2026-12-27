@@ -294,7 +294,8 @@ async function enregistrer(page, id, bouton) {
   await bouton.click()
   const r = await ecrit
   expect(r.status(), `Enregistrer le calepinage → ${(await r.text()).slice(0, 300)}`).toBeLessThan(300)
-  await expect(bouton).toBeEnabled({ timeout: 60_000 })
+  // Lot 90 — enregistré, le bouton cède sa place à « Enregistré à … » (ou reste, éteint) : il n'a plus rien à écrire.
+  await expect.poll(async () => await bouton.count() === 0 || await bouton.isDisabled(), { timeout: 60_000 }).toBe(true)
   await expect(page.getByTestId('cal-erreur-enregistrement')).toHaveCount(0)
   return (await lireLayout(page.request, id)).roof_layout
 }

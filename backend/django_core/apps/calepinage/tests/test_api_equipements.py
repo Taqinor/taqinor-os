@@ -455,7 +455,7 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         batterie, choisi », pour que la mise à jour du devis retire la batterie. Mutant « rien d'écrit » : rouge."""
         batterie = self._produit(nom='Batterie 5 kWh', type_fiche='batterie')
         LigneDevis.objects.create(devis=self.lie, produit=batterie, designation=batterie.nom, quantite=Decimal('1'),
-                                  prix_unitaire=Decimal('100'), type_ligne='produit', variante='')
+                                  prix_unitaire=batterie.prix_vente, type_ligne='produit', variante='')
         Calepinage.objects.filter(pk=self.calepinage.pk).update(
             roof_layout={'version': 2, 'zones': [], 'scenario': 'avec_batterie', 'battery': {'kwh': 5}})
         servi = self.api.get(self.url).data
@@ -522,6 +522,38 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(refus.status_code, 409, refus.data)
         self.assertIn('onduleur réseau', refus.data['garde'])
         self.assertEqual(self.api.get(self.url).data['jeton'], servi['jeton'])
+
+    def test_batterie_saisie_a_la_main_la_question_dit_qu_elle_reste(self):
+        """Lot 90 (B48) — « sans batterie » devant une batterie au prix ou à la quantité tapés : la mise à jour la
+        gardait et la question revenait. Le refus la nomme ; au prix du catalogue, le choix passe."""
+        batterie = self._produit(nom='Batterie 5 kWh', type_fiche='batterie')
+        LigneDevis.objects.create(devis=self.lie, produit=batterie, designation=batterie.nom, quantite=Decimal('1'),
+                                  prix_unitaire=batterie.prix_vente, type_ligne='produit', variante='')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(roof_layout={'version': 2, 'zones': []})
+        ligne = self.lie.lignes.filter(produit=batterie)
+
+        def choisir_sans():
+            servi = self.api.get(self.url).data
+            ecart, = [e for e in servi['ecarts'] if e['element'] == 'batterie']
+            return ecart['geste'], self.api.post(
+                self.url_choix, {'garde': 'calepinage', 'jeton': servi['jeton']}, format='json')
+
+        for champs in ({'prix_unitaire': batterie.prix_vente + 1}, {'quantite_manuelle': True},
+                       {'prix_manuel': True}, {'remise': Decimal('5')}):
+            with self.subTest(**champs):
+                avant = ligne.values(*champs).get()
+                ligne.update(**champs)
+                geste, refus = choisir_sans()
+                self.assertEqual(refus.status_code, 409, refus.data)
+                for phrase in (geste, refus.data['garde']):
+                    self.assertIn('« Batterie 5 kWh » porte un prix ou une quantité saisis à la main', phrase)
+                self.assertTrue(ligne.exists())
+                ligne.update(**avant)
+        geste, accepte = choisir_sans()
+        self.assertNotIn('saisis à la main', geste)
+        self.assertEqual(accepte.status_code, 200, accepte.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.roof_layout['scenarioSource'], 'choix')
 
     def test_choix_par_article_mal_forme_nomme_le_champ(self):
         for garde in ({}, {'structure': 'devis'}, {'onduleur': 'autre'}, {'onduleur': ['devis']}, ['devis'], None):

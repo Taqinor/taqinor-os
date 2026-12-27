@@ -86,11 +86,13 @@ describe('QJR533 — reviserEtOuvrir', () => {
     // `test_lot90_reviser_garde_les_lignes_a_la_main…` (Smart Meter retiré, clés du bilan) ; servi sous `revision` (devis_cycle.py).
     ventesApi.reviserDevis.mockResolvedValue({ data: { id: 13, reference: 'DEV-202609-0013', version: 2, revision: {
       lignes_changees: [
-        { designation: 'Batterie', avant: '2', apres: '1', variante: 'avec' },
-        { designation: 'Socles', avant: '4', apres: '6', variante: 'avec' },
-        { designation: 'Câble', avant: null, apres: '60', variante: '' },
-        { designation: 'Smart Meter', avant: '1.5', apres: null, variante: '' }],
-      non_appliquees: [], simulation_a_relancer: false, message_simulation: '' } } })
+        { designation: 'Batterie', avant: '2', apres: '1', prix_avant: '1.00', prix_apres: '1.00', variante: 'avec' },
+        { designation: 'Socles', avant: '4', apres: '6', prix_avant: '1.00', prix_apres: '1.00', variante: 'avec' },
+        // C11 : même quantité, autre prix.
+        { designation: 'Pose', avant: '1', apres: '1', prix_avant: '1.00', prix_apres: '3.00', variante: 'avec' },
+        { designation: 'Câble', avant: null, apres: '60', prix_avant: null, prix_apres: '1.00', variante: '' },
+        { designation: 'Smart Meter', avant: '1.5', apres: null, prix_avant: '10.00 / 12.00', prix_apres: null, variante: '' }],
+      total_ttc_avant: '43800.00', total_ttc_apres: '53400.00', non_appliquees: [], simulation_a_relancer: false, message_simulation: '' } } })
     const confirmer = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     const debrancher = brancherConfirmation(confirmer)
     try {
@@ -99,9 +101,12 @@ describe('QJR533 — reviserEtOuvrir', () => {
       render(confirmer.mock.calls[0][0].description)
       const lignes = screen.getAllByRole('listitem').map((l) => l.textContent)
       expect(lignes).toEqual([
-        'Changée : Batterie (option avec batterie)Quantité avant : 2Quantité après : 1',
-        'Changée : Socles (option avec batterie)Quantité avant : 4Quantité après : 6',
-        'Ajoutée : CâbleQuantité après : 60', 'Retirée : Smart MeterQuantité avant : 1,5'])
+        'Changée : Batterie (option avec batterie)Quantité : 2 → 1Prix unitaire HT : 1,00 MAD',
+        'Changée : Socles (option avec batterie)Quantité : 4 → 6Prix unitaire HT : 1,00 MAD',
+        'Changée : Pose (option avec batterie)Quantité : 1Prix unitaire HT : 1,00 MAD → 3,00 MAD',
+        'Ajoutée : CâbleQuantité : 60Prix unitaire HT : 1,00 MAD',
+        'Retirée : Smart MeterQuantité : 1,5Prix unitaire HT : 10,00 MAD / 12,00 MAD'])
+      expect(document.body).toHaveTextContent('Total TTC : 43 800,00 MAD → 53 400,00 MAD')
       await reviserEtOuvrir({ devis: DEVIS, navigate })
       expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
     } finally { debrancher() }

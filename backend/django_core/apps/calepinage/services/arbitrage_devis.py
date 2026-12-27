@@ -46,6 +46,10 @@ GESTE_BATTERIE_ABSENTE_A_LA_MAIN = ('Le devis ne désigne pas une batterie uniqu
 SANS_BATTERIE_IMPOSSIBLE = ('L’onduleur désigné au calepinage (« %s ») est hybride : le devis le vend avec une '
                             'batterie. Pour un projet sans batterie, désignez d’abord un onduleur réseau à l’étape '
                             'Électrique.')
+#: Lot 90 (B48) — la mise à jour garde une batterie au prix ou à la quantité saisis à la main (QJR556, D12) : la
+#: question revenait sans fin, et l'onduleur réseau devenait hybride. On le dit avant.
+BATTERIE_A_LA_MAIN = ('« %s » porte un prix ou une quantité saisis à la main : la mise à jour ne la retirera pas. Pour '
+                      'un projet sans batterie, supprimez d’abord cette ligne du devis.')
 AUCUNE_BATTERIE = 'aucune batterie'
 
 PHRASE = ('Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : %s. Le contrôle électrique '
@@ -377,7 +381,7 @@ def ecarts_avec_le_devis(calepinage, user):
         return servi
     if not lit_les_devis(user):
         return {**servi, 'motif': MOTIF_LECTURE_VENTES}
-    ecarts = _dire_l_hybride(calepinage, devis, _ecarts(calepinage, devis))
+    ecarts = _dire_la_batterie_gardee(calepinage, devis, _ecarts(calepinage, devis))
     return {**servi, 'ecarts': _avec_caracteristiques(calepinage.company, ecarts),
             'devis': {'id': devis.pk, 'reference': devis.reference},
             'phrase': _phrase(ecarts), 'jeton': _jeton(ecarts),
@@ -502,12 +506,34 @@ def _hybride_mis_au_devis(calepinage, devis):
     return _hybride(calepinage.company, (_onduleur_designe(calepinage) or {}).get('produit_id'))
 
 
-def _dire_l_hybride(calepinage, devis, ecarts):
+def _batterie_saisie_a_la_main(devis):
+    """Lot 90 (B48) — la désignation d'une batterie du devis que la mise à jour CONSERVE, sinon ``None`` : mêmes
+    conditions que ``apps.ventes`` (``domain/resynchro_batterie.retirer_les_batteries``, ``lignes.prix_negocie``)."""
+    if devis is None:
+        return None
+    batteries = {ligne['pk'] for ligne in _lignes_du_devis(devis) if ligne['element'] == 'batterie'}
+    for ligne in devis.lignes.filter(pk__in=batteries).select_related('produit').order_by('ordre', 'pk'):
+        catalogue = getattr(ligne.produit, 'prix_vente', None)
+        if (ligne.quantite_manuelle or ligne.prix_manuel or ligne.remise or not catalogue
+                or ligne.prix_unitaire != catalogue):
+            return ligne.designation or 'ligne sans désignation'
+    return None
+
+
+def _batterie_non_retiree(calepinage, devis):
+    """La phrase qui dit pourquoi « sans batterie » ne serait pas suivi par la mise à jour ; ``None`` sinon."""
+    hybride = _hybride_mis_au_devis(calepinage, devis)
+    if hybride:
+        return SANS_BATTERIE_IMPOSSIBLE % hybride
+    a_la_main = _batterie_saisie_a_la_main(devis)
+    return BATTERIE_A_LA_MAIN % a_la_main if a_la_main else None
+
+
+def _dire_la_batterie_gardee(calepinage, devis, ecarts):
     """Le geste de la batterie que seul le devis porte, sans promettre un retrait que la mise à jour ne fera pas."""
     seule = [ecart for ecart in ecarts if ecart['element'] == 'batterie' and ecart['calepinage'] is None]
-    hybride = _hybride_mis_au_devis(calepinage, devis) if seule else None
-    for ecart in seule if hybride else ():
-        suite = SANS_BATTERIE_IMPOSSIBLE % hybride
+    suite = _batterie_non_retiree(calepinage, devis) if seule else None
+    for ecart in seule if suite else ():
         ecart['geste'] = f'{GESTE_BATTERIE} {suite}' if ecart['reprise_possible'] else suite
     return ecarts
 
@@ -524,9 +550,9 @@ def _refuser_l_hybride_sans_batterie(calepinage, ecarts, choix):
         if nom:
             raise ArbitrageRefuse(MESSAGE_HYBRIDE_SANS_BATTERIE % nom, champ='garde')
     elif choix['batterie'] == GARDER_CALEPINAGE:
-        nom = _hybride_mis_au_devis(calepinage, _brouillon_a_arbitrer(calepinage))
-        if nom:
-            raise ArbitrageRefuse(SANS_BATTERIE_IMPOSSIBLE % nom, champ='garde')
+        raison = _batterie_non_retiree(calepinage, _brouillon_a_arbitrer(calepinage))
+        if raison:
+            raise ArbitrageRefuse(raison, champ='garde')
 
 
 @transaction.atomic

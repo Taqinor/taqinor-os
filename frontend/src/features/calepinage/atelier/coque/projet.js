@@ -99,8 +99,10 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
   // enregistré » : un nombre de brouillon n'est jamais présenté comme la pose enregistrée, ni l'inverse.
   const n = Number(resultat?.pose?.total_modules)
   const kwc = Number(resultat?.pose?.kwc)
+  // Lot 90 (A21) — champ au sol ou ombrière sans puissance de module : le serveur dit la valeur supposée (`suppose[]`).
+  const suppose = (Array.isArray(resultat?.suppose) ? resultat.suppose : []).some((s) => s?.code === 'puissance_module_surface')
   const enregistree = n > 0 && kwc > 0
-    ? [mots(n), `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`, onduleurs()].filter(Boolean).join(' · ') : ''
+    ? [mots(n), `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc${suppose ? ' (supposé)' : ''}`, onduleurs()].filter(Boolean).join(' · ') : ''
   // Lot 69 (parcours suite, point 4) — l'état en cours est lu sur la MÊME source que la carte (la pose vivante : panneaux ET
   // kWc) et dit en premier. ACAL2155 (lot 73) — la valeur enregistrée vient en second, plus discrète, et ne répète que ce qui
   // a changé : « 6 panneaux · 4,26 kWc — enregistré : 4,29 kWc » (un seul bout de phrase, une ligne à 1440 px).
