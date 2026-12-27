@@ -19,7 +19,8 @@ from authentication.models import Company
 from apps.crm.models import Lead
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
-    COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS, SCOPE_SUBTREE)
+    COMMERCIAL_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS,
+    SCOPE_SUBTREE)
 
 User = get_user_model()
 URL = '/api/django/visites/leads-recherche/'
@@ -69,3 +70,67 @@ class RechercheLeadsPorteeTests(TestCase):
 
     def test_admin_tout(self):
         self.assertEqual(self._ids(self.admin), {self.sonde.pk, self.mien.pk})
+
+
+class RechercheListeLeadsTests(TestCase):
+    """Lot S19 (L5F-061 à L5F-063) — ``GET /crm/leads/?search=`` trouve le lead
+    sans accents, par ses 9 derniers chiffres (téléphone ET WhatsApp), sans
+    ouvrir les coordonnées à un rôle privé de ``client_pii_voir`` ni sortir de
+    la portée ou de la société. Noms et numéros inventés."""
+
+    LISTE = '/api/django/crm/leads/'
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.company = Company.objects.create(nom='S19 Solaire', slug='s19-recherche')
+        cls.autre_societe = Company.objects.create(nom='S19 Voisine', slug='s19-voisine')
+        cls.directeur = cls._compte('directeur', DIRECTEUR_PERMISSIONS)
+        # Tous les droits SAUF les coordonnées : 0 lead = le masquage, pas la portée.
+        cls.masque = cls._compte('masque', [
+            p for p in DIRECTEUR_PERMISSIONS if p != 'client_pii_voir'])
+        cls.commercial = cls._compte('commercial', COMMERCIAL_PERMISSIONS)
+        cls.kenitra = cls._lead(nom='Zéroual', prenom='Édith', ville='Kénitra')
+        cls.tel = cls._lead(nom='Numero Fixe', telephone='06 12 34 56 78',
+                            email='fixe.s19@example.test')
+        cls.wa = cls._lead(nom='Numero Mobile', whatsapp='+212 698-76-54-32')
+
+    @classmethod
+    def _compte(cls, nom, permissions):
+        role = Role.objects.create(company=cls.company, nom=f'S19 {nom}',
+                                   permissions=list(permissions))
+        return User.objects.create_user(username=f's19-{nom}', password='x',
+                                        company=cls.company, role=role)
+
+    @classmethod
+    def _lead(cls, **attrs):
+        attrs.setdefault('company', cls.company)
+        attrs.setdefault('owner', cls.directeur)
+        return Lead.objects.create(**attrs)
+
+    def _trouves(self, terme, user=None):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(user or self.directeur)}'))
+        resp = api.get(self.LISTE, {'search': terme})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return {ligne['id'] for ligne in resp.data['results']}
+
+    def _attendre(self, attendus, termes, user=None):
+        for terme in termes:
+            with self.subTest(terme=terme):
+                self.assertEqual(self._trouves(terme, user), {x.pk for x in attendus})
+
+    # ── L5F-061 : accents, majuscules, ordre du nom ────────────────────────
+    def test_sans_accents_ni_majuscules(self):
+        self._attendre([self.kenitra], [
+            'kenitra', 'KENITRA', 'Kénitra', 'KÉNITRA', 'zeroual', 'edith'])
+
+    def test_accent_tape_en_trop(self):
+        sans = self._lead(nom='Berrada', ville='Sale')
+        self._attendre([sans], ['Salé', 'bérrada'])
+
+    def test_les_deux_ordres_du_nom(self):
+        self._attendre([self.kenitra], [
+            'edith zeroual', 'zeroual edith', 'Édith Zéroual', 'ZEROUAL Edith',
+            'zeroual kenitra'])
+        self._attendre([], ['edith berrada'])

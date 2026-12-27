@@ -73,12 +73,21 @@ def _garde_ecriture(vue):
 
 
 class _RechercheSansPii(filters.SearchFilter):
-    """ALEC32 — sans ``client_pii_voir``, ``?search=`` ignore e-mail, téléphone et CIN."""
+    """ALEC32 — sans ``client_pii_voir``, ``?search=`` ignore e-mail, téléphone
+    et CIN. S19 — une vue peut fournir sa ``condition_recherche(termes,
+    champs)`` ; elle ne reçoit que les champs permis à l'appelant."""
 
     def get_search_fields(self, view, request):
         champs = super().get_search_fields(view, request) or []
         masque = pii_masquee_pour(request.user)
         return [c for c in champs if not (masque and c in ('email', 'telephone', 'cin'))]
+
+    def filter_queryset(self, request, queryset, view):
+        condition = getattr(view, 'condition_recherche', None)
+        termes = self.get_search_terms(request) if condition else []
+        if not termes:
+            return super().filter_queryset(request, queryset, view)
+        return queryset.filter(condition(termes, self.get_search_fields(view, request)))
 
 
 @extend_schema_view(create=extend_schema(extensions=sd.SALLE_CIBLE_UNIQUE),

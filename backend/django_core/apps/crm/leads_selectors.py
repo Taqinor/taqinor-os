@@ -14,6 +14,35 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _q_texte(terme, champs):
+    """L5F-061 — ``terme`` dans l'un des ``champs``, tel quel ou accents
+    retirés des deux côtés par la table de ``core.recherche_fts``."""
+    from django.db.models import Q
+    from django.db.models.lookups import IContains
+
+    from core.recherche_fts import _texte_normalise, sans_accents
+
+    simple = sans_accents(terme)
+    condition = Q()
+    for champ in champs:
+        condition |= (Q(**{f'{champ}__icontains': terme})
+                      | Q(IContains(_texte_normalise(champ), simple)))
+    return condition
+
+
+def q_recherche_leads(termes, champs):
+    """Lot S19 — la condition de ``?search=`` sur les leads : chaque terme doit
+    se trouver dans l'un des ``champs`` (tous les ordres du nom conviennent).
+
+    ``champs`` = ceux que l'appelant a le DROIT de chercher. Ne borne ni
+    société ni portée : c'est le queryset filtré qui les porte."""
+    condition = None
+    for terme in termes:
+        un_terme = _q_texte(terme, champs)
+        condition = un_terme if condition is None else condition & un_terme
+    return condition
+
+
 def normalize_phone_key(value):
     """ADSENG-ODOO — Clé téléphone normalisée EXPOSÉE aux autres apps.
 

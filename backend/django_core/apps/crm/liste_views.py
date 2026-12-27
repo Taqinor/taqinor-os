@@ -7,11 +7,15 @@ viewset.
 """
 from rest_framework.response import Response
 
+from .leads_selectors import q_recherche_leads
 from .models import Lead
 
 
 class LeadListeMixin:
     """La liste paginée et les cartes chargées une fois pour tout le lot."""
+
+    #: Lot S19 — la condition de ``?search=``, lue par ``_RechercheSansPii``.
+    condition_recherche = staticmethod(q_recherche_leads)
 
     def list(self, request, *args, **kwargs):
         # YOPSB13 — cartes {lead_id/devis_id: …} préchargées en UNE requête
