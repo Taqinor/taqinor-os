@@ -253,7 +253,7 @@
   .cdoc-ecran .cdoc-carte { position: relative; gap: 10px; min-height: 0; padding: 5px 8px 5px 8px; }
   .cdoc-ecran .cdoc-carte .cdoc-vignette { width: 42px; height: auto; aspect-ratio: 66 / 89; }
   .cdoc-ecran .cdoc-carte-texte { display: flow-root; }
-  .cdoc-ecran .cdoc-carte-texte::before { content: ''; float: right; width: 40px; height: 40px; }
+  .cdoc-ecran .cdoc-carte-texte::before { content: ''; float: right; padding: 20px; }
   .cdoc-ecran .cdoc-carte > .cdoc-icone { position: absolute; top: 2px; right: 4px; }
   .cdoc-ecran .cdoc-carte-texte > .cdoc-carte-lien { margin-right: 10px; }
   .cdoc-ecran .cdoc-carte-etat { gap: 0 8px; }
