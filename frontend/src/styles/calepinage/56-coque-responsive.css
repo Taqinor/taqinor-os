@@ -243,18 +243,13 @@
   .cdoc-ecran > .cdoc-colonne:first-child { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-inline: -2px; padding-inline: 2px; }
   /* Lot 90 (ACAL1307, ACAL1726, B55) — 580 / 320 / 386 de la maquette v2, et les CINQ cartes entières sous le bandeau d'alerte (678 px).
      Le motif coupé à une ligne, quand la pastille dit déjà « Il manque : … », ne se lit que dans l'aperçu, où il est entier. */
-  .cdoc-ecran .cdoc-cartes { gap: 5px; }
-  /* Le téléchargement reste en haut à droite et le texte coule SOUS lui (un vide flottant de 44 px lui garde sa place) : la colonne
-     de 44 px réservée sur toute la hauteur coupait chaque phrase à 262 px. Compté avec les avis les plus longs (facteur CO₂ non
-     renseigné, chaînes non calculables, simulation absente) : c'est l'avis CO₂ qui coupait la 5ᵉ carte sur une société neuve. */
-  .cdoc-ecran .cdoc-carte { position: relative; gap: 14px; min-height: 0; padding: 5px 8px 5px 13px; }
-  /* Lot 92 — vignette de 66 px (maquette v2) tant que les cartes sont courtes ; un avis servi les allonge : vignette de 42 px, sinon la 5e carte sort du cadre. */
-  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-carte { gap: 10px; padding-left: 8px; }
-  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-vignette { width: 42px; height: auto; aspect-ratio: 66 / 89; }
-  .cdoc-ecran .cdoc-carte-texte { display: flow-root; }
-  .cdoc-ecran .cdoc-carte-texte::before { content: ''; float: right; padding: 20px; }
-  .cdoc-ecran .cdoc-carte > .cdoc-icone { position: absolute; top: 2px; right: 4px; }
-  .cdoc-ecran .cdoc-carte-texte > .cdoc-carte-lien { margin-right: 10px; }
+  /* L93 (ACAL1834) — la carte de la maquette v2 : vignette de 66 × 89 à x 1052 (toujours : l'avis long se lit dans la colonne d'aperçu),
+     texte, téléchargement de 44 px centré en hauteur ; le cerne de la carte ouverte est DANS sa boîte (386 px), la première a 4 px de plus. */
+  .cdoc-ecran .cdoc-cartes { padding: 0; }
+  .cdoc-ecran .cdoc-cartes:has(> :nth-child(5)) { grid-template-rows: minmax(min-content, 1.028fr); }
+  .cdoc-ecran .cdoc-carte { min-height: 0; padding: 5px 6px 5px 14px; }
+  .cdoc-ecran .cdoc-carte[data-choisie='oui'] { box-shadow: inset 0 0 0 2px var(--cal-choisi-filet), var(--cal-ombre-posee); }
+  .cdoc-ecran .cdoc-carte-texte { gap: 3px; }
   .cdoc-ecran .cdoc-carte-etat { gap: 0 8px; }
   .cdoc-ecran .cdoc-carte .cdoc-pastille { gap: 5px; padding: 0 7px; line-height: 1.3; }
   .cdoc-ecran .cdoc-carte-motif[data-deja-dit='oui'] { display: none; }
@@ -1897,6 +1892,8 @@
     padding: 8px 0; margin: 0; background: var(--cal-surface); border-top: 1px solid var(--cal-filet);
   }
   .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) .cal-devis-action > * { flex: none; margin: 0; }
+  /* L93 — pied mis à plat : la carte est une COLONNE, et la base de 100 % de la note (sa rangée entière) devenait 1 041 px de HAUT. */
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) > .cdoc-pied-texte > * { flex: none; }
   .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) .cal-devis-action > p { order: -1; flex: 1 1 0; }
 }
 

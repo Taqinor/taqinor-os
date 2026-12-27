@@ -164,7 +164,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(valeurAffichee({ code: 'verdict_electrique', etat: 'bloquant', valeur_texte: 'Autre phrase' })).toBe('Autre phrase')
   })
 
-  it('par étape (Documents) : le groupe qui porte un point à régler passe en tête, ses points à régler d’abord', async () => {
+  it('par étape (Documents) : les groupes dans l’ordre des étapes, les points à régler d’abord dans chacun (L93, maquette v2)', async () => {
     const controles = [
       ligne(modeleOk, 'visite_validee'), ligne(modeleOk, 'pentes_confirmees'),
       ligne(modeleInfo, 'ecart_pvgis'), ligne(modeleARegler, 'simulation_fraiche'), ligne(modeleOk, 'dossier_pieces'),
@@ -173,7 +173,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     monter({ calepinageId: 102, groupes: true })
     await screen.findByTestId('cal-pret-groupe-resultats')
     const groupes = [...document.querySelectorAll('[data-testid^="cal-pret-groupe-"]')].map((n) => n.dataset.testid)
-    expect(groupes).toEqual(['cal-pret-groupe-resultats', 'cal-pret-groupe-toit'])
+    expect(groupes).toEqual(['cal-pret-groupe-toit', 'cal-pret-groupe-resultats'])
     expect(codesAffiches(screen.getByTestId('cal-pret-groupe-resultats')))
       .toEqual(['simulation_fraiche', 'dossier_pieces', 'ecart_pvgis'])
     expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalledWith(102, undefined)
@@ -701,7 +701,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(codesAffiches(toit)).toHaveLength(4)
   })
 
-  it('les groupes qui portent un point à régler restent dépliés, en tête, avec leurs six points ; aucune hauteur fixe', async () => {
+  it('les groupes qui portent un point à régler restent dépliés, dans l’ordre des étapes, avec leurs six points ; aucune hauteur fixe', async () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(quinze()))
     monter({ calepinageId: 302, groupes: true })
     await screen.findByTestId('cal-pret-groupe-electrique')
@@ -710,7 +710,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     }
     const groupes = screen.getByTestId('cal-pret-groupes')
     expect([...groupes.children].map((n) => n.dataset.testid))
-      .toEqual(['cal-pret-groupe-electrique', 'cal-pret-groupe-resultats', 'cal-pret-groupe-toit', 'cal-pret-groupe-panneaux'])
+      .toEqual(['cal-pret-groupe-toit', 'cal-pret-groupe-panneaux', 'cal-pret-groupe-electrique', 'cal-pret-groupe-resultats'])
     expect(groupes.querySelectorAll('li[data-etat="a_regler"]')).toHaveLength(6)
     // plus de dix contrôles : un groupe déplié ne montre que ses points, le reste suit sur une ligne repliée
     const reste = within(screen.getByTestId('cal-pret-groupe-electrique')).getByText('Autres contrôles — 2 bons').closest('details')

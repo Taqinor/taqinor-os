@@ -34,7 +34,7 @@ function PremierePage({ html, titre }) {
   )
 }
 
-export default function ApercuDocument({ carte, enCours, apercuEnVol = false, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null }) {
+export default function ApercuDocument({ carte, enCours, apercuEnVol = false, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null, destinataire = null, avisEntier = false }) {
   const [lu, setLu] = useState({ cle: null, html: null })
   const [page, setPage] = useState({ cle: null, image: null, pages: 1 })
   const [couchee, setCouchee] = useState(null) // B74 — la page dont l'image est plus large que haute
@@ -81,8 +81,12 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
             <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-legende">
               {image && page.pages > 1 ? 'Aperçu des deux premières pages' : html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
             </span>
+            {/* D107-9 — à qui la pièce s'adresse ; L93 : ici et non sur chaque carte (la maquette n'y a que titre, phrase et état). */}
+            {destinataire ? <span className="cdoc-apercu-sous" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
+            {avisEntier ? <span className="cdoc-apercu-sous">{carte.avis}</span> : null}
             {carte.sansApercu
               ? <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-sans-apercu">{carte.sansApercu}</span> : null}
+            {carte.precision ? <span className="cdoc-apercu-sous">{carte.precision}</span> : null}
             {/* P101-15 — un Aperçu prend des secondes : l'attente se dit. */}
             {apercuEnVol ? <span className="cdoc-apercu-sous" role="status">Préparation de l’aperçu, patientez…</span> : null}
             {/* le motif SERVI en entier (la carte le coupe à une ligne) */}

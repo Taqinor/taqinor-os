@@ -916,7 +916,9 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     })
   })
 
-  const mesure = (p) => p.getByTestId('cal-etape-documents-ecran').evaluate((el) => {
+  const mesure = (p) => p.getByTestId('cal-etape-documents-ecran').evaluate(async (el) => {
+    // L93 — l'écran PEINT : une lecture prise entre un rendu et son image voyait une rangée que la mesure de place retire avant de peindre.
+    await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
     const cadre = el.closest('.cal-coque-plein')
     const pied = el.querySelector('.cdoc-pret > .cdoc-pied')
     const lignes = [...el.querySelectorAll('.cdoc-pret [data-testid^="cal-pret-ligne-"]')].filter((l) => l.offsetParent)
@@ -1035,6 +1037,14 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
     .map((s) => el.querySelector(s).getBoundingClientRect().width))
   ;[580, 320, 386].forEach((px, i) => expect(Math.abs(colonnes[i] - px), `colonnes ${colonnes.map(Math.round).join(' / ')}`).toBeLessThanOrEqual(4))
   await expect.poll(async () => (await mesure()).cartesCoupees, { message: 'carte(s) de document coupée(s) par le bas du cadre' }).toEqual([])
+  // L93 (ACAL1834) — vignettes de 66 × 89 même avec un avis, téléchargement centré dans la hauteur de sa carte.
+  const boites = await page.locator('.cdoc-carte').evaluateAll((l) => l.map((c) => {
+    const [k, v, t] = [c, c.querySelector('.cdoc-vignette'), c.querySelector('.cdoc-icone')].map((n) => n.getBoundingClientRect())
+    return { vignette: [Math.round(v.width), Math.round(v.height)], decentrage: Math.round(Math.abs((t.top + t.bottom) - (k.top + k.bottom)) / 2) }
+  }))
+  // … et la phrase du pied garde la hauteur de son texte (1 041 px : elle repoussait la question du matériel hors de l'écran).
+  expect(await page.locator('.cdoc-pied-texte > .cdoc-note').evaluate((n) => n.getBoundingClientRect().height)).toBeLessThanOrEqual(60)
+  for (const b of boites) expect(b, JSON.stringify(boites)).toEqual({ vignette: [66, 89], decentrage: 0 })
   const m = await mesure()
   expect(m.couverts, 'point(s) à régler sous le pied collé').toEqual([])
   expect(m.actionEnVue, 'le bouton du devis reste en vue').toBe(true)

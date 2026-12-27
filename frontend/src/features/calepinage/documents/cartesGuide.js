@@ -22,10 +22,11 @@ const CARTES = [
   { cle: 'rapport_etude', vignette: 'rapport_etude', source: 'document', code: 'rapport_etude', titre: 'Rapport d’étude',
     description: 'Production mois par mois, pertes, ombres, et ce que le calcul ne prend pas en compte. PDF.' },
   { cle: 'dxf', vignette: 'dxf', source: 'sortie', code: 'dxf', titre: 'Plan au format DXF',
-    description: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne. Au sol, les tables sont numérotées.',
+    description: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne.',
+    precision: 'Au sol, les tables sont numérotées.', // L93 : la carte garde la phrase de la maquette ; ceci se lit dans la colonne d'aperçu
     // ACAL1721 — le DXF porte N, PAN et CHAINE par module ; la chaîne n'y est écrite que si l'affectation publiée
     // (`resultat/` › `electrique.affectation`, lue par `export_dxf.affectation_pour_dxf`) en donne une au module.
-    descriptionSansChaine: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan. Au sol, les tables sont numérotées.',
+    descriptionSansChaine: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan.',
     // ACAL1307 — aucun rendu DXF neuf : la colonne d'aperçu dit pourquoi il n'y a pas d'« Aperçu » et quoi ouvrir.
     sansApercu: 'Pas d’aperçu : un fichier DXF s’ouvre dans un logiciel de dessin, pas dans le navigateur. Pour voir la pose, ouvrez « Plan de pose pour l’équipe ».',
     // Lot 69 — dit en clair pourquoi le plan ne porte pas les chaînes (`export_dxf.dxf_porte_les_chaines` : faux sans
@@ -42,6 +43,9 @@ export const LIEN_REGLAGE_CO2 = { vers: '/calepinage/reglages#facteur-co2', text
 
 /** La carte ouverte dans la colonne d'aperçu à l'arrivée sur l'écran : celle de la maquette v2 (Plan de pose). */
 export const CARTE_PAR_DEFAUT = 'plan_pose'
+
+/** L'avis dont la carte ne garde que le geste ou la mention : sa phrase s'écrit dans la colonne d'aperçu. */
+export const avisLuDansLApercu = (c) => Boolean(c?.avis && (c.avisLien || c.mention || c.aAffecter || (c.reglage?.geste && c.reglage.onglet)))
 
 /** Lot 69 — la mention que le serveur écrit sur les pièces tant que la conception est en recalcul
     (`services/equipements.py::MENTION_EN_RECALCUL`) ; l'écran la répète sur les cartes concernées. */
