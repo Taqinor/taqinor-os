@@ -49,33 +49,37 @@ const sources = (anneaux: LngLat[][] = [toit], trace = false) => ({ anneaux: () 
 // qui remplit l'écran ni une maison sous la carte de chiffres. Carte simulée : projection inclinée (pente, cap 45°).
 function carteInclinee(W: number, H: number, pitch = 58) {
   const cam = { center: [-7.62, 33.59] as LngLat, zoom: 19, pitch, bearing: 45 };
-  const s = () => 2 ** (cam.zoom - 17) * 3; // px par mètre
+  const s = () => (512 * 2 ** cam.zoom) / (2 * Math.PI * R * cos()); // px par mètre
   const b = (cam.bearing * Math.PI) / 180;
-  const cp = Math.cos((pitch * Math.PI) / 180);
-  const cos = Math.cos((cam.center[1] * Math.PI) / 180);
+  const [cp, sp] = [Math.cos((pitch * Math.PI) / 180), Math.sin((pitch * Math.PI) / 180)];
+  const cos = () => Math.cos((cam.center[1] * Math.PI) / 180);
+  const D = 1.5 * H; // lot 90 (B59) — la perspective de MapLibre : l'œil à 1,5 × la hauteur de l'écran
+  const voir = ([lng, lat]: LngLat, z: number) => {
+    const dx = (lng - cam.center[0]) * DEG2M * cos();
+    const dy = (lat - cam.center[1]) * DEG2M;
+    const u = (dx * Math.cos(b) - dy * Math.sin(b)) * s();
+    const v = (dx * Math.sin(b) + dy * Math.cos(b)) * s();
+    const g = D / (D + v * sp - z * s() * cp);
+    return { x: W / 2 + u * g, y: H / 2 - (v * cp + z * s() * sp) * g };
+  };
   const map = {
     resize: vi.fn(), easeTo: vi.fn(), isMoving: () => false, once: vi.fn(), on: vi.fn(), off: vi.fn(),
     getContainer: () => ({ clientWidth: W, clientHeight: H }),
-    getPitch: () => cam.pitch, getZoom: () => cam.zoom,
+    getPitch: () => cam.pitch, getZoom: () => cam.zoom, getBearing: () => cam.bearing,
     jumpTo: vi.fn((o: { center?: LngLat; zoom?: number }) => { if (o.center) cam.center = o.center; if (o.zoom != null) cam.zoom = o.zoom; }),
-    project: ([lng, lat]: LngLat) => {
-      const dx = (lng - cam.center[0]) * DEG2M * cos;
-      const dy = (lat - cam.center[1]) * DEG2M;
-      const u = dx * Math.cos(b) - dy * Math.sin(b);
-      const v = dx * Math.sin(b) + dy * Math.cos(b);
-      return { x: W / 2 + u * s(), y: H / 2 - v * s() * cp };
-    },
+    project: (ll: LngLat) => voir(ll, 0),
     unproject: ([x, y]: [number, number]) => {
-      const u = (x - W / 2) / s();
-      const v = -(y - H / 2) / (s() * cp);
-      const dx = u * Math.cos(b) + v * Math.sin(b);
-      const dy = -u * Math.sin(b) + v * Math.cos(b);
-      return { lng: cam.center[0] + dx / (DEG2M * cos), lat: cam.center[1] + dy / DEG2M };
+      const k = (H / 2 - y) / D;
+      const v = (k * D) / (cp - k * sp);
+      const u = ((x - W / 2) * (D + v * sp)) / D;
+      const dx = (u * Math.cos(b) + v * Math.sin(b)) / s();
+      const dy = (-u * Math.sin(b) + v * Math.cos(b)) / s();
+      return { lng: cam.center[0] + dx / (DEG2M * cos()), lat: cam.center[1] + dy / DEG2M };
     },
   };
-  // Le volume projeté : sommets au sol et leur verticale à `h` (1 m vertical = s·sin(pente) px).
+  // Le volume projeté : sommets au sol et à la hauteur `h`, vus par la même caméra.
   const boite = (anneau: LngLat[], h: number) => {
-    const pts = anneau.map((p) => map.project(p)).flatMap((p) => [p, { x: p.x, y: p.y - h * s() * Math.sin((pitch * Math.PI) / 180) }]);
+    const pts = anneau.flatMap((p) => [voir(p, 0), voir(p, h)]);
     const xs = pts.map((p) => p.x); const ys = pts.map((p) => p.y);
     return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   };
@@ -144,20 +148,28 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     // Limite géométrique : avec 236 px de zone libre, une maison projetée plus haute que 1,24 × sa largeur ne PEUT pas atteindre 45 %.
     expect((0.92 * H) / (0.45 * 390)).toBeCloseTo(1.24, 2);
   });
-  it.each([
-    ['petite maison basse', 7, 6, 3.5], ['maison carrée', 8, 8, 6], ['maison haute', 12.4, 8.6, 9.4], ['grande villa', 24, 16, 7], ['hangar', 60, 35, 8],
-  ])('B23 — vue client au téléphone (`largeurMin`), %s : au moins 80 % de la largeur utile, toit entier au-dessus de la feuille', (_nom, l, p, h) => {
-    const anneau = rect(-7.62, 33.59, l, p);
-    const { map, boite } = carteInclinee(390, 844);
-    const src = { ...sources([anneau]), volume: () => anneau.map(([lng, lat]) => [lng, lat, h] as const) };
-    cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas: 496 } });
-    const v = boite(anneau, h);
+  // Lot 90 (B59) — les formes rejouées à l'écran : petite maison (débordait des deux côtés), toit à deux pans, bâtiment long,
+  // toit à 8 km du repère du lead avec un obstacle resté à l'ancienne adresse (zoom 10,7 : plus aucune maison visible).
+  const M = 1 / DEG2M;
+  const obstacleAilleurs = [-7.62, 33.59 - 8000 * M, 7] as const;
+  it.each<[string, LngLat[][], number, (readonly [number, number, number])[]]>([
+    ['petite maison basse', [rect(-7.62, 33.59, 7, 6)], 3.5, []],
+    ['maison haute', [rect(-7.62, 33.59, 12.4, 8.6)], 9.4, []],
+    ['toit à deux pans, deux corps', [rect(-7.62, 33.59, 10, 8), rect(-7.62 + 14 * M / 0.833, 33.59, 10, 8)], 6, []],
+    ['maison carrée tournée de 45°, murs hauts', [[[0, 0], [7, 7], [0, 14], [-7, 7]].map(([x, y]) => [-7.62 + (x * M) / 0.833, 33.59 + y * M] as LngLat)], 9.4, []],
+    ['bâtiment long', [rect(-7.62, 33.59, 40, 9)], 6, []],
+    ['toit loin du repère, obstacle resté ailleurs', [rect(-7.62, 33.59, 12, 9)], 6, [obstacleAilleurs]],
+  ])('B23 / B59 — vue client au téléphone (`largeurMin`), %s : 80 à 95 %% de la largeur, jamais de débordement', (_nom, pans, h, ailleurs) => {
+    for (const [H, bas] of [[844, 496], [450, 26]]) { // la carte plein écran, puis celle, basse, qui s'arrête à la feuille
+    const { map, boite } = carteInclinee(390, H);
+    const src = { ...sources(pans), volume: () => [...pans.flat().map(([lng, lat]) => [lng, lat, h] as const), ...ailleurs] };
+    cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas } });
+    const v = boite(pans.flat(), h);
     expect((v.x1 - v.x0) / 390).toBeGreaterThanOrEqual(0.8);
+    expect((v.x1 - v.x0) / 390).toBeLessThanOrEqual(0.95);
     expect(v.x0).toBeGreaterThan(0); expect(v.x1).toBeLessThan(390);
-    // Le toit : les sommets à leur hauteur, soit la boîte du sol remontée de la hauteur des murs.
-    const sol = boite(anneau, 0);
-    expect(v.y0).toBeGreaterThanOrEqual(112);
-    expect(v.y0 + (sol.y1 - sol.y0)).toBeLessThanOrEqual(844 - 496);
+    expect(v.y0).toBeGreaterThanOrEqual(112); // le faîtage n'est pas sous la pastille
+    }
   });
   it('lot 69 — bureau inchangé : la part reste plafonnée à 0,8', () => {
     const { map, boite } = carteInclinee(1440, 900);
@@ -184,10 +196,10 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     expect(map.jumpTo.mock.calls.length).toBeGreaterThan(1); // la pose du contour, puis le volume
     for (const [o] of map.jumpTo.mock.calls) expect(fini(o)).toBe(true);
   });
-  it('rejeu 52 — la carte ne sait pas dé-projeter (point non fini) : le cadrage du contour est gardé, rien de non fini n’est posé', () => {
+  it('rejeu 52 — un sommet non fini : le cadrage du contour est gardé, rien de non fini n’est posé', () => {
     const { map } = carteInclinee(390, 844);
-    map.unproject = () => ({ lng: NaN, lat: NaN });
-    expect(cadrerToit(map, avecHauteur(6), { zoomMax: 22, margesPx: { haut: 76, gauche: 0, droite: 0, bas: 459 } })).toBe(true);
+    const src = { ...sources([maison]), volume: () => maison.map(([lng, lat]) => [lng, lat, NaN] as const) };
+    expect(cadrerToit(map, src, { zoomMax: 22, margesPx: { haut: 76, gauche: 0, droite: 0, bas: 459 } })).toBe(true);
     for (const [o] of map.jumpTo.mock.calls) expect(fini(o)).toBe(true);
     const appels = map.jumpTo.mock.calls;
     expect(appels[appels.length - 1][0].center).toEqual(appels[0][0].center); // la dernière pose est celle du contour

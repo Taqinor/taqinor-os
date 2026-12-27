@@ -78,6 +78,8 @@ function useVueTroisQuarts(builderApi, essai, bureau) {
     return () => { vivant = false; builderApi.modePresentation(false) }
   }, [builderApi, essai, disponible, tenue, bureau])
   const pret = disponible && (!tenue || (pretPour?.builderApi === builderApi && pretPour?.essai === essai))
+  // Lot 90 (B59) — l'aide « Glissez un doigt » n'est posée qu'une fois la vue prête : la maison est recadrée SOUS elle.
+  useEffect(() => { if (pret && tenue) builderApi.cadrerToit?.(cadrageClient(bureau)) }, [pret, tenue, builderApi, bureau])
   return { pret, tourne: tenue }
 }
 
