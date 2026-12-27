@@ -203,6 +203,42 @@ class ACAL927PoseAffleuranteKitDeFixation(_Base):
         self.assertIn('Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.',
                       avertissements)
 
+    def _kit_retenu(self, *articles):
+        """Les lignes composées au-delà du catalogue du simulateur, ``articles`` ajoutés : ``(nom, prix, champs, fiche)``."""
+        from apps.stock.models import FicheTechnique, Produit
+        from apps.ventes.domain.composition import composition_residentielle
+        produits = self._catalogue(kit=False)
+        for rang, (nom, prix, champs, fiche) in enumerate(articles):
+            produit = Produit.objects.create(company=self.company, nom=nom, sku='K-%s-%s' % (rang, Produit.objects.count()),
+                                             prix_vente=Decimal(prix), prix_achat=Decimal('1'), quantite_stock=9, **champs)
+            if fiche:
+                FicheTechnique.objects.update_or_create(produit=produit, defaults={'company': self.company, **fiche})
+            produits.append(Produit.objects.get(pk=produit.pk))
+        avertissements, noms = [], {a[0] for a in articles}
+        lignes = composition_residentielle(produits, kwc=34.08, panel_watt=710, nb_panneaux=48,
+                                           modules_affleurants=48, avertissements=avertissements)
+        FicheTechnique.objects.filter(company=self.company).delete()
+        Produit.objects.filter(company=self.company).delete()
+        return ({li.designation: li.quantite for li in lignes if li.designation in noms},
+                [a for a in avertissements if 'kit de fixation' in a])
+
+    def test_lot90_le_kit_se_reconnait_a_sa_fiche_puis_a_son_nom(self):
+        """Lot 90, A11 — catalogue réel : « Kit fixation toiture » à 450,00 (non reconnu, faute du mot « de ») et le
+        kit semé à 0,00 : le devis partait sans aucune fixation."""
+        kit = ('Kit fixation toiture', '450', {}, None)
+        a_zero = ('Kit de fixation toiture inclinée (crochets, rails, pinces)', '0', {}, None)
+        fiche = ('Crochets et rails tuile', '300', {},
+                 {'type_fiche': 'structure', 'struct_type_pose': 'toiture_inclinee'})
+        absent = ['Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée.']
+        autres = (('Kit de fixation batterie murale', '200', {}, None), ('Kit fixation au sol', '200', {}, None),
+                  ('Kit fixation du coffret', '200', {'role_devis': 'tableau'}, None),
+                  ('Rails bac acier', '200', {}, {'type_fiche': 'structure', 'struct_type_pose': 'bac_acier'}),
+                  ('Structure tuile grand toit', '200', {'role_ci': 'structure_ci'}, fiche[3]))
+        for articles, attendu in (((a_zero, kit), {kit[0]: 48}), ((kit, fiche), {fiche[0]: 48}), ((a_zero,), {}),
+                                  (autres, {}), ((*autres, kit), {kit[0]: 48})):
+            with self.subTest(articles=[a[0] for a in articles]):
+                self.assertEqual(self._kit_retenu(*articles), (attendu, [] if attendu else absent))
+
     def test_sans_affleurant_identique_au_bit_pres(self):
         lignes = self._lignes(0)
         self.assertEqual((lignes['Structures acier'], lignes['Socles']), (48, 96))
@@ -274,6 +310,15 @@ class ACAL1238LeKitSuitLesAffleurants(SimpleTestCase):
 
     def test_tout_affleurant_8_vers_10_le_kit_a_10(self):
         self.assertEqual(self._appliquer(self._specs(), 15)[self.KIT], '10')
+
+    def test_lot90_le_kit_nomme_autrement_suit_aussi(self):
+        """Lot 90, A11 — la réécriture reconnaît le kit par la MÊME règle que la composition."""
+        from types import SimpleNamespace
+        fiche = SimpleNamespace(type_fiche='structure', struct_type_pose='toiture_inclinee')
+        article = SimpleNamespace(nom='Structure crochets tuile', role_devis=None, role_ci='', fiche_technique=fiche)
+        for spec in ({'designation': 'Kit fixation toiture'}, {'designation': article.nom, 'produit': article}):
+            specs = [self._specs()[0], dict(spec, quantite='8')]
+            self.assertEqual(self._appliquer(specs, 15)[spec['designation']], '10')
 
     def test_reecrire_deux_fois_donne_les_memes_quantites(self):
         specs = self._specs()

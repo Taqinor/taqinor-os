@@ -654,6 +654,16 @@ def _categorie_soeur(spec, devis=None):
     return classer_produit(spec.get('designation') or '')
 
 
+def _article_de_la_spec(spec, devis):
+    """Le produit d'une spec : l'objet qu'elle porte, sinon celui de la société du devis par son id."""
+    from apps.stock.selectors import get_produit_scoped
+
+    produit, company = spec.get('produit'), getattr(devis, 'company', None)
+    if produit is None or hasattr(produit, 'nom'):
+        return produit
+    return get_produit_scoped(company, produit) if company is not None else None
+
+
 def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissements=None, devis=None):
     """QJR4-1 — LES QUANTITÉS SŒURS SUIVENT LE COMPTE DE PANNEAUX RÉÉCRIT.
 
@@ -676,10 +686,11 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
     hors périmètre, comme pour la dominante.
     """
     from apps.ventes.domain.composition import quantites_derivees_du_compte
+    from apps.ventes.domain.composition_residentielle import est_kit_de_fixation
 
     derivees = quantites_derivees_du_compte(nb_panneaux, affleurants)  # ACAL927
-    # ACAL1238 — le kit de fixation suit les affleurants comme à la composition (mot-clé de
-    # ``composition_residentielle._kit_de_fixation``, quantité ``min(affleurants, nb)``).
+    # ACAL1238 — le kit de fixation suit les affleurants comme à la composition (reconnu par
+    # ``composition_residentielle.est_kit_de_fixation``, quantité ``min(affleurants, nb)``).
     kit = min(int(affleurants or 0), int(nb_panneaux or 0))
     for spec in lignes_in:
         if not isinstance(spec, dict):
@@ -689,7 +700,7 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
         if spec.get('optionnelle') or spec.get('quantite_manuelle'):
             continue
         categorie = _categorie_soeur(spec, devis)
-        if kit > 0 and 'kit de fixation' in (spec.get('designation') or '').lower():
+        if kit > 0 and est_kit_de_fixation(spec.get('designation'), _article_de_la_spec(spec, devis)):
             categorie, derivees = 'kit', dict(derivees, kit=kit)
         if categorie in derivees:
             if _entier_lisible(spec.get('quantite')) != _entier_lisible(derivees[categorie]):
