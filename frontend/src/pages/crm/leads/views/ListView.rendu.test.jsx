@@ -458,12 +458,14 @@ describe('ListView — plafond d’affichage', () => {
       expect(montees()).toHaveLength(total)
     }
 
+    // Le tableau reconnaît un filtre à sa propriété `filtres` : des lignes en moins seules ne remettent pas le plafond (L5F-124).
+    const filtre = { filtres: { ville: 'Ville inventée' } }
     await deplier(202)
-    changer(filtrees)
+    changer(filtrees, filtre)
     expect(montees()).toHaveLength(200)
 
     await deplier(201)
-    changer(filtrees, { tri: 'ancien' })
+    changer(filtrees, { ...filtre, tri: 'ancien' })
     expect(montees()).toHaveLength(200)
 
     await deplier(201)
