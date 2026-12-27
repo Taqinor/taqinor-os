@@ -56,7 +56,7 @@ GENRE_DU_ROLE = {**dict.fromkeys(COTES_PROTEGES, 0), 'installation': 1, 'install
 #: :data:`GENRES_PAR_LE_NOM`. Tout autre mot (« garde-corps », « borne »…) nomme un travail ou un matériel à part.
 MOTS_DU_GENRE = tuple(frozenset(mots.split()) for mots in (
     'coffret coffrets tableau protection protections parafoudre parafoudres disjoncteur disjoncteurs fusible fusibles '
-    'sectionneur sectionneurs ac dc electrique electriques',
+    'sectionneur sectionneurs ac dc electrique electriques string strings chaine chaines',
     'main oeuvre pose installation montage systeme solaire photovoltaique pompage',
     'transport livraison materiel site chantier',
     'suivi monitoring supervision logger production distance'))
