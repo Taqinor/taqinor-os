@@ -9,15 +9,17 @@ export const roleReserve = (role, estDirecteur, roleActuel) => !estDirecteur
 
 export const SUFFIXE_RESERVE = ' — donné par un Directeur seulement'
 
-/* D-CHL5-73 — le mot de passe d'un Directeur ne se réinitialise que par un Directeur.
-   Règle serveur : `authentication/services.py::exiger_reinitialisation` (403 `role_directeur`). */
-export const motDePasseReserve = (compte, estDirecteur) => {
-  if (estDirecteur || !compte) return false
+/* Un compte SERVI compte-t-il pour un Directeur ? Même règle que `hooks/estDirecteurDe.js`. */
+const porteLeDirecteur = (compte) => {
   if (compte.is_superuser) return true
   return compte.role
     ? (compte.permissions || []).includes('passe_outre_directeur')
     : compte.role_legacy === 'admin'
 }
+
+/* D-CHL5-73 — le mot de passe d'un Directeur ne se réinitialise que par un Directeur.
+   Règle serveur : `authentication/services.py::exiger_reinitialisation` (403 `role_directeur`). */
+export const motDePasseReserve = (compte, estDirecteur) => !estDirecteur && !!compte && porteLeDirecteur(compte)
 
 /* D-CHL5-89 — mêmes comptes : le rôle « Directeur » ne se retire que par un Directeur.
    Règle serveur : `authentication/role_tiers.py::refus_retrait_directeur` (403 `retrait_directeur`). */
@@ -25,3 +27,35 @@ export const RAISON_RETRAIT_RESERVE = 'Seul un Directeur peut retirer le rôle �
 
 export const RAISON_COURRIEL_RESERVE = 'Seul un Directeur change l\'adresse e-mail d\'un Directeur : demandez à un autre Directeur.'
 export const RAISON_MOT_DE_PASSE_RESERVE = 'Seul un Directeur réinitialise le mot de passe d\'un Directeur : demandez à un autre Directeur.'
+
+/* D-CHL5-95 — un compte de Directeur ne sort (désactivé, supprimé) que par un Directeur, et le dernier
+   Directeur actif jamais. Règle serveur : `authentication/services.py::exiger_sortie_directeur`
+   (403 `role_directeur`, 409 `dernier_directeur`). */
+export const RAISON_SORTIE_RESERVE = 'Seul un Directeur désactive ou supprime le compte d\'un Directeur : demandez à un Directeur.'
+export const RAISON_DERNIER_DIRECTEUR = 'Ce compte est le dernier Directeur actif : donnez d\'abord ce rôle à un autre compte.'
+
+/** Pourquoi ce compte ne se désactive ni ne se supprime, ou `null`. */
+export const raisonCompteGarde = (compte, estDirecteur, comptes) => {
+  if (!compte || !porteLeDirecteur(compte)) return null
+  if (!estDirecteur) return RAISON_SORTIE_RESERVE
+  const unAutre = comptes.some((c) => c.id !== compte.id && c.is_active && porteLeDirecteur(c))
+  return compte.is_active && !unAutre ? RAISON_DERNIER_DIRECTEUR : null
+}
+
+/** VX235(d) — désactivation groupée : les comptes à désactiver et les noms laissés actifs. Le sien et
+ *  un propriétaire protégé sont écartés ; il reste toujours un administrateur actif dans la société. */
+export const trierDesactivation = (choisis, comptes, { soi, estDirecteur, estAdmin }) => {
+  const aDesactiver = []
+  const gardes = []
+  let admins = comptes.filter((c) => estAdmin(c) && c.is_active).length
+  for (const compte of choisis) {
+    if (!compte.is_active || compte.username === soi || compte.is_protected) continue
+    if ((estAdmin(compte) && admins <= 1) || raisonCompteGarde(compte, estDirecteur, comptes)) {
+      gardes.push(compte.username)
+      continue
+    }
+    if (estAdmin(compte)) admins -= 1
+    aDesactiver.push(compte)
+  }
+  return { aDesactiver, gardes }
+}
