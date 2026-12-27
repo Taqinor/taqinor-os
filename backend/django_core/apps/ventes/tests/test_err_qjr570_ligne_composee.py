@@ -503,7 +503,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                                                                type_equipement=type_equipement)
             cree = ProduitFactory(company=company, nom=nom, **champs)
             if fiche:
-                FicheTechnique.objects.update_or_create(produit=cree, defaults={'company': company, 'type_fiche': fiche})
+                FicheTechnique.objects.update_or_create(
+                    produit=cree, defaults={'company': company, 'type_fiche': fiche})
             return Produit.objects.get(pk=cree.pk)
 
         def gardees(designation, article=None):
