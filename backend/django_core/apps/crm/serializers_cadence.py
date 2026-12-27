@@ -6,9 +6,9 @@ jamais l'inverse.
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from . import cadence_temps, lecture_touches
+from . import lecture_touches
 from .champs_api import MAPPING_TEXTE_STRICT, CorpsGabarit
-from .models import Lead, MessageTemplate, RelanceEtape
+from .models import MessageTemplate, RelanceEtape
 from .serializers import (
     nom_affichable_lead, nom_affichable_responsable, pii_masquee_pour,
 )
@@ -231,16 +231,7 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             '_leads_avec_devis', obj, lecture_touches.devis_envoye_par_lead)
 
     def get_appel_decision(self, obj) -> bool:
-        """CADV118 — ``cadence_config.est_appel_de_decision`` ; les ordres du
-        barreau lus UNE fois par société pour toute la réponse."""
-        from .cadence_config import est_appel_de_decision, ordres_appel_decision
-
-        if obj.cadence != 'apres_devis':
-            return False
-        cache = self.context.setdefault('_cadv118_ordres_decision', {})
-        if obj.company_id not in cache:
-            cache[obj.company_id] = ordres_appel_decision(obj.company_id)
-        return est_appel_de_decision(obj, cache[obj.company_id])
+        return lecture_touches.appel_decision(self, obj)
 
     def get_lead_frein_principal(self, obj) -> str:
         """T5-01 — ``Lead.frein_principal`` sur l'appel de décision, ``''``
@@ -264,37 +255,10 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         return bool(getattr(obj.lead, 'ne_plus_contacter', False))
 
     def get_canal_adapte(self, obj) -> str:
-        """CAD32 — la phrase qui explique un canal qui n'est pas celui du
-        libellé. Jamais un comportement caché."""
-        if (getattr(obj.lead, 'contact_preference', '')
-                == Lead.ContactPreference.WHATSAPP_ONLY):
-            return ('Canal adapté à la préférence du client : '
-                    'WhatsApp uniquement.')
-        # CIQ505 — la conversion d'un fixe (e-mail, sinon appel) : la MÊME
-        # fonction pure que le moteur (`cadence_temps.conversion_numero`),
-        # appliquée aux seules touches nées WhatsApp au protocole.
-        if (obj.canal in (cadence_temps.CANAL_EMAIL, cadence_temps.CANAL_APPEL)
-                and obj.template_cle
-                and self._canal_protocole(obj) == cadence_temps.CANAL_WHATSAPP):
-            conversion = cadence_temps.conversion_numero(
-                obj.lead, obj.template_cle)
-            if conversion is not None and conversion[0] == obj.canal:
-                return conversion[1]
-        return ''
+        return lecture_touches.canal_adapte(self, obj)
 
     def _canal_protocole(self, obj) -> str:
-        """CIQ505 — le canal que le PROTOCOLE de la société donne à cette
-        touche (par cadence et rang), mis en cache pour la réponse : sert à
-        reconnaître une touche née WhatsApp puis convertie. Lecture seule —
-        jamais ``cadence_pour``, qui sème à la volée."""
-        cache = self.context.setdefault('_ciq505_canaux_protocole', {})
-        cle = (obj.company_id, obj.cadence)
-        if cle not in cache:
-            from apps.parametres.models_relance import CadenceRelanceEtape
-            cache[cle] = dict(CadenceRelanceEtape.objects.filter(
-                company_id=obj.company_id, cadence=obj.cadence, actif=True,
-            ).values_list('ordre', 'canal'))
-        return cache[cle].get(obj.ordre, '')
+        return lecture_touches.canal_protocole(self, obj)
 
     def get_lead_est_junk(self, obj) -> bool:
         """CAD11 — ``lecture_touches.junk_par_lead``."""
@@ -335,54 +299,11 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.DictField(
         child=serializers.ListField(child=serializers.CharField())))
     def get_suites(self, obj):
-        """CAD17 — ``{cle_de_reponse: [codes d'effet]}`` pour une touche À
-        FAIRE ; ``{}`` pour une touche déjà traitée (plus rien à annoncer).
-
-        COÛT BORNÉ : aucune requête pour une touche traitée ; sinon UNE lecture
-        des barreaux actifs par (société, cadence) et par réponse, mise en
-        cache dans le contexte partagé du sérialiseur (liste comprise) — même
-        patron que ``get_lead_est_junk``."""
-        if obj.statut != RelanceEtape.Statut.A_FAIRE:
-            return {}
-        from .suite_touche import (
-            lecteur_paliers_actifs, ordres_de_la_cadence, promesses_touche)
-        cache = self.context.setdefault('_cad17_ordres', {})
-        cle = (obj.company_id, obj.cadence)
-        if cle not in cache:
-            cache[cle] = ordres_de_la_cadence(obj.company_id, obj.cadence)
-        # PARAM-CADENCE — les paliers gardés par la société : UN lecteur
-        # paresseux par société et par réponse (au plus une requête).
-        paliers = self.context.setdefault('_param_cad_paliers', {})
-        if obj.company_id not in paliers:
-            paliers[obj.company_id] = lecteur_paliers_actifs(obj.company_id)
-        conditions = self.get_conditions_suite(obj)
-        return promesses_touche(obj, ordres=cache[cle],
-                                est_actif=paliers[obj.company_id],
-                                conditions=conditions,
-                                lecteur=self.context.get('_cadv22_lecteur'))
+        return lecture_touches.suites(self, obj)
 
     @extend_schema_field(serializers.DictField(child=serializers.CharField()))
     def get_conditions_suite(self, obj):
-        """D-CADV22-PROMESSE — voir ``suite_touche.conditions_de_parcage``. Aucune
-        requête hors d'une dernière touche À FAIRE ; lue une fois par touche
-        (``get_suites`` la relit)."""
-        if obj.statut != RelanceEtape.Statut.A_FAIRE:
-            return {}
-        from .suite_touche import LecteurParcage, conditions_de_parcage
-        lues = self.context.setdefault('_cadv22_conditions', {})
-        if obj.pk not in lues:
-            if '_cadv22_lecteur' not in self.context:
-                instances = getattr(self.parent, 'instance', None)
-                self.context['_cadv22_lecteur'] = LecteurParcage(
-                    [t for t in instances
-                     if t.statut == RelanceEtape.Statut.A_FAIRE]
-                    if instances is not None else None,
-                    message_ouvert=self.get_message_ouvert_le)
-            ordres = self.context.setdefault('_cad17_ordres', {}).get(
-                (obj.company_id, obj.cadence))
-            lues[obj.pk] = conditions_de_parcage(
-                obj, ordres=ordres, lecteur=self.context['_cadv22_lecteur'])
-        return lues[obj.pk]
+        return lecture_touches.conditions_suite(self, obj)
 
     @extend_schema_field(serializers.DateField(allow_null=True))
     def get_visite_prevue_le(self, obj):
