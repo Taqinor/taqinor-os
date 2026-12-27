@@ -1,4 +1,4 @@
-PRÊT À JUGER a1b159d6da
+PRÊT À JUGER 23fb3fcc23
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -188,7 +188,7 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
 - **Onduleur retiré encore nommé : contesté, d'après le code.** La conception du lead se recalcule quand la fiche du lead ou la
   pose change (`conception/receivers.py`), et après un changement du catalogue à la lecture suivante, en file
   (`conception/societe.py`). Retirer une ligne du devis ne la relance pas : le devis ne décide pas la conception. La fiche
-  `L90D-A2.md` n'est pas encore sur `origin/dev-lot90` ; je n'ai donc pas pu rejouer le geste exact.
+  `L90D-A2.md` de `dev-lot90` ne décrit pas ce geste ; il me faut lequel (ligne du devis, étape Électrique ou catalogue).
 
 ### Gardes d'architecture rouges sur b8b641af76 (PR #1770) : les cinq corrigées
 - **1, `test_qjr_pipeline_appliquer`** (A12) : `suivre_le_lien_calepinage` appelait `appliquer`. Un lien ne change aucune ligne :
@@ -561,3 +561,6 @@ Suites jouées sur C8 à C11, sans échec : `test_conception_lead` (219, répart
 Gardes qui lisent les sources : 129 modules et 44 modules, 11 échecs, tous déjà vus sans ce code et non dus à lui : `test_calx182_module_par_module`
 (8), `test_split_devis_solar` (1) : identiques sur `origin/main` ici ; `core.tests.test_parquer_app` (2) : probablement ma base
 sans migrations. Suite Django complète : non jouée ici, la CI juge.
+
+Après fusion de `dev-lot90` (23fb3fcc23) : mêmes gardes vertes ; rejoués sans échec : les tests de C8 à C11, `test_acal_ombrage_etude_devis`,
+`test_stkcat23_role_ligne`, `test_reviser_devis_service`, `test_devis_sent`. Le reste des suites a tourné avant cette fusion.
