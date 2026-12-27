@@ -39,7 +39,7 @@
   --ok-fond: #e6f3ec;
   --regler: #c2410c;          /* en retard, à régler (signe plein ; jamais en texte sur --surface-2) */
   --retard-fond: #fdf1ec;  --retard-texte: #9a330a;            /* pastille « 7 j », 1 à 4 jours */
-  --retard-fort-fond: #fbdccf;  --retard-fort-texte: #8a2d08;  /* dès 5 jours (seuil à valider par le fondateur) */
+  --retard-fort-fond: #fbdccf;  --retard-fort-texte: #8a2d08;  /* dès 5 jours OUVRÉS, même seuil que le « vieux retard » du suivi (à valider par le fondateur) */
   --jour-fond: #eaf0fd;       /* aujourd'hui */
   --wa: #13713a;  --wa-fond: #e4f4ea;  --wa-nuit: #7fe0a5;     /* WhatsApp : sur clair, fond pâle, sur bleu nuit */
   --surveiller-fond: #fbf6e6; /* à surveiller, manque */
