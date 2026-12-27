@@ -569,38 +569,65 @@ def recaler_suivantes(suivantes, *, delta, nouveau, company):
     travail de son canal (``horaires.prochain_creneau_appel``). Celle à qui
     le PROTOCOLE ouvre le dimanche, et qui y est, reste un dimanche : le plus
     proche de la date décalée (CAD23) ; de même pour le samedi. Aucune ne
-    passe avant la précédente ni avant la touche reportée.
+    passe avant la touche reportée, ni avant celle qui la précédait EN DATE
+    avant le report (jamais le rang). Seule exception : une étape de week-end
+    datée AVANT la touche reportée saute d'une semaine pour ne pas la
+    précéder ; celles qui venaient APRÈS la touche reportée ne l'attendent pas.
     """
     etapes = sorted(suivantes, key=lambda e: (e.due_at, e.ordre))
     if not etapes:
         return []
-    plancher = nouveau
-    resultat = []
+    ancien = nouveau - delta
     droits = _droits_du_week_end(company, etapes[0].cadence)
+    # Deux chaînes : celles datées avant la touche reportée, et les autres.
+    avant = apres = nouveau
+    resultat = []
     with horaires.cache_local():
         for etape in etapes:
-            plancher = _echeance_recalee(
-                etape, delta, company, plancher,
-                droits.get(etape.cle or etape.ordre, (False, False)))
-            resultat.append((etape, plancher))
+            devancait = etape.due_at < ancien
+            echeance, week_end = _echeance_recalee(
+                etape, delta, company, avant if devancait else apres,
+                droits.get(_repere_du_barreau(etape), (False, False)))
+            if devancait:
+                avant = echeance
+                if not week_end:
+                    apres = max(apres, echeance)
+            else:
+                apres = echeance
+            resultat.append((etape, echeance))
     return resultat
 
 
+def _repere_du_barreau(etape):
+    """``(cadence, clé ou ordre)`` du barreau qui décrit ``etape``. Un geste
+    du moteur (clé) est décrit dans SA cadence (« Visite », « Après l'appel »),
+    pas dans celle du plan qui le porte."""
+    from .cadence_config import CADENCE_DE_LA_CLE
+
+    if etape.cle:
+        return (CADENCE_DE_LA_CLE.get(etape.cle, etape.cadence), etape.cle)
+    return (etape.cadence, etape.ordre)
+
+
 def _droits_du_week_end(company, cadence):
-    """``{repère: (dimanche_ok, samedi_ok)}`` de ce que le protocole de
-    ``company`` dit de chaque étape de ``cadence`` (repère : la clé moteur,
-    sinon l'ordre). Une cadence sans barreau est lue comme son défaut.
+    """``{(cadence, clé ou ordre): (dimanche_ok, samedi_ok)}`` de ce que le
+    protocole de ``company`` dit des étapes de ``cadence`` et des gestes du
+    moteur. Une cadence sans barreau est lue comme son défaut.
     LECTURE PURE, une requête."""
     from apps.parametres.models_relance import (
-        CADENCES_DEFAUT, CadenceRelanceEtape)
+        CADENCES_DEFAUT, CADENCES_MOTEUR, CadenceRelanceEtape)
 
+    cadences = (cadence, *CADENCES_MOTEUR)
     lignes = list(CadenceRelanceEtape.objects.filter(
-        company=company, cadence=cadence,
-    ).values('cle', 'ordre', 'dimanche_ok', 'samedi_ok'))
-    return {
-        ligne.get('cle') or ligne['ordre']: (
-            bool(ligne.get('dimanche_ok')), bool(ligne.get('samedi_ok')))
-        for ligne in lignes or CADENCES_DEFAUT.get(cadence, [])}
+        company=company, cadence__in=cadences,
+    ).values('cadence', 'cle', 'ordre', 'dimanche_ok', 'samedi_ok'))
+    droits = {}
+    for nom in cadences:
+        for ligne in ([x for x in lignes if x['cadence'] == nom]
+                      or CADENCES_DEFAUT.get(nom, [])):
+            droits[(nom, ligne.get('cle') or ligne['ordre'])] = (
+                bool(ligne.get('dimanche_ok')), bool(ligne.get('samedi_ok')))
+    return droits
 
 
 def _samedi_le_plus_proche(vise, heure, plancher):
@@ -616,7 +643,8 @@ def _samedi_le_plus_proche(vise, heure, plancher):
 
 
 def _echeance_recalee(etape, delta, company, plancher, droits):
-    """L'échéance d'UNE étape suivante, jamais avant ``plancher``."""
+    """``(échéance, gardée le week-end ?)`` d'UNE étape suivante, jamais
+    avant ``plancher``."""
     canal = etape.canal or 'appel'
     prevue = etape.due_at.astimezone(horaires.CASABLANCA)
     vise = (etape.due_at + delta).astimezone(horaires.CASABLANCA)
@@ -638,4 +666,4 @@ def _echeance_recalee(etape, delta, company, plancher, droits):
         vise, company, canal=canal, dimanche=dimanche, samedi=samedi)
     # Le dimanche en Ramadan peut REMONTER l'heure dans sa fenêtre courte :
     # jamais sous la touche qui précède.
-    return max(quand, plancher)
+    return max(quand, plancher), dimanche or samedi
