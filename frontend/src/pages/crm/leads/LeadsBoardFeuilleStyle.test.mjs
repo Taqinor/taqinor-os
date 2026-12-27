@@ -116,3 +116,30 @@ test('chrome vertical : cible tactile de 44 px, chaîne de hauteur intacte, aucu
   assert.doesNotMatch(corpsDe(chrome), /height: 100%|flex: 1 1 auto|overflow/)
   assert.doesNotMatch(corpsDe(chrome), HEX)
 })
+
+test('colonnes : 204 px fluides sur le seul board leads, rail replié de 44 px', () => {
+  const colonnes = bloc('APX4 — LES 6 ETAPES DU FUNNEL VISIBLES')
+  const col = '.lp-page[data-view] .kb-col:not(.kb-col-collapsed)'
+  assert.equal(valeur(col, 'flex', { dans: colonnes }), '1 1 204px')
+  assert.equal(valeur(col, 'min-width', { dans: colonnes }), '204px')
+  // Palier tablette en paysage : 150 px entre 900 et 1024 px.
+  const tablette = { medias: ['max-width: 1024px) and (min-width: 900px'], dans: colonnes }
+  assert.equal(valeur(col, 'min-width', tablette), '150px')
+  assert.equal(valeur('.kb-col-collapsed', 'flex'), '0 0 44px')
+  // Seuls le bouton et le calque plein écran, classes propres, échappent au scope.
+  const partagees = colonnes.filter((r) => !r.selecteurs.every(
+    (s) => s.startsWith('.lp-fullscreen-btn') || s.startsWith('.lp-page--fullscreen')))
+  assert.deepEqual(partagees.flatMap((r) => r.selecteurs).filter((s) => !s.includes('[data-view]')), [])
+  // Sous le seuil, le défilement horizontal reste la voie de secours.
+  assert.doesNotMatch(corpsDe(partagees), /overflow/)
+  assert.equal(valeur('.kb-board', 'overflow'), 'auto')
+})
+
+test('plein écran : calque fixe sur tout le shell, sans redéfinir la hauteur, aucun hex', () => {
+  const colonnes = bloc('APX4 — LES 6 ETAPES DU FUNNEL VISIBLES')
+  const calque = (propriete) => valeur('.lp-page--fullscreen', propriete, { dans: colonnes })
+  assert.equal(calque('position'), 'fixed')
+  assert.equal(calque('inset'), '0')
+  assert.equal(calque('height'), undefined)
+  assert.doesNotMatch(corpsDe(colonnes), HEX)
+})
