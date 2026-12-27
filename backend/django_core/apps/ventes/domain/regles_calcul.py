@@ -739,6 +739,20 @@ def drapeaux_mise_en_avant(devis) -> dict:
     return {'mise_en_avant_meme_base': True}
 
 
+def instant_barres_de_la_pose():
+    """Lot 90 (ACAL999) — l'instant RÉEL où les 12 barres de production ont commencé à suivre les
+    mois de la pose ; ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_barres_de_la_pose as lire
+    return lire()
+
+
+def barres_de_la_pose_ouvertes(devis) -> bool:
+    """Lot 90 (ACAL999, « devis déjà envoyés : inchangés ») — les 12 barres de production (page du
+    client et PDF) suivent-elles les mois de la pose réelle ? Un devis sorti du brouillon avant
+    :func:`instant_barres_de_la_pose` garde les barres reçues, donc l'empreinte de son PDF."""
+    return not _sorti_du_brouillon_avant(devis, instant_barres_de_la_pose)
+
+
 def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
     """Les drapeaux de rendu « nouveaux rendus seulement » posés par le builder
     (D-ACAL-102, D-ACAL-111 à 114, lot 8 : :func:`drapeaux_pdf_2611`,

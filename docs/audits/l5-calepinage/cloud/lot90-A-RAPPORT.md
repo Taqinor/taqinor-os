@@ -1,4 +1,4 @@
-PRÊT À JUGER 44bb8de994
+PAS PRÊT
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -16,8 +16,12 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
   recalculé sur la pose d'essai du test, 12 668 kWh par an (total inchangé), en kWh de janvier à décembre :
   avant 678, 781, 1076, 1253, 1414, 1449, 1449, 1300, 1105, 900, 661, 602 ;
   après 686, 781, 1052, 1190, 1359, 1415, 1462, 1365, 1120, 926, 706, 606. L'écart dépend du toit et du lieu. Concernés : devis résidentiels de niveau de règles 15 ou
-  plus dont la base de production porte douze mois, brouillons et envoyés (au prochain rendu). Inchangés : commercial,
-  industriel, agricole, niveau 14 et moins, devis sur la production de la ville. Aucune donnée de devis n'est écrite.
+  plus dont la base de production porte douze mois, **brouillons et devis envoyés après la mise en service seulement**
+  (C2). Un devis envoyé ou signé avant garde ses 12 barres et l'empreinte de son PDF au bit près.
+- **Deux règles se contredisent sur ce point, à trancher par l'orchestrateur** : ACAL999 dit « devis déjà envoyés :
+  inchangés », D-ACAL-181 (05/12/2026) dit que toute correction touche aussi les devis envoyés, sans nouvelle coupure.
+  J'ai suivi la plus stricte, celle de la commande C2, avec le mécanisme déjà en place (clé posée au premier démarrage).
+  Pour appliquer D-ACAL-181 : une ligne, `regles_calcul.barres_de_la_pose_ouvertes`.
 - **Une désignation de ligne change (A9)** : seulement pour une composition neuve, et seulement si la fiche de l'article
   porte sa tension. Les articles semés par `seed_catalogue` n'en portent pas : sans saisie en Stock, rien ne change.
 - **Une migration (A8)** : `calepinage/0046`, une colonne et la réécriture de textes, réversible.
@@ -26,6 +30,27 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
 
 **Limite de l'environnement** : base PostgreSQL locale dont les tables viennent des modèles, sans rejouer les
 migrations. Les tests Django cités ont tourné là ; la CI reste le juge.
+
+## Constats de la critique (C1 à C5)
+
+### C1, onduleur désigné et refusé : corrigée
+- Commit : c279e9f0e7. `ventes/conception/moteur.py` importait un nom que j'avais renommé en A1 : la conception tombait.
+- Le test existant doublait ce nom, il cachait l'import mort ; il ne double plus que le catalogue.
+- Tests : `ventes/tests/test_pvcompat_verdicts.py::RefusJugeLOnduleurDesigneTest`, dont
+  `test_lot90_designe_refuse_le_materiel_du_moteur_prend_le_relais_et_c_est_dit` ; rouges avant (3 erreurs).
+- Balayage par script des noms retirés par la branche dans les fichiers changés : seul celui-là avait encore un lecteur.
+
+### C2, les 12 barres d'un devis déjà parti : corrigée
+- Commit : 6e9b81a304. Clé de mise en service `en-service:ventes.barres_de_la_pose`, comme les règles précédentes.
+- Test : `ventes/tests/test_acal_ombrage_etude_devis.py::OmbrageEtudeDevisTest::test_acal1237_…` : brouillon et envoyé après,
+  barres de la pose ; envoyé avant, données et empreinte identiques à celles d'avant ; signé avant, mêmes barres.
+  34 OK ; rouge avec la coupure neutralisée. Voisins `test_regles_calcul_*` : 117 OK.
+- Fichiers : `ventes/selectors_deploiement.py`, `ventes/domain/regles_calcul.py`, `ventes/quote_engine/etude_chiffrage.py`.
+
+### C5, rouges de la PR #1770 : tests et fonction corrigés, contrat OpenAPI en cours
+- Commit : f225284a28. `sans_insistance` devient privée (son seul lecteur est dans son module). `test_mettre_a_jour_le_brouillon…` :
+  la doublure de devis porte des lignes. `test_public_views_importe_les_poids…` exige maintenant que la page passe par la
+  dérivation unique et que celle-ci importe les poids. 14 OK.
 
 ## Tâches
 

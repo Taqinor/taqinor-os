@@ -60,7 +60,7 @@ MOTS_D_INSISTANCE = (('valeur de départ SUPPOSÉE,', 'valeur de départ suppos�
                      ('valeur de CONCEPTION appliquée', 'valeur de conception appliquée'))
 
 
-def sans_insistance(texte):
+def _sans_insistance(texte):
     """``texte`` sans les capitales de :data:`MOTS_D_INSISTANCE` ; tout le reste au caractère près."""
     for ancien, nouveau in MOTS_D_INSISTANCE:
         texte = texte.replace(ancien, nouveau)
@@ -77,7 +77,7 @@ def sections_pour_l_empreinte(reglages, sections):
     for section, textes in (reglages.get(CLE_TEXTES_D_ORIGINE) or {}).items():
         for cle, origine in textes.items():
             saisie = (comptees.get(section) or {}).get(cle)
-            if isinstance(saisie, dict) and saisie.get('reference') == sans_insistance(origine):
+            if isinstance(saisie, dict) and saisie.get('reference') == _sans_insistance(origine):
                 comptees[section] = {**comptees[section], cle: {**saisie, 'reference': origine}}
     return comptees
 

@@ -484,3 +484,84 @@ class ReviserSansPerdreUneLigneTests(TestCase):
             {'designation': 'Batterie', 'avant': '2', 'apres': '1', 'variante': 'avec'},
             {'designation': 'Socles', 'avant': '4', 'apres': '6', 'variante': 'avec'},
             {'designation': 'Câble', 'avant': None, 'apres': '60', 'variante': ''}])
+
+    def test_lot90_contredite_par_le_role_ou_la_fiche_avant_le_nom(self):
+        """Lot 90, C3 — « Onduleur … SUN2000-8KTL-M1 » et « … Powerwall 10 kWh » ne disent pas leur classe par leur
+        nom : à côté du matériel décidé, la version 2 vendait deux onduleurs et deux batteries."""
+        from apps.stock.models import Categorie, FicheTechnique
+        from apps.ventes.domain.revision_lignes import garder_les_lignes_non_decidees
+
+        company = CompanyFactory()
+        devis = DevisFactory(company=company)
+        for rang, nom in enumerate(('Onduleur réseau Huawei 10kW Triphasé', 'Batterie Dyness 10 kWh')):
+            devis.lignes.create(designation=nom, quantite=1, prix_unitaire=1, ordre=rang,
+                                produit=ProduitFactory(company=company, nom=nom))
+
+        def produit(nom, fiche=None, type_equipement=None, **champs):
+            if type_equipement:
+                champs['categorie'] = Categorie.objects.create(company=company, nom=nom,
+                                                               type_equipement=type_equipement)
+            cree = ProduitFactory(company=company, nom=nom, **champs)
+            if fiche:
+                FicheTechnique.objects.update_or_create(produit=cree, defaults={'company': company, 'type_fiche': fiche})
+            return Produit.objects.get(pk=cree.pk)
+
+        def gardees(designation, article=None):
+            devis.lignes.filter(ordre__gt=1).delete()
+            ancien = DevisFactory(company=company)
+            ancien.lignes.create(designation=designation, quantite=1, prix_unitaire=1, produit=article)
+            return garder_les_lignes_non_decidees(devis, list(ancien.lignes.select_related('produit')))
+        sun, wall = 'Onduleur Huawei SUN2000-8KTL-M1', 'Tesla Powerwall 10 kWh'
+        for nom, article in (
+                (sun, produit(sun, role_devis='onduleur_reseau')), (sun, produit(sun + ' b', fiche='onduleur')),
+                (sun, produit(sun + ' c', type_equipement='onduleur')), (sun, produit(sun + ' d')), (sun, None),
+                (wall, produit(wall, role_devis='batterie')), (wall, produit(wall + ' b', fiche='batterie')),
+                (wall, produit(wall + ' c', type_equipement='batterie')), (wall, None)):
+            with self.subTest(nom=nom, article=getattr(article, 'nom', None)):
+                self.assertEqual(gardees(nom, article), [])
+        # Le rôle prime aussi dans l'autre sens : un coffret nommé d'après la batterie qu'il protège reste.
+        coffret = produit('Coffret pour batterie', role_devis='accessoires')
+        self.assertEqual(gardees('Coffret pour batterie', coffret), ['Coffret pour batterie'])
+
+    def _recompose_un_brouillon_ancien(self, cas):
+        """Un brouillon automatique du marché de ``cas``, ses lignes sans provenance, deux ajouts du vendeur et un
+        matériel décidé que la conception ne vend plus, recomposé comme « Réviser » / « Mettre à jour »."""
+        from apps.ventes.conception.brouillons import _recomposer_par_la_decision
+        from apps.ventes.models import ConceptionLead, Devis
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._cas(cas)
+        self._tcl()._reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        with self.captureOnCommitCallbacks(execute=True):
+            devis = build_devis_auto(lead=lead, user=user, company=company)
+        composees = sorted(devis.lignes.values_list('designation', 'quantite', 'variante'))
+        retire = {'role_pompage': 'pompe'} if cas.startswith('agr') else {'role_ci': 'onduleur_string_tri'}
+        for ordre, (nom, champs) in enumerate((('Gravier de propreté', {}), ('Ancien matériel XZ-9', retire)), 90):
+            article = ProduitFactory(company=company, nom=nom, prix_vente=Decimal('700'), **champs)
+            devis.lignes.create(produit=article, designation=nom, quantite=Decimal('1.5'),
+                                prix_unitaire=Decimal('700'), ordre=ordre)
+        devis.lignes.create(designation='Remise en état du mur', quantite=1, prix_unitaire=Decimal('300'), ordre=95)
+        devis.lignes.update(ligne_composee=None)
+        version = ConceptionLead.objects.filter(company=company, lead_id=lead.pk).order_by('-version').first()
+        devis = Devis.objects.get(pk=devis.pk)
+        avertissements = _recomposer_par_la_decision(devis, version, user)
+        return composees, Devis.objects.get(pk=devis.pk), avertissements
+
+    def _ligne_inconnue_gardee(self, cas):
+        composees, devis, avertissements = self._recompose_un_brouillon_ancien(cas)
+        ajouts = {'Gravier de propreté': Decimal('1.5'), 'Remise en état du mur': Decimal('1')}
+        lignes = list(devis.lignes.all())
+        self.assertEqual({li.designation: li.quantite for li in lignes if li.designation in ajouts}, ajouts)
+        self.assertEqual(sorted((li.designation, li.quantite, li.variante) for li in lignes
+                                if li.designation not in ajouts), composees)  # rien en double, l'ancien matériel parti
+        self.assertEqual(avertissements, ['%s : ligne hors conception, gardée' % nom for nom in ajouts])
+
+    def test_lot90_ligne_inconnue_gardee_commercial(self):
+        self._ligne_inconnue_gardee('ci_commercial_deux_options')
+
+    def test_lot90_ligne_inconnue_gardee_industriel(self):
+        self._ligne_inconnue_gardee('ci_industriel')
+
+    def test_lot90_ligne_inconnue_gardee_agricole(self):
+        self._ligne_inconnue_gardee('agr_pompe_courbe')

@@ -387,6 +387,10 @@ def _realigner(devis, version, user=None, *, a_la_demande=False, total_confirme=
     return suit, avertissements
 
 
+#: Lot 90, A2 et C4 — l'avertissement d'une ligne remise telle quelle.
+LIGNE_GARDEE = '%s : ligne hors conception, gardée'
+
+
 def _recomposer_residentiel(devis, version, user):
     """Un brouillon résidentiel INTACT recomposé comme le devis automatique né
     de ``version`` (ADEV142) : la décision lit la recommandation rangée
@@ -399,7 +403,7 @@ def _recomposer_residentiel(devis, version, user):
     from apps.ventes.domain import creation_auto_residentiel as R
     from apps.ventes.domain.cable_dc import pose_du_cable
     from apps.ventes.domain.pipeline import appliquer
-    from apps.ventes.domain.revision_lignes import garder_les_lignes_non_decidees
+    from apps.ventes.domain.revision_lignes import RELATIONS, garder_les_lignes_non_decidees
 
     lead, company = devis.lead, devis.company
     # Relecture E6 M5 — l'imposition de la version (matériel désigné) passe à la recomposition.
@@ -429,7 +433,7 @@ def _recomposer_residentiel(devis, version, user):
     if pose:
         intention = replace(intention, cible=replace(intention.cible, pose_cablee=pose))
     # Lot 90 — les lignes que la conception ne décide pas reviennent AVANT les études, qui les comptent.
-    avant, completer, gardees = list(devis.lignes.select_related('produit')), intention.completer_etude, []
+    avant, completer, gardees = list(devis.lignes.select_related(*RELATIONS)), intention.completer_etude, []
 
     def remettre_puis_completer(ecrit):
         gardees.extend(garder_les_lignes_non_decidees(ecrit, avant))
@@ -437,7 +441,7 @@ def _recomposer_residentiel(devis, version, user):
             completer(ecrit)
     intention = replace(intention, completer_etude=remettre_puis_completer)
     avertissements = list(appliquer(devis, intention).get('avertissements') or [])
-    avertissements.extend('%s : ligne hors conception, gardée' % nom for nom in gardees)
+    avertissements.extend(LIGNE_GARDEE % nom for nom in gardees)
     devis.refresh_from_db()
     R._poser_marqueur_impose(devis, imposition)  # comme la création : les recompositions ne la défont pas
     return avertissements
@@ -458,6 +462,7 @@ def _recomposer_par_la_decision(devis, version, user):
     from apps.ventes.domain.creation_auto_agricole import alertes_journal_agricole, etude_params_creation_agricole
     from apps.ventes.domain.pipeline import MODE_ECRIRE, MODE_RAFRAICHIR, ORIGINE_AUTO, IntentionDevis, appliquer
     from apps.ventes.domain.pompage import etude_precalculee
+    from apps.ventes.domain.revision_lignes import RELATIONS, garder_les_lignes_non_decidees
 
     lead, company, marche = devis.lead, devis.company, devis.mode_installation
     journal = 'journal_auto' in (devis.etude_params or {})
@@ -471,14 +476,17 @@ def _recomposer_par_la_decision(devis, version, user):
     _poser_l_etude_de_creation(devis, blocs_et_creation(version, entrees))
     commun = {'origine': ORIGINE_AUTO, 'company': company, 'user': user, 'lead': lead,
               'mode_installation': marche}
+    avant = list(devis.lignes.select_related(*RELATIONS))
     with contexte:
         appliquer(devis, IntentionDevis(mode=MODE_ECRIRE, composition=specs_des_lignes_moteur(lignes), **commun))
+        # Lot 90, C4 — comme en résidentiel : remises AVANT les études, qui les comptent.
+        gardees = garder_les_lignes_non_decidees(devis, avant)
         appliquer(devis, IntentionDevis(mode=MODE_RAFRAICHIR, **commun))
     devis.refresh_from_db()
     alertes = (alertes_journal_agricole(decision.sortie, decision.omises) if marche == 'agricole'
                else alertes_journal_ci(etude, devis))
     marquer_rapide(devis, {'alertes': alertes} if journal else None)
-    return []
+    return [LIGNE_GARDEE % nom for nom in gardees]
 
 
 def _poser_l_etude_de_creation(devis, etude):

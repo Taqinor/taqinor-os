@@ -322,10 +322,10 @@ def _refus_du_designe(exc, designes, company):
     (et celui du moteur aussi) : le motif du désigné, l'onduleur désigné NOMMÉ quand le motif ne le nomme pas
     (« … pour cet onduleur ») ; son champ est celui de l'onduleur désigné, que l'atelier situe à l'étape
     Électrique (``devis_retenu.CHAMPS_REFUS_MATERIEL``, ``refusPublie.js::ALIAS_MATERIEL``)."""
-    from apps.ventes.conception.porte_calepinage import _nom_produit
+    from apps.ventes.conception.porte_calepinage import _produit_ecarte
 
     message, onduleur = exc.message, designes.get('onduleur_produit_id')
-    nom = _nom_produit(company, onduleur) if onduleur else None
+    nom = _produit_ecarte(company, onduleur, 'onduleur')['nom'] if onduleur else None
     if nom and nom not in message:
         message = 'Onduleur désigné à la main « %s » : %s' % (nom, message[:1].lower() + message[1:])
     return {'code': CODE_REFUS_MOTEUR, 'champ': 'onduleur_produit_id' if onduleur else exc.field or '',
