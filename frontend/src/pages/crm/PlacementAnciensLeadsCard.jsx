@@ -91,8 +91,8 @@ export default function PlacementAnciensLeadsCard() {
   // final annonce ce total, jamais le seul dernier lot.
   const totalPlaceRef = useRef(0)
   // Choix du NOMBRE de leads à placer maintenant (décision fondateur
-  // 07/09/2026) : « Appliquer » ne déverse plus TOUT dans la file de Meryem —
-  // Reda ou elle dose le volume selon sa bande passante et les dossiers déjà
+  // 07/09/2026) : « Appliquer » ne déverse plus TOUT dans la file de la commerciale —
+  // le responsable ou elle dose le volume selon sa bande passante et les dossiers déjà
   // en cours. `budgetRef` = ce qui reste autorisé sur la séquence en cours
   // (décrémenté lot par lot, survit à « Reprendre »).
   const [nombreAPlacer, setNombreAPlacer] = useState('')

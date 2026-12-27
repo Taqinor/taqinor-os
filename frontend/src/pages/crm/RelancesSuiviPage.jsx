@@ -29,7 +29,7 @@ import { MONTRER_EXEMPLE, estTechnicien, reste, useFin } from '../../features/on
 import { getApiError } from '../../lib/apiError'
 
 /* ============================================================================
-   MRY31 — Écran « Suivi des relances » (`/crm/relances`) : Meryem et sa
+   MRY31 — Écran « Suivi des relances » (`/crm/relances`) : la commerciale et sa
    direction voient les touches par jour avec leur statut, sur quatre plages
    (« Aujourd'hui + retard » / « Demain » / « 7 prochains jours » / « 7
    derniers jours »), filtrables par responsable (Moi par défaut ; « toute
