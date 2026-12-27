@@ -594,10 +594,9 @@ class GelDesArretsTests(TestCase):
             self.lead.relance_etapes.filter(cadence='apres_devis').exists())
         self.assertFalse(self._ecrit('panne'))
 
-    def test_constat_devis_envoye_panne_pendant_la_planification(self):
-        """Constat : la panne survient après l'arrêt de la prise de contact.
-        0 étape ouverte ; l'historique dit « devis envoyé » mais rien sur
-        l'absence de suivi."""
+    def test_devis_envoye_panne_pendant_la_planification(self):
+        """L5S-051 — la panne survient après l'arrêt de la prise de contact :
+        « Décider la suite » est posée ; la panne ne s'écrit qu'au journal."""
         from unittest import mock
         self._contact()
         with mock.patch(
@@ -605,6 +604,7 @@ class GelDesArretsTests(TestCase):
                 side_effect=RuntimeError('panne')), \
                 self.assertLogs('apps.crm', level='WARNING'):
             self._envoyer(self._devis())
-        self.assertEqual(self._etat(), (0, stages.QUOTE_SENT))
+        self.assertEqual(self._etat(), (1, stages.QUOTE_SENT))
+        self.assertEqual(self._cles_ouvertes(), ['decider_suite'])
         self.assertTrue(self._ecrit('devis envoyé'))
         self.assertFalse(self._ecrit('panne'))
