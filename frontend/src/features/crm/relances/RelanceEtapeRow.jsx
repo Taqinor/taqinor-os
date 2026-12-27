@@ -1,10 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  Check, SkipForward, Phone, MessageCircle, Clock3,
-  Mail, Paperclip,
-} from 'lucide-react'
-import { Button } from '../../../ui'
-import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import { toastInfo } from '../../../lib/toast'
 import { aujourdhuiCasa } from './datesSuivi'
 import { CANAL_LABELS } from './libellesSuivi'
@@ -17,6 +11,7 @@ import {
   VEILLE_PROPOSEE_APRES_JOURS, composerPayload, envoyerFait,
   confirmerReporter, confirmerSauter, confirmerPiece,
 } from './envoiFait'
+import BarreGestes from './BarreGestes'
 import EnteteEtape from './EnteteEtape'
 import PanneauFait from './PanneauFait'
 import PanneauPiece from './PanneauPiece'
@@ -29,7 +24,7 @@ import PlanifierVisiteModal from './PlanifierVisiteModal'
 import { creneauxDemandeClient } from './visiteGuidance'
 import {
   typeEtape, reponsesDeLEtape, estTache, estTacheSansAppel as estTacheSansAppel_,
-  organiserReponses, proposerDarija, confirmationMessageExigee, gesteVisible,
+  organiserReponses, proposerDarija, confirmationMessageExigee,
   AIDE_FREIN_DECISION, REFUS_FREIN_DECISION,
 } from './parcours'
 import { recouvrirEcran, useCarteDoree } from '../../onboarding/priseEnMain/commun'
@@ -95,12 +90,6 @@ import WhatsAppLigneExemple from '../../onboarding/priseEnMain/WhatsAppLigneExem
 //     tout enregistrement), `planification_seule` (« la date est calée » sur
 //     l'étape planifier), `replanification` (déplacer la visite existante) ;
 //   · `message` : l'accusé PROPOSÉ juste après (aperçu + clic humain, D5).
-
-// Le type d'étape de la table qui porte un bouton de plus à côté de « Fait » :
-// « Créer le devis » (devis). Identifiant de `parcours_suivi.json`. « Planifier
-// la visite » n'est plus un bouton : les réponses « Oui, la date est calée » et
-// « Visite d'abord » l'ouvrent ET clôturent l'étape (le bouton, lui, ne clôturait rien).
-const CLE_ETAPE_DEVIS = 'devis'
 
 // RLC3 (relevé fondateur du 08/09/2026) — les canaux dont la touche consiste à
 // ÉCRIRE : c'est là, et seulement là, que la question « le message a-t-il été
@@ -257,20 +246,6 @@ export default function RelanceEtapeRow({
     else if (panel === '' || panel === 'fait') effacerBrouillon(etape.id)
   }, [panel, note, etape.id, readOnly])
 
-  // CAD82 — un bouton désactivé DIT pourquoi (règle fondateur du 08/09 : le
-  // champ fautif, le message exact). Deux causes, jamais confondues : le
-  // numéro est MASQUÉ par les droits du rôle (`lead_pii_masquee`, servi par le
-  // serveur) ou il n'y a AUCUN numéro sur la fiche.
-  const raisonSansNumero = (geste) => (etape.lead_pii_masquee
-    ? `« ${geste} » : numéro masqué — votre rôle n’a pas le droit de voir les coordonnées client (client_pii_voir).`
-    : `« ${geste} » : aucun numéro de téléphone sur la fiche du lead.`)
-  const sansTelephone = !etape.lead_telephone
-  // Garde SYMÉTRIQUE : WhatsApp n'est plus un aller-retour réseau vers une
-  // impasse que la ligne connaissait déjà (sauf touche e-mail, dont le bouton
-  // ouvre le texte en place — aucun numéro requis).
-  const oppose = !toucheEmail && !!etape.lead_ne_plus_contacter
-  const sansNumeroWhatsApp = !toucheEmail && !(etape.lead_whatsapp || etape.lead_telephone)
-
   // CAD80 — « Appeler » : le brouillon est écrit AVANT de céder la main au
   // téléphone (la page peut être déchargée dans la foulée).
   // CAD178 — compteur BEST-EFFORT du geste, par famille d'appareil : lancé
@@ -330,9 +305,6 @@ export default function RelanceEtapeRow({
   // PARAM-CADENCE E8), puis libellé par défaut, puis cadence + canal.
   const type = typeEtape(etape)
   const questionsTouche = { question: type.question, aide: type.aide }
-  // VISCAD6-B — l'étape de filet « devis parti » porte une action de plus
-  // (« Créer le devis »).
-  const estEtapeDevis = type.id === CLE_ETAPE_DEVIS
   // SUIVI-BLOCAGE — une TÂCHE (préparer le devis, décider la suite, planifier
   // la visite, devis modifié, question de prix) n'est jamais verrouillée « à
   // venir » et ne se « saute » pas ; celles qui ne sont PAS un appel au client
@@ -628,115 +600,16 @@ export default function RelanceEtapeRow({
         />
       )}
       {!readOnly && panel === '' && (
-        <div className="mt-2 flex flex-wrap justify-end gap-1.5">
-          <Button
-            size="sm" variant="outline" disabled={busy || !etape.lead_telephone}
-            onClick={ouvrirPanneauAppel} data-aide={ancre('noter-appel')}
-            title="Ouvre le script et les questions avant de composer le numéro."
-          >
-            <Phone className="size-3.5" /> Appeler
-          </Button>
-          {/* CAD78 — une touche e-mail ne dit plus « WhatsApp » et n'ouvre plus
-              la modale WhatsApp : son bouton déplie le texte de l'e-mail. */}
-          {toucheEmail ? (
-            <Button
-              size="sm" variant="outline" disabled={busy}
-              onClick={() => setTexteOuvert(true)}
-            >
-              <Mail className="size-3.5" /> E-mail
-            </Button>
-          ) : !oppose && (
-            <Button
-              size="sm" variant="outline" disabled={busy || sansNumeroWhatsApp}
-              onClick={() => onOuvrirMessage(etape)} data-aide={ancre('envoyer-whatsapp')}
-            >
-              <MessageCircle className="size-3.5" /> WhatsApp
-            </Button>
-          )}
-          <Button
-            size="sm" variant="outline" disabled={busy}
-            onClick={() => setPanel('reporter')} data-aide={ancre('fixer-rappel')}
-          >
-            <Clock3 className="size-3.5" /> Reporter
-          </Button>
-          {/* CAD101 — le client a envoyé sa facture / son adresse / sa
-              localisation : UN geste, sur toute touche ouverte (même à
-              venir — c'est un événement réel, pas une coche anticipée). */}
-          {/* « Pièce reçue » : retiré des types listés par le geste `piece_recue`
-              de la table (`masque_sur` : suivi après devis, tâches qui ne
-              l'attendent pas). */}
-          {gesteVisible('piece_recue', type) && (
-            <Button
-              size="sm" variant="outline" disabled={busy}
-              onClick={() => setPanel('piece')}
-            >
-              <Paperclip className="size-3.5" /> Pièce reçue
-            </Button>
-          )}
-          {/* VISCAD6-B (fondateur 24/09/2026) — sur l'étape de filet « devis
-              parti » SEULE, « Créer le devis » rend la touche actionnable au
-              lieu de la laisser en texte inerte : créer le devis tout de
-              suite (même chemin que `LeadWorkspace.jsx` — `navigate` peut
-              manquer en mode compact/frise, l'ancre `href` reste un repli
-              qui navigue vraiment). La visite se planifie par les réponses
-              « Visite d'abord » / « Oui, la date est calée ». */}
-          {estEtapeDevis && (
-            <Button asChild size="sm" variant="outline">
-              <a
-                href={`/ventes/devis/nouveau?lead=${encodeURIComponent(etape.lead)}`}
-                onClick={(e) => {
-                  if (!navigate) return
-                  e.preventDefault()
-                  navigate(`/ventes/devis/nouveau?lead=${encodeURIComponent(etape.lead)}`)
-                }}
-              >
-                Créer le devis
-              </a>
-            </Button>
-          )}
-          {/* CAD44 — sur une touche À VENIR, « Fait » (et « Sauter », qui
-              clôt la touche comme lui) restent verrouillés : on ne coche pas
-              un geste qui n'a pas eu lieu. SUIVI-BLOCAGE — sauf une TÂCHE
-              (devis, planifier, décider) et un message DÉJÀ ouvert depuis
-              l'ERP (`faitVerrouille`/`sauterVerrouille`, plus haut). */}
-          {!sauterVerrouille && (
-            <Button
-              size="sm" variant="outline" disabled={busy}
-              onClick={() => setPanel('sauter')}
-            >
-              <SkipForward className="size-3.5" /> Sauter
-            </Button>
-          )}
-          {!faitVerrouille && (
-            <Button size="sm" variant={carteDoree ? 'outline' : 'default'} disabled={busy}
-              onClick={() => { setParAppel(false); setPanel('fait') }}>
-              <Check className="size-3.5" /> Fait
-            </Button>
-          )}
-        </div>
+        <BarreGestes
+          etape={etape} type={type} busy={busy} navigate={navigate} ancre={ancre} carteDoree={carteDoree}
+          toucheEmail={toucheEmail} toucheMessage={toucheMessage}
+          faitVerrouille={faitVerrouille} sauterVerrouille={sauterVerrouille}
+          ouvrirPanneauAppel={ouvrirPanneauAppel} onOuvrirMessage={onOuvrirMessage}
+          setTexteOuvert={setTexteOuvert} setPanel={setPanel} setParAppel={setParAppel}
+        />
       )}
       {readOnly && whatsappExemple && (
         <WhatsAppLigneExemple leadId={etape.lead} telephone={etape.lead_telephone} ancre={ancre('envoyer-whatsapp')} />
-      )}
-      {/* CAD82 — sous chaque bouton désactivé, sa raison exacte (numéro
-          absent vs droits PII), jamais un bouton mort sans cause. */}
-      {!readOnly && panel === '' && sansTelephone && (
-        <p className="mt-1 text-right text-xs text-muted-foreground" data-testid="raison-appeler">
-          {raisonSansNumero('Appeler')}
-        </p>
-      )}
-      {!readOnly && panel === '' && (oppose || sansNumeroWhatsApp) && (
-        <p className="mt-1 text-right text-xs text-muted-foreground" data-testid="raison-whatsapp">
-          {oppose ? RAISON_WHATSAPP_OPPOSE : raisonSansNumero('WhatsApp')}
-        </p>
-      )}
-      {!readOnly && faitVerrouille && panel === '' && (
-        <p className="mt-1 text-right text-xs text-muted-foreground" data-testid="touche-en-avance">
-          Touche à venir : appeler, écrire ou reporter dès maintenant — « Fait » s’ouvrira à son échéance,
-          ou dès que le geste est fait{toucheMessage
-            ? ' (message ouvert depuis l’ERP).'
-            : ' (appel passé : « Appeler », puis « Saisir l’issue de l’appel »).'}
-        </p>
       )}
       {!readOnly && !sauterVerrouille && panel === 'sauter' && (
         <PanneauSauter
