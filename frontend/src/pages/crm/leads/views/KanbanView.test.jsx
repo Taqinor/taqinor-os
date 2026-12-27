@@ -623,3 +623,23 @@ describe('KanbanView — en-tête, repli et clavier', () => {
     expect(screen.getByRole('button', { name: `Replier la colonne ${libelle}` })).toBeInTheDocument()
   })
 })
+
+describe('KanbanView — une sélection en cours révèle la case de toutes les cartes', () => {
+  const deux = [lead({ id: 1, nom: 'Delta' }), lead({ id: 2, nom: 'Echo', stage: NEW_STAGE })]
+  const actives = () => screen.getAllByRole('article')
+    .map((a) => a.classList.contains('kb-card-selection-active'))
+
+  it('une fiche cochée arme toutes les cartes ; une sélection vide, aucune', () => {
+    const vue = (selected) => (
+      <KanbanView leads={deux} users={[]} selected={selected} onToggleSelect={() => {}} />
+    )
+    const { rerender } = render(vue(new Set()))
+    expect(actives()).toEqual([false, false])
+    rerender(vue(new Set([1])))
+    expect(actives()).toEqual([true, true])
+    expect(screen.getByRole('checkbox', { name: 'Sélectionner Delta' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Sélectionner Echo' })).not.toBeChecked()
+    rerender(vue(new Set()))
+    expect(actives()).toEqual([false, false])
+  })
+})
