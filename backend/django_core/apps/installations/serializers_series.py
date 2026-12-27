@@ -8,7 +8,9 @@ from .serializers import SerieEntrepotSerializer
 
 class SerieNommeeSerializer(SerieEntrepotSerializer):
     """``installation_nom`` (client, sinon référence) et ``emplacement_nom``.
-    La vue charge les relations : aucune requête par ligne."""
+    La vue charge les relations : aucune requête par ligne. Un chantier que le
+    lecteur ne lit pas (``chantier_lu`` faux, posé par la vue) est rendu nul :
+    ni son nom ni son numéro."""
     installation_nom = serializers.SerializerMethodField()
     emplacement_nom = serializers.CharField(
         source='emplacement.nom', read_only=True, default=None, allow_null=True)
@@ -27,3 +29,9 @@ class SerieNommeeSerializer(SerieEntrepotSerializer):
         if chantier is None:
             return None
         return _nom_du_client(chantier) or chantier.reference
+
+    def to_representation(self, serie):
+        servie = super().to_representation(serie)
+        if not getattr(serie, 'chantier_lu', True):
+            servie.update(installation=None, installation_nom=None)
+        return servie

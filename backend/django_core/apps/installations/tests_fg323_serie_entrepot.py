@@ -207,3 +207,51 @@ class TestScopingAndRoles(TestCase):
         resp = api.get(f'{BASE}/series-entrepot/')
         results = resp.data.get('results', resp.data)
         self.assertEqual(len(results), 0)
+
+
+class TestChantierDesAutres(TestCase):
+    """ASTK348 — hors du magasin, le registre des numéros ne nomme que les
+    chantiers du lecteur (la règle de la frise d'un numéro)."""
+
+    def setUp(self):
+        self.company = make_company()
+        self.produit = make_produit(self.company)
+        self.hamza, self.karim = self._compte('Technicien'), self._compte('Technicien')
+        self.sien = make_installation(self.company, 'SIEN')
+        self.sien.technicien_responsable = self.hamza
+        self.sien.save(update_fields=['technicien_responsable'])
+        for numero, chantier in (('A1', self.sien), ('B2', make_installation(self.company, 'AUTRE')), ('C3', None)):
+            SerieEntrepot.objects.create(
+                company=self.company, produit=self.produit, numero_serie=numero, installation=chantier,
+                statut=SerieEntrepot.Statut.RESERVE if chantier else SerieEntrepot.Statut.EN_STOCK)
+
+    def _compte(self, role):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        fiche, _ = Role.objects.get_or_create(
+            company=self.company, nom=role, est_systeme=True,
+            defaults={'permissions': list(dict(CANONICAL_SYSTEM_ROLES)[role])})
+        return User.objects.create_user(
+            username=f'fg323-{next(_seq)}', password='x', company=self.company, role=fiche)
+
+    def _lus(self, compte):
+        resp = auth(compte).get(f'{BASE}/series-entrepot/?produit={self.produit.id}')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return {r['numero_serie']: (r['statut'], r['installation'], r['installation_nom'])
+                for r in resp.data['results']}
+
+    def test_le_technicien_ne_lit_que_son_chantier(self):
+        lus = self._lus(self.hamza)
+        self.assertEqual(lus['A1'], ('reserve', self.sien.id, 'Test Client'))
+        self.assertEqual(lus['B2'], ('reserve', None, None))
+        self.assertEqual(lus['C3'], ('en_stock', None, None))
+        self.assertEqual({n: v[1] for n, v in self._lus(self.karim).items()}, {'A1': None, 'B2': None, 'C3': None})
+
+    def test_une_seule_ligne_suit_la_meme_regle(self):
+        for numero, attendu in (('A1', self.sien.id), ('B2', None)):
+            pk = SerieEntrepot.objects.get(company=self.company, numero_serie=numero).pk
+            resp = auth(self.hamza).get(f'{BASE}/series-entrepot/{pk}/')
+            self.assertEqual((resp.data['installation'], bool(resp.data['installation_nom'])), (attendu, bool(attendu)))
+
+    def test_le_magasinier_lit_tous_les_chantiers(self):
+        self.assertTrue(all(lu[2] == 'Test Client' for n, lu in self._lus(self._compte('Magasinier')).items() if n != 'C3'))

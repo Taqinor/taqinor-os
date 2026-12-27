@@ -1530,7 +1530,7 @@ def bcf_refuse_reception(bon_commande):
 def _verrouiller_ligne_bcf(ligne_cmd):
     """ASTK49 — relit une ligne de BCF SOUS verrou (``select_for_update``)
     dans la transaction de l'appelant ; renvoie l'instance fraîche."""
-    return type(ligne_cmd).objects.select_for_update().get(pk=ligne_cmd.pk)
+    return type(ligne_cmd).objects.select_for_update(no_key=True).get(pk=ligne_cmd.pk)
 
 
 def _incrementer_quantite_recue(ligne_cmd, qte):

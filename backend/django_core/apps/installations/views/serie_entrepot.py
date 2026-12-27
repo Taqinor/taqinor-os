@@ -6,17 +6,20 @@
 via ``TenantMixin`` ; produit/emplacement/casier/chantier validés tenant.
 Cross-app : ``stock`` en string-FK.
 """
+from django.db.models import Exists, OuterRef
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from apps.stock.droits_magasin import gere_le_magasin
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core.parametres_requete import choix_ou_400
 from core.viewsets import CompanyScopedModelViewSet
 
 from .. import series_du_depot
 from ..models import SerieEntrepot, Installation
+from ..selectors_portee import chantiers_du_compte
 from ..serializers_series import SerieNommeeSerializer
 from . import _openapi as oa
 
@@ -30,7 +33,8 @@ STATUTS = ['', *SerieEntrepot.Statut.values]
 class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     """FG323 — n° de série en entrepôt. Lecture tout rôle, écriture
     responsable/admin. Filtrable par `produit`, `statut`, `numero_serie`,
-    `bin`, `emplacement`."""
+    `bin`, `emplacement`. Hors du magasin, un compte ne lit le chantier que
+    s'il est le sien (ASTK348) : la règle de la frise d'un numéro."""
     queryset = SerieEntrepot.objects.select_related(
         'produit', 'emplacement', 'bin', 'installation__client', 'created_by').all()
     serializer_class = SerieNommeeSerializer
@@ -43,6 +47,10 @@ class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         params = self.request.query_params
+        if not gere_le_magasin(self.request.user):
+            siens = chantiers_du_compte(
+                Installation.objects.filter(company_id=self.request.user.company_id), self.request.user)
+            qs = qs.annotate(chantier_lu=Exists(siens.filter(pk=OuterRef('installation_id'))))
         if self.action == 'list':
             choix_ou_400(self.request, 'statut', STATUTS)
         for field in ('produit', 'statut', 'bin', 'emplacement'):

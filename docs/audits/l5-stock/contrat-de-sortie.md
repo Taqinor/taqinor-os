@@ -89,6 +89,11 @@ En-tête
 | D28 | Bon de pose | un PDF par chantier et par jour, tiré du journal, sans aucun prix, ouvert à qui lit ce chantier ; rien n'est stocké ni envoyé | tranché par l'orchestrateur le 27/12, réversible (ASTK344) |
 | D29 | Anciennes feuilles d'inventaire | une ligne avec quantité, case vide et SANS heure de comptage date d'avant le lot 1 : elle vaut comptée, comme avant ; une ligne décochée exprès depuis reste non comptée ; aucune donnée réparée, une feuille terminée ne bouge pas | tranché par l'orchestrateur le 27/12, réversible (ASTK345) |
 | D30 | Photo d'étiquette | rien à changer : le rôle Magasinier lit tous les chantiers de la société et ouvre déjà la photo que la frise lui montre ; un technicien d'une autre équipe et une autre société reçoivent 404 ; un test le tient | tranché par l'orchestrateur le 27/12, réversible (ASTK346) |
+| D31 | Confirmations simultanées | un verrou plus léger sur la commande, ses lignes et la réception : ce qui les cite n'attend plus ; aucune reprise automatique ; les provisions déjà perdues ne sont pas réparées | tranché par l'orchestrateur le 27/12, réversible (ASTK347) |
+| D32 | Chantier d'un numéro | hors du magasin, le registre des numéros rend un chantier nul quand le compte ne lit pas ce chantier (la règle de la frise) ; le statut reste dit ; dans la fiche article, un numéro posé chez un autre se lit « sorti » | tranché par l'orchestrateur le 27/12, réversible (ASTK348) |
+| D33 | Téléphone en nombre | inscrit au registre tel que la fiche l'écrit ; les anciens imports ne sont pas repris | tranché par l'orchestrateur le 27/12, réversible (ASTK349) |
+| D34 | Mouvements au téléphone | aucune planche : le journal en cartes par jour, filtre par genre, bon de pose ; ni prix ni annulation ; charger, rendre et recevoir ouvrent leurs écrans, la sortie libre et les vues par article ou par mois restent dans le journal détaillé | tranché par l'orchestrateur le 27/12, réversible (ASTK350) |
+| D35 | Test instable | l'événement est redit jusqu'à être entendu ; le test n'est ni sauté ni désactivé | tranché par l'orchestrateur le 27/12, réversible (ASTK351) |
 
 ## 4. Journal du contrat
 - 26/12/2026 — contrat écrit au tour 0 (session cloud). K10 non enregistré : première tâche de la session suivante,
