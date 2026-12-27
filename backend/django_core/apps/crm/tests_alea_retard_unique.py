@@ -25,8 +25,10 @@ from testkit.time import frozen
 
 from apps.crm import horaires, stages
 from apps.crm.cadence_selectors import retard_max_par_lead
+from apps.crm.cockpit_equipe import _relances_en_retard
 from apps.crm.controle_suivi import (
     compter_en_retard, controle_suivi, seuil_retard)
+from apps.crm.delegation import apercu_delegation
 from apps.crm.management.commands.notifier_relances_dues import (
     _ligne_dossier)
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
@@ -310,6 +312,37 @@ class ComptageCommunTests(TestCase):
         return sum(RelanceEtapeSerializer(e).data['overdue']
                    for e in self._etapes().select_related('lead'))
 
+    def _file(self):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(self.absente)}'))
+        resp = api.get('/api/django/crm/relance-etapes/', {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return sum(ligne['overdue'] for ligne in resp.data['results'])
+
+    def _ecrans(self):
+        company, moi = self.company, self.absente
+        suivi, resume = relance_etapes_periode(
+            company, moi, date_debut=LUNDI_5, date_fin=MERCREDI.date(),
+            statut=STATUT_EN_RETARD)
+        chaine = chaine_commerciale(moi, company)
+        controle = controle_suivi(company, moi, maintenant=MERCREDI)
+        return {
+            'file': self._file(),
+            'suivi_resume': resume['en_retard'],
+            'suivi_liste': len(suivi),
+            'chaine_joints': sum(
+                x['en_retard']
+                for x in chaine['joints_sans_devis']['leads']),
+            'chaine_devis': sum(
+                x['en_retard']
+                for x in chaine['devis_a_preparer']['leads']),
+            'equipe': _relances_en_retard(company, [moi.pk]).get(moi.pk, 0),
+            'delegation': apercu_delegation(
+                self.chef, moi)['etapes_en_retard'],
+            'controle': controle['exceptions']['en_retard']['total'],
+        }
+
     def test_compte_egale_les_pastilles_avec_un_conge(self):
         with frozen(MERCREDI):
             self.assertEqual(self._pastilles(), 1)
@@ -332,3 +365,10 @@ class ComptageCommunTests(TestCase):
                     compter_en_retard(self._etapes(), self.company)
                 comptes.append(len(ctx.captured_queries))
         self.assertEqual(comptes[0], comptes[1])
+
+    def test_tous_les_ecrans_rendent_le_nombre_de_pastilles(self):
+        with frozen(MERCREDI):
+            pastilles = self._pastilles()
+            ecrans = self._ecrans()
+        self.assertEqual(pastilles, 1)
+        self.assertEqual(ecrans, {nom: pastilles for nom in ecrans})

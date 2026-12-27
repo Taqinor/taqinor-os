@@ -394,12 +394,11 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
     from .cadence_config import CLE_DEVIS, q_etape
     from .cadence_reperes import ordre_prochaine_touche
     from .models import Lead, RelanceEtape
-    from .controle_suivi import etape_en_retard, seuil_retard
+    from .controle_suivi import etape_en_retard, etapes_en_retard
     from .serializers import pii_masquee_pour
 
     today = aujourd_hui_local()
     # ALEA32 — LA définition unique de « en retard » (jours COMPTÉS).
-    seuil = seuil_retard(company, today)
     memo_retard = {}
     masquer = pii_masquee_pour(user)
     visibles = scope_queryset(
@@ -411,16 +410,20 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
     joints = leads_joints_sans_devis(actifs, company)
     prochaines = {}
     if joints:
-        for lead_id, libelle, due_date in (
-                RelanceEtape.objects
-                .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
-                        lead_id__in=[lead.pk for lead in joints])
-                .order_by('lead_id', *ordre_prochaine_touche())
-                .values_list('lead_id', 'libelle', 'due_date')):
-            prochaines.setdefault(lead_id, (libelle, due_date))
+        par_id = {lead.pk: lead for lead in joints}
+        for etape in (RelanceEtape.objects
+                      .filter(company=company, lead_id__in=par_id,
+                              statut=RelanceEtape.Statut.A_FAIRE)
+                      .order_by('lead_id', *ordre_prochaine_touche())):
+            etape.lead = par_id[etape.lead_id]
+            prochaines.setdefault(etape.lead_id, etape)
+    retards = {e.lead_id for e in etapes_en_retard(
+        prochaines.values(), company, today, memo=memo_retard)}
     lignes_joints = []
     for lead in joints:
-        libelle, prochaine_le = prochaines.get(lead.pk, ('', None))
+        etape = prochaines.get(lead.pk)
+        libelle = etape.libelle if etape else ''
+        prochaine_le = etape.due_date if etape else None
         joint_le = lead.derniere_issue_le
         ligne = _chaine_identite(lead, masquer)
         ligne.update({
@@ -430,9 +433,7 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
                                 if prochaine_le is not None else None),
             'prochaine_le': (prochaine_le.isoformat()
                              if prochaine_le is not None else None),
-            # ALEA32 — le seuil unique (jours COMPTÉS de la société).
-            'en_retard': bool(prochaine_le is not None
-                              and prochaine_le < seuil),
+            'en_retard': lead.pk in retards,
         })
         lignes_joints.append(ligne)
     # Un trou (aucune prochaine étape) d'abord, puis le retard, puis la date.
@@ -793,7 +794,7 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
     from django.db.models import Count, F, Q
 
     from core.dates import aujourd_hui_local
-    from .controle_suivi import seuil_retard
+    from .controle_suivi import etapes_en_retard, seuil_retard
     from .models import RelanceEtape
 
     today = today or aujourd_hui_local()
@@ -824,9 +825,13 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
         qs = qs.filter(lead__owner_id=owner)
 
     a_faire = Q(statut=RelanceEtape.Statut.A_FAIRE)
+    # L5S-042 — le seuil ne fait que présélectionner : la règle de la
+    # pastille (absences comprises) juge ensuite, étape par étape.
+    retards = [] if date_debut >= seuil else [
+        e.pk for e in etapes_en_retard(
+            qs.filter(a_faire, due_date__lt=seuil), company, today)]
     resume = qs.aggregate(
         a_faire=Count('pk', filter=a_faire),
-        en_retard=Count('pk', filter=a_faire & Q(due_date__lt=seuil)),
         fait=Count('pk', filter=Q(statut=RelanceEtape.Statut.FAIT)),
         sautee=Count('pk', filter=Q(statut=RelanceEtape.Statut.SAUTEE)),
         # CKP1 — colonne SÉPARÉE, ajoutée À CÔTÉ de `sautee` (jamais fondue
@@ -835,9 +840,10 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
         # (compat : aucune clé retirée).
         annulee=Count('pk', filter=Q(statut=RelanceEtape.Statut.ANNULEE)),
     )
+    resume['en_retard'] = len(retards)
 
     if statut == STATUT_EN_RETARD:
-        qs = qs.filter(a_faire, due_date__lt=seuil)
+        qs = qs.filter(pk__in=retards)
     elif statut:
         qs = qs.filter(statut=statut)
 
