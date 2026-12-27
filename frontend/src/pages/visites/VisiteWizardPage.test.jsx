@@ -149,6 +149,13 @@ vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
     : null),
 }))
 
+// PEM — ce que la prise en main dit de la personne : « non accordé » sauf test qui dit le contraire.
+const lirePriseEnMain = vi.fn()
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  lirePriseEnMain: (...a) => lirePriseEnMain(...a),
+}))
+
 import VisiteWizardPage from './VisiteWizardPage'
 import { MESURES_SCHEMA, MESURES_SCHEMA_CI } from './visiteHelpers'
 import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
@@ -319,7 +326,23 @@ describe('VisiteWizardPage — VT10', () => {
       data: { ...VISITE_INCOMPLETE, statut: 'brouillon', en_route_le: depart, arrivee_le: null },
     })
     withProviders()
-    expect(await screen.findByRole('button', { name: nom })).toHaveAttribute('data-aide', 'geste-terminer-visite')
+    const bouton = await screen.findByRole('button', { name: nom })
+    await waitFor(() => expect(bouton).toHaveAttribute('data-aide', 'geste-terminer-visite'))
+  })
+
+  it.each([
+    ['une vraie visite : aucun repère', false, null],
+    ['la visite d’exemple : le repère', true, 'geste-terminer-visite'],
+  ])('Prise en main, tant qu’elle s’exerce — %s', async (_cas, exemple, attendu) => {
+    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi'))
+    getVisite.mockResolvedValue({
+      data: { ...VISITE_INCOMPLETE, exemple, statut: 'brouillon', en_route_le: null, arrivee_le: null },
+    })
+    withProviders()
+    const bouton = await screen.findByRole('button', { name: 'En route' })
+    await waitFor(() => expect(lirePriseEnMain).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 0) })
+    expect(bouton.getAttribute('data-aide')).toBe(attendu)
   })
 
   it('« Terminer » est activé quand completude.complet=true', async () => {

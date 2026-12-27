@@ -19,6 +19,13 @@ vi.mock('../../api/stockApi', async () => (await import('../../test/mocksApiDevi
 vi.mock('../../api/parametresApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
 vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDevis.js')).apiAutoMock())
 
+// PEM — ce que la prise en main dit de la personne : « non accordé » sauf test qui dit le contraire.
+const lirePriseEnMain = vi.fn()
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  lirePriseEnMain: (...a) => lirePriseEnMain(...a),
+}))
+
 // Le devis passé à ×4 (et enregistré) depuis sa V1 mono.
 const DEVIS_X4 = {
   ...DEVIS_REGISTRE, id: 52, reference: 'DEV-202610-052', updated_at: '2026-10-08T08:00:00Z',
@@ -98,10 +105,23 @@ describe('PEM18 — ancre d’aide de l’écran de création', () => {
   it('porte l’ancre d’aide sur « Créer le devis », sans validation du navigateur', async () => {
     const vue = await monter('/ventes/devis/nouveau')
     await attendreStable(vue.container, act, { stables: 5 })
+    await waitFor(() => expect(vue.container.querySelector('[data-aide="geste-creer-devis"]')).not.toBeNull())
     const bouton = vue.container.querySelector('[data-aide="geste-creer-devis"]')
     expect(bouton).toHaveTextContent('Créer le devis')
     expect(bouton).toHaveAttribute('form', 'gen-form')
     expect(vue.container.querySelectorAll('[data-aide="geste-creer-devis"]')).toHaveLength(1)
     expect(vue.container.querySelector('#gen-form').noValidate).toBe(true)
+  }, 60000)
+})
+
+describe('PEM18 — tant qu’elle s’exerce, l’écran de création d’un vrai devis ne porte aucun repère', () => {
+  it('sans fiche d’exemple choisie, « Créer le devis » n’est pas désigné', async () => {
+    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi'))
+    const vue = await monter('/ventes/devis/nouveau')
+    await attendreStable(vue.container, act, { stables: 5 })
+    await waitFor(() => expect(lirePriseEnMain).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 0) })
+    expect(screen.getAllByRole('button', { name: /Créer le devis/ }).length).toBeGreaterThan(0)
+    expect(vue.container.querySelectorAll('[data-aide="geste-creer-devis"]')).toHaveLength(0)
   }, 60000)
 })

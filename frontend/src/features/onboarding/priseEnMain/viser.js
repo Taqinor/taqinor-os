@@ -108,7 +108,7 @@ export function designerDesQuIlParait(geste) {
   const ouvrir = FICHE[geste.cle]
   if (ouvrir) relance = setInterval(() => { if (!essai()) ouvrir() }, 300)
   veille = new MutationObserver(essai)
-  veille.observe(document.body, { childList: true, subtree: true, attributeFilter: ['aria-hidden', 'hidden', 'inert'] })
+  veille.observe(document.body, { childList: true, subtree: true, attributeFilter: ['aria-hidden', 'hidden', 'inert', 'data-aide'] })
   minuteur = setTimeout(() => {
     arreter()
     const ou = LIEUX[geste.cle] ? 'ce chantier' : 'cette fiche'

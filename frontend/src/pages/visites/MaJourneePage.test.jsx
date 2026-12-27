@@ -54,6 +54,13 @@ vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
     : null),
 }))
 
+// PEM — ce que la prise en main dit de la personne : « non accordé » sauf test qui dit le contraire.
+const lirePriseEnMain = vi.fn()
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  lirePriseEnMain: (...a) => lirePriseEnMain(...a),
+}))
+
 import MaJourneePage from './MaJourneePage'
 
 // ── LE contrat `ma_journee.json`, LU et non recopié (PACT10) ───────────────
@@ -116,7 +123,8 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     await screen.findByText('Client Démo')
 
     // Z22 — le bouton principal de la visite épinglée est l'endroit du geste « Enregistrer une visite ».
-    expect(screen.getByRole('button', { name: 'En route' })).toHaveAttribute('data-aide', 'geste-terminer-visite')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'En route' }))
+      .toHaveAttribute('data-aide', 'geste-terminer-visite'))
     await user.click(screen.getByRole('button', { name: 'En route' }))
     await waitFor(() => expect(demarrerRouteVisite).toHaveBeenCalledWith(7, undefined, expect.objectContaining({ silencieuxExpiration: true })))
     // L'heure vient de la RÉPONSE serveur, jamais d'une horloge locale.
@@ -572,5 +580,17 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
     expect(await screen.findByRole('heading', { name: 'Ensuite' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'En route' })).toHaveLength(2)
     expect(getVisite).toHaveBeenCalledWith(3)
+  })
+})
+
+describe('Prise en main — tant qu’elle s’exerce, aucune vraie visite ne porte de repère', () => {
+  it('« En route » d’une vraie visite n’est pas désigné', async () => {
+    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi'))
+    getMaJournee.mockResolvedValue({ data: JOURNEE })
+    rendre()
+    await screen.findByText('Client Démo')
+    await waitFor(() => expect(lirePriseEnMain).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 0) })
+    expect(screen.getByRole('button', { name: 'En route' })).not.toHaveAttribute('data-aide')
   })
 })

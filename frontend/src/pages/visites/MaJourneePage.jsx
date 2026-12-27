@@ -33,6 +33,7 @@ import {
   Navigation, MapPin, Play, Phone, MessageCircle, AlertTriangle, AlertCircle, Clock, Truck, ListTodo,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
+import useRepere from '../../features/onboarding/priseEnMain/useRepere'
 import PageHeader from '../../components/layout/PageHeader'
 import EtatFileVisites from '../../features/visites/EtatFileVisites'
 import { Badge, Button, Card, Spinner, EmptyState } from '../../ui'
@@ -177,6 +178,7 @@ function heureDe(v) {
 
 export default function MaJourneePage() {
   const navigate = useNavigate()
+  const poser = useRepere()
   const [journee, setJournee] = useState(null)
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(null)
@@ -319,7 +321,7 @@ export default function MaJourneePage() {
   const idEpinglee = epinglee?.id ?? null
   // Prise en main : « Enregistrer une visite » désigne le bouton principal de la première carte.
   const idRepere = (epinglee ?? suivantes[0] ?? faites[0])?.id
-  const repere = (v) => (v.id === idRepere ? 'geste-terminer-visite' : undefined)
+  const repere = (v) => (v.id === idRepere ? poser('geste-terminer-visite', v.exemple) : undefined)
 
   // AVIS50 — le téléphone de la visite épinglée (un seul agrégat lu).
   useEffect(() => {

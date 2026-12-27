@@ -24,6 +24,7 @@ import {
   AlertTriangle, Camera, CheckCircle2, Clock, MessageCircle, Navigation, Phone,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
+import useRepere from '../../features/onboarding/priseEnMain/useRepere'
 import {
   envoyerPhotoVisite, enregistrerRetourTerrain, installerVidageAuPremierPlan,
   terminerVisite as terminerVisiteFile, EtatSynchro, pointerJalon, positionAppareil,
@@ -444,6 +445,7 @@ export default function VisiteWizardPage() {
 function VisiteWizard() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const poser = useRepere()
   const [visite, setVisite] = useState(null)
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(null)
@@ -1179,7 +1181,7 @@ function VisiteWizard() {
               <Button
                 type="button" className="min-h-14 flex-1"
                 disabled={(!complet && !exemple) || terminant}
-                onClick={terminer} data-aide="geste-terminer-visite"
+                onClick={terminer} data-aide={poser('geste-terminer-visite', visite.exemple)}
               >
                 {exemple ? 'Terminer l’exemple — rien ne part'
                   : qualifiee ? 'Terminer la visite' : 'Terminer sans qualification'}
@@ -1187,7 +1189,7 @@ function VisiteWizard() {
             </div>
           ) : etape === 'route' ? (
             <div className="flex gap-2">
-              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('route')} data-aide="geste-terminer-visite">
+              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('route')} data-aide={poser('geste-terminer-visite', visite.exemple)}>
                 En route
               </Button>
               <Button type="button" variant="outline" className="min-h-14" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
@@ -1196,7 +1198,7 @@ function VisiteWizard() {
             </div>
           ) : etape === 'arrivee' ? (
             <div className="flex gap-2">
-              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('arrivee')} data-aide="geste-terminer-visite">
+              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('arrivee')} data-aide={poser('geste-terminer-visite', visite.exemple)}>
                 Arrivé
               </Button>
               {joignable && (
@@ -1206,13 +1208,13 @@ function VisiteWizard() {
               )}
             </div>
           ) : complet ? (
-            <Button type="button" className="min-h-14 w-full" data-aide="geste-terminer-visite" onClick={() => setVerifier(true)}>
+            <Button type="button" className="min-h-14 w-full" data-aide={poser('geste-terminer-visite', visite.exemple)} onClick={() => setVerifier(true)}>
               Vérifier et terminer
             </Button>
           ) : (
             // T12 (K8 paire 2) — un seul bouton : tant que la visite est incomplète,
             // « Vérifier et terminer » n'existe pas, il reste « Voir ce qui manque ».
-            <Button type="button" className="min-h-14 w-full" data-aide="geste-terminer-visite" onClick={() => setVerifier(true)}>
+            <Button type="button" className="min-h-14 w-full" data-aide={poser('geste-terminer-visite', visite.exemple)} onClick={() => setVerifier(true)}>
               Voir ce qui manque
             </Button>
           )}
