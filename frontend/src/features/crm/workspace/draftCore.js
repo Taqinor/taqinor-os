@@ -194,10 +194,11 @@ export function dirtyKeys(state) {
   // numériquement égale au serveur ('800' vs '800.00') n'est PAS sale — on
   // n'envoie rien, mais l'AFFICHAGE garde toujours le texte tapé (SET_FIELD).
   // MAJEUR2 — un champ en cours d'envoi n'est enregistré qu'à la réponse : retaper l'ancienne valeur entre-temps reste
-  // à envoyer (l'envoi en vol, lui, écrira l'autre).
+  // à envoyer (l'envoi en vol, lui, écrira l'autre). De même si l'envoi vient d'une autre fenêtre (`ailleurs`) : l'ancienne
+  // valeur lue avant lui ne dit pas ce que le serveur aura après.
   const server = state.server || {}
   return Object.keys(state.draft || {})
-    .filter((k) => has(state.inflight, k) || !canonEq(state.draft[k], server[k]))
+    .filter((k) => has(state.inflight, k) || has(state.ailleurs, k) || !canonEq(state.draft[k], server[k]))
 }
 
 export function isDirty(state) {
@@ -604,6 +605,7 @@ export function initState({
   currentUserId = null,
   lastVille = '',
   restoredDraft = null,
+  ailleurs = null,
 } = {}) {
   const server = mode === 'create'
     ? buildCreateDefaults({ currentUserId, lastVille })
@@ -618,6 +620,7 @@ export function initState({
     // draft SPARSE : uniquement les clés touchées.
     draft: restored ? { ...restoredDraft.draft } : {},
     inflight: null,          // { clé: valeur } envoyée, en attente | null
+    ailleurs,                // { clé: valeur } qu'une autre fenêtre du même lead est en train d'enregistrer | null
     saveState: 'idle',       // 'idle' | 'saving' | 'saved' | 'error'
     saveError: null,
     refused: null,           // ALEA18 — signature de la charge refusée en 400 | null
@@ -765,6 +768,24 @@ export function reducer(state, action) {
       const { res } = action
       if (res && res.id != null && state.leadId != null && res.id !== state.leadId) return state
       return { ...state, server: fusionnerServeur(state.server, res) }
+    }
+
+    // Une autre fenêtre du même lead (la fiche fermée avant la réponse) enregistre `valeurs`…
+    case 'AILLEURS':
+      return { ...state, ailleurs: action.valeurs }
+    // … et le serveur a répondu. Enregistré : ce que ce brouillon demandait à l'identique est fait, le reste se juge contre
+    // la fiche rendue. Échec (`res` absent) : rien n'est enregistré, le brouillon reste entier.
+    case 'AILLEURS_FINI': {
+      const { res, valeurs } = action
+      if (!res) return { ...state, ailleurs: null }
+      const fait = (k) => has(valeurs, k) && JSON.stringify(state.draft[k]) === JSON.stringify(valeurs[k])
+      const suivant = {
+        ...state,
+        ailleurs: null,
+        server: fusionnerServeur(state.server, res),
+        draft: Object.fromEntries(Object.entries(state.draft).filter(([k]) => !fait(k))),
+      }
+      return { ...suivant, restored: state.restored && isDirty(suivant) }
     }
 
     // MAJEUR2 — issue d'une relecture, pour CE lead seulement (même garde que SET_SERVER).
