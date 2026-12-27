@@ -1,4 +1,4 @@
-PRÊT À JUGER ba0b5ed6bf
+PRÊT À JUGER 44d2e369bb
 
 # Lot 91, cloud A (serveur) : rapport
 
@@ -12,9 +12,83 @@ Branche `lot91/cloud-a-serveur`, tirée de `dev-lot90` (5b1c637200). Le retrait 
   l'ampleur réelle. Les devis envoyés gardent leur eau.
 - **PRIX QUI CHANGE, nouvelles variantes seulement (D-ACAL-392, réponse directe du fondateur : « Tout suit les panneaux »).** Devis de 48 panneaux affleurants, kit à 720 : la variante × 0,5 passe de 123 500
   à **102 800 TTC**, la × 1,5 de 270 900 à **291 600 TTC**. Aucun devis existant ne bouge.
-- Plus aucune question ouverte pour le fondateur dans ce rapport.
+- **Seconde vague, N1 à N5 : section juste en dessous.** N1, N2 et N3 (enregistrement bloqué) corrigés ; le refus électrique de N3 est à l'écran (cloud B) ; N4, la commande existe déjà.
+- Aucun chiffre servi à un client ne change dans la seconde vague : N2 ne touche que l'écran du vendeur.
 - D1, D3, D4, C21, C22 et A70 à A73 étaient déjà finis et sont partis avec le lot 90 (`lot90-A-RAPPORT.md`).
 - **A74 finie : 106 tests rouges ici, les 106 rouges aussi sur `origin/main`. Zéro dû au lot.**
+
+## Seconde vague : N1 à N5
+
+### N1 (L90I-3) : corrigé, 6540010ddc
+
+- **Cause** : le genre d'une ligne était lu sur le rôle de son article avant son nom. « Main d'oeuvre et pose » sous l'article de suivi passait pour du suivi, donc sans rapport avec « Installation ».
+- **Maintenant** : quand l'article n'a rien à voir avec ce que dit la ligne, c'est la ligne qui compte. Elle reste, avec « gardée, à vérifier : peut faire double avec « Installation » ».
+- « Protection anti-oiseaux », « Installation borne de recharge » et « Transport de gravats » restent aussi, avec le même avis.
+- **Limite** : une ligne qui nomme un matériel (panneau, onduleur, batterie, structure, pompe, variateur) ou reprend un mot de son article est toujours jugée sur l'article.
+- Test par la route, quatre articles porteurs, rouge avant : `test_err_qjr570_ligne_composee.py::…::test_lot91_n1_le_double_est_dit_quel_que_soit_l_article_porteur`. Module entier : 46 tests, OK.
+
+### N2 (L90I-2) : corrigé, d66c4e6802
+
+- **Cause** : l'aperçu d'un devis ouvert ne lisait jamais ses lignes. Il décrivait la proposition du moteur, ou le champ dessiné dans l'atelier (20 panneaux) ; les PDF, eux, lisent les lignes (12).
+- **Maintenant** : `POST ventes/etude-pompage/preview/` avec `devis` décrit la pompe, le variateur, le champ et l'eau des lignes enregistrées. `tailles` et `kit` restent la proposition. Forme inchangée.
+- Test, rouge avant (20 au lieu de 12) : `test_agr123_rafraichir_pompage.py::…::test_lot91_n2_l_ecran_d_un_devis_ouvert_decrit_ses_lignes`, écran, étude rangée et deux PDF au même m³/jour.
+- **Limites** : une ligne modifiée mais pas encore enregistrée ne change pas l'aperçu. Les nombres 74,9 et 36,5 n'ont pas été rejoués ici ; le test utilise une météo fictive.
+- **Pour cloud B** : `PanneauAgricole.jsx` titre « Pompe proposée » ; sur un devis ouvert, c'est maintenant la pompe du devis.
+
+### N3 : deux causes, une au serveur, une à l'écran
+
+**« Enregistrer » bloqué après une 502 (L90I-2) : corrigé au serveur, 44d2e369bb.**
+
+- **Cause** : le serveur réserve la requête avant de la traiter. Si son processus est tué, la réservation reste « en cours » pendant 15 minutes et le même « Enregistrer » est refusé. Changer une date
+  changeait la requête, d'où le déblocage.
+- **Maintenant** : un verrou PostgreSQL accompagne la réservation et tombe avec la connexion du processus. Le même geste repasse tout de suite ; une requête qui tourne vraiment est toujours refusée.
+- Test, connexion réellement coupée : `test_agnr40_atomic_idempotent.py::…::test_reservation_en_cours_bloque_un_second_post` ; rouge si seule l'expiration décide.
+- **Portée** : toutes les actions qui utilisent ce mécanisme (`core/idempotency.py`). Leurs 52 modules de test ont été joués, `test_api_generer_devis` pour son seul test de double envoi. Trois rouges
+  dans `test_reception_abimes`, dus à ma première version, corrigés ; ce module et sept autres rejoués sur la version finale, OK. Les autres n'ont pas été rejoués après cette retouche : la CI les juge.
+- **Limites** : je n'ai pas lu les journaux de l'ERP d'essai, donc je ne sais pas pourquoi le processus est mort. Avec pgbouncer (éteint par défaut), les 15 minutes restent. Si le processus meurt après
+  avoir enregistré, le renvoi peut répondre « modifié depuis l'ouverture » : il faut recharger la page.
+
+**409 du refus électrique après une pose (L90I-6) : le serveur a raison, l'écran le range mal. Pour cloud B.**
+
+- **Cause** : la justification de la terre manque, donc le devis n'est pas mis à jour ; la conception, elle, est enregistrée. Le service lève un 422 que la route sert en 409
+  (`calepinage/views/calepinages.py::_statut_refus_devis`).
+- `ToitureDesign.jsx` l. 762 traite tout 409 comme un conflit de devis et sort avant `bloquageElectrique(err)`, l. 777. La liste des points bloquants et « Passer outre » ne s'affichent donc jamais.
+- **À faire** : tester `bloquageElectrique(err)` avant `code === 409`. La fonction accepte déjà les deux statuts. Le test `ToitureDesign.acalResyncRefus.test.jsx` simule un 422, que le serveur n'envoie
+  plus : le passer en 409. Lu dans le code, pas rejoué à l'écran.
+
+### N4, ACAL2060 : la commande existe déjà
+
+```bash
+docker compose exec -T django_core python manage.py acal_dryrun_coupures_signature
+```
+
+- **Ligne à lire** : la dernière, « cas limite (signés à partir de la date mais avant l'instant réel) : N ». N = 0 veut dire qu'aucune signature n'est tombée entre le 6 décembre 00:00 (heure de
+  Casablanca) et la mise en service enregistrée par l'ERP : la condition de D-ACAL-389 est tenue. Chaque devis signé est listé avec sa date.
+- Si la sortie dit « instant réel … : non posé », le nombre ne prouve rien : le dire et s'arrêter.
+- **N'écrit rien** : `ventes/management/acal_dryrun_commun.py` l. 73, `SET TRANSACTION READ ONLY`, PostgreSQL refuse toute écriture ; l. 79, la transaction est annulée d'office. La sortie doit afficher
+  « transaction_read_only = on ».
+- **Ne met rien en file** : la commande ne fait que lire `Devis`, `DevisSignature` et la clé de mise en service ; aucun `delay`, `apply_async`, `save` ni `create` dans son code.
+- **Ne pose pas l'instant qu'elle lit** : seul un processus serveur l'écrit (`selectors_deploiement.py::brancher_mise_en_service`, l. 227 ; `core/health.py::est_processus_serveur`, l. 471).
+- Sept tests, OK, dont `AcalDryrunCoupuresSignatureTests::test_aucune_ligne_modifiee`. Pas jouée sur la production.
+- **Dépôt public** : la sortie porte des références de devis, sans nom ni montant. Ne coller que les nombres.
+
+### N5 : les tâches encore ouvertes
+
+| Tâche | État | Suite |
+|---|---|---|
+| ACAL464 | **prouvée par test ; l'étiquette GATED est périmée** : les deux champs de fiche existent, le calcul aussi | `test_calx162_niveau_irradiance.py`, huit tests `test_acal464_…`, OK. Interrupteur éteint par défaut (D-ACAL-305, à confirmer par le fondateur) |
+| ACAL2150 | prouvée par test | tests cités au rapport du lot 90, A71 ; à cocher |
+| ACAL2178 | prouvée par test côté serveur | `test_api_equipements.py` et `test_agr125_parite_devis.py::test_dacal322_…` ; le choix d'une pompe ne modifie jamais le devis, c'est voulu et dit |
+| ACAL2060 | prouvée par test ; reste le compte de N4 | orchestrateur, puis l'annexe en PDF |
+| ACAL2173 | nombre de requêtes et file prouvés par test (deux tests `test_lot90_…`, OK) | écran : 50 lignes en moins de 5 s sur la pile de revue au repos |
+| ACAL2149 | commande prouvée par test | bloquée PVGIS, puis liste à montrer au fondateur |
+| ACAL2147, ACAL2148 | bloquées PVGIS et fondateur | déjà répondu : attendre la liste chiffrée (D-ACAL-381) |
+| ACAL1917 | bloquée PVGIS, ou fondateur | question : « Je recommande d'accepter « en attente de la simulation » juste après un enregistrement, le % revenant ensuite : d'accord ? » |
+| ACAL487 | écran ; l'étiquette GATED semble périmée, le réglage du mois est dans `viewerSoleil.ts` | voir la page client |
+| ACAL2166, ACAL2170, ACAL1286, ACAL1346, ACAL1347, ACAL1426 | écran | cloud B ou orchestrateur ; ACAL2170 demande aussi un résultat simulé (PVGIS) |
+| ACAL351, 490, 1031, 1254, 1327, 1449, 1554, 1673, 1757, 1841, 1975, 2028, 2029, 2035, 2052 | écran (acceptations) | orchestrateur ; celles qui relisent une production attendent PVGIS |
+
+Je n'ai pas écrit de nouveau test pour N5 : là où un test suffit, il existait déjà.
 
 ## Le retrait des doubles (D-ACAL-387)
 
