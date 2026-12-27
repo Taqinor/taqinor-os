@@ -19,6 +19,8 @@ import {
   TRACKED_KEYS,
   SECTION_FIELDS,
   CHAMPS_SITE,
+  CHAMPS_ENSEMBLE,
+  champsMisEnCause,
   usersAvecResponsable,
   DEFAULT_CANAL,
 } from './draftCore.js'
@@ -394,4 +396,49 @@ test('création — lien Maps et rattachement saisis puis vidés : absents de la
   const charge = chargeCreation(vides)
   assert.equal('lien_maps' in charge, false)
   assert.equal('ville_reference' in charge, false)
+})
+
+// L5F-136 — les champs qui voyagent ensemble. Un cas par groupe : [ce que le groupe dit, ses champs].
+const GROUPES = [
+  ['perdu et son motif', 'perdu', 'motif_perte'],
+  ['« été différent » et la facture d\'été', 'ete_differente', 'facture_ete'],
+  ['la position (et son effacement)', 'gps_lat', 'gps_lng'],
+  ['les heures d\'ouverture', 'heure_debut', 'heure_fin'],
+  ['le contrat et l\'option tarifaire', 'contrat_electricite', 'option_tarifaire_bt'],
+  ['la catégorie et ses réponses', 'categorie_commerciale', 'reponses_categorie'],
+  ['le dossier de subvention et sa date', 'dossier_subvention', 'dossier_subvention_le'],
+  ['le niveau statique et son origine', 'niveau_statique_m', 'niveau_statique_source'],
+  ['le débit du forage et son origine', 'debit_forage_m3h', 'debit_forage_source'],
+  ['le besoin en eau et son origine', 'besoin_eau_m3j', 'besoin_eau_source'],
+  ['la HMT et son origine', 'pompe_hmt_m', 'pompe_hmt_source'],
+]
+const REFUS = ['Refusé.']
+
+for (const [titre, a, b] of GROUPES) {
+  test(`champs ensemble — ${titre} : l'un refusé retient l'autre, jamais la note`, () => {
+    assert.deepEqual(champsMisEnCause({ [a]: REFUS }, ['note', a, b]), [a, b])
+    assert.deepEqual(champsMisEnCause({ [b]: REFUS }, ['note', a, b]), [a, b])
+    // Le serveur nomme celui qui manquait : c'est celui qui est parti seul qui attend.
+    assert.deepEqual(champsMisEnCause({ [b]: REFUS }, ['note', a]), [a])
+  })
+}
+
+test('champs ensemble — chaque groupe a son cas, aucun champ n\'est dans deux groupes ni inconnu de la fiche', () => {
+  assert.deepEqual(CHAMPS_ENSEMBLE, GROUPES.map(([, ...champs]) => champs))
+  const tous = CHAMPS_ENSEMBLE.flat()
+  assert.equal(new Set(tous).size, tous.length)
+  assert.deepEqual(tous.filter((k) => !TRACKED_KEYS.includes(k)), [])
+})
+
+test('champs ensemble — la charge lie aussi l\'effacement de la position et la facture d\'été', () => {
+  assert.deepEqual(toPayload({ gps_lat: '', gps_lng: '' }), { gps_lat: null, gps_lng: null, effacer_gps: true })
+  assert.deepEqual(toPayload({ ete_differente: false }), { ete_differente: false, facture_ete: null })
+})
+
+test('champs mis en cause — un champ sans groupe est seul ; un refus sans champ envoyé n\'en désigne aucun', () => {
+  const envoyes = ['email', 'facture_hiver', 'note']
+  assert.deepEqual(champsMisEnCause({ email: REFUS, error: { code: 'validation_error' } }, envoyes), ['email'])
+  for (const rien of [{ detail: 'Verrouillé.' }, { non_field_errors: REFUS }, { error: {} }, { ville: REFUS }, REFUS, 'texte', null]) {
+    assert.deepEqual(champsMisEnCause(rien, envoyes), [])
+  }
 })

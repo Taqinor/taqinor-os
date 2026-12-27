@@ -213,6 +213,34 @@ export function signatureCharge(state) {
   )
 }
 
+// L5F-136 — les champs qui voyagent ENSEMBLE : une valeur n'a de sens qu'avec l'autre. Quand le serveur en refuse un,
+// tout son groupe attend la correction ; les autres champs, eux, peuvent partir.
+// Deux raisons d'être ici : la charge envoyée les lie (`toPayload`), ou une règle croisée du serveur les juge à deux.
+export const CHAMPS_ENSEMBLE = [
+  ['perdu', 'motif_perte'],                          // « perdu » exige un motif
+  ['ete_differente', 'facture_ete'],                 // décocher « été différent » vide la facture d'été (`toPayload`)
+  ['gps_lat', 'gps_lng'],                            // une position, ou son effacement (`effacer_gps`, posé par `toPayload`)
+  ['heure_debut', 'heure_fin'],                      // une plage de 0 h est refusée
+  ['contrat_electricite', 'option_tarifaire_bt'],    // le bi-horaire exige le contrat force motrice
+  ['categorie_commerciale', 'reponses_categorie'],   // les questions permises dépendent de la catégorie
+  ['dossier_subvention', 'dossier_subvention_le'],   // déposé, accordé ou refusé : la date est obligatoire
+  // Une origine se choisit avec sa valeur ; partie seule, la valeur reçoit du serveur une origine que personne n'a choisie.
+  ['niveau_statique_m', 'niveau_statique_source'],
+  ['debit_forage_m3h', 'debit_forage_source'],
+  ['besoin_eau_m3j', 'besoin_eau_source'],
+  ['pompe_hmt_m', 'pompe_hmt_source'],
+]
+
+// Le champ et ceux qui voyagent avec lui.
+const groupeDe = (cle) => CHAMPS_ENSEMBLE.find((g) => g.includes(cle)) || [cle]
+
+// Parmi les champs ENVOYÉS, ceux qu'un refus met en cause : nommés par le serveur, ou du groupe d'un champ nommé (il
+// peut nommer celui qui MANQUAIT). Liste vide : le refus ne désigne aucun champ envoyé (`detail` seul…).
+export function champsMisEnCause(reponse, envoyes) {
+  if (!reponse || typeof reponse !== 'object' || Array.isArray(reponse)) return []
+  return envoyes.filter((k) => groupeDe(k).some((membre) => has(reponse, membre)))
+}
+
 // VX249(b) — un champ « suggéré » : à la CRÉATION uniquement, une valeur par
 // défaut VX93 (owner=moi, dernière ville) non encore touchée. Dérivé de l'état
 // (pas d'état `touched` séparé) : dès que l'utilisateur édite, la clé entre
