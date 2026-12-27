@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk, createAction } from '@reduxjs/toolkit'
 import crmApi from '../../../api/crmApi'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { createCancellableThunk, dedupeInFlight } from '../../../lib/thunkHelpers'
+import { suivreEcriture } from '../workspace/echangesLead'
 import { pending, settleLoading, rejected } from '../../../lib/reducersChargement'
 
 // VX164 — garde anti-course PAR RESSOURCE sur les `update*.fulfilled` :
@@ -137,8 +138,8 @@ export const createLead = createAsyncThunk('crm/createLead', async (data, { reje
 
 export const updateLead = createAsyncThunk('crm/updateLead', async ({ id, data }, { rejectWithValue }) => {
   try {
-    const res = await crmApi.updateLead(id, data)
-    return res.data
+    // Suivie : une fiche lue pendant cette écriture ne montre pas l'ancienne étape pour bonne.
+    return await suivreEcriture(id, async () => (await crmApi.updateLead(id, data)).data)
   } catch (err) {
     return rejectWithValue(err.response?.data ?? err.message)
   }

@@ -13,6 +13,7 @@ import { refusEtape } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
 import { toastWithUndo } from '../../../lib/toast'
 import { getPrefetched, clearPrefetched, LOGOUT_EVENT } from './leadPrefetch'
+import { echangeDe, viderEchanges } from './echangesLead'
 import { relireConceptionLead } from './useConceptionLead'
 import fieldLabels from './fieldLabels'
 import { ecrireStockage, retirerStockage } from '../../../lib/stockageBestEffort.js'
@@ -80,16 +81,6 @@ function suiviDe(suivis, id) {
   return suivis.get(id)
 }
 
-// Les écritures d'un lead, TOUTES fenêtres confondues : une fiche fermée laisse partir son envoi, la fiche rouverte doit le
-// connaître. `ecritures` = combien sont parties, `enAttente` = combien attendent leur réponse, `fin` = la fin de la dernière
-// demandée, `enVol` = l'auteur et les valeurs de celle qui est chez le serveur, `rendue` = la fiche rendue par la dernière
-// réussie. Une seule est en vol à la fois par lead.
-const echanges = new Map()
-function echangeDe(id) {
-  const cle = String(id)   // l'adresse donne un texte, la fiche un nombre
-  if (!echanges.has(cle)) echanges.set(cle, { ecritures: 0, enAttente: 0, fin: null, enVol: null, rendue: null })
-  return echanges.get(cle)
-}
 // Les valeurs qu'une AUTRE fenêtre est en train d'enregistrer sur ce lead, ou `null`.
 function enVolAilleurs(id, moi = null) {
   const enVol = id == null ? null : echangeDe(id).enVol
@@ -98,7 +89,7 @@ function enVolAilleurs(id, moi = null) {
 const fenetres = new Set()   // chaque fenêtre ouverte : `(id, auteur, action)` à chaque départ et retour d'écriture
 const prevenir = (...faits) => fenetres.forEach((recevoir) => recevoir(...faits))
 /** oublierEchanges — plus aucune écriture attendue (tests, et déconnexion : la session suivante n'attend pas celles d'avant). */
-export function oublierEchanges() { echanges.clear(); dernieresOuvertures.clear(); horsSession.clear() }
+export function oublierEchanges() { viderEchanges(); dernieresOuvertures.clear(); horsSession.clear() }
 if (typeof window !== 'undefined') window.addEventListener(LOGOUT_EVENT, oublierEchanges)
 
 // Aucune réponse du serveur, ou une panne : l'envoi a peut-être été écrit. Un refus (4xx), lui, n'a rien écrit.

@@ -14,6 +14,7 @@ import crmApi from '../../../api/crmApi'
 import { finDeCoupure } from '../../../lib/apiError'
 import { toast } from '../../../ui'
 import { NEW_STAGE, PIPELINE_STAGES } from '../stages'
+import { updateLead } from '../store/crmSlice'
 import { useLeadDraft, oublierEchanges, departLecture, marquerFicheLue } from './useLeadDraft'
 
 // Seul le réseau est simulé, avec le toast et la question de sortie (réponse pilotée par test, « Rester » par défaut).
@@ -404,6 +405,46 @@ describe('fiche fermée puis rouverte avant la réponse de l’envoi', () => {
       await attendre(0)
       expect(crmApi.getLead).not.toHaveBeenCalled()
       expect(h.result.current.field('ville')).toBe('Rabat')
+    })
+
+    // Le kanban et la fenêtre « perdu » écrivent par le store, sans passer par la fiche.
+    const deplacerDansLeKanban = (stage) => { updateLead({ id: 1, data: { stage } })(vi.fn(), () => ({}), undefined) }
+
+    it('étape changée dans le kanban pendant cette lecture : la fiche se relit après la réponse et montre la nouvelle', async () => {
+      const [, apres] = PIPELINE_STAGES
+      const arriver = partir()
+      deplacerDansLeKanban(apres)
+      await attendre(0)
+      const h = ouvrirLue(arriver())
+      await repondre()
+      await attendre(0)
+      expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+      expect(h.result.current.field('stage')).toBe(apres)
+    })
+
+    it('étape du kanban enregistrée avant l’arrivée de cette lecture : la nouvelle est à l’écran dès le premier rendu', async () => {
+      const [, apres] = PIPELINE_STAGES
+      const arriver = partir()
+      deplacerDansLeKanban(apres)
+      await attendre(0)
+      await repondre()
+      const h = ouvrirLue(arriver())
+      expect(h.result.current.field('stage')).toBe(apres)
+      await attendre(0)
+      expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+      expect(h.result.current.field('stage')).toBe(apres)
+    })
+
+    it('écriture du kanban refusée : l’enregistrement de la fiche n’en est pas retenu', async () => {
+      const h = ouvrir()
+      deplacerDansLeKanban(PIPELINE_STAGES[1])
+      await attendre(0)
+      taper(h, 'Rabat')
+      await attendre(DELAI_MS)
+      expect(enRoute).toHaveLength(1)   // une écriture à la fois par lead
+      await repondre('panne'); await repondre()
+      expect(base).toMatchObject({ ville: 'Rabat', stage: NEW_STAGE })
+      expect(h.result.current.dirty).toBe(false)
     })
 
     it('brouillon gardé déjà égal à la fiche lue : rien à envoyer ni à relire, le brouillon est vidé', async () => {
