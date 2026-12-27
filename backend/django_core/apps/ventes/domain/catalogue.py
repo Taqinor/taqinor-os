@@ -1026,6 +1026,9 @@ def classer_produit(nom, prestation_exclue=True):
     if _est_panneau(nom or '', exclut=_exclut_panneau, prestation_exclue=False):
         if not (prestation_exclue and _est_prestation(nom)):
             return 'panneau'
+        # A65 : « Structure de montage pour panneaux » est la structure ; « Pose de la structure … », un travail.
+        if n.startswith('structure'):
+            return 'structure'
         return next((role for role in ('installation', 'transport') if role in n), None)
     if 'batterie' in n:
         return 'batterie'
