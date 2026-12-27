@@ -343,7 +343,9 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
             reste, avec son heure (Casablanca) + Réessayer. */}
         {perimee && (
           <BlocPanne role="status" className="mb-2" data-testid="file-pas-a-jour" onReessayer={charger}>
-            Pas à jour — le serveur n’a pas répondu. Liste à jour à {heureCasa(reussite?.instant)?.replace(':', ' h ')}.
+            Pas à jour — le serveur n’a pas répondu.
+            {/* L'heure ne vaut que pour les lignes du segment affiché. */}
+            {reussite?.scope === scope && ` Liste à jour à ${heureCasa(reussite.instant)?.replace(':', ' h ')}.`}
           </BlocPanne>
         )}
         {loading ? (
