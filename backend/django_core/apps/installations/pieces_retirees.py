@@ -107,20 +107,32 @@ def _rattacher(marque):
         ).update(checklist_item=etape)
 
 
+def _chantier_de(piece):
+    """Le chantier de la fiche qui porte ``piece`` : le sien, ou celui de son
+    intervention (``object_id`` n'est alors pas un numéro de chantier)."""
+    from .models import Installation, Intervention
+    if piece.content_type.model == 'intervention':
+        interv = Intervention.objects.filter(
+            pk=piece.object_id, company_id=piece.company_id).select_related('installation').first()
+        return interv and interv.installation
+    return Installation.objects.filter(
+        pk=piece.object_id, company_id=piece.company_id).first()
+
+
 def retirer(piece, user, chantier=None):
     """PUBLIC — retire ``piece`` de la fiche de son chantier : marque, ligne au
     fil (qui, quand), entrée de corbeille. Renvoie la marque ; ``None`` si le
     chantier n'existe plus. Une pièce déjà retirée garde sa marque.
-    ``chantier`` : à donner pour une pièce portée par une intervention.
+    ``chantier`` : par défaut, celui de la fiche ou de l'intervention qui la
+    porte (``_chantier_de``).
     D-CHL5-96 : portée par un document signé, 409 sauf passe-outre."""
     from apps.records.models import Attachment
     from core.events import record_soft_deleted
 
     from .activity import log_note
-    from .models import Installation, PieceChantierRetiree
+    from .models import PieceChantierRetiree
     from .photos_pv import exiger_retirable
-    chantier = chantier or Installation.objects.filter(
-        pk=piece.object_id, company_id=piece.company_id).first()
+    chantier = chantier or _chantier_de(piece)
     if chantier is None:
         return None
     auteur = user if getattr(user, 'pk', None) else None

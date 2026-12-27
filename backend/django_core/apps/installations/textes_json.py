@@ -17,6 +17,13 @@ from .field_capture import CARACTERISTIQUES_MAX_VALEUR, cle_de_caracteristique
 _ABSENT = object()
 
 
+def porte_un_texte_reserve(objet, champ, user):
+    """PUBLIC — le JSON ``champ`` de ``objet`` (``None`` : rien) porte-t-il un
+    texte que ce compte ne lit pas ? L'effacer l'emporterait."""
+    valeur = getattr(objet, champ, None)
+    return bool(valeur) and texte_libre.lecture(copy.deepcopy(valeur), user) != valeur
+
+
 def _porte_mention(valeur):
     return texte_libre.MENTION in json.dumps(valeur, ensure_ascii=False)
 
