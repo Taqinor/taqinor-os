@@ -2998,13 +2998,13 @@ def prochain_jalon_client_portail(company, client_id):
                  .order_by('-date_creation')
                  .values_list('id', 'reference'))
     for chantier_id, reference in chantiers:
-        jalon = jalons_du_chantier(company, chantier_id).filter(
-            atteint=False).first()
+        jalon = jours_reels.prochain_jalon_dit(
+            company, chantier_id, jalons_du_chantier(company, chantier_id))
         if jalon is not None:
             return {
                 'chantier_id': chantier_id,
                 'chantier_reference': reference,
-                **jours_reels.jalon_dit(company, chantier_id, jalon),
+                **jalon,
             }
     return None
 

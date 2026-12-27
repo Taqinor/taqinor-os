@@ -270,7 +270,12 @@ def jalons_dits_au_client(company, chantier_id, jalons):
     return dits
 
 
-def jalon_dit(company, chantier_id, jalon):
-    """``{libelle, date_jalon}`` du « prochain jalon » : la même règle."""
-    _, libelle, jour = jalons_dits_au_client(company, chantier_id, [jalon])[0]
-    return {'libelle': libelle, 'date_jalon': jour}
+def prochain_jalon_dit(company, chantier_id, jalons):
+    """``{libelle, date_jalon}`` du « prochain jalon », ou ``None`` : le premier
+    NON ATTEINT tel que DIT au client (:func:`jalons_dits_au_client`). Une
+    réception sans PV signé, cochée au portail, reste donc à venir ici comme
+    dans la liste des jalons et sur la page de suivi."""
+    for jalon, libelle, jour in jalons_dits_au_client(company, chantier_id, jalons):
+        if not jalon.atteint:
+            return {'libelle': libelle, 'date_jalon': jour}
+    return None

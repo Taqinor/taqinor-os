@@ -677,3 +677,77 @@ class PhrasesQueLeDetecteurLaissaitPasserTests(SimpleTestCase):
         for texte in CHANTIER_SANS_MONTANT:
             with self.subTest(texte=texte):
                 self.assertEqual(M.sans_montant(texte, '[x]', expression=True), texte)
+
+
+#: Rejeu 15 — un nombre porté par une marque de monnaie, avant ou après, est un
+#: montant ; le nombre voisin (rang, date, téléphone, quantité) reste entier.
+MONNAIE_QUI_ECHAPPAIT = [
+ ('Reste 1.2M DH à payer', 'Reste [x] à payer'), ('Projet à 1,2 M DH', 'Projet à [x]'), ('1,2 M€', '[x]'),
+ ('3 millions DH', '[x]'), ('2 millions de drahem', '[x]'), ('DH 1.2M', '[x]'), ('DH 12 mille', '[x]'),
+ ('Payé 12 000 (DH) hier', 'Payé [x] hier'), ('Vu Karim, 12 000 [DH] hier', 'Vu Karim, [x] hier'),
+ ('12 000 (en dirhams) vus', '[x] vus'), ('12 000 (DH cash) vus', '[x] (DH cash) vus'), ('(900) DH', '[x]'),
+ ('(DH) 12 000', '[x]'), ('DH (12 000)', '[x]'), ('Montant (DH) : 12 000', 'Montant [x]'),
+ ('Réparation 1 200,- DH', 'Réparation [x]'), ('Réparation 1 200.- DH', 'Réparation [x]'), ('900/- DH', '[x]'),
+ ('Réparation 1 200,- voir Karim', 'Réparation [x] voir Karim'), ('DH-900', '[x]'), ('1’200 DH', '[x]'),
+ ('drahem 500', '[x]'), ('500 drahem au gardien', '[x] au gardien'), ('500 drhm', '[x]'), ('500 dhm', '[x]'),
+ ('derham 500', '[x]'), ('500 derham', '[x]'), ('5 dirhem', '[x]'), ('500 dh.', '[x].'), ('dh. 500', '[x]'),
+ ('500 dhs.', '[x].'), ('cinq mille drahem', '[x]'), ('درهم 500', '[x]'), ('500 درهم', '[x]'), ('500 د.م', '[x]'),
+ ('٥٠٠ درهم', '[x]'), ('Rangée 3 - DH 900', 'Rangée 3 - [x]'), ('panneau 3 DH 900', 'panneau 3 [x]'),
+ ('panneau 12\nDH 900 payé', 'panneau 12\n[x] payé'), ('lot 4 1 200 DH', 'lot 4 [x]'),
+ ('le 12/11 900 DH', 'le 12/11 [x]'), ('06 61 22 33 44 900 DH', '06 61 22 33 44 [x]'),
+ ('DH 900 3 panneaux', '[x] 3 panneaux'), ('12 DH 50', '[x]'), ('un DH 63 payé', 'un [x] payé'),
+ ('câble 10 m DH 63', 'câble 10 m [x]'), ('900 DH 125 A', '[x] DH 125 A'), ('40 et DH 63', '40 et [x]'),
+]
+#: « DH » devant un nombre reste un prix dès que rien ne nomme un appareil, et
+#: un prix écrit à côté d'une référence part seul.
+PRIX_A_COTE_D_UN_APPAREIL = [
+ ('Coffret DH 40 et 900 DH', 'Coffret DH 40 et [x]'), ('Coffret DH 40 et DH 900', 'Coffret DH 40 et [x]'),
+ ('Coffret DH 40 et DH 63 payé', 'Coffret DH 40 et [x] payé'), ('Coffret DH 63 40 DH', 'Coffret DH 63 [x]'),
+ ('Coffret DH 40 et DH 63 : 900 DH', 'Coffret DH 40 et DH 63 : [x]'), ('Coffret : DH 63', 'Coffret : [x]'),
+ ('Coffret remis au gardien DH 50', 'Coffret remis au gardien [x]'), ('Coffret facturé DH 63', 'Coffret facturé [x]'),
+ ('DH 63 et DH 125', '[x] et [x]'), ('Nacelle 50 DH 63 coffrets', 'Nacelle [x] 63 coffrets'),
+ ('OK pour 10K', 'OK pour [x]'), ('OK pour 45K TTC', 'OK pour [x] TTC'), ('Offre à 45K', 'Offre à [x]'),
+ ('Offre à 45K hybride', 'Offre à [x] hybride'), ('Prix hybride : 45K', 'Prix hybride : [x]'),
+]
+REFERENCES_D_APPAREIL = [
+ 'Coffret DH 40 et DH 63', 'Coffret DH 40 et DH 63 à refixer', 'Coffrets DH 40, DH 63 et DH 125',
+ 'Coffret DH 40/DH 63', 'Coffret DH 63 ou DH 80 selon stock', 'Disjoncteurs DH 63 et DH 125',
+ 'Disjoncteur DH 40 puis DH 63 A', 'Disjoncteur différentiel DH 63 à changer', 'Coffret AC Schneider DH 63 posé',
+ 'Calibre DH 63', 'Interrupteur sectionneur DH 125 kA', 'Sectionneur DH 100 posé', 'DH 63 du coffret à changer',
+ '2 DH 63 et 1 DH 125 A', 'Poser DH 63 puis DH 40', 'Remplacer DH 63 par DH 125', 'DH 30 mA à tester',
+ 'Coffret DH (3 pôles)', 'Rail MAD-12', 'Réglé en DH. 3 panneaux posés',
+ 'OK pour 10K hybride', 'OK pour 10K Deye', 'OK pour 12K kWc', 'Onduleur OK pour 12K', 'Offre de 10K hybride',
+ 'Prix 10K hybride à revoir', 'Batterie 10K OK',
+]
+#: Décision fondateur en attente : un nombre nu SANS aucune marque de monnaie.
+#: Cette table FIGE le comportement du 27/12/2026, elle ne le justifie pas.
+NOMBRES_NUS_EN_ATTENTE = [
+ ('Karim 12K', 'Karim 12K'), ('onduleur à 18 500', 'onduleur à 18 500'), ('marge de 20 %', 'marge de 20 %'),
+ ('remise de 5 %', 'remise de 5 %'), ('bénéfice 12 000', 'bénéfice 12 000'), ('Karim 12 000', 'Karim 12 000'),
+ ('60 000 encaissés', '60 000 encaissés'), ('Voir Karim pour les 12K', 'Voir Karim pour les 12K'),
+ ('12K pour Karim', '12K pour Karim'), ('Prends 12K', 'Prends 12K'), ('Coffret posé 8 500', 'Coffret posé 8 500'),
+]
+
+
+class MarquesDeMonnaieTests(SimpleTestCase):
+    def test_la_monnaie_est_masquee_et_elle_seule(self):
+        for phrase, attendu in MONNAIE_QUI_ECHAPPAIT + PRIX_A_COTE_D_UN_APPAREIL:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), attendu)
+
+    def test_une_reference_d_appareil_est_lue_mot_pour_mot(self):
+        for phrase in REFERENCES_D_APPAREIL:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), phrase)
+
+    def test_nombre_nu_fige_en_attendant_la_decision_du_fondateur(self):
+        # Décision fondateur en attente : ne pas lire cette table comme une règle.
+        for phrase, actuel in NOMBRES_NUS_EN_ATTENTE:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), actuel)
+
+    def test_le_multiplicateur_compte_dans_la_somme_lue(self):
+        for phrase, somme in (('1.2M DH', 1200000), ('1,2 MDH', 1200000), ('12 mille DH', 12000), ('DH 12K', 12000),
+                              ('5 KDH', 5000), ('drahem 500', 500), ('Rangée 3 - DH 900', 900)):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.montants_en_dirhams(phrase), [somme])

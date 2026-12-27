@@ -1512,9 +1512,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         att = Attachment.objects.create(
             company=inst.company, content_type=ct, object_id=inst.id,
             uploaded_by=request.user, phase=phase, **meta)
-        label = 'drone' if phase == 'drone' else 'relevé'
+        quoi = 'Relevé drone' if phase == 'drone' else 'Relevé'
         activity.log_note(inst, request.user,
-                          f"Relevé {label} ajouté : {att.filename}")
+                          f"{quoi} ajouté : {att.filename}")
         from apps.records.serializers import AttachmentSerializer
         return Response(AttachmentSerializer(att).data, status=status.HTTP_201_CREATED)
 
