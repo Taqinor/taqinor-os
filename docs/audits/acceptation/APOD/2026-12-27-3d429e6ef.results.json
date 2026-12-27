@@ -1,0 +1,58 @@
+{
+ "sha": "3d429e6ef2613efd987fe503614e45c1cf23bbe1",
+ "date": "2026-12-27",
+ "groupe": "APOD",
+ "verdict": "PASS",
+ "couvre": [
+  "APOD5"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "rejeuA",
+   "taches": [
+    "APOD5"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot7/verdicts/rejeu-A-apod5.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Rejeu en direct par un relecteur neuf (opus) sur la pile de revue au commit 8df7bcda8a (branche du lot 7) : cinq gardes, chacune avec le Directeur, l’Administrateur (rôle portant « Voir le journal ») et le Commercial ; « Annuler » puis « Passer outre », une ligne au journal par passe-outre ; 0 FAIL, 0 non jouable. Prérequis posés par l’orchestrateur (droit du journal, compte support, contrat signé visible du Commercial)."
+  },
+  {
+   "id": "sondes",
+   "taches": [
+    "APOD5"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot7/sondes/apres-3d429e6ef2.log",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "`scripts/sonde.py --toutes APOD --local` par l’orchestrateur : 23 sondes, `repro` True sur le commit audité 59c916c6be (`docs/audits/l5-chantiers/lot7/sondes/avant-59c916c6be.log`), `repro` False sur 3d429e6ef2."
+  }
+ ]
+}

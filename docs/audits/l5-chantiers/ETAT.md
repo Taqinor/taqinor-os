@@ -1,10 +1,51 @@
 # Chantiers L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 27/12/2026, fin du lot 6 (branche `dev-l5-chantiers-lot6`, PR #1764, une seule fusion par la file ;
-NON déployé : le déploiement est le geste de Reda). Les lots 1 à 5 sont sur `main` (lot 5 déployé le 26/12 à sa demande).
+Dernière écriture : 27/12/2026, fin du lot 7 (branche `dev-l5-chantiers-lot7`, PR #1787, une seule fusion par la file ;
+NON déployé : le déploiement est le geste de Reda — le lot 6 non plus). Les lots 1 à 6 sont sur `main`. La page publique
+du devis (`apps/web`), elle, part en ligne à la fusion.
 
-**Prochaine action unique** : les réponses de Reda (section « Lot 6 : ce qui attend Reda »). La campagne est finie :
-320 tâches, 314 cochées à preuve, 6 ouvertes, chacune avec sa raison ci-dessous. Rien d'autre n'est dû.
+**Prochaine action unique** : les réponses de Reda (section « Lot 7 : ce qui attend Reda »). La campagne est finie :
+320 tâches, 316 cochées à preuve, 4 ouvertes, non jouables sur la pile de revue (raisons au lot 6). Rien d'autre n'est dû.
+
+## Lot 7 : état final (27/12/2026, PR #1787, branche `dev-l5-chantiers-lot7`, tête de code 3d429e6ef2)
+- Décisions du fondateur du 27/12 construites : D-CHL5-92 à 98 (`docs/audits/decisions.yml`).
+- Construit : détection LARGE des montants pour le lecteur sans droit sur les prix (nombres nus, « 12K », pourcentages
+  masqués sauf unité ou matériel COLLÉ au nombre ; marques listées gardent leur modèle lisible ; « DH 63 » seul reste
+  masqué), y compris dans les PDF que le Technicien ouvre lui-même ; détection STRICTE des documents inchangée (0
+  différence sur 71 852 textes) ; ajouts du Technicien à un ticket SAV gardés ; « Corriger le client » à tout statut
+  avec un aperçu qui nomme chaque document (ce qui passe au nouveau nom, ce qui reste à l'ancien, quoi faire) ;
+  super-utilisateur = Directeur partout (148 droits, mêmes boutons) ; un Directeur n'est géré que par un Directeur
+  (écran, action groupée éteinte avec sa raison, SCIM) ; photo sous réception signée : grisée avec sa raison, passe-outre
+  et corbeille pour le Directeur ; dossier 82-21 compté dès « Déposé » ; échéancier identique renvoyé sans ligne de
+  passe-outre ; page client « modifié après acceptation » (jour du Maroc calculé sans `Intl`) ; 23 sondes APOD réparées.
+- Cochées : APOD5 (cinq gardes × trois comptes, 0 FAIL ; 23 sondes `repro` True à 59c916c6be, False à 3d429e6ef2) et
+  ACHT1922 (deux relecteurs neufs ; les cinq phrases de la tâche masquées, « Coffret DH 63 » intact).
+- Rejeux en direct : quatre relecteurs neufs (A, B1, B2 sur 8df7bcda8a ; F sur 1f6de4fed3 ; G sur 3d429e6ef2) et une
+  critique du diff serveur (`lot7/verdicts/`). Défauts trouvés et corrigés dans le lot : PDF du Technicien, texte après
+  un montant, ajouts SAV perdus, fiche en lecture seule pour le super-utilisateur, dialogue du client contradictoire,
+  montant lisible quand un mot de matériel est ailleurs dans la phrase, petits montants suivis de mots, « Désactiver »
+  groupé offert puis refusé, réception signée sur le chantier absente de l'aperçu.
+- Gel K10 (`test_gel_l5_chantiers.py`) et `test_regime.py` : non modifiés par le lot 7.
+- Limites connues, gardées et dites :
+  - plusieurs phrases RECOLLÉES sur une ligne sans ponctuation sur-masquent une mesure technique qui suit une phrase
+    d'argent (« rendement 21 % », « Huawei 10K ») ; un calibre sans unité après un verbe est masqué (« la PAC prend
+    125 ») ; un champ qui ne contient qu'un nombre, « production 4500 », « Karim 2026 » restent lisibles ;
+  - l'aperçu de « Corriger le client » liste deux fois « Livraison du matériel LIV-… » quand deux brouillons de
+    livraison portent le même numéro (il ne les distingue pas) ; il n'annonce pas les contrats de maintenance, tickets
+    SAV, avoirs, paiements suivants ni les PDF figés de réception et de livraison, qui restent à l'ancien nom ;
+  - le compte rendu PDF ouvert par le bureau garde les textes entiers (détection stricte) : « marge de 20 % » et un
+    petit montant sans monnaie y restent ; non vérifié : la version remise au client par le lien public ;
+  - SCIM peut renommer un Directeur ; « Désactiver » d'un compte ordinaire agit en un clic ; un Directeur qui n'est pas
+    super-utilisateur ne gère pas un super-utilisateur ; `supprimer-photo` et `supprimer-memo` suppriment vraiment.
+- Coût (tarif API, `cout_session.py`) : session entière (lots 3 à 7) 1 329 $, dont orchestrateur 435 $ et 290 agents
+  894 $ ; environ 120 $ pour le lot 7 ; 0 % du coût des agents au-dessus de 200k de contexte.
+
+## Lot 7 : ce qui attend Reda
+1. « Prêt à poser ? » : cocher le dossier 82-21 dès « Déposé », ou attendre « Approuvé » comme aujourd'hui ?
+2. Le Responsable peut-il retirer une photo de chantier (vers la corbeille) ? Aujourd'hui Directeur et Administrateur.
+3. `supprimer-photo` (photo libre d'intervention) et `supprimer-memo` : vers la corbeille comme le reste ?
+4. L'Admin Ventes doit-il gérer la fiche chantier (lecture seule aujourd'hui) ?
+5. Déployer : `scripts/deploy-prod.ps1` (lots 6 et 7).
 
 ## Lot 6 : état final (27/12/2026, PR #1764, branche `dev-l5-chantiers-lot6`)
 - Décisions du fondateur du 26/12 appliquées : D-CHL5-84 à 91 (`docs/audits/decisions.yml`). D-CHL5-87 (tous les
