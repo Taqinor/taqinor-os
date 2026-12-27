@@ -109,14 +109,21 @@ Tâches du suivi concernées (corps dans `crm/tasks.py`, calendrier dans `erp_ag
 - **C-11 Piège de lecture.** `crm.appointment_reminders` vit dans `apps/ventes/scheduled.py` : elle n'est pas
   déplacée.
 
-## 4. Points à trancher avec la session « fiche » avant mon premier lot
+## 4. Points tranchés avec la session « fiche » (27/12/2026)
 
-1. **S-30 et la suppression de code mort** (SS-15) : qui change le total figé à 665 ?
-2. **S-52** : `cadence_views.py` fait déjà 2 010 lignes et `cadence_plan.py` 1 997. Le mur se lit-il « ne grossit
-   pas » pour ces deux fichiers ?
-3. **S-08** : mes lignes de la table golden (noms du suivi seulement) sont-elles aussi gelées tant que la PR #1752
-   est ouverte ?
-4. **C-01** : qui écrit le test de découverte ?
+La proposition C-01 à C-11 est acceptée telle quelle ; son fichier y renvoie sans la recopier.
+
+1. **Code mort (S-30, SS-15)** : celle qui supprime un symbole retire SA ligne de la table golden et ajuste le total
+   dans le MÊME commit, dans un lot à part nommé « retrait de code mort ». Première arrivée en file de fusion ; la
+   seconde refait son retrait par-dessus `main` et recalcule le total depuis `main`. Chacune annonce le nouveau total
+   à l'autre à la fusion.
+2. **S-52** : pour `cadence_views.py` (2 010) et `cadence_plan.py` (1 997), le mur se lit « ne grossit pas ». Un lot
+   de rangement qui les fait grossir d'une ligne est refusé.
+3. **S-08** : mes lignes du suivi ne sont pas gelées. La PR #1752 appartient à la campagne « Prise en main » ; elle
+   re-capture 13 entrées de `services_split_ast.json`. À vérifier avant mon premier déplacement :
+   `docs/audits/l5-crm-fiche/comprendre/recouvrement-pr1752.md` (branche de la session « fiche »).
+4. **C-01** : j'écris le test de découverte, dans un fichier de test à moi. Il ne modifie pas `tasks.py` et couvre
+   TOUS les noms `crm.*`, pour qu'il n'y ait qu'un test de découverte dans l'app.
 
 ## 5. Non couvert
 
