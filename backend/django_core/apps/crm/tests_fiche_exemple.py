@@ -919,6 +919,35 @@ class AppelSurExempleTests(SocleExemple):
                  for g in palier['gestes'] if g['etat'] == 'fait']
         self.assertIn('fixer_rappel', faits)
 
+    # K7 — « visite acceptée » sur l'exemple : aucune touche de cadence ne naît.
+    def test_planifier_la_visite_depuis_la_touche_ne_cree_aucune_touche(self):
+        self.creer()
+        touches = RelanceEtape.objects.filter(lead=self.lead)
+        avant = set(touches.values_list('pk', flat=True))
+        rep = self.api.post(
+            f'{LEADS}{self.lead.pk}/visites/planifier/',
+            {'date_prevue': str(timezone.localdate() + timedelta(days=1)),
+             'etape': self.etape.pk}, format='json')
+        self.assertEqual(rep.status_code, 201, rep.content)
+        self.assertEqual(
+            sorted(touches.exclude(pk__in=avant).values_list(
+                'cadence', 'cle', 'libelle')), [])
+        self.assertIsNone(rep.json()['prochaine_touche'])
+        self.etape.refresh_from_db()
+        self.assertEqual(self.etape.statut, RelanceEtape.Statut.FAIT)
+
+    def test_issue_visite_acceptee_sur_l_exemple_ne_cree_aucune_touche(self):
+        self.creer()
+        touches = RelanceEtape.objects.filter(lead=self.lead)
+        avant = set(touches.values_list('pk', flat=True))
+        rep = self.api.post(
+            f'{FILE}{self.etape.pk}/fait/', {'outcome': 'visite_acceptee'},
+            format='json')
+        self.assertLess(rep.status_code, 300, rep.content)
+        self.assertEqual(
+            sorted(touches.exclude(pk__in=avant).values_list(
+                'cadence', 'cle', 'libelle')), [])
+
     def test_sans_texte_prepare_le_geste_whatsapp_reste_a_faire(self):
         self.creer()
         RelanceEtape.objects.filter(pk=self.etape.pk).update(template_cle='')
