@@ -131,3 +131,33 @@ class LeadDetailChatterRecentTests(AssertQueryBudgetMixin, TestCase):
         with self.assertMaxQueries(16):
             resp = self.api.get(self._detail_url())
         self.assertEqual(resp.status_code, 200)
+
+    # ── Budget de requêtes d'une ÉCRITURE de la fiche ────────────────────────
+    # Mesuré en régime permanent : le même geste est d'abord joué sur un autre
+    # lead de la société (caches de processus et réglages de la société lus une
+    # première fois), puis mesuré. Les nombres sont ceux mesurés à l'écriture
+    # du test : une requête de plus dans `perform_update` fait échouer.
+
+    def _patch_mesure(self, corps_de, plafond):
+        temoin = Lead.objects.create(
+            company=self.company, nom='LW30 Témoin', owner=self.owner,
+            telephone='+212661000091')
+        Lead.objects.filter(pk=self.lead.pk).update(telephone='+212661000090')
+        resp = self.api.patch(
+            f'/api/django/crm/leads/{temoin.id}/', corps_de(temoin),
+            format='json')
+        self.assertEqual(resp.status_code, 200, getattr(resp, 'data', resp))
+        with self.assertMaxQueries(plafond):
+            resp = self.api.patch(
+                self._detail_url(), corps_de(self.lead), format='json')
+        self.assertEqual(resp.status_code, 200, getattr(resp, 'data', resp))
+
+    def test_patch_d_un_champ_dans_son_budget(self):
+        """Mesuré le 27/12/2026 : 60 requêtes pour un PATCH d'un seul champ."""
+        self._patch_mesure(lambda lead: {'ville': 'Rabat'}, 60)
+
+    def test_patch_d_etape_dans_son_budget(self):
+        """Mesuré le 27/12/2026 : 83 requêtes pour un PATCH qui fait avancer
+        l'étape (clé lue dans `apps.crm.stages`, miroir de STAGES.py)."""
+        from apps.crm import stages
+        self._patch_mesure(lambda lead: {'stage': stages.CONTACTED}, 83)

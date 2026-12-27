@@ -41,6 +41,24 @@ surface capturée qui DISPARAÎT fait échouer le test.
 
 Capture : `UPDATE_GOLDEN=1 python manage.py test apps.crm.tests_scission_golden`
 (le test d'index échoue tant que les json manquent).
+
+Schéma d'API ENTIER, avant et après chaque lot de rangement
+-----------------------------------------------------------
+Ces goldens ne voient ni les types, ni les descriptions, ni les exemples du
+schéma OpenAPI, et la porte de la CI (`docs/openapi-schema.yml`) n'en garde
+que l'inventaire. Un lot de rangement compare donc le schéma COMPLET, à la
+main, depuis `backend/django_core` :
+
+    git checkout <commit d'avant le lot>
+    python manage.py spectacular --file /tmp/schema_avant.yml
+    git checkout <branche du lot>
+    python manage.py spectacular --file /tmp/schema_apres.yml
+    diff /tmp/schema_avant.yml /tmp/schema_apres.yml
+
+Attendu : aucune ligne. La commande ne lit pas la base ; elle prend environ
+cinq minutes et écrit un fichier d'environ 25 Mo, qui ne se commite pas. Jouée
+deux fois sur le même commit, elle rend deux fichiers identiques (vérifié le
+27/12/2026) : toute ligne du `diff` vient donc du lot.
 """
 import ast
 import copy
@@ -1378,3 +1396,183 @@ class ScissionGoldenEcrituresTests(TestCase):
             return
         self.assertEqual(sorted(presents - attendus), [], 'golden orphelin')
         self.assertEqual(sorted(attendus - presents), [], 'golden absent')
+
+
+# ==========================================================================
+# Forme des vues : attributs de `LeadViewSet`, classes parentes, ordre des URL
+# ==========================================================================
+#
+# Les inventaires du haut trient les routes et ne lisent pas les attributs de
+# classe : ranger `LeadViewSet` en mixins pouvait changer le tri par défaut, la
+# recherche ou l'ordre de résolution des méthodes sans rien faire rougir. Les
+# valeurs sont écrites ICI, en clair : les changer est une décision, relue dans
+# le diff de ce fichier.
+
+_PARENTS_LEADVIEWSET = (
+    'LeadViewSet', 'ExempleDuLead', 'OuvreMonExemple',
+    'LeadCadenceActionsMixin', 'LeadIntakeActionsMixin',
+    'LeadClientsActionsMixin', 'LeadVisitesActionsMixin',
+    'LeadDevisActionsMixin', '_RepliIsAdminMixin', 'EntiteScopeMixin',
+    'CompanyScopedModelViewSet', 'TenantMixin', 'ModelViewSet',
+    'CreateModelMixin', 'RetrieveModelMixin', 'UpdateModelMixin',
+    'DestroyModelMixin', 'ListModelMixin', 'GenericViewSet', 'ViewSetMixin',
+    'GenericAPIView', 'APIView', 'View', 'object')
+
+#: `apps.crm.urls.urlpatterns`, dans l'ordre du fichier ('' = le routeur).
+_URL_PREMIER_NIVEAU = (
+    'webhooks/website-leads/', 'webhooks/meta-lead-ads/',
+    'webhooks/demande-rdv/', 'public/lead-ref/<str:idempotency_key>/',
+    'public/lead-affiner/<str:idempotency_key>/', 'fiche-exemple/',
+    'assignable-users/', 'equipes/statistiques/', 'rapports/attribution/',
+    'cockpit-equipe/', 'dispatch/', 'dispatch/<int:lead_id>/attribuer/',
+    'dispatch/permanences/<int:equipe_id>/',
+    'dispatch/reglages/<int:equipe_id>/',
+    'leads/<int:lead_id>/roof-footprint/',
+    'leads/<int:lead_id>/roof-footprint/recherche/',
+    'leads/roof-footprint/recherche/<int:job_id>/',
+    'leads/<int:lead_id>/photo-toit/', 'public/chat/sessions/',
+    'public/chat/sessions/<str:token>/messages/',
+    'public/chat/sessions/<str:token>/', 'public/booking/<str:token>/',
+    'public/booking/<str:token>/reserve/', 'public/visite/',
+    'public/questionnaire/<str:token>/', 'salle-vente/<str:token>/',
+    'apporteur-portail/<str:token>/mes-deals/', 'forecast/rollup/',
+    'forecast/historique/', 'leads/<int:lead_id>/playbook/',
+    'assistant/a-relancer/', 'assistant/digest-matin/',
+    'assistant/collegues/', 'assistant/leads/', 'assistant/leads/creer/',
+    'assistant/leads/<int:lead_id>/whatsapp-devis-apercu/',
+    'assistant/leads/<int:lead_id>/message-visite/',
+    'assistant/touches/<int:touche_id>/', 'leads/<int:lead_id>/resume/',
+    'leads/<int:lead_id>/brouillon-suivi/', '')
+
+#: Les `router.register(...)` de `apps.crm.urls`, dans l'ordre du fichier.
+_ROUTEUR = (
+    ('clients', 'ClientViewSet', 'client'),
+    ('leads', 'LeadViewSet', 'lead'),
+    ('tags', 'LeadTagViewSet', 'leadtag'),
+    ('motifs-perte', 'MotifPerteViewSet', 'motifperte'),
+    ('canaux', 'CanalViewSet', 'canal'),
+    ('parrainages', 'ParrainageViewSet', 'parrainage'),
+    ('message-templates', 'MessageTemplateViewSet', 'messagetemplate'),
+    ('appointments', 'AppointmentViewSet', 'appointment'),
+    ('objectifs', 'ObjectifCommercialViewSet', 'objectifcommercial'),
+    ('concurrents-perte', 'ConcurrentPerteViewSet', 'concurrentperte'),
+    ('points-contact', 'PointContactViewSet', 'pointcontact'),
+    ('site-profiles', 'SiteProfileViewSet', 'siteprofile'),
+    ('plans-activite', 'PlanActiviteViewSet', 'planactivite'),
+    ('relance-etapes', 'RelanceEtapeViewSet', 'relance-etape'),
+    ('equipes', 'EquipeCommercialeViewSet', 'equipecommerciale'),
+    ('website-lead-payloads', 'WebsiteLeadPayloadViewSet',
+     'websiteleadpayload'),
+    ('vues-enregistrees', 'SavedViewViewSet', 'savedview'),
+    ('partenaires', 'PartenaireViewSet', 'partenaire'),
+    ('forecast-entries', 'ForecastEntryViewSet', 'forecastentry'),
+    ('plans-compte', 'PlanCompteViewSet', 'plancompte'),
+    ('revues-compte', 'RevueCompteViewSet', 'revuecompte'),
+    ('playbooks', 'PlaybookViewSet', 'playbook'),
+    ('playbook-etapes', 'PlaybookEtapeViewSet', 'playbooketape'),
+    ('playbook-taches', 'PlaybookTacheViewSet', 'playbooktache'),
+    ('salles-vente', 'SalleVenteViewSet', 'salle-vente'),
+    ('apporteurs', 'ApporteurViewSet', 'crm-apporteur'),
+    ('deals-enregistres', 'DealEnregistreViewSet', 'deal-enregistre'),
+    ('defis', 'DefiViewSet', 'crm-defi'),
+    ('visites-externes', 'VisiteExterneViewSet', 'crm-visite-externe'),
+    ('appareils-equipe', 'AppareilEquipeViewSet', 'crm-appareil-equipe'),
+    ('regles-attribution', 'RegleAttributionViewSet',
+     'crm-regle-attribution'),
+    ('experiences-cadence', 'ExperienceCadenceViewSet',
+     'crm-experience-cadence'))
+
+#: Toutes les routes à plat, dans l'ordre de résolution : nombre et sha256 des
+#: lignes `motif|nom`. Une route d'@action ajoutée ou déplacée change ce
+#: résumé sans toucher les deux listes ci-dessus (les `routes__*.json` triés
+#: disent alors laquelle).
+_URL_A_PLAT = (356, 'f02e11fbc4fc447fa4970641391a24f961f49128a3263d2d8ab8a74c540658d9')
+
+
+def _urls_a_plat():
+    from apps.crm import urls as crm_urls
+    from django.urls import URLResolver
+    lignes = []
+
+    def visite(patterns, prefixe):
+        for p in patterns:
+            motif = prefixe + str(p.pattern)
+            if isinstance(p, URLResolver):
+                visite(p.url_patterns, motif)
+            else:
+                lignes.append(f'{motif}|{p.name}')
+    visite(crm_urls.urlpatterns, '')
+    return lignes
+
+
+class FormeDesVuesTests(TestCase):
+
+    def test_attributs_de_classe_de_leadviewset(self):
+        from apps.crm.views import LeadViewSet
+        requete = LeadViewSet.queryset
+        self.assertEqual({
+            'queryset': {
+                'modele': requete.model._meta.label,
+                'select_related': requete.query.select_related,
+                'prefetch_related': [
+                    getattr(p, 'prefetch_through', p)
+                    for p in requete._prefetch_related_lookups],
+                'filtre': str(requete.query.where),
+                'tri': list(requete.query.order_by),
+                'annotations': list(requete.query.annotations)},
+            'serializer_class': LeadViewSet.serializer_class.__name__,
+            'read_permission': LeadViewSet.read_permission,
+            'filter_backends': [
+                c.__name__ for c in LeadViewSet.filter_backends],
+            'search_fields': LeadViewSet.search_fields,
+            'ordering_fields': LeadViewSet.ordering_fields,
+            'ordering': LeadViewSet.ordering,
+            'parser_classes': [
+                c.__name__ for c in LeadViewSet.parser_classes],
+            'entite_inconnue_404': LeadViewSet.entite_inconnue_404,
+        }, {
+            'queryset': {
+                'modele': 'crm.Lead',
+                'select_related': {'owner': {}, 'client': {},
+                                   'updated_by': {}, 'archived_by': {}},
+                'prefetch_related': ['devis', 'devis__lignes__produit',
+                                     'devis__superseded_by'],
+                'filtre': ('(AND: Exact(Col(crm_lead, crm.Lead.is_deleted), '
+                           'False), Exact(Col(crm_lead, crm.Lead.exemple), '
+                           'False))'),
+                'tri': [],
+                'annotations': []},
+            'serializer_class': 'LeadSerializer',
+            'read_permission': 'crm_voir',
+            'filter_backends': ['_RechercheSansPii', 'OrderingFilter'],
+            'search_fields': ['nom', 'prenom', 'societe', 'email',
+                              'telephone', 'ville', 'client_ref',
+                              'client_ref_provisoire'],
+            'ordering_fields': ['nom', 'date_creation', 'stage', 'score'],
+            'ordering': ['-date_creation', 'id'],
+            'parser_classes': ['JSONParser'],
+            'entite_inconnue_404': True,
+        })
+
+    def test_ordre_des_classes_parentes_de_leadviewset(self):
+        from apps.crm.views import LeadViewSet
+        self.assertEqual(
+            tuple(c.__name__ for c in LeadViewSet.__mro__),
+            _PARENTS_LEADVIEWSET)
+
+    def test_ordre_des_url(self):
+        import hashlib
+
+        from apps.crm import urls as crm_urls
+        self.assertEqual(
+            tuple(str(p.pattern) for p in crm_urls.urlpatterns),
+            _URL_PREMIER_NIVEAU)
+        self.assertEqual(
+            tuple((prefixe, vue.__name__, nom)
+                  for prefixe, vue, nom in crm_urls.router.registry),
+            _ROUTEUR)
+        lignes = _urls_a_plat()
+        self.assertEqual(
+            (len(lignes),
+             hashlib.sha256('\n'.join(lignes).encode('utf-8')).hexdigest()),
+            _URL_A_PLAT)
