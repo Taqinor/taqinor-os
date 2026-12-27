@@ -929,9 +929,71 @@ def _lu(phrase):
     return M.sans_montant_pour_lecteur_sans_droit(phrase, '[x]')
 
 
+#: Rejeu en direct, F2 : « Il manque 1 800 » suivi d'un autre texte.
+IL_MANQUE_SUIVI = [
+    ('Il manque 1 800 lundi', 'Il manque [x] lundi'),
+    ('Il manque 1 800 Le client rappelle samedi', 'Il manque [x] Le client rappelle samedi'),
+    ('Il manque 1 800. Panneaux livrés', 'Il manque [x]. Panneaux livrés'),
+    ('Il manque 1 800\n12 panneaux de 550 W', 'Il manque [x]\n12 panneaux de 550 W')]
+#: Rejeu en direct, F3 : le matériel de la ligne SUIVANTE ne protège rien.
+MATERIEL_A_LA_LIGNE = [
+    ('Acompte 12 000\nPanneaux livrés', 'Acompte [x]\nPanneaux livrés'),
+    ('Reste 4500\nOnduleur à poser', 'Reste [x]\nOnduleur à poser'),
+    ('Onduleur payé 18500\nPanneaux livrés ce matin', 'Onduleur payé [x]\nPanneaux livrés ce matin'),
+    ('Coût matériel 8200\nOnduleur posé au garage', 'Coût matériel [x]\nOnduleur posé au garage'),
+    ('Solde : 15.000,00\nDevis signé', 'Solde : [x]\nDevis signé'),
+    ('Karim 4500\r\nPanneaux livrés', 'Karim [x]\r\nPanneaux livrés'),
+    ('Onduleur Deye.\n4500 Karim', 'Onduleur Deye.\n[x] Karim')]
+#: Une unité, une cote ou une fourchette à cheval sur deux lignes non plus.
+COUPE_PAR_LA_LIGNE = [
+    ('Karim 1200\nde long, le rail', 'Karim [x]\nde long, le rail'),
+    ('Karim 1200\npanneaux posés', 'Karim [x]\npanneaux posés'),
+    ('Karim 4500\nx 1200 mm', 'Karim [x]\nx 1200 mm'),
+    ('Karim 4500\n- 2000 W onduleur', 'Karim [x]\n- 2000 W onduleur')]
+#: Trois chiffres gouvernés par l'argent : « prix », « veut », « laisser… à Karim ».
+TROIS_CHIFFRES_PAYES = [
+    ("prix 900 l'unité", "prix [x] l'unité"), ('prix 900 l’unité', 'prix [x] l’unité'),
+    ('le gardien veut 200', 'le gardien veut [x]'), ('Laisser 300 à Karim', 'Laisser [x] à Karim'),
+    ('remettre 400 à Karim', 'remettre [x] à Karim'), ('le gardien demande 200', 'le gardien demande [x]'),
+    ('donner 250 au voisin', 'donner [x] au voisin'), ('donner à Karim 300', 'donner à Karim [x]'),
+    ('payer Karim 350', 'payer Karim [x]'), ('prix négocié avec Karim 900', 'prix négocié avec Karim [x]'),
+    ("On doit 800 à l'électricien", "On doit [x] à l'électricien"), ('prix unitaire : 450', 'prix unitaire : [x]'),
+    ('le maçon veut 200\nPanneaux posés', 'le maçon veut [x]\nPanneaux posés')]
+#: Les mêmes mots autour d'une cote, d'un calibre, d'un compte : lus mot pour mot.
+TROIS_CHIFFRES_DE_CHANTIER = [
+    'Laisser 200 à droite du compteur', 'Laisser 300 entre les rails', 'laisser 300 mm', 'donner 120 vis',
+    'Laisser un joint de 300', 'Laisser le rail à 300', 'le client veut 200 panneaux', 'le client veut 500 W',
+    'Le client veut un disjoncteur 125', 'il doit poser 120 panneaux', 'la tension doit rester sous 250, sinon couper',
+    'la valeur doit être 230', 'On doit lire 230', 'donner le code 458 au gardien', 'payer la facture n° 123',
+    'régler le disjoncteur sur 125', 'Remettre les 120 au stock', 'prix du câble 100 m', 'devis 312', 'chambre 120',
+    'le client veut le modèle 550', 'disjoncteur 125', 'tension 230', 'Il manque 1 800 vis']
+
+
 class NombreNuDChl592Tests(SimpleTestCase):
     """D-CHL5-92 : « masquer quand le nombre ressemble à un prix », sauf si une
     unité ou un mot technique TOUCHE ce nombre."""
+
+    def _table(self, table):
+        for phrase, attendu in table:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), attendu)
+
+    def test_f2_il_manque_une_somme_quoi_qui_suive(self):
+        self._table(IL_MANQUE_SUIVI)
+
+    def test_f3_la_ligne_suivante_ne_protege_pas_la_somme(self):
+        self._table(MATERIEL_A_LA_LIGNE)
+
+    def test_une_ligne_ou_une_phrase_coupe_l_unite_et_la_fourchette(self):
+        self._table(COUPE_PAR_LA_LIGNE)
+
+    def test_trois_chiffres_gouvernes_par_l_argent(self):
+        self._table(TROIS_CHIFFRES_PAYES)
+
+    def test_trois_chiffres_de_chantier_se_lisent(self):
+        for phrase in TROIS_CHIFFRES_DE_CHANTIER:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), phrase)
 
     def test_un_mot_de_materiel_ailleurs_dans_la_phrase_ne_protege_rien(self):
         for phrase, attendu in MATERIEL_PAS_A_COTE:

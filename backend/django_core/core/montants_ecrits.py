@@ -899,7 +899,60 @@ _FIN_DE_PHRASE = re.compile(r"[;!?\n]|(?<!\br[ée]f)(?<!\bt[ée]l)(?<!\bno)\.(?:
 #: La portée du regard autour d'un nombre : un texte très long reste lu vite.
 _REGARD = 120
 #: « 1 500 à 2 000 W » : l'unité de la borne haute vaut pour la basse.
-_LIEN_DE_BORNES = re.compile(r"\s*(?:[àa]|ou|jusqu['’][àa]|[x×/–-])\s*", re.IGNORECASE)
+_LIEN_DE_BORNES = re.compile(r"[^\S\n]*(?:[àa]|ou|jusqu['’][àa]|[x×/–-])[^\S\n]*", re.IGNORECASE)
+
+#: Un nombre nu de TROIS chiffres est presque toujours technique : il n'est un prix
+#: que si l'argent le GOUVERNE — « l'unité » derrière lui, ou un mot d'argent (ou un
+#: verbe qui en fait donner) juste devant — et que rien de compté ne le suit.
+_COURT = re.compile(
+    rf"{_AVANT_NU}\d{{3}}(?!\w|[/.,:]\d|-\w|[{_ESP}]?(?:%|k\b)|[{_ESP}]\d|\s?[x×+/])", re.IGNORECASE)
+#: Ni un appareil ni une grandeur entre le mot d'argent et ce nombre.
+_MOT_TECHNIQUE = (
+    r"(?:disjoncteurs?|diff[ée]rentiels?|coffrets?|c[âa]bles?|gaines?|tubes?|tuyaux?|onduleurs?|panneaux?|modules?"
+    r"|batteries?|pompes?|rails?|fusibles?|vis|joints?|bords?|espaces?|jeu|rang[ée]es?|strings?|lignes?|chambres?"
+    r"|bureaux?|appartements?|portes?|num[ée]ros?|codes?|mod[èe]les?|types?|pages?|dn|ral|ip|entre|tous|toutes"
+    rf"|{_GRANDEURS})")
+_VERBE_DE_REMISE = (
+    r"(?:veu(?:t|lent|x)|voul\w+|voudr\w+|doi(?:t|vent|s)|dev(?:ait|aient|ra)|exig\w+|laiss(?:er|e|es|ez|[ée]s?)"
+    r"|donn(?:er|e|es|ez|[ée]s?)|remet(?:tre|s|tez)?|remis|fil(?:er|e|ez)|gliss(?:er|e|ez)|rend(?:re|s|ez)"
+    r"|r[ée]cup[ée]r(?:er|e|ez|[ée])|r[ée]gl(?:er|e|ez|[ée])|pr[êe]t(?:er|e|ez|[ée]))")
+_MOT_ENTRE = rf"\s+(?!{_MOT_TECHNIQUE}(?![^\W\d_]))[^\W\d_]+(?:['’-][^\W\d_]+)*"
+_COURT_GOUVERNE = re.compile(
+    rf"(?:(?!devis\b)(?:{_MOT_D_ARGENT_LARGE.pattern})(?:{_MOT_ENTRE}){{0,3}}"
+    rf"|(?<![\w'’-]){_VERBE_DE_REMISE}(?![^\W\d_])(?:(?!\s+[^\W\d_]+(?:er|ir|re)\b){_MOT_ENTRE}){{0,3}}"
+    r"(?<!\s[àa])(?<!\s(?:au|du|de|en))(?<!\s(?:les|des|sur|aux))(?<!\ssous))\s*[:=]?\s*$", re.IGNORECASE)
+_A_L_UNITE = re.compile(
+    r"\s*(?:/|(?:de\s+)?l['’]\s?|(?:la|le|par|chaque)\s+)(?:unit[ée]|pi[èe]ce|m[èe]tre|panneau)\b", re.IGNORECASE)
+#: Derrière une somme : la fin, une ponctuation, qui la reçoit, ou quand.
+_SUITE_DE_SOMME = re.compile(
+    r"\s*(?:$|[;,.!?)»\"])"
+    r"|\s+(?:[àa]\s+(?:(?-i:[A-ZÀ-Ý])[^\W\d_]+|lui|son|sa|ses|leurs?|mon|notre|l['’]\s?(?:[ée]quipe|ouvrier"
+    r"|[ée]lectricien|installateur|assistant)|la\s+(?:femme|dame|gardienne|concierge|voisine))"
+    r"|(?:au|aux)\s+(?:gardiens?|clients?|concierges?|voisins?|ma[çc]ons?|chauffeurs?|livreurs?|fr[èe]res?|fils"
+    r"|ouvriers?|[ée]lectriciens?|techniciens?|propri[ée]taires?|p[èe]re|chef|syndic|bureau|total)"
+    r"|pour\s+(?:(?-i:[A-ZÀ-Ý])[^\W\d_]+|lui|le\s+(?:gardien|caf[ée]|transport|taxi|chauffeur|d[ée]placement))"
+    r"|(?:avant|apr[èe]s|d['’]avance|en\s+(?:main|plus|liquide)|de\s+(?:plus|suite)|chacun|maintenant|demain|hier"
+    r"|aujourd['’]hui|ce\s+(?:soir|matin)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|et|ou|mais|sinon"
+    r"|car|pas|plus|seulement|encore|environ|net))(?![^\W\d_])", re.IGNORECASE)
+#: « Laisser 300 » d'un rail ou d'un joint : la phrase dit alors une distance.
+_DISTANCE = re.compile(
+    rf"\b(?:{_MOT_TECHNIQUE}|dilatation|a[ée]ration|ventilation|fa[îi]tage|rive|goutti[èe]re|mur|sol|passage"
+    r"|recouvrement|mm|cm|chaque\s+c[ôo]t[ée])(?![^\W\d_])", re.IGNORECASE)
+
+
+def _prix_court(texte, debut, fin, phrase):
+    """Le nombre nu de trois chiffres ``texte[debut:fin]`` est-il une somme ?"""
+    gauche, droite = phrase
+    borne = gauche + len(texte[gauche:droite].rstrip())
+    if contexte_technique(texte, debut, fin, 'long', phrase, True):
+        return False
+    if _A_L_UNITE.match(texte, fin, borne):
+        return True
+    gouverne = _COURT_GOUVERNE.search(texte, max(gauche, debut - _REGARD), debut)
+    if not gouverne or not _SUITE_DE_SOMME.match(texte, fin, borne):
+        return False
+    return bool(_MOT_D_ARGENT_LARGE.match(texte, gouverne.start())
+                or not _DISTANCE.search(texte, gauche, droite))
 
 
 def _ecritures(nombre, forme):
@@ -926,13 +979,15 @@ def contexte_technique(texte, debut, fin, forme, phrase=None, argent=None):
     if argent is None:
         argent = bool(_MOT_D_ARGENT_LARGE.search(texte, gauche, droite))
     gauche, droite = max(gauche, debut - _REGARD), min(droite, fin + _REGARD)
+    # Un saut de ligne ou une fin de phrase COUPE : la ligne suivante ne protège rien.
+    borne = max(fin, gauche + len(texte[gauche:droite].rstrip()))
     ecritures = _ecritures(texte[debut:fin], forme)
     for contexte in CONTEXTES_TECHNIQUES:
         if ecritures.isdisjoint(contexte.formes) or (argent and not contexte.fort):
             continue
         motif = contexte.motif
         if contexte.place == 'apres':
-            trouve = motif.match(texte, fin)
+            trouve = motif.match(texte, fin, borne)
         elif contexte.place == 'avant':
             trouve = motif.search(texte, gauche, debut)
         elif contexte.place == 'autour':
@@ -961,11 +1016,19 @@ def _prix_nus(texte, marques):
             rang = bisect_right(debuts, m.end() - 1)
             if not rang or marques[rang - 1][1] <= m.start():
                 nus.append((m.start(), m.end(), forme))
+    for m in _COURT.finditer(texte):
+        rang = bisect_right(debuts, m.end() - 1)
+        if not rang or marques[rang - 1][1] <= m.start():
+            nus.append((m.start(), m.end(), 'court'))
     nus.sort()
     caches, suivant = [], None
     for debut, fin, forme in reversed(nus):
         i = bisect_right(fins, debut)
         phrase = (fins[i - 1] if i else 0, fins[i] if i < len(fins) else len(texte))
+        if forme == 'court':
+            if _prix_court(texte, debut, fin, phrase):
+                caches.append((debut, fin))
+            continue
         argent = bisect_left(argents, phrase[0]) < bisect_left(argents, phrase[1])
         lisible = contexte_technique(texte, debut, fin, forme, phrase, argent)
         if not lisible and suivant and suivant[1] == forme and _LIEN_DE_BORNES.fullmatch(texte, fin, suivant[0]):
