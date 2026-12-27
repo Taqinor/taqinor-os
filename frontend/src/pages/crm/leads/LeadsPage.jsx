@@ -12,7 +12,7 @@ import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — 
 import StateBlock from '../../../components/StateBlock'
 import { useSaisieCourte } from '../../../features/crm/useSaisieCourte'
 import { fetchLeads, updateLead, leadStagePatched, leadPatchedFromServer,
-  relireLeads, relireListe, ecrireLeads, leadsRetires } from '../../../features/crm/store/crmSlice'
+  relireLeads, relireListe, ecrireLeads, leadsRetires, creerLeadPuisRelire } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { filterLeads, EMPTY_FILTERS, archivedParam, CONVERSION_STAGE, devisAccepteReference } from '../../../features/crm/stages'
@@ -1490,7 +1490,7 @@ export default function LeadsPage() {
       {showExpressModal && (
         <LeadExpressModal
           onClose={() => setShowExpressModal(false)}
-          onSaved={(cree) => { setShowExpressModal(false); relire(cree.id) }}
+          creer={(payload) => dispatch(creerLeadPuisRelire(payload))}
         />
       )}
 

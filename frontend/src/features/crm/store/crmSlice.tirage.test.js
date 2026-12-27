@@ -7,6 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import reducer, {
   fetchLeads, updateLead, createLead, archiveLead, restoreLead, deleteLead,
   leadStagePatched, leadPatchedFromServer, leadsRetires, ecrireLeads, relireLeads, relireListe,
+  creerLeadPuisRelire,
 } from './crmSlice'
 import crmApi from '../../../api/crmApi'
 import { PIPELINE_STAGES } from '../stages'
@@ -148,6 +149,7 @@ function gestes(store, des) {
     restaurer: ({ id }) => dispatch(restoreLead(id)),
     supprimer: ({ id }) => dispatch(deleteLead(id)),
     creer: () => dispatch(createLead({ nom: 'Nouveau' })).then(() => dispatch(relireListe())),
+    saisieExpress: () => dispatch(creerLeadPuisRelire({ nom: 'Express' })).catch(() => {}),
     fusionner: async ({ id }) => {
       const autre = affiches().find((l) => l.id !== id)
       if (!autre) return
@@ -172,7 +174,7 @@ function gestes(store, des) {
   return () => {
     const nom = des.parmi(Object.keys(tableau))
     const lead = des.parmi(affiches())
-    if (!lead && !['changerDeVue', 'creer'].includes(nom)) return null
+    if (!lead && !['changerDeVue', 'creer', 'saisieExpress'].includes(nom)) return null
     tableau[nom](lead)
     return `${nom}${lead ? ` ${lead.id}` : ''}`
   }

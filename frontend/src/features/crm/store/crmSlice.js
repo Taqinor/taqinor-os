@@ -531,4 +531,19 @@ export const ecrireLeads = (ids, appel, { deplace = false, aRelire = () => ids }
   }
 }
 
+// Une création hors thunk (saisie express) : le lead créé est lu seul. Il décale
+// les pages d'une liste EN CHARGEMENT, qui est alors relue ; sans réponse aussi,
+// car il a pu naître quand même. Un refus du serveur n'a rien créé.
+export const creerLeadPuisRelire = (donnees) => async (dispatch, getState) => {
+  const croise = guetterLaListe(getState)
+  try {
+    const reponse = await crmApi.createLead(donnees)
+    dispatch(relireApres([reponse.data.id], croise))
+    return reponse
+  } catch (err) {
+    if (!err?.response) dispatch(relireListe())
+    throw err
+  }
+}
+
 export default crmSlice.reducer

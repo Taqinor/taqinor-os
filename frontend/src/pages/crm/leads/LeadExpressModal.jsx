@@ -48,7 +48,10 @@ const ecrireLastCanal = (v) => {
 
 const CHAMPS_FORMULAIRE = ['nom', 'telephone', 'societe', 'email']
 
-export default function LeadExpressModal({ onClose, onSaved }) {
+const envoyerAuServeur = (payload) => crmApi.createLead(payload)
+
+// `creer` : l'écran qui affiche la liste des leads crée ET la tient à jour.
+export default function LeadExpressModal({ onClose, onSaved, creer = envoyerAuServeur }) {
   const formId = useId()
   const nomRef = useRef(null)
   const scanInputRef = useRef(null)
@@ -158,7 +161,7 @@ export default function LeadExpressModal({ onClose, onSaved }) {
         canal: canal || null,
         // owner et company sont injectés côté serveur
       }
-      const res = await crmApi.createLead(payload)
+      const res = await creer(payload)
       ecrireLastCanal(canal)  // VX240(e) — mémorise le canal pour le prochain lead express
       onSaved?.(res.data)
       onClose?.()

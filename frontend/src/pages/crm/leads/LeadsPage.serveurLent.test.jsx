@@ -61,7 +61,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     })
   }
   afterEach(() => {
-    for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads', 'getDoublons', 'mergeLeads']) crmApi[nom].mockReset()
+    for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads', 'getDoublons', 'mergeLeads', 'createLead']) crmApi[nom].mockReset()
   })
   const bouton = (nom) => screen.queryByRole('button', { name: nom })
   // Fiche ouverte, le reste de la page est masqué aux rôles : la ligne se lit par son texte.
@@ -293,6 +293,39 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
       })
       expect([compte(PREMIERE), compte(SECONDE), compte(TROISIEME)]).toEqual(['1', '1', '0'])
     })
+  })
+
+  it('saisie express pendant que la page 2 charge : ni carte en double, ni total doublé', async () => {
+    const devis = [{ id: 3, reference: 'DEV-3', statut: 'envoye', total_ttc: 90000, total_ttc_affiche: 90000, date_creation: '2026-09-01' }]
+    serveur(...[1, 2, 3, 4, 5].map((id) => lead(id, `Fiche ${id}`, id === 3 ? { devis } : {})))
+    portes.page2 = porte()
+    crmApi.getLeads.mockImplementation(async ({ page }) => {
+      await portes[`page${page}`]?.attente
+      const tous = [...fiches.values()].sort((a, b) => b.id - a.id)
+      return { data: { ...LISTE, count: tous.length, results: tous.slice((page - 1) * 3, page * 3), next: null } }
+    })
+    crmApi.createLead.mockImplementation(async ({ nom }) => {
+      fiches.set(6, lead(6, nom))
+      return { data: fiches.get(6) }
+    })
+    monter()
+    await attendreCarte('Fiche 3')
+    const total = colonne(PREMIERE).querySelector('.kb-col-money').textContent
+    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Express' }))
+    const saisie = await screen.findByRole('dialog')
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Neuf')
+    await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
+    await attendreCarte('Neuf')
+    await portes.page2.ouvrir()
+    await attendreCarte('Fiche 1')
+    await reposer(300)
+
+    expect([...document.querySelectorAll('[data-lead-id]')].map((c) => c.dataset.leadId).sort())
+      .toEqual(['1', '2', '3', '4', '5', '6'])
+    expect(compte(PREMIERE)).toBe('6')
+    expect(total).toMatch(/90/)
+    expect(colonne(PREMIERE).querySelector('.kb-col-money')).toHaveProperty('textContent', total)
   })
 
   describe('doublons fusionnés : les devis de l\'absorbé passent au lead gardé', () => {
