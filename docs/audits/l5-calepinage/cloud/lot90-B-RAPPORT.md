@@ -404,17 +404,22 @@ et un second cas lit « 2 pans seront re-pavés. ».
 - **Test** : `reviserDevis.test.jsx` (18 OK).
 - **À rejouer** : réviser un devis avec un coffret ajouté à la main : la fenêtre le nomme sous « À vérifier ».
 
-## B38 — fenêtre « ce qui change », avant et après : en attente de C11
+## B38 — fenêtre « ce qui change », avant et après : corrigée
 
-La réponse de révision ne sert pas encore les prix et totaux avant / après : C11 n'est pas sur `origin/lot90/cloud-a-serveur` (tête lue : `70116cf60d`).
-Rien n'est construit, pour ne pas inventer la forme. Où brancher : `features/ventes/ChangementsVersion.jsx`, `reviserDevis.js::bilanDeLaRevision`.
+- **Commit** : `6b6b361f28`. La fenêtre dit « Quantité : 2 → 1 », « Prix unitaire HT : … → … » et « Total TTC : … → … » (ou « inchangé »), avec les
+  valeurs servies par C11 (`prix_avant`, `prix_apres`, `total_ttc_avant`, `total_ttc_apres`). Fichiers : `ChangementsVersion.jsx`, `reviserDevis.js`.
+- **Test** : « lot 90 — les lignes changées sont montrées… » de `reviserDevis.test.jsx` (18 OK).
+- **À rejouer** : réviser un devis envoyé dont le prix du catalogue a changé ; lire le prix et le total avant et après.
 
-## B39 et règle « … panneaux » — en-tête 12 pour 7 : en attente de C8
+## B39 et B54 — règle « … panneaux », en-tête 12 pour 7 : corrigée, dossier d'origine non rejoué
 
-- **Cause probable, lue dans le code, pas rejouée** : l'en-tête (`RailSysteme.jsx`, `comptePanneauxOption`) compte toute ligne dont le nom contient
-  « panneau ». Une ligne de service « … panneaux » en quantité 5 donnerait 7 + 5 = 12.
-- La même règle existe au serveur (`core/product_roles.py`, contrat `classification_lignes.json`). La changer à l'écran seul ferait diverger
-  l'écran et le PDF : `calc/classification.js::isPanel` attend la règle de C8, absente de la même tête.
+- **Commits** : `2b8d922cfa`, puis `852922427e` (la règle du serveur a changé entre-temps : « Panneau solaire (pose comprise) » reste un panneau).
+  `calc/classification.js::isPrestation` est le miroir de `core/product_roles.py::est_prestation`.
+- **Test** : « lot 90 — une prestation nommée « … panneaux »… » de `calc/classification.test.mjs`, rouge avant chaque correctif.
+- **Pas établi** : que la ligne en trop du dossier « 12 pour 7 » soit une prestation. C'est la cause probable.
+- **Écart restant** : pour un devis envoyé avant la règle, le serveur garde l'ancien compte (coupure de cloud A) ; l'écran applique la nouvelle règle.
+- **Pour cloud A** : les cas de prestation peuvent maintenant entrer dans `classification_lignes.json`, l'écran les juge comme le serveur.
+- **À rejouer** : un devis de 7 panneaux avec une ligne « Nettoyage des panneaux » ; l'en-tête doit dire 7.
 
 ## B40 — carte d'onduleur pendant la relecture : corrigée, écart durable non reproduit
 
@@ -480,6 +485,58 @@ Rien n'est construit, pour ne pas inventer la forme. Où brancher : `features/ve
 - Sans onduleur désigné, le calepinage prend celui du devis, sans écart.
 - **Non établi** : la phrase « celui du devis lié » de Documents. Je ne l'ai pas trouvée dans le code ; il faut le dossier ou une capture.
 
+## B48 — question de la batterie qui revient (C13) : corrigée en partie, reste chez cloud A
+
+- **Commit** : `037a9de1d0`. **Cause rejouée** (transactions annulées) : une batterie au prix ou à la quantité saisis à la main est conservée par la mise à
+  jour du devis, après un choix accepté en 200. La question revenait sans fin. Au prix du catalogue, la batterie part et la question aussi.
+- Le geste et le refus 409 nomment maintenant la ligne et disent de la supprimer du devis d'abord (`services/arbitrage_devis.py`).
+- **Test** : `test_batterie_saisie_a_la_main_la_question_dit_qu_elle_reste` (`test_api_equipements.py`). La fixture de
+  `test_garder_le_calepinage_sans_batterie…` est passée au prix du catalogue : à 100 MAD, elle décrivait le cas où la batterie reste.
+- **Reste chez cloud A** : dans `apps/ventes/domain/resynchro_batterie.py::retirer_les_batteries`, quand le choix explicite est posé
+  (`_designations.batterie_choisi`), retirer aussi les lignes saisies à la main et leurs accessoires, et les nommer. Ensuite
+  `_batterie_saisie_a_la_main` peut disparaître d'`arbitrage_devis.py`.
+- **À rejouer** : devis avec une batterie au prix modifié, calepinage sans batterie, « Garder le calepinage ».
+
+## B49 — ACAL351, séance P1.1 à P9.3 : impossible à jouer entière ici
+
+- `acal.spec.js` joué en entier : 9 parcours verts, 6 rouges. Cinq se déclarent « NON JOUABLE » (aucune clé de carte servie) ; ACAL289 attend un
+  document produit en tâche de fond, resté en 202 pendant 4 minutes sur cette pile.
+- Il faut une pile avec clé de carte, stockage d'images, tâches de fond et météo. La séance reste à l'orchestrateur.
+
+## B50 — ACAL1839, export 3D : clause 9 déjà tenue, clause 11 pas jugeable ici
+
+- `exportGltf.test.js` : 4 OK. Aucun code changé. La clause 11 demande une vraie personne.
+
+## B51 — ACAL2170 et ACAL2035 clause 10 : test ajouté
+
+- ACAL2170 : tenue par « Lot 69 (a) » de `calepinage-mesures-hauteurs.spec.js`.
+- ACAL2035 : **commit** `1931a82d8f`, spec « Lot 90: Résultats, deux productions nommées… » (`calepinage-parcours.spec.js`). Un vrai devis envoyé ;
+  à productions égales, un seul chiffre et pas de bouton ; sinon deux chiffres, « Réviser le devis » crée la V2 et le devis envoyé se relit identique.
+  Le résultat simulé est l'exemple du contrat, servi par la spec : aucune simulation n'a tourné.
+- Le rapport d'étude est tenu par `test_acal_ecart_devis.py` (sans devis, deux chiffres, un seul si égaux). **Aucun PDF n'a été produit ni lu ici.**
+
+## B52 — section « Pour cloud B » (A40) : corrigée
+
+- **A17 et A21, commit** `075b5222dd` : une carte téléchargeable dit « À régler avant l’envoi : … » au lieu de « Bloqué : … » ; l'en-tête dit
+  « 8,64 kWc (supposé) » quand le serveur a supposé la puissance du module. Tests : `PretAEnvoyer.test.jsx`, `BarreProjet.test.jsx`.
+- **A31, commit** `54596fad9c` : `acal10.spec.js` attendait un bouton qui disparaît une fois enregistré (« Enregistré à … »), un choix de pose qui vit
+  en Expert, et 20 h en hiver alors qu'ACAL1838 borne l'heure au coucher. Verts ici : ACAL411, ACAL431, ACAL433.
+- ACAL418 et ACAL472 vont au bout de leurs gestes et ne tombent plus que sur le contrôle final : `roof-image/` répond 500, sans stockage d'images ici.
+  ACAL459 et ACAL460 allaient au même contrôle final ; ils n'ont pas été rejoués après la dernière retouche du helper.
+- **Encore rouges dans `acal10`, non corrigés** :
+  - ACAL401 : « − » éteint pour une pose sans facture ;
+  - ACAL402 : le dernier champ est déjà en vue, l'inspecteur ne défile pas ;
+  - ACAL421 : « Conception automatique » présent mais masqué à l'ouverture, cause non cherchée ;
+  - ACAL424 : dépôt de photo en 500, probablement le même stockage absent ;
+  - ACAL425 : aucun repère ni collage avec l'écart par défaut de 2 cm, vert à 0 cm. Possible défaut de l'écran, à juger.
+- **À rejouer** : Documents avec un contrôle bloquant ; un champ au sol sans puissance de module.
+
+## B53 — `acal.spec.js` : corrigée
+
+- **Commit** : `bfc8979349`. ACAL280 attend la fenêtre « Passer outre en tant que directeur ? » et son motif, annule, puis vérifie le document inchangé.
+- ACAL284 n'était pas un défaut d'écran : le détail du verdict est sous « Réglages avancés », la spec l'ouvre. Les deux sont vertes.
+- `acal7.spec.js` : le libellé « N points à régler (électrique) » est aligné sur B44, **sans avoir pu être joué** (voir plus bas).
+
 ## Rouge CI 1 — `EcartsDevis` : corrigé
 
 - **Commit** : `2957a306a7`. Vraie course : le bouton apprenait après l'affichage qu'un choix était attendu (`useLayoutEffect`). Test rendu
@@ -487,14 +544,13 @@ Rien n'est construit, pour ne pas inventer la forme. Où brancher : `features/ve
 
 ## Contrôles joués
 
-Sur `ac54993f3a` (B1 à B47) :
+Sur `852922427e` (B1 à B54), avant la fusion suivante de `dev-lot90` :
 
-- Gardes d'avant poussée : conflits, eslint, flake8, codemap, forme, hex, placement, `node --test` (4 778), tout à 0.
-- Vitest `calepinage`, `ventes`, `ui` : 6 854 verts, 357 fichiers. `apps/web`, après construction : 11 741 verts, 366 fichiers.
-- Serveur : `test_api_equipements` et `test_api_sync_devis`, 63 OK.
-- Playwright Chromium, quatre specs (tactile, mesures-ecran, mesures-hauteurs, parcours) : 83 verts, 1 passé, 1 rouge, puis arrêt au délai de
-  25 minutes avant le dernier test. Le rouge, « Lot 64 » à 390 × 844, est tombé pendant que les tests serveur tournaient à côté ; rejoué seul, vert (3 tailles).
+- Vitest `calepinage`, `ventes`, `pages/ventes`, `ui` : 6 861 verts, 357 fichiers. `apps/web`, après construction : 11 741 verts, 366 fichiers.
+- Serveur : `test_api_equipements`, `test_api_sync_devis`, `test_acal_ecart_devis`, 125 OK.
+- Playwright Chromium, quatre specs (parcours, studio, mesures-hauteurs, mesures-ecran) : 66 verts, 1 sauté, 0 rouge.
 - Neuf cas « calepinage-atelier-telephone » exigent WebKit, absent ici : non joués.
+- `acal7.spec.js` ne se charge pas ici : Node refuse l'import de `libellesCodesVerdict.json` sans attribut de type. Rien n'en a été joué.
 
 ## Constat hors périmètre — lenteur du menu d'accueil
 
@@ -503,8 +559,8 @@ Sur `ac54993f3a` (B1 à B47) :
 
 ## Reste à faire
 
-- B38 attend C11 ; B39 et la règle « … panneaux » attendent C8.
-
+- Chez cloud A : le retrait des batteries saisies à la main (B48).
+- Les cinq rouges d'`acal10` nommés en B52, et la séance ACAL351 (B49).
 - Rouge WebKit de B17 : non reproduit ici (WebKit absent), non corrigé.
 - B19 : images de référence à produire avec la clé de carte, par l'orchestrateur.
 - `VerdictElectrique` (R5C-N2) est tombé une fois sous charge, vert ensuite ; cause non établie.
