@@ -8,7 +8,7 @@ import {
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { TableauLignes } from '../../ui/TableauDefilant'
-import { fuseauMaroc } from '../../lib/dateLocale'
+import { dateHeureCasa } from '../../features/crm/relances/datesSuivi'
 
 /* ============================================================================
    MRY33 — Cockpit (rôles responsable/admin) : « Anciens leads à placer dans
@@ -49,19 +49,6 @@ const LIBELLE_IGNORE = {
   rappel_manuel_a_venir: 'Rappel manuel à venir',
 }
 const TON_IGNORE = { devis_accepte_non_signe: 'warning' }
-
-// `prochaine_le` (ISO, fuseau posé par le serveur) → « JJ/MM HH:MM » Casablanca
-// EXPLICITE (jamais le fuseau du navigateur — même trick que `heureDue` de
-// `features/crm/relances/RelanceEtapeRow.jsx`).
-function heureCasa(iso) {
-  if (!iso) return null
-  const t = new Date(iso).getTime()
-  if (Number.isNaN(t)) return null
-  return new Intl.DateTimeFormat('fr-FR', {
-    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-    timeZone: fuseauMaroc(t),
-  }).format(t)
-}
 
 // M de la confirmation « Appliquer » — somme des codes de décision DORMANTS
 // (Froid + réveil étalé, cf. `placement_anciens_leads.json`) — jamais les
@@ -318,7 +305,7 @@ export default function PlacementAnciensLeadsCard() {
                     <span className="text-muted-foreground"> · {l.stage_libelle} · {l.jours} j</span>
                     <span className="block text-muted-foreground">
                       {l.cadence} — {l.prochaine_touche}
-                      {l.prochaine_le ? ` (${heureCasa(l.prochaine_le)})` : ''}
+                      {l.prochaine_le ? ` (${dateHeureCasa(l.prochaine_le)})` : ''}
                     </span>
                   </li>
                 ))}
