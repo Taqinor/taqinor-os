@@ -17,7 +17,9 @@ import {
   lireBrouillon, ecrireBrouillon, effacerBrouillon, heureTraite,
 } from './brouillonTouche'
 import { StatutBadge, TexteDeTouche } from './TexteDeTouche'
-import { GLISSEMENT_DU_PLAN, composerPayload, envoyerFait } from './envoiFait'
+import {
+  GLISSEMENT_DU_PLAN, composerPayload, envoyerFait, confirmerReporter, confirmerSauter, confirmerPiece,
+} from './envoiFait'
 import PanneauFait from './PanneauFait'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
@@ -590,75 +592,18 @@ export default function RelanceEtapeRow({
     && joursEntre(aujourdhuiCasa(), reportDate) > VEILLE_PROPOSEE_APRES_JOURS
   const modeReport = reportMode || (veilleProposee ? 'veille' : 'decaler')
 
-  const confirmerReporter = () => {
-    if (!reportDate || reportPasse) return
-    // F1 — forme SÛRE ancrée Casablanca CÔTÉ SERVEUR (`_parse_rappel`) :
-    // jamais un `new Date(...).toISOString()`, qui interprète
-    // `${date}T${heure}:00` dans le fuseau du NAVIGATEUR et décale l'heure
-    // réellement reportée dès que l'agent n'est pas sur ce fuseau.
-    const payload = { rappel_le: reportDate, rappel_heure: reportHeure || '09:00' }
-    const enVeille = modeReport === 'veille'
-    if (enVeille) payload.mode = 'veille'
-    // SUIVI-REFUS (incident du double clic sur « Reporter », SUIVI E8) : le
-    // serveur répond 400 `erreurs.etape` (touche déjà traitée) — le parent
-    // relance l'erreur, le panneau RESTE ouvert et le message exact s'affiche
-    // sous le geste, comme pour « Fait ». Avant, l'erreur était avalée : le
-    // panneau se refermait « comme réussi » et un toast générique passait seul.
-    // Un nouvel envoi efface d'abord le refus du précédent.
-    setErreurOutcome(''); setErreurRappel('')
-    Promise.resolve(onReporter(etape.id, payload)).then((data) => {
-      // SUIVI-BLOCAGE — le panneau se referme : sur la fiche, la ligne reste
-      // montée après un report (la touche est déplacée, pas retirée) et
-      // affichait encore « Confirmer » cliquable.
-      fermer()
-      if (!enVeille || !data) return
-      // La réponse serveur dit ce qui s'est réellement passé : la touche
-      // déplacée (même barreau) ou la première touche d'un réveil daté.
-      toastInfo(data.cadence === 'reveil' && etape.cadence !== 'reveil'
-        ? 'Plus d’un mois d’attente : la cadence est arrêtée et un réveil est daté.'
-        : 'Dossier en veille : la cadence reprendra à cette même touche.')
-    }).catch(afficherRefus)
-  }
-
-  // SUIVI-REFUS — « Sauter » suit le même chemin que « Fait » et « Reporter » :
-  // succès → panneau refermé (la touche est close, le parent retire ou relit la
-  // ligne) ; refus → panneau ouvert, note conservée, message exact du serveur
-  // SOUS le geste (`erreur-outcome`), jamais un toast générique seul.
-  const confirmerSauter = () => {
-    setErreurOutcome('')
-    Promise.resolve(onSauter(etape.id, note)).then(() => fermer()).catch(afficherRefus)
-  }
-
-  // CAD101 — « pièce reçue » : un geste humain, envoyé tel quel au serveur
-  // (qui clôt la touche, attache le document et pose « préparer le devis »).
-  // La confirmation affichée vient de LA RÉPONSE (`prochaine_touche`),
-  // jamais d'un calcul d'écran ; un refus s'affiche SOUS le panneau.
-  const confirmerPiece = () => {
-    if (!typePiece || envoiPiece) return
-    if (typeof crmApi.enregistrerPieceRecue !== 'function') return
-    setEnvoiPiece(true); setErreurPiece('')
-    Promise.resolve()
-      .then(() => crmApi.enregistrerPieceRecue(etape.id, {
-        type_piece: typePiece, note: note.trim() || undefined,
-        fichier: fichierPiece || undefined,
-      }))
-      .then((r) => {
-        const data = r?.data
-        toastInfo(messageProchaineTouche(data?.prochaine_touche)
-          ?? 'Pièce reçue enregistrée.')
-        fermer()
-        const rafraichir = onPieceRecue ?? onVisiteChanged
-        rafraichir?.(etape.id, data)
-      })
-      .catch((err) => {
-        const statutPiece = err?.response?.status
-        const erreurs = (statutPiece === 400 || statutPiece === 409) ? err?.response?.data?.erreurs : null
-        setErreurPiece(
-          (erreurs && (erreurs.type_piece || erreurs.fichier || erreurs.etape))
-          || 'La pièce n’a pas pu être enregistrée — réessayez.')
-      })
-      .finally(() => setEnvoiPiece(false))
-  }
+  // Les envois de « Reporter », « Sauter » et « Pièce reçue » : `envoiFait.js`.
+  const envoyerReporter = () => confirmerReporter({
+    etape, reportDate, reportHeure, reportPasse, modeReport,
+    onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel,
+  })
+  const envoyerSauter = () => confirmerSauter({
+    etape, note, onSauter, fermer, afficherRefus, setErreurOutcome,
+  })
+  const envoyerPiece = () => confirmerPiece({
+    etape, typePiece, envoiPiece, note, fichierPiece, fermer, onPieceRecue, onVisiteChanged,
+    setEnvoiPiece, setErreurPiece,
+  })
 
   const heure = heureDue(etape)
 
@@ -977,7 +922,7 @@ export default function RelanceEtapeRow({
             <Button size="sm" variant="outline" disabled={busy} onClick={fermer}>
               Annuler
             </Button>
-            <Button size="sm" disabled={busy} onClick={confirmerSauter}>
+            <Button size="sm" disabled={busy} onClick={envoyerSauter}>
               Confirmer
             </Button>
           </div>
@@ -1043,7 +988,7 @@ export default function RelanceEtapeRow({
             <Button size="sm" variant="outline" disabled={envoiPiece} onClick={fermer}>
               Annuler
             </Button>
-            <Button size="sm" disabled={!typePiece || envoiPiece} loading={envoiPiece} onClick={confirmerPiece}>
+            <Button size="sm" disabled={!typePiece || envoiPiece} loading={envoiPiece} onClick={envoyerPiece}>
               Confirmer
             </Button>
           </div>
@@ -1128,7 +1073,7 @@ export default function RelanceEtapeRow({
             <Button size="sm" variant="outline" disabled={busy} onClick={fermer}>
               Annuler
             </Button>
-            <Button size="sm" disabled={busy || !reportDate || reportPasse} onClick={confirmerReporter}>
+            <Button size="sm" disabled={busy || !reportDate || reportPasse} onClick={envoyerReporter}>
               Confirmer
             </Button>
           </div>
