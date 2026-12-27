@@ -99,7 +99,8 @@ class GardeSerialiseursTests(SimpleTestCase):
             valeurs={'constat': TEXTE, 'remarque': CONSIGNE},
             modele=SimpleNamespace(champs=[]), ticket=None, save=mock.Mock())
         requete = SimpleNamespace(user=None)
-        with mock.patch.object(textes_reserves, 'masque', return_value=True), \
+        with mock.patch.object(texte_libre, 'masque', return_value=True), \
+                mock.patch.object(textes_reserves, 'masque', return_value=True), \
                 mock.patch.object(textes_reserves, '_tracer'):
             textes_reserves.ecrire_valeurs(
                 feuille, {'constat': MASQUE, 'remarque': 'Câble refait'},
@@ -109,6 +110,40 @@ class GardeSerialiseursTests(SimpleTestCase):
         self.assertEqual(
             requete.champs_ignores,
             [{'champ': 'valeurs.constat', 'motif': MOTIF}])
+
+    def _renvoi(self, original, saisie):
+        """La feuille lue par un Technicien, renvoyée après ``saisie``, relue
+        au bureau : ``(texte lu, texte du bureau, champs ignorés)``."""
+        comptes = [SimpleNamespace(
+            pk=pk, is_authenticated=True, is_superuser=False, role_id=1,
+            role=SimpleNamespace(permissions=codes))
+            for pk, codes in ((2, []), (3, ['ventes_voir', 'prix_vente_voir']))]
+        feuille = SimpleNamespace(valeurs={'constat': original}, ticket=None,
+                                  modele=SimpleNamespace(champs=[]), save=mock.Mock())
+        lu = textes_reserves.valeurs_lues(feuille, feuille.valeurs, comptes[0])['constat']
+        requete = SimpleNamespace(user=comptes[0])
+        with mock.patch.object(textes_reserves, '_tracer'):
+            textes_reserves.ecrire_valeurs(feuille, {'constat': saisie(str(lu))}, requete)
+        bureau = textes_reserves.valeurs_lues(feuille, feuille.valeurs, comptes[1])
+        return lu, bureau['constat'], getattr(requete, 'champs_ignores', [])
+
+    def test_feuille_renvoyee_telle_que_lue_garde_l_original(self):
+        for original in ('Karim 12K', 'Karim 900 DH', 'Voir Karim, 4500'):
+            with self.subTest(original=original):
+                lu, bureau, ignores = self._renvoi(original, lambda t: t)
+                self.assertIn(MENTION, lu)
+                self.assertEqual(bureau, original)
+                self.assertEqual(ignores, [{'champ': 'valeurs.constat', 'motif': MOTIF}])
+
+    def test_feuille_au_reste_du_texte_modifie_garde_le_montant(self):
+        for saisie in (lambda t: f'{t}, câble refait', lambda t: 'Câble refait', lambda t: ''):
+            _lu, bureau, ignores = self._renvoi('Karim 12K', saisie)
+            self.assertIn('12K', bureau)
+            self.assertNotIn(MENTION, bureau)
+            self.assertEqual(ignores, [{'champ': 'valeurs.constat', 'motif': MOTIF}])
+        # Sans rien de réservé, la saisie du Technicien s'écrit.
+        self.assertEqual(self._renvoi(CONSIGNE, lambda t: 'Câble refait'),
+                         (CONSIGNE, 'Câble refait', []))
 
 
 class SavMontantsReservesRouteTest(TestCase):

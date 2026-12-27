@@ -1,8 +1,7 @@
 """Textes libres du SAV écrits ou lus hors sérialiseur (``core.texte_libre``) :
 notes de checklist, feuille de maintenance, historique, recherche."""
-from core.montants_ecrits import portees
 from core.texte_libre import (
-    ecrire, est_auteur, lecteur, masque, noter_ignore, sans_montant,
+    ecrire, lecteur, masque, noter_ignore, sans_montant,
 )
 
 TYPES_STRUCTURES = ('nombre', 'mesure', 'case')
@@ -66,7 +65,9 @@ def valeurs_lues(feuille, valeurs, user=None):
 def ecrire_valeurs(feuille, nouvelles, request):
     """Fusionne ``nouvelles`` dans la feuille : une valeur réservée (elle porte
     un montant, écrite par un autre) reste telle quelle (``champs_ignores``),
-    le reste s'écrit ; un texte écrit est tracé."""
+    le reste s'écrit ; un texte écrit est tracé. Réservée = ce compte ne la lit
+    pas entière (``valeur_lue``) : la garde a, par construction, la détection de
+    la lecture, et la feuille renvoyée telle que lue n'écrase jamais rien."""
     avant = dict(feuille.valeurs or {})
     valeurs = dict(avant)
     valeurs.update(nouvelles)
@@ -77,8 +78,7 @@ def ecrire_valeurs(feuille, nouvelles, request):
         if cle in avant and nouveau == ancien:
             continue
         definition = types.get(cle) or {}
-        if (portees(ancien) and masque(user)
-                and not est_auteur(feuille, f'valeurs:{cle}', user)):
+        if valeur_lue(feuille, cle, ancien, user) != ancien:
             valeurs[cle] = ancien
             noter_ignore(f'valeurs.{cle}', feuille, request, user)
         elif _texte_libre(definition, nouveau) or _texte_libre(definition, ancien):

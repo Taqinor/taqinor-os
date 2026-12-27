@@ -17,7 +17,10 @@ règle par la synchro hors ligne. Un champ sans montant s'écrit normalement.
 DOCUMENT DU CLIENT : jamais la mention interne ; on y retire le seul groupe
 du montant, jamais le défaut (``pour_document``, ``reserve_pour_document``).
 
-La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique).
+La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique). Ce que
+CE lecteur lit, garde à l'écriture ou cherche suit la détection large
+(``…_pour_lecteur_sans_droit``, D-CHL5-92 : « Karim 12K » masqué) ; un
+document garde la stricte (``portees``).
 CONTRE-ORDRE-PRET"""
 import logging
 
@@ -115,7 +118,7 @@ def reserve(objet, champ, user=None):
     montant et ne peut pas l'écrire."""
     from . import montants_ecrits as M
     valeur = getattr(objet, champ, None)
-    return (isinstance(valeur, str) and masque(user) and bool(M.portees(valeur))
+    return (isinstance(valeur, str) and masque(user) and bool(M.portees_pour_lecteur_sans_droit(valeur))
             and not est_auteur(objet, champ, user))
 
 
@@ -127,11 +130,11 @@ def sans_montant(texte, user=None, objet=None, champ=None):
     if not texte or not isinstance(texte, str) or isinstance(texte, TexteLu) or not masque(user):
         return texte
     from . import montants_ecrits as M
-    if not M.portees(texte):
+    if not M.portees_pour_lecteur_sans_droit(texte):
         return texte
     if objet is not None and champ and est_auteur(objet, champ, user):
         return TexteLu(texte)
-    return TexteLu(M.sans_montant(texte, MENTION, expression=True))
+    return TexteLu(M.sans_montant_pour_lecteur_sans_droit(texte, MENTION))
 
 
 def extrait(texte, taille):
@@ -308,11 +311,11 @@ def completer(ancien, saisi):
     suivent. La mention n'est jamais enregistrée. « Perdue » : il voulait
     effacer, rien n'a été écrit ; renvoyer le texte lu n'est pas une perte."""
     from . import montants_ecrits as M
-    lu = M.sans_montant(ancien, MENTION, expression=True)
+    lu = M.sans_montant_pour_lecteur_sans_droit(ancien, MENTION)
     if saisi.strip() in (ancien.strip(), lu.strip()):
         return ancien, False
     sortie, curseur = [], 0
-    for masque_lu, original in _blocs_a_montant(ancien, M.portees(ancien)):
+    for masque_lu, original in _blocs_a_montant(ancien, M.portees_pour_lecteur_sans_droit(ancien)):
         ici = saisi.find(masque_lu, curseur)
         if ici < 0:
             break
@@ -503,7 +506,7 @@ def _trouve(textes, terme):
 def _affiche(valeur):
     """La valeur telle qu'elle est lue, la place du montant laissée vide."""
     from . import montants_ecrits as M
-    return M.sans_montant(valeur, ' ', expression=True) if M.portees(valeur) else valeur
+    return M.sans_montant_pour_lecteur_sans_droit(valeur, ' ')
 
 
 def lu_seulement_dans_un_montant(valeurs, terme):

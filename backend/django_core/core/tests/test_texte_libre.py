@@ -103,6 +103,36 @@ class LectureEtDocumentTests(SimpleTestCase):
         for vide in ('', None):
             self.assertEqual(T.sans_montant(vide, TECH), vide)
 
+    def test_d_chl5_92_nombre_nu_masque_au_technicien_lu_par_le_bureau(self):
+        for texte, lu in (('Karim 12K', f'Karim {T.MENTION}'), ('onduleur à 18 500', f'onduleur à {T.MENTION}'),
+                          ('marge de 20 %', f'marge de {T.MENTION}'), ('DH 63', T.MENTION),
+                          ('Huawei 10K, pente 15 %', 'Huawei 10K, pente 15 %')):
+            with self.subTest(texte=texte):
+                self.assertEqual(T.sans_montant(texte, TECH), lu)
+                self.assertEqual(T.sans_montant(texte, BUREAU), texte)
+
+    def test_d_chl5_92_ce_qu_il_lit_masque_il_ne_l_efface_pas(self):
+        objet, ancien = _objet(description='Karim 12K'), 'Karim 12K\nGoulotte à refixer'
+        with _auteur(None):
+            self.assertTrue(T.reserve(objet, 'description', TECH))
+            self.assertFalse(T.reserve(objet, 'description', BUREAU))
+        self.assertEqual(T.completer(ancien, f'Karim {T.MENTION}\nGoulotte refixée'),
+                         ('Karim 12K\nGoulotte refixée', False))
+        self.assertEqual(T.completer(ancien, ''), (ancien, True))
+
+    def test_d_chl5_92_la_recherche_ne_dit_pas_le_nombre_masque(self):
+        self.assertTrue(T.lu_seulement_dans_un_montant(['Karim 12K'], '12K'))
+        self.assertFalse(T.lu_seulement_dans_un_montant(['Karim 12K'], 'Karim'))
+        self.assertFalse(T.lu_seulement_dans_un_montant(['Huawei 10K'], '10K'))
+
+    def test_d_chl5_92_un_document_garde_le_nombre_nu(self):
+        for texte in ('Karim 12K', '30 % à la commande', 'remise de 15 %', 'onduleur à 18 500'):
+            for user in (TECH, BUREAU):
+                with self.subTest(texte=texte):
+                    self.assertEqual(T.pour_document(texte, user), texte)
+                    self.assertEqual(T.reserve_pour_document(texte, 1, user), texte)
+                    self.assertEqual(T.designation_pour_document(texte), texte)
+
     def test_l_auteur_lit_son_texte_auteur_inconnu_non(self):
         objet = _objet(description=self.RESERVES[0])
         with _auteur(TECH.pk):
