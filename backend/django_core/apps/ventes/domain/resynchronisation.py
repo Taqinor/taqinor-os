@@ -371,18 +371,6 @@ def _avertissements_de_depart(verrou):
     return agricole, multi_villa, avertissements
 
 
-def _toiture_rangee(layout, toiture, avertissements):
-    """D-ACAL-149 (ii) — la toiture à ranger dans ``etude_params`` (servi au client), sans
-    ``suppositions``, surfaces de pose comprises (lot 90, A13) ; leurs phrases vont aux
-    ``avertissements`` de la resynchro (le vendeur)."""
-    from apps.ventes.domain.creation_calepinage import phrases_des_suppositions, toiture_sans_suppositions
-
-    from apps.ventes.domain.geometrie import toiture_avec_les_surfaces
-
-    avertissements.extend(phrases_des_suppositions(toiture))
-    return toiture_avec_les_surfaces(layout, toiture_sans_suppositions(toiture))
-
-
 def _designations(verrou, intention, layout, veut_batterie, avertissements):
     """D-ACAL-148 / 159 — porte de :func:`creation_calepinage.appliquer_designations_a_la_resynchro` (import local)."""
     from apps.ventes.domain import creation_calepinage as creation
@@ -1328,9 +1316,7 @@ def reconcilier(devis, intention):
         else:
             etude.pop('puissance_kwc', None)
         # D-ACAL-149 (ii) — la supposition va au vendeur, jamais au client
-        toiture_servie = _toiture_rangee(layout, toiture, avertissements)
-        if toiture_servie:
-            etude['toiture'] = toiture_servie
+        etude.update(toiture_a_ranger(layout, toiture, avertissements))
         # PVSCE — le scénario suit l'état RÉEL des lignes après resynchro : sans
         # lui, le moteur PDF garderait le choix stocké d'avant (ou déduirait
         # « Sans batterie » par repli) alors que l'équipement vient de changer.
@@ -1953,6 +1939,7 @@ from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (an
     _refuser_couple_panneau_onduleur_impossible,
     _v_txt,
 )
+from apps.ventes.domain.creation_calepinage import toiture_a_ranger  # noqa: E402 — anti-cycle (D-ENF22)
 from apps.ventes.domain.gammes import gamme_nom  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.onduleur_du_client import phase_du_client  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.regles_calcul import toit_plat_ouvert  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)

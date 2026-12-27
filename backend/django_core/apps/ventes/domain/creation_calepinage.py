@@ -83,6 +83,17 @@ def toiture_sans_suppositions(toiture):
     return rangee
 
 
+def toiture_a_ranger(layout, toiture, avertissements):
+    """D-ACAL-149 (ii) — ``{'toiture': …}`` à ranger dans ``etude_params`` (servi au client), sans ``suppositions``,
+    surfaces de pose comprises (lot 90, A13) ; ``{}`` sans toiture. Les phrases des suppositions vont aux
+    ``avertissements`` de la resynchro (le vendeur)."""
+    from apps.ventes.domain.geometrie import toiture_avec_les_surfaces
+
+    avertissements.extend(phrases_des_suppositions(toiture))
+    servie = toiture_avec_les_surfaces(layout, toiture_sans_suppositions(toiture))
+    return {'toiture': servie} if servie else {}
+
+
 def phrases_des_suppositions(toiture):
     """Les phrases des suppositions de la lecture du toit (D-ACAL-149 / 168), pour ``avertissements``."""
     return [s['message'] for s in (toiture or {}).get('suppositions') or () if s.get('message')]

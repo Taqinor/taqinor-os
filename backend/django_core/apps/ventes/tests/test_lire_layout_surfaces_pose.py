@@ -51,17 +51,16 @@ class LireLayoutSurfacesDePoseTest(SimpleTestCase):
         """Lot 90, A13 — 28 modules au sol face 180 : le devis servait « Zone 2 », Nord, 0 panneau, 0 kWc."""
         from types import SimpleNamespace
 
-        from apps.ventes.domain.creation_calepinage import _calepinage_range
+        from apps.ventes.domain.creation_calepinage import _calepinage_range, toiture_a_ranger
         from apps.ventes.domain.geometrie import extract_roof_config
         from apps.ventes.domain.pose_dessinee import pans_dessines
-        from apps.ventes.domain.resynchronisation import _toiture_rangee
 
         vide = {'id': 'z2', 'label': 'Zone 2', 'roofType': 'flat', 'pitchDeg': 0, 'facingAzimuthDeg': 0,
                 'vertices': [[-7.59, 33.57], [-7.5899, 33.57], [-7.5899, 33.5701]]}
         layout = dict(_layout_sol(28, moduleWc=715), zones=[vide])
         brute = extract_roof_config(layout, toit_plat_corrige=True)
         creee = _calepinage_range(layout, brute, 20.02)[1]['toiture']
-        self.assertEqual(_toiture_rangee(layout, brute, []), creee)  # création et resynchronisation
+        self.assertEqual(toiture_a_ranger(layout, brute, []), {'toiture': creee})  # création et resynchronisation
         self.assertEqual({c: creee[c] for c in ('nb_pans', 'nb_panneaux', 'kwc', 'orientation_principale',
                                                 'azimut_deg', 'inclinaison_deg', 'surface_m2')},
                          {'nb_pans': 1, 'nb_panneaux': 28, 'kwc': 20.02, 'orientation_principale': 'Sud',
