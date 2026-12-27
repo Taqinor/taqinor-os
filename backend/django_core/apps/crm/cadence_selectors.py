@@ -394,7 +394,7 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
     from .cadence_config import CLE_DEVIS, q_etape
     from .models import Lead, RelanceEtape
     from .controle_suivi import etape_en_retard, seuil_retard
-    from .serializers_communs import pii_masquee_pour
+    from .serializers import pii_masquee_pour
 
     today = aujourd_hui_local()
     # ALEA32 — LA définition unique de « en retard » (jours COMPTÉS).

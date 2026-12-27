@@ -897,7 +897,7 @@ def _clean_email(value):
 def _telephone_canonique(value):
     """QJR594 — téléphone d'entrée au format canonique de l'équipe
     ('212XXXXXXXXX') ; un numéro étranger reste intact."""
-    from .serializers_lead import LeadSerializer
+    from .serializers import LeadSerializer
     return LeadSerializer._canonical_phone(value) or value
 
 
