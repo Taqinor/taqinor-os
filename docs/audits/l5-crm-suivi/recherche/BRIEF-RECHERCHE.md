@@ -39,3 +39,35 @@ Ton message final : 15 à 20 lignes, les constats les plus forts et le chemin du
 
 « Before reporting progress, audit each claim against a tool result from this session. Only report work you can point to
 evidence for; if something is not yet verified, say so explicitly. If tests fail, say so with the output. »
+
+## Ajout du 27/12 au soir — les trois points et les rounds (demande du fondateur, relayée)
+Chaque constat est rangé sous UN des trois points, et le rapport a une section par point, aucune vide :
+1. **FONCTIONNALITÉS** — ce que l'outil sait faire pour le suivi (mécanismes, automatismes, règles).
+2. **FACILITÉ D'USAGE** — combien de gestes, de temps et d'attention coûte chaque chose ; ce qui évite l'erreur et l'oubli ;
+   clavier, téléphone, états vide / chargement / erreur ; ce que les utilisateurs trouvent pénible ou agréable.
+3. **BEAUTÉ** — ce qui rend l'écran beau et lisible : hiérarchie, densité, typographie, couleur, espace, mouvement, ton des
+   textes ; quels produits sont cités comme les plus beaux et POURQUOI, avec des mesures quand la source en donne.
+
+La recherche se fait en PLUSIEURS rounds. Le round 1 est large. Chaque round suivant part des zones minces ou
+contradictoires du précédent et les creuse (zoom). Chaque rapport de lane se termine par « zones encore minces » : cinq à dix
+questions précises qu'un round suivant devrait creuser, sur les trois points.
+
+## Méthode commune des L5 (reçue le 27/12 au soir, s'applique à toute lane lancée après)
+- **Preuve de chaque affirmation** : adresse, date de la page (ou date de lecture), une courte citation textuelle (moins de
+  quinze mots, entre guillemets), et la mention « page lue » ou « extrait seulement ». Un extrait ou un résumé automatique ne
+  fonde rien : il sert seulement à décider quelle page lire.
+- **Fonctionnalités** : étudie deux à quatre produits À FOND, survole les autres. Pour chaque produit étudié : « à garder » et
+  « à éviter ». Jamais une fonction sans le PROBLÈME qu'elle résout et la raison pour laquelle elle conviendrait (ou non) à
+  une équipe d'une à trois personnes qui vit dans l'outil toute la journée.
+- **Facilité** : analyse de tâches (gestes comptés), les dix heuristiques de Nielsen, états vide / chargement / erreur /
+  rempli, clavier, densité, téléphone, WCAG AA. Pour un outil de travail : vitesse, clavier, peu de clics et mémoire du geste
+  passent avant le « joli ».
+- **Beauté** : écrans de référence NOMMÉS (produit réel, page liée), quatre à cinq mots d'ambiance, hiérarchie (trois tailles
+  de texte au plus), espacement, contraste, cohérence. Le beau se juge À PART de la facilité.
+- **Voix des utilisateurs** : une demande est une solution proposée, réécris-la en problème. Compte les auteurs et fils
+  DISTINCTS par thème, en notant langue, type de source et période ; sous trois auteurs distincts c'est une « anecdote » qui
+  ne fonde aucune exigence. Sites d'avis à classement payant et avis incités : marqués et pondérés à la baisse. Cherche aussi
+  les contournements, les raisons de départ, et ce dont personne ne parle. Une étude chiffrée vaut plus qu'une opinion.
+- **Contre-argument obligatoire** : chaque lane rend au moins un contre-argument sérieux à ses propres constats, ou « aucun
+  trouvé » avec les requêtes essayées.
+- Liste des sites qui ont refusé la lecture, nommés.
