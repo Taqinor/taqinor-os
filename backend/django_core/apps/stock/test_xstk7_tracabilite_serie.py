@@ -504,10 +504,49 @@ class TestEchangerUnNumero(BaseEchange, Xstk7Base):
         appareil = servi['appareil']
         self.assertEqual((appareil['numero_serie'], appareil['etat'], appareil['chantier']['nom']),
                          (self.LIBRE, 'promis', 'Villa Tazi'))
-        self.assertEqual([e['etape'] for e in appareil['frise']], ['enregistre', 'promis'])
+        self.assertEqual([e['etape'] for e in appareil['frise']], ['enregistre', 'echange'])
         inverse = self.echanger(numero_promis=self.LIBRE, numero=self.PROMIS)
         self.assertEqual(inverse.status_code, 200, inverse.content)
         self.assertEqual(self.registre(), self.avant())
+
+    def test_un_echange_dit_son_auteur_aux_deux_numeros(self):
+        from apps.installations.models import SerieEntrepot
+        from apps.installations.nom_client import nom_personne
+        from apps.stock.demarrage import articles_qui_ont_servi
+        from apps.stock.models_gestes import ArticleImporte, EchangeNumero, ImportDemarrage
+
+        def appareil(numero):
+            return _api(self.magasin).get(FRISE, {'numero': numero}).json()['appareil']
+
+        def traces(numero):
+            return [(e['echange']['pris'], e['echange']['numero'], e['par'], e['chantier']['nom'])
+                    for e in appareil(numero)['frise'] if e['etape'] == 'echange']
+
+        lot = ImportDemarrage.objects.create(company=self.company)
+        ArticleImporte.objects.create(company=self.company, lot=lot, produit=self.produit)
+        etat_libre = appareil(self.PROMIS)['depuis'], appareil(self.LIBRE)['depuis']
+        self.assertEqual(self.echanger().status_code, 200)
+        karim = nom_personne(self.magasin)
+        pris, rendu = appareil(self.LIBRE), appareil(self.PROMIS)
+        self.assertEqual(traces(self.LIBRE), [(True, self.PROMIS, karim, 'Villa Tazi')])
+        self.assertEqual(traces(self.PROMIS), [(False, self.LIBRE, karim, 'Villa Tazi')])
+        # Le même fait n'est pas dit deux fois, et l'état servi ne change pas.
+        self.assertEqual([e['etape'] for e in pris['frise']], ['enregistre', 'echange'])
+        self.assertEqual([e['etape'] for e in rendu['frise']], ['enregistre', 'echange'])
+        self.assertEqual((pris['etat'], pris['depuis'], pris['lieu']['nom'], pris['chantier']['nom']),
+                         ('promis', etat_libre[1], self.depot.nom, 'Villa Tazi'))
+        self.assertEqual((rendu['etat'], rendu['depuis'], rendu['chantier']), ('libre', etat_libre[0], None))
+        self.assertEqual(appareil(self.LIBRE), pris)
+        self.assertEqual(self.echanger(numero_promis=self.LIBRE, numero=self.PROMIS).status_code, 200)
+        self.assertEqual(traces(self.LIBRE), [(True, self.PROMIS, karim, 'Villa Tazi'),
+                                              (False, self.PROMIS, karim, 'Villa Tazi')])
+        self.assertEqual(traces(self.PROMIS), [(False, self.LIBRE, karim, 'Villa Tazi'),
+                                               (True, self.LIBRE, karim, 'Villa Tazi')])
+        # Un échange est un usage : sans le registre, la trace seule retient l'article.
+        SerieEntrepot.objects.filter(company=self.company).delete()
+        self.assertIn(self.produit.pk, articles_qui_ont_servi(self.company, [lot]))
+        EchangeNumero.objects.filter(company=self.company).delete()
+        self.assertNotIn(self.produit.pk, articles_qui_ont_servi(self.company, [lot]))
 
     def test_le_rejeu_ne_refait_rien(self):
         premier, second = self.echanger(cle='ech-1'), self.echanger(cle='ech-1')

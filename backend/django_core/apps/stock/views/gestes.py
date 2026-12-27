@@ -218,7 +218,8 @@ _ETAPE = dict(
     lieu=_ou_nul('FriseEtapeLieu', id=serializers.IntegerField(), nom=serializers.CharField()),
     reception=_ou_nul(
         'FriseEtapeReception', id=serializers.IntegerField(), reference=serializers.CharField(),
-        fournisseur_nom=serializers.CharField(allow_null=True), autres=serializers.IntegerField()))
+        fournisseur_nom=serializers.CharField(allow_null=True), autres=serializers.IntegerField()),
+    echange=_ou_nul('FriseEtapeEchange', pris=serializers.BooleanField(), numero=serializers.CharField()))
 FRISE = corps(
     'FriseSerie', numero=serializers.CharField(allow_blank=True), trouves=serializers.IntegerField(),
     appareils=inline_serializer(name='FriseAppareil', fields=dict(_APPAREIL), many=True),
