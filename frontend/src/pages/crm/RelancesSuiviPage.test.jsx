@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '../../test/relancesSuiviHarness'
 import { authSuivi, isAdminOrResponsableMock } from '../../test/relancesSuiviMocks'
-import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent, act } from '@testing-library/react'
 
 /* MRY31 — écran « Suivi des relances ». Charge utile venant de l'exemple
    COMMITTÉ (`apps/crm/contract_samples/relance_etapes_suivi.json`, PACT10),
@@ -1242,6 +1242,47 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
     fireEvent(document, new Event('visibilitychange'))
     await waitFor(() => expect(dernierJourDemande()).toBe('2026-01-15'))
     expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(2)
+  })
+
+  async function ouvrirLaSemaineLeQuatorze() {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-01-14T10:00:00Z'))
+    mount()
+    activerOnglet('7 derniers jours')
+    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row').length).toBeGreaterThan(0))
+    return screen.getAllByTestId('relance-etape-row')
+  }
+  function passerAuLendemain() {
+    vi.setSystemTime(new Date('2026-01-15T08:00:00Z'))
+    fireEvent(document, new Event('visibilitychange'))
+  }
+
+  it('la relecture du nouveau jour échoue : les mêmes lignes restent, avec l’avis « à jour à »', async () => {
+    const avant = await ouvrirLaSemaineLeQuatorze()
+    crmApi.getRelanceEtapesSuivi.mockRejectedValue(new Error('panne'))
+    passerAuLendemain()
+
+    expect(await screen.findByTestId('suivi-pas-a-jour')).toHaveTextContent('à jour à')
+    const apres = screen.getAllByTestId('relance-etape-row')
+    expect(apres).toHaveLength(avant.length)
+    apres.forEach((ligne, i) => expect(ligne).toBe(avant[i]))
+  })
+
+  it('un « Reporter » ouvert garde sa date quand le jour change', async () => {
+    await ouvrirLaSemaineLeQuatorze()
+    fireEvent.click(screen.getAllByRole('button', { name: /^Reporter/ })[0])
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2026-01-20' } })
+    const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
+    let servir
+    crmApi.getRelanceEtapesSuivi.mockReturnValueOnce(new Promise((resolve) => { servir = resolve }))
+    passerAuLendemain()
+
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(lectures + 1))
+    // Pendant la relecture, puis après elle : la saisie n'a pas bougé.
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
+    expect(screen.getByLabelText('Reporter au')).toHaveValue('2026-01-20')
+    await act(async () => { servir(reponseContrat('crm', 'relance_etapes_suivi')) })
+    expect(screen.getByLabelText('Reporter au')).toHaveValue('2026-01-20')
   })
 })
 
