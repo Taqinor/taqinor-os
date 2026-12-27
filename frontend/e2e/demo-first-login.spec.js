@@ -66,7 +66,7 @@ test.describe('NTDMO37 — premier login sur société démo fraîche', () => {
 
   test('(4) le bouton « Réinitialiser les données de démonstration » est visible dans Paramètres', async ({ page }) => {
     await page.goto('/parametres')
-    await page.getByRole('button', { name: 'Démonstration' }).click()
+    await page.getByRole('button', { name: 'Démo & Onboarding' }).click()
     await expect(page.getByTestId('demo-reset-card')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('button', {
       name: 'Réinitialiser les données de démonstration',

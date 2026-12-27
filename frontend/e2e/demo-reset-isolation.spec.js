@@ -55,7 +55,7 @@ test('NTDMO38 — reset-demo sur taqinor-demo-full laisse taqinor-demo stricteme
   await uiLoginJusquAuxApps(page, DEMO_FULL_ADMIN)
 
   await page.goto('/parametres')
-  await page.getByRole('button', { name: 'Démonstration' }).click()
+  await page.getByRole('button', { name: 'Démo & Onboarding' }).click()
   await expect(page.getByTestId('demo-reset-card')).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Réinitialiser les données de démonstration' }).click()
 

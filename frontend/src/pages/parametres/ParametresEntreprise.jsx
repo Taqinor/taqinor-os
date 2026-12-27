@@ -108,7 +108,7 @@ const MODELES_BRANDES_TAB = { key: 'modeles_brandes', label: 'Modèles brandés'
 const EXPORTS_PLANIFIES_TAB = { key: 'exports_planifies', label: 'Exports planifiés', group: 'avance' }
 // NTDMO27 — onglet « Démo & Onboarding » (mode présentation NTDMO10, reset
 // démo NTDMO7). Ajouté localement, même logique que N96/N94/etc.
-const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démonstration', group: 'general' }
+const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding', group: 'general' }
 
 // APAR38 — onglets qui ÉCRIVENT des réglages de la société (garde serveur
 // `parametres_modifier`) : en lecture seule pour un rôle qui ne le porte pas.
