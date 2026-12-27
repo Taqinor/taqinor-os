@@ -960,7 +960,6 @@ class ClientViewSet(CompanyScopedModelViewSet):
         }
         # ACRM53 — même règle que ``ClientSerializer`` : un rôle sans
         # ``client_pii_voir`` reçoit l'export sans téléphone/email/adresse.
-        from .serializers_communs import masquer_pii_dict
         masquer_pii_dict(identite, request.user)
         documents = {
             'devis': [
