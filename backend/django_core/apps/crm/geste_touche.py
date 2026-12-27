@@ -367,3 +367,181 @@ def controler_rappel_reponse(rappel_le, data):
     if refus:
         return None, Refus(status.HTTP_400_BAD_REQUEST, 'rappel_le', refus)
     return quand, None
+
+
+# ── La suite d'un « Fait » / « Sauter » accepté ──────────────────────────────
+# SUIVI I7 (30/09/2026) — quelle que soit la branche, la vue annonce en
+# ``prochaine_touche`` la plus proche touche OUVERTE du lead, jamais l'étape
+# que la branche vient de poser ou de déplacer : une autre touche peut tomber
+# avant.
+class GesteFait(NamedTuple):
+    """Ce qu'une branche lit du geste, contrôles passés."""
+    etape: object
+    user: object
+    statut: str
+    outcome: str
+    note: str
+    body: str
+    quand: object
+    motif_junk: object
+
+
+def _fait_a_rappeler(g):
+    """« Fait » avec l'issue « à rappeler » ET une date."""
+    return (g.statut == RelanceEtape.Statut.FAIT and g.outcome == 'rappel'
+            and g.quand is not None)
+
+
+def _est_planifier_sans_reponse(g):
+    from .cadence_config import CLE_PLANIFIER, est_etape
+    return (g.statut == RelanceEtape.Statut.FAIT and g.outcome == 'non_joint'
+            and g.motif_junk is None and est_etape(g.etape, CLE_PLANIFIER))
+
+
+def _planifier_sans_reponse(g):
+    """SUIVI E12 (30/09/2026) — « Planifier la visite » sans réponse :
+    l'appel compte et l'étape est REPOSÉE pour demain — jamais
+    « Préparer et envoyer le devis » (le client a accepté la visite)."""
+    from .cadence_plan import reporter_prochaine_touche
+    from .cadence_reponses import repondre_planifier_sans_reponse
+    etape, _nouvelle = repondre_planifier_sans_reponse(
+        g.etape, g.user, note=g.note, body=g.body)
+    if g.quand is not None:
+        # COCKPIT-CONTRÔLE — la date PLACE l'étape que la réponse
+        # vient de reposer : ce n'est pas un report (rien de compté).
+        reporter_prochaine_touche(etape.lead, g.user, g.quand,
+                                  compter_report=False)
+    return etape
+
+
+def _est_creneau_convenu(g):
+    from .cadence_config import CLE_MESSAGE_CRENEAU, est_etape
+    return _fait_a_rappeler(g) and est_etape(g.etape, CLE_MESSAGE_CRENEAU)
+
+
+def _rappel_convenu(g):
+    """SUIVI E10 (30/09/2026) — « Créneau convenu le… » sur l'étape
+    « Message — proposer un créneau pour l'appel » : le créneau convenu
+    devient un APPEL. L'étape message est close et « Rappeler le client —
+    rappel convenu » est posée à la date ET à l'heure convenues (avant,
+    l'étape message était déplacée telle quelle).
+
+    SUIVI E23 (décision fondateur du 30/09/2026) — « À rappeler le… » sur la
+    DERNIÈRE touche de la prise de contact (appel ou message) : aucune touche
+    suivante ne peut porter la date, et le filet posait « Préparer et envoyer
+    le devis » à la date choisie. La touche est close « à rappeler » et
+    l'APPEL « Rappeler le client — rappel convenu » est posé à la date ET à
+    l'heure convenues, recalées sur la fenêtre d'appel ; le dossier garde son
+    étape.
+    SUIVI E24 — la « deuxième affaire » (un client acquis qui revient, rangée
+    par la table sous les mêmes types) suit la même règle
+    (``est_derniere_touche_de_contact`` lit les deux cadences).
+    SUIVI E25 — la DERNIÈRE touche du suivi de proposition aussi : plus jamais
+    « Préparer et envoyer le devis » (déjà parti) à la date."""
+    from .cadence_reponses import repondre_rappel_convenu
+    etape, _rappel = repondre_rappel_convenu(
+        g.etape, g.user, g.quand, note=g.note, body=g.body)
+    return etape
+
+
+def _est_rappel_du_dernier_reveil(g):
+    from .cadence_reponses import est_dernier_reveil
+    return _fait_a_rappeler(g) and est_dernier_reveil(g.etape)
+
+
+def _rappel_hors_du_froid(g):
+    """SUIVI E17 (30/09/2026) — « À rappeler le… » sur le DERNIER réveil :
+    aucun réveil suivant ne pouvait porter la date, elle était perdue
+    (le dossier restait au Froid sans rien). Le dossier sort du Froid et
+    « Rappeler le client — rappel convenu » est posée à la date et à
+    l'heure choisies."""
+    from .cadence_reponses import repondre_rappel_convenu
+    etape, _rappel = repondre_rappel_convenu(
+        g.etape, g.user, g.quand, note=g.note, body=g.body,
+        sortir_du_froid=True)
+    return etape
+
+
+def _est_rappel_de_derniere_touche(g):
+    from .cadence_reponses import (
+        est_derniere_touche_de_contact, est_derniere_touche_du_suivi)
+    return _fait_a_rappeler(g) and (
+        est_derniere_touche_de_contact(g.etape)
+        or est_derniere_touche_du_suivi(g.etape))
+
+
+def _est_rappel_de_filet_ou_visite(g):
+    from .cadence_plan import est_etape_de_filet
+    from .cadence_reperes import est_etape_de_visite
+    return _fait_a_rappeler(g) and (
+        est_etape_de_filet(g.etape) or est_etape_de_visite(g.etape))
+
+
+def _reporter_l_etape(g):
+    """CAD3 — « À rappeler le… » sur une étape de FILET la REPORTE, elle ne
+    la consomme pas. L'écran promet « L'étape est déplacée à la date
+    choisie » ; la clore rendait la main au filet, qui posait une AUTRE
+    étape, renommée « Décider la suite — perdu (motif) ou relance
+    ultérieure » par la ceinture anti-tapis-roulant, avant que la date
+    choisie ne lui soit appliquée. Un client qui dit « rappelez-moi la
+    semaine prochaine » n'a rien arbitré. Même chemin que le bouton
+    « Reporter » (action ``reporter``) : la touche garde son identité, sa
+    cadence et son libellé.
+    SUIVI E3 (30/09/2026) — même branche pour une étape de VISITE
+    (planifier, débrief, devis modifié) : close, elle laissait le filet
+    poser « Préparer et envoyer le devis » à sa place, et c'était CETTE
+    étape-là qui était déplacée — la visite à planifier ou le débrief
+    disparaissait de la file.
+
+    Rend ``None`` si rien n'a pu être reporté : la branche suivante joue."""
+    from .cadence_plan import reporter_prochaine_touche
+    reportee = reporter_prochaine_touche(
+        g.etape.lead, g.user, g.quand, etape=g.etape)
+    if reportee is not None and g.note:
+        reportee.note = g.note
+        reportee.save(update_fields=['note'])
+    return reportee
+
+
+def _cas_general(g):
+    """CAD11 — un lead qu'on marque perdu n'a pas de suite : ni barreau
+    suivant, ni clôture au froid avec réveils (``suite=False``)."""
+    from .cadence_plan import reporter_prochaine_touche
+    from .cadence_touche import marquer_etape_relance
+    etape = marquer_etape_relance(
+        g.etape, g.user, g.statut, note=g.note, outcome=g.outcome,
+        body=g.body, suite=g.motif_junk is None)
+    if g.motif_junk is not None:
+        from .cadence_reponses import marquer_lead_perdu_junk
+        marquer_lead_perdu_junk(etape.lead, g.user, g.motif_junk)
+    if g.quand is not None:
+        # COCKPIT-CONTRÔLE — la touche est CLOSE ; la date place la
+        # touche qui lui succède (« touche suivante à la date ») : un
+        # placement, jamais un report compté (seul un geste qui GARDE
+        # l'étape en est un — branche CAD3/E3 plus haut, action
+        # ``reporter``).
+        reporter_prochaine_touche(etape.lead, g.user, g.quand,
+                                  compter_report=False)
+    return etape
+
+
+#: (condition, fonction) lues DANS CET ORDRE ; la première fonction qui rend
+#: une étape conclut.
+BRANCHES_FAIT = (
+    (_est_planifier_sans_reponse, _planifier_sans_reponse),
+    (_est_creneau_convenu, _rappel_convenu),
+    (_est_rappel_du_dernier_reveil, _rappel_hors_du_froid),
+    (_est_rappel_de_derniere_touche, _rappel_convenu),
+    (_est_rappel_de_filet_ou_visite, _reporter_l_etape),
+    (lambda g: True, _cas_general),
+)
+
+
+def appliquer_fait(geste):
+    """Joue la branche du geste et rend l'étape à montrer."""
+    for condition, fonction in BRANCHES_FAIT:
+        if condition(geste):
+            etape = fonction(geste)
+            if etape is not None:
+                return etape
+    return None
