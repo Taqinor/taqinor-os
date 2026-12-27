@@ -8885,6 +8885,24 @@ decisions:
     date: "2026-12-26"
     source: "fondateur, le 26/12/2026 dans la conversation de l'orchestrateur (« oui crée la société d'essai », puis « crée une deuxième société […] et utilise-les »)"
     taches: []
+  - id: D-ACAL-376
+    question: "Revues à l'écran avant livraison : installe-t-on un ERP d'essai qui ne touche pas le vrai ERP ?"
+    options:
+      - cle: erp_essai_serveur
+        texte: "Oui. Installé le 27/12/2026 sur le serveur à côté du vrai (conteneurs, réseau et volumes essai-* à part), joint par un tunnel SSH privé, sur une copie anonymisée et sans aucune clé réelle. Endroit par défaut des preuves à l'écran avant livraison ; la société d'essai en ligne (D-ACAL-375) reste pour le contrôle après livraison, la pile privée du portable devient le secours. Mode d'emploi : scripts/erp-essai/LISEZ-MOI.md"
+    reponse: erp_essai_serveur
+    date: "2026-12-27"
+    source: "fondateur, le 27/12/2026 dans la conversation de l'orchestrateur (« oui installe l'ERP d'essai sur le serveur »)"
+    taches: []
+  - id: D-ACAL-377
+    question: "Un L5 qui crée ou refait un écran fait-il, avant la maquette, une recherche obligatoire sur les meilleures fonctionnalités, la facilité d'usage et la beauté ?"
+    options:
+      - cle: recherche_avant_maquette
+        texte: "Oui. Avant toute maquette, recherche obligatoire centrée sur trois points (meilleures fonctionnalités, meilleure facilité d'usage, meilleure beauté) auprès des meilleurs produits, des forums d'utilisateurs en plusieurs langues et des études ; plusieurs rounds, en re-zoomant, jusqu'à avoir assez de matière. Règle : .claude/skills/go-deep/L5.md § 3 bis"
+    reponse: recherche_avant_maquette
+    date: "2026-12-27"
+    source: "fondateur, le 27/12/2026, décision transmise par la session coordinatrice"
+    taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
