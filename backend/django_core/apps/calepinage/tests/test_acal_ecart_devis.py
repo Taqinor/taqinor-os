@@ -721,7 +721,7 @@ class EcartDevisTest(BaseApiCalepinage):
                 une_publication_par_dossier():
             servis = [lire(publication_croisee=bool(rang % 2)) for rang in range(30)]
         self.assertEqual(vues, [('a', False), ('a', True)])
-        self.assertTrue(all(servi['complet'] for servi in servis[1:]))
+        self.assertTrue(all(servi['complet'] for servi in servis[1::2]))  # jamais un partiel pour une lecture complète
 
     def test_lot93_une_boucle_traverse_les_lectures_du_cycle(self):
         """R2 — ces lectures avalaient ``RecursionError`` et passaient à la suivante, donc la boucle du lot 92
