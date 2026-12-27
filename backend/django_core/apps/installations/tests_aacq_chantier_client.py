@@ -32,7 +32,7 @@ from apps.ged.selectors import documents_partages_client_portail as partages
 from apps.installations import selectors
 from apps.installations.models import Installation, InstallationActivity
 from apps.roles.models import Role
-from apps.ventes.models import Devis, Facture
+from apps.ventes.models import BonCommande, Devis, Facture
 from authentication.models import Company
 
 BASE = '/api/django/installations/chantiers'
@@ -204,6 +204,16 @@ class ChangementClientTest(TestCase):
         tiers = self._client('Tazi', 'Omar', '0661000004')
         self.assertEqual({p['au_nom_de'] for p in self._apercu(self.bureau, tiers.pk).data['restent']},
                          {'Youssef Bennani'})
+
+    def test_le_bon_de_commande_reste_a_l_ancien_client_sauf_annule(self):
+        commande = BonCommande.objects.create(
+            company=self.company, client=self.a, reference='BC-CHL594', statut='confirme')
+        Installation.objects.filter(pk=self.chantier.pk).update(bon_commande=commande)
+        self.assertEqual(self._apercu(self.bureau, self.b.pk).data['restent'], [
+            {'piece': 'Bon de commande BC-CHL594', 'au_nom_de': 'Youssef Bennani',
+             'a_faire': 'à refaire au nom de Sara Alaoui, avec le devis révisé'}])
+        BonCommande.objects.filter(pk=commande.pk).update(statut='annule')
+        self.assertEqual(self._apercu(self.bureau, self.b.pk).data['restent'], [])
 
     def test_un_acte_en_brouillon_suit_le_client(self):
         brouillon = self._acte(T.RECEPTION, 'brouillon', '')
