@@ -1420,8 +1420,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {statutBlockedReasons ? (
                 <RaisonsBlocageGate raisons={statutBlockedReasons} champAttendu="#ch-motif-reouverture, #ch-motif-acompte">
                   {/* CIQ621/CIQ630 — un Directeur peut passer outre avec un
-                      motif, journalisé ; il part au prochain enregistrement. */}
-                  {estDirecteur && <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">
+                      motif, journalisé ; il part au prochain enregistrement.
+                      ZB-4 — pas quand la réouverture est le seul refus. */}
+                  {estDirecteur && !statutBlockedReasons.every((r) => /r[ée]ouverture/i.test(r)) && <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-derogation">
                     Motif de dérogation (Directeur)
                     <Input id="ch-derogation" value={motifDerogation}
                            onChange={(e) => setMotifDerogation(e.target.value)} />

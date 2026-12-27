@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
@@ -99,6 +99,17 @@ describe('InstallationDetail — ACHT60 dérogations de statut', () => {
       expect(refus).toHaveTextContent('sa réouverture exige un motif explicite, journalisé à l’historique.')
       expect(document.body.textContent).not.toMatch(/motif_reouverture/)
     } finally { Element.prototype.scrollIntoView = avant }
+  })
+
+  it('clôturé : un seul champ de motif à la réouverture, pas de dérogation à côté (ZB-4)', async () => {
+    const user = userEvent.setup()
+    renderInstallationDetail({ ...db[2] }, { role_nom: 'Directeur', permissions: ['passe_outre_directeur', 'installation_gerer'] })
+    await user.selectOptions(await screen.findByLabelText('Statut'), 'receptionne')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    const refus = await screen.findByTestId('ch6-blocked-reasons')
+    expect(within(refus).getByLabelText('Motif de la réouverture (Directeur)')).toBeInTheDocument()
+    expect(within(refus).getAllByRole('textbox')).toHaveLength(1)
+    expect(screen.queryByLabelText('Motif de dérogation (Directeur)')).toBeNull()
   })
 
   it('« Marquer réceptionné » seulement depuis Installé', async () => {
