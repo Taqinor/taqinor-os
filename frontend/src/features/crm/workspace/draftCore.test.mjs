@@ -268,10 +268,50 @@ const chargeCreation = (state) => toPayload(currentFields(state))
 const saisir = (state, champs) => Object.entries(champs)
   .reduce((s, [key, value]) => reducer(s, { type: 'SET_FIELD', key, value }), state)
 
+// La liste ATTENDUE, écrite en clair : `TRACKED_KEYS` ne peut pas être son propre oracle. Retirer ou ajouter un champ
+// suivi dans `draftCore.js` sans toucher cette liste rend le cas ci-dessous rouge. Ordre : celui de `TRACKED_KEYS`.
+const CHAMPS_SUIVIS_ATTENDUS = [
+  'nom', 'prenom', 'societe', 'email', 'telephone', 'whatsapp', 'adresse', 'ville', 'gps_lat', 'gps_lng', 'stage',
+  'owner', 'canal', 'contact_preference', 'priorite', 'langue_preferee', 'civilite', 'tags', 'motif_perte', 'perdu',
+  'relance_date', 'type_installation', 'montant_estime', 'date_cloture_prevue', 'facture_hiver', 'facture_ete',
+  'ete_differente', 'conso_mensuelle_kwh', 'tranche_onee', 'raccordement', 'regularisation_8221', 'occupation_jour',
+  'equip_piscine', 'equip_piscine_pompe_kw', 'equip_voiture_electrique', 'equip_ve_km_semaine', 'equip_clim',
+  'equip_clim_pieces', 'equip_chauffe_eau_electrique', 'equip_chauffe_eau_kw', 'equip_chauffe_eau_creneau',
+  'equip_ve_chargeur_kw', 'equip_ve_creneau', 'equip_clim_kw', 'equip_piscine_heures_jour', 'equip_clim_creneau',
+  'equip_piscine_creneau', 'pompe_actuelle_cv', 'pompe_hmt_m', 'pompe_debit_m3h', 'source_eau', 'niveau_statique_m',
+  'niveau_statique_source', 'profondeur_forage_m', 'debit_forage_m3h', 'debit_forage_source', 'besoin_eau_m3j',
+  'besoin_eau_source', 'culture', 'surface_irriguee_ha', 'irrigation_methode', 'region_agricole',
+  'pompe_actuelle_type', 'pompe_actuelle_debit_m3h', 'butane_bouteilles_jour', 'carburant_prix_unitaire_mad',
+  'depense_carburant_mad_mois', 'depense_electricite_pompe_mad_mois', 'depense_electricite_pompe_part_fixe_mad_mois',
+  'mois_irrigation', 'jours_irrigation_semaine', 'mode_pompe', 'pompe_actuelle_kw', 'pompe_actuelle_tension_v',
+  'pompe_actuelle_phases', 'distance_forage_champ_m', 'electricite_sur_place', 'autorisation_prelevement',
+  'autorisation_numero', 'autorisation_debit_l_s', 'autorisation_volume_m3_an', 'compteur_eau', 'projet_pompage',
+  'deja_beneficiaire_fda', 'pompe_hmt_source', 'type_toiture', 'surface_toiture_m2', 'orientation',
+  'inclinaison_deg', 'ombrage', 'ombrage_notes', 'nb_etages', 'structure_pref', 'structure_produit',
+  'taille_souhaitee_kwc', 'batterie_souhaitee', 'visite_prevue_le', 'visite_effectuee', 'visite_notes', 'note',
+  'custom_data', 'type_bien', 'objectif_projet', 'decideur', 'devis_concurrents', 'equip_ve_statut',
+  'pompage_heures_jour', 'pompe_alim_actuelle', 'carburant_litres_mois', 'contact_secondaire_nom',
+  'contact_secondaire_telephone', 'frein_principal', 'declencheur', 'distributeur', 'bill_kwh', 'ownership',
+  'financing_intent', 'project_timeline', 'facility_type', 'roof_age', 'dossier_subvention', 'dossier_subvention_le',
+  'tension_raccordement', 'tension_source', 'compteur_puissance_kva', 'puissance_max_appelee_kva',
+  'charge_moyenne_pct', 'contrat_electricite', 'option_tarifaire_bt', 'puissance_souscrite_source',
+  'categorie_commerciale', 'reponses_categorie', 'secteur_industriel', 'export_ue_declare', 'regime_equipes',
+  'jours_ouverture', 'heure_debut', 'heure_fin', 'fermeture_mois', 'equipements_hors_horaires', 'type_surface',
+  'surface_source', 'groupe_electrogene', 'groupe_kva', 'groupe_litres_mois', 'groupe_depense_mad_mois',
+  'pv_existant_kwc', 'cos_phi', 'cos_phi_source', 'releve_conso', 'tva_recuperable', 'ice', 'rc', 'if_fiscal',
+  'adresse_siege', 'fonction_contact', 'contact_secondaire_fonction', 'contact_secondaire_email',
+  'facture_tranche_declaree',
+]
+
+test('création — les champs suivis sont exactement la liste attendue, dans le même ordre', () => {
+  assert.equal(CHAMPS_SUIVIS_ATTENDUS.length, 159)
+  assert.deepEqual(TRACKED_KEYS, CHAMPS_SUIVIS_ATTENDUS)
+})
+
 test('création — la charge porte TOUS les champs suivis, et eux seuls (plus le marqueur du GPS vide)', () => {
   const charge = chargeCreation(creation())
   // Tel quel : un GPS vide vaut « effacer le GPS », donc le marqueur `effacer_gps` part aussi à la création.
-  assert.deepEqual(Object.keys(charge).sort(), [...TRACKED_KEYS, 'effacer_gps'].sort())
+  assert.deepEqual(Object.keys(charge).sort(), [...CHAMPS_SUIVIS_ATTENDUS, 'effacer_gps'].sort())
   assert.equal(new Set(TRACKED_KEYS).size, TRACKED_KEYS.length)   // aucun champ suivi deux fois
 })
 
@@ -298,14 +338,14 @@ test('création — chaque champ suivi saisi part dans la charge avec sa valeur'
   // l'étape (jamais saisie), la facture d'été (suit l'hiver) et le GPS.
   const HORS_SAISIE = ['stage']
   const valeur = (k) => (k === 'custom_data' ? { cle: 'valeur' } : k === 'ete_differente' ? true : `saisi-${k}`)
-  const saisis = Object.fromEntries(TRACKED_KEYS.filter((k) => !HORS_SAISIE.includes(k)).map((k) => [k, valeur(k)]))
+  const saisis = Object.fromEntries(CHAMPS_SUIVIS_ATTENDUS.filter((k) => !HORS_SAISIE.includes(k)).map((k) => [k, valeur(k)]))
   const charge = chargeCreation(saisir(creation(), saisis))
   for (const k of Object.keys(saisis)) {
     assert.deepEqual(charge[k], saisis[k], `${k} : la valeur saisie n'est pas dans la charge`)
   }
   assert.equal(charge.stage, NEW_STAGE)
   assert.equal('effacer_gps' in charge, false)   // GPS saisi : pas de marqueur d'effacement
-  assert.deepEqual(Object.keys(charge).sort(), [...TRACKED_KEYS].sort())
+  assert.deepEqual(Object.keys(charge).sort(), [...CHAMPS_SUIVIS_ATTENDUS].sort())
 })
 
 test('création — l\'étape ne se saisit pas : la charge garde l\'étape de départ', () => {
