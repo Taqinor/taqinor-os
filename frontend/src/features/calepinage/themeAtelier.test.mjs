@@ -597,18 +597,18 @@ test('lot 69 : un pied de devis refusé ne se serre plus et ne recouvre plus « 
     assert.ok(debut >= 0, `bloc ${entete} absent`)
     return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
   }
-  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis'])"
-  const vise = (bloc, sel) => Object.assign({}, ...bloc.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
-  const colle = vise(dernierBloc('@media (min-width: 901px)'), `.cdoc-pret > ${refuse}`)
+  // Lot 90 (ACAL1307) — même règle pour tout encadré du devis : le pied se décolle et ses boîtes s'effacent (chaque encadré prend la
+  // largeur de la carte) ; seule la rangée « bouton + Devis lié » reste collée au bas.
+  const bloc = dernierBloc('@media (min-width: 901px)')
+  const refuse = bloc.map((r) => /^\.cdoc-pret > (\.cdoc-pied:has\(.*\))$/.exec(r.sel)?.[1]).find(Boolean)
+  for (const nom of ['.cdoc-refus-detail', 'cal-devis-bloquants', 'cal-devis-bloque-avant', 'cal-ecarts-devis', '.border', 'details[open]']) assert.ok(refuse.includes(nom), nom)
+  const colle = declarations(bloc.find((r) => r.sel === `.cdoc-pret > ${refuse}`).corps)
   assert.equal(colle.position, 'static')
   assert.equal(colle['margin-bottom'], '0')
-  const dense = dernierBloc('@media (min-width: 1301px) and (max-height: 960px)')
-  assert.equal(vise(dense, `.cdoc-ecran .cdoc-pret > ${refuse}`)['flex-wrap'], 'wrap')
-  const texte = vise(dense, `.cdoc-ecran .cdoc-pret > ${refuse} > .cdoc-pied-texte`)
-  assert.equal(texte.flex, '1 1 100%')
-  const devis = vise(dense, `.cdoc-ecran .cdoc-pret > ${refuse} > .cdoc-devis`)
-  assert.equal(devis.flex, '1 1 100%')
-  assert.equal(devis['max-width'], '100%')
+  const boites = bloc.find((r) => r.sel.endsWith("[data-testid='cal-bouton-devis']"))
+  assert.equal(declarations(boites.corps).display, 'contents')
+  const action = declarations(bloc.find((r) => r.sel === `.cdoc-pret > ${refuse} .cal-devis-action`).corps)
+  assert.deepEqual([action.position, action.bottom], ['sticky', '0'])
   const encadre = valeursFeuille(feuille('calepinage/55-etape-documents.css'),
     ".cdoc-devis [data-testid='cal-devis-bloquants'], .cdoc-devis [data-testid='cal-devis-bloque-avant']")
   assert.equal(encadre['overflow-wrap'], 'anywhere')

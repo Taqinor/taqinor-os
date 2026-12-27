@@ -241,14 +241,14 @@
      ne se lit que dans l'aperçu, où il est entier. */
   .cdoc-ecran .cdoc-apercu-col { width: 196px; }
   .cdoc-ecran .cdoc-feuille-reelle { zoom: 0.59; }
-  .cdoc-ecran .cdoc-vignette-grande { width: 164px; height: 220px; }
+  .cdoc-ecran .cdoc-vignette-grande { width: 164px; height: auto; aspect-ratio: 232 / 312; }
   .cdoc-ecran .cdoc-apercu-pied { padding: 12px; }
   .cdoc-ecran .cdoc-apercu-actions { flex-direction: column; }
   .cdoc-ecran .cdoc-apercu-actions > .cdoc-bouton { flex: none; }
   .cdoc-ecran .cdoc-info { padding: 10px 12px; font-size: 12px; line-height: 1.4; }
   .cdoc-ecran .cdoc-cartes { gap: 5px; }
   .cdoc-ecran .cdoc-carte { gap: 10px; min-height: 0; padding: 5px 4px 5px 10px; }
-  .cdoc-ecran .cdoc-carte .cdoc-vignette { width: 46px; height: 62px; }
+  .cdoc-ecran .cdoc-carte .cdoc-vignette { width: 46px; height: auto; aspect-ratio: 66 / 89; }
   .cdoc-ecran .cdoc-carte-texte { gap: 1px; }
   .cdoc-ecran .cdoc-carte-motif[data-deja-dit='oui'] { display: none; }
   .cdoc-ecran .cdoc-carte-description, .cdoc-ecran .cdoc-carte-motif { line-height: 1.3; }
