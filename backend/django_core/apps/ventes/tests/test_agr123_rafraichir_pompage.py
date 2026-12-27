@@ -589,6 +589,24 @@ class PoseReellePompageTests(_Base):
         self.assertIsNone(self._dessine(sans_courbe, (10, 45.0, 180.0)).get('m3_jour'))
 
 
+class NettoyageHorsDuChampTests(_Base):
+    def test_lot90_a70_un_nettoyage_ne_compte_pas_dans_le_champ_facture(self):
+        """Lot 90, A62 et A70 — « Nettoyage des panneaux » × 2 n'agrandit pas le champ d'un pompage ; un devis parti
+        avant la règle garde le compte qu'il a imprimé."""
+        from django.utils import timezone
+        devis = self.devis(reference='DEV-AGR123-1524')
+        LigneDevis.objects.create(devis=devis, produit=self._produit('Nettoyage des panneaux'), quantite=2,
+                                  designation='Nettoyage des panneaux', prix_unitaire=Decimal('350'), ordre=9)
+
+        def compte():
+            lu = pompage.facture_du_devis(Devis.objects.get(pk=devis.pk), pompage.lire_catalogue(self.co))
+            return lu['nb_panneaux'], lu['modeles_panneaux']
+        self.assertEqual(compte(), (10, 1))
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now())
+        with mock.patch('apps.ventes.selectors_deploiement.instant_prestation_jamais_panneau', return_value=None):
+            self.assertEqual(compte(), (12, 2))
+
+
 class DevisAgricoleSuitLaPoseTests(_Base):
     """P99-15 — des panneaux ajoutés ou retirés dans l'atelier : le brouillon le dit, puis les
     lignes du champ suivent au geste « Mettre à jour le devis »."""
