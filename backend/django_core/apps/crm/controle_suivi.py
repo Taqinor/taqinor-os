@@ -330,6 +330,30 @@ def etape_en_retard(etape, maintenant=None, *, memo=None, aujourd_hui=None):
                           ouvres, absences) >= 1
 
 
+def etapes_en_retard(etapes, company, aujourd_hui=None, *, memo=None):
+    """L5S-041 — celles de ``etapes`` (de ``company``) qui sont en retard au
+    sens de ``etape_en_retard``. Toute la liste partage UNE lecture des jours
+    ouvrés et des absences : la plus ancienne échéance est jugée d'abord, sa
+    fenêtre couvre les autres. Chaque étape doit porter son ``lead`` (un
+    queryset est joint ici)."""
+    from core.dates import aujourd_hui_local
+
+    if hasattr(etapes, 'select_related'):
+        etapes = etapes.select_related(None).select_related('lead')
+    today = aujourd_hui or aujourd_hui_local()
+    memo = {} if memo is None else memo
+    datees = sorted((e for e in etapes
+                     if e.company_id == company.pk and e.due_date),
+                    key=lambda e: e.due_date)
+    return [e for e in datees
+            if etape_en_retard(e, aujourd_hui=today, memo=memo)]
+
+
+def compter_en_retard(etapes, company, aujourd_hui=None):
+    """L5S-041 — LE nombre de pastilles « En retard » de ``etapes``."""
+    return len(etapes_en_retard(etapes, company, aujourd_hui))
+
+
 def jours_de_retard_par_etape(etapes, company, today):
     """``{id d'étape: jours de retard COMPTÉS}`` pour les étapes échues de
     ``etapes`` — LA règle ``_jours_comptes`` (jours ouvrés de la société, hors
