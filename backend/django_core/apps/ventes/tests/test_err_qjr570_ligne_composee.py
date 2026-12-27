@@ -1024,6 +1024,53 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                     li.quantite * li.prix_unitaire for li in lignes.values() if li.variante != 'sans'), delta=100)
                 transaction.set_rollback(True)
 
+    def test_lot91_seul_un_nom_qui_ne_dit_que_son_genre_est_retire(self):
+        """Lot 91 (D-ACAL-387) — un mot commun suffisait à RETIRER du travail vendu (« Pose d'un garde-corps »). Par la
+        route : ce qui nomme autre chose reste, signalé ; l'entretien reste sans faux avis ; une option reste."""
+        from django.db import transaction
+
+        from apps.ventes.domain.modifiabilite import ttc_du_devis
+
+        tableau, pose = 'Tableau De Protection AC/DC', 'Installation'
+        signales = {"Pose d'un garde-corps": pose, "Pose d'une borne de recharge": pose, 'Montage échafaudage': pose,
+                    'Grille de protection anti-oiseaux': tableau, 'Installation, entretien compris': pose}
+        muets = ("Contrat annuel de nettoyage de l'installation", 'Maintenance du tableau de protection')
+        partent = ('Coffret de protection AC/DC', "Main d'oeuvre et pose", 'Coffret de protection AC/DC 63A')
+        champs = {tableau: {'fiche': {'type_fiche': 'protection'}}, pose: {'role_devis': 'installation'}}
+        for classes in (False, True):  # sans rôle ni fiche, puis l'article classé comme la ligne composée
+            ajouts = {nom: champs[double] if classes else {} for nom, double in (
+                *signales.items(), *dict.fromkeys(muets, pose).items(),
+                *zip(partent, (tableau, pose, tableau), strict=True))}
+            with self.subTest(classes=classes), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', ajouts, (tableau, pose))
+                lignes = {li.designation: li for li in devis.lignes.all()}
+                self.assertEqual(set(lignes) & set(ajouts), {*signales, *muets})
+                self.assertEqual({li['designation'] for li in bilan['lignes_changees'] if li['motif']}, set(partent))
+                self.assertEqual(sorted(n['raison'] for n in bilan['non_appliquees'] if 'faire double' in n['raison']),
+                                 sorted('%s : gardée, à vérifier : peut faire double avec « %s »' % paire
+                                        for paire in signales.items()))
+                self.assertEqual(sum(lignes[nom].prix_unitaire for nom in {*signales, *muets}), Decimal('4900'))
+                self.assertEqual(bilan['total_ttc_apres'], '%.2f' % ttc_du_devis(devis))
+                self.assertAlmostEqual(devis.total_ht, sum(  # à l'arrondi du TTC à la centaine près
+                    li.quantite * li.prix_unitaire for li in lignes.values() if li.variante != 'sans'), delta=100)
+                transaction.set_rollback(True)
+
+    def test_lot91_une_ligne_en_option_n_est_jamais_retiree(self):
+        """Lot 91 — hors total, une option ne vend rien deux fois : gardée, même de l'article composé."""
+        from apps.ventes.domain.revision_lignes import doubles_retires, garder_les_lignes_non_decidees
+
+        company = CompanyFactory()
+        article = ProduitFactory(company=company, nom='Installation')
+        devis, ancien = DevisFactory(company=company), DevisFactory(company=company)
+        devis.lignes.create(produit=article, designation='Installation', quantite=1, prix_unitaire=1, variante='avec')
+        for nom, optionnelle in (('Pose', True), ("Main d'oeuvre", False)):
+            ancien.lignes.create(produit=article, designation=nom, quantite=1, prix_unitaire=1, variante='sans',
+                                 optionnelle=optionnelle)
+        with doubles_retires():
+            gardees = garder_les_lignes_non_decidees(devis, list(ancien.lignes.select_related('produit')))
+        self.assertEqual([nom for nom, _double in gardees], ['Pose'])
+        self.assertTrue(devis.lignes.get(designation='Pose').optionnelle)
+
     def test_lot90_c15_l_avis_de_double_est_dit_quel_que_soit_le_chemin_de_la_revision(self):
         """Lot 90, C15 — l'avis n'existait que dans la recomposition : une V1 dont le vendeur a verrouillé les
         quantités, ou révisée sans suivre la conception, gardait les deux lignes sans un mot. D-ACAL-387 : elle les
