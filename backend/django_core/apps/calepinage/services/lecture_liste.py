@@ -31,11 +31,10 @@ annuelle déjà enregistrée, effectifs par statut.
 from __future__ import annotations
 
 import hashlib
+import json
 from types import SimpleNamespace
 
-from django.db.models import Count, TextField
-from django.db.models.fields.json import KeyTextTransform, KeyTransform
-from django.db.models.functions import MD5, Cast
+from django.db.models import Count
 from django.utils.dateparse import parse_datetime
 
 from core import cache as cache_societe
@@ -94,28 +93,65 @@ def annoter(queryset):
     return queryset.defer(*COLONNES_LOURDES)
 
 
-def _extraits():
-    """Ce que :func:`precharger_la_page` lit EN SQL de chaque ligne de la page, par nom d'attribut."""
+def _chemins():
+    """Où chaque valeur rangée se lit dans ``resultat`` : ``{attribut: (chemin, lue en JSON ?)}``."""
     from .electrique import CLE_ENTREE, CLE_SIMULATION
     from .raccordement import CLE_SAISIE
 
-    total = KeyTextTransform('total', KeyTextTransform('production', 'resultat'))
-    pose = KeyTextTransform('pose', 'resultat')
-    en_tete = KeyTextTransform(CLE_SIMULATION, 'resultat')
-    return {_ATTR_P50: KeyTextTransform('p50_kwh', total),
-            _ATTR_PERIODE: KeyTextTransform('periode_kwh', total),
-            _ATTR_KWC_PRODUCTION: KeyTextTransform('kwc', total),
-            _ATTR_MODULES_SIMULES: KeyTextTransform('total_modules', pose),
-            _ATTR_KWC_SIMULE: KeyTextTransform('kwc', pose),
-            _ATTR_EMPREINTE_POSE: KeyTextTransform(CLE_EMPREINTE_POSE, 'resultat'),
-            _ATTR_HASH_SIMULATION: KeyTextTransform('hash_entree', en_tete),
-            _ATTR_VERSION_SIMULATION: KeyTextTransform('version_simulation', en_tete),
-            _ATTR_CALCULE_LE: KeyTextTransform('calcule_le', en_tete),
-            _ATTR_PARTIES: KeyTransform('parties', KeyTransform(CLE_SIMULATION, 'resultat')),
-            _ATTR_ENTREE: KeyTransform(CLE_ENTREE, 'resultat'),
-            _ATTR_RACCORDEMENT: KeyTransform(CLE_SAISIE, 'resultat'),
-            _ATTR_DOCUMENT: MD5(Cast('roof_layout', TextField())),
-            _ATTR_DOCUMENT_DEVIS: MD5(Cast('devis__roof_layout', TextField()))}
+    return {_ATTR_P50: (('production', 'total', 'p50_kwh'), False),
+            _ATTR_PERIODE: (('production', 'total', 'periode_kwh'), False),
+            _ATTR_KWC_PRODUCTION: (('production', 'total', 'kwc'), False),
+            _ATTR_MODULES_SIMULES: (('pose', 'total_modules'), False),
+            _ATTR_KWC_SIMULE: (('pose', 'kwc'), False),
+            _ATTR_EMPREINTE_POSE: ((CLE_EMPREINTE_POSE,), False),
+            _ATTR_HASH_SIMULATION: ((CLE_SIMULATION, 'hash_entree'), False),
+            _ATTR_VERSION_SIMULATION: ((CLE_SIMULATION, 'version_simulation'), False),
+            _ATTR_CALCULE_LE: ((CLE_SIMULATION, 'calcule_le'), False),
+            _ATTR_PARTIES: ((CLE_SIMULATION, 'parties'), True),
+            _ATTR_ENTREE: ((CLE_ENTREE,), True),
+            _ATTR_RACCORDEMENT: ((CLE_SAISIE,), True)}
+
+
+def _lire_les_extraits(company, pks):
+    """``{pk: {attribut: valeur}}`` des calepinages ``pks`` de ``company``, en UNE requête.
+
+    ACAL2173 (lot 90) — ``resultat`` porte la série horaire (plusieurs Mo) : chaque ``resultat -> clé`` écrit
+    dans une requête le décompresse ENTIER, douze fois par ligne simulée. ``jsonb_to_record`` l'ouvre une fois
+    et n'en rend que les clés demandées ; les valeurs se lisent dans ces petits blocs."""
+    from django.db import connection
+
+    from ..models import Calepinage
+
+    chemins = _chemins()
+    racines = sorted({chemin[0] for chemin, _json in chemins.values()})
+    nom = connection.ops.quote_name
+    colonnes, params = [], []
+    for chemin, en_json in chemins.values():
+        colonnes.append('r.%s %s %%s::text[]' % (nom(chemin[0]), '#>' if en_json else '#>>'))
+        params.append(list(chemin[1:]))
+    devis = Calepinage._meta.get_field('devis').remote_field.model._meta.db_table
+    requete = (
+        'SELECT c.id, {colonnes}, md5(c.roof_layout::text), md5(d.roof_layout::text) FROM {table} c '
+        'LEFT JOIN {devis} d ON d.id = c.devis_id '
+        "LEFT JOIN LATERAL jsonb_to_record(CASE WHEN jsonb_typeof(c.resultat) = 'object' THEN c.resultat END) "
+        'AS r({racines}) ON true WHERE c.company_id = %s AND c.id = ANY(%s)').format(
+            colonnes=', '.join(colonnes), table=nom(Calepinage._meta.db_table), devis=nom(devis),
+            racines=', '.join('%s jsonb' % nom(racine) for racine in racines))
+    with connection.cursor() as curseur:
+        curseur.execute(requete, [*params, company.pk, list(pks)])
+        lues = curseur.fetchall()
+    noms = [*chemins, _ATTR_DOCUMENT, _ATTR_DOCUMENT_DEVIS]
+    en_json = {attribut for attribut, (_chemin, json_) in chemins.items() if json_}
+    return {pk: {attribut: json.loads(valeur) if attribut in en_json and isinstance(valeur, str) else valeur
+                 for attribut, valeur in zip(noms, valeurs)}
+            for pk, *valeurs in lues}
+
+
+def _poser_les_extraits(lignes, company):
+    """Pose sur chaque ligne de ``lignes`` (``{pk: calepinage}``) ce que :func:`_lire_les_extraits` rend."""
+    for pk, extraits in _lire_les_extraits(company, lignes).items():
+        for nom, valeur in extraits.items():
+            setattr(lignes[pk], nom, valeur)
 
 
 def _positif(texte):
@@ -228,7 +264,7 @@ def _perimee_sans_jugement(calepinage):
 
 def precharger_la_page(lignes, company):
     """Sous ``selectors.page_de_liste`` (ouvert par la liste), ce que les lignes de la page servent, en
-    une requête bornée société (:func:`_extraits`) ; puis le résumé de chaque ligne (panneaux, kWc,
+    une requête bornée société (:func:`_lire_les_extraits`) ; puis le résumé de chaque ligne (panneaux, kWc,
     aperçu, badge du devis) relu du cache. Les SEULES lignes sans résumé — premier affichage, ou
     conception, devis ou simulation changés — chargent leur document, en une seconde requête ;
     :func:`ranger_les_resumes` le range une fois la page composée."""
@@ -241,10 +277,7 @@ def precharger_la_page(lignes, company):
     if not lignes:
         return
     de_la_page = Calepinage.objects.filter(company=company, pk__in=list(lignes)).order_by()
-    extraits = _extraits()
-    for lue in de_la_page.annotate(**extraits).values('pk', *extraits):
-        for nom in extraits:
-            setattr(lignes[lue['pk']], nom, lue[nom])
+    _poser_les_extraits(lignes, company)
     sans_resume = []
     for ligne in lignes.values():
         ligne.company = company
@@ -385,9 +418,11 @@ def nature_rangee(porteur):
         return None
     if hasattr(porteur, 'calepinage_id'):
         return NATURE_SIMULATION_NON_VERIFIEE
-    ligne = type(porteur).objects.filter(company_id=porteur.company_id, pk=porteur.pk).annotate(
-        **_extraits()).first()
-    return None if ligne is None else production_servie(ligne)[1]
+    ligne = type(porteur).objects.filter(company_id=porteur.company_id, pk=porteur.pk).first()
+    if ligne is None:
+        return None
+    _poser_les_extraits({ligne.pk: ligne}, ligne.company)
+    return production_servie(ligne)[1]
 
 
 def production_annuelle(calepinage):
