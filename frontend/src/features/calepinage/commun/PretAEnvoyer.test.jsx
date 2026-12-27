@@ -36,6 +36,7 @@ import ColonneDocuments from '../documents/ColonneDocuments'
 import { LIBELLE_LECTURE_PRET, publierLecturePret, signalerPoseDifferente } from './lecturePretAEnvoyer'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
+import { publierResultat } from '../atelier/resultatPartage'
 import {
   ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
 } from './PretAEnvoyer.helpers'
@@ -1589,6 +1590,44 @@ describe('« Régler » du ratio panneaux / onduleur', () => {
   it('mène au champ de l’onduleur, pas au schéma', () => {
     expect(cibleDuReglage({ code: 'ratio_dc_ac', etat: 'a_regler', cible: { etape: 'electrique', onglet: 'schema', champ: '' } }))
       .toEqual({ etape: 'electrique', onglet: 'materiel-electrique', champ: 'acal149-champ-onduleur_produit' })
+  })
+})
+
+describe('Lot 90 — ce que la liste affirme', () => {
+  it('B71 — pendant la relecture, la valeur d’avant n’est plus montrée : « en cours de vérification », sans coche', async () => {
+    const mesure = (valeur) => servi([{ ...ligne(modeleOk, 'tension_froid'), valeur_texte: valeur }])
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(mesure('612 V, ancien onduleur'))
+    const { unmount } = monter({ calepinageId: 9071, filtre: 'electrique', court: true })
+    expect(await screen.findByText('612 V, ancien onduleur')).toBeInTheDocument()
+    unmount()
+    let repondre
+    calepinageApi.calepinages.pretAEnvoyer.mockReturnValue(new Promise((ok) => { repondre = ok }))
+    monter({ calepinageId: 9071, filtre: 'electrique', court: true })
+    const vue = await screen.findByTestId('cal-pret-ligne-tension_froid')
+    expect(vue).toHaveTextContent('en cours de vérification')
+    expect(vue).not.toHaveTextContent('612 V')
+    expect(vue).toHaveAttribute('data-etat', 'info')
+    await act(async () => { repondre(mesure('540 V, nouvel onduleur')) })
+    expect(await screen.findByText('540 V, nouvel onduleur')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ombrage_chiffre', 'Bloque l’envoi'], ['terre_protections', 'Bloque le devis'],
+  ])('B72 — la croix rouge de « %s » dit « %s »', async (code, attendu) => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ligne(modeleBloquant, code)]))
+    monter({ calepinageId: `90${code}`, groupes: true })
+    expect((await screen.findByRole('group', { name: 'Légende' })).lastChild).toHaveTextContent(attendu)
+  })
+
+  it('B73 — surface sans puissance de module : le pied annonce le refus et mène au champ, jamais « n’empêche pas le devis »', async () => {
+    const champ = 'Module — puissance (Wc), étape Toit, onglet Champ au sol'
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ligne(modeleARegler, 'pentes_confirmees')]))
+    monter({ calepinageId: 9073, groupes: true })
+    expect(await screen.findByText(/n’empêche pas le devis/)).toBeInTheDocument()
+    act(() => publierResultat(9073, { suppose: [{ code: 'puissance_module_surface', champ, cible: { onglet: 'champ-sol' } }] }))
+    expect(screen.getByText(new RegExp(`À renseigner : ${champ.replace(/[()]/g, '\\$&')}`))).toBeInTheDocument()
+    expect(screen.queryByText(/n’empêche pas le devis/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Régler' })).toBeInTheDocument()
   })
 })
 
