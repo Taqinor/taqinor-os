@@ -10,8 +10,14 @@ from .cadence_selectors import (
     _mediane,
 )
 import logging
+import re
 
 logger = logging.getLogger(__name__)
+
+#: L5F-062 — un numéro tapé : chiffres et séparateurs usuels, « + » en tête.
+_FORME_NUMERO = re.compile(r'\+?[\d\s().\-/]+')
+#: Un numéro marocain normalisé (``normalize_phone``) compte 9 chiffres.
+_CHIFFRES_NUMERO = 9
 
 
 def _q_texte(terme, champs):
@@ -30,17 +36,49 @@ def _q_texte(terme, champs):
     return condition
 
 
+def _cle_numero_cherche(texte):
+    """L5F-062 — la clé normalisée de ``texte`` s'il s'écrit comme un numéro,
+    sinon ``''`` (tronquée comme les colonnes ``*_normalise``)."""
+    if not _FORME_NUMERO.fullmatch(texte):
+        return ''
+    return normalize_phone_key(texte)[:20]
+
+
+def _q_numero(cle):
+    """L5F-062 — téléphone OU WhatsApp. Numéro complet : contenu dans la
+    colonne (indicatif étranger devant, second numéro derrière). Plus court :
+    égalité seulement, jamais un morceau de numéro."""
+    from django.db.models import Q
+
+    if not cle:
+        return Q()
+    mode = 'contains' if len(cle) >= _CHIFFRES_NUMERO else 'exact'
+    return (Q(**{f'phone_normalise__{mode}': cle})
+            | Q(**{f'whatsapp_normalise__{mode}': cle}))
+
+
 def q_recherche_leads(termes, champs):
     """Lot S19 — la condition de ``?search=`` sur les leads : chaque terme doit
     se trouver dans l'un des ``champs`` (tous les ordres du nom conviennent).
 
-    ``champs`` = ceux que l'appelant a le DROIT de chercher. Ne borne ni
-    société ni portée : c'est le queryset filtré qui les porte."""
+    ``champs`` = ceux que l'appelant a le DROIT de chercher : sans
+    ``telephone`` (rôle privé de ``client_pii_voir``), aucune colonne de numéro
+    n'est lue, ni en entier ni en partie. Ne borne ni société ni portée :
+    c'est le queryset filtré qui les porte."""
+    numeros = 'telephone' in champs
+    phrase = ' '.join(termes)
+    cle = _cle_numero_cherche(phrase) if numeros else ''
+    if len(cle) >= _CHIFFRES_NUMERO:
+        # Un numéro entier se cherche d'un bloc : ses paires prises une à une
+        # ramèneraient les numéros qui ont les mêmes dans un autre ordre.
+        return _q_texte(phrase, champs) | _q_numero(cle)
     condition = None
     for terme in termes:
         un_terme = _q_texte(terme, champs)
+        if numeros:
+            un_terme |= _q_numero(_cle_numero_cherche(terme))
         condition = un_terme if condition is None else condition & un_terme
-    return condition
+    return condition | _q_numero(cle)
 
 
 def normalize_phone_key(value):

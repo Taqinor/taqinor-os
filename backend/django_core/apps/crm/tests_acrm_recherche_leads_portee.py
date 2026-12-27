@@ -134,3 +134,47 @@ class RechercheListeLeadsTests(TestCase):
             'edith zeroual', 'zeroual edith', 'Édith Zéroual', 'ZEROUAL Edith',
             'zeroual kenitra'])
         self._attendre([], ['edith berrada'])
+
+    # ── L5F-062 : numéro par ses 9 derniers chiffres ───────────────────────
+    def test_telephone_quelle_que_soit_l_ecriture(self):
+        self._attendre([self.tel], [
+            '06 12 34 56 78', '+212612345678', '612345678', '0612345678',
+            '00212 612 34 56 78', '06.12.34.56.78', '06-12-34-56-78',
+            '+212 (0)6 12 34 56 78', 'numero 0612345678'])
+
+    def test_whatsapp_seul(self):
+        self._attendre([self.wa], [
+            '06 98 76 54 32', '+212698765432', '698765432', '0698765432'])
+
+    def test_un_numero_ne_ramene_pas_ses_morceaux(self):
+        """Mêmes paires de chiffres dans un autre ordre : pas ce lead."""
+        self._lead(nom='Paires Melangees', telephone='0678563412')
+        self._attendre([self.tel], ['06 12 34 56 78'])
+
+    def test_numero_etranger(self):
+        francais = self._lead(nom='Numero Francais', telephone='+33 7 11 22 33 44')
+        self._attendre([francais], [
+            '+33 7 11 22 33 44', '+33711223344', '0033711223344', '07 11 22 33 44'])
+        # Un indicatif étranger écrit en entier ne désigne pas le numéro marocain.
+        self._attendre([], ['+33612345678'])
+
+    def test_deux_numeros_dans_le_meme_champ(self):
+        double = self._lead(nom='Numero Double', telephone='0655443322 / 0644332211')
+        self._attendre([double], ['06 55 44 33 22', '+212644332211'])
+
+    def test_numero_court(self):
+        court = self._lead(nom='Numero Court', telephone='05 22-14')
+        court_wa = self._lead(nom='Numero Court Bis', whatsapp='4 47 81')
+        self._attendre([court], ['05 22-14', '22-14', '052214'])
+        self._attendre([court_wa], ['4 47 81', '44781'])
+
+    def test_portee_et_societe(self):
+        sien = self._lead(nom='Zéroual', prenom='Sami', owner=self.commercial,
+                          telephone='+212612345678', whatsapp='+212698765432')
+        ailleurs = self._lead(
+            nom='Zéroual', company=self.autre_societe, owner=None,
+            telephone='+212612345678', whatsapp='+212698765432')
+        termes = ['zeroual', '0612345678', '06 98 76 54 32']
+        self._attendre([sien], termes, self.commercial)
+        for terme in termes:
+            self.assertNotIn(ailleurs.pk, self._trouves(terme))
