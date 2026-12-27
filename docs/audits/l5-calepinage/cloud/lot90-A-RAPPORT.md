@@ -20,8 +20,11 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
   le correctif. Aucune exception ajoutée au fuzz.
 - **C16, un vrai défaut de contenu, corrigé** : « Nettoyage des panneaux » créé avant C8, vendu sous l'article « Installation » et
   jamais retouché, était retiré de la V2 à la révision. Il y reste. Seules des versions neuves changent.
-- **Question au fondateur (C17)** : « Ajouter à la main un onduleur ou une batterie à un devis de pompage doit-il être refusé à
-  l'enregistrement, ou accepté avec un avertissement ? » Aujourd'hui c'est accepté sans un mot. Je recommande l'avertissement.
+- **C17 et A60, à confirmer par le fondateur** : « Ajouter à la main un onduleur ou une batterie à un devis de pompage doit-il être
+  refusé à l'enregistrement, ou accepté avec un avertissement ? » L'avertissement est construit, sur consigne de
+  l'orchestrateur. Aucun prix, total ou document ne change.
+- **A58, un document change** : le rapport d'étude PDF gagne une phrase quand un devis a été envoyé (production retenue, source).
+  Aucun chiffre existant ne bouge.
 - **A50 : ma coupure C8 fuyait sur des devis déjà envoyés. Corrigé, rien n'avait été mis en ligne.** Détail en A50.
 - **A49 et A51 : ACAL440 n'est pas tenue sur ma pile** : médianes 224, 240, 232 puis 208 ms machine au repos, pour 200 ms. Mais le même
   geste sur 12 modules y prend déjà 176 ms : la mesure dépend surtout de la machine. Réécriture proposée en A51.
@@ -92,6 +95,36 @@ Lus : 74bc71fc15 (B1), a4cb049155 (B3), 5f43f77a24 (B46), 037a9de1d0 (B48). Rien
 - **Facultatif** : `_batterie_saisie_a_la_main` recopie la règle de ventes (`_est_au_prix_catalogue`, `_quantite_verrouillee`) au
   lieu d'appeler un sélecteur ; le calepinage n'est pas verrouillé entre la lecture du jeton et l'écriture (deux choix
   simultanés : le dernier gagne) ; `pompe_gardee` n'est pas lié aux deux produits, à la différence du variateur.
+
+### Avertissement d'un onduleur ou d'une batterie sur un pompage (A60)
+
+`POST devis/{id}/replace-lines/` (200) et `POST devis/atomic/` (201) servent `alertes`, toujours présente, `[]` quand il n'y a rien à dire :
+
+```json
+{"alertes": [{"code": "pompage_onduleur_ou_batterie",
+              "message": "« Onduleur réseau 10 kW » : un pompage solaire fonctionne sans onduleur ni batterie. La ligne est enregistrée telle quelle ; retirez-la si elle n'était pas voulue."}]}
+```
+
+Une entrée par ligne, à chaque enregistrement tant que la ligne reste. Lu dans `usePersistanceDevis.js`, pas joué à l'écran :
+- **modification** : déjà affichée (l.554), mais sous le titre « 1 ajustement à l'enregistrement », qui ne convient pas : rien n'a été
+  ajusté. Reconnaître le `code` et titrer autrement.
+- **création** : `alertes` est neuve dans cette réponse ; il reste à la lire comme pour la modification.
+
+### Carte « Quel matériel garder ? » d'un pompage (A59)
+
+Rien ne manque au serveur. `GET calepinages/{id}/ecarts-devis/` rend, pour un pompage :
+
+```json
+{"ecarts": [{"element": "pompe", "libelle": "Pompe",
+             "devis": {"produit": 1, "designation": "Pompe 5,5 kW", "quantite": 1, "marque": null, "puissance_kw": null, "capacite_kwh": null},
+             "calepinage": {"produit": 2, "designation": "Pompe 7,5 kW", "quantite": null, "marque": null, "puissance_kw": null, "capacite_kwh": null},
+             "reprise_possible": true, "geste": "…", "choisi": null},
+            {"element": "variateur", "…": "même forme"}],
+ "devis": {"id": 1, "reference": "…"}, "phrase": "…", "jeton": "…", "onduleur_du_devis": null, "motif": null}
+```
+
+Valeurs d'illustration ; l'exemple tenu par un test est `exemple_pompage` de `contract_samples/calepinage_ecarts_devis.json`. `devis` est l'ancien
+matériel, `calepinage` le nouveau. `EcartsDevis.jsx` connaît déjà le variateur.
 
 ### Rôle rangé « panneau » sur une prestation (C16)
 
@@ -859,6 +892,86 @@ qu'elle lit (`classe_ligne`, `product_roles`, `regles_calcul`, `solar_classifica
 lecture d'un modèle ; le marqueur de mise en service ne se pose que dans un serveur ou un worker, jamais dans une commande
 (`core/health.py::est_processus_serveur`). Test : `test_lot90_dry_run_n_ecrit_rien_et_liste_les_prestations_rangees_panneau`.
 Pas lancée en production.
+
+### A55, les deux rendus témoins rouges ici : mêmes rouges sur `main`, prouvé
+
+Les deux tests joués sur `origin/main` a5aac50237, même machine, même base, dans un arbre à part ; `apps.ventes` chargé depuis cet arbre (chemin
+vérifié). Sortie, identique sur `main` et sur cette branche :
+
+```
+FAIL: test_render_html_for_identique_au_golden   AssertionError: {'etude_production_unique': {'segments_differents': [3]}} != {}
+FAIL: test_empreintes_html_identiques            AssertionError: {'industriel_qx45': '31a4aad233fd23790061…
+Ran 8 tests   FAILED (failures=2)
+```
+
+Les listes complètes d'empreintes sont les mêmes au caractère près : pour ces cas, le HTML rendu par la branche est celui de `main`. Les témoins
+de rendu ne sont pas modifiés par le lot. Correction de ce rapport : les 8 rouges de `test_calx182_module_par_module` cités plus haut ne
+se reproduisent plus, ni sur `main` ni ici ; les 2 de `core.tests.test_parquer_app` sont rouges des deux côtés.
+
+### A56, ACAL973 avec facture : tenue, test ajouté
+
+- Commit 13a9c56299. Test : `ventes/tests/test_dimensionnement_exemples.py::ExemplesFondateurTest::test_lot90_a56_avec_facture_l_annee_et_les_douze_mois_sont_les_memes_partout_au_kwh`.
+- Devis résidentiel de 71 kWc, facture de 2 500 MAD, pose aux douze mois inégaux, envoyé. À 1 kWh près, 94 643 kWh par an et les douze
+  mois sont les mêmes dans le document `/proposal` (année lue dans le HTML ; mois lus dans la série que son graphique dessine, car
+  c'est une image), dans l'étude rangée et dans la réponse de la page publique.
+- Deux mutants rouges : barres au profil du pays (document et page) ; page publique seule. Dans les deux cas janvier passe à 5 062 pour 4 970.
+- **Mon test d'A44 rendait le moteur de repli**, pas le document résidentiel réel. Celui-ci passe par le vrai rendu.
+- Limite : la pose simulée est fournie par une doublure, et le devis part après la mise en service des barres. Un devis envoyé avant garde ses
+  anciennes barres (C2) ; sans pose simulée, les mois divergent encore (question A41).
+
+### A57, ACAL2173 : 0,16 s ici ; la cause dominante est corrigée depuis A5
+
+1 050 dossiers semés (la pile de revue en a 1 007), chacun avec une série horaire de 8 760 points, la moitié avec devis.
+`GET calepinages/?page_size=50` par HTTP, deux processus, cinq passes par page, en secondes :
+
+| | `main` a5aac50237 | cette branche |
+|---|---|---|
+| page 1 | 0,44 à 0,46 | **0,16 à 0,20** |
+| page 7 | 0,46 à 0,73 | **0,14 à 0,18** |
+| page 20 | 0,45 à 0,47 | **0,15 à 0,49** |
+| quatre pages à la fois, la plus lente | 1,21 | **0,60** |
+
+Profil d'une page, 7 requêtes sur les deux codes :
+
+| Étape | `main` | branche |
+|---|---|---|
+| lire les valeurs rangées des 50 simulations (1 requête) | 384 ms | **83 ms** |
+| les 6 autres requêtes | 8 ms | 9 ms |
+| Python (jugement de péremption, mise en forme) | environ 63 ms | environ 58 ms |
+
+La cause dominante était cette lecture, qui rouvrait la même simulation plusieurs fois (A5, b6cfab1399). Pas de nouveau correctif. Le premier appel d'un
+processus neuf prend 2,6 à 2,9 s, chargement du code compris.
+Budget : `test_calx390_budgets_requetes.py`, `test_lot90_la_page_de_50_coute_autant_a_300_dossiers_qu_a_60` et
+`test_lot90_cinquante_simulations_lourdes_ne_sont_ouvertes_qu_une_fois_chacune`.
+
+**Je n'ai pas reproduit les 9 à 27,9 s**, même sur `main`. Le relevé de 10,7 s dit que d'autres relectures chargeaient le serveur. Limite : mes 44 simulations par
+page sortent toutes « périmées ». À rejouer sur la pile de revue au repos ; si elle dépasse encore 5 s, il me faut son journal SQL.
+
+### A58, ACAL2035 (défaut D2) : corrigée
+
+- Commit 50b419ba0f. Le rapport nommait déjà le devis quand les productions différaient. Il se taisait quand elles étaient égales, ou sans conception
+  rangée au dossier. Il écrit maintenant, par exemple : « Production retenue par le devis DEV-… : 10 340 kWh par an, lue dans son étude heure par heure. »
+  Égales : « le même chiffre que cette étude ». Déjà nommé dans un tableau : seule la source s'ajoute, sans répéter le chiffre. En français et en anglais.
+- Le chiffre est celui que le serveur sert (`production_devis`), sans recalcul.
+- Rien sans devis lié ni devis envoyé. Rien non plus quand le devis imprime une production recalculée à son rendu : le rapport garde alors son explication.
+  Un brouillon lié garde sa ligne « inscrite au devis », sans la source.
+- Version du rendu 14 → 15, empreinte refigée. Tests : `test_acal_ecart_devis.py`, `test_lot90_a58_le_rapport_nomme_la_production_du_devis_recu_et_sa_source` et
+  `test_lot90_a58_un_tableau_qui_nomme_le_devis_dit_aussi_la_source`, rouges sans la phrase. 29 modules voisins : 932 tests, 4 rouges,
+  tous sur un dépôt d'image (pas de MinIO ici).
+
+### A59, ACAL2178 clause 5 : tenue côté serveur
+
+La réponse porte la pompe et le variateur, chacun avec le côté devis et le côté calepinage, depuis B3 (a4cb049155). Test par la route :
+`calepinage/tests/test_api_equipements.py::…::test_lot90_pompage_compare_pompe_et_variateur_jamais_un_onduleur` (vert en A23).
+La carte reste vide dans trois cas : aucun dimensionnement de pompage rangé au calepinage, devis qui n'est plus un brouillon, articles d'accord. Une pompe en ligne
+libre, sans produit, n'est pas comparée. Si le dossier 853 ne montre toujours rien, vérifier d'abord que son calcul de pompage a été lancé. Pas rejoué à l'écran ici.
+
+### A60, onduleur ou batterie ajoutés à un pompage : avertissement construit
+
+- Commit 6cd5f48149. À la création et à la modification, la réponse porte un avertissement par ligne ; rien n'est refusé ni retiré.
+- Le variateur de pompage n'est jamais signalé, même si son nom contient « onduleur ». Seul le marché agricole est visé, comme le contrôle de nuit.
+- Tests par la vue : `test_agr217_tva_base_legale.py::OnduleurOuBatterieAuPompageTests` (modification, création, maison sans avertissement).
+- Pas couvert : l'ajout d'une ligne par l'assistant, et la route `lignes-devis/`, que je n'ai trouvée dans aucun écran.
 
 ## Gardes avant la dernière poussée
 
