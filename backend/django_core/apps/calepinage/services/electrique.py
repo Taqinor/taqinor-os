@@ -4069,8 +4069,7 @@ def _verdict(code, libelle, valeur, borne, sens, *, bloquant, unite,
 
 # Lots 69 et 92 — l'enveloppe du calcul (``publication_unique``) : un seul calcul par inventaire, une seule
 # publication croisée à la fois par calepinage.
-from .publication_unique import (  # noqa: E402,F401 — bloc en fin de module (ancres de lignes)
-    _PUBLICATION_PAR_LECTURE, une_publication_par_lecture, une_publication_unique)
+from .publication_unique import une_publication_unique  # noqa: E402 — bloc en fin de module (ancres de lignes)
 
 #: Le calcul réel de la publication (patchable par les tests).
 _resultat_calepinage_calcule = resultat_calepinage
