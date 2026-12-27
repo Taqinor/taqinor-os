@@ -666,6 +666,7 @@ def reviser_et_dire(devis, user, *, sur_la_conception=False):
     """Lot 90 — la révision demandée à l'écran, et ce qu'elle a changé : ``(V2, bilan)``. La source météo n'y
     est attendue qu'UNE fois : dès son premier échec, le reste se calcule sans elle et le bilan le dit."""
     from apps.parametres.pvgis_profils import source_meteo_a_un_essai
+    from apps.ventes.domain.modifiabilite import ttc_du_devis
     from apps.ventes.domain.revision import reviser_devis
     from apps.ventes.domain.revision_lignes import lignes_changees
 
@@ -675,6 +676,7 @@ def reviser_et_dire(devis, user, *, sur_la_conception=False):
                    else reviser_devis(devis, user=user))
     return nouveau, {
         'lignes_changees': lignes_changees(devis, nouveau),
+        'total_ttc_avant': '%.2f' % ttc_du_devis(devis), 'total_ttc_apres': '%.2f' % ttc_du_devis(nouveau),
         'non_appliquees': non_appliquees,
         'simulation_a_relancer': meteo.en_panne,
         'message_simulation': MESSAGE_SIMULATION_A_RELANCER if meteo.en_panne else '',

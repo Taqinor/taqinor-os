@@ -118,8 +118,12 @@ _REVISION_BILAN = inline_serializer('DevisRevisionBilan', {
         'designation': serializers.CharField(),
         'avant': serializers.CharField(allow_null=True),
         'apres': serializers.CharField(allow_null=True),
+        'prix_avant': serializers.CharField(allow_null=True),
+        'prix_apres': serializers.CharField(allow_null=True),
         'variante': serializers.ChoiceField(choices=['', 'sans', 'avec']),
     }, many=True),
+    'total_ttc_avant': serializers.CharField(),
+    'total_ttc_apres': serializers.CharField(),
     'non_appliquees': inline_serializer('DevisRevisionNonAppliquee', {
         'champ': serializers.CharField(), 'raison': serializers.CharField()}, many=True),
     'simulation_a_relancer': serializers.BooleanField(),

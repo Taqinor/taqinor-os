@@ -511,7 +511,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         self.assertEqual(reponse.data['revision']['lignes_changees'], [])
         self.assertEqual({li.designation: li.quantite for li in v2.lignes.all()},
                          {li.designation: li.quantite for li in v1.lignes.all()})
-        self.assertEqual(v2.total_ttc, v1.total_ttc)
+        self.assertEqual([reponse.data['revision'][cle] for cle in ('total_ttc_avant', 'total_ttc_apres')],
+                         ['%.2f' % v1.total_ttc] * 2)
         with self.captureOnCommitCallbacks(execute=True):  # C10 : la version révisée part
             envoi = self._api(user).post('/api/django/ventes/devis/%d/share-link/' % v2.pk,
                                          {'envoi': True}, format='json')
@@ -541,10 +542,17 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                                     ('Pose', 1, 'sans'), ('Pose', 1, 'avec'), ('Câble', 60, '')))):
             for nom, quantite, variante in lignes:
                 devis.lignes.create(designation=nom, quantite=quantite, prix_unitaire=1, variante=variante)
-        self.assertEqual(lignes_changees(v1, v2), [
-            {'designation': 'Batterie', 'avant': '2', 'apres': '1', 'variante': 'avec'},
-            {'designation': 'Socles', 'avant': '4', 'apres': '6', 'variante': 'avec'},
-            {'designation': 'Câble', 'avant': None, 'apres': '60', 'variante': ''}])
+        def dites():
+            return [tuple(li[cle] for cle in ('designation', 'avant', 'apres', 'prix_avant', 'prix_apres', 'variante'))
+                    for li in lignes_changees(v1, v2)]
+        quantites = [('Batterie', '2', '1', '1.00', '1.00', 'avec'), ('Socles', '4', '6', '1.00', '1.00', 'avec')]
+        cable = ('Câble', None, '60', None, '1.00', '')
+        self.assertEqual(dites(), [*quantites, cable])
+        # C11 : même quantité, autre prix (dans une option), puis une remise de ligne : dits aussi.
+        v2.lignes.filter(designation='Pose', variante='avec').update(prix_unitaire=3)
+        self.assertEqual(dites(), [*quantites, ('Pose', '1', '1', '1.00', '3.00', 'avec'), cable])
+        v2.lignes.filter(designation='Pose').update(prix_unitaire=2, remise=25)
+        self.assertEqual(dites(), [*quantites, ('Pose', '1', '1', '1.00', '1.50', ''), cable])
 
     def test_lot90_contredite_par_le_role_ou_la_fiche_avant_le_nom(self):
         """Lot 90, C3 — « Onduleur … SUN2000-8KTL-M1 » et « … Powerwall 10 kWh » ne disent pas leur classe par leur
