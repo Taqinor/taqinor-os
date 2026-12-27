@@ -4108,8 +4108,31 @@ def une_publication_par_lecture():
         memoire.clear()
 
 
+#: Les calepinages (pk) dont la publication CROISÉE est en cours sur ce fil. Boucle prouvée le 27/12/2026 :
+#: l'écart avec un devis brouillon juge l'onduleur vendu, dont l'empreinte relit l'ombrage et le productible de la
+#: pose, donc ce résultat, qui relit l'écart. Sans fin : ces lectures avalent ``RecursionError`` et passent à la
+#: suivante (processus gonflés, puis tués).
+_CROISEE_EN_COURS = _contextvars.ContextVar('calepinage_publication_croisee_en_cours', default=frozenset())
+
+
 @_functools.wraps(_resultat_calepinage_calcule)
 def resultat_calepinage(*args, **options):  # noqa: F811 — enveloppe du calcul ci-dessus
+    """Le calcul, une seule publication croisée à la fois par calepinage : la relecture du MÊME calepinage pendant
+    la sienne se fait sans les :data:`LECTURES_CROISEES` (aucune clé qu'elle sert n'en dépend, ACAL2085)."""
+    cle, en_cours = getattr(args[0] if args else options.get('calepinage'), 'pk', None), _CROISEE_EN_COURS.get()
+    if cle is None or not options.get('publication_croisee', True):
+        return _publication_memorisee(*args, **options)
+    if cle in en_cours:
+        return _publication_memorisee(*args, **{**options, 'publication_croisee': False})
+    jeton = _CROISEE_EN_COURS.set(en_cours | {cle})
+    try:
+        return _publication_memorisee(*args, **options)
+    finally:
+        _CROISEE_EN_COURS.reset(jeton)
+
+
+def _publication_memorisee(*args, **options):
+    """Le calcul, servi une fois par calepinage sous :func:`une_publication_par_lecture`."""
     memoire = _PUBLICATION_PAR_LECTURE.get()
     croisee = options.get('publication_croisee', True)
     surcharges = [v for k, v in options.items() if k != 'publication_croisee']
