@@ -7,6 +7,10 @@ Non stocké : généré et streamé à la demande.
 CÔTÉ CLIENT : AUCUN prix d'achat, AUCUNE marge — jamais. Le matériel
 réellement consommé n'affiche que désignation + quantités (prévu/utilisé) et la
 justification d'écart ; jamais un prix interne. Complète le PV de réception.
+
+ZF-6 — un montant écrit à la main ne s'imprime pour personne. Le document du
+client le retire sans rien dire ; téléchargé au bureau par un ``lecteur`` sans
+le droit de le lire, il dit « [montant réservé au bureau] », comme l'écran.
 """
 import logging
 
@@ -15,6 +19,17 @@ from apps.ventes.utils.pdf import _company_context, _html_to_pdf, _render_html
 from .nom_client import nom_affiche_client
 
 logger = logging.getLogger(__name__)
+
+
+def _lu(source, imprime, lecteur):
+    """``imprime`` (texte du document, sans montant), ou la version de l'écran
+    (``core.texte_libre.sans_montant``, avec la mention) quand un montant en est
+    parti et que ``lecteur`` n'a pas le droit de le lire. Sans ``lecteur`` (porte
+    publique du client, page du rapport) : toujours le texte du document."""
+    from core.texte_libre import masque, sans_montant
+    if lecteur is None or imprime == source or not masque(lecteur):
+        return imprime
+    return sans_montant(source, lecteur)
 
 
 def _nom_client_facing(user, company):
@@ -63,7 +78,8 @@ def _public_url(path, request=None):
     return public_url(path, request)
 
 
-def _photos_payload(intervention, *, public_token=None, request=None):
+def _photos_payload(intervention, *, public_token=None, request=None,
+                    lecteur=None):
     """Photos groupées avant/pendant/après (URL de proxy Django, jamais l'objet
     MinIO directement).
 
@@ -78,7 +94,7 @@ def _photos_payload(intervention, *, public_token=None, request=None):
     groups = {'avant': [], 'pendant': [], 'apres': []}
     by_slot = field_services.photos_by_slot(intervention)
     for slot in field_services.active_shotlist(intervention.company):
-        legende = pour_document(slot.libelle)
+        legende = _lu(slot.libelle, pour_document(slot.libelle), lecteur)
         for att in by_slot.get(slot.cle, []):
             if public_token:
                 groups.setdefault(slot.phase, []).append({
@@ -133,7 +149,7 @@ def _photo_data_uri(attachment):
         sortie.getvalue()).decode()
 
 
-def _photos_payload_embarquees(intervention):
+def _photos_payload_embarquees(intervention, lecteur=None):
     """APDF37 — variante PDF de ``_photos_payload`` : chaque photo porte une
     data URI (octets lus côté serveur, réduits). Nombre et poids plafonnés ;
     renvoie ``(groupes, nb_non_reproduites)`` — les photos au-delà du plafond
@@ -141,7 +157,7 @@ def _photos_payload_embarquees(intervention):
     from apps.records.models import Attachment
 
     from . import field_services
-    groupes = _photos_payload(intervention)
+    groupes = _photos_payload(intervention, lecteur=lecteur)
     embarquees = 0
     poids = 0
     # ACHT1911 — les photos prises hors des créneaux actifs ne sont jamais
@@ -168,14 +184,14 @@ def _photos_payload_embarquees(intervention):
     return groupes, non_reproduites
 
 
-def _details_serie(caracteristiques):
+def _details_serie(caracteristiques, lecteur=None):
     """Revue chantier 26/10/2026 — « Modèle X · 710 Wc · Fabricant Y » depuis
     les caractéristiques relevées (vide quand rien n'est renseigné). Saisies à
     la main : imprimées sans montant écrit."""
     from core.texte_libre import pour_document
     c = caracteristiques if isinstance(caracteristiques, dict) else {}
     modele, puissance, fabricant = (
-        pour_document(c.get(cle)) for cle in ('modele', 'puissance_wc', 'fabricant'))
+        _lu(c.get(cle), pour_document(c.get(cle)), lecteur) for cle in ('modele', 'puissance_wc', 'fabricant'))
     parts = []
     if modele:
         parts.append(f"Modèle {modele}")
@@ -186,30 +202,31 @@ def _details_serie(caracteristiques):
     return ' · '.join(parts)
 
 
-def _designation_imprimee(ligne, du_devis=False):
+def _designation_imprimee(ligne, du_devis=False, lecteur=None):
     """Garde de fusion B1 — la désignation saisie à la main s'imprime sans
     montant écrit ; celle du catalogue, mot pour mot : LA règle est
     ``core.texte_libre.designation_pour_document``."""
     from core.texte_libre import designation_pour_document
     nom = ligne.produit.nom if ligne.produit_id else ''
-    return designation_pour_document(ligne.designation, nom, du_devis) or '—'
+    imprimee = designation_pour_document(ligne.designation, nom, du_devis)
+    return _lu((ligne.designation or '').strip() or nom, imprimee, lecteur) or '—'
 
 
-def _serials_payload(intervention):
+def _serials_payload(intervention, lecteur=None):
     # ``numero_serie`` est un IDENTIFIANT, imprimé tel quel : le filtre
     # effacerait un vrai numéro (« DH900123 »). Un relevé lié à un produit porte
     # le libellé du devis (l'écran le recopie), pas un texte tapé.
     return [
         {
-            'designation': _designation_imprimee(s, du_devis=True),
+            'designation': _designation_imprimee(s, du_devis=True, lecteur=lecteur),
             'numero_serie': s.numero_serie or '—',
-            'details': _details_serie(s.caracteristiques),
+            'details': _details_serie(s.caracteristiques, lecteur),
         }
         for s in intervention.serials.select_related('produit')
     ]
 
 
-def _consommation_payload(intervention, public=False):
+def _consommation_payload(intervention, public=False, lecteur=None):
     """Matériel réellement consommé — désignation + quantités + justification.
     JAMAIS de prix d'achat ni de marge, ni de montant écrit à la main.
 
@@ -255,42 +272,45 @@ def _consommation_payload(intervention, public=False):
                  'quantite_utilisee': dites[id(li)]} for li in servies if dites[id(li)]]
     return [
         {
-            'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
+            'designation': _designation_imprimee(
+                li, du_devis=not li.hors_nomenclature, lecteur=lecteur),
             'quantite_prevue': li.quantite_prevue,
             'quantite_utilisee': dites[id(li)],
             'variance': dites[id(li)] - (li.quantite_prevue or 0),
-            'justification': pour_document(li.justification),
+            'justification': _lu(li.justification, pour_document(li.justification), lecteur),
             'hors_nomenclature': li.hors_nomenclature,
         }
         for li in servies
     ]
 
 
-def _reserves_payload(intervention, prenoms=False):
-    # N° 40 — DOCUMENT du client : jamais la mention interne, quel que soit
-    # le profil qui le télécharge (sans le droit : version sans montant).
+def _reserves_payload(intervention, prenoms=False, lecteur=None):
+    # N° 40 — DOCUMENT du client : jamais le montant. La mention interne n'y
+    # est dite qu'au ``lecteur`` du bureau sans le droit de le lire (ZF-6).
     from core.texte_libre import pour_document, reserve_pour_document
     return [
         {
             # La réserve reste imprimée : seule la proposition du montant part.
-            'description': reserve_pour_document(r.description, rang),
+            'description': _lu(
+                r.description, reserve_pour_document(r.description, rang), lecteur),
             'statut': r.get_statut_display(),
             # APDF41 — jamais l'identifiant de connexion sur un document
             # client (nom complet, sinon raison sociale).
             'assignee': (_nom_servi(r.assignee, intervention.company, prenoms)
                          or None) if r.assignee_id else None,
-            'resolution': pour_document(r.resolution),
+            'resolution': _lu(r.resolution, pour_document(r.resolution), lecteur),
         }
         for rang, r in enumerate(
             (r for r in intervention.reserves.all() if r.retiree_le is None), start=1)  # ACHT1528
     ]
 
 
-def _signataire_imprime(intervention):
+def _signataire_imprime(intervention, lecteur=None):
     """Nom du signataire, tapé à la main : imprimé sans montant écrit (PDF et
     page publique du client)."""
     from core.texte_libre import pour_document
-    return pour_document((intervention.signataire_nom or '').strip())
+    nom = (intervention.signataire_nom or '').strip()
+    return _lu(nom, pour_document(nom), lecteur)
 
 
 def _heure_locale(instant):
@@ -299,7 +319,7 @@ def _heure_locale(instant):
     return timezone.localtime(instant) if instant else None
 
 
-def _signature_payload(intervention):
+def _signature_payload(intervention, lecteur=None):
     """ACHT29 (C-ACHT-027) — signature client recueillie sur l'intervention
     (image data-URL validée ADOC78, signataire, date/heure locale), ou None.
     Même source que la fiche SAV (`apps/sav/pdf.py`)."""
@@ -313,7 +333,7 @@ def _signature_payload(intervention):
     signe_le = getattr(intervention, 'signe_le', None)
     return {
         'image': image,
-        'nom': _signataire_imprime(intervention),
+        'nom': _signataire_imprime(intervention, lecteur),
         'date': (timezone.localtime(signe_le).strftime('%d/%m/%Y %H:%M')
                  if signe_le else ''),
     }
@@ -328,7 +348,7 @@ def _telephone_imprime(inst, numero):
     return telephone_servi_au_terrain(inst, None, numero or '') or ''
 
 
-def _acces_au_site(inst, public):
+def _acces_au_site(inst, public, lecteur=None):
     """La section « Accès au site » du compte rendu : contact sur site,
     horaires et consignes d'accès du chantier — des champs INTERNES (qui a
     les clés, comment on entre, parfois un montant). P47-02 : par la porte
@@ -337,14 +357,18 @@ def _acces_au_site(inst, public):
     if public:
         return {'contact_site_nom': '', 'contact_site_telephone': '',
                 'acces_instructions': '', 'horaires_acces': ''}
-    # Document remis au client : ni montant écrit, ni mention interne.
-    from core.texte_libre import pour_document as sans_montant
+    # Document remis au client : jamais de montant écrit.
+    from core.texte_libre import pour_document
+
+    def dit(champ):
+        texte = getattr(inst, champ, '') or ''
+        return _lu(texte, pour_document(texte), lecteur)
     return {
-        'contact_site_nom': sans_montant(getattr(inst, 'contact_site_nom', '') or ''),
+        'contact_site_nom': dit('contact_site_nom'),
         'contact_site_telephone': _telephone_imprime(
             inst, getattr(inst, 'contact_site_telephone', '')),
-        'acces_instructions': sans_montant(getattr(inst, 'acces_instructions', '') or ''),
-        'horaires_acces': sans_montant(getattr(inst, 'horaires_acces', '') or ''),
+        'acces_instructions': dit('acces_instructions'),
+        'horaires_acces': dit('horaires_acces'),
     }
 
 
@@ -382,9 +406,11 @@ def jour_realise_imprime(intervention):
     return date.fromisoformat(jour) if jour else None
 
 
-def compte_rendu_pdf(intervention, prenoms=False):
+def compte_rendu_pdf(intervention, prenoms=False, lecteur=None):
     """Génère le compte-rendu d'intervention (PDF, octets). Client-facing.
-    ``prenoms`` : porte publique du client — intervenants par leur prénom."""
+    ``prenoms`` : porte publique du client — intervenants par leur prénom.
+    ``lecteur`` : l'utilisateur du bureau qui le télécharge (voir ``_lu``) ;
+    jamais donné par la porte publique."""
     inst = intervention.installation
     client = getattr(inst, 'client', None)
     from apps.ventes.utils.mentions_societe import poser_mention_capital
@@ -403,23 +429,24 @@ def compte_rendu_pdf(intervention, prenoms=False):
         # XFSM8 — notes d'accès du chantier, reprises telles quelles (jamais
         # ressaisies) sur le compte-rendu du BUREAU ; jamais par la porte
         # publique du client (``prenoms`` : P47-02).
-        **_acces_au_site(inst, public=prenoms),
+        **_acces_au_site(inst, public=prenoms, lecteur=lecteur),
         'date_prevue': intervention.date_prevue,
         'date_realisee': jour_realise_imprime(intervention),
         'arrivee_site_le': _heure_locale(intervention.arrivee_site_le),
         'depart_depot_le': _heure_locale(intervention.depart_depot_le),
         'retour_depot_le': _heure_locale(intervention.retour_depot_le),
         'equipe': _equipe_payload(intervention, prenoms),
-        'photos': _photos_payload(intervention),
-        'serials': _serials_payload(intervention),
-        'consommation': _consommation_payload(intervention, public=prenoms),
+        'photos': _photos_payload(intervention, lecteur=lecteur),
+        'serials': _serials_payload(intervention, lecteur),
+        'consommation': _consommation_payload(
+            intervention, public=prenoms, lecteur=lecteur),
         'consommation_du_bureau': not prenoms,
-        'reserves': _reserves_payload(intervention, prenoms),
-        'signature': _signature_payload(intervention),
+        'reserves': _reserves_payload(intervention, prenoms, lecteur),
+        'signature': _signature_payload(intervention, lecteur),
     })
     # APDF37 — photos EMBARQUÉES (data URI) : le rendu PDF n'a pas de base
     # d'URL pour les chemins relatifs du proxy de téléchargement.
-    photos, non_reproduites = _photos_payload_embarquees(intervention)
+    photos, non_reproduites = _photos_payload_embarquees(intervention, lecteur)
     context['photos'] = photos
     context['photos_non_reproduites'] = non_reproduites
     html = _render_html('compte_rendu_intervention.html', context)
