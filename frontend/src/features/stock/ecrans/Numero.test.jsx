@@ -10,6 +10,7 @@ import lecturesStock from '../../../../../backend/django_core/apps/stock/contrac
 import gestes from '../../../../../backend/django_core/apps/stock/contract_samples/gestes_stock.json'
 import series from '../../../../../backend/django_core/apps/installations/contract_samples/series_d_un_article.json'
 import friseSerie from '../../../../../backend/django_core/apps/stock/contract_samples/frise_serie.json'
+import echangeServi from '../../../../../backend/django_core/apps/stock/contract_samples/echanger_numero.json'
 import { ContexteStock } from '../coque/contexteCoque'
 import Numero from './Numero'
 import NumeroTelephone from './NumeroTelephone'
@@ -161,6 +162,21 @@ describe('Numero — la frise servie', () => {
     monter(NumeroTelephone, SERIE, 'normal')
     expect(await screen.findByText('Chargé dans la camionnette Karim')).toBeInTheDocument()
     expect(screen.getByText('Reçu au dépôt')).toBeInTheDocument()
+  })
+
+  it.each([['bureau', Numero], ['téléphone', NumeroTelephone]])('l’échange se lit aux deux numéros, avec le chantier et la personne (%s)', async (_nom, Ecran) => {
+    const { exemple, corps } = echangeServi
+    const pris = exemple.appareil.frise.find((e) => e.etape === 'echange')
+    const rendu = { ...pris, echange: { pris: false, numero: corps.numero } }
+    for (const [numero, etape, titre] of [
+      [corps.numero, pris, `Échangé contre ${corps.numero_promis}`], [corps.numero_promis, rendu, `Remplacé par ${corps.numero}`],
+    ]) {
+      frise = friseDe(numero, 1, { frise: [etape] })
+      const { unmount } = monter(Ecran, numero)
+      expect(await screen.findByText(titre)).toBeInTheDocument()
+      expect(screen.getByText(/26.* · pour Villa Tazi · par Karim$/)).toBeInTheDocument()
+      unmount()
+    }
   })
 })
 

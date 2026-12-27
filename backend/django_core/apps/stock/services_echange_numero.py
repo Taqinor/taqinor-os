@@ -8,7 +8,7 @@ from apps.installations.selectors import installation_scoped
 from core.refus_numero import NumeroPris
 
 from .droits_gestes import exiger_le_droit
-from .models import Produit
+from .models import EchangeNumero, Produit
 from .services_gestes import est_ferme, nom_du_chantier
 
 
@@ -27,3 +27,6 @@ def echanger_numero(*, company, user, installation, produit, numero_promis, nume
     if est_ferme(chantier):
         raise NumeroPris(f'Le chantier {nom_du_chantier(chantier)} est annulé ou clôturé.', produit, numero)
     series_du_depot.echanger(company.pk, produit, chantier.pk, numero_promis, numero)
+    EchangeNumero.objects.create(
+        company=company, produit_id=produit, installation=chantier,
+        numero_pris=numero, numero_rendu=numero_promis, par=user)

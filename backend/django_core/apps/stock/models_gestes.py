@@ -88,6 +88,31 @@ class LigneGeste(models.Model):
         return f'{self.geste_id} : {self.quantite} × {self.produit_id}'
 
 
+class EchangeNumero(TenantModel):
+    """« Prendre celui-ci » : le numéro que le chantier a pris à la place d'un
+    autre. Une ligne par échange, écrite avec lui ; jamais modifiée ni effacée."""
+
+    produit = models.ForeignKey(
+        'stock.Produit', on_delete=models.PROTECT, related_name='echanges_numero')
+    installation = models.ForeignKey(
+        'installations.Installation', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='echanges_numero')
+    numero_pris = models.CharField(max_length=120)
+    numero_rendu = models.CharField(max_length=120)
+    par = models.ForeignKey(
+        # on_delete: la trace reste si le compte disparaît
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+')
+
+    class Meta:
+        verbose_name = 'Échange de numéro'
+        verbose_name_plural = 'Échanges de numéro'
+        ordering = ['created_at', 'id']
+
+    def __str__(self):
+        return f'{self.numero_pris} à la place de {self.numero_rendu}'
+
+
 class ContexteMouvement(TenantModel):
     """Ce qu'un ``MouvementStock`` ne sait pas dire de lui-même : son chantier,
     son lieu, les soldes par lieu juste après, et le mouvement qu'il annule."""

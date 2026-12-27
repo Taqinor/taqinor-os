@@ -1,9 +1,10 @@
-"""La vie d'un numéro de série (ASTK294) : reçu, promis, chargé, posé, rendu.
+"""La vie d'un numéro de série (ASTK294) : reçu, promis, échangé, chargé, posé, rendu.
 
 Lecture seule, aucune table d'état en plus : la frise se relit dans la
-réception, les gestes (numéros gardés par ligne), les relevés de pose, le
-registre du dépôt et le parc. Une requête par source, quel que soit le nombre
-d'étapes."""
+réception, les gestes (numéros gardés par ligne), les échanges, les relevés de
+pose, le registre du dépôt et le parc. Une requête par source, quel que soit le
+nombre d'étapes."""
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.installations import selectors_series_relevees as chantiers
@@ -13,13 +14,13 @@ from core.permissions import _user_has_or_legacy
 
 from .droits_magasin import est_son_chantier, gere_le_magasin
 from .lieux import est_camionnette
-from .models import LigneGeste, LigneReceptionFournisseur, Produit, ReceptionFournisseur
+from .models import EchangeNumero, LigneGeste, LigneReceptionFournisseur, Produit, ReceptionFournisseur
 from .profil_article import poser_noms_courts
 from .services_gestes import nom_du_chantier
 
 PARTIE_MINIMALE = 3
 ETATS = ('libre', 'promis', 'charge', 'pose', 'sorti', 'retourne')
-ETAPES = ('recu', 'enregistre', 'promis', 'charge', 'rendu', 'pose', 'sorti', 'annule', 'retourne')
+ETAPES = ('recu', 'enregistre', 'promis', 'charge', 'rendu', 'pose', 'sorti', 'annule', 'retourne', 'echange')
 _DU_REGISTRE = {'en_stock': 'libre', 'reserve': 'promis', 'sorti': 'sorti', 'pose': 'pose', 'retourne': 'retourne'}
 
 
@@ -75,7 +76,12 @@ def _traces(company, fragment):
     ).select_related('reception__bon_commande__fournisseur', 'reception__recu_par', 'reception__created_by')
     gestes = LigneGeste.objects.filter(geste__company=company, numeros_serie__icontains=fragment).select_related(
         'geste__installation__client', 'geste__created_by', 'geste__destination', 'geste__annulation_de')
+    echanges = EchangeNumero.objects.filter(
+        Q(numero_pris__icontains=fragment) | Q(numero_rendu__icontains=fragment), company=company,
+    ).select_related('installation__client', 'par')
     return {
+        'echange': [((e.produit_id, n), e) for e in echanges
+                    for n in (e.numero_pris, e.numero_rendu) if partie in n.casefold()],
         'reception': [((li.produit_id, n), li) for li in receptions.order_by('pk') for n in numeros_de(li)],
         'geste': [((li.produit_id, n), li) for li in gestes.order_by('pk') for n in numeros_de(li)],
         'releve': [((r.produit_id, r.numero_serie), r) for r in chantiers.releves_du_numero(company, fragment)],
@@ -93,10 +99,10 @@ def _retenus(traces, numero, produit_id):
     return exacts or cles
 
 
-def _etape(etape, instant, etat, par=None, chantier=None, lieu=None, reception=None, jour=None):
+def _etape(etape, instant, etat, par=None, chantier=None, lieu=None, reception=None, jour=None, echange=None):
     jour = jour or timezone.localdate(instant)
     return {'etape': etape, 'date': jour, 'instant': instant, 'etat': etat, 'par': nom_personne(par),
-            'chantier': chantier, 'lieu': lieu, 'reception': reception}
+            'chantier': chantier, 'lieu': lieu, 'reception': reception, 'echange': echange}
 
 
 def _vie(company, produit, cle, traces, regard):
@@ -112,7 +118,10 @@ def _vie(company, produit, cle, traces, regard):
     etat, derniere = _etat(registre, etapes, mouvements)
     if derniere is None or (etat in ('promis', 'sorti', 'retourne') and derniere['etape'] != etat):
         derniere = _du_registre(registre, etat)
-        etapes.append(derniere)
+        if not _dit_par_un_echange(de['echange'], cle[1], registre, etat):
+            etapes.append(derniere)
+    # La trace des échanges se raconte à part : elle ne change rien à l'état servi.
+    etapes = sorted(etapes + [_echange(e, cle[1]) for e in de['echange']], key=_rang)
     chantier = (registre.installation if registre else derniere['chantier']) if etat in (
         'promis', 'charge', 'pose', 'sorti') else None
     return {
@@ -159,6 +168,21 @@ def _du_registre(registre, etat):
     return _etape(etat, registre.date_modification, etat,
                   chantier=None if etat == 'retourne' else registre.installation,
                   lieu=registre.emplacement if etat == 'charge' else None)
+
+
+def _echange(echange, numero):
+    """L'échange vu de ``numero`` : pris par le chantier, ou rendu libre."""
+    pris = echange.numero_pris == numero
+    return _etape('echange', echange.created_at, 'promis' if pris else 'libre', echange.par,
+                  chantier=echange.installation,
+                  echange={'pris': pris, 'numero': echange.numero_rendu if pris else echange.numero_pris})
+
+
+def _dit_par_un_echange(echanges, numero, registre, etat):
+    """La promesse écrite au registre PAR un échange n'est pas une étape de plus."""
+    return etat == 'promis' and any(
+        e.numero_pris == numero and e.installation_id == registre.installation_id
+        and e.created_at >= registre.date_modification for e in echanges)
 
 
 def _rang(etape):
@@ -238,4 +262,5 @@ def _servie(etape, fournisseur, montre):
         reception = {**reception, 'fournisseur_nom': None}
     return {'etape': etape['etape'], 'date': _jour(etape['date']), 'par': etape['par'],
             'chantier': _chantier(montre(etape['chantier'])),
-            'lieu': {'id': lieu.pk, 'nom': lieu.nom} if lieu else None, 'reception': reception}
+            'lieu': {'id': lieu.pk, 'nom': lieu.nom} if lieu else None, 'reception': reception,
+            'echange': etape['echange']}

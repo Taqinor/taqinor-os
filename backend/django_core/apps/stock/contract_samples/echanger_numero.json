@@ -1,6 +1,6 @@
 {
   "endpoint": "POST /api/django/stock/gestes/echanger-numero/",
-  "pourquoi": "« Prendre celui-ci » : le chantier attendait un numéro, un autre numéro libre du même article est scanné. Le premier redevient libre, le second est promis au chantier ; aucune quantité ne bouge. Réponse : la frise du numéro pris (forme de frise_serie.json). Annuler : la même route avec les deux numéros inversés. L’échange n’a pas de journal : la frise du numéro pris montre « promis » (sans nom d’auteur), celle du numéro rendu libre ne le raconte pas.",
+  "pourquoi": "« Prendre celui-ci » : le chantier attendait un numéro, un autre numéro libre du même article est scanné. Le premier redevient libre, le second est promis au chantier ; aucune quantité ne bouge. Réponse : la frise du numéro pris (forme de frise_serie.json). Annuler : la même route avec les deux numéros inversés. Chaque échange laisse une trace (auteur, chantier, les deux numéros), servie dans la frise des deux numéros à l’étape `echange` ; elle ne se modifie ni ne s’efface.",
   "corps": {
     "installation": 41,
     "produit": 9,
@@ -51,12 +51,13 @@
           "par": "Omar",
           "chantier": null,
           "lieu": null,
-          "reception": null
+          "reception": null,
+          "echange": null
         },
         {
-          "etape": "promis",
+          "etape": "echange",
           "date": "2026-12-26",
-          "par": null,
+          "par": "Karim",
           "chantier": {
             "id": 41,
             "reference": "CH-2611-0007",
@@ -65,7 +66,11 @@
             "date_prevue": "2026-11-25"
           },
           "lieu": null,
-          "reception": null
+          "reception": null,
+          "echange": {
+            "pris": true,
+            "numero": "HW6K-2611-0412"
+          }
         }
       ]
     }
