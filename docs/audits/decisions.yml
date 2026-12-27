@@ -8353,7 +8353,7 @@ decisions:
         texte: "Les taux et le calcul de la conception (douze journées moyennes) restent servis"
     reponse: simulation_fait_foi
     date: "2026-12-23"
-    source: "reconstituée depuis les commits et leur code, qui l'attribuent au fondateur (23/12/2026) ; inscrite au registre après coup, libellé à confirmer par le fondateur ; code : apps/ventes/horaire/bilan_sans_batterie.py, apps/calepinage/services/etapes/autoconsommation.py ; commits 57a14eefce, 4ab9c414e2, c546fddeb7, a18c94c9c1, 4c5209df34. Un devis sorti du brouillon garde le bilan rangé à l'envoi ; un marché professionnel n'est pas concerné"
+    source: "reconstituée depuis les commits et leur code, qui l'attribuent au fondateur (23/12/2026) ; inscrite au registre après coup ; confirmée par le fondateur le 27/12/2026, réponse transmise par la session de l'orchestrateur ; code : apps/ventes/horaire/bilan_sans_batterie.py, apps/calepinage/services/etapes/autoconsommation.py ; commits 57a14eefce, 4ab9c414e2, c546fddeb7, a18c94c9c1, 4c5209df34. Un devis sorti du brouillon garde le bilan rangé à l'envoi ; un marché professionnel n'est pas concerné"
     taches: []
   - id: D-ACAL-325
     question: "Devis sans simulation servie : sur quel plan estimer la production quand le calepinage a des pans dessinés ?"
@@ -8771,7 +8771,7 @@ decisions:
         texte: "Non : sans onduleur désigné dans la conception, l'étude reste sans onduleur et le dit ; le repli R92-12 est retiré"
     reponse: exception_onduleur_inscrite
     date: "2026-12-24"
-    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le vérificateur du 24/12 : le repli est voulu et testé, aucun code changé ; D-ACAL-235 ne vise que les lectures de la conception retenue du devis"
+    source: "prise par l'orchestrateur le 24/12/2026 (session cloud 7, branche lot69/cloud7-taches), confirmée par le fondateur le 27/12/2026, réponse transmise par la session de l'orchestrateur ; option recommandée par le vérificateur du 24/12 : le repli est voulu et testé, aucun code changé ; D-ACAL-235 ne vise que les lectures de la conception retenue du devis"
     taches: [ACAL2025]
   - id: D-ACAL-363
     question: "« Prêt à envoyer ? » : quand le calcul propose un onduleur que personne n'a désigné, la ligne est-elle « à régler » (texte d'ACAL858) ou une information ?"
@@ -10485,3 +10485,14 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, 27/12/2026, transmise par la session de l'orchestrateur ; précise D-ACAL-386. Pompage seul : D-ACAL-325 ne change pas pour le résidentiel, le commercial et l'industriel ; un devis déjà envoyé garde son m³/jour"
     taches: [ACAL1201]
+  - id: D-ACAL-391
+    question: "ACAL700, résultat de production incomplet : quelle phrase dit les pertes qui manquent ?"
+    options:
+      - cle: phrase_de_la_maquette
+        texte: "Celle de la maquette : « <n> pertes ne sont pas encore comptées » ; l'écran y est remis"
+      - cle: phrase_de_l_ecran
+        texte: "Celle de l'écran d'aujourd'hui : « <n> pertes manquantes »"
+    reponse: phrase_de_la_maquette
+    date: "2026-12-27"
+    source: "fondateur, 27/12/2026, transmise par la session de l'orchestrateur"
+    taches: [ACAL700]
