@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche } from './refusGeste'
 import { toastError } from '../../../lib/toast'
@@ -29,25 +29,32 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // fois traitées (`relance_etapes_dues` ne sert que du `a_faire`).
   const [justeTraitees, setJusteTraitees] = useState([])
 
+  // Seule la réponse à la DERNIÈRE demande écrit l'écran, et une relecture
+  // différée (après un geste) demande le segment AFFICHÉ au moment où elle part.
+  const demande = useRef(0)
+  const segment = useRef(scope)
   const charger = () => {
     let active = true
-    crmApi.getRelanceEtapesDues({ scope })
+    const numero = ++demande.current
+    const perimee = () => !active || numero !== demande.current
+    const demandee = segment.current
+    crmApi.getRelanceEtapesDues({ scope: demandee })
       .then((r) => {
-        if (!active) return
+        if (perimee()) return
         setError(false)  // AERR101 — une relecture réussie efface l'avis
         setEtapes(r.data?.results ?? [])
         if (r.data?.file) setFile(r.data.file)
-        setReussite({ scope, instant: new Date().toISOString() })
+        setReussite({ scope: demandee, instant: new Date().toISOString() })
       })
-      .catch(() => { if (active) setError(true) })
-      .finally(() => { if (active) setLoading(false) })
+      .catch(() => { if (!perimee()) setError(true) })
+      .finally(() => { if (!perimee()) setLoading(false) })
     return () => { active = false }
   }
 
   useEffect(() => {
+    segment.current = scope
     queueMicrotask(() => setLoading(true))
     return charger()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `charger` referme `scope`, déjà en dépendance ; l'ajouter provoquerait la même relecture à chaque rendu sans rien changer. (D-ENF22)
   }, [scope, rafraichir])  // `rafraichir` : la page signale une écriture voisine (liste froide)
 
   const retirer = (id) => setEtapes((prev) => prev.filter((e) => e.id !== id))

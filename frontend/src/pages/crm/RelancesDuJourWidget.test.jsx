@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import { mount } from '../../test/relancesWidgetHarness'
-import { screen, cleanup, waitFor, fireEvent, render } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent, render, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 /* MRY14 — Cockpit « Relances du jour » v2 : message prêt + WhatsApp (aperçu-
@@ -525,6 +525,54 @@ describe('RelancesDuJourWidget — le jour lu autour de minuit à Casablanca', (
     expect(marques).toHaveLength(1)
     expect(marques[0].closest('[data-testid="relance-etape-row"]'))
       .toHaveTextContent('Client Test du lendemain')
+  })
+})
+
+describe('RelancesDuJourWidget — une réponse qui n’est pas celle de la dernière demande', () => {
+  const autre = { ...PREMIERE, id: 993, lead_nom: 'Client Test de demain' }
+  const demain = () => fireEvent.click(screen.getByRole('radio', { name: /^Demain/ }))
+
+  it('la réponse tardive de « Réessayer », arrivée après « Demain », est ignorée', async () => {
+    crmApi.getRelanceEtapesDues.mockRejectedValueOnce(new Error('réseau'))
+    mount()
+    await screen.findByText('La file du jour n’a pas pu être chargée.')
+    let servirAncienne
+    crmApi.getRelanceEtapesDues.mockReturnValueOnce(
+      new Promise((resolve) => { servirAncienne = resolve }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [autre] } })
+    demain()
+    await screen.findByText(autre.lead_nom)
+    await act(async () => { servirAncienne({ data: { results: [PREMIERE] } }) })
+
+    expect(screen.getByText(autre.lead_nom)).toBeInTheDocument()
+    expect(screen.queryByText(PREMIERE.lead_nom)).not.toBeInTheDocument()
+  })
+
+  it('la relecture d’après un geste demande le segment affiché, pas celui du geste', async () => {
+    mount()
+    await screen.findByText(PREMIERE.lead_nom)
+    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument())
+    demain()
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2))
+    // La relecture différée d'1 s.
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(3), { timeout: 3000 })
+    expect(crmApi.getRelanceEtapesDues).toHaveBeenLastCalledWith({ scope: 'tomorrow' })
+  })
+
+  it('segment changé pendant une panne : aucune heure « à jour » pour les lignes d’un autre segment', async () => {
+    mount()
+    await screen.findByText(PREMIERE.lead_nom)
+    crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('réseau'))
+    demain()
+
+    const avis = await screen.findByTestId('file-pas-a-jour')
+    expect(avis).toHaveTextContent('Pas à jour')
+    expect(avis).not.toHaveTextContent('Liste à jour à')
   })
 })
 
