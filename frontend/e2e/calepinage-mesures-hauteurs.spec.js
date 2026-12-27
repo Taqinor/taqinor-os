@@ -74,7 +74,7 @@ async function resultatSimule(context) {
       { repere: 'W1', longueur_m: 14, section_mm2: 6, chute_tension_pct: 0.63 },
       { repere: 'W2', longueur_m: 10, section_mm2: 10, chute_tension_pct: 0.7 },
     ],
-    // Lot 90 — les trois pertes que le pied annonce en pastilles : avec le motif de durée, c'est le pied haut du dossier réel (168 px).
+    // Lot 90 — les trois pertes que le pied annonce en pastilles : avec le motif de durée, c'est le pied haut du dossier réel.
     cascade: {
       ...contrat.exemple.cascade,
       etapes: [...contrat.exemple.cascade.etapes, ...['salissure', 'lid', 'mismatch_fabricant'].map((etape) => ({
@@ -127,7 +127,8 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
       fenetre: window.innerHeight,
     }
   })
-  expect(lu.pied?.h, 'le pied mesuré est le pied HAUT (pertes, motif, bouton)').toBeGreaterThanOrEqual(160)
+  // Lot 92 (P3a, maquette v2) — pertes, motif et bouton tiennent dans la rangée de 104 px (168 px avant : le motif avait sa carte).
+  expect(lu.pied?.h, 'le pied mesuré est le pied HAUT (pertes, motif, bouton)').toBeGreaterThanOrEqual(104)
   expect(lu.trace, 'le tracé du graphique (.cal-res-graphe .cal-res-mois) est servi').not.toBeNull()
   expect(lu.trace.h, `hauteur du tracé : ${Math.round(lu.trace.h)} px`).toBeGreaterThanOrEqual(TRACE_PLANCHER_PX)
   expect(lu.noms, 'les noms de mois (.cal-res-mois-noms) sont dans le graphique').not.toBeNull()
@@ -253,11 +254,16 @@ test.describe('Lot 90 (d): tablette au doigt', () => {
         const dessus = document.elementFromPoint(x, y)
         return dessus != null && (el.contains(dessus) || dessus.contains(el))
       }).map((el) => el.getAttribute('aria-label') || el.innerText.trim()))
-    expect(commandes.length, commandes.join(' | ')).toBeLessThanOrEqual(COMMANDES_TABLETTE - COMMANDES_AVIS_OMBRE)
+    // Lot 92 — le curseur d'heure est DESSINÉ sur la maquette sans y être un contrôle : la liste de D-ACAL-283 ne le compte pas.
+    const comptees = commandes.filter((nom) => nom !== 'Heure du soleil')
+    expect(commandes.length - comptees.length, 'un seul curseur d’heure hors compte').toBe(1)
+    expect(comptees.length, comptees.join(' | ')).toBeLessThanOrEqual(COMMANDES_TABLETTE - COMMANDES_AVIS_OMBRE)
     // Rien n'est retiré : ce qui a quitté l'écran est dans « Plus ».
+    // Lot 92 (P1, D-ACAL-233) — Guidé | Expert est dans le bandeau, comme sur la maquette.
+    expect(commandes).toEqual(expect.arrayContaining(['Guidé', 'Expert']))
     await page.locator('.cal-barre-plus > summary').click()
     const plus = page.locator('.cal-barre-plus-menu')
-    for (const nom of ['Guidé', 'Expert', 'Plein écran', 'Remettre le nord', 'Colorer selon l’ensoleillement']) {
+    for (const nom of ['Plein écran', 'Remettre le nord', 'Colorer selon l’ensoleillement']) {
       await expect(plus.getByRole('button', { name: nom, exact: true })).toBeVisible()
     }
     await page.keyboard.press('Escape')
