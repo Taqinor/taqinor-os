@@ -44,8 +44,8 @@ class DetecteurTests(SimpleTestCase):
               'reste 4 500 à encaisser', 'reste à payer 4500', '900 à régler samedi')
     LISIBLES = ('Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
                 'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567',
-                'remise en état de 4 chevrons', '96 panneaux', '15 % du solde',
-                'remise de 15 %', 'payé en 3 jours', 'facture F-2026-0042',
+                'remise en état de 4 chevrons', '96 panneaux', 'pente 15 %',
+                'payé en 3 jours', 'facture F-2026-0042',
                 'reste 4 panneaux à poser', '3 câbles à remplacer')
 
     def test_fuites_du_verificateur_fermees(self):
@@ -102,6 +102,14 @@ class LectureEtDocumentTests(SimpleTestCase):
             self.assertEqual(T.sans_montant(texte, TECH), texte)
         for vide in ('', None):
             self.assertEqual(T.sans_montant(vide, TECH), vide)
+
+    def test_d_chl5_92_nombre_nu_masque_au_technicien_lu_par_le_bureau(self):
+        for texte, lu in (('Karim 12K', f'Karim {T.MENTION}'), ('onduleur à 18 500', f'onduleur à {T.MENTION}'),
+                          ('marge de 20 %', f'marge de {T.MENTION}'), ('DH 63', T.MENTION),
+                          ('Huawei 10K, pente 15 %', 'Huawei 10K, pente 15 %')):
+            with self.subTest(texte=texte):
+                self.assertEqual(T.sans_montant(texte, TECH), lu)
+                self.assertEqual(T.sans_montant(texte, BUREAU), texte)
 
     def test_l_auteur_lit_son_texte_auteur_inconnu_non(self):
         objet = _objet(description=self.RESERVES[0])

@@ -6,7 +6,10 @@ Cinq tables paramétrées : ``MASQUE`` / ``LISIBLE`` (exemples des tours 5 à
 7 du rejeu des droits), ``DEUX`` (gelé n° 40 : réserves à deux défauts),
 ``CRITIQUE`` (les 140 phrases du relecteur, recopiées telles quelles, avec
 ``LIMITES_CONNUES``), ``CONTRE_VERIFICATION`` (phrases hors réglage),
-``NEUVES_AVEC`` / ``NEUVES_SANS`` (60 phrases neuves)."""
+``NEUVES_AVEC`` / ``NEUVES_SANS`` (60 phrases neuves). D-CHL5-92, le nombre
+nu : ``PRIX_NUS``, ``NOMBRES_TECHNIQUES``, ``UN_EXEMPLE_PAR_CONTEXTE``."""
+from unittest import mock
+
 from django.test import SimpleTestCase
 
 from core import montants_ecrits as M
@@ -62,7 +65,7 @@ LISIBLE = [
  'Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
  'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567', 'remise en état de 4 chevrons',
  'Il faut avoir 3 câbles', 'Il doit poser 12 panneaux', 'il doit revenir le 15', 'Il doit 3 câbles au voisin',
- '96 panneaux', '3 jours', '10 mm²', 'le 15/01/2027', '06 12 34 56 78', '15 % du solde', 'remise de 15 %',
+ '96 panneaux', '3 jours', '10 mm²', 'le 15/01/2027', '06 12 34 56 78',
  'payé en 3 jours', 'facture F-2026-0042', 'norme européenne', 'Eurotherm', 'Eurocable 6 mm²',
  'onduleur 5 kW', 'reste 4 panneaux à poser', '3 câbles à remplacer', 'Goulotte à refixer',
  'Tableau AC à étiqueter (avant le 15/01/2027)', 'paiement prévu le 15 janvier', 'solde des 3 rangées à poser',
@@ -168,7 +171,7 @@ class ProduitOuMontantTests(SimpleTestCase):
         # 27/12/2026 : « il faut just cacher les prix rien dautre »).
         *((texte,) * 3 for texte in (
             'Onduleur Deye 12k', 'Onduleur Deye à 12K', 'Onduleur Deye 12K vendu', 'Prix onduleur Deye 12K',
-            'Batterie Dyness 12K', 'Karim 12K')),
+            'Batterie Dyness 12K')),
         ('Onduleur Deye 12K cash', 'Onduleur Deye [x] cash', 'Onduleur Deye'),
         # La référence collée devant le montant reste entière (ROUGE : « B »).
         ('B51 900 DH', 'B51 [x]', 'B51'), ('Modèle B51 1 900,50 DH', 'Modèle B51 [x]', 'Modèle B51'),
@@ -222,7 +225,7 @@ class CalibreOuMontantTests(SimpleTestCase):
         'Disjoncteur DH 125A à poser', 'DH 125 A', 'Solde payé. Onduleur Deye 12K posé.',
         'Solde payé, onduleur Deye 12K posé', 'Solde payé onduleur Deye 12K posé', 'Solde payé batterie 5K posée',
         'Coffret DH 63 posé, onduleur Deye 12K', 'Coffret DH 63 et armoire DH 125',
-        'Coffret DH 63 posé, disjoncteur DH 125 A à poser', 'Remplacer le 10K par un 12K', '10K', 'Onduleur 5 kW',
+        'Coffret DH 63 posé, disjoncteur DH 125 A à poser', 'Remplacer le 10K par un 12K', 'Onduleur 5 kW',
         'Passer de 8K à 12K', "Passer l'onduleur Deye à 12K", 'Onduleur réglé à 10K',
         'Onduleur Huawei 10K à régler', 'Onduleur Deye 12K vendu avec batterie 5K',
         "Facture de l'onduleur Deye 12K à joindre", "Prix de l'onduleur 12K à confirmer",
@@ -462,7 +465,7 @@ CRITIQUE = [
     ("Espèces d'oiseaux : 3 nids", False),
     ('Un centime de jeu', False),
     ('Réserve n° 3 sur le solde', False),
-    ('Acompte de 30 % reçu', False),
+    ('Acompte de 30 % reçu', True),  # D-CHL5-92 : un pourcentage d'argent
     ('Virement attendu sous 48 h', False),
     ('la dhs', False),
 ]
@@ -475,7 +478,6 @@ LIMITES_CONNUES = {
     'Coffret posé, il manque 1 800': 'un matériel est nommé avant : le nombre peut le compter',
     'Montant 1250': "« montant » est aussi une pièce de structure, 1250 sa cote",
     'Laisser 300 à Karim': "la personne n'est pas nommée par son rôle (gardien, client…)",
-    'Demande 1 500 pour le passage': "« demander » n'est pas un verbe d'argent ici",
 }
 
 
@@ -512,7 +514,7 @@ CONTRE_VERIFICATION = [
     # Jamais pris : un nombre après un mot de mesure, une unité, un rang.
     ('Compteur total : 45872', []), ('Pression réglée : 3', []), ('Total modules : 96', []),
     ('Tension 230 V', []), ('Production 4500 kWh', []), ('Total : 12 m de câble', []),
-    ('Intensité totale 16 A', []), ('Total 96 %', []), ('total 30 mm', []),
+    ('Intensité totale 16 A', []), ('Total 96 %', ['96 %']), ('total 30 mm', []),
     ('Payé le 12/01', []), ('4 balles de laine', []), ('12 briques cassées', []),
     ('FACTURE ONEE 45872', []), ('Montant 45 tordu, à remplacer', []),
 ]
@@ -743,14 +745,6 @@ REFERENCES_D_APPAREIL = [
  'OK pour 10K hybride', 'OK pour 10K Deye', 'OK pour 12K kWc', 'Onduleur OK pour 12K', 'Offre de 10K hybride',
  'Prix 10K hybride à revoir', 'Batterie 10K OK',
 ]
-#: Décision fondateur en attente : un nombre nu SANS aucune marque de monnaie.
-#: Cette table FIGE le comportement du 27/12/2026, elle ne le justifie pas.
-NOMBRES_NUS_EN_ATTENTE = [
- ('Karim 12K', 'Karim 12K'), ('onduleur à 18 500', 'onduleur à 18 500'), ('marge de 20 %', 'marge de 20 %'),
- ('remise de 5 %', 'remise de 5 %'), ('bénéfice 12 000', 'bénéfice 12 000'), ('Karim 12 000', 'Karim 12 000'),
- ('60 000 encaissés', '60 000 encaissés'), ('Voir Karim pour les 12K', 'Voir Karim pour les 12K'),
- ('12K pour Karim', '12K pour Karim'), ('Prends 12K', 'Prends 12K'), ('Coffret posé 8 500', 'Coffret posé 8 500'),
-]
 
 
 class MarquesDeMonnaieTests(SimpleTestCase):
@@ -769,14 +763,141 @@ class MarquesDeMonnaieTests(SimpleTestCase):
             with self.subTest(phrase=phrase):
                 self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), attendu)
 
-    def test_nombre_nu_fige_en_attendant_la_decision_du_fondateur(self):
-        # Décision fondateur en attente : ne pas lire cette table comme une règle.
-        for phrase, actuel in NOMBRES_NUS_EN_ATTENTE:
-            with self.subTest(phrase=phrase):
-                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), actuel)
-
     def test_le_multiplicateur_compte_dans_la_somme_lue(self):
         for phrase, somme in (('1.2M DH', 1200000), ('1,2 MDH', 1200000), ('12 mille DH', 12000), ('DH 12K', 12000),
                               ('5 KDH', 5000), ('drahem 500', 500), ('Rangée 3 - DH 900', 900)):
             with self.subTest(phrase=phrase):
                 self.assertEqual(M.montants_en_dirhams(phrase), [somme])
+
+
+#: D-CHL5-92 : un nombre NU qui ressemble à un prix. (phrase, lue sans le droit)
+PRIX_NUS = [
+ # nK, nM
+ ('Karim 12K', 'Karim [x]'), ('Voir Karim pour les 12K', 'Voir Karim pour les [x]'),
+ ('12K pour Karim', '[x] pour Karim'),
+ ('Prends 12K', 'Prends [x]'), ('10K', '[x]'), ('Karim demande 12 K', 'Karim demande [x]'),
+ ('On est à 22K', 'On est à [x]'),
+ ('Voir pour 2M', 'Voir pour [x]'), ('12,5K et on signe', '[x] et on signe'), ('KARIM 12K', 'KARIM [x]'),
+ ('Entre 10K et 12K', '[x]'), ('10 à 12K', '[x]'),
+ # Quatre chiffres ou plus
+ ('onduleur à 18 500', 'onduleur à [x]'), ('reste 8500', 'reste [x]'), ('Onduleur Deye 18 500', 'Onduleur Deye [x]'),
+ ('Coffret posé 8 500', 'Coffret posé [x]'), ('Karim 12 000', 'Karim [x]'), ('KARIM 12000', 'KARIM [x]'),
+ ('Vu avec MAX 12000', 'Vu avec MAX [x]'), ('bénéfice 12 000', 'bénéfice [x]'), ('60 000 encaissés', '[x] encaissés'),
+ ('12 000 payés', '[x] payés'), ('Demande 1 500 pour le passage', 'Demande [x] pour le passage'),
+ ('5000 en espèces', '[x] en espèces'), ('45 000', '[x]'), ('total 45 000', 'total [x]'),
+ ('18.500 et rien de plus', '[x] et rien de plus'),
+ ('voir pour 18,500', 'voir pour [x]'), ("18'500 dit Karim", '[x] dit Karim'), ('18500,00 convenu', '[x] convenu'),
+ ('Pose à 12 000 le tout', 'Pose à [x] le tout'), ('Panneaux à 1 200', 'Panneaux à [x]'),
+ ('Villa 145 000', 'Villa [x]'),
+ ('Entre 10 000 et 12 000', '[x]'), ('10 000 à 12 000 max', '[x] max'),
+ ('Production vendue 12 000', 'Production vendue [x]'),
+ ('Compteur remplacé 8 500', 'Compteur remplacé [x]'), ('Code payé 12 000', 'Code payé [x]'),
+ ('12 mille pour Karim', '[x] pour Karim'),
+ # Pourcentages
+ ('marge de 20 %', 'marge de [x]'), ('remise 5%', 'remise [x]'), ('Karim veut 5 pour cent', 'Karim veut [x]'),
+ ("Remise 5 % sur l'onduleur", "Remise [x] sur l'onduleur"), ('15 % du solde', '[x] du solde'),
+ ('30 % à la commande', '[x] à la commande'), ('Payé à 100 %', 'Payé à [x]'), ('20% pour Karim', '[x] pour Karim'),
+ ('Perte de 20 %', 'Perte de [x]'), ('Total 96 %', 'Total [x]'), ('Intérêt 5 %/an', 'Intérêt [x]/an'),
+]
+
+#: D-CHL5-92 : un exemple par contexte de ``M.CONTEXTES_TECHNIQUES``, lisible
+#: GRÂCE À LUI SEUL (sans lui, le nombre serait caché).
+UN_EXEMPLE_PAR_CONTEXTE = {
+ 'valeur de champ': '81000.00', 'année': 'Karim 2026', 'code à zéro initial': 'Karim 0522',
+ 'identifiant long': 'Colis 2203456789', 'température de couleur': 'Blanc 3000K', 'décimale': 'Coefficient 1,134',
+ 'adresse web': 'Voir http://ecran:5173/plan', 'unité': 'Régler à 5000 W',
+ 'petite fourniture comptée': 'Livrer 1200 de câble', 'objets comptés': 'Prévoir 1200 étriers',
+ 'cote': 'Poser à 1200 du mur', 'adresse': '1250, route de Mehdia', 'photo': 'Voir 1234.jpg',
+ 'coordonnées GPS': '33.570, -7.580', 'jour et mois': 'Le 12 janvier 1975',
+ 'référence ou numéro': 'Code portail 4582',
+ 'rang ou lieu numéroté': 'Rangée 1200', 'code postal': 'Casablanca 20250', 'norme ou sigle': 'Conforme IEC 62446',
+ 'seconde cote': 'Tracer 1722 x 1134', 'grandeur mesurée': 'Pression 1200',
+ 'petite fourniture nommée': 'Vis 1 200', 'modèle d\'appareil': 'Growatt 5000', 'pièce « montant »': 'Montant 1250',
+ 'manque déjà jugé': 'Coffret posé, il manque 1 800', 'matériel nommé': 'Huawei 10K', 'phases': 'Voir 10K triphasé',
+ 'l\'appareil par son calibre': 'Prendre le 10K', 'geste de pose': 'Installer 10K demain',
+ 'à poser': 'Encore 10K à poser',
+ 'changement de calibre': 'Passer de 8K à 12K', 'borne de saisie': 'Doit être entre 0 et 50 %',
+ 'mise en page': '<td style="width:72%">',
+ 'pourcentage de grandeur': 'Pente 15 %', 'pourcentage de matériel': 'Batterie à 80 %',
+ 'avancement': 'Avancement 60 %',
+ 'tolérance': 'Pmax ±3 %', 'garantie de puissance': '87,4 % à 30 ans', 'rien ou tout': 'Testé à 100 %',
+}
+
+#: D-CHL5-92 : ce que le Technicien lit MOT POUR MOT, sans fragment perdu.
+NOMBRES_TECHNIQUES = [
+ # Calibres et puissances
+ 'Autoconsommation retenue : 60 % sans batterie', 'Entre 1 et 1000.', 'azimut 180°, 25 %', '20 % de pertes',
+ "Le devis DEV-31 lit l'ombrage de ce calepinage (8,0 %)",
+ 'Huawei 10K', 'Deye 12K', 'OK pour 10K hybride', 'batterie 5K', 'Deye 10K ou 12K',
+ 'Onduleurs Deye 8K, 10K et 12K', 'Le 10K est posé',
+ '10 kW', '5000 W', '6000 Wh', '15000 BTU', '12 000 BTU', '1500 à 2000 W', 'Growatt 5000', 'Panneau JKM 5400',
+ # Unités
+ '1000 V', '1500 Vdc', '2000 A', '10 kA', '1000 mA', '1000 kWc', '4500 kWh', '5000 Ah', '1000 Hz', '3000 mm',
+ '1200 mm²', '1200 cm',
+ '2500 m', '1200 m²', '1 200 m³', '1500 kg', '2000 L', '1200 °C', '1500 tr/min', '1200 h', '1440 min', '1200 j',
+ '6000 cycles',
+ # Quantités de matériel
+ '216 panneaux', '1200 vis', '2500 m de câble', '1 200 colliers', 'Câble 6 mm² 1200 m', '1200 modules',
+ '2 000 crochets livrés',
+ # Dates, heures, téléphones
+ 'le 21/12/2026', '2026', 'à 14h30', '2026-12-21T08:00:00Z', 'Appeler le 0661234567', 'Tél 06 61 23 45 67',
+ '+212 661 234 567',
+ # Références et numéros
+ 'CHT-202612-0052', 'n° 12345', 'lot 3', 'SN 2203456789', 'N° de série 45821', '20000 Casablanca', 'Rabat 10000',
+ 'norme NF C 15-100',
+ 'Deye SUN-12K-SG04LP3', 'Batterie US5000', 'Compteur relevé à 45 872', '33.5731, -7.5898', 'IMG_20261212.jpg',
+ 'RC : 9911',
+ '1722 x 1134 x 30 mm', 'Table de 2,384 × 1,303',
+ # Pourcentages techniques
+ 'pente 15 %', 'ombrage 20 %', 'batterie à 80 %', 'rendement 98 %', 'SOC 20 %', 'charge à 50 %', 'inclinaison 30 %',
+ 'Humidité 45 %', 'Chute de tension 2 %', 'Travaux à 80 %', 'Accès solaire 79,7 %',
+]
+
+
+def _lu(phrase):
+    return M.sans_montant(phrase, '[x]', expression=True)
+
+
+class NombreNuDChl592Tests(SimpleTestCase):
+    """D-CHL5-92 : « masquer quand le nombre ressemble à un prix », sauf si un
+    mot de matériel ou une unité technique lui est attaché."""
+
+    def test_un_nombre_nu_qui_ressemble_a_un_prix_est_masque(self):
+        self.assertGreaterEqual(len(PRIX_NUS), 40)
+        for phrase, attendu in PRIX_NUS:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), attendu)
+
+    def test_un_nombre_technique_est_lu_mot_pour_mot(self):
+        self.assertGreaterEqual(len(NOMBRES_TECHNIQUES), 60)
+        for phrase in NOMBRES_TECHNIQUES:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), phrase)
+
+    def test_chaque_contexte_technique_protege_son_exemple(self):
+        noms = [contexte.nom for contexte in M.CONTEXTES_TECHNIQUES]
+        self.assertEqual(sorted(noms), sorted(UN_EXEMPLE_PAR_CONTEXTE))
+        for contexte in M.CONTEXTES_TECHNIQUES:
+            phrase = UN_EXEMPLE_PAR_CONTEXTE[contexte.nom]
+            autres = tuple(c for c in M.CONTEXTES_TECHNIQUES if c is not contexte)
+            with self.subTest(contexte=contexte.nom, phrase=phrase):
+                self.assertEqual(_lu(phrase), phrase)
+                with mock.patch.object(M, 'CONTEXTES_TECHNIQUES', autres):
+                    self.assertIn('[x]', _lu(phrase))
+
+    def test_les_documents_du_client_ne_changent_pas(self):
+        """Seul le lecteur interne perd le nombre nu : un acte garde « 30 % à la commande »."""
+        for phrase in ('Karim 12K', 'onduleur à 18 500', 'marge de 20 %', '30 % à la commande', '15 % du solde'):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]'), phrase)
+                self.assertEqual(M.sans_proposition(phrase), phrase)
+                self.assertEqual(M.portees_d_argent(phrase), [])
+                self.assertEqual(M.montants_en_dirhams(phrase), [])
+
+
+class DhSeulDChl593Tests(SimpleTestCase):
+    def test_d_chl5_93_dh_63_ecrit_seul_reste_masque(self):
+        for phrase in ('DH 63', 'DH 63.', ' DH 63 ', 'DH 63\nGoulotte à refixer'):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), phrase.replace('DH 63', '[x]'))
+        self.assertEqual(_lu('Coffret DH 63'), 'Coffret DH 63')
