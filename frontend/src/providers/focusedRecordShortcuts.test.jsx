@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import {
-  FOCUSED_RECORD_SHORTCUTS, LEAD_STAGE_SHORTCUTS,
+  FOCUSED_RECORD_SHORTCUTS,
   useFocusedRecordShortcuts, ActiveScreenProvider, useActiveScreen,
 } from './focusedRecordShortcuts'
 import { roleProfile } from './ShortcutsProvider'
@@ -11,29 +11,17 @@ import { roleProfile } from './ShortcutsProvider'
 /* VX248 — Raccourcis d'ACTION sur le record focalisé + cheatsheet filtrée par
    rôle. Défaut prouvé : shortcuts.js ne connaît que GOTO_SHORTCUTS (nav), la
    cheatsheet « ? » était une liste statique identique pour tous les rôles.
-   Couvre : le registre (données pures — 4 touches de stage, jamais SIGNED/
-   COLD), le câblage clavier (isTypingTarget/modificateur), et la
+   Couvre : le registre (données pures — aucune touche ne change l'étape), le câblage clavier (isTypingTarget/modificateur), et la
    classification de rôle qui pilote « Pour votre rôle » d'abord. */
 
 afterEach(() => { cleanup() })
 
 describe('FOCUSED_RECORD_SHORTCUTS (registre)', () => {
-  it('leadForm : d/n + 4 touches de stage, jamais SIGNED ni COLD, jamais « a » archiver (incident 02/10)', () => {
+  it('leadForm : d et n seulement, aucune touche d’étape, jamais « a » archiver (incident 02/10)', () => {
     const entry = FOCUSED_RECORD_SHORTCUTS.leadForm
-    const keys = entry.items.map((it) => it.key)
-    expect(keys).toEqual(['d', 'n', '1', '2', '3', '4'])
+    expect(entry.items.map((it) => it.key)).toEqual(['d', 'n'])
     expect(entry.items.some((it) => /archiv/i.test(it.label))).toBe(false)
-    const stages = LEAD_STAGE_SHORTCUTS.map((s) => s.stage)
-    expect(stages).toEqual(['NEW', 'CONTACTED', 'QUOTE_SENT', 'FOLLOW_UP'])
-    expect(stages).not.toContain('SIGNED')
-    expect(stages).not.toContain('COLD')
-  })
-
-  it('les labels des touches de stage viennent de STAGE_LABELS (règle #2 — jamais un libellé en dur)', () => {
-    for (const s of LEAD_STAGE_SHORTCUTS) {
-      expect(s.label).toMatch(/^Étape : /)
-      expect(s.label.length).toBeGreaterThan('Étape : '.length)
-    }
+    expect(entry.items.some((it) => /étape/i.test(it.label))).toBe(false)
   })
 
   it("devisDetail/factureDetail existent, aucun écran 'ticket' (hors périmètre de cette tâche — jamais un raccourci qui ne fait rien)", () => {

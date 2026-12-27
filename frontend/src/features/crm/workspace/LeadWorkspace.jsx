@@ -20,7 +20,7 @@ import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import { isTypingTarget } from '../../../providers/shortcuts'
-import { useFocusedRecordShortcuts, LEAD_STAGE_SHORTCUTS, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
+import { useFocusedRecordShortcuts, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { pushRecentEntity } from '../../../providers/commandActions'
 import { normalizePhoneE164 } from '../../../lib/format'
 import { COLD_STAGE, RAISON_WHATSAPP_OPPOSE, isStageMoveBackward } from '../stages'
@@ -520,15 +520,12 @@ export default function LeadWorkspace({
       // SET_FIELD, débouncé/flushé par le moteur comme toute autre frappe.
       case 'set-field': return setField(payload.key, payload.value)
       // LW16-wire — StageControl (transitions non-SIGNED) : passe TOUJOURS par
-      // le moteur `changeStage` (flush-puis-PATCH dédié, LW23 s'en sert déjà
-      // pour 1-4) ; un recul de funnel refusé (400) surface un toast — géré
-      // à l'INTÉRIEUR de `changeStage` (useLeadDraft.js), un seul endroit
-      // pour les DEUX appelants (raccourci clavier + StageControl).
+      // le moteur `changeStage` (flush-puis-PATCH dédié) ; un recul de funnel
+      // refusé (400) surface un toast — géré à l'INTÉRIEUR de `changeStage`
+      // (useLeadDraft.js).
       // ORDRE FONDATEUR 2026-08-01 — un recul est désormais possible, sous
-      // confirmation. La QUESTION se pose ici et pas dans StageControl :
-      // c'est le seul point par lequel passent les DEUX entrées du contrôle
-      // (le menu d'étape ET les raccourcis « 1-4 »), et StageControl reste ce
-      // que son contrat annonce — un déclencheur qui ne patche jamais.
+      // confirmation. La QUESTION se pose ici et pas dans StageControl, qui
+      // reste ce que son contrat annonce — un déclencheur qui ne patche jamais.
       case 'change-stage': return changeStageConfirme(payload)
       // 'apply-card' : volontairement inerte pour l'instant (hors périmètre).
       // Un `refresh` générique ne change pas la relance : fiche + historique seulement, aucun bump
@@ -713,18 +710,14 @@ export default function LeadWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ne réagit qu'au VRAI changement de lead (state.leadId après LOAD_LEAD), jamais à chaque frappe du nom (D-ENF22)
   }, [mode, state.leadId])
 
-  // ── LW23 : registre de raccourcis propre (d/n/1-4) ────────────────────────
+  // ── LW23 : registre de raccourcis propre (d/n) ────────────────────────
   // (`a` archiver RETIRÉ — incident 02/10/2026, voir doArchive.) `d` focus le
   // picker Responsable de l'IdentityRail (hook DOM stable `.ap-trigger` —
   // fichier d'une autre lane, jamais importé), `n` bascule Historique +
   // focus composer (événement `lw:open-note-composer`, ContextRail — LW19-21
-  // — DOIT écouter), `1`-`4` = StageControl (LEAD_STAGE_SHORTCUTS, jamais
-  // SIGNED/COLD). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
+  // — DOIT écouter). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
   // objet STABLE, donc son propre effet clavier (dep array réparé,
   // providers/focusedRecordShortcuts.jsx) ne se réabonne plus à chaque rendu.
-  // Les touches 1-4 appartiennent à StageControl (il s'enregistre lui-même,
-  // StageControl.jsx — critique Fable #5 : la double inscription exécutait
-  // chaque changement d'étape DEUX fois : double PATCH, double toast).
   const focusedHandlers = useMemo(() => ({
     d: () => { document.querySelector('.ap-trigger')?.focus() },
     n: () => { window.dispatchEvent(new CustomEvent('lw:open-note-composer', { detail: { leadId } })) },
