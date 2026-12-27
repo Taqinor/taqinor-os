@@ -51,7 +51,14 @@ const submitCreateForm = () => fireEvent.submit(document.getElementById('lw-crea
 const typeInto = (id, value) => fireEvent.change(document.querySelector(id), { target: { value } })
 
 const VALEURS = { email: 'essai@example.com', date: '2027-01-05', time: '08:00', number: '7' }
-const TYPES_INSTALLATION = ['residentiel', 'commercial', 'industriel', 'agricole']
+// Un cas par type d'installation (le parcours des quatre à la suite dépassait le délai sur une machine chargée) ;
+// la clé citée prouve que la section propre au segment a bien été remplie.
+const TYPES_INSTALLATION = [
+  ['residentiel', 'note'],
+  ['commercial', 'note'],
+  ['industriel', 'secteur_industriel'],
+  ['agricole', 'culture'],
+]
 
 // Saisit chaque contrôle des sections une fois ; recommence tant qu'une saisie en fait apparaître de nouveaux.
 function remplirLesSections(vus) {
@@ -72,22 +79,19 @@ function remplirLesSections(vus) {
 }
 
 describe('création — tout champ saisi dans une section part avec la fiche (EX-F-22)', () => {
-  it('aucune clé écrite par une section ne manque dans la charge de création', async () => {
+  it.each(TYPES_INSTALLATION)('%s : aucune clé écrite par une section ne manque dans la charge de création', async (type, cleDuSegment) => {
     saisies.clear()
     localStorage.setItem('taqinor.leadForm.creerUnAutre', '0')
     renderCreate()
-    const vus = new Set()
-    for (const type of TYPES_INSTALLATION) {
-      typeInto('#lf-type-installation', type)
-      remplirLesSections(vus)
-    }
+    typeInto('#lf-type-installation', type)
+    remplirLesSections(new Set())
     fireEvent.click(document.querySelector('[data-choisir-ville]'))
     typeInto('#lf-nom', 'Essai')
     submitCreateForm()
     await waitFor(() => expect(crmApi.createLead).toHaveBeenCalled())
 
-    // Garde contre un parcours vide : les sections propres à un segment ont bien été remplies.
-    expect([...saisies]).toEqual(expect.arrayContaining(['culture', 'secteur_industriel', 'note', 'ville_reference']))
+    // Garde contre un parcours vide.
+    expect([...saisies]).toEqual(expect.arrayContaining([cleDuSegment, 'note', 'ville_reference']))
     const charge = crmApi.createLead.mock.calls.at(-1)[0]
     expect([...saisies].filter((cle) => !(cle in charge))).toEqual([])
   })
