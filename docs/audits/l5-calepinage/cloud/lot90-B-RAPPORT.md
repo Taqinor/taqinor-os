@@ -1,4 +1,6 @@
-PAS PRÊT
+PRÊT À JUGER a622ef1f0f
+
+Lot gelé à ce commit. B76 à B81 ne sont pas dans ce lot : ils partent au lot 91 (`lot91-B-RAPPORT.md`, branche `lot91/cloud-b-ecran`).
 
 # Lot 90 — cloud B (écran) : rapport
 
@@ -654,6 +656,62 @@ et un second cas lit « 2 pans seront re-pavés. ».
   portaient deux noms d'onduleur incompatibles.
 - **À rejouer** : changer d'onduleur à l'étape Électrique, aller aussitôt aux Résultats : l'ancien nom n'y est plus.
 
+## B69 — en-tête de l'atelier, pose et devis différents : corrigée et vue à l'écran
+
+- **Commits** : `73404d8255`, `109f82178a`, `fc012b8db4`. Dès que les nombres diffèrent, l'en-tête dit « pose : 12 panneaux · devis : 9 · 8,58 kWc ». C'est un bouton :
+  brouillon, il ouvre l'étape Documents et amène la question du matériel ; devis envoyé, il lance « Réviser ». Le nombre du devis est servi (`ecarts-devis/` pour un
+  brouillon, `conception.devis_envoye.ecart_devis` pour un envoyé), jamais compté par l'écran. Autre statut ou nombre non servi : la ligne d'avant.
+- **Test** : `BandeauxCoque.test.jsx`, « Lot 90 (B69) » (3 cas ; les deux premiers rouges sans le correctif).
+- **Vu ici** : 1440 × 900, écart servi par une réponse modifiée (« pose : 148 panneaux · devis : 3 »). **Limite** : si une ancienne ligne Nettoyage porte la marque « panneau »,
+  le nombre du devis est celui que sert le serveur (11 pour 9), déjà signalé à cloud A.
+- **À rejouer** : devis brouillon de 9 panneaux, pose de 12 : lire l'en-tête, cliquer dessus ; puis le même avec un devis envoyé.
+
+## B70 — vue client, « en cours de calcul » après la fin : corrigée, non jouée sur un vrai calcul
+
+- **Commit** : `4533066e1e` (`vueClient.helpers.js`, `lectures.js`). Tant que le calcul est vivant, l'écran relit le résultat et le contexte ; il s'arrête à la fin.
+- **Test** : `VueClient.test.jsx`, « lot 90 (B70) » : l'état passe sans rechargement, puis plus aucune lecture (rouge sans le correctif).
+- **À rejouer** : changer d'onduleur, ouvrir aussitôt `/calepinage/<id>/client`, ne rien toucher : « en cours » disparaît quelques secondes après la fin.
+
+## B71 — « Contrôles », valeurs de l'ancien onduleur : corrigée, non jouée à l'écran
+
+- **Commit** : `ab5844b115` (`GroupesPretAEnvoyer.jsx`). Pendant la relecture, chaque ligne garde son nom et dit « en cours de vérification », sans valeur ni coche.
+- **Test** : `PretAEnvoyer.test.jsx`, « B71 » (rouge sans le correctif).
+- **Reste** : si la lecture dépasse son délai, la dernière lecture revient avec son heure (« Dernier verdict affiché : lecture de HH:MM ») et « Réessayer ». Comportement H3, inchangé.
+- **À rejouer** : étape Électrique, changer d'onduleur, regarder la liste pendant les 12 s : aucune valeur de l'ancien.
+
+## B72 — « Quel matériel garder ? » : corrigée, (a) vue à l'écran
+
+- **Commits** : `d25d4b814d`, `ab5844b115`. (a) « Avant la mise à jour : quel matériel garder ? » se lit à gauche du bouton, dans la rangée collée ; un clic amène la question
+  (entière, de 336 à 884 px sur 900). (b) Pendant l'écriture, la question et « Resynchroniser » sont inactives, même si l'étape est quittée puis rouverte. (c) La croix rouge
+  dit « Bloque l'envoi » quand les seuls points bloquants laissent passer le devis, sinon « Bloque le devis ».
+- **Tests** : `AtelierPanneaux.test.jsx`, « lot 90 (B72) » ; `PretAEnvoyer.test.jsx`, « B72 » (« Bloque l'envoi » rouge sans le correctif). Repère ajouté : `cal-devis-question-attend`.
+- **À rejouer** : devis brouillon avec batterie, calepinage sans ; puis répondre et regarder les boutons pendant l'écriture ; (b) et (c) n'ont pas été vus à l'écran ici.
+
+## B73 — refus d'un champ au sol : corrigée, vue avec un autre refus
+
+- **Commits** : `d25d4b814d`, `ab5844b115`. Le refus s'affiche dans la rangée collée, au-dessus du bouton : la liste ne bouge plus (défilement 0, liste à 156 px, refus de 734 à
+  820 px). Avant le clic, une surface sans puissance de module donne « Le devis refusera une surface dont la puissance de module manque. À renseigner : … », avec « Régler ».
+- **Test** : `PretAEnvoyer.test.jsx`, « B73 » (rouge sans le correctif). La place du refus est mesurée à l'écran, sans test unitaire.
+- **Limite** : ici, sans clé de carte, l'atelier refuse avant l'appel (« La conception à l'écran n'a pas pu être enregistrée »). C'est ce cadre qui a été mesuré, à 1440 × 900 et
+  vu à 390 et 820 px, pas la phrase du champ au sol.
+- **À rejouer** : champ au sol sans « Module — puissance (Wc) », étape Documents : lire le pied, puis « Générer le devis ».
+
+## B74 — étape Documents contre ACAL1834 : trois écarts corrigés, deux justifiés, à rejuger
+
+Écarts lus dans `L90G-11.md`. Commits `d67d942afb`, `109f82178a`. Mesures à 1440 × 900, un bandeau d'alerte affiché.
+
+1. **Aperçu couché** : corrigé. La carte prend la hauteur de la page (357 px au lieu de 578), sans bande. Une page debout garde le cadre de la maquette. La colonne s'arrête donc
+   plus haut quand la page est couchée : aucun contenu servi ne remplirait ce vide.
+2. **Contrôles bons repliés** : gardé. ACAL1725 (cochée) demande « visibles ou repliés avec leur compte » ; l'écran en a quinze, la maquette dix.
+3. **Hauteur des cartes** : améliorée, pas égale. Le lien vers les autres documents passe en tête (« Voir les autres (Expert) », D107-9 tenu) et rend ses 44 px. Les trois
+   premières font 108 px (69, 102 et 100 avant), les deux autres 163 et 168, car leurs avis sont longs dans ce dossier. Le bandeau prend 68 px que la maquette n'a pas.
+4. **« Le devis chiffre : … »** : inchangé, hors des trois écarts demandés.
+5. **Colonne de gauche** : corrigée, elle descend au bas du cadre (884 px).
+
+- **Test** : `PanneauDocuments.test.jsx`, ACAL1726 complété (page couchée). Les hauteurs sont mesurées, sans garde.
+- **À rejouer** : la comparaison de `L90G-11.md`, sur le même dossier.
+- **Vu, non corrigé** : à 390 px, le message « Outil non prêt » de l'en-tête passe sous « Générer le devis ». Non établi s'il apparaît avec une clé de carte.
+
 ## Pour cloud A
 
 - **B63** — `ventes/domain/resynchronisation.py` : `kwc` vient de `result.kwc` du dessin, qui peut être périmé. Il sert aussi au nombre de paliers de structure, au kit et
@@ -668,6 +726,16 @@ et un second cas lit « 2 pans seront re-pavés. ».
 
 `23a9e3ac98` a été poussé avec le contrôle de forme en échec (`DevisGenerator.jsx`, +4 lignes logiques). Corrigé par le commit suivant, `8c7f0172b2`.
 
+## Rouge CI de la PR 1770 — `ToitureDesign.golden`, mode devis : régression corrigée, témoin non recapturé
+
+- **Différence exacte** : une seule, dans `toitureDesign.devis.boot.json` (journal du builder, vers la ligne 138) ; le DOM est identique. Deux appels voisins échangent leur place.
+  - témoin : `serializeLayout []`, puis `setReferenceContourVisible [true]` ;
+  - rendu : `setReferenceContourVisible [true]`, puis `serializeLayout []`.
+- **Cause** : commit `73404d8255` (B69), trouvé en rejouant le témoin commit par commit (vert sur `17ddc966ea`, rouge dès `73404d8255`). La lecture des écarts posait un
+  nouvel état même sans écart de panneaux : un rendu de plus de la coque, qui décalait l'ordre. Non voulu.
+- **Correctif** : `fc012b8db4` (`commun/ecartsDevis.js`) ; sans écart, l'état reste le même objet. Le témoin d'origine repasse, 3 sur 3.
+- **Mon oubli** : j'ai poussé `109f82178a` avant de jouer `pages/ventes` ; le contrôle d'avant poussée ne le joue pas.
+
 ## Rouge CI 1 — `EcartsDevis` : corrigé
 
 - **Commit** : `2957a306a7`. Vraie course : le bouton apprenait après l'affichage qu'un choix était attendu (`useLayoutEffect`). Test rendu
@@ -675,8 +743,17 @@ et un second cas lit « 2 pans seront re-pavés. ».
 
 ## Contrôles joués
 
-Sur `ab36cb1832` (B1 à B68) : `apps/web`, après construction, 11 742 verts (366 fichiers) ; vitest `calepinage`, 4 529 verts. Suites plus larges et specs
-d'écran en cours, résultats à la prochaine poussée.
+Sur `fc012b8db4` (B1 à B75) :
+
+- Toute la suite vitest de `frontend` : 17 973 verts, 1 193 fichiers, 0 rouge.
+- `/tmp/pre.sh` (conflits, eslint, forme, placement des tests, `node --test`, hex, flake8, codemap) : tout à 0, 4 779 verts pour `node --test`.
+- Playwright, « Documents » et CALX386 de `calepinage-parcours` : verts.
+
+Sur `109f82178a`, Playwright Chromium, cinq specs (parcours, studio, mesures-hauteurs, mesures-ecran, tactile) : 87 verts, 2 sautés, 1 rouge. Le rouge (« Rejeu 19: liste des
+calepinages ») est un délai de 30 s au chargement du fichier de maquette ; rejoué seul, il est vert. Les deux cas tactiles rouges la fois d'avant (délais de `/auth/me/`) sont verts.
+
+Sur `ab36cb1832` (B1 à B68) : `apps/web`, après construction, 11 742 verts (366 fichiers) ; vitest `calepinage`, `ventes`, `pages/ventes`, `ui`, 6 872 verts. `apps/web` n'a pas
+changé depuis.
 
 Sur `852922427e` (B1 à B54), avant la fusion suivante de `dev-lot90` :
 
