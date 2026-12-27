@@ -8,6 +8,7 @@ Note : `client_label` appelle `get_company_client` de CE module ; un
 `mock.patch('apps.crm.selectors.get_company_client')` ne l'intercepte plus
 (grep : aucun test n'attend cet effet).
 """
+from django.db.models import prefetch_related_objects
 from .leads_selectors import (
     normalize_phone_key,
 )
@@ -32,6 +33,32 @@ def find_client_by_email(from_email, company=None):
         return None
     return client_base_qs(company).filter(
         email__iexact=from_email.strip()).first()
+
+
+def clients_correspondants(clients, telephone=None, email=None):
+    """L5F-026 — les clients de ``clients`` (déjà bornés société et portée) de
+    même téléphone puis de même e-mail, cherchés par requête, devis et
+    chantiers chargés en une fois.
+
+    Téléphone : la base retient les numéros dont les CHIFFRES finissent par la
+    clé QW10 (sur-ensemble exact de l'égalité des clés, quelle que soit la
+    graphie ou la longueur), puis ``normalize_phone_key`` tranche."""
+    trouves = []
+    cle = normalize_phone_key(telephone)
+    if cle:
+        motif = '[^0-9]*'.join(cle) + '[^0-9]*$'
+        trouves = [
+            c for c in clients.filter(telephone__regex=motif).order_by('pk')
+            if normalize_phone_key(c.telephone) == cle]
+    email = (email or '').strip().lower()
+    if email:
+        deja = {c.pk for c in trouves}
+        trouves += [c for c in clients.filter(email__iexact=email)
+                    .order_by('pk') if c.pk not in deja]
+    # Chaînes seules (aucun modèle ventes/installations importé) ; le
+    # préchargement garde le gestionnaire par défaut, comme ``.count()``.
+    prefetch_related_objects(trouves, 'devis', 'installations')
+    return trouves
 
 
 def clients_pour_controle_ice(company):
