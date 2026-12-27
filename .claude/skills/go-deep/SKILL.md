@@ -117,14 +117,14 @@ numbers, caps and steps are in `L4.md` / `L5.md`.
   proved red on the original defect, proven journeys turned into acceptance specs, iPhone journeys
   replayed under WebKit, a simulated week for rhythm modules, a real-life stage with Reda, and a
   read-only look at prod after Reda's deploy. Estimates of what remains are experiments only.
-- **How (default since 18/12/2026)**: the per-screen method of `L5.md` — one fresh session per
-  screen, sort the open tasks before building (most are already built), replay on the review
-  stack in two passes, strict ticking, one PR open at a time, desk proves on screen while cloud
-  sessions build.
+- **How (`L5.md` §3-4, §8)**: one fresh session per screen; sort the open tasks A-J first; the
+  founder's decisions in one batch at the start; prove at the cheapest place (CI, then the live test
+  company; the private stack only for a risky lot); strict ticking; one PR open at a time per campaign;
+  up to three L5 in parallel, one module each.
 - **When**: only when Reda names it. It spans several sessions BY NATURE (days of real use,
   weekly quota windows); each session ends at a merge; the state file is the resume point.
-- **Cost**: not measured. Known extras: a freeze lane, extra reviewers, Reda's time on a real
-  device, at least two weekly windows. Say « coût non mesuré » in the cost line.
+- **Cost**: measures and the cost line to say are in `L5.md` §9. Known extras: a freeze lane, extra
+  reviewers, Reda's time on a real device, at least two weekly windows.
 - **Not worth it** when the scope is small or rarely used, no real user or device exists, L4's
   last round already met the contract, the module will be replaced soon, or the quota allows
   fewer than 2 rounds.
@@ -135,6 +135,7 @@ numbers, caps and steps are in `L4.md` / `L5.md`.
 - **Never prod, never a deploy, never another session's stack**: the instrument serves only
   pushed code, mail forced to console, no real key — its tour-0 control STOPS the run otherwise
   (`gabarits/instrument-de-revue.md`). Never start Docker « to see ».
+  Exception (decision of 26/12/2026, see L5.md §4): the test company `taqinor-essai` of the live ERP, in the session where Reda is already signed in; never type a password, never touch the real company other than read-only.
 - **Cost line before tour 0**, quota read with `mcp__ccd_session_mgmt__get_usage` (« Weekly · all
   models »); unreadable → tour 0 only and the cost line asks Reda for the figure.
 - **State pushed at every checkpoint** (`gabarits/etat.md`): worktrees idle for 7 days are deleted

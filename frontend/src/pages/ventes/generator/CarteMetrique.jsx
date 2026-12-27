@@ -87,18 +87,25 @@ export function GenCardHeader({
  *   · `value` (+ `badge`) — la voie historique, littérale, des quinze appels
  *     existants : rendue à l'octet comme avant.
  *
+ * `motifAbsent` (ACAL1216) — la donnée derrière `valeur` n'est pas servie : ce
+ * motif REMPLACE le chiffre, comme un `absent(...)` (jamais `Math.round(null)` = 0).
+ *
  * `formatValeur` sert à mettre en forme le nombre déballé (le composant ne
  * décide jamais d'un format monétaire ou d'une unité à la place de l'appelant).
  */
 export default function CarteMetrique({
   label, value, unit, recommended, accent, badge,
   valeur = null, formatValeur = (v) => v,
-  figure = null, figureOption = null,
+  figure = null, figureOption = null, motifAbsent = null,
 }) {
   let contenu = value
   let puce = badge
   let motif = null
-  if (valeur != null) {
+  if (motifAbsent) {
+    motif = motifAbsent
+    contenu = null
+    puce = null
+  } else if (valeur != null) {
     const u = unwrap(valeur)
     if (u.source === null) {
       // Rien à montrer : le motif REMPLACE le chiffre, il ne l'accompagne pas.

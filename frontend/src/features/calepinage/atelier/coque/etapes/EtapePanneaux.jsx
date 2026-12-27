@@ -234,7 +234,7 @@ function moduleAffiche(module, fiches, servis, pan = null, panneaux = 0) {
   }
 }
 
-function ChoixModule({ etat, entrees, servis, lectureSeule, raisonLecture = null, g, departExplication = null }) {
+function ChoixModule({ etat, entrees, servis, lectureSeule, raisonLecture = null, g }) {
   const [ouvert, setOuvert] = useState(false)
   const { module } = etat
   const fiches = new Map(entrees.map((e) => [e.module.id, e]))
@@ -298,7 +298,6 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, raisonLecture = null
         )}
       </div>
       {affiche.noteEtude && <p className="cal-pan-note" data-zone="module-etude">{affiche.noteEtude}</p>}
-      {departExplication && <p className="cal-pan-note" data-zone="depart-hors-defaut">{departExplication}</p>}
       {sansPan && !lectureSeule && (
         <p className="cal-pan-note" data-zone="module-sans-pan">Sélectionnez un pan sur la carte pour choisir son module.</p>
       )}
@@ -568,13 +567,6 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
       </button>}
       {!sansFacture && ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" />}
       {!sansFacture && ligneFacture && <PartNonLue part={partFacture} cote="facture" />}
-      {/* Lane E9 — la conception a été recalculée depuis l'ouverture : la carte le DIT, jamais en silence. */}
-      {!pompage && servi.facture.recalculee && (
-        <p className="cal-pan-note" data-zone="conception-recalculee" role="status">
-          {servi.facture.recalculee.raison ? `Conception recalculée : ${servi.facture.recalculee.raison}`
-            : 'Conception recalculée depuis l’ouverture de l’atelier.'}
-        </p>
-      )}
       {posee && <p className="cal-pan-note" data-zone="pose-posee">{posee}</p>}
       {besoin?.auto && <p className="cal-pan-note" data-zone="taille-auto" role="status">{besoin.note}</p>}
       {!pompage && servi.facture.etat === 'chargement' && (
@@ -637,6 +629,14 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
       </button>
       {ligneMax && <PartOmise part={partMax} cote={partCommune ? 'commune' : 'max'} commune={partCommune} />}
       {ligneMax && <PartNonLue part={partMax} cote="max" />}
+      {/* Lane E9 — la conception a été recalculée depuis l'ouverture : la carte le DIT, jamais en silence.
+          ACAL1835 — SOUS les deux cartes de taille : au-dessus, elle poussait « Le plus de panneaux » sous le pied. */}
+      {!pompage && servi.facture.recalculee && (
+        <p className="cal-pan-note" data-zone="conception-recalculee" role="status">
+          {servi.facture.recalculee.raison ? `Conception recalculée : ${servi.facture.recalculee.raison}`
+            : 'Conception recalculée depuis l’ouverture de l’atelier.'}
+        </p>
+      )}
     </section>
   )
 }
@@ -1199,10 +1199,11 @@ export default function EtapePanneaux({
   )
   return (
     <div className="cal-pan">
-      <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} raisonLecture={raisonLecture} g={g}
-        departExplication={servi.departExplication} />
+      <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} raisonLecture={raisonLecture} g={g} />
       <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} raisonLecture={raisonLecture} g={gestesEcran} builderApi={builderApi}
         poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} solPose={solPose} pompage={estAtelierPompage(contexte)} />
+      {/* D-ACAL-169 — pourquoi un pan neuf ne part pas du panneau « Par défaut » : dit SOUS les cartes de taille (ACAL1835). */}
+      {servi.departExplication && <p className="cal-pan-note" data-zone="depart-hors-defaut">{servi.departExplication}</p>}
       <section className="cal-pan-section">
         {/* Lot 64 — le sens retenu « Au mieux » sur la ligne du titre, comme la pose actuelle. */}
         <div className="cal-pan-titre-ligne">

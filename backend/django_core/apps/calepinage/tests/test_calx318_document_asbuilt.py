@@ -126,7 +126,7 @@ class TableEcartsTest(unittest.TestCase):
         self.assertIn('Une rangée décalée vers le faîtage', self.html)
 
     def test_ecart_total_affiche_quand_au_moins_un_pan_est_releve(self):
-        self.assertIn('Écart total : -1 module(s)', self.html)
+        self.assertIn('Écart total : -1 module<', self.html)
 
     def test_la_source_du_prevu_est_publiee(self):
         self.assertIn('variante retenue', self.html)

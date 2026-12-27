@@ -1,5 +1,5 @@
 /* Stock L5 — le journal : filtres, jours, mots d'une ligne. Tout vient de `GET /stock/journal/`. */
-import { decaler, lieu } from '../../commun/mots'
+import { decaler, enClair, lieu } from '../../commun/mots'
 
 export const CHIPS = [
   { cle: '', mot: 'Tout' },
@@ -93,14 +93,15 @@ export const titreArticles = (l) => (l.articles.length === 1
 
 /** La ligne du dessous : d'où vers où, pour qui, ou la note. */
 export function trajet(l, heureOrigine) {
-  if (l.genre === 'annulation') return heureOrigine ? `Annule la ligne de ${heureOrigine}` : l.note || ''
+  const note = enClair(l.note)
+  if (l.genre === 'annulation') return heureOrigine ? `Annule la ligne de ${heureOrigine}` : note
   if (l.de && l.vers) {
     const t = `${Haut(bas(l.de.nom))} → ${bas(l.vers.nom)}`
-    return l.note ? `${t}, ${l.note}` : t
+    return note ? `${t}, ${note}` : t
   }
   const depart = l.genre === 'casse' && l.de ? Haut(bas(l.de.nom)) : ''
   const suite = l.installation && l.articles.length === 1 ? l.installation.nom : ''
-  return [depart, suite, l.note].filter(Boolean).join(', ')
+  return [depart, suite, note].filter(Boolean).join(', ')
 }
 
 export const nombre = (q) => new Intl.NumberFormat('fr-FR').format(Math.abs(Number(q)))

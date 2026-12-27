@@ -26,7 +26,7 @@ export function EtatLecture({ chargement, erreur, relire, vide }) {
 /** « − 5 + » : la quantité se corrige aussi au clavier. `min` borne les boutons, jamais la frappe. Le stock se compte en
     nombres entiers : une frappe comme « 2,5 » reste affichée telle quelle, l'écran le dit, et la valeur rendue est ''
     (rien à envoyer) ; jamais un « 25 » silencieux. */
-export function Compteur({ valeur, onChange, libelle, min = 0, unite = '', className = '' }) {
+export function Compteur({ valeur, onChange, libelle, min = 0, unite = '', className = '', onEntree = null }) {
   const [refusee, setRefusee] = useState(null)
   const idMotif = useId()
   const n = Number(valeur) || 0
@@ -40,7 +40,8 @@ export function Compteur({ valeur, onChange, libelle, min = 0, unite = '', class
     <div className={`st-compteur ${className}`} role="group" aria-label={libelle} data-refus={refusee === null ? undefined : 'oui'}>
       <button type="button" aria-label="Un de moins" disabled={n <= min} onClick={() => pas(Math.max(min, n - 1))}><Icone nom="moins" taille={18} trait={2.2} /></button>
       <input type="text" inputMode="numeric" aria-label={libelle} value={refusee ?? valeur ?? ''} aria-invalid={refusee !== null}
-        aria-describedby={refusee === null ? undefined : idMotif} onChange={saisir} />
+        aria-describedby={refusee === null ? undefined : idMotif} onChange={saisir}
+        enterKeyHint={onEntree ? 'next' : undefined} onKeyDown={onEntree ? (e) => { if (e.key === 'Enter') { e.preventDefault(); onEntree() } } : undefined} />
       {unite ? <span className="st-compteur__unite">{unite}</span> : null}
       <button type="button" aria-label="Un de plus" onClick={() => pas(n + 1)}><Icone nom="plus" taille={18} trait={2.2} /></button>
       {refusee === null ? null : <span className="st-compteur__motif" id={idMotif} role="alert">Un nombre entier seulement</span>}
@@ -77,11 +78,11 @@ export function Nombre({ valeur, unite = '' }) {
 
 /** État d'envoi réel du téléphone (A2-DECISIONS, règle 5) : trois textes possibles, jamais une phrase fixe. Un geste
     refusé après coup compte « à envoyer » et se lit dessous, avec sa raison, jusqu'à la décision de la personne. */
-export function EtatEnvoi({ apres = null }) {
+export function EtatEnvoi({ apres = null, appareil = 'le téléphone' }) {
   const { aEnvoyer, sansReseau, refuses = [], rejouer, abandonner } = useEnvois()
   const [confirmer, dialogue] = useConfirmation()
   const reste = aEnvoyer + refuses.length
-  const texte = sansReseau ? 'Sans réseau : gardé sur le téléphone' : reste > 0 ? `${reste} à envoyer` : 'Tout est envoyé'
+  const texte = sansReseau ? `Sans réseau : gardé sur ${appareil}` : reste > 0 ? `${reste} à envoyer` : 'Tout est envoyé'
   const laisser = async ({ cle, titre, corps }) => {
     const n = corps?.lignes?.length ?? 0
     const oui = await confirmer({ title: 'Abandonner cet envoi ?', description: `« ${titre} »${n > 0 ? `, ${compte(n, 'article')},` : ''} sera effacé de cet appareil et ne sera pas compté.${n > 0 ? ' Pour le refaire, il faudra le ressaisir.' : ''}`, confirmLabel: 'Abandonner' })
@@ -112,6 +113,20 @@ export function EtatEnvoi({ apres = null }) {
       )}
       {dialogue}
     </>
+  )
+}
+
+/** Au bureau, l'état d'envoi ne se montre que quand quelque chose attend : l'appli rouverte dit ce qui n'est pas parti. */
+export function AttenteBureau() {
+  const { aEnvoyer, refuses = [] } = useEnvois()
+  if (!aEnvoyer && !refuses.length) return null
+  const etat = <EtatEnvoi appareil="cet ordinateur" />
+  if (!refuses.length) return <div className="st-attente">{etat}</div>
+  return (
+    <details className="st-attente">
+      <summary>{compte(refuses.length, 'envoi refusé', 'envois refusés')}</summary>
+      <div>{etat}</div>
+    </details>
   )
 }
 

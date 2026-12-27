@@ -71,6 +71,7 @@ function Bureau() {
   const lieux = listeLieux.donnees ?? []
   const [lieuChoisi, setLieuChoisi] = useState(null)
   const creation = useCreation()
+  const [neuve, setNeuve] = useState(null) // la feuille qu'on vient d'ouvrir ici : ses cases sont prêtes à la saisie
   const admin = useIsAdmin()
 
   const demande = params.get('comptage')
@@ -105,6 +106,7 @@ function Bureau() {
   const commencer = async (l) => {
     const neuf = await creation.creer(l)
     if (!neuf) return
+    setNeuve(neuf)
     setParams({ comptage: String(neuf) })
     listeLieux.relire()
   }
@@ -124,7 +126,7 @@ function Bureau() {
           <EtatLecture chargement={listeLieux.chargement && !listeLieux.donnees} erreur={listeLieux.erreur} relire={listeLieux.relire}
             vide={listeLieux.donnees && !lieux.length && !id ? 'Aucun lieu à compter.' : null} />
           {id && <EtatLecture chargement={comptage.chargement} erreur={comptage.erreur} relire={comptage.relire} />}
-          {session && <><Feuille key={session.id} comptage={comptage} premier={premier} /><Ecarts key={`e${session.id}`} comptage={comptage} /></>}
+          {session && <><Feuille key={session.id} comptage={comptage} premier={premier} ouverte={session.id === neuve} /><Ecarts key={`e${session.id}`} comptage={comptage} /></>}
           {depart && <Depart l={depart} onCommencer={commencer} envoi={creation.envoi} refus={creation.refus} aReprendre={creation.aReprendre} horsLigne={creation.horsLigne} premier={premier && !session} />}
         </>}
       </div>

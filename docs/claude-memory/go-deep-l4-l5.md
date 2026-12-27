@@ -21,7 +21,7 @@ l'on construit du neuf ou si l'on améliore l'existant.
 - **L4 et L5 ne sont jamais choisis automatiquement** : seulement quand Reda les nomme. Le choix automatique s'arrête
   à L3 et PROPOSE L4 en une ligne, avec le nombre de tours que le quota permet.
 - **Coût** : mesuré UNE fois (19-20/11) — tour 0 + 3 tours + finale ≈ 74 points du quota hebdomadaire, dont une part
-  d'une autre session. L5 : non mesuré, plusieurs sessions par nature. Tous les seuils de `L4.md` marqués « (start) »
+  d'une autre session. L5 : voir « Méthode L5 actuelle » ci-dessous. Tous les seuils de `L4.md` marqués « (start) »
   sont des valeurs de départ : à recaler après le premier L4 lancé depuis la skill.
 - **Pile de revue (« instrument »)** : jamais le vrai `.env`. La session du 19/11 l'avait passé à son conteneur
   (clés d'IA réelles chargées, port ouvert sur toutes les interfaces du poste ; pile arrêtée le 20/11 ; personne n'a
@@ -29,13 +29,20 @@ l'on construit du neuf ou si l'on améliore l'existant.
   le gabarit impose désormais un lanceur à variables forcées et un contrôle de tour 0 qui arrête tout sinon.
 - La vérification finale (un relecteur neuf sur l'écran réel + une critique du diff serveur) est toujours jouée avant
   le dernier merge, même quand le quota coupe les tours.
-- Rien de tout cela ne déploie : Claude s'arrête au merge.
+- Rien de tout cela ne déploie : Claude s'arrête au merge (sauf la campagne calepinage, D-ACAL-238).
 
 ## Pas encore fait
-- Aucun L4 ni L5 n'a été lancé DEPUIS la skill : le premier calibrera les valeurs de départ.
 - Les scripts de l'instrument (lancement, semis, captures, mesures) ne sont pas dans `scripts/` : le premier L4 les
   écrit depuis le gabarit ; les promouvoir ensuite est une suite listée dans `conception.md`.
 - Notes de conception complètes (rétro, six rapports de recherche, trois vérifications, tri) : branche
   `claude/erp-task-manager-ai-f8db1b`, dossier `docs/taches/travail/r2/` (`RETRO-METHODE.md`, `L4-L5/`).
 
-**18/12/2026 — méthode par écran = façon par défaut d'un L5 (Reda : « change the l5 right now »).** Tout nouveau « go L5 » la suit sans qu'il faille la nommer : une session neuve par écran, tri des tâches ouvertes avant de construire (mesuré : huit sur neuf déjà construites), rejeu en deux passes sur la pile de revue, coche stricte clause par clause, une seule PR ouverte à la fois, le poste prouve à l'écran et les sessions cloud construisent ; nourrir une session cloud existante avant d'en ouvrir une autre. Procédure : `.claude/skills/go-deep/L5.md`, section « Per-screen method ». Mesuré sur le calepinage : ≈ 1,1 $ par tâche cochée au lieu de 5,4 $.
+## Méthode L5 actuelle (26/12/2026)
+Procédure complète : `.claude/skills/go-deep/L5.md`. Tout « go L5 » la suit sans qu'il faille la nommer.
+- Une session neuve par lot, une seule PR ouverte par campagne ; les sessions cloud construisent, le poste prouve.
+- D'abord le tri A-J des tâches ouvertes ; puis les décisions du fondateur en UN lot, au début.
+- Preuve au moins cher : CI ; société d'essai en ligne `taqinor-essai` (D-ACAL-375) ; pile privée pour un lot risqué
+  (chiffre servi ou PDF client). Coche stricte, clause par clause.
+- Jusqu'à trois L5 en parallèle, un module chacun (pas encore essayé au 26/12).
+- Coût mesuré par tâche cochée (lots différents, pas une tendance) : ≈ 1,1 $ contre 5,4 $ avant (18/12, 25 tâches) ;
+  ≈ 86 $ (22-25/12, 18 tâches) ; ≈ 8 $ (lots 84-86, 25/12, 7 tâches). Une campagne entière : ≈ 4 600 $ (20-26/11).

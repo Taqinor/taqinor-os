@@ -743,12 +743,12 @@ describe('TracePlanPose (ENF19)', () => {
       monterTrace()
       const ligne = screen.getByTestId('x-emprise')
       expect(ligne).toHaveTextContent(/3 travée\(s\) dessinée\(s\) — emprise/)
-      expect(ligne).toHaveTextContent(/18 module\(s\) posé\(s\) par le moteur\./)
+      expect(ligne).toHaveTextContent(/18 modules posés par le moteur\./)
     })
 
     it('compte de modules absent : « — », jamais le nombre de formes', () => {
       monterTrace(IDS_TRACE, { empriseTablesM2: 24, modules: null })
-      expect(screen.getByTestId('x-emprise')).toHaveTextContent(/— module\(s\) posé\(s\) par le moteur\./)
+      expect(screen.getByTestId('x-emprise')).toHaveTextContent(/— modules posés par le moteur\./)
     })
   })
 })

@@ -99,12 +99,13 @@ def raison_blocage_suppression_chantier(inst):
 #: LECTURES de ``chantiers_du_compte`` : liste, accueil, une fiche (CRITIQUE I3).
 #: Rejeu C7 — + les onglets que lit l'écran du technicien et qui ne portent ni
 #: prix ni donnée d'achat : check-list, historique (même journal que ``fil``),
-#: étapes (gates), recette, réception, réserves, pack de remise (GET seul ; leurs POST restent
-#: bornés). ``approvisionnement`` reste FERMÉ : fournisseurs, bons de commande
+#: étapes (gates), recette, réception, réserves, pack de remise, plan de pose (GET seul ; leurs
+#: POST restent bornés). ``approvisionnement`` reste FERMÉ : fournisseurs, bons de commande
 #: et demandes d'achat sont des données d'achat.
 _LECTURES_DU_COMPTE = ('list', 'synthese', 'aujourdhui',
                        'retrieve', 'fil', 'suivi_client', 'argent', 'checklist',
                        'historique', 'etapes', 'recette', 'reception', 'reserves', 'pack_remise',
+                       'plan_pose',
                        # D-CHL5-47 — sans prix ; les deux PDF gardent leur 403 des montants.
                        'documents_vente', 'devis_signe', 'recu_acompte')
 #: Rejeu C7 — seul geste ouvert au technicien affecté (intervention non

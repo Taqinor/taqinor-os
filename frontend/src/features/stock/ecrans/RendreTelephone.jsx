@@ -49,6 +49,7 @@ function Retour({ chantier, reserve, retour }) {
   const choisies = dites.filter((l) => !deja(l))
   const bloque = choisies.length || !dites.length ? null
     : dites.some((l) => geste.faits.has(l.id)) ? 'Déjà fait, en attente d’envoi' : 'Envoi refusé : voyez plus haut'
+  const muettes = cartes.filter((l) => !etats[l.id] && !deja(l))
   const interdit = donnees && donnees.auj.droits?.charger !== true
   const fini = ['fait', 'garde', 'annule', 'annulation'].includes(geste.suite?.type)
   const phrase = choisies.length
@@ -122,6 +123,11 @@ function Retour({ chantier, reserve, retour }) {
                 )}
                 {chantier && !cartes.length && <p className="st-etat">{attendues.length ? 'Tout ce qui a été chargé est posé ou déjà rendu.' : 'Rien n’a été chargé pour ce chantier.'}</p>}
                 {chantier && !cartes.length && attendues.length > 0 && <Collegue chantier={chantier} genre="retour" auj={donnees.auj} />}
+                {muettes.length > 1 && (
+                  <button type="button" className="st-bouton st-bouton--contour st-ren__autre" onClick={() => setEtats((x) => ({ ...x, ...Object.fromEntries(muettes.map((l) => [l.id, 'bon'])) }))}>
+                    <Icone nom="coche" taille={20} />Tout revient en bon état
+                  </button>
+                )}
                 {cartes.map((l) => (
                   <Fragment key={l.id}>
                     <CarteRendre ligne={l} deja={deja(l)} valeur={valeur(l)} etat={etats[l.id]}

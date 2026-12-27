@@ -231,7 +231,7 @@ class MiseEnPagePage2Test(unittest.TestCase):
         l'autre branche (imprimer le P50 de la pose d'un calepinage lié). À jour : inchangé (ACAL2023)."""
         phrase = 'Production comptée sur 8 des 12 panneaux posés (5,76 kWc sur 8,64 kWc).'
         perime, _bloc, _double = self._page2_devis_rejeu21('brouillon', False)
-        self.assertIn('celle du devis DEV-R21 (17\u202f533 kWh/an, 12 module(s))', perime)
+        self.assertIn('celle du devis DEV-R21 (17\u202f533 kWh/an, 12 modules)', perime)
         self.assertIn('Ce devis brouillon ne porte plus la pose enregistrée : à resynchroniser', perime)
         self.assertNotIn(phrase, perime)
         a_jour, _bloc, _double = self._page2_devis_rejeu21('brouillon', True)
@@ -289,7 +289,7 @@ class MiseEnPagePage2Test(unittest.TestCase):
                 bloc = self._bloc_devis_lie(self.DEVIS_DIVERGENT, option)
                 self.assertEqual(bloc['kwh'], Decimal(attendu))
                 html = _html_de_presentation(dict(presentation(), production_devis=bloc))
-                self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, %d module(s))'
+                self.assertIn('celle du devis DEV-LOT25 (%s kWh/an, %d modules)'
                               % (energie_kwh_fr(Decimal(attendu)), modules), html)
 
     def test_devis_accepte_l_option_acceptee_decide_pas_la_recommandee(self):
@@ -339,8 +339,8 @@ class MiseEnPagePage2Test(unittest.TestCase):
         document['totaux'] = dict(document.get('totaux') or {}, total_modules=7, total_kwc=4.97)
         html = _html_de_presentation(dict(
             document, production_devis={'reference': 'DEV-X5', 'kwh': 6829, 'modules': 6}))
-        self.assertIn('celle du devis DEV-X5 (%s kWh/an, 6 module(s))' % energie_kwh_fr(6829), html)
-        self.assertIn('la pose de cette synthèse compte 7 module(s) — 4,97 kWc', html)
+        self.assertIn('celle du devis DEV-X5 (%s kWh/an, 6 modules)' % energie_kwh_fr(6829), html)
+        self.assertIn('la pose de cette synthèse compte 7 modules — 4,97 kWc', html)
         meme_taille = _html_de_presentation(dict(
             document, production_devis={'reference': 'DEV-X5', 'kwh': 6829, 'modules': 7}))
         self.assertNotIn('la pose de cette synthèse compte', meme_taille)

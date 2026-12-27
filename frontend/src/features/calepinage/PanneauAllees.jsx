@@ -444,7 +444,7 @@ export default function PanneauAllees({
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             Élargir l’allée jusqu’à {valeur(suggestion.alleeM, ' m')} ne fait
-            perdre aucun module ({valeur(suggestion.gainModules)} module(s) de
+            perdre aucun module ({valeur(suggestion.gainModules)} {Number(suggestion.gainModules) === 1 ? 'module' : 'modules'} de
             marge{suggestion.gainKwc ? `, ${formatKwc(suggestion.gainKwc)}` : ''}
             {suggestion.confiance ? ` — confiance ${suggestion.confiance}` : ''}).
           </p>

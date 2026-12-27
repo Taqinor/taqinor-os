@@ -523,7 +523,7 @@ class Lecture(BaseValidation):
         permis = {99, 9, 1, 2} | {ligne['chaine_affichee'] for ligne in table}
         cites = _numeros_cites(textes)
         self.assertTrue(any('MPPT' in texte and 'Imp' in texte or 'Isc' in texte for texte in textes))
-        self.assertEqual([texte for texte in textes if '115' in texte], [])
+        self.assertEqual([t for t in textes if '115' in t and not re.fullmatch(r'[0-9a-f]{64}', t)], [])
         self.assertEqual([(n, texte) for n, texte in cites if n not in permis], [])
         # Les points du dossier : les 3 motifs bloquants, chacun dit en clair.
         bloquants = [m['libelle'] for m in evaluation.data['publication']['motifs'] if m['statut'] == 'bloquant']

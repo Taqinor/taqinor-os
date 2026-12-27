@@ -136,7 +136,7 @@ export default function TracePlanPose({ vue, champ, ids, nom, titre }) {
       <p className="mt-2 text-xs text-muted-foreground" data-testid={ids.emprise}>
         {vue.tables.length} {nom}(s) dessinée(s) — emprise{' '}
         {formatNumber(champ.empriseTablesM2, { decimals: 1 })} m² ;{' '}
-        {champ.modules ?? '—'} module(s) posé(s) par le moteur.
+        {champ.modules ?? '—'} {champ.modules === 1 ? 'module posé' : 'modules posés'} par le moteur.
       </p>
     </>
   )

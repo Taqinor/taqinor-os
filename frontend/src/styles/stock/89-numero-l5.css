@@ -79,7 +79,7 @@
 .stock-l5 .st-num__garantie .st-num__reclamation { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--st-filet); font-size: 14px; line-height: 20px; }
 .stock-l5 .st-num__reclamation a { display: inline-flex; align-items: center; min-height: 44px; color: var(--st-lien); }
 .stock-l5 .st-num__espace { flex: 1; }
-.stock-l5 .st-num__or { box-sizing: border-box; width: 100%; height: 52px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 14px; background: var(--st-or); color: var(--st-or-texte); font-weight: 700; font-size: 14px; text-decoration: none; box-shadow: var(--st-ombre-or); }
+.stock-l5 .st-num__or { box-sizing: border-box; width: 100%; height: 56px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 14px; background: var(--st-or); color: var(--st-or-texte); font-weight: 700; font-size: 14px; text-decoration: none; box-shadow: var(--st-ombre-or); }
 .stock-l5 .st-num__garantie .st-num__sousor { margin-top: 6px; text-align: center; font-size: 13px; line-height: 18px; color: var(--st-texte-3); }
 .stock-l5 .st-num__fait { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--st-ok); }
 .stock-l5 .st-num__fait button { height: 48px; padding: 0 8px; border: 0; background: transparent; color: var(--st-lien); font-weight: 600; font-size: 14px; }

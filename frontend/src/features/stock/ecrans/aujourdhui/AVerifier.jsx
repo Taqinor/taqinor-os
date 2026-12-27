@@ -109,7 +109,7 @@ export default function AVerifier({ donnees, auj, relire }) {
   return (
     <section className="st-carte aj-verifier" aria-labelledby="aj-verifier">
       <header><h2 id="aj-verifier">À vérifier</h2></header>
-      <div className="aj-defile">
+      <div className="aj-defile" role="group" aria-labelledby="aj-verifier" tabIndex={0}>
         {(comptages ?? []).map((c) => <Comptage key={c.id} comptage={c} valide={droits.appliquer_un_ecart} />)}
         {(demandes ?? []).map((d) => <Demande key={d.id} demande={d} commandes={commandes} droits={droits} />)}
         {lignes.map((p) => (

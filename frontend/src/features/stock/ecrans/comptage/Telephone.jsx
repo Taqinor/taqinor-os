@@ -79,6 +79,8 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, poig
     if (conflit.ligne.id === idCourant) { setValeur(conflit.ligne.quantite_comptee); setRecompte(false) }
     garderLAutre()
   }
+  // Le bouton doré et la touche « Suivant » du clavier font le même geste.
+  const continuer = () => (courante.compte && inchange && !recompte ? aller(suivante) : garder(valeur))
   const recompter = () => { setValeur(''); setRecompte(true) }
 
   // La question se pose même quand tout est compté et qu'aucun article n'est à l'écran (refus reçu après coup).
@@ -132,7 +134,8 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, poig
             </div>
           </div>
           <p className="st-tc__question">Combien en voyez-vous ?</p>
-          <Compteur className="st-tc__compteur" libelle="Quantité comptée" valeur={valeur} onChange={setValeur} />
+          <Compteur className="st-tc__compteur" libelle="Quantité comptée" valeur={valeur} onChange={setValeur}
+            onEntree={() => { if (valeur !== '' && !envoi) continuer() }} />
           {unite && <p className="st-tc__unite">{unite}</p>}
           {question || (ecart !== null && (
             <div className="st-tc__bande" data-juste={!ecart || undefined}>
@@ -183,7 +186,7 @@ export default function Telephone({ comptage, ligne: demandee, aller, avis, poig
         <button type="button" className="st-tc__scanner" onClick={onScanner}><Icone nom="scan" taille={20} />Scanner</button>
         {courante && (
           <button type="button" className="st-bouton st-bouton--or st-tc__garder" disabled={valeur === '' || envoi}
-            onClick={() => (courante.compte && inchange && !recompte ? aller(suivante) : garder(valeur))}>
+            onClick={continuer}>
             {valeur === '' ? 'Entrez un nombre' : courante.compte && inchange && !recompte ? 'Continuer' : `Garder ${quantite(valeur, code)} et continuer`}
           </button>
         )}

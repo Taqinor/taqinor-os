@@ -60,6 +60,21 @@ describe('Rendre du matériel', () => {
     expect(envois()[0].headers['Idempotency-Key']).toBeTruthy()
   })
 
+  it('plusieurs articles : « Tout revient en bon état » les dit tous d’un geste, chacun reste modifiable', async () => {
+    const deux = clone(bilan)
+    deux.lignes = [deux.lignes[0], { ...clone(deux.lignes[0]), produit_id: 9012, nom: 'Second article' }]
+    api.get.mockImplementation((url) => (url.includes('bilan') ? Promise.resolve({ data: clone(deux) })
+      : url.includes('9012') ? Promise.resolve({ data: { id: 9012, nom: 'Second article', unite: 1, unite_stock: 'u' } }) : servir(url)))
+    ouvrir()
+    await userEvent.click(await screen.findByRole('button', { name: 'Tout revient en bon état' }))
+    const bons = screen.getAllByRole('button', { name: 'Bon' })
+    expect(bons).toHaveLength(2)
+    bons.forEach((b) => expect(b).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.queryByRole('button', { name: 'Tout revient en bon état' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Abîmé' })[1])
+    expect(bons[1]).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('deux appuis = un seul geste', async () => {
     let repondre
     api.request.mockImplementation(() => new Promise((ok) => { repondre = ok }))

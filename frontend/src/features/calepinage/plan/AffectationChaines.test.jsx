@@ -272,7 +272,7 @@ describe('AffectationChaines (CAL234) — le geste', () => {
     glisserSur([B1, B2, B3])
 
     expect(screen.getByTestId('cal234-selection'))
-      .toHaveTextContent('3 module(s) sélectionné(s).')
+      .toHaveTextContent('3 modules sélectionnés.')
     expect(screen.getByTestId(`cal234-module-${B2}`))
       .toHaveAttribute('data-selectionne', 'oui')
   })
