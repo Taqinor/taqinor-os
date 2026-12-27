@@ -186,7 +186,7 @@ function LigneExemple() {
  * @param {Date} [maintenant] « aujourd'hui »
  * @param {() => void} [onFermer] prévient l'hôte quand la croix ferme la carte
  */
-export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues, ecran, maintenant = new Date(), onFermer, className = '' }) {
+export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues, ecran, maintenant = new Date(), onFermer, ligne, className = '' }) {
   const action = useActionDoree(OR)
   const relues = usePriseEnMain(lues ? null : lire, ecran)
   const donnees = lues ?? relues
@@ -414,7 +414,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
                 <span className="block text-sm font-bold">{g.titre}</span>
                 {g.etat === 'nouveau' && <span className={`${PASTILLE_NOUVEAU} mt-1`}>Nouveau</span>}
                 <span className="mt-1 block text-[13px] leading-[1.4] text-[color:var(--d)]">{g.pourquoi}</span>
-                <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">Dans {nomEcran(g)}. {coche}</span>
+                <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">{ligne && g.cle === 'envoyer_whatsapp' ? 'Bouton WhatsApp de la ligne. Se coche tout seul quand vous ouvrez WhatsApp depuis là.' : <>Dans {nomEcran(g)}. {coche}</>}</span>
                 {g.moitie && <span className="mt-1 block text-[13px] font-semibold">{g.moitie}</span>}
               </span>
             </li>
@@ -425,7 +425,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
       {paliers.filter((p) => p !== palier).map((p) => (
         <PalierReplie key={p.cle} palier={p} maintenant={maintenant} className="max-h-[40%] flex-none overflow-y-auto border-0 border-t border-solid border-[var(--t)]" />
       ))}
-      {!estTechnicien(donnees) && <div className="mt-2 flex-none empty:hidden"><LigneExemple /></div>}
+      {!estTechnicien(donnees) && !ligne && <div className="mt-2 flex-none empty:hidden"><LigneExemple /></div>}
       {geste && surUnVraiClient(geste) && <p className="m-0 mt-2.5 flex-none text-sm font-semibold">{PHRASE_VRAI_CLIENT}</p>}
       {geste && !surUnVraiClient(geste) && !introuvable && (
         <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-[14px] text-sm`}>

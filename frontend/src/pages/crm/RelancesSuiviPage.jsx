@@ -901,7 +901,7 @@ export default function RelancesSuiviPage() {
       {carte && (
         <div className="mb-3 xl:absolute xl:bottom-0 xl:right-0 xl:top-0 xl:mb-0 xl:w-[400px]">
           <div className="xl:sticky xl:top-0 xl:h-[calc(100dvh-7rem)]">
-            <CartePriseEnMain prenom={prenom} donnees={priseEnMain}
+            <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
               onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
           </div>
         </div>
