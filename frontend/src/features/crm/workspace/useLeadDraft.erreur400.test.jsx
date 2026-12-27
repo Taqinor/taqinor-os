@@ -450,3 +450,30 @@ describe('L5F-137 — le champ refusé est mis de côté, les autres partent aus
     expect(corps().slice(2)).toEqual([{ perdu: true, motif_perte: 'Prix' }])
   })
 })
+
+// L5F-138 — la réponse réelle de l'ERP joint une enveloppe technique `error` aux erreurs par champ : ce n'est pas un champ.
+describe('L5F-138 — l’enveloppe `error` du serveur ne compte pas comme un champ', () => {
+  const refuserAvecEnveloppe = async (champs, saisie) => {
+    crmApi.updateLead.mockImplementation(() => Promise.reject({ response: { status: 400, data: {
+      ...champs, error: { code: 'validation_error', message: 'Refusé', fields: champs, request_id: 'r1' },
+    } } }))
+    const h = renderHook(() => useLeadDraft(LEAD, { mode: 'edit', currentUserId: 42 }))
+    act(() => { Object.entries(saisie).forEach(([k, v]) => h.result.current.setField(k, v)) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    return h
+  }
+
+  it('un seul champ faux : pas de « (+ 1 autre) »', async () => {
+    const { result } = await refuserAvecEnveloppe({ email: ['Adresse invalide.'] }, { email: 'faux' })
+    const message = `Non enregistré — « ${fieldLabels.email.label} » : Adresse invalide.`
+    expect(toast.error).toHaveBeenCalledWith(message)
+    expect(result.current.state.saveError).toBe(message)
+  })
+
+  it('deux champs faux : « (+ 1 autre) »', async () => {
+    await refuserAvecEnveloppe(
+      { email: ['Adresse invalide.'], telephone: ['Numéro invalide.'] }, { email: 'faux', telephone: 'x' })
+    expect(toast.error).toHaveBeenCalledWith(
+      `Non enregistré — « ${fieldLabels.email.label} » : Adresse invalide. (+ 1 autre)`)
+  })
+})

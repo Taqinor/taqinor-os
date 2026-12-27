@@ -93,9 +93,11 @@ function withPrefetched(lead, mode) {
 // virgule » sans jamais dire lequel champ). `null` si la réponse ne porte
 // aucun champ exploitable (detail/non_field_errors seuls, ou pas un 400) —
 // l'appelant retombe alors sur le message générique historique.
+// L5F-138 — `error` est l'enveloppe technique ajoutée par `core/exceptions.py` à côté des champs : jamais comptée.
+const PAS_UN_CHAMP = ['detail', 'non_field_errors', 'error']
 function messageChampErreur(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null
-  const entries = Object.entries(data).filter(([k]) => k !== 'detail' && k !== 'non_field_errors')
+  const entries = Object.entries(data).filter(([k]) => !PAS_UN_CHAMP.includes(k))
   if (!entries.length) return null
   const [firstKey, firstVal] = entries[0]
   const msg = Array.isArray(firstVal) ? firstVal.find((v) => typeof v === 'string') : firstVal
