@@ -1784,3 +1784,7 @@ Tâches neuves, sans lot attribué pour l'instant (à ranger dans un lot serveur
 - Une seule poussée groupée, aucune correction pendant que la CI tourne.
 - Les sessions cloud ne poussent plus de branche de PR sans feu vert de l'orchestrateur.
 - Blocages du 27/12 (lot de tests serveur 0) : pannes des machines de CI, pas le code (téléchargement calé 62 min ; machine lente). Correctif du téléchargement : PR 1793 de la session calepinage.
+
+### Demande de la file écran à la file serveur (27/12, pour SE09)
+
+- [ ] **L5S-222** `GET crm/relance-etapes/?lead=<id>&scope=all` rend aussi le bloc `file` (compteurs de toute la file de l'appelant) ; `?lead=<id>` sans `scope` ne change pas. Pourquoi : après un geste l'écran ne relit que la fiche touchée (SE09) et ne peut pas recalculer « Demain (n) ». Fini quand : bloc égal champ par champ à celui de `?scope=all` après un « Sauter » dont la suivante naît demain ; pas de clé `file` sans `scope` ; même nombre de requêtes pour 1 et 200 fiches ; fiche hors portée : liste vide. Preuve : test serveur ; contrat et schéma à jour. SE09 en dépend.
