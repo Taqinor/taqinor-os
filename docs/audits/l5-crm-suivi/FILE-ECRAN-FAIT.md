@@ -5,3 +5,4 @@ l'ajoute (garde `scripts/check_test_placement.py`). Le cahier des tâches reste 
 `claude/l5-crm-suivi-notes`.
 
 - [x] L5S-105 Relevé des accroches du suivi et son test. Nouveau fichier car : `frontend/src/features/crm/relances/e2eHooks.test.mjs` ; aucun relevé des accroches du suivi n'existait, et ce test lit le relevé `E2E_HOOKS.md` posé à côté de lui (patron du calepinage).
+- [x] L5S-119 Découpe du contrôle du suivi. Exception C20 : BASELINE_GROSSIT `scripts/liste_page1_non_paginees.txt` car : la liste ne grossit pas, une entrée change de chemin ; `ListeDuJour` est sorti de `pages/crm/ControleSuiviPanel.jsx` vers `relances/controle/ListesControle.jsx` (rangement, même lecture, même justification).
