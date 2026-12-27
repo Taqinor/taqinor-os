@@ -168,6 +168,7 @@ class LeadIntakeActionsMixin:
                            # MRY19 — lecture ouverte à tout rôle, comme
                            # `sla_breach`.
                            'kpi_premier_contact',
+                           'compteurs',  # L5F-022
                            'points_contact', 'scan_carte'):
             # VTA4 — la lecture des leads exige le code fin ``crm_voir``.
             return [HasPermissionOrLegacy('crm_voir')()]
@@ -604,6 +605,29 @@ class LeadIntakeActionsMixin:
                              tolerant=True)
         from .selectors import kpi_premier_contact as _kpi
         return Response(_kpi(request.user.company, jours=jours))
+
+    # ── L5F-022 — compteurs exacts de la liste ──────────────────────────────
+    @extend_schema(
+        parameters=[sd.P_ARCHIVED],
+        responses=inline_serializer('CrmLeadCompteurs', {
+            'total': serializers.IntegerField(),
+            'par_etape': serializers.DictField(child=serializers.IntegerField()),
+            'archives': serializers.IntegerField(),
+            'perdus': serializers.IntegerField(),
+            'opposes': serializers.IntegerField(),
+            'sans_responsable': serializers.IntegerField(),
+            'en_retard': serializers.IntegerField(),
+            'aujourdhui': serializers.IntegerField(),
+        }))
+    @action(detail=False, methods=['get'], url_path='compteurs',
+            permission_classes=[IsAnyRole])
+    def compteurs(self, request):
+        """Les nombres de la liste, dans la portée du rôle (contrat
+        ``contract_samples/lead_compteurs.json``)."""
+        from .leads_selectors import compteurs_leads
+        return Response(compteurs_leads(
+            self.get_queryset(), request.user.company, request.user,
+            archived=texte_param(request, 'archived')))
 
     # ── FG28 — Filtre SLA non contactés ──────────────────────────────────────
     @extend_schema(responses=sd.OBJ)

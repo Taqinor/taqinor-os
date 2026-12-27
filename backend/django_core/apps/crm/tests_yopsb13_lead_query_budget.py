@@ -7,6 +7,8 @@ touche via owner_nom/owner_poste/owner_avatar/client_nom/devis) et vérifie
 que le compte de requêtes ne bouge pas. Casser volontairement le
 select_related/prefetch_related de LeadViewSet (apps/crm/views.py) fait
 échouer ce test — c'est le contrat de la garde N+1 (YOPSB13)."""
+import datetime
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -14,6 +16,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from apps.crm.models import Client, Lead
+from apps.crm.stages import STAGES
+from core.dates import aujourd_hui_local
 from core.test_utils import AssertQueryBudgetMixin
 
 User = get_user_model()
@@ -87,3 +91,115 @@ class LeadListQueryBudgetTests(AssertQueryBudgetMixin, TestCase):
         with self.assertMaxQueries(15):
             resp = self.api.get(LEADS_URL)
         self.assertEqual(resp.status_code, 200)
+
+
+class _BaseCompteurs(TestCase):
+    """Des leads mélangés : étapes, archivés, perdus, opposés, sans
+    responsable, rappels passés / du jour / à venir, deux sociétés."""
+
+    URL = '/api/django/crm/leads/compteurs/'
+
+    def setUp(self):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+
+        self.company = Company.objects.create(
+            nom='Compteurs SARL', slug='l5f022')
+        self.autre = Company.objects.create(
+            nom='Voisine SARL', slug='l5f022-autre')
+        role = Role.objects.create(
+            company=self.company, nom='Commercial',
+            permissions=list(COMMERCIAL_PERMISSIONS))
+        self.commercial, self.collegue = [
+            User.objects.create_user(
+                username=nom, password='x', company=self.company, role=role)
+            for nom in ('l5f022-com', 'l5f022-collegue')]
+        self.direction = User.objects.create_user(
+            username='l5f022-dir', password='x', role_legacy='admin',
+            company=self.company)
+
+    def _semer(self, nombre, company=None, debut=0):
+        # Loin du jour (30 jours) : le seuil de « en retard » (jours ouvrés)
+        # ne peut pas déplacer une ligne d'un week-end à l'autre.
+        aujourdhui = aujourd_hui_local()
+        rappels = (None, aujourdhui - datetime.timedelta(days=30), aujourdhui,
+                   aujourdhui + datetime.timedelta(days=30))
+        etapes = STAGES[:-1]  # la dernière reste vide : elle doit rendre 0
+        for i in range(debut, debut + nombre):
+            lead = Lead.objects.create(
+                company=company or self.company, nom=f'Prospect {i}')
+            Lead.objects.filter(pk=lead.pk).update(
+                owner=(self.commercial, self.collegue, None)[i % 3],
+                stage=etapes[i % len(etapes)],
+                is_archived=i % 7 == 0,
+                perdu=i % 5 == 0,
+                ne_plus_contacter=i % 11 == 0,
+                relance_date=rappels[(i // 2) % 4],
+                canal=(Lead.Canal.META_ADS, Lead.Canal.REFERENCE)[(i // 3) % 2],
+                type_installation=(
+                    Lead.TypeInstallation.RESIDENTIEL,
+                    Lead.TypeInstallation.AGRICOLE)[(i // 4) % 2],
+                ville=('Casablanca', 'Rabat')[(i // 5) % 2])
+
+    def _lire(self, user, **params):
+        resp = _api(user).get(self.URL, params)
+        self.assertEqual(resp.status_code, 200, getattr(resp, 'data', resp))
+        return resp.data
+
+    def _attendu(self, garder=lambda lead: True, archived=None):
+        """Le même compte, fait en Python sur les mêmes leads."""
+        aujourdhui = aujourd_hui_local()
+        leads = [x for x in Lead.objects.filter(company=self.company)
+                 if garder(x)]
+        liste = [x for x in leads
+                 if archived == 'all'
+                 or x.is_archived == (archived == 'only')]
+        vivants = [x for x in liste if not x.is_archived]
+        return {
+            'total': len(liste),
+            'par_etape': {
+                etape: sum(x.stage == etape for x in liste)
+                for etape in STAGES},
+            'archives': sum(x.is_archived for x in leads),
+            'perdus': sum(x.perdu for x in liste),
+            'opposes': sum(x.ne_plus_contacter for x in liste),
+            'sans_responsable': sum(x.owner_id is None for x in liste),
+            'en_retard': sum(
+                x.relance_date is not None and x.relance_date < aujourdhui
+                for x in vivants),
+            'aujourdhui': sum(x.relance_date == aujourdhui for x in vivants),
+        }
+
+
+class LeadCompteursTests(_BaseCompteurs):
+    """L5F-022 — ``GET crm/leads/compteurs/``."""
+
+    def setUp(self):
+        super().setUp()
+        self._semer(60)
+        self._semer(9, company=self.autre, debut=100)
+
+    def test_chaque_nombre_egale_le_compte_en_python(self):
+        attendu = self._attendu()
+        recu = self._lire(self.direction)
+        self.assertEqual(recu, attendu)
+        # Le jeu de données exerce vraiment chaque nombre.
+        for cle in attendu:
+            self.assertTrue(attendu[cle], cle)
+        self.assertEqual(list(recu['par_etape']), list(STAGES))
+        self.assertEqual(recu['par_etape'][STAGES[-1]], 0)
+
+    def test_un_commercial_ne_compte_que_les_siens(self):
+        attendu = self._attendu(lambda x: x.owner_id == self.commercial.pk)
+        self.assertEqual(self._lire(self.commercial), attendu)
+        self.assertEqual(attendu['sans_responsable'], 0)
+        self.assertLess(attendu['total'], self._attendu()['total'])
+
+    def test_sans_droit_de_lecture_crm_refuse(self):
+        from apps.roles.models import Role
+        role = Role.objects.create(
+            company=self.company, nom='Sans CRM', permissions=[])
+        inconnu = User.objects.create_user(
+            username='l5f022-rien', password='x', company=self.company,
+            role=role)
+        self.assertEqual(_api(inconnu).get(self.URL).status_code, 403)
