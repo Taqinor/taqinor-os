@@ -238,6 +238,19 @@ describe('CADV134 — Visite faite en un geste', () => {
     expect(screen.queryByTestId('devis-final-propose')).not.toBeInTheDocument()
   })
 
+  it('Z34 — fiche d’exemple : la boîte dit « répétition », rien n’est annoncé, la fiche se relit', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [ligne({ id: 3, statut: 'brouillon', date_prevue: '2026-12-12' })] } })
+    visitesApi.getVisite.mockResolvedValue({ data: { ...AGREGAT, statut: 'brouillon', date_prevue: '2026-12-12', exemple: true } })
+    visitesApi.constaterVisite.mockResolvedValue({ data: { ...AGREGAT, statut: 'terminee', exemple: true } })
+    const onConstat = vi.fn()
+    render(<MemoryRouter><VisiteTab leadId={118} exemple onConstat={onConstat} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: /^Visite faite/ }))
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining(
+      'Répétition : la visite d’exemple sera notée faite. Rien n’est réellement posé.'))
+    expect(window.confirm).not.toHaveBeenCalledWith(expect.stringContaining('Débrief'))
+    await waitFor(() => expect(onConstat).toHaveBeenCalledTimes(1))
+  })
+
   it('annuler la boîte n’envoie rien', async () => {
     avecVisite('2026-12-12')
     window.confirm = vi.fn(() => false)

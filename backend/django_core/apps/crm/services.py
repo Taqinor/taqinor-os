@@ -47,7 +47,7 @@ from .visites_rdv import (  # façade
 
 from .visites_retour_lead import journaliser_visite  # façade
 
-from .cadence_visite import dater_visite_exemple  # façade
+from .cadence_visite import dater_visite_exemple, noter_visite_exemple_faite  # façade
 
 from .cadence_messages import (  # façade
     _corps_pour_segment,
@@ -192,7 +192,7 @@ from .visites import (  # réexport public délibéré
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
 __all__ = [
     'OuvreMonExemple', 'accord_exemple', 'creer_exemple', 'exemple_de', 'resume_exemple', 'retirer_exemple',
-    'GESTE_REFUSE', 'dater_visite_exemple', 'lead_ouvrable',
+    'GESTE_REFUSE', 'dater_visite_exemple', 'noter_visite_exemple_faite', 'lead_ouvrable',
     'CALLBACK_REQUESTED_MARKER', 'CHAMP_AUTO_CADENCE', 'CHAMP_AUTO_INCHANGE', 'CHAMP_AUTO_INVALIDE',
     'COOKIE_APPAREIL', 'COOKIE_EQUIPE', 'PUBLIC_LEAD_WRITABLE_FIELDS',
     'SIGNAL_PROPOSITION_ROUVERTE', '_apply_meta_form_extras', '_company_fallback_managers',

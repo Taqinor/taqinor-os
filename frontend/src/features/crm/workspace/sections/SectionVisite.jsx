@@ -182,11 +182,14 @@ export default function SectionVisite({ state, setField, errors = {}, mode, refD
           <label className="pdf-toggle">
             <input
               id="lf-visite-effectuee" data-field-anchor="lf-visite-effectuee"
-              type="checkbox" checked={visiteEffectuee}
+              type="checkbox" checked={visiteEffectuee} disabled={exemple}
               onChange={(e) => setField('visite_effectuee', e.target.checked)}
             />
             <span>Visite effectuée</span>
           </label>
+          {exemple && (
+            <p className="m-0 mt-1 text-xs text-muted-foreground">Se coche quand la visite est notée faite, onglet « Visite ».</p>
+          )}
         </div>
         <div className="form-group fg-grow">
           <FormField label="Notes de visite" htmlFor="lf-visite-notes" error={errors.visite_notes}>

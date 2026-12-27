@@ -109,7 +109,7 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, repere, children
   )
 }
 
-export default function VisiteTab({ leadId, exemple, datePrevue }) {
+export default function VisiteTab({ leadId, exemple, datePrevue, onConstat }) {
   const navigate = useNavigate()
   const [visites, setVisites] = useState([])
   const [loading, setLoading] = useState(true)
@@ -153,6 +153,7 @@ export default function VisiteTab({ leadId, exemple, datePrevue }) {
 
   const apresConstat = (agregat) => {
     setConstatIci(agregat.id)
+    if (exemple) onConstat?.() // Z34 — la fiche relit « Visite effectuée »
     setRiche(agregat)
     setVisites((liste) => liste.map((v) => (v.id === agregat.id ? {
       ...v, statut: agregat.statut, statut_libelle: STATUT_VISITE_LABEL[agregat.statut] ?? v.statut_libelle,

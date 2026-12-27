@@ -118,6 +118,17 @@ describe('VISCAD5 SectionVisite', () => {
       'Date gardée. Notez maintenant la visite depuis l’onglet « Visite ». Rien n’est réellement planifié.')
   })
 
+  it('Z34 — fiche d’exemple : « Visite effectuée » ne se coche pas à la main (le serveur le refuse)', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
+    const { unmount } = render(<SectionVisite state={initState({ lead: { id: 1489, exemple: true }, mode: 'edit' })} {...base} />)
+    const coche = screen.getByRole('checkbox', { name: 'Visite effectuée' })
+    expect(coche).toBeDisabled()
+    expect(screen.getByText('Se coche quand la visite est notée faite, onglet « Visite ».')).toBeInTheDocument()
+    unmount()
+    render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
+    expect(screen.getByRole('checkbox', { name: 'Visite effectuée' })).toBeEnabled()
+  })
+
   it('AppointmentBooker (RDV général) est REPLIÉ derrière une disclosure, jamais supprimé', async () => {
     crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [] } })
     render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
