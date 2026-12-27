@@ -45,7 +45,8 @@ def nombre_de_panneaux(devis):
     """Les panneaux VENDUS (somme des lignes panneau), ``0`` sans ligne panneau."""
     from apps.ventes.domain.classe_ligne import texte_de_panneau
     return int(round(sum(_num(ligne.quantite) for ligne in _lignes(devis)
-                         if texte_de_panneau(ligne, ligne.designation, getattr(ligne.produit, 'nom', ''), devis=devis))))
+                         if texte_de_panneau(
+                             ligne, ligne.designation, getattr(ligne.produit, 'nom', ''), devis=devis))))
 
 
 def _part_forfait(ligne, nombre, geles):

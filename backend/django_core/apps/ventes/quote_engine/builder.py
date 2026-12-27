@@ -24,7 +24,7 @@ from . import i18n_labels as _i18n
 # (move only) ; builder n'importe ici que ceux qu'il utilise lui-même.
 from .lignes_classement import (
     _LigneArgentPdf, _drapeau_classe_par_role, _is_battery,
-    _is_hybrid_inverter, _is_offgrid_inverter, _is_reseau_inverter,
+    _is_hybrid_inverter, _is_offgrid_inverter, _is_panel, _is_reseau_inverter,
     _item_classement, _item_du_devis, _item_marque, _parse_marque,
     kwc_des_lignes, panneaux_et_watt_lu,
 )
@@ -312,12 +312,13 @@ def _panneaux_variantes(lignes) -> bool:
     d'options DIFFÉRENTES — il ne décrit plus aucune option. Même classifieur
     que le compte (désignation ET nom du produit lié).
     """
-    from apps.ventes.domain.classe_ligne import texte_de_panneau
+    from apps.ventes.domain.classe_ligne import comme_envoye
     for li in lignes:
         if not _variante_de_ligne(li):
             continue
         produit = getattr(li, "produit", None)
-        if texte_de_panneau(li, getattr(li, "designation", ""), getattr(produit, "nom", "")):
+        if _is_panel(getattr(li, "designation", "") or "", getattr(produit, "nom", "") or "",
+                     prestation_exclue=not comme_envoye(li, None)):
             return True
     return False
 
