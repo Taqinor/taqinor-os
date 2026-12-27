@@ -153,6 +153,7 @@ def archiver(calepinage, *, user=None):
     from apps.trash.services import journaliser_suppression
 
     from .journal import journaliser_lien_devis, noter
+    from .liens import etudes_suivent_le_lien
 
     if calepinage is None or not getattr(calepinage, 'pk', None):
         raise ArchivageInvalide(
@@ -188,6 +189,7 @@ def archiver(calepinage, *, user=None):
     if devis_detache:
         journaliser_lien_devis(calepinage, ancien=devis_detache,
                                nouveau=None, user=user)
+        etudes_suivent_le_lien(calepinage.company_id, devis_detache)
     noter(calepinage, 'Calepinage archivé (corbeille).', user=user)
     return element
 

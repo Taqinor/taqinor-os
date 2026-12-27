@@ -293,12 +293,45 @@ def _cible_dite_juste(entree, calepinage):
 _DITES_JUSTES = {'onduleur_de_l_atelier': _onduleur_dit_juste, 'consommation_facture_lead': _cible_dite_juste}
 
 
-def avec_phrases_justes(servi, calepinage):
-    """``servi`` avec ``suppose[]`` tel qu'il se LIT. Posé par la vue seule, sur sa réponse : ni résultat
+#: Lot 90, A21 — l'onglet de l'étape Toit où se saisit la puissance du module d'une surface (la façade n'en a pas).
+CIBLES_PUISSANCE_SURFACE = {'sol': {'onglet': 'terrain', 'champ': 'cal-terrain-puissanceWc'},
+                            'ombriere': {'onglet': 'ombriere', 'champ': 'cal-ombriere-puissanceWc'}}
+
+
+def _suppositions_des_surfaces(servi, layout):
+    """Lot 90, A21 — une entrée par surface de pose qui porte des modules sans « Module — puissance (Wc) » : son kWc
+    (``pose.pans[]``) est compté au module désigné du calepinage, et le devis la refuse. Rien quand aucun kWc n'est
+    compté : l'absence est déjà dite."""
+    from apps.ventes.services import pans_du_document
+    from core.calepinage.pans_poses import nom_ecran_de_surface
+
+    comptes = {pan.get('cle'): pan for pan in (servi.get('pose') or {}).get('pans') or () if isinstance(pan, dict)}
+    entrees = []
+    for pan in pans_du_document(layout) if isinstance(layout, dict) else ():
+        kwc = (comptes.get(pan['cle']) or {}).get('kwc')
+        if pan['kind'] == 'toit' or not pan['modules'] or pan.get('module_wc') or not kwc:
+            continue
+        nom, onglet = nom_ecran_de_surface(pan['kind'])
+        puissance = round(kwc * 1000.0 / pan['modules'], 1)
+        entrees.append({
+            'code': 'puissance_module_surface',
+            'libelle': '%s « %s » : puissance du module non renseignée, %s Wc supposés (le module désigné) pour ses %d '
+                       'modules' % (nom, pan['libelle'], ('%g' % puissance).replace('.', ','), pan['modules']),
+            'valeur': puissance,
+            'champ': 'Module — puissance (Wc)%s' % (',' + onglet if onglet else ''),
+            'cible': dict(CIBLES_PUISSANCE_SURFACE[pan['kind']]) if pan['kind'] in CIBLES_PUISSANCE_SURFACE else None})
+    return entrees
+
+
+def avec_phrases_justes(servi, calepinage, layout=None):
+    """``servi`` avec ``suppose[]`` tel qu'il se LIT, puissances de module supposées comprises (``layout`` : la pose
+    servie quand ce n'est pas celle du calepinage, une variante). Posé par la vue seule, sur sa réponse : ni résultat
     rangé, ni empreinte changée (``empreinte_livrable`` hache ``suppose`` en entier)."""
     suppose = servi.get('suppose') or []
     justes = [_DITES_JUSTES[entree['code']](entree, calepinage) if entree.get('code') in _DITES_JUSTES else entree
               for entree in suppose]
+    pose = getattr(calepinage, 'roof_layout', None) if layout is None else layout
+    justes += _suppositions_des_surfaces(servi, pose)
     return servi if justes == suppose else dict(servi, suppose=justes)
 
 

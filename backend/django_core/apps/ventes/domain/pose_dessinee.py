@@ -63,7 +63,8 @@ def pans_dessines(devis):
     try:
         if not pans and layout:
             pans = extract_roof_config(layout, toit_plat_corrige=True).get('pans')
-        lus = [(p.get('nb_panneaux'), p, True) for p in pans or () if isinstance(p, dict)]
+        lus = [(p.get('nb_panneaux'), p, True) for p in pans or ()
+               if isinstance(p, dict) and not p.get('kind')]  # une surface de pose est lue du dessin, ci-dessous
         if layout.get('poseSurfaces'):
             lus += [(p.get('modules'), p, False) for p in pans_vendus(pans_du_document(layout))
                     if p.get('kind') != 'toit']

@@ -20,6 +20,8 @@ MOTIF_SURFACES = ('une surface posée n’a pas été simulée : '
 #: ACAL1008 — rien d'une conception « rapide » (ACAL1006) ne sort côté client.
 MOTIF_CONCEPTION_RAPIDE = ("conception rapide non vérifiée : "
                            "enregistrez-la dans l'atelier")
+MOTIF_AUCUN_LIEN = 'aucun calepinage lié'
+MOTIF_AUCUNE_SIMULATION = 'aucune simulation du calepinage'
 
 
 def conception_rapide(calepinage):
@@ -231,6 +233,15 @@ def _productible_pose_servi(devis_id, company, *, tolerance_kwc_ratio):
     return productible_pose_du_calepinage(
         calepinage, variante=variante,
         tolerance_kwc_ratio=tolerance_kwc_ratio)
+
+
+def motif_sans_pose(devis_id, company):
+    """Lot 90, A12 — pourquoi :func:`productible_pose_servi` ne rend rien : aucun calepinage lié, une conception
+    rapide, ou un calepinage LIÉ dont la pose n'est pas simulée (il se disait « aucun calepinage lié »)."""
+    calepinage = _calepinage_lisible_pour_devis(devis_id, company)
+    if calepinage is None:
+        return MOTIF_AUCUN_LIEN
+    return MOTIF_CONCEPTION_RAPIDE if conception_rapide(calepinage) else MOTIF_AUCUNE_SIMULATION
 
 
 def _reseau_interdit(fournisseur):

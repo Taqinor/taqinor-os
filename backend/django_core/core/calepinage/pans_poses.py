@@ -32,6 +32,12 @@ _NOM_ECRAN_SURFACE = (
     ('facade', ('Façade', '')),
 )
 
+
+def nom_ecran_de_surface(kind):
+    """``(nom, onglet)`` d'une surface de pose avec les mots de l'écran."""
+    return dict(_NOM_ECRAN_SURFACE)[kind]
+
+
 #: Lot 22 (reprise 7ebc45ff7) — la SUITE à donner propre au générateur : le
 #: bouton « Générer le devis » n'existe que sur sa route (pré-vol
 #: ``validate_composition_for_layout``, porté par ``pan['refus']``). Les
@@ -282,7 +288,7 @@ def _pan_de_surface(index, surface):
         # ACAL935 — la phrase dit QUOI faire et OÙ, avec les mots de
         # l'écran (le nom interne du champ n'apparaît jamais ; sa clé,
         # ``refus_champ``, reste le contrat du corps de refus).
-        nom_surface, onglet = dict(_NOM_ECRAN_SURFACE)[kind]
+        nom_surface, onglet = nom_ecran_de_surface(kind)
         # Lot 22 — même partage que le pan de toit : la suite « Générer
         # le devis » sur la seule route du générateur.
         pan['refus_sans_suite'] = (

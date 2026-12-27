@@ -227,3 +227,21 @@ class CibleDeLaJustificationTest(SimpleTestCase):
         self.assertEqual(ligne['cible']['champ'], 'acal154-champ-justification_continuite')
         point, = pret_a_envoyer._points_du_dossier([self.MOTIF], 'Corriger le dossier électrique')
         self.assertEqual(point['cible'], CIBLE_JUSTIFICATION_TERRE)
+
+    def test_lot90_dossier_a_completer_mene_a_la_premiere_case_vide(self):
+        """Lot 90, A19 — « Régler » ouvrait le Verdict, un texte sans champ. Les motifs viennent du vrai calcul du
+        raccordement ; chaque saisie faite passe à la case vide suivante ; plus aucune case vide : le Verdict."""
+        from apps.calepinage.services import electrique, pret_a_envoyer
+        from apps.calepinage.services.raccordement import verdicts_raccordement
+
+        saisie, vues = {}, []
+        for cle, valeur in (('puissance_souscrite_kva', 20), ('phases', 3), ('tension_nominale_v', 400), (None, None)):
+            motifs = [{'code': 'NORME_NON_APPLICABLE', 'statut': 'omis', 'libelle': 'Aucune norme', 'source': ''}]
+            motifs += [electrique._motif_du_verdict(v) for v in verdicts_raccordement(None, saisie)['verdicts']]
+            ligne = pret_a_envoyer._verdict_electrique({'etat': 'a_completer', 'points': len(motifs), 'motifs': motifs})
+            self.assertEqual((ligne['etat'], ligne['valeur_texte']), ('a_regler', 'À compléter'))
+            vues.append((ligne['cible']['onglet'], ligne['cible']['champ']))
+            saisie[cle] = valeur
+        self.assertEqual(vues, [
+            ('raccordement', 'calx244-champ-puissance_souscrite_kva'), ('raccordement', 'calx244-champ-phases'),
+            ('raccordement', 'calx244-champ-tension_nominale_v'), ('verdict-electrique', '')])

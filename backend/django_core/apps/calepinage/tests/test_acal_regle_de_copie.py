@@ -1146,6 +1146,32 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertNotIn('n’est pas repris', note)  # averti peut-être, jamais remplacé
         self.assertEqual(self._onduleurs_du_devis(), [self.p150.nom])
 
+    def test_lot90_un_onduleur_designe_hors_du_catalogue_de_vente_n_est_pas_dit_designe(self):
+        """Lot 90, A20 — le bandeau de la conception disait l'onduleur hors du catalogue de vente, le contrôle
+        « Matériel électrique désigné » restait vert. Un seul jugement : la phrase du bandeau est celle du contrôle."""
+        from apps.stock.models import Produit
+        from apps.ventes.conception.porte_calepinage import designations_ecartees
+
+        self._poser({'onduleur_produit': self.p4.pk, 'nombre_onduleurs': 1})
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+
+        def materiel():
+            (ligne,) = [c for c in self.api.get(url + 'pret-a-envoyer/').data['controles']
+                        if c['code'] == 'materiel_designe']
+            return ligne
+        self.assertNotEqual(materiel()['etat'], 'a_regler')
+        prix = Produit.objects.get(pk=self.p4.pk).prix_vente
+        for champs, dit in (({'prix_vente': 0}, "n'a pas de prix de vente"),
+                            ({'prix_vente': prix, 'is_archived': True}, "n'est plus au catalogue de vente")):
+            with self.subTest(champs=champs):
+                Produit.objects.filter(pk=self.p4.pk).update(**champs)
+                ligne = materiel()
+                self.assertEqual((ligne['etat'], ligne['valeur_texte']),
+                                 ('a_regler', 'Désigné, absent du catalogue de vente'))
+                self.assertIn(dit, ligne['cause'])
+                (bandeau,) = designations_ecartees(self.company, self.calepinage.pk)
+                self.assertEqual(ligne['cause'], bandeau['message'])
+
     def _entree_lue_sans_ecrire(self):
         """``GET entree-electrique/`` de la copie ; la ligne du calepinage relue avant et après est la même."""
         avant = Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
@@ -1486,6 +1512,46 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertEqual(self._lignes_onduleur(devis), [(nom, 3)])
         apercu = self.api.get(url + 'apercu-devis/').data
         self.assertEqual([e for e in apercu['ecarts'] if e['champ'] == 'nombre_onduleurs'], [])
+
+    def test_lot90_la_copie_reprend_l_onduleur_du_devis_quand_la_conception_n_en_donne_aucun(self):
+        """Lot 90, A22 — l'étape Électrique de l'original affiche l'onduleur de son devis lié (R92-12) ; la copie ne
+        lisait que celui de la conception, n'écrivait rien et relisait le sien au catalogue. Elle reprend celui que
+        l'original affiche, marqué « repris de l'original »."""
+        self._pose_au_seuil_par_defaut()
+        _reponse, devis = self._generer()
+        (nom, _un), = self._lignes_onduleur(devis)
+        original = self.calepinage.pk
+        carte = self.api.get('/api/django/calepinage/calepinages/%s/entree-electrique/' % original).data['materiel']
+        self.assertEqual(carte['onduleur']['designation'], nom)
+        reponse = self.api.post('/api/django/calepinage/calepinages/%s/dupliquer/' % original,
+                                {'lead': self.lead_2.pk}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        resultat = Calepinage.objects.get(pk=reponse.data['calepinage']).resultat or {}
+        produit = devis.lignes.get(designation=nom).produit_id
+        self.assertEqual((resultat.get('entree_electrique') or {}).get('onduleur_produit'), produit)
+        self.assertEqual(resultat['onduleur_repris'], {'calepinage': original, 'onduleur_produit': produit})
+
+    def test_lot90_un_champ_au_sol_sans_puissance_de_module_dit_celle_qui_est_supposee(self):
+        """Lot 90, A21 — 16 modules au sol sans « Module — puissance (Wc) » : l'en-tête disait un kWc, compté au module
+        désigné à l'étape Électrique sans le dire, alors que le devis était refusé. Le résultat dit la supposition et la
+        case à remplir ; la case remplie, plus rien n'est supposé."""
+        champ = {'id': 'champ-1', 'kind': 'sol', 'label': 'Champ sud', 'tiltDeg': 20, 'rowAzimuthDeg': 180,
+                 'engine': {'modules': 16}}
+        self._poser({'module_produit': self.p710.pk})
+
+        def servi(**saisi):
+            Calepinage.objects.filter(pk=self.calepinage.pk).update(
+                roof_layout={'version': 2, 'zones': [], 'poseSurfaces': [dict(champ, **saisi)]})
+            data = self.api.get('/api/django/calepinage/calepinages/%s/resultat/' % self.calepinage.pk).data
+            return data['pose']['kwc'], [s for s in data['suppose'] if s['code'] == 'puissance_module_surface']
+
+        self.assertEqual(servi(), (11.36, [{
+            'code': 'puissance_module_surface', 'valeur': 710.0,
+            'libelle': 'Champ au sol « Champ sud » : puissance du module non renseignée, 710 Wc supposés (le module '
+                       'désigné) pour ses 16 modules',
+            'champ': 'Module — puissance (Wc), dans l’étape Toit, onglet Terrain (mode Expert)',
+            'cible': {'onglet': 'terrain', 'champ': 'cal-terrain-puissanceWc'}}]))
+        self.assertEqual(servi(moduleWc=700), (11.2, []))
 
     def test_74_un_devis_envoye_accepte_ou_signe_ne_prend_pas_le_nombre_saisi(self):
         """Lot 74 — figé : ni les lignes, ni le total, ni le statut ne bougent après un nombre saisi (refusé 409

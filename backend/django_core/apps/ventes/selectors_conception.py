@@ -174,6 +174,13 @@ def _production_nulle(lu):
     return production_nulle_lue(lu)
 
 
+def designations_refusees(calepinage):
+    """Lot 90, A20 — les phrases des matériels désignés à l'étape Électrique que le catalogue de vente refuse :
+    le jugement même du bandeau de la conception (``porte_calepinage.designations_ecartees``)."""
+    from .conception.porte_calepinage import designations_ecartees
+    return [e['message'] for e in designations_ecartees(calepinage.company, calepinage.pk, calepinage)]
+
+
 def _batterie_choisie(version, lu):
     """D-ACAL-366 — le choix du vendeur que la fiche et l'atelier disent tous deux : écrit dans la pose du calepinage
     de la version (``lu``), sinon du calepinage ouvert du lead, sinon sur la fiche. Une LISTE ne le demande pas."""
