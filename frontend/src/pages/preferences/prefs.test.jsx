@@ -225,11 +225,14 @@ describe('Mes préférences — mon numéro de téléphone', () => {
   })
 
   it('montre le numéro du compte et enregistre le nouveau', async () => {
+    const dit = vi.fn()
+    window.addEventListener('pem:numero-enregistre', dit, { once: true })
     ouvrir()
     expect(screen.getByLabelText('Mon numéro de téléphone')).toHaveValue('0612000001')
     saisir('06 12 00 00 02')
     expect(await screen.findByText('Numéro enregistré.')).toBeInTheDocument()
     expect(api.patch).toHaveBeenCalledWith('/auth/me/telephone/', { phone_number: '06 12 00 00 02' })
+    expect(dit).toHaveBeenCalled()
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/auth/me/', expect.anything()))
   })
 

@@ -7,6 +7,8 @@ import { creerFicheExemple, lireFicheExemple, retirerFicheExemple } from './pris
 
 // A2-09 — l'écran et la carte lisent chacun la fiche : un geste fait sur l'un se dit à l'autre.
 const CHANGEE = 'pem:fiche-exemple'
+// A4-03 — dit par « Mes préférences » : les boutons de la fiche ouverte doivent le reprendre.
+export const NUMERO_ENREGISTRE = 'pem:numero-enregistre'
 const annoncer = (fiche) => window.dispatchEvent(new CustomEvent(CHANGEE, { detail: fiche }))
 
 export default function useFicheExemple(actif) {

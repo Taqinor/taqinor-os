@@ -6,11 +6,11 @@
    se fait ici, sans fenêtre de confirmation — les gestes déjà faits restent acquis.
    A4-02 : `avis` ne dit que le numéro manquant ; il s'ajoute ici, puis la page est rechargée
    pour que tous ses boutons Appeler et WhatsApp le reprennent. */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, Input } from '../../../ui'
 import { ajouterMonNumero } from './priseEnMainApi'
-import useFicheExemple from './useFicheExemple'
+import useFicheExemple, { NUMERO_ENREGISTRE } from './useFicheExemple'
 
 export default function BandeauExemple({ className = '', onRetiree, onNumero = () => window.location.reload() }) {
   const avisPasse = useLocation().state?.avisExemple
@@ -20,6 +20,13 @@ export default function BandeauExemple({ className = '', onRetiree, onNumero = (
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState('')
   const [numero, setNumero] = useState('')
+
+  useEffect(() => {
+    if (!avis) return undefined
+    const reprendre = () => onNumero()
+    window.addEventListener(NUMERO_ENREGISTRE, reprendre)
+    return () => window.removeEventListener(NUMERO_ENREGISTRE, reprendre)
+  }, [avis, onNumero])
 
   const enregistrerNumero = async (e) => {
     e.preventDefault()

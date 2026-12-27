@@ -78,4 +78,13 @@ describe('BandeauExemple', () => {
     await waitFor(() => expect(recharger).toHaveBeenCalled())
     expect(ajouterMonNumero).toHaveBeenCalledWith('0600000000')
   })
+
+  it('A4-03 : le numéro enregistré dans « Mes préférences » est repris aussitôt', async () => {
+    lireFicheExemple.mockResolvedValue({ fiche: { ...FICHE, telephone: '', avis: 'Ajoutez votre numéro.' } })
+    const recharger = vi.fn()
+    render(<MemoryRouter><BandeauExemple onNumero={recharger} /></MemoryRouter>)
+    await screen.findByText('Ajoutez votre numéro.')
+    act(() => { window.dispatchEvent(new Event('pem:numero-enregistre')) })
+    expect(recharger).toHaveBeenCalled()
+  })
 })

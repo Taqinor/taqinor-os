@@ -44,6 +44,7 @@ import {
   // NTMOB22 — mode « une main » (terrain).
   getOneHandPref, setOneHandPref,
 } from './prefs'
+import { NUMERO_ENREGISTRE } from '../../features/onboarding/priseEnMain/useFicheExemple'
 
 // NTMOB6 — sélecteur de démarrage par rôle : « revenir au dashboard classique
 // via le menu ». `mobile_home_route` vit CÔTÉ SERVEUR (/auth/me), pas en
@@ -152,6 +153,7 @@ function MonTelephone() {
       await dispatch(fetchMe())
       setSaisie(null)
       setEtat({ envoi: false, fait: true, refus: null })
+      window.dispatchEvent(new Event(NUMERO_ENREGISTRE))
     } catch (err) {
       const dit = err.response?.data?.phone_number
       setEtat({ envoi: false, fait: false, refus: [dit].flat().filter(Boolean).join(' ') || 'Numéro non enregistré. Réessayez.' })
