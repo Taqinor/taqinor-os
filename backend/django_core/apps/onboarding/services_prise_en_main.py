@@ -11,6 +11,7 @@ from collections import Counter
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.dispatch import receiver
 from django.utils import timezone
 from rest_framework.exceptions import (
     NotFound, PermissionDenied, ValidationError,
@@ -190,8 +191,9 @@ def marquer_sait_deja(acteur, accord, geste, precision=''):
     prevenir_le_referent(accord)
 
 
+@receiver(preuves.geste_coche)
 @transaction.atomic
-def prevenir_le_referent(accord):
+def prevenir_le_referent(accord, **signal):
     """B5-05 — une fois par référent, à l'instant où « Prêt » devient
     possible : la cloche le lui dit, le journal retient que c'est fait."""
     # Le verrou évite deux cloches pour deux lectures simultanées.
