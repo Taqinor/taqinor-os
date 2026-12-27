@@ -174,6 +174,24 @@ Corrigé :
 L'écran n'attend que ces deux appels. Les 34,8 s et 36,2 s, relevées pendant des 502, viennent probablement de l'ERP d'essai saturé : non
 prouvé, ses journaux n'ont pas été lus. Pour trancher : rejouer le clic sur la pile de revue au repos, onglet réseau ouvert.
 
+## P4 — ACAL1426 et ACAL384, images de référence : produites, PAS ENCORE AU DÉPÔT
+
+Le workflow `calepinage-visuel-images.yml` les produit sur le runner et les compare dans une seconde passe ; run 52152115894 réussi sur
+08d08b37d4. Le stockage des artefacts GitHub est refusé par le réseau de cette session (403) : je ne peux ni les télécharger ni les ranger.
+Je n'ai pas commité celles de ma machine, la spec exige celles du runner.
+
+En regardant les mêmes huit images produites ici, un défaut trouvé et corrigé : dans la colonne étroite du mode Expert, la pastille
+« 5 points à régler (toutes les étapes) » débordait de son fond (`55-etape-documents.css`). Il faut donc prendre les images d'un run
+**postérieur à ce commit** (numéro donné plus bas). Vu sans le corriger : à 1280 px, « Enregistrer le calepinage » tient sur deux lignes.
+
+Reste à faire depuis le poste local, à la racine du dépôt :
+
+```bash
+gh run download @@RUN@@ -n calepinage-visuel-images -D frontend/e2e
+```
+
+Vérifier que les 8 PNG arrivent sous `frontend/e2e/calepinage-visuel.spec.js-snapshots/`, les regarder, les commiter.
+
 ## P6 — tâches encore ouvertes, une ligne chacune
 
 @@E2E@@
