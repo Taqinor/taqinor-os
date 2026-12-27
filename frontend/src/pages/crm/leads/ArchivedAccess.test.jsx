@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
 
-/* Incident 02/10/2026 — le lead « ouissam merbahi » archivé « avait disparu » :
+/* Incident 02/10/2026 — un lead réel archivé « avait disparu » :
    l'accès aux archivés était la dernière rangée du panneau « Filtres », la
    recherche ne regardait que les actifs, et un lien ?lead=<id> vers un lead
    archivé n'ouvrait rien. Trois accès, trois gardes. */
@@ -10,7 +10,7 @@ vi.mock('../../../features/crm/useCanaux', () => ({
   default: () => ({ options: [], labels: {} }),
 }))
 vi.mock('../../../api/crmApi', () => ({
-  default: { getLead: vi.fn(() => Promise.resolve({ data: { id: 1569, nom: 'ouissam merbahi', is_archived: true } })) },
+  default: { getLead: vi.fn(() => Promise.resolve({ data: { id: 1569, nom: 'karim essai', is_archived: true } })) },
 }))
 
 import crmApi from '../../../api/crmApi'
@@ -43,18 +43,18 @@ describe('FilterBar — accès VISIBLE aux leads archivés', () => {
 describe('ArchivedSearchHint — une recherche sans résultat propose les archivés', () => {
   it('aucun lead actif trouvé → proposition, et le clic élargit', () => {
     const onWiden = vi.fn()
-    render(<ArchivedSearchHint q="merbahi" archived="actifs" count={0} loading={false} onWiden={onWiden} />)
-    expect(screen.getByRole('status')).toHaveTextContent('Aucun lead actif ne correspond à « merbahi »')
+    render(<ArchivedSearchHint q="essai" archived="actifs" count={0} loading={false} onWiden={onWiden} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Aucun lead actif ne correspond à « essai »')
     fireEvent.click(screen.getByRole('button', { name: 'Chercher aussi dans les leads archivés' }))
     expect(onWiden).toHaveBeenCalledTimes(1)
   })
 
   it.each([
-    ['des résultats existent', { q: 'merbahi', archived: 'actifs', count: 2, loading: false }],
+    ['des résultats existent', { q: 'essai', archived: 'actifs', count: 2, loading: false }],
     ['pas de recherche', { q: '  ', archived: 'actifs', count: 0, loading: false }],
-    ['déjà élargi à Tous', { q: 'merbahi', archived: 'tous', count: 0, loading: false }],
-    ['déjà sur les archivés', { q: 'merbahi', archived: 'seuls', count: 0, loading: false }],
-    ['chargement en cours', { q: 'merbahi', archived: 'actifs', count: 0, loading: true }],
+    ['déjà élargi à Tous', { q: 'essai', archived: 'tous', count: 0, loading: false }],
+    ['déjà sur les archivés', { q: 'essai', archived: 'seuls', count: 0, loading: false }],
+    ['chargement en cours', { q: 'essai', archived: 'actifs', count: 0, loading: true }],
   ])('muet quand %s', (_cas, props) => {
     const { container } = render(<ArchivedSearchHint {...props} onWiden={vi.fn()} />)
     expect(container).toBeEmptyDOMElement()
