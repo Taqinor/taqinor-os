@@ -194,7 +194,8 @@ class LeadIntakeActionsMixin:
         client. Depuis que le webhook du site crée SYSTÉMATIQUEMENT un nouveau
         lead (plus aucune fusion silencieuse), c'est ce bandeau qui porte le
         rapprochement, et la fusion reste manuelle."""
-        from .leads_doublons import find_duplicate_leads, is_strong_identity_match
+        from .leads_doublons import (
+            find_duplicate_leads, is_strong_identity_match, resume_doublon)
         valider_pagination(request)
         lead = self.get_object()
         dups = find_duplicate_leads(lead, queryset=self._leads_en_portee())
@@ -202,11 +203,7 @@ class LeadIntakeActionsMixin:
         # (``match_fort`` est calculé AVANT, sur les vraies valeurs).
         return Response([
             masquer_pii_dict({
-                'id': d.id, 'nom': d.nom, 'prenom': d.prenom,
-                'societe': d.societe, 'telephone': d.telephone,
-                'email': d.email, 'stage': d.stage,
-                'is_archived': d.is_archived,
-                'nb_devis': d.devis.count(),
+                **resume_doublon(d),
                 'match_fort': is_strong_identity_match(
                     d, phone=lead.telephone, email=lead.email),
             }, request.user)
@@ -226,7 +223,9 @@ class LeadIntakeActionsMixin:
         ?exclude=<id> retire le lead en cours d'édition de ses propres doublons.
         `match_fort` : même forme de ligne que l'action `duplicates` ci-dessus
         (les deux listes sont fusionnées par le même bandeau côté rail)."""
-        from .leads_doublons import find_duplicates_by_contact, is_strong_identity_match
+        from .leads_doublons import (
+            find_duplicates_by_contact, is_strong_identity_match,
+            resume_doublon)
         valider_pagination(request)
         rejeter_param_repete(request, 'exclude', 'telephone', 'phone', 'email')
         phone = texte_param(request, 'telephone') or texte_param(request, 'phone')
@@ -238,11 +237,7 @@ class LeadIntakeActionsMixin:
         # ACRM4 — PII vidée pour un rôle sans ``client_pii_voir``.
         return Response([
             masquer_pii_dict({
-                'id': d.id, 'nom': d.nom, 'prenom': d.prenom,
-                'societe': d.societe, 'telephone': d.telephone,
-                'email': d.email, 'stage': d.stage,
-                'is_archived': d.is_archived,
-                'nb_devis': d.devis.count(),
+                **resume_doublon(d),
                 'match_fort': is_strong_identity_match(
                     d, phone=phone, email=email),
             }, request.user)
@@ -310,6 +305,7 @@ class LeadIntakeActionsMixin:
             cluster_match_keys,
             _MERGE_FILL_FIELDS,
             _est_vide,
+            resume_doublon,
         )
         from .models import LeadActivity
         valider_pagination(request)
@@ -362,11 +358,7 @@ class LeadIntakeActionsMixin:
                 # ACRM4 — PII vidée pour un rôle sans ``client_pii_voir``.
                 'members': [
                     masquer_pii_dict({
-                        'id': d.id, 'nom': d.nom, 'prenom': d.prenom,
-                        'societe': d.societe, 'telephone': d.telephone,
-                        'email': d.email, 'ville': d.ville, 'stage': d.stage,
-                        'is_archived': d.is_archived,
-                        'nb_devis': d.devis.count(),
+                        **resume_doublon(d, avec_ville=True),
                         'nb_activites': LeadActivity.objects.filter(lead=d).count(),
                         'completeness': _completeness(d),
                         'date_creation': d.date_creation.isoformat(),

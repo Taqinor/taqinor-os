@@ -1,22 +1,25 @@
-"""QJ6 + Lead → Client resolution.
+"""Façade des services CRM : la porte d'entrée unique des écritures du CRM.
 
-QJ6 — recompute_lead_score(lead) persiste le score calculé sur le lead pour
-permettre un tri pagination-safe (?ordering=-score). Appelé dans perform_create
-et perform_update du LeadViewSet.
+Ce module ne définit aucune fonction : il réexporte des noms définis dans les
+modules ci-dessous (``apps/crm/``), pour que les appelants, ceux des autres
+applications compris, continuent d'importer ``apps.crm.services``. Le code se
+lit et se modifie dans le module qui le porte.
 
-Lead → Client resolution (approach approved by the founder, 2026-06-12).
-
-A quote always carries a Client; when it starts from a Lead the client is
-resolved automatically, without ever creating duplicates:
-
-  1. the lead is already linked to a client  → reuse that client;
-  2. the lead has an email matching an existing client of the SAME company
-     (case-insensitive)                      → link and reuse that client;
-  3. otherwise                               → create a client from the lead's
-     contact details and link it.
-
-The resolved link is persisted on the lead, so every later quote from the
-same lead reuses the same client. Everything stays tenant-scoped.
+Leads :
+  ``leads_socle``, ``leads_doublons``, ``leads_intake``, ``leads_meta``,
+  ``reponses_meta``, ``leads_attribution``, ``leads_score``,
+  ``leads_notifications``, ``leads_consentement``, ``intake_photo``.
+Fiche :
+  ``fiche_funnel``, ``fiche_ecritures``, ``fiche_archivage``,
+  ``fiche_api_publique``.
+Clients, partenaires, parrainage :
+  ``clients_identite`` (dont le rapprochement lead → client, sans créer de
+  doublon), ``clients_pilotage``.
+Cadence, visites, devis, exemple, traçage :
+  ``cadence_plan``, ``cadence_signaux``, ``cadence_messages``,
+  ``cadence_visite``, ``receivers_cadence``, ``visites_rdv``,
+  ``visites_retour_lead``, ``visites``, ``devis_chatter``,
+  ``exemple_prise_en_main``.
 """
 import logging
 
