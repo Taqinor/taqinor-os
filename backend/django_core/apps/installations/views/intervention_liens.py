@@ -15,6 +15,7 @@ from ..droits_intervention import (
 )
 from ..ecritures_ouvertes import ecritures_des_interventions
 from ..partage_rapport import rapport_partageable
+from ..photos_pv import photos_figees, refuser_a_l_equipe
 from ..permissions import la_route_accepte, peut_modifier_la_fiche
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
@@ -429,7 +430,27 @@ def photo_a_supprimer(interv, request):
         refus = refus_photo(piece, interv.voice_memos.filter(audio_id=piece.pk), request.user)
         if refus is not None:
             raise refus
+        refuser_a_l_equipe(piece, request.user)  # D-CHL5-96
     return piece
+
+
+def retirer_photo(interv, piece, user):
+    """La photo libre d'une intervention est effacée, comme hier. Celle qu'un
+    document signé porte (D-CHL5-96) n'est jamais détruite : le Directeur la
+    retire par passe-outre, elle part à la corbeille du chantier."""
+    from apps.records.storage import delete_attachment
+    from ..pieces_retirees import retirer
+    figee = refuser_a_l_equipe(piece, user)
+    if figee is not None:
+        retirer(piece, user, chantier=interv.installation or figee.chantier)
+        return
+    delete_attachment(piece.file_key, liberee_par=(piece,))  # ADOC200
+    piece.delete()
+
+
+def raisons_photos_figees(pieces):
+    """``{id: raison}`` servi par la galerie (``photo_figee``)."""
+    return {pk: figee.raison for pk, figee in photos_figees(pieces).items()}
 
 
 def serie_a_supprimer(interv, request):
@@ -442,18 +463,19 @@ def serie_a_supprimer(interv, request):
     return serie
 
 
-def photos_supprimables(vue, interv, pieces):
+def photos_supprimables(vue, interv, pieces, figees):
     """Les identifiants des ``pieces`` de l'intervention dont ``supprimer-photo``
     acceptera la suppression (``peut_supprimer``) : les gardes de la route
     (``permissions.la_route_accepte``), puis ``refus_photo``. Mémos et légendes
-    lus en une requête chacun ; aucune pour le bureau qui voit les montants."""
+    lus en une requête chacun ; aucune pour le bureau qui voit les montants.
+    ``figees`` (``raisons_photos_figees``) : au Directeur seul."""
     from django.db.models import prefetch_related_objects
 
-    from core import texte_libre
+    from core import passe_outre, texte_libre
     user = vue.request.user
     if not la_route_accepte(vue, 'supprimer_photo', user):
         return frozenset()
-    pieces = list(pieces)
+    pieces = [p for p in pieces if p.pk not in figees or passe_outre.est_directeur(user)]
     if not texte_libre.masque(user) and peut_modifier_la_fiche(user):   # tout lui est ouvert : aucune requête
         return frozenset(piece.pk for piece in pieces)
     prefetch_related_objects(pieces, 'annotation')

@@ -1,0 +1,12 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/<int:pk>/changement-client/?client=<id>",
+  "forme_serveur": "partielle",
+  "pourquoi": "D-CHL5-94 (fiche du chantier, « Corriger le client ») : ce que le dialogue dit AVANT de changer le client. Lecture seule ; l'écriture reste PATCH chantiers/<pk>/ {client}. PARAMÈTRE : `client` = l'id du client choisi (absent ou illisible : 400). DROITS : ceux de la correction de la fiche, jamais le Technicien (403) ; chantier ou client d'une autre société, ou hors portée : 404. RÉPONSE : `documents_deplaces` = noms des documents que le client d'aujourd'hui lit sur son portail et qui passent au nouveau ; `a_reemettre` = actes émis non signés et attestations établis au nom d'un autre client ; `signes_inchanges` = actes déjà signés, jamais réécrits. Listes vides quand rien ne suit.",
+  "exemple": {
+    "client_actuel": "Youssef Bennani",
+    "client_nouveau": "Sara Alaoui",
+    "documents_deplaces": ["PV de réception CHT-2026-0101"],
+    "a_reemettre": ["Contrat d'installation CTR-2026-0007", "Attestation d'installation"],
+    "signes_inchanges": ["Livraison du matériel LIV-2026-0003"]
+  }
+}

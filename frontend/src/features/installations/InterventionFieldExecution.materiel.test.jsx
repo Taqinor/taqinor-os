@@ -846,6 +846,33 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
   })
 })
 
+describe('D-CHL5-96 — photo portée par un PV signé', () => {
+  const RAISON = 'Cette photo est portée par une réserve du PV de réception signé : elle ne se retire plus et ne se remplace plus.'
+  const ouvrir = (peut) => {
+    api.getPhotos.mockResolvedValue({ data: { groupes: {}, autres: [], obligatoires_manquants: [], sans_creneau: [
+      { id: 31, url: 'http://x/r.jpg', filename: 'r.jpg', mime: 'image/jpeg', created_at: null, peut_supprimer: peut, photo_figee: RAISON },
+      { id: 32, url: 'http://x/l.jpg', filename: 'l.jpg', mime: 'image/jpeg', created_at: null, peut_supprimer: true, photo_figee: null }] } })
+    render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter></ConfirmProvider>)
+  }
+
+  it('l’équipe : bouton éteint, la raison écrite ; la photo libre garde sa corbeille', async () => {
+    ouvrir(false)
+    const bouton = await screen.findByRole('button', { name: 'Supprimer la photo r.jpg' })
+    expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAccessibleDescription(RAISON)
+    expect(screen.getAllByText(RAISON)).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Supprimer la photo l.jpg' })).toBeEnabled()
+  })
+
+  it('le Directeur : bouton actif, la fenêtre dit la corbeille, jamais l’effacement', async () => {
+    ouvrir(true)
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer la photo r.jpg' }))
+    expect(await screen.findByText(/Elle ira à la corbeille/)).toBeInTheDocument()
+    expect(screen.queryByText(/effacée définitivement/)).toBeNull()
+    expect(screen.queryByText(RAISON)).toBeNull()
+  })
+})
+
 describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a compté zéro', () => {
   const infos = (ticketsSav, autres) => {
     api.getInstallation.mockResolvedValue({ data: { tickets_sav: ticketsSav, ...autres } })
