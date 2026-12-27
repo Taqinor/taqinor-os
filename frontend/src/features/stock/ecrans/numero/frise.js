@@ -16,6 +16,8 @@ const ETAPES = {
   rendu: ['retour', (e) => (e.lieu?.nom ? `Rendu · ${e.lieu.nom}` : 'Rendu')],
   pose: ['maison', (e) => (e.chantier ? `Posé à ${nomChantierServi(e.chantier)}` : 'Posé')],
   sorti: ['camion', (e) => (e.chantier?.nom ? `Sorti pour ${e.chantier.nom}` : 'Sorti')],
+  // Le même échange se dit des deux côtés : le numéro pris, et celui qui est rendu libre.
+  echange: ['etiquette', (e) => `${e.echange.pris ? 'Échangé contre' : 'Remplacé par'} ${e.echange.numero}`],
   annule: ['croix', () => 'Geste annulé'],
   retourne: ['retour', () => 'Retourné au fournisseur'],
 }
@@ -26,7 +28,7 @@ function detail(e, telephone) {
   return [
     e.etape === 'recu' && !telephone ? dateComplete(e.date) : dateDite(e.date),
     autres > 0 ? `avec ${compte(autres, 'autre')}` : null,
-    e.etape === 'charge' && e.chantier?.nom ? `pour ${e.chantier.nom}` : null,
+    ['charge', 'echange'].includes(e.etape) && e.chantier?.nom ? `pour ${e.chantier.nom}` : null,
     e.par ? `par ${majuscule(e.par)}` : null,
   ].filter(Boolean).join(' · ')
 }

@@ -632,6 +632,7 @@ owners:
       - frontend/src/pages/parametres/StockSection*
       - frontend/src/pages/stock/**
       - frontend/src/styles/stock/**
+      - backend/django_core/templates/pdf/bon_de_pose.html
     fallback:
       - backend/django_core/apps/stock/**
   documents:
