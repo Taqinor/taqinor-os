@@ -287,12 +287,14 @@ export function chargeDejaRefusee(state) {
 
 // L5F-140 — une PANNE (aucune réponse, ou une réponse qui n'est pas un refus de la saisie) se retente toute seule, de plus
 // en plus rarement. `state.panne` = { echecs: échecs de suite, depuis: heure du dernier } ; un succès ou un refus l'efface.
+// L5F-141 — `depuis: null` : le réseau vient de revenir, l'essai part sans attendre et les délais repartent du premier.
 export const REPRISES_MS = [2000, 5000, 15000, 30000, 60000]
 
 // Combien attendre avant l'envoi automatique : `delaiFrappe` après la dernière frappe et, en panne, jamais avant l'heure de
 // l'essai suivant (taper ne la rapproche ni ne la repousse). Borné par le palier : une horloge reculée n'allonge rien.
 export function delaiAvantEnvoi({ panne }, delaiFrappe, maintenant) {
   if (!panne) return delaiFrappe
+  if (panne.depuis == null) return 0
   const palier = REPRISES_MS[Math.min(panne.echecs, REPRISES_MS.length) - 1]
   return Math.max(delaiFrappe, Math.min(palier, panne.depuis + palier - maintenant))
 }
@@ -781,6 +783,10 @@ export function reducer(state, action) {
     case 'REFUS_RESOLU':
       if (state.saveState !== 'error') return state
       return apresRefus(state, { saveState: 'idle' })
+
+    // L5F-141 — le navigateur annonce le retour du réseau : sans panne en cours, rien ne change.
+    case 'RESEAU_REVENU':
+      return state.panne ? { ...state, panne: { echecs: 0, depuis: null } } : state
 
     // « Réessayer » : les champs mis de côté repartent avec le reste.
     case 'OUBLIER_ECARTES':

@@ -124,6 +124,12 @@ function erreursParChamp(data, envoyes) {
 const alertesRetenues = (etat) => Object.fromEntries(
   Object.entries(erreursRetenues(etat)).map(([k, { brut }]) => [k, brut]))
 
+// L5F-141 — un refus de droit ne se retente pas : le message dit que c'est une question de droit, avec la raison servie.
+function messageDroit(data) {
+  const raison = typeof data?.detail === 'string' && data.detail.trim()
+  return `Non enregistré, droit insuffisant : ${raison || 'vous ne pouvez pas modifier cette fiche.'}`
+}
+
 export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUserId = null, onSaved, onFieldErrors, onFieldsSaved } = {}) {
   const [state, afficher] = useState(() => {
     const effectiveLead = withPrefetched(lead, mode)
@@ -314,16 +320,18 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // qu'un 400 : même message nommé, même signature « refusée » (sinon
       // l'autosauvegarde réémettrait en boucle le même corps).
       const refuse400 = err?.response?.status === 400 || err?.response?.status === 409
+      const refuseDroit = err?.response?.status === 403
+      const refuse = refuse400 || refuseDroit   // la même charge ne repart pas toute seule
       const reponse = refuse400 ? direNomRequis(err.response.data, subset) : null
       const champErreur = messageChampErreur(reponse)
-      const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
-      const aDire = refuse400 || !etat.panne || suivi.geste
+      const message = refuseDroit ? messageDroit(err.response.data) : champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
+      const aDire = refuse || !etat.panne || suivi.geste
       suivi.geste = false
       // L5F-137 — les champs que le serveur met en cause attendent leur correction ; s'il n'en désigne aucun, rien n'est
       // isolable et toute la charge attend, comme avant.
       const enCause = refuse400 ? champsMisEnCause(reponse, keys) : []
       agir(id, {
-        type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null, panneA: refuse400 ? null : Date.now(),
+        type: 'FLUSH_ERROR', error: message, refused: refuse ? signature : null, panneA: refuse ? null : Date.now(),
         ecartes: enCause.length ? { cles: enCause, erreurs: erreursParChamp(reponse, keys) } : null,
       })
       const apres = etatDe(id) ?? {}
@@ -331,7 +339,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
       if (!affichee()) return suite
       if (aDire) toast.error(message)
-      if (refuse400) refusesRef.current = [...new Set([...(enCause.length ? enCause : keys), ...clesRetenues(apres)])]
+      if (refuse) refusesRef.current = [...new Set([...(enCause.length ? enCause : keys), ...clesRetenues(apres)])]
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
       // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
       if (refuse400 && reponse) {
@@ -596,6 +604,15 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     const t = setTimeout(() => { flush({ auto: true }) }, attente)
     return () => clearTimeout(t)
   }, [state.mode, state.draft, draftDirty, state.inflight, chargeRefusee, state.restored, state.touched, state.panne, flush])
+
+  // L5F-141 — le réseau revient : l'essai en attente part tout de suite, par le même minuteur (donc les mêmes gardes).
+  const enPanne = Boolean(state.panne)
+  useEffect(() => {
+    if (!enPanne) return undefined
+    const repartir = () => dispatch({ type: 'RESEAU_REVENU' })
+    window.addEventListener('online', repartir)
+    return () => window.removeEventListener('online', repartir)
+  }, [enPanne, dispatch])
 
   // R44-4 — plage refusée (8 → 8) puis heure remise à la valeur enregistrée (22) : aucun PATCH ne part (rien de sale),
   // donc aucun succès n'effaçait l'alerte « plage de 0 h ». L'alerte d'un champ refusé tombe dès

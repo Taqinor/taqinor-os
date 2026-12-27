@@ -604,4 +604,111 @@ describe('panne : les nouveaux essais s’espacent, la saisie reste', () => {
     expect(toast.error).toHaveBeenCalledTimes(2)
     expect(toast.error.mock.lastCall[0]).toContain('Trop long.')
   })
+
+  describe('le réseau revient (événement `online`)', () => {
+    const enLigne = async () => {
+      act(() => { window.dispatchEvent(new Event('online')) })
+      await attendre(0)
+    }
+
+    it('l’envoi part tout de suite, une seule fois, sans attendre le délai', async () => {
+      const h = await enPanne()
+      await patienter(22000)   // le prochain essai n'est que dans 30 s
+      const avant = envois()
+      retablir()
+      await enLigne()
+      expect(envois()).toBe(avant + 1)
+      expect(h.result.current.saveState).toBe('saved')
+      await enLigne()
+      await patienter(120000)
+      expect(envois()).toBe(avant + 1)
+      expect(toast.error).toHaveBeenCalledTimes(1)
+    })
+
+    it('réseau annoncé mais serveur encore muet : un envoi, sans message, et les délais repartent de 2 s', async () => {
+      await enPanne()
+      await patienter(22000)
+      const avant = envois()
+      await enLigne()
+      expect(envois()).toBe(avant + 1)
+      await patienter(1999)
+      expect(envois()).toBe(avant + 1)
+      await patienter(1)
+      expect(envois()).toBe(avant + 2)
+      expect(toast.error).toHaveBeenCalledTimes(1)
+    })
+
+    it('pendant un essai déjà parti : aucun envoi en double', async () => {
+      await enPanne()
+      crmApi.updateLead.mockImplementation(() => new Promise(() => {}))
+      await patienter(2000)
+      expect(envois()).toBe(2)
+      await enLigne()
+      await patienter(10000)
+      expect(envois()).toBe(2)
+    })
+
+    it('hors panne il n’envoie rien : ni sans saisie, ni pour un brouillon retrouvé, ni avant le délai d’une frappe', async () => {
+      sessionStorage.setItem(CLE_MIROIR(2), JSON.stringify({ draft: { nom: 'Karim retrouvé' }, note: '' }))
+      const h = ouvrir()
+      ouvrir(LEAD_B)
+      await enLigne()
+      taper(h, 'nom', 'Ali B')
+      await enLigne()
+      await patienter(DELAI_MS - 1)
+      expect(envois()).toBe(0)
+    })
+
+    it('fiche fermée : l’événement n’envoie plus rien', async () => {
+      const h = await enPanne()
+      await act(async () => { h.unmount(); await vi.advanceTimersByTimeAsync(0) })
+      const avant = envois()
+      await enLigne()
+      await patienter(120000)
+      expect(envois()).toBe(avant)
+      expect(miroir(1).draft).toEqual({ nom: 'Ali B' })
+    })
+  })
+})
+
+describe('refus de droit (403)', () => {
+  const SERVI = "Vous n'avez pas la permission d'effectuer cette action."
+  const refuser = async (data) => {
+    crmApi.updateLead.mockImplementation(() => Promise.reject({ response: { status: 403, data } }))
+    const onFieldErrors = vi.fn()
+    const h = ouvrir(LEAD, { onFieldErrors })
+    act(() => { h.result.current.setField('nom', 'Ali B') })
+    await patienter(120000)
+    return { ...h, onFieldErrors }
+  }
+
+  it.each([
+    ['le texte servi est gardé', { detail: SERVI }, SERVI],
+    ['réponse sans texte', undefined, 'vous ne pouvez pas modifier cette fiche.'],
+  ])('une seule requête et un seul message, qui parle du droit : %s', async (_cas, data, suite) => {
+    const h = await refuser(data)
+    const message = `Non enregistré, droit insuffisant : ${suite}`
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    expect(toast.error.mock.calls).toEqual([[message]])
+    expect(h.result.current.state.saveError).toBe(message)
+    expect(h.onFieldErrors).not.toHaveBeenCalled()
+    expect(h.result.current.field('nom')).toBe('Ali B')   // la saisie reste
+    expect(miroir(1).draft).toEqual({ nom: 'Ali B' })
+  })
+
+  it('le retour du réseau ne le relance pas ; « Réessayer » le peut', async () => {
+    const h = await refuser({ detail: SERVI })
+    await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(5000) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    await act(async () => { await h.result.current.retry() })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(2)
+  })
+
+  it('la valeur remise à celle du serveur : l’erreur tombe sans requête', async () => {
+    const h = await refuser({ detail: SERVI })
+    act(() => { h.result.current.setField('nom', 'Ali') })
+    await patienter(DELAI_MS)
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    expect(h.result.current.saveState).toBe('idle')
+  })
 })
