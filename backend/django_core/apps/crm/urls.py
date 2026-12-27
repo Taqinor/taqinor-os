@@ -3,12 +3,13 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     LeadViewSet,
     assignable_users,
-    SavedViewViewSet,
 )
 # L5F-037 — référentiels (Paramètres → CRM).
 from .referentiels_views import CanalViewSet, LeadTagViewSet, MotifPerteViewSet
 # L5F-038 — site web et profils site/énergie.
 from .site_views import SiteProfileViewSet, WebsiteLeadPayloadViewSet
+# L5F-039 — vues enregistrées par compte.
+from .vues_views import SavedViewViewSet
 # SPL74 — cadence de relance (cockpit des relances + modèles de message).
 from .cadence_views import (
     MessageTemplateViewSet, RelanceEtapeViewSet)
