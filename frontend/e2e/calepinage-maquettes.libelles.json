@@ -356,44 +356,98 @@
       "Enregistré à",
       "Prêt à envoyer ?",
       "À régler",
-      "Pente du toit à confirmer",
       "Régler dans Toit",
       "Bon",
       "Puissance annoncée",
-      "Taille adaptée à la facture",
-      "Ombres chiffrées",
       "Tension par temps froid",
-      "Panneaux pour l’onduleur",
-      "Câbles et protections",
-      "Production vérifiée avec PVGIS",
-      "Calcul à jour",
-      "Le point à régler n'empêche pas le devis",
       "Légende",
-      "Bloque le devis",
       "Documents du projet",
       "Plan de pose",
       "Plan de pose pour l’équipe",
-      "Aperçu de la première page",
       "Aperçu",
       "Télécharger",
       "Le devis remis au client ne se fait pas ici",
-      "Place de chaque panneau, distances aux bords du toit, chaînes en couleur",
-      "Prêt · PDF",
       "Schéma électrique",
       "Note de calcul",
       "Rapport d'étude",
-      "Plan au format DXF",
-      "Prêt · DXF",
-      "Télécharger le plan de pose",
-      "Télécharger le schéma électrique",
-      "Télécharger la note de calcul",
-      "Télécharger le rapport d'étude",
-      "Télécharger le plan DXF"
+      "Plan au format DXF"
     ],
     "acceptes_absents": [
       {
         "libelle": "Visite technique",
         "raison": "Dépend de l’état : la ligne « Visite technique » n’existe que si une visite a été faite sur le lead (la maquette montre « Faite et validée ») ; le banc n’en fait pas."
+      },
+      {
+        "libelle": "Pente du toit à confirmer",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Pentes et faces confirmées »."
+      },
+      {
+        "libelle": "Taille adaptée à la facture",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Facture ou taille souhaitée renseignée »."
+      },
+      {
+        "libelle": "Ombres chiffrées",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Ombrage proche chiffré »."
+      },
+      {
+        "libelle": "Panneaux pour l’onduleur",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Puissance des panneaux face à l’onduleur »."
+      },
+      {
+        "libelle": "Câbles et protections",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Chutes de tension des câbles », « Terre et protections »."
+      },
+      {
+        "libelle": "Production vérifiée avec PVGIS",
+        "raison": "Dépend de l’état : le contrôle PVGIS n’existe que si l’écart est calculé (D-ACAL-202, D-ACAL-208)."
+      },
+      {
+        "libelle": "Calcul à jour",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Simulation à jour »."
+      },
+      {
+        "libelle": "Le point à régler n'empêche pas le devis",
+        "raison": "Dépend de l’état : le banc a un point qui bloque l’envoi ; la phrase existe quand aucun point ne bloque."
+      },
+      {
+        "libelle": "Bloque le devis",
+        "raison": "Dépend de l’état : le point du banc bloque l’envoi (« Bloque l’envoi »), pas le devis."
+      },
+      {
+        "libelle": "Aperçu de la première page",
+        "raison": "Dépend de l’état : le plan de pose du banc a deux pages couchées, montrées ensemble (« Aperçu des deux premières pages »)."
+      },
+      {
+        "libelle": "Place de chaque panneau, distances aux bords du toit, chaînes en couleur",
+        "raison": "L’écran décrit la même pièce autrement : « La pose cotée et à l’échelle, avec les chaînes en couleur »."
+      },
+      {
+        "libelle": "Prêt · PDF",
+        "raison": "Dépend de l’état : un point bloque l’envoi, la carte dit « À régler avant l’envoi : … » ; sans ce point elle dit « Prêt · PDF »."
+      },
+      {
+        "libelle": "Prêt · DXF",
+        "raison": "Dépend de l’état : un point bloque l’envoi, la carte dit « À régler avant l’envoi : … » ; sans ce point elle dit « Prêt · DXF »."
+      },
+      {
+        "libelle": "Télécharger le plan de pose",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
+      },
+      {
+        "libelle": "Télécharger le schéma électrique",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
+      },
+      {
+        "libelle": "Télécharger la note de calcul",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
+      },
+      {
+        "libelle": "Télécharger le rapport d'étude",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
+      },
+      {
+        "libelle": "Télécharger le plan DXF",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
       }
     ]
   },

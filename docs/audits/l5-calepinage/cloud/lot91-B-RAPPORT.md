@@ -84,57 +84,6 @@ Branche `lot91/cloud-b-ecran`, tirée de `origin/dev-lot90` (`e9cde341e3`). Cett
   panneaux des pans ont leur origine à environ 8 km du toit tracé. Reproduit ici avec ce document. Que 1077 vienne de ce document est
   DÉDUIT du compte identique, à confirmer sur le dossier.
 
-# Suite du lot 91 : fidélité aux maquettes (P1 à P6)
-
-Mesures prises sur ma pile, au calepinage d'essai simulé (12 panneaux), par le banc `calepinage-maquettes.spec.js` et une sonde de boîtes.
-
-## P1 — ACAL1835, tablette 1180 × 820 (`Tablette.dc.html`)
-
-Corrigé, avec la mesure maquette / écran avant / écran après :
-
-| Écart | Maquette | Avant | Après |
-|---|---|---|---|
-| Légende | 238 × 60 | 238 × 56 | 238 × 60 |
-| Mots de la légende | Ombragé, Plein soleil | accès solaire 93 %, plein soleil 100 % | Ombragé, Plein soleil (accès chiffrés en info-bulle) |
-| Légende vide pendant le calcul des teintes | non | vide jusqu'à la teinte | rampe et mots dès que la pose est lue |
-| Barre du soleil | 402 × 60, x 350 | 392 × 56 | 400 × 60, x 350 |
-| Bouton « Lire la journée » | 48 × 48 | 44 × 44 | 48 × 48 |
-| Bornes « 5 h / 19 h » sur la barre | absentes | présentes | absentes à la tablette |
-| Zoom | 48 × 98, x 748 | 46 × 89, x 742 | 48 × 97, x 748 |
-| Bande des chiffres | 451 × 62 | 511 × 62 | 475 × 62 |
-| Guidé / Expert | dans le bandeau | dans « Plus » | dans le bandeau |
-| « Le plus de panneaux » | chiffres, puis la mention | mention, puis chiffres | chiffres, puis la mention |
-| Pastille d'état sur la carte | absente | 320 × 83 | 320 × 42 |
-
-Écarts restants :
-
-| Écart | Maquette | Écran | Pourquoi |
-|---|---|---|---|
-| Rampe d'ensoleillement | sept teintes, #00224e à #fee838 | #1f3b73 à #f59e0b | **à corriger avec cloud A**, voir « Pour cloud A » |
-| Bande des chiffres | 451 px | 475 px | le « ? » qui dit d'où viennent les chiffres (44 px) |
-| Quatrième chiffre | De la facture | De la consommation | D-ACAL-204 |
-| Troisième chiffre | Production · estimation | Production · 1re année | D-ACAL-213, dossier simulé |
-| Mention de la carte « Le plus de panneaux » | dépasse la consommation | ≈ 53 % de la consommation | part servie ; aucun champ ne dit le dépassement |
-| « Montrer au client », « Relevé » | absents | dans « Plus » | D-ACAL-271 |
-| Choix recommandé coché | 12 panneaux | 6 conseillés pour 12 posés | donnée du dossier |
-| Pastille d'état | absente | 320 × 42 | seulement quand l'imagerie manque (ici et sur l'ERP d'essai) |
-
-Commandes visibles : 21 pour 22 à la maquette (le banc en lit 26, il compte 5 entrées du menu « Plus » fermé). Avec un avis d'ombre
-et ses deux boutons : 23, le curseur d'heure étant compté ici et pas à la maquette (D-ACAL-285 suit le compte mesuré).
-
-Le banc ne trouve plus aucun libellé manquant sur « Tablette ». Trois libellés sont passés dans les absences acceptées, avec leur raison.
-
-- **Tests** : `EtapePanneaux.test.jsx` (« ACAL2088 — légende chiffrée », cas tablette), `constructeur.test.js` (« R26-4 »),
-  `BarreProjet.test.jsx` (« tablette (P89-9) »).
-- **Geste** : tablette 1180 × 820, ouvrir l'étape Panneaux d'un dossier posé ; la rampe et ses mots sont là avant les couleurs.
-
-## Pour cloud A
-
-- **Rampe v2.** `LANGAGE.md` fixe sept teintes à pas égaux : `[0,34,78] [42,63,109] [87,93,109] [125,124,120] [165,156,116] [210,192,96]
-  [254,232,56]` aux accès 0, 1/6, 2/6, 3/6, 4/6, 5/6, 1. `RAMPE_ATELIER` (écran) est tenue par le contrat
-  `contract_samples/legende_acces_solaire.json` (`stops_atelier`) et par `rapport_ombrage.py`, tous deux côté serveur : changer l'écran
-  seul mettrait la CI au rouge. Il faut les trois fichiers dans le même commit.
-
 ## Contrôles joués
 
 - `frontend`, toute la suite vitest, sur `a6f1a1d9ad` (base `dev-lot90` à jour) : 18 467 verts, 1 205 fichiers ; `npm run lint` : 0.
