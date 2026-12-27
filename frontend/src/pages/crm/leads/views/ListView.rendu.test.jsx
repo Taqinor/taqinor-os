@@ -50,21 +50,15 @@ const TROIS = () => [
   }),
 ]
 
+const SESSION = { role: 'admin', permissions: [], user: { id: 1 } }
+const magasin = () => configureStore({ reducer: { crm: crmReducer, auth: (etat = SESSION) => etat } })
+
 function rendre(leads = TROIS()) {
-  const store = configureStore({
-    reducer: {
-      crm: crmReducer,
-      auth: (s = { role: 'admin', permissions: [], user: { id: 1 } }) => s,
-    },
-  })
+  const tableau = <ListView leads={leads} onRefetch={vi.fn()} />
   return render(
-    <Provider store={store}>
+    <Provider store={magasin()}>
       <ThemeProvider>
-        <MemoryRouter>
-          <ConfirmProvider>
-            <ListView leads={leads} onRefetch={vi.fn()} />
-          </ConfirmProvider>
-        </MemoryRouter>
+        <MemoryRouter><ConfirmProvider>{tableau}</ConfirmProvider></MemoryRouter>
       </ThemeProvider>
     </Provider>,
   )
