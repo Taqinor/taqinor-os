@@ -8,6 +8,9 @@ from typing import NamedTuple
 
 from rest_framework import status
 
+from core.conflit_etat import ConflitEtat
+
+from .cadence_temps import instant_utc
 from .models import LeadActivity, RelanceEtape
 
 
@@ -384,6 +387,7 @@ class GesteFait(NamedTuple):
     body: str
     quand: object
     motif_junk: object
+    frein: object
 
 
 def _fait_a_rappeler(g):
@@ -545,3 +549,200 @@ def appliquer_fait(geste):
             if etape is not None:
                 return etape
     return None
+
+
+def controler_fait(etape, user, statut, data):
+    """Les contrôles d'un « Fait » / « Sauter », DANS L'ORDRE, sans rien
+    écrire. Rend ``(GesteFait, None)`` ou ``(None, refus)``."""
+    refus = (refus_deja_traitee(etape)
+             or refus_tache_non_sautable(etape, statut))
+    if refus:
+        return None, refus
+    note = (data.get('note') or '').strip()
+    outcome = (data.get('outcome') or '').strip()
+    body = (data.get('body') or '').strip()
+    refus = (refus_issue_inconnue(outcome)
+             or refus_refus_sur_decider_suite(etape, outcome))
+    if refus:
+        return None, refus
+    body, refus = controler_motif_refus(
+        etape, outcome, (data.get('motif_refus') or '').strip(), body)
+    if refus:
+        return None, refus
+    motif_junk, refus = controler_perdu_junk(
+        etape, statut, outcome, (data.get('perdu_junk') or '').strip())
+    if refus:
+        return None, refus
+    refus = refus_issue_obligatoire(etape, statut, outcome)
+    if refus:
+        return None, refus
+    quand, refus = controler_rappel_fait(data)
+    if refus:
+        return None, refus
+    frein, refus = controler_frein_principal(
+        etape, outcome, data.get('frein_principal'))
+    if refus:
+        return None, refus
+    return GesteFait(etape, user, statut, outcome, note, body, quand,
+                     motif_junk, frein), None
+
+
+def executer_fait(geste, data):
+    """Joue un « Fait » / « Sauter » accepté et rend l'étape à montrer (le
+    frein principal est déjà posé par la vue)."""
+    from .cadence_touche import declarer_canal
+    declarer_canal(geste.etape, data)  # D6 : saisi après un appel
+    return appliquer_fait(geste)
+
+
+class SaisieReponse(NamedTuple):
+    """Ce qu'une réponse du client a saisi, contrôles passés."""
+    note: str
+    body: str
+    motif_perte: object
+    raison_attente: str
+    quand: object
+
+
+def controler_reponse(etape, reponse, data):
+    """Les contrôles d'une réponse du client, DANS L'ORDRE, sans rien écrire.
+    Rend ``(SaisieReponse, None)`` ou ``(None, refus)``."""
+    from .cadence_reponses import reponse_touche
+
+    # SUIVI E8 — « déjà traitée » PRIME sur tout autre refus, sous le même
+    # champ que pour « Fait » / « Sauter » / « Reporter ».
+    refus = (refus_deja_traitee(etape)
+             or refus_reponse_de_la_touche(etape, reponse))
+    if refus:
+        return None, refus
+    spec = reponse_touche(reponse)
+    note = (data.get('note') or '').strip()
+    body = (data.get('body') or '').strip()
+    motif_perte, refus = controler_motif_perte(etape, spec, data)
+    if refus:
+        return None, refus
+    rappel_le = (data.get('rappel_le') or '').strip()
+    refus = refus_date_requise(spec, rappel_le)
+    if refus:
+        return None, refus
+    raison_attente = (data.get('raison_attente') or '').strip()
+    refus = refus_raison_requise(spec, raison_attente)
+    if refus:
+        return None, refus
+    quand, refus = controler_rappel_reponse(rappel_le, data)
+    if refus:
+        return None, refus
+    return SaisieReponse(note, body, motif_perte, raison_attente, quand), None
+
+
+def executer_reponse(etape, user, reponse, saisie):
+    """Écrit une réponse acceptée et rend l'étape à montrer."""
+    from . import cadence_reponses as r
+
+    mots = {'note': saisie.note, 'body': saisie.body}
+    if reponse == r.REPONSE_NE_PLUS_CONTACTER:
+        etape = r.repondre_ne_plus_contacter(etape, user, **mots)
+    elif reponse == r.REPONSE_PLUS_TARD:
+        etape = r.repondre_plus_tard(etape, user, saisie.quand, **mots)
+    elif reponse == r.REPONSE_ATTENTE_ACCORD:
+        # AGR520 — étiquette + la veille de « Plus tard » ; CIQ508 — la
+        # raison typée (étiquette, historique, note du réveil daté).
+        etape = r.repondre_attente_accord(
+            etape, user, saisie.quand, raison=saisie.raison_attente, **mots)
+    elif reponse == r.REPONSE_QUESTION_PRIX:
+        etape = r.repondre_question_prix(etape, user, **mots)
+    elif reponse == r.REPONSE_DEVIS_MODIFIE:
+        etape = r.repondre_devis_modifie(etape, user, **mots)
+    elif reponse in (r.REPONSE_DECISION_FAMILLE,
+                     r.REPONSE_DECISION_PROPRIETAIRE):
+        etape = r.repondre_decision_a_plusieurs(etape, user, reponse, **mots)
+    elif reponse == r.REPONSE_PERDU:
+        etape = r.repondre_perdu(etape, user, saisie.motif_perte, **mots)
+    elif reponse == r.REPONSE_VISITE_ABANDONNEE:
+        etape = r.repondre_visite_abandonnee(etape, user, **mots)
+    elif reponse == r.REPONSE_JOINT_TELEPHONE:
+        # SUIVI E16 — un APPEL abouti sur une touche message.
+        etape = r.repondre_joint_telephone(etape, user, **mots)
+    return etape
+
+
+# ── « Reporter » ─────────────────────────────────────────────────────────────
+def refus_mode_report(mode):
+    """CAD26 — ``decaler`` (défaut) ou ``veille``."""
+    if mode in ('', 'decaler', 'veille'):
+        return None
+    return Refus(
+        status.HTTP_400_BAD_REQUEST, 'mode',
+        f'Geste inconnu : « {mode} ». Choisir « decaler » '
+        '(décaler ce rappel) ou « veille » (mettre en veille '
+        'jusqu’au…).')
+
+
+def controler_echeance(data):
+    """La date d'un report : ``{due_at}`` (ISO) ou ``{rappel_le,
+    rappel_heure?}``. Rend ``(quand, champ, None)`` ou ``(None, champ,
+    refus)`` — ``champ`` est celui du corps reçu. Une date déjà passée lève
+    ``ConflitEtat`` (409)."""
+    brut = (data.get('due_at') or '').strip()
+    champ = 'due_at' if brut else 'rappel_le'
+    quand = None
+    if brut:
+        from django.utils.dateparse import parse_datetime
+        try:
+            quand = parse_datetime(brut)
+        except ValueError:
+            quand = None
+    elif data.get('rappel_le'):
+        quand = _parse_rappel(
+            (data.get('rappel_le') or '').strip(),
+            (data.get('rappel_heure') or '').strip())
+    # api-fuzz (24/10) — un décalage horaire hors plage Postgres (±15:59,
+    # ex. ``-17:25``) était écrit tel quel dans les touches du réveil :
+    # 500. L'instant est ramené en UTC avant tout calcul (``instant_utc``) ;
+    # un instant non représentable : an 1 → passé (409), an 9999 → invalide.
+    if quand is not None:
+        quand, trop_ancien = instant_utc(quand)
+        if trop_ancien:
+            raise ConflitEtat({'erreurs': {champ: (
+                '« Reporter au » : cette date est déjà passée — '
+                'choisissez aujourd’hui ou une date à venir.')}})
+    if quand is None:
+        return None, champ, Refus(
+            status.HTTP_400_BAD_REQUEST, 'due_at',
+            'Échéance invalide (datetime ISO attendu).', a_plat=True)
+    # CAD27 — une date de report dans le passé tirait tout le plan en
+    # arrière : refusée, le champ fautif NOMMÉ (celui du corps reçu).
+    # ENF11 (api-fuzz-full 24/10) — « pas dans le passé » dépend de
+    # l'horloge du serveur, pas du corps (un date-heure ISO ancien est
+    # conforme au schéma) : refus d'ÉTAT, 409, même corps ``erreurs``.
+    refus = _refus_date_passee(quand, 'Reporter au')
+    if refus:
+        raise ConflitEtat({'erreurs': {champ: refus}})
+    return quand, champ, None
+
+
+def appliquer_report(etape, user, quand, mode, champ):
+    """Écrit le report (ou la mise en veille) et rend la touche qui porte la
+    reprise."""
+    if mode == 'veille':
+        from .cadence_reponses import mettre_en_veille
+        reprise = mettre_en_veille(etape.lead, user, quand, etape=etape)
+        if reprise is None:
+            # Bascule sans réveil possible : la touche (arrêtée) est
+            # rendue telle quelle, jamais une réponse vide.
+            etape.refresh_from_db()
+            reprise = etape
+        return reprise
+    from .cadence_plan import reporter_prochaine_touche
+    try:
+        return reporter_prochaine_touche(etape.lead, user, quand, etape=etape)
+    except OverflowError:
+        # api-fuzz-full 27/10 (ENF11) — date CONFORME, mais le même écart
+        # appliqué aux touches SUIVANTES déjà planifiées (ou à leur
+        # échéance d'origine) sortirait du calendrier (an > 9999) : ce
+        # sont les données enregistrées qui s'y opposent → 409, et le
+        # geste entier est annulé (``_geste_atomique``), plus un 500.
+        raise ConflitEtat({'erreurs': {champ: (
+            '« Reporter au » : ce report repousserait les touches '
+            'suivantes au-delà de l’an 9999 — choisissez une date '
+            'plus proche.')}})
