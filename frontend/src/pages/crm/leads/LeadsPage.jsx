@@ -59,6 +59,7 @@ import PipelineTotal from './PipelineTotal'
 import { buildLeadFacets } from './leadFacets'
 import useCanaux from '../../../features/crm/useCanaux'
 import FilterBar from './FilterBar'
+import useRetourCouche from './useRetourCouche'
 import BulkActionBar from './BulkActionBar'
 import DoublonsPanel from './DoublonsPanel'
 import SigneDialog from './SigneDialog'
@@ -690,6 +691,9 @@ export default function LeadsPage() {
     const id = (showForm ? editLead : deepLead)?.id
     return id != null ? relire([id]) : refetch()
   }
+
+  // Le Retour du téléphone ferme d'abord la fiche.
+  useRetourCouche([[showForm]])
 
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue
   // vers /crm/leads?new=1 : câblage MINIMAL du paramètre — ouvre directement le

@@ -16,7 +16,9 @@ import { render, cleanup, screen, waitFor, fireEvent, within, act, configure } f
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
+import {
+  MemoryRouter, RouterProvider, createMemoryRouter, useLocation, useNavigationType,
+} from 'react-router-dom'
 import crmReducer from '../../../features/crm/store/crmSlice'
 import {
   PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS, CANAL_LABELS,
@@ -1438,5 +1440,89 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     await deposer(ETAPE_1, ETAPE_2)
     expect(await screen.findByText(ECHEC)).toBeInTheDocument()
     expect(carteDans(attendue)).not.toBeNull()
+  })
+})
+
+// Le Retour du téléphone : le routeur « data » (celui de l'application) en mémoire, avec un écran avant la liste.
+// Deux écrans au départ : un Retour de trop arrive sur « Écran précédent », ce qui montre une étape en moins ou en trop.
+function monterAvecHistorique(url = VUE_LISTE_) {
+  const auth = { role: 'responsable', permissions: PERMISSIONS, user: { id: 5, username: 'moi', is_staff: false } }
+  const store = configureStore({
+    reducer: { crm: crmReducer, auth: (s = auth) => s },
+    middleware: (gdm) => gdm({ serializableCheck: false, immutableCheck: false }),
+  })
+  const router = createMemoryRouter(
+    [{ path: '/crm/leads', element: <LeadsPage /> }, { path: '/ailleurs', element: <p>Écran précédent</p> }],
+    { initialEntries: ['/ailleurs', url], initialIndex: 1 },
+  )
+  render(
+    <Provider store={store}>
+      <ThemeProvider>
+        <ConfirmProvider>
+          <RouterProvider router={router} />
+          <Toaster />
+        </ConfirmProvider>
+      </ThemeProvider>
+    </Provider>,
+  )
+  return router
+}
+const retour = (router) => act(async () => { await router.navigate(-1) })
+const chemin = (router) => router.state.location.pathname
+const etapeOuverte = (router) => Boolean(router.state.location.state?.lpCouche)
+const sansDialogue = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+describe('LeadsPage — le Retour du téléphone ferme d\'abord la fiche', () => {
+  beforeEach(() => {
+    mockMatchMedia(true) // 390 × 844
+    installerShimsJsdom({ pointerCapture: true })
+    crmApi.getLead.mockResolvedValue({ data: { ...LEADS[1], note: '' } })
+  })
+
+  it('Retour ferme la fiche et rend la même liste, sur la même ligne ; le suivant quitte la page', async () => {
+    const router = monterAvecHistorique()
+    const bouton = await attendreLead('Bravo')
+    const ligne = bouton.closest('tr') ?? bouton
+    await userEvent.click(bouton)
+    await screen.findByRole('dialog')
+    await waitFor(() => expect(etapeOuverte(router)).toBe(true))
+
+    await retour(router)
+
+    await sansDialogue()
+    expect(chemin(router)).toBe('/crm/leads')
+    expect(ligne.isConnected).toBe(true) // la liste n'est pas remontée : la ligne est celle d'avant
+    expect(etapeOuverte(router)).toBe(false)
+    await retour(router)
+    expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
+  })
+
+  it('fermer par la croix ne laisse pas d\'étape fantôme', async () => {
+    const router = monterAvecHistorique()
+    await userEvent.click(await attendreLead('Bravo'))
+    const fiche = await screen.findByRole('dialog')
+    await waitFor(() => expect(etapeOuverte(router)).toBe(true))
+
+    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
+
+    await sansDialogue()
+    await waitFor(() => expect(etapeOuverte(router)).toBe(false))
+    await retour(router)
+    expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
+  })
+
+  it('l\'adresse réécrite pendant la fiche ne perd pas son étape', async () => {
+    const router = monterAvecHistorique()
+    await userEvent.click(await attendreLead('Bravo'))
+    await screen.findByRole('dialog')
+    await waitFor(() => expect(etapeOuverte(router)).toBe(true))
+    // La page réécrit son adresse (remplacement) 300 ms après un changement ; un remplacement nu efface l'état.
+    await act(async () => { await router.navigate('/crm/leads?view=liste&q=Bra', { replace: true }) })
+    await waitFor(() => expect(etapeOuverte(router)).toBe(true))
+
+    await retour(router)
+
+    await sansDialogue()
+    expect(chemin(router)).toBe('/crm/leads')
   })
 })
