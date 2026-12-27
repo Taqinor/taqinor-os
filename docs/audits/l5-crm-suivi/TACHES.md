@@ -1740,3 +1740,20 @@ lot » partout dans ce cahier :
   pour la commerciale » ;
 - un lot qui change un écran est toujours jugé sur l'ERP d'essai avant la fusion de la PR qui le porte.
 
+
+### 27/12, 16 h 49 UTC : lot SS01 fusionné (PR 1776), relecture en cours
+
+- Fusion : commit `0e4202d928`, six fichiers, tous de test (`apps/crm/tests_cockpit_*.py`, `tests_suivi_e14_table_reponses.py`, `testkit/file_suivi.py`). Rien de visible pour la commerciale. Pas déployé.
+- Les tâches de SS01 ne sont PAS encore cochées : un relecteur neuf compare les tests fusionnés à chaque « fini quand ».
+- PR suivante, seule ouverte : 1791 (écran, SE02 à SE06, gels et rangement, rien de visible).
+
+### PR groupées : trois précisions (relayées de Reda, 27/12)
+
+1. Viser 12 à 20 lots par PR, pas plus.
+2. Une PR est figée à son ouverture : rien n'y est ajouté ensuite.
+3. Les corrections d'un rouge partent en UNE poussée groupée, après le verdict de TOUS les contrôles (chaque poussée annule la CI en cours).
+
+### Demande reçue de la session « fiche » (27/12)
+
+- Son lot S03 sort les sérialiseurs du lead de `crm/serializers.py`. Après sa fusion dans main (elle prévient), réorienter dans un lot serveur de rangement les imports de `cadence_messages.py` (`message_pour_etape`, `pii_masquee_pour`) et de `cadence_selectors.py` (l. 397) vers le nouveau module ; régénérer seulement mes lignes de `golden/services_split_ast.json` ; la prévenir à l'ouverture de la PR, elle retire alors son exception C20.
+- `webhooks.py` l. 900 : ni à moi ni à elle. L'exception C20 reste pour ce seul import ; reste à signaler à Reda en fin de campagne.
