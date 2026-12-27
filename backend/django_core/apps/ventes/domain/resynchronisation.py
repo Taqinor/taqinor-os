@@ -359,25 +359,17 @@ def _avertissements_de_depart(verrou):
     dits d'entrée (extrait de :func:`reconcilier`, mêmes phrases)."""
     from apps.ventes.models import Devis
 
+    from .pompage_resync import vend_un_pompage
     avertissements = []
     # Cohérence avec PV17 : ces deux cas y sont déclarés NON modifiables.
-    agricole = (
-        verrou.mode_installation == Devis.ModeInstallation.AGRICOLE)
+    agricole = (verrou.mode_installation == Devis.ModeInstallation.AGRICOLE
+                or vend_un_pompage(verrou))
     multi_villa = verrou.lignes.filter(groupe_index__gte=1).exists()
     if multi_villa:
         avertissements.append(
             'Devis multi-villa : l\'écart de calepinage porte sur la ligne '
             'de panneaux la plus grosse, tous groupes confondus.')
     return agricole, multi_villa, avertissements
-
-
-def _toiture_rangee(toiture, avertissements):
-    """D-ACAL-149 (ii) — la toiture à ranger dans ``etude_params`` (servi au client), sans
-    ``suppositions`` ; leurs phrases vont aux ``avertissements`` de la resynchro (le vendeur)."""
-    from apps.ventes.domain.creation_calepinage import phrases_des_suppositions, toiture_sans_suppositions
-
-    avertissements.extend(phrases_des_suppositions(toiture))
-    return toiture_sans_suppositions(toiture)
 
 
 def _designations(verrou, intention, layout, veut_batterie, avertissements):
@@ -1324,8 +1316,8 @@ def reconcilier(devis, intention):
             etude['puissance_kwc'] = _kwc_proprietaire
         else:
             etude.pop('puissance_kwc', None)
-        if toiture:  # D-ACAL-149 (ii) — la supposition va au vendeur, jamais au client
-            etude['toiture'] = _toiture_rangee(toiture, avertissements)
+        # D-ACAL-149 (ii) — la supposition va au vendeur, jamais au client
+        etude.update(toiture_a_ranger(layout, toiture, avertissements))
         # PVSCE — le scénario suit l'état RÉEL des lignes après resynchro : sans
         # lui, le moteur PDF garderait le choix stocké d'avant (ou déduirait
         # « Sans batterie » par repli) alors que l'équipement vient de changer.
@@ -1948,6 +1940,7 @@ from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (an
     _refuser_couple_panneau_onduleur_impossible,
     _v_txt,
 )
+from apps.ventes.domain.creation_calepinage import toiture_a_ranger  # noqa: E402 — anti-cycle (D-ENF22)
 from apps.ventes.domain.gammes import gamme_nom  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.onduleur_du_client import phase_du_client  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.regles_calcul import toit_plat_ouvert  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)

@@ -481,6 +481,31 @@ class PlanPoseRouteTest(TestCase):
         self._affecter(user, annulee=True)
         self.assertEqual(self._statuts(user), (404, 404))
 
+    def test_lot90_commerciaux_lisent_l_etat_du_chantier_et_le_plan_au_calepinage(self):
+        """Lot 90, A3 — décision du 19/12/2026 (ACHT1427) : les commerciaux ne lisent que l'ÉTAT du chantier,
+        le plan du chantier leur répond 403 avec la phrase. Le plan de pose du CALEPINAGE leur est ouvert."""
+        from apps.installations.permissions import PHRASE_VUE_ETAT
+
+        Installation.objects.filter(pk=self.chantier.pk).update(devis=self.devis)
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_obj, devis=self.devis, titre='Plan', roof_layout={})
+        pdf = f'/api/django/calepinage/calepinages/{calepinage.pk}/plan-pose.pdf/'
+        fiche = f'/api/django/calepinage/calepinages/{calepinage.pk}/'
+        for role in ('Commercial', 'Commercial responsable', 'Technicien', 'Technicien responsable', 'Directeur'):
+            with self.subTest(role=role):
+                user = self._terrain(role)
+                if role == 'Commercial':
+                    Devis.objects.filter(pk=self.devis.pk).update(created_by=user)
+                api = APIClient()
+                api.force_authenticate(user)
+                # Document vide : 409 dit la raison à qui ouvre la fiche ; hors de sa portée, 404 comme elle.
+                attendu = {200: 409, 404: 404}[api.get(fiche).status_code]
+                self.assertEqual(api.get(pdf).status_code, attendu)
+                if role.startswith('Commercial'):
+                    self.assertEqual(attendu, 409)
+                    self.assertEqual(self._statuts(user), (200, 403))
+                    self.assertIn(PHRASE_VUE_ETAT, str(api.get(self.url).data))
+
     def test_technicien_d_une_autre_societe_404_meme_designe(self):
         user = self._terrain('Technicien', company=make_company())
         self._affecter(user)

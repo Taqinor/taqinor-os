@@ -526,6 +526,7 @@ def warranties_for(d):
         # QJR424 — SEULE définition du texte de classement (QJR301,
         # ``apps.ventes.utils.options.texte_classement``), importée au lieu
         # d'être recopiée ici.
+        from apps.ventes.domain.classe_ligne import item_de_panneau as _est_panneau
         from apps.ventes.utils.options import texte_classement
     except Exception:  # noqa: BLE001 — jamais casser le rendu d'un PDF (D-ENF22-BLE001)
         logger.warning("theme.warranties_for : erreur ignorée (mode dégradé)", exc_info=True)
@@ -541,10 +542,6 @@ def warranties_for(d):
 
     def _nom(it):
         return texte_classement(it.get('designation', ''), it.get('_produit_nom', ''))
-
-    def _est_panneau(it):
-        return lignes_classement._is_panel(
-            it.get("designation", "") or "", it.get("_produit_nom", "") or "")
 
     def _est_onduleur(it):
         return lignes_classement._is_inverter(_nom(it))

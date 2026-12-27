@@ -59,10 +59,9 @@ def _paniers(devis):
 
 
 def _roles(devis, lignes):
-    from .catalogue import classer_produit
-    from .classe_ligne import role_de_ligne
+    from .role_ligne import role_de_ligne
 
-    return [role_de_ligne(li, lambda li=li: classer_produit(getattr(li.produit, 'nom', '') or li.designation),
+    return [role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation,
                           devis=devis) for li in lignes]
 
 

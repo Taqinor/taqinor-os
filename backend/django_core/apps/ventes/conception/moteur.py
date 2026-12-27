@@ -322,10 +322,10 @@ def _refus_du_designe(exc, designes, company):
     (et celui du moteur aussi) : le motif du désigné, l'onduleur désigné NOMMÉ quand le motif ne le nomme pas
     (« … pour cet onduleur ») ; son champ est celui de l'onduleur désigné, que l'atelier situe à l'étape
     Électrique (``devis_retenu.CHAMPS_REFUS_MATERIEL``, ``refusPublie.js::ALIAS_MATERIEL``)."""
-    from apps.ventes.conception.porte_calepinage import _nom_produit
+    from apps.ventes.conception.porte_calepinage import _produit_ecarte
 
     message, onduleur = exc.message, designes.get('onduleur_produit_id')
-    nom = _nom_produit(company, onduleur) if onduleur else None
+    nom = _produit_ecarte(company, onduleur, 'onduleur')['nom'] if onduleur else None
     if nom and nom not in message:
         message = 'Onduleur désigné à la main « %s » : %s' % (nom, message[:1].lower() + message[1:])
     return {'code': CODE_REFUS_MOTEUR, 'champ': 'onduleur_produit_id' if onduleur else exc.field or '',
@@ -431,11 +431,9 @@ def marche_au_plan_par_defaut(marche):
 def _materiel_des_lignes(resultat, devis=None):
     """``{module, onduleur}`` (identifiants produit) des lignes du moteur : l'onduleur de
     l'option « avec » d'abord. Le rôle RANGÉ d'abord (``domain.classe_ligne``), sinon les mots-clés."""
-    from apps.ventes.domain.catalogue import classer_produit
-    from apps.ventes.domain.classe_ligne import role_de_ligne
+    from apps.ventes.domain.role_ligne import role_de_ligne
 
-    classes = [(li, role_de_ligne(li, lambda li=li: classer_produit(
-        getattr(li.produit, 'nom', '') or li.designation), devis=devis) or '')
+    classes = [(li, role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) or '')
                for li in resultat.lignes if li.type_ligne == 'produit' and not li.optionnelle]
     return {'module': next((li.produit_id for li, c in classes if c == 'panneau'), None),
             'onduleur': next((li.produit_id for li, c in sorted(

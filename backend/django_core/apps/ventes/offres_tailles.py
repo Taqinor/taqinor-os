@@ -366,31 +366,10 @@ def _role_de_la_ligne(designation, ligne=None, devis=None):
     hybride » ou « onduleur réseau/injection » explicites). ``None`` = la ligne
     reste NON CLASSÉE : l'appelant le signale plutôt que de deviner.
     """
-    if ligne is not None:
-        from apps.ventes.domain.classe_ligne import role_de_ligne
-        return role_de_ligne(ligne, lambda: _role_de_la_ligne(designation), devis=devis)
-    from apps.ventes.services import (
-        _is_battery, _is_hybrid_inverter, _is_panel, _is_reseau_inverter,
-        classer_produit)
-
-    try:
-        role = classer_produit(designation)
-    except Exception:  # noqa: BLE001 — un libellé exotique n'est pas une panne (D-ENF22-BLE001)
-        logger.warning("offres_tailles._role_de_la_ligne : erreur ignorée (mode dégradé)", exc_info=True)
-        role = None
-    if role:
-        return role
-    for role_repli, detecteur in (('onduleur_hybride', _is_hybrid_inverter),
-                                  ('onduleur_reseau', _is_reseau_inverter),
-                                  ('panneau', _is_panel),
-                                  ('batterie', _is_battery)):
-        try:
-            if detecteur(designation):
-                return role_repli
-        except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
-            logger.warning("offres_tailles._role_de_la_ligne : erreur ignorée (mode dégradé)", exc_info=True)
-            continue
-    return None
+    from apps.ventes.domain.role_ligne import role_de_ligne, role_du_libelle
+    if ligne is None:
+        return role_du_libelle(designation)
+    return role_de_ligne(ligne, designation, devis=devis, classer=role_du_libelle)
 
 
 def _familles(materiel_ou_roles, roles=None):

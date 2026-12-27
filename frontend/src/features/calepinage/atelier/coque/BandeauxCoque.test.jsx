@@ -399,7 +399,7 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
       if (expert === '1') {
         expect(coque.getAttribute('data-pl-trace')).toBe('posee')
         expect(scene.style.getPropertyValue('--cal-pl-trace')).toBe('8px')
-        expect(scene.style.getPropertyValue('--cal-pl-consigne')).toBe(`${8 + 44 + 8}px`)
+        expect(scene.style.getPropertyValue('--cal-pl-consigne')).toBe(`${8 + 96 + 8}px`) // B20 : deux rangées de boutons, tenues dès l’ouverture
       } else {
         expect(coque.hasAttribute('data-pl-trace')).toBe(false)
         expect(scene.style.getPropertyValue('--cal-pl-trace')).toBe('')
@@ -1032,10 +1032,10 @@ describe('Attente de la simulation — plusieurs motifs servis, chacun fini par 
 /* ACAL2166 (reste) — Expert, fenêtre de bureau basse (1 100 × 650) : la carte tombait à 68 px sous l'adresse et les réglages,
    la consigne (12 à 68 px) et « Annuler le dernier point » (44 px au bas) se recouvraient. La carte garde 160 px à l'étape
    Toit et le centre défile. Règle lue (jsdom n'évalue pas @media) ; la géométrie s'est mesurée au navigateur. */
-describe('ACAL2166 — feuille 42 : en Expert sur bureau bas, la carte du Toit garde 160 px', () => {
+describe('ACAL2166 — feuille 56 : en Expert sur bureau bas, la carte du Toit garde 160 px', () => {
   it('min-width 1024 et max-height 740 : min-height 160 px sur la carte, le centre défile', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
-    const bloc = css.split('@media (min-width: 1024px) and (max-height: 740px) {')[1] ?? ''
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    const bloc = css.split('@media all and (min-width: 1024px) and (max-height: 740px) {')[1] ?? ''
     expect(bloc).toMatch(/\[data-etape='toit'\]\[data-expert='1'\] \.cal-coque-centre \{ overflow-y: auto; \}/)
     expect(bloc).toMatch(/\[data-etape='toit'\]\[data-expert='1'\] \.cal-coque-scene \{ flex: 1 0 auto; \}/)
     expect(bloc).toMatch(/\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\) \{ min-height: 160px; \}/)
@@ -1055,7 +1055,7 @@ describe('ACAL2166 — téléphone : la mention d’état ne change pas la haute
   }
   const rendre = (props) => {
     const base = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
-    const telephone = ['56-coque-responsive', '58-telephone'].flatMap((nom) => {
+    const telephone = ['56-coque-responsive'].flatMap((nom) => {
       const feuille = poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}.css`, 'utf8'))
       const regles = [...feuille.sheet.cssRules]
         .filter((r) => ['(max-width: 639px)', 'all and (max-width: 639px)'].includes(r.media?.mediaText))
@@ -1086,6 +1086,45 @@ describe('ACAL2166 — téléphone : la mention d’état ne change pas la haute
   it('sans mention (jamais enregistrée) : le bouton garde son libellé centré', () => {
     const { container } = rendre({ modifiee: false })
     expect(getComputedStyle(container.querySelector('button.cal-bouton-enregistrer')).paddingTop).toBe('0px')
+  })
+})
+
+/* Lot 90 (B69) — pose de 12 panneaux, devis lié de 9 : l'en-tête ne disait que les 12, sans un mot de l'écart. */
+describe('Lot 90 (B69) — l’en-tête dit la pose et le devis lié quand leurs nombres de panneaux diffèrent', () => {
+  const lie = (statut) => ({ calepinage: { devis_lie: { id: 412, reference: 'DEV-1', statut } }, revision_possible: true })
+  const RESULTAT = { pose: { total_modules: 12, kwc: 8.58 }, electrique: { onduleurs: [] } }
+  const monterCoque = ({ contexte, resultat = RESULTAT, duDevis = 9, onReviser = null }) => {
+    const { calepinages } = calepinageApi
+    vi.spyOn(calepinages, 'resultat').mockResolvedValue({ data: resultat })
+    vi.spyOn(calepinages, 'ecartsDevis').mockResolvedValue({ data: { devis: { id: 412 },
+      ecarts: [{ element: 'panneau', devis: { quantite: duDevis }, calepinage: { quantite: 12 } }] } })
+    render(<MemoryRouter><CoqueAtelier calepinageId={7} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+      ecranProps={{ contexte }} onReviser={onReviser} /></MemoryRouter>)
+  }
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+  it('brouillon : « pose : 12 panneaux · devis : 9 », et le clic ouvre l’étape Documents', async () => {
+    monterCoque({ contexte: lie('brouillon') })
+    const ligne = await screen.findByRole('button', { name: /pose : 12 panneaux · devis : 9/ })
+    expect(ligne).toHaveTextContent('pose : 12 panneaux · devis : 9 · 8,58 kWc')
+    expect(ligne).toHaveAccessibleName(/mettre le devis à jour/)
+    fireEvent.click(ligne)
+    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'documents'))
+  })
+
+  it('devis envoyé : le nombre servi par la conception, et le geste est « Réviser »', async () => {
+    const onReviser = vi.fn()
+    const conception = { devis_envoye: { devis: 412, ecart_devis: [{ valeur: 'nb_panneaux', devis: 9, conception: 12 }] } }
+    monterCoque({ contexte: lie('envoye'), resultat: { ...RESULTAT, conception }, onReviser })
+    fireEvent.click(await screen.findByRole('button', { name: /devis : 9.*Réviser/ }))
+    expect(onReviser).toHaveBeenCalledWith(412, 'DEV-1')
+    expect(calepinageApi.calepinages.ecartsDevis).not.toHaveBeenCalled()
+  })
+
+  it('même nombre : la ligne d’avant, sans bouton', async () => {
+    monterCoque({ contexte: lie('brouillon'), duDevis: 12 })
+    await waitFor(() => expect(screen.getByTestId('cal-projet-sous-titre')).toHaveTextContent(/^12 panneaux · 8,58 kWc$/))
+    expect(screen.getByTestId('cal-projet-sous-titre').tagName).toBe('SPAN')
   })
 })
 

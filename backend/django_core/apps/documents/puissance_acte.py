@@ -41,7 +41,7 @@ def puissance_de_l_acte(chantier):
         puissance_de_l_etude, puissance_des_lignes,
     )
     lignes = _lignes_du_chantier(chantier)
-    kwc, a_des_panneaux = puissance_des_lignes(lignes)
+    kwc, a_des_panneaux = puissance_des_lignes(lignes, devis)
     if kwc is None:
         kwc = puissance_de_l_etude(devis)
     return kwc, kwc is None and (a_des_panneaux or not lignes)

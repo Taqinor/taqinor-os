@@ -389,14 +389,15 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
 
   // ACAL1216 — lead à la seule taille souhaitée (kWc) : le serveur sert production et économies `null`.
   it.each([
-    ['sans facture', { taille_souhaitee_kwc: '5' }, 'à chiffrer : renseignez la facture hiver / été du lead'],
-    ['avec facture', { facture_hiver: '1500' }, 'non chiffré par le moteur pour cet aperçu'],
-  ])('ACAL1216 — production et économies non servies, %s : le motif, jamais « 0 »', async (_cas, champs, motif) => {
+    ['sans facture', { taille_souhaitee_kwc: '5' }, 'à chiffrer : renseignez la facture hiver / été du lead', null],
+    ['sans facture ni taille, 0 servi', {}, 'à chiffrer : renseignez la facture hiver / été du lead', 0],
+    ['avec facture', { facture_hiver: '1500' }, 'non chiffré par le moteur pour cet aperçu', null],
+  ])('ACAL1216 — production et économies non servies, %s : le motif, jamais « 0 »', async (_cas, champs, motif, servi) => {
     const lead = { id: RANGEE.lead, nom: 'Test', type_installation: 'residentiel', ete_differente: false,
       ville: 'Casablanca', raccordement: 'monophase', batterie_souhaitee: 'oui', ...champs }
     const vide = { ...APERCU.valeurs.sans,
       ...Object.fromEntries(['production_annuelle', 'production_mensuelle', 'economies_annuelles', 'payback']
-        .map((cle) => [cle, { ...APERCU.valeurs.sans[cle], valeur: null }])) }
+        .map((cle) => [cle, { ...APERCU.valeurs.sans[cle], valeur: cle === 'payback' ? null : servi }])) }
     const nonChiffre = { ...APERCU, valeurs: { sans: vide, avec: vide }, blocs: {} }
     ventesApi.getConceptionLead.mockResolvedValue({ data: { ...RANGEE, ...nonChiffre } })
     ventesApi.apercuConception.mockResolvedValue({ data: nonChiffre })
@@ -415,6 +416,13 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     }, { timeout: 5000 })
     expect(figure(container, 'production_annuelle_kwh')).toBeNull()
     expect(figure(container, 'economie_annuelle')).toBeNull()
+    // Lot 90 (B10) — sans facture, la carte ROI dit le même manque (jamais « N/A »), et le motif mène au champ de la fiche.
+    if (champs.facture_hiver) return
+    for (const carte of [...cartes('Production annuelle'), ...cartes('Économies'), ...cartes('ROI')]) {
+      expect(carte.textContent).toContain(motif)
+      expect(carte.querySelector('a')).toHaveAttribute('href', `/crm/leads/${RANGEE.lead}?champ=facture_hiver`)
+    }
+    expect(cartes('ROI').length).toBeGreaterThan(0)
   }, 20000)
 
   it('MAJEUR1d — « Les deux », conseil automatique : jamais la batterie non livrable ; livrable, elle reste conseillée', async () => {

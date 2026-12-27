@@ -26,8 +26,8 @@
 // L'ATELIER S'OUVRE DANS UN NOUVEL ONGLET (comme la fiche client, LW14) : la
 // spec attend donc l'événement `page` du contexte, jamais une navigation de
 // l'onglet courant.
-import { test, expect } from '@playwright/test'
-import { uniq, gotoLeads, createLead, openLead } from './helpers'
+import { expect } from '@playwright/test'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead, openLead } from './helpers'
 
 const ROUTE_DEPUIS_LEAD = '**/api/django/calepinage/calepinages/depuis-lead/'
 const ROUTE_AUTO = '**/api/django/ventes/devis/auto/'

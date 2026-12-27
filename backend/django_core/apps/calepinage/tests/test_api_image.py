@@ -91,6 +91,25 @@ class ActionRoofImageTest(BaseApiCalepinage):
         reponse = self._envoyer(self.api, self.etranger, PNG)
         self.assertEqual(reponse.status_code, 404)
 
+    def test_lot90_la_vignette_ne_recharge_pas_la_simulation(self):
+        """Lot 90, A66 — la liste demande une vignette par carte (24 par ouverture) : servir un fichier ne lit ni
+        la simulation du dossier ni ses autres colonnes lourdes."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.calepinage.services.lecture_liste import COLONNES_LOURDES
+
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(roof_image='roofs/1/essai.png')
+        with mock.patch('apps.calepinage.services.photos.lire_octets_piece', return_value=PNG), \
+                CaptureQueriesContext(connection) as capture:
+            reponse = self.api.get(url_image(self.calepinage.pk) + 'fichier/')
+        self.assertEqual((reponse.status_code, reponse.content), (200, PNG))
+        lu = ' '.join(requete['sql'] for requete in capture.captured_queries)
+        self.assertIn('"calepinage_calepinage"."roof_image"', lu)
+        for colonne in COLONNES_LOURDES:
+            if '__' not in colonne:
+                self.assertNotIn('"calepinage_calepinage"."%s"' % colonne, lu)
+
     def test_sans_permission_d_ecriture_403(self):
         reponse = self._envoyer(self.api_sans, self.calepinage, PNG)
         self.assertEqual(reponse.status_code, 403)

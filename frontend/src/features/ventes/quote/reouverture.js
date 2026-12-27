@@ -15,7 +15,7 @@ import {
 } from '../calc/lignesDefaut.js'
 import {
   parseWatt, classifyProduct, isPanel, isOffgridInverter, isReseauInverter, isHybridInverter,
-  isPompe, texteClassement,
+  isPompe, texteClassement, _produitDeLigne,
 } from '../calc/classification.js'
 
 const quantite = (l) => parseFloat(l?.quantite) || 0
@@ -39,7 +39,7 @@ export function deriverReouverture(lignes, { mode, catalogue = [], parRole = tru
 
   // Wattage : celui de la ligne panneau DOMINANTE (le plus grand compte),
   // même règle que domain/scenario.py `ligne_panneau_dominante`.
-  const panneaux = produits.filter(l => isPanel(des(l)))
+  const panneaux = produits.filter(l => isPanel(l.designation || '', _produitDeLigne(l, catalogue)?.nom || l.produit_nom || ''))
   const dominante = panneaux.reduce(
     (best, l) => (!best || quantite(l) > quantite(best) ? l : best), null)
   const watt = dominante ? parseWatt(des(dominante)) : null

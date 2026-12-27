@@ -37,6 +37,7 @@ function PremierePage({ html, titre }) {
 export default function ApercuDocument({ carte, enCours, apercuEnVol = false, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null }) {
   const [lu, setLu] = useState({ cle: null, html: null })
   const [page, setPage] = useState({ cle: null, image: null })
+  const [couchee, setCouchee] = useState(null) // B74 — la page dont l'image est plus large que haute
   const pdfReel = carte.apercu === 'pdf' && carte.disponible && typeof chargerPdf === 'function'
   useEffect(() => {
     if (!pdfReel) return undefined
@@ -65,11 +66,12 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
   const html = reel && lu.cle === carte.cle ? lu.html : null
   return (
     <div className="cdoc-apercu-col" data-testid="cal-docs-colonne-apercu" data-document={carte.cle}>
-      <section className="cdoc-apercu" aria-label="Aperçu du document choisi">
+      <section className="cdoc-apercu" aria-label="Aperçu du document choisi" data-sens={!html && image && couchee === image ? 'couche' : undefined}>
         <div className="cdoc-apercu-feuille" data-disponible={carte.disponible ? 'oui' : 'non'}>
           {html ? <PremierePage html={html} titre={carte.titre} /> : image ? (
             <span className="cdoc-feuille-reelle cdoc-feuille-image" data-testid="cal-docs-colonne-feuille-pdf">
-              <img src={image} alt={`Première page : ${carte.titre}`} />
+              <img src={image} alt={`Première page : ${carte.titre}`}
+                onLoad={({ target }) => setCouchee(target.naturalWidth > target.naturalHeight ? image : null)} />
             </span>
           ) : <Vignette nom={carte.vignette} grande />}
         </div>
