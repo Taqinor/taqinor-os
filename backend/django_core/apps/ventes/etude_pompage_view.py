@@ -125,7 +125,9 @@ def etude_pompage_preview(request):
         # (exception, pas un dict : la forme 200 du contrat reste seule.)
         from rest_framework.exceptions import NotFound
         raise NotFound('Devis introuvable.')
-    lead = _lead_de_la_societe(company, corps.get('lead'), request.user)
+    from apps.crm.services import lead_ouvrable  # PEM23 — sa fiche d'exemple
+    lead = (_lead_de_la_societe(company, corps.get('lead'), request.user)
+            or lead_ouvrable(request.user, corps.get('lead')))
     # AGRI-SITE (28/10/2026) — le client du devis en cours (sans lead) :
     # repli du SITE sur sa fiche, borné société (un id étranger est ignoré).
     client = _client_de_la_societe(company, corps.get('client'))

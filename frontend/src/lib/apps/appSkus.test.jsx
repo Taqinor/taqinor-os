@@ -17,7 +17,7 @@ import { moduleConfigs } from '../../router/moduleRoutes'
    la garde : personne ne perd une app par oubli. */
 const SANS_MANIFESTE_BACKEND = new Set([
   'admin', 'auth', 'core', 'customobjects', 'ia', 'kanban', 'logistique',
-  'magasin', 'messaging', 'pwa', 'queue', 'workflow',
+  'magasin', 'messaging', 'prise_en_main', 'pwa', 'queue', 'workflow',
 ])
 
 describe('SOL11 — miroir des manifestes', () => {

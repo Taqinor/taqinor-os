@@ -3,7 +3,7 @@ import {
   Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Label, Input,
 } from '../../../ui/index.js'
 import { ResponsiveDialog } from '../../../ui/ResponsiveDialog'
-import { buildRelanceMessage } from './devisListHelpers.js'
+import { buildRelanceMessage, estDevisExemple } from './devisListHelpers.js'
 
 // SPL205 — dialogues d'envoi de la liste des devis (email + WhatsApp/relance),
 // JSX déplacé VERBATIM de DevisList.jsx (move only). Tout l'état et les
@@ -12,8 +12,9 @@ import { buildRelanceMessage } from './devisListHelpers.js'
 export default function EnvoiDialogs({
   emailTarget, emailAddress, setEmailAddress, emailBusy, closeEmailModal, submitEmail,
   waTarget, waData, waSending, relanceMode, waGammeEnvoi, setWaGammeEnvoi,
-  closeWaModal, openWhatsApp,
+  closeWaModal, openWhatsApp, envoyerExemple,
 }) {
+  const exemple = estDevisExemple(waTarget)
   return (
     <>
       {/* QJ14 — Modale « Envoyer par email » : PDF premium + lien de proposition
@@ -65,7 +66,7 @@ export default function EnvoiDialogs({
           </DialogHeader>
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
-              {relanceMode
+              {exemple ? 'Voici le message que le client recevrait. C’est un exemple : rien ne part.' : relanceMode
                 ? 'Vérifiez le message de rappel ci-dessous puis ouvrez WhatsApp — vous appuierez vous-même sur Envoyer.'
                 : 'Vérifiez le message ci-dessous puis ouvrez WhatsApp — vous appuierez vous-même sur Envoyer. Le devis passera « Envoyé » quand vous ouvrirez WhatsApp ; fermer cette fenêtre le laisse en brouillon.'}
             </p>
@@ -112,7 +113,7 @@ export default function EnvoiDialogs({
                 </label>
               </fieldset>
             )}
-            {!waData?.wa_url && (
+            {!exemple && !waData?.wa_url && (
               <p className="text-sm text-destructive">
                 Aucun numéro de téléphone : le message ne peut pas être ouvert
                 dans WhatsApp.
@@ -121,10 +122,14 @@ export default function EnvoiDialogs({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={closeWaModal} disabled={waSending}>Fermer</Button>
+            {exemple ? (
+              <Button onClick={envoyerExemple} loading={waSending}>Envoyer — exemple, rien ne part</Button>
+            ) : (
             <Button onClick={openWhatsApp} disabled={!waData?.wa_url} loading={waSending}>
               <Send className="size-4 mr-1" aria-hidden="true" />
               Ouvrir WhatsApp
             </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

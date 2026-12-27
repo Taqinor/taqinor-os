@@ -554,7 +554,9 @@ class ScissionGoldenTests(_Base):
         # + crm_garde_restauration_corbeille (ASUP56, garde pre_save de « Annuler »)
         # + crm_photo_entrees_moteur et crm_emit_lead_entrees_modifiees (ALEA68, moteur unique :
         #   pre_save / post_save du lead) + crm_note_conception_recalculee (ALEA69, chatter)
-        self.assertEqual(total, 35)
+        # + crm_exemple_suit_le_numero (PEM21, la fiche d'exemple suit le numéro du compte)
+        # + crm_deal_commission_on_devis_modifie (APOD25, devis accepté dont les montants changent)
+        self.assertEqual(total, 36)
 
     def test_facades(self):
         for module in ('selectors', 'models'):

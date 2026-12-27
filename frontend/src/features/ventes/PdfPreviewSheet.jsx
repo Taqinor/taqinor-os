@@ -28,6 +28,7 @@ export default function PdfPreviewSheet({
   description,
   filename,
   fetchBlob,
+  geste,
 }) {
   // QJR653 — la machine d'états (chargement, abandon de la requête précédente,
   // repli) vit dans usePdfPreview ; le corps d'aperçu dans PdfPreviewBody.
@@ -60,6 +61,7 @@ export default function PdfPreviewSheet({
     >
       <div className="apx-pdf-preview" data-testid="apx-pdf-preview">
         <PdfPreviewBody
+          geste={geste}
           {...previewBodyProps(preview)}
         />
       </div>

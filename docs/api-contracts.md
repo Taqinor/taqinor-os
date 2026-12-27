@@ -599,7 +599,7 @@
 - frontend/src/api/stockApi.js :: forceDeleteProduit -> /api/django/stock/produits/<>/force-delete
     archived:booleen, bloquants:inconnu, detail:texte, nb_mouvements:nombre
 - frontend/src/api/stockApi.js :: genererBcfReappro -> /api/django/stock/produits/generer-bcf-reappro
-    bon_commande_id:inconnu, detail:texte, fusionne:booleen, nb_lignes:nombre, reference:inconnu
+    bon_commande_id:inconnu, detail:texte, fusionne:inconnu, nb_lignes:nombre, reference:inconnu
 - frontend/src/api/stockApi.js :: getChecklistClotureAchats -> /api/django/stock/achats-parametres/checklist-cloture
     demandes_en_attente_anciennes:liste, detail:texte, documents_expires:inconnu, factures_en_exception:liste, nb_demandes_en_attente_anciennes:nombre, nb_documents_expires:nombre, nb_factures_en_exception:nombre, periode:inconnu, seuil_jours:nombre
 - frontend/src/api/stockApi.js :: getComptesAPayer -> /api/django/stock/factures-fournisseur/comptes-a-payer
@@ -684,6 +684,8 @@
     code:inconnu, detail:inconnu, devis_statut:inconnu, email_statut:inconnu, log_id:inconnu, proposal_path:inconnu, statut:texte
 - frontend/src/api/ventesApi.js :: envoyerEmailFacture -> /api/django/ventes/factures/<>/envoyer-email
     detail:inconnu, email_log_id:inconnu, to_email:inconnu
+- frontend/src/api/ventesApi.js :: envoyerExempleDevis -> /api/django/ventes/devis/<>/envoyer-exemple
+    devis_statut:inconnu
 - frontend/src/api/ventesApi.js :: etatPdfDevis -> /api/django/ventes/devis/<>/etat-pdf
     date:inconnu, devis:inconnu, erreur:inconnu, fichier_pdf:booleen, statut:inconnu
 - frontend/src/api/ventesApi.js :: etudeCiPreview -> /api/django/ventes/etude-ci/preview
@@ -755,7 +757,7 @@
 - frontend/src/api/visitesApi.js :: getTableauDeBordListe -> /api/django/visites/tableau-de-bord/liste
     count:nombre, indicateur:inconnu, results:inconnu, titre:inconnu
 - frontend/src/api/visitesApi.js :: getVisite -> /api/django/visites/visites/<>
-    _non_releves:inconnu, arrivee_le:inconnu, checklist:inconnu, client_panel:objet, commercial:inconnu, completude:objet, date_prevue:inconnu, date_realisee:inconnu, declare:inconnu, devis:inconnu, devis_final_propose:inconnu, duree_minutes:inconnu, en_route_le:inconnu, fin_prevue:inconnu, gabarit:inconnu, heure_debut:inconnu, id:inconnu, lead:inconnu, liens:objet, mesures:inconnu, modifiable:inconnu, notes:texte, photo_toit:inconnu, qualification:inconnu, raison_lecture_seule:inconnu, releve_ci:inconnu, retour_terrain:texte, signature:inconnu, statut:inconnu, updated_at:inconnu
+    _non_releves:inconnu, arrivee_le:inconnu, checklist:inconnu, client_panel:objet, commercial:inconnu, completude:objet, date_prevue:inconnu, date_realisee:inconnu, declare:inconnu, devis:inconnu, devis_final_propose:inconnu, duree_minutes:inconnu, en_route_le:inconnu, exemple:inconnu, fin_prevue:inconnu, gabarit:inconnu, heure_debut:inconnu, id:inconnu, lead:inconnu, liens:objet, mesures:inconnu, modifiable:inconnu, notes:texte, photo_toit:inconnu, qualification:inconnu, raison_lecture_seule:inconnu, releve_ci:inconnu, retour_terrain:texte, signature:inconnu, statut:inconnu, updated_at:inconnu
 - frontend/src/api/visitesApi.js :: rechercherLeads -> /api/django/visites/leads-recherche
     results:inconnu
 - frontend/src/api/visitesApi.js :: reviserDevisApresVisite -> /api/django/ventes/etude-ci/reviser-apres-visite
@@ -997,8 +999,6 @@
     relation_module ∈ {client, devis, document, employe, fournisseur, installation, lead, produit, ticket}
     type ∈ {boolean, choice, date, fichier, formula, ia, number, relation, rollup, text}
 - frontend/src/api/demoApi.js :: setPresentationMode -> /api/django/companies/<>  [CompanySerializer]
-    champs: actif, benchmarking_opt_in, date_creation, est_demo, id, mode_presentation_actif, nom, slug, tours_actifs
-- frontend/src/api/demoApi.js :: setToursActifs -> /api/django/companies/<>  [CompanySerializer]
     champs: actif, benchmarking_opt_in, date_creation, est_demo, id, mode_presentation_actif, nom, slug, tours_actifs
 - frontend/src/api/gedApi.js :: createAcl -> /api/django/ged/acls  [AclGedSerializer]
     champs: client, client_nom, created_at, created_by, document, document_nom, folder, folder_nom, herite, id, niveau, role, role_nom, updated_at, utilisateur, utilisateur_nom

@@ -16,7 +16,7 @@ import { groupe } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
 import { lireJson, connexionApi, assurerSessionPage, PNG_1PX } from '../helpers.js'
 
-const etape = groupe('APUB', ['APUB1', 'APUB3', 'APUB4', 'APUB5', 'APUB13', 'APUB14', 'APUB33', 'APUB46', 'APUB54', 'APUB55', 'APUB57', 'APUB71'])
+const etape = groupe('APUB', ['APUB1', 'APUB3', 'APUB4', 'APUB5', 'APUB13', 'APUB14', 'APUB33', 'APUB46', 'APUB54', 'APUB55', 'APUB71'])
 fermerDjangoApresTout()
 const API = '/api/django'
 const T = { timeout: 120_000 }
@@ -63,10 +63,6 @@ async function visiteur(context, suivi, testInfo) {
 
 // Écarts ACCEPTÉS (`_format.md`) : défauts ANTÉRIEURS, hors des tâches prouvées, constatés au 1er rejeu runner
 // (run 43505562439) ; les corps des étapes passent, seul l'oracle 2/3 tombe. Classés pour leur propriétaire.
-const ECART_PARAMETRES_INSTALLATIONS = "défaut antérieur hors APUB57 : `frontend/src/pages/parametres/ParametresEntreprise.jsx` "
-  + "(chargeurs `loadTypesItv` / checklist d'étapes) appelle GET installations/types-intervention/ et "
-  + "installations/checklist-etapes/ à l'ouverture de /parametres, quel que soit l'onglet, pour un rôle qui ne lit "
-  + "pas les installations (Commercial responsable livré) → 403 ×2 ; APUB57 ne touche ni ces appels ni ces routes"
 const ECART_STOCK_ONBOARDING = "défaut antérieur hors APUB55 : `frontend/src/features/onboarding/onboardingHelpers.js::lireComptesOnboarding` "
   + "(menu latéral, `Sidebar.jsx`) appelle GET stock/produits/?page_size=1 sur tout écran interne, pour un rôle sans "
   + "`stock_voir` (Commercial terrain livré) → 403 ; APUB55 ne touche que le catalogue de l'explorateur (serveur)"
@@ -687,44 +683,3 @@ sortie({'tous': tous, 'refuses': [n for n in tous if refuse(n)], 'palier': U.tie
   await p.waitForLoadState('networkidle')
   for (const s of [te, di]) await s.ctx.dispose()
 }, { ecart: { base: 'FAIL', raison: ECART_STOCK_ONBOARDING } })
-
-// ── APUB57 : masquage « Premiers pas » réservé à `parametres_modifier` ────────────────────────────
-etape('PF5.12-APUB57', ['APUB57'], async ({ page, context, suivi, testInfo }) => {
-  await page.close() // la page demo_admin ne sert pas : la capture de fin d'étape montre l'écran joué
-  const m = marque()
-  const cr = await session(testInfo, `apub57cr_${m}`, await roleLivre('Commercial responsable'))
-  const di = await session(testInfo, `apub57di_${m}`, await roleLivre('Directeur'))
-  const B = `${API}/onboarding/items-masques`
-  const liste = async (s) => lireJson(await s.ctx.get(`${B}/`, T), 'items masqués')
-  const item = (await liste(cr)).find((x) => x.key === 'import_clients')
-  expect(item, 'item « import_clients » au catalogue').toBeTruthy()
-  const initial = item.masque
-  for (const geste of ['masquer', 'demasquer']) {
-    expect((await cr.ctx.post(`${B}/${item.id}/${geste}/`, { ...T, data: {} })).status(), `Commercial responsable : ${geste} 403`).toBe(403)
-  }
-  expect((await liste(cr)).find((x) => x.id === item.id).masque, 'relu : statut inchangé après les refus').toBe(initial)
-  // Écran en Commercial responsable : bandeau lecture seule, case désactivée.
-  const libelle = `Afficher « ${item.libelle} » dans les Premiers pas`
-  const pc = await navigateur(context, suivi, testInfo, cr.nom)
-  await pc.goto('/parametres?onglet=demo_onboarding')
-  await expect(pc.getByTestId('parametres-lecture-seule'), 'bandeau lecture seule').toBeVisible({ timeout: 60_000 })
-  await expect(pc.getByLabel(libelle), 'case désactivée').toBeDisabled({ timeout: 30_000 })
-  // Écran en Directeur : masquage effectif, persistant au rechargement, puis rétabli.
-  const pd = await navigateur(context, suivi, testInfo, di.nom)
-  await pd.goto('/parametres?onglet=demo_onboarding')
-  const caseD = pd.getByLabel(libelle)
-  await expect(caseD, 'Directeur : case active').toBeEnabled({ timeout: 60_000 })
-  await expect(pd.getByTestId('parametres-lecture-seule')).toHaveCount(0)
-  const action = initial ? 'demasquer' : 'masquer'
-  const [r] = await Promise.all([
-    pd.waitForResponse((x) => x.url().includes(`/onboarding/items-masques/${item.id}/${action}/`)),
-    caseD.click(),
-  ])
-  expect(r.status(), `Directeur : ${action} 200`).toBe(200)
-  await pd.reload()
-  await expect(pd.getByLabel(libelle), 'rechargé : nouvel état').toBeChecked({ checked: initial, timeout: 60_000 })
-  expect((await liste(di)).find((x) => x.id === item.id).masque, 'relu : basculé').toBe(!initial)
-  const retour = await di.ctx.post(`${B}/${item.id}/${initial ? 'masquer' : 'demasquer'}/`, { ...T, data: {} })
-  expect(retour.status(), 'Directeur : rétabli 200').toBe(200)
-  for (const s of [cr, di]) await s.ctx.dispose()
-}, { ecart: { base: 'FAIL', raison: ECART_PARAMETRES_INSTALLATIONS } })

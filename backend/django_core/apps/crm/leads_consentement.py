@@ -31,7 +31,7 @@ def enregistrer_consentement_lead(
     from core.models import ConsentRecord
 
     identifiant = (lead.email or lead.telephone or '').strip()
-    if not identifiant:
+    if not identifiant or getattr(lead, 'exemple', False):
         return None
     return ConsentRecord.objects.create(
         company=lead.company,
@@ -196,9 +196,12 @@ def _identifiants_registre(lead):
 
 
 def _ecrire_registre_contact(lead, *, granted, source, occurred_at=None):
-    """ACRM59 — une ligne par (identifiant, finalité de contact)."""
+    """ACRM59 — une ligne par (identifiant, finalité de contact). Une fiche
+    d'exemple (K22) porte le numéro de l'employé : le registre n'en dit rien."""
     from core.models import ConsentRecord
 
+    if getattr(lead, 'exemple', False):
+        return None
     quand = occurred_at or timezone.now()
     lignes = [
         ConsentRecord(
@@ -218,6 +221,8 @@ def tracer_levee_opposition_registre(lead, user, *, occurred_at=None):
     registre une ligne ``granted=True`` par finalité de contact et par
     identifiant, dont la source NOMME l'utilisateur (« opposition levée par
     <utilisateur> »). Best-effort, comme l'opposition."""
+    if getattr(lead, 'exemple', False):
+        return None  # ni registre, ni empreinte retirée au nom de l'exemple
     # ACVI43 (D-ACVI-6) — la personne redevient contactable sur une nouvelle fiche.
     from .leads_doublons import retirer_empreintes_opposition
     retirer_empreintes_opposition(lead.company, lead)

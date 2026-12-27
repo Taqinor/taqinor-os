@@ -240,6 +240,20 @@ class TestComptageADeux(TestCase):
             emplacement=make_emplacement(self.company, 'Camionnette X'))
         self.assertIsNone(self.api.get(url).json()['lignes'][0]['rangement'])
 
+    def test_raison_hors_ecart_409_en_patch_et_en_put(self):
+        """ERR fuzz : un corps conforme au schéma dont la raison ne va pas avec
+        l'écart de la ligne est un refus d'ÉTAT (409), jamais un 400."""
+        a = self.lignes[0]
+        produit = ComptageLigne.objects.get(pk=a).produit_id
+        corps = {'produit': produit, 'designation': '', 'quantite_comptee': 10, 'compte': False,
+                 'compte_le_lu': '2000-01-01T00:00:00Z', 'raison': 'autre', 'raison_note': '0' * 200}
+        for verbe in (self.api.patch, self.api.put):
+            r = verbe(f'{BASE}/comptage-lignes/{a}/', corps, format='json')
+            self.assertEqual(r.status_code, 409, r.content)
+            self.assertIn('ne correspond pas', r.json()['detail'])
+        ligne = ComptageLigne.objects.get(pk=a)
+        self.assertEqual((ligne.raison, ligne.quantite_comptee), ('', None))
+
     def test_appliquer_deux_ecarts_sans_fermer(self):
         a, b, c = self.lignes
         self._compter(a, quantite_comptee=8, raison='casse')
@@ -249,7 +263,10 @@ class TestComptageADeux(TestCase):
         self.assertEqual(r.status_code, 400, r.content)
         self.assertIn('Article 2', r.json()['lignes'])
         self.assertEqual(self._ajustements().count(), 0)
-        self.assertEqual(self._compter(b, raison='casse').status_code, 400)  # surplus
+        r = self._compter(b, raison='casse')  # surplus : l'état de la ligne refuse
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['raison'], 'Cette raison ne correspond pas à l’écart de la ligne.')
+        self.assertEqual(r.json()['detail'], 'Cette raison ne correspond pas à l’écart de la ligne.')
         self.assertEqual(self._compter(b, raison='retour_oublie').status_code, 200)
         r = self._appliquer(a, b)
         self.assertEqual(r.status_code, 200, r.content)

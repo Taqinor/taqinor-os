@@ -36,6 +36,7 @@ import {
 } from './devisTabLogique'
 import { libelleStatutDevis } from '../../ventes/devisStatuts'
 // NTCRM19 — badge de consultation de la salle de vente digitale (NTCRM17/18).
+import { estDevisExemple } from '../../../pages/ventes/devisList/devisListHelpers'
 import SalleVenteAnalyticsBadge from '../../../pages/crm/leads/SalleVenteAnalyticsBadge'
 // AGEN12 — les brouillons datés d'avant le dernier calcul de la fiche (conception servie).
 import { AVIS_BROUILLON_AVANT_CALCUL, useBrouillonsConception } from './useBrouillonsConception'
@@ -213,6 +214,9 @@ export default function DevisTab({
   // QJR602 (D-QJR5-13) — la cible tapée ici part TELLE QUELLE : le devis
   // automatique n'arrondit plus au palier de 5 kWc, plus aucun avis à montrer.
   const [waBusy, setWaBusy] = useState(false)
+  // A4-10 — sur la fiche d'exemple, le repère « premier devis » va sur le bouton qui aboutit en un geste.
+  const autoJouable = devisAuto.pret && !catalogueCiBloque(devisAuto) && !kwhContredit && !visiteRequise
+  const repere = state.server?.exemple ? 'geste-creer-devis' : undefined
 
   // ALEA52 — la boîte « Envoyer au client » (état + gestes : WhatsApp, e-mail,
   // copier le lien, réglages avancés) est PARTAGÉE avec l'aperçu du panneau devis
@@ -294,6 +298,7 @@ export default function DevisTab({
           variant="outline"
           size="sm"
           data-testid="lw-devis-edition"
+          data-aide={autoJouable ? undefined : repere}
           onClick={() => onAction?.('open-devis', 'edit')}
         >
           <FileText size={14} aria-hidden="true" /> Nouveau devis (édition complète)…
@@ -318,6 +323,7 @@ export default function DevisTab({
           <Button
             type="button"
             variant="default"
+            data-aide={repere}
             onClick={() => ouvrirAvecCible('auto')}
           >
             <Zap size={14} aria-hidden="true" /> Devis automatique
@@ -440,7 +446,8 @@ export default function DevisTab({
                 className={`lw-context-devis-lectures${(Number(d.lecture?.nombre_vues ?? 0) > 0) ? ' is-lu' : ''}`}
               >
                 <Eye size={13} aria-hidden="true" />
-                <span>{lectureClientLabel(d.lecture, d.corrige_le, d.statut)}</span>
+                <span>{estDevisExemple(d) && d.statut === 'envoye' ? 'Envoyé à titre d’exemple — rien n’est parti'
+                  : lectureClientLabel(d.lecture, d.corrige_le, d.statut)}</span>
               </div>
               {/* L-NIV-UI — badge d'état du lien, TOUJOURS visible sur la carte
                   (le dialogue d'envoi ci-dessous n'a pas à être ouvert pour
@@ -462,10 +469,19 @@ export default function DevisTab({
                   L'aperçu interne reste hors dialogue : il ne touche jamais le
                   ShareLink public, ce n'est pas un envoi. */}
               <div className="lw-context-devis-links">
-                {d.is_active !== false && (
+                {/* Exemple : l'envoi à blanc se fait depuis la liste des devis. */}
+                {estDevisExemple(d) && d.statut !== 'envoye' && (
+                  <Button asChild size="sm">
+                    <Link to={`/ventes/devis?devis=${d.id}&envoyer=1`} data-aide="geste-envoyer-devis">
+                      <Send size={14} aria-hidden="true" /> Envoyer au client
+                    </Link>
+                  </Button>
+                )}
+                {d.is_active !== false && !estDevisExemple(d) && (
                   <Button
                     type="button" size="sm" variant="default"
                     onClick={() => setEnvoiOuvert(d.id)}
+                    data-aide={state.server?.exemple ? 'geste-envoyer-devis' : undefined}
                   >
                     <Send size={14} aria-hidden="true" /> Envoyer au client
                   </Button>
@@ -474,6 +490,7 @@ export default function DevisTab({
                   type="button" size="sm" variant="outline"
                   title="Ouvre le PDF client sans notifier le lead ni marquer le devis consulté (chemin interne /proposal — ne touche jamais le ShareLink public)"
                   onClick={() => onAction?.('view-devis', d.id)}
+                  data-aide={state.server?.exemple ? 'geste-voir-pdf-devis' : undefined}
                 >
                   <Eye size={14} aria-hidden="true" /> Aperçu interne (sans notification)
                 </Button>

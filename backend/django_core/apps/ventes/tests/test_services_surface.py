@@ -199,6 +199,8 @@ SURFACE_PUBLIQUE = (
     "enregistrer_paiement",
     "enregistrer_paiement_avec_retenue",
     "entrees_dimensionnement_du_devis",
+    # PEM24 — l'envoi à blanc du devis d'exemple (domain/envoi.py).
+    "envoyer_a_blanc",
     "exiger_approbation_remise",
     "expire_stale_devis",
     "expirer_liens_paiement_perimes",

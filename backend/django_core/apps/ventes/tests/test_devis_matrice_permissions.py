@@ -73,6 +73,8 @@ FIGEE = {
     'contacter_superieur': RESP, 'convertir_en_bc': RESP,
     'design_context': RESP, 'dupliquer': RESP, 'dupliquer_variante': RESP,
     'dupliquer_variante_gamme': RESP, 'envoyer_email': RESP,
+    # ADRG79 — la répétition d'envoi porte la grille « Créer » en plus du palier.
+    'envoyer_exemple': (RESP, 'DroitDeLaGrille_ventes_creer'),
     'etude_params': RESP, 'from_layout': RESP, 'generer_facture': RESP,
     'generer_pdf': RESP, 'historique_configuration': RESP, 'layout': RESP,
     'lecture_client': RESP, 'lots': RESP, 'noter': RESP,

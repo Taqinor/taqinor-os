@@ -1111,3 +1111,25 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     expect(screen.queryByRole('button', { name: 'Classer le dossier' })).not.toBeInTheDocument()
   })
 })
+
+// PEM16 — les ancres de la prise en main : une seule ligne de la file les porte.
+describe('PEM16 RelanceEtapeRow — ancres d’aide', () => {
+  it('porte les ancres d’aide une seule fois', () => {
+    const rangee = (id, porteAncres) => (
+      <RelanceEtapeRow key={id} etape={{ ...ETAPE_APPEL, id }} porteAncres={porteAncres}
+        onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />
+    )
+    const { container } = render(<ul>{[rangee(1, true), rangee(2, false)]}</ul>)
+    const attendues = {
+      'geste-noter-appel': /Appeler$/,
+      'geste-envoyer-whatsapp': /WhatsApp$/,
+      'geste-fixer-rappel': /Reporter$/,
+    }
+    Object.entries(attendues).forEach(([ancre, nom]) => {
+      const porteurs = container.querySelectorAll(`[data-aide="${ancre}"]`)
+      expect(porteurs).toHaveLength(1)
+      expect(porteurs[0]).toHaveAccessibleName(nom)
+      expect(porteurs[0]).toBeVisible()
+    })
+  })
+})

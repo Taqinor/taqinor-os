@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react'
 import { Copy, Mic, Send, TriangleAlert } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
 import { refusConflit } from '../../../lib/apiError'
+import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 import { toast } from '../../../ui/confirm'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -128,7 +129,8 @@ export default function ToucheMessageDialog({
   // le texte est le SCRIPT de l'appel. La modale ne se présente plus comme
   // un simple « WhatsApp », et dit que l'envoi écrit est journalisé — le
   // script se lit sans rien journaliser dans le panneau d'appel de la ligne.
-  const toucheAppel = etape?.canal === 'appel'
+  // A6-06 — sur l’exemple, on s’exerce à un simple message WhatsApp : ni script, ni consigne.
+  const toucheAppel = etape?.canal === 'appel' && !etape.exemple
   const envoiWhatsApp = !preuveManquante && !toucheEmail
   // CAD79 — le « vocal » : un SCRIPT à lire en note vocale (le serveur le dit,
   // `vocal`, et son lien n'a pas de texte pré-rempli) — jamais un message
@@ -153,7 +155,9 @@ export default function ToucheMessageDialog({
     if (etape.message_cle) {
       // CAD-A — un accusé de RÉPONSE suit une touche DÉJÀ close : il n'y a
       // pas de touche à journaliser comme « message ouvert » (RLC3 ne vaut
-      // que pour une touche encore à faire).
+      // que pour une touche encore à faire). Sur l'exemple, l'ouverture est
+      // tout de même notée (Z26 A5-01).
+      if (etape.exemple) signalerWhatsAppExemple(etape.lead)
       toast.success('WhatsApp ouvert avec le message de réponse.')
       onOpenChange(false)
       return
@@ -192,6 +196,9 @@ export default function ToucheMessageDialog({
                 : (toucheAppel ? 'Script d’appel — envoi par WhatsApp' : 'WhatsApp'))} — {etape?.lead_nom || 'Lead'}
           </DialogTitle>
         </DialogHeader>
+        {etape?.exemple && !toucheEmail && !vocal && (
+          <p className="text-xs text-muted-foreground">Message WhatsApp prêt : relisez-le, puis ouvrez WhatsApp.</p>
+        )}
         {toucheAppel && (
           <p className="text-xs text-muted-foreground" data-testid="touche-appel-dialogue">
             Touche d’appel : ce texte est le script à lire au téléphone — le panneau

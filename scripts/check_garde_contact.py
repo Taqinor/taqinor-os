@@ -70,6 +70,9 @@ LISTE_BLANCHE: dict[str, str] = {
         "A CORRIGER (session crm) : touche de rappel demande posee sans garde de contact a la pose",
     "backend/django_core/apps/crm/cadence_reponses.py::_poser_etape_passation::touche":
         "A CORRIGER (session crm) : touche de passation posee sans garde de contact a la pose",
+    "backend/django_core/apps/crm/exemple_prise_en_main.py::creer_exemple::touche":
+        "etape d'essai de la fiche d'exemple (PEM21) : le numero est celui de l'employe, et peut_contacter y repond "
+        "toujours non : aucun envoi n'en part",
     # ── ACVI107 — sites des autres apps, vus pour la premiere fois ──
     "backend/django_core/apps/adminops/impersonation_service.py::_notifier_demande::email": _INTERNE,
     "backend/django_core/apps/adsengine/alerts.py::wa_link::wa.me": _INTERNE,

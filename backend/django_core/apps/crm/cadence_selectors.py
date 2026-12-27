@@ -6,6 +6,7 @@ inter-apps). N'importe jamais `.selectors` au niveau module.
 """
 import datetime
 
+from core.exemple_ouverture import lead_ouvert
 from .portee_selectors import (
     portee_leads, leads_visibles,
 )
@@ -130,8 +131,10 @@ def kpi_cadences(company, *, jours=30):
             if minutes <= seuil:
                 joints += 1
 
-    touches = RelanceEtape.objects.filter(company=company,
-                                          traite_le__gte=depuis)
+    # PEM22 — une étape ou une activité se lit sans passer par ``Lead.objects`` :
+    # la fiche d'exemple s'exclut ici, à la main.
+    touches = RelanceEtape.objects.filter(
+        company=company, traite_le__gte=depuis, lead__exemple=False)
     # « Cadence menée à son terme » = ce lead a des touches `contact`
     # TRAITÉES sur la période et plus AUCUNE ouverte. Écrit en deux requêtes
     # simples plutôt qu'en une agrégation à double traversée : le chiffre
@@ -160,7 +163,8 @@ def kpi_cadences(company, *, jours=30):
 
     signatures = LeadActivity.objects.filter(
         company=company, field='stage', created_at__gte=depuis,
-        new_value=stages.STAGE_LABELS[stages.SIGNED]).count()
+        new_value=stages.STAGE_LABELS[stages.SIGNED],
+        lead__exemple=False).count()
 
     try:
         from apps.ventes.selectors import devis_envoyes_periode
@@ -617,7 +621,8 @@ def relances_du_jour(company, user, scope='today', today=None):
 
 # ── RELANCE FOUNDATION — file des étapes de cadence de relance dues ─────────
 
-def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None):
+def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
+                        exemple=False):
     """RELANCE FOUNDATION — étapes de relance (``RelanceEtape``) DUES, pour le
     panneau « Relances du jour ».
 
@@ -644,6 +649,9 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None)
     compris) : le retard n'y est plus, il est déjà sous les yeux dans
     « maintenant » (avant : « retard + 7 jours », qui le doublait). La
     reconnaissance SQL d'une tâche est ``suite_touche.q_tache`` — la seule.
+
+    PEM21 — ``exemple=True`` : les étapes de la fiche d'exemple de ``user``
+    seulement, jamais mêlées aux vraies ni à leur compte.
     """
     import datetime as _dt
 
@@ -681,7 +689,7 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None)
     # Portée de visibilité : mêmes leads que scope_queryset(..., ['owner'])
     # appliqué à Lead, traduit ici en filtre sur `lead_id`.
     # ACRM28 — portée propriétaire ET périmètre d'entités.
-    visibles = leads_visibles(user, company)
+    visibles = leads_visibles(user, company, exemple=exemple)
     qs = qs.filter(lead_id__in=visibles.values('id'))
 
     if owner:
@@ -756,7 +764,7 @@ SUIVI_JOURS_MAX = 62
 
 
 def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
-                           statut=None, today=None):
+                           statut=None, today=None, exemple=False):
     """MRY30 — TOUTES les touches de relance dont ``due_date`` tombe dans
     ``[date_debut, date_fin]``, TOUS statuts confondus — l'écran « Suivi des
     relances ».
@@ -810,7 +818,7 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
     ).defer('devis__etude_params')
 
     # ACRM28 — portée propriétaire ET périmètre d'entités.
-    visibles = leads_visibles(user, company)
+    visibles = leads_visibles(user, company, exemple=exemple)
     qs = qs.filter(lead_id__in=visibles.values('id'))
     if owner:
         qs = qs.filter(lead__owner_id=owner)
@@ -930,6 +938,8 @@ def journal_relance(company, user, lead_id):
     lead = scope_queryset(
         Lead.objects.filter(company=company, pk=lead_id), user,
         ['owner']).first()
+    if lead is None and lead_id == lead_ouvert():  # PEM21 — le référent lit
+        lead = Lead.objects.filter(company=company, pk=lead_id).first()
     if lead is None:
         return None
 

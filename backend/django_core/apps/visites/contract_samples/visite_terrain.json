@@ -8,6 +8,7 @@
       "id": 5,
       "nom_affiche": "Commercial Démo"
     },
+    "exemple": false,
     "statut": "en_cours",
     "gabarit": "toiture",
     "date_prevue": "2026-09-15",
@@ -621,6 +622,7 @@
       "id": 5,
       "nom_affiche": "Commercial Démo"
     },
+    "exemple": false,
     "statut": "en_cours",
     "gabarit": "point_eau",
     "date_prevue": "2026-09-15",
@@ -1563,6 +1565,7 @@
       "id": 5,
       "nom_affiche": "Commercial Démo"
     },
+    "exemple": false,
     "statut": "en_cours",
     "gabarit": "ci",
     "date_prevue": "2026-10-08",
@@ -1817,6 +1820,7 @@
       "id": 5,
       "nom_affiche": "Commercial Démo"
     },
+    "exemple": false,
     "statut": "en_cours",
     "gabarit": "ci",
     "date_prevue": "2026-10-08",
@@ -2117,6 +2121,7 @@
       "id": 5,
       "nom_affiche": "Commercial Démo"
     },
+    "exemple": false,
     "statut": "en_cours",
     "gabarit": "ci",
     "date_prevue": "2026-10-08",

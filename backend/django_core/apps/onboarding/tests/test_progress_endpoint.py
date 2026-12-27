@@ -245,3 +245,38 @@ class OnboardingTextesCsvNTDMO36Test(TestCase):
     def test_import_sans_fichier_400(self):
         self.assertEqual(self._client(self.admin).post(
             self.url_import, {}, format="multipart").status_code, 400)
+
+
+class RoutesFermeesTests(TestCase):
+    """PEM51 — les visites guidées et le masquage d'items ne sont plus servis."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom="Co51", slug="co-51")
+        self.admin = User.objects.create_user(
+            "a51", password="x", company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom="Administrateur",
+                permissions=["roles_gerer", "parametres_modifier"]))
+        self.api = APIClient()
+        self.api.force_authenticate(self.admin)
+
+    def test_tours_404(self):
+        base = "/api/django/onboarding/tours/"
+        self.assertEqual(self.api.get(base).status_code, 404)
+        for suffixe in ("devis/vu/", "devis/revoir/"):
+            self.assertEqual(self.api.post(base + suffixe).status_code, 404)
+
+    def test_items_masques_404(self):
+        base = "/api/django/onboarding/items-masques/"
+        self.assertEqual(self.api.get(base).status_code, 404)
+        for suffixe in ("1/masquer/", "1/demasquer/"):
+            self.assertEqual(self.api.post(base + suffixe).status_code, 404)
+
+    def test_ancien_masquage_ignore_a_la_lecture(self):
+        """Plus aucun écran ne défait un masquage : tout redevient visible."""
+        item = OnboardingChecklistItem.objects.create(
+            company=None, key="item-51", libelle="Masqué", ordre=900)
+        item.masque_pour.add(self.company)
+        r = self.api.get("/api/django/onboarding/progress/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("item-51", [i["key"] for i in r.data["items"]])

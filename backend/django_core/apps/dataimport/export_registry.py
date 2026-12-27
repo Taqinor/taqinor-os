@@ -21,6 +21,8 @@ from collections import OrderedDict
 from django.db import models
 import logging
 
+from core.numbering import PREFIXE_EXEMPLE
+
 logger = logging.getLogger(__name__)
 
 # Champs sensibles, jamais exportés, par (app_label, model_name).
@@ -40,6 +42,36 @@ SENSITIVE_FIELDS = {
     ('sav', 'equipement'): {'equipement_token', 'public_token'},
     ('sav', 'ticket'): {'share_token'},
 }
+
+
+# PEM26 — ce qui fait qu'un enregistrement remonte à une fiche d'exemple.
+MARQUES_EXEMPLE = {
+    'crm.lead': ('exemple', True),
+    'crm.client': ('exemple', True),
+    'ventes.devis': ('reference__startswith', PREFIXE_EXEMPLE),
+}
+
+
+def liens_exemple(model, prefixe='', parent=False):
+    """``(filtre, valeur)`` de chaque clé étrangère de ``model`` qui mène à
+    une fiche, un client ou un devis, directement ou par un parent (la
+    facture d'un paiement, le chantier d'une intervention)."""
+    for f in model._meta.concrete_fields:
+        if not f.is_relation:
+            continue
+        marque = MARQUES_EXEMPLE.get(f.related_model._meta.label_lower)
+        if marque:
+            yield f'{prefixe}{f.name}__{marque[0]}', marque[1]
+        elif not parent and f.related_model is not model:
+            yield from liens_exemple(
+                f.related_model, f'{prefixe}{f.name}__', parent=True)
+
+
+def hors_exemple(qs):
+    """``qs`` sans rien de ce qui remonte à une fiche d'exemple."""
+    for filtre, valeur in liens_exemple(qs.model):
+        qs = qs.exclude(**{filtre: valeur})
+    return qs
 
 
 class ExportSpec:
@@ -114,7 +146,7 @@ class ExportSpec:
         """
         qs = self.model.objects.all()
         qs = qs.filter(**{self.company_field: company})
-        return qs.order_by(self.order_by)
+        return hors_exemple(qs).order_by(self.order_by)
 
     def rows(self, company):
         """Itère sur les lignes (listes de valeurs) prêtes à sérialiser."""

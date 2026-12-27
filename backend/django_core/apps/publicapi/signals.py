@@ -35,6 +35,7 @@ from apps.crm.models import Lead
 from apps.ventes.models import Devis, Facture, Paiement
 from apps.installations.models import Installation, Intervention
 from apps.sav.models import Ticket
+from core.numbering import est_reference_exemple
 
 from .constants import (
     EVENT_LEAD_CREATED, EVENT_LEAD_LOST, EVENT_LEAD_STAGE_CHANGED,
@@ -93,6 +94,8 @@ def lead_pre_save(sender, instance, **kwargs):
 
 
 def lead_post_save(sender, instance, created, **kwargs):
+    if instance.exemple:  # PEM21 — rien ne sort d'une fiche d'exemple
+        return
     if created:
         _safe_dispatch(instance.company_id, EVENT_LEAD_CREATED, {
             'event': EVENT_LEAD_CREATED,
@@ -131,6 +134,8 @@ def devis_pre_save(sender, instance, **kwargs):
 
 
 def devis_post_save(sender, instance, created, **kwargs):
+    if est_reference_exemple(instance.reference):  # PEM23
+        return
     old = getattr(instance, _OLD_STATUT_ATTR, None)
     # ASOC3 — un retour à « envoyé » depuis accepté / refusé (dés-acceptation) n'est pas un envoi.
     if instance.statut == Devis.Statut.ENVOYE and old not in (

@@ -60,7 +60,7 @@ FIXTURE = Path(__file__).resolve().parent / 'fixtures' / \
 #: (21/11/2026, GET, collection : retrouver des devis) + ``synthese``
 #: (T4-X4-005, 25/11/2026, GET, collection : l'en-tête de la liste des devis,
 #: servi à part depuis que la liste est paginée par le serveur).
-NB_ROUTES = 76
+NB_ROUTES = 77
 MIXIN = re.compile(r'^Devis\w*ActionsMixin$')
 
 #: Les symboles que chaque tâche de la piste déplace (texte des tâches

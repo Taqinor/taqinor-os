@@ -550,6 +550,24 @@ def _ecrire_date_visite(lead, user, jour):
     activity.log_bulk_change(lead, user, 'visite_prevue_le', ancien, jour)
 
 
+def dater_visite_exemple(lead, jour):
+    """K7 — « Visite prévue le » de la fiche d'exemple, écrite sans signal,
+    sans note et sans recalage du suivi."""
+    type(lead).all_objects.filter(
+        pk=lead.pk, company_id=lead.company_id, exemple=True,
+    ).update(visite_prevue_le=jour)
+    lead.visite_prevue_le = jour
+
+
+def noter_visite_exemple_faite(lead):
+    """Z34 — « Visite effectuée » de la fiche d'exemple, quand sa visite est
+    notée faite : écrite comme la date, sans signal, sans note ni suivi."""
+    type(lead).all_objects.filter(
+        pk=lead.pk, company_id=lead.company_id, exemple=True,
+    ).update(visite_effectuee=True)
+    lead.visite_effectuee = True
+
+
 def annuler_rendez_vous_du_lead(lead, user, *, motif='',
                                 vider_date_passee=True):
     """SUIVI E4/E21 (30/09/2026) — le rendez-vous de visite EN ATTENTE du

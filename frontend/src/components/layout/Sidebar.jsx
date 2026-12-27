@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   LogOut, ChevronLeft, ChevronRight, Key, Briefcase, User as UserIcon, LayoutGrid,
@@ -31,16 +31,7 @@ import {
 // null tant que rien n'est disponible, donc aucun coût/flash pour les écrans
 // qui n'ont jamais de données de parc.
 const ImpactPastille = lazy(() => import('./ImpactPastille'))
-
-// FG16 — ancres du guide d'accueil : map `to` → valeur `data-coach` posée sur
-// le lien correspondant, pour que le spotlight des coachmarks puisse le cibler.
-// VX247(a) — `ma-file` ancre la nouvelle étape non-admin (STEPS d'OnboardingCoachmarks).
-const COACH_ANCHORS = {
-  '/stock': 'produits',
-  '/parametres': 'parametres',
-  '/admin/users': 'equipe',
-  '/activites': 'ma-file',
-}
+const AccesReferent = lazy(() => import('../../features/onboarding/priseEnMain/AccesReferent'))
 
 // ── P168 — Système d'icônes unifié (lucide-react) ─────────────────────────────
 // Toutes les icônes de la coquille viennent d'une seule librairie, à une
@@ -127,6 +118,8 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
   const t           = useT()
   // ODY4 — l'app active (null hors app ⇒ coquille neutre).
   const activeApp   = useActiveApp()
+  // A-10 — « Ma prise en main » est un accueil : elle ne demande pas de choisir une app.
+  const surAccueil  = useLocation().pathname === '/prise-en-main'
   // VX86 — badge numérique sur l'item « Approbations » : masqué à 0/erreur/
   // chargement (jamais un « 0 » affiché avant que le compteur réel arrive).
   const { total: approbationsTotal, loading: approbationsLoading, error: approbationsError } = useApprobationsCount()
@@ -187,6 +180,9 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
 
       {!collapsed && <SidebarRoleBadge roleMeta={roleMeta} />}
 
+      {/* PEM42 — au téléphone, l'entrée du référent s'écrit ici ; rien s'il n'accompagne personne. */}
+      <Suspense fallback={null}><AccesReferent tiroir onNavigate={onNavigate} /></Suspense>
+
       {/* ── Navigation de l'app (et d'ELLE SEULE) ────────────────────────── */}
       <nav className="sidebar-nav" aria-label={activeApp ? `Navigation ${activeApp.label}` : 'Navigation'}>
         {activeApp ? (
@@ -199,7 +195,7 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
         ) : (
           // Coquille NEUTRE minimale : Menu d'accueil, préférences, écrans
           // transverses. Aucune app n'est « ouverte », donc aucune nav d'app.
-          !collapsed && (
+          !collapsed && !surAccueil && (
             <p className="sidebar-neutral-hint">
               Choisissez une application pour commencer.
             </p>
@@ -287,7 +283,7 @@ function SidebarLogout({ collapsed, onLogout }) {
 }
 
 // Rendu d'une liste d'items de nav (items de l'app active) : prefetch VX58,
-// ancres coachmarks FG16, aria-current I135, badges VX86/VX247.
+// aria-current I135, badges VX86/VX247.
 function SidebarNavItems({ items, collapsed, onNavigate, tr, badges }) {
   return items.map((item) => {
     const label = tr(item.k, item.label)
@@ -296,9 +292,6 @@ function SidebarNavItems({ items, collapsed, onNavigate, tr, badges }) {
         key={item.to}
         to={item.to}
         end
-        // FG16 — ancres du guide d'accueil (coachmarks) sur quelques liens
-        // clés : le spotlight cible ces attributs `data-coach`.
-        data-coach={COACH_ANCHORS[item.to]}
         // VX175(d) — `title` était réservé à l'état REPLIÉ ; en état DÉPLIÉ, un
         // libellé tronqué par `text-overflow: ellipsis` (index.css) à
         // texte-zoom élevé n'avait aucun repère (tooltip natif).

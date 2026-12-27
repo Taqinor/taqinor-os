@@ -107,6 +107,8 @@ export default function PlanifierVisiteModal({
   // « Le client a demandé une visite » ; aucune forme structurée n'est servie) :
   // rappelés en tête du formulaire pour ne pas avoir à s'en souvenir.
   creneauxClient,
+  // K7 — fiche d'exemple : le serveur planifie à blanc, l'écran le dit.
+  exemple = false,
 }) {
   const [date, setDate] = useState('')
   const [commercial, setCommercial] = useState('')
@@ -172,9 +174,12 @@ export default function PlanifierVisiteModal({
     try {
       const res = await crmApi.planifierVisiteLead(leadId, payload)
       const conflit = phraseConflits(res?.data?.conflits)
-      toastSuccess(remplacer
-        ? 'Visite déplacée — ses étapes suivent la nouvelle date'
-        : 'Visite planifiée — relances décalées après la visite')
+      if (exemple) toastSuccess('Fiche d’exemple : rien n’est réellement planifié.')
+      else {
+        toastSuccess(remplacer
+          ? 'Visite déplacée — ses étapes suivent la nouvelle date'
+          : 'Visite planifiée — relances décalées après la visite')
+      }
       if (conflit) toastWarning(conflit)
       // Le parent reçoit TOUTE la réponse (`{visite, prochaine_touche}`) :
       // c'est elle qui dit l'étape suivante, jamais un calcul d'écran.
@@ -213,10 +218,12 @@ export default function PlanifierVisiteModal({
         <DialogHeader>
           <DialogTitle>{replanifier ? 'Déplacer la visite technique' : 'Planifier la visite technique'}</DialogTitle>
           <DialogDescription>
-            Crée une visite dans le module Visites — les relances en attente
-            sont décalées après la visite (jamais annulées, jamais
-            redémarrées). La visite se fait avec le client lui-même — jamais
-            le gardien ni la bonne : confirmez sa présence au créneau choisi.
+            {exemple ? 'Fiche d’exemple : rien n’est réellement planifié — aucun '
+              + 'rendez-vous à l’agenda, aucun envoi.'
+              : 'Crée une visite dans le module Visites — les relances en attente '
+              + 'sont décalées après la visite (jamais annulées, jamais '
+              + 'redémarrées). La visite se fait avec le client lui-même — jamais '
+              + 'le gardien ni la bonne : confirmez sa présence au créneau choisi.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={soumettre} noValidate className="flex flex-col gap-3">
@@ -307,8 +314,8 @@ export default function PlanifierVisiteModal({
                 Date pas encore fixée
               </Button>
             )}
-            <Button type="submit" disabled={saving || !date} loading={saving}>
-              Planifier la visite
+            <Button type="submit" disabled={saving || !date} loading={saving} data-aide={exemple ? 'geste-planifier-visite' : undefined}>
+              {exemple ? 'Essayer : rien n’est planifié' : 'Planifier la visite'}
             </Button>
           </DialogFooter>
         </form>

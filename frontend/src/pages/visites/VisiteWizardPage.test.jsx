@@ -149,6 +149,13 @@ vi.mock('../../features/crm/relances/MessageVisiteDialog', () => ({
     : null),
 }))
 
+// PEM — ce que la prise en main dit de la personne : « non accordé » sauf test qui dit le contraire.
+const lirePriseEnMain = vi.fn()
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  lirePriseEnMain: (...a) => lirePriseEnMain(...a),
+}))
+
 import VisiteWizardPage from './VisiteWizardPage'
 import { MESURES_SCHEMA, MESURES_SCHEMA_CI } from './visiteHelpers'
 import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
@@ -310,6 +317,32 @@ describe('VisiteWizardPage — VT10', () => {
     expect(await screen.findByRole('button', { name: 'Voir ce qui manque' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: /vérifier et terminer/i })).toBeNull()
     expect(terminerVisite).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['En route', null], ['Arrivé', '2026-12-10T08:00:00Z'],
+  ])('Z22 — visite pas encore commencée : « %s » porte le repère du geste', async (nom, depart) => {
+    getVisite.mockResolvedValue({
+      data: { ...VISITE_INCOMPLETE, statut: 'brouillon', en_route_le: depart, arrivee_le: null },
+    })
+    withProviders()
+    const bouton = await screen.findByRole('button', { name: nom })
+    await waitFor(() => expect(bouton).toHaveAttribute('data-aide', 'geste-terminer-visite'))
+  })
+
+  it.each([
+    ['une vraie visite : aucun repère', false, null],
+    ['la visite d’exemple : le repère', true, 'geste-terminer-visite'],
+  ])('Prise en main, tant qu’elle s’exerce — %s', async (_cas, exemple, attendu) => {
+    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi'))
+    getVisite.mockResolvedValue({
+      data: { ...VISITE_INCOMPLETE, exemple, statut: 'brouillon', en_route_le: null, arrivee_le: null },
+    })
+    withProviders()
+    const bouton = await screen.findByRole('button', { name: 'En route' })
+    await waitFor(() => expect(lirePriseEnMain).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 0) })
+    expect(bouton.getAttribute('data-aide')).toBe(attendu)
   })
 
   it('« Terminer » est activé quand completude.complet=true', async () => {
@@ -1886,5 +1919,51 @@ describe('VisiteWizardPage — CADV124 (Devis final proposé)', () => {
     expect(await screen.findByTestId('devis-final-reste-a-cocher'))
       .toHaveTextContent('Le devis final reste à cocher par le responsable du dossier.')
     expect(screen.queryByRole('button', { name: 'Marquer « Devis final »' })).not.toBeInTheDocument()
+  })
+})
+
+/* A3-08 — la visite de la fiche d'exemple : tout l'écran, et rien ne part. */
+describe('VisiteWizardPage — visite d’exemple', () => {
+  const ESSAI = { ...VISITE_INCOMPLETE, exemple: true, arrivee_le: '2026-09-15T08:40:00Z' }
+
+  it('se termine à blanc même incomplète, et ne dit jamais « envoyée »', async () => {
+    getVisite.mockResolvedValue({ data: ESSAI })
+    terminerVisite.mockResolvedValue({ data: { ...ESSAI, statut: 'terminee' } })
+    const user = userEvent.setup()
+    withProviders()
+    expect(await screen.findByTestId('visite-exemple')).toHaveTextContent('rien ne part')
+    // Ni message au client, ni photo : le serveur les refuse sur un exemple.
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Annoter la photo toit-1.jpg' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Voir ce qui manque' }))
+    expect(screen.queryByTestId('verifier-motif-bouton')).toBeNull()
+    getVisite.mockResolvedValue({ data: { ...ESSAI, statut: 'terminee' } })
+    await user.click(screen.getByRole('button', { name: 'Terminer l’exemple — rien ne part' }))
+    const fin = await screen.findByTestId('visite-fin')
+    expect(terminerVisite).toHaveBeenCalledTimes(1)
+    expect(fin).toHaveTextContent('Visite d’exemple terminée')
+    expect(fin).not.toHaveTextContent('bureau d’études')
+    expect(getMaJournee).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Compte rendu PDF' })).toBeNull()
+  })
+
+  it('hors réseau : l’essai n’est pas mis en file, l’échec est dit', async () => {
+    getVisite.mockResolvedValue({ data: ESSAI })
+    terminerVisite.mockRejectedValue(new Error('réseau'))
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Voir ce qui manque' }))
+    await user.click(screen.getByRole('button', { name: 'Terminer l’exemple — rien ne part' }))
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith('Impossible de terminer la visite.'))
+    expect(screen.queryByTestId('visite-terminee-en-file')).toBeNull()
+  })
+
+  it('une vraie visite incomplète garde « Terminer » bloqué', async () => {
+    getVisite.mockResolvedValue({ data: { ...ESSAI, exemple: false } })
+    const user = userEvent.setup()
+    withProviders()
+    await user.click(await screen.findByRole('button', { name: 'Voir ce qui manque' }))
+    expect(screen.queryByTestId('visite-exemple')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Terminer sans qualification' })).toBeDisabled()
   })
 })

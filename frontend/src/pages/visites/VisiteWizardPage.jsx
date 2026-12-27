@@ -24,6 +24,7 @@ import {
   AlertTriangle, Camera, CheckCircle2, Clock, MessageCircle, Navigation, Phone,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
+import useRepere from '../../features/onboarding/priseEnMain/useRepere'
 import {
   envoyerPhotoVisite, enregistrerRetourTerrain, installerVidageAuPremierPlan,
   terminerVisite as terminerVisiteFile, EtatSynchro, pointerJalon, positionAppareil,
@@ -444,6 +445,7 @@ export default function VisiteWizardPage() {
 function VisiteWizard() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const poser = useRepere()
   const [visite, setVisite] = useState(null)
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(null)
@@ -623,7 +625,8 @@ function VisiteWizard() {
     setTerminant(true)
     try {
       await enregistrerRetour()
-      const res = await terminerVisiteFile(id)
+      // A3-08 — l'exemple ne passe jamais par la file hors ligne : rien n'en partirait.
+      const res = visite.exemple ? await visitesApi.terminerVisite(id) : await terminerVisiteFile(id)
       if (res.queued) {
         setTermineeEnFile(res.clientOpId)
         toast.success('Visite terminée sur l’appareil — elle partira au bureau d’études au retour du réseau.')
@@ -637,7 +640,7 @@ function VisiteWizard() {
         setVisite(finale)
         setVerifier(false)
         setSlotOuvert(null)
-        setFin({ suivante: await visiteSuivante() })
+        setFin({ suivante: visite.exemple ? null : await visiteSuivante() })
       }
     } catch (err) {
       const data = err?.response?.data
@@ -696,7 +699,9 @@ function VisiteWizard() {
   const tel = cp.telephone || ''
   // AVIS56 — un toucher ouvre les messages RÉDIGÉS par le serveur (FR/darija,
   // journalisés), jamais un wa.me nu ; sans numéro, aucun bouton.
-  const joignable = !!(cp.whatsapp || cp.telephone)
+  // A3-08 — sur la fiche d'exemple, ni message, ni photo, ni signature (refusés par le serveur).
+  const { exemple } = visite
+  const joignable = !exemple && !!(cp.whatsapp || cp.telephone)
   const terminee = !!termineeEnFile || STATUTS_CLOS_VISITE.includes(visite.statut)
   const typeWhatsapp = terminee ? 'compte_rendu' : 'confirmation'
   const itineraire = geoUrl(cp.gps_lat, cp.gps_lng, nomClient) || mapsUrl(cp.gps_lat, cp.gps_lng)
@@ -727,6 +732,11 @@ function VisiteWizard() {
         actions={<Button type="button" variant="ghost" onClick={() => navigate('/visites')}>Retour</Button>}
       />
       <EtatFileVisites className="mb-3" />
+      {exemple && (
+        <p role="status" data-testid="visite-exemple" className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+          Visite d’exemple : remplissez ce que vous voulez, rien ne part. Les photos ne sont pas demandées ici.
+        </p>
+      )}
 
       {/* AVIS22 — en-tête compact à la ServiceTitan : client, créneau, statut
           (texte), complétude chiffrée SERVEUR ; boutons rapides au pouce. */}
@@ -777,7 +787,7 @@ function VisiteWizard() {
         )}
         {/* AVIS31 — le compte rendu de visite (PDF sans aucun prix) ; AVIS324 :
             seulement une fois la visite terminée. */}
-        {terminee && (
+        {terminee && !exemple && (
           <Button type="button" variant="outline" className="min-h-12 w-full" onClick={ouvrirCompteRendu}>
             Compte rendu PDF
           </Button>
@@ -800,7 +810,9 @@ function VisiteWizard() {
           className="mb-3 space-y-3 rounded-lg border border-border bg-card p-4" data-testid="visite-fin"
           aria-labelledby="visite-fin-titre"
         >
-          <h2 id="visite-fin-titre" className="text-lg font-semibold">Visite envoyée au bureau d’études</h2>
+          <h2 id="visite-fin-titre" className="text-lg font-semibold">
+            {exemple ? 'Visite d’exemple terminée : rien n’est parti' : 'Visite envoyée au bureau d’études'}
+          </h2>
           {fin.suivante ? (
             <>
               <p className="text-sm">
@@ -821,13 +833,13 @@ function VisiteWizard() {
         </section>
       )}
 
-      {lectureSeule && (visite.raison_lecture_seule || terminee) && (
+      {lectureSeule && !exemple && (visite.raison_lecture_seule || terminee) && (
         <p role="status" className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
           {visite.raison_lecture_seule || PHRASE_CORRECTION}
         </p>
       )}
       {/* CADV124 — « Devis final » proposé à la clôture, un clic, jamais tout seul. */}
-      <DevisFinalPropose key={visite.devis_final_propose?.devis_id} propose={visite.devis_final_propose} />
+      {!exemple && <DevisFinalPropose key={visite.devis_final_propose?.devis_id} propose={visite.devis_final_propose} />}
 
       {/* AVIS22 — page « Vérifier avant de terminer » (GOV.UK) : chaque section,
           ses manquants SERVEUR et un lien « Modifier ». Le corps de la visite
@@ -964,10 +976,12 @@ function VisiteWizard() {
           </dl>
           {/* AVIS31 (D-VIS-4) — signature facultative : l'agrégat renvoyé
               remplace l'état (jamais une signature seulement locale). */}
-          <SignatureClientBloc
-            visite={visite}
-            onEnregistree={(data) => { visiteRef.current = data; setVisite(data) }}
-          />
+          {!exemple && (
+            <SignatureClientBloc
+              visite={visite}
+              onEnregistree={(data) => { visiteRef.current = data; setVisite(data) }}
+            />
+          )}
         </section>
       )}
 
@@ -1014,7 +1028,7 @@ function VisiteWizard() {
                     setOuvert={(v) => setSlotOuvert(v ? slot.code : null)}
                     suivant={prochain?.libelle ?? null}
                     onSuivante={() => ouvrirEmplacement(prochain)}
-                    lectureSeule={lectureSeule}
+                    lectureSeule={lectureSeule || exemple}
                   />
                 )
               })}
@@ -1056,7 +1070,7 @@ function VisiteWizard() {
         </Tabs>
         {/* AVIS150 — pré-visite à distance : lien client + ses photos et réponses.
             T11 (K8 paire 2) — sous le relevé : le travail du jour vient en premier. */}
-        <PreVisitePanel visiteId={visite.id} statut={visite.statut} />
+        {!exemple && <PreVisitePanel visiteId={visite.id} statut={visite.statut} />}
         {/* T12 (K8 paire 2) — les fiches liées (lead, client, devis) après le travail du jour. */}
         <div className="mt-3"><LiensVisite liens={visite.liens} lead={visite.lead} /></div>
 
@@ -1154,7 +1168,7 @@ function VisiteWizard() {
               {jalonsLocaux.arrivee && <EtatSynchro libelle="Arrivée" clientOpId={jalonsLocaux.arrivee} />}
             </div>
           )}
-          {verifier && !complet && (
+          {verifier && !complet && !exemple && (
             <p className="mb-2 text-sm font-medium" data-testid="verifier-motif-bouton">
               Terminer se débloque quand la liste du haut est vide.
             </p>
@@ -1166,15 +1180,16 @@ function VisiteWizard() {
               </Button>
               <Button
                 type="button" className="min-h-14 flex-1"
-                disabled={!complet || terminant}
-                onClick={terminer}
+                disabled={(!complet && !exemple) || terminant}
+                onClick={terminer} data-aide={poser('geste-terminer-visite', visite.exemple)}
               >
-                {qualifiee ? 'Terminer la visite' : 'Terminer sans qualification'}
+                {exemple ? 'Terminer l’exemple — rien ne part'
+                  : qualifiee ? 'Terminer la visite' : 'Terminer sans qualification'}
               </Button>
             </div>
           ) : etape === 'route' ? (
             <div className="flex gap-2">
-              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('route')}>
+              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('route')} data-aide={poser('geste-terminer-visite', visite.exemple)}>
                 En route
               </Button>
               <Button type="button" variant="outline" className="min-h-14" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
@@ -1183,7 +1198,7 @@ function VisiteWizard() {
             </div>
           ) : etape === 'arrivee' ? (
             <div className="flex gap-2">
-              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('arrivee')}>
+              <Button type="button" className="min-h-14 flex-1" disabled={jalonEnVol} onClick={() => progresser('arrivee')} data-aide={poser('geste-terminer-visite', visite.exemple)}>
                 Arrivé
               </Button>
               {joignable && (
@@ -1193,13 +1208,13 @@ function VisiteWizard() {
               )}
             </div>
           ) : complet ? (
-            <Button type="button" className="min-h-14 w-full" onClick={() => setVerifier(true)}>
+            <Button type="button" className="min-h-14 w-full" data-aide={poser('geste-terminer-visite', visite.exemple)} onClick={() => setVerifier(true)}>
               Vérifier et terminer
             </Button>
           ) : (
             // T12 (K8 paire 2) — un seul bouton : tant que la visite est incomplète,
             // « Vérifier et terminer » n'existe pas, il reste « Voir ce qui manque ».
-            <Button type="button" className="min-h-14 w-full" onClick={() => setVerifier(true)}>
+            <Button type="button" className="min-h-14 w-full" data-aide={poser('geste-terminer-visite', visite.exemple)} onClick={() => setVerifier(true)}>
               Voir ce qui manque
             </Button>
           )}

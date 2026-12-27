@@ -241,3 +241,14 @@ class SuiviLienPublic(models.Model):
 
     class Meta:
         abstract = True
+
+    @property
+    def friction_alert(self):
+        """ANALYT1 — résumé de l'alerte de relecture (``None`` tant qu'aucune
+        section n'a franchi le seuil de visites distinctes)."""
+        if not self.friction_alert_logged_at:
+            return None
+        return {
+            'section': self.friction_alert_section,
+            'declenche_le': self.friction_alert_logged_at.isoformat(),
+        }

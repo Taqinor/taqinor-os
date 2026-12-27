@@ -77,14 +77,15 @@ export const AvatarFallback = forwardRef(function AvatarFallback({ className, ..
   )
 })
 
-/** Initiales depuis un nom (« Reda Kasri » → « RK »). */
+/** Initiales depuis un nom (« Reda Kasri » → « RK »). Des LETTRES seulement : « Exemple (votre… » → « EV », pas « E( ». */
 export function initials(name) {
   return String(name ?? '')
-    .trim()
     .split(/\s+/)
+    .map((w) => w.match(/\p{L}/u)?.[0])
+    .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? '')
     .join('')
+    .toUpperCase()
 }
 
 /** `max` : n'affiche que les `max` premiers avatars, le reste devient « +N »

@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -405,3 +406,74 @@ class TestExportChantiersDateDePose(ExportBase):
         _nom, _entetes, lignes, _titre = _chantiers_rows(self.admin, [])
         self.assertEqual({li[0]: li[3] for li in lignes},
                          {'CH-EXP-IV': pose.isoformat(), 'CH-EXP-EST': ''})
+
+
+class TestExportSansExemple(ExportBase):
+    """PEM26 — aucune entrée du registre (donc ni la sauvegarde ZIP) ne sort
+    une ligne qui remonte à la fiche, au client ou au devis d'exemple."""
+
+    def _chaine(self, exemple):
+        """Un objet de chaque entrée liée, rattaché comme l'est un vrai."""
+        from django.apps import apps as django_apps
+
+        def creer(modele, **champs):
+            modele = django_apps.get_model(modele)
+            champs.setdefault('company', self.company)
+            noms = {f.name for f in modele._meta.concrete_fields}
+            objet = modele(**{k: v for k, v in champs.items() if k in noms})
+            modele._base_manager.bulk_create([objet])
+            return objet
+
+        rang = 'EXEMPLE-9' if exemple else 'DEV-9'
+        client = creer('crm.Client', nom=rang, exemple=exemple)
+        lead = creer('crm.Lead', nom=rang, exemple=exemple, client=client)
+        devis = creer('ventes.Devis', reference=rang, client=client, lead=lead)
+        creer('ventes.LigneDevis', devis=devis, designation=rang,
+              quantite=1, prix_unitaire=1)
+        creer('ventes.BonCommande', reference=rang, client=client,
+              devis=devis)
+        facture = creer('facturation.Facture', reference=rang, client=client,
+                        devis=devis)
+        creer('facturation.LigneFacture', facture=facture,
+              produit=self.produit, designation=rang, quantite=1,
+              prix_unitaire=1)
+        creer('facturation.Paiement', facture=facture, montant=1,
+              date_paiement=date(2026, 1, 1))
+        creer('facturation.Avoir', reference=rang, facture=facture,
+              client=client)
+        chantier = creer('installations.Installation', reference=rang,
+                         client=client, lead=lead, devis=devis)
+        creer('installations.Intervention', installation=chantier,
+              type_intervention='pose')
+        creer('sav.Equipement', produit=self.produit, installation=chantier)
+        creer('sav.Ticket', reference=rang, client=client)
+
+    def _exports(self):
+        rendu = {cle: list(spec.rows(self.company))
+                 for cle, spec in REGISTRY.items()}
+        for entite, cle in (  # les exports Excel des listes, tout coché
+                ('devis', 'devis'), ('factures', 'factures'),
+                ('chantiers', 'chantiers'), ('equipements', 'equipements'),
+                ('tickets', 'tickets_sav')):
+            tous = REGISTRY[cle].model._base_manager.values_list('pk', flat=True)
+            rep = self.api.post(f'/api/django/imports/export/{entite}/',
+                                {'ids': list(tous)}, format='json')
+            self.assertEqual(rep.status_code, 200, rep.content[:300])
+            feuille = load_workbook(io.BytesIO(rep.content)).active
+            rendu[f'liste {entite}'] = list(feuille.iter_rows(
+                min_row=2, values_only=True))
+        return rendu
+
+    def test_aucune_entree_ne_sort_l_exemple(self):
+        self.produit = Produit.objects.create(
+            company=self.company, nom='P', sku='PEM26', prix_vente=1)
+        self._chaine(exemple=False)
+        avant = self._exports()
+        self._chaine(exemple=True)
+        apres = self._exports()
+        for cle in avant:
+            with self.subTest(export=cle):
+                if cle not in ('categories', 'fournisseurs',
+                               'mouvements_stock'):
+                    self.assertTrue(avant[cle])  # le vrai, lui, sort
+                self.assertEqual(apres[cle], avant[cle])

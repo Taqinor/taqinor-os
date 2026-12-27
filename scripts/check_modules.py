@@ -46,6 +46,9 @@ FRONTEND_KEY_ALIASES = {
     # PWA read-only par-dessus des endpoints existants (reporting dashboard/
     # pipeline/agenda/approbations en premier), pas de nouvelle app backend.
     'offlinesync': 'reporting',
+    # PEM — « Prises en main » : FONCTION livrée éteinte, déclarée dans `fonctions`
+    # du manifest de `apps/onboarding` (clé 'onboarding') ; pas de nouvelle app backend.
+    'prise_en_main': 'onboarding',
 }
 
 

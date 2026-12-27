@@ -141,6 +141,24 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(lue()['designation'], 'Crochet de toit')
 
     # ── état servi par arrêt : la journée finie, sans recalcul à l'écran ───
+    def test_le_refus_de_terminee_est_servi_apres_le_retour_avec_sa_partie(self):
+        """B4-02 — la vraie raison du serveur, avec la partie qui la lève."""
+        iv = self._iv()  # photos obligatoires « avant » et « après » absentes
+        self.assertNotIn('refus_terminee', self._lire()['stops'][0])  # retour pas noté
+        Intervention.objects.filter(pk=iv.pk).update(retour_depot_le=self._a(17))
+        refus = self._lire()['stops'][0]['refus_terminee']
+        self.assertEqual(refus['partie'], 'photos')
+        self.assertIn('Photos obligatoires manquantes', refus['motif'])
+        self._photo(iv, 'slot:avant|a.jpg')
+        self._photo(iv, 'slot:apres|b.jpg')
+        self.assertEqual(self._lire()['stops'][0]['refus_terminee'],
+                         {'motif': None, 'partie': None})
+        Intervention.objects.filter(pk=iv.pk).update(
+            statut=Intervention.Statut.A_PREPARER)
+        refus = self._lire()['stops'][0]['refus_terminee']
+        self.assertEqual(refus['partie'], 'prep')
+        self.assertIn('Tout est chargé', refus['motif'])
+
     def _a(self, heure, minute=0, jours=0):
         midi = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
         return midi.replace(hour=heure, minute=minute) - timedelta(days=jours)

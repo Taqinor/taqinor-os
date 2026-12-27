@@ -1,0 +1,22 @@
+[
+ {"ecran":"TelBienvenue","verdict":"FIDÈLE","capture":"cap/TelBienvenue.png","ecarts":[
+  "cosmétique — maquette : nom de société entier dans l'en-tête / produit : « TAQINOR D... » tronqué (nom de démo)",
+  "cosmétique — maquette : icône d'appel et ligne « Chaque geste se coche tout seul. » au même niveau / produit : icône sans coche, ligne en retrait et plus foncée"]},
+ {"ecran":"TelJournee","verdict":"FIDÈLE","capture":"cap/TelJournee.png","ecarts":[
+  "cosmétique (écran hôte, hors jugement K4) — produit : libellé « Check-list du jour » et barre hôte « Il me manque du matériel » / « Continuer le chantier »",
+  "donnée — maquette : « Cette semaine … sur 6 » / produit : « sur 5 » (registre du serveur)"]},
+ {"ecran":"TelGeste","verdict":"FIDÈLE","capture":"cap/TelGeste.png","ecarts":[
+  "donnée — maquette : « 2 à envoyer » / produit : « Tout est envoyé » (état hors ligne non joué)",
+  "arbitré — plus d'onglets et plus de champs sur l'écran hôte"]},
+ {"ecran":"TelAide","verdict":"FIDÈLE","capture":"cap/TelAide.png","ecarts":[
+  "cosmétique — maquette : compteurs « 5 » grand + « sur 5 » petit / produit : « 5 sur 5 » tout en grand",
+  "arbitré — sous-titres issus du registre"]},
+ {"ecran":"TelCommercial","verdict":"FIDÈLE","capture":"cap/TelCommercial.png","ecarts":[
+  "donnée — maquette : « Aujourd'hui » replié et fait, « Cette semaine » ouverte / produit : « Aujourd'hui · 0 sur 4 » ouverte (compte neuf, état demandé)",
+  "cosmétique — produit : flèche en plus sur la carte « Le geste en cours » ; majuscule après deux-points (« À quoi ça sert : Voir qui appeler… »)",
+  "arbitré — doré « Ouvrir ma file du jour », aucune heure de visite inventée"]},
+ {"ecran":"TelReferent","verdict":"PROCHE","capture":"cap/TelReferent.png","ecarts":[
+  "cosmétique — maquette : sous le doré, rien / produit : lien en plus « Rappeler ce geste à Anas »",
+  "gêne légère — maquette : rien sous le bloc neutre et Appeler/WhatsApp / produit : carte en plus « Un mot pour Anas » + bouton « Pas encore » seul, sans question, tant que des gestes restent (son bord dépasse sous les boutons d'appel) ; « Je l'ai vu faire » n'apparaît qu'une fois tout fait (cap/TelReferent-bas.png, cap/r-valider.png)",
+  "arbitré — coque et en-tête ERP, onglets des deux personnes suivies, phrase sans genre « Vous direz quand la prise en main d'Anas est terminée. Il reste 5 gestes… »"]}
+]

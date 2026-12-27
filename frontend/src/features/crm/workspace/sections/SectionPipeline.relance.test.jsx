@@ -117,3 +117,13 @@ describe('SectionPipeline — « Relancer / Arrêter la cadence » (MRY15)', () 
     await waitFor(() => expect(bouton).not.toBeDisabled())
   })
 })
+
+describe('PEM21 (A-14) — cadence sur la fiche d’exemple', () => {
+  it('Relancer et Arrêter sont grisés, la raison écrite à côté', () => {
+    renderSection({ exemple: true })
+    expect(screen.getByTestId('lf-relance-cadence').disabled).toBe(true)
+    expect(screen.getByTestId('lf-arreter-cadence').disabled).toBe(true)
+    expect(screen.getByText(
+      'Fiche d’exemple : relancer ou arrêter la cadence ne vaut que sur une vraie fiche.')).toBeTruthy()
+  })
+})

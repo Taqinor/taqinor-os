@@ -1,9 +1,11 @@
 // Nouveau fichier car : « Sur le toit », « Photos du jour », la plaque, la check-list et la fin de journée posent la même question.
 import { useCallback, useEffect, useState } from 'react'
 import { lireSecurite, suivreSecurite } from './copieTerrain'
+import { useSignaturesGardees } from './saisiesEnAttente'
 
-/* D-CHL5-75 — aucune photo de chantier avant la signature de la sécurité de l'intervention. Des consignes jamais lues
-   faute de réseau ne ferment rien : la signature ne se garde pas hors ligne, rien ne débloquerait la photo sur place.
+/* D-CHL5-75 — aucune photo de chantier avant la signature de la sécurité de l'intervention. Une signature gardée sur le
+   téléphone vaut signature. Des consignes jamais lues faute de réseau ne ferment
+   rien : sans elles il n'y a rien à signer, rien ne débloquerait la photo sur place.
    La règle vit sur les écrans : un refus du serveur, au rejeu de la file, laisserait une photo prise sans issue. */
 
 /** La phrase qui dit pourquoi la photo attend, ou `null`. `enPanne` : le serveur a répondu par une erreur. */
@@ -31,7 +33,11 @@ export function useSecurites(ids) {
     window.addEventListener('online', relire)
     return () => window.removeEventListener('online', relire)
   }, [relire])
-  return { lues, relire }
+  const gardees = useSignaturesGardees()
+  const signees = ids.filter((id) => gardees.has(String(id)))
+  if (!signees.length) return { lues, relire }
+  return { relire, lues: { ...lues, ...Object.fromEntries(signees.map((id) => (
+    [id, { safety: { ...lues[id]?.safety, signe: true }, enPanne: false, lu: true }]))) } }
 }
 
 const verdictDe = (fiche, relire) => {

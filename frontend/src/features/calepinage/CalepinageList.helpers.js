@@ -105,9 +105,10 @@ export function modifieDe(iso, maintenant = new Date()) {
 
 /** Initiales (2 lettres au plus) d'un nom complet ; `null` sans nom. */
 export function initiales(nom) {
-  const mots = String(nom || '').trim().split(/\s+/).filter(Boolean)
-  if (!mots.length) return null
-  return mots.slice(0, 2).map((m) => m[0]).join('').toUpperCase()
+  // Des lettres seulement : une parenthèse ou un chiffre ne fait pas une initiale.
+  const lettres = String(nom || '').split(/\s+/).map((m) => m.match(/\p{L}/u)?.[0]).filter(Boolean)
+  if (!lettres.length) return null
+  return lettres.slice(0, 2).join('').toUpperCase()
 }
 
 /** La ville de la carte : celle du lead (ACAL1750 — `client_apercu` n'a plus de ville, le client n'en a pas). */

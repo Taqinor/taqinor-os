@@ -11,8 +11,7 @@ import { isPortalUser } from '../features/portail/portalScope'
    ouvert à 7h50 → rien). CE N'EST PAS UNE NOTIFICATION : aucune ligne du
    centre de notifications, uniquement cette modale.
 
-   Même patron que `WelcomeMoment.jsx` (montée au tout premier niveau, dans
-   main.jsx, à côté du RouterProvider — jamais dans `Layout.jsx`, qui est
+   Montée au tout premier niveau (`ShellGlobal.jsx`, à côté du RouterProvider — jamais dans `Layout.jsx`, qui est
    remonté à chaque navigation de module et ferait refetcher `a-lire` à
    chaque clic de menu). UN SEUL fetch par chargement, gardé par une ref (pas
    par une dépendance d'effet qui pourrait re-déclencher au moindre

@@ -79,6 +79,11 @@ def conception_du_lead(request, lead_id):
     company = _societe(request)
     lead = _lead_visible(request.user, company, lead_id)
     if lead is None:
+        from apps.crm.services import lead_ouvrable
+
+        # N-06 — la fiche d'exemple n'a jamais de conception : état vide, pas 404.
+        if lead_ouvrable(request.user, lead_id, lecture=True):
+            return _sans_conception()
         return Response({'detail': 'Lead introuvable.'}, status=404)
     forme = conception_courante(company, lead.pk)
     if forme is None:
@@ -91,9 +96,13 @@ def conception_du_lead(request, lead_id):
                              'detail': 'Conception en cours de calcul.'})
         # Un lead neuf n'a pas de conception : état NORMAL, servi en 200 (contrat `exemple_aucune`) ; le 404
         # reste réservé au lead introuvable (autre société, hors portée, inexistant), tous indistincts.
-        return Response({'etat': 'aucune', 'code': 'conception_absente',
-                         'detail': 'Aucune conception calculée pour ce lead.'})
+        return _sans_conception()
     return Response(forme)
+
+
+def _sans_conception():
+    return Response({'etat': 'aucune', 'code': 'conception_absente',
+                     'detail': 'Aucune conception calculée pour ce lead.'})
 
 
 @extend_schema(

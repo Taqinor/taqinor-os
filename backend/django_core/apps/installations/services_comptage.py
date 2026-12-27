@@ -143,7 +143,9 @@ def enregistrer_saisie(serializer, user):
     theorique = champs.get('quantite_theorique', ligne.quantite_theorique)
     ecart = None if quantite is None else quantite - theorique
     if data.get('raison') and not _raison_valable(data['raison'], ecart):
-        raise ValidationError({'raison': 'Cette raison ne correspond pas à l’écart de la ligne.'})
+        # ERR fuzz : l'écart dépend de la ligne enregistrée, que le schéma ne
+        # peut pas dire — corps conforme, refus d'ÉTAT : 409, jamais 400.
+        raise ConflitEtat({'raison': 'Cette raison ne correspond pas à l’écart de la ligne.'})
     if 'raison' not in data and not _raison_valable(ligne.raison, ecart):
         champs['raison'] = ''
     serializer.instance = ligne

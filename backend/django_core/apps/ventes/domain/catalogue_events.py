@@ -19,6 +19,8 @@ NOM DU LOGGER FIGÉ sur ``apps.ventes.services`` : des tests capturent ce nom.
 from decimal import Decimal
 import logging
 
+from ..exemple_devis import LIGNES_D_ESSAI
+
 logger = logging.getLogger("apps.ventes.services")
 
 
@@ -269,6 +271,7 @@ def resynchroniser_devis_pour_produit(*, produit, company, champs, user=None):
                     devis__company=company,
                     devis__statut__in=(Devis.Statut.BROUILLON,
                                        Devis.Statut.ENVOYE))
+            .exclude(LIGNES_D_ESSAI)  # ``Devis.objects`` ne les relirait pas
             .order_by('devis_id', 'id'))
 
         touches = {}

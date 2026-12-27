@@ -22,7 +22,7 @@ import {
   isReseauInverter, isHybridInverter, isOffgridInverter, texteClassement,
 } from '../../../features/ventes/calc/classification.js'
 import { classeParRole } from '../../../features/ventes/solar.js'
-import { frenchError } from './devisListHelpers.js'
+import { estDevisExemple, frenchError } from './devisListHelpers.js'
 
 // T4-X4-005 — le devis porte-t-il des données d'étude ? La ligne LÉGÈRE de la
 // liste le dit par `etude_resume.a_etude` (sans transporter l'étude) ; un
@@ -165,6 +165,8 @@ export function useDevisPdf({ dispatch, devis, selectedIds, setSelectedIds }) {
       }))
 
   const openPdfModal = (d) => {
+    // Devis d'exemple : `generer-pdf` est refusé (409) — « PDF » l'affiche par `/proposal`.
+    if (estDevisExemple(d)) { setPreviewDevis(d); return }
     setBatchPdf(false)
     setPdfTarget(d)
     // AGR315 — l'agricole a son document complet de 3 pages (renderer

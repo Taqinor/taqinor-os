@@ -95,6 +95,7 @@ EXEMPTEES = {
     'noter': 'note au chatter, contenu du devis inchangé.',
     'share_link': 'lien client (envoi), contenu inchangé.',
     'envoyer_email': 'renvoi au client, contenu inchangé.',
+    'envoyer_exemple': "envoi à blanc d'un devis d'exemple, contenu inchangé.",
     'whatsapp': 'envoi WhatsApp, contenu inchangé.',
     'whatsapp_preview': 'aperçu du message, aucune écriture du devis.',
     'pdf_partage': 'rendu PDF partagé (règle #4 : le moteur rend).',

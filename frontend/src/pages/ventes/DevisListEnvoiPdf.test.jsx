@@ -24,6 +24,8 @@ vi.mock('../../api/ventesApi', async (importOriginal) =>
       data: { devis: 7, statut: 'en_cours', fichier_pdf: false, erreur: null, date: null },
     })),
     whatsappPreviewDevis: vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/1', message: 'Bonjour' } })),
+    envoyerExempleDevis: vi.fn(() => Promise.resolve({ data: { devis_statut: 'envoye' } })),
+    whatsappDevis: vi.fn(() => Promise.resolve({ data: {} })),
     getVariantes: vi.fn(() => Promise.resolve({ data: [] })),
     historiqueDevis: vi.fn(() => Promise.resolve({ data: [] })),
   }))
@@ -293,5 +295,43 @@ describe('Lot 11 — le format de PDF proposé suit le rôle déclaré de la lig
   it('un onduleur nommé mais rangé en accessoire n’en est plus un', async () => {
     const l = [{ designation: 'Onduleur de rechange', quantite: '1', role_devis: 'accessoires' }]
     expect(await proposer(brouillon({ lignes: l, classe_par_role: true }))).toBe('onepage')
+  })
+})
+
+// ── A3-04 : le devis de la fiche d'exemple ──────────────────────────────────
+describe('A3-04 — le devis d’exemple s’envoie à blanc', () => {
+  it('même fenêtre, bouton qui dit que rien ne part, ni WhatsApp ni envoi réel', async () => {
+    const ouvre = vi.spyOn(window, 'open').mockImplementation(() => null)
+    ventesApi.whatsappPreviewDevis.mockResolvedValueOnce({
+      data: { wa_url: null, url: null, message: 'Bonjour, votre devis EXEMPLE-61', gamme: null },
+    })
+    renderList([brouillon({ reference: 'EXEMPLE-61' })])
+    expect(screen.getByText('Exemple')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Envoyer$/ }))
+    const boite = await screen.findByRole('dialog')
+    expect(within(boite).getByText(/votre devis EXEMPLE-61/)).toBeInTheDocument()
+    expect(within(boite).queryByText(/Aucun numéro/)).toBeNull()
+    expect(within(boite).queryByRole('button', { name: /Ouvrir WhatsApp/ })).toBeNull()
+    await userEvent.click(within(boite).getByRole('button', { name: 'Envoyer — exemple, rien ne part' }))
+    await waitFor(() => expect(ventesApi.envoyerExempleDevis).toHaveBeenCalledWith(61))
+    expect(ventesApi.whatsappDevis).not.toHaveBeenCalled()
+    expect(ouvre).not.toHaveBeenCalled()
+    ouvre.mockRestore()
+  })
+
+  // PEM (bande « Voir son PDF ») — le serveur refuse `generer-pdf` sur un exemple (409) : « PDF » l'AFFICHE par /proposal.
+  it('« PDF » ouvre l’aperçu /proposal, sans dialogue de format ni génération', async () => {
+    ventesApi.getProposalPdf = vi.fn(() => Promise.resolve({ data: new Blob(['%PDF-1.4']) }))
+    renderList([brouillon({ reference: 'EXEMPLE-61' })])
+    await userEvent.click(screen.getByRole('button', { name: /^PDF$/ }))
+    // L'aperçu est chargé à la demande : sous charge il dépasse la seconde par défaut.
+    expect(await screen.findByRole('dialog', { name: /Aperçu — Devis EXEMPLE-61/ }, { timeout: 5000 })).toBeInTheDocument()
+    await waitFor(() => expect(ventesApi.getProposalPdf).toHaveBeenCalledWith(61, expect.anything(), expect.anything()))
+    expect(screen.queryByRole('button', { name: /Générer/ })).toBeNull()
+  })
+
+  it('une fois envoyé, « Relancer » ne lui est pas proposé', () => {
+    renderList([brouillon({ reference: 'EXEMPLE-61', statut: 'envoye' })])
+    expect(screen.queryByRole('button', { name: /Relancer/ })).toBeNull()
   })
 })
