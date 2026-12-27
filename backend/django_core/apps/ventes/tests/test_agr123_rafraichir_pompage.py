@@ -503,6 +503,91 @@ class PoseReellePompageTests(_Base):
                          pompage._empreinte(etude, facture, None, None))
         self.assertNotIn('plan_irradiation', etude['production'])
 
+    @staticmethod
+    def _toiture(*pans):
+        return {'pans': [{'nb_panneaux': nb, 'inclinaison_deg': pente, 'azimut_deg': azimut}
+                         for nb, pente, azimut in pans]}
+
+    def _dessine(self, devis, *pans):
+        """Range les pans dessinés au devis et le rafraîchit : aucune simulation, PVGIS simulé par pan."""
+        Devis.objects.filter(pk=devis.pk).update(
+            etude_params=dict(devis.etude_params, toiture=self._toiture(*pans)))
+        devis.refresh_from_db()
+        with self._pvgis():
+            pompage.rafraichir_etude_pompage_devis(devis)
+        devis.refresh_from_db()
+        return devis.etude_params
+
+    @staticmethod
+    def _pvgis():
+        def profils(_lat, _lon, pan):  # moins d'eau quand la pente s'éloigne de 20° ou l'orientation du sud
+            part = 1 - abs(pan['inclinaison_deg'] - 20) / 100 - abs(pan['azimut_deg'] - 180) / 1000
+            return [[g * part for g in jour] for jour in PROFILS]
+        return mock.patch('apps.ventes.domain.pompage_pose._profils_du_pan', side_effect=profils)
+
+    def test_d_acal_386_le_brouillon_suit_ses_pans_dessines(self):
+        """Lot 90, D-ACAL-386 — deux inclinaisons, deux m³/jour ; sans pans (ou au plan de référence) le site."""
+        from apps.ventes.selectors_calepinage import production_annoncee_du_devis
+        devis = self._devis(15, 'DEV-AGR123-1520')
+        pompage.rafraichir_etude_pompage_devis(devis)
+        devis.refresh_from_db()
+        site = devis.etude_params
+        self.assertEqual(site['production']['plan_irradiation']['source'], 'site_reference')
+        a_35 = self._dessine(devis, (10, 35.0, 180.0))
+        plan = a_35['production']['plan_irradiation']
+        self.assertEqual((plan['source'], plan['estimee'], plan['plan_reference']), ('pose_calepinage', True, None))
+        self.assertEqual([(p['inclinaison_deg'], p['azimut_deg'], p['kwc']) for p in plan['pans']],
+                         [(35.0, 180.0, 7.1)])
+        self.assertIs(production_annoncee_du_devis(devis.pk, self.co)['servie'], False)  # estimée, pas simulée
+        a_45 = self._dessine(devis, (10, 45.0, 180.0))
+        self.assertGreater(site['m3_jour'], a_35['m3_jour'])
+        self.assertGreater(a_35['m3_jour'], a_45['m3_jour'])
+        self.assertEqual(a_45['besoin_mensuel'], site['besoin_mensuel'])
+        est_ouest = self._dessine(devis, (5, 20.0, 90.0), (5, 20.0, 270.0))['production']['plan_irradiation']['pans']
+        self.assertEqual([(p['azimut_deg'], p['part'], p['kwc']) for p in est_ouest],
+                         [(90.0, 0.5, 3.55), (270.0, 0.5, 3.55)])
+        self.assertEqual(self._dessine(devis, (10, 20.0, 180.0))['m3_jour'], site['m3_jour'])
+
+    def test_d_acal_386_ecran_et_deux_pdf_disent_le_meme_volume(self):
+        from apps.ventes.quote_engine import generate_devis_premium as moteur
+        from apps.ventes.quote_engine.builder import build_quote_data
+        devis = self._devis(15, 'DEV-AGR123-1521')
+        api = APIClient()
+        api.force_authenticate(self.user)
+
+        def ecran():
+            with self._pvgis():
+                reponse = api.post('/api/django/ventes/etude-pompage/preview/', {'devis': devis.pk}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content)
+            return reponse.data
+        self._dessine(devis, (10, 45.0, 180.0))
+        # L'écran étudie le champ qu'il recommande : le devis facture ce champ-là.
+        devis.lignes.filter(produit=self.panneau).update(quantite=ecran()['champ']['nb_panneaux'])
+        m3 = self._dessine(devis, (10, 45.0, 180.0))['m3_jour']
+        lu = ecran()
+        self.assertEqual(lu['production']['m3_jour_mois'][lu['conception']['mois_critique'] - 1], m3)
+        self.assertEqual(lu['production']['plan_irradiation']['source'], 'pose_calepinage')
+        with self._pvgis():
+            pages = [moteur.render_html_for(build_quote_data(devis, {'pdf_mode': mode}))
+                     for mode in ('full', 'onepage')]
+        for html in pages:
+            self.assertRegex(html, r'\b%s (m³|m&#179;)' % moteur.fnum(m3))
+
+    def test_d_acal_386_ni_envoye_ni_sans_courbe(self):
+        """Un devis envoyé (ou renvoyé au brouillon) garde son eau ; sans courbe ni débit déclaré, aucun m³/jour."""
+        from django.utils import timezone
+        devis = self._devis(15, 'DEV-AGR123-1522')
+        pompage.rafraichir_etude_pompage_devis(devis)
+        devis.refresh_from_db()
+        avant = devis.etude_params['m3_jour']
+        for statut in ('envoye', 'brouillon'):
+            Devis.objects.filter(pk=devis.pk).update(statut=statut, date_envoi=timezone.now())
+            devis.refresh_from_db()
+            self.assertEqual(self._dessine(devis, (10, 45.0, 180.0))['m3_jour'], avant, statut)
+        sans_courbe = self._devis(15, 'DEV-AGR123-1523')
+        Produit.objects.filter(pk=self.pompe.pk).update(courbe_pompe=None)
+        self.assertIsNone(self._dessine(sans_courbe, (10, 45.0, 180.0)).get('m3_jour'))
+
 
 class DevisAgricoleSuitLaPoseTests(_Base):
     """P99-15 — des panneaux ajoutés ou retirés dans l'atelier : le brouillon le dit, puis les
