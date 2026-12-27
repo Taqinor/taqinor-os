@@ -12,7 +12,6 @@ Run :
         -Modules "apps.ventes.tests.test_err_qjr570_ligne_composee"
 """
 import contextlib
-import unittest
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -535,29 +534,49 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         self.assertEqual(
             (list(LigneDevis.objects.order_by('pk').values()), list(Devis.objects.order_by('pk').values())), avant)
 
-    def _douze_mois(self, devis):
-        """Les barres du PDF et les mois de l'étude horaire du même devis, en kWh entiers. Les constats sûrs
-        (douze mois, même année) sont vérifiés à part, pour que l'échec attendu ne soit que le désaccord."""
+    def test_d_acal_384_les_douze_barres_suivent_l_etude_horaire(self):
+        """Lot 90, D-ACAL-384 — sans pose simulée, le PDF et la page du client répartissaient l'année selon le profil
+        du pays : douze autres mois que l'étude heure par heure du même devis. Un devis envoyé avant la mise en
+        service (ou tant que la clé manque) garde les siens ; l'année imprimée ne bouge pas."""
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.ventes.models import Devis, ShareLink
         from apps.ventes.quote_engine.builder import build_quote_data
         from apps.ventes.quote_engine.productible import production_mensuelle
+        from apps.ventes.quote_engine.residential import charts, render, renderer
 
-        donnees = build_quote_data(devis)
-        etude = [round(mois['production_kwh']) for mois in devis.etude_params['etude_horaire']['mois']]
-        return production_mensuelle(donnees['prod_kwh'], donnees.get('prod_profil_mensuel')), etude
-
-    def test_lot90_barres_et_etude_portent_la_meme_annee(self):
         devis, _user = self._avec_nettoyage(envoye=False)
-        barres, etude = self._douze_mois(devis)
-        self.assertEqual((len(barres), len(etude)), (12, 12))
-        self.assertAlmostEqual(sum(barres), sum(etude), delta=12)
+        devis.lignes.filter(designation__startswith='Nettoyage').delete()  # sa propre coupure change l'année
+        lien = ShareLink.objects.create(devis=devis, company=devis.company)
+        bloc = devis.etude_params['etude_horaire']
+        etude = [m['production_kwh'] for m in bloc['mois']]
+        pays = production_mensuelle(bloc['annuel']['production_kwh'])
 
-    @unittest.expectedFailure  # lot 90, A41 : question posée au fondateur, ne rien corriger avant sa réponse
-    def test_lot90_les_barres_du_pdf_et_l_etude_horaire_disent_les_memes_mois(self):
-        """Sans pose simulée, le PDF répartit la production selon le profil du pays et l'étude heure par heure du
-        même devis selon le lieu et l'inclinaison : même année, douze mois différents (janvier au rapport)."""
-        devis, _user = self._avec_nettoyage(envoye=False)
-        barres, etude = self._douze_mois(devis)
-        self.assertEqual(barres, etude)
+        def lues():
+            relu = Devis.objects.get(pk=devis.pk)
+            with mock.patch.object(charts, 'production_mensuelle', wraps=charts.production_mensuelle) as barres:
+                render.build_html(renderer._augment(build_quote_data(relu)))
+            page = self.client.get('/api/django/ventes/proposal/%s/' % lien.token).json()
+            return {'pdf': barres.call_args.args[0], 'page': page.get('monthly_production'),
+                    'rangé': [m['production_kwh'] for m in relu.etude_params['etude_horaire']['mois']]}
+
+        def verifier(attendus, sources):
+            servies = lues()
+            for source in sources:
+                self.assertEqual(len(servies[source]), 12)
+                for lu, attendu in zip(servies[source], attendus):
+                    self.assertAlmostEqual(lu, attendu, delta=1, msg=source)
+        self.assertGreater(max(abs(a - b) for a, b in zip(etude, pays)), 50)
+        with mock.patch('apps.ventes.selectors_deploiement.instant_barres_de_la_pose', return_value=None) as cle:
+            verifier(etude, ('pdf', 'rangé'))  # brouillon
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now())
+            verifier(pays, ('pdf', 'page'))  # envoyé, clé absente
+            cle.return_value = timezone.now() + timezone.timedelta(hours=1)
+            verifier(pays, ('pdf', 'page'))  # envoyé avant la mise en service
+            cle.return_value = timezone.now() - timezone.timedelta(days=1)
+            verifier(etude, ('pdf', 'page', 'rangé'))  # envoyé après
 
     def test_lot90_un_devis_deja_parti_avec_nettoyage_garde_son_html_et_ses_garanties(self):
         """Lot 90, A42 — les garanties lisent le nom d'un item sans connaître le devis. L'étalon est le rendu de
