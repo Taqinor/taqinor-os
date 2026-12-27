@@ -460,6 +460,35 @@ class VarianteEntiereTest(TestCase):
             (Decimal('12'), 'sans'), (Decimal('17'), 'avec'),
             (Decimal('12'), 'sans'), (Decimal('17'), 'avec')])
 
+    def test_d_acal_392_toutes_les_structures_et_le_kit_suivent_les_panneaux(self):
+        """Lot 91, D-ACAL-392 (fondateur, 27/12) — le kit et CHAQUE ligne de structure suivent les panneaux, en
+        plus grand comme en plus petit ; un article posé une fois et le devis d'origine ne bougent pas."""
+        for cle, nom, prix in (('kit', 'Kit de fixation toiture inclinée', '720'), ('rail', 'Rail alu', '90'),
+                               ('alu', 'Structures aluminium', '400'),
+                               ('coffret', 'Coffret de protection AC/DC', '900')):
+            self.produits[cle] = make_produit(self.company, nom, f'QJ15E-{cle}', prix)
+        composition = [('panneau', '48', ''), ('kit', '40', ''), ('struct', '8', ''), ('alu', '6', ''),
+                       ('rail', '96', ''), ('socle', '16', ''), ('coffret', '1', '')]
+        source = self._devis(composition)
+        source.lignes.filter(produit=self.produits['rail']).update(role_devis='structure_alu')  # le rôle rangé
+        source.lignes.filter(produit=self.produits['socle']).update(role_devis='socle')
+        for echelle, attendu in ((1.5, [72, 60, 12, 9, 144, 24, 1]), (0.5, [24, 20, 4, 3, 48, 8, 1])):
+            with self.subTest(echelle=echelle):
+                _copie, lignes = self._variante(source, echelle)
+                self.assertEqual([q for _n, q, _v in lignes], attendu)
+        self.assertEqual([str(li.quantite) for li in source.lignes.order_by('ordre')],
+                         ['%s.00' % q for _cle, q, _v in composition])
+
+    def test_d_acal_392_deux_options_et_une_option_non_vendue(self):
+        """Chaque option porte ses kits à SES panneaux ; un kit proposé en option non vendue garde sa quantité."""
+        self.produits['kit'] = make_produit(self.company, 'Kit de fixation toiture inclinée', 'QJ15E-kit', '720')
+        source = self._devis([('panneau', '5', 'sans'), ('panneau', '14', 'avec'),
+                              ('kit', '5', 'sans'), ('kit', '14', 'avec'), ('kit', '3', '')])
+        source.lignes.filter(quantite=3).update(optionnelle=True)
+        _copie, lignes = self._variante(source, 1.5)
+        self.assertEqual([(q, v) for _n, q, v in lignes],
+                         [(8, 'sans'), (21, 'avec'), (8, 'sans'), (21, 'avec'), (3, '')])
+
     def test_hors_residentiel_aucune_fraction_d_article(self):
         source = self._devis(self.KIT, mode_installation='commercial')
         _copie, lignes = self._variante(source, 0.8)

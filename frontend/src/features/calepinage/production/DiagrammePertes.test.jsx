@@ -887,7 +887,7 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     const aRenseigner = { ...a, etapes_comptees: 12, etapes_a_compter: 31, lignes: [...a.lignes, chaleur] }
     render(<MemoryRouter><ResultatIncomplet calepinageId={1} onVoirEtapes={() => {}}
       data={{ production, cascade: { ...BORNE.cascade, a_renseigner: aRenseigner } }} /></MemoryRouter>)
-    expect(screen.getByTestId('acal700-plafond')).toHaveTextContent("C'est un plafond : 7 pertes manquantes.")
+    expect(screen.getByTestId('acal700-plafond')).toHaveTextContent("C'est un plafond : 7 pertes ne sont pas encore comptées.")
     expect(screen.getByTestId('acal700-plafond')).toHaveAttribute('title', '3 à renseigner ici.')
     expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent(/^7 à renseigner$/)
     expect(screen.getByTestId('acal700-autres')).toHaveTextContent('et 4 autres')
@@ -908,7 +908,7 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     const etapes = [...(BORNE.cascade.etapes ?? []), { etape: 'thermique', libelle: 'Échauffement des modules' }]
     render(<MemoryRouter><ResultatIncomplet calepinageId={1} onVoirEtapes={() => {}}
       data={{ production, cascade: { ...BORNE.cascade, etapes, a_renseigner: { ...a, lignes: [faible] } } }} /></MemoryRouter>)
-    expect(screen.getByTestId('acal700-plafond')).toHaveTextContent('1 perte manquante.')
+    expect(screen.getByTestId('acal700-plafond')).toHaveTextContent("C'est un plafond : 1 perte n'est pas encore comptée. Le chiffre réel sera plus bas.")
     expect([...screen.getByTestId('acal1833-manques').children].map((n) => n.textContent)).toEqual(['Chaleur des panneaux'])
     expect(screen.getByTestId('acal700-autres')).toHaveTextContent('et 1 autreperte manquante, dans le détail du calcul : Chaleur des panneaux')
     expect(screen.getByTestId('acal700-liste')).toHaveTextContent(/Facultatives.*Lumière faible/)

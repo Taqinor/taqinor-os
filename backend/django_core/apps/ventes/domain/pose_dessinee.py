@@ -7,7 +7,8 @@ pans dessinés (``etude_params.toiture.pans``) : une pose est-ouest à 10° éta
 Ici, chaque pan est calculé à SON plan et la production est pondérée par ses panneaux (jamais une
 moyenne d'azimuts : est et ouest donneraient « plein sud »).
 
-* Inclinaison : la fiche du lead quand elle la dit, sinon celle du pan dessiné, sinon la supposée.
+* Inclinaison : la fiche du lead quand elle la dit, sinon celle du pan dessiné, sinon la supposée. Pompage :
+  celle du pan dessiné d'abord (D-ACAL-390).
 * Orientation : celle du pan dessiné (elle passe devant l'azimut unique de la fiche), sinon celle que la
   fiche déclare, sinon plein sud, dit supposé.
 * Une surface de pose (champ au sol, ombrière) garde son inclinaison : la fiche parle du toit.
@@ -78,14 +79,16 @@ def pans_dessines(devis):
             for nombre, pan, toit in lus if (_angle(nombre) or 0) > 0]
 
 
-def plans_de_la_pose(pans, *, pente_fiche, angle_suppose, aspect_fiche=None):
+def plans_de_la_pose(pans, *, pente_fiche, angle_suppose, aspect_fiche=None, pente_du_pan_d_abord=False):
     """``[{angle_deg, aspect_deg, part}]`` (azimut PVGIS : 0 = sud, −90 = est), parts de somme 1,
     un plan par couple distinct. Un pan du toit dessiné sans azimut prend ``aspect_fiche`` ; à défaut,
-    plein sud, et le plan porte ``orientation_supposee``. Pure."""
+    plein sud, et le plan porte ``orientation_supposee``. ``pente_du_pan_d_abord`` (pompage, D-ACAL-390) :
+    la pente dessinée passe devant celle de la fiche. Pure."""
     groupes, supposes = {}, set()
     for pan in pans:
         fiche = pente_fiche if pan['toit'] else None
-        pente = next((v for v in (fiche, pan['pente_deg'], angle_suppose) if v is not None))
+        saisies = (pan['pente_deg'], fiche) if pente_du_pan_d_abord else (fiche, pan['pente_deg'])
+        pente = next(v for v in (*saisies, angle_suppose) if v is not None)
         aspect = next((v for v in (pan['aspect_deg'], aspect_fiche if pan['toit'] else None) if v is not None), None)
         cle = (round(float(pente), 1), round(float(aspect or 0.0), 1))
         if aspect is None:
@@ -129,9 +132,10 @@ def texte_des_plans(plans):
 
 # ── Résidentiel : une base de production, pertes comprises ───────────────────
 
-def _plans_et_repli(devis):
+def _plans_et_repli(devis, *, pente_du_pan_d_abord=False):
     """``(plans, angle du repli)`` d'un devis ouvert, ``([], None)`` sans dessin : l'inclinaison de la fiche
-    (sinon du pan, sinon supposée) et l'orientation du pan (sinon de la fiche)."""
+    (sinon du pan, sinon supposée ; ``pente_du_pan_d_abord`` : du pan, sinon de la fiche) et l'orientation du
+    pan (sinon de la fiche)."""
     from .inclinaison_residentielle import _toiture, inclinaison_declaree
     from .regles_calcul import angle_suppose_du_devis
     pans = pans_dessines(devis) if ouvert(devis) else []
@@ -141,7 +145,8 @@ def _plans_et_repli(devis):
     fiche = inclinaison_declaree(toit.get('inclinaison_deg'), toit.get('type_toiture'))
     suppose = angle_suppose_du_devis(devis)
     plans = plans_de_la_pose(pans, pente_fiche=fiche, angle_suppose=suppose,
-                             aspect_fiche=_aspect_de_la_fiche(devis, pans))
+                             aspect_fiche=_aspect_de_la_fiche(devis, pans),
+                             pente_du_pan_d_abord=pente_du_pan_d_abord)
     if any(p['toit'] for p in pans):
         return plans, suppose if fiche is None else fiche
     # ACAL2159 — tous les modules hors du toit : l'inclinaison saisie, la même partout, sert déjà
@@ -160,9 +165,10 @@ def plans_residentiels(devis):
 def pans_de_pompage(devis, kwc=None):
     """D-ACAL-386 — les pans dessinés d'un BROUILLON de pompage, forme de ``plan_irradiation.pans``
     (azimut en boussole), chacun avec sa ``part`` des panneaux ; ``[]`` sans dessin, ou quand la pose est
-    déjà le plan de référence du site (plein sud, inclinaison supposée)."""
+    déjà le plan de référence du site (plein sud, inclinaison supposée). D-ACAL-390 (fondateur, 27/12/2026) :
+    chaque pan garde SA pente et SON orientation ; la fiche ne sert qu'au pan dessiné sans l'une ou l'autre."""
     from .regles_calcul import angle_suppose_du_devis
-    plans = _plans_et_repli(devis)[0]
+    plans = _plans_et_repli(devis, pente_du_pan_d_abord=True)[0]
     if not plans or est_le_plan(plans, angle_suppose_du_devis(devis), 0):
         return []
     return [{'pan': 'Pose %d' % rang, 'part': plan['part'],

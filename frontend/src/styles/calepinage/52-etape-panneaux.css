@@ -148,6 +148,9 @@
 .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase { display: block; flex: 1 0 100%; }
 /* Lot 90 (B60) — tablette : le « ? » qui dit d'où viennent les chiffres, sur leur rangée ; déplié, il prend la sienne. */
 .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > details.cal-pan-puce-sources:not([open]) { flex: 0 0 44px; padding: 0; }
+.cal-coque .cal-pan-puce-sources > summary[data-avis] > span[aria-hidden] {
+  width: 24px; line-height: 24px; border-radius: 50%; text-align: center; background: var(--cal-or, var(--primary)); color: var(--cal-marine, var(--primary-foreground));
+}
 .cal-coque .cal-pan-puce-sources > summary {
   display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; list-style: none; cursor: pointer; font-weight: 600;
 }
