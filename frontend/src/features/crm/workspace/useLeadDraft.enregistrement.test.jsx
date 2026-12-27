@@ -773,6 +773,54 @@ describe('panne : les nouveaux essais s’espacent, la saisie reste', () => {
       expect(patchs).toBe(2)
       expect(toast.error.mock.lastCall[0]).toContain('Trop long.')
     })
+
+    // L'intercepteur se tait sur un essai automatique : si la fiche affichée a changé entre-temps, personne d'autre ne le dit.
+    it.each([
+      [400, { nom: ['Trop long.'] }, 'Trop long.'],
+      [403, { detail: 'Accès retiré.' }, 'Accès retiré.'],
+      [409, { nom: ['Déjà pris.'] }, 'Déjà pris.'],
+    ])('un refus (%i) reçu quand une autre fiche est affichée se dit une fois, avec le nom du lead', async (status, data, texte) => {
+      repondre('ERR_BAD_RESPONSE', { status: 503, data: '<html>' })
+      const onFieldErrors = vi.fn()
+      fiche = ouvrir(LEAD, { onFieldErrors })
+      taper(fiche, 'ville', 'Rabat')
+      await patienter(DELAI_MS)
+      let refuser
+      api.defaults.adapter = (config) => {
+        patchs += 1
+        return new Promise((_, rejeter) => {
+          refuser = () => rejeter(new AxiosError('x', 'ERR_BAD_REQUEST', config, {}, { status, data, headers: {}, config }))
+        })
+      }
+      await patienter(2000)   // l'essai automatique est chez le serveur
+      expect(patchs).toBe(2)
+      toast.error.mockClear(); messageGlobal.mockClear()
+      fiche.rerender({ fiche: LEAD_B })
+      await act(async () => { refuser(); await vi.advanceTimersByTimeAsync(5000) })
+      const dits = [...toast.error.mock.calls, ...messageGlobal.mock.calls].map(([message]) => message)
+      expect(dits).toHaveLength(1)
+      expect(dits[0]).toContain(texte)
+      expect(dits[0]).toContain('Ali')
+      expect(onFieldErrors).not.toHaveBeenCalled()   // aucune erreur de champ sous l'autre fiche
+      expect(patchs).toBe(2)
+    })
+
+    it('une panne reçue quand une autre fiche est affichée reste muette : la saisie est gardée en session', async () => {
+      repondre('ERR_BAD_RESPONSE', { status: 503, data: '<html>' })
+      await saisir()
+      toast.error.mockClear(); messageGlobal.mockClear()
+      await patienter(1500)
+      let echouer
+      api.defaults.adapter = (config) => new Promise((_, rejeter) => {
+        echouer = () => rejeter(new AxiosError('x', 'ERR_BAD_RESPONSE', config, {}, { status: 503, data: '<html>', headers: {}, config }))
+      })
+      await patienter(500)
+      fiche.rerender({ fiche: LEAD_B })
+      await act(async () => { echouer(); await vi.advanceTimersByTimeAsync(0) })
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(messageGlobal).not.toHaveBeenCalled()
+      expect(miroir(1).draft).toEqual({ nom: 'Ali B' })
+    })
   })
 
   describe('le réseau revient (événement `online`)', () => {

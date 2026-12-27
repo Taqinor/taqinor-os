@@ -336,10 +336,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     for (const k of keys) subset[k] = etat.draft[k]
     agir(id, { type: 'FLUSH_START', keys })
     const suivi = suiviDe(suivisRef.current, id)
+    // L5F-140 — un essai automatique pendant la panne se tait aussi côté intercepteur global (`api/axios.js`) ; un refus
+    // reçu par cet essai est dit plus bas.
+    const muet = Boolean(etat.panne) && !suivi.geste
     try {
-      // L5F-140 — un essai automatique pendant la panne se tait aussi côté intercepteur global (`api/axios.js`) ; un refus
-      // reçu par cet essai est dit plus bas.
-      const muet = Boolean(etat.panne) && !suivi.geste
       const res = await patcher(id, toPayload(subset), subset, muet ? { suppressErrorToast: true } : undefined)
       agir(id, { type: 'FLUSH_SUCCESS', res })
       suivi.geste = false
@@ -397,8 +397,12 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // Repartent aussitôt les seuls champs non mis en cause et intacts depuis le départ : une frappe suit l'attente habituelle.
       const aSuivre = enCause.length > 0
         && keys.filter((k) => !enCause.includes(k) && groupeInchange(k, etat.draft, apres.draft))
-      // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
-      if (!affichee()) return aSuivre
+      // AERR166 — refus de A arrivé sur la fiche de B : rien sous les champs de B (l'état de A et sa copie locale gardent sa
+      // saisie). L'intercepteur global l'a dit, sauf sur un essai muet : un refus est alors dit ici, avec le nom de A.
+      if (!affichee()) {
+        if (muet && refuse) toast.error(`${etat.server?.nom || 'Lead'} : ${message}`)
+        return aSuivre
+      }
       if (aDire) toast.error(message)
       if (refuse) refusesRef.current = [...new Set([...(enCause.length ? enCause : keys), ...clesRetenues(apres)])]
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
