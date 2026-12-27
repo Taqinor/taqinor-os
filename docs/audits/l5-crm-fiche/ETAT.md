@@ -51,3 +51,35 @@ rangements. Aucun agent du poste n'écrit ce code à leur place (règle de Reda)
 
 ### Coût
 Quota hebdomadaire à 24 % au lancement. Mesure par `cout_session.py` à la première fusion.
+
+## Mise à jour (27/12/2026, après la phase « comprendre »)
+
+- **Comprendre : terminé.** `comprendre/ecrans-reels.md` (3 rôles + téléphone, 15 irritants mesurés),
+  `comprendre/recouvrement-pr1752.md`.
+- **Standards de code retenus : écrits et contre-lus** → `STANDARDS-CODE.md` (S-01 à S-55), transmis à la session
+  « Cockpit et relances CRM » (partie 2). Accord avec elle : partage des fichiers, S-30 (golden services : chacune ses
+  lignes), tests à cheval répartis ; ses demandes D1 à D5 sont à mettre dans nos lots de rangement.
+- **Recherche** : `crm-generaux` 4 rounds (nouveauté 30 % → ≈ 60 % → 11 %), `crm-solaire` 4 rounds (57 % → 57 % → 12 %),
+  `voix-utilisateurs` 5 rounds (57 % → 24 % → 18 % → 23 %, arrêtée au plafond de rounds, règle des 5 % NON atteinte),
+  `etudes-standards` round 3 en cours, `beaute` (round dédié, opus) en cours, `CONTRE-LECTURE.md` (opus) en cours.
+- **Ordre avec la PR #1752 (« Prise en main », brouillon, CI rouge)** : elle ajoute le champ `exemple` sur Lead et Client
+  (migration crm 0167) et change le gestionnaire par défaut (`Lead.objects` exclut les fiches d'exemple) ; collisions
+  certaines : `models.py`, `views.py`, `IdentityRail.jsx`, `LeadWorkspace.jsx` ; aucune sur la liste des leads.
+  Conséquence : nos tests figeants et le rangement de `serializers.py` et de la LISTE peuvent partir ; aucun déplacement
+  dans `models.py`, `views.py` ni la fiche tant qu'elle n'est pas fusionnée ou fermée (S-08) ; nos captures HTTP seront
+  refaites après elle ; notre prochaine migration serait 0168. Sa session n'est pas joignable d'ici : à dire à Reda.
+- **Décision déjà prise retrouvée** : `decisions.yml::D-CRXB` = « lancer CRXB » (Reda, 07/11) pour CRXB1-6 et 8. La
+  question 1 ci-dessus tombe. CRXB7 est couverte par la demande de ce L5.
+
+### Questions pour Reda (remplace la liste plus haut ; à poser en UNE fois, avec la maquette)
+1. Les deux sessions cloud attendent son clic (cartes « figer le serveur » et « figer l'écran »).
+2. PR #1752 : elle change la base du CRM (champ, migration, gestionnaire par défaut) alors que ce L5 en est le seul
+   propriétaire. Recommandé : elle fusionne d'abord, nous repartons de son `models.py` / `views.py`.
+3. Lots qui changent l'écran de Meryem : fusion sans qu'il ait vu la maquette (accord relayé par une autre session) ?
+4. Défauts trouvés (création sans « ne plus contacter », liste réduite à la page 1 après un échec, touches 1-4 qui
+   changent l'étape, conversion comptant Froid comme Signé, un e-mail invalide qui bloque tout l'enregistrement, la note
+   poussée hors écran) : corrigés dans ce L5, en lots séparés du rangement ? Recommandé : oui.
+5. Champs jamais remplis : repliés selon le type d'installation, les dix champs d'énergie toujours visibles ; aucun
+   supprimé. Territoires commerciaux (modèle sans lecteur ni route) : retirer ?
+6. Ce que le web ne donne pas : 20 minutes avec Meryem sur ses irritants ; un compte d'essai chez un éditeur solaire
+   pour voir une vraie fiche de bureau (son accord est nécessaire pour créer un compte).
