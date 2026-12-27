@@ -597,6 +597,14 @@ class ChampsGelesPasseOutreTests(TestCase):
             Decimal(changes['puissance_installee_kwc']['new']), Decimal('7'))
         self.assertEqual(changes['client']['old'], self.client_a.id)
         self.assertEqual(changes['client']['new'], self.client_b.id)
+        # Le fil et l'historique de la fiche disent la même chose que le
+        # Journal général : qui, quand, de A vers B.
+        trace = self.inst.activites.get(field='client')
+        self.assertEqual((trace.field_label, trace.old_value, trace.new_value, trace.user),
+                         ('Client', 'A Client', 'B Client', self.directeur))
+        fil = auth(self.directeur).get(f'{BASE}/{self.inst.id}/fil/')
+        self.assertIn('Client : A Client → B Client',
+                      [e['titre'] for e in fil.data['entrees']])
 
     def test_directeur_valeur_inchangee_sans_dialogue(self):
         """ACHT58 intact : une valeur identique ne déclenche aucun refus."""

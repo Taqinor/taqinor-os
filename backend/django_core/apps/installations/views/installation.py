@@ -560,7 +560,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 inst, old.date_reception, self.request.user)
             if inst.client_id != old.client_id:
                 from apps.documents.builders import aligner_partage_portail_chantier  # ACSV96
-                aligner_partage_portail_chantier(inst)
+                aligner_partage_portail_chantier(inst, old.client_id)
             if nouveau_statut is None or nouveau_statut == old.statut:
                 # Pas de transition : le chatter trace les autres champs.
                 tracer_champs_geles(inst, self.request, gel_franchi)

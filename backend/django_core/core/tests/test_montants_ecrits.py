@@ -140,14 +140,12 @@ class ProduitOuMontantTests(SimpleTestCase):
         ('Onduleur hybride Deye 12K triphasé', 'Onduleur hybride Deye 12K triphasé',
          'Onduleur hybride Deye 12K triphasé'),
         ('Onduleur Deye 12K 900 DH', 'Onduleur Deye 12K [x]', 'Onduleur Deye 12K'),
-        # … et rien d'autre : une somme écrite « 12k » reste cachée.
-        ('Onduleur Deye 12k', 'Onduleur Deye [x]', 'Onduleur Deye'),
-        ('Onduleur Deye à 12K', 'Onduleur Deye à [x]', 'Onduleur Deye à'),
-        ('Onduleur Deye 12K vendu', 'Onduleur Deye [x] vendu', 'Onduleur Deye vendu'),
-        ('Prix onduleur Deye 12K', 'Prix onduleur Deye [x]', ''),
+        # Un calibre en K sans mot d'argent direct est lisible (fondateur,
+        # 27/12/2026 : « il faut just cacher les prix rien dautre »).
+        *((texte,) * 3 for texte in (
+            'Onduleur Deye 12k', 'Onduleur Deye à 12K', 'Onduleur Deye 12K vendu', 'Prix onduleur Deye 12K',
+            'Batterie Dyness 12K', 'Karim 12K')),
         ('Onduleur Deye 12K cash', 'Onduleur Deye [x] cash', 'Onduleur Deye'),
-        ('Batterie Dyness 12K', 'Batterie Dyness [x]', 'Batterie Dyness'),
-        ('Karim 12K', 'Karim [x]', 'Karim'),
         # La référence collée devant le montant reste entière (ROUGE : « B »).
         ('B51 900 DH', 'B51 [x]', 'B51'), ('Modèle B51 1 900,50 DH', 'Modèle B51 [x]', 'Modèle B51'),
         ('F-2026-0042 900 DH', 'F-2026-0042 [x]', 'F-2026-0042'),
@@ -174,14 +172,13 @@ class ProduitOuMontantTests(SimpleTestCase):
 
     def test_aucune_fuite_dans_le_doute(self):
         """Contre-vérification adverse : un mot collé n'est pas une référence,
-        « 45K » écrit parmi des prix est un prix. Aucun chiffre ne reste."""
+        « 45K » écrit dans une liste de prix est un prix. Aucun chiffre ne reste."""
         for texte in ('CLIENT A DONNE CHQ20 000 DH', 'SOLDE EST15 000 DH A ENCAISSER', 'RESTE MT7 500 DH',
                       "C'EST7 500 DH", 'P.U7 500 DH', 'VIR7 500 DH', 'NON7 500 DH', 'B20 000 DH',
                       'Prix onduleurs : Deye 12K, Huawei 15K', 'Prix onduleurs :\nDeye 45K\nHuawei 50K',
                       'Tarifs : panneaux 900 DH, onduleur Deye 45K', 'Client négocie : onduleur Huawei 45K, Deye 40K',
-                      'Onduleur Deye 45K au lieu de 50K', 'Acheté onduleur Deye 45K', 'Offre onduleur Deye 45K',
-                      'Onduleur Deye 45K la pièce', 'Onduleur Deye 45K net', 'Onduleur Deye 45K + batterie 30K',
-                      'Deye 45K', 'Payé 4 500 goulotte', 'Avance 2 000 carton de tuile', 'Solde 4 500 boulon'):
+                      'Onduleur Deye 45K la pièce', 'Onduleur Deye 45K net', 'Payé 4 500 goulotte',
+                      'Avance 2 000 carton de tuile', 'Solde 4 500 boulon'):
             with self.subTest(texte=texte):
                 self.assertNotRegex(M.sans_montant(texte, '[x]', expression=True), r'\d')
         self.assertEqual([int(v) for v in M.montants_en_dirhams('CHQ20 000 DH, RESTE MT7 500 DH')], [20000, 7500])
@@ -189,6 +186,75 @@ class ProduitOuMontantTests(SimpleTestCase):
     def test_la_somme_lue_est_celle_du_montant_seul(self):
         """ROUGE sans la correction : 51 900 lus pour « B51 900 DH »."""
         self.assertEqual([int(v) for v in M.montants_en_dirhams('B51 900 DH, puis 51 900 DH')], [900, 51900])
+
+
+class CalibreOuMontantTests(SimpleTestCase):
+    """Fondateur, 27/12/2026 : « pourquoi cacher les consignes et les horaires
+    ??? il faut just cacher les prix rien dautre ». Un nombre n'est un montant
+    que si une marque d'argent le touche ou le gouverne directement ; calibre,
+    heure et date restent lisibles, même à côté d'un vrai montant."""
+    LISIBLES = (
+        'Installer onduleur Huawei 10K et batterie 5K', 'Disjoncteur DH 125 A à poser',
+        'Disjoncteur DH 125A à poser', 'DH 125 A', 'Solde payé. Onduleur Deye 12K posé.',
+        'Solde payé, onduleur Deye 12K posé', 'Solde payé onduleur Deye 12K posé', 'Solde payé batterie 5K posée',
+        'Coffret DH 63 posé, onduleur Deye 12K', 'Coffret DH 63 et armoire DH 125',
+        'Coffret DH 63 posé, disjoncteur DH 125 A à poser', 'Remplacer le 10K par un 12K', '10K', 'Onduleur 5 kW',
+        'Passer de 8K à 12K', "Passer l'onduleur Deye à 12K", 'Onduleur réglé à 10K',
+        'Onduleur Huawei 10K à régler', 'Onduleur Deye 12K vendu avec batterie 5K',
+        "Facture de l'onduleur Deye 12K à joindre", "Prix de l'onduleur 12K à confirmer",
+        'Acompte reçu installer 10K demain', 'Devis signé : onduleur Deye 12K, batterie 5K', 'Il a payé un 12K',
+        'Solde du 12K Huawei à voir', 'Acompte reçu à 14:30', 'Acompte reçu à 14h30',
+        'Solde à encaisser vendredi 24', 'Solde payé le 24/12/2026 à 9 h', 'Le client veut un 12K',
+        'DISJONCTEUR DH 125 A A POSER', 'Disjoncteur DH 63 4P', 'DISJONCTEUR DH 125 A POSER',
+        'DISJONCTEUR DH 63 A LA CAVE', 'Disjoncteur DH 125 à poser', '2 onduleurs 10K, câble 6 mm², 125 A',
+        'Disjoncteur dh 125 A', 'Onduleur Huawei SUN2000 10K-MAP0', 'Câble 10K Ω', 'Compresseur 12K BTU',
+        'Solde payé et coffret DH 63 posé', 'Facture client, coffret DH 63 posé', 'Reste 10K à poser',
+        'Deye 12K payé par le client', 'Onduleur Deye 45K au lieu de 50K', 'Acheté onduleur Deye 45K',
+        'Offre onduleur Deye 45K', 'Onduleur Deye 45K + batterie 30K', 'Deye 45K',
+    )
+    CACHES = (
+        ('Installer onduleur Huawei 10K et batterie 5K. Le client a payé 12 000 DH.',
+         'Installer onduleur Huawei 10K et batterie 5K. Le client a payé [x].'),
+        ('Disjoncteur DH 125 A à poser, solde 4 500 DH', 'Disjoncteur DH 125 A à poser, solde [x]'),
+        ('Coffret DH 63 posé, onduleur Deye 12K. Reste 4 500 DH à payer.',
+         'Coffret DH 63 posé, onduleur Deye 12K. Reste [x] à payer.'),
+        ('Payé 900 DH. Coffret DH 63 posé, onduleur Deye 12K', 'Payé [x]. Coffret DH 63 posé, onduleur Deye 12K'),
+        ('Prix convenu : 45 000 DH, onduleur Deye 12K', 'Prix convenu : [x], onduleur Deye 12K'),
+        ('Retenue 900 DH, onduleur 10K', 'Retenue [x], onduleur 10K'),
+        ('Onduleur Deye 12K 45 000 DH', 'Onduleur Deye 12K [x]'), ('Acompte de 12k', 'Acompte de [x]'),
+        ('acompte 12K', 'acompte [x]'),
+        ('acompte de 12K sur onduleur Deye 10K', 'acompte de [x] sur onduleur Deye 10K'),
+        ('Solde 12K', 'Solde [x]'), ('Solde Karim 12K', 'Solde Karim [x]'), ('Prix : 45K', 'Prix : [x]'),
+        ('Prix onduleur : 45K', 'Prix onduleur : [x]'), ('négocié à 78k', 'négocié à [x]'),
+        ('Vendu 45K au lieu de 50K', 'Vendu [x] au lieu de [x]'), ('Payé 40K sur 80K', 'Payé [x] sur [x]'),
+        ('12K cash', '[x] cash'), ('12k DH', '[x]'), ('12K DH', '[x]'), ('DH 12K', '[x]'),
+        ('PAYE DH 900 A KARIM', 'PAYE [x] A KARIM'), ('12K€', '[x]'),
+        ('Budget client 90K maximum', 'Budget client [x] maximum'),
+        ('Onduleur Deye facturé 45K', 'Onduleur Deye facturé [x]'),
+        ('Reste 12K à encaisser', 'Reste [x] à encaisser'), ('Il reste 12K', 'Il reste [x]'),
+        ('Négocié entre 45K et 50K', 'Négocié entre [x] et [x]'),
+        ('prix entre 45K et 50K', 'prix entre [x] et [x]'), ('12K payés hier', '[x] payés hier'),
+        ("12K d'acompte", "[x] d'acompte"), ('Offre à 45K', 'Offre à [x]'), ('Valeur 45K', 'Valeur [x]'),
+        ('DH 900 A PAYER', '[x] A PAYER'), ('DH 4 500 A LA LIVRAISON', '[x] A LA LIVRAISON'),
+        ('DH 125 à payer', '[x] à payer'), ('DH 125 a payer', '[x] a payer'), ('DH 125', '[x]'), ('MAD 900', '[x]'),
+        ('€ 300', '[x]'), ('Disjoncteur DH 125 A 900 DH', 'Disjoncteur DH 125 A [x]'),
+        ('Disjoncteur 900 DH', 'Disjoncteur [x]'), ('Disjoncteur 125 A à 900 DH', 'Disjoncteur 125 A à [x]'),
+        ('Le client doit 12K', 'Le client doit [x]'), ('Le client doit encore 12K', 'Le client doit encore [x]'),
+        ('Acompte (12K)', 'Acompte ([x])'), ('Acompte de 12,5K', 'Acompte de [x]'), ('Payé 12 k', 'Payé [x]'),
+        ('marge 12K', 'marge [x]'), ('versement 12K', 'versement [x]'), ('Reste à payer 12K', 'Reste à payer [x]'),
+        ('Coffret DH 63, 900 DH', 'Coffret DH 63, [x]'), ('12K TTC', '[x] TTC'),
+    )
+
+    def test_un_calibre_une_heure_une_date_ne_sont_jamais_caches(self):
+        for texte in self.LISIBLES:
+            with self.subTest(texte=texte):
+                self.assertEqual(M.portees(texte), [])
+                self.assertEqual(M.sans_montant(texte, '[x]', expression=True), texte)
+
+    def test_un_montant_reste_cache_et_lui_seul(self):
+        for texte, attendu in self.CACHES:
+            with self.subTest(texte=texte):
+                self.assertEqual(M.sans_montant(texte, '[x]', expression=True), attendu)
 
 
 class DatesTests(SimpleTestCase):

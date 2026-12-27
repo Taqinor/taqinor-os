@@ -1250,6 +1250,7 @@ EMPREINTE_KEY = 'empreinte_signature'
 EMPREINTE_GEL_KEY = 'empreinte_gel'  # ACSV30
 PV_CI_SIGNE_KEY = 'pv_ci_signe'  # ACSV30
 CLIENT_DU_GEL_KEY = 'client_id'  # trace : la fiche client au nom de qui le document est figé
+PHRASE_ATTESTATION_AUTRE_CLIENT = "Établie au nom de l'ancien client : à réémettre."
 RESERVES_SIGNEES_KEY = 'reserves_signees'  # réserves ouvertes imprimées par le PV signé
 
 
@@ -1379,12 +1380,14 @@ def _partager_au_client_portail(chantier, source_type):
         return None
 
 
-def aligner_partage_portail_chantier(chantier):
+def aligner_partage_portail_chantier(chantier, ancien_client=None):
     """ACSV33 — PV (provisoire et définitif), BL et actes en vigueur ne sont lus
     que par le client COURANT d'un chantier non annulé. Quand le client du
     chantier change, TOUS suivent, même établis au nom de l'ancien (décision du
     fondateur, 26/12/2026) : l'ancien perd la lecture, un chantier annulé n'en
-    partage aucun. Idempotent, best-effort (journalisé, ne lève jamais)."""
+    partage aucun. Idempotent, best-effort (journalisé, ne lève jamais).
+    ``ancien_client`` (id) : le client que le chantier vient de quitter, noté
+    sur ses attestations établies avant que la fiche ne le soit."""
     from apps.ged import services as ged_services
     garder = None if chantier.annule else getattr(chantier, 'client_id', None)
     for source_type in (SOURCE_PV_RECEPTION, SOURCE_BON_LIVRAISON,
@@ -1399,6 +1402,37 @@ def aligner_partage_portail_chantier(chantier):
         if garder:
             _partager_au_client_portail(chantier, source_type)
     _aligner_partage_actes(chantier, garder)
+    if ancien_client:
+        _noter_client_des_attestations(chantier, ancien_client)
+
+
+def _noter_client_des_attestations(chantier, client_id):
+    """D-CHL5-87 — une attestation figée avant la trace du client l'a été au
+    nom de celui que le chantier quitte : on le note, sinon rien ne dirait
+    qu'elle est à refaire. Une trace existante n'est jamais réécrite."""
+    for attestation_type in ATTESTATION_TYPES:
+        try:
+            document = _document_ged(chantier, _source_attestation(attestation_type))
+            if document is None or CLIENT_DU_GEL_KEY in (document.custom_data or {}):
+                continue
+            document.custom_data = {**(document.custom_data or {}), CLIENT_DU_GEL_KEY: client_id}
+            document.save(update_fields=['custom_data'])
+        except Exception:
+            logger.exception('D-CHL5-87 — client non noté sur l\'attestation (%s, chantier %s)',
+                             attestation_type, chantier.pk)
+
+
+def attestations_a_reemettre(chantier):
+    """``{type: phrase}`` des attestations établies au nom d'un AUTRE client
+    que celui du chantier. Le document reste tel quel jusqu'à ce que le bureau
+    le régénère : elle ne porte jamais la signature du client."""
+    dites = {}
+    for attestation_type in ATTESTATION_TYPES:
+        document = _document_ged(chantier, _source_attestation(attestation_type))
+        note = ((document.custom_data or {}) if document else {}).get(CLIENT_DU_GEL_KEY)
+        if note is not None and note != chantier.client_id:
+            dites[attestation_type] = PHRASE_ATTESTATION_AUTRE_CLIENT
+    return dites
 
 
 def _aligner_partage_actes(chantier, garder):
@@ -1558,5 +1592,6 @@ def attestation_pour_client(chantier, attestation_type, regenerer=False):
         chantier, source_type=source_type,
         nom=f'{titre} {chantier.reference}', pdf=pdf,
         meta={'type': attestation_type,
-              'date_emission': date_emission.isoformat()})
+              'date_emission': date_emission.isoformat(),
+              CLIENT_DU_GEL_KEY: getattr(chantier, 'client_id', None)})
     return pdf

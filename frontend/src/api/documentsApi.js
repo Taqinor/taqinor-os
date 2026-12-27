@@ -18,9 +18,10 @@ const documentsApi = {
     api.get(`/documents/chantiers/${chantierId}/bon-livraison/`, { responseType: 'blob' }),
   dossierRemise: (chantierId) =>
     api.get(`/documents/chantiers/${chantierId}/dossier-remise/`, { responseType: 'blob' }),
-  attestation: (chantierId, type = 'installation') =>
+  // `regenerer` : nouvelle version datée du jour, au nom du client d'aujourd'hui.
+  attestation: (chantierId, type = 'installation', { regenerer = false } = {}) =>
     api.get(`/documents/chantiers/${chantierId}/attestation/`, {
-      params: { type }, responseType: 'blob',
+      params: regenerer ? { type, regenerer: 1 } : { type }, responseType: 'blob',
     }),
   // Dossier contractuel du chantier (4 actes, 5 lignes) — contrat :
   // apps/documents/contract_samples/{dossier_contractuel,acte_contractuel}.json.

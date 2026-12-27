@@ -28,9 +28,11 @@ câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remi
 d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »,
 « doit poser 4 chevrons », « le 15 janvier », « Il manque 1 800 vis »,
 « Vis : il manque 1 800 ») ; « doit revenir le 15 » ; un
-téléphone, même après « prix convenu » ; un MODÈLE de matériel (« Onduleur Deye
-12K », « Coffret DH 63 ») ; la RÉFÉRENCE collée devant un montant
-(« B51 900 DH » : 900 DH) ; « montant » pièce de structure
+téléphone, même après « prix convenu » ; un CALIBRE de matériel : tout nombre
+en K qu'aucun mot d'argent ne gouverne directement (« Huawei 10K et batterie
+5K », « Solde payé. Onduleur Deye 12K posé »), « Coffret DH 63 »,
+« DH 125 A » ; une heure (« acompte reçu à 14:30 ») ; la RÉFÉRENCE collée
+devant un montant (« B51 900 DH » : 900 DH) ; « montant » pièce de structure
 (« Montant 45 tordu ») ; un rang ou une référence (« Tranche 2
 du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un nombre nu ailleurs
 (« 96 panneaux », « 3 jours », « 10 mm² », une date, « 15 % du solde ») ; un
@@ -42,7 +44,7 @@ _ESP = ' \u00a0\u202f'
 #: Un nombre écrit : chiffres, un seul séparateur entre deux groupes.
 _NOMBRE = rf"\d+(?:[{_ESP}.,']\d+)*"
 _DIRHAM = r"[km]?dhs?|k?d\.\s?h\.?|k?mad|dirhams?|drh|درهم|دراهم"
-_DEVISE = rf"(?:{_DIRHAM}|euros?|eur|€|\$|usd|dollars?|riyals?|centimes)"
+_DEVISE = rf"(?:{_DIRHAM}|euros?|k?eur|k?€|\$|usd|dollars?|riyals?|centimes)"
 _TAXE = r"(?:\s?(?:ht|ttc))?"
 _FIN = r"(?![^\W\d_])"          # la devise finit le mot (pas « Eurotherm »)
 _DEBUT = r"(?<![^\W_])"         # la devise commence le mot
@@ -60,7 +62,6 @@ AVEC_DEVISE = re.compile(
     rf"|(?:\b(?:{_LETTRES})\b[\s-]+)*(?:de\s+|d['’])?\b(?:dirhams?|euros?)\b"
     rf"|(?:\b(?:{_LETTRES})\b[\s-]+)+(?:dhs?|mad)\b"
     rf"|(?<![\w/.,-])\d{{3,}}(?:[{_ESP}]\d{{3}})*\s+balles\b"      # argot : « 900 balles »
-    rf"|(?<![\w/.,-])\d+(?:[.,]\d+)?k\b(?!\s?(?:ohm|Ω|va|w|g|m|v)\b)"      # « négocié à 78k »
     rf"|(?<![\w/.,-])\d+(?:[.,]\d+)?\s+(?:millions?|milliards?)\b(?:\s+d[e'’]\s*(?:dirhams?|dhs?|euros?))?"
     rf"|درهم|دراهم",
     re.IGNORECASE)
@@ -186,9 +187,9 @@ _FIN_DE_PROPOSITION = re.compile(r"[;!?\n]|\.(?:\s|$)")
 #: Un nombre nu : ni morceau de référence, de date ou d'heure, ni
 #: pourcentage, ni quantité d'une unité qui n'est pas de l'argent.
 _NU = re.compile(
-    rf"(?<![\w/.,\-°'+])(?<!\d[{_ESP}])(?:\d{{1,3}}(?:[{_ESP}]\d{{3}})+|\d+)(?:[.,]\d{{1,2}})?"
+    rf"(?<![\w/.,\-°'+])(?<!\d[{_ESP}])(?<!\d:)(?:\d{{1,3}}(?:[{_ESP}]\d{{3}})+|\d+)(?:[.,]\d{{1,2}})?"
     rf"(?:[{_ESP}]?(?:mille|k)\b)?"
-    rf"(?![\w/°]|[.,]\d|-\d|[{_ESP}]\d|[{_ESP}]?%"
+    rf"(?![\w/°]|[.,:]\d|-\d|[{_ESP}]\d|[{_ESP}]?%"
     rf"|[{_ESP}]?(?:jours?|j|h|heures?|min|mois|ans?|semaines?|fois|panneaux?|modules?"
     rf"|onduleurs?|batteries?|mm|cm|m|ml|m²|m2|m3|km|kg|g|l|litres?|kw|kwc|kwh|kva|v|a|ah|w|wc|°|e|er|[eè]me"
     rf"|pouces?|bars?|ohms?|hz|pi[eè]ces?"
@@ -233,7 +234,8 @@ def _est_une_somme(texte, nombre):
 _MOIS = re.compile(
     r"\s*(?:janv(?:ier|\.)?|f[ée]vr(?:ier|\.)?|mars|avr(?:il|\.)?|mai|juin|juil(?:let|\.)?|ao[uû]t"
     r"|sept(?:embre|\.)?|oct(?:obre|\.)?|nov(?:embre|\.)?|d[ée]c(?:embre|\.)?)(?![^\W\d_])", re.IGNORECASE)
-_AVANT_UN_JOUR = re.compile(r"(?:\b(?:le|du|au)|\bjusqu['’]au)\s+$", re.IGNORECASE)
+_AVANT_UN_JOUR = re.compile(
+    r"(?:\b(?:le|du|au|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|\bjusqu['’]au)\s+$", re.IGNORECASE)
 
 
 def _est_une_date(texte, debut, fin):
@@ -244,54 +246,143 @@ def _est_une_date(texte, debut, fin):
     return bool(_MOIS.match(texte, fin) or _AVANT_UN_JOUR.search(texte, max(0, debut - 12), debut))
 
 
-#: Le calibre d'un MODÈLE d'onduleur (« Onduleur Deye 12K ») : une marque, au
-#: plus trois mots de type, puis le nombre et un K CAPITAL. Listes FERMÉES : une
-#: batterie, un onduleur sans marque, un prénom ou « à » entre les deux, un
-#: « 12k » minuscule (la façon d'écrire une somme) restent des montants.
-_CALIBRE = re.compile(
-    rf"\b(?:deye|huawei|veichi|growatt|sungrow|solis|goodwe|sma|fronius|victron|sofar|solax|schneider|ingeteam|kstar)"
-    rf"(?:[{_ESP}]+(?:onduleurs?|variateurs?|hybrides?|sun|solaires?|r[ée]seau|triphas[ée]s?|monophas[ée]s?"
-    rf"|basse\s+tension|haute\s+tension)){{0,3}}[{_ESP}]+$", re.IGNORECASE)
-_NOMBRE_K = re.compile(r"\d+(?:[.,]\d+)?K")
-_UN_NOMBRE_K = re.compile(r"\d\s?k\b", re.IGNORECASE)
-_APPAREIL = re.compile(r"\b(?:onduleurs?|variateurs?)\b", re.IGNORECASE)
-#: Les tournures d'un prix, propres au doute sur « 12K » : elles s'ajoutent aux
-#: noms et aux verbes d'argent, où qu'elles soient dans le texte.
-_TOURNURE_DE_PRIX = re.compile(
-    r"\b(?:ach(?:at|et|èt)\w*|devis|offre\w*|propos\w+|px|p\.?\s?u|au\s+lieu|(?:la|par)\s+pi[èe]ce"
-    r"|(?:l['’]|[àa]\s+l['’])unit[ée]|unitaires?|chacune?s?|nets?|bruts?|hors\s+taxes?|ht|ttc|tva|remis\w*"
-    r"|rabais|promo\w*|ch(?:er|ère)s?|compris\w*|inclus\w*|vaut|val(?:oir|eur)\w*|sommes?|argent|cash"
-    r"|comptant|liquide|accord\w*|demand\w+|veut|concurren\w+|march[ée]|moyennant|contre|pour|[àa])"
-    r"(?![^\W\d_])", re.IGNORECASE)
+#: Un nombre écrit en K (« 10K », « 12 k ») est le calibre d'un appareil. Il
+#: n'est une somme que si un mot d'argent le touche ou le gouverne directement
+#: (fondateur, 27/12/2026 : « il faut just cacher les prix rien dautre »).
+_EN_K = re.compile(
+    rf"(?<![\w/.,\-°+])(?<!\d[{_ESP}])\d+(?:[.,]\d+)?[{_ESP}]?k\b(?!-?\w)(?!\s?(?:ohms?|Ω|va|w|wc|wh|g|m|v|a|hz)\b)",
+    re.IGNORECASE)
+_APPAREIL = re.compile(
+    r"\b(?:onduleurs?|variateurs?|batteries?|hybrides?|micro-?onduleurs?|pompes?|coffrets?|disjoncteurs?|panneaux?"
+    r"|modules?|chargeurs?|bornes?|r[ée]gulateurs?|groupes?|moteurs?|stockage|installations?|centrales?"
+    r"|deye|huawei|veichi|growatt|sungrow|solis|goodwe|sma|fronius|victron|sofar|solax|schneider|ingeteam|kstar"
+    r"|dyness|pylontech|byd|felicity|sigenergy|enphase|solaredge|abb|invt|must)\b", re.IGNORECASE)
+#: Un geste de chantier : ce que la phrase pose, règle ou remplace est un appareil.
+_GESTE = re.compile(
+    r"\b(?:install|pos(?:e|é|er)|mont(?:e|é|er)|mett|mis|remplac|raccord|livr|branch|pass(?:e|é|er)|limit|brid|r[ée]gl"
+    r"|configur|param[ée]tr|chang|pr[ée]v|test|v[ée]rifi|d[ée]pos|d[ée]mont|command|charg|apport)\w*", re.IGNORECASE)
+#: « un 12K », « du 12K » : l'appareil, jamais une somme.
+_ARTICLE_D_APPAREIL = re.compile(r"\b(?:une?|le|la|du|au|ce|cet|cette|notre|votre|son|mon|leur)\s+$", re.IGNORECASE)
+#: Ce qui, juste APRÈS « 45K », en fait un prix.
+_PRIX_APRES_K = re.compile(
+    r"\s+(?:(?:la|par)\s+pi[èe]ce|(?:l['’]|par\s+|[àa]\s+l['’])unit[ée]|unitaires?|chacune?s?|nets?|bruts?"
+    r"|hors\s+taxes?|tva)(?![^\W\d_])", re.IGNORECASE)
+_A_REGLER = re.compile(r"\s+[àa]\s+(?:r[ée]gler|facturer)\b", re.IGNORECASE)
+#: « 12K payés hier », en tête de proposition seulement : la somme payée
+#: (« Onduleur Deye 12K payé » parle de l'onduleur).
+_PAYES = re.compile(r"\s+(?:pay|vers|encaiss|factur|rembours|n[ée]goci)[ée]e?s?\b", re.IGNORECASE)
+#: Les tournures d'un prix qui touchent « 45K » : seules, ou suivies de « à ».
+_PRIX_AVANT_K = re.compile(
+    r"\b(?:(?:px|p\.?\s?u|vaut|val(?:oir|eurs?)|sommes?|achats?|achet[ée]e?s?|achète|moyennant|rabais|promo\w*)\.?"
+    r"\s*:?\s+(?:(?:de|d['’]|[àa]|pour|environ)\s+)?"
+    r"|(?:offres?|offert|propos\w+|accord\w*|concurren\w+|march[ée]|ok)\s+(?:[àa]|de|pour)\s+(?:environ\s+)?)$",
+    re.IGNORECASE)
+_ENTRE = r"(?:entre\s+|de\s+)?"
+#: « Prix onduleurs : Deye 12K, Huawei 15K » : la liste de prix annoncée par
+#: deux-points, tant que chaque ligne porte un nombre et ne dit aucun geste.
+_LISTE_DE_PRIX = re.compile(
+    r"\b(?:prix|px|tarifs?|co[uû]ts?|budgets?|n[ée]goci\w+)(?![^\W\d_])[^.:,;!?\n\d]*:(?!\s*\d)", re.IGNORECASE)
+_LIGNE_DE_LISTE = re.compile(r"\s*([^,;.!?\n]+)(?:[,;\n]|$|\.|[!?])")
+_SUR_K = re.compile(r"\s*(?:sur|au\s+lieu\s+de|contre|[àa]|ou|et|/|-)\s*$", re.IGNORECASE)
+_RESTE_K = re.compile(r"\breste(?:nt)?\s+(?:encore\s+)?$", re.IGNORECASE)
 
 
-def _est_un_calibre(texte, debut, fin):
-    """« 12K » de « Onduleur Deye 12K » : le modèle, pas une somme. Dans le
-    doute c'en est une : sans le mot « onduleur » ou « variateur », dès qu'un
-    mot d'argent ou une tournure de prix est QUELQUE PART dans le texte (« Prix :
-    Deye 45K, Huawei 50K », « Onduleur Deye 12K vendu »), ou qu'un autre
-    nombre y est écrit en K."""
-    return bool(
-        _NOMBRE_K.fullmatch(texte, debut, fin) and _CALIBRE.search(texte, 0, debut)
-        and _APPAREIL.search(texte) and len(_UN_NOMBRE_K.findall(texte)) == 1
-        and not any(m.search(texte) for m in (_MOT_D_ARGENT, _VERBE_D_ARGENT, _TOURNURE_DE_PRIX)))
+def _liste_de_prix(texte):
+    """Les bornes des lignes de liste qui FINISSENT par un nombre en K."""
+    for tete in _LISTE_DE_PRIX.finditer(texte):
+        ligne = _LIGNE_DE_LISTE.match(texte, tete.end())
+        while ligne and re.search(r"\d", ligne.group(1)) and not _GESTE.search(ligne.group(1)):
+            yield ligne.start(1), ligne.start(1) + len(ligne.group(1).rstrip())
+            ligne = _LIGNE_DE_LISTE.match(texte, ligne.end()) if ligne.end() > ligne.start() else None
 
 
+def _gouverne_en_k(texte, depart, debut):
+    """Un mot d'argent introduit DIRECTEMENT le « 12K » qui commence à
+    ``debut`` : ni appareil ni geste de chantier entre les deux, sauf quand
+    deux-points ou une parenthèse l'annoncent (« Prix onduleur : 12K »)."""
+    if _ARTICLE_D_APPAREIL.search(texte, depart, debut):
+        return False
+    for mots, lien in ((_MOT_D_ARGENT, _INTRODUIT), (_VERBE_D_ARGENT, _GOUVERNE)):
+        for mot in mots.finditer(texte, depart, debut):
+            entre = re.sub(rf"\b{_ENTRE[:-1]}$", '', texte[mot.end():debut])
+            if not lien.fullmatch(entre):
+                continue
+            annonce = re.search(r"(?:[:=(]|\bsoit)\s*$", entre)
+            if annonce or not (_APPAREIL.search(entre) or _GESTE.search(entre)
+                               or (_GESTE.match(mot.group()) and _APPAREIL.search(texte, depart, debut))):
+                return True
+    return False
+
+
+def _sommes_en_k(texte):
+    """Les ``(début, fin)`` des nombres en K qui sont des SOMMES. Sans marque
+    d'argent directe, « 10K » est un calibre et reste lisible."""
+    listes, precedente = [], None
+    for m in _EN_K.finditer(texte):
+        debut, fin = m.span()
+        if not listes:
+            listes = list(_liste_de_prix(texte)) or [(-1, -1)]
+        depart = max((b.end() for b in _FIN_DE_PROPOSITION.finditer(texte, 0, debut)), default=0)
+        proche = max((b.end() for b in _DEBUT_DE_PROPOSITION.finditer(texte, 0, debut)), default=0)
+        appareil = _APPAREIL.search(texte, proche, debut)
+        suite = _A_PAYER.match(texte, fin) and not (appareil and _A_REGLER.match(texte, fin))
+        if (suite or _PRIX_APRES_K.match(texte, fin)
+                or (not texte[proche:debut].strip() and _PAYES.match(texte, fin))
+                or any(a <= debut and fin == b for a, b in listes)
+                or (precedente and _SUR_K.fullmatch(texte, precedente, debut))
+                or _PRIX_AVANT_K.search(texte, depart, debut)
+                or (_RESTE_K.search(texte, depart, debut) and _SANS_SUITE.match(texte, fin))
+                or _gouverne_en_k(texte, depart, debut)):
+            precedente = fin
+            yield debut, fin
+        else:
+            precedente = None
+
+
+#: « DH 125 A », « DH 63 4P » : la gamme DH d'un disjoncteur et son calibre. Une
+#: grandeur électrique suit le nombre : ce n'est jamais un prix. « A » reste la
+#: préposition d'une phrase criée (« DH 900 A PAYER », « DH 900 A KARIM »).
+_GRANDEUR_DH = re.compile(
+    rf"[{_ESP}]?(?:(?P<a>A)\b(?!['’])(?!\s+(?:PAYER|R[EÉ]GLER|ENCAISSER|VERSER|FACTURER|REMBOURSER|VOIR)\b)"
+    rf"|(?:(?i:amp[èe]res?|k[aAvVwW]|m[aA])|[VW]|[1-4]\s?[Pp](?:\+N)?)\b)")
+_DH_PUIS_NOMBRE = re.compile(rf"dhs?[{_ESP}]?\d+", re.IGNORECASE)
 #: « Coffret DH 63 » : une gamme de matériel et son calibre, pas un prix. Liste
 #: FERMÉE d'appareils et de calibres, « DH » en capitales, rien d'autre en devise.
-_GAMME_DH = re.compile(rf"\b(?:[Cc]offrets?|COFFRETS?|[Aa]rmoires?|ARMOIRES?|[Ss]ectionneurs?|SECTIONNEURS?)[{_ESP}]+$")
+_GAMME_DH = re.compile(
+    rf"\b(?:[Cc]offrets?|COFFRETS?|[Aa]rmoires?|ARMOIRES?|[Ss]ectionneurs?|SECTIONNEURS?"
+    rf"|[Dd]isjoncteurs?|DISJONCTEURS?|[Ii]nterrupteurs?|INTERRUPTEURS?)[{_ESP}]+$")
 _CALIBRE_DH = re.compile(rf"DH[{_ESP}]?(?:16|32|40|63|80|125|160)")
-_LIEU = re.compile(r"[àa]|pour|contre|remis\w*", re.IGNORECASE)
+#: Les bornes de la proposition où se juge une gamme : un montant écrit
+#: ailleurs dans le compte rendu ne change rien à « Coffret DH 63 ».
+_BORNE_DE_GAMME = re.compile(r"[,;!?()\n]|\.(?:\s|$)|\s(?:et|mais|puis|-|–)\s", re.IGNORECASE)
+_TOURNURE_DE_PRIX = re.compile(
+    r"\b(?:ach(?:at|et|èt)\w*|devis|offre\w*|propos\w+|px|p\.?\s?u|(?:la|par)\s+pi[èe]ce|unitaires?|chacune?s?|nets?"
+    r"|bruts?|hors\s+taxes?|ht|ttc|tva|rabais|promo\w*|ch(?:er|ère)s?|vaut|val(?:oir|eur)\w*|sommes?|cash|comptant"
+    r"|liquide)(?![^\W\d_])", re.IGNORECASE)
+_DH_NU = re.compile(rf"(?<!\d)(?<!\d[{_ESP}])\bDH[{_ESP}]?\d+(?!\d)")
 
 
 def _est_une_gamme(texte, debut, fin):
-    """« DH 63 » de « Coffret DH 63 à refixer ». Dans le doute (un mot d'argent,
-    une tournure de prix ou une autre devise dans le texte) c'est une somme."""
+    """« DH 63 » de « Coffret DH 63 à refixer », « DH 125 A » d'un disjoncteur.
+    Pour un DH sans unité, le doute se juge dans SA proposition : un mot
+    d'argent, une tournure de prix ou une autre devise en font une somme ; un
+    autre « DH n » de la même phrase, hors de toute gamme, aussi."""
+    grandeur = _DH_PUIS_NOMBRE.fullmatch(texte, debut, fin) and _GRANDEUR_DH.match(texte, fin)
+    if grandeur:
+        return not (grandeur.group('a') and re.match(r"\s+[A-ZÀ-Ý]", texte[grandeur.end():])
+                    and not _APPAREIL.search(texte, 0, debut))
+    if not (_CALIBRE_DH.fullmatch(texte, debut, fin) and _GAMME_DH.search(texte, 0, debut)):
+        return False
+    gauche = max((m.end() for m in _BORNE_DE_GAMME.finditer(texte, 0, debut)), default=0)
+    borne = _BORNE_DE_GAMME.search(texte, fin)
+    ici = texte[gauche:borne.start() if borne else len(texte)]
+    point = _FIN_DE_PROPOSITION.search(texte, fin)
+    phrase = max((m.end() for m in _FIN_DE_PROPOSITION.finditer(texte, 0, debut)), default=0)
+    autres = [m for m in _DH_NU.finditer(texte, phrase, point.start() if point else len(texte))
+              if not (_GAMME_DH.search(texte, 0, m.start()) or _GRANDEUR_DH.match(texte, m.end()))]
     return bool(
-        _CALIBRE_DH.fullmatch(texte, debut, fin) and _GAMME_DH.search(texte, 0, debut)
-        and len(re.findall(_DEBUT + _DEVISE + _FIN, texte, re.IGNORECASE)) == 1
-        and not any(m.search(texte) for m in (_MOT_D_ARGENT, _VERBE_D_ARGENT))
-        and all(_LIEU.fullmatch(m.group()) for m in _TOURNURE_DE_PRIX.finditer(texte)))
+        not autres and len(re.findall(_DEBUT + _DEVISE + _FIN, ici, re.IGNORECASE)) == 1
+        and not any(m.search(ici) for m in (_MOT_D_ARGENT, _VERBE_D_ARGENT, _TOURNURE_DE_PRIX)))
 
 
 #: Une RÉFÉRENCE collée au premier groupe d'un nombre. Listes FERMÉES : une
@@ -318,8 +409,16 @@ def _avec_devise(texte):
                           and _GROUPE_DE_PIECE.match(texte, debut, m.end('n'))))
             if groupe:
                 debut, nombre = groupe.end(), nombre[groupe.end() - debut:]
-        if not (_est_un_calibre(texte, debut, m.end()) or _est_une_gamme(texte, debut, m.end())):
-            yield debut, m.end(), nombre, m
+        fin = m.end()
+        if m.group('n2'):
+            coupe = re.search(rf"[{_ESP}]\d+$", nombre)
+            if coupe and re.match(r"[^\W\d_]", texte[fin:]):
+                fin -= len(coupe.group())     # « DH 63 4P » : le 4 est celui de « 4P »
+                nombre = nombre[:coupe.start()]
+            elif _EN_K.match(texte, m.start('n2')):
+                fin = _EN_K.match(texte, m.start('n2')).end()     # « DH 12K »
+        if not _est_une_gamme(texte, debut, fin):
+            yield debut, fin, nombre, m
 
 
 def portees(texte):
@@ -327,7 +426,7 @@ def portees(texte):
     dans l'ordre, sans chevauchement."""
     if not isinstance(texte, str) or not texte:
         return []
-    trouvees = [(debut, fin) for debut, fin, _nombre, _m in _avec_devise(texte)]
+    trouvees = [(debut, fin) for debut, fin, _nombre, _m in _avec_devise(texte)] + list(_sommes_en_k(texte))
     for mots, lien in ((_MOT_D_ARGENT, _INTRODUIT), (_VERBE_D_ARGENT, _GOUVERNE)):
         for mot in mots.finditer(texte):
             fin = _FIN_DE_PROPOSITION.search(texte, mot.end())
@@ -336,10 +435,12 @@ def portees(texte):
             if sur:
                 trouvees.append(sur.span(1))
             for m in _NU.finditer(texte, mot.end(), borne):
-                if lien.fullmatch(texte, mot.end(), m.start()) and _est_une_somme(texte, m):
+                if (lien.fullmatch(texte, mot.end(), m.start()) and not _EN_K.match(texte, m.start())
+                        and _est_une_somme(texte, m)):
                     trouvees.append(m.span())
     trouvees += [m.span() for m in _NU.finditer(texte)
-                 if _A_PAYER.match(texte, m.end()) and _est_une_somme(texte, m)]
+                 if _A_PAYER.match(texte, m.end()) and not _EN_K.match(texte, m.start())
+                 and _est_une_somme(texte, m)]
     for reste in _RESTE.finditer(texte):
         m = _NU.match(texte, reste.end())
         if m and not _FOURNITURE.match(texte, m.end()) and _est_une_somme(texte, m):
@@ -380,7 +481,7 @@ def montants_en_dirhams(texte):
     sortie = []
     for _debut, _fin, nombre, m in _avec_devise(str(texte or '')):
         devise = (m.group('d') or m.group('d2') or '').lower()
-        if nombre and not devise.startswith(('eu', '€')):
+        if nombre and not devise.startswith(('eu', '€', 'keu', 'k€')):
             mille = devise.startswith('k') or bool(m.group('k'))
             sortie.append(_valeur(nombre) * (1000 if mille else 1))
     return sortie

@@ -188,13 +188,16 @@ class DemoResumeEtKpiOnboardingTests(TestCase):
                     with self.subTest(user=user.username, premier=ordre[0].username):
                         resp = self._api(user).get('/api/django/reporting/demo-resume/')
                         self.assertEqual(resp.status_code, 200, resp.data)
-                        self.assertEqual(resp.data['devis_envoyes'], 0)
+                        # Sans `ventes_voir`, le nombre de devis se tait : pas de faux zéro.
+                        lit = user not in sans[:2]
+                        self.assertEqual(resp.data['devis_envoyes'], 0 if lit else None)
+                        self.assertEqual('devis' in resp.data['phrase'], lit)
                         if user in avec:
                             self.assertEqual(resp.data['ca_facture_ht'], 1560103.0)
                             self.assertIn('1 560 103 MAD facturés', resp.data['phrase'])
                             continue
                         self.assertIsNone(resp.data['ca_facture_ht'])
-                        self.assertEqual(resp.data['phrase'], demo_resume.phrase(0, 0, None))
+                        self.assertEqual(resp.data['phrase'], demo_resume.phrase(0 if lit else None, 0, None))
                         corps = json.dumps(resp.data, ensure_ascii=False)
                         self.assertNotIn('MAD', corps)
                         self.assertNotIn('1560103', ''.join(corps.split()))
@@ -205,6 +208,12 @@ class DemoResumeEtKpiOnboardingTests(TestCase):
             phrase(12, 5, None),
             '12 devis envoyés, 5 chantiers réceptionnés ce mois — '
             'données de démonstration')
+
+    def test_phrase_sans_le_droit_de_lire_les_devis(self):
+        from apps.reporting.demo_resume import phrase
+        self.assertEqual(
+            phrase(None, 5, None),
+            '5 chantiers réceptionnés ce mois — données de démonstration')
 
     def test_phrase_formate_les_milliers(self):
         from apps.reporting.demo_resume import phrase
