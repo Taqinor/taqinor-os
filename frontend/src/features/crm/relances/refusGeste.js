@@ -19,10 +19,23 @@ async function lancerGesteTouche(action, id, payload) {
  *  traitée »). La ligne l'affiche sous le geste ; le panneau reste ouvert. */
 export function estRefusNomme(err) {
   const statut = err?.response?.status
+  const detail = err?.response?.data?.detail
+  return statut === 403 || Boolean(erreursDuRefus(err))
+    || ((statut === 400 || statut === 409) && typeof detail === 'string' && detail !== '')
+}
+
+/** Les refus PAR CHAMP d'une réponse 400/409, ou `null`. Le serveur les range
+ *  sous `erreurs`, mais répond parfois les champs À LA RACINE (une date de
+ *  rappel illisible : `{rappel_le: '…'}`) — reconnus à leur clé connue. */
+export function erreursDuRefus(err) {
+  const statut = err?.response?.status
   const donnees = err?.response?.data
-  return statut === 403 || ((statut === 400 || statut === 409)
-    && (Object.keys(donnees?.erreurs ?? {}).length > 0
-      || (typeof donnees?.detail === 'string' && donnees.detail !== '')))
+  if (statut !== 400 && statut !== 409) return null
+  if (Object.keys(donnees?.erreurs ?? {}).length > 0) return donnees.erreurs
+  const racine = Object.entries(donnees ?? {}).filter(([cle, v]) => (
+    !['detail', 'code', 'non_field_errors'].includes(cle)
+    && [v].flat().every((m) => typeof m === 'string' && m)))
+  return racine.some(([cle]) => CLES_DE_CHAMP.includes(cle)) ? Object.fromEntries(racine) : null
 }
 
 // Le nom À L'ÉCRAN du champ que chaque clé de refus désigne. `etape` (état de
@@ -36,6 +49,8 @@ const CHAMPS_REFUSES = {
   motif_perte: 'Motif de perte',
   langue: 'Langue du client',
 }
+const CLES_DE_CHAMP = [...Object.keys(CHAMPS_REFUSES),
+  'rappel_le', 'rappel_heure', 'etape', 'frein_principal', 'mode']
 
 /** « champ » : message — inchangé si le serveur nomme déjà son champ. */
 export function nommerRefus(champ, message) {

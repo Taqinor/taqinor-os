@@ -443,6 +443,29 @@ describe('Un refus nommé se place sous SON champ, avec le nom du champ, la sais
     await verifier(cas)
   })
 
+  // La forme EXACTE du serveur quand la date est illisible : le champ à la
+  // racine, sans `erreurs` (`cadence_views`, rappel demandé depuis la touche).
+  const DATE_INVALIDE = 'Date invalide (AAAA-MM-JJ attendu, heure HH:MM optionnelle).'
+
+  async function faireRefuser(data, saisie = rappel) {
+    monter({ onFait: vi.fn(() => Promise.reject(refus(400, data))) })
+    cliquer(/^Fait$/)
+    saisie()
+    confirmer()
+  }
+
+  it.each([
+    ['une chaîne', DATE_INVALIDE],
+    ['une liste', [DATE_INVALIDE]],
+  ])('un champ à la racine (%s) se place sous son champ', async (_forme, message) => {
+    await faireRefuser({ rappel_le: message })
+    await verifier({
+      testid: 'erreur-rappel-le', libelle: 'Rappeler le',
+      controles: () => [champ('Rappeler le')], valeur: '2099-03-02',
+    })
+    expect(screen.getByTestId('erreur-rappel-le')).toHaveTextContent(DATE_INVALIDE)
+  })
+
   it('« Reporter » refusé : le message est décrit par la date, qui reste', async () => {
     monter({ onReporter: vi.fn(() => Promise.reject(refus400({ rappel_le: REFUS }))) })
     ouvrirReporter()
@@ -479,4 +502,5 @@ describe('Un refus nommé se place sous SON champ, avec le nom du champ, la sais
     expect(screen.getByRole('checkbox')).toBeChecked()
     expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
+
 })
