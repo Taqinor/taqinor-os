@@ -69,6 +69,17 @@ export function phraseDesBons(bons, total) {
 const NON_JOUE = /^Non (calculée?s?|évaluée?s?)(?![\p{L}])/u
 export const estNonJoue = (c) => c?.etat === 'info' && NON_JOUE.test(String(c?.valeur_texte ?? '').trim())
 
+/* Lot 90 (B28) — sans aucun panneau, « Une seule orientation par entrée : Aucun point relevé » était compté « bon ». Le serveur
+   dit lui-même que les chaînes n'existent pas : les trois contrôles de chaîne sont servis non joués. L'orientation des
+   entrées, qui se lit sur ces chaînes, n'a alors pas été jouée non plus et reprend leur raison servie. */
+const SUR_LES_CHAINES = ['tension_froid', 'tension_chaud', 'courant_entree']
+export function sansDonneeNonJoues(controles) {
+  const chaines = controles.filter((c) => SUR_LES_CHAINES.includes(c.code))
+  if (chaines.length < SUR_LES_CHAINES.length || !chaines.every(estNonJoue)) return controles
+  return controles.map((c) => (c.code === 'orientation_mppt' && c.etat === 'ok'
+    ? { ...c, etat: 'info', valeur_texte: chaines[0].valeur_texte, cause: chaines[0].cause } : c))
+}
+
 /** LA formule de l'état de « Prêt à envoyer ? », lue par chaque carte (courte, par étape, simple) : d'abord les points
     à régler (bloquants + à régler, `nARegler` quand le serveur le sert), sinon les contrôles non joués ; « Prêt à envoyer »
     (ton `ok`) seulement quand il n'y a ni l'un ni l'autre. `mot` : le nom du point dans la carte. */

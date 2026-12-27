@@ -17,6 +17,7 @@ import { ContexteDevisSigne } from './devisSigne'
 import {
   CIBLE_AFFECTATION, GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, inviteAAffecter, estDelaiDepasse, etatPret, groupeDuControle, heureDe,
   nombreDePointsDuDossier, valeurAffichee,
+  sansDonneeNonJoues,
 } from './PretAEnvoyer.helpers'
 import GroupesPretAEnvoyer, { BoutonRelireCompte } from './GroupesPretAEnvoyer'
 
@@ -187,7 +188,7 @@ export default function PretAEnvoyer({
     )
   }
 
-  const servis = data.controles ?? []
+  const servis = sansDonneeNonJoues(data.controles ?? [])
   const controles = filtre ? servis.filter((c) => groupeDuControle(c) === filtre) : servis
   const n = filtre
     ? controles.filter((c) => c.etat === 'bloquant' || c.etat === 'a_regler').length

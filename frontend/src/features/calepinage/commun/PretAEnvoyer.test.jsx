@@ -25,6 +25,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import { phraseSansTrou } from './phraseServie'
 import PretAEnvoyer from './PretAEnvoyer'
 import { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
@@ -1202,6 +1203,21 @@ describe('PretAEnvoyer — jamais « Prêt à envoyer » sur un contrôle non jo
     const badge = screen.getByTestId('cal-pret-a-envoyer').querySelector('.cdoc-badge')
     expect(badge).toHaveTextContent('2 contrôles non calculés')
     expect(badge.dataset.ton).toBe('non_calcule')
+  })
+
+  it('B28 — aucune chaîne : « Une seule orientation par entrée » n’a rien lu, elle n’est pas « bonne »', async () => {
+    const sansChaine = ['tension_froid', 'tension_chaud', 'courant_entree'].map((code) => ({ ...SANS_CHAINE, code }))
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ligne(modeleOk, 'orientation_mppt'), ...sansChaine]))
+    monter({ calepinageId: 704, groupes: true })
+    expect(await screen.findByTestId('compte')).toHaveTextContent('0 contrôle sur 4 est bon.')
+  })
+
+  it.each([
+    ['Panneaux posés au calepinage — → 30', 'Panneaux posés au calepinage : 30 (rien d’enregistré avant)'],
+    ['Recalculé : Facture 900 → — ; HMT (m) — → 40', 'Recalculé : Facture 900, retiré depuis ; HMT (m) : 40 (rien d’enregistré avant)'],
+    ['Facture hiver 900 → 1 200 MAD — sans délai', 'Facture hiver 900 → 1 200 MAD — sans délai'],
+  ])('B28 — une phrase servie à trou se lit : « %s »', (servie, lue) => {
+    expect(phraseSansTrou(servie)).toBe(lue)
   })
 
   it('carte simple : « 2 contrôles non calculés » sous le titre', async () => {
