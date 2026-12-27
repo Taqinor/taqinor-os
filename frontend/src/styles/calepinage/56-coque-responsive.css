@@ -3222,6 +3222,14 @@
   .cal-coque .cal-barre-enregistrement > .cal-etat-modifie + button.cal-bouton-enregistrer { padding-top: 14px; }
 }
 
+/* B20 (ACAL2166 c4) — Expert au téléphone, tant que la consigne du tracé est là :
+   - la raison « Aucun panneau posé… » (deux lignes) quittait l'en-tête au premier coin et tout remontait de 33 px : sa place est tenue ;
+   - la consigne s'arrête avant le plein écran (à gauche) et la pile de zoom (à droite) : ses deux textes ont le même nombre de lignes. */
+@media all and (max-width: 639px) {
+  .cal-coque[data-expert='1']:has(#rp9-etat-vide:not([hidden])) .cal-barre-projet:not(:has(> .cal-barre-motif))::after { content: ''; order: 6; flex: 0 0 100%; height: 31px; }
+  .rp9-host.cal-coque[data-expert='1'] #rp9-etat-vide { left: 64px !important; right: 70px !important; transform: none !important; max-width: none !important; }
+}
+
 /* Lot 69 (ACAL1807, N4) — au téléphone, le toit d'abord. Tout est sous 600 px. */
 @media all and (max-width: 600px) {
   /* ACAL1807 — étape Panneaux guidée : la poignée du tiroir dit déjà « panneaux · kWc · kWh » ; la carte posée sur le toit

@@ -4,8 +4,8 @@
 // tablette, à 16 px du bord) flottent dessus ; le corps du panneau défile seul ; au téléphone (< 640 px) seulement le
 // panneau devient le TIROIR du bas (ACAL1835, maquette v2 Tablette). Hooks : `#rp9-studio-scene` / `#rp9-studio-inspecteur`
 // (contrat DOM `rp9-*`), `cal-coque`, `cal-barre-projet`, `cal-rail-etapes`.
-import { test, expect } from '@playwright/test'
-import { uniq, gotoLeads, createLead, poserToitParApi, repondreEnModifiant } from './helpers'
+import { expect } from '@playwright/test'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead, poserToitParApi, repondreEnModifiant } from './helpers'
 
 async function ouvrirAtelier(page) {
   await gotoLeads(page)

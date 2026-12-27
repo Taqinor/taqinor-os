@@ -35,7 +35,8 @@ async function relireVersionCreee(devis) {
 
 /** Les lignes changées, lues AVANT d'ouvrir la version ; faux quand la personne préfère rester où elle est. */
 async function montrerLesChangements(nouveau) {
-  const changements = Array.isArray(nouveau?.changements) ? nouveau.changements : []
+  const servies = nouveau?.revision?.lignes_changees
+  const changements = Array.isArray(servies) ? servies : []
   if (!changements.length) return true
   return demanderConfirmation({
     title: `${nouveau.reference || 'La nouvelle version'} : ce qui change dans le devis`,

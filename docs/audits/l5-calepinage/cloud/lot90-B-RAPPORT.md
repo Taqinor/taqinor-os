@@ -56,11 +56,16 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
 - **Commit** : `69b818bd57`.
 - **Correctif** : délai dépassé, réseau coupé ou 502/503/504 ⇒ l'écran relit le devis jusqu'à trouver la version créée, la dit
   et l'ouvre ; il n'annonce plus un échec. Les lignes changées se lisent avant l'ouverture.
-- **Champ attendu de cloud A, pas encore servi** : `changements` dans la réponse de la révision, liste de
-  `{type: retiree|ajoutee|changee, designation, avant, apres}`. Je ne l'ai trouvé ni dans son rapport ni dans `ventes` sur sa
-  branche. Absent, l'écran ouvre la version sans liste.
 - **Test** : `features/ventes/reviserDevis.test.jsx` (17 OK).
 - **À rejouer** : « Réviser » un devis accepté en coupant la réponse : « on relit la version… », puis la V2 s'ouvre.
+
+**Correction du 27/12 (défaut majeur trouvé après livraison)** : l'écran lisait `changements`, une forme que j'avais supposée ; le serveur sert
+`revision.lignes_changees` (`{designation, avant, apres, variante}`), donc aucune ligne retirée n'était dite. L'écran lit la vraie forme :
+« Retirée », « Ajoutée » ou « Changée » selon la quantité vide, les quantités, et l'option concernée. Test
+nourri de la réponse écrite dans `test_err_qjr570_ligne_composee.py` : `reviserDevis.test.jsx`, 17 OK. Deux limites : quand la réponse du
+serveur est perdue et la version relue, le bilan n'est pas relisible, donc les lignes changées ne sont pas montrées ; et
+`revision.message_simulation` / `non_appliquees`, servis eux aussi, ne sont affichés nulle part (non demandé).
+**À rejouer** : réviser un devis envoyé dont la conception a changé : la fenêtre nomme chaque ligne avec ses deux quantités.
 
 ## B5 — étape Résultats, noms des mois sous le pied : corrigée et mesurée
 
@@ -110,6 +115,9 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
   « 1 modules, minimum 6 » et « 1 hypothèse(s) à confirmer » n'existent pas dans le front : ils viennent sans doute du
   serveur, origine non trouvée.
 - **À rejouer** : outil de toit, retirer un seul panneau : « 1 panneau retiré — Ctrl + Z le rend. »
+
+**Correction du 27/12** : `jeuReglages.test.ts` (`apps/web`) attendait encore « 1 pans seront re-pavés. ». Il attend « 1 pan sera re-pavé. »
+et un second cas lit « 2 pans seront re-pavés. ».
 
 ## B10 — générateur sans facture (ACAL1216) : corrigée
 
@@ -209,6 +217,79 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
   `npx playwright test e2e/calepinage-mesures-ecran.spec.js -g "avec bandeau|Rejeu 19: liste" --project=chromium --trace off`.
 - **À rejouer** : téléphone 390 × 664, dossier avec un brouillon d'un autre poste et une autre alerte : une rangée « +1 alerte ·
   Détail · Reprendre · Effacer », rien l'un sur l'autre. Bureau 1440 × 900, liste : pied de carte sur une ligne, cartes ≤ 338 px.
+
+## B17 — specs périmées, rouges tactiles et onglet « photos » : corrigée, sauf un rouge WebKit non reproductible ici
+
+- **« Site non localisé » (`calepinage-mesures-ecran`)** : spec périmée. Toit déjà tracé, la phrase dit « le calcul se fait au centre de
+  Casablanca, pas sur le toit tracé ». La spec attend la phrase de chaque cas. Vert.
+- **Lot 64, trois tailles (`calepinage_tactile`)** : le bandeau « tri quotidien » ne paraît que pour un super-utilisateur, et `seed_demo` n'en
+  crée aucun (`is_superuser=False`). **Écart avec la consigne** : elle demandait le rôle par le semis, or ce semis est dans `backend/`, chez
+  cloud A, et ce serait donner tous les droits au compte de toutes les specs. La spec réécrit seulement la réponse `auth/me` lue par l'écran,
+  comme elle le fait déjà pour la date du tri ; le compte garde ses droits. Trois verts.
+- **Onglet « photos » (`calepinage-parcours`, ACAL987)** : le produit est juste. Le 401 est l'expiration normale du jeton d'accès (30 min) en
+  plein test ; même cause et même correctif que B18. Vert.
+- **WebKit, geste « − » (`calepinage_tactile`, ACAL988) : NON CORRIGÉ, cause non établie.** « ResizeObserver loop completed… » : WebKit est
+  absent de cette machine, et 192 changements de taille provoqués sous Chromium (iPhone 13 émulé) n'ont donné aucune boucle. L'erreur
+  n'est pas filtrée. À la place, l'échec citera l'observateur en cause (ligne de création, cibles, six derniers rappels) : le prochain
+  run dira quoi corriger.
+- **Joué par** : `e2e-full` de `release-verify.yml` ; `calepinage-parcours` est aussi jouée par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage_tactile.spec.js --project=chromium --trace off` (lance WebKit s'il est installé).
+- **À rejouer** : rien à l'écran, le produit ne change pas.
+
+## B18 — « + Nouveau lead » introuvable (douze tests) : cause établie, corrigée
+
+- **Cause** : ni libellé, ni droit, ni écran déplacé. Le jeton d'accès vit 30 minutes et le jeton de renouvellement ne sert qu'une fois. ACAL987
+  l'a renouvelé dans son propre contexte (d'où son 401) ; la session enregistrée pour toutes les specs était alors morte, et les tests
+  suivants arrivaient sur la page de connexion. Seuls passaient ceux qui se reconnectent eux-mêmes.
+- **Preuve** : session usée à la main de cette façon, même échec que la nuit, même message ; avec le correctif et la même session, vert.
+- **Correctif** : onze specs du calepinage prennent `testSessionFraiche` (`e2e/helpers.js`, déjà utilisée par `mobile`, `tablet` et `monkey`),
+  qui vérifie la session avant chaque test. `calepinage-maquettes` le faisait déjà. Le repère du bouton n'a pas changé.
+- **Tests** : les douze, plus ACAL987 : 13 verts.
+- **Hors périmètre, à savoir** : les autres specs du projet `chromium` gardent le `test` ordinaire et le même risque après 30 minutes.
+- **Joué par** : `e2e-full` ; `calepinage-parcours`, `calepinage-onglets` et `calepinage-mesures-hauteurs` aussi par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage-parite-crm.spec.js e2e/calepinage-studio.spec.js --project=chromium --trace off`.
+- **À rejouer** : rien à l'écran.
+
+## B19 — images de référence du calepinage (ACAL1426, ACAL384) : prête, images à produire par l'orchestrateur
+
+- **Couverture** : liste, atelier (rail + toit), Production, Documents, en clair et en sombre, soit 8 images.
+- **Spec** : elle ne force plus de clé dans la réponse du serveur. Carte non servie : les six écrans qui en ont besoin sautent avec « carte non
+  servie : PUBLIC_MAPTILER_KEY (ou PUBLIC_MAPBOX_TOKEN) absent du serveur ». Un calepinage non créé fait échouer la spec au lieu de la sauter.
+- **Job** : `calepinage-visuel-images.yml` (déjà sur `main`) donne à son serveur une clé de banc, sans quoi il ne produirait que 2 images sur 8.
+  Fichier hors de mon périmètre, une seule variable ajoutée. Les tuiles sont coupées et leur rendu caché, l'image ne dépend pas de la clé.
+- **Commande** : `gh workflow run calepinage-visuel-images.yml --ref <branche>`, puis relire et committer les 8 PNG de l'artefact
+  `calepinage-visuel-images` sous `frontend/e2e/calepinage-visuel.spec.js-snapshots/`.
+- **À décider** : la passe visuelle de nuit (`release-verify.yml`) tourne sans clé. Images commitées, elle ne comparera que la liste ; les six autres
+  sauteront. Pour les comparer chaque nuit, il faut donner la même variable au serveur de cette passe. Je n'y ai pas touché : ce serveur sert
+  aussi toutes les autres specs.
+- **Joué ici** : sans clé, les écrans à carte sautent ; avec la clé de banc, 8 images écrites puis 8 comparaisons vertes à la seconde passe. Ces
+  images locales ont été effacées. Le job lui-même n'a pas été lancé.
+- **À rejouer** : relire les 8 images du runner avant de les committer.
+
+## B20 — consigne du tracé au téléphone (ACAL2166 clause 4) : corrigée et mesurée
+
+- **Commit** : `a437eb0154`.
+- **Mesuré avant, Expert 390 × 844** : 29 px de la consigne sous le tiroir à l'ouverture, −33 px quand la raison « Aucun panneau posé… » quitte
+  l'en-tête, +52 px quand « Terminer le tracé » arrive au 3e coin. À 1440 × 900 : 396,7 px partout.
+- **Correctif** : la place des deux boutons (deux rangées sous 474 px) et celle de la raison sont tenues tant que la consigne est là ; à
+  l'ouverture, le centre défile de ce qui manque sans faire sortir le champ d'adresse, et ne défile plus dès qu'on touche ou fait
+  défiler. La consigne s'élargit entre le plein écran et la pile de zoom (3 lignes au lieu de 4).
+- **Mesuré après** : 591,7 px du premier au dernier coin, entière. À 390 × 664 : 303,7 px partout, entière.
+- **Prix à payer** : la rangée vide de 33 px reste dans l'en-tête pendant le tracé (la place réservée demandée).
+- **Test** : `calepinage_tactile.spec.js`, « ACAL2166 — consigne du tracé » à 390 × 844 et 1440 × 900, verts ; sur l'ancien code, 390 × 844 rouge
+  (29 px cachés). Cette spec n'est pas dans la CI de PR : elle tourne dans la matrice de `release-verify`.
+- **Fichiers** : `BandeauxCoque.jsx`, `56-coque-responsive.css`, la spec.
+- **À rejouer** : Expert, 390 × 844, dossier sans toit : lire la consigne à l'ouverture, poser trois coins ; elle ne bouge pas.
+
+## B21 — Copilote sans assistant : corrigée
+
+- **Commit** : `61bd553694`.
+- **Cause** : le corps de la réponse, page HTML comprise, était rangé puis affiché tel quel après « Erreur : ».
+- **Correctif** : 404, corps non JSON, ou page HTML reçue en 200 ⇒ « L’assistant n’est pas disponible pour l’instant ». Un motif servi en JSON
+  (422, 503…) reste dit. Trouvé en passant : une page HTML en 200 sur « Confirmer » passait pour une action faite ; elle est maintenant dite incertaine
+  (corrigé, sans test dédié).
+- **Test** : `CopilotPanel.test.jsx`, groupe B21 : 4 cas rouges avant, 5 verts après. La page `/ia` partage le même code.
+- **À rejouer** : assistant éteint, ouvrir le Copilote, envoyer une question.
 
 ## Contrôles joués
 

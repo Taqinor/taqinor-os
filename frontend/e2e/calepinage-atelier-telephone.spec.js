@@ -3,8 +3,8 @@
 // puce visible) sous 44 px de haut. Même méthode que `mobile.spec.js` (VNT81) :
 // `scrollWidth - innerWidth`. La carte peut être absente (ERR121, aucune clé MapTiler) :
 // `#rp9-map` reste un conteneur, la mesure porte sur le DOM du builder.
-import { test, expect, devices } from '@playwright/test'
-import { gotoLeads, createLead, uniq, poserToitParApi, repondreEnModifiant } from './helpers'
+import { expect, devices } from '@playwright/test'
+import { testSessionFraiche as test, gotoLeads, createLead, uniq, poserToitParApi, repondreEnModifiant } from './helpers'
 
 // ACAL482 — appareil WebKit réel (iPhone 13) pour TOUT le fichier : la surcharge `test.use`
 // fait lancer WebKit même sous le projet `chromium` (qui garde son `storageState`).

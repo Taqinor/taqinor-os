@@ -77,6 +77,10 @@ const SELECTEURS_PIECES = {
 }
 // Hauteurs de repli (px) d'une pièce que le placement a repliée (display: none) et qu'on n'a pas encore vue posée.
 const HAUTEURS_PAR_DEFAUT = { trace: 44, adresse: 56, consigne: 48, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
+/* B20 (ACAL2166 c4) — « Terminer le tracé » n'arrive qu'au 3e coin ; sous 474 px les deux boutons (326 px, feuille 56 : largeur
+   − 148 px) prennent alors deux rangées et la consigne descendait de 52 px. Leur place à DEUX est tenue dès l'ouverture. */
+const TRACE_DEUX_RANGEES_PX = 44 + 8 + 44
+const LARGEUR_UNE_RANGEE_PX = 326 + 148
 const NOMS_PIECES = [...PIECES_HAUT, ...PIECES_BAS]
 
 function lirePieces(coque, cache) {
@@ -109,7 +113,23 @@ function lirePieces(coque, cache) {
   // sur la zone de tracé (le 2e coin tombait à moitié sous elle). Tant que la consigne est là, sa place est donc RÉSERVÉE (la
   // zone libre, et le cadrage du toit, sont ceux d'après le premier coin) : la consigne ne bouge plus quand la barre arrive.
   if (avantPremierCoin && pieces.consigne && !pieces.trace) pieces.trace = { present: true, hauteur: cache.trace ?? HAUTEURS_PAR_DEFAUT.trace }
+  if (pieces.consigne && pieces.trace && coque.clientWidth < LARGEUR_UNE_RANGEE_PX) pieces.trace.hauteur = Math.max(pieces.trace.hauteur, TRACE_DEUX_RANGEES_PX)
   return pieces
+}
+
+/* B20 — en Expert le formulaire d'adresse est dans le flux : à l'ouverture la carte commençait si bas que le tiroir replié cachait
+   la moitié de la consigne. Tant que personne n'a touché ni fait défiler l'atelier, le centre défile de ce qui manque, sans
+   jamais faire sortir le champ d'adresse (la consigne dit d'y taper) ; recalculé à chaque mesure, donc rendu si la place revient.
+   Rend le défilement posé, ou `null` quand la vue appartient à la personne (elle a défilé elle-même). */
+function montrerLaConsigne(coque, hautTiroir, pose) {
+  const centre = coque.querySelector('.cal-coque-centre')
+  const consigne = coque.querySelector('#rp9-etat-vide:not([hidden])')?.getBoundingClientRect()
+  if (!centre || !(consigne?.height > 0) || coque.getAttribute('data-expert') !== '1') return pose
+  if (Math.abs(centre.scrollTop - pose) > 1) return null
+  const champ = coque.querySelector('#rp9-search input')?.getBoundingClientRect()
+  const marge = champ?.height > 0 ? champ.top - centre.getBoundingClientRect().top - ECART_PX : 0
+  centre.scrollTop = Math.max(0, Math.ceil(centre.scrollTop + Math.min(consigne.bottom + ECART_PX - hautTiroir, marge)))
+  return centre.scrollTop
 }
 
 function usePlacementTelephone(ref) {
@@ -118,6 +138,7 @@ function usePlacementTelephone(ref) {
     if (!coque) return undefined
     let image = 0
     let scene = null
+    let defile = 0 // B20 : le défilement posé pour montrer la consigne ; `null` après un geste (la vue appartient à la personne)
     let ajout = 0 // Lot 52 (choix 2) : les px ajoutés au corps quand la boîte se déclare trop petite
     const cache = {}
     const observees = new Set()
@@ -221,6 +242,7 @@ function usePlacementTelephone(ref) {
       attribut('data-pl-libre', `${pl.libre.haut},${pl.libre.bas}`)
       attribut('data-pl-toit-min', pl.toitMinimal ? '1' : '0')
       attribut('data-pl', '1')
+      if (defile != null && !deplie) defile = montrerLaConsigne(coque, tiroir?.height > 0 ? tiroir.top : rs.bottom, defile)
       // La pile dans la zone libre : entre la bande du haut et celle du bas, au-dessus du tiroir (sans boussole : la feuille 56
       // la tait au téléphone hors plein écran, R43-6).
       const rc = commandes()
@@ -249,8 +271,12 @@ function usePlacementTelephone(ref) {
       attributeFilter: ['hidden', 'data-plein-ecran', 'data-etape', 'data-ouvert', 'data-masque', 'data-avance', 'data-sans-toit', 'data-contredit', 'data-presentation', 'data-deplie'],
     })
     window.addEventListener('resize', sur)
+    const GESTES = ['pointerdown', 'wheel', 'keydown']
+    const surGeste = () => { defile = null }
+    for (const g of GESTES) coque.addEventListener(g, surGeste, { capture: true, passive: true })
     return () => {
       window.removeEventListener('resize', sur)
+      for (const g of GESTES) coque.removeEventListener(g, surGeste, { capture: true })
       mutation?.disconnect(); obs?.disconnect()
       window.cancelAnimationFrame(image)
       coque.removeAttribute('data-scene-courte')

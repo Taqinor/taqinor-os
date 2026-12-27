@@ -82,9 +82,15 @@ describe('QJR533 — reviserEtOuvrir', () => {
   it('lot 90 — les lignes changées sont montrées avant d’ouvrir la version ; « Rester ici » n’ouvre rien', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {})
     const navigate = vi.fn()
-    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 13, reference: 'DEV-202609-0013', version: 2, changements: [
-      { type: 'retiree', designation: 'Coffret AC', avant: '1', apres: null },
-      { type: 'changee', designation: 'Panneau 710 Wc', avant: '10', apres: '12' }] } })
+    // Copie du serveur : `test_err_qjr570_ligne_composee.py`, `test_lot90_lignes_changees_par_option` (trois lignes) et
+    // `test_lot90_reviser_garde_les_lignes_a_la_main…` (Smart Meter retiré, clés du bilan) ; servi sous `revision` (devis_cycle.py).
+    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 13, reference: 'DEV-202609-0013', version: 2, revision: {
+      lignes_changees: [
+        { designation: 'Batterie', avant: '2', apres: '1', variante: 'avec' },
+        { designation: 'Socles', avant: '4', apres: '6', variante: 'avec' },
+        { designation: 'Câble', avant: null, apres: '60', variante: '' },
+        { designation: 'Smart Meter', avant: '1.5', apres: null, variante: '' }],
+      non_appliquees: [], simulation_a_relancer: false, message_simulation: '' } } })
     const confirmer = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     const debrancher = brancherConfirmation(confirmer)
     try {
@@ -92,7 +98,10 @@ describe('QJR533 — reviserEtOuvrir', () => {
       expect(navigate).not.toHaveBeenCalled()
       render(confirmer.mock.calls[0][0].description)
       const lignes = screen.getAllByRole('listitem').map((l) => l.textContent)
-      expect(lignes).toEqual(['Retirée : Coffret ACAvant : 1', 'Changée : Panneau 710 WcAvant : 10Après : 12'])
+      expect(lignes).toEqual([
+        'Changée : Batterie (option avec batterie)Quantité avant : 2Quantité après : 1',
+        'Changée : Socles (option avec batterie)Quantité avant : 4Quantité après : 6',
+        'Ajoutée : CâbleQuantité après : 60', 'Retirée : Smart MeterQuantité avant : 1,5'])
       await reviserEtOuvrir({ devis: DEVIS, navigate })
       expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
     } finally { debrancher() }

@@ -399,7 +399,7 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
       if (expert === '1') {
         expect(coque.getAttribute('data-pl-trace')).toBe('posee')
         expect(scene.style.getPropertyValue('--cal-pl-trace')).toBe('8px')
-        expect(scene.style.getPropertyValue('--cal-pl-consigne')).toBe(`${8 + 44 + 8}px`)
+        expect(scene.style.getPropertyValue('--cal-pl-consigne')).toBe(`${8 + 96 + 8}px`) // B20 : deux rangées de boutons, tenues dès l’ouverture
       } else {
         expect(coque.hasAttribute('data-pl-trace')).toBe(false)
         expect(scene.style.getPropertyValue('--cal-pl-trace')).toBe('')

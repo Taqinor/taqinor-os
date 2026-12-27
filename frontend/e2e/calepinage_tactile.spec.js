@@ -10,11 +10,11 @@
 // sécurité CAL107 (un glissé relâché hors du canvas termine quand même le geste,
 // parité avec le PV34 de `layoutEditor.ts`) + la boîte de tolérance ajoutée à
 // `obstacleAtPoint` (doigt ⊃ trait fin).
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { gotoLeads, createLead, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte } from './helpers'
+import { testSessionFraiche as test, gotoLeads, createLead, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, repondreEnModifiant } from './helpers'
 
 test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true })
 
@@ -718,6 +718,44 @@ for (const [nom, viewport] of [['téléphone 390×664', { width: 390, height: 66
   })
 }
 
+// ACAL2166 clause 4 (lot 90, B20) — Expert : la consigne du tracé se lit en entier dès l'ouverture (jamais sous le tiroir) et garde sa
+// place du premier au dernier coin. Avant, à 390 × 844 : moitié cachée à l'ouverture, −33 px au premier coin, +52 px au troisième.
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  const auDoigt = viewport.width < 640
+  test.describe(`ACAL2166 — consigne du tracé (${viewport.width}×${viewport.height})`, () => {
+    test.use({ viewport, hasTouch: auDoigt, isMobile: auDoigt })
+
+    test('entière à l’ouverture, immobile du premier au dernier coin', async ({ page }) => {
+      test.setTimeout(600_000)
+      await carteRefusee(page.context())
+      const id = await calepinageVide(page.request, { site: true })
+      await allerSansInterruption(page, `/calepinage/${id}?mode=expert`)
+      await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+      const consigne = page.locator('#rp9-etat-vide')
+      await expect(consigne).toContainText('Localisez le toit')
+      await hautCarteStable(page)
+      const cachee = () => page.evaluate(() => {
+        const c = document.querySelector('#rp9-etat-vide').getBoundingClientRect()
+        const bas = document.querySelector('.cal-panneau-etape[data-tiroir="1"]:not([hidden])')?.getBoundingClientRect().top ?? innerHeight
+        const haut = document.querySelector('[data-testid="cal-barre-projet"]').getBoundingClientRect().bottom
+        return Math.round(Math.max(0, c.bottom - bas) + Math.max(0, haut - c.top))
+      })
+      await expect.poll(cachee, { message: 'px de la consigne cachés à l’ouverture', timeout: 10_000 }).toBe(0)
+      const hauts = []
+      await poserCoins(page, await coinsLibres(page), async (x, y) => {
+        await (auDoigt ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+        await hautCarteStable(page)
+        hauts.push(Math.round((await consigne.boundingBox()).y))
+      })
+      await expect(page.locator('#rp9-finish')).toBeEnabled()
+      await hautCarteStable(page)
+      hauts.push(Math.round((await consigne.boundingBox()).y))
+      expect(Math.max(...hauts) - Math.min(...hauts), `haut de la consigne, coin après coin : ${hauts.join(', ')}`).toBeLessThanOrEqual(1)
+      expect(await cachee(), 'px de la consigne cachés au dernier coin').toBe(0)
+    })
+  })
+}
+
 // ACAL1813 — le voile « Utilisez deux doigts pour déplacer la carte » (MapLibre) n'apparaît qu'après un glisser d'UN
 // doigt sur la carte, jamais au chargement sans geste, et reste BORNÉ à la carte : son z-index (99999) ne doit plus
 // passer par-dessus le tiroir ni le bandeau (conteneur du canvas isolé, `roofbuilder.css`).
@@ -959,6 +997,9 @@ for (const taille of TAILLES_BANDEAU) {
         return rep.ok() ? Number((await rep.json())?.pose?.kwc) > 0 : false
       }, { timeout: 300_000, intervals: [3_000] }).toBe(true)
       const lu = {}
+      // Lot 90 (ACAL1346) — le bandeau ne paraît que pour un super-utilisateur ; `seed_demo` n'en crée aucun (demo_admin : is_superuser=False, et il le
+      // reste). Comme la date du tri ci-dessous, SEULE la réponse lue par l'écran est réécrite : aucun droit n'est donné au compte, aucun appel de plus.
+      await page.route(/\/api\/django\/auth\/me\/$/, (route) => repondreEnModifiant(route, (corps) => { corps.is_superuser = true }))
       for (const etat of ['avec', 'sans']) {
         await page.unroute(/\/core\/health\/ready\//).catch(() => {})
         await page.route(/\/core\/health\/ready\//, (route) => route.fulfill({
@@ -971,7 +1012,7 @@ for (const taille of TAILLES_BANDEAU) {
         await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
         await expect(page.getByTestId('cal-projet-titre')).toBeVisible()
         await expect(page.locator('.cal-coque .cal-barre-projet .cal-projet')).toContainText('kWc') // le résumé servi, lu
-        if (etat === 'avec') await expect(page.getByTestId('bandeau-tri-problemes'), 'le compte de recette est super-utilisateur : le bandeau paraît').toBeVisible()
+        if (etat === 'avec') await expect(page.getByTestId('bandeau-tri-problemes'), 'lu comme super-utilisateur, tri jamais passé : le bandeau paraît').toBeVisible()
         else await expect(page.getByTestId('bandeau-tri-problemes')).toHaveCount(0)
         // La hauteur du bandeau est publiée à l'effet, la mise en page suit : deux lectures de suite identiques.
         let precedente = null
@@ -997,6 +1038,26 @@ for (const taille of TAILLES_BANDEAU) {
   })
 }
 
+// Lot 90 (ACAL1346) — « ResizeObserver loop completed with undelivered notifications » (WebKit, nuit du 26/12, geste « − ») ne dit pas QUI
+// boucle. Chaque observateur est nommé par sa ligne de création et ses cibles ; les six derniers rappels avant l'erreur sont gardés et cités par
+// l'échec. L'erreur reste un échec : rien n'est filtré.
+function nommerObservateurs() {
+  const Natif = window.ResizeObserver
+  const rappels = []
+  window.__boucleRO = []
+  window.ResizeObserver = class extends Natif {
+    constructor(rappel) {
+      const ou = (new Error().stack || '').split('\n').filter((l) => /assets|src\//.test(l)).slice(0, 2).join(' < ')
+      super((entrees, obs) => {
+        rappels.push(`${entrees.map((e) => e.target.id || e.target.getAttribute('class') || e.target.tagName).join(', ')} [${ou}]`)
+        if (rappels.length > 6) rappels.shift()
+        rappel(entrees, obs)
+      })
+    }
+  }
+  window.addEventListener('error', (e) => { if (/ResizeObserver/.test(e.message)) window.__boucleRO.push([...rappels]) })
+}
+
 // WebKit réel (iPhone 13) : les gestes à un point (tap, « + » / « − », plein écran). Ignoré, en le disant, quand
 // le navigateur WebKit n'est pas installé (aucune installation n'est tentée) ; les gestes à deux doigts restent
 // jouables seulement sous Chromium (protocole DevTools).
@@ -1013,6 +1074,7 @@ test('ACAL988 — WebKit iPhone 13 : tap coin, « + » / « − », plein écran
   try {
     const page = await contexte.newPage()
     await carteRefusee(contexte)
+    await contexte.addInitScript(nommerObservateurs)
     const taper = (x, y) => page.touchscreen.tap(x, y)
     // ACAL1346 (lot 70) — carte centrée sur le site du lead : sans lui elle s'ouvre au niveau du pays, trois taps à 120 px
     // y tracent ~35 000 km² et le serveur refuse le pan (ACAL2167, plus de 10 hectares) : c'était le 400 relevé sous WebKit.
@@ -1030,7 +1092,8 @@ test('ACAL988 — WebKit iPhone 13 : tap coin, « + » / « − », plein écran
       }, { site: true })
       const ok = plusPetit ? v.echelle < base.echelle * 0.9 : v.echelle > base.echelle * 1.1
       expect(ok, `geste « ${sens} » (${WEBKIT}) : le zoom change dans le bon sens (${base.echelle} -> ${v.echelle})`).toBe(true)
-      expect(v.erreurs, `geste « ${sens} » (${WEBKIT}) : aucun pageerror`).toEqual([])
+      const boucles = await page.evaluate(() => window.__boucleRO)
+      expect(v.erreurs, `geste « ${sens} » (${WEBKIT}) : aucun pageerror (observateurs en boucle : ${JSON.stringify(boucles)})`).toEqual([])
     }
   } finally {
     await contexte.close()
