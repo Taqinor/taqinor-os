@@ -1015,10 +1015,12 @@ def retarifer_forfaits_par_panneau(devis, *, avertissements=None,
 def _retarifs(lignes, comptes, geles, messages):
     """ADEV133 — ``(ligne, prix attendu)`` de chaque forfait au panneau à
     remettre au barème (abstentions dites dans ``messages``) : boucle de
-    :func:`retarifer_forfaits_par_panneau`, partagée avec :func:`lignes_neuves`."""
+    :func:`retarifer_forfaits_par_panneau`, partagée avec :func:`lignes_neuves`.
+    Lot 90, C19 — un nettoyage vendu sous l'article « Installation » n'hérite jamais de son barème."""
+    from apps.ventes.domain.classe_ligne import entretien_sous_un_autre_article
     for ligne in lignes:
         produit = getattr(ligne, 'produit', None)
-        if not porte_bareme_par_panneau(produit):
+        if not porte_bareme_par_panneau(produit) or entretien_sous_un_autre_article(ligne):
             continue
         variante = getattr(ligne, 'variante', '') or VARIANTE_COMMUNE
         nb_panneaux = comptes.get(variante, comptes.get(VARIANTE_COMMUNE))
