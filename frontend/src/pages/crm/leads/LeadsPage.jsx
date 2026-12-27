@@ -96,6 +96,16 @@ const MOTIFS_FILE_WA = {
   'hors seau': 'hors du groupe de réactivation choisi',
 }
 
+// L5F-107 — la phrase d'un échec de lecture de la liste. Un corps qui est une page HTML (proxy, serveur en panne) ne
+// s'affiche jamais : on écrit la phrase nous-mêmes, avec le code d'erreur quand on le connaît.
+function phraseEchecListe(erreur, status) {
+  const repli = 'Impossible de charger les leads.'
+  if (typeof erreur === 'string' && /^\s*</.test(erreur)) {
+    return status ? `Impossible de charger les leads (code ${status}). Réessayez dans un instant.` : repli
+  }
+  return errorMessageFrom({ response: { data: erreur, status } }, repli)
+}
+
 // LB49 — filtres persistés en SESSIONSTORAGE (plus localStorage) : l'état
 // survit aux allers-retours vers d'autres modules DANS la session ; une
 // NOUVELLE connexion repart propre → la vue rang 1 du compte s'applique.
@@ -146,7 +156,7 @@ export default function LeadsPage() {
   useDocumentTitle('Leads')
   const dispatch = useDispatch()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { leads, leadsLoading, leadsError } = useSelector(s => s.crm)
+  const { leads, leadsLoading, leadsError, leadsErrorStatus } = useSelector(s => s.crm)
   // VX224 — « Mes leads » par défaut : résout le toggle FilterBar.jsx contre
   // l'utilisateur COURANT (jamais un nom codé en dur) + décide du défaut par
   // rôle ci-dessous (normal=ON, manager=OFF, comportement historique inchangé).
@@ -946,7 +956,7 @@ export default function LeadsPage() {
   if (error) return (
     <>
       <StateBlock
-        error={`Erreur : ${errorMessageFrom({ response: { data: error } }, 'Impossible de charger les leads.')}`}
+        error={`Erreur : ${phraseEchecListe(error, leadsErrorStatus)}`}
         onRetry={refetch}
       />
       {fiche}
@@ -1204,7 +1214,7 @@ export default function LeadsPage() {
           et la fiche restent, on le DIT et on offre de réessayer. */}
       {leadsError && leads.length > 0 && (
         <div className="lp-stage-error" role="status" data-testid="leads-pas-a-jour">
-          <span>Liste pas à jour — {errorMessageFrom({ response: { data: leadsError } }, 'Impossible de charger les leads.')}</span>
+          <span>Liste pas à jour — {phraseEchecListe(leadsError, leadsErrorStatus)}</span>
           <Button type="button" size="sm" variant="outline" onClick={refetch}>
             Réessayer
           </Button>

@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk, createAction } from '@reduxjs/toolkit'
 import crmApi from '../../../api/crmApi'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
-import { createCancellableThunk, dedupeInFlight } from '../../../lib/thunkHelpers'
+import { createCancellableThunk, dedupeInFlight, isCancelledError } from '../../../lib/thunkHelpers'
 import { pending, settleLoading, rejected } from '../../../lib/reducersChargement'
 
 // VX164 — garde anti-course PAR RESSOURCE sur les `update*.fulfilled` :
@@ -139,7 +139,11 @@ export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thun
         ),
       },
     ),
-  thunkAPI.signal),
+  thunkAPI.signal).catch((err) => {
+    if (isCancelledError(err)) throw err
+    // L5F-107 — le code HTTP suit le rejet : l'écran écrit sa phrase avec, sans montrer le corps servi.
+    return thunkAPI.rejectWithValue(err.response?.data ?? err.message, { status: err.response?.status ?? null })
+  }),
 )
 
 export const createLead = createAsyncThunk('crm/createLead', async (data, { rejectWithValue }) => {
@@ -206,6 +210,7 @@ const crmSlice = createSlice({
     // AERR100 — erreur PROPRE à fetchLeads (fetchClients garde `error`) : un
     // rejet tardif d'un autre écran ne démonte plus la liste des leads.
     leadsError: null,
+    leadsErrorStatus: null,
     selectedClient: null,
     // VX164 — requestId (RTK) de la DERNIÈRE update dispatchée, par id — deux
     // maps séparées (clients/leads sont des tables distinctes, leurs ids
@@ -268,6 +273,7 @@ const crmSlice = createSlice({
       .addCase(fetchLeads.pending, (state, action) => {
         state.leadsLoading = true
         state.leadsError = null
+        state.leadsErrorStatus = null
         state.fetchLeadsRequestId = action.meta.requestId
         state.fetchLeadsParams = JSON.stringify(action.meta.arg ?? {})
         state.fetchLeadsInFlight = true
@@ -312,6 +318,7 @@ const crmSlice = createSlice({
         state.leadsLoading = false
         state.fetchLeadsInFlight = false
         state.leadsError = action.payload
+        state.leadsErrorStatus = action.meta.status ?? null
       })
       .addCase(createLead.fulfilled, (state, action) => {
         state.leads.unshift(action.payload)

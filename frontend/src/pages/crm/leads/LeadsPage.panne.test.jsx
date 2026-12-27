@@ -1,0 +1,84 @@
+/* Nouveau fichier car : ce que la page leads DIT quand le serveur est en panne (liste, lien `?lead=`, vues
+   enregistrées). Regardés : LeadsPage.parcours.test.jsx (gestes qui réussissent), LeadsPage.droits.test.jsx (droits
+   par code), views/*.test.jsx (vues seules, sans la page). `LeadsPage.etats.test.jsx` vit sur une autre branche du
+   lot E04 : un fichier du même nom ici donnerait un conflit à la fusion.
+
+   Page, store et `crmApi` comme point unique simulé ; données inventées. */
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { render, cleanup, screen, act, configure } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
+import crmReducer, { fetchLeads } from '../../../features/crm/store/crmSlice'
+
+vi.mock('../../../api/crmApi', () => {
+  const appels = {}
+  const vide = () => Promise.resolve({ data: [] })
+  return { default: new Proxy(appels, { get: (cible, nom) => (cible[nom] ??= vi.fn(vide)) }) }
+})
+
+import crmApi from '../../../api/crmApi'
+import LeadsPage from './LeadsPage'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
+import { ThemeProvider } from '../../../design/ThemeProvider'
+import { Toaster } from '../../../ui/Toaster'
+import { mockMatchMedia } from '../../../test/matchMedia'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { PIPELINE_STAGES } from '../../../features/crm/stages'
+
+configure({ asyncUtilTimeout: 10000 })
+
+const CONTRAT = exempleContrat('crm', 'lead_list')
+const UN_LEAD = {
+  ...CONTRAT.results[0], id: 1, nom: 'Alpha', prenom: '', societe: '', stage: PIPELINE_STAGES[0],
+  owner: null, owner_nom: '',
+  devis: [], tags: [], perdu: false, is_archived: false,
+}
+const HTML_502 = '<html><head><title>502</title></head><body><h1>502 Bad Gateway</h1></body></html>'
+const refus = (status, data) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data } })
+const listeServie = () => Promise.resolve({ data: { ...CONTRAT, results: [UN_LEAD], next: null } })
+
+const monter = (adresse = '/crm/leads') => {
+  const etatAuth = { role: 'responsable', permissions: ['crm_voir', 'crm_creer', 'crm_modifier'], user: { username: 'moi' } }
+  const magasin = configureStore({ reducer: { auth: () => etatAuth, crm: crmReducer } })
+  const arbre = [MemoryRouter, ThemeProvider, ConfirmProvider].reduceRight(
+    (enfant, Enveloppe) => (
+      <Enveloppe {...(Enveloppe === MemoryRouter ? { initialEntries: [adresse] } : {})}>{enfant}</Enveloppe>
+    ),
+    <><LeadsPage /><Toaster /></>,
+  )
+  render(<Provider store={magasin}>{arbre}</Provider>)
+  return magasin
+}
+const texteEcran = () => document.body.textContent
+
+beforeEach(() => {
+  mockMatchMedia(false)
+  crmApi.getLeads.mockImplementation(listeServie)
+})
+afterEach(() => {
+  cleanup()
+  vi.resetAllMocks()
+  sessionStorage.clear()
+  localStorage.clear()
+})
+
+describe('LeadsPage — le code HTML du serveur ne s\'affiche jamais', () => {
+  it('première lecture en 502 avec un corps HTML : une phrase avec le code, aucun « < », « Réessayer »', async () => {
+    crmApi.getLeads.mockRejectedValue(refus(502, HTML_502))
+    monter()
+    expect(await screen.findByText(/Impossible de charger les leads \(code 502\)/)).toBeInTheDocument()
+    expect(texteEcran()).not.toContain('<')
+    expect(screen.getByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
+  })
+
+  it('relecture en 502 : la liste reste, le bandeau dit la phrase, aucun « < »', async () => {
+    const magasin = monter()
+    await screen.findByText('Alpha')
+    crmApi.getLeads.mockRejectedValue(refus(502, HTML_502))
+    await act(async () => { await magasin.dispatch(fetchLeads()) })
+    expect(screen.getByTestId('leads-pas-a-jour')).toHaveTextContent('Impossible de charger les leads (code 502)')
+    expect(screen.getByText('Alpha')).toBeInTheDocument()
+    expect(texteEcran()).not.toContain('<')
+  })
+})
