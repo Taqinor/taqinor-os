@@ -124,3 +124,17 @@ Tout ce qui précède reste vrai. État exact au moment d'écrire :
 ### Coût
 Quota hebdomadaire : 24 % au lancement, 29 % à cette écriture (toutes sessions du compte confondues). Environ 25 agents
 lancés par cette session. Mesure fine à faire par `cout_session.py` à la première fusion.
+
+## Après la contre-lecture (27/12/2026)
+- `recherche/CONTRE-LECTURE.md` : 71 lignes contrôlées, 38 confirmées, 31 corrigées, 2 sans fondement, aucune invention.
+- **Décision de l'orchestrateur sur les sites qui refusent** : un refus vaut pour TOUTES les voies. Les verdicts marqués
+  « R » (page d'un site qui a refusé le téléchargement direct puis a été lue par l'outil à résumé : forum HubSpot, aide
+  Jobber, Trustpilot, Product Hunt) ne fondent AUCUNE exigence — surtout VU-3, 4, 19, 22, 33 et CG-70, 85, 87. Ils
+  restent cités comme indices, étiquetés.
+- `beaute.md` et `etudes-standards.md` n'ont pas été contre-lus : à faire avant de figer la maquette (un agent neuf, opus).
+- À corriger avant de dessiner : ne pas masquer tous les champs vides (replier par type d'installation, dix champs
+  d'énergie visibles, « voir tout ») ; pas d'Entrée / Échap pour enregistrer (l'enregistrement automatique reste) ;
+  fusion : délai de grâce plutôt qu'« annulable » ; précédent / suivant, recherche conservée, ancienneté sur les cartes
+  et bouton WhatsApp EXISTENT déjà chez nous — les vrais manques sont la fiche ouverte par son adresse, le Retour du
+  téléphone, la recherche côté serveur.
+- Synthèse `recherche/SYNTHESE.md` : lancée (agent opus).
