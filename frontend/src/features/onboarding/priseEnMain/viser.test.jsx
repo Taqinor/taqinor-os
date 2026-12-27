@@ -410,9 +410,10 @@ describe('Z18 A3-02/07/09 — une destination par geste de la commerciale', () =
   }
   // La file du jour a son propre écran ; les deux derniers, la fiche d'exemple ne les permet pas.
   const AILLEURS = ['ouvrir_file_du_jour', 'noter_decision', 'encaisser_paiement']
-  const Aller = ({ geste }) => {
-    const { viser } = useViser()
-    return <Link to={chemin(geste)} onClick={(clic) => viser(geste, clic)}>Y aller</Link>
+  const Aller = ({ geste, fermer }) => {
+    const { viser, absent } = useViser()
+    return (<><Link to={chemin(geste)} onClick={(clic) => viser(geste, clic, fermer)}>Y aller</Link>
+      {absent && <output>absent : {absent.cle}</output>}</>)
   }
   // La section « Visite technique » du centre, repliée comme sur la vraie fiche.
   const Centre = () => {
@@ -437,6 +438,24 @@ describe('Z18 A3-02/07/09 — une destination par geste de la commerciale', () =
       await userEvent.click(screen.getByRole('link', { name: 'Y aller' }))
       expect(ou()).toBe('/crm/relances')
       expect(lireFicheExemple).not.toHaveBeenCalled()
+    } finally { window.removeEventListener('relances:montrer-exemple', repondre) }
+  })
+
+  it.each([
+    ['sans fiche : « ? Aide » reste ouverte et le dit', null, 0],
+    ['fiche gardée mais hors de la file : « ? Aide » se ferme et la fiche s’ouvre', { lead: 103 }, 1],
+  ])('F1, depuis la file, %s', async (_cas, fiche, fermetures) => {
+    lireFicheExemple.mockResolvedValue({ fiche })
+    const geste = gestes.find((g) => g.cle === 'envoyer_whatsapp')
+    const repondre = (e) => { e.preventDefault(); e.detail.sinon() }
+    const fermer = vi.fn()
+    window.addEventListener('relances:montrer-exemple', repondre)
+    try {
+      monter(<Aller geste={geste} fermer={fermer} />, '/crm/relances')
+      await userEvent.click(screen.getByRole('link', { name: 'Y aller' }))
+      if (fiche) await waitFor(() => expect(ou()).toBe('/crm/leads/103'))
+      else expect(await screen.findByText('absent : envoyer_whatsapp')).toBeInTheDocument()
+      expect(fermer).toHaveBeenCalledTimes(fermetures)
     } finally { window.removeEventListener('relances:montrer-exemple', repondre) }
   })
 

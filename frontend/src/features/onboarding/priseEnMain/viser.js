@@ -159,9 +159,9 @@ export function useViser() {
         designerDesQuIlParait(geste)
       })
       const demande = new CustomEvent(MONTRER_EXEMPLE, { cancelable: true, detail: {
-        montrer: () => designerDesQuIlParait(geste), sinon: versLaFiche } })
+        // F1 — ne se ferme que si l'on a quelque chose à montrer : sinon le message a sa place.
+        montrer: () => { fermer?.(); designerDesQuIlParait(geste) }, sinon: versLaFiche } })
       if (!DANS_LA_FILE.includes(geste.cle) || window.dispatchEvent(demande)) versLaFiche()
-      else fermer?.()
       return
     }
     // Écran de repli (le compte n'ouvre pas celui du geste) : le lien mène, sans repère à attendre.
