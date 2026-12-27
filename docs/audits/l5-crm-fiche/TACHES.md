@@ -1055,6 +1055,7 @@ Comportements actuels surprenants, figés tels quels, chacun à transformer en t
 - L5F-111 et L5F-112, précision du 27/12 : une fusion de doublons, ou une action de masse sur plus de 25 leads, peut relire la liste UNE fois (moins coûteux que 25 relectures unitaires), à condition que la liste ne se vide jamais si cette relecture échoue. Tous les autres gestes ne relisent que le lead touché.
 - Canaux (lot E18), restes à planifier : un canal d'origine supprimé reste proposé puis refusé par le serveur ; la fiche montre la clé brute d'un canal créé par la société au lieu de son libellé.
 - Menu « ⋯ » partagé : entrées d'environ 32 px de haut, sous les 44 px voulus au téléphone ; à traiter dans les lots d'écran.
+- Lot S03, restes hors périmètre : `webhooks.py` l. 900 importe encore par l'ancien chemin `crm/serializers.py` (exception C20 gardée ; fichier de l'entrée des leads, ni à cette campagne ni au suivi : à signaler à Reda en fin de campagne). `cadence_messages.py` et `cadence_selectors.py` : réorientés par la campagne suivi après la fusion de S03, l'exception se retire alors.
 - `prochaine_touche_at` reste daté après la sortie de « Signé ».
 - Les refus 409 portent tantôt le code `state_conflict`, tantôt `api_error`.
 - Supprimer ou épingler n'écrit rien au journal.
