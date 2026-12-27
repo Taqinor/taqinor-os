@@ -665,3 +665,22 @@ test('recherche : « Prénom Nom » et « Nom Prénom », noms composés compris
   // Deux champs sans rapport ne se recollent pas.
   assert.deepEqual(idsTrouves([{ id: 3, stage: 'NEW', nom: 'Essai', ville: 'Safi' }], 'essai safi'), [])
 })
+
+test('recherche : un numéro tapé en partie, avec espaces, 0, +212 ou 00212', () => {
+  const leads = [
+    { id: 1, stage: 'NEW', nom: 'A', telephone: '+212600012345' },
+    { id: 2, stage: 'NEW', nom: 'B', telephone: '0711 22 33 44' },
+    { id: 3, stage: 'NEW', nom: 'C', whatsapp: '00212 6 99 88 77 66' },
+  ]
+  for (const q of ['06000', '06 00 01', '+212 6000', '00212 6000', '600012345', '12345']) {
+    assert.deepEqual(idsTrouves(leads, q), [1], q)
+  }
+  for (const q of ['071122', '+212 7 11', '00212711', '223344', '711223344']) {
+    assert.deepEqual(idsTrouves(leads, q), [2], q)
+  }
+  for (const q of ['069988', '06 99 88', '+212 699', '0699887766']) {
+    assert.deepEqual(idsTrouves(leads, q), [3], q)
+  }
+  // Un début « 0… » ou « +212… » désigne le début du numéro, pas son milieu.
+  assert.deepEqual(idsTrouves(leads, '0223'), [])
+})

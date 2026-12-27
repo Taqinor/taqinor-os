@@ -326,8 +326,6 @@ export function neufChiffresTel(q) {
   return chiffres.length >= 9 ? chiffres.slice(-9) : ''
 }
 
-const telFinitPar = (tel, neuf) => (tel ?? '').replace(/\D/g, '').endsWith(neuf)
-
 // Sans accents ni majuscules ; traits d'union, apostrophes et espaces répétés
 // valent une espace (« Kénitra » = « kenitra », « Fatima-Zahra » = « fatima zahra »).
 const texteNormalise = (v) => (v ?? '')
@@ -336,6 +334,26 @@ const texteNormalise = (v) => (v ?? '')
   .toLowerCase()
   .replace(/[\s'’-]+/g, ' ')
   .trim()
+
+// Numéro sans indicatif marocain ni 0 de tête.
+const numeroNational = (tel) => (tel ?? '')
+  .replace(/\D/g, '')
+  .replace(/^(00212|212)/, '')
+  .replace(/^0/, '')
+
+// Numéro tapé en partie : ses chiffres (sans espaces ni ponctuation) et, s'il
+// commence par 0, +212 ou 00212, le début du numéro national qu'il désigne.
+function numeroTape(q) {
+  const brut = (q ?? '').trim()
+  if (!/^[\d\s+().\-/]+$/.test(brut)) return { chiffres: '', debut: '' }
+  const compact = brut.replace(/[\s().\-/]/g, '')
+  return {
+    chiffres: brut.replace(/\D/g, ''),
+    debut: /^(\+212|00212|0)/.test(compact)
+      ? compact.replace(/^(\+212|00212)/, '').replace(/\D/g, '').replace(/^0/, '')
+      : '',
+  }
+}
 
 // Ce qui se cherche sur un lead.
 function texteCherche(l) {
@@ -355,6 +373,11 @@ function texteCherche(l) {
       texteNormalise(l.client_ref),
       texteNormalise(l.client_ref_provisoire),
     ].join('\n'),
+    numeros: [l.telephone, l.whatsapp].filter(Boolean).map((brut) => ({
+      brut,
+      chiffres: brut.replace(/\D/g, ''),
+      national: numeroNational(brut),
+    })),
   }
 }
 
@@ -363,6 +386,7 @@ export function filterLeads(leads, filters, { myUsername } = {}) {
   const saisie = f.q.trim()
   const q = texteNormalise(saisie)
   const telQ = neufChiffresTel(saisie)
+  const { chiffres, debut } = numeroTape(saisie)
   const today = todayLocalISO()
   const weekEnd = endOfWeekLocalISO()
   return (leads ?? []).filter((l) => {
@@ -405,12 +429,12 @@ export function filterLeads(leads, filters, { myUsername } = {}) {
     // (Protocole de rappel v3, MRY4 : 6 appels + 5 WhatsApp au maximum).
     if (f.tentatives === '7plus' && (l.nb_tentatives ?? 0) < 7) return false
     if (!saisie) return true
-    const { texte } = texteCherche(l)
-    return (
-      texte.includes(q) ||
-      (l.telephone ?? '').includes(saisie) ||
-      (l.whatsapp ?? '').includes(saisie) ||
-      (telQ !== '' && (telFinitPar(l.telephone, telQ) || telFinitPar(l.whatsapp, telQ)))
-    )
+    const { texte, numeros } = texteCherche(l)
+    return texte.includes(q) || numeros.some((n) => (
+      n.brut.includes(saisie) ||
+      (chiffres !== '' && n.chiffres.includes(chiffres)) ||
+      (debut !== '' && n.national.startsWith(debut)) ||
+      (telQ !== '' && n.chiffres.endsWith(telQ))
+    ))
   })
 }
