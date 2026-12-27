@@ -4,6 +4,8 @@ Module de type (a) de la scission : il n'importe ni ``.services`` ni un
 module racine ; ``services`` réexporte ce qu'il faut (façade).
 """
 from django.utils import timezone
+from rest_framework.exceptions import APIException
+from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from core.dates import aujourd_hui_local
 
@@ -367,3 +369,221 @@ def restaurer_lead_corbeille(element):
     if lead is not None and (refus := refus_restauration_lead(lead)):
         raise ConflitEtat(refus)
     return lead.restore() if lead is not None else None
+
+
+# ── L5F-048 — les étapes nommées de ``LeadViewSet.perform_update`` ───────────
+# Appelées dans l'ordre par la vue, qui garde la transaction, la sortie de
+# « Signé » et l'écriture bornée aux champs. Les imports restent paresseux :
+# chaque nom se lit dans son module au moment de l'appel, comme avant.
+
+# Ces étapes sortent de ``views.py`` : le journal garde son ancien nom.
+_journal_fiche = logging.getLogger('apps.crm.views')
+
+
+class ReportToucheEchoue(APIException):
+    """ALEA30 — le report de la prochaine touche a échoué : la transaction
+    (écriture du lead + chatter + report) est annulée, RIEN n'est écrit, et la
+    réponse le dit explicitement (jamais un 200 sur un état divergent)."""
+    status_code = 500
+    default_detail = ('Le report de la prochaine touche a échoué : rien n’a '
+                      'été enregistré. Réessayez.')
+    default_code = 'report_touche_echoue'
+
+
+def lire_heure_du_rappel(data, validated_data, parse_rappel):
+    """``(brut_heure, quand_rappel)`` lus dans le corps ; 400 nommé sinon."""
+    # CAD156 — « Je vous rappelle jeudi à 18 h » : l'HEURE promise au
+    # téléphone n'avait aucun champ (`relance_date` est une date). Elle
+    # passe par le MÊME chemin que le report d'une touche (date + heure →
+    # `reporter_prochaine_touche`), sans second champ ni second système de
+    # rappel (MRY10). `relance_heure` (HH:MM) n'est pas une colonne : lue
+    # dans le corps, validée AVANT toute écriture, refus qui NOMME le champ.
+    quand_rappel = None
+    brut_heure = data.get('relance_heure') \
+        if hasattr(data, 'get') else None
+    brut_heure = (str(brut_heure or '')).strip()
+    if brut_heure:
+        date_rappel = validated_data.get('relance_date')
+        if not date_rappel:
+            raise DRFValidationError({'relance_heure': [(
+                '« Heure du rappel » : choisissez d’abord la date de '
+                'relance.')]})
+        quand_rappel = parse_rappel(date_rappel.isoformat(), brut_heure)
+        if quand_rappel is None:
+            raise DRFValidationError({'relance_heure': [(
+                f'« Heure du rappel » : « {brut_heure} » n’est pas une '
+                'heure (HH:MM attendu).')]})
+    return brut_heure, quand_rappel
+
+
+def preparer_champs_ecrits(serializer, old, user, colonnes_derivees):
+    """Ajuste les valeurs validées et rend les colonnes à écrire."""
+    vd = serializer.validated_data
+    # QJR583 — corriger la ville efface la ville de rattachement devenue
+    # périmée (sinon l'ancienne ville continue de piloter productible,
+    # PDF, transport). Une ville de rattachement envoyée avec la nouvelle
+    # ville est gardée telle quelle.
+    if ('ville' in vd and (vd['ville'] or '') != (old.ville or '')
+            and old.ville_reference
+            and ('ville_reference' not in vd
+                 or vd['ville_reference'] == old.ville_reference)):
+        vd['ville_reference'] = ''
+    # QJR584 — le WhatsApp qui n'était qu'une copie du téléphone suit la
+    # correction du téléphone ; un WhatsApp distinct n'est jamais touché.
+    if 'telephone' in vd and 'whatsapp' not in vd:
+        from .leads_doublons import normalize_phone
+        if (old.whatsapp and normalize_phone(old.whatsapp)
+                == normalize_phone(old.telephone)
+                and normalize_phone(vd['telephone'])
+                != normalize_phone(old.telephone)):
+            vd['whatsapp'] = vd['telephone']
+    ecrits = set(vd.keys()) | serializer.colonnes_du_marqueur(vd)
+    if user.company_id:
+        ecrits.add('company')  # forcée côté serveur (TenantMixin)
+    ecrits.add('updated_by')
+    for source, derivee in colonnes_derivees.items():
+        if source in ecrits:
+            ecrits.add(derivee)
+    return ecrits
+
+
+def journaliser_modification(old, new_lead, user, best_effort):
+    """Relecture, chatter, puis les effets secondaires non critiques."""
+    from . import activity
+    from .cadence_plan import sync_relance_activity
+    from .fiche_funnel import _emit_stage_changed
+    from .leads_premier_contact import maybe_set_first_contacted_at
+    from .leads_score import recompute_lead_score
+
+    # CRX25 — l'instance en mémoire peut porter des valeurs PÉRIMÉES
+    # sur les champs NON écrits (une requête concurrente les a changés
+    # entre la lecture et l'écriture) : on relit avant de journaliser,
+    # sinon le chatter annoncerait un changement qui n'a jamais été
+    # persisté — et la réponse renverrait au client un état qui n'est
+    # pas celui de la base.
+    new_lead.refresh_from_db()
+    activity.log_changes(old, new_lead, user)
+    best_effort('relance', sync_relance_activity,
+                new_lead, user)
+    # FG28 — Pose first_contacted_at à la première sortie de NEW.
+    best_effort('premier contact', maybe_set_first_contacted_at,
+                old, new_lead)
+    # QJ6 — Recalcule et persiste le score après chaque mise à jour.
+    best_effort('score', recompute_lead_score, new_lead)
+    # NTCRM12 — édition manuelle de l'étape depuis l'écran lead.
+    best_effort('étape', _emit_stage_changed, new_lead, old.stage,
+                new_lead.stage, user)
+
+
+def reporter_touche_du_patch(old, new_lead, validated_data, quand_rappel, user):
+    """Reporte la prochaine touche quand le PATCH a déplacé le rappel."""
+    from .cadence_plan import reporter_prochaine_touche
+
+    # MRY10 — UN SEUL système de rappel. Le rival historique
+    # (`CallLogPopover`, qui PATCHe `relance_date` seul) reste
+    # fonctionnel : sur un lead à cadence active, ce PATCH est traité
+    # comme un report de la prochaine touche, sinon les deux dates
+    # divergeraient dès le premier appel — exactement ce que
+    # l'invariant de `sync_relance_activity` interdit.
+    # CAD156 — une HEURE saisie reporte la touche même si la date ne
+    # change pas (« toujours jeudi, mais à 18 h »).
+    if quand_rappel is not None or (
+            'relance_date' in validated_data
+            and new_lead.relance_date
+            and new_lead.relance_date != old.relance_date):
+        try:
+            reporter_prochaine_touche(
+                new_lead, user,
+                quand_rappel or new_lead.relance_date)
+        except Exception as exc:
+            _journal_fiche.warning(
+                'ALEA30: report de touche échoué sur le lead #%s — '
+                'PATCH annulé', new_lead.pk, exc_info=True)
+            raise ReportToucheEchoue() from exc
+
+
+def _rappel_subvention_apres_patch(old, new_lead, user):
+    # AGR522 — au passage à « accordé » (approbation préalable FDA), une
+    # étape MANUELLE datée rappelle le délai de 3 mois (interne, hors
+    # gabarit). Best-effort : jamais bloquant pour l'enregistrement.
+    # ACRM45 — et quand le statut QUITTE « accordé », l'étape est
+    # annulée (même point d'entrée, clé stable ``rappel_fda``).
+    accorde = Lead.DossierSubvention.ACCORDE
+    if ((new_lead.dossier_subvention == accorde
+         and (old.dossier_subvention != new_lead.dossier_subvention
+              or old.dossier_subvention_le
+              != new_lead.dossier_subvention_le))
+            or (old.dossier_subvention == accorde
+                and new_lead.dossier_subvention != accorde)):
+        from .cadence_filet import poser_rappel_subvention
+        try:
+            poser_rappel_subvention(new_lead, user)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _journal_fiche.warning('AGR522: rappel FDA non posé (lead #%s)',
+                                   new_lead.pk, exc_info=True)
+
+
+def _decision_a_plusieurs_apres_patch(old, new_lead, user):
+    # CIQ513 — « Qui décide » noté au téléphone (conjoint/famille,
+    # associé/direction, propriétaire tiers) pose l'étiquette « Décision à
+    # plusieurs » (même effet que les réponses de touche). Idempotent ;
+    # repasser à « seul » ne retire rien. Jamais bloquant.
+    if old.decideur != new_lead.decideur:
+        from .cadence_reponses import poser_decision_a_plusieurs_depuis_decideur
+        try:
+            poser_decision_a_plusieurs_depuis_decideur(
+                new_lead, user)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _journal_fiche.warning('CIQ513: étiquette non posée (lead #%s)',
+                                   new_lead.pk, exc_info=True)
+
+
+def _playbooks_apres_patch(old, new_lead):
+    # AGR525 — la pompe passe au butane sur un agricole déjà contacté :
+    # la tâche FDA apparaît pour les étapes atteintes (idempotent).
+    if (old.pompe_alim_actuelle != new_lead.pompe_alim_actuelle
+            and new_lead.pompe_alim_actuelle == 'butane'):
+        from .fiche_funnel import rattraper_playbooks_pompe
+        try:
+            rattraper_playbooks_pompe(new_lead)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _journal_fiche.warning('AGR525: tâche FDA non générée (lead #%s)',
+                                   new_lead.pk, exc_info=True)
+    # CIQ517 — un commercial/industriel déjà contacté passe en MT, en
+    # régularisation 82-21 ou veut revendre : la tâche « raccordement et
+    # autorisations du site » apparaît (idempotent, comme AGR525).
+    if any(getattr(old, champ) != getattr(new_lead, champ)
+           for champ in ('tension_raccordement', 'regularisation_8221',
+                         'objectif_projet')):
+        from .fiche_funnel import rattraper_playbooks_8221
+        try:
+            rattraper_playbooks_8221(new_lead)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _journal_fiche.warning('CIQ517: tâche 82-21 non générée (lead #%s)',
+                                   new_lead.pk, exc_info=True)
+
+
+def _identite_client_apres_patch(old, new_lead, ecrits, user):
+    # QJR590 — une correction d'identité du lead suit sur SA fiche Client
+    # (imprimée sur le PDF) tant que celle-ci n'a pas divergé à la main.
+    # CIQ403 — un client ENTREPRISE suit aussi son identité légale.
+    if ecrits & {'nom', 'prenom', 'email', 'telephone', 'adresse',
+                 'ville', 'societe', 'fonction_contact', 'ice', 'rc',
+                 'if_fiscal', 'adresse_siege', 'tva_recuperable'}:
+        from .clients_identite import synchroniser_identite_client
+        try:
+            synchroniser_identite_client(new_lead, old, user)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _journal_fiche.warning(
+                'QJR590: synchronisation client échouée (lead #%s)',
+                new_lead.pk, exc_info=True)
+
+
+def effets_apres_modification(old, new_lead, ecrits, user):
+    """Les effets best-effort joués APRÈS la transaction, dans cet ordre."""
+    _rappel_subvention_apres_patch(old, new_lead, user)
+    _decision_a_plusieurs_apres_patch(old, new_lead, user)
+    _playbooks_apres_patch(old, new_lead)
+    _identite_client_apres_patch(old, new_lead, ecrits, user)
+    # ACVI31 — bascules perdu, opposition, réouverture et responsable.
+    appliquer_bascules_fiche(old, new_lead, user)
