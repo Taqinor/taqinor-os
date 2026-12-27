@@ -1919,7 +1919,7 @@ test('lot 69 : à la tablette, les cartes « Mois par mois » et « Du soleil au
   const milieu = valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu")
   assert.equal(milieu['max-height'], 'none')
   assert.equal(milieu['grid-template-rows'], 'none')
-  assert.equal(valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte").overflow, 'visible')
+  assert.equal(valeursFeuille(bloc, ".cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte").overflow, 'visible')
 })
 
 test('lot 69 : au doigt (640 px et plus) chaque petite cible a une zone de 44 px en ::after, sans agrandir le dessin', () => {

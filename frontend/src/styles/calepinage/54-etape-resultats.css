@@ -86,8 +86,15 @@
 /* ── Mois par mois + Du soleil au réseau ─────────────────────────────────── */
 /* R41-2 — la colonne de droite garde une rangée de poste (282) + marges (48) + barre de défilement (15) : à 1180 × 820 elle était coupée. */
 .cal-res-milieu { display: grid; grid-template-columns: minmax(0, 760px) minmax(348px, 1fr); gap: 16px; min-height: 448px; }
-.cal-res-milieu > .cal-res-carte { padding: 22px 24px 16px; }
+.cal-res-milieu .cal-res-carte { padding: 22px 24px 16px; }
 .cal-res-carte-mois { gap: 10px; }
+/* Lot 90 (ACAL2170) — les alertes du résultat (conception refusée, points électriques, rendement…) se lisent à droite du graphique :
+   au-dessus, elles poussaient les noms des mois sous le pied. Sans alerte, la colonne n'existe pas (la carte est dans la grille). */
+.cal-res-droite { display: contents; }
+.cal-res-droite:has(> .cal-res-alertes:not(:empty)) { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; }
+.cal-res-droite:has(> .cal-res-alertes:not(:empty)) > .cal-res-carte { flex: 1 0 auto; }
+.cal-res-alertes { display: flex; flex-direction: column; gap: 12px; }
+.cal-res-alertes:empty { display: none; }
 .cal-res-legende { display: inline-flex; align-items: center; gap: 12px; height: 30px; padding: 0 12px; border-radius: 15px;
   background: var(--cal-papier); font-size: 12px; color: var(--cal-texte-2); }
 .cal-res-legende strong { font-weight: 600; color: var(--cal-texte-1); }
@@ -148,7 +155,7 @@
      (à 900 : 598 - 286 = 312 px, mesure de l'écran). Plancher 260 px : titre 38, graphe 150, noms des mois 20, marges 52 ;
      en dessous de cette hauteur la zone défile. Plafond 448 px, la maquette. */
   .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 clamp(260px, calc(100cqh - 286px), 448px); min-height: 260px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
-  .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow-y: auto; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { min-height: 0; overflow-y: auto; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 32px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste[data-poste='soleil'],
@@ -320,6 +327,9 @@
   .cal-res-milieu, .cal-resinc-haut { grid-template-columns: 1fr; }
   .cal-res-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cal-res-milieu { min-height: 0; }
+  /* Une colonne : les alertes reviennent au-dessus du graphique, sous les tuiles. */
+  .cal-res-droite.cal-res-droite { display: contents; }
+  .cal-res-alertes { order: -1; }
   .cal-res-pied { flex-wrap: wrap; }
   .cal-res-pied > .cal-res-cta { width: 100%; }
   .cal-res-heros { grid-column: 1 / -1; }

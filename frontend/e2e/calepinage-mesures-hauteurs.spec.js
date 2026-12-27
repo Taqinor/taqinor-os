@@ -65,10 +65,19 @@ async function resultatSimule(context) {
   const exemple = {
     ...contrat.exemple,
     conception: contrat.acal2015_conception,
+    // Lot 90 — une conception refusée et des panneaux non raccordés : deux alertes de plus, au-dessus des tuiles avant la correction.
+    conception_refusee: contrat.lot42_conception_refusee.conception_refusee,
+    panneaux_non_raccordes: contrat.acal1623_non_raccordes.panneaux_non_raccordes,
     cables: [
       { repere: 'W1', longueur_m: 14, section_mm2: 6, chute_tension_pct: 0.63 },
       { repere: 'W2', longueur_m: 10, section_mm2: 10, chute_tension_pct: 0.7 },
     ],
+    // Lot 90 — les trois pertes que le pied annonce en pastilles : avec le motif de durée, c'est le pied haut du dossier réel (168 px).
+    cascade: {
+      ...contrat.exemple.cascade,
+      etapes: [...contrat.exemple.cascade.etapes, ...['salissure', 'lid', 'mismatch_fabricant'].map((etape) => ({
+        ...contrat.exemple.cascade.etapes[0], etape, libelle: etape, perte_pct: 2 }))],
+    },
     production: {
       ...contrat.exemple.production,
       duree_de_vie: {
@@ -98,9 +107,11 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
   await page.getByTestId('cal-etape-resultats').click()
   await expect(page.getByTestId('cal-etape-resultats')).toHaveAttribute('aria-current', 'step')
   const mois = page.getByTestId('cal-resultats-mois')
+  await expect(page.getByTestId('cal-conception-refusee'), 'l’alerte de conception reste lisible sans défiler').toBeInViewport({ timeout: 180_000 })
   await expect(mois, 'le graphique « Mois par mois » est servi sur un résultat simulé').toBeVisible({ timeout: 180_000 })
   await expect(page.getByTestId('p102-chutes-tension'), 'le bloc des câbles est servi (cas réel)').toBeAttached()
   await expect(page.getByTestId('cal-resultats-pied-motif'), 'le pied porte le motif de durée (cas réel)').toBeVisible()
+  await expect(page.locator('[data-zone="pied-suppose"]'), 'les pertes supposées sont annoncées (pied haut)').toBeVisible()
   await apresMiseEnPage(page)
   const lu = await page.evaluate(() => {
     const boite = (el) => { const r = el.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, h: r.height } }
@@ -114,6 +125,7 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
       fenetre: window.innerHeight,
     }
   })
+  expect(lu.pied?.h, 'le pied mesuré est le pied HAUT (pertes, motif, bouton)').toBeGreaterThanOrEqual(160)
   expect(lu.trace, 'le tracé du graphique (.cal-res-graphe .cal-res-mois) est servi').not.toBeNull()
   expect(lu.trace.h, `hauteur du tracé : ${Math.round(lu.trace.h)} px`).toBeGreaterThanOrEqual(TRACE_PLANCHER_PX)
   expect(lu.noms, 'les noms de mois (.cal-res-mois-noms) sont dans le graphique').not.toBeNull()
