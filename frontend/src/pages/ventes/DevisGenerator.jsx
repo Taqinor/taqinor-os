@@ -236,17 +236,17 @@ const MODE_OPTIONS = [
 // `features/ventes/quote/paireDimensionnement.js`, où ils sont testés par
 // EXÉCUTION. Déplacement seul : pas une ligne de logique n'a changé.
 
-
-
-
-
-
-
-
 // QJR100 — `GenCardHeader` et `MetricCard` ne sont plus DÉFINIS ici : ils
 // vivent dans `generator/CarteMetrique.jsx`, partagés par les morceaux
 // extraits (LigneTable, RailArgent). `MetricCard` s'appelle désormais
 // `CarteMetrique` et sait, EN PLUS, déballer une valeur signée (QJR86).
+
+// Lot 90 (B66) — « Réviser » change seul `?edit=` : un AUTRE devis est un autre écran. Sans cette clé, les lignes de
+// l'ancienne version restaient affichées, et « Enregistrer » les écrivait sur la nouvelle.
+export default function DevisGenerator(props) {
+  const [searchParams] = useSearchParams()
+  return <EcranDevis key={props.embedded ? undefined : searchParams.get('edit')} {...props} />
+}
 
 /**
  * Générateur de devis. Utilisable en PLEINE PAGE (route /ventes/devis/nouveau,
@@ -270,7 +270,7 @@ const MODE_OPTIONS = [
  *                               embarqué : l'écran reste ouvert (sans elle,
  *                               repli sur `onDone` comme avant).
  */
-export default function DevisGenerator({
+function EcranDevis({
   embedded = false,
   leadId: leadIdProp = null,
   auto: autoProp = false,

@@ -117,6 +117,25 @@ describe('AGNR31 — lignes que l’enregistrement ne gardera pas', () => {
     expect(rail).toContain('12 panneaux')
   }, 60000)
 
+  // Lot 90 (B66) — « Réviser » ouvre la version suivante SUR L'ÉCRAN DÉJÀ OUVERT (`reviserEtOuvrir` → `?edit=` change seul).
+  it('lot 90 — la version ouverte depuis l’éditeur est relue : ses panneaux et ses lignes, jamais ceux de l’ancienne', async () => {
+    const [panneau, ...autres] = DEVIS_REGISTRE.lignes
+    const version = (id, quantite) => ({ ...DEVIS_REGISTRE, id, lignes: [{ ...panneau, quantite }, ...autres] })
+    const devis = { 36: version(36, '12'), 37: version(37, '7') }
+    const vue = await monter('/ventes/devis/nouveau?edit=36', {
+      devis: devis[36], avant: ({ ventesApi }) => ventesApi.getDevisById.mockImplementation((id) => Promise.resolve({ data: devis[id] })),
+    })
+    await attendreStable(vue.container, act)
+    expect(screen.getByTestId('gen-rail-systeme').textContent).toContain('12 panneaux')
+    await act(async () => { vue.naviguer('/ventes/devis/nouveau?edit=37') })
+    await attendreStable(vue.container, act)
+    expect(screen.getByTestId('gen-rail-systeme').textContent).toContain('7 panneaux')
+    await enregistrer()
+    await waitFor(() => expect(vue.ventesApi.replaceLignesDevis).toHaveBeenCalled(), { timeout: 5000 })
+    const [id, lignes] = vue.ventesApi.replaceLignesDevis.mock.calls.at(-1)
+    expect([String(id), Number(lignes[0].quantite)]).toEqual(['37', 7])
+  }, 60000)
+
   it('ligne_composee_a_quantite_zero_annoncee — AGNR59 : une ligne COMPOSÉE passée à 0 est annoncée', async () => {
     const devis = {
       ...DEVIS_REGISTRE,

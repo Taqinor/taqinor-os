@@ -9,11 +9,11 @@
 //
 // `normalise()` ne réécrit QUE les jetons `useId` de React (`:r0:`, `«r0»`, `_r_0_` en React 19) :
 // tout ce qui irait plus loin masquerait une vraie dérive.
-import { createElement as h } from 'react'
+import { createElement as h, useEffect } from 'react'
 import { vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 
 import authReducer from '../../features/auth/store/authSlice'
@@ -310,19 +310,28 @@ export function configurer({ crmApi, stockApi, parametresApi, ventesApi }, {
   ventesApi.regenererOverride.mockResolvedValue({ data: registre || {} })
 }
 
+function Naviguer({ onPret }) {
+  const naviguer = useNavigate()
+  useEffect(() => { onPret(naviguer) })
+  return null
+}
+
 export async function monter(url, options = {}) {
   const apis = await charger()
   configurer(apis, options)
   if (options.avant) options.avant(apis)
   const { DevisGenerator } = apis
+  // `naviguer` : change l'adresse sur l'écran déjà monté (lot 90, B66).
+  const routeur = {}
   const vue = render(
     h(Provider, { store: makeStore(options.role) },
       h(MemoryRouter, { initialEntries: [url] },
+        h(Naviguer, { onPret: (naviguer) => { routeur.naviguer = naviguer } }),
         h(Routes, null,
           h(Route, { path: '/ventes/devis/nouveau', element: h(DevisGenerator) }),
           h(Route, { path: '*', element: h('div', null, 'APRES-ENREGISTREMENT') })))),
   )
-  return { ...apis, ...vue }
+  return { ...apis, ...vue, naviguer: (vers) => routeur.naviguer(vers) }
 }
 
 /**
