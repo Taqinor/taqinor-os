@@ -1,4 +1,4 @@
-PRÊT À JUGER 003a4f9641
+PRÊT À JUGER 0417471778
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -46,6 +46,9 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
 
 ## Pour cloud B
 
+- **A31, `acal10.spec.js`** : le helper `enregistrer` (l. 298) attend que le bouton redevienne actif après l'enregistrement ;
+  il disparaît (« Enregistré à … »). Et `#rp9-layout-toggle` est caché en mode Guidé.
+- **A30** : `studio:68,92`, `mesures-ecran:1031` et les quatre rouges de `calepinage_tactile.spec.js` (détail à la section A30).
 - **A17** : « Bloqué : Terre et protections » vient seulement de l'écran, `documents/ColonneDocuments.jsx:127`
   (`etatSelonLesControles`) : le premier contrôle bloquant de « Prêt à envoyer ? » est écrit sur toute carte prête. Le
   serveur ne refuse aucun téléchargement pour ce motif. La carte doit lire `disponible` et `motif_indisponible` de
@@ -336,9 +339,95 @@ PY
   Le fichier et ses voisins (`test_acal_dupliquer_cible`, `test_api_variantes`) : 23 + 92 OK.
 - Fichier : `calepinage/services/variantes.py`.
 
+### A23, ACAL2178 clause 5 (la pompe) : tenue par B3, et un défaut voisin corrigé
+- **La clause** : la carte « Quel matériel garder ? » ne montrait que l'onduleur sur un dossier de pompage. Corrigé après
+  le relevé par cloud B (`a4cb049155`). Test rejoué : `apps.calepinage.tests.test_api_equipements` (dont
+  `test_lot90_pompage_compare_pompe_et_variateur_jamais_un_onduleur`), 31 OK.
+- **Le défaut que B3 me laissait** : un devis qui vend une pompe sans être du marché agricole était recomposé comme une
+  maison par la mise à jour depuis le calepinage. Rouge d'abord : « Tableau De Protection AC/DC », « Accessoires » et
+  « Installation » ajoutés à une pompe et ses panneaux. Cause : `resynchronisation._avertissements_de_depart` ne lisait
+  que le marché. Correctif : `pompage_resync.vend_un_pompage` (une pompe, ni onduleur ni batterie) ; ce devis suit alors
+  seulement le nombre de panneaux. Une maison qui vend aussi une pompe garde son onduleur et sa composition.
+- **À savoir** : le contenu d'un tel devis change seulement quand quelqu'un le met à jour après la mise en service. Un
+  devis de ce genre déjà envoyé reste modifiable sur place, comme avant : le gel de l'agricole envoyé, lui, lit toujours le marché.
+- Commit 483bfef4f8. Test : `test_acal_verrou_predicat_ventes.py`,
+  `test_lot90_un_devis_qui_vend_une_pompe_sans_mode_agricole_ne_recoit_ni_onduleur_ni_kit` ; fichier entier 21 OK ; voisins
+  `test_pv18_sync_layout` 69 OK, `test_acal_resync_annonce` 68 OK, sept fichiers voisins de resynchronisation côté ventes 155 OK.
+- Fichiers : `ventes/domain/pompage_resync.py`, `ventes/domain/resynchronisation.py`, le test.
+- **À rejouer** : dossier 853, étape Documents, 1440 × 900 : la carte nomme la pompe et le variateur des deux côtés.
+
+### A24, ACAL2035 : clause 6 tenue par un test, clause 10 à rejouer ; clause 2 non construite (D-ACAL-96)
+- **Clause 6** (ACAL1956, sans devis) : le code la tenait déjà. `test_acal_ecart_devis.py`,
+  `test_acal1956_production_retenue_par_le_devis_les_trois_etats` (sans devis : rien ; brouillon : rien ; envoyé : la
+  production du devis) et `test_acal1755_un_seul_chiffre_quand_devis_et_simulation_sont_egaux`. Rejoués : 2 OK. Aucun code changé.
+- **Clause 10, à rejouer par l'orchestrateur** : l'enregistrement `docs/audits/acceptation/ACAL/<date>-<sha9>.md` décrit une
+  séance à l'écran. Geste : (1) lead 1742, devis envoyé dont la production diffère de la simulation : générer le rapport
+  d'étude, y lire les deux chiffres et l'écart ; (2) un dossier aux productions égales : un seul chiffre ; (3) un
+  calepinage sans devis : aucune phrase de devis ; (4) « Réviser le devis » : la version 2 naît, le devis envoyé reste identique.
+
+### A25, ACAL2170 : rien côté serveur, à rejouer
+- Clauses 2 et 3 : écran seulement. Cloud B a corrigé les noms de mois après le relevé (`b99fbccc88`). Geste : jouer
+  « Lot 69 (a) » de `frontend/e2e/calepinage-mesures-hauteurs.spec.js`, puis regarder l'étape Résultats à 1440 × 900 sans défiler.
+
+### A26, ACAL973 : les trois clauses non jouées sont tenues par des tests
+- Dans `ventes/tests/test_dimensionnement_exemples.py`, rejoués : 5 OK. Aucun code changé.
+- **Clause 1** (niveau 15, sans facture, calepinage simulé) : `…niveau_15_imprime_la_pose_et_nomme_le_calepinage`, 98 576 kWh.
+- **Clause 4** (niveau 14 et avant, inchangé) : `…pdf_sans_bloc_niveau_15_et_niveau_14`, valeur de référence ville × pertes. Le test
+  compare la valeur, pas un ancien PDF au bit.
+- **Clause 5** (envoyé puis re-simulé) : `…envoye_puis_calepinage_resimule_toujours_98576_sur_le_chemin_servi`.
+
+### A27, ACAL792 clause 6 : tenue, test ajouté, sans appel météo
+- Le test déclare par la vraie route « charger de 10 h à 14 h jusqu'à 80 % », clique « Simuler » (vraie vue, vraie tâche,
+  météo rejouée), puis lit l'état de charge heure par heure : maximum 80,0 % ; sans objectif, il dépasse 80 %.
+- Aucun défaut trouvé : le test a été vert dès sa première version complète, le cas sans objectif montre qu'il distingue les deux.
+- Commit 03b1b6caa7. `test_acal_batterie_declaration.py`,
+  `test_acal792_charger_jusqu_a_80_pour_cent_relance_et_lit_l_etat_de_charge_vise` ; fichier entier OK (59).
+- **À rejouer quand la météo répond** : étape Résultats, Batterie, fenêtre 10 h à 14 h à 80 %, « Enregistrer et relancer la
+  simulation » : le graphique d'état de charge plafonne à 80 %.
+
+### A28, ACAL1836 et ACAL1839 : aucune part serveur
+- **ACAL1836 clause 6** : écran ; cloud B l'a corrigée après le relevé (`23955080cd`, `e04d800c3b`). Geste : relevé de visite
+  à 390 × 844, « reprises du toit » lisible sans rien toucher.
+- **ACAL1839 clause 9** : l'export glTF est fait dans le navigateur ; test existant `exportGltf.test.js`, **pas joué ici**.
+  **Clause 11** : il faut une vraie personne, aucun test ne la remplace.
+
+### A29, ACAL2144 : tenue sans simulation neuve, un test ajouté
+- **Clause 1** : `CoefficientDeChaleurAbsentTest.test_sans_coefficient_le_resultat_est_incomplet_et_le_dit` (champ nommé,
+  ni PR, ni P75, ni P90), météo rejouée.
+- **Clause 3** : le test existant partait d'une fiche déjà remplie. Ajouté : le même calepinage, d'abord incomplet, fiche
+  remplie, resimulé ; identique au bit près à celui d'une fiche toujours remplie
+  (`test_acal2144_la_fiche_completee_puis_resimulee_rend_le_resultat_complet_au_bit`). Vert d'emblée, aucun défaut.
+- Commit 0417471778. `test_calx163_etape_thermique.py` et `test_acal_batterie_declaration.py` ensemble : 132 OK.
+
+### A30, ACAL1286, ACAL1346, ACAL351 : pas de part serveur, à rejouer
+- **Aucune des trois n'est tenue par un test que je puisse écrire** : ce sont des specs d'écran et une séance.
+- **ACAL1286** : rouges du 26/12, `studio:68,92` (« + Nouveau lead » introuvable) et `mesures-ecran:1031` (brouillon recouvert
+  par l'alerte). Pour cloud B, puis les six specs vertes.
+- **ACAL1346** : quatre rouges de `calepinage_tactile.spec.js`. `:949` vient, selon le relevé du tri, du bandeau système vu par
+  un compte super-utilisateur. `seed_demo` crée ses comptes sans ce droit (`seed_demo.py:448`) : la cause serait le compte
+  de cette pile, pas le semis (non vérifié sur la pile). `:1003` est une erreur ResizeObserver sous WebKit. Pour cloud B.
+- **ACAL351** : séance P1.1 à P9.3, scénarios S-A à S-H, à 1440 × 900 et 390 × 844, par l'orchestrateur ; les étapes qui
+  simulent attendent le retour de la météo.
+
+### A31, ACAL1287 : le semis fonctionne ; pourquoi les deux specs n'ont pas été jouées
+- **Pourquoi** : elles sèment par `manage.py shell`. Sans `E2E_DJANGO_EXEC`, `acal10.spec.js` appelle `docker compose exec`,
+  hors de portée du rejeu du 26/12.
+- **Joué ici, sans Docker**, sur une base jetable : le vrai `_django.js` et les vraies fonctions de semis d'`acal10.spec.js`
+  (création, document, matériel, réglage météo et sa remise, nettoyage) passent. Le matériel exige `seed_catalogue` ; sans lui,
+  la spec se dit « NON JOUABLE ». Rien à corriger côté serveur.
+- **Commande**, depuis `frontend`, pile levée et `seed_demo` puis `seed_catalogue` passés, base du backend dans l'environnement :
+
+```bash
+E2E_ACCEPTATION=1 E2E_BASE_URL=http://localhost E2E_DJANGO_EXEC="env -C <chemin absolu>/backend/django_core" npx playwright test --project=acceptation --trace off acal.spec.js acal10.spec.js
+```
+
+- **Pas joué** : les specs elles-mêmes (ni pile ni écran ici), et le semis d'`acal.spec.js` (deux appels ; `lier_devis` existe
+  toujours avec cette signature). `PA2.5-ACAL401` simule avec PVGIS : elle attend la météo.
+- **Il reste un rouge connu dans la spec** : voir « Pour cloud B ».
+
 ## Gardes avant la dernière poussée
 Marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`, `lint-imports`
 (22 contrats) et `check_duplicats_litteraux` : verts. `makemigrations calepinage --check` : aucun écart.
-Rejouées sur 003a4f9641. Contrat OpenAPI vérifié sur 462fc0a26a (C7) : à jour, 0 avertissement ; A21, seul commit de code après,
-ne touche aucun sérialiseur ni aucune route.
+Rejouées sur 0417471778. Contrat OpenAPI vérifié sur 462fc0a26a (C7) : à jour, 0 avertissement ; aucun de mes commits suivants
+ne touche un sérialiseur ou une route. Pas revérifié après la fusion de `dev-lot90` (b8b641af76).
 Suite Django complète : non jouée ici, la CI juge.

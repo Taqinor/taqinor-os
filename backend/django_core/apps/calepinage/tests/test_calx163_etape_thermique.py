@@ -1218,6 +1218,21 @@ class CoefficientDeChaleurAbsentTest(unittest.TestCase):
         self.assertIn(('thermique', 'temp_coeff_pmax_pct_c'),
                       [(ligne['etape'], ligne['cle']) for ligne in lignes])
 
+    def test_acal2144_la_fiche_completee_puis_resimulee_rend_le_resultat_complet_au_bit(self):
+        """ACAL2144, clause 3 (lot 90, A29) — le MÊME calepinage : sans coefficient (incomplet), fiche remplie,
+        resimulé : le résultat complet d'une fiche qui l'a toujours eu, sans trace de l'ancien manque."""
+        import json
+
+        complete, toujours = self._pivot(), self._pivot()
+        self._simuler(complete, gamma=False)
+        self.assertFalse(complete.resultat['production']['total']['complete'])
+        self._simuler(complete)
+        self._simuler(toujours)
+        blocs = ('production', 'pertes', 'cascade', 'performance', 'incertitude')
+        self.assertEqual(*(json.dumps({cle: pivot.resultat.get(cle) for cle in blocs}, sort_keys=True, default=str)
+                           for pivot in (complete, toujours)))
+        self.assertTrue(complete.resultat['production']['total']['complete'])
+
     def test_avec_coefficient_le_resultat_est_identique_au_bit(self):
         import json
 

@@ -520,6 +520,28 @@ class LeBoutonSimulerCompteLaBatterieDuDevisTest(TestCase):
         reponse, _job = self._simuler()
         self.assertEqual((reponse.status_code, reponse.data.get('deja_calcule')), (200, True))
 
+    def test_acal792_charger_jusqu_a_80_pour_cent_relance_et_lit_l_etat_de_charge_vise(self):
+        """ACAL792, clause 6 (lot 90, A27) — « charger de 10 h à 14 h jusqu'à 80 % » déclaré, « Simuler », puis l'état
+        de charge heure par heure (celui de l'export CSV) : il atteint 80 % et ne le dépasse jamais ; sans objectif, il
+        monte au-dessus."""
+        from apps.calepinage.services.export_csv import _points_de_la_serie
+
+        self._lier_un_devis()
+        maxima = []
+        for cible in (80, None):
+            fenetres = {'charge': [{'heures': [10, 11, 12, 13], 'soc_cible_pct': cible}],
+                        'decharge': [{'heures': [18, 19, 20, 21], 'soc_cible_pct': None}]}
+            reponse = self._api().post(
+                '/api/django/calepinage/calepinages/%s/entree-electrique/' % self.calepinage.pk,
+                {'batterie': {'strategie': 'decalage', 'packs': 2, 'fenetres': fenetres}}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+            _reponse, job = self._simuler()
+            self.assertEqual(job.statut, 'done', job.message_erreur)
+            points = _points_de_la_serie(Calepinage.objects.get(pk=self.calepinage.pk).resultat['serie_horaire'])
+            maxima.append(max(point['batterie_soc_pct'] for point in points))
+        self.assertEqual(maxima[0], 80.0)
+        self.assertGreater(maxima[1], 80.0)
+
     def _vendre_aussi_une_batterie_sans_fiche(self):
         """Le devis vend en plus une batterie dont la fiche n'est pas remplie : la simulation omet le parc entier."""
         from apps.ventes.models import LigneDevis

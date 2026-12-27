@@ -582,19 +582,19 @@ def rafraichir_dimensionnement_devis(devis, *, force=False):
 
 def suivre_le_lien_calepinage(devis_id, company_id):
     """Lot 90, A12 — un calepinage vient d'être lié à ce devis, ou délié : le BROUILLON recalcule ses études
-    comme après une ligne modifiée (``MODE_RAFRAICHIR``), sous le verrou, statut relu. Sans lui l'étude disait
-    encore « aucun calepinage lié ». Un devis envoyé, signé ou remplacé n'est JAMAIS touché ; aucune ligne, aucun
-    prix, aucun statut écrit. L'étude de pompage est refaite même à empreinte égale : elle seule RANGE le motif du
-    lien, qu'une pose pas encore simulée ne fait pas bouger. Ne lève jamais ; rend ``True`` si l'étude a été relue."""
+    (:func:`rafraichir_etudes_du_devis` : aucune ligne ne bouge, le kWc et la marge non plus), sous le verrou, statut
+    relu. Sans lui l'étude disait encore « aucun calepinage lié ». Un devis envoyé, signé ou remplacé n'est JAMAIS
+    touché ; aucune ligne, aucun prix, aucun statut écrit. L'étude de pompage est refaite même à empreinte égale :
+    elle seule RANGE le motif du lien, qu'une pose pas encore simulée ne fait pas bouger. Ne lève jamais ; rend
+    ``True`` si l'étude a été relue."""
     from django.db import transaction
 
-    from .pipeline import MODE_RAFRAICHIR, ORIGINE_AUTO, IntentionDevis, appliquer
     try:
         with transaction.atomic():
             verrou = _devis_verrouille(devis_id, company_id)
             if verrou is None or verrou.statut != 'brouillon' or not verrou.is_active:
                 return False
-            appliquer(verrou, IntentionDevis(mode=MODE_RAFRAICHIR, origine=ORIGINE_AUTO, company=verrou.company))
+            rafraichir_etudes_du_devis(verrou)
             if verrou.mode_installation == 'agricole':
                 _rafraichir_etude_pompage(verrou, force=True)
         return True
