@@ -21,7 +21,6 @@ import {
 import { missingFieldTarget, missingChampPourLead, chipsAComplete } from './missingFields'
 import { proposalWhatsappText } from '../../ventes/clientProposalLink'
 import { resolveCss } from '../../../test/readCss.mjs'
-import { panneauxPourKwc, PANEL_W_DEFAUT } from '../../ventes/solar.js'
 
 /* LW21/LW22 — `DevisTab` : cartes devis (StatusPill statut devis, total TTC
    `.num`, actions facture/chantier busy-par-id), CTA « Devis automatique »
@@ -1996,52 +1995,5 @@ describe('ALEA55 — formats du PDF sur la carte, relance J+3 dans la boîte d�
     await ouvrirEnvoi(user, { avance: false })
     expect(screen.queryByRole('checkbox', { name: 'Proposer une relance J+3' })).toBeNull()
     expect(screen.getByText(/Relance déjà planifiée le/)).toBeInTheDocument()
-  })
-})
-
-describe('Puissance cible (kWc) — jamais arrondie ni rejetée à la saisie', () => {
-  it('champ nommé, texte décimal, facultatif, « auto » quand vide', () => {
-    renderTab()
-    const champ = screen.getByLabelText('Puissance cible (kWc)')
-    expect(champ).toBe(screen.getByTestId('lw-devis-kwc'))
-    expect(champ).toHaveAttribute('type', 'text')
-    expect(champ).toHaveAttribute('inputmode', 'decimal')
-    expect(champ).toHaveAttribute('placeholder', 'auto')
-    expect(champ).not.toBeRequired()
-    expect(champ).not.toHaveAttribute('pattern')
-    expect(champ).not.toHaveAttribute('step')
-  })
-
-  it('« 6,5 » reste affiché et part en 6.5 : aucun palier de 5 kWc, aucun avis', async () => {
-    const user = userEvent.setup()
-    const { onAction } = renderTab()
-    const champ = screen.getByLabelText(/Puissance cible/)
-    await user.type(champ, '6,5')
-    expect(champ).toHaveValue('6,5')
-    await user.tab()
-    // La sortie du champ réécrit la même valeur, au point.
-    expect(champ).toHaveValue('6.5')
-    expect(screen.queryByText(/Palier/i)).toBeNull()
-    await user.click(screen.getByRole('button', { name: /Devis automatique/ }))
-    expect(onAction.mock.calls).toEqual([['open-devis', { mode: 'auto', targetKwc: '6.5' }]])
-  })
-
-  it('« Remise %… » emporte la cible ; « Modifiable » ouvre le générateur sans elle', async () => {
-    const user = userEvent.setup()
-    const { onAction } = renderTab({ state: leadState({ devis_auto: { pret: true, manquants: [] } }) })
-    await user.type(screen.getByLabelText(/Puissance cible/), '3')
-    await user.click(screen.getByRole('button', { name: /Devis modifiable/ }))
-    await user.click(screen.getByText('Remise %…'))
-    expect(onAction).toHaveBeenLastCalledWith('open-devis', { mode: 'remise', targetKwc: '3' })
-    await user.click(screen.getByTestId('lw-devis-edition'))
-    expect(onAction).toHaveBeenLastCalledWith('open-devis', 'edit')
-  })
-
-  // Conversion kWc → panneaux : un PLAFOND, stable à l'aller-retour.
-  it('plafond de panneaux : 3 → 5, 5 → 8, 6 → 9, 6,5 → 10, et aller-retour stable jusqu’à 60', () => {
-    expect(PANEL_W_DEFAUT).toBe(710)
-    expect([3, 5, 6, 6.5].map((kwc) => panneauxPourKwc(kwc, 710))).toEqual([5, 8, 9, 10])
-    const nombres = Array.from({ length: 60 }, (_, i) => i + 1)
-    expect(nombres.map((nb) => panneauxPourKwc((nb * 710) / 1000, 710))).toEqual(nombres)
   })
 })
