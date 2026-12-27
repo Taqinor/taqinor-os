@@ -21,7 +21,6 @@ Run :
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -1868,16 +1867,15 @@ class FraicheurListeEtResultatTest(BaseApiCalepinage):
         def lire(calepinage):
             if calepinage.pk != sans_fin:
                 return du_jour(calepinage)
-            for _tour in range(500):  # cinq secondes sans la borne
-                try:
-                    time.sleep(0.01)
-                except Exception:  # noqa: BLE001 — comme les lectures traversées
-                    continue
+            self.assertTrue(0 < signal.getitimer(signal.ITIMER_REAL)[0] <= jugement.DUREE_MAX_DOSSIER_S)
+            try:
+                signal.raise_signal(signal.SIGALRM)  # la borne échoit, sans attendre
+            except Exception:  # noqa: BLE001 — comme les lectures traversées
+                pass
             return 'simulation_a_jour'
 
         avant = signal.getsignal(signal.SIGALRM)
-        with mock.patch.object(jugement, 'DUREE_MAX_DOSSIER_S', 0.2), \
-                mock.patch.object(jugement, '_nature_du_jour', side_effect=lire), \
+        with mock.patch.object(jugement, '_nature_du_jour', side_effect=lire), \
                 self.assertLogs(jugement.logger, 'ERROR') as dits:
             jugement.juger(self.company)
         self.assertIn('#%s non jugée' % sans_fin, dits.output[0])
