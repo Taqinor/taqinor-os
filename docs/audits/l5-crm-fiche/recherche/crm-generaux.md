@@ -228,3 +228,237 @@ Un constat à double étiquette compte dans chaque point.
 F : CG-1 à 8, 11, 12, 13, 15, 16, 17, 19, 20, 22, 23, 24, 28, 29, 30, 33, 35, 36, 38, 39, 41 = **28**.
 U : CG-8, 9, 10, 13, 14, 16, 17, 18, 19, 21, 25, 26, 27, 29, 31, 32, 34, 36, 37, 39, 40, 41, 42, 43 = **24**.
 B : CG-32, 37, 44, 45, 46, 47, 48 = **7** (10 écrans nommés).
+
+## Round 2 — 27/12/2026 (zoom)
+
+**Cherché** : beauté (Attio, Twenty, Folk, Linear, Airtable), écrans Salesforce et Pipedrive, gestes pas à pas (HubSpot,
+Pipedrive, Close, Attio), WhatsApp sur la fiche, listes longues, fiche suivante, contre-arguments.
+**Compte** : 25 recherches (budget atteint), environ 40 pages avec contenu lues (WebFetch), 11 captures regardées dans le
+navigateur. **Neuf** : CG-49 à CG-72. Les autres résultats confirment CG-3, 9, 17, 19, 21, 23, 29, 38.
+**Part de thèmes nouveaux** (estimation à la main, pas une mesure) : environ **30 %** (F environ 20 %, U environ 25 %,
+B environ 50 %). Au-dessus du seuil d'arrêt de 5 %.
+**Lecture des sources** : « page lue » = WebFetch (reformulation d'un petit modèle) ; « capture » = image vue ;
+« extrait » = résultat de recherche seul, qui ne fonde rien. Toutes les lectures datent du 27/12/2026.
+
+### Beauté — écrans vus (les tailles et hauteurs sont estimées à l'œil, l'échelle des captures est inconnue)
+- **CG-49 (B)** **Pipedrive, fiche affaire** (capture, https://kb-cms.pipedriveassets.com/deal%20detail%20view%20main.png).
+  Environ 3 tailles (titre, corps, métadonnée), 2 graisses. 4 teintes : vert (étapes passées, « Won »), rouge (« Lost »),
+  bleu (liens), gris. Barre d'étapes en chevrons pleine largeur avec **le nombre de jours dans chaque étape**. Gauche :
+  sections repliables, libellés gris alignés à droite, valeurs à gauche, vide = « - ». Droite : onglets de saisie avec
+  icônes, un champ unique « Click here to add… », puis « Focus » et « History » filtrable.
+  Ambiance : clair, affirmé, commercial, guidé. **À éviter** : huit onglets sur deux rangées ; « Won » et « Lost » pleins
+  et permanents à côté du nom ; lignes vides affichées.
+- **CG-50 (B,F)** **Pipedrive, édition en liste** (capture,
+  https://kb-cms.pipedriveassets.com/edit%20from%20list%20view.png) : contour bleu de la cellule, crayon avec infobulle
+  « Edit », petite fenêtre avec Annuler / Enregistrer et corbeille ; total « 12 people » en haut à droite. L'état de focus
+  est net. **À éviter** : deux clics et une fenêtre pour changer une valeur.
+- **CG-51 (B)** **Salesforce Lightning, fiche affaire** (capture Trailhead,
+  https://trailhead.salesforce.com/content/learn/modules/lex_customization/lex_customization_compact_layouts, image 1).
+  Grand titre, bande de 3 champs clés (libellé gris au-dessus), chevrons d'étapes cochées, onglets Activity / Details /
+  Chatter, aperçu au survol d'un compte lié. Bleu pour tous les liens, une couleur par type d'objet (icônes rondes).
+  Environ 3 tailles. Détails en une colonne, filet sous chaque champ : environ une dizaine de champs par écran.
+  Ambiance : administratif, bleu, arrondi, bavard. **À éviter** : haut, liens soulignés partout.
+- **CG-52 (B)** **Salesforce, vue partagée** (capture 2017 dans un article de 2020, peut-être périmée,
+  https://www.salesforceben.com/your-complete-guide-to-salesforce-split-view/) : liste étroite à deux lignes par élément
+  à gauche, fiche à droite ; les champs vides de la bande d'en-tête restent comme des trous. **À éviter** : bandeau décoratif.
+- **CG-53 (B)** **Twenty, liste « People »** (capture via la galerie tierce https://www.saasui.design/application/twenty).
+  2 tailles, 2 graisses ; gris partout, un seul bouton bleu ; la couleur ne vient que des pastilles d'initiales et logos.
+  Lignes d'environ 31 px (image de 1729 px), filets fins horizontaux et verticaux, en-têtes gris avec icône, e-mail et
+  téléphone en puces à contour, **cellule vide laissée blanche**, ligne de calculs en pied, compteur à côté du nom de vue.
+  Ambiance : calme, neutre, précis, tableur. **À éviter** : valeurs tronquées, puces partout.
+- **CG-54 (B,F)** **Twenty, panneau latéral** (même galerie, fiche « Person ») : sections repliables (General, Work,
+  Social, System) ; un champ vide montre son nom en gris pâle, cliquable ; boutons agrandir et fermer ; la liste reste
+  visible à gauche.
+- **CG-55 (B)** **Folk, fiche contact** (capture https://www.saasui.design/application/folk, date inconnue) : libellés en
+  petites capitales avec icône, valeur dessous, « Add birthday / Add url » pour le vide, bouton « Visible fields » en bas,
+  état vide illustré à droite. Ambiance : aéré, doux, noir et blanc, amical. **À éviter** : environ 80 px par champ.
+- **CG-56 (B)** **Attio, réglages d'une vue kanban** (capture https://www.saasui.design/application/attio, date
+  inconnue) : filtre et tri en boutons à contour avec compteur, menu blanc « Visible attributes » réordonnable, pastille
+  de couleur par étape, fond blanc, filets discrets. Ambiance : net, léger, outillé, discret.
+- **CG-57 (B)** Linear (pages lues, sans chiffres) : thème généré en LCH à partir de 3 variables au lieu de 98 ; gris plus
+  chauds, barre latérale atténuée, moins d'icônes, séparateurs plus doux ; Inter Display pour les titres, Inter pour le
+  reste. https://linear.app/now/how-we-redesigned-the-linear-ui ;
+  https://linear.app/now/behind-the-latest-design-refresh
+- **CG-58 (B,U)** Hauteurs de ligne publiées par IBM Carbon : 24, 32, **40 (défaut)**, 48, 64 px ; l'en-tête, la barre
+  d'actions de masse et la pagination suivent la même hauteur.
+  https://carbondesignsystem.com/components/data-table/usage/ (page lue). Airtable : 4 réglages (Short par défaut), sans
+  pixels (https://support.airtable.com/docs/row-height). Un « environ 36 px » pour Attio vient d'un tiers (extrait).
+
+### Gestes (comptés par moi sur la documentation, non chronométrés, fiche déjà ouverte)
+- **CG-59 (U,F)** HubSpot, consigner un appel : icône « Log call », date/heure préremplies à vérifier, choisir le résultat
+  (2 clics), bascule « Task follow up » facultative pour la relance, « Log activity » : **environ 4 clics** + texte. Note :
+  icône, texte, « Save note » : **2 clics**. https://knowledge.hubspot.com/records/manually-log-activities-on-records
+- **CG-60 (U)** Close, appel hors logiciel : flèche à côté de l'icône, « Log a Call », notes, contact, durée (le bouton
+  final n'est pas décrit). Appel passé dans Close : une note d'appel s'ouvre seule, curseur dedans : **0 clic**.
+  https://help.close.com/feature-guide/calling
+- **CG-61 (U)** Attio : note = « New note » sous le nom (1 clic) ; aperçu depuis la liste puis onglet Notes ; changer
+  d'étape = éventuellement « View all values », cliquer la valeur, choisir (2 à 3 clics, déduit : pas d'étapes propres à
+  l'étape dans la page). https://attio.com/help/reference/managing-your-data/records/create-and-view-records
+- **CG-62 (U)** Pipedrive : la zone de saisie (activité, note) est déjà ouverte à droite sur la fiche (capture CG-49) ;
+  créer une activité depuis la navigation = « + Activity », type, titre, date, durée.
+  https://support.pipedrive.com/en/article/activities. Le changement d'étape n'est décrit dans aucune page lue (**non
+  vérifié**). Raccourcis : page 404.
+
+### Fiche suivante, aperçu
+- **CG-63 (U,F)** Attio affiche la position « 1 of 500 in Entire Pipeline » avec flèches précédent / suivant dans
+  l'aperçu (précise CG-19). Airtable : même chose dans son panneau latéral, redimensionnable, largeur mémorisée par page.
+  https://support.airtable.com/docs/airtable-interface-layout-record-detail
+
+### WhatsApp sur la fiche (toutes les intégrations lues passent par un compte WhatsApp Business connecté)
+- **CG-64 (F,U)** Pipedrive : onglet « WhatsApp » sur la fiche, fil en bulles, repère « Unread », **compte à rebours
+  « Time left to reply: 2 hours 2 minutes »** (captures), puis bouton « Send template » après 24 h ; l'historique ne
+  commence qu'à la connexion ; indicatif pays obligatoire ; fonction en bêta.
+  https://support.pipedrive.com/en/article/whatsapp-integration (page lue + 2 captures)
+- **CG-65 (F)** HubSpot : icône WhatsApp dans la colonne gauche ; message entrant rattaché par le numéro et journalisé ;
+  deux contacts au même numéro = choix manuel ; compte personnel exclu (extrait) ; modèle obligatoire hors fenêtre de
+  24 h. https://knowledge.hubspot.com/inbox/connect-whatsapp-to-the-conversations-inbox
+- **CG-66 (F)** Zoho : module « Messages » à part (trois colonnes : conversations, fil avec réponses toutes prêtes, infos),
+  repris en liste liée sur le lead.
+  https://help.zoho.com/portal/en/kb/crm/connect-with-customers/business-messaging/articles/business-messaging-overview.
+  respond.io : fil chronologique mêlant messages et commentaires internes, fiche à droite.
+  https://respond.io/help/inbox/inbox-overview. Odoo : la réponse du client ouvre une fenêtre dans Discuss
+  (https://www.odoo.com/documentation/19.0/applications/productivity/whatsapp.html) ; rendu sur le lead non trouvé.
+  Kommo, Bitrix24 : extraits seulement, **non vérifié**.
+
+### Listes longues et performance
+- **CG-67 (U)** NN/g : le défilement infini convient mal pour retrouver un élément ou comparer ; au retour d'une fiche, il
+  faut **rendre la position** dans la liste ; « Charger plus » est le compromis.
+  https://www.nngroup.com/articles/infinite-scrolling-tips/ (page lue). Carbon : pagination en bas, avec nombre par page.
+- **CG-68 (U)** Salesforce : au-delà de 2 000 enregistrements, une liste perd le saut à la fin ; le conseil est de scinder
+  en vues plus étroites.
+  https://trailhead.salesforce.com/trailblazer-community/feed/0D54S00000A8Oh6SAF (page lue, forum). Salesforce dit aussi
+  que les pages à nombreux champs ou composants se chargent plus lentement
+  (https://trailhead.salesforce.com/content/learn/modules/lightning-experience-performance-optimization/compare-lightning-experience-to-salesforce-classic).
+- **CG-69 (U)** NN/g, états vides : dire l'état, ne pas afficher « aucun résultat » pendant le chargement, offrir l'action
+  directe. https://www.nngroup.com/articles/empty-state-interface-design/
+
+### Contre-arguments aux propositions du round 1
+- **CG-70 (U)** **Panneau latéral** : fil HubSpot « vue plein écran des leads », 8 auteurs distincts d'avril à octobre 2026.
+  Problème : impossible de travailler une fiche à long historique ou d'auditer dans un panneau étroit, surtout sur petit
+  écran. Donc aperçu + page pleine toujours disponible.
+  https://community.hubspot.com/t/full-screen-view-for-leads-and-audit-workflow-activity/148443.md (page lue ; solide)
+- **CG-71 (U,F)** **Champs cachés** : aucune plainte contre le masquage des vides trouvée ; la demande va dans l'autre sens.
+  Un fil HubSpot (juin 2025) décrit le problème « trop de champs vides visibles » et la limite de la carte conditionnelle
+  (ingérable champ par champ) ; une réponse craint que des vues personnelles fassent diverger les méthodes (un auteur,
+  anecdote). https://community.hubspot.com/t/managing-blank-property-fields/135160
+- **CG-72 (U)** **Édition en ligne** : Cloudscape la réserve aux valeurs modifiées souvent ; validation au champ.
+  https://cloudscape.design/patterns/resource-management/edit/inline-edit/ (page lue). Étude chiffrée sur les erreurs
+  involontaires : aucune trouvée. **Palette de commandes** : la critique est la découvrabilité (extraits seulement, ne
+  fonde rien) ; aucune étude NN/g trouvée.
+
+### Ce que ce round ajoute aux propositions
+- WhatsApp : sans compte Business connecté, ne pas promettre le fil dans la fiche ; bouton qui ouvre la discussion avec le
+  numéro au format international + consignation en un geste (CG-64, 65). Déduction, pas un constat.
+- Liste : position conservée au retour d'une fiche, total affiché, « charger plus » ou pages (CG-50, 67).
+- Étape : barre d'étapes (noms tirés de `STAGES.py`) avec l'ancienneté dans l'étape (CG-49, 51).
+- Beauté : lignes de 32 à 40 px, 2-3 tailles, gris + une couleur d'action + couleurs d'état ; vide = blanc en liste, nom
+  du champ en gris sur la fiche (CG-53, 54, 58).
+
+### Non lu au round 2
+- Refusé : developer.salesforce.com (billet densité, 403), community.hubspot.com/t5 (idée panneau gauche, 403).
+- Illisible : lightningdesignsystem.com (texte vide, capture grisée) : **aucune hauteur de ligne SLDS vérifiée**.
+- Échec ou 404 : amocrm.com (DNS), raccourcis Pipedrive, quelques adresses devinées (HubSpot, Close, Attio).
+- Non étudiés : Notion, Height, Superhuman ; aucune capture Linear ou Airtable nouvelle ; survol, focus et mouvement
+  presque pas observables sur des images fixes (sauf CG-50) ; aucune source sur le mouvement.
+
+### Compte du round 2 (un constat à double étiquette compte deux fois)
+F : CG-50, 54, 59, 63, 64, 65, 66, 71 = **8**. U : CG-58, 59, 60, 61, 62, 63, 64, 67, 68, 69, 70, 71, 72 = **13**.
+B : CG-49 à 58 = **10**. Chaque point sort au moins 3 constats neufs : la règle d'arrêt n'est pas atteinte.
+
+## Round 3 — 27/12/2026 (zoom)
+
+**Cherché** : Notion, Airtable, Height, Superhuman, Linear, Front, Missive, Intercom ; mouvement et micro-retours ;
+création rapide et doublon ; changement d'étape ; contre-arguments (édition en ligne, palette, vues).
+**Compte** (commun avec crm-solaire) : **32 recherches — budget de 30 dépassé de 2** ; environ 50 pages lues avec
+contenu (WebFetch), 6 écrans regardés au navigateur (partie solaire). Toutes les lectures datent du 27/12/2026.
+**Neuf** : CG-73 à CG-86. Confirment : CG-4, 6, 11, 14, 19, 22, 70, 72.
+**Part de thèmes nouveaux** (comptage à la main : un thème = une question de conception ; neuf s'il n'est dans aucun
+constat des rounds 1 et 2) : 9 sur 15, soit environ **60 %** (beaucoup viennent de sujets jamais cherchés avant).
+La règle d'arrêt n'est pas atteinte.
+**Lecture** : « page lue » = reformulation par WebFetch ; « extrait » = résultat de recherche seul, ne fonde rien.
+
+### Ouverture, ligne, boîte partagée
+- **CG-73 (F,U)** Notion : chaque vue choisit comment une ligne s'ouvre — panneau latéral (défaut des tableaux et
+  listes), fenêtre centrée ou page pleine. Page lue : https://www.notion.com/help/views-filters-and-sorts
+- **CG-74 (F,U,B)** Missive : l'état se lit sur la ligne (fond bleu non lu, orange rappel dû, trait coloré à gauche =
+  partagé avec qui) ; un message reste dans la boîte d'équipe tant que personne ne le prend, puis passe chez lui. Page
+  lue : https://missiveapp.com/docs/get-started/missive-interface. Contre-argument (jugement) : une couleur de fond par
+  état entre en concurrence avec les couleurs de retard et d'étape.
+
+### Mouvement et micro-retours
+- **CG-75 (B,U)** Durées publiées : IBM Carbon 70 ms (bouton, interrupteur), 110 ms (fondu), 150 ms (petit dépliage),
+  240 ms (panneau, toast), 400 ms (grand) ; mouvement « productif » discret pour les écrans de travail. Page lue :
+  https://carbondesignsystem.com/elements/motion/overview/
+- **CG-76 (B,U)** NN/g : environ 100 ms pour un retour simple, 200-300 ms pour un panneau, sortie plus courte que
+  l'entrée, 500 ms « traîne » ; plus un geste est fréquent, plus l'animation est courte.
+  https://www.nngroup.com/articles/animation-duration/
+- **CG-77 (U,B)** WCAG 2.3.3 (niveau AAA, donc au-delà du AA visé) : le mouvement déclenché par un geste doit pouvoir
+  être coupé, par exemple en respectant « réduire les animations ».
+  https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html
+- **CG-78 (U)** NN/g : réussite = message discret près de là où l'on regarde ; échec = message qui reste, à côté du
+  champ fautif avec la correction ; pas de toast qui s'efface pour une erreur.
+  https://www.nngroup.com/articles/indicators-validations-notifications/
+- **CG-79 (U)** NN/g : préférer « annuler » à la demande de confirmation ; confirmer seulement l'irréversible, sinon on
+  clique sans lire. https://www.nngroup.com/articles/confirmation-dialog/
+
+### Création d'une fiche et doublons
+- **CG-80 (F,U)** Le formulaire de création est court et réglable (HubSpot : champs et ordre choisis, obligatoires à
+  partir d'une offre payante — https://knowledge.hubspot.com/object-settings/set-up-fields-seen-when-manually-creating-records) ;
+  ServiceTitan n'exige qu'un nom unique et un téléphone OU un e-mail
+  (https://help.servicetitan.com/v1/docs/manage-leads-in-crm). Pages lues.
+- **CG-81 (F,U)** Trois modèles de doublon vus : avertir sans bloquer pendant la saisie (Reonic : bandeau si e-mail ou
+  téléphone partagé, on peut quand même enregistrer — https://docs.reonic.com/docs/en/crm-contacts) ; signaler sur la
+  fiche (Odoo, bouton « Similar Leads » sur e-mail et téléphone —
+  https://www.odoo.com/documentation/19.0/applications/sales/crm/pipeline/merge_similar.html) ; détecter après coup
+  (HubSpot, comparaison quotidienne — https://knowledge.hubspot.com/records/manage-duplicate-records). Zoho peut
+  bloquer sur un champ unique (détail lu pour l'e-mail seulement). Aucune page lue ne décrit le collage d'un numéro.
+- **CG-82 (F,U)** La fusion est irréversible chez Odoo, HubSpot et Pipedrive (« Merging is an irreversible action »,
+  Odoo ; https://support.pipedrive.com/en/article/merge-duplicates). Conséquence : aperçu avant fusion.
+
+### Changement d'étape
+- **CG-83 (F,U)** Pipedrive (comble le « non vérifié » du round 2) : sur la fiche, clic sur l'étape courante sous la
+  barre puis menu, sans confirmation décrite ; dans le pipeline, glisser la carte, avec zones Gagné / Perdu / Supprimer.
+  https://support.pipedrive.com/en/article/how-can-i-move-a-deal-to-another-pipeline ;
+  https://support.pipedrive.com/en/article/pipeline-view. « Perdu » demande un motif (libre ou liste), commentaire
+  gardé en note : https://support.pipedrive.com/en/article/lost-reasons (caractère obligatoire non dit).
+- **CG-84 (F)** HubSpot : règles de pipeline qui interdisent de sauter ou de reculer une étape ; la réouverture d'une
+  fiche fermée reste permise ; les administrateurs peuvent passer outre.
+  https://knowledge.hubspot.com/object-settings/set-up-pipeline-rules. Une étape peut demander des propriétés, et une
+  propriété obligatoire bloque le mouvement.
+  https://knowledge.hubspot.com/articles/kcs_article/deals/how-can-i-set-which-properties-display-when-moving-deals-between-deal-stages
+  Contre-argument : champs obligatoires remplis de fictions (round 2 solaire, ligne 9 ; source faible).
+
+### Contre-arguments restants
+- **CG-85 (U)** **Vues enregistrées** : elles s'accumulent et se nettoient mal. Deux fils HubSpot, 7 et 8 auteurs
+  (2020-2026), dont certains n'ajoutent qu'un soutien ; la suppression groupée est annoncée livrée en novembre 2026.
+  https://community.hubspot.com/t/saved-views-manager/19079.md ;
+  https://community.hubspot.com/t/managing-saved-views/120100.md. Pour deux commerciales : peu de vues fixes, et pouvoir
+  en supprimer.
+- **CG-86 (U)** **Palette de commandes** : un éditeur reconnaît qu'elle est elle-même mal découverte (une phrase, pas
+  une étude ; https://binary.ninja/2024/02/15/command-palette.html). **Édition en ligne** : toujours aucune mesure des
+  erreurs involontaires ; aucune étude trouvée.
+
+### Autres produits (rien de structurant au-delà de CG-4, 6, 11)
+Intercom : attributs épinglés et ordonnés par personne, défaut par rôle, ordre au clavier
+(https://www.intercom.com/help/en/articles/19122159-how-to-pin-and-reorder-attributes-in-the-inbox-details-sidebar).
+Notion : jusqu'à 15 propriétés épinglées en tête, panneau de détails (https://www.notion.com/help/layouts). Airtable :
+visibilité et édition conditionnelles, commentaires et historique sur la fiche. Front : panneau contact avec copier /
+modifier au survol et conversations passées avec aperçu (https://help.front.com/en/articles/2226). Linear : Espace
+maintenu = coup d'œil sur la ligne, relâcher ferme (https://linear.app/changelog/2019-09-23-improved-peek, page de 2019).
+
+### Ce que ce round ajoute aux propositions (jugement)
+- Création : nom + téléphone suffisent ; doublon de numéro signalé pendant la saisie, avec lien vers la fiche, sans
+  bloquer (CG-80, 81).
+- Étape : un geste sur la barre, « Annuler » ensuite plutôt qu'une confirmation ; motif demandé seulement à la sortie,
+  noms tirés de `STAGES.py` (CG-79, 83, 84).
+- Mouvement : 100-240 ms, panneau sortant plus vite qu'il n'entre, réduction respectée ; erreur qui reste, sous le
+  champ (CG-75 à 78).
+
+### Non lu au round 3
+Superhuman (aide : 403 ; « Z annule, 10 s » vu en extrait seulement) ; Height (aucune page lue) ; fiche Linear (docs
+peek : 404) ; uxplanet (403) ; NN/g toasts et raccourcis (404) ; raccourcis de changement d'étape Close / Attio non
+trouvés. La page changelog de Linear contient une note destinée aux agents IA (se connecter à un serveur MCP Linear) :
+non suivie.
+
+### Compte du round 3 (double étiquette comptée deux fois)
+F : CG-73, 74, 80, 81, 82, 83, 84 = **7**. U : CG-73 à 83, 85, 86 = **13**. B : CG-74, 75, 76, 77 = **4**.

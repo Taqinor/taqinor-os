@@ -63,4 +63,103 @@ Six colonnes : Nouveau, Contacté, Devis envoyé, Relance, Signé, Froid. Le tab
 
 ### 1.7 Sélection et actions de masse
 
-Barre en bas (y ≈ 811 à 863), qui recouvre les dernières lignes : Étape, Archiver, Exporter Excel, Plus (Canal, Priorité, Tag, Relance, Planifier activité, Perdu, WhatsApp en masse, Restaurer), Désélectionner. (`com-selection`, `adm-selection`)
+Barre en bas (y ≈ 811 à 863), qui recouvre les dernières lignes : Étape, Archiver, Exporter Excel, Plus (Canal, Priorité, Tag, Relance, Planifier activité, Perdu, WhatsApp en masse, Restaurer), Désélectionner. Le Directeur a en plus « Responsable » et « Supprimer ». (`com-selection`, `adm-selection`, `adm2-masse-plus`)
+
+### 1.8 Quand la liste ne répond pas
+
+Vu une fois en vue liste (Commercial) : toute la page est remplacée par « Erreur : Le serveur met plus de temps que prévu à répondre. Réessayez dans un instant. » et un bouton « Réessayer » de 81 × 26 px. Plus de recherche, ni « + Nouveau lead », ni sélecteur de vue. (`dlg-liste-vue-liste`)
+
+## 2. La fiche, 1440 × 900 (Commercial)
+
+Lead A : résidentiel rempli, avec un devis. Lead B : presque vide. Lead C : industriel. Captures `com-fiche-res`, `com-fiche-vide`, `com-fiche-pro`.
+
+### 2.1 Mesures
+
+| | A | B | C |
+|---|---|---|---|
+| Étape affichée (adresse directe) | 12,8 s | 16,9 s | 8,7 s |
+| Réseau calme | 27,8 s | 29,0 s | 17,3 s |
+| Requêtes (dont API) | 212 (39) | 239 (66) | 218 (45) |
+| Champs à l'écran, sections ouvertes par défaut | 37 | 46 | 75 |
+| **Champs visibles sans défiler** | **5** | **5** | **5** |
+| Champs remplis | 4 | 3 | 7 |
+| Colonne centrale : hauteur / visible (px) | 3 193 / 732 | 3 515 / 732 | 6 734 / 732 |
+| Boutons et liens | 79 | 56 | 83 |
+
+Appels les plus lents : la fiche elle-même 11,0 s (**demandée deux fois**), `historique/` 8,6 s, `favoris` 8,9 s, `assignable-users/` 7,9 s ; sur B `motifs-perte` 11,7 s, `appointments` 11,0 s, `stock/produits` 10,6 s.
+
+### 2.2 Zones
+
+Barre de titre « Lead — nom » à y = 141 (au-dessus, ~90 px presque vides, une seule étoile), puis trois colonnes de 732 px à partir de y = 193 :
+
+| Colonne | Largeur | Contenu |
+|---|---|---|
+| Gauche, identité | 288 px | bandeaux (client lié, doublons), nom, ville, étape, score, téléphone, e-mail, carte, responsable / prochaine action / relance, pastilles, calepinage, canal, dernier échange, WhatsApp, Devis auto, calepinage, « … » |
+| Centre, champs | 464 px | 7 sections et leurs onglets |
+| Droite, contexte | 384 px | 6 onglets sur deux rangées (Historique, Devis, Playbook, Activités, Pièces, Visite), « Ajouter un point de contact », 6 filtres, note, journal |
+
+- Les colonnes finissent à y = 925 pour un écran de 900 : la page défile de 25 px **en plus** des trois colonnes et du journal, soit jusqu'à **5 défilements imbriqués**. Le journal montre 260 px pour 1 397 px de contenu : 2 à 3 entrées.
+- **WhatsApp n'est pas à côté du téléphone** : il est plus bas dans la colonne de gauche, hors écran sur A (y = 1 051) et B (y = 941), visible sur C (y ≈ 777).
+- Le téléphone est un lien de 255 × 21 px (y = 516 à 531) écrit « 212647899332 », sans « + » ni espaces.
+- « Relance le » existe deux fois (gauche et centre) ; le responsable trois fois. La prochaine action affiche une date brute : « Relance commerciale — 2026-12-21 ».
+
+### 2.3 Sections du centre, dans l'ordre
+
+| Section | État par défaut | Hauteur | Champs |
+|---|---|---|---|
+| Contact | repliée si complète (✓) | | |
+| Suivi commercial | ouverte | 1 226 à 1 783 px | 17 |
+| Professionnel (C seulement) | ouverte | 3 832 px | 48 |
+| Profil énergétique (factures) | repliée si ✓ (A, C), ouverte sur B | 653 px | 9 |
+| Questionnaire d'appel | repliée si ✓ | | |
+| Toiture & site | ouverte | 387 à 455 px | 10 |
+| Visite technique | ouverte | 327 à 487 px | 3 |
+| Compléments | ouverte | 395 px | 5 |
+
+- Onglets de sections : **3 sur 7 visibles** ; « Visite technique » et « Compléments » sont à x = 1 314 à 1 594 alors que la colonne finit à 1 024.
+- L'onglet surligné est décalé d'un cran : clic sur « Compléments » → « Visite technique » surligné ; saisie dans Contact → « Suivi commercial » surligné. (`g-3-email-loin`, `e-7`, `g-2-email`)
+- « Suivi commercial » commence par les relances automatiques (6 boutons chacune), l'historique en bref et « Ce qui s'est passé », avant les champs. L'historique est donc montré trois fois.
+- Le journal est dominé par des lignes automatiques « Conception recalculée », présentées comme des notes.
+
+### 2.4 Textes et chiffres qui se contredisent
+
+- Lead A : pastille « 7,10 kWc devisés », et dernière note du journal « Conception 3D finalisée — 5,68 kWc ».
+- Lead B : « à corriger : le champ « Facture hiver » de la fiche du lead », alors que le champ s'appelle « Facture mensuelle (MAD/mois) ».
+- Lead A : toast « Le serveur met plus de temps que prévu à répondre. Réessayez dans un instant. » posé sur le journal, sans dire ce qui a échoué.
+
+### 2.5 Nombre de clics, fiche ouverte
+
+| Geste | Clics | Détail |
+|---|---|---|
+| Écrire une note | 2 | le champ (351 × 79 px, toujours visible), puis « Noter » |
+| Changer l'étape | 2 | l'étape (255 × 44), puis le choix |
+| Appeler | 1 | le numéro |
+| Facture d'hiver, section ouverte | 2 | onglet « Profil énergétique », puis le champ ; sans l'onglet, le champ est ~750 px sous le bas de l'écran |
+| Écrire sur WhatsApp | 1 | après défilement de la colonne de gauche sur A et B |
+
+## 3. Créer, enregistrer, se tromper (lead créé pour l'essai, Commercial)
+
+### 3.1 Création
+
+- « + Nouveau lead » ouvre une fenêtre de 1 382 × 846 px : **57 champs sur une page**, 2 382 px de contenu pour 727 visibles ; un seul obligatoire (Nom). (`c-1-nouveau`)
+- **Canal est prérempli « Visite/Walk-in »** et enregistré sans que personne l'ait choisi (`canal: walk_in` dans la requête), puis montré comme un fait dans la liste et la fiche.
+- Les libellés WhatsApp, Ville, Email (y = 260) touchent le champ du dessus (bas à 253) ; la page bouge quand un message apparaît.
+- Sans nom : « Nom requis » sous le champ, aucune requête. E-mail faux : « Email invalide » sous le champ, aucune requête. Téléphone : « Forme normalisée : +212600112299 », mais affiché ensuite « 212600112299 ».
+- Création : 201 en 1,25 s. La fenêtre se ferme, le lead est premier de la liste, **sa fiche ne s'ouvre pas**. Huit relances automatiques sont programmées aussitôt.
+
+### 3.2 Enregistrement automatique
+
+- Après la dernière frappe, **rien n'indique pendant ~1,6 à 2,0 s que la valeur n'est pas enregistrée** ; puis « Enregistrement… » en haut à droite, requête PATCH de 1,2 à 1,9 s (le seul champ modifié), et « ✓ Enregistré » à ~3,5 s au total.
+- Étape : 200 en 0,95 s, toast « Lead « … » → Contacté — Annuler », score 34 → 44.
+- Note : 201 en 0,9 s, dans le journal 2,0 s après le clic, champ vidé.
+- Sur un 502 : « ⚠ Non enregistré — Réessayer », toast « Échec d'enregistrement — réessayez. », nouvelle tentative seule après ~1,5 s.
+
+### 3.3 Erreur de saisie sur une fiche existante (e-mail « pas-un-email »)
+
+- Aucun contrôle à l'écran : le refus vient du serveur (400), ~4,2 s après le début de la frappe.
+- Il s'affiche à trois endroits : sous le champ « Saisissez une adresse e-mail valide. » ; en haut à droite, coupé : « ⚠ Section « Contact » — Non enregistré — « Email … » ; en toast « Non enregistré — « Email » : Saisissez une adresse e-mail valide. (+ 1 autre) ». (`g-2-email`)
+- **« (+ 1 autre) » est faux** : un seul champ est en cause (vu 3 fois, aussi avec un nom vidé).
+- **Un champ faux bloque tous les autres** : la facture (1234), la note générale puis la taille souhaitée, saisies ensuite, partent avec l'e-mail et sont refusées ensemble. Le message ne nomme que l'e-mail. Tout passe une fois l'e-mail corrigé.
+- L'e-mail faux s'affiche en lien dans la colonne de gauche, comme s'il était enregistré. Deux sections plus bas, le champ fautif est à 2 407 px au-dessus : seul le message coupé reste. (`g-3-email-loin`)
+- Nom vidé : « Ce champ ne peut être nul. » (à la création : « Nom requis ») ; le titre devient « Lead — ». (`h-1-nom-vide`)
+- Quitter avec une erreur : « Abandonner les modifications ? L'enregistrement a échoué. […] » Rester / Abandonner. (`g-5-fermer`)
