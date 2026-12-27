@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import { initState } from './draftCore'
 import TimelineTab from './TimelineTab'
+import { resolveCss } from '../../../test/readCss.mjs'
 import { matchesTimelineFilter, TIMELINE_FILTERS } from './timelineFiltres'
 
 /* LW20 — `TimelineTab` : en-tête multi-touch (points-contact/, silencieux si
@@ -386,5 +387,52 @@ describe('PACT104 — ajout manuel d’un point de contact (collection racine, a
     await user.click(screen.getAllByRole('button', { name: 'Enregistrer' })[0])
 
     await waitFor(() => expect(toastError).toHaveBeenCalled())
+  })
+})
+
+describe('Zone de note — ordre fondateur : 3 à 8 lignes, pleine largeur, puis défilement', () => {
+  const PLACEHOLDER = 'Écrire une note (appel, commentaire…)'
+
+  it('la feuille de style livrée, appliquée au composer rendu, pose ses bornes', () => {
+    const style = document.createElement('style')
+    style.textContent = resolveCss(`${globalThis.process.cwd()}/src/index.css`)
+    document.head.appendChild(style)
+    try {
+      renderTab()
+      const champ = screen.getByPlaceholderText(PLACEHOLDER)
+      const saisie = getComputedStyle(champ)
+      // Bornes en `em` : elles suivent la police et le zoom.
+      expect(saisie.minHeight).toMatch(/3 \* 1\.45em|4\.35em/)
+      expect(saisie.maxHeight).toMatch(/8 \* 1\.45em|11\.6em/)
+      expect(saisie.overflowY).toBe('auto')
+      expect(saisie.resize).toBe('none')
+      expect(saisie.width).toBe('100%')
+      // La boîte est une colonne : les boutons ne s'étirent pas avec le champ.
+      const boite = getComputedStyle(champ.closest('.chatter-note-box'))
+      expect(boite.flexDirection).toBe('column')
+      expect(boite.alignItems).toBe('stretch')
+      expect(getComputedStyle(document.querySelector('.chatter-note-actions')).display).toBe('flex')
+    } finally {
+      style.remove()
+    }
+  })
+
+  it('la hauteur suit le contenu, mesurée champ remis à « auto », sans borne en JS', () => {
+    let contenu = 5000
+    const mesures = []
+    const espion = vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function mesurer() { mesures.push(this.style.height); return contenu })
+    try {
+      const props = { state: leadState(), historique: [], refreshHistorique: vi.fn(), setComposer: vi.fn(), resetComposer: vi.fn() }
+      const { rerender } = render(<TimelineTab {...props} composer={composerBase({ note: 'long' })} />)
+      const champ = screen.getByPlaceholderText(PLACEHOLDER)
+      expect(champ.style.height).toBe('5000px')
+      contenu = 40
+      rerender(<TimelineTab {...props} composer={composerBase({ note: 'court' })} />)
+      expect(champ.style.height).toBe('40px')
+      expect(mesures).toEqual(['auto', 'auto'])
+    } finally {
+      espion.mockRestore()
+    }
   })
 })
