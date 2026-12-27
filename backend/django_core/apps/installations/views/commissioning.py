@@ -33,6 +33,7 @@ from ..models import (
     Reserve,
 )
 from ..permissions import FicheReserveeAuBureau
+from ..photos_pv import exiger_retirable
 from ..pieces_retirees import sans_pieces_retirees
 from ..serializers_commissioning import (
     CommissioningRecordSerializer, CommissioningIVReadingSerializer,
@@ -393,9 +394,12 @@ class PhotoReserveView(ReserveDuChantierMixin, APIView):
             reserve = self._reserve_verrouillee(chantier, rid)
             if getattr(reserve, 'retiree_le', None):  # champ du lot srv-terrain
                 raise ConflitEtat({'detail': 'Réserve retirée : elle ne reçoit plus de photo.'})
-            reserve.photo = photo_a_joindre(sans_pieces_retirees(Attachment.objects).filter(
+            nouvelle = photo_a_joindre(sans_pieces_retirees(Attachment.objects).filter(
                 company=chantier.company, content_type=ct,
                 object_id=chantier.id, mime__startswith='image/'), photo_id, request.user)
+            if reserve.photo_id and reserve.photo_id != nouvelle.pk:  # D-CHL5-96
+                exiger_retirable(reserve.photo, request=request, remplacee=True)
+            reserve.photo = nouvelle
             reserve.save(update_fields=['photo', 'date_modification'])
             activity.log_note(chantier, request.user,
                               f'Photo jointe à la réserve : {reserve.description}')
