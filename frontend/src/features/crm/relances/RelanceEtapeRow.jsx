@@ -26,6 +26,7 @@ import {
 import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
 import { recouvrirEcran, useCarteDoree } from '../../onboarding/priseEnMain/commun'
+import WhatsAppLigneExemple from '../../onboarding/priseEnMain/WhatsAppLigneExemple'
 
 /* ============================================================================
    MRY31 — `RelanceEtapeRow` EXTRAIT de `pages/crm/RelancesDuJourWidget.jsx`
@@ -467,6 +468,8 @@ export default function RelanceEtapeRow({
   panneauAppelInitial = false,
   // PEM16 — une SEULE ligne par écran porte les ancres de la prise en main.
   porteAncres = false,
+  // K20 — ligne d'EXEMPLE déjà faite, geste WhatsApp encore à faire : elle garde ce bouton.
+  whatsappExemple = false,
 }) {
   const ancre = (cle) => (porteAncres ? `geste-${cle}` : undefined)
   // CAD80 — un brouillon de note laissé par un appel (page rechargée au
@@ -1287,6 +1290,9 @@ export default function RelanceEtapeRow({
             </Button>
           )}
         </div>
+      )}
+      {readOnly && whatsappExemple && (
+        <WhatsAppLigneExemple leadId={etape.lead} telephone={etape.lead_telephone} ancre={ancre('envoyer-whatsapp')} />
       )}
       {/* CAD82 — sous chaque bouton désactivé, sa raison exacte (numéro
           absent vs droits PII), jamais un bouton mort sans cause. */}

@@ -19,6 +19,8 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/relancesSuiviM
   marquerRelanceEtapeSautee: vi.fn(() => Promise.resolve({ data: {} })),
   reporterRelanceEtape: vi.fn(() => Promise.resolve({ data: {} })),
   aToucheExempleAFaire: vi.fn(() => Promise.resolve(false)),
+  getMessagePremiereTouche: vi.fn(() => Promise.resolve({ data: {
+    message: 'Bonjour', crochets: [], wa_url: 'https://wa.me/212600000000?text=Bonjour' } })),
 }))
 
 // SUIVI-REFUS — seul `toastError` est remplacé (pour prouver qu'un refus NOMMÉ
@@ -715,6 +717,26 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     await waitFor(() => expect(aVenir ? detail.montrer : detail.sinon).toHaveBeenCalled())
     expect(screen.getByRole('tab', { name: '7 prochains jours' })).toHaveAttribute('aria-selected', String(aVenir))
     if (aVenir) expect(await screen.findByTestId('relance-etape-row')).toBeInTheDocument()
+  })
+
+  it('K20 — « Appel noté » : la ligne d’exemple faite garde WhatsApp tant que le geste reste à faire', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [
+      ligne(1, 10), ligne(3, 12, { exemple: true, statut: 'fait', lead_telephone: '+212600000000' })] } })
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    try {
+      mount()
+      await screen.findByRole('complementary', { name: 'Ma prise en main' })
+      const [exemple, vraie] = screen.getAllByTestId('relance-etape-row')
+      const bouton = within(exemple).getByRole('button', { name: 'WhatsApp' })
+      expect(bouton).toHaveAttribute('data-aide', 'geste-envoyer-whatsapp')
+      // Jamais un vrai client : sa ligne ne porte aucun repère.
+      expect(vraie.querySelector('[data-aide]')).toBeNull()
+      await waitFor(() => expect(crmApi.getMessagePremiereTouche).toHaveBeenCalledWith(12))
+      fireEvent.click(bouton)
+      expect(ouvrir).toHaveBeenCalledWith('https://wa.me/212600000000?text=Bonjour', '_blank', 'noopener')
+      expect(post).toHaveBeenCalledWith('/crm/leads/12/whatsapp-ouvert/', undefined, { suppressErrorToast: true })
+    } finally { ouvrir.mockRestore() }
   })
 
   it('la fiche d’exemple est la première ligne et n’entre pas dans le compte', async () => {
