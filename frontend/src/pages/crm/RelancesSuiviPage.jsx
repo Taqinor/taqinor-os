@@ -285,9 +285,14 @@ export default function RelancesSuiviPage() {
   // par un spinner : les lignes étaient démontées et toute fenêtre ouverte
   // (planification de la visite) disparaissait avec elles. Le spinner ne vaut
   // que pour un onglet ou un filtre qui change.
-  const charger = ({ enPlace = false } = {}) => {
+  // La fenêtre (onglet, responsable) des lignes réellement servies.
+  const servie = useRef(null)
+  const charger = ({ enPlace: demandeEnPlace = false } = {}) => {
     let active = true
     const { date_debut, date_fin } = bornes
+    const fenetre = `${onglet}|${owner}`
+    // « En place » n'a de sens que sur des lignes de CETTE fenêtre.
+    const enPlace = demandeEnPlace && servie.current === fenetre
     // setState différé au prochain microtask (jamais synchrone dans l'effet) —
     // évite react-hooks/set-state-in-effect, même patron que
     // `RelancesDuJourWidget.jsx`/`KpiRelancesPanel.jsx`.
@@ -297,6 +302,7 @@ export default function RelancesSuiviPage() {
     crmApi.getRelanceEtapesSuivi(params)
       .then((r) => {
         if (!active) return
+        servie.current = fenetre
         setDonnees(r.data)
         setPasAJour(false)
         setLueA(new Date().toISOString())
@@ -319,9 +325,14 @@ export default function RelancesSuiviPage() {
     return () => { active = false }
   }
 
-  useEffect(() => charger(),
+  // Seul le jour change (minuit, retour sur l'onglet) : relecture en place.
+  const fenetreDemandee = useRef(null)
+  useEffect(() => {
+    const jourSeul = fenetreDemandee.current === `${onglet}|${owner}`
+    fenetreDemandee.current = `${onglet}|${owner}`
+    return charger({ enPlace: jourSeul })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `charger` recrée une fermeture à chaque rendu (owner/today/onglet la referment déjà) ; l'ajouter provoquerait un rechargement à chaque frappe sans rien changer aux dépendances réelles. (D-ENF22)
-    [onglet, owner, today])
+  }, [onglet, owner, today])
 
   // Z22 A3-09 — « Prise en main » : la touche reportée de la fiche d'exemple est à venir.
   useEffect(() => {
