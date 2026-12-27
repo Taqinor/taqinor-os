@@ -149,9 +149,11 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
       const cadre = document.querySelector('.cal-coque-plein').getBoundingClientRect()
       const carte = document.querySelector('.cal-res-carte-mois').getBoundingClientRect()
       const noms = [...document.querySelectorAll('.cal-res-mois-noms > span')].map((x) => x.getBoundingClientRect())
-      return { visibles: noms.filter((r) => r.height > 0 && r.bottom <= Math.min(cadre.bottom, carte.bottom) && r.top >= Math.max(cadre.top, carte.top)).length, trace: document.querySelector('.cal-res-graphe .cal-res-mois').getBoundingClientRect().height }
+      return { visibles: noms.filter((r) => r.height > 0 && r.bottom <= Math.min(cadre.bottom, carte.bottom) && r.top >= Math.max(cadre.top, carte.top)).length, trace: document.querySelector('.cal-res-graphe .cal-res-mois').getBoundingClientRect().height, milieu: document.querySelector('.cal-res-milieu').getBoundingClientRect().height }
     })
     expect(m.visibles, `noms de mois entiers avec ${bandeaux} bandeau(x)`).toBe(12)
+    if (bandeaux < 2) expect(m.milieu, `le milieu garde sa plage (ACAL1832) avec ${bandeaux} bandeau(x)`).toBeGreaterThanOrEqual(260)
+    expect(m.milieu, 'plafond de la maquette').toBeLessThanOrEqual(448)
     expect(m.trace, `hauteur du tracé avec ${bandeaux} bandeau(x)`).toBeGreaterThanOrEqual(TRACE_PLANCHER_PX)
   }
 })
