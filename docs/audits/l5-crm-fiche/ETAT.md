@@ -48,6 +48,12 @@ Le worktree de cette session a été vidé vers 07:36, puis recréé par `git wo
 
 La suite de ce fichier est plus ancienne : en cas de désaccord, cette section l'emporte.
 
+### Réponses de Reda, 27/12 (suite)
+- Indicateur du premier contact : chacun voit sa portée (« vos leads ») ; Directeur et Administrateur voient toute l'équipe (L5F-076).
+- « Message préparé » : les modèles déjà dans les Paramètres, tels quels ; aucun texte neuf (L5F-235).
+- « Joint » : une visite acceptée compte (Q3 du suivi, L5F-267) ; transmis à la session suivi.
+- Reste ouvert : le seuil de 5 jours ouvrés, posé par la session suivi.
+
 ## Reprendre ici (27/12/2026, session de lancement)
 
 Branche de notes : `claude/loving-mclaren-fe7288`. Base : `origin/main@11dee73e6c`. Régime : EXISTANT.

@@ -345,7 +345,7 @@ La session « suivi » utilise aussi le journal d'appel : lui montrer le corps a
 Deux sujets : une PR par tâche. La première est décidée ; la seconde attend une réponse, et ne retient pas la première.
 - [ ] **L5F-075** Territoires commerciaux : retirer `TerritoireCommercial` si sa table est vide en production. Décidé par Reda le 27/12/2026. (modele e)
   Fichiers : `crm/models.py`, `crm/clients_selectors.py` (commentaire), `crm/urls.py` (commentaire), `crm/migrations/` (0168 ou suivante), `backend/django_core/apps/records/platform_baselines/handrolled_models.txt`. Fini quand : la session locale a compté les lignes en production, en lecture seule, AVANT le lot, et le nombre est dans la PR ; s'il vaut 0, le modèle est retiré et la migration se rejoue dans les deux sens ; sinon rien n'est touché et le contenu est montré à Reda.
-- [ ] **L5F-076** Indicateur du premier contact : chiffre de toute la société, ou de la portée de chacun. Attend la réponse de Reda (question pas encore reposée le 27/12/2026). (api 0.3)
+- [ ] **L5F-076** Indicateur du premier contact : chiffre de la portée de chacun, mention « vos leads » ; le Directeur et l'Administrateur voient toute l'équipe. Décidé par Reda le 27/12/2026. (api 0.3)
   Fichiers : `crm/leads_views.py`, `crm/kpis.py`. Fini quand : un test écrit la règle choisie avec deux commerciaux ; le texte de l'écran dit « toute l'équipe » ou « vos leads ».
 
 ## B2. File écran
@@ -823,7 +823,7 @@ Le dessin du parcours de relance (Fait, Reporter, Sauter, Script d'appel) appart
   Fichiers : `src/features/crm/relances/PanneauScriptAppel.jsx`, `src/features/crm/CallLogPopover.jsx`. Fini quand : la page est dans la PR et la session « suivi » a répondu ; aucun second panneau n'est créé.
 - [ ] **L5F-234** Ouvrir le journal dès l'appel lancé, ou à la main : note pendant l'appel, puis résultat, étape et relance en un envoi. (EX-F-08)
   Fichiers : `src/features/crm/CallLogPopover.jsx`, `workspace/IdentityRail.jsx`, `src/features/crm/CallLogPopover.test.jsx`. Fini quand : seul le résultat est obligatoire ; 1 requête, 1 entrée au journal ; fermer sans rien écrire n'écrit rien ; marche à 390 px ; « appeler, noter, changer l'étape » chronométré trois fois avant et après ; sans gain, on le retire.
-- [ ] **L5F-235** Choisir un texte dans « Message préparé, relu avant l'ouverture » (Premier contact, Demande de facture, Devis envoyé, Relance), le relire, ouvrir WhatsApp ; journal « Discussion ouverte ». Attend les textes de Reda. (EX-F-09)
+- [ ] **L5F-235** Choisir un texte dans « Message préparé, relu avant l'ouverture » (Premier contact, Demande de facture, Devis envoyé, Relance), le relire, ouvrir WhatsApp ; journal « Discussion ouverte ». Textes : les modèles déjà dans les Paramètres, tels quels (décidé par Reda le 27/12/2026 ; aucun texte neuf à attendre). (EX-F-09)
   Fichiers : `workspace/PanneauAction.jsx` (créé par E53), `workspace/LeadWorkspace.jsx`, `src/api/crmApi.js`. Fini quand : 2 clics jusqu'à WhatsApp ; texte modifiable ; absent pour un lead « ne plus contacter » ; les modèles et leurs noms viennent de `getMessageTemplates` (les quatre noms de la maquette sont des exemples), aucun prénom en dur ; contrôle E.
 
 ### E47. L'état de l'enregistrement et les modifications à deux (ÉCRAN, écran visible)
@@ -891,7 +891,7 @@ Elle tient son cahier dans `docs/audits/l5-crm-suivi/TACHES.md` (branche `claude
   Fichiers : `crm/urls.py`. Fini quand : les deux vues existent déjà sur la branche fusionnée du suivi ; `test_routes` montre exactement les routes ajoutées ; sans connexion 401, sans droit 403, autre société 404 ; aucune route existante ne change.
 
 ### S29. Une seule définition de « joint » (DÉFAUT, attend le suivi : SS18 et la réponse de Reda à sa question Q3)
-`ISSUES_JOINT = ('joint', 'interesse')` est écrit deux fois (`mesure_cadence.py`, `signaux.py`), et `ISSUES_CLIENT_JOINT` (`cadence_plan.py`) ajoute la visite acceptée. Q3 : une visite acceptée compte-t-elle comme « joint » ?
+`ISSUES_JOINT = ('joint', 'interesse')` est écrit deux fois (`mesure_cadence.py`, `signaux.py`), et `ISSUES_CLIENT_JOINT` (`cadence_plan.py`) ajoute la visite acceptée. Q3 : une visite acceptée compte-t-elle comme « joint » ? Réponse de Reda le 27/12/2026 : OUI, elle compte, et les trois compteurs rendent le même nombre.
 - [ ] **L5F-267** Faire lire à `signaux.py` la définition retenue par SS18, au lieu de sa copie. (accord suivi, S-38)
   Fichiers : `crm/signaux.py`, `crm/mesure_cadence.py` (au suivi, lu seulement), et le test qui couvre `signaux.py` (à nommer dans la PR). Fini quand : une seule définition pour les comptes (`git grep -n "ISSUES_JOINT ="` : 0 dans `signaux.py`) ; test avec une visite acceptée : signaux, cockpit et contrôle rendent le même nombre ; les nombres avant et après sont dans la PR ; aucune décision automatique ne change.
 
