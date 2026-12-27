@@ -400,10 +400,6 @@
 }
 .chantiers-v2 .ch-barre__plus li + li { border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-barre__picto { display: inline-flex; color: var(--ch-texte-2); }
-.chantiers-v2 .ch-journee__visite {
-  min-height: 48px; padding: 0 4px; font-size: 14px; font-weight: 600;
-  color: var(--ch-texte-1); text-decoration: underline; text-underline-offset: 3px;
-}
 /* fin-tel — « Plein soleil » et « Actualiser » du pli : cibles de 48 px de large aussi. */
 .chantiers-v2 .ch-journee__cible { min-width: 48px; min-height: 48px; }
 @media (hover: hover) {

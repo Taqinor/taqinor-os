@@ -167,7 +167,6 @@ async function avecIntervention(page, corps, onglet) {
   const id = (await iv.json()).id
   await page.context().addInitScript(([ident, tab]) => {
     try {
-      localStorage.setItem('taqinor.onboardingTerrain.anonyme', '1')
       sessionStorage.setItem('mj.activeId', String(ident))
       sessionStorage.setItem('mj.tab', tab)
     } catch { /* stockage indisponible */ }
