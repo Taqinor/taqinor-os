@@ -33,13 +33,17 @@ describe('decompte', () => {
     render(<MemoryRouter><CartePriseEnMain donnees={SU} variante="bureau" /></MemoryRouter>)
     const carte = screen.getByRole('complementary', { name: 'Ma prise en main' })
     expect(within(carte).getByRole('button', { name: /Cette semaine/ })).toHaveTextContent('5 déjà sus')
-    expect(carte.textContent).toContain('2 sur 3 aujourd\'hui · 1 déjà su')
+    // Maquette `Main` : « 2 sur 3 aujourd'hui » — le geste déjà su se lit sur sa ligne.
+    expect(carte.textContent).toContain('2 sur 3 aujourd\'hui')
+    expect(carte.textContent).not.toContain('1 déjà su')
     expect(carte.textContent).not.toMatch(/0 sur 0|0 geste/)
   })
 
   it('l’aide : le même décompte', () => {
     render(<MemoryRouter><PanneauAide donnees={SU} ecran="/apps" onFermer={() => {}} /></MemoryRouter>)
-    expect(screen.getByRole('complementary', { name: 'Aide' }).textContent).toContain('2 sur 3 aujourd’hui · 1 déjà su')
+    const aide = screen.getByRole('complementary', { name: 'Aide' }).textContent
+    expect(aide).toContain('2 sur 3 aujourd’hui')
+    expect(aide).not.toContain('1 déjà su')
   })
 
   it('l’écran de fin : « 5 déjà sus », sans vert', async () => {

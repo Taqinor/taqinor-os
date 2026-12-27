@@ -983,7 +983,7 @@ export default function RelancesSuiviPage() {
           ) : groupes.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucune touche sur cette période.</p>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4" data-aide-tete>
               {groupes.map(([jour, etapesJour]) => (
                 <div key={jour}>
                   {jour === 'exemple'

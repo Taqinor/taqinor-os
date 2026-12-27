@@ -12,7 +12,7 @@ import { remettrePlusTard } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
 import {
   PASTILLE_NOUVEAU, PHRASE_VRAI_CLIENT, decompte, estTechnicien, marquerFinVue, poserCarteDoree, surUnVraiClient,
-  signalerClic, useActionDoree, useFin, heure,
+  signalerClic, useActionDoree, useAideOuverte, useFin, heure,
   phraseAConfirmer,
 } from './commun'
 import { nomEcran } from './nomEcran'
@@ -195,6 +195,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const [fermee, setFermee] = useState(false)
   const { absent, viser } = useViser()
   const { fin, retiree } = useFin(donnees)
+  const aideOuverte = useAideOuverte()
   useEffect(() => { if (fin && !retiree) marquerFinVue(fin) }, [fin, retiree])
   if (!donnees || fermee || retiree) return null
 
@@ -209,6 +210,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const palier = paliers.find((p) => p.gestes.includes(geste ?? aEnvoyer[0])) ?? paliers[paliers.length - 1]
   const compte = decompte(palier.gestes)
   const forme = variante ?? (telephone ? 'journee' : 'bureau')
+  // Maquette `Geste` — « ? Aide » prend la colonne de la carte.
+  if (aideOuverte && forme === 'bureau') return null
   const replie = repliChoisi ?? Boolean(donnees.plus_tard_le)
   const nomReferent = referent ? prenomDe(referent.nom) : null
   const suite = phraseAConfirmer(donnees)
@@ -399,7 +402,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
       {aConfirmer}
       <div className="mt-4 flex items-baseline gap-2.5">
         <h3 className={`${TITRE} flex-1 text-lg font-semibold`}>{palier.titre}</h3>
-        <span className="text-[13px] text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong> {palier.titre.toLowerCase()}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annexe && ` · ${compte.annexe}`}</> : compte.annexe}</span>
+        <span className="text-[13px] text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong> {palier.titre.toLowerCase()}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annonce && ` · ${compte.annonce}`}</> : compte.annexe}</span>
       </div>
       <div className="mt-2.5"><Barre palier={palier} /></div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 -mx-3">

@@ -7,7 +7,7 @@ import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
   BOUTON, JETONS, OR, PANNEAU, PASTILLE_NOUVEAU, PHRASE_VRAI_CLIENT, TITRE, aFaire, chemin, dateDite, decompte, estTechnicien, heure,
-  jour, prenomDe, proposeAide, recouvrirEcran, reglerAide, reste, signalerClic, surUnVraiClient, useMoi,
+  jour, poserAide, prenomDe, proposeAide, recouvrirEcran, reglerAide, reste, signalerClic, surUnVraiClient, useMoi,
   phraseAConfirmer,
 } from './commun'
 import GesteAbsent from './GesteAbsent'
@@ -262,14 +262,18 @@ export default function PanneauAide({ donnees: recues, ecran, onFermer }) {
     document.addEventListener('keydown', echap)
     return () => { document.removeEventListener('keydown', echap); avant?.focus?.() }
   }, [onFermer])
+  useEffect(() => (telephone ? undefined : poserAide()), [telephone])
 
   if (telephone) return <AideTelephone donnees={donnees} ecran={ecran} onFermer={onFermer} croix={croix} />
 
   const tous = donnees.paliers.flatMap((p) => p.gestes)
-  const ici = tous.filter((g) => surCetEcran(g, ecran))
+  const premier = donnees.paliers.find((p) => p.cle === 'aujourd_hui')
+  // Maquette `Geste` — sur l’écran du jour, tant qu’il y reste un geste, seuls ceux du jour.
+  const tousIci = tous.filter((g) => surCetEcran(g, ecran))
+  const duPremier = tousIci.filter((g) => premier?.gestes.includes(g))
+  const ici = duPremier.some(reste) && duPremier.some((g) => g.chemin === ecran) ? duPremier : tousIci
   const suite = suiteAilleurs(donnees, ici)
   const courant = suite ? undefined : enTete(ici, donnees.geste_suivant)?.cle
-  const premier = donnees.paliers.find((p) => p.cle === 'aujourd_hui')
   // A2-10 — « aujourd’hui » ne coiffe que des gestes du jour ; sinon on compte les lignes affichées.
   const duJour = ici.every((g) => premier?.gestes.includes(g))
   const compte = premier && decompte(duJour ? premier.gestes : ici)
@@ -285,7 +289,7 @@ export default function PanneauAide({ donnees: recues, ecran, onFermer }) {
       {suite && <Suite geste={suite} onAller={(g, clic) => viser(g, clic, onFermer)} classe="m-0 mb-1 mt-3 text-[13px] font-semibold" />}
       <div className="mb-2 mt-3 flex items-baseline justify-between gap-2 text-[13px]">
         <h3 className="m-0 text-[13px] font-semibold">Les gestes de cet écran</h3>
-        {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong>{duJour && ' aujourd’hui'}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annexe && ` · ${compte.annexe}`}</> : compte.annexe}</span>}
+        {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong>{duJour && ' aujourd’hui'}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annonce && ` · ${compte.annonce}`}</> : compte.annexe}</span>}
       </div>
       {ici.length ? liste(ici, courant, (g, clic) => viser(g, clic, onFermer)) : <p className="m-0 text-[13px] text-[color:var(--d)]">Aucun geste sur cet écran.</p>}
       {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}
