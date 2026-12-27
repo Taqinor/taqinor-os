@@ -511,7 +511,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
             devis.lignes.filter(ordre__gt=1).delete()
             ancien = DevisFactory(company=company)
             ancien.lignes.create(designation=designation, quantite=1, prix_unitaire=1, produit=article)
-            return garder_les_lignes_non_decidees(devis, list(ancien.lignes.select_related('produit')))
+            gardees = garder_les_lignes_non_decidees(devis, list(ancien.lignes.select_related('produit')))
+            return [nom for nom, _double in gardees]
         sun, wall = 'Onduleur Huawei SUN2000-8KTL-M1', 'Tesla Powerwall 10 kWh'
         for nom, article in (
                 (sun, produit(sun, role_devis='onduleur_reseau')), (sun, produit(sun + ' b', fiche='onduleur')),
@@ -611,3 +612,28 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         self.assertEqual(noms & {*retirees, 'Gravier de propreté'}, {'Gravier de propreté'})
         dites = {li['designation']: (li['avant'], li['apres']) for li in bilan['lignes_changees']}
         self.assertEqual({nom: dites.get(nom) for nom in retirees}, dict.fromkeys(retirees, ('1', None)))
+
+    def _face_aux_lignes_decidees(self, fiche):
+        coffret, pose = 'Coffret de protection AC/DC', "Main d'oeuvre et pose"
+        tableau, installation = 'Tableau De Protection AC/DC', 'Installation'
+        devis, bilan = self._reviser_avec('res_batterie_avec', {
+            coffret: {'fiche': fiche}, pose: {}, 'Gravier de propreté': {}}, (tableau, installation))
+        noms = set(devis.lignes.values_list('designation', flat=True))
+        self.assertLessEqual({tableau, installation}, noms)
+        raisons = [n['raison'] for n in bilan['non_appliquees'] if n['champ'] == 'composition']
+        avis = '%s : gardée, à vérifier : peut faire double avec « %s »'
+        self.assertIn(pose, noms)
+        self.assertIn(avis % (pose, installation), raisons)
+        self.assertIn('Gravier de propreté : ligne hors conception, gardée', raisons)
+        return (coffret in noms, coffret in {li['designation'] for li in bilan['lignes_changees']},
+                avis % (coffret, tableau) in raisons)
+
+    def test_lot90_double_possible_sans_role_ni_fiche_garde_et_dit(self):
+        """Lot 90, C7 (b) — « Coffret… » et « Main d'oeuvre… » sans rôle ni fiche, à côté du tableau et de
+        l'installation décidés : gardées (un vendeur a pu les ajouter), la réponse nomme le double possible."""
+        self.assertEqual(self._face_aux_lignes_decidees(None), (True, False, True))
+
+    def test_lot90_fiche_protection_face_au_coffret_decide_contredite(self):
+        """Lot 90, C7 (a) — la fiche passe avant le nom : une fiche « protection » dit le rôle du tableau décidé, la
+        ligne part et ``lignes_changees`` le dit."""
+        self.assertEqual(self._face_aux_lignes_decidees({'type_fiche': 'protection'}), (False, True, False))
