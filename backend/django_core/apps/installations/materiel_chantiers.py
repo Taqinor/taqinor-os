@@ -260,7 +260,10 @@ def _avertissement_dossier(preparation):
         return None
     point = next((p for p in preparation['pret_a_poser']['points']
                   if p['cle'] == 'dossier_82_21'), None)
-    if point is None or point['ok']:
+    # D-CHL5-99 — coché dès « Déposé » sur la fiche, l'avertissement reste.
+    from .carte_chantier import DOSSIER_DEPOSE_NON_APPROUVE
+    if point is None or (
+            point['ok'] and point.get('valeur') != DOSSIER_DEPOSE_NON_APPROUVE):
         return None
     return f"{DOSSIER_RESEAU} {point.get('valeur') or 'non approuvé'}"
 
@@ -272,7 +275,11 @@ def _pret_hors_dossier(appro, preparation):
         return True
     if not preparation:
         return False
-    refus = [p['cle'] for p in preparation['pret_a_poser']['points'] if not p['ok']]
+    # D-CHL5-99 — « déposé, pas encore approuvé » est coché sur la fiche ; ici
+    # il compte comme avant, pour que ce verdict ne change pas.
+    from .carte_chantier import DOSSIER_DEPOSE_NON_APPROUVE
+    refus = [p['cle'] for p in preparation['pret_a_poser']['points']
+             if not p['ok'] or p.get('valeur') == DOSSIER_DEPOSE_NON_APPROUVE]
     return refus == ['dossier_82_21']
 
 

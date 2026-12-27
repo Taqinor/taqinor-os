@@ -95,7 +95,11 @@ class TestLastOwnerGuards(TestCase):
             f'/api/django/users/{solo.id}/',
             {'is_active': False}, format='json',
         )
-        self.assertEqual(r.status_code, 403)
+        # D-CHL5-95 — c'est aussi le dernier Directeur actif : 409 qui dit quoi faire.
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.data['code'], 'dernier_directeur')
+        solo.refresh_from_db()
+        self.assertTrue(solo.is_active)
 
     def test_compte_avec_traces_refuse_409_desactivez_le(self):
         """ASUP5 (D-ASUP-2) — un compte qui a laissé des traces ne se supprime

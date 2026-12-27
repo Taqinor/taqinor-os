@@ -29,8 +29,8 @@ const routesExistantes = new Set([...config.routes.map((r) => r.path), ...[...RO
 
 function Ou() { const l = useLocation(); return <output data-testid="ou" data-retour={l.state?.retour}>{l.pathname}{l.search}</output> }
 
-function rendre(donnees, { role = 'admin', roleNom = undefined, permissions = [], chargeA = null } = {}) {
-  const store = configureStore({ reducer: { auth: (s = { role, role_nom: roleNom, permissions }) => s } })
+function rendre(donnees, { role = 'admin', roleNom = undefined, permissions = [], chargeA = null, user = {} } = {}) {
+  const store = configureStore({ reducer: { auth: (s = { role, role_nom: roleNom, permissions, user }) => s } })
   return render(
     <Provider store={store}>
       <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
@@ -1021,6 +1021,10 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     const bureau = rendre(d, { roleNom: 'Directeur' })
     expect(bureau.container.textContent).toMatch(/à déplacer/)
     bureau.unmount()
+    // D-CHL5-95 — le super-administrateur compte pour un Directeur, même au rôle Technicien.
+    const su = rendre(d, { roleNom: 'Technicien', user: { is_superuser: true } })
+    expect(su.container.textContent).toMatch(/à déplacer/)
+    su.unmount()
     const { container } = rendre(d, { role: 'normal', roleNom: 'Technicien' })
     expect(container.textContent).not.toMatch(/à déplacer/)
     expect(container.querySelector('.ch-auj__semaine').textContent).toContain('Usine Atlas Plast, pose')

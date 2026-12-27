@@ -9,7 +9,7 @@
 //     checklist des photos obligatoires manquantes (garde « Terminée »).
 // Tout le texte est en français ; les identifiants techniques restent en anglais.
 import { nomCreneau } from './nomsCreneaux'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   CheckCircle2, MapPin, Navigation, Truck, Camera, Trash2, AlertTriangle,
@@ -977,7 +977,7 @@ export function PhotosPanel({ intervention, onChanged, terrain = false, versSecu
       photo.created_at && `du ${dateHeureMaroc(photo.created_at)}`].filter(Boolean).join(' ')
     if (await confirm({
       title: 'Supprimer cette photo ?',
-      description: `Photo ${origine ? `${origine} ` : ''}: ${photo.filename || 'sans nom de fichier'}. Elle sera effacée définitivement ; l'historique garde la trace de la suppression.`,
+      description: `Photo ${origine ? `${origine} ` : ''}: ${photo.filename || 'sans nom de fichier'}. ${photo.photo_figee ? 'Elle ira à la corbeille' : 'Elle sera effacée définitivement'} ; l'historique garde la trace de la suppression.`,
       confirmLabel: 'Supprimer', cancelLabel: 'Garder', destructive: true,
     })) suppression.remove(photo.id)
   }
@@ -1209,6 +1209,8 @@ function PhotoThumb({ photo, onRemove, busy }) {
   // fin-tel B — la photo s'ouvre SUR PLACE (visionneuse plein écran), jamais
   // dans un nouvel onglet du navigateur hors de l'appli.
   const [vue, setVue] = useState(false)
+  const eteinte = Boolean(photo.photo_figee) && photo.peut_supprimer === false
+  const idRaison = useId()
   return (
     <div className="relative">
       <button type="button" onClick={() => setVue(true)} aria-label={`Voir la photo ${photo.filename ?? ''}`.trim()}>
@@ -1218,11 +1220,12 @@ function PhotoThumb({ photo, onRemove, busy }) {
       </button>
       <VisionneusePhoto photo={vue ? { url: photo.url, libelle: photo.filename } : null}
         onFermer={() => setVue(false)} />
-      {/* P411-01 — pas de corbeille quand le serveur dit qu'il la refusera à ce compte. */}
-      {photo.peut_supprimer !== false && (
-        <button type="button" disabled={busy}
-          onClick={() => onRemove(photo)}
-          title="Supprimer la photo" aria-label={`Supprimer la photo ${photo.filename ?? ''}`.trim()}
+      {/* P411-01 — pas de corbeille quand le serveur dit qu'il la refusera à ce compte ;
+          D-CHL5-96 — éteinte, avec la raison, sur une photo portée par un PV signé. */}
+      {(photo.peut_supprimer !== false || photo.photo_figee) && (
+        <button type="button" disabled={busy || eteinte}
+          onClick={() => onRemove(photo)} aria-describedby={eteinte ? idRaison : undefined}
+          title={eteinte ? photo.photo_figee : 'Supprimer la photo'} aria-label={`Supprimer la photo ${photo.filename ?? ''}`.trim()}
           className="absolute -right-3 -top-3 flex size-12 items-center justify-center disabled:opacity-50">
           {/* 24 px à l'œil, 48 px sous le doigt. */}
           <span className="flex size-6 items-center justify-center rounded-full bg-destructive text-white shadow">
@@ -1235,6 +1238,8 @@ function PhotoThumb({ photo, onRemove, busy }) {
         )}
         {dateHeureMaroc(photo.created_at)}
       </div>
+      {/* Au téléphone, pas de survol : la raison se lit sous la photo. */}
+      {eteinte && <p id={idRaison} className="mt-0.5 max-w-40 text-[13px] leading-tight text-muted-foreground">{photo.photo_figee}</p>}
     </div>
   )
 }

@@ -27,6 +27,10 @@ MOTIF_CODE_PERMISSION = ('^(?:%s|app_[a-z0-9][a-z0-9_]*_voir'
     re.escape(code) for code in ALL_PERMISSIONS)
 _RE_CODE_PERMISSION = re.compile(MOTIF_CODE_PERMISSION)
 
+REFUS_ROLE_DERNIERS_DIRECTEURS = (
+    'Ce rôle est celui des derniers Directeurs de la société : donnez d\'abord '
+    'à un autre compte un rôle qui garde les pouvoirs du Directeur.')
+
 
 class CodePermission(serializers.CharField):
     """Code de permission d'un rôle (catalogue ou « app visible »). Pas de
@@ -131,6 +135,7 @@ class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
                 self._request_user(),
                 self.instance.permissions if self.instance else [], value):
             raise serializers.ValidationError(passe_outre.REFUS_OCTROI)
+        self._garder_un_directeur(value)
         # ── Anti-escalade (ERR5) ──────────────────────────────────────────
         # Seul un administrateur (porteur de ``roles_gerer``, ou superuser)
         # peut octroyer une permission ÉLEVÉE (roles_gerer / prix_achat_voir /
@@ -161,6 +166,17 @@ class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
                     f"élevées : {sorted(removed_elevated)}."
                 )
         return value
+
+    def _garder_un_directeur(self, codes):
+        """D-CHL5-95 — ôter le droit du Directeur au rôle que portent TOUS les
+        Directeurs actifs n'en laisserait aucun : 409 ``dernier_directeur``."""
+        role, droit = self.instance, passe_outre.CODE_DROIT
+        if role is None or droit in codes or droit not in (role.permissions or []) \
+                or not role.users.filter(is_active=True).exists():
+            return
+        from authentication.role_tiers import CODE_DERNIER_DIRECTEUR, directeurs_actifs
+        if not directeurs_actifs(role.company_id).exclude(role=role, is_superuser=False).exists():
+            raise ConflitEtat({'detail': REFUS_ROLE_DERNIERS_DIRECTEURS, 'code': CODE_DERNIER_DIRECTEUR})
 
     def validate(self, attrs):
         # ── Garde des rôles système (ERR5) ────────────────────────────────

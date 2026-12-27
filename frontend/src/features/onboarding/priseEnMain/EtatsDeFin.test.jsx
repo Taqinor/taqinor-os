@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -108,6 +108,9 @@ describe('EtatsDeFin', () => {
     }
     // Sur un écran de repli, le toucher ne va pas chercher la fiche d'exemple (fiche CRM).
     if (vers !== '/crm/relances') {
+      // La carte lit la fiche une fois à son affichage, après le premier rendu : on attend cette
+      // lecture-là avant de compter, sinon elle tombe parfois après la remise à zéro.
+      await waitFor(() => expect(lireFicheExemple).toHaveBeenCalledTimes(1))
       lireFicheExemple.mockClear()
       await userEvent.click(faire.at(-1))
       expect(lireFicheExemple).not.toHaveBeenCalled()

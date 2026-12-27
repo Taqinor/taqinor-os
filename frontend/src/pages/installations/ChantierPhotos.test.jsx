@@ -34,7 +34,7 @@ import { polyfillResizeObserver } from '../../test/selectNatif'
 beforeAll(polyfillResizeObserver)
 
 function authReducer(role) {
-  return (state = { role }) => state
+  return (state = typeof role === 'string' ? { role } : role) => state
 }
 
 function renderPage(role = 'admin', installation = undefined) {
@@ -117,6 +117,48 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     await userEvent.click(within(dialogue).getByRole('button', { name: 'Retirer' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Le fichier n’a pas été retiré')
     expect(screen.getByAltText('toit.jpg')).toBeInTheDocument()
+  })
+
+  const RAISON = 'Cette photo est portée par une réserve du PV de réception signé : elle ne se retire plus et ne se remplace plus.'
+  const EQUIPE = { role: 'admin', role_nom: 'Administrateur', permissions: ['installation_gerer'] }
+  const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['installation_gerer', 'passe_outre_directeur'] }
+  const afficherFigee = async (compte, attente = {}) => {
+    recordsApiMock.getAttachments.mockResolvedValueOnce({ data: [
+      { id: 7, filename: 'signee.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/7', photo_figee: RAISON, ...attente },
+      { id: 8, filename: 'libre.jpg', mime: 'image/jpeg', phase: 'pendant', url: '/a/8', photo_figee: null },
+    ] })
+    renderPage(compte)
+    await screen.findByAltText('signee.jpg')
+    return screen.getAllByRole('button', { name: 'Retirer' })
+  }
+
+  it('D-CHL5-96 — équipe : « Retirer » éteint avec la raison sur la photo d’un PV signé, la photo libre garde le sien', async () => {
+    const [figee, libre] = await afficherFigee(EQUIPE)
+    expect(figee).toBeDisabled()
+    expect(figee).toHaveAccessibleDescription(RAISON)
+    expect(screen.getByText(RAISON)).toBeVisible()
+    expect(libre).toBeEnabled()
+    await userEvent.click(figee)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('D-CHL5-96 — Directeur : le geste part ; « Annuler » du passe-outre ne dit rien', async () => {
+    recordsApiMock.deleteAttachment.mockRejectedValueOnce({ response: { status: 409, data: { detail: RAISON, passe_outre: 'directeur' } } })
+    const [figee] = await afficherFigee(DIRECTEUR)
+    expect(screen.queryByText(RAISON)).toBeNull()
+    await userEvent.click(figee)
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Retirer' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(recordsApiMock.deleteAttachment).toHaveBeenCalledWith(7)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('D-CHL5-96 — PV signé entre-temps : le refus du serveur est dit', async () => {
+    recordsApiMock.deleteAttachment.mockRejectedValueOnce({ response: { status: 409, data: { detail: RAISON } } })
+    const [bouton] = await afficherFigee(EQUIPE, { photo_figee: null })
+    await userEvent.click(bouton)
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Retirer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(RAISON)
   })
 
   it('RF2-3 — le compteur ne compte que les images : un PDF ou un son n’est pas une photo', async () => {

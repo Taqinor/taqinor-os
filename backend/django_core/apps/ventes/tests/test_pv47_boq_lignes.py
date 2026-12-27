@@ -478,6 +478,23 @@ class AjouterBoqEndpointTest(TestCase):
                 self.assertIn('Parafoudre DC', organe)
                 self.assertNotIn('Liaison', organe)
 
+    def test_bordereau_deja_reporte_aucune_trace_de_passe_outre(self):
+        """C-APOD-008 — sur un accepté, le premier clic du Directeur ajoute les
+        lignes (une trace) ; le second n'ajoute rien, donc ne trace rien."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, make_directeur, traces_passe_outre)
+        devis = self._make_devis(statut=Devis.Statut.ACCEPTE)
+        r = self.api.post(self._url(devis), {}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        api = APIClient()
+        api.force_authenticate(make_directeur(self.company, 'pv47_dir'))
+        for creees in (4, 0):
+            r = api.post(self._url(devis), {}, format='json',
+                         **ENTETE_PASSE_OUTRE)
+            self.assertEqual(r.status_code, 200, r.data)
+            self.assertEqual(r.data['creees'], creees)
+            self.assertEqual(traces_passe_outre(devis.pk), (1, 1))
+
     def test_aucun_prix_achat_dans_la_reponse(self):
         devis = self._make_devis()
         resp = self.api.post(self._url(devis), {}, format="json")

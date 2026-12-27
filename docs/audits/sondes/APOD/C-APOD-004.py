@@ -1,132 +1,83 @@
-# flake8: noqa  (sonde hôte PF13 « passe-outre du directeur », groupe APOD — sans Django, sans base)
+# flake8: noqa  (sonde APOD « passe-outre du directeur » : vraies routes, base jetable + lecture de la page client)
 """C-APOD-004 — un devis ACCEPTÉ modifié sur place (passe-outre) : aucun instantané de configuration n'est pris (ni
 avant ni après le geste) et le PDF client /proposal imprime toujours « Accepté le … par … » sur le contenu NOUVEAU.
-Exécute les VRAIES `debut_de_geste_devis` / `fin_de_geste_devis` / `_est_envoye` (modifiabilite), les VRAIES
-`capturer_configuration_devis` / `instantane_de_geste` (historique_config) et le VRAI `_acceptance_stamp_html`
-(generate_devis_premium), ORM bouchonné ; lit (ast) que le builder prend `accepte_par_nom` / `date_acceptation` du devis
-COURANT. Mutant : début de geste qui traite aussi un accepté ⇒ instantané pris ⇒ repro False."""
+
+Devis accepté, `replace-lines` avec « Passer outre », puis trois faits : (1) un instantané de la version acceptée
+existe-t-il ? (2) les données du PDF (`build_quote_data`) portent-elles la mention de la modification ? (3) la PAGE
+CLIENT (`apps/web/src/pages/proposition/[...token].astro` et les modules qu'elle importe) lit-elle la date de
+modification que l'API publique sert (`modifie_apres_acceptation`, D-APOD-3 : « le PDF et la page client ») ?
+`repro` = le défaut ENTIER : il reste True tant qu'UN des trois manque."""
 SONDE = {"constat": "C-APOD-004", "sha": "1a7cf659e",
          "attendu": "accepté : debut_de_geste_devis → None, capturer (avant_correction / envoye) → None, 0 instantané ; "
                     "tampon d'acceptation rendu ; le builder lit le devis courant"}
-import ast, pathlib, re, sys, types
-from contextlib import contextmanager
+import pathlib, re, runpy
 
 RACINE = pathlib.Path(__file__).resolve().parents[4]
-DJ = RACINE / "backend/django_core"
-MODIF = "apps/ventes/domain/modifiabilite.py"
-HISTO = "apps/ventes/domain/historique_config.py"
-MOTEUR = "apps/ventes/quote_engine/generate_devis_premium.py"
-BUILDER = "apps/ventes/quote_engine/builder.py"
+PAGE = RACINE / "apps/web/src/pages/proposition/[...token].astro"
+CLE = "modifie_apres_acceptation"
+# `.` ne traverse les lignes que dans un bloc ; `image/*` n'ouvre pas de commentaire.
+COMMENTAIRES = re.compile(r"(?<![\w/\"'])/\*(?s:.*?)\*/|<!--(?s:.*?)-->|^[ \t]*//[^\n]*", re.M)
+LECTURE = re.compile(r"\.%s\b|\[['\"]%s['\"]\]|\{[^{}]*\b%s\b[^{}]*\}\s*=(?!=)" % (CLE, CLE, CLE))
 
 
-def _src(rel):
-    return (DJ / rel).read_text(encoding="utf-8")
-
-
-def _exec(rel, noms, ns, remplacer=None):
-    arbre = ast.parse(_src(rel))
-    garder = [n for n in arbre.body if isinstance(n, ast.FunctionDef) and n.name in noms]
-    code = ast.unparse(ast.Module(garder, []))
-    if remplacer:
-        code = code.replace(*remplacer)
-    exec(compile(code, str(DJ / rel), "exec"), ns)
-    return ns
-
-
-@contextmanager
-def _bouchons(mods):
-    sauve = {k: sys.modules.get(k) for k in mods}
-    sys.modules.update(mods)
-    try:
-        yield
-    finally:
-        for k, v in sauve.items():
-            sys.modules.pop(k, None) if v is None else sys.modules.__setitem__(k, v)
-
-
-def _dict_litteral(rel, nom, cle):
-    for n in ast.parse(_src(rel)).body:
-        if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == nom for t in n.targets):
-            return ast.literal_eval(n.value)[cle]
+def _page_lit_la_date():
+    """(lue ?, fichiers examinés) ; `None` si la page n'est pas lisible ici."""
+    if not PAGE.is_file():
+        return None, []
+    a_voir, vus = [PAGE], []
+    while a_voir:
+        f = a_voir.pop()
+        if f in vus:
+            continue
+        vus.append(f)
+        texte = f.read_text(encoding="utf-8")
+        code = COMMENTAIRES.sub("", texte)
+        if LECTURE.search(code):
+            return True, [f.name]
+        for cible in re.findall(r"(?:from|import)\s+['\"](\.{1,2}/[^'\"]+)['\"]", code):
+            base = (f.parent / cible)
+            for essai in (base, *(base.parent / (base.name + e) for e in (".ts", ".tsx", ".js", ".mjs", ".astro"))):
+                if essai.is_file() and essai.suffix != ".json":
+                    a_voir.append(essai.resolve())
+                    break
+    return False, [f.name for f in vus]
 
 
 def sonde(ctx=None):
-    sys.dont_write_bytecode = True
-    instantanes = []
-    Statut = types.SimpleNamespace(BROUILLON="brouillon", ENVOYE="envoye", ACCEPTE="accepte")
+    O = runpy.run_path(str(pathlib.Path(__file__).with_name("_apod.py")))
+    from apps.ventes.models import ConfigurationDevisSnapshot, Devis
+    from apps.ventes.quote_engine.builder import build_quote_data
 
-    class Devis:
-        def __init__(s, pk, statut):
-            s.pk = s.id = pk; s.statut = statut; s.company = object()
-    base = {1: Devis(1, "accepte")}
-
-    class _QS:
-        def __init__(s, pk): s.pk = pk
-        def values_list(s, *a, **k): return types.SimpleNamespace(first=lambda: base[s.pk].statut if s.pk in base else None)
-        def first(s): return base.get(s.pk)
-        def select_related(s, *a): return s
-    Devis.Statut = Statut
-    Devis.objects = types.SimpleNamespace(filter=lambda pk=None: _QS(pk), get=lambda pk=None: base[pk],
-                                          select_related=lambda *a: types.SimpleNamespace(filter=lambda pk=None: _QS(pk)))
-    Snap = types.SimpleNamespace(objects=types.SimpleNamespace(
-        filter=lambda **k: types.SimpleNamespace(order_by=lambda *a: types.SimpleNamespace(first=lambda: None)),
-        create=lambda **k: instantanes.append(k) or k))
-    atomic = contextmanager(lambda: (yield))
-    histo = {"__name__": "apps.ventes.domain.historique_config", "logger": types.SimpleNamespace(exception=lambda *a, **k: None),
-             "configuration_devis_contenu": lambda devis: {"statut": devis.statut}}
-    mods = {"django": types.ModuleType("django"), "django.db": types.SimpleNamespace(transaction=types.SimpleNamespace(atomic=atomic)),
-            "apps": types.ModuleType("apps"), "apps.ventes": types.ModuleType("apps.ventes"),
-            "apps.ventes.domain": types.ModuleType("apps.ventes.domain"),
-            "apps.ventes.models": types.SimpleNamespace(Devis=Devis, ConfigurationDevisSnapshot=Snap)}
-    with _bouchons(mods):
-        _exec(HISTO, {"capturer_configuration_devis", "instantane_de_geste"}, histo)
-        mods2 = {"apps.ventes.domain.historique_config": types.SimpleNamespace(**{k: histo[k] for k in (
-            "capturer_configuration_devis", "instantane_de_geste")})}
-        with _bouchons(mods2):
-            modif = {"__name__": "apps.ventes.domain.modifiabilite", "logger": types.SimpleNamespace(warning=lambda *a, **k: None),
-                     "empreinte_visible": lambda devis: {"statut": devis.statut}}
-            _exec(MODIF, {"_est_envoye", "debut_de_geste_devis", "fin_de_geste_devis"}, modif)
-            debut = modif["debut_de_geste_devis"](base[1], user=None)
-            fin = modif["fin_de_geste_devis"](base[1], user=None, avant=debut, objet="lignes")
-            avant_corr = histo["capturer_configuration_devis"](base[1], avant_correction=True)
-            apres_geste = histo["instantane_de_geste"](base[1])
-            n_reel = len(instantanes)
-            # Contrôle : un ENVOYÉ, même chemin → instantané pris.
-            base[2] = Devis(2, "envoye")
-            controle = modif["debut_de_geste_devis"](base[2], user=None)
-            n_controle = len(instantanes) - n_reel
-            # Mutant (correctif simulé) : le début de geste ET la capture traitent aussi un accepté.
-            histo_mut = {k: v for k, v in histo.items() if k in ("__name__", "logger", "configuration_devis_contenu")}
-            _exec(HISTO, {"capturer_configuration_devis"}, histo_mut,
-                  remplacer=("(Devis.Statut.BROUILLON, Devis.Statut.ENVOYE) if",
-                             "(Devis.Statut.BROUILLON, Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE) if"))
-            mut = {"__name__": "apps.ventes.domain.modifiabilite", "logger": modif["logger"],
-                   "empreinte_visible": modif["empreinte_visible"]}
-            _exec(MODIF, {"_est_envoye", "debut_de_geste_devis"}, mut,
-                  remplacer=("return statut == Devis.Statut.ENVOYE", "return statut in (Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE)"))
-            avant_mut = len(instantanes)
-            with _bouchons({"apps.ventes.domain.historique_config": types.SimpleNamespace(
-                    capturer_configuration_devis=histo_mut["capturer_configuration_devis"])}):
-                mut["debut_de_geste_devis"](base[1], user=None)
-            histo_mut_capture = len(instantanes) - avant_mut
-    # Tampon : la VRAIE fonction, avec les globals que le moteur pose depuis build_quote_data.
-    tampon_ns = {"ACCEPTE_PAR_NOM": "M. Client", "DATE_ACCEPTATION": "02/11/2026", "CAL": "#eee", "CA": "#0a0", "CN": "#000",
-                 "_doc_text_langue": lambda *a: None,
-                 "DEFAULT_DOC_TEXTS": {"acceptance_stamp": _dict_litteral(MOTEUR, "DEFAULT_DOC_TEXTS", "acceptance_stamp")}}
-    _exec(MOTEUR, {"_acceptance_stamp_html"}, tampon_ns)
-    tampon = tampon_ns["_acceptance_stamp_html"]()
-    b = _src(BUILDER)
-    builder_lit_devis_courant = bool(re.search(r'"accepte_par_nom": \(getattr\(devis, "accepte_par_nom", ""\)', b))
-    moteur_pose = '_esc(data.get("accepte_par_nom")' in _src(MOTEUR)
-    repro = (debut is None and fin is None and avant_corr is None and apres_geste is None and n_reel == 0
-             and n_controle == 1 and "Accepté le 02/11/2026 par M. Client" in tampon and builder_lit_devis_courant)
-    return {"repro": repro, "observe": {
-        "methode": "rejeu (fonctions réelles, ORM bouchonné) + lecture",
-        "debut_de_geste_devis(accepté)": debut, "fin_de_geste_devis(accepté)": fin,
-        "capturer_configuration_devis(accepté, avant_correction=True)": avant_corr,
-        "instantane_de_geste(accepté)": apres_geste, "instantanes_crees_pour_l_accepte": n_reel,
-        "controle_envoye_instantanes": n_controle,
-        "tampon_pdf": re.sub(r"<[^>]+>", "", tampon),
-        "builder_lit_accepte_par_nom_du_devis_courant": builder_lit_devis_courant, "moteur_pose_le_global_depuis_data": moteur_pose,
-        "mutant_debut_traite_accepte_instantanes": histo_mut_capture,
-        "note": "les instantanés pris AVANT l'acceptation (brouillon / envoyé) ne sont pas touchés : non rejoué ici"}}
+    B = O["BASE"]
+    s = O["societe"]()
+    directeur = O["utilisateur"](s, "admin")
+    api = O["Api"](directeur)
+    p = O["produit"](s, stock=50)
+    ond = O["produit"](s, stock=5, prix="5000", prix_achat="3000")
+    ond.nom = "Onduleur réseau 10 kW"  # le PDF à options refuse un devis sans onduleur
+    ond.save(update_fields=["nom"])
+    d = O["devis"](s, directeur, lignes=[(p, 10, 1000), (ond, 1, 5000)])
+    with O["stockage"]():
+        geste = api.post(B + "devis/%d/replace-lines/" % d.pk, {"lignes": [
+            {"produit": p.pk, "designation": p.nom, "quantite": "8", "prix_unitaire": "1000", "remise": "0",
+             "taux_tva": "20"},
+            {"produit": ond.pk, "designation": ond.nom, "quantite": "1", "prix_unitaire": "5000", "remise": "0",
+             "taux_tva": "20"}]}, passer=True)
+        donnees = build_quote_data(Devis.objects.get(pk=d.pk))
+    instantanes = ConfigurationDevisSnapshot.objects.filter(devis=d).count()
+    mention_pdf = {k: v for k, v in donnees.items() if "modifi" in k and v}
+    lue, fichiers = _page_lit_la_date()
+    serveur_corrige = instantanes >= 1 and bool(mention_pdf)
+    observe = {"methode": "replace-lines réel + build_quote_data + lecture de la page publique",
+               "geste": O["corps"](geste)["code"], "instantanes_de_la_version_acceptee": instantanes,
+               "tampon_accepte_par": str(donnees.get("accepte_par_nom")), "mention_de_modification_au_PDF": mention_pdf,
+               "serveur_et_PDF_corriges": serveur_corrige,
+               "page_client_lit_la_date_de_modification": lue, "fichiers_examines": fichiers}
+    if geste.status_code >= 300:
+        return {"repro": False, "observe": observe}
+    if serveur_corrige and lue is None:
+        raise RuntimeError("serveur et PDF corrigés, mais apps/web n'est pas lisible ici (mode conteneur : non monté) — "
+                           "la page client ne peut pas être jugée : rejouer avec --local. " + str(observe))
+    observe["reste"] = None if serveur_corrige and lue else (
+        "page client : la date de modification n'est pas affichée" if serveur_corrige else "serveur / PDF")
+    return {"repro": not (serveur_corrige and lue), "observe": observe}

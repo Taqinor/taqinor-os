@@ -382,9 +382,19 @@ def jour_realise_imprime(intervention):
     return date.fromisoformat(jour) if jour else None
 
 
-def compte_rendu_pdf(intervention, prenoms=False):
+def compte_rendu_pdf(intervention, prenoms=False, demandeur=None):
     """Génère le compte-rendu d'intervention (PDF, octets). Client-facing.
-    ``prenoms`` : porte publique du client — intervenants par leur prénom."""
+    ``prenoms`` : porte publique du client — intervenants par leur prénom.
+    ``demandeur`` : le compte qui l'ouvre depuis l'application ; sans le droit
+    des prix, il n'y lit rien que l'écran lui masque (``document_pour``).
+    Rendu à chaque demande, jamais gardé : aucun PDF ne passe d'un profil à
+    l'autre."""
+    from core.texte_libre import document_pour
+    with document_pour(demandeur):
+        return _rendre_compte_rendu(intervention, prenoms)
+
+
+def _rendre_compte_rendu(intervention, prenoms):
     inst = intervention.installation
     client = getattr(inst, 'client', None)
     from apps.ventes.utils.mentions_societe import poser_mention_capital

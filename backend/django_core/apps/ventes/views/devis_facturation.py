@@ -446,10 +446,16 @@ class DevisFacturationActionsMixin:
         # le franchit (en-tête). La règle d'argent et une tranche déjà
         # facturée restent refusées à tous.
         from ..domain.modifiabilite import (
-            ECHEANCIER, est_modifiable, marquer_refus_edition,
-            passe_outre_edition)
-        passe = (not est_modifiable(devis, ECHEANCIER)
-                 and passe_outre_edition(devis, ECHEANCIER, request))
+            ECHEANCIER, echeancier_identique, est_modifiable, gel_par_statut,
+            marquer_refus_edition, passe_outre_edition)
+        gele = not est_modifiable(devis, ECHEANCIER)
+        if gele and gel_par_statut(devis) and echeancier_identique(
+                devis, tranches):
+            # C-APOD-008 — les mêmes tranches : rien à écrire, donc rien à
+            # franchir ni à tracer.
+            return Response(
+                DevisSerializer(devis, context={'request': request}).data)
+        passe = gele and passe_outre_edition(devis, ECHEANCIER, request)
         try:
             devis = modifier_echeancier_vente(devis, tranches,
                                               user=request.user,

@@ -66,18 +66,21 @@ _REGISTRE_MODULES = None
 _OCTROIS_LECTURE = {}
 
 _CODES_REGISTRE = None  # ATST13 — ``ALL_PERMISSIONS`` injecté (D-ATST-1)
+_CODES_DIRECTEUR = ()  # D-CHL5-95 — ``DIRECTEUR_PERMISSIONS`` injecté
 
 
 def enregistrer_registre_modules(permission_module, *, octrois_lecture=None,
-                                 toutes_permissions=None):
+                                 toutes_permissions=None, codes_directeur=None):
     """Branché par ``apps.roles.apps.RolesConfig.ready()`` avec
     ``apps.roles.permissions_registre.PERMISSION_MODULE`` (et, APFS28,
-    ``OCTROIS_LECTURE`` ; ATST13, ``ALL_PERMISSIONS``)."""
-    global _REGISTRE_MODULES, _OCTROIS_LECTURE, _CODES_REGISTRE
+    ``OCTROIS_LECTURE`` ; ATST13, ``ALL_PERMISSIONS`` ; D-CHL5-95,
+    ``DIRECTEUR_PERMISSIONS``)."""
+    global _REGISTRE_MODULES, _OCTROIS_LECTURE, _CODES_REGISTRE, _CODES_DIRECTEUR
     _REGISTRE_MODULES = permission_module
     if octrois_lecture is not None:
         _OCTROIS_LECTURE = octrois_lecture
     _CODES_REGISTRE = frozenset(toutes_permissions or ())
+    _CODES_DIRECTEUR = tuple(codes_directeur or ())
 
 
 def _registre_modules():
@@ -96,6 +99,13 @@ def codes_du_registre():
     """ATST13 — codes connus ; registre absent → ``ImproperlyConfigured``."""
     _registre_modules()  # jamais de repli permissif
     return _CODES_REGISTRE
+
+
+def codes_du_directeur():
+    """D-CHL5-95 — les droits du rôle Directeur livré, ceux que l'écran d'un
+    super-utilisateur reçoit ; registre absent → ``ImproperlyConfigured``."""
+    _registre_modules()
+    return list(_CODES_DIRECTEUR)
 
 
 #: AARG52 — apps de FONDATION sans codes au registre : seules à garder la règle

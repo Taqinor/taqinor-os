@@ -27,6 +27,7 @@ import { phraseDuRefus, raisonEchec } from './raisonEchec'
 import BoutonAide from './BoutonAide'
 import useAideTerrain from './useAideTerrain'
 import { useEnLigne } from '../../taches/lib/enLigne'
+import { estTechnicienDe } from '../../../hooks/estDirecteurDe'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -517,7 +518,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const verrou = useRef(false)
   // lot 3 (ACHT1906, D-CHL5-15) — le lien du compte rendu reste au bureau : le
   // serveur le refuse au Technicien, l'écran ne lui propose pas un bouton mort.
-  const technicien = useContext(ReactReduxContext)?.store?.getState?.()?.auth?.role_nom === 'Technicien'
+  const technicien = estTechnicienDe(useContext(ReactReduxContext)?.store?.getState?.()?.auth)
   // Saisies gardées comprises ; la file qui diminue fait relire la journée.
   const relire = useRef(onTerminee)
   useEffect(() => { relire.current = onTerminee }, [onTerminee])

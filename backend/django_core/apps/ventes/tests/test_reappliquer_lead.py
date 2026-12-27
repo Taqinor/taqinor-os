@@ -110,6 +110,33 @@ class TestReappliquerLead(TestCase):
         self.assertEqual(list(LigneDevis.objects.filter(devis=self.devis)
                               .values_list('id', 'quantite')), lignes)
 
+    def test_lead_inchange_aucune_trace_de_passe_outre(self):
+        """C-APOD-008 — accepté, lead inchangé : les deux gestes du Directeur
+        répondent 200 sans rien tracer ; une vraie dérive se trace."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, make_directeur, traces_passe_outre)
+        self.api.force_authenticate(make_directeur(self.company, 'qjr588_dir'))
+        for suffixe in ('reappliquer-lead', 'acquitter-derive'):
+            with self.subTest(suffixe=suffixe):
+                Devis.objects.filter(pk=self.devis.pk).update(
+                    statut=Devis.Statut.ENVOYE)
+                r = self.api.post(self._url(suffixe), {}, format='json')
+                self.assertEqual(r.status_code, 200, r.content)
+                Devis.objects.filter(pk=self.devis.pk).update(
+                    statut=Devis.Statut.ACCEPTE)
+                avant = traces_passe_outre(self.devis.pk)
+                r = self.api.post(self._url(suffixe), {}, format='json',
+                                  **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertEqual(traces_passe_outre(self.devis.pk), avant)
+                self.lead.facture_hiver += Decimal('600')
+                self.lead.save(update_fields=['facture_hiver'])
+                r = self.api.post(self._url(suffixe), {}, format='json',
+                                  **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertEqual(traces_passe_outre(self.devis.pk),
+                                 (avant[0] + 1, avant[1] + 1))
+
     def test_garder_les_valeurs_du_devis(self):
         self._modifier_lead()
         lignes = list(LigneDevis.objects.filter(devis=self.devis)

@@ -415,14 +415,17 @@ def _premier_acompte(devis):
 
 def documents_du_chantier(devis_id, company):
     """Les documents de la vente que la fiche peut nommer, SANS aucun montant :
-    ``{'devis_id', 'date_acceptation', 'acompte_le'}`` ou ``None`` sans devis
-    accepté. ``acompte_le`` est ``None`` sans acompte encaissé."""
+    ``{'devis_id', 'date_acceptation', 'acompte_le', 'acompte_client'}`` ou
+    ``None`` sans devis accepté. ``acompte_le`` et ``acompte_client`` (la fiche
+    que le reçu nomme : celle de la facture d'acompte) sont ``None`` sans
+    acompte encaissé."""
     devis = _devis_signe_du_chantier(devis_id, company)
     if devis is None:
         return None
     acompte = _premier_acompte(devis)
     return {'devis_id': devis.pk, 'date_acceptation': devis.date_acceptation,
-            'acompte_le': acompte.date_paiement if acompte else None}
+            'acompte_le': acompte.date_paiement if acompte else None,
+            'acompte_client': acompte.facture.client if acompte else None}
 
 
 def pdf_devis_signe(devis_id, company):

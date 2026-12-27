@@ -4,7 +4,8 @@
    prix. `contact` (useContactClient) : « Appeler » et « WhatsApp » viennent de la
    réponse du serveur, fermés avec leur motif sinon, jamais bâtis ici depuis le numéro ;
    « WhatsApp » est un geste, son lien se demande à l'appui. `commercial_nom` (« suivi par ») n'est rendu que s'il est servi ;
-   le numéro du collègue (`suivi_par_telephone`) seulement à côté du nom servi avec lui. */
+   le numéro du collègue (`suivi_par_telephone`) seulement à côté du nom servi avec lui.
+   `geste` (D-CHL5-94) : « Corriger le client », posé par la fiche pour qui en a le droit. */
 import { formatPhoneMA } from '../../../lib/format'
 
 const texte = (v) => (typeof v === 'string' ? v.trim() : '') || null
@@ -38,7 +39,7 @@ function adresseSite(rue, ville) {
   return [rue, ville].filter(Boolean).join(', ') || null
 }
 
-export default function ClientChantier({ installation, contact = null }) {
+export default function ClientChantier({ installation, contact = null, geste = null }) {
   const i = installation || {}
   // `client_site` (contrat chantier_pret_a_poser) d'abord : le nom de la
   // personne, son adresse et l'accès servis ; sinon les champs du chantier.
@@ -61,6 +62,7 @@ export default function ClientChantier({ installation, contact = null }) {
         <h2 style={styles.nom}>{nom || 'Client à renseigner'}</h2>
         {suiviPar ? <span style={styles.suivi}>{`suivi par ${suiviPar}`}</span> : null}
         {telSuivi ? <a href={`tel:${telSuivi.replace(/\s/g, '')}`} style={styles.suiviTel} aria-label={`Appeler ${suiviPar}, ${formatPhoneMA(telSuivi)}`}>{formatPhoneMA(telSuivi)}</a> : null}
+        {geste}
       </div>
       {adresse || consignes ? (
         <p style={styles.infos}>

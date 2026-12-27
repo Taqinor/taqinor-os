@@ -1,4 +1,5 @@
 import { useSelector } from 'react-redux'
+import estDirecteurDe, { estSuperAdministrateur, estTechnicienDe } from './estDirecteurDe'
 
 /**
  * QG5 / ARC47 — rôle/permission helper partagé (frontend).
@@ -78,20 +79,14 @@ export function useCanLireFiabilite() {
 // « Passer outre » (`lib/passeOutre.js`) fait le reste. Jamais une garde : le
 // serveur décide.
 export function useEstDirecteur() {
-  // `?.` : un écran monté sans tranche `auth` (bancs de test) lit « pas Directeur ».
-  const permissions = useSelector((s) => s.auth?.permissions) || []
-  const roleNom = useSelector((s) => s.auth?.role_nom)
-  const role = useSelector((s) => s.auth?.role)
-  const superuser = useSelector((s) => s.auth?.user?.is_superuser === true)
-  if (superuser) return true
-  if (roleNom) return permissions.includes('passe_outre_directeur')
-  return role === 'admin'
+  // Un écran monté sans tranche `auth` (bancs de test) lit « pas Directeur ».
+  return useSelector((s) => estDirecteurDe(s.auth))
 }
 
 // Rôle système Technicien — la règle de `peut_modifier_la_fiche`
 // (apps/installations/permissions.py) : il lit la planification, le bureau la change.
 export function useEstTechnicien() {
-  return useSelector((s) => s.auth?.role_nom) === 'Technicien'
+  return useSelector((s) => estTechnicienDe(s.auth))
 }
 
 // Alias lisibles pour les deux paliers les plus fréquents.
@@ -108,8 +103,10 @@ export function useIsAdminOrResponsable() {
 // PRODUIT_CREATE_PERMISSION côté backend (apps/stock/views/produit.py).
 export const PRODUIT_CREATE_ROLES = ['Directeur', 'Commercial responsable']
 
+// Le super-administrateur compte pour un Directeur (D-CHL5-95), comme `HasPermissionAndRole` au serveur.
 export function useCanCreateProduit() {
-  return useHasPermission('stock_creer', PRODUIT_CREATE_ROLES)
+  const autorise = useHasPermission('stock_creer', PRODUIT_CREATE_ROLES)
+  return useSelector((s) => estSuperAdministrateur(s.auth)) || autorise
 }
 
 // VX199 — les actions VENTES sensibles (valider/accepter un devis, émettre une
