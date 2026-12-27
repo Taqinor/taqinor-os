@@ -374,7 +374,10 @@ class ActionArreterRelanceTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(
             resp.data['arretees'], len(self.contact) + len(self.apres))
-        self.assertEqual(self._ouvertes(), 0)
+        # L5S-050 — les suivis arrêtés laissent « Décider la suite ».
+        ouverte = self.lead.relance_etapes.get(
+            statut=RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(ouverte.cle, 'decider_suite')
 
     def test_cadences_ciblees(self):
         resp = self._api().post(
@@ -498,9 +501,7 @@ class GelDesArretsTests(TestCase):
         devis_sent.send(sender='test', devis=devis, user=self.acteur,
                         ancien_statut='brouillon')
 
-    def test_arret_a_la_main(self):
-        """0 étape, étape de fiche inchangée, motif saisi écrit."""
-        self._contact()
+    def _arreter(self):
         api = APIClient()
         api.credentials(
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
@@ -508,8 +509,48 @@ class GelDesArretsTests(TestCase):
             f'/api/django/crm/leads/{self.lead.pk}/relance/arreter/',
             {'motif': 'Essai motif main'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(self._etat(), (0, stages.NEW))
+
+    def _cles_ouvertes(self):
+        return [e.cle for e in self.lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE)]
+
+    def test_arret_a_la_main(self):
+        """L5S-050 — « Décider la suite » posée, étape de fiche inchangée, motif
+        saisi écrit."""
+        self._contact()
+        self._arreter()
+        self.assertEqual(self._etat(), (1, stages.NEW))
+        self.assertEqual(self._cles_ouvertes(), ['decider_suite'])
         self.assertTrue(self._ecrit('Essai motif main'))
+
+    def test_arret_a_la_main_d_une_fiche_close_ne_pose_rien(self):
+        for champs in ({'stage': stages.SIGNED}, {'stage': stages.COLD},
+                       {'perdu': True, 'motif_perte': 'Essai motif'}):
+            with self.subTest(champs=champs):
+                Lead.objects.filter(pk=self.lead.pk).update(
+                    stage=stages.NEW, perdu=False, motif_perte=None)
+                self.lead.refresh_from_db()
+                self._contact()
+                Lead.objects.filter(pk=self.lead.pk).update(**champs)
+                self._arreter()
+                self.assertEqual(self._cles_ouvertes(), [])
+
+    def test_arret_a_la_main_ne_relance_pas_le_suivi_du_devis(self):
+        self._envoyer(self._devis())
+        self._arreter()
+        self.assertEqual(self._etat(), (1, stages.QUOTE_SENT))
+        self.assertEqual(self._cles_ouvertes(), ['decider_suite'])
+        self.assertFalse(self.lead.relance_etapes.filter(
+            cadence='apres_devis',
+            statut=RelanceEtape.Statut.A_FAIRE).exists())
+
+    def test_arreter_deux_fois_ne_pose_qu_une_etape(self):
+        self._contact()
+        self._arreter()
+        self._arreter()
+        ouvertes = self.lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(ouvertes.count(), 1)
 
     def test_devis_refuse(self):
         """Refus sans « marquer perdu » : une étape de décision, motif écrit."""
