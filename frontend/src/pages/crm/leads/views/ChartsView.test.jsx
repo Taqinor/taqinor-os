@@ -3,6 +3,9 @@ import { render, screen, cleanup } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import ChartsView from './ChartsView'
+import {
+  PIPELINE_STAGES, NEW_STAGE, SIGNED_STAGE, COLD_STAGE,
+} from '../../../../features/crm/stages'
 import { polyfillResizeObserver } from '../../../../test/selectNatif'
 
 /* VX144(e) — les 4 graphiques de ChartsView pesaient tous pareil (grille 2×2
@@ -21,6 +24,20 @@ function makeStore() {
 function renderWithStore(ui) {
   return render(<Provider store={makeStore()}>{ui}</Provider>)
 }
+
+// jsdom ne mesure rien : recharts ne dessine aucune barre. Le BarChart de test
+// écrit les lignes REÇUES (libellé et taux), seul moyen de lire les chiffres.
+vi.mock('recharts', async (importOriginal) => ({
+  ...(await importOriginal()),
+  ResponsiveContainer: ({ children }) => <div>{children}</div>,
+  BarChart: ({ data }) => (
+    <ul>
+      {data.filter((d) => d.rate !== undefined).map((d) => (
+        <li key={d.key} data-testid={`taux-${d.key}`}>{d.rate}</li>
+      ))}
+    </ul>
+  ),
+}))
 
 vi.mock('../../../../api/crmApi', async (importOriginal) =>
   (await import('../../../../test/etendreApi')).etendreApi(importOriginal, {
@@ -74,5 +91,22 @@ describe('ChartsView — LB30 ligne de contexte filtres', () => {
   it('accord singulier à 1 lead', () => {
     renderWithStore(<ChartsView leads={[leads[0]]} />)
     expect(screen.getByText('Ces graphiques suivent les filtres actifs (1 lead)')).toBeInTheDocument()
+  })
+})
+
+describe('ChartsView — taux de conversion par étape', () => {
+  const lot = (stage, n, depart) => Array.from(
+    { length: n }, (_, i) => ({ id: depart + i, stage, nom: `L${depart + i}` }),
+  )
+  const taux = () => PIPELINE_STAGES.map(
+    (k) => Number(screen.getByTestId(`taux-${k}`).textContent),
+  )
+
+  it('les leads Froid ne comptent pas comme passés par les étapes : 3 signés sur 10 = 30 %', () => {
+    renderWithStore(<ChartsView leads={[
+      ...lot(NEW_STAGE, 5, 1), ...lot(SIGNED_STAGE, 3, 11), ...lot(COLD_STAGE, 2, 21),
+    ]} />)
+    // Ordre de l'entonnoir : tous sont entrés ; Froid = sa propre part.
+    expect(taux()).toEqual([100, 30, 30, 30, 30, 20])
   })
 })

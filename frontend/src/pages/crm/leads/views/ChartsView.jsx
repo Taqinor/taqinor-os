@@ -14,6 +14,9 @@ import {
   groupLeadsByStage,
   STAGE_COLORS,
   formatMAD,
+  funnelRank,
+  NEW_STAGE,
+  COLD_STAGE,
 } from '../../../../features/crm/stages'
 import useCanaux from '../../../../features/crm/useCanaux'
 import CrmInsightsPanel from '../CrmInsightsPanel'
@@ -51,19 +54,21 @@ export default function ChartsView({
   )
 
   // Taux de conversion par étape (entonnoir) : part des leads ayant ATTEINT
-  // l'étape e ou au-delà, rapportée au total. Donne un % décroissant le long
-  // de l'entonnoir, indépendant du total des devis.
+  // l'étape, rapportée au total. Froid n'est pas la suite de Signé
+  // (`funnelRank` le classe sous toute étape) : un lead froid ne compte que
+  // comme entré (première étape) et dans la part Froid.
   const conversionData = useMemo(() => {
-    const total = (leads ?? []).length
-    if (!total) return stageData.map((col) => ({ ...col, rate: 0 }))
-    let cumulRest = total
-    const out = []
-    for (const col of stageData) {
-      const rate = Math.round((cumulRest / total) * 100)
-      out.push({ key: col.key, label: col.label, rate })
-      cumulRest -= col.count
-    }
-    return out
+    const tous = leads ?? []
+    const total = tous.length
+    return stageData.map((col) => {
+      let atteints = col.count
+      if (col.key === NEW_STAGE) atteints = total
+      else if (col.key !== COLD_STAGE) {
+        atteints = tous.filter((l) => funnelRank(l.stage) >= funnelRank(col.key)).length
+      }
+      const rate = total ? Math.round((atteints / total) * 100) : 0
+      return { key: col.key, label: col.label, rate }
+    })
   }, [stageData, leads])
 
   // Comptes par responsable, « Non assigné » pour les leads sans owner_nom.
