@@ -12,22 +12,12 @@ from django.utils import timezone
 
 from .cadence_messages import SEGMENTS_PRO
 from .cadence_reperes import (
-    OUTCOME_VISITE_ACCEPTEE,
     _canal_effectif,
     _lead_porte_tag,
 )
 from .models import Lead, RelanceEtape
 
 logger = logging.getLogger(__name__)
-
-
-#: Les issues qui disent « le client a été JOINT » — il a répondu, jusqu'à
-#: accepter un rendez-vous. Ce sont elles qui font avancer le funnel (QJ7 :
-#: Nouveau → Contacté ; QJ-FUNNEL : Devis envoyé → Relance) et qui confirment
-#: une réponse pour l'annulation d'une touche (RLC1). Décision fondateur du
-#: 24/09/2026, relevée au 25/09 : « visite acceptée » en fait partie — un
-#: lead Nouveau qui acceptait la visite dès le premier appel restait Nouveau.
-ISSUES_CLIENT_JOINT = ('joint', 'interesse', OUTCOME_VISITE_ACCEPTEE)
 
 
 #: CADV86 (D-CADV-2, décision du 01/11/2026) — facture déclarée à partir de laquelle
@@ -58,13 +48,11 @@ def _realisation_eligible(lead):
         return False
 
 
-_TAG_DECISION_A_PLUSIEURS = 'décision à plusieurs'
-
-
 def _a_un_historique_client(lead):
     """CADV25 — joint au moins une fois (``ISSUES_CLIENT_JOINT``) ou chiffré
     (``ventes.lead_a_un_devis``). Lue en lot par ``leads_reveil_sans_historique``
     (CADV3) et le placement : même définition, jamais une seconde notion."""
+    from .cadence_plan import ISSUES_CLIENT_JOINT
     from apps.ventes.selectors import lead_a_un_devis
 
     if not getattr(lead, 'pk', None):
@@ -227,6 +215,8 @@ def _barreau_ecarte(lead, gabarit, preuve):
     le lead ne porte PAS l'étiquette « Décision à plusieurs » : le Guide v2.1
     le réserve aux dossiers décidés en famille.
     """
+    from .cadence_plan import _TAG_DECISION_A_PLUSIEURS
+
     if (getattr(gabarit, 'template_cle', '') or '') == _TEMPLATE_PREUVE_J4:
         if not preuve():
             return True

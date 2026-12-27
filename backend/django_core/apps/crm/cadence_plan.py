@@ -20,11 +20,6 @@ from .cadence_echeances import (
     calculer_echeances_cadence,
 )
 from .cadence_echeances import (  # noqa: F401
-    ISSUES_CLIENT_JOINT,
-    REVEIL_PILOTE_FACTURE_MIN_MAD,
-    _TAG_DECISION_A_PLUSIEURS,
-    _TEMPLATE_DIMANCHE_FAMILLE,
-    _TEMPLATE_PREUVE_J4,
     _a_un_historique_client,
     _normaliser_depart,
     _realisation_eligible,
@@ -39,16 +34,8 @@ from .cadence_initialisation import (
 )
 from .cadence_initialisation import (  # noqa: F401
     CadenceRemplacementAConfirmer,
-    MOTIF_VALIDITE_ATTENTE,
-    REFUS_REVEIL_PRO,
-    _PRIORITE_CADENCE,
-    _REVEIL_CLES_SEEDEES,
-    _REVEIL_GABARITS,
-    _libelle_cadence,
     _sous_verrou_du_lead,
     apercu_remplacement_cadence,
-    choix_devis_relance,
-    devis_envoyes_pour_relance,
     message_remplacement_cadence,
 )
 from .cadence_reperes import (
@@ -134,6 +121,22 @@ def sync_relance_activity(lead, user):
         logger.warning('%s : échec ignoré (dégradé)', 'sync_relance_activity', exc_info=True)
 
 
+#: MRY11 × MRY12 — les gabarits de la cadence « réveil » dépendent du DOSSIER.
+#: Le gabarit seedé dit « reveil_a1 » (A1 du Guide : « vous aviez reçu un
+#: devis chez nous ») à J30 pour tout le monde — faux, donc interdit, pour un
+#: lead jamais chiffré (clôture de la cadence de contact). Un lead sans devis
+#: reçoit M6 (« reveil_a2 ») à J30 ; à J60, tous reçoivent la dernière chance
+#: (« reveil_a3 »). Seuls les barreaux encore au gabarit d'origine sont
+#: adaptés : une clé personnalisée par le fondateur est respectée.
+_REVEIL_GABARITS = {
+    True: ('reveil_a1', 'reveil_a3'),    # dormant AVEC devis
+    False: ('reveil_a2', 'reveil_a3'),   # jamais chiffré
+}
+
+
+_TAG_DECISION_A_PLUSIEURS = 'décision à plusieurs'
+
+
 #: CAD55 — les deux phrases qui préviennent AVANT le lancement d'un suivi
 #: « après devis » depuis la fiche (jamais découvert touche par touche).
 MESSAGE_RELANCE_SANS_DEVIS = (
@@ -143,6 +146,20 @@ MESSAGE_RELANCE_PLUSIEURS_DEVIS = (
     'Plusieurs devis envoyés sur ce lead : lequel ce suivi doit-il citer ?')
 
 
+def devis_envoyes_pour_relance(lead):
+    """CAD55 — les devis ENVOYÉS du lead, toujours en attente de réponse, le
+    PLUS RÉCENT d'abord : ceux qu'un suivi « après devis » peut citer.
+
+    Même ensemble que ``ventes.selectors.dernier_devis_envoye_par_lead``
+    (statut ``envoye``, ``date_envoi`` renseignée) — dont le premier élément
+    est donc le « dernier devis envoyé ». Lecture via le sélecteur de ventes
+    (frontière M3), jamais ``ventes.models``."""
+    from apps.ventes.selectors import devis_envoyes_en_attente
+    return list(
+        devis_envoyes_en_attente(lead.company)
+        .filter(lead_id=lead.pk).order_by('-date_envoi', '-id'))
+
+
 #: CKP2 — les issues qui ARRÊTENT la cadence (le récepteur MRY9
 #: ``_arreter_cadence_on_outcome`` s'en charge, en ANNULANT les touches
 #: restantes) et qui n'ont donc AUCUNE touche suivante à matérialiser : on a
@@ -150,6 +167,15 @@ MESSAGE_RELANCE_PLUSIEURS_DEVIS = (
 #: y compris l'absence d'issue sur un message ou un e-mail — fait naître le
 #: geste suivant du protocole.
 _OUTCOMES_ARRET_CADENCE = frozenset({'joint', 'interesse', 'refuse'})
+
+
+#: Les issues qui disent « le client a été JOINT » — il a répondu, jusqu'à
+#: accepter un rendez-vous. Ce sont elles qui font avancer le funnel (QJ7 :
+#: Nouveau → Contacté ; QJ-FUNNEL : Devis envoyé → Relance) et qui confirment
+#: une réponse pour l'annulation d'une touche (RLC1). Décision fondateur du
+#: 24/09/2026, relevée au 25/09 : « visite acceptée » en fait partie — un
+#: lead Nouveau qui acceptait la visite dès le premier appel restait Nouveau.
+ISSUES_CLIENT_JOINT = ('joint', 'interesse', OUTCOME_VISITE_ACCEPTEE)
 
 
 #: CKP2 × VISITE-CADENCE — les issues qui ne font naître AUCUNE touche
@@ -1104,6 +1130,11 @@ def poser_reveils_saisonniers(company, user=None, *, maintenant=None,
 # fusionnées d'office. Le volume (signés partageant un téléphone avec un lead
 # actif) est l'un des comptages de CADM7 : la liaison en base, s'il en faut
 # une, se décidera là — pas ici.
+
+
+#: CIQ510 — la fin de la note quand la validité vient d'une attente d'accord.
+MOTIF_VALIDITE_ATTENTE = "en attente d'un accord (réglage société)"
+
 
 #: Le nom de la cadence courte. Valeur de
 #: ``parametres.Cadence.DEUXIEME_AFFAIRE``, reprise en littéral comme les

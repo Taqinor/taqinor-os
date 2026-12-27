@@ -59,7 +59,6 @@ def devis_pour_relance(lead, cadence, donnees):
     from .cadence_plan import (
         MESSAGE_RELANCE_PLUSIEURS_DEVIS,
         MESSAGE_RELANCE_SANS_DEVIS,
-        choix_devis_relance,
         devis_envoyes_pour_relance,
     )
     from .cadence_reperes import q_visite
@@ -191,17 +190,6 @@ def _refus_cadence(lead, user, raison):
     return []
 
 
-#: MRY11 × MRY12 — les gabarits de la cadence « réveil » dépendent du DOSSIER.
-#: Le gabarit seedé dit « reveil_a1 » (A1 du Guide : « vous aviez reçu un
-#: devis chez nous ») à J30 pour tout le monde — faux, donc interdit, pour un
-#: lead jamais chiffré (clôture de la cadence de contact). Un lead sans devis
-#: reçoit M6 (« reveil_a2 ») à J30 ; à J60, tous reçoivent la dernière chance
-#: (« reveil_a3 »). Seuls les barreaux encore au gabarit d'origine sont
-#: adaptés : une clé personnalisée par le fondateur est respectée.
-_REVEIL_GABARITS = {
-    True: ('reveil_a1', 'reveil_a3'),    # dormant AVEC devis
-    False: ('reveil_a2', 'reveil_a3'),   # jamais chiffré
-}
 _REVEIL_CLES_SEEDEES = frozenset({'reveil_a1', 'reveil_a2'})
 
 
@@ -221,6 +209,7 @@ def _adapter_gabarits_reveil(lead, etapes, *, rang_initial=0):
     réactive, la touche J+60 est matérialisée SEULE, des semaines après la
     J+30, et un itérateur reparti de zéro lui aurait redonné le message de la
     PREMIÈRE relance. ``rang_initial`` est son rang réel dans le gabarit."""
+    from .cadence_plan import _REVEIL_GABARITS
     from apps.ventes.selectors import lead_a_un_devis
     try:
         avec_devis = bool(lead_a_un_devis(lead))
@@ -340,20 +329,6 @@ def message_remplacement_cadence(apercu):
     return (f'Relancer la cadence « {apercu["cadence_libelle"]} » arrête '
             f'{arretees} en cours : {perte}. '
             "Confirmez, avec un motif d'arrêt.")
-
-
-def devis_envoyes_pour_relance(lead):
-    """CAD55 — les devis ENVOYÉS du lead, toujours en attente de réponse, le
-    PLUS RÉCENT d'abord : ceux qu'un suivi « après devis » peut citer.
-
-    Même ensemble que ``ventes.selectors.dernier_devis_envoye_par_lead``
-    (statut ``envoye``, ``date_envoi`` renseignée) — dont le premier élément
-    est donc le « dernier devis envoyé ». Lecture via le sélecteur de ventes
-    (frontière M3), jamais ``ventes.models``."""
-    from apps.ventes.selectors import devis_envoyes_en_attente
-    return list(
-        devis_envoyes_en_attente(lead.company)
-        .filter(lead_id=lead.pk).order_by('-date_envoi', '-id'))
 
 
 def choix_devis_relance(devis_liste):
@@ -543,6 +518,8 @@ def _annoncer_le_plan(lead, cadence, echeances, premiere):
 
 def _poser_la_validite(lead, devis):
     """Étape VALIDITÉ — le plan après-devis date la proposition (best-effort)."""
+    from .cadence_plan import MOTIF_VALIDITE_ATTENTE
+
     # CADV81 (D-CADV-3, remplace VALID1 et CAD57) — le plan après-devis POSE la
     # validité de la proposition (si vide) : le réglage société depuis l'envoi,
     # pour tous, jamais lue sur ses barreaux. Les messages « validité de la
@@ -658,7 +635,3 @@ def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
     if cadence == 'apres_devis' and devis is not None:
         _poser_la_validite(lead, devis)
     return resultats
-
-
-#: CIQ510 — la fin de la note quand la validité vient d'une attente d'accord.
-MOTIF_VALIDITE_ATTENTE = "en attente d'un accord (réglage société)"

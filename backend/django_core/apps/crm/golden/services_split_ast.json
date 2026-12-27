@@ -781,7 +781,7 @@
    "sha256": "0051c6e2a9f59715a1352eb5dc634aa6c8c1a7cdd771bb5056e3d573d39c76c5"
   },
   "ISSUES_CLIENT_JOINT": {
-   "cible": "cadence_echeances",
+   "cible": "cadence_plan",
    "debut": 1546,
    "fin": 1546,
    "genre": "assign",
@@ -879,7 +879,7 @@
    "sha256": "1b771028a59e55a101e0f53c853418094cc58c7f68991bb14adb2880522a0551"
   },
   "MOTIF_VALIDITE_ATTENTE": {
-   "cible": "cadence_initialisation",
+   "cible": "cadence_plan",
    "debut": 12475,
    "fin": 12475,
    "genre": "assign",
@@ -1978,7 +1978,7 @@
    "sha256": "c6f8512fefd0f4797cc91cb85d9de2c7b908b1b886a8385c98af968eb443b4f8"
   },
   "_REVEIL_GABARITS": {
-   "cible": "cadence_initialisation",
+   "cible": "cadence_plan",
    "debut": 843,
    "fin": 846,
    "genre": "assign",
@@ -2034,7 +2034,7 @@
    "sha256": "91de78ec4deaefc7044f15c7a7ad95d218eb412756b94d1329a3f7d75c9f0273"
   },
   "_TAG_DECISION_A_PLUSIEURS": {
-   "cible": "cadence_echeances",
+   "cible": "cadence_plan",
    "debut": 897,
    "fin": 897,
    "genre": "assign",
@@ -2087,7 +2087,7 @@
    "debut": 850,
    "fin": 872,
    "genre": "def",
-   "sha256": "8a942309631f17a6f05ccd28d4dfe41d2eb5a112ce426f5ff039e0713c24d54f"
+   "sha256": "b23a3abb0b6ded6e51a2aaa8a6fb3809ca35ddbe0abfe695947513058b78a668"
   },
   "_ajouter_mois": {
    "cible": "cadence_filet",
@@ -3840,7 +3840,7 @@
    "sha256": "08b3d1a22774b3eb000f15ef695e7c62deb0cbf980259d25452b412cb61a32af"
   },
   "devis_envoyes_pour_relance": {
-   "cible": "cadence_initialisation",
+   "cible": "cadence_plan",
    "debut": 1228,
    "fin": 1239,
    "genre": "def",
