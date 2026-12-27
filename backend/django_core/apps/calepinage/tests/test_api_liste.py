@@ -1846,8 +1846,8 @@ class FraicheurListeEtResultatTest(BaseApiCalepinage):
         from unittest import mock
 
         pk = self._dossier(p50_kwh=10106.4)
-        with mock.patch('apps.calepinage.services.lecture_liste.cache_societe.set') as rangement:
-            servi = self.api.get(f'{URL}{pk}/resultat/').data['production_nature']
-        verdicts = [appel.args[2] for appel in rangement.call_args_list
-                    if str(appel.args[1]).startswith('calepinage.liste.jugement:')]
-        self.assertEqual(verdicts, [{'nature': servi}])
+        servi = self.api.get(f'{URL}{pk}/resultat/').data['production_nature']
+        self.assertEqual(Calepinage.objects.get(pk=pk).jugement_simulation['nature'], servi)
+        with mock.patch.object(type(Calepinage.objects.all()), 'update') as ecriture:
+            self.api.get(f'{URL}{pk}/resultat/')
+        self.assertEqual(ecriture.call_count, 0)  # relire ne réécrit rien
