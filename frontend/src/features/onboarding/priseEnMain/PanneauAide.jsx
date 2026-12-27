@@ -78,7 +78,7 @@ function Demander({ referent, grand }) {
   const tel = telHref(referent.telephone)
   const wa = waHref(referent.telephone)
   return (
-    <div className={grand ? `${CARTE} flex flex-col gap-2` : 'mt-auto flex flex-col gap-3 rounded-2xl bg-[var(--f)] p-4'}>
+    <div className={grand ? `${CARTE} flex flex-col gap-2.5 !pb-3 !pt-2.5 leading-[18px]` : 'mt-auto flex flex-col gap-3 rounded-2xl bg-[var(--f)] p-4'}>
       <div className="flex items-center gap-3">
         <span aria-hidden="true" className="flex size-10 flex-none items-center justify-center rounded-full bg-[var(--a)] text-[13px] font-bold text-[color:var(--at)]">{nom[0]}</span>
         <span>
@@ -119,7 +119,7 @@ const Suite = ({ geste, onAller, classe }) => (
 )
 
 const CARTE = 'box-border rounded-[18px] bg-[var(--s)] p-3.5 shadow-[0_8px_24px_rgba(12,19,53,0.07)]'
-const SOUS_TITRE = 'm-0 mb-2 mt-5 text-[17px] font-semibold'
+const SOUS_TITRE = 'm-0 mb-1.5 mt-3 text-[17px] font-semibold leading-5'
 const sansAccent = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /* PEM36 — la même aide en plein écran au téléphone (maquette `TelAide`). */
@@ -155,13 +155,13 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
         <h2 className={`${TITRE} flex-1 text-[22px] font-semibold`}>Aide</h2>
         {estTechnicien(donnees) && <Link to="/ma-journee" onClick={onFermer} className="inline-flex min-h-12 items-center px-2 font-semibold text-[color:var(--info)]">Ma journée</Link>}
       </div>
-      <div className="flex flex-col px-4 pb-8 pt-3">
+      <div className="flex flex-col px-4 pb-4 pt-3">
         <Nouvelles donnees={donnees} className="mb-3 flex-none !bg-[var(--s)] !text-[15px]" />
         {donnees.attente && <p className="m-0 mb-3">{donnees.attente}</p>}
         <label className="flex h-12 items-center gap-2 rounded-xl border-2 border-solid border-[rgba(12,19,53,0.2)] bg-[var(--s)] px-3">
           <Search size={18} aria-hidden="true" />
           <input type="search" aria-label="Chercher un geste" placeholder="Chercher un geste" value={cherche} onChange={(e) => setCherche(e.target.value)}
-            className="min-w-0 flex-1 border-0 bg-transparent text-base text-[color:var(--e)] outline-none" />
+            className="h-11 min-w-0 flex-1 border-0 bg-transparent text-base text-[color:var(--e)] outline-none" />
         </label>
         {mots ? (
           <>
@@ -178,11 +178,11 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           {suite && <Suite geste={suite} onAller={aller} classe={SOUS_TITRE} />}
           <h3 className={SOUS_TITRE}>Les gestes de cet écran</h3>
           {ici.length ? (
-            <div className={courant ? CARTE : `${CARTE} !py-1`}>
+            <div className={courant ? `${CARTE} !px-3 !pb-3 !pt-2` : `${CARTE} !py-1`}>
               {courant && (<>
                 {courant.etat === 'nouveau' && <span className={`${PASTILLE_NOUVEAU} mb-2`}>Nouveau</span>}
-                <p className="m-0 text-[17px] font-semibold">{courant.titre}</p>
-                <p className="m-0 mb-3 mt-1 text-[color:var(--d)]">{courant.pourquoi}</p>
+                <p className="m-0 text-base font-semibold leading-[22px]">{courant.titre}</p>
+                <p className="m-0 mb-1.5 leading-5 text-[color:var(--d)]">{courant.pourquoi}</p>
                 {sansCible(courant) ? <p className="m-0 mb-1 font-semibold">{PHRASE_VRAI_CLIENT}</p>
                   : <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl !text-[17px]`}>{courant.cle === 'scanner_series' && <ScanBarcode size={18} aria-hidden="true" />}Le faire maintenant</Link>}
               </>)}
@@ -192,15 +192,15 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
             </div>
           ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
           <h3 className={SOUS_TITRE}>Revoir un geste</h3>
-          <div className={`${CARTE} !py-1`}>
+          <div className={`${CARTE} !py-0`}>
             <ul aria-label="Gestes faits" className="m-0 list-none p-0">
               {(tout ? faits : faits.slice(0, 3)).map((g) => (
-                <li key={g.cle} className="border-0 border-t border-solid border-[var(--t)] py-1 first:border-t-0">
+                <li key={g.cle} className="border-0 border-t border-solid border-[var(--t)] first:border-t-0">
                   <div className="flex min-h-12 items-center gap-3">
                     <span aria-hidden="true" className="flex size-7 flex-none items-center justify-center rounded-full bg-[var(--vf)] text-[color:var(--v)]"><Check size={15} strokeWidth={3} /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{g.titre}</span>
-                      {g.fait_le && <span className="block text-[13px] text-[color:var(--v)]">fait le {dateDite(g.fait_le)}</span>}
+                      <span className="block font-semibold leading-[19px]">{g.titre}</span>
+                      {g.fait_le && <span className="block text-[13px] leading-[18px] text-[color:var(--v)]">fait le {dateDite(g.fait_le)}</span>}
                     </span>
                     <button type="button" aria-expanded={revu === g.cle} onClick={() => setRevu(revu === g.cle ? null : g.cle)}
                       className={`${BOUTON} !min-h-12 bg-transparent !text-[15px] !text-[color:var(--info)]`}>Revoir</button>
@@ -214,23 +214,23 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
               ))}
             </ul>
             {!faits.length && <p className="m-0 py-3 text-[color:var(--d)]">Aucun geste fait pour l’instant.</p>}
-            {faits.length > 3 && !tout && <button type="button" onClick={() => setTout(true)} className={`${BOUTON} !min-h-12 w-full bg-transparent !text-[15px] !text-[color:var(--info)]`}>Voir les {faits.length} gestes faits<ChevronRight size={16} aria-hidden="true" /></button>}
+            {faits.length > 3 && !tout && <button type="button" onClick={() => setTout(true)} className={`${BOUTON} w-full !rounded-none !border-0 !border-t !border-solid !border-[var(--t)] bg-transparent !text-[15px] !text-[color:var(--info)]`}>Voir les {faits.length} gestes faits<ChevronRight size={16} aria-hidden="true" /></button>}
           </div>
         </>)}
         {absent && <GesteAbsent geste={absent} donnees={donnees} onAller={onFermer} />}
         {(donnees.pret || donnees.paliers.some((p) => p.gestes.some((g) => g.etat === 'nouveau'))) && (
           <Link to="/prise-en-main" onClick={onFermer} className="mt-3 inline-flex min-h-12 items-center text-[15px] font-semibold text-[color:var(--info)] no-underline">Voir ma prise en main</Link>
         )}
-        <div className="mt-5"><Demander referent={donnees.referent} grand /></div>
-        <div className={`${CARTE} mt-4`}>
-          <h3 className="m-0 mb-2 text-[17px] font-semibold">Ma prise en main</h3>
+        <div className="mt-3"><Demander referent={donnees.referent} grand /></div>
+        <div className={`${CARTE} mt-3 !py-2.5`}>
+          <h3 className="m-0 mb-2.5 text-[17px] font-semibold leading-[22px]">Ma prise en main</h3>
           <dl className="m-0 flex gap-2">
             {donnees.paliers.map((p) => {
               const { dits: n, total, fini, annexe, aEnvoyer } = decompte(p.gestes)
               return (
                 <div key={p.cle} className="min-w-0 flex-1">
-                  <dt className="text-[13px] text-[color:var(--d)]">{p.titre}</dt>
-                  <dd className="m-0 flex items-center gap-1 text-[22px] font-bold">{total ? `${n} sur ${total}` : annexe}
+                  <dt className="whitespace-nowrap leading-[19px] text-[color:var(--d)]">{p.titre}</dt>
+                  <dd className="m-0 flex items-center gap-[5px] text-xl font-bold leading-6">{total ? <>{n}{' '}<span className="text-[15px] font-normal">sur {total}</span></> : annexe}
                     {fini && <Check size={16} strokeWidth={3} aria-label="terminé" className="text-[color:var(--v)]" />}
                   </dd>
                   {aEnvoyer && <dd className="m-0 text-[13px] text-[color:var(--d)]">{aEnvoyer}</dd>}
@@ -241,7 +241,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
           </dl>
         </div>
         <button type="button" role="switch" aria-checked={propose} onClick={basculer}
-          className={`${CARTE} mt-4 flex min-h-[68px] w-full cursor-pointer items-center gap-3 border-0 text-left text-[15px] font-semibold text-[color:var(--e)]`}>
+          className={`${CARTE} mt-3 flex min-h-[68px] w-full !py-2.5 leading-[21px] cursor-pointer items-center gap-3 border-0 text-left text-[15px] font-semibold text-[color:var(--e)]`}>
           <span className="flex-1">Me proposer de l’aide sur les écrans nouveaux</span>
           <span aria-hidden="true" className={`flex h-8 w-14 flex-none items-center rounded-full px-1 ${propose ? 'justify-end bg-[#0c1335]' : 'justify-start bg-[var(--p)]'}`}>
             <span className={`size-6 rounded-full ${propose ? 'bg-[#e2b54a]' : 'bg-white'}`} />
