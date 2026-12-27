@@ -31,7 +31,8 @@ from .devis_auto import (
 )
 from .scoring import compute_score, score_label, score_reasons
 
-logger = logging.getLogger(__name__)
+# Ancien nom gardé en clair : le déplacement ne change pas les journaux.
+logger = logging.getLogger('apps.crm.serializers')
 
 
 #: AGR405 — libellés des segments dans le message d'incohérence (contrat
