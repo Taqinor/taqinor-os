@@ -8,7 +8,7 @@ from .autres_reception import autres_gardes, saisie_gardee
 from core.refus_numero import NumeroRefuse
 
 from .erreurs_achats import NumeroDejaPris
-from .models import Produit
+from .models import DetailReception, Produit
 
 
 def _propres(numeros):
@@ -95,6 +95,47 @@ def verifier_a_la_confirmation(reception):
     for _champ, article, numeros in saisies:
         if isinstance(article, int):
             refuser_deja_en_stock(reception.company, article, numeros)
+
+
+def refuser_trop_de_numeros(lignes):
+    """400 à l'enregistrement d'un brouillon, neuf ou corrigé : plus de numéros
+    que d'unités comptées sur une ligne."""
+    from .services import motif_series_en_trop
+    for saisie in lignes or []:
+        numeros, compte = saisie.get('numeros_serie') or [], saisie.get('quantite')
+        motif = None if compte is None else motif_series_en_trop(len(numeros), compte)
+        if motif:
+            commande = saisie.get('ligne_commande')
+            raise NumeroRefuse('lignes', motif, commande and commande.produit_id, numeros[compte])
+
+
+def partager_les_series(reception, ligne, entre):
+    """À la confirmation, la règle de « Recevoir » : la ligne garde les numéros
+    des ``entre`` unités qui entrent, les suivants attendent avec le surplus.
+    409 si un ancien brouillon a plus de numéros que d'unités comptées."""
+    from .services import motif_series_en_trop
+    numeros = ligne.numeros_serie or []
+    motif = motif_series_en_trop(len(numeros), ligne.quantite)
+    if motif:
+        raise NumeroDejaPris(motif, ligne.produit_id, numeros[int(ligne.quantite or 0)])
+    en_trop = numeros[max(entre, 0):]
+    if not en_trop:
+        return
+    ligne.numeros_serie = numeros[:max(entre, 0)] or None
+    ligne.save(update_fields=['numeros_serie'])
+    detail, _cree = DetailReception.objects.get_or_create(
+        reception=reception, defaults={'company': reception.company})
+    saisie = detail.saisie or {}
+    detail.saisie = {**saisie, 'series_en_trop': {
+        **(saisie.get('series_en_trop') or {}), str(ligne.pk): en_trop}}
+    detail.save(update_fields=['saisie', 'updated_at'])
+    reception.note = '\n'.join(t for t in (reception.note, note_en_trop(en_trop)) if t)
+    reception.save(update_fields=['note'])
+
+
+def note_en_trop(numeros):
+    """La phrase que la note de la réception garde des numéros en trop."""
+    return 'Numéros de série en trop, non enregistrés : ' + ', '.join(numeros)
 
 
 def numeros_hors_commande(reception, produit_id):

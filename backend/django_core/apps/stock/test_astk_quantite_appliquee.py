@@ -148,10 +148,10 @@ class QuantiteAppliqueeTests(TestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(resp.data['total_recu'], 10)
 
-    def test_series_en_trop_refusees(self):
+    def test_series_en_trop_jamais_tronquees(self):
         """AAPV68 — 3 séries pour 2 unités à la création : 400 ; 12 séries
-        pour 10 unités entrées à la confirmation : 409, stock inchangé."""
-        from apps.stock.erreurs_achats import EtatIncompatible
+        pour 10 attendues à la confirmation : 10 entrent avec leurs numéros,
+        2 attendent « à vérifier » (D25) ; rien n'est tronqué en silence."""
         bc, ligne = self._bcf(quantite=10)
         resp = self.api.post(f'{BASE}/', {'bon_commande': bc.id, 'lignes': [
             {'ligne_commande': ligne.id, 'quantite': 2, 'numeros_serie': ['S1', 'S2', 'S3']}]},
@@ -160,12 +160,12 @@ class QuantiteAppliqueeTests(TestCase):
         self.assertIn('retirez-en 1', str(resp.data))
         rec = self._creer_orm(bc, ligne, 12)
         rec.lignes.update(numeros_serie=[f'S{i}' for i in range(12)])
-        with self.assertRaises(EtatIncompatible) as err:
-            confirm_reception_fournisseur(rec, self.user)
-        self.assertIn('12 n° de série saisis pour 10 reçu(s) : retirez-en 2.', str(err.exception))
+        confirm_reception_fournisseur(rec, self.user)
+        lr = rec.lignes.get()
+        self.assertEqual((lr.quantite_appliquee, lr.numeros_serie), (10, [f'S{i}' for i in range(10)]))
+        self.assertEqual(rec.detail.saisie['series_en_trop'], {str(lr.pk): ['S10', 'S11']})
         self.produit.refresh_from_db()
-        rec.refresh_from_db()
-        self.assertEqual(rec.statut, ReceptionFournisseur.Statut.BROUILLON)
+        self.assertEqual(self.produit.quantite_stock, 10)
 
     def test_annulation_relit_quantite_appliquee(self):
         Produit.objects.filter(pk=self.produit.pk).update(quantite_stock=5)

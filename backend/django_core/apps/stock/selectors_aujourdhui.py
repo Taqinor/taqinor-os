@@ -43,13 +43,15 @@ def comptage_initial(company):
     ou non, sur les articles non archivés."""
     from django.db.models import Q
 
+    from apps.installations.services_comptage import q_lignes_comptees
+
     from .models import Produit
     from .selectors_prestation import sans_prestations
     actifs = Produit.objects.filter(company=company, is_archived=False)
     articles = sans_prestations({p.pk: p for p in actifs.select_related('categorie')}, [])
     comptes = set(actifs.filter(
-        Q(installations_comptage_lignes__session__company=company,
-          installations_comptage_lignes__compte=True,
+        Q(q_lignes_comptees('installations_comptage_lignes__'),
+          installations_comptage_lignes__session__company=company,
           installations_comptage_lignes__quantite_comptee__isnull=False)
         | Q(installations_comptage_lignes__session__company=company,
             installations_comptage_lignes__applique_le__isnull=False)
@@ -67,7 +69,7 @@ def comptages(company):
     servis = []
     for s in sessions:
         lignes = list(s.lignes.all())
-        faites = [li for li in lignes if li.compte]
+        faites = [li for li in lignes if li.est_comptee]
         servis.append({
             'id': s.pk, 'reference': s.reference,
             'lieu': s.emplacement.nom if s.emplacement else None, 'intitule': s.intitule or None,

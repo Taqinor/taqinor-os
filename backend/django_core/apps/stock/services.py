@@ -9,7 +9,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.db import models, transaction
 
 from .erreurs_achats import (
-    ConflitEtat, EtatIncompatible, IntrouvableMetier, NumeroDejaPris, controler_capacite_bcf,
+    ConflitEtat, EtatIncompatible, IntrouvableMetier, controler_capacite_bcf,
     debordement_compteur_en_409, delta_revalorisation_borne)
 from .services_produit import get_or_create_produit
 from .services_verrous import verrouiller_commande, verrouiller_pour_reception
@@ -1611,7 +1611,7 @@ def confirm_reception_fournisseur(reception, user):
     # pour une société sans plan (comportement historique inchangé).
     from .services_qualite_reception import verifier_controle_reception
     from .autres_reception import autres_gardes
-    from .series_reception import verifier_a_la_confirmation
+    from .series_reception import partager_les_series, verifier_a_la_confirmation
     verifier_controle_reception(reception)
 
     today = timezone.now().date()
@@ -1643,9 +1643,7 @@ def confirm_reception_fournisseur(reception, user):
             # refresh_from_db) : le reste dû est décidé sur une valeur sûre.
             ligne_cmd = _verrouiller_ligne_bcf(ligne.ligne_commande)
             qte = min(qte, ligne_cmd.quantite_restante)
-            motif = motif_series_en_trop(len(ligne.numeros_serie or []), qte)  # AAPV68
-            if motif:
-                raise NumeroDejaPris(motif, ligne.produit_id, ligne.numeros_serie[max(qte, 0)])
+            partager_les_series(reception, ligne, qte)  # AAPV68 — règle de « Recevoir »
             # ASTK59 — la quantité RÉELLEMENT appliquée est persistée : la
             # facturation et l'annulation la relisent (jamais `quantite`).
             _poser_quantite_appliquee(ligne, max(qte, 0))
