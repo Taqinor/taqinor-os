@@ -557,3 +557,49 @@ def instant_utc(quand):
     except OverflowError:
         return None, quand.year < 5000
     return en_utc, False
+
+
+# ── SS17 ── « Reporter » : la suite du plan ne tombe jamais hors des heures ──
+
+def recaler_suivantes(suivantes, *, delta, ancien, nouveau, company):
+    """EX-71 — ``[(étape, échéance), …]`` des étapes qui suivent une touche
+    reportée de ``ancien`` à ``nouveau`` (``delta``), sans rien écrire.
+
+    Chaque échéance glisse de ``delta`` puis est recalée dans les heures de
+    travail de son canal (``horaires.prochain_creneau_appel``). Celle que le
+    protocole avait posée un samedi ou un dimanche, jours fermés aux autres
+    touches, garde son jour. Et aucune ne passe avant celle qui la précédait.
+    """
+    plancher = None
+    resultat = []
+    with horaires.cache_local():
+        for etape in sorted(suivantes, key=lambda e: (e.due_at, e.ordre)):
+            if etape.due_at >= ancien:
+                plancher = max(plancher or nouveau, nouveau)
+            plancher = _echeance_recalee(etape, delta, company, plancher)
+            resultat.append((etape, plancher))
+    return resultat
+
+
+def _echeance_recalee(etape, delta, company, plancher):
+    """L'échéance d'UNE étape suivante, jamais avant ``plancher``."""
+    canal = etape.canal or 'appel'
+    prevue = etape.due_at.astimezone(horaires.CASABLANCA)
+    vise = (etape.due_at + delta).astimezone(horaires.CASABLANCA)
+    jour = prevue.weekday()
+    dimanche = samedi = False
+    if jour >= 5 and horaires.fenetre_du_jour(
+            prevue.date(), company, canal=canal) is None:
+        # Jour fermé à une touche ordinaire : c'est le protocole qui l'a
+        # voulue là. Le même jour de semaine, le plus proche de la visée.
+        dimanche, samedi = jour == 6, jour == 5
+        ecart = (jour - vise.weekday() + 3) % 7 - 3
+        vise = datetime.datetime.combine(
+            vise.date() + datetime.timedelta(days=ecart), prevue.time(),
+            tzinfo=horaires.CASABLANCA)
+        while plancher is not None and vise < plancher:
+            vise += datetime.timedelta(days=7)
+    elif plancher is not None:
+        vise = max(vise, plancher)
+    return horaires.prochain_creneau_appel(
+        vise, company, canal=canal, dimanche=dimanche, samedi=samedi)

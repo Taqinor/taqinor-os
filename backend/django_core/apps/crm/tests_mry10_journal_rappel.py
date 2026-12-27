@@ -320,16 +320,16 @@ def _casa(jour, heure, minute=0):
 #: Jeudi 10/09/2026, 17 h : une heure avant l'appel de 18 h.
 JEUDI_17H = _casa(10, 17)
 
-#: L5S-010 — (ordre, canal, libellé, échéance AVANT, échéance APRÈS). Le
-#: report de l'appel jeudi 18 h → vendredi 9 h vaut +15 h, appliquées brutes.
+#: L5S-010 / L5S-045 — (ordre, canal, libellé, échéance AVANT, échéance APRÈS).
+#: Le report de l'appel jeudi 18 h → vendredi 9 h vaut +15 h, puis recalage.
 PLAN_REPORTE = (
     (1, 'appel', 'Appel de 18 h', _casa(10, 18), _casa(11, 9)),
-    # constat : appel à 1 h du matin, un samedi.
-    (2, 'appel', 'Appel suivant', _casa(11, 10), _casa(12, 1)),
-    # constat : message posé un samedi.
-    (3, 'whatsapp', 'Message suivant', _casa(11, 18), _casa(12, 9)),
-    # constat : l'appel du dimanche devient un lundi 7 h 30, avant l'ouverture.
-    (4, 'appel', 'Appel du dimanche', _casa(13, 16, 30), _casa(14, 7, 30)),
+    # +15 h tombait à 1 h un samedi : lundi, à l'ouverture des appels.
+    (2, 'appel', 'Appel suivant', _casa(11, 10), _casa(14, 9)),
+    # Le message ouvrirait à 8 h 30 : il ne passe pas avant l'appel de 9 h.
+    (3, 'whatsapp', 'Message suivant', _casa(11, 18), _casa(14, 9)),
+    # Reste un dimanche : le 13 précéderait le message, donc le 20.
+    (4, 'appel', 'Appel du dimanche', _casa(13, 16, 30), _casa(20, 16, 30)),
 )
 
 #: L'ancre du plan et la même, glissée du même écart (+15 h).
@@ -338,8 +338,8 @@ ANCRE_APRES = _casa(10, 0)
 
 
 class ReportSurLesSuivantesTests(TestCase):
-    """L5S-010 — ce que « Reporter » fait AUJOURD'HUI aux étapes suivantes,
-    écrit date et heure, y compris la nuit et le week-end (constat)."""
+    """L5S-010 / L5S-045 — ce que « Reporter » fait aux étapes suivantes,
+    écrit date et heure : ni nuit ni week-end, l'ordre gardé."""
 
     def setUp(self):
         gel = frozen(JEUDI_17H)
@@ -371,11 +371,24 @@ class ReportSurLesSuivantesTests(TestCase):
         return [getattr(etape, champ).astimezone(CASA)
                 for etape in self.etapes]
 
-    def test_constat_dates_et_heures_exactes_apres_le_report(self):
+    def test_dates_et_heures_exactes_apres_le_report(self):
         self.assertEqual(self._lire('due_at'), [p[4] for p in PLAN_REPORTE])
         self.assertEqual(
             [e.due_date for e in self.etapes],
-            [datetime.date(2026, 9, jour) for jour in (11, 12, 12, 14)])
+            [datetime.date(2026, 9, jour) for jour in (11, 14, 14, 20)])
+
+    def test_aucune_suivante_la_nuit_ni_le_week_end_hors_protocole(self):
+        for etape, quand in zip(self.etapes[1:], self._lire('due_at')[1:]):
+            self.assertTrue(
+                datetime.time(8, 30) <= quand.time() < datetime.time(20, 0),
+                (etape.libelle, quand))
+            attendus = {6} if etape.libelle == 'Appel du dimanche' else set(
+                range(5))
+            self.assertIn(quand.weekday(), attendus, (etape.libelle, quand))
+
+    def test_aucune_etape_ne_passe_avant_la_precedente(self):
+        echeances = self._lire('due_at')
+        self.assertEqual(echeances, sorted(echeances))
 
     def test_nb_reports_compte_la_seule_etape_reportee(self):
         self.assertEqual([e.nb_reports for e in self.etapes], [1, 0, 0, 0])

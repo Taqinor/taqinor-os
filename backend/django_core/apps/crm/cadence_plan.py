@@ -758,7 +758,8 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
     téléscoperaient avec elle (« rappelez-moi dans 10 jours » ferait tomber
     trois touches la même semaine). Toutes les touches SUIVANTES de la même
     cadence glissent donc du MÊME delta — jamais réordonnées, jamais
-    recalculées depuis zéro.
+    recalculées depuis zéro —, puis sont recalées dans les heures de travail
+    (``cadence_temps.recaler_suivantes``, SS17).
 
     CKP2 × VISITE-CADENCE (15/09/2026) — L'ANCRE GLISSE AUSSI. Depuis la
     cadence RÉACTIVE, les touches qui restent à venir n'existent pas encore :
@@ -795,7 +796,7 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
     n'ont pas été repoussées une à une) : leur origine glisse du même écart
     (``deplacer_echeance_etape``).
     """
-    from . import horaires
+    from . import cadence_temps, horaires
 
     cible = etape or _prochaine_touche_a_faire(lead)
     if cible is None:
@@ -845,10 +846,12 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
         ).filter(
             Q(ordre__gt=cible.ordre) | Q(due_at__gte=ancien)
         ).exclude(pk=cible.pk)
-        for suivante in suivantes:
-            # Ricochet : jamais un report compté, l'origine glisse du même
+        for suivante, echeance in cadence_temps.recaler_suivantes(
+                suivantes, delta=delta, ancien=ancien, nouveau=nouveau,
+                company=lead.company):
+            # Ricochet : jamais un report compté, l'origine suit du même
             # écart (COCKPIT-CONTRÔLE).
-            deplacer_echeance_etape(suivante, suivante.due_at + delta)
+            deplacer_echeance_etape(suivante, echeance)
         # CKP2 — l'ANCRE des touches encore ouvertes glisse du même delta,
         # sans quoi le prochain barreau naîtrait à sa date d'origine (voir la
         # docstring). EN UNE REQUÊTE, avec ``F()`` : c'est un incrément pur
