@@ -548,6 +548,23 @@ class PoseReellePompageTests(_Base):
                          [(90.0, 0.5, 3.55), (270.0, 0.5, 3.55)])
         self.assertEqual(self._dessine(devis, (10, 20.0, 180.0))['m3_jour'], site['m3_jour'])
 
+    def test_d_acal_386_la_pente_de_la_fiche_passe_devant_celle_des_pans(self):
+        """Lot 91 — constat, à confirmer par le fondateur : deux pans à 10° et 45° ; une pente saisie sur la fiche du
+        lead (D-ACAL-325) les remplace toutes les deux, l'orientation de chacun reste."""
+        from apps.crm.models import Lead
+        lead = Lead.objects.create(company=self.co, nom='Forage deux pentes')
+        devis = self._devis(15, 'DEV-AGR123-1525')
+        Devis.objects.filter(pk=devis.pk).update(lead=lead)
+        devis.refresh_from_db()
+
+        def pans():
+            plan = self._dessine(devis, (5, 10.0, 90.0), (5, 45.0, 270.0))['production']['plan_irradiation']
+            return [(p['inclinaison_deg'], p['azimut_deg']) for p in plan['pans']]
+        self.assertEqual(sorted(pans()), [(10.0, 90.0), (45.0, 270.0)])
+        Lead.objects.filter(pk=lead.pk).update(inclinaison_deg=20)
+        devis.refresh_from_db()
+        self.assertEqual(sorted(pans()), [(20.0, 90.0), (20.0, 270.0)])
+
     def test_d_acal_386_ecran_et_deux_pdf_disent_le_meme_volume(self):
         from apps.ventes.quote_engine import generate_devis_premium as moteur
         from apps.ventes.quote_engine.builder import build_quote_data
