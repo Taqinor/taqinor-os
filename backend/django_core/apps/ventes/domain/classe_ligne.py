@@ -21,6 +21,11 @@ connu SANS requête (passé par l'appelant, ou déjà chargé sur la ligne).
 """
 from __future__ import annotations
 
+import re
+
+#: Lot 90, C16 — un travail d'entretien, jamais l'installation.
+SERVICE_D_ENTRETIEN = re.compile(r'nettoyage|lavage|entretien|maintenance|d[eé]pannage')
+
 PANNEAU = 'panneau'
 BATTERIE = 'batterie'
 RESEAU = 'onduleur_reseau'
@@ -83,6 +88,85 @@ def devis_connu(ligne, devis=None):
     return getattr(ligne, 'devis', None)
 
 
+def _textes(ligne):
+    """``(désignation, nom du produit)`` d'une ligne ou d'un item, le produit seulement s'il est déjà chargé."""
+    if isinstance(ligne, dict):
+        return ligne.get('designation') or '', ligne.get('_produit_nom') or ''
+    produit = getattr(ligne, 'produit', None) if en_cache(ligne, 'produit') else None
+    return getattr(ligne, 'designation', '') or '', getattr(produit, 'nom', '') or ''
+
+
+def entretien_sous_un_autre_article(ligne):
+    """Lot 90, C16 et C19 — un service d'entretien vendu sous l'article d'une autre ligne (« Installation » renommée
+    « Nettoyage des panneaux ») : ni le rôle ni le barème de cet article ne parlent de lui."""
+    nom = ' '.join((ligne.designation or '').split()).casefold()
+    return bool(SERVICE_D_ENTRETIEN.match(nom)) and not SERVICE_D_ENTRETIEN.search(
+        (getattr(ligne.produit, 'nom', '') or '').casefold())
+
+
+def vend_une_prestation(ligne):
+    """Lot 90, C8 — la ligne vend un travail : le nom de son produit le dit ; sans nom de panneau au produit, le
+    sien. Un produit dont le rôle déclaré est « panneau » n'en est jamais une.
+
+    A63 — la réponse ne dépend pas du chargement du produit. Ligne rangée « panneau » ET dont le nom désigne un
+    panneau : c'en est un, sans lire le produit (aucune requête de plus dans une liste) ; rangée « panneau » sous un
+    autre nom, ou nom qui dit À LA FOIS un travail et des panneaux : le produit est lu, au besoin en base. Ailleurs
+    la question reste au lecteur (``repli``), qui lit le produit comme hier."""
+    from core.product_roles import est_panneau, est_prestation, role_declare
+
+    designation, nom = _textes(ligne)
+    range_panneau = (ligne.get('role_devis') if isinstance(ligne, dict)
+                     else getattr(ligne, 'role_devis', None)) == PANNEAU
+    if range_panneau and est_panneau(designation):
+        return False
+    produit = None
+    if not isinstance(ligne, dict) and getattr(ligne, 'produit_id', None) and not en_cache(ligne, 'produit'):
+        if not range_panneau and not (
+                est_prestation(designation) and est_panneau(designation, prestation_exclue=False)):
+            return False
+        produit = ligne.produit
+        nom = getattr(produit, 'nom', '') or ''
+    elif not isinstance(ligne, dict):
+        produit = getattr(ligne, 'produit', None)
+    if role_declare(getattr(produit, 'role_devis', None)) == PANNEAU:
+        return False
+    return est_prestation(nom) or (est_prestation(designation) and not est_panneau(nom))
+
+
+def comme_envoye(ligne, devis):
+    """Lot 90, C8 — ce devis, parti avant la règle, garde-t-il ses prestations comptées comme il les a imprimées ?
+    À demander EN DERNIER, quand les deux règles se contredisent : la réponse peut lire la base."""
+    from apps.ventes.domain.regles_calcul import prestation_jamais_panneau_ouverte
+
+    connu = devis_connu(ligne, devis)
+    return connu is not None and not prestation_jamais_panneau_ouverte(connu)
+
+
+def texte_de_panneau(ligne, designation, nom='', *, devis=None):
+    """Les mots-clés « panneau » d'une ligne pour un lecteur qui ne lit que son texte, avec la même coupure :
+    un devis parti avant la règle des prestations garde le verdict qu'il a imprimé."""
+    from apps.ventes.solar_classification import is_panel
+    if is_panel(designation or '', nom or ''):
+        return True
+    return is_panel(designation or '', nom or '', prestation_exclue=False) and comme_envoye(ligne, devis)
+
+
+def cle_prestation(ligne):
+    """``{'prestation': True}`` sur l'item d'une ligne que l'ancienne règle comptait comme un panneau, ``{}``
+    sinon : le document d'un devis parti avant la règle garde ses données, donc son empreinte."""
+    from apps.ventes.solar_classification import is_panel
+    if not vend_une_prestation(ligne):
+        return {}
+    hier = getattr(ligne, 'role_devis', None) == PANNEAU or is_panel(*_textes(ligne), prestation_exclue=False)
+    return {'prestation': True} if hier and not comme_envoye(ligne, None) else {}
+
+
+def item_de_panneau(item):
+    """Le verdict « panneau » au texte d'un ITEM du moteur PDF (:func:`cle_prestation` porte la coupure)."""
+    from apps.ventes.solar_classification import is_panel
+    return not item.get('prestation') and is_panel(*_textes(item), prestation_exclue=False)
+
+
 def role_stocke(ligne, devis=None):
     """Le rôle RANGÉ sur ``ligne`` (objet ou item) quand ce devis le lit, sinon ``None``."""
     from core.product_roles import role_declare
@@ -93,13 +177,18 @@ def role_stocke(ligne, devis=None):
     if connu is None or not classe_par_role_ouverte(connu):
         return None
     brut = ligne.get('role_devis') if isinstance(ligne, dict) else getattr(ligne, 'role_devis', None)
-    return role_declare(brut)
+    role = role_declare(brut)
+    if role == PANNEAU and vend_une_prestation(ligne) and not comme_envoye(ligne, devis):
+        return None  # lot 90, C8 : rangé hier sur le seul mot « panneaux » de son nom
+    return role
 
 
-def role_de_ligne(ligne, repli, *, devis=None):
-    """Le rôle d'une ligne pour un lecteur qui raisonne en RÔLES : le rôle rangé,
-    sinon ``repli()`` (le classifieur d'aujourd'hui, ``classer_produit``)."""
-    return role_stocke(ligne, devis) or repli()
+def role_range(ligne):
+    """Lot 90, C16 — le rôle rangé sur ``ligne`` tel qu'on le lit aujourd'hui, pour un geste qui compose ou compare un
+    brouillon : « panneau » rangé avant C8 sur une prestation n'est pas un rôle. Un document déjà parti se lit par
+    :func:`role_stocke`, qui porte la coupure."""
+    role = getattr(ligne, 'role_devis', None) or None
+    return None if role == PANNEAU and vend_une_prestation(ligne) else role
 
 
 def classe_de_ligne(ligne, classe, repli, *, devis=None):
@@ -108,6 +197,10 @@ def classe_de_ligne(ligne, classe, repli, *, devis=None):
     :data:`ONDULEUR`) ? Le rôle rangé, sinon ``repli()`` (mots-clés d'aujourd'hui)."""
     if classe is None:
         return bool(repli())
+    if classe == PANNEAU and vend_une_prestation(ligne):  # lot 90, C8
+        from apps.ventes.solar_classification import is_panel
+        return verdict(classe_du_role(role_stocke(ligne, devis)), classe,
+                       lambda: is_panel(*_textes(ligne), prestation_exclue=False)) and comme_envoye(ligne, devis)
     return verdict(classe_du_role(role_stocke(ligne, devis)), classe, repli)
 
 

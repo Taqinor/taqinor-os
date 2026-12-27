@@ -696,7 +696,9 @@ def garantie_vendue(devis, produit) -> str:
     texte = (fiche.get("garantie") or "").strip()
     durees = fiche.get("garantie_mois"), fiche.get("garantie_production_mois")
     if not _garde_sa_garantie(devis):
-        texte = garantie_imprimee(texte, produit.nom, *durees)
+        from apps.ventes.domain.classe_ligne import texte_de_panneau
+        texte = garantie_imprimee(
+            texte, produit.nom, *durees, est_panneau=texte_de_panneau(produit, produit.nom, devis=devis))
     return texte or " · ".join(
         f"{_duree_garantie(mois)} {objet}" for mois, objet in zip(durees, ("produit", "performance")) if mois)
 
@@ -732,7 +734,7 @@ def _chantier_composants(chantier):
         produit = ligne.produit
         # Une prestation (pose, transport) n'est pas un équipement : ni ligne
         # ici, ni garantie constructeur (même règle que le PV et le BL).
-        if _est_service(produit, None, ligne.designation):
+        if _est_service(produit, None, ligne.designation, devis):
             continue
         marque = ((getattr(produit, "marque", None) or "").strip()
                   if produit else "")

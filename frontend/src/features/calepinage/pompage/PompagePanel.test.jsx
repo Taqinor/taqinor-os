@@ -525,6 +525,9 @@ describe('ACAL811 — le verdict des modules en série contre la fenêtre du var
     const sousChamp = screen.getByTestId('cal-pompage-alerte-chaine_a_saisir')
     expect(screen.getByTestId('cal-pompage-champ-modules_en_serie')).toContainElement(sousChamp)
     expect(sousChamp).toHaveTextContent(RESULTAT_VIDE.chaines_variateur.motif)
+    // Lot 90 (B28) — ce qui manque et où le saisir, jamais « — modules en série : Voc à froid — ».
+    expect(ligne).toHaveTextContent('le nombre de modules par chaîne manque. Saisissez-le dans « Modules en série ».')
+    expect(ligne.querySelector('p').textContent).not.toContain('—')
   })
 })
 

@@ -19,6 +19,28 @@ AUCUNE_LIGNE_PANNEAU = ('Ce devis agricole n\'a pas de ligne de panneaux : ajout
 PLUSIEURS_MODELES = ('Ce devis agricole porte plusieurs modèles de panneaux : le nombre dessiné ne '
                      'dit pas lequel changer. Corrigez les quantités dans le devis.')
 
+#: Lot 90, A60 — le code stable de l'avertissement servi dans ``alertes`` à l'enregistrement d'un devis.
+CODE_ONDULEUR_BATTERIE = 'pompage_onduleur_ou_batterie'
+PHRASE_ONDULEUR_BATTERIE = ('« %s » : un pompage solaire fonctionne sans onduleur ni batterie. La ligne est '
+                            'enregistrée telle quelle ; retirez-la si elle n\'était pas voulue.')
+
+
+def alertes_onduleur_ou_batterie(devis):
+    """Lot 90, A60 — un onduleur ou une batterie au devis de POMPAGE : accepté, jamais en silence. Même classement
+    que le devis (rôle rangé, sinon nom) ; un article de pompage (variateur) n'est ni l'un ni l'autre."""
+    from apps.stock.selectors import role_pompage_produit
+
+    from .. import solar_classification as sc
+    from .lignes import _classe_ligne
+
+    if devis.mode_installation != 'agricole':
+        return []
+    return [{'code': CODE_ONDULEUR_BATTERIE, 'message': PHRASE_ONDULEUR_BATTERIE % ligne.designation}
+            for ligne in devis.lignes.select_related('produit', 'produit__categorie').order_by('ordre', 'pk')
+            if ligne.type_ligne == 'produit' and (ligne.quantite or 0) > 0
+            and not (ligne.produit_id and role_pompage_produit(ligne.produit))
+            and (_classe_ligne(ligne, sc.is_inverter) or _classe_ligne(ligne, sc.is_battery))]
+
 
 def _cle_de_la_ligne(ligne, roles):
     """La clé de ``composer_kit`` que porte cette ligne, ``None`` hors du kit du champ."""
@@ -123,6 +145,19 @@ def _ranger_la_conception(devis, layout, toiture, empreinte, avertissements):
     appliquer(devis, proprietaire=CALEPINAGE, puissance_kwc=kwc or None)
     devis.save(update_fields=['roof_layout', 'layout_hash', 'etude_params'])
     return kwc
+
+
+def vend_un_pompage(devis):
+    """Lot 90, A23 — le devis vend une pompe et ni onduleur ni batterie : c'est un pompage, même si son marché ne dit
+    pas « agricole ». Une maison qui ajoute une pompe garde son onduleur, donc sa composition."""
+    from apps.stock.selectors import role_pompage_produit
+
+    from .revision_lignes import RELATIONS, classe_de_la_ligne
+
+    lignes = [(li, role_pompage_produit(li.produit)) for li in devis.lignes.select_related(*RELATIONS)
+              if li.produit_id]
+    return any(role == 'pompe' for _li, role in lignes) and not any(
+        role is None and (classe_de_la_ligne(li) or '').startswith(('onduleur', 'batterie')) for li, role in lignes)
 
 
 def suivre_la_pose(devis, layout, toiture, *, nb_dessines, empreinte, comptes_avant):

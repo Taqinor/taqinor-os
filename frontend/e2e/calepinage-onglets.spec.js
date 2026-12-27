@@ -22,11 +22,11 @@
 // AUCUN `page.waitForTimeout` (`scripts/check_test_determinism.py` le
 // refuse) : chaque attente porte sur une condition observable (attribut
 // `aria-selected`, visibilité du panneau, URL).
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { uniq, gotoLeads, createLead } from './helpers'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const API = '/api/django/calepinage'

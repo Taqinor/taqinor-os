@@ -409,6 +409,24 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
         self.assertEqual(self._contexte()['devis_pompage'],
                          {'panneaux': 6, 'brouillon': True, 'variateur': False, 'lie': True})
 
+    def test_lot90_un_devis_qui_vend_une_pompe_sans_mode_agricole_ne_recoit_ni_onduleur_ni_kit(self):
+        """Lot 90, A23 — le devis porte une pompe mais son marché n'est pas « agricole » : la mise à jour depuis le
+        calepinage le recomposait comme une maison (onduleur, tableau, installation). Il suit sa pose, rien d'autre."""
+        self._agricole()
+        self.devis.lignes.exclude(designation__in=('Pompe immergée 7,5 kW', 'Panneau mono 550W')).delete()
+        for nom, prix in (('Onduleur réseau Huawei 10kW Triphasé', 12000), ('Tableau De Protection AC/DC', 1500),
+                          ('Installation', 2000), ('Accessoires', 900)):
+            Produit.objects.create(company=self.company, nom=nom, sku='A23-%s' % prix, prix_vente=Decimal(prix),
+                                   quantite_stock=5)
+        self.devis.mode_installation = Devis.ModeInstallation.RESIDENTIEL
+        self.devis.save(update_fields=['mode_installation'])
+        self._statut(Devis.Statut.BROUILLON)
+        self.assertEqual(self._poster_layout(_layout(6)).status_code, 200)
+        reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual({nom: int(quantite) for _pk, nom, quantite, _prix in self._lignes()},
+                         {'Pompe immergée 7,5 kW': 1, 'Panneau mono 550W': 6})
+
     def test_agricole_sans_variateur_bloque_l_envoi_en_mots_clairs(self):
         """P99-16 — la ligne variateur manque : contrôle bloquant nommé ; elle revient : plus rien."""
         from apps.calepinage.services.pret_a_envoyer import controles_de_porte

@@ -143,13 +143,11 @@ def brouillons_a_mettre_a_jour(company_id, lead_id, version, en_ecart=()):
 def _comptes(devis):
     """``{option: panneaux}`` (« '' » = commune) — classement du moteur PDF : le rôle
     RANGÉ d'abord (``domain.classe_ligne.role_de_ligne``), sinon les mots-clés."""
-    from apps.ventes.domain.catalogue import classer_produit
-    from apps.ventes.domain.classe_ligne import role_de_ligne
+    from apps.ventes.domain.role_ligne import role_de_ligne
 
     par_option = {}
     for ligne in devis.lignes.filter(type_ligne='produit', optionnelle=False).select_related('produit'):
-        if role_de_ligne(ligne, lambda li=ligne: classer_produit(
-                getattr(li.produit, 'nom', '') or li.designation), devis=devis) == 'panneau':
+        if role_de_ligne(ligne, getattr(ligne.produit, 'nom', '') or ligne.designation, devis=devis) == 'panneau':
             option = ligne.variante or ''
             par_option[option] = par_option.get(option, 0) + int(ligne.quantite)
     return par_option
@@ -171,6 +169,16 @@ def _taille_de_la_conception(devis, version):
                 for option, valeurs in (version.valeurs or {}).items()}
     return all(comptes.get(option, comptes.get('')) == nombre for option, nombre in attendus.items()
                if nombre is not None)
+
+
+def _panneaux_de_la_conception(devis, version):
+    """Lot 90, C9 — le compte que ``version`` donne à CE brouillon : celui de l'option qu'il garde, sinon le
+    premier rangé (« sans » quand il y en a deux) ; ``None`` sans compte rangé."""
+    option = _option_gardee(devis, version)
+    valeurs = version.valeurs or {}
+    rangees = [valeurs[option]] if option in valeurs else [
+        valeurs[cle] for cle in sorted(valeurs, key=lambda cle: cle != 'sans')]
+    return next((nombre for nombre in ((v.get('nb_panneaux') or {}).get('valeur') for v in rangees) if nombre), None)
 
 
 def _ce_qui_a_change(version):
@@ -373,7 +381,8 @@ def _realigner(devis, version, user=None, *, a_la_demande=False, total_confirme=
             avertissements = recomposer(verrou, version, user)
         else:  # quantités tapées gardées (mode réconcilier)
             avertissements = [_dit_pour_la_conception(a, version) for a in (
-                reappliquer_lead(verrou, user=user, company=verrou.company, total_montre=True)
+                reappliquer_lead(verrou, user=user, company=verrou.company, total_montre=True,
+                                 nb_panneaux=_panneaux_de_la_conception(verrou, version))
                 .get('avertissements') or [])]
             suit = residentiel or _taille_de_la_conception(verrou, version)
         if suit:
@@ -385,6 +394,17 @@ def _realigner(devis, version, user=None, *, a_la_demande=False, total_confirme=
         exiger_total_confirme(verrou, ttc_avant=ttc_avant, total_confirme=total_confirme, total_montre=total_montre)
     devis.refresh_from_db()
     return suit, avertissements
+
+
+#: Lot 90, A2 et C4 — l'avertissement d'une ligne remise telle quelle.
+LIGNE_GARDEE = '%s : ligne hors conception, gardée'
+#: Lot 90, C7 — la même, quand une ligne du même genre est déjà là (hors révision qui recompose, D-ACAL-387).
+LIGNE_GARDEE_A_VERIFIER = '%s : gardée, à vérifier : peut faire double avec « %s »'
+
+
+def _dire_les_lignes_gardees(gardees):
+    """``[(désignation, double possible)]`` de ``garder_les_lignes_non_decidees`` en phrases pour le vendeur."""
+    return [LIGNE_GARDEE_A_VERIFIER % (nom, double) if double else LIGNE_GARDEE % nom for nom, double in gardees]
 
 
 def _recomposer_residentiel(devis, version, user):
@@ -399,6 +419,7 @@ def _recomposer_residentiel(devis, version, user):
     from apps.ventes.domain import creation_auto_residentiel as R
     from apps.ventes.domain.cable_dc import pose_du_cable
     from apps.ventes.domain.pipeline import appliquer
+    from apps.ventes.domain.revision_lignes import RELATIONS, garder_les_lignes_non_decidees
 
     lead, company = devis.lead, devis.company
     # Relecture E6 M5 — l'imposition de la version (matériel désigné) passe à la recomposition.
@@ -427,7 +448,16 @@ def _recomposer_residentiel(devis, version, user):
         pose = pose_du_cable(devis)
     if pose:
         intention = replace(intention, cible=replace(intention.cible, pose_cablee=pose))
+    # Lot 90 — les lignes que la conception ne décide pas reviennent AVANT les études, qui les comptent.
+    avant, completer, gardees = list(devis.lignes.select_related(*RELATIONS)), intention.completer_etude, []
+
+    def remettre_puis_completer(ecrit):
+        gardees.extend(garder_les_lignes_non_decidees(ecrit, avant))
+        if completer is not None:
+            completer(ecrit)
+    intention = replace(intention, completer_etude=remettre_puis_completer)
     avertissements = list(appliquer(devis, intention).get('avertissements') or [])
+    avertissements.extend(_dire_les_lignes_gardees(gardees))
     devis.refresh_from_db()
     R._poser_marqueur_impose(devis, imposition)  # comme la création : les recompositions ne la défont pas
     return avertissements
@@ -448,6 +478,7 @@ def _recomposer_par_la_decision(devis, version, user):
     from apps.ventes.domain.creation_auto_agricole import alertes_journal_agricole, etude_params_creation_agricole
     from apps.ventes.domain.pipeline import MODE_ECRIRE, MODE_RAFRAICHIR, ORIGINE_AUTO, IntentionDevis, appliquer
     from apps.ventes.domain.pompage import etude_precalculee
+    from apps.ventes.domain.revision_lignes import RELATIONS, garder_les_lignes_non_decidees
 
     lead, company, marche = devis.lead, devis.company, devis.mode_installation
     journal = 'journal_auto' in (devis.etude_params or {})
@@ -461,14 +492,17 @@ def _recomposer_par_la_decision(devis, version, user):
     _poser_l_etude_de_creation(devis, blocs_et_creation(version, entrees))
     commun = {'origine': ORIGINE_AUTO, 'company': company, 'user': user, 'lead': lead,
               'mode_installation': marche}
+    avant = list(devis.lignes.select_related(*RELATIONS))
     with contexte:
         appliquer(devis, IntentionDevis(mode=MODE_ECRIRE, composition=specs_des_lignes_moteur(lignes), **commun))
+        # Lot 90, C4 — comme en résidentiel : remises AVANT les études, qui les comptent.
+        gardees = garder_les_lignes_non_decidees(devis, avant)
         appliquer(devis, IntentionDevis(mode=MODE_RAFRAICHIR, **commun))
     devis.refresh_from_db()
     alertes = (alertes_journal_agricole(decision.sortie, decision.omises) if marche == 'agricole'
                else alertes_journal_ci(etude, devis))
     marquer_rapide(devis, {'alertes': alertes} if journal else None)
-    return []
+    return _dire_les_lignes_gardees(gardees)
 
 
 def _poser_l_etude_de_creation(devis, etude):
@@ -590,7 +624,7 @@ def _rafraichir_les_brouillons_sans_pointeur(version):
     return rafraichis
 
 
-def reviser_sur_la_conception(devis, user):
+def reviser_sur_la_conception(devis, user, *, non_appliquees=None):
     """Lane E6e (T4-X5-011) — « Réviser le devis » de l'atelier : la V2 (``revision.
     reviser_devis``, le devis envoyé jamais touché) est composée sur la conception COURANTE
     du lead par LA recomposition des brouillons (:func:`appliquer_a_la_demande`), sous UNE
@@ -600,16 +634,58 @@ def reviser_sur_la_conception(devis, user):
     (la recomposition les refait, et le calcul forcé du commit, après la re-liaison, a le
     dernier mot) : UN calcul forcé, hors du verrou de la V1, sur la V2 recomposée et re-liée.
     Sans calepinage : comme hier. ``total_montre`` : la V2 est un brouillon NEUF, comme à la
-    génération, que le vendeur relit avant de l'envoyer ; le devis envoyé n'est pas touché."""
+    génération, que le vendeur relit avant de l'envoyer ; le devis envoyé n'est pas touché.
+
+    Lot 90 — le calepinage est re-lié DANS la transaction, après la recomposition : l'abonné du commit
+    n'attend plus aucun verrou une fois la V2 créée. ``non_appliquees`` (liste) reçoit ce que la mise à
+    jour n'a pas pris, et pourquoi."""
     from django.db import transaction
 
-    from apps.ventes.domain.revision import ETUDES_APRES_RECOMPOSITION, reviser_devis
+    from apps.ventes.conception.porte_calepinage import synchroniser_sans_changer_une_ligne
+    from apps.ventes.domain.revision import (
+        ETUDES_APRES_RECOMPOSITION, relier_calepinage_de_la_revision, reviser_devis)
+    from apps.ventes.domain.revision_lignes import doubles_retires
 
-    with transaction.atomic():
+    with transaction.atomic(), doubles_retires():
         nouveau = reviser_devis(devis, user=user, etudes=ETUDES_APRES_RECOMPOSITION)
-        appliquer_a_la_demande(nouveau, user, total_montre=True)
+        bilan = appliquer_a_la_demande(nouveau, user, total_montre=True)
+        if relier_calepinage_de_la_revision(devis, nouveau, user=user):
+            synchroniser_sans_changer_une_ligne(nouveau, user)
+    if non_appliquees is not None:
+        non_appliquees.extend(bilan['non_appliquees'])
     nouveau.refresh_from_db()
     return nouveau
+
+
+#: Lot 90 — dite avec une version créée pendant une panne de la source météo.
+MESSAGE_SIMULATION_A_RELANCER = (
+    'La source météo ne répond pas : la nouvelle version est créée avec les valeurs de référence. '
+    'Simulation à relancer quand la source répondra.')
+
+
+def reviser_et_dire(devis, user, *, sur_la_conception=False):
+    """Lot 90 — la révision demandée à l'écran, et ce qu'elle a changé : ``(V2, bilan)``. La source météo n'y
+    est attendue qu'UNE fois : dès son premier échec, le reste se calcule sans elle et le bilan le dit."""
+    from apps.parametres.pvgis_profils import source_meteo_a_un_essai
+    from apps.ventes.domain.modifiabilite import ttc_du_devis
+    from apps.ventes.domain.revision import reviser_devis
+    from apps.ventes.domain.revision_lignes import doubles_possibles, lignes_changees
+
+    non_appliquees = []
+    with source_meteo_a_un_essai() as meteo:
+        nouveau = (reviser_sur_la_conception(devis, user, non_appliquees=non_appliquees) if sur_la_conception
+                   else reviser_devis(devis, user=user))
+    # Lot 90, C15 — une version retouchée ou copiée ne passe pas par la recomposition, seule à dire les doubles.
+    dites = {avis['raison'] for avis in non_appliquees}
+    non_appliquees.extend({'champ': 'composition', 'raison': raison} for raison in _dire_les_lignes_gardees(
+        doubles_possibles(nouveau)) if raison not in dites)
+    return nouveau, {
+        'lignes_changees': lignes_changees(devis, nouveau),
+        'total_ttc_avant': '%.2f' % ttc_du_devis(devis), 'total_ttc_apres': '%.2f' % ttc_du_devis(nouveau),
+        'non_appliquees': non_appliquees,
+        'simulation_a_relancer': meteo.en_panne,
+        'message_simulation': MESSAGE_SIMULATION_A_RELANCER if meteo.en_panne else '',
+    }
 
 
 class MiseAJourRefusee(ValueError):

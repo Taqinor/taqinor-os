@@ -6,6 +6,7 @@ import RetourAtelier from './RetourAtelier'
 import { RAISON_LECTURE_SEULE } from '../conflitEcriture'
 import { LIBELLE_SOURCE } from '../SaisiePente.helpers'
 import { refusServeur } from '../commun/refusServeur'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    CALX365 — LA REPRISE DE LA VISITE TECHNIQUE, EN ONGLET DE L'ATELIER.
@@ -176,7 +177,7 @@ function BandeauReprise({ releve }) {
       className="mt-3 rounded border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100"
     >
       {`Visite reprise le ${dateLisible(releve.releve_le)}${auteur} — relevé n° ${releve.id}, `
-        + `${(releve.photos || []).length} photo(s) rattachée(s).`}
+        + `${compte((releve.photos || []).length, 'photo rattachée')}.`}
     </p>
   )
 }
