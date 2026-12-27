@@ -43,6 +43,22 @@ function avecLesCreesLocaux(state, liste) {
   return crees.length ? [...crees, ...liste] : liste
 }
 
+// L5F-105 — relecture de la MÊME liste : la page fusionne dans ce qui est
+// affiché (mise à jour sur place, nouveaux en tête pour la 1re page, en queue
+// pour les suivantes). Un lead absent ne part qu'au `fulfilled` (lecture
+// complète) : une page qui échoue laisse la liste entière (L5F-106).
+function fusionnerPage(state, results, first) {
+  const position = new Map(state.leads.map((l, i) => [l.id, i]))
+  const nouveaux = []
+  for (const lead of results) {
+    const i = position.get(lead.id)
+    if (i === undefined) nouveaux.push(lead)
+    else state.leads[i] = lead
+  }
+  if (first) state.leads.unshift(...nouveaux)
+  else state.leads.push(...nouveaux)
+}
+
 // VX54 — la page 1 DRF (PAGE_SIZE=100) ne renvoyait que les 100 premiers
 // clients : FAUX dès 101 clients. Toutes les pages sont désormais lues, en
 // parallèle borné.
@@ -202,6 +218,10 @@ const crmSlice = createSlice({
     // dispatché) est ignoré — fin du flicker de retour où un refetch lent
     // remplaçait `state.leads` au complet avec un snapshot périmé.
     fetchLeadsRequestId: null,
+    // L5F-105 — paramètres serveur (« archivés ») du fetch en cours, et ceux
+    // de la liste actuellement en mémoire : différents = liste neuve.
+    fetchLeadsParams: null,
+    leadsParams: null,
     // ALEA21 — fetchLeads en vol + modifications/créations locales faites
     // pendant ce vol (réinitialisées à chaque `fetchLeads.pending`).
     fetchLeadsInFlight: false,
@@ -249,27 +269,29 @@ const crmSlice = createSlice({
         state.leadsLoading = true
         state.leadsError = null
         state.fetchLeadsRequestId = action.meta.requestId
+        state.fetchLeadsParams = JSON.stringify(action.meta.arg ?? {})
         state.fetchLeadsInFlight = true
         state.leadsEditedDuringFetch = {}
         state.leadsCreatedDuringFetch = []
       })
-      // PERF-CRM — une page arrive (flux progressif) : la PREMIÈRE remplace
-      // et lève le squelette, les suivantes s'ajoutent (dédup par id). Même
-      // garde anti-obsolescence LB7 que le fulfilled ; le fulfilled final
-      // repose ensuite le tableau COMPLET dans l'ordre des pages.
+      // PERF-CRM — une page arrive (flux progressif) et la 1re lève le
+      // squelette. 1re page d'une liste NEUVE (autres paramètres serveur) : elle
+      // remplace. Sinon la page fusionne (dédup par id). Même garde
+      // anti-obsolescence LB7 que le fulfilled ; le fulfilled final repose
+      // ensuite le tableau COMPLET dans l'ordre des pages.
       .addCase(leadsChunkReceived, (state, action) => {
         const { requestId, results, first } = action.payload ?? {}
         if (requestId !== state.fetchLeadsRequestId) return
         if (!Array.isArray(results)) return
         if (first) {
           state.leadsLoading = false
-          state.leads = avecLesCreesLocaux(state, surLesLocaux(state, results))
-          return
+          if (state.leadsParams !== state.fetchLeadsParams) {
+            state.leadsParams = state.fetchLeadsParams
+            state.leads = avecLesCreesLocaux(state, surLesLocaux(state, results))
+            return
+          }
         }
-        const dejaLa = new Set(state.leads.map((l) => l.id))
-        for (const lead of surLesLocaux(state, results)) {
-          if (!dejaLa.has(lead.id)) state.leads.push(lead)
-        }
+        fusionnerPage(state, surLesLocaux(state, results), first)
       })
       .addCase(fetchLeads.fulfilled, (state, action) => {
         state.leadsLoading = false
@@ -279,6 +301,7 @@ const crmSlice = createSlice({
         if (action.meta.requestId !== state.fetchLeadsRequestId) return
         const liste = action.payload.results ?? action.payload
         state.leads = avecLesCreesLocaux(state, surLesLocaux(state, liste))
+        state.leadsParams = state.fetchLeadsParams
         state.fetchLeadsInFlight = false
         state.leadsEditedDuringFetch = {}
         state.leadsCreatedDuringFetch = []
