@@ -171,7 +171,7 @@ def controler_perdu_junk(etape, statut, outcome, perdu_junk):
     return motif_junk, None
 
 
-def refus_issue_obligatoire(etape, statut, outcome):
+def refus_issue_obligatoire(etape, statut, outcome, canal_reel=None):
     """VISITE-CADENCE — « Visite acceptée » vaut sur TOUTE touche : prise
     de contact, réveil, étape du filet, suivi de proposition. Décision
     fondateur du 24/09/2026 (« après l'appel il n'y a plus rien à faire,
@@ -195,6 +195,12 @@ def refus_issue_obligatoire(etape, statut, outcome):
     (QJ-FUNNEL) ou clôt l'étape posée par le moteur, et le panneau ne
     propose volontairement pas Joint/Non joint. Exiger ici une issue
     que l'écran n'offre pas était un mur sans porte.
+    L5S-053 — cette exception ne vaut QUE là où l'écran offre ce « Fait »
+    sans issue (``_fait_sans_issue_permis``) : les appels de filet ou de
+    visite (« Appeler le client », dernier appel, rappel convenu, infos
+    pour le devis, confirmation, débrief) exigent désormais leur issue.
+    Un canal « appel » DÉCLARÉ (``canal_reel``) sans issue est refusé
+    partout : ce serait un appel « fait » sans rien dedans.
     L'erreur NOMME le champ fautif (règle fondateur 08/09/2026) —
     jamais un « non enregistré » générique.
     EXCEPTION CAD45 — la touche d'appel TRAITÉE PAR ÉCRIT : le message de
@@ -205,18 +211,31 @@ def refus_issue_obligatoire(etape, statut, outcome):
     SUIVI E13 (30/09/2026) — EXCEPTION « Préparer le devis modifié » :
     c'est une TÂCHE (comme l'étape devis), son « Fait » sans issue vaut
     « devis modifié envoyé »."""
-    from .cadence_views import (
-        MESSAGE_ISSUE_APPEL_OBLIGATOIRE, _message_ouvert_sur_touche)
-    from .cadence_config import CLE_DEVIS_MODIFIE, est_etape
-    if (statut == RelanceEtape.Statut.FAIT
-            and etape.canal == RelanceEtape.Canal.APPEL
-            and etape.cadence != 'generique'
-            and not outcome
-            and not est_etape(etape, CLE_DEVIS_MODIFIE)
-            and not _message_ouvert_sur_touche(etape)):
+    from .cadence_views import MESSAGE_ISSUE_APPEL_OBLIGATOIRE
+    if statut != RelanceEtape.Statut.FAIT or outcome:
+        return None
+    appel_declare = canal_reel == RelanceEtape.Canal.APPEL
+    if appel_declare or (etape.canal == RelanceEtape.Canal.APPEL
+                         and not _fait_sans_issue_permis(etape)):
         return Refus(status.HTTP_409_CONFLICT, 'outcome',
                      MESSAGE_ISSUE_APPEL_OBLIGATOIRE)
     return None
+
+
+def _fait_sans_issue_permis(etape):
+    """L5S-053 — les seuls « Fait » d'une étape d'appel qui passent sans
+    issue : la TÂCHE « devis modifié », une étape de filet à laquelle l'écran
+    propose une réponse sans issue (``sans_issue`` dans la table du parcours),
+    et la touche traitée par écrit (CAD45)."""
+    from .cadence_config import CLE_DEVIS_MODIFIE, est_etape
+    from .cadence_views import _message_ouvert_sur_touche
+    from .suite_touche import CLE_SANS_ISSUE, cles_de_reponse
+    if est_etape(etape, CLE_DEVIS_MODIFIE):
+        return True
+    if (etape.cadence == 'generique'
+            and CLE_SANS_ISSUE in cles_de_reponse(etape)):
+        return True
+    return _message_ouvert_sur_touche(etape)
 
 
 def controler_rappel_fait(data):
@@ -523,7 +542,8 @@ def controler_fait(etape, user, statut, data):
         etape, statut, outcome, (data.get('perdu_junk') or '').strip())
     if refus:
         return None, refus
-    refus = refus_issue_obligatoire(etape, statut, outcome)
+    refus = refus_issue_obligatoire(
+        etape, statut, outcome, data.get('canal_reel'))
     if refus:
         return None, refus
     quand, refus = controler_rappel_fait(data)
