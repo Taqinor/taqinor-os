@@ -10,7 +10,7 @@ import CartePriseEnMain from './CartePriseEnMain'
 import PanneauAide from './PanneauAide'
 import { creerFicheExemple, lireFicheExemple, signalerOuverture } from './priseEnMainApi'
 import { LIEUX, adresseDe, chemin } from './commun'
-import { designer, useViser } from './viser'
+import { designer, oublier, useViser } from './viser'
 import { nomEcran } from './nomEcran'
 import { tailles } from './taillesEcrites'
 // Z18 A3-02 — les écrans où vivent les repères (lus comme texte).
@@ -35,6 +35,9 @@ vi.mock('./priseEnMainApi', () => ({
   creerFicheExemple: vi.fn(),
   retirerFicheExemple: vi.fn(),
 }))
+
+// Un repère jamais paru reste guetté huit secondes, au-delà du test qui l'a demandé.
+afterEach(oublier)
 
 const donnees = contrat.exemple // geste suivant : envoyer_whatsapp, sur /crm/relances
 const technicien = {
@@ -150,7 +153,8 @@ describe('Le bouton doré de la carte', () => {
     }
     monter(<><CartePriseEnMain variante="paliers" lire={lire} /><Relances /></>, '/apps')
     await userEvent.click(await screen.findByRole('link', { name: /Envoyer le message WhatsApp/ }))
-    expect(ou()).toBe('/crm/relances')
+    // La fiche d'exemple se lit d'abord : la navigation suit le clic, elle n'est pas dedans.
+    await waitFor(() => expect(ou()).toBe('/crm/relances'))
     const cible = await screen.findByRole('button', { name: 'WhatsApp de la ligne' })
     await waitFor(() => expect(cible).toHaveFocus())
   })

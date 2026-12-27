@@ -139,6 +139,10 @@ export function designerDesQuIlParait(geste) {
   }, ATTENTE)
 }
 
+/* Abandonne le repère encore attendu et le recadrage en cours : entre deux tests, la veille d'un
+   écran démonté désignait le bouton du suivant. */
+export function oublier() { arreter(); lacher() }
+
 /* Sur la fiche d'exemple, une visite se planifie par la date « Visite prévue le » de la fiche : la
    fenêtre de planification y est refusée par le serveur. */
 export const montrerDateDeVisite = () => designerDesQuIlParait(
