@@ -682,22 +682,24 @@ def portees(texte):
 # --- D-CHL5-92 : le nombre NU qui ressemble à un prix --------------------------
 #: Des milliers écrits avec un séparateur : « 18 500 », « 18.500 », « 18'500 ».
 _GROUPES = rf"\d{{1,3}}(?:[{_ESP}.,'’]\d{{3}})+"
-_AVANT_NU = rf"(?<![\w/°#@&])(?<!\d[.,])(?<!\w-)(?<!\d[{_ESP}])"
+_COLLE_A_RIEN = r"(?<![\w/°#@&])(?<!\d[.,])(?<!\w-)"
+_AVANT_NU = rf"{_COLLE_A_RIEN}(?<!\d[{_ESP}])"
 #: Les FORMES d'un prix nu : « 12K » (k), « 2M » (m), quatre chiffres ou plus
 #: (long), un pourcentage (pct). Un nombre collé à une lettre, une date ou une
 #: référence (« SUN2000 », « 15/01/2027 », « 2026-0412 ») n'a aucune de ces formes.
-#: « 12K » et « 2M » n'ont AUCUN contexte technique : seule une unité écrite juste
-#: derrière (« 10 k W », « 2 MΩ ») en fait autre chose qu'un prix.
+#: « 12K » n'a qu'un contexte technique, la marque de matériel listée juste devant
+#: (« Huawei 10K »), « 2M » aucun ; sinon, seule une unité écrite juste derrière
+#: (« 10 k W », « 2 MΩ ») en fait autre chose qu'un prix.
 _FORMES_DE_PRIX = {
     'k': re.compile(
-        rf"{_AVANT_NU}(?:{_GROUPES}|\d+(?:[.,]\d+)?)(?:[{_ESP}]?k?[{_ESP}]?[/–-][{_ESP}]?\d+(?:[.,]\d+)?)?[{_ESP}]?k\b"
-        rf"(?!\w|-[A-Z]*\d|[{_ESP}](?:ohms?|Ω|(?-i:VA|W|Wc|Wh|V|Hz|BTU))(?![\w'’]))", re.IGNORECASE),
-    'm': re.compile(rf"{_AVANT_NU}\d+(?:[.,]\d+)?[{_ESP}]?M\b(?!-?\w|['’]|\.\s+[A-ZÀ-Ý])(?!\s?(?:[Oo]hms?|Ω)\b)"),
+        rf"{_COLLE_A_RIEN}(?:{_GROUPES}|\d+(?:[.,]\d+)?)(?:[{_ESP}]?k?[{_ESP}]?[/–-][{_ESP}]?\d+(?:[.,]\d+)?)?"
+        rf"[{_ESP}]?k\b(?!\w|-[A-Z]*\d|[{_ESP}](?:ohms?|Ω|(?-i:VA|W|Wc|Wh|V|Hz|BTU))(?![\w'’]))", re.IGNORECASE),
+    'm': re.compile(rf"{_COLLE_A_RIEN}\d+(?:[.,]\d+)?[{_ESP}]?M\b(?!-?\w|['’]|\.\s+[A-ZÀ-Ý])(?!\s?(?:[Oo]hms?|Ω)\b)"),
     'long': re.compile(
         rf"(?:(?<=\+)\d{{1,3}}(?:[{_ESP}]\d{{2,4}}){{3,}}"
         rf"|{_AVANT_NU}(?:{_GROUPES}(?:[.,]\d{{1,2}})?[{_ESP}]?[-–/][{_ESP}]?{_GROUPES}|\d{{2,}}00[-–]\d{{2,}}00"
         rf"|{_GROUPES}|\d{{1,3}}(?:[.,]\d{{1,2}})?[{_ESP}]mille\b)(?:[.,]\d{{1,2}})?"
-        rf"|(?<![\w/°#@&])(?<!\d[.,])(?<!\w-)\d{{4,}}(?:[{_ESP}]\d{{4}}(?!\d))*(?:[.,]\d{{1,2}})?)"
+        rf"|{_COLLE_A_RIEN}\d{{4,}}(?:[{_ESP}]\d{{4}}(?!\d))*(?:[.,]\d{{1,2}})?)"
         rf"(?!\w|/\d|[.,:]\d|-\w|[{_ESP}]?(?:%|k\b))", re.IGNORECASE),
     'pct': re.compile(
         rf"(?<![\w/])(?<!\d[.,])(?<!\w-)(?:{_GROUPES}|\d+)(?:[.,]\d+)?[{_ESP}]?"
@@ -760,6 +762,20 @@ _USAGE_D_INSTRUMENT = (
     r"|(?:de\s+la|de|du|des)\s+(?:terre|boucle|courbes?|mesures?|r[ée]seau|tension|courant|installations?|prises?)"
     r"|d['’](?:isolement|[ée]nergie|installations?|irradiance)|mod[èe]le|type|ref|r[ée]f[ée]rence)")
 
+#: Les marques de MATÉRIEL du métier (onduleurs, panneaux, batteries, variateurs,
+#: pompes, câbles, protections), celles de ``seed_catalogue`` comprises : « Huawei 10K »,
+#: « Growatt 5000 ». Ni « Gel » ni « Lithium » (des technologies), ni une marque qui est
+#: aussi un mot courant ou une
+#: abréviation (Must, Delta, REC : « rec 4500 »). Un sigle garde ses majuscules.
+_MARQUE_DE_MATERIEL = (
+    r"(?:huawei|deye|growatt|sungrow|fronius|good\s?we|solis|ginlong|victron(?:\s+energy)?|solar\s?edge|enphase"
+    r"|sofar(?:\s?solar)?|solax|fox\s?ess|hoymiles|ap\s?systems|kstar|voltronic|axpert|kostal|ingeteam|atess"
+    r"|pylon\s?tech|dyness|byd|narada|hoppecke|catl"
+    r"|jinko(?:\s?solar)?|longi(?:\s?solar)?|canadian\s+solar|trina(?:\s?solar)?|ja\s?solar|risen|astronergy|tongwei"
+    r"|q[\s.-]?cells|suntech|seraphim|talesun|znshine|yingli|sunpower|maxeon"
+    r"|veichi|danfoss|siemens|yaskawa|grundfos|pedrollo|nexans|schneider(?:\s+electric)?|legrand|hager|eaton|chint"
+    r"|(?-i:SMA|INVT|ABB|OSP|LG|AIKO))")
+
 #: Les seuls mots admis ENTRE le mot technique et son nombre : « Tension max 1500 »,
 #: « Compteur relevé à 45 872 ». Ni « pour », ni « à » seul, ni un nom d'objet.
 _QUALIFIE = (
@@ -791,7 +807,7 @@ def _contexte(nom, formes, place, motif, casse=False, fort=False):
 #: D-CHL5-92 — LA liste des contextes techniques (chacun a son exemple dans
 #: ``core.tests.test_montants_ecrits``). Tous TOUCHENT le nombre : un mot de matériel
 #: ailleurs dans la phrase (« 85000 pour les panneaux »), un lieu (« villa 85000 »), un
-#: appareil ou sa marque (« onduleur 14000 », « Deye 8000 ») ne protègent rien.
+#: appareil (« onduleur 14000 », « batterie 5K ») ne protègent rien.
 CONTEXTES_TECHNIQUES = (
     # L'écriture du nombre.
     _contexte('valeur de champ', 'long', 'texte', r"\s*-?\d+(?:\.\d+)?\s*", fort=True),
@@ -842,6 +858,8 @@ CONTEXTES_TECHNIQUES = (
     _contexte('instrument / modèle', 'quatre', 'avant',
               rf"\b(?i:{_INSTRUMENT})(?:\s+(?:(?i:{_INSTRUMENT}|{_USAGE_D_INSTRUMENT})\b"
               r"|(?!DH|HT|PX)[A-Z]{1,2}\b)){0,3}\s+$", casse=True),
+    # Une marque de matériel LISTÉE, juste devant : « Huawei 10K », « onduleur Growatt 5000 ».
+    _contexte('modèle de matériel', 'quatre calibre', 'avant', rf"(?<![\w-]){_MARQUE_DE_MATERIEL}[{_ESP}]+$"),
     _contexte('pièce « montant »', 'millier', 'avant', r"\bmontants?\s+(?:gauche|droit|central)\s+$"),
     _contexte('borne de saisie', 'long pct', 'avant',
               r"\bhors\s+bornes\s*\([^()\n]{0,20}$|\bentre\s+[01]\s+et\s+$"
@@ -887,7 +905,10 @@ _LIEN_DE_BORNES = re.compile(r"\s*(?:[àa]|ou|jusqu['’][àa]|[x×/–-])\s*", 
 def _ecritures(nombre, forme):
     """La forme du nombre et, pour ``long``, ses écritures plus étroites :
     ``compact`` (sans séparateur), ``quatre`` (quatre chiffres sans séparateur),
-    ``millier`` (« 1 200 » ou « 1200 »), ``annee``."""
+    ``millier`` (« 1 200 » ou « 1200 »), ``annee`` ; pour ``k``, ``calibre``
+    (« 10K » seul, ni « 12 000K » ni « 10K - 45K »)."""
+    if forme == 'k' and re.fullmatch(rf"\d{{1,3}}(?:[.,]\d)?[{_ESP}]?k", nombre, re.IGNORECASE):
+        return {'k', 'calibre'}
     if forme != 'long':
         return {forme}
     voulues = {'long': True, 'compact': nombre.isdigit(), 'quatre': nombre.isdigit() and len(nombre) == 4,

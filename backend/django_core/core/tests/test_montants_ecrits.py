@@ -822,7 +822,7 @@ UN_EXEMPLE_PAR_CONTEXTE = {
  'coordonnées GPS': '33.570, -7.580', 'jour et mois': 'Le 12 janvier 1975',
  'référence ou numéro': 'Code portail 4582', 'rang numéroté': 'Rangée 1200', 'code postal': '20250 Casablanca',
  'norme ou sigle': 'Conforme IEC 62446', 'seconde cote': 'Tracer 1722 x 1134', 'grandeur mesurée': 'Pression 1200',
- 'pièce « montant »': 'Montant gauche 1250', 'instrument / modèle': 'pince 4210',
+ 'modèle de matériel': 'Huawei 10K', 'pièce « montant »': 'Montant gauche 1250', 'instrument / modèle': 'pince 4210',
  'borne de saisie': 'Doit être entre 0 et 50 %', 'facteur': 'Grammes : diviser par 1000',
  'mise en page': '<td style="width:72%">', 'pourcentage de grandeur': 'Pente 15 %',
  'batterie chargée': 'Batterie à 80 %', 'part d\'une grandeur': '20 % de pertes', 'avancement': 'Avancement 60 %',
@@ -876,14 +876,23 @@ MATERIEL_PAS_A_COTE = [
  ("on prend 15 % sur l'onduleur", "on prend [x] sur l'onduleur"),
  ('Chantier Casablanca 85000', 'Chantier Casablanca [x]'), ('villa 85000', 'villa [x]'),
  ('puissance 6 kWc pour 72000', 'puissance 6 kWc pour [x]'),
- # nK et nM sans unité collée : toujours masqués, même derrière une marque.
- ('Huawei 10K', 'Huawei [x]'), ('Deye 12K', 'Deye [x]'), ('OK pour 10K hybride', 'OK pour [x] hybride'),
+ # nK et nM sans unité collée ni marque listée juste devant.
+ ('OK pour 10K hybride', 'OK pour [x] hybride'),
  ('batterie 5K', 'batterie [x]'), ('Deye 10K ou 12K', 'Deye [x]'), ('Le 10K est posé', 'Le [x] est posé'),
- ('Onduleurs Deye 8K, 10K et 12K', 'Onduleurs Deye [x], [x] et [x]'), ('Blanc 3000K', 'Blanc [x]'),
+ ('Onduleurs Deye 8K, 10K et 12K', 'Onduleurs Deye 8K, [x] et [x]'), ('Blanc 3000K', 'Blanc [x]'),
  ('5K a été demandé', '[x] a été demandé'), ('12K-Karim', '[x]-Karim'), ('12 000K', '[x]'),
  ("10k pour l'onduleur 5 kW", "[x] pour l'onduleur 5 kW"), ('onduleur 5 kW à 10k', 'onduleur 5 kW à [x]'),
+ ('le 12 45K pour Karim', 'le 12 [x] pour Karim'), ('Karim 3 2M', 'Karim 3 [x]'),
+ # La marque de matériel listée ne protège que le nombre qui la suit IMMÉDIATEMENT,
+ # et rien quand un mot d'argent est dans la phrase.
+ ('Huawei 10K acheté 45K', 'Huawei [x] acheté [x]'), ('Karim demande Huawei 10K', 'Karim demande Huawei [x]'),
+ ('Huawei 10K pour 45K', 'Huawei 10K pour [x]'), ('Huawei 10K, 45K', 'Huawei 10K, [x]'),
+ ('Huawei 10K 45K', 'Huawei 10K [x]'), ('Huawei 10K - 45K', 'Huawei [x]'), ('Huawei à 45K', 'Huawei à [x]'),
+ ('Huawei : 45K', 'Huawei : [x]'), ('10K Huawei', '[x] Huawei'), ('Huawei 12 000K', 'Huawei [x]'),
+ ('Huawei 2M', 'Huawei [x]'), ('Deye 8000 4500', 'Deye [x]'), ('Batterie Lithium 5K', 'Batterie Lithium [x]'),
+ ('KARIM REC 4500', 'KARIM REC [x]'), ('Karim 12K', 'Karim [x]'), ('Bennani 4500', 'Bennani [x]'),
  # Quatre chiffres ou plus
- ('onduleur 14000', 'onduleur [x]'), ('Deye 8000', 'Deye [x]'), ('Growatt 5000', 'Growatt [x]'),
+ ('onduleur 14000', 'onduleur [x]'), ('Deye 45000', 'Deye [x]'),
  ("4500 l'onduleur", "[x] l'onduleur"), ('Bureau 4500', 'Bureau [x]'), ('Lot 12000', 'Lot [x]'),
  ('Chantier Rabat 12000', 'Chantier Rabat [x]'), ('Rabat 10000', 'Rabat [x]'), ('Vis 1 200', 'Vis [x]'),
  ('Karim parle de 4500', 'Karim parle de [x]'), ('Karim=4500', 'Karim=[x]'), ('Karim,4500', 'Karim,[x]'),
@@ -907,6 +916,11 @@ TECHNIQUE_A_COTE = [
  'Prix du câble à revoir en 2026', 'Compteur total : 45872', '+1 415 555 2671', '+212 661 234 567',
  'Écart hors limites (± 9 999,99 %)', 'chute cumulée de 1,18 %', 'Production -7,7 %', "rendement jusqu'à ≈ 22,9 %",
  '6 000 cycles (80 % DoD)', "55 % d'accès solaire",
+ # Une marque de matériel listée, juste devant son modèle.
+ 'Huawei 10K', 'Deye 12K', 'Growatt 5000', 'onduleur Huawei 10K posé', 'Deye 8000', 'HUAWEI 10K', 'Sungrow 8 K',
+ 'SMA 5000', 'Fronius 6,5K', 'GoodWe 10K', 'Solis 5K', 'Victron 5000', 'Pylontech 3000', 'BYD 10K', 'Jinko 5400',
+ 'Longi 5500', 'Canadian Solar 7100', 'Trina 5500', 'JA Solar 5500', 'Veichi 4K', 'Schneider 5000', 'Legrand 4125',
+ 'Hager 1250', 'Dyness 5K', 'Nexans 1500', 'Huawei 10K, pente 15 %', 'Coffret fermé. Onduleur Deye 12K à régler',
 ]
 
 
