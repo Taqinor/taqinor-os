@@ -391,11 +391,37 @@ class DocumentsSignesFigesTests(TestCase):
         self.assertIsNone(self._document(
             builders._source_attestation('fin_travaux')))
 
+    def test_attestation_a_reemettre_quand_le_client_change(self):
+        """D-CHL5-87 — le chantier passe de A à B : l'attestation déjà ouverte
+        au nom de A est signalée, et « Régénérer » la refait au nom de B. ROUGE
+        si le changement de client ne la signale pas."""
+        self._get('attestation', type='installation')
+        document = self._document(builders._source_attestation('installation'))
+        # Figée avant que la fiche client ne soit notée : sa trace est absente.
+        document.custom_data = {
+            k: v for k, v in document.custom_data.items()
+            if k != builders.CLIENT_DU_GEL_KEY}
+        document.save(update_fields=['custom_data'])
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier), {})
+        a = self.chantier.client_id
+        b = Client.objects.create(company=self.company, nom='Alaoui', prenom='Sara').pk
+        Installation.objects.filter(pk=self.chantier.pk).update(client_id=b)
+        self.chantier.refresh_from_db()
+        builders.aligner_partage_portail_chantier(self.chantier, a)
+        self.assertEqual(
+            builders.attestations_a_reemettre(self.chantier),
+            {'installation': builders.PHRASE_ATTESTATION_AUTRE_CLIENT})
+        # Sans régénération, le document garde le nom de A.
+        self.assertIn('Berrada', _texte(self._get('attestation', type='installation')))
+        refaite = _texte(self._get('attestation', type='installation', regenerer=1))
+        self.assertIn('Alaoui', refaite)
+        self.assertNotIn('Berrada', refaite)
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier), {})
+
     def test_aligner_partage_retire_l_ancien_client_et_l_annule(self):
         """ACSV33 (C-ACSV-043) — PV et BL figés lus par le seul client courant
         d'un chantier non annulé ; idempotent. Décision du fondateur
-        (25/12/2026) : figés au nom de A, ils ne passent jamais à B ; signés de
-        nouveau par B, si."""
+        (26/12/2026) : le client passe de A à B, ils suivent à B."""
         from apps.ged.models import AclGed
         from apps.ged.selectors import documents_partages_client_portail as partages
         self._signer()
@@ -409,7 +435,7 @@ class DocumentsSignesFigesTests(TestCase):
         self.chantier.refresh_from_db()
         builders.aligner_partage_portail_chantier(self.chantier)
         self.assertFalse(partages(self.company, a).filter(pk__in=[pv.pk, bl.pk]).exists())
-        self.assertFalse(partages(self.company, b).exists())
+        self.assertEqual({d.pk for d in partages(self.company, b)}, {pv.pk, bl.pk})
         nb = AclGed.objects.filter(company=self.company).count()
         builders.aligner_partage_portail_chantier(self.chantier)  # second appel : rien
         self.assertEqual(AclGed.objects.filter(company=self.company).count(), nb)
@@ -421,15 +447,16 @@ class DocumentsSignesFigesTests(TestCase):
         Installation.objects.filter(pk=self.chantier.pk).update(annule=False)
         self.chantier.refresh_from_db()
         builders.aligner_partage_portail_chantier(self.chantier)
-        self.assertFalse(partages(self.company, b).exists())
+        self.assertEqual({d.pk for d in partages(self.company, b)}, {pv.pk, bl.pk})
         Installation.objects.filter(pk=self.chantier.pk).update(client_id=a)
         self.chantier.refresh_from_db()
         builders.aligner_partage_portail_chantier(self.chantier)
         self.assertEqual({d.pk for d in partages(self.company, a)}, {pv.pk, bl.pk})
+        self.assertFalse(partages(self.company, b).exists())
 
-    def test_document_ancien_sans_client_note_reste_a_l_ancien(self):
-        """Figé avant que la fiche ne soit notée : le client qui le lisait au
-        portail est celui pour qui il a été figé."""
+    def test_document_ancien_sans_client_note_suit_aussi(self):
+        """Figé avant que la fiche client ne soit notée : il suit comme les
+        autres."""
         from apps.ged.selectors import documents_partages_client_portail as partages
         self._signer()
         builders.figer_documents_signes(self.chantier)
@@ -440,8 +467,10 @@ class DocumentsSignesFigesTests(TestCase):
         b = Client.objects.create(company=self.company, nom='Alaoui', prenom='Sara').pk
         Installation.objects.filter(pk=self.chantier.pk).update(client_id=b)
         self.chantier.refresh_from_db()
+        a = Client.objects.exclude(pk=b).get(company=self.company).pk
         builders.aligner_partage_portail_chantier(self.chantier)
-        self.assertFalse(partages(self.company, b).exists())
+        self.assertEqual(partages(self.company, b).count(), 2)
+        self.assertFalse(partages(self.company, a).exists())
 
     def _deposer_acte(self, acte, sans_montant=False):
         """Le PDF français et arabe de l'acte, rangé et partagé à son client."""
@@ -452,13 +481,13 @@ class DocumentsSignesFigesTests(TestCase):
         S.remettre_au_portail(acte)
         return {S.document_ged(acte, langue).pk for langue in T.LANGUES}
 
-    def test_pv_definitif_et_actes_quittent_le_portail(self):
+    def test_pv_definitif_et_actes_suivent_le_client_du_chantier(self):
         """APOD21 (C-APOD-026) — le client du chantier passe de A à B : le PV
-        de réception définitive et le contrat en vigueur (fr et ar), établis au
-        nom de A, quittent le portail de A et n'arrivent jamais à celui de B
-        (fondateur, 25/12/2026) ; annulé : personne ; revenu à A : A. Un acte
-        brouillon ou annulé n'est jamais partagé, et une seule version (avec ou
-        sans montant) l'est."""
+        de réception définitive et le contrat en vigueur (fr et ar) quittent le
+        portail de A et arrivent à celui de B (fondateur, 26/12/2026) ; annulé :
+        personne ; revenu à A : A seul. Un acte brouillon ou annulé n'est jamais
+        partagé, une seule version (avec ou sans montant) l'est, et le portail
+        d'une autre société ne bouge pas."""
         from apps.documents.models import ActeContractuel
         from apps.ged.models import AclGed, Document
         from apps.ged.selectors import documents_partages_client_portail as partages
@@ -498,8 +527,14 @@ class DocumentsSignesFigesTests(TestCase):
             ged_services.partager_document_avec_client_portail(document, a)
         suivis = attendus | avec_montant
         self.assertTrue(suivis <= portail(a))
+        ailleurs = Company.objects.create(nom='APOD21 ailleurs', slug='apod21-ailleurs')
+        c = Client.objects.create(company=ailleurs, nom='Client C').pk
+        document_c, _cree = ged_services.deposit_document(
+            company=ailleurs, nom='PV', source_type=builders.SOURCE_PV_RECEPTION,
+            source_id=self.chantier.pk, cabinet_nom='Chantiers', folder_nom='CH-C')
+        ged_services.partager_document_avec_client_portail(document_c, c)
         aligner(client_id=b)
-        self.assertEqual((portail(a) & suivis, portail(b)), (set(), set()))
+        self.assertEqual((portail(a) & suivis, portail(b)), (set(), attendus))
         lignes = set(AclGed.objects.filter(company=self.company).values_list('pk', flat=True))
         aligner()  # second appel : aucune ligne retirée ni refaite
         self.assertEqual(set(AclGed.objects.filter(
@@ -507,9 +542,10 @@ class DocumentsSignesFigesTests(TestCase):
         aligner(annule=True)
         self.assertEqual((portail(a) & suivis, portail(b)), (set(), set()))
         aligner(annule=False)
-        self.assertEqual((portail(a) & suivis, portail(b)), (set(), set()))
+        self.assertEqual((portail(a) & suivis, portail(b)), (set(), attendus))
         aligner(client_id=a)
         self.assertEqual((portail(a) & suivis, portail(b)), (attendus, set()))
+        self.assertEqual({d.pk for d in partages(ailleurs, c)}, {document_c.pk})
         ActeContractuel.objects.filter(pk=contrat.pk).update(statut=T.BROUILLON)
         aligner()
         self.assertEqual(portail(a) & suivis, {
@@ -525,7 +561,7 @@ class PartagePortailDuChantierTests(SimpleTestCase):
     A, B = 1, 2
 
     def setUp(self):
-        self.portail, self.gel = {}, {}
+        self.portail = {}
         self.actes = []
         self.chantier = SimpleNamespace(
             pk=7, reference='CH-1', company='co', client_id=self.B, annule=False,
@@ -545,20 +581,11 @@ class PartagePortailDuChantierTests(SimpleTestCase):
                 ('apps.ged.services.partager_document_avec_client_portail',
                  lambda document, client_id: self.portail[document].add(client_id)),
                 ('apps.ged.selectors.documents_par_source', par_source),
-                ('apps.ged.selectors.clients_du_portail',
-                 lambda document: sorted(self.portail.get(document, ()))),
-                ('apps.documents.builders._noter_client_du_gel', self._noter),
-                ('apps.documents.builders._fige_pour_un_autre',
-                 lambda document, client: self.gel.get(document, client) != client),
                 ('apps.documents.builders._document_ged',
                  lambda c, source: source if source in self.portail else None)):
             p = patch(cible, side_effect=faux)
             p.start()
             self.addCleanup(p.stop)
-
-    def _noter(self, document):
-        if document is not None:
-            self.gel.setdefault(document, min(self.portail[document] or {self.A}))
 
     def _acte(self, pk, statut, sans_montant=False, client=B):
         acte = SimpleNamespace(pk=pk, type=T.CONTRAT, statut=statut, company='co',
@@ -578,7 +605,7 @@ class PartagePortailDuChantierTests(SimpleTestCase):
     def _vus_par(self, client):
         return {d for d, clients in self.portail.items() if client in clients}
 
-    def test_seuls_les_actes_au_nom_du_client_du_jour_lui_arrivent(self):
+    def test_chaque_document_suit_le_client_du_chantier(self):
         sources = {builders.SOURCE_PV_RECEPTION, builders.SOURCE_BON_LIVRAISON,
                    builders.SOURCE_PV_RECEPTION_DEFINITIVE}
         self.portail = {source: {self.A} for source in sources}
@@ -586,10 +613,11 @@ class PartagePortailDuChantierTests(SimpleTestCase):
         emis = self._acte(2, T.EMIS, sans_montant=True)
         self._acte(3, T.BROUILLON)
         self._acte(4, T.ANNULE)
-        self._acte(5, T.SIGNE, client=self.A)  # signé par A : jamais versé à B
-        self._acte(6, T.EMIS, client=self.A)
-        attendus = {signe[lg, False] for lg in T.LANGUES} | {
-            emis[lg, True] for lg in T.LANGUES}
+        # Établis au nom de A : ils suivent aussi (fondateur, 26/12/2026).
+        signe_a = self._acte(5, T.SIGNE, client=self.A)
+        emis_a = self._acte(6, T.EMIS, client=self.A)
+        attendus = sources | {emis[lg, True] for lg in T.LANGUES} | {
+            acte[lg, False] for acte in (signe, signe_a, emis_a) for lg in T.LANGUES}
         for _ in range(2):  # le second passage ne change rien
             builders.aligner_partage_portail_chantier(self.chantier)
             self.assertEqual(self._vus_par(self.A), set())
@@ -600,6 +628,52 @@ class PartagePortailDuChantierTests(SimpleTestCase):
         self.chantier.annule = False
         builders.aligner_partage_portail_chantier(self.chantier)
         self.assertEqual(self._vus_par(self.B), attendus)
+        # Retour de B à A : même règle dans l'autre sens.
+        self.chantier.client_id = self.A
+        builders.aligner_partage_portail_chantier(self.chantier)
+        self.assertEqual(self._vus_par(self.A), attendus)
+        self.assertEqual(self._vus_par(self.B), set())
+
+
+class AttestationAReemettreTests(SimpleTestCase):
+    """D-CHL5-87 — la règle seule, sans base : la GED est un dictionnaire
+    « source → document »."""
+
+    A, B = 1, 2
+
+    def setUp(self):
+        self.ged = {}
+        self.chantier = SimpleNamespace(pk=7, client_id=self.A)
+        p = patch('apps.documents.builders._document_ged',
+                  side_effect=lambda c, source: self.ged.get(source))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _figee(self, attestation_type, meta):
+        document = SimpleNamespace(custom_data=meta, save=lambda **k: None)
+        self.ged[builders._source_attestation(attestation_type)] = document
+        return document
+
+    def test_seule_l_attestation_d_un_autre_client_est_dite(self):
+        self._figee('installation', {builders.CLIENT_DU_GEL_KEY: self.A})
+        self._figee('fin_travaux', {builders.CLIENT_DU_GEL_KEY: self.B})
+        phrase = builders.PHRASE_ATTESTATION_AUTRE_CLIENT
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier),
+                         {'fin_travaux': phrase})
+        self.chantier.client_id = self.B
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier),
+                         {'installation': phrase})
+
+    def test_une_attestation_sans_trace_recoit_le_client_quitte(self):
+        ancienne = self._figee('installation', None)
+        tracee = self._figee('fin_travaux', {builders.CLIENT_DU_GEL_KEY: self.B})
+        self.assertEqual(builders.attestations_a_reemettre(self.chantier), {'fin_travaux': (
+            builders.PHRASE_ATTESTATION_AUTRE_CLIENT)})
+        self.chantier.client_id = self.B
+        builders._noter_client_des_attestations(self.chantier, self.A)
+        self.assertEqual(ancienne.custom_data, {builders.CLIENT_DU_GEL_KEY: self.A})
+        self.assertEqual(tracee.custom_data, {builders.CLIENT_DU_GEL_KEY: self.B})
+        self.assertEqual(list(builders.attestations_a_reemettre(self.chantier)), ['installation'])
 
 
 class ActeRangeSeulementSiLaGedLePorteTests(TestCase):

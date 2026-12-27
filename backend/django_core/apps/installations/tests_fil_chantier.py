@@ -71,6 +71,23 @@ class PhrasesDuFilTests(SimpleTestCase):
                 self.assertEqual(annule.call_args.args[3],
                                  'Intervention annulée — motif : Client absent.')
 
+    def test_le_changement_de_client_va_de_l_un_a_l_autre(self):
+        """D-CHL5-87 — il n'était qu'au Journal général. ROUGE si `client`
+        n'est pas un champ suivi de l'historique du chantier."""
+        from apps.installations import activity
+        a = Client(pk=1, prenom='Karim', nom='Alami')
+        b = Client(pk=2, nom='Sara')
+        avant, apres = Installation(pk=9, client=a), Installation(pk=9, client=b)
+        with mock.patch.object(InstallationActivity.objects, 'create') as ecrit:
+            activity.log_changes(avant, apres, None)
+            activity.log_changes(apres, apres, None)  # rien n'a changé : rien
+            # Le client inchangé n'est pas relu en base (SimpleTestCase le refuserait).
+            activity.log_changes(Installation(client_id=3), Installation(client_id=3), None)
+        ligne = ecrit.call_args.kwargs
+        self.assertEqual(ecrit.call_count, 1)
+        self.assertEqual((ligne['field_label'], ligne['old_value'], ligne['new_value']),
+                         ('Client', 'Karim Alami', 'Sara'))
+
     def test_sorties_du_fil_et_ecran_materiel_disent_le_meme_compte(self):
         from django.utils import timezone
 

@@ -1414,6 +1414,11 @@ FacturerVenteApercu = _ser('DevisFacturerVenteApercu', {
         cle: s.CharField() for cle in (
             'cle', 'libelle', 'montant_ttc', 'nature')},
         allow_null=True),
+    'brouillon_a_emettre': _ser('DevisFacturerVenteBrouillonAEmettre', {
+        'cle': s.CharField(), 'libelle': s.CharField(), 'nature': s.CharField(),
+        'facture': _ser('DevisFacturerVenteBrouillonFacture', {
+            'id': s.IntegerField(), 'reference': s.CharField()})},
+        allow_null=True),
     'acompte_propose': s.CharField(),
     'vente': FacturerVenteMontants,
 })

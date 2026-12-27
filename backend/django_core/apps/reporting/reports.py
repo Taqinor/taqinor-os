@@ -15,7 +15,7 @@ from rest_framework.response import Response
 
 from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
-from .services import borner_portee  # ALEC22 — portée du rôle
+from .services import borner_portee, lit_la_valeur_du_stock  # ALEC22 — portée du rôle
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
 from apps.crm.exports import build_xlsx_response
 from apps.crm import stages as stage_mod
@@ -298,7 +298,6 @@ def stock_report(request):
     sum_vente = Coalesce(
         Sum(F('prix_vente') * F('quantite_stock'), output_field=dec),
         Decimal('0'))
-    val_vente = qs.aggregate(t=sum_vente)['t']
     # AANA26 — la valorisation d'ACHAT n'est servie qu'à `can_view_buy_prices`
     # (permission `prix_achat_voir`, repli légacy) : la clé est ABSENTE sinon
     # (même patron que sav_pivot). Pas même calculée pour les autres.
@@ -327,7 +326,11 @@ def stock_report(request):
     # (Technicien, Technicien responsable), AUCUNE valorisation de vente : ni
     # clé JSON, ni colonne XLSX, ni ligne / colonne PDF, ni même l'ORDRE des
     # catégories par valeur (trié par nom) ; le bas stock reste.
-    voit_vente = bool(getattr(request.user, 'can_view_sale_prices', True))
+    # Même règle, même fonction que la tuile du tableau de bord : une valeur de
+    # TOUTE la société ne va pas à un compte borné à ses propres chiffres
+    # (Commercial), même s'il voit les prix de vente.
+    voit_vente = lit_la_valeur_du_stock(request.user)
+    val_vente = qs.aggregate(t=sum_vente)['t'] if voit_vente else None
     par_categorie = list(
         qs.values('categorie__nom')
         .annotate(nb=Count('id'), valeur_vente=sum_vente)

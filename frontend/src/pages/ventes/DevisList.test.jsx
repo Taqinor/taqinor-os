@@ -90,6 +90,7 @@ import { toast } from '../../ui'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { formatMAD } from '../../lib/format'
 import { exempleContrat, documentContrat } from '../../test/fixtures/contractSamples'
+import { apercuNeuf } from '../../test/fixtures/apercuVenteNeuve'
 // NTI18N12 — bascule de locale réelle pour le bloc de tests « calendrier
 // hégirien » en fin de fichier (I18nProvider n'est PAS monté ailleurs dans
 // ce fichier : useI18n() y retombe sur son repli hors-provider, locale='fr').
@@ -1758,9 +1759,7 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
   })
 
   it('vente neuve : UN bouton « Facturer… » qui ouvre « Facturer la vente »', async () => {
-    vi.spyOn(ventesApi, 'apercuFacturerVente').mockResolvedValue({
-      data: documentContrat('ventes', 'devis_facturer').apercu_get.reponse_200,
-    })
+    vi.spyOn(ventesApi, 'apercuFacturerVente').mockResolvedValue({ data: apercuNeuf() })
     const user = userEvent.setup()
     renderList({ loading: false, devis: [accepte('exemple')] })
     const row = screen.getByText('DEV-202610-0021').closest('tr')

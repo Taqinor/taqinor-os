@@ -6,6 +6,7 @@ from .views.commissioning import (
     RemiseClientView, RetirerReserveView)
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
 from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
+from .views.depot_as_built import DepotAsBuiltView
 from .views.fichiers_reserves import (
     PhotoReserveChantierView, PhotoReserveInterventionView, PlaqueSerieView, SonReserveChantierView,
 )
@@ -200,6 +201,9 @@ urlpatterns = [
     # D-CHL5-46 — créer l'accès du client à son espace (contrat chantier_acces_client.json).
     path('chantiers/<int:pk>/acces-client/', CreerAccesClientView.as_view(),
          name='installations-acces-client'),
+    # Déposer le dossier as-built (contrat chantier_dossier_as_built.json).
+    path('chantiers/<int:pk>/dossier-as-built/', DepotAsBuiltView.as_view(),
+         name='installations-dossier-as-built'),
     # Les fichiers d'une réserve et d'un relevé, dans la portée de leur fiche.
     path('chantiers/<int:pk>/reserves/<int:rid>/photo/fichier/',
          PhotoReserveChantierView.as_view(), name='installations-reserve-photo-fichier'),

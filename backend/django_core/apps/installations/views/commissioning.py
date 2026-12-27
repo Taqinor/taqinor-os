@@ -33,6 +33,7 @@ from ..models import (
     Reserve,
 )
 from ..permissions import FicheReserveeAuBureau
+from ..pieces_retirees import sans_pieces_retirees
 from ..serializers_commissioning import (
     CommissioningRecordSerializer, CommissioningIVReadingSerializer,
     RecettePompageSerializer, recette_pompage_envelope,
@@ -392,7 +393,7 @@ class PhotoReserveView(ReserveDuChantierMixin, APIView):
             reserve = self._reserve_verrouillee(chantier, rid)
             if getattr(reserve, 'retiree_le', None):  # champ du lot srv-terrain
                 raise ConflitEtat({'detail': 'Réserve retirée : elle ne reçoit plus de photo.'})
-            reserve.photo = photo_a_joindre(Attachment.objects.filter(
+            reserve.photo = photo_a_joindre(sans_pieces_retirees(Attachment.objects).filter(
                 company=chantier.company, content_type=ct,
                 object_id=chantier.id, mime__startswith='image/'), photo_id, request.user)
             reserve.save(update_fields=['photo', 'date_modification'])

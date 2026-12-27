@@ -296,8 +296,8 @@ def annuler_dossier(chantier, motif=''):
 
 def remettre_au_portail(acte):
     """Un acte émis rétabli (ré-acceptation) est de nouveau partagé au
-    portail du client, jamais s'il est au nom d'un autre. Best-effort."""
-    if not acte.chantier.client_id or IC.autre_client(acte):
+    portail du client du chantier. Best-effort."""
+    if not acte.chantier.client_id:
         return
     for langue in T.LANGUES:
         document = document_ged(acte, langue)
@@ -1128,7 +1128,7 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None,
     # Une seule version en vigueur au portail : l'autre (avec ou sans
     # montant) n'y reste jamais à côté de celle qu'on vient de ranger.
     _retirer_version_du_portail(acte, langue, not acte.sans_montant)
-    if chantier.client_id and not IC.autre_client(acte):
+    if chantier.client_id:
         try:
             ged_services.partager_document_avec_client_portail(
                 document, chantier.client_id)

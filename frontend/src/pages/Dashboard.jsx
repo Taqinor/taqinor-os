@@ -41,7 +41,9 @@ import { fetchProduits } from '../features/stock/store/stockSlice'
 import { fetchClients, fetchLeads } from '../features/crm/store/crmSlice'
 import { fetchDevis, fetchFactures } from '../features/ventes/store/ventesSlice'
 import { useDeviseTenant } from '../hooks/useDeviseTenant'
-import { useCanLireVentes, useCanLireEquipesCrm, useCanLireTableauDeBord } from '../hooks/useHasPermission'
+import {
+  useCanLireVentes, useCanLireEquipesCrm, useCanLireTableauDeBord, useCanLireProduits, useCanLireChantiers,
+} from '../hooks/useHasPermission'
 import { useTachesActives } from '../features/taches/presence/useTachesActives'
 import useDroitMetier from '../features/sav/useDroitMetier'
 import useAccesMontant from '../features/parametres/useAccesMontant'
@@ -258,6 +260,14 @@ export function leadsChauds(leads, { userId, limit = 3 } = {}) {
 // eslint-disable-next-line react-refresh/only-export-components -- helper cockpit co-localisé (D-ENF22)
 export function lecturesAccueil({ peutLireVentes, peutLireCrm, peutLireTableau } = {}) {
   return { ventes: !!peutLireVentes, leads: !!peutLireCrm, reporting: !!peutLireTableau, mesChiffres: !!peutLireCrm }
+}
+
+// Une tuile ne compte que ce que le compte a le droit de lire : sans ce droit elle est
+// absente, jamais affichée à 0 (un Technicien lisait « Devis acceptés 0 sur 0 devis »).
+// `lecture` nomme le droit de la tuile ; une tuile sans `lecture` reste.
+// eslint-disable-next-line react-refresh/only-export-components -- helper cockpit co-localisé (D-ENF22)
+export function tuilesLisibles(tuiles, droits = {}) {
+  return (tuiles ?? []).filter((t) => !t.lecture || droits[t.lecture] === true)
 }
 
 // K148 — Delta tokenisé pour une carte KPI : flèche + SIGNE + couleur (jamais
@@ -486,8 +496,13 @@ export function Component() {
   const voitMontants = useAccesMontant() === 'visible'
   const peutTaches = useTachesActives() // F4 revue #15 : permission ET module Tâches actif
   const peutLireEquipes = useCanLireEquipesCrm()
+  const peutLireCrm = useDroitMetier('crm_voir')
+  // Règle de `TicketViewSet` (lecture : `sav_voir`) : sans ce droit, la liste n'est pas demandée.
+  const peutLireSav = useDroitMetier('sav_voir')
+  const peutLireProduits = useCanLireProduits()
+  const peutLireChantiers = useCanLireChantiers()
   const lectures = lecturesAccueil({
-    peutLireVentes, peutLireCrm: useDroitMetier('crm_voir'), peutLireTableau: useCanLireTableauDeBord(),
+    peutLireVentes, peutLireCrm, peutLireTableau: useCanLireTableauDeBord(),
   })
   const profile = cockpitProfile({ roleNom, roleTier })
 
@@ -538,15 +553,16 @@ export function Component() {
   // le Dashboard ne chargeait ni leads ni tickets alors que les endpoints
   // existent — c'est ce qui empêchait le cockpit commercial/SAV d'exister.
   const reload = useCallback(() => {
-    dispatch(fetchProduits())
-    dispatch(fetchClients())
+    // Même règle pour chaque liste de l'accueil : une lecture que le serveur refuse n'est pas demandée.
+    if (peutLireProduits) dispatch(fetchProduits())
+    if (peutLireCrm) dispatch(fetchClients())
     // ERR-ASEC11-LECTURE-FACTURES, ADVS23 — jamais d'appel voué au 403 (console) :
     // sans ce garde, le 403 des devis remplirait l'erreur du tableau de bord.
     if (peutLireVentes) dispatch(fetchDevis())
     if (peutLireVentes) dispatch(fetchFactures())
-    dispatch(fetchInstallations())
+    if (peutLireChantiers) dispatch(fetchInstallations())
     if (lectures.leads) dispatch(fetchLeads())
-    dispatch(fetchTickets())
+    if (peutLireSav) dispatch(fetchTickets())
     // AANA60 — chiffres SERVIS (taux, « Mes chiffres », CA mensuel) ; un 403 de
     // /reporting/dashboard/ (rôle non direction) → état « accès réservé ».
     const servi = (cle, promesse) => promesse.then(
@@ -558,7 +574,7 @@ export function Component() {
       servi('q2cMine', ventesApi.getDashboardQuoteToCash({ month: moisCourant(), mine: 1 }))
     }
     if (lectures.reporting) servi('reporting', reportingApi.getDashboard())
-  }, [dispatch, peutLireVentes, lectures.leads, lectures.reporting])
+  }, [dispatch, peutLireVentes, peutLireSav, peutLireProduits, peutLireCrm, peutLireChantiers, lectures.leads, lectures.reporting])
   useEffect(() => {
     reload()
   }, [reload])
@@ -803,9 +819,9 @@ export function Component() {
   // Chaque KPI pointe vers la liste correspondante : un compteur n'est plus
   // un cul-de-sac, il ouvre les enregistrements (la facture en retard ouvre la
   // liste factures, sur l'onglet « En retard » côté liste).
-  const kpis = [
-    { label: 'Produits en stock', value: formatNumber(produits.length), icon: Package, hint: 'références actives', period: 'Total', to: '/stock' },
-    { label: 'Clients', value: formatNumber(clients.length), icon: Users, hint: 'enregistrés', period: 'Total', to: '/crm' },
+  const kpis = tuilesLisibles([
+    { label: 'Produits en stock', value: formatNumber(produits.length), icon: Package, hint: 'références actives', period: 'Total', to: '/stock', lecture: 'stock' },
+    { label: 'Clients', value: formatNumber(clients.length), icon: Users, hint: 'enregistrés', period: 'Total', to: '/crm', lecture: 'crm' },
     {
       label: 'Devis acceptés',
       value: formatNumber(devisAcceptes.length),
@@ -813,6 +829,7 @@ export function Component() {
       hint: `sur ${formatNumber(devis.length)} devis`,
       period: '6 derniers mois',
       to: '/ventes/devis?statut=accepte',
+      lecture: 'ventes',
       spark: devisSpark,
       sparkTone: 'success',
       delta: makeDelta(momDelta(devisSpark)),
@@ -824,6 +841,7 @@ export function Component() {
       hint: 'en attente de règlement',
       period: '6 derniers mois',
       to: '/ventes/factures?statut=emise',
+      lecture: 'ventes',
       spark: facturesSpark,
       sparkTone: 'info',
       delta: makeDelta(momDelta(facturesSpark)),
@@ -835,6 +853,7 @@ export function Component() {
       hint: facturesEnRetard.length > 0 ? 'à relancer' : 'aucune',
       period: 'En cours',
       to: '/ventes/factures?statut=en_retard',
+      lecture: 'ventes',
       // En retard : une hausse est NÉGATIVE → on inverse le ton du delta.
       delta: facturesEnRetard.length > 0
         ? { value: new Intl.NumberFormat('fr-FR', { signDisplay: 'always' }).format(facturesEnRetard.length), direction: 'down' }
@@ -842,7 +861,7 @@ export function Component() {
     },
   // ODY27 — même règle que le bandeau ci-dessus : un KPI d'une app absente
   // n'est pas affiché (il ne serait qu'un chiffre menant nulle part).
-  ].filter((k) => isPathVisible(k.to))
+  ], { stock: peutLireProduits, crm: peutLireCrm, ventes: peutLireVentes }).filter((k) => isPathVisible(k.to))
 
   // États globaux : on s'appuie sur les drapeaux loading/error déjà exposés par
   // les slices (aucun nouvel appel API). Loading uniquement tant qu'aucune
@@ -979,7 +998,7 @@ export function Component() {
             <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2" data-testid="cockpit-commercial">
               {/* ODY27 — carte masquée si l'app CRM n'est pas installée pour la
                   société, ou interdite au rôle : jamais un cul-de-sac. */}
-              {isPathVisible('/crm/leads') && (
+              {lectures.leads && isPathVisible('/crm/leads') && (
               <PriorityCard
                 title="Mes leads à relancer"
                 icon={Phone}
@@ -1004,7 +1023,7 @@ export function Component() {
                 )}
               />
               )}
-              {isPathVisible('/ventes/devis') && (
+              {peutLireVentes && isPathVisible('/ventes/devis') && (
               <PriorityCard
                 title="Mes devis qui expirent ≤ 7 j"
                 icon={CalendarClock}
@@ -1036,7 +1055,7 @@ export function Component() {
 
           {/* ODY27 — les deux cartes de ce cockpit visent l'app SAV : le bloc
               entier disparaît quand elle n'est pas installée/autorisée. */}
-          {profile === 'sav' && isPathVisible('/sav') && (
+          {profile === 'sav' && peutLireSav && isPathVisible('/sav') && (
             <ErrorBoundary>
             <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2" data-testid="cockpit-sav">
               <PriorityCard
@@ -1125,7 +1144,10 @@ export function Component() {
           </div>
           </ErrorBoundary>
 
-          {/* Rangée graphiques : CA mensuel + devis par statut */}
+          {/* Rangée graphiques : CA mensuel + devis par statut. Sans lecture des ventes, aucun
+              graphique de devis ou de factures : « 0 devis au total » serait faux. */}
+          {peutLireVentes && (
+          <>
           <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
             {voitMontants && (
             <ChartCard
@@ -1224,12 +1246,15 @@ export function Component() {
             )}
           </div>
 
+          </>
+          )}
+
           {/* Rangée : chantiers par statut (réalisation physique) */}
           <ChartCard
             title="Chantiers par statut"
-            description={`${formatNumber(chantiersActifs)} chantier(s) en cours`}
-            isEmpty={chantiersActifs === 0}
-            emptyLabel="Aucun chantier pour le moment."
+            description={peutLireChantiers ? `${formatNumber(chantiersActifs)} chantier(s) en cours` : undefined}
+            isEmpty={!peutLireChantiers || chantiersActifs === 0}
+            emptyLabel={peutLireChantiers ? 'Aucun chantier pour le moment.' : 'Non visible avec votre compte.'}
           >
             <BarArrondie
               data={chantiersParStatut.filter((s) => s.count > 0)}
@@ -1245,7 +1270,8 @@ export function Component() {
             />
           </ChartCard>
 
-          {/* Rangée : conversion devis→signé + flux d'activité */}
+          {/* Rangée : conversion devis→signé + flux d'activité (lecture des ventes) */}
+          {peutLireVentes && (
           <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3">
             <CarteContenu
               entete={(
@@ -1328,6 +1354,7 @@ export function Component() {
               )}
             </CarteContenu>
           </div>
+          )}
 
           {/* ZSAL3 — Tableau de bord « Mes équipes » (autonome : ne rend rien
               si aucune équipe ou si le rôle n'y a pas accès). */}

@@ -7,10 +7,11 @@ import re
 from operator import attrgetter
 
 from .models import Installation, InstallationActivity
-from .nom_client import nom_personne_trace
+from .nom_client import nom_affiche_client, nom_personne_trace
 
 # Champ suivi → libellé français affiché dans l'Historique du chantier.
 TRACKED_FIELDS = {
+    'client': 'Client',  # D-CHL5-87 : de qui à qui, au fil et à l'historique
     'statut': 'Statut',
     'technicien_responsable': 'Technicien responsable',
     'site_adresse': 'Adresse du site',
@@ -63,6 +64,8 @@ def _display(inst: Installation, field: str, value):
         return _BOOL_LABELS[value]
     if field == 'technicien_responsable':
         return nom_personne_trace(value) or str(value)
+    if field == 'client':
+        return nom_affiche_client(value.prenom, value.nom) or str(value)
     return str(value)
 
 
@@ -80,6 +83,8 @@ def log_changes(old: Installation, new: Installation, user):
     from .dossier_reseau import lire_statut
     lecteurs = {'date_pose_prevue': date_saisie, 'dossier_statut': lire_statut}
     for field, label in TRACKED_FIELDS.items():
+        if field == 'client' and old.client_id == new.client_id:
+            continue  # sans relire la fiche client
         # Ni l'estampille de « Planifié » ni la valeur de départ du dossier
         # réseau ne sont des saisies : jamais dites.
         lire = lecteurs.get(field) or attrgetter(field)

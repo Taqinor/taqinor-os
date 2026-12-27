@@ -29,7 +29,7 @@ import { lireReferents, lireRegistre, poserAccord } from '../../features/onboard
 import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
-import { motDePasseReserve, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
+import { motDePasseReserve, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_RETRAIT_RESERVE, roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
 import { isPortalUser } from '../../features/portail/portalScope'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
@@ -454,7 +454,7 @@ export default function UsersManagement() {
     },
   ], [])
 
-  const mdpReserve = editUser?.username !== currentUsername && motDePasseReserve(editUser, estDirecteur) // D-CHL5-73
+  const mdpReserve = editUser?.username !== currentUsername && motDePasseReserve(editUser, estDirecteur) // D-CHL5-73, 89 : mot de passe et rôle
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
@@ -836,10 +836,11 @@ export default function UsersManagement() {
                 )}
                 <FormField label="Rôle (permissions)" htmlFor="edit-role">
                   <Select
+                    disabled={mdpReserve}
                     value={editForm.role ? String(editForm.role) : '__none__'}
                     onValueChange={v => setEditForm(f => ({ ...f, role: v === '__none__' ? '' : Number(v) }))}
                   >
-                    <SelectTrigger id="edit-role">
+                    <SelectTrigger id="edit-role" aria-describedby={mdpReserve ? 'edit-role-reserve' : undefined}>
                       <SelectValue placeholder="—" />
                     </SelectTrigger>
                     <SelectContent>
@@ -855,6 +856,7 @@ export default function UsersManagement() {
                       ))}
                     </SelectContent>
                   </Select>
+                  {mdpReserve && <p id="edit-role-reserve" className="mt-1 text-sm text-foreground">{RAISON_RETRAIT_RESERVE}</p>}
                 </FormField>
               </FormSection>
 

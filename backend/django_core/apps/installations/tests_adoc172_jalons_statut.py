@@ -68,6 +68,35 @@ class JalonsStatutTests(TestCase):
         self.assertIsNone(ms['installation']['date'])
         self.assertEqual(data['mis_a_jour_le'], ms['accepte']['date'])
 
+    def _dates(self, phase):
+        """(date du jalon interne, date du jalon du portail) de ``phase``."""
+        from apps.portail.models import JalonChantierPortail
+        return (JalonProjet.objects.get(installation=self.chantier, phase=phase).date_reelle,
+                JalonChantierPortail.objects.get(
+                    company=self.company, chantier_id=self.chantier.pk,
+                    cle_phase=phase).date_jalon)
+
+    def test_clic_sans_date_n_ecrit_aucune_date(self):
+        """Le jour du clic n'est la date ni du matériel ni de l'installation, y
+        compris après un recul puis un nouveau clic. ROUGE AVANT : aujourd'hui."""
+        Phase, Statut = JalonProjet.Phase, Installation.Statut
+        for statut in (Statut.MATERIEL_COMMANDE, Statut.INSTALLE,
+                       Statut.SIGNE, Statut.MATERIEL_COMMANDE, Statut.INSTALLE):
+            self._passer(statut)
+        self.assertEqual(self._dates(Phase.APPRO), (None, None))
+        self.assertEqual(self._dates(Phase.POSE), (None, None))
+
+    def test_date_saisie_avant_le_clic_est_celle_du_jalon(self):
+        Phase, Statut = JalonProjet.Phase, Installation.Statut
+        commande = timezone.localdate() - datetime.timedelta(days=12)
+        pose = timezone.localdate() - datetime.timedelta(days=5)
+        Installation.objects.filter(pk=self.chantier.pk).update(
+            date_materiel_commande=commande, date_pose_reelle=pose)
+        self._passer(Statut.MATERIEL_COMMANDE)
+        self._passer(Statut.INSTALLE)
+        self.assertEqual(self._dates(Phase.APPRO), (commande, commande))
+        self.assertEqual(self._dates(Phase.POSE), (pose, pose))
+
     def test_annulation_decoche(self):
         self._passer(Installation.Statut.MATERIEL_COMMANDE)
         self._passer(Installation.Statut.INSTALLE)
@@ -383,6 +412,37 @@ class JalonsStatutTests(TestCase):
             self.assertEqual(pose.tranche_echeancier, 'intermediaire')
             self.assertTrue(pose.rappel_facturation_envoye)
             self.assertEqual(self._dus(), [('intermediaire', pose.pk)])
+
+
+class JourReelDuJalonTests(SimpleTestCase):
+    """La date d'un jalon : saisie ou constatée, jamais le clic (sans base)."""
+
+    def _pose(self, jours, estampille=None):
+        with mock.patch('apps.installations.jours_reels.jours_reels_de_pose',
+                        return_value=jours):
+            return jalon_reception._jour_reel_du_jalon(
+                SimpleNamespace(pk=1, company=None), 'pose', estampille)
+
+    def test_pose(self):
+        jour, veille = datetime.date(2026, 12, 20), datetime.date(2026, 12, 19)
+        self.assertIsNone(self._pose({}))
+        self.assertEqual(self._pose({1: (jour, None)}), jour)
+        self.assertIsNone(self._pose({1: (jour, None)}, 'date_pose_reelle'))
+        # Pointée sur site : elle vaut même si le clic a rempli le champ.
+        self.assertEqual(self._pose({1: (veille, jour)}, 'date_pose_reelle'), jour)
+
+    def test_materiel(self):
+        chantier = SimpleNamespace(pk=1, company=None)
+        jour = datetime.date(2026, 12, 4)
+        statut = Installation.Statut.MATERIEL_COMMANDE
+        with mock.patch('apps.installations.jours_reels.dates_dites_au_client',
+                        return_value={statut: (jour, None)}):
+            self.assertEqual(jalon_reception._jour_reel_du_jalon(chantier, 'appro', None), jour)
+        for commande in (None, jour):
+            with mock.patch('apps.achats.selectors.date_de_commande_du_chantier',
+                            return_value=commande):
+                self.assertEqual(jalon_reception._jour_reel_du_jalon(
+                    chantier, 'appro', 'date_materiel_commande'), commande)
 
 
 class JalonsNonFacturesTests(SimpleTestCase):

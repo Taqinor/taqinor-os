@@ -70,7 +70,7 @@ export function useCanLireFiabilite() {
 }
 
 // Passe-outre du directeur (règle fondateur du 03/12/2026) — règle serveur :
-// `core/passe_outre.py::est_directeur` : rôle fin portant
+// `core/passe_outre.py::est_directeur` : superuser toujours ; rôle fin portant
 // `passe_outre_directeur` (APOD2 : octroyé par le seul Directeur) ; compte hérité sans rôle fin
 // → palier admin. Un écran s'en sert pour NE PLUS masquer ni désactiver, pour
 // le Directeur, un geste que le statut du document gèle pour l'équipe : la
@@ -82,6 +82,8 @@ export function useEstDirecteur() {
   const permissions = useSelector((s) => s.auth?.permissions) || []
   const roleNom = useSelector((s) => s.auth?.role_nom)
   const role = useSelector((s) => s.auth?.role)
+  const superuser = useSelector((s) => s.auth?.user?.is_superuser === true)
+  if (superuser) return true
   if (roleNom) return permissions.includes('passe_outre_directeur')
   return role === 'admin'
 }
@@ -150,6 +152,27 @@ export function useCanLireVentes() {
   if (!roleNom && permissions.length === 0) return true
   return permissions.some((c) => typeof c === 'string'
     && (c.startsWith('ventes_') || c === 'encaisser'))
+}
+
+// Lire une liste gardée par `LectureDuModule` (authentication/permissions.py) : palier
+// admin et compte hérité sans rôle fin passent ; un rôle fin porte un code du module.
+function useLectureDuModule(porteUnCode) {
+  const role = useSelector((s) => s.auth.role)
+  const roleNom = useSelector((s) => s.auth.role_nom)
+  const permissions = useSelector((s) => s.auth.permissions) || []
+  if (role === 'admin' || (!roleNom && permissions.length === 0)) return true
+  return permissions.some((c) => typeof c === 'string' && porteUnCode(c))
+}
+
+// `GET /stock/produits/` : un code `stock_*`.
+export function useCanLireProduits() {
+  return useLectureDuModule((c) => c.startsWith('stock_'))
+}
+
+// `GET /installations/chantiers/` : un code du module `installations`, ou `ventes_voir`
+// (OCTROIS_LECTURE : le Commercial lit les chantiers de ses ventes).
+export function useCanLireChantiers() {
+  return useLectureDuModule((c) => c === 'ventes_voir' || CODES_MODULE_INSTALLATIONS.includes(c))
 }
 
 // ADRG122 — lire les interventions (`ma-tournee`, liste, calendrier, plan de

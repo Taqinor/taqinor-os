@@ -39,7 +39,7 @@ import { polyfillResizeObserver } from '../../test/selectNatif'
 
 describe('DossiersReglementairesPage (WIR104)', () => {
   it('charge la première ressource et rend ses champs', async () => {
-    render(<DossiersReglementairesPage />)
+    render(<MemoryRouter><DossiersReglementairesPage /></MemoryRouter>)
     await waitFor(() => expect(ventesApi.getReglementaire)
       .toHaveBeenCalledWith('dossiers-reglementaires', expect.anything()))
     expect(await screen.findByText('DR-2026-001')).toBeInTheDocument()
@@ -48,7 +48,7 @@ describe('DossiersReglementairesPage (WIR104)', () => {
 
   it('rappelle l\'API en changeant de ressource', async () => {
     const user = userEvent.setup()
-    render(<DossiersReglementairesPage />)
+    render(<MemoryRouter><DossiersReglementairesPage /></MemoryRouter>)
     await screen.findByText('DR-2026-001')
 
     await user.click(screen.getByRole('radio', { name: 'Checklists' }))
@@ -58,7 +58,7 @@ describe('DossiersReglementairesPage (WIR104)', () => {
   })
 
   it('expose toutes les ressources du cluster', () => {
-    render(<DossiersReglementairesPage />)
+    render(<MemoryRouter><DossiersReglementairesPage /></MemoryRouter>)
     for (const label of [
       'Dossiers', 'Checklists', 'Échanges opérateur', 'Subventions',
       'Régularisation 82-21', 'Recette IEC 62446', 'Courbes I-V',
@@ -104,7 +104,7 @@ describe('DossiersReglementairesPage (WIR224 — échéances à venir)', () => {
         resume: { expire: 1, imminent: 1, a_venir: 1, sans_echeance: 0 },
       },
     })
-    render(<DossiersReglementairesPage />)
+    render(<MemoryRouter><DossiersReglementairesPage /></MemoryRouter>)
     await waitFor(() => expect(ventesApi.getCalendrierReglementaire).toHaveBeenCalled())
     expect(await screen.findByText('Attestation ONEE')).toBeInTheDocument()
     expect(screen.getByText('Dépôt en instruction — devis 42')).toBeInTheDocument()
@@ -119,7 +119,7 @@ describe('DossiersReglementairesPage (WIR224 — échéances à venir)', () => {
         resume: { expire: 1, imminent: 1, a_venir: 1, sans_echeance: 0 },
       },
     })
-    const { container } = render(<DossiersReglementairesPage />)
+    const { container } = render(<MemoryRouter><DossiersReglementairesPage /></MemoryRouter>)
     await screen.findByText('Attestation ONEE')
     const ligne = container.querySelector('li[data-statut="expire"]')
     expect(ligne).toBeTruthy()
@@ -140,7 +140,7 @@ describe('DossiersReglementairesPage (WIR224 — échéances à venir)', () => {
         resume: { expire: 1, imminent: 1, a_venir: 1, sans_echeance: 0 },
       },
     })
-    render(<DossiersReglementairesPage />)
+    render(<MemoryRouter><DossiersReglementairesPage /></MemoryRouter>)
     await screen.findByText('Attestation ONEE')
 
     ventesApi.getCalendrierReglementaire.mockResolvedValueOnce({
@@ -160,7 +160,7 @@ describe('DossiersReglementairesPage (WIR224 — échéances à venir)', () => {
   })
 
   it('écran sain quand il n’y a aucune échéance', async () => {
-    render(<DossiersReglementairesPage />)
+    render(<MemoryRouter><DossiersReglementairesPage /></MemoryRouter>)
     expect(await screen.findByText('Aucune échéance')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Expiré/ }).textContent).toMatch(/0/)
   })

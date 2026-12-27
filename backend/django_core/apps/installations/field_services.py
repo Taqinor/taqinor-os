@@ -525,12 +525,13 @@ def images_du_chantier(chantier):
     from django.db.models import Q
     from apps.records.models import Attachment
     from .models import Installation
+    from .pieces_retirees import sans_pieces_retirees
     types = ContentType.objects.get_for_models(Installation, Intervention)
-    return Attachment.objects.filter(
+    return sans_pieces_retirees(Attachment.objects.filter(
         Q(content_type=types[Installation], object_id=chantier.pk)
         | Q(content_type=types[Intervention],
             object_id__in=chantier.interventions.values('pk')),
-        company_id=chantier.company_id, mime__startswith='image/')
+        company_id=chantier.company_id, mime__startswith='image/'))
 
 
 #: Attribut où `precharger_photos` dépose les pièces jointes d'une intervention.

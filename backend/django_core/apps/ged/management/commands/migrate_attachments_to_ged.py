@@ -37,6 +37,10 @@ Conception :
     n'est PAS importé : le dossier d'atterrissage se lit sans le droit de voir
     les prix. La pièce est sautée sans marqueur et comptée à part ; elle sera
     importée si le mémo cesse d'être réservé.
+
+  * DÉCISION — une pièce RETIRÉE de son chantier (corbeille) n'est pas lue : ni
+    document, ni lien, ni marqueur ; restaurée, elle est importée au passage
+    suivant.
 """
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -81,11 +85,12 @@ def import_attachments(company=None, dry_run=False):
     Idempotent — une pièce jointe déjà importée (même `file_key` dans la même
     société) est comptée dans ``skipped`` et ne crée rien.
     """
+    from apps.installations.pieces_retirees import sans_pieces_retirees
     from apps.installations.selectors_sons import sons_reserves_au_bureau
     counters = {'documents': 0, 'liens': 0, 'skipped': 0, 'reserves': 0}
     sons_reserves = sons_reserves_au_bureau(company)
 
-    qs = Attachment.objects.select_related('content_type').all()
+    qs = sans_pieces_retirees(Attachment.objects.select_related('content_type'))
     if company is not None:
         qs = qs.filter(company=company)
 

@@ -50,7 +50,7 @@ export const carteDe = (client) => screen.getByText((t) => t === client || t.sta
 // ACHT1331 — la vue « Planning » rend des liens vers la fiche : routeur requis.
 // Le compte que l'exemple partagé propose pour régler le conflit.
 export const PROPOSE = reponseContrat('installations', 'chantiers_planning_semaine').data.conflits[0].remede.technicien_id
-export const renderPage = (role = 'responsable', permissions = []) => renderAvecAuth(<PlanificationPage />, { role, permissions })
+export const renderPage = (role = 'responsable', permissions = [], adresse = '/') => renderAvecAuth(<PlanificationPage />, { role, permissions }, { adresse })
 
 export const renderOutils = (role = 'responsable') => renderAvecAuth(<OutilsChantierTab />, { role }, { routeur: false })
 

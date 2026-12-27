@@ -116,7 +116,11 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
   const acompte = acompteDuPlan(plan)
   const acompteOuvert = !acompte || acompte.statut !== 'emise'
   const cleAcompte = acompte && acompteOuvert ? acompte.cle : null
-  const soldeOuvert = prochaine?.nature === 'solde'
+  // Le serveur nomme le brouillon qui bloque la tranche suivante (même règle que son 409
+  // `tranche_en_brouillon`) : tant qu'il n'est pas émis, cette tranche n'est pas proposée.
+  const attente = prochaine ? apercu?.brouillon_a_emettre || null : null
+  const raisonAttente = attente ? `À émettre d'abord : « ${attente.libelle} », encore en brouillon` : undefined
+  const soldeOuvert = prochaine?.nature === 'solde' && !attente
   const tranche = prochaine?.nature === 'intermediaire' ? prochaine : null
   // Une facture émise ferme « Totalité » : le serveur la refuserait (`deja_facture`).
   const totaliteOuverte = !(num(vente?.emis_ttc) > 0)
@@ -141,6 +145,7 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
   const champsRendus = ['montant_ttc', 'pourcentage', 'paiements.0.montant',
     'paiements.0.date_paiement', 'paiements.0.mode_paiement', 'paiements.0.reference']
   const orphelines = erreurs.filter((e) => e.cle !== 'submit' && !champsRendus.includes(e.cle))
+  const trancheEnAttente = Boolean(attente) && (tab === 'solde' || tab === 'intermediaire')
   const codeErreur = erreurs.length === 1 && erreurs[0].cle === 'submit' ? erreurs[0].code : ''
   const succ = erreurs[0]?.successeur
 
@@ -213,11 +218,11 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
     }
   }
 
-  const emettreBrouillon = async () => {
-    if (!brouillon?.id) return
+  const emettreBrouillon = async (facture) => {
+    if (!facture?.id) return
     setEmission(true)
     try {
-      await ventesApi.emettreFacture(brouillon.id)
+      await ventesApi.emettreFacture(facture.id)
       setErreurs([])
       setBrouillon(null)
       await charger()
@@ -270,7 +275,22 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
           {formatMAD(vente?.reste_a_facturer_ttc)}
         </dd>
       </dl>
-      {prochaine && (
+      {attente && (
+        <div className="grid gap-2 rounded-md border p-2 text-sm" data-testid="facturer-attente">
+          <p>
+            « {prochaine.libelle} » attend : la tranche « {attente.libelle} » est encore en
+            brouillon ({attente.facture.reference}). Émettez-la d&apos;abord.
+          </p>
+          {peutEncaisser ? !brouillon && (
+            <Button type="button" variant="outline" loading={emission} onClick={() => emettreBrouillon(attente.facture)}>
+              Émettre le brouillon
+            </Button>
+          ) : (
+            <p className="text-xs text-muted-foreground">Émettre exige le droit d&apos;encaissement, que votre profil n&apos;a pas.</p>
+          )}
+        </div>
+      )}
+      {prochaine && !attente && (
         <p className="text-xs text-muted-foreground" data-testid="facturer-prochaine">
           Prochaine tranche : {prochaine.libelle} — {formatMAD(prochaine.montant_ttc)}
         </p>
@@ -280,13 +300,13 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
         <TabsList className="w-full">
           <TabsTrigger value="acompte" disabled={!acompteOuvert}
                        title={acompteOuvert ? undefined : 'Acompte déjà émis'}>Acompte</TabsTrigger>
-          {tranche && <TabsTrigger value="intermediaire">{tranche.libelle}</TabsTrigger>}
+          {tranche && <TabsTrigger value="intermediaire" disabled={Boolean(attente)} title={raisonAttente}>{tranche.libelle}</TabsTrigger>}
           <TabsTrigger value="complete" disabled={!totaliteOuverte}
                        title={totaliteOuverte ? undefined : 'Une facture est déjà émise : facturez la tranche suivante'}>
             Totalité
           </TabsTrigger>
           <TabsTrigger value="solde" disabled={!soldeOuvert}
-                       title={soldeOuvert ? undefined : "Le solde se facture après les tranches qui le précèdent"}>
+                       title={soldeOuvert ? undefined : raisonAttente ?? "Le solde se facture après les tranches qui le précèdent"}>
             Solde
           </TabsTrigger>
         </TabsList>
@@ -401,7 +421,7 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
             )}
           </div>
           {brouillon && peutEncaisser && (
-            <Button type="button" variant="outline" loading={emission} onClick={emettreBrouillon}>
+            <Button type="button" variant="outline" loading={emission} onClick={() => emettreBrouillon(brouillon)}>
               Émettre le brouillon
             </Button>
           )}
@@ -428,7 +448,7 @@ function CorpsFacturer({ devis, onOpenChange, onDone }) {
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={() => onOpenChange?.(false)}>Annuler</Button>
-        <Button type="submit" loading={saving}>Créer la facture</Button>
+        <Button type="submit" loading={saving} disabled={trancheEnAttente} title={trancheEnAttente ? raisonAttente : undefined}>Créer la facture</Button>
       </div>
     </form>
   )

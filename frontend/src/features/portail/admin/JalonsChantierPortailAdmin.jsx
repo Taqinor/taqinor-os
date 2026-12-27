@@ -16,6 +16,8 @@ import {
 } from '../../../ui'
 
 const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR') : '—')
+// Atteint sans date connue : le jour du clic n'en est pas une, le bureau la saisit.
+const dateDuJalon = (r) => (r.atteint && !r.date_jalon ? 'à renseigner' : formatDate(r.date_jalon))
 
 export default function JalonsChantierPortailAdmin() {
   const [rows, setRows] = useState([])
@@ -101,12 +103,12 @@ export default function JalonsChantierPortailAdmin() {
       exportValue: (row) => (row.atteint ? 'Atteint' : 'Non atteint'),
     },
     {
-      id: 'date_jalon', header: 'Date du jalon', width: 150, accessor: (r) => formatDate(r.date_jalon),
+      id: 'date_jalon', header: 'Date du jalon', width: 150, accessor: dateDuJalon,
       cell: (_v, row) => (enEdition(row) ? (
         <Input type="date" aria-label={`Date du jalon ${row.libelle}`} className="h-8"
                value={edit.date_jalon || ''}
                onChange={(e) => setEdit((s) => ({ ...s, date_jalon: e.target.value }))} />
-      ) : formatDate(row.date_jalon)),
+      ) : dateDuJalon(row)),
     },
     {
       id: 'origine', header: 'Origine', width: 110, sortable: false,

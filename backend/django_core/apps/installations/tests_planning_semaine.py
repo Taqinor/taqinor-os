@@ -717,6 +717,60 @@ class RelectureProduitPlanningTests(TestCase):
         self.assertEqual(set(self._cartes(data)), {a.id, b.id})
         self.assertFalse(any(e['lecture_partielle'] for e in data['equipes']))
 
+    def test_d1_aujourdhui_dit_la_meme_lecture_partielle_que_le_planning(self):
+        """Lot 5, D1 — l'équipe pose aujourd'hui sur un chantier que ce
+        technicien ne lit pas : il lisait « Pas de chantier aujourd'hui ». Une
+        équipe d'un autre est ``lecture_partielle``, occupée ou libre (rien
+        n'est révélé), la sienne non ; Responsable et Directeur lisent tout."""
+        from core.dates import aujourd_hui_local
+        jour, hamza = aujourd_hui_local(), self._technicien('Hamza', 'Chef')
+        libre, sienne = (Equipe.objects.create(company=self.company, nom=nom)
+                         for nom in ('Équipe Omar', 'Équipe Sienne'))
+        sienne.membres.set([hamza])
+        cache = self._chantier('Ouarzazate')
+        self._interv(cache, jour)
+        for equipe in (self.equipe, libre):   # demain, il épaule les deux
+            self._seul(self._chantier('Usine'), jour + datetime.timedelta(days=1), hamza, equipe_ref=equipe)
+        url = '/api/django/installations/chantiers/aujourdhui/'
+        r = self._api(hamza).get(url)
+        self.assertEqual(r.status_code, 200, r.data)
+        detail = {d['nom']: d for d in r.data['equipes_sorties']['detail']}
+        self.assertEqual({nom: (d['statut'], d['lecture_partielle']) for nom, d in detail.items()}, {
+            'Équipe Hamza': ('dispo', True), 'Équipe Omar': ('dispo', True), 'Équipe Sienne': ('dispo', False)})
+        for secret in (cache.reference, 'Ouarzazate'):
+            self.assertNotIn(secret, str(r.data))
+        semaine = self._get(self._api(hamza), jour - datetime.timedelta(days=jour.weekday())).data
+        self.assertEqual({e['nom']: e['lecture_partielle'] for e in semaine['equipes'] if e['nom'] in detail},
+                         {nom: d['lecture_partielle'] for nom, d in detail.items()})
+        self.user.role = Role.objects.get(company=self.company, nom='Responsable')
+        for _role in ('Directeur', 'Responsable'):
+            data = self.api.get(url).data
+            self.assertFalse(any(d['lecture_partielle'] for d in data['equipes_sorties']['detail']))
+            self.assertIn(cache.pk, [t['installation_id'] for t in data['sur_le_terrain']])
+            self.user.save(update_fields=['role'])
+
+    def test_aujourdhui_sans_aucune_equipe_montree_dit_sa_lecture_partielle(self):
+        """Aucune équipe montrée à ce technicien : l'écran lisait « Aucune
+        équipe sur le terrain aujourd'hui » alors que l'Équipe Hamza pose.
+        Échoue sans la correction : clé absente. Équipe libre ou occupée, même
+        réponse ; sans équipe active dans la société, rien n'est caché."""
+        from core.dates import aujourd_hui_local
+        etranger = self._api(self._technicien('Anas', 'Tahiri'))
+        url = '/api/django/installations/chantiers/aujourdhui/'
+        attendu = {'sorties': 0, 'total': 0, 'detail': [], 'lecture_partielle': True}
+        self.assertEqual(etranger.get(url).data['equipes_sorties'], attendu)
+        cache = self._chantier('Ouarzazate')
+        self._interv(cache, aujourd_hui_local())
+        r = etranger.get(url)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['equipes_sorties'], attendu)
+        self.assertEqual(r.data['sur_le_terrain'], [])
+        for secret in (cache.reference, 'Ouarzazate', self.equipe.nom):
+            self.assertNotIn(secret, str(r.data))
+        self.assertIs(self.api.get(url).data['equipes_sorties']['lecture_partielle'], False)
+        Equipe.objects.filter(company=self.company).update(actif=False)
+        self.assertIs(etranger.get(url).data['equipes_sorties']['lecture_partielle'], False)
+
     # ── G2 ────────────────────────────────────────────────────────────────
 
     def test_g2_une_personne_sur_deux_lignes_le_meme_jour(self):

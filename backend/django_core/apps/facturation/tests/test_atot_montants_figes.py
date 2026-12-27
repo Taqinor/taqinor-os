@@ -300,6 +300,30 @@ class MontantTrancheBrouillonTests(TestCase):
         self.assertEqual(self._relu(), (Decimal('12000.00'), '2027-01-31'))
         self.assertEqual(self._patch().status_code, 200)
 
+    def test_montant_du_devis_retenu_garde_l_echeancier_en_pourcentages(self):
+        """D1 — le prix du devis a doublé : « Prendre celui du devis » suit les
+        30 % ; l'échéancier reste 30 / 60 / 10 % et couvre tout le TTC."""
+        from django.db.models import F
+        from apps.ventes.models import Devis
+        from apps.ventes.utils.options import option_totaux
+        from apps.ventes.vente_facturation import plan_facturation
+        self.devis.lignes.update(prix_unitaire=F('prix_unitaire') * 2)
+        avant = Devis.objects.get(pk=self.devis.pk).echeancier
+        ttc = option_totaux(Devis.objects.get(pk=self.devis.pk))['ttc']
+        attendu = (ttc * Decimal('0.3')).quantize(Decimal('0.01'))
+        r = self._patch(montant_retenu='devis')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._relu()[0], attendu)
+        self.assertEqual(self.brouillon.pourcentage, Decimal('30'))
+        devis = Devis.objects.get(pk=self.devis.pk)
+        self.assertEqual(devis.echeancier, avant)
+        plan = plan_facturation(devis)
+        self.assertEqual({t['unite'] for t in plan['tranches']}, {'pct'})
+        self.assertEqual(
+            sum(t['montant_ttc'] for t in plan['tranches']), ttc)
+        # Plus aucun écart : la facture se modifie sans nouvelle question.
+        self.assertEqual(self._patch().status_code, 200)
+
     def test_montant_du_devis_different_sans_droit_aucun_montant(self):
         from apps.roles.models import Role
         role = Role.objects.create(
