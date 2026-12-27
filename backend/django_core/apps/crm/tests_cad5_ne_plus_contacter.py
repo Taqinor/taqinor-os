@@ -180,6 +180,77 @@ class ToutesCadencesTests(_Base):
                 self.assertEqual(self._ouvertes(), [])
 
 
+#: L5S-011 — ce que CHAQUE pose d'étape fait AUJOURD'HUI sur une fiche « ne
+#: plus contacter ». « pose » = une étape est créée quand même (constat).
+POSES_SUR_UN_OPPOSE = {
+    '_poser_etape_de_filet': 'pose',  # constat
+    '_poser_etape_visite': 'pose',  # constat
+    'initialiser_plan_relance': 'refuse',
+    'poser_touche_signal': 'refuse',
+    '_poser_touche_rappel_demande': 'pose',  # constat
+    '_poser_etape_passation': 'pose',  # constat
+    'assurer_prochaine_etape_apres_succes': 'refuse',
+}
+
+
+def _appels_de_pose(user):
+    """Les sept poses, chacune appelée avec un minimum d'arguments valides."""
+    from apps.crm import cadence_filet, cadence_plan, cadence_signaux
+    from apps.crm.cadence_reponses import _poser_etape_passation
+
+    return {
+        '_poser_etape_de_filet': lambda lead: (
+            cadence_filet._poser_etape_de_filet(
+                lead, note='Essai', libelle='Étape d\'essai',
+                canal=RelanceEtape.Canal.APPEL, vise=MERCREDI)),
+        '_poser_etape_visite': lambda lead: (
+            cadence_filet._poser_etape_visite(
+                lead, cle=cadence_filet.CLE_PLANIFIER,
+                ordre=cadence_filet.VISITE_ORDRE_FILET,
+                quand=MERCREDI.date() + datetime.timedelta(days=1))),
+        'initialiser_plan_relance': lambda lead: (
+            cadence_plan.initialiser_plan_relance(
+                lead, user, cadence='contact')),
+        'poser_touche_signal': lambda lead: (
+            cadence_signaux.poser_touche_signal(
+                lead, cadence_signaux.SIGNAL_QUESTIONNAIRE)),
+        '_poser_touche_rappel_demande': lambda lead: (
+            cadence_signaux._poser_touche_rappel_demande(lead)),
+        '_poser_etape_passation': _poser_etape_passation,
+        'assurer_prochaine_etape_apres_succes': lambda lead: (
+            cadence_filet.assurer_prochaine_etape_apres_succes(lead, user)),
+    }
+
+
+class PosesSurUnOpposeTests(_Base):
+    """L5S-011 — quelles poses d'étape vérifient « ne plus contacter »."""
+
+    slug = 'cad5-poses'
+
+    def _resultat(self, appel, *, oppose):
+        lead = Lead.objects.create(
+            company=self.company, nom='Essai suivi 001', owner=self.acteur,
+            stage=stages.CONTACTED, ne_plus_contacter=oppose)
+        appel(lead)
+        posee = lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE).exists()
+        return 'pose' if posee else 'refuse'
+
+    def test_temoin_chaque_appel_pose_sur_une_fiche_sans_opposition(self):
+        """Sans quoi un « refuse » pourrait venir d'un appel mal formé."""
+        appels = _appels_de_pose(self.acteur)
+        self.assertEqual(set(appels), set(POSES_SUR_UN_OPPOSE))
+        for nom, appel in appels.items():
+            with self.subTest(pose=nom):
+                self.assertEqual(self._resultat(appel, oppose=False), 'pose')
+
+    def test_constat_quatre_poses_sur_sept_posent_encore_une_etape(self):
+        resultats = {
+            nom: self._resultat(appel, oppose=True)
+            for nom, appel in _appels_de_pose(self.acteur).items()}
+        self.assertEqual(resultats, POSES_SUR_UN_OPPOSE)
+
+
 class RefusNommeTests(_Base):
     slug = 'cad5-refus'
 
