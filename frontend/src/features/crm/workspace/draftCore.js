@@ -639,6 +639,10 @@ export function reducer(state, action) {
       // taper « 800 » redevenait « 800.00 », effacer « .00 » était impossible,
       // « 30. » en route vers 30.5 mangeait le point). Le « phantom dirty »
       // reste tué : la SALETÉ est canonique (cf. dirtyKeys), jamais l'affichage.
+      // À la création, un rattachement ne vaut que pour la ville qu'il accompagnait (en édition, le serveur l'efface).
+      if (state.mode === 'create' && key === 'ville' && !canonEq(value, getField(state, 'ville')) && getField(state, 'ville_reference')) {
+        draft.ville_reference = ''
+      }
       draft[key] = value
       // Une frappe après une confirmation « ✓ Enregistré » remet le chip global
       // à « idle » ; on ne dégrade jamais 'saving'/'error' ici.

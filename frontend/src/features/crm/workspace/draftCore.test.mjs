@@ -395,3 +395,24 @@ test('création — lien Maps et rattachement saisis puis vidés : absents de la
   assert.equal('lien_maps' in charge, false)
   assert.equal('ville_reference' in charge, false)
 })
+
+test('création — ville retapée après un rattachement : le rattachement tombe, à l\'écran comme dans la charge', () => {
+  const rattachee = saisir(creation(), { ville: 'Douar Essai', ville_reference: 'Marrakech' })
+  assert.equal(chargeCreation(rattachee).ville_reference, 'Marrakech')
+  const retapee = saisir(rattachee, { ville: 'Rabat' })
+  assert.equal(getField(retapee, 'ville_reference'), '')
+  assert.equal(chargeCreation(retapee).ville, 'Rabat')
+  assert.equal('ville_reference' in chargeCreation(retapee), false)
+})
+
+test('création — rattachement gardé tant que la ville ne change pas, et reposé après une nouvelle ville', () => {
+  const rattachee = saisir(creation(), { ville: 'Douar Essai', ville_reference: 'Marrakech' })
+  assert.equal(chargeCreation(saisir(rattachee, { ville: 'Douar Essai' })).ville_reference, 'Marrakech')
+  const reposee = saisir(saisir(rattachee, { ville: 'Autre Douar' }), { ville_reference: 'Rabat' })
+  assert.equal(chargeCreation(reposee).ville_reference, 'Rabat')
+})
+
+test('édition — retaper la ville n\'ajoute rien au brouillon : le serveur efface lui-même le rattachement périmé', () => {
+  const s = saisir(initState({ mode: 'edit', lead: { id: 1, ville: 'Douar Essai', ville_reference: 'Marrakech' } }), { ville: 'Rabat' })
+  assert.deepEqual(dirtyKeys(s), ['ville'])
+})
