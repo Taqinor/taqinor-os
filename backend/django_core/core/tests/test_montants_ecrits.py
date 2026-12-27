@@ -967,6 +967,52 @@ TROIS_CHIFFRES_DE_CHANTIER = [
     'la valeur doit être 230', 'On doit lire 230', 'donner le code 458 au gardien', 'payer la facture n° 123',
     'régler le disjoncteur sur 125', 'Remettre les 120 au stock', 'prix du câble 100 m', 'devis 312', 'chambre 120',
     'le client veut le modèle 550', 'disjoncteur 125', 'tension 230', 'Il manque 1 800 vis']
+#: Rejeu final : la somme est masquée QUOI QUI SUIVE, pas seulement en fin de phrase.
+TROIS_CHIFFRES_ET_LA_SUITE = [
+    ('le gardien veut 200 pour ouvrir', 'le gardien veut [x] pour ouvrir'),
+    ("le voisin veut 300 pour l'échelle", "le voisin veut [x] pour l'échelle"),
+    ('Karim a pris 350', 'Karim a pris [x]'), ('Karim a pris 350 hier soir', 'Karim a pris [x] hier soir'),
+    ('il me faut 700 pour la quincaillerie', 'il me faut [x] pour la quincaillerie'),
+    ('il faut 700 pour la quincaillerie', 'il faut [x] pour la quincaillerie'),
+    ('Karim prend 250 par jour', 'Karim prend [x] par jour'),
+    ('il veut encore 100 pour le parking', 'il veut encore [x] pour le parking'),
+    ('il faut prévoir 300 pour le transport', 'il faut prévoir [x] pour le transport'),
+    ('Il le fait pour 300 demain', 'Il le fait pour [x] demain'),
+    ("le gardien demande 200 parce qu'il ouvre", "le gardien demande [x] parce qu'il ouvre"),
+    ('donner 250 sinon il ferme', 'donner [x] sinon il ferme'), ('laisser 300 chez lui', 'laisser [x] chez lui'),
+    ('payer 350 le maçon', 'payer [x] le maçon'), ('On doit 800 depuis mardi', 'On doit [x] depuis mardi'),
+    ('ça coûte 450 chez le voisin', 'ça coûte [x] chez le voisin'), ('prix 900 chez lui', 'prix [x] chez lui'),
+    # Un matériel plus loin, une autre phrase recollée ou une fourchette ne protège rien.
+    ('le gardien veut 200 pour les panneaux', 'le gardien veut [x] pour les panneaux'),
+    ('le maçon veut 200 Panneaux posés', 'le maçon veut [x] Panneaux posés'),
+    ('le gardien veut 200 12 panneaux posés', 'le gardien veut [x] 12 panneaux posés'),
+    ('Pose des panneaux : laisser 300 à Karim', 'Pose des panneaux : laisser [x] à Karim'),
+    ('le gardien veut 200 à 300 pour ouvrir', 'le gardien veut [x] pour ouvrir'),
+    ('le gardien veut 200-300 pour ouvrir', 'le gardien veut [x] pour ouvrir'),
+    ('le gardien veut 200 A rappeler demain', 'le gardien veut [x] A rappeler demain')]
+#: L'unité, le matériel compté ou la cote qui touche le nombre le laisse lisible.
+TROIS_CHIFFRES_ET_LEUR_UNITE = [
+    'il faut 300 m de câble', 'il me faut 250 vis', 'prend 120 A', 'demande 400 V', 'demande 400 V pour démarrer',
+    'la pompe prend 120 A au démarrage', 'il me faut 200 petites vis', 'il faut 300 mètres de câble',
+    'Karim a pris 120 photos', 'il faut 230 entre phase et neutre', 'il faut 300 pour la dilatation',
+    'il faut laisser 300 entre les panneaux', 'Entre les rails, laisser 300', 'Remettre 120 au stock',
+    'il faut un disjoncteur 125', 'disjoncteur pour 125', 'il faut 120 de large', 'il faut 100 x 200',
+    'LE CLIENT VEUT 200 PANNEAUX', 'Karim demande 1 250 vis', 'on prend 1200 tuiles',
+    'le numéro de facture dépasse 100 caractères']
+#: Les deux listes du rejeu, à recoller en UNE ligne : (phrase, lue), puis à lire en entier.
+A_MASQUER_RECOLLEES = [
+    ('Acompte de 12 000 DH reçu', 'Acompte de [x] reçu'), ('reste 4500 MAD à payer', 'reste [x] à payer'),
+    ('Karim 12K', 'Karim [x]'), ('onduleur à 18 500', 'onduleur à [x]'), ('marge de 20 %', 'marge de [x]'),
+    ('remise 5% accordée', 'remise [x] accordée'), ('DH 63', '[x]'), ('Bennani 4500', 'Bennani [x]'),
+    ('facture 23 400,50 dirhams', 'facture [x]'), ('Il manque 1 800 lundi', 'Il manque [x] lundi'),
+    ('Karim demande 5K pour poser les panneaux', 'Karim demande [x] pour poser les panneaux'),
+    ('facture onduleur 14K', 'facture onduleur [x]'), ("on prend 15 % sur l'onduleur", "on prend [x] sur l'onduleur"),
+    ('Chantier Casablanca 85000', 'Chantier Casablanca [x]'), ("prix 900 l'unité", "prix [x] l'unité"),
+    ('le gardien veut 200', 'le gardien veut [x]')]
+A_LIRE_RECOLLEES = [
+    'disjoncteur DH 63', 'câble 6 mm² sur 25 m', '12 panneaux de 550 W', 'onduleur 5000 W', 'rendement 21 %',
+    'inclinaison 20 %', 'Fluke 1664 mesuré 0,35 Ω', 'tél 0661 23 45 67', 'rendez-vous le 28/12/2026 à 14h30',
+    'référence CHT-202612-0006', 'batterie 10 kWh', 'Huawei 10K', 'Deye 12K', 'Growatt 5000']
 
 
 class NombreNuDChl592Tests(SimpleTestCase):
@@ -994,6 +1040,22 @@ class NombreNuDChl592Tests(SimpleTestCase):
         for phrase in TROIS_CHIFFRES_DE_CHANTIER:
             with self.subTest(phrase=phrase):
                 self.assertEqual(_lu(phrase), phrase)
+
+    def test_trois_chiffres_gouvernes_quoi_qui_suive(self):
+        self._table(TROIS_CHIFFRES_ET_LA_SUITE)
+
+    def test_l_unite_ou_le_materiel_qui_suit_protege_trois_chiffres(self):
+        self._table([(phrase, phrase) for phrase in TROIS_CHIFFRES_ET_LEUR_UNITE])
+
+    def test_les_phrases_recollees_en_une_ligne(self):
+        """Un champ d'une ligne perd ses retours : chaque somme reste masquée, chaque mesure lisible."""
+        for lien in (' ', '. ', '.'):
+            self._table([(lien.join(p for p, _ in A_MASQUER_RECOLLEES), lien.join(lu for _, lu in A_MASQUER_RECOLLEES)),
+                         (lien.join(A_LIRE_RECOLLEES),) * 2])
+        # « le gardien veut 200 » devant chacune des autres, et non plus en dernier.
+        for phrase, lue in A_MASQUER_RECOLLEES:
+            if phrase != 'DH 63':        # « 200 DH 63 » : une seule somme
+                self._table([(f'le gardien veut 200 {phrase}', f'le gardien veut [x] {lue}')])
 
     def test_un_mot_de_materiel_ailleurs_dans_la_phrase_ne_protege_rien(self):
         for phrase, attendu in MATERIEL_PAS_A_COTE:
