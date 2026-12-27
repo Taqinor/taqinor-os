@@ -1,10 +1,22 @@
-PRÊT À JUGER 53ba9f46f6
+PRÊT À JUGER a6f1a1d9ad
 
 # Lot 91 — cloud B (écran) : rapport
+
+Liste fermée : M0 (ACAL700), M1 = B79, M2 = B76, M3 = B77, M4 = B80, M5 = B78, M6 = B81.
 
 Branche `lot91/cloud-b-ecran`, tirée de `origin/dev-lot90` (`e9cde341e3`). Cette base ne portait pas encore `fc012b8db4` ni
 `a622ef1f0f` : ma branche du lot 90 (`e79d92c1c5`) y est donc fusionnée. Trois messages de commit disent « lot 90 » : ces commits ont
 été écrits avant le gel et reportés ici (B77 à B80). Ils ne sont pas sur la branche du lot 90.
+
+## M0 — ACAL700, résultat incomplet : phrase de la maquette
+
+- **Phrase** : « C'est un plafond : 3 pertes ne sont pas encore comptées. Le chiffre réel sera plus bas. », mot pour mot
+  `maquettes-v2/ResultatsIncomplet.dc.html`, ligne 84. Au singulier : « 1 perte n'est pas encore comptée. »
+- **Inchangé** : les autres blocs, dont la ligne « et N autres … pertes manquantes » et « Renseigner les N pertes manquantes »
+  (texte servi par le serveur).
+- **Tests** : `PanneauProduction.test.jsx`, plus `DiagrammePertes.test.jsx` et `EtapeResultats.test.jsx`, qui citaient la même phrase ;
+  ce mot seulement. 5 rouges sans le correctif, 358 verts avec. Le libellé du rejeu `lotC-resultats-bureau.mjs` suit.
+- **Geste** : dossier à résultat incomplet, étape Résultats, carte sombre du haut.
 
 ## B76 — vue client au téléphone, dossier 773 à 44,6 % : corrigée
 
@@ -46,6 +58,8 @@ Branche `lot91/cloud-b-ecran`, tirée de `origin/dev-lot90` (`e9cde341e3`). Cett
 - **Correctif** : l'avis « La version… est créée » passe après la fermeture de la fenêtre, y compris si l'on choisit de rester.
 - **Test** : `reviserDevis.test.jsx`, test « lot 90 » : l'ordre fenêtre puis avis est vérifié pour les deux réponses.
 - **Geste** : réviser un devis envoyé : total et boutons dégagés, l'avis paraît ensuite.
+- **Motif d'une ligne retirée (D-ACAL-387)** : la fenêtre dit « Faisait double avec « … » » sous la ligne retirée, au-dessus de sa
+  quantité et de son prix. Même test, nourri de la réponse décrite par `test_d_acal_387…` : rouge sans le correctif, vert avec.
 
 ## B80 — éditeur de devis, catalogue en 502 : corrigée
 
@@ -72,7 +86,7 @@ Branche `lot91/cloud-b-ecran`, tirée de `origin/dev-lot90` (`e9cde341e3`). Cett
 
 ## Contrôles joués
 
-- `frontend`, toute la suite vitest, sur `185cc5d3cb` : 18 412 verts, 1 204 fichiers, 0 rouge. Seul `apps/web` a changé depuis.
+- `frontend`, toute la suite vitest, sur `a6f1a1d9ad` (base `dev-lot90` à jour) : 18 467 verts, 1 205 fichiers ; `npm run lint` : 0.
 - `apps/web`, construction puis toute la suite, sur `979aedb6c5` : 11 742 verts, 366 fichiers.
 - Playwright Chromium, sur `979aedb6c5` : `calepinage-mesures-hauteurs` 9 verts ; `calepinage-mesures-ecran` 44 verts ;
   `calepinage_tactile` vert en deux passages (l'essai WebKit est sauté, WebKit n'est pas installé ici).
