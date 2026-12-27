@@ -1035,7 +1035,7 @@ Constats sans tâche, et pourquoi :
 - L'écart réel entre `total_ttc` et le total montré au client sur un devis à deux options : E11 le vérifie avant de corriger.
 - La maquette version 5 a été corrigée après `VERDICT-V4.md` et n'a pas reçu de troisième verdict complet. En cas de désaccord, la maquette approuvée l'emporte sur les nombres écrits ici.
 - Non dessinés dans la maquette, donc à montrer à Reda avec l'écran entier : la création d'un lead, la fenêtre du responsable, « Plein écran », les doublons, le client lié, le réglage des raccourcis, la vue par étape au téléphone.
-- Le nombre de lignes de `TerritoireCommercial` en production : pas encore compté (L5F-075).
+- `TerritoireCommercial` en production : 0 ligne (compté en lecture seule le 27/12/2026, requête directe). L5F-075 peut donc retirer le modèle ; recompter juste avant la fusion du lot S24.
 - Les objectifs « notre choix » (300 ms, 50 ms, 3 s, 20 requêtes, délais de E22) n'ont été confrontés à aucune mesure de production.
 - Un vrai iPhone et le doigt sur une journée de travail : aucune session cloud ne peut le prouver. À faire par Reda ou une commerciale.
 
