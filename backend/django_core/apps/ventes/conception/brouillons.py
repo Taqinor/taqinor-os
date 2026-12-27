@@ -399,6 +399,7 @@ def _recomposer_residentiel(devis, version, user):
     from apps.ventes.domain import creation_auto_residentiel as R
     from apps.ventes.domain.cable_dc import pose_du_cable
     from apps.ventes.domain.pipeline import appliquer
+    from apps.ventes.domain.revision_lignes import garder_les_lignes_non_decidees
 
     lead, company = devis.lead, devis.company
     # Relecture E6 M5 — l'imposition de la version (matériel désigné) passe à la recomposition.
@@ -427,7 +428,16 @@ def _recomposer_residentiel(devis, version, user):
         pose = pose_du_cable(devis)
     if pose:
         intention = replace(intention, cible=replace(intention.cible, pose_cablee=pose))
+    # Lot 90 — les lignes que la conception ne décide pas reviennent AVANT les études, qui les comptent.
+    avant, completer, gardees = list(devis.lignes.select_related('produit')), intention.completer_etude, []
+
+    def remettre_puis_completer(ecrit):
+        gardees.extend(garder_les_lignes_non_decidees(ecrit, avant))
+        if completer is not None:
+            completer(ecrit)
+    intention = replace(intention, completer_etude=remettre_puis_completer)
     avertissements = list(appliquer(devis, intention).get('avertissements') or [])
+    avertissements.extend('%s : ligne hors conception, gardée' % nom for nom in gardees)
     devis.refresh_from_db()
     R._poser_marqueur_impose(devis, imposition)  # comme la création : les recompositions ne la défont pas
     return avertissements
@@ -590,7 +600,7 @@ def _rafraichir_les_brouillons_sans_pointeur(version):
     return rafraichis
 
 
-def reviser_sur_la_conception(devis, user):
+def reviser_sur_la_conception(devis, user, *, non_appliquees=None):
     """Lane E6e (T4-X5-011) — « Réviser le devis » de l'atelier : la V2 (``revision.
     reviser_devis``, le devis envoyé jamais touché) est composée sur la conception COURANTE
     du lead par LA recomposition des brouillons (:func:`appliquer_a_la_demande`), sous UNE
@@ -600,16 +610,49 @@ def reviser_sur_la_conception(devis, user):
     (la recomposition les refait, et le calcul forcé du commit, après la re-liaison, a le
     dernier mot) : UN calcul forcé, hors du verrou de la V1, sur la V2 recomposée et re-liée.
     Sans calepinage : comme hier. ``total_montre`` : la V2 est un brouillon NEUF, comme à la
-    génération, que le vendeur relit avant de l'envoyer ; le devis envoyé n'est pas touché."""
+    génération, que le vendeur relit avant de l'envoyer ; le devis envoyé n'est pas touché.
+
+    Lot 90 — le calepinage est re-lié DANS la transaction, après la recomposition : l'abonné du commit
+    n'attend plus aucun verrou une fois la V2 créée. ``non_appliquees`` (liste) reçoit ce que la mise à
+    jour n'a pas pris, et pourquoi."""
     from django.db import transaction
 
-    from apps.ventes.domain.revision import ETUDES_APRES_RECOMPOSITION, reviser_devis
+    from apps.ventes.domain.revision import (
+        ETUDES_APRES_RECOMPOSITION, relier_calepinage_de_la_revision, reviser_devis)
 
     with transaction.atomic():
         nouveau = reviser_devis(devis, user=user, etudes=ETUDES_APRES_RECOMPOSITION)
-        appliquer_a_la_demande(nouveau, user, total_montre=True)
+        bilan = appliquer_a_la_demande(nouveau, user, total_montre=True)
+        relier_calepinage_de_la_revision(devis, nouveau, user=user)
+    if non_appliquees is not None:
+        non_appliquees.extend(bilan['non_appliquees'])
     nouveau.refresh_from_db()
     return nouveau
+
+
+#: Lot 90 — dite avec une version créée pendant une panne de la source météo.
+MESSAGE_SIMULATION_A_RELANCER = (
+    'La source météo ne répond pas : la nouvelle version est créée avec les valeurs de référence. '
+    'Simulation à relancer quand la source répondra.')
+
+
+def reviser_et_dire(devis, user, *, sur_la_conception=False):
+    """Lot 90 — la révision demandée à l'écran, et ce qu'elle a changé : ``(V2, bilan)``. La source météo n'y
+    est attendue qu'UNE fois : dès son premier échec, le reste se calcule sans elle et le bilan le dit."""
+    from apps.parametres.pvgis_profils import source_meteo_a_un_essai
+    from apps.ventes.domain.revision import reviser_devis
+    from apps.ventes.domain.revision_lignes import lignes_changees
+
+    non_appliquees = []
+    with source_meteo_a_un_essai() as meteo:
+        nouveau = (reviser_sur_la_conception(devis, user, non_appliquees=non_appliquees) if sur_la_conception
+                   else reviser_devis(devis, user=user))
+    return nouveau, {
+        'lignes_changees': lignes_changees(devis, nouveau),
+        'non_appliquees': non_appliquees,
+        'simulation_a_relancer': meteo.en_panne,
+        'message_simulation': MESSAGE_SIMULATION_A_RELANCER if meteo.en_panne else '',
+    }
 
 
 class MiseAJourRefusee(ValueError):

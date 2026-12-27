@@ -1308,6 +1308,41 @@ def sans_reseau():
         _RESEAU_INTERDIT.reset(jeton)
 
 
+class _EssaiMeteo:
+    """L'état d'un geste sous :func:`source_meteo_a_un_essai`."""
+
+    en_panne = False
+
+
+_ESSAI_METEO = contextvars.ContextVar('source_meteo_essai', default=None)
+
+
+@contextlib.contextmanager
+def source_meteo_a_un_essai():
+    """Lot 90 — le temps du bloc, la source météo n'est attendue qu'une fois, tous clients confondus : après
+    un premier échec (ou un drapeau de panne déjà posé), :func:`source_meteo_en_panne` est vraie et plus aucun
+    appel ne part. Source qui répond : rien ne change. Rend l'état (``en_panne``)."""
+    etat = _EssaiMeteo()
+    jeton = _ESSAI_METEO.set(etat)
+    try:
+        yield etat
+    finally:
+        _ESSAI_METEO.reset(jeton)
+
+
+def noter_panne_meteo():
+    """La source vient d'échouer : le geste en cours (s'il est borné) ne l'attendra plus."""
+    etat = _ESSAI_METEO.get()
+    if etat is not None:
+        etat.en_panne = True
+
+
+def source_meteo_en_panne():
+    """Vrai quand le geste en cours est borné et que la source y a déjà échoué."""
+    etat = _ESSAI_METEO.get()
+    return etat is not None and etat.en_panne
+
+
 def _appel_pvgis(url, timeout=PVGIS_TIMEOUT_S):
     """GET JSON PVGIS avec timeout court ; ``None`` sur toute anomalie.
 
@@ -1326,7 +1361,8 @@ def _appel_pvgis(url, timeout=PVGIS_TIMEOUT_S):
     if refus is not None:  # bloc sans_reseau() : aucun appel, aucun drapeau de panne
         refus.append(1)
         return None
-    if _cache_lire(PANNE_CLE):
+    if source_meteo_en_panne() or _cache_lire(PANNE_CLE):
+        noter_panne_meteo()
         return None
     try:
         req = urllib.request.Request(url, headers={'User-Agent': 'taqinor-os'})
@@ -1336,6 +1372,7 @@ def _appel_pvgis(url, timeout=PVGIS_TIMEOUT_S):
             ValueError, OSError) as exc:
         logger.info('PVGIS indisponible (%s)', type(exc).__name__)
         _cache_ecrire(PANNE_CLE, True, PANNE_TTL_S)
+        noter_panne_meteo()
         return None
 
 

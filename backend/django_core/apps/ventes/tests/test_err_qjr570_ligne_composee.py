@@ -370,3 +370,117 @@ class ReviserHybrideDesigneTests(TestCase):
         self.assertIn(batterie, [li.produit_id for li in v2.lignes.all()])
         self.assertIn(hybride.pk, [li.produit_id for li in v2.lignes.all()])
         self.assertEqual(figes(), avant)
+
+
+class ReviserSansPerdreUneLigneTests(TestCase):
+    """Lot 90, A2 — « Réviser le devis » sur une conception qui a changé : la V2 perdait sans le dire les
+    lignes que le vendeur avait ajoutées (provenance inconnue), et attendait la source météo en panne."""
+
+    _tcl = staticmethod(EnregistrerUneRetoucheCiTests._tcl)
+    __getattr__ = EnregistrerUneRetoucheCiTests.__getattr__
+
+    def setUp(self):
+        EnregistrerUneRetoucheCiTests.setUp(self)
+
+    def _envoye_puis_conception_changee(self):
+        from django.utils import timezone
+
+        from apps.crm.models import Lead
+        from apps.ventes.models import Devis, LigneDevis
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._cas('res_batterie_avec')
+        tcl = self._tcl()
+        tcl._reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        with self.captureOnCommitCallbacks(execute=True):
+            v1 = build_devis_auto(lead=lead, user=user, company=company)
+        for ordre, (nom, prix) in enumerate((('Coffret parafoudre maison', 700), ('Smart Meter', 900)), 90):
+            produit = ProduitFactory(company=company, nom=nom, prix_vente=Decimal(prix))
+            LigneDevis.objects.create(devis=v1, produit=produit, designation=nom, quantite=Decimal('1.5'),
+                                      prix_unitaire=produit.prix_vente, ordre=ordre)
+        LigneDevis.objects.filter(devis=v1).update(ligne_composee=None)  # des lignes d'avant la provenance
+        Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now(), conception_source=None)
+        Lead.objects.filter(pk=lead.pk).update(
+            facture_hiver=Decimal('3600'), roof_point={'lat': 33.5731, 'lng': -7.5898},
+            gps_lat=Decimal('33.5731'), gps_lng=Decimal('-7.5898'))
+        lead.refresh_from_db()
+        self._relancer(lead, company, tcl._declencheur(
+            'lead_entrees_modifiees', facture_hiver=(Decimal('1800'), Decimal('3600'))))
+        return v1, user
+
+    @staticmethod
+    def _figes(devis):
+        from apps.ventes.models import Devis
+        return (list(devis.lignes.order_by('pk').values()), list(Devis.objects.filter(pk=devis.pk).values(
+            'statut', 'remise_globale', 'total_affiche_range', 'etude_params', 'conception_source')))
+
+    def test_lot90_reviser_garde_les_lignes_a_la_main_dit_le_reste_et_n_attend_la_meteo_qu_une_fois(self):
+        import urllib.error
+        from unittest import mock
+
+        from django.core.cache import cache
+
+        from apps.ventes.models import Devis
+
+        v1, user = self._envoye_puis_conception_changee()
+        avant, appels = self._figes(v1), []
+
+        def panne(requete, timeout=None, **_):
+            appels.append(timeout)
+            raise urllib.error.HTTPError(getattr(requete, 'full_url', requete), 302, 'boucle', {}, None)
+        cache.clear()
+        with mock.patch('urllib.request.urlopen', panne), self.captureOnCommitCallbacks(execute=True):
+            reponse = self._api(user).post('/api/django/ventes/devis/%d/reviser/' % v1.pk,
+                                           {'sur_la_conception': True}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        v2, bilan = Devis.objects.get(pk=reponse.data['id']), reponse.data['revision']
+        noms = {li.designation: li for li in v2.lignes.all()}
+        # (b) le coffret n'est pas décidé par la conception : gardé, au prix et à la quantité vendus.
+        coffret = noms['Coffret parafoudre maison']
+        self.assertEqual((coffret.quantite, coffret.prix_unitaire), (Decimal('1.5'), Decimal('700')))
+        # Le Smart Meter ne sert que derrière un onduleur Huawei : retiré, et dit.
+        self.assertNotIn('Smart Meter', noms)
+        changees = {(li['designation'], li['variante']): (li['avant'], li['apres'])
+                    for li in bilan['lignes_changees']}
+        self.assertEqual(changees[('Smart Meter', '')], ('1.5', None))
+        panneau = next(nom for nom in noms if 'anneau' in nom)
+        self.assertEqual(changees[(panneau, '')], (
+            str(int(v1.lignes.get(designation=panneau).quantite)), str(int(noms[panneau].quantite))))
+        # Aucune ligne ne disparaît sans être dite.
+        dites = {nom for nom, _option in changees}
+        self.assertLessEqual({li.designation for li in v1.lignes.all()} - set(noms), dites)
+        self.assertNotIn('Coffret parafoudre maison', dites)
+        # (c) la source en panne n'est attendue qu'une fois, quelques secondes, et le bilan le dit.
+        self.assertEqual(len(appels), 1, appels)
+        self.assertLessEqual(appels[0], 6)
+        self.assertTrue(bilan['simulation_a_relancer'])
+        self.assertIn('Simulation à relancer', bilan['message_simulation'])
+        self.assertEqual(self._figes(v1), avant)  # le devis envoyé, au bit près
+
+    def test_lot90_calepinage_occupe_aucune_version_creee(self):
+        from unittest import mock
+
+        from apps.ventes.models import Devis
+
+        v1, user = self._envoye_puis_conception_changee()
+        with mock.patch('apps.calepinage.services.liens.verrouiller_calepinage_du_devis', return_value=False):
+            reponse = self._api(user).post('/api/django/ventes/devis/%d/reviser/' % v1.pk,
+                                           {'sur_la_conception': True}, format='json')
+        self.assertEqual((reponse.status_code, reponse.data['code']), (409, 'calepinage_occupe'))
+        self.assertFalse(Devis.objects.filter(version_parent=v1).exists())
+
+    def test_lot90_lignes_changees_par_option(self):
+        from apps.ventes.domain.revision_lignes import lignes_changees
+
+        company = CompanyFactory()
+        v1, v2 = DevisFactory(company=company), DevisFactory(company=company)
+        for devis, lignes in ((v1, (('Batterie', 2, 'avec'), ('Socles', 4, ''), ('Pose', 1, ''))),
+                              (v2, (('Batterie', 1, 'avec'), ('Socles', 4, 'sans'), ('Socles', 6, 'avec'),
+                                    ('Pose', 1, 'sans'), ('Pose', 1, 'avec'), ('Câble', 60, '')))):
+            for nom, quantite, variante in lignes:
+                devis.lignes.create(designation=nom, quantite=quantite, prix_unitaire=1, variante=variante)
+        self.assertEqual(lignes_changees(v1, v2), [
+            {'designation': 'Batterie', 'avant': '2', 'apres': '1', 'variante': 'avec'},
+            {'designation': 'Socles', 'avant': '4', 'apres': '6', 'variante': 'avec'},
+            {'designation': 'Câble', 'avant': None, 'apres': '60', 'variante': ''}])
