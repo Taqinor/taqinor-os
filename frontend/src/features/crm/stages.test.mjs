@@ -638,3 +638,30 @@ test('montant de devis à deux options : le total servi est repris tel quel', ()
   const lead = { devis: [D(1, '48500.00', { option_acceptee: null })] }
   assert.equal(latestDevisTotal(lead), 48500)
 })
+
+const idsTrouves = (leads, q) => filterLeads(leads, { q }).map((l) => l.id)
+
+test('recherche : accents et majuscules sont ignorés, dans les deux sens', () => {
+  const leads = [
+    { id: 1, stage: 'NEW', nom: 'Essai', ville: 'Kénitra' },
+    { id: 2, stage: 'NEW', nom: 'Témoin', societe: 'ELECTRICITE MODELE', ville: 'Safi' },
+  ]
+  for (const q of ['kenitra', 'KENITRA', 'Kénitra']) assert.deepEqual(idsTrouves(leads, q), [1], q)
+  assert.deepEqual(idsTrouves(leads, 'temoin'), [2])
+  assert.deepEqual(idsTrouves(leads, 'électricité modèle'), [2])
+})
+
+test('recherche : « Prénom Nom » et « Nom Prénom », noms composés compris', () => {
+  const leads = [
+    { id: 1, stage: 'NEW', nom: 'Essai', prenom: 'Nadia' },
+    { id: 2, stage: 'NEW', nom: 'El Exemple', prenom: 'Fatima-Zahra' },
+  ]
+  for (const q of ['Nadia Essai', 'essai nadia', '  Nadia   Essai ']) {
+    assert.deepEqual(idsTrouves(leads, q), [1], q)
+  }
+  for (const q of ['Fatima-Zahra El Exemple', 'El Exemple Fatima Zahra', 'fatima zahra']) {
+    assert.deepEqual(idsTrouves(leads, q), [2], q)
+  }
+  // Deux champs sans rapport ne se recollent pas.
+  assert.deepEqual(idsTrouves([{ id: 3, stage: 'NEW', nom: 'Essai', ville: 'Safi' }], 'essai safi'), [])
+})
