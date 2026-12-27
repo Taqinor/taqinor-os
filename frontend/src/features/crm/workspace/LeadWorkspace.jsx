@@ -243,7 +243,7 @@ export default function LeadWorkspace({
   // Historique du lead — relu à l'ouverture (`chatter_recent` n'est que le premier rendu), au retour au premier plan, à
   // intervalle calme et à l'arrivée d'une notification de CE lead (useHistoriqueLead) ; `refreshHistorique` reste le geste
   // des actions de l'utilisateur (note, appel, épingle).
-  const { historique, refreshHistorique } = useHistoriqueLead(leadId, mode)
+  const { historique, historiqueNonLu, refreshHistorique } = useHistoriqueLead(leadId, mode)
 
   // ERR-QAH-CRM-HISTORIQUE-VIDE-RELANCE — un autosave RÉUSSI (« Relance le »,
   // responsable, tout champ suivi) écrit côté serveur une entrée de chatter
@@ -954,7 +954,7 @@ export default function LeadWorkspace({
                 // commercial) lit le MÊME historique que TimelineTab —
                 // aucun fetch supplémentaire, même précédence LW30/LW41
                 // (repli chatter_recent du GET lead dans le composant).
-                historique,
+                historique, historiqueNonLu, onRelireHistorique: refreshHistorique,
                 // F4 — voir la déclaration de relanceVersion plus haut.
                 relanceVersion,
                 // MRY32 — la frise de la fiche (CadenceFrise, via
@@ -976,6 +976,7 @@ export default function LeadWorkspace({
                 state={state}
                 users={users}
                 historique={historique}
+                historiqueNonLu={historiqueNonLu}
                 refreshHistorique={refreshHistorique}
                 onAction={onAction}
                 // Câblage moteur (demande lane 3) : composer/wa vivent dans le
@@ -1000,6 +1001,7 @@ export default function LeadWorkspace({
               state={state}
               users={users}
               historique={historique}
+              historiqueNonLu={historiqueNonLu}
               refreshHistorique={refreshHistorique}
               onAction={onAction}
               dispatch={draft.dispatch}

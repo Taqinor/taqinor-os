@@ -436,3 +436,36 @@ describe('Zone de note — ordre fondateur : 3 à 8 lignes, pleine largeur, puis
     }
   })
 })
+
+describe('TimelineTab — une lecture ratée ne ressemble pas à du vide', () => {
+  const panne = () => Promise.reject({ response: { status: 500 } })
+
+  it('journal non lu : « Non chargé » et « Réessayer », jamais « Aucune activité »', () => {
+    const { refreshHistorique } = renderTab({ historiqueNonLu: true })
+    expect(screen.getByRole('status')).toHaveTextContent('Non chargé : journal')
+    expect(screen.queryByText(/Aucune activité/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(refreshHistorique).toHaveBeenCalledTimes(1)
+  })
+
+  it('jalons et points de contact non lus : les deux sont nommés, « Réessayer » les relit', async () => {
+    getLeadJalonsDevis.mockImplementationOnce(panne)
+    getLeadPointsContact.mockImplementationOnce(panne)
+    renderTab()
+    await waitFor(() => expect(screen.getByRole('status'))
+      .toHaveTextContent('Non chargé : jalons des devis, points de contact'))
+    expect(screen.queryByText(/Aucune activité/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
+    expect(getLeadJalonsDevis).toHaveBeenCalledTimes(2)
+    expect(getLeadPointsContact).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+  })
+
+  it('un vrai vide garde son texte, sans « Non chargé »', async () => {
+    renderTab()
+    await waitFor(() => expect(getLeadJalonsDevis).toHaveBeenCalled())
+    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument()
+  })
+})

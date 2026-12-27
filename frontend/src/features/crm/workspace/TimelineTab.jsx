@@ -10,6 +10,7 @@ import crmApi from '../../../api/crmApi'
 import CallLogPopover from '../CallLogPopover'
 import { TIMELINE_FILTERS, matchesTimelineFilter } from './timelineFiltres'
 import ChatterTimeline from '../../../components/ChatterTimeline'
+import NonCharge from './NonCharge'
 import { formatDate } from '../../../lib/format'
 import { toastError, errorMessageFrom } from '../../../lib/toast'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
@@ -41,7 +42,7 @@ const CANAL_OPTIONS = [
 ]
 
 export default function TimelineTab({
-  state, historique, refreshHistorique, composer, setComposer, resetComposer, onAction,
+  state, historique, historiqueNonLu, refreshHistorique, composer, setComposer, resetComposer, onAction,
 }) {
   const leadId = state.leadId
   // MAJEUR2 — un appel journalisé bouge la cadence et peut poser « Relance le » : fiche, frise et historique
@@ -61,8 +62,15 @@ export default function TimelineTab({
   // filtre « Devis » ci-dessus les attend — il ne manquait que la SOURCE :
   // `crm.selectors.lead_jalons_devis`, adossé au sélecteur cross-app
   // `ventes.selectors.devis_events_for_lead`. GET paresseux (une fois par
-  // lead), silencieux en cas d'erreur — même motif que les points de contact
-  // plus bas : un enrichissement passif ne lève jamais de toast.
+  // lead) ; une erreur ne lève pas de toast, elle se lit sur place (« Non
+  // chargé »), comme pour les points de contact plus bas.
+  // Ce qui a été lu ou raté pour CE lead ('lu' / 'rate') ; une relecture ratée après un succès ne signale rien.
+  const [lectures, setLectures] = useState({ pour: leadId })
+  const noter = useCallback((pour, cle, issue) => setLectures((prev) => {
+    const base = prev.pour === pour ? prev : { pour }
+    return base[cle] === 'lu' ? base : { ...base, [cle]: issue }
+  }), [])
+  const [essai, setEssai] = useState(0)
   const [jalonsDevis, setJalonsDevis] = useState([])
   const [jalonsPour, setJalonsPour] = useState(leadId)
   if (jalonsPour !== leadId) {
@@ -85,10 +93,11 @@ export default function TimelineTab({
         if (annule) return
         const recus = r?.data?.results
         setJalonsDevis(Array.isArray(recus) ? recus : [])
+        noter(leadId, 'jalons', 'lu')
       })
-      .catch(() => {})
+      .catch(() => { if (!annule) noter(leadId, 'jalons', 'rate') })
     return () => { annule = true }
-  }, [leadId, signatureHistorique])
+  }, [leadId, signatureHistorique, essai, noter])
 
   const chatter = useMemo(
     () => ((historique && historique.length > 0) ? historique : (chatterRecent ?? [])),
@@ -114,8 +123,8 @@ export default function TimelineTab({
   const masques = entries.length - filtered.length
 
   // FG204 — en-tête « 1er contact / dernier contact / N touches ». GET
-  // paresseux (une fois par lead), silencieux si vide ou en erreur (jamais de
-  // toast pour un enrichissement passif).
+  // paresseux (une fois par lead), silencieux si vide ; une erreur se lit sur
+  // place (jamais de toast pour un enrichissement passif).
   const [touch, setTouch] = useState(null)
   // Reset pendant le rendu (jamais de setState synchrone en effet — lint v7),
   // le GET paresseux reste en effet avec garde d'annulation.
@@ -128,10 +137,14 @@ export default function TimelineTab({
     if (!leadId) return undefined
     let cancelled = false
     crmApi.getLeadPointsContact(leadId)
-      .then((r) => { if (!cancelled) setTouch(r.data) })
-      .catch(() => {})
+      .then((r) => {
+        if (cancelled) return
+        setTouch(r.data)
+        noter(leadId, 'contacts', 'lu')
+      })
+      .catch(() => { if (!cancelled) noter(leadId, 'contacts', 'rate') })
     return () => { cancelled = true }
-  }, [leadId])
+  }, [leadId, essai, noter])
 
   // PACT104 — la collection racine `/crm/points-contact/` (créer un point de
   // contact) n'avait aucun appelant : la lecture agrégée ci-dessus était
@@ -217,6 +230,19 @@ export default function TimelineTab({
       api.post(`/crm/leads/${leadId}/noter/`, { body }).then(done).catch(fail)
     }
   }, [leadId, composer, resetComposer, refreshHistorique])
+
+  const rate = (cle) => lectures.pour === leadId && lectures[cle] === 'rate'
+  const nonLus = [
+    historiqueNonLu && 'journal',
+    rate('jalons') && 'jalons des devis',
+    rate('contacts') && 'points de contact',
+  ].filter(Boolean)
+  const toutRelire = () => {
+    refreshHistorique?.()
+    setEssai((n) => n + 1)
+  }
+  // Rien à montrer ET le fil n'a pas été lu en entier : jamais « Aucune activité ».
+  const videNonLu = entries.length === 0 && (historiqueNonLu || rate('jalons'))
 
   return (
     <div className="lw-context-timeline">
@@ -366,11 +392,14 @@ export default function TimelineTab({
         </p>
       )}
 
-      <ChatterTimeline
-        entries={filtered}
-        pinned
-        onTogglePin={togglePin}
-      />
+      {nonLus.length > 0 && <NonCharge quoi={nonLus.join(', ')} onReessayer={toutRelire} />}
+      {!videNonLu && (
+        <ChatterTimeline
+          entries={filtered}
+          pinned
+          onTogglePin={togglePin}
+        />
+      )}
       {/* Fondateur 9 — une seule ligne discrète : le nombre d'entrées que le filtre cache (rien à 0). */}
       {masques > 0 && (
         <p className="gen-hint" data-testid="timeline-masques">
