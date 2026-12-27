@@ -177,7 +177,9 @@ export function momentTraitement(iso, jour) {
 // ── Verdict ────────────────────────────────────────────────────────────────
 /** UNE phrase construite depuis les cinq listes d'exceptions (les retards d'abord). */
 export function phraseExceptions(exceptions, niveau) {
-  const ex = exceptions || {}
+  // Pas de réponse : on ne sait rien, on ne dit surtout pas que rien n'attend.
+  if (!exceptions) return 'Contrôle indisponible.'
+  const ex = exceptions
   const total = (cle) => Number(ex[cle]?.total) || 0
   const parts = []
 
@@ -218,6 +220,9 @@ export function phraseExceptions(exceptions, niveau) {
   if (sans > 0) {
     parts.push(`${nombre(sans)} ${pl(sans, 'dossier sans prochaine étape', 'dossiers sans prochaine étape')}`)
   }
+
+  const standby = total('standby_echus')
+  if (standby > 0) parts.push(`${nombre(standby)} ${pl(standby, 'standby échu', 'standby échus')}`)
 
   const premier = total('premier_contact_hors_delai')
   if (premier > 0) {
