@@ -1,0 +1,18 @@
+{
+ "appel": "ECR modification etape recule sans confirmation",
+ "compte": "responsable",
+ "corps": {
+  "detail": "On ne recule pas une étape.",
+  "error": {
+   "code": "state_conflict",
+   "fields": null,
+   "message": "On ne recule pas une étape.",
+   "request_id": "<masque>"
+  },
+  "stage": [
+   "On ne recule pas une étape."
+  ]
+ },
+ "journal": [],
+ "statut": 409
+}

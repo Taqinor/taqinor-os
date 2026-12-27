@@ -1,0 +1,17 @@
+{
+ "appel": "ECR liste archived",
+ "compte": "responsable",
+ "corps": {
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+   {
+    "id": "lead#4",
+    "nom": "Prospect Fiche Archive"
+   }
+  ]
+ },
+ "journal": [],
+ "statut": 200
+}

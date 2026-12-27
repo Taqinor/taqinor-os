@@ -1,0 +1,21 @@
+{
+ "appel": "ECR creation sans nom",
+ "compte": "responsable",
+ "corps": {
+  "error": {
+   "code": "validation_error",
+   "fields": {
+    "nom": [
+     "Ce champ est obligatoire."
+    ]
+   },
+   "message": "Ce champ est obligatoire.",
+   "request_id": "<masque>"
+  },
+  "nom": [
+   "Ce champ est obligatoire."
+  ]
+ },
+ "journal": [],
+ "statut": 400
+}
