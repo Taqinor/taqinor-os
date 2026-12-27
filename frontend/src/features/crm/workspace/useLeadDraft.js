@@ -7,7 +7,7 @@ import {
   reducer, initState, getField, isDirty, dirtyKeys, isSuggested, signatureCharge,
   toPayload, chargeCreation,
   CLES_DETAIL_CALCULEES,
-  champsMisEnCause, clesRetenues, erreursRetenues, chargeDejaRefusee,
+  champsMisEnCause, clesRetenues, erreursRetenues, chargeDejaRefusee, groupeInchange,
 } from './draftCore'
 import { refusEtape } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
@@ -72,6 +72,10 @@ function suiviDe(suivis, id) {
   if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, ecritures: 0, enAttente: 0, fin: null, enFile: null })
   return suivis.get(id)
 }
+
+// Par lead, la dernière fenêtre (le `suivisRef.current` de son hook) à l'avoir ouvert. Un envoi encore en file quand la fiche
+// est rouverte ailleurs garde les valeurs d'AVANT : il ne porte alors que ce que le brouillon en session demande toujours.
+const dernieresOuvertures = new Map()
 
 // LW24 — voisin déjà pré-chargé en idle (cf. leadPrefetch.js) : premier rendu
 // INSTANTANÉ avec la donnée COMPLÈTE en cache, superposée à la ligne partielle
@@ -243,6 +247,11 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     const etat = etatDe(id)
     let keys = etat ? dirtyKeys(etat) : []
     if (!keys.length) return true
+    if (dernieresOuvertures.get(id) !== suivisRef.current) {
+      const voulu = readMirror(id)?.draft
+      keys = keys.filter((k) => groupeInchange(k, etat.draft, voulu))
+      if (!keys.length) return false   // enregistré, retapé ou abandonné depuis la réouverture
+    }
     // Règle métier (critique Fable #6) : « perdu » sans motif ne part JAMAIS —
     // l'ancien formulaire bloquait la soumission ; en autosauvegarde on retient
     // la clé et on marque le champ motif jusqu'à ce qu'il soit rempli.
@@ -529,6 +538,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   useEffect(() => {
     const id = leadRef.current && leadRef.current.id != null ? leadRef.current.id : null
     const quittee = stateRef.current
+    if (mode === 'edit' && id != null) dernieresOuvertures.set(id, suivisRef.current)
     if (quittee.leadId === id && quittee.mode === mode) return
     visiteRef.current += 1
     // MAJEUR2 — une écriture de la fiche quittée est encore attendue : son état est gardé, elle y lira ses valeurs.

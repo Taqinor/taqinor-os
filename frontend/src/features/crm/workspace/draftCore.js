@@ -234,6 +234,10 @@ export const CHAMPS_ENSEMBLE = [
 // Le champ et ceux qui voyagent avec lui.
 const groupeDe = (cle) => CHAMPS_ENSEMBLE.find((g) => g.includes(cle)) || [cle]
 
+// Le champ et son groupe portent-ils la même saisie dans ces deux brouillons ?
+export const groupeInchange = (cle, avant, apres) => groupeDe(cle)
+  .every((k) => JSON.stringify(avant?.[k]) === JSON.stringify(apres?.[k]))
+
 // Parmi les champs ENVOYÉS, ceux qu'un refus met en cause : nommés par le serveur, ou du groupe d'un champ nommé (il
 // peut nommer celui qui MANQUAIT). Liste vide : le refus ne désigne aucun champ envoyé (`detail` seul…).
 export function champsMisEnCause(reponse, envoyes) {

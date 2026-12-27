@@ -449,4 +449,51 @@ describe('L5F-137 — le champ refusé est mis de côté, les autres partent aus
     await attendre()
     expect(corps().slice(2)).toEqual([{ perdu: true, motif_perte: 'Prix' }])
   })
+
+  // Fiche fermée pendant l'envoi, puis rouverte : la suite de l'ancien envoi ne porte que ce que l'utilisateur veut encore.
+  describe('fiche fermée puis rouverte pendant l’envoi refusé', () => {
+    const lent = (ms) => crmApi.updateLead.mockImplementationOnce((id, envoye) => new Promise((ok, ko) => {
+      setTimeout(() => serveur(id, envoye).then(ok, ko), ms)
+    }))
+    const rouvrir = async () => {
+      const ancienne = ouvrir()
+      taper(ancienne, { email: FAUX, note: 'lundi' })
+      await attendre(100)
+      ancienne.unmount()
+      await attendre(300)
+      return renderHook(() => useLeadDraft(base, { mode: 'edit', currentUserId: 42 }))
+    }
+
+    it.each([500, 1500, 2500, 4000])('refus rendu en %i ms : « mardi », tapé après la réouverture, reste enregistré', async (ms) => {
+      lent(ms)
+      const h = await rouvrir()
+      taper(h, { email: 'essai@example.com', note: 'mardi' })
+      await attendre(20000)
+      expect(base).toMatchObject({ email: 'essai@example.com', note: 'mardi' })
+      expect(corps().slice(1)).toEqual([{ email: 'essai@example.com', note: 'mardi' }])
+      expect(h.result.current.saveState).toBe('saved')
+      expect(miroir()).toBeUndefined()
+    })
+
+    it('rien touché après la réouverture : la suite part quand même', async () => {
+      lent(1500)
+      await rouvrir()
+      await attendre(20000)
+      expect(corps().slice(1)).toEqual([{ note: 'lundi' }])
+      expect(miroir()).toEqual({ email: FAUX })
+    })
+
+    it('un seul des champs retapé : l’autre part encore', async () => {
+      lent(1500)
+      const ancienne = ouvrir()
+      taper(ancienne, { email: FAUX, note: 'lundi', societe: 'Essai' })
+      await attendre(100)
+      ancienne.unmount()
+      const h = ouvrir()
+      taper(h, { note: 'mardi' })
+      await attendre(20000)
+      expect(corps()[1]).toEqual({ societe: 'Essai' })
+      expect(base).toMatchObject({ note: 'mardi', societe: 'Essai' })
+    })
+  })
 })
