@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { configureStore } from '@reduxjs/toolkit'
 import reducer, {
   fetchLeads, fetchClients, updateLead, createLead, leadsChunkReceived,
-  leadPatchedFromServer, leadRelu, leadsRetires, leadsAbsorbes,
+  leadPatchedFromServer, leadRelu, leadsRetires,
+  archiveLead, restoreLead, deleteLead, leadStagePatched, relireLeads,
 } from './crmSlice'
 import crmApi from '../../../api/crmApi'
 import { dedupeInFlight } from '../../../lib/thunkHelpers'
@@ -17,7 +18,7 @@ import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 // LB7 / PERF-CRM — seul le transport réseau est simulé ; le thunk, la
 // pagination parallèle (`fetchAllPages`) et le réducteur sont les VRAIS.
-vi.mock('../../../api/crmApi', () => ({ default: { getLeads: vi.fn() } }))
+vi.mock('../../../api/crmApi', () => ({ default: { getLeads: vi.fn(), getLead: vi.fn(), archiverLead: vi.fn() } }))
 
 const lead = (id, stage = NEW_STAGE) => ({ id, nom: `L${id}`, stage })
 
@@ -100,17 +101,6 @@ describe('ALEA21 — édition pendant un fetch de liste', () => {
     st = reducer(st, leadRelu({ ...lead(1), is_archived: true }))
     st = reducer(st, fetchLeads.fulfilled({ results: [lead(1), lead(2), lead(3)] }, 'fetch-6', {}))
     expect(st.leads.map((l) => l.id)).toEqual([3])
-  })
-
-  it('vue « tous » : une fiche absorbée reste, marquée archivée ; vue active : elle sort', () => {
-    const charger = (params) => {
-      let st = reducer(etatInitial(), fetchLeads.pending('f', params))
-      st = reducer(st, leadsChunkReceived({ requestId: 'f', results: [lead(1), lead(2)], first: true }))
-      return reducer(st, leadsAbsorbes([2]))
-    }
-    expect(charger({ archived: 'all' }).leads.map((l) => [l.id, Boolean(l.is_archived)]))
-      .toEqual([[1, false], [2, true]])
-    expect(charger({}).leads.map((l) => l.id)).toEqual([1])
   })
 
   it('le rejected d’un fetch annulé ne lève pas la protection du suivant', () => {
@@ -558,5 +548,161 @@ describe('fetchLeads — relecture d’une liste déjà chargée', () => {
     liberer()
     await fin
     expect(ids(store)).toEqual(TOUS)
+  })
+})
+
+/* La liste AFFICHÉE et la liste DEMANDÉE diffèrent tant que la première page
+   n'est pas là : un lead touché entre les deux se juge pour chacune. */
+describe('un geste pendant le passage d’une liste à l’autre (actifs, archivés, tous)', () => {
+  const ACTIFS = {}
+  const ARCHIVES = { archived: 'only' }
+  const TOUS = { archived: 'all' }
+  const actif = (id) => ({ ...lead(id), is_archived: false, date_creation: `2026-01-0${id}` })
+  const archive = (id) => ({ ...actif(id), is_archived: true })
+  const ids = (st) => st.leads.map((l) => l.id)
+  const recevoir = (st, params, id, results) => reducer(st, fetchLeads.fulfilled({ results }, id, params))
+  const passer = (de, affiches, vers) => {
+    let st = recevoir(reducer(etatInitial(), fetchLeads.pending('f1', de)), de, 'f1', affiches)
+    st = reducer(st, fetchLeads.pending('f2', vers))
+    return st
+  }
+
+  it.each([
+    ['actifs → archivés', ACTIFS, [actif(2), actif(1)], ARCHIVES, archive(1), [archive(3)], [3, 1]],
+    ['archivés → actifs', ARCHIVES, [archive(2), archive(1)], ACTIFS, actif(1), [actif(3)], [3, 1]],
+    ['actifs → tous', ACTIFS, [actif(2), actif(1)], TOUS, archive(1), [actif(2), actif(1)], [2, 1]],
+    ['tous → actifs', TOUS, [actif(2), actif(1)], ACTIFS, archive(1), [actif(2), actif(1)], [2]],
+  ])('%s : le lead relu suit la liste demandée', (_, de, affiches, vers, relu, servis, attendus) => {
+    // la page servie peut dater d'avant le geste : le lead relu fait foi
+    let st = reducer(passer(de, affiches, vers), leadRelu(relu))
+    st = recevoir(st, vers, 'f2', servis)
+    expect(ids(st)).toEqual(attendus)
+    if (attendus.includes(1)) expect(st.leads.find((l) => l.id === 1).is_archived).toBe(relu.is_archived)
+  })
+
+  it('archiver ou restaurer une seule ligne : même règle', () => {
+    let st = reducer(passer(ACTIFS, [actif(1)], ARCHIVES), archiveLead.fulfilled(archive(1), 'a', 1))
+    expect(ids(recevoir(st, ARCHIVES, 'f2', []))).toEqual([1])
+    st = reducer(passer(ARCHIVES, [archive(1)], ARCHIVES), restoreLead.fulfilled(actif(1), 'r', 1))
+    expect(ids(recevoir(st, ARCHIVES, 'f2', [archive(1)]))).toEqual([])
+  })
+
+  it('un lead supprimé pendant le chargement ne revient pas', () => {
+    let st = reducer(passer(ACTIFS, [actif(2), actif(1)], TOUS), deleteLead.fulfilled({ id: 1 }, 'd', 1))
+    st = recevoir(st, TOUS, 'f2', [actif(2), actif(1)])
+    expect(ids(st)).toEqual([2])
+  })
+})
+
+/* Une réponse plus ancienne que le dernier changement connu ne s'applique pas. */
+describe('relecture d’un lead dépassée par un changement plus récent', () => {
+  const nouveauStore = () => {
+    const store = configureStore({ reducer: { crm: reducer } })
+    store.dispatch(fetchLeads.pending('f', {}))
+    store.dispatch(fetchLeads.fulfilled({ results: [lead(1), lead(2)] }, 'f', {}))
+    return store
+  }
+  const etape = (store) => store.getState().crm.leads.find((l) => l.id === 1)?.stage
+  const lectures = () => {
+    const reponses = []
+    crmApi.getLead.mockImplementation(() => new Promise((resolve, reject) => {
+      reponses.push({ rendre: (l) => resolve({ data: l }), refuser: (status) => reject({ response: { status } }) })
+    }))
+    return reponses
+  }
+  const ecriture = { id: 1, data: { stage: CONTACTED_STAGE } }
+  const partie = (store, n) => vi.waitFor(() => { expect(crmApi.getLead).toHaveBeenCalledTimes(n) })
+
+  beforeEach(() => { crmApi.getLead.mockReset() })
+
+  it('un changement arrivé pendant la lecture : le lead est relu une fois de plus', async () => {
+    const store = nouveauStore()
+    const reponses = lectures()
+    const fin = store.dispatch(relireLeads([1]))
+    store.dispatch(updateLead.pending('u', ecriture))
+    store.dispatch(updateLead.fulfilled(lead(1, CONTACTED_STAGE), 'u', ecriture))
+    reponses[0].rendre(lead(1))
+    await partie(store, 2)
+    expect(etape(store)).toBe(CONTACTED_STAGE)
+    reponses[1].rendre({ ...lead(1, CONTACTED_STAGE), nom: 'Relu' })
+    await fin
+    expect(store.getState().crm.leads[0]).toMatchObject({ nom: 'Relu', stage: CONTACTED_STAGE })
+    expect(crmApi.getLead).toHaveBeenCalledTimes(2)
+  })
+
+  it('étape glissée, écriture en cours : aucune lecture avant sa fin, puis le lead est relu', async () => {
+    const store = nouveauStore()
+    const reponses = lectures()
+    store.dispatch(leadStagePatched({ id: 1, stage: CONTACTED_STAGE }))
+    store.dispatch(updateLead.pending('u', ecriture))
+    await store.dispatch(relireLeads([1]))
+    expect(crmApi.getLead).not.toHaveBeenCalled()
+    expect(etape(store)).toBe(CONTACTED_STAGE)
+    store.dispatch(updateLead.rejected(null, 'u', ecriture, 'refus'))
+    const fin = store.dispatch(relireLeads([1]))
+    reponses[0].rendre({ ...lead(1), nom: 'Relu' })
+    await fin
+    expect(store.getState().crm.leads[0]).toMatchObject({ nom: 'Relu', stage: NEW_STAGE })
+  })
+
+  it('deux relectures du même lead : la première, plus lente, est jetée', async () => {
+    const store = nouveauStore()
+    const reponses = lectures()
+    const lente = store.dispatch(relireLeads([1]))
+    const rapide = store.dispatch(relireLeads([1]))
+    reponses[1].rendre(lead(1, CONTACTED_STAGE))
+    await rapide
+    reponses[0].rendre(lead(1))
+    await lente
+    expect(etape(store)).toBe(CONTACTED_STAGE)
+    expect(crmApi.getLead).toHaveBeenCalledTimes(2)
+  })
+
+  it('écriture appliquée sans réponse, puis la même liste redemandée : une page partie avant ne sert pas', async () => {
+    const store = configureStore({ reducer: { crm: reducer } })
+    const pages = []
+    crmApi.getLeads.mockImplementation(() => new Promise((resolve) => {
+      pages.push((...results) => resolve({ data: { count: results.length, results } }))
+    }))
+    lectures()
+    store.dispatch(fetchLeads({ cas: 'sans-reponse' }))
+    await vi.waitFor(() => { expect(pages).toHaveLength(1) })
+    // La fiche a écrit sans réponse : le lead est relu, puis la liste redemandée avant la fin de cette lecture.
+    store.dispatch(relireLeads([1]))
+    const fin = store.dispatch(fetchLeads({ cas: 'sans-reponse' }))
+    await vi.waitFor(() => { expect(pages).toHaveLength(2) })
+    pages[0](lead(1))
+    pages[1](lead(1, CONTACTED_STAGE))
+    await fin
+    expect(etape(store)).toBe(CONTACTED_STAGE)
+  })
+
+  it('archiver pendant un chargement décale les pages : la liste est relue ensuite', async () => {
+    const store = configureStore({ reducer: { crm: reducer } })
+    const pages = []
+    crmApi.getLeads.mockImplementation(() => new Promise((resolve) => {
+      pages.push((...results) => resolve({ data: { count: results.length, results } }))
+    }))
+    crmApi.archiverLead.mockResolvedValue({ data: { ...lead(1), is_archived: true } })
+    crmApi.getLead.mockResolvedValue({ data: { ...lead(1), is_archived: true } })
+    const fin = store.dispatch(fetchLeads({ cas: 'archivage' }))
+    await vi.waitFor(() => { expect(pages).toHaveLength(1) })
+    store.dispatch(archiveLead(1))
+    await vi.waitFor(() => { expect(crmApi.archiverLead).toHaveBeenCalledWith(1) })
+    // Le lead 3 a glissé d'une page à l'autre entre deux lectures : cette réponse l'a manqué.
+    pages[0](lead(1), lead(2))
+    await fin
+    await vi.waitFor(() => { expect(pages).toHaveLength(2) })
+    pages[1](lead(2), lead(3))
+    await vi.waitFor(() => { expect(store.getState().crm.leads.map((l) => l.id)).toEqual([2, 3]) })
+  })
+
+  it('introuvable : le lead sort de la liste', async () => {
+    const store = nouveauStore()
+    const reponses = lectures()
+    const fin = store.dispatch(relireLeads([1]))
+    reponses[0].refuser(404)
+    await fin
+    expect(store.getState().crm.leads.map((l) => l.id)).toEqual([2])
   })
 })

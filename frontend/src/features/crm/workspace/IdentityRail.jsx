@@ -194,12 +194,13 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
     if (!ok) return
     try {
       await crmApi.mergeLeads(leadId, [otherId])
-      onFusion?.([otherId])
+      onFusion?.()
       setDups((d) => d.filter((x) => x.id !== otherId))
       onAction('refresh')
       setDupOpen(false)
     } catch (err) {
       toast.error(err?.response?.data?.detail ?? 'La fusion a échoué — réessayez.')
+      onFusion?.()  // sans réponse, elle a pu avoir lieu : le parent relit sa liste
     }
   }
 
@@ -287,7 +288,6 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
     setSegmentBusy(true)
     try {
       await crmApi.updateLead(leadId, { type_installation: valeur })
-      onAction?.('refresh')
     } catch (err) {
       const corps = err?.response?.data
       const motif = corps?.type_installation ?? corps?.detail
@@ -295,6 +295,7 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
         : (motif || 'le changement n’a pas été enregistré.')}`)
     } finally {
       setSegmentBusy(false)
+      onAction?.('refresh')  // acceptée, refusée ou sans réponse : relue
     }
   }
 
