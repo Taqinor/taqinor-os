@@ -8,6 +8,8 @@ que le compte de requêtes ne bouge pas. Casser volontairement le
 select_related/prefetch_related de LeadViewSet (apps/crm/views.py) fait
 échouer ce test — c'est le contrat de la garde N+1 (YOPSB13)."""
 import datetime
+import json
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -203,3 +205,40 @@ class LeadCompteursTests(_BaseCompteurs):
             username='l5f022-rien', password='x', company=self.company,
             role=role)
         self.assertEqual(_api(inconnu).get(self.URL).status_code, 403)
+
+
+class LeadCompteursBudgetTests(AssertQueryBudgetMixin, _BaseCompteurs):
+    """L5F-023 — même nombre de requêtes avec 5 et 60 leads, et la réponse a
+    la forme de l'exemple rangé dans ``contract_samples``."""
+
+    def _mesurer(self, user):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self._lire(user)  # pré-chauffe les caches de processus
+        with CaptureQueriesContext(connection) as ctx:
+            self._lire(user)
+        return len(ctx.captured_queries)
+
+    def test_meme_nombre_de_requetes_a_5_et_60_leads(self):
+        for user in (self.direction, self.commercial):
+            with self.subTest(user=user.username):
+                Lead.objects.all().delete()
+                self._semer(5)
+                a_5 = self._mesurer(user)
+                self._semer(55, debut=5)
+                self.assertEqual(self._mesurer(user), a_5)
+                with self.assertMaxQueries(a_5):
+                    self._lire(user)
+
+    def test_forme_de_l_exemple_de_contrat(self):
+        chemin = (Path(__file__).parent / 'contract_samples'
+                  / 'lead_compteurs.json')
+        contrat = json.loads(chemin.read_text(encoding='utf-8'))
+        self._semer(5)
+        recu = self._lire(self.direction)
+        for nom in ('exemple', 'exemple_vide'):
+            with self.subTest(exemple=nom):
+                self.assertEqual(list(contrat[nom]), list(recu))
+                self.assertEqual(
+                    list(contrat[nom]['par_etape']), list(STAGES))

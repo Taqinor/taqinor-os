@@ -625,9 +625,21 @@ class LeadIntakeActionsMixin:
         """Les nombres de la liste, dans la portée du rôle (contrat
         ``contract_samples/lead_compteurs.json``)."""
         from .leads_selectors import compteurs_leads
-        return Response(compteurs_leads(
+        nombres = compteurs_leads(
             self.get_queryset(), request.user.company, request.user,
-            archived=texte_param(request, 'archived')))
+            archived=texte_param(request, 'archived'))
+        # Enveloppe écrite en clair : ``check_api_shapes`` la compare au
+        # contrat (mêmes clés, même ordre).
+        return Response({
+            'total': nombres['total'],
+            'par_etape': nombres['par_etape'],
+            'archives': nombres['archives'],
+            'perdus': nombres['perdus'],
+            'opposes': nombres['opposes'],
+            'sans_responsable': nombres['sans_responsable'],
+            'en_retard': nombres['en_retard'],
+            'aujourdhui': nombres['aujourdhui'],
+        })
 
     # ── FG28 — Filtre SLA non contactés ──────────────────────────────────────
     @extend_schema(responses=sd.OBJ)
