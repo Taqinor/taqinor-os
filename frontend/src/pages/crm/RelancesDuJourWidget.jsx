@@ -12,6 +12,7 @@ import RelanceEtapeRow from '../../features/crm/relances/RelanceEtapeRow'
 import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
 import { familleCanal } from '../../features/crm/relances/parcours'
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { formatNumber } from '../../lib/format'
@@ -348,7 +349,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
         {loading ? (
           <Spinner />
         ) : error && etapes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+          <BlocPanne onReessayer={charger}>La file du jour n’a pas pu être chargée.</BlocPanne>
         ) : etapes.length === 0 ? (
           <div className="flex flex-col items-start gap-2" data-testid="file-vide">
             <p className="text-sm text-foreground">{VIDE_SCOPE[scope]}</p>

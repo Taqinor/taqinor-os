@@ -237,11 +237,15 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('se tait aussi quand la lecture échoue', async () => {
-    crmApi.getListeFroide.mockRejectedValue(new Error('network'))
-    const { container } = render(<ListeFroideCard />)
-    await waitFor(() => expect(crmApi.getListeFroide).toHaveBeenCalled())
-    expect(container).toBeEmptyDOMElement()
+  it('quand la lecture échoue, le dit, et « Réessayer » affiche la carte', async () => {
+    crmApi.getListeFroide.mockRejectedValueOnce(new Error('network'))
+    crmApi.getListeFroide.mockResolvedValue({ data: exempleContrat('crm', 'liste_froide', 'exemple_apercu') })
+    render(<ListeFroideCard />)
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('La liste froide n’a pas pu être chargée.')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('liste-froide-vivier')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('dit le vivier et les appels ouverts avec les chiffres du serveur', async () => {
