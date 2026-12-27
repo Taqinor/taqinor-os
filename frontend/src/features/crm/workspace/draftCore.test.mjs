@@ -657,3 +657,14 @@ test('brouillon retrouvé égal à la ligne ouverte — son envoi perdu n\'en fa
   const relu = reducer(perdu, { type: 'SET_SERVER', res: { id: 7, nom: 'Cid' } })
   assert.deepEqual([clesAEnvoyer(relu), getField(relu, 'nom'), relu.doutes], [['nom'], 'Ali', {}])
 })
+
+test('valeur à confirmer dont l\'envoi se perd ou vole encore — gardée comme saisie, la fiche rouverte la renvoie', () => {
+  const retrouve = reducer(initState({ mode: 'edit', lead: { id: 7, nom: 'Ali' }, restoredDraft: { draft: { nom: 'Ali' } } }), { type: 'CLEAR_RESTORED' })
+  const enVol = reducer(retrouve, { type: 'FLUSH_START' })
+  const perdu = reducer(enVol, { type: 'FLUSH_ERROR', error: 'réseau', perdue: true })
+  for (const fermee of [enVol, perdu]) {
+    assert.deepEqual([brouillonAGarder(fermee), doutesAGarder(fermee, true)], [{ nom: 'Ali' }, {}])
+    const rouverte = initState({ mode: 'edit', lead: { id: 7, nom: 'Ali' }, restoredDraft: { draft: brouillonAGarder(fermee) }, doutes: doutesAGarder(fermee, true) })
+    assert.deepEqual([getField(rouverte, 'nom'), clesAEnvoyer(rouverte), aVerifier(rouverte)], ['Ali', ['nom'], []])
+  }
+})
