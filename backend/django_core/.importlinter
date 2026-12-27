@@ -746,6 +746,9 @@ source_modules =
 forbidden_modules =
     apps.crm.models
     apps.crm.views
+    apps.crm.referentiels_views
+    apps.crm.site_views
+    apps.crm.vues_views
     apps.stock.models
     apps.stock.views
     apps.installations.models
