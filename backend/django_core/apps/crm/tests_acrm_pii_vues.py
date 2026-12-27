@@ -16,7 +16,10 @@ import io
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.db.models.signals import post_init
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from openpyxl import load_workbook
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -333,3 +336,61 @@ class ClientMatchGelTests(TestCase):
         lead = self._lead(user=borne, telephone='0612000444')
         self.assertEqual(self._match(lead, borne),
                          [self._attendu(sien, 'Sien')])
+
+
+class ClientMatchBudgetTests(TestCase):
+    """L5F-026 — le rapprochement cherche par requête : même nombre de requêtes
+    avec 3 et 300 clients, et seuls les clients trouvés sont lus."""
+
+    TEL = '0612000555'
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            nom='L5F26 Solaire', slug='l5f26-budget')
+        self.user = User.objects.create_user(
+            username='l5f26-resp', password='x', company=self.company,
+            role_legacy='responsable')
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Sablier', owner=self.user,
+            telephone=self.TEL, email='lead-l5f26@example.com')
+
+    def _semer(self, debut, fin, telephone):
+        for i in range(debut, fin):
+            Client.objects.create(
+                company=self.company, nom=f'C{i}', telephone=telephone,
+                email=f'c{i}@example.com')
+
+    def _mesurer(self):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(self.user)}'))
+        lus = []
+
+        def _compter(sender, instance, **kwargs):
+            lus.append(instance.pk)
+
+        post_init.connect(_compter, sender=Client)
+        try:
+            with CaptureQueriesContext(connection) as requetes:
+                resp = api.get(f'{LEADS}{self.lead.pk}/client-match/')
+        finally:
+            post_init.disconnect(_compter, sender=Client)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return len(requetes), len(lus), len(resp.data)
+
+    def test_meme_budget_avec_3_et_300_clients_trouves(self):
+        self._semer(0, 3, self.TEL)
+        self._mesurer()  # amorce les caches de la première requête
+        petit, _, trouves = self._mesurer()
+        self.assertEqual(trouves, 3)
+        self._semer(3, 300, self.TEL)
+        grand, _, trouves = self._mesurer()
+        self.assertEqual(trouves, 300)
+        self.assertEqual(grand, petit)
+
+    def test_les_clients_non_trouves_ne_sont_pas_lus(self):
+        self._semer(0, 3, self.TEL)
+        self._semer(3, 300, '0699111222')
+        _, lus, trouves = self._mesurer()
+        self.assertEqual(trouves, 3)
+        self.assertEqual(lus, 3)
