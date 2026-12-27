@@ -2404,7 +2404,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     const w = matrixResult.winner;
     optimumCard.hidden = !estLigneRecommandee(ctx, w.placedCount); // lot 69 (D4)
     if (optimumLabelEl) optimumLabelEl.textContent = matrixResult.optimumRow.label;
-    if (optimumSourceEl) optimumSourceEl.textContent = matrixResult.yieldSource === 'pvgis' ? 'PVGIS · GPS exact' : 'estimé · table committée';
+    if (optimumSourceEl) optimumSourceEl.textContent = matrixResult.yieldSource === 'pvgis' ? 'PVGIS · GPS exact' : 'estimé · table de secours';
     if (optimumKwcEl) optimumKwcEl.textContent = w.kwc > 0 ? fmt(Math.round(w.kwc * 100) / 100) : '—';
     if (optimumPanelsEl) optimumPanelsEl.textContent = String(w.placedCount);
     if (optimumProdEl) optimumProdEl.textContent = w.annualKwh > 0 ? fmt(Math.round(w.annualKwh)) : '—';
