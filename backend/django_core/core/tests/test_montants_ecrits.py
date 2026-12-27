@@ -802,7 +802,7 @@ PRIX_NUS = [
  ('Voir Karim, 4500', 'Voir Karim, [x]'), ('Nettoyage 1500', 'Nettoyage [x]'),
  ('Acompte Bennani 4500', 'Acompte Bennani [x]'), ('Chez Bennani 4500', 'Chez Bennani [x]'),
  ('Bennani 12000', 'Bennani [x]'), ('Zorglub 18 500', 'Zorglub [x]'), ('Fluke 18 500', 'Fluke [x]'),
- ('Fluke acheté 4500', 'Fluke acheté [x]'), ('Fluke 1664 acheté 4500', 'Fluke 1664 acheté [x]'),
+ ('Fluke acheté 4500', 'Fluke acheté [x]'), ('Fluke 1664 acheté 4500', 'Fluke [x] acheté [x]'),
  ('Pince à 1500', 'Pince à [x]'), ('Multimètre Karim 4500', 'Multimètre Karim [x]'),
  # Pourcentages
  ('marge de 20 %', 'marge de [x]'), ('remise 5%', 'remise [x]'), ('Karim veut 5 pour cent', 'Karim veut [x]'),
@@ -815,23 +815,17 @@ PRIX_NUS = [
 #: GRÂCE À LUI SEUL (sans lui, le nombre serait caché).
 UN_EXEMPLE_PAR_CONTEXTE = {
  'valeur de champ': '81000.00', 'année': 'Karim 2026', 'code à zéro initial': 'Karim 0522',
- 'identifiant long': 'Colis 2203456789', 'température de couleur': 'Blanc 3000K', 'décimale': 'Coefficient 1,134',
+ 'identifiant long': 'Colis 2203456789', 'décimale': 'Coefficient 1,134',
  'adresse web': 'Voir http://ecran:5173/plan', 'unité': 'Régler à 5000 W',
- 'petite fourniture comptée': 'Livrer 1200 de câble', 'objets comptés': 'Prévoir 1200 étriers',
- 'cote': 'Poser à 1200 du mur', 'adresse': '1250, route de Mehdia', 'photo': 'Voir 1234.jpg',
+ 'petite fourniture comptée': 'Livrer 1200 colliers', 'objets comptés': 'Prévoir 1200 étriers',
+ 'cote': 'Poser à 1200 du bord', 'adresse': '1250, route de Mehdia', 'photo': 'Voir 1234.jpg',
  'coordonnées GPS': '33.570, -7.580', 'jour et mois': 'Le 12 janvier 1975',
- 'référence ou numéro': 'Code portail 4582',
- 'rang ou lieu numéroté': 'Rangée 1200', 'code postal': 'Casablanca 20250', 'norme ou sigle': 'Conforme IEC 62446',
- 'seconde cote': 'Tracer 1722 x 1134', 'grandeur mesurée': 'Pression 1200',
- 'petite fourniture nommée': 'Vis 1 200', 'modèle d\'appareil': 'growatt 5000', 'pièce « montant »': 'Montant 1250',
- 'instrument / modèle': 'pince 4210',
- 'manque déjà jugé': 'Coffret posé, il manque 1 800', 'matériel nommé': 'Huawei 10K', 'phases': 'Voir 10K triphasé',
- 'l\'appareil par son calibre': 'Prendre le 10K', 'geste de pose': 'Installer 10K demain',
- 'à poser': 'Encore 10K à poser',
- 'changement de calibre': 'Passer de 8K à 12K', 'borne de saisie': 'Doit être entre 0 et 50 %',
- 'facteur': 'Grammes : diviser par 1000', 'mise en page': '<td style="width:72%">',
- 'pourcentage de grandeur': 'Pente 15 %', 'pourcentage de matériel': 'Batterie à 80 %',
- 'avancement': 'Avancement 60 %',
+ 'référence ou numéro': 'Code portail 4582', 'rang numéroté': 'Rangée 1200', 'code postal': '20250 Casablanca',
+ 'norme ou sigle': 'Conforme IEC 62446', 'seconde cote': 'Tracer 1722 x 1134', 'grandeur mesurée': 'Pression 1200',
+ 'modèle de matériel': 'Huawei 10K', 'pièce « montant »': 'Montant gauche 1250', 'instrument / modèle': 'pince 4210',
+ 'borne de saisie': 'Doit être entre 0 et 50 %', 'facteur': 'Grammes : diviser par 1000',
+ 'mise en page': '<td style="width:72%">', 'pourcentage de grandeur': 'Pente 15 %',
+ 'batterie chargée': 'Batterie à 80 %', 'part d\'une grandeur': '20 % de pertes', 'avancement': 'Avancement 60 %',
  'tolérance': 'Pmax ±3 %', 'garantie de puissance': '87,4 % à 30 ans', 'rien ou tout': 'Testé à 100 %',
 }
 
@@ -839,15 +833,14 @@ UN_EXEMPLE_PAR_CONTEXTE = {
 NOMBRES_TECHNIQUES = [
  # Calibres et puissances
  'Autoconsommation retenue : 60 % sans batterie', 'Entre 1 et 1000.',
- 'color:rgba(255,255,255,.72)', '6 % (variabilité météo)', 'azimut 180°, 25 %', '20 % de pertes',
+ 'color:rgba(255,255,255,.72)', '6 % (variabilité météo)', 'azimut 180°', '20 % de pertes',
  "Le devis DEV-31 lit l'ombrage de ce calepinage (8,0 %)",
- 'Huawei 10K', 'Deye 12K', 'OK pour 10K hybride', 'batterie 5K', 'Deye 10K ou 12K',
- 'Onduleurs Deye 8K, 10K et 12K', 'Le 10K est posé',
- '10 kW', '5000 W', '6000 Wh', '15000 BTU', '12 000 BTU', '1500 à 2000 W', 'Growatt 5000', 'Panneau JKM 5400',
+ 'Huawei 10 kW', 'Deye 12 kVA', '10 k W', 'Deye 8 kW ou 12 kW',
+ '10 kW', '5000 W', '6000 Wh', '15000 BTU', '12 000 BTU', '1500 à 2000 W', 'Panneau JKM 5400',
  # Unités
  '1000 V', '1500 Vdc', '2000 A', '10 kA', '1000 mA', '1000 kWc', '4500 kWh', '5000 Ah', '1000 Hz', '3000 mm',
  '1200 mm²', '1200 cm',
- '2500 m', '1200 m²', '1 200 m³', '1500 kg', '2000 L', '1200 °C', '1500 tr/min', '1200 h', '1440 min', '1200 j',
+ '2500 m', '1200 m²', '1 200 m³', '1500 kg', '2000 L', '1200 °C', '1500 tr/min', '1200 h', '1200 j',
  '6000 cycles',
  # Quantités de matériel
  '216 panneaux', '1200 vis', '2500 m de câble', '1 200 colliers', 'Câble 6 mm² 1200 m', '1200 modules',
@@ -856,7 +849,7 @@ NOMBRES_TECHNIQUES = [
  'le 21/12/2026', '2026', 'à 14h30', '2026-12-21T08:00:00Z', 'Appeler le 0661234567', 'Tél 06 61 23 45 67',
  '+212 661 234 567',
  # Références et numéros
- 'CHT-202612-0052', 'n° 12345', 'lot 3', 'SN 2203456789', 'N° de série 45821', '20000 Casablanca', 'Rabat 10000',
+ 'CHT-202612-0052', 'n° 12345', 'lot 3', 'SN 2203456789', 'N° de série 45821', '20000 Casablanca',
  'norme NF C 15-100',
  'Deye SUN-12K-SG04LP3', 'Batterie US5000', 'Compteur relevé à 45 872', '33.5731, -7.5898', 'IMG_20261212.jpg',
  'RC : 9911',
@@ -872,6 +865,64 @@ NOMBRES_TECHNIQUES = [
  'Humidité 45 %', 'Chute de tension 2 %', 'Travaux à 80 %', 'Accès solaire 79,7 %',
 ]
 
+#: Le contexte technique TOUCHE le nombre : un mot de matériel, un lieu ou une marque
+#: ailleurs dans la phrase ne protège rien, un mot d'argent l'emporte. (phrase, lue)
+MATERIEL_PAS_A_COTE = [
+ # Les huit phrases du critique, rendues entières avant la correction.
+ ('Karim demande 5K pour poser les panneaux', 'Karim demande [x] pour poser les panneaux'),
+ ("Le client a dit 45K pour l'onduleur et les panneaux", "Le client a dit [x] pour l'onduleur et les panneaux"),
+ ('Les panneaux nous reviennent à 18K', 'Les panneaux nous reviennent à [x]'),
+ ('facture onduleur 14K', 'facture onduleur [x]'),
+ ("on prend 15 % sur l'onduleur", "on prend [x] sur l'onduleur"),
+ ('Chantier Casablanca 85000', 'Chantier Casablanca [x]'), ('villa 85000', 'villa [x]'),
+ ('puissance 6 kWc pour 72000', 'puissance 6 kWc pour [x]'),
+ # nK et nM sans unité collée ni marque listée juste devant.
+ ('OK pour 10K hybride', 'OK pour [x] hybride'),
+ ('batterie 5K', 'batterie [x]'), ('Deye 10K ou 12K', 'Deye [x]'), ('Le 10K est posé', 'Le [x] est posé'),
+ ('Onduleurs Deye 8K, 10K et 12K', 'Onduleurs Deye 8K, [x] et [x]'), ('Blanc 3000K', 'Blanc [x]'),
+ ('5K a été demandé', '[x] a été demandé'), ('12K-Karim', '[x]-Karim'), ('12 000K', '[x]'),
+ ("10k pour l'onduleur 5 kW", "[x] pour l'onduleur 5 kW"), ('onduleur 5 kW à 10k', 'onduleur 5 kW à [x]'),
+ ('le 12 45K pour Karim', 'le 12 [x] pour Karim'), ('Karim 3 2M', 'Karim 3 [x]'),
+ # La marque de matériel listée ne protège que le nombre qui la suit IMMÉDIATEMENT,
+ # et rien quand un mot d'argent est dans la phrase.
+ ('Huawei 10K acheté 45K', 'Huawei [x] acheté [x]'), ('Karim demande Huawei 10K', 'Karim demande Huawei [x]'),
+ ('Huawei 10K pour 45K', 'Huawei 10K pour [x]'), ('Huawei 10K, 45K', 'Huawei 10K, [x]'),
+ ('Huawei 10K 45K', 'Huawei 10K [x]'), ('Huawei 10K - 45K', 'Huawei [x]'), ('Huawei à 45K', 'Huawei à [x]'),
+ ('Huawei : 45K', 'Huawei : [x]'), ('10K Huawei', '[x] Huawei'), ('Huawei 12 000K', 'Huawei [x]'),
+ ('Huawei 2M', 'Huawei [x]'), ('Deye 8000 4500', 'Deye [x]'), ('Batterie Lithium 5K', 'Batterie Lithium [x]'),
+ ('KARIM REC 4500', 'KARIM REC [x]'), ('Karim 12K', 'Karim [x]'), ('Bennani 4500', 'Bennani [x]'),
+ # Quatre chiffres ou plus
+ ('onduleur 14000', 'onduleur [x]'), ('Deye 45000', 'Deye [x]'),
+ ("4500 l'onduleur", "[x] l'onduleur"), ('Bureau 4500', 'Bureau [x]'), ('Lot 12000', 'Lot [x]'),
+ ('Chantier Rabat 12000', 'Chantier Rabat [x]'), ('Rabat 10000', 'Rabat [x]'), ('Vis 1 200', 'Vis [x]'),
+ ('Karim parle de 4500', 'Karim parle de [x]'), ('Karim=4500', 'Karim=[x]'), ('Karim,4500', 'Karim,[x]'),
+ ('Bruno 4500', 'Bruno [x]'), ("85000 m'a dit Karim", "[x] m'a dit Karim"), ('4500 va falloir', '[x] va falloir'),
+ ('payé 4500 2 fois', 'payé [x] 2 fois'), ('4500 min', '[x] min'), ('1440 min', '[x] min'),
+ ('10 000-12 000 pour Karim', '[x] pour Karim'), ('4500 route de Fès pour Karim', '[x] route de Fès pour Karim'),
+ ('Karim 4500 4800', 'Karim [x]'), ('Karim 4500 4800 5000', 'Karim [x]'), ('Karim 2 4500', 'Karim 2 [x]'),
+ ('Karim 4500 06 61 23 45 67', 'Karim [x] 06 61 23 45 67'), ('12 000 4500', '[x] [x]'),
+ ('charge de 5000 pour Karim', 'charge de [x] pour Karim'),
+ # Pourcentages
+ ('prend 20 % sur la batterie', 'prend [x] sur la batterie'), ('Batterie 15 % moins', 'Batterie [x] moins'),
+ ('20 % la pose des panneaux', '[x] la pose des panneaux'), ('azimut 180°, 25 %', 'azimut 180°, [x]'),
+ ('rabais de 20 % puissance', 'rabais de [x] puissance'),
+]
+
+#: Le contexte est collé au nombre : ces phrases restent lues mot pour mot.
+TECHNIQUE_A_COTE = [
+ 'câble 6 mm² sur 25 m', '12 panneaux de 550 W', 'onduleur 5000 W', 'rendement 21 %', 'inclinaison 20 %',
+ 'Fluke 1664 mesuré 0,35 Ω', 'tél 0661 23 45 67', 'rendez-vous le 28/12/2026 à 14h30', 'référence CHT-202612-0006',
+ 'batterie 10 kWh', '6 kWc', 'disjoncteur DH 63', 'réf. 12345', 'facture n° 4512', 'onduleur 5000 W payé',
+ 'Prix du câble à revoir en 2026', 'Compteur total : 45872', '+1 415 555 2671', '+212 661 234 567',
+ 'Écart hors limites (± 9 999,99 %)', 'chute cumulée de 1,18 %', 'Production -7,7 %', "rendement jusqu'à ≈ 22,9 %",
+ '6 000 cycles (80 % DoD)', "55 % d'accès solaire",
+ # Une marque de matériel listée, juste devant son modèle.
+ 'Huawei 10K', 'Deye 12K', 'Growatt 5000', 'onduleur Huawei 10K posé', 'Deye 8000', 'HUAWEI 10K', 'Sungrow 8 K',
+ 'SMA 5000', 'Fronius 6,5K', 'GoodWe 10K', 'Solis 5K', 'Victron 5000', 'Pylontech 3000', 'BYD 10K', 'Jinko 5400',
+ 'Longi 5500', 'Canadian Solar 7100', 'Trina 5500', 'JA Solar 5500', 'Veichi 4K', 'Schneider 5000', 'Legrand 4125',
+ 'Hager 1250', 'Dyness 5K', 'Nexans 1500', 'Huawei 10K, pente 15 %', 'Coffret fermé. Onduleur Deye 12K à régler',
+]
+
 
 def _lu(phrase):
     """Ce que lit un compte interne sans le droit."""
@@ -879,8 +930,18 @@ def _lu(phrase):
 
 
 class NombreNuDChl592Tests(SimpleTestCase):
-    """D-CHL5-92 : « masquer quand le nombre ressemble à un prix », sauf si un
-    mot de matériel ou une unité technique lui est attaché."""
+    """D-CHL5-92 : « masquer quand le nombre ressemble à un prix », sauf si une
+    unité ou un mot technique TOUCHE ce nombre."""
+
+    def test_un_mot_de_materiel_ailleurs_dans_la_phrase_ne_protege_rien(self):
+        for phrase, attendu in MATERIEL_PAS_A_COTE:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), attendu)
+
+    def test_le_contexte_colle_au_nombre_le_laisse_lisible(self):
+        for phrase in TECHNIQUE_A_COTE:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), phrase)
 
     def test_un_nombre_nu_qui_ressemble_a_un_prix_est_masque(self):
         self.assertGreaterEqual(len(PRIX_NUS), 40)
