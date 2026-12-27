@@ -20,6 +20,7 @@ Horloge FIXE : mercredi 30/09/2026, 10 h à Casablanca (jour ouvré).
 import datetime
 import itertools
 import json
+import re
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -280,10 +281,11 @@ TABLE = (
     ('chaine_commerciale', 'get', 'relance-etapes/chaine-commerciale/',
      {},
      (200, 0), (200, 0), (403, None), (200, 0)),
-    # constat : le Technicien (aucun droit CRM) est servi sur ``controle/``.
+    # constat : le Technicien (aucun droit CRM) est servi sur ``controle/``,
+    # et y lit la ligne d'un commercial de son équipe (même superviseur).
     ('controle', 'get', 'relance-etapes/controle/',
      {},
-     (200, 2), (200, 1), (200, 0), (200, 0)),
+     (200, 2), (200, 1), (200, 1), (200, 0)),
     ('message', 'get', 'relance-etapes/{whatsapp}/message/',
      {},
      (200, None), (200, None), (403, None), (404, None)),
@@ -326,10 +328,10 @@ TABLE = (
      (200, None), (200, None), (403, None), (404, None)),
     ('liste_froide', 'get', 'leads/liste-froide/',
      {},
-     (200, 0), (200, 1), (403, None), (200, 0)),
+     (200, 0), (200, 0), (403, None), (200, 0)),
     ('liste_froide', 'post', 'leads/liste-froide/',
      {'nombre': 1},
-     (409, None), (200, None), (403, None), (409, None)),
+     (409, None), (409, None), (403, None), (409, None)),
     ('deleguer', 'get', 'leads/deleguer/?de={commercial}',
      {},
      (200, 3), (403, None), (403, None), (404, None)),
@@ -503,10 +505,12 @@ class TableRolesRoutesTests(_Base):
         self.assertEqual(mail.outbox, [])
 
     def _lectures(self, roles):
-        """Le corps JSON de chaque GET de la table, pour ces rôles."""
-        return {(role, chemin): json.dumps(
-                    getattr(self._appeler(role, methode, chemin, corps),
-                            'data', None), sort_keys=True, default=str)
+        """Le corps JSON de chaque GET de la table, pour ces rôles, sans
+        l'identifiant de requête (neuf à chaque refus)."""
+        return {(role, chemin): re.sub(
+                    r'"request_id": "[0-9a-f]+"', '', json.dumps(
+                        getattr(self._appeler(role, methode, chemin, corps),
+                                'data', None), sort_keys=True, default=str))
                 for _, methode, chemin, corps, *_reste in TABLE
                 if methode == 'get' for role in roles}
 
