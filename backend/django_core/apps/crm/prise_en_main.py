@@ -69,10 +69,12 @@ def appel_note(user, depuis):
 
 def whatsapp_ouvert(user, depuis):
     """WhatsApp OUVERT depuis la fiche (le serveur ne voit pas l'envoi) : la
-    marque posée par le serveur, jamais le texte d'une ligne."""
+    marque posée par le serveur, jamais le texte d'une ligne. Une conversation
+    ouverte sans texte ne compte pas, sauf sur la fiche d'exemple (Z26 A5-01 :
+    tout WhatsApp que l'employé y ouvre prouve le geste)."""
     return _premiere_ligne(user, depuis, Q(
         kind=LeadActivity.Kind.WHATSAPP, field=CHAMP_WHATSAPP_OUVERT)
-        & ~Q(new_value=OUVERTURE_SANS_TEXTE))
+        & (~Q(new_value=OUVERTURE_SANS_TEXTE) | Q(lead__exemple=True)))
 
 
 def rappel_fixe(user, depuis):

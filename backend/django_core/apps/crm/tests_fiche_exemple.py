@@ -18,6 +18,7 @@ from rest_framework.test import APIClient
 
 from apps.crm import (
     cadence_selectors, horaires, mesure_cadence, services, stages)
+from apps.crm.cadence_reperes import journaliser_whatsapp_ouvert
 from apps.crm.controle_suivi import controle_suivi
 from apps.crm.exports import export_leads_xlsx
 from apps.crm.fiche_selectors import saisies_joint_anormales
@@ -948,16 +949,44 @@ class AppelSurExempleTests(SocleExemple):
             sorted(touches.exclude(pk__in=avant).values_list(
                 'cadence', 'cle', 'libelle')), [])
 
-    def test_sans_texte_prepare_le_geste_whatsapp_reste_a_faire(self):
+    # A5-01/02 — sur l'exemple, TOUTE touche offerte sert le message préparé de
+    # la première : ni « ... » à l'écran, ni geste qui reste à faire.
+    def ouvrir_depuis_la_ligne(self, etape):
+        url = f'{FILE}{etape.pk}/'
+        rendu = self.api.get(f'{url}message/').json()
+        self.assertTrue(rendu['message'].strip(), (etape.cle, etape.libelle))
+        self.assertIn('?text=', rendu['wa_url'])
+        rep = self.api.post(f'{url}whatsapp/')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        self.assertTrue(rep.json()['message'].strip())
+
+    # Z26 A5-01 — appel noté « Pas joint » : aucune touche ne suit (K7), et le
+    # bouton de la fiche sert toujours le message de la première touche.
+    def test_apres_un_appel_note_la_fiche_sert_toujours_le_message(self):
+        self.creer()
+        rep = self.api.post(
+            f'{FILE}{self.etape.pk}/fait/',
+            {'outcome': 'non_joint', 'canal_reel': 'appel'}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        self.assertFalse(RelanceEtape.objects.filter(
+            lead=self.lead, statut=RelanceEtape.Statut.A_FAIRE).exists())
+        liste = self.api.get(
+            FILE, {'lead': self.lead.pk, 'scope': 'lead'}).json()['results']
+        rendu = self.api.get(f"{FILE}{liste[0]['id']}/message/").json()
+        self.assertTrue(rendu['message'].strip())
+        self.ouvrir_whatsapp_depuis_la_fiche()
+        self.assertIn('envoyer_whatsapp', self.gestes_faits())
+
+    def test_une_touche_de_l_exemple_sans_gabarit_sert_le_message_prepare(self):
         self.creer()
         RelanceEtape.objects.filter(pk=self.etape.pk).update(template_cle='')
-        rep = self.api.post(
-            f'/api/django/crm/relance-etapes/{self.etape.pk}/whatsapp/')
-        self.assertEqual(rep.status_code, 200)
-        rep = self.api.get('/api/django/onboarding/prise-en-main/moi/')
-        faits = [g['cle'] for palier in rep.json()['paliers']
-                 for g in palier['gestes'] if g['etat'] == 'fait']
-        self.assertNotIn('envoyer_whatsapp', faits)
+        self.ouvrir_depuis_la_ligne(self.etape)
+        self.assertIn('envoyer_whatsapp', self.gestes_faits())
+
+    def test_une_ouverture_sans_texte_sur_l_exemple_prouve_aussi_le_geste(self):
+        self.creer()
+        journaliser_whatsapp_ouvert(self.etape, self.employe, {'message': ''})
+        self.assertIn('envoyer_whatsapp', self.gestes_faits())
 
     # Z10 N-01 — la preuve d'un geste ne dépend pas de l'ordre des gestes :
     # touche d'appel fermée, il ne reste que le bouton WhatsApp de la fiche.

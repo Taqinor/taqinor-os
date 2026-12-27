@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react'
 import { Copy, Mic, Send, TriangleAlert } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
 import { refusConflit } from '../../../lib/apiError'
+import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 import { toast } from '../../../ui/confirm'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -153,7 +154,9 @@ export default function ToucheMessageDialog({
     if (etape.message_cle) {
       // CAD-A — un accusé de RÉPONSE suit une touche DÉJÀ close : il n'y a
       // pas de touche à journaliser comme « message ouvert » (RLC3 ne vaut
-      // que pour une touche encore à faire).
+      // que pour une touche encore à faire). Sur l'exemple, l'ouverture est
+      // tout de même notée (Z26 A5-01).
+      if (etape.exemple) signalerWhatsAppExemple(etape.lead)
       toast.success('WhatsApp ouvert avec le message de réponse.')
       onOpenChange(false)
       return

@@ -441,7 +441,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
     if (oppose) return
     const url = messageExemple || buildWaUrl(waPhone)  // QJR635 — constructeur unique
     if (url) window.open(url, '_blank', 'noopener')
-    if (messageExemple) signalerWhatsAppExemple(leadId)
+    if (exemple) signalerWhatsAppExemple(leadId) // Z26 A5-01 — texte lu ou non, il est ouvert
   }
   // Z11 A2-07 — la barre-pouce mobile passe par le même chemin que ce bouton.
   useEffect(() => {

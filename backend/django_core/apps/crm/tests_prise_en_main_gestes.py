@@ -115,6 +115,11 @@ class GestesCrmTests(TestCase):
         journaliser_whatsapp_ouvert(etape, self.moi)
         self.coche('envoyer_whatsapp')
 
+    def test_conversation_vide_sur_un_vrai_lead_ne_compte_pas(self):
+        journaliser_whatsapp_ouvert(
+            self.etape(RelanceEtape.Canal.WHATSAPP), self.moi, {'message': ''})
+        self.assertIsNone(self.lire('envoyer_whatsapp'))
+
     def test_whatsapp_coche_sans_ouverture_ne_compte_pas(self):
         marquer_etape_relance(
             self.etape(RelanceEtape.Canal.WHATSAPP), self.moi,

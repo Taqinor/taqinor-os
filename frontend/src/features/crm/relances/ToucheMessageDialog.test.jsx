@@ -24,6 +24,7 @@ vi.mock('../../../api/crmApi', () => ({
   },
 }))
 
+import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import ToucheMessageDialog from './ToucheMessageDialog'
 
@@ -247,5 +248,22 @@ describe('CAD64 — le repli de langue est VISIBLE', () => {
     const bloc = await screen.findByText(MESSAGE_DARIJA.message)
     expect(screen.queryByTestId('repli-langue')).not.toBeInTheDocument()
     expect(bloc).toHaveAttribute('dir', 'rtl')
+  })
+})
+
+// Z26 A5-01 — sur la fiche d'exemple, l'accusé de réponse ouvre aussi WhatsApp : noté comme le reste.
+describe('Z26 — accusé de réponse sur la fiche d’exemple', () => {
+  it.each([['fiche d’exemple', true, 1], ['vrai lead', false, 0]])('%s', async (_cas, exemple, appels) => {
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
+    render(<ToucheMessageDialog etape={{ ...ETAPE, exemple, message_cle: 'stop_contact' }}
+                                open onOpenChange={() => {}} />)
+    await screen.findByText(MESSAGE.message)
+    fireEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
+    expect(ouvrir).toHaveBeenCalled()
+    expect(poster.mock.calls.map(([url]) => url))
+      .toEqual(Array(appels).fill(`/crm/leads/${ETAPE.lead}/whatsapp-ouvert/`))
+    ouvrir.mockRestore()
+    poster.mockRestore()
   })
 })

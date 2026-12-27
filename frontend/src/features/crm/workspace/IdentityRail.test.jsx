@@ -1126,13 +1126,13 @@ describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
 // Z10 N-01 — touche d'appel fermée, ce bouton est le seul chemin vers WhatsApp :
 // sur la fiche d'exemple, son ouverture est notée (le geste se coche dans les
 // deux ordres). Un vrai lead ne note rien.
-// Z11 A2-06/07 — et elle n'est notée qu'avec le texte préparé, le même que la
-// ligne du suivi : une conversation vide ne coche rien.
+// Z11 A2-06/07 — le texte préparé est le même que celui de la ligne du suivi.
+// Z26 A5-01 — tout WhatsApp ouvert sur l'exemple est noté, texte lu ou non.
 describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
   const PREPARE = 'https://wa.me/212661850999?text=Bonjour'
   it.each([
     ['fiche d’exemple', true, 'Bonjour', PREPARE, 1],
-    ['fiche d’exemple sans texte', true, '', 'https://wa.me/212661850999', 0],
+    ['fiche d’exemple sans texte', true, '', 'https://wa.me/212661850999', 1],
     ['vrai lead', false, 'Bonjour', 'https://wa.me/212661850999', 0],
   ])('%s', async (_cas, exemple, message, adresse, appels) => {
     crmApi.getMessagePremiereTouche.mockResolvedValueOnce({ data: { message, wa_url: PREPARE } })
@@ -1150,6 +1150,20 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
     expect(ouvrir.mock.calls.map(([url]) => url)).toEqual([adresse])
     expect(poster.mock.calls.map(([url]) => url))
       .toEqual(Array(appels).fill('/crm/leads/54/whatsapp-ouvert/'))
+    ouvrir.mockRestore()
+    poster.mockRestore()
+  })
+
+  it('cliqué avant que le texte soit lu : l’ouverture sur l’exemple est notée', () => {
+    // Le « once » d'un vrai lead reste en file (rien ne le lit) : on repart à neuf.
+    crmApi.getMessagePremiereTouche.mockReset().mockReturnValueOnce(new Promise(() => {}))
+      .mockImplementation(() => Promise.resolve({ data: {} }))
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
+    render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple: true })}
+                         onAction={vi.fn()} users={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /WhatsApp$/ }))
+    expect(poster.mock.calls.map(([url]) => url)).toEqual(['/crm/leads/54/whatsapp-ouvert/'])
     ouvrir.mockRestore()
     poster.mockRestore()
   })

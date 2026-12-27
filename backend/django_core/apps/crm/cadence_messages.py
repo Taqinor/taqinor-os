@@ -846,6 +846,10 @@ def message_pour_etape(etape, *, request=None, user=None, cle=None,
     # planifier la visite) : le gabarit PAR DÉFAUT de sa clé.
     if not template_cle:
         template_cle = _gabarit_de_l_etape_moteur(etape)
+    # Z26 A5-02 — sur la fiche d'exemple, jamais un message vide : une étape
+    # sans gabarit sert celui de la première touche.
+    if not template_cle and lead.exemple:
+        template_cle = 'appel_ouverture'
     # 17/11/2026 — un réveil posé en APPEL lit le script d'appel : les textes
     # `reveil_a1`/`reveil_a2` (« je vous l'envoie ici… Répondez STOP ») sont
     # des WhatsApp. Les étapes déjà ouvertes en prod portent encore l'ancienne
