@@ -137,7 +137,7 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
         <div className="flex items-start gap-2">
           <Checkbox
             id="delegation-prevenir" checked={prevenir}
-            onCheckedChange={(v) => setPrevenir(v === true)}
+            onCheckedChange={(v) => { setPrevenir(v === true); clearField('prevenir_clients') }}
             aria-describedby={errors.prevenir_clients ? 'delegation-prevenir-erreur' : undefined}
           />
           <label htmlFor="delegation-prevenir" className="text-sm">
