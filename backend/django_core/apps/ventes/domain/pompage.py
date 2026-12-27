@@ -1495,8 +1495,7 @@ def derivees_de_l_etude(sortie, *, pvgis_fige=None):
     figees = (production or {}).get('coordonnees_figees')
     plan_irr = (production or {}).get('plan_irradiation') or {}
     if figees and plan_irr.get('source') == 'pose_calepinage':  # ACAL1201
-        figees = dict(figees, plan={'source': plan_irr['source'],
-                                    'pans': plan_irr['pans']})
+        figees = dict(figees, plan={cle: plan_irr[cle] for cle in ('source', 'pans', 'estimee') if cle in plan_irr})
     if pvgis_fige and figees and (pvgis_fige.get('lat'), pvgis_fige.get(
             'lon'), pvgis_fige.get('plan')) == (
                 figees.get('lat'), figees.get('lon'), figees.get('plan')):

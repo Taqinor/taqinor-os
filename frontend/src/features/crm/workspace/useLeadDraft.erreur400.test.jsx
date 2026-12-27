@@ -3,6 +3,7 @@ import { renderHook, act } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { useLeadDraft } from './useLeadDraft'
+import fieldLabels from './fieldLabels'
 
 // ALEA18 — l'autosave ne réémet JAMAIS une charge déjà refusée en 400 tant que
 // le brouillon n'a pas changé (constaté en direct le 07/10/2026 : 15 PATCH 400
@@ -147,5 +148,121 @@ describe('ALEA18 — autosave et refus 400', () => {
     expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
     await act(async () => { await result.current.retry() })
     expect(crmApi.updateLead).toHaveBeenCalledTimes(2)
+  })
+})
+
+// Gel avant restructuration — le refus vu par la commerciale : un seul envoi, un seul message qui nomme le champ, la saisie
+// reste (écran, brouillon, brouillon gardé en session), « Réessayer » renvoie le même corps. Comportement ACTUEL, défauts compris.
+describe('refus 400 ou 409 — un message, la saisie reste, « Réessayer » renvoie', () => {
+  const REFUSEE = '33.5731104'   // sept décimales : refusée par le serveur factice
+  const LIBELLE_GPS = fieldLabels.gps_lat?.label || 'gps_lat'
+  const refuser = async (options = {}) => {
+    const h = renderHook(() => useLeadDraft(LEAD, { mode: 'edit', currentUserId: 42, ...options }))
+    act(() => { h.result.current.setField('gps_lat', REFUSEE) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    return h
+  }
+
+  it('le message nomme le champ refusé, à l’identique dans le toast et dans l’état de la fiche', async () => {
+    const { result } = await refuser()
+    const message = `Non enregistré — « ${LIBELLE_GPS} » : Format invalide`
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledWith(message)
+    expect(result.current.state.saveError).toBe(message)
+    expect(result.current.saveState).toBe('error')
+  })
+
+  it('la saisie reste : à l’écran, dans le brouillon et dans la brouillon gardé en session', async () => {
+    const { result } = await refuser()
+    expect(result.current.field('gps_lat')).toBe(REFUSEE)
+    expect(result.current.dirty).toBe(true)
+    expect(result.current.state.draft).toEqual({ gps_lat: REFUSEE })
+    expect(JSON.parse(sessionStorage.getItem('taqinor.lead.draft.1'))).toEqual({ draft: { gps_lat: REFUSEE }, note: '' })
+  })
+
+  it('le refus est relayé au champ avec la réponse du serveur, une fois', async () => {
+    const onFieldErrors = vi.fn()
+    await refuser({ onFieldErrors })
+    expect(onFieldErrors).toHaveBeenCalledTimes(1)
+    expect(onFieldErrors).toHaveBeenCalledWith({ gps_lat: ['Format invalide'] })
+  })
+
+  it('plusieurs champs refusés : le message nomme le premier et compte les autres', async () => {
+    crmApi.updateLead.mockImplementation(() => Promise.reject({
+      response: { status: 400, data: { gps_lat: ['Format invalide'], gps_lng: ['Format invalide'], nom: ['Trop long.'] } },
+    }))
+    await refuser()
+    expect(toast.error).toHaveBeenCalledWith(`Non enregistré — « ${LIBELLE_GPS} » : Format invalide (+ 2 autres)`)
+  })
+
+  it('refus sans champ (`detail` seul) : le texte du serveur est affiché tel quel', async () => {
+    crmApi.updateLead.mockImplementation(() => Promise.reject({
+      response: { status: 400, data: { detail: 'Lead verrouillé.' } },
+    }))
+    const { result } = await refuser()
+    expect(toast.error).toHaveBeenCalledWith('Lead verrouillé.')
+    expect(result.current.state.saveError).toBe('Lead verrouillé.')
+    await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+  })
+
+  it('« Réessayer » renvoie le MÊME corps ; un nouveau refus redit le message une fois, sans boucle', async () => {
+    const { result } = await refuser()
+    let rendu
+    await act(async () => { rendu = await result.current.retry() })
+    expect(rendu).toBe(false)
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(2)
+    expect(crmApi.updateLead.mock.calls[1]).toEqual(crmApi.updateLead.mock.calls[0])
+    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { gps_lat: REFUSEE })
+    expect(toast.error).toHaveBeenCalledTimes(2)
+    await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(2)
+    expect(result.current.field('gps_lat')).toBe(REFUSEE)
+  })
+
+  it('« Réessayer » accepté cette fois : la fiche est enregistrée et la brouillon gardé en session vidée', async () => {
+    const { result } = await refuser()
+    crmApi.updateLead.mockImplementation((id, payload) => Promise.resolve({ data: { id, ...payload, date_modification: 'b' } }))
+    let rendu
+    await act(async () => { rendu = await result.current.retry() })
+    expect(rendu).toBe(true)
+    expect(result.current.saveState).toBe('saved')
+    expect(result.current.state.saveError).toBeNull()
+    expect(result.current.dirty).toBe(false)
+    expect(sessionStorage.getItem('taqinor.lead.draft.1')).toBeNull()
+  })
+
+  it('une charge refusée ne repart pas à la fermeture de la fiche', async () => {
+    const { unmount } = await refuser()
+    await act(async () => { unmount(); await vi.advanceTimersByTimeAsync(0) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(sessionStorage.getItem('taqinor.lead.draft.1'))).toEqual({ draft: { gps_lat: REFUSEE }, note: '' })
+  })
+
+  it('le refus ne retient que SA charge : un autre champ modifié fait repartir les deux', async () => {
+    const { result } = await refuser()
+    act(() => { result.current.setField('nom', 'Ali B') })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(2)
+    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { gps_lat: REFUSEE, nom: 'Ali B' })
+  })
+
+  it('tel quel : une panne (ni 400 ni 409) n’est pas un refus, l’envoi repart seul toutes les 1,5 s avec un message à chaque fois', async () => {
+    // Comportement ACTUEL figé, pas un souhait : sans réponse du serveur, rien ne retient la charge. Le même PATCH repart à
+    // chaque délai et le même toast revient, tant que la fiche est ouverte et que la panne dure.
+    crmApi.updateLead.mockImplementation(() => Promise.reject(new Error('Network Error')))
+    const onFieldErrors = vi.fn()
+    const { result } = await refuser({ onFieldErrors })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledWith("Échec d'enregistrement — réessayez.")
+    expect(onFieldErrors).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(2)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(4)
+    expect(toast.error).toHaveBeenCalledTimes(4)
+    expect(crmApi.updateLead.mock.calls.every(([id, corps]) => id === 1 && corps.gps_lat === REFUSEE)).toBe(true)
+    expect(result.current.field('gps_lat')).toBe(REFUSEE)
   })
 })

@@ -2,7 +2,8 @@
 les journées types d'irradiance à ce plan (ACAL1200).
 
 Brouillon de niveau 15 : les pans servis par le calepinage
-(``apps.calepinage.selectors_devis.productible_pose_servi``) ; devis non
+(``apps.calepinage.selectors_devis.productible_pose_servi``), sinon ceux
+DESSINÉS, sans simulation (D-ACAL-386, plan ``estimee``) ; devis non
 brouillon : le plan RANGÉ (``etude_params.pvgis_fige.plan``), jamais la
 simulation vivante. Aucune donnée neuve du calepinage, aucun ombrage ni
 perte de la cascade : seul le plan sert. Ne lève jamais.
@@ -67,6 +68,16 @@ def diagnostic_plan_pose_pompage(devis, *, kwc=None):
         if isinstance(plan, dict) and plan.get('pans'):
             return dict(plan), ''
         return None, 'aucun plan rangé au devis'
+    plan, motif = _plan_simule(devis, kwc)
+    if plan is None:
+        from .pose_dessinee import pans_de_pompage
+        pans = pans_de_pompage(devis, kwc)
+        if pans:  # le motif reste : pourquoi aucune simulation ne sert
+            return {'source': SOURCE_POSE, 'estimee': True, 'pans': pans}, motif
+    return plan, motif
+
+
+def _plan_simule(devis, kwc):
     try:
         from apps.calepinage.selectors_devis import motif_sans_pose, productible_pose_servi
         servi = productible_pose_servi(
@@ -111,8 +122,8 @@ def plan_du_calcul(devis, *, facture, mode_pompe, coordonnees, profils_site):
                                      lon=coords.get('lon'), plan=plan)
         motif = '' if pose else MOTIF_ENSOLEILLEMENT
     if pose:
-        return {'source': SOURCE_POSE, 'pans': plan['pans'],
-                'plan_reference': None, 'motif': None}, pose
+        return dict({'source': SOURCE_POSE, 'pans': plan['pans'], 'plan_reference': None, 'motif': None},
+                    **({'estimee': True} if plan.get('estimee') else {})), pose
     return {'source': 'site_reference', 'pans': [], 'motif': motif or None,
             'plan_reference': {'inclinaison_deg': angle_suppose_deg(),  # le plan des tables du site
                                'aspect_deg': PVGIS_ASPECT_DEG}}, None
@@ -157,7 +168,7 @@ def profils_horaires_pose(*, lat, lon, plan):
     site sert, motif :data:`MOTIF_ENSOLEILLEMENT`) sans GPS ou au moindre
     pan sans réponse — jamais de repli sur la table des villes."""
     pans = (plan or {}).get('pans') or ()
-    poids = [_nombre(pan.get('kwc')) or 0.0 for pan in pans]
+    poids = [_nombre(pan.get('kwc')) or _nombre(pan.get('part')) or 0.0 for pan in pans]
     if lat is None or lon is None or not pans or sum(poids) <= 0:
         return None
     try:

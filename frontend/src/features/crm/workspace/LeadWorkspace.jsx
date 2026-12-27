@@ -322,7 +322,7 @@ export default function LeadWorkspace({
 
   // Archivage : passe TOUJOURS par leaveGuard (flush d'abord) — l'archivage ne
   // peut plus structurellement jeter des éditions non sauvées (tue P1#3).
-  // INCIDENT 02/10/2026 — un lead vivant (« ouissam merbahi ») a été archivé
+  // INCIDENT 02/10/2026 — un lead réel, vivant, a été archivé
   // sans que la commerciale s'en rende compte : aucune question, la fenêtre se
   // refermait, et le lead quittait pipeline, agenda et relances. Désormais
   // ARCHIVER est TOUJOURS demandé en nommant le lead (menu « ⋯ » comme ⌘K —

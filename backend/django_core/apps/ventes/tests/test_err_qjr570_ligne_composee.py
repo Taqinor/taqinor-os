@@ -12,7 +12,6 @@ Run :
         -Modules "apps.ventes.tests.test_err_qjr570_ligne_composee"
 """
 import contextlib
-import unittest
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -535,29 +534,49 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         self.assertEqual(
             (list(LigneDevis.objects.order_by('pk').values()), list(Devis.objects.order_by('pk').values())), avant)
 
-    def _douze_mois(self, devis):
-        """Les barres du PDF et les mois de l'étude horaire du même devis, en kWh entiers. Les constats sûrs
-        (douze mois, même année) sont vérifiés à part, pour que l'échec attendu ne soit que le désaccord."""
+    def test_d_acal_384_les_douze_barres_suivent_l_etude_horaire(self):
+        """Lot 90, D-ACAL-384 — sans pose simulée, le PDF et la page du client répartissaient l'année selon le profil
+        du pays : douze autres mois que l'étude heure par heure du même devis. Un devis envoyé avant la mise en
+        service (ou tant que la clé manque) garde les siens ; l'année imprimée ne bouge pas."""
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.ventes.models import Devis, ShareLink
         from apps.ventes.quote_engine.builder import build_quote_data
         from apps.ventes.quote_engine.productible import production_mensuelle
+        from apps.ventes.quote_engine.residential import charts, render, renderer
 
-        donnees = build_quote_data(devis)
-        etude = [round(mois['production_kwh']) for mois in devis.etude_params['etude_horaire']['mois']]
-        return production_mensuelle(donnees['prod_kwh'], donnees.get('prod_profil_mensuel')), etude
-
-    def test_lot90_barres_et_etude_portent_la_meme_annee(self):
         devis, _user = self._avec_nettoyage(envoye=False)
-        barres, etude = self._douze_mois(devis)
-        self.assertEqual((len(barres), len(etude)), (12, 12))
-        self.assertAlmostEqual(sum(barres), sum(etude), delta=12)
+        devis.lignes.filter(designation__startswith='Nettoyage').delete()  # sa propre coupure change l'année
+        lien = ShareLink.objects.create(devis=devis, company=devis.company)
+        bloc = devis.etude_params['etude_horaire']
+        etude = [m['production_kwh'] for m in bloc['mois']]
+        pays = production_mensuelle(bloc['annuel']['production_kwh'])
 
-    @unittest.expectedFailure  # lot 90, A41 : question posée au fondateur, ne rien corriger avant sa réponse
-    def test_lot90_les_barres_du_pdf_et_l_etude_horaire_disent_les_memes_mois(self):
-        """Sans pose simulée, le PDF répartit la production selon le profil du pays et l'étude heure par heure du
-        même devis selon le lieu et l'inclinaison : même année, douze mois différents (janvier au rapport)."""
-        devis, _user = self._avec_nettoyage(envoye=False)
-        barres, etude = self._douze_mois(devis)
-        self.assertEqual(barres, etude)
+        def lues():
+            relu = Devis.objects.get(pk=devis.pk)
+            with mock.patch.object(charts, 'production_mensuelle', wraps=charts.production_mensuelle) as barres:
+                render.build_html(renderer._augment(build_quote_data(relu)))
+            page = self.client.get('/api/django/ventes/proposal/%s/' % lien.token).json()
+            return {'pdf': barres.call_args.args[0], 'page': page.get('monthly_production'),
+                    'rangé': [m['production_kwh'] for m in relu.etude_params['etude_horaire']['mois']]}
+
+        def verifier(attendus, sources):
+            servies = lues()
+            for source in sources:
+                self.assertEqual(len(servies[source]), 12)
+                for lu, attendu in zip(servies[source], attendus):
+                    self.assertAlmostEqual(lu, attendu, delta=1, msg=source)
+        self.assertGreater(max(abs(a - b) for a, b in zip(etude, pays)), 50)
+        with mock.patch('apps.ventes.selectors_deploiement.instant_barres_de_la_pose', return_value=None) as cle:
+            verifier(etude, ('pdf', 'rangé'))  # brouillon
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now())
+            verifier(pays, ('pdf', 'page'))  # envoyé, clé absente
+            cle.return_value = timezone.now() + timezone.timedelta(hours=1)
+            verifier(pays, ('pdf', 'page'))  # envoyé avant la mise en service
+            cle.return_value = timezone.now() - timezone.timedelta(days=1)
+            verifier(etude, ('pdf', 'page', 'rangé'))  # envoyé après
 
     def test_lot90_un_devis_deja_parti_avec_nettoyage_garde_son_html_et_ses_garanties(self):
         """Lot 90, A42 — les garanties lisent le nom d'un item sans connaître le devis. L'étalon est le rendu de
@@ -974,41 +993,47 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         dites = {li['designation']: (li['avant'], li['apres']) for li in bilan['lignes_changees']}
         self.assertEqual({nom: dites.get(nom) for nom in retirees}, dict.fromkeys(retirees, ('1', None)))
 
-    def _face_aux_lignes_decidees(self, fiche):
-        coffret, pose = 'Coffret de protection AC/DC', "Main d'oeuvre et pose"
+    def test_d_acal_387_l_ancienne_ligne_qui_fait_double_part_et_c_est_dit(self):
+        """Lot 90, D-ACAL-387 — à la révision qui recompose, « Coffret… » et « Main d'oeuvre… » partent (sans rôle,
+        à fiche « protection » ou classés), dites avec leur prix et la ligne composée ; ce qui ne ressemble à rien
+        de composé reste ; le total est la somme de ce qui reste."""
+        from django.db import transaction
+
+        from apps.ventes.domain.modifiabilite import ttc_du_devis
+
+        coffret, pose, transport = 'Coffret de protection AC/DC', "Main d'oeuvre et pose", 'Livraison sur site'
         tableau, installation = 'Tableau De Protection AC/DC', 'Installation'
-        devis, bilan = self._reviser_avec('res_batterie_avec', {
-            coffret: {'fiche': fiche}, pose: {}, 'Gravier de propreté': {}}, (tableau, installation))
-        noms = set(devis.lignes.values_list('designation', flat=True))
-        self.assertLessEqual({tableau, installation}, noms)
-        raisons = [n['raison'] for n in bilan['non_appliquees'] if n['champ'] == 'composition']
-        avis = '%s : gardée, à vérifier : peut faire double avec « %s »'
-        self.assertIn(pose, noms)
-        self.assertIn(avis % (pose, installation), raisons)
-        self.assertIn('Gravier de propreté : ligne hors conception, gardée', raisons)
-        return (coffret in noms, coffret in {li['designation'] for li in bilan['lignes_changees']},
-                avis % (coffret, tableau) in raisons)
-
-    def test_lot90_double_possible_sans_role_ni_fiche_garde_et_dit(self):
-        """Lot 90, C7 (b) — « Coffret… » et « Main d'oeuvre… » sans rôle ni fiche, à côté du tableau et de
-        l'installation décidés : gardées (un vendeur a pu les ajouter), la réponse nomme le double possible."""
-        self.assertEqual(self._face_aux_lignes_decidees(None), (True, False, True))
-
-    def test_lot90_fiche_protection_face_au_coffret_decide_contredite(self):
-        """Lot 90, C7 (a) — la fiche passe avant le nom : une fiche « protection » dit le rôle du tableau décidé, la
-        ligne part et ``lignes_changees`` le dit."""
-        self.assertEqual(self._face_aux_lignes_decidees({'type_fiche': 'protection'}), (False, True, False))
+        restent = {'Gravier de propreté': {}, 'Nettoyage des panneaux': {}, transport: {}}
+        for cas, champs in (('sans rôle', ({}, {})), ('fiche', ({'fiche': {'type_fiche': 'protection'}}, {})),
+                            ('classés', ({'role_devis': 'accessoires'}, {'role_devis': 'installation'}))):
+            with self.subTest(cas=cas), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', {
+                    coffret: champs[0], pose: champs[1], **restent}, (tableau, installation))
+                lignes = {li.designation: li for li in devis.lignes.all()}
+                attendues = {tableau, installation, *restent}
+                self.assertEqual(set(lignes) & {coffret, pose, *attendues}, attendues)
+                self.assertEqual({li['designation']: (li['apres'], li['prix_avant'], li['motif'])
+                                  for li in bilan['lignes_changees'] if li['motif']}, {
+                    nom: (None, '700.00', 'retirée : faisait double avec « %s »' % double)
+                    for nom, double in ((coffret, tableau), (pose, installation))})
+                self.assertFalse([n for n in bilan['non_appliquees'] if 'faire double' in n['raison']])
+                self.assertIn('Gravier de propreté : ligne hors conception, gardée',
+                              [n['raison'] for n in bilan['non_appliquees']])
+                self.assertEqual(bilan['total_ttc_apres'], '%.2f' % ttc_du_devis(devis))
+                self.assertAlmostEqual(devis.total_ht, sum(  # à l'arrondi du TTC à la centaine près
+                    li.quantite * li.prix_unitaire for li in lignes.values() if li.variante != 'sans'), delta=100)
+                transaction.set_rollback(True)
 
     def test_lot90_c15_l_avis_de_double_est_dit_quel_que_soit_le_chemin_de_la_revision(self):
-        """Lot 90, C15 — l'avis n'existait que dans la recomposition : une V1 retouchée à la main, ou révisée sans
-        suivre la conception, gardait les deux lignes sans un mot. Une fois par ligne, par la route."""
+        """Lot 90, C15 — l'avis n'existait que dans la recomposition : une V1 dont le vendeur a verrouillé les
+        quantités, ou révisée sans suivre la conception, gardait les deux lignes sans un mot. D-ACAL-387 : elle les
+        garde toujours. Une fois par ligne, par la route."""
         from django.db import transaction
 
         coffret, pose = 'Coffret de protection AC/DC', "Main d'oeuvre et pose"
         tableau, installation = 'Tableau De Protection AC/DC', 'Installation'
         avis = '%s : gardée, à vérifier : peut faire double avec « %s »'
-        for chemin, etat in (('recomposée', {}), ('retouchée', {'retouche': True}),
-                             ('copie', {'sur_la_conception': False})):
+        for chemin, etat in (('retouchée', {'retouche': True}), ('copie', {'sur_la_conception': False})):
             with self.subTest(chemin=chemin), transaction.atomic():
                 devis, bilan = self._reviser_avec(
                     'res_batterie_avec', {coffret: {}, pose: {}, 'Gravier de propreté': {}}, (tableau, installation),
@@ -1017,6 +1042,58 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 doubles = [n['raison'] for n in bilan['non_appliquees'] if 'faire double' in n['raison']]
                 self.assertEqual(sorted(doubles), [avis % (coffret, tableau), avis % (pose, installation)])
                 transaction.set_rollback(True)
+
+    def test_lot90_c18_le_double_est_dit_meme_quand_l_article_est_classe(self):
+        """Lot 90, C18 — l'avis ne sortait que si l'article de la ligne n'était classé nulle part ; C19 — un nettoyage
+        vendu sous l'article « Installation » n'est jamais le double de la main-d'œuvre."""
+        from django.db import transaction
+
+        coffret, pose, nettoyage = 'Coffret de protection AC/DC', "Main d'oeuvre et pose", 'Nettoyage des panneaux'
+        tableau, installation = 'Tableau De Protection AC/DC', 'Installation'
+        avis = '%s : gardée, à vérifier : peut faire double avec « %s »'
+        ajouts = {coffret: {'role_devis': 'accessoires'}, pose: {'role_devis': 'installation'},
+                  nettoyage: {'role_devis': 'installation'}}
+        attendus = [avis % (coffret, tableau), avis % (pose, installation)]
+        for chemin, etat in (('retouchée', {'retouche': True}), ('copie', {'sur_la_conception': False})):
+            with self.subTest(chemin=chemin), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', ajouts, (tableau, installation), **etat)
+                self.assertEqual(sorted(n['raison'] for n in bilan['non_appliquees'] if 'faire double' in n['raison']),
+                                 attendus)
+                self.assertIn(pose, set(devis.lignes.values_list('designation', flat=True)))
+                transaction.set_rollback(True)
+
+    def test_lot90_c18_un_devis_automatique_ne_se_double_pas_lui_meme(self):
+        from django.db import transaction
+
+        from apps.ventes.domain.revision_lignes import doubles_possibles
+        from apps.ventes.models import Devis
+        from apps.ventes.services import build_devis_auto
+
+        for cas in ('res_batterie_avec', 'agr_pompe_courbe', 'ci_commercial', 'ci_fiches_completes',
+                    'ci_industriel'):
+            with self.subTest(cas=cas), transaction.atomic():
+                company, lead = self._cas(cas)
+                self._tcl()._reglages_de_la_societe(company)
+                devis = build_devis_auto(lead=lead, user=self._utilisateur(company), company=company)
+                devis.lignes.update(ligne_composee=None)
+                self.assertEqual(doubles_possibles(Devis.objects.get(pk=devis.pk)), [])
+                transaction.set_rollback(True)
+
+    def test_lot90_c19_un_nettoyage_n_herite_pas_du_bareme_de_l_installation(self):
+        """Lot 90, C19 — le nettoyage vendu 350 sous l'article « Installation » prenait son barème (5 000)."""
+        v1, user = self._avec_nettoyage(envoye=False)
+        lignes = v1.lignes.filter(designation__startswith='Nettoyage')
+        lignes.update(prix_unitaire=Decimal('350'), prix_manuel=False)
+        Produit.objects.filter(pk=lignes.get().produit_id).update(
+            prix_fixe_ht=Decimal('5000'), prix_par_panneau_ht=Decimal('0'))
+        for nom in ("Main d'oeuvre et pose", 'Installation'):
+            reponse = self._api(user).post('/api/django/ventes/devis-lignes/', {
+                'devis': v1.pk, 'produit': lignes.get().produit_id, 'designation': nom, 'quantite': '1',
+                'prix_unitaire': '4000'}, format='json')
+            self.assertEqual(reponse.status_code, 201, reponse.data)
+            v1.lignes.filter(pk=reponse.data['id']).update(prix_manuel=False)
+        self.assertEqual(lignes.get().prix_unitaire, Decimal('350'))
+        self.assertEqual(v1.lignes.get(designation="Main d'oeuvre et pose").prix_unitaire, Decimal('5000'))
 
     def test_lot90_c16_une_prestation_rangee_panneau_hier_reste_a_la_revision(self):
         """Lot 90, C16 — un « Nettoyage des panneaux » créé avant C8 porte encore le rôle rangé « panneau » : la

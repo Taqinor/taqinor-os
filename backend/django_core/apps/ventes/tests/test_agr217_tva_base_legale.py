@@ -189,6 +189,15 @@ class OnduleurOuBatterieAuPompageTests(_Base):
                 else:
                     self.assertEqual((reponse.status_code, self._messages(reponse)), (201, []), reponse.content)
 
+    def test_lot90_c20_ajouter_une_ligne_seule_avertit_comme_l_editeur(self):
+        type(self.devis).objects.filter(pk=self.devis.pk).update(mode_installation='agricole')
+        for ligne in self._lignes():
+            reponse = self.api.post('/api/django/ventes/devis-lignes/', {**ligne, 'devis': self.devis.pk},
+                                    format='json')
+        self._verifier(reponse, 201)
+        self._verifier(self.api.patch('/api/django/ventes/devis-lignes/%d/' % reponse.data['id'],
+                                      {'quantite': '2'}, format='json'), 200)
+
 
 class LigneViewSetTests(_Base):
     def test_serialiseur_refuse_zero_sans_base(self):

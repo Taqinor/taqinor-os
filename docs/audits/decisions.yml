@@ -10408,3 +10408,69 @@ decisions:
     date: "2026-12-26"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Confirm removal (Recommended) »)"
     taches: []
+  - id: D-ACAL-384
+    question: "Les 12 barres mensuelles d'un devis résidentiel dont la pose n'est pas simulée"
+    options:
+      - cle: etude_horaire
+        texte: "Suivre l'étude heure par heure du même devis"
+      - cle: profil_national
+        texte: "Garder la répartition du profil du pays"
+    reponse: etude_horaire
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Suivre l'étude heure par heure du même devis »)"
+    taches: [ACAL999]
+  - id: D-ACAL-385
+    question: "Onduleur ou batterie ajoutés à la main à un devis de pompage"
+    options:
+      - cle: avertir
+        texte: "Accepter et avertir"
+      - cle: refuser
+        texte: "Refuser l'enregistrement"
+    reponse: avertir
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Accepter et avertir »)"
+    taches: []
+  - id: D-ACAL-386
+    question: "m³/jour d'un devis de pompage en brouillon"
+    options:
+      - cle: pans_dessines
+        texte: "Pans dessinés (inclinaison et orientation des pans du calepinage, sans simulation)"
+      - cle: plan_reference
+        texte: "Rester sur le plan de référence du site"
+    reponse: pans_dessines
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Pans dessinés ») ; étend D-ACAL-325 aux pompages"
+    taches: [ACAL1201]
+  - id: D-ACAL-387
+    question: "Ancienne ligne sans rôle qui peut faire double à la révision (« Coffret de protection AC/DC », « Main d'œuvre et pose »)"
+    options:
+      - cle: retirer
+        texte: "Retirer d'office"
+      - cle: garder_signaler
+        texte: "Garder la ligne et la signaler"
+    reponse: retirer
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Retirer d'office ») ; remplace la décision provisoire de l'orchestrateur (garder et signaler)"
+    taches: []
+  - id: D-ACAL-388
+    question: "ACAL440, seuil de 200 ms"
+    options:
+      - cle: reecrire
+        texte: "Réécrire le seuil"
+      - cle: garder
+        texte: "Garder le seuil de 200 ms"
+    reponse: reecrire
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Réécrire le seuil »)"
+    taches: [ACAL440]
+  - id: D-ACAL-389
+    question: "ACAL2060, limite du 6 décembre"
+    options:
+      - cle: garder_6_decembre
+        texte: "Garder le 6 décembre"
+      - cle: mise_en_ligne
+        texte: "Prendre la date de mise en ligne"
+    reponse: garder_6_decembre
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Garder le 6 décembre ») ; à condition qu'aucune signature ne tombe entre cette date et la mise en ligne : l'orchestrateur recompte en lecture seule sur la vraie base"
+    taches: [ACAL2060]

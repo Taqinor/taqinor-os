@@ -352,10 +352,23 @@ def _roi_principal(devis, base_pose, puissance_kwc, total_sans, total_avec, roi_
                                 **roi_kwargs)
     if base_pose:
         roi["productible_source"] = base_pose["source"]
+    # ACAL999 — les 12 mois de CETTE pose ; sans pose, ceux de l'étude heure par heure (D-ACAL-384).
+    profil = (base_pose or {}).get("kwh_kwc_mensuel") or _mois_de_l_etude_horaire(devis)
+    if profil:
         from apps.ventes.domain.regles_calcul import barres_de_la_pose_ouvertes
-        if barres_de_la_pose_ouvertes(devis):  # ACAL999 — les 12 mois de CETTE pose
-            roi["prod_profil_mensuel"] = base_pose.get("kwh_kwc_mensuel")
+        if barres_de_la_pose_ouvertes(devis):
+            roi["prod_profil_mensuel"] = profil
     return roi
+
+
+def _mois_de_l_etude_horaire(devis):
+    """D-ACAL-384 (fondateur, 27/12/2026) — les douze productions (kWh) de l'étude horaire rangée d'un devis
+    résidentiel, qui ne servent que de RÉPARTITION : l'année imprimée ne change pas. ``None`` sans elles."""
+    if (getattr(devis, "mode_installation", None) or "residentiel") != "residentiel":
+        return None
+    etude = (getattr(devis, "etude_params", None) or {}).get("etude_horaire")
+    lus = [mois.get("production_kwh") for mois in (etude or {}).get("mois") or () if isinstance(mois, dict)]
+    return lus if len(lus) == 12 and all(isinstance(v, (int, float)) and v >= 0 for v in lus) and sum(lus) > 0 else None
 
 
 def _etude_sans_economie_imposee(devis, devis_etude_override, mode_ci):
