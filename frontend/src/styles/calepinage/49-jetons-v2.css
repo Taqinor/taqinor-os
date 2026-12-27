@@ -71,6 +71,7 @@
   --cal-production: rgb(226 181 74);
   --cal-consommation: rgb(31 79 216);
   --cal-perte: rgb(233 164 138);
+  --cal-restant: rgb(47 63 134); /* « Du soleil au réseau » : ce qui reste après la perte */
   --cal-bulle: rgba(12, 19, 53, 0.9);
   --cal-bulle-filet: transparent;
   --cal-bulle-titre: rgb(255 255 255);
@@ -186,6 +187,7 @@
   --cal-refus: rgb(242 107 91);
   --cal-consommation: rgb(108 134 242);
   --cal-perte: rgb(201 120 94);
+  --cal-restant: rgb(122 140 214);
   --cal-bulle: rgba(26, 35, 80, 0.94);
   --cal-bulle-filet: rgba(226, 181, 74, 0.3);
   --cal-bulle-titre: rgb(243 245 251);

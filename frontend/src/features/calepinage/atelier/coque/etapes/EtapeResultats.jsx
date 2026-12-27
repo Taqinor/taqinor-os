@@ -559,7 +559,7 @@ function PointsElectriquesARegler({ calepinageId, parcours }) {
     setParametres(suivants, { state: { etapeChoisie: true } })
   }
   return (
-    <p className="cal-res-sourdine m-0" data-testid="cal-res-points-electriques" role="status">
+    <p className="cal-res-sourdine cal-res-points-electriques m-0" data-testid="cal-res-points-electriques" role="status">
       {n > 1 ? `${n} points électriques restent à régler` : '1 point électrique reste à régler'} : le résultat peut changer.{' '}
       {onglet && <button type="button" className="cal-res-lien" data-testid="cal-res-points-electriques-aller" onClick={aller}>Aller à l’étape Électrique</button>}
     </p>
@@ -903,7 +903,6 @@ export default function EtapeResultats({
       {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
           `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
       {simule && <RendementHorsPlage parcours={parcours} />}
-      {complet && <PointsElectriquesARegler calepinageId={id} parcours={parcours} />}
     </>
   )
   return (
@@ -942,7 +941,8 @@ export default function EtapeResultats({
             <MoisParMois data={data} calepinageId={id} />
             <div className="cal-res-droite">
               <div className="cal-res-alertes" data-zone="alertes-resultat">{alertes}</div>
-              <DuSoleilAuReseau cascade={data?.cascade} note={pertesDuPied.length > 0 ? null : note} publies={pertesPubliees.map((l) => l[4])} />
+              <DuSoleilAuReseau cascade={data?.cascade} note={pertesDuPied.length > 0 ? null : note} publies={pertesPubliees.map((l) => l[4])}
+                avis={<PointsElectriquesARegler calepinageId={id} parcours={parcours} />} />
             </div>
           </section>
           {paves}

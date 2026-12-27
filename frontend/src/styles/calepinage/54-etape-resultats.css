@@ -64,7 +64,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
     inset 0 0 0 1px var(--cal-flottante-filet); }
 .cal-res-heros { padding: 24px 26px; }
 .cal-res-heros::before, .cal-resinc-plafond::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle at 88% 6%, color-mix(in oklch, var(--cal-action) 36%, transparent), transparent 70%); }
+  background: radial-gradient(70% 70% at 88% 6%, color-mix(in srgb, var(--cal-action) 38%, transparent), color-mix(in srgb, var(--cal-action) 6%, transparent) 55%, transparent); }
 .cal-res-heros > *, .cal-resinc-plafond > * { position: relative; }
 /* Lot 92 (maquette v2) — le chiffre, puis sa phrase 10 px dessous ; les pastilles restent au pied de la carte. */
 .cal-res-heros > .cal-res-heros-corps { position: static; flex: none; justify-content: flex-start; }
@@ -72,7 +72,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-heros .cal-res-tuile-label, .cal-res-heros .cal-res-tuile-note,
 .cal-resinc-plafond .cal-res-tuile-label, .cal-resinc-plafond .cal-res-tuile-note { color: var(--color-lune); }
 .cal-res-heros .cal-res-tuile-valeur, .cal-resinc-plafond .cal-res-tuile-valeur {
-  font-size: 58px; color: var(--color-azur-100); }
+  font-size: 58px; color: white; }
 .cal-res-heros .cal-gros, .cal-resinc-plafond .cal-gros { gap: 10px; }
 .cal-res-heros .cal-gros-u, .cal-resinc-plafond .cal-gros-u { font-size: 20px; color: var(--color-lune); }
 /* ACAL1302 (maquette v2) — les deux pastilles « Année basse … » et « Dans N ans … » au pied de la carte héros (28 px, 12 px). */
@@ -210,7 +210,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-poste[data-poste='soleil'] > span:first-child, .cal-res-poste-arrivee > span:first-child { font-weight: 600; }
 .cal-res-piste { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--cal-surface-2); }
 .cal-res-piste > span { display: block; height: 100%; border-radius: 0;
-  background: color-mix(in oklch, var(--color-encre) 62%, var(--cal-consommation)); }
+  background: var(--cal-restant); }
 .cal-res-piste > .cal-res-perte { background: var(--cal-perte); }
 .cal-res-piste-depart { height: 20px; border-radius: 10px; background: var(--cal-marine); }
 .cal-res-piste-arrivee { height: 20px; border-radius: 10px; }
@@ -224,6 +224,8 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-poste-pct { text-align: right; color: var(--cal-texte-2); }
 .cal-res-poste-fort { font-weight: 700; color: var(--cal-texte-1); }
 .cal-res-poste-arrivee { margin-top: 8px; border-top: 1px solid var(--cal-filet); }
+/* L93 (ACAL1302) — la ligne des points électriques DANS la carte, sous « Électricité produite » : au-dessus, elle la baissait de 33 px. */
+.cal-res-points-electriques.cal-res-points-electriques { font-size: 12px; line-height: 1.4; }
 .cal-res-info { margin-top: auto; display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px;
   background: var(--cal-papier); border-radius: var(--cal-rayon-champ); font-size: 13px; line-height: 1.45;
   color: var(--cal-texte-2); }
