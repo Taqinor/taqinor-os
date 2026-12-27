@@ -41,6 +41,9 @@ l'on construit du neuf ou si l'on améliore l'existant.
 Procédure complète : `.claude/skills/go-deep/L5.md`. Tout « go L5 » la suit sans qu'il faille la nommer.
 - Une session neuve par lot, une seule PR ouverte par campagne ; les sessions cloud construisent, le poste prouve.
 - D'abord le tri A-J des tâches ouvertes ; puis les décisions du fondateur en UN lot, au début.
+- Écran neuf ou refait (D-ACAL-377) : recherche obligatoire AVANT la maquette sur trois axes (fonctionnalités, facilité,
+  beauté), plusieurs rounds, forums en français, anglais et arabe ; les décisions sont alors posées avec la maquette
+  (`L5.md` § 3 bis).
 - Preuve au moins cher : CI ; à l'écran AVANT livraison, ERP d'essai du serveur (D-ACAL-376, `scripts/erp-essai/`), pile
   privée en secours ; APRÈS livraison, société d'essai `taqinor-essai` (D-ACAL-375). Coche stricte, clause par clause.
 - Jusqu'à trois L5 en parallèle, un module chacun (pas encore essayé au 26/12).
