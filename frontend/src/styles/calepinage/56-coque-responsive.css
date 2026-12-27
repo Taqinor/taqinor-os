@@ -1837,9 +1837,9 @@
   .cal-coque .cal-panneau-etape-corps { padding-bottom: 99px; }
   /* Panneaux : la puce rend la place du zoom (16 + 74 + 16) ; en sombre « 9 609 kWh » l'allongeait sous lui — elle revient à la ligne. */
   .cal-coque .cal-coque-sur-carte .cal-pan-puce { max-width: calc(100% - 106px); height: auto; min-height: 62px; white-space: normal; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
-  .cal-coque .cal-coque-sur-carte .cal-pan-puce > * { flex: 0 1 auto; min-width: 0; }
-  .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur { padding: 0 8px; }
-  .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur-valeur { white-space: nowrap; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce > * { flex: 0 1 auto; min-width: 0; } .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur { padding: 0 8px; }
+  /* Lot 90 (B77) — une seule rangée, même sans simulation : le libellé et les mots reviennent à la ligne dans leur case, un nombre jamais. */
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce:not(:has(> p, > details[open])) { flex-wrap: nowrap; padding-block: 4px; } .cal-coque .cal-coque-sur-carte .cal-pan-puce :is(.cal-indicateur-libelle, .cal-valeur-texte, summary) { white-space: normal; } .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur-valeur { white-space: nowrap; } .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-pan-puce-omise summary { list-style: none; text-decoration: underline; } .cal-coque .cal-coque-sur-carte .cal-pan-puce :is(.cal-pan-puce-ligne, .cal-pan-puce-long) .cal-indicateur-valeur { white-space: normal; font-size: 0.875rem; line-height: 18px; } .cal-coque .cal-coque-sur-carte .cal-pan-puce > .cal-indicateur { min-width: min-content; }
   /* Résultats : « Mois par mois » et « Du soleil au réseau » prennent la hauteur de leur contenu (« Poussière – 3,0 % » n'est plus coupé). */
   .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 auto; min-height: 448px; max-height: none; grid-template-rows: none; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { min-height: 0; overflow: visible; } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte:not(.cal-res-carte-mois) { contain: none; } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { contain: none; overflow: visible; }
@@ -1941,8 +1941,9 @@
 /* Lot 69 (déplacé de 54-etape-resultats.css : les requêtes de largeur sont ici, garde ACAL1312) — la zone qui défile devient le
    conteneur de hauteur du milieu de Résultats (`100cqh`, voir 54). Cette feuille se charge après la 54 : même cascade. */
 @media (min-width: 1280px) and (min-height: 760px) {
-  .cal-coque[data-expert='0'] .cal-coque-plein:has(> .cal-coque-ecran-hote > .cal-res) { container-type: size; }
-}
+  .cal-coque[data-expert='0'] .cal-coque-plein:has(> .cal-coque-ecran-hote > .cal-res) { container-type: size; } }
+/* Lot 90 (B78) — fenêtre basse (1280 × 720) : hors conteneur, `100cqh` valait toute la FENÊTRE (milieu à 434 px) ; tuiles serrées (54), milieu à la hauteur visible. */
+@media (min-width: 1280px) and (max-height: 759px) { .cal-coque[data-expert='0'] .cal-res { gap: 12px; } .cal-coque[data-expert='0'] .cal-res-tuiles { min-height: 0; } .cal-coque[data-expert='0'] .cal-res-tuile { gap: 2px; padding: 10px 18px; } .cal-coque[data-expert='0'] .cal-res-tuile-corps { gap: 8px; } .cal-coque[data-expert='0'] .cal-res-tuile-valeur { font-size: 32px; } .cal-coque[data-expert='0'] .cal-res-heros .cal-res-tuile-valeur { font-size: 42px; } .cal-coque[data-expert='0'] .cal-res-heros-pastilles { padding-top: 4px; } .cal-coque[data-expert='0'] .cal-res-minibarres { bottom: 38px; } .cal-coque[data-expert='0'] .cal-res-milieu.cal-res-milieu { min-height: 232px; grid-template-rows: minmax(clamp(232px, calc(100dvh - 452px), 448px), auto); } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte-mois.cal-res-carte-mois { gap: 4px; padding: 10px 20px 8px; } }
 
 /* P101-08 — tablette en hauteur : « Modifications non enregistrées » sur une ligne ne laissait que ~65 px au nom, coupé au milieu
    d'un mot (« Calepina / ge 876 ») ; l'état passe sur deux lignes et rend la place au nom. */

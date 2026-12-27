@@ -61,13 +61,15 @@ def diagnostic_plan_pose_pompage(devis, *, kwc=None):
         return None, 'règles d’avant le 21/11'
     if getattr(devis, 'mode_installation', None) != 'agricole':
         return None, 'marché non agricole'
+    etude = getattr(devis, 'etude_params', None)
+    fige = etude.get('pvgis_fige') if isinstance(etude, dict) else None
+    plan = fige.get('plan') if isinstance(fige, dict) else None
+    range_au_devis = dict(plan) if isinstance(plan, dict) and plan.get('pans') else None
     if getattr(devis, 'statut', 'brouillon') != 'brouillon':
-        etude = getattr(devis, 'etude_params', None)
-        fige = etude.get('pvgis_fige') if isinstance(etude, dict) else None
-        plan = fige.get('plan') if isinstance(fige, dict) else None
-        if isinstance(plan, dict) and plan.get('pans'):
-            return dict(plan), ''
-        return None, 'aucun plan rangé au devis'
+        return (range_au_devis, '') if range_au_devis else (None, 'aucun plan rangé au devis')
+    from .inclinaison_residentielle import a_quitte_le_brouillon
+    if range_au_devis and range_au_devis.get('estimee') and a_quitte_le_brouillon(devis):
+        return range_au_devis, ''  # revenu au brouillon : le client a déjà cette eau (D-ACAL-390)
     plan, motif = _plan_simule(devis, kwc)
     if plan is None:
         from .pose_dessinee import pans_de_pompage

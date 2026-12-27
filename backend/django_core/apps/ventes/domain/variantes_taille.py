@@ -76,24 +76,42 @@ def _watt_du_panneau(devis, lignes_panneau):
 
 def _porter_l_option(copie, variante, avant, cible):
     """Un devis à deux options de tailles différentes : la réconciliation vient
-    de porter les DEUX au compte de la plus grande ; l'autre reprend le sien
-    (panneaux, structures et socles qui lui sont propres)."""
-    from .catalogue import (
-        SOCLES_PAR_PANNEAU, STRUCTURES_PAR_PANNEAU, _is_panel, _is_socle,
-        _is_structure)
+    de porter les DEUX au compte de la plus grande ; l'autre reprend ses
+    panneaux (ses structures : :func:`_porter_les_structures`)."""
+    from .catalogue import _is_panel
     from .lignes import _classe_ligne, _lignes_produit, porter_quantite
 
-    propres = [li for li in _lignes_produit(copie) if li.variante == variante]
-    for predicat, ecart in (
-            (_is_panel, avant - cible),
-            (_is_structure, (avant - cible) * STRUCTURES_PAR_PANNEAU),
-            (_is_socle, (avant - cible) * SOCLES_PAR_PANNEAU)):
-        famille = [li for li in propres if li.produit_id
-                   and _classe_ligne(li, predicat)]
-        if famille:
-            dominante = max(famille, key=lambda li: li.quantite or 0)
-            porter_quantite(dominante, max(
-                Decimal('1'), Decimal(str(dominante.quantite)) - ecart))
+    famille = [li for li in _lignes_produit(copie) if li.variante == variante
+               and li.produit_id and _classe_ligne(li, _is_panel)]
+    if famille:
+        dominante = max(famille, key=lambda li: li.quantite or 0)
+        porter_quantite(dominante, max(
+            Decimal('1'), Decimal(str(dominante.quantite)) - (avant - cible)))
+
+
+def _porter_les_structures(copie, quantites, avant, cibles):
+    """D-ACAL-392 (fondateur, 27/12/2026) — CHAQUE ligne de structure, de socle et de kit de fixation suit les
+    panneaux de son option, depuis sa quantité d'origine (``quantites``, par ligne) : la réconciliation ne portait
+    que la plus grosse structure et le plus gros socle, jamais le kit. Une ligne à zéro le reste ; une option non
+    vendue garde sa quantité, comme ses panneaux."""
+    from .catalogue import _is_socle, _is_structure
+    from .classe_ligne import role_stocke
+    from .composition_residentielle import est_kit_de_fixation
+    from .lignes import VARIANTE_SANS, _classe_ligne, _lignes_produit, porter_quantite
+
+    for ligne in _lignes_produit(copie):
+        origine = quantites.get(ligne.pk)
+        role = role_stocke(ligne, copie)  # le rôle rangé (« Rail alu » vendu en structure), sinon les mots
+        porte = (role.startswith('structure') or role == 'socle') if role else (
+            _classe_ligne(ligne, _is_structure) or _classe_ligne(ligne, _is_socle))
+        if not origine or ligne.optionnelle or not (
+                porte or est_kit_de_fixation(ligne.designation, ligne.produit)):
+            continue
+        option = ligne.variante or VARIANTE_SANS
+        voulue = _quantite_ajustee(SimpleNamespace(produit=ligne.produit, quantite=origine),
+                                   Decimal(cibles[option]) / Decimal(avant[option]))
+        if voulue != ligne.quantite:
+            porter_quantite(ligne, voulue)
 
 
 def _porter_les_onduleurs(copie, comptes, watt):
@@ -194,7 +212,7 @@ def _recomposer(copie, echelle, user, source):
     cibles = {option: _entier(Decimal(avant[option]) * Decimal(str(echelle)))
               for option in (VARIANTE_SANS, VARIANTE_AVEC)}
     grande = max(cibles.values())
-    en_place = set(copie.lignes.values_list('pk', flat=True))
+    en_place = dict(copie.lignes.values_list('pk', 'quantite'))
     try:
         with transaction.atomic():
             _reconcilier_au_compte(
@@ -206,6 +224,7 @@ def _recomposer(copie, echelle, user, source):
             for option, cible in cibles.items():
                 if cible != grande:
                     _porter_l_option(copie, option, grande, cible)
+            _porter_les_structures(copie, en_place, avant, cibles)
             phrases = _porter_les_onduleurs(copie, cibles, watt)
             phrases += _porter_le_cable(copie, cibles, watt, source)
             retarifer_forfaits_par_panneau(copie, avertissements=phrases)
