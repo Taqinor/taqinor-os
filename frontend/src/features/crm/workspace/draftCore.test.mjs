@@ -24,6 +24,8 @@ import {
   clesRetenues,
   clesAEnvoyer,
   aVerifier,
+  brouillonAGarder,
+  doutesAGarder,
   usersAvecResponsable,
   DEFAULT_CANAL,
 } from './draftCore.js'
@@ -560,4 +562,48 @@ test('réponse d\'une écriture alors qu\'une autre est en route — aucun doute
   s = reducer(s, { type: 'AILLEURS_FINI', valeurs: { note: 'A' }, reste: null, encore: false, res: { ...FICHE, note: 'A' } })
   assert.deepEqual(clesAEnvoyer(s), ['note'])
   assert.equal(s.draft.note, 'n0')
+})
+
+// Une frappe se juge contre la valeur enregistrée que la fiche TIENT quand elle est faite, jamais contre celle d'un doute ancien.
+const DOUTE_ANCIEN = { note: { origine: 'n0', valeurs: ['erreur'], remise: true } }
+const rouverteApresCollegue = () => initState({ mode: 'edit', lead: { id: 7, note: 'collègue' }, doutes: DOUTE_ANCIEN })
+
+test('doute ancien, fiche rouverte sur la valeur d\'un collègue — la valeur tapée part, même égale à l\'origine du doute', () => {
+  const rouverte = rouverteApresCollegue()
+  assert.deepEqual([clesAEnvoyer(rouverte), aVerifier(rouverte)], [[], ['note']])   // sans frappe : relire d'abord
+  const tapee = saisir(rouverte, { note: 'n0' })
+  assert.deepEqual(clesAEnvoyer(tapee), ['note'])
+  assert.deepEqual(aVerifier(tapee), [])
+  assert.deepEqual(brouillonAGarder(tapee), { note: 'n0' })
+  // La relecture qui suit ne retire pas cette saisie, quoi que le serveur porte.
+  for (const note of ['collègue', 'erreur', 'n0']) {
+    const relue = reducer(tapee, { type: 'SET_SERVER', res: { id: 7, note } })
+    assert.deepEqual(clesAEnvoyer(relue), note === 'n0' ? [] : ['note'])
+    assert.equal(getField(relue, 'note'), 'n0')
+  }
+})
+
+test('doute ancien — retaper la valeur que la fiche tient n\'envoie rien sans relire ; ce que le serveur porte tranche', () => {
+  const tenue = saisir(saisir(rouverteApresCollegue(), { note: 'x' }), { note: 'collègue' })
+  assert.deepEqual([clesAEnvoyer(tenue), aVerifier(tenue)], [[], ['note']])
+  const relue = (note) => reducer(tenue, { type: 'SET_SERVER', res: { id: 7, note } })
+  assert.deepEqual(clesAEnvoyer(relue('erreur')), ['note'])      // l'envoi perdu avait été écrit : la valeur voulue repart
+  assert.equal(relue('erreur').draft.note, 'collègue')
+  assert.deepEqual([clesAEnvoyer(relue('autre')), getField(relue('autre'), 'note')], [[], 'autre'])
+})
+
+test('doute, puis le serveur change sous le brouillon — la frappe se juge comme sans doute, contre la valeur tenue', () => {
+  let s = reducer(envoyer(saisir(initState({ mode: 'edit', lead: FICHE }), { note: 'erreur' })), { type: 'FLUSH_ERROR', error: 'x', perdue: true })
+  s = reducer(s, { type: 'SET_SERVER', res: { id: 7, note: 'collègue' }, encore: true })
+  assert.deepEqual(clesAEnvoyer(saisir(s, { note: 'n0' })), ['note'])
+  assert.deepEqual([clesAEnvoyer(saisir(s, { note: 'collègue' })), aVerifier(saisir(s, { note: 'collègue' }))], [[], ['note']])
+})
+
+test('origine ramenée par la relecture sur une fiche sans geste — gardée comme valeur à vérifier, pas comme saisie', () => {
+  const ramenee = reducer(initState({ mode: 'edit', lead: FICHE, doutes: DOUTE_ANCIEN }), { type: 'SET_SERVER', res: { id: 7, note: 'erreur' } })
+  assert.deepEqual([ramenee.draft.note, ramenee.restored, clesAEnvoyer(ramenee)], ['n0', true, ['note']])
+  assert.deepEqual(brouillonAGarder(ramenee), {})
+  assert.deepEqual(doutesAGarder(ramenee), DOUTE_ANCIEN)
+  const confirmee = reducer(ramenee, { type: 'CLEAR_RESTORED' })     // « OK » du bandeau : c'est maintenant une saisie
+  assert.deepEqual([brouillonAGarder(confirmee), doutesAGarder(confirmee)], [{ note: 'n0' }, {}])
 })

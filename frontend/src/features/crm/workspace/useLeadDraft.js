@@ -88,7 +88,8 @@ function lireDoutes(id) {
 function garder(etat) {
   const { leadId: id } = etat
   if (etat.mode !== 'edit' || id == null) return
-  if (isDirty(etat) || etat.composer.note) writeMirror(id, { draft: brouillonAGarder(etat), note: etat.composer.note })
+  const brouillon = brouillonAGarder(etat)
+  if (Object.keys(brouillon).length || etat.composer.note) writeMirror(id, { draft: brouillon, note: etat.composer.note })
   else clearMirror(id)
   doutesConnus.set(id, doutesAGarder(etat))
   const doutes = doutesAGarder(etat, true)
@@ -96,17 +97,25 @@ function garder(etat) {
   else retirerStockage('session', PREFIXE_DOUTE + id)
 }
 
-// MAJEUR2 — ce qu'UNE fenêtre suit pour un lead : numéros de la dernière lecture demandée, posée et échouée, nombre de ses
-// écritures en attente de réponse, l'écriture de champs EN FILE (une au plus, sans valeur : son corps est lu quand elle part),
-// et si un geste a demandé l'envoi (son échec se dit).
+// MAJEUR2 — ce qu'UNE fenêtre suit pour un lead : numéros de la dernière lecture demandée, posée et échouée (`tue` : échouée
+// sans le dire, une plus récente étant en route), nombre de ses écritures en attente de réponse, l'écriture de champs EN FILE
+// (une au plus, sans valeur : son corps est lu quand elle part), et si un geste a demandé l'envoi (son échec se dit).
 function suiviDe(suivis, id) {
-  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, enAttente: 0, enFile: null, geste: false })
+  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, tue: 0, enAttente: 0, enFile: null, geste: false })
   return suivis.get(id)
 }
 
 /** oublierEchanges — plus aucune écriture attendue (tests, et déconnexion : la session suivante n'attend pas celles d'avant). */
 export function oublierEchanges() { viderEchanges(); dernieresOuvertures.clear(); horsSession.clear(); doutesConnus.clear() }
-if (typeof window !== 'undefined') window.addEventListener(LOGOUT_EVENT, oublierEchanges)
+// Déconnexion : les doutes gardés en session sont ceux de la personne qui part ; la suivante ne renvoie rien à sa place.
+function oublierDoutesGardes() {
+  try {
+    const session = window.sessionStorage
+    const cles = Array.from({ length: session.length }, (_, i) => session.key(i)).filter((cle) => cle?.startsWith(PREFIXE_DOUTE))
+    cles.forEach((cle) => session.removeItem(cle))
+  } catch { /* stockage refusé : rien n'y a été gardé */ }
+}
+if (typeof window !== 'undefined') window.addEventListener(LOGOUT_EVENT, () => { oublierEchanges(); oublierDoutesGardes() })
 
 // Par lead, la dernière fenêtre (le `suivisRef.current` de son hook) à l'avoir ouvert. Un envoi encore en file quand la fiche
 // est rouverte ailleurs garde les valeurs d'AVANT : il ne porte alors que ce que le brouillon en session demande toujours.
@@ -319,7 +328,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // Rend la fiche posée, ou `null` quand cette lecture n'a plus d'objet : fiche quittée, ou lecture plus récente qui
   // prend le relais. Pas de boucle : chaque GET de plus suppose une écriture locale de plus, et seule la dernière
   // lecture demandée est rejouée. Un échec de la dernière lecture est dit à l'écran (`state.nonRelue`).
-  // `discrete` : relecture qui tranche un doute ; son échec ne se dit pas, le doute reste.
+  // `discrete` : relecture qui tranche un doute ; son échec ne lève pas d'erreur, le doute reste.
   const relire = useCallback(async (id, config, { discrete = false } = {}) => {
     const suivi = suiviDe(suivisRef.current, id)
     const echange = echangeDe(id)
@@ -333,16 +342,24 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       try {
         res = (await (config ? crmApi.getLead(id, config) : crmApi.getLead(id))).data
       } catch (err) {
-        if (discrete) { if (numero === suivi.lecture) suivi.lecture -= 1; return null }
-        if (numero === suivi.lecture && stateRef.current.leadId === id) {
-          suivi.echec = numero
-          dispatch({ type: 'RELECTURE', id, echec: true })
+        const derniere = numero === suivi.lecture
+        const ici = stateRef.current.leadId === id
+        const dire = (lecture) => { suivi.echec = lecture; suivi.tue = 0; dispatch({ type: 'RELECTURE', id, echec: true }) }
+        if (discrete) {
+          if (derniere) suivi.lecture -= 1
+          // Son échec se dit quand même si un champ attendait cette lecture pour être tranché (l'écran montre une valeur que
+          // le serveur n'a peut-être pas), ou si une lecture plus ancienne a échoué pendant celle-ci sans pouvoir le dire.
+          if (derniere && ici && (suivi.tue === suivi.lecture || aVerifier(stateRef.current).length)) dire(suivi.lecture)
+          return null
         }
+        if (ici && derniere) dire(numero)
+        else if (ici) suivi.tue = numero
         throw err
       }
       if (stateRef.current.leadId !== id || numero < suivi.posee || !monteeRef.current) return null   // fermée : `finir` s'en charge
       if (ecritures !== echange.ecritures) continue
       suivi.posee = numero
+      suivi.tue = 0
       retenir(echange, id, res)
       dispatch({ type: 'SET_SERVER', res })
       dispatch({ type: 'RELECTURE', id, echec: suivi.echec > numero })
