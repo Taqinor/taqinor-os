@@ -256,7 +256,6 @@ class ReporterTests(_Base):
     def test_reporter_decale_la_touche_ET_les_suivantes(self):
         etapes = self._rafraichir()
         cible, suivante = etapes[0], etapes[1]
-        ecart_initial = suivante.due_at - cible.due_at
         nouvelle = (cible.due_at + datetime.timedelta(days=7)).isoformat()
         resp = self.api.post(
             f'/api/django/crm/relance-etapes/{cible.pk}/reporter/',
@@ -264,8 +263,13 @@ class ReporterTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         cible.refresh_from_db()
         suivante.refresh_from_db()
-        # L'ÉCART entre les touches est préservé : elles ne se téléscopent pas.
-        self.assertEqual(suivante.due_at - cible.due_at, ecart_initial)
+        # La suivante reste après la cible, un jour ouvré, à l'ouverture des
+        # messages : +7 jours tombait à 7 h 30 (le Maroc repasse en GMT le
+        # 20/09), avant l'heure de travail.
+        quand = suivante.due_at.astimezone(CASA)
+        self.assertEqual(quand, _casa(21, 8, 30))
+        self.assertGreater(quand, cible.due_at)
+        self.assertLess(quand.weekday(), 5)
 
     def test_une_touche_deja_traitee_ne_bouge_pas(self):
         etapes = self._rafraichir()
@@ -445,6 +449,64 @@ class ReportSurLesSuivantesTests(TestCase):
 
     def test_cadence_depart_glisse_du_meme_ecart_partout(self):
         self.assertEqual(self._lire('cadence_depart'), [ANCRE_APRES] * 4)
+
+
+class ReportEtJoursDuProtocoleTests(TestCase):
+    """L5S-045 — le dimanche reste le plus proche ; un geste par jour."""
+
+    def setUp(self):
+        gel = frozen(_casa(9, 8))
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.company = _company('mry10-protocole')
+        self.acteur = User.objects.create_user(
+            username='mry10-protocole-u', password='x',
+            role_legacy='responsable', company=self.company)
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Essai suivi 002', owner=self.acteur)
+
+    def _reporter(self, *plan, jours):
+        """Pose ``plan`` (canal, échéance), reporte la première de ``jours``
+        jours et rend les échéances locales des SUIVANTES."""
+        etapes = [
+            RelanceEtape.objects.create(
+                company=self.company, lead=self.lead, cadence='contact',
+                ordre=ordre, canal=canal, libelle=f'Touche {ordre}',
+                due_at=quand, due_date=quand.date(),
+                cadence_depart=ANCRE_AVANT)
+            for ordre, (canal, quand) in enumerate(plan, start=1)]
+        api = APIClient()
+        api.force_authenticate(self.acteur)
+        nouvelle = plan[0][1] + datetime.timedelta(days=jours)
+        resp = api.post(
+            f'/api/django/crm/relance-etapes/{etapes[0].pk}/reporter/',
+            {'due_at': nouvelle.isoformat()}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        for etape in etapes:
+            etape.refresh_from_db()
+        return [etape.due_at.astimezone(CASA) for etape in etapes[1:]]
+
+    def test_le_dimanche_reste_au_13(self):
+        suite = self._reporter(
+            ('appel', _casa(10, 9)), ('appel', _casa(13, 16, 30)), jours=1)
+
+        self.assertEqual(suite, [_casa(13, 16, 30)])
+
+    def test_le_dimanche_glisse_au_20_parce_que_lordre_lexige(self):
+        suite = self._reporter(
+            ('appel', _casa(10, 9)), ('whatsapp', _casa(11, 10)),
+            ('appel', _casa(13, 16, 30)), jours=1)
+
+        self.assertEqual(suite, [_casa(14, 8, 30), _casa(20, 16, 30)])
+
+    def test_constat_deux_appels_recales_tombent_le_meme_jour(self):
+        """Constat : « un geste par jour » (CAD20) n'est pas rejoué ici."""
+        suite = self._reporter(
+            ('appel', _casa(9, 9)), ('appel', _casa(10, 10)),
+            ('appel', _casa(11, 10)), jours=2)
+
+        self.assertEqual(
+            [quand.date() for quand in suite], [datetime.date(2026, 9, 14)] * 2)
 
 
 class RappelDepuisLeJournalTests(_Base):

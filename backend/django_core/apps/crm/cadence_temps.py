@@ -567,8 +567,9 @@ def recaler_suivantes(suivantes, *, delta, ancien, nouveau, company):
 
     Chaque échéance glisse de ``delta`` puis est recalée dans les heures de
     travail de son canal (``horaires.prochain_creneau_appel``). Celle que le
-    protocole avait posée un samedi ou un dimanche, jours fermés aux autres
-    touches, garde son jour. Et aucune ne passe avant celle qui la précédait.
+    protocole avait posée un dimanche, jour fermé aux autres touches, reste un
+    dimanche : le plus proche de la date décalée (CAD23) ; de même pour un
+    samedi. Et aucune ne passe avant celle qui la précédait.
     """
     plancher = None
     resultat = []
@@ -581,6 +582,18 @@ def recaler_suivantes(suivantes, *, delta, ancien, nouveau, company):
     return resultat
 
 
+def _samedi_le_plus_proche(vise, heure, plancher):
+    """Le samedi le plus proche de ``vise``, à ``heure``, jamais avant
+    ``plancher`` (CAD23 ne dit que le dimanche)."""
+    ecart = (5 - vise.weekday() + 3) % 7 - 3
+    samedi = datetime.datetime.combine(
+        vise.date() + datetime.timedelta(days=ecart), heure,
+        tzinfo=horaires.CASABLANCA)
+    while plancher is not None and samedi < plancher:
+        samedi += datetime.timedelta(days=7)
+    return samedi
+
+
 def _echeance_recalee(etape, delta, company, plancher):
     """L'échéance d'UNE étape suivante, jamais avant ``plancher``."""
     canal = etape.canal or 'appel'
@@ -591,14 +604,15 @@ def _echeance_recalee(etape, delta, company, plancher):
     if jour >= 5 and horaires.fenetre_du_jour(
             prevue.date(), company, canal=canal) is None:
         # Jour fermé à une touche ordinaire : c'est le protocole qui l'a
-        # voulue là. Le même jour de semaine, le plus proche de la visée.
+        # voulue là. Elle garde son jour de semaine et son heure.
         dimanche, samedi = jour == 6, jour == 5
-        ecart = (jour - vise.weekday() + 3) % 7 - 3
-        vise = datetime.datetime.combine(
-            vise.date() + datetime.timedelta(days=ecart), prevue.time(),
-            tzinfo=horaires.CASABLANCA)
-        while plancher is not None and vise < plancher:
-            vise += datetime.timedelta(days=7)
+        if dimanche:
+            vise = horaires.dimanche_le_plus_proche(
+                datetime.datetime.combine(
+                    vise.date(), prevue.time(), tzinfo=horaires.CASABLANCA),
+                prevue.time(), plancher=plancher)
+        else:
+            vise = _samedi_le_plus_proche(vise, prevue.time(), plancher)
     elif plancher is not None:
         vise = max(vise, plancher)
     return horaires.prochain_creneau_appel(
