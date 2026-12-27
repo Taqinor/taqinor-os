@@ -326,12 +326,75 @@ export function neufChiffresTel(q) {
   return chiffres.length >= 9 ? chiffres.slice(-9) : ''
 }
 
-const telFinitPar = (tel, neuf) => (tel ?? '').replace(/\D/g, '').endsWith(neuf)
+// Sans accents ni majuscules ; traits d'union, apostrophes et espaces répétés
+// valent une espace (« Kénitra » = « kenitra », « Fatima-Zahra » = « fatima zahra »).
+const texteNormalise = (v) => (v ?? '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/[\s'’-]+/g, ' ')
+  .trim()
+
+// Numéro sans indicatif marocain ni 0 de tête.
+const numeroNational = (tel) => (tel ?? '')
+  .replace(/\D/g, '')
+  .replace(/^(00212|212)/, '')
+  .replace(/^0/, '')
+
+// Numéro tapé en partie : ses chiffres (sans espaces ni ponctuation) et, s'il
+// commence par 0, +212 ou 00212, le début du numéro national qu'il désigne.
+function numeroTape(q) {
+  const brut = (q ?? '').trim()
+  if (!/^[\d\s+().\-/]+$/.test(brut)) return { chiffres: '', debut: '' }
+  const compact = brut.replace(/[\s().\-/]/g, '')
+  return {
+    chiffres: brut.replace(/\D/g, ''),
+    debut: /^(\+212|00212|0)/.test(compact)
+      ? compact.replace(/^(\+212|00212)/, '').replace(/\D/g, '').replace(/^0/, '')
+      : '',
+  }
+}
+
+// Texte cherché d'un lead, préparé une seule fois par objet : un lead modifié
+// est un nouvel objet, donc préparé à nouveau.
+const textesCherches = new WeakMap()
+
+function texteCherche(l) {
+  let t = textesCherches.get(l)
+  if (!t) {
+    const nom = texteNormalise(l.nom)
+    const prenom = texteNormalise(l.prenom)
+    t = {
+      // Un champ par ligne : une recherche ne recolle jamais deux champs.
+      texte: [
+        `${prenom} ${nom}`.trim(),
+        `${nom} ${prenom}`.trim(),
+        texteNormalise(l.societe),
+        texteNormalise(l.email),
+        texteNormalise(l.ville),
+        // WREF (fondateur 21/08) — le code que le CLIENT reçoit sur l'écran de
+        // succès du site (« Votre référence : TQ-XXXX ») doit retrouver le
+        // lead — c'était tout son intérêt. (code_parrainage vit sur Client.)
+        texteNormalise(l.client_ref),
+        texteNormalise(l.client_ref_provisoire),
+      ].join('\n'),
+      numeros: [l.telephone, l.whatsapp].filter(Boolean).map((brut) => ({
+        brut,
+        chiffres: brut.replace(/\D/g, ''),
+        national: numeroNational(brut),
+      })),
+    }
+    textesCherches.set(l, t)
+  }
+  return t
+}
 
 export function filterLeads(leads, filters, { myUsername } = {}) {
   const f = { ...EMPTY_FILTERS, ...(filters ?? {}) }
-  const q = f.q.trim().toLowerCase()
-  const telQ = neufChiffresTel(f.q)
+  const saisie = f.q.trim()
+  const q = texteNormalise(saisie)
+  const telQ = neufChiffresTel(saisie)
+  const { chiffres, debut } = numeroTape(saisie)
   const today = todayLocalISO()
   const weekEnd = endOfWeekLocalISO()
   return (leads ?? []).filter((l) => {
@@ -373,21 +436,13 @@ export function filterLeads(leads, filters, { myUsername } = {}) {
     // MRY16 — 7 tentatives = la cadence contact au complet sans contact
     // (Protocole de rappel v3, MRY4 : 6 appels + 5 WhatsApp au maximum).
     if (f.tentatives === '7plus' && (l.nb_tentatives ?? 0) < 7) return false
-    if (!q) return true
-    return (
-      (l.nom ?? '').toLowerCase().includes(q) ||
-      (l.prenom ?? '').toLowerCase().includes(q) ||
-      (l.societe ?? '').toLowerCase().includes(q) ||
-      (l.email ?? '').toLowerCase().includes(q) ||
-      (l.telephone ?? '').includes(f.q.trim()) ||
-      (l.whatsapp ?? '').includes(f.q.trim()) ||
-      (telQ !== '' && (telFinitPar(l.telephone, telQ) || telFinitPar(l.whatsapp, telQ))) ||
-      (l.ville ?? '').toLowerCase().includes(q) ||
-      // WREF (fondateur 21/08) — le code que le CLIENT reçoit sur l'écran de
-      // succès du site (« Votre référence : TQ-XXXX ») doit retrouver le
-      // lead — c'était tout son intérêt. (code_parrainage vit sur Client.)
-      (l.client_ref ?? '').toLowerCase().includes(q) ||
-      (l.client_ref_provisoire ?? '').toLowerCase().includes(q)
-    )
+    if (!saisie) return true
+    const { texte, numeros } = texteCherche(l)
+    return texte.includes(q) || numeros.some((n) => (
+      n.brut.includes(saisie) ||
+      (chiffres !== '' && n.chiffres.includes(chiffres)) ||
+      (debut !== '' && n.national.startsWith(debut)) ||
+      (telQ !== '' && n.chiffres.endsWith(telQ))
+    ))
   })
 }

@@ -638,3 +638,86 @@ test('montant de devis à deux options : le total servi est repris tel quel', ()
   const lead = { devis: [D(1, '48500.00', { option_acceptee: null })] }
   assert.equal(latestDevisTotal(lead), 48500)
 })
+
+const idsTrouves = (leads, q) => filterLeads(leads, { q }).map((l) => l.id)
+
+test('recherche : accents et majuscules sont ignorés, dans les deux sens', () => {
+  const leads = [
+    { id: 1, stage: 'NEW', nom: 'Essai', ville: 'Kénitra' },
+    { id: 2, stage: 'NEW', nom: 'Témoin', societe: 'ELECTRICITE MODELE', ville: 'Safi' },
+  ]
+  for (const q of ['kenitra', 'KENITRA', 'Kénitra']) assert.deepEqual(idsTrouves(leads, q), [1], q)
+  assert.deepEqual(idsTrouves(leads, 'temoin'), [2])
+  assert.deepEqual(idsTrouves(leads, 'électricité modèle'), [2])
+})
+
+test('recherche : « Prénom Nom » et « Nom Prénom », noms composés compris', () => {
+  const leads = [
+    { id: 1, stage: 'NEW', nom: 'Essai', prenom: 'Nadia' },
+    { id: 2, stage: 'NEW', nom: 'El Exemple', prenom: 'Fatima-Zahra' },
+  ]
+  for (const q of ['Nadia Essai', 'essai nadia', '  Nadia   Essai ']) {
+    assert.deepEqual(idsTrouves(leads, q), [1], q)
+  }
+  for (const q of ['Fatima-Zahra El Exemple', 'El Exemple Fatima Zahra', 'fatima zahra']) {
+    assert.deepEqual(idsTrouves(leads, q), [2], q)
+  }
+  // Deux champs sans rapport ne se recollent pas.
+  assert.deepEqual(idsTrouves([{ id: 3, stage: 'NEW', nom: 'Essai', ville: 'Safi' }], 'essai safi'), [])
+})
+
+test('recherche : un numéro tapé en partie, avec espaces, 0, +212 ou 00212', () => {
+  const leads = [
+    { id: 1, stage: 'NEW', nom: 'A', telephone: '+212600012345' },
+    { id: 2, stage: 'NEW', nom: 'B', telephone: '0711 22 33 44' },
+    { id: 3, stage: 'NEW', nom: 'C', whatsapp: '00212 6 99 88 77 66' },
+  ]
+  for (const q of ['06000', '06 00 01', '+212 6000', '00212 6000', '600012345', '12345']) {
+    assert.deepEqual(idsTrouves(leads, q), [1], q)
+  }
+  for (const q of ['071122', '+212 7 11', '00212711', '223344', '711223344']) {
+    assert.deepEqual(idsTrouves(leads, q), [2], q)
+  }
+  for (const q of ['069988', '06 99 88', '+212 699', '0699887766']) {
+    assert.deepEqual(idsTrouves(leads, q), [3], q)
+  }
+  // Un début « 0… » ou « +212… » désigne le début du numéro, pas son milieu.
+  assert.deepEqual(idsTrouves(leads, '0223'), [])
+})
+
+test('recherche : le texte d’un lead est préparé une seule fois, pas à chaque frappe', () => {
+  let lectures = 0
+  const lead = { id: 1, stage: 'NEW', nom: 'Essai', get ville() { lectures += 1; return 'Safi' } }
+  for (const q of ['s', 'sa', 'saf', 'safi']) assert.deepEqual(idsTrouves([lead], q), [1], q)
+  assert.equal(lectures, 1)
+  // Un lead modifié arrive comme un nouvel objet : il est préparé à nouveau.
+  assert.deepEqual(idsTrouves([{ id: 1, stage: 'NEW', nom: 'Essai', ville: 'Rabat' }], 'rabat'), [1])
+})
+
+test('recherche : filtrer 1 530 leads d’essai prend 50 ms au plus (médiane)', () => {
+  const leads = Array.from({ length: 1530 }, (_, i) => ({
+    id: i,
+    stage: 'NEW',
+    nom: `Nom-Essai ${i}`,
+    prenom: `Prénom ${i % 40}`,
+    societe: `Société Modèle ${i % 90}`,
+    email: `contact${i}@exemple.invalid`,
+    ville: i % 3 ? 'Kénitra' : 'Salé',
+    telephone: `+2126000${String(i).padStart(5, '0')}`,
+    whatsapp: `06 11 ${String(i).padStart(6, '0')}`,
+    client_ref: `TQ-${i}`,
+  }))
+  const frappes = ['k', 'kenitra', 'essai 12', '06000', '+212 6 00', 'zzzz']
+  const durees = []
+  for (let passe = 0; passe < 5; passe += 1) {
+    for (const q of frappes) {
+      const debut = performance.now()
+      filterLeads(leads, { q })
+      durees.push(performance.now() - debut)
+    }
+  }
+  durees.sort((a, b) => a - b)
+  const mediane = durees[Math.floor(durees.length / 2)]
+  console.log(`# mesure : médiane ${mediane.toFixed(2)} ms, max (première passe comprise) ${durees.at(-1).toFixed(2)} ms`)
+  assert.ok(mediane <= 50, `médiane ${mediane.toFixed(2)} ms`)
+})
