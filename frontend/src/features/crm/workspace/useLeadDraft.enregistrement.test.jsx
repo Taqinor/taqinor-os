@@ -487,7 +487,7 @@ describe('valeur voulue, égale à une copie périmée de la fiche', () => {
     await repondre('perdue')
     expect(base.ville).toBe('Rabat')
     expect(h.result.current.dirty).toBe(true)
-    await attendre(DELAI_MS)
+    await attendre(10 * DELAI_MS)   // l'envoi suivant attend la reprise après une panne
     await repondre()
     expect(base.ville).toBe('Fès')
     expect(h.result.current.dirty).toBe(false)
