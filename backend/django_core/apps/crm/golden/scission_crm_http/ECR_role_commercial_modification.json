@@ -66,15 +66,15 @@
   "devis_auto": {
    "catalogue_ci": null,
    "manquants": [
-    "facture hiver"
+    "Facture mensuelle (MAD/mois)"
    ],
    "manquants_detail": [
     {
      "champ": "facture_hiver",
-     "label": "facture hiver"
+     "label": "Facture mensuelle (MAD/mois)"
     }
    ],
-   "message": "Manque : facture hiver",
+   "message": "Manque : Facture mensuelle (MAD/mois)",
    "mode_pompe": null,
    "pret": false,
    "requis": [

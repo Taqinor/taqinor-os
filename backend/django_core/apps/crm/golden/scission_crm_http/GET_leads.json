@@ -70,20 +70,20 @@
     "devis_auto": {
      "catalogue_ci": null,
      "manquants": [
-      "facture hiver",
+      "Facture mensuelle (MAD/mois)",
       "ville"
      ],
      "manquants_detail": [
       {
        "champ": "facture_hiver",
-       "label": "facture hiver"
+       "label": "Facture mensuelle (MAD/mois)"
       },
       {
        "champ": "ville",
        "label": "ville"
       }
      ],
-     "message": "Manque : facture hiver, ville",
+     "message": "Manque : Facture mensuelle (MAD/mois), ville",
      "mode_pompe": null,
      "pret": false,
      "requis": [
@@ -370,20 +370,20 @@
     "devis_auto": {
      "catalogue_ci": null,
      "manquants": [
-      "facture hiver",
+      "Facture mensuelle (MAD/mois)",
       "ville"
      ],
      "manquants_detail": [
       {
        "champ": "facture_hiver",
-       "label": "facture hiver"
+       "label": "Facture mensuelle (MAD/mois)"
       },
       {
        "champ": "ville",
        "label": "ville"
       }
      ],
-     "message": "Manque : facture hiver, ville",
+     "message": "Manque : Facture mensuelle (MAD/mois), ville",
      "mode_pompe": null,
      "pret": false,
      "requis": [
@@ -670,20 +670,20 @@
     "devis_auto": {
      "catalogue_ci": null,
      "manquants": [
-      "facture hiver",
+      "Facture mensuelle (MAD/mois)",
       "ville"
      ],
      "manquants_detail": [
       {
        "champ": "facture_hiver",
-       "label": "facture hiver"
+       "label": "Facture mensuelle (MAD/mois)"
       },
       {
        "champ": "ville",
        "label": "ville"
       }
      ],
-     "message": "Manque : facture hiver, ville",
+     "message": "Manque : Facture mensuelle (MAD/mois), ville",
      "mode_pompe": null,
      "pret": false,
      "requis": [
