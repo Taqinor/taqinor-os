@@ -94,11 +94,13 @@ export function useChampInitial(champId) {
       if (!el) return false
       el.closest('details')?.setAttribute('open', '')
       el.scrollIntoView?.({ block: 'center' })
-      el.focus?.()
-      return true
+      if (document.activeElement !== el) el.focus?.()
+      return document.activeElement === el
     }
-    if (viser()) return undefined
-    const t = setInterval(() => { if (viser() || ++essais >= 50) clearInterval(t) }, 100)
+    // Lot 92 — la fenêtre qui s'ouvre pose elle-même le curseur sur son premier champ, parfois APRÈS nous :
+    // le champ visé est tenu trois passes de suite (300 ms) avant de lâcher, au lieu d'une seule.
+    let tenus = viser() ? 1 : 0
+    const t = setInterval(() => { tenus = viser() ? tenus + 1 : 0; if (tenus >= 3 || ++essais >= 50) clearInterval(t) }, 100)
     return () => clearInterval(t)
   }, [champId])
 }
