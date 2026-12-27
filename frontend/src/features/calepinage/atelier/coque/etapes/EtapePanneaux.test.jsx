@@ -1373,15 +1373,16 @@ describe('étape Panneaux — sur la carte', () => {
   it.each([
     ['0.97', '1', 'accès solaire 97 %plein soleil 100 %', true],
     ['0.93', '0.93', 'tous les panneaux : accès solaire 93 %', false],
-  ])('ACAL2088 — légende chiffrée, plage %s → %s', (accesMin, accesMax, texte, rampeEntiere) => {
-    choisirPaletteAcces('atelier')
+    ['0.9', '1', 'OmbragéAccès solaire des panneaux : de 90 % à 100 %Plein soleil', true, true], // lot 91 (P1) — Tablette.dc.html
+  ])('ACAL2088 — légende chiffrée, plage %s → %s', (accesMin, accesMax, texte, rampeEntiere, tablette = false) => {
+    choisirPaletteAcces('atelier'); if (tablette) vi.stubGlobal('matchMedia', (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} }))
     monterConstructeur({ carte: true })
     Object.assign(document.getElementById('rp9-heatmap-toggle').dataset, { accesMin, accesMax })
     // La pose enregistrée sert d'autres valeurs : la plage publiée (celle qui teinte) l'emporte.
     rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { panels: [{}, {}], solarAccess: { values: [0.2, 0.4] } } }] }) } })
     const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
     expect(bloc).toHaveTextContent(texte)
-    expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(31, 59, 115) 0%')).toBe(rampeEntiere)
+    expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(31, 59, 115) 0%')).toBe(rampeEntiere); vi.unstubAllGlobals()
   })
 
   it('ACAL1501 — puce : la production servie avant simulation se dit « estimation, hors ombres proches », celle d’une simulation complète « simulation »', async () => {
@@ -1824,8 +1825,7 @@ describe('étape Panneaux — sur la carte', () => {
     rendre()
     const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
     const titre = within(bloc).getByRole('button', { name: 'Ensoleillement de chaque panneau' })
-    expect(bloc).toHaveTextContent('Ombragé')
-    expect(bloc).toHaveTextContent('Plein soleil')
+    for (const mot of ['Ombragé', 'Plein soleil']) expect(bloc).toHaveTextContent(mot)
     // la rampe de la maquette (palette « atelier » posée par l'écran), lue de la MÊME fonction que la carte
     const fond = bloc.querySelector('.cal-pan-degrade').style.background
     expect(fond).toContain('rgb(31, 59, 115) 0%')

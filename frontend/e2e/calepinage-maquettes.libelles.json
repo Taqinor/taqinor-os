@@ -571,8 +571,6 @@
       "Étapes",
       "Panneaux",
       "Puissance",
-      "Production · estimation",
-      "De la facture",
       "Zoomer",
       "Dézoomer",
       "Ensoleillement de chaque panneau",
@@ -591,7 +589,6 @@
       "Couvrir la facture",
       "Recommandé",
       "Le plus de panneaux",
-      "dépasse la consommation",
       "Raccorder les panneaux"
     ],
     "acceptes_absents": [
@@ -610,6 +607,18 @@
       {
         "libelle": "les retirer coûte peu de production",
         "raison": "Dépend de l’état : le bloc n’existe que si des panneaux reçoivent moins de soleil que le seuil de la société (l’ombre de la cheminée dans la maquette) ; le banc n’a pas posé de panneau à l’ombre."
+      },
+      {
+        "libelle": "De la facture",
+        "raison": "Accepté (D-ACAL-204) : le quatrième chiffre est « De la consommation »."
+      },
+      {
+        "libelle": "dépasse la consommation",
+        "raison": "Dépend des données : l’écran écrit la part servie (« ≈ 53 % de la consommation ») ; aucune donnée servie ne dit qu’elle est dépassée."
+      },
+      {
+        "libelle": "Production · estimation",
+        "raison": "Dépend de l’état : le banc a simulé, l’écran dit « Production · 1re année » (D-ACAL-213) ; sans simulation il dit « Production · estimation »."
       }
     ]
   },

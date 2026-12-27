@@ -784,8 +784,8 @@
   .cal-coque .cal-panneau-etape-pied { padding: 12px 20px 18px; }
   /* Tablette.dc.html : le bouton du pied fait 56 px, rayon 15, 16 px graisse 700 (le 52 / 14 / 15 est celui de Main à 1440). */
   .cal-coque .cal-panneau-etape-pied .cal-bouton-or-plein { height: 56px; border-radius: 15px; font-size: 1rem; }
-  .cal-coque .cal-pan-legende { width: 238px; }
-  .cal-coque .cal-pan-lecteur { left: calc(16px + 238px + 12px); gap: 12px; }
+  .cal-coque .cal-pan-legende { width: 238px; } .cal-coque.cal-coque[data-expert='0'][data-etape='panneaux'] .cal-coque-statut #rp9-jeu-reglages { display: none; } /* lot 91 : il se dit au Toit, où l'on dessine un pan */
+  .cal-coque .cal-pan-lecteur { left: calc(16px + 238px + 12px); gap: 12px; } @media (min-width: 1180px) and (min-height: 600px) { .cal-coque[data-avance='0'] .cal-carte-soleil > * { bottom: 24px; } }
   .cal-coque .cal-pan-curseur { width: 190px; }
 
   /* ACAL2093 — Tablette.dc.html : poignée de 28 × 64 px collée au bord gauche du panneau (à 280 px de son haut), rayon
@@ -1834,7 +1834,7 @@
 /* Électrique : la barre de connexion flotte sur la carte (la carte la réserve, cadrageZoneLibre.js) ; le corps du panneau garde en fin de
    défilement la hauteur du pied collé (12 + 56 + 18 + 1 de filet + 12 d'air) : « Comparer avec 1 autre onduleur » n'y reste jamais dessous. */
 @media (min-width: 1024px) and (max-width: 1279px) and (min-height: 600px) {
-  .cal-coque .cal-panneau-etape-corps { padding-bottom: 99px; }
+  .cal-coque .cal-panneau-etape-corps { padding-bottom: 99px; } .cal-coque[data-avance='0'] .cal-carte-soleil > .cal-pan-legende { min-height: 60px; padding: 0 14px; } .cal-coque[data-avance='0'] .cal-carte-soleil > .cal-pan-lecteur { height: 60px; } .cal-coque[data-avance='0'] .cal-pan-lecture { width: 48px; height: 48px; border-radius: 13px; } .cal-coque[data-avance='0'] .cal-pan-curseur { gap: 8px; } .cal-coque[data-avance='0'] .cal-pan-curseur-tete > span { display: none; } .cal-coque[data-avance='0'] .cal-pan-lecteur .cal-segmente { border-radius: 13px; } .cal-coque[data-avance='0'] .cal-pan-lecteur .cal-segmente > button { height: 44px; border-radius: 10px; font-size: 0.875rem; } .cal-coque[data-avance='0'] .cal-pan-heure::-webkit-slider-thumb { width: 18px; height: 18px; } .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { right: calc(var(--cal-libre-droite) + 8px); } .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right .maplibregl-ctrl-group button { width: 46px; height: 48px; }
   /* Panneaux : la puce rend la place du zoom (16 + 74 + 16) ; en sombre « 9 609 kWh » l'allongeait sous lui — elle revient à la ligne. */
   .cal-coque .cal-coque-sur-carte .cal-pan-puce { max-width: calc(100% - 106px); height: auto; min-height: 62px; white-space: normal; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
   .cal-coque .cal-coque-sur-carte .cal-pan-puce > * { flex: 0 1 auto; min-width: 0; } .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur { padding: 0 8px; }
