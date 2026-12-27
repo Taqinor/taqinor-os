@@ -1,4 +1,4 @@
-PRÊT À JUGER 07b70fe383
+PRÊT À JUGER b4ccce6efa
 
 # Lot 92, cloud A (serveur) : rapport
 
@@ -9,7 +9,8 @@ Branche `lot92/cloud-a-serveur`, avec `origin/dev-lot92` (fe49e6fd9c) fusionnée
 - **QUANTITÉ ET PRIX QUI CHANGENT, nouvelles variantes seulement** : devis à deux options de tailles différentes, avec des kits ou des structures communs aux deux. Exemple rejoué : 12 et 14 panneaux,
   14 kits, × 0,8 donne 10 et 11 panneaux ; **12 kits avant, 11 après**. Aucun devis existant ne bouge.
 - Q1 vert, Q2 fermé, une correction pour Q3, deux textes proposés pour Q4.
-- Plus aucune question ouverte pour le fondateur : la pente de la fiche sans pan dessiné est répondue (D-ACAL-394).
+- **Une question ouverte pour le fondateur**, sur la date dite par la liste : voir R5. La pente de la fiche sans pan dessiné est répondue (D-ACAL-394).
+- **Pour cloud B** : la phrase de « Réviser le devis » (R1) et les lectures du générateur de devis (R3).
 - Le chiffre « 78 sur 89 » n'est **pas vérifié** : voir Q4.
 
 ## Q1, `check_forme_code` : vert, 726eff246c
@@ -89,3 +90,70 @@ Preuves, 82 tests, OK :
   enregistrement ? »), avec ma recommandation d'accepter. Il a répondu lui-même « Accepter cette attente ». Je ne la marque donc pas « à confirmer ». Elle est inscrite (de194cf334) sur mes branches `lot91`
   et `lot92` seulement, ce qui explique que vous ne l'ayez pas vue. Vous pouvez la lui faire redire avant de cocher.
 - Les autres tâches ouvertes demandent un écran, PVGIS, ou un geste de l'orchestrateur : aucun test à écrire au serveur.
+
+## R1, les trois phrases
+
+| Défaut | Vient de | État |
+|---|---|---|
+| L92J-1, « La conception affiche l'onduleur repris… » à tort | serveur | corrigé, 354f7d71ef |
+| L92J-2, « fiche à compléter » écrite deux fois | serveur | corrigé, 354f7d71ef |
+| L92J-3, « qu'en resynchronisant cette nouvelle version » | écran | pour cloud B |
+
+- **L92J-1 et 2**, `calepinage/services/devis_apercu.py`. La raison est dite une seule fois, à côté de l'onduleur annoncé. La phrase sur la conception ne reste que si la conception montre encore l'onduleur
+  de l'original ; elle ne redit plus la raison.
+- Test : le chemin réel par les routes, copie d'un onduleur à fiche incomplète. La carte Électrique montre l'onduleur du devis, l'aperçu n'a plus d'écart.
+- Quatre textes attendus par les anciens tests ont été réécrits en conséquence. À rejouer à l'écran sur 1118 et 1122.
+- **L92J-3** : `frontend/src/features/calepinage/atelier/coque/etapes/EtapeResultats.jsx`, l. 185 à 188 (`phraseReviserSurLaConception`), et son test l. 1503. Au serveur, la nouvelle version est composée sur la
+  conception du lead, reliée au calepinage, puis marquée à jour si aucune ligne ne doit changer (`ventes/conception/brouillons.py`, `reviser_sur_la_conception`). Texte proposé pour la fin de la phrase :
+  « Si votre pose demande d'autres lignes, « Resynchroniser le devis » (étape Documents) les montre avant de les changer. »
+
+## R2, les vignettes de la liste : b4ccce6efa
+
+- **Où vont les 6 s** : pas dans la liste, d'après la mesure L92J-ACAL2173. La réponse arrive en 0,8 s, les vignettes suivent d'une dizaine de millisecondes, et 24 ou 50 lignes prennent le même temps. Le reste est le
+  démarrage de l'ERP dans le navigateur, page rechargée. **Je n'ai pas mesuré ce démarrage** : il demande l'ERP d'essai.
+- **Ce qui était quand même à corriger au serveur** : chaque carte recevait l'image d'origine en taille entière, gardée 5 minutes seulement par le navigateur.
+- **Maintenant** : la liste sert une image réduite à 640 px, gardée 7 jours. Son adresse porte sa version (`?vignette=<version>`), donc une image redéposée est revue aussitôt. L'original n'est relu qu'une fois.
+  La même adresse sans `?vignette=` sert toujours l'original, pour la fiche.
+- **Ordre de grandeur**, sur quatre captures du dépôt et non sur de vrais rendus : 1,7 à 2,2 Mo deviennent 9 à 24 Ko, pour 70 à 150 ms de calcul par image, la première fois seulement.
+- La première ouverture après la mise en service paiera donc ce calcul pour chaque image de la page. Rien à changer à l'écran.
+
+## R3, catalogue indisponible et 502
+
+- **Le catalogue n'est pas la cause.** `GET calepinage/calepinages/<id>/modules-disponibles/` : 20 requêtes, avec ou sans 40 modules ajoutés ; 0,08 s, et 0,25 s avec 40 modules et une grosse simulation rangée.
+  L'écran l'attend 20 s, deux fois si rien ne répond : le message veut dire que le serveur était occupé, ou qu'il a répondu une erreur.
+- **La lecture lourde est à l'ouverture du générateur** : `GET crm/leads/?page_size=200`. `DevisGenerator.jsx` l. 816 à 820 lit tous les clients et tous les leads par pages de 200, jusqu'à 8 à la fois.
+  Mesuré ici, sans autre charge : 200 leads à deux devis = 1,1 s et 1,4 Mo ; 50 leads = 0,25 s. Le code du CRM note 17 s pour la même page sur un serveur chargé (`crmSlice.js` l. 100).
+- L'ERP d'essai n'a que 6 places (2 processus de 3) et 1,5 processeur : une seule ouverture du générateur peut toutes les prendre. Le nombre de requêtes de cette page est fixe (14) ; je n'y ai rien changé.
+- **Pour cloud B** : faire comme la page des leads, qui a déjà réglé ce problème : pages de 50 (`LEADS_PAGE_SIZE`), 3 à la fois au plus (`concurrency: 3`).
+- **La cause des 502 n'est pas prouvée.** Une lenteur seule ne donne pas un 502. Des 502 groupés, sur des adresses sans rapport, qui disparaissent au rejeu, ressemblent à un processus tué, par exemple faute de
+  mémoire (1 100 Mo pour l'essai). Deux lectures le diront, sur le serveur :
+
+```bash
+docker inspect essai-django --format 'tué faute de mémoire : {{.State.OOMKilled}}, redémarrages : {{.RestartCount}}'
+```
+
+```bash
+docker logs --since 72h essai-django 2>&1 | grep -E "SIGKILL|WORKER TIMEOUT|Booting worker" | tail -20
+```
+
+## R4, ACAL2060
+
+Déjà écrite au rapport du lot 91, section N4, avec la ligne à lire. La commande, en lecture seule :
+
+```bash
+docker compose exec -T django_core python manage.py acal_dryrun_coupures_signature
+```
+
+## R5, D-ACAL-365 et le « Then » d'ACAL2173 : la question au fondateur
+
+> Je recommande de garder la liste rapide : quand l'onduleur choisi aurait changé depuis la simulation, elle affiche « simulation du JJ/MM » sans la dire périmée, et c'est l'ouverture du dossier qui le dit ; d'accord ?
+
+- **L'écart** : le « Then » demande que chaque ligne juge elle-même sa péremption d'après l'onduleur, et que les anciennes simulations soient recalculées une fois. D-ACAL-365 laisse ce jugement à l'ouverture.
+- **L'autre choix** coûtait environ 5 s et 3 050 requêtes pour 50 lignes, pour un plafond de 12.
+- Si la réponse est oui, le « Then » d'ACAL2173 est à réécrire ainsi. Si c'est non, il reste à construire.
+
+## Contrôles de R1 et R2
+
+- Modules de test qui touchent l'aperçu du devis, plus vignettes, contrats, budget de requêtes et rattachements : verts, sauf un.
+- **Le seul rouge** : `test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents`, rouge aussi avant R2. Ma base locale trie en `C.UTF-8`, donc « É » après « z » ; la CI le jugera.
+- Trois fichiers de test d'écran qui lisent ces deux contrats : 218 tests, verts. Gardes vertes sur b4ccce6efa.
