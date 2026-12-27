@@ -136,7 +136,7 @@ describe('AidePosee', () => {
   })
 
   it('une nouveauté montrée est signalée vue', () => {
-    const neuf = { ...gestes[5], etat: 'nouveau' }
+    const neuf = { ...gestes.find((g) => g.cle === 'creer_devis'), etat: 'nouveau' }
     render(<Ecran ancres={[neuf.ancre]} donnees={donnees({ paliers: [{ gestes: [neuf] }] })} />)
     expect(signalerOuverture).toHaveBeenCalledWith(neuf.cle)
   })
