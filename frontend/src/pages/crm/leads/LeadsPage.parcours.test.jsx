@@ -1470,4 +1470,23 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     expect(bouton('Bravo')).toBeNull()
     expect(bouton('Alpha')).not.toBeNull()
   })
+
+  it('une relecture partie avant un changement d\'étape ne l\'efface pas', async () => {
+    serveur(lead(1, 'Alpha'), lead(2, 'Bravo'))
+    monter({ url: VUE_LISTE_ + '&archived=tous' })
+    await attendreLead('Alpha')
+    await userEvent.click(coche('Alpha'))
+    portes.fiche = porte()
+    await masse('Archiver')
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1, expect.anything()))
+
+    await userEvent.click(within(ligne('Alpha')).getByText(STAGE_LABELS[PREMIERE]))
+    await userEvent.selectOptions(within(ligne('Alpha')).getByRole('combobox'), SECONDE)
+    await userEvent.tab()
+    await waitFor(() => expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE]))
+    await portes.fiche.ouvrir()
+    await reposer()
+    expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE])
+    expect(within(ligne('Alpha')).getByRole('button', { name: 'Restaurer' })).toBeInTheDocument()
+  })
 })

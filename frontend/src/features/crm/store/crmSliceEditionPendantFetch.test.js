@@ -3,7 +3,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import reducer, {
   fetchLeads, fetchClients, updateLead, createLead, leadsChunkReceived,
   leadPatchedFromServer, leadRelu, leadsRetires, leadsAbsorbes,
-  archiveLead, restoreLead, deleteLead,
+  archiveLead, restoreLead, deleteLead, leadStagePatched, relireLeads,
 } from './crmSlice'
 import crmApi from '../../../api/crmApi'
 import { dedupeInFlight } from '../../../lib/thunkHelpers'
@@ -18,7 +18,7 @@ import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 // LB7 / PERF-CRM — seul le transport réseau est simulé ; le thunk, la
 // pagination parallèle (`fetchAllPages`) et le réducteur sont les VRAIS.
-vi.mock('../../../api/crmApi', () => ({ default: { getLeads: vi.fn() } }))
+vi.mock('../../../api/crmApi', () => ({ default: { getLeads: vi.fn(), getLead: vi.fn() } }))
 
 const lead = (id, stage = NEW_STAGE) => ({ id, nom: `L${id}`, stage })
 
@@ -610,5 +610,91 @@ describe('un geste pendant le passage d’une liste à l’autre (actifs, archiv
     let st = reducer(passer(ACTIFS, [actif(2), actif(1)], TOUS), deleteLead.fulfilled({ id: 1 }, 'd', 1))
     st = recevoir(st, TOUS, 'f2', [actif(2), actif(1)])
     expect(ids(st)).toEqual([2])
+  })
+})
+
+/* Une réponse plus ancienne que le dernier changement connu ne s'applique pas. */
+describe('relecture d’un lead dépassée par un changement plus récent', () => {
+  const nouveauStore = () => {
+    const store = configureStore({ reducer: { crm: reducer } })
+    store.dispatch(fetchLeads.pending('f', {}))
+    store.dispatch(fetchLeads.fulfilled({ results: [lead(1), lead(2)] }, 'f', {}))
+    return store
+  }
+  const etape = (store) => store.getState().crm.leads.find((l) => l.id === 1)?.stage
+  const lectures = () => {
+    const reponses = []
+    crmApi.getLead.mockImplementation(() => new Promise((resolve, reject) => {
+      reponses.push({ rendre: (l) => resolve({ data: l }), refuser: (status) => reject({ response: { status } }) })
+    }))
+    return reponses
+  }
+  const ecriture = { id: 1, data: { stage: CONTACTED_STAGE } }
+  const partie = (store, n) => vi.waitFor(() => { expect(crmApi.getLead).toHaveBeenCalledTimes(n) })
+
+  beforeEach(() => { crmApi.getLead.mockReset() })
+
+  it('la date de modification départage : plus ancienne = ignorée, égale ou plus récente = appliquée', () => {
+    const store = nouveauStore()
+    const datee = (stage, heure) => ({ ...lead(1, stage), date_modification: `2026-02-02T${heure}Z` })
+    store.dispatch(leadPatchedFromServer(datee(CONTACTED_STAGE, '10:00:01')))
+    store.dispatch(leadRelu(datee(NEW_STAGE, '10:00:00')))
+    expect(etape(store)).toBe(CONTACTED_STAGE)
+    store.dispatch(leadRelu(datee(NEW_STAGE, '10:00:01')))
+    expect(etape(store)).toBe(NEW_STAGE)
+  })
+
+  it('un changement arrivé pendant la lecture : le lead est relu une fois de plus', async () => {
+    const store = nouveauStore()
+    const reponses = lectures()
+    const fin = store.dispatch(relireLeads([1]))
+    store.dispatch(updateLead.pending('u', ecriture))
+    store.dispatch(updateLead.fulfilled(lead(1, CONTACTED_STAGE), 'u', ecriture))
+    reponses[0].rendre(lead(1))
+    await partie(store, 2)
+    expect(etape(store)).toBe(CONTACTED_STAGE)
+    reponses[1].rendre({ ...lead(1, CONTACTED_STAGE), nom: 'Relu' })
+    expect(await fin).toBe(true)
+    expect(store.getState().crm.leads[0]).toMatchObject({ nom: 'Relu', stage: CONTACTED_STAGE })
+    expect(crmApi.getLead).toHaveBeenCalledTimes(2)
+  })
+
+  it('étape glissée, écriture en cours : la relecture ne ramène pas la carte en arrière', async () => {
+    const store = nouveauStore()
+    const reponses = lectures()
+    store.dispatch(leadStagePatched({ id: 1, stage: CONTACTED_STAGE }))
+    store.dispatch(updateLead.pending('u', ecriture))
+    const fin = store.dispatch(relireLeads([1]))
+    reponses[0].rendre({ ...lead(1), nom: 'Relu' })
+    await fin
+    expect(store.getState().crm.leads[0]).toMatchObject({ nom: 'Relu', stage: CONTACTED_STAGE })
+    // l'écriture échoue : l'écran repose l'ancienne étape
+    store.dispatch(updateLead.rejected(null, 'u', ecriture, 'refus'))
+    store.dispatch(leadStagePatched({ id: 1, stage: NEW_STAGE }))
+    expect(etape(store)).toBe(NEW_STAGE)
+  })
+
+  it('deux relectures du même lead : la première, plus lente, n’écrase pas la seconde', async () => {
+    const store = nouveauStore()
+    const reponses = lectures()
+    const lente = store.dispatch(relireLeads([1]))
+    const rapide = store.dispatch(relireLeads([1]))
+    reponses[1].rendre(lead(1, CONTACTED_STAGE))
+    await rapide
+    reponses[0].rendre(lead(1))
+    await partie(store, 3)
+    expect(etape(store)).toBe(CONTACTED_STAGE)
+    reponses[2].rendre(lead(1, CONTACTED_STAGE))
+    await lente
+    expect(etape(store)).toBe(CONTACTED_STAGE)
+  })
+
+  it('introuvable : le lead sort de la liste', async () => {
+    const store = nouveauStore()
+    const reponses = lectures()
+    const fin = store.dispatch(relireLeads([1]))
+    reponses[0].refuser(404)
+    expect(await fin).toBe(true)
+    expect(store.getState().crm.leads.map((l) => l.id)).toEqual([2])
   })
 })

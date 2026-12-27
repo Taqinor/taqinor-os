@@ -76,6 +76,26 @@ function retirerLeads(state, ids) {
   if (state.fetchLeadsInFlight) oublierDansLeVol(state, ids)
 }
 
+// Tout changement local d'un lead compte : une lecture partie avant lui est dépassée.
+function compterChangement(state, ids) {
+  for (const id of ids) state.leadsChangements[id] = (state.leadsChangements[id] ?? 0) + 1
+}
+
+function etapeEnEcriture(state, arg, pas) {
+  if (arg?.data?.stage == null) return
+  state.leadsEtapesEnEcriture[arg.id] = Math.max(0, (state.leadsEtapesEnEcriture[arg.id] ?? 0) + pas)
+}
+
+// Une lecture plus ancienne que la version connue ne s'applique pas ; pendant
+// l'écriture d'une étape, l'étape affichée reste (la carte ne revient pas).
+function relireLigne(state, lead) {
+  const connu = state.leads.find((l) => l.id === lead?.id) ?? state.leadsEditedDuringFetch[lead?.id]
+  if (!connu) placerLead(state, lead)
+  else if (!(Date.parse(lead.date_modification) < Date.parse(connu.date_modification))) {
+    placerLead(state, state.leadsEtapesEnEcriture[lead.id] ? { ...lead, stage: connu.stage } : lead)
+  }
+}
+
 // Un lead relu seul entre dans la liste affichée, y change ou en sort.
 function placerLead(state, lead) {
   if (lead?.id == null) return
@@ -285,17 +305,28 @@ const crmSlice = createSlice({
     leadsEditedDuringFetch: {},
     leadsCreatedDuringFetch: [],
     leadsRemovedDuringFetch: [],
+    // Par lead : nombre de changements locaux, et d'étapes en cours d'écriture.
+    leadsChangements: {},
+    leadsEtapesEnEcriture: {},
   },
   reducers: {
     setSelectedClient(state, action) { state.selectedClient = action.payload },
     clearError(state) { state.error = null },
     // AERR100 — une autosauvegarde réussie change SA seule ligne (aucun
     // GET /leads) : même fusion que updateLead.fulfilled.
-    leadPatchedFromServer(state, action) { fusionnerLead(state, action.payload) },
-    leadRelu(state, action) { placerLead(state, action.payload) },
-    leadsRetires(state, action) { retirerLeads(state, action.payload) },
+    leadPatchedFromServer(state, action) {
+      compterChangement(state, [action.payload.id])
+      fusionnerLead(state, action.payload)
+    },
+    leadRelu(state, action) { relireLigne(state, action.payload) },
+    leadsTouches(state, action) { compterChangement(state, action.payload) },
+    leadsRetires(state, action) {
+      compterChangement(state, action.payload)
+      retirerLeads(state, action.payload)
+    },
     // Fusion : les fiches absorbées sont archivées par le serveur, sans relecture.
     leadsAbsorbes(state, action) {
+      compterChangement(state, action.payload)
       for (const id of action.payload) {
         const connu = state.leads.find((l) => l.id === id) ?? state.leadsEditedDuringFetch[id]
         if (connu) placerLead(state, { ...connu, is_archived: true })
@@ -307,8 +338,10 @@ const crmSlice = createSlice({
     // PATCH échoue (retour-arrière).
     leadStagePatched(state, action) {
       const { id, stage } = action.payload
-      const lead = state.leads.find(l => l.id === id)
-      if (lead) lead.stage = stage
+      compterChangement(state, [id])
+      for (const lead of [state.leads.find(l => l.id === id), state.leadsEditedDuringFetch[id]]) {
+        if (lead) lead.stage = stage
+      }
     },
   },
   extraReducers: (builder) => {
@@ -391,42 +424,61 @@ const crmSlice = createSlice({
       })
       .addCase(updateLead.pending, (state, action) => {
         state.leadUpdateSeq[action.meta.arg.id] = action.meta.requestId
+        etapeEnEcriture(state, action.meta.arg, 1)
       })
+      .addCase(updateLead.rejected, (state, action) => { etapeEnEcriture(state, action.meta.arg, -1) })
       .addCase(updateLead.fulfilled, (state, action) => {
+        etapeEnEcriture(state, action.meta.arg, -1)
         if (isStaleResourceUpdate(state.leadUpdateSeq, action.payload.id, action.meta.requestId)) return
+        compterChangement(state, [action.payload.id])
         fusionnerLead(state, action.payload)
       })
-      .addCase(archiveLead.fulfilled, (state, action) => { fusionnerLead(state, action.payload, true) })
-      .addCase(restoreLead.fulfilled, (state, action) => { fusionnerLead(state, action.payload, true) })
+      .addCase(archiveLead.fulfilled, (state, action) => {
+        compterChangement(state, [action.payload.id])
+        fusionnerLead(state, action.payload, true)
+      })
+      .addCase(restoreLead.fulfilled, (state, action) => {
+        compterChangement(state, [action.payload.id])
+        fusionnerLead(state, action.payload, true)
+      })
       .addCase(deleteLead.fulfilled, (state, action) => {
         // VX96 — payload = { id, corbeille_id } (soft-delete réversible).
-        retirerLeads(state, [action.payload?.id ?? action.payload])
+        const id = action.payload?.id ?? action.payload
+        compterChangement(state, [id])
+        retirerLeads(state, [id])
       })
   },
 })
 
 export const {
   setSelectedClient, clearError, leadStagePatched, leadPatchedFromServer,
-  leadRelu, leadsRetires, leadsAbsorbes,
+  leadRelu, leadsTouches, leadsRetires, leadsAbsorbes,
 } = crmSlice.actions
 
 // L5F-111/112 — après un geste, seuls les leads touchés sont relus (3 à la
 // fois). Introuvable (404) = il sort de la liste. Rend `false` si une lecture
-// a échoué autrement : à l'écran de relire alors la liste.
-export const relireLeads = (ids) => async (dispatch) => {
+// a échoué autrement : à l'écran de relire alors la liste. Un lead changé
+// PENDANT sa lecture est relu une fois de plus : la réponse est dépassée.
+export const relireLeads = (ids) => async (dispatch, getState) => {
   const file = [...ids]
+  const changements = (id) => getState().crm.leadsChangements[id]
   let complet = true
-  const suivant = async () => {
-    while (file.length) {
-      const id = file.shift()
-      try {
-        dispatch(leadRelu((await crmApi.getLead(id, { suppressErrorToast: true })).data))
-      } catch (err) {
-        if (err?.response?.status === 404) dispatch(leadsRetires([id]))
-        else complet = false
-      }
+  const relireUn = async (id) => {
+    const avant = changements(id)
+    let suite
+    try {
+      suite = leadRelu((await crmApi.getLead(id, { suppressErrorToast: true })).data)
+    } catch (err) {
+      if (err?.response?.status !== 404) { complet = false; return }
+      suite = leadsRetires([id])
     }
+    if (changements(id) === avant) dispatch(suite)
+    else file.push(id)
   }
+  const suivant = async () => {
+    while (file.length) await relireUn(file.shift())
+  }
+  dispatch(leadsTouches(ids))
   await Promise.all(Array.from({ length: Math.min(3, file.length) }, suivant))
   return complet
 }
