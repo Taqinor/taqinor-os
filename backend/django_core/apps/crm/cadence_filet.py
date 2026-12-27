@@ -27,6 +27,7 @@ from .cadence_config import (
     q_etape,
 )
 from .cadence_reperes import _lead_premier_argument
+from .portee_selectors import peut_contacter
 from .cadence_plan import (
     _a_un_historique_client,
     _recaler_file,
@@ -184,8 +185,8 @@ def assurer_prochaine_etape_apres_succes(lead, user,
     # L'instance peut être périmée (même précaution que `cloturer_cadence`).
     lead.refresh_from_db(
         fields=['stage', 'perdu', 'is_archived', 'ne_plus_contacter'])
-    if (lead.perdu or lead.is_archived or lead.exemple  # K7
-            or getattr(lead, 'ne_plus_contacter', False)):
+    if (lead.perdu or lead.is_archived
+            or not peut_contacter(lead)):  # opposition, et exemple (K7)
         return None
     if lead.stage in (stages.SIGNED, stages.COLD):
         return None
@@ -542,9 +543,12 @@ def _poser_etape_visite(lead, *, cle, ordre, quand, devis_id=None,
         # COCKPIT-CONTRÔLE — recalage sur la nouvelle date de visite : un
         # déplacement du MOTEUR (l'origine suit, rien n'est compté).
         return deplacer_echeance_etape(etape, echeance)
+    canal = _canal_configure(config)
+    if not peut_contacter(lead, canal):
+        return None
     return RelanceEtape.objects.create(
         company=lead.company, lead=lead, cadence=VISITE_CADENCE, ordre=ordre,
-        canal=_canal_configure(config), libelle=libelle or config['libelle'], cle=cle,
+        canal=canal, libelle=libelle or config['libelle'], cle=cle,
         template_cle=config['template_cle'],
         due_at=echeance,
         due_date=echeance.astimezone(horaires.CASABLANCA).date(),
@@ -697,6 +701,8 @@ def poser_rappel_subvention(lead, user=None):
         vise=timezone.now() + datetime.timedelta(days=1),
         note='Posée automatiquement : dossier de subvention accordé — délai '
              'interne, jamais écrit au client.')
+    if etape is None:
+        return None
     if etape.cle != CLE_RAPPEL_FDA:
         etape.cle = CLE_RAPPEL_FDA
         etape.save(update_fields=['cle'])
@@ -1292,6 +1298,8 @@ def _poser_etape_de_filet(lead, *, note, cle='', libelle='', canal=None,
         # COCKPIT-CONTRÔLE — un filet DÉPLACÉ par le moteur : l'origine suit
         # l'échéance, aucun report n'est compté.
         return deplacer_echeance_etape(ouverte, quand)
+    if not peut_contacter(lead, canal):
+        return None
     return RelanceEtape.objects.create(
         company=lead.company, lead=lead, cadence='generique', ordre=1,
         canal=canal, libelle=libelle, cle=cle, template_cle=template_cle,
