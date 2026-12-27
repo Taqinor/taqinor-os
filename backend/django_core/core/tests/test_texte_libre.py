@@ -106,7 +106,8 @@ class LectureEtDocumentTests(SimpleTestCase):
     def test_d_chl5_92_nombre_nu_masque_au_technicien_lu_par_le_bureau(self):
         for texte, lu in (('Karim 12K', f'Karim {T.MENTION}'), ('onduleur à 18 500', f'onduleur à {T.MENTION}'),
                           ('marge de 20 %', f'marge de {T.MENTION}'), ('DH 63', T.MENTION),
-                          ('Huawei 10K, pente 15 %', 'Huawei 10K, pente 15 %')):
+                          ('Huawei 10K, pente 15 %', f'Huawei {T.MENTION}, pente 15 %'),
+                          ('Huawei 10 kW, pente 15 %', 'Huawei 10 kW, pente 15 %')):
             with self.subTest(texte=texte):
                 self.assertEqual(T.sans_montant(texte, TECH), lu)
                 self.assertEqual(T.sans_montant(texte, BUREAU), texte)
@@ -123,7 +124,7 @@ class LectureEtDocumentTests(SimpleTestCase):
     def test_d_chl5_92_la_recherche_ne_dit_pas_le_nombre_masque(self):
         self.assertTrue(T.lu_seulement_dans_un_montant(['Karim 12K'], '12K'))
         self.assertFalse(T.lu_seulement_dans_un_montant(['Karim 12K'], 'Karim'))
-        self.assertFalse(T.lu_seulement_dans_un_montant(['Huawei 10K'], '10K'))
+        self.assertFalse(T.lu_seulement_dans_un_montant(['Huawei 10 kW'], '10'))
 
     def test_d_chl5_92_un_document_garde_le_nombre_nu(self):
         for texte in ('Karim 12K', '30 % à la commande', 'remise de 15 %', 'onduleur à 18 500'):

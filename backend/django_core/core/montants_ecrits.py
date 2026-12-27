@@ -8,7 +8,7 @@ jamais une expression à part. Deux MODES, ici aussi (``sans_montant``) :
 LECTURE (seule l'expression part) et ACTE (la ligne entière part).
 Une détection PLUS LARGE, à part (D-CHL5-92) : ``portees_pour_lecteur_sans_droit``
 y ajoute le nombre NU qui ressemble à un prix (« Karim 12K », « 18 500 »,
-« 20 % ») sauf si un des ``CONTEXTES_TECHNIQUES`` lui est attaché. Elle sert
+« 20 % ») sauf si un des ``CONTEXTES_TECHNIQUES`` le touche. Elle sert
 le texte libre LU par un compte interne sans le droit (``core.texte_libre``) et
 les gardes d'écriture de ce même texte (``apps.visites.textes_reserves``), qui
 doivent reconnaître ce que la lecture a masqué : jamais un document, un nom de
@@ -48,7 +48,7 @@ du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un nombre nu aille
 (« 96 panneaux », « 3 jours », « 10 mm² », une date, « 15 % du solde ») ; un
 mot qui commence comme une devise (« européenne », « Eurotherm »)."""
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import namedtuple
 from decimal import Decimal
 
@@ -682,216 +682,240 @@ def portees(texte):
 # --- D-CHL5-92 : le nombre NU qui ressemble à un prix --------------------------
 #: Des milliers écrits avec un séparateur : « 18 500 », « 18.500 », « 18'500 ».
 _GROUPES = rf"\d{{1,3}}(?:[{_ESP}.,'’]\d{{3}})+"
-_AVANT_NU = rf"(?<![\w/.,°#=@&])(?<!\w-)(?<!\d[{_ESP}])"
+_AVANT_NU = rf"(?<![\w/°#@&])(?<!\d[.,])(?<!\w-)(?<!\d[{_ESP}])"
 #: Les FORMES d'un prix nu : « 12K » (k), « 2M » (m), quatre chiffres ou plus
 #: (long), un pourcentage (pct). Un nombre collé à une lettre, une date ou une
 #: référence (« SUN2000 », « 15/01/2027 », « 2026-0412 ») n'a aucune de ces formes.
+#: « 12K » et « 2M » n'ont AUCUN contexte technique : seule une unité écrite juste
+#: derrière (« 10 k W », « 2 MΩ ») en fait autre chose qu'un prix.
 _FORMES_DE_PRIX = {
     'k': re.compile(
-        rf"{_AVANT_NU}\d+(?:[.,]\d+)?(?:[{_ESP}]?k?[{_ESP}]?[/–-][{_ESP}]?\d+(?:[.,]\d+)?)?[{_ESP}]?k\b(?!-?\w)"
-        r"(?!\s?(?:ohms?|Ω|va|w|wc|wh|g|m|v|a|hz|btu)\b)", re.IGNORECASE),
+        rf"{_AVANT_NU}(?:{_GROUPES}|\d+(?:[.,]\d+)?)(?:[{_ESP}]?k?[{_ESP}]?[/–-][{_ESP}]?\d+(?:[.,]\d+)?)?[{_ESP}]?k\b"
+        rf"(?!\w|-[A-Z]*\d|[{_ESP}](?:ohms?|Ω|(?-i:VA|W|Wc|Wh|V|Hz|BTU))(?![\w'’]))", re.IGNORECASE),
     'm': re.compile(rf"{_AVANT_NU}\d+(?:[.,]\d+)?[{_ESP}]?M\b(?!-?\w|['’]|\.\s+[A-ZÀ-Ý])(?!\s?(?:[Oo]hms?|Ω)\b)"),
     'long': re.compile(
-        rf"{_AVANT_NU}(?:{_GROUPES}(?:[.,]\d{{1,2}})?[{_ESP}]?[-–/][{_ESP}]?{_GROUPES}|\d{{2,}}00[-–]\d{{2,}}00"
-        rf"|{_GROUPES}|\d{{4,}}|\d{{1,3}}(?:[.,]\d{{1,2}})?[{_ESP}]mille\b)(?:[.,]\d{{1,2}})?"
-        rf"(?!\w|/\d|[.,:]\d|-\w|[{_ESP}]\d|[{_ESP}]?(?:%|k\b))", re.IGNORECASE),
+        rf"(?:(?<=\+)\d{{1,3}}(?:[{_ESP}]\d{{2,4}}){{3,}}"
+        rf"|{_AVANT_NU}(?:{_GROUPES}(?:[.,]\d{{1,2}})?[{_ESP}]?[-–/][{_ESP}]?{_GROUPES}|\d{{2,}}00[-–]\d{{2,}}00"
+        rf"|{_GROUPES}|\d{{1,3}}(?:[.,]\d{{1,2}})?[{_ESP}]mille\b)(?:[.,]\d{{1,2}})?"
+        rf"|(?<![\w/°#@&])(?<!\d[.,])(?<!\w-)\d{{4,}}(?:[{_ESP}]\d{{4}}(?!\d))*(?:[.,]\d{{1,2}})?)"
+        rf"(?!\w|/\d|[.,:]\d|-\w|[{_ESP}]?(?:%|k\b))", re.IGNORECASE),
     'pct': re.compile(
-        rf"(?<![\w.,/])(?<!\w-)\d+(?:[.,]\d+)?[{_ESP}]?(?:%(?!\w)|pour\s?cents?\b|pct\b)", re.IGNORECASE),
+        rf"(?<![\w/])(?<!\d[.,])(?<!\w-)(?:{_GROUPES}|\d+)(?:[.,]\d+)?[{_ESP}]?"
+        r"(?:%(?!\w)|pour\s?cents?\b|pct\b)", re.IGNORECASE),
 }
 
+#: Une unité ÉCRITE DERRIÈRE le nombre. Celles qui sont aussi un mot (« va », « ma »,
+#: « pas », « a ») gardent leurs majuscules ; ni « min » (« 4500 min » : au moins), ni
+#: « fois », ni « mois » (« 4500 mois ») n'en sont une ici.
 _UNITES = (
-    rf"[{_ESP}]?(?:(?-i:A(?!['’]|\s+[A-ZÀ-Ý]{{2,}})|[VWNJhjmgl]|L(?!['’])|M(?!\.\s)|[KMG]o)|v[ad]c|k?va|kvar"
-    r"|m[av]|k[avw]|k?wc|[km]?wh|mw|m?ah|[km]?hz|tr\s?/\s?(?:min|mn)|rpm|min|mn|ms|mm[²2]?|cm[²2³3]?|dm|ml"
-    r"|m[²³23]|km|kg|mg|litres?|m?bars?|k?pa|psi|n\.?m|[kmg]?(?:Ω|ohms?)|°\s?[cf]?|degr[ée]s?|btu|lux|lumens?|lm|db|ppm"
-    r"|watts?|volts?"
-    r"|amp[èe]res?|m[èe]tres?|heures?|jours?|mois|ans?|semaines?|cycles?|fois|octets?|pouces?|personnes?"
-    r"|كغ|كلغ|سم|مم|متر|أمتار|واط|فولت|أمبير|لوح|ألواح)(?!\w)")
-#: La petite fourniture : elle se compte par milliers. Un onduleur, jamais.
-_PETITE_FOURNITURE = (
-    r"(?:vis|boulons?|[ée]crous?|rondelles?|chevilles?|cosses?|connecteurs?|colliers?|tiges?|profil[ée]s?|goulottes?"
-    r"|rouleaux?|tourets?|cartons?|fusibles?|c[âa]bles?|fils?|tuiles?|rails?|crochets?|chevrons?|briques?|parpaings?"
-    r"|agrafes?|clips?|brides?|gaines?|tubes?|visserie|fixations?|pattes?|[ée]querres?|clous?|joints?|serres?|embouts?"
-    r"|attaches?|lests?|plots?|dalles?|sacs?|ciment|poteaux?|piquets?|plaques?)")
-_AUTRE_APPAREIL = (
-    r"(?:micro-?onduleurs?|optimiseurs?|compresseurs?|clim(?:atiseur)?s?|chauffe-?eau|ballons?|transfo\w*|relais"
-    r"|contacteurs?|parafoudres?|sectionneurs?|interrupteurs?|routeurs?|antennes?|cam[ée]ras?|[ée]crans?|sondes?|ntc"
-    r"|led|spots?|projecteurs?|[ée]chelles?|[ée]chafaudages?|nacelles?|structures?|supports?|scotch|rubans?"
-    r"|adh[ée]sifs?|jinko|longi|trina|risen|canadian|legrand|hager|nexans|multiplus|quattro|luna|easysolar"
-    r"|[ée]quipements?)")
-_MATERIEL_NOMME = rf"(?:{_NOMS_D_APPAREIL}|{_PETITE_FOURNITURE}|{_AUTRE_APPAREIL}|{_APPAREILLAGE}|kits?|kwc?|kva)"
+    rf"[{_ESP}]?(?:(?-i:A(?=\s*(?:$|[^\w\s'’]|\d|(?:max|en|et|ou|sur|par|cr[êe]te|AC|DC)\b))|[VWNJhjmgl]|L|[KMG]o"
+    r"|VA|M[AW]|m[AV]|Pa|Wc)|v[ad]c|k(?:va|w|v|a)|kvar"
+    r"|kwc|[km]?wh|m?ah|[km]?hz|tr\s?/\s?(?:min|mn)|rpm|mn|ms|mm[²2]?|cm[²2³3]?|dm|ml"
+    r"|m[²³23]|km|kg|mg|litres?|m?bars?|kpa|psi|n\.?m|[kmg]?(?:Ω|ohms?)|°\s?[cf]?|degr[ée]s?|btu|lux|lumens?|lm|db"
+    r"|ppm|watts?|volts?|amp[èe]res?|m[èe]tres?|heures?|jours?|cycles?|octets?|pouces?"
+    r"|كغ|كلغ|سم|مم|متر|أمتار|واط|فولت|أمبير|لوح|ألواح)(?![\w'’])")
+#: Ce qui se compte par milliers, au PLURIEL et juste derrière le nombre.
+_FOURNITURES_COMPTEES = (
+    r"(?:vis|boulons|[ée]crous|rondelles|chevilles|cosses|connecteurs|colliers|tiges|profil[ée]s|goulottes|rouleaux"
+    r"|tourets|cartons|fusibles|c[âa]bles|fils|tuiles|rails|crochets|chevrons|briques|parpaings|agrafes|clips|brides"
+    r"|gaines|tubes|fixations|pattes|[ée]querres|clous|joints|serres|embouts|attaches|lests|plots|dalles|sacs|poteaux"
+    r"|piquets|plaques)")
 _GRANDEURS = (
     r"(?:pression|tension|index|relev[ée]e?s?|production|puissance|temp[ée]rature|intensit[ée]|courant|couple|serrage"
     r"|r[ée]sistance|isolement|d[ée]bit|niveau|longueur|hauteur|largeur|profondeur|[ée]paisseur|distance|port[ée]e"
-    r"|entraxe|[ée]cart(?:ement)?|cote|surface|altitude|diam[èe]tre|nombre|quantit[ée]s?|qt[ée]|stock|fr[ée]quence"
-    r"|inclinaison|azimut|irradiance|rendement|capacit[ée]|section|calibre|vitesse|consommation|total\s+[^\W\d_]+[sx])")
-_VILLES = (
-    r"(?:casablanca|casa|rabat|sal[ée]|t[ée]mara|skhirat|bouznika|mohammedia|k[ée]nitra|f[èe]s|mekn[èe]s|ifrane|azrou"
-    r"|marrakech|agadir|inezgane|tiznit|taroudan?nt|essaouira|safi|el\s+jadida|azemmour|settat|berrechid|khouribga"
-    r"|b[ée]ni\s+mellal|benslimane|bouskoura|nouaceur|m[ée]diouna|dar\s+bouazza|tanger|t[ée]touan|larache|chefchaouen"
-    r"|al\s+hoce[iï]ma|nador|oujda|berkane|taza|errachidia|ouarzazate|zagora|guelmim|la[âa]youne|dakhla)")
-#: Des mots pluriels qui, après des milliers, parlent encore de la somme.
-_PLURIEL_D_ARGENT = (
-    r"(?:max|prix|travaux|frais|honoraires|taxes|compris(?:es)?|inclus(?:es)?|vus|voyons|environs"
-    r"|(?!(?:pos|livr|mont|install|fix|tir|perc|coup|viss|gauch)é)[^\W\d_]+ée?s"
-    r"|payee?s|encaissee?s|versee?s|re[çc]us)\b")
-#: Un mot d'argent du segment l'emporte sur le contexte technique d'un
-#: pourcentage : « remise 5 % sur l'onduleur », « payé à 100 % ».
-_NOM_D_ARGENT = (
-    r"\b(?:remises?(?!\s+en\b)|marges?(?!\s+de\s+(?:tol|s[ée]cu|man))|acomptes?|soldes?|prix|tarifs?|factur\w+"
+    r"|entraxe|[ée]cart(?:ement)?|cote|surface|altitude|diam[èe]tre|nombre|quantit[ée]s?|qt[ée]|fr[ée]quence"
+    r"|inclinaison|azimut|irradiance|rendement|capacit[ée]|section|calibre|vitesse|consommation)")
+#: Le code postal d'une ville commence par les deux chiffres de sa préfecture.
+_CODES_POSTAUX = (
+    ('20', 'casa(?:blanca)?'), ('10', 'rabat'), ('11', 'sal[ée]'), ('12', 't[ée]mara|skhirat'), ('14', 'k[ée]nitra'),
+    ('2[08]', 'mohammedia'), ('23', r'b[ée]ni\s+mellal'), ('24', r'el\s+jadida'), ('25', 'khouribga'),
+    ('26', 'settat|berrechid'), ('30', 'f[èe]s'), ('40', 'marrakech'), ('44', 'essaouira'), ('45', 'ouarzazate'),
+    ('46', 'safi'), ('50', 'mekn[èe]s'), ('60', 'oujda'), ('62', 'nador'), ('63', 'berkane'), ('70', 'la[âa]youne'),
+    ('80', 'agadir'), ('90', 'tanger'), ('92', 'larache'), ('93', 't[ée]touan'))
+#: Un mot d'argent de la PHRASE l'emporte sur tout contexte qui n'est pas ``fort`` :
+#: « remise 5 % sur l'onduleur », « il demande puissance 4500 ».
+_MOT_D_ARGENT_LARGE = re.compile(
+    r"\b(?:remises?(?!\s+en\b)|marges?(?!\s+de\s+(?:tol|s[ée]cu|man))|acomptes?|soldes?|prix|px|tarifs?|factur\w+"
     r"|devis(?![^;!?\n]{0,60}\bombrage)"
     r"|co[uû]t\w*|budgets?|suppl[ée]ments?|p[ée]nalit[ée]s?|cautions?|primes?|avances?|r[èe]glements?"
     r"|(?<!consommation )(?<!production )(?<!puissance )(?<!pente )retenues?"
-    r"|paiements?|virements?|ch[èe]ques?|commissions?|b[ée]n[ée]fices?|rabais|ristournes?|escomptes?|r[ée]ductions?|tva"
-    r"|taxes?|int[ée]r[êe]ts?|pay[ée]\w*|pay(?:er|ez)|vers(?:er|[ée]e?s?)|encaiss\w+|rembours\w+|n[ée]goci\w+"
-    r"|vend(?:u|re|ue?s?)|ventes?|achats?|achet\w+|promo\w*|financ\w+|cr[ée]dits?|[ée]ch[ée]anc\w+"
-    r"|moins\s+cher|plus\s+cher)(?![^\W\d_])")
-_ARGENT_ET_POURCENT = re.compile(_NOM_D_ARGENT, re.IGNORECASE)
-#: Quatre mots au plus, sans chiffre, sans geste de pose : « Code du portail 2580 »,
-#: « Compteur relevé à 45 872 », jamais « Compteur remplacé 8 500 ».
-_JUSQU_AU_NOMBRE = (
-    rf"(?:[\s:=.'’(]+(?!(?:remplac|pos[ée]|install|chang|mont[ée])|{_NOM_D_ARGENT})[^\W\d]+){{0,4}}"
-    rf"[\s:=.(]*(?:[A-Z]+\d*[{_ESP}])?$")
+    r"|paiements?|virements?|ch[èe]ques?|commissions?|b[ée]n[ée]fices?|rabais|ristournes?|escomptes?|r[ée]ductions?"
+    r"|tva|taxes?|int[ée]r[êe]ts?|pay[ée]\w*|pay(?:er|ez|ons)|paie\w*|vers(?:er|[ée]e?s?)|encaiss\w+|rembours\w+"
+    r"|n[ée]goci\w+|vend(?:u|re|ue?s?)|ventes?|achats?|achet\w+|promo\w*|financ\w+|cr[ée]dits?|[ée]ch[ée]anc\w+|cher"
+    r"|demand\w+|r[ée]clam\w+|revien(?:t|nent|s|dra\w*)|revenir\s+[àa]|(?:on|je|il|elle)\s+prends?|prennent|vaut|valent"
+    r"|offres?|offert|propos\w+|concurren\w+|forfait\w*|sommes?|argent|esp[èe]ces|cash|dirhams?|euros?|ttc|loyers?"
+    r"|salaires?|honoraires|main\s+d['’]\s?(?:œ|oe)uvre|mensualit[ée]s?|gagn\w+|[ée]conomi\w+)(?![^\W\d_])|€",
+    re.IGNORECASE)
 
 #: Les instruments de mesure et leurs marques : « Fluke 1664 », « pince 4210 ».
 _INSTRUMENT = (
     r"(?:fluke|metrel|chauvin(?:[\s-]+arnoux)?|hioki|megger|kyoritsu|testo|flir|benning|gossen|metrawatt|seaward|sonel"
-    r"|uni-?t|extech|amprobe|hikmicro|solmetric|instruments?|multim[èe]tres?|pinces?|m[ée]g(?:a|ohm)?m[èe]tres?"
+    r"|uni-?t|extech|amprobe|hikmicro|solmetric|multim[èe]tres?|pinces?|m[ée]g(?:a|ohm)?m[èe]tres?"
     r"|(?:tellur|lux|therm|solari|pyran|amp[èe]r|volt|watt|ohm|hygr|an[ée]m|tachy|t[ée]l[ée]|sono)o?m[èe]tres?"
-    r"|contr[ôo]leurs?|testeurs?|analyseurs?|mesureurs?|traceurs?|oscilloscopes?|enregistreurs?|cam[ée]ras?"
-    r"|v[ée]rificateurs?|d[ée]tecteurs?|localisateurs?|perceuses?|visseuses?|perforateurs?|meuleuses?|sertisseuses?)")
+    r"|contr[ôo]leurs?|testeurs?|analyseurs?|mesureurs?|traceurs?|oscilloscopes?|enregistreurs?"
+    r"|cam[ée]ras?\s+thermiques?|v[ée]rificateurs?|d[ée]tecteurs?|localisateurs?)")
 #: Ce que l'instrument mesure, entre son nom et son modèle.
 _USAGE_D_INSTRUMENT = (
     r"(?:amp[èe]rem[ée]triques?|thermiques?|infrarouges?|num[ée]riques?|multifonctions?|digita(?:l|le|ux|les)"
     r"|(?:de\s+la|de|du|des)\s+(?:terre|boucle|courbes?|mesures?|r[ée]seau|tension|courant|installations?|prises?)"
     r"|d['’](?:isolement|[ée]nergie|installations?|irradiance)|mod[èe]le|type|ref|r[ée]f[ée]rence)")
+
+#: Les seuls mots admis ENTRE le mot technique et son nombre : « Tension max 1500 »,
+#: « Compteur relevé à 45 872 ». Ni « pour », ni « à » seul, ni un nom d'objet.
+_QUALIFIE = (
+    r"(?:max(?:i|imum|imale?)?|min(?:i|imum|imale?)?|nominale?|cr[êe]te|entr[ée]e|sortie|dc|ac|totale?s?|moyenne?"
+    r"|annuel(?:le)?|mensuel(?:le)?|active|install[ée]e|est|sont|de|du)")
+_LONG_QUALIFIE = (
+    rf"(?:\s+(?:{_QUALIFIE}|compteur|(?:relev|mesur|r[ée]gl)[ée]e?s?(?:\s+[àa])?)(?![^\W\d_])){{0,3}}\s*[:=(]?\s*$")
+#: Un pourcentage se lit aussi après « à » : « charge à 50 % », « rendement panneaux de 21 % ».
+_PCT_QUALIFIE = (
+    rf"(?:[\s:=(<>≤≥≈~±+−-]+(?:{_QUALIFIE}|jusqu['’][àa]|[àa]|entre|et|environ|encore|global(?:es?)?|garantie?s?"
+    r"|solaire|wifi|toit(?:ure)?|lin[ée]aire|cumul[ée]e?s?"
+    r"|panneaux?|modules?|onduleurs?|batteries?|syst[èe]me|ce|calepinage"
+    r"|(?:mesur|relev|r[ée]gl|limit|brid|estim|pr[ée]v|reten|r[ée]siduel|actuel|restant)[^\W\d_]*)(?![^\W\d_])"
+    r"|\s*\d+(?:[.,]\d+)?\s?%\s+et(?=\s)){0,4}[\s:=(<>≤≥≈~±+−-]*$")
+
 #: Un contexte qui rend un nombre nu TECHNIQUE, donc lisible. ``formes`` : celles de
-#: ``_FORMES_DE_PRIX`` qu'il protège. ``place`` : ``apres`` (collé derrière le nombre),
-#: ``avant`` (dans le segment, jusqu'au nombre), ``segment`` (dans le segment),
+#: ``_FORMES_DE_PRIX`` qu'il protège, ou une écriture plus étroite (``_ecritures``).
+#: ``place`` : ``apres`` (collé derrière le nombre), ``avant`` (collé devant),
 #: ``mot`` (le mot, sans espace, qui porte le nombre), ``nombre`` (l'écriture
-#: du nombre elle-même), ``texte`` (la valeur entière).
-Contexte = namedtuple('Contexte', 'nom formes place motif')
+#: du nombre elle-même), ``autour`` (le groupe ``n`` du motif est ce nombre), ``texte``
+#: (la valeur entière). ``fort`` : un mot d'argent dans la phrase ne l'efface pas.
+Contexte = namedtuple('Contexte', 'nom formes place motif fort')
 
 
-def _contexte(nom, formes, place, motif, casse=False):
-    return Contexte(nom, formes.split(), place, re.compile(motif, 0 if casse else re.IGNORECASE))
+def _contexte(nom, formes, place, motif, casse=False, fort=False):
+    return Contexte(nom, formes.split(), place, re.compile(motif, 0 if casse else re.IGNORECASE), fort)
 
 
-#: Le sigle « norme ou sigle » n'a pas de voyelle (« JKM 5400 ») : un prénom en
-#: capitales en a (« KARIM 12000 »). ``compact`` : quatre chiffres sans séparateur
-#: (« Growatt 5000 » est un modèle, « Onduleur Deye 18 500 » un prix).
 #: D-CHL5-92 — LA liste des contextes techniques (chacun a son exemple dans
-#: ``core.tests.test_montants_ecrits``). Le segment s'arrête à la virgule, au
-#: point, au point-virgule et au saut de ligne.
+#: ``core.tests.test_montants_ecrits``). Tous TOUCHENT le nombre : un mot de matériel
+#: ailleurs dans la phrase (« 85000 pour les panneaux »), un lieu (« villa 85000 »), un
+#: appareil ou sa marque (« onduleur 14000 », « Deye 8000 ») ne protègent rien.
 CONTEXTES_TECHNIQUES = (
     # L'écriture du nombre.
-    _contexte('valeur de champ', 'long', 'texte', r"\s*-?\d+(?:\.\d+)?\s*"),
+    _contexte('valeur de champ', 'long', 'texte', r"\s*-?\d+(?:\.\d+)?\s*", fort=True),
     _contexte('coordonnées GPS', 'long', 'texte',
-              r"\s*(?:gps|position|coordonn[ée]es)?[\s:(]*-?\d{1,3}\.\d+\s*[,;]\s*-?\d{1,3}\.\d+[\s)]*"),
-    _contexte('année', 'long', 'nombre', r"(?!2000)(?:19[89]\d|20[0-4]\d)(?:\.(?:0\d|1[0-2]))?"),
-    _contexte('code à zéro initial', 'long', 'nombre', r"0[\d\s.]*"),
-    _contexte('identifiant long', 'long', 'nombre', r"\d{8,}|(?:\D?\d){10,}"),
-    _contexte('température de couleur', 'k', 'nombre', r"(?:2[2-9]|3\d|4\d|5\d|6[0-5])00\s?k"),
-    _contexte('décimale', 'long', 'nombre', r"0[.,]\d+|\d{1,3},\d{3}(?<!00)|\d{1,3}\.\d{3}(?<!0)"),
-    _contexte('adresse web', 'long pct', 'mot', r"\w+://|^www\.|^\d+(?:\.\d+){3}:\d|^EPSG:"),
+              r"\s*(?:gps|position|coordonn[ée]es)?[\s:(]*-?\d{1,3}\.\d+\s*[,;]\s*-?\d{1,3}\.\d+[\s)]*", fort=True),
+    _contexte('année', 'long', 'nombre', r"20[1-3]\d(?:\.(?:0\d|1[0-2]))?"),
+    _contexte('code à zéro initial', 'long', 'nombre', r"0\d[\d\s.]*", fort=True),
+    _contexte('identifiant long', 'long', 'nombre', rf"\d{{9,}}(?:[.,]\d+)?|\d{{1,3}}(?:[{_ESP}.]\d{{3}}){{3,}}"
+              rf"|\d{{1,3}}(?:[{_ESP}]\d{{2,4}}){{3,}}|20[1-3]\d[01]\d[0-3]\d", fort=True),
+    _contexte('décimale', 'long', 'nombre', r"0[.,]\d+|[1-9][.,]\d{3}(?<!0)"),
+    _contexte('adresse web', 'long pct', 'mot', r"\w+://|^www\.|^\d+(?:\.\d+){3}:\d|^EPSG:|[?&]\w+=", fort=True),
     # Ce qui suit le nombre.
-    _contexte('unité', 'long k', 'apres', _UNITES),
-    _contexte('petite fourniture comptée', 'long', 'apres', rf"\s+(?:de\s+)?{_PETITE_FOURNITURE}\b"),
-    _contexte('objets comptés', 'long', 'apres', rf"(?!\s+{_PLURIEL_D_ARGENT})(?:{_QUANTITE.pattern})"),
-    _contexte('cote', 'long m', 'apres', r"\s*(?:[x×]\s*\d{2,}|entre\s|d[eu]\s+(?:haut|long|large|profond"
-              r"|distance|bord|sol|mur)|en\s+(?:alu|acier|inox)\w*)"),
-    _contexte('adresse', 'long', 'apres', rf"\s*,?\s*(?:rue|avenue|av|boulevard|bd|route|{_VILLES})\b"),
-    _contexte('photo', 'long', 'apres', r"\.(?:jpe?g|png|heic|webp|gif|mp4|mov)\b"),
+    _contexte('unité', 'long', 'apres', _UNITES, fort=True),
+    _contexte('petite fourniture comptée', 'long', 'apres', rf"[{_ESP}]+{_FOURNITURES_COMPTEES}\b"),
+    _contexte('objets comptés', 'millier', 'apres', rf"[{_ESP}]+(?:panneaux|modules|cellules|[ée]triers)\b"),
+    _contexte('cote', 'millier', 'apres',
+              r"\s*[x×]\s*\d{3,}|\s+de\s+(?:haut|long|large|profond|distance)\w*|\s+du\s+(?:bord|sol|fa[îi]tage)\b"),
+    _contexte('photo', 'long', 'apres', r"\.(?:jpe?g|png|heic|webp|gif|mp4|mov)\b", fort=True),
+    _contexte('adresse', 'compact', 'autour',
+              r"\A\s*(?P<n>\d{4})\s*,?\s*(?:rue|avenue|av|boulevard|bd|route)\b(?!.*\bpour\b)"),
+    _contexte('code postal', 'compact', 'autour',
+              r"(?:\A|[,(–-])\s*(?=\d{5}\s)(?="
+              + '|'.join(rf"{code}\d+\s+(?:{ville})\b" for code, ville in _CODES_POSTAUX) + r")(?P<n>\d{5})"),
     # Ce qui précède le nombre.
-    _contexte('jour et mois', 'long', 'avant', _ANNEE.pattern),
+    _contexte('jour et mois', 'annee', 'avant',
+              r"\b(?:en|depuis|fin|d[ée]but|ann[ée]e|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t"
+              r"|septembre|octobre|novembre|d[ée]cembre)\s+$", fort=True),
     _contexte('référence ou numéro', 'long', 'avant',
-              r"(?:n[°ºo]\.?|\b(?:num[ée]ros?|codes?|digicode|badges?|s[ée]ries?|s/?n|r[ée]f(?:[ée]rence)?s?|matricule"
-              r"|immatricul\w*|compteurs?|version|firmware|normes?|mot\s+de\s+passe|mdp|pin|wi-?fi|cin|cnie|ice|patente"
-              r"|rib|t[ée]l(?:[ée]phone)?|gsm|fax|whatsapp|imei|identifiant|id|photos?|parcelle|titre\s+foncier|onee"
-              r"|lydec|redal|amendis|bp|cp|bo|erreur|alarme|(?-i:RC|IF))\b)" + _JUSQU_AU_NOMBRE),
-    _contexte('rang ou lieu numéroté', 'compact', 'avant',
-              r"\b(?:semaine|rang[ée]e|[ée]tage|lot|phase|ligne|string|page|zone|pan|poste|dossier|ticket|bon|bl|villa"
-              r"|appartement|appt?|porte|bureau|immeuble|imm|bloc|b[âa]timent|route|km|pk|mod[èe]le|type|intervention"
-              r"|r[ée]serve|plan|article)\s*[:#]?\s*$"),
-    _contexte('code postal', 'compact', 'avant',
-              rf"\b(?:{_VILLES}|(?:rue|avenue|boulevard|bd|quartier|hay|lotissement|r[ée]sidence|douar)\b[^\d]{{1,60}})"
-              r"[\s,(-]*$"),
-    _contexte('norme ou sigle', 'compact', 'avant',
-              r"(?:\b(?:IEC|CEI|ISO|إيزو|EN|NF|NM|UTE|VDE|UL|RAL|IMG|DSC|SUN|SN|US|RW|SG|MIN|MOD|SE|GW)\s$"
-              r"|\b(?!(?:DHS?|TTC|HT|PX)\b)[B-DF-HJ-NP-TV-XZ]{2,5}\s$)", casse=True),
+              r"(?:\bn(?:[°º]|o\.)|\b(?:num[ée]ros?|codes?|digicode|badges?|s[ée]ries?|s/?n|r[ée]f(?:[ée]rence)?s?"
+              r"|matricule|immatricul\w*|version|firmware|normes?|mot\s+de\s+passe|mdp|pin|wi-?fi|cin|cnie|ice"
+              r"|rib|t[ée]l(?:[ée]phone)?|gsm|fax|whatsapp|imei|identifiant|id|photos?|parcelle|titre\s+foncier"
+              r"|bp|cp|erreur|(?-i:RC|IF))(?!\w))"
+              r"(?:\s+(?:(?:de\s+la|de|du|la|le)\s+)?(?:(?:de\s+)?[ld]['’])?(?:porte|portail|client|compteur|entr[ée]e"
+              r"|alarme|immeuble|acc[èe]s|parking|r[ée]sidence|s[ée]rie|mod[èe]le|produit|wi-?fi|chantier|contrat"
+              r"|commande|facture|devis|bon|appareil|dossier|parcelle|t[ée]l[ée]phone|routeur|article|pi[èe]ce)\b){0,2}"
+              rf"[\s:=.(#]*(?:est\s+|(?-i:[A-Z]{{1,3}})\d*[{_ESP}])?$", fort=True),
+    _contexte('rang numéroté', 'quatre', 'avant',
+              r"\b(?:rang[ée]e|string|ligne|page|mod[èe]le|type|bl|km|pk)\s*[:#]?\s*$"),
+    _contexte('norme ou sigle', 'compact', 'autour',
+              r"(?:\b(?:IEC|CEI|ISO|إيزو|NF|NM|UTE|VDE|UL|RAL|IMG|DSC|SUN|SN|GW|JKM|TSM|RSM|JAM)|\bEN(?=\s[56]\d{4}\b))"
+              r"\s(?P<n>\d+)", casse=True),
     _contexte('seconde cote', 'compact', 'avant', r"\d{3,}\s*(?:mm)?\s*[x×]\s*$"),
-    _contexte('grandeur mesurée', 'long k m', 'avant', rf"\b{_GRANDEURS}\b(?:(?!{_NOM_D_ARGENT})[^,;\n]){{0,40}}$"),
-    _contexte('petite fourniture nommée', 'long m', 'avant',
-              rf"\b{_PETITE_FOURNITURE}(?:\s+(?:inox|alu|acier|solaire|noire?s?|rouges?|terre|cuivre|m\d+"
-              rf"|\d+\s?mm[²2]?))*\s*[:(]?\s*$"),
-    _contexte('modèle d\'appareil', 'compact', 'avant',
-              rf"\b{_MATERIEL_NOMME}(?:\s+(?:de|hybrides?|lithium|{_PHASES}))*\s+$"),
+    _contexte('grandeur mesurée', 'long', 'avant',
+              rf"\b(?:{_GRANDEURS}|index\s+[àa]|compteurs?\s+(?:relev[ée](?:\s+[àa])?|total|index|jour|nuit))"
+              rf"{_LONG_QUALIFIE}"),
     # Une marque ou un outil LISTÉ, jamais un nom propre quelconque : rien ne
     # distingue « Bennani 4500 » d'une marque et de son modèle.
-    _contexte('instrument / modèle', 'compact', 'avant',
+    _contexte('instrument / modèle', 'quatre', 'avant',
               rf"\b(?i:{_INSTRUMENT})(?:\s+(?:(?i:{_INSTRUMENT}|{_USAGE_D_INSTRUMENT})\b"
               r"|(?!DH|HT|PX)[A-Z]{1,2}\b)){0,3}\s+$", casse=True),
-    _contexte('pièce « montant »', 'long', 'avant', r"\bmontants?\s+(?:(?:gauche|droit|central)\s+)?$"),
-    _contexte('manque déjà jugé', 'long', 'avant', r"\bmanque(?:nt)?\s+(?:encore\s+|toujours\s+)?$"),
-    # Un calibre en K : le matériel nommé, l'article ou le geste de pose.
-    _contexte('matériel nommé', 'k m', 'segment', rf"\b{_MATERIEL_NOMME}\b"),
-    _contexte('phases', 'k', 'segment', rf"\b(?:{_PHASES})\b"),
-    _contexte('l\'appareil par son calibre', 'k', 'avant', _ARTICLE_D_APPAREIL.pattern),
-    _contexte('geste de pose', 'k', 'avant',
-              r"\b(?:install|pos(?:er|é|ons|ez)|remplac|raccord|branch|brid)[^\W\d_]*\s+(?:(?:par|[àa]|en|avec)\s+)?$"),
-    _contexte('à poser', 'k', 'apres', r"\s+[àa]\s+(?:poser|installer|raccorder|brancher|remplacer|monter|livrer)\b"),
-    _contexte('changement de calibre', 'k', 'segment', r"\bpass(?:er|é|age|ons|ez)\s+de\s+\d+\s?k\w*\s+[àa]\s+\d"),
-    _contexte('borne de saisie', 'long pct', 'segment', r"\bhors\s+bornes\b|\b[êe]tre\s+(?:comprise?s?\s+)?entre\s+\d"
-              r"|\bentre\s+[01]\s+et\s+\d"),
+    _contexte('pièce « montant »', 'millier', 'avant', r"\bmontants?\s+(?:gauche|droit|central)\s+$"),
+    _contexte('borne de saisie', 'long pct', 'avant',
+              r"\bhors\s+bornes\s*\([^()\n]{0,20}$|\bentre\s+[01]\s+et\s+$"
+              r"|\bdoi(?:t|vent)\s+[êe]tre\s+(?:comprise?s?\s+)?entre\s+(?:\d[\d ]*%?\s+et\s+)?$"),
     _contexte('facteur', 'long', 'avant', r"\b(?:divis|multipli)\w*\s+par\s+$"),
     _contexte('mise en page', 'pct long', 'avant',
               r"\brgba?\($|\b(?:width|height|margin|padding|radius|size|left|right|top|bottom)"
-              r"[\w-]*\s*:\s*[^:;]{0,20}$"),
-    # Un pourcentage : la grandeur, le matériel ou l'avancement qu'il mesure.
-    _contexte('pourcentage de grandeur', 'pct', 'segment',
-              rf"\b(?:{_GRANDEURS}|pentes?|ombr\w+|so[ch]|dod|(?<!à la )(?<!a la )(?:re|d[ée])?charg\w+"
+              r"[\w-]*\s*[:=]\s*[^:;]{0,20}$", fort=True),
+    # Un pourcentage : la grandeur ou l'avancement qu'il mesure, juste à côté.
+    _contexte('pourcentage de grandeur', 'pct', 'avant',
+              rf"\b(?:{_GRANDEURS}|pentes?|ombr(?:age|[ée]e?)s?|so[ch]|dod"
+              r"|(?<!à la )(?<!a la )(?:re|d[ée])?charg[ée]e?s?"
               r"|humidit[ée]|pr|ratio|performances?|autoconsommation|autonomie|couverture|d[ée]gradation|tol[ée]rance"
-              r"|ensoleillement|remplissage|r[ée]servoir|signal|r[ée]seau|luminosit[ée]|soutirage|injection"
-              r"|limit\w+|brid\w+|d[ée]rives?|variabilit[ée]"
-              r"|fin\s+de\s+vie|garanti|chute|dosage|besoins?|acc[èe]s\s+solaire|η|eol|iam|humide|disque|m[ée]moire"
-              r"|(?:\d+\s?%|cent)\s+de\s+pertes?|pertes?\s+(?:totales?\b|syst[èe]me|thermi|ohmi"
-              r"|en\s+ligne|joule|d['’])\w*)\b"),
-    _contexte('pourcentage de matériel', 'pct', 'segment', rf"\b{_MATERIEL_NOMME}\b"),
-    _contexte('avancement', 'pct', 'segment',
-              r"\b(?:avancement|avanc[ée]e?s?|progress\w+|termin[ée]\w*|fini\w*|achev[ée]\w*|r[ée]alis[ée]\w*"
-              r"|complet\w*|(?:chantier|travaux|pose)\s+(?:(?:est|sont|en\s+cours)\s+)?[àa]\s+\d)"),
+              r"|ensoleillement|remplissage|r[ée]servoir|signal|luminosit[ée]|soutirage|injection|brid[ée]e?s?"
+              r"|d[ée]rives?|variabilit[ée]|fin\s+de\s+vie|dosage|chutes?"
+              r"|acc[èe]s\s+solaire|η|eol|iam|disque|m[ée]moire"
+              r"|pertes?\s+(?:totales?|syst[èe]me|thermiques?|ohmiques?|en\s+ligne|joule|d['’]ombrage))"
+              rf"(?![^\W\d_]){_PCT_QUALIFIE}"),
+    _contexte('batterie chargée', 'pct', 'avant',
+              r"\bbatteries?\s+(?:(?:est|sont|encore|rest[ée]e?s?|(?:d[ée])?charg[ée]e?s?)\s+)*[àa]\s+$"),
+    _contexte('part d\'une grandeur', 'pct', 'apres',
+              r"\s*\(?\s*(?:(?:du|des|de\s+(?:vos|votre|la)|de)\s+|d['’]|de\s+l['’])?"
+              r"(?:pertes?|ombrage|pentes?|rendement|humidit[ée]|(?:d[ée])?charge"
+              r"|puissance|production|capacit[ée]|autoconsommation|variabilit[ée]|avancement|soc|dod|acc[èe]s\s+solaire"
+              r"|besoins)(?![^\W\d_])|\s?/\s?°"),
+    _contexte('avancement', 'pct', 'avant',
+              r"\b(?:(?:avancement|avanc[ée]e?s?|progression|termin[ée]e?s?|finie?s?|achev[ée]e?s?|r[ée]alis[ée]e?s?)"
+              r"(?:\s+(?:est|[àa]|de))*"
+              r"|(?:chantier|travaux|pose|c[âa]blage|montage)\s+(?:(?:est|sont|en\s+cours)\s+)?[àa])"
+              r"\s*[:=(]?\s*$"),
     _contexte('tolérance', 'pct', 'avant', r"(?:±|\+\s?/\s?-|\d\s?/\s?[+-])\s*$"),
-    _contexte('garantie de puissance', 'pct', 'apres',
-              r"\s*(?:/\s?an\b|par\s+an\b|(?:[àa]|apr[èe]s)\s+\d+\s+ans\b)"),
+    _contexte('garantie de puissance', 'pct', 'apres', r"\s*(?:[àa]|apr[èe]s)\s+\d\d\s+ans\b"),
     _contexte('rien ou tout', 'pct', 'nombre', r"(?:100|0(?:[.,]0+)?)\s?(?:%|pour\s?cents?|pct)"),
 )
-_FIN_DE_SEGMENT = re.compile(r"[;!?\n]|(?<!°),(?!\d)|\.(?:\s|$)")
+#: La phrase : « réf. 12345 » et « tél. 5005 » n'en font qu'une.
+_FIN_DE_PHRASE = re.compile(r"[;!?\n]|(?<!\br[ée]f)(?<!\bt[ée]l)(?<!\bno)\.(?:\s|$)", re.IGNORECASE)
 #: La portée du regard autour d'un nombre : un texte très long reste lu vite.
 _REGARD = 120
-#: « 1 500 à 2 000 W », « 10K ou 12K hybride » : l'unité de la borne haute vaut pour la basse.
+#: « 1 500 à 2 000 W » : l'unité de la borne haute vaut pour la basse.
 _LIEN_DE_BORNES = re.compile(r"\s*(?:[àa]|ou|jusqu['’][àa]|[x×/–-])\s*", re.IGNORECASE)
-#: « Onduleurs Deye 8K, 10K et 12K » : l'énumération garde le contexte de son
-#: premier terme. Deux termes et une virgule n'en sont pas une (« Deye 10K, 12K »).
-_LIEN_D_ENUMERATION = re.compile(r"\s*(?:et|ou|,(?=\s*\d+\s?k\s*(?:,|et|ou)\s*\d+\s?k\b))\s*", re.IGNORECASE)
 
 
-def contexte_technique(texte, debut, fin, forme, segment=None):
-    """Le nom du premier des ``CONTEXTES_TECHNIQUES`` attaché au nombre nu
-    ``texte[debut:fin]``, ou None : ce nombre ressemble alors à un prix."""
-    gauche, droite = segment or (0, len(texte))
+def _ecritures(nombre, forme):
+    """La forme du nombre et, pour ``long``, ses écritures plus étroites :
+    ``compact`` (sans séparateur), ``quatre`` (quatre chiffres sans séparateur),
+    ``millier`` (« 1 200 » ou « 1200 »), ``annee``."""
+    if forme != 'long':
+        return {forme}
+    voulues = {'long': True, 'compact': nombre.isdigit(), 'quatre': nombre.isdigit() and len(nombre) == 4,
+               'millier': re.fullmatch(rf"\d[{_ESP}.]?\d{{3}}", nombre),
+               'annee': re.fullmatch(r"19[5-9]\d|20[0-4]\d", nombre)}
+    return {nom for nom, vrai in voulues.items() if vrai}
+
+
+def contexte_technique(texte, debut, fin, forme, phrase=None, argent=None):
+    """Le nom du premier des ``CONTEXTES_TECHNIQUES`` qui TOUCHE le nombre nu
+    ``texte[debut:fin]``, ou None : ce nombre ressemble alors à un prix.
+    ``argent`` : un mot d'argent est dans la phrase, un contexte ``fort`` seul
+    lui résiste."""
+    gauche, droite = phrase or (0, len(texte))
+    if argent is None:
+        argent = bool(_MOT_D_ARGENT_LARGE.search(texte, gauche, droite))
     gauche, droite = max(gauche, debut - _REGARD), min(droite, fin + _REGARD)
-    if forme == 'pct' and _ARGENT_ET_POURCENT.search(texte, gauche, droite):
-        return None
-    formes = {forme, 'compact'} if forme == 'long' and texte[debut:fin].isdigit() else {forme}
+    ecritures = _ecritures(texte[debut:fin], forme)
     for contexte in CONTEXTES_TECHNIQUES:
-        if formes.isdisjoint(contexte.formes):
+        if ecritures.isdisjoint(contexte.formes) or (argent and not contexte.fort):
             continue
         motif = contexte.motif
         if contexte.place == 'apres':
             trouve = motif.match(texte, fin)
         elif contexte.place == 'avant':
             trouve = motif.search(texte, gauche, debut)
-        elif contexte.place == 'segment':
-            trouve = motif.search(texte, gauche, droite)
+        elif contexte.place == 'autour':
+            trouve = any(m.span('n') == (debut, fin) for m in motif.finditer(texte, gauche, droite))
         elif contexte.place == 'nombre':
             trouve = motif.fullmatch(texte, debut, fin)
         elif contexte.place == 'mot':
@@ -907,7 +931,8 @@ def contexte_technique(texte, debut, fin, forme, segment=None):
 def _prix_nus(texte, marques):
     """Les portées des nombres nus qui ressemblent à un prix (D-CHL5-92), hors
     des montants déjà ``marques``."""
-    fins = [m.end() for m in _FIN_DE_SEGMENT.finditer(texte)]
+    fins = [m.end() for m in _FIN_DE_PHRASE.finditer(texte)]
+    argents = [m.start() for m in _MOT_D_ARGENT_LARGE.finditer(texte)]
     debuts = [d for d, _ in marques]
     nus = []
     for forme, motif in _FORMES_DE_PRIX.items():
@@ -916,22 +941,19 @@ def _prix_nus(texte, marques):
             if not rang or marques[rang - 1][1] <= m.start():
                 nus.append((m.start(), m.end(), forme))
     nus.sort()
-    lus, suivant = [], None
+    caches, suivant = [], None
     for debut, fin, forme in reversed(nus):
         i = bisect_right(fins, debut)
-        segment = (fins[i - 1] if i else 0, fins[i] if i < len(fins) else len(texte))
-        lisible = contexte_technique(texte, debut, fin, forme, segment)
-        if not lisible and suivant and suivant[1] and _LIEN_DE_BORNES.fullmatch(texte, fin, suivant[0]):
-            lisible = suivant[1]
-        suivant = (debut, lisible)
-        lus.append((debut, fin, forme, lisible))
-    precedent = cache = None
-    for debut, fin, forme, lisible in reversed(lus):
-        if not lisible and precedent and forme == 'k' and _LIEN_D_ENUMERATION.match(texte, precedent, debut + 40):
-            lisible = _LIEN_D_ENUMERATION.match(texte, precedent, debut + 40).end() == debut
-        precedent = fin if lisible and forme == 'k' else None
-        if lisible:
-            continue
+        phrase = (fins[i - 1] if i else 0, fins[i] if i < len(fins) else len(texte))
+        argent = bisect_left(argents, phrase[0]) < bisect_left(argents, phrase[1])
+        lisible = contexte_technique(texte, debut, fin, forme, phrase, argent)
+        if not lisible and suivant and suivant[1] == forme and _LIEN_DE_BORNES.fullmatch(texte, fin, suivant[0]):
+            lisible = suivant[2]
+        suivant = (debut, forme, lisible)
+        if not lisible:
+            caches.append((debut, fin))
+    cache = None
+    for debut, fin in reversed(caches):
         # La borne haute d'une fourchette déjà cachée : pas de nouvelle remontée.
         if cache and _LIEN_DE_BORNES.fullmatch(texte, cache[1], debut):
             cache = (cache[0], fin)
