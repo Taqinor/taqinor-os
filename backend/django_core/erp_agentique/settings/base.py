@@ -1537,9 +1537,9 @@ CELERY_TASK_ROUTES = {
     # ACEL11 — balayage des travaux de fond orphelins (toutes les 15 min).
     'core.balayer_travaux_orphelins': {'queue': 'scheduled'},
     # TCH99 — nuit des tâches personnelles (beat 03:00).
-    'calepinage.juger_simulations': {'queue': 'scheduled'},  # ACAL2173 — tâche de nuit
     'taches.nocturne': {'queue': 'scheduled'},
     'taches.balayer': {'queue': 'scheduled'},
+    'calepinage.juger_simulations': {'queue': 'scheduled'},  # ACAL2173 — tâche de nuit
 }
 # Le worker par défaut (sans -Q) écoute la queue nommée dans
 # task_default_queue — on la garde `default` pour ne rien casser ; en
