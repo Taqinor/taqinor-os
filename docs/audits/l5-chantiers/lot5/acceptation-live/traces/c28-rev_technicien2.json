@@ -1,0 +1,94 @@
+{
+ "etape": "c28",
+ "taches": [
+  "ACHT2000",
+  "ACHT1944",
+  "ACHT2030",
+  "ACHT1954",
+  "ACHT1984"
+ ],
+ "sha_servi": "02a683f4e2",
+ "date": "2026-12-27T00:26:39.417Z",
+ "jour_du_semis": "2026-12-27",
+ "profil": "rev_technicien2",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "accord de géolocalisation de rev_technicien2",
+   "attendu": "actif",
+   "lu": "actif",
+   "ok": true
+  },
+  {
+   "quoi": "pendant le relevé : « Suivi actif »",
+   "attendu": "Suivi actif",
+   "lu": "Suivi actif | Suivi actif. Pourquoi ?",
+   "ok": true
+  },
+  {
+   "quoi": "une position simulée est partie et acceptée",
+   "attendu": "au moins un ping 2xx",
+   "lu": "[201]",
+   "ok": true
+  },
+  {
+   "quoi": "« Terminer la journée » offert",
+   "attendu": "clic",
+   "lu": "clic",
+   "ok": true
+  },
+  {
+   "quoi": "journée terminée (retour enregistré)",
+   "attendu": "retour_depot_le rempli",
+   "lu": "2026-12-27T00:27:38.682801Z",
+   "ok": true
+  },
+  {
+   "quoi": "après la fin : plus de « Suivi actif » à l’écran du technicien",
+   "attendu": "aucune puce « Suivi actif »",
+   "lu": "[]",
+   "ok": true
+  },
+  {
+   "quoi": "après la fin : l’écran n’envoie plus de position",
+   "attendu": "aucun nouveau ping",
+   "lu": "[]",
+   "ok": true
+  },
+  {
+   "quoi": "après la fin : l’API refuse une position",
+   "attendu": "HTTP 409",
+   "lu": "{\"http\":409,\"detail\":\"Votre journée est terminée : votre position n'est plus relevée. Elle le sera de nouveau au prochain départ du dépôt.\"}",
+   "ok": true
+  },
+  {
+   "quoi": "après la fin : aucune position de plus enregistrée",
+   "attendu": "2",
+   "lu": "{\"avant_fin\":2,\"fin\":2,\"apres\":2}",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [
+  "409 PATCH /api/django/installations/interventions/43/ :: Photos obligatoires manquantes avant « Terminée » : Toiture avant pose, Tableau électrique (avant), Toiture après pose, Onduleur installé et raccordé, Tableau é"
+ ],
+ "console_erreurs": [
+  "Failed to load resource: the server responded with a status of 409 (Conflict)"
+ ],
+ "captures": [
+  "c28-….png",
+  "c28-….png",
+  "c28-….png",
+  "c28-….png"
+ ],
+ "notes": [
+  "préparation : intervention controle du 2026-12-27 sur CHT-202612-0034 → HTTP 201",
+  "préparation : liste de préparation de l'intervention 43 → HTTP 200",
+  "préparation : matériel chargé 21 → HTTP 200",
+  "préparation : matériel chargé 22 → HTTP 200",
+  "préparation : « Tout est chargé » confirmé sur l'intervention 43 → HTTP 200",
+  "préparation : départ dépôt (position simulée) → HTTP 200",
+  "préparation : statut « En route » → HTTP 200",
+  "infobulle de la puce : Suivi actif — intervention CHT-202612-0034"
+ ],
+ "verdict": "PASS"
+}

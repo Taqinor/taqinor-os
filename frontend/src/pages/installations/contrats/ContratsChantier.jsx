@@ -125,7 +125,7 @@ function OngletContrats({
   const recharger = () => { setCle((k) => k + 1) }
   const reessayer = () => { setEtat('chargement'); recharger() }
   // Après une réponse perdue : relire sans remplacer l'écran si la lecture rate.
-  const relire = () => documentsApi.dossierContrats(chantierId)
+  const relire = () => documentsApi.dossierContrats(chantierId, { suppressErrorToast: true })
     .then((res) => { setDossier(res.data); rechargerApercu?.(); return true })
     .catch(() => false)
 

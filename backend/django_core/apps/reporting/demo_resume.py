@@ -47,13 +47,13 @@ def _montant(valeur):
 
 
 def phrase(nb_devis, nb_chantiers, ca_ht):
-    """La phrase du widget ; ``ca_ht`` ``None`` : le lecteur n'a pas le droit
-    au montant, la phrase n'en parle pas."""
-    if ca_ht is None:
-        return (f'{nb_devis} devis envoyés, {nb_chantiers} chantiers réceptionnés '
-                'ce mois — données de démonstration')
-    return (f'{nb_devis} devis envoyés, {nb_chantiers} chantiers réceptionnés, '
-            f'{_montant(ca_ht)} MAD facturés ce mois — données de démonstration')
+    """La phrase du widget. ``None`` (``nb_devis``, ``ca_ht``) : le lecteur n'a
+    pas le droit de lire ce chiffre, la phrase n'en parle pas."""
+    dits = [f'{nb_devis} devis envoyés'] if nb_devis is not None else []
+    dits.append(f'{nb_chantiers} chantiers réceptionnés')
+    if ca_ht is not None:
+        dits.append(f'{_montant(ca_ht)} MAD facturés')
+    return f"{', '.join(dits)} ce mois — données de démonstration"
 
 
 def lit_le_ca_de_la_societe(user):
@@ -67,14 +67,24 @@ def lit_le_ca_de_la_societe(user):
     return voit_montants_vente(user) and portee_du_role(user) is None
 
 
+def lit_les_devis(user):
+    """Le nombre de devis se lit avec le droit de lire les devis, comme les
+    tuiles du Dashboard ; un compte hérité sans rôle fin garde l'accès."""
+    return (user.is_superuser or not user.role_id
+            or 'ventes_voir' in (user.role.permissions or []))
+
+
 def resume_pour_compte(user, today=None):
     """``resume_pour_societe`` tel que ``user`` a le droit de le lire. Le cache
-    est commun à la société : le montant se retire ici, sur une copie."""
+    est commun à la société : ce qui se tait se retire ici, sur une copie. Un
+    Technicien lisait « 0 devis envoyés » sans pouvoir lire un seul devis."""
     resume = resume_pour_societe(user.company, today)
-    if resume is None or lit_le_ca_de_la_societe(user):
-        return resume
-    return {**resume, 'ca_facture_ht': None,
-            'phrase': phrase(resume['devis_envoyes'], resume['chantiers_receptionnes'], None)}
+    if resume is None:
+        return None
+    ca = resume['ca_facture_ht'] if lit_le_ca_de_la_societe(user) else None
+    devis = resume['devis_envoyes'] if lit_les_devis(user) else None
+    return {**resume, 'devis_envoyes': devis, 'ca_facture_ht': ca,
+            'phrase': phrase(devis, resume['chantiers_receptionnes'], ca)}
 
 
 def calculer_resume(company, today=None):

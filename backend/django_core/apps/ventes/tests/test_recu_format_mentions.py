@@ -68,6 +68,10 @@ class CompteRenduTests(SimpleTestCase):
         from apps.installations import intervention_pdf as ip
         intervention = mock.MagicMock()
         intervention.installation.client = SimpleNamespace(prenom='Usine', nom='Atlas Plast')
+        # Statut et heures réels : le générateur les compare et les date.
+        intervention.statut = intervention.Statut.TERMINEE
+        intervention.arrivee_site_le = intervention.depart_depot_le = None
+        intervention.retour_depot_le = intervention.date_realisee = None
         with mock.patch.object(ip, '_company_context', return_value=dict(SOCIETE)), \
                 mock.patch.object(ip, '_acces_au_site', return_value={}), \
                 mock.patch.object(ip, '_photos_payload_embarquees', return_value=({}, 0)), \

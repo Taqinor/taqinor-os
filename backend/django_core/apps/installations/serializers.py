@@ -567,7 +567,7 @@ class InterventionActivitySerializer(SansMontantMixin, serializers.ModelSerializ
 #: Clés du DÉTAIL servies par ``entete_chantier.complements_detail``.
 _CLES_COMPLEMENTS_DETAIL = ('entete', 'frise', 'etape_rang', 'etape_total',
                             'equipe_pose', 'client_site', 'tickets_sav', 'equipements_parc',
-                            'series_chantier')
+                            'series_chantier', 'attestations_a_reemettre')
 #: Clés de la LISTE seulement (carte ACHT1300) — ``get_fields`` les retire de
 #: toute autre réponse que ``list``.
 _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',

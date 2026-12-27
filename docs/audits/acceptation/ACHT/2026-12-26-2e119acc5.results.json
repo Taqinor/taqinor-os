@@ -4,20 +4,18 @@
  "groupe": "ACHT",
  "verdict": "PASS",
  "couvre": [
-  "ACHT1402",
-  "ACHT1406",
-  "ACHT1408",
-  "ACHT2015"
+  "ACHT1401",
+  "ACHT1404",
+  "ACHT1405"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
   {
    "id": "fid7",
    "taches": [
-    "ACHT1402",
-    "ACHT1406",
-    "ACHT1408",
-    "ACHT2015"
+    "ACHT1401",
+    "ACHT1404",
+    "ACHT1405"
    ],
    "verdict": "PASS",
    "base_verdict": null,

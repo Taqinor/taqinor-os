@@ -1249,7 +1249,8 @@ GEL_TARDIF_SEUIL = timedelta(hours=1)
 EMPREINTE_KEY = 'empreinte_signature'
 EMPREINTE_GEL_KEY = 'empreinte_gel'  # ACSV30
 PV_CI_SIGNE_KEY = 'pv_ci_signe'  # ACSV30
-CLIENT_DU_GEL_KEY = 'client_id'  # la fiche client au nom de qui le document est figé
+CLIENT_DU_GEL_KEY = 'client_id'  # trace : la fiche client au nom de qui le document est figé
+PHRASE_ATTESTATION_AUTRE_CLIENT = "Établie au nom de l'ancien client : à réémettre."
 RESERVES_SIGNEES_KEY = 'reserves_signees'  # réserves ouvertes imprimées par le PV signé
 
 
@@ -1367,7 +1368,7 @@ def _partager_au_client_portail(chantier, source_type):
         return None
     try:
         document = _document_ged(chantier, source_type)
-        if document is None or _fige_pour_un_autre(document, client_id):
+        if document is None:
             return None
         from apps.ged import services as ged_services
         return ged_services.partager_document_avec_client_portail(
@@ -1379,41 +1380,20 @@ def _partager_au_client_portail(chantier, source_type):
         return None
 
 
-def _fige_pour_un_autre(document, client_id):
-    """Le PV ou le bon de livraison figé porte le nom d'un AUTRE client : la
-    fiche notée au gel (``CLIENT_DU_GEL_KEY``) n'est pas ``client_id``. Rien de
-    noté (document ancien, jamais partagé à un autre) : faux."""
-    note = (getattr(document, 'custom_data', None) or {}).get(CLIENT_DU_GEL_KEY)
-    return note is not None and note != client_id
-
-
-def _noter_client_du_gel(document):
-    """Un document figé avant que la fiche ne soit notée la reçoit : le seul
-    client qui le lit au portail est celui pour qui il a été figé. Des fiches
-    fusionnées ont déjà déplacé ce partage : la note le suit."""
-    from apps.ged.selectors import clients_du_portail
-    lecteurs = clients_du_portail(document)
-    if len(lecteurs) != 1:
-        return
-    meta = document.custom_data or {}
-    if meta.get(CLIENT_DU_GEL_KEY) not in lecteurs:
-        document.custom_data = {**meta, CLIENT_DU_GEL_KEY: lecteurs[0]}
-        document.save(update_fields=['custom_data'])
-
-
-def aligner_partage_portail_chantier(chantier):
+def aligner_partage_portail_chantier(chantier, ancien_client=None):
     """ACSV33 — PV (provisoire et définitif), BL et actes en vigueur ne sont lus
-    que par le client COURANT d'un chantier non annulé, et seulement s'ils ont
-    été figés à SON nom (décision du fondateur, 25/12/2026) : tout autre client
-    perd la lecture, un chantier annulé n'en partage aucun. Idempotent,
-    best-effort (journalisé, ne lève jamais)."""
+    que par le client COURANT d'un chantier non annulé. Quand le client du
+    chantier change, TOUS suivent, même établis au nom de l'ancien (décision du
+    fondateur, 26/12/2026) : l'ancien perd la lecture, un chantier annulé n'en
+    partage aucun. Idempotent, best-effort (journalisé, ne lève jamais).
+    ``ancien_client`` (id) : le client que le chantier vient de quitter, noté
+    sur ses attestations établies avant que la fiche ne le soit."""
     from apps.ged import services as ged_services
     garder = None if chantier.annule else getattr(chantier, 'client_id', None)
     for source_type in (SOURCE_PV_RECEPTION, SOURCE_BON_LIVRAISON,
                         SOURCE_PV_RECEPTION_DEFINITIVE):
         try:
             document = _document_ged(chantier, source_type)
-            _noter_client_du_gel(document)
             ged_services.retirer_partage_client_portail(
                 document, sauf_client_id=garder)
         except Exception:
@@ -1422,19 +1402,49 @@ def aligner_partage_portail_chantier(chantier):
         if garder:
             _partager_au_client_portail(chantier, source_type)
     _aligner_partage_actes(chantier, garder)
+    if ancien_client:
+        _noter_client_des_attestations(chantier, ancien_client)
+
+
+def _noter_client_des_attestations(chantier, client_id):
+    """D-CHL5-87 — une attestation figée avant la trace du client l'a été au
+    nom de celui que le chantier quitte : on le note, sinon rien ne dirait
+    qu'elle est à refaire. Une trace existante n'est jamais réécrite."""
+    for attestation_type in ATTESTATION_TYPES:
+        try:
+            document = _document_ged(chantier, _source_attestation(attestation_type))
+            if document is None or CLIENT_DU_GEL_KEY in (document.custom_data or {}):
+                continue
+            document.custom_data = {**(document.custom_data or {}), CLIENT_DU_GEL_KEY: client_id}
+            document.save(update_fields=['custom_data'])
+        except Exception:
+            logger.exception('D-CHL5-87 — client non noté sur l\'attestation (%s, chantier %s)',
+                             attestation_type, chantier.pk)
+
+
+def attestations_a_reemettre(chantier):
+    """``{type: phrase}`` des attestations établies au nom d'un AUTRE client
+    que celui du chantier. Le document reste tel quel jusqu'à ce que le bureau
+    le régénère : elle ne porte jamais la signature du client."""
+    dites = {}
+    for attestation_type in ATTESTATION_TYPES:
+        document = _document_ged(chantier, _source_attestation(attestation_type))
+        note = ((document.custom_data or {}) if document else {}).get(CLIENT_DU_GEL_KEY)
+        if note is not None and note != chantier.client_id:
+            dites[attestation_type] = PHRASE_ATTESTATION_AUTRE_CLIENT
+    return dites
 
 
 def _aligner_partage_actes(chantier, garder):
     """APOD21 — les PDF fr/ar des actes suivent le client ``garder`` : un acte
-    émis ou signé à SON nom n'est lu que par lui et dans sa seule version en
-    vigueur ; au nom d'un autre, brouillon, annulé, ou sans client à garder :
-    par personne."""
+    émis ou signé n'est lu que par lui et dans sa seule version en vigueur ;
+    brouillon, annulé, ou sans client à garder : par personne."""
     from apps.ged import selectors as ged_lecture, services as ged_services
 
-    from .contrats import identite_client as IC, services as S, types as T
+    from .contrats import services as S, types as T
     try:
         for acte in chantier.actes_contractuels.all():
-            if not (garder and acte.statut in (T.EMIS, T.SIGNE)) or IC.autre_client(acte):
+            if not (garder and acte.statut in (T.EMIS, T.SIGNE)):
                 S.retirer_du_portail(acte)
                 continue
             for langue in T.LANGUES:
@@ -1582,5 +1592,6 @@ def attestation_pour_client(chantier, attestation_type, regenerer=False):
         chantier, source_type=source_type,
         nom=f'{titre} {chantier.reference}', pdf=pdf,
         meta={'type': attestation_type,
-              'date_emission': date_emission.isoformat()})
+              'date_emission': date_emission.isoformat(),
+              CLIENT_DU_GEL_KEY: getattr(chantier, 'client_id', None)})
     return pdf

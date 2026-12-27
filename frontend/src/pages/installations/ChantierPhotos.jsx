@@ -103,7 +103,7 @@ function BeforeAfterCompare({ before, after, index, label }) {
   )
 }
 
-export default function ChantierPhotos({ installationId, installation }) {
+export default function ChantierPhotos({ installationId, installation, onChange }) {
   const isAdmin = useIsAdmin()
   // Droit servi par le serveur : sans lui, ni dépôt ni changement de phase ; les photos restent lisibles.
   const peutJoindre = ecritureOuverte(installation, 'joindre')
@@ -224,6 +224,7 @@ export default function ChantierPhotos({ installationId, installation }) {
       const toSend = await compressPhotoForUpload(file)
       await recordsApi.uploadAttachment('installations.installation', installationId, toSend, phase)
       load()
+      onChange?.()
     } catch {
       setUploadError("Échec de l'envoi. Réessayez.")
     } finally { setBusyPhase(null) }
@@ -231,7 +232,14 @@ export default function ChantierPhotos({ installationId, installation }) {
 
   const remove = async () => {
     if (!toDelete) return
-    try { await recordsApi.deleteAttachment(toDelete.id); load() } catch { console.warn('ChantierPhotos (remove) : échec ignoré (dégradé)') }
+    setUploadError(null)
+    try {
+      await recordsApi.deleteAttachment(toDelete.id)
+      load()
+      onChange?.()
+    } catch {
+      setUploadError('Le fichier n’a pas été retiré : il est toujours sur la fiche. Réessayez.')
+    }
     setToDelete(null)
   }
 
@@ -422,7 +430,7 @@ export default function ChantierPhotos({ installationId, installation }) {
                         )}
                         {isAdmin && a.origin !== 'intervention' && (
                           <IconButton
-                            label="Supprimer"
+                            label="Retirer"
                             variant="destructive"
                             onClick={() => setToDelete(a)}
                             className="absolute -right-1.5 -top-1.5 size-5 rounded-full p-0 [&_svg]:size-3"
@@ -540,12 +548,15 @@ export default function ChantierPhotos({ installationId, installation }) {
       <AlertDialog open={!!toDelete} onOpenChange={(o) => { if (!o) setToDelete(null) }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer ce fichier ?</AlertDialogTitle>
-            <AlertDialogDescription>Cette action est irréversible.</AlertDialogDescription>
+            <AlertDialogTitle>Retirer ce fichier du chantier ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Il quitte la fiche et part à la corbeille : il peut être restauré pendant 30 jours. Le fil
+              du chantier garde qui l’a retiré et quand.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setToDelete(null)}>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={remove}>Supprimer</AlertDialogAction>
+            <AlertDialogAction onClick={remove}>Retirer</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

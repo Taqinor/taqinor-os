@@ -34,6 +34,10 @@ class InstallationsConfig(AppConfig):
         importlib.import_module(f'{self.name}.auteurs_textes').declarer()
         from . import dsr_provider  # ASOC67 — fournisseur DSR (export)
         dsr_provider.register()
+        # Une pièce retirée d'un chantier revient de la corbeille commune.
+        from apps.trash.registry import enregistrer_restaurateur
+        from . import pieces_retirees
+        enregistrer_restaurateur(pieces_retirees.CLE, pieces_retirees.restaurer_piece)
         # Critique tour 5 (S1) — les jetons des liens publics (page du client,
         # compte rendu, photo) ne s'écrivent dans aucun journal.
         from core import chemins_sensibles

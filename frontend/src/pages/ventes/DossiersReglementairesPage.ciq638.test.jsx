@@ -113,6 +113,36 @@ describe('DossiersReglementairesPage (CIQ638)', () => {
     expect(premier[2].capacite_etat).toBe(MT.resume.capacite.etat)
   })
 
+  it('le statut et la référence opérateur se saisissent et partent au serveur', async () => {
+    const { user, detail } = await ouvrirDetail(ligne(BT))
+    ventesApi.patchReglementaire.mockResolvedValue({ data: ligne(BT) })
+    const statut = within(detail).getByLabelText('Statut du dossier')
+    const reference = within(detail).getByLabelText('Référence opérateur')
+    expect(statut).toHaveValue('depose')
+    expect(reference).toHaveValue('REF-638')
+    await user.selectOptions(statut, 'Approuvé')
+    await user.clear(reference)
+    await user.type(reference, ' ONEE-2026-14 ')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le dossier' }))
+    await waitFor(() => expect(ventesApi.patchReglementaire).toHaveBeenCalledTimes(1))
+    expect(ventesApi.patchReglementaire.mock.calls[0]).toEqual([
+      'dossiers-reglementaires', BT.id,
+      expect.objectContaining({ statut: 'approuve', reference_dossier: 'ONEE-2026-14' })])
+  })
+
+  it('« ?dossier= » (Réception d’un chantier) ouvre ce dossier, ou dit qu’il manque', async () => {
+    ventesApi.getReglementaire.mockResolvedValue({ data: [ligne(BT)] })
+    const aller = (id) => render(
+      <MemoryRouter initialEntries={[`/ventes/dossiers-reglementaires?dossier=${id}`]}>
+        <DossiersReglementairesPage /></MemoryRouter>)
+    const { unmount } = aller(BT.id)
+    expect(await screen.findByTestId('dossier-detail-8221')).toBeInTheDocument()
+    unmount()
+    aller(BT.id + 999)
+    expect(await screen.findByText(/n’est pas dans votre liste/)).toBeInTheDocument()
+    expect(screen.queryByTestId('dossier-detail-8221')).toBeNull()
+  })
+
   it('une erreur de validation s’affiche sous le champ fautif', async () => {
     const { user } = await ouvrirDetail(ligne(BT))
     ventesApi.patchReglementaire.mockRejectedValue({

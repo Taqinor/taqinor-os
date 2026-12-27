@@ -10320,3 +10320,91 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Attendre la liste »)"
     taches: [ACAL2147, ACAL2148, ACAL2149]
+  - id: D-CHL5-84
+    question: "Écrans proches de la maquette (Aujourd'hui, Planning, Fiche, Réception) : que fait-on des écarts restants ?"
+    options:
+      - cle: garder
+        texte: "Garder le produit : chaque écart est dit « gardé » avec sa raison"
+      - cle: maquette
+        texte: "Coller à la maquette jusqu'au verdict FIDÈLE"
+    reponse: garder
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Keep the product (Recommended) »)"
+    taches: [ACHT1401, ACHT1404, ACHT1405]
+  - id: D-CHL5-85
+    question: "Réglages de prix (remise maximale, seuil d'accord, bande de prix au kWc, taux horaire SAV) : qui les reçoit ?"
+    options:
+      - cle: commercial
+        texte: "Le Commercial les garde (il fait les devis) ; jamais les réglages de commission ; le Technicien rien"
+      - cle: direction
+        texte: "Seulement le Directeur et l'Administrateur"
+    reponse: commercial
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Commercial keeps them (Recommended) »)"
+    taches: [ACHT1920]
+  - id: D-CHL5-86
+    question: "Détecteur de montants : l'étend-on aux phrases libres qu'il laisse passer ?"
+    options:
+      - cle: etendre
+        texte: "Oui : les cinq phrases connues masquées, « Coffret DH 63 » lisible, aucune quantité, référence ni date masquée"
+      - cle: limites
+        texte: "Non : limites connues"
+    reponse: etendre
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Extend it (Recommended) »)"
+    taches: [ACHT1922]
+  - id: D-CHL5-87
+    question: "Client d'un chantier changé de A à B : tous les documents du portail suivent-ils à B ?"
+    options:
+      - cle: oui
+        texte: "Oui : tous suivent à B et quittent A, actes signés compris"
+      - cle: non
+        texte: "Non : les actes signés restent chez A"
+    reponse: oui
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Yes, all follow to B (Recommended) »)"
+    taches: [APOD21]
+  - id: D-CHL5-88
+    question: "Client opposé au contact : le bureau lit-il encore le téléphone de site qu'il a saisi ?"
+    options:
+      - cle: bureau
+        texte: "Oui pour le bureau ; le Technicien ne reçoit aucun numéro"
+      - cle: personne
+        texte: "Non : caché à tous"
+    reponse: bureau
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Keep for the office (Recommended) »)"
+    taches: []
+  - id: D-CHL5-89
+    question: "Accès d'urgence (ASEC97) : prend-on la restriction construite sur une branche non fusionnée ?"
+    options:
+      - cle: prendre
+        texte: "Oui : seulement ces commits, testés"
+      - cle: laisser
+        texte: "Non"
+    reponse: prendre
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Take that piece only (Recommended) »)"
+    taches: []
+  - id: D-CHL5-90
+    question: "Tableau de bord : le Commercial lit-il le chiffre d'affaires de toute la société ?"
+    options:
+      - cle: non
+        texte: "Non : seulement ses propres chiffres"
+      - cle: oui
+        texte: "Oui"
+    reponse: non
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Yes, own figures only (Recommended) »)"
+    taches: []
+  - id: D-CHL5-91
+    question: "« Aujourd'hui » : un technicien seul sorti compte-t-il pour une équipe (règle ACHT1392) ?"
+    options:
+      - cle: non
+        texte: "Non : la règle reste retirée, seules les équipes nommées comptent"
+      - cle: oui
+        texte: "Oui : la remettre"
+    reponse: non
+    date: "2026-12-26"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Confirm removal (Recommended) »)"
+    taches: []

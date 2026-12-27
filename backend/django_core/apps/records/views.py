@@ -297,6 +297,13 @@ def sans_sons_reserves(qs, user):
     return qs.exclude(file_key__in=cles) if cles else qs
 
 
+def sans_pieces_retirees(qs):
+    """Pièces jointes sans celles retirées de la fiche de leur chantier : elles
+    sont à la corbeille (règle de ``installations``)."""
+    from apps.installations.pieces_retirees import sans_pieces_retirees as regle
+    return regle(qs)
+
+
 def sans_cibles_archivees(qs):
     """ASUP45 — retire les à-faire dont le lead cible est archivé ou supprimé
     (Ma file, Calendrier, flux ICS) ; restaurer le lead les fait réapparaître."""
@@ -1208,7 +1215,7 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
             qs = pieces_visibles(qs, self.request.user)
         if self.action == 'list':
             qs = sans_sons_reserves(qs, self.request.user)
-        return qs
+        return sans_pieces_retirees(qs)  # à la corbeille : introuvable ici
 
     def get_object(self):
         """Le son d'un mémo réservé au bureau pour ce compte : le 404 d'une
@@ -1300,6 +1307,12 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         return resp
 
     def perform_destroy(self, instance):
+        """Sur un chantier, rien n'est détruit : la pièce est retirée de la
+        fiche et part à la corbeille (``installations.pieces_retirees``)."""
+        if (instance.content_type.app_label, instance.content_type.model) == ('installations', 'installation'):
+            from apps.installations.pieces_retirees import retirer
+            if retirer(instance, self.request.user) is not None:
+                return
         delete_attachment(instance.file_key, liberee_par=(instance,))  # ADOC193
         instance.delete()
 
@@ -1530,7 +1543,7 @@ def attachments_all(request):
         request.user
     ).order_by('-created_at', '-id')
     qs = pieces_visibles(qs, request.user)  # APFS21 — même filtre que la liste
-    qs = sans_sons_reserves(qs, request.user)
+    qs = sans_pieces_retirees(sans_sons_reserves(qs, request.user))
 
     p = request.query_params
     # Un octet NUL dans un filtre texte fait lever ValueError côté base (500) :
@@ -1594,7 +1607,7 @@ def attachments_count(request):
         ct, _ = resolve_target(model, oid, _company(request), user=request.user)
     except ValueError:
         return Response({'count': 0})
-    n = sans_sons_reserves(
+    n = sans_pieces_retirees(sans_sons_reserves(
         _scoped(Attachment.objects.all(), request.user), request.user,
-    ).filter(content_type=ct, object_id=oid).count()
+    )).filter(content_type=ct, object_id=oid).count()
     return Response({'count': n})

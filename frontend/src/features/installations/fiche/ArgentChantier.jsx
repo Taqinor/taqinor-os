@@ -89,7 +89,8 @@ export default function ArgentChantier({ argent = null, facturer = null }) {
       <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--ch-texte-2)' }}>
         {'Prochaine échéance : '}
         {texteEcheance(echeance)}
-        {echeance?.a_facturer === true ? <>, <AFacturer facturer={facturer} /></> : null}.
+        {echeance?.a_facturer === true ? <>, <AFacturer facturer={facturer} /></> : null}
+        {echeance?.brouillon_a_mettre_a_jour === true ? ' (brouillon à mettre à jour)' : null}.
       </p>
       {cout && typeof cout === 'object' ? (
         <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--ch-texte-3)' }} data-cout="">

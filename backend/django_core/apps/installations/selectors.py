@@ -2898,27 +2898,29 @@ def affectations_pour(user):
 
 # ── PUB63/PUB73 — Photos de chantier exposées à la créathèque (adsengine) ────
 
-def chantier_photos(company, chantier_id, *, phase=None):
+def chantier_photos(company, chantier_id, *, phase=None, avec_retirees=False):
     """PUB63/PUB73 — Photos (``records.Attachment`` images) d'un chantier
     (Installation), optionnellement filtrées par ``phase`` (avant/pendant/après).
 
     Point d'entrée cross-app LECTURE SEULE pour ``apps.adsengine`` (la
     créathèque n'importe jamais ``installations.models`` ; ``records`` est une
     app socle, import autorisé). Company-scopé. Renvoie un queryset
-    ``Attachment`` (le plus récent d'abord, ordering du modèle)."""
+    ``Attachment`` (le plus récent d'abord, ordering du modèle).
+
+    Une photo retirée de la fiche n'y est pas ; ``avec_retirees`` (le fil) les
+    garde toutes, chacune disant ``est_retiree``."""
     from django.contrib.contenttypes.models import ContentType
 
     from apps.records.models import Attachment
 
     from .models import Installation
+    from .pieces_retirees import selon_retrait
 
     ct = ContentType.objects.get_for_model(Installation)
-    qs = Attachment.objects.filter(
+    qs = selon_retrait(Attachment.objects.filter(
         company=company, content_type=ct, object_id=chantier_id,
-        mime__startswith='image/')
-    if phase:
-        qs = qs.filter(phase=phase)
-    return qs
+        mime__startswith='image/'), avec_retirees)
+    return qs.filter(phase=phase) if phase else qs
 
 
 def chantier_a_photos(company, chantier_id, *, phase=None):
@@ -2996,13 +2998,13 @@ def prochain_jalon_client_portail(company, client_id):
                  .order_by('-date_creation')
                  .values_list('id', 'reference'))
     for chantier_id, reference in chantiers:
-        jalon = jalons_du_chantier(company, chantier_id).filter(
-            atteint=False).first()
+        jalon = jours_reels.prochain_jalon_dit(
+            company, chantier_id, jalons_du_chantier(company, chantier_id))
         if jalon is not None:
             return {
                 'chantier_id': chantier_id,
                 'chantier_reference': reference,
-                **jours_reels.jalon_dit(company, chantier_id, jalon),
+                **jalon,
             }
     return None
 
@@ -3015,8 +3017,8 @@ def chantiers_du_client_portail(company, client_id):
     donnée financière (BOM/prix exclus — le contrat de ce sélecteur, jamais
     étendu). Scopée société ET client (jamais les chantiers d'un autre
     client) ; les chantiers annulés n'ont rien à montrer au client."""
+    from .jours_reels import statut_dit_au_client
     from .models import Installation
-
     if company is None or not client_id:
         return []
     qs = (Installation.objects
@@ -3025,8 +3027,7 @@ def chantiers_du_client_portail(company, client_id):
     return [{
         'id': c.id,
         'reference': c.reference,
-        'statut': c.statut,
-        'statut_display': c.get_statut_display(),
+        **statut_dit_au_client(c),
         'site_ville': c.site_ville,
         'date_creation': c.date_creation,
     } for c in qs]
@@ -3161,7 +3162,8 @@ def recette_ci_portail(company, client_id, chantier_id):
                                if r.date_echeance else None)}
             for rang, r in enumerate(reserves_ouvertes(chantier), start=1)],
         'date_reception_provisoire': jours_reels.jour_de_reception_provisoire(chantier),
-        'date_reception_definitive': reception['date_reception_definitive'],
+        'date_reception_definitive': jours_reels.reception_dite(
+            chantier, reception['date_reception_definitive'], None)[0],
     }
 
 
