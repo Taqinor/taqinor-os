@@ -11,6 +11,7 @@ from collections import Counter
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.dispatch import receiver
 from django.utils import timezone
 from rest_framework.exceptions import (
     NotFound, PermissionDenied, ValidationError,
@@ -187,6 +188,36 @@ def marquer_sait_deja(acteur, accord, geste, precision=''):
         etat__in=preuves.REGLES).update(
         etat='sait_deja', version=geste.version, sait_deja_par=acteur,
         preuve=f'Coché par {prenom}{precision}')
+    prevenir_le_referent(accord)
+
+
+@receiver(preuves.geste_coche)
+@transaction.atomic
+def prevenir_le_referent(accord, **signal):
+    """B5-05 — une fois par référent, à l'instant où « Prêt » devient
+    possible : la cloche le lui dit, le journal retient que c'est fait."""
+    # Le verrou évite deux cloches pour deux lectures simultanées.
+    PriseEnMainAccord.objects.select_for_update().get(pk=accord.pk)
+    referent = accord.referent
+    if accord.pret_le or referent is None or not referent.is_active or any(
+            champ.get('field') == preuves.CHAMP_A_VALIDER
+            and champ.get('new') == str(referent.pk)
+            for _, champ in preuves.journal_de(accord, 'notify')):
+        return
+    cible = accord.user
+    requis, restants = _etapes(cible, preuves.masques_de(cible.company))
+    if not requis or restants:
+        return
+    nom = preuves.nom_de(cible)
+    notify(referent, EventType.CHAT_MESSAGE, f'À valider : {nom}',
+           body=f"{nom} a réglé ses gestes d'aujourd'hui et de la semaine. "
+                'Dites si vous avez vu le travail fait.',
+           link=f'/prise-en-main/suivi/{cible.pk}', company=cible.company)
+    audit_registry.record(
+        AuditLog.Action.NOTIFY, instance=accord, user=cible,
+        company=cible.company, detail=f'Validation attendue pour {nom}',
+        changes=[{'field': preuves.CHAMP_A_VALIDER, 'old': None,
+                  'new': str(referent.pk)}])
 
 
 def changer_sait_deja(acteur, cible, accord, cle, vrai):
@@ -376,9 +407,18 @@ def suivi(acteur, directeur):
     masques = preuves.masques_de(acteur.company)
     employes = [
         fiche(acteur, c, accords.get(c.pk), masques) for c in comptes]
+    # B5-05 — qui attend sa confirmation passe en tête, sinon l'ordre reste.
+    employes.sort(key=lambda e: not _a_valider(e))
     return {
         'en_cours': sum(e['situation'] == 'en_cours' for e in employes),
-        'a_aider': sum(e['a_aider'] for e in employes), 'employes': employes}
+        'a_aider': sum(e['a_aider'] for e in employes),
+        'a_valider': sum(map(_a_valider, employes)), 'employes': employes}
+
+
+def _a_valider(fiche_):
+    """Il a des gestes à montrer, et tous sont réglés."""
+    return fiche_['validation_possible'] and any(
+        p['gestes'] for p in fiche_['paliers'] if p['cle'] in PALIERS_REQUIS)
 
 
 def registre_de(company):

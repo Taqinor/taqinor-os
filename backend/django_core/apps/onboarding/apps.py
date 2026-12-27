@@ -29,3 +29,5 @@ class OnboardingConfig(AppConfig):
         # NTDMO12 — abonne l'auto-complétion des items de checklist aux
         # événements métier (core.events), sans importer ventes/crm/stock.
         import_module(f'{self.name}.receivers')
+        # B5-05 — abonne l'avis au référent aux coches écrites.
+        import_module(f'{self.name}.services_prise_en_main')

@@ -42,6 +42,9 @@ export const de = (nom) => (ELIDE.test(nom) ? `d’${nom}` : `de ${nom}`)
 // « 0 geste », « 1 geste », « 2 gestes ».
 export const compter = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 export const gestesDe = (fiche) => fiche.paliers.flatMap((p) => p.gestes)
+// B5-05 — il a des gestes à montrer et tous sont réglés : le référent est attendu.
+export const aValider = (fiche) => fiche.validation_possible && fiche.paliers.slice(0, 2).some((p) => p.gestes.length > 0)
+export const PASTILLE_A_VALIDER = 'inline-block rounded-full bg-[#0c1335] px-2.5 py-0.5 text-xs font-bold text-white dark:bg-white dark:text-[#0c1335]'
 
 // Le message du serveur, rangé par champ ; `detail` quand il n'en nomme aucun.
 // `error` est l'enveloppe technique que l'API pose à côté des champs.

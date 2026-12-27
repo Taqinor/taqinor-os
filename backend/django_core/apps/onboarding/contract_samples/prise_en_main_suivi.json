@@ -2,7 +2,7 @@
   "endpoint": "GET /api/django/onboarding/prise-en-main/suivi/",
   "pourquoi": "PEM1. Ce que lisent le Directeur et le référent : pour chaque employé, les mêmes clés que `prise_en_main_moi.json`, plus sa situation (en_cours, terminee, non_accordee), ce qui le bloque et si « Prêt » peut être validé. `peut_ecrire` : celui qui lit peut laisser un mot à cet employé (référent nommé, ou administrateur). Tout est calculé par le serveur ; le référent ne reçoit que ses employés.",
   "exemple": {
-    "en_cours": 2, "a_aider": 1,
+    "en_cours": 2, "a_aider": 1, "a_valider": 0,
     "employes": [
       {
         "employe": {"id": 31, "nom": "Anas Berrada", "role": "Technicien", "telephone": "+212600000031", "arrive_le": "2026-12-28"},

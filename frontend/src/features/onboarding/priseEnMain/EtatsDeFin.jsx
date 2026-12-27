@@ -1,13 +1,16 @@
 /* PEM34 — la fin validée et les gestes nouveaux (maquettes `Termine` et
    `Nouveaute`). « Terminée » ne vient que de `pret`, écrit par le référent :
    jamais déduit des gestes faits. */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { ArrowRight, Check, CircleHelp, Minus, X } from 'lucide-react'
 import {
-  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, decompte, heure, jour, prenomDe, retourDuMetier,
+  BOUTON, JETONS, OR, PANNEAU, TITRE, chemin, decompte, estTechnicien, heure, jour, prenomDe, retourDuMetier,
 } from './commun'
+import installationsApi from '../../../api/installationsApi'
+import { todayLocalIso } from '../../../lib/dateLocale'
+import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 const gestesDe = (donnees) => donnees.paliers.flatMap((p) => p.gestes)
@@ -104,11 +107,28 @@ function Termine({ donnees, prenom }) {
   )
 }
 
+/* B4-07 — Technicien sans AUCUNE intervention à venir : « essayer » mènerait à un écran vide.
+   Vrai seulement si la lecture aboutit et ne rend rien ; en panne, le lien reste. */
+function useSansIntervention(terrain) {
+  const [vide, setVide] = useState(false)
+  useEffect(() => {
+    if (!terrain) return undefined
+    let vivant = true
+    fetchAllPages((page, taille) => Promise.resolve(installationsApi.getInterventions(
+      { date_from: todayLocalIso(), page, ...taille }, { suppressErrorToast: true })).then((r) => r.data))
+      .then((d) => { if (vivant) setVide((d?.results ?? d)?.length === 0) })
+      .catch(() => {})
+    return () => { vivant = false }
+  }, [terrain])
+  return vide
+}
+
 function Nouveaute({ donnees, nouveaux }) {
   const navigate = useNavigate()
   const [fermee, setFermee] = useState(false)
   const { pret } = donnees
   const [geste] = nouveaux
+  const sansIntervention = useSansIntervention(estTechnicien(donnees))
   const plusTard = () => { sans(remettrePlusTard()); navigate('/apps') }
   return (
     <div className={`${JETONS} mx-auto flex w-full max-w-[340px] flex-col gap-4`}>
@@ -122,8 +142,12 @@ function Nouveaute({ donnees, nouveaux }) {
           </div>
           <h1 className={`${TITRE} mt-4 text-lg font-semibold leading-6`}>{geste.titre}</h1>
           <p className="m-0 mt-2 text-[13px] leading-[19px] text-[color:var(--d)]">À quoi ça sert : {geste.pourquoi} Se coche tout seul quand {geste.se_coche_quand}.</p>
-          <Link to={chemin(geste)}
-            className={`${BOUTON} mt-3.5 bg-[#0c1335] !text-white dark:bg-[#e2b54a] dark:!text-[#0c1335]`}>{retourDuMetier(donnees).essayer}</Link>
+          {sansIntervention
+            ? <p className="m-0 mt-3.5 text-[13px] font-semibold leading-[19px]">Vous n’avez pas encore d’intervention : ce geste se fera sur la prochaine.</p>
+            : (
+              <Link to={chemin(geste)}
+                className={`${BOUTON} mt-3.5 bg-[#0c1335] !text-white dark:bg-[#e2b54a] dark:!text-[#0c1335]`}>{retourDuMetier(donnees).essayer}</Link>
+            )}
           <button type="button" onClick={plusTard} className={`${BOUTON} mx-auto mt-2 bg-transparent !text-[color:var(--info)]`}>Plus tard</button>
         </section>
       )}

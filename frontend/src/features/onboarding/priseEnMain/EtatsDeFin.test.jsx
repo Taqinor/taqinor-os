@@ -17,6 +17,9 @@ vi.mock('./priseEnMainApi', () => ({
   lireFicheExemple: vi.fn(() => Promise.resolve({ fiche: null })),
 }))
 
+const lireInterventions = vi.fn()
+vi.mock('../../../api/installationsApi', () => ({ default: { getInterventions: (...a) => lireInterventions(...a) } }))
+
 const valide = contrat.exemple_valide
 // Le même accord sans geste neuf : tous les « nouveau » remis « fait ».
 const sansNeuf = (reponse) => ({
@@ -127,6 +130,24 @@ describe('EtatsDeFin', () => {
     signalerOuverture.mockClear()
     await userEvent.click(essai)
     expect(signalerOuverture).not.toHaveBeenCalled()
+  })
+
+  it('B4-07 — sans aucune intervention à venir : la phrase, jamais un écran vide', async () => {
+    lireInterventions.mockResolvedValue({ data: { count: 0, results: [] } })
+    monter(gestesDUnAutre(valide, 'ouvrir_ma_journee', '/ma-journee'))
+    expect(await screen.findByText('Vous n’avez pas encore d’intervention : ce geste se fera sur la prochaine.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Essayer sur ma prochaine intervention' })).toBeNull()
+    expect(lireInterventions.mock.calls.at(-1)[0]).toHaveProperty('date_from')
+  })
+
+  it.each([
+    ['une intervention à venir', () => Promise.resolve({ data: [{ id: 9 }] })],
+    ['lecture en échec (hors ligne)', () => Promise.reject(new Error('réseau'))],
+  ])('B4-07 — %s : le lien reste', async (_nom, reponse) => {
+    lireInterventions.mockImplementation(reponse)
+    monter(gestesDUnAutre(valide, 'ouvrir_ma_journee', '/ma-journee'))
+    await new Promise((fini) => setTimeout(fini, 0))
+    expect(screen.getByRole('link', { name: 'Essayer sur ma prochaine intervention' })).toBeInTheDocument()
   })
 
   it('validé par le Directeur : dit qui, sans « autonome » quand des gestes restent', async () => {

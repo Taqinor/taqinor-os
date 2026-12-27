@@ -51,6 +51,14 @@ describe('Prises en main — Directeur', () => {
     expect(screen.queryByRole('link', { name: 'Aider Anas' })).toBeNull()
   })
 
+  it('B5-05 — qui attend sa confirmation porte « À valider », et le résumé les compte', async () => {
+    lireSuivi.mockResolvedValue({ ...suivi, a_valider: 1, employes: [{ ...anas, blocage: null, a_aider: false, validation_possible: true }] })
+    const { container } = monter()
+    const carte = await screen.findByRole('article', { name: 'Anas Berrada' })
+    expect(within(carte).getByText('À valider')).toBeInTheDocument()
+    expect(container.textContent).toContain('1 à valider')
+  })
+
   it('montre l’employé à aider sans ouvrir de fiche, puis les autres', async () => {
     const { container } = monter()
     const carte = await screen.findByRole('article', { name: 'Anas Berrada' })
@@ -173,6 +181,18 @@ describe('Prises en main — Directeur', () => {
     expect(await screen.findByRole('heading', { name: 'La prise en main de Yasmine est terminée' })).toBeInTheDocument()
     // Z10 N-13 — l'état se lit en tête de fiche, avec l'heure.
     expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveTextContent('Terminée le mar. 5 janv. à 9 h 00')
+  })
+
+  it('B5-09 — le référent connecté lit « Vous direz quand… », pas son propre prénom', async () => {
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, pret: null, referent: { ...anas.referent, id: 1 } }] })
+    monter('/prises-en-main/31')
+    expect(await screen.findByRole('heading', { name: /^Vous direz quand la prise en main .+ est terminée$/ })).toBeInTheDocument()
+  })
+
+  it('B5-08 — sous le nom du référent : « validera », jamais « valide »', async () => {
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, pret: null }] })
+    monter()
+    expect(await screen.findByText('validera')).toBeInTheDocument()
   })
 
   // Z5-6 — un palier entièrement « déjà su » ne se lit pas « 0 sur 0 » en vert (un seul décompte : `commun.js`).

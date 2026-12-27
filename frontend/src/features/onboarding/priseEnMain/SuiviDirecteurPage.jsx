@@ -6,8 +6,7 @@ import { lireSuivi } from './directeurApi'
 import { Attente, Avatar, Cadre } from './directeur'
 import { decompte } from './commun'
 import {
-  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, compter, dateSeule, de, gestesDe, jourHeure, prenom, useLecture,
-} from './outils'
+  BOUTON, CARTE, NOUVEL_EMPLOYE, OR, TITRE, compter, dateSeule, de, gestesDe, jourHeure, prenom, useLecture, aValider, PASTILLE_A_VALIDER } from './outils'
 
 const titreDe = (fiche, cle) => gestesDe(fiche).find((g) => g.cle === cle)?.titre ?? cle
 const ouvrir = (f) => (
@@ -41,6 +40,7 @@ function Carte({ fiche }) {
           <h2 className={`${TITRE} text-base`}>{employe.nom}</h2>
           <p className="m-0 text-[13px] text-[color:var(--d)]">{employe.role}</p>
           <p className="m-0 text-xs text-[color:var(--l)]">Arrivée : {dateSeule(employe.arrive_le)}</p>
+          {aValider(fiche) && <span className={`mr-1.5 mt-1.5 ${PASTILLE_A_VALIDER}`}>À valider</span>}
           {fiche.a_aider && <span className="mt-1.5 inline-block rounded-full border border-solid border-[var(--ab)] bg-[var(--af)] px-2.5 py-0.5 text-xs font-bold text-[color:var(--at)]">à aider</span>}
         </div>
       </div>
@@ -48,7 +48,7 @@ function Carte({ fiche }) {
       <div className="w-[96px] flex-none text-[13px]">
         <p className="m-0 text-xs text-[color:var(--l)]">Référent</p>
         <p className="m-0 font-semibold">{referent ? prenom(referent.nom) : 'Aucun'}</p>
-        {referent && <p className="m-0 text-xs text-[color:var(--l)]">{fiche.pret ? 'a validé' : 'valide'}</p>}
+        {referent && <p className="m-0 text-xs text-[color:var(--l)]">{fiche.pret ? 'a validé' : 'validera'}</p>}
       </div>
       <div className="min-w-[150px] flex-1 text-[13px]">
         {blocage ? (
@@ -107,7 +107,7 @@ export default function SuiviDirecteurPage() {
         <div className="flex-1">
           <h1 className={`${TITRE} text-2xl`}>Qui en est où</h1>
           <p className="m-0 mt-1 text-sm text-[color:var(--d)]">
-            <strong className="text-[color:var(--e)]">{donnees.en_cours} en cours · {donnees.a_aider} à aider</strong> · des faits datés, mis à jour quand le travail est fait
+            <strong className="text-[color:var(--e)]">{donnees.en_cours} en cours · {donnees.a_aider} à aider · {donnees.a_valider} à valider</strong> · des faits datés, mis à jour quand le travail est fait
           </p>
         </div>
         <Link to={NOUVEL_EMPLOYE} className={BOUTON}>Nouvel employé</Link>

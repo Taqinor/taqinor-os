@@ -225,7 +225,7 @@ export default function FicheEmployePage() {
               </>
             ) : (
               <>
-                <h2 className={`${TITRE} text-base`}>{referent ? `${prenom(referent.nom)} dira quand la prise en main ${de(nom)} est terminée` : 'Aucun référent nommé'}</h2>
+                <h2 className={`${TITRE} text-base`}>{referent ? `${referent.id === moi ? 'Vous direz' : `${prenom(referent.nom)} dira`} quand la prise en main ${de(nom)} est terminée` : 'Aucun référent nommé'}</h2>
                 {fiche.validation_raison && <p className="m-0 text-[13px] text-[color:var(--d)]">{fiche.validation_raison}</p>}
                 {fiche.reponse_referent?.reponse === 'pas_encore' && <p className="m-0 text-[13px] font-semibold">Réponse : pas encore, {jour(fiche.reponse_referent.le)}</p>}
                 {referent && referent.id === moi && confirme !== 'vu_faire' && (

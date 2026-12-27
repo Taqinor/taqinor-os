@@ -12,7 +12,7 @@ import { remettrePlusTard } from './priseEnMainApi'
 import usePriseEnMain from './usePriseEnMain'
 import {
   PASTILLE_NOUVEAU, PHRASE_VRAI_CLIENT, decompte, estTechnicien, marquerFinVue, poserCarteDoree, surUnVraiClient,
-  signalerClic, useActionDoree, useFin,
+  signalerClic, useActionDoree, useFin, heure,
 } from './commun'
 import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
@@ -42,7 +42,7 @@ const jour = (instant) => format(instant, { weekday: 'short', day: 'numeric', mo
 function quand(iso, maintenant) {
   const d = new Date(iso)
   if (jour(d) !== jour(maintenant)) return { aujourdhui: false, texte: jour(d) }
-  return { aujourdhui: true, texte: format(d, { hour: 'numeric', minute: '2-digit' }).replace(':', ' h ').replace(/^0/, '') }
+  return { aujourdhui: true, texte: heure(iso) }
 }
 
 const fait = (g) => g.etat === 'fait'

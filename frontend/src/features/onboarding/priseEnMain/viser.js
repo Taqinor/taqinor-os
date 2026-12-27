@@ -41,9 +41,19 @@ const REPRISES = Array.from({ length: 20 }, (_, i) => (i + 1) * 500)
 const PRISE_EN_MAIN = ['wheel', 'touchstart', 'pointerdown', 'keydown']
 let lacher = () => {}
 
+/* B5-02 — un repère plus haut que la place libre (un panneau entier) se montre par son début :
+   centré, on arrivait au milieu, la première chose à faire hors de l'écran. */
+const tropHaut = ({ height }) => height > window.innerHeight - HAUT - BAS
+function amener(vise) {
+  const haut = tropHaut(vise.getBoundingClientRect())
+  if (haut) vise.style.scrollMarginTop = `${HAUT}px`
+  vise.scrollIntoView?.({ block: haut ? 'start' : 'center', behavior: 'smooth' })
+}
+
 // Dans la fenêtre ET à découvert : la zone de la fiche peut s'arrêter avant le bas de l'écran.
 function enVue(vise) {
   const { top, bottom, left, width, height } = vise.getBoundingClientRect()
+  if (tropHaut({ height })) return top >= 0 && top <= HAUT + 8
   if (top < HAUT || bottom > window.innerHeight - BAS) return false
   const dessus = document.elementFromPoint?.(left + width / 2, top + height / 2)
   return !dessus || vise.contains(dessus)
@@ -54,7 +64,7 @@ function enVue(vise) {
 function garderEnVue(vise) {
   lacher()
   const reprises = REPRISES.map((attente) => setTimeout(() => {
-    if (vise.isConnected && !enVue(vise)) vise.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    if (vise.isConnected && !enVue(vise)) amener(vise)
   }, attente))
   lacher = () => {
     reprises.forEach(clearTimeout)
@@ -70,7 +80,7 @@ export function designer(cible) {
   // Un bouton éteint ne prend pas le focus : on montre ce qui l'entoure.
   const vise = cible.matches(':disabled') ? cible.parentElement : cible
   if (!vise.matches(SAISISSABLE)) vise.setAttribute('tabindex', '-1')
-  vise.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  amener(vise)
   vise.focus({ preventScroll: true })
   garderEnVue(vise)
   vise.style.outline = '3px solid #c99a2b'
