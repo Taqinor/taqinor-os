@@ -1076,17 +1076,21 @@ const borneAcces = (a) => <>{Math.round(a * 100) >= 100 ? 'plein soleil ' : 'acc
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
 function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
+  const tablette = useTablette()
   // ACAL2088 — `carte.plage` : le min et le max que le script a teintés ; sinon (ACAL1829) ceux que la pose enregistrée
   // sert ; sans l'un ni l'autre, les mots seuls.
   const plage = active ? carte.plage ?? plageServie(builderApi) : null
   const egaux = plage != null && Math.round(plage.min * 100) >= Math.round(plage.max * 100)
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
-      <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
-        title={active ? 'Retirer les couleurs des panneaux' : 'Colorer les panneaux'}
-        disabled={!carte} onClick={g.carteSoleil}>
-        Ensoleillement de chaque panneau
-      </button>
+      {/* Lot 90 (B22) — à la tablette le titre est un texte (maquette v2) : son geste est dans « Plus » du bandeau. */}
+      {tablette ? <span className="cal-pan-legende-nom">Ensoleillement de chaque panneau</span> : (
+        <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
+          title={active ? 'Retirer les couleurs des panneaux' : 'Colorer les panneaux'}
+          disabled={!carte} onClick={g.carteSoleil}>
+          Ensoleillement de chaque panneau
+        </button>
+      )}
       {active && <div className="cal-pan-degrade" style={{ background: egaux ? rgbAcces(plage.min) : degrade() }} />}
       {active && (
         <div className="cal-pan-legende-bornes">

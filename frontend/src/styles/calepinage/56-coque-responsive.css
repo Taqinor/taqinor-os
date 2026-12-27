@@ -2303,6 +2303,7 @@
   .cal-coque .cal-barre-plus-menu button.cal-barre-entree { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .cal-coque .cal-barre-plus-carte { display: flex; flex-direction: column; align-items: flex-start; }
   .cal-coque[data-cadre='plein'] .cal-barre-plus-carte { display: none; }
+  .cal-coque:not([data-etape='panneaux']) .cal-barre-plus-carte .cal-barre-soleil { display: none; }
 }
 
 /* ============================================================================

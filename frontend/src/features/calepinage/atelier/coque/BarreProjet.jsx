@@ -146,6 +146,8 @@ function CommandesCarte() {
     <div className="cal-barre-plus-carte">
       <button type="button" className="cal-barre-entree" onClick={geste('.cal-carte-plein-ecran')}>Plein écran</button>
       <button type="button" className="cal-barre-entree" onClick={geste('#rp9-compass')}>Remettre le nord</button>
+      {/* Lot 90 (B22) — le geste du titre de la légende (étape Panneaux seulement, 56-coque-responsive.css). */}
+      <button type="button" className="cal-barre-entree cal-barre-soleil" onClick={geste('#rp9-heatmap-toggle')}>Colorer selon l’ensoleillement</button>
     </div>
   )
 }
@@ -200,11 +202,13 @@ export default function BarreProjet({
   // reste à un toucher tant qu'elle tient). Le titre, le retour, l'enregistrement et le devis restent toujours dans le bandeau.
   const refBandeau = useRef(null)
   const repliables = calepinageId ? ['mode', 'visite'] : ['mode']
-  // P89-9 — sur tablette, l'entrée de visite est toujours dans « Plus » ; la mesure de place ne porte que sur le mode.
+  // P89-9 — sur tablette, l'entrée de visite est toujours dans « Plus ».
   const tablette = useTablette()
-  const mesures = tablette ? ['mode'] : repliables
+  // Lot 90 (B22) — le segmenté Guidé / Expert aussi : avec « Retirer / Garder » de l'avis d'ombre, l'étape Panneaux tient à 22 commandes.
+  const mesures = tablette ? [] : repliables
   const nbReplies = useRepli(refBandeau, mesures, !cache)
   const replie = new Set(mesures.slice(0, nbReplies))
+  if (tablette) replie.add('mode')
   if (tablette && calepinageId) replie.add('visite')
   const entree = () => calepinageId && <EntreeVisite id={calepinageId} />
   const segmente = () => (

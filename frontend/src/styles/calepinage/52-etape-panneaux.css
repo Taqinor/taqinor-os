@@ -176,6 +176,8 @@
   display: block; width: 100%; padding: 0; border: 0; background: transparent;
   color: var(--cal-texte-1); font-size: 0.75rem; font-weight: 600; line-height: 16px; text-align: left;
 }
+/* Lot 90 (B22) — à la tablette le titre est un texte, son geste est dans « Plus ». */
+.cal-coque .cal-pan-legende-nom { color: var(--cal-texte-1); font-size: 0.75rem; font-weight: 600; line-height: 16px; }
 .cal-coque .cal-pan-legende-titre[aria-pressed='true'] { text-decoration: underline; text-underline-offset: 3px; }
 /* Carte d'accès éteinte : le titre reste le bouton qui la rallume (souligné en pointillé). */
 .cal-coque .cal-pan-legende-titre[aria-pressed='false'] { text-decoration: underline dotted; text-underline-offset: 3px; }

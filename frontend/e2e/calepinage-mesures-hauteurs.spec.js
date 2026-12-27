@@ -4,6 +4,7 @@
 //   (a) Résultats Guidé 1440 × 900 : le tracé du graphique « Mois par mois » garde au moins 150 px, et ses noms de mois sont au-dessus du pied.
 //   (b) Tracé Expert 1440 × 900 : la carte ne bouge pas quand la rangée des cotes cède la place à la saisie du coin.
 //   (c) Téléphone 390 × 664, étape Toit : la scène (la carte) mesure au moins 299 px (SCENE_COURTE_PX).
+//   (d) Tablette au doigt 1180 × 820, étape Panneaux : 22 commandes au plus (D-ACAL-283), cartes chiffrées entières après un recalcul.
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -175,4 +176,56 @@ test('Lot 69 (c): téléphone 390 × 664, étape Toit — la scène mesure au mo
   await apresMiseEnPage(page)
   const scene = await page.evaluate(() => document.querySelector('#rp9-studio-scene').getBoundingClientRect().height)
   expect(scene, `hauteur de la scène : ${Math.round(scene)} px`).toBeGreaterThanOrEqual(299)
+})
+
+// Lot 90 (B22, ACAL1835) — le compte est celui des commandes qu'on peut toucher à l'ouverture (dans l'écran, non rangées dans un
+// « Plus » fermé, non cachées sous le pied) ; l'avis d'ombre de la maquette, absent de ce toit, en ajoute deux : 20 + 2 = 22.
+const COMMANDES_TABLETTE = 22
+const COMMANDES_AVIS_OMBRE = 2
+test.describe('Lot 90 (d): tablette au doigt', () => {
+  test.use({ hasTouch: true })
+  test('ACAL1835: 1180 × 820, étape Panneaux — 22 commandes au plus, cartes chiffrées entières après un recalcul', async ({ page, context }) => {
+    test.setTimeout(300_000)
+    await carteRefusee(context)
+    await resultatSimule(context)
+    const cible = JSON.parse(readFileSync(join(dirname(CONTRAT_RESULTAT), 'calepinage_cible_factures.json'), 'utf8')).exemple
+    await context.route(/\/cible-factures\//, (route) => route.fulfill({ json: cible }))
+    await amorcerSession(page)
+    const id = await calepinageParApi(page.request, 'E2E tablette commandes', { toit: true })
+    await ouvrirAtelier(page, id, { largeur: 1180, hauteur: 820 })
+    await page.getByTestId('cal-etape-panneaux').click()
+    await expect(page.getByTestId('cal-panneaux-option-facture')).toContainText('12 panneaux')
+    await expect(page.locator('.cal-pan-legende')).toBeVisible()
+    await apresMiseEnPage(page)
+    const commandes = await page.evaluate(() => [...document.querySelectorAll('button, a[href], input, select, textarea, [role=tab]')]
+      .filter((el) => {
+        if (el.closest('.cal-coque-alertes, [data-sonner-toast]') || !el.checkVisibility({ visibilityProperty: true })) return false
+        const r = el.getBoundingClientRect()
+        const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+        if (r.width < 2 || r.height < 2 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false
+        const dessus = document.elementFromPoint(x, y)
+        return dessus != null && (el.contains(dessus) || dessus.contains(el))
+      }).map((el) => el.getAttribute('aria-label') || el.innerText.trim()))
+    expect(commandes.length, commandes.join(' | ')).toBeLessThanOrEqual(COMMANDES_TABLETTE - COMMANDES_AVIS_OMBRE)
+    // Rien n'est retiré : ce qui a quitté l'écran est dans « Plus ».
+    await page.locator('.cal-barre-plus > summary').click()
+    const plus = page.locator('.cal-barre-plus-menu')
+    for (const nom of ['Guidé', 'Expert', 'Plein écran', 'Remettre le nord', 'Colorer selon l’ensoleillement']) {
+      await expect(plus.getByRole('button', { name: nom, exact: true })).toBeVisible()
+    }
+    await page.keyboard.press('Escape')
+    await page.getByTestId('cal-panneaux-option-max').click()
+    await expect(page.getByTestId('cal-panneaux-option-max')).toHaveAttribute('aria-pressed', 'true')
+    await apresMiseEnPage(page)
+    const coupees = await page.evaluate(() => {
+      const pied = document.querySelector('.cal-panneau-etape-pied').getBoundingClientRect().top
+      return [...document.querySelectorAll('.cal-pan-option-pose, .cal-pan-legende, .cal-pan-puce')].flatMap((carte) => {
+        const boite = carte.getBoundingClientRect()
+        const bas = Math.max(...[...carte.querySelectorAll('*')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().bottom))
+        const limite = carte.closest('.cal-panneau-etape') ? Math.min(boite.bottom, pied) : boite.bottom
+        return bas > limite + 0.5 || boite.bottom > limite + 0.5 ? [`${carte.className} : contenu ${bas}, carte ${boite.bottom}, limite ${limite}`] : []
+      })
+    })
+    expect(coupees).toEqual([])
+  })
 })
