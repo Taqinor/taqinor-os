@@ -394,8 +394,8 @@ describe('PEM21 (A-13) — la fiche d’exemple ne compte pas dans le cockpit', 
 
 /* Ce qui est RELU après un geste. Fait, Sauter, Reporter et Annuler ne relisent
    que la fiche (`?lead=`) : la file entière n'est lue qu'au montage. « Ouvrir
-   WhatsApp » relit encore la file entière (constat). */
-describe('RelancesDuJourWidget — relectures de la file après un geste (constat)', () => {
+   WhatsApp » fait de même. */
+describe('RelancesDuJourWidget — relectures de la file après un geste', () => {
   // La relecture de Fait / Sauter / Reporter est différée d'1 s : on attend au-delà
   // avant de compter, pour qu'une relecture de plus se voie aussi.
   const laisserRelire = () => new Promise((resolve) => { setTimeout(resolve, 1300) })
@@ -448,14 +448,14 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead }])
   })
 
-  it('constat : après « Ouvrir WhatsApp », la file entière est relue 1 fois (2 lectures en tout)', async () => {
+  it('après « Ouvrir WhatsApp », seule la fiche est relue (la file entière au montage seulement)', async () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
     await monterFile()
     fireEvent.click(screen.getByRole('button', { name: /WhatsApp/ }))
     expect(await screen.findByText(MESSAGE.message)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
     await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalledTimes(1))
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead }])
     openSpy.mockRestore()
   })
 

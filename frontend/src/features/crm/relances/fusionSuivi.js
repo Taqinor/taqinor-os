@@ -141,7 +141,16 @@ export function fusionnerFile(liste, idsRemplaces, servies, today) {
   const sorties = liste.etapes.filter(remplacee)
   const idsSorties = new Set(sorties.map((e) => e.id))
   const ajoutees = recues.filter((e) => segmentsFile(e, today).includes(cle))
-  const lignes = [...liste.etapes.filter((e) => !remplacee(e)), ...ajoutees]
+  // Une ligne re-servie garde sa place : à égalité de tri (`sort` stable), elle
+  // ne saute pas derrière les autres — le curseur et le défilement restent.
+  const parId = new Map(ajoutees.map((e) => [e.id, e]))
+  const lignes = [
+    ...liste.etapes.flatMap((e) => {
+      if (!remplacee(e)) return [e]
+      return parId.has(e.id) ? [parId.get(e.id)] : []
+    }),
+    ...ajoutees.filter((e) => !idsSorties.has(e.id)),
+  ]
   // PEM21 — la fiche d'exemple reste en tête, hors de tout compteur.
   const etapes = [
     ...lignes.filter((e) => e.exemple),

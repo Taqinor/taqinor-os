@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { mount } from '../../test/relancesWidgetHarness'
-import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 /* SUIVI-BLOCAGE (30/09/2026) — « après le script d'appel, ça bloque ».
@@ -23,6 +23,11 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/cadenceFriseMo
     getAssignableUsers: vi.fn(() => Promise.resolve({ data: [] })),
     planifierVisiteLead: vi.fn(() => Promise.resolve({ data: { visite: { id: 1 }, prochaine_touche: null } })),
     getPanneauAppel: vi.fn(() => Promise.reject(new Error('indisponible'))),
+    getRelanceEtapeMessageLangue: vi.fn(),
+    definirLangueRelanceEtape: vi.fn(() => Promise.resolve({ data: {} })),
+    whatsappRelanceEtapeLangue: vi.fn(),
+    updateLead: vi.fn(() => Promise.resolve({ data: {} })),
+    getMotifsPerte: vi.fn(() => Promise.resolve({ data: [] })),
 }))
 vi.mock('../../lib/toast', () => ({
   toastError: vi.fn(), toastInfo: vi.fn(), toastSuccess: vi.fn(),
@@ -57,8 +62,9 @@ describe('SUIVI-BLOCAGE — cockpit « Relances du jour »', () => {
     await waitFor(() => expect(crmApi.planifierVisiteLead).toHaveBeenCalledWith(
       APPEL.lead, { date_prevue: jourCasa(3), etape: APPEL.id }))
     expect(crmApi.marquerRelanceEtapeFait).not.toHaveBeenCalled()
-    // La file est relue (la touche close en sort).
-    await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2))
+    // La fiche est relue (la touche close sort de la file).
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues)
+      .toHaveBeenLastCalledWith({ lead: APPEL.lead }, { suppressErrorToast: true }))
   })
 
   it('« Visite acceptée » puis « Date pas encore fixée » → la réponse part seule (le serveur pose « Planifier la visite »)', async () => {
@@ -253,5 +259,141 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(screen.getByTestId('cad50-annuler-liste')).toBeInTheDocument()
     expect(toastError).not.toHaveBeenCalled()
     expect(await screen.findByText(SUIVANTE, {}, { timeout: 4000 })).toBeInTheDocument()
+  })
+})
+
+/* Les quatre effets SANS issue (message ouvert, langue changée, fiche corrigée,
+   visite changée) ne relisent que la fiche : la file entière n'est lue qu'au
+   montage, par « Réessayer » et au changement de segment. */
+describe('RelancesDuJourWidget — un effet sans issue relit la seule fiche', () => {
+  const MESSAGE = { ...exempleContrat('crm', 'relance_etape_message'), message: 'Texte de la touche' }
+  const PANNEAU = exempleContrat('crm', 'panneau_appel')
+  const OCCUPATION = PANNEAU.champs_a_poser.find((q) => q.champ === 'occupation_jour')
+  // Un numéro manifestement faux : sans numéro, le bouton WhatsApp est désactivé.
+  const WHATSAPP = { ...ETAPES.find((e) => e.canal === 'whatsapp'), lead_telephone: '0612345678' }
+  const RELU = 'Client Test A (relu)'
+
+  // Les gestes des tests précédents relisent leur fiche une seconde plus tard.
+  beforeAll(() => new Promise((resolve) => { setTimeout(resolve, 1100) }))
+
+  let etat
+  function servir(base) {
+    const a = { ...base, lead_nom: 'Client Test A', due_date: jourCasa(0), due_at: null, overdue: false }
+    const b = {
+      ...a, id: a.id + 900, lead: a.lead + 900, lead_nom: 'Client Test B',
+    }
+    etat = { a, b, ficheEnEchec: false }
+    crmApi.getRelanceEtapesDues.mockImplementation((params) => {
+      if (!params?.lead) return Promise.resolve({ data: { results: [etat.a, etat.b] } })
+      if (etat.ficheEnEchec) return Promise.reject(new Error('réseau'))
+      return Promise.resolve({ data: { results: [etat.a] } })
+    })
+  }
+
+  const ligneDe = (nom) => screen.getByText(nom).closest('[data-testid="relance-etape-row"]')
+  const lecturesEntieres = () => crmApi.getRelanceEtapesDues.mock.calls
+    .filter(([params]) => !params?.lead).length
+
+  async function monter(base) {
+    servir(base)
+    mount()
+    await screen.findByText('Client Test B')
+    expect(lecturesEntieres()).toBe(1)
+    return { avantA: ligneDe('Client Test A'), avantB: ligneDe('Client Test B') }
+  }
+
+  // La preuve commune : la fiche est relue et affichée, la file entière jamais,
+  // et aucune ligne n'est reconstruite (curseur et défilement restent en place).
+  async function verifierRelectureDeFiche({ avantA, avantB }) {
+    await screen.findByText(RELU)
+    expect(crmApi.getRelanceEtapesDues)
+      .toHaveBeenCalledWith({ lead: etat.a.lead }, { suppressErrorToast: true })
+    expect(lecturesEntieres()).toBe(1)
+    expect(ligneDe(RELU)).toBe(avantA)
+    expect(ligneDe('Client Test B')).toBe(avantB)
+    expect(screen.getAllByTestId('relance-etape-row')).toEqual([avantA, avantB])
+  }
+
+  async function ouvrirMessage() {
+    fireEvent.click(screen.getAllByRole('button', { name: /WhatsApp/ })[0])
+    expect(await screen.findByText(MESSAGE.message)).toBeInTheDocument()
+  }
+
+  it('message ouvert : la fiche seule est relue', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
+    crmApi.getRelanceEtapeMessage.mockResolvedValueOnce({ data: MESSAGE })
+    const lignes = await monter(WHATSAPP)
+    await ouvrirMessage()
+    etat.a = { ...etat.a, lead_nom: RELU }
+    crmApi.whatsappRelanceEtape.mockResolvedValueOnce({ data: { etape: etat.a } })
+    fireEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
+    await verifierRelectureDeFiche(lignes)
+    openSpy.mockRestore()
+  })
+
+  it('langue changée : la fiche seule est relue', async () => {
+    crmApi.getRelanceEtapeMessage.mockResolvedValueOnce({ data: MESSAGE })
+    crmApi.getRelanceEtapeMessageLangue
+      .mockResolvedValueOnce({ data: { ...MESSAGE, langue: 'darija', message: 'Salam' } })
+    const lignes = await monter(WHATSAPP)
+    await ouvrirMessage()
+    fireEvent.click(screen.getByRole('button', { name: 'Darija' }))
+    await screen.findByText('Salam')
+    etat.a = { ...etat.a, lead_nom: RELU, lead_langue: 'darija' }
+    fireEvent.click(screen.getByTestId('enregistrer-langue-client'))
+    await waitFor(() => expect(crmApi.definirLangueRelanceEtape)
+      .toHaveBeenCalledWith(etat.a.id, 'darija'))
+    // La fenêtre reste ouverte : la file se lit derrière elle.
+    await screen.findByText(RELU)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await verifierRelectureDeFiche(lignes)
+  })
+
+  it('fiche corrigée depuis le panneau d’appel : la fiche seule est relue, le panneau reste ouvert', async () => {
+    crmApi.getPanneauAppel
+      .mockResolvedValueOnce({ data: PANNEAU })
+      .mockResolvedValueOnce({ data: PANNEAU })
+    const lignes = await monter(APPEL)
+    fireEvent.click(screen.getAllByRole('button', { name: /Script d’appel/ })[0])
+    const bandeau = await screen.findByTestId('bandeau-profil-suppose')
+    etat.a = { ...etat.a, lead_nom: RELU }
+    fireEvent.click(within(bandeau).getByRole('button', { name: OCCUPATION.choix[0].libelle }))
+    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledTimes(1))
+    await verifierRelectureDeFiche(lignes)
+    expect(within(lignes.avantA).getByTestId('bandeau-profil-suppose')).toBeInTheDocument()
+  })
+
+  async function planifierLaVisite() {
+    fireEvent.click(screen.getAllByRole('button', { name: /^Fait$/ })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Visite acceptée' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    fireEvent.change(await screen.findByLabelText(/Date prévue/), { target: { value: jourCasa(3) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
+    await waitFor(() => expect(crmApi.planifierVisiteLead).toHaveBeenCalledTimes(1))
+  }
+
+  it('visite changée : la fiche seule est relue', async () => {
+    const lignes = await monter(APPEL)
+    etat.a = { ...etat.a, lead_nom: RELU }
+    await planifierLaVisite()
+    await verifierRelectureDeFiche(lignes)
+  })
+
+  it('relecture de la fiche en échec : les lignes restent ; « Réessayer » et le segment relisent tout', async () => {
+    await monter(APPEL)
+    etat.ficheEnEchec = true
+    await planifierLaVisite()
+    expect(await screen.findByTestId('file-pas-a-jour')).toBeInTheDocument()
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2)
+    expect(lecturesEntieres()).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('file-pas-a-jour')).not.toBeInTheDocument())
+    expect(lecturesEntieres()).toBe(2)
+
+    fireEvent.click(screen.getByText(/^Demain/))
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues)
+      .toHaveBeenLastCalledWith({ scope: 'tomorrow' }))
+    expect(lecturesEntieres()).toBe(3)
   })
 })

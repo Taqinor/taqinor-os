@@ -59,19 +59,21 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   /** Après un geste, on relit les touches du SEUL lead (`?lead=`, tous statuts)
    *  et on les fusionne, comme le « Suivi des relances ». Un échec ne retire
    *  rien : la liste est seulement dite « pas à jour ». */
-  const rafraichirLead = (leadId) => {
-    if (!leadId) return Promise.resolve()
-    return crmApi.getRelanceEtapesDues({ lead: leadId }, { suppressErrorToast: true })
-      .then((r) => {
-        const servies = r?.data?.results
-        if (!Array.isArray(servies)) return
+  const rafraichirLead = async (leadId) => {
+    if (!leadId) return
+    try {
+      const r = await crmApi.getRelanceEtapesDues({ lead: leadId }, { suppressErrorToast: true })
+      const servies = r?.data?.results
+      if (Array.isArray(servies)) {
         setListe((prev) => fusionnerFile(
           prev,
           new Set(prev.etapes.filter((e) => e.lead === leadId).map((e) => e.id)),
           servies.filter((e) => e.lead === leadId),
           aujourdhuiCasa()))
-      })
-      .catch(() => setError(true))
+      }
+    } catch {
+      setError(true)
+    }
   }
 
   // CKP4 / SUIVI-REFUS / F2 — voir `traiterGesteTouche` (`features/crm/relances/

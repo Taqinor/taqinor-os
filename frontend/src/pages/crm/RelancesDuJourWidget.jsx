@@ -259,7 +259,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
   const navigate = useNavigate()
   const {
     scope, setScope, loading, error, etapes, file, busyId, justeTraitees,
-    signaler, charger, retirer, traiter, annulerTouche, arreterCadenceLead,
+    signaler, charger, retirer, rafraichirLead, traiter, annulerTouche, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
   const [filtre, setFiltre] = useState('tout')
   const [messageEtape, setMessageEtape] = useState(null)
@@ -393,12 +393,12 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
                       // « préparer le devis » est née — la file est relue.
                       onPieceRecue={(id) => { retirer(id); charger(); signaler() }}
                       // SUIVI-BLOCAGE — une visite planifiée / déplacée / abandonnée
-                      // ferme, annule ou décale des étapes : la file est relue EN
+                      // ferme, annule ou décale des étapes : la fiche est relue EN
                       // PLACE (les lignes gardent leur état, `key` inchangée).
-                      onVisiteChanged={() => { charger(); signaler() }}
+                      onVisiteChanged={() => { rafraichirLead(etape.lead); signaler() }}
                       // CAD152 — une réponse écrite sur la fiche depuis le panneau
-                      // d'appel : le score servi a changé, la file est relue en place.
-                      onLeadEcrit={() => charger()}
+                      // d'appel : le score servi a changé, la fiche est relue en place.
+                      onLeadEcrit={() => rafraichirLead(etape.lead)}
                     />
                     {!etape.exemple && <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
                   </Fragment>
@@ -413,10 +413,10 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
         open={!!messageEtape}
         onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
         // Un message ouvert depuis l'ERP vaut premier contact : le contrôle est relu.
-        onSent={() => { charger(); signaler() }}
+        onSent={() => { rafraichirLead(messageEtape?.lead); signaler() }}
         // CAD63 — la langue du client vient d'être enregistrée depuis
-        // l'aperçu : la file est relue (`lead_langue` a changé).
-        onLangueEnregistree={() => { charger() }}
+        // l'aperçu : la fiche est relue (`lead_langue` a changé).
+        onLangueEnregistree={() => { rafraichirLead(messageEtape?.lead) }}
       />
     </Card>
   )
