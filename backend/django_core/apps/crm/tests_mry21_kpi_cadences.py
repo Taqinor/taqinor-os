@@ -11,7 +11,10 @@ Frontière tenue : les devis sont comptés via `apps.ventes.selectors`, jamais
 un import de `ventes.models`.
 """
 import datetime
+import json
 from decimal import Decimal
+from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.conf import settings
@@ -22,10 +25,9 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 
-from apps.crm import horaires, stages
+from apps.crm import controle_suivi as controle, horaires, stages
 from apps.crm.management.commands.bilan_hebdo_relances import (
     LIGNES, bilan_hebdo_relances, formater_bilan)
-from apps.crm.controle_suivi import controle_suivi
 from apps.crm.mesure_cadence import mesure_cadence
 from apps.crm.models import Client, Lead, LeadActivity, RelanceEtape
 from apps.crm.selectors import kpi_cadences
@@ -39,6 +41,7 @@ from testkit.time import frozen
 User = get_user_model()
 
 KPI_URL = '/api/django/crm/leads/kpi-cadences/'
+CONTROLE_URL = '/api/django/crm/relance-etapes/controle/'
 CASA = horaires.CASABLANCA
 
 
@@ -82,7 +85,8 @@ class KpiVideTests(TestCase):
         self.assertEqual(sorted(kpi), sorted([
             'joints_sous_5j_pct', 'cadences_completes',
             'cadences_arretees_joint', 'perdus_avec_motif_pct', 'signatures',
-            'devis_envoyes', 'tentatives_moy_avant_abandon']))
+            'devis_envoyes', 'tentatives_moy_avant_abandon',
+            'definition_joint']))
 
 
 class KpiChiffresTests(TestCase):
@@ -213,13 +217,13 @@ class UneSeuleDefinitionDeJointTests(TestCase):
     def test_meme_nombre_de_joints_sur_chaque_ecran(self):
         with frozen(self.LECTURE):
             kpi = kpi_cadences(self.company, jours=90)
-            controle = controle_suivi(
+            suivi = controle.controle_suivi(
                 self.company, self.acteur, jours=30, maintenant=self.LECTURE)
             mesure = mesure_cadence(self.company, jours=90)
         segment = [s for s in mesure['par_segment'] if s['nb_leads']]
         self.assertEqual({
             'cockpit': kpi['joints_sous_5j_pct'],
-            'contrôle': [s['joints_14j'] for s in controle['cohorte_hebdo']],
+            'contrôle': [s['joints_14j'] for s in suivi['cohorte_hebdo']],
             'mesure, créneaux': sum(
                 c['joints'] for c in mesure['taux_joint_par_creneau']),
             'mesure, cohorte': [
@@ -237,6 +241,45 @@ class UneSeuleDefinitionDeJointTests(TestCase):
         with frozen(self.LECTURE):
             kpi = kpi_cadences(self.company, jours=90)
         self.assertEqual(kpi['cadences_arretees_joint'], 2)
+
+
+class DefinitionDeJointServieTests(TestCase):
+    """L5S-049 — les deux routes servent la même phrase, de la même constante."""
+
+    def setUp(self):
+        self.company = _company('mry21-definition')
+        user = User.objects.create_user(
+            username='mry21-definition-u', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='mry21-definition',
+                permissions=['crm_voir']))
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+
+    def _phrases(self):
+        reponses = [self.api.get(url) for url in (KPI_URL, CONTROLE_URL)]
+        self.assertEqual([r.status_code for r in reponses], [200, 200])
+        return [r.data.get('definition_joint') for r in reponses]
+
+    def test_les_deux_routes_rendent_la_meme_phrase(self):
+        self.assertEqual(self._phrases(), [controle.DEFINITION_JOINT] * 2)
+        with mock.patch.object(controle, 'DEFINITION_JOINT', 'Autre phrase.'):
+            self.assertEqual(self._phrases(), ['Autre phrase.'] * 2)
+
+    def test_les_exemples_de_contrat_portent_la_phrase(self):
+        dossier = Path(controle.__file__).parent / 'contract_samples'
+        for nom in ('kpi_cadences.json', 'controle_suivi.json'):
+            contrat = json.loads((dossier / nom).read_text(encoding='utf-8'))
+            for cle in ('exemple', 'exemple_vide'):
+                self.assertEqual(
+                    contrat[cle]['definition_joint'],
+                    controle.DEFINITION_JOINT, f'{nom} {cle}')
+
+    def test_le_controle_vide_la_porte_aussi(self):
+        self.assertEqual(
+            controle.controle_vide('hors_role')['definition_joint'],
+            controle.DEFINITION_JOINT)
 
 
 class SeuilCinqJoursOuvresTests(TestCase):

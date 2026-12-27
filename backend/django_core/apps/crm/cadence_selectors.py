@@ -70,6 +70,7 @@ def kpi_cadences(company, *, jours=30):
 
     from . import horaires, stages
     from .cadence_plan import ISSUES_CLIENT_JOINT
+    from .controle_suivi import DEFINITION_JOINT
     from .models import Lead, LeadActivity, RelanceEtape
 
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
@@ -195,6 +196,7 @@ def kpi_cadences(company, *, jours=30):
                                if nb_leads else None),
         'cadences_completes': cadences_completes,
         'cadences_arretees_joint': cadences_arretees_joint,
+        'definition_joint': DEFINITION_JOINT,
         'perdus_avec_motif_pct': (
             round(100.0 * perdus_avec_motif / nb_perdus, 1)
             if nb_perdus else None),
