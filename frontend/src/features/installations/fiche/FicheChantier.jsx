@@ -11,7 +11,7 @@ import FilChantier from './FilChantier'
 import PretAPoser from './PretAPoser'
 import ArgentChantier from './ArgentChantier'
 import ClientChantier from './ClientChantier'
-import CorrigerClient from './CorrigerClient'
+import GesteClient from './GesteClient'
 import ApercuClient from './ApercuClient'
 import PhotosDuClient from './PhotosDuClient'
 import { dateCourte, dateLongue } from './dates'
@@ -21,7 +21,7 @@ import usePoseADeplacer from './usePoseADeplacer'
 import { detailAvecMessage } from './messageClient'
 import { journeeAFaire } from './journeeAFaire'
 import ReplanifierTelephone from './ReplanifierTelephone'
-import { useEstDirecteur, useHasPermission } from '../../../hooks/useHasPermission'
+import { useHasPermission } from '../../../hooks/useHasPermission'
 import { cheminPlanning } from '../cheminPlanning'
 import usePeutOuvrirPlanning from './usePeutOuvrirPlanning'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
@@ -102,7 +102,6 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   const [redate, setRedate] = useState(false)
   const isMobile = useIsMobile()
   const [gerer, intervenir] = [useHasPermission('installation_gerer'), useHasPermission('intervention_gerer')]
-  const directeur = useEstDirecteur()
 
   const chargerFil = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getChantierFil(id, 1))
@@ -257,8 +256,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
               {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} facturer={facturer} />}
               {/* D-CHL5-94 — à tout statut : le bureau avant la clôture, le Directeur (passe-outre) après. */}
               <ClientChantier installation={installation} contact={contact}
-                geste={bureau && gerer && (directeur || !installation.cloture_verrouillee)
-                  ? <CorrigerClient installation={installation} onFait={() => { rafraichir?.(); chargerFil() }} /> : null} />
+                geste={bureau ? <GesteClient installation={installation} onFait={() => { rafraichir?.(); chargerFil() }} /> : null} />
             </div>
           </div>
           </>)}

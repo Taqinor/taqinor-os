@@ -148,6 +148,9 @@ const ouvrir = async () => {
   return dialogue
 }
 const choisir = (dialogue, id) => fireEvent.change(within(dialogue).getByLabelText('Nouveau client'), { target: { value: String(id) } })
+const VIDE = { brouillons: [], documents_deplaces: [], a_reemettre: [], restent: [] }
+const lireGroupes = (dialogue) => within(dialogue).queryAllByRole('list')
+  .map((l) => [l.getAttribute('aria-label'), within(l).getAllByRole('listitem').map((li) => li.textContent)])
 const changer = (dialogue) => fireEvent.click(within(dialogue).getByRole('button', { name: 'Changer le client' }))
 
 beforeAll(polyfillResizeObserver)
@@ -167,17 +170,45 @@ describe('D-CHL5-94 — CorrigerClient', () => {
     const dialogue = await ouvrir()
     expect(within(dialogue).queryByRole('option', { name: 'Bennani Youssef' })).toBeNull()
     choisir(dialogue, 9)
-    const listes = [['documents_deplaces', /portail du nouveau client/], ['a_reemettre', /À réémettre/], ['signes_inchanges', /inchangés/]]
-    for (const [cle, titre] of listes) {
-      const liste = await within(dialogue).findByRole('list', { name: titre })
-      expect(within(liste).getAllByRole('listitem').map((li) => li.textContent)).toEqual(apercu[cle])
-    }
+    await within(dialogue).findAllByRole('list')
+    expect(lireGroupes(dialogue)).toEqual([
+      ["S'établiront au nom de Sara Alaoui", apercu.brouillons],
+      ["Passent sur l'espace client de Sara Alaoui", apercu.documents_deplaces],
+      ['À réémettre au nom de Sara Alaoui', apercu.a_reemettre],
+      ['Restent au nom de Youssef Bennani', apercu.restent.map((r) => `${r.piece} : ${r.a_faire}`)],
+    ])
+    expect(within(dialogue).queryByText(/Aucun document/)).toBeNull()
     expect(http.get).toHaveBeenCalledWith('/installations/chantiers/101/changement-client/', expect.objectContaining({ params: { client: '9' } }))
     expect(chantiers.updateInstallation).not.toHaveBeenCalled()
     changer(dialogue)
     await waitFor(() => expect(onFait).toHaveBeenCalledTimes(1))
     expect(chantiers.updateInstallation).toHaveBeenCalledWith(101, { client: 9 }, { suppressErrorToast: true })
     expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  // A-01 — « les documents suivent » puis « aucun document ne change » : une seule chose vraie, nommée.
+  it('seuls un devis et une facture : aucun document ne passe, et les deux sont nommés avec leur geste', async () => {
+    http.get.mockResolvedValue({ data: { ...apercu, ...VIDE, restent: apercu.restent.slice(0, 2) } })
+    monter()
+    const dialogue = await ouvrir()
+    expect(dialogue).not.toHaveTextContent(/suivent/)
+    choisir(dialogue, 9)
+    expect(await within(dialogue).findByText('Aucun document ne passe à Sara Alaoui.')).toBeInTheDocument()
+    expect(lireGroupes(dialogue)).toEqual([['Restent au nom de Youssef Bennani', [
+      'Devis DEV-2026-0012 : à réviser au nom de Sara Alaoui',
+      'Facture FAC-2026-0030 : à refaire, par un avoir puis une nouvelle facture au nom de Sara Alaoui',
+    ]]])
+    expect(dialogue).not.toHaveTextContent(/suivent|ne change de client/)
+  })
+
+  it('des pièces au nom de deux anciens clients se lisent sous chacun', async () => {
+    const [devis, facture] = apercu.restent
+    http.get.mockResolvedValue({ data: { ...apercu, ...VIDE, restent: [devis, { ...facture, au_nom_de: 'Omar Tazi' }] } })
+    monter()
+    const dialogue = await ouvrir()
+    choisir(dialogue, 9)
+    await within(dialogue).findAllByRole('list')
+    expect(lireGroupes(dialogue).map(([titre]) => titre)).toEqual(['Restent au nom de Youssef Bennani', 'Restent au nom de Omar Tazi'])
   })
 
   it('rien ne part sans client choisi, ni tant que ce qui suit n’est pas arrivé', async () => {
@@ -196,12 +227,12 @@ describe('D-CHL5-94 — CorrigerClient', () => {
   it('la réponse d’un premier choix ne s’affiche pas sous le second', async () => {
     let premiere
     http.get.mockImplementationOnce(() => new Promise((r) => { premiere = r }))
-      .mockResolvedValueOnce({ data: { ...apercu, documents_deplaces: [], a_reemettre: [], signes_inchanges: [] } })
+      .mockResolvedValueOnce({ data: { ...apercu, ...VIDE } })
     monter()
     const dialogue = await ouvrir()
     choisir(dialogue, 9)
     choisir(dialogue, 11)
-    expect(await within(dialogue).findByText(/Aucun document ne change de client/)).toBeInTheDocument()
+    expect(await within(dialogue).findByText("Aucun document n'est concerné : seul le client du chantier change.")).toBeInTheDocument()
     premiere({ data: apercu })
     await Promise.resolve()
     expect(within(dialogue).queryByText(apercu.documents_deplaces[0])).toBeNull()
@@ -243,15 +274,20 @@ describe('D-CHL5-94 — CorrigerClient', () => {
 describe('D-CHL5-94 — qui voit « Corriger le client » sur la fiche', () => {
   const BUREAU = { role: 'responsable', role_nom: 'Responsable', permissions: ['installation_voir', 'installation_gerer'] }
   const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: [...BUREAU.permissions, 'passe_outre_directeur'] }
+  const ADMINISTRATEUR = { role: 'admin', role_nom: 'Administrateur', permissions: BUREAU.permissions }
+  const CLOTURE = { statut: 'cloture', cloture_verrouillee: true }
   const TECHNICIEN = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }
   it.each([
-    ['bureau, avant clôture', BUREAU, {}, true],
-    ['bureau, après clôture', BUREAU, { statut: 'cloture', cloture_verrouillee: true }, false],
-    ['Directeur, après clôture', DIRECTEUR, { statut: 'cloture', cloture_verrouillee: true }, true],
-    ['Technicien', TECHNICIEN, { peut_modifier: false }, false],
-  ])('%s', async (_nom, auth, etat, attendu) => {
+    ['bureau, avant clôture', BUREAU, {}, true, false],
+    ['bureau, après clôture', BUREAU, CLOTURE, false, true],
+    ['Administrateur, après clôture', ADMINISTRATEUR, CLOTURE, false, true],
+    ['Directeur, après clôture', DIRECTEUR, CLOTURE, true, false],
+    ['Technicien', TECHNICIEN, { peut_modifier: false }, false, false],
+    ['Technicien, après clôture', TECHNICIEN, { ...CLOTURE, peut_modifier: false }, false, false],
+  ])('%s', async (_nom, auth, etat, attendu, phrase) => {
     render(enveloppe(auth, <FicheChantier installation={{ ...CHANTIER, ...etat }} />))
     const carte = await screen.findByRole('region', { name: 'Le client' })
     expect(within(carte).queryAllByRole('button', { name: 'Corriger le client' })).toHaveLength(attendu ? 1 : 0)
+    expect(within(carte).queryAllByText('Chantier clôturé : seul le Directeur corrige le client ou rouvre le chantier.')).toHaveLength(phrase ? 1 : 0)
   })
 })
