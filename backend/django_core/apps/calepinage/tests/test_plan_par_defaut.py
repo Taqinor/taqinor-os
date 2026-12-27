@@ -123,6 +123,70 @@ class PlanParDefautTest(TestCase):
             self.assertLess(plan['production_annuelle'], sans['production_annuelle'])
             self.assertGreaterEqual(plan['production_annuelle'], round(produit, 1))
 
+    #: ACAL2026, preuve PA2.5 (D-ACAL-230) — LE geste en ligne de commande, tel qu'il se tape dans ``manage.py shell``.
+    GESTE_PA25 = """
+import json
+from apps.calepinage.models import Calepinage
+from apps.calepinage.services.plan_par_defaut import simuler_plan_par_defaut
+from apps.stock.models import Produit
+from authentication.models import Company
+societe = Company.objects.order_by('pk').first()
+fiches = Produit.objects.filter(company=societe, is_archived=False).order_by('pk')
+produits = {'module': fiches.filter(fiche_technique__type_fiche='module', fiche_technique__pmax_wc=710).first().pk,
+            'onduleur': fiches.filter(fiche_technique__type_fiche='onduleur').first().pk}
+avant = Calepinage.objects.count()
+for pente in (None, 18):
+    plan = simuler_plan_par_defaut(societe, 33.5731, -7.5898, 21.6, pente=pente, produits=produits)
+    print('PLAN ' + json.dumps(plan))
+print('CREES %d' % (Calepinage.objects.count() - avant))
+"""
+
+    def test_lot90_acal2026_le_geste_en_ligne_de_commande(self):
+        """Lot 90, A47 — le geste rejoué par la commande ``shell``, sur une société au profil de départ APPLIQUÉ et
+        au catalogue réel ; seule la météo est rejouée. La même pose, enregistrée à plat plein sud par un vendeur,
+        rend la même production (l'ombre nulle ne retire rien)."""
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        from apps.calepinage.models import ParametresCalepinage
+        from apps.calepinage.services.profil_depart import appliquer_profil
+        from apps.crm.models import Lead
+        from testkit.factories import UserFactory
+
+        from .test_calx390_budgets_requetes import _catalogue_composable
+
+        appliquer_profil(self.company, user=UserFactory(company=self.company))
+        reglages = ParametresCalepinage.objects.get(company=self.company)  # choisi par la société, jamais supposé
+        reglages.simulation = {**reglages.simulation, 'mode_meteo': REGLAGES['simulation']['mode_meteo'],
+                               'fenetre_annees': REGLAGES['simulation']['fenetre_annees']}
+        reglages.save()
+        produits = _catalogue_composable(self.company, 'PA25')
+        sortie = io.StringIO()
+        with mock.patch.object(simulation, 'ClientPvgis', _ClientRejoue), redirect_stdout(sortie):
+            call_command('shell', command=self.GESTE_PA25)
+        lignes = [li for li in sortie.getvalue().splitlines() if li.startswith(('PLAN ', 'CREES '))]
+        self.assertEqual(lignes.pop(), 'CREES 0')
+        plans = [json.loads(li[len('PLAN '):]) for li in lignes]
+        self.assertEqual([plan['pente_deg'] for plan in plans], [_pente_supposee_deg(), 18.0])
+        self.assertEqual(['pente_supposee' in [s['code'] for s in plan['suppositions']] for plan in plans],
+                         [True, False])
+        for plan in plans:
+            self.assertEqual((plan['nb_panneaux'], plan['azimut_deg']), (30, 180.0))
+            self.assertEqual(plan['version_moteur'], simulation._version_moteur())
+            self.assertNotIn('shading12x24', json.dumps(plan['document']))
+            lead = Lead.objects.create(company=self.company, nom='Pose réelle')
+            pose = Calepinage.objects.create(
+                company=self.company, lead_id=lead.pk, titre='À plat plein sud', roof_layout=plan['document'], pertes=[],
+                resultat={'entree_electrique': {'module_produit': produits['module'],
+                                                'onduleur_produit': produits['onduleur']}})
+            rendu = simulation.simuler_calepinage(pose, forcer=True, client=_ClientRejoue())
+            self.assertGreater(plan['production_annuelle'], 0)
+            self.assertEqual(plan['production_annuelle'], rendu['blocs']['production']['total']['p50_kwh'])
+
     def test_pente_non_declaree_supposee_et_dite_pente_declaree_respectee(self):
         suppose = self._plan()
         self.assertEqual(suppose['pente_deg'], _pente_supposee_deg())
