@@ -490,10 +490,11 @@ class SuiviClientTests(TestCase):
             with self.subTest(etape=cle):
                 self._cliquer(cle)
                 Installation.objects.filter(pk=self.inst.pk).update(**{champ: reel})
-                # La réception se dit au PV signé, jamais à la date seule.
-                self.assertEqual(self._etape_du_client(cle), (
-                    MOTS_DU_CLIENT[cle], reel.isoformat(),
-                    None if cle == 'receptionne' else NOUVELLE_D_ETAPE[cle]))
+                # La réception se dit au PV signé, jamais à la date seule :
+                # ni jour sur l'étape, ni phrase (ZB-2).
+                attendu = (None, None) if cle == 'receptionne' else (
+                    reel.isoformat(), NOUVELLE_D_ETAPE[cle])
+                self.assertEqual(self._etape_du_client(cle), (MOTS_DU_CLIENT[cle], *attendu))
 
     def test_etape_cliquee_aujourd_hui_fait_constate_il_y_a_huit_jours(self):
         """Sans saisie sur le chantier, le fait constaté date l'étape : bon de

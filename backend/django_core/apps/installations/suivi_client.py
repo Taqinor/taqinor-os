@@ -255,6 +255,14 @@ def _etapes(installation, debut_reel=None):
             recu = date_materiel_recu_du_chantier(installation)
             if recu is not None:
                 libelle, date = LIBELLE_MATERIEL_RECU, recu
+        if cle == 'receptionne' and (date or prevue):
+            # ZB-2 — sans PV signé, la réception n'est pas dite faite (la
+            # mise en service seule pose ``date_reception``) : ni jour passé,
+            # ni jour prévu dépassé ; seul un jour à venir se dit « prévue ».
+            from .selectors_recette import pv_reception_signe
+            if not pv_reception_signe(installation):
+                date = None
+                prevue = prevue if prevue and prevue >= aujourd_hui else None
         if prevue is not None and (prevue >= aujourd_hui if etat == 'a_venir' else date is None):
             libelle = f'{libelle}, prévue le {_jour_en_lettres(prevue)}'
         # ACHT1519 — chronologie croissante dans l'ordre des étapes : une date
