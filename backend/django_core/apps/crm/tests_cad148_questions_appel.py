@@ -207,7 +207,8 @@ class ChaqueQuestionVientDuChampLuiMeme(SimpleTestCase):
 
     def test_aucune_note_de_developpeur_ne_se_lit_a_l_appel(self):
         """A4-04 — chemins de code et décisions internes restent au code."""
-        lus = ' '.join(q['question'] for q in panneau.questions_a_poser(_lead()))
+        questions = panneau.questions_a_poser(_lead())
+        lus = ' '.join(q['question'] for q in questions)
         for note in ('apps/', '.py', 'PILOTE', 'décision du', 'repli sur'):
             self.assertNotIn(note, lus)
 
