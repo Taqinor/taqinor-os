@@ -26,6 +26,11 @@ ROLES_DE_MARCHE_DECIDES = frozenset({
     ('pompage', 'structure_sol')})
 #: Le duo Huawei : il part avec le dernier onduleur Huawei (règle du 07/12/2026).
 CLASSES_HUAWEI = frozenset({'smart_meter', 'wifi_dongle'})
+#: Lot 90, C6 — une composition de pompage n'a ni onduleur, ni batterie, ni accessoire de batterie : ces rôles C&I
+#: y sont décidés aussi, et un nom qui en parle suffit (sauf rôle de pompage, lu avant).
+ROLES_CI_HORS_POMPAGE = frozenset({'onduleur_string_tri', 'onduleur_string_mono', 'batterie_ci',
+                                   'boitier_batterie_ht', 'rack_batterie_ht'})
+NOM_HORS_POMPAGE = re.compile(r'onduleur|batterie|\bbos-b')
 
 
 #: Ce que :func:`classe_de_la_ligne` lit du produit, chargé d'un coup.
@@ -81,11 +86,25 @@ def _role_de_marche(ligne, marche):
     return (vocabulaire, role) if role else None
 
 
+def _hors_pompage(ligne, role):
+    """Lot 90, C6 — un onduleur, une batterie ou un accessoire de batterie, quel que soit le champ qui le dit
+    (rôle C&I déclaré, fiche ou nom), sur un pompage ; jamais une ligne que seul un rôle de pompage (``role``) décrit."""
+    from apps.stock.selectors import role_ci_pour
+
+    produit = ligne.produit
+    if role is not None and not (produit and produit.role_ci in ROLES_CI_HORS_POMPAGE):
+        return False
+    return bool(produit and role_ci_pour(produit)[0] in ROLES_CI_HORS_POMPAGE) or any(
+        NOM_HORS_POMPAGE.search((nom or '').casefold()) for nom in (ligne.designation, getattr(produit, 'nom', '')))
+
+
 def _contredite(ligne, composees, classes, marche):
     """La conception a-t-elle décidé cette ligne autrement (ou la vend-elle déjà) ?"""
     from .resynchronisation import _onduleur_huawei_present
 
     classe, role = classe_de_la_ligne(ligne), _role_de_marche(ligne, marche)
+    if marche == 'agricole' and _hors_pompage(ligne, role):
+        return True
     if any((ligne.produit_id and li.produit_id == ligne.produit_id) or _nom(li) == _nom(ligne) for li in composees):
         return True
     if role in ROLES_DE_MARCHE_DECIDES or (role is not None and role in classes):

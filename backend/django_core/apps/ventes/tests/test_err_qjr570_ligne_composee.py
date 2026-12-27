@@ -566,3 +566,48 @@ class ReviserSansPerdreUneLigneTests(TestCase):
 
     def test_lot90_ligne_inconnue_gardee_agricole(self):
         self._ligne_inconnue_gardee('agr_pompe_courbe')
+
+    def _reviser_avec(self, cas, ajouts, catalogue=()):
+        """« Réviser » par la route, sur un devis envoyé du marché de ``cas`` où ``ajouts`` (``{nom: champs du produit,
+        dont ``fiche``}``) sont des lignes déjà là, de provenance inconnue ; ``catalogue`` : les
+        articles que la composition trouve en plus. Rend le devis révisé et son bilan."""
+        from django.utils import timezone
+
+        from apps.stock.models import FicheTechnique
+        from apps.ventes.models import Devis
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._cas(cas)
+        self._tcl()._reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        for nom in catalogue:
+            ProduitFactory(company=company, nom=nom, prix_vente=Decimal('1500'))
+        with self.captureOnCommitCallbacks(execute=True):
+            devis = build_devis_auto(lead=lead, user=user, company=company)
+        for ordre, (nom, champs) in enumerate(ajouts.items(), 90):
+            fiche = (champs := dict(champs)).pop('fiche', None)
+            article = ProduitFactory(company=company, nom=nom, prix_vente=Decimal('700'), **champs)
+            if fiche:
+                FicheTechnique.objects.update_or_create(produit=article, defaults={'company': company, **fiche})
+            devis.lignes.create(produit=article, designation=nom, quantite=1, prix_unitaire=Decimal('700'), ordre=ordre)
+        devis.lignes.update(ligne_composee=None)
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now(), conception_source=None)
+        with self.captureOnCommitCallbacks(execute=True):
+            reponse = self._api(user).post('/api/django/ventes/devis/%d/reviser/' % devis.pk,
+                                           {'sur_la_conception': True}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        return Devis.objects.get(pk=reponse.data['id']), reponse.data['revision']
+
+    def test_lot90_pompage_ni_onduleur_ni_batterie_ni_accessoire_de_batterie_garde(self):
+        """Lot 90, C6 — une composition de pompage n'a ni onduleur ni batterie : l'ancienne ligne part et c'est dit,
+        quel que soit le champ qui porte le rôle. Mutant : ``role_ci`` jamais lu en agricole ⇒ gardées."""
+        retirees = {
+            'Boîtier de contrôle haute tension Deye BOS-B-PDU-2-A': {'role_ci': 'boitier_batterie_ht'},
+            'Rack et câblage de puissance Deye BOS-B Pro': {'role_ci': 'rack_batterie_ht'},
+            'Ancien matériel XZ-9': {'role_ci': 'onduleur_string_tri'}, 'Stockage XZ-10': {'role_ci': 'batterie_ci'},
+            'Coffret pour batterie': {'role_devis': 'accessoires'}}
+        devis, bilan = self._reviser_avec('agr_pompe_courbe', {**retirees, 'Gravier de propreté': {}})
+        noms = set(devis.lignes.values_list('designation', flat=True))
+        self.assertEqual(noms & {*retirees, 'Gravier de propreté'}, {'Gravier de propreté'})
+        dites = {li['designation']: (li['avant'], li['apres']) for li in bilan['lignes_changees']}
+        self.assertEqual({nom: dites.get(nom) for nom in retirees}, dict.fromkeys(retirees, ('1', None)))
