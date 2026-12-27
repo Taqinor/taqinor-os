@@ -154,42 +154,42 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
-| `controle-aide-*` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-aide-*` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `controle-bascule-detail` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aana8.spec.js`, `e2e/acceptation/aerr8.spec.js` |
-| `controle-comment-lire` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-comment-lire` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `controle-commercial-actif` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
-| `controle-comparaison` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
-| `controle-detail` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-comparaison` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
+| `controle-detail` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `controle-detail-corps` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
-| `controle-erreur-jours` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-erreur-owner` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-erreur-segment` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-exception-*` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/cadv2.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
-| `controle-exception-ligne` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/cadv2.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
-| `controle-exceptions` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-frise` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx`, `pages/CrmCockpit.test.jsx` |
-| `controle-jour-*` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-jour-annulees` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-jour-ligne` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-jour-liste` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-lecture-*` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-legende` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-ligne-etiquette` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-erreur-jours` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-erreur-owner` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-erreur-segment` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-exception-*` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `e2e/acceptation/cadv2.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
+| `controle-exception-ligne` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `e2e/acceptation/cadv2.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
+| `controle-exceptions` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-frise` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx`, `pages/CrmCockpit.test.jsx` |
+| `controle-jour-*` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-jour-annulees` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-jour-ligne` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-jour-liste` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-lecture-*` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-legende` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-ligne-etiquette` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `controle-panne` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
 | `controle-pas-a-jour` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aerr2.spec.js`, `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
-| `controle-phrase-periode` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-premier-contact` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-reste-*` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-resultats` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aana8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
+| `controle-phrase-periode` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-premier-contact` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-reste-*` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-resultats` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `e2e/acceptation/aana8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
 | `controle-segment-actif` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/suivi-agricole.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
-| `controle-selecteurs` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aana8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
-| `controle-seuils` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-squelette` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-squelette-detail` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-selecteurs` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `e2e/acceptation/aana8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
+| `controle-seuils` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-squelette` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-squelette-detail` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `controle-suivi-panel` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aerr8.spec.js`, `e2e/suivi-agricole.spec.js`, `pages/ControleSuiviPanel.test.jsx` (+1) |
-| `controle-total-*` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/cadv2.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
-| `controle-type-*` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `controle-verdict` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aerr2.spec.js`, `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` (+1) |
+| `controle-total-*` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `e2e/acceptation/cadv2.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
+| `controle-type-*` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `controle-verdict` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `e2e/acceptation/aerr2.spec.js`, `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` (+1) |
 
 ## CrmCockpit.jsx
 
@@ -284,16 +284,16 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `geste-envoyer-whatsapp` | `ancre('envoyer-whatsapp')` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
 | `geste-fixer-rappel` | `data-aide={ancre('fixer-rappel')}` | `features/crm/relances/BarreGestes.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `relances/RelanceEtapeRow.test.jsx` |
 | `geste-planifier-visite` | `'geste-planifier-visite'` | `features/crm/relances/PlanifierVisiteModal.jsx` | 1 | `relances/PlanifierVisiteModal.test.jsx` |
-| `data-niveau` | `data-niveau={` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `data-etat` | `data-etat={` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `data-niveau` | `data-niveau={` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `data-etat` | `data-etat={` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `data-serie` | `data-serie={` | `pages/crm/RelancesEquipePanel.jsx` | 1 | `pages/RelancesSuiviPage.test.jsx` |
 
 ## Classes
 
 | Accroche | Fragment attendu | Fichier | Fois | Lu par |
 |---|---|---|---|---|
-| `opacity-50` | `'opacity-50'` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `ring-2` | `'ring-2 ` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `opacity-50` | `'opacity-50'` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `ring-2` | `'ring-2 ` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `is-invalid` | `is-invalid` | `features/crm/relances/PanneauFait.jsx` | 5 | `relances/RelanceEtapeRow.test.jsx` |
 | `overflow-x-auto` | `"overflow-x-auto"` | `features/crm/relances/MesureCadence.jsx` | 2 | `pages/RelancesSuiviPage.test.jsx` |
 | `md:grid-cols-2` | `md:grid-cols-2` | `pages/crm/CrmCockpit.jsx` | 1 | `pages/CrmCockpit.test.jsx` |
@@ -323,8 +323,8 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `/crm/cockpit` | `path: '/crm/cockpit',` | `features/crm/module.config.jsx` | 1 | `e2e/mobile.spec.js`, `e2e/suivi-agricole.spec.js`, `pages/CrmCockpit.test.jsx` |
 | `/crm/cockpit-equipe` | `path: '/crm/cockpit-equipe'` | `features/crm/module.config.jsx` | 1 | `e2e/acceptation/aerr2.spec.js` |
 | `?statut=` | `searchParams.getAll('statut')` | `pages/crm/RelancesSuiviPage.jsx` | 1 | `pages/RelancesSuiviPage.test.jsx` |
-| `/crm/relances (lien du contrôle)` | `to="/crm/relances"` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
-| `/crm/leads?lead= (contrôle)` | `` `/crm/leads?lead=${leadId}` `` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `/crm/relances (lien du contrôle)` | `to="/crm/relances"` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `/crm/leads?lead= (contrôle)` | `` `/crm/leads?lead=${leadId}` `` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `/crm/leads?lead= (cockpit)` | `` `/crm/leads?lead=${lead.id}` `` | `pages/crm/CrmCockpit.jsx` | 2 | `pages/CrmCockpit.test.jsx` |
 | `/crm/leads?lead= (file du jour)` | `` `/crm/leads?lead=${ligne.lead_id}` `` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.cad99.test.jsx` |
 | `/ventes/devis/nouveau?lead=` | `` `/ventes/devis/nouveau?lead=${ `` | `features/crm/relances/BarreGestes.jsx` | 2 | `relances/RelanceEtapeRow.devis_actionnable.test.jsx` |
