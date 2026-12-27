@@ -10496,3 +10496,14 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, 27/12/2026, transmise par la session de l'orchestrateur"
     taches: [ACAL700]
+  - id: D-ACAL-392
+    question: "Dans une variante plus grande ou plus petite d'un devis, le kit de fixation et toutes les lignes de structure suivent-ils le nombre de panneaux ?"
+    options:
+      - cle: tout_suit
+        texte: "Oui : chaque ligne de structure, de socle et de kit suit les panneaux de son option"
+      - cle: garder
+        texte: "Non : seule la plus grosse ligne de structure et de socle suit"
+    reponse: tout_suit
+    date: "2026-12-27"
+    source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Tout suit les panneaux ») ; code : apps/ventes/domain/variantes_taille.py. Nouvelles variantes seulement, aucun devis existant ne change"
+    taches: []
