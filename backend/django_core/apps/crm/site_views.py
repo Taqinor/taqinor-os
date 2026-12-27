@@ -14,7 +14,7 @@ from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
 from . import schema_docs as sd
 from .actions_crud import READ_ACTIONS, _PorteeEnfantsMixin
 from .models import SiteProfile, WebsiteLeadPayload
-from .serializers_referentiels import SiteProfileSerializer
+from .serializers import SiteProfileSerializer
 from .serializers_referentiels import WebsiteLeadPayloadSerializer
 
 
