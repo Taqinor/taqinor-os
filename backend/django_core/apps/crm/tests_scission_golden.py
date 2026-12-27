@@ -720,8 +720,17 @@ def _ecarts(attendu, obtenu, chemin=''):
     if type(attendu) is not type(obtenu):
         return [f'{chemin}: {attendu!r:.60} -> {obtenu!r:.60}']
     if isinstance(attendu, dict):
-        return [e for k in sorted(set(attendu) | set(obtenu), key=str)
-                for e in _ecarts(attendu.get(k), obtenu.get(k), f'{chemin}.{k}')]
+        # Les ENSEMBLES de clés sont comparés : une clé à valeur nulle retirée
+        # ou renommée est un écart (`.get()` seul la laissait passer).
+        res = []
+        for k in sorted(set(attendu) | set(obtenu), key=str):
+            if k not in obtenu:
+                res.append(f'{chemin}.{k}: clé absente de la réponse')
+            elif k not in attendu:
+                res.append(f'{chemin}.{k}: clé en trop dans la réponse')
+            else:
+                res += _ecarts(attendu[k], obtenu[k], f'{chemin}.{k}')
+        return res
     if isinstance(attendu, list):
         res = [] if len(attendu) == len(obtenu) else [
             f'{chemin}: longueur {len(attendu)} -> {len(obtenu)}']
@@ -1047,7 +1056,10 @@ class ScissionGoldenEcrituresTests(TestCase):
 
     def _appeler(self, scene):
         api = self._api(scene.get('compte', 'responsable'))
-        chemin = BASE + scene['chemin']
+        chemin = scene['chemin']
+        if callable(chemin):  # chemin qui dépend de la préparation
+            chemin = chemin()
+        chemin = BASE + chemin
         methode = scene['methode']
         if methode == 'get':
             return api.get(chemin)
@@ -1169,23 +1181,25 @@ class ScissionGoldenEcrituresTests(TestCase):
              'chemin': neuf, 'corps': {'ne_plus_contacter': True}},
         ]
 
-    def _signer(self, avec_facture):
-        """Le lead « suivi » passe à SIGNED par l'acceptation de son devis
-        (chemin réel : l'API des ventes) ; une facture émise bloque la sortie."""
+    def _signer(self, avec_facture, lead=None):
+        """Le lead (par défaut « suivi ») passe à SIGNED par l'acceptation de
+        son devis (chemin réel : l'API des ventes, jouée par le responsable) ;
+        une facture émise bloque la sortie."""
         from decimal import Decimal
 
         from apps.ventes.models import Devis, Facture
+        lead = lead or self.suivi
         devis = Devis.objects.create(
             company=self.company, reference='DEV-202609-8801',
-            client=self.client_, lead=self.suivi,
+            client=self.client_, lead=lead,
             statut=Devis.Statut.ENVOYE, date_envoi=GEL,
             taux_tva=Decimal('20'))
         r = self._api('responsable').post(
             f'/api/django/ventes/devis/{devis.pk}/accepter/',
             {'nom': 'Signataire Inventé'}, format='json')
         self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
-        self.suivi.refresh_from_db()
-        self.assertEqual(self.suivi.stage, stages.SIGNED)
+        lead.refresh_from_db()
+        self.assertEqual(lead.stage, stages.SIGNED)
         if avec_facture:
             Facture.objects.create(
                 company=self.company, reference='FAC-202609-8801',
@@ -1233,8 +1247,50 @@ class ScissionGoldenEcrituresTests(TestCase):
                  'avant': lambda sien=sien: self._changer_telephone(sien)},
                 {'nom': f'ECR role {cle} suppression', 'methode': 'delete',
                  'compte': cle, 'chemin': sien},
-            ]
+            ] + self._scenes_role_suite(cle)
         return scenes
+
+    def _scenes_role_suite(self, cle):
+        """Les autres écritures de la fiche, rejouées par le compte `cle` sur
+        SON lead (étape CONTACTED au départ)."""
+        lead = self.lead_du[cle]
+        sien = f'leads/{lead.pk}/'
+        note = {}
+
+        def poser_note():
+            note['pk'] = activity.log_note(
+                lead, self.resp, 'Note à épingler').pk
+
+        def archiver():
+            r = self._api('responsable').post(BASE + sien + 'archiver/')
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+
+        def scene(geste, methode, chemin, corps=None, **plus):
+            return {'nom': f'ECR role {cle} {geste}', 'methode': methode,
+                    'compte': cle, 'chemin': chemin, 'corps': corps, **plus}
+
+        return [
+            scene('etape avance', 'patch', sien,
+                  {'stage': stages.QUOTE_SENT}),
+            scene('perdu avec motif', 'patch', sien,
+                  {'perdu': True, 'motif_perte': 'Prix trop élevé'}),
+            scene('sortie signe', 'patch', sien,
+                  {'stage': stages.FOLLOW_UP, 'confirme_recul': True},
+                  avant=lambda: self._signer(False, lead)),
+            self._scene_conflit(
+                f'ECR role {cle} conflit de version', lead, cle),
+            scene('archiver', 'post', sien + 'archiver/'),
+            scene('restaurer', 'post', sien + 'restaurer/', avant=archiver),
+            scene('epingler', 'post',
+                  lambda: sien + f'activites/{note["pk"]}/epingler/',
+                  famille='activite', avant=poser_note),
+            scene('journal d appel', 'post', sien + 'log-interaction/',
+                  {'kind': 'appel', 'body': 'Appel du rôle',
+                   'outcome': 'joint'}, famille='activite'),
+            scene('action de masse', 'post', 'leads/bulk/',
+                  {'action': 'set_priorite', 'priorite': 'haute',
+                   'ids': [lead.pk]}),
+        ]
 
     def _changer_telephone(self, chemin):
         r = self._api('responsable').patch(
@@ -1291,12 +1347,13 @@ class ScissionGoldenEcrituresTests(TestCase):
     def test_sortie_de_signe(self):
         self._rejouer(self._scenes_sortie_signe())
 
-    def _scenes_conflit(self):
-        chemin = f'leads/{self.neuf.pk}/'
+    def _scene_conflit(self, nom, lead, compte='responsable'):
+        chemin = f'leads/{lead.pk}/'
+        lue = {}
 
         def avant():
             # Un autre onglet écrit : la version lue au départ est périmée.
-            self.version_lue = Lead.objects.get(pk=self.neuf.pk).lock_version
+            lue['version'] = Lead.objects.get(pk=lead.pk).lock_version
             r = self._api('responsable').patch(
                 BASE + chemin, {'ville': 'Rabat'}, format='json')
             self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
@@ -1304,19 +1361,21 @@ class ScissionGoldenEcrituresTests(TestCase):
         def apres(resp):
             # La version rendue par le 409, renvoyée telle quelle, passe.
             self.assertEqual(resp.status_code, 409, getattr(resp, 'data', resp))
-            r = self._api('responsable').patch(
+            r = self._api(compte).patch(
                 BASE + chemin,
                 {'ville': 'Fès', 'lock_version': resp.data['lock_version']},
                 format='json')
             self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
             self.assertEqual(r.data['ville'], 'Fès')
 
-        scene = {'nom': 'ECR conflit de version', 'methode': 'patch',
-                 'chemin': chemin, 'avant': avant, 'apres': apres}
         # Le corps est construit à l'appel : il porte la version lue AVANT.
-        scene['corps'] = lambda: {
-            'ville': 'Fès', 'lock_version': self.version_lue}
-        return [scene]
+        return {'nom': nom, 'methode': 'patch', 'chemin': chemin,
+                'compte': compte, 'avant': avant, 'apres': apres,
+                'corps': lambda: {'ville': 'Fès',
+                                  'lock_version': lue['version']}}
+
+    def _scenes_conflit(self):
+        return [self._scene_conflit('ECR conflit de version', self.neuf)]
 
     def test_conflit_de_version(self):
         rendus = self._rejouer(self._scenes_conflit())
