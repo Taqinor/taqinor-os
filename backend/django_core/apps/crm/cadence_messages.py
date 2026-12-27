@@ -1017,7 +1017,7 @@ def message_pour_etape(etape, *, request=None, user=None, cle=None,
         _omettre_phrases_incompletes(objet_gabarit, manquants),
         contexte).strip() if objet_gabarit else ''
 
-    from .serializers_communs import pii_masquee_pour
+    from .serializers import pii_masquee_pour
     # ACVI4 — sans `client_pii_voir`, aucun numéro ne sort (la liste le masque).
     phone = '' if pii_masquee_pour(user) else numero_joignable(lead)  # ACVI50
     if est_email or refus_rendu_whatsapp(lead, cle=cle):
@@ -1069,7 +1069,7 @@ def _mailto_url(lead, objet, corps, user):
     l'adresse que la fiche lui masque)."""
     from urllib.parse import quote
 
-    from .serializers_communs import pii_masquee_pour
+    from .serializers import pii_masquee_pour
 
     adresse = (getattr(lead, 'email', '') or '').strip()
     if not adresse or pii_masquee_pour(user):

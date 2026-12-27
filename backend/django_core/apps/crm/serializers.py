@@ -17,6 +17,9 @@ from .serializers_communs import (
 )
 # Lu par records/tests.py et core/tests (autres applications).
 from .serializers_lead import LeadSerializer  # noqa: F401
+# Lu par cadence_messages.message_pour_etape, dont le corps est figé par
+# tests_services_split_golden (empreinte AST) : son import ne change pas.
+from .serializers_communs import pii_masquee_pour  # noqa: F401
 
 
 def nom_affichable_lead(lead) -> str:
