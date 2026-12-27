@@ -1,0 +1,39 @@
+# Maquette CRM, partie 1 : les choix pris
+
+Fichier : `maquette.html` (cinq écrans : fiche, liste et kanban sur ordinateur 1440 × 900 ; fiche et liste sur
+téléphone 390 × 844). Toutes les données sont inventées : aucun vrai client, aucun vrai chiffre.
+La maquette montre la mise en page et les règles. Elle ne montre pas : les fenêtres (journal d'appel, création,
+motif de perte), les états de panne et d'attente, le bandeau « Ne plus contacter », la sélection de plusieurs lignes.
+Ces états sont décrits dans les exigences et seront jugés sur l'écran réel.
+
+## Choix pris à la place de Reda (à confirmer ou à changer)
+
+| N° | Choix | Pourquoi | Exigence |
+|---|---|---|---|
+| 1 | Direction « Papier clair » : fond blanc, filets fins, texte bleu nuit de TAQINOR | Recommandation de la recherche ; la note écrite est ce qui ressort le plus | EX-B-01 |
+| 2 | Le bouton plein est bleu nuit (`#0c1335`) ; l'or de TAQINOR sert à une seule chose, l'étape en cours | Un seul accent ; l'or sur blanc ne se lit pas comme texte | EX-B-04, EX-B-05 |
+| 3 | Un seul bouton plein par écran : « Appeler » sur la fiche, « Nouveau lead » sur la liste | La note n'a pas besoin d'un bouton plein : sa zone est déjà ouverte | EX-B-04 |
+| 4 | Trois tailles (20, 14, 12 px), deux graisses | Règle choisie d'après les écrans de référence | EX-B-02 |
+| 5 | Bande d'étapes : Nouveau, Contacté, Devis envoyé, Relance, Signé en gris ; l'étape en cours en or avec ses jours ; « Froid » à part, en pointillé | Froid n'est pas la suite de Signé | EX-B-05 |
+| 6 | Un clic sur la bande ouvre le menu ; il ne change pas l'étape. Deux clics, puis « Annuler » comme aujourd'hui | Garde le meilleur geste actuel sans changement par accident | EX-U-08 |
+| 7 | Fiche en deux colonnes : à gauche la note (ouverte, place fixe) et le suivi ; à droite l'énergie puis le reste | Noter et remplir l'énergie pendant le même appel ; deux zones de défilement, pas cinq | EX-U-01 à 03, EX-B-11 |
+| 8 | Les dix champs d'énergie toujours visibles, même vides ; libellé à gauche sur ordinateur | Base du devis ; les places ne changent pas d'un lead à l'autre | EX-F-03 |
+| 9 | Le reste de la fiche en groupes fermés, avec « N remplis sur M » et « Tout ouvrir » ; les champs propres au type d'installation en dernier | Près de deux champs sur trois ne servent presque pas ; rien n'est supprimé | EX-F-04 |
+| 10 | Champ vide : le mot « Ajouter », souligné en pointillé, aussi lisible que les libellés | Une seule façon de dire « vide » | EX-B-06 |
+| 11 | Journal : notes, appels et messages d'abord ; les événements automatiques sur une ligne « 14 événements automatiques » | On voit ce que le client a dit | EX-F-06 |
+| 12 | La note épinglée, sinon la dernière note, reste en haut du suivi | Savoir en deux secondes où l'on en était | EX-F-07 |
+| 13 | Liste ouverte sur la vue « À traiter » : sans Froid, sans archivés, sans Signé ; un bandeau dit combien de fiches sont masquées | 62 % de Froid et 38 % d'archivés cachent le travail du jour | EX-F-14, EX-F-16 |
+| 14 | Une seule rangée de vues, chacune avec son nombre : À traiter, En retard, Aujourd'hui, Rien de prévu, Sans responsable, Tous, Mes vues | Remplace les deux systèmes de vues actuels | EX-F-15 |
+| 15 | Tableau de 9 colonnes, lignes de 36 px, 20 lignes visibles ; tri par défaut sur la prochaine action | L'action à faire n'est plus hors de l'écran | EX-U-17, EX-B-07 |
+| 16 | L'étape est un mot sans couleur dans la liste ; la couleur ne sert qu'à « en retard » (rouge), « aujourd'hui » (bleu) et « gagné » (vert), toujours avec un mot et un signe | La couleur garde un sens | EX-B-10 |
+| 17 | Kanban : cinq colonnes qui tiennent dans l'écran, « Froid » repliée en bande avec son nombre ; carte = nom, ville, puissance, prochaine action | Plus de carte coupée ni de survol qui pousse | EX-B-08 |
+| 18 | Téléphone, fiche : nom, étape, prochaine action et dernière note à l'arrivée ; groupes fermés ; barre du pouce Note, WhatsApp, Appeler | La barre du pouce actuelle est gardée | EX-U-22, EX-U-23 |
+| 19 | Téléphone, liste : carte basse (9 leads visibles) avec nom, ville, étape, prochaine action, et deux boutons de 44 px | 1,3 lead visible aujourd'hui | EX-B-12 |
+| 20 | Les touches 1 à 4 ne changent plus l'étape | Proposé par la recherche, mais Reda les avait acceptées le 13/11 : question posée | EX-U-09 |
+
+## Points laissés ouverts sur la maquette
+
+- La carte de kanban montre la puissance (kWc), pas un montant : un montant affiché doit être celui du dernier devis, ou rien.
+- La colonne « Signé » apparaît dans le kanban alors que la vue « À traiter » la masque dans le tableau. À trancher.
+- « Message préparé » : la liste des textes n'est pas dessinée.
+- La teinte or sur fond pâle pour l'étape en cours est un premier essai, à juger à l'écran.

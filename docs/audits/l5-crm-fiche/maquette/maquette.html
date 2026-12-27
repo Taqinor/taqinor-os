@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette CRM : fiche et liste des leads</title>
+<style>
+/* Maquette L5 CRM, partie 1. Toutes les données sont inventées. */
+:root{
+  --encre:#0c1335;        /* texte et bouton plein : navy TAQINOR */
+  --gris:#5b6170;         /* libellés, dates : 6,2:1 sur blanc */
+  --filet:#e8e9ec;        /* filet décoratif seulement */
+  --contour:#8a8f9c;      /* contour de champ : 3,2:1 */
+  --fond:#ffffff; --fond2:#f6f7f9;
+  --or-fond:#fbefd0; --or-bord:#e8b54a; --or-texte:#5c4300; /* étape en cours */
+  --retard:#b42318; --jour:#1d4ed8; --gagne:#067647;
+  --t1:20px; --t2:14px; --t3:12px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:var(--t2);color:var(--encre);background:#dfe2e8}
+button{font:inherit;color:inherit;cursor:pointer}
+.choix{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid var(--filet);position:sticky;top:0;z-index:50;flex-wrap:wrap}
+.choix b{margin-right:8px}
+.choix button{min-height:32px;padding:0 12px;border:1px solid var(--contour);border-radius:6px;background:#fff}
+.choix button[aria-pressed=true]{background:var(--encre);color:#fff;border-color:var(--encre)}
+.choix small{color:var(--gris);font-size:var(--t3);margin-left:auto}
+.scene{padding:16px;display:flex;justify-content:center}
+.cadre{background:var(--fond);box-shadow:0 2px 16px rgba(12,19,53,.18);overflow:hidden;position:relative;transform-origin:top center}
+.ordi{width:1440px;height:900px}
+.tel{width:390px;height:844px;border-radius:24px}
+.ecran{display:none;height:100%}
+.ecran.actif{display:flex}
+.g{color:var(--gris)} .petit{font-size:var(--t3)} .fort{font-weight:600}
+.droite{margin-left:auto}
+/* coque de l'ERP (existante, simplement évoquée) */
+.rail{width:56px;background:var(--fond2);border-right:1px solid var(--filet);display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:14px;flex:none}
+.rail i{width:24px;height:24px;border-radius:6px;background:#d5d8df;display:block}
+.rail i.ici{background:var(--encre)}
+.page{flex:1;display:flex;flex-direction:column;min-width:0}
+.btn{min-height:32px;min-width:24px;padding:0 12px;border-radius:6px;border:1px solid var(--contour);background:#fff;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.plein{background:var(--encre);border-color:var(--encre);color:#fff;font-weight:600}
+.btn.nu{border-color:transparent}
+.wa{width:14px;height:14px;border-radius:50%;background:#1faa53;display:inline-block}
+.lien{color:var(--jour);text-decoration:underline;background:none;border:0;padding:0}
+/* ---------- FICHE ordinateur ---------- */
+.fil{height:44px;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--filet);flex:none}
+.tete{padding:14px 20px 12px;border-bottom:1px solid var(--filet);flex:none}
+.tete .l1{display:flex;align-items:center;gap:12px}
+.tete h1{font-size:var(--t1);font-weight:600;margin:0}
+.tete .l2{display:flex;gap:28px;margin-top:10px;align-items:baseline;flex-wrap:wrap}
+.tete .l2 span b{font-weight:600}
+.bande{display:flex;align-items:center;gap:0;margin-top:12px}
+.bande .e{height:28px;padding:0 14px;display:flex;align-items:center;border:1px solid var(--filet);border-right:0;color:var(--gris);background:#fff}
+.bande .e:first-child{border-radius:6px 0 0 6px}
+.bande .e.fin{border-right:1px solid var(--filet);border-radius:0 6px 6px 0}
+.bande .e.ici{background:var(--or-fond);border-color:var(--or-bord);color:var(--or-texte);font-weight:600;border-right:1px solid var(--or-bord)}
+.bande .apart{margin-left:16px;border:1px dashed var(--contour);border-radius:6px;height:28px;padding:0 12px;display:flex;align-items:center;color:var(--gris)}
+.bande .changer{margin-left:12px}
+.menu{position:absolute;background:#fff;border:1px solid var(--contour);border-radius:8px;box-shadow:0 8px 24px rgba(12,19,53,.16);padding:6px;display:none;z-index:20;min-width:220px}
+.menu.ouvert{display:block}
+.menu button{display:flex;width:100%;min-height:32px;align-items:center;padding:0 10px;border:0;background:none;border-radius:6px;text-align:left}
+.menu button:hover{background:var(--fond2)}
+.corps{flex:1;display:flex;min-height:0}
+.suivi{width:600px;border-right:1px solid var(--filet);display:flex;flex-direction:column;min-height:0;flex:none}
+.note{padding:14px 20px;border-bottom:1px solid var(--filet);flex:none}
+.note textarea{width:100%;height:76px;border:1px solid var(--contour);border-radius:6px;padding:8px 10px;font:inherit;color:inherit;resize:none}
+.note .bas{display:flex;gap:8px;align-items:center;margin-top:8px}
+.epingle{margin:12px 20px 0;padding:10px 12px;background:var(--fond2);border-radius:6px;flex:none}
+.journal{flex:1;overflow:auto;padding:4px 20px 16px}
+.journal h2,.champs h2{font-size:var(--t3);font-weight:600;color:var(--gris);margin:14px 0 4px;text-transform:none}
+.ev{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--filet)}
+.ev .quoi{flex:1;min-width:0}
+.ev .quand{width:92px;text-align:right;color:var(--gris);font-size:var(--t3);flex:none;font-variant-numeric:tabular-nums}
+.ev .type{font-size:var(--t3);color:var(--gris)}
+.auto{min-height:32px;display:flex;align-items:center;gap:8px;color:var(--gris);border:0;background:none;width:100%;border-bottom:1px solid var(--filet);padding:0}
+.champs{flex:1;overflow:auto;padding:0 24px 24px}
+.manque{margin-top:14px;padding:10px 12px;border:1px solid var(--or-bord);background:var(--or-fond);color:var(--or-texte);border-radius:6px}
+.manque .lien{color:var(--or-texte);font-weight:600}
+.grille{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
+.ch{display:flex;align-items:center;min-height:34px;border-bottom:1px solid var(--filet)}
+.ch label{width:150px;color:var(--gris);font-size:var(--t3);flex:none}
+.ch .v{flex:1;font-weight:500}
+.ch .v.vide{font-weight:400;color:var(--gris);text-decoration:underline dotted}
+.ch .u{color:var(--gris);font-size:var(--t3);margin-left:4px}
+.groupe{display:flex;align-items:center;min-height:40px;border-bottom:1px solid var(--filet);gap:10px;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;padding:0}
+.groupe .n{color:var(--gris);font-size:var(--t3)}
+.groupe .ch1{width:16px;color:var(--gris)}
+.etat{color:var(--gagne);font-size:var(--t3);font-weight:600}
+/* ---------- LISTE ordinateur ---------- */
+.barreA{height:52px;display:flex;align-items:center;gap:4px;padding:0 20px;border-bottom:1px solid var(--filet);flex:none}
+.barreA h1{font-size:var(--t1);font-weight:600;margin:0 20px 0 0}
+.vue{min-height:32px;padding:0 10px;border:0;background:none;border-radius:6px;color:var(--gris)}
+.vue b{font-weight:400;font-size:var(--t3);margin-left:4px}
+.vue.ici{background:var(--fond2);color:var(--encre);font-weight:600}
+.barreB{height:48px;display:flex;align-items:center;gap:8px;padding:0 20px;flex:none}
+.cherche{width:320px;height:32px;border:1px solid var(--contour);border-radius:6px;padding:0 10px;font:inherit}
+.masque{height:36px;display:flex;align-items:center;gap:8px;padding:0 20px;background:var(--fond2);border-top:1px solid var(--filet);border-bottom:1px solid var(--filet);flex:none}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th{height:36px;text-align:left;font-size:var(--t3);font-weight:600;color:var(--gris);border-bottom:1px solid var(--filet);padding:0 10px;position:sticky;top:0;background:#fff}
+td{height:36px;border-bottom:1px solid var(--filet);padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tr:hover td{background:var(--fond2)}
+td.nom a{color:var(--encre);font-weight:600;text-decoration:none}
+td.date,th.date{text-align:right;font-variant-numeric:tabular-nums}
+.case{width:16px;height:16px;border:1px solid var(--contour);border-radius:4px;display:inline-block;vertical-align:middle}
+.pa{display:inline-flex;align-items:center;gap:6px}
+.pa i{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--contour)}
+.pa.retard{color:var(--retard);font-weight:600}.pa.retard i{background:var(--retard)}
+.pa.jour{color:var(--jour);font-weight:600}.pa.jour i{background:var(--jour)}
+.pa.rien i{background:none;border:1px solid var(--contour)}
+.tablezone{flex:1;overflow:auto;padding:0 10px}
+/* kanban */
+.kan{flex:1;display:none;gap:12px;padding:12px 20px;overflow:auto;min-height:0}
+.col{flex:1;min-width:0;display:flex;flex-direction:column}
+.col h3{font-size:var(--t2);font-weight:600;margin:0 0 8px;display:flex;gap:6px}
+.col h3 span{font-weight:400;color:var(--gris);font-size:var(--t3)}
+.carte{border:1px solid var(--filet);border-radius:8px;padding:10px;margin-bottom:8px;background:#fff}
+.carte .n{font-weight:600}
+.carte .r{display:flex;justify-content:space-between;margin-top:4px;font-size:var(--t3)}
+.froid{width:44px;flex:none;border:1px dashed var(--contour);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--gris)}
+.froid span{writing-mode:vertical-rl;transform:rotate(180deg)}
+.mode-kanban .tablezone,.mode-kanban .masque{display:none}
+.mode-kanban .kan{display:flex}
+/* ---------- TÉLÉPHONE ---------- */
+.tel .ecran{flex-direction:column}
+.thaut{padding:14px 16px 12px;border-bottom:1px solid var(--filet);flex:none}
+.thaut .l1{display:flex;align-items:center;gap:8px}
+.thaut h1{font-size:var(--t1);margin:0;font-weight:600}
+.b44{min-width:44px;min-height:44px;border-radius:8px;border:1px solid var(--contour);background:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px}
+.b44.nu{border-color:transparent}
+.b44.plein{background:var(--encre);color:#fff;border-color:var(--encre);font-weight:600}
+.puce{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:12px;background:var(--or-fond);border:1px solid var(--or-bord);color:var(--or-texte);font-weight:600;font-size:var(--t3)}
+.puce.neutre{background:#fff;border-color:var(--contour);color:var(--encre);font-weight:400}
+.tcorps{flex:1;overflow:auto;padding:0 16px 16px}
+.tgroupe{display:flex;align-items:center;min-height:48px;border-bottom:1px solid var(--filet);gap:10px;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;padding:0}
+.pouce{display:flex;gap:8px;padding:8px 12px 14px;border-top:1px solid var(--filet);background:#fff;flex:none}
+.pouce .b44{flex:1}
+.tcarte{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--filet)}
+.tcarte .t{flex:1;min-width:0}
+.tcarte .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvues{display:flex;gap:4px;padding:6px 12px;overflow:auto;border-bottom:1px solid var(--filet);flex:none}
+.tvues .vue{min-height:44px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="choix" role="group" aria-label="Écran montré">
+  <b>Maquette CRM</b>
+  <button data-e="fiche" aria-pressed="true">Fiche, ordinateur</button>
+  <button data-e="liste" aria-pressed="false">Liste, ordinateur</button>
+  <button data-e="kanban" aria-pressed="false">Kanban, ordinateur</button>
+  <button data-e="tfiche" aria-pressed="false">Fiche, téléphone</button>
+  <button data-e="tliste" aria-pressed="false">Liste, téléphone</button>
+  <small>Données inventées. Ordinateur 1440 × 900, téléphone 390 × 844.</small>
+</div>
+
+<div class="scene">
+<!-- ======================= ORDINATEUR ======================= -->
+<div class="cadre ordi" id="ordi">
+
+ <!-- FICHE -->
+ <div class="ecran actif" id="fiche">
+  <div class="rail"><i></i><i class="ici"></i><i></i><i></i><i></i></div>
+  <div class="page">
+   <div class="fil">
+    <button class="btn nu">← Leads · À traiter</button>
+    <button class="btn nu" aria-label="Lead précédent">◀</button><span>12 sur 163</span><button class="btn nu" aria-label="Lead suivant">▶</button>
+    <span class="droite etat" id="etat">✓ Enregistré</span>
+   </div>
+   <div class="tete">
+    <div class="l1">
+     <h1>Yasmine El Exemple</h1><span class="g">Kénitra · Résidentiel</span>
+     <span class="droite"></span>
+     <button class="btn">Message préparé ▾</button>
+     <button class="btn"><span class="wa"></span>WhatsApp</button>
+     <button class="btn plein">Appeler</button>
+    </div>
+    <div class="l2">
+     <span><span class="g petit">Téléphone</span> <b>+212 6 12 34 56 78</b></span>
+     <span><span class="g petit">WhatsApp</span> <b>même numéro</b></span>
+     <span><span class="g petit">Responsable</span> <b>Compte commercial 1</b></span>
+     <span><span class="g petit">Prochaine action</span> <b class="pa retard"><i></i>Rappeler · en retard de 2 jours (vendredi 25 décembre, 18 h 30)</b> <button class="lien petit">Modifier</button></span>
+    </div>
+    <div class="bande">
+     <span class="e">Nouveau</span><span class="e ici">Contacté · 3 jours</span><span class="e">Devis envoyé</span><span class="e">Relance</span><span class="e fin">Signé</span>
+     <span class="apart">Froid</span>
+     <button class="btn changer" id="chg" aria-haspopup="menu">Changer l'étape ▾</button>
+     <div class="menu" id="menuEtape" role="menu" style="left:560px;top:150px">
+      <button role="menuitem">Nouveau</button><button role="menuitem"><b>Contacté</b>&nbsp;(en cours)</button><button role="menuitem">Devis envoyé</button><button role="menuitem">Relance</button><button role="menuitem">Signé…</button><button role="menuitem">Froid…</button>
+     </div>
+    </div>
+   </div>
+   <div class="corps">
+    <div class="suivi">
+     <div class="note">
+      <textarea aria-label="Écrire une note" placeholder="Écrire une note… (Ctrl + Entrée pour enregistrer)"></textarea>
+      <div class="bas">
+       <button class="btn">Enregistrer la note</button>
+       <button class="btn">Journal d'appel…</button>
+       <span class="g petit droite">Journal d'appel : résultat, note, étape, prochaine relance, en un envoi</span>
+      </div>
+     </div>
+     <div class="epingle"><div class="g petit">Note épinglée · 24 décembre</div>Veut rester sous 60 000 MAD. Décide avec son mari, rappeler après 18 h.</div>
+     <div class="journal">
+      <h2>Suivi</h2>
+      <div class="ev"><div class="quoi"><div class="type">Appel · répondu · Compte commercial 1</div>Intéressée, demande un devis avec batterie. Envoie sa facture d'été ce soir.</div><div class="quand">25 déc. 16:42</div></div>
+      <div class="ev"><div class="quoi"><div class="type">WhatsApp · discussion ouverte · Compte commercial 1</div>Message « premier contact » relu puis ouvert dans WhatsApp.</div><div class="quand">25 déc. 16:50</div></div>
+      <div class="ev"><div class="quoi"><div class="type">Note · Compte commercial 2</div><div dir="auto" style="text-align:left">الزبونة تفضل الاتصال بعد السادسة مساء</div></div><div class="quand">24 déc. 11:05</div></div>
+      <button class="auto">▸ 14 événements automatiques (conception recalculée, champs modifiés)</button>
+      <div class="ev"><div class="quoi"><div class="type">Appel · pas de réponse · Compte commercial 1</div>Messagerie. Rappel prévu le lendemain.</div><div class="quand">23 déc. 09:12</div></div>
+      <div class="ev"><div class="quoi"><div class="type">Note · Compte commercial 1</div>Maison R+1, toit terrasse dégagé d'après elle. Chauffe-eau électrique.</div><div class="quand">22 déc. 15:30</div></div>
+      <div class="ev"><div class="quoi"><div class="type">Création · formulaire du site</div>Lead créé.</div><div class="quand">22 déc. 14:58</div></div>
+     </div>
+    </div>
+    <div class="champs">
+     <div class="manque">Il manque pour chiffrer : <button class="lien">facture d'été</button>, <button class="lien">raccordement</button>. Un clic mène au champ.</div>
+     <h2>Énergie</h2>
+     <div class="grille">
+      <div class="ch"><label>Facture d'hiver</label><span class="v">1 150<span class="u">MAD / mois</span></span></div>
+      <div class="ch"><label>Climatisation</label><span class="v">Oui</span></div>
+      <div class="ch"><label>Facture d'été</label><span class="v vide">Ajouter</span></div>
+      <div class="ch"><label>Chauffe-eau électrique</label><span class="v">Oui</span></div>
+      <div class="ch"><label>Raccordement</label><span class="v vide">Ajouter</span></div>
+      <div class="ch"><label>Pompe ou piscine</label><span class="v">Non</span></div>
+      <div class="ch"><label>Batterie souhaitée</label><span class="v">Oui</span></div>
+      <div class="ch"><label>Voiture électrique</label><span class="v vide">Ajouter</span></div>
+      <div class="ch"><label>Surface du toit</label><span class="v">90<span class="u">m²</span></span></div>
+      <div class="ch"><label>Présence en journée</label><span class="v">Oui</span></div>
+     </div>
+     <h2>Le reste de la fiche <button class="lien petit" style="margin-left:12px">Tout ouvrir</button></h2>
+     <button class="groupe"><span class="ch1">▸</span><span class="fort">Contact et adresse</span><span class="n">4 remplis sur 9</span></button>
+     <button class="groupe"><span class="ch1">▸</span><span class="fort">Origine et suivi</span><span class="n">5 remplis sur 8 · canal : formulaire du site</span></button>
+     <button class="groupe"><span class="ch1">▸</span><span class="fort">Devis</span><span class="n">1 devis · brouillon</span></button>
+     <button class="groupe"><span class="ch1">▸</span><span class="fort">Conception</span><span class="n">5,7 kWc · même valeur que le devis</span></button>
+     <button class="groupe"><span class="ch1">▸</span><span class="fort">Toit et site</span><span class="n">2 remplis sur 14</span></button>
+     <button class="groupe"><span class="ch1">▸</span><span class="fort">Visite</span><span class="n">aucune</span></button>
+     <button class="groupe"><span class="ch1">▸</span><span class="fort">Documents</span><span class="n">1 fichier</span></button>
+     <button class="groupe"><span class="ch1">▸</span><span class="fort">Résidentiel : détails</span><span class="n">0 rempli sur 11 · selon le type d'installation</span></button>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <!-- LISTE + KANBAN -->
+ <div class="ecran" id="liste">
+  <div class="rail"><i></i><i class="ici"></i><i></i><i></i><i></i></div>
+  <div class="page">
+   <div class="barreA">
+    <h1>Leads</h1>
+    <button class="vue ici">À traiter<b>163</b></button>
+    <button class="vue">En retard<b>41</b></button>
+    <button class="vue">Aujourd'hui<b>12</b></button>
+    <button class="vue">Rien de prévu<b>27</b></button>
+    <button class="vue">Sans responsable<b>9</b></button>
+    <button class="vue">Tous<b>1 530</b></button>
+    <button class="vue">Mes vues ▾</button>
+    <span class="droite"></span>
+    <button class="btn" id="bTab">Tableau</button><button class="btn" id="bKan">Kanban</button><button class="btn">Graphiques</button>
+    <button class="btn plein" style="margin-left:12px">Nouveau lead</button>
+   </div>
+   <div class="barreB">
+    <input class="cherche" aria-label="Chercher" placeholder="Nom, téléphone, ville…">
+    <button class="btn">Étape ▾</button><button class="btn">Responsable ▾</button><button class="btn">Canal ▾</button><button class="btn">Type ▾</button><button class="btn">Ville ▾</button>
+    <span class="droite g petit">Tri : prochaine action, la plus urgente d'abord</span>
+    <button class="btn">Colonnes</button>
+   </div>
+   <div class="masque"><span>1 367 fiches masquées par : <b>Froid</b>, <b>Archivées</b>, <b>Signé</b></span><button class="lien">Tout montrer</button></div>
+   <div class="tablezone">
+    <table>
+     <colgroup><col style="width:36px"><col style="width:230px"><col style="width:120px"><col style="width:140px"><col style="width:270px"><col style="width:170px"><col style="width:120px"><col style="width:130px"><col></colgroup>
+     <thead><tr><th><span class="case"></span></th><th>Nom</th><th>Ville</th><th>Étape</th><th>Prochaine action ▲</th><th>Responsable</th><th>Type</th><th class="date">Facture d'hiver</th><th class="date">Dernier contact</th></tr></thead>
+     <tbody id="lignes"></tbody>
+    </table>
+   </div>
+   <div class="kan" id="kan"></div>
+  </div>
+ </div>
+</div>
+
+<!-- ======================= TÉLÉPHONE ======================= -->
+<div class="cadre tel" id="tel" style="display:none">
+ <div class="ecran" id="tfiche">
+  <div class="thaut">
+   <div class="l1"><button class="b44 nu" aria-label="Retour à la liste">←</button><h1>Yasmine El Exemple</h1><span class="droite etat">✓</span></div>
+   <div class="g" style="margin:2px 0 8px 52px">Kénitra · Résidentiel · +212 6 12 34 56 78</div>
+   <div style="display:flex;gap:8px;align-items:center;margin-left:52px"><button class="puce" style="min-height:44px">Contacté · 3 jours ▾</button></div>
+   <div style="margin:10px 0 0 52px"><span class="g petit">Prochaine action</span><br><b class="pa retard"><i></i>Rappeler · en retard de 2 jours</b></div>
+  </div>
+  <div class="tcorps">
+   <div class="epingle" style="margin:12px 0 0"><div class="g petit">Dernière note · 25 déc. 16:42</div>Intéressée, demande un devis avec batterie. Envoie sa facture d'été ce soir.</div>
+   <div class="manque">Il manque pour chiffrer : <button class="lien">facture d'été</button>, <button class="lien">raccordement</button>.</div>
+   <button class="tgroupe"><span class="g">▸</span><span class="fort">Énergie</span><span class="g petit">7 remplis sur 10</span></button>
+   <button class="tgroupe"><span class="g">▸</span><span class="fort">Suivi</span><span class="g petit">6 notes et appels</span></button>
+   <button class="tgroupe"><span class="g">▸</span><span class="fort">Contact et adresse</span><span class="g petit">4 remplis sur 9</span></button>
+   <button class="tgroupe"><span class="g">▸</span><span class="fort">Devis</span><span class="g petit">1 devis · brouillon</span></button>
+   <button class="tgroupe"><span class="g">▸</span><span class="fort">Conception</span><span class="g petit">5,7 kWc</span></button>
+   <button class="tgroupe"><span class="g">▸</span><span class="fort">Toit et site</span><span class="g petit">2 remplis sur 14</span></button>
+   <button class="tgroupe"><span class="g">▸</span><span class="fort">Visite</span><span class="g petit">aucune</span></button>
+   <button class="tgroupe"><span class="g">▸</span><span class="fort">Documents</span><span class="g petit">1 fichier</span></button>
+  </div>
+  <div class="pouce"><button class="b44">Note</button><button class="b44"><span class="wa"></span>WhatsApp</button><button class="b44 plein">Appeler</button></div>
+ </div>
+
+ <div class="ecran" id="tliste">
+  <div class="thaut" style="padding-bottom:10px">
+   <div class="l1"><h1>Leads</h1><span class="droite"></span><button class="b44 plein">Nouveau</button></div>
+   <input class="cherche" style="width:100%;height:44px;margin-top:10px" aria-label="Chercher" placeholder="Nom, téléphone, ville…">
+  </div>
+  <div class="tvues"><button class="vue ici">À traiter<b>163</b></button><button class="vue">En retard<b>41</b></button><button class="vue">Aujourd'hui<b>12</b></button><button class="vue">Filtres</button></div>
+  <div class="tcorps" id="tcartes"></div>
+ </div>
+</div>
+</div>
+
+<script>
+// Données inventées : aucun vrai client.
+const R=['Compte commercial 1','Compte commercial 2'];
+const L=[
+ ['Yasmine El Exemple','Kénitra','Contacté','retard','Rappeler · en retard de 2 jours',0,'Résidentiel','1 150','25 déc.','5,7 kWc'],
+ ['Omar Démonstration','Rabat','Devis envoyé','retard','Relancer le devis · en retard de 1 jour',0,'Résidentiel','2 400','24 déc.','9,1 kWc'],
+ ['Société Modèle SARL','Casablanca','Contacté','retard','Appeler le gérant · en retard de 1 jour',1,'Professionnel','18 600','23 déc.','62 kWc'],
+ ['Salma Fictive','Témara','Nouveau','jour','Premier appel · aujourd\'hui',0,'Résidentiel','','',''],
+ ['Hicham Essai','Salé','Relance','jour','Rappeler · aujourd\'hui, 15 h 00',0,'Résidentiel','900','20 déc.','4,3 kWc'],
+ ['Nadia Spécimen','Kénitra','Nouveau','jour','Premier appel · aujourd\'hui',1,'Résidentiel','','',''],
+ ['Ferme Exemple du Gharb','Sidi Slimane','Contacté','jour','Envoyer le message · aujourd\'hui',1,'Agricole','','22 déc.',''],
+ ['Karim Illustratif-Benexemple','Mohammédia','Devis envoyé','plus','Relancer le devis · demain',0,'Résidentiel','1 700','26 déc.','6,8 kWc'],
+ ['Imane Échantillon','Rabat','Contacté','plus','Rappeler · demain, 10 h 00',0,'Résidentiel','1 300','26 déc.',''],
+ ['Atelier Maquette','Tanger','Relance','plus','Rappeler · mercredi',1,'Professionnel','7 200','19 déc.','28 kWc'],
+ ['Mehdi Prototype','Fès','Devis envoyé','plus','Relancer le devis · mercredi',0,'Résidentiel','2 050','24 déc.','8,0 kWc'],
+ ['Zineb Gabarit','Meknès','Contacté','plus','Rappeler · jeudi',1,'Résidentiel','','23 déc.',''],
+ ['Anas Brouillon','Agadir','Relance','plus','Rappeler · jeudi',0,'Résidentiel','1 480','18 déc.','5,2 kWc'],
+ ['Hôtel Factice','Marrakech','Devis envoyé','plus','Relancer le devis · vendredi',1,'Professionnel','41 000','22 déc.','120 kWc'],
+ ['Soukaina Témoin','Kénitra','Nouveau','rien','Rien de prévu',0,'Résidentiel','','',''],
+ ['Rachid Simulé','El Jadida','Contacté','rien','Rien de prévu',1,'Résidentiel','980','15 déc.',''],
+ ['Lina Postiche','Rabat','Relance','rien','Rien de prévu',0,'Résidentiel','1 620','12 déc.','6,1 kWc'],
+ ['Youssef Canevas','Oujda','Contacté','rien','Rien de prévu',1,'Résidentiel','','14 déc.',''],
+ ['Coopérative Exemple','Berkane','Nouveau','rien','Rien de prévu',0,'Agricole','','',''],
+ ['Sara Esquisse','Tétouan','Contacté','rien','Rien de prévu',0,'Résidentiel','1 240','11 déc.','']
+];
+const signe={retard:'en retard',jour:'aujourd\'hui',plus:'plus tard',rien:'rien de prévu'};
+const pa=l=>`<span class="pa ${l[3]}" title="${signe[l[3]]}"><i></i>${l[4]}</span>`;
+const vide='<span class="g">—</span>';
+document.getElementById('lignes').innerHTML=L.map(l=>`<tr><td><span class="case"></span></td><td class="nom"><a href="#" data-ouvre>${l[0]}</a></td><td>${l[1]}</td><td>${l[2]}</td><td>${pa(l)}</td><td>${R[l[5]]}</td><td>${l[6]}</td><td class="date">${l[7]?l[7]+' MAD':vide}</td><td class="date">${l[8]||vide}</td></tr>`).join('');
+const etapes=['Nouveau','Contacté','Devis envoyé','Relance','Signé'], nb=[31,58,34,40,14];
+document.getElementById('kan').innerHTML=etapes.map((e,i)=>`<div class="col"><h3>${e}<span>${nb[i]}</span></h3>`+
+ (e==='Signé'?[['Villa Référence','Rabat','plus','Chantier à planifier','7,4 kWc']].map(c=>`<div class="carte"><div class="n">${c[0]}</div><div class="r"><span>${c[1]}</span><span>${c[4]}</span></div><div class="r"><span class="pa ${c[2]}"><i></i>${c[3]}</span></div></div>`).join('')
+ :L.filter(l=>l[2]===e).slice(0,6).map(l=>`<div class="carte"><div class="n">${l[0]}</div><div class="r"><span>${l[1]}</span><span>${l[9]||'à chiffrer'}</span></div><div class="r">${pa(l)}</div></div>`).join(''))+`</div>`).join('')
+ +`<button class="froid" aria-label="Froid, 941 fiches, ouvrir"><span>Froid · 941 fiches · ouvrir</span></button>`;
+document.getElementById('tcartes').innerHTML=L.slice(0,9).map(l=>`<div class="tcarte"><div class="t"><div class="fort">${l[0]}</div><div class="g petit">${l[1]} · ${l[2]}</div><div class="petit">${pa(l)}</div></div><button class="b44" aria-label="WhatsApp"><span class="wa"></span></button><button class="b44" aria-label="Appeler">Appeler</button></div>`).join('');
+
+// Bascule d'écran et mise à l'échelle du cadre.
+const ordi=document.getElementById('ordi'), tel=document.getElementById('tel'), liste=document.getElementById('liste');
+function montre(e){
+  document.querySelectorAll('.choix button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));
+  document.querySelectorAll('.ecran').forEach(x=>x.classList.remove('actif'));
+  const t=e[0]==='t'&&e!=='tableau';
+  ordi.style.display=t?'none':''; tel.style.display=t?'':'none';
+  const id=e==='kanban'?'liste':e;
+  document.getElementById(id).classList.add('actif');
+  liste.classList.toggle('mode-kanban',e==='kanban');
+  echelle(); history.replaceState(null,'','#'+e);
+}
+function echelle(){
+  const k=Math.min(1,(innerWidth-32)/1440);
+  ordi.style.transform=`scale(${k})`; ordi.style.marginBottom=(900*(k-1))+'px';
+}
+document.querySelectorAll('.choix button').forEach(b=>b.onclick=()=>montre(b.dataset.e));
+document.getElementById('bKan').onclick=()=>montre('kanban');
+document.getElementById('bTab').onclick=()=>montre('liste');
+document.addEventListener('click',ev=>{
+  const m=document.getElementById('menuEtape');
+  if(ev.target.id==='chg'||ev.target.closest('.bande .e')||ev.target.closest('.apart')){m.classList.toggle('ouvert');return}
+  m.classList.remove('ouvert');
+  if(ev.target.matches('[data-ouvre]')){ev.preventDefault();montre('fiche')}
+});
+addEventListener('resize',echelle);
+montre((location.hash||'#fiche').slice(1));
+</script>
+</body>
+</html>
