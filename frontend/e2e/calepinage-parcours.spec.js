@@ -1033,6 +1033,34 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+// Lot 90 (B14) — ce que « Montrer au client » rend vraiment : le document d'exemple porte une « Bande technique » interdite, un arbre et
+// un mur voisins. Aucun repère de travail de la carte n'est visible, et le ciel, le soleil et les arbres du décor le sont.
+test('Lot 90: vue client — aucune étiquette ni repère d’atelier sur la carte, le décor visible derrière', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L90 Client'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L90 Client') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, (route) => repondreEnModifiant(route, (corps) => {
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-lot90', mapboxToken: null }
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}' }))
+  await page.addInitScript(sondeCarte)
+  await page.goto(`/calepinage/${id}/client`)
+  const visibles = () => page.evaluate(() => {
+    const calques = window.__carte440?.()?.getStyle()?.layers ?? [] // la carte n'est pas encore montée : le poll relit
+    return {
+      zones: calques.some((c) => c.id === 'rp9-zones-label'),
+      restes: calques.filter((c) => c.layout?.visibility !== 'none' && (c.type === 'background' || (c.id.startsWith('rp9-') && !['raster', 'custom'].includes(c.type)))).map((c) => c.id),
+    }
+  })
+  await expect.poll(async () => (await visibles()).zones, { message: 'le calque des zones est monté', timeout: 60_000 }).toBe(true)
+  await expect(page.getByTestId('client-repli-2d')).toHaveCount(0, { timeout: 60_000 }) // la 3D est montrée
+  await expect.poll(async () => (await visibles()).restes, { message: 'calque(s) d’atelier visibles par le client' }).toEqual([])
+  for (const piece of ['client-ciel', 'client-decor-soleil', 'client-decor-arbre-gauche']) await expect(page.getByTestId(piece)).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 // Lot 52 (ACAL1725, téléphone court) — « Prêt à envoyer ? » avec QUINZE contrôles dont DOUZE à régler (≥ 9) : à 1440 × 900 la carte
 // ne tient plus (≈ 46 px par point déplié). Lot 67 : la liste ne rétrécit plus, c'est la COLONNE des contrôles qui défile (la page,
 // `.cal-coque-plein`, ne défile pas) ; le pied (devis) ne masque jamais la
