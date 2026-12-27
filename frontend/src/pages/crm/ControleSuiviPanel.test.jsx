@@ -1798,3 +1798,13 @@ describe('ControleSuiviPanel — l’heure affichée autour de minuit', () => {
     expect(await ligneDuJour(null)).not.toHaveTextContent('prévue à')
   })
 })
+
+describe('ControleSuiviPanel — les périodes offertes', () => {
+  it('7, 14 et 30 jours, dans cet ordre', async () => {
+    monter()
+    await attendreVerdict()
+    const periode = screen.getByRole('radiogroup', { name: 'Période' })
+    expect(within(periode).getAllByRole('radio').map((r) => r.textContent))
+      .toEqual(['7 jours', '14 jours', '30 jours'])
+  })
+})
