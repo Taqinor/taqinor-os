@@ -1,12 +1,20 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, cleanup, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, cleanup, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { useState } from 'react'
 import LeadCard from './LeadCard'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import KanbanView from './KanbanView'
-import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE } from '../../../../features/crm/stages'
+import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE, formatMAD } from '../../../../features/crm/stages'
 import { ConfirmProvider } from '../../../../providers/ConfirmProvider'
 import { refusEtape } from '../../../../features/crm/raisonsFroid'
+import reportingApi from '../../../../api/reportingApi'
+import { resetProbabilitesEtape } from '../useProbabilitesEtape'
+// Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
+import contratProbas from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
+
+vi.mock('../../../../api/reportingApi', () => ({
+  default: { getProbabilitesEtape: vi.fn() },
+}))
 
 // ERR-ACVI9-KANBAN-FROID — le vrai DndContext, dont on capte `onDragEnd` : un
 // glisser au pointeur n'est pas jouable dans jsdom.
@@ -435,6 +443,91 @@ describe('KanbanView — glisser à la souris', () => {
     await glisser('Delta', 1, { depuisIndex: 1 })
     expect(onChangeStage).not.toHaveBeenCalled()
   })
+
+  it('une colonne repliée reste une cible : survolée puis lâchée, elle enregistre', async () => {
+    const { onChangeStage, fiche } = monterBoard(PIPELINE_STAGES[1])
+    const libelle = STAGE_LABELS[PIPELINE_STAGES[2]]
+    // dnd-kit avale les clics pendant 50 ms après un glisser (cas précédent).
+    await souffle()
+    await souffle()
+    fireEvent.click(screen.getByRole('button', { name: `Replier la colonne ${libelle}` }))
+    const cible = screen.getByRole('region', { name: new RegExp(`^Étape ${libelle} `) })
+    expect(cible.classList.contains('kb-col-collapsed')).toBe(true)
+    const carte = screen.getByText('Delta').closest('[data-lead-id]')
+    fireEvent.mouseDown(carte, { button: 0, clientX: 400, clientY: 50 })
+    fireEvent.mouseMove(document, { clientX: 410, clientY: 50 })
+    await souffle()
+    fireEvent.mouseMove(document, { clientX: 700, clientY: 50 })
+    await souffle()
+    expect(cible.classList.contains('kb-over')).toBe(true)
+    fireEvent.mouseUp(document, { clientX: 700, clientY: 50 })
+    await souffle()
+    expect(onChangeStage).toHaveBeenCalledWith(
+      fiche, PIPELINE_STAGES[2], { confirmeRecul: false, parcRaison: undefined })
+  })
+
+  // Le parent déplace la fiche (mise à jour optimiste) : elle change de colonne,
+  // son nœud est remonté, et le repère doit revenir dessus.
+  function BoardVivant({ depart }) {
+    const [fiches, setFiches] = useState([lead({ id: 21, nom: 'Delta', stage: depart })])
+    return (
+      <ConfirmProvider>
+        <KanbanView leads={fiches} users={[]}
+          onChangeStage={(l, cle) => setFiches([{ ...l, stage: cle }])} />
+      </ConfirmProvider>
+    )
+  }
+  const carteDe = (nom) => screen.getByText(nom).closest('[data-lead-id]')
+  const colonneDe = (noeud) => noeud.closest('section').getAttribute('aria-label')
+
+  it('après un déplacement à la souris, le focus revient sur la carte, dans sa nouvelle colonne', async () => {
+    render(<BoardVivant depart={PIPELINE_STAGES[1]} />)
+    placer(1)
+    const avant = carteDe('Delta')
+    await glisser('Delta', 2, { depuisIndex: 1 })
+    await waitFor(() => expect(document.activeElement).toBe(carteDe('Delta')))
+    expect(document.activeElement).not.toBe(avant)
+    expect(colonneDe(document.activeElement)).toContain(STAGE_LABELS[PIPELINE_STAGES[2]])
+  })
+
+  it('au clavier : Espace, flèches, Espace déplacent la fiche et gardent le focus dessus', async () => {
+    render(<BoardVivant depart={PIPELINE_STAGES[1]} />)
+    placer(1)
+    const carte = carteDe('Delta')
+    expect(carte).toHaveAttribute('tabindex', '0')
+    act(() => { carte.focus() })
+    fireEvent.keyDown(carte, { code: 'Space', key: ' ' })
+    await act(souffle)
+    // KeyboardSensor avance de 25 px par flèche : 12 flèches = une colonne.
+    for (let i = 0; i < 12; i += 1) {
+      fireEvent.keyDown(document, { code: 'ArrowRight', key: 'ArrowRight' })
+    }
+    await act(souffle)
+    fireEvent.keyDown(document, { code: 'Space', key: ' ' })
+    await waitFor(() => expect(colonneDe(carteDe('Delta')))
+      .toContain(STAGE_LABELS[PIPELINE_STAGES[2]]))
+    await waitFor(() => expect(document.activeElement).toBe(carteDe('Delta')))
+  })
+
+  it('un lâcher sur place ne vole pas le focus', async () => {
+    render(<BoardVivant depart={PIPELINE_STAGES[1]} />)
+    placer(1)
+    const board = screen.getByLabelText('Board du pipeline')
+    act(() => { board.focus() })
+    await glisser('Delta', 1, { depuisIndex: 1 })
+    await act(souffle)
+    expect(document.activeElement).toBe(board)
+  })
+
+  it('en arrière : ni question native ni message « On ne recule pas »', async () => {
+    const native = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monterBoard(PIPELINE_STAGES[2])
+    await glisser('Delta', 1, { depuisIndex: 2 })
+    await screen.findByRole('alertdialog')
+    expect(native).not.toHaveBeenCalled()
+    expect(document.body.textContent).not.toContain('On ne recule pas')
+    native.mockRestore()
+  })
 })
 
 describe('KanbanView — menu de la carte et téléphone', () => {
@@ -460,5 +553,73 @@ describe('KanbanView — menu de la carte et téléphone', () => {
     expect(lien).toHaveAttribute('href', 'tel:0600000000')
     fireEvent.click(lien)
     expect(onOpenLead).not.toHaveBeenCalled()
+  })
+})
+
+/* En-têtes de colonne : montant, repli, clavier. */
+describe('KanbanView — en-tête, repli et clavier', () => {
+  afterEach(() => { localStorage.clear(); vi.mocked(reportingApi.getProbabilitesEtape).mockReset() })
+  const avecDevis = () => [lead({ id: 41, nom: 'Golf', devis: [{ total_ttc: '100000' }] })]
+  const colonne = (cle) => screen.getByRole('region', { name: new RegExp(`^Étape ${STAGE_LABELS[cle]} `) })
+
+  it("l'en-tête ne porte que le repli, le titre, le compteur et le montant : aucune barre d'activité", () => {
+    render(<KanbanView leads={[lead({ id: 42, nom: 'Hotel', devis: [{ total_ttc: '100000' }],
+      next_activity: { due_date: '2020-01-01', summary: 'Relancer' } })]} users={[]} />)
+    const entete = colonne(QUOTE_SENT).querySelector('header')
+    expect([...entete.children].map((n) => n.className)).toEqual(['kb-col-title-row', 'kb-col-money num'])
+    expect([...entete.firstElementChild.children].map((n) => n.tagName)).toEqual(['BUTTON', 'SPAN', 'SPAN'])
+  })
+
+  it('une seule rangée « total · Prév. pondéré », à la probabilité SERVIE', async () => {
+    resetProbabilitesEtape()
+    reportingApi.getProbabilitesEtape.mockResolvedValue({ data: contratProbas.exemple })
+    render(<KanbanView leads={avecDevis()} users={[]} />)
+    const attendu = `${formatMAD(100000)} · Prév. ${formatMAD(40000)}`
+    await waitFor(() => expect(within(colonne(QUOTE_SENT)).getByTitle(/Prévisionnel pondéré à 40 %/).textContent)
+      .toBe(attendu))
+    expect(colonne(QUOTE_SENT).querySelectorAll('header .num')).toHaveLength(1)
+    expect(colonne(PIPELINE_STAGES[0]).textContent).not.toContain('Prév.')
+  })
+
+  it('tant que la table manque, « Prév. — » et le dit au survol', async () => {
+    resetProbabilitesEtape()
+    reportingApi.getProbabilitesEtape.mockRejectedValue(new Error('réseau'))
+    render(<KanbanView leads={avecDevis()} users={[]} />)
+    await waitFor(() => expect(reportingApi.getProbabilitesEtape).toHaveBeenCalled())
+    expect(within(colonne(QUOTE_SENT)).getByTitle('Prévisionnel pondéré indisponible').textContent)
+      .toBe(`${formatMAD(100000)} · Prév. —`)
+  })
+
+  it('le board se focalise au clavier, pas les corps de colonne ; une colonne vide ne dit pas « Aucun lead »', () => {
+    render(<KanbanView leads={avecDevis()} users={[]} />)
+    expect(screen.getByLabelText('Board du pipeline')).toHaveAttribute('tabindex', '0')
+    const corps = [...document.querySelectorAll('.kb-col-body')]
+    expect(corps).toHaveLength(PIPELINE_STAGES.length)
+    corps.forEach((c) => expect(c.hasAttribute('tabindex')).toBe(false))
+    const vide = colonne(PIPELINE_STAGES[0])
+    expect(within(vide).getByText('Déposer un lead ici')).toBeInTheDocument()
+    expect(vide.textContent).not.toContain('Aucun lead')
+  })
+
+  it('rien de replié par défaut ; replier laisse un rail (chevron, compteur, libellé), déplier se retient', () => {
+    render(<KanbanView leads={avecDevis()} users={[]} />)
+    const libelle = STAGE_LABELS[QUOTE_SENT]
+    const chevrons = screen.getAllByRole('button', { name: /^Replier la colonne / })
+    expect(chevrons).toHaveLength(PIPELINE_STAGES.length)
+    chevrons.forEach((b) => expect(b).toHaveAttribute('aria-expanded', 'true'))
+    fireEvent.click(screen.getByRole('button', { name: `Replier la colonne ${libelle}` }))
+    const rail = colonne(QUOTE_SENT)
+    expect(screen.getByRole('button', { name: `Déplier la colonne ${libelle}` }))
+      .toHaveAttribute('aria-expanded', 'false')
+    expect(rail.classList.contains('kb-col-collapsed')).toBe(true)
+    expect(rail.querySelector('.kb-col-rail-label').textContent).toBe(libelle)
+    expect(rail.querySelector('.kb-col-count').textContent).toBe('1')
+    expect(rail.querySelector('article')).toBeNull()
+    expect(rail.querySelector('.kb-col-money')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: `Déplier la colonne ${libelle}` }))
+    cleanup()
+    render(<KanbanView leads={avecDevis()} users={[]} />)
+    expect(screen.getByText('Golf')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Replier la colonne ${libelle}` })).toBeInTheDocument()
   })
 })
