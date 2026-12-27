@@ -10,3 +10,10 @@ tests, sabotages rouges) sont dans la description de chaque PR.
 - [x] L5F-079 Figer ce qui part : un seul PATCH, avec les seuls champs changés, 1,5 s après la dernière frappe ; rien en mode création. Nouveau fichier car : `frontend/src/features/crm/workspace/useLeadDraft.enregistrement.test.jsx` ; aucun fichier existant ne fige l'enregistrement automatique vu de l'API (`useLeadDraft.erreur400.test.jsx` ne traite que le refus, `useLeadDraft.changeStage.test.jsx` l'étape et les courses entre fiches, `useLeadDraft.refreshServer.test.jsx` la relecture, `draftCore.test.mjs` le réducteur sans réseau ni horloge).
 - [x] L5F-081 Figer le départ : changer de lead ou fermer envoie le brouillon ; un brouillon retrouvé ne part qu'après un geste. Même fichier que L5F-079.
 - [x] L5F-082 Figer la question avant de quitter quand l'enregistrement a échoué, et l'avertissement si la fiche a changé ailleurs. Même fichier que L5F-079.
+
+## Lot E03 : figer la liste (filtre, recherche, tranches, gestes)
+
+- [x] L5F-087 Figer l'adresse et la session : les filtres et la vue reviennent au retour, « Mes leads » actif d'office pour un Commercial. Nouveau fichier car : `frontend/src/pages/crm/leads/LeadsPage.parcours.test.jsx` ; les tests existants de `LeadsPage` lisent son code source ou ne rendent qu'un morceau de la page, aucun ne rend la page entière avec son adresse et sa session.
+- [x] L5F-088 Figer les gestes : ouvrir, archiver avec « Annuler », action de masse avec son bilan, vue enregistrée, recherche des archivés proposée. Même fichier que L5F-087.
+- [x] L5F-089 Figer le tableau : colonnes, tri par en-tête, colonnes cachées, « Par étape », « Charger plus ». Nouveau fichier car : `frontend/src/pages/crm/leads/views/ListView.rendu.test.jsx` ; `ListView.confirmMaison.test.jsx` ne fige que des dialogues, aucun test ne fige la forme du tableau.
+- [x] L5F-090 Figer le kanban et la carte : colonnes venues de `stages.js`, compteurs, glisser à la souris, menu, téléphone. Nouveau fichier car : `frontend/src/pages/crm/leads/views/LeadCard.rendu.test.jsx` ; aucun test ne rend la carte seule (menu, téléphone), `KanbanView.test.jsx` est complété pour le reste.
