@@ -89,6 +89,7 @@ class ComptageLigneSerializer(SameCompanyFKSerializerMixin,
 
     def to_representation(self, instance):
         donnees = super().to_representation(instance)
+        donnees['compte'] = instance.est_comptee
         if instance.quantite_comptee is None:
             donnees['quantite_theorique'] = None
         return donnees
