@@ -11,6 +11,7 @@ import {
 } from './PretAEnvoyer.helpers'
 import useExplications, { remplirPhrase } from './useExplications'
 import { LIBELLE_LECTURE_PRET, reessayerRelecture } from './lecturePretAEnvoyer'
+import { PORTEE_TOUTES_ETAPES, avecPortee } from '../electrique/etatVerdict'
 import { EmplacementApercuDevis } from './emplacementApercuDevis'
 
 /* ACAL1193 — la présentation « par étape » de « Prêt à envoyer ? » (maquette `Documents.dc.html`,
@@ -460,7 +461,7 @@ function LigneCourte({ c, premierARegler, onRegler, suite = null }) {
 /* H3 — `avis` (nœud) : l'avis « plus de temps que prévu » posé sous le titre ; sans ligne servie, il
    remplace le squelette. Lignes rangées bloquant, à régler, bon, info (`rangerControles`) : le point à
    régler est EN TÊTE de la carte, jamais sous le pli. */
-function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis = null, compte = null, unSeulPoint = false }) {
+function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis = null, compte = null, unSeulPoint = false, portee = null }) {
   const [deplie, setDeplie] = useState(true)
   const sectionRef = useRef(null) // « et N autres » : déplie ET amène la liste à l'écran (elle est souvent déjà dépliée, sous le pli)
   const montrerLesAutres = () => {
@@ -490,7 +491,7 @@ function ListeCourte({ controles, testIdCompte, onRegler, attente = false, avis 
           {!premiere && (
             <span data-testid={testIdCompte} className="cel-pret-badge" data-ton={compte ? undefined : etat.ton}
               data-lecture={compte ?? undefined}>
-              {compte ? LIBELLE_LECTURE_PRET[compte] : etat.texte}
+              {compte ? LIBELLE_LECTURE_PRET[compte] : portee ? avecPortee(etat.texte, portee) : etat.texte}
             </span>
           )}
           {compte === 'non_relu' && <BoutonRelireCompte />}
@@ -615,12 +616,13 @@ export default function GroupesPretAEnvoyer({ calepinageId = null, ...props }) {
 
 function Groupes({
   groupes, testIdCompte, pied, onRegler, court = false, unSeulPoint = false, controles = [], attente = false, avis = null, compte = null,
+  portee = null, // B44 (D-ACAL-378) : ce que compte la pastille de la liste courte ; celle des groupes compte toutes les étapes
 }) {
   const liste = useRef(null)
   useRangeesEntieres(liste, `${court}|${attente}|${groupes?.map((g) => g.controles.map((c) => `${c.code}${c.etat}`).join()).join('/')}`)
   // Lot 22 (compte-pose-vivante) — `compte` ('en_cours' | 'a_relire' | 'non_relu') : le compte lu date d'une autre pose ;
   // aucun nombre ('non_relu' : la relecture a échoué, « Réessayer la lecture » est offert).
-  if (court) return <ListeCourte controles={controles} testIdCompte={testIdCompte} onRegler={onRegler} attente={attente} avis={avis} compte={compte} unSeulPoint={unSeulPoint} />
+  if (court) return <ListeCourte portee={portee} controles={controles} testIdCompte={testIdCompte} onRegler={onRegler} attente={attente} avis={avis} compte={compte} unSeulPoint={unSeulPoint} />
   if ((attente || avis) && groupes.length === 0) return <AttenteGroupes avis={avis} attente={attente} pied={pied} />
   // H3 — les groupes qui portent un point bloquant puis à régler passent EN TÊTE (ordre des étapes
   // gardé à égalité) : le premier point à régler est visible sans défiler.
@@ -649,7 +651,7 @@ function Groupes({
             <Anneau bons={bons} total={avecVerdict.length} />
             <span className="cdoc-badge" data-ton={etat.ton}>
               <Pastille etat={etat.ton === 'non_calcule' ? 'info' : etat.ton} taille={16} />
-              {etat.texte}
+              {avecPortee(etat.texte, PORTEE_TOUTES_ETAPES)}
             </span>
           </div>
         )}
