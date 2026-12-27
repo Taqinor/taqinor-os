@@ -19,7 +19,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
 import crmReducer from '../../../features/crm/store/crmSlice'
 import {
-  PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS,
+  PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS, CANAL_LABELS,
 } from '../../../features/crm/stages'
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
 
@@ -400,6 +400,29 @@ describe('LeadsPage — barre d\'actions en masse', () => {
     await userEvent.click(appliquer)
     await waitFor(() => expect(crmApi.bulkLeads.mock.calls).toEqual([[{
       ids: [1], action: 'set_stage', stage: COLD_STAGE, parc_raison: code,
+    }]]))
+  })
+
+  it('les canaux proposés sont ceux des Paramètres : l\'ajouté s\'envoie, l\'archivé disparaît', async () => {
+    const [[archive, libelleArchive]] = Object.entries(CANAL_LABELS)
+    crmApi.getCanaux.mockImplementation(() => Promise.resolve({ data: [
+      { cle: 'salon_habitat', libelle: 'Salon de l\'habitat', ordre: 1, archived: false },
+      { cle: archive, libelle: libelleArchive, ordre: 2, archived: true },
+    ] }))
+    crmApi.bulkLeads.mockResolvedValue({ data: { updated: 1, unchanged: 0, skipped: [] } })
+    await ouvrirListeEtCocher('Alpha')
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Plus d\'actions en masse' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Canal' }))
+    await userEvent.click(within(barreMasse()).getByRole('combobox'))
+    await screen.findAllByRole('option')
+    const proposes = screen.getAllByRole('option').map((o) => o.textContent)
+    expect(proposes).toContain('Salon de l\'habitat')
+    expect(proposes).not.toContain(libelleArchive)
+
+    await userEvent.click(screen.getByRole('option', { name: 'Salon de l\'habitat' }))
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Appliquer' }))
+    await waitFor(() => expect(crmApi.bulkLeads.mock.calls).toEqual([[{
+      ids: [1], action: 'set_canal', canal: 'salon_habitat',
     }]]))
   })
 

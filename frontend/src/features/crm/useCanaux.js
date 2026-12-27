@@ -13,6 +13,8 @@ import { CANAL_LABELS } from './stages'
 // Renvoie :
 //   labels  : { cle → libellé }  (statiques + gérés)
 //   options : [{ value, label }] triées (ordre géré, sinon ordre des statiques)
+//   proposables : les options qu'on peut encore attribuer à un lead — sans les
+//             canaux archivés, qui gardent leur libellé pour les anciens leads.
 export default function useCanaux() {
   const [managed, setManaged] = useState(null)
 
@@ -48,5 +50,8 @@ export default function useCanaux() {
     .sort((a, b) => a._o - b._o)
     .map(({ value, label }) => ({ value, label }))
 
-  return { labels, options, loaded: managed !== null }
+  const archives = new Set((managed ?? []).filter((c) => c?.archived).map((c) => c.cle))
+  const proposables = options.filter((o) => !archives.has(o.value))
+
+  return { labels, options, proposables, loaded: managed !== null }
 }

@@ -7,9 +7,10 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Download, X, MoreHorizontal } from 'lucide-react'
 import {
-  PIPELINE_STAGES, STAGE_LABELS, CANAL_LABELS, PRIORITE_LABELS, COLD_STAGE,
+  PIPELINE_STAGES, STAGE_LABELS, PRIORITE_LABELS, COLD_STAGE,
 } from '../../../features/crm/stages'
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
+import useCanaux from '../../../features/crm/useCanaux'
 import {
   Button, Input,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -51,7 +52,10 @@ export default function BulkActionBar({
   const [stage, setStage] = useState(PIPELINE_STAGES[0])
   const [parcRaison, setParcRaison] = useState('')
   const versFroid = stage === COLD_STAGE
-  const [canal, setCanal] = useState(Object.keys(CANAL_LABELS)[0])
+  const { proposables: canaux } = useCanaux()
+  const [canalChoisi, setCanal] = useState(null)
+  // Tant que rien n'est choisi (ou que le choix n'est plus proposé) : le premier.
+  const canal = canaux.some((c) => c.value === canalChoisi) ? canalChoisi : canaux[0]?.value
   const [priorite, setPriorite] = useState('normale')
   const [tag, setTag] = useState('')
   const [relance, setRelance] = useState('')
@@ -210,8 +214,8 @@ export default function BulkActionBar({
           <Select value={canal} onValueChange={setCanal}>
             <SelectTrigger className="bulk-field"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {Object.entries(CANAL_LABELS).map(([k, v]) => (
-                <SelectItem key={k} value={k}>{v}</SelectItem>
+              {canaux.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
               ))}
             </SelectContent>
           </Select>
