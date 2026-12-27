@@ -248,6 +248,9 @@
      de 44 px réservée sur toute la hauteur coupait chaque phrase à 262 px. Compté avec les avis les plus longs (facteur CO₂ non
      renseigné, chaînes non calculables, simulation absente) : c'est l'avis CO₂ qui coupait la 5ᵉ carte sur une société neuve. */
   .cdoc-ecran .cdoc-carte { position: relative; gap: 14px; min-height: 0; padding: 5px 8px 5px 13px; }
+  /* Lot 92 — vignette de 66 px (maquette v2) tant que les cartes sont courtes ; un avis servi les allonge : vignette de 42 px, sinon la 5e carte sort du cadre. */
+  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-carte { gap: 10px; padding-left: 8px; }
+  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-vignette { width: 42px; height: auto; aspect-ratio: 66 / 89; }
   .cdoc-ecran .cdoc-carte-texte { display: flow-root; }
   .cdoc-ecran .cdoc-carte-texte::before { content: ''; float: right; padding: 20px; }
   .cdoc-ecran .cdoc-carte > .cdoc-icone { position: absolute; top: 2px; right: 4px; }
@@ -1951,7 +1954,7 @@
   /* Lot 92 (maquette v2) — la rangée du bas est posée sur le fond, au ras des cartes : ni filet ni marge de côté. */
   .cal-coque[data-expert='0'] .cal-coque-plein-pied:has(> .cal-res-pied > .cal-res-pied-suppose) { padding: 16px 0 0; border-top: 0; max-height: none; overflow: visible; } }
 /* Lot 90 (B78) — fenêtre basse (1280 × 720) : hors conteneur, `100cqh` valait toute la FENÊTRE (milieu à 434 px) ; tuiles serrées (54), milieu à la hauteur visible. */
-@media (min-width: 1280px) and (max-height: 759px) { .cal-coque[data-expert='0'] .cal-res { gap: 12px; } .cal-coque[data-expert='0'] .cal-res-tuiles { min-height: 0; } .cal-coque[data-expert='0'] .cal-res-tuile { gap: 2px; padding: 10px 18px; } .cal-coque[data-expert='0'] .cal-res-tuile-corps { gap: 8px; } .cal-coque[data-expert='0'] .cal-res-tuile-valeur { font-size: 32px; } .cal-coque[data-expert='0'] .cal-res-heros .cal-res-tuile-valeur { font-size: 42px; } .cal-coque[data-expert='0'] .cal-res-heros-pastilles { padding-top: 4px; } .cal-coque[data-expert='0'] .cal-res-minibarres { bottom: 38px; } .cal-coque[data-expert='0'] .cal-res-milieu.cal-res-milieu { min-height: 232px; grid-template-rows: minmax(clamp(232px, calc(100dvh - 452px), 448px), auto); } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte-mois.cal-res-carte-mois { gap: 4px; padding: 10px 20px 8px; } }
+@media (min-width: 1280px) and (max-height: 759px) { .cal-coque[data-expert='0'] .cal-res { gap: 12px; } .cal-coque[data-expert='0'] .cal-res-tuiles { min-height: 0; } .cal-coque[data-expert='0'] .cal-res-tuile { gap: 2px; padding: 10px 18px; } .cal-coque[data-expert='0'] .cal-res-tuile-corps { gap: 8px; } .cal-coque[data-expert='0'] .cal-res-tuile-valeur { font-size: 32px; } .cal-coque[data-expert='0'] .cal-res-heros .cal-res-tuile-valeur { font-size: 42px; } .cal-coque[data-expert='0'] .cal-res-heros-pastilles { padding-top: 4px; } .cal-coque[data-expert='0'] .cal-res-minibarres { bottom: 38px; } .cal-coque[data-expert='0'] .cal-res-milieu.cal-res-milieu.cal-res-milieu.cal-res-milieu { min-height: 232px; grid-template-rows: minmax(clamp(232px, calc(100dvh - 452px), 448px), auto); } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte-mois.cal-res-carte-mois { gap: 4px; padding: 10px 20px 8px; } }
 
 /* P101-08 — tablette en hauteur : « Modifications non enregistrées » sur une ligne ne laissait que ~65 px au nom, coupé au milieu
    d'un mot (« Calepina / ge 876 ») ; l'état passe sur deux lignes et rend la place au nom. */

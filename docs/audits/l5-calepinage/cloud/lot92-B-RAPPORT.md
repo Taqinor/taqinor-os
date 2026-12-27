@@ -151,6 +151,80 @@ Corrigé :
 - L'écran jugé est celui de P1. La clause des `@media` est tenue : `git grep -n '@media' -- frontend/src/styles/calepinage` ne trouve
   plus aucune règle dans les feuilles 42 et 50 à 55 ; restent la 56, la 58 (téléphone, D-ACAL-359) et la 57 (page de liste, hors coque).
 
+## P5 — « Enregistrer » bloqué après une 502, et 35 s avant l'atelier
+
+**a) Le 409 après une 502 : cause au serveur, attente dite à l'écran.**
+
+- Cause, lue dans le code : `replace-lines` réserve une clé avant d'écrire (`core/idempotency.py::_reserver`). Quand le processus est tué
+  (502), rien ne la libère ; elle reste « en cours » **15 minutes** (`RESERVATION_EXPIREE`). Le même corps retombe donc sur ce 409.
+  Changer la date de validité débloque, comme vu en L90I-2 : le corps n'est plus le même.
+- L'écran réessayait toutes les 2 s pendant 4 min **sans rien dire**. Maintenant, au 3e refus : « Le serveur est encore en train de traiter
+  votre enregistrement précédent : l'écran réessaie tout seul. Gardez cette page ouverte, vos saisies y sont toujours. » ; retiré à la fin.
+- Test (rouge avant) : `DevisGeneratorVerrouEdition.test.jsx`, « 409 « en cours » qui dure ». Pas rejoué avec une vraie 502.
+- **Le déblocage lui-même est pour cloud A** (voir plus bas).
+
+**b) Les ~35 s : pas reproduites, l'écran n'y ajoute rien.** Mesuré sur ma pile (devis 54, calepinage 1067), du clic à l'atelier :
+
+| Cas | Temps | Dont |
+|---|---|---|
+| Devis non modifié | 1,0 s | aucun enregistrement (R2-19) |
+| Un prix modifié, essai 1 | 3,9 s | `replace-lines` 2,2 s, `etude-params` 0,5 s |
+| Un prix modifié, essai 2 | 4,3 s | `replace-lines` 2,8 s, `etude-params` 0,5 s |
+
+L'écran n'attend que ces deux appels. Les 34,8 s et 36,2 s, relevées pendant des 502, viennent probablement de l'ERP d'essai saturé : non
+prouvé, ses journaux n'ont pas été lus. Pour trancher : rejouer le clic sur la pile de revue au repos, onglet réseau ouvert.
+
+## P6 — tâches encore ouvertes, une ligne chacune
+
+@@E2E@@
+
+| Tâche | État côté écran |
+|---|---|
+| ACAL1917 | Code et tests faits. L'attente après enregistrement est acceptée par le fondateur (D-ACAL-393) : prête à juger |
+| ACAL2170 | Faite : le cas « Lot 69 (a) » n'est plus en `fixme`, il passe sur ma pile |
+| ACAL1286 | @@1286@@ |
+| ACAL1346 | @@1346@@ |
+| ACAL1347 | @@1347@@ |
+| ACAL1426, ACAL384 | P4 |
+| ACAL1302, 1312, 1314, 1834, 1835 | P1 à P3, à juger par un relecteur neuf |
+| ACAL464, 2173 | Serveur (cloud A dit ACAL464 prête à juger) |
+| ACAL2060 | Serveur, plan transverse |
+| ACAL487 | Bloquée : la page publique qui porterait la vue 3D n'est pas routée ; son corps de tâche reste à écrire |
+| ACAL2149 | Geste de l'orchestrateur : lancer la commande sur la vraie base et montrer la liste à Reda |
+| ACAL2147, 2148 | Bloquées fondateur. Question : « Voici les devis dont le chiffre changerait : on applique le calcul unique ? » (la liste vient d'ACAL2149) |
+| ACAL351, 490, 1031, 1254, 1327, 1449, 1554, 1673, 1757, 1841, 1975, 2028, 2029, 2035, 2052 | Acceptations en direct : jouées par l'orchestrateur, jamais par une lane. Celles qui demandent une simulation neuve attendent PVGIS |
+
+## P7 — ACAL1219, facture recalée au barème dans le générateur : défaut réel, corrigé
+
+- **Trouvé en écrivant le test** : la carte « Aperçu de la Simulation » ne disait plus JAMAIS le recalage. Elle lisait `consommation.detail`,
+  toujours nul depuis que l'écran suit le moteur unique ; le serveur sert ce détail dans `blocs.etude_horaire.detail_consommation`.
+- **Corrigé** : `ApercuSimulation.jsx` lit cette forme, et nomme la facture d'après ce qui est tapé (`entrees`).
+- **Test** (rouge avant) : `DevisGeneratorPaybackMoteur.test.jsx`, « ACAL1219 — facture à 900 MAD… » monte tout le générateur, tape 900 et lit
+  « Facture d'hiver déclarée 900 MAD : … le calcul retient 831,61 MAD (510 kWh/mois) » ; à 1 400, la ligne disparaît.
+- **Limite** : devis rouvert sans rien taper, la phrase dit « Facture déclarée… » sans « d'hiver » (les factures ne sont pas dans le corps).
+- **Geste** : Ventes → Devis → nouveau, lead résidentiel, facture d'hiver 900 → la ligne orange est dans « Aperçu de la Simulation ».
+
+## P8 — fenêtre de révision : « peut faire double »
+
+- L'avis arrivait déjà à l'écran (`non_appliquees[].raison`, quel que soit l'article porteur), noyé dans une seule phrase.
+- **Maintenant**, sous « À vérifier dans la nouvelle version » : la ligne en gras, « ligne gardée », puis dessous « Peut faire double avec
+  « Installation » ». Les autres phrases du serveur ne changent pas.
+- **Test** : `reviserDevis.test.jsx` (« lot 90 (B37) »), nourri de la phrase produite par `LIGNE_GARDEE_A_VERIFIER`. Pas vu à l'écran.
+- **Geste** : réviser un devis envoyé portant « Main d'oeuvre et pose » en plus de « Installation ».
+
+## Corrigé en rejouant les specs
+
+- **Régression de P3a** : à 1280 × 720, les initiales des mois passaient sous l'écran (bas à 746 px pour 704). Ma règle « une ligne de devis
+  suit » l'emportait sur celle des fenêtres basses. Corrigé dans la feuille 56 ; `calepinage-mesures-hauteurs.spec.js` (B78) repasse.
+- **Régression de P2** : sur un dossier avec avis (facteur CO₂ absent), la carte DXF sortait du cadre (962 px pour 884) à cause des vignettes
+  de 66 px. Elles reviennent à 42 px dès qu'un avis est servi ; sans avis, 66 px comme la maquette. `calepinage-parcours.spec.js` (« cinq
+  cartes entières ») repasse.
+- **Cinq autres cas de `calepinage-parcours.spec.js` sont rouges sur ma pile, et le sont aussi sur la base gelée c5952c3183**, construite et
+  jouée à part : CAL221, CALX130, CALX386, ACAL987, ACAL1641. Pas causés par le lot 92 ; causes non cherchées.
+- **Deux attentes de cette spec changées, voulu** : le pied de Résultats fait 104 px (la maquette) au lieu de 168, son plancher passe de 160
+  à 104 ; Guidé / Expert est attendu dans le bandeau de la tablette et non dans « Plus ». Le plafond de 22 ne bouge pas ; le curseur
+  d'heure, que la liste de D-ACAL-283 ne compte pas, est mis hors compte par son nom.
+
 ## Goldens régénérés (changement voulu, P2)
 
 `toitureDesign.calepinage.html` et `toitureDesign.devis.html` : un seul attribut de plus, `title="Retour aux calepinages"` /
@@ -164,3 +238,5 @@ Corrigé :
   seul mettrait la CI au rouge. Il faut les trois fichiers dans le même commit.
 - **Plage de pertes totales** : `cascade.plages.total` est toujours nul (« aucune bande sourcée »). L'écran sait dessiner la réglette et dire
   « Dans la plage habituelle » (maquette Résultats) dès qu'une bande totale sourcée est servie.
+- **Réservation d'idempotence abandonnée (P5)** : ramener l'expiration sous les 4 min pendant lesquelles l'écran réessaie. À vérifier avant :
+  en production gunicorn tourne avec des threads, donc `--timeout 120` ne borne pas la durée d'une requête ; l'écran, lui, abandonne à 120 s.
