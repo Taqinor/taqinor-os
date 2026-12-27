@@ -3624,3 +3624,10 @@ def chantiers_visibles(user):
     from .models import Installation
     return scoper_chantiers(
         Installation.objects.filter(company=user.company), user)
+
+
+def sans_pieces_retirees(qs):
+    """Un queryset de ``records.Attachment`` sans les pièces retirées de leur
+    chantier (lu par l'import dans la GED)."""
+    from . import pieces_retirees
+    return pieces_retirees.sans_pieces_retirees(qs)

@@ -12,7 +12,8 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from authentication.models import Company
@@ -237,3 +238,47 @@ class Wir73MigrerPiecesJointesTaskTests(TestCase):
         Document.objects.filter(pk=double.pk).update(supprime_le=timezone.now())
         self.assertNotIn(double, documents_corbeille(comptes['Technicien responsable']))
         self.assertIn(double, documents_corbeille(comptes['Directeur']))
+
+
+class ImportSansPiecesRetireesTests(SimpleTestCase):
+    """Sans base : l'import ne lit que les pièces encore en place."""
+
+    def test_l_import_passe_par_le_lecteur_des_pieces_en_place(self):
+        from apps.ged.management.commands import migrate_attachments_to_ged as cmd
+        en_place, retiree = mock.MagicMock(company=None), mock.MagicMock(company=None)
+        with mock.patch.object(cmd, 'Attachment') as pieces, \
+                mock.patch('apps.installations.selectors.sans_pieces_retirees',
+                           create=True) as lecteur, \
+                mock.patch('apps.installations.selectors_sons.sons_reserves_au_bureau',
+                           return_value=set()):
+            tout = pieces.objects.select_related.return_value
+            tout.all.return_value.iterator.return_value = [en_place, retiree]
+            lecteur.return_value.iterator.return_value = [en_place]
+            self.assertEqual(cmd.import_attachments()['skipped'], 1)
+        lecteur.assert_called_once_with(tout)
+
+
+class ImportPieceRetireeTests(TestCase):
+    """Une photo retirée d'un chantier ne revient pas par la GED."""
+
+    def test_retiree_non_importee_puis_importee_une_fois_restauree(self):
+        from apps.ged.management.commands.migrate_attachments_to_ged import import_attachments
+        from apps.ged.models import PieceJointeImportee
+        from apps.installations.models import PieceChantierRetiree
+        from apps.installations.pieces_retirees import retirer
+        company = make_company('wir73-ret', 'WIR73 Retrait')
+        admin = make_user(company, 'wir73-ret-admin')
+        chantier = Installation.objects.create(
+            company=company, reference='CH-WIR73-RET', created_by=admin)
+        photo = Attachment.objects.create(
+            company=company, object_id=chantier.id,
+            content_type=ContentType.objects.get_for_model(Installation),
+            file_key='wir73-ret/photo.jpg', filename='photo.jpg', size=3,
+            mime='image/jpeg', uploaded_by=admin)
+        marque = retirer(photo, admin)
+        import_attachments(company=company)
+        self.assertFalse(DocumentVersion.objects.filter(file_key=photo.file_key).exists())
+        self.assertFalse(PieceJointeImportee.objects.filter(attachment_id=photo.pk).exists())
+        PieceChantierRetiree.objects.filter(pk=marque.pk).update(restauree_le=timezone.now())
+        import_attachments(company=company)
+        self.assertTrue(DocumentVersion.objects.filter(file_key=photo.file_key).exists())
