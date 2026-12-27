@@ -100,12 +100,12 @@ GESTES = declarer(
     _geste(
         cle='ouvrir_file_du_jour', ordre=1, droit='crm_voir',
         titre='Ouvrir ma file du jour',
-        pourquoi="Vous voyez d'un coup qui appeler aujourd'hui.",
+        pourquoi="Voir qui appeler en premier ce matin.",
         se_coche_quand='la file du jour est ouverte', preuve='ouverture'),
     _geste(
         cle='noter_appel', ordre=2, droit='crm_modifier',
         titre='Appeler et noter le résultat',
-        pourquoi='La suite se prépare toute seule selon la réponse du client.',
+        pourquoi="Toute l'équipe sait où en est le client.",
         se_coche_quand="le résultat d'un appel est noté", preuve='fait',
         lire=appel_note),
     _geste(
@@ -117,7 +117,7 @@ GESTES = declarer(
     _geste(
         cle='fixer_rappel', ordre=4, droit='crm_modifier',
         titre='Fixer un rappel',
-        pourquoi="Le client est rappelé le jour où il l'a demandé.",
+        pourquoi="Aucun client n'est oublié.",
         se_coche_quand='un rappel est enregistré', preuve='fait',
         lire=rappel_fixe),
 )

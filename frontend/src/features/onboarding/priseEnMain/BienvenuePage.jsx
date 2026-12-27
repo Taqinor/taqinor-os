@@ -100,7 +100,10 @@ function AccueilTechnicien({ donnees, premier, prenom, societe, ouvrir, plusTard
     <div className={`${JETONS} fixed inset-0 z-[var(--z-overlay)] overflow-y-auto bg-[var(--f)] text-[15px]`}>
       <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-4 pb-4">
         <div className="flex h-16 flex-none items-center gap-1">
-          <p className={`${TITRE} flex-1 text-[15px] font-bold text-[color:var(--d)]`}>{[societe, 'Prise en main'].filter(Boolean).join(' · ')}</p>
+          {/* Une seule ligne (maquette) : un nom de société long est coupé, jamais « Prise en main ». */}
+          <p className={`${TITRE} flex min-w-0 flex-1 whitespace-pre text-[15px] font-bold text-[color:var(--d)]`}>
+            {societe && <span className="truncate">{societe}</span>}<span className="flex-none">{societe ? ' · ' : ''}Prise en main</span>
+          </p>
           <button type="button" onClick={() => setAide(true)} className={`${BOUTON} !min-h-12 !border !border-solid !border-[rgba(12,19,53,0.14)] bg-[var(--s)] !text-[15px]`}>
             <span aria-hidden="true" className="flex size-[22px] items-center justify-center rounded-full bg-[var(--a)] text-[13px] font-bold text-[color:var(--at)]">?</span>Aide
           </button>
@@ -125,7 +128,8 @@ function AccueilTechnicien({ donnees, premier, prenom, societe, ouvrir, plusTard
         </ol>
         <p className="m-0 mt-3 flex items-start gap-2">
           <Smartphone size={18} aria-hidden="true" className="flex-none text-[color:var(--v)]" />
-          <span><strong>Presque tout marche sans réseau</strong> ; l’écran vous prévient quand un geste demande du réseau. Chaque geste se coche tout seul.</span>
+          {/* « Presque » : quelques gestes demandent le réseau, et l'écran le dit à ce moment-là. */}
+          <span><strong className="block">Presque tout marche sans réseau.</strong>Chaque geste se coche tout seul.</span>
         </p>
         <div className="min-h-3 flex-1" />
         <Link to={chemin(journee)} onClick={() => ouvrir(journee)} className={`${action} !rounded-2xl !text-[17px]`}>Ouvrir ma journée<ArrowRight size={18} aria-hidden="true" /></Link>
@@ -277,9 +281,11 @@ export default function BienvenuePage({ lire }) {
       </section>
 
       <section aria-labelledby="premiere-journee" className={`${PANNEAU} flex min-w-0 flex-1 flex-col px-5 pb-6 pt-7 lg:px-9 lg:pt-[34px]`}>
-        <h2 id="premiere-journee" className={`${TITRE} text-2xl font-semibold`}>Votre première journée</h2>
+        <h2 id="premiere-journee" className={`${TITRE} text-2xl font-semibold`}>
+          Votre première journée en {premier.gestes.length} geste{premier.gestes.length > 1 ? 's' : ''}
+        </h2>
         <p className="m-0 mt-2 text-sm leading-normal text-[color:var(--d)]">
-          Dans l’ordre que vous voulez. Chaque geste se coche tout seul quand vous le faites{proposee ? ', sur la fiche d’exemple comme sur une vraie' : ''}.
+          Dans l’ordre que vous voulez. Chaque geste se coche tout seul quand vous faites le vrai travail.
         </p>
         <ul className="m-0 mt-[22px] list-none p-0">
           {premier.gestes.map((g) => {
