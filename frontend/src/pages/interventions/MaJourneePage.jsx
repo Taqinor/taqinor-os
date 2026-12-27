@@ -76,7 +76,6 @@ import BarreJournee from '../../features/installations/terrain/BarreJournee'
 import useLignesEntieres from '../../features/installations/terrain/useLignesEntieres'
 import PastilleEnvoi from '../../features/installations/terrain/PastilleEnvoi'
 import useEstTelephone from '../../hooks/useEstTelephone'
-import { cleOnboarding } from '../../features/offlinesync/aideTerrain'
 // APX29 — carte des arrêts, partagée avec l'onglet « Ma tournée » (planification).
 import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
@@ -88,7 +87,6 @@ import {
   chargementAConfirmer, declareAujourdhui, estDuJour, etatJournee, finDeJourneeLe, finDuSuivi,
 } from '../../features/installations/terrain/etatJournee'
 import DonneesHorsLigneBanner from '../../features/offlinesync/DonneesHorsLigneBanner'
-import OnboardingTerrain from '../../features/offlinesync/OnboardingTerrain'
 import {
   interventionStatusLabel, INTERVENTION_TYPES, raisonRefusStatut,
   INTERVENTION_STATUSES, INTERVENTION_STATUS_LABELS,
@@ -1095,12 +1093,6 @@ export default function MaJourneePage() {
   // l'ouvre SOUS le chantier et y amène l'écran. Rien n'est retiré.
   const jourRef = useRef(null)
   const ouvrirJour = () => setJourOuvert(true)
-  // fin-tel — la visite guidée ne s'impose plus : un lien la propose.
-  const [visite, setVisite] = useState(0)
-  const revoirVisite = () => {
-    try { window.localStorage.removeItem(cleOnboarding()) } catch { console.warn('MaJourneePage (revoirVisite) : stockage indisponible') }
-    setVisite((n) => n + 1)
-  }
   // fin-tel — sur téléphone l'écran est plein (ni barre du haut ni barre
   // d'onglets de l'ERP, masquées en CSS) et porte sa propre barre du bas.
   const telephone = useEstTelephone()
@@ -1377,8 +1369,8 @@ export default function MaJourneePage() {
       {/* ACHT1341 — la journée complète (carte + autres arrêts, aide, météo,
           « À faire aujourd'hui », photo rapide, mes positions) reste là, sous
           le chantier en cours : rien n'est retiré, tout est rangé derrière UN
-          accès (fix-tel S1 — plus de « seconde page » ni de visite guidée
-          par-dessus l'écran du chantier). */}
+          accès (fix-tel S1 — plus de « seconde page » par-dessus l'écran du
+          chantier). */}
       {(!telephone || jourOuvert) && (
       <section ref={jourRef} className="ch-journee__jour" aria-labelledby="mj-jour-titre">
       <h2 id="mj-jour-titre" className="ch-journee__h2-plus">
@@ -1393,9 +1385,6 @@ export default function MaJourneePage() {
       <div id="mj-jour-contenu" className="ch-journee__jour-contenu">
       {/* fin-tel — plus de second titre « Ma journée » (l'écran le porte déjà). */}
       <div className="flex items-center gap-2">
-        <button type="button" className="ch-journee__visite" onClick={revoirVisite}>
-          Revoir la visite guidée
-        </button>
         {/* EZ9 — bascule « Plein soleil » à portée de pouce sur l'écran terrain. */}
         <SunlightToggle className="ml-auto ch-journee__cible" />
         {/* VX226(b) — actualisation manuelle discrète (repli au throttle
@@ -1405,10 +1394,6 @@ export default function MaJourneePage() {
           <RefreshCw className={`size-4${manualRefreshing ? ' animate-spin' : ''}`} aria-hidden="true" />
         </Button>
       </div>
-
-      {/* NTMOB33 — aide contextuelle terrain : seulement sur demande
-          (« Revoir la visite guidée »), jamais imposée dans le pli. */}
-      {visite > 0 && <OnboardingTerrain key={visite} />}
 
       {/* NTMOB21 — alerte météo du jour au point du premier chantier
           (Open-Meteo, informatif : ne bloque et ne masque jamais rien). */}

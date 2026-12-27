@@ -1,0 +1,46 @@
+{
+ "appel": "ECR role commercial-sans-pii journal d appel",
+ "compte": "commercial-sans-pii",
+ "corps": {
+  "attachment_filename": null,
+  "attachment_mime": null,
+  "attachment_url": null,
+  "body": "Appel du rôle",
+  "bulk": false,
+  "created_at": "<masque>",
+  "field": null,
+  "field_label": null,
+  "id": "activite?#1",
+  "kind": "appel",
+  "new_value": null,
+  "old_value": null,
+  "outcome": "joint",
+  "pinned": false,
+  "user_nom": "golden-ecr-commercial-sans-pii"
+ },
+ "journal": [
+  {
+   "body": "Appel du rôle",
+   "bulk": false,
+   "field": null,
+   "kind": "appel",
+   "lead": "lead#9",
+   "new_value": null,
+   "old_value": null,
+   "outcome": "joint",
+   "user": "user#5"
+  },
+  {
+   "body": "Étape « Appeler le client — compléter les informations du devis » posée automatiquement à la place du devis — À demander au client avant de chiffrer : facture hiver, ville.",
+   "bulk": false,
+   "field": null,
+   "kind": "note",
+   "lead": "lead#9",
+   "new_value": null,
+   "old_value": null,
+   "outcome": "",
+   "user": null
+  }
+ ],
+ "statut": 201
+}
