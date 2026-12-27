@@ -395,7 +395,11 @@ class AcalNiveau15AppliquerTests(TestCase):
 
     def _jouer(self, *args, company=None):
         buf = StringIO()
+        # ``html_du_document`` doublé aussi : sinon le moteur réel reçoit un MagicMock et le garde
+        # dans ses globales (``ETUDE``), ce qui fait tomber le golden legacy joué ensuite.
         with mock.patch('apps.ventes.quote_engine.builder.build_quote_data') as rendu, \
+                mock.patch('apps.ventes.management.commands.acal_dryrun_niveau_15_seul.html_du_document',
+                           side_effect=faux_html), \
                 mock.patch('apps.ventes.domain.etudes.rafraichir_etude_horaire_devis') as recalcul:
             call_command('acal_dryrun_niveau_15_seul', '--company', str(company or self.co.pk),
                          *args, stdout=buf)
