@@ -55,7 +55,7 @@ def _etiquette(calepinage):
     return f'« {titre} » (#{calepinage.pk})' if titre else f'#{calepinage.pk}'
 
 
-def lier_devis(calepinage, devis_id, *, user=None, ancien_abandonne=None):
+def lier_devis(calepinage, devis_id, *, user=None, ancien_abandonne=None, relire_etudes=True):
     """Rattache ``calepinage`` au devis ``devis_id``.
 
     Returns:
@@ -67,6 +67,7 @@ def lier_devis(calepinage, devis_id, *, user=None, ancien_abandonne=None):
 
     ACON91 — ``ancien_abandonne`` (pk) : la révision ABANDONNÉE que ce
     calepinage quitte ; elle seule se re-pointe même encore active.
+    ``relire_etudes=False`` : l'appelant calcule lui-même les études du devis, une seule fois (la révision).
     """
     from django.db import IntegrityError, transaction
 
@@ -117,7 +118,8 @@ def lier_devis(calepinage, devis_id, *, user=None, ancien_abandonne=None):
     # CAL26 — ancien → nouveau, par la primitive `records`.
     journaliser_lien_devis(calepinage, ancien=ancien_devis,
                            nouveau=devis.pk, user=user)
-    etudes_suivent_le_lien(company.pk, ancien_devis, devis.pk)
+    if relire_etudes:
+        etudes_suivent_le_lien(company.pk, ancien_devis, devis.pk)
     return calepinage
 
 
@@ -167,7 +169,7 @@ def relier_au_devis_revise(ancien, nouveau, *, user=None):
             calepinage, user=user,
             libelle=LIBELLE_VERSION_ENVOYEE.format(reference=reference),
             resultat=None, meme_empreinte_admise=True)
-        lier_devis(calepinage, nouveau.pk, user=user)
+        lier_devis(calepinage, nouveau.pk, user=user, relire_etudes=False)
     return calepinage
 
 
