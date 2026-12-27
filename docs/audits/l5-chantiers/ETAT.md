@@ -8,7 +8,7 @@ du devis (`apps/web`), elle, part en ligne à la fusion.
 320 tâches, 316 cochées à preuve, 4 ouvertes, non jouables sur la pile de revue (raisons au lot 6). Rien d'autre n'est dû.
 
 ## Lot 7 : état final (27/12/2026, PR #1787, branche `dev-l5-chantiers-lot7`, tête de code 3d429e6ef2)
-- Décisions du fondateur du 27/12 construites : D-CHL5-92 à 98 (`docs/audits/decisions.yml`).
+- Décisions du fondateur du 27/12 construites : D-CHL5-92 à 99 (`docs/audits/decisions.yml`).
 - Construit : détection LARGE des montants pour le lecteur sans droit sur les prix (nombres nus, « 12K », pourcentages
   masqués sauf unité ou matériel COLLÉ au nombre ; marques listées gardent leur modèle lisible ; « DH 63 » seul reste
   masqué), y compris dans les PDF que le Technicien ouvre lui-même ; détection STRICTE des documents inchangée (0
@@ -41,7 +41,9 @@ du devis (`apps/web`), elle, part en ligne à la fusion.
   894 $ ; environ 120 $ pour le lot 7 ; 0 % du coût des agents au-dessus de 200k de contexte.
 
 ## Lot 7 : ce qui attend Reda
-1. « Prêt à poser ? » : cocher le dossier 82-21 dès « Déposé », ou attendre « Approuvé » comme aujourd'hui ?
+1. RÉPONDU le 27/12 (D-CHL5-99, construit dans le lot 7) : « Prêt à poser ? » coche le dossier 82-21 dès « Déposé » ;
+   la valeur du point dit encore « déposé, pas encore approuvé » et l'avertissement de la carte reste. Preuve : test
+   serveur seul, pas de rejeu en direct.
 2. Le Responsable peut-il retirer une photo de chantier (vers la corbeille) ? Aujourd'hui Directeur et Administrateur.
 3. `supprimer-photo` (photo libre d'intervention) et `supprimer-memo` : vers la corbeille comme le reste ?
 4. L'Admin Ventes doit-il gérer la fiche chantier (lecture seule aujourd'hui) ?

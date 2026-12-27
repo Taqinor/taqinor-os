@@ -354,8 +354,10 @@ class ProchaineActionTests(TestCase):
         for regime, statut, ok, valeur in (
                 (Regime.NON_CONCERNE, Statut.NON_CONCERNE, False, 'à renseigner'),
                 (Regime.DECLARATION_BT, Statut.NON_CONCERNE, False, 'à renseigner'),
-                (Regime.DECLARATION_BT, Statut.DEPOSE, False,
+                # D-CHL5-99 — coché dès « Déposé », la valeur dit ce qui manque.
+                (Regime.DECLARATION_BT, Statut.DEPOSE, True,
                  'déposé, pas encore approuvé'),
+                (Regime.DECLARATION_BT, Statut.A_DEPOSER, False, 'à déposer'),
                 (Regime.DECLARATION_BT, Statut.APPROUVE, True, 'Approuvé')):
             with self.subTest(regime=regime, statut=statut):
                 Installation.objects.filter(pk=self.inst.pk).update(

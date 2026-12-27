@@ -10489,6 +10489,17 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep \"Installé\" (Recommended) »)"
     taches: []
+  - id: D-CHL5-99
+    question: "Fiche chantier, « Prêt à poser ? » : le point du dossier 82-21 se coche-t-il dès « Déposé » ou seulement à « Approuvé » ?"
+    options:
+      - cle: depose
+        texte: "Dès « Déposé » ; la valeur du point dit encore « pas encore approuvé »"
+      - cle: approuve
+        texte: "Seulement à « Approuvé »"
+    reponse: depose
+    date: "2026-12-27"
+    source: "fondateur, message du 27/12/2026 (« Tick at Déposé »)"
+    taches: []
   - id: D-ACAL-384
     question: "Les 12 barres mensuelles d'un devis résidentiel dont la pose n'est pas simulée"
     options:
