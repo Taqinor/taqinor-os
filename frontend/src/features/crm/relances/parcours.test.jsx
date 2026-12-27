@@ -5,7 +5,10 @@ import {
   PARCOURS, typeEtape, reponsesDeLEtape, reponseComplete, estTache, estTacheSansAppel,
   familleCanal, gestes, organiserReponses, raisonsDuSegment, gesteVisible,
   proposerDarija, confirmationMessageExigee, CONTEXTES_MASQUANTS,
+  groupeDeLaTable, FREINS_DECISION, AIDE_FREIN_DECISION, REFUS_FREIN_DECISION,
 } from './parcours'
+import { LEXIQUE, MOTS_INTERDITS, emploieMotInterdit } from './lexique'
+import PHRASES from './suite_phrases.json'
 import RelanceEtapeRow from './RelanceEtapeRow'
 
 /* SUIVI-PARCOURS (30/09/2026) — L'ÉCRAN EST LA TABLE.
@@ -548,5 +551,73 @@ describe('« Relancer le client pour ses pièces » — type propre de la table'
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     expect(screen.getByTestId('panneau-piece-recue')).toBeInTheDocument()
     expect(onFait).not.toHaveBeenCalled()
+  })
+})
+
+describe('lexique du suivi — aucun mot interne à l’écran', () => {
+  const SEGMENTS = ['', 'residentiel', 'commercial', 'industriel', 'agricole']
+
+  /** Ce que l'écran LIT d'une réponse ou d'un geste (`effet` est le texte du
+      guide, pas de l'écran). */
+  const lus = (objet) => [
+    objet.label, objet.precision, objet.message,
+    ...(objet.raisons || []).map((r) => r.libelle),
+  ]
+
+  /** Les libellés que `parcours.js` sert, tous types, segments et canaux. */
+  function libellesDuParcours() {
+    const textes = [...Object.values(FREINS_DECISION), AIDE_FREIN_DECISION, REFUS_FREIN_DECISION]
+    for (const segment of SEGMENTS) {
+      gestes(segment).forEach((g) => textes.push(...lus(g)))
+      for (const type of PARCOURS.etapes) {
+        textes.push(type.famille, type.nom, type.question, type.aide)
+        for (const canal of ['appel', 'whatsapp']) {
+          const touche = { ...TOUCHE, canal, lead_segment: segment, appel_decision: true }
+          for (const contexte of [{}, { lead_devis_envoye: false, visite_prevue_le: '2026-10-02' }]) {
+            const reponses = reponsesDeLEtape(type, { ...touche, ...contexte })
+            reponses.forEach((r) => textes.push(...lus(r)))
+            organiserReponses(reponses).forEach((i) => textes.push(i.label, i.titre))
+            reponses.filter((r) => r.groupe)
+              .forEach((r) => textes.push(groupeDeLaTable(r.groupe)?.label))
+          }
+        }
+      }
+    }
+    return [...new Set(textes.filter(Boolean))]
+  }
+
+  const fautifs = (textes) => textes.filter(emploieMotInterdit).sort()
+
+  it('la table du lexique dit « fiche », et la détection prend le mot entier', () => {
+    expect(LEXIQUE.fiche).toBe('fiche')
+    expect(Object.values(LEXIQUE)).not.toContain('dossier')
+    expect(fautifs(Object.values(LEXIQUE))).toEqual([])
+    expect(MOTS_INTERDITS).toEqual(['touche', 'cadence'])
+    expect(emploieMotInterdit('La Touche suivante')).toBe(true)
+    expect(emploieMotInterdit('Les cadences.')).toBe(true)
+    expect(emploieMotInterdit('Le client est touché, il retouche')).toBe(false)
+  })
+
+  it('les libellés de parcours.js : constat', () => {
+    // Constat : deux précisions (modèles « bloque » et « numero_invalide » de la
+    // table) emploient « touche ». Liste fermée : elle échoue si elle grossit ou
+    // si une entrée est corrigée.
+    const precision = (note) => `La touche est close « non joint » avec la note « ${note} ». `
+      + 'Cochez ci-dessous pour marquer le lead perdu (motif junk) en un clic.'
+    const CONSTAT_PARCOURS = [precision('A bloqué / signalé'), precision('Numéro invalide')]
+    expect(libellesDuParcours().length).toBeGreaterThan(20)
+    expect(fautifs(libellesDuParcours())).toEqual(CONSTAT_PARCOURS)
+  })
+
+  it('les phrases de suite_phrases.json : constat', () => {
+    // Liste fermée : elle échoue si elle grossit ou si une entrée est corrigée.
+    const CONSTAT_PHRASES = [
+      'derniere_froid_reveils', 'etape_devis_modifie', 'etape_rappel_convenu_a_la_date',
+      'journal_sans_effet', 'suite_si_plus_rien_ouvert', 'touche_suivante',
+      'touche_suivante_a_la_date', 'veille_meme_touche',
+    ]
+    const codes = Object.keys(PHRASES.effets)
+      .filter((code) => emploieMotInterdit(PHRASES.effets[code])).sort()
+    expect(codes).toEqual(CONSTAT_PHRASES)
   })
 })
