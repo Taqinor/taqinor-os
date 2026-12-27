@@ -644,7 +644,8 @@ def _deux_options(lignes_in):
 def _categorie_soeur(spec, devis=None):
     """Lecteurs aval (suite 4) — la catégorie d'une spec sœur : son rôle RANGÉ (``structure_*``
     → ``structure``) quand ``devis`` le lit (``domain.classe_ligne``), sinon celui du libellé, sous la
-    coupure des devis déjà partis (``role_du_texte``, lot 90 A65). Le kit de fixation n'a pas de rôle (``core.product_roles.ROLES_DEVIS``)."""
+    coupure des devis déjà partis (``role_du_texte``, lot 90 A65). Le kit de fixation n'a pas de rôle
+    (``core.product_roles.ROLES_DEVIS``)."""
     from apps.ventes.domain.classe_ligne import role_stocke
     from apps.ventes.domain.role_ligne import role_du_texte
 
