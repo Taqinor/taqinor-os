@@ -252,36 +252,56 @@ def _recomposer(copie, echelle, user, source):
     return phrases
 
 
-def creer_variante_de_taille(source, echelle, *, user, version,
-                             version_parent):
-    """Une variante de ``source`` à l'échelle donnée : ``(copie, phrases)``.
+def _copier_a_l_echelle(source, echelle, *, user, version, version_parent):
+    """Une variante de ``source`` à l'échelle donnée, sans ses études : ``(copie, phrases)``.
 
     ``quantite_manuelle`` ne se recopie pas (QJR84) : la quantité n'est plus
     celle que le vendeur avait tapée."""
     from apps.ventes.conception.porte_calepinage import calepinage_lie_au_devis
 
     from .creation_clone import cloner_devis, echeancier_pour_copie
-    from .etudes import rafraichir_etudes_du_devis
     from .lignes import porter_quantite, retarifer_forfaits_par_panneau
 
-    identique = abs(echelle - 1.0) < 1e-9
     phrases = []
-    with transaction.atomic():
-        copie = cloner_devis(
-            source, user=user, note=None, version=version,
-            version_parent=version_parent, etudes=False,
-            remplacements=lambda _ligne: {'quantite_manuelle': False})
-        if not identique:
-            phrases = _recomposer(copie, echelle, user, source)
-            if phrases is None:
-                phrases = [PHRASE_LIGNE_A_LIGNE]
-                # Un titre, une note : aucune quantité à mettre à l'échelle.
-                for ligne in copie.lignes.filter(quantite__isnull=False).select_related('produit'):
-                    porter_quantite(ligne, _quantite_ajustee(ligne, echelle))
-                retarifer_forfaits_par_panneau(copie, avertissements=phrases)
-            echeancier_pour_copie(copie)
-    copie.refresh_from_db()
-    rafraichir_etudes_du_devis(copie, force=True)
+    copie = cloner_devis(
+        source, user=user, note=None, version=version,
+        version_parent=version_parent, etudes=False,
+        remplacements=lambda _ligne: {'quantite_manuelle': False})
+    if abs(echelle - 1.0) >= 1e-9:
+        phrases = _recomposer(copie, echelle, user, source)
+        if phrases is None:
+            phrases = [PHRASE_LIGNE_A_LIGNE]
+            # Un titre, une note : aucune quantité à mettre à l'échelle.
+            for ligne in copie.lignes.filter(quantite__isnull=False).select_related('produit'):
+                porter_quantite(ligne, _quantite_ajustee(ligne, echelle))
+            retarifer_forfaits_par_panneau(copie, avertissements=phrases)
+        echeancier_pour_copie(copie)
     if source.roof_layout or calepinage_lie_au_devis(source.pk, source.company):
         phrases.append(PHRASE_NON_LIEE)
     return copie, phrases
+
+
+def creer_variantes_de_taille(source, echelles, *, user, version_parent, libelle):
+    """Lot 92, U2 — les variantes de ``source``, une par échelle, dans l'ordre : TOUTES ou aucune (une transaction),
+    leur note au chatter comprise, puis leurs études, hors transaction (longues : elles tiendraient la numérotation
+    des devis de la société). Un processus tué pendant les études laisse les variantes notées sur la clé du geste
+    (``core.idempotency``) : le même envoi les reprend et finit leurs études, il n'en crée pas d'autres."""
+    from apps.ventes import activity
+    from apps.ventes.models import Devis
+    from core.idempotency import avancement, noter_avancement
+
+    from .etudes import rafraichir_etudes_du_devis
+
+    copies = list(Devis.objects.filter(pk__in=avancement() or [], company=source.company).order_by('version'))
+    if not copies:
+        with transaction.atomic():
+            for rang, echelle in enumerate(echelles, start=1):
+                copie, phrases = _copier_a_l_echelle(
+                    source, echelle, user=user, version=source.version + rang, version_parent=version_parent)
+                activity.log_devis_note(copie, user, '\n'.join([f'Variante {libelle(echelle)}', *phrases]))
+                copies.append(copie)
+            noter_avancement([copie.pk for copie in copies])
+    for copie in copies:
+        copie.refresh_from_db()
+        rafraichir_etudes_du_devis(copie, force=True)
+    return copies

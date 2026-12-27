@@ -31,9 +31,11 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+from contextvars import ContextVar
 from datetime import timedelta
 
 from django.db import DatabaseError, IntegrityError, connection, models, transaction
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
@@ -195,6 +197,27 @@ class IdempotencyEnCours(APIException):
 # Le verrou ci-dessous le dit tout de suite ; ce délai reste le repli sans lui.
 RESERVATION_EXPIREE = timedelta(minutes=15)
 
+#: Lot 92, U2 — la réservation du geste en cours d'exécution (``None`` sans clé d'idempotence).
+_RESERVATION = ContextVar('core_idempotence_reservation', default=None)
+CLE_AVANCEMENT = 'avancement'
+
+
+def noter_avancement(valeur):
+    """Range sur la réservation en cours ce que le geste vient de créer (JSON), à appeler DANS la transaction qui le
+    crée : un processus tué ensuite laisse sa trace, et le même envoi reprend au lieu de créer une seconde fois
+    (:func:`avancement`). Sans clé d'idempotence, sans effet."""
+    reservation = _RESERVATION.get()
+    if reservation is not None:
+        reservation.response_body = {CLE_AVANCEMENT: valeur}
+        reservation.save(update_fields=['response_body'])
+
+
+def avancement():
+    """Ce que la tentative interrompue de CE geste avait déjà créé (:func:`noter_avancement`), sinon ``None``."""
+    reservation = _RESERVATION.get()
+    return (reservation.response_body or {}).get(CLE_AVANCEMENT) if reservation is not None else None
+
+
 #: Les verrous tenus par CE processus : un verrou de session PostgreSQL est ré-entrant sur sa propre connexion.
 _VERROUS_TENUS = set()
 _GARDE_VERROUS = threading.Lock()
@@ -312,11 +335,14 @@ class IdempotentCreateMixin:
 
 def _executer_reserve(reservation, creer):
     """``creer()`` sous sa réservation : la réponse y est mémorisée, un refus ou un échec la rend."""
+    jeton = _RESERVATION.set(reservation)
     try:
         response = creer()
     except BaseException:
         _liberer(reservation)
         raise
+    finally:
+        _RESERVATION.reset(jeton)
     if response.status_code >= 400:
         # Un refus n'est pas mémorisé : corriger puis renvoyer la même
         # clé doit pouvoir créer (le rejeu ne vaut que pour un succès).
@@ -357,9 +383,9 @@ def _reserver(company, endpoint, key, fingerprint):
 
 
 def _reserver_sous_verrou(company, endpoint, key, fingerprint, verrou):
-    from django.utils import timezone
     from rest_framework.response import Response
 
+    entamee = {}
     for _essai in range(3):
         try:
             if verrou is False:  # la même requête tourne : on lit sa ligne, on n'en pose jamais une seconde
@@ -368,7 +394,7 @@ def _reserver_sous_verrou(company, endpoint, key, fingerprint, verrou):
                 return IdempotencyRecord.objects.create(
                     company=company, endpoint=endpoint, key=key,
                     request_fingerprint=fingerprint, response_status=0,
-                    response_body={}, etat=IdempotencyRecord.Etat.EN_COURS)
+                    response_body=entamee, etat=IdempotencyRecord.Etat.EN_COURS)
         except IntegrityError:
             existing = IdempotencyRecord.objects.filter(
                 company=company, endpoint=endpoint, key=key).first()
@@ -383,7 +409,8 @@ def _reserver_sous_verrou(company, endpoint, key, fingerprint, verrou):
                     existing.response_body, status=existing.response_status)
             if verrou is not False and (
                     verrou is not None or existing.created_at < timezone.now() - RESERVATION_EXPIREE):
-                # Réservation abandonnée (processus mort : son verrou est libre) : reprise.
+                # Réservation abandonnée (processus mort : son verrou est libre) : reprise, avec ce qu'il a créé.
+                entamee = existing.response_body or {}
                 IdempotencyRecord.objects.filter(
                     pk=existing.pk, etat=IdempotencyRecord.Etat.EN_COURS,
                     created_at=existing.created_at).delete()
@@ -393,8 +420,13 @@ def _reserver_sous_verrou(company, endpoint, key, fingerprint, verrou):
 
 
 def _liberer(reservation):
-    """Rend la clé (création refusée ou en échec) : jamais une clé bloquée."""
+    """Rend la clé (création refusée ou en échec) : jamais une clé bloquée. Ce que le geste a déjà créé et noté
+    (:func:`noter_avancement`) reste sur la réservation, dite abandonnée : le même envoi le reprend aussitôt."""
     try:
+        if IdempotencyRecord.objects.filter(
+                pk=reservation.pk, etat=IdempotencyRecord.Etat.EN_COURS, response_body__has_key=CLE_AVANCEMENT,
+        ).update(created_at=timezone.now() - RESERVATION_EXPIREE - timedelta(seconds=1)):
+            return
         IdempotencyRecord.objects.filter(
             pk=reservation.pk, etat=IdempotencyRecord.Etat.EN_COURS).delete()
     except Exception:  # noqa: BLE001 — libération best-effort (D-ENF22-BLE001)
