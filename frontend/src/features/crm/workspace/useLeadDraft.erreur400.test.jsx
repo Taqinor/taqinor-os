@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
-import { useLeadDraft } from './useLeadDraft'
+import { useLeadDraft, oublierEchanges } from './useLeadDraft'
 import fieldLabels from './fieldLabels'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 
@@ -36,6 +36,7 @@ function serveurFactice() {
 }
 
 beforeEach(() => {
+  oublierEchanges()   // un envoi laissé sans réponse par un test ne retient pas ceux du suivant
   vi.useFakeTimers()
   sessionStorage.clear()
   vi.clearAllMocks()
