@@ -214,3 +214,13 @@ Aucune n'est bloquante pour les premiers lots : la restructuration commence par 
 - Sa PR brouillon #1752 touche `models.py`, `views.py`, la fiche et ajoute la migration crm 0167.
 - Elle prévoit la navigation fiche à fiche (précédent / suivant) côté fiche : je dois lui dire quel paramètre d'URL ma file
   passera en ouvrant une fiche. À décider avec la maquette.
+
+## Ajout du 27/12 : « Ma file » (`/activites`), un troisième endroit où paraissent les relances
+
+Trouvé par la lane Z12, vérifié par recherche dans le code : la page « Mes activités » porte une file de travail
+commune à tous les modules, « Ma file » (`frontend/src/features/queue/`, `frontend/src/api/recordsApi.js`,
+`MesActivitesPage.jsx`), avec les relances en retard, les devis qui expirent et les rappels. Elle n'est PAS dans mon
+périmètre (écran commun à plusieurs modules) et elle était absente des fichiers de cette campagne.
+Conséquence : la même relance peut se lire à trois endroits (cockpit, `/crm/relances`, « Ma file »), plus l'accueil
+du téléphone. L'exigence « la même file partout » (EX-28) doit dire ce que « Ma file » montre des relances, sans que
+j'y écrive : à lire avant la maquette, et à poser comme question si les deux listes se contredisent.

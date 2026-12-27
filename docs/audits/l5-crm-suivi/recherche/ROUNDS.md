@@ -48,7 +48,14 @@ Part de neuf estimée par l'auteur de la synthèse : 14 % au round 3, 21 % au ro
 ## Round 6 — balayage de contrôle
 | Lane | Sujet | État | Neuf |
 |---|---|---|---|
-| Z12 | Métiers voisins (immobilier, automobile, artisans), avec verdict de sécheresse par point | en cours | |
+| Z12 | Métiers voisins (immobilier, automobile, artisans), avec verdict de sécheresse par point | rendu | 3 thèmes nouveaux (fonctionnalités 2, facilité 1 faible, beauté 0), 11 confirmations : environ 3 % |
+
+Round 5 : 9 thèmes nouveaux sur 96 (9 %). Round 6 : 3 (environ 3 %). Un round sous le seuil ; il en faut deux de suite.
+
+## Round 7 — second balayage de contrôle
+| Lane | Sujet | État | Neuf |
+|---|---|---|---|
+| Z13 | Files de travail hors vente, recherche sur les rappels et le report, textes de designers sur les listes | en cours | |
 
 ## Contre-lecture (agent neuf, opus)
 
