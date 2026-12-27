@@ -41,7 +41,7 @@ from ..serializers import (
 )
 from ..services import enregistrer_reverification, lever_reserve_chantier
 from .. import field_services, journee_terrain
-from .. import field_capture
+from .. import field_capture, textes_json
 from .. import field_sync, nom_client, selectors_recette
 from ..calendrier_interventions import colonnes_du_calendrier
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
@@ -1262,7 +1262,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             fields.append('designation')
         if 'caracteristiques' in request.data:
             propre, erreur = field_capture.valider_caracteristiques(
-                request.data.get('caracteristiques'))
+                textes_json.caracteristiques_a_valider(serial, request))
             if erreur:
                 return Response({'caracteristiques': erreur},
                                 status=status.HTTP_400_BAD_REQUEST)
@@ -1321,14 +1321,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if att is None:
             return Response({'detail': 'Photo inconnue.'},
                             status=oa.statut_inconnu(request.data.get('photo')))
-        drawing = request.data.get('drawing')
         ann, _ = PhotoAnnotation.objects.get_or_create(
             attachment=att, defaults={'company': interv.company,
                                       'created_by': request.user})
         if ann.company_id is None:
             ann.company = interv.company
-        if isinstance(drawing, list):
-            ann.drawing = drawing
+        ann.drawing = textes_json.dessin_a_ecrire(ann, request)
         ann.caption = intervention_liens.texte_garde(
             ann, 'caption', request.data.get('caption', ann.caption) or '', request)
         ann.probleme = bool(request.data.get('probleme', ann.probleme))

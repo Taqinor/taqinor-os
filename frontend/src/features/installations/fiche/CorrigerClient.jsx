@@ -86,7 +86,7 @@ export default function CorrigerClient({ installation, onFait }) {
   return (
     <>
       <button type="button" className="ch-client__bouton" disabled={occupe} onClick={ouvrir}
-        style={{ minHeight: 'var(--ch-cible)', padding: 0, background: 'none', color: 'var(--ch-texte-2)', fontSize: 13, textDecoration: 'underline' }}>
+        style={{ minHeight: 'var(--ch-cible, 44px)', padding: 0, background: 'none', color: 'var(--ch-texte-2, inherit)', fontSize: 13, textDecoration: 'underline' }}>
         {occupe ? 'Enregistrement…' : 'Corriger le client'}
       </button>
       {refus ? <p role="alert" className="ch-client__motif" style={{ flexBasis: '100%' }}>{refus}</p> : null}

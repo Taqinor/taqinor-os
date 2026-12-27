@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import process from 'node:process'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
+import api from '../../api/axios'
 import { ETAPES_SANS_GEL } from './SupprimerChantierDirecteur'
 
 /* ACHT57 — « Mettre à jour » n'envoie que le DIFF des champs modifiés, le
@@ -24,6 +25,8 @@ const lireContrat = (nom) => JSON.parse(readFileSync(
 const CONTRAT_DIVERGENCE = lireContrat('installation_divergence_devis.json')
 // APOD13 — étapes où la suppression est permise sans passe-outre (liste du serveur).
 const CONTRAT_SUPPRESSION = lireContrat('chantier_suppression_etapes.json')
+
+const APERCU = lireContrat('chantier_changement_client.json').exemple
 
 const db = {}
 const fakeServer = vi.hoisted(() => ({ advance: null, patches: [], suppressions: [] }))
@@ -110,13 +113,14 @@ beforeEach(() => {
     calepinage: { calepinage_id: 7, kwc: 8.64, nb_modules: 12, planche_url: '/calepinage/7', plan_pose_url: '/ventes/devis/103/3d' },
     dossier_8221_resume: { source: 'saisie_chantier' },
   }
+  db[8] = { ...db[3], id: 8, reference: 'CH-8', cloture_verrouillee: false, peut_modifier: false }
   fakeServer.advance = (id) => {
     if (id === 1) Object.assign(db[1], { statut: 'planifie', date_pose_prevue: '2026-10-20' })
     if (id === 2) Object.assign(db[2], { statut: 'installe', date_pose_reelle: '2026-10-09' })
     if (id === 4) Object.assign(db[4], { date_mise_en_service: '2026-10-10', mes_tension: 400 })
   }
 })
-afterEach(() => { cleanup() })
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
   it.each([
@@ -158,20 +162,34 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     expect(supprimer.className).not.toMatch(/\bbg-destructive\b/)
   })
 
-  // APOD11 — le client d'un chantier clôturé : sélecteur pour le seul Directeur.
-  it('chantier clôturé, Directeur : client changé envoyé par `updateInstallation` avec `{client}` seul', async () => {
+  // D-CHL5-94 — le client se corrige par son dialogue : rien ne part avant qu'il ait dit ce qui suit.
+  const ouvrirLeChoix = async (user) => {
+    await user.click(await screen.findByRole('button', { name: 'Corriger le client' }))
+    await screen.findByRole('option', { name: 'Client B' })
+    return screen.getByLabelText('Nouveau client')
+  }
+
+  it.each([
+    ['chantier clôturé, Directeur', 3, AUTH_DIRECTEUR, 'Client A'],
+    ['chantier non clôturé, Directeur', 5, AUTH_DIRECTEUR, '—'],
+    ['chantier non clôturé, équipe', 5, AUTH_EQUIPE, '—'],
+  ])('%s : aperçu lu, puis client changé par `updateInstallation` avec `{client}` seul', async (_cas, id, auth, nom) => {
     const user = userEvent.setup()
-    renderInstallationDetail({ ...db[3] }, AUTH_DIRECTEUR)
-    const selecteur = await screen.findByRole('combobox', { name: 'Client' })
-    expect(selecteur).toHaveValue('12')
-    expect(screen.queryByRole('button', { name: 'Enregistrer le client' })).toBeNull()
-    await user.selectOptions(selecteur, await screen.findByRole('option', { name: 'Client B' }))
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    let servir
+    const lire = vi.spyOn(api, 'get').mockImplementation(() => new Promise((r) => { servir = r }))
+    renderInstallationDetail({ ...db[id] }, auth)
+    expect(await screen.findByLabelText('Client')).toHaveValue(nom)
+    await user.selectOptions(await ouvrirLeChoix(user), '13')
+    expect(lire).toHaveBeenCalledWith(`/installations/chantiers/${id}/changement-client/`,
+      expect.objectContaining({ params: { client: '13' } }))
+    await user.click(screen.getByRole('button', { name: 'Changer le client' }))
+    expect(fakeServer.patches).toEqual([])
+    servir({ data: APERCU })
+    expect(await screen.findByText(APERCU.a_reemettre[0])).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Changer le client' }))
     await waitFor(() => expect(fakeServer.patches).toEqual([{ client: 13 }]))
-    // Fiche relue sur B : le sélecteur suit le serveur, plus rien à enregistrer.
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer le client' })).toBeNull())
-    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
-    expect(db[3].client_nom).toBe('Client B')
+    // Fiche relue sur B : le champ suit le serveur.
+    await waitFor(() => expect(screen.getByLabelText('Client')).toHaveValue('Client B'))
   })
 
   it.each([
@@ -179,31 +197,35 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     [403, { detail: "Vous n'avez pas le droit de changer le client d'un chantier clôturé.", code: 'droit_manquant' }],
   ])('chantier clôturé, Directeur : refus %i du serveur dit en français, choix gardé', async (status, data) => {
     const user = userEvent.setup()
+    vi.spyOn(api, 'get').mockResolvedValue({ data: APERCU })
+    const changer = async () => {
+      await screen.findByText(APERCU.a_reemettre[0])
+      await user.click(screen.getByRole('button', { name: 'Changer le client' }))
+    }
     fakeServer.refusClient = { status, data }
     renderInstallationDetail({ ...db[3] }, AUTH_DIRECTEUR)
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Client' }), await screen.findByRole('option', { name: 'Client B' }))
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await user.selectOptions(await ouvrirLeChoix(user), '13')
+    await changer()
     expect(await screen.findByRole('alert')).toHaveTextContent(data.detail)
-    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
-    expect(screen.getByRole('button', { name: 'Enregistrer le client' })).toBeEnabled()
     expect(db[3].client).toBe(12)
     // « Annuler » du passe-outre (409 marqué) : le refus précédent s'efface, rien n'est dit.
     fakeServer.refusClient = { status: 409, data: { ...data, passe_outre: 'directeur' } }
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    expect(await ouvrirLeChoix(user)).toHaveValue('13')
+    await changer()
     await waitFor(() => expect(fakeServer.patches).toHaveLength(2))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
-    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
+    expect(await ouvrirLeChoix(user)).toHaveValue('13')
   })
 
   it.each([
     ['équipe, chantier clôturé', 3, AUTH_EQUIPE, 'Client A'],
-    ['Directeur, chantier non clôturé', 5, AUTH_DIRECTEUR, '—'],
-  ])('%s : client en lecture, aucun sélecteur', async (_cas, id, auth, nom) => {
+    ['fiche en lecture pour ce compte', 8, AUTH_EQUIPE, 'Client A'],
+  ])('%s : client en lecture, aucun geste', async (_cas, id, auth, nom) => {
     renderInstallationDetail({ ...db[id] }, auth)
     const champ = await screen.findByLabelText('Client')
     expect(champ).toHaveAttribute('readonly')
     expect(champ).toHaveValue(nom)
-    expect(screen.queryByRole('combobox', { name: 'Client' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Corriger le client' })).toBeNull()
   })
 
   // ACHT102 — le formulaire « mise en service » suit le serveur comme `fields`.
