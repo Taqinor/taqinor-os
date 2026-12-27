@@ -140,6 +140,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   const { absent, viser } = useViser()
   const aller = (g, clic) => viser(g, clic, onFermer)
   const autres = ici.filter((g) => g !== courant)
+  const autresDits = estTechnicien(donnees) ? autres.filter((g) => g.attente || g.refus || g.moitie) : autres
   const [refusReglage, setRefusReglage] = useState(false)
   const basculer = () => {
     const garde = reglerAide(!propose)
@@ -185,8 +186,9 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
                 {sansCible(courant) ? <p className="m-0 mb-1 font-semibold">{PHRASE_VRAI_CLIENT}</p>
                   : <Link to={chemin(courant)} onClick={(clic) => { signaler(courant); aller(courant, clic) }} className={`${OR} !h-12 !rounded-2xl !text-[17px]`}>{courant.cle === 'scanner_series' && <ScanBarcode size={18} aria-hidden="true" />}Le faire maintenant</Link>}
               </>)}
-              {/* Maquette `TelAide` : sur le chantier, le seul geste en cours ; le bureau les liste tous. */}
-              {autres.length > 0 && !estTechnicien(donnees) && liste(autres, undefined, aller)}
+              {/* Maquette `TelAide` : sur le chantier, le geste en cours et ce qui attend (envoi, à
+                  refaire) ; le bureau les liste tous. */}
+              {autresDits.length > 0 && liste(autresDits, undefined, aller)}
             </div>
           ) : <p className="m-0 text-[color:var(--d)]">Aucun geste à faire sur cet écran.</p>}
           <h3 className={SOUS_TITRE}>Revoir un geste</h3>
