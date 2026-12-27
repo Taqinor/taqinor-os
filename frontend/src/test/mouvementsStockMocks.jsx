@@ -23,6 +23,7 @@ export const envois = { default: useFile }
 export const api = async (original) => ({
   ...(await original()),
   exporterJournal: vi.fn(),
+  bonDePose: vi.fn(),
   lectures: {
     aujourdhui: vi.fn(), journal: vi.fn(), aCharger: vi.fn(), aRendre: vi.fn(), lieux: vi.fn(), produits: vi.fn(),
   },
