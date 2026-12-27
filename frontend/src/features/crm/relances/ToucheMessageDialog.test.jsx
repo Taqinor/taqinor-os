@@ -267,3 +267,14 @@ describe('Z26 — accusé de réponse sur la fiche d’exemple', () => {
     poster.mockRestore()
   })
 })
+
+describe('A6-06 — sur la fiche d’exemple, un simple message WhatsApp prêt', () => {
+  it('ni « Script d’appel », ni consigne de lecture au téléphone', async () => {
+    const appel = { ...TOUCHES.find((t) => t.canal === 'appel'), exemple: true, lead_nom: 'Exemple' }
+    render(<ToucheMessageDialog etape={appel} open onOpenChange={() => {}} />)
+    expect(await screen.findByText(MESSAGE.message)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'WhatsApp — Exemple' })).toBeInTheDocument()
+    expect(screen.getByText('Message WhatsApp prêt : relisez-le, puis ouvrez WhatsApp.')).toBeInTheDocument()
+    expect(screen.queryByTestId('touche-appel-dialogue')).toBeNull()
+  })
+})
