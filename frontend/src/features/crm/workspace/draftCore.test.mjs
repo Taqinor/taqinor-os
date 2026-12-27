@@ -485,3 +485,33 @@ test('édition — retaper la ville n\'ajoute rien au brouillon : le serveur eff
   const s = saisir(initState({ mode: 'edit', lead: { id: 1, ville: 'Douar Essai', ville_reference: 'Marrakech' } }), { ville: 'Rabat' })
   assert.deepEqual(dirtyKeys(s), ['ville'])
 })
+
+// Une copie périmée de la fiche (ligne de liste, lecture d'avant l'envoi) ne dit pas ce que le serveur a.
+const FICHE = { id: 7, note: 'n0' }
+const NOTE_RETROUVEE = { draft: { note: 'n0' }, note: '' }
+
+test('brouillon retrouvé, égal à la copie affichée — à enregistrer tant que le serveur n\'a pas montré ce champ', () => {
+  const s = initState({ mode: 'edit', lead: FICHE, restoredDraft: NOTE_RETROUVEE })
+  assert.deepEqual(dirtyKeys(s), ['note'])
+  assert.deepEqual(dirtyKeys(reducer(s, { type: 'SET_SERVER', res: { id: 7, ville: 'Fès' } })), ['note'])
+  assert.deepEqual(dirtyKeys(reducer(s, { type: 'SET_SERVER', res: { id: 7, note: 'erreur' } })), ['note'])
+  assert.deepEqual(dirtyKeys(reducer(s, { type: 'SET_SERVER', res: FICHE })), [])
+})
+
+test('frappe avant la première relecture — à enregistrer même égale à la copie ; après elle, l\'égalité suffit', () => {
+  const frappe = { type: 'SET_FIELD', key: 'note', value: 'n0', incertain: true }
+  const ouverte = initState({ mode: 'edit', lead: FICHE })
+  assert.deepEqual(dirtyKeys(reducer(ouverte, frappe)), ['note'])
+  const relue = reducer(ouverte, { type: 'SET_SERVER', res: FICHE })
+  assert.deepEqual(dirtyKeys(reducer(relue, frappe)), [])
+})
+
+test('envoi sans réponse — l\'ancienne valeur remise repart ; après un refus, rien n\'est écrit et rien ne repart', () => {
+  const remise = (perdue) => {
+    let s = saisir(initState({ mode: 'edit', lead: FICHE }), { note: 'erreur' })
+    s = reducer(s, { type: 'FLUSH_START', keys: ['note'] })
+    return dirtyKeys(saisir(reducer(s, { type: 'FLUSH_ERROR', error: 'x', perdue }), { note: 'n0' }))
+  }
+  assert.deepEqual(remise(true), ['note'])
+  assert.deepEqual(remise(false), [])
+})
