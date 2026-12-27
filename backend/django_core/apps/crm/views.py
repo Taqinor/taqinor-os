@@ -23,6 +23,7 @@ from .serializers import (
 from .exemple_prise_en_main import refuser_champs_figes, refuser_piece_exemple
 from .exemple_views import ExempleDuLead, _leads_avec_jointures
 from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _RepliIsAdminMixin
+from .archivage_views import LeadArchivageMixin
 from .leads_views import LeadIntakeActionsMixin
 from .clients_views import LeadClientsActionsMixin, _RechercheSansPii
 from .visites_views import LeadVisitesActionsMixin
@@ -98,8 +99,8 @@ def _save_borne_aux_champs(instance, champs):
 @extend_schema_view(list=extend_schema(parameters=[sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE]))
 class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin,
                   LeadClientsActionsMixin, LeadVisitesActionsMixin,
-                  LeadDevisActionsMixin, _RepliIsAdminMixin, EntiteScopeMixin,
-                  CompanyScopedModelViewSet):
+                  LeadDevisActionsMixin, LeadArchivageMixin,
+                  _RepliIsAdminMixin, EntiteScopeMixin, CompanyScopedModelViewSet):
     """Leads + historique « chatter » (journal automatique + notes manuelles).
 
     L'utilisateur acteur et la société viennent toujours de la requête côté
@@ -732,28 +733,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         # la chaîne finit sur _RepliIsAdminMixin ([IsAdminRole()]).
         return super().get_permissions()
 
-    @extend_schema(request=None, responses=LeadSerializer)
-    @action(detail=True, methods=['post'], url_path='archiver',
-            permission_classes=[IsResponsableOrAdmin])
-    def archiver(self, request, pk=None):
-        """Archive un lead (réversible). Le retire des vues par défaut."""
-        from .fiche_bulk import archiver_lead
-        lead = self.get_object()
-        if not lead.is_archived:
-            archiver_lead(lead, request.user)
-        return Response(LeadSerializer(lead, context={'request': request}).data)
-
-    @extend_schema(request=None, responses=LeadSerializer)
-    @action(detail=True, methods=['post'], url_path='restaurer',
-            permission_classes=[IsResponsableOrAdmin])
-    def restaurer(self, request, pk=None):
-        """Restaure un lead archivé (le ramène dans les vues par défaut)."""
-        from .fiche_ecritures import restaurer_lead
-        lead = self.get_object()
-        if lead.is_archived:
-            restaurer_lead(lead, request.user)
-        return Response(LeadSerializer(lead, context={'request': request}).data)
-
     @extend_schema(request=sd.corps('CrmResumeAssocieRequest', accord_client=serializers.ChoiceField(choices=[True]),
                                     devis_id=serializers.IntegerField(),
                                     langue=serializers.CharField(required=False)),
@@ -860,43 +839,6 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
             'client_ecart': client_ecart(lead),
             'champs_mis_a_jour': champs,
         })
-
-    @extend_schema(responses={200: sd.corps('CrmLeadSupprime', corbeille_id=serializers.IntegerField(allow_null=True),
-                                            id=serializers.IntegerField())})
-    def destroy(self, request, *args, **kwargs):
-        """Suppression RÉVERSIBLE (admin) — VX96 : soft-delete + undo 30 min.
-
-        Le lead n'est plus détruit : ``soft_delete`` le masque des querysets par
-        défaut (``Lead.objects``) et journalise une entrée de corbeille
-        (``DeletionRecord``) restaurable pendant 30 min via ``/core/corbeille/``.
-        Toujours bloqué si des devis sont liés (on n'orpheline jamais de pièces
-        financières). L'événement est journalisé (qui/quand) côté serveur ; la
-        réponse porte l'``corbeille_id`` pour l'undo-toast du front."""
-        from .leads_fusion import raison_refus_suppression
-        lead = self.get_object()
-        # ACAL177 — UNE garde (devis liés + calepinage ouvert), partagée avec
-        # l'opération en masse ``delete``.
-        refus = raison_refus_suppression(lead)
-        if refus is not None:
-            return Response(refus, status=status.HTTP_409_CONFLICT)
-        logging.getLogger('crm.audit').warning(
-            'SOFT DELETE lead id=%s "%s" par user=%s (company=%s)',
-            lead.id, lead, getattr(request.user, 'username', '?'),
-            getattr(lead, 'company_id', None),
-        )
-        lead.soft_delete(request.user)
-        # Entrée de corbeille tout juste créée (undo dans la fenêtre de 30 min).
-        from django.contrib.contenttypes.models import ContentType
-        from core.models import DeletionRecord
-        ct = ContentType.objects.get_for_model(Lead)
-        record = (DeletionRecord.objects
-                  .filter(content_type=ct, object_id=lead.pk,
-                          restored_at__isnull=True)
-                  .order_by('-id').first())
-        return Response(
-            {'corbeille_id': getattr(record, 'id', None), 'id': lead.id},
-            status=status.HTTP_200_OK,
-        )
 
     @extend_schema(responses=LeadActivitySerializer(many=True))
     @action(detail=True, methods=['get'], url_path='historique', pagination_class=None,

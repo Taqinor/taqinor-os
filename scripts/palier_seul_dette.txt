@@ -1,6 +1,8 @@
 # ADRG79 — routes d'écriture au seul palier (IsResponsableOrAdmin, aucun code de
 # grille), gelées : ne fait que rétrécir. Régénérer : --amorcer.
 backend/django_core/apps/calepinage/views/calepinages.py::CalepinageViewSet.chatter_noter
+backend/django_core/apps/crm/archivage_views.py::LeadArchivageMixin.archiver
+backend/django_core/apps/crm/archivage_views.py::LeadArchivageMixin.restaurer
 backend/django_core/apps/crm/cadence_views.py::LeadCadenceActionsMixin.appliquer_plan
 backend/django_core/apps/crm/cadence_views.py::LeadCadenceActionsMixin.arreter_relance
 backend/django_core/apps/crm/cadence_views.py::LeadCadenceActionsMixin.initialiser_relance
@@ -31,18 +33,16 @@ backend/django_core/apps/crm/leads_views.py::PointContactViewSet.create
 backend/django_core/apps/crm/leads_views.py::PointContactViewSet.destroy
 backend/django_core/apps/crm/leads_views.py::PointContactViewSet.partial_update
 backend/django_core/apps/crm/leads_views.py::PointContactViewSet.update
-backend/django_core/apps/crm/views.py::LeadViewSet.archiver
-backend/django_core/apps/crm/views.py::LeadViewSet.bulk
-backend/django_core/apps/crm/views.py::LeadViewSet.log_interaction
-backend/django_core/apps/crm/views.py::LeadViewSet.noter
-backend/django_core/apps/crm/views.py::LeadViewSet.restaurer
-backend/django_core/apps/crm/views.py::LeadViewSet.resume_associe
-backend/django_core/apps/crm/views.py::LeadViewSet.synchroniser_client
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.create
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.destroy
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.partial_update
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.update
 backend/django_core/apps/crm/site_views.py::WebsiteLeadPayloadViewSet.replay
+backend/django_core/apps/crm/views.py::LeadViewSet.bulk
+backend/django_core/apps/crm/views.py::LeadViewSet.log_interaction
+backend/django_core/apps/crm/views.py::LeadViewSet.noter
+backend/django_core/apps/crm/views.py::LeadViewSet.resume_associe
+backend/django_core/apps/crm/views.py::LeadViewSet.synchroniser_client
 backend/django_core/apps/crm/visites_views.py::AppointmentViewSet.confirmer_whatsapp
 backend/django_core/apps/crm/visites_views.py::AppointmentViewSet.create
 backend/django_core/apps/crm/visites_views.py::AppointmentViewSet.destroy
