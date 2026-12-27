@@ -1,0 +1,39 @@
+{
+  "endpoint": "GET /api/django/crm/leads/compteurs/",
+  "forme_serveur": "complete",
+  "pourquoi": "L5F-022 (L5 CRM fiche et liste) — les nombres de la liste des leads, comptés par le serveur au lieu d'être recomptés à l'écran sur les seules fiches chargées. Société et portée du rôle de la liste (`crm_voir`). `total` suit `?archived=` comme la liste (défaut : les actifs ; `all` ; `only`) ; `par_etape` a toutes les clés de STAGES.py, dans son ordre, à 0 quand une étape est vide, et sa somme vaut `total`. `archives` compte les archivés quel que soit `?archived=`. `perdus`, `opposes` (ne plus contacter), `sans_responsable`, `en_retard` et `aujourdhui` portent sur les fiches de `total`. `en_retard` et `aujourdhui` lisent `Lead.relance_date` par les portées `overdue` / `today` de `relances_du_jour` (jours ouvrés ; jamais une fiche archivée). Filtres facultatifs : `owner` (identifiant), `canal`, `type_installation`, `ville` (casse ignorée), `archived`, et comme la liste `stage`, `source`.",
+  "exemple": {
+    "total": 42,
+    "par_etape": {
+      "NEW": 9,
+      "CONTACTED": 14,
+      "QUOTE_SENT": 8,
+      "FOLLOW_UP": 6,
+      "SIGNED": 3,
+      "COLD": 2
+    },
+    "archives": 5,
+    "perdus": 4,
+    "opposes": 1,
+    "sans_responsable": 3,
+    "en_retard": 7,
+    "aujourdhui": 2
+  },
+  "exemple_vide": {
+    "total": 0,
+    "par_etape": {
+      "NEW": 0,
+      "CONTACTED": 0,
+      "QUOTE_SENT": 0,
+      "FOLLOW_UP": 0,
+      "SIGNED": 0,
+      "COLD": 0
+    },
+    "archives": 0,
+    "perdus": 0,
+    "opposes": 0,
+    "sans_responsable": 0,
+    "en_retard": 0,
+    "aujourdhui": 0
+  }
+}
