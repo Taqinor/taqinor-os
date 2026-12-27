@@ -391,3 +391,84 @@ describe('PEM21 (A-13) — la fiche d’exemple ne compte pas dans le cockpit', 
     expect(screen.getAllByText(/Arrêter la cadence/)).toHaveLength(1)
   })
 })
+
+/* Combien de fois la file est RELUE après un geste. Constat : chaque geste qui
+   écrit relit la file ENTIÈRE (`getRelanceEtapesDues`) ; le nombre écrit ici est
+   celui d'aujourd'hui, chargement du montage compris. */
+describe('RelancesDuJourWidget — relectures de la file après un geste (constat)', () => {
+  // La relecture de Fait / Sauter / Reporter est différée d'1 s : on attend au-delà
+  // avant de compter, pour qu'une relecture de plus se voie aussi.
+  const laisserRelire = () => new Promise((resolve) => { setTimeout(resolve, 1300) })
+
+  // Les tests précédents du fichier laissent une relecture différée en vol : on la
+  // laisse passer, puis on repart d'un compteur à zéro.
+  beforeEach(async () => {
+    await laisserRelire()
+    crmApi.getRelanceEtapesDues.mockClear()
+  })
+
+  async function monterFile() {
+    mount()
+    await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(1)
+  }
+
+  async function compterApresRelecture() {
+    await laisserRelire()
+    return crmApi.getRelanceEtapesDues.mock.calls.map(([params]) => params)
+  }
+
+  const fait = () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+  }
+
+  it('constat : après « Fait », la file entière est relue 1 fois (2 lectures en tout)', async () => {
+    await monterFile()
+    fait()
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledTimes(1))
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
+  })
+
+  it('constat : après « Sauter », la file entière est relue 1 fois (2 lectures en tout)', async () => {
+    await monterFile()
+    fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledTimes(1))
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
+  })
+
+  it('constat : après « Reporter », la file entière est relue 1 fois (2 lectures en tout)', async () => {
+    await monterFile()
+    fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalledTimes(1))
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
+  })
+
+  it('constat : après « Ouvrir WhatsApp », la file entière est relue 1 fois (2 lectures en tout)', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
+    await monterFile()
+    fireEvent.click(screen.getByRole('button', { name: /WhatsApp/ }))
+    expect(await screen.findByText(MESSAGE.message)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
+    await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalledTimes(1))
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
+    openSpy.mockRestore()
+  })
+
+  it('constat : après « Fait » puis « Annuler », la file entière est relue 2 fois (3 lectures en tout)', async () => {
+    // Le banc commun ne sert pas cette route : on la pose pour ce seul test.
+    crmApi.annulerRelanceEtape = vi.fn().mockResolvedValue({ data: {} })
+    await monterFile()
+    fait()
+    await waitFor(() => expect(screen.getByTestId('cad50-annuler-liste')).toBeInTheDocument())
+    await laisserRelire()
+    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(PREMIERE.id))
+    expect(await compterApresRelecture()).toHaveLength(3)
+  })
+})
