@@ -14,12 +14,12 @@ import {
   repartirOrganes,
   indexHoteDesCables,
   resyncApresEnvoi,
-  modificationApresAcceptation,
   chaineLabel,
   protectionLabel,
   cableLabel,
   type ProposalResponse,
 } from '../src/lib/proposition';
+import { modificationApresAcceptation } from '../src/lib/modificationAcceptee';
 import {
   type ProductionAvailability,
   availableViews,

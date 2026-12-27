@@ -157,7 +157,6 @@ import {
   objectionFaq,
   sellerNote,
   resyncApresEnvoi,
-  modificationApresAcceptation,
   tarifBracketStory,
   batteryRegimeInfo,
   storageSweepInfo,
@@ -271,6 +270,7 @@ import { economiesPeriodes } from '../../lib/economiesPeriodes';
 import { ficheSlugPourLigne } from '../../lib/ficheMatcher';
 import { clientIpFromRequest, rateLimit } from '../../lib/rateLimit';
 import { entetePreuve, entetesIpVisiteur, relaisAfficheToiture, relaisPdfProposition, resolveApiBase } from '../api/_apiBase';
+import { modificationApresAcceptation } from '../../lib/modificationAcceptee';
 // QJ-EQUIPE (cookie partagé ERP↔site, T2) — `isPlausibleUuid` filtre le cookie
 // `tq_appareil` avant de le transmettre en en-tête SSR ; `domaineCookiePartage`
 // + `SITE_HOST` posent `tq_equipe` sur le domaine partagé (`taqinor.ma`), lisible

@@ -400,8 +400,6 @@ export interface ProposalResponse {
    * illisible n'affiche rien plutôt qu'une date inventée.
    */
   resync_apres_envoi?: { date?: string | null } | null;
-  /** APOD76 — devis ACCEPTÉ puis modifié par passe-outre (`null` sinon). */
-  modifie_apres_acceptation?: { date?: string | null } | null;
   /**
    * QJR536 (contrat QJR501, D-QJR5-1) — `null` tant que CE devis n'est pas
    * remplacé ; sinon la version EN VIGUEUR : `reference` toujours, `url`
@@ -2210,29 +2208,6 @@ export function resyncApresEnvoi(
   const raw = (brut as { date?: unknown }).date;
   const dt = parseBackendDate(typeof raw === 'string' ? raw : null);
   return dt ? formatFrenchDate(dt) : null;
-}
-
-/**
- * APOD76 (D-APOD-3) — « Modifié le … après acceptation », les mots du PDF, ou
- * `null` (clé absente, `null`, date illisible). Le serveur date en UTC : le jour
- * dit est celui du Maroc, le même que sur le PDF.
- */
-export function modificationApresAcceptation(
-  p: Pick<ProposalResponse, 'modifie_apres_acceptation'>,
-): Record<PropLang, string> | null {
-  const raw: unknown = p?.modifie_apres_acceptation?.date;
-  if (typeof raw !== 'string') return null;
-  const instant = new Date(raw);
-  const dt = parseBackendDate(
-    raw.includes('T') && !Number.isNaN(instant.getTime())
-      ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(instant)
-      : raw,
-  );
-  return dt && {
-    fr: `Modifié le ${formatDateLang(dt, 'fr')} après acceptation`,
-    en: `Modified on ${formatDateLang(dt, 'en')} after acceptance`,
-    ar: `تم التعديل في ${formatDateLang(dt, 'ar')} بعد القبول`,
-  };
 }
 
 // ── WJ42 · Horodatage de signature localisé (FR/AR/EN) ───────────────────────
