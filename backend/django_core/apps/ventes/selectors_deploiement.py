@@ -82,12 +82,16 @@ CLE_GARANTIE_IMPRIMEE = 'en-service:ventes.garantie_imprimee'
 #: Lot 90 (ACAL999) — même mécanisme, clé PROPRE à la répartition des 12 barres de production selon
 #: les mois de la pose réelle : un devis envoyé avant cet instant garde les barres qu'il a reçues.
 CLE_BARRES_DE_LA_POSE = 'en-service:ventes.barres_de_la_pose'
+#: Lot 90, C8 — même mécanisme, clé PROPRE à « une prestation n'est jamais un panneau » : un devis
+#: envoyé avant cet instant garde le compte de panneaux qu'il a imprimé.
+CLE_PRESTATION_JAMAIS_PANNEAU = 'en-service:ventes.prestation_jamais_panneau'
 #: Les clés posées à la mise en service (chacune une fois, la plus ancienne gagne).
 CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE, CLE_INCLINAISON_20, CLE_PDF_LOT10,
                         CLE_NOTE_RATIO_CHAMP, CLE_SANS_PRIX_DU_DEVIS, CLE_VILLE_ANCREE,
                         CLE_MISE_EN_AVANT_TTC, CLE_OPTION_NON_ACTIVEE,
                         CLE_SCHEMA_TEXTES_ENTIERS, CLE_ETUDE_SANS_SAISIE,
-                        CLE_GARANTIE_IMPRIMEE, CLE_BARRES_DE_LA_POSE)
+                        CLE_GARANTIE_IMPRIMEE, CLE_BARRES_DE_LA_POSE,
+                        CLE_PRESTATION_JAMAIS_PANNEAU)
 
 #: ``dispatch_uid`` du récepteur : un seul branchement par processus.
 UID_MISE_EN_SERVICE = 'ventes_lot22_mise_en_service_retrait_coupures'
@@ -197,6 +201,11 @@ def instant_barres_de_la_pose():
     """Lot 90 (ACAL999) — l'instant où les 12 barres de production ont commencé à suivre les
     mois de la pose réelle, ou ``None`` si elles ne servent pas encore."""
     return _instant_en_service(CLE_BARRES_DE_LA_POSE)
+
+
+def instant_prestation_jamais_panneau():
+    """Lot 90, C8 — l'instant où une prestation a cessé de compter des panneaux, ou ``None``."""
+    return _instant_en_service(CLE_PRESTATION_JAMAIS_PANNEAU)
 
 
 def marquer_mise_en_service(sender=None, connection=None, **kwargs):

@@ -415,7 +415,26 @@ PANNEAU_MARQUES = (
 WATT_RE = re.compile(r'(\d{3,4})\s*(?:wc|w)\b', re.IGNORECASE)
 
 
-def est_panneau(nom, exclut=None):
+#: Lot 90, C8 — un nom de PRESTATION (« Nettoyage des panneaux ») n'est pas un panneau. Deux listes : le
+#: travail d'entretien, puis les mots qu'un vrai panneau peut porter aussi (« Fourniture et pose panneaux 710 W »).
+ENTRETIEN_RE = re.compile(r"nettoyage|lavage|entretien|maintenance|d[eé]pannage|visite|main[ -]d.\s?(?:oe|œ)uvre")
+POSE_RE = re.compile(r"\bpose\b|installation|montage|d[eé]pose|transport|livraison|manutention|mise en service")
+
+
+def est_prestation(nom):
+    """Lot 90, C8 — le texte ``nom`` nomme-t-il un travail plutôt qu'un article ? Un mot d'entretien, sauf écrit
+    APRÈS un panneau au wattage lisible (« Panneau 550 W, entretien offert ») ; un mot de pose ou de transport,
+    sauf wattage lisible. LA règle du PDF, du calcul et de la révision. Fonction PURE."""
+    d = (nom or '').lower()
+    puissance = WATT_RE.search(d)
+    entretien = ENTRETIEN_RE.search(d)
+    if entretien:
+        panneau = PANNEAU_RE.search(d)
+        return not (puissance and panneau and panneau.start() < entretien.start())
+    return not puissance and bool(POSE_RE.search(d))
+
+
+def est_panneau(nom, exclut=None, prestation_exclue=True):
     """Le texte ``nom`` désigne-t-il un PANNEAU photovoltaïque ?
 
     ``exclut`` — prédicat OPTIONNEL ``(texte minusculé) -> bool`` qui dit
@@ -425,9 +444,14 @@ def est_panneau(nom, exclut=None):
     marque de panneau n'est jamais un panneau. Absent ⇒ aucune exclusion
     (l'appelant a déjà filtré lui-même, comme le fait le seeder).
 
+    ``prestation_exclue`` — lot 90, C8 : une prestation (:func:`est_prestation`) n'est jamais un panneau ;
+    faux pour relire un devis déjà envoyé comme il est parti.
+
     Fonction PURE : ni Django, ni base, ni I/O.
     """
     d = (nom or '').lower()
+    if prestation_exclue and est_prestation(d):
+        return False
     if PANNEAU_RE.search(d):
         return True
     if exclut is not None and exclut(d):

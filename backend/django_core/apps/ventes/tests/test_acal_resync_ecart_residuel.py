@@ -118,3 +118,19 @@ class EcartResiduelTest(TestCase):
         self.assertEqual(self._hash_en_base(), layout_hash(self.layout_a))
         self.ligne.refresh_from_db()
         self.assertEqual(int(self.ligne.quantite), 10)
+
+    def test_lot90_un_nettoyage_saisi_ne_bloque_pas_la_resynchronisation(self):
+        """C10 — la ligne « Nettoyage des panneaux » × 2 comptait pour deux panneaux : l'écart ne se fermait
+        jamais, l'envoi restait refusé (409) et resynchroniser n'y changeait rien."""
+        article = Produit.objects.create(company=self.company, nom='Installation', prix_vente=Decimal('600'))
+        nettoyage = LigneDevis.objects.create(
+            devis=self.devis, produit=article, designation='Nettoyage des panneaux, 1re année', role_devis='panneau',
+            quantite=Decimal('2'), quantite_manuelle=True, prix_unitaire=Decimal('600'))
+        meme_pose = {**self.layout_a, 'scenario': 'hybride_a_verifier'}
+        r = self._sync(meme_pose)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertNotIn('verrouillée', ' '.join(r.data['avertissements']))
+        self.assertEqual(self._hash_en_base(), layout_hash(meme_pose))
+        self.ligne.refresh_from_db()
+        nettoyage.refresh_from_db()
+        self.assertEqual((int(self.ligne.quantite), int(nettoyage.quantite)), (10, 2))

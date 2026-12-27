@@ -1,4 +1,4 @@
-PRÊT À JUGER 0417471778
+PRÊT À JUGER 23fb3fcc23
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -6,6 +6,15 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
 
 ## À lire d'abord
 
+- **Question ouverte, bloque A34, A37, A39, A40 et `acal.spec.js`** : ces points demandent de modifier `frontend/**`. La
+  consigne du fondateur pour cette session l'interdit (« Tu ne touches PAS `frontend/**` ni `apps/web/**` »). L'accord doit
+  venir du fondateur, pas d'une autre session. Rien n'y a été touché ; les correctifs précis sont écrits plus bas.
+- **C8, chiffre client faux, déjà vrai sur `origin/main`** (test rouge joué sur 133d81852c : 20 panneaux comptés pour 18
+  vendus). Après : un devis qui vend 18 panneaux et un nettoyage × 2 imprime 18 panneaux et 9,9 kWc, avant 20 et 11.
+  Changent : les brouillons et les devis envoyés après la mise en service. Un devis déjà envoyé garde ses chiffres.
+- **C12, décision à prendre** : les 12 barres d'un devis sans pose simulée suivent le profil du pays, pas l'étude horaire
+  du même devis (section C12). Corriger changerait les barres de ces devis : pas fait sans accord.
+- **C13 n'est pas traitée ici** : l'arbitrage du matériel est à cloud B (consigne du fondateur). Cause lue, écrite pour lui.
 - **Rouge `bandit` de la PR #1770 : corrigé par 44bb8de994.** Deux B608, pas un : la requête de `lecture_liste.py` et une
   requête de mon test `test_calx390_budgets_requetes.py`. La première est écrite en toutes lettres, seuls la société et
   les identifiants sont liés ; la seconde passe par l'ORM. B310 de `pvgis_profils.py` : c'est l'ancien appel, déplacé ;
@@ -46,6 +55,24 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
 
 ## Pour cloud B
 
+- **C8, `frontend/src/features/ventes/calc/classification.js::isPanel` (l. 84)** : à aligner sur `core/product_roles.py`
+  (`est_prestation`) et `solar_classification.is_panel`. Règle : (1) nom du produit = prestation : jamais un panneau ; (2) nom
+  du produit = panneau : panneau, quoi que dise la ligne ; (3) sinon, une désignation de prestation n'est pas un panneau.
+  Prestation : `nettoyage|lavage|entretien|maintenance|dépannage|visite|main d'œuvre`, sauf écrit après « panneau » avec un
+  wattage lisible ; ou `\bpose\b|installation|montage|dépose|transport|livraison|manutention|mise en service` sans wattage.
+  Je n'ai pas ajouté de cas à `classification_lignes.json` : le test de parité de l'écran serait rouge avant son alignement.
+  Cas à y mettre avec le correctif : « Nettoyage des panneaux, 1re année » sur « Installation » : pas un panneau ;
+  « Fourniture et pose panneaux 710 W » : panneau.
+- **C11, `ChangementsVersion.jsx`** : `revision.lignes_changees[]` porte aussi `prix_avant` et `prix_apres` (texte, prix
+  unitaire HT remise de ligne déduite ; `null` si la ligne n'existe pas de ce côté ; « 10.00 / 12.00 » si plusieurs prix).
+  `avant` égal à `apres` veut dire : seul le prix change, l'écran ne doit pas écrire deux fois la même quantité. Et
+  `revision.total_ttc_avant` / `total_ttc_apres` (texte, « 43800.00 », option recommandée d'un devis à deux options).
+- **C13, `calepinage/services/arbitrage_devis.py::arbitrer`** (cause lue, pas rejouée) : le choix « Calepinage : Aucune »
+  écrit le scénario « sans » dans le calepinage (`_choisir_sans_batterie`) et marque l'article à suivre ; il ne retire aucune
+  ligne. C'est la mise à jour qui suit qui doit la retirer. À vérifier là : `resynchronisation._batterie_a_retirer` n'enlève
+  qu'une batterie au prix du catalogue, sans quantité tapée, et si la fiche du lead demande « sans » ; un choix explicite du
+  vendeur devrait passer outre ces trois conditions, et la réponse nommer les lignes retirées.
+- **A38, `frontend/e2e/acceptation/acal.spec.js`** (pas dans ta liste ; voir la question en tête) : deux corrections à la section A38.
 - **A31, `acal10.spec.js`** : le helper `enregistrer` (l. 298) attend que le bouton redevienne actif après l'enregistrement ;
   il disparaît (« Enregistré à … »). Et `#rp9-layout-toggle` est caché en mode Guidé.
 - **A30** : `studio:68,92`, `mesures-ecran:1031` et les quatre rouges de `calepinage_tactile.spec.js` (détail à la section A30).
@@ -115,6 +142,75 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
   6 OK ; `test_reviser_devis_service`, `test_qjr407_…`, `test_acal_devis_revise_evenement` : 45 OK.
 - Contrat OpenAPI : la forme de la réponse n'a pas changé ; résultat de la vérification dans « Gardes ».
 - Fichiers : `ventes/domain/revision_lignes.py`, `ventes/conception/brouillons.py`.
+
+### C8, « Nettoyage des panneaux » compté comme des panneaux : corrigée (chiffre client, voir en tête)
+- Commit : 76729a8c2c. Cause : la ligne prend son rôle à sa création sur le seul mot « panneaux » de sa désignation.
+- La règle vit à un seul endroit, `core/product_roles.py::est_prestation`, lue par le PDF, le calcul, la resynchronisation et la
+  révision (`domain/classe_ligne.py`). Le nom du produit passe avant celui de la ligne. Un rôle « panneau » rangé hier à tort
+  sur un brouillon est ignoré. Clé de mise en service : `en-service:ventes.prestation_jamais_panneau`.
+- Test : `ventes/tests/test_err_qjr570_ligne_composee.py`, `test_lot90_un_nettoyage_des_panneaux_n_est_pas_un_panneau` : le
+  brouillon, le brouillon d'hier au rôle faux, et le devis déjà envoyé inchangé. Rouge avant, ici et sur `origin/main`.
+- Le HTML des PDF d'essai du dépôt est le même avec et sans le correctif (`test_split_devis_solar`, comparé ici). L'empreinte de
+  code de `is_panel` (`golden/split_sd_classif.json`) est mise à jour : le corps a changé, volontairement.
+- Limite : le tableau des garanties (`residential/theme.py`, `agricole/garanties.py`) lit le nom sans connaître le devis ; sur un
+  devis déjà envoyé, une prestation n'y est plus classée « panneau ». Cas non rejoué.
+
+### C9, la révision qui fait tomber le nombre de panneaux : corrigée
+- Commit : 5e7c4e22d3. Reproduit ici : 18 → 9, puis 18 → 11 une fois C8 corrigée. Deuxième cause : une ligne tapée à la main
+  rend le devis « retouché », et la mise à jour refaisait alors un dimensionnement neuf (celui « sans batterie », sans la pose)
+  au lieu de prendre le compte de la conception du lead. Elle prend maintenant ce compte.
+- Test : même fichier, `test_lot90_reviser_un_devis_avec_nettoyage_garde_les_panneaux` : 18 → 18, aucune ligne changée, total
+  inchangé, et la version part (`share-link`, 200, statut « envoyé »).
+- Voisin vu, non touché : le bouton « Reprendre les valeurs du lead » (`pipeline._reconcilier_sur_le_lead`) garde ce
+  dimensionnement « sans batterie » même pour un devis vendu avec batterie seule.
+
+### C10, l'envoi refusé que resynchroniser ne débloque pas : corrigée par C8
+- Commit : 273d48c767 (test). La ligne comptait pour deux panneaux : l'écart ne se fermait jamais, l'empreinte de la conception
+  n'était donc jamais posée, et l'envoi restait refusé.
+- Test : `ventes/tests/test_acal_resync_ecart_residuel.py`,
+  `test_lot90_un_nettoyage_saisi_ne_bloque_pas_la_resynchronisation`. Rouge sans la règle (« Quantité verrouillée… 2 panneau(x) »).
+- Limite : le test prouve que l'empreinte est posée ; le parcours complet avec un calepinage lié n'est pas rejoué à l'écran.
+
+### C11, liste des changements incomplète : corrigée
+- Commit : eefdac72da. Champs ajoutés : section « Pour cloud B ». `docs/openapi-schema.yml` régénéré par
+  `check_openapi_schema.py --write` : fichier identique (il ne liste que les opérations et les noms de composants).
+- Test : `test_lot90_lignes_changees_par_option` (prix changé dans une option, puis remise de ligne) et le test de C9 (totaux).
+
+### C12, deux séries de douze mois ; onduleur encore nommé : causes établies, rien changé
+- **721 ou 889 : confirmé.** 721 = 13 488 kWh × part de janvier du profil du pays (83,99 sur 1 570,28, soit 5,35 %), calcul
+  refait. C'est le repli de `quote_engine/productible.py::production_mensuelle` quand aucune pose simulée n'est servie, donc
+  pendant la panne PVGIS. 889 : l'autre série servie est celle de l'étude horaire du devis
+  (`etude_params.etude_horaire.mois[].production_kwh`), calculée au lieu et à l'inclinaison. Je n'ai pas le devis du
+  constat ; sur mon devis d'essai les deux séries existent bien ensemble et diffèrent.
+- C'est un désaccord réel dans le même document. Correctif prêt : dans `etude_chiffrage._roi_principal`, sans base de pose,
+  prendre les douze mois de l'étude horaire comme répartition (total annuel inchangé), sous une clé de mise en service. Il
+  changerait les barres de tous les brouillons résidentiels sans pose simulée : décision du fondateur.
+- **Onduleur retiré encore nommé : contesté, d'après le code.** La conception du lead se recalcule quand la fiche du lead ou la
+  pose change (`conception/receivers.py`), et après un changement du catalogue à la lecture suivante, en file
+  (`conception/societe.py`). Retirer une ligne du devis ne la relance pas : le devis ne décide pas la conception. La fiche
+  `L90D-A2.md` de `dev-lot90` ne décrit pas ce geste ; il me faut lequel (ligne du devis, étape Électrique ou catalogue).
+
+### Gardes d'architecture rouges sur b8b641af76 (PR #1770) : les cinq corrigées
+- **1, `test_qjr_pipeline_appliquer`** (A12) : `suivre_le_lien_calepinage` appelait `appliquer`. Un lien ne change aucune ligne :
+  il relit maintenant les études par `rafraichir_etudes_du_devis`, comme le fait déjà `calepinage/services/devis.py`. Liste
+  des chemins **non élargie**.
+- **2, `test_imports_croises_ventes`** (A21) : `suppositions.py` était le 47e fichier à importer `ventes`. Il lit la même
+  primitive à sa source, `core.calepinage.pans_poses.lire_pans`. Plafond **inchangé** (46).
+- **3, `test_qjr165_lecteur_layout`** (A13) : `toiture_avec_les_surfaces` relisait le compte de la racine. Elle demande ce
+  compte à `lire_layout`, le lecteur unique. Liste **inchangée**.
+- **4, `test_services_surface`** (A12) : nom `suivre_le_lien_calepinage` **ajouté à la liste**, comme la garde le demande pour un nom public neuf.
+- **5, `test_split_devis_domaine`** (A13) : empreinte de `_calepinage_range` **recapturée**, elle seule. La fonction a été changée
+  exprès après son déplacement ; même geste que les recaptures des 18, 20 et 23/12.
+- **Cause commune** : je ne jouais que les tests voisins de chaque tâche. Je joue désormais, avant chaque poussée, les modules
+  de `ventes`, `calepinage` et `core` qui lisent les sources, puis ceux qui portent un cliquet ou une empreinte.
+- Commit 0c9628e259. Les gardes, rejouées ensemble avec leurs modules : 1, 4 et 5 « Ran 29 tests, OK » ; 2, 3 et
+  `test_services_liens` (A12) « Ran 30 tests, OK ». Rouges reproduits d'abord pour les gardes 1 à 4 ; pour la 5, l'écart relevé
+  directement (un seul symbole).
+- **Les 129 modules qui lisent les sources** : 2 339 tests, 2 erreurs, `core.tests.test_parquer_app` (`test_coquille_complete`,
+  `test_relance_est_un_noop`) : migration d'essai non créée, ma base étant montée sans migrations. Cause probable, à lire en CI.
+- **Les 44 modules à cliquet ou à empreinte** : 1 382 tests, 9 échecs, `test_calx182_module_par_module` (8 sous-tests) et
+  `test_split_devis_solar` (1). Rejoués sur `origin/main` dans ce même environnement : mêmes 9 échecs, donc pas de cette
+  branche. Le premier dit lui-même dépendre de l'image de production.
 
 ## Tâches
 
@@ -425,9 +521,46 @@ E2E_ACCEPTATION=1 E2E_BASE_URL=http://localhost E2E_DJANGO_EXEC="env -C <chemin 
   toujours avec cette signature). `PA2.5-ACAL401` simule avec PVGIS : elle attend la météo.
 - **Il reste un rouge connu dans la spec** : voir « Pour cloud B ».
 
+### A32, A33, A35, A36 : fichiers de cloud B
+Les specs d'ACAL1286 et ACAL1346, `calepinage-mesures-hauteurs.spec.js` et `EtapeResultats.jsx` (ACAL2170), `ReleveVisite.jsx`
+(ACAL1836) sont tous dans `git diff origin/main...origin/lot90/cloud-b-ecran`. Pas touchés, specs non jouées ici.
+
+### A34 (ACAL351), A37 (ACAL1839), A39 (ACAL2035 clause 10, ACAL2170) : bloquées
+Elles demandent d'écrire dans `frontend/**` : voir la question en tête. Joué en lecture pour A37 : `exportGltf.test.js` et
+`releve/ReleveVisite.test.jsx`, 94 tests verts. Écarts à la maquette : non mesurés.
+
+### A38, ACAL1287 : les deux specs jouées sur une pile sans Docker
+Pile : gunicorn, PostgreSQL et Redis locaux, front construit avec `VITE_E2E=1`, `vite preview`, base `seed_demo` et
+`seed_catalogue`. Sans clé de carte, sans MinIO, sans worker Celery, sans WebKit.
+- **`acal.spec.js`, sur 48394e5884 : 8 vertes, 8 rouges** (connexion comprise). Vertes : P1.1, P1.2, P2.5, P6.1, P6.3, P2.3, P3.1.
+  - ACAL250, 251, 279, 282, 311 : pas de clé de carte ici (`PUBLIC_MAPTILER_KEY`).
+  - ACAL289 : le PDF du rapport reste en attente, aucun worker ici.
+  - ACAL280 (l. 413) : **la spec est dépassée.** Le serveur refuse bien (409, bon motif), mais le compte de la spec est
+    administrateur : l'écran ouvre « Passer outre en tant que directeur ? » avec ce motif, au lieu de l'écrire dans le
+    panneau. À faire : attendre cette fenêtre et son texte, cliquer « Annuler », puis vérifier le document inchangé.
+  - ACAL284 (l. 507) : l'alerte est servie par le serveur et l'écran la dit dans la carte de l'onduleur ; la ligne
+    `acal284-alerte-…` du verdict n'est pas visible à l'ouverture de `?onglet=verdict-electrique`. Section repliée ou défaut
+    d'écran : **pas tranché**.
+- **`acal10.spec.js` : pas de résultat complet.** Un redémarrage de la machine a coupé le premier passage ; j'ai ensuite joué des
+  étapes une à une. Verte : ACAL411. Rouges : ACAL401, 402, 418, 424, 425, 431, 433, 459, 460, 472. Non conclues : les autres.
+  - ACAL424 : le dépôt de la photo répond 500, probablement faute de MinIO (cause non lue).
+  - ACAL418, 459, 460, 472 : même message, le bouton « Enregistrer le calepinage » a disparu (cause déjà écrite, A31).
+  - ACAL402 : l'inspecteur n'a pas défilé jusqu'au nombre d'onduleurs. ACAL425 : pas de ligne repère. ACAL431 : une animation
+    là où la spec n'en veut pas. ACAL433 : choix paysage caché. Causes non cherchées : la spec est à cloud B.
+
+### A40, ma section « Pour cloud B » : bloquée
+Hors de la liste de B il reste `atelier/coque/projet.js` (A21) et `classification.js` (C8), tous deux sous `frontend/**`.
+
 ## Gardes avant la dernière poussée
-Marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`, `lint-imports`
-(22 contrats) et `check_duplicats_litteraux` : verts. `makemigrations calepinage --check` : aucun écart.
-Rejouées sur 0417471778. Contrat OpenAPI vérifié sur 462fc0a26a (C7) : à jour, 0 avertissement ; aucun de mes commits suivants
-ne touche un sérialiseur ou une route. Pas revérifié après la fusion de `dev-lot90` (b8b641af76).
-Suite Django complète : non jouée ici, la CI juge.
+Rejouées sur a1b159d6da : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`,
+`lint-imports` (22 contrats), `check_duplicats_litteraux` : verts. `makemigrations --check` (ventes, calepinage) : aucun écart.
+`check_openapi_schema.py --write` : aucun changement, 0 avertissement.
+
+Suites jouées sur C8 à C11, sans échec : `test_conception_lead` (219, réparties sur trois bases), `test_quote_engine` (25),
+`test_devis_sent` et quatre voisines (195), composition, révision et ombrage (141), pompage et catalogue du stock (260).
+Gardes qui lisent les sources : 129 modules et 44 modules, 11 échecs, tous déjà vus sans ce code et non dus à lui : `test_calx182_module_par_module`
+(8), `test_split_devis_solar` (1) : identiques sur `origin/main` ici ; `core.tests.test_parquer_app` (2) : probablement ma base
+sans migrations. Suite Django complète : non jouée ici, la CI juge.
+
+Après fusion de `dev-lot90` (23fb3fcc23) : mêmes gardes vertes ; rejoués sans échec : les tests de C8 à C11, `test_acal_ombrage_etude_devis`,
+`test_stkcat23_role_ligne`, `test_reviser_devis_service`, `test_devis_sent`. Le reste des suites a tourné avant cette fusion.

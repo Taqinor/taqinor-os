@@ -83,6 +83,34 @@ def devis_connu(ligne, devis=None):
     return getattr(ligne, 'devis', None)
 
 
+def _textes(ligne):
+    """``(désignation, nom du produit)`` d'une ligne ou d'un item, le produit seulement s'il est déjà chargé."""
+    if isinstance(ligne, dict):
+        return ligne.get('designation') or '', ligne.get('_produit_nom') or ''
+    produit = getattr(ligne, 'produit', None) if en_cache(ligne, 'produit') else None
+    return getattr(ligne, 'designation', '') or '', getattr(produit, 'nom', '') or ''
+
+
+def _prestation(ligne):
+    """Lot 90, C8 — la ligne vend un travail : le nom de son produit le dit ; sans nom de panneau au produit, le
+    sien. Un produit dont le rôle déclaré est « panneau » n'en est jamais une."""
+    from core.product_roles import est_panneau, est_prestation, role_declare
+
+    produit = None if isinstance(ligne, dict) or not en_cache(ligne, 'produit') else getattr(ligne, 'produit', None)
+    if role_declare(getattr(produit, 'role_devis', None)) == PANNEAU:
+        return False
+    designation, nom = _textes(ligne)
+    return est_prestation(nom) or (est_prestation(designation) and not est_panneau(nom))
+
+
+def _comme_envoye(ligne, devis):
+    """Lot 90, C8 — ce devis, parti avant la règle, garde-t-il ses prestations comptées comme il les a imprimées ?"""
+    from apps.ventes.domain.regles_calcul import prestation_jamais_panneau_ouverte
+
+    connu = devis_connu(ligne, devis)
+    return connu is not None and not prestation_jamais_panneau_ouverte(connu)
+
+
 def role_stocke(ligne, devis=None):
     """Le rôle RANGÉ sur ``ligne`` (objet ou item) quand ce devis le lit, sinon ``None``."""
     from core.product_roles import role_declare
@@ -93,7 +121,10 @@ def role_stocke(ligne, devis=None):
     if connu is None or not classe_par_role_ouverte(connu):
         return None
     brut = ligne.get('role_devis') if isinstance(ligne, dict) else getattr(ligne, 'role_devis', None)
-    return role_declare(brut)
+    role = role_declare(brut)
+    if role == PANNEAU and _prestation(ligne) and not _comme_envoye(ligne, devis):
+        return None  # lot 90, C8 : rangé hier sur le seul mot « panneaux » de son nom
+    return role
 
 
 def role_de_ligne(ligne, repli, *, devis=None):
@@ -108,6 +139,12 @@ def classe_de_ligne(ligne, classe, repli, *, devis=None):
     :data:`ONDULEUR`) ? Le rôle rangé, sinon ``repli()`` (mots-clés d'aujourd'hui)."""
     if classe is None:
         return bool(repli())
+    if classe == PANNEAU and _prestation(ligne):  # lot 90, C8
+        if not _comme_envoye(ligne, devis):
+            return False
+        from apps.ventes.solar_classification import is_panel
+        return verdict(classe_du_role(role_stocke(ligne, devis)), classe,
+                       lambda: is_panel(*_textes(ligne), prestation_exclue=False))
     return verdict(classe_du_role(role_stocke(ligne, devis)), classe, repli)
 
 

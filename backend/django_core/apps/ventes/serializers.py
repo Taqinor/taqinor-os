@@ -47,8 +47,9 @@ def _fallback_taux_tva(company, designation):
     Un taux déjà figé sur un document existant n'est JAMAIS réécrit (règle #4).
     """
     from apps.ventes.utils.company_settings import tva_standard, tva_panneaux
+    from core.product_roles import est_prestation
     d = (designation or '').lower()
-    if 'panneau' in d:
+    if 'panneau' in d and not est_prestation(d):  # lot 90, C8
         return tva_panneaux(company)
     # Knob éditable (Paramètres) d'abord — l'édition de l'utilisateur prime.
     standard = tva_standard(company)

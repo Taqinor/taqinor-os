@@ -1780,8 +1780,9 @@ def _est_onduleur(produit):
 MOTS_PANNEAU = ('panneau', 'module pv', 'module photovolta')
 
 
-def _est_panneau(produit, designation=None):
-    """Ligne panneau : rôle déclaré, catégorie typée, sinon mot-clé."""
+def _est_panneau(produit, designation=None, devis=None):
+    """Ligne panneau : rôle déclaré, catégorie typée, sinon mot-clé ; jamais une prestation (lot 90, C8), sauf
+    pour un ``devis`` parti avant la règle."""
     if produit is not None:
         if getattr(produit, 'role_devis', None) == 'panneau':
             return True
@@ -1789,7 +1790,13 @@ def _est_panneau(produit, designation=None):
         if getattr(categorie, 'type_equipement', None) == 'panneau':
             return True
     nom = _norme(designation or getattr(produit, 'nom', ''))
-    return any(mot in nom for mot in MOTS_PANNEAU)
+    if any(mot in nom for mot in MOTS_PANNEAU):
+        from core.product_roles import est_prestation
+
+        from apps.ventes.domain.regles_calcul import prestation_jamais_panneau_ouverte
+        prestation = est_prestation(nom) or est_prestation(getattr(produit, 'nom', '') or '')
+        return not prestation or (devis is not None and not prestation_jamais_panneau_ouverte(devis))
+    return False
 
 
 def lignes_pour_economie_ci(devis, option=None):
@@ -1820,7 +1827,7 @@ def lignes_pour_economie_ci(devis, option=None):
             'ttc': round(ht * (1.0 + _f(tva) / 100.0), 2),
             'optionnelle': bool(getattr(ligne, 'optionnelle', False)),
             'onduleur': _est_onduleur(produit),
-            'panneau': _est_panneau(produit, ligne.designation),
+            'panneau': _est_panneau(produit, ligne.designation, devis),
             'role_ci': (getattr(produit, 'role_ci', '') or None)
             if produit is not None else None,
         })
