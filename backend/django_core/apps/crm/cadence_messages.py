@@ -693,6 +693,10 @@ def garde_rendu_whatsapp(etape, *, cle=None, rendu=None):
     refus = refus_rendu_whatsapp(etape.lead, etape=etape, cle=cle)
     if refus:
         raise ConflitEtat(f'Message refusé : {refus}.')
+    try:  # L5S-040 — le réglage qui manque est nommé, jamais « numéro invalide »
+        _verifier_gabarit_assignable(etape.lead.company, cle or etape.template_cle)
+    except GabaritNonAssignable as exc:
+        raise ConflitEtat(f'Message refusé : {exc}') from exc
     if rendu is not None and not rendu.get('wa_url'):
         raise ConflitEtat('Numéro de téléphone invalide.')
 
@@ -1016,11 +1020,15 @@ def message_pour_etape(etape, *, request=None, user=None, cle=None,
     objet = render_message_template(
         _omettre_phrases_incompletes(objet_gabarit, manquants),
         contexte).strip() if objet_gabarit else ''
+    manque = _reglage_manquant(lead.company, template_cle)
+    if manque:  # L5S-040 — message non proposé, le réglage est nommé
+        message = objet = ''
+        manquants = [*manquants, manque]
 
     from .serializers import pii_masquee_pour
     # ACVI4 — sans `client_pii_voir`, aucun numéro ne sort (la liste le masque).
     phone = '' if pii_masquee_pour(user) else numero_joignable(lead)  # ACVI50
-    if est_email or refus_rendu_whatsapp(lead, cle=cle):
+    if manque or est_email or refus_rendu_whatsapp(lead, cle=cle):
         # Une touche e-mail n'ouvre pas WhatsApp : `wa_url` vaut `null`, et le
         # lien `mailto:` est construit par le serveur. Rien n'est envoyé (D5).
         # ACVI111 — un lead refusé (opposé, perdu, archivé) : aucun lien, le
@@ -1129,6 +1137,15 @@ def _verifier_gabarit_assignable(company, template_cle):
             f'« {libelle} » n\'est pas renseigné dans les réglages de la '
             f'société : assignez d\'abord ce réglage avant de choisir ce '
             f'gabarit (Paramètres → Société).')
+
+
+def _reglage_manquant(company, template_cle):
+    """L5S-040 — le libellé du réglage société qui manque à ce gabarit, ou ``''``."""
+    try:
+        _verifier_gabarit_assignable(company, template_cle)
+    except GabaritNonAssignable:
+        return _GABARITS_REGLAGE_REQUIS[template_cle][1]
+    return ''
 
 
 #: L'intention de financement qui déclenche la validité longue. Valeur de
