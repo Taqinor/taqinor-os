@@ -16,7 +16,6 @@ import { mutateWithUndo } from '../../../../lib/mutateWithUndo'
 import {
   PIPELINE_STAGES,
   STAGE_LABELS,
-  CANAL_LABELS,
   PRIORITE_LABELS,
   PRIORITE_STARS,
   estOppose,
@@ -35,6 +34,7 @@ import {
   COLD_STAGE,
   CONVERSION_STAGE,
 } from '../../../../features/crm/stages'
+import useCanaux from '../../../../features/crm/useCanaux'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question qu'au board avant un recul.
 import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
 import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
@@ -194,8 +194,8 @@ const SORTERS = {
   lead: (a, b) => fullName(a).localeCompare(fullName(b), 'fr'),
   stage: (a, b) =>
     PIPELINE_STAGES.indexOf(a.stage) - PIPELINE_STAGES.indexOf(b.stage),
-  canal: (a, b) =>
-    (CANAL_LABELS[a.canal] ?? '').localeCompare(CANAL_LABELS[b.canal] ?? '', 'fr'),
+  canal: (a, b, canaux) =>
+    (canaux[a.canal] ?? '').localeCompare(canaux[b.canal] ?? '', 'fr'),
   owner: (a, b) =>
     (a.owner_nom ?? '').localeCompare(b.owner_nom ?? '', 'fr'),
   priorite: (a, b) =>
@@ -251,7 +251,7 @@ const ListRow = memo(function ListRow({
   lead, checked, onToggleSelect, onOpenLead, armCallNudgeFor, onInlineSave,
   users, onReassign, onAutoQuote, canDelete, busy, onRestore, onArchive,
   onDelete, isMobile, onOpenInsights, today, hiddenCols = {},
-  onMarkPerdu, repere,
+  onMarkPerdu, repere, canalLibelle,
 }) {
   const perdu = isPerdu(lead)
   const stars = PRIORITE_STARS[lead.priorite] ?? 1
@@ -433,7 +433,7 @@ const ListRow = memo(function ListRow({
       </td>
       )}
       {!hiddenCols.canal && (
-        <td className="m-hide">{CANAL_LABELS[lead.canal] ?? '—'}</td>
+        <td className="m-hide">{canalLibelle ?? '—'}</td>
       )}
       {!hiddenCols.owner && (
       <td className="m-hide" onClick={(e) => e.stopPropagation()}>
@@ -732,6 +732,8 @@ export default function ListView({
   const hiddenCols = columnState.hidden
   // Par défaut : plus récents d'abord (date_creation desc), aucune colonne active.
   const [sort, setSort] = useState(lireTri)
+  // Noms des canaux réglés dans Paramètres (cellule et tri « Canal »).
+  const { noms: canaux } = useCanaux()
   useEffect(() => { ecrireStockage('session', LIST_SORT_KEY, JSON.stringify(sort)) }, [sort])
   // Toute ouverture depuis la liste (fiche ou devis auto) note la ligne de départ.
   const noterDepart = (lead) => ecrireStockage('session', LIST_RETOUR_KEY, JSON.stringify(lead.id))
@@ -913,9 +915,9 @@ export default function ListView({
         if (!a.relance_date) return 1
         if (!b.relance_date) return -1
       }
-      return dir * cmp(a, b)
+      return dir * cmp(a, b, canaux)
     })
-  }, [leads, sort, tri])
+  }, [leads, sort, tri, canaux])
 
   /* APX9 — PLAFOND DE RENDU (même principe que le kanban, taille adaptée).
      -------------------------------------------------------------------------
@@ -1029,6 +1031,7 @@ export default function ListView({
         today={today}
         onMarkPerdu={onMarkPerdu}
         hiddenCols={hiddenCols}
+        canalLibelle={canaux[lead.canal]}
       />
     )
   }

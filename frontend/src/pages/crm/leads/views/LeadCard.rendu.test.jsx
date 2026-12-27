@@ -6,6 +6,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LeadCard from './LeadCard'
+import crmApi from '../../../../api/crmApi'
 import PerduPopover from '../PerduPopover'
 import { fuseauMaroc } from '../../../../lib/dateLocale'
 import { NEW_STAGE, CONTACTED_STAGE, CANAL_LABELS, TYPE_INSTALLATION_LABELS } from '../../../../features/crm/stages'
@@ -15,7 +16,11 @@ vi.mock('../PerduPopover', async (original) => {
   return { default: vi.fn((props) => <Reel {...props} />) }
 })
 
-afterEach(() => { cleanup(); vi.useRealTimers() })
+vi.mock('../../../../api/crmApi', () => ({
+  default: { getCanaux: vi.fn(() => Promise.resolve({ data: [] })) },
+}))
+
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks() })
 
 const fiche = (over = {}) => ({
   id: 7, nom: 'Golf', prenom: 'Hotel', societe: 'Société Inventée',
@@ -364,5 +369,28 @@ describe('LeadCard — au doigt : la carte ne se traîne pas, appeler reste à u
     monter(fiche({ pii_masked: true, telephone: null, whatsapp: null }))
     expect(screen.getByLabelText('Coordonnées masquées (permission PII)')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^(Appeler|Ouvrir WhatsApp)/ })).toBeNull()
+  })
+})
+
+describe('LeadCard — canal ajouté dans les Paramètres', () => {
+  it('dit son nom, et plusieurs cartes ne lisent la liste qu’une fois', async () => {
+    crmApi.getCanaux.mockImplementation(() => Promise.resolve({ data: [
+      { cle: 'zone_pilote', libelle: 'Zone pilote', ordre: 50, archived: false },
+    ] }))
+    render(<>
+      {[1, 2, 3].map((id) => (
+        <LeadCard key={id} users={[]} lead={fiche({ id, canal: 'zone_pilote', ville: 'Ville Inventée' })} />
+      ))}
+    </>)
+    await waitFor(() => expect(screen.getAllByText('Zone pilote · Ville Inventée')).toHaveLength(3))
+    expect(crmApi.getCanaux).toHaveBeenCalledTimes(1)
+  })
+
+  it('archivé depuis, il garde son nom sur les anciens leads', async () => {
+    crmApi.getCanaux.mockImplementation(() => Promise.resolve({ data: [
+      { cle: 'ancien_salon', libelle: 'Ancien salon', ordre: 60, archived: true },
+    ] }))
+    monter(fiche({ canal: 'ancien_salon' }))
+    expect(await screen.findByText('Ancien salon')).toBeInTheDocument()
   })
 })

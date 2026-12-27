@@ -21,7 +21,6 @@ import BadgeParcage from '../../../../features/crm/workspace/BadgeParcage'
 import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 import {
-  CANAL_LABELS,
   COLD_STAGE,
   CONTACTED_STAGE,
   CONVERSION_STAGE,
@@ -60,6 +59,7 @@ import {
 } from '../../../../ui'
 // LB15 — flux « Marquer perdu » partagé (fin de la triplication carte/liste).
 import PerduPopover from '../PerduPopover'
+import useCanaux from '../../../../features/crm/useCanaux'
 import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
 
 // GESTES PURS (retour fondateur 2026-08-01, « make the sweep the most pleasant
@@ -255,7 +255,7 @@ function LeadCard({
   // société n'est rendue que si elle n'est pas déjà le nom affiché (cas d'un
   // lead sans nom de contact : `nomComplet` vaut alors déjà la société).
   const societeLabel = lead.societe && lead.societe !== nomComplet ? lead.societe : null
-  const canal = CANAL_LABELS[lead.canal]
+  const canal = useCanaux().noms[lead.canal]
   const typeLabel = TYPE_INSTALLATION_LABELS[lead.type_installation] || null
   // Devis le plus récent (le serializer trie du plus récent au plus ancien).
   const dernierDevisExpire = lead.devis?.[0]?.statut === 'expire'

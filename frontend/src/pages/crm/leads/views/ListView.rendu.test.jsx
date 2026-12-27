@@ -18,6 +18,7 @@ import { formatDate, formatMAD } from '../../../../lib/format'
 import { telHref, waHref } from '../../../../lib/contactLinks'
 
 vi.mock('../../../../api/crmApi', () => ({ default: {} }))
+import crmApi from '../../../../api/crmApi'
 
 import ListView from './ListView'
 import { toggleAll, toggleId } from '../../../../features/crm/bulk'
@@ -663,5 +664,25 @@ describe('ListView — appeler depuis la cellule Lead', () => {
   it('sans numéro, aucun lien de contact', () => {
     rendre([lead(1)])
     expect(within(lignes()[0]).queryByRole('link')).toBeNull()
+  })
+})
+
+describe('ListView — canal ajouté dans les Paramètres', () => {
+  afterEach(() => { delete crmApi.getCanaux })
+  const servirCanaux = () => {
+    crmApi.getCanaux = vi.fn(() => Promise.resolve({ data: [
+      { cle: 'zone_pilote', libelle: 'Zone pilote', ordre: 50, archived: false },
+    ] }))
+  }
+
+  it('la cellule dit son nom et le tri « Canal » le classe à ce nom', async () => {
+    servirCanaux()
+    rendre([lead(1, { nom: 'Ajoute', canal: 'zone_pilote' }), lead(2, { nom: 'Ancien', canal: CANAL })])
+    await waitFor(() => expect(
+      cellule(lignes().find((r) => r.textContent.includes('Ajoute')), 'Canal'),
+    ).toHaveTextContent('Zone pilote'))
+
+    fireEvent.click(within(entete('Canal')).getByRole('button'))
+    expect(noms()).toEqual(['Ancien', 'Ajoute'])
   })
 })
