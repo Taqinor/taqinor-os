@@ -14,6 +14,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, cleanup, screen, waitFor, fireEvent, within, act, configure } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import {
@@ -1357,14 +1358,24 @@ describe('LeadsPage — sélectionnés non affichés', () => {
 /* ── Annulations : restauration, dépôt au kanban, échec sans réponse ─────── */
 
 describe('LeadsPage — « Annuler » après un geste', () => {
+  // Le faux serveur garde le lead 1 : une écriture le modifie, et toute lecture
+  // (la relecture qui suit chaque écriture) rend ce qu'elle a posé.
+  let fiche
+  const tenir = (depart) => { fiche = depart; return depart }
+  const poser = (plus) => { fiche = { ...fiche, ...plus }; return { data: { ...fiche } } }
+  beforeEach(() => {
+    tenir(LEADS[0])
+    crmApi.getLead.mockImplementation(async () => ({ data: { ...fiche } }))
+  })
+  // Les annonces survivent au démontage : sans les fermer, un cas lit celle du précédent.
+  afterEach(() => { crmApi.getLead.mockReset(); toast.dismiss() })
   const annulerDe = async (message) => userEvent.click(
     within((await screen.findByText(message)).closest('li')).getByRole('button', { name: 'Annuler' }))
 
   it('restaurer depuis une ligne : « Lead restauré. », « Annuler » archive de nouveau', async () => {
-    const archive = lead(1, 'Alpha', { is_archived: true })
-    servir(archive)
-    crmApi.restaurerLead.mockResolvedValue({ data: { ...archive, is_archived: false } })
-    crmApi.archiverLead.mockResolvedValue({ data: archive })
+    servir(tenir(lead(1, 'Alpha', { is_archived: true })))
+    crmApi.restaurerLead.mockImplementation(async () => poser({ is_archived: false }))
+    crmApi.archiverLead.mockImplementation(async () => poser({ is_archived: true }))
     monter({ url: VUE_LISTE_ + '&archived=tous' })
     await attendreLead('Alpha')
     const rangee = () => screen.getByRole('button', { name: 'Alpha' }).closest('tr')
@@ -1398,13 +1409,11 @@ describe('LeadsPage — « Annuler » après un geste', () => {
   const [ETAPE_1, ETAPE_2, ETAPE_3] = PIPELINE_STAGES
   const ecrits = () => crmApi.updateLead.mock.calls
   const carteDans = (etape) => colonne(etape).querySelector('[data-lead-id="1"]')
-  const ecrire = () => crmApi.updateLead.mockImplementation(async (id, corps) => ({
-    data: { ...LEADS[0], id, stage: corps.stage },
-  }))
+  const ecrire = () => crmApi.updateLead.mockImplementation(async (id, corps) => poser({ stage: corps.stage }))
 
   // Le lead 1 part de `depuis` et se dépose sur `vers`.
   async function deposer(depuis, vers) {
-    const dossier = lead(1, 'Alpha', { stage: depuis })
+    const dossier = tenir(lead(1, 'Alpha', { stage: depuis }))
     servir(dossier)
     monter()
     await attendreCarte('Alpha')
@@ -1441,7 +1450,7 @@ describe('LeadsPage — « Annuler » après un geste', () => {
   })
 
   async function deplacerParMenu(depuis, vers) {
-    servir(lead(1, 'Alpha', { stage: depuis }))
+    servir(tenir(lead(1, 'Alpha', { stage: depuis })))
     monter()
     await menuCarte('Alpha')
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Déplacer vers…' }))
@@ -1475,6 +1484,85 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     await deplacerParMenu(ETAPE_1, PIPELINE_STAGES[PIPELINE_STAGES.indexOf(COLD_STAGE) - 1])
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(ecrits()).toEqual([])
+  })
+
+  // « Annuler » : le lead est relu APRÈS l'écriture inverse, et la ligne finit sur
+  // ce que cette lecture rend. Le serveur renomme le lead entre les deux : ce nom
+  // n'est dans aucune réponse d'écriture.
+  const RELU = 'Alpha relu'
+  async function annulerPuisRelire(message, inverse) {
+    const bouton = within((await screen.findByText(message)).closest('li')).getByRole('button', { name: 'Annuler' })
+    const reel = inverse.getMockImplementation()
+    inverse.mockImplementation(async (...args) => {
+      const reponse = await reel(...args)
+      poser({ nom: RELU })
+      return reponse
+    })
+    crmApi.getLead.mockClear()
+    const avant = inverse.mock.calls.length
+    await userEvent.click(bouton)
+    expect(await screen.findByText(RELU)).toBeInTheDocument()
+    expect(inverse.mock.calls).toHaveLength(avant + 1)
+    expect(crmApi.getLead.mock.calls[0][0]).toBe(1)
+    expect(crmApi.getLead.mock.invocationCallOrder[0])
+      .toBeGreaterThan(inverse.mock.invocationCallOrder[avant])
+  }
+
+  it.each([
+    ['un dépôt', () => deposer(ETAPE_1, ETAPE_2)],
+    ['un déplacement par le menu', () => deplacerParMenu(ETAPE_1, ETAPE_2)],
+  ])('« Annuler » après %s : le lead est relu et la carte suit le serveur', async (_, geste) => {
+    ecrire()
+    await geste()
+    await annulerPuisRelire('Étape modifiée.', crmApi.updateLead)
+    expect(carteDans(ETAPE_1)).toHaveTextContent(RELU)
+  })
+
+  it.each([
+    ['restauré', true, 'Restaurer', 'Lead restauré.', 'archiverLead'],
+    ['archivé', false, 'Archiver', 'Lead archivé.', 'restaurerLead'],
+  ])('« Annuler » après un lead %s depuis sa ligne : relu, la ligne suit le serveur', async (
+    _, archive, geste, message, inverse,
+  ) => {
+    servir(tenir(lead(1, 'Alpha', { is_archived: archive })))
+    crmApi.restaurerLead.mockImplementation(async () => poser({ is_archived: false }))
+    crmApi.archiverLead.mockImplementation(async () => poser({ is_archived: true }))
+    monter({ url: VUE_LISTE_ + '&archived=tous' })
+    await attendreLead('Alpha')
+    await userEvent.click(within(screen.getByRole('button', { name: 'Alpha' }).closest('tr'))
+      .getByRole('button', { name: geste }))
+    if (!archive) {
+      await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: geste }))
+    }
+    await annulerPuisRelire(message, crmApi[inverse])
+    const rangee = screen.getByRole('button', { name: RELU }).closest('tr')
+    expect(await within(rangee).findByRole('button', { name: geste })).toBeInTheDocument()
+  })
+
+  // Le Froid et la sortie de « Signé » n'offrent pas « Annuler » ; l'écriture est relue de même.
+  it.each([
+    ['le passage au Froid', ETAPE_1, COLD_STAGE, 'Lead rangé au Froid.', async () => {
+      const motif = within(await screen.findByRole('dialog'))
+      await userEvent.selectOptions(motif.getByRole('combobox'), RAISONS_FROID[0][0])
+      await userEvent.click(motif.getByRole('button', { name: 'Mettre au Froid' }))
+    }],
+    ['la sortie de « Signé »', CONVERSION_STAGE, ETAPE_2, 'Étape modifiée.', async () => {
+      await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
+    }],
+  ])('%s : aucun « Annuler », le lead est relu et la carte suit le serveur', async (
+    _, depuis, vers, message, confirmer,
+  ) => {
+    crmApi.updateLead.mockImplementation(async (id, corps) => {
+      const reponse = poser({ stage: corps.stage })
+      poser({ nom: RELU })
+      return reponse
+    })
+    await deplacerParMenu(depuis, vers)
+    await confirmer()
+    const annonce = (await screen.findByText(message)).closest('li')
+    expect(within(annonce).queryByRole('button', { name: 'Annuler' })).toBeNull()
+    expect(await screen.findByText(RELU)).toBeInTheDocument()
+    expect(carteDans(vers)).toHaveTextContent(RELU)
   })
 
   // Échec sans corps de réponse : la carte prend l'étape que le serveur SERT.
