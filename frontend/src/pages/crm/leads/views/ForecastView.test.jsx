@@ -115,7 +115,8 @@ describe('ForecastView (XSAL15)', () => {
     const nextMonthKey = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`
     fireEvent.change(select, { target: { value: nextMonthKey } })
     await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 1 }), 'date_cloture_prevue', `${nextMonthKey}-01`,
+      // Le jour (le 15) suit le lead dans son nouveau mois.
+      expect.objectContaining({ id: 1 }), 'date_cloture_prevue', `${nextMonthKey}-15`,
     ))
   })
 
@@ -131,5 +132,21 @@ describe('ForecastView (XSAL15)', () => {
     const select = screen.getByLabelText('Replanifier Ouvert sans date')
     expect(select.value).toBe('undated')
     expect([...select.options].map((o) => o.textContent)).toContain('Non daté')
+  })
+
+  it.each([
+    ['le 17 mars devient le 17 avril', '2031-03-17', '2031-04', '2031-04-17'],
+    ['le 31 mars devient le 30 avril', '2031-03-31', '2031-04', '2031-04-30'],
+    ['un lead sans date prend le 1er du mois', null, '2031-04', '2031-04-01'],
+  ])('changement de mois : %s', async (_cas, depart, mois, attendu) => {
+    const onInlineSave = vi.fn(() => Promise.resolve({}))
+    const deplace = { id: 20, nom: 'Déplacé', stage: 'NEW', date_cloture_prevue: depart }
+    // Un second lead fait exister la colonne d'avril 2031.
+    const repere = { id: 21, nom: 'Repère', stage: 'NEW', date_cloture_prevue: '2031-04-05' }
+    render(<ForecastView leads={[deplace, repere]} users={[]} onInlineSave={onInlineSave} />)
+    fireEvent.change(screen.getByLabelText('Replanifier Déplacé'), { target: { value: mois } })
+    await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 20 }), 'date_cloture_prevue', attendu,
+    ))
   })
 })
