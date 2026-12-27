@@ -2,9 +2,8 @@ PAS PRÊT
 
 # Lot 90 — cloud B (écran) : rapport
 
-Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Aucune base de données dans ce conteneur : côté serveur, seuls
-les tests qui n'écrivent pas en base ont été joués ; la CI doit juger les autres. Aucun écran n'a été rejoué sur un
-vrai serveur : les gestes ci-dessous sont à faire.
+Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune base n'était disponible. Depuis B3, une pile locale semée
+(`seed_demo`) sert aux tests serveur et à des mesures Chromium, dites tâche par tâche. Les gestes « à rejouer » restent à faire.
 
 ## B1 — « % de votre consommation » : corrigée
 
@@ -38,7 +37,95 @@ vrai serveur : les gestes ci-dessous sont à faire.
 - **À rejouer** : le dossier du constat, étape Électrique, 1440 × 900 : le sélecteur porte le nom de l'onduleur retenu, ou la
   raison pour laquelle celui du devis n'est pas proposé.
 
-## Contrôles joués sur `32204b9100`
+## B3 — « Quel matériel garder ? » sur un pompage : corrigée
 
-Marqueurs de conflit, eslint (fichiers changés), `check_forme_code`, `check_test_placement`, `node --test`, couleurs hex,
+- **Commit** : `a4cb049155` (empreinte CODEMAP : `ec8b5a462a`).
+- **Correctif** : la carte compare aussi pompe et variateur (`services/arbitrage_pompage.py`, nouveau) et passe avant la
+  resynchronisation ; elle prend la colonne entière à l'étape Documents.
+- **Test** : `apps.calepinage.tests.test_api_equipements` (31 OK) ; `themeAtelier` pour la largeur, prouvée par la règle CSS,
+  **pas mesurée à l'écran**.
+- **Hors périmètre strict, à signaler** : `services/variantes.py` (`CLES_POMPAGE_GARDEES` + `'pompage_choix'`), fichier que
+  cloud A modifie aussi : conflit possible à l'assemblage.
+- **Reste chez cloud A** : un devis qui porte une pompe sans être en mode agricole peut encore recevoir un onduleur à la
+  recomposition (`services/devis.py`).
+- **À rejouer** : dossier de pompage lié à un devis, étape Documents, 1440 × 900 : la carte nomme pompe et variateur des
+  deux côtés et le choix se garde.
+
+## B4 — révision d'un devis sans réponse du serveur : corrigée
+
+- **Commit** : `69b818bd57`.
+- **Correctif** : délai dépassé, réseau coupé ou 502/503/504 ⇒ l'écran relit le devis jusqu'à trouver la version créée, la dit
+  et l'ouvre ; il n'annonce plus un échec. Les lignes changées se lisent avant l'ouverture.
+- **Champ attendu de cloud A, pas encore servi** : `changements` dans la réponse de la révision, liste de
+  `{type: retiree|ajoutee|changee, designation, avant, apres}`. Je ne l'ai trouvé ni dans son rapport ni dans `ventes` sur sa
+  branche. Absent, l'écran ouvre la version sans liste.
+- **Test** : `features/ventes/reviserDevis.test.jsx` (17 OK).
+- **À rejouer** : « Réviser » un devis accepté en coupant la réponse : « on relit la version… », puis la V2 s'ouvre.
+
+## B5 — étape Résultats, noms des mois sous le pied : corrigée et mesurée
+
+- **Commit** : `b99fbccc88`.
+- **Mesure Chromium 1440 × 900** (3 pertes, conception refusée, panneaux non raccordés) : avant, noms des mois à 774 px pour
+  un pied à 699 px ; après, 628 px.
+- **Correctif** : les alertes du résultat se lisent à droite du graphique. « Simulation en cours » et « valeurs gardées »
+  restent en haut.
+- **Test** : `e2e/calepinage-mesures-hauteurs.spec.js`, « Lot 69 (a) » (rouge avant, vert après).
+- **À rejouer** : même écran, dossier à plusieurs alertes : les douze mois lisibles au-dessus du pied.
+
+## B6 — plan de pose du terrain : corrigée, pas mesurée sur un téléphone
+
+- **Commit** : `23955080cd`.
+- **Correctif** : feuille à sa taille naturelle, pincement et boutons Réduire / Agrandir / Feuille entière ; « réseau coupé »
+  seulement si le téléphone est hors ligne, sinon « le serveur n'a pas répondu » ou le motif servi.
+- **Test** : tests de `PlanPoseTerrain` (10 OK).
+- **À rejouer** : « Ma journée », 390 × 844, chantier à plan de pose : agrandir et lire une cote.
+
+## B7 — cotes reprises du toit : corrigée
+
+- **Commit** : `e04d800c3b`. La visibilité hors du « ? » était déjà sur `main` (`075497db9a`) ; seul le texte change :
+  « Cotes reprises du toit dessiné, jamais mesurées ».
+- **Test** : `releve/ReleveVisite.test.jsx`.
+- **À rejouer** : relevé de visite, 390 × 844, toit dessiné sans mesure : la phrase se lit sans rien toucher.
+
+## B8 — règles `@media` de la coque dans une seule feuille (ACAL1312, clause 1) : corrigée
+
+- **Commits** : `ba9abe0338`, `9a05977d80`, `6249f7aee0`.
+- **Correctif** : tout vit dans `56-coque-responsive.css`. Les feuilles `58-telephone.css` et `59-coque-telephone.css` n'existent
+  plus : la garde SPL282 impose l'ordre des imports par numéro, et la 56 devait passer après la 58. **Une branche qui touche
+  la 58 aura un conflit à l'assemblage.**
+- **Preuve du rendu inchangé** : styles calculés de tous les éléments de l'atelier, ancienne feuille contre nouvelle, cinq
+  étapes, Guidé / Expert / vue client, neuf tailles : 0 différence sur environ
+  930 000 relevés. Le spec de comparaison était temporaire, il n'est pas commité.
+- **Test** : `langageVisuel.test.mjs`, « lot 90 (ACAL1312) ».
+- **À rejouer** : rien de nouveau à voir ; un passage à 390 × 844 et 1180 × 820 suffit.
+
+## B9 — accords au pluriel : corrigée côté écran, reste côté serveur
+
+- **Commit** : `f7d760b704`.
+- **Correctif** : une aide unique, `roofPro11/accord.ts` (`compte`, `accord`), lue par l'ERP et par l'outil de toit.
+- **Tests** : `langageVisuel.test.mjs` refuse tout « module(s) » dans les écrans et l'outil de toit ;
+  `affichageErp.kwcSimulation.test.ts` pour l'aide.
+- **Limite** : la garde voit « (s) », pas un « 1 modules » né d'un pluriel écrit en dur ; ceux que j'ai trouvés sont corrigés.
+- **Reste chez cloud A** : 111 lignes de `apps/calepinage/**/*.py` (hors tests) contiennent « (s) », commentaires compris.
+  « 1 modules, minimum 6 » et « 1 hypothèse(s) à confirmer » n'existent pas dans le front : ils viennent sans doute du
+  serveur, origine non trouvée.
+- **À rejouer** : outil de toit, retirer un seul panneau : « 1 panneau retiré — Ctrl + Z le rend. »
+
+## B10 — générateur sans facture (ACAL1216) : corrigée
+
+- **Commit** : `56c19d9bf3`. `main` disait déjà le motif pour la production et les économies non servies (`e7d9256a2e`).
+- **Ajout** : la carte ROI dit le même manque (avant : « N/A ») ; un 0 servi sans facture compte comme un manque ; le motif
+  est un lien vers `/crm/leads/<id>?champ=facture_hiver`. Aucun champ de saisie n'est touché.
+- **Test** : `DevisGeneratorPaybackMoteur.test.jsx`, « ACAL1216 » (fichier : 27 OK).
+- **À rejouer** : générateur, 1440 × 900, lead à 5 kWc souhaités sans facture, puis lead sans rien : « à chiffrer : renseignez
+  la facture hiver / été du lead » ; le lien ouvre la fiche sur le champ.
+
+## Contrôles joués
+
+Sur `56c19d9bf3` : marqueurs de conflit, eslint (fichiers changés), `check_forme_code`, `check_test_placement`, `node --test`, couleurs hex,
 flake8, `codemap_fingerprint --check` : tous en code 0.
+Les suites vitest complètes du calepinage et du générateur n'ont pas fini dans ce conteneur au moment d'écrire : la CI les juge.
+
+## Reste à faire
+
+B11 à B19 (ajouts de la session d'orchestration).
