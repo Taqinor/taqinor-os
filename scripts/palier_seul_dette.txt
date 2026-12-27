@@ -16,6 +16,8 @@ backend/django_core/apps/crm/cadence_views.py::RelanceEtapeViewSet.piece_recue
 backend/django_core/apps/crm/cadence_views.py::RelanceEtapeViewSet.reporter
 backend/django_core/apps/crm/cadence_views.py::RelanceEtapeViewSet.sauter
 backend/django_core/apps/crm/cadence_views.py::RelanceEtapeViewSet.whatsapp
+backend/django_core/apps/crm/chatter_views.py::LeadChatterMixin.log_interaction
+backend/django_core/apps/crm/chatter_views.py::LeadChatterMixin.noter
 backend/django_core/apps/crm/clients_views.py::ClientViewSet.dupliquer
 backend/django_core/apps/crm/clients_views.py::DealEnregistreViewSet.approuver
 backend/django_core/apps/crm/clients_views.py::DealEnregistreViewSet.rejeter
@@ -39,8 +41,6 @@ backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.partial_update
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.update
 backend/django_core/apps/crm/site_views.py::WebsiteLeadPayloadViewSet.replay
 backend/django_core/apps/crm/views.py::LeadViewSet.bulk
-backend/django_core/apps/crm/views.py::LeadViewSet.log_interaction
-backend/django_core/apps/crm/views.py::LeadViewSet.noter
 backend/django_core/apps/crm/views.py::LeadViewSet.resume_associe
 backend/django_core/apps/crm/views.py::LeadViewSet.synchroniser_client
 backend/django_core/apps/crm/visites_views.py::AppointmentViewSet.confirmer_whatsapp
