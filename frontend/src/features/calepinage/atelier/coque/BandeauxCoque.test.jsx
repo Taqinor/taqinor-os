@@ -1055,7 +1055,7 @@ describe('ACAL2166 — téléphone : la mention d’état ne change pas la haute
   }
   const rendre = (props) => {
     const base = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
-    const telephone = ['56-coque-responsive', '58-telephone'].flatMap((nom) => {
+    const telephone = ['56-coque-responsive'].flatMap((nom) => {
       const feuille = poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}.css`, 'utf8'))
       const regles = [...feuille.sheet.cssRules]
         .filter((r) => ['(max-width: 639px)', 'all and (max-width: 639px)'].includes(r.media?.mediaText))

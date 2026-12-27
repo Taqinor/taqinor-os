@@ -901,7 +901,7 @@ test('Rejeu 20: cibles tactiles ≥ 44 px — « Type d’arête » sur une lign
 })
 
 // ACAL1818 — le curseur « Heure du soleil » de l'étape Panneaux se touche sur 44 px (pointeur grossier, 390 × 844). Mesure
-// DOM : la zone du champ, jamais sa piste dessinée (6 px). Écrit pour la CI ; la vue client a le même curseur (58-telephone.css).
+// DOM : la zone du champ, jamais sa piste dessinée (6 px). Écrit pour la CI ; la vue client a le même curseur (56-coque-responsive.css).
 test('ACAL1818: curseur « Heure du soleil » ≥ 44 px de haut à 390 × 844 (pointeur grossier)', async ({ browser }) => {
   test.setTimeout(600_000)
   const contexte = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 })

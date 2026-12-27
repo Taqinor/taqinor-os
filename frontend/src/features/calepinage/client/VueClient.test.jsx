@@ -375,7 +375,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
   it('ACAL1906 — le curseur d’heure du client se touche sur 44 px, la carte garde sa hauteur (aucune règle du client ne l’annule)', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(style)
     try {
@@ -526,7 +526,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
       const utilisateur = (() => { try { return store.getState()?.auth?.user?.id ?? null } catch { return null } })()
       localStorage.setItem(cleModeExpert(utilisateur), '1')
       const style = document.createElement('style')
-      style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+      style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
         .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
       document.head.appendChild(style)
       try {
@@ -789,7 +789,7 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
     // eslint-disable-next-line no-undef -- vitest tourne depuis frontend/
-    const css = readFileSync(join(process.cwd(), 'src', 'styles', 'calepinage', '58-telephone.css'), 'utf8')
+    const css = readFileSync(join(process.cwd(), 'src', 'styles', 'calepinage', '56-coque-responsive.css'), 'utf8')
     const regles = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .map((m) => ({ sel: m[1].trim().split('\n').pop().trim(), corps: m[2] }))
       .filter((r) => /^\.cal-client-marine-valeur(-texte)?(?![\w-])/.test(r.sel) && !/small/.test(r.sel))
@@ -1050,7 +1050,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
   it('R82 O6 — au téléphone, la feuille remplit la colonne : le pied reste en bas, il ne saute pas à l’arrivée des chiffres', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(style)
     try {
@@ -1118,7 +1118,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
   it('la feuille : rayon 26, carte nuit 22, conseil de geste 32 px, boutons du pied 54 px de rayon 15 — lus dans la feuille de style', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(style)
     try {
@@ -1137,7 +1137,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
   it('lot 40 (ACAL1837) — sans devis lié, la raison sous le pied garde sa marge de 16 px et le fond du pied', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(style)
     try {
@@ -1402,7 +1402,7 @@ describe('R5D-N1 — vue client en paysage court', () => {
   it('la scène prend la colonne de gauche sur toute la hauteur ; la feuille des chiffres défile à droite, le pied dessous', async () => {
     const { readFileSync } = await import('node:fs')
     const source = document.createElement('style')
-    source.textContent = ['58-telephone.css', '56-coque-responsive.css']
+    source.textContent = ['56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(source)
     const paysage = [...source.sheet.cssRules].findLast((r) => r.media && /orientation:\s*landscape/.test(r.media.mediaText)
@@ -1453,7 +1453,7 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
   const monter = async () => {
     const { readFileSync } = await import('node:fs')
     const source = document.createElement('style')
-    source.textContent = ['58-telephone.css', '56-coque-responsive.css']
+    source.textContent = ['56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(source)
     const hote = document.createElement('div')

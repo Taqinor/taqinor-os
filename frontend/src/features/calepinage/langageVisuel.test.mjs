@@ -183,3 +183,16 @@ test('ACAL1312 : aucune règle @media dans les feuilles de la coque, les trois d
 `,
   ]) assert.ok(feuille56.includes(bloc), `bloc absent ou changé : ${bloc.split('\n')[0]}`)
 })
+
+// Lot 90 (ACAL1312) — AUCUNE autre feuille du module n'a de règle @media qui vise la coque (elles vivaient aussi dans les
+// feuilles 42, 58 et 59). Mutant : remettre un `@media { .cal-coque … }` dans 42-trace-toit.css.
+test('lot 90 (ACAL1312) : les règles @media de la coque vivent dans la seule 56-coque-responsive.css', () => {
+  const dossier = join(SRC, 'styles/calepinage')
+  const feuilles = readdirSync(dossier).filter((f) => f.endsWith('.css') && f !== '56-coque-responsive.css')
+  const visent = feuilles.flatMap((f) => readFileSync(join(dossier, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('@media').slice(1).map((bloc) => {
+    let profondeur = 0
+    const fin = [...bloc].findIndex((c) => { profondeur += c === '{' ? 1 : c === '}' ? -1 : 0; return c === '}' && profondeur === 0 })
+    return /\.cal-coque(?![\w-])/.test(bloc.slice(0, fin)) ? `${f} › @media${bloc.split('{')[0]}` : null
+  })).filter(Boolean)
+  assert.deepEqual(visent, [])
+})

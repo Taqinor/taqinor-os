@@ -206,7 +206,7 @@ describe('ACAL2002 — « Terminer le relevé » est le bouton doré v2', () => 
     const { readFileSync } = await import('node:fs')
     const { resolve } = await import('node:path')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '56-coque-responsive.css']
       .map((f) => readFileSync(resolve(process.cwd(), `src/styles/calepinage/${f}`), 'utf8')).join('\n')
     document.head.appendChild(style)
     try {
@@ -226,7 +226,7 @@ describe('ACAL1836 — les cibles tactiles du relevé font 44 px au moins', () =
     const { readFileSync } = await import('node:fs')
     const { resolve } = await import('node:path')
     const style = document.createElement('style')
-    style.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/58-telephone.css'), 'utf8')
+    style.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8')
     document.head.appendChild(style)
     try {
       rendre()
@@ -245,7 +245,7 @@ describe('ACAL1836 — les cibles tactiles du relevé font 44 px au moins', () =
   it('ACAL2164 — le champ Largeur focalisé n’a ni contour ni ombre propres (l’anneau est celui de sa boîte)', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/58-telephone.css'), 'utf8')
+    style.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/56-coque-responsive.css'), 'utf8')
     document.head.appendChild(style)
     try {
       rendre()
@@ -472,7 +472,7 @@ describe('Relevé de visite — « Terminer » répond EN VUE (ACAL1812)', () =>
   it('la feuille : la bannière ne rétrécit pas (flex: none) et ne sort pas du flux', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
     document.head.appendChild(style)
     try {
       const regle = [...style.sheet.cssRules].find((r) => r.selectorText === '.cal-tel-message')
@@ -1030,7 +1030,7 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
   it('la feuille : arrondie en haut (26 px), l’en-tête flotte, l’action fait 54 px — lus dans la feuille de style', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '56-coque-responsive.css']
       .map((f) => readFileSync(resolve(process.cwd(), `src/styles/calepinage/${f}`), 'utf8')).join('\n')
     document.head.appendChild(style)
     try {

@@ -83,8 +83,7 @@ import {
   construireAcrotere,
 } from './batiment'; // CALX100/101/102 — hauteur, acrotère et lucarne viennent du DOCUMENT
 import { type PerimeterSetbacks } from '../../lib/roofPro2';
-import { compte } from './accord';
-import { construireMaillagesPose, enMotsDOmbriere } from './poseSurfaces'; // CALX124
+import { compte } from './accord'; import { construireMaillagesPose, enMotsDOmbriere } from './poseSurfaces'; // CALX124
 
 import { teinterAllees } from './teinteAllees'; // CALX403
 import { creerCanalTeinte, type CouleurDe } from './canalTeinte'; // ACAL1621

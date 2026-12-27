@@ -63,7 +63,7 @@
 @import "./styles/lead/43-lead-archive.css";
 @import "./styles/generateur/44-edition-complete-edc.css";
 /* Coque de l'atelier de calepinage et ses écrans d'étape (maquettes du 22/11/2026, ACAL1278-1327). */
-/* ACAL1800 — jetons v2 du module (la seule feuille à couleurs littérales), lus par 50-58 et roofbuilder. */
+/* ACAL1800 — jetons v2 du module (la seule feuille à couleurs littérales), lus par 50-57 et roofbuilder. */
 @import "./styles/calepinage/49-jetons-v2.css";
 @import "./styles/calepinage/50-coque-atelier.css";
 @import "./styles/calepinage/51-etape-toit.css";
@@ -71,10 +71,9 @@
 @import "./styles/calepinage/53-etape-electrique.css";
 @import "./styles/calepinage/54-etape-resultats.css";
 @import "./styles/calepinage/55-etape-documents.css";
-@import "./styles/calepinage/57-liste.css";
-@import "./styles/calepinage/58-telephone.css";
-/* Lot 90 (ACAL1312) — TOUTES les règles @media de la coque, donc chargée après les autres feuilles du module. */
+/* Lot 90 (ACAL1312) — TOUTES les règles @media de la coque et les écrans téléphone (ancienne feuille 58). */
 @import "./styles/calepinage/56-coque-responsive.css";
+@import "./styles/calepinage/57-liste.css";
 @import "./styles/chantiers/contrats.css";
 /* ACHT1100 — jetons v2 du module Chantiers, limités à .chantiers-v2 (aucun sur :root). */
 @import "./styles/chantiers/60-jetons-v2.css";

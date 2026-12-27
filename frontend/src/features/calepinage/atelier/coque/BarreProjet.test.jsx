@@ -69,7 +69,7 @@ describe('BarreProjet — ACAL2176 : au doigt, « Montrer au client » s’attei
       expect(client).toHaveAttribute('href', '/calepinage/7/client')
       expect(within(barre).getByRole('link', { name: 'Montrer au client' })).toBe(client)
       expect(within(barre).getByTestId('cal-barre-releve')).toHaveAttribute('href', '/calepinage/7/releve')
-      expect(client).toHaveClass('cal-barre-entree') // la règle 58-telephone.css lui donne 44 × 44
+      expect(client).toHaveClass('cal-barre-entree') // la règle 56-coque-responsive.css lui donne 44 × 44
     } finally { restaurer() }
   })
   it('tablette (P89-9) : « Relevé » et « Montrer au client » sont rangés dans « Plus », les deux liens restent', () => {
@@ -1537,7 +1537,7 @@ describe('Lot 69 — bandeau du brouillon périmé : ce qui s’est passé, sans
 describe('Toasts de l’atelier au téléphone (ACAL1346)', () => {
   it('sous le bandeau du projet, à la largeur où le Toaster se place en haut, et seulement atelier monté', async () => {
     const { readFileSync } = await import('node:fs')
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
     expect(css).toMatch(/@media \(max-width: 640px\) \{\s*body\[data-cal-atelier\] \[data-sonner-toaster\]\[data-y-position='top'\] \{ top: calc\(env\(safe-area-inset-top, 0px\) \+ 176px\); \}/)
   })
 })
@@ -1900,7 +1900,7 @@ describe('T109-2 — écran couché et bas : la tête de la feuille de droite se
 describe('T109-6 — au téléphone le bandeau du projet tient en deux rangées', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
   it('enregistrement et devis partagent la seconde rangée ; mode et entrée restent sur la première', () => {
-    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css', '58-telephone.css']
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
       .map((f) => poser(feuille(f)))
     poser(posees.flatMap((s) => [...s.sheet.cssRules])
       .filter((r) => ['(max-width: 639px)', 'all and (max-width: 639px)'].includes(r.media?.mediaText))
@@ -1925,7 +1925,7 @@ describe('T109-6 — au téléphone le bandeau du projet tient en deux rangées'
 describe('T109-9 — au téléphone, date du soleil entière, liens de 44 px ; couché, la pile de zoom tient', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
   const appliquer = (medias) => {
-    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '56-coque-responsive.css', '58-telephone.css']
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '56-coque-responsive.css']
       .map((f) => poser(feuille(f)))
     poser(posees.flatMap((s) => [...s.sheet.cssRules]).filter((r) => medias.includes(r.media?.mediaText))
       .flatMap((r) => [...r.cssRules].map((c) => c.cssText)).join('\n'))
