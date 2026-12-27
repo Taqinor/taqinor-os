@@ -39,6 +39,8 @@ const api = vi.hoisted(() => ({
   // AERR3 — tuiles d'argent relues après un geste d'argent.
   getFacturesKpis: vi.fn(() => Promise.resolve({ data: { encaisse_mois: '0' } })),
   emettreFacture: vi.fn(() => Promise.resolve({ data: {} })),
+  supprimerFacture: vi.fn(() => Promise.resolve({ data: {} })),
+  annulerFacture: vi.fn(() => Promise.resolve({ data: {} })),
   getNotesDebit: vi.fn(() => Promise.resolve({ data: [] })),
   creerNoteDebit: vi.fn(() => Promise.resolve({ data: { id: 5, reference: 'ND-1' } })),
   patchFacture: vi.fn(() => Promise.resolve({ data: {} })),
@@ -430,6 +432,31 @@ describe('WIR183 — ZFAC6 : encaissement groupé', () => {
     await waitFor(() => expect(api.emettreFacture).toHaveBeenCalledWith(7, { suppressErrorToast: true }))
     await waitFor(() => expect(api.getFacturesKpis).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(tuile()).toHaveTextContent(/21\s?960/))
+  })
+
+  // Lot 7 L5 — suppression ou annulation : l'en-tête gardait « Total dû » et
+  // « factures à encaisser » d'avant le geste, la liste seule était relue.
+  it.each([
+    ['suppression', { reference: 'BROUILLON-7', statut: 'brouillon' }, 'supprimerFacture', async (user) => {
+      await user.click(await screen.findByTestId('supprimer-brouillon'))
+      await user.click(await screen.findByTestId('supprimer-brouillon-confirmer'))
+    }],
+    ['annulation', { reference: 'FAC-7' }, 'annulerFacture', async (user) => {
+      await user.click(await screen.findByTestId('annuler-facture'))
+      await user.click(await screen.findByRole('button', { name: 'Annuler la facture' }))
+    }],
+  ])('après une %s depuis la ligne, la tuile Total dû relit le serveur', async (_nom, champs, route, geste) => {
+    api.getFacturesKpis
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '79954' } })
+      .mockResolvedValueOnce({ data: { ...exempleContrat('ventes', 'factures_kpis', 'exemple_vide'), total_du: '43854' } })
+    await monterAvecKpis([{ ...emise, id: 7, ...champs }])
+    const tuile = () => screen.getByText('Total dû').parentElement.parentElement
+    await waitFor(() => expect(tuile()).toHaveTextContent(/79\s?954/))
+    const user = userEvent.setup()
+    await ouvrirMenu(user, champs.reference)
+    await geste(user)
+    await waitFor(() => expect(api[route]).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(tuile()).toHaveTextContent(/43\s?854/))
   })
 
   it('est désactivé si la sélection mélange plusieurs clients', async () => {
