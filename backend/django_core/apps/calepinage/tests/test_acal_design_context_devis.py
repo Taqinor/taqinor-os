@@ -464,6 +464,64 @@ class LignesDuDevisPlusSourceTest(_DevisDeuxOptions):
         self.assertFalse(hasattr(devis_retenu, 'produits_retenus'))
         self.assertFalse(hasattr(devis_retenu, 'cible_de_l_option_retenue'))
 
+    def test_lot90_l_onduleur_de_la_conception_ne_lit_pas_le_devis_lie(self):
+        """Lot 90, A7 (ACAL2025, D-ACAL-362) — le chemin de l'ONDULEUR, pose enregistrée comprise : la
+        conception en donne un ⇒ le devis lié n'est pas lu. Sans onduleur dans la conception, et là seulement,
+        le lecteur commun est appelé : l'exception R92-12 inscrite."""
+        from unittest import mock
+
+        from apps.calepinage.services import electrique
+        from apps.stock.models import FicheTechnique, Produit
+
+        from .test_acal_cible_lead import ranger_conception
+
+        produit = Produit.objects.create(company=self.company, nom='Onduleur 20 kW', sku='LOT90-A7', prix_vente=0)
+        FicheTechnique.objects.create(company=self.company, produit=produit,
+                                      type_fiche='onduleur')
+        pose = {'schema_version': 2, 'zones': [{'id': 'a', 'geometry': {'count': 35}}]}
+        porte = {'produit': produit.pk, 'designation': produit.nom, 'quantite': 1}
+        for onduleur, lectures in ((porte, 0), (None, 1)):
+            with self.subTest(onduleur=bool(onduleur)):
+                ranger_conception(lead=self.lead_lie, nb=35, option='sans', onduleur=onduleur)
+                calepinage = Calepinage.objects.create(
+                    company=self.company, lead_id=self.lead_lie.pk, devis=self._les_deux('Sans batterie'),
+                    titre='QA-LOT90-A7-%d' % lectures, roof_layout=pose)
+                with mock.patch('apps.ventes.selectors_calepinage.conception_retenue_du_devis_id',
+                                return_value={'module': {'quantite': 35}, 'onduleurs': [porte]}) as lu:
+                    servi = electrique.resoudre_materiel(self.company, {}, calepinage=calepinage)
+                self.assertEqual(servi['produits']['onduleur'], produit.pk)
+                self.assertEqual(lu.call_count, lectures)
+
+    def test_lot90_les_lecteurs_du_devis_retenu_sont_ceux_de_la_tache(self):
+        """Lot 90, A7 — qui, dans le calepinage, lit la conception retenue du DEVIS (D-ACAL-235, D-ACAL-362).
+        Un lecteur de plus fait rougir ce test : le devis se lit comme document, jamais comme source."""
+        import ast
+
+        racine = Path(__file__).resolve().parent.parent
+        portes = {'conception_retenue_du_devis', 'conception_retenue_du_devis_id', 'conception_retenue',
+                  'conception_retenue_du_devis_precharge', 'conception_retenue_par_id',
+                  'conception_retenue_prechargee', 'conception_du_devis_lie'}
+        lecteurs = set()
+        for fichier in racine.rglob('*.py'):
+            if {'tests', 'migrations'} & set(fichier.relative_to(racine).parts):
+                continue
+            for fonction in ast.walk(ast.parse(fichier.read_text(encoding='utf-8'))):
+                if isinstance(fonction, ast.FunctionDef) and fonction.name not in portes and any(
+                        isinstance(n, ast.Call) and getattr(n.func, 'id', getattr(n.func, 'attr', '')) in portes
+                        for n in ast.walk(fonction)):
+                    lecteurs.add('%s::%s' % (fichier.stem, fonction.name))
+        self.assertEqual(lecteurs, {
+            # la comparaison du devis à la pose, et le devis REÇU par le client
+            'ecart_devis::_ecart_devis_et_motif', 'ecart_devis::_devis_du_dossier',
+            'devis_retenu::bloc_devis_retenu', 'devis_retenu::_devis_recu_du_calepinage',
+            'devis_retenu::_devis_recu_de_la_chaine', 'devis_retenu::_devis_recu_du_lead',
+            'pret_a_envoyer::controles_electriques',
+            # le devis NOMMÉ ou JUGÉ pour lui-même : sa production imprimée, son propre module, la commande de liste
+            'presentation_compacte::_production_du_devis_lie', 'selectors::_module_du_devis',
+            'lister_devis_deux_productions::_lignes_du_devis',
+            # la seule exception de source, inscrite (D-ACAL-362)
+            'devis_apercu::onduleur_du_calepinage_lie'})
+
 
 class ResultatsDeLaConceptionTest(_DevisDeuxOptions):
     """ACAL2015 (C4-E5, D-ACAL-96) — ``conception`` de ``GET resultat/`` : UN chiffre de

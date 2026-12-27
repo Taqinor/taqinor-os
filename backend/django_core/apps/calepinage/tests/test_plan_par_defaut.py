@@ -68,6 +68,61 @@ class PlanParDefautTest(TestCase):
         # Rappeler rend le même résultat.
         self.assertEqual(self._plan()['production_annuelle'], plan['production_annuelle'])
 
+    def test_lot90_le_toit_suppose_n_a_aucune_ombre_proche(self):
+        """Lot 90, A10 — « sans ombre proche » : le document ne porte ni matrice d'ombrage ni obstacle, et la
+        production est celle du même toit écrit À LA MAIN sans ombre. Comparer le plan à son propre document ne
+        prouvait rien : une ombre ajoutée passait dans les deux membres (mutant ``shading12x24`` à 0,5)."""
+        def production(document):
+            rendu = simulation.simuler_calepinage(
+                Calepinage(company=self.company, roof_layout=document, pertes=[]), forcer=True, enregistrer=False,
+                materiel=MATERIEL, reglages=REGLAGES_THERMIQUE, client=_ClientRejoue())
+            return rendu['blocs']['production']['total']['p50_kwh']
+
+        nu = {'version': 2, 'pin': {'lat': CASABLANCA[0], 'lng': CASABLANCA[1]}, 'zones': [{
+            'id': 'toit-suppose', 'label': 'Toit supposé', 'geometry': {
+                'count': 30, 'azimuthDeg': 180.0, 'tiltDeg': 20.0, 'family': 'surimposition', 'flush': True}}]}
+        plan = self._plan()
+        self.assertEqual(plan['document'], nu)
+        self.assertEqual(plan['production_annuelle'], production(nu))
+        # Le témoin : la cascade LIT bien une ombre proche posée sur ce document.
+        self.assertLess(production({**nu, 'shading12x24': [[0.5] * 24 for _ in range(12)]}),
+                        plan['production_annuelle'])
+
+    def test_lot90_les_quatre_pertes_de_depart_pesent_leur_valeur_sur_le_plan(self):
+        """Lot 90, A10 — les quatre pertes de D-ACAL-82, aux valeurs ÉCRITES par la décision : salissure 3 %,
+        dégradation initiale 1,5 % (PERC) ou 1 % (TOPCon), indisponibilité 2 %, câbles 1,5 % en continu et 1 % en
+        alternatif. Rien de saisi : le profil de départ de la société les pose ; saisies : même production."""
+        from apps.calepinage.services.profil_depart import charger_profil
+
+        cles = {'salissure_mensuelle_pct', 'lid_par_techno', 'indisponibilite_forfait_pct',
+                'ohmique_dc_conception_pct', 'ohmique_ac_conception_pct'}
+        depart = {ligne['cle']: {'valeur': ligne['valeur'], 'source': ligne['source'], 'reference': ligne['reference']}
+                  for ligne in charger_profil()['valeurs'] if ligne['cle'] in cles}
+        self.assertEqual(set(depart), cles)
+        reglages = {**REGLAGES_THERMIQUE, 'simulation': {**REGLAGES_THERMIQUE['simulation'], **depart}}
+
+        for techno, lid in (('p-type PERC', 1.5), ('N-type TOPCon', 1.0)):
+            decision = {'salissure': 3.0, 'lid': lid, 'indisponibilite': 2.0, 'ohmique_dc': 1.5, 'ohmique_ac': 1.0}
+            materiel = dict(MATERIEL, module=dict(MATERIEL['module'], techno_cellule=techno))
+            sans = self._plan(materiel=materiel)
+            plan = self._plan(materiel=materiel, reglages=reglages)
+            saisi = self._plan(materiel=materiel, pertes=[
+                {'poste': poste, 'pct': pct, 'source': 'societe'} for poste, pct in decision.items()])
+            pose = simulation.simuler_calepinage(
+                Calepinage(company=self.company, roof_layout=plan['document'], pertes=[]), forcer=True,
+                enregistrer=False, materiel=materiel, reglages=reglages, client=_ClientRejoue())
+            retirees = {e['etape']: e['perte_pct'] for e in pose['blocs']['cascade']['etapes']
+                        if e['etape'] in decision}
+            self.assertEqual(retirees, decision)
+            self.assertEqual(plan['production_annuelle'], pose['blocs']['production']['total']['p50_kwh'])
+            self.assertEqual(plan['production_annuelle'], saisi['production_annuelle'])
+            # Plus faible, sans tomber sous le produit des pertes : l'écrêtage et l'échauffement rendent une part.
+            produit = sans['production_annuelle']
+            for pct in decision.values():
+                produit *= 1 - pct / 100
+            self.assertLess(plan['production_annuelle'], sans['production_annuelle'])
+            self.assertGreaterEqual(plan['production_annuelle'], round(produit, 1))
+
     def test_pente_non_declaree_supposee_et_dite_pente_declaree_respectee(self):
         suppose = self._plan()
         self.assertEqual(suppose['pente_deg'], _pente_supposee_deg())

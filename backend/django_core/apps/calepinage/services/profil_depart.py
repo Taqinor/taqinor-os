@@ -55,6 +55,33 @@ def est_valeur_de_depart(cle, saisie):
     return False
 
 
+#: ACAL2152 (D-ACAL-377) — les mots d'insistance que ces références portaient jusqu'au 21/12/2026.
+MOTS_D_INSISTANCE = (('valeur de départ SUPPOSÉE,', 'valeur de départ supposée,'),
+                     ('valeur de CONCEPTION appliquée', 'valeur de conception appliquée'))
+
+
+def sans_insistance(texte):
+    """``texte`` sans les capitales de :data:`MOTS_D_INSISTANCE` ; tout le reste au caractère près."""
+    for ancien, nouveau in MOTS_D_INSISTANCE:
+        texte = texte.replace(ancien, nouveau)
+    return texte
+
+
+def sections_pour_l_empreinte(reglages, sections):
+    """ACAL2152 — les ``sections`` que l'empreinte de simulation compte. Une référence dont la migration
+    ``0046`` n'a changé que la casse y garde son texte d'ORIGINE : réécrire un mot ne périme aucune
+    simulation. Une référence retouchée depuis n'est plus la réécriture de l'origine : elle compte telle quelle."""
+    from .parametres import CLE_TEXTES_D_ORIGINE
+
+    comptees = {section: reglages.get(section) or {} for section in sections}
+    for section, textes in (reglages.get(CLE_TEXTES_D_ORIGINE) or {}).items():
+        for cle, origine in textes.items():
+            saisie = (comptees.get(section) or {}).get(cle)
+            if isinstance(saisie, dict) and saisie.get('reference') == sans_insistance(origine):
+                comptees[section] = {**comptees[section], cle: {**saisie, 'reference': origine}}
+    return comptees
+
+
 def _meme_valeur(saisie, posee):
     try:
         return float(saisie) == float(posee)

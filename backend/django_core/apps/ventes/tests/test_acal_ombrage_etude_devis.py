@@ -481,6 +481,7 @@ class OmbrageEtudeDevisTest(BaseApiCalepinage):
         self.assertGreater(premier['prod_kwh'], 0)
         self.assertEqual(premier['prod_kwh'], brouillon['prod_kwh'])  # même kWh/an avant et après l'envoi
         self.assertEqual(premier['prod_kwh'], round(avant['kwh_kwc_annuel'] * premier['puissance_kwc']))
+        self.assertEqual(premier['prod_profil_mensuel'], avant['kwh_kwc_mensuel'])  # lot 90, A4 : page et PDF
 
 
 _SERVI_POSE = {
@@ -548,6 +549,22 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
         sans = base_depuis_servi(_SERVI_POSE, kwc=71.0)[0]
         self.assertNotIn('meteo_source', sans)
         self.assertNotIn('meteo_source', bloc_base_production(sans))  # bloc d'hier, à l'octet
+
+    def test_lot90_la_page_sert_les_douze_mois_de_la_base_sinon_le_profil_du_maroc(self):
+        """Lot 90, A4 (ACAL999) — la page répartissait toujours l'annuel sur des poids fixes, au lieu des
+        12 mois de la base servie. Le total annuel ne bouge pas ; sans les 12 mois, rien ne change."""
+        from apps.ventes.public.payload_economie import _monthly_production
+        from apps.ventes.quote_engine.constants import MOROCCO_SOLAR_MONTHLY_WEIGHTS
+        from apps.ventes.quote_engine.productible import production_mensuelle
+
+        mois = _SERVI_POSE['kwh_kwc_mensuel']
+        servie = _monthly_production({'prod_kwh': 12668, 'prod_profil_mensuel': mois})
+        self.assertEqual(servie, [round(12668 * m / sum(mois)) for m in mois])
+        self.assertLessEqual(abs(sum(servie) - 12668), 6)
+        self.assertEqual(servie, production_mensuelle(12668, mois))  # la série du graphe du PDF
+        for illisible in (None, [], mois[:11], [0] * 12, [None] * 12, [-1, *mois[1:]]):
+            self.assertEqual(_monthly_production({'prod_kwh': 12668, 'prod_profil_mensuel': illisible}),
+                             [round(12668 * w) for w in MOROCCO_SOLAR_MONTHLY_WEIGHTS])
 
     def test_brouillon_niveau_15_lit_le_servi(self):
         (base, motif), lu = self._diag(self._devis())

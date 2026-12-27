@@ -182,7 +182,11 @@ def _temperatures_lisibles(valeur):
 def _temperatures_du_client(lat, lon, client, base):
     """Les températures du point par ``ClientPvgis`` (cache du processus, puis
     PVGIS — sauf sous :func:`temperatures_sans_reseau`), ou ``None``."""
+    from apps.parametres.pvgis_profils import noter_panne_meteo, source_meteo_en_panne
+
     sans_reseau = _SANS_RESEAU.get()
+    if sans_reseau is None and source_meteo_en_panne():  # lot 90 : déjà attendue une fois dans ce geste
+        sans_reseau = _EtatSansReseau()
     if sans_reseau is not None:
         # Lane I4 — le MÊME cache (celui du client injecté, sinon le partagé),
         # un transport qui refuse et un limiteur neuf (aucune attente).
@@ -194,7 +198,9 @@ def _temperatures_du_client(lat, lon, client, base):
         client = ClientPvgis(limiteur=_LIMITEUR)
     try:
         annee_type = client.tmy(lat=lat, lon=lon, base=base)
-    except (PvgisIndisponible, EntreeInvalide):
+    except (PvgisIndisponible, EntreeInvalide) as refus:
+        if sans_reseau is None and isinstance(refus, PvgisIndisponible):
+            noter_panne_meteo()
         # Le seul comportement admissible : se taire. Toute autre exception
         # est neutralisée un cran plus haut par ``_depuis_fournisseur``, qui
         # ne laisse JAMAIS un adaptateur faire tomber un calcul de tension.

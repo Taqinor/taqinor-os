@@ -641,6 +641,32 @@ class CompositionTests(TestCase):
         self.assertTrue(disj)
         self.assertNotIn('POSTE_ABSENT_CATALOGUE', [a['code'] for a in comp['alertes']])
 
+    def test_lot90_la_tension_de_la_fiche_est_ecrite_sur_les_deux_lignes_dc(self):
+        """Lot 90, A9 (D-ACAL-380) — la ligne écrit la tension de la FICHE de l'article vendu ; une fiche muette
+        laisse la ligne au caractère près ; prix, quantité et classement par mots-clés ne changent pas."""
+        from apps.ventes.solar_classification import is_battery, is_inverter, is_panel
+
+        def lignes(**tensions):
+            cat = self._cat_protections()
+            for article in cat:
+                if str(article['id']) in tensions:
+                    article['fiche'] = {**article['fiche'], 'prot_tension_v': tensions[str(article['id'])]}
+            comp = composer_ci(110, cat, onduleurs=self._ond_50(cat), entrees=_entrees(), forfaits={})
+            return comp['lignes']
+
+        muettes, dites = lignes(), lignes(**{'6000': 1000.0, '6001': 1500.0})
+        noms = {ligne['produit']: ligne['designation'] for ligne in dites}
+        self.assertEqual((noms[6000], noms[6001]),
+                         ('Protection DC par chaîne 1000 V', 'Parafoudre DC par chaîne 1500 V'))
+        self.assertEqual([dict(ligne, designation='') for ligne in dites],
+                         [dict(ligne, designation='') for ligne in muettes])
+        for tensions in ({}, {'6000': None, '6001': None}, {'6000': 0, '6001': ''}):
+            self.assertEqual(lignes(**tensions), muettes)
+        noms = {ligne['produit']: ligne['designation'] for ligne in muettes}
+        self.assertEqual((noms[6000], noms[6001]), ('Protection DC par chaîne', 'Parafoudre DC par chaîne'))
+        for nom in ('Protection DC par chaîne 1000 V', 'Parafoudre DC par chaîne 1500 V'):
+            self.assertFalse(is_panel(nom) or is_inverter(nom) or is_battery(nom), nom)
+
     def test_protections_dc_chaines_non_concues_estimees(self):
         # Sans conception de chaînes : plafond(panneaux ÷ 12), à confirmer.
         cat = self._cat_protections()

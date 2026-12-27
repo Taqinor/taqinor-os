@@ -22,6 +22,7 @@ import datetime
 import re
 import json
 import unittest
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -395,6 +396,11 @@ class PointeEtReserveServiesTest(SimpleTestCase):
         self.assertEqual(faits['nuits_au_plancher'], 2.0)
         # Sans batterie : 20 kWh autoconsommés sur 80 kWh produits.
         self.assertEqual(faits['taux_autoconsommation_sans_batterie'], 0.25)
+        # Lot 90, A6 (ACAL2024) — lu sur les flux du dispatch, aucun second bilan de la même valeur.
+        with mock.patch('apps.calepinage.services.autoconsommation.bilan_autoconsommation') as bilan:
+            _suite, relu = bloc.bloc_batterie(serie_de_test(heures=48), contexte_de_test(heures=48))
+        bilan.assert_not_called()
+        self.assertEqual(relu['total']['faits_serie'], faits)
         export = sum(p['reseau_export_kwh'] for p in suite['points'])
         self.assertAlmostEqual(faits['part_surplus_injecte'],
                                export / (80.0 - 20.0), places=3)
