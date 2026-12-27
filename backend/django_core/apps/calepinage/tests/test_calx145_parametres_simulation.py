@@ -719,7 +719,7 @@ class ProfilDepartApplicationTest(TestCase):
         self.assertEqual(self._simulation(self.autre), avant)
 
     def test_lot90_acal2152_les_textes_d_origine_perdent_leurs_majuscules_sans_perimer(self):
-        """Lot 90, A8 (ACAL2152, D-ACAL-377) — la migration réécrit la référence restée égale à l'original,
+        """Lot 90, A8 (ACAL2152, D-ACAL-383) — la migration réécrit la référence restée égale à l'original,
         jamais celle que la société a retouchée ; second passage sans effet, marche arrière exacte ; aucune
         valeur ne change et l'empreinte de simulation reste celle d'avant."""
         from importlib import import_module

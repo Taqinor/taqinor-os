@@ -1,4 +1,4 @@
-"""ACAL2152 (D-ACAL-377) — les références du profil de départ rangées chez les sociétés, sans majuscules d'insistance.
+"""ACAL2152 (D-ACAL-383) — les références du profil de départ rangées chez les sociétés, sans majuscules d'insistance.
 
 Seul un texte resté ÉGAL à l'original est réécrit ; un texte retouché par la société n'est pas touché, aucune
 valeur ne change. L'original est gardé dans ``textes_d_origine`` : l'empreinte des simulations le lit (aucune ne

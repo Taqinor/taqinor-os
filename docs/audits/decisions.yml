@@ -10248,7 +10248,7 @@ decisions:
     date: "2026-12-26"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Oui, comme la maquette »)"
     taches: []
-  - id: D-ACAL-376
+  - id: D-ACAL-382
     question: "Écran « Montrer au client » (ACAL1837, ACAL1838) : garde-t-on les mots actuels (« kWh la première année », « de votre consommation ») ou ceux de la maquette (« kWh par an », « % de votre facture ») ?"
     options:
       - cle: actuels
@@ -10261,7 +10261,7 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Mots actuels »)"
     taches: [ACAL1837, ACAL1838]
-  - id: D-ACAL-377
+  - id: D-ACAL-383
     question: "Textes de réglages déjà enregistrés portant des mots d'insistance en majuscules (« SUPPOSÉE », « CONCEPTION », ACAL2152) : les réécrit-on en minuscules ?"
     options:
       - cle: jamais_modifies

@@ -55,7 +55,7 @@ def est_valeur_de_depart(cle, saisie):
     return False
 
 
-#: ACAL2152 (D-ACAL-377) — les mots d'insistance que ces références portaient jusqu'au 21/12/2026.
+#: ACAL2152 (D-ACAL-383) — les mots d'insistance que ces références portaient jusqu'au 21/12/2026.
 MOTS_D_INSISTANCE = (('valeur de départ SUPPOSÉE,', 'valeur de départ supposée,'),
                      ('valeur de CONCEPTION appliquée', 'valeur de conception appliquée'))
 
