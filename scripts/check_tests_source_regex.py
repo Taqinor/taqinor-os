@@ -211,7 +211,6 @@ CRM_ALLOWLIST: dict[str, str] = {
     "frontend/src/pages/crm/leads/views/ListViewSticky.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/views/RenderCap.apx9.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/VX95ForgivenessKanbanArchive.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/WIR229_bulk_whatsapp.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/features/crm/workspace/devisAutoKwc.ez5.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/features/crm/workspace/DevisTabKwcPalier.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/features/crm/workspace/NoteComposerSize.test.mjs": _CRM_RAISON_GELEE,
