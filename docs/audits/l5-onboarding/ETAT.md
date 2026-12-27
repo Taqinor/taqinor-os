@@ -153,3 +153,19 @@ Branche `claude/gallant-mendel-qn8nn0`, tête poussée `b268659036`, PR #1752 (b
 **Restes connus après fusion** : rien n'est désigné à l'intérieur de la visite d'exemple (A5-07) ; gênes S3/S4 des tours 5 et 6 (`scratchpad` : `revue5/`, `revue6/`) ; ce qui n'a jamais été vu : un vrai téléphone, WebKit, les deux migrations jouées sur une base réelle (la file de fusion les joue), les tâches planifiées.
 
 **Hors périmètre, à déposer à part** : liste des leads vide en mode développement (StrictMode + dédoublonnage) ; course sur `interventions/<id>/safety/` (500 IntegrityError) ; rejeu hors ligne du lendemain dans `field_sync.py`.
+
+## Point du 27/12/2026, 04:00 UTC (tour 7 et première passe de fidélité sur le code final)
+
+**Tour 7, commerciale au bureau (tête b268659036)** : « donnable demain à une commerciale seule : OUI ». Elle va jusqu'à son dernier geste, le référent valide, l'écran de fin s'ouvre ; aucun repère vu sur un vrai client avant « Prête » (« 7 prochains jours », « Ma journée », fenêtre de planification compris). 0 S1, 0 S2. Les deux rôles tiennent donc la barre « finit seul ».
+
+**Cloche du référent « vide »** (vue par deux relecteurs) : tranchée, pas un défaut. Une notification émise hors de la fenêtre de travail de la société est différée (`notifications/views.py`, filtre `programmee_pour__isnull=True`) ; les relecteurs jouaient vers 3 h du matin au Maroc. La mention « À valider », le compte et la pastille étaient bien là.
+
+**Fidélité aux maquettes, première passe par deux relecteurs neufs** (16 écrans) : 0 FIDÈLE, 10 PROCHE, 4 ÉLOIGNÉ (`Geste`, `DirNouvelEmploye`, `TelGeste`, `TelCommercial`), 2 non établis (`Nouveaute`, `TelReferent`). K4 non tenu à cette passe. Retrait des cinq anciens accueils : 0 réapparition (compte ancien au stockage vidé, compte neuf non accordé, compte accordé ; bureau et téléphone).
+
+**Corrections lancées** : Z30 (téléphone + `Bienvenue`), Z31 (bureau + le PDF du devis d'exemple refusé depuis la liste des devis, 409). Une seconde passe de fidélité par des relecteurs neufs suit, avec les états que la première n'a pas pu produire, posés dans la base de revue : un technicien vieilli de trois jours (alerte « bloqué », « à aider »), une ligne de geste retirée chez une commerciale validée (nouveauté).
+
+**Défauts assumés par défaut, à confirmer par Reda** : la phrase hors ligne reste « Presque tout marche sans réseau » (la maquette dit « Tout marche sans réseau », ce qui serait faux : certains gestes exigent le réseau) ; l'onglet de Paramètres « Démo & Onboarding » appartient à une autre fonction et n'est pas renommé ici (K14 vise les écrans de la prise en main) ; la barre d'onglets du bas dessinée sur `TelCommercial` n'est posée que sur cet accueil.
+
+**Limites** : WebKit absent de cet environnement, les écrans de téléphone sont joués en Chromium à 390×844.
+
+**Hors périmètre, à déposer à part (ajout)** : sur un vrai client, « Planifier une visite » crée en un clic une visite sans date (comportement de l'écran existant).
