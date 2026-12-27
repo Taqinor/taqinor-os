@@ -117,6 +117,10 @@ class VeilleSansReveilTests(TestCase):
             return datetime.datetime(2026, 9, jour, heure, minute,
                                      tzinfo=horaires.CASABLANCA)
 
+        CadenceRelanceEtape.cadence_pour(self.company, 'contact')
+        CadenceRelanceEtape.objects.filter(
+            company=self.company, cadence='contact', ordre=5,
+        ).update(dimanche_ok=True)
         self.touche.due_at = le(23, 18)
         self.touche.save(update_fields=['due_at'])
         suivantes = [

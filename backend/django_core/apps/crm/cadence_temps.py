@@ -561,25 +561,46 @@ def instant_utc(quand):
 
 # ── SS17 ── « Reporter » : la suite du plan ne tombe jamais hors des heures ──
 
-def recaler_suivantes(suivantes, *, delta, ancien, nouveau, company):
+def recaler_suivantes(suivantes, *, delta, nouveau, company):
     """EX-71 — ``[(étape, échéance), …]`` des étapes qui suivent une touche
-    reportée de ``ancien`` à ``nouveau`` (``delta``), sans rien écrire.
+    reportée à ``nouveau`` (glissée de ``delta``), sans rien écrire.
 
     Chaque échéance glisse de ``delta`` puis est recalée dans les heures de
-    travail de son canal (``horaires.prochain_creneau_appel``). Celle que le
-    protocole avait posée un dimanche, jour fermé aux autres touches, reste un
-    dimanche : le plus proche de la date décalée (CAD23) ; de même pour un
-    samedi. Et aucune ne passe avant celle qui la précédait.
+    travail de son canal (``horaires.prochain_creneau_appel``). Celle à qui
+    le PROTOCOLE ouvre le dimanche, et qui y est, reste un dimanche : le plus
+    proche de la date décalée (CAD23) ; de même pour le samedi. Aucune ne
+    passe avant la précédente ni avant la touche reportée.
     """
-    plancher = None
+    etapes = sorted(suivantes, key=lambda e: (e.due_at, e.ordre))
+    if not etapes:
+        return []
+    plancher = nouveau
     resultat = []
+    droits = _droits_du_week_end(company, etapes[0].cadence)
     with horaires.cache_local():
-        for etape in sorted(suivantes, key=lambda e: (e.due_at, e.ordre)):
-            if etape.due_at >= ancien:
-                plancher = max(plancher or nouveau, nouveau)
-            plancher = _echeance_recalee(etape, delta, company, plancher)
+        for etape in etapes:
+            plancher = _echeance_recalee(
+                etape, delta, company, plancher,
+                droits.get(etape.cle or etape.ordre, (False, False)))
             resultat.append((etape, plancher))
     return resultat
+
+
+def _droits_du_week_end(company, cadence):
+    """``{repère: (dimanche_ok, samedi_ok)}`` de ce que le protocole de
+    ``company`` dit de chaque étape de ``cadence`` (repère : la clé moteur,
+    sinon l'ordre). Une cadence sans barreau est lue comme son défaut.
+    LECTURE PURE, une requête."""
+    from apps.parametres.models_relance import (
+        CADENCES_DEFAUT, CadenceRelanceEtape)
+
+    lignes = list(CadenceRelanceEtape.objects.filter(
+        company=company, cadence=cadence,
+    ).values('cle', 'ordre', 'dimanche_ok', 'samedi_ok'))
+    return {
+        ligne.get('cle') or ligne['ordre']: (
+            bool(ligne.get('dimanche_ok')), bool(ligne.get('samedi_ok')))
+        for ligne in lignes or CADENCES_DEFAUT.get(cadence, [])}
 
 
 def _samedi_le_plus_proche(vise, heure, plancher):
@@ -589,31 +610,32 @@ def _samedi_le_plus_proche(vise, heure, plancher):
     samedi = datetime.datetime.combine(
         vise.date() + datetime.timedelta(days=ecart), heure,
         tzinfo=horaires.CASABLANCA)
-    while plancher is not None and samedi < plancher:
+    while samedi < plancher:
         samedi += datetime.timedelta(days=7)
     return samedi
 
 
-def _echeance_recalee(etape, delta, company, plancher):
+def _echeance_recalee(etape, delta, company, plancher, droits):
     """L'échéance d'UNE étape suivante, jamais avant ``plancher``."""
     canal = etape.canal or 'appel'
     prevue = etape.due_at.astimezone(horaires.CASABLANCA)
     vise = (etape.due_at + delta).astimezone(horaires.CASABLANCA)
-    jour = prevue.weekday()
-    dimanche = samedi = False
-    if jour >= 5 and horaires.fenetre_du_jour(
-            prevue.date(), company, canal=canal) is None:
-        # Jour fermé à une touche ordinaire : c'est le protocole qui l'a
-        # voulue là. Elle garde son jour de semaine et son heure.
-        dimanche, samedi = jour == 6, jour == 5
-        if dimanche:
-            vise = horaires.dimanche_le_plus_proche(
-                datetime.datetime.combine(
-                    vise.date(), prevue.time(), tzinfo=horaires.CASABLANCA),
-                prevue.time(), plancher=plancher)
-        else:
-            vise = _samedi_le_plus_proche(vise, prevue.time(), plancher)
-    elif plancher is not None:
+    dimanche = droits[0] and prevue.weekday() == 6
+    samedi = droits[1] and prevue.weekday() == 5
+    if (dimanche or samedi) and horaires.fenetre_du_jour(
+            prevue.date(), company, canal=canal) is not None:
+        dimanche = samedi = False  # jour ouvert à tous : une touche ordinaire
+    if dimanche:
+        vise = horaires.dimanche_le_plus_proche(
+            datetime.datetime.combine(
+                vise.date(), prevue.time(), tzinfo=horaires.CASABLANCA),
+            prevue.time(), plancher=plancher)
+    elif samedi:
+        vise = _samedi_le_plus_proche(vise, prevue.time(), plancher)
+    else:
         vise = max(vise, plancher)
-    return horaires.prochain_creneau_appel(
+    quand = horaires.prochain_creneau_appel(
         vise, company, canal=canal, dimanche=dimanche, samedi=samedi)
+    # Le dimanche en Ramadan peut REMONTER l'heure dans sa fenêtre courte :
+    # jamais sous la touche qui précède.
+    return max(quand, plancher)

@@ -412,11 +412,7 @@ class ReportNeLaissePersonneDerriereTests(TestCase):
                  - self.j7.due_at.astimezone(datetime.timezone.utc))
         self.dimanche.refresh_from_db()
         self.j14.refresh_from_db()
-        # L5S-045 — la dominicale reste un dimanche : le 27, dans sa fenêtre,
-        # et non le lundi 28 où le delta brut la posait.
-        self.assertEqual(self.dimanche.due_at, datetime.datetime(
-            2026, 9, 27, 16, 0, tzinfo=datetime.timezone.utc))
-        self.assertGreater(self.dimanche.due_at, avant_dimanche)
+        self.assertEqual(self.dimanche.due_at, avant_dimanche + delta)
         self.assertEqual(self.j14.due_at, avant_j14 + delta)
         self.assertGreater(self.dimanche.due_at, cible.due_at)
         self.assertGreater(self.j14.due_at, cible.due_at)
