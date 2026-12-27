@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    @page { size: A4; margin: 14mm; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 12px; color: #333; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+    .header-left { display: block; flex: 1 1 auto; min-width: 0; }
+    .logo img { max-height: 90px; max-width: 240px; object-fit: contain; }
+    .doc-title { font-size: 26px; font-weight: bold; color: {{ couleur_principale }}; margin-top: 10px; }
+    .company-info { text-align: right; font-size: 11px; color: #555; line-height: 1.6; }
+    .company-info strong { font-size: 13px; color: #222; }
+    .meta-row { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .meta-item { background: #f8fafc; border-radius: 4px; padding: 8px 14px; min-width: 140px; }
+    .meta-item strong { display: block; color: #555; font-size: 10px; text-transform: uppercase; margin-bottom: 2px; }
+    table { width: 100%; border-collapse: collapse; }
+    thead tr { background: {{ couleur_principale }}; color: white; }
+    thead th { padding: 8px 10px; text-align: left; font-size: 10px; text-transform: uppercase; }
+    tbody tr { page-break-inside: avoid; }
+    tbody td { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; font-size: 11.5px; vertical-align: top; overflow-wrap: anywhere; }
+    .text-right { text-align: right; }
+    .signature-block { margin-top: 40px; display: flex; justify-content: space-between; page-break-inside: avoid; }
+    .signature-box { width: 47%; height: 110px; border: 1px solid #94a3b8; border-radius: 6px; padding: 8px 10px; font-size: 11px; color: #555; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-left">
+      {% if logo_uri %}<div class="logo">{% include "_logo.html" %}</div>{% endif %}
+      <div class="doc-title">Bon de pose</div>
+    </div>
+    <div class="company-info">
+      <strong>{{ entreprise_nom }}</strong><br />
+      {% if entreprise_adresse %}{{ entreprise_adresse }}<br />{% endif %}
+      {% if entreprise_telephone %}Tél : {{ entreprise_telephone }}<br />{% endif %}
+      {% if entreprise_email %}{{ entreprise_email }}{% endif %}
+    </div>
+  </div>
+
+  <div class="meta-row">
+    <div class="meta-item"><strong>Chantier</strong><span>{{ chantier.reference }}</span></div>
+    <div class="meta-item"><strong>Client</strong><span>{{ chantier.nom }}</span></div>
+    {% if chantier.ville %}<div class="meta-item"><strong>Ville</strong><span>{{ chantier.ville }}</span></div>{% endif %}
+    <div class="meta-item"><strong>Jour</strong><span>{{ jour.strftime('%d/%m/%Y') }}</span></div>
+    {% if personnes %}<div class="meta-item"><strong>Saisi par</strong><span>{{ personnes|join(', ') }}</span></div>{% endif %}
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Article</th>
+        <th class="text-right">Quantité</th>
+        <th>Unité</th>
+        <th>Numéros de série</th>
+        <th>Parti de</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for article in articles %}
+      <tr>
+        <td>{{ article.designation }}</td>
+        <td class="text-right">{{ article.quantite|nombre_compact }}</td>
+        <td>{{ article.unite }}</td>
+        <td>{% for numero in article.numeros %}<div>{{ numero }}</div>{% endfor %}</td>
+        <td>{{ article.lieux|join(', ') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="signature-block">
+    <div class="signature-box">Signature de l'équipe</div>
+    <div class="signature-box">Signature du client</div>
+  </div>
+</body>
+</html>
