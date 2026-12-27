@@ -157,6 +157,38 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
 - **À rejouer** : 1440 × 900, dossier à devis brouillon lié qui diffère par sa batterie : les points à régler se lisent, le bouton
   reste en bas de la carte, la question défile, les cinq cartes sont entières.
 
+## B14 — vue client, étiquette d'atelier et fond beige : établie, corrigée
+
+- **Établi** : « Bande technique — interdite » et le fond beige ont une même cause probable, lue dans le code et mesurée sous
+  Chromium. La vue client éteignait les calques de travail à l'entrée, puis seulement quand la carte passait au repos (`idle`).
+  Mesuré avant correctif : ces calques restent allumés environ une seconde, jusqu'au premier repos. Sur une carte qui n'y arrive
+  pas (tuiles qui tardent), ils restent.
+- **Pas vérifié** : WebKit n'est pas installé ici ; je n'ai pas revu le constat d'origine sur ce navigateur.
+- **Trouvé en plus** : la pastille verte d'un arbre voisin était visible du client à chaque ouverture ; les murs voisins, la
+  parcelle, les lignes d'ombre et la grille n'étaient pas non plus dans la liste à éteindre.
+- **Correctif** : `presentationCarte.ts` éteint aussi à chaque changement de style, et la liste est complétée.
+- **Tests** : `cadrageToit.test.ts`, « Lot 90 » (rouge avant, vert après) ; `e2e/calepinage-parcours.spec.js`, « Lot 90: vue
+  client », joué par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage-parcours.spec.js -g "Lot 90: vue" --project=chromium --trace off`.
+- **À rejouer** : « Montrer au client », Safari et Chrome, 1440 × 900 et 390 × 844, dossier avec bande interdite : ciel, soleil et
+  arbres visibles, aucun texte ni pastille sur la carte.
+
+## B15 — document de 500 modules « on pose ce qui tient (400) » : spec périmée, et une phrase fausse corrigée
+
+- **Cause** : aucun panneau perdu. Relevé à l'ouverture : la note de la disposition dit « 500 panneaux reposés à l'identique », le
+  total « 646 panneaux » (500 du pan, le reste aux autres surfaces de l'exemple), aucun enregistrement ne part. 400 est ce que
+  tient la grille automatique ; la spec cherchait « 500 posés » dans la note du besoin, qui ne le dit plus sans cible.
+- **Défaut du produit** : cette note affirmait « on pose ce qui tient (400) » devant 500 panneaux dessinés. Elle dit maintenant « la
+  pose dessinée garde 500 panneaux (la grille automatique : 400) ».
+- **Spec** : `e2e/calepinage-perf.spec.js` lit la note de la disposition ; aucun seuil touché.
+- **ACAL1347 mesurée ici** : 184 / 184 / 168 ms, médiane 184 ms pour un plafond de 200 (charge 1,4 sur 4 cœurs, Chromium sans carte
+  graphique). Mode bas de gamme : 176 ms.
+- **Tests** : `motifPanVide.test.ts`, « Lot 90 » ; `optimizer.test.ts` (188 OK les deux).
+- **Joué par** : `e2e-full` de `release-verify.yml`, jamais par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage-perf.spec.js -g ACAL440 --project=chromium --trace off`.
+- **À rejouer** : 1440 × 900, Expert, dossier sans cible dont la pose a été dessinée à la main : la note du besoin et le compte
+  de panneaux disent le même nombre.
+
 ## Contrôles joués
 
 Sur `56c19d9bf3` : marqueurs de conflit, eslint (fichiers changés), `check_forme_code`, `check_test_placement`, `node --test`, couleurs hex,
@@ -166,4 +198,4 @@ Suites vitest complètes jouées sur B10 : calepinage et pages de vente 2 870 OK
 
 ## Reste à faire
 
-B14 à B19 (ajouts de la session d'orchestration).
+B16 à B19 (ajouts de la session d'orchestration).
