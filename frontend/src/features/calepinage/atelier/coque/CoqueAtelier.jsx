@@ -419,6 +419,8 @@ export default function CoqueAtelier({
   // (5 à 7 s d'écran interdit « Chargement… » sinon) SEULEMENT si aucune source de toit n'attend l'hydratation (lot 73 A) :
   // ni contour servi (`geometrie.outline`, celui du client ou du format v1, que l'outil hydrate en pan), ni brouillon
   // repris. Sinon l'outil hydraté tranche ; une hydratation qui ne viendra pas (chargement raté) ne refuse jamais.
+  // B81 — le design-context n'a pas pu être lu : le devis lié (peut-être envoyé) est inconnu, « Générer le devis » n'est pas offert.
+  const devisInconnu = ecranProps.chargementEchoue === true && ecranProps.contexte == null
   const outilHydrate = enregistrement?.hydratee === true
   const toitEnAttente = contourServi(geometrieServie) || ecranProps.brouillonRepris === true
   const refusImmediat = enregistrement?.hydratee === false && !toitEnAttente && ecranProps.chargementEchoue !== true
@@ -638,7 +640,7 @@ export default function CoqueAtelier({
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte), panneauxDevis }) || sousTitre} onEcart={onEcart}
-          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} onDevis={devisPossible ? onDevis : null}
+          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} onDevis={devisPossible && !devisInconnu ? onDevis : null}
           devisFige={devisFige}
           lienDevis={estAtelierPompage(ecranProps.contexte) && (
             <LienDevisAgricole contexte={ecranProps.contexte} data-testid="cal-generer-devis-haut" style={undefined}
