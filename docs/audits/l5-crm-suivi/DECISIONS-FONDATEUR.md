@@ -21,3 +21,7 @@ comme recrue (`maquette/CHOIX-PRIS.md`).
 
 D-SUIVI-2 et D-SUIVI-9 sont des gestes sur les données réelles : la campagne construit l'outil ; le transfert en
 production se fait par le fondateur, ou sur sa demande expresse, après une liste à blanc.
+
+## D-SUIVI-11 (27/12/2026, soir) : la maquette retouchée fait foi
+
+Reda, mot pour mot : « oui la maqutte fais foi ». La maquette `docs/audits/l5-crm-suivi/maquette/maquette-suivi.html` (version retouchée après le verdict de beauté, commit `eb294f5a6c`) est la référence de construction des écrans du suivi, avec `CHOIX-PRIS.md` et `EXIGENCES-MONTREES.md`. Preuve d'un lot d'écran : capture de l'écran réel à la taille de la maquette, à côté d'elle, jugée par un relecteur neuf (FIDÈLE / PROCHE / ÉLOIGNÉ / ABSENT). Restent non montrés ou « en partie » : voir EXIGENCES-MONTREES (3 non montrées, 21 en partie) ; sous 1280 px, trois dispositions n'ont pas été regardées par l'orchestrateur.
