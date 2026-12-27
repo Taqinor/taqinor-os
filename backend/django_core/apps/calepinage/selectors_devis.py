@@ -536,3 +536,19 @@ def prefetch_lignes_avec_produit():
     from apps.ventes.selectors_listes import prefetch_lignes_avec_produit as prefetch
 
     return prefetch()
+
+
+def document_du_devis_lie(devis):
+    """Lot 90, C14 — le document courant du calepinage lié DIRECTEMENT à ``devis``, aux surfaces que ce devis chiffre
+    (celui que « Mettre à jour le devis » lui jouerait) ; ``None`` sans lien direct ni pose. Lecture seule."""
+    from .selectors import calepinage_du_devis
+    from .services.devis import DevisRefuse, _layout_des_surfaces, _selection_du_devis
+
+    calepinage = calepinage_du_devis(devis.pk, devis.company)
+    layout = getattr(calepinage, 'roof_layout', None)
+    if calepinage is None or calepinage.devis_id != devis.pk or not isinstance(layout, dict) or not layout:
+        return None
+    try:
+        return _layout_des_surfaces(layout, _selection_du_devis(devis, calepinage))
+    except DevisRefuse:  # la sélection écrite au devis ne désigne plus aucune surface posée
+        return None

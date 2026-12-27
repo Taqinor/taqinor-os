@@ -641,13 +641,15 @@ def reviser_sur_la_conception(devis, user, *, non_appliquees=None):
     jour n'a pas pris, et pourquoi."""
     from django.db import transaction
 
+    from apps.ventes.conception.porte_calepinage import synchroniser_sans_changer_une_ligne
     from apps.ventes.domain.revision import (
         ETUDES_APRES_RECOMPOSITION, relier_calepinage_de_la_revision, reviser_devis)
 
     with transaction.atomic():
         nouveau = reviser_devis(devis, user=user, etudes=ETUDES_APRES_RECOMPOSITION)
         bilan = appliquer_a_la_demande(nouveau, user, total_montre=True)
-        relier_calepinage_de_la_revision(devis, nouveau, user=user)
+        if relier_calepinage_de_la_revision(devis, nouveau, user=user):
+            synchroniser_sans_changer_une_ligne(nouveau, user)
     if non_appliquees is not None:
         non_appliquees.extend(bilan['non_appliquees'])
     nouveau.refresh_from_db()
