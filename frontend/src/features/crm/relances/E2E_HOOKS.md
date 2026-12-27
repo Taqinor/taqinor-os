@@ -87,11 +87,11 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 |---|---|---|---|
 | `aide-frein-principal` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
 | `avertissement-reponse` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
-| `badge-famille` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.cockpit_controle.test.jsx` |
-| `badge-langue` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
-| `badge-reportee` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.cockpit_controle.test.jsx` |
-| `badge-tache` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.cockpit_controle.test.jsx` |
-| `canal-adapte` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.ciq507.test.jsx` |
+| `badge-famille` | `features/crm/relances/EnteteEtape.jsx` | 1 | `relances/RelanceEtapeRow.cockpit_controle.test.jsx` |
+| `badge-langue` | `features/crm/relances/EnteteEtape.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
+| `badge-reportee` | `features/crm/relances/EnteteEtape.jsx` | 1 | `relances/RelanceEtapeRow.cockpit_controle.test.jsx` |
+| `badge-tache` | `features/crm/relances/EnteteEtape.jsx` | 1 | `relances/RelanceEtapeRow.cockpit_controle.test.jsx` |
+| `canal-adapte` | `features/crm/relances/EnteteEtape.jsx` | 1 | `relances/RelanceEtapeRow.ciq507.test.jsx` |
 | `confirmation-reponse` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
 | `confirmer-sans-ouverture` | `features/crm/relances/PanneauFait.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.rlc3.test.jsx` (+1) |
 | `erreur-frein-principal` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
@@ -111,12 +111,12 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `ne-parle-que-darija` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `ouvrir-messagerie` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `e2e/suivi-commercial.spec.js`, `relances/RelanceEtapeRow.ciq507.test.jsx` |
 | `panneau-piece-recue` | `features/crm/relances/PanneauPiece.jsx` | 1 | `relances/parcours.test.jsx` |
-| `preference-contact` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
+| `preference-contact` | `features/crm/relances/EnteteEtape.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `proposition-perdu-junk` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
-| `raison-appeler` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
+| `raison-appeler` | `features/crm/relances/BarreGestes.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `raison-attente` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.ciq509.test.jsx` |
 | `raison-confirmer` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
-| `raison-whatsapp` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
+| `raison-whatsapp` | `features/crm/relances/BarreGestes.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `rappel-message-ouvert` | `features/crm/relances/PanneauFait.jsx` | 1 | `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.rlc3.test.jsx` |
 | `relance-etape-row` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/acceptation/aerr2.spec.js`, `pages/CrmCockpit.test.jsx`, `pages/RelancesDuJourWidget.file.test.jsx` (+5) |
 | `reponse-en-avance` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
@@ -129,9 +129,9 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `texte-touche-destinataire` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `relances/RelanceEtapeRow.cad176.test.jsx` |
 | `texte-touche-objet` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `e2e/suivi-commercial.spec.js`, `relances/RelanceEtapeRow.ciq507.test.jsx` |
 | `texte-touche-pdf` | `features/crm/relances/TexteDeTouche.jsx` | 1 | `relances/RelanceEtapeRow.ciq507.test.jsx` |
-| `touche-en-avance` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `pages/RelancesDuJourWidget.test.jsx`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
+| `touche-en-avance` | `features/crm/relances/BarreGestes.jsx` | 1 | `pages/RelancesDuJourWidget.test.jsx`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
 | `veille-proposee` | `features/crm/relances/PanneauReporter.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
-| `visite-infos` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.visite_infos.test.jsx` |
+| `visite-infos` | `features/crm/relances/EnteteEtape.jsx` | 1 | `relances/RelanceEtapeRow.visite_infos.test.jsx` |
 
 ## ToucheMessageDialog.jsx
 
@@ -279,9 +279,10 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | Accroche | Fragment attendu | Fichier | Fois | Lu par |
 |---|---|---|---|---|
 | `geste-* (data-aide)` | `` `geste-${cle}` `` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
-| `geste-noter-appel` | `data-aide={ancre('noter-appel')}` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
-| `geste-envoyer-whatsapp` | `ancre('envoyer-whatsapp')` | `features/crm/relances/RelanceEtapeRow.jsx` | 2 | `e2e/prise-en-main-parcours.spec.js`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
-| `geste-fixer-rappel` | `data-aide={ancre('fixer-rappel')}` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `relances/RelanceEtapeRow.test.jsx` |
+| `geste-noter-appel` | `data-aide={ancre('noter-appel')}` | `features/crm/relances/BarreGestes.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
+| `geste-envoyer-whatsapp` | `ancre('envoyer-whatsapp')` | `features/crm/relances/BarreGestes.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
+| `geste-envoyer-whatsapp` | `ancre('envoyer-whatsapp')` | `features/crm/relances/RelanceEtapeRow.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.test.jsx` |
+| `geste-fixer-rappel` | `data-aide={ancre('fixer-rappel')}` | `features/crm/relances/BarreGestes.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `relances/RelanceEtapeRow.test.jsx` |
 | `geste-planifier-visite` | `'geste-planifier-visite'` | `features/crm/relances/PlanifierVisiteModal.jsx` | 1 | `relances/PlanifierVisiteModal.test.jsx` |
 | `data-niveau` | `data-niveau={` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `data-etat` | `data-etat={` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
@@ -326,7 +327,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `/crm/leads?lead= (contrôle)` | `` `/crm/leads?lead=${leadId}` `` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `/crm/leads?lead= (cockpit)` | `` `/crm/leads?lead=${lead.id}` `` | `pages/crm/CrmCockpit.jsx` | 2 | `pages/CrmCockpit.test.jsx` |
 | `/crm/leads?lead= (file du jour)` | `` `/crm/leads?lead=${ligne.lead_id}` `` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.cad99.test.jsx` |
-| `/ventes/devis/nouveau?lead=` | `` `/ventes/devis/nouveau?lead=${ `` | `features/crm/relances/RelanceEtapeRow.jsx` | 2 | `relances/RelanceEtapeRow.devis_actionnable.test.jsx` |
+| `/ventes/devis/nouveau?lead=` | `` `/ventes/devis/nouveau?lead=${ `` | `features/crm/relances/BarreGestes.jsx` | 2 | `relances/RelanceEtapeRow.devis_actionnable.test.jsx` |
 | `/ventes/devis?devis=` | `` `/ventes/devis?devis=${etape.devis}` `` | `features/crm/relances/PanneauFait.jsx` | 2 | `relances/RelanceEtapeRow.test.jsx` |
-| `/visites/<id>` | `` `/visites/${etape.visite_id}` `` | `features/crm/relances/RelanceEtapeRow.jsx` | 2 | `relances/RelanceEtapeRow.visite_infos.test.jsx` |
+| `/visites/<id>` | `` `/visites/${etape.visite_id}` `` | `features/crm/relances/EnteteEtape.jsx` | 2 | `relances/RelanceEtapeRow.visite_infos.test.jsx` |
 | `/parametres` | `LIEN_CATALOGUE_REALISATIONS = '/parametres'` | `features/crm/relances/ToucheMessageDialog.jsx` | 1 | `relances/ToucheMessageDialog.test.jsx` |
