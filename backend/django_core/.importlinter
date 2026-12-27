@@ -749,6 +749,11 @@ forbidden_modules =
     apps.crm.referentiels_views
     apps.crm.site_views
     apps.crm.vues_views
+    apps.crm.archivage_views
+    apps.crm.chatter_views
+    apps.crm.masse_export_views
+    apps.crm.geo_views
+    apps.crm.liste_views
     apps.stock.models
     apps.stock.views
     apps.installations.models
