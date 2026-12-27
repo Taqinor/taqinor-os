@@ -1,4 +1,4 @@
-PAS PRÊT
+PRÊT À JUGER 2549b6bca0
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -95,6 +95,29 @@ Lus : 74bc71fc15 (B1), a4cb049155 (B3), 5f43f77a24 (B46), 037a9de1d0 (B48). Rien
 - **Facultatif** : `_batterie_saisie_a_la_main` recopie la règle de ventes (`_est_au_prix_catalogue`, `_quantite_verrouillee`) au
   lieu d'appeler un sélecteur ; le calepinage n'est pas verrouillé entre la lecture du jeton et l'écriture (deux choix
   simultanés : le dernier gagne) ; `pompe_gardee` n'est pas lié aux deux produits, à la différence du variateur.
+
+### Règle des prestations : à recopier dans `calc/classification.js` (A61)
+
+La règle serveur a changé. Tant que l'écran garde l'ancienne, « Panneau solaire bifacial sans maintenance » est un panneau au serveur et
+pas à l'écran. Remplacer `isPrestation` par ce bloc (`ENTRETIEN_RE` et `POSE_RE` ne changent pas) :
+
+```js
+// « sans maintenance », « sans pose » : le travail est nié, il n'est pas vendu.
+const TRAVAIL_NIE_RE = new RegExp(`\\bsans\\s+(?:aucune?\\s+)?(?:${ENTRETIEN_RE.source}|${POSE_RE.source})`, 'g')
+// Un kit vendu par sa puissance : « Kit installation solaire 3 kWc : 6 panneaux ».
+const KIT_KWC_RE = /\bkit\b.*\d\s*kwc\b/
+export const isPrestation = (nom) => {
+  const n = _norm(nom).replace(TRAVAIL_NIE_RE, ' ')
+  const entretien = n.search(ENTRETIEN_RE)
+  const travail = entretien >= 0 ? entretien
+    : (WATT_RE.test(n) || KIT_KWC_RE.test(n) ? -1 : n.search(POSE_RE))
+  if (travail < 0) return false
+  const avant = n.slice(0, travail)
+  return !avant.includes('fourniture') && !(_ditPanneau(avant) && !isPrestation(avant))
+}
+```
+
+Joué ici avec node sur une copie : 830 noms (les 810 textes du catalogue de semis, puis ceux du test A61), même réponse que le serveur sur tous.
 
 ### Avertissement d'un onduleur ou d'une batterie sur un pompage (A60)
 
@@ -956,7 +979,7 @@ page sortent toutes « périmées ». À rejouer sur la pile de revue au repos ;
 - Rien sans devis lié ni devis envoyé. Rien non plus quand le devis imprime une production recalculée à son rendu : le rapport garde alors son explication.
   Un brouillon lié garde sa ligne « inscrite au devis », sans la source.
 - Version du rendu 14 → 15, empreinte refigée. Tests : `test_acal_ecart_devis.py`, `test_lot90_a58_le_rapport_nomme_la_production_du_devis_recu_et_sa_source` et
-  `test_lot90_a58_un_tableau_qui_nomme_le_devis_dit_aussi_la_source`, rouges sans la phrase. 29 modules voisins : 932 tests, 4 rouges,
+  `test_lot90_a58_un_tableau_qui_nomme_le_devis_dit_aussi_la_source`, rouges sans la phrase. Modules voisins : 932 tests, 4 rouges,
   tous sur un dépôt d'image (pas de MinIO ici).
 
 ### A59, ACAL2178 clause 5 : tenue côté serveur
@@ -973,18 +996,70 @@ libre, sans produit, n'est pas comparée. Si le dossier 853 ne montre toujours r
 - Tests par la vue : `test_agr217_tva_base_legale.py::OnduleurOuBatterieAuPompageTests` (modification, création, maison sans avertissement).
 - Pas couvert : l'ajout d'une ligne par l'assistant, et la route `lignes-devis/`, que je n'ai trouvée dans aucun écran.
 
+### Les deux rouges de la CI (part 2) : corrigés
+
+- `test_forme_des_alertes` : mon A60 rendait `devis` obligatoire dans `_alertes_d_ecriture`. Il est facultatif, le test n'est pas touché (7fd1f89c0a).
+  Trois appels dans le dépôt : les deux de la vue passent le devis, le troisième est ce test.
+- `test_aucune_hausse` : `devis_apercu.py` lit le rôle rangé par `services/equipements.py`, qui importait déjà ventes. 46 fichiers, plafond
+  inchangé (886b291c29). `arbitrage_devis.py` n'importe pas ventes : il ne le cite que dans un commentaire.
+
+### A61, un vrai panneau qui parle d'entretien (M1) : corrigée
+
+- Commit 6ac402de97. Un mot de travail écrit après le panneau, après « fourniture » ou nié (« sans maintenance ») ne fait plus une prestation.
+  Un kit chiffré en kWc non plus.
+- Test `test_err_qjr570_ligne_composee.py::…::test_lot90_a61_un_panneau_qui_parle_d_entretien_reste_un_panneau` : les sept noms du critique et
+  quatre autres sont des panneaux ; neuf prestations, dont « Nettoyage des panneaux », n'en sont pas.
+- Catalogue de semis : aucun panneau ne change. Une batterie « … sans entretien, usage solaire » n'est plus vue comme une prestation ; elle reste une batterie.
+- Reste ambigu, et choisi : « Panneaux solaires : nettoyage annuel » (le travail après le panneau) est un panneau, comme sur `main`.
+
+### A62, fausse alerte 82-21 (M2) : corrigée, sans coupure
+
+- Commit 2a7a7f5689. La liste figée est relue par la règle du jour, comme le devis en face. Une coupure sur la date du devis aurait laissé la fausse
+  alerte sur une révision créée après la mise en service. La liste figée en base n'est pas réécrite.
+- Test `test_ciq620_equipements_figes.py::…::test_lot90_a62_un_nettoyage_fige_hier_n_est_pas_une_modification`, rouge sans le correctif. Un vrai changement
+  d'onduleur alerte toujours.
+- Le critique citait aussi `pompage.py::facture_du_devis` : il passe par la coupure de C8, un devis déjà parti garde son compte. Pas de test propre ; les
+  tests agricoles voisins sont verts.
+
+### A63, réponse selon que le produit est chargé (M3) : corrigée
+
+- Même commit qu'A61. Une ligne rangée « panneau » dont le nom désigne un panneau en est un, sans lire le produit. Rangée « panneau » sous un autre nom
+  (« Nettoyage annuel »), elle fait lire le produit.
+- Test `…::test_lot90_a63_meme_reponse_que_le_produit_soit_charge_ou_non`, rouge sans le correctif ; il vérifie aussi qu'un vrai panneau n'ajoute aucune requête. Ma
+  première version en ajoutait trois à l'aperçu de resynchronisation (245 pour 242) : retirée.
+- Conséquence : une ligne rangée « panneau », nommée « Panneau 550 W » mais liée à un article de service, reste un panneau, comme sur `main`.
+  L'écran la lit comme une prestation (cas « Panneau 550 W » / « Installation » de son test).
+
+### A64, « 11 panneaux pour 9 » : C16 le couvrait déjà
+
+- Le code rejoué, 2426f9751, ne contient ni e5139df618 ni f97cb07a81 (`git merge-base --is-ancestor`).
+- Test par la route `ecarts-devis/` (e9e95bb50d) : `test_api_equipements.py::…::test_lot90_a64_un_nettoyage_range_panneau_n_est_pas_compte`. 9 avec C16 ; en retirant
+  C16, `11 != 9`. La pose du calepinage est fournie par une doublure. À rejouer à l'écran sur les devis 907 et 919.
+
+### Points optionnels du critique : mon avis (rien corrigé)
+
+- **Arrondi du taux sans batterie** : laisser. Diviser les sommes brutes est plus juste ; l'écart possible est d'une unité à la 4e décimale, à une nouvelle simulation.
+- **`economie_ci._est_panneau`** : à aligner dans un lot à part. Il dit « prestation » si la ligne OU le produit le dit : un vrai panneau dont la ligne s'appelle
+  « Entretien inclus » n'y est pas compté. Cas rare ; l'aperçu sans devis suit la règle neuve, ce qui est voulu.
+- **« Structure de montage pour panneaux » non rangée `structure`** : à corriger dans un lot à part. Son nombre ne suit pas celui des panneaux. Aucun nom du catalogue
+  de semis n'est touché.
+- **Commande à blanc sur toutes les sociétés** : laisser. Elle ne fait que lire, et `--company` existe.
+- **Exception avalée dans `suivre_le_lien_calepinage`** : laisser. Poser un lien ne doit pas échouer à cause d'une étude, et l'erreur est journalisée avec sa trace.
+- **Table `ventes_devis` en SQL brut dans `lecture_liste`** : laisser. L'ORM la traversait déjà, et c'est ce SQL qui tient les temps d'A57.
+
 ## Gardes avant la dernière poussée
 
-Rejouées après fusion de `dev-lot90` (3f2c955dd8) : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`,
+Rejouées après fusion de `dev-lot90` (703c51eea9) : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`,
 `codemap_fingerprint --check`, `lint-imports` (22 contrats tenus), `check_duplicats_litteraux`, `check_money_rounding` : verts.
-`ci_guards.py backend-lint-fast` : vert, code 0. `ci_guards.py stage-names` : deux rouges, déjà là sans ce code, faute des outils
-Windows que ces tests appellent.
+`ci_guards.py backend-lint-fast` : vert, code 0. `ci_guards.py stage-names` : pas rejoué depuis C17 (deux rouges alors, outils Windows absents).
 
-Suites jouées sur C14 à C17, avant cette fusion : `test_conception_lead` (219, OK) ; `test_api_generer_devis`, `test_acal_devis_revise_evenement`,
-`test_devis_sent`, `test_reviser_devis_service` (OK) ; `test_pv78_conception_lead`, `test_err_qjr570_ligne_composee`,
-`test_qj15_variants`, `test_api_sync_devis` (167, OK) ; `test_acal_ecart_devis` et les modules `split` et `moteur_golden` (106, deux rouges :
-`test_moteur_golden_legacy` et `test_split_devis_solar`, empreintes HTML propres à cet environnement). Rejoués après la fusion : les tests du lot 90 de
-`test_err_qjr570_ligne_composee` et `test_api_sync_devis` (23, OK).
+Rejoués après la fusion, modules entiers : `test_err_qjr570_ligne_composee`, `test_ciq620_equipements_figes`, `test_qx21_edition_atomique`,
+`test_classification_parity`, `test_dimensionnement_exemples` (99, OK) ; `test_agr217_tva_base_legale`, `test_imports_croises_ventes`,
+`test_calepinage_purete`, les modules agricoles, `test_agnr40_atomic_idempotent`, `test_adev21_portee_lignes` (392, OK) ;
+`test_acal_resync_annonce`, `test_api_sync_devis`, `test_calx390_budgets_requetes`, `test_acal_ecart_devis` (206, OK) ;
+`test_api_equipements` (34, OK).
 
-Suite complète `ventes` et `documents`, jouée avant C14 : rouges seulement dans des modules qui demandent MinIO, absent ici, et dans ces mêmes empreintes. Les huit
-parts de `backend-tests` de la CI étaient vertes sur `dev-lot90` à 3f2c955dd8, avant C14 à C17 et le correctif du 500 : la CI doit rejouer ceux-là.
+Avant la fusion, sur A61 à A63 : 105 modules lecteurs d'un classement ou d'un budget de requêtes (3 170 tests). Un rouge : le rendu témoin
+`test_split_devis_solar`, rouge aussi sur `main` ici (A55). Deux modules mis à part : `test_acal_dossier_reglementaire_generation` (5 rouges, dépôt de fichier,
+pas de MinIO) et `test_ciq101_produit_ci` (test de migration, mes bases sont créées sans les migrations). La CI doit les juger. Après ce passage, la règle
+d'A61 n'a gagné que le cas du kit en kWc.
