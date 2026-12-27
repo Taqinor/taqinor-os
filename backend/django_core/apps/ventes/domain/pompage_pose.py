@@ -68,16 +68,16 @@ def diagnostic_plan_pose_pompage(devis, *, kwc=None):
             return dict(plan), ''
         return None, 'aucun plan rangé au devis'
     try:
-        from apps.calepinage.selectors_devis import productible_pose_servi
+        from apps.calepinage.selectors_devis import motif_sans_pose, productible_pose_servi
         servi = productible_pose_servi(
             devis.pk, getattr(devis, 'company', None),
             tolerance_kwc_ratio=TOLERANCES['kwc_calepinage_ratio'])
+        if servi is None:
+            return None, motif_sans_pose(devis.pk, getattr(devis, 'company', None))
     except Exception:  # noqa: BLE001 — lecture cross-app, jamais bloquante (D-ENF22-BLE001)
         logger.warning('plan de pose illisible (devis %s)',
                        getattr(devis, 'pk', None), exc_info=True)
         return None, 'calepinage illisible'
-    if servi is None:
-        return None, 'aucun calepinage lié'
     return _plan_depuis_servi(servi, kwc)
 
 

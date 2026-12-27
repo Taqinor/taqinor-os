@@ -117,7 +117,18 @@ def lier_devis(calepinage, devis_id, *, user=None, ancien_abandonne=None):
     # CAL26 — ancien → nouveau, par la primitive `records`.
     journaliser_lien_devis(calepinage, ancien=ancien_devis,
                            nouveau=devis.pk, user=user)
+    etudes_suivent_le_lien(company.pk, ancien_devis, devis.pk)
     return calepinage
+
+
+def etudes_suivent_le_lien(company_id, *devis_ids):
+    """Lot 90, A12 — une fois le lien validé (posé ou retiré), chaque brouillon concerné relit ses études."""
+    from django.db import transaction
+
+    from apps.ventes.services import suivre_le_lien_calepinage
+
+    for devis_id in filter(None, devis_ids):
+        transaction.on_commit(lambda pk=devis_id: suivre_le_lien_calepinage(pk, company_id))
 
 
 def relier_au_devis_revise(ancien, nouveau, *, user=None):

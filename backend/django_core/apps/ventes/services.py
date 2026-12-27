@@ -340,6 +340,7 @@ rafraichir_etude_horaire = _etudes.rafraichir_etude_horaire
 rafraichir_etude_horaire_devis = _etudes.rafraichir_etude_horaire_devis
 rafraichir_dimensionnement_devis = _etudes.rafraichir_dimensionnement_devis
 rafraichir_etudes_du_devis = _etudes.rafraichir_etudes_du_devis
+suivre_le_lien_calepinage = _etudes.suivre_le_lien_calepinage
 compute_marge_snapshot = _etudes.compute_marge_snapshot
 refresh_marge_snapshot = _etudes.refresh_marge_snapshot
 # ACAL992 — la porte unique de chiffrage d'une conception (lue par apps/calepinage).
