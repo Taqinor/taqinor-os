@@ -609,6 +609,29 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
     expect(base.ville).toBe('Agadir')
   })
 
+  // La même fiche, rouverte depuis une ligne de liste À JOUR : l'écran montre « Agadir », et « Fès » y est une vraie saisie.
+  it.each([['relecture encore en échec', 'panne'], ['relecture rendue après la frappe', 'ok']])(
+    'fiche fermée pendant la panne, rouverte depuis une ligne à jour (%s) : « Fès » retapé par-dessus « Agadir » part', async (_, relecture) => {
+      lecture = 'panne'
+      const premiere = await remettre('jamais écrit')
+      premiere.unmount()
+      await attendre(0)
+      collegue('Agadir'); envoi = 'ok'; lecture = relecture
+      const h = ouvrir({ ...base })
+      act(() => { h.result.current.loadFresh(1) })
+      expect(h.result.current.field('ville')).toBe('Agadir')
+      taper(h, { ville: 'Fès' })
+      expect(h.result.current.dirty).toBe(true)
+      await attendre(DELAI_MS)
+      expect(envois().slice(1)).toEqual([{ ville: 'Fès' }])
+      expect(base.ville).toBe('Fès')
+      expect(h.result.current.field('ville')).toBe('Fès')
+      expect(h.result.current.saveState).toBe('saved')
+      await attendre(20 * DELAI_MS)
+      expect(envois()).toHaveLength(2)
+      expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
+    })
+
   it('page rechargée après la panne, envoi écrit : « Fès » revient comme brouillon et part au premier geste', async () => {
     lecture = 'panne'
     const premiere = await remettre('écrit')

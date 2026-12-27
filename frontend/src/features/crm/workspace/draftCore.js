@@ -189,47 +189,68 @@ export function currentFields(state) {
   return out
 }
 
-export function dirtyKeys(state) {
-  // Saleté CANONIQUE : une clé du draft textuellement différente mais
-  // numériquement égale au serveur ('800' vs '800.00') n'est PAS sale — on
-  // n'envoie rien, mais l'AFFICHAGE garde toujours le texte tapé (SET_FIELD).
-  // MAJEUR2 — un champ en cours d'envoi n'est enregistré qu'à la réponse : retaper l'ancienne valeur entre-temps reste
-  // à envoyer (l'envoi en vol, lui, écrira l'autre). De même si l'envoi vient d'une autre fenêtre (`ailleurs`) : l'ancienne
-  // valeur lue avant lui ne dit pas ce que le serveur aura après. Et de même pour un champ `aConfirmer`.
-  return Object.keys(state.draft || {}).filter((k) => enCours(state, k) || !canonEq(state.draft[k], referenceDe(state, k))
-    || (!has(state.doutes, k) && state.aConfirmer?.includes(k)))
-}
+// ── Que faire d'un champ ? ───────────────────────────────────────────────────
+// Par champ, la fiche connaît :
+//   · la valeur ENREGISTRÉE qu'elle tient, `server[k]` : la dernière que le serveur lui a montrée (ligne de liste, lecture,
+//     réponse d'une écriture). Sans brouillon, c'est elle que l'écran affiche ;
+//   · la valeur VOULUE, `draft[k]` : la dernière frappe, affichée telle quelle ;
+//   · les envois à l'ISSUE INCONNUE, `doutes[k].valeurs` : partis sans réponse, peut-être écrits quand même ;
+//   · une écriture du champ EN ROUTE : `inflight` (cette fiche) ou `ailleurs` (fiche fermée avant la réponse, liste, kanban).
+// Le REPÈRE d'une frappe est la valeur enregistrée que la fiche tient QUAND ELLE EST FAITE. Sans doute, `server[k]` le donne.
+// Un doute le fige dans `doutes[k].origine` : posé au départ de l'envoi perdu, reposé à chaque frappe (`SET_FIELD`), jamais
+// entre deux — une fiche reçue ensuite est jugée par `accueillir`, elle ne change pas une valeur remise en saisie à envoyer.
+//
+//   voulue ≠ repère              ENVOYER, toujours : un doute ne retient jamais une saisie.
+//   voulue = repère, sans doute  RIEN, et la valeur suivante du serveur est adoptée. (Brouillon retrouvé sur une fiche pas
+//                                encore relue, `aConfirmer` : ENVOYER, cette copie ne dit pas ce que le serveur a.)
+//   voulue = repère, un doute    RELIRE D'ABORD. Le serveur porte un envoi perdu : la valeur voulue part. Il porte le
+//                                repère : rien. Il porte autre chose : un collègue a écrit, sa valeur est ADOPTÉE.
+//   pas de frappe, `remise`      de même RELIRE D'ABORD : le repère était voulu quand la fiche a été fermée.
+//   écriture du champ en route   une saisie part ; sinon ATTENDRE la réponse, qui dira s'il reste quelque chose à enregistrer.
 const enCours = (state, k) => has(state.inflight, k) || has(state.ailleurs, k)
-// La valeur dont une saisie se distingue : la dernière que le serveur a confirmée.
-const referenceDe = (state, k) => (has(state.doutes, k) ? state.doutes[k].origine : state.server?.[k])
+const repereDe = (state, k) => (has(state.doutes, k) ? state.doutes[k].origine : state.server?.[k])
 
-// Remise à la valeur d'origine pendant qu'une écriture partie d'ailleurs est en route : c'est la réponse de celle-ci qui dira
-// s'il reste quelque chose à enregistrer.
-export const clesAEnvoyer = (state) => dirtyKeys(state).filter((k) => (
-  !has(state.ailleurs, k) || has(state.inflight, k) || !canonEq(state.draft[k], referenceDe(state, k))))
+function decision(state, k) {
+  const voulue = has(state.draft, k)
+  const saisie = voulue && !canonEq(state.draft[k], repereDe(state, k))
+  if (enCours(state, k)) {
+    // MAJEUR2 — un champ que cette fiche envoie n'est enregistré qu'à la réponse : l'ancienne valeur retapée entre-temps
+    // reste à envoyer (l'envoi en vol, lui, écrira l'autre).
+    if (saisie || (voulue && has(state.inflight, k))) return 'envoyer'
+    return voulue ? 'attendre' : 'rien'
+  }
+  if (saisie) return 'envoyer'
+  if (has(state.doutes, k)) return voulue || state.doutes[k].remise ? 'relire' : 'rien'
+  return voulue && state.aConfirmer?.includes(k) ? 'envoyer' : 'rien'
+}
+
+// Saleté CANONIQUE : une clé du draft textuellement différente mais numériquement égale à son repère ('800' vs '800.00')
+// n'est PAS sale — on n'envoie rien, mais l'AFFICHAGE garde toujours le texte tapé (SET_FIELD). Est sale ce qui part, et
+// ce qui attend la réponse d'une écriture en route.
+export function dirtyKeys(state) {
+  return Object.keys(state.draft || {}).filter((k) => ['envoyer', 'attendre'].includes(decision(state, k)))
+}
+export const clesAEnvoyer = (state) => Object.keys(state.draft || {}).filter((k) => decision(state, k) === 'envoyer')
+// Rien à envoyer, une relecture à faire.
+export const aVerifier = (state) => Object.keys(state.doutes || {}).filter((k) => decision(state, k) === 'relire')
 
 // `state.aConfirmer` — les champs d'un brouillon retrouvé dans la session, posé sur une fiche pas encore relue : une vraie
 // saisie, à enregistrer même égale à cette copie, jusqu'à ce qu'une réponse du serveur porte le champ.
 //
-// `state.doutes` — un envoi resté SANS RÉPONSE a peut-être été écrit. Par champ : `origine` = la valeur confirmée avant lui,
-// `valeurs` = celles des envois perdus depuis, `remise` = l'utilisateur veut l'origine (elle n'est alors plus dans le draft).
-// Une autre valeur que l'origine est une saisie, elle part. L'origine, elle, ne part JAMAIS sans relire (`accueillir`) : un
-// collègue a pu écrire entre-temps.
+// `state.doutes` — un envoi resté SANS RÉPONSE a peut-être été écrit. Par champ : `origine` = le repère (ci-dessus),
+// `valeurs` = celles des envois perdus depuis, `remise` = le repère était voulu quand le brouillon a été rangé (il n'est
+// alors plus dans le draft). Le repère ne part JAMAIS sans relire (`accueillir`) : un collègue a pu écrire entre-temps.
 function douter(state, envoyees) {
   const doutes = { ...state.doutes }
   for (const [k, valeur] of Object.entries(envoyees)) {
     if (k === 'stage' || !TRACKED_KEYS.includes(k)) continue
     const { valeurs = [], remise = false } = doutes[k] || {}
-    doutes[k] = { origine: referenceDe(state, k), valeurs: valeurs.some((x) => memeValeur(x, valeur)) ? valeurs : [...valeurs, valeur], remise }
+    doutes[k] = { origine: repereDe(state, k), valeurs: valeurs.some((x) => memeValeur(x, valeur)) ? valeurs : [...valeurs, valeur], remise }
   }
   return doutes
 }
 // Le serveur range un texte sans ses espaces de bord.
 const memeValeur = (a, b) => canonEq(a, b) || canonEq(String(a ?? '').trim(), String(b ?? '').trim())
-
-// Les champs dont l'origine est voulue alors qu'un envoi perdu a pu la remplacer : rien à envoyer, une relecture à faire.
-export const aVerifier = (state) => Object.keys(state.doutes || {}).filter((k) => !enCours(state, k)
-  && (has(state.draft, k) ? canonEq(state.draft[k], state.doutes[k].origine) : state.doutes[k].remise))
 
 // Ce qui se garde en session : la seule saisie à enregistrer, et les doutes. Un envoi en route y compte déjà comme perdu
 // (`enRoute`) : si la page est rechargée, sa réponse n'arrivera jamais.
@@ -815,9 +836,12 @@ export function reducer(state, action) {
       // Une frappe après une confirmation « ✓ Enregistré » remet le chip global
       // à « idle » ; on ne dégrade jamais 'saving'/'error' ici.
       const saveState = state.saveState === 'saved' ? 'idle' : state.saveState
-      // Une frappe remplace le brouillon retrouvé, et ce que l'on voulait après un envoi perdu.
+      // Une frappe remplace le brouillon retrouvé, et ce que l'on voulait après un envoi perdu. Elle se juge contre la valeur
+      // enregistrée que la fiche tient MAINTENANT (cf. `decision`) : le repère d'un doute plus ancien ne vaut plus pour elle.
       const aConfirmer = (state.aConfirmer || []).filter((k) => k !== key)
-      const doutes = has(state.doutes, key) ? { ...state.doutes, [key]: { ...state.doutes[key], remise: false } } : state.doutes
+      const doutes = has(state.doutes, key)
+        ? { ...state.doutes, [key]: { ...state.doutes[key], origine: state.server?.[key], remise: false } }
+        : state.doutes
       return apaiser({ ...state, draft, saveState, aConfirmer, doutes, touched: true })
     }
 
