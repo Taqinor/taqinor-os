@@ -1883,9 +1883,9 @@
   .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) { position: static; margin-bottom: 0; }
   /* Lot 90 (ACAL1307) — le pied à question ou à encadré (631 px) couvrait la liste ; décollé, il emportait aussi le bouton. Seule la
      rangée « bouton + Devis lié » reste collée : les boîtes qui l'entourent s'effacent (`display: contents`) pour qu'elle colle au
-     bas de la CARTE, tout le reste défile avec la page. */
+     bas de la CARTE, tout le reste défile avec la page. B41 : descendant, pas enfant direct (un `<span>` s'intercale) — sinon 8 points = bouton hors écran. */
   .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)), .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) > .cdoc-devis,
-  .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) > .cdoc-devis > [data-testid='cal-bouton-devis'] { display: contents; }
+  .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) > .cdoc-devis [data-testid='cal-bouton-devis'] { display: contents; }
   .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) .cal-devis-action {
     position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 16px;
     padding: 8px 0; margin: 0; background: var(--cal-surface); border-top: 1px solid var(--cal-filet);
