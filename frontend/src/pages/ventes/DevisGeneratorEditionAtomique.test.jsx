@@ -6,7 +6,7 @@
 //
 // Run : npx vitest run src/pages/ventes/DevisGeneratorEditionAtomique.test.jsx
 import { describe, it, expect, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
@@ -45,4 +45,24 @@ describe('QJR544 — une édition = un seul replace-lines', () => {
     expect(extra.etude_params).toEqual(expect.objectContaining({ scenario: 'Sans batterie' }))
     expect(ventesApi.patchDevis).not.toHaveBeenCalled()
   })
+
+  it('lot 90 (B80) — une page du catalogue répond 502 : l’échec est dit, les lignes gardent leur désignation, « Réessayer » relit', async () => {
+    const rouvert = devisRouvert('exemple_envoye')
+    ventesApi.getDevisById.mockResolvedValue(rouvert)
+    const lecture = stockApi.getProduits.getMockImplementation()
+    stockApi.getProduits.mockImplementation(() => Promise.reject({ response: { status: 502 } }))
+    renderEdition(rouvert.data.id)
+    const alerte = await screen.findByText(/Le catalogue des produits n’a pas pu être lu/, {}, { timeout: 15000 })
+    const produits = () => [...document.querySelectorAll('td[data-label="Produit (stock)"] button')]
+    expect(produits().length).toBeGreaterThan(0)
+    for (const b of produits()) expect(b).not.toHaveTextContent('— Produit —')
+    await userEvent.click(produits()[0])
+    await userEvent.type(await screen.findByPlaceholderText(/Chercher un produit/), 'panneau')
+    expect(document.body).not.toHaveTextContent('Aucun produit pour')
+    await userEvent.keyboard('{Escape}')
+    stockApi.getProduits.mockImplementation(lecture)
+    await userEvent.click(within(alerte.closest('[role="alert"]')).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(/Le catalogue des produits n’a pas pu être lu/)).toBeNull())
+    expect(produits()[0]).not.toHaveTextContent('— Produit —')
+  }, 40000)
 })

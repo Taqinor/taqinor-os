@@ -7,6 +7,7 @@
 import { Button, RelationCounters } from '../../../ui'
 import { formatDateTime, formatDate } from '../../../lib/format'
 import { heureMaroc } from '../../../lib/dateLocale'
+import { useCatalogueNonLu } from '../../../hooks/useCatalogueProduits'
 import BandeauConception from './BandeauConception'
 
 export default function BandeauxEdition({
@@ -14,6 +15,7 @@ export default function BandeauxEdition({
   handleSubmit, brouillonProposable, restored, handleRestoreDraft, discard, savedAt, refsLoading,
   loadFailed, saleWarnings, dirty = false, confirm = null, enregistrer = null,
 }) {
+  const relireCatalogue = useCatalogueNonLu() // lot 90 (B80)
   // E7d (revue lot 4, M4) — des modifications NON enregistrées à l'écran : « Mettre à
   // jour » (qui recharge le brouillon ENREGISTRÉ) demande d'abord — enregistrer puis
   // mettre à jour, ou annuler — et n'efface jamais une saisie en silence.
@@ -170,6 +172,12 @@ export default function BandeauxEdition({
       {loadFailed.length > 0 && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           Échec du chargement : {loadFailed.join(', ')}. Vérifiez votre connexion puis rechargez la page.
+        </div>
+      )}
+      {relireCatalogue && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          <span>Le catalogue des produits n’a pas pu être lu. Les lignes du devis sont gardées telles quelles.</span>
+          <Button type="button" size="sm" variant="outline" onClick={relireCatalogue}>Réessayer</Button>
         </div>
       )}
       {/* ZSAL9 — avertissements de vente (client/produits) : bannière non

@@ -40,7 +40,7 @@ import {
 } from '../../features/ventes/etudePompagePreviewPur'
 import { entreesPompageDuLead, appliquerSaisiePompageLead } from '../../features/ventes/quote/entreesPompageLead'
 import crmApi from '../../api/crmApi'
-import stockApi from '../../api/stockApi'
+import { useCatalogueProduits } from '../../hooks/useCatalogueProduits'
 import ventesApi from '../../api/ventesApi'
 import parametresApi from '../../api/parametresApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
@@ -313,7 +313,7 @@ function EcranDevis({
   const clientsConnus = (clientArrivee
     && !clients.some(c => String(c.id) === String(clientArrivee.id)))
     ? [...clients, clientArrivee] : clients
-  const [produits, setProduits] = useState([])
+  const { produits, setProduits, lireProduits } = useCatalogueProduits() // lot 90 (B80)
   // STKCAT10 — LES STRUCTURES RÉELLEMENT SÉLECTIONNABLES de la société (non
   // archivées, chiffrées, de catégorie typée « structure »). Une seule et même
   // liste sert le sélecteur à l'écran ET la validation de l'id épinglé sur le
@@ -818,10 +818,9 @@ function EcranDevis({
         .then((d) => setClients(d?.results ?? d)).catch(() => { fail('clients'); throw 0 }),
       fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getLeads({ page, page_size: pageSize }).then((r) => r.data))
         .then((d) => setLeads(d?.results ?? d)).catch(() => { fail('leads'); throw 0 }),
-      fetchAllPages((page, { page_size: pageSize } = {}) => stockApi.getProduits({ page, page_size: pageSize }).then((r) => r.data))
-        .then(setProduits).catch(() => { fail('produits'); throw 0 }),
+      lireProduits(),
     ]).finally(() => setRefsLoading(false))
-  }, [])
+  }, [lireProduits])
 
   // Table par défaut du simulateur une fois le stock chargé — T4-U3-006 : celle du MARCHÉ.
   const { proposerRemplacementLignes } = useGabaritMarche({
