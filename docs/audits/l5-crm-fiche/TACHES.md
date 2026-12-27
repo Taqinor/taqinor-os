@@ -1,14 +1,17 @@
 # CRM partie 1 (fiche du lead, liste des leads) : les tâches, dans l'ordre
 
-Écrit le 27/12/2026. Seul cahier des charges des sessions cloud qui codent. Sources : `STANDARDS-CODE.md` (règles S-xx), `recherche/SYNTHESE.md` § 3 (exigences EX-xx), `maquette/CHOIX.md` et `maquette/VERDICT.md`, `comprendre/*.md` (défauts), `docs/PLAN2.md` (CRXB), la note de frontière de la session « suivi » (D1 à D5). 74 lots, 247 tâches : file serveur 24 lots et 76 tâches, file écran 50 lots et 171 tâches.
+Écrit le 27/12/2026, remis à jour le 27/12/2026 au soir sur la maquette version 5. Seul cahier des charges des sessions cloud qui codent. Sources : `STANDARDS-CODE.md` (règles S-xx), `recherche/SYNTHESE.md` § 3 (exigences EX-xx), `maquette/maquette.html` version 5 (source `maquette/maquette-source.html`), `maquette/CHOIX.md`, `maquette/VERDICT.md` et `maquette/VERDICT-V4.md`, `recherche/beaute-2.md` (gestes 1 à 22), `docs/audits/l5-crm-commun/jetons-maquette.css` (valeurs de style), `comprendre/*.md` (défauts), `docs/PLAN2.md` (CRXB), la note de frontière de la session « suivi » (D1 à D5). 86 lots, 270 tâches : file serveur 29 lots et 81 tâches, file écran 57 lots et 189 tâches (comptés par script).
 
 ## Comment s'en servir
 
 - Deux sessions en parallèle, une par file : **serveur** = `backend/django_core/apps/crm`, **écran** = `frontend`. Une seule PR ouverte à la fois par file. Au plus 5 tâches par agent. Lire `STANDARDS-CODE.md` avant le premier lot.
 - Fichiers hors de ces deux dossiers : la file serveur seule touche les gardes de `scripts/`, sauf `check_tests_source_regex.py` (file écran). `liste_page1_non_paginees.txt` est lue par les deux files : relire `origin/main` avant de l'éditer.
 - Un lot = un sujet = une PR. Jamais un rangement et un changement de comportement dans la même PR (S-07, S-46).
-- « Bloqué par 1752 » = oui : ne pas commencer tant que la PR 1752 n'est ni fusionnée ni fermée (S-08). Vue ouverte et en brouillon le 27/12/2026.
-- « Écran visible » : jugé sur l'ERP d'essai avant fusion, et fusionné seulement après un mot de Reda.
+- **La PR 1752 est fusionnée dans `main` depuis le 27/12/2026 (10:15 UTC).** Elle ne bloque plus aucun lot. La colonne « Bloqué par 1752 » dit « levé » pour les lots qui l'attendaient : ils gardent leurs autres dépendances. S11 (serveur) et E35 (écran) passent avant eux, car ils refont les captures et le gel sur le code d'après la fusion. Les numéros de ligne et les tailles écrits ici datent d'avant : les relire sur `main`.
+- **Maquette : accord donné par Reda le 27/12/2026 sur la version 5** (« Oui, passe aux tâches »). Aucun lot n'attend plus ce mot. Pas d'essai préalable avec la commerciale (sa réponse du même jour).
+- **« Écran visible » : deux accords seulement, à la fin** (réponse de Reda du 27/12/2026, « tout d'un coup à la fin »). Ces lots s'empilent sur une branche d'assemblage par écran, sans fusion dans `main` : `l5-crm-fiche/ecran-liste` (E29 à E34, E51, E52), puis `l5-crm-fiche/ecran-fiche` (E42 à E49, E53, E54, E56). Chaque lot reste une PR dirigée vers cette branche, jugée par la CI et sur l'ERP d'essai. Reda voit la liste entière, puis la fiche entière ; après chaque accord, une seule PR porte l'écran dans `main`.
+- Branche d'assemblage : y reporter `main` au moins avant chaque nouveau lot, et une dernière fois avant de montrer l'écran. `ecran-fiche` part de `main` une fois la liste fusionnée ; si l'accord sur la liste tarde, elle part de `ecran-liste`.
+- Les lots de gel, de défaut, de rangement et de nettoyage fusionnent dans `main` un par un. Un lot DÉFAUT qui change ce que la commerciale voit le dit dans sa PR, avec une ligne écrite pour elle.
 - Les identifiants L5F sont provisoires. En passant dans un plan, chaque tâche prend le numéro du plan propriétaire.
 - Ce chantier ne déploie rien. Seul lui modifie `models.py` et les migrations du CRM. `webhooks.py` et les fichiers `cadence_*` ne sont pas réorganisés.
 - Chemins courts, valables partout ci-dessous : `crm/` = `backend/django_core/apps/crm/` ; `leads/` = `frontend/src/pages/crm/leads/` ; `views/` = `leads/views/` ; `workspace/` = `frontend/src/features/crm/workspace/` ; `src/` = `frontend/src/` ; `styles/` = `frontend/src/styles/lead/`. « (neuf) » = le fichier n'existe pas encore.
@@ -19,13 +22,13 @@
 
 **Contrôle R** (tout RANGEMENT). Tests existants verts sans changer une attente (S-43). Aucun fichier `golden/` modifié (S-47). Un déplacement par commit, relu avec `git diff --color-moved=zebra`. Serveur : schéma d'API entier identique avant et après (S-05), `makemigrations --check --dry-run` sans changement, `lint-imports` vert, budgets 15 et 16 tenus. Écran : accroches des tests et des e2e inchangées (S-34), `npm run build` et `leads.spec.js` verts.
 
-**Contrôle E** (tout ÉCRAN). Trois leads d'essai (creux, moyen, professionnel), à 1440 × 900 avec le menu de l'ERP ouvert (240 px) et à 390 × 844, capture posée à côté de la maquette. Un relecteur neuf rend son verdict. Les gestes protégés (SYNTHESE § 3.4) sont tous rejoués. Aucun geste d'aujourd'hui ne disparaît sans être nommé dans la PR (VERDICT, D2).
+**Contrôle E** (tout ÉCRAN). Trois leads d'essai (creux, moyen, professionnel), à 1440 × 900, 1366 × 768 et 390 × 844, capture posée à côté de la maquette version 5 (menu de l'ERP réduit à 76 px, comme elle) ; puis à 1440 avec le menu ouvert (240 px) : rien de coupé. Un relecteur neuf rend son verdict. Les gestes protégés (SYNTHESE § 3.4) sont tous rejoués, sauf les touches 1 à 4, retirées par décision (E55). Couleurs, ombres, rayons et tailles viennent des variables du fichier de jetons, jamais d'une valeur écrite sur place. Aucun geste d'aujourd'hui ne disparaît sans être nommé dans la PR (VERDICT, D2).
 
 **Toujours vrai.** Étapes lues dans `STAGES.py` ou `stages.js`. Lecture entre applications par `selectors.py`, écriture par `services.py`. Tout filtré par société et par portée. Aucun prénom en dur, aucun nom de client. L'erreur désigne son champ. Une liste ne se vide jamais sur une relecture en échec. Aucune touche seule ne détruit ni ne masque.
 
 ## A. Ordre des lots
 
-« Reda » = le lot, ou une de ses tâches, attend sa réponse. L'ordre de chaque file est celui du tableau, sauf E50, qui se place dès que S19 est fusionné.
+« Reda » = le lot, ou une de ses tâches, attend sa réponse. « à la fin » = son accord se donne une fois, sur l'écran entier. L'ordre de chaque file est celui du tableau, sauf E50, qui se place dès que S19 est fusionné. Pendant qu'une branche d'assemblage avance, les lots de `main` de la même file peuvent continuer.
 
 | Lot | File | Sujet | Type | Dépend de | Bloqué par 1752 | Plan | Tâches | Reda |
 |---|---|---|---|---|---|---|---|---|
@@ -33,26 +36,31 @@
 | S02 | serveur | Figer la forme des vues et les budgets de requêtes | GEL | S01 | non | LEAD | 4 | non |
 | S03 | serveur | Découper `serializers.py`, premier temps : déplacer sans retoucher | RANGEMENT | S01, S02 | non | TRANSVERSE | 5 | non |
 | S04 | serveur | Découper `serializers_lead.py`, second temps : extraire | RANGEMENT | S03 | non | LEAD | 2 | non |
+| S25 | serveur | Servir le nombre de jours ouvrés de retard | ÉCRAN, partie serveur | S04 | non | LEAD | 1 | non |
 | S05 | serveur | Le délai de premier contact ignore les perdus et les opposés | DÉFAUT | S01 | non | LEAD | 3 | non |
 | S06 | serveur | Des compteurs exacts servis en une requête | DÉFAUT | S01, S02 | non | LEAD | 3 | non |
 | S07 | serveur | Le rapprochement avec un client ne lit plus tous les clients | DÉFAUT | S01 | non | LEAD | 2 | non |
 | S08 | serveur | Nettoyer le code mort et triple côté serveur | NETTOYAGE | S05, S07 | non | LEAD | 3 | non |
-| S09 | serveur | Rendre au suivi ce qui est à lui (hors `views.py`) | RANGEMENT | S05 | non | TRANSVERSE | 3 | non |
+| S09 | serveur | Rendre au suivi ce qui est à lui (hors `views.py`) | RANGEMENT | S05 ; SS05 du suivi pour les 2 dernières | non | TRANSVERSE | 3 | non |
 | S10 | serveur | Convertir les quatre validateurs de portée écrits à la main | NETTOYAGE | S03 | non | TRANSVERSE | 2 | non |
-| S11 | serveur | Refaire les captures après la PR 1752 | GEL | S01, S02, PR 1752 fusionnée | oui | LEAD | 2 | non |
-| S12 | serveur | Sortir de `views.py` les vues qui ne sont pas le lead | RANGEMENT | S11 | oui | TRANSVERSE | 4 | non |
-| S13 | serveur | Ranger `LeadViewSet` par thème, sans changer la classe | RANGEMENT | S12 | oui | TRANSVERSE | 5 | non |
-| S14 | serveur | Une seule règle pour la prochaine touche | RANGEMENT | S13 | oui | TRANSVERSE | 2 | non |
-| S15 | serveur | Alléger les méthodes trop longues de la fiche | RANGEMENT | S13, S14 | oui | TRANSVERSE | 3 | non |
-| S16 | serveur | Découper `models.py`, premier lot : validateurs et référentiels | RANGEMENT | S11 | oui | TRANSVERSE | 4 | non |
-| S17 | serveur | Découper `models.py`, second lot : journal, liens publics, satellites | RANGEMENT | S16 | oui | LEAD | 3 | non |
-| S18 | serveur | Fermer la frontière du CRM vers les ventes | RANGEMENT | S13 | oui | TRANSVERSE | 3 | non |
-| S19 | serveur | La recherche du serveur trouve le client | DÉFAUT | S13 | oui | LEAD | 4 | non |
-| S20 | serveur | Une liste explicite des champs servis et écrits | DÉFAUT | S13, S17 | oui | LEAD | 3 | non |
-| S21 | serveur | Côté serveur du journal d'appel et des messages préparés | ÉCRAN | S15 | oui | LEAD | 2 | non |
-| S22 | serveur | Nettoyer les doublons serveur restants | NETTOYAGE | S15, S20 | oui | LEAD | 4 | non |
-| S23 | serveur | Élargir la garde de la carte du code aux modules neufs | NETTOYAGE | S17 | oui | TRANSVERSE | 1 | non |
-| S24 | serveur | Deux règles que Reda doit trancher | DÉFAUT | S17 | oui | LEAD | 2 | oui |
+| S11 | serveur | Refaire les captures après la PR 1752 | GEL | S01, S02, PR 1752 (faite) | levé | LEAD | 2 | non |
+| S12 | serveur | Sortir de `views.py` les vues qui ne sont pas le lead | RANGEMENT | S11 | levé | TRANSVERSE | 4 | non |
+| S13 | serveur | Ranger `LeadViewSet` par thème, sans changer la classe | RANGEMENT | S12 | levé | TRANSVERSE | 5 | non |
+| S14 | serveur | Une seule règle pour la prochaine touche | RANGEMENT | S13, SS09 et SS10 du suivi | levé | TRANSVERSE | 2 | non |
+| S15 | serveur | Alléger les méthodes trop longues de la fiche | RANGEMENT | S13, S14 | levé | TRANSVERSE | 3 | non |
+| S16 | serveur | Découper `models.py`, premier lot : validateurs et référentiels | RANGEMENT | S11 | levé | TRANSVERSE | 4 | non |
+| S17 | serveur | Découper `models.py`, second lot : journal, liens publics, satellites | RANGEMENT | S16 | levé | LEAD | 3 | non |
+| S18 | serveur | Fermer la frontière du CRM vers les ventes | RANGEMENT | S13 | levé | TRANSVERSE | 3 | non |
+| S19 | serveur | La recherche du serveur trouve le client | DÉFAUT | S13 | levé | LEAD | 4 | non |
+| S20 | serveur | Une liste explicite des champs servis et écrits | DÉFAUT | S13, S17 | levé | LEAD | 3 | non |
+| S21 | serveur | Côté serveur du journal d'appel et des messages préparés | ÉCRAN | S15 | levé | LEAD | 2 | non |
+| S22 | serveur | Nettoyer les doublons serveur restants | NETTOYAGE | S15, S20 ; SS11 du suivi pour L5F-072 | levé | LEAD | 4 | non |
+| S23 | serveur | Élargir la garde de la carte du code aux modules neufs | NETTOYAGE | S17 | levé | TRANSVERSE | 1 | non |
+| S24 | serveur | Territoires commerciaux et indicateur du premier contact | DÉFAUT | S17 | levé | LEAD | 2 | oui, pour la 2e tâche |
+| S26 | serveur | L'assistant lit le même ordre que la file (accord suivi) | NETTOYAGE | S11, SS09 du suivi | levé | TRANSVERSE | 1 | non |
+| S27 | serveur | Le report en lot écarte les rappels promis (accord suivi) | DÉFAUT | S11, SS22 du suivi | levé | TRANSVERSE | 1 | non |
+| S28 | serveur | Les routes demandées par le suivi (accord suivi) | ÉCRAN, partie serveur | S11, SS28 et SS33 du suivi | levé | TRANSVERSE | 1 | non |
+| S29 | serveur | Une seule définition de « joint » (accord suivi) | DÉFAUT | S11, SS18 du suivi | levé | TRANSVERSE | 1 | oui, question Q3 du suivi |
 | E01 | écran | Retirer un vrai nom de lead du dépôt public | NETTOYAGE | aucun | non | TRANSVERSE | 2 | non |
 | E02 | écran | Figer le brouillon et l'enregistrement automatique de la fiche | GEL | aucun | non | LEAD | 6 | non |
 | E03 | écran | Figer la liste : filtre, recherche, tranches, gestes | GEL | aucun | non | LEAD | 6 | non |
@@ -65,7 +73,7 @@
 | E10 | écran | Un geste ne relit plus toute la liste | DÉFAUT | E08 | non | LEAD | 2 | non |
 | E11 | écran | Les chiffres des vues graphique et prévision sont justes | DÉFAUT | E03 | non | LEAD | 3 | non |
 | E12 | écran | La recherche de la liste trouve toutes les écritures | DÉFAUT | E03 | non | LEAD | 3 | non |
-| E13 | écran | Le clavier marche dans le kanban, la prévision et le plein écran | DÉFAUT | E06 | non | LEAD | 3 | oui, pour la 3e tâche |
+| E13 | écran | Le clavier marche dans le kanban, la prévision et le plein écran | DÉFAUT | E06 | non | LEAD | 3 | non |
 | E14 | écran | Aucune action sur un lead qu'on ne voit pas | DÉFAUT | E07 | non | LEAD | 2 | non |
 | E15 | écran | La liste garde sa place | DÉFAUT | E07, E10 | non | LEAD | 2 | non |
 | E16 | écran | Un total est exact ou n'est pas affiché | DÉFAUT | E08, S06 | non | LEAD | 3 | non |
@@ -81,33 +89,43 @@
 | E26 | écran | Ranger la carte et le kanban | RANGEMENT | E06, E13, E16, E18 | non | LEAD | 3 | non |
 | E27 | écran | Nettoyer les doublons et le code mort de la liste | NETTOYAGE | E24, E25, E26 | non | LEAD | 4 | non |
 | E28 | écran | Les premiers leads arrivent vite | DÉFAUT | E16, E24 | non | TRANSVERSE | 4 | non |
-| E29 | écran | Barre de vues et bandeau des fiches masquées | ÉCRAN visible | E24, E16, mot de Reda sur la maquette | non | LEAD | 7 | oui |
-| E30 | écran | Le tableau tient dans l'écran | ÉCRAN visible | E25, E29 | non | LEAD | 6 | oui |
-| E31 | écran | Le kanban sans rien de coupé | ÉCRAN visible | E26, E29 | non | LEAD | 4 | oui |
-| E32 | écran | La liste au téléphone | ÉCRAN visible | E17, E30 | non | LEAD | 3 | oui |
-| E33 | écran | Créer un lead en quelques secondes | ÉCRAN visible | E10, E19 | non | LEAD | 4 | oui |
-| E34 | écran | Finitions de la liste | ÉCRAN visible | E29 à E32 | non | LEAD | 4 | oui |
-| E35 | écran | Figer la fiche après la PR 1752 | GEL | E02, PR 1752 fusionnée | oui | TRANSVERSE | 4 | non |
-| E36 | écran | La zone de note ne bouge plus | DÉFAUT | E35 | oui | LEAD | 1 | non |
-| E37 | écran | Un échec ne ressemble plus à du vide, un repère dit vrai | DÉFAUT | E35 | oui | LEAD | 5 | non |
-| E38 | écran | Ranger la coque et le rail de gauche | RANGEMENT | E35, E36, E37 | oui | LEAD | 3 | non |
-| E39 | écran | Ranger les sections, le moteur et les composants mal placés | RANGEMENT | E38, E19 à E22 | oui | LEAD | 4 | non |
-| E40 | écran | Retirer le code mort de la fiche | NETTOYAGE | E39 | oui | LEAD | 3 | non |
-| E41 | écran | Une seule source pour les listes en double de la fiche | NETTOYAGE | E40 | oui | LEAD | 5 | non |
-| E42 | écran | Haut de fiche | ÉCRAN visible | E41, mot de Reda sur la maquette | oui | LEAD | 5 | oui |
-| E43 | écran | Note et journal | ÉCRAN visible | E42 | oui | LEAD | 5 | oui |
-| E44 | écran | Énergie et groupes repliés | ÉCRAN visible | E43 | oui | LEAD | 5 | oui |
-| E45 | écran | Bande d'étapes | ÉCRAN visible | E42 | oui | TRANSVERSE | 3 | oui |
-| E46 | écran | Journal d'appel et messages préparés | ÉCRAN visible | E43, S21 | oui | LEAD | 3 | oui |
-| E47 | écran | L'état de l'enregistrement et les modifications à deux | ÉCRAN visible | E42, E20 à E22 | oui | LEAD | 4 | oui |
-| E48 | écran | La fiche au téléphone | ÉCRAN visible | E43, E44, E45 | oui | LEAD | 3 | oui |
-| E49 | écran | Finitions de la fiche | ÉCRAN visible | E42 à E48 | oui | LEAD | 4 | oui |
-| E50 | écran | La recherche porte sur tous les leads, même pendant le chargement | DÉFAUT | E28, S19 | oui | LEAD | 1 | non |
+| E29 | écran | Barre de vues et bandeau des fiches masquées | ÉCRAN visible | E24, E16 | non | LEAD | 7 | à la fin |
+| E51 | écran | Les signes communs de la maquette | ÉCRAN visible | E29, S25, E25, E26 | non | LEAD | 5 | à la fin ; seuil de 5 jours |
+| E30 | écran | Le tableau tient dans l'écran | ÉCRAN visible | E25, E51 | non | LEAD | 6 | à la fin |
+| E31 | écran | Le kanban sans rien de coupé | ÉCRAN visible | E26, E13, E51 | non | LEAD | 5 | à la fin |
+| E32 | écran | La liste au téléphone | ÉCRAN visible | E17, E30 | non | LEAD | 3 | à la fin |
+| E52 | écran | Les groupes de la liste, au tableau et au téléphone | ÉCRAN visible | E30, E32, E51 | non | LEAD | 2 | à la fin |
+| E33 | écran | Créer un lead en quelques secondes | ÉCRAN visible | E10, E19 | non | LEAD | 4 | à la fin |
+| E34 | écran | Finitions de la liste | ÉCRAN visible | E29 à E33, E51, E52 | non | LEAD | 4 | à la fin |
+| E35 | écran | Figer la fiche après la PR 1752 | GEL | E02, PR 1752 (faite) | levé | TRANSVERSE | 4 | non |
+| E55 | écran | Les touches 1 à 4 ne changent plus l'étape | DÉFAUT | E02, E35 | levé | LEAD | 1 | non, décidé le 27/12 |
+| E36 | écran | La zone de note ne bouge plus | DÉFAUT | E35 | levé | LEAD | 1 | non |
+| E37 | écran | Un échec ne ressemble plus à du vide, un repère dit vrai | DÉFAUT | E35 | levé | LEAD | 5 | non |
+| E38 | écran | Ranger la coque et le rail de gauche | RANGEMENT | E35, E36, E37 | levé | LEAD | 3 | non |
+| E39 | écran | Ranger les sections, le moteur et les composants mal placés | RANGEMENT | E38, E19 à E22 | levé | LEAD | 4 | non |
+| E40 | écran | Retirer le code mort de la fiche | NETTOYAGE | E39 | levé | LEAD | 3 | non |
+| E41 | écran | Une seule source pour les listes en double de la fiche | NETTOYAGE | E40 | levé | LEAD | 5 | non |
+| E42 | écran | Haut de fiche | ÉCRAN visible | E41, E55, et la liste (E34) pour les jetons et les signes | levé | LEAD | 5 | à la fin |
+| E53 | écran | Panneau de la prochaine action et chiffres du dossier | ÉCRAN visible | E42 | levé | LEAD | 4 | à la fin |
+| E43 | écran | Note et journal | ÉCRAN visible | E42 | levé | LEAD | 5 | à la fin |
+| E44 | écran | Énergie et groupes repliés | ÉCRAN visible | E43 | levé | LEAD | 5 | à la fin |
+| E54 | écran | Le fil et la table des matières | ÉCRAN visible | E43, E44, E53 | levé | LEAD | 2 | à la fin |
+| E45 | écran | Bande d'étapes | ÉCRAN visible | E42 | levé | TRANSVERSE | 3 | à la fin |
+| E46 | écran | Journal d'appel et messages préparés | ÉCRAN visible | E43, E53, S21 | levé | LEAD | 3 | à la fin ; textes des messages |
+| E47 | écran | L'état de l'enregistrement et les modifications à deux | ÉCRAN visible | E42, E20 à E22 | levé | LEAD | 4 | à la fin |
+| E48 | écran | La fiche au téléphone | ÉCRAN visible | E43, E44, E45, E53, E54 | levé | LEAD | 3 | à la fin |
+| E49 | écran | Finitions de la fiche | ÉCRAN visible | E42 à E48, E53, E54 | levé | LEAD | 4 | à la fin |
+| E50 | écran | La recherche porte sur tous les leads, même pendant le chargement | DÉFAUT | E28, S19 | levé | LEAD | 1 | non |
+| E56 | écran | La fiche ouverte depuis le suivi (accord suivi) | ÉCRAN visible | E35, E42, SE18 et SS22 du suivi | levé | TRANSVERSE | 2 | à la fin |
+| E57 | écran | Menu et titres de page partagés (accord suivi) | ÉCRAN | E35, SE21 du suivi | levé | TRANSVERSE | 1 | non |
 
-**À lancer tout de suite** (aucune dépendance) : S01, E01, E02, E03. La file serveur commence par S01, la file écran par E01.
-**Ensuite, sans attendre la PR 1752** : S02, S03, S04, S05, S06, S07, S08, S09, S10, E04, E05, E06, E07, E08, E09, E10, E11, E12, E13, E14, E15, E16, E17, E18, E19, E20, E21, E22, E23, E24, E25, E26, E27, E28.
-**Sans attendre 1752, mais après le mot de Reda sur la maquette** : E29, E30, E31, E32, E33, E34.
-**Bloqués par la PR 1752** : S11, S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24, E35, E36, E37, E38, E39, E40, E41, E42, E43, E44, E45, E46, E47, E48, E49, E50.
+**À lancer tout de suite** (aucune dépendance) : S01, E01, E02, E03. Le 27/12/2026 au soir, E01 est en PR 1771, fusion automatique demandée ; S01 à E03 sont confiés à deux sessions cloud.
+**Ensuite, dans `main`, sans rien attendre d'autre que la colonne « Dépend de »** : S02, S03, S04, S25, S05, S06, S07, S08, S09, S10, E04, E05, E06, E07, E08, E09, E10, E11, E12, E13, E14, E15, E16, E17, E18, E19, E20, E21, E22, E23, E24, E25, E26, E27, E28. S09 : sa première tâche seulement.
+**Dans `main`, ouverts par la fusion de la PR 1752** : S11 d'abord, puis S12, S13, S14, S15, S16, S17, S18, S19, S20, S21, S22, S23, S24 ; E35 d'abord, puis E55, E36, E37, E38, E39, E40, E41, E50. S14 et une tâche de S22 attendent en plus un nom du suivi.
+**Sur la branche `l5-crm-fiche/ecran-liste`, dans cet ordre** : E29, E51, E30, E31, E32, E52, E33, E34, puis l'accord de Reda sur la liste entière.
+**Sur la branche `l5-crm-fiche/ecran-fiche`, dans cet ordre** : E42, E53, E43, E44, E54, E45, E46, E47, E48, E49, puis l'accord de Reda sur la fiche entière. E56 s'y ajoute s'il est prêt.
+**Attend le suivi** (chapitre B3, après les lots de gel S11 et E35) : S26, S27, S28, S29, E56, E57.
+**Attend Reda** : le seuil de 5 jours ouvrés (E51, valeur 5 posée en attendant, ne bloque pas). Trois questions plus anciennes n'ont pas de réponse écrite à cette date : L5F-076 (S24), les textes des messages de L5F-235 (E46), et Q3 du suivi (S29).
 
 ## B1. File serveur
 
@@ -157,6 +175,11 @@ Un déplacement par commit, chacun annulable seul (S-50). Ce fichier n'est pas t
 - [ ] **L5F-018** Extraire les règles de `LeadSerializer.validate` en fonctions nommées (`lead_valider_etape`, `lead_valider_perdu`, `lead_valider_gps`) dans `fiche_ecritures.py`. (S-09, S-10, S-15, S-52)
   Fichiers : `crm/serializers_lead.py` (créé par S03), `crm/fiche_ecritures.py`. Fini quand : contrôle R ; aucune fonction neuve au-dessus de 60 lignes ; les 400 et 409 des captures S01 sont identiques au caractère près.
 
+### S25. Servir le nombre de jours ouvrés de retard (ÉCRAN, partie serveur)
+La maquette écrit « 7 j ». Le serveur ne dit aujourd'hui que vrai ou faux (`touche_en_retard`) ; l'écran ne connaît ni les fériés ni les congés, il ne doit pas compter lui-même. Champ ajouté, rien de visible : fusionne dans `main`.
+- [ ] **L5F-248** Ajouter à la fiche et à la liste le champ `jours_ouvres_retard` : 0 si `touche_en_retard` est faux, sinon le nombre de jours ouvrés de la société, hors ses fermetures, entre l'échéance et aujourd'hui : le calendrier de `seuil_retard` (`controle_suivi.py`), qui décide déjà de `touche_en_retard`. (EX-F-18, `beaute-2` geste 1, accord « jours ouvrés » du suivi)
+  Fichiers : `crm/serializers_lead.py` (créé par S03), `crm/controle_suivi.py` (au suivi : lui demander un nom public, ne pas recopier le calcul), `crm/contract_samples/lead_workspace.json`, `crm/tests_alea_retard_unique.py`. Fini quand : test rouge avant, vert après, date fixée : étape prévue le vendredi, lue le lundi = 1 ; un férié entre les deux n'est pas compté ; vrai et 0 n'arrivent jamais ensemble ; le même nombre que le suivi sur la même étape (à régler avec lui : pour une étape seule, `etape_en_retard` retire aussi les congés du responsable, `seuil_retard` non) ; même nombre de requêtes avec 5 et 60 leads.
+
 ### S05. Le délai de premier contact ignore les perdus et les opposés (DÉFAUT)
 Change des nombres vus par la session « suivi » (contrôle du suivi) : la prévenir.
 - [ ] **L5F-019** Écarter `perdu` et `ne_plus_contacter` dans `leads_sla_depasse`, comme le fait déjà `escalader_premier_contact`. (api 0.1)
@@ -190,13 +213,14 @@ Route ajoutée, rien de retiré : `test_routes` gagne une ligne, écrite dans ce
   Fichiers : `crm/services.py`. Fini quand : l'en-tête ne cite que des modules qui existent ; aucun changement de code (`git diff` ne montre que du texte).
 
 ### S09. Rendre au suivi ce qui est à lui (hors `views.py`) (RANGEMENT)
-La première tâche peut partir seule. Les deux autres attendent la session « suivi », propriétaire des fichiers `cadence_*`.
+La première tâche peut partir seule. Les deux autres attendent le lot SS05 de la session « suivi », propriétaire des fichiers `cadence_*`. Avant de toucher `cadence_plan.py`, lui demander où en est SS08, qui découpe ce fichier : passer avant ou après, jamais pendant.
+Ce que fait vraiment le code (`crm/cadence_plan.py`, règle CKP2 du 10/09/2026, relue le 27/12/2026 sur `main`) : créer un plan ne pose PAS toutes ses relances (la vieille note parlait de huit). Il pose les étapes déjà échues et la première à venir, elle seule ; la suivante naît du résultat noté (`materialiser_touche_suivante`). Seule la cadence `reveil` pose ses deux étapes ensemble. Aucune des deux tâches ne change cette règle.
 - [ ] **L5F-030** Lire l'étape NEW depuis `STAGES.py` dans `leads_views.py` et retirer l'exception de la garde. (D3, règle 2)
   Fichiers : `crm/leads_views.py`, `scripts/check_stages.py`. Fini quand : `python scripts/check_stages.py` vert sans entrée pour `leads_views.py` ; golden HTTP inchangé.
-- [ ] **L5F-031** Déplacer les routes `liste-froide` et `deleguer` vers les vues du suivi. Attend le nom du module donné par la session « suivi ». (D3, S-14, S-21)
-  Fichiers : `crm/leads_views.py`, `crm/cadence_views.py`, `crm/urls.py`. Fini quand : contrôle R ; URL, noms de route et droits identiques ; `test_routes` vert sans golden modifié.
-- [ ] **L5F-032** Déclarer `REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE` côté suivi et l'importer dans `tasks.py`. Attend le nom du module donné par la session « suivi ». (D5, S-24)
-  Fichiers : `crm/tasks.py`, `crm/cadence_plan.py`, `crm/cadence_reveil_saison.py`. Fini quand : aucun module `cadence_*` n'importe `tasks` ; `name=` et signature des tâches Celery inchangés.
+- [ ] **L5F-031** Déplacer les routes `liste-froide` et `deleguer` de `leads_views.py` vers `LeadCadenceActionsMixin`, dans le module que le suivi crée. Attend SS05 du suivi. Ni la liste froide ni la délégation ne posent de plan ici : seul l'endroit du code change. (D3, S-14, S-21)
+  Fichiers : `crm/leads_views.py`, `crm/cadence_lead_views.py` (créé par SS05 du suivi), `crm/urls.py`. Fini quand : contrôle R ; URL, noms de route et droits identiques ; `test_routes` vert sans golden modifié ; le nombre d'étapes posées par `deleguer` est le même avant et après (test).
+- [ ] **L5F-032** Déclarer `REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE` (25 aujourd'hui) côté suivi et l'importer dans `tasks.py`. Cette limite compte les fiches réveillées par passage, pas des relances posées d'avance. Attend SS05 du suivi. (D5, S-24)
+  Fichiers : `crm/tasks.py`, `crm/cadence_config.py` (existe, au suivi), `crm/cadence_plan.py`, `crm/cadence_reveil_saison.py`. Fini quand : aucun module `cadence_*` n'importe `tasks` ; valeur inchangée ; `name=` et signature des tâches Celery inchangés ; les tests du plan (`materialiser_touche_suivante`) verts sans modification.
 
 ### S10. Convertir les quatre validateurs de portée écrits à la main (NETTOYAGE)
 - [ ] **L5F-033** Remplacer le contrôle de société écrit à la main des quatre classes restées dans `serializers.py` par le mixin commun, et retirer leurs quatre lignes de la liste d'exceptions. (S-29)
@@ -204,14 +228,14 @@ La première tâche peut partir seule. Les deux autres attendent la session « s
 - [ ] **L5F-034** Déplacer ensuite ces quatre classes vers `serializers_referentiels.py` et `serializers_journal.py`, dans un second commit. (S-16, S-21, S-29)
   Fichiers : `crm/serializers.py`, `crm/serializers_referentiels.py` (créé par S03), `crm/serializers_journal.py` (créé par S03). Fini quand : contrôle R ; `serializers.py` ne contient plus que des ré-exports.
 
-### S11. Refaire les captures après la PR 1752 (GEL, attend la PR 1752)
-Si la PR 1752 est fermée sans fusion, ce lot tombe et les lots « oui » s'ouvrent.
+### S11. Refaire les captures après la PR 1752 (GEL)
+La PR 1752 est fusionnée depuis le 27/12/2026 : ce lot passe avant S12 à S24. Si S01 et S02 sont écrits sur un `main` d'après la fusion, la première tâche se réduit à le prouver.
 - [ ] **L5F-035** Comparer les captures avant et après la fusion et n'accepter que le champ `exemple` et l'effet du nouveau gestionnaire par défaut. (S-08, S-47)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : la PR montre la différence des golden ligne à ligne ; toute autre différence arrête le lot et devient un défaut écrit.
 - [ ] **L5F-036** Relever à nouveau les tailles, les budgets et le numéro de migration, puis corriger les lignes de ce fichier qui ont bougé. (S-08)
   Fichiers : `docs/audits/l5-crm-fiche/TACHES.md`. Fini quand : prochaine migration du CRM = 0168, vérifiée par `ls migrations` ; budgets 15 et 16 verts.
 
-### S12. Sortir de `views.py` les vues qui ne sont pas le lead (RANGEMENT, attend la PR 1752)
+### S12. Sortir de `views.py` les vues qui ne sont pas le lead (RANGEMENT)
 - [ ] **L5F-037** Déplacer `LeadTagViewSet`, `MotifPerteViewSet`, `CanalViewSet`, leurs valeurs de départ et leurs fonctions de renommage vers `referentiels_views.py` (neuf). (CRXB8, S-14, S-16, S-26)
   Fichiers : `crm/views.py`, `crm/referentiels_views.py` (neuf). Fini quand : contrôle R ; `views.py` passe sous 1 800 lignes.
 - [ ] **L5F-038** Déplacer `WebsiteLeadPayloadViewSet` et `SiteProfileViewSet` vers `site_views.py` (neuf). (CRXB8, S-28)
@@ -221,7 +245,7 @@ Si la PR 1752 est fermée sans fusion, ce lot tombe et les lots « oui » s'ouvr
 - [ ] **L5F-040** Déplacer `assignable_users` vers `referentiels_views.py` et sa clé de pagination avec lui. (CRXB8, S-28)
   Fichiers : `crm/views.py`, `crm/referentiels_views.py` (neuf), `scripts/liste_page1_non_paginees.txt`. Fini quand : contrôle R ; `python scripts/check_liste_page1.py` vert.
 
-### S13. Ranger `LeadViewSet` par thème, sans changer la classe (RANGEMENT, attend la PR 1752)
+### S13. Ranger `LeadViewSet` par thème, sans changer la classe (RANGEMENT)
 `LeadViewSet` reste UNE classe avec ses attributs et ses URL (S-14, S-21).
 - [ ] **L5F-041** Sortir archiver, restaurer et supprimer dans un mixin de `archivage_views.py` (neuf). (CRXB8, S-14, S-22, S-28)
   Fichiers : `crm/views.py`, `crm/archivage_views.py` (neuf), `scripts/palier_seul_dette.txt`. Fini quand : contrôle R ; ordre des classes parentes figé par S02 mis à jour dans ce seul commit, avec la raison.
@@ -234,14 +258,14 @@ Si la PR 1752 est fermée sans fusion, ce lot tombe et les lots « oui » s'ouvr
 - [ ] **L5F-045** Sortir la liste et ses lectures en lot dans un mixin de `liste_views.py` (neuf). (CRXB8, S-06, S-14)
   Fichiers : `crm/views.py`, `crm/liste_views.py` (neuf). Fini quand : contrôle R ; budget liste 15 inchangé ; `views.py` sous 900 lignes.
 
-### S14. Une seule règle pour la prochaine touche (RANGEMENT, attend la PR 1752)
+### S14. Une seule règle pour la prochaine touche (RANGEMENT)
 Même lot pour D1 et D2, demandé par la session « suivi ». Elle édite `cadence_selectors.py`, pas nous.
 - [ ] **L5F-046** Remplacer `_annoter_prochaine_touche` par le sélecteur du suivi. Attend son nom exact. (D1, S-09)
   Fichiers : `crm/liste_views.py` (créé par S13), `crm/cadence_selectors.py`. Fini quand : contrôle R ; la règle n'existe plus dans nos fichiers (`grep _annoter_prochaine_touche`) ; ordre de la liste identique sur la capture S01.
 - [ ] **L5F-047** Remplacer les deux reports de touche (modification d'un lead, journal d'appel) par un seul appel au service du suivi. Attend son nom exact. (D2, S-22)
   Fichiers : `crm/views.py`, `crm/chatter_views.py` (créé par S13). Fini quand : contrôle R ; une panne simulée du report rend toujours 500 et annule tout, dans les deux chemins.
 
-### S15. Alléger les méthodes trop longues de la fiche (RANGEMENT, attend la PR 1752)
+### S15. Alléger les méthodes trop longues de la fiche (RANGEMENT)
 - [ ] **L5F-048** Extraire de `perform_update` (208 lignes) les étapes nommées vers `fiche_ecritures.py`, dans le même ordre et la même transaction. (S-09, S-16, S-22, S-52)
   Fichiers : `crm/views.py`, `crm/fiche_ecritures.py`. Fini quand : contrôle R ; aucune fonction neuve au-dessus de 60 lignes ; captures de modification et de sortie de SIGNED inchangées ; budget PATCH inchangé.
 - [ ] **L5F-049** Remplacer les `if` de `get_permissions` (75 lignes) par une table action vers droits. (S-16, S-52)
@@ -249,7 +273,7 @@ Même lot pour D1 et D2, demandé par la session « suivi ». Elle édite `caden
 - [ ] **L5F-050** Extraire le journal d'appel, le résumé d'un lead associé et le contrôle de ville vers leurs modules. (S-09, S-10, S-52)
   Fichiers : `crm/chatter_views.py` (créé par S13), `crm/geo_views.py` (créé par S13), `crm/fiche_selectors.py`, `crm/geolocalisation.py`. Fini quand : contrôle R ; les bornes géographiques n'existent qu'à un endroit ; captures inchangées.
 
-### S16. Découper `models.py`, premier lot : validateurs et référentiels (RANGEMENT, attend la PR 1752)
+### S16. Découper `models.py`, premier lot : validateurs et référentiels (RANGEMENT)
 Vague exclusive : aucun autre lot ouvert sur `apps/crm` pendant celui-ci.
 - [ ] **L5F-051** Rendre symboliques les clés de la garde des dates qui citent `models.py`, avant tout déplacement. (CRXB2, S-28)
   Fichiers : `scripts/check_naive_datetime.py`. Fini quand : `python scripts/check_naive_datetime.py` vert ; aucune clé du CRM ne porte un numéro de ligne.
@@ -260,15 +284,15 @@ Vague exclusive : aucun autre lot ouvert sur `apps/crm` pendant celui-ci.
 - [ ] **L5F-054** Ajouter le contrat d'import des modules `models_*` du CRM, sur le patron de celui des chantiers. (CRXB2, S-20)
   Fichiers : `backend/django_core/.importlinter`. Fini quand : `lint-imports` vert sans `ignore_imports` ajouté ; un import croisé écrit exprès le rend rouge.
 
-### S17. Découper `models.py`, second lot : journal, liens publics, satellites (RANGEMENT, attend la PR 1752)
+### S17. Découper `models.py`, second lot : journal, liens publics, satellites (RANGEMENT)
 - [ ] **L5F-055** Déplacer `LeadActivity` et `LeadActivityArchive` vers `models_activite.py` (neuf). (CRXB2, S-12, S-20)
   Fichiers : `crm/models.py`, `crm/models_activite.py` (neuf). Fini quand : contrôle R ; `makemigrations --check` : aucun changement.
 - [ ] **L5F-056** Déplacer `BookingLink`, `QuestionnaireLien`, `ChatSessionPublique` et `WebsiteLeadPayload` vers `models_liens_publics.py` (neuf). (CRXB2, S-12, S-20)
   Fichiers : `crm/models.py`, `crm/models_liens_publics.py` (neuf). Fini quand : contrôle R ; `makemigrations --check` : aucun changement.
-- [ ] **L5F-057** Déplacer `Appointment`, `PointContact`, `SiteProfile`, `SavedView`, `TerritoireCommercial` et `EmpreinteOpposition` vers `models_satellites.py` (neuf) et suivre les chemins écrits en texte. (CRXB2, S-12, S-25)
+- [ ] **L5F-057** Déplacer `Appointment`, `PointContact`, `SiteProfile`, `SavedView` et `EmpreinteOpposition` vers `models_satellites.py` (neuf) et suivre les chemins écrits en texte. `TerritoireCommercial` ne bouge pas ici : L5F-075 le retire ; s'il est gardé, il suit dans ce module. (CRXB2, S-12, S-25)
   Fichiers : `crm/models.py`, `crm/models_satellites.py` (neuf), `crm/tests_cad72_parrainage_catalogue_unique.py`, `crm/parcours/PA1.json`. Fini quand : contrôle R ; `Lead` reste dans `models.py` avec ses champs dans le même ordre ; `models.py` sous 2 000 lignes.
 
-### S18. Fermer la frontière du CRM vers les ventes (RANGEMENT, attend la PR 1752)
+### S18. Fermer la frontière du CRM vers les ventes (RANGEMENT)
 - [ ] **L5F-058** Remplacer les deux lectures directes de `Devis` (carte des chantiers, export) par des sélecteurs des ventes. (CRXB6, S-11, api 0.5)
   Fichiers : `crm/liste_views.py` (créé par S13), `crm/masse_export_views.py` (créé par S13), `backend/django_core/apps/ventes/selectors.py`. Fini quand : contrôle R ; `grep -n "ventes.models"` ne rend plus d'import dans les vues du lead ; budgets inchangés.
 - [ ] **L5F-059** Remplacer les deux lectures directes de `Facture` de `clients_selectors.py`. (CRXB6, S-11)
@@ -276,7 +300,7 @@ Vague exclusive : aucun autre lot ouvert sur `apps/crm` pendant celui-ci.
 - [ ] **L5F-060** Exposer le rang d'étape à `recouvrement.py` par un nom public et poser le contrat d'import `crm` vers `ventes.models`. (CRXB6, S-20)
   Fichiers : `backend/django_core/apps/ventes/domain/recouvrement.py`, `crm/selectors.py`, `backend/django_core/.importlinter`. Fini quand : `lint-imports` vert ; un import interdit écrit exprès le rend rouge ; les deux raccourcis vers la comptabilité sont déclarés.
 
-### S19. La recherche du serveur trouve le client (DÉFAUT, attend la PR 1752)
+### S19. La recherche du serveur trouve le client (DÉFAUT)
 Ce changement profite aussi aux sélecteurs de lead des devis et du calepinage.
 - [ ] **L5F-061** Chercher sans tenir compte des accents ni des majuscules, dans tous les ordres « Prénom Nom » et « Nom Prénom ». (EX-F-13, EX-U-18, api 0.2)
   Fichiers : `crm/leads_selectors.py`, `crm/liste_views.py` (créé par S13), `crm/tests_acrm_recherche_leads_portee.py`. Fini quand : test rouge avant, vert après : « kenitra » trouve « Kénitra », les deux ordres du nom trouvent le lead ; la normalisation réutilise `core/recherche_fts.py`, sans nouvelle extension de base.
@@ -287,7 +311,7 @@ Ce changement profite aussi aux sélecteurs de lead des devis et du calepinage.
 - [ ] **L5F-064** Mesurer la recherche sur 1 500 leads d'essai et poser un index seulement si la mesure le demande. (EX-U-18)
   Fichiers : `crm/leads_selectors.py`. Fini quand : temps du serveur écrit dans la PR, 300 ms au plus sur l'ERP d'essai (notre choix) ; s'il faut un index, il part dans une migration 0168 ou suivante.
 
-### S20. Une liste explicite des champs servis et écrits (DÉFAUT, attend la PR 1752)
+### S20. Une liste explicite des champs servis et écrits (DÉFAUT)
 Accord déjà donné : `decisions.yml::D-CRXB`. Change le contrat interne, donc jamais mêlé à un rangement.
 - [ ] **L5F-065** Remplacer `exclude` par la liste explicite des champs de `LeadSerializer`, identique à celle servie aujourd'hui. (CRXB3, S-49)
   Fichiers : `crm/serializers_lead.py` (créé par S03), `crm/contract_samples/lead_workspace.json`. Fini quand : golden inchangé ; un champ ajouté au modèle n'apparaît plus dans l'API tant qu'il n'est pas dans la liste (test).
@@ -296,14 +320,14 @@ Accord déjà donné : `decisions.yml::D-CRXB`. Change le contrat interne, donc 
 - [ ] **L5F-067** Faire passer étape, responsable, priorité, canal, tags, motif de perte et relance par un service unique. (CRXB3, D-CRXB, S-09)
   Fichiers : `crm/fiche_ecritures.py`, `crm/serializers_lead.py` (créé par S03). Fini quand : golden inchangé ; un test prouve que l'écran, l'action de masse et l'assistant passent par la même fonction.
 
-### S21. Côté serveur du journal d'appel et des messages préparés (ÉCRAN, attend la PR 1752)
+### S21. Côté serveur du journal d'appel et des messages préparés (ÉCRAN)
 La session « suivi » utilise aussi le journal d'appel : lui montrer le corps avant de coder.
 - [ ] **L5F-068** Faire accepter au journal d'appel, en un seul envoi, le résultat, la note, l'étape et la prochaine relance. (EX-F-08, S-22)
   Fichiers : `crm/chatter_views.py` (créé par S13), `crm/fiche_ecritures.py`. Fini quand : test : un envoi crée 1 entrée de journal, change l'étape et pose la relance ; une étape refusée n'écrit rien du tout ; le corps actuel, sans étape, marche comme avant.
 - [ ] **L5F-069** Enregistrer « Discussion ouverte » quand un message préparé ouvre WhatsApp, avec le nom du modèle. (EX-F-09)
   Fichiers : `crm/chatter_views.py` (créé par S13), `crm/activity.py`. Fini quand : test : 1 entrée « Discussion ouverte », jamais « Envoyé » ; refusé pour un lead « ne plus contacter ».
 
-### S22. Nettoyer les doublons serveur restants (NETTOYAGE, attend la PR 1752)
+### S22. Nettoyer les doublons serveur restants (NETTOYAGE)
 - [ ] **L5F-070** Fusionner le code commun d'épingler et de désépingler, et le traitement du premier contact écrit à trois endroits. (api §6, S-22)
   Fichiers : `crm/chatter_views.py` (créé par S13), `crm/leads_premier_contact.py`, `crm/fiche_ecritures.py`. Fini quand : captures S01 inchangées ; une seule fonction pose `first_contacted_at` depuis la fiche.
 - [ ] **L5F-071** Donner une seule source à « perdu » et « rouvert », aujourd'hui écrits dans la fiche et dans l'action de masse. (api §6)
@@ -313,14 +337,15 @@ La session « suivi » utilise aussi le journal d'appel : lui montrer le corps a
 - [ ] **L5F-073** Corriger la description périmée de l'action de masse et figer l'ordre des sources de consommation par un test. (api §6, modele e)
   Fichiers : `crm/masse_export_views.py` (créé par S13), `crm/devis_auto.py`, `crm/devis_selectors.py`. Fini quand : la description cite le vrai service ; un test écrit noir sur blanc les deux ordres de repli ; s'ils diffèrent sur un vrai cas, l'écart devient une tâche, pas une correction ici.
 
-### S23. Élargir la garde de la carte du code aux modules neufs (NETTOYAGE, attend la PR 1752)
+### S23. Élargir la garde de la carte du code aux modules neufs (NETTOYAGE)
 - [ ] **L5F-074** Faire compter les modules `models_*` et `*_views.py` du CRM dans l'empreinte de la carte du code, puis mettre la carte à jour. (S-28, S-55)
   Fichiers : `scripts/codemap_fingerprint.py`, `docs/CODEMAP.md`. Fini quand : `python scripts/codemap_fingerprint.py --check` vert ; ajouter un modèle dans un module frère le rend rouge.
 
-### S24. Deux règles que Reda doit trancher (DÉFAUT, attend la PR 1752)
-- [ ] **L5F-075** Territoires commerciaux : retirer le modèle sans lecteur, ou le garder. Attend la réponse de Reda. (modele e)
-  Fichiers : `crm/models_satellites.py` (créé par S17), `crm/migrations/` (migration neuve). Fini quand : si « retirer » : le nombre de lignes en production est lu d'abord et vaut 0, la migration se rejoue dans les deux sens ; si « garder » : la raison est écrite dans `docs/audits/decisions.yml` ; le commentaire de `urls.py` qui le garde pour une tâche future est suivi.
-- [ ] **L5F-076** Indicateur du premier contact : chiffre de toute la société, ou de la portée de chacun. Attend la réponse de Reda. (api 0.3)
+### S24. Territoires commerciaux et indicateur du premier contact (DÉFAUT)
+Deux sujets : une PR par tâche. La première est décidée ; la seconde attend une réponse, et ne retient pas la première.
+- [ ] **L5F-075** Territoires commerciaux : retirer `TerritoireCommercial` si sa table est vide en production. Décidé par Reda le 27/12/2026. (modele e)
+  Fichiers : `crm/models.py`, `crm/clients_selectors.py` (commentaire), `crm/urls.py` (commentaire), `crm/migrations/` (0168 ou suivante), `backend/django_core/apps/records/platform_baselines/handrolled_models.txt`. Fini quand : la session locale a compté les lignes en production, en lecture seule, AVANT le lot, et le nombre est dans la PR ; s'il vaut 0, le modèle est retiré et la migration se rejoue dans les deux sens ; sinon rien n'est touché et le contenu est montré à Reda.
+- [ ] **L5F-076** Indicateur du premier contact : chiffre de toute la société, ou de la portée de chacun. Attend la réponse de Reda (question pas encore reposée le 27/12/2026). (api 0.3)
   Fichiers : `crm/leads_views.py`, `crm/kpis.py`. Fini quand : un test écrit la règle choisie avec deux commerciaux ; le texte de l'écran dit « toute l'équipe » ou « vos leads ».
 
 ## B2. File écran
@@ -442,13 +467,13 @@ Partie écran seulement. La recherche pendant le chargement attend S19 et se bra
   Fichiers : `src/features/crm/stages.js`, `leads/LeadsPage.jsx`. Fini quand : filtrer 1 530 leads d'essai prend 50 ms au plus dans le test de mesure (notre choix) ; les cas de E03 restent verts.
 
 ### E13. Le clavier marche dans le kanban, la prévision et le plein écran (DÉFAUT)
-Reda a fait supprimer le sélecteur d'étape posé sur chaque carte (ordre du 02/08/2026, gardé par `KanbanView.test.jsx`). Une entrée dans le menu « … » n'est pas ce sélecteur, mais il faut le lui demander. Les deux premières tâches partent sans attendre.
+Reda a fait supprimer le sélecteur d'étape posé sur chaque carte (ordre du 02/08/2026, gardé par `KanbanView.test.jsx`). Le 27/12/2026 il a accepté « Déplacer vers… » dans le menu « ⋯ », avec « Annuler » : ce n'est pas le retour du sélecteur, et le test qui l'interdit reste vert. La PR porte une ligne pour la commerciale.
 - [ ] **L5F-119** Limiter le glisser au clavier à la carte elle-même : Entrée ouvre la fiche, l'espace s'écrit dans le motif de perte. (EX-U-16, liste C1)
   Fichiers : `views/KanbanView.jsx`, `views/ForecastView.jsx`, `views/KanbanView.test.jsx`, `views/ForecastView.test.jsx`. Fini quand : test rouge avant (Entrée sur le nom et espace dans le motif sont avalés), vert après dans les deux vues.
 - [ ] **L5F-120** Échap ferme d'abord la fenêtre ouverte, puis seulement le plein écran. (liste C7)
   Fichiers : `leads/LeadsPage.jsx`, `leads/LeadsPage.parcours.test.jsx` (créé par E03). Fini quand : test : fiche ouverte en plein écran, Échap ferme la fiche et le plein écran reste ; un second Échap le quitte.
-- [ ] **L5F-121** Ajouter « Déplacer vers » au menu « … » de la carte, avec les étapes permises de `stages.js`. Attend la réponse de Reda. (EX-U-16, règle 2)
-  Fichiers : `views/LeadCard.jsx`, `views/KanbanView.jsx`. Fini quand : au clavier et au doigt : menu, étape, « Annuler » ; un recul demande confirmation, Froid demande sa raison.
+- [ ] **L5F-121** Ajouter « Déplacer vers… » au menu « ⋯ » de la carte, avec les étapes de `stages.js`, celle d'aujourd'hui marquée « en cours ». Décidé par Reda le 27/12/2026. (EX-U-16, règle 2, CHOIX « Où vit chaque geste »)
+  Fichiers : `views/LeadCard.jsx`, `views/KanbanView.jsx`, `views/KanbanView.test.jsx`. Fini quand : au clavier et au doigt : menu, étape, puis « Annuler » qui ramène la carte, après CHAQUE déplacement ; reculer d'étape demande confirmation ; « Signé… » et « Froid… » ouvrent leur fenêtre, jamais un changement direct.
 
 ### E14. Aucune action sur un lead qu'on ne voit pas (DÉFAUT)
 - [ ] **L5F-122** « Tout sélectionner » ne coche plus les lignes des groupes repliés. (EX-U-24, liste C4)
@@ -568,28 +593,42 @@ La PR 1752 ne touche aucun de ces fichiers.
   Fichiers : `src/api/axios.js`, `src/router/prefetchMap.js`. Fini quand : relevé réseau : une seule fois chacune ; si la cause est hors du CRM, la tâche part chez le propriétaire deploy avec la preuve.
 
 ### E29. Barre de vues et bandeau des fiches masquées (ÉCRAN, écran visible)
-- [ ] **L5F-162** Poser les valeurs communes du style choisi : trois tailles (20, 14, 12 px), deux graisses, encre, gris, couleurs de sens. Attend la réponse de Reda. (EX-B-01, EX-B-02, EX-B-10)
-  Fichiers : `styles/20-leadspage.css`, `styles/30-board-lb.css`. Fini quand : une seule liste de valeurs, en tête de `20-leadspage.css` ; aucune couleur écrite ailleurs dans les styles de la liste (`grep '#'`).
-- [ ] **L5F-163** Remplacer les deux systèmes de vues par une seule rangée de vues nommées, avec « Mes vues ». (EX-F-15, EX-U-19)
-  Fichiers : `leads/BarreLeads.jsx` (créé par E24), `leads/LeadViewPicker.jsx`, `leads/QuickFilterChips.jsx`. Fini quand : chaque nombre a un mot ; les vues enregistrées d'avant sont toutes là ; « Rappels », « Chauds », « Touche due » et « ≥ 7 tentatives » ont une place dite dans la PR.
-- [ ] **L5F-164** Ouvrir la liste sur le travail en cours, sans Froid ni archivés. Attend la réponse de Reda. (EX-F-14)
-  Fichiers : `leads/useFiltresLeads.js` (créé par E24), `leads/urlFilters.js`. Fini quand : première ouverture d'un compte neuf : la vue et l'ordre validés par Reda ; un choix déjà enregistré n'est pas écrasé.
-- [ ] **L5F-165** Dire « N fiches masquées par : Froid, Archivées » avec « Tout montrer », sur les trois écrans. (EX-F-16)
-  Fichiers : `leads/BarreLeads.jsx` (créé par E24), `leads/ArchivedSearchHint.jsx`. Fini quand : N est égal au total de S06 moins les leads affichés, en tableau, en kanban et à 390 px ; 1 clic retire tout.
-- [ ] **L5F-166** Offrir cinq filtres avec leur nom : étape, responsable (dont « Sans responsable »), canal, type, ville. (EX-F-17, liste filtres)
-  Fichiers : `leads/FilterBar.jsx`, `leads/leadFacets.js`, `src/features/crm/stages.js`. Fini quand : à 1440 px : cinq noms écrits ; les autres filtres sont dans « Plus de filtres » ; la ville se cherche sans accent.
-- [ ] **L5F-167** Tenir sur une seule barre, recherche de 320 px, modes nommés (Tableau, Kanban, Calendrier, Graphiques, Carte, Prévision). (EX-B-09, EX-U-19)
-  Fichiers : `leads/BarreLeads.jsx` (créé par E24), `leads/ViewSwitcher.jsx`, `styles/20-leadspage.css`. Fini quand : première ligne ou carte avant 225 px, menu de l'ERP ouvert (240 px) ; texte d'aide non coupé ; mode actif marqué ; bascule en 0,75 s au plus.
-- [ ] **L5F-168** Mettre Express, Doublons, Importer, Exporter et « Plein écran » à une place où rien ne se recouvre. (EX-U-19, écrans 1.3)
-  Fichiers : `leads/BarreLeads.jsx` (créé par E24), `leads/LeadsPage.jsx`. Fini quand : le nombre de doublons a son mot ; « Plein écran » ne couvre plus « Colonnes » ni « Aujourd'hui ».
+Premier lot de la branche `l5-crm-fiche/ecran-liste`. Deux agents au moins : 7 tâches.
+- [ ] **L5F-162** Créer le fichier de jetons du CRM à partir de `docs/audits/l5-crm-commun/jetons-maquette.css` (couleurs, ombres, rayons, tailles, polices) et y brancher les styles de la liste. Maquette approuvée le 27/12/2026. (EX-B-01, EX-B-02, EX-B-10, `beaute-2` gestes 6 et 11)
+  Fichiers : `src/styles/crm-jetons.css` (neuf), `src/index.css`, `styles/20-leadspage.css`, `styles/23-kanban.css`, `styles/24-liste.css`, `styles/30-board-lb.css`. Fini quand : un test compare chaque valeur au fichier commun ; variables posées sur une classe du CRM, rien sur `:root`, aucun autre écran ne bouge ; tailles 12, 13, 14, 16, 18, 20 et 24 px, graisses 400 et 600 (700 dans les ronds seulement) ; aucune couleur ni ombre écrite sur place dans ces quatre feuilles (`grep '#'`) ; la session « suivi » est prévenue du nom du fichier, qu'elle lit aussi.
+- [ ] **L5F-163** Remplacer les deux systèmes de vues par une seule rangée : À traiter, En retard, Aujourd'hui, Rien de prévu, Plus tard, Mes leads, puis « Autres listes » (Sans responsable, Tous les leads, Signés, Froid, Archivés, Mes vues enregistrées). (EX-F-15, EX-U-19, CHOIX 14)
+  Fichiers : `leads/BarreLeads.jsx` (créé par E24), `leads/LeadViewPicker.jsx`, `leads/QuickFilterChips.jsx`. Fini quand : chaque vue porte son nombre exact et le garde quand une autre est active ; En retard + Aujourd'hui + Rien de prévu + Plus tard = À traiter (test) ; les vues enregistrées d'avant sont toutes là ; « Rappels », « Chauds », « Touche due » et « ≥ 7 tentatives » ont une place dite dans la PR ; contrôle E.
+- [ ] **L5F-164** Ouvrir la liste sur « À traiter » (sans Froid, sans archivés, sans Signé), triée « La plus urgente d'abord » : retards, aujourd'hui, rien de prévu, plus tard. Décidé par Reda le 27/12/2026 ; remplace sa demande du 01/09 (« le dernier lead en haut »), qui reste un tri à un clic. (EX-F-14, EX-F-18)
+  Fichiers : `leads/useFiltresLeads.js` (créé par E24), `leads/urlFilters.js`, `leads/FilterBar.jsx`, `views/ListView.jsx`, `src/features/crm/stages.js`, `src/features/crm/stages.test.mjs`. Fini quand : première ouverture d'un compte neuf : « À traiter », la plus urgente d'abord ; le menu « Tri », au pied de la liste, propose La plus urgente d'abord, Le plus récent d'abord (absent de la maquette, à ajouter), Dernier contact, Facture d'hiver, Nom ; les tris d'aujourd'hui (ancien, priorité, score) gardent une place dite dans la PR ; un tri déjà enregistré n'est pas écrasé ; les deux tests qui figent l'ancien défaut changent dans cette PR, nommés.
+- [ ] **L5F-165** Dire au pied de la liste « N fiches masquées : Froid, Archivées, Signé », avec « Tout montrer ». Au téléphone : à côté du titre « En retard ». (EX-F-16, CHOIX « Où vit chaque geste »)
+  Fichiers : `leads/BarreLeads.jsx` (créé par E24), `views/ListView.jsx`, `views/KanbanView.jsx`, `leads/ArchivedSearchHint.jsx`. Fini quand : N = total de S06 moins les leads de la vue, en tableau, par étape et à 390 px ; il ne cite que ce qui est vraiment masqué ; 1 clic montre tout, 1 clic revient ; contrôle E.
+- [ ] **L5F-166** Ranger cinq filtres sous un seul bouton « Filtres » au bout des vues : étape, responsable (dont « Sans responsable »), canal, type, ville. Au téléphone, le même bouton porte aussi Rien de prévu, Plus tard, Mes leads et Autres listes. (EX-F-17, CHOIX « Où vit chaque geste »)
+  Fichiers : `leads/FilterBar.jsx`, `leads/leadFacets.js`, `src/features/crm/stages.js`. Fini quand : le bouton dit combien de filtres sont actifs et chacun se retire en 1 clic ; les autres filtres d'aujourd'hui restent sous « Plus de filtres » dans le même panneau ; la ville se cherche sans accent ; Échap ferme.
+- [ ] **L5F-167** Tenir sur une seule barre au-dessus de la liste : recherche de 420 px dans le bandeau, vues « Liste » et « Par étape », et « Autres vues » (Calendrier, Carte, Graphiques, Prévision). Tri et Colonnes descendent au pied. (EX-B-09, EX-U-19, CHOIX version 4)
+  Fichiers : `leads/BarreLeads.jsx` (créé par E24), `leads/ViewSwitcher.jsx`, `styles/20-leadspage.css`. Fini quand : première ligne ou carte à 225 px au plus à 1440 × 900 (222 dans la maquette) et à 1366 × 768 (214) ; texte d'aide non coupé ; vue active marquée ; « Colonnes » absent en vue par étape ; bascule en 0,75 s au plus.
+- [ ] **L5F-168** Mettre Saisie express, Importer, Exporter et Chercher les doublons dans le « ⋯ » du bandeau, et garder « Plein écran » à une place qui ne recouvre rien (non dessiné : proposer « Autres vues »). (EX-U-19, écrans 1.3)
+  Fichiers : `leads/BarreLeads.jsx` (créé par E24), `leads/LeadsPage.jsx`. Fini quand : les cinq gestes marchent à la souris, au clavier et au doigt ; le nombre de doublons a son mot ; « Plein écran » ne couvre plus « Colonnes » ni « Aujourd'hui ».
+
+### E51. Les signes communs de la maquette (ÉCRAN, écran visible)
+Petits composants purs, chacun avec son test, posés d'abord ici puis relus par la fiche (E53) : `src/features/crm/signes/` (neuf). La session « suivi » dessine les mêmes : lui donner les noms.
+- [ ] **L5F-249** Dessiner la pastille de retard en jours ouvrés, « 7 j » : pâle de 1 à 4, soutenue dès 5. Dans le tableau, de 1 à 4, le chiffre seul, sans fond. Seuil de 5 jours posé par la session « suivi » : ATTEND REDA, valeur 5 en attendant. (EX-F-18, EX-B-10, `beaute-2` geste 1)
+  Fichiers : `src/features/crm/signes/PastilleRetard.jsx` (neuf), `src/features/crm/signes/signes.test.jsx` (neuf), `styles/24-liste.css`. Fini quand : tests à 0 (rien), 1, 4, 5 et 12 ; le nombre est celui du serveur (L5F-248), jamais calculé à l'écran ; le seuil est écrit à un seul endroit ; au survol et au lecteur d'écran : « En retard de 7 jours ouvrés » ; contrôle E, pastille posée à côté de la maquette.
+- [ ] **L5F-250** Dessiner le rond de la maquette : fond pâle, initiales, couleur stable par personne, qui ne veut rien dire. L'ERP a déjà deux `Avatar` partagés avec d'autres écrans : reprendre leur fonction `initials`, ne pas changer leurs couleurs. (EX-B-10, `beaute-2` geste 4)
+  Fichiers : `src/features/crm/signes/RondPersonne.jsx` (neuf), `src/features/crm/signes/signes.test.jsx`, `src/ui/Avatar.jsx` (lu, inchangé). Fini quand : test : le même nom rend la même paire de couleurs, six paires au plus, aucune n'est le rouge du retard ni le vert de « gagné » ; initiales lisibles à 4,5 pour 1 ; le nom est toujours écrit à côté ou au survol ; `src/components/Avatar.jsx` et `src/ui/Avatar.jsx` inchangés.
+- [ ] **L5F-251** Montrer le responsable : « moi » en bleu nuit et lettres or, les autres en pâle. En 1366 de large, le rond seul. (EX-F-02, `beaute-2` geste 12)
+  Fichiers : `src/features/crm/signes/RondPersonne.jsx`, `views/colonnesLeads.js` (créé par E25), `views/carteLead.js` (créé par E26). Fini quand : test avec deux comptes : le même lead est « moi » pour l'un, pâle pour l'autre ; « moi » vient de l'identité connectée, aucun prénom en dur ; un lead sans responsable le dit en toutes lettres ; contrôle E aux trois formats.
+- [ ] **L5F-252** Dessiner l'étape dans la liste : cinq petits traits remplis jusqu'à l'étape, puis son nom. Froid à part, en pointillé. (EX-B-05, règle 2, `beaute-2` geste 8)
+  Fichiers : `src/features/crm/signes/TraitsEtape.jsx` (neuf), `src/features/crm/signes/signes.test.jsx`, `views/colonnesLeads.js` (créé par E25). Fini quand : un test par étape de `stages.js`, aucune clé écrite en dur ; le nom de l'étape est toujours écrit ; les traits sont muets pour le lecteur d'écran ; contrôle E.
+- [ ] **L5F-253** Montrer « Annuler » dans un message flottant bleu nuit : « Passée de Nouveau à Contacté » et le bouton, au bas de l'écran ; au téléphone, au-dessus de la barre du pouce. (EX-U-08, CHOIX « Annuler un changement d'étape »)
+  Fichiers : `src/lib/toast.js` (fonction `toastWithUndo`, gardée), `src/styles/crm-jetons.css`, `leads/useGestesLead.js` (créé par E24). Fini quand : liste, vue par étape et fiche utilisent la même fonction ; le délai d'aujourd'hui (10 s sur la fiche) ne baisse pas ; annoncé au lecteur d'écran, atteint au clavier ; à 390 × 844 il ne cache ni la barre ni un champ ; les autres écrans gardent leur message ; contrôle E.
 
 ### E30. Le tableau tient dans l'écran (ÉCRAN, écran visible)
-- [ ] **L5F-169** Montrer neuf colonnes au plus, dont la prochaine action ; les autres restent au choix. (EX-U-17, écrans 1.5)
-  Fichiers : `views/colonnesLeads.js` (créé par E25), `views/ListView.jsx`, `styles/24-liste.css`. Fini quand : à 1440 px avec le menu de l'ERP ouvert : 0 défilement latéral ; en-tête et nom figés ; les colonnes choisies avant sont gardées ; premier clic sur Score : les meilleurs d'abord.
-- [ ] **L5F-170** Écrire la prochaine action avec un mot et un signe : en retard, aujourd'hui, rien de prévu, plus tard ; la trier en 1 clic. (EX-F-18, EX-B-10)
-  Fichiers : `views/colonnesLeads.js` (créé par E25), `views/LigneLead.jsx` (créé par E25). Fini quand : les 4 états se lisent sans survol ; le tri est gardé au retour ; le retard compte comme le cockpit (jours ouvrés, champ `touche_en_retard`).
-- [ ] **L5F-171** Passer les lignes à 36 px à la souris et 44 px au doigt, sans bandes alternées. (EX-B-07, EX-U-20)
-  Fichiers : `styles/24-liste.css`. Fini quand : à 1440 × 900 : 16 lignes entières au moins ; case, nom et boutons ont 24 × 24 px cliquables au moins.
+- [ ] **L5F-169** Montrer neuf colonnes : case, Nom, Ville, Étape, Prochaine action, Téléphone, Suivi par, « Hiver, MAD » (facture d'hiver, nom complet au survol) et Dernier contact ; les autres restent au choix. (EX-U-17, écrans 1.5, CHOIX 15)
+  Fichiers : `views/colonnesLeads.js` (créé par E25), `views/ListView.jsx`, `styles/24-liste.css`. Fini quand : à 1440 × 900 (menu ouvert ou réduit) et à 1366 × 768 : 0 défilement latéral ; en-tête et nom figés ; les colonnes choisies avant sont gardées ; un lead jamais appelé dit « Jamais » ; le numéro s'appelle en 1 clic ; premier clic sur Score : les meilleurs d'abord ; contrôle E.
+- [ ] **L5F-170** Écrire la prochaine action avec sa pastille et ses mots (« 7 j · Rappeler »), ou « Aujourd'hui 10:30 », « Rien de prévu », une date en clair ; la trier en 1 clic. (EX-F-18, EX-B-10)
+  Fichiers : `views/colonnesLeads.js` (créé par E25), `views/LigneLead.jsx` (créé par E25), `src/features/crm/signes/PastilleRetard.jsx` (créé par E51). Fini quand : les 4 états se lisent sans survol ; le tri est gardé au retour ; le retard vient du serveur (`touche_en_retard`, `jours_ouvres_retard`), en jours ouvrés, comme le suivi ; contrôle E.
+- [ ] **L5F-171** Passer les lignes à 38 px à la souris et 44 px au doigt, titre de groupe 30 px, filets légers qui s'arrêtent avant la case, fond de survol de la maquette. (EX-B-07, EX-U-20, `beaute-2` geste 21)
+  Fichiers : `styles/24-liste.css`. Fini quand : 16 lignes entières à 1440 × 900 et 13 à 1366 × 768, comme la maquette ; ni bande alternée ni ombre par ligne ; survol en 120 ms, rien ne bouge ; case, nom et boutons ont 24 × 24 px cliquables au moins ; contrôle E.
 - [ ] **L5F-172** Faire du nom un vrai lien vers la fiche, en gardant l'ouverture rapide au clic simple. (EX-U-25)
   Fichiers : `views/LigneLead.jsx` (créé par E25). Fini quand : Ctrl + clic et clic du milieu ouvrent un onglet ; clic simple : la fenêtre actuelle ; test sur les deux.
 - [ ] **L5F-173** Remplacer la barre des filtres par celle de la sélection quand des lignes sont cochées. (EX-U-24)
@@ -598,25 +637,34 @@ La PR 1752 ne touche aucun de ces fichiers.
   Fichiers : `views/LigneLead.jsx` (créé par E25), `views/LeadCard.jsx`. Fini quand : un lead opposé d'essai porte ces mots en ligne et en carte ; aucun bouton WhatsApp ; Appeler présent.
 
 ### E31. Le kanban sans rien de coupé (ÉCRAN, écran visible)
-Encore ouvert sur la maquette : montant ou kWc sur la carte, et colonne « Signé » quand la vue « À traiter » est active.
-- [ ] **L5F-175** Faire tenir toutes les colonnes, Froid repliée en bande avec son nombre. (EX-B-08)
-  Fichiers : `views/KanbanView.jsx`, `styles/23-kanban.css`, `styles/30-board-lb.css`. Fini quand : à 1440 px, menu de l'ERP ouvert : aucune colonne coupée ; la bande s'ouvre en 1 clic et accepte un lead glissé.
-- [ ] **L5F-176** Écrire sur la carte nom, ville, montant du dernier devis et prochaine action. (EX-B-08, EX-F-18)
-  Fichiers : `views/LeadCardSouris.jsx` (créé par E26), `views/carteLead.js` (créé par E26), `styles/38-carte-lead-apx.css`. Fini quand : 0 texte coupé jusqu'à 28 caractères ; montant du dernier devis ou rien ; survol = 0 px de déplacement.
-- [ ] **L5F-177** Faire du nom un lien et garder le menu « … » visible. (EX-U-25, EX-U-16)
-  Fichiers : `views/LeadCardSouris.jsx` (créé par E26). Fini quand : Ctrl + clic ouvre un onglet ; Tab atteint le nom puis le menu ; cibles de 24 × 24 px au moins.
-- [ ] **L5F-178** Garder tous les leads affichés au doigt et « Charger plus » à la souris. (geste protégé)
-  Fichiers : `views/KanbanView.jsx`. Fini quand : ordre de Reda du 01/08/2026 tenu : aucun bouton « Charger plus » au doigt ; le nombre en tête de colonne reste le vrai total.
+Tranché par la maquette version 5 : la carte montre les kWc, pas de montant ; « Signé » et « Froid » sont des bandes « hors de cette liste ». La partie clavier et « Déplacer vers… » existe depuis E13 (L5F-121).
+- [ ] **L5F-175** Montrer quatre colonnes (Nouveau, Contacté, Devis envoyé, Relance) et deux bandes étroites, « Signé » et « Froid », avec leur nombre et « hors de cette liste ». (EX-B-08, CHOIX 17)
+  Fichiers : `views/KanbanView.jsx`, `styles/23-kanban.css`, `styles/30-board-lb.css`. Fini quand : à 1440 × 900 et 1366 × 768 : aucune colonne coupée, menu de l'ERP ouvert compris ; chaque tête dit le nom, le nombre et « N en retard » ; la somme des quatre colonnes = À traiter et celle des retards = la vue En retard (test) ; une bande s'ouvre en 1 clic et accepte un lead glissé ; contrôle E.
+- [ ] **L5F-176** Écrire la carte en trois lignes : rond, nom et « ⋯ » ; ville, type et kWc ; prochaine action avec sa pastille, pictogramme de devis et rond du responsable. (EX-B-08, EX-F-18, `beaute-2` geste 13)
+  Fichiers : `views/LeadCardSouris.jsx` (créé par E26), `views/carteLead.js` (créé par E26), `styles/38-carte-lead-apx.css`. Fini quand : trois lignes jamais dépassées ; 0 texte coupé jusqu'à 28 caractères ; kWc absents si le lead n'en a pas, jamais inventés ; ce que la carte d'aujourd'hui montrait en plus (montant, score, ancienneté) a une place dite dans la PR ; survol = 0 px de déplacement ; contrôle E.
+- [ ] **L5F-177** Faire du nom un lien et garder le bouton « ⋯ » toujours visible ; il ouvre « Déplacer vers… » et les gestes d'aujourd'hui. (EX-U-25, EX-U-16)
+  Fichiers : `views/LeadCardSouris.jsx` (créé par E26). Fini quand : Ctrl + clic ouvre un onglet ; Tab atteint le nom puis « ⋯ » ; depuis « ⋯ », déplacer puis « Annuler » (message de E51) ramène la carte ; cibles de 24 × 24 px au moins ; contrôle E.
+- [ ] **L5F-178** Garder tous les leads affichés au doigt, et écrire « Voir les N suivantes » à la souris, retards d'abord dans chaque colonne. (geste protégé, EX-F-18)
+  Fichiers : `views/KanbanView.jsx`. Fini quand : ordre de Reda du 01/08/2026 tenu : aucun bouton de suite au doigt ; N = nombre de la colonne moins les cartes montrées (test) ; le nombre en tête de colonne reste le vrai total ; cinq cartes entières par colonne à 1440 × 900.
+- [ ] **L5F-254** Montrer sur la carte où en est le devis par un pictogramme : feuille « Devis en brouillon » ou avion « Devis envoyé » ; rien s'il n'y en a pas. (EX-B-08, EX-B-10, `beaute-2` geste 13)
+  Fichiers : `views/carteLead.js` (créé par E26), `views/LeadCardSouris.jsx` (créé par E26). Fini quand : test sur les statuts servis dans `lead.devis` : aucun, brouillon, envoyé, et ce qui est montré pour accepté, refusé ou expiré est écrit dans la PR ; c'est le devis le plus récent, celui de la fiche ; mots au survol et au lecteur d'écran ; contrôle E.
 
 ### E32. La liste au téléphone (ÉCRAN, écran visible)
-- [ ] **L5F-179** Dessiner une carte basse : nom, ville, étape, prochaine action, Appeler et WhatsApp. (EX-B-12, EX-F-18)
-  Fichiers : `views/LigneLead.jsx` (créé par E25), `views/LeadCardDoigt.jsx` (créé par E26), `styles/24-liste.css`. Fini quand : à 390 × 844 : 3 leads entiers au moins (la maquette en montre 9) ; les deux boutons font 44 × 44 px ; toucher la carte ouvre la fiche.
-- [ ] **L5F-180** Mettre le curseur dans le champ dès que la loupe s'ouvre, sans dépasser du bord. (EX-B-12, écrans 5.1)
-  Fichiers : `leads/LeadsPage.jsx`, `styles/20-leadspage.css`. Fini quand : à 390 px : loupe puis trois lettres tapées aussitôt, les trois sont dans le champ ; 0 défilement latéral de la page.
+- [ ] **L5F-179** Dessiner la ligne du téléphone : rond, nom, prochaine action avec sa pastille, « ville · étape », WhatsApp et Appeler. (EX-B-12, EX-F-18, `beaute-2` geste 20)
+  Fichiers : `views/LigneLead.jsx` (créé par E25), `views/LeadCardDoigt.jsx` (créé par E26), `styles/24-liste.css`. Fini quand : à 390 × 844 : 8 leads entiers, comme la maquette ; lignes d'environ 75 px ; les deux boutons font 44 × 44 px ; toucher la ligne ouvre la fiche ; contrôle E.
+- [ ] **L5F-180** Montrer le champ de recherche en permanence au téléphone, sans loupe à ouvrir. (EX-B-12, écrans 5.1)
+  Fichiers : `leads/LeadsPage.jsx`, `styles/20-leadspage.css`. Fini quand : à 390 px : toucher le champ puis trois lettres tapées aussitôt, les trois y sont ; texte de 16 px (l'iPhone ne grossit pas la page) ; 0 défilement latéral ; contrôle E.
 - [ ] **L5F-181** Porter les cibles à 44 px sur tout écran tactile, tablette comprise. (EX-U-20)
   Fichiers : `styles/24-liste.css`, `styles/20-leadspage.css`, `styles/23-kanban.css`. Fini quand : à 390 et 1024 px en tactile : 0 cible quotidienne sous 44 px, comptée par script dans la page.
 
+### E52. Les groupes de la liste, au tableau et au téléphone (ÉCRAN, écran visible)
+- [ ] **L5F-255** Ranger « À traiter » sous quatre titres : « En retard · 41 », « Aujourd'hui · 12 », « Rien de prévu · 27 », « Plus tard · 83 ». Les titres disparaissent dès qu'on trie autrement. (EX-F-18, EX-F-20, `beaute-2` geste 2)
+  Fichiers : `views/groupesUrgence.js` (neuf), `views/groupesUrgence.test.mjs` (neuf), `views/ListView.jsx`, `styles/24-liste.css`. Fini quand : test : un lead est dans un groupe et un seul, et la somme des quatre égale le total affiché ; une étape échue pendant un jour non ouvré, que le serveur ne dit pas en retard, va sous « Aujourd'hui » ; les vues de E29, les colonnes de E31 et les titres lisent cette seule fonction ; « Voir les N autres » porte le bon N ; un titre vide n'est pas écrit ; contrôle E.
+- [ ] **L5F-256** Au téléphone, mettre chaque groupe dans une seule carte, avec des filets entre les leads, au lieu d'une carte par lead. (EX-B-12, `beaute-2` geste 20)
+  Fichiers : `views/ListView.jsx`, `views/LeadCardDoigt.jsx` (créé par E26), `styles/24-liste.css`. Fini quand : à 390 × 844 : une seule carte par groupe, une seule ombre ; le titre « En retard · N » porte à côté les fiches masquées et « Tout montrer » ; tous les leads restent atteints en faisant défiler ; contrôle E.
+
 ### E33. Créer un lead en quelques secondes (ÉCRAN, écran visible)
+La maquette ne dessine pas la création : seulement le bouton « Nouveau lead », plein bleu nuit (« + Nouveau » au téléphone). Les fenêtres suivent les jetons ; une capture est montrée avec la liste.
 - [ ] **L5F-182** Faire de la création courte le premier geste de « Nouveau lead » : nom et un moyen de contact ; le formulaire complet reste à un clic. (EX-F-23)
   Fichiers : `leads/LeadExpressModal.jsx`, `leads/LeadsPage.jsx`, `leads/LeadExpressModal.test.jsx`. Fini quand : test : nom et téléphone suffisent ; un nom seul demande un moyen de contact sous le champ ; l'erreur désigne son champ.
 - [ ] **L5F-183** Laisser le canal vide ou au dernier choisi, jamais « Visite » d'office, dans les deux formulaires. (EX-F-23, écrans 3.1)
@@ -627,16 +675,16 @@ Encore ouvert sur la maquette : montant ou kWc sur la carte, et colonne « Sign�
   Fichiers : `leads/LeadExpressModal.jsx`, `workspace/sections/SectionContact.jsx`. Fini quand : test sur les deux formulaires ; « Ouvrir » ouvre la fiche trouvée ; on peut créer quand même.
 
 ### E34. Finitions de la liste (ÉCRAN, écran visible)
-- [ ] **L5F-186** Vérifier que tout texte se lit : 4,5 pour 1 sur son fond réel, ligne survolée et en-tête compris. (EX-B-03)
-  Fichiers : `styles/20-leadspage.css`, `styles/24-liste.css`, `styles/23-kanban.css`. Fini quand : mesure par script dans la page sur les trois écrans : 0 texte sous 4,5 ; contours utiles et repère de focus à 3 au moins.
-- [ ] **L5F-187** Un seul bouton plein par écran ; vert réservé à « gagné » ; couleur sous 5 % de la liste. (EX-B-04, EX-B-10, écrans 1.2)
-  Fichiers : `styles/20-leadspage.css`, `leads/BarreLeads.jsx` (créé par E24), `views/CarteView.jsx`. Fini quand : comptage sur capture ; chaque couleur de sens porte un mot ou un signe ; la légende de la carte a ses espaces et ses couleurs.
+- [ ] **L5F-186** Vérifier que tout texte se lit : 4,5 pour 1 sur son fond réel, ligne survolée et en-tête compris. Le gris 3 ne se pose jamais sur la surface 2. (EX-B-03, jetons communs)
+  Fichiers : `styles/20-leadspage.css`, `styles/24-liste.css`, `styles/23-kanban.css`. Fini quand : mesure par script dans la page sur les trois écrans : 0 texte sous 4,5 ; repère de focus à 3 au moins ; contour de la recherche à 3 au moins (la maquette est en dessous : prendre `--contour-champ`, et le montrer à Reda avec l'écran).
+- [ ] **L5F-187** Un seul bouton plein sur la liste, « Nouveau lead », en bleu nuit ; aucun bouton or ; la couleur garde un sens. (EX-B-04, EX-B-10, écrans 1.2, `beaute-2` geste 6)
+  Fichiers : `styles/20-leadspage.css`, `leads/BarreLeads.jsx` (créé par E24), `views/CarteView.jsx`. Fini quand : comptage sur capture : 1 bouton plein, couleurs vives sous 5 % et pas au-dessus de la maquette (2,44 % mesurés) ; chaque couleur de sens porte un mot ou un signe ; la légende de la carte a ses espaces et ses couleurs.
 - [ ] **L5F-188** Donner au squelette la forme finale, rien sous 1 s, mouvements de 100 à 300 ms, aucun si l'appareil le demande. (EX-B-13)
   Fichiers : `leads/LeadsPage.jsx`, `styles/30-board-lb.css`. Fini quand : film à 1440 px : aucun saut entre squelette et liste ; avec « moins de mouvement », 0 animation.
 - [ ] **L5F-189** Écrire les numéros « +212 6 12 34 56 78 » et tenir un nom de 40 caractères ou une note en arabe. (EX-B-14)
   Fichiers : `views/LigneLead.jsx` (créé par E25), `views/carteLead.js` (créé par E26). Fini quand : `formatPhoneMA` de `lib/format.js` utilisé partout ; nom complet au survol ; un numéro dans un texte arabe n'est pas inversé.
 
-### E35. Figer la fiche après la PR 1752 (GEL, attend la PR 1752)
+### E35. Figer la fiche après la PR 1752 (GEL)
 - [ ] **L5F-190** Rejouer et compléter les tests de rendu de la coque, du rail de gauche et du rail de droite. (S-08, S-39)
   Fichiers : `workspace/LeadWorkspace.test.jsx`, `workspace/IdentityRail.test.jsx`, `workspace/ContextRail.test.jsx`. Fini quand : chaque geste protégé a son test ; `npx vitest run src/features/crm/workspace` vert, sortie dans la PR.
 - [ ] **L5F-191** Remplacer les trois tests de `workspace/` et celui de `pages/crm/` qui lisent la source. (S-41)
@@ -646,11 +694,16 @@ Encore ouvert sur la maquette : montant ou kWc sur la carte, et colonne « Sign�
 - [ ] **L5F-193** Figer la liste des groupes et des champs montrés selon le type d'installation. (S-39, EX-F-04)
   Fichiers : `workspace/sections/SectionsRender.test.jsx`. Fini quand : la liste « champ, groupe » des trois types est écrite dans le test : elle servira à prouver qu'aucun champ ne disparaît.
 
-### E36. La zone de note ne bouge plus (DÉFAUT, attend la PR 1752)
+### E55. Les touches 1 à 4 ne changent plus l'étape (DÉFAUT)
+Décidé par Reda le 27/12/2026 ; remplace D-AERR-2. Changement de comportement, donc lot à part, jamais dans un rangement ; il fusionne dans `main`. L5F-084 fige ces touches « telles quelles » et ne change pas : c'est CE lot, et lui seul, qui changera cette attente, et elle seule.
+- [ ] **L5F-257** Retirer le changement d'étape par les touches 1 à 4 de la fiche ; l'étape se change par « Changer l'étape ». (EX-U-09)
+  Fichiers : `src/providers/focusedRecordShortcuts.jsx`, `workspace/StageControl.jsx`, `src/providers/focusedRecordShortcuts.test.jsx`, `workspace/LeadWorkspace.shortcuts.test.jsx`, `workspace/useLeadDraft.changeStage.test.jsx`. Fini quand : test rouge avant, vert après : touches 1 à 4 hors d'un champ, 0 requête et étape inchangée ; `d` et `n` marchent comme avant ; l'aide des touches ne les annonce plus ; les seules attentes changées sont celles des touches 1 à 4, nommées dans la PR ; la PR porte une ligne pour la commerciale.
+
+### E36. La zone de note ne bouge plus (DÉFAUT)
 - [ ] **L5F-194** Placer la carte Conception sous la note et le journal, ou lui réserver sa hauteur, pour que rien ne s'insère au-dessus. (EX-U-01, écrans 2.6)
   Fichiers : `workspace/ContextRail.jsx`, `workspace/ContextRail.test.jsx`, `styles/29-workspace-lw.css`. Fini quand : test : la note est avant la carte dans la page ; ERP d'essai, trois leads : la note se déplace de 0 px entre son apparition et la fin du chargement (1 083 px aujourd'hui).
 
-### E37. Un échec ne ressemble plus à du vide, un repère dit vrai (DÉFAUT, attend la PR 1752)
+### E37. Un échec ne ressemble plus à du vide, un repère dit vrai (DÉFAUT)
 Le quatrième point touche une ligne du serveur (`activity.py`, même propriétaire) : prévenir la file serveur.
 - [ ] **L5F-195** Écrire « Non chargé » avec « Réessayer » quand le journal ou les échanges n'ont pas pu être lus. (EX-U-14, EX-B-06, écrans 2.7)
   Fichiers : `workspace/TimelineTab.jsx`, `workspace/useHistoriqueLead.js`, `workspace/sections/ArbreHistorique.jsx`. Fini quand : test rouge avant (« Aucun échange enregistré » sur une erreur), vert après ; un vrai vide garde son texte.
@@ -663,7 +716,7 @@ Le quatrième point touche une ligne du serveur (`activity.py`, même propriéta
 - [ ] **L5F-199** Retirer le voile gris dès que la fiche est lisible. (EX-B-13, écrans 2.9)
   Fichiers : `workspace/LeadWorkspace.jsx`, `workspace/LeadWorkspace.skeleton.test.jsx`. Fini quand : ERP d'essai : 0,3 s au plus entre l'étape affichée et la fin du voile, sur ordinateur et téléphone.
 
-### E38. Ranger la coque et le rail de gauche (RANGEMENT, attend la PR 1752)
+### E38. Ranger la coque et le rail de gauche (RANGEMENT)
 - [ ] **L5F-200** Sortir les actions de la fiche (devis, conception, cadence, archivage) dans `useActionsFiche.js` (neuf). (S-31, S-36)
   Fichiers : `workspace/LeadWorkspace.jsx`, `workspace/useActionsFiche.js` (neuf). Fini quand : contrôle R ; `LeadWorkspace.onAction.test.jsx` vert sans modification.
 - [ ] **L5F-201** Sortir la règle de changement d'étape et la vérification de création dans deux fichiers purs. (S-31, S-32, règle 2)
@@ -671,7 +724,7 @@ Le quatrième point touche une ligne du serveur (`activity.py`, même propriéta
 - [ ] **L5F-202** Couper le rail de gauche : bandeaux, identité, suivi, puces, appel. (S-31, S-34, S-53)
   Fichiers : `workspace/IdentityRail.jsx`, `workspace/BandeauxIdentite.jsx` (neuf), `workspace/SuiviIdentite.jsx` (neuf), `workspace/useAppelLead.js` (neuf). Fini quand : contrôle R ; `IdentityRail.test.jsx` vert ; chaque fichier sous 400 lignes ; événement `lw:open-appel` inchangé.
 
-### E39. Ranger les sections, le moteur et les composants mal placés (RANGEMENT, attend la PR 1752)
+### E39. Ranger les sections, le moteur et les composants mal placés (RANGEMENT)
 - [ ] **L5F-203** Couper `SectionEnergie.jsx` en trois : énergie, équipements, pompage. (S-31, S-34, S-37)
   Fichiers : `workspace/sections/SectionEnergie.jsx`, `workspace/sections/SectionEquipements.jsx` (neuf), `workspace/sections/SectionPompage.jsx` (neuf). Fini quand : contrôle R ; ids des champs inchangés ; commentaires `source-choix:` partis avec leurs listes.
 - [ ] **L5F-204** Sortir de `draftCore.js` les règles par section, en gardant le réducteur seul. (S-31, S-32)
@@ -681,7 +734,7 @@ Le quatrième point touche une ligne du serveur (`activity.py`, même propriéta
 - [ ] **L5F-206** Sortir de `SectionPipeline.jsx` ses listes de choix et son bloc de cadence, sans changer les propriétés de `RelanceEtapeRow`. (S-31, S-37, FRONTIERE)
   Fichiers : `workspace/sections/SectionPipeline.jsx`, `workspace/sections/choixPipeline.js` (neuf). Fini quand : contrôle R ; `CadenceFrise.jsx` non modifié, ou accord écrit de la session « suivi ».
 
-### E40. Retirer le code mort de la fiche (NETTOYAGE, attend la PR 1752)
+### E40. Retirer le code mort de la fiche (NETTOYAGE)
 - [ ] **L5F-207** Retirer l'action `toiture-3d`, son dialogue sans déclencheur et son test simulé. (fiche f)
   Fichiers : `workspace/LeadWorkspace.jsx`, `workspace/LeadWorkspace.toiture3d.test.jsx`. Fini quand : `git grep toiture-3d` ne rend que le test qui garde son absence.
 - [ ] **L5F-208** Retirer du réducteur les actions jamais envoyées (`BILL_*`, `SET_SAVE_STATE`) et `sectionCoeurKeys`. (fiche f)
@@ -689,7 +742,7 @@ Le quatrième point touche une ligne du serveur (`activity.py`, même propriéta
 - [ ] **L5F-209** Retirer `patchServer`, les copies locales du rail de droite et les commentaires qui parlent de `LeadForm`. (fiche f)
   Fichiers : `workspace/useLeadDraft.js`, `workspace/ContextRail.jsx`, `leads/LeadDetailPage.jsx`. Fini quand : `git grep` de `patchServer`, `localComposer`, `localWa` : 0 ; changer de lead vide toujours la note en cours (test).
 
-### E41. Une seule source pour les listes en double de la fiche (NETTOYAGE, attend la PR 1752)
+### E41. Une seule source pour les listes en double de la fiche (NETTOYAGE)
 - [ ] **L5F-210** Lire les canaux des points de contact dans `useCanaux` au lieu de la seconde liste du journal. (S-38, fiche e)
   Fichiers : `workspace/TimelineTab.jsx`, `src/features/crm/useCanaux.js`. Fini quand : test : un canal ajouté aux Paramètres apparaît dans le journal.
 - [ ] **L5F-211** Déclarer une seule fois les segments professionnels, les repères de section et leurs libellés. (S-38, fiche f)
@@ -701,63 +754,81 @@ Le quatrième point touche une ligne du serveur (`activity.py`, même propriéta
 - [ ] **L5F-214** Faire passer par le moteur les écritures faites à côté (segment, relance), ou écrire pourquoi non, une par une. (fiche C4)
   Fichiers : `workspace/IdentityRail.jsx`, `workspace/useEnvoiDevis.js`, `workspace/CinClientLie.jsx`, `workspace/RecontactFroid.jsx`. Fini quand : test : une saisie en cours survit à chacune de ces écritures ; après chacune, la fiche montre la valeur du serveur.
 
-### E42. Haut de fiche (ÉCRAN, écran visible, attend la PR 1752)
-- [ ] **L5F-215** Mettre en haut nom, téléphone, WhatsApp, ville, étape, responsable et prochaine action. (EX-F-01, EX-B-14, EX-U-20)
-  Fichiers : `workspace/IdentityRail.jsx`, `workspace/LeadWorkspace.jsx`, `styles/29-workspace-lw.css`. Fini quand : trois leads à 1440 × 900 : les 7 sans défiler ; Appeler et WhatsApp en 1 clic ; numéro « +212 6 … » ; cibles de 24 px au moins.
-- [ ] **L5F-216** N'avoir qu'un endroit pour changer le responsable et un pour la relance, date écrite en clair. (EX-F-02)
-  Fichiers : `workspace/IdentityRail.jsx`, `workspace/sections/SectionPipeline.jsx`. Fini quand : comptage dans la page : 1 champ responsable, 1 champ relance ; « lundi 21 décembre », plus « 2026-12-21 » ; la touche `d` mène au bon champ.
+### E42. Haut de fiche (ÉCRAN, écran visible)
+Premier lot de la branche `l5-crm-fiche/ecran-fiche`.
+- [ ] **L5F-215** Poser le bandeau de la fiche : rond, nom et ville ; dessous type, téléphone, « WhatsApp au même numéro », « suivie par … » ; à droite l'enregistrement, « 12 sur 163 » et « ⋯ ». Dessous, le panneau « Prochaine action ». (EX-F-01, EX-B-14, EX-U-20, CHOIX version 4)
+  Fichiers : `workspace/IdentityRail.jsx`, `workspace/LeadWorkspace.jsx`, `styles/29-workspace-lw.css`. Fini quand : trois leads à 1440 × 900 et 1366 × 768 : nom, téléphone, WhatsApp, ville, étape, responsable et prochaine action sans défiler ; Appeler et WhatsApp en 1 clic ; numéro « +212 6 … » ; un WhatsApp différent du téléphone est écrit ; cibles de 24 px au moins ; contrôle E.
+- [ ] **L5F-216** N'avoir qu'un endroit pour changer le responsable (le nom « suivie par … » du bandeau ; non dessiné, place à dire dans la PR) et un pour la relance, « Reporter » ; date écrite en clair. (EX-F-02)
+  Fichiers : `workspace/IdentityRail.jsx`, `workspace/sections/SectionPipeline.jsx`. Fini quand : comptage dans la page : 1 champ responsable, 1 champ relance ; « lundi 28 décembre à 18:30 », plus « 2026-12-28 » ; la touche `d` mène au bon champ ; contrôle E.
 - [ ] **L5F-217** Montrer « Ne plus contacter » en bandeau et retirer WhatsApp ; Appeler reste. (EX-F-11)
   Fichiers : `workspace/BandeauxIdentite.jsx` (créé par E38), `workspace/LeadWorkspace.jsx`. Fini quand : lead opposé d'essai, ordinateur et téléphone : les mots se lisent sans défiler ; aucun bouton WhatsApp dans la page.
 - [ ] **L5F-218** Donner ◀ ▶ et « 12 sur 163 » aussi par adresse directe, ou ne rien montrer s'il n'y a pas de liste. (EX-U-10, geste protégé)
   Fichiers : `workspace/LeadWorkspace.jsx`, `leads/LeadDetailPage.jsx`. Fini quand : ouvrir depuis la liste en pleine page : flèches actives et bon rang ; lien collé dans un onglet neuf : flèches absentes ; une saisie en cours est enregistrée avant de changer.
-- [ ] **L5F-219** Garder un seul bouton plein, et chaque geste d'aujourd'hui avec une place écrite. (EX-B-04, VERDICT)
-  Fichiers : `workspace/IdentityRail.jsx`, `workspace/LeadWorkspace.jsx`. Fini quand : tableau « geste, place » dans la PR : devis auto, calepinage, questionnaire, cadence, archiver, score, doublons, client lié ; aucun retiré sans un mot de Reda.
+- [ ] **L5F-219** Garder « Appeler » seul bouton or, et donner à chaque geste d'aujourd'hui une place écrite ; « ⋯ » porte Questionnaire client, Arrêter la cadence, Ne plus contacter et Archiver. (EX-B-04, VERDICT, CHOIX « Où vit chaque geste »)
+  Fichiers : `workspace/IdentityRail.jsx`, `workspace/LeadWorkspace.jsx`. Fini quand : tableau « geste, place » dans la PR : devis auto, calepinage, questionnaire, cadence, archiver, score (Origine et suivi), doublons et client lié (non dessinés) ; « Noter » est en bleu nuit, pas en or ; aucun geste retiré sans un mot de Reda ; contrôle E.
 
-### E43. Note et journal (ÉCRAN, écran visible, attend la PR 1752)
+### E53. Panneau de la prochaine action et chiffres du dossier (ÉCRAN, écran visible)
+Le dessin du parcours de relance (Fait, Reporter, Sauter, Script d'appel) appartient à la session « suivi » : on le pose, on ne le réécrit pas. `RelanceEtapeRow` et `PanneauScriptAppel` gardent leurs propriétés.
+- [ ] **L5F-258** Dessiner le panneau « Prochaine action » : fond bleu nuit, lumière or légère, bouton or « Appeler » de 52 px, par les variables du fichier de jetons, comme les ombres de toute la fiche. (EX-B-01, EX-B-04, `beaute-2` gestes 6, 9, 10 et 11)
+  Fichiers : `workspace/PanneauAction.jsx` (neuf), `styles/29-workspace-lw.css`, `styles/14-chatter.css`, `src/styles/crm-jetons.css` (créé par E29). Fini quand : aucune couleur ni ombre écrite sur place dans les feuilles de la fiche (`grep '#'`) ; un seul élément or plein par écran ; texte du panneau à 4,5 pour 1 ; « Rappeler … », puis « En retard de 2 jours ouvrés · prévu lundi 28 décembre à 18:30 », nombre du serveur ; rien de prévu et « ne plus contacter » ont leur dessin ; contrôle E.
+- [ ] **L5F-259** Placer « WhatsApp » et « Message préparé » à côté de « Appeler », puis Fait, Reporter, Sauter et Script d'appel sur la seconde rangée. (EX-F-09, EX-F-01, CHOIX « Où vit chaque geste », `beaute-2` geste 15)
+  Fichiers : `workspace/PanneauAction.jsx`, `workspace/IdentityRail.jsx`. Fini quand : les sept gestes marchent en 1 clic, au clavier et au doigt, comme aujourd'hui ; « Message préparé » ouvre la liste existante des modèles (son contenu : L5F-235) ; un lead « ne plus contacter » n'a ni WhatsApp ni Message préparé ; WhatsApp ne porte pas un vert plein ; contrôle E.
+- [ ] **L5F-260** Poser sous les étapes le bandeau des trois chiffres du dossier : facture d'hiver (MAD par mois), puissance (kWc et nombre de panneaux), devis (« 1 en brouillon »), suivis de « Devis auto » et « Calepinage ». (EX-F-01, EX-F-05, `beaute-2` geste 3)
+  Fichiers : `workspace/ChiffresDossier.jsx` (neuf), `workspace/LeadWorkspace.jsx`, `styles/29-workspace-lw.css`. Fini quand : test : chaque chiffre a la même source que son bloc (énergie, conception, onglet Devis), aucun calcul à l'écran, aucun prix d'achat ni marge ; valeur absente : « Ajouter » ou « Aucun », jamais 0 ; facture bimestrielle dite comme telle ; « Devis auto » et « Calepinage » gardent leurs refus d'aujourd'hui ; contrôle E, trois leads.
+- [ ] **L5F-261** Poser sur la fiche les signes de E51 : rond du lead de 40 px, responsable « moi » en bleu nuit et or, message flottant « Annuler ». (EX-B-10, EX-U-08, `beaute-2` gestes 4 et 12)
+  Fichiers : `workspace/IdentityRail.jsx`, `workspace/LeadWorkspace.jsx`. Fini quand : aucun second composant de rond ni de message ; la couleur du rond est la même dans la liste et sur la fiche ; « Annuler » n'est plus dans la ligne du titre ; contrôle E.
+
+### E43. Note et journal (ÉCRAN, écran visible)
 - [ ] **L5F-220** Ouvrir la zone de note dès l'arrivée, hors onglet, à place fixe. (EX-U-02, EX-U-01)
   Fichiers : `workspace/ContextRail.jsx`, `workspace/TimelineTab.jsx`, `styles/14-chatter.css`. Fini quand : trois leads : 0 défilement, 1 clic puis écrire ; Ctrl + Entrée envoie ; dictée et pièce jointe présentes ; déplacement 0 px.
 - [ ] **L5F-221** Voir ensemble la note et les dix champs d'énergie. (EX-U-03, EX-B-11, écrans 2.8)
   Fichiers : `workspace/SectionsPane.jsx`, `workspace/ContextRail.jsx`, `styles/29-workspace-lw.css`. Fini quand : à 1440 × 900, menu de l'ERP ouvert : la note reste visible pendant la saisie des 10 champs ; 2 zones de défilement au plus ; un clic sur un repère ne fait plus glisser la page.
-- [ ] **L5F-222** Montrer d'abord notes, appels et messages ; grouper les événements automatiques sur une ligne ouvrable. (EX-F-06)
-  Fichiers : `workspace/TimelineTab.jsx`, `workspace/timelineFiltres.js`. Fini quand : 5 entrées humaines visibles s'il y en a ; « N événements automatiques » avec le bon N ; dates dans la même colonne, à droite.
-- [ ] **L5F-223** Garder la note épinglée, sinon la dernière note, visible à l'arrivée. (EX-F-07)
-  Fichiers : `workspace/TimelineTab.jsx`. Fini quand : trois leads : visible sans défiler ni cliquer ; un appel ne passe jamais pour une note.
+- [ ] **L5F-222** Montrer d'abord notes, appels et messages (« Échanges », « Notes », « Appels », « Tout le détail ») ; grouper les événements automatiques sur une ligne ouvrable. (EX-F-06, `beaute-2` geste 5)
+  Fichiers : `workspace/TimelineTab.jsx`, `workspace/timelineFiltres.js`. Fini quand : 5 entrées humaines visibles s'il y en a ; « N événements automatiques » avec le bon N ; dates dans la même colonne, à gauche, « Ven. 25 » puis « 16:50 » (la maquette approuvée remplace « à droite » d'EX-F-06) ; contrôle E.
+- [ ] **L5F-223** Garder la note épinglée, sinon la dernière note, visible à l'arrivée ; elle reste aussi à sa date dans le fil, avec le signe de l'épingle. (EX-F-07)
+  Fichiers : `workspace/TimelineTab.jsx`. Fini quand : trois leads : visible sans défiler ni cliquer ; un appel ne passe jamais pour une note ; la note épinglée n'est pas comptée deux fois ; contrôle E.
 - [ ] **L5F-224** Écrire une note en arabe dans le bon sens. (EX-B-14)
   Fichiers : `workspace/TimelineTab.jsx`, `styles/14-chatter.css`. Fini quand : note d'une ligne, puis de trois lignes : sens de droite à gauche, alignée à droite à partir de trois lignes ; numéros non inversés.
 
-### E44. Énergie et groupes repliés (ÉCRAN, écran visible, attend la PR 1752)
+### E44. Énergie et groupes repliés (ÉCRAN, écran visible)
 « Un seul chiffre par valeur » est aussi la règle du calepinage : la carte Conception lit le moteur, elle ne calcule pas.
-- [ ] **L5F-225** Réunir les dix champs d'énergie dans un bloc toujours ouvert. (EX-F-03)
-  Fichiers : `workspace/sections/SectionEnergie.jsx`, `workspace/sections/SectionEquipements.jsx` (créé par E39), `workspace/reglesSections.js` (créé par E39). Fini quand : factures hiver et été, raccordement, batterie, surface, 4 équipements, présence : 10 sur 10 affichés, vides compris, jamais repliés par « ✓ » ; ids des champs inchangés.
+- [ ] **L5F-225** Réunir les dix champs d'énergie dans un bloc toujours ouvert, avec « 7 sur 10 ». (EX-F-03)
+  Fichiers : `workspace/sections/SectionEnergie.jsx`, `workspace/sections/SectionEquipements.jsx` (créé par E39), `workspace/reglesSections.js` (créé par E39). Fini quand : factures hiver et été, raccordement, batterie, surface du toit, climatisation, chauffe-eau électrique, pompe ou piscine, voiture électrique, présence en journée : 10 sur 10 affichés, vides compris, jamais repliés par « ✓ » ; le compte dit le vrai nombre ; ids des champs inchangés ; contrôle E.
 - [ ] **L5F-226** Replier les champs rares en groupes selon le type, un seul niveau, avec « N remplis » et « Tout ouvrir ». (EX-F-04)
   Fichiers : `workspace/SectionsPane.jsx`, `workspace/reglesSections.js` (créé par E39). Fini quand : la liste « champ, groupe » figée par E35 est complète : 0 champ perdu sur les trois types ; changer le type ne déplace rien au-dessus.
-- [ ] **L5F-227** Garder « Il manque pour chiffrer : … » juste au-dessus de l'énergie, avec la même liste que l'onglet Devis. (EX-F-25)
-  Fichiers : `workspace/SectionsPane.jsx`, `workspace/missingFields.js`. Fini quand : test : même liste que l'onglet Devis ; 1 clic met le curseur dans le champ ; la ligne disparaît quand tout y est.
-- [ ] **L5F-228** Donner à un champ vide un seul aspect, « Ajouter », et à un échec « Non chargé ». (EX-B-06, EX-B-03, écrans 3.1)
-  Fichiers : `workspace/sections/SectionSite.jsx`, `workspace/sections/SectionContact.jsx`, `workspace/sections/SectionPro.jsx`, `styles/29-workspace-lw.css`. Fini quand : comptage dans la page : un seul aspect du vide ; contraste 4,5 au moins ; libellé à gauche sur ordinateur, au-dessus au téléphone ; aucun libellé ne touche le champ du dessus.
+- [ ] **L5F-227** Garder « Il manque pour finir le devis : … » juste au-dessus de l'énergie, avec un point or et des liens, et la même liste que l'onglet Devis. (EX-F-25)
+  Fichiers : `workspace/SectionsPane.jsx`, `workspace/missingFields.js`. Fini quand : test : même liste que l'onglet Devis ; 1 clic met le curseur dans le champ ; la ligne disparaît quand tout y est ; contrôle E.
+- [ ] **L5F-228** Donner à un champ vide un seul aspect, « + Ajouter » en gris, et à un échec « Non chargé ». (EX-B-06, EX-B-03, écrans 3.1)
+  Fichiers : `workspace/sections/SectionSite.jsx`, `workspace/sections/SectionContact.jsx`, `workspace/sections/SectionPro.jsx`, `styles/29-workspace-lw.css`. Fini quand : comptage dans la page : un seul aspect du vide, jamais en or ; contraste 4,5 au moins ; libellé à gauche sur ordinateur, au-dessus au téléphone ; aucun libellé ne touche le champ du dessus ; contrôle E.
 - [ ] **L5F-229** N'avoir qu'une valeur pour la facture, la puissance, l'économie et le retour, ou deux libellés qui disent pourquoi. (EX-F-05, écrans 2.4)
-  Fichiers : `workspace/CarteConception.jsx`, `workspace/IdentityRail.jsx`, `workspace/DevisTab.jsx`. Fini quand : les trois leads : relevé de chaque chiffre de l'écran ; 0 paire différente sans explication ; aucun calcul nouveau à l'écran.
+  Fichiers : `workspace/CarteConception.jsx`, `workspace/ChiffresDossier.jsx` (créé par E53), `workspace/IdentityRail.jsx`, `workspace/DevisTab.jsx`. Fini quand : les trois leads : relevé de chaque chiffre de l'écran ; 0 paire différente sans explication ; aucun calcul nouveau à l'écran.
 
-### E45. Bande d'étapes (ÉCRAN, écran visible, attend la PR 1752)
-- [ ] **L5F-230** Dessiner les étapes venues de `STAGES.py` avec leur nom, l'étape en cours en couleur avec ses jours, Froid à part. (EX-B-05, règle 2)
-  Fichiers : `workspace/StageControl.jsx`, `workspace/StageControl.test.jsx`, `styles/29-workspace-lw.css`. Fini quand : « Contacté · 3 jours » se lit sans survol ; un lead Froid ne montre pas Signé comme passé ; un clic ouvre le menu et ne change rien.
-- [ ] **L5F-231** Garder le changement en 2 clics avec « Annuler », le motif de perte et la confirmation vers « Signé ». (EX-U-08, geste protégé)
-  Fichiers : `workspace/StageControl.jsx`, `workspace/useLeadDraft.changeStage.test.jsx`. Fini quand : ERP d'essai, ordinateur et téléphone : 2 gestes, réponse en 1 s ; « Annuler » rétablit l'étape.
-- [ ] **L5F-232** Retirer le changement d'étape par les touches 1 à 4 et ajouter un réglage « Raccourcis clavier ». Attend la réponse de Reda. (EX-U-09)
-  Fichiers : `src/providers/focusedRecordShortcuts.jsx`, `workspace/StageControl.jsx`, `workspace/LeadWorkspace.shortcuts.test.jsx`. Fini quand : test : touches 1 à 4 hors d'un champ, 0 requête ; le réglage éteint aussi `j`, `k`, `d` et `n`. Revient sur D-AERR-2 : sans son oui, la tâche se ferme.
+### E54. Le fil et la table des matières (ÉCRAN, écran visible)
+- [ ] **L5F-262** Dessiner le fil : date à gauche, rond de 28 px par canal (appel répondu, appel sans réponse, WhatsApp, note, note épinglée, automatique) sur une ligne de temps fine. (EX-F-06, EX-B-10, `beaute-2` geste 5)
+  Fichiers : `workspace/TimelineTab.jsx`, `workspace/RondCanal.jsx` (neuf), `styles/14-chatter.css`. Fini quand : un test par type d'entrée servi par l'API, un type inconnu compris ; chaque rond a son mot écrit ou lu ; un appel sans réponse ne ressemble pas à un appel répondu ; une note en arabe garde son sens ; contrôle E.
+- [ ] **L5F-263** Dessiner « Le reste de la fiche » en table des matières : une ligne de 44 px par groupe (signe, nom, « 4 / 9 »), en deux colonnes, sans jauge ; « Tout ouvrir » dans le titre. (EX-F-04, `beaute-2` geste 14)
+  Fichiers : `workspace/TableFiche.jsx` (neuf), `workspace/SectionsPane.jsx`, `styles/29-workspace-lw.css`. Fini quand : Contact et adresse, Toit et site, Origine et suivi, Documents, Détails résidentiels (selon le type) et Visite sont là ; « N / M » compte les champs réels de la liste figée par E35 (test) ; ouvrir un groupe ne déplace rien au-dessus ; un champ faux ouvre son groupe tout seul ; contrôle E.
 
-### E46. Journal d'appel et messages préparés (ÉCRAN, écran visible, attend la PR 1752)
+### E45. Bande d'étapes (ÉCRAN, écran visible)
+- [ ] **L5F-230** Dessiner cinq barres venues de `STAGES.py`, avec leur nom : passées en vert avec leur date, en cours en bleu nuit avec « Vous êtes ici », à venir en gris ; titre « Contacté · étape 2 sur 5 · depuis … » ; Froid à part, en pointillé. (EX-B-05, règle 2)
+  Fichiers : `workspace/StageControl.jsx`, `workspace/StageControl.test.jsx`, `styles/29-workspace-lw.css`. Fini quand : étape, rang et ancienneté se lisent sans survol ; une étape jamais franchie n'a pas de date inventée ; un lead Froid ne montre pas Signé comme passé ; « Changer l'étape » ou un clic sur une barre ouvre le menu et ne change rien ; Échap le ferme ; contrôle E.
+- [ ] **L5F-231** Garder le changement en 2 clics, « Annuler » en message flottant (E51), le motif de perte et la confirmation vers « Signé » ; au téléphone, le menu est une feuille qui monte du bas. (EX-U-08, geste protégé, CHOIX « Changer l'étape »)
+  Fichiers : `workspace/StageControl.jsx`, `workspace/useLeadDraft.changeStage.test.jsx`. Fini quand : ERP d'essai, ordinateur et téléphone : 2 gestes, réponse en 1 s ; « Annuler » rétablit l'étape ; « Signé… » et « Froid… » ouvrent leur fenêtre ; contrôle E.
+- [ ] **L5F-232** Ajouter un réglage « Raccourcis clavier » qui éteint les touches seules de la fiche. Le retrait des touches 1 à 4 n'est pas ici : c'est E55. (EX-U-09)
+  Fichiers : `src/providers/focusedRecordShortcuts.jsx`, `workspace/LeadWorkspace.shortcuts.test.jsx`. Fini quand : test : réglage éteint, `j`, `k`, `d` et `n` ne font rien ; allumé, comme aujourd'hui ; choix gardé d'une session à l'autre ; place du réglage (non dessinée) dite dans la PR.
+
+### E46. Journal d'appel et messages préparés (ÉCRAN, écran visible)
 `relances/` appartient à la session « suivi » : lecture seule pour nous, sauf accord.
 - [ ] **L5F-233** Vérifier d'abord ce que fait le panneau d'appel guidé, puis écrire en une page ce qui reste à ajouter. (EX-F-08, FRONTIERE)
   Fichiers : `src/features/crm/relances/PanneauScriptAppel.jsx`, `src/features/crm/CallLogPopover.jsx`. Fini quand : la page est dans la PR et la session « suivi » a répondu ; aucun second panneau n'est créé.
 - [ ] **L5F-234** Ouvrir le journal dès l'appel lancé, ou à la main : note pendant l'appel, puis résultat, étape et relance en un envoi. (EX-F-08)
   Fichiers : `src/features/crm/CallLogPopover.jsx`, `workspace/IdentityRail.jsx`, `src/features/crm/CallLogPopover.test.jsx`. Fini quand : seul le résultat est obligatoire ; 1 requête, 1 entrée au journal ; fermer sans rien écrire n'écrit rien ; marche à 390 px ; « appeler, noter, changer l'étape » chronométré trois fois avant et après ; sans gain, on le retire.
-- [ ] **L5F-235** Choisir un texte, le relire, ouvrir WhatsApp ; journal « Discussion ouverte ». Attend les textes de Reda. (EX-F-09)
-  Fichiers : `workspace/IdentityRail.jsx`, `workspace/LeadWorkspace.jsx`, `src/api/crmApi.js`. Fini quand : 2 clics jusqu'à WhatsApp ; texte modifiable ; absent pour un lead « ne plus contacter » ; les modèles viennent de `getMessageTemplates`, aucun prénom en dur.
+- [ ] **L5F-235** Choisir un texte dans « Message préparé, relu avant l'ouverture » (Premier contact, Demande de facture, Devis envoyé, Relance), le relire, ouvrir WhatsApp ; journal « Discussion ouverte ». Attend les textes de Reda. (EX-F-09)
+  Fichiers : `workspace/PanneauAction.jsx` (créé par E53), `workspace/LeadWorkspace.jsx`, `src/api/crmApi.js`. Fini quand : 2 clics jusqu'à WhatsApp ; texte modifiable ; absent pour un lead « ne plus contacter » ; les modèles et leurs noms viennent de `getMessageTemplates` (les quatre noms de la maquette sont des exemples), aucun prénom en dur ; contrôle E.
 
-### E47. L'état de l'enregistrement et les modifications à deux (ÉCRAN, écran visible, attend la PR 1752)
-- [ ] **L5F-236** Dire « Modifié » dès la frappe, puis « Enregistrement… », puis « ✓ Enregistré », sans vert. (EX-U-06, EX-B-10)
-  Fichiers : `workspace/LeadWorkspace.jsx`, `workspace/draftCore.js`, `workspace/LeadWorkspaceFieldErrorChip.test.jsx`. Fini quand : test : « Modifié » en 0,1 s au plus après la frappe ; les mots sont aussi au téléphone.
+### E47. L'état de l'enregistrement et les modifications à deux (ÉCRAN, écran visible)
+- [ ] **L5F-236** Dire « Modifié » dès la frappe, puis « Enregistrement… », puis « ✓ Enregistré », dans le bandeau. Le vert discret de la maquette approuvée remplace « sans vert ». (EX-U-06, EX-B-10)
+  Fichiers : `workspace/LeadWorkspace.jsx`, `workspace/draftCore.js`, `workspace/LeadWorkspaceFieldErrorChip.test.jsx`. Fini quand : test : « Modifié » en 0,1 s au plus après la frappe ; « ✓ Enregistré » seulement après la réponse du serveur ; les mots sont aussi au téléphone ; couleur `--ok` des jetons ; contrôle E.
 - [ ] **L5F-237** Envoyer tout de suite quand on quitte un champ. (EX-U-06)
   Fichiers : `workspace/useLeadDraft.js`, `workspace/useLeadDraft.enregistrement.test.jsx` (créé par E02). Fini quand : test : quitter le champ envoie sans attendre 1,5 s, une seule requête.
 - [ ] **L5F-238** Nommer les champs faux dans un bandeau, avec un clic qui mène au champ. (EX-U-05)
@@ -765,33 +836,80 @@ Le quatrième point touche une ligne du serveur (`activity.py`, même propriéta
 - [ ] **L5F-239** Envoyer la version lue avec chaque champ, et prévenir seulement si le même champ a changé ailleurs. (EX-F-12)
   Fichiers : `workspace/useLeadDraft.js`, `workspace/draftCore.js`, `workspace/useLeadDraft.enregistrement.test.jsx` (créé par E02). Fini quand : test : un 409 `conflit_version` sur un autre champ relit puis renvoie sans rien demander ; sur le même champ : « Modifié par … » avec les deux valeurs ; à deux comptes sur l'ERP d'essai : champs différents, les deux restent après rechargement.
 
-### E48. La fiche au téléphone (ÉCRAN, écran visible, attend la PR 1752)
-- [ ] **L5F-240** Montrer à l'arrivée nom, étape, prochaine action et dernière note ; le reste en groupes fermés. (EX-U-22)
-  Fichiers : `workspace/LeadWorkspace.jsx`, `workspace/SectionsPane.jsx`, `styles/29-workspace-lw.css`. Fini quand : à 390 × 844, trois leads : les 4 sans défiler ; 4 écrans au plus (11 à 19 aujourd'hui).
-- [ ] **L5F-241** Garder la barre du pouce Note, Appeler, WhatsApp, sans cacher de champ pendant la saisie. (EX-U-23, geste protégé)
-  Fichiers : `workspace/LeadWorkspace.jsx`, `styles/29-workspace-lw.css`. Fini quand : boutons de 44 px au moins, 1 toucher ; clavier ouvert, le champ en cours reste visible.
+### E48. La fiche au téléphone (ÉCRAN, écran visible)
+- [ ] **L5F-240** Montrer à l'arrivée nom, étape avec ses cinq traits, panneau « Prochaine action » et note épinglée ou dernière note ; le reste dans une carte « La fiche », en lignes de 48 px, avec « Tout ouvrir ». (EX-U-22, CHOIX « Où vit chaque geste »)
+  Fichiers : `workspace/LeadWorkspace.jsx`, `workspace/SectionsPane.jsx`, `workspace/TableFiche.jsx` (créé par E54), `styles/29-workspace-lw.css`. Fini quand : à 390 × 844, trois leads : les 4 sans défiler ; « Devis et conception » porte Devis auto et Calepinage ; « Détails résidentiels » est la dernière ligne ; 4 écrans au plus (11 à 19 aujourd'hui) ; contrôle E.
+- [ ] **L5F-241** Garder la barre du pouce : Note, WhatsApp, puis Appeler en or, de 52 px ; elle ne cache aucun champ pendant la saisie. (EX-U-23, geste protégé)
+  Fichiers : `workspace/LeadWorkspace.jsx`, `styles/29-workspace-lw.css`. Fini quand : 1 toucher pour chacun ; clavier ouvert, le champ en cours reste visible ; un seul « Appeler » or à l'écran ; le message « Annuler » se pose au-dessus ; contrôle E.
 - [ ] **L5F-242** Porter à 44 px les cibles de la fiche sur tout écran tactile. (EX-U-20)
   Fichiers : `styles/29-workspace-lw.css`, `styles/14-chatter.css`. Fini quand : comptage par script à 390 et 1024 px tactile : 0 cible quotidienne sous 44 px (42 sur 116 aujourd'hui).
 
-### E49. Finitions de la fiche (ÉCRAN, écran visible, attend la PR 1752)
-- [ ] **L5F-243** Tenir trois tailles et deux graisses, une quatrième taille au plus. (EX-B-02)
-  Fichiers : `styles/29-workspace-lw.css`, `styles/14-chatter.css`. Fini quand : relevé par script des tailles et graisses de la page : 20, 14, 12 px et deux graisses.
+### E49. Finitions de la fiche (ÉCRAN, écran visible)
+- [ ] **L5F-243** Tenir les tailles et graisses de la maquette approuvée : 12, 13, 14, 16, 18, 20 et 24 px ; 400 et 600, 700 dans les ronds seulement. Remplace « trois tailles ». (EX-B-02)
+  Fichiers : `styles/29-workspace-lw.css`, `styles/14-chatter.css`. Fini quand : relevé par script des tailles et graisses de la page : rien hors de cette liste, tout par les variables des jetons.
 - [ ] **L5F-244** Vérifier que tout texte se lit et que la couleur garde un sens. (EX-B-03, EX-B-10)
-  Fichiers : `styles/29-workspace-lw.css`. Fini quand : 0 texte sous 4,5 pour 1 ; moins de 2 % de couleur sur la capture ; liens sans la couleur « aujourd'hui ».
+  Fichiers : `styles/29-workspace-lw.css`. Fini quand : 0 texte sous 4,5 pour 1 ; pas plus de couleurs vives que la maquette approuvée (2,23 % mesurés, au-dessus des 2 % de l'exigence : écart écrit dans la PR) ; contour de la zone de note à 3 pour 1 au moins.
 - [ ] **L5F-245** Squelette de la forme finale, mouvements de 100 à 300 ms. (EX-B-13)
   Fichiers : `workspace/LeadWorkspace.jsx`, `styles/29-workspace-lw.css`. Fini quand : film sur les trois leads : aucun saut ; avec « moins de mouvement », 0 animation.
 - [ ] **L5F-246** Reprendre la mesure d'ouverture de E23 sur la fiche finie. (EX-U-11)
   Fichiers : `leads/LeadDetailPage.jsx`. Fini quand : haut de fiche et note utilisables en 3 s au plus par adresse ; depuis la liste, pas plus lent qu'avant.
 
-### E50. La recherche porte sur tous les leads, même pendant le chargement (DÉFAUT, attend la PR 1752)
-Seul lot de la liste qui attend la PR 1752, par le serveur (S19).
+### E50. La recherche porte sur tous les leads, même pendant le chargement (DÉFAUT)
+Attend la recherche côté serveur (S19). Correction, donc dans `main`, pas sur la branche d'assemblage de la liste.
 - [ ] **L5F-247** Chercher sur le serveur tant que toute la liste n'est pas arrivée, et fusionner le résultat. (EX-U-18, EX-F-13)
   Fichiers : `leads/LeadsPage.jsx`, `src/features/crm/store/crmSlice.js`, `src/api/crmApi.js`. Fini quand : ERP d'essai, 1 530 leads : réponse 1 s au plus après la dernière frappe ; « Recherche… » au-delà ; un lead de la page 20 est trouvé pendant le chargement.
 
-### Contrôle de sortie, après le dernier lot
+## B3. Accords avec la session « suivi »
+
+Elle tient son cahier dans `docs/audits/l5-crm-suivi/TACHES.md` (branche `claude/l5-crm-suivi-notes`) : lots SSxx (serveur) et SExx (écran). Tous les lots de ce chapitre sont marqués « attend le suivi », viennent après les lots de gel (S11, E35) et restent seuls dans leur PR.
+
+**Noms dus par le suivi : à appeler, jamais à réécrire.** Aucun n'existait sur `main` le 27/12/2026, sauf `cadence_config.py`. Les tâches qui les appellent existent déjà : pas de doublon ici.
+
+| Nom | Vient après | Appelé par |
+|---|---|---|
+| `crm/cadence_lead_views.py::LeadCadenceActionsMixin` | SS05 | L5F-031 |
+| `REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE` dans `crm/cadence_config.py` | SS05 | L5F-032 |
+| `crm/cadence_selectors.py::annoter_prochaine_touche` | SS09 | L5F-046 |
+| `crm/cadence_reperes.py::ordre_prochaine_touche` | SS09 | L5F-264 |
+| `crm/report_touche.py::reporter_depuis_la_fiche(lead, user, quand)` | SS10 | L5F-047 |
+| noms morts retirés | SS11 | L5F-072 |
+| `crm/file_suivi.py::est_un_rappel_promis` | SS22 | L5F-265 |
+
+**Fichiers communs** : `crm/urls.py`, `src/features/crm/module.config.jsx`, `src/components/layout/routes.meta.js`, `src/index.css`, `src/styles/crm-jetons.css`. Chacun ses lignes, un commit séparé, l'autre session prévenue avant de pousser.
+**Déjà accordés** : jetons de style communs ; retard compté en jours ouvrés, seuil fort à 5 (ce seuil attend Reda) ; adresse `?lead=<id>&file=suivi&etape=<id>`.
+
+### S26. L'assistant lit le même ordre que la file (NETTOYAGE, attend le suivi : SS09)
+- [ ] **L5F-264** Remplacer l'ordre écrit à la main dans `prochaines_touches` (`views_assistant.py`, vers la ligne 182) par `ordre_prochaine_touche()`. (accord suivi, S-38)
+  Fichiers : `crm/views_assistant.py`. Fini quand : le bloc « prochaine touche » de l'assistant est identique avant et après sur le jeu de SS01 (heure, sans heure, même jour) ; toujours une seule requête ; `git grep -n "asc(nulls_last=True)"` ne rend plus ce fichier.
+
+### S27. Le report en lot écarte les rappels promis (DÉFAUT, attend le suivi : SS22)
+- [ ] **L5F-265** Refuser « Reporter » en lot sur un lead qui a un rappel promis au client, avec sa raison, en lisant `est_un_rappel_promis`. Aujourd'hui le lot n'écarte que les cadences actives. (accord suivi, S-22)
+  Fichiers : `crm/fiche_bulk.py`, `crm/tests_bulk.py`. Fini quand : test rouge avant, vert après : trois leads dont un rappel promis : deux reportés, un écarté avec un motif lisible à l'écran ; la date promise n'a pas bougé ; aucune requête par lead ; « effacer la relance » suit la même règle ; ligne pour la commerciale dans la PR.
+
+### S28. Les routes demandées par le suivi (ÉCRAN, partie serveur ; attend le suivi : SS28 et SS33)
+- [ ] **L5F-266** Déclarer dans `crm/urls.py` les routes des absences (`absences_views.py`, SS28) et des remarques (`remarques_views.py`, SS33). Une ligne et un commit par demande ; si l'une est prête avant l'autre, deux PR. (accord suivi)
+  Fichiers : `crm/urls.py`. Fini quand : les deux vues existent déjà sur la branche fusionnée du suivi ; `test_routes` montre exactement les routes ajoutées ; sans connexion 401, sans droit 403, autre société 404 ; aucune route existante ne change.
+
+### S29. Une seule définition de « joint » (DÉFAUT, attend le suivi : SS18 et la réponse de Reda à sa question Q3)
+`ISSUES_JOINT = ('joint', 'interesse')` est écrit deux fois (`mesure_cadence.py`, `signaux.py`), et `ISSUES_CLIENT_JOINT` (`cadence_plan.py`) ajoute la visite acceptée. Q3 : une visite acceptée compte-t-elle comme « joint » ?
+- [ ] **L5F-267** Faire lire à `signaux.py` la définition retenue par SS18, au lieu de sa copie. (accord suivi, S-38)
+  Fichiers : `crm/signaux.py`, `crm/mesure_cadence.py` (au suivi, lu seulement), et le test qui couvre `signaux.py` (à nommer dans la PR). Fini quand : une seule définition pour les comptes (`git grep -n "ISSUES_JOINT ="` : 0 dans `signaux.py`) ; test avec une visite acceptée : signaux, cockpit et contrôle rendent le même nombre ; les nombres avant et après sont dans la PR ; aucune décision automatique ne change.
+
+### E56. La fiche ouverte depuis le suivi (ÉCRAN, écran visible, attend le suivi : SE18 et SS22)
+Ne retient pas l'accord sur la fiche : s'il n'est pas prêt à temps, ce lot part après, montré avec l'écran du suivi.
+- [ ] **L5F-268** Lire `?lead=<id>&file=suivi&etape=<id>` : ouvrir ce lead, montrer cette étape dans le panneau « Prochaine action », et revenir au suivi en fermant. (accord suivi, EX-U-10)
+  Fichiers : `leads/useDeepLinkedLead.js`, `leads/LeadDetailPage.jsx`, `workspace/LeadWorkspace.jsx`. Fini quand : test : adresse complète, étape déjà traitée, étape d'un autre lead (ignorée, la fiche s'ouvre quand même), lead d'une autre société (« introuvable ») ; sans ces paramètres, rien ne change ; Retour ferme d'abord la fiche ; tant que l'ordre du suivi n'est pas servi : pas de flèches.
+- [ ] **L5F-269** Faire suivre aux flèches précédent et suivant l'ordre de la file du suivi, une fois donné le nom de la réponse qui le porte. Sans ce nom : pas de flèches. (accord suivi, EX-U-10, geste protégé)
+  Fichiers : `workspace/LeadWorkspace.jsx`, `leads/LeadDetailPage.jsx`. Fini quand : test : trois étapes dans la file, les flèches vont dans l'ordre servi et « 2 sur 3 » est juste ; l'ordre n'est jamais recalculé à l'écran ; une saisie en cours est enregistrée avant de changer ; réponse absente ou en échec : flèches retirées.
+
+### E57. Menu et titres de page partagés (ÉCRAN, attend le suivi : SE21)
+- [ ] **L5F-270** Poser dans le menu et les titres de page les lignes que le suivi demande (vue d'équipe unique, SE21), et seulement elles. (accord suivi)
+  Fichiers : `src/features/crm/module.config.jsx`, `src/features/crm/module.config.test.jsx`, `src/components/layout/routes.meta.js`. Fini quand : le texte exact des lignes vient du suivi, collé dans la PR ; commit séparé ; un rôle sans droit ne voit pas l'entrée ; un vieux lien conduit encore au bon écran ; les entrées des leads ne bougent pas.
+
+## Contrôle de sortie, après le dernier lot
 Relire toute la partie CRM d'un coup (S-55) : plafonds, docstrings, imports, double déclaration. Refaire les captures et les mesures de `ecrans-reels.md`
 avec le même instrument. Chronométrer trois fois chaque geste, avant et après : créer un lead, appeler puis noter et changer l'étape, remplir l'énergie.
-Rejouer les neuf gestes protégés et les cases de `VERDICT.md` marquées NON ou EN PARTIE. Un relecteur neuf rend le verdict, Reda dit le mot final.
+Rejouer les gestes protégés (touches 1 à 4 exceptées) et les cases de `VERDICT.md` et `VERDICT-V4.md` marquées NON ou EN PARTIE. Un relecteur neuf rend le verdict. Reda a déjà dit ses deux accords, sur la liste puis sur la fiche : le relevé final lui est montré, il n'en demande pas un troisième.
 
 ## C. Couverture
 
@@ -801,41 +919,56 @@ Les numéros sont ceux des tâches, sans « L5F ».
 
 | Exigence | Décision | Tâches | Exigence | Décision | Tâches |
 |---|---|---|---|---|---|
-| EX-F-01 | RETENUE | 215 | EX-U-09 | RETENUE, à confirmer par Reda | 232 |
-| EX-F-02 | RETENUE | 216 | EX-U-10 | RETENUE | 218 |
+| EX-F-01 | RETENUE | 215, 259, 260 | EX-U-09 | RETENUE, décidée le 27/12 | 232, 257 |
+| EX-F-02 | RETENUE | 216, 251 | EX-U-10 | RETENUE | 218, 268, 269 |
 | EX-F-03 | RETENUE | 225 | EX-U-11 | RETENUE | 142, 143, 246 |
-| EX-F-04 | RETENUE | 193, 226 | EX-U-12 | RETENUE | 158, 159, 160, 161 |
-| EX-F-05 | RETENUE | 115, 229 | EX-U-13 | RETENUE | 111, 112 |
-| EX-F-06 | RETENUE | 222 | EX-U-14 | RETENUE | 106, 107, 108, 109, 110, 195, 196 |
+| EX-F-04 | RETENUE | 193, 226, 263 | EX-U-12 | RETENUE | 158, 159, 160, 161 |
+| EX-F-05 | RETENUE | 115, 229, 260 | EX-U-13 | RETENUE | 111, 112 |
+| EX-F-06 | RETENUE | 222, 262 | EX-U-14 | RETENUE | 106, 107, 108, 109, 110, 195, 196 |
 | EX-F-07 | RETENUE | 223 | EX-U-15 | RETENUE | 124, 125 |
 | EX-F-08 | DIFFÉRENCIATEUR | 068, 233, 234 | EX-U-16 | RETENUE | 119, 121, 177 |
-| EX-F-09 | RETENUE | 069, 235 | EX-U-17 | RETENUE | 169 |
+| EX-F-09 | RETENUE | 069, 235, 259 | EX-U-17 | RETENUE | 169 |
 | EX-F-11 | RETENUE | 174, 217 | EX-U-18 | RETENUE | 061, 064, 118, 128, 247 |
 | EX-F-12 | DIFFÉRENCIATEUR | 004, 239 | EX-U-19 | RETENUE | 163, 167, 168 |
 | EX-F-13 | RETENUE | 061, 062, 063, 116, 117, 247 | EX-U-20 | RETENUE | 171, 181, 215, 242 |
-| EX-F-14 | À DÉCIDER PAR REDA | 164 | EX-U-21 | RETENUE | 129, 130, 131 |
+| EX-F-14 | RETENUE, décidée le 27/12 | 164 | EX-U-21 | RETENUE | 129, 130, 131 |
 | EX-F-15 | RETENUE | 110, 163 | EX-U-22 | RETENUE | 240 |
 | EX-F-16 | DIFFÉRENCIATEUR | 022, 024, 165 | EX-U-23 | RETENUE | 241 |
 | EX-F-17 | RETENUE | 024, 166 | EX-U-24 | RETENUE | 122, 123, 173 |
-| EX-F-18 | RETENUE | 170, 176, 179 | EX-U-25 | RETENUE | 172, 177 |
-| EX-F-19 | RETENUE | 086, 105, 106 | EX-B-01 | À DÉCIDER PAR REDA | 162 |
-| EX-F-20 | RETENUE | 022, 126, 127, 128 | EX-B-02 | RETENUE | 162, 243 |
+| EX-F-18 | RETENUE | 164, 170, 176, 178, 179, 248, 249, 255 | EX-U-25 | RETENUE | 172, 177 |
+| EX-F-19 | RETENUE | 086, 105, 106 | EX-B-01 | RETENUE, décidée le 27/12 | 162, 258 |
+| EX-F-20 | RETENUE | 022, 126, 127, 128, 255 | EX-B-02 | RETENUE | 162, 243 |
 | EX-F-21 | RETENUE | 113 | EX-B-03 | RETENUE | 186, 228, 244 |
-| EX-F-22 | RETENUE | 083, 134, 135 | EX-B-04 | RETENUE | 187, 219 |
-| EX-F-23 | RETENUE | 182, 183, 184 | EX-B-05 | RETENUE | 230 |
+| EX-F-22 | RETENUE | 083, 134, 135 | EX-B-04 | RETENUE | 187, 219, 258 |
+| EX-F-23 | RETENUE | 182, 183, 184 | EX-B-05 | RETENUE | 230, 252 |
 | EX-F-24 | RETENUE | 185 | EX-B-06 | RETENUE | 195, 228 |
 | EX-F-25 | RETENUE | 227 | EX-B-07 | RETENUE | 171 |
-| EX-U-01 | RETENUE | 194, 220 | EX-B-08 | RETENUE | 175, 176 |
+| EX-U-01 | RETENUE | 194, 220 | EX-B-08 | RETENUE | 175, 176, 254 |
 | EX-U-02 | RETENUE | 220 | EX-B-09 | RETENUE | 167 |
-| EX-U-03 | RETENUE | 221 | EX-B-10 | RETENUE | 162, 170, 187, 236, 244 |
+| EX-U-03 | RETENUE | 221 | EX-B-10 | RETENUE | 162, 170, 187, 236, 244, 249, 250, 254, 261, 262 |
 | EX-U-04 | RETENUE | 136, 137 | EX-B-11 | RETENUE | 197, 221 |
-| EX-U-05 | RETENUE | 138, 139, 238 | EX-B-12 | RETENUE | 179, 180 |
+| EX-U-05 | RETENUE | 138, 139, 238 | EX-B-12 | RETENUE | 179, 180, 256 |
 | EX-U-06 | RETENUE | 236, 237 | EX-B-13 | RETENUE | 188, 199, 245 |
 | EX-U-07 | RETENUE | 140, 141 | EX-B-14 | RETENUE | 189, 215, 224 |
-| EX-U-08 | RETENUE | 084, 231 |  | |  |
+| EX-U-08 | RETENUE | 084, 231, 253, 261 |  | |  |
 
 Sans tâche parce que rejetées par la synthèse (7) : EX-F-10, EX-F-26, EX-F-27, EX-F-28, EX-U-26, EX-U-27, EX-B-15. Leurs raisons sont dans `SYNTHESE.md` § 3.
 Exigences retenues sans tâche : aucune.
+
+### C1 bis. Ce que montre la maquette version 5
+
+| Ce que l'on voit | Tâches | Ce que l'on voit | Tâches |
+|---|---|---|---|
+| Pastille de retard en jours ouvrés | 248, 249, 170 | Panneau bleu nuit et bouton or | 258 |
+| Titres de groupe dont la somme égale le total | 255 | Trois chiffres, « Devis auto », « Calepinage » | 260 |
+| Étape en cinq traits dans la liste | 252 | « Message préparé » à côté de WhatsApp | 259, 235 |
+| Ronds à initiales | 250, 261 | Fil à ronds et ligne de temps | 262, 222 |
+| Responsable « moi » et les autres | 251, 261 | « Annuler » en message flottant | 253, 231 |
+| Rangée de vues, « Filtres », « Autres vues » | 163, 166, 167 | « Le reste de la fiche », table des matières | 263, 226 |
+| Pied de liste : masquées, Tri, Colonnes | 164, 165, 167 | Bande des étapes de la fiche | 230 |
+| Téléphone : une seule carte par groupe | 256, 179 | Téléphone : carte « La fiche », barre du pouce | 240, 241 |
+| Carte de trois lignes, pictogramme de devis | 176, 254 | « ⋯ » et « Déplacer vers… » | 121, 177 |
+| Couleurs, ombres et tailles par variables | 162, 258 | Tri « la plus urgente d'abord » | 164 |
 
 ### C2. Défauts de `comprendre/`, demandes D1 à D5, tâches CRXB
 
@@ -858,7 +991,7 @@ Exigences retenues sans tâche : aucune.
 | Liste C7 : Échap en plein écran | 120 | API : rapprochement client lent | 026 |
 | Liste C8 : retour à 200 lignes | 124 | API § 6 : mort et double | 027, 028, 029, 070, 071, 073, 157 |
 | Liste C9 : canaux écrits en dur | 132, 133 | Modèle : territoires, deux ordres de repli | 073, 075 |
-| Liste : lien `?lead=` muet | 109 | Demande D1 | 046 |
+| Liste : lien `?lead=` muet | 109 | Demande D1 | 046, 264 |
 | Liste : la prévision perd le jour | 114 | Demande D2 | 047 |
 | Liste : montant du devis lu de deux façons | 115 | Demande D3 | 030, 031 |
 | Liste : filtres sans nom, pas de ville | 166 | Demande D4 | 072 |
@@ -868,7 +1001,7 @@ Exigences retenues sans tâche : aucune.
 | Écran 1.2 : légende de la carte collée | 187 | CRXB6 : frontière | 058, 059, 060 |
 | Écran 1.3 : boutons sans mot ou recouverts | 168 | CRXB7 : registres et tests de la liste | 091, 092, 093, 094, 095, 096, 097, 098, 099, 100, 101, 102, 103, 104, 144, 145, 146, 147, 148, 149, 150 |
 | Écran 1.5 : tri du score à l'envers | 169 | CRXB8 : découpe des vues | 037, 038, 039, 040, 041, 042, 043, 044, 045 |
-| Écran 1.8 : page remplacée par une erreur | 108 |  |  |
+| Écran 1.8 : page remplacée par une erreur | 108 | Demandes neuves du suivi (`fiche_bulk`, `urls`, `signaux`, adresse, menu) | 265, 266, 267, 268, 269, 270 |
 
 Constats sans tâche, et pourquoi :
 
@@ -878,21 +1011,22 @@ Constats sans tâche, et pourquoi :
 - `Lead.roof_type`, jamais écrit : à retirer un jour avec sa migration ; aucun effet à l'écran, donc pas de tâche ici.
 - Le changement de responsable s'annule en kanban, pas en tableau : petit écart, à proposer à Reda avec E30.
 - Calculs logés dans les sections (facture bimestrielle, conversion du véhicule électrique) : à reprendre avec le moteur, chez le propriétaire du devis.
-- Première relance de la vie du lead (huit relances posées à la création) : à la session « suivi ».
+- Première relance de la vie du lead : à la session « suivi ». L'ancienne note « huit relances posées à la création » n'est plus vraie depuis le 10/09/2026 (CKP2, `cadence_plan.py`) : la création ne pose que les étapes échues et la première à venir ; les suivantes naissent du résultat noté.
 - CRXB1, 4 et 5 sont cochées. ALEA71 est construite. ADNV41 (édition d'un devis accepté par le Directeur) et CADV50 restent ouvertes dans `PLAN_AUDIT_LEAD.md` : non reprises ici.
 
 ## D. Ce qui n'a pas pu être vérifié
 
 - Aucun test Django, vitest ou e2e n'a été lancé pour écrire ce fichier. Les défauts viennent de `comprendre/` et d'une lecture ciblée du code ; deux restent déduits du code seul : la rafale après une panne (E22) et l'enveloppe `error` (E21).
 - Les noms du sélecteur et des services du suivi (D1, D2, D3, D5) n'existent pas encore : la session « suivi » les donnera.
-- Le contenu final de la PR 1752 : elle est en brouillon et bouge encore. Les lots « oui » citent les fichiers d'aujourd'hui ; S11 les relit après elle.
-- Relue le 27/12/2026 (tête `fabf906bb2`), la PR 1752 touche aussi des fichiers de lots qui n'attendent pas : `cadence_plan.py` (S09) ; `cadence_views.py` (S09) ; `leads_doublons.py` (S08) ; `services.py` (S08) ; `tests_scission_golden.py` (S01, S02) ; `urls.py` (S09) ; `crmApi.js` (E16, E27) ; `stages.js` (E11, E12, E27, E29) ; `stages.test.mjs` (E03, E11, E12) ; `LeadWorkspace.jsx` (E01). Conflits possibles, taille non mesurée : relire sa version avant de pousser.
-- Si E19 à E23 gênent la PR 1752 : `draftCore.js`, `useLeadDraft.js` et `LeadDetailPage.jsx` ne sont pas dans ses fichiers, mais ses tests de la fiche peuvent s'en servir.
+- La PR 1752 est fusionnée (27/12/2026, `main` à `094de81818`). Les tâches des lots « levé » ont été écrites avant elle et n'ont pas toutes été relues sur le nouveau code : S11 et E35 le font, et corrigent ici ce qui a bougé.
+- Avant sa fusion (tête `fabf906bb2`), la PR 1752 touchait aussi des fichiers de lots qui n'attendent pas : `cadence_plan.py` (S09) ; `cadence_views.py` (S09) ; `leads_doublons.py` (S08) ; `services.py` (S08) ; `tests_scission_golden.py` (S01, S02) ; `urls.py` (S09) ; `crmApi.js` (E16, E27) ; `stages.js` (E11, E12, E27, E29) ; `stages.test.mjs` (E03, E11, E12) ; `LeadWorkspace.jsx` (E01). Partir du `main` d'après la fusion.
 - La cause des 240 requêtes à l'ouverture, et ce qui revient à la coque de l'ERP : mesuré, pas expliqué. E28 commence par ce relevé.
 - Si « Nouveau lead », Express et Importer sont bien refusés par le serveur à un rôle sans droit : écrit « non vérifié » dans `ecran-liste.md`. S01 le montrera pour la création.
 - L'envoi de 14 rapports `problemes-client` à l'ouverture d'une fiche, vu une fois : contenu non examiné.
 - Le lien exact entre le panneau d'appel guidé et le journal d'appel : E46 commence par là.
 - L'écart réel entre `total_ttc` et le total montré au client sur un devis à deux options : E11 le vérifie avant de corriger.
-- La maquette est encore corrigée après `VERDICT.md` : en cas de désaccord, la maquette validée par Reda l'emporte sur les nombres écrits ici.
+- La maquette version 5 a été corrigée après `VERDICT-V4.md` et n'a pas reçu de troisième verdict complet. En cas de désaccord, la maquette approuvée l'emporte sur les nombres écrits ici.
+- Non dessinés dans la maquette, donc à montrer à Reda avec l'écran entier : la création d'un lead, la fenêtre du responsable, « Plein écran », les doublons, le client lié, le réglage des raccourcis, la vue par étape au téléphone.
+- Le nombre de lignes de `TerritoireCommercial` en production : pas encore compté (L5F-075).
 - Les objectifs « notre choix » (300 ms, 50 ms, 3 s, 20 requêtes, délais de E22) n'ont été confrontés à aucune mesure de production.
 - Un vrai iPhone et le doigt sur une journée de travail : aucune session cloud ne peut le prouver. À faire par Reda ou une commerciale.

@@ -1,5 +1,53 @@
 # L5 CRM partie 1 — fiche du lead et liste des leads — ÉTAT
 
+## Mise à jour du 27/12, soir
+
+**La maquette VERSION 5 est approuvée par le fondateur le 27/12/2026 (« Oui, passe aux tâches »).** Le cahier `TACHES.md` est remis à jour dessus : 86 lots, 270 tâches (avant : 74 et 247). Tâches neuves : L5F-248 à L5F-270.
+
+### Ce qui a changé de la version 3 à la version 5
+1. Un panneau bleu nuit porte la prochaine action ; « Appeler » est le seul bouton or.
+2. Les trois chiffres du dossier (facture d'hiver, puissance, devis) sont sous les étapes, avec « Devis auto » et « Calepinage ».
+3. La liste se range sous « En retard », « Aujourd'hui », « Rien de prévu », « Plus tard », avec cinq traits d'étape et des ronds à initiales ; la carte par étape tient en trois lignes.
+4. Le fil a un rond par canal ; « Le reste de la fiche » devient une table des matières ; au téléphone, une seule carte par groupe.
+5. Version 5, après le verdict : chaque geste déplacé a sa place écrite, les comptes sont justes entre eux, le retard se compte en jours ouvrés.
+
+### Fichiers qui font foi
+- `maquette/maquette.html` (source `maquette/maquette-source.html`), `maquette/CHOIX.md`, `maquette/VERDICT-V4.md` (verdict sur la version 4, d'où vient la 5).
+- `recherche/beaute-2.md` (gestes), `docs/audits/l5-crm-commun/jetons-maquette.css` (couleurs, ombres, tailles, communes avec le suivi).
+
+### Décisions prises par le fondateur, toutes le 27/12/2026
+1. Tri par défaut de la liste : la plus urgente d'abord. « Le dernier lead en haut » reste à un clic ; cette réponse remplace sa demande du 01/09.
+2. « Déplacer vers… » sur la carte par étape : gardé, avec « Annuler » après chaque déplacement et une confirmation pour reculer.
+3. Ordre avec la PR 1752 : elle passe d'abord. **C'est fait** : fusionnée dans `main` le 27/12/2026 à 10:15 UTC. Les lots qui l'attendaient sont levés ; S11 et E35 refont d'abord les captures et le gel.
+4. Touches 1 à 4 de la fiche : retirées, dans un lot DÉFAUT à part (E55). L5F-084, qui les fige, ne change pas : E55 changera cette seule attente.
+5. `TerritoireCommercial` : à retirer si la table est vide en production. La session locale compte d'abord, en lecture seule ; si elle n'est pas vide, montrer le contenu au fondateur avant de toucher.
+6. Accord sur les écrans : « tout d'un coup à la fin ». Une branche d'assemblage par écran, `l5-crm-fiche/ecran-liste` puis `l5-crm-fiche/ecran-fiche` ; deux accords seulement, puis une fusion vers `main` par écran.
+7. Pas d'essai préalable de la maquette avec la commerciale.
+
+### Encore ouvert pour le fondateur
+- Le seuil de 5 jours ouvrés pour le retard fort, posé par la session « suivi ». Valeur 5 en attendant, rien n'est bloqué.
+- Restes plus anciens, trouvés sans réponse écrite en relisant le cahier : L5F-076 (indicateur du premier contact : société ou portée de chacun), les textes des messages de L5F-235, et la question Q3 du suivi (une visite acceptée compte-t-elle comme « joint » ?).
+
+### Sessions cloud
+- Deux sessions demandées, une PR par lot : file serveur (S01, puis S02), branches `l5-crm-fiche/s01-…` ; file écran (E01 à E03), branches `l5-crm-fiche/e0N-…`.
+- Relevé à l'écriture de cette section : E01 en PR 1771, ouverte, fusion automatique demandée ; branche `l5-crm-fiche/e02-gel-brouillon` poussée, sans PR ; aucune branche S01 ni E03 visible.
+
+### Incident
+Le worktree de cette session a été vidé vers 07:36, puis recréé par `git worktree add`. Rien de perdu : tout était commité.
+
+### Accords avec la session « suivi »
+- Jetons de style communs ; retard en jours ouvrés ; adresse `?lead=<id>&file=suivi&etape=<id>`, sans flèches tant qu'elle n'a pas nommé sa réponse d'ordre.
+- Noms qu'elle nous doit, fichiers communs et lots en attente : `TACHES.md`, chapitre B3 (S26 à S29, E56, E57).
+- À lui dire : son cahier ne cite pas encore le fichier de jetons ; notre champ `jours_ouvres_retard` (S25) doit rendre le même nombre que le sien, alors qu'un congé du responsable n'est retiré que dans sa règle par étape.
+
+### Prochaines étapes
+1. Juger chaque PR de gel (S01, S02, E01 à E03) à la CI, puis la laisser fusionner.
+2. Lancer S03 à S10, S25 et E04 à E28 ; en parallèle S11 et E35, qui ouvrent la suite.
+3. Assembler la liste (E29 à E34, E51, E52), la juger sur l'ERP d'essai, la montrer entière ; puis la fiche (E42 à E49, E53, E54).
+4. Cette session ne déploie pas.
+
+La suite de ce fichier est plus ancienne : en cas de désaccord, cette section l'emporte.
+
 ## Reprendre ici (27/12/2026, session de lancement)
 
 Branche de notes : `claude/loving-mclaren-fe7288`. Base : `origin/main@11dee73e6c`. Régime : EXISTANT.
