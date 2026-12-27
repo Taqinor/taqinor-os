@@ -46,7 +46,7 @@ beforeEach(() => {
   isAdminOrResponsableMock.mockReturnValue(false)
   crmApi.getRelanceEtapesSuivi.mockResolvedValue(reponseContrat('crm', 'relance_etapes_suivi'))
 })
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
 
 // Bornes Casablanca — recalculées ICI indépendamment de l'écran (jamais un
 // import de son détail interne) pour que le test reste une vraie preuve, pas
@@ -519,12 +519,22 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
   })
 
   it('un rafraîchissement en échec GARDE les touches affichées, le dit, et « Réessayer » relit la période', async () => {
+    // Horloge simulée, mais sur le jour réel : l'onglet du jour filtre par date.
+    const jour = new Date().toISOString().slice(0, 10)
+    const reussie = new Date(`${jour}T09:42:00Z`)
+    const heureReussie = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit',
+    }).format(reussie).replace(':', ' h ')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(reussie)
     crmApi.whatsappRelanceEtape.mockResolvedValue({ data: { ...MESSAGE } })
     crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('Network Error'))
     mount()
     expect(await screen.findAllByTestId('relance-etape-row')).toHaveLength(1)
 
-    // Réponse sans `etape` : on retombe sur la relecture du LEAD… qui échoue.
+    // Réponse sans `etape` : on retombe sur la relecture du LEAD… qui échoue,
+    // plus tard que la dernière lecture réussie.
+    vi.setSystemTime(new Date(`${jour}T10:15:00Z`))
     fireEvent.click(screen.getByRole('button', { name: /WhatsApp/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir WhatsApp' }))
     await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalled())
@@ -533,6 +543,8 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     // et ne ment pas : il dit que la liste n'est pas rafraîchie.
     expect(await screen.findByTestId('suivi-pas-a-jour'))
       .toHaveTextContent(/Liste non rafraîchie/)
+    expect(screen.getByTestId('suivi-pas-a-jour'))
+      .toHaveTextContent(`Les touches affichées sont à jour à ${heureReussie} ;`)
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
     expect(screen.queryByText('Indisponible pour le moment.')).not.toBeInTheDocument()
 

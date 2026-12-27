@@ -15,6 +15,9 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [etapes, setEtapes] = useState([])
+  // La dernière lecture réussie (sa fenêtre et son heure) : une relecture ratée
+  // garde les lignes et dit de quand elles datent.
+  const [reussite, setReussite] = useState(null)
   // Le bloc `file` du contrat (compteurs Maintenant / Demain / 7 jours +
   // traitées aujourd'hui). Gardé d'un chargement à l'autre : un serveur qui ne
   // le sert pas (ou pas encore) laisse simplement les libellés sans compteur.
@@ -34,6 +37,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
         setError(false)  // AERR101 — une relecture réussie efface l'avis
         setEtapes(r.data?.results ?? [])
         if (r.data?.file) setFile(r.data.file)
+        setReussite({ scope, instant: new Date().toISOString() })
       })
       .catch(() => { if (active) setError(true) })
       .finally(() => { if (active) setLoading(false) })
@@ -107,7 +111,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   }
 
   return {
-    scope, setScope, loading, error, etapes, file, busyId, justeTraitees,
+    scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
     signaler, charger, retirer, traiter, annulerTouche, arreterCadenceLead,
   }
 }

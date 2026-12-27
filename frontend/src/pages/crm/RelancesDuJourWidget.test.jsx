@@ -110,6 +110,31 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     await waitFor(() => expect(screen.queryByTestId('file-pas-a-jour')).not.toBeInTheDocument())
   })
 
+  it('relecture ratée : mêmes lignes, et l’heure de la dernière réussite à Casablanca', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-09-15T09:42:00Z'))
+      crmApi.getRelanceEtapesDues.mockResolvedValue(
+        reponseContrat('crm', 'relance_etape_v2'))
+      mount()
+      await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+      vi.setSystemTime(new Date('2026-09-15T10:15:00Z'))
+      crmApi.getRelanceEtapesDues.mockRejectedValueOnce(new Error('réseau'))
+      fireEvent.click(screen.getAllByRole('button', { name: /^Fait$/ })[0])
+      fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+      await waitFor(() => expect(screen.getAllByTestId('relance-etape-row'))
+        .toHaveLength(ETAPES.length - 1))
+      const avis = await screen.findByTestId('file-pas-a-jour', {}, { timeout: 3000 })
+      expect(avis).toHaveTextContent('Liste à jour à 10 h 42.')
+      expect(avis).toHaveTextContent('Pas à jour')
+      expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(ETAPES.length - 1)
+      expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('le mini-formulaire Fait envoie l\'issue choisie', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())

@@ -17,7 +17,7 @@ import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { formatNumber } from '../../lib/format'
 import { pl } from './controleSuiviTexte'
-import { aujourdhuiCasa } from '../../features/crm/relances/datesSuivi'
+import { aujourdhuiCasa, heureCasa } from '../../features/crm/relances/datesSuivi'
 
 /* ============================================================================
    RELANCE FOUNDATION / MRY14 — panneau « Relances du jour » v2, aujourd'hui
@@ -259,9 +259,12 @@ function Progression({ file }) {
 export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) {
   const navigate = useNavigate()
   const {
-    scope, setScope, loading, error, etapes, file, busyId, justeTraitees,
+    scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
     signaler, charger, retirer, traiter, annulerTouche, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
+  // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
+  // cette fenêtre) : on garde ce qui est montré au lieu d'annoncer une panne nue.
+  const perimee = error && (etapes.length > 0 || reussite?.scope === scope)
   const [filtre, setFiltre] = useState('tout')
   const [messageEtape, setMessageEtape] = useState(null)
 
@@ -336,19 +339,16 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
             ))}
           </ul>
         )}
-        {/* AERR101 — relecture échouée alors que des touches sont déjà à
-            l'écran : elles restent, avec un avis + Réessayer. */}
-        {error && etapes.length > 0 && (
-          <div className="mb-2 flex flex-wrap items-center gap-2" role="status" data-testid="file-pas-a-jour">
-            <span className="text-sm text-muted-foreground">Pas à jour — le serveur n’a pas répondu.</span>
-            <Button type="button" size="sm" variant="outline" onClick={() => { charger() }}>
-              Réessayer
-            </Button>
-          </div>
+        {/* AERR101 — relecture échouée après une réussite : ce qui est à l'écran
+            reste, avec son heure (Casablanca) + Réessayer. */}
+        {perimee && (
+          <BlocPanne role="status" className="mb-2" data-testid="file-pas-a-jour" onReessayer={charger}>
+            Pas à jour — le serveur n’a pas répondu. Liste à jour à {heureCasa(reussite?.instant)?.replace(':', ' h ')}.
+          </BlocPanne>
         )}
         {loading ? (
           <Spinner />
-        ) : error && etapes.length === 0 ? (
+        ) : error && !perimee ? (
           <BlocPanne onReessayer={charger}>La file du jour n’a pas pu être chargée.</BlocPanne>
         ) : etapes.length === 0 ? (
           <div className="flex flex-col items-start gap-2" data-testid="file-vide">

@@ -15,7 +15,7 @@ import { MesureCadencePanel } from '../../features/crm/relances/MesureCadence'
 import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
-import { aujourdhuiCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
+import { aujourdhuiCasa, heureCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import RelancesEquipePanel from './RelancesEquipePanel'
@@ -224,6 +224,8 @@ export default function RelancesSuiviPage() {
   // rafraîchissement a échoué alors que des touches étaient déjà à l'écran.
   // Distinct de `erreur`, qui dit « rien à montrer pour cette fenêtre ».
   const [pasAJour, setPasAJour] = useState(false)
+  // Heure de la dernière lecture réussie de la période, dite par l'avis ci-dessus.
+  const [lueA, setLueA] = useState(null)
   const [donnees, setDonnees] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [messageEtape, setMessageEtape] = useState(null)
@@ -290,7 +292,12 @@ export default function RelancesSuiviPage() {
     const params = { date_debut, date_fin }
     if (owner) params.owner = owner
     crmApi.getRelanceEtapesSuivi(params)
-      .then((r) => { if (active) { setDonnees(r.data); setPasAJour(false) } })
+      .then((r) => {
+        if (!active) return
+        setDonnees(r.data)
+        setPasAJour(false)
+        setLueA(new Date().toISOString())
+      })
       // SUIVI-RELOAD (02/11/2026) — une relecture EN PLACE qui échoue ne VIDE
       // plus l'écran. Mesuré en production ce jour-là : la relecture de la
       // période (~1,5 Mo) dépassait le délai d'attente du navigateur pendant
@@ -581,22 +588,16 @@ export default function RelancesSuiviPage() {
               affichées restent : on le DIT au lieu de vider l'écran, et on
               offre de réessayer. « Réessayer » relit la période en place. */}
           {pasAJour && !erreur && (
-            <div
-              className="mb-3 flex flex-wrap items-center gap-2"
-              role="status" data-testid="suivi-pas-a-jour"
+            <BlocPanne
+              role="status" className="mb-3" data-testid="suivi-pas-a-jour"
+              onReessayer={() => charger({ enPlace: true })}
             >
-              <span className="text-sm text-muted-foreground">
-                Liste non rafraîchie — le serveur n’a pas répondu. Les touches
-                affichées datent du dernier chargement réussi ; vos gestes
-                enregistrés, eux, sont bien partis.
-              </span>
-              <Button
-                type="button" size="sm" variant="outline"
-                onClick={() => charger({ enPlace: true })}
-              >
-                Réessayer
-              </Button>
-            </div>
+              Liste non rafraîchie — le serveur n’a pas répondu. Les touches
+              affichées {lueA
+                ? `sont à jour à ${heureCasa(lueA).replace(':', ' h ')}`
+                : 'datent du dernier chargement réussi'} ; vos gestes
+              enregistrés, eux, sont bien partis.
+            </BlocPanne>
           )}
           {loading ? (
             <Spinner />
