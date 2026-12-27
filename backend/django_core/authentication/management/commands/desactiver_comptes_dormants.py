@@ -3,10 +3,12 @@
 Pour chaque société ayant armé ``CompanyProfile.dormant_days`` (> 0), désactive
 les comptes inactifs au-delà du seuil et révoque leurs sessions, après une
 notification préalable au Directeur. Idempotent ; ``--dry-run`` ne modifie rien.
-Seuil 0 = jamais. La réactivation reste manuelle (aucune suppression).
+Seuil 0 = jamais. La réactivation reste manuelle (aucune suppression). Le
+dernier Directeur actif d'une société n'est jamais désactivé (D-CHL5-95).
 """
 from django.core.management.base import BaseCommand
 
+from authentication.role_tiers import sans_le_dernier_directeur
 from authentication.selectors import comptes_dormants, revoke_user_sessions
 
 
@@ -34,7 +36,12 @@ class Command(BaseCommand):
             seuil = getattr(profile, 'dormant_days', 0) or 0
             if seuil <= 0:
                 continue
-            dormants = list(comptes_dormants(profile.company, seuil))
+            dormants, garde = sans_le_dernier_directeur(
+                profile.company_id, list(comptes_dormants(profile.company, seuil)))
+            if garde is not None:
+                self.stdout.write(
+                    'société %s : %s reste actif (dernier Directeur).'
+                    % (profile.company_id, garde.username))
             if not dormants:
                 continue
             if dry:

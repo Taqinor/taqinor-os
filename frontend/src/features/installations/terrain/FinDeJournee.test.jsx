@@ -451,8 +451,9 @@ describe('FinDeJournee (ACHT1361)', () => {
     ['Directeur', 'écriture acceptée', { lien_rapport: true }, 1],
     ['Directeur', 'clé non servie', undefined, 1],
     ['Directeur', 'écriture refusée', { lien_rapport: false }, 0],
-  ])('%s, %s, journée terminée : le lien du compte rendu reste au bureau', async (role, _cas, ecritures, attendu) => {
-    const store = { getState: () => ({ auth: { role_nom: role } }), subscribe: () => () => {}, dispatch: () => {} }
+    ['Technicien', 'super-administrateur', { lien_rapport: true }, 1, { is_superuser: true }],
+  ])('%s, %s, journée terminée : le lien du compte rendu reste au bureau', async (role, _cas, ecritures, attendu, user = {}) => {
+    const store = { getState: () => ({ auth: { role_nom: role, user } }), subscribe: () => () => {}, dispatch: () => {} }
     render(<ReactReduxContext.Provider value={{ store }}><FinDeJournee stop={{ ...arret('exemple'), ecritures }} date={DATE} onRetour={() => {}} /></ReactReduxContext.Provider>)
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
     await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalled())

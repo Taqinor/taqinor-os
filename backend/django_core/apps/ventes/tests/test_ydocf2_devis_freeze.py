@@ -205,6 +205,15 @@ def lignes_passe_outre(objet_id):
         detail__startswith='Passe-outre du directeur')
 
 
+def traces_passe_outre(devis_id):
+    """``(lignes du journal, notes au fil)`` du passe-outre sur ce devis."""
+    from apps.ventes.models import DevisActivity
+    return (lignes_passe_outre(devis_id).count(),
+            DevisActivity.objects.filter(
+                devis_id=devis_id,
+                body__startswith='Passe-outre du directeur').count())
+
+
 class PasseOutreDirecteurDevisTests(TestCase):
     def setUp(self):
         self.company = make_company('ydocf2-po', 'YDOCF2 Passe-outre')
@@ -582,6 +591,39 @@ class PasseOutreDirecteurDevisTests(TestCase):
                 self.assertEqual(r.status_code, 200, r.data)
                 self.assertEqual(lignes_passe_outre(devis.id).count(), lignes)
                 self.assertEqual(notes.count(), lignes)
+
+    def test_surcharges_et_taille_a_l_identique_aucune_trace(self):
+        """C-APOD-008 — surcharge posée puis renvoyée, « Régénérer » sans rien
+        à régénérer, configuration de taille renvoyée : seul l'appel qui change
+        le devis laisse une ligne ; un autre rôle reste refusé."""
+        devis = self._devis(24, Devis.Statut.ACCEPTE)
+        self._ligne(devis)
+        base = f'/api/django/ventes/devis/{devis.id}/'
+        surcharge = {'scenario': {'valeur': 'Sans batterie',
+                                  'origine': 'import'}}
+        taille = {'cle': 'eco', 'config': {'nb_panneaux': 4}}
+        api = auth(self.directeur)
+        gestes = (
+            ('delete', 'overrides/scenario/', None, 0),
+            ('patch', 'overrides/', surcharge, 1),
+            ('patch', 'overrides/', surcharge, 1),
+            ('delete', 'overrides/scenario/', None, 2),
+            ('delete', 'overrides/scenario/', None, 2),
+            ('post', 'offres-tailles/regenerer/', {'cle': 'eco'}, 2),
+            ('patch', 'offres-tailles/config/', taille, 3),
+            ('patch', 'offres-tailles/config/', taille, 3),
+            ('post', 'offres-tailles/regenerer/', {'cle': 'eco'}, 4),
+            ('post', 'offres-tailles/regenerer/', {'cle': 'eco'}, 4))
+        for rang, (verbe, chemin, corps, traces) in enumerate(gestes):
+            with self.subTest(rang=rang, geste=chemin):
+                r = getattr(auth(self.responsable), verbe)(
+                    base + chemin, corps, format='json', **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 409, r.data)
+                r = getattr(api, verbe)(base + chemin, corps, format='json',
+                                        **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(traces_passe_outre(devis.id),
+                                 (traces, traces))
 
     def test_enregistrement_a_l_identique_aucune_trace(self):
         """D1 (relecture du lot 5) — l'éditeur renvoie le même contenu

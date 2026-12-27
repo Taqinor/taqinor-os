@@ -484,15 +484,16 @@ class DevisCalepinageActionsMixin:
         if non_modifiable:
             return _reponse_non_modifiable(devis, 'ETUDE', request=request)
         from ..domain.modifiabilite import (
-            consigner_correction_apres_envoi, _est_envoye)
+            consigner_correction_apres_envoi, _est_envoye, trace_si_change)
         from ..domain.verrou_devis import toucher
 
         surcharges = request.data
         hash_avant = devis.electrical_design_hash
-        design = build_electrical_design(devis, overrides=surcharges)
         # D-ACAL-158 — l'autre option rangée à l'envoi suit le même site.
         from ..conceptions_options import suivre_conceptions_figees
-        suivre_conceptions_figees(devis)
+        with trace_si_change(devis, request):
+            design = build_electrical_design(devis, overrides=surcharges)
+            suivre_conceptions_figees(devis)
         # Un ENVOYÉ se corrige sur place (D-QJR5-1) : une étude réellement
         # réécrite est tracée « corrigé après envoi — étude » et avance le
         # jeton d'édition. Aux mêmes entrées (idempotence) : rien.
@@ -668,11 +669,12 @@ class DevisCalepinageActionsMixin:
         # APOD80 — des lignes chiffrées : le geste s'encadre comme les autres
         # (envoyé : correction tracée ; accepté : l'annonce au dossier).
         from ..domain.modifiabilite import (
-            debut_de_geste_devis, fin_de_geste_devis)
+            debut_de_geste_devis, fin_de_geste_devis, trace_si_change)
         avant_geste = debut_de_geste_devis(devis, request.user)
-        resultat = ajouter_lignes_boq_electrique(devis, request.user)
-        fin_de_geste_devis(devis, request.user, avant=avant_geste,
-                           objet='lignes')
+        with trace_si_change(devis, request):
+            resultat = ajouter_lignes_boq_electrique(devis, request.user)
+            fin_de_geste_devis(devis, request.user, avant=avant_geste,
+                               objet='lignes')
         return Response(resultat)
 
     # ACAL97 a retiré le re-POST de ToitureDesign : from-layout range déjà la

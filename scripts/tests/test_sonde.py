@@ -11,10 +11,12 @@ Ce que ce test verrouille (sans docker, sans Django, sans base) :
 """
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
 import os
+import re
 import socket
 import subprocess
 import tarfile
@@ -323,6 +325,55 @@ class SondeTests(unittest.TestCase):
             with mock.patch.object(sonde, 'monter_docker') as reel:
                 sonde.main(['TST/C-TST-001', '--racine', racine, '--sans-fraicheur'], executer=FauxShell())
             reel.assert_not_called()
+
+    def test_local_file_designe_la_sonde_sous_la_racine_jouee(self):
+        # Hors conteneur, /tmp/racine_sonde n'existe pas : une sonde qui lit un fichier du dépôt y plantait.
+        depot, ailleurs = _racine({'C-TST-001.py': ENTETE, 'C-TST-002.py': ENTETE}), tempfile.mkdtemp()
+        vus = []
+
+        def executer(cmd, programme, timeout):
+            fichier = ast.literal_eval(re.search(r'^_FILE = (.+)$', programme, re.M).group(1))
+            vus.append((fichier, os.path.isfile(fichier),
+                        os.path.isfile(os.path.join(os.path.dirname(fichier), 'C-TST-002.py'))))
+            return FauxShell()(cmd, programme, timeout)
+
+        with mock.patch.object(sonde, 'RACINE', depot), \
+                mock.patch.object(sonde, 'executeur_local', lambda racine: executer), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(sonde.main(['TST/C-TST-001', '--local', '--racine', ailleurs]), 0)
+        attendu = '%s/docs/audits/sondes/TST/C-TST-001.py' % os.path.abspath(ailleurs).replace(os.sep, '/')
+        self.assertEqual(vus, [(attendu, True, True)])
+        self.assertEqual(os.listdir(os.path.join(ailleurs, 'docs', 'audits', 'sondes')), [],
+                         'les sondes posées dans --racine sont retirées')
+
+    def test_local_branche_extrait_le_front_et_y_pose_la_sonde(self):
+        depot = _racine({'C-TST-001.py': ENTETE})
+        for rel in ('frontend/src/x.js', 'apps/web/src/y.astro', 'backend/django_core/m.py',
+                    'scripts/s.py', 'STAGES.py'):
+            os.makedirs(os.path.dirname(os.path.join(depot, rel)), exist_ok=True)
+            with open(os.path.join(depot, rel), 'w', encoding='utf-8') as f:
+                f.write('x\n')
+        vcs = ['git', '-C', depot, '-c', 'user.name=t', '-c', 'user.email=t@t']
+        subprocess.run(vcs + ['init', '-q'], check=True)
+        subprocess.run(vcs + ['add', '--', '.'], check=True)
+        subprocess.run(vcs + ['commit', '-q', '-m', 'x'], check=True)
+        vus = []
+
+        def executer(cmd, programme, timeout):
+            fichier = ast.literal_eval(re.search(r'^_FILE = (.+)$', programme, re.M).group(1))
+            racine = os.path.dirname(fichier)
+            for _ in range(4):
+                racine = os.path.dirname(racine)
+            vus.append([os.path.isfile(fichier)] + [os.path.isfile(os.path.join(racine, r))
+                                                    for r in ('frontend/src/x.js', 'apps/web/src/y.astro')])
+            self.assertNotEqual(os.path.abspath(racine), os.path.abspath(depot))
+            return FauxShell()(cmd, programme, timeout)
+
+        with mock.patch.object(sonde, 'RACINE', depot), \
+                mock.patch.object(sonde, 'executeur_local', lambda racine: executer), \
+                mock.patch.object(sonde.atexit, 'register'), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(sonde.main(['TST/C-TST-001', '--local', '--branche', 'HEAD']), 0)
+        self.assertEqual(vus, [[True, True, True]])
 
 
 if __name__ == '__main__':
