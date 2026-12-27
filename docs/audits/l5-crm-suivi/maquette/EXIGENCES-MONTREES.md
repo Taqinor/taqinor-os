@@ -2,7 +2,7 @@
 
 Verdict de l'auteur de la maquette, exigence par exigence, face à la synthèse version 4. Mis à jour après les corrections demandées par VERDICT.md, qui juge la version d'avant, puis après le nouveau dessin du 27/12/2026 (mêmes gestes, mêmes données, toutes les mesures refaites).
 
-Compte : 56 montrées, 20 en partie, 3 non montrées, sur 79. EX-21, EX-49 et EX-69 sont fondues dans d'autres.
+Compte : 55 montrées, 21 en partie, 3 non montrées, sur 79. EX-21, EX-49 et EX-69 sont fondues dans d'autres.
 
 - **Montrée** : on la voit ou on l'essaie dans la page. Cela ne prouve rien sur l'ERP : ses « fini quand » restent à passer.
 - **En partie** : une part manque, et la ligne dit laquelle.
@@ -13,7 +13,7 @@ Compte : 56 montrées, 20 en partie, 3 non montrées, sur 79. EX-21, EX-49 et EX
 | EX-01 | file | montrée | File, premier groupe, avec « D'après ce que vous notez ». Une ligne n'en sort que par un geste. |
 | EX-02 | file | montrée | File, « Il a répondu » sur chaque ligne : 2 clics. Le panneau dit que le suivi automatique s'arrête. En version « Deux », et sur un vieux retard, il passe sous « Plus » : 3 clics. |
 | EX-03 | ligne | montrée | File et La ligne : une phrase par ligne, 83 signes au plus mesurés. Reporter à demain avec une note, puis « Mardi » : la ligne est là, avec la note. |
-| EX-04 | file | montrée | File, phrase « Ordre : … » au-dessus de la première ligne. Un geste ne déplace aucune autre ligne. |
+| EX-04 | file | montrée | File, phrase « Ordre : … » au-dessus de la première ligne ; au téléphone, « du plus urgent au moins urgent ». Un geste ne déplace aucune autre ligne. |
 | EX-05 | contrôle | montrée | Contrôle, « Sans suite » : « Poser une suite », « Classer » (demande la raison), « Attribuer » (demande à qui). L'égalité avec une requête de l'ERP reste à prouver. |
 | EX-06 | passage d'étape | montrée | « Arrêter le suivi » demande une suite. « Client refuse » : « Perdue » avec un motif, ou « Froid ». Le devis en panne et les essais du serveur restent à passer. |
 | EX-07 | file | en partie | Reporter : 10 h à 14 h ou 16 h à 18 h, et 18 h 30 gardée si elle est promise. Le plan complet d'une semaine n'est pas montré. |
@@ -50,8 +50,8 @@ Compte : 56 montrées, 20 en partie, 3 non montrées, sur 79. EX-21, EX-49 et EX
 | EX-79 | file | non montrée | Règle du serveur (« ne plus contacter »), rien à voir à l'écran : essai par pose d'étape. |
 | EX-80 | script d'appel | montrée | Script entier et message de la cliente en darija : « Version darija à écrire », avec le français. |
 | EX-81 | droits | non montrée | Séparation des sociétés, rien à voir à l'écran : essai du serveur avec deux sociétés. |
-| EX-31 | file | montrée | File, contrôle en alerte : première ligne à 240 pixels sur ordinateur (296 sous 1 280 de large ou avec la fiche à côté), 290 au téléphone, depuis le haut du cadre. Entière à l'ouverture. Un seul rôle est montré. |
-| EX-32 | ligne | montrée | Noter en un geste, Salma Berrada : 1 clic. L'annonce dit où est le geste : sur la ligne, ou sous « Plus » pour un vieux retard. |
+| EX-31 | file | montrée | File, contrôle en alerte : première ligne à 246 pixels sur ordinateur (302 sous 1 280 de large ou avec la fiche à côté), 244 au téléphone, depuis le haut du cadre. Entière à l'ouverture. Un seul rôle est montré. |
+| EX-32 | ligne | montrée | Noter en un geste, Salma Berrada : 1 clic. L'annonce dit où est le geste : dans le panneau pour la ligne marquée, sur la ligne pour les autres, sous « Plus » pour un vieux retard. |
 | EX-33 | ligne | en partie | Ligne dépliée : numéro et « Copier le numéro ». Au téléphone, « Appeler » ouvre un faux appel : le vrai lien d'appel n'est pas joué. |
 | EX-34 | script d'appel | montrée | « Pas joint » sur la ligne, puis « Ouvrir le WhatsApp prêt » : 2 clics, rien n'est envoyé. |
 | EX-35 | report | montrée | Vue Reporter : boutons datés, 2 clics. Aucun jour fermé proposé sur 40 jours essayés ; un jour férié tapé est refusé sous le champ. |
@@ -75,7 +75,7 @@ Compte : 56 montrées, 20 en partie, 3 non montrées, sur 79. EX-21, EX-49 et EX
 | EX-54 | cockpit d'équipe | en partie | Équipe, une seule vue ; bouton « Équipe pas réglée » : que faire. Le menu caché selon le rôle n'est pas montré. |
 | EX-55 | états | en partie | Champs et boutons ont un nom sur cinq vues ; les annonces disent vrai ; le clavier reste dans le panneau après « Client refuse ». Aucun lecteur d'écran essayé. |
 | EX-82 | états | en partie | Date fériée, absence sans personne, numéro trop court, question vide : l'erreur nomme le champ. Les refus du serveur (« Fait », « Confier ») ne sont pas montrés. |
-| EX-56 | ligne | montrée | Vue La ligne, cas « chargée au maximum », nom long, nom arabe : 60 pixels, 64 quand une phrase prend deux lignes ; 140 au plus au téléphone. Dans un cadre de 860 pixels de haut : 7 lignes entières à l'ouverture, 8 une fois la file en haut. |
+| EX-56 | ligne | montrée | Vue La ligne, cas « chargée au maximum », nom long, nom arabe : 60 pixels, 64 quand une phrase prend deux lignes ; 140 au plus au téléphone. Dans un cadre de 860 pixels de haut : 7 lignes entières à l'ouverture, 9 une fois la file en haut. |
 | EX-57 | ligne | montrée | Réglage « Deux / Quatre ». Écart voulu sur les vieux retards : « Appeler » et « Reporter » restent. |
 | EX-58 | couleurs | montrée | Alerte rouge brique, bouton doré, deux thèmes. Cadre du clavier de 2 pixels autour du bouton doré. |
 | EX-59 | couleurs | en partie | Contraste mesuré : 4,71 au plus bas, dans les deux thèmes ; sur le dégradé du panneau bleu nuit, calculé à part. La garde automatique du code reste à écrire. |
@@ -85,7 +85,7 @@ Compte : 56 montrées, 20 en partie, 3 non montrées, sur 79. EX-21, EX-49 et EX
 | EX-63 | script d'appel | montrée | Script entier : la phrase à dire en 16 pixels au moins, « À savoir » en dessous, plus discret. |
 | EX-64 | contrôle | en partie | Contrôle : un repère à côté de chaque chiffre, sauf le script d'appel, qui dit « pas encore de repère ». |
 | EX-65 | file | montrée | Écart voulu dès 1 280 pixels de large : contrôle et équipe à droite de la file ; en dessous et au téléphone, une ligne chacun. Le contrôle s'ouvre par-dessus, la première ligne ne bouge pas. |
-| EX-66 | couleurs | montrée | Traits entre les lignes dans les deux thèmes. Seuil publié : 15 ; calculé : 16,9 en clair, 15,1 en sombre. |
+| EX-66 | couleurs | en partie | Traits entre les lignes dans les deux thèmes. Seuil publié : 15 ; calculé : 16,9 en clair. Écart voulu en sombre : 9,5 (contraste 1,63), pour des traits plus doux ; voir CHOIX-PRIS. |
 | EX-67 | ligne | montrée | Vue La ligne, nom en arabe : numéro, date et ponctuation restent en place. |
 | EX-68 | ligne | montrée | Clic : repli réglé sur 0,18 seconde, après une courte attente qui imite l'accord du serveur. Au clavier, ou si l'appareil demande moins d'animations, aucun repli. |
 | EX-70 | file | montrée | Bon titre sur chaque écran, « En retard » et « fiche » partout, un petit lexique sous « Choix pris pour vous ». « Leads » reste le nom du menu actuel. |

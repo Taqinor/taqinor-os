@@ -11,13 +11,28 @@ Les six questions au fondateur et les choix de la section 6 bis se lisent dans l
 - **Sans ce panneau, la ligne marquée devient elle-même la carte bleu nuit, à sa place dans la file.** Elle est en tête à l'ouverture ; la déplacer ferait perdre l'endroit où l'on est.
 - **Le doré quitte « Appeler » quand un panneau ouvert a son propre bouton (« Demain », « Garder la note »).** Il n'y a jamais deux boutons dorés. Pendant un appel, il n'y en a aucun : on choisit une issue, aucune n'est conseillée.
 - **« Choisi » se montre d'une seule façon : bleu nuit.** Filtre, heure, réponse, onglet.
-- **« Envoyé sans réponse » s'écrit « Sans réponse » sur la ligne, et « Pas encore ouvert » s'écrit « Pas ouvert ».** Le nom entier reste dans l'infobulle et pour les lecteurs d'écran. Au téléphone, « Il a répondu » devient « Répondu ».
+- **« Envoyé sans réponse » s'écrit « Sans rép. » sur la ligne, « Sans réponse » dans le panneau, et « Pas encore ouvert » s'écrit « Pas ouvert ».** Le nom entier reste dans l'infobulle et pour les lecteurs d'écran. Au téléphone, « Il a répondu » devient « Répondu ».
 - **Retard : une pastille « 7 j », plus foncée dès 5 jours ouvrés, et le titre « En retard · 4 ».** Même règle que l'autre maquette du CRM. La pastille ajoute un troisième fond sur ces lignes-là seulement.
 - **« WhatsApp » a un fond vert pâle.** On sépare d'un coup d'œil les appels et les messages ; le mot reste écrit.
 - **Les initiales du client ne paraissent que sur grand écran (file d'au moins 1 000 pixels).** À 1 440, elles feraient passer presque toutes les phrases sur deux lignes.
 - **Une phrase trop longue passe sur deux lignes, jamais coupée.** La ligne reste à 64 pixels au plus.
 - **En sombre, l'actif est un bleu plus clair et les surfaces montent par marches.** Le fichier commun ne donne pour le sombre que le panneau ; le reste est proposé ici.
 - **Grands chiffres de 38 et 58 pixels dans le contrôle.** C'est la taille des chiffres de Chantiers ; le fichier commun s'arrête à 24.
+
+## La passe de retouches (27/12/2026, après le verdict de beauté)
+
+- **Écart à EX-66 en sombre : les traits entre les lignes sont adoucis.** Blanc à 16 % au lieu de 26 % : contraste 1,63 au lieu de 2,32. Le seuil publié de 15 n'est plus atteint en sombre (calculé : 9,5 ; en clair, 16,9). À l'œil, deux lignes voisines restent distinctes.
+- **Quand le panneau de droite est là, la ligne marquée ne garde que le nom, la phrase, le signe et « ⋯ ».** Ses gestes sont dans le panneau, une seule fois. Sous 1 280 pixels, la ligne marquée garde tous ses gestes.
+- **Le panneau ne répète plus la raison ni l'heure.** Il dit ce que la ligne ne dit pas : devis, reports, langue.
+- **Tant que la file n'est pas arrivée, aucun nombre n'est affiché.** « Pas à jour » ou « chargement en cours » remplace « À jour ».
+- **« Reporter » : le jour, l'heure, la note, puis ce que devient la suite.** Toucher un jour enregistre tout de suite. 286 pixels de haut au lieu de 561.
+- **Barres du contrôle proportionnelles, la plus longue pour le plus grand nombre.** Zéro n'a pas de barre.
+- **Sous 960 pixels de large, l'écran passe en présentation téléphone (avant : 700).** Entre les deux, certaines lignes dépassaient 64 pixels.
+- **Entre 960 et 1 100 pixels, « Il a répondu » s'écrit « Répondu ».** Entre 1 280 et 1 400, la colonne de droite est un peu plus étroite.
+- **Sous 1 280 pixels, la fiche ouverte se pose sur la droite de la file.** Côte à côte, les lignes montaient jusqu'à 300 pixels de haut. Le nom et la phrase restent visibles ; les gestes reviennent quand on ferme la fiche.
+- **Les champs sont pleins et sans contour.** Un seul dessin de champ partout.
+- **Au téléphone, le menu « Plus » monte du bas, et les avis se posent en bas.** La file ne bouge pas.
+- **« Avant / après » montre deux vignettes de même taille.** La nouvelle est le vrai écran réduit ; l'ancienne est redessinée d'après les hauteurs mesurées, sans aucun chiffre de l'ERP.
 
 ## Le décor
 
@@ -39,11 +54,11 @@ Les six questions au fondateur et les choix de la section 6 bis se lisent dans l
 - **Chaque geste garde sa colonne, d'une ligne à l'autre.** La main retrouve « Reporter » sans lire.
 - **L'or ne va que sur le premier geste de la ligne marquée**, dans le panneau de droite quand il est là. Un seul bouton doré à la fois dit où cliquer.
 - **Le rouge va à l'heure promise dépassée ou au nombre de jours de retard, jamais aux deux.** Un seul signal par ligne.
-- **La ligne marquée a un fond papier et son premier bouton en blanc.** Le panneau à côté répète son nom en grand.
+- **La ligne marquée a un fond papier.** Le panneau à côté porte son nom en grand et ses gestes.
 - **Clic sur le nom : la fiche à côté. Clic sur la phrase : la ligne se déplie.** Au téléphone, tout le texte déplie la ligne, car le nom seul est une cible trop basse.
 - **« Pas encore ouvert » en pointillé, au lieu d'un bouton absent.** On comprend pourquoi le geste manque ; un clic ouvre la case « parti de mon téléphone ».
 - **Une tâche (créer un devis) a son propre premier geste.** « Appeler » n'y aurait pas de sens.
-- **Un trait fin entre les lignes, aucun autour des boutons.** Il est un peu plus marqué que le filet du fichier commun, trop pâle pour l'exigence EX-66.
+- **Un trait fin entre les lignes, aucun autour des boutons.** C'est le filet fort du fichier commun, le même pour la file, le contrôle et l'équipe.
 - **Au téléphone, les gestes sont sur chaque ligne, pas dans une barre en bas.** Une barre commune oblige à choisir la ligne d'abord : un toucher de plus.
 - **Sur un vieux retard, « Appeler » reste visible.** Correction de l'orchestrateur ; elle remplace EX-09 et EX-57 sur ce point.
 
@@ -57,7 +72,7 @@ Les six questions au fondateur et les choix de la section 6 bis se lisent dans l
 - **Quand « lundi » et « dans une semaine » tombent le même jour, « Cette semaine » prend la place.** Deux boutons ne donnent jamais la même date.
 - **Heures proposées : 10 h, 11 h, 12 h, 16 h, 17 h.** Elles tiennent dans les heures du 1er novembre ; 18 h 30 paraît seulement pour une heure promise.
 - **Reporter un rappel promis affiche « prévenez-le avant ».** Le client attend cet appel ; le texte aide, il ne bloque pas.
-- **Les messages d'état prennent la place de la phrase d'ordre.** Rien ne descend quand un message arrive.
+- **Sur ordinateur, les messages d'état prennent la place de la phrase d'ordre.** Rien ne descend quand un message arrive.
 - **« Perdue » est un état avec un motif, pas une étape de plus.** Les étapes de l'ERP restent les six d'aujourd'hui.
 - **Une note, une décision ou un numéro corrigé ne compte pas comme étape faite.** L'étape reste à faire ; ces gestes s'annulent quand même.
 - **Rouvrir un vieux geste garde ceux faits après sur la même fiche.** On n'annule que ce qu'on a choisi.

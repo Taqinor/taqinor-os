@@ -123,7 +123,7 @@
   --ombre-menu:inset 0 0 0 1px rgba(255,255,255,.12),0 18px 48px -8px rgba(0,0,0,.6);
   --ombre-nuit:0 14px 34px rgba(0,0,0,.35);
   --survol:#2a3670;--geste-marque:#2d3a7a;--voile:rgba(3,5,16,.66);--habillage:#0d1330;
-  --vieux-fond:#dedbd1;--vieux-papier:#ebe9e2;--vieux-puce:#dedbd1;--vieux-pale:#4a5072;
+  --vieux-fond:#dedbd1;--vieux-papier:#ebe9e2;--vieux-puce:#dedbd1;--vieux-pale:#4a5072;--vieux-rouge:#8a2d08;
   --fleche:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a9b0cf' stroke-width='1.800' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   color-scheme:dark;
 }
@@ -763,14 +763,24 @@ select.champ{appearance:none;background-image:var(--fleche);background-repeat:no
 @container zone (max-width:1000px){.ecrans{grid-template-columns:repeat(auto-fit,420px)}}
 /* l'équipe : une rangée par personne quand la hauteur le permet, des ronds sinon */
 .equipiers b{display:none}
-@media (min-height:860px){.cote .equipiers{display:flex;flex-direction:column;justify-content:space-evenly;flex:1;gap:4px;margin:8px 0 10px}
+@media (min-height:896px) and (min-width:1400px){.cote .equipiers{display:flex;flex-direction:column;justify-content:space-evenly;flex:1;gap:4px;margin:8px 0 10px}
 .cote>:last-child .equipiers{margin-block:8px 10px}
 .cote .equipiers>span{display:flex;align-items:center;gap:12px;font-size:var(--t-13);line-height:18px}.cote .equipiers b{display:block;margin-right:auto;color:var(--texte-1);font-weight:400}.cote .equipiers .av{width:28px;height:28px;font-size:var(--t-12)}}
 .sans-ini .ini{display:none}
 @container zone (min-width:1000px){.sans-ini .rang{grid-template-columns:minmax(0,1fr) auto}}
 .quatre{flex-wrap:nowrap}.quatre .b{flex:1;padding:0 6px;white-space:nowrap}
 .page>.pile:has(>.eq){align-content:stretch}
+[data-ecran="ord"][data-etroit="oui"][data-gestes="4"] .gestes{grid-template-columns:100px 64px 68px 56px 30px;gap:3px}
+[data-ecran="ord"][data-etroit="oui"] .gestes .b:not(.un){padding:0 2px}
+[data-ecran="ord"][data-etroit="oui"] .rang{padding-block:3px}
+@media (min-width:1280px) and (max-width:1399px){.cote{width:368px}.cote .trois{gap:8px}}
+@media (max-height:820px){.cote .action{padding-block:16px}.cote .carte{padding-block:12px}.cote .equipiers{margin-block:6px!important}.cote{gap:12px}}
+@media (max-height:750px){.cote .equipiers+.doux{display:none}}
+/* fiche à côté sur un écran étroit : elle se pose sur la droite de la file, qui ne se resserre pas */
+@media (max-width:1279px){[data-ecran="ord"] .fiche{position:absolute;right:0;top:0;bottom:0;z-index:36;box-shadow:var(--ombre-menu)}}
 /* téléphone */
+@media (max-width:399px){[data-ecran="tel"] .cas-l .sans-ini .gestes .plus{right:-4px}}
+@media (max-width:399px){[data-ecran="tel"] .page .sans-ini .ligne{padding:0 6px}}
 [data-ecran="tel"] .defile>.ordre{height:24px;padding:0 2px}
 [data-ecran="tel"] .ordre+.groupe{padding-top:6px}
 [data-ecran="tel"] .lignes{padding:0}
@@ -781,8 +791,9 @@ select.champ{appearance:none;background-image:var(--fleche);background-repeat:no
 [data-ecran="tel"] .gestes{display:grid;grid-template-columns:106px repeat(3,minmax(0,1fr));gap:10px}
 [data-ecran="tel"][data-gestes="2"] .gestes{display:grid;grid-template-columns:106px minmax(0,1fr);gap:10px}
 [data-ecran="tel"] .gestes .b{padding:0;justify-content:flex-start}
+@media (max-width:399px){[data-ecran="tel"] .gestes{grid-template-columns:98px 63px 63px minmax(0,1fr);gap:8px}}
 [data-ecran="tel"] .gestes .b.un{padding:0;justify-content:center}
-[data-ecran="tel"] .gestes .plus{justify-content:center;top:-5px;right:-10px}
+[data-ecran="tel"] .gestes .plus{justify-content:center;align-items:flex-start;padding-top:8px;top:1px;right:-10px}
 [data-ecran="tel"] .flot{left:0;right:0;bottom:0;gap:0;align-items:stretch}
 [data-ecran="tel"] .bandeau{border-radius:var(--r-carte) var(--r-carte) 0 0}
 [data-ecran="tel"] .flot .avis{margin:0 8px 8px;background:linear-gradient(var(--surveiller-fond),var(--surveiller-fond)),var(--surface);box-shadow:inset 0 0 0 1px var(--surveiller-filet),var(--ombre-menu)}
@@ -791,6 +802,8 @@ select.champ{appearance:none;background-image:var(--fleche);background-repeat:no
 [data-ecran="tel"] .haut .gros{height:auto;margin-top:4px}
 [data-ecran="tel"] .haut .bloc-nuit .gros{flex-direction:column;align-items:flex-start;gap:4px}
 [data-ecran="tel"] .haut .c38{line-height:40px}
+[data-ecran="tel"] .page .sans-ini .lignes{margin-inline:-8px}
+[data-ecran="tel"] .cas-l .sans-ini .lignes{margin-inline:0}
 [data-ecran="tel"] .repo .rangee{flex-wrap:wrap}
 [data-ecran="tel"] .repo .jours .b{flex:1 1 40%}
 [data-ecran="tel"] .repo .une-l{min-height:44px;height:44px}
@@ -806,6 +819,7 @@ select.champ{appearance:none;background-image:var(--fleche);background-repeat:no
 [data-ecran="tel"] .ecrans{grid-template-columns:1fr 1fr;gap:16px}
 [data-ecran="tel"] .ecrans>:last-child{grid-column:1/-1}
 [data-ecran="tel"] .vgt{width:154px;height:308px}
+@media (max-width:399px){[data-ecran="tel"] .ecrans{gap:12px}[data-ecran="tel"] .vgt{width:132px;height:264px}[data-ecran="tel"] .vgt>.vg{transform:scale(.33846)}}
 [data-ecran="tel"] .vg{width:390px;height:780px;transform:scale(.39487)}
 [data-ecran="tel"] .anc{padding:12px;font-size:var(--t-14)}[data-ecran="tel"] .anc .tr{grid-template-columns:1fr}[data-ecran="tel"] .anc .pt{width:140px}
 </style>
@@ -1030,7 +1044,7 @@ const vide=()=>['pascharge','chargement'].includes(S.etat);
 const orPris=r=>!!(S.sim||S.retour||S.panneauCtl||S.aide||S.matin||S.ouvert&&S.ouvert.id===r.id&&['pasouvert','noter','decision','numero','reporter'].includes(S.ouvert.p));
 function boutonGeste(r,a,m,i){
  if(!a)return S.ecran==='tel'?'':'<span></span>';
- const[t,p,ct]=G[a],tel=S.ecran==='tel',court=tel&&a==='repondu'?'Répondu':ct||t;
+ const[t,p,ct]=G[a],tel=S.ecran==='tel',court=(tel||innerWidth<1100)&&a==='repondu'?'Répondu':ct||t;
  const tt=m&&S.clavier&&!tel&&clavierDernier&&LETTRES[a]?`<u>${court[0]}</u>${court.slice(1)}`:court;
  const cl='b'+(i?'':' un')+(!i&&a==='whatsapp'?' wa':'')+(!i&&m&&!cote()&&!orPris(r)?' or':'')+(a==='pasouvert'?' attente':'');
  const ex=S.ouvert&&S.ouvert.id===r.id&&S.ouvert.p===({appeler:'appel'}[a]||a);
@@ -1128,7 +1142,7 @@ const PAN={
   <div class="rangee jours" role="group" aria-label="Jour">${choixDates().map(([t,s,d],i)=>`<button class="b date${i===0?' or':''}" data-g="date" data-id="${r.id}" data-v="${cle(d)}" data-cle="d-${r.id}-${i}"><span class="j">${t}</span><small>${s}, ${h}</small></button>`).join('')}<button class="b date" data-g="precise" data-id="${r.id}" data-cle="dp-${r.id}" aria-expanded="${dp!=null}"><span class="j">Date précise…</span><small>vous choisissez</small></button></div>
   ${dp!=null?`<div><label for="dd-${r.id}">Quel jour ?</label><div class="rangee"><input type="date" id="dd-${r.id}" class="champ court ${faux('date')}" value="${dp}" min="${cle(plus(auj(),1))}" data-b="dp-${r.id}" data-cle="dd-${r.id}"><button class="b" data-g="datep" data-id="${r.id}" data-cle="ddb-${r.id}">Reporter à cette date</button></div>${err('date')}</div>`:''}
   <div class="rangee" role="group" aria-label="Heure"><span class="lab lh">Heure</span>${HEURES.concat(pr?['18 h 30']:[]).map(x=>`<button class="b heure" data-g="hh" data-id="${r.id}" data-v="${x}" data-cle="h-${r.id}-${x==='18 h 30'?18:x}" aria-pressed="${h===x}">${x}</button>`).join('')}<label class="caseb"><input type="checkbox" data-g="promis" data-id="${r.id}" data-cle="pr-${r.id}" ${pr?'checked':''}> Promise au client</label></div>
-  <div class="rangee ln"><label class="lab lh" for="z-${k}">Note</label><textarea class="champ une-l" rows="1" id="z-${k}" placeholder="facultatif, elle reviendra sur la ligne ce jour-là" data-b="${k}" data-cle="z-${k}">${esc(S.brouillon[k]||'')}</textarea></div>
+  <div class="rangee ln"><label class="lab lh" for="z-${k}">Note</label><textarea class="champ une-l" rows="1" id="z-${k}" placeholder="facultatif, revient sur la ligne ce jour-là" data-b="${k}" data-cle="z-${k}">${esc(S.brouillon[k]||'')}</textarea></div>
   ${glisse(r)}
   <div class="rangee pied-r">${fermer(r,'Fermer','bord')}<p class="p12 doux">Toucher un jour enregistre tout de suite. Jours travaillés seulement, entre 10 h et 14 h ou entre 16 h et 18 h, sauf une heure promise.</p></div></div>`},
  confier:r=>`<div class="form zone-r"><p>À qui ? Toutes les étapes de cette fiche suivent, et la personne est prévenue.</p><div class="rangee">${COMPTES.filter(c=>c!==r.qui).map(c=>`<button class="b" data-g="a-qui" data-id="${r.id}" data-v="${c}" data-cle="aq-${r.id}-${c}">${c}</button>`).join('')}${fermer(r)}</div></div>`,
@@ -1180,7 +1194,7 @@ function etages(){if(vide())return'';const p=pointsCtl(),tel=S.ecran==='tel';
 function groupes(){
  return GROUPES.map(([g,t,s,p])=>{const l=aFaire(MOI).filter(r=>passe(r)&&groupeDe(r)===g).sort((a,b)=>tri(a,b,g));if(!l.length)return'';
  const pl=S.replie[g],h=`<h2 class="t t18">${t} <span class="n">· ${l.length}<span class="sr"> ${l.length>1?p:s}</span></span></h2>`;
- return`<section class="groupe" aria-label="${t}"><div class="gt">${g==='retard'?`<button class="plier" data-g="plier" data-v="retard" data-cle="pl" aria-expanded="${!pl}">${h}${ic('bas')}</button>`:h}</div>${pl?'':`<ul class="lignes">${l.map(ligne).join('')}</ul>`}</section>`}).join('')}
+ return`<section class="groupe" aria-label="${t}"><div class="gt">${g==='retard'?`<button class="plier" data-g="plier" data-v="retard" data-cle="pl" aria-expanded="${!pl}">${h}${ic('bas')}</button>`:h}</div>${pl?'':`<ul class="lignes">${l.map(r=>ligne(r)).join('')}</ul>`}</section>`}).join('')}
 /* À droite : le geste d'après, puis le contrôle, puis l'équipe */
 const titreAction=r=>({message:'Écrire à ',email:'Écrire un e-mail à ',tache:r.tache==='visite'?'Planifier la visite de ':'Préparer le devis de '}[r.canal]||(r.promis||r.reports||r.etape!=='NEW'?'Rappeler ':'Appeler '))+bdi(r);
 /* Le panneau dit ce que la ligne ne dit pas : le devis, les reports, la langue. La raison et l'heure restent sur la ligne. */
@@ -1271,7 +1285,7 @@ function tombe(q,du,au){const l=S.lignes.filter(r=>!r.cas&&!r.clos&&!r.froide&&!
 
 /* ===== Avant / après ===== */
 /* Mesures relevées sur cette page le 27/12/2026 (voir EXIGENCES-MONTREES.md) */
-const MES={ligneOrd:'60 à 64',ligneTel:'110 à 140',hautOrd:'240',hautTel:'290'};
+const MES={ligneOrd:'60 à 64',ligneTel:'110 à 140',hautOrd:'246',hautTel:'244'};
 /* Une vraie vue de la maquette, réduite : même code, mêmes données, sans aucun geste */
 function vignette(){
  const g={vue:S.vue,marque:S.marque,ouvert:S.ouvert,fiche:S.fiche,filtre:S.filtre,bandeau:S.bandeau,etat:S.etat},tel=S.ecran==='tel';
@@ -1335,7 +1349,7 @@ function coque(){
   :`${tete()}<div class="piece liste"><main class="defile" id="defile">${!vide()&&(ouvertes().length||S.maj)?ordre():''}${corpsFile()}</main>${legende()}</div>`;
  return`<div class="erp"><header class="piece entete"><${page?'h1':'p'} class="t t18">${titre}</${page?'h1':'p'}><span class="jourd">${dit(auj(),true)}</span><button class="jauge fin" data-g="voir-fait" data-cle="${tel?'vf2':'vf'}" ${page||vide()?'hidden':''}><i style="--part:${nf+no?Math.round(100*nf/(nf+no)):0}%"></i><span><b>${accord(nf,'faite','faites')}</b> sur ${nf+no}</span></button><span class="${page||vide()?'fin':''}">${heure}</span><button class="b nu" data-g="aide" data-cle="aide">Clavier <kbd>?</kbd></button>${av(MOI)}<span class="sr">${MOI}</span></header><nav class="piece rail" aria-label="Menu de l'ERP (schéma)">${rail()}</nav><div class="corps"><div class="principal">${corps}<div class="flot">${tel&&!page?avisFile():''}${bandeau()}</div></div>${colonne()}${fiche()}</div><nav class="onglets-tel" aria-label="Menu de l'ERP au téléphone (schéma)">${tel?rail(1):''}</nav></div>`}
 function rendre(opt={}){
- const d=document.documentElement,tel=S.ecran==='tel';d.dataset.theme=S.theme;d.dataset.ecran=S.ecran;d.dataset.gestes=S.gestes;d.dataset.cote=cote()||S.vue==='avant'&&!tel?'oui':'non';
+ const d=document.documentElement,tel=S.ecran==='tel';d.dataset.theme=S.theme;d.dataset.ecran=S.ecran;d.dataset.gestes=S.gestes;d.dataset.etroit=innerWidth<1100?'oui':'non';d.dataset.cote=cote()||S.vue==='avant'&&!tel?'oui':'non';
  const act=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.cle:null,def=$('.defile'),pan=$('.panneau'),scr=$('.script'),mil=$('.feuille .milieu'),cot=$('.cote'),pos=[def,pan,scr,mil,cot].map(x=>x?x.scrollTop:0);
  const seg=(l,k,o)=>`<span class="mq-seg"><span>${l}</span>${o.map(([v,t])=>`<button data-reg="${k}" data-v="${v}" aria-pressed="${String(S[k])===String(v)}">${t}</button>`).join('')}</span>`;
  if(document.activeElement?.id!=='vues'||!$('#vues'))$('#reglages').innerHTML='';
@@ -1493,7 +1507,7 @@ const B={
 };
 function aller(v){
  const avant=S.vue;if(v==='equipe'||v==='controle')S.ctl.act=null;S.eqOuvert='';if(v==='tel'&&avant!=='tel')S.ecranAvant=S.ecran;S.vue=v;S.panneauCtl=false;S.fiche=null;S.ouvert=null;S.sim=null;S.retour=null;S.aide=false;S.matin=false;S.erreur=null;S.etat='';
- if(v==='tel')S.ecran='tel';else if(avant==='tel')S.ecran=innerWidth<720?'tel':S.ecranAvant;
+ if(v==='tel')S.ecran='tel';else if(avant==='tel')S.ecran=innerWidth<960?'tel':S.ecranAvant;
  const ctl=S.ctl.ouvert;if(['noter','appel','reporter','etape'].includes(v)){S.jour='lun';raz()}S.ctl.ouvert=ctl;
  if(v==='ligne')S.marque=30;else if(['file','tel','etats'].includes(v)&&!vis().some(r=>r.id===S.marque))S.marque=vis()[0]?.id??null;
  if(v==='noter'){S.marque=2;S.faitOuvert=true}
@@ -1549,11 +1563,11 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='p'&&i>=0){e.preventDefault();A.passer(v[i])}
  else if(i>=0&&(e.key==='a'||e.key==='i'||e.key==='r')&&S.ecran!=='tel'){e.preventDefault();const x=v[i];if(e.key==='a'){if(moyens(x).includes('appeler')&&!x.echec)ouvrir(x.id,'appel')}else ouvrir(x.id,e.key==='i'?'repondu':'reporter');focusMarque()}
  else if(e.key==='Enter'&&i>=0&&!c.closest('button,a,input')){e.preventDefault();A.deplier(v[i]);focusMarque()}});
-let large=innerWidth>=1280;
-addEventListener('resize',()=>{const l=innerWidth>=1280;if(innerWidth<720&&S.ecran!=='tel'){S.ecran='tel';rendre()}else if(l!==large)rendre();large=l});
+const palier=()=>innerWidth>=1280?2:innerWidth>=1100?1:0;let large=palier();
+addEventListener('resize',()=>{const l=palier();document.documentElement.dataset.etroit=l?'non':'oui';if(innerWidth<960&&S.ecran!=='tel'){S.ecran='tel';rendre()}else if(l!==large)rendre();large=l});
 
 raz();
-{const h=decodeURIComponent(location.hash.slice(1)).split(',');if(h.includes('sombre'))S.theme='sombre';if(h.includes('deux'))S.gestes=2;if(h.includes('telephone')||innerWidth<720)S.ecran='tel';S.ecranAvant=S.ecran;const v=h.find(x=>VUES.some(y=>y[0]===x));aller(v||'file')}
+{const h=decodeURIComponent(location.hash.slice(1)).split(',');if(h.includes('sombre'))S.theme='sombre';if(h.includes('deux'))S.gestes=2;if(h.includes('telephone')||innerWidth<960)S.ecran='tel';S.ecranAvant=S.ecran;const v=h.find(x=>VUES.some(y=>y[0]===x));aller(v||'file')}
 </script>
 <!-- Polices de la maison, copiées dans la page (Hanken Grotesk, Archivo, Noto Sans Arabic) -->
 <style>
