@@ -469,6 +469,8 @@ def _faite(spec):
     return dict(spec, statut=RelanceEtape.Statut.FAIT)
 
 
+# Constat : « issue inconnue » et « rappel illisible » répondent sous la clé
+# nue (``outcome``, ``rappel_le``), les autres refus sous ``erreurs``.
 _REFUS_MARQUER = [
     L('déjà traitée', _faite(_APPEL), {'outcome': 'joint'}, 409,
       'erreurs.etape', message='deja'),
