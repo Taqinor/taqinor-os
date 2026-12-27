@@ -526,6 +526,14 @@ describe('Un refus nommé se place sous SON champ, avec le nom du champ, la sais
     expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 
+  it('« Étape de passation » : le refus s’efface quand on change la case', async () => {
+    await deleguer({ prevenir_clients: [REFUS] })
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-describedby')
+  })
+
   it('« Déléguer » refusé sur une clé inconnue : le message s’affiche', async () => {
     await deleguer({ cle_future: ['Autre refus.'] })
     expect(await screen.findByRole('alert')).toHaveTextContent('Autre refus.')
