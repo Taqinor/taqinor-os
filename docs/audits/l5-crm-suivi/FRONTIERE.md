@@ -224,3 +224,28 @@ périmètre (écran commun à plusieurs modules) et elle était absente des fich
 Conséquence : la même relance peut se lire à trois endroits (cockpit, `/crm/relances`, « Ma file »), plus l'accueil
 du téléphone. L'exigence « la même file partout » (EX-28) doit dire ce que « Ma file » montre des relances, sans que
 j'y écrive : à lire avant la maquette, et à poser comme question si les deux listes se contredisent.
+
+## Demandes nées de la recherche (27/12, synthèse version 4, section 9)
+
+Rien n'est urgent : aucune tâche n'est écrite. La maquette peut montrer ces points ; les tâches ne les promettront
+qu'après accord de la session qui possède les fichiers. Priorité : P1 = nécessaire au premier lot d'écran, P2 = plus
+tard.
+
+| N° | Quoi | Pourquoi | À qui | Priorité |
+|---|---|---|---|---|
+| D8 | `fiche_funnel.py` : rendre l'étape avant et après dans la réponse d'un geste qui fait changer d'étape | pour afficher « Passée de … à …, car … » (EX-19) | session fiche | P1 |
+| D9 | `fiche_funnel.py` : ne plus défaire une étape choisie à la main ; écrire une raison à chaque passage au Froid ; rendre annulables les cas refusés aujourd'hui | EX-20, 22, 39 | session fiche | P2 |
+| D10 | Modèles : marque « numéro à corriger » sur la fiche | EX-75 | session fiche | P2 |
+| D11 | Modèles, si la construction le demande : remarque du responsable sur une étape, demande de décision, compteur d'ouverture du script | EX-26, 30, 77 | session fiche | P2 |
+| D12 | `tasks.py` : message du matin les jours ouvrés (le corps serait chez moi, règle C-03) | EX-27 | session fiche | P2 |
+| D13 | Changer le responsable de fiches choisies (aujourd'hui : tout ou rien) | EX-11 | session fiche | P1 |
+| D14 | Contenu du panneau de la fiche ouvert à côté de la file, et paramètre d'adresse (voir ci-dessous) | EX-38 | session fiche | P1 |
+| D15 | `dispatch_views.py` : réponse vide pour un Technicien sur la vue d'équipe | EX-78 | propriétaire de l'entrée des leads | P2 |
+| D16 | `apps/ventes/domain/recouvrement.py` : raison écrite quand un devis expiré envoie au Froid | EX-20, 22 | propriétaire des ventes | P2 |
+| D17 | `apps/parametres/` : heure des appels d'après devis ; questions du script réglables | EX-07, 29 | propriétaire des paramètres | après réponse du fondateur |
+| D18 | « Ma file » (`frontend/src/features/queue/`) : lire les étapes, pas la date de relance de la fiche | EX-28 | propriétaire de « Ma file » | P2 |
+
+**Paramètre d'adresse de la file vers la fiche (réponse due à la session fiche).** La file ouvrira la fiche à côté
+avec `?lead=<id>&file=suivi&etape=<id de l'étape>` : `lead` existe déjà (`/crm/leads?lead=<id>`), `file=suivi` dit
+d'où l'on vient pour que « précédent / suivant » suive l'ordre de la file et non celui de la liste, `etape` permet
+de revenir sur la même ligne. Proposition à confirmer par elle.
