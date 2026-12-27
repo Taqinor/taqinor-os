@@ -1,4 +1,4 @@
-PRÊT À JUGER 5168315312
+PRÊT À JUGER 5b0a9d6fa6
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -1177,11 +1177,17 @@ Modules entiers des fichiers touchés : `test_err_qjr570_ligne_composee` (dans l
 
 Le rouge `FICHIER_MUR` de `views/calepinages.py`, venu d'A66 (fa9802cf8e), est corrigé par c10e9e8c0f, sans dérogation.
 
+**Rouge `stage-names` de la PR #1770, corrigé par 5b0a9d6fa6** : `check_test_determinism` refusait l'heure réelle dans le test d'A65. L'heure y est gelée
+(`testkit.time.frozen`), rien n'est ajouté à la liste blanche. Garde verte ; module `test_err_qjr570_ligne_composee` entier : 42 tests, OK (un échec attendu, A41) ;
+`economie_ci` remis à hier : toujours rouge (`0 != 18.0`). `ci_guards.py stage-names` rejoué en entier : 198 gardes vertes sur 200. Les deux rouges sont propres à cette machine :
+`test_nightly_qa_scripts` (« pwsh introuvable ») et `test_ci_guards::test_feuille_neuve_jugee_par_les_tests_de_logique_pure` (« node:test interrompu », rouge aussi
+sur `origin/main` ici). La CI doit les juger.
+
 **Avant A65 :**
 
 Rejouées après fusion de `dev-lot90` (703c51eea9) : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`,
 `codemap_fingerprint --check`, `lint-imports` (22 contrats tenus), `check_duplicats_litteraux`, `check_money_rounding` : verts.
-`ci_guards.py backend-lint-fast` : vert, code 0. `ci_guards.py stage-names` : pas rejoué depuis C17 (deux rouges alors, outils Windows absents).
+`ci_guards.py backend-lint-fast` : vert, code 0. `ci_guards.py stage-names` : voir ci-dessus.
 
 Rejoués après la fusion, modules entiers : `test_err_qjr570_ligne_composee`, `test_ciq620_equipements_figes`, `test_qx21_edition_atomique`,
 `test_classification_parity`, `test_dimensionnement_exemples` (99, OK) ; `test_agr217_tva_base_legale`, `test_imports_croises_ventes`,
