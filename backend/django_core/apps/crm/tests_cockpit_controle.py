@@ -614,7 +614,7 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
                 posees += 1
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
-        self.assertEqual(comptes[0], comptes[1])
+        self.assertEqual(comptes, [26, 26])
 
 
 class FormeTests(_Base):
