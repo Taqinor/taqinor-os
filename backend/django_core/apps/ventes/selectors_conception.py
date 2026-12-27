@@ -288,7 +288,6 @@ def _payback_servi(version, valeurs):
     if devis is None:
         return valeurs, {'devis_ref': None, 'motif': MOTIF_PAYBACK_SANS_DEVIS}
     from . import offres_tailles
-    from .domain.catalogue import classer_produit
     from .conception.valeurs import entrees_du_payback
     from .domain.classe_ligne import role_de_ligne
     from .quote_engine.pricing import payback_publiable
@@ -318,8 +317,8 @@ def _payback_servi(version, valeurs):
         # (constat 5) : le rôle RANGÉ d'abord, comme le PDF (``etude_chiffrage._cout_onduleur``) ;
         # devis envoyé avant ``COUPURE_CLASSE_PAR_ROLE`` : le classifieur d'hier.
         cout = offres_tailles._cout_onduleur_ttc(
-            portees, [role_de_ligne(li, lambda li=li: classer_produit(
-                getattr(li.produit, 'nom', '') or li.designation), devis=devis) for li in portees],
+            portees,
+            [role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) for li in portees],
             1 - float(devis.remise_globale or 0) / 100, devis.taux_tva, getattr(devis, 'company', None), devis)
         investissement = option_totaux(devis, '', lignes=de_l_option)['ttc']
         economie = (table.get('economies_annuelles') or {}).get('valeur')

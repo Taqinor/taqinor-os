@@ -660,17 +660,15 @@ def remises_et_puces(*, PUCE_AVEC_BATTERIE_DIFFEREE, _corrige, _scal,
     # d'où les deux lectures divergentes du même document.
     # AMOT16 (C-AMOT-014/015) — rôle d'une ligne pour les puces : le rôle
     # STOCKÉ (STKCAT23) d'abord, le classifieur catalogue en repli.
-    from apps.ventes.domain.catalogue import (
-        _sans_accents as _sa_puce, classer_produit as _classer_puce)
+    from apps.ventes.domain import classe_ligne as _CL
+    from apps.ventes.domain.catalogue import _sans_accents as _sa_puce
 
     def _role_puce(r):
         role = r.get("role_devis")
         if role:
             return role
-        return (_classer_puce(r.get("designation", ""))
-                or _classer_puce(r.get("_produit_nom", "")))
-
-    from apps.ventes.domain import classe_ligne as _CL
+        return (_CL.role_du_texte(r.get("designation", ""), r, devis=devis)
+                or _CL.role_du_texte(r.get("_produit_nom", ""), r, devis=devis))
 
     def _est_puce(r, classe, repli):
         return _CL.classe_de_ligne(r, classe, repli, devis=devis)

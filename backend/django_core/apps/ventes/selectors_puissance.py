@@ -20,36 +20,42 @@ def _nombre(valeur):
     return nombre if nombre.is_finite() and nombre > 0 else None
 
 
-def _watt_du_panneau(designation, produit, role):
+def _watt_du_panneau(designation, produit, role, devis=None):
     """``None`` si la ligne n'est pas un panneau, sinon sa puissance unitaire
     en Wc (fiche technique, puis libellé), 0 quand elle est illisible. Le
     produit se reconnaît à son rôle et à sa fiche avant son nom."""
     from core.product_roles import role_declare
 
     from .domain.catalogue import _parse_watt
-    from .domain.classe_ligne import PANNEAU
+    from .domain.classe_ligne import PANNEAU, texte_de_panneau, vend_une_prestation
+    from .domain.regles_calcul import prestation_jamais_panneau_ouverte
     from .domain.lignes import _pmax_wc_du_produit
-    from .solar_classification import is_panel
     nom = getattr(produit, 'nom', '') or ''
-    role = role_declare(role) or role_declare(getattr(produit, 'role_devis', None))
+    declare = role_declare(getattr(produit, 'role_devis', None))
+    role = role_declare(role) or declare
     if role and role != PANNEAU:
         return None
     pmax = _pmax_wc_du_produit(produit)
-    if not role and not pmax and not is_panel(designation or '', nom):
+    # Lot 90, C8 — une prestation rangée « panneau » n'a pas de puissance ; un devis déjà parti garde la sienne.
+    if (not declare and not pmax and vend_une_prestation({'designation': designation, '_produit_nom': nom})
+            and (devis is None or prestation_jamais_panneau_ouverte(devis))):
+        return None
+    if not role and not pmax and not texte_de_panneau(None, designation, nom, devis=devis):
         return None
     return pmax or _parse_watt(designation) or _parse_watt(nom) or 0
 
 
-def puissance_des_lignes(lignes):
+def puissance_des_lignes(lignes, devis=None):
     """``(kwc, a_des_panneaux)`` des ``(designation, quantite, produit, role)``
     vendues. ``kwc`` est ``None`` dès qu'UN panneau n'a pas de puissance
-    unitaire lisible : un total partiel serait faux."""
+    unitaire lisible : un total partiel serait faux. ``devis`` — celui de l'acte :
+    parti avant la règle des prestations, il garde sa puissance."""
     total, trouve, lisible = Decimal('0'), False, True
     for designation, quantite, produit, role in lignes:
         quantite = _nombre(quantite)
         if quantite is None:
             continue
-        watt = _watt_du_panneau(designation, produit, role)
+        watt = _watt_du_panneau(designation, produit, role, devis)
         if watt is None:
             continue
         trouve = True

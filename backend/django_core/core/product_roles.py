@@ -424,14 +424,14 @@ POSE_RE = re.compile(r"\bpose\b|installation|montage|d[eé]pose|transport|livrai
 def est_prestation(nom):
     """Lot 90, C8 — le texte ``nom`` nomme-t-il un travail plutôt qu'un article ? Un mot d'entretien, sauf écrit
     APRÈS un panneau au wattage lisible (« Panneau 550 W, entretien offert ») ; un mot de pose ou de transport,
-    sauf wattage lisible ou écrit APRÈS le panneau (« Panneau solaire (pose comprise) »). LA règle du PDF, du
-    calcul et de la révision. Fonction PURE."""
+    sauf wattage lisible, panneau écrit AVANT (« Panneau solaire (pose comprise) ») ou fourniture (« Fourniture
+    et pose de panneaux »). LA règle du PDF, du calcul et de la révision. Fonction PURE."""
     d = (nom or '').lower()
-    puissance, panneau = WATT_RE.search(d), PANNEAU_RE.search(d)
-    entretien, pose = ENTRETIEN_RE.search(d), POSE_RE.search(d)
+    puissance, entretien, pose = WATT_RE.search(d), ENTRETIEN_RE.search(d), POSE_RE.search(d)
     if entretien:
-        return not (puissance and panneau and panneau.start() < entretien.start())
-    return bool(pose) and not puissance and not (panneau and panneau.start() < pose.start())
+        return not (puissance and est_panneau(d[:entretien.start()], prestation_exclue=False))
+    return (bool(pose) and not puissance and 'fourniture' not in d[:pose.start()]
+            and not est_panneau(d[:pose.start()], prestation_exclue=False))
 
 
 def est_panneau(nom, exclut=None, prestation_exclue=True):

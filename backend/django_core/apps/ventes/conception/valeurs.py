@@ -28,12 +28,10 @@ def options(resultat):
 
 def _lignes_classees(resultat, option):
     """``[(ligne, rôle)]`` des lignes de produit de ``option``."""
-    from apps.ventes.domain.catalogue import classer_produit
     lignes = [li for li in resultat.lignes if li.type_ligne == 'produit' and not li.optionnelle
               and (li.variante or '') in ('', option)]
     from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ à l'écriture, puis le nom
-    return [(li, role_de_ligne(li, lambda li=li: classer_produit(
-        getattr(li.produit, 'nom', '') or li.designation)) or '') for li in lignes]
+    return [(li, role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation) or '') for li in lignes]
 
 
 def batteries_de_l_option(resultat, option):
@@ -138,7 +136,6 @@ def _payback(resultat, option, investissement, economie, company):
     if investissement is None:
         return None, {}
     from apps.ventes import offres_tailles
-    from apps.ventes.domain.catalogue import classer_produit
     from apps.ventes.quote_engine.pricing import payback_publiable
     from apps.ventes.utils.options import AVEC_BATTERIE, SANS_BATTERIE, filter_lines_for_option
 
@@ -152,8 +149,7 @@ def _payback(resultat, option, investissement, economie, company):
     # Lecteurs aval (suite 4) — le rôle RANGÉ d'abord, comme ``selectors_conception._payback_servi``
     # et le PDF ; devis envoyé avant ``COUPURE_CLASSE_PAR_ROLE`` : le classifieur d'hier.
     cout = offres_tailles._cout_onduleur_ttc(
-        portees, [role_de_ligne(li, lambda li=li: classer_produit(
-            getattr(li.produit, 'nom', '') or li.designation), devis=devis) for li in portees],
+        portees, [role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) for li in portees],
         1 - remise / 100, getattr(devis, 'taux_tva', None), company, devis)
     horaire = {'part_batterie': 0} if resultat.marche == 'residentiel' else {}
     annees = payback_publiable(investissement, economie, stockage=option == 'avec', cout_onduleur_ttc=cout,

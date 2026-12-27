@@ -21,7 +21,7 @@ ROLES_PRESTATION = ('installation', 'transport', 'suivi')
 FAMILLES_GENERIQUES = ('accessoire', 'protection')
 
 
-def est_prestation(produit, nature=None, designation=''):
+def est_prestation(produit, nature=None, designation='', devis=None):
     """Du plus sûr au moins sûr : le rôle DÉCLARÉ de la fiche (un rôle de
     matériel l'emporte toujours) ; la nature gelée de la nomenclature
     (``nature``) ou la catégorie de type ``service`` ; une famille PRÉCISE
@@ -30,7 +30,8 @@ def est_prestation(produit, nature=None, designation=''):
     devis (``classer_produit_nom``), jamais une seconde liste de mots.
 
     ``produit`` avec sa catégorie chargée (``select_related('categorie')``) ;
-    ``None`` = ligne libre, reconnue à sa ``designation``."""
+    ``None`` = ligne libre, reconnue à sa ``designation``. ``devis`` — celui de l'acte
+    rendu au client (``classer_produit_nom``) ; absent, la règle du jour."""
     from apps.ventes.selectors import classer_produit_nom
     from core.product_roles import role_declare
     declare = role_declare(getattr(produit, 'role_devis', None))
@@ -42,7 +43,7 @@ def est_prestation(produit, nature=None, designation=''):
     if famille and famille not in FAMILLES_GENERIQUES:
         return False
     nom = designation if produit is None else produit.nom
-    return classer_produit_nom(nom or '') in ROLES_PRESTATION
+    return classer_produit_nom(nom or '', devis) in ROLES_PRESTATION
 
 
 def sans_prestations(produits, bom):

@@ -712,7 +712,6 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
 def _panneaux_par_variante(lignes, devis=None):
     """``{variante: nb panneaux}`` de lignes (specs dict ou ``LigneDevis``) : lignes produit non
     optionnelles de rôle RANGÉ ``panneau`` (``domain.classe_ligne``), sinon dites panneau par ``classer_produit``."""
-    from apps.ventes.domain.catalogue import classer_produit
     from apps.ventes.domain.classe_ligne import role_de_ligne
 
     def lire(li, champ, defaut=None):
@@ -721,7 +720,7 @@ def _panneaux_par_variante(lignes, devis=None):
     for li in lignes:
         if (lire(li, 'type_ligne') or 'produit') != 'produit' or lire(li, 'optionnelle'):
             continue
-        if role_de_ligne(li, lambda li=li: classer_produit(lire(li, 'designation') or ''), devis=devis) != 'panneau':
+        if role_de_ligne(li, lire(li, 'designation'), devis=devis) != 'panneau':
             continue
         try:
             q = int(float(lire(li, 'quantite') or 0))

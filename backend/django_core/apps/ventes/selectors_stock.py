@@ -92,7 +92,7 @@ def verdict_batterie_onduleur(batterie, onduleur):
     return _impl(batterie, onduleur)
 
 
-def classer_produit_nom(nom):
+def classer_produit_nom(nom, devis=None):
     """STKCAT21 — le RÔLE de composition déduit des MOTS-CLÉS d'un nom, ou
     ``None``.
 
@@ -106,9 +106,11 @@ def classer_produit_nom(nom):
     ``core.product_roles.role_effectif`` (rang 3, derrière le rôle déclaré sur
     la fiche et la famille de la catégorie) — il n'est jamais retiré. Pure
     lecture : ne requête rien, n'écrit rien.
+
+    ``devis`` — lot 90, C8 : celui dont l'acte est rendu ; parti avant la règle des prestations, il garde la sienne.
     """
-    from .domain.catalogue import classer_produit
-    return classer_produit(nom)
+    from .domain.classe_ligne import role_du_texte
+    return role_du_texte(nom, devis=devis)
 
 
 def devis_utilisant_produit(user, produit_id, limit=20):

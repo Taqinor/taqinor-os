@@ -11,6 +11,7 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.ventes.tests.test_err_qjr570_ligne_composee"
 """
+import contextlib
 import unittest
 from decimal import Decimal
 from types import SimpleNamespace
@@ -558,8 +559,6 @@ class ReviserSansPerdreUneLigneTests(TestCase):
     def test_lot90_un_devis_deja_parti_avec_nettoyage_garde_son_html_et_ses_garanties(self):
         """Lot 90, A42 — les garanties lisent le nom d'un item sans connaître le devis. L'étalon est le rendu de
         l'ancien code (aucune ligne n'est une prestation), en résidentiel et en pompage."""
-        from unittest import mock
-
         from django.utils import timezone
 
         from apps.ventes.models import Devis
@@ -579,8 +578,7 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 donnees = build_quote_data(devis)
                 return (render_html_for(donnees) if mode == 'residentiel' else '', empreinte_donnees_pdf(donnees),
                         garanties_de_la_vente(devis))
-            with mock.patch('core.product_roles.est_prestation', return_value=False), \
-                    mock.patch('apps.ventes.solar_classification.est_prestation', return_value=False):
+            with self._regles_d_hier():
                 return rendu(mode, False)
         for mode in ('residentiel', 'agricole'):
             with self.subTest(mode=mode):
@@ -593,6 +591,62 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 self.assertEqual(parti[2], etalon[2])
                 self.assertEqual(parti[1], etalon[1])
                 self.assertTrue(parti[0] == etalon[0], 'le HTML du devis déjà parti a changé')
+
+    @contextlib.contextmanager
+    def _regles_d_hier(self):
+        """Le code d'avant C8 : aucun nom n'est celui d'une prestation."""
+        from unittest import mock
+
+        from apps.ventes.domain.catalogue import classer_produit
+        classer_produit.cache_clear()
+        with mock.patch('core.product_roles.est_prestation', return_value=False), \
+                mock.patch('apps.ventes.domain.catalogue._est_prestation', return_value=False), \
+                mock.patch('apps.ventes.solar_classification.est_prestation', return_value=False):
+            yield
+        classer_produit.cache_clear()
+
+    def test_lot90_une_prestation_sans_role_range_actes_batterie_et_page_d_un_devis_deja_parti(self):
+        """Lot 90, A50 — sans rôle rangé, les lecteurs du nom : puissance et prestations des actes de chantier,
+        capacité batterie, matériel des cartes de la page. Déjà parti : la lecture d'hier ; brouillon : ni un
+        panneau, ni la batterie que la ligne cite."""
+        from django.utils import timezone
+
+        from apps.documents.builders import _est_service
+        from apps.ventes.horaire.batterie_lignes import capacite_batterie_du_devis
+        from apps.ventes.models import Devis, LigneDevis
+        from apps.ventes.offres_tailles import _materiel_du_devis
+        from apps.ventes.selectors_puissance import lignes_vendues_du_devis, puissance_des_lignes
+
+        v1, _user = self._avec_nettoyage(envoye=False)
+        ligne = LigneDevis.objects.get(devis=v1, designation__startswith='Nettoyage')
+
+        def lus(designation):
+            LigneDevis.objects.filter(pk=ligne.pk).update(designation=designation, produit=None, role_devis=None)
+            devis = Devis.objects.get(pk=v1.pk)
+            return (puissance_des_lignes(lignes_vendues_du_devis(devis), devis)[0],
+                    _est_service(None, None, designation, devis), capacite_batterie_du_devis(devis),
+                    _materiel_du_devis(devis, 'avec'))
+        temoin = lus('Transport')
+        self.assertGreater(temoin[2], 0)
+        for designation in ('Installation des panneaux', 'Pose et installation panneaux + batterie 5 kWh'):
+            with self.subTest(designation=designation):
+                Devis.objects.filter(pk=v1.pk).update(statut='brouillon', date_envoi=None)
+                brouillon = lus(designation)
+                self.assertEqual(brouillon[:3], temoin[:3])
+                Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
+                with self._regles_d_hier():
+                    etalon = lus(designation)
+                self.assertEqual(lus(designation), etalon)
+                self.assertNotEqual(etalon[:2], brouillon[:2])
+
+    def test_lot90_un_vrai_panneau_reste_un_panneau_une_prestation_jamais_une_batterie(self):
+        from apps.ventes.domain.catalogue import classer_produit
+        attendus = {'Module Jinko 550 W garantie maintenance': 'panneau',
+                    'Fourniture et pose de panneaux photovoltaïques': 'panneau',
+                    'Module PV Jinko 550W (pose comprise)': 'panneau', 'Nettoyage des panneaux': None,
+                    'Pose et installation panneaux + batterie': 'installation', 'Batterie Deye 5 kWh': 'batterie',
+                    'Transport des panneaux et de la batterie': 'transport'}
+        self.assertEqual({nom: classer_produit(nom) for nom in attendus}, attendus)
 
     def test_lot90_reviser_un_devis_avec_nettoyage_garde_les_panneaux(self):
         from apps.ventes.models import Devis

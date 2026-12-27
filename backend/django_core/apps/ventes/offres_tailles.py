@@ -368,13 +368,18 @@ def _role_de_la_ligne(designation, ligne=None, devis=None):
     """
     if ligne is not None:
         from apps.ventes.domain.classe_ligne import role_de_ligne
-        return role_de_ligne(ligne, lambda: _role_de_la_ligne(designation), devis=devis)
+        return role_de_ligne(ligne, designation, devis=devis, classer=_role_du_libelle)
+    return _role_du_libelle(designation)
+
+
+def _role_du_libelle(designation, prestation_exclue=True):
+    """Le rôle d'un libellé seul : ``classer_produit``, puis les détecteurs de repli."""
     from apps.ventes.services import (
         _is_battery, _is_hybrid_inverter, _is_panel, _is_reseau_inverter,
         classer_produit)
 
     try:
-        role = classer_produit(designation)
+        role = classer_produit(designation, prestation_exclue)
     except Exception:  # noqa: BLE001 — un libellé exotique n'est pas une panne (D-ENF22-BLE001)
         logger.warning("offres_tailles._role_de_la_ligne : erreur ignorée (mode dégradé)", exc_info=True)
         role = None
