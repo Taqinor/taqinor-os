@@ -850,7 +850,7 @@ function rendre(opt={}){
  if(act&&document.activeElement===document.body&&S.ouvert){const e=$(`[data-ligne="${S.ouvert.id}"] .dessous button, .feuille button`);if(e)e.focus({preventScroll:true});else focusMarque()}
  $$('[data-h]').forEach(e=>{const r=$(`[data-ligne="${e.dataset.h}"] .rang`);if(r)e.textContent=Math.round(r.getBoundingClientRect().height)+' pixels de haut'});
  $$('.ligne').forEach(l=>{const e=$('.entier',l),p=$('.rang .phrase',l);if(e&&p&&p.scrollWidth<=p.clientWidth+1&&p.scrollHeight<=p.clientHeight+2)e.hidden=true});
- const m=$('[data-mesure="ligne"]');if(m)m.textContent=Math.round($('.aa .rang').getBoundingClientRect().height)}
+ const m=$('[data-mesure="ligne"]');if(m)m.textContent=Math.round(m.closest('.zone').querySelector('.rang').getBoundingClientRect().height)}
 const heureVue=()=>S.maj?'10 h 58':S.du||S.duFait?'11 h 02':HEURE;
 function etatsVue(){
  const c=['alerte',S.calme?'Contrôle en alerte':'Contrôle au calme'],J=['jour',S.jour==='lun'?'Mardi':'Lundi'],M=['maj','Mise à jour ratée'],P=['pascharge','Chargement raté'];
