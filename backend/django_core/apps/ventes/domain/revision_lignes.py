@@ -4,19 +4,20 @@ La recomposition remplace toutes les lignes de la version suivante. Deux règles
 
 * une ligne que la conception ne décide pas (coffret ajouté par le vendeur, câble que le kit ne
   compose pas…) et dont la provenance est inconnue est GARDÉE (:func:`garder_les_lignes_non_decidees`),
-  sauf, à la révision, celle du même genre qu'une ligne composée : elle part (D-ACAL-387, 27/12/2026) ;
+  sauf, à la révision, celle qui ne dit que le genre d'une ligne composée : elle part (D-ACAL-387, 27/12/2026) ;
 * tout ce qui change entre les deux versions est DIT (:func:`lignes_changees`).
 
 Aucun prix n'est décidé ici, aucun statut n'est écrit (règle #4).
 """
 import contextlib
 import re
+import unicodedata
 from contextvars import ContextVar
 from decimal import Decimal
 
 from core.money import quantize_mad
 
-from .classe_ligne import SERVICE_D_ENTRETIEN, entretien_sous_un_autre_article
+from .classe_ligne import SERVICE_D_ENTRETIEN
 
 #: Ce que la conception décide toujours : l'absence dans la composition est un choix, jamais un oubli.
 CLASSES_DECIDEES = frozenset({
@@ -50,6 +51,23 @@ GENRES_PAR_LE_NOM = (re.compile(r'coffret|tableau|protection|parafoudre|disjonct
 #: Lot 90, C18 — le rang, dans :data:`GENRES_PAR_LE_NOM`, du genre que dit un rôle rangé, déclaré ou de marché.
 GENRE_DU_ROLE = {**dict.fromkeys(COTES_PROTEGES, 0), 'installation': 1, 'installation_pompage': 1, 'transport': 2,
                  'transport_ci': 2, 'suivi': 3, 'logger_supervision': 3}
+
+#: Lot 91 (D-ACAL-387) — les seuls mots, sans accent, d'un nom qui ne dit RIEN D'AUTRE que son genre, dans l'ordre de
+#: :data:`GENRES_PAR_LE_NOM`. Tout autre mot (« garde-corps », « borne »…) nomme un travail ou un matériel à part.
+MOTS_DU_GENRE = tuple(frozenset(mots.split()) for mots in (
+    'coffret coffrets tableau protection protections parafoudre parafoudres disjoncteur disjoncteurs fusible fusibles '
+    'sectionneur sectionneurs ac dc electrique electriques',
+    'main oeuvre pose installation montage systeme solaire photovoltaique pompage',
+    'transport livraison materiel site chantier',
+    'suivi monitoring supervision logger production distance'))
+MOTS_NEUTRES = frozenset('a au aux avec c d de des du en et i kit l la le les pour sur un une'.split())
+#: Un calibre ou une taille (« 63A », « 10 kW », « IP65 », « 4P ») ne nomme pas autre chose.
+CALIBRE = re.compile(r'(?:ip|t)?\d+(?:ma|a|v|vac|vdc|w|kw|kwc|kva|p|ph|mm2)?|'
+                     r'ma|v|vac|vdc|kw|kwc|kva|mono|tri|monophase|triphase')
+#: Ce qui, dit AVANT le mot d'entretien, est le vrai sujet (« Panneau 715 W, entretien inclus »).
+SUJET_AVANT = re.compile(r'panneau|module|onduleur|batterie|structure|pompe|variateur|'
+                         + '|'.join(genre.pattern for genre in GENRES_PAR_LE_NOM))
+
 
 #: Ce que :func:`classe_de_la_ligne` lit du produit, chargé d'un coup.
 RELATIONS = ('produit', 'produit__fiche_technique', 'produit__categorie')
@@ -93,6 +111,27 @@ def classe_de_la_ligne(ligne):
 
 def _nom(ligne):
     return ' '.join((ligne.designation or '').split()).casefold()
+
+
+def _entretien(ligne):
+    """Lot 90, C16 puis lot 91 — un service d'entretien, où que le nom le dise (« Contrat annuel de nettoyage de
+    l'installation ») : ni l'installation, ni l'article sous lequel il est vendu. Jamais un double."""
+    nom = _nom(ligne)
+    service = SERVICE_D_ENTRETIEN.search(nom)
+    return bool(service) and not SUJET_AVANT.search(nom[:service.start()])
+
+
+def _dit_autre_chose(ligne, rang):
+    """Lot 91 (D-ACAL-387) — la désignation, ou le nom de l'article, nomme autre chose que le genre ``rang`` (la
+    marque et le calibre ne comptent pas). Dans le doute, vrai : la ligne vendue reste."""
+    def mots(texte):
+        sans_accent = unicodedata.normalize('NFKD', (texte or '').casefold().replace('œ', 'oe'))
+        return re.findall(r'[a-z0-9]+', ''.join(c for c in sans_accent if not unicodedata.combining(c)))
+    produit = ligne.produit
+    lus = mots(ligne.designation)
+    connus = MOTS_DU_GENRE[rang] | MOTS_NEUTRES | set(mots(getattr(produit, 'marque', '')))
+    return not lus or any(mot not in connus and not CALIBRE.fullmatch(mot)
+                          for mot in [*lus, *mots(getattr(produit, 'nom', ''))])
 
 
 def _role_de_marche(ligne, marche):
@@ -141,7 +180,7 @@ APPAREILS = ('parafoudre', 'disjoncteur', 'fusible', 'sectionneur')
 def _genre(ligne, marche):
     """Lot 90, C18 et C19 — ``(rang du genre, protections couvertes)`` d'une ligne : son rôle, sinon son nom ;
     ``None`` pour un matériel que la conception décide et pour un service d'entretien, jamais l'installation."""
-    if entretien_sous_un_autre_article(ligne) or SERVICE_D_ENTRETIEN.match(_nom(ligne)):
+    if _entretien(ligne):
         return None
     nom, classe = _nom(ligne), classe_de_la_ligne(ligne)
     role = (_role_de_marche(ligne, marche) or ('', None))[1] or classe
@@ -171,6 +210,13 @@ def _double_possible(ligne, autres, marche):
     return ''
 
 
+def _double_a_retirer(ligne, autres, marche):
+    """Lot 91 (D-ACAL-387) — :func:`_double_possible`, seulement quand ``ligne`` peut être RETIRÉE pour cela : elle
+    ne dit que son genre et compte dans le total. ``''`` sinon : elle reste, l'avis la signale."""
+    genre = None if ligne.optionnelle else _genre(ligne, marche)
+    return '' if genre is None or _dit_autre_chose(ligne, genre[0]) else _double_possible(ligne, autres, marche)
+
+
 def doubles_possibles(devis):
     """Lot 90, C15 et C18 — ``[(désignation, ligne qu'elle peut doubler)]`` des lignes de ``devis`` que le moteur n'a
     pas posées, quel que soit le chemin qui l'a écrit (recomposé, retouché, copié). Une seule phrase par paire : la
@@ -190,12 +236,20 @@ def _contredite(ligne, composees, classes, marche):
     """La conception a-t-elle décidé cette ligne autrement (ou la vend-elle déjà) ?"""
     from .resynchronisation import _onduleur_huawei_present
 
-    if entretien_sous_un_autre_article(ligne):
-        return _nom(ligne) in {_nom(li) for li in composees}
-    classe, role = classe_de_la_ligne(ligne), _role_de_marche(ligne, marche)
-    if (marche == 'agricole' and _hors_pompage(ligne, role)) or _deja_protege(ligne, classes):
+    if ligne.optionnelle:  # lot 91 : une proposition hors total n'est jamais retirée
+        return False
+    if _nom(ligne) in {_nom(li) for li in composees}:
         return True
-    if any((ligne.produit_id and li.produit_id == ligne.produit_id) or _nom(li) == _nom(ligne) for li in composees):
+    if _entretien(ligne):
+        return False
+    classe, role = classe_de_la_ligne(ligne), _role_de_marche(ligne, marche)
+    if marche == 'agricole' and _hors_pompage(ligne, role):
+        return True
+    genre = _genre(ligne, marche)
+    if genre is not None and _dit_autre_chose(ligne, genre[0]):  # lot 91 : ni sa fiche ni son article ne l'effacent
+        return False
+    if _deja_protege(ligne, classes) or (ligne.produit_id and any(
+            li.produit_id == ligne.produit_id for li in composees)):
         return True
     if role in ROLES_DE_MARCHE_DECIDES or (role is not None and role in classes):
         return True
@@ -224,9 +278,9 @@ def doubles_retires():
 def garder_les_lignes_non_decidees(devis, avant):
     """Remet sur ``devis``, à la fin et telles quelles, les lignes d'``avant`` que la recomposition vient de
     retirer sans que la conception les contredise. Une ligne posée par le moteur (``ligne_composee`` vraie)
-    n'est jamais remise, ni, sous :func:`doubles_retires`, celle qui ferait double. Une ligne réservée à une
-    option que la version ne vend plus part avec elle. Rend ``[(désignation, ligne décidée qu'elle peut doubler
-    ou '')]``, une paire par ligne gardée."""
+    n'est jamais remise, ni, sous :func:`doubles_retires`, celle qui ferait double sans rien dire d'autre.
+    Une ligne réservée à une option que la version ne vend plus part avec elle, sauf hors total (``optionnelle``).
+    Rend ``[(désignation, ligne décidée qu'elle peut doubler ou '')]``, une paire par ligne gardée."""
     from .lignes import CHAMPS_CLONES, creer_ligne
 
     composees = _produits(devis)
@@ -240,16 +294,15 @@ def garder_les_lignes_non_decidees(devis, avant):
             continue
         variante = ligne.variante or ''
         if variante and variante not in options:
-            if options:
+            if options and not ligne.optionnelle:
                 continue
             variante = ''
-        double = _double_possible(ligne, composees, marche)
-        if double and _DOUBLES_RETIRES.get():
+        if _DOUBLES_RETIRES.get() and _double_a_retirer(ligne, composees, marche):
             continue
         ordre += 1
         champs = {champ: getattr(ligne, champ) for champ in CHAMPS_CLONES}
         creer_ligne(devis, **{**champs, 'variante': variante, 'ordre': ordre})
-        gardees.append((ligne.designation, double))
+        gardees.append((ligne.designation, _double_possible(ligne, composees, marche)))
     return gardees
 
 
@@ -311,7 +364,7 @@ def lignes_changees(ancien, nouveau):
                   for cle in (('sans', 'avec') if en_options else ('',))]
         if en_options and ecarts[0][1:] == ecarts[1][1:]:
             ecarts = [('', *ecarts[0][1:])]
-        double = nom in anciennes and nom not in proposees and _double_possible(
+        double = nom in anciennes and nom not in proposees and _double_a_retirer(
             anciennes[nom], nouvelles, nouveau.mode_installation)
         sorties.extend({'designation': designation, 'avant': _texte(a), 'apres': _texte(b),
                         'prix_avant': pa if a else None, 'prix_apres': pb if b else None, 'variante': cle,
