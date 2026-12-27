@@ -111,7 +111,7 @@ def exiger_retirable(piece, *, user=None, request=None, remplacee=False):
     if figee is None:
         return
     from .pieces_retirees import nom_sans_montant
-    from .views.commissioning import garder_le_pv_signe
+    from .pv_signe_garde import garder_le_pv_signe
     geste = 'Remplacement' if remplacee else 'Retrait'
     passe_outre.franchir(
         {'detail': figee.raison}, request=request, user=user,

@@ -6,7 +6,6 @@ gate « Mise en service » (CH2). Multi-tenant : la société est TOUJOURS posé
 côté serveur (jamais lue du corps) ; le queryset est scopé à la société du
 demandeur.
 """
-import logging
 from decimal import Decimal
 
 from django.conf import settings
@@ -35,13 +34,12 @@ from ..models import (
 from ..permissions import FicheReserveeAuBureau
 from ..photos_pv import exiger_retirable
 from ..pieces_retirees import sans_pieces_retirees
+from ..pv_signe_garde import garder_le_pv_signe
 from ..serializers_commissioning import (
     CommissioningRecordSerializer, CommissioningIVReadingSerializer,
     RecettePompageSerializer, recette_pompage_envelope,
 )
 from . import _openapi as oa
-
-logger = logging.getLogger(__name__)
 
 READ_ACTIONS = ['list', 'retrieve', 'valeurs_attendues']  # ACAL667 : lecture tout rôle
 MESSAGE_RECETTE_IEC_VERROUILLEE = 'Recette IEC 62446-1 verrouillée : le PV de réception est signé.'
@@ -50,29 +48,6 @@ MESSAGE_RECETTE_IEC_VERROUILLEE = 'Recette IEC 62446-1 verrouillée : le PV de r
 #: tant que l'état signé ne change pas), il ne relit pas la fiche.
 EFFET_PV_SIGNE = ('Le PV de réception signé garde les valeurs signées : la fiche '
                   "dira autre chose que le PV tant qu'il n'est pas refait signer.")
-
-
-def garder_le_pv_signe(installation, message, cle='verrouillee'):
-    """Le PV signé doit GARDER les valeurs signées (la vérité d'un document ne
-    se passe jamais outre) : avant toute écriture en passe-outre, il est figé
-    dans les documents (``figer_documents_signes``, idempotent — déjà fait à la
-    signature, sauf panne du stockage ce jour-là) puis on VÉRIFIE qu'il l'est
-    (``pv_signe_est_fige`` : le dépôt avale ses pannes). Pas figé : refus pour
-    tous, rien n'est écrit (l'appelant est dans une transaction, la ligne de
-    journal part avec elle)."""
-    try:
-        from apps.documents import builders
-        builders.figer_documents_signes(installation)
-        fige = builders.pv_signe_est_fige(installation)
-    except Exception:  # noqa: BLE001 — stockage indisponible : refus, jamais un PV réécrit (D-ENF22-BLE001)
-        logger.warning('passe-outre recette : gel du PV signé impossible (chantier %s)',
-                       installation.pk, exc_info=True)
-        fige = False
-    if not fige:
-        raise ConflitEtat({cle: (
-            f"{message} Passe-outre impossible pour l'instant : le PV signé n'a "
-            "pas pu être figé dans les documents (stockage indisponible). "
-            'Réessayez dans un instant.')})
 
 
 def franchir_verrou(request, recette, message, geste, action='update'):
