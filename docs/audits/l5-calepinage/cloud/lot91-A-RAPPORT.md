@@ -1,4 +1,4 @@
-PRÊT À JUGER 44b2027740
+PRÊT À JUGER ba0b5ed6bf
 
 # Lot 91, cloud A (serveur) : rapport
 
@@ -10,7 +10,9 @@ Branche `lot91/cloud-a-serveur`, tirée de `dev-lot90` (5b1c637200). Le retrait 
 - **CHIFFRE CLIENT QUI CHANGE, brouillons de pompage seulement (D-ACAL-390).** Quand la fiche du lead porte une pente et que des pans sont dessinés, le m³/jour suit maintenant la pente de chaque pan.
   Devis d'essai, pans à 10° est et 45° ouest, fiche à 20° : **114,7 m³/jour avant, 50,5 après**. Ces deux nombres viennent de la météo fictive des tests (PVGIS est en panne) : ils prouvent le sens, pas
   l'ampleur réelle. Les devis envoyés gardent leur eau.
-- **Une question reste pour le fondateur, elle change des prix** : la variante plus grande ou plus petite (L4, plus bas).
+- **PRIX QUI CHANGE, nouvelles variantes seulement (D-ACAL-392, réponse directe du fondateur : « Tout suit les panneaux »).** Devis de 48 panneaux affleurants, kit à 720 : la variante × 0,5 passe de 123 500
+  à **102 800 TTC**, la × 1,5 de 270 900 à **291 600 TTC**. Aucun devis existant ne bouge.
+- Plus aucune question ouverte pour le fondateur dans ce rapport.
 - D1, D3, D4, C21, C22 et A70 à A73 étaient déjà finis et sont partis avec le lot 90 (`lot90-A-RAPPORT.md`).
 - **A74 finie : 106 tests rouges ici, les 106 rouges aussi sur `origin/main`. Zéro dû au lot.**
 
@@ -39,9 +41,9 @@ Branche `lot91/cloud-a-serveur`, tirée de `dev-lot90` (5b1c637200). Le retrait 
 | L1, ACAL1675 (POST des plages) | test, 5db5e2858a | `test_api_raccordement.py::…::test_acal1675_une_plage_refusee_repond_409_et_nomme_son_rang` |
 | L2, ACAL2044 (mémoire) | joué trois fois, OK | tableau plus bas |
 | L3, ACAL927 (kit à 720) | test, 889ceed0ff | `test_from_layout_endpoint.py::…::test_acal927_quarante_huit_affleurants_ne_vendent_que_le_kit_a_720` |
-| L4, C21 (variante) | déjà sur `main`, rien changé | rejoué sur les deux codes, mêmes nombres |
+| L4, C21 (variante), D-ACAL-392 | défaut déjà sur `main`, corrigé, ba0b5ed6bf | `test_qj15_variants.py::VarianteEntiereTest::test_d_acal_392_…` (deux tests), six mutants rouges |
 | L5, ACAL1219 (facture recalée) | test de la route, 965e492d22 | `test_l_qa1_etude_horaire_preview_lead.py::…::test_acal1219_une_facture_dans_un_saut_du_tarif_est_dite_au_generateur` |
-| Registre | D-ACAL-324 et 362 confirmées, D-ACAL-390 et 391 ajoutées | `check_decisions.py` et `test_check_decisions` (16 tests) verts |
+| Registre | D-ACAL-324 et 362 confirmées, D-ACAL-390, 391 et 392 ajoutées | `check_decisions.py` et `test_check_decisions` (16 tests) verts |
 
 Les tests de L1, L3 et L5 passent aussi sur `origin/main` (dec20238fe) : ils prouvent un comportement déjà là, ils ne corrigent rien.
 
@@ -71,19 +73,23 @@ Devis neuf par la route : 6 onduleurs à 14 000, 48 panneaux à 1 100, **48 kits
 Le PDF de `/proposal` porte la ligne et ne dit ni « Structure » ni « Socle ». Un devis envoyé avant, au même toit, garde ses 48 structures et 96 socles, en base et au PDF. Le stockage des fichiers est
 simulé dans le test ; le PDF est vraiment composé puis relu. Le rejeu à l'écran reste à faire.
 
-### L4 : la variante × 1,5 (C21)
+### L4 : la variante plus grande ou plus petite (C21, D-ACAL-392)
 
-Même devis de 48 panneaux affleurants, route `dupliquer-variante`, mêmes résultats sur `main` et ici :
+Même devis de 48 panneaux affleurants, route `dupliquer-variante`. Le défaut était déjà sur `main`, mêmes nombres que sur le lot 90.
 
-| | Panneaux | Kits à 720 | Total TTC |
-|---|---|---|---|
-| Original | 48 | 48 | 205 600 |
-| × 0,5 | 24 | **48** | 123 500 |
-| × 1,5 | 72 | **48** | 270 900 |
+| | Panneaux | Kits avant | Total TTC avant | Kits après | Total TTC après |
+|---|---|---|---|---|---|
+| Original | 48 | 48 | 205 600 | 48 | 205 600 |
+| × 0,5 | 24 | 48 | 123 500 | **24** | **102 800** |
+| × 1,5 | 72 | 48 | 270 900 | **72** | **291 600** |
 
-Sur un toit à structures, structures et socles suivent bien (72 et 144). Avec le kit, la moitié vend 24 kits de trop (17 280 HT) et la grande en oublie 24. La variante ne reprend pas le dessin du toit :
-elle ne sait donc plus que les modules sont affleurants. **Question pour le fondateur** : « Dans une variante plus grande ou plus petite, le kit de fixation et toutes les structures doivent-ils suivre
-le nombre de panneaux ? » Je recommande oui, d'autant que le kit a maintenant un vrai prix.
+- Chaque ligne de structure, de socle et de kit suit maintenant les panneaux de son option, à partir de sa quantité d'origine. Avant, seules la plus grosse structure et le plus gros socle suivaient.
+- **Toit mixte** : 40 kits et 8 structures pour 48 panneaux donnent 60 et 12 à × 1,5. Les proportions du devis d'origine sont gardées.
+- **À savoir : « 1 structure » vendue comme un lot** devient 2 à × 1,5 et reste 1 à × 0,5. Avant, elle prenait le nombre de panneaux (18 pour 18 panneaux).
+- Une ligne proposée en option non vendue garde sa quantité. Un devis à structures simples donne les mêmes totaux qu'avant (96 700 et 273 300).
+- **Limite, rien changé** : la variante n'est pas liée au calepinage. Si le vendeur y retouche ensuite les panneaux à la main, structures et socles suivent, pas le kit.
+- Joués et verts : `test_qj15_variants` (26 tests), neuf autres modules qui dupliquent un devis (68 tests), et les trois tests de variante de `test_pv78_conception_lead` et `test_api_generer_devis`. Ces deux
+  gros modules n'ont pas été rejoués en entier : la CI les juge.
 
 ### L5 : la facture recalée (ACAL1219)
 
