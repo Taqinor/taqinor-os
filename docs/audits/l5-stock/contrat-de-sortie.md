@@ -86,9 +86,9 @@ En-tête
 | D25 | Brouillon de réception : plus de numéros que d'unités | plus de numéros que d'unités COMPTÉES : refusé dès l'enregistrement ; compté au-delà du reste dû : même règle que « Recevoir », le surplus et ses numéros attendent « à vérifier », la confirmation ne refuse plus | tranché par l'orchestrateur le 27/12, réversible (ASTK341) |
 | D26 | Imports faits depuis l'ancien écran | à partir de cette version, listés et annulables comme ceux du démarrage guidé ; les plus anciens ne sont pas reconstruits : leur journal ne dit pas quels articles ils ont créés, deviner ferait archiver un mauvais article | tranché par l'orchestrateur le 27/12, réversible (ASTK342) |
 | D27 | Trace d'un échange de numéro | une ligne par échange, jamais modifiée, lue dans la frise des deux numéros ; rien dans Mouvements, aucune quantité ni aucun lieu ne bouge | tranché par l'orchestrateur le 27/12, réversible (ASTK343) |
-| D28 | Bon de pose | un PDF par chantier et par jour, tiré du journal, sans aucun prix, ouvert à qui lit cette pose dans Mouvements ; rien n'est stocké ni envoyé | tranché par l'orchestrateur le 27/12, réversible (ASTK344) |
+| D28 | Bon de pose | un PDF par chantier et par jour, tiré du journal, sans aucun prix, ouvert à qui lit ce chantier ; rien n'est stocké ni envoyé | tranché par l'orchestrateur le 27/12, réversible (ASTK344) |
 | D29 | Anciennes feuilles d'inventaire | une ligne avec quantité, case vide et SANS heure de comptage date d'avant le lot 1 : elle vaut comptée, comme avant ; une ligne décochée exprès depuis reste non comptée ; aucune donnée réparée, une feuille terminée ne bouge pas | tranché par l'orchestrateur le 27/12, réversible (ASTK345) |
-| D30 | Photo d'étiquette | qui gère le magasin ouvre la photo que la frise lui montre, et aucune autre pièce de l'intervention | tranché par l'orchestrateur le 27/12, réversible (ASTK346) |
+| D30 | Photo d'étiquette | rien à changer : le rôle Magasinier lit tous les chantiers de la société et ouvre déjà la photo que la frise lui montre ; un technicien d'une autre équipe et une autre société reçoivent 404 ; un test le tient | tranché par l'orchestrateur le 27/12, réversible (ASTK346) |
 
 ## 4. Journal du contrat
 - 26/12/2026 — contrat écrit au tour 0 (session cloud). K10 non enregistré : première tâche de la session suivante,
