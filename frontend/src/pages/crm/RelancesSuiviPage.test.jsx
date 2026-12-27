@@ -1214,3 +1214,33 @@ describe('RelancesSuiviPage — libellés de canal et de période', () => {
       .toEqual(['7 jours', '14 jours', '30 jours'])
   })
 })
+
+describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouvert', () => {
+  const dernierJourDemande = () => crmApi.getRelanceEtapesSuivi.mock.calls.at(-1)[0].date_fin
+
+  it('après minuit à Casablanca, « Aujourd’hui » passe au lendemain sans rechargement', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-01-14T22:59:00Z'))
+    const { unmount } = mount()
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalled())
+    expect(dernierJourDemande()).toBe('2026-01-14')
+
+    await vi.advanceTimersByTimeAsync(61_000)
+    await waitFor(() => expect(dernierJourDemande()).toBe('2026-01-15'))
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('au retour sur l’onglet le lendemain, la liste du nouveau jour est relue', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-01-14T10:00:00Z'))
+    mount()
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(1))
+
+    fireEvent(document, new Event('visibilitychange'))
+    vi.setSystemTime(new Date('2026-01-15T08:00:00Z'))
+    fireEvent(document, new Event('visibilitychange'))
+    await waitFor(() => expect(dernierJourDemande()).toBe('2026-01-15'))
+    expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(2)
+  })
+})
