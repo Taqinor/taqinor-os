@@ -22,10 +22,12 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
+from apps.crm.cadence_selectors import retard_max_par_lead
 from apps.crm.controle_suivi import controle_suivi, seuil_retard
 from apps.crm.management.commands.notifier_relances_dues import (
     _ligne_dossier)
 from apps.crm.models import Lead, RelanceEtape
+from apps.crm.models import PeriodeAbsence
 from apps.crm.selectors import (
     STATUT_EN_RETARD, chaine_commerciale, ma_file_commercial_items,
     relances_du_jour, relance_etapes_dues,
@@ -158,3 +160,92 @@ class RetardUniqueTests(TestCase):
         Holiday.objects.create(company=self.company, nom='Férié société',
                                date=LUNDI.date())
         self.assertEqual(lectures(LUNDI), (False, False))
+
+
+class RetardMaxParLeadTests(TestCase):
+    """L5S-201 — le plus grand retard COMPTÉ de chaque fiche, en lot."""
+
+    #: Les étapes, les jours ouvrés (réglage, fériés) et les absences.
+    REQUETES = 4
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            nom='Retard Max', slug='l5s201-retard')
+        CompanyProfile.objects.get_or_create(company=self.company)
+        self.resp = User.objects.create_user(
+            username='l5s201-resp', password='x', company=self.company)
+        self.lead = self._lead()
+
+    def _lead(self, company=None, owner=None):
+        return Lead.objects.create(
+            company=company or self.company, nom='Essai suivi 001',
+            owner=owner or self.resp, stage=stages.CONTACTED)
+
+    def _etape(self, jour, *, lead=None, ordre=1, **champs):
+        lead = lead or self.lead
+        return RelanceEtape.objects.create(
+            company=lead.company, lead=lead, cadence='generique',
+            ordre=ordre, canal=RelanceEtape.Canal.APPEL, libelle='Appel',
+            due_date=jour, **champs)
+
+    def _lire(self, today, *leads):
+        ids = [lead.pk for lead in (leads or (self.lead,))]
+        return retard_max_par_lead(ids, self.company, today)
+
+    def test_vendredi_lu_lundi_un_jour(self):
+        self._etape(VENDREDI)
+        self.assertEqual(self._lire(LUNDI.date()), {self.lead.pk: 1})
+
+    def test_samedi_lu_dimanche_absent(self):
+        self._etape(datetime.date(2026, 10, 10))
+        self.assertEqual(self._lire(DIMANCHE.date()), {})
+
+    def test_ferie_non_compte(self):
+        self._etape(VENDREDI)
+        Holiday.objects.create(company=self.company, nom='Férié société',
+                               date=LUNDI.date())
+        self.assertEqual(self._lire(LUNDI.date()), {})
+        self.assertEqual(self._lire(MARDI.date()), {self.lead.pk: 1})
+
+    def test_conge_du_responsable_non_compte(self):
+        self._etape(VENDREDI)
+        PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.resp,
+            date_debut=LUNDI.date(), date_fin=LUNDI.date())
+        self.assertEqual(self._lire(LUNDI.date()), {})
+        self.assertEqual(self._lire(MARDI.date()), {self.lead.pk: 1})
+
+    def test_deux_etapes_la_plus_en_retard(self):
+        self._etape(LUNDI.date(), ordre=1)
+        self._etape(VENDREDI, ordre=2)
+        self.assertEqual(self._lire(MARDI.date()), {self.lead.pk: 2})
+
+    def test_etape_close_ou_pas_encore_due_absente(self):
+        self._etape(VENDREDI, statut=RelanceEtape.Statut.FAIT)
+        self._etape(MARDI.date(), ordre=2)
+        self.assertEqual(self._lire(MARDI.date()), {})
+
+    def test_fiche_d_une_autre_societe_absente(self):
+        autre = Company.objects.create(
+            nom='Retard Max Ailleurs', slug='l5s201-ailleurs')
+        ailleurs = self._lead(company=autre, owner=User.objects.create_user(
+            username='l5s201-autre', password='x', company=autre))
+        self._etape(VENDREDI)
+        self._etape(VENDREDI, lead=ailleurs)
+        self.assertEqual(self._lire(LUNDI.date(), self.lead, ailleurs),
+                         {self.lead.pk: 1})
+
+    def test_meme_nombre_de_requetes_pour_1_et_200_fiches(self):
+        self._etape(VENDREDI)
+        with self.assertNumQueries(self.REQUETES):
+            self.assertEqual(len(self._lire(LUNDI.date())), 1)
+        leads = [self.lead] + [self._lead() for _ in range(199)]
+        for lead in leads[1:]:
+            self._etape(VENDREDI, lead=lead)
+        with self.assertNumQueries(self.REQUETES):
+            self.assertEqual(len(self._lire(LUNDI.date(), *leads)), 200)
+
+    def test_zero_fiche_zero_requete(self):
+        with self.assertNumQueries(0):
+            self.assertEqual(
+                retard_max_par_lead([], self.company, LUNDI.date()), {})

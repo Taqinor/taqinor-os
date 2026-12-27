@@ -1188,6 +1188,35 @@ def annoter_prochaine_touche(qs):
     )
 
 
+def retard_max_par_lead(lead_ids, company, today):
+    """L5S-201 — ``{lead_id: jours}`` : le plus grand retard COMPTÉ parmi les
+    étapes ouvertes et échues de chaque fiche demandée, dans ``company``.
+
+    Le compte est celui de ``controle_suivi.jours_de_retard_par_etape`` (jours
+    ouvrés, hors absence du responsable et fermeture). Une fiche sans retard,
+    ou à 0 jour compté, est ABSENTE du dictionnaire : lire ``.get(id, 0)``.
+    Une requête pour les étapes puis les lectures du calendrier, quel que soit
+    le nombre de fiches ; aucune si ``lead_ids`` est vide."""
+    from .controle_suivi import jours_de_retard_par_etape
+    from .models import RelanceEtape
+
+    ids = list(lead_ids)
+    if not ids:
+        return {}
+    etapes = list(RelanceEtape.objects
+                  .filter(company=company, lead_id__in=ids,
+                          statut=RelanceEtape.Statut.A_FAIRE,
+                          due_date__lt=today)
+                  .select_related('lead'))
+    retards = jours_de_retard_par_etape(etapes, company, today)
+    plus_grands = {}
+    for etape in etapes:
+        jours = retards[etape.pk]
+        if jours > plus_grands.get(etape.lead_id, 0):
+            plus_grands[etape.lead_id] = jours
+    return plus_grands
+
+
 def devis_a_cadence_active(devis_id):
     """MRY7 — ce devis porte-t-il une cadence MRY encore À FAIRE ?
 
