@@ -71,7 +71,11 @@ describe('enregistrement automatique — ce qui part', () => {
     expect(crmApi.getLead).not.toHaveBeenCalled()   // l'enregistrement automatique ne relit jamais la fiche avant d'écrire
   })
 
-  it('pendant la frappe, l’état passe par « saving » seulement au départ du PATCH', async () => {
+  it('pendant la frappe l’état reste « idle » ; il est « saving » tant que le PATCH n’a pas répondu, puis « saved »', async () => {
+    let repondre
+    crmApi.updateLead.mockImplementation((id, corps) => new Promise((resolve) => {
+      repondre = () => resolve({ data: { ...LIGNES[id], ...corps, date_modification: 'b' } })
+    }))
     const { result } = ouvrir()
     act(() => { result.current.setField('nom', 'Ali B') })
     expect(result.current.saveState).toBe('idle')
@@ -79,6 +83,12 @@ describe('enregistrement automatique — ce qui part', () => {
     await attendre(DELAI_MS - 1)
     expect(result.current.saveState).toBe('idle')
     await attendre(1)
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    expect(result.current.saveState).toBe('saving')
+    await attendre(10 * DELAI_MS)   // tant que le serveur n'a pas répondu : toujours « saving », aucun second envoi
+    expect(result.current.saveState).toBe('saving')
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    await act(async () => { repondre(); await vi.advanceTimersByTimeAsync(0) })
     expect(result.current.saveState).toBe('saved')
   })
 
