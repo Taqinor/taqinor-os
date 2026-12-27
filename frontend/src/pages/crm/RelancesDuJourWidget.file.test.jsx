@@ -32,6 +32,8 @@ vi.mock('../../api/crmApi', () => ({
     reporterRelanceEtape: vi.fn(),
     getRelanceEtapeMessage: vi.fn(),
     whatsappRelanceEtape: vi.fn(),
+    annulerRelanceEtape: vi.fn(),
+    arreterCadence: vi.fn(),
   },
 }))
 
@@ -322,5 +324,178 @@ describe('« À faire aujourd’hui » — la file prévient la page quand elle 
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(filtreRadio('Tout (1)')).toBeInTheDocument())
+  })
+})
+
+/* La LIGNE dans la file : ce qu'elle dit, les gestes qu'elle offre et le corps
+   exact de chaque appel d'API. */
+
+const FAUX_NUMERO = '+212600000000'
+const MESSAGE_JOIGNABLE = { ...MESSAGE, lead_telephone: FAUX_NUMERO, lead_whatsapp: FAUX_NUMERO }
+const APERCU = exempleContrat('crm', 'relance_etape_message')
+const CORPS_SANS_OUVERTURE = 'Marquée faite sans ouverture du message depuis l’ERP.'
+
+const ligne = (etape) => screen.getAllByTestId('relance-etape-row')
+  .find((r) => r.textContent.includes(etape.lead_nom))
+const bouton = (etape, nom) => within(ligne(etape)).getByRole('button', { name: nom })
+const cliquer = (etape, nom) => fireEvent.click(bouton(etape, nom))
+const choisir = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
+/** Les gestes d'une ligne : tous ses boutons, hors le nom du lead. */
+const gestes = (etape) => within(ligne(etape)).getAllByRole('button')
+  .filter((b) => !b.textContent.includes(etape.lead_nom))
+  .map((b) => b.textContent.trim())
+
+/** La date de demain à Casablanca (AAAA-MM-JJ) : un report court, sans veille. */
+const demainCasa = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' })
+  .format(new Date(Date.now() + 24 * 60 * 60 * 1000))
+
+async function ouvrirFile(etapes = [APPEL, MESSAGE_JOIGNABLE, TACHE]) {
+  crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(etapes))
+  crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {} })
+  crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: {} })
+  crmApi.reporterRelanceEtape.mockResolvedValue({ data: {} })
+  crmApi.annulerRelanceEtape.mockResolvedValue({ data: {} })
+  crmApi.arreterCadence.mockResolvedValue({ data: {} })
+  crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: APERCU })
+  crmApi.whatsappRelanceEtape.mockResolvedValue({ data: {} })
+  mount()
+  await attendreListe()
+}
+
+describe('la ligne dans la file — ce qui se lit', () => {
+  it.each([
+    ['un appel', APPEL, 'Appel'],
+    ['un message', MESSAGE_JOIGNABLE, 'WhatsApp'],
+    ['une tâche', TACHE, 'Appel'],
+  ])('%s montre le nom, le libellé et le canal', async (_, etape, canal) => {
+    await ouvrirFile()
+    const l = within(ligne(etape))
+    expect(ligne(etape)).toHaveTextContent(etape.lead_nom)
+    expect(ligne(etape)).toHaveTextContent(etape.libelle)
+    expect(l.getByTestId('badge-famille').textContent).not.toBe('')
+    expect(l.getAllByText(canal).length).toBeGreaterThan(0)
+    expect(l.queryByTestId('badge-tache') !== null).toBe(Boolean(etape.est_tache))
+  })
+})
+
+describe('la ligne dans la file — les gestes offerts', () => {
+  it('un appel : script, Appeler, WhatsApp, Reporter, Pièce reçue, Sauter, Fait', async () => {
+    await ouvrirFile()
+    expect(gestes(APPEL)).toEqual(
+      ['Script d’appel', 'Appeler', 'WhatsApp', 'Reporter', 'Pièce reçue', 'Sauter', 'Fait'])
+  })
+
+  it('un message : proposer la visite, Appeler, WhatsApp, Reporter, Sauter, Fait', async () => {
+    await ouvrirFile()
+    expect(gestes(MESSAGE_JOIGNABLE)).toEqual(
+      ['Proposer la visiteSemez la visite', 'Appeler', 'WhatsApp', 'Reporter', 'Sauter', 'Fait'])
+  })
+
+  it('constat : une tâche n\'offre pas « Sauter »', async () => {
+    await ouvrirFile()
+    expect(gestes(TACHE)).toEqual(['Appeler', 'WhatsApp', 'Reporter', 'Fait'])
+  })
+
+  it('constat : aucun « Annuler » dans la file avant un geste', async () => {
+    await ouvrirFile()
+    expect(screen.queryByTestId('cad50-annuler-liste')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull()
+  })
+})
+
+describe('la ligne dans la file — « Fait » : appel d\'API et corps exact', () => {
+  it.each([
+    ['un appel', APPEL, 'Client joint', false, { outcome: 'joint' }],
+    ['un message déjà ouvert depuis l’ERP', MESSAGE_JOIGNABLE, 'Le client a répondu', false,
+      { outcome: 'joint' }],
+    ['un message jamais ouvert', { ...MESSAGE_JOIGNABLE, message_ouvert_le: null },
+      'Le client a répondu', true, { outcome: 'joint', body: CORPS_SANS_OUVERTURE }],
+    ['une tâche', TACHE, 'Le client revient — reprendre', false, {}],
+  ])('%s', async (_, etape, reponseClient, caseACocher, corps) => {
+    await ouvrirFile([APPEL, etape.id === MESSAGE.id ? etape : MESSAGE_JOIGNABLE, TACHE])
+    cliquer(etape, 'Fait')
+    choisir(reponseClient)
+    if (caseACocher) {
+      fireEvent.click(within(screen.getByTestId('confirmer-sans-ouverture')).getByRole('checkbox'))
+    }
+    choisir('Confirmer')
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledWith(etape.id, corps))
+    expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('la ligne dans la file — « Sauter » et « Reporter » : corps exact', () => {
+  it.each([
+    ['un appel', APPEL],
+    ['un message', MESSAGE_JOIGNABLE],
+  ])('sauter %s envoie la note, vide par défaut', async (_, etape) => {
+    await ouvrirFile()
+    cliquer(etape, 'Sauter')
+    choisir('Confirmer')
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledWith(etape.id, ''))
+  })
+
+  it('sauter avec une note envoie cette note', async () => {
+    await ouvrirFile()
+    cliquer(APPEL, 'Sauter')
+    fireEvent.change(screen.getByPlaceholderText(/pourquoi sauter/), { target: { value: 'Déjà vu' } })
+    choisir('Confirmer')
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledWith(APPEL.id, 'Déjà vu'))
+  })
+
+  it.each([
+    ['un appel', APPEL],
+    ['un message', MESSAGE_JOIGNABLE],
+    ['une tâche', TACHE],
+  ])('reporter %s envoie la date et 09:00 par défaut', async (_, etape) => {
+    await ouvrirFile()
+    cliquer(etape, 'Reporter')
+    const date = demainCasa()
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: date } })
+    choisir('Confirmer')
+    await waitFor(() => expect(crmApi.reporterRelanceEtape)
+      .toHaveBeenCalledWith(etape.id, { rappel_le: date, rappel_heure: '09:00' }))
+  })
+})
+
+describe('la ligne dans la file — ouvrir WhatsApp', () => {
+  it.each([
+    ['un appel', APPEL],
+    ['un message', MESSAGE_JOIGNABLE],
+    ['une tâche', TACHE],
+  ])('%s : aperçu de la touche, puis ouverture tracée sur son identifiant', async (_, etape) => {
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    await ouvrirFile()
+    cliquer(etape, 'WhatsApp')
+    await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalledWith(etape.id))
+    const envoyer = await screen.findByRole('button', { name: 'Ouvrir WhatsApp' })
+    await waitFor(() => expect(envoyer).not.toBeDisabled())
+    fireEvent.click(envoyer)
+    await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalledWith(etape.id))
+    expect(ouvrir).toHaveBeenCalledWith(APERCU.wa_url, '_blank', 'noopener')
+    ouvrir.mockRestore()
+  })
+})
+
+describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
+  it.each([
+    ['« Fait »', async () => { cliquer(APPEL, 'Fait'); choisir('Client joint'); choisir('Confirmer') }],
+    ['« Sauter »', async () => { cliquer(APPEL, 'Sauter'); choisir('Confirmer') }],
+  ])('après %s, « Annuler » appelle l\'annulation de cette touche', async (_, geste) => {
+    await ouvrirFile()
+    await geste()
+    const liste = await screen.findByTestId('cad50-annuler-liste')
+    fireEvent.click(within(liste).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(APPEL.id))
+  })
+
+  it('« Arrêter la cadence » envoie le lead et le motif', async () => {
+    await ouvrirFile()
+    const bloc = ligne(APPEL).closest('li').nextElementSibling
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Arrêter la cadence' }))
+    fireEvent.change(screen.getByTestId('cad50-arreter-motif'), { target: { value: 'Client injoignable' } })
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(crmApi.arreterCadence)
+      .toHaveBeenCalledWith(APPEL.lead, { motif: 'Client injoignable' }))
   })
 })
