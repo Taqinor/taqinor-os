@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import contrat from '../../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import CartePriseEnMain from './CartePriseEnMain'
 import { marquer } from './copieLocale.js'
+import { heure } from './commun'
 import PanneauAide from './PanneauAide'
 import { creerFicheExemple, lireFicheExemple, remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
@@ -316,5 +317,12 @@ describe('A4-14 — un palier sans geste ne s’affiche pas', () => {
     const { container } = render(
       <MemoryRouter><CartePriseEnMain donnees={{ ...contrat.exemple, paliers }} variante={variante} /></MemoryRouter>)
     expect(container.textContent).not.toContain('Ensuite')
+  })
+})
+
+describe('B5-06 — l’heure 0 du Maroc s’écrit', () => {
+  it('« 0 h 16 » après minuit, « 9 h 05 » le matin', () => {
+    expect(heure('2026-12-27T00:16:00Z')).toBe('0 h 16')
+    expect(heure('2026-12-27T09:05:00Z')).toBe('9 h 05')
   })
 })
