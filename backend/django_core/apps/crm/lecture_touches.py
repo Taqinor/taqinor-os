@@ -15,19 +15,23 @@ from .models import Lead, LeadActivity, RelanceEtape
 logger = logging.getLogger(__name__)
 
 
-def lu_par_lot(contexte, memo, parent, obj, lire):
+def lu_par_lot(contexte, memo, parent, obj, lire, cle='lead_id'):
     """La valeur de ``obj`` dans ``contexte[memo]``, rempli par ``lire(etapes)``
-    à la première touche dont le lead n'y est pas. Sur une réponse de LISTE,
+    à la première touche dont la ``cle`` n'y est pas. Sur une réponse de LISTE,
     ``parent`` est le ``ListSerializer`` et son ``.instance`` (déjà lu) porte
-    toutes les touches de la réponse ; sur un DÉTAIL, ``parent`` est absent."""
+    toutes les touches de la réponse ; sur un DÉTAIL, ``parent`` est absent.
+    Une touche non enregistrée (contrôles purs) se lit seule, sans mémo."""
+    valeur = getattr(obj, cle)
+    if valeur is None:
+        return lire([obj])[None]
     lues = contexte.setdefault(memo, {})
-    if obj.lead_id not in lues:
+    if valeur not in lues:
         instances = getattr(parent, 'instance', None)
         etapes = [obj] if instances is None else list(instances)
         if obj not in etapes:
             etapes.append(obj)
         lues.update(lire(etapes))
-    return lues[obj.lead_id]
+    return lues[valeur]
 
 
 def visite_prevue_ou_faite(lead) -> bool:
@@ -151,100 +155,118 @@ def junk_par_lead(etapes):
     return lues
 
 
-def appel_decision(self, obj):
-    """CADV118 — ``cadence_config.est_appel_de_decision`` ; les ordres du
-    barreau lus UNE fois par société pour toute la réponse."""
+def appels_decision_par_etape(contexte, etapes):
+    """CADV118 — ``{pk: bool}`` (``cadence_config.est_appel_de_decision``) ; les
+    ordres du barreau lus UNE fois par société pour toute la réponse, aucune
+    lecture sans touche après devis."""
     from .cadence_config import est_appel_de_decision, ordres_appel_decision
 
-    if obj.cadence != 'apres_devis':
-        return False
-    cache = self.context.setdefault('_cadv118_ordres_decision', {})
-    if obj.company_id not in cache:
-        cache[obj.company_id] = ordres_appel_decision(obj.company_id)
-    return est_appel_de_decision(obj, cache[obj.company_id])
+    ordres = contexte.setdefault('_cadv118_ordres_decision', {})
+    lues = {}
+    for etape in etapes:
+        if etape.cadence != 'apres_devis':
+            lues[etape.pk] = False
+            continue
+        if etape.company_id not in ordres:
+            ordres[etape.company_id] = ordres_appel_decision(etape.company_id)
+        lues[etape.pk] = est_appel_de_decision(etape, ordres[etape.company_id])
+    return lues
 
 
-def canal_adapte(self, obj):
-    """CAD32 — la phrase qui explique un canal qui n'est pas celui du
-    libellé. Jamais un comportement caché."""
-    if (getattr(obj.lead, 'contact_preference', '')
+def _canal_protocole(contexte, etape) -> str:
+    """CIQ505 — le canal que le PROTOCOLE de la société donne à cette touche
+    (par cadence et rang), mis en cache pour la réponse : sert à reconnaître une
+    touche née WhatsApp puis convertie. Lecture seule — jamais
+    ``cadence_pour``, qui sème à la volée."""
+    canaux = contexte.setdefault('_ciq505_canaux_protocole', {})
+    cle = (etape.company_id, etape.cadence)
+    if cle not in canaux:
+        from apps.parametres.models_relance import CadenceRelanceEtape
+        canaux[cle] = dict(CadenceRelanceEtape.objects.filter(
+            company_id=etape.company_id, cadence=etape.cadence, actif=True,
+        ).values_list('ordre', 'canal'))
+    return canaux[cle].get(etape.ordre, '')
+
+
+def _canal_adapte(contexte, etape) -> str:
+    if (getattr(etape.lead, 'contact_preference', '')
             == Lead.ContactPreference.WHATSAPP_ONLY):
         return ('Canal adapté à la préférence du client : '
                 'WhatsApp uniquement.')
     # CIQ505 — la conversion d'un fixe (e-mail, sinon appel) : la MÊME
     # fonction pure que le moteur (`cadence_temps.conversion_numero`),
     # appliquée aux seules touches nées WhatsApp au protocole.
-    if (obj.canal in (cadence_temps.CANAL_EMAIL, cadence_temps.CANAL_APPEL)
-            and obj.template_cle
-            and self._canal_protocole(obj) == cadence_temps.CANAL_WHATSAPP):
+    if (etape.canal in (cadence_temps.CANAL_EMAIL, cadence_temps.CANAL_APPEL)
+            and etape.template_cle
+            and _canal_protocole(contexte, etape) == cadence_temps.CANAL_WHATSAPP):
         conversion = cadence_temps.conversion_numero(
-            obj.lead, obj.template_cle)
-        if conversion is not None and conversion[0] == obj.canal:
+            etape.lead, etape.template_cle)
+        if conversion is not None and conversion[0] == etape.canal:
             return conversion[1]
     return ''
 
 
-def canal_protocole(self, obj):
-    """CIQ505 — le canal que le PROTOCOLE de la société donne à cette
-    touche (par cadence et rang), mis en cache pour la réponse : sert à
-    reconnaître une touche née WhatsApp puis convertie. Lecture seule —
-    jamais ``cadence_pour``, qui sème à la volée."""
-    cache = self.context.setdefault('_ciq505_canaux_protocole', {})
-    cle = (obj.company_id, obj.cadence)
-    if cle not in cache:
-        from apps.parametres.models_relance import CadenceRelanceEtape
-        cache[cle] = dict(CadenceRelanceEtape.objects.filter(
-            company_id=obj.company_id, cadence=obj.cadence, actif=True,
-        ).values_list('ordre', 'canal'))
-    return cache[cle].get(obj.ordre, '')
+def canaux_adaptes_par_etape(contexte, etapes):
+    """CAD32 — ``{pk: phrase}`` qui explique un canal qui n'est pas celui du
+    libellé (jamais un comportement caché), ``''`` quand rien n'est adapté."""
+    return {etape.pk: _canal_adapte(contexte, etape) for etape in etapes}
 
 
-def suites(self, obj):
-    """CAD17 — ``{cle_de_reponse: [codes d'effet]}`` pour une touche À
-    FAIRE ; ``{}`` pour une touche déjà traitée (plus rien à annoncer).
+def _lire_ordres(contexte, etapes):
+    """Les barreaux actifs de chaque (société, cadence) des touches À FAIRE,
+    posés dans ``_cad17_ordres`` avant les suites ET les conditions."""
+    from .suite_touche import ordres_de_la_cadence
 
-    COÛT BORNÉ : aucune requête pour une touche traitée ; sinon UNE lecture
-    des barreaux actifs par (société, cadence) et par réponse, mise en
-    cache dans le contexte partagé du sérialiseur (liste comprise) — même
-    patron que ``get_lead_est_junk``."""
-    if obj.statut != RelanceEtape.Statut.A_FAIRE:
-        return {}
-    from .suite_touche import (
-        lecteur_paliers_actifs, ordres_de_la_cadence, promesses_touche)
-    cache = self.context.setdefault('_cad17_ordres', {})
-    cle = (obj.company_id, obj.cadence)
-    if cle not in cache:
-        cache[cle] = ordres_de_la_cadence(obj.company_id, obj.cadence)
-    # PARAM-CADENCE — les paliers gardés par la société : UN lecteur
-    # paresseux par société et par réponse (au plus une requête).
-    paliers = self.context.setdefault('_param_cad_paliers', {})
-    if obj.company_id not in paliers:
-        paliers[obj.company_id] = lecteur_paliers_actifs(obj.company_id)
-    conditions = self.get_conditions_suite(obj)
-    return promesses_touche(obj, ordres=cache[cle],
-                            est_actif=paliers[obj.company_id],
-                            conditions=conditions,
-                            lecteur=self.context.get('_cadv22_lecteur'))
+    ordres = contexte.setdefault('_cad17_ordres', {})
+    for etape in etapes:
+        cle = (etape.company_id, etape.cadence)
+        if etape.statut == RelanceEtape.Statut.A_FAIRE and cle not in ordres:
+            ordres[cle] = ordres_de_la_cadence(*cle)
+    return ordres
 
 
-def conditions_suite(self, obj):
-    """D-CADV22-PROMESSE — voir ``suite_touche.conditions_de_parcage``. Aucune
-    requête hors d'une dernière touche À FAIRE ; lue une fois par touche
-    (``get_suites`` la relit)."""
-    if obj.statut != RelanceEtape.Statut.A_FAIRE:
-        return {}
+def suites_par_etape(contexte, etapes, conditions):
+    """CAD17 — ``{pk: {cle_de_reponse: [codes d'effet]}}`` ; ``{}`` pour une
+    touche déjà traitée. ``conditions(etape)`` : le champ ``conditions_suite``.
+
+    COÛT BORNÉ : aucune requête pour une touche traitée ; sinon UNE lecture des
+    barreaux actifs par (société, cadence) et par réponse, et un lecteur
+    paresseux des paliers par société (PARAM-CADENCE, au plus une requête)."""
+    from .suite_touche import lecteur_paliers_actifs, promesses_touche
+
+    ordres = _lire_ordres(contexte, etapes)
+    paliers = contexte.setdefault('_param_cad_paliers', {})
+    lues = {}
+    for etape in etapes:
+        if etape.statut != RelanceEtape.Statut.A_FAIRE:
+            lues[etape.pk] = {}
+            continue
+        if etape.company_id not in paliers:
+            paliers[etape.company_id] = lecteur_paliers_actifs(etape.company_id)
+        phrases = conditions(etape)
+        lues[etape.pk] = promesses_touche(
+            etape, ordres=ordres[(etape.company_id, etape.cadence)],
+            est_actif=paliers[etape.company_id], conditions=phrases,
+            lecteur=contexte.get('_cadv22_lecteur'))
+    return lues
+
+
+def conditions_par_etape(contexte, etapes, message_ouvert):
+    """D-CADV22-PROMESSE — ``{pk: {cle: phrase}}``
+    (``suite_touche.conditions_de_parcage``), ``{}`` pour une touche traitée.
+    Aucune requête hors d'une dernière touche À FAIRE ; un seul
+    ``LecteurParcage`` pour la réponse, chaque touche lue une fois
+    (``_cadv22_conditions``, que les suites relisent)."""
     from .suite_touche import LecteurParcage, conditions_de_parcage
-    lues = self.context.setdefault('_cadv22_conditions', {})
-    if obj.pk not in lues:
-        if '_cadv22_lecteur' not in self.context:
-            instances = getattr(self.parent, 'instance', None)
-            self.context['_cadv22_lecteur'] = LecteurParcage(
-                [t for t in instances
-                 if t.statut == RelanceEtape.Statut.A_FAIRE]
-                if instances is not None else None,
-                message_ouvert=self.get_message_ouvert_le)
-        ordres = self.context.setdefault('_cad17_ordres', {}).get(
-            (obj.company_id, obj.cadence))
-        lues[obj.pk] = conditions_de_parcage(
-            obj, ordres=ordres, lecteur=self.context['_cadv22_lecteur'])
-    return lues[obj.pk]
+
+    a_faire = [t for t in etapes if t.statut == RelanceEtape.Statut.A_FAIRE]
+    if '_cadv22_lecteur' not in contexte:
+        contexte['_cadv22_lecteur'] = LecteurParcage(
+            a_faire, message_ouvert=message_ouvert)
+    ordres = contexte.setdefault('_cad17_ordres', {})
+    lues = {t.pk: {} for t in etapes}
+    for etape in a_faire:
+        lues[etape.pk] = conditions_de_parcage(
+            etape, ordres=ordres.get((etape.company_id, etape.cadence)),
+            lecteur=contexte['_cadv22_lecteur'])
+    return lues

@@ -3,6 +3,8 @@ MessageTemplateSerializer), déplacés de ``serializers.py`` à l'identique
 (move only). Dépendance à sens unique : ce module importe ``.serializers``,
 jamais l'inverse.
 """
+from functools import partial
+
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -198,6 +200,11 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         return lecture_touches.lu_par_lot(
             self.context, memo, getattr(self, 'parent', None), obj, lire)
 
+    def _lu_par_etape(self, memo, obj, lire):
+        """Comme ``_lu_par_lot``, pour une valeur propre à l'étape."""
+        return lecture_touches.lu_par_lot(
+            self.context, memo, getattr(self, 'parent', None), obj, lire, cle='pk')
+
     def _pii_masquee(self) -> bool:
         """MRY5 — MÊME règle que ``LeadSerializer.PII_FIELDS`` : un rôle sans
         ``client_pii_voir`` ne doit pas récupérer par la file de relances le
@@ -231,7 +238,10 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             '_leads_avec_devis', obj, lecture_touches.devis_envoye_par_lead)
 
     def get_appel_decision(self, obj) -> bool:
-        return lecture_touches.appel_decision(self, obj)
+        """CADV118 — ``lecture_touches.appels_decision_par_etape``."""
+        return self._lu_par_etape(
+            '_cadv118_appels', obj,
+            partial(lecture_touches.appels_decision_par_etape, self.context))
 
     def get_lead_frein_principal(self, obj) -> str:
         """T5-01 — ``Lead.frein_principal`` sur l'appel de décision, ``''``
@@ -255,10 +265,10 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         return bool(getattr(obj.lead, 'ne_plus_contacter', False))
 
     def get_canal_adapte(self, obj) -> str:
-        return lecture_touches.canal_adapte(self, obj)
-
-    def _canal_protocole(self, obj) -> str:
-        return lecture_touches.canal_protocole(self, obj)
+        """CAD32 — ``lecture_touches.canaux_adaptes_par_etape``."""
+        return self._lu_par_etape(
+            '_cad32_canaux', obj,
+            partial(lecture_touches.canaux_adaptes_par_etape, self.context))
 
     def get_lead_est_junk(self, obj) -> bool:
         """CAD11 — ``lecture_touches.junk_par_lead``."""
@@ -299,11 +309,25 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.DictField(
         child=serializers.ListField(child=serializers.CharField())))
     def get_suites(self, obj):
-        return lecture_touches.suites(self, obj)
+        """CAD17 — ``{cle_de_reponse: [codes d'effet]}`` pour une touche À
+        FAIRE ; ``{}`` pour une touche déjà traitée (plus rien à annoncer).
+        ``lecture_touches.suites_par_etape``."""
+        if obj.statut != RelanceEtape.Statut.A_FAIRE:
+            return {}
+        return self._lu_par_etape(
+            '_cad17_suites', obj,
+            partial(lecture_touches.suites_par_etape, self.context,
+                    conditions=self.get_conditions_suite))
 
     @extend_schema_field(serializers.DictField(child=serializers.CharField()))
     def get_conditions_suite(self, obj):
-        return lecture_touches.conditions_suite(self, obj)
+        """D-CADV22-PROMESSE — ``lecture_touches.conditions_par_etape``."""
+        if obj.statut != RelanceEtape.Statut.A_FAIRE:
+            return {}
+        return self._lu_par_etape(
+            '_cadv22_conditions', obj,
+            partial(lecture_touches.conditions_par_etape, self.context,
+                    message_ouvert=self.get_message_ouvert_le))
 
     @extend_schema_field(serializers.DateField(allow_null=True))
     def get_visite_prevue_le(self, obj):
