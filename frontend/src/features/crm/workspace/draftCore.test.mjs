@@ -637,3 +637,23 @@ test('brouillon retrouvé — la réponse d\'une écriture partie d\'ailleurs ne
   const relu = reducer(repondu, { type: 'SET_SERVER', res: { id: 7, note: 'n0', ville: 'Rabat' } })   // une LECTURE, elle, le dit enregistré
   assert.deepEqual([clesAEnvoyer(relu), brouillonAGarder(relu)], [[], {}])
 })
+
+test('saisie sur une fiche ouverte pendant qu\'une autre fenêtre envoie — la réponse de cet envoi, plus ancienne que la fiche, ne la dit pas enregistrée', () => {
+  // La ligne ouverte porte déjà « Cid », écrit par un collègue APRÈS l'envoi de la ville, toujours en route.
+  const ouverte = saisir(initState({ mode: 'edit', lead: { id: 7, nom: 'Cid', ville: 'Rabat' }, ailleurs: { ville: 'Rabat' } }), { nom: 'Ali' })
+  assert.deepEqual(clesAEnvoyer(ouverte), ['nom'])
+  const repondu = reducer(ouverte, { type: 'AILLEURS_FINI', valeurs: { ville: 'Rabat' }, res: { id: 7, nom: 'Ali', ville: 'Rabat' }, reste: null, encore: false })
+  assert.deepEqual([clesAEnvoyer(repondu), brouillonAGarder(repondu)], [['nom'], { nom: 'Ali' }])
+  const relu = (nom) => reducer(repondu, { type: 'SET_SERVER', res: { id: 7, nom, ville: 'Rabat' } })   // seule une LECTURE dit ce que le serveur a
+  assert.deepEqual([clesAEnvoyer(relu('Cid')), clesAEnvoyer(relu('Ali'))], [['nom'], []])
+})
+
+test('brouillon retrouvé égal à la ligne ouverte — son envoi perdu n\'en fait pas une valeur remise, la relecture ne l\'efface pas', () => {
+  // La ligne est ancienne : le serveur porte « Cid », écrit par un collègue, que la personne voyait en tapant « Ali ».
+  const retrouve = reducer(initState({ mode: 'edit', lead: { id: 7, nom: 'Ali' }, restoredDraft: { draft: { nom: 'Ali' } } }), { type: 'CLEAR_RESTORED' })
+  assert.deepEqual(clesAEnvoyer(retrouve), ['nom'])
+  const perdu = reducer(reducer(retrouve, { type: 'FLUSH_START' }), { type: 'FLUSH_ERROR', error: 'réseau', perdue: true })
+  assert.deepEqual([clesAEnvoyer(perdu), aVerifier(perdu)], [['nom'], []])
+  const relu = reducer(perdu, { type: 'SET_SERVER', res: { id: 7, nom: 'Cid' } })
+  assert.deepEqual([clesAEnvoyer(relu), getField(relu, 'nom'), relu.doutes], [['nom'], 'Ali', {}])
+})
