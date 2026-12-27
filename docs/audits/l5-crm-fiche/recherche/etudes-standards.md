@@ -488,3 +488,329 @@ CRM sales representatives … »). Fiches denses contre aérées pour des expert
 ### Compte du round 2
 - F : 1 (ETU-49). U : 9 (ETU-40 à 47, 50). B : 10 (ETU-31 à 39, 48).
 - Total des deux rounds : F 8, U 29, B 13.
+
+---
+
+## Round 3 — 27/12/2026 (zoom)
+
+**Cherché** : les 6 sujets laissés sans source ou non vus : (1) conflit d'édition et enregistrement automatique ;
+(2) écrans d'experts, raccourcis, stabilité de l'emplacement ; (3) composants Material, Lightning, Ant, Fluent ;
+(4) écran pendant l'appel ; (5) formulaires longs, repli ; (6) WCAG 2.1.4 et 2.5.7.
+
+**Volume** : 22 recherches sur 25 (résumés d'outil : ils ne fondent rien). Environ 45 pages **lues directement** (texte
+brut ou code source téléchargé, passages ciblés, pas toujours la page entière). Aucun résumé WebFetch. Aucun écran
+regardé. Aucune consigne adressée à l'agent vue dans les pages lues.
+
+**Sorti** : ETU-51 à 66. **Thèmes nouveaux : environ 36 %** (compte strict : 5 nouveaux sur 14 traités ; un
+prolongement vaut confirmation). Nouveaux : stabilité de l'emplacement (56), reprise après interruption (58), la
+conversation domine le temps d'appel (59), place du libellé sur la fiche (62), critique du repli (63). Les 9 autres
+prolongent : conflits, présence, enregistrement automatique, densité d'experts, raccourcis, hauteurs publiées, profilage
+progressif, glisser, touche unique. La règle d'arrêt (≤ 5 %) n'est pas atteinte.
+
+Solidité : **D** = lu directement ; **S** = extrait de recherche seulement.
+
+### 1. Conflit d'édition, présence, enregistrement
+
+**ETU-51 [U] (D)** Figma résout au niveau de la **propriété** : deux personnes qui changent deux propriétés différentes
+du même objet ne sont pas en conflit ; sur la même propriété, la dernière valeur reçue par le serveur gagne. Un même
+texte n'est pas fusionné (l'une des deux versions reste, entière). Côté client, une valeur envoyée et pas encore
+confirmée n'est pas écrasée par ce qui arrive du serveur, pour éviter le clignotement
+([billet Figma](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) ; année 2019 vue en extrait).
+Figma dit que c'est acceptable parce que ce n'est pas un éditeur de texte : pour nos notes, cela ne suffit pas.
+
+**ETU-52 [U] (D)** [Figma, autosave, 27/10/2020](https://www.figma.com/blog/behind-the-feature-autosave/) : une
+modification reste « non enregistrée » tant que le serveur n'a pas accusé réception ; une vieille modification gardée
+hors ligne peut écraser une plus récente et ruine la confiance ; parade choisie : un point de version avant et après la
+fusion, pour pouvoir revenir. Leur système de temps réel n'est prévu que pour de petits conflits.
+
+**ETU-53 [U] (D)** Trois comportements de produits pour une fiche :
+- [Access](https://support.microsoft.com/en-US/Access/write-conflict-dialog-box) : dialogue à trois choix (écraser,
+  copier sa version puis voir l'autre, abandonner la sienne).
+- [Salesforce, pages Visualforce](https://developer.salesforce.com/docs/atlas.en-us.pages.meta/pages/vf_dev_best_practices_known_issues_updating.htm) :
+  message « fiche modifiée pendant votre édition », noter sa saisie, recharger, ressaisir. **À éviter.** Ne dit rien de
+  l'édition en ligne Lightning.
+- [Dynamics, fiches « model-driven »](https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/manage-auto-save) :
+  enregistrement automatique 30 s après un changement et en quittant la fiche ; les changements d'autrui sont
+  récupérés et affichés à ce moment ; un indicateur « non enregistré » reste. La page ne dit pas ce qui se passe si
+  les deux ont touché le même champ. Le contrôle de version optimiste ne s'active que par programme, pas depuis le
+  formulaire ([page](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/optimistic-concurrency)).
+
+**ETU-54 [F] (D, résumé d'article)** Voir où l'autre **écrit** aide à prévenir les conflits fins (éditeur
+collaboratif multi-vues, étude de décision, [Junuzovic, Dewan, Rui 2007](https://www.microsoft.com/en-us/research/?p=162401),
+résumé seul lu). Google Docs affiche les personnes présentes sur le fichier
+([aide](https://support.google.com/docs/answer/2494888?hl=en)). Aucune étude trouvée sur la présence dans un CRM.
+*Contre-argument* : pour deux commerciales, un bandeau « X a ouvert cette fiche » peut suffire ; rien ne le mesure.
+
+**ETU-55 [U] (D)** Argument contre l'enregistrement automatique :
+[NN/g 2015](https://www.nngroup.com/articles/efficiency-vs-expectations/) juge que beaucoup attendent un bouton
+« Enregistrer » ; si l'on enregistre seul, il faut le montrer champ par champ et permettre de revenir. Prolonge ETU-42.
+Aucune étude contrôlée automatique contre explicite trouvée (requête « user study autosave versus explicit save … »).
+
+### 2. Experts, stabilité, raccourcis
+
+**ETU-56 [U] (D)** **Ne pas faire bouger les choses.** La mémoire de l'emplacement demande une interface stable et de la
+répétition ; des zones nettement bornées aident ; un ré-agencement à la largeur de fenêtre la casse
+([NN/g 2020](https://www.nngroup.com/articles/spatial-memory/)). Laboratoire, 27 personnes : un menu fixe bien ordonné
+était nettement plus rapide qu'un menu qui se réordonne seul ; la majorité préférait celui qu'on règle soi-même
+([Findlater et McGrenere, CHI 2004](https://www.cs.ubc.ca/labs/edapt/papers/findlater2004.pdf)). Chez des habitués,
+tout montrer à plat à place fixe a battu menus et ruban
+([CommandMaps, résumé](https://hci.cs.umanitoba.ca/publications/details/improving-command-selection-with-commandmaps)) ;
+pas de différence chez les novices. Ce sont des menus, pas des fiches. Conséquence : les champs de la fiche gardent le
+même ordre et la même place d'un lead à l'autre ; les blocs par type d'installation s'ajoutent à une place fixe, en bas,
+sans pousser les dix champs d'énergie. *Contre-argument* : masquer les champs vides raccourcit la fiche mais fait
+bouger les autres.
+
+**ETU-57 [U] (D)** Raccourcis : la plupart des gens plafonnent et n'adoptent pas seuls la voie rapide
+([NN/g, applications complexes](https://www.nngroup.com/articles/complex-application-design/)).
+[NN/g 2024](https://www.nngroup.com/articles/ui-accelerators/) : les afficher à côté de la commande, les révéler
+progressivement, jamais indispensables. Mais une expérience CHI 2007 rapporte que l'étiquette affichée dans le menu est
+**couramment ignorée** ; l'usage des raccourcis a monté avec un retour sonore ou en coupant le clic
+([Grossman et al.](https://www.dgp.toronto.edu/~ravin/papers/chi2007_learninghotkeys.pdf)) ; une étude 2022 n'a pas
+trouvé d'effet net de la disposition des étiquettes
+([Giannisakis et al.](https://hal.sorbonne-universite.fr/hal-03669928v1/document)). Ne pas promettre de gain clavier.
+
+**Densité pour experts** : toujours aucune étude contrôlée (deux requêtes de plus : rien sur fiches ou tableaux métier).
+
+### 3. Composants (chiffres publiés ou lus dans le code)
+
+**ETU-61 [B] (D)**
+
+| Système | Valeurs | Source lue |
+|---|---|---|
+| Angular Material (table) | ligne 52 px par défaut, 48 / 44 / 40 / 36 aux densités -1 à -4 ; en-tête 56 puis 52 / 48 / 44 / 40 | [code](https://raw.githubusercontent.com/angular/components/main/src/material/table/_m3-table.scss) |
+| Material (liste) | élément 56 px une ligne, 72 deux lignes, 88 trois lignes | [jetons v0_192](https://raw.githubusercontent.com/material-components/material-web/main/tokens/versions/v0_192/_md-comp-list.scss) |
+| Fluent 2 (table) | cellule 44 (medium) / 34 (small) / 24 px (extra-small), marge latérale courte | [code](https://raw.githubusercontent.com/microsoft/fluentui/master/packages/react-components/react-table/library/src/components/TableCell/useTableCellStyles.styles.ts) |
+| Ant Design | `Descriptions` : 3 colonnes libellé / valeur par défaut ; `Form` : marque « facultatif » possible à la place de l'astérisque | [descriptions](https://ant.design/components/descriptions.md), [form](https://ant.design/components/form.md) |
+| Lightning (v1) | états ligne survolée, sélectionnée, cellule au focus ; texte sans retour à la ligne par défaut | [page](https://v1.lightningdesignsystem.com/components/data-tables/) |
+
+États de ligne Fluent (lus dans le code de ligne) : repos, pressé, focus entouré de 2 px, et actions de ligne révélées
+au focus clavier, pas seulement au survol ([code](https://raw.githubusercontent.com/microsoft/fluentui/master/packages/react-components/react-table/library/src/components/TableRow/useTableRowStyles.styles.ts)).
+
+**ETU-62 [B] (D)** La **place du libellé** est le premier levier de densité d'une fiche. Lightning « Comfy » : libellé
+au-dessus ; « Compact » : libellé à gauche, sur la même ligne, repli au-dessus si la largeur manque ; Salesforce annonce
+30 % d'information en plus ([billet 2018](https://developer.salesforce.com/blogs/2018/08/new-density-settings-for-the-lightning-experience-ui-in-winter-19),
+chiffre d'éditeur ; [doc](https://developer.salesforce.com/docs/platform/lwc/guide/data-display-density.html)).
+*Contre-argument* : libellés à gauche tiennent mal sur téléphone et avec de longs libellés français.
+
+### 4. L'écran pendant l'appel
+
+**ETU-58 [F] (D)** Le travail est interrompu : la reprise doit être écrite dans l'outil (notes libres sur l'objet), et le
+secondaire consultable sans quitter l'écran (guides 4 et 7,
+[NN/g](https://www.nngroup.com/articles/complex-application-design/)). Observation d'employés de bureau : environ 3 min
+par tâche avant de changer ([González et Mark, CHI 2004](https://www.ics.uci.edu/%7egmark/CHI2004.pdf) ; pas des
+commerciales). Recoupe « la note est le premier geste » (prod-usage §2).
+
+**ETU-59 [U] (D, notes de cours)** **Moins de frappes ne raccourcit pas forcément l'appel.** Projet Ernestine
+(opérateurs téléphoniques NYNEX) : le nouveau poste, conçu pour aller plus vite, était **0,65 s plus lent** par appel ;
+64 % du temps en conversation, 11 % seulement en frappe et lecture ; ce qui comptait à l'écran, c'est la vitesse
+d'affichage des premières lignes
+([notes CSC 428, Toronto, 1997](https://dgp.toronto.edu/public_user/RMB/old/old428/428.lect22.pdf), source secondaire ;
+l'article de Gray, John et Atwood 1993 n'a pas pu être ouvert). Appels très courts et scriptés, pas de la vente.
+Conséquence : le haut de fiche s'affiche d'abord, vite ; ne pas promettre des appels plus courts.
+
+Autre source, faible : [Aberdeen 2014](https://www.verint.com/Assets/resources/resource-types/white-papers/aberdeen-agent-desktop-optimization.pdf)
+(373 organisations, déclaratif, diffusé par un éditeur) : 14 % du temps d'agent à chercher l'information dans des
+systèmes séparés. **Aucune étude ni norme lisible** ne dit ce qui doit être visible sans défiler pendant un appel
+(ISO 18295 : payante, non lue).
+
+**ETU-60 [B] (D)** Guides 6 et 8 de NN/g : réduire l'encombrement sans retirer de capacité (révéler à la demande ce qui
+dépend d'un choix) et faire ressortir l'important surtout en **retirant** le superflu. Confirme ETU-30 et 34.
+
+### 5. Formulaires longs, repli
+
+**ETU-63 [U] (D)** Le repli a un prix : ce qui est caché est moins découvert, chaque ouverture coûte un geste, et s'il
+faut ouvrir la plupart des sections mieux vaut tout montrer ; un repli qui referme les autres empêche de comparer
+([NN/g 2023](https://www.nngroup.com/articles/accordions-on-desktop/),
+[NN/g 2014](https://www.nngroup.com/articles/accordions-complex-content/)).
+[GOV.UK](https://design-system.service.gov.uk/components/accordion/) : pas pour ce que tous doivent voir, ni pour
+découper une suite de questions, jamais imbriqué. [NN/g, divulgation progressive](https://www.nngroup.com/articles/progressive-disclosure/) :
+mettre d'emblée tout ce qui sert souvent (le choisir par la fréquence d'usage), pas plus de 2 niveaux.
+*Pour nous* : les dix champs d'énergie et la note ouverts en permanence ; le reste replié par bloc, ouverture mémorisée,
+plusieurs blocs ouvrables à la fois, jamais de bloc dans un bloc.
+
+**ETU-64 [U] (S)** « Profilage progressif » et « seulement ce qui manque » : **aucune étude indépendante trouvée**
+(sources d'éditeurs marketing, pour des visiteurs web, pas pour une équipe qui complète sa fiche). Ne fonde rien.
+
+### 6. Glisser et touche unique (texte relu)
+
+**ETU-65 [U] (D)** [2.5.7, AA](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) : tout ce qui se
+fait en glissant doit aussi se faire avec un seul pointeur sans glisser, sauf glisser essentiel. L'exemple donné est le
+nôtre : un tableau à colonnes qui propose au clic un menu « déplacer vers ». **Précision nouvelle** : une alternative
+au **clavier seul ne suffit pas** (les deux critères se jugent à part), et un balayage ne peut pas être la seule
+alternative.
+
+**ETU-66 [U] (D)** [2.1.4, A](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html) confirmé :
+raccourci d'un seul caractère = désactivable, ou remappable avec Ctrl / Alt, ou actif seulement au focus du composant.
+Motif : déclenchements accidentels, surtout en dictée vocale. Confirme ETU-19.
+
+### Ajouts aux propositions
+
+| # | Proposition | Point | Constats | Contre-argument |
+|---|---|---|---|---|
+| 20 | Enregistrement au niveau du champ : n'envoyer que ce qui a changé ; même champ changé entre-temps = le dire, montrer les deux valeurs, ne rien perdre | U | 51-53 | Deux utilisatrices : conflit sans doute rare (non mesuré) |
+| 21 | Notes toujours en ajout (une entrée par personne), jamais un texte partagé réécrit | F | 51, 58 | Un « mémo » unique en tête se lit plus vite |
+| 22 | Place des champs et blocs stable d'un lead à l'autre | U | 56 | Fiche plus longue si les vides restent |
+| 23 | Fiche sur ordinateur : libellé à gauche de la valeur ; au-dessus sur téléphone | B | 62 | Libellés français longs |
+| 24 | Repli seulement pour le rare ; rien de courant sous un repli | U | 63 | Aucun trouvé contre (requête accordéons, NN/g, GOV.UK) |
+| 25 | Haut de fiche affiché en premier ; juger la vitesse à l'affichage et aux tâches, pas au nombre de clics seul | U | 59 | Cas d'opérateurs, 1990 ; transposition incertaine |
+
+### État des 6 sujets
+1. Conflit et enregistrement : **reste à chercher** — Lightning en ligne, HubSpot, Airtable, Notion, Linear (rien de
+   lisible sur leur comportement de conflit) ; article CSCW sur fiches et non documents.
+2. Experts et raccourcis : **épuisé** pour la densité d'experts (rien trouvé à ce round ni au précédent) et les
+   raccourcis.
+3. Composants : **épuisé** pour l'usage (Ant, Fluent, Material obtenus par le code ou le markdown) ; Lightning sans
+   valeur en px, pages Material 3 vides sans script.
+4. Appel : **reste à chercher** — article d'origine d'Ernestine, travaux CSCW / ergonomie sur centres d'appels
+   sortants ; sinon observer les deux commerciales, plus utile.
+5. Formulaires longs : **épuisé** (aucune étude indépendante sur le profilage).
+6. WCAG : **épuisé**.
+
+### Non lu, bloqué
+- Refus : scispace.com (403), community.hubspot.com (403), csse.canterbury.ac.nz (503 ; une seconde adresse du même
+  site a été demandée ensuite, 503 aussi). Sans réponse : lri.fr, sigcorp.com, baymard.com (article « apply buttons »),
+  une page fluent2.microsoft.design. 404 : ida.liu.se, knowledge.hubspot.com (adresse devinée), une page NN/g. Vides
+  sans script : m3 et m2.material.io, help.salesforce.com. uxpajournal.org a rendu l'accueil et non l'article ;
+  le billet Linear n'est qu'une page de vidéo.
+
+### Compte du round 3
+- F : 2 (ETU-54, 58). U : 11 (ETU-51 à 53, 55 à 57, 59, 63 à 66). B : 3 (ETU-60 à 62).
+- Dont vraiment neufs (hors confirmations 55, 60, 64, 66) : F 2, U 8, B 2.
+- Total des trois rounds : F 10, U 40, B 16.
+
+---
+
+## Round 4 — 27/12/2026 (dernier zoom)
+
+**Cherché** : les deux sujets restés ouverts : (1) conflit d'édition entre deux personnes avec enregistrement champ par
+champ ; (2) écran pendant l'appel (Ernestine, appels sortants, notes pendant ou après). 
+
+**Volume** : 20 recherches sur 20 (résumés d'outil : ils ne fondent rien). 28 pages ou fichiers source dont le contenu a
+été obtenu. Aucun écran regardé. Aucune consigne adressée à l'agent vue dans les pages lues.
+
+**Solidité** : **D** = lu directement (texte brut, PDF ou code, passages ciblés) ; **R** = résumé de l'outil de lecture, à
+recontrôler ; **S** = extrait de recherche, ne fonde rien. Sources lues le 27/12/2026.
+
+### 1. Conflit d'édition
+
+**ETU-67 [U] (D, code)** Odoo a **retiré** son contrôle de conflit. La version
+[15.0](https://raw.githubusercontent.com/odoo/odoo/15.0/odoo/models.py) a `_check_concurrency`, qui refuse l'écriture si
+la fiche a changé depuis sa lecture (message d'erreur qui dit seulement que le document a été modifié, sans choix
+offert). La méthode n'est plus dans [16.0](https://raw.githubusercontent.com/odoo/odoo/16.0/odoo/models.py), et aucune
+trace du contrôle dans [17.0](https://raw.githubusercontent.com/odoo/odoo/17.0/odoo/models.py) ni 18.0 (recherche faite
+dans `odoo/models.py` seulement). Le [client web 17](https://raw.githubusercontent.com/odoo/odoo/17.0/addons/web/static/src/model/relational_model/record.js)
+n'envoie que les champs changés, sans date de lecture : dernière écriture gagne, **par champ**, sans message. En quittant
+la page, il tente l'envoi par `sendBeacon` ; si la charge est trop grosse, il retient la personne avec un avertissement.
+Un fil du [forum Odoo](https://www.odoo.com/forum/help-1/concurrent-updates-of-a-record-199577) (R, non daté) confirme :
+champs différents conservés, même champ écrasé sans alerte.
+
+**ETU-68 [U] (D)** Salesforce Lightning : le contrôle est **facultatif et à la charge du développeur**
+([`updateRecord`](https://developer.salesforce.com/docs/platform/lwc/guide/reference-update-record.html), option
+`ifUnmodifiedSince`). Le message réel de l'édition en ligne standard, les choix offerts et le sort de la saisie : **non
+trouvés** dans une page lisible (deux pages développeur rendues vides).
+
+**ETU-69 [U] (D ; votes de 6146 en R)** L'écrasement silencieux est une plainte durable dans Jira. Au moins cinq
+signalements d'auteurs distincts lus : [37142](https://jira.atlassian.com/browse/JRASERVER-37142),
+[15790](https://jira.atlassian.com/browse/JRASERVER-15790), [67770](https://jira.atlassian.com/browse/JRACLOUD-67770),
+[44140](https://jira.atlassian.com/browse/JRASERVER-44140) et un fil de la
+[communauté](https://community.atlassian.com/t5/Jira-questions/Jira-issue-edits-being-overwritten-how-can-this-be-prevented/qaq-p/2120415) ;
+la demande mère [6146](https://jira.atlassian.com/browse/JRACLOUD-6146) a 466 votes, toujours « à l'étude ».
+**Problème** réécrit : on perd le travail d'un collègue sans le savoir. Solutions réclamées : avertir à
+l'enregistrement, montrer les valeurs en conflit, fusionner les champs non touchés (67770 : un champ vide périmé a
+annulé la saisie de l'autre).
+
+**ETU-70 [U] (D)** Ailleurs, la dernière écriture gagne et le filet est l'historique :
+[AppSheet](https://support.google.com/appsheet/answer/10104702) et
+[Google Tables](https://support.google.com/area120-tables/answer/10526823?hl=en) le disent ; Google Sheets offre
+l'[historique d'une cellule](https://support.google.com/docs/answer/190843?hl=en) (la page ne dit rien du conflit) ;
+[Smartsheet](https://community.smartsheet.com/discussion/4098/overwriting-changes-with-multiple-users) (forum archivé,
+ancien) : une icône signale que quelqu'un a changé la feuille, les deux versions restent dans l'historique.
+[Liveblocks](https://development.liveblocks.io/blog/understanding-sync-engines-how-figma-linear-and-google-docs-work.md)
+(éditeur d'outil) décrit la même règle par propriété. [Notion](https://www.notion.com/blog/how-notion-handles-concurrent-editing-with-crdts)
+(R) a remplacé cette règle par une fusion pour le **texte** ; rien sur ses propriétés de base de données.
+
+**ETU-71 [U] (D)** Autre voie : le **verrou par champ** de
+[Contentstack](https://www.contentstack.com/docs/headless-cms/real-time-collaboration-in-the-entry-editor.md) : pris à
+l'entrée dans le champ, libéré à la sortie ou après environ 3 minutes d'inactivité, les autres champs restent libres.
+*Contre-argument* : demande du temps réel ; disproportionné pour deux personnes.
+
+Non trouvé : comportement documenté d'Airtable, HubSpot et Linear sur un même champ (la page
+[Airtable Interfaces](https://support.airtable.com/docs/getting-started-with-airtable-interface-designer) lue n'en dit
+rien) ; aucune étude CSCW sur des formulaires partagés.
+
+### 2. L'écran pendant l'appel
+
+**ETU-72 [F] (D)** **Le minimum d'abord, le reste pendant qu'on parle.** Centre d'appels d'ambulances britannique
+(observation, ≈ 40 jours-personne, 1996) : adresse et type d'incident suffisent à faire partir la fiche vers les
+répartiteurs, l'opérateur la complète pendant que l'appel continue
+([Martin, Bowers, Wastell](https://archive.cs.st-andrews.ac.uk/STSE-Handbook/Papers/TheInteractionalAffordancesOfTech-Martin.pdf)).
+Urgence, pas vente.
+
+**ETU-73 [U] (D, revue ; études d'origine non lues)** **Après coup, la mémoire perd presque tout.** La revue
+[Brown-Schmidt et Benjamin 2018](https://labs.psychology.illinois.edu/~asbenjam/pubs/Brown-Schmidt%20%26%20Benjamin%2C%202018.pdf)
+rapporte : 10 % des idées d'une conversation de 7 minutes restituées 5 minutes après (Stafford et Daly 1984, 128
+personnes, au mieux 40 %) ; 14 % dans une étude de 2007 ; les mots exacts presque jamais ; ce qui est restitué est
+plutôt juste (des oublis plus que des inventions). Même des notes d'enquêteurs prises sur le moment omettaient 25 % des
+détails utiles (Lamb 2000). La revue dit ne connaître aucune expérience sur la qualité de notes rédigées après coup.
+Conversations libres de laboratoire, rappel sans aide : une commerciale qui connaît sa grille retiendra sans doute mieux.
+
+**ETU-74 [U] (D, résumé de presse d'une étude)** Saisie différée en bloc opératoire : 51,4 % des saisies observées
+étaient en retard ; taux d'erreur 1,3 % sans retard, jusqu'à 26,93 % aux retards les plus longs
+([HealthManagement, 2026](https://healthmanagement.org/c/healthmanagement/News/ehr-time-stamp-accuracy-in-the-operating-room)).
+Horodatages de soins, pas des notes d'appel ; article d'origine non lu ; corrélation.
+
+**ETU-75 [F] (D)** Ce qu'on note d'un appel : des **chiffres et des noms**. 59 personnes, 621 appels mobiles privés
+([Carrascal et al., MobileHCI 2012](https://www.ic.unicamp.br/~oliveira/doc/MHCI2012_CallNotes.pdf)) : environ 44 % des
+appels annotés, 5,5 % du texte transcrit retenu ; 79 % disent chercher à retenir des informations chiffrées ; la main
+libre passe de 65 % des appels à 91 % quand la note compte. Appels personnels : transposition prudente. Confirme « la
+note est le premier geste ».
+
+**ETU-76 [F] (D)** La recherche manque : une grande revue des centres d'appels
+([Gans, Koole, Mandelbaum](https://aviman.technion.ac.il/files/References/CCReview.pdf)) dit ne connaître presque aucun
+travail universitaire sur les appels **sortants** purs ; elle décrit l'agent qui parle et saisit en même temps, puis une
+reprise après l'appel. Côté métier, des praticiens conseillent de noter **pendant** l'appel et d'avoir des notes types
+([Call Centre Helper](https://www.callcentrehelper.com/typing-while-talking-206918.htm), anecdote). Noter et écouter se
+gênent : **S seulement** (études de double tâche non ouvertes).
+
+Toujours rien sur ce qui doit être visible **sans défiler**. Article Ernestine de 1993 non ouvert (rapport DTIC : 403 ;
+l'adresse lri.fr, sans réponse au round 3, n'a pas été retentée).
+
+### Ce que ce round ajoute aux propositions
+
+| # | Proposition | Point | Constats | Contre-argument |
+|---|---|---|---|---|
+| 26 | Précise la 20 : envoyer par champ l'ancienne valeur avec la nouvelle ; si elle a changé, dire qui et quand, montrer les deux, garder la saisie, offrir « garder la mienne / la sienne » ; historique toujours consultable | U | 67-70 | Odoo vit sans ; deux utilisatrices, fréquence jamais mesurée : l'historique seul peut suffire |
+| 27 | Note saisissable à tout moment de la fiche, brouillon conservé, enregistrable en un geste pendant l'appel ; aucune saisie « à faire après » | U | 73, 74 | Écrire gêne la conversation ; aucune mesure sur des commerciaux |
+| 28 | Différenciateur à essayer : montants et dates repérés dans la note, proposés en un clic pour le champ correspondant | F | 75 | Risque d'erreur d'extraction ; aucune preuve d'efficacité |
+| 29 | Créer un lead avec le minimum (un moyen de joindre), compléter pendant l'appel | F | 72 | Des fiches incomplètes restent ; source d'urgence, pas de vente |
+
+### Nouveauté, état des deux sujets
+
+**Méthode (stricte, comme au round 3)** : 9 thèmes traités ; un prolongement vaut confirmation. **Nouveaux : 2 sur 9,
+soit environ 22 %** : création minimale complétée pendant l'appel (72) et perte à la saisie différée (73, 74). Les 7
+autres confirment ou précisent : règle par champ sans message (67, 68, 70), demande d'avertissement (69), verrou (71),
+envoi à la fermeture de page (67), historique comme filet (70), contenu des notes (75), absence de recherche (76).
+Constats neufs par point : F 1, U 1, B 0 : sous le seuil « moins de 3 par point » du brief. Le seuil « ≤ 5 % deux
+rounds de suite » n'est pas atteint.
+
+- **Conflit d'édition : épuisé** pour la recherche web. Le reste se saurait en essayant les produits à deux comptes.
+- **Écran pendant l'appel : épuisé** pour la recherche web. Le reste se saura en observant les deux commerciales
+  quelques appels (quoi regardé, quoi tapé, quand) et en chronométrant.
+
+| Round | Recherches | Pages lues (approx.) | Constats | Thèmes nouveaux |
+|---|---|---|---|---|
+| 1 | 22 | 44 | ETU-1 à 30 | 100 % |
+| 2 | 18 | 60 | ETU-31 à 50 | 43 % |
+| 3 | 22 | 45 | ETU-51 à 66 | 36 % |
+| 4 | 20 | 28 | ETU-67 à 76 | 22 % |
+
+La courbe baisse à chaque round sans tomber à zéro ; les méthodes de compte des rounds 2 à 4 restent des jugements.
+
+### Non lu, bloqué
+- apps.dtic.mil (403). Noms introuvables : help.smartsheet.com, leaddesk.com, eprints-gro.gold.ac.uk. Rendus sans
+  contenu utile : deux pages développeur Salesforce, uxpajournal.org (accueil au lieu de l'article). Un fil Zoho ouvert
+  n'a donné que la question, sans réponse exploitable.
+
+### Compte du round 4
+- F : 3 (ETU-72, 75, 76). U : 7 (ETU-67 à 71, 73, 74). B : 0.
+- Total des quatre rounds : F 13, U 47, B 16.

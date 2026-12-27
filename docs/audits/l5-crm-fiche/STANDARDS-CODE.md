@@ -180,7 +180,9 @@ l'orchestrateur. « Relecture » = aucune garde automatique : c'est au relecteur
 
 ## Non couvert
 
-- **Celery** au-delà de S-24 : une proposition viendra de la campagne « suivi ». `crm.assembler_photos_toit`,
+- **Celery** au-delà de S-24 : règles C-01 à C-11 de la campagne « suivi », acceptées le 27/12 et non éprouvées
+  (`docs/audits/l5-crm-suivi/STANDARDS-SUIVI.md` §3, branche `claude/l5-crm-suivi-notes`). Le test de découverte C-01 est
+  écrit par la campagne « suivi », couvre tous les noms `crm.*` et ne modifie pas `tasks.py`. `crm.assembler_photos_toit`,
   `crm.chercher_emprise_toit` et `crm.sync_odoo_leads` ne sont couvertes par aucun test de découverte relevé (M-4).
   Piège de lecture : `crm.appointment_reminders` vit dans `apps/ventes/scheduled.py`.
 - **Règles non éprouvées** : la contre-lecture n'a lancé aucun test Django, aucun `lint-imports`, aucun `spectacular` ;
