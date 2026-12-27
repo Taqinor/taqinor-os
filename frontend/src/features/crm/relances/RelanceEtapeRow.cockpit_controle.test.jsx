@@ -8,11 +8,12 @@
 // Lignes = exemples COMMITTÉS de `relance_etape_v2.json` (PACT10), qui portent
 // désormais `type_etape`, `est_tache`, `nb_reports`, `due_initial_at` ; un test
 // ne change que le champ qu'il éprouve, jamais la forme.
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RelanceEtapeRow from './RelanceEtapeRow'
 import { PARCOURS, typeEtape } from './parcours'
+import crmApi from '../../../api/crmApi'
 
 vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn() }))
 vi.mock('../../../api/crmApi', () => ({
@@ -142,5 +143,127 @@ describe('F3 — badge « Reportée N× »', () => {
     monter({ ...DECIDER, nb_reports: 2, due_initial_at: '2026-09-20T09:00:00Z' })
     expect(screen.getByTestId('badge-tache')).toBeInTheDocument()
     expect(screen.getByTestId('badge-reportee')).toHaveTextContent('Reportée 2×')
+  })
+})
+
+// GEL — l'appel : « Appeler » ouvre le panneau, « Composer le numéro » compte
+// le geste (`appelerRelanceEtape`) puis cède la main au téléphone (`tel:`),
+// et l'issue notée part en « Fait ». La ligne n'appelle pas elle-même l'API du
+// « Fait » : elle rend `onFait`, que ce banc branche comme les écrans parents
+// sur `marquerRelanceEtapeFait`. Aucun appel réel : tout est simulé.
+describe('GEL — appeler, revenir, noter l’issue', () => {
+  const ECRITURES = [
+    'appelerRelanceEtape', 'marquerRelanceEtapeFait', 'marquerRelanceEtapeSautee',
+    'reporterRelanceEtape', 'whatsappRelanceEtape', 'updateLead',
+  ]
+  const LIEN = `tel:${APPEL.lead_telephone}`
+  let lieu
+
+  beforeEach(() => {
+    for (const nom of ECRITURES) crmApi[nom] = vi.fn(() => Promise.resolve({ data: {} }))
+    crmApi.getRelanceEtapeMessage = vi.fn(() => Promise.resolve({ data: { message: 'Texte simulé' } }))
+    lieu = { href: '' }
+    vi.stubGlobal('location', lieu)
+  })
+  afterEach(() => {
+    for (const nom of [...ECRITURES, 'getRelanceEtapeMessage']) delete crmApi[nom]
+    vi.unstubAllGlobals()
+    window.sessionStorage.clear()
+  })
+
+  function monterAvecGestes() {
+    const onFait = vi.fn((id, payload) => crmApi.marquerRelanceEtapeFait(id, payload).then((r) => r.data))
+    const onSauter = vi.fn()
+    const onReporter = vi.fn()
+    render(
+      <RelanceEtapeRow
+        etape={APPEL} onFait={onFait} onSauter={onSauter} onReporter={onReporter}
+        onOuvrirMessage={noop}
+      />,
+    )
+    return { onFait, onSauter, onReporter }
+  }
+
+  const cliquer = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
+  const bascule = () => screen.getByRole('button', { name: /Script d’appel/ })
+  const rienDEcrit = (sauf = []) => {
+    for (const nom of ECRITURES.filter((n) => !sauf.includes(n))) expect(crmApi[nom]).not.toHaveBeenCalled()
+  }
+
+  it('constat : « Appeler » ouvre le panneau sans rien enregistrer ni composer', () => {
+    monterAvecGestes()
+    cliquer(/^Appeler$/)
+    expect(bascule()).toHaveAttribute('aria-expanded', 'true')
+    expect(lieu.href).toBe('')
+    rienDEcrit()
+  })
+
+  it('« Composer le numéro » enregistre par appelerRelanceEtape et compose', () => {
+    monterAvecGestes()
+    cliquer(/^Appeler$/)
+    cliquer(/Composer le numéro/)
+    expect(crmApi.appelerRelanceEtape).toHaveBeenCalledTimes(1)
+    expect(crmApi.appelerRelanceEtape).toHaveBeenCalledWith(APPEL.id)
+    expect(lieu.href).toBe(LIEN)
+    rienDEcrit(['appelerRelanceEtape'])
+  })
+
+  it('refermer sans issue n’écrit rien d’autre que le compteur d’appel', () => {
+    const { onFait, onSauter, onReporter } = monterAvecGestes()
+    cliquer(/^Appeler$/)
+    cliquer(/Composer le numéro/)
+    cliquer(/Saisir l’issue/)
+    cliquer('Client joint')
+    cliquer('Annuler')
+    fireEvent.click(bascule())
+    expect(bascule()).toHaveAttribute('aria-expanded', 'false')
+    expect(onFait).not.toHaveBeenCalled()
+    expect(onSauter).not.toHaveBeenCalled()
+    expect(onReporter).not.toHaveBeenCalled()
+    rienDEcrit(['appelerRelanceEtape'])
+  })
+
+  it('ouvrir puis refermer le panneau sans composer n’écrit rien du tout', () => {
+    const { onFait } = monterAvecGestes()
+    cliquer(/^Appeler$/)
+    fireEvent.click(bascule())
+    expect(onFait).not.toHaveBeenCalled()
+    rienDEcrit()
+  })
+
+  it('noter l’issue envoie Fait, APRÈS l’enregistrement de l’appel', async () => {
+    const { onFait } = monterAvecGestes()
+    cliquer(/^Appeler$/)
+    cliquer(/Composer le numéro/)
+    cliquer(/Saisir l’issue/)
+    cliquer('Pas joint')
+    cliquer('Confirmer')
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledTimes(1))
+    expect(onFait).toHaveBeenCalledWith(APPEL.id, { outcome: 'non_joint' })
+    expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledWith(APPEL.id, { outcome: 'non_joint' })
+    expect(crmApi.appelerRelanceEtape.mock.invocationCallOrder[0])
+      .toBeLessThan(crmApi.marquerRelanceEtapeFait.mock.invocationCallOrder[0])
+  })
+
+  it('un échec d’appelerRelanceEtape n’empêche pas de composer ni de noter l’issue', async () => {
+    crmApi.appelerRelanceEtape.mockImplementation(() => Promise.reject(new Error('panne simulée')))
+    monterAvecGestes()
+    cliquer(/^Appeler$/)
+    cliquer(/Composer le numéro/)
+    expect(lieu.href).toBe(LIEN)
+    await expect(crmApi.appelerRelanceEtape.mock.results[0].value).rejects.toThrow('panne simulée')
+    // Le panneau et le numéro restent utilisables : on recompose (après le court
+    // verrou anti-double-clic du bouton).
+    expect(bascule()).toHaveAttribute('aria-expanded', 'true')
+    lieu.href = ''
+    await waitFor(() => {
+      cliquer(/Composer le numéro/)
+      expect(lieu.href).toBe(LIEN)
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    cliquer(/Saisir l’issue/)
+    cliquer('Client joint')
+    cliquer('Confirmer')
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledWith(APPEL.id, { outcome: 'joint' }))
   })
 })

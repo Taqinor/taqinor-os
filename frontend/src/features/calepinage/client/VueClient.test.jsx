@@ -375,7 +375,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
   it('ACAL1906 — le curseur d’heure du client se touche sur 44 px, la carte garde sa hauteur (aucune règle du client ne l’annule)', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(style)
     try {
@@ -406,11 +406,12 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
   it('H6/J1 — la vue de trois quarts TENUE par le constructeur ; la 3D montrée quand elle est prête ; rendu à la sortie', async () => {
     let prete = null
     const modePresentation = vi.fn((actif, vue) => { if (actif) prete = vue.surPrete; return actif })
-    reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation, cadrerToit: vi.fn(() => true) })
+    const cadrerToit = vi.fn(() => Boolean(screen.queryByTestId('client-aide-geste')))
+    reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation, cadrerToit })
     const { unmount } = rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(modePresentation).toHaveBeenCalledWith(true, expect.objectContaining({
-      vue: 'trois-quarts', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0 }),
+      vue: 'trois-quarts', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84 }),
     })))
     // ACAL1839 — la zone libre est MESURÉE à chaque cadrage : au téléphone, le corps couvre le bas de la carte.
     const cadrage = modePresentation.mock.calls[0][1].cadrage
@@ -427,6 +428,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     expect(screen.getByTestId('client-voir-3d').closest('a')).toBeNull()
     act(() => prete())
     expect(await screen.findByTestId('client-aide-geste')).toHaveTextContent('Glissez un doigt pour tourner autour')
+    expect(cadrerToit.mock.results.at(-1).value).toBe(true) // lot 90 (B59) — recadrée une fois l'aide à l'écran
     // Lot 64 (B62-G4-F1, 390 × 844 : maison 116 × 135 px, 10 % du canvas) — le haut de la zone libre est le bas MESURÉ de l'aide
     // (112 px), plus un ciel forfaitaire de 150 px qui la tassait : la maison grandit sans passer sous l'aide.
     vi.spyOn(screen.getByTestId('client-aide-geste'), 'getBoundingClientRect').mockReturnValue(boite(80, 16, 241, 32))
@@ -526,7 +528,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
       const utilisateur = (() => { try { return store.getState()?.auth?.user?.id ?? null } catch { return null } })()
       localStorage.setItem(cleModeExpert(utilisateur), '1')
       const style = document.createElement('style')
-      style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+      style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
         .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
       document.head.appendChild(style)
       try {
@@ -659,6 +661,13 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(tuilesClient(document, memePose, CHIFFRAGE).find((t) => t.cle === 'couverture').valeur).toBe('82 %')
   })
 
+  it('lot 90 — 4 718 kWh autoconsommés sur 5 856 : « 81 % de votre consommation », jamais les 99 % de la conception', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const { autoconsommation } = exempleContrat('calepinage', 'calepinage_resultat', 'part_consommation')
+    expect(tuilesClient({ zones: [ZONE] }, { ...RESULTAT, autoconsommation }, CHIFFRAGE).find((t) => t.cle === 'couverture'))
+      .toMatchObject({ valeur: '81 %', libelle: 'de votre consommation' })
+  })
+
   it('ACAL2024 — simulation faite sans consommation : le taux de la conception servi à l’atelier n’est jamais montré au client', async () => {
     const { tuilesClient } = await tuilesAvecMoteur()
     const document = { zones: [ZONE] }
@@ -724,7 +733,12 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
       const tuiles = tuilesClient({ zones: [ZONE] }, pose(azimut, inclinaison), ville)
       expect(tuiles.map((t) => t.cle)).toEqual(['panneaux', 'miseajour', 'kwc'])
       expect(tuiles[1].valeur).toBe('')
-      expect(tuiles[1].libelle).toBe('Production en cours de calcul pour votre toiture')
+      // Lot 90 (B62) — aucun calcul ne tourne : l'état vrai ; un calcul servi en cours : l'attente.
+      expect(tuiles[1].libelle).toBe('Production pas encore calculée pour votre toiture')
+      for (const vivant of [{ simulation_automatique: { en_cours: true } }, { conception: { en_recalcul: true } }]) {
+        expect(tuilesClient({ zones: [ZONE] }, { ...pose(azimut, inclinaison), ...vivant }, ville)[1].libelle)
+          .toBe('Production en cours de calcul pour votre toiture')
+      }
       expect(JSON.stringify(tuiles)).not.toMatch(/simulation|étape/i) // jamais une consigne d'atelier au client
     }
     expect(tuilesClient({ zones: [ZONE] }, pose(180, 20), ville).map((t) => t.cle)).toEqual(['panneaux', 'kwh', 'couverture'])
@@ -732,9 +746,23 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     api.designContext.mockResolvedValue(contexteAvec(ville))
     api.resultat.mockResolvedValue({ data: pose(90, 10) })
     rendre()
-    expect(await screen.findByText('Production en cours de calcul pour votre toiture')).toBeInTheDocument()
+    expect(await screen.findByText('Production pas encore calculée pour votre toiture')).toBeInTheDocument()
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/simulation|étape|kWh|MAD/i)
   })
+
+  it('lot 90 (B70) — le calcul finit pendant que l’écran est ouvert : « en cours » s’efface sans recharger, puis plus aucune lecture', async () => {
+    const ville = { ...CHIFFRAGE, production_annuelle_kwh: { ...CHIFFRAGE.production_annuelle_kwh, source: 'standard_ville' },
+      plan_conception: { inclinaison_deg: 20, azimut_deg: 180 } }
+    const pose = { ...INCOMPLET, pose: { ...INCOMPLET.pose, pans: [{ ...INCOMPLET.pose?.pans?.[0], azimut_deg: 90, inclinaison_deg: 10 }] } }
+    api.designContext.mockResolvedValue(contexteAvec(ville))
+    api.resultat.mockResolvedValue({ data: pose }).mockResolvedValueOnce({ data: { ...pose, conception: { en_recalcul: true } } })
+    rendre()
+    expect(await screen.findByText('Production en cours de calcul pour votre toiture')).toBeInTheDocument()
+    expect(await screen.findByText('Production pas encore calculée pour votre toiture', {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(api.resultat).toHaveBeenCalledTimes(2)
+    await act(() => new Promise((r) => { setTimeout(r, 3500) }))
+    expect(api.resultat).toHaveBeenCalledTimes(2)
+  }, 20_000)
 
   it('3D : la production est celle de la conception, jamais l’estimation du constructeur ; les pertes par défaut sont dites', async () => {
     api.designContext.mockResolvedValue(contexteAvec({
@@ -782,7 +810,7 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
     // eslint-disable-next-line no-undef -- vitest tourne depuis frontend/
-    const css = readFileSync(join(process.cwd(), 'src', 'styles', 'calepinage', '58-telephone.css'), 'utf8')
+    const css = readFileSync(join(process.cwd(), 'src', 'styles', 'calepinage', '56-coque-responsive.css'), 'utf8')
     const regles = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .map((m) => ({ sel: m[1].trim().split('\n').pop().trim(), corps: m[2] }))
       .filter((r) => /^\.cal-client-marine-valeur(-texte)?(?![\w-])/.test(r.sel) && !/small/.test(r.sel))
@@ -1043,7 +1071,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
   it('R82 O6 — au téléphone, la feuille remplit la colonne : le pied reste en bas, il ne saute pas à l’arrivée des chiffres', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(style)
     try {
@@ -1111,7 +1139,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
   it('la feuille : rayon 26, carte nuit 22, conseil de geste 32 px, boutons du pied 54 px de rayon 15 — lus dans la feuille de style', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(style)
     try {
@@ -1130,7 +1158,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
   it('lot 40 (ACAL1837) — sans devis lié, la raison sous le pied garde sa marge de 16 px et le fond du pied', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
-    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '58-telephone.css']
+    style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
       .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(style)
     try {
@@ -1395,9 +1423,10 @@ describe('R5D-N1 — vue client en paysage court', () => {
   it('la scène prend la colonne de gauche sur toute la hauteur ; la feuille des chiffres défile à droite, le pied dessous', async () => {
     const { readFileSync } = await import('node:fs')
     const source = document.createElement('style')
-    source.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    source.textContent = ['56-coque-responsive.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(source)
-    const paysage = [...source.sheet.cssRules].find((r) => r.media && /orientation:\s*landscape/.test(r.media.mediaText)
+    const paysage = [...source.sheet.cssRules].findLast((r) => r.media && /orientation:\s*landscape/.test(r.media.mediaText)
       && /max-height:\s*520px/.test(r.media.mediaText))
     expect(paysage, 'bloc paysage court').toBeTruthy()
     const regles = [...paysage.cssRules]
@@ -1445,7 +1474,8 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
   const monter = async () => {
     const { readFileSync } = await import('node:fs')
     const source = document.createElement('style')
-    source.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    source.textContent = ['56-coque-responsive.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(source)
     const hote = document.createElement('div')
     hote.innerHTML = '<div class="cal-coque" data-presentation="1"><div class="cal-client-soleil">'
@@ -1458,7 +1488,7 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
       .flatMap((r) => [...r.cssRules])
     const lire = (regles) => (sel, nom) => [...regles].filter((r) => r.selectorText && !r.selectorText.includes('::') && hote.querySelector(sel)?.matches(r.selectorText))
       .map((r) => r.style.getPropertyValue(nom)).filter(Boolean).pop()
-    const etroit = [...source.sheet.cssRules].filter((r) => r.media?.mediaText === '(max-width: 359px)')
+    const etroit = [...source.sheet.cssRules].filter((r) => r.media?.mediaText === 'all and (max-width: 359px)')
       .flatMap((r) => [...r.cssRules])
     return { base: lire(source.sheet.cssRules), bureau: lire(bureau), etroit: lire(etroit), sortir: () => { source.remove(); hote.remove() } }
   }

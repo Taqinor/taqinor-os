@@ -81,6 +81,22 @@ def _verdict_longueur(chaines):
                 '/'.join(str(n) for n in sorted(set(longueurs))), 'toutes' if conforme else 'pas toutes')}
 
 
+def _ratio_des_retenus(company, ratio, onduleurs, ac_premier, puissance_kwc):
+    """Lot 90, A14 — le ratio DC/AC de l'installation RETENUE : kWc ÷ somme des kW AC de tous ses onduleurs. La
+    conception électrique d'une option (ou la pose) peut avoir rapporté le champ entier à UN appareil : 291,72 kWc
+    sur quinze 20 kW se disait 14,59. Un ratio plus bas (une part du champ raccordée) reste le sien ; un seul
+    onduleur, ou une puissance non publiée : ``ratio`` tel quel."""
+    if ratio is None or puissance_kwc is None or sum(int(o.get('quantite') or 0) for o in onduleurs) < 2:
+        return ratio
+    total = 0.0
+    for rang, ligne in enumerate(onduleurs):
+        ac_kw = ac_premier if rang == 0 else _nombre(_onduleur_lu(company, ligne.get('produit'))[0].get('ac_kw'))
+        if not ac_kw:
+            return ratio
+        total += ac_kw * int(ligne.get('quantite') or 0)
+    return min(ratio, round(puissance_kwc / total, 3)) if total else ratio
+
+
 def verdicts_electriques(company, design, onduleurs, puissance_kwc):
     """ACAL2016 — ``{ratio_dc_ac, capacite_hybride, longueur_chaine}`` de l'option dont la
     conception électrique ``design`` porte l'onduleur (``onduleurs`` : ses lignes, forme
@@ -106,7 +122,7 @@ def verdicts_electriques(company, design, onduleurs, puissance_kwc):
                                dc_max_kwc=fiche.get('dc_max_kwc'))
     ac_kw = _nombre(materiel.get('ac_kw')) or _nombre(fiche.get('ac_kw')) or 0.0
     evaluation = SimpleNamespace(nombre=nombre, puissance_ac_kw=nombre * ac_kw)
-    ratio = _nombre(design.get('ratio_dc_ac'))
+    ratio = _ratio_des_retenus(company, _nombre(design.get('ratio_dc_ac')), onduleurs, ac_kw, _nombre(puissance_kwc))
     return {
         'ratio_dc_ac': (_verdict_ratio(ratio, evaluation, SimpleNamespace(entree=SimpleNamespace(onduleur=onduleur)),
                                        _reglages_electriques(company)) if ratio is not None else None),
@@ -464,6 +480,14 @@ CODE_DESIGNATION_HORS_CATALOGUE = 'designation_hors_catalogue'
 MESSAGE_HORS_CATALOGUE = ('Le matériel désigné « %s » n\'est plus au catalogue de vente : la conception utilise le '
                           'matériel choisi par le moteur. Désignez un autre produit à l\'étape Électrique, ou '
                           'remettez celui-ci en vente dans Stock.')
+#: Lot 90 (jumeau d'ACAL2052) — la vraie cause d'un produit de la société NON archivé : « plus au catalogue » serait
+#: faux. ``%s`` : le nom, la cause, le geste.
+MESSAGE_DESIGNATION_ECARTEE = ('Le matériel désigné « %s » %s : la conception utilise le matériel choisi par le '
+                               'moteur. %s, ou désignez un autre produit à l\'étape Électrique.')
+CAUSE_SANS_PRIX = ('n\'a pas de prix de vente', 'Renseignez son « Prix de vente » dans Stock')
+CAUSE_AUTRE_GENRE = {'panneau': ('n\'est pas reconnu comme un panneau', 'Vérifiez son « Rôle de devis » dans Stock'),
+                     'onduleur': ('n\'est pas reconnu comme un onduleur',
+                                  'Vérifiez son « Rôle de devis » dans Stock')}
 #: Rôle de l'étape Électrique → (champ imposé du moteur, genre du vivier).
 _ROLES_DESIGNES = (('module_produit', 'panneau_produit_id', 'panneau'),
                    ('onduleur_produit', 'onduleur_produit_id', 'onduleur'))
@@ -496,17 +520,23 @@ def _designations(company, calepinage_id, lu=None):
         if rc.resoudre_par_id(company, genre, produit_id, entrees=vivier).statut == rc.STATUT_UNIQUE:
             imposes[cle] = produit_id
         else:
-            ecartees.append({'champ': role, 'nom': _nom_produit(company, produit_id)})
+            ecartees.append({'champ': role, **_produit_ecarte(company, produit_id, genre)})
     return imposes, ecartees
 
 
-def _nom_produit(company, produit_id):
+def _produit_ecarte(company, produit_id, genre):
+    """``{nom, cause}`` d'une désignation refusée. ``cause`` : ``None`` = plus au catalogue (supprimé, archivé, d'une
+    autre société) ; sinon ``(constat, geste)`` d'un produit actif sans prix de vente, ou d'un autre genre."""
     from apps.stock.selectors import get_produit_scoped
+    from apps.ventes.domain.catalogue import _has_price
     try:
         produit = get_produit_scoped(company, int(produit_id)) if company is not None else None
     except (TypeError, ValueError):
         produit = None
-    return getattr(produit, 'nom', None) or None
+    nom = getattr(produit, 'nom', None) or None
+    if nom is None or produit.is_archived:
+        return {'nom': nom, 'cause': None}
+    return {'nom': nom, 'cause': CAUSE_AUTRE_GENRE[genre] if _has_price(produit) else CAUSE_SANS_PRIX}
 
 
 def calepinage_du_lead(company, lead, calepinage_id=None, toit=None):
@@ -595,14 +625,15 @@ def designations_du_calepinage(company, calepinage_id, calepinage=None):
     return _designations(company, calepinage_id, calepinage)[0]
 
 
-def designations_ecartees(company, calepinage_id):
+def designations_ecartees(company, calepinage_id, calepinage=None):
     """Relecture E6 B2 — les suppositions (forme du contrat) des désignations du calepinage
     que le catalogue de vente refuse : la conception garde le matériel du moteur et le DIT,
     le produit nommé (jamais son identifiant)."""
     return [{'code': CODE_DESIGNATION_HORS_CATALOGUE, 'champ': e['champ'], 'valeur': None, 'source': 'defaut',
-             'message': (MESSAGE_HORS_CATALOGUE % e['nom'] if e['nom'] else
+             'message': (MESSAGE_DESIGNATION_ECARTEE % (e['nom'], *e['cause']) if e['cause'] else
+                         MESSAGE_HORS_CATALOGUE % e['nom'] if e['nom'] else
                          MESSAGE_HORS_CATALOGUE.replace('« %s »', "à l'étape Électrique"))}
-            for e in _designations(company, calepinage_id)[1]]
+            for e in _designations(company, calepinage_id, calepinage)[1]]
 
 
 # Cliquet ACAL1009 — portes minces pour le reste de ``ventes`` (pur ré-acheminement,
@@ -623,6 +654,32 @@ def relier_calepinage_au_devis_revise(ancien, nouveau, *, user=None):
     from apps.calepinage import services as calepinage_services
 
     return calepinage_services.relier_au_devis_revise(ancien, nouveau, user=user)
+
+
+def synchroniser_sans_changer_une_ligne(devis, user=None):
+    """Lot 90, C14 — la V2 que la révision vient de composer reçoit la pose du calepinage qui lui est lié (document et
+    empreinte, posés par LA resynchronisation) quand celle-ci n'a AUCUNE ligne à changer ; sinon rien n'est écrit et le
+    devis reste « à resynchroniser ». Les études se calculent après, par l'appelant. Vrai : le devis est synchronisé."""
+    from django.db import transaction
+
+    from apps.calepinage.selectors_devis import document_du_devis_lie
+    from apps.ventes.conception.brouillons import empreinte_des_lignes
+    from apps.ventes.domain.resynchronisation import SyncLayoutError, sync_devis_from_layout
+
+    layout = document_du_devis_lie(devis)
+    if not layout:
+        return False
+    avant = empreinte_des_lignes(devis)
+    try:
+        with transaction.atomic():
+            sync_devis_from_layout(devis, layout, user)
+            if empreinte_des_lignes(devis) == avant:
+                return True
+            transaction.set_rollback(True)
+    except SyncLayoutError:
+        pass
+    devis.refresh_from_db()
+    return False
 
 
 def specs_module_du_calepinage(specs, nom):

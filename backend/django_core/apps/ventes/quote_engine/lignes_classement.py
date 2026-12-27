@@ -497,7 +497,7 @@ def _garantie_a_champ_vide(texte, garantie_mois, garantie_production_mois) -> st
     return "".join(s + m for i, (s, m) in enumerate(morceaux) if i not in du_champ[1:])
 
 
-def garantie_imprimee(texte, produit_nom, garantie_mois, garantie_production_mois) -> str:
+def garantie_imprimee(texte, produit_nom, garantie_mois, garantie_production_mois, est_panneau=None) -> str:
     """R104-8, D-ACAL-356 — la garantie imprimée d'une ligne : ses durées sont
     celles des champs STRUCTURÉS de la fiche (les mêmes que les badges), jamais
     une durée tirée du texte libre. Le texte reste, avec ce qu'il dit d'autre
@@ -507,9 +507,10 @@ def garantie_imprimee(texte, produit_nom, garantie_mois, garantie_production_moi
 
     Texte vide : il le reste (le gabarit lit déjà le champ). Champ attendu vide
     (la performance n'est attendue que d'un panneau) :
-    :func:`_garantie_a_champ_vide`."""
+    :func:`_garantie_a_champ_vide`. ``est_panneau`` : le verdict d'une ligne dont le devis est connu."""
     texte = texte or ""
-    if not garantie_mois or (not garantie_production_mois and _is_panel(produit_nom)):
+    est_panneau = _is_panel(produit_nom) if est_panneau is None else est_panneau
+    if not garantie_mois or (not garantie_production_mois and est_panneau):
         return _garantie_a_champ_vide(texte, garantie_mois, garantie_production_mois)
     if not texte.strip():
         return texte
@@ -670,6 +671,9 @@ def _line_to_item(ligne, taux_tva: Decimal, fiches=None, *,
         "courbe_pompe": (getattr(produit, "courbe_pompe", None) or None),
         "_produit_nom": produit_nom,
     }
+    # Lot 90, C8 — posée SEULEMENT sur une prestation qu'on prenait hier pour un panneau.
+    from apps.ventes.domain.classe_ligne import cle_prestation
+    item.update(cle_prestation(ligne))
     # AMOT12 — une ligne SANS quantité (``None``) reste IMPRIMÉE à 0,00 avec
     # sa désignation (une quantité 0 SAISIE reste, elle, omise de la liste
     # comme avant). Clé interne posée SEULEMENT dans ce cas : toute autre
@@ -736,13 +740,15 @@ def _item_du_devis(ligne, taux_tva: Decimal, devis) -> dict:
     P94-03, R104-8, D-ACAL-356 — la garantie imprimée porte les durées
     structurées de la fiche (:func:`garantie_imprimee`), celles figées à l'envoi
     pour un devis envoyé, sauf si :func:`_garde_sa_garantie`."""
+    from apps.ventes.domain.classe_ligne import texte_de_panneau
     from apps.ventes.domain.regles_calcul import protection_fiche_ouverte
     item = _line_to_item(ligne, taux_tva, fiches_figees(devis),
                          protection_fiche=protection_fiche_ouverte(devis))
     if not _garde_sa_garantie(devis):
         item["garantie"] = garantie_imprimee(
             item["garantie"], item["_produit_nom"], item["garantie_mois"],
-            item["garantie_production_mois"])
+            item["garantie_production_mois"],
+            est_panneau=texte_de_panneau(ligne, item["_produit_nom"], devis=devis))
     return item
 
 

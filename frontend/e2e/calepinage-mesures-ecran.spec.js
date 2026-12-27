@@ -4,12 +4,12 @@
 // `CAL_MESURES_ECRIRE=1` écrit calepinage-mesures-ecran.baseline.json ; sinon
 // la spec échoue si une mesure dépasse la base (la base ne remonte qu'à la main).
 // Sans base committée la spec est rouge (voulu : test rouge d'abord).
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execSync } from 'node:child_process'
-import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, poserToitParApi, repondreEnModifiant } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BASE = join(here, 'calepinage-mesures-ecran.baseline.json')
@@ -901,7 +901,7 @@ test('Rejeu 20: cibles tactiles ≥ 44 px — « Type d’arête » sur une lign
 })
 
 // ACAL1818 — le curseur « Heure du soleil » de l'étape Panneaux se touche sur 44 px (pointeur grossier, 390 × 844). Mesure
-// DOM : la zone du champ, jamais sa piste dessinée (6 px). Écrit pour la CI ; la vue client a le même curseur (58-telephone.css).
+// DOM : la zone du champ, jamais sa piste dessinée (6 px). Écrit pour la CI ; la vue client a le même curseur (56-coque-responsive.css).
 test('ACAL1818: curseur « Heure du soleil » ≥ 44 px de haut à 390 × 844 (pointeur grossier)', async ({ browser }) => {
   test.setTimeout(600_000)
   const contexte = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 })
@@ -1248,7 +1248,7 @@ test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390
   for (const [id, toit] of [[vide, false], [avecToit, true]]) {
     for (const taille of TAILLES_LOT48.slice(1)) {
       await ouvrirAtelier(page, id, taille)
-      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: 'Position approximative : centre de Casablanca' }), 'le bandeau du site non localisé est posé').toBeVisible({ timeout: 60_000 })
+      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: toit ? 'au centre de Casablanca, pas sur le toit tracé' : 'Position approximative : centre de Casablanca' }), 'le bandeau du site non localisé est posé').toBeVisible({ timeout: 60_000 })
       await page.getByTestId('cal-etape-toit').click()
       await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
       fautes.push(...await mesurerScene(page, `Site non localisé${toit ? ' avec toit' : ''}`, taille, { toit }))

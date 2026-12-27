@@ -8,9 +8,13 @@ const DUREE_MS = 60000
 // Stockage refusé par le navigateur (navigation privée) : la phrase n'est alors dite qu'une fois.
 const sansStockage = (erreur) => console.debug('Succès du devis non gardé', erreur)
 
-/** La phrase, faite des seules valeurs SERVIES (aperçu confirmé, version créée) : une valeur absente est omise. */
-export function phraseSuccesDevis(apercu, version) {
+const sansLigneChangee = (version, ecriture) => !version && ecriture?.lignes_modifiees === 0 && !ecriture.lignes_ajoutees
+
+/** La phrase, faite des seules valeurs SERVIES (aperçu confirmé, version créée) : une valeur absente est omise.
+    B46 (lot 90) — `ecriture` = la réponse de la mise à jour : aucune ligne touchée ne se dit jamais « mis à jour ». */
+export function phraseSuccesDevis(apercu, version, ecriture = null) {
   const reference = version?.reference || apercu?.reference
+  if (sansLigneChangee(version, ecriture)) return `Devis ${reference ? `${reference} ` : ''}: aucune ligne n’a changé.`
   const detail = []
   if (apercu?.panneaux != null) {
     detail.push(`${formatNumber(apercu.panneaux)} panneau${apercu.panneaux > 1 ? 'x' : ''}`)

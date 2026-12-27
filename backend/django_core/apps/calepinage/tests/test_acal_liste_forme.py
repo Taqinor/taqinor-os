@@ -200,6 +200,47 @@ class RechercheDeLaListeTest(BaseApiCalepinage):
         self.assertNotIn(etranger.pk,
                          self._ids(reference_calepinage(etranger)))
 
+    def test_lot90_toutes_les_pages_se_lisent_avec_des_dossiers_abimes(self):
+        """Lot 90, A18 — aucune page ne répond 500 : résultat nul ou qui n'est pas un objet, document illisible,
+        verdict abîmé, devis supprimé, module hors catalogue, lead disparu. Chaque dossier est servi une fois."""
+        pose = {'version': 2, 'zones': [{'id': 'z', 'moduleId': 'x', 'geometry': {'count': 6, 'kwc': 'abc'}}],
+                'modules': [{'id': 'x', 'produitId': 99999999, 'pmaxWc': 'n/a'}]}
+        abimes = [{}, {'lead_id': 99999999}, {'roof_layout': pose}]
+        abimes += [{'roof_layout': pose, 'layout_hash': 'a' * 64, 'resultat': resultat} for resultat in (
+            None, [], 'texte', 7, {'production': 'x'}, {'production': {'total': []}}, {'pose': [], 'simulation': 'x'},
+            {'production': {'total': {'p50_kwh': 'abc'}, 'mensuel': 3}, 'simulation': {'calcule_le': 'hier'}},
+            {'production': {'total': {'p50_kwh': 9000, 'kwc': 'x'}}, 'pose': {'total_modules': 'six', 'kwc': []},
+             'simulation': {'hash_entree': 5, 'calcule_le': 12, 'empreintes': []}},
+            {'approbation': 'x', 'electrique': [], 'entree_electrique': 'x'})]
+        abimes += [{'roof_layout': document} for document in (
+            None, [], 'texte', {'zones': 'x'}, {'zones': [None, 'x', {'geometry': [], 'vertices': 'x'}]},
+            {'zones': [{'vertices': [[1], 'a', None]}], 'poseSurfaces': [None, {'engine': 'x'}], 'outline': [1]},
+            {'zones': [], 'poseSurfaces': 'x', 'modules': 'x', 'pin': 'x'})]
+        entete = {'hash_entree': 'h', 'parties': {'pertes': 'x', 'electrique': 3, 'reglages': None}}
+        abimes += [dict(champs, roof_layout=pose, resultat={
+            'production': {'total': {'p50_kwh': '1e999'}}, 'simulation': entete, 'entree_electrique': [1],
+            'raccordement_saisie': 'x'}) for champs in ({'pertes': 'x'}, {'pertes': {'a': 1}}, {'pertes': [None, 'x']})]
+        abimes += [{'dernier_verdict': verdict} for verdict in ([], 'x', {}, {'a_regler': 'x', 'lu_le': 3})]
+        attendus = list(Calepinage.objects.filter(company=self.company).values_list('pk', flat=True))
+        for rang, champs in enumerate(abimes):
+            attendus.append(Calepinage.objects.create(
+                company=self.company, titre='Abîmé %02d' % rang, **dict({'client': self.client_a}, **champs)).pk)
+        devis = Devis.objects.create(company=self.company, client=self.client_a, reference='DEV-202612-0918')
+        lie = Calepinage.objects.create(company=self.company, client=self.client_a, titre='Devis supprimé',
+                                        devis=devis, roof_layout=pose)
+        attendus.append(lie.pk)
+        Devis.objects.filter(pk=devis.pk).delete()
+        lus = []
+        for page in range(1, 40):
+            reponse = self.api.get(URL, {'page_size': 3, 'page': page})
+            if reponse.status_code == 404:
+                break
+            self.assertEqual(reponse.status_code, 200, 'page %d : %s' % (page, getattr(reponse, 'data', '')))
+            lus += [ligne['id'] for ligne in self._lignes(reponse)]
+        self.assertEqual(sorted(lus), sorted(attendus))
+        # L'appel du constat : la taille de page est plafonnée, une page au-delà de la dernière est un 404 dit.
+        self.assertEqual([self.api.get(URL, {'page_size': 300, 'page': n}).status_code for n in (1, 2)], [200, 404])
+
     def test_une_reference_inconnue_ne_rend_rien(self):
         self.assertEqual(self._ids('CAL-2601-9999'), set())
 

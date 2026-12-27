@@ -764,36 +764,11 @@ _USAGE_D_INSTRUMENT = (
     r"(?:amp[èe]rem[ée]triques?|thermiques?|infrarouges?|num[ée]riques?|multifonctions?|digita(?:l|le|ux|les)"
     r"|(?:de\s+la|de|du|des)\s+(?:terre|boucle|courbes?|mesures?|r[ée]seau|tension|courant|installations?|prises?)"
     r"|d['’](?:isolement|[ée]nergie|installations?|irradiance)|mod[èe]le|type|ref|r[ée]f[ée]rence)")
-_PRENOM = (
-    r"(?:karim|kamal|kamel|mohamm?ed|mohamed|mehdi|ahmed|hamid|hamza|hassan|hasan|hicham|hocine|houssam|hussein|hussine"
-    r"|h[ou]ss?a[iï]n|youssef|yousse?f|yassine?|younes?|yasser|yahya|ali|omar|othmane?|osman|said|sa[iï]d|samir"
-    r"|salah|salim|sami|soufiane?|tarik|tariq|taha|rachid|r[ée]da|redouane?|rida|abdel\w*|abdou\w*|abder\w*|adil"
-    r"|adam|amine?|anas|anouar|aziz|ayoub|badr|bilal|brahim|ibrahim|driss|idriss|fouad|farid|faical|fay[cç]al|ismail"
-    r"|isma[iï]l|jamal|jalal|jaouad|jawad|khalid|larbi|mustapha|mostafa|moustapha|mounir|mourad|moha|nabil|noureddine"
-    r"|nordine|oussama|simo|walid|zakaria|zouhair|ziad|max|marc|jean|pierre|paul|fatima|fatiha|khadija|zineb|zohra"
-    r"|sara|salma|nadia|naima|na[iï]ma|leila|la[iï]la|latifa|hanane?|hind|houda|imane?|asmaa?|amina|aicha|a[iï]cha"
-    r"|meryem|maryam|mariam|malika|samira|sanaa?|siham|souad|loubna|ghita|kenza|rim|rania|nisrine)")
-#: Le mot capitalisé qui n'est PAS une marque : une personne, l'argent, ou un mot
-#: courant que seul le début de phrase capitalise (« Prends 4500 », « Reste 8500 »).
-_PAS_UNE_MARQUE = (
-    rf"(?:{_PRENOM}|{_NOM_D_ARGENT}|\w+(?:ez|er|ers|é|ée|és|ées|oirs?|ages?|[ts]ions?|ments?|erie)\b"
-    r"|restes?|totale?|totaux|sommes?|montants?|cash|esp[èe]ces?"
-    r"|liquide|esp|prends?|prendre|voir|vu|demandes?|donnes?|dit|dis|dire|mets?|mettre|fais|faire|fait|laisses?|veut"
-    r"|veux|propose|offre|accord|ok|oui|non|environ|pour|avec|chez|contre|entre|jusqu|moins|plus|encore|autour|vers"
-    r"|sous|sur|dans|par|sans|et|ou|soit|donc|puis|mais|il|elle|on|le|la|les|un|une|des|du|de|au|aux|ce|cette|son|sa"
-    r"|ses|mon|ma|leur|notre|votre|ici|total|maximum|minimum|max|min|forfait|main|pose|transport|nacelle"
-    r"|gasoil|carburant|repas|p[ée]age|taxi|camion|grue|peinture|ma[çc]ons?|\w+iciens?|sous-?traitants?|parts?"
-    r"|valeurs?|villa|client|patron|chef|gardien|voisin|monsieur|madame|si|sidi|lalla|haj"
-    r"|hajj?a?|mme|mr|dhs?|mad|euros?|ttc|ht|px)")
-
-
 #: Un contexte qui rend un nombre nu TECHNIQUE, donc lisible. ``formes`` : celles de
 #: ``_FORMES_DE_PRIX`` qu'il protège. ``place`` : ``apres`` (collé derrière le nombre),
 #: ``avant`` (dans le segment, jusqu'au nombre), ``segment`` (dans le segment),
-#: ``marque`` (comme ``avant``, pour quatre chiffres tout juste et sans un mot
-#: d'argent dans le segment), ``mot`` (le mot, sans espace, qui porte le
-#: nombre), ``nombre`` (l'écriture du nombre elle-même), ``texte`` (la valeur
-#: entière).
+#: ``mot`` (le mot, sans espace, qui porte le nombre), ``nombre`` (l'écriture
+#: du nombre elle-même), ``texte`` (la valeur entière).
 Contexte = namedtuple('Contexte', 'nom formes place motif')
 
 
@@ -850,16 +825,11 @@ CONTEXTES_TECHNIQUES = (
               rf"|\d+\s?mm[²2]?))*\s*[:(]?\s*$"),
     _contexte('modèle d\'appareil', 'compact', 'avant',
               rf"\b{_MATERIEL_NOMME}(?:\s+(?:de|hybrides?|lithium|{_PHASES}))*\s+$"),
+    # Une marque ou un outil LISTÉ, jamais un nom propre quelconque : rien ne
+    # distingue « Bennani 4500 » d'une marque et de son modèle.
     _contexte('instrument / modèle', 'compact', 'avant',
-              rf"\b(?i:{_INSTRUMENT})(?:\s+(?:(?i:{_USAGE_D_INSTRUMENT})\b"
-              rf"|(?!(?i:{_PAS_UNE_MARQUE})\b)[A-ZÀ-Ý][\w-]*)){{0,3}}\s+$", casse=True),
-    # « Marque + nombre » en général. Après « vu avec », « chez », « pour » ou
-    # un titre, le nom propre est une personne, et le nombre son prix.
-    _contexte('marque et modèle', 'compact', 'marque',
-              r"(?<![\w'’-])(?<!(?i:vu avec) )(?<!(?i:voir avec) )(?<!(?i:chez) )(?<!(?i:pour) )"
-              r"(?<!(?i:client) )(?<!(?i:mme) )(?<!(?i:mr) )"
-              rf"(?<!(?i:si) )(?<!(?i:par) )(?<!(?i:voir) )(?<!M\. )(?<!(?i:à) )(?!(?i:{_PAS_UNE_MARQUE})\b)"
-              r"[A-ZÀ-Ý][a-zà-ÿ]+(?:\s+[A-Z]{1,3})?\s+$", casse=True),
+              rf"\b(?i:{_INSTRUMENT})(?:\s+(?:(?i:{_INSTRUMENT}|{_USAGE_D_INSTRUMENT})\b"
+              r"|(?!DH|HT|PX)[A-Z]{1,2}\b)){0,3}\s+$", casse=True),
     _contexte('pièce « montant »', 'long', 'avant', r"\bmontants?\s+(?:(?:gauche|droit|central)\s+)?$"),
     _contexte('manque déjà jugé', 'long', 'avant', r"\bmanque(?:nt)?\s+(?:encore\s+|toujours\s+)?$"),
     # Un calibre en K : le matériel nommé, l'article ou le geste de pose.
@@ -920,9 +890,6 @@ def contexte_technique(texte, debut, fin, forme, segment=None):
             trouve = motif.match(texte, fin)
         elif contexte.place == 'avant':
             trouve = motif.search(texte, gauche, debut)
-        elif contexte.place == 'marque':
-            trouve = (fin - debut == 4 and not _ARGENT_ET_POURCENT.search(texte, gauche, droite)
-                      and motif.search(texte, gauche, debut))
         elif contexte.place == 'segment':
             trouve = motif.search(texte, gauche, droite)
         elif contexte.place == 'nombre':

@@ -59,6 +59,7 @@ import { suivreAlt } from './altTracker';
 import { activerSuiviSite, localiserSite, localiserSiTraceVisible, etatSite } from './provenanceEpingle'; // T4-U4-013
 import { dateImageCapturee, lireImageCapture, noterSaisieRefusee, poserImageCapture } from './imageCapture'; // ACAL509
 import { atelierEnLectureSeule } from './lectureSeule';
+import { compte } from './accord';
 
 /**
  * WJ41 — libellés/messages de statut de la carte/géocodeur, tous LOCALISABLES.
@@ -98,7 +99,7 @@ export const CAPTURE_STRINGS_FR: CaptureStrings = {
   pointWouldCross: 'Ce point croiserait votre tracé — placez-le ailleurs pour garder un contour simple.',
   doubleClickToClose: 'Double-cliquez (ou « Terminer ») pour fermer le toit et lancer le calcul.',
   cornerPlaced: (n) => `Coin ${n} placé — continuez à tracer le contour.`,
-  lastPointUndone: (n) => `Dernier point annulé — ${n} coin(s) restant(s). Continuez le tracé.`,
+  lastPointUndone: (n) => `Dernier point annulé — ${compte(n, 'coin restant')}. Continuez le tracé.`,
   clickCornersToClose: 'Cliquez les coins de votre toit. Double-cliquez pour fermer et lancer le calcul.',
   searchingAddress: 'Recherche de l’adresse…',
   addressNotFound: 'Adresse introuvable. Précisez la ville ou déplacez la carte à la main.',
@@ -1553,7 +1554,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
         if (ctx.vertices.length < 3) {
           return {
             ok: false,
-            motif: `Contour non fermé : il faut au moins 3 coins (${ctx.vertices.length} posé(s)). Continuez à tracer.`,
+            motif: `Contour non fermé : il faut au moins 3 coins (${compte(ctx.vertices.length, 'posé')}). Continuez à tracer.`,
           };
         }
         if (!finishBtn || finishBtn.disabled) {

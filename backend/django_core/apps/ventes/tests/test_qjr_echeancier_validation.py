@@ -983,6 +983,46 @@ class ApiEcheancierVente(TestCase):
         self.assertEqual(lignes_passe_outre(devis.pk).count(), 1)
         self.assertEqual(notes.count(), 1)
 
+    def test_echeancier_identique_ni_passe_outre_ni_trace(self):
+        """C-APOD-008 — les mêmes tranches renvoyées sur un refusé ou un
+        expiré : 200 sans question, sans ligne ni note, l'échéancier stocké
+        intact (nul compris). Une tranche différente garde la garde."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, make_directeur, traces_passe_outre)
+        directeur = make_directeur(self.company, 'echeancier_po_dir7')
+        identiques = [
+            {'cle': e['type'], 'libelle': e['libelle'], 'unite': e['unite'],
+             'valeur': f"{e['pct_or_montant']}.00"}
+            for e in ECHEANCIER_30_60_10]
+        change = [dict(identiques[0], valeur='40.00'),
+                  dict(identiques[1], valeur='50.00'), identiques[2]]
+        renomme = [dict(identiques[0], libelle='Avance'), *identiques[1:]]
+        for rang, statut in enumerate(('refuse', 'expire')):
+            devis = self._388(f'DEV-PO-ECH-7{rang}', statut=statut)
+            url = f'/api/django/ventes/devis/{devis.id}/echeancier/'
+            for user, entete in ((directeur, ENTETE_PASSE_OUTRE),
+                                 (directeur, {}), (self.user, {})):
+                with self.subTest(statut=statut, entete=bool(entete)):
+                    r = self._api(user).put(url, {'tranches': identiques},
+                                            format='json', **entete)
+                    self.assertEqual(r.status_code, 200, r.data)
+                    self.assertEqual(traces_passe_outre(devis.pk), (0, 0))
+                    devis.refresh_from_db()
+                    self.assertEqual(devis.echeancier, ECHEANCIER_30_60_10)
+            for traces, tranches in enumerate((change, renomme), start=1):
+                r = self._put(devis, tranches)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertNotIn('passe_outre', r.data)
+                r = self._put(devis, tranches, user=directeur)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertEqual(r.data['passe_outre'], 'directeur')
+                r = self._api(directeur).put(
+                    url, {'tranches': tranches}, format='json',
+                    **ENTETE_PASSE_OUTRE)
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(traces_passe_outre(devis.pk),
+                                 (traces, traces))
+
     def test_tranche_en_brouillon_le_directeur_remet_les_pourcentages(self):
         """D1 — l'acompte n'est qu'en BROUILLON : l'équipe est refusée, le
         Directeur remet 30 / 60 / 10 % (tracé), la facture garde son montant ;

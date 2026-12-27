@@ -1,0 +1,42 @@
+{
+ "appel": "ECR role commercial-responsable historique",
+ "compte": "commercial-responsable",
+ "corps": [
+  {
+   "attachment_filename": null,
+   "attachment_mime": null,
+   "attachment_url": null,
+   "body": null,
+   "bulk": false,
+   "created_at": "<masque>",
+   "field": "telephone",
+   "field_label": "Téléphone",
+   "id": "activite?#1",
+   "kind": "modification",
+   "new_value": "212662000999",
+   "old_value": "+212662000007",
+   "outcome": "",
+   "pinned": false,
+   "user_nom": "golden-ecr-resp"
+  },
+  {
+   "attachment_filename": null,
+   "attachment_mime": null,
+   "attachment_url": null,
+   "body": null,
+   "bulk": false,
+   "created_at": "<masque>",
+   "field": "whatsapp",
+   "field_label": "WhatsApp",
+   "id": "activite?#2",
+   "kind": "modification",
+   "new_value": "212662000999",
+   "old_value": "+212662000007",
+   "outcome": "",
+   "pinned": false,
+   "user_nom": "golden-ecr-resp"
+  }
+ ],
+ "journal": [],
+ "statut": 200
+}

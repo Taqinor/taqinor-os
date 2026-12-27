@@ -249,7 +249,16 @@ describe('ACAL2088 — la boîte « Appliquer ces réglages à… » et le pan e
       expect(cases[0].parentElement!.textContent).toBe(motifPanExistant(areas[1], 1));
       for (const c of cases) c.checked = true; // même cochée de force, la case désactivée n'est pas une cible
       boite.querySelector<HTMLButtonElement>('[data-report="ok"]')!.click();
-      expect(boite.querySelector('#rp9-pan-report-note')!.textContent).toBe('1 pans seront re-pavés.');
+      expect(boite.querySelector('#rp9-pan-report-note')!.textContent).toBe('1 pan sera re-pavé.');
+    } finally { fermer(); }
+  });
+
+  it('Lot 90 — la note s’accorde : « 2 pans seront re-pavés. »', () => {
+    const { boite, fermer } = ouvrirBoiteReport([panDeTest('area-1', { label: 'Zone 1' }), panDeTest('area-2', { label: 'Zone 2' }), panDeTest('area-3', { label: 'Zone 3' })]);
+    try {
+      for (const c of boite!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) c.checked = true;
+      boite!.querySelector<HTMLButtonElement>('[data-report="ok"]')!.click();
+      expect(boite!.querySelector('#rp9-pan-report-note')!.textContent).toBe('2 pans seront re-pavés.');
     } finally { fermer(); }
   });
 });

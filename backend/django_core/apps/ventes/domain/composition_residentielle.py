@@ -14,6 +14,7 @@ NOM DU LOGGER FIGÉ sur ``apps.ventes.services`` (voir ``composition.py``).
 from decimal import Decimal
 import logging
 import math
+import re
 
 from core.money import quantize_mad
 
@@ -334,11 +335,33 @@ def _candidats_portes(candidats, sans_onduleur_de_stockage, avertir):
     return []
 
 
+def _kit_par_la_fiche(produit):
+    """Une fiche « structure » posée sur toiture inclinée : c'est elle qui tient les modules affleurants. Un article
+    au rôle C&I (``structure_ci``) sert l'autre moteur, jamais celui-ci."""
+    fiche = getattr(produit, 'fiche_technique', None)
+    return (getattr(fiche, 'type_fiche', '') == 'structure' and not getattr(produit, 'role_ci', '')
+            and getattr(fiche, 'struct_type_pose', '') == 'toiture_inclinee')
+
+
+def est_kit_de_fixation(designation, produit=None):
+    """ACAL927, lot 90 (A11) — le kit de fixation des modules affleurants : la FICHE du produit d'abord, un rôle
+    déclaré qui dit autre chose l'écarte, le nom en dernier (« kit » et « fixation », avec ou sans « de » : le
+    catalogue réel dit « Kit fixation toiture » ; jamais un kit de batterie, d'onduleur ou au sol)."""
+    from core.product_roles import role_declare
+
+    if _kit_par_la_fiche(produit):
+        return True
+    role = role_declare(getattr(produit, 'role_devis', None)) or 'accessoires'
+    if not role.startswith(('structure', 'accessoires')):
+        return False
+    mots = set(re.findall(r'[a-z]+', _sans_accents(designation or '')))
+    return {'kit', 'fixation'} <= mots and not mots & {'batterie', 'batteries', 'onduleur', 'onduleurs', 'sol'}
+
+
 def _kit_de_fixation(tarifes):
-    """ACAL927 — le premier produit TARIFÉ dont le nom contient « kit de
-    fixation » (repérage par mot-clé nommé, aucune classe neuve), ou ``None``."""
-    return next((p for p in tarifes
-                 if 'kit de fixation' in (getattr(p, 'nom', '') or '').lower()), None)
+    """ACAL927 — le premier kit TARIFÉ, celui que sa fiche prouve avant celui que son nom annonce, ou ``None``."""
+    kits = [p for p in tarifes if est_kit_de_fixation(getattr(p, 'nom', ''), p)]
+    return min(kits, key=lambda p: not _kit_par_la_fiche(p), default=None)
 
 
 def _ajouter_structure_socle_et_kit(ajouter, premier, avertir, role_structure_du_produit, *,

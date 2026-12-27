@@ -132,3 +132,19 @@ class TestMultiTenant(Zpur1Base):
         resp = autre_api.post(
             f'/api/django/stock/bons-commande-fournisseur/{bc.id}/facturer/')
         self.assertEqual(resp.status_code, 404)
+
+    def test_lot90_acal1255_un_technicien_lit_la_politique_jamais_le_prix_d_achat_ni_la_marge(self):
+        """Lot 90, A48 (ACAL1255, D-ALEC-6) — fiche et liste des produits lues par le rôle Technicien du registre."""
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        tech = _user(self.company, 'zpur1-tech', permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Technicien']))
+        User.objects.filter(pk=tech.pk).update(role_legacy='normal')
+        api, produit = _api(User.objects.get(pk=tech.pk)), Produit.objects.filter(company=self.company).first()
+        liste = api.get('/api/django/stock/produits/')
+        fiche = api.get(f'/api/django/stock/produits/{produit.pk}/')
+        self.assertEqual((liste.status_code, fiche.status_code), (200, 200))
+        lignes = getattr(liste.data, 'get', lambda *_: liste.data)('results', liste.data)
+        self.assertTrue(lignes)
+        for corps in (fiche.data, *lignes):
+            self.assertNotIn('prix_achat', corps)
+            self.assertNotIn('marge_pct', corps)
+        self.assertEqual(fiche.data['politique_facturation_achat'], produit.politique_facturation_achat)

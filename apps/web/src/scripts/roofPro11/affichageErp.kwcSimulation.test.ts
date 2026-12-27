@@ -15,6 +15,7 @@ import { cePanEstLeSite, kwcDuSite } from './tailleConception';
 import { noteTailleAuto } from './tailleAuto';
 // @ts-ignore — LA fonction de l'ERP (injectée dans l'atelier par la page hôte), module JavaScript sans types
 import { productionHorsPose } from '../../../../../frontend/src/features/calepinage/productionDeLaPose';
+import { accord, compte } from './accord';
 
 const fr = (n: number) => n.toLocaleString('fr-FR');
 const SIM_11_36 = { simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
@@ -434,5 +435,17 @@ describe('P08-1 — « Affiner ma consommation » : ni kWh, ni MAD, ni taux pour
     const vu = rendre({ roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 240 });
     attendreRien(vu, vu.ligne!.split('votre pose ')[1]?.split(' n’est')[0] ?? '?');
     expect(vu.ligne).toContain('25°');
+  });
+});
+
+describe('lot 90 (B9) — l’aide de pluriel unique du calepinage', () => {
+  it('singulier en dessous de 2, chaque mot accordé, forme irrégulière donnée, nombre à la française', () => {
+    expect([compte(0, 'module'), compte(1, 'module'), compte(24, 'module sélectionné')])
+      .toEqual(['0 module', '1 module', '24 modules sélectionnés']);
+    expect([compte(1, 'panneau retiré'), compte(3, 'panneau retiré')]).toEqual(['1 panneau retiré', '3 panneaux retirés']);
+    expect([accord(1, 'obstacle repose', 'obstacles reposent'), accord(2, 'obstacle repose', 'obstacles reposent')])
+      .toEqual(['obstacle repose', 'obstacles reposent']);
+    expect(accord(1.4, 'heure')).toBe('heure');
+    expect(compte(1200, 'panneau').replace(/\s/g, ' ')).toBe('1 200 panneaux');
   });
 });

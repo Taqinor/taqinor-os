@@ -118,7 +118,7 @@ describe('PanneauDetectionToit (ACAL488)', () => {
     fireEvent.click(poser)
     expect(ajouterObstacleDepuisContour).toHaveBeenCalledTimes(1)
     expect(ajouterObstacleDepuisContour).toHaveBeenCalledWith(proposes[0].contour_lnglat, proposes[0].type)
-    expect(await screen.findByTestId('cal-detection-message')).toHaveTextContent('1 obstacle(s) posé(s)')
+    expect(await screen.findByTestId('cal-detection-message')).toHaveTextContent('1 obstacle posé')
   })
 
   /* ACAL1446 — chaque case a une zone cliquable de 44 × 44 px (la case dans sa cible, dans son libellé). */

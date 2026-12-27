@@ -25,6 +25,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import { phraseSansTrou } from './phraseServie'
 import PretAEnvoyer from './PretAEnvoyer'
 import { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
@@ -35,6 +36,7 @@ import ColonneDocuments from '../documents/ColonneDocuments'
 import { LIBELLE_LECTURE_PRET, publierLecturePret, signalerPoseDifferente } from './lecturePretAEnvoyer'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
+import { publierResultat } from '../atelier/resultatPartage'
 import {
   ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
 } from './PretAEnvoyer.helpers'
@@ -129,7 +131,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
         <PretAEnvoyer testIdCompte="compte" calepinageId={108} filtre="electrique" court />
       </MemoryRouter>,
     )
-    expect(await screen.findByTestId('compte')).toHaveTextContent('6 points à régler')
+    expect(await screen.findByTestId('compte')).toHaveTextContent(/^6 points à régler \(électrique\)$/) // B44 : le compte dit sa portée
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('6 à régler'))
     // Décision fondateur 15/12 : UN seul compte visible (« 6 à régler ») ; le détail se déplie sans second compte.
     const resume = screen.getByTestId('cal-pret-bons').querySelector('summary')
@@ -1100,6 +1102,15 @@ describe('PretAEnvoyer — un détail long se coupe et se déplie (ACAL1725)', (
     cleanup()
   })
 
+  it('B58 — un refus qui nomme le réglage (étape, onglet, mode) se lit ENTIER sans clic, raison et suite comprises', () => {
+    const texte = 'Champ au sol « Champ au sol » : renseignez « Module — puissance (Wc) » dans l’étape Toit, onglet Terrain (mode Expert) — sans elle, ses 24 modules ne peuvent pas être chiffrés. Puis relancez « Générer le devis ».'
+    render(<RefusReplie texte={texte} testId="refus-chemin" role="alert" />)
+    const detail = screen.getByRole('alert')
+    expect([detail.textContent, detail.dataset.long, detail.querySelector('[aria-hidden="true"]')]).toEqual([texte, 'non', null])
+    expect(screen.queryByTestId('refus-chemin')).toBeNull() // aucun « Voir le détail »
+    cleanup()
+  })
+
   it('lot 69 : sans fin de phrase dans la limite, la coupe ne sépare pas un nombre de son unité', () => {
     const texte = 'Le courant de court-circuit des panneaux est de 111,5 A alors que cet onduleur accepte au plus 22,0 A par entrée sans autre réglage possible'
     render(<RefusReplie texte={texte} testId="refus-chiffre" role="alert" />)
@@ -1202,6 +1213,21 @@ describe('PretAEnvoyer — jamais « Prêt à envoyer » sur un contrôle non jo
     const badge = screen.getByTestId('cal-pret-a-envoyer').querySelector('.cdoc-badge')
     expect(badge).toHaveTextContent('2 contrôles non calculés')
     expect(badge.dataset.ton).toBe('non_calcule')
+  })
+
+  it('B28 — aucune chaîne : « Une seule orientation par entrée » n’a rien lu, elle n’est pas « bonne »', async () => {
+    const sansChaine = ['tension_froid', 'tension_chaud', 'courant_entree'].map((code) => ({ ...SANS_CHAINE, code }))
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ligne(modeleOk, 'orientation_mppt'), ...sansChaine]))
+    monter({ calepinageId: 704, groupes: true })
+    expect(await screen.findByTestId('compte')).toHaveTextContent('0 contrôle sur 4 est bon.')
+  })
+
+  it.each([
+    ['Panneaux posés au calepinage — → 30', 'Panneaux posés au calepinage : 30 (rien d’enregistré avant)'],
+    ['Recalculé : Facture 900 → — ; HMT (m) — → 40', 'Recalculé : Facture 900, retiré depuis ; HMT (m) : 40 (rien d’enregistré avant)'],
+    ['Facture hiver 900 → 1 200 MAD — sans délai', 'Facture hiver 900 → 1 200 MAD — sans délai'],
+  ])('B28 — une phrase servie à trou se lit : « %s »', (servie, lue) => {
+    expect(phraseSansTrou(servie)).toBe(lue)
   })
 
   it('carte simple : « 2 contrôles non calculés » sous le titre', async () => {
@@ -1427,6 +1453,16 @@ describe('Prêt à envoyer ? sur un devis signé (P95-03)', () => {
   })
 })
 
+describe('Lot 90 (B61) — un point qui ne ferme que l’envoi ne dit pas « bloque le devis »', () => {
+  it.each([['ombrage_chiffre', false], ['kwh_declare', false], ['pans_superposes', true], ['verdict_electrique', true]])('%s', async (code, refuseLeDevis) => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ligne(modeleBloquant, code)]))
+    monter({ calepinageId: 9061, groupes: true })
+    await waitFor(() => expect(screen.getByTestId('cal-pret-a-envoyer')).toHaveTextContent(refuseLeDevis
+      ? 'Ce point bloque le devis : à régler avant de le générer.'
+      : 'Ce point bloque l’envoi au client : le devis peut être mis à jour, pas envoyé.'))
+  })
+})
+
 describe('M3 (lot 69) — « Terre et protections » : le motif à côté de « Régler »', () => {
   it('la ligne dit ce qui manque et qui le fait ; « Régler » vise la case', async () => {
     const terre = { ...ligne(modeleBloquant, 'terre_protections'),
@@ -1461,7 +1497,7 @@ describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contr
   it('dit le contrôle qui bloque et le geste qui le lève', async () => {
     publierLecturePret(9101, null, [BLOQUE])
     monter(9101)
-    expect(pastille().textContent).toBe('Bloqué : Terre et protections')
+    expect(pastille().textContent).toBe('À régler avant l’envoi : Terre et protections')
     await userEvent.click(screen.getByTestId('cal-docs-lever'))
     expect(screen.getByTestId('onglet').textContent).toBe('materiel-electrique')
   })
@@ -1516,7 +1552,7 @@ describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contr
     expect(await within(carte).findByText(MESSAGE_ECHEC)).toBeTruthy()
     expect(pastille().textContent).toBe('Contrôle non lu')
     await userEvent.click(within(carte).getByRole('button', { name: 'Réessayer' }))
-    await waitFor(() => expect(pastille().textContent).toBe('Bloqué : Terre et protections'))
+    await waitFor(() => expect(pastille().textContent).toBe('À régler avant l’envoi : Terre et protections'))
   })
 })
 
@@ -1541,9 +1577,57 @@ describe('ACAL1943 — la marge du bouton de la carte Documents', () => {
 
 // Le schéma ne règle rien : « Régler » du ratio panneaux / onduleur mène au choix de l'onduleur.
 describe('« Régler » du ratio panneaux / onduleur', () => {
+  it('B36 — « Dossier électrique · À compléter » sans champ servi : « Régler » mène à la case du raccordement que le motif cite', () => {
+    const verdict = { etape: 'electrique', onglet: 'verdict-electrique', champ: '' }
+    const dossier = (code, phrase) => ({ code: 'verdict_electrique', etat: 'a_regler', cible: verdict, points: [{ code, phrase, cible: verdict }] })
+    expect(cibleDuReglage(dossier('puissance_souscrite', 'Puissance souscrite non saisie')))
+      .toEqual({ etape: 'electrique', onglet: 'raccordement', champ: 'calx244-champ-puissance_souscrite_kva' })
+    expect(cibleDuReglage(dossier('regime_phases', 'Phases non saisies')).champ).toBe('calx244-champ-phases')
+    // Un motif de chaîne n'a pas de case : la cible servie est gardée.
+    expect(cibleDuReglage(dossier('voc_cold_under_vmax', 'Tension trop haute'))).toEqual(verdict)
+  })
+
   it('mène au champ de l’onduleur, pas au schéma', () => {
     expect(cibleDuReglage({ code: 'ratio_dc_ac', etat: 'a_regler', cible: { etape: 'electrique', onglet: 'schema', champ: '' } }))
       .toEqual({ etape: 'electrique', onglet: 'materiel-electrique', champ: 'acal149-champ-onduleur_produit' })
+  })
+})
+
+describe('Lot 90 — ce que la liste affirme', () => {
+  it('B71 — pendant la relecture, la valeur d’avant n’est plus montrée : « en cours de vérification », sans coche', async () => {
+    const mesure = (valeur) => servi([{ ...ligne(modeleOk, 'tension_froid'), valeur_texte: valeur }])
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(mesure('612 V, ancien onduleur'))
+    const { unmount } = monter({ calepinageId: 9071, filtre: 'electrique', court: true })
+    expect(await screen.findByText('612 V, ancien onduleur')).toBeInTheDocument()
+    unmount()
+    let repondre
+    calepinageApi.calepinages.pretAEnvoyer.mockReturnValue(new Promise((ok) => { repondre = ok }))
+    monter({ calepinageId: 9071, filtre: 'electrique', court: true })
+    const vue = await screen.findByTestId('cal-pret-ligne-tension_froid')
+    expect(vue).toHaveTextContent('en cours de vérification')
+    expect(vue).not.toHaveTextContent('612 V')
+    expect(vue).toHaveAttribute('data-etat', 'info')
+    await act(async () => { repondre(mesure('540 V, nouvel onduleur')) })
+    expect(await screen.findByText('540 V, nouvel onduleur')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ombrage_chiffre', 'Bloque l’envoi'], ['terre_protections', 'Bloque le devis'],
+  ])('B72 — la croix rouge de « %s » dit « %s »', async (code, attendu) => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ligne(modeleBloquant, code)]))
+    monter({ calepinageId: `90${code}`, groupes: true })
+    expect((await screen.findByRole('group', { name: 'Légende' })).lastChild).toHaveTextContent(attendu)
+  })
+
+  it('B73 — surface sans puissance de module : le pied annonce le refus et mène au champ, jamais « n’empêche pas le devis »', async () => {
+    const champ = 'Module — puissance (Wc), étape Toit, onglet Champ au sol'
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ligne(modeleARegler, 'pentes_confirmees')]))
+    monter({ calepinageId: 9073, groupes: true })
+    expect(await screen.findByText(/n’empêche pas le devis/)).toBeInTheDocument()
+    act(() => publierResultat(9073, { suppose: [{ code: 'puissance_module_surface', champ, cible: { onglet: 'champ-sol' } }] }))
+    expect(screen.getByText(new RegExp(`À renseigner : ${champ.replace(/[()]/g, '\\$&')}`))).toBeInTheDocument()
+    expect(screen.queryByText(/n’empêche pas le devis/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Régler' })).toBeInTheDocument()
   })
 })
 

@@ -731,6 +731,22 @@ class ConceptionElectriqueEndpointTest(TestCase):
         devis.refresh_from_db()
         self.assertNotEqual(devis.electrical_design_hash, empreinte)
 
+    def test_etude_a_l_identique_aucune_trace_de_passe_outre(self):
+        """C-APOD-008 — accepté : la même étude renvoyée ne trace rien."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, make_directeur, traces_passe_outre)
+        devis = self._make_devis(self.company)
+        self.api.get(self._url(devis))
+        Devis.objects.filter(pk=devis.pk).update(statut="accepte")
+        api = APIClient()
+        api.force_authenticate(make_directeur(self.company, "pv41_dir"))
+        for corps, traces in (({}, 0), ({"ac_m": 33.0}, 1),
+                              ({"ac_m": 33.0}, 1)):
+            resp = api.post(self._url(devis), corps, format="json",
+                            **ENTETE_PASSE_OUTRE)
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertEqual(traces_passe_outre(devis.pk), (traces, traces))
+
     def _cable_au_catalogue(self):
         categorie = Categorie.objects.create(company=self.company, nom="Câbles")
         for section in ("4", "6", "10"):
@@ -1122,6 +1138,33 @@ class VerdictHybrideCalepinageDevisTest(SimpleTestCase):
         self.assertEqual(verdicts['ratio_dc_ac']['borne_source'], SOURCE_BORNE_CAPACITE)
         self.assertIn('fiche constructeur : 40 kWc au plus', verdicts['ratio_dc_ac']['detail'])
         self.assertIs(verdicts['capacite_hybride']['conforme'], True)
+
+    def test_lot90_le_ratio_se_lit_sur_tous_les_onduleurs_retenus(self):
+        """Lot 90, A14 — 15 × 20 kW et 291,72 kWc : 0,97, jamais 14,59 (le champ entier sur un seul appareil)."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.conception import porte_calepinage as porte
+
+        fiches = {7: ({'ac_kw': 20.0, 'dc_max_kwc': 40.0}, SimpleNamespace(nom='Hybride 20 kW', role_devis='')),
+                  8: ({'ac_kw': 10.0}, SimpleNamespace(nom='Réseau 10 kW', role_devis=''))}
+
+        def ratio(lignes, servi=14.586):
+            design = {'ratio_dc_ac': servi, 'chaines': [],
+                      'materiel': {'onduleur': {'designation': 'Hybride 20 kW', 'ac_kw': 20.0}}}
+            with mock.patch.object(porte, '_onduleur_lu', side_effect=lambda _c, pk: fiches[pk]), mock.patch.object(
+                    porte, '_reglages_electriques', return_value={}):
+                return porte.verdicts_electriques(object(), design, lignes, 291.72)['ratio_dc_ac']
+        quinze = [{'produit': 7, 'designation': 'Hybride 20 kW', 'quantite': 15}]
+        juge = ratio(quinze)
+        self.assertEqual((juge['valeur'], juge['conforme']), (0.972, True))
+        self.assertIn('dans la capacité publiée', juge['detail'])
+        self.assertIn('600 kWc au plus', juge['detail'])
+        # Deux modèles : la somme de LEURS puissances, jamais celle du premier.
+        melange = [dict(quinze[0], quantite=10), {'produit': 8, 'designation': 'Réseau 10 kW', 'quantite': 10}]
+        self.assertEqual(ratio(melange)['valeur'], 0.972)
+        # Une pose qui ne raccorde qu'une partie du champ garde SON ratio, plus bas.
+        self.assertEqual(ratio(quinze, servi=0.5)['valeur'], 0.5)
 
     def test_pose_sur_un_autre_onduleur_par_son_role(self):
         from types import SimpleNamespace

@@ -112,6 +112,35 @@ _PRIX_NEGOCIE_REPONSE = inline_serializer('DevisPrixNegocieReponse', {
     'regularisation': serializers.DictField(),
     'reste_a_facturer': serializers.CharField(),
 })
+#: Lot 90 — ce qu'une révision a changé, servi sous ``revision`` avec le devis créé.
+_REVISION_BILAN = inline_serializer('DevisRevisionBilan', {
+    'lignes_changees': inline_serializer('DevisRevisionLigneChangee', {
+        'designation': serializers.CharField(),
+        'avant': serializers.CharField(allow_null=True),
+        'apres': serializers.CharField(allow_null=True),
+        'prix_avant': serializers.CharField(allow_null=True),
+        'prix_apres': serializers.CharField(allow_null=True),
+        'variante': serializers.ChoiceField(choices=['', 'sans', 'avec']),
+        'motif': serializers.CharField(allow_blank=True),
+    }, many=True),
+    'total_ttc_avant': serializers.CharField(),
+    'total_ttc_apres': serializers.CharField(),
+    'non_appliquees': inline_serializer('DevisRevisionNonAppliquee', {
+        'champ': serializers.CharField(), 'raison': serializers.CharField()}, many=True),
+    'simulation_a_relancer': serializers.BooleanField(),
+    'message_simulation': serializers.CharField(allow_blank=True),
+})
+
+
+class DevisReviseSerializer(DevisSerializer):
+    """Forme publiée de « Réviser » : le devis créé et son bilan (la vue assemble les deux)."""
+
+    revision = _REVISION_BILAN
+
+    class Meta(DevisSerializer.Meta):
+        ref_name = 'DevisRevise'
+
+
 _AVENANT_SIGNATURE_REPONSE = inline_serializer(
     'DevisAvenantSignatureReponse', {
         'share_link': serializers.CharField(),
@@ -217,7 +246,7 @@ class DevisCycleActionsMixin:
         câble inhabituelle → 409 ``apercu_a_confirmer`` avec les deux totaux,
         puis le même appel avec ``total_confirme``."""
         from ..domain.cable_dc import ApercuAConfirmer
-        from ..domain.modifiabilite import DevisNonModifiable
+        from ..domain.modifiabilite import DevisNonModifiable, trace_si_change
         from ..domain.pipeline import reappliquer_lead
         from ..utils.corps import valider_corps
         devis = self.get_object()  # borné société
@@ -226,9 +255,10 @@ class DevisCycleActionsMixin:
             return refus
         corps = valider_corps(request, D.TotalConfirmeRequest)
         try:
-            resultat = reappliquer_lead(devis, user=request.user,
-                                        company=request.user.company,
-                                        total_confirme=corps.get('total_confirme'))
+            with trace_si_change(devis, request):
+                resultat = reappliquer_lead(
+                    devis, user=request.user, company=request.user.company,
+                    total_confirme=corps.get('total_confirme'))
         except ApercuAConfirmer as attente:
             return Response(attente.corps, status=status.HTTP_409_CONFLICT)
         except DevisNonModifiable as erreur:
@@ -245,12 +275,14 @@ class DevisCycleActionsMixin:
         """QJR588 — « Garder les valeurs du devis » : l'estampille est
         reposée sur les valeurs COURANTES du lead, rien d'autre (lignes et
         études octet-identiques). Figé → 409 ``devis_fige``."""
+        from ..domain.modifiabilite import trace_si_change
         from ..domain.pipeline import restamper_provenance
         devis = self.get_object()
         refus = self._refus_derive_fige(devis, request)
         if refus is not None:
             return refus
-        restamper_provenance(devis)
+        with trace_si_change(devis, request):
+            restamper_provenance(devis)
         return self._reponse_derive(request, devis, {
             'champs_repris': [], 'corrige_apres_envoi': False,
             'avertissements': []})
@@ -473,7 +505,7 @@ class DevisCycleActionsMixin:
             DevisSerializer(devis, context={'request': request}).data)
 
     @extend_schema(request=None,
-                   responses={201: DevisSerializer, 409: D.ErreurDetail})
+                   responses={201: DevisReviseSerializer, 409: D.ErreurDetail})
     @action(detail=True, methods=['post'], url_path='reviser',
             permission_classes=[IsResponsableOrAdmin])
     def reviser(self, request, pk=None):
@@ -486,15 +518,14 @@ class DevisCycleActionsMixin:
         # est remplacé par LE service de domaine verrouillé. QJR407 (cloneur
         # unique, sept champs, lignes QJR224/QJR84) vit dans ``cloner_devis``,
         # appelé par ``reviser_devis``.
-        from ..conception.brouillons import MiseAJourRefusee, reviser_sur_la_conception
-        from ..domain.revision import RevisionError, reviser_devis
+        from ..conception.brouillons import MiseAJourRefusee, reviser_et_dire
+        from ..domain.revision import RevisionError
         from ..domain.taille import AutoDevisError
         old = self.get_object()
         try:
             # Lane E6e (T4-X5-011) — l'atelier demande la V2 SUR la conception courante du lead.
             sur_la_conception = str(request.data.get('sur_la_conception', '')).lower() in ('1', 'true')
-            nd = (reviser_sur_la_conception(old, request.user) if sur_la_conception
-                  else reviser_devis(old, user=request.user))
+            nd, bilan = reviser_et_dire(old, request.user, sur_la_conception=sur_la_conception)
         except (MiseAJourRefusee, AutoDevisError) as exc:
             motif = (getattr(exc, 'message', None) or str(exc)).rstrip('. ')
             return Response({'detail': "La nouvelle version n'a pas pu suivre la conception du lead (%s) : "
@@ -510,9 +541,9 @@ class DevisCycleActionsMixin:
                                 status=status.HTTP_409_CONFLICT)
             return Response({'detail': exc.message, 'code': exc.code},
                             status=status.HTTP_409_CONFLICT)
-        return Response(
-            DevisSerializer(nd, context={'request': request}).data,
-            status=status.HTTP_201_CREATED)
+        # Lot 90 — le devis créé, et ce que la révision a changé (aucune ligne ne disparaît sans être dite).
+        return Response({**DevisSerializer(nd, context={'request': request}).data, 'revision': bilan},
+                        status=status.HTTP_201_CREATED)
 
     # api-only: l'écran « Prix négocié » arrive avec le panneau de vente (VNT75/VNT79).
     @extend_schema(request=D.PrixNegocieRequest,

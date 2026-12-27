@@ -1,19 +1,16 @@
 /**
  * ACAL891 — la LIMITE de « Remplir automatiquement » et le refus nommé au-delà.
  *
- * C'est le plafond DUR de la maison (2 000 panneaux, décision du 23/10). La limite du PRODUIT n'est plus lue dans
- * `frontend/e2e/calepinage-perf.limite.json` : ce fichier est le seuil du garde de performance, qui ne trace que 500
- * modules sur le runner de CI ; 500 n'était pas la fin de la fluidité. Mesures qui couvrent 2 000 (sans carte
- * graphique) : atelier, banc du 20/12, pire glissé 400 ms sous le seuil de 500 ms (`mesures_locales_sans_gpu`) ;
- * moteur seul (page publique), 23/12, 2 158 modules : remplissage 137 ms, glissé 152 ms. Relever ce nombre
- * demande une nouvelle mesure ET une décision.
+ * Lot 90 (D-ACAL-379) — la limite se LIT, elle ne se tape plus ici : `limite_modules` de
+ * `frontend/e2e/calepinage-perf.limite.json`, le fichier daté que la spec de performance écrit après mesure
+ * (`CAL_PERF_ECRIRE=1`, workflow manuel `calepinage-perf-limite.yml`) ; `limite_source` dit d'où vient la valeur du jour.
  */
+import mesure from '../../../../../frontend/e2e/calepinage-perf.limite.json';
 import { motPanneaux } from './affichageErp';
-export const PLAFOND_MODULES = 2000;
 
 /** La limite de modules du remplissage automatique (`null` = aucune, pour `refusLimiteModules`). */
 export function limiteModules(): number | null {
-  return PLAFOND_MODULES;
+  return Number.isFinite(mesure.limite_modules) ? mesure.limite_modules : null;
 }
 
 /** Le refus à afficher si `total` modules dépasseraient `limite` ; `null` = rien à refuser. */

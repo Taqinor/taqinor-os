@@ -1,0 +1,42 @@
+{
+ "appel": "ECR role commercial-sans-pii historique",
+ "compte": "commercial-sans-pii",
+ "corps": [
+  {
+   "attachment_filename": null,
+   "attachment_mime": null,
+   "attachment_url": null,
+   "body": null,
+   "bulk": false,
+   "created_at": "<masque>",
+   "field": "telephone",
+   "field_label": "Téléphone",
+   "id": "activite?#1",
+   "kind": "modification",
+   "new_value": "•••",
+   "old_value": "•••",
+   "outcome": "",
+   "pinned": false,
+   "user_nom": "golden-ecr-resp"
+  },
+  {
+   "attachment_filename": null,
+   "attachment_mime": null,
+   "attachment_url": null,
+   "body": null,
+   "bulk": false,
+   "created_at": "<masque>",
+   "field": "whatsapp",
+   "field_label": "WhatsApp",
+   "id": "activite?#2",
+   "kind": "modification",
+   "new_value": "•••",
+   "old_value": "•••",
+   "outcome": "",
+   "pinned": false,
+   "user_nom": "golden-ecr-resp"
+  }
+ ],
+ "journal": [],
+ "statut": 200
+}

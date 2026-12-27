@@ -14,7 +14,8 @@ Le lanceur envoie un programme AUTONOME (source de la sonde en ligne, jamais par
 en memoire, Celery coupe, HTTP sortant bloque, `signal.alarm`, comptes avant / apres. Sortie 0 seulement
 si verdict REPRO ou STATIQUE ET base inchangee. Jamais contre la prod.
 `--local` (tirages longs) : meme programme sans docker, sur SQLite en memoire et le code de `--racine` ou
-de `--branche`.
+de `--branche`. `__file__` y vaut le chemin de la sonde SOUS la racine jouee ; les sondes du groupe qui y
+manquent sont posees le temps du tirage.
 ADCG20 : avant toute sonde, l'empreinte des *.py de `/app` du conteneur est comparee a celle de
 `backend/django_core` local ; un autre code monte = sortie 3, rien de joue (`--sans-fraicheur` pour passer outre).
 """
@@ -22,10 +23,13 @@ from __future__ import annotations
 
 import argparse
 import ast
+import atexit
+import contextlib
 import glob
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -37,6 +41,8 @@ MARQUE = '@@RESULT '
 RACINE_CONTENEUR = '/tmp/racine_sonde'
 MONTES = ('docs/audits/sondes', 'frontend/src', 'scripts', 'backend/fastapi_ia', '.github', 'STAGES.py',
           'docker-compose.yml')
+# --local --branche : ce qu'on extrait de la branche (le code serveur et ce que les sondes lisent du front).
+EXTRAITS = ('backend/django_core', 'STAGES.py', 'scripts', 'frontend/src', 'apps/web/src')
 
 RUNNER = r'''
 import io, json, signal, socket, sys, traceback, contextlib
@@ -180,9 +186,9 @@ def charger(chemin):
     return source, entete
 
 
-def programme(source, entete, timeout, rel='docs/audits/sondes/_/sonde.py'):
+def programme(source, entete, timeout, rel='docs/audits/sondes/_/sonde.py', racine=RACINE_CONTENEUR):
     return (RUNNER.replace('__SRC__', ascii(source)).replace('__ENTETE__', repr(entete))
-            .replace('__FILE__', repr(RACINE_CONTENEUR + '/' + rel))
+            .replace('__FILE__', repr(racine + '/' + rel))
             .replace('__TIMEOUT__', str(int(timeout))).replace('__MARQUE__', MARQUE))
 
 
@@ -214,12 +220,12 @@ def monter_docker(racine, conteneur, timeout):
             res.returncode, res.stderr.decode('utf-8', 'replace').strip()[-300:]))
 
 
-def jouer(chemin, conteneur, timeout, executer, dry_run=False, note=''):
+def jouer(chemin, conteneur, timeout, executer, dry_run=False, note='', racine=RACINE_CONTENEUR):
     """Rejoue UNE sonde ; renvoie (code, verdict). Imprime attendu / observe / verdict / base."""
     source, entete = charger(chemin)
     rel = 'docs/audits/sondes/%s/%s' % (os.path.basename(os.path.dirname(os.path.abspath(chemin))),
                                         os.path.basename(chemin))
-    prog = programme(source, entete, timeout, rel)
+    prog = programme(source, entete, timeout, rel, racine)
     if dry_run:
         print(prog)
         return 0, 'DRY'
@@ -277,15 +283,45 @@ def executeur_local(racine):
     return executer
 
 
+def poser_sondes(chemins, racine):
+    """--local : les *.py des groupes joués qui MANQUENT sous `racine` y sont copiés ; renvoie les fichiers créés.
+
+    `__file__` désigne un fichier de la racine jouée : la sonde y lit le code joué (`parents[4]`) et ses voisines
+    (`with_name`). Un fichier déjà là n'est jamais écrasé."""
+    poses = []
+    for dossier in sorted({os.path.dirname(os.path.abspath(c)) for c in chemins}):
+        cible = os.path.join(racine, 'docs', 'audits', 'sondes', os.path.basename(dossier))
+        for source in sorted(glob.glob(os.path.join(dossier, '*.py'))):
+            destination = os.path.join(cible, os.path.basename(source))
+            if not os.path.exists(destination):
+                os.makedirs(cible, exist_ok=True)
+                shutil.copyfile(source, destination)
+                poses.append(destination)
+    return poses
+
+
+def retirer_sondes(poses):
+    """Enlève ce que `poser_sondes` a créé (et les dossiers restés vides)."""
+    for fichier in poses:
+        with contextlib.suppress(OSError):
+            os.remove(fichier)
+    for dossier in {os.path.dirname(f) for f in poses}:
+        shutil.rmtree(os.path.join(dossier, '__pycache__'), ignore_errors=True)
+        with contextlib.suppress(OSError):
+            os.rmdir(dossier)
+
+
 def extraire(branche):
-    """Le code serveur d'une branche, posé dans un dossier jetable à part : aucun dossier de travail touché."""
+    """Le code d'une branche (EXTRAITS), posé dans un dossier jetable à part : aucun dossier de travail touché."""
     import tempfile
     sha = subprocess.run(['git', '-C', RACINE, 'rev-parse', '--verify', branche + '^{commit}'],
                          capture_output=True, text=True).stdout.strip()
     if not sha:
         raise ErreurSonde('branche introuvable ici : %s' % branche)
     dossier = tempfile.mkdtemp(prefix='sonde-%s-' % sha[:9])
-    archive = subprocess.run(['git', '-C', RACINE, 'archive', sha, 'backend/django_core', 'STAGES.py', 'scripts'],
+    presents = subprocess.run(['git', '-C', RACINE, 'ls-tree', '--name-only', sha, '--', *EXTRAITS],
+                              capture_output=True, text=True, check=True).stdout.split()
+    archive = subprocess.run(['git', '-C', RACINE, 'archive', sha, *presents],
                              capture_output=True, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(dossier, filter='data')
@@ -344,17 +380,23 @@ def main(argv=None, executer=executer_docker, monter=None):
             print('REFUSÉE : %s' % e)
             return 1
     if jetable:
-        import atexit
-        import shutil
         atexit.register(shutil.rmtree, jetable, ignore_errors=True)
+    racine_jouee, poses = RACINE_CONTENEUR, []
+    if a.local:
+        racine_jouee = os.path.abspath(a.racine).replace(os.sep, '/')
+        if not a.dry_run:
+            poses = poser_sondes(chemins, a.racine)
     bilan = []
-    for chemin in chemins:
-        try:
-            code, verdict = jouer(chemin, a.conteneur, a.timeout, executer, a.dry_run, note)
-        except ErreurSonde as e:
-            print('REFUSÉE : %s' % e)
-            code, verdict = 1, 'REFUSÉE'
-        bilan.append((os.path.basename(chemin), code, verdict))
+    try:
+        for chemin in chemins:
+            try:
+                code, verdict = jouer(chemin, a.conteneur, a.timeout, executer, a.dry_run, note, racine_jouee)
+            except ErreurSonde as e:
+                print('REFUSÉE : %s' % e)
+                code, verdict = 1, 'REFUSÉE'
+            bilan.append((os.path.basename(chemin), code, verdict))
+    finally:
+        retirer_sondes(poses)
     if a.toutes:
         ok = sum(1 for _, c, _ in bilan if c == 0)
         print('\n== bilan %s : %d/%d OK' % (a.toutes, ok, len(bilan)))

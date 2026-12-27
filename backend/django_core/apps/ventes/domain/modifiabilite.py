@@ -588,6 +588,50 @@ def noter_contenu_identique(devis, avant, request, champs_entete=()):
         _entree_en_attente(devis, request)['sans_changement'] = True
 
 
+#: Ce qu'une écriture pose à côté du contenu : l'heure, l'auteur, le compteur
+#: de versions ; jamais un changement du devis.
+_CHAMPS_DE_SUIVI = frozenset({
+    'updated_at', 'updated_by_id', 'lock_version', 'total_affiche_range',
+    'total_affiche_empreinte', 'pdf_render_meta'})
+_CLES_DE_SUIVI = frozenset({
+    'captured_at', 'pose_le', 'pose_par', 'modifie_le', 'modifie_par'})
+
+
+def _sans_suivi(valeur):
+    if isinstance(valeur, dict):
+        return {cle: _sans_suivi(v) for cle, v in valeur.items()
+                if cle not in _CLES_DE_SUIVI}
+    if isinstance(valeur, list):
+        return [_sans_suivi(v) for v in valeur]
+    return valeur
+
+
+def _photo_du_devis(devis, request):
+    """Les lignes (:func:`photo_du_contenu`) et CHAQUE colonne du devis, relues
+    en base sans leur horodatage ; ``None`` sans passe-outre en attente."""
+    contenu = photo_du_contenu(devis, request)
+    if contenu is None:
+        return None
+    from apps.ventes.models import Devis
+    colonnes = Devis.objects.filter(pk=devis.pk).values().first() or {}
+    return contenu['lignes'], {
+        nom: None if valeur in ({}, []) else _sans_suivi(valeur)
+        for nom, valeur in colonnes.items()
+        if nom not in _CHAMPS_DE_SUIVI}
+
+
+@contextlib.contextmanager
+def trace_si_change(devis, request):
+    """C-APOD-008 — entoure l'écriture d'un geste dont le passe-outre vient
+    d'être accordé (BOQ, conception électrique, taille, dérive, surcharges) :
+    le devis relu après est celui d'avant, le passe-outre ne se trace pas.
+    Une colonne de plus demain compte comme un changement : la trace reste."""
+    avant = _photo_du_devis(devis, request)
+    yield
+    if avant is not None and avant == _photo_du_devis(devis, request):
+        _entree_en_attente(devis, request)['sans_changement'] = True
+
+
 def _tracer_entree(pk, entree, request):
     """Écrit la trace d'UN devis franchi (journal + fil), une seule fois. Lève
     si le journal est en panne : l'appelant décide."""
@@ -1008,6 +1052,54 @@ def _exiger_couvertes_inchangees(devis, plan, tranches, figer_brouillons):
             tranche={'cle': t['cle'], 'libelle': t['libelle']}, marque=marque)
 
 
+def _echeancier_a_ecrire(entries, prix_convenu):
+    """``(entrées stockées, tranches normalisées)`` des tranches reçues : la
+    forme puis la règle d'argent (hors tout-%, la dernière devient le reste en
+    MAD). Lève :class:`EcheancierRefuse`."""
+    from apps.ventes.utils.echeancier import (
+        UNITE_MONTANT, UNITE_PCT, EcheancierInvalide, valider_echeancier)
+    entrees = [_entree_stockee(e) for e in (entries or [])]
+    try:
+        tranches = valider_echeancier(entrees, controler_somme=False)
+    except EcheancierInvalide as exc:
+        raise EcheancierRefuse(str(exc), code=CODE_ECHEANCIER_INVALIDE)
+    _montants, reste = regle_somme_vente(tranches, prix_convenu)
+    if any(t['unite'] != UNITE_PCT for t in tranches):
+        entrees[-1] = dict(entrees[-1], pct_or_montant=float(reste),
+                           unite=UNITE_MONTANT)
+        tranches[-1] = dict(tranches[-1], valeur=float(reste),
+                            unite=UNITE_MONTANT)
+    return entrees, tranches
+
+
+def _tranches_comparables(tranches):
+    from decimal import Decimal
+
+    from apps.ventes.utils.echeancier import cles_tranches
+    sortie = []
+    for cle, tranche in zip(cles_tranches(tranches), tranches):
+        t = dict(tranche, cle=cle, valeur=Decimal(str(tranche['valeur'])))
+        if t.get('jalon') == t['key']:
+            t.pop('jalon')  # CIQ212 — la clé dit déjà le jalon
+        sortie.append(t)
+    return sortie
+
+
+def echeancier_identique(devis, entries):
+    """C-APOD-008 — les tranches reçues sont-elles DÉJÀ celles du devis (son
+    échéancier, à défaut celui de la société) ? Mêmes clés, libellés, unités,
+    valeurs, dates : rien à écrire. Des tranches refusées ne le sont pas."""
+    from apps.ventes.utils.echeancier import tranches_normalisees
+    from apps.ventes.vente_facturation import plan_facturation
+    try:
+        _entrees, neuves = _echeancier_a_ecrire(
+            entries, plan_facturation(devis)['prix_convenu_ttc'])
+    except EcheancierRefuse:
+        return False
+    return (_tranches_comparables(neuves)
+            == _tranches_comparables(tranches_normalisees(devis)))
+
+
 def controler_echeancier_vente(devis, entries, *, figer_brouillons=True,
                                passe_outre=False):
     """VNT25 — LE contrôle du geste ÉCHÉANCIER (lecture seule). Rend les
@@ -1024,23 +1116,11 @@ def controler_echeancier_vente(devis, entries, *, figer_brouillons=True,
     devis ACTIF refusé ou expiré, relu ici sous le verrou de la chaîne. La
     règle d'argent et les tranches ÉMISES restent pour tous ; une tranche en
     simple brouillon se franchit (:func:`_franchir_tranche_brouillon`)."""
-    from apps.ventes.utils.echeancier import (
-        UNITE_MONTANT, UNITE_PCT, EcheancierInvalide, valider_echeancier)
     from apps.ventes.vente_facturation import plan_facturation
     if not (passe_outre and gel_par_statut(devis)):
         exiger_modifiable(devis, ECHEANCIER)
-    entrees = [_entree_stockee(e) for e in (entries or [])]
-    try:
-        tranches = valider_echeancier(entrees, controler_somme=False)
-    except EcheancierInvalide as exc:
-        raise EcheancierRefuse(str(exc), code=CODE_ECHEANCIER_INVALIDE)
     plan = plan_facturation(devis)
-    _montants, reste = regle_somme_vente(tranches, plan['prix_convenu_ttc'])
-    if any(t['unite'] != UNITE_PCT for t in tranches):
-        entrees[-1] = dict(entrees[-1], pct_or_montant=float(reste),
-                           unite=UNITE_MONTANT)
-        tranches[-1] = dict(tranches[-1], valeur=float(reste),
-                            unite=UNITE_MONTANT)
+    entrees, tranches = _echeancier_a_ecrire(entries, plan['prix_convenu_ttc'])
     _exiger_couvertes_inchangees(devis, plan, tranches, figer_brouillons)
     return entrees
 

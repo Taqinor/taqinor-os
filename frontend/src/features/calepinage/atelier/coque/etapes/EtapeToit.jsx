@@ -16,6 +16,7 @@ import { jourMois } from './panneaux/formats'
 import { useCibleFactures } from './panneaux/lectures'
 import { estAtelierPompage } from '../../contexteAtelier'
 import { raisonLectureSeule } from '../../../conflitEcriture'
+import { phraseSansTrou } from '../../../commun/phraseServie'
 import ValeurUnite from './panneaux/ValeurUnite'
 
 /* ============================================================================
@@ -589,7 +590,7 @@ function besoinAffiche(facture) {
   if (!texte || !facture.recalculee) return texte
   const raison = facture.recalculee.raison
   return (
-    <span data-zone="besoin-recalcule" title={raison ? `Conception recalculée : ${raison}` : 'Conception recalculée'}>
+    <span data-zone="besoin-recalcule" title={raison ? `Conception recalculée : ${phraseSansTrou(raison)}` : 'Conception recalculée'}>
       <ValeurUnite texte={texte} />{' · recalculé'}
     </span>
   )

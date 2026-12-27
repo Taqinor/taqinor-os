@@ -69,7 +69,7 @@ from authentication.models import Company
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 from testkit.time import frozen
-from apps.crm import horaires, stages
+from apps.crm import activity, horaires, stages
 from apps.crm.models import (
     Appointment, Client, Lead, Playbook, PlaybookEtape, RelanceEtape,
     SalleVente)
@@ -620,6 +620,8 @@ BASE = '/api/django/crm/'
 _GOLDEN_HTTP = pathlib.Path(__file__).resolve().parent / 'golden' / 'scission_crm_http'
 _CAPTURE_HTTP = os.environ.get('UPDATE_GOLDEN') == '1'
 _MASQUE = '<masque>'
+#: Préfixe des captures d'ÉCRITURE d'un lead (`ScissionGoldenEcrituresTests`).
+_PREFIXE_ECRITURES = 'ECR_'
 
 #: Clés dont la valeur est un horodatage posé par le serveur (auto_now*).
 _CLES_HORODATAGE = frozenset({
@@ -887,7 +889,492 @@ class ScissionGoldenHttpTests(TestCase):
                     if ecarts:
                         self.fail(f'{libelle} : ' + ' ; '.join(ecarts[:15]))
         if not _CAPTURE_HTTP:
+            # Les fichiers `ECR_*` appartiennent à `ScissionGoldenEcrituresTests`
+            # (même dossier), qui cherche ses propres orphelins.
             en_trop = sorted(
                 p.name for p in _GOLDEN_HTTP.glob('*.json')
-                if p.name not in attendus)
+                if p.name not in attendus
+                and not p.name.startswith(_PREFIXE_ECRITURES))
             self.assertFalse(en_trop, f'Golden HTTP orphelin : {en_trop}')
+
+
+# ==========================================================================
+# Golden des ÉCRITURES d'un lead (POST, PATCH, actions) — même dossier
+# ==========================================================================
+#
+# `ScissionGoldenHttpTests` fige surtout des LECTURES. Avant de ranger
+# `views.py` et `serializers.py`, il faut aussi figer ce qu'une écriture RÉPOND
+# et ce qu'elle ÉCRIT au journal du lead. Un json par scène, préfixe `ECR_`,
+# dans `golden/scission_crm_http/` :
+#
+#   {appel, compte, statut, corps, journal}
+#
+# - `corps` : la réponse entière, normalisée comme plus haut (la liste exacte
+#   des clés est donc comparée) ; pour les scènes de LISTE, la forme d'une ligne
+#   est déjà figée par `GET_leads.json` : seuls `count`, `next`, `previous` et
+#   l'ordre des leads rendus (`id`, `nom`) sont gardés ;
+# - `journal` : les lignes `LeadActivity` de la société créées PAR l'appel, dans
+#   l'ordre d'écriture (lead, type, champ, ancienne et nouvelle valeur, corps,
+#   résultat, « en masse », auteur). C'est ce qui fige l'ordre des effets.
+#
+# Chaque scène part de la MÊME fixture : elle est jouée dans un point de
+# sauvegarde, annulé ensuite. Une scène peut avoir une préparation (`avant`),
+# jouée dans ce point de sauvegarde et jamais capturée.
+#
+# Un défaut du comportement actuel est figé TEL QUEL : ce fichier ne juge pas,
+# il constate. Capture : la même commande que plus haut, avec
+# `...tests_scission_golden.ScissionGoldenEcrituresTests`.
+
+#: Clés d'identifiant propres aux réponses d'écriture -> famille.
+_FAMILLE_ECRITURES = {
+    'updated_by': 'user', 'archived_by': 'user', 'uploaded_by': 'user',
+    'attachment': 'piece', 'activite': 'activite',
+    'corbeille_id': 'corbeille'}
+
+
+#: Les champs que `?search=` interroge aujourd'hui, et le jeton cherché.
+_CHAMPS_RECHERCHE = ('nom', 'prenom', 'societe', 'email', 'telephone',
+                     'ville', 'client_ref', 'client_ref_provisoire')
+_JETON = '7700'
+
+
+class _NormaliseurEcritures(_Normaliseur):
+
+    def __call__(self, valeur, cle=None, famille_id=None):
+        if cle == 'request_id' and valeur:  # tiré au hasard par requête
+            return _MASQUE
+        if (isinstance(valeur, int) and not isinstance(valeur, bool)
+                and cle in _FAMILLE_ECRITURES):
+            return self._etiquette(_FAMILLE_ECRITURES[cle], valeur)
+        return super().__call__(valeur, cle, famille_id)
+
+
+class ScissionGoldenEcrituresTests(TestCase):
+
+    def setUp(self):
+        from apps.crm.models import LeadActivity
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS,
+            DIRECTEUR_PERMISSIONS)
+        self.LeadActivity = LeadActivity
+        gel = frozen(GEL)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.fx = _Fixture()
+        self.company = self.fx.noter('company', Company.objects.create(
+            nom='Golden écritures crm', slug='golden-ecritures-crm'))
+        self.autre_company = self.fx.noter('company', Company.objects.create(
+            nom='Golden écritures autre', slug='golden-ecritures-autre'))
+        self.resp = self.fx.noter('user', User.objects.create_user(
+            username='golden-ecr-resp', password='x',
+            role_legacy='responsable', company=self.company))
+        self.comptes = {'responsable': self.resp}
+        sans_pii = [p for p in COMMERCIAL_PERMISSIONS
+                    if p != 'client_pii_voir']
+        for cle, nom, perms in (
+                ('directeur', 'Directeur', DIRECTEUR_PERMISSIONS),
+                ('commercial-responsable', 'Commercial responsable',
+                 COMMERCIAL_RESP_PERMISSIONS),
+                ('commercial', 'Commercial', COMMERCIAL_PERMISSIONS),
+                ('commercial-sans-pii', 'Commercial sans coordonnées',
+                 sans_pii)):
+            role = Role.objects.create(
+                company=self.company, nom=nom, permissions=list(perms),
+                est_systeme=True)
+            self.comptes[cle] = self.fx.noter('user', User.objects.create_user(
+                username=f'golden-ecr-{cle}', password='x',
+                company=self.company, role=role))
+
+        def lead(i, nom, stage, owner, **plus):
+            return self.fx.noter('lead', Lead.objects.create(
+                company=self.company, nom=nom, stage=stage, owner=owner,
+                telephone=f'+212662000{i:03d}', **plus))
+
+        # Noms sans accent : `?ordering=nom` ne dépend alors pas de la
+        # collation de la base (C ou fr/en_US selon le poste et la CI).
+        self.neuf = lead(1, 'Prospect Fiche Neuf', stages.NEW, self.resp,
+                         whatsapp='+212662000001',
+                         email='neuf@example.test')
+        self.contacte = lead(
+            2, 'Prospect Fiche Joint', stages.CONTACTED, self.resp)
+        self.devis_envoye = lead(
+            3, 'Prospect Fiche Devis', stages.QUOTE_SENT, self.resp)
+        self.archive = lead(
+            4, 'Prospect Fiche Archive', stages.CONTACTED, self.resp,
+            is_archived=True, archived_at=GEL, archived_by=self.resp)
+        self.suivi = lead(
+            5, 'Prospect Fiche Suivi', stages.FOLLOW_UP, self.resp)
+        # Un lead par compte à rôle fin, dont il est le responsable (un compte
+        # à portée restreinte ne voit que les siens).
+        self.lead_du = {}
+        for i, cle in enumerate(
+                [c for c in self.comptes if c != 'responsable'], start=6):
+            self.lead_du[cle] = lead(
+                i, f'Prospect Compte {i}', stages.CONTACTED, self.comptes[cle],
+                whatsapp=f'+212662000{i:03d}',
+                email=f'role{i}@example.test')
+        # Recherche : le même jeton dans UN champ différent par lead.
+        for i, champ in enumerate(_CHAMPS_RECHERCHE, start=20):
+            attrs = {'nom': f'Recherche {champ}',
+                     'telephone': f'+212663000{i:03d}'}
+            if champ == 'telephone':
+                attrs['telephone'] = f'+21266300{_JETON}'
+            elif champ == 'email':
+                attrs['email'] = f'cherche{_JETON}@example.test'
+            else:
+                attrs[champ] = f'Zone {_JETON}'
+            # Les références sont attribuées par le serveur : posées après.
+            apres = {k: attrs.pop(k) for k in list(attrs)
+                     if k.startswith('client_ref')}
+            cree = self.fx.noter('lead', Lead.objects.create(
+                company=self.company, stage=stages.NEW, owner=self.resp,
+                **attrs))
+            if apres:
+                Lead.objects.filter(pk=cree.pk).update(**apres)
+        self.note = self.fx.noter('activite', activity.log_note(
+            self.neuf, self.resp, 'Note à épingler'))
+        self.client_ = self.fx.noter('client', Client.objects.create(
+            company=self.company, nom='Client Écriture', prenom='Un',
+            email='client.ecriture@example.test', telephone='+212662999001'))
+
+    # -- outils ------------------------------------------------------------
+    def _api(self, compte):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(self.comptes[compte])}'))
+        return api
+
+    def _appeler(self, scene):
+        api = self._api(scene.get('compte', 'responsable'))
+        chemin = BASE + scene['chemin']
+        methode = scene['methode']
+        if methode == 'get':
+            return api.get(chemin)
+        if methode == 'delete':
+            return api.delete(chemin)
+        corps = scene.get('corps')
+        if callable(corps):  # corps qui dépend de la préparation
+            corps = corps()
+        return getattr(api, methode)(chemin, corps, format='json')
+
+    def _journal(self, apres_pk, norm):
+        lignes = self.LeadActivity.objects.filter(
+            company=self.company, pk__gt=apres_pk).order_by('pk')
+        return [{
+            'lead': norm(a.lead_id, 'lead'), 'kind': a.kind, 'field': a.field,
+            'old_value': norm(a.old_value), 'new_value': norm(a.new_value),
+            'body': norm(a.body), 'outcome': a.outcome, 'bulk': a.bulk,
+            'user': norm(a.user_id, 'user')} for a in lignes]
+
+    def _capture(self, scene):
+        """Joue la scène et rend (réponse brute, json normalisé)."""
+        dernier = (self.LeadActivity.objects.order_by('-pk')
+                   .values_list('pk', flat=True).first() or 0)
+        resp = self._appeler(scene)
+        try:
+            corps = (json.loads(resp.content.decode('utf-8'))
+                     if resp.content else None)
+        except ValueError:
+            corps = {'brut': resp.content.decode('utf-8', 'replace')}
+        if (scene.get('forme') == 'liste' and isinstance(corps, dict)
+                and isinstance(corps.get('results'), list)):
+            corps = {**corps, 'results': [
+                {'id': ligne.get('id'), 'nom': ligne.get('nom')}
+                for ligne in corps['results']]}
+        norm = _NormaliseurEcritures(
+            self.fx, scene.get('famille', 'lead'), [])
+        return resp, {
+            'appel': scene['nom'],
+            'compte': scene.get('compte', 'responsable'),
+            'statut': resp.status_code, 'corps': norm(corps),
+            'journal': self._journal(dernier, norm)}
+
+    def _rejouer(self, scenes):
+        """Joue chaque scène dans son point de sauvegarde et la compare (ou
+        la capture). Rend {nom de scène: (réponse, json normalisé)}."""
+        from django.db import transaction
+        rendus = {}
+        for scene in scenes:
+            nom = _nom_fichier(scene['nom'])
+            assert nom.startswith(_PREFIXE_ECRITURES), nom
+            with self.subTest(scene=scene['nom']):
+                point = transaction.savepoint()
+                try:
+                    if scene.get('avant'):
+                        scene['avant']()
+                    resp, obtenu = self._capture(scene)
+                    if scene.get('apres'):
+                        scene['apres'](resp)
+                finally:
+                    transaction.savepoint_rollback(point)
+                rendus[scene['nom']] = (resp, obtenu)
+                if _CAPTURE_HTTP:
+                    _ecrire(nom, obtenu)
+                    continue
+                if not (_GOLDEN_HTTP / nom).is_file():
+                    self.fail(
+                        f'Golden d\'écriture absent : {nom} — capturer avec '
+                        'UPDATE_GOLDEN=1 (python manage.py test apps.crm.'
+                        'tests_scission_golden.ScissionGoldenEcrituresTests)')
+                ecarts = _ecarts(_lire(nom), obtenu)
+                if ecarts:
+                    self.fail(f'{scene["nom"]} : ' + ' ; '.join(ecarts[:15]))
+        return rendus
+
+    # -- scènes ------------------------------------------------------------
+    def _scenes_creation(self):
+        return [
+            {'nom': 'ECR creation corps minimal', 'methode': 'post',
+             'chemin': 'leads/',
+             'corps': {'nom': 'Prospect Création Minimale'}},
+            {'nom': 'ECR creation corps complet', 'methode': 'post',
+             'chemin': 'leads/', 'corps': {
+                 'nom': 'Prospect Création', 'prenom': 'Complète',
+                 'civilite': 'Mme', 'societe': 'Atelier Inventé',
+                 'email': 'creation.complete@example.test',
+                 'telephone': '+212664000001', 'whatsapp': '+212664000002',
+                 'adresse': '12 rue Inventée', 'ville': 'Casablanca',
+                 'canal': 'telephone', 'priorite': 'haute',
+                 'tags': 'golden,essai', 'type_installation': 'residentiel',
+                 'relance_date': '2026-10-05', 'facture_hiver': '900',
+                 'facture_ete': '1400', 'ete_differente': True,
+                 'type_toiture': 'terrasse_beton', 'surface_toiture_m2': '80',
+                 'note': 'Créé pour le golden',
+                 'owner': self.comptes['commercial'].pk}},
+            {'nom': 'ECR creation sans nom', 'methode': 'post',
+             'chemin': 'leads/', 'corps': {'telephone': '+212664000003'}},
+            {'nom': 'ECR creation societe dans le corps', 'methode': 'post',
+             'chemin': 'leads/', 'corps': {
+                 'nom': 'Prospect Société Forcée',
+                 'company': self.autre_company.pk}},
+        ]
+
+    def _scenes_modification(self):
+        neuf = f'leads/{self.neuf.pk}/'
+        return [
+            {'nom': 'ECR modification champ simple', 'methode': 'patch',
+             'chemin': neuf, 'corps': {'ville': 'Rabat'}},
+            {'nom': 'ECR modification etape avance', 'methode': 'patch',
+             'chemin': neuf, 'corps': {'stage': stages.CONTACTED}},
+            {'nom': 'ECR modification etape recule sans confirmation',
+             'methode': 'patch', 'chemin': f'leads/{self.devis_envoye.pk}/',
+             'corps': {'stage': stages.CONTACTED}},
+            {'nom': 'ECR modification perdu sans motif', 'methode': 'patch',
+             'chemin': neuf, 'corps': {'perdu': True}},
+            {'nom': 'ECR modification perdu avec motif', 'methode': 'patch',
+             'chemin': neuf,
+             'corps': {'perdu': True, 'motif_perte': 'Prix trop élevé'}},
+            {'nom': 'ECR modification ne plus contacter', 'methode': 'patch',
+             'chemin': neuf, 'corps': {'ne_plus_contacter': True}},
+        ]
+
+    def _signer(self, avec_facture):
+        """Le lead « suivi » passe à SIGNED par l'acceptation de son devis
+        (chemin réel : l'API des ventes) ; une facture émise bloque la sortie."""
+        from decimal import Decimal
+
+        from apps.ventes.models import Devis, Facture
+        devis = Devis.objects.create(
+            company=self.company, reference='DEV-202609-8801',
+            client=self.client_, lead=self.suivi,
+            statut=Devis.Statut.ENVOYE, date_envoi=GEL,
+            taux_tva=Decimal('20'))
+        r = self._api('responsable').post(
+            f'/api/django/ventes/devis/{devis.pk}/accepter/',
+            {'nom': 'Signataire Inventé'}, format='json')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        self.suivi.refresh_from_db()
+        self.assertEqual(self.suivi.stage, stages.SIGNED)
+        if avec_facture:
+            Facture.objects.create(
+                company=self.company, reference='FAC-202609-8801',
+                devis=devis, client=self.client_,
+                statut=Facture.Statut.EMISE, type_facture='acompte',
+                montant_ht=Decimal('1000'), montant_tva=Decimal('200'),
+                montant_ttc=Decimal('1200'), created_by=self.resp)
+
+    def _scenes_sortie_signe(self):
+        corps = {'stage': stages.FOLLOW_UP, 'confirme_recul': True}
+        chemin = f'leads/{self.suivi.pk}/'
+        return [
+            {'nom': 'ECR sortie signe acceptee', 'methode': 'patch',
+             'chemin': chemin, 'corps': corps,
+             'avant': lambda: self._signer(avec_facture=False)},
+            {'nom': 'ECR sortie signe refusee', 'methode': 'patch',
+             'chemin': chemin, 'corps': corps,
+             'avant': lambda: self._signer(avec_facture=True)},
+        ]
+
+    def _scenes_roles(self):
+        scenes = []
+        for cle in self.lead_du:
+            sien = f'leads/{self.lead_du[cle].pk}/'
+            scenes += [
+                {'nom': f'ECR role {cle} creation', 'methode': 'post',
+                 'compte': cle, 'chemin': 'leads/', 'corps': {
+                     'nom': 'Prospect Créé Par Rôle',
+                     'telephone': '+212664000010',
+                     'whatsapp': '+212664000011',
+                     'email': 'cree.par.role@example.test'}},
+                {'nom': f'ECR role {cle} modification', 'methode': 'patch',
+                 'compte': cle, 'chemin': sien, 'corps': {'ville': 'Rabat'}},
+                {'nom': f'ECR role {cle} reaffectation', 'methode': 'patch',
+                 'compte': cle, 'chemin': sien,
+                 'corps': {'owner': self.resp.pk}},
+                {'nom': f'ECR role {cle} noter', 'methode': 'post',
+                 'compte': cle, 'chemin': sien + 'noter/',
+                 'famille': 'activite', 'corps': {'body': 'Note du rôle'}},
+                # Le journal d'un lead dont le téléphone vient de changer :
+                # c'est là que le masque « ••• » remplace une coordonnée.
+                {'nom': f'ECR role {cle} historique', 'methode': 'get',
+                 'compte': cle, 'chemin': sien + 'historique/',
+                 'famille': 'activite',
+                 'avant': lambda sien=sien: self._changer_telephone(sien)},
+                {'nom': f'ECR role {cle} suppression', 'methode': 'delete',
+                 'compte': cle, 'chemin': sien},
+            ]
+        return scenes
+
+    def _changer_telephone(self, chemin):
+        r = self._api('responsable').patch(
+            BASE + chemin, {'telephone': '+212662000999'}, format='json')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+
+    def _scenes_liste(self):
+        return [
+            {'nom': f'ECR liste {libelle}', 'methode': 'get',
+             'chemin': f'leads/?{requete}', 'forme': 'liste'}
+            for libelle, requete in (
+                ('search', f'search={_JETON}'),
+                ('ordering', 'ordering=nom'),
+                ('archived', 'archived=only'),
+                ('page_size', 'page_size=2'),
+                ('page hors bornes', 'page_size=2&page=99'))]
+
+    def _scenes_actions(self):
+        neuf = f'leads/{self.neuf.pk}/'
+        return [
+            {'nom': 'ECR action noter', 'methode': 'post',
+             'chemin': neuf + 'noter/', 'famille': 'activite',
+             'corps': {'body': 'Note du golden'}},
+            {'nom': 'ECR action journal d appel', 'methode': 'post',
+             'chemin': neuf + 'log-interaction/', 'famille': 'activite',
+             'corps': {'kind': 'appel', 'body': 'Appel du golden',
+                       'outcome': 'joint'}},
+            {'nom': 'ECR action archiver', 'methode': 'post',
+             'chemin': neuf + 'archiver/'},
+            {'nom': 'ECR action restaurer', 'methode': 'post',
+             'chemin': f'leads/{self.archive.pk}/restaurer/'},
+            {'nom': 'ECR action epingler', 'methode': 'post',
+             'chemin': neuf + f'activites/{self.note.pk}/epingler/',
+             'famille': 'activite'},
+            {'nom': 'ECR action de masse', 'methode': 'post',
+             'chemin': 'leads/bulk/', 'corps': {
+                 'action': 'set_priorite', 'priorite': 'haute',
+                 'ids': [self.neuf.pk, self.contacte.pk]}},
+        ]
+
+    def _toutes_les_scenes(self):
+        return (self._scenes_creation() + self._scenes_modification()
+                + self._scenes_sortie_signe() + self._scenes_conflit()
+                + self._scenes_roles() + self._scenes_liste()
+                + self._scenes_actions())
+
+    # -- tests -------------------------------------------------------------
+    def test_creation(self):
+        self._rejouer(self._scenes_creation())
+
+    def test_modification(self):
+        self._rejouer(self._scenes_modification())
+
+    def test_sortie_de_signe(self):
+        self._rejouer(self._scenes_sortie_signe())
+
+    def _scenes_conflit(self):
+        chemin = f'leads/{self.neuf.pk}/'
+
+        def avant():
+            # Un autre onglet écrit : la version lue au départ est périmée.
+            self.version_lue = Lead.objects.get(pk=self.neuf.pk).lock_version
+            r = self._api('responsable').patch(
+                BASE + chemin, {'ville': 'Rabat'}, format='json')
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+
+        def apres(resp):
+            # La version rendue par le 409, renvoyée telle quelle, passe.
+            self.assertEqual(resp.status_code, 409, getattr(resp, 'data', resp))
+            r = self._api('responsable').patch(
+                BASE + chemin,
+                {'ville': 'Fès', 'lock_version': resp.data['lock_version']},
+                format='json')
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+            self.assertEqual(r.data['ville'], 'Fès')
+
+        scene = {'nom': 'ECR conflit de version', 'methode': 'patch',
+                 'chemin': chemin, 'avant': avant, 'apres': apres}
+        # Le corps est construit à l'appel : il porte la version lue AVANT.
+        scene['corps'] = lambda: {
+            'ville': 'Fès', 'lock_version': self.version_lue}
+        return [scene]
+
+    def test_conflit_de_version(self):
+        rendus = self._rejouer(self._scenes_conflit())
+        corps = rendus['ECR conflit de version'][1]['corps']
+        self.assertEqual(
+            sorted(set(corps) & {'code', 'lock_version', 'actuel'}),
+            ['actuel', 'code', 'lock_version'])
+
+    def test_roles(self):
+        from apps.crm.serializers import PII_MASQUE
+        rendus = self._rejouer(self._scenes_roles())
+
+        def corps(compte, geste):
+            return rendus[f'ECR role {compte} {geste}'][1]['corps']
+
+        def telephone_au_journal(compte):
+            return [(ligne['old_value'], ligne['new_value'])
+                    for ligne in corps(compte, 'historique')
+                    if ligne.get('field') == 'telephone']
+
+        # Sans `client_pii_voir` : la FICHE rend les coordonnées vides (null,
+        # avec `pii_masked`), et c'est le JOURNAL qui porte le masque « ••• ».
+        for geste in ('creation', 'modification'):
+            masque = corps('commercial-sans-pii', geste)
+            self.assertTrue(masque['pii_masked'], geste)
+            for champ in ('telephone', 'whatsapp', 'email'):
+                self.assertIsNone(masque[champ], (geste, champ))
+        clair = corps('commercial', 'modification')
+        self.assertFalse(clair['pii_masked'])
+        for champ in ('telephone', 'whatsapp', 'email'):
+            self.assertTrue(clair[champ], champ)
+        self.assertEqual(telephone_au_journal('commercial-sans-pii'),
+                         [(PII_MASQUE, PII_MASQUE)])
+        self.assertNotIn((PII_MASQUE, PII_MASQUE),
+                         telephone_au_journal('commercial'))
+        # Un refus de droit porte son code.
+        refus = corps('commercial', 'reaffectation')
+        self.assertEqual(
+            rendus['ECR role commercial reaffectation'][1]['statut'], 403)
+        self.assertEqual(refus['code'], 'droit_manquant')
+
+    def test_liste(self):
+        rendus = self._rejouer(self._scenes_liste())
+        # Chaque champ cherché porte le jeton sur UN lead, et un seul.
+        self.assertEqual(
+            rendus['ECR liste search'][1]['corps']['count'],
+            len(_CHAMPS_RECHERCHE))
+
+    def test_actions(self):
+        self._rejouer(self._scenes_actions())
+
+    def test_aucun_golden_orphelin(self):
+        attendus = {_nom_fichier(s['nom']) for s in self._toutes_les_scenes()}
+        presents = {p.name for p in _GOLDEN_HTTP.glob(
+            f'{_PREFIXE_ECRITURES}*.json')}
+        if _CAPTURE_HTTP:
+            for nom in presents - attendus:
+                (_GOLDEN_HTTP / nom).unlink()
+            return
+        self.assertEqual(sorted(presents - attendus), [], 'golden orphelin')
+        self.assertEqual(sorted(attendus - presents), [], 'golden absent')

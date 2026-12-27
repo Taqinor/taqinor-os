@@ -794,8 +794,9 @@ PRIX_NUS = [
  ('Production vendue 12 000', 'Production vendue [x]'),
  ('Compteur remplacé 8 500', 'Compteur remplacé [x]'), ('Code payé 12 000', 'Code payé [x]'),
  ('12 mille pour Karim', '[x] pour Karim'),
- # Ni un instrument ni « Marque + nombre » : une personne, l'argent, un mot
- # que seul le début de phrase capitalise, un nombre écrit comme un prix.
+ # Aucun instrument listé : un nom propre et quatre chiffres, c'est un prix.
+ ('Bennani 4500', 'Bennani [x]'), ('Avec Bennani 4500', 'Avec Bennani [x]'), ('Zorglub 1664', 'Zorglub [x]'),
+ ('Pince Bennani 4500', 'Pince Bennani [x]'),
  ('Karim 4500', 'Karim [x]'), ('Karim 12000', 'Karim [x]'), ('Reste 8500', 'Reste [x]'),
  ('Prends 4500', 'Prends [x]'), ('Prévoir 4500', 'Prévoir [x]'),
  ('Voir Karim, 4500', 'Voir Karim, [x]'), ('Nettoyage 1500', 'Nettoyage [x]'),
@@ -823,7 +824,7 @@ UN_EXEMPLE_PAR_CONTEXTE = {
  'rang ou lieu numéroté': 'Rangée 1200', 'code postal': 'Casablanca 20250', 'norme ou sigle': 'Conforme IEC 62446',
  'seconde cote': 'Tracer 1722 x 1134', 'grandeur mesurée': 'Pression 1200',
  'petite fourniture nommée': 'Vis 1 200', 'modèle d\'appareil': 'growatt 5000', 'pièce « montant »': 'Montant 1250',
- 'instrument / modèle': 'pince 4210', 'marque et modèle': 'Mesuré avec Brennen 7150',
+ 'instrument / modèle': 'pince 4210',
  'manque déjà jugé': 'Coffret posé, il manque 1 800', 'matériel nommé': 'Huawei 10K', 'phases': 'Voir 10K triphasé',
  'l\'appareil par son calibre': 'Prendre le 10K', 'geste de pose': 'Installer 10K demain',
  'à poser': 'Encore 10K à poser',
@@ -865,7 +866,7 @@ NOMBRES_TECHNIQUES = [
  'Chauvin Arnoux 4210', 'Hioki 3280', 'testeur 1653B', 'multimètre 1500', 'Pince ampèremétrique Hioki 3280',
  'mégohmmètre 5060', 'contrôleur 2500', "Contrôleur d'installation Metrel 3152", 'analyseur 8335',
  'caméra thermique 2400',
- 'testeur de terre 1625', 'Mesuré au Fluke 1664, terre 12 ohms', 'Zorglub 1664', 'Zorglub ZX 1664',
+ 'testeur de terre 1625', 'Mesuré au Fluke 1664, terre 12 ohms',
  # Pourcentages techniques
  'pente 15 %', 'ombrage 20 %', 'batterie à 80 %', 'rendement 98 %', 'SOC 20 %', 'charge à 50 %', 'inclinaison 30 %',
  'Humidité 45 %', 'Chute de tension 2 %', 'Travaux à 80 %', 'Accès solaire 79,7 %',

@@ -16,6 +16,7 @@
  * remet les messages de succès (« Aligné — 3 panneaux… ») dans la note du panneau.
  */
 import type { LayoutEditor } from './layoutEditor';
+import { accord, compte } from './accord';
 
 export type EditeurBarre = Pick<
   LayoutEditor,
@@ -88,10 +89,10 @@ export function creerBarreSelection(deps: BarreSelectionDeps): { rafraichir: () 
       if (reste.length === 0) return setStatus(GARDER_UN);
       photographier?.(); // un seul pas d'historique pour tout le geste
       editeur.hydrateLayout(reste, undefined, 'free');
-      return setStatus(`${m.length} panneau(x) retiré(s) — Ctrl + Z les rend.`);
+      return setStatus(`${compte(m.length, 'panneau retiré')} — Ctrl + Z ${accord(m.length, 'le rend', 'les rend')}.`);
     }
     if (editeur.removeCells(m) === 0) return setStatus(GARDER_UN);
-    setStatus(`${m.length} panneau(x) retiré(s) — Ctrl + Z les rend.`);
+    setStatus(`${compte(m.length, 'panneau retiré')} — Ctrl + Z ${accord(m.length, 'le rend', 'les rend')}.`);
   }, 1, 'Retirer : sélectionnez au moins 1 panneau.', false);
   hote.appendChild(barre);
   return {

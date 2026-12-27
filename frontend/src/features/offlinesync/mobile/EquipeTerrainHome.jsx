@@ -28,7 +28,6 @@ import {
   CarteContenu,
 } from '../../../ui'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
-import OnboardingTerrain from '../OnboardingTerrain'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import EnteteCarteBadge from './EnteteCarteBadge'
 import { EchecLecture } from './CommercialHome'
@@ -122,9 +121,6 @@ export default function EquipeTerrainHome() {
 
   return (
     <div className="flex flex-col gap-3 p-3 pb-24">
-      {/* NTMOB33 — aide contextuelle premiere utilisation terrain. */}
-      <OnboardingTerrain userId={moi} />
-
       {(conflits === false || conflits.length > 0) && (
         <CarteContenu
           entete={(
