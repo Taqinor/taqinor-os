@@ -1,6 +1,7 @@
 // Fonctions sans affichage de la ligne de relance (`RelanceEtapeRow.jsx`) :
 // messages d'après geste, dates en clair et brouillon de la note.
-import { fuseauMaroc } from '../../../lib/dateLocale'
+import { fuseauMaroc, todayLocalIso } from '../../../lib/dateLocale'
+import { autreAnnee } from './datesSuivi'
 import { CANAL_LABELS } from './libellesSuivi'
 import { typeEtape, estTache } from './parcours'
 
@@ -65,13 +66,15 @@ export function heureDue(etape) {
 }
 
 /** Instant ISO → « JJ/MM » à l'heure de Casablanca (l'échéance d'ORIGINE d'une
-    étape reportée, `due_initial_at`). `null` si absent/invalide. */
+    étape reportée, `due_initial_at`), « JJ/MM/AAAA » hors de l'année en cours.
+    `null` si absent/invalide. */
 export function jourMoisCasablanca(iso) {
   if (!iso) return null
   const t = new Date(iso).getTime()
   if (Number.isNaN(t)) return null
   return new Intl.DateTimeFormat('fr-FR', {
     day: '2-digit', month: '2-digit', timeZone: fuseauMaroc(t),
+    ...(autreAnnee(todayLocalIso(new Date(t))) && { year: 'numeric' }),
   }).format(t)
 }
 

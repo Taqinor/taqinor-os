@@ -1244,3 +1244,30 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
     expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('RelancesSuiviPage — l’année s’écrit quand ce n’est pas l’année en cours', () => {
+  it('début janvier : un jour et une date d’origine de décembre portent leur année, pas ceux de janvier', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
+    const ligne = (id, jour, origine) => ({
+      ...ETAPES[0], id, due_date: jour, statut: 'a_faire', overdue: false,
+      nb_reports: 1, due_initial_at: origine,
+    })
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: {
+        results: [
+          ligne(991, '2026-12-28', '2026-12-21T10:00:00Z'),
+          ligne(992, '2027-01-04', '2027-01-02T10:00:00Z'),
+        ],
+        resume: { a_faire: 2, en_retard: 0, fait: 0, sautee: 0, annulee: 0 },
+      },
+    })
+    mount()
+    activerOnglet('7 derniers jours')
+    expect(await screen.findByRole('heading', { level: 3, name: 'lundi 28 décembre 2026' }))
+      .toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'lundi 4 janvier' })).toBeInTheDocument()
+    expect(screen.getByTitle('Prévue à l\'origine le 21/12/2026')).toBeInTheDocument()
+    expect(screen.getByTitle('Prévue à l\'origine le 02/01')).toBeInTheDocument()
+  })
+})
