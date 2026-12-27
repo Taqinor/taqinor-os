@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { PARCOURS, reponsesDeLEtape } from '../../features/crm/relances/parcours'
 import {
-  LIBELLES_ISSUE, MOTS_NIVEAU, comparaisonPrecedent, decimal, duree, dureeAttente, familleType, heureCasa,
+  LIBELLES_ISSUE, MOTS_NIVEAU, comparaisonPrecedent, decimal, duree, dureeAttente, heureCasa,
   jjmm, jourCourt, jourLong, joursOuvres, libelleJour, libelleReponse, lignesLecture, momentTraitement,
   nomType,
   noteJoursOuvres, numeroJour, phraseAnnulees, phraseExceptions, phrasePeriode, phrasePremierContact,
-  phraseReportee, phraseResultats, pl, seuil, typeDeLaTable, typeEstTache,
+  phraseReportee, phraseResultats, pl, seuil,
 } from './controleSuiviTexte'
 
 /* COCKPIT-CONTRÔLE — les phrases du bloc « Contrôle du suivi », en fonctions
@@ -292,28 +292,23 @@ describe('phraseAnnulees (étapes retirées du plan par le moteur)', () => {
 })
 
 describe('lecture de la table du parcours', () => {
-  it('nomType / familleType / typeEstTache lisent la table, jamais une liste écrite ici', () => {
+  it('nomType lit la table, jamais une liste écrite ici', () => {
     const devis = PARCOURS.etapes.find((t) => t.id === 'devis')
     expect(nomType('devis')).toBe(devis.nom)
-    expect(familleType('devis')).toBe(devis.famille)
-    expect(typeEstTache('devis')).toBe(true)
-    expect(typeEstTache('contact_appel')).toBe(false)
-    expect(typeDeLaTable('devis')).toBe(devis)
   })
 
   it('un type absent de la table : l\'identifiant tel quel, jamais un blanc ; vide → vide', () => {
     expect(nomType('type_inconnu')).toBe('type_inconnu')
     expect(nomType('')).toBe('')
     expect(nomType(undefined)).toBe('')
-    expect(familleType('type_inconnu')).toBe('')
-    expect(typeEstTache('type_inconnu')).toBe(false)
   })
 
 })
 
 /* Les réponses que la table propose sur une étape d'APPEL (`reponses` +
    `reponses_appel`, même normalisation que l'écran) et qui portent une clé. */
-const porteuses = (typeId, cle) => reponsesDeLEtape(typeDeLaTable(typeId), { canal: 'appel' })
+const typeParcours = (id) => PARCOURS.etapes.find((t) => t.id === id)
+const porteuses = (typeId, cle) => reponsesDeLEtape(typeParcours(typeId), { canal: 'appel' })
   .filter((r) => r.outcome === cle || r.reponse === cle)
 
 describe('libelleReponse — une réponse qui porte SEULE la clé dit son libellé de la table', () => {
@@ -366,7 +361,7 @@ describe('libelleReponse — une clé PARTAGÉE par plusieurs réponses dit le l
   })
 
   it('accepte dans `reponses_appel` des identifiants de modèle (chaînes) comme des objets', () => {
-    const type = typeDeLaTable('suivi_message')
+    const type = typeParcours('suivi_message')
     expect(type.reponses_appel).toBeUndefined()
     expect(libelleReponse('suivi_message', 'non_joint')).toBe('Pas de réponse')
     type.reponses_appel = ['repondeur', 'occupe'] // identifiants de modèle, sans objet
