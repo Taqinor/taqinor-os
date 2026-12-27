@@ -3082,12 +3082,14 @@ class RelanceEnTacheTests(_emprunt(RelanceConceptionTests, '_relancer'),
         """Relecture E6 B2 — un module désigné puis archivé : la conception reste
         ``complet`` avec le module du moteur et la phrase qui nomme le produit (jamais son
         identifiant) ; mutant « imposer quand même » : refus."""
-        self._hors_catalogue('archive', {'is_archived': True}, 'n\'est plus au catalogue de vente')
+        self._hors_catalogue('archive', {'is_archived': True}, 'n\'est plus au catalogue de vente',
+                             'remettez celui-ci en vente dans Stock')
 
     def test_e6b1_designation_sans_prix_jamais_un_refus(self):
-        self._hors_catalogue('sans_prix', {'prix_vente': Decimal('0')}, 'n\'a pas de prix de vente')
+        self._hors_catalogue('sans_prix', {'prix_vente': Decimal('0')}, 'n\'a pas de prix de vente',
+                             'Renseignez')
 
-    def _hors_catalogue(self, cas, champs, cause):
+    def _hors_catalogue(self, cas, champs, cause, geste):
         from apps.stock.models import Produit
         from apps.ventes.selectors import conception_courante
 
@@ -3112,7 +3114,7 @@ class RelanceEnTacheTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertNotEqual(retenue['module_produit']['valeur'], module.pk)
         self.assertTrue([s for s in lue['suppositions'] if s['message'].startswith(
             'Le matériel désigné « Panneau Désigné 600W » %s : la conception utilise le matériel choisi par le moteur. '
-            % cause)], lue['suppositions'])
+            % cause) and geste in s['message']], lue['suppositions'])
         self.assertFalse([t for t in _textes(lue) if str(module.pk) in t.split()
                           or 'n° %s' % module.pk in t or 'Produit %s' % module.pk in t])
         self.assertFalse(lue['perimee'])

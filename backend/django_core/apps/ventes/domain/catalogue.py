@@ -36,7 +36,8 @@ import unicodedata
 # ``solar_classification`` (SPL261) est du stdlib pur : cet import ne tire
 # ni Django, ni modèle, ni I/O, et ne peut donc pas boucler.
 from apps.ventes import solar_classification as _sc
-from core.product_roles import ROLES_CI_BAREME_COFFRET, est_panneau as _est_panneau
+from core.product_roles import (
+    ROLES_CI_BAREME_COFFRET, est_panneau as _est_panneau, est_prestation as _est_prestation)
 import logging
 
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
@@ -985,13 +986,16 @@ def _exclut_panneau(d):
 # Plafond au-dessus de tout catalogue : un balayage cyclique au-delà du plafond ne touche plus jamais le cache
 # (mesuré le 04/11 : 8 947 produits, 313 s à 4 096 contre 16 s sans plafond ; gunicorn coupe à 120 s).
 @lru_cache(maxsize=65536)
-def classer_produit(nom):
+def classer_produit(nom, prestation_exclue=True):
     """Catégorie catalogue d'un produit — port de ``classifyProduct``.
 
     L'ORDRE des tests est signifiant et strictement celui de l'écran :
     « onduleur hybride » AVANT « onduleur réseau/injection », et un onduleur qui
     ne porte ni l'un ni l'autre (un micro-onduleur, par exemple) reste NON
     classé — donc jamais composé automatiquement, seulement choisi à la main.
+
+    ``prestation_exclue`` — lot 90, C8 : un travail sur des panneaux n'est aucun matériel, pas même la batterie
+    que son nom cite ; faux pour relire un devis déjà envoyé comme il est parti.
     """
     n = _sans_accents(nom)
     if not n:
@@ -1019,8 +1023,10 @@ def classer_produit(nom):
     # « module » + qualifiant PV, marque + wattage) remplace le seul mot
     # « panneau » ; memes exclusions que l'ecran (isPanel) : onduleur, batterie,
     # smart meter, wifi, dongle ne sont jamais des panneaux.
-    if _est_panneau(nom or '', exclut=_exclut_panneau):
-        return 'panneau'
+    if _est_panneau(nom or '', exclut=_exclut_panneau, prestation_exclue=False):
+        if not (prestation_exclue and _est_prestation(nom)):
+            return 'panneau'
+        return next((role for role in ('installation', 'transport') if role in n), None)
     if 'batterie' in n:
         return 'batterie'
     if 'structure' in n:

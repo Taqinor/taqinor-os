@@ -114,7 +114,8 @@ def vend_une_prestation(ligne):
 
 
 def comme_envoye(ligne, devis):
-    """Lot 90, C8 — ce devis, parti avant la règle, garde-t-il ses prestations comptées comme il les a imprimées ?"""
+    """Lot 90, C8 — ce devis, parti avant la règle, garde-t-il ses prestations comptées comme il les a imprimées ?
+    À demander EN DERNIER, quand les deux règles se contredisent : la réponse peut lire la base."""
     from apps.ventes.domain.regles_calcul import prestation_jamais_panneau_ouverte
 
     connu = devis_connu(ligne, devis)
@@ -125,17 +126,19 @@ def texte_de_panneau(ligne, designation, nom='', *, devis=None):
     """Les mots-clés « panneau » d'une ligne pour un lecteur qui ne lit que son texte, avec la même coupure :
     un devis parti avant la règle des prestations garde le verdict qu'il a imprimé."""
     from apps.ventes.solar_classification import is_panel
-    return is_panel(designation or '', nom or '', prestation_exclue=not comme_envoye(ligne, devis))
+    if is_panel(designation or '', nom or ''):
+        return True
+    return is_panel(designation or '', nom or '', prestation_exclue=False) and comme_envoye(ligne, devis)
 
 
 def cle_prestation(ligne):
     """``{'prestation': True}`` sur l'item d'une ligne que l'ancienne règle comptait comme un panneau, ``{}``
     sinon : le document d'un devis parti avant la règle garde ses données, donc son empreinte."""
     from apps.ventes.solar_classification import is_panel
-    if not vend_une_prestation(ligne) or comme_envoye(ligne, None):
+    if not vend_une_prestation(ligne):
         return {}
     hier = getattr(ligne, 'role_devis', None) == PANNEAU or is_panel(*_textes(ligne), prestation_exclue=False)
-    return {'prestation': True} if hier else {}
+    return {'prestation': True} if hier and not comme_envoye(ligne, None) else {}
 
 
 def item_de_panneau(item):
@@ -160,12 +163,6 @@ def role_stocke(ligne, devis=None):
     return role
 
 
-def role_de_ligne(ligne, repli, *, devis=None):
-    """Le rôle d'une ligne pour un lecteur qui raisonne en RÔLES : le rôle rangé,
-    sinon ``repli()`` (le classifieur d'aujourd'hui, ``classer_produit``)."""
-    return role_stocke(ligne, devis) or repli()
-
-
 def classe_de_ligne(ligne, classe, repli, *, devis=None):
     """LA question des lecteurs aval : ``ligne`` (objet ou item) est-elle de la
     classe ``classe`` (:data:`PANNEAU`, :data:`BATTERIE`, une famille d'onduleur,
@@ -173,11 +170,9 @@ def classe_de_ligne(ligne, classe, repli, *, devis=None):
     if classe is None:
         return bool(repli())
     if classe == PANNEAU and vend_une_prestation(ligne):  # lot 90, C8
-        if not comme_envoye(ligne, devis):
-            return False
         from apps.ventes.solar_classification import is_panel
         return verdict(classe_du_role(role_stocke(ligne, devis)), classe,
-                       lambda: is_panel(*_textes(ligne), prestation_exclue=False))
+                       lambda: is_panel(*_textes(ligne), prestation_exclue=False)) and comme_envoye(ligne, devis)
     return verdict(classe_du_role(role_stocke(ligne, devis)), classe, repli)
 
 

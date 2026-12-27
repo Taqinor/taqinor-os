@@ -708,8 +708,8 @@ def _batterie_de_l_apercu(devis, batterie_kwh_corps):
             capacite_batterie_du_devis, ligne_dans_option, lignes_lues,
             puissance_batterie_du_devis, rendement_batterie_du_devis,
         )
-        from apps.ventes.domain.classe_ligne import role_de_ligne
-        from apps.ventes.services import _parse_kwh, classer_produit
+        from apps.ventes.domain.role_ligne import role_de_ligne
+        from apps.ventes.services import _parse_kwh
         nominal = 0.0
         for ligne in lignes_lues(devis):
             designation = getattr(ligne, 'designation', '') or ''
@@ -717,7 +717,7 @@ def _batterie_de_l_apercu(devis, batterie_kwh_corps):
             # ``capacite_batterie_du_devis`` (le bloc du PDF) ; devis envoyé
             # avant ``COUPURE_CLASSE_PAR_ROLE`` : l'expression d'hier.
             if (not ligne_dans_option(ligne, 'avec')
-                    or role_de_ligne(ligne, lambda d=designation: classer_produit(d),
+                    or role_de_ligne(ligne, designation,
                                      devis=devis) != 'batterie'):
                 continue
             nominal += float(_parse_kwh(designation) or 0) * float(

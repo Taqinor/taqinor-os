@@ -734,7 +734,7 @@ def _chantier_composants(chantier):
         produit = ligne.produit
         # Une prestation (pose, transport) n'est pas un équipement : ni ligne
         # ici, ni garantie constructeur (même règle que le PV et le BL).
-        if _est_service(produit, None, ligne.designation):
+        if _est_service(produit, None, ligne.designation, devis):
             continue
         marque = ((getattr(produit, "marque", None) or "").strip()
                   if produit else "")
