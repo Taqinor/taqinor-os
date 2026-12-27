@@ -15,6 +15,8 @@ import pathlib, re, runpy
 RACINE = pathlib.Path(__file__).resolve().parents[4]
 PAGE = RACINE / "apps/web/src/pages/proposition/[...token].astro"
 CLE = "modifie_apres_acceptation"
+# `.` ne traverse les lignes que dans un bloc ; `image/*` n'ouvre pas de commentaire.
+COMMENTAIRES = re.compile(r"(?<![\w/\"'])/\*(?s:.*?)\*/|<!--(?s:.*?)-->|^[ \t]*//[^\n]*", re.M)
 LECTURE = re.compile(r"\.%s\b|\[['\"]%s['\"]\]|\{[^{}]*\b%s\b[^{}]*\}\s*=(?!=)" % (CLE, CLE, CLE))
 
 
@@ -29,7 +31,7 @@ def _page_lit_la_date():
             continue
         vus.append(f)
         texte = f.read_text(encoding="utf-8")
-        code = re.sub(r"/\*.*?\*/|<!--.*?-->|(?m:^\s*//.*$)", "", texte, flags=re.S)
+        code = COMMENTAIRES.sub("", texte)
         if LECTURE.search(code):
             return True, [f.name]
         for cible in re.findall(r"(?:from|import)\s+['\"](\.{1,2}/[^'\"]+)['\"]", code):
