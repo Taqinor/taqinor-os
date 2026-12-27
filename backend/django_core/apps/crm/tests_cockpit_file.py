@@ -256,18 +256,28 @@ INSERTION = (5, 8, 1, 3, 6, 0, 7, 2, 4)
 class OrdreNeufCopiesTests(_Base):
     """L5S-001 — chaque copie du tri désigne la même étape, rang après rang."""
 
+    def setUp(self):
+        super().setUp()
+        # Constat : « joint sans devis » écarte tout lead qui porte un barreau
+        # ``apres_devis`` (suivi de proposition = devis parti), la cadence même
+        # que lit la visite. ``chaine_commerciale`` lit donc un JUMEAU, qui
+        # porte le même jeu en cadence ``contact``.
+        self.jumeau = self._lead()
+        # Le « joint » AVANT le jeu : il arrête la cadence en cours et pose sa
+        # propre étape moteur, qui n'est pas du jeu.
+        LeadActivity.objects.create(
+            company=self.company, lead=self.jumeau, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, outcome='joint')
+        self.jumeau.relance_etapes.all().delete()
+
     def _poser(self, nom, quand, jour, ordre, canal='appel',
                cadence=cadence_reperes.VISITE_CADENCE, **champs):
-        return RelanceEtape.objects.create(
-            company=self.company, lead=self.lead, cadence=cadence,
-            libelle=nom, due_at=quand, due_date=_a(jour).date(), ordre=ordre,
-            canal=canal, **champs)
-
-    def _joint_sans_devis(self):
-        """Ce qui fait entrer le lead dans ``chaine_commerciale``."""
-        LeadActivity.objects.create(
-            company=self.company, lead=self.lead, user=self.acteur,
-            kind=LeadActivity.Kind.APPEL, outcome='joint')
+        for lead, sa_cadence in ((self.lead, cadence),
+                                 (self.jumeau, 'contact')):
+            RelanceEtape.objects.create(
+                company=self.company, lead=lead, cadence=sa_cadence,
+                libelle=nom, due_at=quand, due_date=_a(jour).date(),
+                ordre=ordre, canal=canal, **champs)
 
     def _copies(self):
         """Les neuf copies, nommées : chacune rend le LIBELLÉ de l'étape
@@ -321,7 +331,6 @@ class OrdreNeufCopiesTests(_Base):
     def test_les_neuf_copies_rendent_le_meme_ordre(self):
         for rang in INSERTION:
             self._poser(*JEU_TRI[rang])
-        self._joint_sans_devis()
         noms = list(self._copies())
         self.assertEqual(len(noms), 9)
         rendus = {nom: [] for nom in noms}
@@ -331,7 +340,8 @@ class OrdreNeufCopiesTests(_Base):
         for tete in attendu:
             for nom, rendu in self._tetes().items():
                 rendus[nom].append(rendu)
-            self.lead.relance_etapes.filter(libelle=tete).delete()
+            RelanceEtape.objects.filter(
+                company=self.company, libelle=tete).delete()
         self.assertEqual(rendus, {nom: attendu for nom in noms})
 
     def _assert_tetes(self, commune, **ecarts):
@@ -344,7 +354,6 @@ class OrdreNeufCopiesTests(_Base):
         self._poser('barreau du plan', _a(2), 2, 1)
         for rang, cle in enumerate((CLE_PLANIFIER, CLE_DEBRIEF), start=2):
             self._poser(f'geste {cle}', _a(1, 8 + rang), 1, rang, cle=cle)
-        self._joint_sans_devis()
         self._assert_tetes(
             f'geste {CLE_PLANIFIER}',
             _prochaine_touche_du_plan='barreau du plan',
@@ -353,7 +362,6 @@ class OrdreNeufCopiesTests(_Base):
     def test_constat_seuls_les_signaux_ecartent_un_filet(self):
         self._poser('barreau du plan', _a(2), 2, 1)
         self._poser('filet devis', _a(1), 1, 2, cle=CLE_DEVIS)
-        self._joint_sans_devis()
         self._assert_tetes(
             'filet devis', _prochaine_touche_du_plan='barreau du plan')
 
@@ -361,14 +369,12 @@ class OrdreNeufCopiesTests(_Base):
         self._poser('barreau du plan', _a(2), 2, 1)
         signal = cadence_signaux._libelles_touche_signal()[0]
         self._poser(signal, _a(1), 1, 2)
-        self._joint_sans_devis()
         self._assert_tetes(
             signal, _prochaine_touche_du_plan='barreau du plan')
 
     def test_constat_seule_la_visite_ecarte_une_autre_cadence(self):
         self._poser('barreau après devis', _a(2), 2, 1)
         self._poser('barreau contact', _a(1), 1, 2, cadence='contact')
-        self._joint_sans_devis()
         # Le placement est borné à la cadence qu'on lui demande.
         self._assert_tetes(
             'barreau contact',
@@ -380,7 +386,6 @@ class OrdreNeufCopiesTests(_Base):
         self._poser('barreau déjà fait', _a(1), 1, 2,
                     statut=RelanceEtape.Statut.FAIT, traite_le=GEL,
                     traite_par=self.acteur)
-        self._joint_sans_devis()
         self._assert_tetes(
             'barreau à faire',
             _placement_touches_creees='barreau déjà fait')
