@@ -258,3 +258,13 @@ describe('AidePosee', () => {
     expect(enCours()).toContain(suivant.titre)
   })
 })
+
+describe('A4-14 — « Tous mes gestes » sans palier vide', () => {
+  it('une section sans geste n’est pas affichée', async () => {
+    const paliers = moi.exemple.paliers.map((p) => (p.cle === 'ensuite' ? { ...p, gestes: [] } : p))
+    const lire = () => Promise.resolve({ ...moi.exemple, paliers, accorde: true })
+    render(<MemoryRouter><PageGestes lire={lire} /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Tous mes gestes' })
+    expect(screen.queryByRole('region', { name: 'Ensuite' })).toBeNull()
+  })
+})

@@ -197,7 +197,10 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   useEffect(() => { if (fin && !retiree) marquerFinVue(fin) }, [fin, retiree])
   if (!donnees || fermee || retiree) return null
 
-  const { paliers, referent } = donnees
+  const { referent } = donnees
+  // A4-14 — un palier sans geste ne s'affiche pas (sauf s'ils le sont tous).
+  const remplis = donnees.paliers.filter((p) => p.gestes.length)
+  const paliers = remplis.length ? remplis : donnees.paliers
   const tous = paliers.flatMap((p) => p.gestes)
   const aFaire = (g) => (g.etat === 'a_faire' || g.etat === 'nouveau') && !g.attente
   const aEnvoyer = tous.filter((g) => g.attente)

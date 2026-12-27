@@ -309,3 +309,12 @@ describe('Z24 A4-13 — aucune visite au nom du commercial terrain', () => {
     expect(within(c).queryByRole('link')).not.toBeInTheDocument()
   })
 })
+
+describe('A4-14 — un palier sans geste ne s’affiche pas', () => {
+  it.each(['bureau', 'journee', 'paliers'])('%s : « Ensuite » vide n’a ni titre ni repli', (variante) => {
+    const paliers = contrat.exemple.paliers.map((p) => (p.cle === 'ensuite' ? { ...p, gestes: [] } : p))
+    const { container } = render(
+      <MemoryRouter><CartePriseEnMain donnees={{ ...contrat.exemple, paliers }} variante={variante} /></MemoryRouter>)
+    expect(container.textContent).not.toContain('Ensuite')
+  })
+})

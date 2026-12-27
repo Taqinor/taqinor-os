@@ -286,7 +286,7 @@ export function PageGestes({ lire }) {
   return (
     <div className={`${JETONS} ${PANNEAU} mx-auto flex max-w-[640px] flex-col gap-4 p-6`}>
       <h1 className={`${TITRE} text-2xl font-bold`}>Tous mes gestes</h1>
-      {donnees.paliers.map((p) => (
+      {donnees.paliers.filter((p) => p.gestes.length).map((p) => (
         <section key={p.cle} aria-label={p.titre}>
           <h2 className="m-0 mb-2 flex justify-between text-base font-semibold">{p.titre}<span className="text-[13px] text-[color:var(--d)]">{decompte(p.gestes).texte}</span></h2>
           {liste(p.gestes, enTete(donnees.paliers.flatMap((x) => x.gestes), donnees.geste_suivant)?.cle, (g, clic) => viser(g, clic))}
