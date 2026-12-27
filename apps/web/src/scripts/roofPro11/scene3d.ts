@@ -57,7 +57,7 @@ import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, c
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu'; import { decoupeCroupes } from './croupes'; import { findReflexVertexIndex, splitIntoConvexWings } from './ailes'; // E110-6
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
-import { avantToit, ECLAT_TOIT, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
+import { autresPansENU, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; // ACAL1839 ; suites v2 — l'étape
@@ -76,7 +76,6 @@ import {
   HAUTEUR_DESSIN_M,
   acrotereDuBatiment,
   batimentDuPan,
-  dansAnneau,
   construireLucarnes,
   hauteurExtrusion,
   lucarnesDuPan,
@@ -868,6 +867,8 @@ export function formeDuContour(ring: readonly (readonly [number, number])[]): TH
   return shape;
 }
 
+export { materiauxOuvertures };
+
 // ── ACAL1839 (suite) — fenêtres et porte DESSINÉES sur les murs réels de la maison montrée au client ──
 // Décor, jamais une donnée : aucune ouverture ne porte un chiffre du client. Nombre et place sont DÉDUITS de la longueur de
 // chaque mur de l'emprise ; rien n'est posé sur un mur trop court, et chaque ouverture tient dans sa tranche de mur.
@@ -985,15 +986,6 @@ export function geometrieOuvertures(ring: readonly (readonly [number, number])[]
   parGroupe.forEach((g, i) => { geo.addGroup(debut, g.length / 3, i); debut += g.length / 3; });
   geo.computeVertexNormals();
   return geo;
-}
-
-/** Les trois matériaux du décor des ouvertures (verre, porte, cadre) : couleurs de la maquette, lueur propre comme les murs
- *  (restent lisibles à l'ombre). Matériaux PARTAGÉS : créés une fois par scène, jamais libérés avec une zone. */
-export function materiauxOuvertures(): THREE.MeshStandardMaterial[] {
-  const faire = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({
-    color, roughness, metalness, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...eclatPresentation(color),
-  });
-  return [faire(0x9fc4e6, 0.25, 0.1), faire(0x8a5a3e, 0.7), faire(0xf8f3ea, 0.8)];
 }
 
 /** ACAL1984 — le verre d'un panneau. La couche MapLibre rend avec une caméra Three.js IDENTITÉ (hors atelier ERP,
@@ -1449,13 +1441,6 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     const ouvertures = new THREE.Mesh(geo, matsOuvertures);
     ouvertures.name = 'ouvertures-murs';
     sceneRoot!.add(ouvertures);
-  }
-  /** ACAL1314 — les contours des AUTRES pans dans le repère de `ring` : celui qui contient son centre est le sien. */
-  function autresPansENU(ring: readonly (readonly [number, number])[], origine: LngLat, offX: number, offY: number): [number, number][][] {
-    const cos = Math.cos(origine[1] * DEG2RAD);
-    const [cx, cy] = [0, 1].map((k) => ring.reduce((t, p) => t + p[k], 0) / ring.length);
-    return ctx.areas.map((a) => a.vertices.map(([lng, lat]): [number, number] => [(lng - origine[0]) * DEG2M * cos + offX, (lat - origine[1]) * DEG2M + offY]))
-      .filter((r) => r.length >= 3 && !dansAnneau(r, cx, cy));
   }
   interface PanelMatSet {
     glassMat: THREE.MeshPhysicalMaterial;
@@ -1954,7 +1939,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         transparent: dim,
         opacity: dim ? 0.55 : 1,
       });
-      const toitClient = dim ? null : avantToit(ring, { azimutDeg: pack.azimuthDeg, penteDeg: tiltDeg, dessus: dessusDalle }, autresPansENU(ring, pack.origin, offX, offY), teintes); // ACAL1314
+      const toitClient = dim ? null : avantToit(ring, { azimutDeg: pack.azimuthDeg, penteDeg: tiltDeg, dessus: dessusDalle }, autresPansENU(ctx.areas, ring, pack.origin, offX, offY), teintes); // ACAL1314
       if (toitClient) sceneRoot!.add(toitClient);
       const skirt = new THREE.Mesh(skirtGeo, skirtMat);
       skirt.position.z = wallH; // base posée sur le toit plat du bâtiment
@@ -2283,7 +2268,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       for (let i = 0; i < pos.count; i++) pos.setZ(i, monte(pos.getX(i), pos.getY(i)));
       deck.geometry.computeVertexNormals();
       const dessous = (x: number, y: number) => (teintes ? -0.04 : 0.02) + monte(x, y);
-      const toitClient = avantToit(ring, { azimutDeg: pente.azimuthDeg, penteDeg: pente.tiltDeg, dessus: (x, y) => wallH + 0.02 + monte(x, y) }, autresPansENU(ring, activeOrigin, 0, 0), teintes); // ACAL1314
+      const toitClient = avantToit(ring, { azimutDeg: pente.azimuthDeg, penteDeg: pente.tiltDeg, dessus: (x, y) => wallH + 0.02 + monte(x, y) }, autresPansENU(ctx.areas, ring, activeOrigin, 0, 0), teintes); // ACAL1314
       if (toitClient) sceneRoot!.add(toitClient);
       const jupe = new THREE.Mesh(geometrieJupe(ring, dessous), new THREE.MeshStandardMaterial({
         color: teintes?.pignon ?? 0x9aa3b4, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, transparent: !teintes, opacity: teintes ? 1 : 0.55, ...eclatPresentation(teintes?.pignon) }));

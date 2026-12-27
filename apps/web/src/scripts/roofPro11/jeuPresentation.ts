@@ -3,8 +3,8 @@
 // béton), cheminée brique, panneaux bleu nuit à cellules et cadre clairs (panelTexture.ts, jeu « presentation »).
 // Teintes d'APPARENCE nommées, jamais une donnée ; l'atelier garde ses matériaux de travail (jeu « atelier »).
 import * as THREE from 'three';
-import type { HauteurExtrusion } from './batiment';
-import { DEG2RAD, FLOOR_HEIGHT_M } from './constants';
+import { dansAnneau, type HauteurExtrusion } from './batiment';
+import { DEG2M, DEG2RAD, FLOOR_HEIGHT_M } from './constants';
 import { type JeuPanneau } from './panelTexture';
 import { ELEVATION_AFFICHAGE_MIN_DEG, ringsBBox } from './threeShared';
 
@@ -136,12 +136,8 @@ export function avantToit(ring: readonly Pt[], plan: { azimutDeg: number; penteD
   if (!teintes || ring.length < 3) return null;
   const az = plan.azimutDeg * DEG2RAD;
   const amont: Pt = [-Math.sin(az), -Math.cos(az)];
-  const dedans = (r: readonly Pt[], x: number, y: number) => r.reduce((c, [xi, yi], i) => {
-    const [xj, yj] = r[(i + r.length - 1) % r.length];
-    return (yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi ? !c : c;
-  }, false);
   const bord = contourDeborde(ring, DEBORD_TOIT_M, ([x, y], n) => n[0] * amont[0] + n[1] * amont[1] < 0.5
-    && !voisins.some((r) => dedans(r, x + n[0] * DEBORD_TOIT_M, y + n[1] * DEBORD_TOIT_M)));
+    && !voisins.some((r) => dansAnneau(r as [number, number][], x + n[0] * DEBORD_TOIT_M, y + n[1] * DEBORD_TOIT_M)));
   const [x0, y0] = ring[0];
   const z0 = plan.dessus(x0, y0) - 0.005; // au ras de la dalle, au-dessus du haut des murs : aucun filet de mur ne perce au bord du toit
   const z = (x: number, y: number) => z0 + Math.tan(plan.penteDeg * DEG2RAD) * ((x - x0) * amont[0] + (y - y0) * amont[1]);
@@ -155,4 +151,21 @@ export function avantToit(ring: readonly Pt[], plan: { azimutDeg: number; penteD
   mesh.name = 'avant-toit';
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** Les contours des AUTRES pans (sommets lng/lat) dans le repère de `ring` : celui qui contient son centre est le sien. */
+export function autresPansENU(pans: readonly { vertices: readonly Pt[] }[], ring: readonly Pt[], origine: Pt, offX: number, offY: number): [number, number][][] {
+  const cos = Math.cos(origine[1] * DEG2RAD);
+  const [cx, cy] = [0, 1].map((k) => ring.reduce((t, p) => t + p[k], 0) / ring.length);
+  return pans.map((a) => a.vertices.map(([lng, lat]): [number, number] => [(lng - origine[0]) * DEG2M * cos + offX, (lat - origine[1]) * DEG2M + offY]))
+    .filter((r) => r.length >= 3 && !dansAnneau(r, cx, cy));
+}
+
+/** Les trois matériaux du décor des ouvertures (verre, porte, cadre) : couleurs de la maquette, lueur propre comme les murs
+ *  (restent lisibles à l'ombre). Matériaux PARTAGÉS : créés une fois par scène, jamais libérés avec une zone. */
+export function materiauxOuvertures(): THREE.MeshStandardMaterial[] {
+  const faire = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({
+    color, roughness, metalness, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...eclatPresentation(color),
+  });
+  return [faire(0x9fc4e6, 0.25, 0.1), faire(0x8a5a3e, 0.7), faire(0xf8f3ea, 0.8)];
 }
