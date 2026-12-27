@@ -22,10 +22,12 @@ function isStaleResourceUpdate(seqMap, id, requestId) {
 // modification (étape déplacée pendant le chargement = revenue en arrière).
 // `leadsEditedDuringFetch[id]` retient la dernière version locale (écrite par
 // updateLead.fulfilled non périmé, donc cohérente avec `leadUpdateSeq`) ;
-// `leadsCreatedDuringFetch` les ids créés pendant le chargement.
+// `leadsCreatedDuringFetch` les ids créés pendant le chargement ;
+// `leadsRemovedDuringFetch` les ids sortis de la liste pendant ce même vol.
 function surLesLocaux(state, results) {
   const edites = state.leadsEditedDuringFetch
-  return results.map((l) => edites[l.id] ?? l)
+  const partis = new Set(state.leadsRemovedDuringFetch)
+  return results.filter((l) => !partis.has(l.id)).map((l) => edites[l.id] ?? l)
 }
 
 // AERR100 — corps de updateLead.fulfilled, extrait (une seule implémentation).
@@ -33,6 +35,33 @@ function fusionnerLead(state, lead) {
   const idx = state.leads.findIndex(l => l.id === lead.id)
   if (idx !== -1) state.leads[idx] = lead
   if (state.fetchLeadsInFlight) state.leadsEditedDuringFetch[lead.id] = lead
+}
+
+// L5F-111 — un lead relu seul reste dans la liste selon le même filtre
+// « archivés » que la lecture serveur qui l'a chargée.
+const vueArchives = (state) => JSON.parse(state.leadsParams ?? '{}').archived
+
+function retirerLeads(state, ids) {
+  const partis = new Set(ids)
+  state.leads = state.leads.filter((l) => !partis.has(l.id))
+  if (state.fetchLeadsInFlight) state.leadsRemovedDuringFetch.push(...ids)
+}
+
+// Absent de la liste : inséré à sa place (les plus récents d'abord).
+function relireLigne(state, lead) {
+  if (lead?.id == null) return
+  const vue = vueArchives(state)
+  if (vue !== 'all' && (vue === 'only') !== Boolean(lead.is_archived)) {
+    retirerLeads(state, [lead.id])
+    return
+  }
+  state.leadsRemovedDuringFetch = state.leadsRemovedDuringFetch.filter((id) => id !== lead.id)
+  if (!state.leads.some((l) => l.id === lead.id)) {
+    const i = state.leads.findIndex((l) => (l.date_creation ?? '') < (lead.date_creation ?? ''))
+    state.leads.splice(i === -1 ? state.leads.length : i, 0, lead)
+    if (state.fetchLeadsInFlight) state.leadsCreatedDuringFetch.push(lead.id)
+  }
+  fusionnerLead(state, lead)
 }
 
 function avecLesCreesLocaux(state, liste) {
@@ -232,6 +261,7 @@ const crmSlice = createSlice({
     fetchLeadsInFlight: false,
     leadsEditedDuringFetch: {},
     leadsCreatedDuringFetch: [],
+    leadsRemovedDuringFetch: [],
   },
   reducers: {
     setSelectedClient(state, action) { state.selectedClient = action.payload },
@@ -239,14 +269,8 @@ const crmSlice = createSlice({
     // AERR100 — une autosauvegarde réussie change SA seule ligne (aucun
     // GET /leads) : même fusion que updateLead.fulfilled.
     leadPatchedFromServer(state, action) { fusionnerLead(state, action.payload) },
-    // Changement d'étape optimiste (drag-and-drop kanban) : l'UI bouge tout de
-    // suite, le conteneur redéclenche cette action avec l'ancienne étape si le
-    // PATCH échoue (retour-arrière).
-    leadStagePatched(state, action) {
-      const { id, stage } = action.payload
-      const lead = state.leads.find(l => l.id === id)
-      if (lead) lead.stage = stage
-    },
+    leadRelu(state, action) { relireLigne(state, action.payload) },
+    leadsRetires(state, action) { retirerLeads(state, action.payload) },
   },
   extraReducers: (builder) => {
     // VX165 — compteur `pendingCount` partagé : voir lib/reducersChargement.js.
@@ -279,6 +303,7 @@ const crmSlice = createSlice({
         state.fetchLeadsInFlight = true
         state.leadsEditedDuringFetch = {}
         state.leadsCreatedDuringFetch = []
+        state.leadsRemovedDuringFetch = []
       })
       // PERF-CRM — une page arrive (flux progressif) et la 1re lève le
       // squelette. 1re page d'une liste NEUVE (autres paramètres serveur) : elle
@@ -311,6 +336,7 @@ const crmSlice = createSlice({
         state.fetchLeadsInFlight = false
         state.leadsEditedDuringFetch = {}
         state.leadsCreatedDuringFetch = []
+        state.leadsRemovedDuringFetch = []
       })
       .addCase(fetchLeads.rejected, (state, action) => {
         // ALEA62 — le rejected d'un fetch annulé suit le pending du suivant : même garde que fulfilled
@@ -347,5 +373,29 @@ const crmSlice = createSlice({
   },
 })
 
-export const { setSelectedClient, clearError, leadStagePatched, leadPatchedFromServer } = crmSlice.actions
+export const {
+  setSelectedClient, clearError, leadStagePatched, leadPatchedFromServer,
+  leadRelu, leadsRetires,
+} = crmSlice.actions
+
+// L5F-111 — après un geste, seuls les leads touchés sont relus (3 à la
+// fois). Introuvable (404) = il sort de la liste. Rend `false` si une lecture
+// a échoué autrement : à l'écran de relire alors la liste.
+export const relireLeads = (ids) => async (dispatch) => {
+  const file = [...ids]
+  let complet = true
+  const suivant = async () => {
+    while (file.length) {
+      const id = file.shift()
+      try {
+        dispatch(leadRelu((await crmApi.getLead(id, { suppressErrorToast: true })).data))
+      } catch (err) {
+        if (err?.response?.status === 404) dispatch(leadsRetires([id]))
+        else complet = false
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, file.length) }, suivant))
+  return complet
+}
 export default crmSlice.reducer

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { configureStore } from '@reduxjs/toolkit'
 import reducer, {
   fetchLeads, fetchClients, updateLead, createLead, leadsChunkReceived,
-  leadPatchedFromServer,
+  leadPatchedFromServer, leadRelu, leadsRetires,
 } from './crmSlice'
 import crmApi from '../../../api/crmApi'
 import { dedupeInFlight } from '../../../lib/thunkHelpers'
@@ -90,6 +90,16 @@ describe('ALEA21 — édition pendant un fetch de liste', () => {
     st = reducer(st, updateLead.fulfilled(lead(1, CONTACTED_STAGE), 'upd-5', { id: 1, data: {} }))
     expect(st.leads[0].stage).toBe(CONTACTED_STAGE)
     expect(st.leadsEditedDuringFetch).toEqual({})
+  })
+
+  it('un lead sorti de la liste pendant le chargement ne revient pas avec une page plus ancienne', () => {
+    let st = etatInitial()
+    st = reducer(st, fetchLeads.pending('fetch-6', {}))
+    st = reducer(st, leadsChunkReceived({ requestId: 'fetch-6', results: [lead(1), lead(2)], first: true }))
+    st = reducer(st, leadsRetires([2]))
+    st = reducer(st, leadRelu({ ...lead(1), is_archived: true }))
+    st = reducer(st, fetchLeads.fulfilled({ results: [lead(1), lead(2), lead(3)] }, 'fetch-6', {}))
+    expect(st.leads.map((l) => l.id)).toEqual([3])
   })
 
   it('le rejected d’un fetch annulé ne lève pas la protection du suivant', () => {

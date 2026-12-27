@@ -253,7 +253,8 @@ describe('LeadsPage — gestes', () => {
     expect(await screen.findByText('1 mis à jour · 1 ignoré — Bravo (devis en cours)')).toBeInTheDocument()
     expect(crmApi.bulkLeads.mock.calls).toEqual([[{ ids: [1, 2], action: 'archive' }]])
     expect(await screen.findByText('Leads archivés.')).toBeInTheDocument()
-    await waitFor(() => expect(crmApi.getLeads.mock.calls.length).toBeGreaterThan(lectures))
+    await waitFor(() => expect(crmApi.getLead.mock.calls.map(([id]) => id)).toContain(1))
+    expect(crmApi.getLeads.mock.calls.length).toBe(lectures)
 
     await userEvent.click(annulerDe('Leads archivés.'))
     await waitFor(() => expect(crmApi.bulkLeads).toHaveBeenLastCalledWith({ ids: [1, 2], action: 'unarchive' }))
@@ -501,8 +502,10 @@ describe('LeadsPage — sélection élaguée par le filtre', () => {
     crmApi.bulkLeads.mockResolvedValue({ data: { updated: 3, unchanged: 0, skipped: [] } })
     await ouvrirListeEtCocher('Alpha', 'Bravo', 'Charlie')
 
-    // La relecture qui suit l'action de masse ne rend plus Bravo.
-    servir(TROIS[0], TROIS[2])
+    // La relecture des trois leads qui suit l'action de masse ne trouve plus Bravo.
+    crmApi.getLead.mockImplementation((id) => (id === 2
+      ? Promise.reject({ response: { status: 404 } })
+      : Promise.resolve({ data: TROIS[id - 1] })))
     await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Bravo' })).toBeNull())
@@ -614,6 +617,7 @@ describe('LeadsPage — planifier une relance depuis une carte', () => {
 
   it('menu de carte : la planification s\'ouvre sans issue d\'appel, puis enregistre et relit', async () => {
     servir(lead(1, 'Alpha'))
+    crmApi.getLead.mockResolvedValue({ data: lead(1, 'Alpha') })
     const activite = vi.spyOn(recordsApi, 'createActivity').mockResolvedValue({ data: {} })
     monter()
     await attendreCarte('Alpha')
@@ -634,7 +638,8 @@ describe('LeadsPage — planifier une relance depuis une carte', () => {
     await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(
       1, expect.objectContaining({ relance_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })))
     await waitFor(() => expect(fenetre()).toBeNull())
-    await waitFor(() => expect(crmApi.getLeads.mock.calls.length).toBeGreaterThan(lectures))
+    await waitFor(() => expect(crmApi.getLead.mock.calls.map(([id]) => id)).toContain(1))
+    expect(crmApi.getLeads.mock.calls.length).toBe(lectures)
     expect(activite).toHaveBeenCalledWith(expect.objectContaining({ id: 1, summary: 'Rappeler le matin' }))
     activite.mockRestore()
   })
@@ -853,5 +858,73 @@ describe('LeadsPage — au téléphone', () => {
         .querySelector('svg[aria-hidden="true"]')).not.toBeNull()
     }
     expect(document.body.textContent).not.toMatch(/⚡|🔀/u)
+  })
+})
+
+describe('LeadsPage — un geste ne relit que les leads touchés', () => {
+  // Faux serveur : la fiche d'un lead lue seule ; absente = 404.
+  let fiches
+  const poser = (...liste) => {
+    fiches = new Map(liste.map((l) => [l.id, l]))
+    servir(...liste)
+  }
+  const changer = (id, plus) => fiches.set(id, { ...fiches.get(id), ...plus })
+  const pages = () => crmApi.getLeads.mock.calls.length
+  const lus = () => crmApi.getLead.mock.calls.map(([id]) => id)
+  const rangee = (nom) => screen.queryByRole('button', { name: nom })
+  // La file des toasts est globale : les cas précédents y laissent les leurs.
+  const annulerDe = (message) =>
+    within(screen.getAllByText(message)[0].closest('li')).getByRole('button', { name: 'Annuler' })
+  beforeEach(() => {
+    crmApi.getLead.mockImplementation((id) => (fiches.has(id)
+      ? Promise.resolve({ data: fiches.get(id) })
+      : Promise.reject({ response: { status: 404 } })))
+  })
+  // Les réponses posées ici survivraient à `clearAllMocks`.
+  afterEach(() => {
+    crmApi.getLead.mockReset()
+    crmApi.bulkLeads.mockReset()
+  })
+
+  it('action de masse puis « Annuler » : seuls les leads touchés sont relus, aucune page', async () => {
+    poser(lead(1, 'Alpha'), lead(2, 'Bravo'))
+    crmApi.bulkLeads.mockImplementation(async ({ action }) => {
+      changer(1, { is_archived: action === 'archive' })
+      return { data: { updated: 1, unchanged: 0, skipped: [{ id: 2, nom: 'Bravo', reason: 'devis en cours' }] } }
+    })
+    await ouvrirListeEtCocher('Alpha', 'Bravo')
+    const avant = pages()
+
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
+    await waitFor(() => expect(rangee('Alpha')).toBeNull())
+    expect(rangee('Bravo')).not.toBeNull()
+    expect(lus()).toEqual([1])
+
+    await userEvent.click(annulerDe('Leads archivés.'))
+    await waitFor(() => expect(rangee('Alpha')).not.toBeNull())
+    expect(pages()).toBe(avant)
+    expect(lus().filter((id) => id === 1)).toHaveLength(2)
+  })
+
+  it('action de masse refusée : la sélection reste, rien n\'est relu', async () => {
+    poser(lead(1, 'Alpha'), lead(2, 'Bravo'))
+    crmApi.bulkLeads.mockRejectedValue({ response: { status: 400, data: { detail: 'Refus du serveur.' } } })
+    await ouvrirListeEtCocher('Alpha', 'Bravo')
+    const avant = pages()
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
+    expect(await screen.findByText('Refus du serveur.')).toBeInTheDocument()
+    expect(barreMasse()).toHaveTextContent('2 sélectionnés')
+    expect(pages()).toBe(avant)
+    expect(lus()).toEqual([])
+  })
+
+  it('un lead qui ne se relit pas : la liste entière est relue, comme avant', async () => {
+    poser(lead(1, 'Alpha'))
+    crmApi.getLead.mockRejectedValue({ response: { status: 500 } })
+    crmApi.bulkLeads.mockResolvedValue({ data: { updated: 1, unchanged: 0, skipped: [] } })
+    await ouvrirListeEtCocher('Alpha')
+    const avant = pages()
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
+    await waitFor(() => expect(pages()).toBe(avant + 1))
   })
 })

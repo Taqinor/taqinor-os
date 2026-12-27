@@ -11,7 +11,8 @@ import { useIsAdmin, useCanListAssignableUsers } from '../../../hooks/useHasPerm
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
 import StateBlock from '../../../components/StateBlock'
 import { useSaisieCourte } from '../../../features/crm/useSaisieCourte'
-import { fetchLeads, updateLead, leadStagePatched, leadPatchedFromServer } from '../../../features/crm/store/crmSlice'
+import { fetchLeads, updateLead, leadStagePatched, leadPatchedFromServer,
+  relireLeads, leadsRetires } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { filterLeads, EMPTY_FILTERS, archivedParam, CONVERSION_STAGE, devisAccepteReference } from '../../../features/crm/stages'
@@ -590,6 +591,11 @@ export default function LeadsPage() {
         { ids: sautes, action, ...(motif ? { [CHAMP_MOTIF_PASSE_OUTRE]: motif } : {}) }, avecPasseOutre())).data,
     })
     : data)
+  // L5F-111 — après un geste, seuls les leads touchés sont relus ; la
+  // liste entière ne l'est que si l'une de ces lectures échoue.
+  const relire = useCallback(async (ids) => {
+    if (!await dispatch(relireLeads(ids))) refetch()
+  }, [dispatch, refetch])
   const runBulk = async (action, params = {}) => {
     if (!visibleSelected.size) return
     const ids = [...visibleSelected]
@@ -604,8 +610,12 @@ export default function LeadsPage() {
         setWaSkipped(data?.skipped ?? [])
         return
       }
-      setBulkMsg(bulkResultMessage(await bilanLot(action, data)))
-      refetch()
+      const bilan = await bilanLot(action, data)
+      setBulkMsg(bulkResultMessage(bilan))
+      const sautes = new Set((bilan?.skipped ?? []).map((s) => s.id))
+      const touches = ids.filter((id) => !sautes.has(id))
+      if (action === 'delete') dispatch(leadsRetires(touches))
+      else relire(touches)
       // VX95 — archivage en masse déjà commis serveur : « Annuler » relance
       // l'action inverse (unarchive) sur le même lot d'ids.
       if (action === 'archive' || action === 'unarchive') {
@@ -615,7 +625,7 @@ export default function LeadsPage() {
           onUndo: async () => {
             try {
               await crmApi.bulkLeads({ ids, action: reverse })
-              refetch()
+              relire(touches)
             } catch { toastError('Annulation impossible.') }
           },
         })
@@ -1377,7 +1387,7 @@ export default function LeadsPage() {
           relanceActuelle={relanceLead.relance_date ?? null}
           open={relanceOuverte}
           onOpenChange={(o) => setRelanceOuverte(o)}
-          onLogged={() => { setRelanceLead(null); setRelanceOuverte(false); refetch() }}
+          onLogged={() => { setRelanceLead(null); setRelanceOuverte(false); relire([relanceLead.id]) }}
           trigger={<span className="lp-relance-anchor" aria-hidden="true" />}
         />
       )}
