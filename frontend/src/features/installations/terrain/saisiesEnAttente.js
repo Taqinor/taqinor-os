@@ -114,16 +114,22 @@ export function useSignaturesGardees() {
 
 /** Les lignes d'une préparation, coches gardées comprises. */
 export function preparationAvecCoches(prep, ops, intervention) {
+  let attente = 0
   const poser = (lignes, type, champ) => {
     const gardees = new Map(ops.filter((o) => o.op_type === type && !o.serverError
       && meme(o.payload?.intervention, intervention)).map((o) => [o.payload.ligne, o.payload[champ]]))
+    attente += gardees.size
     return (lignes ?? []).map((l) => (gardees.has(l.id) ? { ...l, [champ]: !!gardees.get(l.id) } : l))
   }
-  return prep && {
-    ...prep,
-    materiel: poser(prep.materiel, FIELD_OPS.COCHER_MATERIEL, 'charge'),
-    outils: poser(prep.outils, FIELD_OPS.COCHER_OUTIL, 'coche'),
-  }
+  if (!prep) return prep
+  const materiel = poser(prep.materiel, FIELD_OPS.COCHER_MATERIEL, 'charge')
+  const outils = poser(prep.outils, FIELD_OPS.COCHER_OUTIL, 'coche')
+  const total = materiel.length + outils.length
+  // B5-10 — des coches gardées : la barre les compte (même formule que le serveur), jamais sinon.
+  const completion = attente && total
+    ? Math.round((100 * (materiel.filter((l) => l.charge).length + outils.filter((l) => l.coche).length)) / total)
+    : prep.completion
+  return { ...prep, materiel, outils, completion }
 }
 
 /** Un arrêt de « Ma journée », saisies gardées comprises : heures de trajet, « Tout est chargé », check-list, photos, séries.

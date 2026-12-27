@@ -313,6 +313,8 @@ describe('Réseau tombé, puis revenu', () => {
       coupure()
       const vue = render(<MemoryRouter><PreparationPanel intervention={ARRET} versDemandeAchat={false} /></MemoryRouter>)
       await userEvent.click(await screen.findByRole('checkbox'))
+      // B5-10 — la barre suit les cases gardées sur le téléphone, jamais « 0 % » quand tout est coché.
+      expect(await screen.findByText('100%')).toBeInTheDocument()
       const confirmer = screen.getByRole('button', { name: 'Confirmer « Tout est chargé »' })
       await waitFor(() => expect(confirmer).toBeEnabled())
       await userEvent.click(confirmer)
