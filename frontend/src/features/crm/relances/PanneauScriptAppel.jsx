@@ -39,14 +39,14 @@ import {
   normaliserSaisie, messageErreurServeur, fenetreAppel,
   mentionEquipementNonCompte, MENTION_D7, BANDEAU_PROFIL_SUPPOSE,
   EXPLICATION_PROFIL_SUPPOSE,
-  AUCUNE_QUESTION, CONSIGNE_CRENEAU, RAMADAN_PAS_DE_SOIR, JOUR_NON_APPELABLE,
+  CONSIGNE_CRENEAU, RAMADAN_PAS_DE_SOIR, JOUR_NON_APPELABLE,
   NON_COMPTE_TITRE, NON_COMPTE_FUTURES_CHARGES, NON_COMPTE_TRANCHE_ONEE,
   VISITE_POINT_EAU_TITRE, VISITE_POINT_EAU_CONSIGNE,
   VISITE_PRO_TITRE, VISITE_PRO_CONSIGNE,
 } from './appelGuidance'
 import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
-import { Question, SousQuestions, texteDeLaQuestion } from './QuestionsAppel'
+import { QuestionPosee, SectionQuestions } from './QuestionsAppel'
 import IssuesAppel from './IssuesAppel'
 
 const PANNEAU_INDISPONIBLE = 'Questions indisponibles pour le moment — le '
@@ -283,55 +283,13 @@ export default function PanneauScriptAppel({
       ? { facture_periodicite: periodes[entree.champ] || 'mensuelle' } : {})
   }
 
-  const rendreQuestion = (entree) => (entree.complementsVisibles ? (
-    // CSV2 — l'étape facture : la question une fois, puis les DEUX saisies
-    // (dirhams et kWh) côte à côte, chacune étiquetée de son unité.
-    <div key={entree.champ} className="flex flex-col gap-2" data-testid="groupe-appel-visible">
-      <p className="text-sm text-foreground">{texteDeLaQuestion(entree).question}</p>
-      {[entree, ...entree.complements].map((c) => rendreQuestion({
-        ...c, question: '', complements: [], complementsVisibles: false,
-      }))}
-    </div>
-  ) : entree.sous_questions?.length > 0 ? (
-    <SousQuestions
-      key={entree.champ}
-      entree={entree}
-      existant={objetsEcrits[`${leadId}.${entree.champ}`] || panneau?.prefill?.[entree.champ] || {}}
-      categorie={panneau?.prefill?.categorie_commerciale}
-      saisies={saisies}
-      occupe={Boolean(enCours)}
-      erreur={erreurs[entree.champ] || ''}
-      onSaisie={(cle, valeur) => {
-        setSaisies((s) => ({ ...s, [cle]: valeur }))
-        setErreurs((e) => ({ ...e, [entree.champ]: '' }))
-      }}
-      onErreur={(message) => setErreurs((e) => ({ ...e, [entree.champ]: message }))}
-      onEcrire={(objet) => ecrire(entree, objet)}
-    />
-  ) : (
-    <Question
-      key={entree.champ}
-      entree={entree}
-      saisie={saisies[entree.champ] ?? ''}
-      erreur={erreurs[entree.champ] || ''}
-      occupe={Boolean(enCours)}
-      onChoix={(valeur) => choisir(entree, valeur)}
-      onSaisie={(valeur) => {
-        setSaisies((s) => ({ ...s, [entree.champ]: valeur }))
-        setErreurs((e) => ({ ...e, [entree.champ]: '' }))
-      }}
-      onEnregistrer={() => enregistrerLibre(entree)}
-      periode={periodes[entree.champ] || 'mensuelle'}
-      onPeriode={avecPeriode(entree)
-        ? (valeur) => setPeriodes((p) => ({ ...p, [entree.champ]: valeur })) : undefined}
-    />
-  ))
+  // Ce qu'il faut à une question posée (`QuestionsAppel.jsx`) : l'état reste ici.
+  const contexteQuestions = {
+    leadId, prefill: panneau?.prefill, objetsEcrits, saisies, erreurs, enCours,
+    periodes, setSaisies, setErreurs, setPeriodes, ecrire, choisir, avecPeriode,
+    enregistrerLibre,
+  }
 
-  // Q5 — la présence en journée remonte EN TÊTE : la liste ordonnée ne la
-  // répète pas (l'ordre des autres étapes reste celui de CAD162).
-  const questions = g?.livre
-    ? g.questions.filter((q) => !g.enTete || q.champ !== g.enTete.champ)
-    : []
   const contenu = (
     <div className="mt-2 flex flex-col gap-2 text-xs text-muted-foreground">
       {/* CADV141 — la visite : demandée par le client (créneaux) ou à proposer. */}
@@ -353,7 +311,9 @@ export default function PanneauScriptAppel({
             {BANDEAU_PROFIL_SUPPOSE}
           </p>
           <p>{EXPLICATION_PROFIL_SUPPOSE}</p>
-          {g.enTete && rendreQuestion(g.enTete)}
+          {g.enTete && (
+            <QuestionPosee key={g.enTete.champ} entree={g.enTete} {...contexteQuestions} />
+          )}
         </div>
       )}
       {g?.avertissement && (
@@ -438,22 +398,7 @@ export default function PanneauScriptAppel({
           ))}
         </div>
       )}
-      {g?.livre && (
-        <div className="flex flex-col gap-2" data-testid="questions-appel">
-          <p className="font-medium text-foreground">
-            {g.phase === 'rappel' ? 'Questions du rappel' : 'Questions de l’appel'}
-          </p>
-          {questions.length > 0
-            ? questions.map(rendreQuestion)
-            : !g.enTete && <p data-testid="aucune-question">{AUCUNE_QUESTION}</p>}
-          {/* CAD175 — réponses sans colonne : à NOTER, jamais un champ inventé. */}
-          {g.aNoter?.length > 0 && (
-            <ul className="ml-4 list-disc" data-testid="a-noter">
-              {g.aNoter.map((t) => <li key={t}>{t}</li>)}
-            </ul>
-          )}
-        </div>
-      )}
+      {g?.livre && <SectionQuestions g={g} contexte={contexteQuestions} />}
       {/* CAD157 — ce que le chiffre ne compte PAS, dit à côté des réponses :
           aucune de ces mentions n'ouvre un champ au calcul (D7 tranchée). */}
       {/* CSV6 — ce bloc est RÉSIDENTIEL (orientation et ombrage, clim/VE/pompe,
