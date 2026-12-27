@@ -573,4 +573,22 @@ describe('B5-02 — un repère plus haut que l’écran se montre par son début
   })
 
   it('un bouton reste centré', () => { expect(montrer(48).block).toBe('center') })
+
+  // D1/D2 — la consigne posée au-dessus du repère se lit en entier quand le geste est désigné.
+  it.each([['un panneau entier', 2400, 64], ['un bouton éteint sous la ligne', 48, 1000]])('la bulle du geste passe en haut : %s', (_, height, top) => {
+    const bulle = document.body.appendChild(document.createElement('div'))
+    bulle.dataset.aideBulle = 'geste-x'
+    bulle.scrollIntoView = vi.fn()
+    bulle.getBoundingClientRect = () => ({ height: 175, top: top - 185, bottom: top - 10, left: 0, width: 390 })
+    const cadre = document.body.appendChild(document.createElement('div'))
+    const cible = cadre.appendChild(document.createElement('button'))
+    cible.dataset.aide = 'geste-x'
+    cible.disabled = height === 48
+    cible.getBoundingClientRect = () => ({ height, top, bottom: top + height, left: 0, width: 390 })
+    cadre.scrollIntoView = cible.scrollIntoView = vi.fn()
+    designer(cible)
+    expect(bulle.scrollIntoView.mock.calls[0]?.[0].block).toBe('start')
+    expect(bulle.style.scrollMarginTop).toBe('64px')
+    expect(cible.scrollIntoView).not.toHaveBeenCalled()
+  })
 })

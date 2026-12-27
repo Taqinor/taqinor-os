@@ -214,6 +214,13 @@ describe('CartePriseEnMain', () => {
     expect(screen.queryByRole('link', { name: 'Le faire maintenant' })).not.toBeInTheDocument()
   })
 
+  it('en paliers, référent sans numéro : son nom en clair, jamais « Demander à » sans rien à toucher', async () => {
+    monter({ ...contrat.exemple, referent: { ...contrat.exemple.referent, telephone: '' } }, { variante: 'paliers' })
+    const c = await carte()
+    expect(c.textContent).toContain('Votre référent : Salma')
+    expect(c.textContent).not.toContain('Demander à')
+  })
+
   it('en paliers : le geste en cours est ouvert, sans action or', async () => {
     monter(contrat.exemple, { variante: 'paliers' })
     const c = await carte()

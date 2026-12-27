@@ -392,7 +392,8 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
         {!estTechnicien(donnees) && <LigneExemple />}
         {referent && (
           <div className="flex items-center gap-2">
-            <span className="flex-1 text-sm font-semibold">Demander à {nomReferent}</span>
+            {/* D3 — sans numéro, rien à toucher : son nom en clair, pas un faux bouton. */}
+            <span className="flex-1 text-sm font-semibold">{telHref(referent.telephone) ? 'Demander à' : 'Votre référent :'} {nomReferent}</span>
             <Contacts referent={referent} classe={`${CARTE} !rounded-xl px-3 text-sm`} />
           </div>
         )}

@@ -44,7 +44,21 @@ let lacher = () => {}
 /* B5-02 — un repère plus haut que la place libre (un panneau entier) se montre par son début :
    centré, on arrivait au milieu, la première chose à faire hors de l'écran. */
 const tropHaut = ({ height }) => height > window.innerHeight - HAUT - BAS
-function amener(vise) {
+/* D1/D2 — la bulle posée au-dessus du repère se lit en entier avec lui : quand les deux tiennent
+   dans la fenêtre, ou quand le repère, trop haut, ne se montre que par son début. */
+function bulleAMontrer(repere) {
+  const bulle = document.querySelector(`[data-aide-bulle="${repere.dataset.aide}"]`)
+  if (!bulle) return null
+  const { height, bottom } = repere.getBoundingClientRect()
+  return tropHaut({ height }) || bottom - bulle.getBoundingClientRect().top <= window.innerHeight - HAUT - BAS ? bulle : null
+}
+function amener(vise, repere) {
+  const bulle = bulleAMontrer(repere)
+  if (bulle) {
+    bulle.style.scrollMarginTop = `${HAUT}px`
+    bulle.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    return
+  }
   if (vise.closest('[data-epingle]')) return
   const haut = tropHaut(vise.getBoundingClientRect())
   if (haut) vise.style.scrollMarginTop = `${HAUT}px`
@@ -52,7 +66,13 @@ function amener(vise) {
 }
 
 // Dans la fenêtre ET à découvert : la zone de la fiche peut s'arrêter avant le bas de l'écran.
-function enVue(vise) {
+function enVue(vise, repere) {
+  const bulle = bulleAMontrer(repere)
+  if (bulle) {
+    const b = bulle.getBoundingClientRect()
+    const v = repere.getBoundingClientRect()
+    return b.top >= 0 && b.bottom <= window.innerHeight && (tropHaut(v) || v.bottom <= window.innerHeight)
+  }
   // Un pied épinglé est toujours à l'écran : le « ramener » pousserait l'aide hors de vue.
   if (vise.closest('[data-epingle]')) return true
   const { top, bottom, left, width, height } = vise.getBoundingClientRect()
@@ -64,10 +84,10 @@ function enVue(vise) {
 
 /* La page bouge encore après la désignation (fiche lue, consigne posée) : on ramène le repère
    tant que la personne n'a pas repris la main. */
-function garderEnVue(vise) {
+function garderEnVue(vise, repere) {
   lacher()
   const reprises = REPRISES.map((attente) => setTimeout(() => {
-    if (vise.isConnected && !enVue(vise)) amener(vise)
+    if (vise.isConnected && !enVue(vise, repere)) amener(vise, repere)
   }, attente))
   lacher = () => {
     reprises.forEach(clearTimeout)
@@ -83,9 +103,9 @@ export function designer(cible) {
   // Un bouton éteint ne prend pas le focus : on montre ce qui l'entoure.
   const vise = cible.matches(':disabled') ? cible.parentElement : cible
   if (!vise.matches(SAISISSABLE)) vise.setAttribute('tabindex', '-1')
-  amener(vise)
+  amener(vise, cible)
   vise.focus({ preventScroll: true })
-  garderEnVue(vise)
+  garderEnVue(vise, cible)
   vise.style.outline = '3px solid #c99a2b'
   vise.style.outlineOffset = '3px'
   setTimeout(() => { vise.style.outline = ''; vise.style.outlineOffset = '' }, 6000)
