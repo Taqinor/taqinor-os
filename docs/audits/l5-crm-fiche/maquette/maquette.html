@@ -22,6 +22,7 @@
 --police-titre:'Archivo','Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;--police:'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif}
 /* Tailles : 12, 13, 14, 16, 18, 20, 24. Graisses : 400 et 600 ; 700 seulement dans les ronds à initiales. */
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;font-family:var(--police);font-size:14px;line-height:1.4;color:var(--texte-1);background:#d9d7cf;-webkit-font-smoothing:antialiased}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -83,6 +84,7 @@ svg{flex:none;display:block}
 .s.plus{color:var(--texte-2)}.s.plus::before{border-color:var(--texte-3)}
 .s.rien{color:var(--or-texte)}
 .jr{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:22px;padding:0 6px;border-radius:7px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--retard-fond);color:var(--retard-texte);flex:none}
+.table .jr:not(.fort){background:none;padding:0}
 .jr.fort{background:var(--retard-fort-fond);color:var(--retard-fort-texte)}
 .quoi{display:inline-flex;align-items:center;gap:9px;white-space:nowrap}.quoi .s+.g2{margin-left:-4px}
 .et{display:inline-flex;align-items:center;gap:9px}
@@ -90,14 +92,13 @@ svg{flex:none;display:block}
 .et u{width:4px;height:12px;border-radius:2px;background:rgba(12,19,53,.14)}.et u.p{background:var(--nuit)}
 /* FICHE */
 .zone{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
-.haut{display:grid;grid-template-columns:1fr 430px;flex:none}
+.haut{display:grid;grid-template-columns:1fr 500px;flex:none}
 .parcours{padding:16px 26px 14px;display:flex;flex-direction:column}
-.ancre{position:relative}
 .parcours .l1{display:flex;align-items:center;gap:12px;white-space:nowrap}
 .parcours h2{font-size:24px;line-height:36px;margin:0}
-.parcours .ancre>.b{min-height:36px}
+.parcours .l1>.b{min-height:36px}
 .pas{display:grid;grid-template-columns:repeat(5,1fr) 130px;gap:8px;margin-top:14px}
-.pas div{font-size:13px;line-height:18px;color:var(--texte-3)}
+.pas div{font-size:13px;line-height:18px;color:var(--texte-3);cursor:pointer}
 .pas div::before{content:'';display:block;height:7px;border-radius:4px;background:var(--a-venir);margin-bottom:8px}
 .pas .fait{color:var(--texte-1);font-weight:600}.pas .fait::before{background:var(--ok)}
 .pas .ici{color:var(--texte-1);font-weight:600}.pas .ici::before{background:var(--nuit);box-shadow:0 0 0 3px rgba(12,19,53,.14)}
@@ -106,7 +107,7 @@ svg{flex:none;display:block}
 .faits{display:flex;align-items:center;gap:22px;margin-top:auto;padding-top:12px;border-top:1px solid var(--filet);white-space:nowrap}
 .faits>div+div{border-left:1px solid var(--filet-fort);padding-left:22px}
 .faits div span{display:block;font-size:12px;line-height:16px;color:var(--texte-2)}
-.faits .n{font-size:20px;line-height:24px;letter-spacing:-.02em}
+.faits .n{font-size:24px;line-height:28px;letter-spacing:-.02em}
 .faits .n small,.ch .v small{font:400 12px/16px var(--police);letter-spacing:0;color:var(--texte-3);margin-left:4px}
 .faits .gestes{display:flex;gap:8px;margin-left:auto}
 .action{background:var(--fond-nuit);color:#fff;padding:16px 24px;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden;border-radius:0 22px 22px 0}
@@ -118,7 +119,8 @@ svg{flex:none;display:block}
 .tard{color:var(--retard-nuit);font-weight:600}
 .action .rangee{display:flex;gap:8px;margin-top:8px}
 .action .rangee+.rangee{margin-top:2px}
-.action .rangee .b{flex:1}.action .rangee .b.or{flex:2.2}
+.action .rangee+.rangee .b{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);font-weight:400}
+.action .rangee .b{flex:1}.action .rangee .b.or{flex:1 1 60px}.action .rangee .b.haute{flex:none}
 .bas2{display:grid;grid-template-columns:1fr 500px;gap:16px;flex:1;min-height:0}
 .fil{display:flex;flex-direction:column;min-height:0;padding:18px 24px 0}
 .fil .tete{display:flex;align-items:center;gap:8px;margin-bottom:12px}
@@ -134,8 +136,8 @@ svg{flex:none;display:block}
 .epingle svg{margin-top:2px;color:var(--or-texte)}
 .suite{flex:1;min-height:0;overflow:auto;margin-top:6px;padding-bottom:24px;scrollbar-width:thin;scrollbar-color:var(--filet-fort) transparent}
 .suite,.pile{-webkit-mask-image:linear-gradient(#000 calc(100% - 20px),transparent);mask-image:linear-gradient(#000 calc(100% - 20px),transparent)}
-.ev{display:grid;grid-template-columns:44px 28px 1fr;gap:12px;padding:6px 0;position:relative}
-.ev::before{content:'';position:absolute;left:69px;top:37px;bottom:-3px;width:2px;border-radius:1px;background:rgba(12,19,53,.08)}
+.ev{display:grid;grid-template-columns:44px 28px 1fr;gap:12px;padding:9px 0;position:relative}
+.ev::before{content:'';position:absolute;left:69px;top:40px;bottom:-6px;width:2px;border-radius:1px;background:rgba(12,19,53,.08)}
 .ev:last-child::before{display:none}
 .ev .q{font-size:12px;line-height:16px;color:var(--texte-3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rd{width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
@@ -143,6 +145,7 @@ svg{flex:none;display:block}
 .rd.absent,.rd.auto1{background:#fff;color:var(--texte-3);box-shadow:inset 0 0 0 1.5px var(--filet-fort)}
 .rd.wa{background:var(--wa-fond)}
 .rd.note{background:var(--surface-2);color:var(--texte-1)}
+.rd.epg{background:var(--surveiller-fond);color:var(--or-texte);box-shadow:inset 0 0 0 1px var(--surveiller-filet)}
 .ev .ti{font-weight:600;line-height:20px}
 .ev .ti.dit{width:fit-content;max-width:100%;font-weight:400;background:var(--surface-3);border-radius:4px 12px 12px 12px;padding:4px 12px;margin-bottom:2px}
 .ev .so{font-size:13px;line-height:18px;color:var(--texte-2)}
@@ -151,38 +154,41 @@ svg{flex:none;display:block}
 .carte{padding:16px 20px;flex:none}
 .carte h3 span{font-family:var(--police);font-size:13px;font-weight:400;color:var(--texte-2);margin-left:8px;letter-spacing:0;word-spacing:0}
 .carte .l1{display:flex;align-items:center;gap:8px}
-.droite .carte:last-child{flex:1 0 auto;display:flex;flex-direction:column}.droite .carte:last-child .gr{flex:1}
 .manque{margin:8px 0 4px;color:var(--texte-2);font-size:13px}
 .manque::before,.pt-or::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--or-trait);margin:0 8px 1px 0}
 .manque .lien{color:var(--texte-1);text-decoration:underline;text-underline-offset:2px}
 .grille{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
 .ch{display:flex;align-items:center;justify-content:space-between;min-height:38px;border-bottom:1px solid var(--filet);gap:8px}
 .ch:nth-last-child(-n+2),.gr button:nth-last-child(-n+2){border-bottom:0}
-.ch label{color:var(--texte-2);font-size:13px;white-space:nowrap}
+.ch label{color:var(--texte-2);font-size:14px;white-space:nowrap}
 .ch .v{font-weight:600;text-align:right;white-space:nowrap}
 .vide{color:var(--texte-2);font-weight:400!important;display:inline-flex;align-items:center;gap:4px;min-height:24px;border:0;background:none;padding:0}
 .vide svg{color:var(--or-trait)}
 /* Le reste de la fiche : une table des matières */
 .gr{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;margin-top:6px}
-.gr button{display:flex;align-items:center;gap:8px;min-height:44px;border:0;border-bottom:1px solid var(--filet);background:none;padding:0;text-align:left;font-size:13px;white-space:nowrap}
+.gr button{display:flex;align-items:center;gap:8px;min-height:44px;border:0;border-bottom:1px solid var(--filet);background:none;padding:0;text-align:left;font-size:14px;white-space:nowrap}
 .gr button>svg{color:var(--texte-3)}
 .gr em{font-style:normal;font-size:12px;color:var(--texte-2);min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
-.gr button>span:not(.jg){flex:1}
-.jg{width:26px;height:4px;border-radius:2px;background:rgba(12,19,53,.1);overflow:hidden;flex:none}.jg i{display:block;height:100%;border-radius:2px;background:var(--nuit)}
-.menu{position:absolute;background:#fff;border-radius:14px;box-shadow:var(--ombre-menu);padding:8px;display:none;z-index:20;min-width:230px;left:0;top:44px}
+.gr button>span{flex:1}
+/* Un seul menu pour l'ordinateur : il s'ouvre sous le bouton touché, au-dessus s'il manque de place */
+.menu{position:absolute;background:#fff;border-radius:14px;box-shadow:var(--ombre-menu);padding:8px;display:none;z-index:30;min-width:236px}
 .menu.ouvert{display:block}
-.menu button{display:flex;width:100%;min-height:36px;align-items:center;gap:10px;padding:0 10px;border:0;background:none;border-radius:6px;text-align:left}
-.menu button:hover{background:var(--surface-3)}
-.annule{display:inline-flex;align-items:center;gap:10px;background:var(--surface-3);border-radius:10px;padding:0 4px 0 12px;min-height:36px;font-size:13px}
-.annule .b{min-height:28px;border-radius:6px}
+.mt{padding:4px 10px 8px;font-size:12px;line-height:16px;color:var(--texte-2);white-space:nowrap}
+.menu button{display:flex;width:100%;min-height:36px;align-items:center;gap:10px;padding:0 10px;border:0;background:none;border-radius:6px;text-align:left;white-space:nowrap}
+.menu button:hover,.menu button:focus-visible{background:var(--surface-3)}
+.menu em,.feuille em{font-style:normal;font-size:13px;color:var(--texte-2);margin-left:auto;padding-left:16px;font-variant-numeric:tabular-nums;font-weight:400}
+.menu .ici,.feuille .ici{font-weight:600}
+.et i.hp{width:28px;border-top:2px dashed var(--contour-champ)}
+.annule{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;display:inline-flex;align-items:center;gap:12px;background:var(--nuit);color:#fff;border-radius:12px;padding:0 6px 0 16px;min-height:44px;font-size:13px;white-space:nowrap;box-shadow:0 12px 32px rgba(12,19,53,.24)}
+.annule .b{background:rgba(255,255,255,.12);color:#fff;border-radius:8px}
+.mode-kanban~.annule{bottom:10px!important}
 /* LISTE */
-.cherche{height:40px;border-radius:11px;background:var(--surface-3);display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--texte-3)}
+.cherche{height:40px;cursor:text;border-radius:11px;background:var(--surface-3);display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--texte-3)}
 .bandeau .cherche{width:420px}
-.cherche input{flex:1;border:0;background:none;outline:0;min-width:0;font-size:14px}
+.cherche input{flex:1;height:100%;border:0;background:none;outline:0;min-width:0;font-size:14px}
 .cherche input::placeholder{color:var(--texte-3)}
 .cherche kbd{font:inherit;font-size:12px;background:#fff;border-radius:6px;padding:2px 6px;color:var(--texte-2)}
 .vues{display:flex;align-items:center;gap:6px;flex:none}
-.vues h2{font-size:20px;margin:0 10px 0 4px;white-space:nowrap}
 .vues .puce{min-height:40px;border-radius:20px;padding:0 13px;background:#fff;box-shadow:var(--ombre-carte)}
 .vues .puce.ici{background:var(--nuit);box-shadow:var(--ombre-actif)}
 .seg{display:inline-flex;background:var(--surface-2);border-radius:13px;padding:3px;gap:2px;flex:none}
@@ -190,8 +196,8 @@ svg{flex:none;display:block}
 .seg button{min-height:38px;padding:0 11px;border:0;background:none;border-radius:10px;display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--texte-2);white-space:nowrap}
 .seg.papier button{min-height:34px;font-weight:400}
 .seg button.ici{background:var(--nuit);color:#fff;box-shadow:var(--ombre-actif)}.seg button.ici svg{color:var(--or)}
-.filtres{display:flex;align-items:center;gap:8px;flex:none;font-size:13px;white-space:nowrap}
-.filtres .puce{background:none;box-shadow:inset 0 0 0 1px var(--filet-fort);color:var(--texte-2)}
+.pied{display:flex;align-items:center;gap:10px;flex:none;font-size:13px;white-space:nowrap;min-height:28px;margin:-8px 8px -4px}
+.pied .b{min-height:28px;padding:0 8px;background:none;font-weight:400;color:var(--texte-2)}.pied .b:hover{background:var(--surface-2)}
 .table{flex:1;min-height:0;overflow:auto;padding:6px 10px;scrollbar-width:none}
 table{border-collapse:collapse;width:100%;table-layout:fixed}
 col:nth-child(1){width:36px}col:nth-child(2){width:252px}col:nth-child(3){width:106px}col:nth-child(4){width:142px}col:nth-child(5){width:232px}col:nth-child(6){width:178px}col:nth-child(7){width:140px}col:nth-child(8){width:98px}
@@ -226,25 +232,25 @@ td .et,td .quoi,td .appel,td .nom,td .vide,td .n{vertical-align:middle}
 .fiche .l1{display:flex;align-items:flex-start;gap:8px}
 .fiche .l1 a{flex:1;min-width:0;font-weight:600;color:var(--texte-1);text-decoration:none;min-height:24px;line-height:18px;padding:3px 0}
 .fiche .l2{font-size:12px;line-height:16px;color:var(--texte-3);margin-top:3px}
-.fiche .l3{display:flex;align-items:center;gap:8px;min-height:24px;margin-top:8px;font-size:13px}
+.fiche .l3{display:flex;align-items:center;gap:8px;min-height:24px;margin-top:8px;padding-top:8px;border-top:1px solid var(--filet);font-size:13px}
 .fiche .l3 .av{margin-left:0}.fiche .l3 .quoi{gap:7px;flex:1;min-width:0}
 .dv{color:var(--texte-2);position:relative;width:24px;height:24px;display:grid;place-items:center}
 .pt{width:24px;height:24px;border:0;background:none;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:var(--texte-3);padding:0;flex:none}
-.pt.fond{background:var(--surface-3);color:var(--texte-1)}
+.table tbody tr:hover .pt.fond{background:var(--surface-3);color:var(--texte-1)}
 .pt:hover{background:var(--surface-2)}
 .voir .c{display:none}
 .col .voir{margin:auto 8px 4px;font-size:13px;align-self:flex-start}
 .hors{width:64px;flex:none;border:1.5px dashed var(--filet-fort);border-radius:20px;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:4px;color:var(--texte-2);font-size:13px;font-weight:600;background:none}
 .hors .n{font-size:16px;color:var(--texte-1)}
 .hors .b{margin-top:8px;background:#fff;box-shadow:var(--ombre-carte)}
-.mode-kanban .table{display:none}.mode-kanban .kan{display:flex}.mode-kanban #bCol{display:none}
+.mode-kanban .table{display:none}.mode-kanban .kan{display:flex}.mode-kanban .pied #bCol{display:none}
 /* Petit ordinateur, 1366 × 768 */
 @container ordi (max-width:1400px){
-.haut{grid-template-columns:1fr 404px}.parcours{padding-left:20px;padding-right:20px}.parcours .l1{gap:9px}.annule{gap:6px;padding-left:10px}
+.haut{grid-template-columns:1fr 470px}.parcours{padding-left:20px;padding-right:20px}.parcours .l1{gap:9px}
 .pas{grid-template-columns:repeat(5,1fr) 118px}.faits{gap:16px}.faits>div+div{padding-left:16px}
 .action{padding-left:20px;padding-right:20px}
 .bas2{grid-template-columns:1fr 470px}.carte{padding-left:18px;padding-right:18px}.grille,.gr{column-gap:22px}
-.vues{gap:5px}.vues h2{margin-right:6px}.vues .puce{padding:0 10px}.seg button{padding:0 9px;gap:6px}
+.vues{gap:5px}.vues .puce{padding:0 10px}.seg button{padding:0 9px;gap:6px}
 col:nth-child(1){width:36px}col:nth-child(2){width:240px}col:nth-child(3){width:110px}col:nth-child(4){width:140px}col:nth-child(5){width:232px}col:nth-child(6){width:176px}col:nth-child(7){width:80px}col:nth-child(8){width:98px}
 td .rnom{display:none}
 }
@@ -254,18 +260,19 @@ td .rnom{display:none}
 .action{padding-top:12px;padding-bottom:12px;gap:4px}.action .rangee{margin-top:6px}
 .carte{padding-top:12px;padding-bottom:10px}.ch{min-height:32px}.manque{margin:4px 0 0}.gr{margin-top:2px}.gr button{min-height:36px}
 .fil{padding-top:12px}.fil .tete{margin-bottom:8px}.epingle{margin-top:8px;padding:6px 14px}.suite{margin-top:4px}.ev{padding:4px 0}.ev::before{top:35px}.auto{min-height:26px}
-.fiche{padding:10px 12px}.fiche .l3{margin-top:4px}
+.fiche{padding:10px 12px}.fiche .l3{margin-top:6px;padding-top:6px}.annule{bottom:14px}
 .fiche:nth-child(5),.voir .g{display:none}.voir .c{display:inline}
 }
 /* TÉLÉPHONE */
 .tcorps{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
 .thaut{background:#fff;border-radius:0 0 22px 22px;box-shadow:var(--ombre-posee);padding:10px 12px 12px;flex:none}
 .thaut .l1{display:flex;align-items:center;gap:4px}
-.thaut h1{font-size:20px;margin:0;flex:1;min-width:0}
+.thaut h1{font-size:20px;line-height:24px;margin:0;flex:1;min-width:0}
+.pos{min-width:76px;text-align:center;font-variant-numeric:tabular-nums}
 .b44{min-width:44px;min-height:44px;border-radius:12px;border:0;background:var(--surface-3);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;font-weight:600;white-space:nowrap}
 .b44.nu{background:none}
 .b44.nuit{background:var(--nuit);color:#fff;box-shadow:var(--ombre-actif)}
-.b44.clair{background:rgba(255,255,255,.1);color:#fff;flex:1}
+.b44.clair{background:rgba(255,255,255,.1);color:#fff;flex:1;padding:0 6px}.b44.fil1{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);font-weight:400}
 .b44.etape{width:100%;justify-content:space-between;background:none;padding:0 4px}
 .tpas{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 4px 4px}
 .tpas i{height:6px;border-radius:3px;background:var(--a-venir)}
@@ -275,6 +282,7 @@ td .rnom{display:none}
 .tcorps .epingle{margin:0;flex:none}
 .tgr{display:flex;align-items:center;min-height:48px;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--filet);text-align:left;padding:0;white-space:nowrap}
 .tgr:last-child{border-bottom:0}
+.tgt{display:flex;align-items:center;min-height:44px}.tgt .lien{min-height:44px}
 .tgr svg{color:var(--texte-3)}
 .pouce{display:flex;gap:8px;padding:10px 12px 16px;background:#fff;box-shadow:0 -1px 0 var(--filet),0 -6px 20px rgba(12,19,53,.08);border-radius:22px 22px 0 0;flex:none}
 .pouce .b44{flex:1;min-height:52px}
@@ -289,6 +297,7 @@ td .rnom{display:none}
 .bloc{border-radius:18px;overflow:hidden;flex:none}
 .tl{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;border-bottom:1px solid var(--filet)}
 .tl:last-child{border-bottom:0}
+.tl .va{flex:1;min-width:0;display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;min-height:44px}
 .tl .x{flex:1;min-width:0}
 .tl .x .f6{line-height:18px}
 .tl .x .quoi{display:flex;font-size:13px;margin:2px 0;gap:7px}
@@ -296,6 +305,14 @@ td .rnom{display:none}
 .tl .jr{height:20px;min-width:36px}
 .tl .b44{padding:0}.tl .b44+.b44{margin-left:-2px}
 .bloc .tout{width:100%;min-height:44px;justify-content:center}
+.thaut .cherche{height:44px;flex:1}.thaut .cherche input{font-size:16px}
+.voile{position:absolute;inset:0;z-index:40;background:rgba(12,19,53,.42);display:flex;align-items:flex-end}
+.feuille{width:100%;background:#fff;border-radius:22px 22px 0 0;padding:16px 16px 20px;box-shadow:var(--ombre-menu)}
+.feuille .l1{display:flex;align-items:center;margin-bottom:4px}.feuille h2{font-size:18px;margin:0;flex:1}
+.feuille [role=menuitem]{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border:0;border-bottom:1px solid var(--filet);background:none;padding:0 4px;text-align:left;font-size:16px}
+.feuille [role=menuitem]:last-child{border-bottom:0}
+.tel .annule{bottom:96px;min-height:52px;padding-right:4px}.tel .annule .b{min-height:44px}
+@media (max-width:430px){.scene{padding:0}.tel{border-radius:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -317,29 +334,27 @@ td .rnom{display:none}
 
  <div class="ecran actif" id="fiche">
   <div class="bandeau personne piece">
-   <button class="b icone nu" aria-label="Retour à la liste"><i data-ic="gauche"></i></button>
+   <button class="b icone nu" data-va="liste" aria-label="Retour à la liste"><i data-ic="gauche"></i></button>
    <span data-av="Yasmine El Exemple" data-avc="grand"></span>
    <div><div class="t nom1">Yasmine El Exemple <span class="g3">· Kénitra</span></div>
    <div class="p12 g2">Résidentiel · +212 6 00 00 00 01 · WhatsApp au même numéro · suivie par Commercial 1</div></div>
    <span class="dr etat"><i data-ic="coche" data-t="16"></i>Enregistré</span>
    <span class="seg papier"><button aria-label="Lead précédent"><i data-ic="gauche" data-t="16"></i></button><button>12 sur 163</button><button aria-label="Lead suivant"><i data-ic="droite" data-t="16"></i></button></span>
-   <button class="b icone" aria-label="Autres actions : archiver, questionnaire, arrêter la cadence"><i data-ic="points"></i></button>
+   <button class="b icone" data-menu="plusfiche" aria-haspopup="menu" aria-label="Autres actions"><i data-ic="points"></i></button>
   </div>
   <nav class="rail piece" aria-label="CRM"></nav>
   <div class="zone">
    <div class="haut piece">
     <div class="parcours">
-     <div class="l1"><h2 class="t">Contacté</h2><span class="g2">étape 2 sur 5 · depuis <b style="color:var(--texte-1)">3 jours</b></span>
-      <span class="ancre"><button class="b petit" id="chg" aria-haspopup="menu">Changer l'étape <i data-ic="bas" data-t="14"></i></button>
-       <div class="menu" id="menuEtape" role="menu"><button role="menuitem">Nouveau</button><button role="menuitem"><span><b>Contacté</b> · en cours</span></button><button role="menuitem">Devis envoyé</button><button role="menuitem">Relance</button><button role="menuitem">Signé…</button><button role="menuitem">Froid…</button></div></span>
-      <span class="annule">Passée de Nouveau à Contacté <button class="b petit blanc">Annuler</button></span></div>
+     <div class="l1"><h2 class="t" id="nomEtape">Contacté</h2><span class="g2">étape <span id="rangEtape">2</span> sur 5 · depuis <b style="color:var(--texte-1)">aujourd'hui</b></span>
+      <button class="b petit" id="chg" data-etape aria-haspopup="menu">Changer l'étape <i data-ic="bas" data-t="14"></i></button></div>
      <div class="pas">
-      <div class="fait">Nouveau<small>22 déc.</small></div>
-      <div class="ici">Contacté<small>Vous êtes ici</small></div>
-      <div>Devis envoyé</div>
-      <div>Relance</div>
-      <div>Signé</div>
-      <div class="froid">Froid<small>à part du parcours</small></div>
+      <div class="fait" data-etape>Nouveau<small>22 déc.</small></div>
+      <div class="ici" data-etape>Contacté<small>Vous êtes ici</small></div>
+      <div data-etape>Devis envoyé<small></small></div>
+      <div data-etape>Relance<small></small></div>
+      <div data-etape>Signé<small></small></div>
+      <div class="froid" data-etape>Froid<small>à part du parcours</small></div>
      </div>
      <div class="faits">
       <div><span>Facture d'hiver</span><b class="n">1 150<small>MAD / mois</small></b></div>
@@ -352,8 +367,8 @@ td .rnom{display:none}
      <svg class="soleil" viewBox="0 0 160 160" fill="none" stroke="#e2b54a" aria-hidden="true"><circle cx="80" cy="80" r="34" stroke-opacity=".34"/><circle cx="80" cy="80" r="54" stroke-opacity=".2"/><circle cx="80" cy="80" r="74" stroke-opacity=".11"/></svg>
      <div class="cap">PROCHAINE ACTION</div>
      <h3 class="t">Rappeler Yasmine</h3>
-     <p><span class="tard">En retard de 2 jours</span> · prévu mercredi 23 décembre à 18:30</p>
-     <div class="rangee"><button class="b or"><i data-ic="tel"></i>Appeler</button><button class="b clair haute wa"><i data-ic="wa"></i>WhatsApp</button></div>
+     <p><span class="tard">En retard de 2 jours ouvrés</span> · prévu lundi 28 décembre à 18:30</p>
+     <div class="rangee"><button class="b or"><i data-ic="tel"></i>Appeler</button><button class="b clair haute wa"><i data-ic="wa"></i>WhatsApp</button><button class="b clair haute" data-menu="message" aria-haspopup="menu">Message préparé</button></div>
      <div class="rangee"><button class="b clair petit">Fait</button><button class="b clair petit">Reporter</button><button class="b clair petit">Sauter</button><button class="b clair petit">Script d'appel</button></div>
     </div>
    </div>
@@ -366,14 +381,14 @@ td .rnom{display:none}
       <button class="b icone petit nu" aria-label="Joindre un fichier"><i data-ic="trombone" data-t="18"></i></button>
       <button class="b blanc p13">Journal d'appel</button>
       <button class="b nuit">Noter</button></div>
-     <div class="epingle"><i data-ic="epingle" data-t="16"></i><div><b>Note épinglée</b> · 24 déc.<br>Veut rester sous 60 000 MAD. Décide avec son mari, rappeler après 18:00.</div></div>
+     <div class="epingle"><i data-ic="epingle" data-t="16"></i><div><b>Note épinglée</b> · 22 déc.<br>Veut rester sous 60&nbsp;000&nbsp;MAD. Décide avec son mari, rappeler après 18:00.</div></div>
      <div class="suite">
-      <div class="ev"><div class="q">Ven. 25<br>16:50</div><span class="rd wa"><i data-ic="wa" data-t="14"></i></span><div><div class="ti">Message « premier contact » ouvert dans WhatsApp</div><div class="so">WhatsApp · relu avant l'ouverture · par Commercial 1</div></div></div>
-      <div class="ev"><div class="q">Ven. 25<br>16:42</div><span class="rd oui"><i data-ic="tel" data-t="14"></i></span><div><div class="ti">Appel répondu : intéressée, demande un devis avec batterie</div><div class="so">Envoie sa facture d'été ce soir · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Ven. 25<br>16:50</div><span class="rd wa"><i data-ic="wa" data-t="14"></i></span><div><div class="ti">Message préparé « Demande de facture » ouvert dans WhatsApp</div><div class="so">WhatsApp · relu avant l'ouverture · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Ven. 25<br>16:42</div><span class="rd oui"><i data-ic="tel" data-t="14"></i></span><div><div class="ti">Appel répondu : intéressée, demande un devis avec batterie</div><div class="so">Envoie sa facture d'été ce week-end · rappel fixé au lundi 28 à 18:30 · par Commercial 1</div></div></div>
       <div class="ev"><div class="q">Jeu. 24<br>11:05</div><span class="rd note"><i data-ic="crayon" data-t="14"></i></span><div><div class="ti dit" dir="auto">الزبونة تفضل الاتصال بعد السادسة مساء</div><div class="so">Note · par Commercial 2</div></div></div>
       <button class="auto"><i data-ic="droite" data-t="14"></i>14 événements automatiques (conception recalculée, champs modifiés)</button>
-      <div class="ev"><div class="q">Mer. 23<br>09:12</div><span class="rd absent"><i data-ic="tel" data-t="14"></i></span><div><div class="ti">Appel sans réponse : messagerie</div><div class="so">Rappel prévu le lendemain · par Commercial 1</div></div></div>
-      <div class="ev"><div class="q">Mar. 22<br>15:30</div><span class="rd note"><i data-ic="crayon" data-t="14"></i></span><div><div class="ti dit">Maison R+1, toit terrasse dégagé d'après elle. Chauffe-eau électrique.</div><div class="so">Note · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Mer. 23<br>09:12</div><span class="rd absent"><i data-ic="tel" data-t="14"></i></span><div><div class="ti">Appel sans réponse : messagerie</div><div class="so">Rappel fixé au vendredi 25 · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Mar. 22<br>15:30</div><span class="rd epg"><i data-ic="epingle" data-t="14"></i></span><div><div class="ti dit">Veut rester sous 60&nbsp;000&nbsp;MAD. Décide avec son mari, rappeler après 18:00.</div><div class="so">Note épinglée en haut du fil · par Commercial 1</div></div></div>
       <div class="ev"><div class="q">Mar. 22<br>14:58</div><span class="rd auto1"><i data-ic="plus" data-t="14"></i></span><div><div class="ti">Lead créé tout seul</div><div class="so">Formulaire du site</div></div></div>
      </div>
     </div>
@@ -397,11 +412,11 @@ td .rnom{display:none}
      <div class="carte piece">
       <div class="l1"><h3 class="t">Le reste de la fiche</h3><button class="lien dr p13">Tout ouvrir</button></div>
       <div class="gr">
-       <button><i data-ic="gens" data-t="16"></i><span>Contact et adresse</span><span class="jg"><i style="width:44%"></i></span><em>4 / 9</em></button>
-       <button><i data-ic="toit" data-t="16"></i><span>Toit et site</span><span class="jg"><i style="width:14%"></i></span><em>2 / 14</em></button>
-       <button><i data-ic="barres" data-t="16"></i><span>Origine et suivi</span><span class="jg"><i style="width:62%"></i></span><em>5 / 8</em></button>
+       <button><i data-ic="gens" data-t="16"></i><span>Contact et adresse</span><em>4 / 9</em></button>
+       <button><i data-ic="toit" data-t="16"></i><span>Toit et site</span><em>2 / 14</em></button>
+       <button><i data-ic="barres" data-t="16"></i><span>Origine et suivi</span><em>5 / 8</em></button>
        <button><i data-ic="doc" data-t="16"></i><span>Documents</span><em>1</em></button>
-       <button><i data-ic="maison" data-t="16"></i><span>Détails résidentiels</span><span class="jg"><i style="width:0%"></i></span><em>0 / 11</em></button>
+       <button><i data-ic="maison" data-t="16"></i><span>Détails résidentiels</span><em>0 / 11</em></button>
        <button><i data-ic="jour" data-t="16"></i><span>Visite</span><em>0</em></button>
       </div>
      </div>
@@ -412,31 +427,27 @@ td .rnom{display:none}
 
  <div class="ecran" id="liste">
   <div class="bandeau piece">
-   <div class="t" style="font-size:18px">Leads</div><span class="g2 p13">Dimanche 27 décembre</span>
+   <div class="t" style="font-size:18px">Leads</div><span class="g2 p13">Mercredi 30 décembre</span>
    <span class="dr"></span>
-   <div class="cherche"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"><kbd>Ctrl K</kbd></div>
+   <label class="cherche"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"><kbd>Ctrl K</kbd></label>
    <span class="etat"><i data-ic="coche" data-t="16"></i>Tout est à jour · 08:41</span>
-   <button class="b icone" aria-label="Importer, exporter, doublons, archivés, saisie express"><i data-ic="points"></i></button>
+   <button class="b icone" data-menu="plusliste" aria-haspopup="menu" aria-label="Autres actions de la liste"><i data-ic="points"></i></button>
    <button class="b nuit"><i data-ic="plus" data-t="18"></i>Nouveau lead</button>
   </div>
   <nav class="rail piece" aria-label="CRM"></nav>
   <div class="zone">
    <div class="vues">
-    <h2 class="t">163 leads à traiter</h2>
+    <h2 class="sr">163 leads à traiter</h2>
     <button class="puce ici">À traiter <b>163</b></button>
     <button class="puce"><span class="s retard"></span>En retard <b class="rouge">41</b></button>
     <button class="puce"><span class="s jour"></span>Aujourd'hui <b>12</b></button>
     <button class="puce"><span class="s rien"></span>Rien de prévu <b>27</b></button>
+    <button class="puce"><span class="s plus"></span>Plus tard <b>83</b></button>
     <button class="puce">Mes leads <b>97</b></button>
-    <button class="puce">Autres listes <i data-ic="bas" data-t="14"></i></button>
+    <button class="puce" data-menu="autres" aria-haspopup="menu">Autres listes <i data-ic="bas" data-t="14"></i></button>
+    <button class="puce" data-menu="filtres" aria-haspopup="menu">Filtres <i data-ic="bas" data-t="14"></i></button>
     <span class="dr"></span>
-    <span class="seg"><button id="bTab" class="ici"><i data-ic="liste" data-t="18"></i>Liste</button><button id="bKan"><i data-ic="colonnes" data-t="18"></i>Par étape</button><button>Autres vues <i data-ic="bas" data-t="14"></i></button></span>
-   </div>
-   <div class="filtres">
-    <button class="puce">Étape <i data-ic="bas" data-t="14"></i></button><button class="puce">Responsable <i data-ic="bas" data-t="14"></i></button><button class="puce">Canal <i data-ic="bas" data-t="14"></i></button><button class="puce">Type <i data-ic="bas" data-t="14"></i></button><button class="puce">Ville <i data-ic="bas" data-t="14"></i></button>
-    <span class="g2" style="margin-left:8px">Tri : la plus urgente d'abord</span>
-    <span class="dr g2">1 041 fiches masquées : Froid, Archivées, Signé</span><button class="lien">Tout montrer</button>
-    <button class="puce" id="bCol">Colonnes</button>
+    <span class="seg"><button id="bTab" class="ici"><i data-ic="liste" data-t="18"></i>Liste</button><button id="bKan"><i data-ic="colonnes" data-t="18"></i>Par étape</button><button data-menu="vues" aria-haspopup="menu">Autres vues <i data-ic="bas" data-t="14"></i></button></span>
    </div>
    <div class="table piece">
     <table>
@@ -446,30 +457,38 @@ td .rnom{display:none}
     </table>
    </div>
    <div class="kan" id="kan"></div>
+   <div class="pied"><button class="b petit" data-menu="tri" aria-haspopup="menu">Tri : la plus urgente d'abord <i data-ic="bas" data-t="14"></i></button><button class="b petit" id="bCol">Colonnes</button>
+    <span class="dr g2">1&nbsp;041 fiches masquées : Froid, Archivées, Signé</span><button class="lien">Tout montrer</button></div>
   </div>
  </div>
+ <div class="menu" id="menu" role="menu"></div>
+ <div class="annule" role="status"><span>Passée de Nouveau à Contacté</span><button class="b petit">Annuler</button></div>
 </div>
 
 <div class="cadre tel" id="tel" style="display:none">
  <div class="ecran" id="tfiche">
   <div class="thaut">
-   <div class="l1"><button class="b44 nu" aria-label="Retour à la liste"><i data-ic="gauche"></i></button><h1 class="t">Yasmine El Exemple</h1><span class="etat"><i data-ic="coche" data-t="16"></i></span><button class="b44 nu" aria-label="Lead suivant"><i data-ic="droite"></i></button></div>
-   <div class="g2 p13" style="margin-left:48px">Kénitra · Résidentiel · +212 6 00 00 00 01</div>
-   <div class="tpas"><i class="fait"></i><i class="ici"></i><i></i><i></i><i></i></div>
-   <button class="b44 etape"><span><b class="t" style="font-size:18px">Contacté</b> <span class="g2 p13" style="font-weight:400">· étape 2 sur 5 · depuis 3 jours</span></span><i data-ic="bas" data-t="18"></i></button>
+   <div class="l1"><button class="b44 nu" data-va="tliste" aria-label="Retour à la liste" style="padding:0 10px 0 6px;gap:4px"><i data-ic="gauche"></i>Leads</button><span class="dr"></span><button class="b44 nu" aria-label="Lead précédent"><i data-ic="gauche"></i></button><span class="pos g2 p13">12 sur 163</span><button class="b44 nu" aria-label="Lead suivant"><i data-ic="droite"></i></button></div>
+   <div class="l1" style="padding:0 4px"><h1 class="t">Yasmine El Exemple</h1><span class="etat"><i data-ic="coche" data-t="16"></i>Enregistré</span></div>
+   <div class="g2 p13" style="padding:0 4px">Kénitra · Résidentiel · +212 6 00 00 00 01</div>
+   <div class="tpas" id="tpas"><i class="fait"></i><i class="ici"></i><i></i><i></i><i></i></div>
+   <button class="b44 etape" data-etape aria-haspopup="menu" aria-label="Changer l'étape"><span><b class="t" style="font-size:18px" id="tnomEtape">Contacté</b> <span class="g2 p13" style="font-weight:400">· étape <span id="trangEtape">2</span> sur 5 · depuis aujourd'hui</span></span><i data-ic="bas" data-t="18"></i></button>
   </div>
   <div class="tcorps">
-   <div class="tcarte nuit"><div class="cap">PROCHAINE ACTION</div><div class="t" style="font-size:18px;margin:4px 0 2px">Rappeler Yasmine</div><div class="p13" style="color:var(--nuit-detail)"><span class="tard">En retard de 2 jours</span> · prévu mer. 23 à 18:30</div>
-    <div style="display:flex;gap:8px;margin-top:12px"><button class="b44 clair">Fait</button><button class="b44 clair">Reporter</button><button class="b44 clair">Script</button></div></div>
-   <div class="epingle"><i data-ic="epingle" data-t="16"></i><div><b>Note épinglée</b> · 24 déc.<br>Veut rester sous 60 000 MAD. Décide avec son mari, rappeler après 18:00.</div></div>
-   <div class="tcarte piece"><div class="p12 g3">Dernier appel · ven. 25 à 16:42</div><div class="f6">Intéressée, demande un devis avec batterie</div><div class="p13 g2">Envoie sa facture d'été ce soir</div></div>
+   <div class="tcarte nuit"><div class="cap">PROCHAINE ACTION</div><div class="t" style="font-size:18px;margin:4px 0 2px">Rappeler Yasmine</div><div class="p13" style="color:var(--nuit-detail)"><span class="tard">En retard de 2 jours ouvrés</span> · prévu lundi 28 à 18:30</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="b44 clair">Fait</button><button class="b44 clair">Reporter</button><button class="b44 clair">Sauter</button></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="b44 clair fil1">Script d'appel</button><button class="b44 clair fil1" data-menu="message" aria-haspopup="menu">Message préparé</button></div></div>
+   <div class="epingle"><i data-ic="epingle" data-t="16"></i><div><b>Note épinglée</b> · 22 déc.<br>Veut rester sous 60&nbsp;000&nbsp;MAD. Décide avec son mari, rappeler après 18:00.</div></div>
+   <div class="tcarte piece"><div class="p12 g3">Dernier appel · ven. 25 à 16:42</div><div class="f6">Intéressée, demande un devis avec batterie</div><div class="p13 g2">Envoie sa facture d'été ce week-end</div></div>
    <div class="tcarte piece" style="padding:4px 16px">
+    <div class="tgt"><h2 class="t" style="font-size:18px;margin:0">La fiche</h2><button class="lien dr">Tout ouvrir</button></div>
     <button class="tgr"><i data-ic="eclair" data-t="18"></i><span class="f6">Énergie</span><span class="p13 g2 pt-or">7 sur 10 · 2 manquent</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
     <button class="tgr"><i data-ic="bulle" data-t="18"></i><span class="f6">Le fil</span><span class="p13 g2">2 notes, 2 appels, 1 message</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
     <button class="tgr"><i data-ic="doc" data-t="18"></i><span class="f6">Devis et conception</span><span class="p13 g2">5,7 kWc · 1 brouillon</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
     <button class="tgr"><i data-ic="gens" data-t="18"></i><span class="f6">Contact et adresse</span><span class="p13 g2">4 sur 9</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
     <button class="tgr"><i data-ic="barres" data-t="18"></i><span class="f6">Origine et suivi</span><span class="p13 g2">5 sur 8</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
     <button class="tgr"><i data-ic="toit" data-t="18"></i><span class="f6">Toit, visite, documents</span><span class="p13 g2">3 remplis</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><i data-ic="maison" data-t="18"></i><span class="f6">Détails résidentiels</span><span class="p13 g2">0 sur 11</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
    </div>
   </div>
   <div class="pouce"><button class="b44"><i data-ic="crayon" data-t="20"></i>Note</button><button class="b44 wa"><i data-ic="wa" data-t="20"></i>WhatsApp</button><button class="b44 or"><i data-ic="tel" data-t="20"></i>Appeler</button></div>
@@ -478,11 +497,13 @@ td .rnom{display:none}
  <div class="ecran" id="tliste">
   <div class="thaut">
    <div class="l1" style="padding-left:6px"><h1 class="t">Leads</h1><button class="b44 nuit"><i data-ic="plus" data-t="18"></i>Nouveau</button></div>
-   <div class="l1" style="gap:8px;margin-top:10px"><div class="cherche" style="height:44px;flex:1"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"></div><button class="b44"><i data-ic="filtre" data-t="18"></i>Filtres</button></div>
+   <div class="l1" style="gap:8px;margin-top:10px"><label class="cherche"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"></label><button class="b44" data-menu="tfiltres" aria-haspopup="menu"><i data-ic="filtre" data-t="18"></i>Filtres</button></div>
   </div>
   <div class="tvues"><button class="puce ici">À traiter <b>163</b></button><button class="puce"><span class="s retard"></span>En retard <b class="rouge">41</b></button><button class="puce"><span class="s jour"></span>Aujourd'hui <b>12</b></button></div>
   <div class="tcorps" id="tcartes"></div>
  </div>
+ <div class="annule" role="status" hidden><span></span><button class="b petit">Annuler</button></div>
+ <div class="voile" id="voile" hidden><div class="feuille" id="feuille" role="dialog" aria-modal="true"></div></div>
 </div>
 </div>
 
@@ -494,7 +515,7 @@ bulle:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',filtre:'<path d="M3 6h18M7 12
 points:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',loupe:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',plus:'<path d="M5 12h14M12 5v14"/>',
 soleil:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
 gens:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
-liste:'<path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13"/>',colonnes:'<path d="M6 5v11M12 5v6M18 5v14"/>',barres:'<path d="M12 20V10M18 20V4M6 20v-4"/>',
+liste:'<path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13"/>',envoi:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',colonnes:'<path d="M6 5v11M12 5v6M18 5v14"/>',barres:'<path d="M12 20V10M18 20V4M6 20v-4"/>',
 micro:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
 trombone:'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
 epingle:'<path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
@@ -506,37 +527,44 @@ document.querySelectorAll('.rail').forEach(r=>r.innerHTML=[['soleil','Ma file'],
 // Données inventées : aucun vrai client, aucun vrai numéro.
 const N=['Yasmine El Exemple','Omar Démonstration','Société Modèle SARL','Salma Fictive','Hicham Essai','Nadia Spécimen','Ferme Exemple du Gharb','Karim Illustratif-Benexemple','Imane Échantillon','Atelier Maquette','Mehdi Prototype','Zineb Gabarit','Anas Brouillon','Hôtel Factice','Soukaina Témoin','Rachid Simulé','Lina Postiche','Youssef Canevas','Coopérative Exemple','Sara Esquisse'];
 const V=['Kénitra','Rabat','Casablanca','Témara','Salé','Kénitra','Sidi Slimane','Mohammédia','Rabat','Tanger','Fès','Meknès','Agadir','Marrakech','Kénitra','El Jadida','Rabat','Oujda','Berkane','Tétouan'];
-const E=['Contacté','Devis envoyé','Contacté','Nouveau','Relance','Nouveau','Contacté','Devis envoyé','Contacté','Relance','Devis envoyé','Contacté','Relance','Devis envoyé','Nouveau','Contacté','Relance','Contacté','Nouveau','Contacté'];
+const E=['Contacté','Devis envoyé','Contacté','Nouveau','Relance','Nouveau','Contacté','Devis envoyé','Contacté','Relance','Devis envoyé','Contacté','Relance','Devis envoyé','Nouveau','Contacté','Relance','Contacté','Contacté','Devis envoyé'];
 const TY=['Résidentiel','Résidentiel','Commerce','Résidentiel','Résidentiel','Résidentiel','Pompage agricole','Résidentiel','Résidentiel','Industrie','Résidentiel','Résidentiel','Résidentiel','Commerce','Résidentiel','Résidentiel','Résidentiel','Résidentiel','Pompage agricole','Résidentiel'];
 const G={'Nouveau':'Premier appel','Contacté':'Rappeler','Devis envoyé':'Relancer le devis','Relance':'Rappeler'};
 const F=['1 150','2 400','18 600','','900','','','1 700','1 300','7 200','2 050','','1 480','41 000','','980','1 620','','','1 240'];
-const K=['5,7 kWc','9,1 kWc','62 kWc','','4,3 kWc','','','6,8 kWc','','28 kWc','8,0 kWc','','5,2 kWc','120 kWc','','','6,1 kWc','','',''];
+const K=['5,7 kWc','9,1 kWc','62 kWc','','4,3 kWc','','','6,8 kWc','','28 kWc','8,0 kWc','','5,2 kWc','120 kWc','','','6,1 kWc','','','7,4 kWc'];
+// Retard en jours OUVRÉS au mercredi 30 décembre 2026 (même règle que le suivi). Dernier contact : la veille ouvrée de la date prévue.
 const J=[2,7,6,5,5,4,4,4,3,3,3,3,2,2,2,2,2,1,1,1];
+const VU={7:18,6:21,5:22,4:23,3:24,2:25,1:28};
 const TEINTES=[['#e7ecfb','#22347a'],['#fbeede','#7a4a12'],['#e3f3ea','#17563d'],['#f6e6ef','#7a2452'],['#e6f1f6','#1d5266'],['#efeaf9','#48307e']];
 const av=(n,c='')=>{const t=TEINTES[[...n].reduce((a,x)=>a+x.charCodeAt(0),0)%6];return `<span class="av ${c}" style="background:${t[0]};color:${t[1]}">${n.split(' ').map(x=>x[0]).slice(0,2).join('')}</span>`};
 const R=['Commercial 1','Commercial 2'], MOI=R[0]; // bleu nuit et or : moi seulement
 const avr=r=>`<span class="av mini ${r===MOI?'moi':'autre'}" title="${r}">${r[0]+r.slice(-1)}</span>`;
 document.querySelectorAll('[data-av]').forEach(e=>e.outerHTML=av(e.dataset.av,e.dataset.avc));
-const L=N.map((n,i)=>({n,v:V[i],e:E[i],ty:TY[i],s:'retard',a:G[E[i]],d:`En retard de ${J[i]} jour${J[i]>1?'s':''}`,r:R[i%2],f:F[i],k:K[i],t:'+212 6 00 00 00 '+String(i+1).padStart(2,'0'),c:(i?22-J[i]:25)+' déc.',j:J[i]}));
+const L=N.map((n,i)=>({n,v:V[i],e:E[i],ty:TY[i],s:'retard',a:G[E[i]],d:`En retard de ${J[i]} jour${J[i]>1?'s ouvrés':' ouvré'}`,r:R[i%2],f:F[i],k:K[i],t:'+212 6 00 00 00 '+String(i+1).padStart(2,'0'),c:E[i]==='Nouveau'?'Jamais':VU[J[i]]+' déc.',j:J[i]}));
 L.sort((x,y)=>y.j-x.j);
-const M=[['Exemple Un','Rabat','Nouveau','jour','Premier appel','Aujourd\'hui'],['Exemple Deux','Salé','Contacté','jour','Rappeler','Aujourd\'hui à 15:00'],['Exemple Trois','Fès','Devis envoyé','plus','Relancer le devis','Mardi'],['Exemple Quatre','Agadir','Relance','plus','Rappeler','Jeudi'],['Exemple Cinq','Tanger','Nouveau','rien','','Rien de prévu'],['Exemple Six','Oujda','Contacté','rien','','Rien de prévu'],['Exemple Sept','Meknès','Devis envoyé','jour','Relancer le devis','Aujourd\'hui'],['Exemple Huit','Témara','Relance','rien','','Rien de prévu']].map((m,i)=>({n:m[0],v:m[1],e:m[2],s:m[3],a:m[4],d:m[5],k:'',f:'',t:'+212 6 00 00 01 0'+(i+1),c:'26 déc.',ty:'Résidentiel',r:R[i%2]}));
-const RANG={'Nouveau':1,'Contacté':2,'Devis envoyé':3,'Relance':4};
-const rang=e=>`<span class="et"><i aria-hidden="true">${[1,2,3,4,5].map(n=>`<u${n<=RANG[e]?' class="p"':''}></u>`).join('')}</i>${e}</span>`;
-// Le retard : une pastille courte à l'oeil, la phrase entière pour un lecteur d'écran. Soutenue dès 5 jours.
+const M=[['Exemple Un','Rabat','Nouveau','jour','Premier appel','Aujourd\'hui','','','Jamais'],['Exemple Deux','Salé','Contacté','jour','Rappeler','Aujourd\'hui à 15:00','','1 350','29 déc.'],['Exemple Trois','Fès','Devis envoyé','plus','Relancer le devis','Demain','4,9 kWc','980','29 déc.'],['Exemple Quatre','Agadir','Relance','jour','Rappeler','Aujourd\'hui','7,0 kWc','1 700','23 déc.'],['Exemple Cinq','Tanger','Nouveau','rien','','Rien de prévu','','','Jamais'],['Exemple Six','Oujda','Contacté','rien','','Rien de prévu','','','28 déc.'],['Exemple Sept','Meknès','Devis envoyé','plus','Relancer le devis','Lun. 4 janv.','5,6 kWc','1 420','28 déc.'],['Exemple Huit','Témara','Relance','rien','','Rien de prévu','3,8 kWc','760','24 déc.'],['Exemple Neuf','Settat','Contacté','plus','Rappeler','Mar. 5 janv.','','','29 déc.']].map((m,i)=>({n:m[0],v:m[1],e:m[2],s:m[3],a:m[4],d:m[5],k:m[6],f:m[7],t:'+212 6 00 00 01 0'+(i+1),c:m[8],ty:'Résidentiel',r:R[i%2]}));
+const RANG={'Nouveau':1,'Contacté':2,'Devis envoyé':3,'Relance':4,'Signé':5};
+const barres=e=>RANG[e]?`<i aria-hidden="true">${[1,2,3,4,5].map(n=>`<u${n<=RANG[e]?' class="p"':''}></u>`).join('')}</i>`:'<i class="hp" aria-hidden="true"></i>';
+const rang=e=>`<span class="et">${barres(e)}${e}</span>`;
+// Le retard : une pastille courte à l'oeil, la phrase entière pour un lecteur d'écran. Soutenue dès 5 jours ouvrés.
 const pastille=l=>`<span class="jr${l.j>=5?' fort':''}" title="${l.d}"><span class="sr">${l.d}</span><span aria-hidden="true">${l.j} j</span></span>`;
 const quoi=l=>l.s==='retard'?`<span class="quoi">${pastille(l)}<span>${l.a}</span></span>`:`<span class="quoi"><span class="s ${l.s}">${l.d}</span>${l.a?`<span class="g2">· ${l.a}</span>`:''}</span>`;
 const vide=n=>`<button class="vide p13" aria-label="Ajouter la facture d'hiver de ${n}">Ajouter</button>`;
-const ligne=l=>`<tr><td><button class="case" aria-label="Cocher ${l.n}"></button></td><td><a class="nom" href="#" data-ouvre>${av(l.n)}<span>${l.n}</span></a></td><td>${l.v}</td><td>${rang(l.e)}</td><td>${quoi(l)}</td><td><span class="appel"><span class="tn">${l.t}</span><button class="pt fond" aria-label="Appeler ${l.n}">${ic('tel',14)}</button></span></td><td><span class="appel g2">${avr(l.r)}<span class="rnom">${l.r}</span></span></td><td class="dte">${l.f?`<span class="n">${l.f.replace(' ','&nbsp;')}</span>`:vide(l.n)}</td><td class="dte g2">${l.c}</td></tr>`;
-const groupe=(s,m,n)=>`<tr class="sec"><td></td><td colspan="8"><span class="s ${s}">${m}</span> <span class="g3">· ${n}</span></td></tr>`;
+const ligne=l=>`<tr><td><button class="case" aria-label="Cocher ${l.n}"></button></td><td><a class="nom" href="#" data-ouvre title="${l.n}">${av(l.n)}<span>${l.n}</span></a></td><td>${l.v}</td><td>${rang(l.e)}</td><td>${quoi(l)}</td><td><span class="appel"><span class="tn">${l.t}</span><button class="pt fond" aria-label="Appeler ${l.n}">${ic('tel',14)}</button></span></td><td><span class="appel g2">${avr(l.r)}<span class="rnom">${l.r}</span></span></td><td class="dte">${l.f?`<span class="n">${l.f.replace(' ','&nbsp;')}</span>`:vide(l.n)}</td><td class="dte g2">${l.c}</td></tr>`;
+const groupe=(s,m,n)=>`<tr class="sec" data-compte="${n}"><td></td><td colspan="8"><span class="s ${s}">${m}</span> <span class="g3">· ${n}</span></td></tr>`;
 const suivantes=t=>`<tr class="suivantes"><td></td><td colspan="8"><button class="lien">${t}</button></td></tr>`;
-const AUJ=M.filter(m=>m.s==='jour'), RIEN=M.filter(m=>m.s==='rien');
-document.getElementById('lignes').innerHTML=groupe('retard','En retard',41)+L.map(ligne).join('')+suivantes('Voir les 21 autres en retard')+groupe('jour',"Aujourd'hui",12)+AUJ.map(ligne).join('')+suivantes("Voir les 9 autres d'aujourd'hui")+groupe('rien','Rien de prévu',27)+RIEN.map(ligne).join('')+suivantes('Voir les 24 autres');
-const etapes=['Nouveau','Contacté','Devis envoyé','Relance'], nb=[31,58,34,40], rt=[7,16,10,8];
-const carte=l=>`<div class="fiche"><div class="l1">${av(l.n,'mini')}<a href="#" data-ouvre>${l.n}</a><button class="pt" aria-label="Déplacer ${l.n} vers une autre étape" title="Déplacer vers…">${ic('points',18)}</button></div><div class="l2">${l.v} · ${l.ty}${l.k?' · '+l.k:''}</div><div class="l3">${quoi(l)}${l.k?`<span class="dv" title="Devis en brouillon"><span class="sr">Devis en brouillon</span>${ic('doc',16)}</span>`:''}${avr(l.r)}</div></div>`;
-document.getElementById('kan').innerHTML=etapes.map((e,i)=>{const c=L.filter(l=>l.e===e).slice(0,3).concat(M.filter(l=>l.e===e));return `<div class="col"><header><b>${e}</b><span>${nb[i]}</span><small>${rt[i]} en retard</small></header><div class="pile">${c.map(carte).join('')}</div><button class="lien voir">Voir les&nbsp;<span class="g">${nb[i]-c.length}</span><span class="c">${nb[i]-c.length+1}</span>&nbsp;suivantes</button></div>`}).join('')
- +`<button class="hors" aria-label="Signé, hors de cette liste, ouvrir">Signé<span class="n">14</span><span class="b icone petit">${ic('droite',16)}</span></button><button class="hors" aria-label="Froid, hors de cette liste, ouvrir">Froid<span class="n">702</span><span class="b icone petit">${ic('droite',16)}</span></button>`;
-const tl=l=>`<div class="tl">${av(l.n)}<div class="x"><div class="f6">${l.n}</div>${quoi(l)}<div class="ou">${l.v} · ${l.e}</div></div><button class="b44 nu wa" aria-label="WhatsApp, ${l.n}">${ic('wa',20)}</button><button class="b44" aria-label="Appeler ${l.n}">${ic('tel',20)}</button></div>`;
-document.getElementById('tcartes').innerHTML=`<div class="tsec"><span class="s retard">En retard</span><span class="g3">· 41</span><span class="dr g2">1 041 fiches masquées ·</span><button class="lien">Tout montrer</button></div><div class="bloc piece">${L.slice(0,10).map(tl).join('')}<button class="lien tout">Voir les 31 autres en retard</button></div><div class="tsec"><span class="s jour">Aujourd'hui</span><span class="g3">· 12</span></div><div class="bloc piece">${AUJ.map(tl).join('')}<button class="lien tout">Voir les 9 autres</button></div>`;
+const AUJ=M.filter(m=>m.s==='jour'), RIEN=M.filter(m=>m.s==='rien'), PLUS=M.filter(m=>m.s==='plus');
+// Les quatre groupes font la vue « À traiter » : 41 + 12 + 27 + 83 = 163.
+const GROUPES=[['retard','En retard',41,L,'en retard'],['jour',"Aujourd'hui",12,AUJ,"d'aujourd'hui"],['rien','Rien de prévu',27,RIEN,'sans rien de prévu'],['plus','Plus tard',83,PLUS,'prévus plus tard']];
+document.getElementById('lignes').innerHTML=GROUPES.map(([s,m,n,l,q])=>groupe(s,m,n)+l.map(ligne).join('')+suivantes(`Voir les ${n-l.length} autres ${q}`)).join('');
+const etapes=['Nouveau','Contacté','Devis envoyé','Relance'], nb=[31,58,34,40], rt=[3,20,14,4]; // retards : 41 en tout
+const carte=l=>`<div class="fiche"><div class="l1">${av(l.n,'mini')}<a href="#" data-ouvre>${l.n}</a><button class="pt" data-deplace="${l.n}" aria-haspopup="menu" aria-label="Déplacer ${l.n} vers une autre étape" title="Déplacer vers…">${ic('points',18)}</button></div><div class="l2">${l.v} · ${l.ty}${l.k?' · '+l.k.replace(' ','&nbsp;'):''}</div><div class="l3">${quoi(l)}${l.k?(m=>`<span class="dv" title="${m}"><span class="sr">${m}</span>${ic(m==='Devis envoyé'?'envoi':'doc',16)}</span>`)(RANG[l.e]>2?'Devis envoyé':'Devis en brouillon'):''}${avr(l.r)}</div></div>`;
+// Cinq cartes par colonne, les retards d'abord ; une autre carte n'apparaît que si tous les retards de la colonne sont montrés.
+function kan(){document.getElementById('kan').innerHTML=etapes.map((e,i)=>{const t=L.filter(l=>l.e===e).sort((x,y)=>y.j-x.j),c=t.concat(t.length>=rt[i]?M.filter(l=>l.e===e):[]).slice(0,5);return `<div class="col" data-etape-col="${e}"><header><b>${e}</b><span>${nb[i]}</span><small>${rt[i]} en retard</small></header><div class="pile">${c.map(carte).join('')}</div><button class="lien voir">Voir les&nbsp;<span class="g">${nb[i]-c.length}</span><span class="c">${nb[i]-Math.min(4,c.length)}</span>&nbsp;suivantes</button></div>`}).join('')
+ +`<button class="hors" aria-label="Signé, hors de cette liste, ouvrir">Signé<span class="n">14</span><span class="b icone petit">${ic('droite',16)}</span></button><button class="hors" aria-label="Froid, hors de cette liste, ouvrir">Froid<span class="n">702</span><span class="b icone petit">${ic('droite',16)}</span></button>`}
+kan();
+const tl=l=>`<div class="tl"><a class="va" href="#" data-ouvre>${av(l.n)}<div class="x"><div class="f6">${l.n}</div>${quoi(l)}<div class="ou">${l.v} · ${l.e}</div></div></a><button class="b44 nu wa" aria-label="WhatsApp, ${l.n}">${ic('wa',20)}</button><button class="b44" aria-label="Appeler ${l.n}">${ic('tel',20)}</button></div>`;
+document.getElementById('tcartes').innerHTML=GROUPES.map(([s,m,n,l,q],i)=>{const v=l.slice(0,10);return `<div class="tsec" data-compte="${n}"><span class="s ${s}">${m}</span><span class="g3">· ${n}</span>${i?'':'<span class="dr g2">1&nbsp;041 fiches masquées ·</span><button class="lien">Tout montrer</button>'}</div><div class="bloc piece">${v.map(tl).join('')}<button class="lien tout">Voir les ${n-v.length} autres ${q}</button></div>`}).join('');
 
 const ordi=document.getElementById('ordi'), tel=document.getElementById('tel'), liste=document.getElementById('liste');
 function montre(e){
@@ -546,7 +574,7 @@ function montre(e){
   const t=e[0]==='t';
   ordi.style.display=t?'none':''; tel.style.display=t?'':'none';
   document.getElementById(e==='kanban'?'liste':e).classList.add('actif');
-  liste.classList.toggle('mode-kanban',e==='kanban');
+  liste.classList.toggle('mode-kanban',e==='kanban');ferme();dit(e==='fiche'&&defaire?'Passée de Nouveau à Contacté':'',defaire);
   document.getElementById('bKan').classList.toggle('ici',e==='kanban');document.getElementById('bTab').classList.toggle('ici',e!=='kanban');
   echelle();
 }
@@ -556,14 +584,59 @@ document.querySelectorAll('.choix [data-e]').forEach(b=>b.onclick=()=>montre(b.d
 document.querySelectorAll('.choix [data-f]').forEach(b=>b.onclick=()=>{[CL,CH]=b.dataset.f==='1366'?[1366,768]:[1440,900];document.querySelectorAll('.choix [data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(ordi.style.display==='none')montre('fiche');echelle()});
 document.getElementById('bKan').onclick=()=>montre('kanban');
 document.getElementById('bTab').onclick=()=>montre('liste');
+document.querySelectorAll('[data-va]').forEach(b=>b.onclick=()=>montre(b.dataset.va));
+
+// Menus : un seul composant. Sous le bouton sur ordinateur, en feuille au bas de l'écran sur téléphone.
+const FILTRES=[['Étape','›'],['Responsable','›'],['Canal','›'],['Type','›'],['Ville','›']];
+const MENUS={autres:['Autres listes',[['Sans responsable','6'],['Tous les leads','1 204'],['Signés','14'],['Froid','702'],['Archivés','325'],['Mes vues enregistrées','›']]],
+filtres:['Filtrer par',FILTRES],tfiltres:['Listes et filtres',[['Rien de prévu','27'],['Plus tard','83'],['Mes leads','97'],['Autres listes','›'],...FILTRES]],
+vues:['Autres vues',[['Calendrier'],['Carte'],['Graphiques'],['Prévision']]],
+tri:['Trier par',[["La plus urgente d'abord",'en cours'],['Dernier contact'],["Facture d'hiver"],['Nom']]],
+plusliste:['Liste',[['Saisie express'],['Importer'],['Exporter'],['Chercher les doublons']]],
+plusfiche:['Fiche',[['Questionnaire client'],['Arrêter la cadence'],['Ne plus contacter'],['Archiver']]],
+message:['Message préparé, relu avant l\'ouverture',[['Premier contact'],['Demande de facture'],['Devis envoyé'],['Relance']]]};
+const ETAPES=['Nouveau','Contacté','Devis envoyé','Relance','Signé','Froid'];
+const etapesMenu=i=>ETAPES.map((e,n)=>[e+(n>3?'…':''),n===i?'en cours':'',barres(e)]);
+const menu=document.getElementById('menu'),voile=document.getElementById('voile'),feuille=document.getElementById('feuille');
+let source=null;
+function ferme(){menu.classList.remove('ouvert');voile.hidden=true;if(source){source.setAttribute('aria-expanded','false');if(source.tabIndex>=0)source.focus({preventScroll:true})}source=null}
+function ouvre(a,titre,items,choix){
+  if(source===a)return ferme(); ferme(); source=a; a.setAttribute('aria-expanded','true');
+  const l=items.map(([m,n,b],i)=>`<button role="menuitem" data-i="${i}"${n==='en cours'?' class="ici" aria-current="true"':''}>${b?`<span class="et">${b}${m}</span>`:m}${n?`<em>${n==='›'?ic('droite',16):n}</em>`:''}</button>`).join('');
+  const boite=a.closest('#tel')?feuille:menu;
+  if(boite===feuille){feuille.setAttribute('aria-label',titre);feuille.innerHTML=`<div class="l1"><h2 class="t">${titre}</h2><button class="b44" data-ferme>Fermer</button></div>${l}`;voile.hidden=false}
+  else{menu.setAttribute('aria-label',titre);menu.innerHTML=`<div class="mt">${titre}</div>${l}`;menu.classList.add('ouvert');
+    const o=ordi.getBoundingClientRect(),k=o.width/CL,q=a.getBoundingClientRect(),w=menu.offsetWidth,t=menu.offsetHeight;
+    let x=(q.left-o.left)/k,y=(q.bottom-o.top)/k+6; if(x+w>CL-16)x=(q.right-o.left)/k-w; if(y+t>CH-16)y=Math.max(16,(q.top-o.top)/k-t-6);
+    menu.style.left=x+'px';menu.style.top=y+'px'}
+  boite.querySelectorAll('[role=menuitem]').forEach(b=>b.onclick=()=>{ferme();if(choix)choix(+b.dataset.i)});
+  boite.querySelector('[role=menuitem]').focus({preventScroll:true});
+}
+// Message flottant avec « Annuler »
+function dit(mot,annule){const t=tel.style.display!=='none',b=(t?tel:ordi).querySelector('.annule');document.querySelectorAll('.annule').forEach(x=>x.hidden=true);if(!mot)return;
+  b.hidden=false;b.querySelector('span').textContent=mot;const g=b.querySelector('button');g.hidden=!annule;g.onclick=()=>{b.hidden=true;annule()}}
+// Étape de la fiche : ordinateur et téléphone ensemble
+let ici=1; function pose(n){ici=n;
+  ['nomEtape','tnomEtape'].forEach(i=>document.getElementById(i).textContent=ETAPES[n]);['rangEtape','trangEtape'].forEach(i=>document.getElementById(i).textContent=n+1);
+  document.querySelectorAll('.pas div').forEach((d,i)=>{if(i>4)return;d.className=i<n?'fait':i===n?'ici':'';d.querySelector('small').textContent=i===n?'Vous êtes ici':i===0?'22 déc.':i<n?"aujourd'hui":''});
+  [...document.getElementById('tpas').children].forEach((d,i)=>d.className=i<n?'fait':i===n?'ici':'')}
+let defaire=()=>{defaire=null;pose(0)};
+function etape(n){if(n===ici)return;if(n>3)return dit(`${ETAPES[n]} ouvre une fenêtre, non dessinée ici`);const avant=ici;defaire=null;pose(n);dit(`Passée de ${ETAPES[avant]} à ${ETAPES[n]}`,()=>pose(avant))}
+function deplace(nom,n){const l=[...L,...M].find(x=>x.n===nom),de=etapes.indexOf(l.e);if(n===de)return;if(n>3)return dit(`${ETAPES[n]} ouvre une fenêtre, non dessinée ici`);
+  const va=(i,j)=>{nb[i]--;nb[j]++;if(l.s==='retard'){rt[i]--;rt[j]++}l.e=etapes[j];kan()};va(de,n);dit(`${nom} : ${ETAPES[de]} vers ${ETAPES[n]}`,()=>va(n,de))}
 document.addEventListener('click',ev=>{
-  const m=document.getElementById('menuEtape');
-  if(ev.target.closest('#chg')||ev.target.closest('.pas div')){m.classList.toggle('ouvert');return}
-  m.classList.remove('ouvert');
-  if(ev.target.closest('[data-ouvre]')){ev.preventDefault();montre('fiche')}
+  const c=s=>ev.target.closest(s);let a;
+  if(a=c('[data-etape]'))return ouvre(a,"Changer l'étape",etapesMenu(ici),etape);
+  if(a=c('[data-deplace]')){const nom=a.dataset.deplace,l=[...L,...M].find(x=>x.n===nom);return ouvre(a,'Déplacer vers…',etapesMenu(etapes.indexOf(l.e)),n=>deplace(nom,n))}
+  if(a=c('[data-menu]'))return ouvre(a,...MENUS[a.dataset.menu]);
+  if(c('[data-ferme]')||ev.target===voile||!c('#menu,#feuille'))ferme();
+  if(c('a[href="#"]'))ev.preventDefault();
+  if(c('[data-ouvre]'))montre(c('#tel')?'tfiche':'fiche');
 });
+document.addEventListener('keydown',ev=>{if(!source)return;if(ev.key==='Escape')return ferme();
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();const b=[...document.querySelectorAll('#menu.ouvert [role=menuitem],#voile:not([hidden]) [role=menuitem]')],i=b.indexOf(document.activeElement);b[(i+(ev.key==='ArrowDown'?1:-1)+b.length)%b.length].focus()}});
 addEventListener('resize',echelle);
-montre('fiche');
+montre(innerWidth<700?'tfiche':'fiche');
 </script>
 </body>
 </html>
