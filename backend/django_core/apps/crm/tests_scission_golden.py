@@ -1474,6 +1474,7 @@ _PARENTS_LEADVIEWSET = (
     'LeadDevisActionsMixin',
     'LeadArchivageMixin',
     'LeadChatterMixin',
+    'LeadMasseExportMixin',
     '_RepliIsAdminMixin', 'EntiteScopeMixin',
     'CompanyScopedModelViewSet', 'TenantMixin', 'ModelViewSet',
     'CreateModelMixin', 'RetrieveModelMixin', 'UpdateModelMixin',

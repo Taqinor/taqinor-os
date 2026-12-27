@@ -35,12 +35,12 @@ backend/django_core/apps/crm/leads_views.py::PointContactViewSet.create
 backend/django_core/apps/crm/leads_views.py::PointContactViewSet.destroy
 backend/django_core/apps/crm/leads_views.py::PointContactViewSet.partial_update
 backend/django_core/apps/crm/leads_views.py::PointContactViewSet.update
+backend/django_core/apps/crm/masse_export_views.py::LeadMasseExportMixin.bulk
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.create
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.destroy
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.partial_update
 backend/django_core/apps/crm/site_views.py::SiteProfileViewSet.update
 backend/django_core/apps/crm/site_views.py::WebsiteLeadPayloadViewSet.replay
-backend/django_core/apps/crm/views.py::LeadViewSet.bulk
 backend/django_core/apps/crm/views.py::LeadViewSet.resume_associe
 backend/django_core/apps/crm/views.py::LeadViewSet.synchroniser_client
 backend/django_core/apps/crm/visites_views.py::AppointmentViewSet.confirmer_whatsapp
