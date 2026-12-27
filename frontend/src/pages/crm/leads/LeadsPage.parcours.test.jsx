@@ -1780,12 +1780,15 @@ describe('LeadsPage — l\'étape du Retour ne défait aucune navigation et ne m
     expect(router.state.location.search).toBe('?view=liste&score=chaud')
     await userEvent.click(screen.getByRole('button', { name: 'Bravo' }))
     await screen.findByRole('dialog')
-    await pause(500)
+    // L'étape de la fiche se pose après le rendu : on l'attend, sans délai fixe.
+    await waitFor(() => expect(etapeOuverte(router)).toBe(true), { timeout: 5000 })
+    await pause(100) // le temps que la page voie son étape
 
     await retour(router)
     await sansDialogue()
     expect(chemin(router)).toBe('/crm/leads')
-    await pause(300)
+    await waitFor(() => expect(etapeOuverte(router)).toBe(false), { timeout: 5000 })
+    await pause(100)
     await retour(router)
     expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
   }, 30000)
