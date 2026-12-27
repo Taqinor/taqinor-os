@@ -50,7 +50,7 @@ from apps.crm import cadence_absence
 from apps.crm import controle_suivi as cs
 from apps.crm import horaires, stages, cadence_plan
 from apps.crm import suite_touche as st
-from apps.crm.cadence_config import CLE_DEVIS
+from apps.crm.cadence_config import CLE_DEVIS, CLES_VISITE
 from apps.crm.models import (
     Client, Lead, LeadActivity, PeriodeAbsence, RelanceEtape,
 )
@@ -591,6 +591,30 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
         n = self._mesure_acvi95(self.api, URL)
         peupler(10)
         self.assertEqual(self._mesure_acvi95(self.api, URL), n)
+
+    def _etape_melee(self, rang, dernier):
+        """L5S-004 — appel, message dernière étape, visite, message."""
+        cadence, ordre, canal, cle = (
+            ('contact', 2, 'appel', ''),
+            ('contact', dernier, 'whatsapp', ''),
+            ('visite', 1, 'visite', CLES_VISITE[1]),
+            ('contact', 2, 'whatsapp', ''),
+        )[rang % 4]
+        RelanceEtape.objects.create(
+            company=self.company, lead=self._lead(), cadence=cadence,
+            ordre=ordre, canal=canal, cle=cle, libelle=f'Étape {rang}',
+            due_at=_a(_jour(-2)), due_date=_jour(-2))
+
+    def test_requetes_a_2_puis_40_etapes_melees(self):
+        dernier = max(st.ordres_de_la_cadence(self.company.pk, 'contact'))
+        comptes, posees = [], 0
+        for total in (2, 40):
+            while posees < total:
+                self._etape_melee(posees, dernier)
+                posees += 1
+            self._mesure_acvi95(self.api, URL)  # échauffement
+            comptes.append(self._mesure_acvi95(self.api, URL))
+        self.assertEqual(comptes[0], comptes[1])
 
 
 class FormeTests(_Base):

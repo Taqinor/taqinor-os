@@ -17,7 +17,9 @@ from unittest import mock
 
 from celery.app.task import Task
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils.dateparse import parse_datetime
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -28,10 +30,12 @@ from testkit.time import frozen
 
 from apps.crm import horaires, stages
 from apps.crm import suite_touche as st
-from apps.crm.cadence_config import CLE_DEVIS
+from apps.crm.cadence_config import CLE_DEVIS, CLES_VISITE
 from apps.crm.models import Lead, RelanceEtape
 from apps.crm.serializers_cadence import RelanceEtapeSerializer
-from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE, QUESTION_PRIX_LIBELLE
+from apps.crm.cadence_reperes import (
+    FILET_JOINT_LIBELLE, QUESTION_PRIX_LIBELLE, VISITE_CONFIRMATION_LIBELLE,
+)
 from apps.notifications.models import Notification
 from apps.parametres.models import CompanyProfile
 
@@ -204,6 +208,79 @@ class ToucheServieTests(TestCase):
         self.assertTrue(resp.data['results'])
         for ligne in resp.data['results']:
             self.assertTrue(attendu <= set(ligne), attendu - set(ligne))
+
+
+class RequetesDeLaFileTests(TestCase):
+    """L5S-004 — le nombre de requêtes de ``scope=all`` et de ``suivi/`` à 2
+    puis 40 étapes de types mêlés (appel, message, visite, dernière étape)."""
+
+    def setUp(self):
+        gel = frozen(GEL)
+        gel.start()
+        self.addCleanup(gel.stop)
+        n = next(_seq)
+        self.n = n
+        self.company = Company.objects.create(
+            nom=f'Cockpit requetes {n}', slug=f'cockpit-requetes-{n}')
+        CompanyProfile.objects.get_or_create(company=self.company)
+        self.acteur = User.objects.create_user(
+            username=f'cockpit-requetes-{n}', password='x',
+            role_legacy='responsable', company=self.company)
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
+        self.posees = 0
+        self.dernier = max(st.ordres_de_la_cadence(self.company.pk, 'contact'))
+
+    def _motif(self, rang):
+        appel, message = RelanceEtape.Canal.APPEL, RelanceEtape.Canal.WHATSAPP
+        return (
+            ('contact', 2, appel, 'Appel', ''),
+            ('contact', self.dernier, message, 'Dernier message', ''),
+            ('visite', 1, RelanceEtape.Canal.VISITE,
+             VISITE_CONFIRMATION_LIBELLE, CLES_VISITE[1]),
+            ('contact', 2, message, 'Message', ''),
+        )[rang % 4]
+
+    def _peupler(self, total):
+        quand = GEL + datetime.timedelta(hours=1)
+        while self.posees < total:
+            cadence, ordre, canal, libelle, cle = self._motif(self.posees)
+            self.posees += 1
+            lead = Lead.objects.create(
+                company=self.company, owner=self.acteur,
+                nom=f'Essai requetes {self.n}-{self.posees}',
+                stage=stages.CONTACTED,
+                telephone=f'06 00 00 00 {self.posees:02d}')
+            RelanceEtape.objects.create(
+                company=self.company, lead=lead, cadence=cadence,
+                ordre=ordre, canal=canal, libelle=libelle, cle=cle,
+                due_at=quand, due_date=GEL.date(), cadence_depart=GEL)
+
+    def _requetes(self, url, params, attendu):
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.api.get(url, params)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(len(resp.data['results']), attendu)
+        return len(ctx.captured_queries)
+
+    def _a_deux_tailles(self, url, params):
+        comptes = []
+        for total in (2, 40):
+            self._peupler(total)
+            self._requetes(url, params, total)  # échauffement
+            comptes.append(self._requetes(url, params, total))
+        return tuple(comptes)
+
+    def test_la_file_scope_all(self):
+        a_2, a_40 = self._a_deux_tailles(URL, {'scope': 'all'})
+        self.assertEqual(a_2, a_40)
+
+    def test_le_suivi(self):
+        jour = GEL.date().isoformat()
+        a_2, a_40 = self._a_deux_tailles(
+            f'{URL}suivi/', {'date_debut': jour, 'date_fin': jour})
+        self.assertEqual(a_2, a_40)
 
 
 class JeuDEssaiFileTests(TestCase):
