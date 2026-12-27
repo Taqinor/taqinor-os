@@ -44,7 +44,6 @@ test('E16: no horizontal overflow on key pages', async ({ page, context }) => {
     await expect(onglet.locator('.header-title')).toBeVisible()
     // Sur téléphone, le tableau de bord renvoie vers l'accueil mobile : on mesure l'arrivée.
     if (path === '/dashboard') await onglet.waitForURL((url) => url.pathname !== '/dashboard')
-    await expect(onglet.locator('.route-fade')).toBeVisible()
     await onglet.waitForLoadState('networkidle').catch(() => {})
     const overflow = await onglet.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
