@@ -133,7 +133,8 @@ def creer_lead_pour_assistant(request, donnees, *, note='',
       valoir « premier contact » : c'est la demande du client, pas une prise de
       contact de l'équipe.
     """
-    from .serializers import LeadSerializer, pii_masquee_pour
+    from .serializers_lead import LeadSerializer
+    from .serializers_communs import pii_masquee_pour
 
     user = request.user
     if pii_masquee_pour(user):

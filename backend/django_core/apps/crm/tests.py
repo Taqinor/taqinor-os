@@ -1020,7 +1020,7 @@ class TestLeadSoftDeleteVerrouille(TestCase):
         self.assertIsNone(self.lead.deleted_by_id)
 
     def test_le_triplet_est_declare_en_lecture_seule(self):
-        from apps.crm.serializers import LeadSerializer
+        from apps.crm.serializers_lead import LeadSerializer
         fields = LeadSerializer().fields
         for name in ('is_deleted', 'deleted_at', 'deleted_by'):
             self.assertTrue(
@@ -1075,7 +1075,7 @@ class TestLeadPatchEcritureBornee(TestCase):
         A écrit à son tour depuis sa copie périmée » — reproduite ici.
         """
         from rest_framework.test import APIRequestFactory
-        from apps.crm.serializers import LeadSerializer
+        from apps.crm.serializers_lead import LeadSerializer
         from apps.crm.views import LeadViewSet
 
         django_request = APIRequestFactory().patch('/x/', data, format='json')

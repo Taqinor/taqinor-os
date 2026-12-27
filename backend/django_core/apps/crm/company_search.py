@@ -124,7 +124,7 @@ def own_data_search(company, q: str, *, limit: int = MAX_RESULTS,
     # ``client_pii_voir`` ne lit pas ici le téléphone / l'e-mail / l'adresse
     # d'un client ou d'un lead que sa fiche lui masque.
     if user is not None:
-        from .serializers import masquer_pii_dict
+        from .serializers_communs import masquer_pii_dict
         for h in hits:
             if h['source'] in ('client', 'lead'):
                 masquer_pii_dict(h, user, ('telephone', 'email', 'adresse'))

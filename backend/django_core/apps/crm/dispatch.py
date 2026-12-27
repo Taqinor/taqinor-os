@@ -767,7 +767,9 @@ def file_attente(user):
         return vide
     attentes = [a for a in attentes if a.equipe_id == affichee.pk]
     maintenant = timezone.now()
-    from .serializers import masquer_pii_dict  # ALEC35 : sans client_pii_voir ⇒ null
+    from .serializers_communs import (  # ALEC35 : sans client_pii_voir ⇒ null
+        masquer_pii_dict,
+    )
     plafond = _plafond(user.company_id)
     membres = affichee.membres.filter(
         is_active=True, company_id=user.company_id).order_by('first_name', 'username', 'id')
