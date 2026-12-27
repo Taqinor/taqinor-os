@@ -193,6 +193,11 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         from .suite_touche import est_tache
         return est_tache(obj)
 
+    def _lu_par_lot(self, memo, obj, lire):
+        """La valeur d'``obj`` lue EN LOT (``lecture_touches.lu_par_lot``)."""
+        return lecture_touches.lu_par_lot(
+            self.context, memo, getattr(self, 'parent', None), obj, lire)
+
     def _pii_masquee(self) -> bool:
         """MRY5 — MÊME règle que ``LeadSerializer.PII_FIELDS`` : un rôle sans
         ``client_pii_voir`` ne doit pas récupérer par la file de relances le
@@ -220,7 +225,10 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         return getattr(obj.lead, 'type_installation', None) or ''
 
     def get_lead_devis_envoye(self, obj) -> bool:
-        return lecture_touches.lead_devis_envoye(self, obj)
+        """17/11/2026 — ``True`` si le lead a déjà reçu un devis
+        (``lecture_touches.devis_envoye_par_lead``)."""
+        return self._lu_par_lot(
+            '_leads_avec_devis', obj, lecture_touches.devis_envoye_par_lead)
 
     def get_appel_decision(self, obj) -> bool:
         """CADV118 — ``cadence_config.est_appel_de_decision`` ; les ordres du
@@ -289,7 +297,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         return cache[cle].get(obj.ordre, '')
 
     def get_lead_est_junk(self, obj) -> bool:
-        return lecture_touches.lead_est_junk(self, obj)
+        """CAD11 — ``lecture_touches.junk_par_lead``."""
+        return self._lu_par_lot(
+            '_cad11_leads_junk', obj, lecture_touches.junk_par_lead)
 
     # ERR-ENF11-FUZZ-CRM : un lead jamais noté a un score ``null``.
     @extend_schema_field(serializers.IntegerField(allow_null=True))
@@ -381,19 +391,14 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         jour = getattr(obj.lead, 'visite_prevue_le', None)
         return jour.isoformat() if jour else None
 
-    @staticmethod
-    def _visite_prevue_ou_faite(lead) -> bool:
-        """T5-02 — LA règle sans requête : ``Lead.visite_prevue_le`` (date
-        posée par la visite, vidée à son annulation — ACVI69) ou
-        ``Lead.visite_effectuee`` (posée à la fin de la visite)."""
-        return bool(getattr(lead, 'visite_prevue_le', None)
-                    or getattr(lead, 'visite_effectuee', False))
-
     def get_lead_visite_prevue_ou_faite(self, obj) -> bool:
-        return self._visite_prevue_ou_faite(obj.lead)
+        return lecture_touches.visite_prevue_ou_faite(obj.lead)
 
     def _visite_du_lead(self, obj):
-        return lecture_touches.visite_du_lead(self, obj)
+        """``(id, retour_disponible)`` de la visite la plus récente du lead
+        (``lecture_touches.visites_par_lead``)."""
+        return self._lu_par_lot(
+            '_param_cad_visites', obj, lecture_touches.visites_par_lead)
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_visite_id(self, obj):
@@ -404,14 +409,18 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_message_ouvert_le(self, obj):
-        return lecture_touches.message_ouvert_le(self, obj)
+        """RLC3 — quand le message de cette touche a été OUVERT (dernière
+        activité « WhatsApp ouvert » portant son libellé), sinon ``None``.
 
-    @staticmethod
-    def _message_eligible(obj):
-        """RLC3 — seule une touche MESSAGE encore À FAIRE lit « ouvert »."""
-        return (obj.statut == RelanceEtape.Statut.A_FAIRE
-                and obj.canal in (RelanceEtape.Canal.WHATSAPP,
-                                  RelanceEtape.Canal.EMAIL))
+        COÛT BORNÉ, délibérément : seule une touche MESSAGE encore À FAIRE lit
+        — le seul cas où le panneau « Fait » peut s'ouvrir. Une touche d'appel,
+        ou déjà traitée, ne paie rien."""
+        if not lecture_touches.message_eligible(obj):
+            return None
+        activites = self._lu_par_lot(
+            '_aprf21_messages_ouverts', obj,
+            lecture_touches.messages_ouverts_par_lead)
+        return lecture_touches.message_de_la_touche(obj, activites)
 
 
 class MessageTemplateSerializer(serializers.ModelSerializer):
