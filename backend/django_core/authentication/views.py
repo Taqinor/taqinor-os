@@ -35,6 +35,7 @@ from .serializers import (
     UserSessionSerializer,
 )
 from rest_framework.settings import api_settings
+from .services import exiger_compte_conserve, exiger_sortie_directeur
 from .throttles import (
     ChangementMotDePasseThrottle,
     Desactivation2FAThrottle,
@@ -1325,29 +1326,18 @@ class UserViewSet(viewsets.ModelViewSet):
     def update(self, request, *args, **kwargs):
         target = self.get_object()
         data = request.data if hasattr(request.data, 'get') else {}  # liste : 400 DRF, pas 500
-        # Détecte une rétrogradation (perte du rôle admin) ou une
-        # désactivation du compte.
-        retro = False
-        if 'role' in data and target.is_admin_role \
-                and not self._role_grants_admin(target, data.get('role')):
-            retro = True
-        if 'is_active' in data and \
-                str(data.get('is_active')).lower() in ('false', '0', ''):
-            retro = True
-        if retro:
-            if target.is_protected:
-                return Response(
-                    {'detail': 'Ce compte propriétaire est protégé : il ne '
-                               'peut pas être rétrogradé ni désactivé.'},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-            if target.est_dernier_proprietaire():
-                return Response(
-                    {'detail': 'Impossible de rétrograder le dernier '
-                               'propriétaire : le système doit toujours '
-                               'garder un administrateur.'},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
+        # Rétrogradation (perte du rôle admin) ou désactivation : la garde passe
+        # AVANT le rang, pour dire la vraie raison. ``validate_is_active`` la
+        # rejoue sur la valeur lue par DRF.
+        desactive = target.is_active and 'is_active' in data and \
+            str(data.get('is_active')).lower() in ('false', '0', '')
+        perd_role = 'role' in data and target.is_admin_role \
+            and not self._role_grants_admin(target, data.get('role'))
+        if desactive or perd_role:
+            exiger_compte_conserve(
+                request.user, target, desactive=desactive,
+                role_apres=role_demande(
+                    self.get_serializer().fields['role'], data.get('role')))
         # ASEC2 — l'autorisation (rang de la cible) passe AVANT la validation
         # du corps : un acteur qui ne peut pas gérer la cible reçoit 403
         # ``rang_cible`` quel que soit le champ envoyé, mot de passe compris.
@@ -1382,6 +1372,7 @@ class UserViewSet(viewsets.ModelViewSet):
                 {'detail': 'Ce compte ne peut pas être supprimé via l\'ERP.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        exiger_sortie_directeur(request.user, target)  # D-CHL5-95 : 403 ou 409
         if target.est_dernier_proprietaire():
             return Response(
                 {'detail': 'Impossible de supprimer le dernier propriétaire : '
