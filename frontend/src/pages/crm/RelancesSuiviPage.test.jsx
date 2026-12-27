@@ -546,7 +546,7 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     expect(screen.getByTestId('suivi-pas-a-jour'))
       .toHaveTextContent(`Les touches affichées sont à jour à ${heureReussie} ;`)
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
-    expect(screen.queryByText('Indisponible pour le moment.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Les touches de la période n’ont pas pu être chargées.')).not.toBeInTheDocument()
 
     // « Réessayer » relit la période EN PLACE ; au succès, l'avis disparaît.
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
