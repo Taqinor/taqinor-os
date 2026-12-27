@@ -902,10 +902,12 @@ _REGARD = 120
 _LIEN_DE_BORNES = re.compile(r"[^\S\n]*(?:[àa]|ou|jusqu['’][àa]|[x×/–-])[^\S\n]*", re.IGNORECASE)
 
 #: Un nombre nu de TROIS chiffres est presque toujours technique : il n'est un prix
-#: que si l'argent le GOUVERNE — « l'unité » derrière lui, ou un mot d'argent (ou un
-#: verbe qui en fait donner) juste devant — et que rien de compté ne le suit.
+#: que si l'argent le GOUVERNE — « l'unité » derrière lui, ou juste devant un mot
+#: d'argent, un verbe qui en fait donner, ou « pour ». Il est alors masqué QUOI QUI
+#: SUIVE, sauf une unité, un matériel compté ou une cote qui le touche.
 _COURT = re.compile(
-    rf"{_AVANT_NU}\d{{3}}(?!\w|[/.,:]\d|-\w|[{_ESP}]?(?:%|k\b)|[{_ESP}]\d|\s?[x×+/])", re.IGNORECASE)
+    rf"{_AVANT_NU}\d{{3}}(?:-\d{{3}}|[.,]\d\d)?(?!\w|[/.,:]\d|-\w|[{_ESP}]?(?:%|k\b)|[{_ESP}]\d{{3}}(?!\d)"
+    rf"|(?:[{_ESP}]\d\d){{2}}|\s?[x×]\s?\d)", re.IGNORECASE)
 #: Ni un appareil ni une grandeur entre le mot d'argent et ce nombre.
 _MOT_TECHNIQUE = (
     r"(?:disjoncteurs?|diff[ée]rentiels?|coffrets?|c[âa]bles?|gaines?|tubes?|tuyaux?|onduleurs?|panneaux?|modules?"
@@ -913,46 +915,84 @@ _MOT_TECHNIQUE = (
     r"|bureaux?|appartements?|portes?|num[ée]ros?|codes?|mod[èe]les?|types?|pages?|dn|ral|ip|entre|tous|toutes"
     rf"|{_GRANDEURS})")
 _VERBE_DE_REMISE = (
-    r"(?:veu(?:t|lent|x)|voul\w+|voudr\w+|doi(?:t|vent|s)|dev(?:ait|aient|ra)|exig\w+|laiss(?:er|e|es|ez|[ée]s?)"
+    r"(?:doi(?:t|vent|s)|dev(?:ait|aient|ra)|laiss(?:er|e|es|ez|[ée]s?)"
     r"|donn(?:er|e|es|ez|[ée]s?)|remet(?:tre|s|tez)?|remis|fil(?:er|e|ez)|gliss(?:er|e|ez)|rend(?:re|s|ez)"
     r"|r[ée]cup[ée]r(?:er|e|ez|[ée])|r[ée]gl(?:er|e|ez|[ée])|pr[êe]t(?:er|e|ez|[ée]))")
+#: « il ME faut 700 », « Karim a pris 350 » : quelqu'un les demande ou les a eus.
+_VERBE_DE_PRISE = (
+    r"(?:pris|pren(?:d|ds|dre|ez|ne|nent|dra|drait)|(?:me|te|lui|nous|vous|leur)\s+(?:faut|faudra(?:it)?|fallait))")
 _MOT_ENTRE = rf"\s+(?!{_MOT_TECHNIQUE}(?![^\W\d_]))[^\W\d_]+(?:['’-][^\W\d_]+)*"
+_SANS_INFINITIF = rf"(?:(?!\s+(?!(?:encore|autre|notre|votre|hier)\b)[^\W\d_]+(?:er|ir|re)\b){_MOT_ENTRE}){{0,3}}"
 _COURT_GOUVERNE = re.compile(
-    rf"(?:(?!devis\b)(?:{_MOT_D_ARGENT_LARGE.pattern})(?:{_MOT_ENTRE}){{0,3}}"
-    rf"|(?<![\w'’-]){_VERBE_DE_REMISE}(?![^\W\d_])(?:(?!\s+[^\W\d_]+(?:er|ir|re)\b){_MOT_ENTRE}){{0,3}}"
-    r"(?<!\s[àa])(?<!\s(?:au|du|de|en))(?<!\s(?:les|des|sur|aux))(?<!\ssous))\s*[:=]?\s*$", re.IGNORECASE)
+    rf"(?:(?!devis\b)(?P<argent>{_MOT_D_ARGENT_LARGE.pattern})(?:{_MOT_ENTRE}){{0,3}}"
+    rf"|(?<![\w'’-])(?:(?P<personne>veu(?:t|lent|x)|voul\w+|voudr\w+|exig\w+|{_VERBE_DE_PRISE})|{_VERBE_DE_REMISE}"
+    rf"|(?:il\s+)?(?:faut|faudra(?:it)?|fallait)|compt(?:er|ez)|pr[ée]voir|ajouter)(?![^\W\d_]){_SANS_INFINITIF}"
+    r"(?<!\s[àa])(?<!\s(?:au|du|de|en|un))(?<!\s(?:les|des|sur|aux|une))(?<!\ssous)"
+    r"|(?<![\w'’-])pour)(?P<borne>\s+\d{3}\s+(?:[àa]|ou|et|jusqu['’][àa]))?\s*[:=]?\s*$", re.IGNORECASE)
 _A_L_UNITE = re.compile(
     r"\s*(?:/|(?:de\s+)?l['’]\s?|(?:la|le|par|chaque)\s+)(?:unit[ée]|pi[èe]ce|m[èe]tre|panneau)\b", re.IGNORECASE)
-#: Derrière une somme : la fin, une ponctuation, qui la reçoit, ou quand.
-_SUITE_DE_SOMME = re.compile(
-    r"\s*(?:$|[;,.!?)»\"])"
-    r"|\s+(?:[àa]\s+(?:(?-i:[A-ZÀ-Ý])[^\W\d_]+|lui|son|sa|ses|leurs?|mon|notre|l['’]\s?(?:[ée]quipe|ouvrier"
+#: Ce qui se compte par centaines, juste derrière le nombre : « 250 vis », « 200 petits
+#: boulons ». Une majuscule ouvre un autre texte (« veut 200 Panneaux posés »).
+_COMPTES = re.compile(
+    r"\s+(?!(?-i:[A-ZÀ-Ý][a-zà-ÿ]))(?:(?:petit|gros|grand|nouveau|nouvelle|autre|m[êe]me|vieux|vieille)[a-z]*\s+)?"
+    rf"(?:{_FOURNITURES_COMPTEES}|panneaux?|modules?|cellules|[ée]triers?|tuiles?|rails?|crochets?|boulons?|[ée]crous?"
+    r"|rondelles?|chevilles?|cosses?|connecteurs?|colliers?|tiges?|profil[ée]s?|goulottes?|rouleaux?|cartons?"
+    r"|fusibles?|chevrons?|briques?|parpaings?|agrafes?|clips?|brides?|[ée]querres?|clous?|onduleurs|batteries"
+    r"|disjoncteurs|coffrets|optimiseurs|parafoudres|tuyaux|pompes|bo[îi]tes|bo[îi]tiers|kits|supports|structures"
+    r"|poutres|barres|pi[èe]ces|unit[ée]s|points|trous|percements|ancrages|soudures|carreaux|pierres|palettes|arbres"
+    r"|piles|ampoules|lampes|prises|spires|tours|mesures|relev[ée]s|essais|photos|pages|feuilles|plans|[ée]tiquettes"
+    r"|personnes|clients|logements|villas|appartements|chambres|kilos|tonnes|minutes|secondes|jours|heures|semaines"
+    r"|mois|ans|caract[èe]res|px)(?![^\W\d_])", re.IGNORECASE)
+#: « prend 120 A au démarrage » : l'ampère, jamais un « à » écrit en majuscule.
+_AMPERES = re.compile(
+    rf"[{_ESP}]?(?-i:A)\s+(?:au|aux|[àa]|du|de|des|pour|sous|pendant|par|mini|minimum|maxi|maximum|nominal|permanent"
+    r"|mais|donc|puis)(?![^\W\d_])", re.IGNORECASE)
+#: « Karim demande 1 250 vis », « on prend 1200 tuiles » : ce qu'il demande est l'objet.
+_DEMANDE = re.compile(
+    rf"(?<![\w'’-])(?:demand(?:e|ent|es|[ée]s?|er)|r[ée]clam(?:e|ent|[ée])|{_VERBE_DE_PRISE})(?![^\W\d_])"
+    rf"(?:{_MOT_ENTRE}){{0,2}}\s*$", re.IGNORECASE)
+_REPERE = (
+    rf"(?:{_MOT_TECHNIQUE}|dilatation|a[ée]ration|ventilation|fa[îi]tage|rive|goutti[èe]re|murs?|sol|passage"
+    r"|recouvrement|compteur|tableau|toit(?:ure)?|bornes|borniers?|phases?|neutre|terre|mm|cm|chaque\s+c[ôo]t[ée])"
+    r"(?![^\W\d_])")
+#: Une cote se dit par sa place : « 300 entre les rails », « 200 à droite du compteur ».
+_PLACE = re.compile(
+    rf"\s+(?:entre\s+(?:(?:les?|la|deux|chaque|\d)\s+){{0,2}}(?:l['’])?{_REPERE}"
+    r"|[àa]\s+(?:droite|gauche|c[ôo]t[ée])|de\s+(?:chaque\s+c[ôo]t[ée]|haut|hauteur|long|longueur|large|largeur"
+    r"|profond|profondeur|distance|recul|retrait|jeu|d[ée]bord|part\s+et\s+d['’]autre)|du\s+(?:bord|sol|mur|fa[îi]tage)"
+    r"|au[\s-]+(?:dessus|dessous|stock|carr[ée]))(?![^\W\d_])", re.IGNORECASE)
+#: « Laisser 300 » ou « il faut 300 » d'un rail ou d'un joint : la phrase dit alors
+#: une distance, sauf si l'argent a son destinataire (« 300 à Karim »).
+_SUITE_DE_COTE = re.compile(
+    rf"\s+(?:(?:pour|sur|sous|dans|vers|de|du|des|au|aux|[àa])\s+)?(?:(?:les?|la)\s+|[ld]['’]\s?)?{_REPERE}",
+    re.IGNORECASE)
+_DISTANCE = re.compile(rf"\b{_REPERE}", re.IGNORECASE)
+_DESTINATAIRE = re.compile(
+    r"\s+(?:[àa]\s+(?:(?-i:[A-ZÀ-Ý])[^\W\d_]+|lui|son|sa|ses|leurs?|mon|notre|l['’]\s?(?:[ée]quipe|ouvrier"
     r"|[ée]lectricien|installateur|assistant)|la\s+(?:femme|dame|gardienne|concierge|voisine))"
     r"|(?:au|aux)\s+(?:gardiens?|clients?|concierges?|voisins?|ma[çc]ons?|chauffeurs?|livreurs?|fr[èe]res?|fils"
-    r"|ouvriers?|[ée]lectriciens?|techniciens?|propri[ée]taires?|p[èe]re|chef|syndic|bureau|total)"
-    r"|pour\s+(?:(?-i:[A-ZÀ-Ý])[^\W\d_]+|lui|le\s+(?:gardien|caf[ée]|transport|taxi|chauffeur|d[ée]placement))"
-    r"|(?:avant|apr[èe]s|d['’]avance|en\s+(?:main|plus|liquide)|de\s+(?:plus|suite)|chacun|maintenant|demain|hier"
-    r"|aujourd['’]hui|ce\s+(?:soir|matin)|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|et|ou|mais|sinon"
-    r"|car|pas|plus|seulement|encore|environ|net))(?![^\W\d_])", re.IGNORECASE)
-#: « Laisser 300 » d'un rail ou d'un joint : la phrase dit alors une distance.
-_DISTANCE = re.compile(
-    rf"\b(?:{_MOT_TECHNIQUE}|dilatation|a[ée]ration|ventilation|fa[îi]tage|rive|goutti[èe]re|mur|sol|passage"
-    r"|recouvrement|mm|cm|chaque\s+c[ôo]t[ée])(?![^\W\d_])", re.IGNORECASE)
+    r"|ouvriers?|[ée]lectriciens?|techniciens?|propri[ée]taires?|p[èe]re|chef|syndic|bureau)"
+    r"|pour\s+(?:(?-i:[A-ZÀ-Ý])[^\W\d_]+|lui|le\s+(?:gardien|caf[ée]|transport|taxi|chauffeur|d[ée]placement)))"
+    r"(?![^\W\d_])", re.IGNORECASE)
+#: Le rail ou le joint d'AVANT le verbe : tout près, jamais une autre phrase recollée.
+_VOISINAGE = 30
 
 
 def _prix_court(texte, debut, fin, phrase):
     """Le nombre nu de trois chiffres ``texte[debut:fin]`` est-il une somme ?"""
     gauche, droite = phrase
-    borne = gauche + len(texte[gauche:droite].rstrip())
-    if contexte_technique(texte, debut, fin, 'long', phrase, True):
+    borne = max(fin, gauche + len(texte[gauche:droite].rstrip()))
+    if contexte_technique(texte, debut, fin, 'long', phrase, True) or _AMPERES.match(texte, fin, borne):
         return False
     if _A_L_UNITE.match(texte, fin, borne):
         return True
     gouverne = _COURT_GOUVERNE.search(texte, max(gauche, debut - _REGARD), debut)
-    if not gouverne or not _SUITE_DE_SOMME.match(texte, fin, borne):
+    if not gouverne or _COMPTES.match(texte, fin, borne) or _PLACE.match(texte, fin, borne):
         return False
-    return bool(_MOT_D_ARGENT_LARGE.match(texte, gouverne.start())
-                or not _DISTANCE.search(texte, gauche, droite))
+    if gouverne['argent'] or gouverne['personne'] or _DESTINATAIRE.match(texte, fin, borne):
+        return True
+    depart = max(gauche, gouverne.start() - _VOISINAGE)
+    return not (_SUITE_DE_COTE.match(texte, fin, borne) or _DISTANCE.search(texte, depart, gouverne.start()))
 
 
 def _ecritures(nombre, forme):
@@ -1030,7 +1070,9 @@ def _prix_nus(texte, marques):
                 caches.append((debut, fin))
             continue
         argent = bisect_left(argents, phrase[0]) < bisect_left(argents, phrase[1])
-        lisible = contexte_technique(texte, debut, fin, forme, phrase, argent)
+        lisible = contexte_technique(texte, debut, fin, forme, phrase, argent) or (
+            forme == 'long' and bool(_COMPTES.match(texte, fin, phrase[1]))
+            and bool(_DEMANDE.search(texte, max(phrase[0], debut - _REGARD), debut)))
         if not lisible and suivant and suivant[1] == forme and _LIEN_DE_BORNES.fullmatch(texte, fin, suivant[0]):
             lisible = suivant[2]
         suivant = (debut, forme, lisible)
