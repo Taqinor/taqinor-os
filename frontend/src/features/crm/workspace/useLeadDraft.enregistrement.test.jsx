@@ -632,6 +632,21 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
       expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
     })
 
+  it('lecture d’ouverture en échec pendant qu’une relecture de doute est en route, en échec elle aussi : la fiche se dit non relue', async () => {
+    const dormir = (ms) => new Promise((fin) => { setTimeout(fin, ms) })
+    crmApi.getLead.mockImplementation(async () => { await dormir(20000); throw new Error('réseau') })
+    const h = ouvrir()
+    act(() => { h.result.current.loadFresh(1) })
+    await attendre(200)
+    envoi = 'jamais écrit'
+    taper(h, { ville: 'Rabat' })
+    await attendre(16300)          // parti à 1,7 s, resté sans réponse
+    taper(h, { ville: 'Fès' })     // la relecture du doute part à 18 s ; la lecture d'ouverture échoue à 20 s, elle à 38 s
+    await attendre(30000)
+    expect(crmApi.getLead).toHaveBeenCalledTimes(2)
+    expect(h.result.current.state.nonRelue).toBe(true)
+  })
+
   it('page rechargée après la panne, envoi écrit : « Fès » revient comme brouillon et part au premier geste', async () => {
     lecture = 'panne'
     const premiere = await remettre('écrit')

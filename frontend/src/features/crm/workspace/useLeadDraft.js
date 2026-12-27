@@ -93,10 +93,11 @@ function garder(etat) {
   else retirerStockage('session', PREFIXE_DOUTE + id)
 }
 
-// MAJEUR2 — ce qu'UNE fenêtre suit pour un lead : numéros de la dernière lecture demandée, posée et échouée, nombre de ses
+// MAJEUR2 — ce qu'UNE fenêtre suit pour un lead : numéros de la dernière lecture demandée, posée et échouée (`tue` : échouée
+// sans le dire, une plus récente étant en route), nombre de ses
 // écritures en attente de réponse, et l'écriture de champs EN FILE (une au plus, sans valeur : son corps est lu quand elle part).
 function suiviDe(suivis, id) {
-  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, enAttente: 0, enFile: null })
+  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, tue: 0, enAttente: 0, enFile: null })
   return suivis.get(id)
 }
 
@@ -323,16 +324,23 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       try {
         res = (await (config ? crmApi.getLead(id, config) : crmApi.getLead(id))).data
       } catch (err) {
-        if (discrete) { if (numero === suivi.lecture) suivi.lecture -= 1; return null }
-        if (numero === suivi.lecture && stateRef.current.leadId === id) {
-          suivi.echec = numero
-          dispatch({ type: 'RELECTURE', id, echec: true })
+        const derniere = numero === suivi.lecture
+        const ici = stateRef.current.leadId === id
+        const dire = (lecture) => { suivi.echec = lecture; suivi.tue = 0; dispatch({ type: 'RELECTURE', id, echec: true }) }
+        if (discrete) {
+          if (derniere) suivi.lecture -= 1
+          // Une lecture plus ancienne a échoué pendant celle-ci, sans le dire puisqu'une autre suivait : c'est à dire maintenant.
+          if (derniere && ici && suivi.tue === suivi.lecture) dire(suivi.tue)
+          return null
         }
+        if (ici && derniere) dire(numero)
+        else if (ici) suivi.tue = numero
         throw err
       }
       if (stateRef.current.leadId !== id || numero < suivi.posee || !monteeRef.current) return null   // fermée : `finir` s'en charge
       if (ecritures !== echange.ecritures) continue
       suivi.posee = numero
+      suivi.tue = 0
       if (res?.id === id) echange.rendue = res
       dispatch({ type: 'SET_SERVER', res })
       dispatch({ type: 'RELECTURE', id, echec: suivi.echec > numero })
