@@ -32,9 +32,8 @@ import { refusConnuDuDetail } from '../../refusDevis'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
 import { documentServiVide, estObjet, useCalepinageAuSol, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { ecartDePanneaux, sousTitrePose } from './projet'
-import { usePanneauxDuDevis } from './panneauxDuDevis' // lot 90 (B69)
 import { amenerDansLaVue, attendreElement } from '../ouvrirChamp'
-import { ID_QUESTION_MATERIEL } from '../../commun/ecartsDevis'
+import { ID_QUESTION_MATERIEL, usePanneauxDuDevis } from '../../commun/ecartsDevis' // lot 90 (B69)
 import { ContexteCoque, ContextePresentation } from './contexteCoque'
 import PanneauEtape from './PanneauEtape'
 import { BoutonOr } from './primitives'
