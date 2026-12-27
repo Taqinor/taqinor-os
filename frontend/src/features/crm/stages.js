@@ -355,30 +355,38 @@ function numeroTape(q) {
   }
 }
 
-// Ce qui se cherche sur un lead.
+// Texte cherché d'un lead, préparé une seule fois par objet : un lead modifié
+// est un nouvel objet, donc préparé à nouveau.
+const textesCherches = new WeakMap()
+
 function texteCherche(l) {
-  const nom = texteNormalise(l.nom)
-  const prenom = texteNormalise(l.prenom)
-  return {
-    // Un champ par ligne : une recherche ne recolle jamais deux champs.
-    texte: [
-      `${prenom} ${nom}`.trim(),
-      `${nom} ${prenom}`.trim(),
-      texteNormalise(l.societe),
-      texteNormalise(l.email),
-      texteNormalise(l.ville),
-      // WREF (fondateur 21/08) — le code que le CLIENT reçoit sur l'écran de
-      // succès du site (« Votre référence : TQ-XXXX ») doit retrouver le
-      // lead — c'était tout son intérêt. (code_parrainage vit sur Client.)
-      texteNormalise(l.client_ref),
-      texteNormalise(l.client_ref_provisoire),
-    ].join('\n'),
-    numeros: [l.telephone, l.whatsapp].filter(Boolean).map((brut) => ({
-      brut,
-      chiffres: brut.replace(/\D/g, ''),
-      national: numeroNational(brut),
-    })),
+  let t = textesCherches.get(l)
+  if (!t) {
+    const nom = texteNormalise(l.nom)
+    const prenom = texteNormalise(l.prenom)
+    t = {
+      // Un champ par ligne : une recherche ne recolle jamais deux champs.
+      texte: [
+        `${prenom} ${nom}`.trim(),
+        `${nom} ${prenom}`.trim(),
+        texteNormalise(l.societe),
+        texteNormalise(l.email),
+        texteNormalise(l.ville),
+        // WREF (fondateur 21/08) — le code que le CLIENT reçoit sur l'écran de
+        // succès du site (« Votre référence : TQ-XXXX ») doit retrouver le
+        // lead — c'était tout son intérêt. (code_parrainage vit sur Client.)
+        texteNormalise(l.client_ref),
+        texteNormalise(l.client_ref_provisoire),
+      ].join('\n'),
+      numeros: [l.telephone, l.whatsapp].filter(Boolean).map((brut) => ({
+        brut,
+        chiffres: brut.replace(/\D/g, ''),
+        national: numeroNational(brut),
+      })),
+    }
+    textesCherches.set(l, t)
   }
+  return t
 }
 
 export function filterLeads(leads, filters, { myUsername } = {}) {

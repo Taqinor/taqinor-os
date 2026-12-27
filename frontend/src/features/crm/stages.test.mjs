@@ -684,3 +684,40 @@ test('recherche : un numéro tapé en partie, avec espaces, 0, +212 ou 00212', (
   // Un début « 0… » ou « +212… » désigne le début du numéro, pas son milieu.
   assert.deepEqual(idsTrouves(leads, '0223'), [])
 })
+
+test('recherche : le texte d’un lead est préparé une seule fois, pas à chaque frappe', () => {
+  let lectures = 0
+  const lead = { id: 1, stage: 'NEW', nom: 'Essai', get ville() { lectures += 1; return 'Safi' } }
+  for (const q of ['s', 'sa', 'saf', 'safi']) assert.deepEqual(idsTrouves([lead], q), [1], q)
+  assert.equal(lectures, 1)
+  // Un lead modifié arrive comme un nouvel objet : il est préparé à nouveau.
+  assert.deepEqual(idsTrouves([{ id: 1, stage: 'NEW', nom: 'Essai', ville: 'Rabat' }], 'rabat'), [1])
+})
+
+test('recherche : filtrer 1 530 leads d’essai prend 50 ms au plus (médiane)', () => {
+  const leads = Array.from({ length: 1530 }, (_, i) => ({
+    id: i,
+    stage: 'NEW',
+    nom: `Nom-Essai ${i}`,
+    prenom: `Prénom ${i % 40}`,
+    societe: `Société Modèle ${i % 90}`,
+    email: `contact${i}@exemple.invalid`,
+    ville: i % 3 ? 'Kénitra' : 'Salé',
+    telephone: `+2126000${String(i).padStart(5, '0')}`,
+    whatsapp: `06 11 ${String(i).padStart(6, '0')}`,
+    client_ref: `TQ-${i}`,
+  }))
+  const frappes = ['k', 'kenitra', 'essai 12', '06000', '+212 6 00', 'zzzz']
+  const durees = []
+  for (let passe = 0; passe < 5; passe += 1) {
+    for (const q of frappes) {
+      const debut = performance.now()
+      filterLeads(leads, { q })
+      durees.push(performance.now() - debut)
+    }
+  }
+  durees.sort((a, b) => a - b)
+  const mediane = durees[Math.floor(durees.length / 2)]
+  console.log(`# mesure : médiane ${mediane.toFixed(2)} ms, max (première passe comprise) ${durees.at(-1).toFixed(2)} ms`)
+  assert.ok(mediane <= 50, `médiane ${mediane.toFixed(2)} ms`)
+})
