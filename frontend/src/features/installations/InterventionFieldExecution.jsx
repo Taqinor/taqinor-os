@@ -19,6 +19,7 @@ import {
 import installationsApi from '../../api/installationsApi'
 import BoutonAide from './terrain/BoutonAide'
 import useAideTerrain from './terrain/useAideTerrain'
+import AidePosee from '../onboarding/priseEnMain/AidePosee'
 import savApi from '../../api/savApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import {
@@ -1301,8 +1302,11 @@ const PANNEAUX_DETAIL = [
 function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitial, pastille }) {
   // Une adresse à l'onglet inconnu ouvre la première partie, jamais un écran vide.
   const [onglet, setOnglet] = useState(PANNEAUX_DETAIL.some(([cle]) => cle === ongletInitial) ? ongletInitial : 'prep')
-  const p = { intervention: stop, onChanged }
-  const aide = useAideTerrain()
+  // Z32 — cet écran est plein (pas de coquille) : il pose lui-même la bulle du geste désigné.
+  const [relu, setRelu] = useState(0)
+  const aide = useAideTerrain(relu)
+  const apresGeste = useCallback((...a) => { setRelu((n) => n + 1); return onChanged?.(...a) }, [onChanged])
+  const p = { intervention: stop, onChanged: apresGeste }
   // L'onglet actif reste visible dans la rangée qui défile (FB-01), sans faire défiler la page.
   const onglets = useRef(null)
   useEffect(() => {
@@ -1344,6 +1348,7 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
         {onglet === 'signature' && <SignatureDuDernierJour {...p} />}
         {onglet === 'outils' && <ToolReturnPanel {...p} />}
       </main>
+      <AidePosee donnees={aide} ecran={onglet} />
     </div>
   )
 }

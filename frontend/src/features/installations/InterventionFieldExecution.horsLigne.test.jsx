@@ -14,6 +14,12 @@ const api = vi.hoisted(() => Object.fromEntries([
 ].map((nom) => [nom, vi.fn()])))
 const vignettes = vi.hoisted(() => ({ garderDepuisImage: vi.fn(), lireVignette: vi.fn() }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
+// La réponse « moi » : nulle ici, sauf pour la bulle du geste désigné.
+const moi = vi.hoisted(() => ({ donnees: null }))
+vi.mock('./terrain/useAideTerrain', async (vrai) => {
+  const lire = (await vrai()).default
+  return { default: (...a) => { const lu = lire(...a); return moi.donnees ?? lu } }
+})
 vi.mock('./terrain/vignettes', async (vrai) => ({ ...(await vrai()), ...vignettes }))
 const annulable = vi.hoisted(() => vi.fn())
 vi.mock('../../lib/toast', async (vrai) => ({ ...(await vrai()), toastWithUndo: annulable }))
@@ -192,6 +198,25 @@ describe('Réseau tombé, puis revenu', () => {
       fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [photo()] } })
       expect(await screen.findByText('1 à envoyer')).toBeInTheDocument()
     })
+  })
+
+  describe('« Tout le détail » — la bulle du geste désigné (Z32)', () => {
+    afterEach(() => { moi.donnees = null })
+
+    it.each([['trajet', 'pointer_arrivee', 'Pointer l’arrivée'], ['safety', 'signer_securite', 'Contrôle sécurité']])(
+      'onglet %s : la même bulle que les autres gestes, avec « Plus tard »', async (onglet, cle, titre) => {
+        moi.donnees = { accorde: true, geste_suivant: cle, plus_tard_le: null, paliers: [{ cle: 'aujourd_hui',
+          gestes: [{ cle, ancre: `geste-${cle.replaceAll('_', '-')}`, etat: 'a_faire', titre,
+            pourquoi: 'Raison.', se_coche_quand: 'c’est noté' }] }] }
+        api.getMaTournee.mockResolvedValue({ data: { stops: [{ ...ARRET, arrivee_site_le: null }] } })
+        api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'epi', libelle: 'EPI portés', coche: false }] } })
+        render(<MemoryRouter initialEntries={[`/ma-journee/sur-le-toit/77?detail=${onglet}`]}>
+          <Routes><Route path="/ma-journee/sur-le-toit/:id" element={<SurLeToitPage />} /></Routes>
+        </MemoryRouter>)
+        const bulle = await screen.findByRole('region', { name: 'Aide pour ce geste' })
+        expect(within(bulle).getByRole('heading', { name: titre })).toBeInTheDocument()
+        expect(within(bulle).getByRole('button', { name: 'Plus tard' })).toBeInTheDocument()
+      })
   })
 
   describe('Pointer l’arrivée sans réseau (B08)', () => {

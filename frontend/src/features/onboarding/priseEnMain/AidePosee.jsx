@@ -57,7 +57,7 @@ function Bulle({ geste, onPlusTard, onFermer }) {
       <div className="min-w-[200px] flex-1">
         <h2 className={`${TITRE} text-lg font-semibold`}>{geste.titre}</h2>
         <p className="m-0 mt-0.5 text-sm text-[color:var(--d)]">{geste.pourquoi}</p>
-        <p className="m-0 mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-[color:var(--v)]">
+        <p className="m-0 mt-1 flex !flex-nowrap items-center gap-1.5 text-[13px] font-semibold text-[color:var(--v)]">
           <Check size={14} aria-hidden="true" className="flex-none" />Se coche tout seul quand {geste.se_coche_quand}.
         </p>
       </div>
