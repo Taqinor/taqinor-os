@@ -1309,6 +1309,43 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2, confirme_recul: true }]]))
   })
 
+  async function deplacerParMenu(depuis, vers) {
+    servir(lead(1, 'Alpha', { stage: depuis }))
+    monter()
+    await menuCarte('Alpha')
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Déplacer vers…' }))
+    await userEvent.click(await screen.findByRole(
+      'menuitem', { name: new RegExp(`^${STAGE_LABELS[vers]}`) }))
+  }
+
+  it('menu de la carte, en avant : la carte part, « Annuler » la ramène', async () => {
+    ecrire()
+    await deplacerParMenu(ETAPE_1, ETAPE_2)
+    await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2 }]]))
+    expect(carteDans(ETAPE_2)).not.toBeNull()
+
+    await annulerDe('Étape modifiée.')
+    await waitFor(() => expect(ecrits()[1]).toEqual([1, { stage: ETAPE_1, undo: true }]))
+    expect(carteDans(ETAPE_1)).not.toBeNull()
+  })
+
+  it('menu de la carte, en arrière confirmé : « Annuler » la ramène aussi', async () => {
+    ecrire()
+    await deplacerParMenu(ETAPE_3, ETAPE_2)
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
+    await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2, confirme_recul: true }]]))
+
+    await annulerDe('Étape modifiée.')
+    await waitFor(() => expect(ecrits()[1]).toEqual([1, { stage: ETAPE_3, undo: true }]))
+    expect(carteDans(ETAPE_3)).not.toBeNull()
+  })
+
+  it('menu de la carte, « Signé… » : la fenêtre du devis s\'ouvre, rien n\'est écrit', async () => {
+    await deplacerParMenu(ETAPE_1, PIPELINE_STAGES[PIPELINE_STAGES.indexOf(COLD_STAGE) - 1])
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(ecrits()).toEqual([])
+  })
+
   // Échec sans corps de réponse : la carte prend l'étape que le serveur SERT.
   const coupure = () => crmApi.updateLead.mockRejectedValue(new Error('délai dépassé'))
   const ECHEC = /n'a pas pu être enregistré/

@@ -792,3 +792,80 @@ describe('KanbanView — le glisser clavier ne part que de la carte elle-même',
       .toContain('Entrée ouvre la fiche')
   })
 })
+
+describe('KanbanView — « Déplacer vers… » dans le menu ⋯ de la carte', () => {
+  const [, ETAPE_2, ETAPE_3] = PIPELINE_STAGES
+  const SIGNE = PIPELINE_STAGES[PIPELINE_STAGES.indexOf(COLD_STAGE) - 1]
+
+  function board(stage) {
+    const onChangeStage = vi.fn()
+    const fiche = lead({ id: 21, nom: 'Delta', stage })
+    render(
+      <ConfirmProvider>
+        <KanbanView leads={[fiche]} users={[]} onChangeStage={onChangeStage} />
+      </ConfirmProvider>,
+    )
+    return { onChangeStage, fiche }
+  }
+  const actions = () => screen.getByRole('button', { name: 'Actions du lead Delta' })
+  async function ouvrirSousMenu() {
+    await userEvent.click(actions())
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Déplacer vers…' }))
+  }
+  const choisir = async (etape) => userEvent.click(
+    await screen.findByRole('menuitem', { name: new RegExp(`^${STAGE_LABELS[etape]}`) }))
+
+  it('propose chaque étape de stages.js ; celle d’aujourd’hui est marquée « en cours » et inerte', async () => {
+    board(ETAPE_2)
+    await ouvrirSousMenu()
+    const courante = await screen.findByRole('menuitem', { name: `${STAGE_LABELS[ETAPE_2]} (en cours)` })
+    expect(courante).toHaveAttribute('aria-disabled', 'true')
+    const noms = screen.getAllByRole('menuitem').map((n) => n.textContent)
+    for (const etape of PIPELINE_STAGES) {
+      expect(noms.filter((n) => n.startsWith(STAGE_LABELS[etape]))).toHaveLength(1)
+    }
+    expect(noms).toContain(`${STAGE_LABELS[SIGNE]}…`)
+    expect(noms).toContain(`${STAGE_LABELS[COLD_STAGE]}…`)
+  })
+
+  it('au clavier : menu, sous-menu, étape suivante, sans question', async () => {
+    const { onChangeStage, fiche } = board(ETAPE_2)
+    act(() => { actions().focus() })
+    await userEvent.keyboard('{Enter}')
+    const entree = await screen.findByRole('menuitem', { name: 'Déplacer vers…' })
+    act(() => { entree.focus() })
+    await userEvent.keyboard('{ArrowRight}')
+    const cible = await screen.findByRole('menuitem', { name: STAGE_LABELS[ETAPE_3] })
+    act(() => { cible.focus() })
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(onChangeStage).toHaveBeenCalledWith(
+      fiche, ETAPE_3, { confirmeRecul: false, parcRaison: undefined }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('reculer demande confirmation avant tout changement', async () => {
+    const { onChangeStage, fiche } = board(ETAPE_3)
+    await ouvrirSousMenu()
+    await choisir(ETAPE_2)
+    const dialogue = await screen.findByRole('alertdialog')
+    expect(onChangeStage).not.toHaveBeenCalled()
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Ramener' }))
+    await waitFor(() => expect(onChangeStage).toHaveBeenCalledWith(
+      fiche, ETAPE_2, { confirmeRecul: true, parcRaison: undefined }))
+  })
+
+  it('« Froid… » ouvre la fenêtre de raison, jamais un changement direct', async () => {
+    const { onChangeStage } = board(ETAPE_2)
+    await ouvrirSousMenu()
+    await choisir(COLD_STAGE)
+    expect(await screen.findByLabelText('Raison de mise au Froid')).toBeInTheDocument()
+    expect(onChangeStage).not.toHaveBeenCalled()
+  })
+
+  it('sans le droit de modifier : pas de « Déplacer vers… »', async () => {
+    render(<KanbanView leads={[lead({ id: 21, nom: 'Delta' })]} users={[]} />)
+    await userEvent.click(actions())
+    await screen.findByRole('menu')
+    expect(screen.queryByRole('menuitem', { name: 'Déplacer vers…' })).toBeNull()
+  })
+})

@@ -57,7 +57,7 @@ const DROP_ANIMATION_REDUCED = { duration: 1, easing: 'linear' }
 // re-rendu mais pas le travail de DraggableCard lui-même en amont.
 const DraggableCard = memo(function DraggableCard({
   lead, busy, onOpen, onAutoQuote, users, onReassign,
-  selected, onToggleSelect, onPlanifierRelance, onMarkPerdu,
+  selected, onToggleSelect, onPlanifierRelance, onMarkPerdu, onDeplacer,
   // LB38 — booléen « une sélection est en cours quelque part sur le board »
   // (jamais le `Set` entier) : révèle la case de TOUTES les cartes pendant
   // qu'on constitue une sélection (blueprint D3). Primitive → memo intact.
@@ -92,7 +92,8 @@ const DraggableCard = memo(function DraggableCard({
                   selected={selected} onToggleSelect={onToggleSelect}
                   selectionActive={selectionActive}
                   slaHours={slaHours} slaEnRetard={slaEnRetard}
-                  onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu} />
+                  onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu}
+                  onDeplacer={onDeplacer} />
       </div>
     </div>
   )
@@ -383,10 +384,10 @@ export default function KanbanView({
     setActiveLead(active.data.current?.lead ?? null)
   }
 
-  const handleDragEnd = async ({ active, over }) => {
-    setActiveLead(null)
-    const lead = active.data.current?.lead
-    if (!lead || !over || over.id === lead.stage || !onChangeStage) return
+  // UN SEUL chemin de changement d'étape : le glisser ET « Déplacer vers… » du
+  // menu de la carte. « Annuler » vient du parent (`onChangeStage`).
+  const deplacer = useCallback(async (lead, cible) => {
+    if (!lead || cible === lead.stage || !onChangeStage) return
     // LB4 — garde-fou UI : MÊME règle que le serveur (isStageMoveAllowed,
     // miroir _bulk_stage_allowed, stages.js). Bug #7 (recon2-03) : l'ancien
     // `stageRank` local classait COLD au rang le plus HAUT → tout drag
@@ -399,21 +400,21 @@ export default function KanbanView({
     // carte n'a jamais quitté sa colonne (aucun optimiste n'a été dispatché).
     // Les deux prédicats sont exclusifs et couvrent tout couple distinct : ce
     // `return` défensif ne se déclenche donc jamais en pratique.
-    const enAvant = isStageMoveAllowed(lead.stage, over.id)
-    const enArriere = isStageMoveBackward(lead.stage, over.id)
+    const enAvant = isStageMoveAllowed(lead.stage, cible)
+    const enArriere = isStageMoveBackward(lead.stage, cible)
     if (!enAvant && !enArriere) return
-    if (enArriere && !(await confirmerRecul(lead, over.id))) return
+    if (enArriere && !(await confirmerRecul(lead, cible))) return
     // Décision fondateur 08/10/2026 — quitter « Signé » vers Froid (pas un
     // recul) dés-accepte AUSSI le devis côté serveur : même question.
-    if (!enArriere && isSortieSigne(lead.stage, over.id)
-        && !(await confirmerRecul(lead, over.id))) return
+    if (!enArriere && isSortieSigne(lead.stage, cible)
+        && !(await confirmerRecul(lead, cible))) return
     // ACVI9 — le Froid exige une raison côté serveur : on la demande avant le PATCH.
     let parcRaison
-    if (over.id === COLD_STAGE) {
+    if (cible === COLD_STAGE) {
       parcRaison = await demanderRaisonFroid(lead)
       if (!parcRaison) return
     }
-    onChangeStage(lead, over.id, { confirmeRecul: enArriere, parcRaison })
+    onChangeStage(lead, cible, { confirmeRecul: enArriere, parcRaison })
     // LB12 — la carte déposée se RE-PARENTE dans sa nouvelle colonne (React
     // démonte/remonte l'instance — un `key={lead.id}` qui change de tableau
     // parent n'est jamais un simple déplacement DOM) : sans ça, le focus
@@ -426,6 +427,11 @@ export default function KanbanView({
     requestAnimationFrame(() => {
       document.querySelector(`[data-lead-id="${lead.id}"]`)?.focus()
     })
+  }, [onChangeStage, confirmerRecul, demanderRaisonFroid])
+
+  const handleDragEnd = async ({ active, over }) => {
+    setActiveLead(null)
+    if (over) await deplacer(active.data.current?.lead, over.id)
   }
 
   const handleDragCancel = () => setActiveLead(null)
@@ -535,6 +541,7 @@ export default function KanbanView({
                       onToggleSelect={onToggleSelect}
                       onPlanifierRelance={onPlanifierRelance}
                       onMarkPerdu={onMarkPerdu}
+                      onDeplacer={onChangeStage ? deplacer : undefined}
                     />
                   ))}
                   <BoutonChargerPlus restants={restants} onClick={() => chargerPlus(col.key)} />
