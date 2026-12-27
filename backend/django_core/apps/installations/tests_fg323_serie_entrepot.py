@@ -254,4 +254,5 @@ class TestChantierDesAutres(TestCase):
             self.assertEqual((resp.data['installation'], bool(resp.data['installation_nom'])), (attendu, bool(attendu)))
 
     def test_le_magasinier_lit_tous_les_chantiers(self):
-        self.assertTrue(all(lu[2] == 'Test Client' for n, lu in self._lus(self._compte('Magasinier')).items() if n != 'C3'))
+        lus = self._lus(self._compte('Magasinier'))
+        self.assertEqual([lus[n][2] for n in ('A1', 'B2')], ['Test Client'] * 2)
