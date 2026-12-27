@@ -5,12 +5,10 @@ Rejoue la sonde V3 LFICHE-3 : PATCH ``note``, contact secondaire,
 → 2). Valeurs VALIDES de ``contact_preference`` (V3 a eu des 400 avec des
 valeurs hors choix). Source réelle : ``log_changes`` via ``perform_update``.
 """
-import re
 from decimal import Decimal
-from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase
+from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -104,18 +102,76 @@ class ChatterChampsFicheTests(TestCase):
             set(activity.TRACKED_FIELDS) & set(activity.CHAMPS_NON_SUIVIS))
 
 
-class NomDuChampDeFactureTests(SimpleTestCase):
-    """L5F-198 — le serveur nomme les champs de facture comme l'écran
-    (``fieldLabels.js``, lu ici) : journal de la fiche et messages."""
 
-    def test_le_serveur_reprend_les_libelles_de_l_ecran(self):
-        ecran = (Path(__file__).resolve().parents[4] / 'frontend' / 'src'
-                 / 'features' / 'crm' / 'workspace' / 'fieldLabels.js'
-                 ).read_text(encoding='utf-8')
-        for champ in ('facture_hiver', 'facture_ete'):
-            with self.subTest(champ=champ):
-                ligne = re.search(
-                    rf"^\s*{champ}:.*?\blabel: '([^']+)'", ecran, re.M)
-                self.assertIsNotNone(ligne, champ)
-                self.assertEqual(
-                    selectors.libelle_champ_lead(champ), ligne.group(1))
+MENSUELLE = 'Facture mensuelle (MAD/mois)'
+HIVER = 'Facture Hiver (MAD/mois)'
+ETE = 'Facture Été (MAD/mois)'
+
+
+class NomDuChampDeFactureTests(TestCase):
+    """L5F-198 — le serveur nomme les champs de facture comme la section
+    Énergie de la fiche : le nom de ``facture_hiver`` suit la case « L'été est
+    différent de l'hiver ? » (``ete_differente``)."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='L5F198', slug='l5f198')
+        self.user = User.objects.create_user(
+            username='l5f198_user', password='x', role_legacy='responsable',
+            company=self.company)
+        self.lead = Lead.objects.create(company=self.company, nom='Zerboul')
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+
+    def _patch(self, **body):
+        resp = self.api.patch(
+            f'/api/django/crm/leads/{self.lead.id}/', body, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.lead.refresh_from_db()
+        return resp
+
+    def _labels(self, field):
+        return list(LeadActivity.objects.filter(
+            lead=self.lead, kind=LeadActivity.Kind.MODIFICATION,
+            field=field).order_by('id').values_list('field_label', flat=True))
+
+    def test_case_non_cochee_facture_mensuelle(self):
+        self._patch(facture_hiver='900')
+        self.assertEqual(self._labels('facture_hiver'), [MENSUELLE])
+
+    def test_case_cochee_facture_hiver_puis_ete(self):
+        self._patch(ete_differente=True)
+        self._patch(facture_hiver='900')
+        self._patch(facture_ete='1500')
+        self.assertEqual(self._labels('facture_hiver'), [HIVER])
+        self.assertEqual(self._labels('facture_ete'), [ETE])
+
+    def test_case_et_facture_dans_la_meme_requete(self):
+        self._patch(ete_differente=True, facture_hiver='900')
+        self._patch(ete_differente=False, facture_hiver='950')
+        # La valeur APRÈS modification fait foi ; l'ancienne ligne reste.
+        self.assertEqual(self._labels('facture_hiver'), [HIVER, MENSUELLE])
+
+    def test_modification_en_masse_suit_la_case_du_lead(self):
+        self.lead.ete_differente = True
+        ligne = activity.log_bulk_change(
+            self.lead, self.user, 'facture_hiver', None, Decimal('900'))
+        self.assertEqual(ligne.field_label, HIVER)
+
+    def test_la_source_unique(self):
+        coche = Lead(company=self.company, ete_differente=True)
+        nom = selectors.libelle_champ_lead
+        self.assertEqual(nom('facture_hiver'), MENSUELLE)
+        self.assertEqual(nom('facture_hiver', self.lead), MENSUELLE)
+        self.assertEqual(nom('facture_hiver', coche), HIVER)
+        self.assertEqual(nom('facture_ete'), ETE)
+        self.assertEqual(nom('facture_ete', coche), ETE)
+        self.assertIsNone(nom('colonne_inconnue', coche))
+
+    def test_manquants_du_devis_nomment_le_champ_de_l_ecran(self):
+        url = f'/api/django/crm/leads/{self.lead.id}/'
+        manquants = self.api.get(url).data['devis_auto']['manquants']
+        self.assertIn(MENSUELLE, manquants)
+        self._patch(ete_differente=True)
+        manquants = self.api.get(url).data['devis_auto']['manquants']
+        self.assertEqual([m for m in manquants if 'acture' in m], [HIVER, ETE])
