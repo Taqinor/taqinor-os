@@ -113,3 +113,11 @@ Ce que cela dit, et ce que cela ne dit pas :
 d'essai), 2 fiches seulement sont sans prochaine étape, toutes deux nouvelles et sans aucune étape. La lecture
 précédente en comptait 25. L'écart vient au moins en partie du filtre « ne plus contacter », absent du premier
 comptage ; je n'ai pas vérifié le reste. Le chiffre de 25 ne doit donc pas fonder une exigence sans recomptage.
+
+## « Numéro invalide » : pas comptable par l'issue (lecture du 27/12, lecture seule)
+
+Les étapes d'appel faites en 90 jours n'ont que six issues enregistrées : non joint 675, joint 180, refus 117, sans
+issue 100, rappel 64, visite acceptée 8. « Numéro invalide », « Répondeur », « Occupé » et « A bloqué » sont des
+précisions rangées sous « non joint » (`suite_touche.py:387-395`) : l'issue enregistrée ne les distingue pas. Leur
+nombre n'est donc pas connu par ce comptage ; je n'ai pas cherché où la précision est gardée. Les 675 « non joint »
+mêlent un client qui ne décroche pas et un numéro mort.
