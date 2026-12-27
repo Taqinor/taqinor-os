@@ -10336,3 +10336,84 @@ decisions:
     date: "2026-12-26"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Confirm removal (Recommended) »)"
     taches: []
+  - id: D-CHL5-92
+    question: "Note de chantier : un nombre sans marque de monnaie (« Karim 12K », « onduleur à 18 500 », « marge de 20 % ») est-il masqué au Technicien ?"
+    options:
+      - cle: lisible
+        texte: "Le laisser lisible : seuls les montants portant une monnaie sont masqués"
+      - cle: k_et_grands
+        texte: "Masquer aussi « 12K » et les nombres de 4 chiffres ou plus sans mot de matériel à côté"
+      - cle: avec_pourcentages
+        texte: "Comme le précédent, plus les pourcentages (« marge de 20 % »)"
+    reponse: avec_pourcentages
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Hide percentages too »)"
+    taches: []
+  - id: D-CHL5-93
+    question: "« DH 63 » écrit seul (calibre de disjoncteur, sans mot d'appareillage à côté) : lisible par le Technicien ?"
+    options:
+      - cle: masque
+        texte: "Rester comme aujourd'hui : masqué sauf mot d'appareillage voisin"
+      - cle: lisible
+        texte: "Lisible dès que « DH » précède le nombre"
+    reponse: masque
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep hidden »)"
+    taches: []
+  - id: D-CHL5-94
+    question: "Le client d'un chantier se corrige-t-il à l'écran avant la clôture ?"
+    options:
+      - cle: oui
+        texte: "Oui, à tout statut ; après clôture, par le passe-outre du Directeur ; les documents suivent (D-CHL5-87)"
+      - cle: non
+        texte: "Non : figé de la création à la clôture"
+    reponse: oui
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Yes, any time (Recommended) »)"
+    taches: []
+  - id: D-CHL5-95
+    question: "Le super-administrateur compte-t-il pour un Directeur ?"
+    options:
+      - cle: directeur
+        texte: "Oui, toujours : tous les pouvoirs du Directeur partout, et protégé comme lui (un Administrateur ne le désactive ni ne le rétrograde ; le dernier Directeur actif n'est jamais désactivé)"
+      - cle: protection
+        texte: "Seulement protégé comme un Directeur"
+      - cle: rien
+        texte: "Rien ne change dans le produit"
+    reponse: directeur
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Super admin = Directeur »)"
+    taches: []
+  - id: D-CHL5-96
+    question: "Une photo de réserve ou de livraison portée par un PV signé peut-elle être retirée ?"
+    options:
+      - cle: directeur
+        texte: "Interdit à l'équipe ; le Directeur seul, par passe-outre, avec une ligne au journal"
+      - cle: libre
+        texte: "Permis à qui en a le droit (corbeille 30 jours)"
+    reponse: directeur
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Forbid, Directeur only (Recommended) »)"
+    taches: []
+  - id: D-CHL5-97
+    question: "À la Réception, un dossier 82-21 « En constitution » qui porte une référence compte-t-il comme pièce remise ?"
+    options:
+      - cle: depose
+        texte: "Non : la pièce ne compte qu'à partir du statut « Déposé »"
+      - cle: reference
+        texte: "Oui : une référence suffit"
+    reponse: depose
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Only once filed (Recommended) »)"
+    taches: []
+  - id: D-CHL5-98
+    question: "Pose faite, PV de réception non signé : quel statut lit le client au portail ?"
+    options:
+      - cle: installe
+        texte: "« Installé », puis « Réceptionné » une fois le PV signé"
+      - cle: en_cours
+        texte: "« Réception en cours »"
+    reponse: installe
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep \"Installé\" (Recommended) »)"
+    taches: []

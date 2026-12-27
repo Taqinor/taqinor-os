@@ -33,9 +33,15 @@ NON déployé : le déploiement est le geste de Reda). Les lots 1 à 5 sont sur 
     ACHT1932 (titres d'onglet justes ; l'aperçu du lien partagé vit dans nginx), ACHT1940 (la pile sert `meteo: null`),
     ACHT2025 (aucun « #numéro » lu ; les parties portail demandent une session de client, dont l'accès ne part que
     par e-mail).
-  - à rejouer après la fusion : APOD5 (son « fini quand » exige une pile qui sert `main` et les sondes APOD jouées
-    avant/après ; les gestes Directeur, Commercial et Administrateur sont PASS en direct, `lot5/verdicts/rejuge11.md`
-    et `rejuge14.md`).
+  - rejouée sur `main` le 27/12 (a424eeca72), NON close : APOD5. Gestes joués sans aucun FAIL (Directeur gardes 1 à 4
+    PASS, Administrateur refus simples, Commercial gardes 1 à 3 ; `lot5/verdicts/apod5-rejeu-main.md`). Ce qui manque :
+    (a) deux défauts restent en partie — C-APOD-004 (la page client ne dit pas « modifié après acceptation », APOD76
+    ouverte au plan web) et C-APOD-008 (un échéancier identique renvoyé sur un devis refusé ou expiré écrit encore une
+    ligne de passe-outre) ; (b) seize sondes plantent sur le code neuf au lieu de rendre `repro` False (défaut disparu à
+    la lecture, `lot5/verdicts/apod5-sondes-classement.md`) : à réécrire ; (c) préalables absents de la pile : un
+    Administrateur portant « Voir le journal », un compte support pour ouvrir une demande de session (garde 5), un
+    acte signé visible du Commercial ; (d) à vérifier : un Administrateur remet une facture émise en brouillon, puis
+    peut-être la supprime par l'API sans trace de passe-outre (appel non joué).
 - Limites dites : un chantier dont le client a changé avant ce lot n'a pas de trace ; en industriel, un dépôt as-built
   le jour de la pose ou sans date de pose ne compte pas (l'écran le dit) ; retirer le fichier déposé laisse la pièce
   « présente » ; après 30 jours une photo retirée ne se restaure plus depuis un écran (le fichier reste) ; le bandeau
@@ -46,15 +52,14 @@ NON déployé : le déploiement est le geste de Reda). Les lots 1 à 5 sont sur 
 - Hors module, vu en passant : `frontend` de `main` ne se construit pas sous Windows (`Journal.jsx` et `journal.js`
   dans `features/stock/ecrans/mouvements/`, l'import sans extension prend le mauvais) — fichiers de la session stock.
 
-## Lot 6 : ce qui attend Reda
-1. Nombre nu sans marque de monnaie (« Karim 12K », « onduleur à 18 500 », « marge de 20 % ») : lisible par le
-   Technicien aujourd'hui, figé par un test « décision fondateur en attente ». Masquer, ou laisser ?
-2. Le client d'un chantier ne se corrige à l'écran qu'après la clôture (champ en lecture seule avant). Voulu ?
-3. Un Administrateur peut encore désactiver le compte d'un Directeur (il ne peut plus lui retirer son rôle). À fermer ?
-4. Retirer une photo de réserve ou de livraison déjà portée par un PV signé : permis aujourd'hui. À interdire ?
-5. « DH 63 » écrit seul (« il manque un DH 63 ») : calibre ou montant ? Aujourd'hui masqué au Technicien.
-6. Déploiement du lot 6 : `scripts/deploy-prod.ps1`.
-
+## Lot 6 : réponses de Reda du 27/12 (D-CHL5-92 à 98), RIEN n'est construit
+- D-CHL5-92 : nombre nu sans monnaie masqué au Technicien, « 12K », grands nombres et pourcentages compris, sauf mot
+  de matériel voisin. D-CHL5-93 : « DH 63 » seul reste masqué. Avec ces deux réponses ACHT1922 peut se fermer.
+- D-CHL5-94 : le client d'un chantier se corrige à tout statut. D-CHL5-95 : le super-administrateur compte toujours
+  pour un Directeur (pouvoirs et protection ; un Administrateur ne le désactive ni ne le rétrograde).
+- D-CHL5-96 : photo portée par un PV signé, retrait réservé au Directeur par passe-outre. D-CHL5-97 : le dossier 82-21
+  ne compte qu'à partir de « Déposé ». D-CHL5-98 : le client lit « Installé » tant que le PV n'est pas signé.
+- Reste à Reda : déployer le lot 6 (`scripts/deploy-prod.ps1`).
 
 ## Lot 5 : état final (26/12/2026, PR #1743, branche `dev-l5-chantiers-lot5`)
 - Campagne entière : 320 tâches, 293 cochées à preuve, 27 ouvertes avec leur raison. Le lot 5 en coche 105
