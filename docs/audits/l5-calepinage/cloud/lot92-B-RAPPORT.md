@@ -1,5 +1,7 @@
 # Lot 92, cloud B (écran)
 
+**PRÊT À JUGER c000dd6ed2** : P1, P2, P3, P5, P6, P7, P8. P4 : images produites par la CI, à télécharger depuis le poste local.
+
 Fidélité aux maquettes et suites (P1 à P8).
 
 Mesures prises sur ma pile, au calepinage d'essai simulé (12 panneaux), par le banc `calepinage-maquettes.spec.js` et une sonde de boîtes.
@@ -182,27 +184,37 @@ Je n'ai pas commité celles de ma machine, la spec exige celles du runner.
 
 En regardant les mêmes huit images produites ici, un défaut trouvé et corrigé : dans la colonne étroite du mode Expert, la pastille
 « 5 points à régler (toutes les étapes) » débordait de son fond (`55-etape-documents.css`). Il faut donc prendre les images d'un run
-**postérieur à ce commit** (numéro donné plus bas). Vu sans le corriger : à 1280 px, « Enregistrer le calepinage » tient sur deux lignes.
+**postérieur à ce commit** : run 52155686847, réussi sur c000dd6ed2 (seconde passe de comparaison comprise). Vu sans le corriger : à 1280 px, « Enregistrer le calepinage » tient sur deux lignes.
 
 Reste à faire depuis le poste local, à la racine du dépôt :
 
 ```bash
-gh run download @@RUN@@ -n calepinage-visuel-images -D frontend/e2e
+gh run download 52155686847 -n calepinage-visuel-images -D .
 ```
 
 Vérifier que les 8 PNG arrivent sous `frontend/e2e/calepinage-visuel.spec.js-snapshots/`, les regarder, les commiter.
 
 ## P6 — tâches encore ouvertes, une ligne chacune
 
-@@E2E@@
+Specs rejouées sur ma pile (Chromium, sans PVGIS ni fond de carte) :
+
+| Spec | Résultat |
+|---|---|
+| `calepinage-mesures-hauteurs` | 9 verts, après la correction dite plus bas |
+| `calepinage-mesures-ecran`, `calepinage-onglets`, `calepinage-a11y`, `calepinage-parite-crm`, `calepinage-studio` | verts |
+| `calepinage_tactile` | 22 verts, 2 délais dépassés pendant que la suite vitest tournait. Rejoués seuls : verts |
+| `calepinage-parcours` | 8 verts, 6 rouges : 1 corrigé (plus bas), 5 rouges aussi sur la base |
+| `calepinage-atelier-telephone` | non jugée : 9 cas exigent WebKit, absent ici |
+| `calepinage-visuel` | 9 verts en mode production d'images |
+| `calepinage-perf` | rouge ici, voir ACAL1347 |
 
 | Tâche | État côté écran |
 |---|---|
 | ACAL1917 | Code et tests faits. L'attente après enregistrement est acceptée par le fondateur (D-ACAL-393) : prête à juger |
 | ACAL2170 | Faite : le cas « Lot 69 (a) » n'est plus en `fixme`, il passe sur ma pile |
-| ACAL1286 | @@1286@@ |
-| ACAL1346 | @@1346@@ |
-| ACAL1347 | @@1347@@ |
+| ACAL1286 | Specs réalignées. Rien d'autre à construire côté écran ; reste à lire la CI de la PR |
+| ACAL1346 | Rien à construire de vu : `calepinage_tactile` verte en Chromium. Reste la preuve WebKit, impossible ici |
+| ACAL1347 | PAS atteinte ici. Pire geste sur 500 modules, plafond 200 ms : lot 92 = 264 et 240 ms, base c5952c3183 = 248 ms (médianes, charge attendue sous 0,8 avant chaque mesure). Sous charge : 264 à 280 contre 216 à 256. L'écart entre les deux est du même ordre que la dispersion ; une petite aggravation n'est pas exclue. À remesurer sur le poste local |
 | ACAL1426, ACAL384 | P4 |
 | ACAL1302, 1312, 1314, 1834, 1835 | P1 à P3, à juger par un relecteur neuf |
 | ACAL464, 2173 | Serveur (cloud A dit ACAL464 prête à juger) |
@@ -238,10 +250,20 @@ Vérifier que les 8 PNG arrivent sous `frontend/e2e/calepinage-visuel.spec.js-sn
   de 66 px. Elles reviennent à 42 px dès qu'un avis est servi ; sans avis, 66 px comme la maquette. `calepinage-parcours.spec.js` (« cinq
   cartes entières ») repasse.
 - **Cinq autres cas de `calepinage-parcours.spec.js` sont rouges sur ma pile, et le sont aussi sur la base gelée c5952c3183**, construite et
-  jouée à part : CAL221, CALX130, CALX386, ACAL987, ACAL1641. Pas causés par le lot 92 ; causes non cherchées.
+  jouée à part : CAL221, CALX130, CALX386, ACAL987, ACAL1641. Pas causés par le lot 92 ; causes non cherchées. Aucun cas de cette spec
+  n'est dans la liste des échecs de l'`e2e-full` de `main` du 27/12 (a5aac5023), donc ma pile est la première suspecte.
 - **Deux attentes de cette spec changées, voulu** : le pied de Résultats fait 104 px (la maquette) au lieu de 168, son plancher passe de 160
   à 104 ; Guidé / Expert est attendu dans le bandeau de la tablette et non dans « Plus ». Le plafond de 22 ne bouge pas ; le curseur
   d'heure, que la liste de D-ACAL-283 ne compte pas, est mis hors compte par son nom.
+
+## Contrôles joués
+
+- Suite vitest complète et lint sur 07bddb72e6 : lint 0 ; 18 545 tests verts ; un fichier ne se charge pas
+  (`maplibreDefault.test.js`, « Denied ID », à cause du lien `node_modules` de ma copie). Il passe 3 sur 3 dans le vrai dossier.
+- Une passe plus tôt (08d08b37d4), sous charge, `EtatsDeFin.test.jsx` (prise en main) a eu 1 rouge ; vert seul et vert à la passe
+  suivante. Test sensible à la charge, hors de mon périmètre.
+- Depuis 07bddb72e6 : deux feuilles de style et ce rapport seulement. Gardes sur c000dd6ed2 toutes à 0, dont `node --test` 4 788 verts.
+- `apps/web` : `seo-pages.test.ts` et `seo-dist.test.ts` rouges ici (pages publiques, fichiers non touchés). Base non comparée.
 
 ## Goldens régénérés (changement voulu, P2)
 
