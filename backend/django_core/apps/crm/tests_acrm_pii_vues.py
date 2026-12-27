@@ -24,8 +24,10 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 
 from apps.crm.models import Client, Lead, LeadActivity
+from apps.installations.models import Installation
 from apps.roles.models import Role
-from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS, SCOPE_SELF
+from apps.ventes.models import Devis
 
 User = get_user_model()
 TEMOIN = '+212661909901'
@@ -197,3 +199,137 @@ class PiiVuesTests(TestCase):
         doublons = str(resp.data['doublons'])
         self.assertTrue(resp.data['doublons'])
         self.assertEqual(FRAGMENT in doublons, attendu_present)
+
+
+class ClientMatchGelTests(TestCase):
+    """L5F-025 — gel du rapprochement lead/client : la réponse entière (clés,
+    valeurs, ordre, compte de devis et de chantiers) par e-mail, téléphone et
+    nom. Le nom seul ne rapproche pas."""
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            nom='L5F25 Solaire', slug='l5f25-gel')
+        self.autre = Company.objects.create(
+            nom='L5F25 Voisine', slug='l5f25-voisine')
+        self.user = User.objects.create_user(
+            username='l5f25-resp', password='x', company=self.company,
+            role_legacy='responsable')
+
+    def _client(self, nom, company=None, **champs):
+        return Client.objects.create(
+            company=company or self.company, nom=nom, **champs)
+
+    def _lead(self, user=None, **champs):
+        champs.setdefault('nom', 'Sablier')
+        return Lead.objects.create(
+            company=self.company, owner=user or self.user, **champs)
+
+    def _match(self, lead, user=None):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(user or self.user)}'))
+        resp = api.get(f'{LEADS}{lead.pk}/client-match/')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp.json()
+
+    def _attendu(self, client, nom, nb_devis=0, nb_chantiers=0):
+        return {
+            'id': client.pk, 'nom': nom, 'email': client.email,
+            'telephone': client.telephone, 'nb_devis': nb_devis,
+            'nb_chantiers': nb_chantiers,
+        }
+
+    def _dossiers(self, client, nb_devis, nb_chantiers):
+        for i in range(nb_devis):
+            Devis.objects.create(
+                company=self.company, client=client,
+                reference=f'DEV-L5F25-{client.pk}-{i}', created_by=self.user)
+        for i in range(nb_chantiers):
+            Installation.objects.create(
+                company=self.company, client=client,
+                reference=f'CH-L5F25-{client.pk}-{i}')
+
+    def test_meme_email(self):
+        client = self._client('Orvane', prenom='Lys',
+                              email='Lys.Orvane@Example.com')
+        self._client('Autre', email='autre@example.com')
+        self._dossiers(client, 3, 2)
+        lead = self._lead(email='  lys.orvane@example.COM ')
+        self.assertEqual(
+            self._match(lead), [self._attendu(client, 'Orvane Lys', 3, 2)])
+
+    def test_email_avec_espaces_cote_client_non_rapproche(self):
+        client = self._client('Orvane')
+        Client.objects.filter(pk=client.pk).update(email=' lys@example.com ')
+        self.assertEqual(
+            self._match(self._lead(email='lys@example.com')), [])
+
+    def test_meme_telephone_quatre_ecritures(self):
+        ecritures = ['0612345678', '+212612345678', '00212 6 12 34 56 78',
+                     '06.12-34 56 78']
+        clients = [self._client(f'Client{i}', telephone=tel)
+                   for i, tel in enumerate(ecritures)]
+        self._client('Voisin', telephone='0612345679')
+        self._client('Prolonge', telephone='06123456780')
+        self._dossiers(clients[2], 1, 1)
+        attendu = [self._attendu(c, f'Client{i}') for i, c in
+                   enumerate(clients)]
+        attendu[2].update(nb_devis=1, nb_chantiers=1)
+        for ecriture in ecritures:
+            lead = self._lead(telephone=ecriture)
+            self.assertEqual(self._match(lead), attendu, ecriture)
+
+    def test_numero_court_compare_en_entier(self):
+        client = self._client('Court', telephone='05 22 11')
+        self._client('Long', telephone='0612052211')
+        self.assertEqual(self._match(self._lead(telephone='052211')),
+                         [self._attendu(client, 'Court')])
+        self.assertEqual(self._match(self._lead(telephone='0000')), [])
+
+    def test_telephone_puis_email_sans_doublon(self):
+        par_email = self._client('Mail', email='duo@example.com')
+        les_deux = self._client('Deux', telephone='0612000111',
+                                email='deux@example.com')
+        lead = self._lead(telephone='0612000111', email='duo@example.com')
+        self.assertEqual(self._match(lead), [
+            self._attendu(les_deux, 'Deux'),
+            self._attendu(par_email, 'Mail')])
+        Client.objects.filter(pk=les_deux.pk).update(email='duo2@example.com')
+        lead2 = self._lead(telephone='0612000111', email='duo2@example.com')
+        les_deux.refresh_from_db()
+        self.assertEqual(self._match(lead2),
+                         [self._attendu(les_deux, 'Deux')])
+
+    def test_meme_nom_seul_non_rapproche(self):
+        self._client('Sablier', prenom='Noor', telephone='0612999999',
+                     email='noor@example.com')
+        lead = self._lead(nom='Sablier', prenom='Noor',
+                          telephone='0612000222', email='n2@example.com')
+        self.assertEqual(self._match(lead), [])
+
+    def test_aucun(self):
+        self._client('Orvane', telephone='0612999999',
+                     email='o@example.com')
+        self._client('Vide')
+        self.assertEqual(self._match(self._lead()), [])
+
+    def test_autre_societe_jamais_rendu(self):
+        self._client('Ailleurs', company=self.autre, telephone='0612000333',
+                     email='ailleurs@example.com')
+        lead = self._lead(telephone='0612000333',
+                          email='ailleurs@example.com')
+        self.assertEqual(self._match(lead), [])
+
+    def test_portee_du_role_respectee(self):
+        role = Role.objects.create(
+            company=self.company, nom='Commercial portée propre',
+            permissions=list(COMMERCIAL_PERMISSIONS) + [SCOPE_SELF])
+        borne = User.objects.create_user(
+            username='l5f25-borne', password='x', company=self.company,
+            role=role)
+        sien = self._client('Sien', telephone='0612000444',
+                            created_by=borne)
+        self._client('Hors', telephone='0612000444', created_by=self.user)
+        lead = self._lead(user=borne, telephone='0612000444')
+        self.assertEqual(self._match(lead, borne),
+                         [self._attendu(sien, 'Sien')])
