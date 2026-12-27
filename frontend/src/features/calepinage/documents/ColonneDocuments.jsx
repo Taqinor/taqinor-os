@@ -170,6 +170,13 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
             <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
           </span>
           {destinataire ? <span className="cdoc-carte-public" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
+          {carte.livre ? (
+            // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
+            <button type="button" className="cdoc-carte-lien" disabled={!disponible || !carte.entree?.disponible || enCours}
+              data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
+              Plan de câblage
+            </button>
+          ) : null}
         </div>
         <AvisDeCarte carte={carte} />
         {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point} /> : null}
@@ -184,15 +191,9 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
             Relancer dans Résultats
           </Link>
         ) : null}
-        {carte.livre ? (
-          // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
-          <button type="button" className="cdoc-carte-lien" disabled={!disponible || !carte.entree?.disponible || enCours}
-            data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
-            Plan de câblage
-          </button>
-        ) : null}
         {!disponible && carte.motif ? (
-          <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}>{carte.motif}</p>
+          <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}
+            data-deja-dit={etat.texte.startsWith('Il manque') ? 'oui' : undefined}>{carte.motif}</p>
         ) : null}
         {preparation ? (
           <Attente className="cdoc-carte-motif cdoc-carte-mention" role="status" data-testid="cal-docs-attente"

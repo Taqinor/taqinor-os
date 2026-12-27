@@ -1235,6 +1235,9 @@ function BoutonDevisCalepinageRendu({
       {choixSurfaces && !compact ? casesSurfaces : null}
       {choixSurfaces && aucuneCochee && <p className="text-xs text-destructive" role="status">Cochez au moins une surface</p>}
       {phraseSurfaces && !(choixSurfaces && compact) && <p className="text-xs text-foreground" role="status">{phraseSurfaces}</p>}
+      {/* Lot 90 (ACAL1307) — l'action et la ligne « Devis lié » : ce que le pied de Documents garde en vue quand le reste (question
+          du matériel, surfaces, refus) est trop haut pour rester collé (feuille 56, `.cal-devis-action`). */}
+      <div className={`cal-devis-action ${compact ? 'contents [&>*:not(button)]:basis-full' : 'space-y-2'}`}>
       {devisFige && (actionEtape || !passeOutreFige) ? (
         // ACAL351 S-H (rejeu 23) — un devis figé n'est jamais l'action de l'étape : la phrase du haut, en texte. Lot 55
         // (point 2) — en Avancé aussi, sauf pour le compte qui passe outre : son bouton à filet le dit (`passeOutreFige`).
@@ -1300,6 +1303,7 @@ function BoutonDevisCalepinageRendu({
           ) : <span className="text-foreground">{devisLie.reference}</span>}
         </p>
       )}
+      </div>
 
       {/* ACAL109 (D-ACAL-2) — ce que « Générer le devis » chiffre, DIT : la
           conception courante, dont la variante retenue fait partie. */}

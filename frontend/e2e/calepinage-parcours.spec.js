@@ -976,6 +976,63 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+// Lot 90 (ACAL1307, ACAL1726) — devis lié ET « Quel matériel garder ? » : le pied entier restait collé (540 × 631 px) et couvrait la
+// liste (« 4 points à régler » annoncés, aucun lisible) ; à droite, quatre cartes entières sur cinq. Le dossier du runner n'a pas de
+// simulation : ses cartes portent leurs mentions les plus longues (« Il manque… », motif, avis du DXF), le cas le plus haut.
+test('Lot 90: Documents, devis lié et question de la batterie — aucun point sous le pied collé, cinq cartes entières (1440 × 900)', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L90 Lead'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L90 Documents') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  const devis = { id: 987654, reference: 'DEV-2026-0412', statut: 'brouillon', signe: false }
+  const quatre = new Set(['verdict_electrique', 'materiel_designe', 'chutes_tension', 'ombrage_chiffre'])
+  const controles = CONTROLES_R20.map((x) => (quatre.has(x.code) || x.etat === 'ok' ? x : { ...x, etat: 'ok', valeur_texte: 'Réglé' }))
+  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({
+    json: { calepinage: id, etape: null, pret: false, nombre_bloquants: 0, nombre_a_regler: 4, controles },
+  }))
+  await context.route(new RegExp(`/calepinage/calepinages/${id}/$`), async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    return repondreEnModifiant(route, (corps) => { corps.devis = devis })
+  })
+  const ecart = (element, libelle, duDevis, duCalepinage) => ({
+    element, libelle, devis: duDevis, calepinage: duCalepinage, reprise_possible: true, choisi: null,
+    geste: 'Le devis prendra ce matériel à la prochaine mise à jour, avec son prix du catalogue.',
+  })
+  await context.route(/\/calepinages\/\d+\/ecarts-devis\//, (route) => route.fulfill({ json: {
+    jeton: 'l90', phrase: 'Le devis porte une batterie que le calepinage ne porte pas.', devis, onduleur_du_devis: null,
+    ecarts: [
+      ecart('onduleur', 'Onduleur', { designation: 'Onduleur hybride', quantite: 1, puissance_kw: 10 }, { designation: 'Onduleur réseau', quantite: 1, puissance_kw: 8 }),
+      ecart('batterie', 'Batterie', { designation: 'Batterie lithium', quantite: 2, capacite_kwh: 10 }, null),
+    ],
+  } }))
+  await page.goto(`/calepinage/${id}`)
+  await page.getByTestId('cal-etape-documents').click()
+  await expect(page.getByTestId('cal-ecarts-devis')).toBeVisible()
+  await expect(page.getByTestId('cal-docs-carte')).toHaveCount(5)
+
+  const mesure = () => page.getByTestId('cal-etape-documents-ecran').evaluate((el) => {
+    const boite = (n) => n.getBoundingClientRect()
+    const cadre = boite(el.closest('.cal-coque-plein'))
+    const colles = [...el.querySelectorAll('.cdoc-pret *')].filter((n) => getComputedStyle(n).position === 'sticky' && boite(n).height > 0)
+    const points = [...el.querySelectorAll('.cdoc-ligne[data-etat="a_regler"]')]
+    return {
+      hauteurCollee: Math.round(Math.max(0, ...colles.map((n) => boite(n).height))),
+      actionEnVue: colles.some((n) => n.querySelector('[data-testid="cal-resynchroniser-devis"]') && boite(n).bottom <= cadre.bottom + 1),
+      points: points.length,
+      couverts: points.filter((p) => boite(p).bottom > cadre.bottom + 1 || colles.some((n) => boite(n).top < boite(p).bottom - 1 && boite(n).bottom > boite(p).top + 1)).map((p) => p.textContent.slice(0, 40)),
+      cartesCoupees: [...el.querySelectorAll('.cdoc-carte')].filter((c) => boite(c).bottom > cadre.bottom + 1).map((c) => `${c.dataset.document} : bas à ${Math.round(boite(c).bottom)} pour ${Math.round(cadre.bottom)}`),
+    }
+  })
+  await expect.poll(async () => (await mesure()).points, { message: 'quatre points à régler' }).toBe(4)
+  await expect.poll(async () => (await mesure()).cartesCoupees, { message: 'carte(s) de document coupée(s) par le bas du cadre' }).toEqual([])
+  const m = await mesure()
+  expect(m.couverts, 'point(s) à régler sous le pied collé').toEqual([])
+  expect(m.actionEnVue, 'le bouton du devis reste en vue').toBe(true)
+  expect(m.hauteurCollee, 'le pied collé ne garde que le bouton et une ligne (px)').toBeLessThanOrEqual(90)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 // Lot 52 (ACAL1725, téléphone court) — « Prêt à envoyer ? » avec QUINZE contrôles dont DOUZE à régler (≥ 9) : à 1440 × 900 la carte
 // ne tient plus (≈ 46 px par point déplié). Lot 67 : la liste ne rétrécit plus, c'est la COLONNE des contrôles qui défile (la page,
 // `.cal-coque-plein`, ne défile pas) ; le pied (devis) ne masque jamais la
