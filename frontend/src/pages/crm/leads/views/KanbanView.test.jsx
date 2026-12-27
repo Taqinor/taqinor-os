@@ -434,6 +434,9 @@ describe('KanbanView — glisser à la souris', () => {
     const { onChangeStage, fiche } = monterBoard(PIPELINE_STAGES[2])
     await glisser('Delta', 1, { depuisIndex: 2 })
     const dialogue = await screen.findByRole('alertdialog')
+    // dnd-kit avale les clics pendant 50 ms après un glisser : deux souffles de 30 ms.
+    await souffle()
+    await souffle()
     fireEvent.click(within(dialogue).getByRole('button', { name: 'Ramener' }))
     await waitFor(() => expect(onChangeStage).toHaveBeenCalledWith(
       fiche, PIPELINE_STAGES[1], { confirmeRecul: true, parcRaison: undefined }))
