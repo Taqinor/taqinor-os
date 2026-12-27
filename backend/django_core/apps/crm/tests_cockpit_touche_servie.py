@@ -15,13 +15,15 @@ import json
 from pathlib import Path
 from unittest import mock
 
+from celery.app.task import Task
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils.dateparse import parse_datetime
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from testkit.file_suivi import REGLAGES_PRODUCTION, remplir_file
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
@@ -30,6 +32,7 @@ from apps.crm.cadence_config import CLE_DEVIS
 from apps.crm.models import Lead, RelanceEtape
 from apps.crm.serializers_cadence import RelanceEtapeSerializer
 from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE, QUESTION_PRIX_LIBELLE
+from apps.notifications.models import Notification
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -201,3 +204,95 @@ class ToucheServieTests(TestCase):
         self.assertTrue(resp.data['results'])
         for ligne in resp.data['results']:
             self.assertTrue(attendu <= set(ligne), attendu - set(ligne))
+
+
+class JeuDEssaiFileTests(TestCase):
+    """L5S-005 — ``testkit.file_suivi.remplir_file`` : la file de 0, 20 et 393
+    étapes, déterministe, sans envoi, jamais sur la production."""
+
+    def setUp(self):
+        gel = frozen(GEL)
+        gel.start()
+        self.addCleanup(gel.stop)
+
+    def _personne(self):
+        n = next(_seq)
+        company = Company.objects.create(
+            nom=f'Essai file {n}', slug=f'essai-file-{n}')
+        CompanyProfile.objects.get_or_create(company=company)
+        return User.objects.create_user(
+            username=f'essai-file-{n}', password='x',
+            role_legacy='responsable', company=company)
+
+    def _file(self, personne):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(personne)}')
+        resp = api.get(URL, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data
+
+    def test_la_file_sert_0_20_et_393_lignes(self):
+        for nombre in (0, 20, 393):
+            with self.subTest(nombre=nombre):
+                personne = self._personne()
+                remplir_file(personne, nombre, GEL)
+                file = self._file(personne)
+                self.assertEqual(file['count'], nombre)
+                self.assertEqual(len(file['results']), nombre)
+                self.assertEqual(Lead.objects.filter(
+                    company=personne.company, owner=personne).count(), nombre)
+                self.assertEqual(RelanceEtape.objects.filter(
+                    company=personne.company).count(), nombre)
+
+    def _empreinte(self, personne):
+        return [
+            (e.lead.nom, e.lead.telephone, e.cadence, e.canal, e.cle,
+             e.libelle, e.due_date, e.due_at, e.rappel_convenu_le, e.statut,
+             st.type_etape(e), e.created_at, e.lead.date_creation)
+            for e in RelanceEtape.objects.filter(company=personne.company)
+            .select_related('lead').order_by('lead__nom')]
+
+    def test_deux_appels_donnent_le_meme_jeu(self):
+        premiere, seconde = self._personne(), self._personne()
+        remplir_file(premiere, 20, GEL)
+        remplir_file(seconde, 20, GEL)
+        self.assertEqual(self._empreinte(premiere), self._empreinte(seconde))
+        lignes = self._empreinte(premiere)
+        self.assertEqual(lignes[0][:2], ('Essai suivi 001', '06 00 00 00 01'))
+        self.assertEqual({ligne[3] for ligne in lignes},
+                         {'appel', 'whatsapp', 'visite'})
+        self.assertTrue(any(st.TYPE_DEVIS == ligne[10] for ligne in lignes))
+        self.assertTrue(any(ligne[7] is None for ligne in lignes))
+        self.assertTrue(any(ligne[6] < GEL.date() for ligne in lignes))
+        self.assertTrue(any(ligne[8] for ligne in lignes))
+
+    def test_aucun_message_aucune_notification_aucune_tache(self):
+        personne = self._personne()
+        avant = Notification.objects.count()
+        with mock.patch.object(Task, 'apply_async') as en_file, \
+                mock.patch.object(Task, 'delay') as differee, \
+                mock.patch('django.core.mail.EmailMessage.send') as courriel, \
+                mock.patch('apps.notifications.signals.notify') as avis, \
+                self.captureOnCommitCallbacks(execute=True):
+            remplir_file(personne, 20, GEL)
+        for envoi in (en_file, differee, courriel, avis):
+            self.assertEqual(envoi.call_count, 0)
+        self.assertEqual(Notification.objects.count(), avant)
+
+    def _refus_sans_ecriture(self, personne):
+        with self.assertRaisesMessage(RuntimeError, REGLAGES_PRODUCTION):
+            remplir_file(personne, 20, GEL)
+        self.assertFalse(
+            Lead.objects.filter(company=personne.company).exists())
+        self.assertFalse(
+            RelanceEtape.objects.filter(company=personne.company).exists())
+
+    def test_les_reglages_de_production_sont_refuses(self):
+        personne = self._personne()
+        with override_settings(SETTINGS_MODULE=REGLAGES_PRODUCTION):
+            self._refus_sans_ecriture(personne)
+        with mock.patch.dict(
+                'os.environ',
+                {'DJANGO_SETTINGS_MODULE': REGLAGES_PRODUCTION}):
+            self._refus_sans_ecriture(personne)
