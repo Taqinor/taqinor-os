@@ -4,6 +4,12 @@
 import { toastInfo } from '../../../lib/toast'
 import { messageProchaineTouche, effacerBrouillon } from './brouillonTouche'
 
+// CAD46 — la conséquence COMMUNE de « Reporter au » (décaler) et de
+// « À rappeler le… » : `reporter_prochaine_touche` décale la touche, TOUTES
+// les suivantes et l'ancre `cadence_depart` du même écart (vérifié par la
+// garde CAD17 `GlissementDuPlanTests`). Une seule constante, deux champs.
+export const GLISSEMENT_DU_PLAN = 'Le reste du suivi glisse du même nombre de jours.'
+
 // CKP4 — `onFait` renvoie une promesse (widget/frise/suivi) : succès →
 // message de confirmation lu de LA RÉPONSE serveur uniquement (jamais
 // calculé ici), panneau refermé (la ligne peut rester à l'écran : une étape
