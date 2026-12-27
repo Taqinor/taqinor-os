@@ -4,7 +4,7 @@
 
 ## Comment s'en servir
 
-- Deux sessions en parallèle, une par file : **serveur** = `backend/django_core/apps/crm`, **écran** = `frontend`. Une seule PR ouverte à la fois par file. Au plus 5 tâches par agent. Lire `STANDARDS-CODE.md` avant le premier lot.
+- Deux sessions en parallèle, une par file : **serveur** = `backend/django_core/apps/crm`, **écran** = `frontend`. Depuis le 27/12/2026 (demande du fondateur : plus de lanes) : chaque session lance plusieurs lanes en parallèle, une PR par lot, plusieurs PR ouvertes à la fois tant que leurs fichiers sont disjoints ; un rangement ou un défaut reste en brouillon tant que son gel n'est pas fusionné. Au plus 5 tâches par agent. Lire `STANDARDS-CODE.md` avant le premier lot.
 - Fichiers hors de ces deux dossiers : la file serveur seule touche les gardes de `scripts/`, sauf `check_tests_source_regex.py` (file écran). `liste_page1_non_paginees.txt` est lue par les deux files : relire `origin/main` avant de l'éditer.
 - Un lot = un sujet = une PR. Jamais un rangement et un changement de comportement dans la même PR (S-07, S-46).
 - **La PR 1752 est fusionnée dans `main` depuis le 27/12/2026 (10:15 UTC).** Elle ne bloque plus aucun lot. La colonne « Bloqué par 1752 » dit « levé » pour les lots qui l'attendaient : ils gardent leurs autres dépendances. S11 (serveur) et E35 (écran) passent avant eux, car ils refont les captures et le gel sur le code d'après la fusion. Les numéros de ligne et les tailles écrits ici datent d'avant : les relire sur `main`.
