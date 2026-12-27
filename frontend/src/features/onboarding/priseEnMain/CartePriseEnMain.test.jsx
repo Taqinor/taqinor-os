@@ -110,7 +110,7 @@ describe('CartePriseEnMain', () => {
         { cle: 'cette_semaine', titre: 'Cette semaine', gestes: [g('a', 'fait'), g('b', 'sait_deja')] },
         { cle: 'ensuite', titre: 'Ensuite', gestes: [g('e', 'a_faire')] }],
     }
-    const dit = 'Vos gestes sont faits. Salma doit maintenant confirmer que vous êtes prêt.'
+    const dit = 'Vos gestes sont faits. Salma doit maintenant dire « Prêt ».'
     for (const variante of ['journee', 'bureau', 'paliers']) {
       const { container, unmount } = render(<MemoryRouter><CartePriseEnMain donnees={donnees} variante={variante} /></MemoryRouter>)
       const texte = container.textContent

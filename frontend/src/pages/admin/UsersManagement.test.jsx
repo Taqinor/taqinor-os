@@ -615,7 +615,7 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
   it('A4-02 — accordée sans numéro : une phrase prévient, le champ reste facultatif', async () => {
     const user = userEvent.setup()
     const form = await ouvrir(user, 'Commercial')
-    const phrase = 'Sans numéro, elle ne pourra pas s’exercer à appeler.'
+    const phrase = 'Sans numéro, cette personne ne pourra pas s’exercer à appeler.'
     await accorder(user)
     expect(screen.getByText(phrase)).toBeInTheDocument()
     expect(within(form).getByLabelText('Téléphone')).not.toBeRequired()
