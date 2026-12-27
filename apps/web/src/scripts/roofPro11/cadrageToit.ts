@@ -24,6 +24,9 @@ export interface OptionsCadrage extends OptionsCadrageToit {
   /** ACAL2068 — la mesure DU JOUR des pièces posées sur la carte, lue au moment de poser (et de re-poser à `idle`) : à la
    *  fermeture du contour la bande « Surface du toit » et la pastille d'état sont là, pas à l'ouverture. Absent : `margesPx`. */
   mesurerMarges?: () => { haut: number; gauche: number; droite: number; bas: number } | undefined;
+  /** Lot 90 (B23, ACAL1314) — vue client au téléphone : part MINIMALE de la largeur libre prise par la maison, en vue
+   *  inclinée. Si la hauteur libre l'empêche, le bas des murs passe derrière la feuille du bas ; le toit reste entier. */
+  largeurMin?: number;
 }
 
 export { appliquerVue };
@@ -72,7 +75,7 @@ const M_PAR_DEG = (Math.PI / 180) * WGS84_RADIUS;
  * sont corrigés (4 passes, la perspective change avec le zoom) pour qu'il tienne dans la zone libre, centré, à au plus
  * `part` de sa largeur et de sa hauteur. Caméra seule ; faux si la carte ne sait pas projeter.
  */
-function cadrerVolume(map: CarteCadrable, sommets: readonly (readonly [number, number, number])[], libre: { x0: number; y0: number; x1: number; y1: number }, part: number, zoomMax: number): boolean {
+function cadrerVolume(map: CarteCadrable, sommets: readonly (readonly [number, number, number])[], libre: { x0: number; y0: number; x1: number; y1: number }, part: number, zoomMax: number, largeurMin = 0): boolean {
   const { project, unproject, getZoom, getPitch } = map;
   if (!project || !unproject || !getZoom || !getPitch || sommets.length === 0) return false;
   const cos = Math.cos((sommets[0][1] * Math.PI) / 180);
@@ -95,10 +98,19 @@ function cadrerVolume(map: CarteCadrable, sommets: readonly (readonly [number, n
     // une zone libre NÉGATIVE : log2(f < 0) = NaN, puis « Invalid LngLat object: (NaN, NaN) ». La zone libre compte au moins 1 px,
     // et rien de non fini n'est donné à la carte : faux, et l'appelant pose le cadrage du contour (déjà fini).
     const f = Math.min((part * Math.max(1, libre.x1 - libre.x0)) / Math.max(1, x1 - x0), (part * Math.max(1, libre.y1 - libre.y0)) / Math.max(1, y1 - y0));
-    const zoom = Math.min(zoomMax, getZoom.call(map) + Math.log2(f));
-    if (!(Number.isFinite(f) && f > 0 && Number.isFinite(zoom))) return false;
+    // B23 — la largeur demandée, tant que le TOIT (sommets à leur hauteur, un point sur deux) tient seul dans la zone libre.
+    const yToit = pts.filter((_, i) => i % 2 === 1).map((p) => p.y);
+    const hLibre = Math.max(1, libre.y1 - libre.y0);
+    const fLarge = Math.min((largeurMin * Math.max(1, libre.x1 - libre.x0)) / Math.max(1, x1 - x0), (part * hLibre) / Math.max(1, Math.max(...yToit) - y0));
+    const k = Math.max(f, fLarge);
+    const zoom = Math.min(zoomMax, getZoom.call(map) + Math.log2(k));
+    if (!(Number.isFinite(k) && k > 0 && Number.isFinite(zoom))) return false;
+    // Une maison plus haute que la zone se cale sur le haut (l'air de `part` au-dessus du toit) ; sinon elle est centrée.
+    const deborde = (y1 - y0) * k > hLibre;
+    const yMaison = deborde ? y0 : (y0 + y1) / 2;
+    const yLibre = deborde ? libre.y0 + ((1 - part) / 2) * hLibre : (libre.y0 + libre.y1) / 2;
     const { clientWidth: w, clientHeight: h } = map.getContainer();
-    const c = unproject.call(map, [w / 2 + (x0 + x1) / 2 - (libre.x0 + libre.x1) / 2, h / 2 + (y0 + y1) / 2 - (libre.y0 + libre.y1) / 2]);
+    const c = unproject.call(map, [w / 2 + (x0 + x1) / 2 - (libre.x0 + libre.x1) / 2, h / 2 + yMaison - yLibre]);
     if (!(Number.isFinite(c?.lng) && Number.isFinite(c?.lat))) return false;
     map.jumpTo({ center: [c.lng, c.lat], zoom });
   }
@@ -136,7 +148,7 @@ export function cadrerToit(map: CarteCadrable, sources: SourcesCamera, options: 
       const libre = { x0: gauche, y0: Math.max(haut, ciel), x1: clientWidth - droite, y1: clientHeight - bas };
       const telephone = clientWidth <= LARGEUR_TELEPHONE_MAX && clientHeight > clientWidth;
       const partVolume = telephone ? PART_VOLUME_MAX_TELEPHONE : Math.min(PART_VOLUME_MAX, options.part ?? PART_VOLUME_ATELIER);
-      if (cadrerVolume(map, volume, libre, partVolume, options.zoomMax ?? 19)) return true;
+      if (cadrerVolume(map, volume, libre, partVolume, options.zoomMax ?? 19, telephone ? options.largeurMin : 0)) return true;
     }
     map.jumpTo(ciel > 0 ? { ...pose, padding: { top: ciel, bottom: 0, left: 0, right: 0 } } : pose);
     return true;

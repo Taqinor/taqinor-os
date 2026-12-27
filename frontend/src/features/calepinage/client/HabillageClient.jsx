@@ -48,9 +48,11 @@ function margesClient(doc = document) {
 /** H6 — la maison remplit la scène comme sur la maquette ; J1 — posée plus bas (le ciel gardé en haut).
     ACAL1839 — en vue inclinée, le constructeur cadre le VOLUME (murs compris) dans la zone libre ; au téléphone, sous la
     puce et l'aide « Glissez un doigt » MESURÉES, sur 80 % de la scène qui reste. Caméra seule. Lot 64 (B62-G4-F1, 390 × 844) :
-    un ciel forfaitaire de 150 px, sous l'aide qui finit à 112, tassait la maison à 116 × 135 px (10 % du canvas). */
+    un ciel forfaitaire de 150 px, sous l'aide qui finit à 112, tassait la maison à 116 × 135 px (10 % du canvas).
+    Lot 90 (B23) — au téléphone la maison prend au moins 80 % de la largeur (maquette TelephoneClient : 341 px sur 390) :
+    une maison haute descend derrière la feuille du bas, son toit reste entier. */
 const cadrageClient = (bureau) => ({
-  zoomMax: 22, part: bureau ? 0.62 : 0.8, cielPx: bureau ? 190 : 0, get margesPx() { return margesClient() },
+  zoomMax: 22, part: bureau ? 0.62 : 0.8, cielPx: bureau ? 190 : 0, ...(bureau ? {} : { largeurMin: 0.84 }), get margesPx() { return margesClient() },
 })
 
 const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', libelle: 'Été' }]

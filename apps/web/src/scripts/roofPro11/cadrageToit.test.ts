@@ -144,6 +144,21 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     // Limite géométrique : avec 236 px de zone libre, une maison projetée plus haute que 1,24 × sa largeur ne PEUT pas atteindre 45 %.
     expect((0.92 * H) / (0.45 * 390)).toBeCloseTo(1.24, 2);
   });
+  it.each([
+    ['petite maison basse', 7, 6, 3.5], ['maison carrée', 8, 8, 6], ['maison haute', 12.4, 8.6, 9.4], ['grande villa', 24, 16, 7], ['hangar', 60, 35, 8],
+  ])('B23 — vue client au téléphone (`largeurMin`), %s : au moins 80 % de la largeur utile, toit entier au-dessus de la feuille', (_nom, l, p, h) => {
+    const anneau = rect(-7.62, 33.59, l, p);
+    const { map, boite } = carteInclinee(390, 844);
+    const src = { ...sources([anneau]), volume: () => anneau.map(([lng, lat]) => [lng, lat, h] as const) };
+    cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas: 496 } });
+    const v = boite(anneau, h);
+    expect((v.x1 - v.x0) / 390).toBeGreaterThanOrEqual(0.8);
+    expect(v.x0).toBeGreaterThan(0); expect(v.x1).toBeLessThan(390);
+    // Le toit : les sommets à leur hauteur, soit la boîte du sol remontée de la hauteur des murs.
+    const sol = boite(anneau, 0);
+    expect(v.y0).toBeGreaterThanOrEqual(112);
+    expect(v.y0 + (sol.y1 - sol.y0)).toBeLessThanOrEqual(844 - 496);
+  });
   it('lot 69 — bureau inchangé : la part reste plafonnée à 0,8', () => {
     const { map, boite } = carteInclinee(1440, 900);
     cadrerToit(map, avecHauteur(9.4), { zoomMax: 22, part: 0.95, cielPx: 0, margesPx: { haut: 0, gauche: 0, droite: 0, bas: 0 } });
