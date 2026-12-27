@@ -974,41 +974,47 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         dites = {li['designation']: (li['avant'], li['apres']) for li in bilan['lignes_changees']}
         self.assertEqual({nom: dites.get(nom) for nom in retirees}, dict.fromkeys(retirees, ('1', None)))
 
-    def _face_aux_lignes_decidees(self, fiche):
-        coffret, pose = 'Coffret de protection AC/DC', "Main d'oeuvre et pose"
+    def test_d_acal_387_l_ancienne_ligne_qui_fait_double_part_et_c_est_dit(self):
+        """Lot 90, D-ACAL-387 — à la révision qui recompose, « Coffret… » et « Main d'oeuvre… » partent (sans rôle,
+        à fiche « protection » ou classés), dites avec leur prix et la ligne composée ; ce qui ne ressemble à rien
+        de composé reste ; le total est la somme de ce qui reste."""
+        from django.db import transaction
+
+        from apps.ventes.domain.modifiabilite import ttc_du_devis
+
+        coffret, pose, transport = 'Coffret de protection AC/DC', "Main d'oeuvre et pose", 'Livraison sur site'
         tableau, installation = 'Tableau De Protection AC/DC', 'Installation'
-        devis, bilan = self._reviser_avec('res_batterie_avec', {
-            coffret: {'fiche': fiche}, pose: {}, 'Gravier de propreté': {}}, (tableau, installation))
-        noms = set(devis.lignes.values_list('designation', flat=True))
-        self.assertLessEqual({tableau, installation}, noms)
-        raisons = [n['raison'] for n in bilan['non_appliquees'] if n['champ'] == 'composition']
-        avis = '%s : gardée, à vérifier : peut faire double avec « %s »'
-        self.assertIn(pose, noms)
-        self.assertIn(avis % (pose, installation), raisons)
-        self.assertIn('Gravier de propreté : ligne hors conception, gardée', raisons)
-        return (coffret in noms, coffret in {li['designation'] for li in bilan['lignes_changees']},
-                avis % (coffret, tableau) in raisons)
-
-    def test_lot90_double_possible_sans_role_ni_fiche_garde_et_dit(self):
-        """Lot 90, C7 (b) — « Coffret… » et « Main d'oeuvre… » sans rôle ni fiche, à côté du tableau et de
-        l'installation décidés : gardées (un vendeur a pu les ajouter), la réponse nomme le double possible."""
-        self.assertEqual(self._face_aux_lignes_decidees(None), (True, False, True))
-
-    def test_lot90_fiche_protection_face_au_coffret_decide_contredite(self):
-        """Lot 90, C7 (a) — la fiche passe avant le nom : une fiche « protection » dit le rôle du tableau décidé, la
-        ligne part et ``lignes_changees`` le dit."""
-        self.assertEqual(self._face_aux_lignes_decidees({'type_fiche': 'protection'}), (False, True, False))
+        restent = {'Gravier de propreté': {}, 'Nettoyage des panneaux': {}, transport: {}}
+        for cas, champs in (('sans rôle', ({}, {})), ('fiche', ({'fiche': {'type_fiche': 'protection'}}, {})),
+                            ('classés', ({'role_devis': 'accessoires'}, {'role_devis': 'installation'}))):
+            with self.subTest(cas=cas), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', {
+                    coffret: champs[0], pose: champs[1], **restent}, (tableau, installation))
+                lignes = {li.designation: li for li in devis.lignes.all()}
+                attendues = {tableau, installation, *restent}
+                self.assertEqual(set(lignes) & {coffret, pose, *attendues}, attendues)
+                self.assertEqual({li['designation']: (li['apres'], li['prix_avant'], li['motif'])
+                                  for li in bilan['lignes_changees'] if li['motif']}, {
+                    nom: (None, '700.00', 'retirée : faisait double avec « %s »' % double)
+                    for nom, double in ((coffret, tableau), (pose, installation))})
+                self.assertFalse([n for n in bilan['non_appliquees'] if 'faire double' in n['raison']])
+                self.assertIn('Gravier de propreté : ligne hors conception, gardée',
+                              [n['raison'] for n in bilan['non_appliquees']])
+                self.assertEqual(bilan['total_ttc_apres'], '%.2f' % ttc_du_devis(devis))
+                self.assertAlmostEqual(devis.total_ht, sum(  # à l'arrondi du TTC à la centaine près
+                    li.quantite * li.prix_unitaire for li in lignes.values() if li.variante != 'sans'), delta=100)
+                transaction.set_rollback(True)
 
     def test_lot90_c15_l_avis_de_double_est_dit_quel_que_soit_le_chemin_de_la_revision(self):
-        """Lot 90, C15 — l'avis n'existait que dans la recomposition : une V1 retouchée à la main, ou révisée sans
-        suivre la conception, gardait les deux lignes sans un mot. Une fois par ligne, par la route."""
+        """Lot 90, C15 — l'avis n'existait que dans la recomposition : une V1 dont le vendeur a verrouillé les
+        quantités, ou révisée sans suivre la conception, gardait les deux lignes sans un mot. D-ACAL-387 : elle les
+        garde toujours. Une fois par ligne, par la route."""
         from django.db import transaction
 
         coffret, pose = 'Coffret de protection AC/DC', "Main d'oeuvre et pose"
         tableau, installation = 'Tableau De Protection AC/DC', 'Installation'
         avis = '%s : gardée, à vérifier : peut faire double avec « %s »'
-        for chemin, etat in (('recomposée', {}), ('retouchée', {'retouche': True}),
-                             ('copie', {'sur_la_conception': False})):
+        for chemin, etat in (('retouchée', {'retouche': True}), ('copie', {'sur_la_conception': False})):
             with self.subTest(chemin=chemin), transaction.atomic():
                 devis, bilan = self._reviser_avec(
                     'res_batterie_avec', {coffret: {}, pose: {}, 'Gravier de propreté': {}}, (tableau, installation),
@@ -1029,16 +1035,12 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         ajouts = {coffret: {'role_devis': 'accessoires'}, pose: {'role_devis': 'installation'},
                   nettoyage: {'role_devis': 'installation'}}
         attendus = [avis % (coffret, tableau), avis % (pose, installation)]
-        for chemin, etat, dits in (('recomposée', {}, attendus[:1]),  # la main-d'œuvre classée part, et c'est dit
-                                   ('retouchée', {'retouche': True}, attendus),
-                                   ('copie', {'sur_la_conception': False}, attendus)):
+        for chemin, etat in (('retouchée', {'retouche': True}), ('copie', {'sur_la_conception': False})):
             with self.subTest(chemin=chemin), transaction.atomic():
                 devis, bilan = self._reviser_avec('res_batterie_avec', ajouts, (tableau, installation), **etat)
                 self.assertEqual(sorted(n['raison'] for n in bilan['non_appliquees'] if 'faire double' in n['raison']),
-                                 dits)
-                noms = set(devis.lignes.values_list('designation', flat=True))
-                self.assertEqual((pose in noms) != (pose in {li['designation'] for li in bilan['lignes_changees']}),
-                                 True)
+                                 attendus)
+                self.assertIn(pose, set(devis.lignes.values_list('designation', flat=True)))
                 transaction.set_rollback(True)
 
     def test_lot90_c18_un_devis_automatique_ne_se_double_pas_lui_meme(self):

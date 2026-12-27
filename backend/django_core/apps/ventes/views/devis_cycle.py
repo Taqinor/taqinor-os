@@ -121,6 +121,7 @@ _REVISION_BILAN = inline_serializer('DevisRevisionBilan', {
         'prix_avant': serializers.CharField(allow_null=True),
         'prix_apres': serializers.CharField(allow_null=True),
         'variante': serializers.ChoiceField(choices=['', 'sans', 'avec']),
+        'motif': serializers.CharField(allow_blank=True),
     }, many=True),
     'total_ttc_avant': serializers.CharField(),
     'total_ttc_apres': serializers.CharField(),
