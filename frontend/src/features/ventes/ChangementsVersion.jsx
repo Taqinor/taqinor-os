@@ -30,6 +30,14 @@ function phrasesDeLaLigne({ avant, apres, prix_avant: prixAvant, prix_apres: pri
   return [phraseDuMotif(motif), `Quantité : ${quantite}`, prix && `Prix unitaire HT : ${prix}`].filter(Boolean)
 }
 
+/** Lot 92 (P8) — « <ligne> : gardée, à vérifier : peut faire double avec « … » » (brouillons.py, LIGNE_GARDEE_A_VERIFIER) : la ligne en
+    tête, ce qu'on lui reproche dessous. Toute autre phrase du serveur est dite telle quelle. */
+function Avis({ phrase }) {
+  const [, ligne, doute] = /^(.+) : gardée, à vérifier : (.+)$/.exec(phrase) ?? []
+  if (!ligne) return phrase
+  return (<><strong>{ligne}</strong>{' : ligne gardée'}<span className="block">{doute[0].toUpperCase() + doute.slice(1)}</span></>)
+}
+
 export default function ChangementsVersion({ changements, avis = [], total = null }) {
   return (
     <span className="block" data-zone="changements-version">
@@ -37,7 +45,7 @@ export default function ChangementsVersion({ changements, avis = [], total = nul
         <span className="mb-3 block">
           <strong className="block">À vérifier dans la nouvelle version :</strong>
           <span role="list" aria-label="À vérifier" className="mt-1 block max-h-[30vh] space-y-1 overflow-y-auto">
-            {avis.map((phrase) => <span role="listitem" key={phrase} className="block">{phrase}</span>)}
+            {avis.map((phrase) => <span role="listitem" key={phrase} className="block"><Avis phrase={phrase} /></span>)}
           </span>
         </span>
       )}
