@@ -42,6 +42,7 @@ import { devisIntent } from './devisTabLogique'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
 import ContextRail from './ContextRail'
+import NonCharge from './NonCharge'
 // LANE Q-C — dialogue « Envoyer un questionnaire », satellite comme
 // SigneDialog/PlanActiviteDialog/ConvertirClientDialog ci-dessous.
 import QuestionnaireDialog from './QuestionnaireDialog'
@@ -226,16 +227,26 @@ export default function LeadWorkspace({
   const [motifOptions, setMotifOptions] = useState([])
   const peutAssignables = useCanListAssignableUsers() // ADRG113 — sinon 403 (Viewer)
 
-  useEffect(() => {
-    if (peutAssignables) crmApi.getAssignableUsers().then((r) => setUsers(r.data.results ?? r.data)).catch(() => {})
+  // Listes dont la lecture a échoué : nommées dans un bandeau, avec « Réessayer » (qui ne relit qu'elles).
+  const [refNonLus, setRefNonLus] = useState([])
+  const lireReferentiels = useCallback((seulement) => {
+    const lire = (nom, charger, poser) => {
+      if (seulement && !seulement.includes(nom)) return
+      charger()
+        .then((rows) => { poser(rows); setRefNonLus((l) => l.filter((x) => x !== nom)) })
+        .catch(() => setRefNonLus((l) => (l.includes(nom) ? l : [...l, nom])))
+    }
     // ENF15 : référentiels paginés (PAGE_SIZE 50) — lecture COMPLÈTE, pas la seule page 1.
-    fetchAllPages((page, { page_size: pageSize } = {}) =>
-      crmApi.getTags({ page, page_size: pageSize }).then((r) => r.data))
-      .then((rows) => setTagOptions((Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((t) => !t.archived))).catch(() => {})
-    fetchAllPages((page, { page_size: pageSize } = {}) =>
-      crmApi.getMotifsPerte({ page, page_size: pageSize }).then((r) => r.data))
-      .then((rows) => setMotifOptions((Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((m) => !m.archived))).catch(() => {})
+    const complet = (get) => fetchAllPages((page, { page_size: pageSize } = {}) =>
+      get({ page, page_size: pageSize }).then((r) => r.data))
+      .then((rows) => (Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((x) => !x.archived))
+    lire('tags', () => complet(crmApi.getTags), setTagOptions)
+    lire('motifs de perte', () => complet(crmApi.getMotifsPerte), setMotifOptions)
+    if (peutAssignables) {
+      lire('responsables', () => crmApi.getAssignableUsers().then((r) => r.data.results ?? r.data), setUsers)
+    }
   }, [peutAssignables])
+  useEffect(() => { lireReferentiels() }, [lireReferentiels])
   // Racine de la fiche : les raccourcis (d/n/1-4, J/K) se taisent dès qu'une
   // boîte ouverte ne la contient pas (satellite posé par-dessus — incident
   // 02/10/2026, voir dialogueParDessus).
@@ -886,6 +897,13 @@ export default function LeadWorkspace({
             La fiche n’a pas pu être relue : certaines informations peuvent manquer ou ne plus être à jour.
           </span>
           <Button type="button" size="sm" variant="outline" onClick={() => loadFresh(leadId)}>Réessayer</Button>
+        </div>
+      )}
+
+      {refNonLus.length > 0 && (
+        <div className="lw-banner lw-banner--warning">
+          <NonCharge quoi={['tags', 'motifs de perte', 'responsables'].filter((n) => refNonLus.includes(n)).join(', ')}
+            onReessayer={() => lireReferentiels(refNonLus)} />
         </div>
       )}
 

@@ -8,6 +8,7 @@ import AttachmentsPanel from '../../../components/AttachmentsPanel'
 import recordsApi from '../../../api/recordsApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import TimelineTab from './TimelineTab'
+import NonCharge from './NonCharge'
 import DevisTab from './DevisTab'
 // VT5 — visite technique terrain (fondateur 2026-09-09) : bouton de création
 // depuis la fiche lead + liste des visites déjà planifiées.
@@ -26,6 +27,7 @@ import { ecrireStockage } from '../../../lib/stockageBestEffort.js'
 // création par le shell (LeadWorkspace ne rend `<ContextRail>` qu'en édition).
 
 const TAB_KEY = 'taqinor.lw.contextTab'
+const COMPTES = ['nombre d’activités', 'nombre de pièces']
 // T2-02 — un lien de notification ouvre un onglet précis (`?onglet=visite`).
 const ONGLETS_PAR_LIEN = ['visite', 'devis', 'historique', 'activites', 'pieces']
 const readTab = () => {
@@ -141,6 +143,12 @@ export default function ContextRail({
 
   const [openActivites, setOpenActivites] = useState(0)
   const [nbPieces, setNbPieces] = useState(0)
+  // Nombres dont la lecture a échoué : nommés sous les onglets, jamais tus.
+  const [nonComptes, setNonComptes] = useState([])
+  const noterCompte = useCallback((nom, rate) => setNonComptes((l) => {
+    const autres = l.filter((x) => x !== nom)
+    return rate ? COMPTES.filter((x) => x === nom || autres.includes(x)) : autres
+  }), [])
 
   // LW43 — garde d'identité : `requestedId` capturé À L'ENVOI, comparé au
   // VRAI courant (`leadIdRef`, tenu à jour à chaque rendu) — les compteurs
@@ -157,15 +165,18 @@ export default function ContextRail({
         if (leadIdRef.current !== requestedId) return
         const list = Array.isArray(rows) ? rows : (rows?.results ?? [])
         setOpenActivites(list.filter((a) => !a.done).length)
+        noterCompte('nombre d’activités', false)
       })
-      .catch(() => {})
+      .catch(() => { if (leadIdRef.current === requestedId) noterCompte('nombre d’activités', true) })
     fetchAllPages((page, { page_size: pageSize } = {}) =>
       recordsApi.getAttachments('crm.lead', requestedId, { page, page_size: pageSize }).then((r) => r.data))
       .then((rows) => {
-        if (leadIdRef.current === requestedId) setNbPieces((Array.isArray(rows) ? rows : (rows?.results ?? [])).length)
+        if (leadIdRef.current !== requestedId) return
+        setNbPieces((Array.isArray(rows) ? rows : (rows?.results ?? [])).length)
+        noterCompte('nombre de pièces', false)
       })
-      .catch(() => {})
-  }, [leadId])
+      .catch(() => { if (leadIdRef.current === requestedId) noterCompte('nombre de pièces', true) })
+  }, [leadId, noterCompte])
 
   useEffect(() => { loadCounts() }, [loadCounts])
 
@@ -182,6 +193,10 @@ export default function ContextRail({
     setLocalFor(leadId)
     setLocalComposer(state.composer)
     setLocalWa(state.wa)
+    // Les nombres du lead précédent ne sont pas ceux de celui-ci.
+    setOpenActivites(0)
+    setNbPieces(0)
+    setNonComptes([])
   }
 
   const composer = dispatch ? state.composer : localComposer
@@ -240,6 +255,7 @@ export default function ContextRail({
           {/* VT5 — visite technique terrain. */}
           <TabsTrigger value="visite">Visite</TabsTrigger>
         </TabsList>
+        {nonComptes.length > 0 && <NonCharge quoi={nonComptes.join(', ')} onReessayer={loadCounts} />}
 
         <TabsContent value="historique">
           <TimelineTab

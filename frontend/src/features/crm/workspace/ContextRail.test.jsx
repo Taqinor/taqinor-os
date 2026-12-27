@@ -320,3 +320,29 @@ describe('Rail de droite — la note garde sa place quand la conception arrive',
     }
   })
 })
+
+describe('ContextRail — compteurs non lus', () => {
+  const delaiDepasse = () => Promise.reject({ code: 'ECONNABORTED' })
+
+  it('lecture ratée : les deux nombres sont nommés « Non chargé », « Réessayer » les relit', async () => {
+    recordsApi.getActivities.mockImplementationOnce(delaiDepasse)
+    recordsApi.getAttachments.mockImplementationOnce(delaiDepasse)
+    renderWithStore(<ContextRail {...baseProps()} />)
+    await waitFor(() => expect(screen.getByText(/Non chargé : nombre d’activités, nombre de pièces/)).toBeInTheDocument())
+    expect(screen.getByRole('tab', { name: 'Activités' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Activités (1)' })).toBeInTheDocument())
+    expect(screen.getByRole('tab', { name: 'Pièces (1)' })).toBeInTheDocument()
+    expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument()
+  })
+
+  it('le nombre du lead précédent ne reste pas quand la lecture du suivant échoue', async () => {
+    const { rerender } = renderWithStore(<ContextRail {...baseProps()} />)
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Activités (1)' })).toBeInTheDocument())
+    recordsApi.getActivities.mockImplementation(delaiDepasse)
+    rerender(<Provider store={makeStore()}><ContextRail {...baseProps({ state: leadState({ id: 8 }) })} /></Provider>)
+    await waitFor(() => expect(screen.getByText(/Non chargé : nombre d’activités/)).toBeInTheDocument())
+    expect(screen.queryByRole('tab', { name: 'Activités (1)' })).not.toBeInTheDocument()
+    recordsApi.getActivities.mockImplementation(() => Promise.resolve({ data: [{ id: 1, done: false }, { id: 2, done: true }] }))
+  })
+})

@@ -7,6 +7,7 @@ import {
 import { describe, it, expect, vi } from 'vitest'
 import { screen, waitFor, fireEvent } from '@testing-library/react'
 import api from '../../../api/axios'
+import crmApi from '../../../api/crmApi'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
@@ -35,5 +36,22 @@ describe('Fiche lead — journal illisible', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Réessayer' })[0])
     await waitFor(() => expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument())
     expect(screen.getByText(/Aucun échange enregistré/)).toBeInTheDocument()
+  })
+})
+
+describe('Fiche lead — listes de référence illisibles', () => {
+  it('tags, motifs et responsables non lus sont nommés (délai dépassé), puis relus', async () => {
+    const delaiDepasse = () => Promise.reject({ code: 'ECONNABORTED' })
+    crmApi.getTags.mockImplementationOnce(delaiDepasse)
+    crmApi.getMotifsPerte.mockImplementationOnce(delaiDepasse)
+    crmApi.getAssignableUsers.mockImplementationOnce(delaiDepasse)
+    renderLeadWorkspace({ lead: LEAD_A }, 42, { role: 'admin' })
+    await waitFor(() => expect(screen.getByText(/Non chargé : tags, motifs de perte, responsables/))
+      .toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument())
+    expect(crmApi.getTags).toHaveBeenCalledTimes(2)
+    expect(crmApi.getMotifsPerte).toHaveBeenCalledTimes(2)
+    expect(crmApi.getAssignableUsers).toHaveBeenCalledTimes(2)
   })
 })
