@@ -202,7 +202,10 @@ export default function Produits() {
   const [q] = useSearchParams()
   // Liens du serveur (« à compléter » des devis) : le catalogue les lit, avec la même requête.
   if (q.has('ci') || q.has('pompage')) return <Navigate replace to={`/stock/catalogue?${q}`} />
-  if (q.get('produit')) return <Navigate replace to={`/stock/catalogue?produit=${encodeURIComponent(q.get('produit'))}`} />
+  if (q.get('produit')) {
+    const champ = q.get('champ') ? `&champ=${encodeURIComponent(q.get('champ'))}` : '' // L92K-5 — le champ visé suit
+    return <Navigate replace to={`/stock/catalogue?produit=${encodeURIComponent(q.get('produit'))}${champ}`} />
+  }
   if (q.get('scan') === '1') return <Navigate replace to="/stock/chercher?scan=1" />
   return <Ecran />
 }

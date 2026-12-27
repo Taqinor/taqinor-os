@@ -71,6 +71,12 @@ describe('ACAL1229 — le délai de la révision est celui du texte', () => {
     expect(config.timeout).toBeGreaterThanOrEqual(120000)
   })
 
+  it('L92K-4 — dupliquerVariante attend autant que le serveur (120 s ; 37 à 98 s mesurés)', async () => {
+    await ventesApi.dupliquerVariante(968, { variante_pct: 20, idempotency_key: 'k' })
+    expect(api.post).toHaveBeenLastCalledWith('/ventes/devis/968/dupliquer-variante/',
+      { variante_pct: 20, idempotency_key: 'k' }, { timeout: 120000 })
+  })
+
   it('ACAL1439 — un refus de révision n’ouvre pas le toast global : `reviserEtOuvrir` le dit lui-même', async () => {
     for (const corps of [undefined, { sur_la_conception: true }]) {
       await ventesApi.reviserDevis(12, corps)

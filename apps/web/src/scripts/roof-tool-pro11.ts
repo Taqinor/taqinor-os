@@ -84,7 +84,7 @@ import {
 import { isSimplePolygon, roofAreaLabel, zoomToFitRing, type LngLat } from '../lib/roof'; import { refusContour } from './roofPro11/traceValide'; // E110-3
 import { inferZoneFacingAmong } from '../lib/roofAdjacency';
 import { type Obstacle } from '../lib/obstacles';
-import { brancherRepliImagerie, buildSatelliteStyle, imageryAttribution, resolveImageryProvider } from '../lib/roofConfig';
+import { brancherRepliImagerie, imageryAttribution, resolveImageryProvider, styleDeDepart } from '../lib/roofConfig';
 import { type RoofTypeSelect } from '../lib/roofTypeSelect';
 import { type ScaledProduction, type PerKwcProduction, type SpecificDateProfile } from '../lib/productionEngine';
 import {
@@ -1313,17 +1313,14 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     ? [imageryAttribution(activeImageryProvider, opts.imagery)]
     : [];
 
+  const depart = styleDeDepart({ maptilerKey: opts.maptilerKey, mapboxToken: opts.mapboxToken, imagery: opts.imagery });
   const map = new maplibregl.Map({
     container: mapEl,
     // Imagerie satellite : Mapbox (Maxar Vivid, plus nette sur le Maroc) si un
     // token PUBLIC_MAPBOX_TOKEN est posé, sinon REPLI inchangé sur le style
     // hybride MapTiler. La géolocalisation/recherche reste sur MapTiler (clé
     // toujours requise) — Mapbox n'apporte QUE l'imagerie.
-    style: buildSatelliteStyle({
-      maptilerKey: opts.maptilerKey,
-      mapboxToken: opts.mapboxToken,
-      imagery: opts.imagery,
-    }) as maplibregl.StyleSpecification | string,
+    style: depart.style as maplibregl.StyleSpecification | string,
     center: MOROCCO_CENTER,
     zoom: 5,
     pitch: 0,
@@ -1339,7 +1336,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   });
   opts.onReady?.();
 
-  brancherRepliImagerie(map, setStatus, opts.maptilerKey); // ACAL377 — style refusé ⇒ fond de repli
+  brancherRepliImagerie(map, setStatus, opts.maptilerKey, depart.refusee); // ACAL377 — style refusé ⇒ fond de repli
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
   // W91 — bouton « ma position » : GeolocateControl natif de MapLibre (aucune dépendance
   // ajoutée). Sur `geolocate`, on recentre nous-mêmes en zoom 19 (le contrôle natif ne

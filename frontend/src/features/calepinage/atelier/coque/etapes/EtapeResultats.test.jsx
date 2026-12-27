@@ -707,7 +707,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const incomplete = (await screen.findAllByTestId('acal700-ligne')).find((l) => l.textContent.includes('onduleur'))
     expect(incomplete).not.toHaveTextContent('Aucun onduleur désigné')
     expect(incomplete).toHaveTextContent('Absent de la fiche du panneau')
-    expect(within(incomplete).getByRole('link', { name: 'Renseigner' }).getAttribute('href')).toBe('/stock')
+    expect(within(incomplete).getByRole('link', { name: 'Choisir le panneau' }).getAttribute('href')).toContain('/calepinage/1?')
     cleanup()
     // Un onduleur désigné (aucune ligne « matériel » à compléter) : le cas courant garde sa raison de fiche et « Renseigner ».
     servir(data)
@@ -715,7 +715,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const lignes2 = await screen.findAllByTestId('acal700-ligne')
     const fiche = lignes2.find((l) => l.textContent.includes('onduleur'))
     expect(fiche).toHaveTextContent('Absent de la fiche du panneau')
-    expect(within(fiche).getByRole('link', { name: 'Renseigner' })).toBeInTheDocument()
+    expect(within(fiche).getByRole('link', { name: 'Choisir le panneau' })).toBeInTheDocument()
   })
 
   it('ACAL1652 — deux étapes qui demandent le même champ : UNE ligne qui nomme les deux, un seul « à renseigner »', async () => {
