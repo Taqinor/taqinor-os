@@ -184,8 +184,8 @@ const LIBELLE_OPTION = { sans: 'option sans batterie', avec: 'option avec batter
    année » (maquette v2), même quand la conception est servie à côté : l'ancien nom « Production simulée de la pose » est retiré. */
 /** T4-X7-006 — « Réviser le devis » de la conception : ce que le serveur fait réellement. */
 const phraseReviserSurLaConception = (statut) => `Le devis ${etatDuDevis(statut)} n’est pas modifié : « Réviser le devis » en crée une `
-  + 'nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre '
-  + 'qu’en resynchronisant cette nouvelle version (étape Documents).'
+  + 'nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Si votre pose '
+  + 'demande d’autres lignes, « Resynchroniser le devis » (étape Documents) les montre avant de les changer.'
 
 /** ACAL2015 (C4-E5, D-ACAL-96) — LA conception (`conception` de `GET resultat/`) : UN chiffre de production, celui que le
     moteur unique a rangé ; un devis ENVOYÉ dont l'écart servi (`devis_envoye.ecart_devis`, lignes de ventes) porte la
@@ -304,7 +304,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
           {/* R28-3 (ACAL1956) — POURQUOI la pose en donne une autre : la phrase SERVIE (`devis_envoye.raison_ecart`), telle quelle. */}
           {envoye.raison_ecart?.phrase && <p className="cal-res-sourdine" data-zone="raison-ecart">{envoye.raison_ecart.phrase}</p>}
           {/* T4-X7-006 — ce que la révision fait VRAIMENT (`reviser_sur_la_conception`) : une copie du devis, remise sur
-              la conception du lead seulement si elle a changé depuis ce devis ; la pose n'y entre qu'en resynchronisant. */}
+              la conception du lead seulement si elle a changé depuis ce devis (L92J-3). */}
           <p className="cal-res-sourdine" data-zone="reviser-explique">
             {plusRecente ? (
               <>

@@ -1492,7 +1492,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     await waitFor(() => expect(JSON.parse(screen.getByTestId('lieu').dataset.etat)).toEqual({ versionCreee: { id: 99, reference: 'DEV-V2', version: 2 } }))
   })
 
-  it('T4-X7-006 — la révision est dite telle qu’elle est (copie remise sur la conception, la pose par la resynchronisation)', async () => {
+  it('T4-X7-006 — L92J-3 — la révision est dite telle qu’elle est (copie remise sur la conception, d’autres lignes montrées avant)', async () => {
     const bloc = SERVI()
     bloc.devis_envoye.ecart_devis = [LIGNE(), { ...LIGNE(), valeur: 'production_annuelle', devis: 6047, conception: 8198 }]
     servir({ ...JAMAIS(), conception: bloc })
@@ -1500,7 +1500,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     await screen.findByRole('link', { name: bloc.devis_envoye.reference })
     const phrase = document.querySelector('[data-zone="reviser-explique"]')
     expect(phrase).toHaveTextContent('copie de ce devis remise sur la conception du lead si elle a changé depuis')
-    expect(phrase).toHaveTextContent('Votre pose n’y entre qu’en resynchronisant cette nouvelle version')
+    expect(phrase).toHaveTextContent('Si votre pose demande d’autres lignes, « Resynchroniser le devis » (étape Documents) les montre avant de les changer.')
     expect(zone()).not.toHaveTextContent('crée une nouvelle version sur la conception.')
     // ACAL2077 — « Réviser le devis » suit la phrase sur la même ligne : le cadre du haut reste bas, l'axe des mois visible.
     expect(within(phrase).getByRole('button', { name: 'Réviser le devis' })).toBeInTheDocument()
