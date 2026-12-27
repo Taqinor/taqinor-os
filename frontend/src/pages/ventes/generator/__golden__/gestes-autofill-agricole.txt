@@ -45,9 +45,7 @@ Avec batterie
 Date de validité
 Lead &amp; Client
 Lead (point de départ)*
-span]:line-clamp-1 [&amp;>span]:text-left" id="gen-lead">
 — Sélectionner un lead —
-Khalid Golden — 3000 MAD/mois
 Téléphone
 …ou choisir un client directement (sans lead)
 — Sélectionner un client —
@@ -330,7 +328,6 @@ gen-num=Généré automatiquement
 #3=on [ ]
 #4=Auto
 gen-validite=
-#6=
 gen-tel=
 gen-adresse=
 gen-besoin-volume=120
@@ -353,9 +350,9 @@ gen-profondeur=
 gen-distance=
 hmt-detail=on [ ]
 gen-farm-surface=
+#28=
 #29=
 #30=
-#31=
 gen-farm-fuel=
 gen-eco-date=
 gen-eco-entretien=
@@ -371,7 +368,7 @@ mois-irr-9=on [ ]
 mois-irr-10=on [ ]
 mois-irr-11=on [ ]
 mois-irr-12=on [ ]
-#47=on [ ]
+#46=on [ ]
 gen-attestation-agricole=on [ ]
 gen-attestation-le=
 gen-attestation-signataire=
@@ -383,63 +380,47 @@ option-cable_descente=on [ ]
 gen-kwc-cible=9.94
 gen-nbpanneaux=14
 gen-panelw=710
-#59=on [ ]
-#60=Pompe immergée OSP 30/8 — 10 CV / 7.5 kW (3", 380V)
+#58=on [ ]
+#59=Pompe immergée OSP 30/8 — 10 CV / 7.5 kW (3", 380V)
 line-qty=1
-#62=0
-#63=20
+#61=0
+#62=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#65=VARIATEUR VEICHI SI23 7.5KW 380V
+#64=VARIATEUR VEICHI SI23 7.5KW 380V
 line-qty=1
-#67=0
-#68=20
+#66=0
+#67=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#70=Panneau 710W
+#69=Panneau 710W
 line-qty=14
-#72=0
-#73=20
+#71=0
+#72=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#75=Structure au sol
+#74=Structure au sol
 line-qty=14
-#77=0
-#78=20
+#76=0
+#77=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#80=Installation pompage
+#79=Installation pompage
 line-qty=1
-#82=0
-#83=20
+#81=0
+#82=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#85=Afficheur du variateur — prix à renseigner
+#84=Afficheur du variateur — prix à renseigner
 line-qty=1
-#87=0
-#88=20
+#86=0
+#87=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#90=Protections DC/AC — prix à renseigner
+#89=Protections DC/AC — prix à renseigner
 line-qty=1
-#92=0
-#93=20
+#91=0
+#92=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#95=0
+#94=0
+#95=
 #96=
-#97=
 == APPELS ==
 {
-  "crmApi.getClients": [
-    [
-      {
-        "page": 1,
-        "page_size": 50
-      }
-    ]
-  ],
-  "crmApi.getLeads": [
-    [
-      {
-        "page": 1,
-        "page_size": 50
-      }
-    ]
-  ],
   "stockApi.getPanneauParDefaut": [
     []
   ],

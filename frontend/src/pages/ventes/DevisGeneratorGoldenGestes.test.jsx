@@ -46,9 +46,6 @@ const bouton = (texte) => {
 const cliquer = async (el) => { await act(async () => { fireEvent.click(el) }) }
 const taper = async (el, valeur) => { await act(async () => { fireEvent.change(el, { target: { value: valeur } }) }) }
 
-// Le <select> natif caché du Select Radix porte `onValueChange` (CI #752).
-const selectNatifDe = (id) => document.getElementById(id)?.parentElement?.querySelector('select')
-
 const LEAD_KWH_INCOHERENT = {
   ...LEAD, id: 78, nom: 'Bennani', prenom: 'Kwh', facture_hiver: '300',
   conso_mensuelle_kwh: '5000',
@@ -280,7 +277,7 @@ describe('SPL41 — golden des gestes du générateur', () => {
   it('lead/client : chercher et choisir un client, nouveau client, puis choisir un lead', async () => {
     const vue = await monter('/ventes/devis/nouveau', {
       avant: ({ crmApi }) => {
-        crmApi.searchClients.mockResolvedValue({ data: [CLIENT] })
+        crmApi.getClients.mockResolvedValue({ data: [CLIENT] })
       },
     })
     await stable(vue)
@@ -300,9 +297,10 @@ describe('SPL41 — golden des gestes du générateur', () => {
       await stable(vue)
       fireEvent.keyDown(document.activeElement || document.body, { key: 'Escape' })
     }
-    // Lead choisi par le sélecteur (Radix → select natif caché).
-    const natif = selectNatifDe('gen-lead')
-    if (natif) await taper(natif, String(LEAD.id))
+    // Lead cherché au serveur puis choisi (lot 93, G1).
+    await cliquer(document.getElementById('gen-lead'))
+    await stable(vue)
+    await cliquer(document.querySelector('[role="option"]'))
     await figerGeste(vue, 'lead-client')
   }, 60000)
 
