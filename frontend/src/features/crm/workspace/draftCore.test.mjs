@@ -21,6 +21,7 @@ import {
   CHAMPS_SITE,
   CHAMPS_ENSEMBLE,
   champsMisEnCause,
+  clesRetenues,
   usersAvecResponsable,
   DEFAULT_CANAL,
 } from './draftCore.js'
@@ -441,4 +442,16 @@ test('champs mis en cause — un champ sans groupe est seul ; un refus sans cham
   for (const rien of [{ detail: 'Verrouillé.' }, { non_field_errors: REFUS }, { error: {} }, { ville: REFUS }, REFUS, 'texte', null]) {
     assert.deepEqual(champsMisEnCause(rien, envoyes), [])
   }
+})
+
+// L5F-137 — un champ mis de côté attend un vrai changement de la saisie, ou de son groupe.
+test('champ mis de côté — retenu tant que rien ne change ; un nombre égal écrit autrement est une correction', () => {
+  const saisi = { gps_lat: '33.5731100', gps_lng: '-7.5', note: 'a' }
+  const cles = ['gps_lat', 'gps_lng']
+  let s = reducer(editState({ draft: saisi }), { type: 'FLUSH_START', keys: Object.keys(saisi) })
+  s = reducer(s, { type: 'FLUSH_ERROR', error: 'refus', ecartes: { cles, erreurs: { gps_lat: { brut: REFUS, texte: 'refus' } } } })
+  assert.deepEqual(clesRetenues(s), cles)
+  assert.deepEqual(clesRetenues(reducer(s, { type: 'SET_FIELD', key: 'note', value: 'b' })), cles)
+  assert.deepEqual(clesRetenues(reducer(s, { type: 'SET_FIELD', key: 'gps_lat', value: '33.57311' })), [])
+  assert.deepEqual(clesRetenues(reducer(s, { type: 'ABANDONNER' })), [])
 })

@@ -239,12 +239,12 @@ describe('refus 400 ou 409 — un message, la saisie reste, « Réessayer » ren
     expect(JSON.parse(sessionStorage.getItem('taqinor.lead.draft.1'))).toEqual({ draft: { gps_lat: REFUSEE }, note: '' })
   })
 
-  it('le refus ne retient que SA charge : un autre champ modifié fait repartir les deux', async () => {
+  it('le refus ne retient que SA charge : un autre champ modifié part seul', async () => {
     const { result } = await refuser()
     act(() => { result.current.setField('nom', 'Ali B') })
     await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
     expect(crmApi.updateLead).toHaveBeenCalledTimes(2)
-    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { gps_lat: REFUSEE, nom: 'Ali B' })
+    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { nom: 'Ali B' })
   })
 
   it('tel quel : une panne (ni 400 ni 409) n’est pas un refus, l’envoi repart seul toutes les 1,5 s avec un message à chaque fois', async () => {
@@ -264,5 +264,189 @@ describe('refus 400 ou 409 — un message, la saisie reste, « Réessayer » ren
     expect(toast.error).toHaveBeenCalledTimes(4)
     expect(crmApi.updateLead.mock.calls.every(([id, corps]) => id === 1 && corps.gps_lat === REFUSEE)).toBe(true)
     expect(result.current.field('gps_lat')).toBe(REFUSEE)
+  })
+})
+
+// L5F-137 — un champ faux n'en retient plus d'autres. Le serveur factice refuse un e-mail sans « @ » et une plage de 0 h,
+// avec l'enveloppe `error` que l'ERP joint à ses erreurs par champ ; il accepte le reste et compte les corps reçus.
+describe('L5F-137 — le champ refusé est mis de côté, les autres partent aussitôt', () => {
+  const FICHE = { ...LEAD, email: '', facture_hiver: null, note: '', heure_debut: 7, heure_fin: 18 }
+  const FAUX = 'essai-sans-arobase'
+  const refus = (status, champs) => Promise.reject({ response: { status, data: {
+    ...champs, error: { code: 'validation_error', message: 'Refusé', fields: champs, request_id: 'r1' },
+  } } })
+  let base
+  const corps = () => crmApi.updateLead.mock.calls.map(([, c]) => c)
+  const miroir = () => JSON.parse(sessionStorage.getItem('taqinor.lead.draft.1'))?.draft
+  const attendre = (ms = 1500) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const taper = (h, valeurs) => act(() => { Object.entries(valeurs).forEach(([k, v]) => h.result.current.setField(k, v)) })
+  const ouvrir = (options = {}) => renderHook(() => useLeadDraft(FICHE, { mode: 'edit', currentUserId: 42, ...options }))
+  const accepter = (id, envoye) => {
+    base = { ...base, ...envoye, date_modification: `d${crmApi.updateLead.mock.calls.length}` }
+    return Promise.resolve({ data: { ...base } })
+  }
+  const serveur = (id, envoye) => {
+    if (envoye.email && !envoye.email.includes('@')) return refus(400, { email: ['Saisissez une adresse e-mail valide.'] })
+    const { heure_debut: debut, heure_fin: fin } = { ...base, ...envoye }
+    if (String(debut) === String(fin)) return refus(409, { heure_fin: ['plage de 0 h'] })
+    return accepter(id, envoye)
+  }
+  beforeEach(() => { base = { ...FICHE }; crmApi.updateLead.mockImplementation(serveur) })
+
+  it('e-mail faux, facture et note : un refus puis un envoi réussi, seul l’e-mail reste en erreur', async () => {
+    const onFieldErrors = vi.fn(); const onFieldsSaved = vi.fn(); const onSaved = vi.fn()
+    const h = ouvrir({ onFieldErrors, onFieldsSaved, onSaved })
+    taper(h, { email: FAUX, facture_hiver: '900', note: 'Rappeler jeudi' })
+    await attendre()
+    expect(corps()).toEqual([
+      { email: FAUX, facture_hiver: '900', note: 'Rappeler jeudi' },
+      { facture_hiver: '900', note: 'Rappeler jeudi' },
+    ])
+    expect(base).toMatchObject({ facture_hiver: '900', note: 'Rappeler jeudi', email: '' })
+    expect(h.result.current.state.draft).toEqual({ email: FAUX })
+    expect(miroir()).toEqual({ email: FAUX })
+    expect(h.result.current.saveState).toBe('error')
+    expect(h.result.current.state.saveError).toContain(fieldLabels.email.label)
+    expect(onFieldErrors).toHaveBeenCalledTimes(1)
+    expect(onFieldsSaved.mock.calls).toEqual([[['facture_hiver', 'note']]])   // l'alerte de l'e-mail n'est pas effacée
+    expect(onSaved).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    await attendre(15000)
+    expect(corps()).toHaveLength(2)
+  })
+
+  it('une saisie de plus part sans l’e-mail ; l’e-mail corrigé part seul et l’erreur tombe', async () => {
+    const onFieldsSaved = vi.fn()
+    const h = ouvrir({ onFieldsSaved })
+    taper(h, { email: FAUX, note: 'a' })
+    await attendre()
+    taper(h, { societe: 'Essai' })
+    await attendre()
+    expect(corps().slice(2)).toEqual([{ societe: 'Essai' }])
+    expect(h.result.current.saveState).toBe('error')
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    taper(h, { email: 'essai@example.com' })
+    await attendre()
+    expect(corps().slice(3)).toEqual([{ email: 'essai@example.com' }])
+    expect(h.result.current.saveState).toBe('saved')
+    expect(h.result.current.dirty).toBe(false)
+    expect(onFieldsSaved).toHaveBeenLastCalledWith(['email'])
+    expect(miroir()).toBeUndefined()
+  })
+
+  it('les heures voyagent ensemble : la plage refusée attend entière, corriger le début renvoie les deux', async () => {
+    const h = ouvrir()
+    taper(h, { heure_debut: '8', heure_fin: '8', note: 'a' })
+    await attendre()
+    expect(corps().slice(1)).toEqual([{ note: 'a' }])
+    expect(h.result.current.state.draft).toEqual({ heure_debut: '8', heure_fin: '8' })
+    taper(h, { heure_debut: '6' })
+    await attendre()
+    expect(corps().slice(2)).toEqual([{ heure_debut: '6', heure_fin: '8' }])
+    expect(h.result.current.saveState).toBe('saved')
+  })
+
+  it('le début remis à l’heure enregistrée libère la fin', async () => {
+    const h = ouvrir()
+    taper(h, { heure_debut: '8', heure_fin: '8' })
+    await attendre()
+    taper(h, { heure_debut: 7 })
+    await attendre()
+    expect(corps().slice(1)).toEqual([{ heure_fin: '8' }])
+    expect(h.result.current.saveState).toBe('saved')
+  })
+
+  it('deux refus à la suite (400 puis 409) : le reste est enregistré, chaque champ garde son erreur', async () => {
+    const onFieldErrors = vi.fn()
+    const h = ouvrir({ onFieldErrors })
+    taper(h, { email: FAUX, heure_fin: '7', note: 'a' })
+    await attendre()
+    expect(corps().slice(1)).toEqual([{ heure_fin: '7', note: 'a' }, { note: 'a' }])
+    expect(onFieldErrors.mock.lastCall[0]).toMatchObject({ email: ['Saisissez une adresse e-mail valide.'], heure_fin: ['plage de 0 h'] })
+    // L'heure corrigée est enregistrée : le message ne parle plus que de l'e-mail.
+    taper(h, { heure_fin: '19' })
+    await attendre()
+    expect(h.result.current.state.draft).toEqual({ email: FAUX })
+    expect(h.result.current.saveState).toBe('error')
+    expect(h.result.current.state.saveError).toContain(fieldLabels.email.label)
+    await attendre(15000)
+    expect(corps()).toHaveLength(4)
+  })
+
+  it('deux champs refusés, l’un remis à sa valeur : son alerte tombe, l’autre reste en erreur', async () => {
+    crmApi.updateLead.mockImplementation((id, envoye) => (
+      envoye.email ? refus(400, { email: ['E-mail faux.'], heure_fin: ['Heure fausse.'] }) : accepter(id, envoye)))
+    const onFieldsSaved = vi.fn()
+    const h = ouvrir({ onFieldsSaved })
+    taper(h, { email: FAUX, heure_fin: '99', note: 'a' })
+    await attendre()
+    onFieldsSaved.mockClear()
+    taper(h, { email: '' })
+    await attendre(15000)
+    expect(onFieldsSaved.mock.calls).toEqual([[['email']]])
+    expect(h.result.current.saveState).toBe('error')
+    expect(h.result.current.state.saveError).toContain('Heure fausse.')
+    expect(h.result.current.state.saveError).not.toContain('E-mail faux.')
+    expect(corps()).toHaveLength(2)
+  })
+
+  it('l’e-mail corrigé PENDANT l’envoi refusé repart avec les autres, sans attendre', async () => {
+    let rendre
+    crmApi.updateLead.mockImplementationOnce(() => new Promise((_, ko) => { rendre = ko }))
+    const h = ouvrir()
+    taper(h, { email: FAUX, note: 'a' })
+    await attendre()
+    taper(h, { email: 'essai@example.com' })
+    await act(async () => { await refus(400, { email: ['E-mail faux.'] }).catch(rendre) })
+    expect(corps().slice(1)).toEqual([{ email: 'essai@example.com', note: 'a' }])
+    expect(h.result.current.saveState).toBe('saved')
+  })
+
+  it('« Réessayer » renvoie tout, l’e-mail compris ; il rend `false` tant qu’un champ reste refusé', async () => {
+    const h = ouvrir()
+    taper(h, { email: FAUX, note: 'a' })
+    await attendre()
+    taper(h, { societe: 'Essai' })
+    let rendu
+    await act(async () => { rendu = await h.result.current.retry() })
+    expect(corps().slice(2)).toEqual([{ email: FAUX, societe: 'Essai' }, { societe: 'Essai' }])
+    expect(rendu).toBe(false)
+    expect(h.result.current.state.draft).toEqual({ email: FAUX })
+  })
+
+  it('fiche fermée avec un e-mail refusé et une saisie neuve : seule la saisie neuve part, l’e-mail reste en session', async () => {
+    const h = ouvrir()
+    taper(h, { email: FAUX, note: 'a' })
+    await attendre()
+    taper(h, { societe: 'Essai' })
+    await act(async () => { h.unmount(); await vi.advanceTimersByTimeAsync(0) })
+    expect(corps().slice(2)).toEqual([{ societe: 'Essai' }])
+    expect(miroir()).toEqual({ email: FAUX })
+  })
+
+  it('fiche quittée pendant l’envoi refusé : les autres champs partent quand même, rien ne s’affiche sur la suivante', async () => {
+    let rendre
+    crmApi.updateLead.mockImplementationOnce(() => new Promise((_, ko) => { rendre = ko }))
+    const h = renderHook(({ lead }) => useLeadDraft(lead, { mode: 'edit', currentUserId: 42 }), { initialProps: { lead: FICHE } })
+    taper(h, { email: FAUX, note: 'a' })
+    await attendre()
+    await act(async () => { h.rerender({ lead: { ...FICHE, id: 2 } }) })
+    await act(async () => { await refus(400, { email: ['E-mail faux.'] }).catch(rendre) })
+    expect(crmApi.updateLead.mock.calls.slice(1)).toEqual([[1, { note: 'a' }]])
+    expect(miroir()).toEqual({ email: FAUX })
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(h.result.current.saveState).toBe('idle')
+  })
+
+  it('« perdu » sans motif et e-mail refusé : ni l’un ni l’autre ne repart à chaque frappe', async () => {
+    const h = ouvrir()
+    taper(h, { email: FAUX, note: 'a' })
+    await attendre()
+    taper(h, { perdu: true })
+    await attendre(6000)
+    expect(corps()).toHaveLength(2)
+    taper(h, { motif_perte: 'Prix' })
+    await attendre()
+    expect(corps().slice(2)).toEqual([{ perdu: true, motif_perte: 'Prix' }])
   })
 })

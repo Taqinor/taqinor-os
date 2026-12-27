@@ -241,6 +241,50 @@ export function champsMisEnCause(reponse, envoyes) {
   return envoyes.filter((k) => groupeDe(k).some((membre) => has(reponse, membre)))
 }
 
+// L5F-137 — les champs MIS DE CÔTÉ après un refus (`state.ecartes`) : `valeurs` = la valeur refusée de chacun et celle de
+// son groupe à ce moment-là, `erreurs` = { champ nommé: { brut, texte } }, `message` = le texte du dernier refus.
+// Un champ mis de côté attend tant que ni lui ni son groupe n'a changé. La comparaison d'une saisie est STRICTE :
+// « 33.5731100 » refusé puis corrigé en « 33.57311 » est une correction, même si le nombre est égal.
+export function clesRetenues(state) {
+  const { valeurs } = state.ecartes || {}
+  if (!valeurs) return []
+  const inchangee = (k) => has(valeurs, k) && (has(state.draft, k)
+    ? JSON.stringify(state.draft[k]) === JSON.stringify(valeurs[k])
+    : canonEq(getField(state, k), valeurs[k]))
+  return dirtyKeys(state).filter((k) => groupeDe(k).every(inchangee))
+}
+
+// Les erreurs du serveur qui valent encore : celles d'un champ toujours mis de côté (ou de son groupe).
+export function erreursRetenues(state) {
+  const retenues = clesRetenues(state)
+  return Object.fromEntries(Object.entries(state.ecartes?.erreurs || {})
+    .filter(([nom]) => groupeDe(nom).some((k) => retenues.includes(k))))
+}
+
+function mettreDeCote(state, { cles, erreurs }, message) {
+  const valeurs = { ...state.ecartes?.valeurs }
+  for (const k of cles.flatMap(groupeDe)) valeurs[k] = has(state.inflight, k) ? state.inflight[k] : getField(state, k)
+  return { valeurs, erreurs: { ...erreursRetenues(state), ...erreurs }, message }
+}
+
+// Après un envoi réussi ou une saisie remise à sa valeur : s'il reste des champs mis de côté, la fiche reste en erreur et
+// le message ne parle que d'eux ; sinon `propre` s'applique.
+function apresRefus(state, propre) {
+  if (!clesRetenues(state).length) return { ...state, ...propre, saveError: null, refused: null, ecartes: null }
+  const erreurs = erreursRetenues(state)
+  const noms = Object.keys(erreurs)
+  const message = noms.length === Object.keys(state.ecartes.erreurs).length
+    ? state.ecartes.message : erreurs[noms[0]]?.texte ?? state.ecartes.message
+  return { ...state, saveState: 'error', saveError: message, refused: null, ecartes: { ...state.ecartes, erreurs, message } }
+}
+
+// Rien à renvoyer tout seul : la charge entière a été refusée telle quelle, ou il ne reste que des champs mis de côté.
+export function chargeDejaRefusee(state) {
+  const sales = dirtyKeys(state)
+  if (!sales.length) return false
+  return (!!state.refused && state.refused === signatureCharge(state)) || clesRetenues(state).length === sales.length
+}
+
 // VX249(b) — un champ « suggéré » : à la CRÉATION uniquement, une valeur par
 // défaut VX93 (owner=moi, dernière ville) non encore touchée. Dérivé de l'état
 // (pas d'état `touched` séparé) : dès que l'utilisateur édite, la clé entre
@@ -565,6 +609,7 @@ export function initState({
     saveState: 'idle',       // 'idle' | 'saving' | 'saved' | 'error'
     saveError: null,
     refused: null,           // ALEA18 — signature de la charge refusée en 400 | null
+    ecartes: null,           // L5F-137 — champs mis de côté après un refus (cf. clesRetenues) | null
     stale: null,             // { theirs, at } | null (garde VX243c, keyée)
     nonRelue: false,         // MAJEUR2 — la dernière relecture de la fiche a échoué : l'écran le dit
     restored,                // chip « Brouillon restauré »
@@ -622,16 +667,13 @@ export function applyFlushSuccess(state, res) {
     // champ lit désormais la valeur (canonisée) du serveur.
     if (draft[k] === inflight[k]) delete draft[k]
   }
-  return {
+  return apresRefus({
     ...state,
     server: fusionnerServeur(state.server, res),
     draft,
     inflight: null,
-    saveState: 'saved',
-    saveError: null,
-    refused: null,
     restored: false,
-  }
+  }, { saveState: 'saved' })
 }
 
 // ── Le réducteur PUR ─────────────────────────────────────────────────────────
@@ -652,7 +694,7 @@ export function reducer(state, action) {
 
     // MAJEUR2 — « Abandonner » : la saisie de cette fiche est jetée, rien ne reste à envoyer.
     case 'ABANDONNER':
-      return { ...state, draft: {}, inflight: null, saveState: 'idle', saveError: null, refused: null, restored: false }
+      return { ...state, draft: {}, inflight: null, saveState: 'idle', saveError: null, refused: null, ecartes: null, restored: false }
 
     case 'SET_FIELD': {
       const { key, value } = action
@@ -696,6 +738,7 @@ export function reducer(state, action) {
         saveState: 'error',
         saveError: action.error || "Échec d'enregistrement",
         refused: action.refused ?? null,
+        ecartes: action.ecartes ? mettreDeCote(state, action.ecartes, action.error) : state.ecartes ?? null,
       }
     }
 
@@ -722,7 +765,11 @@ export function reducer(state, action) {
     // R44-4 — la saisie refusée est revenue à la valeur enregistrée : plus rien à envoyer, l'erreur tombe.
     case 'REFUS_RESOLU':
       if (state.saveState !== 'error') return state
-      return { ...state, saveState: 'idle', saveError: null, refused: null }
+      return apresRefus(state, { saveState: 'idle' })
+
+    // « Réessayer » : les champs mis de côté repartent avec le reste.
+    case 'OUBLIER_ECARTES':
+      return { ...state, ecartes: null }
 
     case 'SET_COMPOSER':
       return { ...state, composer: { ...state.composer, ...(action.patch || {}) } }

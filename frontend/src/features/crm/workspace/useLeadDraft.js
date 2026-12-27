@@ -7,6 +7,7 @@ import {
   reducer, initState, getField, isDirty, dirtyKeys, isSuggested, signatureCharge,
   toPayload, chargeCreation,
   CLES_DETAIL_CALCULEES,
+  champsMisEnCause, clesRetenues, erreursRetenues, chargeDejaRefusee,
 } from './draftCore'
 import { refusEtape } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
@@ -104,6 +105,15 @@ function messageChampErreur(data) {
   const suffixe = reste > 0 ? ` (+ ${reste} autre${reste > 1 ? 's' : ''})` : ''
   return `Non enregistré — « ${label} » : ${msg}${suffixe}`
 }
+
+// L5F-137 — le refus d'un envoi, champ par champ : la valeur du serveur, et la phrase à montrer si ce champ reste seul fautif.
+const RESTE = 'reste'
+function erreursParChamp(data, envoyes) {
+  return Object.fromEntries(Object.keys(data).filter((k) => champsMisEnCause({ [k]: data[k] }, envoyes).length)
+    .map((k) => [k, { brut: data[k], texte: messageChampErreur({ [k]: data[k] }) }]))
+}
+const alertesRetenues = (etat) => Object.fromEntries(
+  Object.entries(erreursRetenues(etat)).map(([k, { brut }]) => [k, brut]))
 
 export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUserId = null, onSaved, onFieldErrors, onFieldsSaved } = {}) {
   const [state, afficher] = useState(() => {
@@ -226,8 +236,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // R43-7 — champs du dernier refus (400/409) : le succès SUIVANT efface aussi leur alerte, même si le champ n'est plus
   // envoyé (valeur remise à celle du serveur) — sinon « … plage de 0 h » survivait à l'enregistrement réussi.
   const refusesRef = useRef([])
-  // Au départ : le corps est ce que l'utilisateur veut MAINTENANT pour ce lead. Rend `true` si tout est enregistré.
-  const envoyerChamps = useCallback(async (id) => {
+  // UN envoi. Au départ : le corps est ce que l'utilisateur veut MAINTENANT pour ce lead. Rend `true` si tout est enregistré,
+  // `RESTE` si le refus a mis des champs de côté et que d'autres peuvent partir.
+  const envoyerUneFois = useCallback(async (id) => {
     const affichee = () => stateRef.current.leadId === id
     const etat = etatDe(id)
     let keys = etat ? dirtyKeys(etat) : []
@@ -235,14 +246,22 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     // Règle métier (critique Fable #6) : « perdu » sans motif ne part JAMAIS —
     // l'ancien formulaire bloquait la soumission ; en autosauvegarde on retient
     // la clé et on marque le champ motif jusqu'à ce qu'il soit rempli.
-    if (keys.includes('perdu') && getField(etat, 'perdu')
-        && !String(getField(etat, 'motif_perte') || '').trim()) {
+    const motifManquant = keys.includes('perdu') && getField(etat, 'perdu')
+      && !String(getField(etat, 'motif_perte') || '').trim()
+    if (motifManquant) {
       keys = keys.filter((k) => k !== 'perdu')
-      if (affichee()) onFieldErrorsRef.current?.({ motif_perte: 'Motif requis pour marquer le lead perdu.' })
+      if (affichee()) {
+        onFieldErrorsRef.current?.({ ...alertesRetenues(etat), motif_perte: 'Motif requis pour marquer le lead perdu.' })
+      }
       if (!keys.length) return false
     }
+    // L5F-137 — les champs mis de côté n'accompagnent jamais les autres (ils les feraient refuser). Seuls, ils ne repartent
+    // que sur un geste (« Réessayer », sortie, étape).
+    const retenues = clesRetenues(etat)
+    const libres = keys.filter((k) => !retenues.includes(k))
+    if (libres.length) keys = libres
+    else if (motifManquant) return false
     const signature = signatureCharge(etat)   // ALEA18 — charge telle que tentée
-    if (!affichee() && etat.refused === signature) return false  // refusée depuis que la fiche est quittée : le miroir la garde
     const subset = {}
     for (const k of keys) subset[k] = etat.draft[k]
     agir(id, { type: 'FLUSH_START', keys })
@@ -252,8 +271,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // ALEA18 — un enregistrement réussi EFFACE l'erreur périmée sous les
       // champs qu'il vient d'écrire (jamais celle d'un champ non envoyé).
       if (affichee()) {
-        onFieldsSavedRef.current?.([...new Set([...keys, ...refusesRef.current])])
-        refusesRef.current = []
+        const encore = clesRetenues(etatDe(id))
+        onFieldsSavedRef.current?.([...new Set([...keys, ...refusesRef.current])].filter((k) => !encore.includes(k)))
+        refusesRef.current = encore
       }
       // Écho serveur pour NOTRE lead uniquement (une réponse d'un autre lead
       // est jetée par le réducteur, on ne touche alors ni le miroir ni onSaved).
@@ -268,7 +288,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         }
         onSavedRef.current?.(res)
       }
-      return true
+      return !clesRetenues(etatDe(id) ?? {}).length
     } catch (err) {
       // RÈGLE FONDATEUR 08/09/2026 — le message NOMME le champ fautif quand la
       // réponse 400 en porte un exploitable (messageChampErreur ci-dessus) ;
@@ -284,19 +304,37 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const refuse400 = err?.response?.status === 400 || err?.response?.status === 409
       const champErreur = refuse400 ? messageChampErreur(err.response.data) : null
       const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
-      agir(id, { type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
+      // L5F-137 — les champs que le serveur met en cause attendent leur correction ; s'il n'en désigne aucun, rien n'est
+      // isolable et toute la charge attend, comme avant.
+      const enCause = refuse400 ? champsMisEnCause(err.response.data, keys) : []
+      agir(id, {
+        type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null,
+        ecartes: enCause.length ? { cles: enCause, erreurs: erreursParChamp(err.response.data, keys) } : null,
+      })
+      const apres = etatDe(id) ?? {}
+      const suite = enCause.length && !chargeDejaRefusee({ ...apres, refused: null }) ? RESTE : false
       // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
-      if (!affichee()) return false
+      if (!affichee()) return suite
       toast.error(message)
-      if (refuse400) refusesRef.current = keys
+      if (refuse400) refusesRef.current = [...new Set([...(enCause.length ? enCause : keys), ...clesRetenues(apres)])]
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
       // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
       if (refuse400 && err.response.data) {
-        onFieldErrorsRef.current?.(err.response.data)
+        onFieldErrorsRef.current?.(retenues.length && enCause.length
+          ? { ...alertesRetenues(apres), ...err.response.data } : err.response.data)
       }
-      return false
+      return suite
     }
   }, [agir, etatDe, patcher, relire])
+  // L5F-137 — après un refus, les champs non mis en cause repartent AUSSITÔT, dans le même tour de file (la fiche peut être
+  // quittée entre-temps). Chaque refus met au moins un champ de côté : la suite s'arrête.
+  const envoyerChamps = useCallback(async (id) => {
+    const etat = etatDe(id)
+    if (stateRef.current.leadId !== id && etat && chargeDejaRefusee(etat)) return false  // refusée depuis que la fiche est quittée : le miroir la garde
+    let issue
+    do { issue = await envoyerUneFois(id) } while (issue === RESTE)
+    return issue
+  }, [envoyerUneFois, etatDe])
   // Jamais plus d'UNE écriture de champs en file par lead : une demande de plus rejoint celle qui attend, puisqu'elle
   // enverra de toute façon la dernière valeur voulue.
   const enregistrer = useCallback((id) => {
@@ -342,7 +380,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   }, [agir, etatDe, enregistrer])
 
   // « Réessayer » (bandeau d'erreur) et « Enregistrer quand même » (bandeau stale).
-  const retry = useCallback(() => flush({ force: true }), [flush])
+  const retry = useCallback(() => {
+    dispatch({ type: 'OUBLIER_ECARTES' })   // L5F-137 — un geste : le champ mis de côté est retenté avec le reste
+    return flush({ force: true })
+  }, [dispatch, flush])
   const saveAnyway = useCallback(() => { dispatch({ type: 'CLEAR_STALE' }); return flush({ force: true }) }, [dispatch, flush])
   const dismissStale = useCallback(() => dispatch({ type: 'CLEAR_STALE' }), [dispatch])
   const clearRestored = useCallback(() => dispatch({ type: 'CLEAR_RESTORED' }), [dispatch])
@@ -523,7 +564,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   const draftDirty = isDirty(state)
   // ALEA18 — charge déjà refusée en 400 et brouillon inchangé (scalaire dérivé :
   // seul ce booléen entre dans les deps de l'effet).
-  const chargeRefusee = !!state.refused && state.refused === signatureCharge(state)
+  const chargeRefusee = chargeDejaRefusee(state)
   useEffect(() => {
     if (state.mode !== 'edit') return undefined
     if (!draftDirty || state.inflight) return undefined
@@ -539,15 +580,17 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   }, [state.mode, state.draft, draftDirty, state.inflight, chargeRefusee, state.restored, state.touched, flush])
 
   // R44-4 — plage refusée (8 → 8) puis heure remise à la valeur enregistrée (22) : aucun PATCH ne part (rien de sale),
-  // donc aucun succès n'effaçait l'alerte « plage de 0 h ». Dès qu'aucun champ refusé n'est plus sale, l'alerte tombe.
+  // donc aucun succès n'effaçait l'alerte « plage de 0 h ». L'alerte d'un champ refusé tombe dès
+  // qu'il n'est plus sale ; le chip, quand plus aucun ne l'est (L5F-137 : sinon il ne parle que de ceux qui restent).
   useEffect(() => {
     const st = stateRef.current
     if (st.mode !== 'edit' || st.inflight || !refusesRef.current.length) return
     const sales = dirtyKeys(st)
-    if (refusesRef.current.some((k) => sales.includes(k))) return
-    onFieldsSavedRef.current?.([...refusesRef.current])
-    refusesRef.current = []
-    dispatch({ type: 'REFUS_RESOLU' })
+    const resolus = refusesRef.current.filter((k) => !sales.includes(k))
+    if (!resolus.length) return
+    onFieldsSavedRef.current?.(resolus)
+    refusesRef.current = refusesRef.current.filter((k) => sales.includes(k))
+    if (!refusesRef.current.length || clesRetenues(st).length) dispatch({ type: 'REFUS_RESOLU' })
   }, [state.draft, state.inflight, dispatch])
 
   // ── AERR108 — démontage / changement de lead : le brouillon part ───────────
@@ -559,7 +602,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   useEffect(() => () => {
     const st = stateRef.current
     if (st.mode !== 'edit' || !isDirty(st)) return
-    if (st.refused && st.refused === signatureCharge(st)) return  // ALEA18
+    if (chargeDejaRefusee(st)) return  // ALEA18
     if (st.restored && !st.touched) return  // R5A-N5b — brouillon restauré, aucun geste : rien ne part, le miroir le garde
     flushRef.current({})
   }, [lead?.id, mode])
