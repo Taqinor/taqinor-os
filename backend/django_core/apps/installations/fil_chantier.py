@@ -17,6 +17,7 @@ from apps.ventes.selectors import factures_de_la_vente, paiements_des_factures
 from .carte_chantier import comptes_materiel, prestations_parmi
 from .nom_client import nom_personne as _nom_personne
 from .photos_client import nombre_de_photos
+from .pieces_retirees import sans_pieces_retirees
 from .prochaine_action import voit_montants_vente
 from .selectors import chantier_photos
 
@@ -169,11 +170,22 @@ def _journal(installation, user=None):
                           auteur=_nom(a.user))
 
 
+def _retraits(n, retirees):
+    """Ce qui a quitté la fiche depuis l'ajout ; ``None`` si tout y est."""
+    if not retirees:
+        return None
+    if retirees < n:
+        return f"dont {retirees} retirée{'s' if retirees > 1 else ''} depuis"
+    return 'retirées depuis' if n > 1 else 'retirée depuis'
+
+
 def _photos(photos):
     """Une entrée par jour et par auteur : « 9 photos ajoutées » + au plus
     ``MAX_VIGNETTES`` vignettes (ACHT1413). L'URL est celle que sert
     ``records`` (``AttachmentSerializer``, même origine, lisible par tout rôle
-    qui lit la fiche), jamais une adresse fabriquée ici ; le compte reste ``n``."""
+    qui lit la fiche), jamais une adresse fabriquée ici ; le compte reste ``n``.
+    Une photo retirée de la fiche reste comptée (elle a bien été ajoutée), sans
+    vignette : le détail dit combien sont parties."""
     from apps.records.selectors import nom_lu
     from apps.records.serializers import AttachmentSerializer
     url_de = AttachmentSerializer().get_url
@@ -183,12 +195,14 @@ def _photos(photos):
         groupes.setdefault(cle, []).append(p)
     for lot in groupes.values():
         n = len(lot)
+        sur_la_fiche = [p for p in lot if not p.est_retiree]
         yield _entree(f'photo-{lot[0].id}', 'photo', lot[0].created_at,
                       f"{n} photo{'s' if n > 1 else ''} ajoutée{'s' if n > 1 else ''}",
+                      _retraits(n, n - len(sur_la_fiche)),
                       auteur=_nom(lot[0].uploaded_by),
                       vignettes=[{'id': p.id, 'url': url_de(p),
                                   'nom': nom_lu(p)}
-                                 for p in lot[:MAX_VIGNETTES]])
+                                 for p in sur_la_fiche[:MAX_VIGNETTES]])
 
 
 def _materiel(bons):
@@ -238,7 +252,7 @@ def _nombre_documents(installation):
 
     from apps.records.models import Attachment
     from .documents_vente import nombre_de_documents
-    pieces = (Attachment.objects
+    pieces = (sans_pieces_retirees(Attachment.objects)
               .filter(company_id=installation.company_id, object_id=installation.id,
                       content_type=ContentType.objects.get_for_model(installation))
               .exclude(mime__startswith='image/').count())
@@ -246,7 +260,7 @@ def _nombre_documents(installation):
 
 
 def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
-    photos = list(chantier_photos(installation.company, installation.id)
+    photos = list(chantier_photos(installation.company, installation.id, avec_retirees=True)
                   .select_related('uploaded_by'))
     bons = bcf_du_chantier(installation, avec_jours=True)
     entrees = [*_journal(installation, user), *_photos(photos), *_materiel(bons)]
@@ -261,7 +275,8 @@ def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
     return {
         'installation': installation.id,
         'compteurs': {'materiel': _compteur_materiel(installation),
-                      'photos': len(photos) + nombre_de_photos(installation),
+                      'photos': (sum(not p.est_retiree for p in photos)
+                                 + nombre_de_photos(installation)),
                       'documents': _nombre_documents(installation)},
         'entrees': servies,
         'suite': max(0, len(entrees) - debut - len(servies)),

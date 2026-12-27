@@ -1,0 +1,35 @@
+{
+ "sha": "a65782ad162c1b33403fbbc7aeb89c7b31f59c44",
+ "date": "2026-12-27",
+ "groupe": "APOD",
+ "verdict": "PASS",
+ "couvre": [
+  "APOD21"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "rejuge15",
+   "taches": [
+    "APOD21"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/verdicts/rejuge15.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Rejeu en direct par un relecteur neuf (opus) sur la pile de revue ; verdict et preuve dans le rapport."
+  }
+ ]
+}

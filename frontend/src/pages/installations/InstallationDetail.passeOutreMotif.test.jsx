@@ -132,7 +132,7 @@ describe('Fiche chantier, Directeur — le motif écrit du passe-outre part touj
     renderInstallationDetail({ ...chantier }, DIRECTEUR)
     await user.selectOptions(await screen.findByLabelText('Statut'), 'receptionne')
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
-    await user.type(await screen.findByLabelText('Motif de réouverture (Directeur)'), 'Clôture par erreur')
+    await user.type(await screen.findByLabelText('Motif de la réouverture (Directeur)'), 'Clôture par erreur')
     await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await passerOutre(user)
     await motifArrive('patch', { statut: 'receptionne', motif_reouverture: 'Clôture par erreur' })

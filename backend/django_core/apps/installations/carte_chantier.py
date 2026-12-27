@@ -321,6 +321,12 @@ def _pose_en_cours(faits):
     return 'Pose en cours'
 
 
+def geste_de_la_tranche(a_facturer):
+    """« à facturer » tant que la facture de la tranche n'est pas émise (à créer
+    ou en brouillon), « à encaisser » ensuite : les seuls mots de l'argent dû."""
+    return 'à facturer' if a_facturer else 'à encaisser'
+
+
 def phrase_du_fait(fait, chantier, faits):
     """ACHT1512 — ``(niveau, libelle)`` d'UN fait du chantier : les mots de la
     carte et de la fiche (``etape_utile``) ET des lignes « À régler »
@@ -328,11 +334,15 @@ def phrase_du_fait(fait, chantier, faits):
     ici seulement. ``etape_utile`` choisit le fait le plus urgent ; une ligne
     d'Aujourd'hui dit le sien. ``fait`` : ``manque`` (matériel), ``acompte``
     (pas reçu, avant la pose) ou ``argent`` (tranche due ; « Solde » quand
-    ``tranche_due`` n'est pas nommée). Aucun montant."""
+    ``tranche_due`` n'est pas nommée). Aucun montant. La tranche due dont la
+    facture n'est pas émise (à créer ou en brouillon, ``tranche_a_facturer``)
+    est « à facturer », comme au bloc argent de la fiche ; émise, « à
+    encaisser »."""
     from .entete_chantier import _jour
     date, manques = faits.get('date'), faits.get('manques') or 0
     if fait == 'argent':
-        return 'a_surveiller', f"{faits.get('tranche_due') or 'Solde'} à encaisser"
+        geste = geste_de_la_tranche(faits.get('tranche_a_facturer'))
+        return 'a_surveiller', f"{faits.get('tranche_due') or 'Solde'} {geste}"
     if fait == 'acompte':
         # L'acompte passe d'abord ; le manque de matériel reste dit.
         reste = f', {_articles_manquants(manques)}' if manques else ''
@@ -693,6 +703,21 @@ def _tranches_dues_en_lot(chantiers, user):
             if tranches}
 
 
+def cles_a_emettre(chantiers):
+    """``{devis_id: clés}`` des tranches dont la facture n'est pas émise, sous
+    UN mémo de configuration (comme ``synthese_chantiers._etats_des_ventes`` :
+    hors requête HTTP, sinon, une lecture du profil société par vente)."""
+    from apps.ventes.selectors import cles_des_tranches_a_emettre
+    from core import request_cache
+    devis = _devis_de_la_societe(chantiers)
+    if not devis:
+        return {}
+    if request_cache.is_active():
+        return cles_des_tranches_a_emettre(devis)
+    with request_cache.request_scope():
+        return cles_des_tranches_a_emettre(devis)
+
+
 def _devis_de_la_societe(chantiers):
     """Les devis liés, sans jamais celui d'une autre société."""
     return [c.devis for c in chantiers
@@ -729,8 +754,9 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
     pour un chantier clôturé et qui voit les ventes. ``confirmation`` : la réponse du client
     à la date de pose (ACHT1902), ``None`` quand rien n'est à confirmer.
     ``user`` : qui regarde, pour nommer la tranche due (``tranche_due``) à qui
-    voit les ventes, et sa clé d'échéancier (``tranche_due_cle``), comparée
-    aux clés d'``echeances`` ; ``reserves`` : ``_reserves_ouvertes`` déjà lu."""
+    voit les ventes, sa clé d'échéancier (``tranche_due_cle``) et si sa facture
+    reste à émettre (``tranche_a_facturer``) ; ``reserves`` :
+    ``_reserves_ouvertes`` déjà lu."""
     from decimal import Decimal
 
     from apps.ventes.selectors import acomptes_payes_par_devis
@@ -774,17 +800,20 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
     for c in recus:
         etat = etats.get(c.devis_id) or {}
         faits[c.pk]['reste_a_payer'] = Decimal(etat.get('reste_a_payer_ttc') or 0) > 0
-        faits[c.pk]['echeances'] = [
-            {'cle': e.get('cle'), 'libelle': e['libelle']}
-            for e in etat.get('prochaines_echeances') or ()]
         faits[c.pk]['reserves_ouvertes'] = reserves.get(c.pk, 0)
     voit = voit_montants_vente(user)
     for c in clos:
         faits[c.pk].update(_solde_du_cloture(etats.get(c.devis_id), voit))
     tranches = _tranches_dues_en_lot(
         [c for c in recus if faits[c.pk]['reste_a_payer']], user)
+    # Pas encore émise (à créer OU en brouillon) : « à facturer », la règle du
+    # bloc argent de la fiche (``prochaine_tranche_a_emettre``).
+    a_emettre = cles_a_emettre([c for c in recus if c.pk in tranches])
+    devis_de = {c.pk: c.devis_id for c in recus}
     for pk, tranche in tranches.items():
-        faits[pk].update(tranche_due=tranche['libelle'], tranche_due_cle=tranche['cle'])
+        faits[pk].update(
+            tranche_due=tranche['libelle'], tranche_due_cle=tranche['cle'],
+            tranche_a_facturer=tranche['cle'] in a_emettre.get(devis_de[pk], ()))
     return faits
 
 

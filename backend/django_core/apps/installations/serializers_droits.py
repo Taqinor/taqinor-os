@@ -81,6 +81,8 @@ class DroitsDuDetailMixin(serializers.Serializer):
 
     # Numéros de série relevés et attendus ; ``None`` = compte sans ce droit.
     series_chantier = ComplementDetail()
+    # D-CHL5-87 — ``{type: phrase}`` : attestations au nom de l'ancien client.
+    attestations_a_reemettre = ComplementDetail()
 
     # Une valeur par écriture de la fiche : faux ⇔ la route refuse (403 ou 404).
     ecritures = serializers.SerializerMethodField()

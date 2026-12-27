@@ -63,7 +63,8 @@
         {"cle": "materiel", "libelle": "Livraison du matériel", "unite": "pct", "valeur": "40.00", "montant_ttc": "19600.00", "statut": "brouillon", "nature": "intermediaire"},
         {"cle": "solde", "libelle": "Solde", "unite": "montant", "valeur": "14400.00", "montant_ttc": "14400.00", "statut": "a_faire", "nature": "solde"}
       ],
-      "prochaine": {"cle": "materiel", "libelle": "Livraison du matériel", "montant_ttc": "19600.00", "nature": "intermediaire"},
+      "prochaine": {"cle": "solde", "libelle": "Solde", "montant_ttc": "14400.00", "nature": "solde"},
+      "brouillon_a_emettre": {"cle": "materiel", "libelle": "Livraison du matériel", "nature": "intermediaire", "facture": {"id": 117, "reference": "BROUILLON-117"}},
       "acompte_propose": "14700.00",
       "vente": {
         "prix_convenu_ttc": "49000.00",
@@ -77,6 +78,7 @@
   },
   "notes": {
     "types": "tous les montants et valeurs sont du TEXTE décimal ; `statut` d'une ligne du plan ∈ emise | brouillon | a_faire ; `unite` ∈ pct | montant ; `nature` = celle à renvoyer dans le POST pour facturer la tranche (la `cle` est un nom d'échéancier : « materiel », « commande »…, jamais une nature).",
+    "brouillon_a_emettre": "la tranche en brouillon qui précède `prochaine` et la bloque (POST de `prochaine` = 409 `tranche_en_brouillon`) ; null quand `prochaine` peut se facturer. L'écran la nomme et ne propose pas `prochaine` tant qu'elle n'est pas émise.",
     "libelle": "règle de libellé unique (arbitrage 6) : le serveur compose le libellé depuis la nature et la clé ; `libelle` de la requête ne sert qu'à le surcharger.",
     "statuts": "aucune nouvelle valeur de statut Devis ou Facture (règle #4)."
   },

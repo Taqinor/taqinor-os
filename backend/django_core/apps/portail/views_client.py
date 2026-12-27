@@ -119,7 +119,7 @@ def _prochain_jalon_pour_chantier(company, client_id, chantier_id):
     déjà en place ailleurs dans ce module : un chantier d'un autre client — ou
     inexistant — renvoie ``None``, jamais une fuite) + le sélecteur PORTAIL
     ``jalons_du_chantier`` (même app, aucune donnée nouvelle)."""
-    from apps.installations.jours_reels import jalon_dit
+    from apps.installations.jours_reels import prochain_jalon_dit
     from apps.installations.selectors import chantier_du_client_portail_obj
 
     from .selectors import jalons_du_chantier
@@ -127,14 +127,14 @@ def _prochain_jalon_pour_chantier(company, client_id, chantier_id):
     chantier = chantier_du_client_portail_obj(company, client_id, chantier_id)
     if chantier is None:
         return None
-    jalon = jalons_du_chantier(company, chantier.id).filter(
-        atteint=False).first()
+    jalon = prochain_jalon_dit(
+        company, chantier.id, jalons_du_chantier(company, chantier.id))
     if jalon is None:
         return None
     return {
         'chantier_id': chantier.id,
         'chantier_reference': chantier.reference,
-        **jalon_dit(company, chantier.id, jalon),
+        **jalon,
     }
 
 

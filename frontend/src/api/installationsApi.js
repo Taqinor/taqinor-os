@@ -89,10 +89,11 @@ const installationsApi = {
 
   // CH1/CH5 — étapes/gates configurables du cycle de vie chantier (Directeur).
   getStagesChantier: (params) => api.get('/installations/etapes-chantier/', { params }),
+  // ZB-1 — MUET : l'onglet « Étapes chantier » dit lui-même le refus (une bulle).
   saveStageChantier: (id, data) => id
-    ? api.patch(`/installations/etapes-chantier/${id}/`, data)
-    : api.post('/installations/etapes-chantier/', data),
-  deleteStageChantier: (id) => api.delete(`/installations/etapes-chantier/${id}/`),
+    ? api.patch(`/installations/etapes-chantier/${id}/`, data, MUET)
+    : api.post('/installations/etapes-chantier/', data, MUET),
+  deleteStageChantier: (id) => api.delete(`/installations/etapes-chantier/${id}/`, MUET),
 
   // CH2 — parcours d'étapes du chantier + état de gate par étape (timeline).
   getEtapesChantier: (id) => api.get(`/installations/chantiers/${id}/etapes/`),
@@ -922,6 +923,13 @@ const installationsApi = {
   // D-CHL5-46 — créer l'accès du client à son espace (contrat chantier_acces_client.json) ; le refus est dit par l'écran.
   creerAccesClient: (id) =>
     api.post(`/installations/chantiers/${id}/acces-client/`, {}, { suppressErrorToast: true }),
+  // Déposer le dossier as-built (contrat chantier_dossier_as_built.json) ; le refus est dit par l'écran.
+  deposerAsBuilt: (id, type, fichier) => {
+    const corps = new FormData()
+    corps.append('type_doc', type)
+    corps.append('file', fichier)
+    return api.post(`/installations/chantiers/${id}/dossier-as-built/`, corps, { suppressErrorToast: true })
+  },
   // ACHT1509 — rattacher une photo déjà envoyée (pièce jointe du chantier) à une réserve
   // (contrat chantier_reserve_photo.json).
   joindrePhotoReserveChantier: (id, reserveId, photo) =>

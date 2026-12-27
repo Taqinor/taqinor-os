@@ -474,13 +474,12 @@ class JalonChantierPortailViewSet(_PortailBaseViewSet):
     @extend_schema(request=None, responses=JalonChantierPortailSerializer)
     @action(detail=True, methods=['post'])
     def marquer_atteint(self, request, pk=None):
+        """Atteint, sans date inventée : le jour du clic n'est pas celui du
+        chantier. Vide, l'écran dit « à renseigner » (« Corriger » la saisit)."""
         jalon = self.get_object()
         if not jalon.atteint:
-            from django.utils import timezone
             jalon.atteint = True
-            if not jalon.date_jalon:
-                jalon.date_jalon = timezone.localdate()
-            jalon.save(update_fields=['atteint', 'date_jalon'])
+            jalon.save(update_fields=['atteint'])
         return Response(self.get_serializer(jalon).data)
 
 

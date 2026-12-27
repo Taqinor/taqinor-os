@@ -17,9 +17,10 @@ import {
   useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core'
 import { useEstDirecteur, useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useEstTechnicien } from '../../hooks/useHasPermission'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
+import { conflitVise, lireVisee } from '../../features/installations/cheminPlanning'
 import useLitChantiers from '../../features/installations/useLitChantiers'
 import { autresChantiersDuConflit, chantiersDuConflit } from '../../features/installations/phraseConflit'
 import { ecritureOuverte } from '../../features/installations/ecritures'
@@ -46,7 +47,7 @@ import { useIsMobile } from '../../ui/ResponsiveDialog'
 import TourneeStops from '../../features/installations/TourneeStops'
 import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
-import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
+import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, affectation, affectationAvant, blocGeometry, chevauchements, colKey, couloirs, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
   jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, proposesDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonCourte, quandRemede, phraseConflit, autreNonLu, bandeMeteo,
   refusServeur, auLarge, direArret, direPrets, direRelus, direSansMessage, joursPerimes, avecPropositions, absenceRedite, plagesDeCharge,
@@ -85,12 +86,11 @@ function defaultWeek() {
  // 1 h = 44 px (une cible de dépôt tactile ≥ 44 px)
 const HEURES = Array.from(
   { length: HEURE_FIN - HEURE_DEBUT }, (_, i) => HEURE_DEBUT + i)
-// Hauteurs FIXES de l'en-tête de colonne et de la bande « Sans créneau » : la
-// gouttière des heures se cale dessus, sinon les libellés dérivent dès qu'une
-// colonne a plus d'interventions sans horaire qu'une autre.
-const ENTETE_PX = 68
-const BANDE_PX = 88
-const GUTTER_TOP_PX = ENTETE_PX + BANDE_PX + 2 
+// Hauteurs MINIMALES de l'en-tête de colonne et de la bande « Sans créneau ». Les colonnes et la
+// gouttière des heures partagent les MÊMES rangées (sous-grille) : la bande grandit avec ses cartes
+// et les libellés d'heure restent en face. À hauteur fixe, quatre cartes s'y écrasaient (delta 9, D5).
+const RANGEES_JOUR = 'minmax(68px, auto) minmax(88px, auto) auto'
+const COLONNE_PX = 224
 
 // Carte intervention draggable — l'original reste en place (fantôme) pendant
 // que le DragOverlay suit le pointeur.
@@ -111,9 +111,9 @@ function DispatchCard({ iv, technicienId, conflit = false, compact = false, styl
       data-testid={`iv-${iv.id}`}
       data-conflit={conflit ? 'true' : undefined}
       className={[
-        'flex items-center gap-2 overflow-hidden rounded border px-2 py-1.5 text-sm',
+        'flex shrink-0 items-center gap-2 overflow-hidden rounded border px-2 py-1.5 text-sm',
         conflit
-          ? 'border-destructive bg-destructive/10 text-destructive-foreground'
+          ? 'border-destructive bg-destructive/10 text-foreground'
           : 'border-border bg-card',
         isDragging ? 'opacity-40' : '',
         compact ? 'text-xs' : '',
@@ -128,7 +128,7 @@ function DispatchCard({ iv, technicienId, conflit = false, compact = false, styl
       )}
       {/* Le CLIENT d'abord, sur sa ligne : la référence en tête mangeait toute la largeur (« CHT-20261… »). */}
       <span className="flex min-w-0 flex-1 flex-col leading-tight" data-testid={`iv-libelle-${iv.id}`}>
-        <span className={`font-semibold ${style ? 'truncate' : 'line-clamp-2 break-words'}`}>{iv.client_nom ?? 'Client à renseigner'}</span>
+        <span className="font-semibold break-words">{iv.client_nom ?? 'Client à renseigner'}</span>
         <span className="truncate text-[11px] text-muted-foreground">{titre}</span>
         {/* À droite du nom, la date ne lui laissait qu'une lettre dans une colonne de 160 px. */}
         <span className="truncate text-[11px] text-muted-foreground">{fenetre ?? formatDate(iv.date_prevue)}</span>
@@ -162,8 +162,7 @@ function BandeSansCreneau({ techKey, interventions, draggable, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${techKey}` })
   return (
     <div ref={setNodeRef} data-testid={`sans-creneau-${techKey}`}
-      style={{ height: `${BANDE_PX}px` }}
-      className={`flex flex-col gap-1 overflow-y-auto border-b border-dashed border-border p-1 ${isOver ? 'bg-primary/10' : ''}`}>
+      className={`flex h-full flex-col gap-1 border-b border-dashed border-border p-1 ${isOver ? 'bg-primary/10' : ''}`}>
       {interventions.length === 0 ? (
         <span className="px-1 py-2 text-[11px] text-muted-foreground">
           {draggable ? 'Déposez ici (sans créneau)' : 'Aucune intervention sans créneau'}
@@ -184,9 +183,9 @@ function GrilleJour({ data, jour, estAujourdhui, draggable }) {
 
   return (
     <div className="overflow-x-auto" data-testid="grille-jour" data-jour={jour}>
-      <div className="flex min-w-max gap-2">
+      <div className="grid min-w-max grid-flow-col justify-start gap-x-2" style={{ gridTemplateRows: RANGEES_JOUR }}>
         {/* Gouttière des heures */}
-        <div className="shrink-0" style={{ paddingTop: `${GUTTER_TOP_PX}px` }} aria-hidden="true">
+        <div className="row-start-3" aria-hidden="true">
           {HEURES.map((h) => (
             <div key={h} style={{ height: `${SLOT_PX}px` }}
               className="w-12 border-t border-transparent pr-2 text-right text-[11px] tabular-nums text-muted-foreground">
@@ -198,15 +197,15 @@ function GrilleJour({ data, jour, estAujourdhui, draggable }) {
         {(data ?? []).map((grp) => {
           const key = colKey(grp)
           const enConflit = chevauchements(grp.interventions)
-          const surAxe = grp.interventions.filter((iv) => blocGeometry(iv))
+          const { places, nb, basPx } = couloirs(grp.interventions)
           const sansCreneau = grp.interventions.filter((iv) => !blocGeometry(iv))
           return (
-            <div key={key} className="w-56 shrink-0" data-testid={`col-${key}`}>
-              <div style={{ height: `${ENTETE_PX}px` }}
+            <div key={key} className="row-span-3 row-start-1 grid grid-rows-subgrid" style={{ width: `${COLONNE_PX * nb}px` }} data-testid={`col-${key}`}>
+              <div
                 className="flex flex-col justify-center gap-1 rounded-t-lg border border-b-0 border-border bg-muted/40 px-2">
-                <span className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                <span className="flex items-center gap-1.5 text-sm font-semibold">
                   <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  {grp.technicien.nom}
+                  <span className="min-w-0 break-words">{grp.technicien.nom}</span>
                   <Badge tone="primary">{grp.interventions.length}</Badge>
                 </span>
                 {enConflit.size > 0 && (
@@ -224,24 +223,21 @@ function GrilleJour({ data, jour, estAujourdhui, draggable }) {
                   ))}
                 </BandeSansCreneau>
               </div>
-              <div className="relative border-x border-b border-border">
+              <div className="relative border-x border-b border-border" style={{ minHeight: `${basPx}px` }}>
                 {HEURES.map((h) => <CaseHoraire key={h} techKey={key} heure={h} />)}
                 {ligneNow != null && (
                   <div className="pointer-events-none absolute inset-x-0 h-0.5 bg-destructive"
                     style={{ top: `${ligneNow}px` }} data-testid="ligne-maintenant" aria-hidden="true" />
                 )}
-                {surAxe.map((iv) => {
-                  const geo = blocGeometry(iv)
-                  return (
-                    <div key={iv.id} className="absolute inset-x-1"
-                      style={{ top: `${geo.topPx}px`, height: `${geo.heightPx}px` }}>
-                      <DispatchCard iv={iv} technicienId={key} compact
-                        draggable={draggable}
-                        conflit={enConflit.has(iv.id)}
-                        style={{ height: '100%' }} />
-                    </div>
-                  )
-                })}
+                {places.map(({ iv, geo, couloir }) => (
+                  <div key={iv.id} className="absolute px-1" data-couloir={couloir}
+                    style={{ top: `${geo.topPx}px`, left: `${(couloir * 100) / nb}%`, width: `${100 / nb}%` }}>
+                    <DispatchCard iv={iv} technicienId={key} compact
+                      draggable={draggable}
+                      conflit={enConflit.has(iv.id)}
+                      style={{ minHeight: `${geo.heightPx}px` }} />
+                  </div>
+                ))}
               </div>
             </div>
           )
@@ -368,20 +364,20 @@ function CalendrierTab() {
   // VX251 — réaffectation TECHNICIEN seule (dépôt hors grille horaire) :
   // optimiste + undo 6 s, comportement d'origine inchangé.
   const reaffecter = (iv, fromKey, toKey) => {
-    setData((prev) => moveInterventionLocal(prev, iv.id, fromKey, toKey))
-    const nouveauTechnicien = toKey === NON_ASSIGNE ? null : Number(toKey)
-    installationsApi.updateIntervention(iv.id, { technicien: nouveauTechnicien })
+    const apres = affectation(toKey, fromKey, iv)
+    const avant = affectationAvant(apres, fromKey, iv)
+    setData((prev) => moveInterventionLocal(prev, iv.id, fromKey, toKey, apres))
+    installationsApi.updateIntervention(iv.id, apres)
       .catch((err) => {
-        setData((prev) => moveInterventionLocal(prev, iv.id, toKey, fromKey))
+        setData((prev) => moveInterventionLocal(prev, iv.id, toKey, fromKey, avant))
         toast.error(refusServeur(err, 'Réaffectation impossible — réessayez.').texte)
       })
-    const ancienTechnicien = fromKey === NON_ASSIGNE ? null : Number(fromKey)
     const cibleNom = data?.find((g) => colKey(g) === toKey)?.technicien?.nom ?? 'non assigné'
     toastWithUndo({
       message: `Intervention réaffectée à ${cibleNom}.`,
       onUndo: () => {
-        setData((prev) => moveInterventionLocal(prev, iv.id, toKey, fromKey))
-        installationsApi.updateIntervention(iv.id, { technicien: ancienTechnicien })
+        setData((prev) => moveInterventionLocal(prev, iv.id, toKey, fromKey, avant))
+        installationsApi.updateIntervention(iv.id, avant)
           .catch((err) => toast.error(refusServeur(err, 'Annulation impossible — réessayez.').texte))
       },
     })
@@ -420,13 +416,13 @@ function CalendrierTab() {
     setPendingDrop(null)
     if (!drop) return
     const { iv, fromKey, toKey, heure, jour: jourCible } = drop
+    const apres = payloadDeplacement(toKey, jourCible, heure, fromKey, iv)
     const avant = {
-      technicien: fromKey === NON_ASSIGNE ? null : Number(fromKey),
+      ...affectationAvant(apres, fromKey, iv),
       date_prevue: iv.date_prevue ?? null,
       fenetre_debut: iv.fenetre_debut ?? null,
       fenetre_fin: iv.fenetre_fin ?? null,
     }
-    const apres = payloadDeplacement(toKey, jourCible, heure)
     // Optimiste : la carte change de colonne ET porte tout de suite son créneau.
     setData((prev) => {
       const deplacee = toKey === fromKey ? prev : moveInterventionLocal(prev, iv.id, fromKey, toKey)
@@ -1497,7 +1493,10 @@ const Fleche = ({ d }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 )
 export function PlanningSemaine({ placeGeste }) {
-  const [debut, setDebut] = useState(null)
+  // Delta 9 (D4) — venu d'un conflit : sa semaine, son jour sous les yeux, son remède dans le panneau.
+  const [params] = useSearchParams()
+  const [visee] = useState(() => lireVisee(params))
+  const [debut, setDebut] = useState(() => (visee.jour ? lundiDe(visee.jour) : null))
   const [tour, setTour] = useState(0)
   const [data, setData] = useState(null)
   const [erreur, setErreur] = useState(null)
@@ -1555,6 +1554,15 @@ export function PlanningSemaine({ placeGeste }) {
   }, [debut, tour])
   // G7 — la première carte trouvée vient sous les yeux, dans la grille ou dans « À placer ».
   const q = norme(recherche)
+  const jourMontre = useRef(false)
+  useEffect(() => {
+    if (!visee.jour || jourMontre.current) return
+    const dujour = `.pl-grille .pl-case[data-jour="${visee.jour}"]`
+    const laCase = cadre.current?.querySelector(`${dujour}[data-conflit="oui"]`) ?? cadre.current?.querySelector(dujour)
+    if (!laCase) return
+    jourMontre.current = true
+    laCase.scrollIntoView?.({ block: 'center', inline: 'center' })
+  }, [visee, data])
   useEffect(() => {
     if (!q) return
     const vue = ['.pl-grille .pl-carte', '.pl-mois .pl-mois__carte', '.pl-placer__item'].map((x) => cadre.current?.querySelector(`${x}:not([data-hors-recherche])`)).find(Boolean)
@@ -1597,7 +1605,7 @@ export function PlanningSemaine({ placeGeste }) {
   // faux = aucun geste de planification (le serveur répondrait 403).
   const cartesServies = equipes.flatMap((eq) => (eq.jours ?? []).flatMap((j) => j.cartes ?? []))
   const conflits = conflitsDe(data)
-  const conflit = conflits[0]
+  const conflit = conflitVise(conflits, visee, cartesServies)
   const juger = (x, semaines) => jugerRemede(x, suites[x.installation_id], semaines, terrains)
   const lues = [...quittees.filter((s) => s.debut !== data.debut), data]
   // FID6-1 — UNE liste de remèdes jugés : le panneau, la grille et « Aussi : … » y lisent la même proposition.
@@ -1775,7 +1783,7 @@ export function PlanningSemaine({ placeGeste }) {
       <div className="pl-cote" data-large={auLarge(equipes, data.a_placer, conflits)} data-aise={equipes.length <= 4 && (data.a_placer ?? []).length <= 2 ? 'oui' : undefined}>
         {conflit && (
           <section className="pl-conflit" aria-label="Conflit à régler">
-            <span className="pl-conflit__sur"><Alerte />{conflits.length === 1 ? `Un conflit ${jourFr(conflit.date)} ${quantieme(conflit.date)}` : `${conflits.length} conflits, le premier ${jourFr(conflit.date)} ${quantieme(conflit.date)}`}</span>
+            <span className="pl-conflit__sur"><Alerte />{conflits.length === 1 ? `Un conflit ${jourFr(conflit.date)} ${quantieme(conflit.date)}` : `${conflits.length} conflits, ${conflit === conflits[0] ? 'le premier' : 'dont celui de'} ${jourFr(conflit.date)} ${quantieme(conflit.date)}`}</span>
             <p className="pl-conflit__titre">{conflit.genre === 'absence' ? `${phraseConflit(conflit, cartesServies)} ${jourFr(conflit.date)} ${quantieme(conflit.date)}` : `${phraseConflit(conflit, cartesServies)} le même jour`}</p>
             <p className="pl-conflit__texte">{conflit.genre === 'absence'
               ? `${majuscule(conflit.absence.libelle ?? conflit.absence.type_libelle ?? 'Indisponible')} : la pose de ${conflit.poses.map((c) => c.client).join(' et ')} tombe ce jour-là. Changez sa date ou son équipe.`
@@ -1797,7 +1805,7 @@ export function PlanningSemaine({ placeGeste }) {
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}
-            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte pl-conflit__texte--aussi">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${juges.find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
+            {conflits.filter((k) => k !== conflit).slice(0, 2).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte pl-conflit__texte--aussi">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${juges.find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
             {conflits.length > 3 && <p className="pl-conflit__texte">{`Et ${conflits.length - 3} ${pluriel(conflits.length - 3, 'autre')}, encadrés en rouge dans la grille.`}</p>}
             {!isMobile && !peutPlanifier && <p className="pl-conflit__texte">{`Lecture seule avec votre compte : un responsable des chantiers règle ce conflit${(data.a_placer ?? []).length > 0 ? ' et fixe les dates' : ''}.`}</p>}
             {remede && isMobile && <p className="pl-conflit__texte">Lecture seule sur téléphone : la replanification se fait au bureau.</p>}

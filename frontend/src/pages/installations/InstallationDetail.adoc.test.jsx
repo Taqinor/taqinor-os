@@ -1,8 +1,10 @@
-import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderInstallationDetail as rendre } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
+import AttestationsChantier from '../../features/installations/fiche/AttestationsChantier'
+import { toast } from '../../ui/confirm'
 
 /* ADOC73 — deux attestations distinctes (installation / fin de travaux) qui
    transmettent leur type, soumises à pvReady comme PV/BL/dossier, et le motif
@@ -79,6 +81,55 @@ describe('InstallationDetail — ADOC73 attestations', () => {
       type_installation: 'industriel', date_reception_definitive: '2026-11-06' })
     await user.click(await screen.findByRole('tab', { name: /Jalons/ }))
     await user.click(await screen.findByRole('button', { name: 'PV de réception définitive' }))
-    await waitFor(() => expect(docs.pvReceptionDefinitive).toHaveBeenCalledWith(12, undefined))
+    await waitFor(() => expect(docs.pvReceptionDefinitive).toHaveBeenCalledWith(12))
+  })
+})
+
+/* D-CHL5-87 — l'attestation d'installation d'un chantier passé de A à B restait au nom de A, sans
+   avertissement ni bouton pour la refaire. */
+describe('AttestationsChantier — attestation au nom de l’ancien client', () => {
+  const PHRASE = 'Établie au nom de l\'ancien client : à réémettre.'
+  const REFAIRE = { name: 'Régénérer : Attestation d’installation' }
+  const chantier = { id: 7, reference: 'CH-7', attestations_a_reemettre: { installation: PHRASE } }
+  const rendreSeules = (props = {}) => {
+    const suite = { ouvrirApercu: vi.fn(), onRegeneree: vi.fn() }
+    render(<AttestationsChantier installation={chantier} pret peutRegenerer {...suite} {...props} />)
+    return suite
+  }
+  beforeEach(() => { docs.attestation.mockResolvedValue({ data: 'pdf' }) })
+
+  it('seule l’attestation au nom de l’ancien client est signalée et se régénère', async () => {
+    const { ouvrirApercu, onRegeneree } = rendreSeules()
+    expect(screen.getAllByText(PHRASE)).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /Régénérer/ })).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', REFAIRE))
+    expect(docs.attestation).toHaveBeenCalledWith(7, 'installation', { regenerer: true })
+    await waitFor(() => expect(onRegeneree).toHaveBeenCalledTimes(1))
+    expect(ouvrirApercu).toHaveBeenCalledWith('Attestation d’installation', 'attestation-installation-CH-7.pdf', expect.any(Function))
+    // L'aperçu relit la version déposée : il n'en crée jamais une de plus.
+    await ouvrirApercu.mock.calls[0][2]()
+    expect(docs.attestation).toHaveBeenLastCalledWith(7, 'installation')
+  })
+
+  it('rien à refaire : ni phrase ni bouton', () => {
+    rendreSeules({ installation: { ...chantier, attestations_a_reemettre: {} } })
+    expect(screen.queryByText(PHRASE)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Régénérer/ })).toBeNull()
+  })
+
+  it('un compte qui ne gère pas le chantier lit la phrase, sans le bouton', () => {
+    rendreSeules({ peutRegenerer: false })
+    expect(screen.getByText(PHRASE)).toBeInTheDocument()
+    expect(screen.queryByRole('button', REFAIRE)).toBeNull()
+  })
+
+  it('refus du serveur : sa phrase, et aucun aperçu', async () => {
+    docs.attestation.mockRejectedValue({ response: { status: 409, data: new Blob([JSON.stringify({ detail: 'Chantier annulé' })]) } })
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    const { ouvrirApercu } = rendreSeules()
+    await userEvent.click(screen.getByRole('button', REFAIRE))
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith('Chantier annulé'))
+    expect(ouvrirApercu).not.toHaveBeenCalled()
+    erreur.mockRestore()
   })
 })

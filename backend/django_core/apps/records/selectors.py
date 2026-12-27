@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from core.texte_libre import TexteLu, sans_montant
 
-from .models import Activity
+from .models import Activity, Attachment
 
 
 def nom_lu(piece, user=None):
@@ -133,3 +133,15 @@ def a_faire_personnels_de(user, ids=None):
     donnés. Jamais l'à-faire d'un autre créateur (XKB4)."""
     qs = _activites_de(user).filter(personnelle=True, created_by_id=user.pk)
     return qs if ids is None else qs.filter(pk__in=list(ids))
+
+
+def champs_pointant_une_piece(app_label):
+    """``(clé, modèle, champ)`` de chaque champ de l'app ``app_label`` qui
+    pointe une pièce jointe sans lui appartenir (``SET_NULL``). L'app les lit
+    ici : le registre des modèles s'interroge depuis la pièce, pas chez elle."""
+    # ``include_hidden`` : ces champs n'ont pas de nom inverse (``'+'``).
+    for rel in Attachment._meta.get_fields(include_hidden=True):
+        if (getattr(rel, 'on_delete', None) is models.SET_NULL and rel.auto_created
+                and rel.related_model._meta.app_label == app_label):
+            yield (f'{rel.related_model._meta.label_lower}.{rel.field.name}',
+                   rel.related_model, rel.field.name)

@@ -277,6 +277,32 @@ describe('InstallationsPage (CHT28)', () => {
     expect(sonde.loc.search).toBe('?id=41')
   })
 
+  // Client 9, D2 — le serveur remet en forme (« 7 » → « 7.00 ») : la fiche enregistrée se croyait encore modifiée.
+  it('après « Mettre à jour » réussi, « Fermer » ferme sans question ; une saisie non enregistrée la pose', async () => {
+    const ligne = { id: 42, reference: 'CH-D2-042', client_nom: 'Client D2', statut: 'signe', notes: '', puissance_installee_kwc: '6.00' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [ligne] } })
+    mocks.updateInstallation.mockImplementation((id, data) => Promise.resolve({ data: {
+      ...ligne, ...data, notes: data.notes?.trim() ?? ligne.notes, puissance_installee_kwc: '7.00' } }))
+    const sonde = nouvelleSonde()
+    renderPage('/chantiers?id=42', { user: { id: 1 }, role: 'admin', permissions: ['installation_gerer'] }, null, sonde)
+    const dialogue = await screen.findByRole('dialog')
+    const saisir = (champ, value) => fireEvent.change(within(dialogue).getByLabelText(champ), { target: { value } })
+    const fermer = () => fireEvent.click(within(dialogue).getByRole('button', { name: 'Fermer', exact: true }))
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
+    saisir('Notes', 'RAS ')
+    saisir(/^Puissance installée/, '7')
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Mettre à jour' }))
+    expect(await within(dialogue).findByText('Enregistré.')).toBeInTheDocument()
+    expect(within(dialogue).getByLabelText('Notes')).toHaveValue('RAS')
+    saisir('Notes', 'Autre note')
+    fermer()
+    fireEvent.click(await screen.findByRole('button', { name: 'Rester' }))
+    saisir('Notes', 'RAS')
+    fermer()
+    await waitFor(() => expect(sonde.loc.search).toBe(''))
+    expect(screen.queryByText('Quitter sans enregistrer ?')).toBeNull()
+  })
+
   it('assignable-users : aucun appel (403) pour un Technicien, appel pour un admin', async () => {
     const appel = vi.spyOn(crmApi, 'getAssignableUsers')
     mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })

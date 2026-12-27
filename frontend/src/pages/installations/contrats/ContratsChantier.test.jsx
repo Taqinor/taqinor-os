@@ -8,6 +8,10 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
 import { espionnerToasts } from './aidesDeTest'
+import { AxiosError } from 'axios'
+import api from '../../../api/axios'
+import { finDeCoupure } from '../../../lib/apiError'
+import { toast } from '../../../ui'
 
 const { documentsApiMock } = vi.hoisted(() => ({
   documentsApiMock: {
@@ -403,6 +407,41 @@ describe('Onglet Contrats', () => {
     await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
     expect(await within(carte('Réception des travaux')).findByRole('alert'))
       .toHaveTextContent('le dossier n’a pas pu être relu')
+  })
+
+  // Le VRAI `documentsApi` et le vrai intercepteur de `api/axios.js`, transport coupé une fois le geste parti :
+  // le message global « Connexion perdue … réessayez » ne s'ajoute pas à la phrase de l'acte, qui dit de vérifier.
+  it.each([
+    ['connexion coupée', 'ERR_NETWORK', false, 'vérifiez l’état de l’acte avant de recommencer'],
+    ['délai dépassé', 'ECONNABORTED', false, 'vérifiez l’état de l’acte avant de recommencer'],
+    ['relecture coupée aussi', 'ERR_NETWORK', true, 'rechargez la page avant de recommencer'],
+  ])('réponse perdue (%s) : un seul message, celui de l’acte', async (_, code, relectureCoupee, phrase) => {
+    const { default: reel } = await vi.importActual('../../../api/documentsApi')
+    documentsApiMock.dossierContrats.mockImplementation(reel.dossierContrats)
+    documentsApiMock.emettreActe.mockImplementation(reel.emettreActe)
+    const global = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    const adapterAvant = api.defaults.adapter
+    finDeCoupure()
+    let parti = false
+    api.defaults.adapter = async (config) => {
+      if (config.method !== 'get') parti = true
+      if (config.method !== 'get' || (parti && relectureCoupee)) throw new AxiosError('Network Error', code, config)
+      return { status: 200, data: dossier(), headers: {}, config, statusText: '' }
+    }
+    try {
+      const user = userEvent.setup()
+      monter()
+      await screen.findByText('Réception des travaux')
+      await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Émettre' }))
+      await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
+      expect(await within(carte('Réception des travaux')).findByRole('alert')).toHaveTextContent(phrase)
+      expect(parti).toBe(true)
+      expect(global).not.toHaveBeenCalled()
+    } finally {
+      api.defaults.adapter = adapterAvant
+      global.mockRestore()
+      finDeCoupure()
+    }
   })
 
   it('réponse perdue dans un dialogue de signature : le dossier est relu derrière la fenêtre', async () => {

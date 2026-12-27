@@ -280,6 +280,41 @@ class ArgentChantierTests(TestCase):
         self.assertEqual(self._prochaine_echeance(),
                          ('Livraison du matériel', 40, '24000.00', True))
 
+    def _brouillon(self, cle, nature, ttc):
+        from apps.ventes.models import Facture
+        ttc = Decimal(ttc)
+        ht = (ttc / Decimal('1.2')).quantize(Decimal('0.01'))
+        return Facture.objects.create(
+            company=self.company, devis=self.inst.devis, client=self.inst.devis.client,
+            type_facture=nature, statut=Facture.Statut.BROUILLON, cle_tranche=cle,
+            reference=f'FAC-D5-{next(_seq)}', taux_tva=Decimal('20'),
+            montant_ht=ht, montant_tva=ttc - ht, montant_ttc=ttc)
+
+    def _part_et_ecart(self):
+        r = self._argent(self.directeur)
+        self.assertEqual(r.status_code, 200, r.data)
+        echeance = r.data['prochaine_echeance']
+        return echeance['pourcentage'], echeance['brouillon_a_mettre_a_jour']
+
+    def test_devis_releve_apres_le_brouillon_garde_le_pourcentage_convenu(self):
+        """ROUGE sans la correction : 27 000 de brouillon sur un devis passé à
+        910 000 se lisait « 3 % d'acompte » ; l'échéancier dit 30 %."""
+        self._vendre('75000')
+        self._brouillon('acompte', 'acompte', '27000')
+        self.assertEqual(self._part_et_ecart(), (30, False))
+        self.inst.devis.lignes.filter(designation='Installation solaire').update(
+            prix_unitaire=Decimal('758333.33'))
+        self.assertEqual(self._part_et_ecart(), (30, True))
+
+    def test_solde_de_rattrapage_en_brouillon_est_a_jour(self):
+        """Le solde rattrape une livraison facturée sous sa part : son
+        brouillon suit bien le devis, rien n'est à mettre à jour."""
+        self._vendre('50000')
+        self._payer_tranche('acompte', 'acompte', '18000')
+        self._payer_tranche('materiel', 'intermediaire', '20000')
+        self._brouillon('solde', 'solde', '22000')
+        self.assertEqual(self._part_et_ecart(), (30, False))
+
     def test_directeur_sans_prix_achat_voir_sans_cout(self):
         role = self.directeur.role
         role.permissions = [p for p in role.permissions if p != 'prix_achat_voir']

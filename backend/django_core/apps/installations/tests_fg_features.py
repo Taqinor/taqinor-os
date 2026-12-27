@@ -23,14 +23,14 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis
 from apps.installations.models import (
-    Installation, Intervention, TypeInterventionPlan,
+    Equipe, Installation, Intervention, TypeInterventionPlan,
     ChecklistEtapeModele,
 )
 from apps.installations.services import create_installation_from_devis
@@ -154,6 +154,25 @@ class TestFG68DateRangeFilter(TestCase):
         entry = r.data[0]
         self.assertIn('technicien', entry)
         self.assertIn('interventions', entry)
+
+    def test_calendrier_range_la_pose_sous_son_equipe(self):
+        """Delta 9 (D5) — sans technicien, la pose d'une équipe nommée a la
+        colonne de son équipe ; « Non assigné » : ni équipe ni technicien."""
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        poses = {}
+        for cle, champs in (('tech', {}), ('equipe', {'technicien': None, 'equipe_ref': equipe}),
+                            ('rien', {'technicien': None}), ('deux', {'equipe_ref': equipe})):
+            poses[cle] = make_intervention(self.inst, self.company, self.user, date_prevue='2026-06-01')
+            Intervention.objects.filter(pk=poses[cle].pk).update(**champs)
+        r = self.api.get('/api/django/installations/interventions/calendrier/',
+                         {'date_from': '2026-06-01', 'date_to': '2026-06-30'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            [(g['technicien']['id'], g['equipe'], {iv['id'] for iv in g['interventions']}) for g in r.data],
+            [(self.user.id, None, {poses['tech'].id, poses['deux'].id}),
+             (None, {'id': equipe.id, 'nom': 'Équipe Karim'}, {poses['equipe'].id}),
+             (None, None, {poses['rien'].id})])
+        self.assertEqual([g['technicien']['nom'] for g in r.data][1:], ['Équipe Karim', 'Non assigné'])
 
     def test_calendrier_company_scoping(self):
         """FG68 — /calendrier ne renvoie que les interventions de la société."""
@@ -367,6 +386,9 @@ class TestFG75Releves(TestCase):
             content_type=ct, object_id=self.inst.id,
             phase='releve').first()
         self.assertIsNotNone(att)
+        # ZF-4 — le fil dit « Relevé » une seule fois.
+        self.assertTrue(self.inst.activites.filter(
+            body=f'Relevé ajouté : {att.filename}').exists())
 
     @mock.patch('apps.records.storage.get_minio_client')
     @mock.patch('apps.records.storage.ensure_uploads_bucket')
@@ -389,6 +411,27 @@ class TestFG75Releves(TestCase):
         self.assertEqual(len(r.data), 2)
         phases = {att['phase'] for att in r.data}
         self.assertEqual(phases, {'releve', 'drone'})
+
+    def test_supprimer_releve_part_a_la_corbeille(self):
+        """Sur un chantier rien n'est détruit : ligne et fichier restent."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.installations.models import PieceChantierRetiree
+        from apps.records.models import Attachment
+        att = Attachment.objects.create(
+            company=self.company, object_id=self.inst.id, phase='releve',
+            content_type=ContentType.objects.get_for_model(Installation),
+            file_key='fg75/toiture.png', filename='toiture.png', size=3,
+            mime='image/png', uploaded_by=self.user)
+        base = f'/api/django/installations/chantiers/{self.inst.id}'
+        with mock.patch('apps.records.storage.delete_attachment') as efface:
+            r = self.api.post(f'{base}/supprimer-releve/', {'releve': att.id}, format='json')
+        self.assertEqual(r.status_code, 204)
+        efface.assert_not_called()
+        self.assertTrue(Attachment.objects.filter(pk=att.pk).exists())
+        self.assertEqual(PieceChantierRetiree.objects.get(attachment=att).retiree_par, self.user)
+        self.assertEqual(self.api.get(f'{base}/releves/').data, [])
+        r = self.api.post(f'{base}/supprimer-releve/', {'releve': att.id}, format='json')
+        self.assertEqual(r.status_code, 409)
 
     def test_invalid_phase_rejected(self):
         """FG75 — phase invalide renvoie 400."""
@@ -767,3 +810,24 @@ class TestFG80Calibration(TestCase):
             {'date_calibration': '2026-06-21'},
             format='json')
         self.assertIn(r.status_code, [403, 404])
+
+
+class SupprimerReleveNeDetruitRienTests(SimpleTestCase):
+    """Sans base : le relevé « supprimé » est retiré à la corbeille."""
+
+    def test_retrait_sans_destruction(self):
+        from apps.installations.views.installation import InstallationViewSet
+        vue_module = 'apps.installations.views.installation'
+        piece = mock.MagicMock()
+        with mock.patch('django.contrib.contenttypes.models.ContentType.objects.get_for_model'), \
+                mock.patch(f'{vue_module}.sans_pieces_retirees') as en_place, \
+                mock.patch(f'{vue_module}.activity.log_note'), \
+                mock.patch(f'{vue_module}.retirer', create=True) as retirer, \
+                mock.patch('apps.records.storage.delete_attachment') as efface:
+            en_place.return_value.filter.return_value.first.return_value = piece
+            reponse = InstallationViewSet.supprimer_releve(
+                mock.MagicMock(), mock.MagicMock(data={'releve': 1}, user='u'), pk=1)
+        self.assertEqual(reponse.status_code, 204)
+        efface.assert_not_called()
+        piece.delete.assert_not_called()
+        retirer.assert_called_once_with(piece, 'u')

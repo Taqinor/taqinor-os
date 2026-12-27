@@ -431,6 +431,7 @@ def series_chantier(inst, user):
 
 
 def complements_detail(inst, user):
+    from apps.documents.selectors import attestations_a_reemettre
     from apps.sav.selectors_chantier import equipements_du_parc, tickets_du_chantier  # P47-05
     periode = periode_de_pose(inst)
     etapes, rang = frise(inst, periode)
@@ -439,4 +440,5 @@ def complements_detail(inst, user):
             'client_site': client_site(inst, user),
             'tickets_sav': tickets_du_chantier(inst, user),
             'equipements_parc': equipements_du_parc(inst, user),
-            'series_chantier': series_chantier(inst, user)}
+            'series_chantier': series_chantier(inst, user),
+            'attestations_a_reemettre': attestations_a_reemettre(inst)}

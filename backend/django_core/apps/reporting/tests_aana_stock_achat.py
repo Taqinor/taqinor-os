@@ -41,6 +41,8 @@ class TestValorisationAchatGatee(TestCase):
 
     def test_valorisation_achat_gatee(self):
         # ATST12 — le Commercial LIVRÉ (registre), sans ``prix_achat_voir``.
+        # Borné à ses propres chiffres, il ne lit pas non plus la valeur de
+        # vente du stock de la société (services.lit_la_valeur_du_stock).
         role = Role.objects.create(
             company=self.company, nom='Commercial',
             permissions=dict(CANONICAL_SYSTEM_ROLES)['Commercial'])
@@ -50,6 +52,21 @@ class TestValorisationAchatGatee(TestCase):
         self.assertFalse(commercial.can_view_buy_prices)
 
         resp = _api(commercial).get(URL)
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn('valorisation_achat', resp.data)
+        self.assertNotIn('valorisation_vente', resp.data)
+
+    def test_portee_societe_sans_prix_achat_lit_la_seule_valeur_de_vente(self):
+        # Le rapport relève du module ``reporting`` (``IsResponsableOrAdmin``)
+        # ET lit le module ``stock`` (``lecture_source``) : il faut les deux.
+        role = Role.objects.create(
+            company=self.company, nom='Lecteur du stock',
+            permissions=['reporting_voir', 'stock_voir', 'stock_modifier',
+                         'prix_vente_voir'])
+        lecteur = User.objects.create_user(
+            username='aana26_lecteur', password='x', company=self.company,
+            role=role)
+        resp = _api(lecteur).get(URL)
         self.assertEqual(resp.status_code, 200)
         self.assertNotIn('valorisation_achat', resp.data)
         self.assertEqual(resp.data['valorisation_vente'], '450.00')

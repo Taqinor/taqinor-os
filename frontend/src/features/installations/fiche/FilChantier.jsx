@@ -43,9 +43,12 @@ const compteurMateriel = (mat, servi) => {
 }
 
 // Maquette : deux vignettes puis « +7 ». Le total est celui que dit le titre servi
-// (« 9 photos ajoutées ») ; à défaut, celui des vignettes. Trois photos ou moins : toutes.
+// (« 9 photos ajoutées »), sans celles que le détail dit parties (« dont 2 retirées depuis ») ;
+// à défaut, celui des vignettes. Trois photos ou moins : toutes.
 const photosDe = (e) => {
-  const total = Math.max(Number(/^(\d+) photos?(?!\p{L})/u.exec(e.titre ?? '')?.[1] ?? 0), e.vignettes.length)
+  const ajoutees = Number(/^(\d+) photos?(?!\p{L})/u.exec(e.titre ?? '')?.[1] ?? 0)
+  const retirees = Number(/^dont (\d+) retirées? depuis/u.exec(e.detail ?? '')?.[1] ?? 0)
+  const total = Math.max(ajoutees - retirees, e.vignettes.length)
   const montrees = e.vignettes.slice(0, total > Math.min(3, e.vignettes.length) ? 2 : 3)
   return { vignettes: montrees, reste: total - montrees.length }
 }

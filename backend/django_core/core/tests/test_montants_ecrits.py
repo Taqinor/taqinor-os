@@ -34,6 +34,30 @@ MASQUE = [
  ('Onduleur rayé, retenue de 900 DH.', 'Onduleur rayé, retenue de [x].'),
  ('Reste 8 100 DH à régler', 'Reste [x] à régler'),
 ]
+#: Une fourchette que la devise ferme : ses deux bornes sont des montants. Sans
+#: monnaie, ou quand le premier nombre est un rang ou un jour, rien ne change.
+FOURCHETTES = [
+ ('500 à 600 dhs', '[x]'), ('Compter 500 à 600 dhs de main', 'Compter [x] de main'),
+ ('500 a 600 DH', '[x]'), ('de 500 à 600 DH', '[x]'), ('entre 500 et 600 DH', '[x]'),
+ ('entre 1 500 et 2 000 dirhams', '[x]'), ('500-600 DH', '[x]'),
+ ('500 - 600 DH', '[x]'), ('500 – 600 €', '[x]'),
+ ('1 500-2 000 DH', '[x]'), ('1 500 à 2 000 DH TTC', '[x]'), ('500 ou 600 DH', '[x]'),
+ ('500 ou 600 ou 700 DH', '[x]'), ('5 à 6 mille DH', '[x]'), ('5K à 6K DH', '[x]'), ('entre 5K et 6K DH', '[x]'),
+ ('5 à 6 KDH', '[x]'), ('500 à 600 (DH)', '[x]'), ('12,50 à 13,50 DH le mètre', '[x] le mètre'),
+ ('10 à 12 panneaux', '10 à 12 panneaux'), ('6-10 mm²', '6-10 mm²'),
+ ('entre 10 et 12 modules', 'entre 10 et 12 modules'),
+ ('3 ou 4 crochets', '3 ou 4 crochets'), ('500 à 600 kWh', '500 à 600 kWh'),
+ ('Câble 6-10 mm², 900 DH', 'Câble 6-10 mm², [x]'),
+ ('10 à 12 panneaux, 500 à 600 DH', '10 à 12 panneaux, [x]'),
+ ('10 à 12 panneaux à 900 DH', '10 à 12 panneaux à [x]'),
+ ('Lot 3 à 900 DH', 'Lot 3 à [x]'), ('Livré le 15 à 900 DH', 'Livré le 15 à [x]'),
+ ('Rangée 3 - 900 DH', 'Rangée 3 - [x]'),
+ ('Onduleur 5 - 900 DH', 'Onduleur 5 - [x]'), ('Vis 8x80 à 5 DH', 'Vis 8x80 à [x]'),
+ ('Coffret DH 40 ou DH 63', 'Coffret DH 40 ou DH 63'),
+ ('Disjoncteur 125 A 900 DH', 'Disjoncteur 125 A [x]'), ('500 A 600 DH', '[x]'),
+ ('06 61 23 45 67 ou 900 DH', '06 61 23 45 67 ou [x]'),
+ ('Rangée 12\n- 900 DH', 'Rangée 12\n- [x]'),
+]
 LISIBLE = [
  'Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
  'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567', 'remise en état de 4 chevrons',
@@ -140,14 +164,12 @@ class ProduitOuMontantTests(SimpleTestCase):
         ('Onduleur hybride Deye 12K triphasé', 'Onduleur hybride Deye 12K triphasé',
          'Onduleur hybride Deye 12K triphasé'),
         ('Onduleur Deye 12K 900 DH', 'Onduleur Deye 12K [x]', 'Onduleur Deye 12K'),
-        # … et rien d'autre : une somme écrite « 12k » reste cachée.
-        ('Onduleur Deye 12k', 'Onduleur Deye [x]', 'Onduleur Deye'),
-        ('Onduleur Deye à 12K', 'Onduleur Deye à [x]', 'Onduleur Deye à'),
-        ('Onduleur Deye 12K vendu', 'Onduleur Deye [x] vendu', 'Onduleur Deye vendu'),
-        ('Prix onduleur Deye 12K', 'Prix onduleur Deye [x]', ''),
+        # Un calibre en K sans mot d'argent direct est lisible (fondateur,
+        # 27/12/2026 : « il faut just cacher les prix rien dautre »).
+        *((texte,) * 3 for texte in (
+            'Onduleur Deye 12k', 'Onduleur Deye à 12K', 'Onduleur Deye 12K vendu', 'Prix onduleur Deye 12K',
+            'Batterie Dyness 12K', 'Karim 12K')),
         ('Onduleur Deye 12K cash', 'Onduleur Deye [x] cash', 'Onduleur Deye'),
-        ('Batterie Dyness 12K', 'Batterie Dyness [x]', 'Batterie Dyness'),
-        ('Karim 12K', 'Karim [x]', 'Karim'),
         # La référence collée devant le montant reste entière (ROUGE : « B »).
         ('B51 900 DH', 'B51 [x]', 'B51'), ('Modèle B51 1 900,50 DH', 'Modèle B51 [x]', 'Modèle B51'),
         ('F-2026-0042 900 DH', 'F-2026-0042 [x]', 'F-2026-0042'),
@@ -156,7 +178,8 @@ class ProduitOuMontantTests(SimpleTestCase):
         ('TOTAL51 900 DH', 'TOTAL[x]', ''), ('soit 51 900 DH', 'soit [x]', ''),
         ('MC4 900 DH', 'MC4 [x]', 'MC4'), ('Disjoncteur C16 900 DH', 'Disjoncteur C16 [x]', 'Disjoncteur C16'),
         # P46-03 : une quantité n'est jamais réservée au bureau ; la somme, si.
-        ('Il manque 1 800', 'Il manque 1 800', 'Il manque 1 800'),
+        # Sans objet nommé, des milliers sont une somme (fondateur, 26/12/2026).
+        ('Il manque 1 800', 'Il manque [x]', 'Il manque'),
         ('Il manque 1 800 m de câble', 'Il manque 1 800 m de câble', 'Il manque 1 800 m de câble'),
         ('Reste 1 800 boulon à poser', 'Reste 1 800 boulon à poser', 'Reste 1 800 boulon à poser'),
         ('Il manque 1 800 DH', 'Il manque [x]', 'Il manque'),
@@ -173,14 +196,13 @@ class ProduitOuMontantTests(SimpleTestCase):
 
     def test_aucune_fuite_dans_le_doute(self):
         """Contre-vérification adverse : un mot collé n'est pas une référence,
-        « 45K » écrit parmi des prix est un prix. Aucun chiffre ne reste."""
+        « 45K » écrit dans une liste de prix est un prix. Aucun chiffre ne reste."""
         for texte in ('CLIENT A DONNE CHQ20 000 DH', 'SOLDE EST15 000 DH A ENCAISSER', 'RESTE MT7 500 DH',
                       "C'EST7 500 DH", 'P.U7 500 DH', 'VIR7 500 DH', 'NON7 500 DH', 'B20 000 DH',
                       'Prix onduleurs : Deye 12K, Huawei 15K', 'Prix onduleurs :\nDeye 45K\nHuawei 50K',
                       'Tarifs : panneaux 900 DH, onduleur Deye 45K', 'Client négocie : onduleur Huawei 45K, Deye 40K',
-                      'Onduleur Deye 45K au lieu de 50K', 'Acheté onduleur Deye 45K', 'Offre onduleur Deye 45K',
-                      'Onduleur Deye 45K la pièce', 'Onduleur Deye 45K net', 'Onduleur Deye 45K + batterie 30K',
-                      'Deye 45K', 'Payé 4 500 goulotte', 'Avance 2 000 carton de tuile', 'Solde 4 500 boulon'):
+                      'Onduleur Deye 45K la pièce', 'Onduleur Deye 45K net', 'Payé 4 500 goulotte',
+                      'Avance 2 000 carton de tuile', 'Solde 4 500 boulon'):
             with self.subTest(texte=texte):
                 self.assertNotRegex(M.sans_montant(texte, '[x]', expression=True), r'\d')
         self.assertEqual([int(v) for v in M.montants_en_dirhams('CHQ20 000 DH, RESTE MT7 500 DH')], [20000, 7500])
@@ -188,6 +210,75 @@ class ProduitOuMontantTests(SimpleTestCase):
     def test_la_somme_lue_est_celle_du_montant_seul(self):
         """ROUGE sans la correction : 51 900 lus pour « B51 900 DH »."""
         self.assertEqual([int(v) for v in M.montants_en_dirhams('B51 900 DH, puis 51 900 DH')], [900, 51900])
+
+
+class CalibreOuMontantTests(SimpleTestCase):
+    """Fondateur, 27/12/2026 : « pourquoi cacher les consignes et les horaires
+    ??? il faut just cacher les prix rien dautre ». Un nombre n'est un montant
+    que si une marque d'argent le touche ou le gouverne directement ; calibre,
+    heure et date restent lisibles, même à côté d'un vrai montant."""
+    LISIBLES = (
+        'Installer onduleur Huawei 10K et batterie 5K', 'Disjoncteur DH 125 A à poser',
+        'Disjoncteur DH 125A à poser', 'DH 125 A', 'Solde payé. Onduleur Deye 12K posé.',
+        'Solde payé, onduleur Deye 12K posé', 'Solde payé onduleur Deye 12K posé', 'Solde payé batterie 5K posée',
+        'Coffret DH 63 posé, onduleur Deye 12K', 'Coffret DH 63 et armoire DH 125',
+        'Coffret DH 63 posé, disjoncteur DH 125 A à poser', 'Remplacer le 10K par un 12K', '10K', 'Onduleur 5 kW',
+        'Passer de 8K à 12K', "Passer l'onduleur Deye à 12K", 'Onduleur réglé à 10K',
+        'Onduleur Huawei 10K à régler', 'Onduleur Deye 12K vendu avec batterie 5K',
+        "Facture de l'onduleur Deye 12K à joindre", "Prix de l'onduleur 12K à confirmer",
+        'Acompte reçu installer 10K demain', 'Devis signé : onduleur Deye 12K, batterie 5K', 'Il a payé un 12K',
+        'Solde du 12K Huawei à voir', 'Acompte reçu à 14:30', 'Acompte reçu à 14h30',
+        'Solde à encaisser vendredi 24', 'Solde payé le 24/12/2026 à 9 h', 'Le client veut un 12K',
+        'DISJONCTEUR DH 125 A A POSER', 'Disjoncteur DH 63 4P', 'DISJONCTEUR DH 125 A POSER',
+        'DISJONCTEUR DH 63 A LA CAVE', 'Disjoncteur DH 125 à poser', '2 onduleurs 10K, câble 6 mm², 125 A',
+        'Disjoncteur dh 125 A', 'Onduleur Huawei SUN2000 10K-MAP0', 'Câble 10K Ω', 'Compresseur 12K BTU',
+        'Solde payé et coffret DH 63 posé', 'Facture client, coffret DH 63 posé', 'Reste 10K à poser',
+        'Deye 12K payé par le client', 'Onduleur Deye 45K au lieu de 50K', 'Acheté onduleur Deye 45K',
+        'Offre onduleur Deye 45K', 'Onduleur Deye 45K + batterie 30K', 'Deye 45K',
+    )
+    CACHES = (
+        ('Installer onduleur Huawei 10K et batterie 5K. Le client a payé 12 000 DH.',
+         'Installer onduleur Huawei 10K et batterie 5K. Le client a payé [x].'),
+        ('Disjoncteur DH 125 A à poser, solde 4 500 DH', 'Disjoncteur DH 125 A à poser, solde [x]'),
+        ('Coffret DH 63 posé, onduleur Deye 12K. Reste 4 500 DH à payer.',
+         'Coffret DH 63 posé, onduleur Deye 12K. Reste [x] à payer.'),
+        ('Payé 900 DH. Coffret DH 63 posé, onduleur Deye 12K', 'Payé [x]. Coffret DH 63 posé, onduleur Deye 12K'),
+        ('Prix convenu : 45 000 DH, onduleur Deye 12K', 'Prix convenu : [x], onduleur Deye 12K'),
+        ('Retenue 900 DH, onduleur 10K', 'Retenue [x], onduleur 10K'),
+        ('Onduleur Deye 12K 45 000 DH', 'Onduleur Deye 12K [x]'), ('Acompte de 12k', 'Acompte de [x]'),
+        ('acompte 12K', 'acompte [x]'),
+        ('acompte de 12K sur onduleur Deye 10K', 'acompte de [x] sur onduleur Deye 10K'),
+        ('Solde 12K', 'Solde [x]'), ('Solde Karim 12K', 'Solde Karim [x]'), ('Prix : 45K', 'Prix : [x]'),
+        ('Prix onduleur : 45K', 'Prix onduleur : [x]'), ('négocié à 78k', 'négocié à [x]'),
+        ('Vendu 45K au lieu de 50K', 'Vendu [x] au lieu de [x]'), ('Payé 40K sur 80K', 'Payé [x] sur [x]'),
+        ('12K cash', '[x] cash'), ('12k DH', '[x]'), ('12K DH', '[x]'), ('DH 12K', '[x]'),
+        ('PAYE DH 900 A KARIM', 'PAYE [x] A KARIM'), ('12K€', '[x]'),
+        ('Budget client 90K maximum', 'Budget client [x] maximum'),
+        ('Onduleur Deye facturé 45K', 'Onduleur Deye facturé [x]'),
+        ('Reste 12K à encaisser', 'Reste [x] à encaisser'), ('Il reste 12K', 'Il reste [x]'),
+        ('Négocié entre 45K et 50K', 'Négocié entre [x] et [x]'),
+        ('prix entre 45K et 50K', 'prix entre [x] et [x]'), ('12K payés hier', '[x] payés hier'),
+        ("12K d'acompte", "[x] d'acompte"), ('Offre à 45K', 'Offre à [x]'), ('Valeur 45K', 'Valeur [x]'),
+        ('DH 900 A PAYER', '[x] A PAYER'), ('DH 4 500 A LA LIVRAISON', '[x] A LA LIVRAISON'),
+        ('DH 125 à payer', '[x] à payer'), ('DH 125 a payer', '[x] a payer'), ('DH 125', '[x]'), ('MAD 900', '[x]'),
+        ('€ 300', '[x]'), ('Disjoncteur DH 125 A 900 DH', 'Disjoncteur DH 125 A [x]'),
+        ('Disjoncteur 900 DH', 'Disjoncteur [x]'), ('Disjoncteur 125 A à 900 DH', 'Disjoncteur 125 A à [x]'),
+        ('Le client doit 12K', 'Le client doit [x]'), ('Le client doit encore 12K', 'Le client doit encore [x]'),
+        ('Acompte (12K)', 'Acompte ([x])'), ('Acompte de 12,5K', 'Acompte de [x]'), ('Payé 12 k', 'Payé [x]'),
+        ('marge 12K', 'marge [x]'), ('versement 12K', 'versement [x]'), ('Reste à payer 12K', 'Reste à payer [x]'),
+        ('Coffret DH 63, 900 DH', 'Coffret DH 63, [x]'), ('12K TTC', '[x] TTC'),
+    )
+
+    def test_un_calibre_une_heure_une_date_ne_sont_jamais_caches(self):
+        for texte in self.LISIBLES:
+            with self.subTest(texte=texte):
+                self.assertEqual(M.portees(texte), [])
+                self.assertEqual(M.sans_montant(texte, '[x]', expression=True), texte)
+
+    def test_un_montant_reste_cache_et_lui_seul(self):
+        for texte, attendu in self.CACHES:
+            with self.subTest(texte=texte):
+                self.assertEqual(M.sans_montant(texte, '[x]', expression=True), attendu)
 
 
 class DatesTests(SimpleTestCase):
@@ -376,28 +467,36 @@ CRITIQUE = [
     ('la dhs', False),
 ]
 
-#: Montants SANS devise que la règle laisse lisibles, et pourquoi.
-LIMITES_CONNUES = {}
+#: Montants SANS devise que la règle laisse lisibles, et pourquoi : la même
+#: phrase peut dire une quantité ou un repère, qu'on ne cache jamais.
+LIMITES_CONNUES = {
+    'Location nacelle 900': "aucun mot d'argent : 900 peut être un modèle de nacelle",
+    'Il manque 300': 'trois chiffres sans objet : aussi bien 300 vis',
+    'Coffret posé, il manque 1 800': 'un matériel est nommé avant : le nombre peut le compter',
+    'Montant 1250': "« montant » est aussi une pièce de structure, 1250 sa cote",
+    'Laisser 300 à Karim': "la personne n'est pas nommée par son rôle (gardien, client…)",
+    'Demande 1 500 pour le passage': "« demander » n'est pas un verbe d'argent ici",
+}
 
 
 class TableDeLaCritiqueTests(SimpleTestCase):
     def test_table(self):
         self.assertEqual(len(CRITIQUE), 140)
-        self.assertLessEqual(len(LIMITES_CONNUES), 10)
-        phrases = {phrase for phrase, _ in CRITIQUE}
         for phrase, masquee in CRITIQUE:
             with self.subTest(phrase=phrase):
                 pris = bool(M.portees(phrase))
-                if phrase in LIMITES_CONNUES:
-                    # Une limite connue est une phrase à masquer, sans devise, qui ne l'est pas.
-                    self.assertTrue(masquee)
-                    self.assertFalse(pris, 'limite levée : la retirer de LIMITES_CONNUES')
-                    self.assertFalse(M.AVEC_DEVISE.search(phrase))
-                else:
-                    self.assertEqual(pris, masquee)
+                self.assertEqual(pris, masquee)
                 if not pris:
                     self.assertEqual(M.sans_montant(phrase, '[#]', expression=True), phrase)
-        self.assertLessEqual(set(LIMITES_CONNUES), phrases)
+
+    def test_les_limites_connues_echappent_encore(self):
+        self.assertLessEqual(len(LIMITES_CONNUES), 10)
+        self.assertFalse(set(LIMITES_CONNUES) & {phrase for phrase, _ in CRITIQUE})
+        for phrase, raison in LIMITES_CONNUES.items():
+            with self.subTest(phrase=phrase):
+                self.assertTrue(raison)
+                self.assertEqual(M.portees(phrase), [], 'limite levée : la retirer de LIMITES_CONNUES')
+                self.assertFalse(M.AVEC_DEVISE.search(phrase))
 
 
 #: Contre-vérification du 24/12 (R3) — phrases HORS de celles sur lesquelles
@@ -533,6 +632,10 @@ SOMMES_SANS_DEVISE = [
     ('retenue, après discussion avec le client, de 900', 'retenue, après discussion avec le client, de [x]'),
     ('Retenue, vue avec Karim, de 1 200', 'Retenue, vue avec Karim, de [x]'),
     ('retenue de 900 appliqués', 'retenue de [x] appliqués'), ('Retenue de 450 déduits', 'Retenue de [x] déduits'),
+    ('Il manque 1 800', 'Il manque [x]'),
+    ('Client vu ce matin. Il manque 1 800.', 'Client vu ce matin. Il manque [x].'),
+    ('il manque encore 12 500, à revoir avec lui', 'il manque encore [x], à revoir avec lui'),
+    ('Il nous manque 1 800', 'Il nous manque [x]'), ('IL MANQUE 1 800 !', 'IL MANQUE [x] !'),
     # Une gamme de matériel n'est pas un prix ; dans le doute, c'en est un.
     ('Coffret DH 63', 'Coffret DH 63'), ('Coffret DH 63 à refixer', 'Coffret DH 63 à refixer'),
     ('Coffret DH 63 pour le garage', 'Coffret DH 63 pour le garage'),
@@ -563,7 +666,9 @@ CHANTIER_SANS_MONTANT = [
     'Étiquettes : 18 autocollants appliqués', '2 couches appliquées', 'Joint appliqué sur 12 m',
     'Total 120 appliqués', 'Laisser 300 au voisinage',
     '3 enduits appliqués le 12/01/2027', '4 points accordés avec le voisin',
-    'Il manque 1 800', 'Il manque 1 800 vis', 'Il manque 12 crochets', 'Il manque 40 m de câble',
+    'Il manque 1 800 vis', 'Il manque 1 800 boulon', 'Il manque 1 800 m de câble', 'Vis : il manque 1 800',
+    'Vis M8 livrées. Il manque 1 800', 'Il manque 1 800, des vis et des boulons', 'Il manque 1 800 tuiles',
+    'Il manque 1 800 mm', 'Il manque 1 800 entre appuis', 'Il manque 12 crochets', 'Il manque 40 m de câble',
     'Il manque 2 disjoncteurs 16 A', 'Il manque la page 3 du plan', 'Il manque 300', 'Il manque 6 kWc sur le toit sud',
     'Coffret DH 63', 'Coffrets DH 63 à étiqueter', 'Armoire DH 125 au sous-sol', 'Sectionneur DH 40 côté DC',
     'Coffret DH 63 contre le mur', 'Coffret DH 63 remis en place', 'COFFRET DH 63', 'Coffret DC 1000 V',
@@ -583,8 +688,8 @@ CHANTIER_SANS_MONTANT = [
 
 
 class PhrasesQueLeDetecteurLaissaitPasserTests(SimpleTestCase):
-    """ACHT1922 — « Il manque 1 800 » reste lisible : une quantité (voir
-    ``ProduitOuMontantTests``)."""
+    """ACHT1922 — « Il manque 1 800 », sans objet nommé, est une somme ; dès
+    qu'un matériel est nommé, c'est une quantité, lue mot pour mot."""
 
     def test_les_sommes_partent_et_leurs_voisins_restent(self):
         for texte, attendu in SOMMES_SANS_DEVISE:
@@ -596,3 +701,82 @@ class PhrasesQueLeDetecteurLaissaitPasserTests(SimpleTestCase):
         for texte in CHANTIER_SANS_MONTANT:
             with self.subTest(texte=texte):
                 self.assertEqual(M.sans_montant(texte, '[x]', expression=True), texte)
+
+
+#: Rejeu 15 — un nombre porté par une marque de monnaie, avant ou après, est un
+#: montant ; le nombre voisin (rang, date, téléphone, quantité) reste entier.
+MONNAIE_QUI_ECHAPPAIT = [
+ ('Reste 1.2M DH à payer', 'Reste [x] à payer'), ('Projet à 1,2 M DH', 'Projet à [x]'), ('1,2 M€', '[x]'),
+ ('3 millions DH', '[x]'), ('2 millions de drahem', '[x]'), ('DH 1.2M', '[x]'), ('DH 12 mille', '[x]'),
+ ('Payé 12 000 (DH) hier', 'Payé [x] hier'), ('Vu Karim, 12 000 [DH] hier', 'Vu Karim, [x] hier'),
+ ('12 000 (en dirhams) vus', '[x] vus'), ('12 000 (DH cash) vus', '[x] (DH cash) vus'), ('(900) DH', '[x]'),
+ ('(DH) 12 000', '[x]'), ('DH (12 000)', '[x]'), ('Montant (DH) : 12 000', 'Montant [x]'),
+ ('Réparation 1 200,- DH', 'Réparation [x]'), ('Réparation 1 200.- DH', 'Réparation [x]'), ('900/- DH', '[x]'),
+ ('Réparation 1 200,- voir Karim', 'Réparation [x] voir Karim'), ('DH-900', '[x]'), ('1’200 DH', '[x]'),
+ ('drahem 500', '[x]'), ('500 drahem au gardien', '[x] au gardien'), ('500 drhm', '[x]'), ('500 dhm', '[x]'),
+ ('derham 500', '[x]'), ('500 derham', '[x]'), ('5 dirhem', '[x]'), ('500 dh.', '[x].'), ('dh. 500', '[x]'),
+ ('500 dhs.', '[x].'), ('cinq mille drahem', '[x]'), ('درهم 500', '[x]'), ('500 درهم', '[x]'), ('500 د.م', '[x]'),
+ ('٥٠٠ درهم', '[x]'), ('Rangée 3 - DH 900', 'Rangée 3 - [x]'), ('panneau 3 DH 900', 'panneau 3 [x]'),
+ ('panneau 12\nDH 900 payé', 'panneau 12\n[x] payé'), ('lot 4 1 200 DH', 'lot 4 [x]'),
+ ('le 12/11 900 DH', 'le 12/11 [x]'), ('06 61 22 33 44 900 DH', '06 61 22 33 44 [x]'),
+ ('DH 900 3 panneaux', '[x] 3 panneaux'), ('12 DH 50', '[x]'), ('un DH 63 payé', 'un [x] payé'),
+ ('câble 10 m DH 63', 'câble 10 m [x]'), ('900 DH 125 A', '[x] DH 125 A'), ('40 et DH 63', '40 et [x]'),
+]
+#: « DH » devant un nombre reste un prix dès que rien ne nomme un appareil, et
+#: un prix écrit à côté d'une référence part seul.
+PRIX_A_COTE_D_UN_APPAREIL = [
+ ('Coffret DH 40 et 900 DH', 'Coffret DH 40 et [x]'), ('Coffret DH 40 et DH 900', 'Coffret DH 40 et [x]'),
+ ('Coffret DH 40 et DH 63 payé', 'Coffret DH 40 et [x] payé'), ('Coffret DH 63 40 DH', 'Coffret DH 63 [x]'),
+ ('Coffret DH 40 et DH 63 : 900 DH', 'Coffret DH 40 et DH 63 : [x]'), ('Coffret : DH 63', 'Coffret : [x]'),
+ ('Coffret remis au gardien DH 50', 'Coffret remis au gardien [x]'), ('Coffret facturé DH 63', 'Coffret facturé [x]'),
+ ('DH 63 et DH 125', '[x] et [x]'), ('Nacelle 50 DH 63 coffrets', 'Nacelle [x] 63 coffrets'),
+ ('OK pour 10K', 'OK pour [x]'), ('OK pour 45K TTC', 'OK pour [x] TTC'), ('Offre à 45K', 'Offre à [x]'),
+ ('Offre à 45K hybride', 'Offre à [x] hybride'), ('Prix hybride : 45K', 'Prix hybride : [x]'),
+]
+REFERENCES_D_APPAREIL = [
+ 'Coffret DH 40 et DH 63', 'Coffret DH 40 et DH 63 à refixer', 'Coffrets DH 40, DH 63 et DH 125',
+ 'Coffret DH 40/DH 63', 'Coffret DH 63 ou DH 80 selon stock', 'Disjoncteurs DH 63 et DH 125',
+ 'Disjoncteur DH 40 puis DH 63 A', 'Disjoncteur différentiel DH 63 à changer', 'Coffret AC Schneider DH 63 posé',
+ 'Calibre DH 63', 'Interrupteur sectionneur DH 125 kA', 'Sectionneur DH 100 posé', 'DH 63 du coffret à changer',
+ '2 DH 63 et 1 DH 125 A', 'Poser DH 63 puis DH 40', 'Remplacer DH 63 par DH 125', 'DH 30 mA à tester',
+ 'Coffret DH (3 pôles)', 'Rail MAD-12', 'Réglé en DH. 3 panneaux posés',
+ 'OK pour 10K hybride', 'OK pour 10K Deye', 'OK pour 12K kWc', 'Onduleur OK pour 12K', 'Offre de 10K hybride',
+ 'Prix 10K hybride à revoir', 'Batterie 10K OK',
+]
+#: Décision fondateur en attente : un nombre nu SANS aucune marque de monnaie.
+#: Cette table FIGE le comportement du 27/12/2026, elle ne le justifie pas.
+NOMBRES_NUS_EN_ATTENTE = [
+ ('Karim 12K', 'Karim 12K'), ('onduleur à 18 500', 'onduleur à 18 500'), ('marge de 20 %', 'marge de 20 %'),
+ ('remise de 5 %', 'remise de 5 %'), ('bénéfice 12 000', 'bénéfice 12 000'), ('Karim 12 000', 'Karim 12 000'),
+ ('60 000 encaissés', '60 000 encaissés'), ('Voir Karim pour les 12K', 'Voir Karim pour les 12K'),
+ ('12K pour Karim', '12K pour Karim'), ('Prends 12K', 'Prends 12K'), ('Coffret posé 8 500', 'Coffret posé 8 500'),
+]
+
+
+class MarquesDeMonnaieTests(SimpleTestCase):
+    def test_la_monnaie_est_masquee_et_elle_seule(self):
+        for phrase, attendu in MONNAIE_QUI_ECHAPPAIT + PRIX_A_COTE_D_UN_APPAREIL:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), attendu)
+
+    def test_une_reference_d_appareil_est_lue_mot_pour_mot(self):
+        for phrase in REFERENCES_D_APPAREIL:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), phrase)
+
+    def test_les_deux_bornes_d_une_fourchette_en_monnaie_sont_masquees(self):
+        for phrase, attendu in FOURCHETTES:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), attendu)
+
+    def test_nombre_nu_fige_en_attendant_la_decision_du_fondateur(self):
+        # Décision fondateur en attente : ne pas lire cette table comme une règle.
+        for phrase, actuel in NOMBRES_NUS_EN_ATTENTE:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), actuel)
+
+    def test_le_multiplicateur_compte_dans_la_somme_lue(self):
+        for phrase, somme in (('1.2M DH', 1200000), ('1,2 MDH', 1200000), ('12 mille DH', 12000), ('DH 12K', 12000),
+                              ('5 KDH', 5000), ('drahem 500', 500), ('Rangée 3 - DH 900', 900)):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.montants_en_dirhams(phrase), [somme])

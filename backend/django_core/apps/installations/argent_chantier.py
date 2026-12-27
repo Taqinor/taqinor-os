@@ -22,13 +22,21 @@ def voit_le_cout(user):
 
 def _pourcentage(echeance, prix_convenu):
     """ACHT1510 — part de l'échéance dans le prix convenu, à l'entier ;
-    ``None`` si l'un des deux montants manque ou si le prix est nul."""
-    if echeance['montant_ttc'] is None or prix_convenu is None:
+    ``None`` si l'un des deux montants manque ou si le prix est nul.
+
+    C'est le pourcentage de l'échéancier CONVENU, jamais le montant d'un
+    brouillon divisé par un prix qui a bougé depuis : une tranche en % rend son
+    propre taux, une tranche en MAD la part de son montant convenu."""
+    montant = echeance.get('montant_prevu_ttc', echeance['montant_ttc'])
+    if montant is None or prix_convenu is None:
         return None
     total = Decimal(str(prix_convenu))
     if total <= 0:
         return None
-    part = Decimal(str(echeance['montant_ttc'])) * 100 / total
+    if echeance.get('unite') == 'pct':
+        part = Decimal(str(echeance['valeur']))
+    else:
+        part = Decimal(str(montant)) * 100 / total
     return int(part.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
 
@@ -122,7 +130,11 @@ def argent_du_chantier(installation, user):
                                 'pourcentage': _pourcentage(
                                     echeance, etat['prix_convenu_ttc']),
                                 'montant_ttc': echeance['montant_ttc'],
-                                'a_facturer': True} if echeance else None),
+                                'a_facturer': True,
+                                # Le devis a bougé après le brouillon de cette tranche.
+                                'brouillon_a_mettre_a_jour': echeance.get(
+                                    'brouillon_a_mettre_a_jour', False),
+                                } if echeance else None),
     }
     if voit_le_cout(user):
         materiel = compute_chantier_cout(installation)['materiel']

@@ -22,6 +22,6 @@ export default function usePoseADeplacer({ id, actif }) {
   const ligne = actif && lu?.id === id ? lu.ligne : null
   return {
     enCours: actif && lu?.id !== id,
-    action: ligne && { cle: 'deplacer_pose', libelle: GENRES[ligne.genre], detail: ligne.detail, geste: 'ouvrir_planning' },
+    action: ligne && { cle: 'deplacer_pose', libelle: GENRES[ligne.genre], detail: ligne.detail, geste: 'ouvrir_planning', jour: ligne.conflit?.date },
   }
 }

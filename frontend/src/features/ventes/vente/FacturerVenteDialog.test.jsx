@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { documentContrat } from '../../../test/fixtures/contractSamples.js'
+import { apercuNeuf } from '../../../test/fixtures/apercuVenteNeuve.js'
 
 const CONTRAT = documentContrat('ventes', 'devis_facturer')
 
@@ -43,19 +44,6 @@ import FacturerVenteDialog from './FacturerVenteDialog'
 
 const DEVIS = { id: 7, reference: 'DEV-2026-10-0003', client_nom: 'Mme Alaoui', total_ttc: '49000.00' }
 const clone = (o) => JSON.parse(JSON.stringify(o))
-
-// État « vente neuve » dérivé de l'aperçu du contrat : l'acompte est encore à faire.
-function apercuNeuf() {
-  const a = clone(CONTRAT.apercu_get.reponse_200)
-  a.plan[0] = { ...a.plan[0], statut: 'a_faire' }
-  a.plan[1] = { ...a.plan[1], statut: 'a_faire' }
-  a.prochaine = { cle: 'acompte', libelle: 'Acompte', montant_ttc: a.plan[0].montant_ttc, nature: 'acompte' }
-  a.vente = {
-    prix_convenu_ttc: '49000.00', emis_ttc: '0.00', brouillons_ttc: '0.00', paye_ttc: '0.00',
-    reste_a_facturer_ttc: '49000.00', reste_a_payer_ttc: '49000.00',
-  }
-  return a
-}
 
 function monter(props = {}) {
   return render(<FacturerVenteDialog devis={DEVIS} onOpenChange={() => {}} {...props} />)
@@ -197,9 +185,51 @@ describe('FacturerVenteDialog (VNT45)', () => {
     expect(ventesApi.facturerVente.mock.calls[0][1].nature).toBe('acompte')
   })
 
+  // Client 9, D3 — « Prochaine tranche : Livraison » était proposée malgré l'acompte en brouillon, puis 409.
+  it("acompte en brouillon : la livraison n'est pas proposée, la raison est dite, puis le brouillon émis l'ouvre", async () => {
+    const a = apercuNeuf()
+    a.plan[0].statut = 'brouillon'
+    a.prochaine = { cle: 'materiel', libelle: 'Livraison du matériel', montant_ttc: '19600.00', nature: 'intermediaire' }
+    a.brouillon_a_emettre = { cle: 'acompte', libelle: 'Acompte', nature: 'acompte', facture: { id: 121, reference: 'BROUILLON-121' } }
+    const emis = clone(a)
+    emis.plan[0].statut = 'emise'
+    emis.brouillon_a_emettre = null
+    ventesApi.apercuFacturerVente.mockReset()
+    ventesApi.apercuFacturerVente.mockResolvedValueOnce({ data: a }).mockResolvedValue({ data: emis })
+    const user = userEvent.setup()
+    monter()
+    await attendreApercu()
+    expect(screen.queryByTestId('facturer-prochaine')).toBeNull()
+    expect(screen.getByTestId('facturer-attente').textContent)
+      .toContain('« Livraison du matériel » attend : la tranche « Acompte » est encore en brouillon (BROUILLON-121).')
+    expect(screen.getByRole('tab', { name: 'Livraison du matériel' }).disabled).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Émettre le brouillon' }))
+    await waitFor(() => expect(ventesApi.emettreFacture).toHaveBeenCalledWith(121))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Livraison du matériel' }).disabled).toBe(false))
+    expect(screen.queryByTestId('facturer-attente')).toBeNull()
+    expect(screen.getByTestId('facturer-prochaine').textContent).toContain('Livraison du matériel')
+    expect(ventesApi.facturerVente).not.toHaveBeenCalled()
+  })
+
+  it('livraison en brouillon : le solde attend, « Créer » est éteint et rien ne part (contrat)', async () => {
+    ventesApi.apercuFacturerVente.mockResolvedValue({ data: clone(CONTRAT.apercu_get.reponse_200) })
+    const user = userEvent.setup()
+    monter()
+    await attendreApercu()
+    expect(screen.getByTestId('facturer-attente').textContent)
+      .toContain('« Solde » attend : la tranche « Livraison du matériel » est encore en brouillon (BROUILLON-117).')
+    expect(screen.getByRole('tab', { name: 'Solde' }).disabled).toBe(true)
+    const creer = screen.getByRole('button', { name: 'Créer la facture' })
+    expect(creer.disabled).toBe(true)
+    await user.click(creer)
+    expect(ventesApi.facturerVente).not.toHaveBeenCalled()
+  })
+
   it('acompte émis : la tranche annoncée se facture ici, « Totalité » se ferme', async () => {
     const a = clone(CONTRAT.apercu_get.reponse_200)
     a.plan[1].statut = 'a_faire'
+    a.prochaine = { cle: 'materiel', libelle: 'Livraison du matériel', montant_ttc: '19600.00', nature: 'intermediaire' }
+    a.brouillon_a_emettre = null
     a.vente.brouillons_ttc = '0.00'
     ventesApi.apercuFacturerVente.mockResolvedValue({ data: a })
     const user = userEvent.setup()

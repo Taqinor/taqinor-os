@@ -14,7 +14,7 @@ import { toastError } from '../../lib/toast'
 export default function StockSection({
   categories, fournisseurs, dispatch,
   marques, newMarque, setNewMarque, addMarque, delMarque,
-  form, setForm,
+  form, setForm, boutonEnregistrer, lectureSeule = false,
 }) {
   return (
     <>
@@ -31,23 +31,24 @@ export default function StockSection({
           </p>
           <div className="flex flex-col gap-2.5">
             <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch name="stock_lots_series_actif"
+              <Switch name="stock_lots_series_actif" disabled={lectureSeule}
                       checked={!!form?.stock_lots_series_actif}
                       onCheckedChange={v => setForm(f => ({ ...f, stock_lots_series_actif: v }))} />
               Lots &amp; numéros de série (réception, registre d'expiration, étiquettes)
             </label>
             <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch name="stock_colisage_actif"
+              <Switch name="stock_colisage_actif" disabled={lectureSeule}
                       checked={!!form?.stock_colisage_actif}
                       onCheckedChange={v => setForm(f => ({ ...f, stock_colisage_actif: v }))} />
               Colisage (préparation/contrôle des colis avant expédition)
             </label>
             <label className="flex items-center gap-2 text-sm text-foreground">
-              <Switch name="stock_scan_actif"
+              <Switch name="stock_scan_actif" disabled={lectureSeule}
                       checked={!!form?.stock_scan_actif}
                       onCheckedChange={v => setForm(f => ({ ...f, stock_scan_actif: v }))} />
               Scan code-barres (panneaux de réception scan-first)
             </label>
+            {boutonEnregistrer}
           </div>
       </CarteSection>
       {/* Stock — Marques */}

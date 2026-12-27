@@ -12,10 +12,10 @@ logger = logging.getLogger(__name__)
 # ACSV113 — clé interne de ``custom_data`` (jamais écrivable par le PATCH).
 CLE_RECEPTION_DEFAITE = 'date_reception_defaite'
 
-# ADOC172 — statut canonique atteint → (phase du jalon, libellé, champ date).
+# ADOC172 — statut canonique atteint → (phase du jalon, libellé).
 _STATUT_JALON_SUIVI = {
-    'materiel_commande': ('appro', 'Matériel commandé', 'date_materiel_commande'),
-    'installe': ('pose', 'Installation', 'date_pose_reelle'),
+    'materiel_commande': ('appro', 'Matériel commandé'),
+    'installe': ('pose', 'Installation'),
 }
 #: ACHT1514 (D-CHL5-23) — clés d'échéance de la vente (``prochaines_echeances``,
 #: ``cle`` sans son suffixe ``#n``) que l'étape rend EXIGIBLES : la tranche
@@ -128,7 +128,31 @@ def tranche_exigible(installation, phase):
     return str(echeance['type']) if echeance else None
 
 
-def publier_jalon_statut(inst, canon_old, canon_new, user):
+def _jour_reel_du_jalon(inst, phase, estampille):
+    """Le jour RÉEL du jalon (règle de ``jours_reels``) : saisi ou constaté,
+    jamais celui d'un clic ; ``None`` sinon, l'écran dit « à renseigner ».
+
+    ``estampille`` : le champ que CE clic vient de remplir seul ; le journal ne
+    porte pas encore ce passage, ``jours_reels`` le lirait comme une saisie."""
+    from .jours_reels import (
+        CHAMP_ESTAMPILLE, aujourd_hui_local, dates_dites_au_client, jours_reels_de_pose,
+    )
+    from .models import Installation
+    Statut = Installation.Statut
+    if phase == 'pose':
+        premier, dernier = jours_reels_de_pose(
+            inst.company, [inst.pk]).get(inst.pk, (None, None))
+        # ``dernier`` : un jour pointé sur site ; sans lui, la date du chantier.
+        saisi = None if estampille == CHAMP_ESTAMPILLE[Statut.INSTALLE] else premier
+        return dernier or saisi
+    if estampille == CHAMP_ESTAMPILLE[Statut.MATERIEL_COMMANDE]:
+        from apps.achats.selectors import date_de_commande_du_chantier
+        jour = date_de_commande_du_chantier(inst)
+        return jour if jour and jour <= aujourd_hui_local() else None
+    return dates_dites_au_client(inst)[Statut.MATERIEL_COMMANDE][0]
+
+
+def publier_jalon_statut(inst, canon_old, canon_new, user, estampille=None):
     """ADOC172 — à l'ARRIVÉE à ``materiel_commande`` / ``installe``, atteint le
     jalon de phase correspondant (``appro`` / ``pose``) puis le publie au suivi
     client par ``synchroniser_jalon_portail`` (même primitive que la réception).
@@ -141,9 +165,10 @@ def publier_jalon_statut(inst, canon_old, canon_new, user):
     (une ligne par phase, AUD321), puis le rappel « à facturer » part une
     fois (``notifier_jalon_a_facturer``, verrou d'idempotence YSERV7). Un
     recul défait le jalon (``defaire_jalons_quittes``) : une tranche d'un
-    jalon non atteint n'est plus exigible."""
+    jalon non atteint n'est plus exigible.
+
+    La date du jalon est un jour réel ou rien (``_jour_reel_du_jalon``)."""
     from django.db import transaction
-    from django.utils import timezone
 
     from . import services
     from .models import JalonProjet
@@ -151,7 +176,7 @@ def publier_jalon_statut(inst, canon_old, canon_new, user):
     defaire_jalons_quittes(inst, canon_old, canon_new)  # AARG46, ACSV3
     if canon_new == canon_old or canon_new not in _STATUT_JALON_SUIVI:
         return None
-    phase, libelle, champ_date = _STATUT_JALON_SUIVI[canon_new]
+    phase, libelle = _STATUT_JALON_SUIVI[canon_new]
     echeance = echeance_exigible(inst, phase)
     tranche = str(echeance['type']) if echeance else None
     try:
@@ -164,9 +189,9 @@ def publier_jalon_statut(inst, canon_old, canon_new, user):
                 jalon.atteint = True
                 champs.append('atteint')
             if jalon.date_reelle is None:
-                jalon.date_reelle = (getattr(inst, champ_date, None)
-                                     or timezone.localdate())
-                champs.append('date_reelle')
+                jalon.date_reelle = _jour_reel_du_jalon(inst, phase, estampille)
+                if jalon.date_reelle:
+                    champs.append('date_reelle')
             if tranche and not jalon.tranche_echeancier:
                 jalon.tranche_echeancier = tranche
                 champs.append('tranche_echeancier')

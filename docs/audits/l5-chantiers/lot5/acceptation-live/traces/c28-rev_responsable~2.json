@@ -1,0 +1,135 @@
+{
+ "etape": "c28",
+ "taches": [
+  "ACHT2000",
+  "ACHT1944",
+  "ACHT2030",
+  "ACHT1954",
+  "ACHT1984"
+ ],
+ "sha_servi": "02a683f4e2",
+ "date": "2026-12-27T00:26:01.487Z",
+ "jour_du_semis": "2026-12-27",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "lien de la page du client",
+   "attendu": "un chemin",
+   "lu": "{\"http\":200}",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 390 : titre",
+   "attendu": "/Votre devis est accepté/",
+   "lu": "Votre devis est accepté",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 390 : nouvelle",
+   "attendu": "/Votre devis est accepté\\./",
+   "lu": "Dernières nouvelles | 27 déc. | Votre devis est accepté. | Vos documents | Aucun document à consulter pour le moment.",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 390 : jamais « signé » pour le devis",
+   "attendu": "jamais /(Votre devis est|Devis) signé/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 1440 : titre",
+   "attendu": "/Votre devis est accepté/",
+   "lu": "Votre devis est accepté",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 1440 : nouvelle",
+   "attendu": "/Votre devis est accepté\\./",
+   "lu": "Dernières nouvelles | 27 déc. | Votre devis est accepté. | Vos documents | Aucun document à consulter pour le moment.",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 1440 : jamais « signé » pour le devis",
+   "attendu": "jamais /(Votre devis est|Devis) signé/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "page du devis servie au client sans compte",
+   "attendu": "HTTP 200 avec une empreinte du contenu",
+   "lu": "{\"http\":200,\"empreinte\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "signature du client par la route publique",
+   "attendu": "HTTP 2xx",
+   "lu": "{\"http\":200,\"detail\":\"Proposition acceptée. Merci !\"}",
+   "ok": true
+  },
+  {
+   "quoi": "lien de la page du client",
+   "attendu": "un chemin",
+   "lu": "{\"http\":200}",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 390 : titre",
+   "attendu": "/Votre devis est signé/",
+   "lu": "Votre devis est signé",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 390 : nouvelle",
+   "attendu": "/Votre devis est signé\\./",
+   "lu": "Dernières nouvelles | 27 déc. | Votre devis est signé. | Vos documents | Aucun document à consulter pour le moment.",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 390 : jamais « accepté » pour le devis",
+   "attendu": "jamais /(Votre devis est|Devis) accepté/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 1440 : titre",
+   "attendu": "/Votre devis est signé/",
+   "lu": "Votre devis est signé",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 1440 : nouvelle",
+   "attendu": "/Votre devis est signé\\./",
+   "lu": "Dernières nouvelles | 27 déc. | Votre devis est signé. | Vos documents | Aucun document à consulter pour le moment.",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 1440 : jamais « accepté » pour le devis",
+   "attendu": "jamais /(Votre devis est|Devis) accepté/",
+   "lu": "absent",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c28-….png",
+  "c28-….png",
+  "c28-….png",
+  "c28-….png"
+ ],
+ "notes": [
+  "préparation : lead neuf ZS C28 013478-2 → HTTP 201",
+  "préparation : devis d'essai aux lignes de DEV-L5-01 (6 lignes) → HTTP 201",
+  "préparation : devis DEV-202612-0015 accepté au bureau → HTTP 200",
+  "préparation : chantier du devis DEV-202612-0015 → HTTP 200",
+  "préparation : intervention controle du 2026-12-27 sur CHT-202612-0064 → HTTP 201",
+  "préparation : lead neuf ZS C28 013478-3 → HTTP 201",
+  "préparation : devis d'essai aux lignes de DEV-L5-01 (6 lignes) → HTTP 201",
+  "préparation : « Devis final » coché sur DEV-202612-0016 → HTTP 200",
+  "préparation : lien client de DEV-202612-0016 (marqué envoyé, rien n'est expédié) → HTTP 200",
+  "préparation : chantier du devis DEV-202612-0016 → HTTP 200",
+  "préparation : intervention controle du 2026-12-27 sur CHT-202612-0065 → HTTP 201"
+ ],
+ "verdict": "PASS"
+}

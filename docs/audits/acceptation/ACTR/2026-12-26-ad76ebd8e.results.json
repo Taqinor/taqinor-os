@@ -1,0 +1,37 @@
+{
+ "sha": "ad76ebd8e9c5d0cbfad0ee607bf6dac06385d84d",
+ "date": "2026-12-26",
+ "groupe": "ACTR",
+ "verdict": "PASS",
+ "couvre": [
+  "ACTR4",
+  "ACTR71"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "rejuge11",
+   "taches": [
+    "ACTR4",
+    "ACTR71"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot5/verdicts/rejuge11.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Rejeu en direct par un relecteur neuf (opus) sur la pile de revue ; verdict et preuve dans le rapport."
+  }
+ ]
+}

@@ -1,0 +1,100 @@
+{
+ "etape": "c28",
+ "taches": [
+  "ACHT2000",
+  "ACHT1944",
+  "ACHT2030",
+  "ACHT1954",
+  "ACHT1984"
+ ],
+ "sha_servi": "02a683f4e2",
+ "date": "2026-12-27T00:23:33.478Z",
+ "jour_du_semis": "2026-12-27",
+ "profil": "rev_technicien",
+ "taille": "390x844",
+ "gestes": [
+  {
+   "quoi": "sécurité non signée avant le geste",
+   "attendu": "signe=false",
+   "lu": "false",
+   "ok": true
+  },
+  {
+   "quoi": "sur le toit 40 : « Prendre la photo suivante » fermé",
+   "attendu": "visible et désactivé",
+   "lu": "{\"vu\":true,\"actif\":false}",
+   "ok": true
+  },
+  {
+   "quoi": "sur le toit 40 : la raison est écrite",
+   "attendu": "/Photo possible une fois la sécurité signée/",
+   "lu": "Photo possible une fois la sécurité signée. | Prendre la photo suivante",
+   "ok": true
+  },
+  {
+   "quoi": "fin de journée 40 : photo « chantier nettoyé » fermée",
+   "attendu": "désactivée",
+   "lu": "{\"actif\":false}",
+   "ok": true
+  },
+  {
+   "quoi": "consignes à cocher à l’écran",
+   "attendu": "au moins une",
+   "lu": "12",
+   "ok": true
+  },
+  {
+   "quoi": "« Signer les consignes » actif, tout coché",
+   "attendu": "actif",
+   "lu": "true",
+   "ok": true
+  },
+  {
+   "quoi": "signature enregistrée (route du produit)",
+   "attendu": "signe=true",
+   "lu": "{\"signe\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "sur le toit 40 : « Prendre la photo suivante » ouvert",
+   "attendu": "visible et actif",
+   "lu": "{\"vu\":true,\"actif\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "sur le toit 40 : plus de raison de sécurité",
+   "attendu": "jamais /Photo possible une fois la sécurité signée/",
+   "lu": "absent",
+   "ok": true
+  },
+  {
+   "quoi": "fin de journée 40 : photo « chantier nettoyé » ouverte",
+   "attendu": "active",
+   "lu": "{\"actif\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "la signature est relue à la réouverture",
+   "attendu": "/Signé par .+ le /",
+   "lu": "Permis de feu en cas de point chaud | Extincteur à portée | Signé par Hamza Chef le 27/12/2026 00:24",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c28-….png",
+  "c28-….png",
+  "c28-….png",
+  "c28-….png",
+  "c28-….png"
+ ],
+ "notes": [
+  "préparation : intervention pose du 2026-12-27 sur CHT-202612-0034 → HTTP 201",
+  "préparation : départ dépôt de l'intervention 40 → HTTP 200",
+  "préparation : arrivée sur l'intervention 40 → HTTP 200",
+  "« Tout le détail » > Photos 40 : pas de bouton « sans emplacement » à cet écran",
+  "« Tout le détail » > Photos 40 : pas de bouton « sans emplacement » à cet écran"
+ ],
+ "verdict": "PASS"
+}

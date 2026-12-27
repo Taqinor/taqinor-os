@@ -32,6 +32,7 @@ from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — le
 from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from ..nom_client import nom_personne
+from ..pieces_retirees import retirer, sans_pieces_retirees
 from ..recherche_serie import dire_serie_ignoree, filtrer_par_serie
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
@@ -559,7 +560,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 inst, old.date_reception, self.request.user)
             if inst.client_id != old.client_id:
                 from apps.documents.builders import aligner_partage_portail_chantier  # ACSV96
-                aligner_partage_portail_chantier(inst)
+                aligner_partage_portail_chantier(inst, old.client_id)
             if nouveau_statut is None or nouveau_statut == old.statut:
                 # Pas de transition : le chatter trace les autres champs.
                 tracer_champs_geles(inst, self.request, gel_franchi)
@@ -1068,7 +1069,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                             status=status.HTTP_400_BAD_REQUEST)
         # Garde de sécurité : la pièce jointe DOIT appartenir à CE chantier
         # (jamais un attachment_id d'un autre enregistrement/société lié ici).
-        attachment = Attachment.objects.filter(
+        attachment = sans_pieces_retirees(Attachment.objects).filter(
             id=attachment_id, company=inst.company,
             content_type=ct, object_id=inst.id).first()
         if attachment is None:
@@ -1464,7 +1465,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         from apps.records.models import Attachment
         inst = self.get_object()
         ct = ContentType.objects.get_for_model(Installation)
-        qs = Attachment.objects.filter(
+        qs = sans_pieces_retirees(Attachment.objects).filter(
             company=inst.company, content_type=ct, object_id=inst.id,
             phase__in=self._RELEVE_PHASES,
         ).order_by('-created_at')
@@ -1511,9 +1512,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         att = Attachment.objects.create(
             company=inst.company, content_type=ct, object_id=inst.id,
             uploaded_by=request.user, phase=phase, **meta)
-        label = 'drone' if phase == 'drone' else 'relevé'
+        quoi = 'Relevé drone' if phase == 'drone' else 'Relevé'
         activity.log_note(inst, request.user,
-                          f"Relevé {label} ajouté : {att.filename}")
+                          f"{quoi} ajouté : {att.filename}")
         from apps.records.serializers import AttachmentSerializer
         return Response(AttachmentSerializer(att).data, status=status.HTTP_201_CREATED)
 
@@ -1523,22 +1524,19 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
     def supprimer_releve(self, request, pk=None):
         """FG75 — supprime un relevé de toiture / drone du chantier.
         Corps : {"releve": <attachment_id>}."""
+        # Rien n'est détruit : retrait à la corbeille, comme toute pièce.
         from django.contrib.contenttypes.models import ContentType
         from apps.records.models import Attachment
-        from apps.records.storage import delete_attachment
         inst = self.get_object()
         ct = ContentType.objects.get_for_model(Installation)
-        att = Attachment.objects.filter(
+        att = sans_pieces_retirees(Attachment.objects).filter(
             id=request.data.get('releve'), content_type=ct, object_id=inst.id,
             company=inst.company, phase__in=self._RELEVE_PHASES,
         ).first()
         if att is None:
             return Response({'detail': 'Relevé introuvable.'},  # ENF11 : le chantier existe
                             status=status.HTTP_409_CONFLICT)
-        delete_attachment(att.file_key, liberee_par=(att,))  # ADOC200
-        activity.log_note(inst, request.user,
-                          f"Relevé supprimé : {att.filename}")
-        att.delete()
+        retirer(att, request.user)  # écrit aussi la ligne au fil
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── FG79 — scaffold chaîne d'interventions standard ──────────────────────

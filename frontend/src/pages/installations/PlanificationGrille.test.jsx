@@ -23,7 +23,7 @@ vi.mock('../../api/crmApi', () => ({ default: crm }))
 vi.mock('../../ui/confirm', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import PlanificationPage from './PlanificationPage'
-import { blocGeometry, chevauchements, minutesDeHeure, heureEnTime, payloadDeplacement } from './PlanificationPage.helpers'
+import { affectation, affectationAvant, blocGeometry, chevauchements, colKey, couloirs, minutesDeHeure, heureEnTime, payloadDeplacement } from './PlanificationPage.helpers'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -134,7 +134,45 @@ describe('APX28 · la grille du jour', () => {
     expect(screen.getByTestId('iv-10')).toHaveAttribute('data-conflit', 'true')
     expect(screen.getByTestId('iv-11')).toHaveAttribute('data-conflit', 'true')
     expect(screen.getByTestId('iv-12')).not.toHaveAttribute('data-conflit')
+    // Delta 9 (D5) : blanc sur fond pâle, le nom d'une carte en conflit ne se lisait pas.
+    expect(screen.getByTestId('iv-10')).toHaveClass('text-foreground')
     expect(screen.getByText(/2 en conflit/)).toBeInTheDocument()
+  })
+
+  // Delta 9 (D5) — la colonne d'un chef à quatre interventions ne montrait que des références.
+  it('D5 · vue Jour : le nom du client se lit en entier, à l’heure comme sans créneau', async () => {
+    const long = 'Résidence Les Jardins de l’Atlas, copropriété Benabdellah'
+    const iv = (id, plus) => ({ id, installation_reference: `CH-0${id}`, client_nom: long, date_prevue: '2026-08-01', ...plus })
+    api.getCalendrierInterventions.mockResolvedValue({ data: [{ technicien: { id: 1, nom: 'Hamza Chef' }, interventions: [
+      iv(10, { fenetre_debut: '09:00:00', fenetre_fin: '10:00:00' }), iv(11, { fenetre_debut: '10:00:00', fenetre_fin: '11:00:00' }), iv(12), iv(13)] }] })
+    renderPage()
+    await userEvent.click(screen.getByText('Calendrier techniciens'))
+    await screen.findByTestId('grille-jour')
+    for (const id of [10, 11, 12, 13]) {
+      const carte = screen.getByTestId(`iv-${id}`)
+      const nom = screen.getByTestId(`iv-libelle-${id}`).firstElementChild
+      expect(nom).toHaveTextContent(long)
+      expect(nom.className).not.toMatch(/truncate|line-clamp/)
+      expect(carte).toHaveClass('shrink-0') // la bande ne l'écrase plus
+      expect(carte.style.height).toBe('')
+    }
+    expect(screen.getByTestId('sans-creneau-1').style.height).toBe('')
+    // Deux créneaux qui se suivent : le texte du premier déborde son heure, le second passe à côté.
+    expect(['10', '11'].map((id) => screen.getByTestId(`iv-${id}`).parentElement.dataset.couloir)).toEqual(['0', '1'])
+  })
+
+  it('D5 · la pose d’une équipe nommée a SA colonne, distincte de « Non assigné »', async () => {
+    api.getCalendrierInterventions.mockResolvedValue({ data: [
+      { technicien: { id: null, nom: 'Équipe Karim' }, equipe: { id: 4, nom: 'Équipe Karim' }, interventions: [{ id: 20, installation_reference: 'CH-020', client_nom: 'ZQ Charlie', date_prevue: '2026-08-01', equipe_ref: 4 }] },
+      { technicien: { id: null, nom: 'Non assigné' }, equipe: null, interventions: [{ id: 21, installation_reference: 'CH-021', client_nom: 'Sans personne', date_prevue: '2026-08-01' }] },
+    ] })
+    renderPage()
+    await userEvent.click(screen.getByText('Calendrier techniciens'))
+    const colonne = await screen.findByTestId('col-equipe-4')
+    expect(colonne).toHaveTextContent('Équipe Karim')
+    expect(colonne).toHaveTextContent('ZQ Charlie')
+    expect(screen.getByTestId('col-__non_assigne__')).toHaveTextContent('Sans personne')
+    expect(screen.getByTestId('col-__non_assigne__')).not.toHaveTextContent('ZQ Charlie')
   })
 
   it('la vue Semaine condensée s’affiche sans toucher au serveur autrement', async () => {
@@ -186,5 +224,28 @@ describe('APX28 · ce qu’un dépôt écrit (payload du PATCH existant)', () =>
     const p = payloadDeplacement('__non_assigne__', '2026-08-01', 14)
     expect(p.technicien).toBeNull()
     expect(p.fenetre_debut).toBe('14:00:00')
+  })
+})
+
+describe('Delta 9 (D5) · déposer depuis ou vers la colonne d’une équipe', () => {
+  const RIEN = '__non_assigne__'
+  it.each([
+    ['technicien → équipe', 'equipe-4', '3', {}, { technicien: null, equipe_ref: 4 }, { technicien: 3, equipe_ref: null }],
+    ['équipe → technicien', '3', 'equipe-4', { equipe_ref: 4 }, { technicien: 3, equipe_ref: null }, { technicien: null, equipe_ref: 4 }],
+    ['équipe → non assigné', RIEN, 'equipe-4', { equipe_ref: 4 }, { technicien: null, equipe_ref: null }, { technicien: null, equipe_ref: 4 }],
+    ['technicien ET équipe → non assigné', RIEN, '3', { equipe_ref: 4 }, { technicien: null, equipe_ref: null }, { technicien: 3, equipe_ref: 4 }],
+    ['technicien → technicien : l’équipe n’est pas touchée', '5', '3', { equipe_ref: 4 }, { technicien: 5 }, { technicien: 3 }],
+  ])('%s, et « Annuler » remet tout', (_nom, vers, de, iv, apres, avant) => {
+    expect(affectation(vers, de, iv)).toEqual(apres)
+    expect(affectationAvant(apres, de, iv)).toEqual(avant)
+  })
+
+  it('la clé d’une colonne : technicien, équipe, ou personne', () => {
+    expect([{ technicien: { id: 1 } }, { technicien: { id: null }, equipe: { id: 4 } }, { technicien: { id: null }, equipe: null }].map(colKey)).toEqual(['1', 'equipe-4', RIEN])
+  })
+
+  it('les créneaux éloignés gardent un seul couloir', () => {
+    const { nb, places } = couloirs([{ id: 2, client_nom: 'B', fenetre_debut: '14:00:00' }, { id: 1, client_nom: 'A', fenetre_debut: '09:00:00' }, { id: 3 }])
+    expect([nb, places.map((p) => p.iv.id)]).toEqual([1, [1, 2]])
   })
 })

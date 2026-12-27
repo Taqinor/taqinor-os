@@ -19,7 +19,7 @@ from .metriques_ca import STATUTS_CA as _STATUTS_CA
 from .metriques_ca import avec_du as _avec_du
 from .metriques_ca import ca_encaisse_ht as _ca_encaisse_ht
 from .metriques_ca import ht_encaisse as _ht_encaisse
-from .services import borner_portee, portee_du_role  # ALEC22 / ALEC55 — portée du rôle
+from .services import borner_portee, lit_la_valeur_du_stock, portee_du_role  # ALEC22 / ALEC55 — portée du rôle
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
@@ -137,11 +137,13 @@ def dashboard(request):
 
     nb_clients = Client.objects.filter(**co).count()
 
-    # Valeur stock = quantite * prix_vente
-    produits = Produit.objects.filter(**co, is_archived=False)
-    valeur_stock_dh = sum(
-        (p.quantite_stock or 0) * p.prix_vente for p in produits
-    )
+    # Valeur stock = quantite * prix_vente ; ``None`` (ni calculée ni servie)
+    # sans le droit aux montants du stock de la société.
+    valeur_stock = None
+    if lit_la_valeur_du_stock(request.user):
+        valeur_stock = float(sum(
+            (p.quantite_stock or 0) * p.prix_vente
+            for p in Produit.objects.filter(**co, is_archived=False)))
 
     # ── CA mensuel (12 derniers mois) ─────────────────────────────────────────
     debut = date.today().replace(day=1) - timedelta(days=365)
@@ -259,9 +261,10 @@ def dashboard(request):
             ['KPI', 'En attente de paiement HT (DH)', float(ca_attente),
              'Émises + en retard (+ reliquats)'],
             ['KPI', 'Clients actifs', nb_clients, 'Total base clients'],
-            ['KPI', 'Valeur du stock (DH)', float(valeur_stock_dh),
-             'Prix vente × quantité'],
         ]
+        if valeur_stock is not None:
+            rows.append(['KPI', 'Valeur du stock (DH)', valeur_stock,
+                         'Prix vente × quantité'])
         for c in creances_list:
             rows.append([
                 'Créance TTC restant dû', c['client'], c['montant_total'],
@@ -321,7 +324,7 @@ def dashboard(request):
             'ca_paye': float(ca_paye),
             'ca_attente': float(ca_attente),
             'nb_clients': nb_clients,
-            'valeur_stock': float(valeur_stock_dh),
+            'valeur_stock': valeur_stock,
         },
         'ca_mensuel': ca_mensuel,
         'top_produits': [

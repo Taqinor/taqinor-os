@@ -251,6 +251,21 @@ describe('AGNR37 — échéancier hors total : aucune écriture', () => {
     expect(erreurEcheancier(null, 42600)).toBeNull()
   })
 
+  it('D1 : le reste en MAD posé par le serveur suit le nouveau prix', () => {
+    const saisie = echeancierVersSaisie([
+      { type: 'acompte', libelle: 'Acompte', unite: 'montant', pct_or_montant: 27000 },
+      { type: 'materiel', libelle: 'Matériel', unite: 'pct', pct_or_montant: 60 },
+      { type: 'solde', libelle: 'Solde', unite: 'montant', pct_or_montant: 9000 },
+    ])
+    expect(erreurEcheancier(saisie, 90000)).toBeNull()
+    expect(erreurEcheancier(saisie, 80000)).toBeNull()
+    expect(erreurEcheancier(saisie, 910000)).toBeNull()
+    // Les autres tranches dépassent le prix, ou le solde est retapé : bloqué.
+    expect(erreurEcheancier(saisie, 60000)).toMatch(/^Total des tranches : 105 % du TTC/)
+    const retape = saisie.map((t, i) => (i === 2 ? { ...t, valeur: '5000' } : t))
+    expect(erreurEcheancier(retape, 90000)).toMatch(/^Total des tranches : 95,6 % du TTC/)
+  })
+
   const ouvrirEtSaisir = async (valeurs, unites = {}) => {
     parametresApi.getProfile.mockResolvedValue({ data: { payment_terms_effectifs: EFFECTIFS } })
     const rouvert = devisRouvert('exemple_envoye', ECHEANCIER_AGRICOLE)
