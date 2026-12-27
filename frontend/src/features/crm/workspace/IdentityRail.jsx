@@ -12,6 +12,7 @@ import { normalizePhoneE164, formatDate, formatNumber } from '../../../lib/forma
 import { buildWaUrl } from '../../../lib/contactLinks'
 import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 import useWhatsAppExemple from '../../onboarding/priseEnMain/useWhatsAppExemple'
+import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
@@ -437,6 +438,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       .finally(() => setSyncBusy(false))
   }
   const messageExemple = useWhatsAppExemple(leadId, exemple)
+  const carteDoree = useCarteDoree() // un seul doré à l'écran : celui du geste guidé
   const openWhatsApp = () => {
     if (oppose) return
     const url = messageExemple || buildWaUrl(waPhone)  // QJR635 — constructeur unique
@@ -900,7 +902,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
             className="lw-rail-actions-wa"
             disabled={!waPhone}
             onClick={openWhatsApp}
-            data-aide={exemple ? 'geste-envoyer-whatsapp' : undefined}
+            data-aide={exemple ? 'geste-envoyer-whatsapp' : undefined} data-aide-dore={exemple ? '' : undefined}
             title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : raisonNumero}
           >
             🟢 WhatsApp
@@ -910,6 +912,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           type="button"
           disabled={!devisReady}
           onClick={() => onAction('open-devis', 'auto')}
+          variant={carteDoree ? 'outline' : 'default'}
           title={devisReady ? 'Créer le devis automatique (affiché ici)' : devisNotReadyMsg}
           // Nom accessible CANONIQUE — le libellé visuel est raccourci pour le
           // rail de 288px, mais le contrat e2e/lecteur d'écran garde

@@ -85,6 +85,22 @@ describe('CartePriseEnMain', () => {
     expect(screen.getByRole('complementary', { name: 'Aide' }).textContent).toContain('3 sur 3 · 1 nouveau')
   })
 
+  it('bureau, après « Prêt » : un geste arrivé depuis ne montre que la petite carte `Nouveaute`', async () => {
+    const onFermer = vi.fn()
+    render(<MemoryRouter initialEntries={['/crm/relances']}>
+      <CartePriseEnMain prenom="Yasmine" donnees={contrat.exemple_valide} variante="bureau" onFermer={onFermer} />
+    </MemoryRouter>)
+    const c = screen.getByRole('complementary', { name: 'Ma prise en main' })
+    expect(within(c).getByRole('region', { name: 'Nouveau pour vous' })).toHaveTextContent('Nouveau pour vous · 1 geste')
+    expect(within(c).getByRole('heading', { level: 2, name: 'Encaisser un paiement' })).toBeInTheDocument()
+    expect(within(c).getByRole('link', { name: 'Essayer sur mon prochain devis' })).toHaveAttribute('href', '/ventes/paiements')
+    expect(c.textContent).toContain('Prise en main terminée, rien n’a été décoché.')
+    expect(c.textContent).not.toMatch(/Bonjour|Cette semaine|Ensuite|Créer ma fiche/)
+    await userEvent.click(within(c).getByRole('button', { name: 'Plus tard' }))
+    expect(remettrePlusTard).toHaveBeenCalled()
+    expect(onFermer).toHaveBeenCalled()
+  })
+
   it('les deux premiers paliers faits, pas encore « Prêt » : le référent doit confirmer, dit avant « Ensuite » (B4-03)', () => {
     const g = (cle, etat) => ({ cle, titre: `Geste ${cle}`, pourquoi: 'p', se_coche_quand: 'q',
       chemin: '/ma-journee', ancre: cle, etat, fait_le: null, preuve: null })
@@ -94,7 +110,7 @@ describe('CartePriseEnMain', () => {
         { cle: 'cette_semaine', titre: 'Cette semaine', gestes: [g('a', 'fait'), g('b', 'sait_deja')] },
         { cle: 'ensuite', titre: 'Ensuite', gestes: [g('e', 'a_faire')] }],
     }
-    const dit = 'Vos gestes sont faits. Salma doit maintenant confirmer que vous êtes prêt.'
+    const dit = 'Vos gestes sont faits. Salma doit maintenant dire « Prêt ».'
     for (const variante of ['journee', 'bureau', 'paliers']) {
       const { container, unmount } = render(<MemoryRouter><CartePriseEnMain donnees={donnees} variante={variante} /></MemoryRouter>)
       const texte = container.textContent

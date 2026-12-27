@@ -2,7 +2,7 @@
    `Nouveaute`). « Terminée » ne vient que de `pret`, écrit par le référent :
    jamais déduit des gestes faits. */
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { ArrowRight, Check, CircleHelp, Minus, X } from 'lucide-react'
 import {
@@ -12,6 +12,8 @@ import installationsApi from '../../../api/installationsApi'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
+import { useViser } from './viser'
+import GesteAbsent from './GesteAbsent'
 
 const gestesDe = (donnees) => donnees.paliers.flatMap((p) => p.gestes)
 
@@ -86,7 +88,7 @@ function Termine({ donnees, prenom }) {
         <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-[var(--a)] font-bold text-[color:var(--at)]">{par?.[0]}</span>
         <div className="min-w-0 flex-1">
           <span className={`${TITRE} block text-base font-semibold`}>
-            {`${par} a validé : prête, ${quand}`}
+            {`${par} a validé votre prise en main, ${quand}`}
           </span>
           {mot && (
             <>
@@ -96,7 +98,7 @@ function Termine({ donnees, prenom }) {
             </>
           )}
         </div>
-        <span className="flex h-7 items-center gap-1.5 rounded-full bg-[var(--vf)] px-3 text-[13px] font-bold text-[color:var(--v)]"><Check size={14} strokeWidth={3} aria-hidden="true" />Prête</span>
+        <span className="flex h-7 items-center gap-1.5 rounded-full bg-[var(--vf)] px-3 text-[13px] font-bold text-[color:var(--v)]"><Check size={14} strokeWidth={3} aria-hidden="true" />Validée</span>
       </section>
       <div className="min-h-4 flex-1" />
       <div className="flex flex-wrap items-center gap-4">
@@ -124,13 +126,20 @@ function useSansIntervention(terrain) {
   return vide
 }
 
-function Nouveaute({ donnees, nouveaux }) {
+/* Maquette `Nouveaute` : la même petite carte sur /prise-en-main et, au bureau, à côté de l'écran
+   de travail (`titre="h2"`, « Plus tard » la range). */
+export function Nouveaute({ donnees, nouveaux, titre = 'h1', onPlusTard }) {
+  const Titre = titre
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const { absent, viser } = useViser()
   const [fermee, setFermee] = useState(false)
   const { pret } = donnees
   const [geste] = nouveaux
   const sansIntervention = useSansIntervention(estTechnicien(donnees))
-  const plusTard = () => { sans(remettrePlusTard()); navigate('/apps') }
+  const plusTard = () => { sans(remettrePlusTard()); if (onPlusTard) onPlusTard(); else navigate('/apps') }
+  // Déjà sur l'écran du geste : le lien seul ne ferait rien, on montre son repère.
+  const essayer = (clic) => { if (chemin(geste) === pathname) viser(geste, clic) }
   return (
     <div className={`${JETONS} mx-auto flex w-full max-w-[340px] flex-col gap-4`}>
       {!fermee && (
@@ -141,14 +150,15 @@ function Nouveaute({ donnees, nouveaux }) {
             <span className="flex h-6 items-center rounded-full bg-[var(--a)] px-2.5 text-xs font-bold text-[color:var(--at)]">Nouveau</span>
             <span className="text-[13px] font-semibold text-[color:var(--d)]">Nouveau pour vous · {pluriel(nouveaux.length, 'geste')}</span>
           </div>
-          <h1 className={`${TITRE} mt-4 text-lg font-semibold leading-6`}>{geste.titre}</h1>
+          <Titre className={`${TITRE} mt-4 text-lg font-semibold leading-6`}>{geste.titre}</Titre>
           <p className="m-0 mt-2 text-[13px] leading-[19px] text-[color:var(--d)]">À quoi ça sert : {geste.pourquoi} Se coche tout seul quand {geste.se_coche_quand}.</p>
           {sansIntervention
             ? <p className="m-0 mt-3.5 text-[13px] font-semibold leading-[19px]">Vous n’avez pas encore d’intervention : ce geste se fera sur la prochaine.</p>
             : (
-              <Link to={chemin(geste)}
+              <Link to={chemin(geste)} onClick={essayer}
                 className={`${BOUTON} mt-3.5 bg-[#0c1335] !text-white dark:bg-[#e2b54a] dark:!text-[#0c1335]`}>{retourDuMetier(donnees).essayer}</Link>
             )}
+          {absent && <GesteAbsent geste={absent} donnees={donnees} />}
           <button type="button" onClick={plusTard} className={`${BOUTON} mx-auto mt-2 bg-transparent !text-[color:var(--info)]`}>Plus tard</button>
         </section>
       )}

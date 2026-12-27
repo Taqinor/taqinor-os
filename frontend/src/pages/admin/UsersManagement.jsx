@@ -533,7 +533,7 @@ export default function UsersManagement() {
       {(createError || erreursChamps.submit) && (
         <p role="alert" className="text-sm text-destructive">{createError || erreursChamps.submit}</p>
       )}
-      <FormActions sticky={false} className={deuxColonnes ? 'mt-auto border-0 bg-transparent' : undefined}>
+      <FormActions sticky={deuxColonnes} className={deuxColonnes ? 'mt-auto border-0 bg-[var(--s)]' : undefined}>
         <Button type="button" variant={deuxColonnes ? 'secondary' : 'ghost'} onClick={annulerCreation}>
           {compteCree ? 'Fermer' : 'Annuler'}
         </Button>

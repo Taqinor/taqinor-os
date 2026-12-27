@@ -592,7 +592,7 @@ describe('Prise en main — tant qu’elle s’exerce, aucune vraie visite ne po
     getMaJournee.mockResolvedValue({ data: { ...JOURNEE, visites: [] } })
     rendre()
     expect(await screen.findByText(
-      `Vos gestes sont faits. ${moi.referent.nom.split(' ')[0]} doit maintenant confirmer que vous êtes prêt.`,
+      `Vos gestes sont faits. ${moi.referent.nom.split(' ')[0]} doit maintenant dire « Prêt ».`,
     )).toBeInTheDocument()
   })
 

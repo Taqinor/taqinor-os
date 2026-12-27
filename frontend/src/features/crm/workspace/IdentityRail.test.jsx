@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { initState } from './draftCore'
 import IdentityRail from './IdentityRail'
+import { poserCarteDoree } from '../../onboarding/priseEnMain/commun'
 import { chipsAComplete } from './missingFields'
 import CinClientLie from './CinClientLie'
 import crmApi from '../../../api/crmApi'
@@ -1139,6 +1140,17 @@ describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
     const repere = document.querySelector('[data-aide="geste-fixer-rappel"]')
     expect(repere).toHaveClass('lw-rail-field')
     expect(within(repere).getByText('Relance le')).toBeInTheDocument()
+  })
+
+  it('F3 : un seul doré — le WhatsApp de l’exemple le demande, « Devis auto » le rend pendant le guidage', () => {
+    render(<IdentityRail state={makeState({ exemple: true })} onAction={vi.fn()} users={[]} />)
+    expect(document.querySelector('.lw-rail-actions-wa')).toHaveAttribute('data-aide-dore')
+    const devisAuto = () => screen.getByRole('button', { name: /Devis auto/ })
+    expect(devisAuto().className).not.toContain('border-input')
+    let rendre
+    act(() => { rendre = poserCarteDoree() })
+    expect(devisAuto().className).toContain('border-input')
+    act(() => rendre())
   })
 })
 

@@ -116,7 +116,9 @@ export default function AidePosee({ donnees, ecran = '' }) {
     return () => document.removeEventListener('keydown', echap)
   }, [pose, ecran])
 
-  const aDorer = actif && aideOuverte && !estTechnicien(donnees) ? pose?.repere : null
+  // « ? Aide » ouverte, ou un repère qui le demande (WhatsApp de l'exemple) : un seul doré (K15).
+  const designe = aideOuverte || pose?.repere.hasAttribute('data-aide-dore')
+  const aDorer = actif && designe && !estTechnicien(donnees) ? pose?.repere : null
   useEffect(() => {
     if (!aDorer) return undefined
     Object.assign(aDorer.style, DORE)

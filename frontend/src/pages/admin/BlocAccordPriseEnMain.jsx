@@ -52,11 +52,11 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, no
                 <option value="">Choisir un référent…</option>
                 {referents.map((u) => <option key={u.id} value={u.id}>{u.nom}{u.role && ` (${u.role})`}</option>)}
               </select>
-              {choisi && <span className="mt-1 block text-xs font-normal">C’est {prenom(choisi.nom)} qui dira quand la prise en main {de(prenom(nom || 'l’employé'))} est terminée.</span>}
+              {choisi && <span className="mt-1 block text-xs font-normal">C’est {prenom(choisi.nom)} qui dira quand la prise en main {de(nom ? prenom(nom) : 'cette personne')} est terminée.</span>}
             </label>
           </div>
           {sansNumero && gestes.some((g) => g.cle === 'noter_appel') && (
-            <p role="status" className="m-0 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] font-semibold">Sans numéro, elle ne pourra pas s’exercer à appeler.</p>
+            <p role="status" className="m-0 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] font-semibold">Sans numéro, cette personne ne pourra pas s’exercer à appeler.</p>
           )}
           <p className="m-0 text-sm font-semibold">{compter(gestes.length, 'geste')}, {gestes.length > 1 ? 'tirés' : 'tiré'} de ce que le rôle {role.nom} a le droit de faire</p>
           <div className="grid items-start gap-3.5 md:grid-cols-3">
@@ -93,7 +93,7 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, no
           <p className="m-0 flex items-start gap-2.5 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] text-[color:var(--d)]">
             <RefreshCw size={15} aria-hidden="true" className="mt-0.5 flex-none" />
             <span>Si le rôle change, la liste suit toute seule.
-              {`${role.nom} `.startsWith('Commercial ') && ` Une fiche d’exemple sera proposée à ${prenom(nom || 'l’employé')}. Elle n’entre dans aucun chiffre.`}
+              {`${role.nom} `.startsWith('Commercial ') && ` Une fiche d’exemple sera proposée à ${nom ? prenom(nom) : 'cette personne'}. Elle n’entre dans aucun chiffre.`}
             </span>
           </p>
         </>

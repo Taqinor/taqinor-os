@@ -105,7 +105,7 @@ describe('Prises en main — Directeur', () => {
     expect(validerPret).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Oui, valider' }))
     expect(validerPret).toHaveBeenCalledWith(31, { decision: 'moi_meme' })
-    expect(await screen.findByText(/Validé directement par Reda Kasri/)).toBeInTheDocument()
+    expect(await screen.findByText(/Validée directement par Reda Kasri/)).toBeInTheDocument()
   })
 
   it('B4-05 — la confirmation compte les gestes non prouvés et ne dit « sans le référent » qu’à un autre', async () => {

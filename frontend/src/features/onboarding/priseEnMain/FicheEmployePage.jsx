@@ -222,7 +222,7 @@ export default function FicheEmployePage() {
             {fiche.pret ? (
               <>
                 <h2 className={`${TITRE} text-base`}>La prise en main {de(nom)} est terminée</h2>
-                <p className="m-0 text-[13px]">{fiche.pret.valide_soi_meme ? 'Validé directement' : 'Vu faire'} par {fiche.pret.par}{fiche.pret.le && `, ${jour(fiche.pret.le)}`}</p>
+                <p className="m-0 text-[13px]">{fiche.pret.valide_soi_meme ? 'Validée directement' : 'Vu faire'} par {fiche.pret.par}{fiche.pret.le && `, ${jour(fiche.pret.le)}`}</p>
               </>
             ) : (
               <>

@@ -25,7 +25,7 @@ import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEn
 import usePriseEnMain, { relirePriseEnMain } from '../../features/onboarding/priseEnMain/usePriseEnMain'
 import { useModuleActif } from '../../hooks/useModuleActif'
 import useFicheExemple from '../../features/onboarding/priseEnMain/useFicheExemple'
-import { MONTRER_EXEMPLE, estTechnicien, useFin } from '../../features/onboarding/priseEnMain/commun'
+import { MONTRER_EXEMPLE, estTechnicien, reste, useFin } from '../../features/onboarding/priseEnMain/commun'
 import { getApiError } from '../../lib/apiError'
 
 /* ============================================================================
@@ -854,8 +854,13 @@ export default function RelancesSuiviPage() {
   // Tant que la personne n'est pas « prête », seule sa ligne d'exemple porte les repères : absente
   // de l'onglet affiché, aucun repère (le geste mène alors à sa fiche d'exemple).
   const sExerce = Boolean(priseEnMain?.accorde && !priseEnMain.pret)
+  // K20 — appel noté, WhatsApp pas encore fait : la ligne d'exemple faite garde son bouton et ses repères.
+  const whatsappReste = sExerce && !ouvertes.some((e) => e.exemple)
+    && priseEnMain.paliers.some((p) => p.gestes.some((g) => g.cle === 'envoyer_whatsapp' && reste(g)))
+  const ligneFaite = whatsappReste
+    ? groupes.flatMap(([, liste]) => liste).find((e) => e.exemple && e.statut === 'fait' && e.lead_telephone) : undefined
   const etapeAncree = (ouvertes.find((e) => e.exemple && joignable(e)) ?? ouvertes.find((e) => e.exemple)
-    ?? (sExerce ? undefined : ouvertes.find(joignable) ?? ouvertes[0]))?.id
+    ?? (sExerce ? ligneFaite : ouvertes.find(joignable) ?? ouvertes[0]))?.id
 
   // PEM28 — « N leads dans votre file » : ce qu'il reste à faire, la fiche
   // d'exemple à part. Dit seulement quand la file affichée est la sienne.
@@ -901,7 +906,7 @@ export default function RelancesSuiviPage() {
       {carte && (
         <div className="mb-3 xl:absolute xl:bottom-0 xl:right-0 xl:top-0 xl:mb-0 xl:w-[400px]">
           <div className="xl:sticky xl:top-0 xl:h-[calc(100dvh-7rem)]">
-            <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
+            <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
               onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
           </div>
         </div>
@@ -999,6 +1004,7 @@ export default function RelancesSuiviPage() {
                         <RelanceEtapeRow
                           etape={etape} busyId={busyId} navigate={navigate}
                           showStatut porteAncres={etape.id === etapeAncree}
+                          whatsappExemple={etape.id === ligneFaite?.id}
                           readOnly={etape.statut !== 'a_faire'}
                           enAvance={Boolean(etape.due_date) && etape.due_date > today}
                           onFait={(id, payload) => traiter(id, 'fait', payload)}
