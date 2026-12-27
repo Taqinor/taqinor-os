@@ -68,3 +68,34 @@ chacun avec l'autre option en une ligne. Voir `../SYNTHESE.md` section 6.
 - `CHOIX-PRIS.md` : chaque choix de dessin non dicté par une exigence, en une ligne, avec sa raison.
 - `EXIGENCES-MONTREES.md` : pour chaque exigence EX-nn de la synthèse : montrée (où), montrée en partie, non montrée
   (pourquoi). C'est l'auteur qui le remplit ; un AUTRE agent donnera ensuite son propre verdict.
+
+## Ajouts après la contre-lecture finale (ils priment sur ce qui précède)
+
+- **Ordre de la file, écrit en une phrase sur l'écran** : 1. Le client nous attend (rappel promis dont l'heure est
+  passée, puis réponse notée, puis devis rouvert) ; 2. Arrivées depuis vendredi soir (le lundi seulement) ; 3. En
+  retard, la plus ancienne d'abord ; 4. Aujourd'hui, par heure. Une ligne ne change de groupe que par un geste de la
+  personne ou par l'heure promise qui arrive ; dans ce second cas elle ne saute pas sous les yeux : un bandeau dit
+  « 1 rappel promis est dû » et la ligne prend sa place au clic.
+- **Ce qu'on coupe dans la ligne.** Ligne 1 : nom, heure promise, gestes. Ligne 2 : UNE phrase, choisie dans cet
+  ordre : rappel promis ; réponse du client notée ; remarque du responsable ; devis rouvert ou fin de validité ; note
+  laissée au report ; raison ordinaire. Numéro, montant TTC du devis, « Reporté 2 fois » et les autres raisons se
+  lisent sous la ligne en cours (dépliée), jamais en troisième ligne. Montrer une ligne « chargée au maximum ».
+- **Les gestes dépendent du canal, quatre au plus** : appel = Appeler, Pas joint, Il a répondu, Reporter ; message =
+  WhatsApp, Envoyé sans réponse, Il a répondu, Reporter. Passer, Noter, Confier, Classer, Arrêter sous « Plus », sauf
+  sur un retard de 5 jours ouvrés ou plus, où Confier et Classer remplacent les deux premiers. **Montrer DEUX
+  variantes** que l'on bascule : deux gestes visibles, quatre gestes visibles. Le fondateur choisira.
+- **« Envoyé sans réponse »** ne paraît qu'après l'ouverture du message depuis l'ERP ; avant, le bouton dit pourquoi
+  il est absent (règle déjà décidée : on ne coche pas un geste non fait).
+- **Au-dessus de la première ligne**, au plus : le titre, le compte du jour, le contrôle en UNE ligne même quand
+  quelque chose cloche (« 3 points à voir », qui se déplie par-dessus ou sous la file), l'équipe en une ligne. Montrer
+  le cas « contrôle en alerte » : la première ligne reste à moins de 320 px sur ordinateur, 420 au téléphone.
+- **Un seul « Annuler »** : il défait le geste et ses effets (étape de la fiche, cadence arrêtée, Froid), pendant
+  24 h, depuis le bandeau puis depuis « Fait aujourd'hui ». La ligne annulée reprend sa place.
+- **Numéro** : « Numéro à corriger » et « Pas sur WhatsApp » sont des issues à part de « Pas joint ».
+- Lire `../SYNTHESE.md` en version 4 et sa section « Choix pris à votre place ».
+- **Correction de l'orchestrateur sur les vieux retards** : sur un retard de 5 jours ouvrés ou plus, le premier geste
+  du canal (Appeler ou WhatsApp) et Reporter restent visibles ; Confier et Classer prennent les deux autres places.
+  Appeler ne passe jamais sous « Plus ».
+- **Case « message parti de mon téléphone »** : le programme garde exprès une case pour dire que le message n'a pas
+  été ouvert depuis l'ERP parce qu'il est parti du téléphone. La maquette la montre : « Envoyé sans réponse » en un
+  geste après ouverture depuis l'ERP ; sinon, la case puis le geste.

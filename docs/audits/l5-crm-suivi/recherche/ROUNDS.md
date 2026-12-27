@@ -55,9 +55,14 @@ Round 5 : 9 thèmes nouveaux sur 96 (9 %). Round 6 : 3 (environ 3 %). Un round s
 ## Round 7 — second balayage de contrôle
 | Lane | Sujet | État | Neuf |
 |---|---|---|---|
-| Z13 | Files de travail hors vente, recherche sur les rappels et le report, textes de designers sur les listes | en cours | |
+| Z13 | Files de travail hors vente, recherche sur les rappels et le report, textes de designers sur les listes | rendu | 3 thèmes nouveaux (fonctionnalités 2, facilité 0, beauté 1 faible), 12 confirmations |
 
-## Contre-lecture (agent neuf, opus)
+**Arrêt décidé après le round 7** (27/12). Rounds 6 et 7 : environ 3 % de neuf chacun au total. À la lettre la règle n'est pas remplie sur les trois axes (beauté : 6 % au round 7 si le détail du texte coupé est compté), et le compte des thèmes a été jugé un peu bas par le contre-lecteur. On s'arrête quand même : les restes se tranchent par des mesures chez nous et par les réponses du fondateur, pas par un round de plus.
+
+## Contre-lecture finale (agent neuf)
+
+`../CONTRE-LECTURE-FINALE.md` : 4 défauts qui bloquaient la maquette (ordre de la file jamais écrit, ligne de 64 px contre dix contenus, « quatre gestes » non prouvé, file en tête seulement quand rien ne cloche), 21 à corriger avant les tâches, 8 mineurs ; environ 90 chiffres suivis jusqu'à leur source, 9 faux ou mal sourcés. Tous acceptés, appliqués dans la synthèse version 4.
+Passe Fable (1 sur les 3 permises par campagne) : contre-lecture de la synthèse avant la maquette ; elle a trouvé les 4 bloquants et 3 questions au fondateur qui rouvraient des décisions déjà prises.
 
 ## Règles d'arrêt et de contrôle (méthode commune des L5, 27/12)
 - Arrêt quand DEUX rounds de suite n'apportent presque rien de neuf (5 % de thèmes nouveaux au plus) sur les trois axes.
