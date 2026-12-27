@@ -570,7 +570,7 @@ function EcranDevis({
   // ── Lignes (prix TTC, comme le simulateur) & remise ──
   const [lines, setLines] = useState([])
   // Confirmation d'auto-remplissage agricole (m³/jour + champ PV) — affichée
-  // une fois l'auto-remplissage pompage réussi.
+  // une fois l'auto-remplissage pompage réussi : `{panneaux, panel_watt}` posés.
   const [pompageAutoFilled, setPompageAutoFilled] = useState(false)
   // PVOND — onduleurs GRISÉS par le verrou de complétude : écartés de
   // l'auto-composition parce qu'il leur manque une variable du contrat
