@@ -954,6 +954,50 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
       expect(h.result.current.field('ville')).toBe(finale)
     })
 
+  // La même remise, tapée sur la fiche même qui envoie « Agadir », refermée avant la réponse.
+  it.each([['jamais écrit : la valeur du collègue reste', 'perdu', 'Rabat'], ['écrit : « Fès » repart', 'écrit', 'Fès']])(
+    'origine remise pendant son propre envoi encore en route, fiche refermée, un collègue écrit, rouverte depuis une ligne à jour — envoi %s', async (_, issue, finale) => {
+      envoi = 'en route'
+      const premiere = ouvrir()
+      taper(premiere, { ville: 'Agadir' })
+      await attendre(DELAI_MS)
+      expect(envois()).toEqual([{ ville: 'Agadir' }])
+      taper(premiere, { ville: 'Fès' })
+      premiere.unmount()
+      await attendre(0)
+      envoi = 'ok'
+      if (issue === 'perdu') collegue('Rabat')
+      const h = ouvrir({ ...base, ville: issue === 'perdu' ? 'Rabat' : 'Fès' })
+      taper(h, { note: 'n9' })
+      await attendre(DELAI_MS)
+      expect(envois()).toHaveLength(1)
+      await act(async () => { repondre(issue); await vi.advanceTimersByTimeAsync(0) })
+      await attendre(10 * DELAI_MS)
+      expect(Object.assign({}, ...envois().slice(1))).toEqual(issue === 'écrit' ? { ville: 'Fès', note: 'n9' } : { note: 'n9' })
+      expect(base.ville).toBe(finale)
+      expect(h.result.current.field('ville')).toBe(finale)
+    })
+
+  // La ligne ouverte a été lue APRÈS l'envoi rangé : la réponse de cet envoi, plus ancienne, ne dit rien de plus qu'elle.
+  it.each([['personne n’écrit ensuite', null], ['un collègue écrit ensuite', 'Agadir']])(
+    'envoi rangé, un collègue remet l’origine, fiche rouverte depuis une ligne à jour, origine retapée : la réponse plus ancienne ne la renvoie pas — %s', async (_, ensuite) => {
+      envoi = 'rangé'
+      const premiere = ouvrir()
+      taper(premiere, { ville: 'Rabat' })
+      premiere.unmount()
+      await attendre(0)
+      expect(envois()).toEqual([{ ville: 'Rabat' }])
+      collegue('Fès'); envoi = 'ok'
+      const h = ouvrir({ ...base })
+      expect(h.result.current.field('ville')).toBe('Rabat')
+      taper(h, { ville: 'Fès' })
+      if (ensuite) collegue(ensuite)
+      await act(async () => { repondre(); await vi.advanceTimersByTimeAsync(0) })
+      await attendre(10 * DELAI_MS)
+      expect(envois()).toHaveLength(1)
+      expect(base.ville).toBe(ensuite || 'Fès')
+    })
+
   // La réponse d'un envoi parti AVANT la saisie rend la fiche d'alors : elle ne dit pas qu'un brouillon retrouvé est enregistré.
   it('saisie par-dessus la valeur d’un collègue, fiche fermée en panne puis rouverte depuis une ligne ancienne : la réponse d’un envoi plus ancien ne l’efface pas', async () => {
     envoi = 'rangé'
