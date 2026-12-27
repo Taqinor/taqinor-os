@@ -1,0 +1,196 @@
+# Frontière — les fichiers de la session « suivi commercial »
+
+Écrit le 27/12/2026, avant tout code, sur `main` à 11dee73e6c. Deux sessions travaillent le CRM : « fiche et liste » (partie 1)
+et celle-ci (partie 2). Règle : un fichier n'a qu'une session. Un fichier que les deux doivent modifier revient à la session
+« fiche ». Les réservations (`scripts/plan_claims.py`) se prennent par plan ou par app entière, pas par fichier : cette
+session ne réserve donc PAS `app:crm` (la session « fiche » doit pouvoir la tenir) ; cette liste tient lieu de réservation
+fichier par fichier, et le plan de tâches du suivi sera réservé à part quand il existera.
+
+## À moi — serveur (`backend/django_core/apps/crm/`)
+- `cadence_absence.py` (79 lignes)
+- `cadence_config.py` (218 lignes)
+- `cadence_filet.py` (1298 lignes)
+- `cadence_messages.py` (1642 lignes)
+- `cadence_placement.py` (889 lignes)
+- `cadence_plan.py` (1997 lignes)
+- `cadence_reperes.py` (654 lignes)
+- `cadence_reponses.py` (1983 lignes)
+- `cadence_reveil_saison.py` (268 lignes)
+- `cadence_selectors.py` (1693 lignes)
+- `cadence_signaux.py` (945 lignes)
+- `cadence_temps.py` (559 lignes)
+- `cadence_touche.py` (742 lignes)
+- `cadence_views.py` (2010 lignes)
+- `cadence_visite.py` (925 lignes)
+- `cockpit_equipe.py` (414 lignes)
+- `cockpit_oracle_outils.py` (510 lignes)
+- `controle_suivi.py` (1129 lignes)
+- `delegation.py` (154 lignes)
+- `liste_froide.py` (389 lignes)
+- `mesure_cadence.py` (1046 lignes)
+- `panneau_appel.py` (993 lignes)
+- `parcours_suivi_outils.py` (1195 lignes)
+- `receivers_cadence.py` (658 lignes)
+- `serializers_cadence.py` (568 lignes)
+- `suite_touche.py` (1261 lignes)
+- dossier `parcours/` : PA1.json 
+
+Contrats (`contract_samples/`) du suivi :
+- `assistant_a_relancer.json`
+- `cadences_echues.json`
+- `chaine_commerciale.json`
+- `cockpit_equipe.json`
+- `controle_suivi.json`
+- `experiences_cadence.json`
+- `journal_relance.json`
+- `kpi_cadences.json`
+- `lead_relance_heure.json`
+- `lead_relance_initialiser.json`
+- `liste_froide.json`
+- `mesure_cadence.json`
+- `panneau_appel.json`
+- `relance_etape_message.json`
+- `relance_etape_v2.json`
+- `relance_etapes_suivi.json`
+- `relance_piece_recue.json`
+
+## À moi — tests du serveur
+- `tests_agr_mesure_segment.py`
+- `tests_cad111_message_visite_trace.py`
+- `tests_cad116_digest_matin.py`
+- `tests_cad118_outcome_touche.py`
+- `tests_cad119_date_odoo.py`
+- `tests_cad11_numero_invalide.py`
+- `tests_cad130_touche_par_signal.py`
+- `tests_cad131_premier_contact_etabli.py`
+- `tests_cad133_score_comportement.py`
+- `tests_cad134_meta_timeline.py`
+- `tests_cad135_signal_friction.py`
+- `tests_cad136_signaux_client.py`
+- `tests_cad175_segments.py`
+- `tests_cad176_relance_email.py`
+- `tests_cad178_gestes_appareil.py`
+- `tests_cad17_parite_promesse_effet.py`
+- `tests_cad51_relancer_confirmation.py`
+- `tests_cad75_cadences_echues.py`
+- `tests_cadx_cadence_unique.py`
+- `tests_ciq_mesure_segment.py`
+- `tests_cockpit_controle.py`
+- `tests_cockpit_echeance_traitee.py`
+- `tests_cockpit_file.py`
+- `tests_cockpit_gardes.py`
+- `tests_cockpit_mesure_barreaux.py`
+- `tests_cockpit_scenario.py`
+- `tests_cockpit_touche_servie.py`
+- `tests_cockpit_traces.py`
+- `tests_mry0_arrivee_leads.py`
+- `tests_mry10_journal_rappel.py`
+- `tests_mry11_fin_cadence.py`
+- `tests_mry13_message_touche.py`
+- `tests_mry17_notifications.py`
+- `tests_mry19_premier_contact.py`
+- `tests_mry20_tentatives.py`
+- `tests_mry21_kpi_cadences.py`
+- `tests_mry22_motif_obligatoire.py`
+- `tests_mry23_reprise.py`
+- `tests_mry2_seeds.py`
+- `tests_mry30_suivi_placement.py`
+- `tests_mry34_filet_joint.py`
+- `tests_mry5_relance_v2.py`
+- `tests_mry6_demarrage_auto.py`
+- `tests_mry7_apres_devis.py`
+- `tests_mry8_fenetres_appel.py`
+- `tests_mry9_arrets.py`
+- `tests_param_cadence_moteur.py`
+- `tests_param_cadence_relance_etape.py`
+- `tests_param_cadence_suites.py`
+- `tests_parcours_suivi.py`
+- `tests_relance_foundation.py`
+- `tests_rlc1_annuler_touche.py`
+- `tests_rlc2_journal_relance.py`
+- `tests_rlc3_message_ouvert.py`
+- `tests_suivi_e10_creneau_convenu.py`
+- `tests_suivi_e11_rappel_convenu_sans_reponse.py`
+- `tests_suivi_e12_planifier_sans_reponse.py`
+- `tests_suivi_e13_devis_modifie_envoye.py`
+- `tests_suivi_e14_table_reponses.py`
+- `tests_suivi_e15_deuxieme_affaire.py`
+- `tests_suivi_e16_joint_telephone.py`
+- `tests_suivi_e17_dernier_reveil_rappel.py`
+- `tests_suivi_e18_planifier_clot_la_touche.py`
+- `tests_suivi_e19_parquer_au_froid.py`
+- `tests_suivi_e1_visite_ne_bloque_plus.py`
+- `tests_suivi_e20_veille_sans_reveil.py`
+- `tests_suivi_e21_arret_annule_le_rdv.py`
+- `tests_suivi_e22_derniere_touche_suivi.py`
+- `tests_suivi_e23_derniere_touche_contact.py`
+- `tests_suivi_e24_deuxieme_affaire_rappel.py`
+- `tests_suivi_e25_derniere_touche_suivi_rappel_decision.py`
+- `tests_suivi_e26_deuxieme_affaire_froid.py`
+- `tests_suivi_e2_decider_la_suite.py`
+- `tests_suivi_e3_rappel_sur_visite.py`
+- `tests_suivi_e4_visite_abandonnee.py`
+- `tests_suivi_e5_replanifier_visite.py`
+- `tests_suivi_e6_suivi_sans_devis_erp.py`
+- `tests_suivi_e7_sauter_devis.py`
+- `tests_suivi_e8_touche_deja_traitee.py`
+- `tests_suivi_e9_prochaine_touche_nommee.py`
+- `tests_visite_cadence.py`
+- `tests_visite_cadence_api.py`
+
+## À moi — écran (`frontend/src/`)
+- tout `features/crm/relances/` (40 fichiers, dont `parcours_suivi.json`, la table du parcours)
+- `pages/crm/CockpitEquipePage.jsx`
+- `pages/crm/CockpitEquipePage.test.jsx`
+- `pages/crm/ControleSuiviPanel.jsx`
+- `pages/crm/ControleSuiviPanel.test.jsx`
+- `pages/crm/CrmCockpit.jsx`
+- `pages/crm/CrmCockpit.test.jsx`
+- `pages/crm/KpiRelancesPanel.jsx`
+- `pages/crm/KpiRelancesPanel.mry21f.test.jsx`
+- `pages/crm/ListeFroideCard.jsx`
+- `pages/crm/PlacementAnciensLeadsCard.jsx`
+- `pages/crm/PlacementAnciensLeadsCard.test.jsx`
+- `pages/crm/RelancesDuJourWidget.cad50.test.jsx`
+- `pages/crm/RelancesDuJourWidget.cad99.test.jsx`
+- `pages/crm/RelancesDuJourWidget.file.test.jsx`
+- `pages/crm/RelancesDuJourWidget.jsx`
+- `pages/crm/RelancesDuJourWidget.suivi_blocage.test.jsx`
+- `pages/crm/RelancesDuJourWidget.test.jsx`
+- `pages/crm/RelancesEquipePanel.jsx`
+- `pages/crm/RelancesSuiviPage.cad100.test.jsx`
+- `pages/crm/RelancesSuiviPage.cad50.test.jsx`
+- `pages/crm/RelancesSuiviPage.jsx`
+- `pages/crm/RelancesSuiviPage.test.jsx`
+- `pages/crm/ToucheMessageDialog.jsx`
+- `pages/crm/ToucheMessageDialog.mry14.test.jsx`
+- `pages/crm/controleSuiviTexte.js`
+- `pages/crm/controleSuiviTexte.test.js`
+
+## Pas à moi (lecture seule) — session « fiche et liste »
+`apps/crm/models.py`, `models_cadence.py` (modèles), toutes les migrations du CRM, `views.py`, `leads_views.py`,
+`serializers.py`, `urls.py`, `services.py`, `selectors.py`, `receivers.py`, `tasks.py`, `fiche_funnel.py`, `signaux.py`,
+`frontend/src/features/crm/workspace/` (la fiche, dont `CadenceFrise.jsx` qui embarque ma ligne d'étape),
+`features/crm/stages.js`, `crmSlice.js`, `api/` partagé, la liste des leads.
+Pas à moi non plus : `webhooks.py`, `dispatch.py`, `dispatch_views.py` et toute l'entrée des leads ; `views_visite.py` et
+les visites (L5 déjà fait) ; `assistant_touches.py` et `features/ia/cartes/CarteTouche.jsx` (copilote), `apps/parametres/`.
+
+## À confirmer avec la session « fiche » (personne n'y touche avant accord)
+- `tests_cad49_relance_en_masse.py`, `tests_cad105_sync_odoo_cadence.py`, `tests_cad106_fusion_relances.py`,
+  `tests_cad136_signaux_client.py`, `tests_cad176_relance_email.py` : tests du suivi qui passent par des gestes de la fiche.
+- `tests_services_split_golden.py` et son golden : il fige l'empreinte de 665 noms, dont 429 du suivi. Tout déplacement de
+  mon côté oblige à le mettre à jour : fichier commun, donc à la session « fiche » sauf accord écrit pour que chaque
+  session mette à jour SES lignes.
+- `scripts/` : une dizaine de gardes citent des chemins de fichiers du suivi (liste dans `comprendre/01-moteur-serveur.md` §10).
+
+## Demandes à la session « fiche » (rien n'est construit dessus avant sa fusion sur main)
+Aucune n'est bloquante pour les premiers lots : la restructuration commence par les fichiers ci-dessus seulement.
+| # | Quoi | Pourquoi | Pour quand |
+|---|---|---|---|
+| D1 | `views.py` : sortir `_annoter_prochaine_touche` (tri « prochaine touche ») vers un sélecteur du suivi | la même règle est écrite 8 fois ; une seule source | avant le lot qui unifie ce tri |
+| D2 | `views.py` : le report de la touche écrit deux fois (fiche, journal d'appel) → un seul appel au service du suivi | doublon | même lot que D1 |
+| D3 | `leads_views.py` : `stage='NEW'` en dur → `STAGES.py` ; routes liste froide et délégation à déplacer vers les vues du suivi | règle du dépôt ; rangement | quand elle touche ce fichier |
+| D4 | `services.py` / `selectors.py` : retirer les ré-exports de noms morts du suivi une fois ces noms supprimés chez moi | façades | après mon lot « code mort » |
+| D5 | `tasks.py` : le plafond `REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE` lu par `cadence_plan.py` (import à l'envers) → le déclarer côté suivi | sens des dépendances | sans urgence |
+| D6 | `tests_services_split_golden.py` : convenir de qui met à jour le golden à chaque déplacement | sinon chaque lot des deux sessions se marche dessus | AVANT mon premier lot de déplacement |
+| D7 | Me transmettre ses standards écrits (Django, DRF, React, Celery) pour que tout le CRM suive les mêmes | consigne de Reda | avant que j'écrive les miens |

@@ -48,7 +48,7 @@ réponse (`::rafraichirLead` → `getRelanceEtapesDues({lead})`).
 ### 1.2 Cockpit CRM (`/crm/cockpit`, `P/CrmCockpit.jsx::CrmCockpit`)
 
 En-tête : « CRM », boutons « Nouveau lead » (`/crm/leads?new=1`), « Nouveau client » (`/crm?new=1`), « Carte »
-(`/carte`), chiffres Clients et Leads actifs **calculés côté navigateur** à partir des listes redux complètes.
+(`/carte`), chiffres Clients et Leads actifs **calculés côté navigateur** à partir des listes redux.
 
 Ordre affiché : **(1) contrôle, (2) insights, (3) chaîne, (4) file, (5) grille**. Le commentaire du composant déclare cet
 ordre (décision « passe 2 » du 30/09) ; `BRIEF-COMMUN.md` écrit « la file en tête » : les deux ne concordent pas et
@@ -119,6 +119,11 @@ coup. « 5 min » est écrit en dur dans l'en-tête, alors que `KpiRelancesPanel
 
 Hors fiche, une **quatrième** intégration de la ligne : la carte du chat `features/ia/cartes/CarteTouche.jsx` (le
 commentaire de `RelanceEtapeRow.jsx` n'en annonce que trois).
+
+---
+
+**Hors ligne** : aucun écran du périmètre n'a d'état propre (grep `onLine|offline|hors ligne|useOnline` sur `R/*.jsx` et les
+écrans `P/` : aucune occurrence) ; une coupure tombe dans les états d'erreur ci-dessus.
 
 ---
 
@@ -270,7 +275,7 @@ tête et de la liste des exports) n'a pas été lue ligne à ligne.
 | `R/ArretCadenceChamps.jsx` | arrêt avec motif | 38 | 0 / 0 | file, Suivi |
 | `R/BasculeReplie.jsx` | bouton replier / déplier | 18 | 0 / 0 | Row, Script |
 | `P/ControleSuiviPanel.jsx` | contrôle du suivi | 992 | 14 / 2 | CrmCockpit |
-| `P/RelancesSuiviPage.jsx` | écran Suivi + mesure de cadence | 905 | (voir note) | routeur |
+| `P/RelancesSuiviPage.jsx` | écran Suivi + mesure de cadence | 905 | 15 / 3 | routeur |
 | `P/RelancesDuJourWidget.jsx` | file du jour + cadences échues | 516 | 15 / 2 | CrmCockpit |
 | `P/controleSuiviTexte.js` | phrases et formats du contrôle | 403 | — | ControleSuiviPanel, file |
 | `P/RelancesEquipePanel.jsx` | vue d'équipe | 341 | 4 / 1 | Suivi |
@@ -280,10 +285,6 @@ tête et de la liste des exports) n'a pas été lue ligne à ligne.
 | `P/ListeFroideCard.jsx` | liste froide | 164 | 4 / 1 | CrmCockpit |
 | `P/KpiRelancesPanel.jsx` | indicateurs relances | 111 | 5 / 1 | CrmCockpit |
 | `P/ToucheMessageDialog.jsx` | ré-export | 6 | — | file, Suivi |
-
-Note : `RelancesSuiviPage.jsx` n'a pas reçu de compte automatique (glob de ma commande l'excluait du tableau de sortie) ;
-à la lecture, la page seule porte au moins `onglet, ownerFiltre, users, loading, erreur, pasAJour, donnees, busyId,
-messageEtape`, sans compter `MesureCadencePanel` et `AnnulerArreterControl`.
 
 ### Plus de 400 lignes : ce qu'ils mélangent
 - **RelanceEtapeRow** : données (appel journalisé, motifs de perte, message e-mail, pièce), règles (verrous, payload,
@@ -375,13 +376,12 @@ Commandes lancées dans `frontend/src` : `git grep -nwE "<symboles>" -- .` (et `
 - **Taille** : aucun fichier de test de la zone ne dépasse 2 000 lignes (le plus gros : 1639).
 - **Contrat de `data-testid`** : `frontend/E2E_HOOKS.md` n'existe pas (le seul du `src` est celui du calepinage, sans
   testid du suivi). Le contrat de fait est ce que lisent les specs : `cadence-frise`, `cadence-frise-etape`,
-  `relances-du-jour-widget`, `relances-erreur`, `relance-etape-row`, `panneau-script-appel`, `lw-appel-touches`,
+  `relances-du-jour-widget`, `relance-etape-row`, `panneau-script-appel`, `lw-appel-touches`,
   `lw-appel-etapes-illisibles`, `file-pas-a-jour`, `controle-suivi-panel`, `controle-verdict`,
   `controle-bascule-detail`, `controle-detail-corps`, `controle-selecteurs`, `controle-comparaison`,
   `controle-resultats`, `controle-panne`, `controle-pas-a-jour`, `controle-commercial-actif`, `controle-segment-actif`,
   `controle-exception-ligne`, `controle-exception-standby`, `controle-total-standby`, `texte-touche`,
-  `texte-touche-objet`, `touche-texte`, `touche-hors-fenetre`, `ouvrir-messagerie`, `question-appel-decideur`,
-  `carte-touche`. Les specs visent aussi des noms accessibles (dont « Texte de l'e-mail », « Voir le détail »,
+  `texte-touche-objet`, `touche-texte`, `touche-hors-fenetre`, `ouvrir-messagerie`, `question-appel-decideur`. Les specs visent aussi des noms accessibles (dont « Texte de l'e-mail », « Voir le détail »,
   « Segment »).
 - **E2E** : `e2e/suivi-commercial.spec.js`, `e2e/suivi-agricole.spec.js`, `e2e/mobile.spec.js`, et sous
   `e2e/acceptation/` notamment `aana8, advs, adev2, adrg10, aerr2, aerr8, aerr13, alec4, aprf3, cadv, cadv2`.
@@ -394,7 +394,8 @@ Commandes lancées dans `frontend/src` : `git grep -nwE "<symboles>" -- .` (et `
    objections et visite (`PanneauScriptAppel.jsx`).
 2. La file est le 4e bloc du cockpit, sous le contrôle, les insights et la chaîne (`CrmCockpit.jsx`).
 3. Deux écrans pour la même file, avec des filtres différents : type de geste au cockpit, statut au Suivi.
-4. Une ligne peut montrer jusqu'à sept boutons plus « Arrêter la cadence » **sous chaque ligne** de la file.
+4. La rangée de gestes connaît sept boutons (dont « Appeler », affiché sur toute ligne traitable, tâche comprise), et la
+   file ajoute « Arrêter la cadence » **sous chaque ligne**.
 5. Le panneau « Fait » est long (réponse, confirmation, rappel, motifs, note, puis Confirmer), sans déplacement du focus
    ni raccourci clavier : tout au clic, 30 à 60 fois.
 6. Seule la note survit à une fermeture : la réponse choisie et la date de rappel sont perdues.
