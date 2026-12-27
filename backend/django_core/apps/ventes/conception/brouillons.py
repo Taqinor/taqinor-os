@@ -389,6 +389,13 @@ def _realigner(devis, version, user=None, *, a_la_demande=False, total_confirme=
 
 #: Lot 90, A2 et C4 — l'avertissement d'une ligne remise telle quelle.
 LIGNE_GARDEE = '%s : ligne hors conception, gardée'
+#: Lot 90, C7 — la même, quand une ligne décidée du même genre est déjà là : jamais retirée en silence.
+LIGNE_GARDEE_A_VERIFIER = '%s : gardée, à vérifier : peut faire double avec « %s »'
+
+
+def _dire_les_lignes_gardees(gardees):
+    """``[(désignation, double possible)]`` de ``garder_les_lignes_non_decidees`` en phrases pour le vendeur."""
+    return [LIGNE_GARDEE_A_VERIFIER % (nom, double) if double else LIGNE_GARDEE % nom for nom, double in gardees]
 
 
 def _recomposer_residentiel(devis, version, user):
@@ -441,7 +448,7 @@ def _recomposer_residentiel(devis, version, user):
             completer(ecrit)
     intention = replace(intention, completer_etude=remettre_puis_completer)
     avertissements = list(appliquer(devis, intention).get('avertissements') or [])
-    avertissements.extend(LIGNE_GARDEE % nom for nom in gardees)
+    avertissements.extend(_dire_les_lignes_gardees(gardees))
     devis.refresh_from_db()
     R._poser_marqueur_impose(devis, imposition)  # comme la création : les recompositions ne la défont pas
     return avertissements
@@ -486,7 +493,7 @@ def _recomposer_par_la_decision(devis, version, user):
     alertes = (alertes_journal_agricole(decision.sortie, decision.omises) if marche == 'agricole'
                else alertes_journal_ci(etude, devis))
     marquer_rapide(devis, {'alertes': alertes} if journal else None)
-    return [LIGNE_GARDEE % nom for nom in gardees]
+    return _dire_les_lignes_gardees(gardees)
 
 
 def _poser_l_etude_de_creation(devis, etude):

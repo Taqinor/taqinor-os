@@ -229,7 +229,7 @@ class ElectriqueActionsMixin:
                     calepinage, layout=variante.roof_layout,
                     porteur_simulation=variante), variante)
                 servi = avec_consommation_a_renseigner(avec_batterie_du_devis(servi, calepinage), calepinage)
-                servi = dict(avec_phrases_justes(servi, calepinage))
+                servi = dict(avec_phrases_justes(servi, calepinage, variante.roof_layout))
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
             return Response(_sans_ecart_du_devis(_avec_note_interne(_avec_refus_de_conception(
                 _lisible(servi), calepinage), variante), request))

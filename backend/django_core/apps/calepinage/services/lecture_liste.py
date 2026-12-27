@@ -468,13 +468,16 @@ def ranger_verdict(calepinage, reponse):
 def verdict_range(calepinage):
     """``{points_a_regler, lu_le, perime}`` du verdict rangé, sans aucun contrôle.
 
-    Jamais lu ⇒ trois ``None`` (jamais un 0). Document changé depuis la lecture
+    Jamais lu, ou un verdict rangé illisible (lot 90, A18 : une seule ligne abîmée faisait répondre 500 à toute
+    sa page) ⇒ trois ``None`` (jamais un 0). Document changé depuis la lecture
     (empreinte différente) ⇒ ``points_a_regler`` ``None`` et ``perime`` vrai."""
     verdict = getattr(calepinage, 'dernier_verdict', None)
-    if not isinstance(verdict, dict) or 'a_regler' not in verdict:
+    comptes = ([nombre(verdict.get(cle) or 0) for cle in ('a_regler', 'bloquants')]
+               if isinstance(verdict, dict) and 'a_regler' in verdict else [None])
+    if None in comptes:
         return {'points_a_regler': None, 'lu_le': None, 'perime': None}
     perime = (verdict.get('empreinte') or '') != (calepinage.layout_hash or '')
-    points = int(verdict.get('a_regler') or 0) + int(verdict.get('bloquants') or 0)
+    points = sum(int(compte) for compte in comptes)
     return {'points_a_regler': None if perime else points,
             'lu_le': verdict.get('lu_le'), 'perime': perime}
 

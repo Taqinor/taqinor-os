@@ -26,6 +26,18 @@ ROLES_DE_MARCHE_DECIDES = frozenset({
     ('pompage', 'structure_sol')})
 #: Le duo Huawei : il part avec le dernier onduleur Huawei (règle du 07/12/2026).
 CLASSES_HUAWEI = frozenset({'smart_meter', 'wifi_dongle'})
+#: Lot 90, C6 — une composition de pompage n'a ni onduleur, ni batterie, ni accessoire de batterie : ces rôles C&I
+#: y sont décidés aussi, et un nom qui en parle suffit (sauf rôle de pompage, lu avant).
+ROLES_CI_HORS_POMPAGE = frozenset({'onduleur_string_tri', 'onduleur_string_mono', 'batterie_ci',
+                                   'boitier_batterie_ht', 'rack_batterie_ht'})
+NOM_HORS_POMPAGE = re.compile(r'onduleur|batterie|\bbos-b')
+#: Lot 90, C7 — les côtés que protège un rôle de coffret ou de protection (le tableau AC/DC : les deux).
+COTES_PROTEGES = {'tableau': {'ac', 'dc'}, 'protection_ac': {'ac'}, 'coffret_ac': {'ac'},
+                  'protection_dc': {'dc'}, 'coffret_dc': {'dc'}}
+#: Lot 90, C7 — les genres que deux noms différents peuvent vendre deux fois (« Coffret… » / « Tableau… »).
+GENRES_PAR_LE_NOM = (re.compile(r'coffret|tableau|protection|parafoudre|disjoncteur'),
+                     re.compile(r"main[ -]d.\s?(?:oe|œ)uvre|\bpose\b|installation|montage"),
+                     re.compile(r'transport|livraison'), re.compile(r'suivi|monitoring|supervision'))
 
 
 #: Ce que :func:`classe_de_la_ligne` lit du produit, chargé d'un coup.
@@ -81,11 +93,61 @@ def _role_de_marche(ligne, marche):
     return (vocabulaire, role) if role else None
 
 
+def _hors_pompage(ligne, role):
+    """Lot 90, C6 — un onduleur, une batterie ou un accessoire de batterie, quel que soit le champ qui le dit
+    (rôle C&I déclaré, fiche ou nom), sur un pompage ; jamais une ligne que seul
+    un rôle de pompage (``role``) décrit."""
+    from apps.stock.selectors import role_ci_pour
+
+    produit = ligne.produit
+    if role is not None and not (produit and produit.role_ci in ROLES_CI_HORS_POMPAGE):
+        return False
+    return bool(produit and role_ci_pour(produit)[0] in ROLES_CI_HORS_POMPAGE) or any(
+        NOM_HORS_POMPAGE.search((nom or '').casefold()) for nom in (ligne.designation, getattr(produit, 'nom', '')))
+
+
+def _deja_protege(ligne, classes):
+    """Lot 90, C7 — la FICHE de cette ligne dit une protection que la composition décide déjà, au même côté (côté non
+    publié : les deux). Un rôle déclaré sur le produit garde la main."""
+    from core.product_roles import role_declare
+
+    produit = ligne.produit
+    fiche = getattr(produit, 'fiche_technique', None)
+    if fiche is None or fiche.type_fiche != 'protection' or role_declare(produit.role_devis):
+        return False
+    decides = set()
+    for lue in classes:
+        decides |= COTES_PROTEGES.get(lue[1] if isinstance(lue, tuple) else lue, set())
+    return ({fiche.prot_cote} if fiche.prot_cote in ('ac', 'dc') else {'ac', 'dc'}) <= decides
+
+
+def _double_possible(ligne, composees, marche):
+    """Lot 90, C7 — la désignation de la ligne décidée du même genre PAR SON NOM, quand cette ligne gardée n'a ni rôle
+    ni fiche pour le trancher ; ``''`` sinon. Elle n'est pas retirée en silence : le vendeur a pu l'ajouter."""
+    from apps.stock.selectors import type_fiche_produit
+    from core.product_roles import role_declare
+
+    produit = ligne.produit
+    if role_declare(ligne.role_devis) or (produit and (
+            role_declare(produit.role_devis) or produit.role_ci or produit.role_pompage
+            or type_fiche_produit(produit) not in (None, '', 'autre'))):
+        return ''
+    genres = [genre for genre in GENRES_PAR_LE_NOM if genre.search(_nom(ligne))]
+    for decidee in composees:
+        role = (_role_de_marche(decidee, marche) or ('', ''))[1]
+        texte = ' '.join((_nom(decidee), classe_de_la_ligne(decidee) or '', role))
+        if any(genre.search(texte) for genre in genres):
+            return decidee.designation
+    return ''
+
+
 def _contredite(ligne, composees, classes, marche):
     """La conception a-t-elle décidé cette ligne autrement (ou la vend-elle déjà) ?"""
     from .resynchronisation import _onduleur_huawei_present
 
     classe, role = classe_de_la_ligne(ligne), _role_de_marche(ligne, marche)
+    if (marche == 'agricole' and _hors_pompage(ligne, role)) or _deja_protege(ligne, classes):
+        return True
     if any((ligne.produit_id and li.produit_id == ligne.produit_id) or _nom(li) == _nom(ligne) for li in composees):
         return True
     if role in ROLES_DE_MARCHE_DECIDES or (role is not None and role in classes):
@@ -98,8 +160,8 @@ def _contredite(ligne, composees, classes, marche):
 def garder_les_lignes_non_decidees(devis, avant):
     """Remet sur ``devis``, à la fin et telles quelles, les lignes d'``avant`` que la recomposition vient de
     retirer sans que la conception les contredise. Une ligne posée par le moteur (``ligne_composee`` vraie)
-    n'est jamais remise. Une ligne réservée à une option que la version ne vend plus part avec elle. Rend les
-    désignations gardées."""
+    n'est jamais remise. Une ligne réservée à une option que la version ne vend plus part avec elle. Rend
+    ``[(désignation, ligne décidée qu'elle peut doubler ou '')]``, une paire par ligne gardée."""
     from .lignes import CHAMPS_CLONES, creer_ligne
 
     composees = _produits(devis)
@@ -119,7 +181,7 @@ def garder_les_lignes_non_decidees(devis, avant):
         ordre += 1
         champs = {champ: getattr(ligne, champ) for champ in CHAMPS_CLONES}
         creer_ligne(devis, **{**champs, 'variante': variante, 'ordre': ordre})
-        gardees.append(ligne.designation)
+        gardees.append((ligne.designation, _double_possible(ligne, composees, marche)))
     return gardees
 
 

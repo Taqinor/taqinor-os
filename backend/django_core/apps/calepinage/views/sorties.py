@@ -196,7 +196,7 @@ def _inventaire_des_sorties(calepinage):
         # Lot 73 (E) — ``chaines_non_calculables`` : la cause nommée et le geste qui la lève, ceux des lignes de
         # chaîne de l'étape Électrique ; ``None`` pour toute autre cause.
         'dxf_sans_chaines_motif': motif_sans_chaines,
-        'sorties': _selon_la_surface(calepinage, sorties),
+        'sorties': _selon_la_porte(calepinage, _selon_la_surface(calepinage, sorties)),
     }
 
 
@@ -685,6 +685,26 @@ def inventaire_des_sorties(calepinage):
 
     with une_publication_par_lecture():
         return _inventaire_des_sorties(calepinage)
+
+
+#: Les codes de l'inventaire dont le téléchargement passe par :func:`porte_execution`.
+CODES_SOUS_PORTE = frozenset({
+    'plan_pose_pdf', 'dxf', 'tableur_xlsx', 'tableur_csv', 'pack_technique', 'plan_lestage_pdf'})
+
+
+def _selon_la_porte(calepinage, sorties):
+    """Lot 90 (A17) — une pièce que la porte d'exécution refuse (approbation ou feu vert) n'est pas « disponible » :
+    même jugement que son téléchargement, et le motif servi est le texte du refus. Une pièce déjà indisponible
+    garde sa cause. L'inventaire la disait prête et le bouton répondait 409."""
+    if getattr(calepinage, 'company', None) is None:
+        return sorties
+    try:
+        porte_execution(calepinage, 'plan_pose')
+    except PieceNonPubliable as refus:
+        motif = ' '.join(str(m) for messages in refus.detail.values() for m in messages)
+        return [dict(s, disponible=False, motif_indisponible=motif)
+                if s['disponible'] and s['code'] in CODES_SOUS_PORTE else s for s in sorties]
+    return sorties
 
 
 def nom_de_livrable(calepinage, quoi, extension='pdf'):

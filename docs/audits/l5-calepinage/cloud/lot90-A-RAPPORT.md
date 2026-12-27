@@ -1,4 +1,4 @@
-PAS PRÊT
+PRÊT À JUGER 003a4f9641
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -18,6 +18,16 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
   après 686, 781, 1052, 1190, 1359, 1415, 1462, 1365, 1120, 926, 706, 606. L'écart dépend du toit et du lieu. Concernés : devis résidentiels de niveau de règles 15 ou
   plus dont la base de production porte douze mois, **brouillons et devis envoyés après la mise en service seulement**
   (C2). Un devis envoyé ou signé avant garde ses 12 barres et l'empreinte de son PDF au bit près.
+- **Deux autres valeurs servies changent, sur les nouvelles créations et resynchronisations seulement.** A13 : la toiture
+  d'un devis dont la pose est un champ au sol disait « Zone 2, Nord, 0 panneau, 0 kWc » ; elle dit la vraie pose (cas
+  d'essai : 28 panneaux, 20,02 kWc, Sud). A14 : le ratio DC/AC d'un devis à plusieurs onduleurs passe de 14,59 à 0,97
+  (verdict conforme). Les données rangées des devis envoyés ou signés ne sont pas touchées.
+- **C7, décision de l'orchestrateur, à confirmer par le fondateur demain** : « on ne supprime PAS en silence une ligne qu'un
+  vendeur a pu ajouter ; mais (a) une ligne dont la FICHE dit le même rôle qu'une ligne décidée (fiche protection face au
+  coffret décidé) est traitée comme contredite, la fiche passant avant le nom ; (b) toute ligne gardée sans rôle ni fiche à
+  côté d'une ligne décidée du même genre par son nom est signalée dans la réponse ». C6 et C7 ne changent que le contenu, donc
+  le total, des versions créées ou brouillons recomposés après la mise en service ; aucun devis envoyé ou signé.
+- **A15 attend une décision du fondateur** (question exacte à sa section).
 - **Deux règles se contredisent sur ce point, à trancher par l'orchestrateur** : ACAL999 dit « devis déjà envoyés :
   inchangés », D-ACAL-181 (05/12/2026) dit que toute correction touche aussi les devis envoyés, sans nouvelle coupure.
   J'ai suivi la plus stricte, celle de la commande C2, avec le mécanisme déjà en place (clé posée au premier démarrage).
@@ -31,7 +41,27 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
 **Limite de l'environnement** : base PostgreSQL locale dont les tables viennent des modèles, sans rejouer les
 migrations. Les tests Django cités ont tourné là ; la CI reste le juge.
 
-## Constats de la critique (C1 à C5)
+**Échecs dus à l'environnement** : pas de MinIO ici (port 9000). `test_cal206_feu_vert` échoue donc à l'envoi d'une photo de
+visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
+
+## Pour cloud B
+
+- **A17** : « Bloqué : Terre et protections » vient seulement de l'écran, `documents/ColonneDocuments.jsx:127`
+  (`etatSelonLesControles`) : le premier contrôle bloquant de « Prêt à envoyer ? » est écrit sur toute carte prête. Le
+  serveur ne refuse aucun téléchargement pour ce motif. La carte doit lire `disponible` et `motif_indisponible` de
+  `GET sorties/` ; le contrôle reste un avertissement (« À régler avant l'envoi : … »), pas « Bloqué ».
+- **A13** : nouvelle clé `etude_params.toiture.pans[].kind`, valeurs `sol`, `ombriere`, `facade` ; absente sur un pan de toit.
+- **A2** : le champ reste `revision.lignes_changees`.
+- **C7** : `revision.non_appliquees[]` garde sa forme `{champ, raison}`. Une ligne douteuse y arrive avec `champ: 'composition'` et
+  `raison: « <ligne> : gardée, à vérifier : peut faire double avec « <ligne décidée> » »`. L'écran doit montrer cette liste
+  après « Réviser » comme après « Mettre à jour » (`BandeauConception.jsx` la lit déjà ; je n'ai pas vérifié l'autre).
+- **A21** : `GET resultat/`, `suppose[]`, nouvelle entrée `{code: 'puissance_module_surface', libelle, valeur, champ, cible}` par
+  champ au sol ou ombrière dont la puissance du module est vide ; `cible` = `{onglet: 'terrain', champ: 'cal-terrain-puissanceWc'}`
+  (ou `ombriere` ; `null` pour une façade). « Ce que ce résultat suppose » la reçoit sans changement. L'en-tête
+  (`atelier/coque/projet.js:101`) écrit toujours le kWc seul : à lui d'ajouter « supposé » quand cette entrée est là.
+- **A20** : le contrôle « Matériel électrique désigné » peut dire « Désigné, absent du catalogue de vente » (`a_regler`).
+
+## Constats de la critique (C1 à C7)
 
 ### C1, onduleur désigné et refusé : corrigée
 - Commit : c279e9f0e7. `ventes/conception/moteur.py` importait un nom que j'avais renommé en A1 : la conception tombait.
@@ -47,10 +77,41 @@ migrations. Les tests Django cités ont tourné là ; la CI reste le juge.
   34 OK ; rouge avec la coupure neutralisée. Voisins `test_regles_calcul_*` : 117 OK.
 - Fichiers : `ventes/selectors_deploiement.py`, `ventes/domain/regles_calcul.py`, `ventes/quote_engine/etude_chiffrage.py`.
 
-### C5, rouges de la PR #1770 : tests et fonction corrigés, contrat OpenAPI en cours
-- Commit : f225284a28. `sans_insistance` devient privée (son seul lecteur est dans son module). `test_mettre_a_jour_le_brouillon…` :
+### C3, réviser reconnaît une ancienne ligne à son rôle et à sa fiche : corrigée
+- Commit : 69680f60bb. Le nom seul laissait passer deux onduleurs ou deux batteries sur la version révisée.
+- Test : `ventes/tests/test_err_qjr570_ligne_composee.py::ReviserSansPerdreUneLigneTests::test_lot90_contredite_par_le_role_ou_la_fiche_avant_le_nom`.
+- Fichier : `ventes/domain/revision_lignes.py`.
+
+### C4, ligne de provenance inconnue en commercial, industriel et agricole : corrigée
+- Commit : f997b3786d. Elle est maintenant gardée et dite, comme en résidentiel.
+- Tests : même classe, `test_lot90_ligne_inconnue_gardee_commercial`, `…_industriel`, `…_agricole`. Fichier de test
+  rejoué avec `test_qjr403_quantites_soeurs` : 54 OK. `test_ciq120_devis_auto_ci` : 94 OK.
+- Fichiers : `ventes/domain/revision_lignes.py`, `ventes/conception/brouillons.py`.
+
+### C5, rouges de la PR #1770 : corrigés
+- Commits : f225284a28, 9c35bf432e (contrat OpenAPI régénéré, 0 avertissement, réponse de « réviser » décrite ; `VarianteEnum`
+  est scindée, `LigneDevisVarianteEnum` en sort). `sans_insistance` devient privée (son seul lecteur est dans son module). `test_mettre_a_jour_le_brouillon…` :
   la doublure de devis porte des lignes. `test_public_views_importe_les_poids…` exige maintenant que la page passe par la
   dérivation unique et que celle-ci importe les poids. 14 OK.
+
+### C6, pompage : ni onduleur, ni batterie, ni accessoire de batterie : corrigée
+- Commit : f154a91d2d. En agricole, le rôle C&I déclaré ou lu sur la fiche compte aussi, puis le nom. La ligne écartée est dite
+  dans `revision.lignes_changees`.
+- Test : `ventes/tests/test_err_qjr570_ligne_composee.py::ReviserSansPerdreUneLigneTests::test_lot90_pompage_ni_onduleur_ni_batterie_ni_accessoire_de_batterie_garde`,
+  par la route `reviser/` : boîtier BOS-B-PDU-2-A, rack BOS-B Pro, onduleur et batterie qui n'ont que `role_ci`, « Coffret pour
+  batterie ». Rouge avant ; vert sur ce commit seul (5 tests du même sujet OK).
+- Fichier : `ventes/domain/revision_lignes.py`.
+
+### C7, lignes sans « Rôle de devis » à côté du tableau et de l'installation : corrigée selon la décision en tête
+- Commit : 462fc0a26a. (a) fiche « protection » face à un coffret décidé du même côté (AC, DC, ou les deux) : la ligne part, dite
+  dans `lignes_changees`. Un rôle déclaré sur le produit garde la main. (b) sans rôle ni fiche : gardée, et la réponse
+  nomme la ligne qu'elle peut doubler (protection, pose, transport, suivi).
+- Conséquence à savoir : un « Coffret parafoudre » ajouté à la main sera aussi signalé à côté d'un tableau. Il reste sur le devis.
+- Tests : même classe, `test_lot90_double_possible_sans_role_ni_fiche_garde_et_dit` et
+  `test_lot90_fiche_protection_face_au_coffret_decide_contredite`, rouges sans le correctif. La classe : 10 OK ; le reste du fichier :
+  6 OK ; `test_reviser_devis_service`, `test_qjr407_…`, `test_acal_devis_revise_evenement` : 45 OK.
+- Contrat OpenAPI : la forme de la réponse n'a pas changé ; résultat de la vérification dans « Gardes ».
+- Fichiers : `ventes/domain/revision_lignes.py`, `ventes/conception/brouillons.py`.
 
 ## Tâches
 
@@ -78,7 +139,7 @@ migrations. Les tests Django cités ont tourné là ; la CI reste le juge.
   variante: ""|"sans"|"avec"}], non_appliquees: [{champ, raison}], simulation_a_relancer: bool, message_simulation: str}`.
   `avant` nul = ligne ajoutée, `apres` nul = ligne retirée. Refus possible : 409 `{detail, code: "calepinage_occupe"}`.
 - À savoir : un câble remplacé par un câble composé, et un nombre de batteries décidé par la conception, sont listés,
-  pas gardés. En commercial, industriel et agricole, une ligne de provenance inconnue est listée, jamais gardée seule.
+  pas gardés. Commercial, industriel et agricole : voir C4.
 - Vu, non corrigé : sur un devis retouché, la version suivante gardait 11 panneaux quand la conception en recommande 27,
   et le lien vers la conception avançait quand même.
 - Tests : `ventes/tests/test_err_qjr570_ligne_composee.py::ReviserSansPerdreUneLigneTests` (3 `test_lot90_…`), OK.
@@ -87,7 +148,6 @@ migrations. Les tests Django cités ont tourné là ; la CI reste le juge.
   `test_pv78_conception_lead` : 50 OK en trois parts (16, 11, 23). **Trois de ses classes n'ont pas fini en 15 min**, sans
   échec affiché : `ConceptionSurLaFicheLeadTest`, `FicheEtDevisMemeVerdictTests`, `RecommandationSuivieOuChoisieTests`
   (le temps passe dans le balayage des tailles, fichiers non touchés ici). À lire en CI.
-  Non terminée ici : la génération du schéma `spectacular`.
 - Fichiers : `ventes/domain/{revision_lignes,revision}.py`, `ventes/conception/brouillons.py`,
   `ventes/views/devis_cycle.py`, `parametres/{pvgis_profils,temperatures_tmy}.py`.
 
@@ -182,7 +242,103 @@ print('calepinages créés :', Calepinage.objects.count() - avant)
 PY
 ```
 
+### A11, ACAL927 : corrigée
+- Commit : 389a43c3fe. Le kit de fixation se reconnaît à sa fiche, puis à son nom : un kit tarifé n'est plus dit absent.
+- Tests : `ventes/tests/test_qjr403_quantites_soeurs.py`, `test_lot90_le_kit_se_reconnait_a_sa_fiche_puis_a_son_nom` et
+  `test_lot90_le_kit_nomme_autrement_suit_aussi`. `test_composition_source_unique` : 57 OK.
+- Fichiers : `ventes/domain/composition_residentielle.py`, `ventes/domain/pipeline.py`.
+
+### A12, « aucun calepinage lié » alors qu'il l'est : corrigée
+- Commits : 2b9de73bd1, cdc98dbc78. Deux causes : lier ou délier ne relisait pas l'étude du brouillon ; et une pose liée mais
+  pas simulée rendait le même motif qu'une absence de lien. Elle dit maintenant « aucune simulation du calepinage ».
+- Seuls les brouillons actifs sont relus ; envoyés et acceptés comparés ligne à ligne, identiques.
+- Test : `calepinage/tests/test_services_liens.py::LierDevisTest::test_lot90_lier_puis_delier_relit_l_etude_du_brouillon_jamais_d_un_envoye`
+  (l'étude de pompage y est doublée).
+- Le second commit corrige une régression de ma première version : la révision calculait les études de la V2 deux fois
+  (`test_acal_resync_annonce::…::test_version2_duree_etudes_de_la_v2_calculees_une_fois_forcees`, rouge puis OK).
+- Joués : liens, archivage, unicité 38 OK ; `test_acal_reviser_relie` 28 OK.
+- Fichiers : `ventes/domain/{etudes,pompage_pose}.py`, `ventes/services.py`, `calepinage/services/{liens,archivage}.py`,
+  `calepinage/selectors_devis.py`.
+
+### A13, toiture servie d'un champ au sol : corrigée (valeur servie, voir en tête)
+- Commits : 19104ada5d, ca6db27f57. Cause : la lecture de la toiture ne voyait que les zones de toit, jamais les surfaces de pose.
+- Test : `ventes/tests/test_lire_layout_surfaces_pose.py`, `test_lot90_la_toiture_du_devis_dit_le_champ_au_sol_jamais_une_zone_vide`, 13 OK.
+- Joués : `test_pv18_sync_layout` + `test_acal_resultat_servi_livrables` 87 OK ; `test_acal_resync_annonce` : 67 OK et un rouge,
+  celui d'A12 ci-dessus, corrigé depuis.
+- Fichiers : `ventes/domain/{geometrie,creation_calepinage,resynchronisation,pose_dessinee}.py`.
+
+### A14, ratio DC/AC de 14,59 : corrigée (valeur servie, voir en tête)
+- Commit : 41a8cae7b7. Le ratio était rapporté à un seul onduleur quand quinze sont retenus.
+- Test : `ventes/tests/test_pv41_conception_electrique.py::VerdictHybrideCalepinageDevisTest::test_lot90_le_ratio_se_lit_sur_tous_les_onduleurs_retenus`.
+- Fichiers : `ventes/conception/{porte_calepinage,valeurs}.py`.
+
+### A15, m³/jour d'un pompage sur la vraie pose : impossible sans décision
+- ACAL1201 demande que l'eau suive la pose, donc une simulation ; or un pompage ne se simule pas (`moteur.pose_reelle` rend
+  `None` pour l'agricole). La pose n'est donc jamais lue. D-ACAL-325 accepte les pans dessinés sans simulation, mais
+  seulement en résidentiel, commercial et industriel. Les lire en pompage change le m³/jour imprimé au client.
+- **Question** : pour un devis de pompage en brouillon, le m³/jour doit-il se calculer sur l'inclinaison et l'orientation des
+  pans dessinés, sans simulation, ou rester sur le plan de référence du site ? Aucun code changé.
+
+### A16, simulation périmée aussitôt relancée : corrigée
+- Commit : 69d45dbf98. La relance prenait l'onduleur de l'option « avec » quand le calepinage lit celui de l'option portée par
+  le devis. Les deux messages disent « La simulation affichée n'est donc pas à jour ».
+- Test : `calepinage/tests/test_moteur_async.py`, `test_lot90_la_pose_se_simule_avec_l_onduleur_de_l_option_que_porte_le_devis` ;
+  54 OK. Voisins : 19 et 43 OK.
+- Fichiers : `calepinage/services/{equipements,pose_pour_moteur}.py`, `calepinage/tasks.py`, échantillon `calepinage_resultat.json`.
+
+### A17, carte « Bloqué » dont le bouton télécharge : écran pour cloud B, un vrai désaccord serveur corrigé
+- Commit : 10d550811c. Le « Bloqué » du constat vient de l'écran (section « Pour cloud B »).
+- Désaccord inverse trouvé : quand la société exige l'approbation ou le feu vert, l'inventaire disait « disponible » une pièce
+  d'exécution que son téléchargement refusait (409). Il lit maintenant la même porte et sert le texte du refus.
+- Test : `calepinage/tests/test_acal_portee_approbation.py`, `test_lot90_l_inventaire_dit_disponible_ce_qui_se_telecharge`
+  (rouge avant). Avec les voisins : 66 OK ; `test_cal175_sorties` et contrats : 85 OK.
+- Fichier : `calepinage/views/sorties.py`.
+
+### A18, liste en 500 sur une page tardive : corrigée pour la cause trouvée
+- Commit : 0c7975ad76. Un seul dossier dont le dernier verdict « Prêt à envoyer ? » est illisible faisait tomber toute sa page.
+  Il est maintenant servi sans compte de points.
+- Test : `calepinage/tests/test_acal_liste_forme.py`, `test_lot90_toutes_les_pages_se_lisent_avec_des_dossiers_abimes` : toutes les
+  pages d'un jeu de dossiers abîmés (résultat nul ou non objet, document illisible, devis supprimé, module hors catalogue,
+  lead disparu, pertes et verdicts illisibles). Rouge avant. Seul le verdict illisible faisait tomber la page.
+- **Pas prouvé** : que ce soit la cause exacte du 500 vu à l'écran, dont je n'ai pas la trace. `page_size` est plafonné à 200.
+- Joués : le fichier hors tri par titre 58 OK ; `test_api_liste` + budgets 172 OK.
+- Fichier : `calepinage/services/lecture_liste.py`.
+
+### A19, « Dossier électrique · À compléter » sans champ : corrigée
+- Commit : 18b8d06beb. La cible servie est la première case de raccordement vraiment vide (onglet et champ).
+- Test : `calepinage/tests/test_calx245_terre_continuite.py::CibleDeLaJustificationTest::test_lot90_dossier_a_completer_mene_a_la_premiere_case_vide`,
+  rouge avant, fichier 16 OK. Voisins : 129 et 62 OK. L'id du champ est lu dans `Raccordement.jsx`, l'écran n'est pas joué.
+- Fichiers : `calepinage/services/{raccordement,pret_a_envoyer}.py`.
+
+### A20, onduleur « introuvable » et « Désigné » : corrigée
+- Commit : be4fbdc5c5. Cause : le calepinage acceptait tout produit de la société avec une fiche, le moteur exige le catalogue
+  vendable (actif, avec prix, bon genre). Le contrôle lit maintenant le jugement du bandeau, avec sa phrase.
+- Test : `calepinage/tests/test_acal_regle_de_copie.py::OnduleurReprisCheminReelTest::test_lot90_un_onduleur_designe_hors_du_catalogue_de_vente_n_est_pas_dit_designe`
+  (sans prix, puis archivé), rouge sans le correctif. Voisins : 167, 108 et 78 OK.
+- Fichiers : `calepinage/services/pret_a_envoyer.py`, `ventes/conception/porte_calepinage.py`, `ventes/selectors_conception.py`.
+
+### A21, kWc d'un champ sans puissance de module : corrigée côté serveur (supposition dite)
+- Commit : 003a4f9641. Cause : `chaines.bloc_pose` compte un pan sans module au module désigné à l'étape Électrique (16 × 715 Wc =
+  11,44 kWc) sans le dire, alors que le devis exige la puissance saisie sur la surface et refuse.
+- Le kWc servi ne change pas : la simulation est faite avec ce module. Il est maintenant annoncé, avec la case à remplir. Entrée
+  posée à la lecture : ni résultat rangé, ni empreinte de document changés.
+- Un pan de toit sans module n'est pas annoncé ici : le constat porte sur les surfaces de pose, que le devis refuse.
+- Test : `calepinage/tests/test_acal_regle_de_copie.py::OnduleurReprisCheminReelTest::test_lot90_un_champ_au_sol_sans_puissance_de_module_dit_celle_qui_est_supposee`,
+  par la route `resultat/`, rouge avant (11,36 kWc servis, rien de dit). Voisins : 135, 132, 115, 74 et 72 OK.
+- Fichiers : `calepinage/services/suppositions.py`, `calepinage/views/electrique.py`, `core/calepinage/pans_poses.py`.
+
+### A22, ACAL1253, copie sans « repris de l'original » : corrigée
+- Commit : e18ccf0bc7. Cause : quand la conception du lead ne donne pas d'onduleur, l'original affiche celui de son devis lié ;
+  la copie ne lisait que la conception et n'écrivait rien. Elle reprend maintenant l'onduleur du devis lié, avec sa marque.
+- Deux cas n'écrivent toujours rien, exprès : un original sans devis lié (l'onduleur affiché n'est qu'une proposition du calcul),
+  et une copie sur le même lead. Je n'ai pas pu vérifier que les deux dossiers du constat sont dans le cas corrigé.
+- Test : même classe, `test_lot90_la_copie_reprend_l_onduleur_du_devis_quand_la_conception_n_en_donne_aucun`, rouge avant.
+  Le fichier et ses voisins (`test_acal_dupliquer_cible`, `test_api_variantes`) : 23 + 92 OK.
+- Fichier : `calepinage/services/variantes.py`.
+
 ## Gardes avant la dernière poussée
 Marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`, `lint-imports`
 (22 contrats) et `check_duplicats_litteraux` : verts. `makemigrations calepinage --check` : aucun écart.
+Rejouées sur 003a4f9641. Contrat OpenAPI vérifié sur 462fc0a26a (C7) : à jour, 0 avertissement ; A21, seul commit de code après,
+ne touche aucun sérialiseur ni aucune route.
 Suite Django complète : non jouée ici, la CI juge.

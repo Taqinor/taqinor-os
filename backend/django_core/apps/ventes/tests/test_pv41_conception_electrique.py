@@ -1123,6 +1123,33 @@ class VerdictHybrideCalepinageDevisTest(SimpleTestCase):
         self.assertIn('fiche constructeur : 40 kWc au plus', verdicts['ratio_dc_ac']['detail'])
         self.assertIs(verdicts['capacite_hybride']['conforme'], True)
 
+    def test_lot90_le_ratio_se_lit_sur_tous_les_onduleurs_retenus(self):
+        """Lot 90, A14 — 15 × 20 kW et 291,72 kWc : 0,97, jamais 14,59 (le champ entier sur un seul appareil)."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.conception import porte_calepinage as porte
+
+        fiches = {7: ({'ac_kw': 20.0, 'dc_max_kwc': 40.0}, SimpleNamespace(nom='Hybride 20 kW', role_devis='')),
+                  8: ({'ac_kw': 10.0}, SimpleNamespace(nom='Réseau 10 kW', role_devis=''))}
+
+        def ratio(lignes, servi=14.586):
+            design = {'ratio_dc_ac': servi, 'chaines': [],
+                      'materiel': {'onduleur': {'designation': 'Hybride 20 kW', 'ac_kw': 20.0}}}
+            with mock.patch.object(porte, '_onduleur_lu', side_effect=lambda _c, pk: fiches[pk]), mock.patch.object(
+                    porte, '_reglages_electriques', return_value={}):
+                return porte.verdicts_electriques(object(), design, lignes, 291.72)['ratio_dc_ac']
+        quinze = [{'produit': 7, 'designation': 'Hybride 20 kW', 'quantite': 15}]
+        juge = ratio(quinze)
+        self.assertEqual((juge['valeur'], juge['conforme']), (0.972, True))
+        self.assertIn('dans la capacité publiée', juge['detail'])
+        self.assertIn('600 kWc au plus', juge['detail'])
+        # Deux modèles : la somme de LEURS puissances, jamais celle du premier.
+        melange = [dict(quinze[0], quantite=10), {'produit': 8, 'designation': 'Réseau 10 kW', 'quantite': 10}]
+        self.assertEqual(ratio(melange)['valeur'], 0.972)
+        # Une pose qui ne raccorde qu'une partie du champ garde SON ratio, plus bas.
+        self.assertEqual(ratio(quinze, servi=0.5)['valeur'], 0.5)
+
     def test_pose_sur_un_autre_onduleur_par_son_role(self):
         from types import SimpleNamespace
         from unittest import mock

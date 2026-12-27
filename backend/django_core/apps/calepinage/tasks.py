@@ -568,8 +568,8 @@ MOTIF_REFUS_SANS_PHRASE = 'le motif du refus n\'a pas été transmis, relancez �
 #: ACAL1666 (R86) — la phrase dit ce qui ne va pas ET le geste ; champ ``simulation`` (hors des champs
 #: que l'écran propose de « Réessayer ») : relancer tel quel referait la même simulation périmée.
 MOTIF_POSE_NON_SIMULEE = ("La simulation de la pose n'a pas pu être mise à jour : le matériel retenu par le "
-                          "moteur n'est pas celui que lit le calepinage, la simulation affichée reste celle "
-                          "d'avant. Désignez le module et l'onduleur à l'étape Électrique, puis relancez "
+                          "moteur n'est pas celui que lit le calepinage, la simulation affichée n'est donc pas "
+                          "à jour. Désignez le module et l'onduleur à l'étape Électrique, puis relancez "
                           "la simulation.")
 #: Lot 66 / relance — champ À LUI (jamais ``simulation``, partagé par d'autres refus) : l'écran y met le geste
 #: « Reprendre le matériel du devis et relancer » (``PanneauProduction.jsx::BoutonCalculer``).
@@ -582,7 +582,7 @@ CHAMP_MATERIEL_SANS_DEVIS = 'plans'
 #: le moteur a simulé la pose, et celui que le calepinage lit à l'étape Électrique ; puis le geste.
 MOTIF_MATERIEL_DIVERGENT = ("La simulation de la pose n'a pas pu être mise à jour : le moteur l'a simulée avec "
                             "%s, alors que le calepinage lit %s à l'étape Électrique (matériel électrique). "
-                            "La simulation affichée reste celle d'avant. %s")
+                            "La simulation affichée n'est donc pas à jour. %s")
 GESTE_MATERIEL_AVEC_DEVIS = ("Reprenez le matériel du devis et relancez, ou désignez le module et l'onduleur "
                              "à l'étape Électrique puis relancez la simulation.")
 GESTE_MATERIEL_SANS_DEVIS = ("Désignez le module et l'onduleur à l'étape Électrique pour les fixer, "

@@ -20,6 +20,8 @@ Ce qui est prouvé ici :
 Run :
     python manage.py test apps.calepinage.tests.test_services_liens -v2
 """
+from unittest import mock
+
 from django.test import TestCase
 
 from apps.calepinage.models import Calepinage
@@ -98,6 +100,42 @@ class LierDevisTest(BaseLiens):
         avant = Devis.objects.get(pk=self.devis.pk).statut
         lier_devis(self.autonome, self.devis.pk)
         self.assertEqual(Devis.objects.get(pk=self.devis.pk).statut, avant)
+
+    def test_lot90_lier_puis_delier_relit_l_etude_du_brouillon_jamais_d_un_envoye(self):
+        """Lot 90, A12 — l'étude de pompage disait encore « aucun calepinage lié » après le lien, et l'inverse après
+        l'archivage ; un devis envoyé ne bouge pas d'un octet."""
+        from apps.calepinage.services.archivage import archiver
+        from apps.ventes.domain import pompage
+
+        def motif():
+            servie = (Devis.objects.get(pk=self.devis.pk).etude_params or {}).get('production') or {}
+            return (servie.get('plan_irradiation') or {}).get('motif')
+        Devis.objects.filter(pk=self.devis.pk).update(mode_installation='agricole', regles_calcul=15)
+        devis = Devis.objects.get(pk=self.devis.pk)
+        with mock.patch.object(pompage, 'etudier_pompage', side_effect=self._etude_au_motif_du_plan):
+            pompage.rafraichir_etude_pompage_devis(devis)
+            self.assertEqual(motif(), 'aucun calepinage lié')
+            with self.captureOnCommitCallbacks(execute=True):
+                lier_devis(self.autonome, self.devis.pk)
+            self.assertEqual(motif(), 'aucune simulation du calepinage')  # lié, pose pas encore simulée
+            with self.captureOnCommitCallbacks(execute=True):
+                archiver(self.autonome)
+            self.assertEqual(motif(), 'aucun calepinage lié')
+            for statut in ('envoye', 'accepte'):
+                Devis.objects.filter(pk=self.devis.pk).update(statut=statut)
+                fige = Devis.objects.filter(pk=self.devis.pk).values().get()
+                autre = Calepinage.objects.create(company=self.company, lead_id=self.lead_a.pk, titre=statut)
+                with self.captureOnCommitCallbacks(execute=True):
+                    lier_devis(autre, self.devis.pk)
+                self.assertEqual(Devis.objects.filter(pk=self.devis.pk).values().get(), fige)
+                Calepinage.objects.filter(pk=autre.pk).update(devis=None)
+
+    @staticmethod
+    def _etude_au_motif_du_plan(company, corps, *, devis, **_):
+        """Le calcul d'eau réduit à ce qu'il dit du lien (le vrai demande forage, pompe et PVGIS)."""
+        from apps.ventes.domain.pompage_pose import diagnostic_plan_pose_pompage
+        return {'production': {'plan_irradiation': {'motif': diagnostic_plan_pose_pompage(devis)[1]}},
+                'provenance': {}}
 
     def test_devis_absent_refuse(self):
         with self.assertRaises(LiaisonRefusee) as capture:
