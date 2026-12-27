@@ -104,13 +104,13 @@ function phraseEchecLien(statut) {
   return 'Impossible d’ouvrir ce lead pour le moment : le serveur ou le réseau ne répond pas. Rechargez la page pour réessayer.'
 }
 
-// L5F-107 — la phrase d'un échec de lecture de la liste. Un corps qui est une page HTML (proxy, serveur en panne) ne
+// L5F-107 — la phrase d'un échec de lecture de la liste. Un corps en texte (page HTML, relais en panne, corps vide) ne
 // s'affiche jamais : on écrit la phrase nous-mêmes, avec le code d'erreur quand on le connaît.
 function phraseEchecListe(erreur, status) {
-  const repli = 'Impossible de charger les leads.'
-  if (typeof erreur === 'string' && /^\s*</.test(erreur)) {
-    return status ? `Impossible de charger les leads (code ${status}). Réessayez dans un instant.` : repli
-  }
+  const repli = status
+    ? `Impossible de charger les leads (code ${status}). Réessayez dans un instant.`
+    : 'Impossible de charger les leads.'
+  if (typeof erreur === 'string' && (status || /^\s*</.test(erreur))) return repli
   return errorMessageFrom({ response: { data: erreur, status } }, repli)
 }
 

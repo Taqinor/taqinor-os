@@ -214,7 +214,8 @@ export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thun
   thunkAPI.signal).catch((err) => {
     if (isCancelledError(err)) throw err
     // L5F-107 — le code HTTP suit le rejet : l'écran écrit sa phrase avec, sans montrer le corps servi.
-    return thunkAPI.rejectWithValue(err.response?.data ?? err.message, { status: err.response?.status ?? null })
+    // Corps vide : le message technique tient lieu d'erreur, une panne n'est jamais « aucune erreur ».
+    return thunkAPI.rejectWithValue(err.response?.data || err.message, { status: err.response?.status ?? null })
   }),
 )
 
