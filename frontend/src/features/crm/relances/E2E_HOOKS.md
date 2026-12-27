@@ -14,9 +14,11 @@
 
 ## Règle de non-invention
 
-Une accroche renommée, déplacée ou retirée se change **ici** (la ligne) **et**
+Une accroche ajoutée, renommée ou retirée se change **ici** (la ligne) **et**
 dans `ALL_HOOKS` de `e2eHooks.test.mjs`, **dans le même commit**, avec les
-tests et e2e qui la lisent — jamais en douce dans un composant.
+tests et e2e qui la lisent — jamais en douce dans un composant. Une accroche
+qui change seulement de fichier (rangement) ne corrige que la colonne
+« Fichier » de sa ligne : `ALL_HOOKS` ne connaît que les noms.
 
 ## DelegationDialog.jsx
 
