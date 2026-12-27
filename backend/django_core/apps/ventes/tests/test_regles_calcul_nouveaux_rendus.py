@@ -1949,6 +1949,11 @@ class InclinaisonDeLaFicheTest(SimpleTestCase):
             reseau.reset_mock()
             self.assertEqual(servi(), frais)
             self.assertFalse(reseau.called)
+        # Lot 92, U1 — la mémoire est bornée : la plus ancienne sort, l'étude relue en dernier garde les siennes.
+        with mock.patch.object(pp, 'SERIES_RANGEES_MAX', 4):
+            for angle in (11, 12, 10):
+                pp.ranger_series(dict(series, angle_deg=angle))
+            self.assertEqual([cle[0] for cle in pp._SERIES_RANGEES], [10.0] * 4)
 
 
 class InclinaisonDeLaFicheBoutEnBoutTests(TCL._emprunt(TCL.FigeageDevisAutoTests, *TCL._FABRIQUES),
