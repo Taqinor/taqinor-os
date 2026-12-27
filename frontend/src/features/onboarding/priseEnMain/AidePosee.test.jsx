@@ -289,6 +289,15 @@ describe('A4-14 — « Tous mes gestes » sans palier vide', () => {
     )).toBeInTheDocument()
   })
 
+  // K15 — le guidage seul désigne : sans « ? Aide », seul un repère qui le demande prend le doré.
+  it('F3 : le WhatsApp de la fiche d’exemple prend le doré sous sa bande, et le rend à la fermeture', async () => {
+    render(<div><button type="button" data-aide="geste-envoyer-whatsapp" data-aide-dore="">WhatsApp</button><AidePosee donnees={donnees({ geste_suivant: 'envoyer_whatsapp' })} /></div>)
+    const wa = screen.getByRole('button', { name: 'WhatsApp' })
+    await waitFor(() => expect(wa.style.backgroundColor).toBe('rgb(226, 181, 74)'))
+    await userEvent.click(screen.getByRole('button', { name: /Fermer cette aide/ }))
+    expect(wa.style.backgroundColor).toBe('')
+  })
+
   it('une section sans geste n’est pas affichée', async () => {
     const paliers = moi.exemple.paliers.map((p) => (p.cle === 'ensuite' ? { ...p, gestes: [] } : p))
     const lire = () => Promise.resolve({ ...moi.exemple, paliers, accorde: true })
