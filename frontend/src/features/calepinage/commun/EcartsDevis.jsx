@@ -112,13 +112,16 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
     }
   }
 
+  // Lot 90 (B61) — un côté que le serveur refuserait toujours (`reprise_possible` faux, `calepinage_refuse` servi) est grisé, et
+  // relié à la phrase servie (`geste`) qui dit pourquoi.
   const carte = (e, cote, nom) => {
     const element = e[cote]
+    const refuse = cote === 'devis' ? !e.reprise_possible : Boolean(e.calepinage_refuse)
     return (
-      <label className={`flex min-h-[44px] cursor-pointer items-start gap-2 rounded-md border p-2 ${
+      <label className={`flex min-h-[44px] items-start gap-2 rounded-md border p-2 ${refuse ? 'opacity-60' : 'cursor-pointer'} ${
         cotes[e.element] === cote ? 'border-brass-400 bg-warning/10' : 'border-border'}`}>
         <input type="radio" name={`${titre}-${e.element}`} className="mt-1" checked={cotes[e.element] === cote}
-          disabled={bloque || (cote === 'devis' && !e.reprise_possible)}
+          disabled={bloque || refuse} aria-describedby={refuse && e.geste ? `${titre}-${e.element}-geste` : undefined}
           onChange={() => setChoisis({ jeton: donnees.jeton, cotes: { ...cotes, [e.element]: cote } })} />
         <span>
           <span className="block text-xs text-muted-foreground">{nom}</span>
@@ -145,7 +148,7 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
                 {carte(e, 'devis', `Devis${donnees.devis?.reference ? ` ${donnees.devis.reference}` : ''} — garder le devis`)}
                 {carte(e, 'calepinage', `Calepinage — ${suitLaMiseAJour(e.element) ? 'mettre à jour le devis' : 'garder le calepinage'}`)}
               </div>
-              {e.geste && <p className="text-xs text-muted-foreground">{e.geste}</p>}
+              {e.geste && <p id={`${titre}-${e.element}-geste`} className="text-xs text-muted-foreground">{e.geste}</p>}
             </fieldset>
           </li>
         ))}

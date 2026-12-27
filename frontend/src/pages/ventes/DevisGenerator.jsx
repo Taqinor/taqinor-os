@@ -236,17 +236,17 @@ const MODE_OPTIONS = [
 // `features/ventes/quote/paireDimensionnement.js`, où ils sont testés par
 // EXÉCUTION. Déplacement seul : pas une ligne de logique n'a changé.
 
-
-
-
-
-
-
-
 // QJR100 — `GenCardHeader` et `MetricCard` ne sont plus DÉFINIS ici : ils
 // vivent dans `generator/CarteMetrique.jsx`, partagés par les morceaux
 // extraits (LigneTable, RailArgent). `MetricCard` s'appelle désormais
 // `CarteMetrique` et sait, EN PLUS, déballer une valeur signée (QJR86).
+
+// Lot 90 (B66) — « Réviser » change seul `?edit=` : un AUTRE devis est un autre écran. Sans cette clé, les lignes de
+// l'ancienne version restaient affichées, et « Enregistrer » les écrivait sur la nouvelle.
+export default function DevisGenerator(props) {
+  const [searchParams] = useSearchParams()
+  return <EcranDevis key={props.embedded ? undefined : searchParams.get('edit')} {...props} />
+}
 
 /**
  * Générateur de devis. Utilisable en PLEINE PAGE (route /ventes/devis/nouveau,
@@ -270,7 +270,7 @@ const MODE_OPTIONS = [
  *                               embarqué : l'écran reste ouvert (sans elle,
  *                               repli sur `onDone` comme avant).
  */
-export default function DevisGenerator({
+function EcranDevis({
   embedded = false,
   leadId: leadIdProp = null,
   auto: autoProp = false,
@@ -908,11 +908,9 @@ export default function DevisGenerator({
   // le calcul : c'est lui qui, au noyau, fait d'un devis à deux onduleurs un
   // devis à deux options (panier filtré + règle QF9). Sans lui, le formulaire
   // chiffrait l'option AVEC avec les accessoires Huawei que le serveur retire.
-  const totals = useMemo(
-    // AGNR36 — chaque ligne classée sur désignation + produit lié.
-    () => optionTotalsTTC(lines, discountPct, { scenario, produits, montee: centaineMontee }),
-    [lines, discountPct, scenario, produits, centaineMontee],
-  )
+  // AGNR36 — chaque ligne classée sur désignation + produit lié.
+  const totals = useMemo(() => optionTotalsTTC(lines, discountPct, { scenario, produits, montee: centaineMontee }),
+    [lines, discountPct, scenario, produits, centaineMontee])
 
   // ── QJRREM (fondateur 07/09/2026) — remise par ligne, écran de création ──
   // « La remise de 5 % est gardée partout et s'applique aussi à chaque poste
@@ -948,11 +946,8 @@ export default function DevisGenerator({
   // ligne du PDF au centime, et l'« Arrondi commercial » du rail explique
   // l'écart entre Σ lignes et le total affiché.
   const remiseParPanier = useMemo(
-    () => lignesRemiseesParPanier(lines, discountPct, {
-      scenario, option: optionArgent, produits, montee: centaineMontee,
-    }),
-    [lines, discountPct, scenario, optionArgent, produits, centaineMontee],
-  )
+    () => lignesRemiseesParPanier(lines, discountPct, { scenario, option: optionArgent, produits, montee: centaineMontee }),
+    [lines, discountPct, scenario, optionArgent, produits, centaineMontee])
   const lignesRemiseesTtc = remiseParPanier.parLigne
   // Condition d'affichage = remise > 0 (jamais « montant ≠ catalogue ») :
   // remise nulle ⇒ écran inchangé à l'octet (le miroir rend le catalogue).

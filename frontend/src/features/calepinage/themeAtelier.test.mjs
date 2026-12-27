@@ -522,8 +522,8 @@ test('lot 67 : « Prêt à envoyer ? » montre tous ses points, la liste ne rét
 test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compacte pour tenir dans le cadre sans défiler', () => {
   const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
   const decl = (sel) => declarations(dense.find((r) => r.sel === sel)?.corps ?? '')
-  assert.equal(decl('.cdoc-ecran .cdoc-pret').gap, '8px')
-  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '16px 20px 14px')
+  assert.equal(decl('.cdoc-ecran .cdoc-pret').gap, '5px')
+  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '14px 20px 14px')
   assert.equal(decl('.cdoc-ecran .cdoc-groupes').gap, '4px')
   const aRegler = dense.find((r) => r.sel.includes("[data-etat='a_regler']"))
   assert.ok(aRegler, 'règle des lignes à régler')
@@ -543,8 +543,8 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail')['-webkit-line-clamp'], 'unset')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-detail').overflow, 'visible')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus').display, 'none')
-  assert.equal(decl('.cdoc-ecran')['grid-template-columns'], 'minmax(0, 700px) minmax(0, 1fr)')
-  assert.equal(pied['flex-wrap'], 'nowrap')
+  assert.equal(decl('.cdoc-ecran')['grid-template-columns'], 'minmax(0, 580px) minmax(0, 1fr)') // B55 : 580 px, la maquette v2
+  assert.equal(pied['flex-wrap'], 'wrap') // B55 : la note au-dessus, légende et devis sur une rangée
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child')['align-self'], 'stretch')
   assert.equal(decl('.cdoc-ecran > .cdoc-colonne:last-child').height, 'auto')
   // aucune hauteur fixe ni défilement ajouté : le cadre reste le contenu

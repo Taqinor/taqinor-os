@@ -629,6 +629,7 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
     const conception = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception'))
     d.conception = { ...conception, devis_envoye: null, ...(devisLie ? {} : { devis_lie: null }) }
+    d.electrique.onduleurs[0].reference = 'Onduleur hybride Deye 5kW Monophasé' // lot 90 (B68) — celui que la phrase cite
     if (devisLie) {
       d.ecart_devis = { devis: 412, reference: 'DEV-202610-0042', production_devis_kwh: 12600, p50_calepinage_kwh: 13000, ecart_pct: 3.2, mention: '' }
     }

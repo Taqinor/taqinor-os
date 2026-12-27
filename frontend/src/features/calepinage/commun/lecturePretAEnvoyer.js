@@ -460,3 +460,13 @@ export function usePointsBloquants(calepinageId) {
   const cle = calepinageId == null ? null : String(calepinageId)
   return useSyncExternalStore(abonner, () => (cle ? derniersBloquants.get(cle) ?? null : null), () => null)
 }
+
+/* Lot 90 (B61) — ces points bloquants ne ferment que l'ENVOI au client (`ventes/domain/envoi.py` : ombrage à recalculer, kWh contredit ;
+   `pret_a_envoyer._ratio_hors_usage`) : le serveur accepte de mettre le devis à jour, l'écran ne dit donc pas le contraire. */
+const BLOQUENT_L_ENVOI_SEUL = ['ombrage_chiffre', 'kwh_declare', 'ratio_dc_ac']
+export const bloqueLeDevis = (point) => estBloquant(point) && !BLOQUENT_L_ENVOI_SEUL.includes(point.code)
+
+/** Les points qui feraient refuser « Générer » ou « Resynchroniser » : `usePointsBloquants` sans ceux qui ne ferment que l'envoi. */
+export function usePointsBloquantLeDevis(calepinageId) {
+  return usePointsBloquants(calepinageId)?.filter(bloqueLeDevis) ?? null
+}

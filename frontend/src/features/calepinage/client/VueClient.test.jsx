@@ -731,7 +731,12 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
       const tuiles = tuilesClient({ zones: [ZONE] }, pose(azimut, inclinaison), ville)
       expect(tuiles.map((t) => t.cle)).toEqual(['panneaux', 'miseajour', 'kwc'])
       expect(tuiles[1].valeur).toBe('')
-      expect(tuiles[1].libelle).toBe('Production en cours de calcul pour votre toiture')
+      // Lot 90 (B62) — aucun calcul ne tourne : l'état vrai ; un calcul servi en cours : l'attente.
+      expect(tuiles[1].libelle).toBe('Production pas encore calculée pour votre toiture')
+      for (const vivant of [{ simulation_automatique: { en_cours: true } }, { conception: { en_recalcul: true } }]) {
+        expect(tuilesClient({ zones: [ZONE] }, { ...pose(azimut, inclinaison), ...vivant }, ville)[1].libelle)
+          .toBe('Production en cours de calcul pour votre toiture')
+      }
       expect(JSON.stringify(tuiles)).not.toMatch(/simulation|étape/i) // jamais une consigne d'atelier au client
     }
     expect(tuilesClient({ zones: [ZONE] }, pose(180, 20), ville).map((t) => t.cle)).toEqual(['panneaux', 'kwh', 'couverture'])
@@ -739,7 +744,7 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     api.designContext.mockResolvedValue(contexteAvec(ville))
     api.resultat.mockResolvedValue({ data: pose(90, 10) })
     rendre()
-    expect(await screen.findByText('Production en cours de calcul pour votre toiture')).toBeInTheDocument()
+    expect(await screen.findByText('Production pas encore calculée pour votre toiture')).toBeInTheDocument()
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/simulation|étape|kWh|MAD/i)
   })
 

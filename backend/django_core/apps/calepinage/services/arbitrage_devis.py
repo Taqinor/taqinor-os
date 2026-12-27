@@ -530,11 +530,16 @@ def _batterie_non_retiree(calepinage, devis):
 
 
 def _dire_la_batterie_gardee(calepinage, devis, ecarts):
-    """Le geste de la batterie que seul le devis porte, sans promettre un retrait que la mise à jour ne fera pas."""
+    """Le geste de la batterie que seul le devis porte, sans promettre un retrait que la mise à jour ne fera pas.
+    Lot 90 (B61) — ``calepinage_refuse`` : la raison, quand « aucune batterie » serait TOUJOURS refusé (aucun autre
+    onduleur à choisir) ; l'écran n'offre alors pas ce côté."""
     seule = [ecart for ecart in ecarts if ecart['element'] == 'batterie' and ecart['calepinage'] is None]
     suite = _batterie_non_retiree(calepinage, devis) if seule else None
+    autre_onduleur = any(ecart['element'] == 'onduleur' for ecart in ecarts)
     for ecart in seule if suite else ():
         ecart['geste'] = f'{GESTE_BATTERIE} {suite}' if ecart['reprise_possible'] else suite
+        if not autre_onduleur:
+            ecart['calepinage_refuse'] = suite
     return ecarts
 
 

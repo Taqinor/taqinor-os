@@ -12,7 +12,7 @@ import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { PORTEE_ELECTRIQUE, PORTEE_TOUTES_ETAPES, avecPortee, libelleEtat } from './electrique/etatVerdict'
 import {
   useAReglerPret, useEtatLecturePret, useLecturePartielle, useLecturePretInitiale, usePhraseUnSeulChiffre, usePointARegler,
-  usePointsBloquants,
+  usePointsBloquantLeDevis,
 } from './commun/lecturePretAEnvoyer'
 import { ETAPES, etapeDeOnglet, totalARegler } from './atelier/parcoursGuide'
 import { useRefusPublie } from './production/refusPublie'
@@ -316,11 +316,15 @@ export function usePhaseDevis() {
 export const LIBELLE_ENREGISTREMENT_EN_COURS = 'Enregistrement…'
 export const LIBELLE_GENERATION_EN_COURS = 'Génération du devis…'
 export const LIBELLE_RESYNCHRONISATION_EN_COURS = 'Resynchronisation du devis…'
+// Lot 90 (B61) — le serveur écrit le devis, puis recalcule ses études avant de répondre : l'écran dit où l'on en est.
+export const LIBELLE_DEVIS_ECRIT = 'Devis mis à jour, études en cours…'
+const RELECTURE_DEVIS_ECRIT_MS = 10000
 /** R41-13 — le libellé d'un bouton de devis OCCUPÉ, le même en haut et en bas (pendant l'attente de la simulation, la
     relance réenregistre : le libellé reste « Génération du devis… »). */
 // eslint-disable-next-line react-refresh/only-export-components -- libellé partagé avec BarreProjet (R41-13)
 export function libelleDevisOccupe(phase, { attente = false, resynchro = false } = {}) {
   if (phase === 'enregistrement' && !attente) return LIBELLE_ENREGISTREMENT_EN_COURS
+  if (phase === 'ecrit') return LIBELLE_DEVIS_ECRIT
   return resynchro ? LIBELLE_RESYNCHRONISATION_EN_COURS : LIBELLE_GENERATION_EN_COURS
 }
 
@@ -708,7 +712,7 @@ function BoutonDevisCalepinageRendu({
   // Lot 69 (devis-bloque) — un point que « Prêt à envoyer ? » sert BLOQUANT refuserait le devis (409) : connu avant l'envoi, le
   // bouton se désactive et dit quoi, où le régler et qui peut déroger. Un approbateur garde le bouton (parcours de dérogation
   // inchangé) ; une lecture absente ou périmée ne désactive rien.
-  const bloquantsConnus = usePointsBloquants(calepinageId)
+  const bloquantsConnus = usePointsBloquantLeDevis(calepinageId)
   const bloqueAvant = !peutDeroger && bloquantsConnus?.length > 0 ? bloquantsConnus : null
   const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null || bloqueAvant != null
 
@@ -1058,6 +1062,13 @@ function BoutonDevisCalepinageRendu({
     const creationVersion = corps.apercu_confirme && annonce?.remplace ? (annonce.version ?? 'nouvelle') : null
     if (creationVersion) config.timeout = DELAI_CREATION_VERSION_MS
     setVersionEnCreation(creationVersion)
+    // B61 — la réponse tarde : le contexte (lecture seule) dit si le brouillon est déjà à jour (`devis_lie.a_jour`).
+    const veille = corps.apercu_confirme && !creationVersion ? setInterval(async () => {
+      const contexte = await calepinageApi.calepinages.designContext(calepinageId).catch(() => null)
+      if (veille != null && gesteEnCours.current && contexte?.data?.calepinage?.devis_lie?.a_jour === true) {
+        poserPhaseDevis(calepinageId, 'ecrit')
+      }
+    }, RELECTURE_DEVIS_ECRIT_MS) : null
     const res = await executer(
       () => calepinageApi.calepinages.syncDevis(calepinageId, { ...selection, ...corps }, config)
         .catch(async (err) => {
@@ -1068,7 +1079,11 @@ function BoutonDevisCalepinageRendu({
           if (relu) return { data: { inchange: false, avertissements: [], ...relu } }
           throw Object.assign(new Error(MESSAGE_SYNC_NON_CONFIRMEE),
             { response: { status: 0, data: { detail: MESSAGE_SYNC_NON_CONFIRMEE } } })
-        }), { geste: 'sync' }).finally(() => setVersionEnCreation(null))
+        }), { geste: 'sync' }).finally(() => {
+      setVersionEnCreation(null)
+      clearInterval(veille)
+      if (lirePhaseDevis(calepinageId) === 'ecrit') poserPhaseDevis(calepinageId, null)
+    })
     if (!res && apercuPerime.current) {
       const avis = typeof apercuPerime.current === 'string' ? apercuPerime.current : MESSAGE_APERCU_RELU
       apercuPerime.current = false

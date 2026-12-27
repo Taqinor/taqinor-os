@@ -141,12 +141,15 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
       copies.forEach((c) => c.remove())
       premier.style.display = n === 0 ? 'none' : ''
       if (n === 2) premier.after(premier.cloneNode(true))
+      // B56 — sur un vrai dossier la carte porte une ligne de plus (« Consommation non tracée… ») : elle ne rogne pas ses noms.
+      document.querySelector('.cal-res-carte-mois .cal-res-entete').style.paddingBottom = '34px'
     }, bandeaux)
     await apresMiseEnPage(page)
     const m = await page.evaluate(() => {
       const cadre = document.querySelector('.cal-coque-plein').getBoundingClientRect()
+      const carte = document.querySelector('.cal-res-carte-mois').getBoundingClientRect()
       const noms = [...document.querySelectorAll('.cal-res-mois-noms > span')].map((x) => x.getBoundingClientRect())
-      return { visibles: noms.filter((r) => r.height > 0 && r.bottom <= cadre.bottom && r.top >= cadre.top).length, trace: document.querySelector('.cal-res-graphe .cal-res-mois').getBoundingClientRect().height }
+      return { visibles: noms.filter((r) => r.height > 0 && r.bottom <= Math.min(cadre.bottom, carte.bottom) && r.top >= Math.max(cadre.top, carte.top)).length, trace: document.querySelector('.cal-res-graphe .cal-res-mois').getBoundingClientRect().height }
     })
     expect(m.visibles, `noms de mois entiers avec ${bandeaux} bandeau(x)`).toBe(12)
     expect(m.trace, `hauteur du tracé avec ${bandeaux} bandeau(x)`).toBeGreaterThanOrEqual(TRACE_PLANCHER_PX)

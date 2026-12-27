@@ -521,6 +521,7 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         refus = self.api.post(self.url_choix, {'garde': 'calepinage', 'jeton': servi['jeton']}, format='json')
         self.assertEqual(refus.status_code, 409, refus.data)
         self.assertIn('onduleur réseau', refus.data['garde'])
+        self.assertEqual(ecart['calepinage_refuse'], refus.data['garde'])  # B61 : dit avant, l'écran grise ce côté
         self.assertEqual(self.api.get(self.url).data['jeton'], servi['jeton'])
 
     def test_batterie_saisie_a_la_main_la_question_dit_qu_elle_reste(self):

@@ -41,7 +41,9 @@ function avisDeLaRevision(revision) {
 
 /** `{changements, avis, total}` à montrer avant d'ouvrir la version ; `null` quand il n'y a rien à dire. */
 function bilanDeLaRevision(revision) {
-  const changements = Array.isArray(revision?.lignes_changees) ? revision.lignes_changees : []
+  // Lot 90 (B65) — mêmes quantité et prix des deux côtés : rien à lire, la ligne n'est pas listée.
+  const changements = (Array.isArray(revision?.lignes_changees) ? revision.lignes_changees : [])
+    .filter((l) => l.avant !== l.apres || l.prix_avant !== l.prix_apres)
   const avis = avisDeLaRevision(revision)
   const { total_ttc_avant: avant, total_ttc_apres: apres } = revision ?? {}
   const total = avant && apres ? { avant, apres } : null // C11 : servis ensemble, option recommandée

@@ -1286,6 +1286,42 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     expect(await screen.findByTestId('cal-ecart-batterie')).toHaveTextContent(/Calepinage — mettre à jour le devis ?Aucune/)
   })
 
+  it('lot 90 (B61) — « Aucune » que le serveur refuserait (hybride désigné) est grisée, avec la raison servie', async () => {
+    const [, , batterie] = ECARTS.ecarts
+    const geste = 'L’onduleur désigné au calepinage (« Onduleur hybride 8 kW ») est hybride : le devis le vend avec une batterie.'
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: { ...ECARTS, ecarts: [{
+      ...batterie, devis: batterie.calepinage, calepinage: null, reprise_possible: true, geste, calepinage_refuse: geste }] } })
+    monter(brouillon(2186))
+    const [duDevis, aucune] = within(await screen.findByTestId('cal-ecart-batterie')).getAllByRole('radio')
+    expect(duDevis).toBeEnabled()
+    expect(aucune).toBeDisabled()
+    expect(aucune).toHaveAccessibleDescription(geste)
+  })
+
+  it('lot 90 (B61) — devis écrit, réponse en attente : le bouton dit « Devis mis à jour », plus « Resynchronisation »', async () => {
+    const contexte = (aJour) => ({ data: { calepinage: { id: 2187, devis_lie: { id: DETAIL.devis.id, statut: 'brouillon', a_jour: aJour } } } })
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: SANS_ECART })
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...APERCU_2178, statut: 'brouillon', version_creee: null } })
+    calepinageApi.calepinages.designContext.mockResolvedValueOnce(contexte(false)).mockResolvedValue(contexte(true))
+    let repondre
+    calepinageApi.calepinages.syncDevis.mockImplementationOnce(() => new Promise((ok) => { repondre = ok }))
+    monter(brouillon(2187))
+    fireEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    const confirmer = await screen.findByTestId('cal-devis-resync-confirmer')
+    vi.useFakeTimers()
+    try {
+      await act(async () => { fireEvent.click(confirmer) })
+      const bouton = () => screen.getByTestId('cal-resynchroniser-devis')
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) }) // pas encore écrit
+      expect(bouton()).toHaveTextContent('Resynchronisation du devis…')
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+      expect(bouton()).toHaveTextContent('Devis mis à jour, études en cours…')
+      expect(bouton()).toBeDisabled()
+      await act(async () => { repondre({ data: { inchange: false, avertissements: [], lignes_ajoutees: [] } }) })
+      expect(screen.queryByText('Devis mis à jour, études en cours…')).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+
   it('mise à jour réussie, plus aucun écart au serveur : la question part sans attendre « J’ai lu »', async () => {
     let ecrit = false // la carte se remonte et se relit PENDANT l'écriture : elle lit alors l'état d'avant
     calepinageApi.calepinages.ecartsDevis.mockReset()

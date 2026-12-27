@@ -90,6 +90,7 @@ describe('QJR533 — reviserEtOuvrir', () => {
         { designation: 'Socles', avant: '4', apres: '6', prix_avant: '1.00', prix_apres: '1.00', variante: 'avec' },
         // C11 : même quantité, autre prix.
         { designation: 'Pose', avant: '1', apres: '1', prix_avant: '1.00', prix_apres: '3.00', variante: 'avec' },
+        { designation: 'Transport', avant: '1', apres: '1', prix_avant: '1.00', prix_apres: '1.00', variante: '' }, // B65 : rien de visible
         { designation: 'Câble', avant: null, apres: '60', prix_avant: null, prix_apres: '1.00', variante: '' },
         { designation: 'Smart Meter', avant: '1.5', apres: null, prix_avant: '10.00 / 12.00', prix_apres: null, variante: '' }],
       total_ttc_avant: '43800.00', total_ttc_apres: '53400.00', non_appliquees: [], simulation_a_relancer: false, message_simulation: '' } } })
