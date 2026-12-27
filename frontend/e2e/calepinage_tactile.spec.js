@@ -718,6 +718,44 @@ for (const [nom, viewport] of [['téléphone 390×664', { width: 390, height: 66
   })
 }
 
+// ACAL2166 clause 4 (lot 90, B20) — Expert : la consigne du tracé se lit en entier dès l'ouverture (jamais sous le tiroir) et garde sa
+// place du premier au dernier coin. Avant, à 390 × 844 : moitié cachée à l'ouverture, −33 px au premier coin, +52 px au troisième.
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  const auDoigt = viewport.width < 640
+  test.describe(`ACAL2166 — consigne du tracé (${viewport.width}×${viewport.height})`, () => {
+    test.use({ viewport, hasTouch: auDoigt, isMobile: auDoigt })
+
+    test('entière à l’ouverture, immobile du premier au dernier coin', async ({ page }) => {
+      test.setTimeout(600_000)
+      await carteRefusee(page.context())
+      const id = await calepinageVide(page.request, { site: true })
+      await allerSansInterruption(page, `/calepinage/${id}?mode=expert`)
+      await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+      const consigne = page.locator('#rp9-etat-vide')
+      await expect(consigne).toContainText('Localisez le toit')
+      await hautCarteStable(page)
+      const cachee = () => page.evaluate(() => {
+        const c = document.querySelector('#rp9-etat-vide').getBoundingClientRect()
+        const bas = document.querySelector('.cal-panneau-etape[data-tiroir="1"]:not([hidden])')?.getBoundingClientRect().top ?? innerHeight
+        const haut = document.querySelector('[data-testid="cal-barre-projet"]').getBoundingClientRect().bottom
+        return Math.round(Math.max(0, c.bottom - bas) + Math.max(0, haut - c.top))
+      })
+      await expect.poll(cachee, { message: 'px de la consigne cachés à l’ouverture', timeout: 10_000 }).toBe(0)
+      const hauts = []
+      await poserCoins(page, await coinsLibres(page), async (x, y) => {
+        await (auDoigt ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+        await hautCarteStable(page)
+        hauts.push(Math.round((await consigne.boundingBox()).y))
+      })
+      await expect(page.locator('#rp9-finish')).toBeEnabled()
+      await hautCarteStable(page)
+      hauts.push(Math.round((await consigne.boundingBox()).y))
+      expect(Math.max(...hauts) - Math.min(...hauts), `haut de la consigne, coin après coin : ${hauts.join(', ')}`).toBeLessThanOrEqual(1)
+      expect(await cachee(), 'px de la consigne cachés au dernier coin').toBe(0)
+    })
+  })
+}
+
 // ACAL1813 — le voile « Utilisez deux doigts pour déplacer la carte » (MapLibre) n'apparaît qu'après un glisser d'UN
 // doigt sur la carte, jamais au chargement sans geste, et reste BORNÉ à la carte : son z-index (99999) ne doit plus
 // passer par-dessus le tiroir ni le bandeau (conteneur du canvas isolé, `roofbuilder.css`).
