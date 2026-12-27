@@ -12,8 +12,7 @@ import {
   formatMAD, isPerdu, latestDevisTotal, CONVERSION_STAGE,
 } from '../../../../features/crm/stages'
 import {
-  buildKanbanAnnouncements,
-  kanbanScreenReaderInstructions,
+  buildKanbanAnnouncements, leadKeyboardOptions, leadScreenReaderInstructions, toucheCarteLead,
 } from '../../../../features/kanban/kanbanA11y'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
 import { useOptimisticSave } from '../../../../hooks/useOptimisticSave'
@@ -181,7 +180,7 @@ const DraggableCard = memo(function DraggableCard({
   lead, busy, onOpen, onAutoQuote, users, onReassign, onPlanifierRelance, onMarkPerdu,
   monthOptions, onCommitDate,
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: lead.id,
     data: { lead },
     disabled: busy,
@@ -195,7 +194,8 @@ const DraggableCard = memo(function DraggableCard({
           {...attributes}` (celui qui porte réellement `tabIndex`/`role` via
           dnd-kit) : c'est lui que `handleDragEnd` refocalise après un
           déplacement réussi, exactement comme LB12 côté KanbanView. */}
-      <div data-lead-id={lead.id} {...listeners} {...attributes}>
+      <div ref={setActivatorNodeRef} data-lead-id={lead.id} {...listeners} {...attributes}
+        onKeyDown={toucheCarteLead(listeners, { enGlisser: isDragging, ouvrir: onOpen && (() => onOpen(lead)) })}>
         <LeadCard lead={lead} busy={busy} onOpen={onOpen} onAutoQuote={onAutoQuote}
                   users={users} onReassign={onReassign}
                   onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu} />
@@ -262,7 +262,7 @@ export default function ForecastView({
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, leadKeyboardOptions),
   )
   // LB35 — drag-to-pan sur l'espace vide du board (motif LB11 réutilisé TEL
   // QUEL, `features/kanban/usePanScroll.js`) : callback-ref à poser sur
@@ -381,7 +381,7 @@ export default function ForecastView({
       sensors={sensors}
       accessibility={{
         announcements,
-        screenReaderInstructions: kanbanScreenReaderInstructions,
+        screenReaderInstructions: leadScreenReaderInstructions,
       }}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}

@@ -11,7 +11,9 @@ import {
 } from '../../../../features/crm/stages'
 import {
   buildKanbanAnnouncements,
-  kanbanScreenReaderInstructions,
+  leadKeyboardOptions,
+  leadScreenReaderInstructions,
+  toucheCarteLead,
 } from '../../../../features/kanban/kanbanA11y'
 import { readCollapsedStages, writeCollapsedStages } from '../../../../features/kanban/collapsedColumns'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
@@ -63,7 +65,7 @@ const DraggableCard = memo(function DraggableCard({
   // ACVI73 — primitives issues de `sla-breach` → memo intact.
   slaHours, slaEnRetard,
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: lead.id,
     data: { lead },
     disabled: busy,
@@ -83,7 +85,8 @@ const DraggableCard = memo(function DraggableCard({
       {/* LB12 — `data-lead-id` sur ce MÊME nœud (celui qui porte réellement
           `tabIndex`/`role` via `attributes` dnd-kit) : c'est lui que
           `handleDragEnd` refocalise après un déplacement réussi. */}
-      <div data-lead-id={lead.id} {...listeners} {...attributes}>
+      <div ref={setActivatorNodeRef} data-lead-id={lead.id} {...listeners} {...attributes}
+        onKeyDown={toucheCarteLead(listeners, { enGlisser: isDragging, ouvrir: onOpen && (() => onOpen(lead)) })}>
         <LeadCard lead={lead} busy={busy} onOpen={onOpen} onAutoQuote={onAutoQuote}
                   users={users} onReassign={onReassign}
                   selected={selected} onToggleSelect={onToggleSelect}
@@ -286,7 +289,7 @@ export default function KanbanView({
     activationConstraint: { delay: 300, tolerance: 5 },
   })
   // VX192 — sensor clavier natif (@dnd-kit/core), 0 dépendance.
-  const keyboardSensor = useSensor(KeyboardSensor)
+  const keyboardSensor = useSensor(KeyboardSensor, leadKeyboardOptions)
   // `useSensors` filtre les entrées nulles : l'arité de l'appel (donc ses
   // dépendances) reste constante, seul le tableau produit rétrécit.
   const sensors = useSensors(
@@ -461,7 +464,7 @@ export default function KanbanView({
       sensors={sensors}
       accessibility={{
         announcements,
-        screenReaderInstructions: kanbanScreenReaderInstructions,
+        screenReaderInstructions: leadScreenReaderInstructions,
       }}
       // LB11 — autoScroll intégré à DndContext (blueprint D2) : était inerte
       // tant qu'aucun conteneur ne scrollait réellement (LB2 l'a réveillé).

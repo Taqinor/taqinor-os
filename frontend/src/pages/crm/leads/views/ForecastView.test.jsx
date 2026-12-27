@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import ForecastView from './ForecastView'
 import { formatMAD } from '../../../../features/crm/stages'
@@ -21,7 +22,12 @@ import { resetProbabilitesEtape } from '../useProbabilitesEtape'
    node:test structurel) pour garder ce test concentré sur le groupement. */
 
 vi.mock('./LeadCard', () => ({
-  default: ({ lead }) => <div data-testid={`lead-${lead.id}`}>{lead.nom}</div>,
+  // `champ` : un champ de saisie dans la carte, comme la fenêtre « Marquer perdu ».
+  default: ({ lead }) => (
+    <div data-testid={`lead-${lead.id}`}>
+      {lead.nom}{lead.champ && <input aria-label="Motif" />}
+    </div>
+  ),
 }))
 
 const sonde = vi.hoisted(() => ({ active: false, appels: 0 }))
@@ -383,5 +389,28 @@ describe('ForecastView — déplacer une carte', () => {
     fireEvent.pointerMove(board, { ...base, clientX: 240 })
     fireEvent.pointerUp(board, { ...base, clientX: 240 })
     expect(defile).toBe(160)
+  })
+})
+
+describe('ForecastView — le glisser clavier ne part que de la carte elle-même', () => {
+  const fiche = {
+    id: 81, nom: 'Delta', stage: 'QUOTE_SENT', devis: [], date_cloture_prevue: thisMonthDate,
+  }
+
+  it('Entrée sur la carte ouvre la fiche, sans saisir la carte', async () => {
+    const onOpenLead = vi.fn()
+    render(<ForecastView leads={[fiche]} users={[]} onOpenLead={onOpenLead} />)
+    act(() => { poignee('Delta').focus() })
+    await userEvent.keyboard('{Enter}')
+    expect(onOpenLead).toHaveBeenCalledWith(fiche)
+    expect(document.body.textContent).not.toContain('Carte Delta saisie.')
+  })
+
+  it('l’espace tapé dans un champ de la carte s’écrit', async () => {
+    render(<ForecastView leads={[{ ...fiche, champ: true }]} users={[]} />)
+    const champ = screen.getByLabelText('Motif')
+    await userEvent.type(champ, 'Trop cher')
+    expect(champ).toHaveValue('Trop cher')
+    expect(document.body.textContent).not.toContain('Carte Delta saisie.')
   })
 })

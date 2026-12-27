@@ -529,7 +529,6 @@ describe('LeadsPage — sélection élaguée par le filtre', () => {
 
 describe('LeadsPage — marquer perdu depuis la carte, la ligne et la prévision', () => {
   // `perdus=avec` : par défaut un lead perdu quitte l'écran.
-  // Un seul mot : depuis une carte du kanban, l'espace est avalé (cas figé plus bas).
   const MOTIF = 'Budget'
   const perduOk = () => crmApi.updateLead.mockImplementation((id, data) => Promise.resolve({
     data: { ...LEADS[0], ...data, id },
@@ -588,16 +587,11 @@ describe('LeadsPage — marquer perdu depuis la carte, la ligne et la prévision
     expect(screen.queryByText('Perdu')).toBeNull()
   })
 
-  // Comportement ACTUEL, figé tel quel (défaut) : la fenêtre ouverte depuis une
-  // carte du kanban laisse la touche Espace remonter au glisser clavier de la
-  // carte, qui l'intercepte ; l'espace du motif n'est jamais saisi.
-  it('carte du kanban : l\'espace tapé dans le motif est avalé par le glisser clavier', async () => {
+  it('carte du kanban : l\'espace tapé dans le motif s\'écrit', async () => {
     await depuisCarte('/crm/leads')
     const champ = await screen.findByPlaceholderText('Motif de perte')
     await userEvent.type(champ, 'Trop cher')
-    expect(champ).toHaveValue('Tropcher')
-    // Clôt le glisser clavier ainsi démarré (ses écouteurs vivent sur `document`).
-    fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' })
+    expect(champ).toHaveValue('Trop cher')
   })
 
   it('sans le droit de modifier : aucune action « perdu », ni au menu ni en ligne', async () => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, cleanup, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import LeadCard from './LeadCard'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
@@ -8,6 +9,7 @@ import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE, formatMAD } from 
 import { ConfirmProvider } from '../../../../providers/ConfirmProvider'
 import { refusEtape } from '../../../../features/crm/raisonsFroid'
 import reportingApi from '../../../../api/reportingApi'
+import crmApi from '../../../../api/crmApi'
 import { resetProbabilitesEtape } from '../useProbabilitesEtape'
 import { mockMatchMedia } from '../../../../test/matchMedia'
 import paquet from '../../../../../package.json'
@@ -753,5 +755,40 @@ describe('KanbanView — plafond d’affichage', () => {
       'react-window', 'react-virtualized', 'react-virtuoso', '@tanstack/react-virtual',
       '@dnd-kit/sortable',
     ]) expect(installees).not.toContain(interdite)
+  })
+})
+
+describe('KanbanView — le glisser clavier ne part que de la carte elle-même', () => {
+  const fiche = lead({ id: 71, nom: 'Delta' })
+  const monterBoard = (props) => render(
+    <ConfirmProvider><KanbanView leads={[fiche]} users={[]} {...props} /></ConfirmProvider>,
+  )
+  const carte = () => document.querySelector('[data-lead-id="71"]')
+  const saisie = () => document.body.textContent.includes('Carte Delta saisie.')
+
+  it('Entrée sur la carte ouvre la fiche, sans saisir la carte', async () => {
+    const onOpenLead = vi.fn()
+    monterBoard({ onOpenLead })
+    act(() => { carte().focus() })
+    await userEvent.keyboard('{Enter}')
+    expect(onOpenLead).toHaveBeenCalledWith(fiche)
+    expect(saisie()).toBe(false)
+  })
+
+  it('l’espace tapé dans le motif de perte s’écrit', async () => {
+    vi.spyOn(crmApi, 'getMotifsPerte').mockImplementation(() => Promise.resolve({ data: [] }))
+    monterBoard({ onMarkPerdu: vi.fn() })
+    await userEvent.click(screen.getByRole('button', { name: 'Actions du lead Delta' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Marquer perdu/ }))
+    const champ = await screen.findByPlaceholderText('Motif de perte')
+    await userEvent.type(champ, 'Trop cher')
+    expect(champ).toHaveValue('Trop cher')
+    expect(saisie()).toBe(false)
+  })
+
+  it('les consignes lues disent qu’Entrée ouvre la fiche', () => {
+    monterBoard()
+    expect(document.getElementById(carte().getAttribute('aria-describedby')).textContent)
+      .toContain('Entrée ouvre la fiche')
   })
 })
