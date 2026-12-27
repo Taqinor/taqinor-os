@@ -5,6 +5,7 @@
 //   (b) Tracé Expert 1440 × 900 : la carte ne bouge pas quand la rangée des cotes cède la place à la saisie du coin.
 //   (c) Téléphone 390 × 664, étape Toit : la scène (la carte) mesure au moins 299 px (SCENE_COURTE_PX).
 //   (d) Tablette au doigt 1180 × 820, étape Panneaux : 22 commandes au plus (D-ACAL-283), cartes chiffrées entières après un recalcul.
+//   (e) Vue client à 1440 et 1024 (titre long, boussole), téléphone 390 × 664 (bandeau du brouillon, bouton dans une phrase).
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -228,4 +229,64 @@ test.describe('Lot 90 (d): tablette au doigt', () => {
     })
     expect(coupees).toEqual([])
   })
+})
+
+const chevauchement = (a, b) => Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0.5
+  && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0.5
+
+test('Lot 90 (e): vue client — un titre long ne passe sous aucun bouton, aucune commande de la carte ne dépasse', async ({ page }) => {
+  test.setTimeout(300_000)
+  await carteRefusee(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'Calepinage au titre vraiment très long pour la villa et ses dépendances', { toit: true })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/calepinage/${id}/client`)
+  await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 240_000 })
+  for (const largeur of [1440, 1024]) {
+    await page.setViewportSize({ width: largeur, height: largeur === 1440 ? 900 : 768 })
+    await apresMiseEnPage(page)
+    const puce = await page.getByTestId('client-projet').boundingBox()
+    for (const autre of [page.getByTestId('client-aide-geste'), page.getByTestId('client-retour-atelier')]) {
+      const boite = await autre.boundingBox()
+      expect(chevauchement(puce, boite), `à ${largeur} px : titre ${JSON.stringify(puce)}, à côté ${JSON.stringify(boite)}`).toBe(false)
+    }
+    await expect(page.locator('#rp9-compass')).toBeHidden()
+  }
+})
+
+test('Lot 90 (e): téléphone 390 × 664 — « Reprendre », « Détail » et « +1 alerte » du brouillon côte à côte, phrase à interligne simple', async ({ page }) => {
+  test.setTimeout(300_000)
+  const T = { timeout: 120_000 }
+  await carteRefusee(page.context())
+  await resultatSimule(page.context())
+  await amorcerSession(page)
+  const id = await calepinageParApi(page.request, 'E2E brouillon telephone', { toit: true })
+  const lu = await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout (empreinte)')
+  await lireJson(await page.request.put(`${CAL}/calepinages/${id}/brouillon/`, { ...T,
+    data: { layout: { schema_version: 2, zones: [{ id: 1 }] }, horodatage: new Date().toISOString(), base_empreinte: lu.empreinte_document || '' } }), 'brouillon serveur')
+  await ouvrirAtelier(page, id, { largeur: 390, hauteur: 664 })
+  await expect(page.getByTestId('cal-brouillon-bandeau')).toBeVisible({ timeout: 60_000 })
+  for (const etape of ['panneaux', 'documents', 'resultats']) {
+    await page.getByTestId(`cal-etape-${etape}`).click()
+    await expect(page.getByTestId(`cal-etape-${etape}`)).toHaveAttribute('aria-current', 'step')
+    await apresMiseEnPage(page)
+    const boites = []
+    for (const lieu of [page.getByTestId('cal-brouillon-detail-toggle'), page.getByTestId('cal-brouillon-reprendre'),
+      page.getByTestId('cal-brouillon-ignorer'), page.locator('.cal-coque-alertes-plus')]) {
+      if (await lieu.first().isVisible()) boites.push(await lieu.first().boundingBox())
+    }
+    expect(boites.length).toBeGreaterThanOrEqual(3)
+    for (const [i, a] of boites.entries()) for (const b of boites.slice(i + 1)) {
+      expect(chevauchement(a, b), `étape ${etape} : ${JSON.stringify(a)} et ${JSON.stringify(b)}`).toBe(false)
+    }
+  }
+  const phrase = page.getByTestId('cal-res-points-electriques')
+  await expect(phrase).toBeVisible()
+  const lignes = await phrase.evaluate((p) => {
+    const plage = document.createRange()
+    plage.selectNodeContents(p)
+    const hauts = new Set([...plage.getClientRects()].filter((r) => r.height < 30).map((r) => Math.round(r.top / 8)))
+    return { hauteur: p.offsetHeight, interligne: parseFloat(getComputedStyle(p).lineHeight), n: hauts.size }
+  })
+  expect(lignes.hauteur, JSON.stringify(lignes)).toBeLessThanOrEqual(lignes.interligne * Math.max(2, lignes.n) + 2)
 })
