@@ -41,6 +41,19 @@ import { documentContrat, exempleContrat } from '../../../test/fixtures/contract
 import { installerShimsJsdom } from '../../../test/shimsEcran'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 
+// Le vrai DndContext, dont on capte `onDragEnd` : un dépôt sur une colonne n'est
+// pas jouable dans jsdom (toutes les boîtes mesurent zéro).
+const dnd = vi.hoisted(() => ({ onDragEnd: null }))
+vi.mock('@dnd-kit/core', async (charger) => {
+  const reel = await charger()
+  // Enveloppe transparente : le contexte reste le vrai.
+  const DndContext = (props) => {
+    dnd.onDragEnd = props.onDragEnd
+    return <reel.DndContext {...props} />
+  }
+  return { ...reel, DndContext }
+})
+
 // La vue liste est `lazy` : elle se transforme ici, pas sous le délai d'un `findBy`.
 await import('./views/ListView')
 
@@ -1033,5 +1046,280 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     await waitFor(() => expect(rangee('Bravo')).toBeNull())
     expect(rangee('Alpha')).not.toBeNull()
     expect(pages()).toBe(avant)
+  })
+})
+
+/* ── Habillage du board : colonnes et plein écran ────────────────────────── */
+
+const colonne = (etape) => screen.getByLabelText(new RegExp(`^Étape ${STAGE_LABELS[etape]} — `))
+
+describe('LeadsPage — habillage du board', () => {
+  const PLEIN = 'taqinor.leads.boardFullscreen'
+  const racine = () => document.querySelector('.lp-page')
+  const bouton = () => screen.getByRole('button', { name: /plein écran$/i })
+
+  it('la page porte la vue active dans `data-view`, que le style du board vise', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    expect(racine()).toHaveAttribute('data-view', 'kanban')
+    await userEvent.click(screen.getByRole('radio', { name: 'Vue liste' }))
+    expect(racine()).toHaveAttribute('data-view', 'liste')
+  })
+
+  it('une colonne par étape du pipeline, dans l\'ordre ; seule la colonne repliée change de classe', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    const colonnes = [...document.querySelectorAll('.kb-board .kb-col')]
+    expect(colonnes).toHaveLength(PIPELINE_STAGES.length)
+    PIPELINE_STAGES.forEach((etape, i) => expect(colonnes[i]).toBe(colonne(etape)))
+
+    const [premiere] = colonnes
+    expect(premiere).not.toHaveClass('kb-col-collapsed')
+    await userEvent.click(premiere.querySelector('.kb-col-collapse-btn'))
+    expect(colonne(PREMIERE)).toHaveClass('kb-col-collapsed')
+    expect(document.querySelectorAll('.kb-col-collapsed')).toHaveLength(1)
+  })
+
+  it('« Plein écran » : bouton annoncé, calque posé, préférence propre aux leads, gardée au retour', async () => {
+    localStorage.setItem('taqinor.sidebar.collapsed', '0')
+    monter()
+    await attendreCarte('Alpha')
+    expect(bouton()).toHaveAccessibleName('Plein écran')
+    expect(bouton()).toHaveAttribute('aria-pressed', 'false')
+    expect(bouton()).toHaveClass('lp-fullscreen-btn')
+    expect(racine()).not.toHaveClass('lp-page--fullscreen')
+
+    await userEvent.click(bouton())
+    expect(racine()).toHaveClass('lp-page--fullscreen')
+    expect(bouton()).toHaveAccessibleName('Quitter le plein écran')
+    expect(bouton()).toHaveAttribute('title', 'Quitter le plein écran (Échap)')
+    expect(bouton()).toHaveAttribute('aria-pressed', 'true')
+    expect(localStorage.getItem(PLEIN)).toBe('1')
+    expect(localStorage.getItem('taqinor.sidebar.collapsed')).toBe('0')
+
+    cleanup()
+    monter()
+    await attendreCarte('Alpha')
+    expect(racine()).toHaveClass('lp-page--fullscreen')
+    await userEvent.click(bouton())
+    expect(racine()).not.toHaveClass('lp-page--fullscreen')
+    expect(localStorage.getItem(PLEIN)).toBe('0')
+  })
+
+  it('Échap sort du plein écran ; son écouteur n\'existe que dans ce mode', async () => {
+    const actifs = new Set()
+    const { addEventListener, removeEventListener } = window
+    const poser = vi.spyOn(window, 'addEventListener').mockImplementation((type, fn, opts) => {
+      if (type === 'keydown') actifs.add(fn)
+      addEventListener.call(window, type, fn, opts)
+    })
+    const oter = vi.spyOn(window, 'removeEventListener').mockImplementation((type, fn, opts) => {
+      if (type === 'keydown') actifs.delete(fn)
+      removeEventListener.call(window, type, fn, opts)
+    })
+    try {
+      monter()
+      await attendreCarte('Alpha')
+      const auRepos = actifs.size
+      await userEvent.click(bouton())
+      expect(actifs.size).toBe(auRepos + 1)
+      fireEvent.keyDown(document.body, { key: 'Enter' })
+      expect(racine()).toHaveClass('lp-page--fullscreen')
+
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(racine()).not.toHaveClass('lp-page--fullscreen')
+      expect(localStorage.getItem(PLEIN)).toBe('0')
+      expect(actifs.size).toBe(auRepos)
+    } finally {
+      poser.mockRestore()
+      oter.mockRestore()
+    }
+  })
+
+  it('au téléphone, pas de bouton « Plein écran »', async () => {
+    mockMatchMedia(true)
+    monter()
+    await attendreCarte('Alpha')
+    expect(screen.queryByRole('button', { name: /plein écran$/i })).toBeNull()
+  })
+})
+
+/* ── WhatsApp en masse : des liens à ouvrir à la main, jamais un envoi ───── */
+
+describe('LeadsPage — WhatsApp en masse', () => {
+  const MODELES = [{ id: 3, nom: 'Relance douce' }, { id: 4, nom: 'Premier contact' }]
+  const file = () => screen.getByTestId('lp-wa-queue')
+
+  async function preparer(reponse) {
+    crmApi.getMessageTemplates.mockImplementation(async () => ({ data: MODELES }))
+    crmApi.bulkLeads.mockImplementation(async () => ({ data: reponse }))
+    await ouvrirListeEtCocher('Alpha', 'Bravo')
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: "Plus d'actions en masse" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'WhatsApp en masse' }))
+    const preparation = within(barreMasse()).getByRole('button', { name: 'Préparer les liens' })
+    expect(preparation).toBeDisabled()
+    await userEvent.click(within(barreMasse()).getByRole('combobox'))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent))
+      .toEqual(MODELES.map((m) => m.nom))
+    await userEvent.click(screen.getByRole('option', { name: 'Premier contact' }))
+    const lectures = crmApi.getLeads.mock.calls.length
+    await userEvent.click(preparation)
+    await screen.findByTestId('lp-wa-queue')
+    expect(crmApi.bulkLeads.mock.calls).toEqual(
+      [[{ ids: [1, 2], action: 'prepare_whatsapp', template_id: '4' }]])
+    return lectures
+  }
+
+  it('la file se rend en liens cliquables, avec le motif des leads écartés ; rien ne s\'ouvre seul', async () => {
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const lectures = await preparer({
+      queue: [{ lead_id: 1, nom: 'Alpha', phone: '+212600000001', wa_url: 'https://wa.me/212600000001?text=a' }],
+      skipped: [
+        { id: 2, nom: 'Bravo', reason: 'sans numéro' },
+        { id: 3, nom: 'Charlie', reason: 'palier2_ferme' },
+        { id: 4, nom: 'Delta', reason: 'hors seau' },
+      ],
+    })
+
+    const lien = within(file()).getByRole('link', { name: 'Alpha (+212600000001)' })
+    expect(lien).toHaveAttribute('href', 'https://wa.me/212600000001?text=a')
+    expect(lien).toHaveAttribute('target', '_blank')
+    expect([...screen.getByTestId('lp-wa-skipped').children].map((li) => li.textContent)).toEqual([
+      'Bravo : sans numéro',
+      'Charlie : cette réactivation n’est pas encore ouverte',
+      'Delta : hors du groupe de réactivation choisi',
+    ])
+    expect(ouvrir).not.toHaveBeenCalled()
+    // Rien n'a changé côté serveur : ni bilan de masse, ni relecture.
+    expect(screen.queryByText(/mis à jour/)).toBeNull()
+    expect(crmApi.getLeads.mock.calls.length).toBe(lectures)
+
+    await userEvent.click(within(file()).getByRole('button', { name: 'Fermer la file WhatsApp' }))
+    expect(screen.queryByTestId('lp-wa-queue')).toBeNull()
+    ouvrir.mockRestore()
+  })
+
+  it('file vide avec des motifs : « Aucun message préparé », pas « sans numéro »', async () => {
+    await preparer({ queue: [], skipped: [{ id: 2, nom: 'Bravo', reason: 'palier2_ferme' }] })
+    expect(file()).toHaveTextContent('Aucun message préparé :')
+    expect(file()).toHaveTextContent('Bravo : cette réactivation n’est pas encore ouverte')
+    expect(file()).not.toHaveTextContent('numéro WhatsApp')
+  })
+
+  it('file vide sans motif : aucun lead sélectionné n\'a de numéro', async () => {
+    await preparer({ queue: [], skipped: [] })
+    expect(file()).toHaveTextContent('Aucun lead sélectionné n\'a de numéro WhatsApp/téléphone.')
+    expect(screen.queryByTestId('lp-wa-skipped')).toBeNull()
+  })
+})
+
+/* ── Annulations : restauration, dépôt au kanban, échec sans réponse ─────── */
+
+describe('LeadsPage — « Annuler » après un geste', () => {
+  const annulerDe = async (message) => userEvent.click(
+    within((await screen.findByText(message)).closest('li')).getByRole('button', { name: 'Annuler' }))
+
+  it('restaurer depuis une ligne : « Lead restauré. », « Annuler » archive de nouveau', async () => {
+    const archive = lead(1, 'Alpha', { is_archived: true })
+    servir(archive)
+    crmApi.restaurerLead.mockResolvedValue({ data: { ...archive, is_archived: false } })
+    crmApi.archiverLead.mockResolvedValue({ data: archive })
+    monter({ url: VUE_LISTE_ + '&archived=tous' })
+    await attendreLead('Alpha')
+    const rangee = () => screen.getByRole('button', { name: 'Alpha' }).closest('tr')
+
+    await userEvent.click(within(rangee()).getByRole('button', { name: 'Restaurer' }))
+    await waitFor(() => expect(crmApi.restaurerLead.mock.calls).toEqual([[1]]))
+    expect(crmApi.archiverLead).not.toHaveBeenCalled()
+
+    await annulerDe('Lead restauré.')
+    await waitFor(() => expect(crmApi.archiverLead.mock.calls).toEqual([[1]]))
+    expect(await within(rangee()).findByRole('button', { name: 'Restaurer' })).toBeInTheDocument()
+  })
+
+  it('restaurer en masse : « Leads restaurés. », « Annuler » ré-archive le même lot', async () => {
+    servir(lead(1, 'Alpha', { is_archived: true }), lead(2, 'Bravo', { is_archived: true }))
+    crmApi.bulkLeads.mockImplementation(async () => ({ data: { updated: 2, unchanged: 0, skipped: [] } }))
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: VUE_LISTE_ + '&archived=tous' })
+    await attendreLead('Alpha')
+    await userEvent.click(coche('Alpha'))
+    await userEvent.click(coche('Bravo'))
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: "Plus d'actions en masse" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Restaurer' }))
+
+    await annulerDe('Leads restaurés.')
+    await waitFor(() => expect(crmApi.bulkLeads.mock.calls).toEqual([
+      [{ ids: [1, 2], action: 'unarchive' }], [{ ids: [1, 2], action: 'archive' }],
+    ]))
+  })
+
+  const [ETAPE_1, ETAPE_2, ETAPE_3] = PIPELINE_STAGES
+  const ecrits = () => crmApi.updateLead.mock.calls
+  const carteDans = (etape) => colonne(etape).querySelector('[data-lead-id="1"]')
+  const ecrire = () => crmApi.updateLead.mockImplementation(async (id, corps) => ({
+    data: { ...LEADS[0], id, stage: corps.stage },
+  }))
+
+  // Le lead 1 part de `depuis` et se dépose sur `vers`.
+  async function deposer(depuis, vers) {
+    const dossier = lead(1, 'Alpha', { stage: depuis })
+    servir(dossier)
+    monter()
+    await attendreCarte('Alpha')
+    await act(async () => {
+      dnd.onDragEnd({ active: { data: { current: { lead: dossier } } }, over: { id: vers } })
+    })
+  }
+
+  it('dépôt en avant : PATCH nu, puis « Annuler » rend l\'étape antérieure avec `undo`', async () => {
+    ecrire()
+    await deposer(ETAPE_1, ETAPE_2)
+    await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2 }]]))
+    expect(carteDans(ETAPE_2)).not.toBeNull()
+
+    await annulerDe('Étape modifiée.')
+    await waitFor(() => expect(ecrits()[1]).toEqual([1, { stage: ETAPE_1, undo: true }]))
+    expect(carteDans(ETAPE_1)).not.toBeNull()
+  })
+
+  it('dépôt en arrière : question d\'abord ; refusée, rien ne part ; acceptée, `confirme_recul`', async () => {
+    ecrire()
+    await deposer(ETAPE_3, ETAPE_2)
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Annuler' }))
+    expect(ecrits()).toEqual([])
+    expect(carteDans(ETAPE_3)).not.toBeNull()
+
+    await act(async () => {
+      dnd.onDragEnd({
+        active: { data: { current: { lead: lead(1, 'Alpha', { stage: ETAPE_3 }) } } }, over: { id: ETAPE_2 },
+      })
+    })
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
+    await waitFor(() => expect(ecrits()).toEqual([[1, { stage: ETAPE_2, confirme_recul: true }]]))
+  })
+
+  // Échec sans corps de réponse : la carte prend l'étape que le serveur SERT.
+  const coupure = () => crmApi.updateLead.mockRejectedValue(new Error('délai dépassé'))
+  const ECHEC = /n'a pas pu être enregistré/
+
+  it('sans réponse, la relecture dit que c\'est passé : la carte reste, aucun message d\'échec', async () => {
+    coupure()
+    crmApi.getLead.mockResolvedValue({ data: { ...LEADS[0], stage: ETAPE_2 } })
+    await deposer(ETAPE_1, ETAPE_2)
+    await waitFor(() => expect(crmApi.getLead.mock.calls).toEqual([[1]]))
+    expect(carteDans(ETAPE_2)).not.toBeNull()
+    expect(screen.queryByText(ECHEC)).toBeNull()
+  })
+
+  it.each([
+    ['la relecture sert une autre étape', ETAPE_3, () => Promise.resolve({ data: { ...LEADS[0], stage: ETAPE_3 } })],
+    ['la relecture échoue aussi', ETAPE_1, () => Promise.reject(new Error('hors ligne'))],
+  ])('sans réponse et %s : la carte suit, et l\'échec est dit', async (_, attendue, relire) => {
+    coupure()
+    crmApi.getLead.mockImplementation(relire)
+    await deposer(ETAPE_1, ETAPE_2)
+    expect(await screen.findByText(ECHEC)).toBeInTheDocument()
+    expect(carteDans(attendue)).not.toBeNull()
   })
 })
