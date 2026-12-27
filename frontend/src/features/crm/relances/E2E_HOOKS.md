@@ -37,21 +37,21 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
-| `a-noter` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `aucune-question` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `a-noter` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `aucune-question` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `bandeau-profil-suppose` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `consigne-24h-*` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `consigne-contrat-inconnu` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `consigne-hmt-inconnue` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `consigne-issue` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `consigne-question-*` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `consigne-24h-*` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `consigne-contrat-inconnu` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `consigne-hmt-inconnue` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `consigne-issue` | `features/crm/relances/IssuesAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `consigne-question-*` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `creneau-propose` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `erreur-question-*` | `features/crm/relances/PanneauScriptAppel.jsx` | 2 | `relances/PanneauScriptAppel.test.jsx` |
+| `erreur-question-*` | `features/crm/relances/QuestionsAppel.jsx` | 2 | `relances/PanneauScriptAppel.test.jsx` |
 | `fenetre-du-jour` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `fenetre-plage` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `fermeture-aucun-mois` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `fermeture-aucun-mois` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `garde-fou-segment` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `groupe-appel-visible` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `groupe-appel-visible` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `jour-non-appelable` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `ligne-visite-client` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `e2e/acceptation/visite-dabord.spec.js` |
 | `mention-d7` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
@@ -62,16 +62,16 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `objection-*` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `objections-appel` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `panneau-script-appel` | `features/crm/relances/PanneauScriptAppel.jsx` | 2 | `e2e/agricole-lead-point-eau.spec.js`, `e2e/lead-pro-capture.spec.js`, `pages/RelancesDuJourWidget.suivi_blocage.test.jsx` (+1) |
-| `periode-*` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `question-appel-*` | `features/crm/relances/PanneauScriptAppel.jsx` | 2 | `e2e/suivi-commercial.spec.js`, `relances/PanneauScriptAppel.test.jsx` |
-| `questions-appel` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `periode-*` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `question-appel-*` | `features/crm/relances/QuestionsAppel.jsx` | 2 | `e2e/suivi-commercial.spec.js`, `relances/PanneauScriptAppel.test.jsx` |
+| `questions-appel` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `ramadan-pas-de-soir` | `features/crm/relances/PanneauScriptAppel.jsx` | 2 | `relances/PanneauScriptAppel.test.jsx` |
 | `score-recalcule` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `script-accroche` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
-| `sous-question-*` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `sous-question-*` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `texte-touche` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `e2e/suivi-commercial.spec.js`, `relances/PanneauScriptAppel.test.jsx`, `relances/RelanceEtapeRow.canaux.test.jsx` |
 | `texte-touche-contenu` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx`, `relances/RelanceEtapeRow.cad176.test.jsx`, `relances/RelanceEtapeRow.canaux.test.jsx` (+1) |
-| `unite-*` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
+| `unite-*` | `features/crm/relances/QuestionsAppel.jsx` | 1 | `relances/PanneauScriptAppel.test.jsx` |
 | `visite-avant-devis-pro` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `e2e/lead-pro-capture.spec.js`, `relances/PanneauScriptAppel.test.jsx` |
 | `visite-point-eau` | `features/crm/relances/PanneauScriptAppel.jsx` | 1 | `e2e/agricole-lead-point-eau.spec.js`, `relances/PanneauScriptAppel.test.jsx` |
 
