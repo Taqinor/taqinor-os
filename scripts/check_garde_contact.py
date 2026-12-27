@@ -57,7 +57,7 @@ LISTE_BLANCHE: dict[str, str] = {
     "backend/django_core/apps/crm/cadence_filet.py::_poser_etape_de_filet::touche":
         "A CORRIGER (LSVC5-5) : pose de filet sans garde propre ; liste blanche « appelants gardes » OU garde a "
         "ajouter, decision du proprietaire crm",
-    "backend/django_core/apps/crm/cadence_plan.py::initialiser_plan_relance::touche":
+    "backend/django_core/apps/crm/cadence_initialisation.py::initialiser_plan_relance::touche":
         "A CORRIGER (session crm) : creation en masse du plan de relance, tache interne du vendeur ; garde de contact "
         "a la pose non verifiee",
     "backend/django_core/apps/crm/cadence_filet.py::assurer_prochaine_etape_apres_succes::touche":
