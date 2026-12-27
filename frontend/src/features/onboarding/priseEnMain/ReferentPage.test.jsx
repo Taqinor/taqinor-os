@@ -132,6 +132,8 @@ describe('Référent — son écran', () => {
     lireSuivi.mockResolvedValue(avec(prete))
     validerPret.mockResolvedValue({ ...prete, reponse_referent: { reponse: 'pas_encore', le: '2027-01-05T10:00:00+01:00' } })
     const { container } = page()
+    // Maquette Referent (CORRECTIONS-v1.2 J) : la phrase sous le bouton actif.
+    expect(await screen.findByText('Tout est fait. Vous confirmez que le travail est bon.')).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('button', { name: 'Pas encore' }))
     expect(validerPret).toHaveBeenCalledWith(31, { decision: 'pas_encore' })
     expect(await screen.findByText(/Vous avez répondu « pas encore »/)).toBeInTheDocument()

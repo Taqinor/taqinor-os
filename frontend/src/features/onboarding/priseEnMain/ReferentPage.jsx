@@ -141,6 +141,7 @@ function Suivi({ fiche, onFiche, telephone }) {
         ? <ConfirmerVuFaire nom={nom} disabled={envoi} classe={`${OR} mt-1 w-full`} oui={() => repondre('vu_faire')} annuler={() => setAConfirmer(false)} />
         : <button type="button" disabled={envoi || Boolean(fiche.attente)} className={`${OR} mt-2 disabled:cursor-default disabled:opacity-50 disabled:shadow-none`} onClick={() => setAConfirmer(true)}>Je l’ai vu faire</button>
       )}
+      {!pret && fiche.validation_possible && <p className="m-0 text-xs text-[color:var(--d)]">Tout est fait. Vous confirmez que le travail est bon.</p>}
       {!pret && <button type="button" disabled={envoi} className={`${BOUTON} !min-h-12`} onClick={() => repondre('pas_encore')}>Pas encore</button>}
       {texte && (
         <button type="button" disabled={envoi} className={`${LIEN} !min-h-12`}
