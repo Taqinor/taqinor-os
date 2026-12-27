@@ -118,6 +118,16 @@ class SansPvSigneRienNeDitLaReceptionTests(SimpleTestCase):
     PV = 'apps.installations.selectors_recette.pv_reception_signe'
     DATES = 'apps.installations.jours_reels.dates_dites_au_client'
 
+    def test_chantier_cloture_reste_a_faire_la_reception(self):
+        from apps.installations.suivi_client import _etapes
+        for pv, rang, etats in ((False, 6, ['en_cours', 'a_venir']), (True, 7, ['fait', 'fait'])):
+            with self.subTest(pv=pv), mock.patch(self.DATES, return_value={}), mock.patch(
+                    'apps.achats.selectors.date_materiel_recu_du_chantier', return_value=None), \
+                    mock.patch(self.PV, return_value=pv):
+                courante, etapes = _etapes(Installation(statut=Installation.Statut.CLOTURE))
+                self.assertEqual(courante, rang)
+                self.assertEqual([e['etat'] for e in etapes[-2:]], etats)
+
     def test_reception_provisoire_du_portail(self):
         from apps.installations.jours_reels import jour_de_reception_provisoire
         jour = timezone.localdate() - timedelta(days=3)

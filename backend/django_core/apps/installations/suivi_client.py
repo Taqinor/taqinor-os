@@ -19,7 +19,9 @@ quand il est connu, puis ``date_fin`` le dernier jour réellement fait : la
 composition de la fiche du bureau (``periode_pose.periode_de_pose``),
 et « commencée » comme la date de l'étape ne viennent que de
 lui, jamais d'une date seulement prévue. Étape : celle du STATUT du chantier
-(``STATUT_ORDER``), rien d'autre — la fiche et le client disent la même étape.
+(``STATUT_ORDER``), rien d'autre — la fiche et le client disent la même étape,
+sauf « clôturé » sans PV de réception signé, où le client lit la réception
+comme étape restante.
 
 Rejeu N3 — une arrivée enregistrée (``arrivee_site_le``) ne fait plus sauter
 l'étape : elle sert seulement ``pose.equipe_sur_place`` (arrivée AUJOURD'HUI
@@ -235,6 +237,10 @@ def _etapes(installation, debut_reel=None):
     from .selectors_recette import pv_reception_signe
     dates, aujourd_hui = dates_dites_au_client(installation), aujourd_hui_local()
     canon = Installation.canonical_statut(installation.statut)
+    # Sans PV signé, un chantier « clôturé » n'a pas tout fait : l'étape
+    # restante est la réception avec le client.
+    if canon == Installation.Statut.CLOTURE and not pv_reception_signe(installation):
+        canon = Installation.Statut.RECEPTIONNE
     ordre = [str(s) for s in Installation.STATUT_ORDER]
     rang = ordre.index(canon) if canon in ordre else 0
     tout_fait = canon == Installation.Statut.CLOTURE

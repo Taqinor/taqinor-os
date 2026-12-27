@@ -490,6 +490,9 @@ class SuiviClientTests(TestCase):
             with self.subTest(etape=cle):
                 self._cliquer(cle)
                 Installation.objects.filter(pk=self.inst.pk).update(**{champ: reel})
+                if cle == 'cloture':  # sans PV signé, le dossier n'est pas dit complet
+                    self.assertEqual(self._etape_du_client(cle)[1:], (None, None))
+                    Installation.objects.filter(pk=self.inst.pk).update(signe_le=timezone.now())
                 # La réception se dit au PV signé, jamais à la date seule :
                 # ni jour sur l'étape, ni phrase (ZB-2).
                 attendu = (None, None) if cle == 'receptionne' else (
