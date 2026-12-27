@@ -129,12 +129,12 @@ L'ordre de chaque file est celui du tableau. Un lot bloqué se saute ; il se rep
 
 Aucune ligne de produit ne change. Ces tests doivent être verts sur le code actuel ; un test rouge est un constat à noter, pas à corriger ici.
 
-- [ ] **L5S-001** Figer que les copies du tri « prochaine étape » rendent le même ordre. (SS01 · GEL · SS-03 · S-39)
+- [x] **L5S-001** Figer que les copies du tri « prochaine étape » rendent le même ordre. (SS01 · GEL · SS-03 · S-39)
   Fichiers : `crm/tests_cockpit_file.py` (classe `OrdreTests`).
   À faire : Un seul jeu de fiches : étapes avec heure, sans heure, même jour, même heure, ordre différent. Comparer la première étape rendue par `_prochaine_touche_a_faire` (`crm/cadence_plan.py`), `_touche_en_cours` (`crm/panneau_appel.py`), `prochaine_touche_par_lead` et `chaine_commerciale` (`crm/cadence_selectors.py`), `_prochaine_touche_du_plan` (`crm/cadence_signaux.py`), `_touche_pendante_du_plan` (`crm/cadence_visite.py`), `_placement_touches_creees` (`crm/cadence_placement.py`), l'annotation `prochaine_touche_at` de la liste des leads, et `prochaines_touches` (`crm/views_assistant.py`).
   Fini quand : le test nomme les neuf copies ; changer une seule clé de tri dans une copie le rend rouge (essai collé dans la PR). Preuve : test serveur, `apps.crm.tests_cockpit_file`.
   Attention : les copies de `cadence_signaux.py` et `cadence_visite.py` excluent des étapes exprès : figer aussi ce qu'elles excluent.
-- [ ] **L5S-002** Figer la table « réponse, réponse HTTP, effets » de « Fait ». (SS01 · GEL · SS-04 · S-39 · EX-12 · EX-14)
+- [x] **L5S-002** Figer la table « réponse, réponse HTTP, effets » de « Fait ». (SS01 · GEL · SS-04 · S-39 · EX-12 · EX-14)
   Fichiers : `crm/tests_suivi_e14_table_reponses.py`.
   À faire : Pour chaque branche de `RelanceEtapeViewSet._marquer` et `._repondre` (`crm/cadence_views.py`) : statut HTTP, clé du champ refusé, étapes fermées, étapes nées, activités écrites, dans l'ordre. Couvrir le refus « déjà traitée », le motif de refus, l'issue obligatoire d'un appel (409), le rappel passé, le frein principal, et les branches de rappel (planifier, créneau, dernier réveil, dernière étape, filet).
   Fini quand : une ligne de table par branche ; retirer l'appel `definir_frein_principal` ou inverser deux contrôles rend le test rouge. Preuve : test serveur, `apps.crm.tests_suivi_e14_table_reponses`.
@@ -144,11 +144,11 @@ Aucune ligne de produit ne change. Ces tests doivent être verts sur le code act
   À faire : Pour chaque route de `crm/relance-etapes/` et pour `leads/relances/`, `leads/kpi-cadences/`, `leads/mesure-cadence/`, `leads/<id>/panneau-appel/`, `leads/liste-froide/`, `leads/deleguer/`, `cockpit-equipe/` : le code rendu à un Directeur, un Commercial, un Technicien et une personne d'une autre société, avec le nombre de lignes reçues.
   Fini quand : la table « rôle × route » est écrite dans le test ; une route ajoutée sans ligne rend le test rouge ; 0 ligne de l'autre société partout. Preuve : test serveur, `apps.crm.tests_cockpit_gardes`.
   Attention : le Technicien est servi sur `controle/` aujourd'hui : figer cet état tel quel, le correctif est le lot SS16.
-- [ ] **L5S-004** Figer le nombre de requêtes de la file, du suivi et du contrôle. (SS01 · GEL · SS-07 · S-39 · EX-43)
+- [x] **L5S-004** Figer le nombre de requêtes de la file, du suivi et du contrôle. (SS01 · GEL · SS-07 · S-39 · EX-43)
   Fichiers : `crm/tests_cockpit_touche_servie.py`, `crm/tests_cockpit_controle.py`.
   À faire : Compter les requêtes de `GET crm/relance-etapes/?scope=all`, de `suivi/` et de `controle/` avec 2 puis 40 étapes de types mêlés (appel, message, visite, dernière étape). Suivre le patron de `test_budget_deux_tailles_sans_etude_params`.
   Fini quand : les deux tailles donnent le même nombre, écrit dans le test ; si elles diffèrent aujourd'hui, le nombre réel est figé et l'écart est noté dans la PR. Preuve : test serveur, `apps.crm.tests_cockpit_touche_servie` et `apps.crm.tests_cockpit_controle`.
-- [ ] **L5S-005** Fabriquer le jeu d'essai de la file : 0, 20 et 393 étapes. (SS01 · GEL · S-39 · EX-42 · EX-43)
+- [x] **L5S-005** Fabriquer le jeu d'essai de la file : 0, 20 et 393 étapes. (SS01 · GEL · S-39 · EX-42 · EX-43)
   Fichiers : `backend/django_core/testkit/file_suivi.py` (neuf), `crm/tests_cockpit_touche_servie.py`.
   À faire : Une fonction `remplir_file(personne, nombre, maintenant)` crée des fiches « Essai suivi 001 » et suivantes, noms inventés, numéros 06 00 00 00 01 et suivants, avec une étape ouverte chacune : appel, message, tâche, visite, en retard, du jour, sans heure, rappel promis, dans des proportions écrites. La société vient de la personne. Même appel, même jeu. Nouveau fichier car : les fabriques de `testkit/factories.py` ne couvrent ni les fiches ni les étapes, et rien dans le dépôt ne refait la file de 393 lignes.
   Fini quand : `scope=all` rend 0, 20 puis 393 lignes pour trois personnes d'essai ; deux appels donnent les mêmes étapes ; aucun message, aucune notification, aucune tâche mise en file ; l'appel refuse les réglages de production (`erp_agentique.settings.prod`). Preuve : test serveur, `apps.crm.tests_cockpit_touche_servie`.
@@ -1757,3 +1757,21 @@ lot » partout dans ce cahier :
 
 - Son lot S03 sort les sérialiseurs du lead de `crm/serializers.py`. Après sa fusion dans main (elle prévient), réorienter dans un lot serveur de rangement les imports de `cadence_messages.py` (`message_pour_etape`, `pii_masquee_pour`) et de `cadence_selectors.py` (l. 397) vers le nouveau module ; régénérer seulement mes lignes de `golden/services_split_ast.json` ; la prévenir à l'ouverture de la PR, elle retire alors son exception C20.
 - `webhooks.py` l. 900 : ni à moi ni à elle. L'exception C20 reste pour ce seul import ; reste à signaler à Reda en fin de campagne.
+
+### 27/12 : relecture du lot SS01 (PR 1776) par un relecteur neuf
+
+- Cochées : L5S-001, L5S-002, L5S-004, L5S-005. CI verte (run 52129808965, 157 tests dans les cinq modules du lot). Aucun code produit touché. Tests Django non rejoués par le relecteur ; dix mutations du tri simulées hors base, toutes rouges.
+- **L5S-003 reste ouverte (EN PARTIE)** : « 0 ligne de l'autre société partout » n'est pas prouvé pour `chaine-commerciale/` et GET `liste-froide/` (le jeu d'essai y donne 0 ligne même à sa propre société ; retirer le filtre société laisserait le test vert). Même faiblesse, par lecture, pour `kpi-cadences/`. À finir : un jeu qui produit des lignes sur ces trois routes (peut se faire avec L5S-044).
+- Réserves sur L5S-002 : inverser les deux contrôles internes de `perdu_junk` ou de `motif_refus` passerait inaperçu ; le repli où `reporter_prochaine_touche` rend `None` n'a pas de ligne.
+- Déjà couverts : `controle/` lu par un Technicien (L5S-043) ; `cockpit-equipe/` sans `?equipe` (voulu, EX-78 ; essai Technicien L5S-099).
+
+Tâches neuves, sans lot attribué pour l'instant (à ranger dans un lot serveur DÉFAUT) :
+
+- [ ] **L5S-216** `kpi-cadences/` et `mesure-cadence/` respectent la portée du rôle. Aujourd'hui un Commercial y lit les agrégats de toute la société. Fini quand : un Commercial ne voit que ses fiches, un responsable son équipe, la direction tout ; deux sociétés, 0 chiffre de l'autre. Preuve : test serveur.
+- [ ] **L5S-217** La dixième copie du tri « prochaine étape » (`cadence_selectors.py::journal_relance`, en Python) suit la même règle que les neuf autres ; elle ignore aujourd'hui `due_date` et peut annoncer une autre prochaine étape que la file. À joindre à L5S-025 (son grep `asc(nulls_last=True)` ne la trouve pas). Fini quand : sur le jeu `JEU_TRI`, même ordre que la file. Preuve : test serveur.
+- [ ] **L5S-218** `placement-cadences/` : le code accepte un Commercial (borné à sa portée), sa description dit « Réservé responsable/admin ». Trancher lequel fait foi, aligner l'autre. Preuve : test serveur par rôle.
+- [ ] **L5S-219** « Issue inconnue » et « rappel illisible » sont refusés sous une clé nue (`outcome`, `rappel_le`) : les rendre sous la forme d'erreur du suivi (`erreurs.*`), pour que l'écran désigne le champ. Prévenir la session écran. Preuve : test serveur.
+- [ ] **L5S-220** Même nombre de requêtes à 2 et 393 étapes pour la file et le suivi (aujourd'hui +1 : 20/21 et 22/23 ; cause supposée : la visite lue à partir de la 3e étape, non mesurée). Preuve : test serveur.
+- [ ] **L5S-221** Après un report, deux étapes recalées peuvent tomber le même jour : appliquer « un geste par jour » aux étapes recalées (constat figé dans SS17). Preuve : test serveur.
+
+À corriger dans le texte du cahier : L5S-042 décrit `_relances_en_retard` comme comparé en SQL, `origin/main` appelle déjà `etape_en_retard`.
