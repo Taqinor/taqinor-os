@@ -998,6 +998,13 @@ app.conf.beat_schedule = {
         'schedule': crontab(minute='*'),
         'options': _expire_dans(60),
     },
+    # ACAL2173 — verdict « périmée » des simulations de calepinage, rangé pour la liste : le jour, chaque
+    # écriture (catalogue, lead, devis) le met à jour ; la nuit rattrape les écritures en masse sans signal.
+    'calepinage-juger-simulations': {
+        'task': 'calepinage.juger_simulations',
+        'schedule': crontab(hour=3, minute=40),
+        'options': _expire_dans(3600),
+    },
 }
 
 # YHARD6 — compteurs Celery succès/échec (process-local, best-effort) pour
