@@ -4,7 +4,7 @@
    ou d'autres vues) figent des gestes isolés, aucun ne fige la FORME du
    tableau (colonnes, tri, colonnes cachées, regroupement, « Charger plus »). */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -13,6 +13,7 @@ import { ThemeProvider } from '../../../../design/ThemeProvider'
 import { ConfirmProvider } from '../../../../providers/ConfirmProvider'
 import crmReducer from '../../../../features/crm/store/crmSlice'
 import { PIPELINE_STAGES, STAGE_LABELS, CANAL_LABELS } from '../../../../features/crm/stages'
+import { formatDate, formatMAD } from '../../../../lib/format'
 
 vi.mock('../../../../api/crmApi', () => ({ default: {} }))
 
@@ -53,8 +54,8 @@ const TROIS = () => [
 const SESSION = { role: 'admin', permissions: [], user: { id: 1 } }
 const magasin = () => configureStore({ reducer: { crm: crmReducer, auth: (etat = SESSION) => etat } })
 
-function rendre(leads = TROIS()) {
-  const tableau = <ListView leads={leads} onRefetch={vi.fn()} />
+function rendre(leads = TROIS(), props = {}) {
+  const tableau = <ListView leads={leads} onRefetch={vi.fn()} {...props} />
   return render(
     <Provider store={magasin()}>
       <ThemeProvider>
@@ -208,4 +209,196 @@ describe('ListView — « Charger plus »', () => {
     expect(document.querySelectorAll('tr.lv-row')).toHaveLength(205)
     expect(screen.queryByText(/Charger plus/)).toBeNull()
   }, 60000)
+})
+
+const table = () => screen.getByRole('table')
+const largeurs = () => [...table().querySelectorAll('colgroup col')].map((c) => c.style.width)
+const wrap = () => table().closest('.lv-wrap')
+
+async function cacher(user, label) {
+  await user.click(screen.getByRole('button', { name: /Colonnes/ }))
+  await user.click(screen.getByRole('menuitemcheckbox', { name: label }))
+  await user.keyboard('{Escape}')
+}
+
+describe('ListView — structure du tableau', () => {
+  it('une largeur fixe par colonne rendue, déclarée avant l’en-tête', () => {
+    rendre(TROIS(), { onToggleSelect: vi.fn() })
+    expect(table()).toHaveClass('data-table', 'lv-table', 'calm-list')
+    expect(largeurs()).toHaveLength(ENTETES.length + 1)
+    for (const l of largeurs()) expect(l).toMatch(/^\d+px$/)
+    expect([...table().children].map((n) => n.tagName)).toEqual(['COLGROUP', 'THEAD', 'TBODY'])
+  })
+
+  it('les neuf colonnes masquables disparaissent : en-têtes, cellules, largeurs et étendues suivent', async () => {
+    const user = userEvent.setup()
+    rendre()
+    const gardees = ['Lead', 'Stade', 'Relance', 'Actions']
+    for (const label of ENTETES.filter((e) => !gardees.includes(e))) await cacher(user, label)
+    expect(entetes()).toEqual(gardees)
+    for (const ligne of lignes()) {
+      expect(within(ligne).getAllByRole('cell')).toHaveLength(gardees.length)
+    }
+    expect(largeurs()).toHaveLength(gardees.length)
+    expect(localStorage.getItem('taqinor.leads.columns.columnPrefs')).not.toBeNull()
+    await user.click(screen.getByText('Par étape'))
+    expect(table().querySelector('tr.lv-group td').colSpan).toBe(gardees.length)
+
+    cleanup()
+    rendre([], { onToggleSelect: vi.fn() })
+    expect(screen.getByText('Aucun lead').closest('td').colSpan).toBe(gardees.length + 1)
+  })
+
+  it('les choix d’affichage restent hors de la zone qui défile', () => {
+    rendre()
+    expect(wrap()).not.toBeNull()
+    expect(wrap()).not.toContainElement(screen.getByRole('button', { name: /Colonnes/ }))
+    expect(wrap()).not.toContainElement(screen.getByText('Par étape'))
+  })
+
+  it('la colonne Lead est épinglée, en-tête et cellules', () => {
+    rendre()
+    expect(entete('Lead')).toHaveClass('lv-sticky-name')
+    for (const ligne of lignes()) expect(cellule(ligne, 'Lead')).toHaveClass('lv-sticky-name')
+  })
+
+  it('le défilement horizontal pose l’ombre de bord, par un écouteur passif', () => {
+    const ecoute = vi.spyOn(HTMLElement.prototype, 'addEventListener')
+    rendre()
+    const zone = wrap()
+    const defilement = ecoute.mock.calls
+      .filter((c, i) => c[0] === 'scroll' && ecoute.mock.instances[i] === zone)
+    ecoute.mockRestore()
+    expect(defilement.some((c) => c[2]?.passive === true)).toBe(true)
+    expect(zone).not.toHaveClass('lv-scrolled-x')
+    zone.scrollLeft = 40
+    fireEvent.scroll(zone)
+    expect(zone).toHaveClass('lv-scrolled-x')
+    zone.scrollLeft = 0
+    fireEvent.scroll(zone)
+    expect(zone).not.toHaveClass('lv-scrolled-x')
+  })
+
+  it('la hauteur mesurée de l’en-tête est transmise aux rangées de groupe, et suivie', () => {
+    let hauteur = 51
+    let remesurer
+    const origine = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(rappel) { this.rappel = rappel }
+      observe(cible) { if (cible.tagName === 'THEAD') remesurer = this.rappel }
+      unobserve() {}
+      disconnect() {}
+    }
+    Object.defineProperty(HTMLTableSectionElement.prototype, 'offsetHeight', {
+      configurable: true, get: () => hauteur,
+    })
+    try {
+      rendre()
+      expect(wrap().style.getPropertyValue('--lv-thead-h')).toBe('51px')
+      hauteur = 70
+      act(() => remesurer())
+      expect(wrap().style.getPropertyValue('--lv-thead-h')).toBe('70px')
+    } finally {
+      delete HTMLTableSectionElement.prototype.offsetHeight
+      globalThis.ResizeObserver = origine
+    }
+  })
+})
+
+describe('ListView — cellule Lead sur une rangée', () => {
+  it('nom, société, pastille d’archive et contacts dans un même conteneur', () => {
+    rendre([lead(1, {
+      societe: 'Atelier Inventé', telephone: '0600000009', is_archived: true,
+      archived_by_nom: 'Mira', archived_at: '2026-09-12T08:00:00Z',
+    })])
+    const rangee = lignes()[0].querySelector('.lv-lead-cell')
+    expect([...rangee.children].map((n) => n.className))
+      .toEqual(['lv-lead-name', 'lv-lead-societe', 'lv-lead-archived-by', 'lv-lead-contact'])
+    expect(rangee.querySelector('.lv-lead-societe')).toHaveAttribute('title', 'Atelier Inventé')
+    const pastille = within(rangee).getByText('Archivé')
+    expect(pastille).toHaveAttribute('title', `Archivé par Mira le ${formatDate('2026-09-12T08:00:00Z')}`)
+    expect(rangee.querySelector('.lv-lead-contact')).not.toHaveAttribute('style')
+  })
+
+  it('une fiche active ne porte aucune pastille « Archivé »', () => {
+    rendre([lead(1, { archived_by_nom: 'Mira' })])
+    expect(within(lignes()[0]).queryByText('Archivé')).toBeNull()
+  })
+})
+
+describe('ListView — groupes : tri, montant et stockage', () => {
+  const MEME_ETAPE = () => [
+    lead(1, { nom: 'Bravo', ville: 'Azurville', devis: [{ total_ttc: '1000' }] }),
+    lead(2, { nom: 'Alpha', ville: 'Cèdreville', devis: [{ total_ttc: '2500' }] }),
+  ]
+
+  it('le tri actif s’applique dans le groupe, dont la rangée affiche le montant', async () => {
+    const user = userEvent.setup()
+    rendre(MEME_ETAPE())
+    await user.click(screen.getByText('Par étape'))
+    const groupe = table().querySelector('tr.lv-group')
+    expect(groupe.querySelector('.lv-group-total').textContent).toBe(formatMAD(3500))
+    await user.click(within(entete('Ville')).getByRole('button'))
+    expect(noms()).toEqual(['Bravo', 'Alpha'])
+    await user.click(within(entete('Lead')).getByRole('button'))
+    expect(noms()).toEqual(['Alpha', 'Bravo'])
+  })
+
+  it('le mode et les groupes repliés sont mémorisés sous leurs clés', async () => {
+    const user = userEvent.setup()
+    rendre()
+    await user.click(screen.getByText('Par étape'))
+    await user.click(within(table().querySelector('tr.lv-group')).getByRole('button'))
+    expect(localStorage.getItem('taqinor.leads.listGroup')).toBe('stage')
+    expect(JSON.parse(localStorage.getItem('taqinor.leads.listGroupCollapsed')))
+      .toEqual([PIPELINE_STAGES[0]])
+  })
+
+  it('stockage du navigateur indisponible : le tableau et le repli fonctionnent', async () => {
+    const refus = () => { throw new Error('quota') }
+    const lit = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(refus)
+    const ecrit = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refus)
+    try {
+      const user = userEvent.setup()
+      rendre()
+      await user.click(screen.getByText('Par étape'))
+      await user.click(within(table().querySelector('tr.lv-group')).getByRole('button'))
+      expect(noms()).toEqual(['Alpha', 'Bravo'])
+    } finally {
+      lit.mockRestore()
+      ecrit.mockRestore()
+    }
+  })
+})
+
+describe('ListView — plafond d’affichage', () => {
+  const BEAUCOUP = () => Array.from({ length: 201 }, (_, i) => lead(i + 1))
+  const montees = () => document.querySelectorAll('tr.lv-row')
+
+  it('« tout sélectionner » ne prend que les lignes montées, et un tri repart du premier palier', async () => {
+    const user = userEvent.setup()
+    const onToggleAll = vi.fn()
+    const onRefetch = vi.fn()
+    const reseau = vi.spyOn(globalThis, 'fetch')
+    rendre(BEAUCOUP(), { onToggleSelect: vi.fn(), onToggleAll, onRefetch })
+    fireEvent.click(screen.getByLabelText('Tout sélectionner'))
+    expect(onToggleAll.mock.calls[0][0]).toHaveLength(200)
+    await user.click(screen.getByText('Charger plus (1 restant)'))
+    expect(montees()).toHaveLength(201)
+    expect(onRefetch).not.toHaveBeenCalled()
+    expect(reseau).not.toHaveBeenCalled()
+    reseau.mockRestore()
+    await user.click(entete('Lead').querySelector('button.lv-th-btn'))
+    expect(montees()).toHaveLength(200)
+  }, 120000)
+
+  it('par étape : le compteur reste le total réel, seules les lignes sont bornées', async () => {
+    localStorage.setItem('taqinor.leads.listGroup', 'stage')
+    const user = userEvent.setup()
+    rendre(BEAUCOUP())
+    expect(document.querySelector('.lv-group-count').textContent).toBe('201')
+    expect(montees()).toHaveLength(200)
+    await user.click(screen.getByText('Charger plus (1 restant)'))
+    expect(montees()).toHaveLength(201)
+  }, 120000)
 })

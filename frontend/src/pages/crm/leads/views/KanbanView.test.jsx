@@ -10,6 +10,7 @@ import { refusEtape } from '../../../../features/crm/raisonsFroid'
 import reportingApi from '../../../../api/reportingApi'
 import { resetProbabilitesEtape } from '../useProbabilitesEtape'
 import { mockMatchMedia } from '../../../../test/matchMedia'
+import paquet from '../../../../../package.json'
 // Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
 import contratProbas from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
 
@@ -19,7 +20,7 @@ vi.mock('../../../../api/reportingApi', () => ({
 
 // ERR-ACVI9-KANBAN-FROID — le vrai DndContext, dont on capte `onDragEnd` : un
 // glisser au pointeur n'est pas jouable dans jsdom.
-const dnd = vi.hoisted(() => ({ onDragEnd: null }))
+const dnd = vi.hoisted(() => ({ onDragEnd: null, autoScroll: null }))
 const toasts = vi.hoisted(() => ({ withUndo: vi.fn() }))
 vi.mock('../../../../lib/toast', async (original) => {
   const reel = await original()
@@ -35,6 +36,7 @@ vi.mock('@dnd-kit/core', async (original) => {
     ...reel,
     DndContext: (props) => {
       dnd.onDragEnd = props.onDragEnd
+      dnd.autoScroll = props.autoScroll
       return <reel.DndContext {...props} />
     },
   }
@@ -45,10 +47,6 @@ describe('KanbanView · StageMover — SUPPRIMÉ (ordre fondateur 2026-08-02)', 
   // carte (J140/L151/LB3/LB4) n'existe plus — ni exporté, ni rendu, ni stylé.
   // Chemins restants : glisser-déposer (garde LB4 + recul confirmé round 4)
   // et la pilule d'étape de la fenêtre du lead.
-  // La moitié SOURCE du contrat (aucune balise <StageMover>, aucun export,
-  // aucun câblage inlineSaveAvecUndo, aucune classe kb-stage-mover) vit dans
-  // RenderCap.apx9.test.mjs — un test node:test peut lire le source, pas un
-  // test vitest (URL de transformeur non-file).
   it("n'est plus exporté par le module", async () => {
     const mod = await import('./KanbanView')
     expect(mod.StageMover).toBeUndefined()
@@ -700,5 +698,60 @@ describe('KanbanView — au doigt', () => {
     fireEvent(board, new Event('scrollend'))
     window.removeEventListener('error', erreurs)
     expect(erreurs).not.toHaveBeenCalled()
+  })
+})
+
+describe('KanbanView — plafond d’affichage', () => {
+  const matchMediaOrigine = window.matchMedia
+  afterEach(() => { window.matchMedia = matchMediaOrigine; localStorage.clear() })
+  const ETAPE = PIPELINE_STAGES[0]
+  const fiches = (n) => Array.from({ length: n }, (_, i) => lead({
+    id: 100 + i, nom: `Fiche ${i}`, stage: ETAPE, devis: [{ total_ttc: '1000' }],
+  }))
+  const colonneEtape = () => screen.getByRole('region', { name: new RegExp(`^Étape ${STAGE_LABELS[ETAPE]} `) })
+  const cartes = () => colonneEtape().querySelectorAll('[data-lead-id]')
+  const totalAffiche = () => colonneEtape().querySelector('.kb-col-money').textContent
+
+  it('40 cartes montées, compteur et montant réels, puis le reste au clic sans rien relire', () => {
+    const reseau = vi.spyOn(globalThis, 'fetch')
+    render(<KanbanView leads={fiches(81)} users={[]} />)
+    expect(cartes()).toHaveLength(40)
+    expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('81')
+    expect(colonneEtape().getAttribute('aria-label')).toContain('81 leads')
+    expect(totalAffiche().startsWith(formatMAD(81000))).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Charger plus (41 restants)' }))
+    expect(cartes()).toHaveLength(80)
+    fireEvent.click(screen.getByRole('button', { name: 'Charger plus (1 restant)' }))
+    expect(cartes()).toHaveLength(81)
+    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+    expect(reseau).not.toHaveBeenCalled()
+    reseau.mockRestore()
+  }, 60000)
+
+  it('à 40 fiches, aucun bouton', () => {
+    render(<KanbanView leads={fiches(40)} users={[]} />)
+    expect(cartes()).toHaveLength(40)
+    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+  })
+
+  it('ordre fondateur 2026-08-01 : au doigt tout est monté, sans bouton ni sélecteur d’étape', () => {
+    mockMatchMedia(true)
+    render(<KanbanView leads={fiches(41)} users={[]} />)
+    expect(cartes()).toHaveLength(41)
+    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+    expect(within(colonneEtape()).queryByRole('combobox')).toBeNull()
+  }, 60000)
+
+  it('le glisser fait défiler le board près des bords', () => {
+    render(<KanbanView leads={fiches(1)} users={[]} />)
+    expect(dnd.autoScroll).toEqual({ thresholds: { x: 0.18, y: 0.22 } })
+  })
+
+  it('aucune bibliothèque de virtualisation ni de tri dnd-kit n’est installée', () => {
+    const installees = Object.keys({ ...paquet.dependencies, ...paquet.devDependencies })
+    for (const interdite of [
+      'react-window', 'react-virtualized', 'react-virtuoso', '@tanstack/react-virtual',
+      '@dnd-kit/sortable',
+    ]) expect(installees).not.toContain(interdite)
   })
 })
