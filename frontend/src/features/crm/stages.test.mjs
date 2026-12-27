@@ -22,6 +22,7 @@ import {
   LEAD_SORTERS,
   TRI_OPTIONS,
   sortLeads,
+  archivedParam,
 } from './stages.js'
 
 // ── Ordre fondateur 2026-09-01 — tri des leads ──────────────────────────────
@@ -421,4 +422,180 @@ test('helpers de carte : tags, initiales, total du dernier devis', () => {
   assert.equal(latestDevisTotal({ devis: [{ total_ttc: '1234.56' }] }), 1234.56)
   assert.equal(latestDevisTotal({ devis: [] }), 0)
   assert.equal(latestDevisTotal({}), 0)
+})
+
+// ── L5F-085 — gel de la liste : un cas PAR clé de EMPTY_FILTERS ─────────────
+// Chaque cas n'exerce qu'UNE clé de filtre, avec ses propres leads inventés :
+// une condition retirée de filterLeads se lit au nom du cas qui rougit.
+const [ETAPE_A, ETAPE_B] = PIPELINE_STAGES
+const F = (id, champs = {}) => ({ id, stage: ETAPE_A, ...champs })
+const idsFiltres = (leads, filtres, options) =>
+  filterLeads(leads, filtres, options).map((l) => l.id)
+const isoLocal = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const dansNJours = (n) => {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  return isoLocal(d)
+}
+
+test('L5F-085 : valeurs de départ de EMPTY_FILTERS figées (clés et valeurs)', () => {
+  assert.deepEqual(EMPTY_FILTERS, {
+    q: '',
+    canal: '',
+    owner: '',
+    priorite: '',
+    tag: '',
+    stage: '',
+    type_installation: '',
+    relance: '',
+    perdus: 'sans',
+    archived: 'actifs',
+    contact_preference: '',
+    mesLeads: false,
+    score: '',
+    tri: 'recent',
+    touche: '',
+    tentatives: '',
+  })
+})
+
+test('L5F-085 : clé « q » — tous les champs cherchés, casse indifférente, espaces rognés', () => {
+  const leads = [
+    F(1, { nom: 'Zorvane' }),
+    F(2, { prenom: 'Ilyanor' }),
+    F(3, { societe: 'Atelier Quillon' }),
+    F(4, { email: 'contact@brumelle.example' }),
+    F(5, { telephone: 'poste-4411' }),
+    F(6, { whatsapp: 'poste-7722' }),
+    F(7, { ville: 'Vallorine' }),
+    F(8, { client_ref: 'TQ-ZZAA' }),
+    F(9, { client_ref_provisoire: 'TQ-YYBB' }),
+    F(10, { telephone: '212600000042' }),
+  ]
+  for (const [q, id] of [
+    ['zorvane', 1], ['ILYANOR', 2], ['quillon', 3], ['BRUMELLE', 4], ['4411', 5],
+    ['7722', 6], ['  vallor ', 7], ['tq-zzaa', 8], ['yybb', 9], ['06 00 00 00 42', 10],
+  ]) {
+    assert.deepEqual(idsFiltres(leads, { q }), [id], q)
+  }
+  assert.deepEqual(idsFiltres(leads, { q: 'introuvable' }), [])
+  assert.equal(idsFiltres(leads, { q: '   ' }).length, leads.length)
+})
+
+test('L5F-085 : clé « canal »', () => {
+  const leads = [F(1, { canal: 'site_web' }), F(2, { canal: 'telephone' }), F(3)]
+  assert.deepEqual(idsFiltres(leads, { canal: 'site_web' }), [1])
+})
+
+test('L5F-085 : clé « owner » (owner_nom)', () => {
+  const leads = [F(1, { owner_nom: 'resp_un' }), F(2, { owner_nom: 'resp_deux' }), F(3)]
+  assert.deepEqual(idsFiltres(leads, { owner: 'resp_deux' }), [2])
+})
+
+test('L5F-085 : clé « mesLeads » (avec et sans myUsername)', () => {
+  const leads = [F(1, { owner_nom: 'resp_un' }), F(2, { owner_nom: 'resp_deux' })]
+  assert.deepEqual(idsFiltres(leads, { mesLeads: true }, { myUsername: 'resp_un' }), [1])
+  assert.deepEqual(idsFiltres(leads, { mesLeads: true }), [1, 2])
+  assert.deepEqual(idsFiltres(leads, { mesLeads: false }, { myUsername: 'resp_un' }), [1, 2])
+})
+
+test('L5F-085 : clé « priorite » — un lead sans priorité vaut « normale »', () => {
+  const leads = [F(1, { priorite: 'haute' }), F(2), F(3, { priorite: 'basse' })]
+  assert.deepEqual(idsFiltres(leads, { priorite: 'normale' }), [2])
+  assert.deepEqual(idsFiltres(leads, { priorite: 'haute' }), [1])
+})
+
+test('L5F-085 : clé « tag » — étiquette exacte, jamais une sous-chaîne', () => {
+  const leads = [F(1, { tags: 'Alpha, Beta' }), F(2, { tags: 'Alphabet' }), F(3)]
+  assert.deepEqual(idsFiltres(leads, { tag: 'Alpha' }), [1])
+})
+
+test('L5F-085 : clé « stage »', () => {
+  const leads = [F(1), F(2, { stage: ETAPE_B })]
+  assert.deepEqual(idsFiltres(leads, { stage: ETAPE_B }), [2])
+})
+
+test('L5F-085 : clé « type_installation »', () => {
+  const leads = [F(1, { type_installation: 'agricole' }), F(2, { type_installation: 'residentiel' }), F(3)]
+  assert.deepEqual(idsFiltres(leads, { type_installation: 'residentiel' }), [2])
+})
+
+test('L5F-085 : clé « relance » — aujourdhui, retard, semaine (bornes dimanche/lundi)', () => {
+  const joursAvantDimanche = 6 - ((new Date().getDay() + 6) % 7)
+  const leads = [
+    F(1, { relance_date: dansNJours(-1) }),
+    F(2, { relance_date: dansNJours(0) }),
+    F(3, { relance_date: dansNJours(joursAvantDimanche) }),
+    F(4, { relance_date: dansNJours(joursAvantDimanche + 1) }),
+    F(5),
+  ]
+  // Un dimanche, la borne de fin de semaine EST aujourd'hui.
+  const duJour = joursAvantDimanche === 0 ? [2, 3] : [2]
+  assert.deepEqual(idsFiltres(leads, { relance: 'aujourdhui' }), duJour)
+  assert.deepEqual(idsFiltres(leads, { relance: 'retard' }), [1])
+  assert.deepEqual(idsFiltres(leads, { relance: 'semaine' }), [2, 3])
+})
+
+test('L5F-085 : clé « perdus » — sans (défaut, opposés écartés), seuls, avec', () => {
+  const leads = [F(1), F(2, { perdu: true }), F(3, { ne_plus_contacter: true })]
+  assert.deepEqual(idsFiltres(leads, {}), [1])
+  assert.deepEqual(idsFiltres(leads, { perdus: 'seuls' }), [2])
+  assert.deepEqual(idsFiltres(leads, { perdus: 'avec' }), [1, 2, 3])
+})
+
+test('L5F-085 : clé « archived » — dimension SERVEUR, ignorée par filterLeads', () => {
+  const leads = [F(1), F(2, { is_archived: true })]
+  for (const archived of ['actifs', 'tous', 'seuls']) {
+    assert.deepEqual(idsFiltres(leads, { archived }), [1, 2], archived)
+  }
+  assert.deepEqual(archivedParam('actifs'), {})
+  assert.deepEqual(archivedParam('tous'), { archived: 'all' })
+  assert.deepEqual(archivedParam('seuls'), { archived: 'only' })
+})
+
+test('L5F-085 : clé « contact_preference »', () => {
+  const leads = [F(1, { contact_preference: 'phone_ok' }), F(2, { contact_preference: 'autre' }), F(3)]
+  assert.deepEqual(idsFiltres(leads, { contact_preference: 'phone_ok' }), [1])
+})
+
+test('L5F-085 : clé « score » — « chaud » lit score_label', () => {
+  const leads = [F(1, { score_label: 'Chaud' }), F(2, { score_label: 'Tiède' }), F(3)]
+  assert.deepEqual(idsFiltres(leads, { score: 'chaud' }), [1])
+})
+
+test('L5F-085 : clé « tri » — un ordre, jamais un filtre : filterLeads garde l’ordre reçu', () => {
+  const leads = [F(1, { date_creation: '2026-01-01' }), F(2, { date_creation: '2026-08-01' })]
+  for (const { value } of TRI_OPTIONS) {
+    assert.deepEqual(idsFiltres(leads, { tri: value }), [1, 2], value)
+  }
+})
+
+test('L5F-085 : clé « touche » — due (date posée) et retard (drapeau serveur)', () => {
+  const leads = [
+    F(1, { prochaine_touche_at: '2026-09-06T09:00:00Z' }),
+    F(2, { prochaine_touche_at: '2026-09-05T09:00:00Z', touche_en_retard: true }),
+    F(3),
+  ]
+  assert.deepEqual(idsFiltres(leads, { touche: 'due' }), [1, 2])
+  assert.deepEqual(idsFiltres(leads, { touche: 'retard' }), [2])
+})
+
+test('L5F-085 : clé « tentatives » — 7plus', () => {
+  const leads = [F(1, { nb_tentatives: 7 }), F(2, { nb_tentatives: 6 }), F(3)]
+  assert.deepEqual(idsFiltres(leads, { tentatives: '7plus' }), [1])
+})
+
+test('L5F-085 : tris exportés — clés, libellés, et sortLeads ne mute pas son entrée', () => {
+  assert.deepEqual(Object.keys(LEAD_SORTERS), ['recent', 'ancien', 'priorite', 'score'])
+  assert.deepEqual(TRI_OPTIONS, [
+    { value: 'recent', label: 'Plus récent d’abord' },
+    { value: 'ancien', label: 'Plus ancien d’abord' },
+    { value: 'priorite', label: 'Priorité haute d’abord' },
+    { value: 'score', label: 'Score (chauds d’abord)' },
+  ])
+  const entree = [F(1, { date_creation: '2026-01-01' }), F(2, { date_creation: '2026-08-01' })]
+  const sortie = sortLeads(entree)
+  assert.deepEqual(sortie.map((l) => l.id), [2, 1])
+  assert.deepEqual(entree.map((l) => l.id), [1, 2])
 })
