@@ -85,7 +85,8 @@ function lireDoutes(id) {
 function garder(etat) {
   const { leadId: id } = etat
   if (etat.mode !== 'edit' || id == null) return
-  if (isDirty(etat) || etat.composer.note) writeMirror(id, { draft: brouillonAGarder(etat), note: etat.composer.note })
+  const brouillon = brouillonAGarder(etat)
+  if (Object.keys(brouillon).length || etat.composer.note) writeMirror(id, { draft: brouillon, note: etat.composer.note })
   else clearMirror(id)
   doutesConnus.set(id, doutesAGarder(etat))
   const doutes = doutesAGarder(etat, true)

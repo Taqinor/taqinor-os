@@ -25,6 +25,7 @@ import {
   clesAEnvoyer,
   aVerifier,
   brouillonAGarder,
+  doutesAGarder,
   usersAvecResponsable,
   DEFAULT_CANAL,
 } from './draftCore.js'
@@ -596,4 +597,13 @@ test('doute, puis le serveur change sous le brouillon — la frappe se juge comm
   s = reducer(s, { type: 'SET_SERVER', res: { id: 7, note: 'collègue' }, encore: true })
   assert.deepEqual(clesAEnvoyer(saisir(s, { note: 'n0' })), ['note'])
   assert.deepEqual([clesAEnvoyer(saisir(s, { note: 'collègue' })), aVerifier(saisir(s, { note: 'collègue' }))], [[], ['note']])
+})
+
+test('origine ramenée par la relecture sur une fiche sans geste — gardée comme valeur à vérifier, pas comme saisie', () => {
+  const ramenee = reducer(initState({ mode: 'edit', lead: FICHE, doutes: DOUTE_ANCIEN }), { type: 'SET_SERVER', res: { id: 7, note: 'erreur' } })
+  assert.deepEqual([ramenee.draft.note, ramenee.restored, clesAEnvoyer(ramenee)], ['n0', true, ['note']])
+  assert.deepEqual(brouillonAGarder(ramenee), {})
+  assert.deepEqual(doutesAGarder(ramenee), DOUTE_ANCIEN)
+  const confirmee = reducer(ramenee, { type: 'CLEAR_RESTORED' })     // « OK » du bandeau : c'est maintenant une saisie
+  assert.deepEqual([brouillonAGarder(confirmee), doutesAGarder(confirmee)], [{ note: 'n0' }, {}])
 })

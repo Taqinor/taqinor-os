@@ -633,6 +633,32 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
       expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
     })
 
+  // « Fès » ramené par la relecture attend un geste. Fiche refermée sans geste : il reste un doute, relu à l'ouverture suivante.
+  it.each([['un collègue a écrit entre-temps : sa valeur reste, seule la note part', 'Agadir'], ['personne n’a écrit : « Fès » est reproposé et part avec la note', null]])(
+    'origine ramenée par la relecture, fiche refermée sans geste, puis rouverte — %s', async (_, ecrite) => {
+      lecture = 'panne'
+      const premiere = await remettre('écrit')
+      premiere.unmount()
+      await attendre(0)
+      envoi = 'ok'; lecture = 'ok'
+      const deuxieme = rouvrir()
+      await attendre(10 * DELAI_MS)
+      expect(deuxieme.result.current.field('ville')).toBe('Fès')
+      expect(deuxieme.result.current.state.restored).toBe(true)
+      deuxieme.unmount()
+      await attendre(10 * DELAI_MS)
+      expect(envois()).toHaveLength(1)
+      if (ecrite) collegue(ecrite)
+      const h = rouvrir()
+      await attendre(10 * DELAI_MS)
+      expect(h.result.current.field('ville')).toBe(ecrite || 'Fès')
+      expect(h.result.current.state.restored).toBe(!ecrite)
+      taper(h, { note: 'n9' })
+      await attendre(DELAI_MS)
+      expect(envois().slice(1)).toEqual([ecrite ? { note: 'n9' } : { ville: 'Fès', note: 'n9' }])
+      expect(base.ville).toBe(ecrite || 'Fès')
+    })
+
   it('déconnexion : le doute gardé en session ne passe pas à la personne suivante, qui n’envoie que sa saisie', async () => {
     lecture = 'panne'
     const premiere = await remettre('écrit')
@@ -678,7 +704,9 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
     await attendre(10 * DELAI_MS)
     expect(h.result.current.field('ville')).toBe('Fès')
     expect(h.result.current.state.restored).toBe(true)
-    expect(miroir(1)).toEqual({ draft: { ville: 'Fès' }, note: '' })
+    // Tant qu'aucun geste ne l'a confirmé, « Fès » reste gardé comme une valeur à vérifier, pas comme une saisie.
+    expect(miroir(1)).toBeNull()
+    expect(JSON.parse(sessionStorage.getItem(CLE_DOUTE))).toEqual({ ville: { origine: 'Fès', valeurs: ['Rabat'], remise: true } })
     expect(envois()).toHaveLength(1)   // ouvrir une fiche n'écrit rien
     act(() => { h.result.current.clearRestored() })
     await attendre(DELAI_MS)

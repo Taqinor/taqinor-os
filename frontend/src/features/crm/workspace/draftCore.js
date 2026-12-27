@@ -254,11 +254,20 @@ const memeValeur = (a, b) => canonEq(a, b) || canonEq(String(a ?? '').trim(), St
 
 // Ce qui se garde en session : la seule saisie à enregistrer, et les doutes. Un envoi en route y compte déjà comme perdu
 // (`enRoute`) : si la page est rechargée, sa réponse n'arrivera jamais.
-export const brouillonAGarder = (state) => Object.fromEntries(dirtyKeys(state).map((k) => [k, state.draft[k]]))
+// Un repère ramené par la relecture (`state.ramenees`, cf. `accueillir`) sur une fiche qui attend encore un geste n'est pas
+// une saisie : il se garde comme doute `remise`. L'ouverture suivante relira avant de le reproposer — d'ici là un collègue
+// a pu écrire, et sa valeur resterait.
+const rameneeSansGeste = (state, k) => state.restored && !state.touched && has(state.ramenees, k) && has(state.draft, k)
+export const brouillonAGarder = (state) => Object.fromEntries(
+  dirtyKeys(state).filter((k) => !rameneeSansGeste(state, k)).map((k) => [k, state.draft[k]]))
 export function doutesAGarder(state, enRoute = false) {
   const etat = enRoute ? { ...state, doutes: douter(state, { ...state.ailleurs, ...state.inflight }), inflight: null, ailleurs: null } : state
   const remises = aVerifier(etat)
-  return Object.fromEntries(Object.entries(etat.doutes || {}).map(([k, doute]) => [k, { ...doute, remise: remises.includes(k) }]))
+  const doutes = Object.fromEntries(Object.entries(etat.doutes || {}).map(([k, doute]) => [k, { ...doute, remise: remises.includes(k) }]))
+  for (const k of Object.keys(etat.ramenees || {})) {
+    if (rameneeSansGeste(etat, k)) doutes[k] = { origine: etat.draft[k], valeurs: [etat.ramenees[k]], remise: true }
+  }
+  return doutes
 }
 
 // La fiche rendue par le serveur, posée sur `avant`, l'état d'avant cette réponse. `encore` : une autre écriture du lead est en
@@ -270,14 +279,18 @@ function accueillir(avant, suivant, res, { encore = false, envoyees = null } = {
   const remises = aVerifier(suivant)
   const draft = { ...suivant.draft }
   const doutes = { ...suivant.doutes }
+  const ramenees = { ...suivant.ramenees }
   let ramenee = false
   for (const k of encore ? [] : Object.keys(doutes)) {
     if (!has(res, k) || enCours(suivant, k)) continue
     const { origine, valeurs } = doutes[k]
     delete doutes[k]
     if (!remises.includes(k) || canonEq(res[k], origine)) continue
-    if ((has(envoyees, k) && has(draft, k)) || valeurs.some((x) => memeValeur(x, res[k]))) { draft[k] = has(draft, k) ? draft[k] : origine; ramenee = true }
-    else delete draft[k]
+    if ((has(envoyees, k) && has(draft, k)) || valeurs.some((x) => memeValeur(x, res[k]))) {
+      if (!has(draft, k) && !suivant.touched) ramenees[k] = res[k]   // ramené parce que le serveur portait cet envoi perdu
+      draft[k] = has(draft, k) ? draft[k] : origine
+      ramenee = true
+    } else delete draft[k]
   }
   // Un champ remis à l'origine sans que rien ne soit parti n'est pas une saisie : une valeur plus récente du serveur l'emporte.
   for (const k of Object.keys(draft)) {
@@ -288,6 +301,7 @@ function accueillir(avant, suivant, res, { encore = false, envoyees = null } = {
     ...suivant,
     draft,
     doutes,
+    ramenees,
     aConfirmer: encore ? suivant.aConfirmer : (suivant.aConfirmer || []).filter((k) => !has(res, k)),
     restored: suivant.restored || (ramenee && !suivant.touched),
   })
@@ -724,6 +738,7 @@ export function initState({
     aConfirmer: Object.keys(draft),   // cf. `douter`
     doutes: Object.fromEntries(Object.entries(doutes).map(([k, doute]) => (
       [k, { ...doute, remise: doute.remise || (has(restoredDraft?.draft, k) && !has(draft, k)) }]))),   // cf. `douter`
+    ramenees: {},            // { clé: valeur que le serveur portait } — repères ramenés par la relecture, cf. `brouillonAGarder`
     saveState: 'idle',       // 'idle' | 'saving' | 'saved' | 'error'
     saveError: null,
     refused: null,           // ALEA18 — signature de la charge refusée en 400 | null
