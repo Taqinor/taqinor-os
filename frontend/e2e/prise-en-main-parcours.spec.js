@@ -119,8 +119,17 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
     // Élision française : « de Yasmine », « d’e2e… ».
     await page.getByRole('button', { name: new RegExp(`^Créer le compte (de |d’)${username}$`) }).click()
 
-    const compteCree = async () => liste(await (await m.api.get('/api/django/users/?page_size=500')).json())
-      .find((u) => u.username === username)
+    // Le serveur plafonne à 200 lignes par page : suivre `next` jusqu'au compte.
+    const compteCree = async () => {
+      let chemin = '/api/django/users/?page_size=200'
+      while (chemin) {
+        const corps = await (await m.api.get(chemin)).json()
+        const trouve = liste(corps).find((u) => u.username === username)
+        if (trouve) return trouve
+        chemin = corps.next ? `/api/django/users/${new URL(corps.next).search}` : null
+      }
+      return undefined
+    }
     await expect.poll(compteCree).toBeTruthy()
     const cree = { ...(await compteCree()), password: MDP }
     crees.push(cree)

@@ -19,7 +19,6 @@ import {
   lecturesAccueil,
   tuilesLisibles,
 } from './Dashboard.jsx'
-import api from '../api/axios'
 
 // TCH125 — la carte lit `taches/aujourdhui/` : client mocké, jamais le réseau ; le reste de l'écran est neutralisé.
 const tachesApiMock = vi.hoisted(() => ({ lireAujourdhui: vi.fn() }))
