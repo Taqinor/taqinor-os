@@ -65,3 +65,6 @@ rouvraient des décisions déjà prises).
 - Réservations prises (`plan_claims.py`, propriétaire `Reda_Laptop/l5-crm-suivi`, à renouveler toutes les 6 h).
 - Questions encore à poser au fondateur : Q1, Q2, Q4, Q5, Q6, deux ou quatre gestes, seuil du retard fort
   (5 jours ouvrés), raisons de « Froid », motifs de « Perdue », qui compte comme recrue.
+- Promis à la session fiche (son lot S25 l'attend) : `retard_max_par_lead(lead_ids, company, today) -> dict[int, int]`
+  dans `crm/cadence_selectors.py` (une requête groupée, jours ouvrés, congés retirés, fiche sans retard absente du
+  dictionnaire). À AJOUTER au cahier avec le lot SS09.
