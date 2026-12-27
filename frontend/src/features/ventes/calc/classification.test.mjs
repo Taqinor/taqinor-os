@@ -9,8 +9,9 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   appartientAuPanierAvec, appartientAuPanierSans, isAnyInverter, isHybridInverter,
-  isOffgridInverter, isPompe, isReseauInverter, ROLES_DEVIS,
+  isOffgridInverter, isPanel, isPompe, isReseauInverter, ROLES_DEVIS,
 } from './classification.js'
+import { comptePanneauxOption } from '../solar.js'
 import { optionTotalsTTC } from './totaux.js'
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..')
@@ -85,4 +86,21 @@ test('ADCG45 — un micro-onduleur est un onduleur réseau (graphies, exclusions
   const micro = { designation: 'Micro-onduleur 800W', variante: '' }
   assert.equal(appartientAuPanierSans(micro), true)
   assert.equal(appartientAuPanierAvec(micro), false)
+})
+
+// Lot 90 (B54, C8) — `core/product_roles.py::est_prestation` : l'en-tête comptait « 12 panneaux » pour 7 vendus.
+test('lot 90 — une prestation nommée « … panneaux » n’est jamais un panneau, le nom du produit tranche', () => {
+  const produits = [{ id: 1, nom: 'Panneau Canadian Solar 710W' }, { id: 2, nom: 'Installation' }]
+  const lignes = [
+    { produit: 1, designation: 'Panneau Canadian Solar 710W', quantite: 12, variante: '' },
+    { produit: 2, designation: 'Nettoyage des panneaux, 1re année', quantite: 2, variante: '' },
+  ]
+  assert.equal(comptePanneauxOption(lignes, 'sans', produits), 12)
+  assert.equal(comptePanneauxOption(lignes, 'sans', []), 12) // la ligne seule suffit
+  for (const [ligne, produit, attendu] of [
+    ['Nettoyage des panneaux', '', false], ['Pose des panneaux', '', false], ['Dépose panneaux', '', false],
+    ['Fourniture et pose panneaux 710 W', '', true], ['Panneau 550 W, entretien offert', '', true],
+    ['Entretien panneau 550 W', '', false], ['Entretien inclus', 'Panneau Jinko 550W', true],
+    ['Panneau 550 W', 'Installation', false], ['Lot solaire', 'Visite de contrôle des panneaux', false],
+  ]) assert.equal(isPanel(ligne, produit), attendu, `${ligne} / ${produit}`)
 })

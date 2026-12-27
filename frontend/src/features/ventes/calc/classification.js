@@ -81,8 +81,29 @@ const PANEL_BRANDS = [
   'ja solar', 'risen', 'sunpower', 'qcells', 'q cells', 'astronergy',
   'znshine',
 ]
+// Lot 90, C8 — une PRESTATION (« Nettoyage des panneaux ») n'est jamais un panneau. Miroir exact de
+// `core/product_roles.py::est_prestation` : un mot d'entretien, sauf écrit APRÈS un panneau au wattage lisible ;
+// un mot de pose ou de transport, sauf wattage lisible (« Fourniture et pose panneaux 710 W » reste un panneau).
+const ENTRETIEN_RE = /nettoyage|lavage|entretien|maintenance|depannage|visite|main[ -]d.\s?(?:oe|œ)uvre/
+const POSE_RE = /\bpose\b|installation|montage|depose|transport|livraison|manutention|mise en service/
+export const isPrestation = (nom) => {
+  const n = _norm(nom)
+  const puissance = WATT_RE.test(n)
+  const entretien = n.search(ENTRETIEN_RE)
+  if (entretien < 0) return !puissance && POSE_RE.test(n)
+  const panneau = n.search(/\bpanneaux?\b/)
+  return !(puissance && panneau >= 0 && panneau < entretien)
+}
+// Le nom du PRODUIT tranche avant celui de la ligne : service renommé, jamais un panneau ; panneau dont la ligne
+// parle d'entretien, toujours un panneau (`solar_classification.is_panel`).
 export const isPanel = (d, produitNom = '') => {
-  const blob = _norm(`${d ?? ''} ${produitNom ?? ''}`)
+  const prestation = produitNom
+    ? isPrestation(produitNom) || (!_ditPanneau(produitNom) && isPrestation(`${d ?? ''} ${produitNom}`))
+    : isPrestation(d)
+  return !prestation && _ditPanneau(`${d ?? ''} ${produitNom ?? ''}`)
+}
+const _ditPanneau = (texte) => {
+  const blob = _norm(texte)
   if (blob.includes('panneau')) return true
   // Exclusions d'abord : un onduleur / une batterie / un accessoire n'est
   // jamais un panneau, quelle que soit la marque écrite dessus.
