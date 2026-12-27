@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { useEffect } from 'react'
-import { renderHook, act } from '@testing-library/react'
+import { renderHook, act, render, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { useLeadDraft } from './useLeadDraft'
 import { getPrefetched, setPrefetched } from './leadPrefetch'
+import StageControl from './StageControl'
+import { PIPELINE_STAGES, STAGE_LABELS } from '../stages'
+import { LEAD_STAGE_SHORTCUTS } from '../../../providers/focusedRecordShortcuts'
 
 // LW42 — `changeStage` : messages d'erreur fidèles. Avant ce fix, TOUT 400
 // affichait le même toast fixe « Retour d'étape non autorisé » (un lead perdu
@@ -616,4 +619,165 @@ describe('MAJEUR2 — lectures et écritures ordonnées par lead', () => {
     avis.mockRestore()
     expect(fautes).toEqual([])
   }, 60000)
+})
+
+// Gel avant restructuration — l'ordre du changement d'étape quand une saisie est en cours : le brouillon d'abord, l'étape
+// ensuite, puis « Annuler ». Étapes lues dans `stages.js`. Comportement ACTUEL, écrit tel quel.
+describe('changement d’étape avec une saisie en cours — brouillon, puis étape, puis « Annuler »', () => {
+  const [PREMIERE, DEUXIEME, TROISIEME] = PIPELINE_STAGES
+  const FICHE = { id: 1, prenom: 'Salma', nom: 'Essai', ville: 'Fès', stage: DEUXIEME, is_archived: false, date_modification: 'a' }
+  const corps = () => crmApi.updateLead.mock.calls.map(([, c]) => c)
+  const ouvrir = (lead = FICHE, options = {}) => renderHook(() => useLeadDraft(lead, { mode: 'edit', currentUserId: 42, ...options }))
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    // Serveur factice : il garde ce qu'il a enregistré et rend la fiche entière.
+    let enBase = { ...FICHE }
+    crmApi.updateLead.mockReset().mockImplementation((id, c) => {
+      const { undo: _undo, confirme_recul: _recul, ...champs } = c
+      enBase = { ...enBase, ...champs, date_modification: 'b' }
+      return Promise.resolve({ data: { ...enBase } })
+    })
+  })
+  afterEach(() => { cleanup(); sessionStorage.clear() })
+
+  it('le brouillon part d’abord, seul ; l’étape ensuite, seule ; « Annuler » renvoie l’étape d’origine', async () => {
+    const onSaved = vi.fn()
+    const { result } = ouvrir(FICHE, { onSaved })
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await act(async () => { await result.current.changeStage(TROISIEME) })
+    expect(corps()).toEqual([{ ville: 'Rabat' }, { stage: TROISIEME }])
+    expect(crmApi.updateLead.mock.calls.every(([id]) => id === 1)).toBe(true)
+    expect(result.current.state.server.stage).toBe(TROISIEME)
+    expect(result.current.state.server.ville).toBe('Rabat')
+    expect(result.current.dirty).toBe(false)
+    expect(onSaved).toHaveBeenCalledTimes(2)   // une fois pour le brouillon (avec la fiche), une fois pour l'étape (sans)
+    expect(undoToast.fn).toHaveBeenCalledTimes(1)
+    const { message, onUndo } = undoToast.fn.mock.calls[0][0]
+    expect(message).toBe(`Lead « Salma Essai » → ${STAGE_LABELS[TROISIEME]}`)
+    await act(async () => { await onUndo() })
+    expect(corps()).toEqual([{ ville: 'Rabat' }, { stage: TROISIEME }, { stage: DEUXIEME, undo: true }])
+    expect(result.current.state.server.stage).toBe(DEUXIEME)
+    expect(result.current.state.server.ville).toBe('Rabat')   // « Annuler » ne défait que l'étape, pas la saisie
+    expect(onSaved).toHaveBeenCalledTimes(3)
+  })
+
+  it('« Annuler » en échec : un message, l’étape nouvelle reste', async () => {
+    const { result } = ouvrir()
+    await act(async () => { await result.current.changeStage(TROISIEME) })
+    crmApi.updateLead.mockRejectedValueOnce(new Error('Network Error'))
+    await act(async () => { await undoToast.fn.mock.calls[0][0].onUndo() })
+    expect(toast.error).toHaveBeenCalledWith('Annulation impossible — vérifiez votre connexion.')
+    expect(result.current.state.server.stage).toBe(TROISIEME)
+  })
+
+  it('l’étape n’entre jamais dans le brouillon : sans saisie, un seul PATCH, celui de l’étape', async () => {
+    const { result } = ouvrir()
+    await act(async () => { await result.current.changeStage(TROISIEME) })
+    expect(corps()).toEqual([{ stage: TROISIEME }])
+    expect(result.current.state.draft).toEqual({})
+    expect(result.current.dirty).toBe(false)
+  })
+
+  it('même étape, ou fiche en création : rien ne part, pas même le brouillon', async () => {
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await act(async () => { await result.current.changeStage(DEUXIEME) })
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+    expect(result.current.dirty).toBe(true)
+    const creation = renderHook(() => useLeadDraft(null, { mode: 'create', currentUserId: 42 }))
+    act(() => { creation.result.current.setField('nom', 'Nouveau') })
+    await act(async () => { await creation.result.current.changeStage(TROISIEME) })
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+    expect(undoToast.fn).not.toHaveBeenCalled()
+  })
+
+  it('tel quel : brouillon refusé (400), l’étape part quand même et la saisie refusée reste', async () => {
+    // Comportement ACTUEL figé, pas un souhait : le résultat de l'enregistrement du brouillon n'est pas regardé.
+    crmApi.updateLead.mockImplementationOnce(() => Promise.reject({ response: { status: 400, data: { ville: ['Refusée.'] } } }))
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await act(async () => { await result.current.changeStage(TROISIEME) })
+    expect(corps()).toEqual([{ ville: 'Rabat' }, { stage: TROISIEME }])
+    expect(result.current.state.server.stage).toBe(TROISIEME)
+    expect(result.current.field('ville')).toBe('Rabat')
+    expect(result.current.dirty).toBe(true)
+    expect(toast.error).toHaveBeenCalledTimes(1)   // le refus du brouillon ; l'étape, elle, a réussi
+    expect(undoToast.fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('étape refusée après un brouillon enregistré : le brouillon reste enregistré, un message, pas d’« Annuler »', async () => {
+    crmApi.updateLead
+      .mockImplementationOnce((id, c) => Promise.resolve({ data: { ...FICHE, ...c, date_modification: 'b' } }))
+      .mockImplementationOnce(() => Promise.reject({ response: { status: 400, data: { detail: 'Étape refusée.' } } }))
+    const { result } = ouvrir()
+    act(() => { result.current.setField('ville', 'Rabat') })
+    await act(async () => { await result.current.changeStage(TROISIEME) })
+    expect(corps()).toEqual([{ ville: 'Rabat' }, { stage: TROISIEME }])
+    expect(result.current.state.server.stage).toBe(DEUXIEME)
+    expect(result.current.state.server.ville).toBe('Rabat')
+    expect(toast.error).toHaveBeenCalledWith('Étape refusée.')
+    expect(undoToast.fn).not.toHaveBeenCalled()
+  })
+
+  // Les touches 1 à 4 — le vrai contrôle d'étape (`StageControl`) branché sur le vrai moteur, comme dans la fiche MOINS la
+  // question de recul, que pose `LeadWorkspace` (figée par `LeadWorkspace.shortcuts.test.jsx`). Ici : ce que la touche
+  // fait faire au moteur, tel quel.
+  describe('les touches 1 à 4', () => {
+    function Fiche({ lead }) {
+      const draft = useLeadDraft(lead, { mode: 'edit', currentUserId: 42 })
+      return (
+        <div>
+          <button type="button" onClick={() => draft.setField('ville', 'Rabat')}>saisir</button>
+          <StageControl state={draft.state} onChangeStage={draft.changeStage} onSigne={() => {}} />
+        </div>
+      )
+    }
+    const frapper = async (touche) => {
+      const vue = render(<Fiche lead={FICHE} />)
+      fireEvent.click(vue.getByRole('button', { name: 'saisir' }))
+      fireEvent.keyDown(document, { key: touche })
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+      return vue
+    }
+
+    it('il y a quatre touches, pour les quatre premières étapes de `stages.js`, dans l’ordre', () => {
+      expect(LEAD_STAGE_SHORTCUTS.map((s) => s.key)).toEqual(['1', '2', '3', '4'])
+      expect(LEAD_STAGE_SHORTCUTS.map((s) => s.stage)).toEqual(PIPELINE_STAGES.slice(0, 4))
+    })
+
+    it.each(LEAD_STAGE_SHORTCUTS.filter((s) => s.stage !== DEUXIEME))(
+      'touche $key (vers une autre étape) : le brouillon part, puis { stage } nu, puis le toast « Annuler »',
+      async ({ key, stage }) => {
+        const vue = await frapper(key)
+        await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledTimes(2))
+        // Tel quel : même pour la touche qui RECULE (touche 1 depuis la 2e étape), le moteur seul envoie un corps nu, sans
+        // `confirme_recul`, et propose « Annuler ». La question de recul est posée en amont par la fiche, pas ici.
+        expect(corps()).toEqual([{ ville: 'Rabat' }, { stage }])
+        await waitFor(() => expect(undoToast.fn).toHaveBeenCalledTimes(1))
+        expect(undoToast.fn.mock.calls[0][0].message).toBe(`Lead « Salma Essai » → ${STAGE_LABELS[stage]}`)
+        await waitFor(() => expect(vue.getByRole('group', { name: 'Étape du lead' })).toHaveTextContent(STAGE_LABELS[stage]))
+      },
+    )
+
+    it('touche de l’étape en cours : rien ne part, la saisie attend son délai', async () => {
+      const { key } = LEAD_STAGE_SHORTCUTS.find((s) => s.stage === DEUXIEME)
+      const vue = await frapper(key)
+      expect(crmApi.updateLead).not.toHaveBeenCalled()
+      expect(undoToast.fn).not.toHaveBeenCalled()
+      expect(vue.getByRole('group', { name: 'Étape du lead' })).toHaveTextContent(STAGE_LABELS[DEUXIEME])
+    })
+
+    it('une touche hors de 1 à 4, ou avec Ctrl, ne change pas l’étape', async () => {
+      render(<Fiche lead={FICHE} />)
+      fireEvent.keyDown(document, { key: '5' })
+      fireEvent.keyDown(document, { key: '3', ctrlKey: true })
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+      expect(crmApi.updateLead).not.toHaveBeenCalled()
+    })
+
+    it('la première étape de la liste sert bien de recul depuis la deuxième', () => {
+      expect(PIPELINE_STAGES.indexOf(PREMIERE)).toBeLessThan(PIPELINE_STAGES.indexOf(DEUXIEME))
+    })
+  })
 })
