@@ -201,7 +201,7 @@
    cadre de 796 px (`.cal-coque-plein`, seul à défiler) et le cadre coupait un bouton en deux. Sous 960 px de haut la carte se
    compacte (marges, interlignes, lignes à régler sans hauteur mini) ; aucun texte n'est retiré, aucune hauteur n'est fixée. */
 @media (min-width: 1301px) and (max-height: 960px) {
-  .cdoc-ecran .cdoc-pret { gap: 8px; padding: 16px 20px 14px; }
+  .cdoc-ecran .cdoc-pret { gap: 5px; padding: 14px 20px 14px; }
   .cdoc-ecran .cdoc-groupes { gap: 4px; }
   .cdoc-ecran .cdoc-groupe { gap: 3px; }
   .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 0; padding-block: 0; }
@@ -211,23 +211,29 @@
   .cdoc-ecran .cdoc-ligne-plus { min-height: 0; line-height: 1.2; display: none; }
   .cdoc-ecran .cdoc-ligne-texte { gap: 0; }
   .cdoc-ecran .cdoc-groupe-replie > summary { min-height: 30px; }
+  /* B55 — à 580 px (la maquette) les détails passent à trois lignes : « Autres contrôles — N bons » se range à droite du nom de son
+     groupe au lieu d'une rangée à lui, et la phrase du pied prend toute la largeur au-dessus de la légende et du bouton. */
+  .cdoc-ecran .cdoc-groupe { position: relative; }
+  .cdoc-ecran .cdoc-groupe > .cdoc-groupe-replie > summary { position: absolute; top: -7px; right: 0; }
   /* Rejeu 20 (2156, 818 px pour 796) — le pied collé descendait de 20 px dans une marge de 14 : 6 px de trop sur toute carte ; avec
      un devis lié il s'empile sur trois rangées, dont les intervalles se resserrent. */
-  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 14px; margin-bottom: -14px; flex-wrap: nowrap; align-items: flex-end; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 14px; margin-bottom: -14px; flex-wrap: wrap; align-items: flex-end; }
   .cdoc-ecran .cdoc-devis { gap: 0; }
   /* Rejeu 20 (maquette v2) — le détail se lit EN ENTIER sous le titre, sans coupure ni points de suspension : plus de limite de lignes,
      donc plus de « Tout voir » à offrir (rien n'est caché). Le gain de hauteur vient du pied et des plis, pas du texte. */
   .cdoc-ecran .cdoc-ligne-detail { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
   /* Pied : le devis (bouton + « Devis lié ») se range À DROITE du texte et de la légende au lieu de s'empiler dessous (trois rangées
      devenaient une) ; le lien « Devis lié » garde 24 px de haut utile, le bouton ses 52 px. */
-  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-pied-texte { min-width: 0; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-pied-texte { display: contents; }
+  .cdoc-ecran .cdoc-pied-texte > .cdoc-note { flex: 1 0 100%; }
+  .cdoc-ecran .cdoc-pied-texte > .cdoc-legende { flex: 1 1 0; min-width: 0; }
   .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: 60%; }
   .cdoc-ecran .cdoc-devis > [data-testid='cal-bouton-devis'] { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; }
   .cdoc-ecran .cdoc-devis a { min-height: 28px; }
   /* Bandeau de carte au-dessus du cadre (728 px au lieu de 796) : la colonne de droite suivait la FENÊTRE (100dvh − 104 px) et gardait
      796 px dans un cadre de 728, soit 68 px de défilement. Elle prend maintenant la hauteur de la rangée, que l'écran remplit jusqu'en
      bas du cadre : sans bandeau 796 px comme avant, avec bandeau 728 px. */
-  .cdoc-ecran { flex: 1 0 auto; grid-template-columns: minmax(0, 700px) minmax(0, 1fr); }
+  .cdoc-ecran { flex: 1 0 auto; grid-template-columns: minmax(0, 580px) minmax(0, 1fr); }
   .cdoc-ecran > .cdoc-colonne:last-child { align-self: stretch; height: auto; contain: size; }
   /* Lot 67 (point 2) — « 5 points à régler » annoncés, une seule ligne visible et coupée : la liste RÉTRÉCISSAIT dans sa carte
      (lots 52 et 54 : `flex: 0 1 auto`, `overflow-y: auto`, carte bornée, avec ou sans bandeau d'alerte). L'écran garde la hauteur
@@ -235,17 +241,8 @@
      défile, et le pied collé (devis, `position: sticky` au-dessus de 900 px) reste en vue au bas de la colonne. */
   .cdoc-ecran { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .cdoc-ecran > .cdoc-colonne:first-child { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-inline: -2px; padding-inline: 2px; }
-  /* Lot 90 (ACAL1307, ACAL1726) — les CINQ cartes entières sous le bandeau d'alerte (678 px) : à côté des contrôles (700 px, imposés
-     par les quinze lignes) et d'un aperçu de 320 px, la carte ne gardait que 262 px, son texte ~100, et montait à 454 px. L'aperçu cède sa
-     largeur ; la carte retrouve celle de la maquette (386). Le motif coupé à une ligne, quand la pastille dit déjà « Il manque : … »,
-     ne se lit que dans l'aperçu, où il est entier. */
-  .cdoc-ecran .cdoc-apercu-col { width: 196px; }
-  .cdoc-ecran .cdoc-feuille-reelle { zoom: 0.59; }
-  .cdoc-ecran .cdoc-vignette-grande { width: 164px; height: auto; aspect-ratio: 232 / 312; }
-  .cdoc-ecran .cdoc-apercu-pied { padding: 12px; }
-  .cdoc-ecran .cdoc-apercu-actions { flex-direction: column; }
-  .cdoc-ecran .cdoc-apercu-actions > .cdoc-bouton { flex: none; }
-  .cdoc-ecran .cdoc-info { padding: 10px 12px; font-size: 12px; line-height: 1.4; }
+  /* Lot 90 (ACAL1307, ACAL1726, B55) — 580 / 320 / 386 de la maquette v2, et les CINQ cartes entières sous le bandeau d'alerte (678 px).
+     Le motif coupé à une ligne, quand la pastille dit déjà « Il manque : … », ne se lit que dans l'aperçu, où il est entier. */
   .cdoc-ecran .cdoc-cartes { gap: 5px; }
   /* Le téléchargement reste en haut à droite et le texte coule SOUS lui (un vide flottant de 44 px lui garde sa place) : la colonne
      de 44 px réservée sur toute la hauteur coupait chaque phrase à 262 px. Compté avec les avis les plus longs (facteur CO₂ non

@@ -1030,6 +1030,10 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
     }
   })
   await expect.poll(async () => (await mesure()).points, { message: 'quatre points à régler' }).toBe(4)
+  // B55 — les trois colonnes de la maquette v2 (`Documents.dc.html`) : contrôles 580, aperçu 320, cartes 386.
+  const colonnes = await page.getByTestId('cal-etape-documents-ecran').evaluate((el) => ['.cdoc-pret', '.cdoc-apercu-col', '.cdoc-cartes']
+    .map((s) => el.querySelector(s).getBoundingClientRect().width))
+  ;[580, 320, 386].forEach((px, i) => expect(Math.abs(colonnes[i] - px), `colonnes ${colonnes.map(Math.round).join(' / ')}`).toBeLessThanOrEqual(4))
   await expect.poll(async () => (await mesure()).cartesCoupees, { message: 'carte(s) de document coupée(s) par le bas du cadre' }).toEqual([])
   const m = await mesure()
   expect(m.couverts, 'point(s) à régler sous le pied collé').toEqual([])
