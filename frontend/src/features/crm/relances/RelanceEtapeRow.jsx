@@ -185,11 +185,11 @@ export default function RelanceEtapeRow({
   const [motifPerte, setMotifPerte] = useState(brouillon?.motifPerte ?? '')
   // CIQ509 — « En attente d'un accord » : la RAISON de l'attente (liste de la
   // table du parcours, obligatoire) et le refus du serveur sous son champ.
-  const [raisonAttente, setRaisonAttente] = useState('')
+  const [raisonAttente, setRaisonAttente] = useState(brouillon?.raisonAttente ?? '')
   const [erreurRaison, setErreurRaison] = useState('')
   // CADV119 — appel de décision, « Client joint » : le FREIN principal (obligatoire)
   // et le refus 409 du serveur sous son champ.
-  const [frein, setFrein] = useState('')
+  const [frein, setFrein] = useState(brouillon?.frein ?? '')
   const [erreurFrein, setErreurFrein] = useState('')
   // Le GROUPE de réponses déplié (« Pas joint », « Plus tard… », « Autre réponse »)
   // : sa clé, '' quand aucune seconde rangée n'est ouverte. Présentation seule —
@@ -208,7 +208,7 @@ export default function RelanceEtapeRow({
   // CAD63 — la réponse « ne parle que darija », saisie AU MOMENT où le client
   // le dit : elle pose la langue sur la fiche une fois pour toutes (champ
   // `langue` du « Fait », seulement si la touche est bien enregistrée).
-  const [queDarija, setQueDarija] = useState(false)
+  const [queDarija, setQueDarija] = useState(brouillon?.queDarija ?? false)
   const [erreurLangue, setErreurLangue] = useState('')
   // CAD78 — la bulle du TEXTE de la touche (texte e-mail).
   const [texteOuvert, setTexteOuvert] = useState(false)
@@ -243,7 +243,7 @@ export default function RelanceEtapeRow({
   // est vidé. Aucun setState ici : l'effet n'écrit que le stockage.
   const saisie = JSON.stringify(composerBrouillon({
     note, parAppel, reponse: reponseId, groupe: groupeOuvert, rappelLe, rappelHeure,
-    motifRefus, motifPerte, perduJunk, motifJunk,
+    motifRefus, motifPerte, perduJunk, motifJunk, raisonAttente, frein, queDarija,
   }))
   useEffect(() => {
     if (readOnly) return
