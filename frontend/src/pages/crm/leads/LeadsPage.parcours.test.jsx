@@ -12,7 +12,7 @@
 
    Store Redux et page réels ; seul le réseau (`crmApi`) est simulé. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { render, cleanup, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -695,5 +695,159 @@ describe('LeadsPage — planifier une relance depuis une carte', () => {
     await waitFor(() => expect(defilement.mock.contexts.map((n) => n.getAttribute?.('data-nav-id')))
       .toContain(cible))
     defilement.mockRestore()
+  })
+})
+
+/* ── Adresse, téléphone, textes sans emoji ───────────────────────────────── */
+
+describe('LeadsPage — filtres et vue dans l\'adresse', () => {
+  const VUES = [
+    ['kanban', 'Vue kanban'], ['liste', 'Vue liste'], ['calendrier', 'Vue calendrier'],
+    ['graphique', 'Vue graphique'], ['carte', 'Vue carte'], ['prevision', 'Vue prévision'],
+  ]
+  const RANG_UN = [{ id: 7, name: 'Chauds du jour', rank: 0, payload: { filters: { score: 'chaud' }, view: 'liste' } }]
+  const vueCochee = (nom) => expect(screen.getByRole('radio', { name: nom })).toBeChecked()
+
+  it.each(VUES)('`?view=%s` ouvre la vue correspondante', async (code, nom) => {
+    monter({ url: `/crm/leads?view=${code}` })
+    await waitFor(() => vueCochee(nom), { timeout: 10000 })
+  })
+
+  it('sans adresse ni session : kanban ; une vue gardée en stockage local est ignorée', async () => {
+    localStorage.setItem('taqinor.leads.view', 'liste')
+    monter({ url: '/crm/leads?view=inconnue' })
+    await attendreCarte('Alpha')
+    vueCochee('Vue kanban')
+  })
+
+  it('une adresse avec filtres ne reçoit ni les filtres de session ni la vue de rang 1', async () => {
+    crmApi.listSavedViews.mockResolvedValue({ data: RANG_UN })
+    sessionStorage.setItem('taqinor.leads.filters', JSON.stringify({ q: 'Alpha' }))
+    monter({ url: '/crm/leads?score=chaud' })
+    await attendreCarte('Bravo')
+    await waitFor(() => expect(crmApi.listSavedViews).toHaveBeenCalled())
+    await waitFor(() => expect(document.querySelector('[data-lead-id="1"]')).toBeNull())
+    expect(document.querySelector('[data-lead-id="2"]')).not.toBeNull()
+    expect(recherche()).toHaveValue('')
+    vueCochee('Vue kanban')
+  })
+
+  it('la vue de rang 1 ne s\'impose qu\'une fois : « Chauds » décoché le reste', async () => {
+    let vues = RANG_UN
+    crmApi.listSavedViews.mockImplementation(() => Promise.resolve({ data: vues }))
+    crmApi.createSavedView.mockImplementation((corps) => {
+      vues = [...RANG_UN, { id: 8, rank: 1, ...corps }]
+      return Promise.resolve({ data: vues[1] })
+    })
+    monter()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull(),
+      { timeout: 10000 })
+    await attendreLead('Bravo')
+
+    await userEvent.click(chip(/^Chauds/))
+    expect(await attendreLead('Alpha')).toBeInTheDocument()
+    // Enregistrer une vue relit la liste des vues : la vue de rang 1 reste à l'écart.
+    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Enregistrer la vue actuelle/ }))
+    await userEvent.type(await screen.findByLabelText('Nom de la vue enregistrée'), 'Ma vue')
+    await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
+    // La liste relue est à l'écran (la nouvelle vue est au menu).
+    await userEvent.click(await screen.findByRole('button', { name: /^Vues —/ }))
+    expect(await screen.findByRole('menuitem', { name: /Ma vue/ })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Alpha' })).toBeInTheDocument()
+  })
+
+  it('l\'adresse est écrite 300 ms après le dernier changement, en remplacement d\'historique', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(chip(/^Chauds/))
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      expect(params().has('score')).toBe(false)
+      fireEvent.click(chip('☎ Rappels'))
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      expect(params().has('score')).toBe(false)
+      await act(() => vi.advanceTimersByTimeAsync(150))
+      expect(params().get('score')).toBe('chaud')
+      expect(screen.getByTestId('adresse')).toHaveAttribute('data-navigation', 'REPLACE')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('le lien profond `?lead=` ouvre la fiche, à côté des filtres', async () => {
+    crmApi.getLead.mockResolvedValue({ data: { ...LEADS[0], note: '' } })
+    monter({ url: '/crm/leads?lead=1&view=liste' })
+    const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
+    expect(fiche).toHaveTextContent('Alpha')
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1))
+  })
+})
+
+describe('LeadsPage — au téléphone', () => {
+  const plus = () => userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
+  const express = () => screen.findByRole('menuitem', { name: 'Express' })
+
+  it.each([['au téléphone', true], ['sur grand écran', false]])(
+    '%s : « Express » est au menu ⋯ et ouvre la saisie express', async (_, mobile) => {
+      mockMatchMedia(mobile)
+      monter()
+      await attendreCarte('Alpha')
+      await plus()
+      await userEvent.click(await express())
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Nouveau lead express')
+    })
+
+  it('le menu ⋯ porte le changement de vue, pas les vues enregistrées', async () => {
+    mockMatchMedia(true)
+    crmApi.listSavedViews.mockResolvedValue({
+      data: [{ id: 7, name: 'Chauds du jour', rank: 0, payload: { filters: {}, view: 'kanban' } }],
+    })
+    sessionStorage.setItem('taqinor.leads.view', 'kanban')
+    monter()
+    await attendreCarte('Alpha')
+    expect(screen.queryByRole('radiogroup', { name: 'Changer de vue' })).toBeNull()
+
+    await plus()
+    await express()
+    expect(screen.queryByRole('menuitem', { name: /Chauds du jour/ })).toBeNull()
+    await userEvent.click(screen.getByRole('menuitem', { name: /Vue liste/ }))
+    expect(await attendreLead('Alpha')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    expect(await screen.findByRole('menuitem', { name: /Chauds du jour/ })).toBeInTheDocument()
+  })
+
+  it('sur grand écran, le menu ⋯ ne porte pas les vues', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    await plus()
+    await express()
+    expect(screen.queryByRole('menuitem', { name: /Vue liste/ })).toBeNull()
+  })
+
+  it.each([['au téléphone', true], ['sur grand écran', false]])(
+    '%s : un seul bouton « + Nouveau lead »', async (_, mobile) => {
+      mockMatchMedia(mobile)
+      monter()
+      await attendreCarte('Alpha')
+      const boutons = screen.getAllByRole('button', { name: '+ Nouveau lead' })
+      expect(boutons).toHaveLength(1)
+      // Au téléphone c'est le bouton flottant (nom porté par `aria-label`).
+      expect(boutons[0].hasAttribute('aria-label')).toBe(mobile)
+    })
+
+  it('les entrées du menu ⋯ portent une icône dessinée, aucun emoji', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    await plus()
+    const menu = await screen.findByRole('menu')
+    for (const nom of ['Express', 'Doublons']) {
+      expect(within(menu).getByRole('menuitem', { name: new RegExp(`^${nom}`) })
+        .querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    }
+    expect(document.body.textContent).not.toMatch(/⚡|🔀/u)
   })
 })
