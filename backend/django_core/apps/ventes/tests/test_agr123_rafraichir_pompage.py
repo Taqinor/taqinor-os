@@ -632,6 +632,30 @@ class PoseReellePompageTests(_Base):
         for html in pages:
             self.assertRegex(html, r'\b%s (m³|m&#179;)' % moteur.fnum(m3))
 
+    def test_lot91_n2_l_ecran_d_un_devis_ouvert_decrit_ses_lignes(self):
+        """Lot 91, N2 (L90I-2) — devis passé à 12 panneaux : l'écran d'édition étudiait encore le champ dessiné (20) et
+        montrait 74,9 m³/jour quand les deux PDF disaient 36,5. Les tailles et le kit restent la proposition."""
+        from apps.ventes.quote_engine import generate_devis_premium as moteur
+        from apps.ventes.quote_engine.builder import build_quote_data
+        devis = self._avec_fiche('DEV-AGR123-9102', 20)
+        devis.lignes.filter(produit=self.panneau).update(quantite=12)
+        api = APIClient()
+        api.force_authenticate(self.user)
+        corps = {'champ': {'nb_panneaux_pose': 20}, 'taille': 'recommandee'}
+        with self._pvgis():
+            pompage.rafraichir_etude_pompage_devis(devis, force=True)
+            devis.refresh_from_db()
+            lu = api.post('/api/django/ventes/etude-pompage/preview/', {**corps, 'devis': devis.pk}, format='json').data
+            pages = [moteur.render_html_for(build_quote_data(devis, {'pdf_mode': mode})) for mode in ('full', 'onepage')]
+        m3 = devis.etude_params['m3_jour']
+        self.assertEqual(lu['champ']['nb_panneaux'], 12)
+        self.assertEqual(lu['production']['m3_jour_mois'][lu['conception']['mois_critique'] - 1], m3)
+        self.assertEqual(lu['couverture_pct_mois'], devis.etude_params['couverture_pct_mois'])
+        for html in pages:
+            self.assertRegex(html, r'\b%s (m³|m&#179;)' % moteur.fnum(m3))
+        panneaux = [li['quantite'] for li in lu['kit']['inclus'] if li['cle'] == 'panneaux']
+        self.assertEqual(panneaux, [20])
+
     def test_d_acal_386_ni_envoye_ni_sans_courbe(self):
         """Un devis envoyé (ou renvoyé au brouillon) garde son eau ; sans courbe ni débit déclaré, aucun m³/jour."""
         from django.utils import timezone
