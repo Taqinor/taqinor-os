@@ -505,4 +505,37 @@ describe('fetchLeads — relecture d’une liste déjà chargée', () => {
     expect(ids(store)).toEqual(nouvelle.map((l) => l.id))
     expect(ids(store)).toHaveLength(120)
   })
+
+  it('page 3 en erreur 502 : la liste garde ses 120 leads et l’erreur est notée', async () => {
+    const store = await charger({ cas: 502 })
+    crmApi.getLeads.mockImplementation(async (params) => {
+      if (params.page === 3) {
+        throw Object.assign(new Error('HTTP 502'), { response: { status: 502, data: { detail: 'panne page 3' } } })
+      }
+      return servir(TOUS.map((id) => lead(id)))(params)
+    })
+    const action = await store.dispatch(fetchLeads({ cas: 502 }))
+    expect(action.type).toBe(fetchLeads.rejected.type)
+    expect(ids(store)).toEqual(TOUS)
+    expect(store.getState().crm.leadsError).toEqual({ detail: 'panne page 3' })
+  })
+
+  it('un changement du filtre « archivés » repart d’une liste neuve, et le retour aussi', async () => {
+    const store = await charger({ cas: 'filtre' })
+    crmApi.getLeads.mockImplementation(servir([lead(201), lead(202)]))
+    await store.dispatch(fetchLeads({ cas: 'filtre', archived: 'only' }))
+    expect(ids(store)).toEqual([201, 202])
+    // retour à la liste active : dès la page 1, aucun archivé ne reste
+    let liberer
+    const suite = new Promise((resolve) => { liberer = resolve })
+    crmApi.getLeads.mockImplementation(async (params) => {
+      if (params.page !== 1) await suite
+      return servir(TOUS.map((id) => lead(id)))(params)
+    })
+    const fin = store.dispatch(fetchLeads({ cas: 'filtre' }))
+    await vi.waitFor(() => { expect(ids(store)).toEqual(suiteDe(1, 50)) })
+    liberer()
+    await fin
+    expect(ids(store)).toEqual(TOUS)
+  })
 })
