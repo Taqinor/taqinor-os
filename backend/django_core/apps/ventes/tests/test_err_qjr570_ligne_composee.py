@@ -737,6 +737,55 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         with self.assertNumQueries(1):
             [vend_une_prestation(li) for li in devis.lignes.all()]
 
+    def test_lot90_a65_un_panneau_renomme_est_compte_par_l_etude_economique(self):
+        """Lot 90, A65 — un vrai panneau dont la LIGNE s'appelle « Entretien inclus » compte dans l'étude C&I comme
+        sur le devis ; un devis déjà parti garde les mots-clés d'hier."""
+        from django.utils import timezone
+
+        from apps.ventes.economie_ci import lignes_pour_economie_ci
+        from apps.ventes.models import Devis, LigneDevis
+
+        v1, _user = self._avec_nettoyage(envoye=False)
+        ligne = next(li for li in v1.lignes.all() if li.designation.startswith('Panneau'))
+        Produit.objects.filter(pk=ligne.produit_id).update(role_devis='', categorie=None)
+
+        def panneaux(**etat):
+            Devis.objects.filter(pk=v1.pk).update(**etat)
+            return sum(li['quantite'] for li in lignes_pour_economie_ci(Devis.objects.get(pk=v1.pk)) if li['panneau'])
+        for role in ('panneau', None):
+            LigneDevis.objects.filter(pk=ligne.pk).update(designation='Entretien inclus', role_devis=role)
+            with self.subTest(role=role):
+                self.assertEqual(panneaux(statut='brouillon', date_envoi=None), float(ligne.quantite))
+                self.assertEqual(panneaux(statut='envoye', date_envoi=timezone.now()), 2.0)  # le seul nettoyage
+
+    def test_lot90_a65_la_structure_pour_panneaux_suit_sa_regle_jamais_le_compte(self):
+        """Lot 90, A65 — « Structure de montage pour panneaux » est la structure du devis : une par panneau au sol,
+        zéro en affleurant ; elle n'est ni un panneau ni un travail. Un devis déjà parti garde sa lecture."""
+        from django.utils import timezone
+
+        from apps.ventes.domain.catalogue import classer_produit
+        from apps.ventes.domain.pipeline import _reecrire_quantites_soeurs
+        from apps.ventes.models import Devis
+
+        structures = ('Structure de montage pour panneaux', 'Structure aluminium pour pose de panneaux')
+        self.assertEqual([classer_produit(nom) for nom in structures], ['structure'] * 2)
+        self.assertEqual([classer_produit(nom) for nom in (
+            'Pose de la structure et des panneaux', 'Installation de panneaux sur structure')], [None, 'installation'])
+        v1, _user = self._avec_nettoyage(envoye=False)
+
+        def reecrite(affleurants, **etat):
+            Devis.objects.filter(pk=v1.pk).update(**etat)
+            specs = [{'designation': nom, 'quantite': '3'} for nom in structures]
+            _reecrire_quantites_soeurs(specs, 10, affleurants, devis=Devis.objects.get(pk=v1.pk))
+            return [spec['quantite'] for spec in specs]
+        self.assertEqual(reecrite(0, statut='brouillon', date_envoi=None), ['10', '10'])
+        self.assertEqual(reecrite(10), ['0', '0'])
+        parti = {'statut': 'envoye', 'date_envoi': timezone.now()}
+        with self._regles_d_hier():
+            hier = reecrite(10, **parti)
+        self.assertEqual(reecrite(10, **parti), hier)
+        self.assertNotEqual(hier, ['0', '0'])
+
     def test_lot90_reviser_un_devis_avec_nettoyage_garde_les_panneaux(self):
         from apps.ventes.models import Devis
 

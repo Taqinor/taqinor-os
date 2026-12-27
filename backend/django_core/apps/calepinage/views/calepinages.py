@@ -435,6 +435,9 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
     # ── Liste : des filtres qui filtrent VRAIMENT ──────────────────────────
     def get_queryset(self):
         params = getattr(self.request, 'query_params', {}) or {}
+        base = super().get_queryset()
+        if getattr(self, 'action', None) == 'roof_image_fichier':  # lot 90, A66 : une vignette par carte de la liste
+            base = lecture_liste.annoter(base)
         # ACAL295 — LE prédicat d'accès (``selectors.calepinages_visibles``) :
         # société + filtres de liste + vue restreinte au responsable, le même
         # pour la liste, le détail et chaque action ``detail=True``.
@@ -442,7 +445,7 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
         # action sur un calepinage de sa société le retrouve (lectures 200
         # avec mention « archivé », écritures 409 nommées — jamais 404).
         lignes = selectors.calepinages_visibles(
-            self.request.user, base=super().get_queryset(),
+            self.request.user, base=base,
             inclure_archives=getattr(self, 'action', None) != 'list',
             # ACAL1349 — un exemple se LIT par son identifiant (Résultats) ; seule la liste l'écarte.
             inclure_exemples=(getattr(self, 'action', None) != 'list'

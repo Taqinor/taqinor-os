@@ -1780,23 +1780,27 @@ def _est_onduleur(produit):
 MOTS_PANNEAU = ('panneau', 'module pv', 'module photovolta')
 
 
-def _est_panneau(produit, designation=None, devis=None):
-    """Ligne panneau : rôle déclaré, catégorie typée, sinon mot-clé ; jamais une prestation (lot 90, C8), sauf
-    pour un ``devis`` parti avant la règle."""
+def _est_panneau(produit, designation=None, devis=None, ligne=None):
+    """Ligne panneau : rôle déclaré, catégorie typée, sinon la règle du devis (``classe_de_ligne``, ``is_panel``) :
+    jamais une prestation (lot 90, C8), toujours un vrai panneau dont la LIGNE s'appelle « Entretien inclus »
+    (A65). Un ``devis`` parti avant la règle garde les mots-clés d'hier."""
     if produit is not None:
         if getattr(produit, 'role_devis', None) == 'panneau':
             return True
         categorie = getattr(produit, 'categorie', None)
         if getattr(categorie, 'type_equipement', None) == 'panneau':
             return True
-    nom = _norme(designation or getattr(produit, 'nom', ''))
-    if any(mot in nom for mot in MOTS_PANNEAU):
-        from core.product_roles import est_prestation
+    from apps.ventes.domain.classe_ligne import PANNEAU, classe_de_ligne
+    from apps.ventes.domain.regles_calcul import prestation_jamais_panneau_ouverte
+    from apps.ventes.solar_classification import is_panel
 
-        from apps.ventes.domain.regles_calcul import prestation_jamais_panneau_ouverte
-        prestation = est_prestation(nom) or est_prestation(getattr(produit, 'nom', '') or '')
-        return not prestation or (devis is not None and not prestation_jamais_panneau_ouverte(devis))
-    return False
+    nom_produit = getattr(produit, 'nom', '') or ''
+    du_jour = classe_de_ligne(ligne or {'designation': designation, '_produit_nom': nom_produit}, PANNEAU,
+                              lambda: is_panel(designation or '', nom_produit), devis=devis)
+    hier = any(mot in _norme(designation or nom_produit) for mot in MOTS_PANNEAU)
+    if du_jour != hier and devis is not None and not prestation_jamais_panneau_ouverte(devis):
+        return hier
+    return du_jour
 
 
 def lignes_pour_economie_ci(devis, option=None):
@@ -1827,7 +1831,7 @@ def lignes_pour_economie_ci(devis, option=None):
             'ttc': round(ht * (1.0 + _f(tva) / 100.0), 2),
             'optionnelle': bool(getattr(ligne, 'optionnelle', False)),
             'onduleur': _est_onduleur(produit),
-            'panneau': _est_panneau(produit, ligne.designation, devis),
+            'panneau': _est_panneau(produit, ligne.designation, devis, ligne),
             'role_ci': (getattr(produit, 'role_ci', '') or None)
             if produit is not None else None,
         })
