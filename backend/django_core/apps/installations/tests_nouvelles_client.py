@@ -169,6 +169,23 @@ class SansPvSigneRienNeDitLaReceptionTests(SimpleTestCase):
                     self.assertEqual('prévue le' in libelle, prevue, libelle)
                 self.assertTrue(jalon.atteint)  # rien n'est écrit
 
+    def test_prochain_jalon_reste_la_reception_sans_pv_signe(self):
+        """ZF-5 — la carte « Prochain jalon » ne saute pas une réception cochée
+        sans PV signé ; signée, il n'y a plus de prochain jalon."""
+        from apps.installations.jours_reels import prochain_jalon_dit
+        passe = timezone.localdate() - timedelta(days=3)
+        jalons = [SimpleNamespace(cle_phase=cle, atteint=True, date_jalon=passe, libelle=libelle)
+                  for cle, libelle in (('', 'Visite'), ('reception', 'Réception'))]
+        chantier = mock.MagicMock(pk=1)
+        chantier.jalons.filter.return_value.values_list.return_value = []
+        for pv, dit in ((False, {'libelle': 'Réception', 'date_jalon': None}), (True, None)):
+            with self.subTest(pv=pv), mock.patch.object(Installation, 'objects') as chantiers, \
+                    mock.patch(self.PV, return_value=pv):
+                chantiers.filter.return_value.first.return_value = chantier
+                self.assertEqual(prochain_jalon_dit('co', 1, jalons), dit)
+                a_venir = SimpleNamespace(cle_phase='', atteint=False, date_jalon=None, libelle='Pose')
+                self.assertEqual(prochain_jalon_dit('co', 1, [a_venir, *jalons])['libelle'], 'Pose')
+
     def test_statut_dit_au_portail(self):
         from apps.installations.jours_reels import statut_dit_au_client
         statut = Installation.Statut
