@@ -32,6 +32,6 @@ describe('EquipeCommercialeHome (NTMOB26)', () => {
     crmApiMock.getRelances.mockResolvedValue({ data: { results: [] } })
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText("Aucune relance en retard dans l'équipe")).toBeTruthy()
-    expect(screen.queryByTestId('onboarding-terrain')).toBeNull()
+    expect(screen.queryByText('Voici vos interventions du jour.')).toBeNull()
   })
 })

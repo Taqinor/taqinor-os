@@ -77,7 +77,7 @@ describe('CockpitHome (NTMOB5)', () => {
   it('affiche le CA du mois (dernier mois de ca_mensuel)', async () => {
     renderPage()
     expect(await screen.findByText('CA du mois')).toBeInTheDocument()
-    expect(screen.queryByTestId('onboarding-terrain')).toBeNull()
+    expect(screen.queryByText('Voici vos interventions du jour.')).toBeNull()
     await waitFor(() => expect(screen.getByText(/125\s?000,00\s?MAD/)).toBeInTheDocument())
   })
 

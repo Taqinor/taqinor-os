@@ -1121,7 +1121,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     const acces = screen.getByRole('button', { name: 'Carte et liste du jour' })
     expect(acces).toHaveAttribute('aria-expanded', 'false')
     // Ni bandeau d'astuces, ni seconde page « Ma journée » sous le chantier en cours.
-    expect(screen.queryByTestId('onboarding-terrain')).not.toBeInTheDocument()
+    expect(screen.queryByText('Voici vos interventions du jour.')).not.toBeInTheDocument()
     expect(screen.queryByTestId('mes-positions-du-jour')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Photo rapide' })).not.toBeInTheDocument()
     await userEvent.click(acces)
@@ -1137,7 +1137,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
     expect(screen.queryByRole('heading', { name: 'Ma journée' })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('onboarding-terrain')).not.toBeInTheDocument()
+    expect(screen.queryByText('Voici vos interventions du jour.')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Revoir la visite guidée' })).not.toBeInTheDocument()
   })
 

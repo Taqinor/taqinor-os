@@ -148,7 +148,7 @@ describe('CommercialHome (NTMOB4)', () => {
     renderPage()
     expect(await screen.findByText('Visite chantier')).toBeInTheDocument()
     await waitFor(() => expect(lirePriseEnMain).toHaveBeenCalled())
-    expect(screen.queryByTestId('onboarding-terrain')).toBeNull()
+    expect(screen.queryByText('Voici vos interventions du jour.')).toBeNull()
     expect(screen.queryByRole('complementary', { name: 'Ma prise en main' })).toBeNull()
     expect(screen.queryByRole('link', { name: /Ouvrir ma file du jour|Le faire maintenant/ })).toBeNull()
   })
