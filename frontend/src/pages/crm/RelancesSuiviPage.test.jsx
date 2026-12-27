@@ -543,13 +543,17 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
   })
 
-  it('un chargement de NOUVELLE fenêtre en échec reste une erreur : « Indisponible pour le moment. »', async () => {
+  it('un chargement de NOUVELLE fenêtre en échec reste une erreur, et « Réessayer » la recharge', async () => {
     // Les lignes de l'ancienne fenêtre ne répondent pas à la question posée
     // par le nouvel onglet : là, et là seulement, l'écran dit qu'il n'a rien.
-    crmApi.getRelanceEtapesSuivi.mockRejectedValue(new Error('Network Error'))
+    crmApi.getRelanceEtapesSuivi.mockRejectedValueOnce(new Error('Network Error'))
     mount()
-    expect(await screen.findByText('Indisponible pour le moment.')).toBeInTheDocument()
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Les touches de la période n’ont pas pu être chargées.')
     expect(screen.queryByTestId('suivi-pas-a-jour')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findAllByTestId('relance-etape-row')).not.toHaveLength(0)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
 

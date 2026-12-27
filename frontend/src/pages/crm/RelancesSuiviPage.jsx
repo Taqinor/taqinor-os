@@ -17,6 +17,7 @@ import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
 import { aujourdhuiCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 import RelancesEquipePanel from './RelancesEquipePanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
@@ -600,7 +601,9 @@ export default function RelancesSuiviPage() {
           {loading ? (
             <Spinner />
           ) : erreur ? (
-            <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+            <BlocPanne onReessayer={() => charger()}>
+              Les touches de la période n’ont pas pu être chargées.
+            </BlocPanne>
           ) : groupes.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucune touche sur cette période.</p>
           ) : (

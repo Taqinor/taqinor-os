@@ -8,6 +8,7 @@ import {
 } from '../../ui'
 import { apiErrorMessage } from '../../lib/apiError'
 import { formatMAD, formatNumber } from '../../lib/format'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 
 /* ============================================================================
    Cockpit d'équipe (fondateur, 28/10/2026) — `/crm/cockpit-equipe`.
@@ -208,7 +209,13 @@ export default function CockpitEquipePage() {
   if (interdit) {
     return <p role="alert" className="p-6 text-sm text-muted-foreground">Vous n’avez pas accès au cockpit d’équipe.</p>
   }
-  if (erreur && !data) return <p role="alert" className="p-6 text-sm text-destructive">{erreur}</p>
+  if (erreur && !data) {
+    return (
+      <BlocPanne className="p-6" onReessayer={charger}>
+        Le cockpit d’équipe n’a pas pu être chargé.
+      </BlocPanne>
+    )
+  }
   if (!data) return <div className="p-6"><Spinner /></div>
   if (!data.equipe) {
     return <p className="p-6 text-sm text-muted-foreground">Vous ne dirigez aucune équipe commerciale.</p>
