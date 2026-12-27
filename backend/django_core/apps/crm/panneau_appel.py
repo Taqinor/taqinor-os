@@ -236,7 +236,6 @@ PREFIXE_QUESTION = "Question à l'appel : "
 #: ne sont pas des réponses pour le moteur, ils ne ferment jamais la question.
 #: CSV17 — même vocabulaire pour l'alimentation de la pompe agricole.
 PHASES_SERVIES = ('monophase', 'triphase')
-PHASES_PRO = PHASES_SERVIES
 
 #: CSV18 — la question du débit de la pompe actuelle (m³/h), dite à l'oreille.
 QUESTION_DEBIT_POMPE_ACTUELLE = ('« Combien de m³ par heure sort votre pompe '
