@@ -11,6 +11,7 @@ import { PRIORITE_LABELS, RAISON_WHATSAPP_OPPOSE } from '../stages'
 import { toastInfo } from '../../../lib/toast'
 import { formatDate } from '../../../lib/format'
 import { fuseauMaroc } from '../../../lib/dateLocale'
+import { aujourdhuiCasa } from './datesSuivi'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import PanneauProposerVisite from './PanneauProposerVisite'
@@ -188,15 +189,6 @@ function jourMoisCasablanca(iso) {
   return new Intl.DateTimeFormat('fr-FR', {
     day: '2-digit', month: '2-digit', timeZone: fuseauMaroc(t),
   }).format(t)
-}
-
-/** « AAAA-MM-JJ » d'aujourd'hui À CASABLANCA (jamais le fuseau du
-    navigateur : un commercial en déplacement comparerait sinon ses dates à
-    une autre journée que celle du serveur). */
-function aujourdhuiCasablanca() {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date())
 }
 
 /** Jours calendaires entre deux dates « AAAA-MM-JJ » (arithmétique pure sur
@@ -747,7 +739,7 @@ export default function RelanceEtapeRow({
   // frappe sur l'année). L'écran la REFUSE : champ borné à aujourd'hui
   // (Casablanca), message sous le champ qui le NOMME, Confirmer désactivé.
   // Le serveur refuse aussi (400 `{erreurs: {rappel_le}}`) — ceinture.
-  const aujourdhui = aujourdhuiCasablanca()
+  const aujourdhui = aujourdhuiCasa()
   const rappelPasse = Boolean(rappelLe) && rappelLe < aujourdhui
   const reportPasse = Boolean(reportDate) && reportDate < aujourdhui
   const messageRappel = erreurRappel || (rappelPasse
@@ -950,7 +942,7 @@ export default function RelanceEtapeRow({
 
   // CAD26 — le geste de report : décaler (historique) ou mettre en veille.
   const veilleProposee = Boolean(reportDate)
-    && joursEntre(aujourdhuiCasablanca(), reportDate) > VEILLE_PROPOSEE_APRES_JOURS
+    && joursEntre(aujourdhuiCasa(), reportDate) > VEILLE_PROPOSEE_APRES_JOURS
   const modeReport = reportMode || (veilleProposee ? 'veille' : 'decaler')
 
   const confirmerReporter = () => {

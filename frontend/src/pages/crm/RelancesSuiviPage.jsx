@@ -15,6 +15,7 @@ import { PARCOURS } from '../../features/crm/relances/parcours'
 import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
+import { aujourdhuiCasa } from '../../features/crm/relances/datesSuivi'
 import ToucheMessageDialog from './ToucheMessageDialog'
 import RelancesEquipePanel from './RelancesEquipePanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
@@ -75,10 +76,6 @@ import { getApiError } from '../../lib/apiError'
 // Bornes Casablanca — même trick que `LeadCard.jsx estAujourdhuiCasa` : `en-CA`
 // formate nativement en AAAA-MM-JJ, ancré au fuseau EXPLICITE (jamais celui du
 // navigateur — un commercial en déplacement verrait sinon le mauvais « demain »).
-function todayCasa() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date())
-}
-
 // Décale une date AAAA-MM-JJ de `delta` jours, en arithmétique de calendrier
 // pure (Date.UTC sur les composantes déjà extraites) — jamais une addition de
 // millisecondes, qui glisserait d'un jour autour d'un changement d'heure.
@@ -643,7 +640,7 @@ export default function RelancesSuiviPage() {
   // borne la file à lui (re-cliquer revient à toute l'équipe).
   const choisirOwnerDepuisBarre = (id) => setOwnerFiltre(id ? String(id) : 'tous')
 
-  const today = useMemo(() => todayCasa(), [])
+  const today = useMemo(() => aujourdhuiCasa(), [])
   const owner = ownerFiltre === 'moi'
     ? currentUserId
     : (ownerFiltre === 'tous' ? '' : ownerFiltre)
