@@ -45,6 +45,7 @@ if (typeof window.HTMLElement !== 'undefined' && !window.HTMLElement.prototype.s
 
 import { MemoryRouter } from 'react-router-dom'
 import UsersManagement from './UsersManagement'
+import { trierDesactivation } from './roleReserveDirecteur'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import { confirmerSuppression } from './confirmation.testHelpers.js'
@@ -324,6 +325,65 @@ describe('UsersManagement — DataTable (J145)', () => {
     await user.click(within(fiche).getByRole('button', { name: 'Annuler' }))
     expect((await ouvrir('sami')).querySelector('#edit-password')).toBeEnabled()
     compteMock.actuel = {}
+  })
+
+  // D-CHL5-95 — un Directeur ne sort que par un Directeur, et le dernier actif jamais.
+  const DIRECTEUR = { ...USERS[1], id: 12, username: 'patron', role: 3, role_nom: 'Directeur',
+    permissions: ['roles_gerer', 'passe_outre_directeur'] }
+  const SUPER = { ...USERS[1], id: 13, username: 'racine', is_superuser: true }
+  const ligneDe = (container, nom) => [...container.querySelectorAll('table tbody tr')]
+    .find((tr) => tr.textContent.includes(nom))
+
+  it.each([
+    ['Administrateur, compte Directeur', ['roles_gerer'], [DIRECTEUR, SUPER], 'patron', /Seul un Directeur désactive/],
+    ['Administrateur, super-administrateur', ['roles_gerer'], [DIRECTEUR, SUPER], 'racine', /Seul un Directeur désactive/],
+    ['Directeur, dernier actif', ['roles_gerer', 'passe_outre_directeur'],
+      [DIRECTEUR, { ...SUPER, is_active: false }], 'patron', /dernier Directeur actif/],
+    ['Directeur, un autre reste', ['roles_gerer', 'passe_outre_directeur'], [DIRECTEUR, SUPER], 'patron', null],
+  ])('%s : désactivation éteinte avec sa raison, ou permise', async (_cas, permissions, comptes, nom, raison) => {
+    compteMock.actuel = { role: 'admin', role_nom: 'Administrateur', permissions }
+    apiMock.get.mockResolvedValue({ data: [...USERS.slice(1), ...comptes] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText(nom)
+    const kebab = within(ligneDe(container, nom)).queryByRole('button', { name: "Plus d'actions sur la ligne" })
+    if (kebab) await user.click(kebab)
+    const sorties = screen.queryAllByRole('menuitem', { name: /Désactiver|Supprimer/ })
+    expect(sorties).toHaveLength(raison ? 0 : 2)
+    if (kebab) await user.keyboard('{Escape}')
+    await user.click(within(ligneDe(container, nom)).getByRole('button', { name: 'Modifier' }))
+    const actif = within(await screen.findByRole('dialog')).getByRole('switch', { name: /Compte actif/ })
+    if (raison) {
+      expect(actif).toBeDisabled()
+      expect(actif).toHaveAccessibleDescription(raison)
+    } else expect(actif).toBeEnabled()
+    compteMock.actuel = {}
+  })
+
+  it('désactivation groupée : les Directeurs réservés et le dernier administrateur restent', () => {
+    const estAdmin = (u) => u.role_nom === 'Administrateur' || u.role_nom === 'Directeur'
+    const trier = (choisis, comptes, estDirecteur) => {
+      const { aDesactiver, gardes } = trierDesactivation(choisis, comptes, { soi: 'demo_admin', estDirecteur, estAdmin })
+      return [aDesactiver.map((u) => u.username), gardes]
+    }
+    const tous = [...USERS, DIRECTEUR, { ...DIRECTEUR, id: 14, username: 'associe' }]
+    expect(trier(tous, tous, false)).toEqual([['sami'], ['patron', 'associe']])
+    expect(trier(tous, tous, true)).toEqual([['sami', 'patron', 'associe'], []])
+    const sansProprietaire = [USERS[1], ...tous.slice(2)]
+    expect(trier(sansProprietaire, sansProprietaire, true)).toEqual([['sami', 'patron'], ['associe']])
+  })
+
+  it('refus 409 du dernier Directeur : pas de bloc « Désactiver le compte »', async () => {
+    apiMock.delete.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'x', code: 'dernier_directeur' } } })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+    await user.click(within(ligneDe(container, 'sami')).getByRole('button', { name: "Plus d'actions sur la ligne" }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
+    await confirmerSuppression(user)
+    await waitFor(() => expect(apiMock.delete).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Désactiver le compte' })).toBeNull()
   })
 
   // VX104 — le superviseur se règle dès la création (mêmes options que
