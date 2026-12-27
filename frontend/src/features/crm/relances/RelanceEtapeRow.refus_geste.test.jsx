@@ -10,14 +10,21 @@
 // frise de la fiche et l'écran de suivi ont leurs propres cas (monter le vrai
 // parent est ce qui prouve que l'erreur arrive bien jusqu'à la ligne). Étape de
 // départ = le premier résultat du contrat COMMITTÉ `relance_etape_v2.json`.
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import crmApi from '../../../api/crmApi'
+import { DelegationDialog } from './DelegationDialog'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RelanceEtapeRow from './RelanceEtapeRow'
 
-vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn() }))
+vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn(), toastSuccess: vi.fn() }))
 vi.mock('../../../api/crmApi', () => ({
-  default: { getMotifsPerte: vi.fn(() => Promise.resolve({ data: [] })) },
+  default: {
+    getMotifsPerte: vi.fn(() => Promise.resolve({ data: [] })),
+    getAssignableUsers: vi.fn(() => Promise.resolve({ data: [{ id: 7, username: 'collegue_test' }] })),
+    apercuDelegation: vi.fn(),
+    deleguerDossiers: vi.fn(),
+  },
 }))
 
 import { toastInfo } from '../../../lib/toast'
@@ -325,5 +332,151 @@ describe('Prise en main — un appel noté depuis une touche message (D6)', () =
     confirmer()
     await waitFor(() => expect(onFait).toHaveBeenCalled())
     expect(onFait.mock.calls[0][1]).not.toHaveProperty('canal_reel')
+  })
+})
+
+describe('Un refus nommé se place sous SON champ, avec le nom du champ, la saisie intacte', () => {
+  const REFUS = 'Valeur refusée par le serveur.'
+  const DECISION = exempleContrat('crm', 'relance_etape_v2', 'exemple_appel_decision').results[0]
+  const champ = (libelle) => screen.getByLabelText(libelle)
+  const cliquer = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
+  const saisir = (element, value) => fireEvent.change(element, { target: { value } })
+  const rappel = () => {
+    cliquer('Plus tard…')
+    cliquer('À rappeler le…')
+    saisir(champ('Rappeler le'), '2099-03-02')
+    saisir(champ('Heure'), '15:30')
+  }
+
+  beforeEach(() => {
+    crmApi.getMotifsPerte.mockResolvedValue({
+      data: [{ id: 1, nom: 'Prix' }, { id: 2, nom: 'Numéro invalide', est_junk: true }],
+    })
+  })
+
+  async function verifier({ testid, libelle, controles, valeur }) {
+    const erreur = await screen.findByTestId(testid)
+    expect(erreur).toHaveTextContent(`« ${libelle} » : `)
+    expect(erreur.id).not.toBe('')
+    for (const controle of controles()) {
+      expect(controle).toHaveAttribute('aria-describedby', erreur.id)
+    }
+    if (valeur !== undefined) expect(controles()[0]).toHaveValue(valeur)
+    if (testid !== 'erreur-outcome') {
+      expect(screen.queryByTestId('erreur-outcome')).not.toBeInTheDocument()
+    }
+  }
+
+  it.each([
+    ['outcome', {
+      saisie: () => cliquer('Client joint'), testid: 'erreur-outcome', libelle: 'Réponse',
+      controles: () => [screen.getByRole('button', { name: 'Client joint' }).parentElement],
+    }],
+    ['rappel_le', {
+      saisie: rappel, testid: 'erreur-rappel-le', libelle: 'Rappeler le',
+      controles: () => [champ('Rappeler le')], valeur: '2099-03-02',
+    }],
+    ['rappel_heure', {
+      saisie: rappel, testid: 'erreur-rappel-le', libelle: 'Heure',
+      controles: () => [champ('Heure')], valeur: '15:30',
+    }],
+    ['raison_attente', {
+      etape: { ...ETAPE_APPEL, lead_segment: 'industriel' },
+      saisie: () => {
+        cliquer('Plus tard…')
+        cliquer("En attente d'un accord")
+        saisir(champ('Rappeler le'), '2099-03-02')
+        saisir(champ('Raison de l’attente'), 'financement')
+      },
+      testid: 'erreur-raison-attente', libelle: 'Raison de l’attente',
+      controles: () => [champ('Raison de l’attente')], valeur: 'financement',
+    }],
+    ['frein_principal', {
+      etape: DECISION,
+      saisie: () => { cliquer('Client joint'); saisir(champ('Frein principal (obligatoire)'), 'prix') },
+      testid: 'erreur-frein-principal', libelle: 'Frein principal',
+      controles: () => [champ('Frein principal (obligatoire)')], valeur: 'prix',
+    }],
+    ['motif_refus', {
+      saisie: async () => {
+        cliquer('Client refuse')
+        await screen.findByRole('option', { name: 'Prix' })
+        saisir(champ('Motif du refus (facultatif)'), 'Prix')
+      },
+      testid: 'erreur-motif-refus', libelle: 'Motif du refus',
+      controles: () => [champ('Motif du refus (facultatif)')], valeur: 'Prix',
+    }],
+    ['motif_perte', {
+      etape: DECISION,
+      saisie: async () => {
+        cliquer('Classer le dossier')
+        await screen.findByRole('option', { name: 'Prix' })
+        saisir(champ('Motif de perte (obligatoire)'), 'Prix')
+      },
+      testid: 'erreur-motif-perte', libelle: 'Motif de perte',
+      controles: () => [champ('Motif de perte (obligatoire)')], valeur: 'Prix',
+    }],
+    ['perdu_junk', {
+      saisie: async () => {
+        cliquer('Pas joint')
+        cliquer('Numéro invalide')
+        fireEvent.click(await screen.findByRole('checkbox', { name: /Marquer le lead perdu/ }))
+      },
+      testid: 'erreur-perdu-junk', libelle: 'Motif junk',
+      controles: () => [champ('Motif junk'), screen.getByRole('checkbox', { name: /Marquer le lead perdu/ })],
+      valeur: 'Numéro invalide',
+    }],
+    ['langue', {
+      saisie: () => {
+        cliquer('Client joint')
+        fireEvent.click(screen.getByRole('checkbox', { name: /ne parle que darija/ }))
+      },
+      testid: 'erreur-langue', libelle: 'Langue du client',
+      controles: () => [screen.getByRole('checkbox', { name: /ne parle que darija/ })],
+    }],
+  ])('« Fait » refusé sur %s', async (cle, cas) => {
+    const onFait = vi.fn(() => Promise.reject(refus400({ [cle]: REFUS })))
+    monter({ etape: cas.etape ?? ETAPE_APPEL, onFait })
+    cliquer(/^Fait$/)
+    await cas.saisie()
+    confirmer()
+    await verifier(cas)
+  })
+
+  it('« Reporter » refusé : le message est décrit par la date, qui reste', async () => {
+    monter({ onReporter: vi.fn(() => Promise.reject(refus400({ rappel_le: REFUS }))) })
+    ouvrirReporter()
+    confirmer()
+    await verifier({
+      testid: 'erreur-report-date', libelle: 'Reporter au',
+      controles: () => [champ('Reporter au')], valeur: DEMAIN,
+    })
+  })
+
+  async function deleguer(erreurs) {
+    crmApi.apercuDelegation.mockResolvedValue({
+      data: { dossiers: 2, etapes_ouvertes: 2, etapes_en_retard: 0, vers_nom: 'collegue_test' },
+    })
+    crmApi.deleguerDossiers.mockRejectedValue(refus(409, erreurs))
+    render(<DelegationDialog open onOpenChange={() => {}} />)
+    await screen.findByRole('option', { name: 'collegue_test' })
+    saisir(champ('Collègue'), '7')
+    await screen.findByTestId('delegation-apercu')
+    fireEvent.click(screen.getByRole('checkbox'))
+    cliquer('Déléguer')
+  }
+
+  it.each([
+    ['vers', 'Collègue', () => champ('Collègue')],
+    ['de', 'Dossiers à confier', () => champ('Collègue')],
+    ['prevenir_clients', 'Étape de passation', () => screen.getByRole('checkbox')],
+  ])('« Déléguer » refusé sur %s', async (cle, libelle, controle) => {
+    await deleguer({ [cle]: [REFUS], detail: REFUS })
+    const erreur = await screen.findByRole('alert')
+    expect(erreur).toHaveTextContent(`« ${libelle} » : ${REFUS}`)
+    expect(controle()).toHaveAttribute('aria-describedby', erreur.id)
+    expect(champ('Collègue')).toHaveValue('7')
+    expect(screen.getByRole('checkbox')).toBeChecked()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 })

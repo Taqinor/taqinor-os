@@ -25,6 +25,36 @@ export function estRefusNomme(err) {
       || (typeof donnees?.detail === 'string' && donnees.detail !== '')))
 }
 
+// Le nom À L'ÉCRAN du champ que chaque clé de refus désigne. `etape` (état de
+// la touche) et toute clé inconnue ne sont pas des champs : message inchangé.
+const CHAMPS_REFUSES = {
+  outcome: 'Réponse',
+  reponse: 'Réponse',
+  raison_attente: 'Raison de l’attente',
+  motif_refus: 'Motif du refus',
+  perdu_junk: 'Motif junk',
+  motif_perte: 'Motif de perte',
+  langue: 'Langue du client',
+}
+
+/** « champ » : message — inchangé si le serveur nomme déjà son champ. */
+export function nommerRefus(champ, message) {
+  const texte = String([message].flat()[0])
+  return texte.startsWith('«') ? texte : `« ${champ} » : ${texte}`
+}
+
+/** Les `erreurs` d'un refus, chacune préfixée du nom de son champ.
+ *  `libelleDate` : le libellé de la date dans le panneau ouvert. L'heure se
+ *  signale au même endroit que la date, sous son propre nom. */
+export function nommerErreurs(erreurs, libelleDate) {
+  if (!erreurs) return erreurs
+  const champs = { ...CHAMPS_REFUSES, rappel_le: libelleDate, rappel_heure: 'Heure' }
+  const nommees = Object.fromEntries(Object.entries(erreurs).map(([cle, message]) => (
+    [cle, champs[cle] && message ? nommerRefus(champs[cle], message) : message])))
+  nommees.rappel_le = nommees.rappel_le || nommees.rappel_heure
+  return nommees
+}
+
 /** Traite un geste de bout en bout pour un écran : `setBusyId(id)` pendant
  *  l'appel (remis à `null` ensuite, succès ou échec), `surSucces(res)` après la
  *  réponse (relecture de la liste, retrait de la touche…), puis renvoie

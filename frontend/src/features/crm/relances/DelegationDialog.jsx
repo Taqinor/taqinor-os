@@ -9,6 +9,7 @@ import {
 import useDroitMetier from '../../sav/useDroitMetier'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import { toastSuccess } from '../../../lib/toast'
+import { nommerRefus } from './refusGeste'
 
 /* ============================================================================
    « Déléguer mes dossiers » (fondateur, 17/11/2026) — confier d'un geste les
@@ -119,7 +120,9 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
           </select>
           {(errors.vers || errors.de) && (
             <p id="delegation-vers-erreur" role="alert" className="text-sm text-destructive">
-              {errors.vers || errors.de}
+              {errors.vers
+                ? nommerRefus('Collègue', errors.vers)
+                : nommerRefus('Dossiers à confier', errors.de)}
             </p>
           )}
         </div>
@@ -130,13 +133,16 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
           <Checkbox
             id="delegation-prevenir" checked={prevenir}
             onCheckedChange={(v) => setPrevenir(v === true)}
+            aria-describedby={errors.prevenir_clients ? 'delegation-prevenir-erreur' : undefined}
           />
           <label htmlFor="delegation-prevenir" className="text-sm">
             Poser une étape de passation sur chaque dossier déjà contacté (message à envoyer par vous)
           </label>
         </div>
         {errors.prevenir_clients && (
-          <p role="alert" className="text-sm text-destructive">{errors.prevenir_clients}</p>
+          <p id="delegation-prevenir-erreur" role="alert" className="text-sm text-destructive">
+            {nommerRefus('Étape de passation', errors.prevenir_clients)}
+          </p>
         )}
         {errors.submit && (
           <p role="alert" className="text-sm text-destructive">{errors.submit}</p>
