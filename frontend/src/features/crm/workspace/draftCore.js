@@ -246,6 +246,9 @@ function douter(state, envoyees) {
   const doutes = { ...state.doutes }
   for (const [k, valeur] of Object.entries(envoyees)) {
     if (k === 'stage' || !TRACKED_KEYS.includes(k)) continue
+    // Un envoi qui porte le repère même (valeur à confirmer, `aConfirmer`) ne laisse aucun doute : il n'a pas d'autre repère
+    // que lui, et la valeur gardée avec ce doute passerait à la réouverture pour une remise, que la relecture abandonne.
+    if (canonEq(valeur, repereDe(state, k))) continue
     const { valeurs = [], remise = false } = doutes[k] || {}
     doutes[k] = { origine: repereDe(state, k), valeurs: valeurs.some((x) => memeValeur(x, valeur)) ? valeurs : [...valeurs, valeur], remise }
   }
