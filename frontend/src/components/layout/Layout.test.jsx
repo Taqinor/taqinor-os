@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
@@ -429,5 +430,15 @@ describe('Layout — prise en main (PEM33)', () => {
     await attendre()
     expect(lirePriseEnMain).toHaveBeenCalledTimes(2)
     file.mockRestore()
+  })
+})
+
+describe('Layout — A4-18, tiroir fermé au téléphone', () => {
+  it('seul le tiroir ouvert porte une ombre : fermé, elle grisait le bord gauche de l’écran', () => {
+    const css = readFileSync('src/styles/deploy/12-progression-mobile.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const regle = (selecteur) => css.match(new RegExp(`\\n\\s*${selecteur} \\{([^}]*)\\}`))?.[1] ?? ''
+    expect(regle('\\.sidebar')).toContain('translateX(-105%)')
+    expect(regle('\\.sidebar')).not.toContain('box-shadow')
+    expect(regle('\\.layout\\.drawer-open \\.sidebar')).toContain('box-shadow')
   })
 })
