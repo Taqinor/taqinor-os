@@ -1145,9 +1145,10 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual((changee['production_nature'], changee['production_kwh_an']), ('simulation_perimee', None))
 
     def test_a21_la_liste_repete_le_verdict_rendu_a_l_ouverture_du_dossier(self):
-        """Fiche technique changée en masse (``update()``, aucun signal) : jusqu'à la passe de nuit la
-        liste sert le P50 non vérifié avec sa date. Le dossier ouvert (``GET resultat/``, le vrai) dit la simulation périmée : la liste le répète, sans requête de plus,
-        pour CETTE simulation, dans CETTE société ; la fiche revenue et le dossier rouvert lèvent le verdict, une
+        """Fiche technique changée en masse (``update()``, aucun signal) : jusqu'à la passe de nuit la liste sert le
+        P50 non vérifié avec sa date. Le dossier ouvert (``GET resultat/``, le vrai) dit la simulation périmée : la
+        liste le répète, sans requête de plus, pour CETTE simulation, dans CETTE société ; la fiche revenue et le
+        dossier rouvert lèvent le verdict, une
         nouvelle simulation n'en hérite pas, et une variante évaluée ne range rien."""
         from unittest.mock import patch
 
