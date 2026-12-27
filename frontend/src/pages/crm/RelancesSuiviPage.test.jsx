@@ -1169,3 +1169,32 @@ describe('RelancesSuiviPage — le titre du jour autour de minuit à Casablanca'
     expect(await screen.findByRole('heading', { level: 3, name: titre })).toBeInTheDocument()
   })
 })
+
+// ── Les libellés de canal de la mesure et les périodes de l'équipe ──────────
+describe('RelancesSuiviPage — libellés de canal et de période', () => {
+  afterEach(() => { delete crmApi.getMesureCadence })
+
+  it('le tableau « Taux de joint » nomme chaque canal, et garde la clé inconnue telle quelle', async () => {
+    const reponse = reponseContrat('crm', 'mesure_cadence')
+    const base = reponse.data.taux_joint_par_creneau[0]
+    crmApi.getMesureCadence = vi.fn().mockResolvedValue({
+      data: {
+        ...reponse.data,
+        taux_joint_par_creneau: ['appel', 'whatsapp', 'email', 'visite', 'pigeon']
+          .map((canal, i) => ({ ...base, ordre: i + 1, canal })),
+      },
+    })
+    mount()
+    const tableau = await screen.findByTestId('mesure-taux-joint')
+    const colonne = within(tableau).getAllByRole('row').slice(1)
+      .map((rangeeLue) => within(rangeeLue).getAllByRole('cell')[1].textContent)
+    expect(colonne).toEqual(['Appel', 'WhatsApp', 'E-mail', 'Visite', 'pigeon'])
+  })
+
+  it('la vue d’équipe propose 7, 14 et 30 jours, dans cet ordre', async () => {
+    render(<RelancesEquipePanel owner="" />)
+    const periode = await screen.findByRole('radiogroup', { name: 'Période de la vue d\'équipe' })
+    expect(within(periode).getAllByRole('radio').map((r) => r.textContent))
+      .toEqual(['7 jours', '14 jours', '30 jours'])
+  })
+})

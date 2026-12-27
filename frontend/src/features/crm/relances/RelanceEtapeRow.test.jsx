@@ -1380,3 +1380,21 @@ describe('RelanceEtapeRow — le jour lu autour de minuit à Casablanca', () => 
     expect(screen.getByText(/cette date est déjà passée/)).toBeInTheDocument()
   })
 })
+
+// ── Le libellé du canal affiché sur la ligne ────────────────────────────────
+describe('RelanceEtapeRow — le libellé du canal', () => {
+  it.each([
+    ['appel', 'Appel'],
+    ['whatsapp', 'WhatsApp'],
+    ['email', 'E-mail'],
+    ['visite', 'Visite'],
+    ['pigeon', 'pigeon'],
+  ])('canal « %s » : la pastille dit « %s »', (canal, libelle) => {
+    render(
+      <RelanceEtapeRow etape={{ ...ETAPE_APPEL, canal }} onFait={noop} onSauter={noop}
+        onReporter={noop} onOuvrirMessage={noop} />,
+    )
+    const ligne = screen.getByTestId('relance-etape-row')
+    expect(within(ligne).getAllByText(libelle, { selector: 'span' }).length).toBeGreaterThan(0)
+  })
+})
