@@ -16,6 +16,7 @@ import SectionVisite from './SectionVisite'
 import SectionDivers, { SectionOrigine, SectionWebQuestionnaire } from './SectionDivers'
 import SectionPro from './SectionPro'
 import SectionsPane from '../SectionsPane'
+import { COLD_STAGE } from '../../stages'
 
 expect.extend(axeMatchers)
 
@@ -1354,7 +1355,7 @@ describe('Saisie entière — « 6,5 » n’est jamais lu comme 65', () => {
    montrer aussi les champs conditionnels. Catalogue de structures vide : la
    structure est le champ « structure » de repli. */
 const LEAD_INVENTAIRE = {
-  id: 1, nom: 'Exemple', societe: 'Société exemple', stage: 'COLD', perdu: true,
+  id: 1, nom: 'Exemple', societe: 'Société exemple', stage: COLD_STAGE, perdu: true,
   motif_perte: 'prix', contact_preference: 'phone_ok', ville: 'Marrakech',
   gps_lat: '31.6', gps_lng: '-8.0', facture_hiver: 800, facture_ete: 900,
   ete_differente: true, raccordement: 'triphase', canal: 'walk_in',

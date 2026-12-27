@@ -12,6 +12,7 @@ import SectionSite from './sections/SectionSite'
 import SectionVisite from './sections/SectionVisite'
 import SectionDivers from './sections/SectionDivers'
 import SectionPro from './sections/SectionPro'
+import { COLD_STAGE } from '../stages'
 
 // RÈGLE FONDATEUR 08/09/2026 — garde-fou anti-dérive de fieldLabels.js : les
 // sections sont RENDUES (leads de chaque type d'installation, en édition et en
@@ -50,7 +51,7 @@ const REGISTRY_SECTIONS = [
 ]
 
 const REMPLI = {
-  id: 1, nom: 'Exemple', societe: 'Société exemple', stage: 'COLD', perdu: true,
+  id: 1, nom: 'Exemple', societe: 'Société exemple', stage: COLD_STAGE, perdu: true,
   motif_perte: 'prix', contact_preference: 'phone_ok', ville: 'Marrakech',
   gps_lat: '31.6', gps_lng: '-8.0', facture_hiver: 800, facture_ete: 900,
   ete_differente: true, raccordement: 'triphase',
