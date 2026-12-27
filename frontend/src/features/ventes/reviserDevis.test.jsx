@@ -107,6 +107,35 @@ describe('QJR533 — reviserEtOuvrir', () => {
     } finally { debrancher() }
   })
 
+  it('lot 90 (B37) — les avis de la révision sont dits en phrases, même sans ligne changée, jamais le nom de code', async () => {
+    vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const navigate = vi.fn()
+    // Phrases du serveur (`ventes/conception/brouillons.py` : LIGNE_GARDEE, quantité saisie à la main, MESSAGE_SIMULATION_A_RELANCER).
+    const revision = {
+      lignes_changees: [],
+      non_appliquees: [
+        { champ: 'composition', raison: 'Coffret parafoudre maison : ligne hors conception, gardée' },
+        { champ: 'quantite', raison: 'Câble : quantité saisie à la main, gardée' }],
+      simulation_a_relancer: true,
+      message_simulation: 'La source météo ne répond pas : la nouvelle version est créée avec les valeurs de référence. '
+        + 'Simulation à relancer quand la source répondra.' }
+    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 13, reference: 'DEV-202609-0013', version: 2, revision } })
+    const confirmer = vi.fn().mockResolvedValue(true)
+    const debrancher = brancherConfirmation(confirmer)
+    try {
+      await reviserEtOuvrir({ devis: DEVIS, navigate })
+      expect(confirmer).toHaveBeenCalledTimes(1)
+      const { title, description } = confirmer.mock.calls[0][0]
+      expect(title).toBe('DEV-202609-0013 : à vérifier')
+      const { container } = render(description)
+      expect(screen.getAllByRole('listitem').map((l) => l.textContent))
+        .toEqual([...revision.non_appliquees.map((n) => n.raison), revision.message_simulation])
+      expect(container).not.toHaveTextContent(/composition|quantite/)
+      expect(container).not.toHaveTextContent(/lignes? du devis/)
+      expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
+    } finally { debrancher() }
+  })
+
   it('échec sans message → texte de repli, pas de navigation', async () => {
     const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
     const navigate = vi.fn()

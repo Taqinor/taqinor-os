@@ -5,7 +5,7 @@ import { render, renderHook, act, fireEvent, cleanup, waitFor, screen, within } 
 import { createElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp'
-import { DELAI_ATTENTE_CHIFFRE_MS, accorderNote, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, lireConstructeur, ombreGardee, oublierOmbresGardees, phraseTaillesDeLaBande, signatureOmbre, useAttenteBornee, usePoseVivante } from './constructeur'
+import { DELAI_ATTENTE_CHIFFRE_MS, accorderNote, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, lireConstructeur, ombreGardee, oublierOmbresGardees, poseHorsDuDocument, phraseTaillesDeLaBande, signatureOmbre, useAttenteBornee, usePoseVivante } from './constructeur'
 import { oublierLecturesServies, useCibleFactures } from './lectures'
 import calepinageApi from '../../../../../../api/calepinageApi'
 import { exempleContrat, reponseContrat } from '../../../../../../test/fixtures/contractSamples'
@@ -439,5 +439,22 @@ describe('GUIDE-PUISSANCE — Résultats, « Ce qui est déjà sûr »', () => {
   it('autre compte à l’écran : aucun kWc emprunté à une autre pose', async () => {
     rendre(20)
     expect(await tuile()).toHaveTextContent('à renseigner')
+  })
+})
+
+describe('lot 90 (B35) — une pose affichée que le document ne porte pas', () => {
+  const contour = [[0, 0], [0, 1], [1, 1]]
+  const document_ = (geometrie) => ({ activeAreaId: 'z2', zones: [
+    { id: 'z1', vertices: contour, geometry: { count: 7, kwc: 5.04, panels: Array(7).fill({}) } },
+    { id: 'z2', vertices: contour, ...(geometrie ? { geometry: geometrie } : {}) }] })
+
+  it('pan ouvert enregistré sans pose, dessiné rempli (24) : hors du document', () => {
+    expect(poseHorsDuDocument(document_(null), { panneaux: 24 })).toBe(true)
+  })
+
+  it('la même pose au document, un pan affiché vide, ou aucun document : rien à faire entrer', () => {
+    expect(poseHorsDuDocument(document_({ count: 24, kwc: 17.28, panels: Array(24).fill({}) }), { panneaux: 24 })).toBe(false)
+    expect(poseHorsDuDocument(document_(null), { panneaux: 0 })).toBe(false)
+    expect(poseHorsDuDocument(null, { panneaux: 24 })).toBe(false)
   })
 })

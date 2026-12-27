@@ -159,6 +159,13 @@ export function contextePan(document) {
   }
 }
 
+/** Lot 90 (B35) — le pan ouvert est AFFICHÉ rempli par l'outil alors que le document ne porte pas cette pose : un pan enregistré sans
+    pose s'ouvre dessiné, et reste hors du total et de l'enregistrement tant que personne ne l'a posée. Faux sans document lisible. */
+export function poseHorsDuDocument(document, figures) {
+  const actif = (Array.isArray(document?.zones) ? document.zones : []).find((z) => z?.id != null && z.id === document.activeAreaId)
+  return Boolean(actif) && figures?.panneaux > 0 && totalPose({ zones: [actif] }).toit.panneaux !== figures.panneaux
+}
+
 /**
  * La carte « Le plus de panneaux » n'a pas encore de chiffre, et une source peut encore en servir un : `resultat/` en cours de
  * lecture, ou l'outil de pose, s'il a un pan fermé, dont la carte « Recommandation » n'affiche encore rien (« — »). Alors la carte dit « calcul en

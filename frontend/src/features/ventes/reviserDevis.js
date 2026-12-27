@@ -33,14 +33,26 @@ async function relireVersionCreee(devis) {
   return (await lire(relu.superseded_by)) ?? { id: relu.superseded_by, reference: relu.superseded_by_ref }
 }
 
-/** Les lignes changées, lues AVANT d'ouvrir la version ; faux quand la personne préfère rester où elle est. */
+/** Les avis servis avec la version créée, en phrases ; `[]` quand le serveur n'en dit aucun. */
+function avisDeLaRevision(revision) {
+  const raisons = (Array.isArray(revision?.non_appliquees) ? revision.non_appliquees : []).map((n) => n?.raison)
+  return [...new Set([...raisons, revision?.message_simulation].map((p) => String(p ?? '').trim()).filter(Boolean))]
+}
+
+/** `{changements, avis}` à montrer avant d'ouvrir la version ; `null` quand il n'y a rien à dire. */
+function bilanDeLaRevision(revision) {
+  const changements = Array.isArray(revision?.lignes_changees) ? revision.lignes_changees : []
+  const avis = avisDeLaRevision(revision)
+  return changements.length || avis.length ? { changements, avis } : null
+}
+
+/** Les lignes changées et les avis (lignes gardées à vérifier, simulation à relancer), lus AVANT d'ouvrir la version ; faux quand la personne préfère rester où elle est. */
 async function montrerLesChangements(nouveau) {
-  const servies = nouveau?.revision?.lignes_changees
-  const changements = Array.isArray(servies) ? servies : []
-  if (!changements.length) return true
+  const bilan = bilanDeLaRevision(nouveau?.revision)
+  if (!bilan) return true
   return demanderConfirmation({
-    title: `${nouveau.reference || 'La nouvelle version'} : ce qui change dans le devis`,
-    description: createElement(ChangementsVersion, { changements }),
+    title: `${nouveau.reference || 'La nouvelle version'} : ${bilan.changements.length ? 'ce qui change dans le devis' : 'à vérifier'}`,
+    description: createElement(ChangementsVersion, bilan),
     confirmLabel: 'Ouvrir la nouvelle version',
     cancelLabel: 'Rester ici',
     destructive: false,

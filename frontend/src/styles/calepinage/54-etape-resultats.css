@@ -20,6 +20,8 @@
 .cal-res-lien { background: transparent; border: 0; padding: 0; min-height: 44px; color: var(--cal-lien);
   font: 600 13px var(--font-brand); text-decoration: underline; cursor: pointer; }
 .cal-res-sourdine { color: var(--cal-texte-2); }
+/* Lot 90 (B29) — un bouton dans une phrase garde ses 44 px de cible sans écarter les lignes de la phrase. */
+p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 
 /* ── Grands chiffres : Archivo 700 serré, unité plus petite et grise sur la même ligne de base ─────────── */
 .cal-gros { display: inline-flex; align-items: baseline; gap: 8px; }

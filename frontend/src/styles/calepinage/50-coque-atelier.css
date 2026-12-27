@@ -774,6 +774,8 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque[data-presentation='1'] .rp9-map-wrap > :not(#rp9-map),
 .cal-coque[data-presentation='1'] .maplibregl-control-container,
 .cal-coque[data-presentation='1'] .maplibregl-marker,
+/* Lot 90 (B29) — `#rp9-studio-scene` : les étapes Toit et Panneaux (51, 52) la rallumaient, un demi-disque dépassait de la carte des chiffres. */
+.cal-coque[data-presentation='1'] #rp9-studio-scene #rp9-compass,
 .cal-coque[data-presentation='1'] #rp9-compass,
 .cal-coque[data-presentation='1'] [class*='rp9-compass'] { display: none; }
 .cal-coque .cal-coque-sur-carte-client { position: absolute; inset: 0; z-index: calc(var(--z-base) + 12); pointer-events: none; }
