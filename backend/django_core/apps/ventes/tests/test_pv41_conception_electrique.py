@@ -731,6 +731,22 @@ class ConceptionElectriqueEndpointTest(TestCase):
         devis.refresh_from_db()
         self.assertNotEqual(devis.electrical_design_hash, empreinte)
 
+    def test_etude_a_l_identique_aucune_trace_de_passe_outre(self):
+        """C-APOD-008 — accepté : la même étude renvoyée ne trace rien."""
+        from apps.ventes.tests.test_ydocf2_devis_freeze import (
+            ENTETE_PASSE_OUTRE, make_directeur, traces_passe_outre)
+        devis = self._make_devis(self.company)
+        self.api.get(self._url(devis))
+        Devis.objects.filter(pk=devis.pk).update(statut="accepte")
+        api = APIClient()
+        api.force_authenticate(make_directeur(self.company, "pv41_dir"))
+        for corps, traces in (({}, 0), ({"ac_m": 33.0}, 1),
+                              ({"ac_m": 33.0}, 1)):
+            resp = api.post(self._url(devis), corps, format="json",
+                            **ENTETE_PASSE_OUTRE)
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertEqual(traces_passe_outre(devis.pk), (traces, traces))
+
     def _cable_au_catalogue(self):
         categorie = Categorie.objects.create(company=self.company, nom="Câbles")
         for section in ("4", "6", "10"):
