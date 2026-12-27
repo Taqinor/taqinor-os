@@ -163,6 +163,14 @@ def role_stocke(ligne, devis=None):
     return role
 
 
+def role_range(ligne):
+    """Lot 90, C16 — le rôle rangé sur ``ligne`` tel qu'on le lit aujourd'hui, pour un geste qui compose ou compare un
+    brouillon : « panneau » rangé avant C8 sur une prestation n'est pas un rôle. Un document déjà parti se lit par
+    :func:`role_stocke`, qui porte la coupure."""
+    role = getattr(ligne, 'role_devis', None) or None
+    return None if role == PANNEAU and vend_une_prestation(ligne) else role
+
+
 def classe_de_ligne(ligne, classe, repli, *, devis=None):
     """LA question des lecteurs aval : ``ligne`` (objet ou item) est-elle de la
     classe ``classe`` (:data:`PANNEAU`, :data:`BATTERIE`, une famille d'onduleur,
