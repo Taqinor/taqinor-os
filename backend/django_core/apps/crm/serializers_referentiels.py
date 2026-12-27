@@ -3,10 +3,14 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from core.champs_stricts import ChampsStrictsMixin
 from core.conflit_etat import ConflitEtat
+from core.mixins import SameCompanyFKSerializerMixin
 
-from .champs_api import MAPPING_TEXTE_STRICT
-from .models import WebsiteLeadPayload
+from .champs_api import MAPPING_TEXTE_STRICT, CoordonneeGps
+from .models import SiteProfile, WebsiteLeadPayload
+from .params_requete import UniciteEn409Mixin
+from .serializers_communs import _ClientEnPorteeMixin, _CurrentCompanyDefault
 
 
 def _tag_en_usage(company, nom):
@@ -124,3 +128,38 @@ class WebsiteLeadPayloadSerializer(serializers.ModelSerializer):
             'remote_addr', 'received_at', 'processed', 'error', 'lead',
             'lead_nom',
         ]
+
+
+# DC12 — Profil site/énergie réutilisable par client ─────────────────────────
+
+class SiteProfileSerializer(UniciteEn409Mixin, _ClientEnPorteeMixin,
+                            SameCompanyFKSerializerMixin, ChampsStrictsMixin,
+                            serializers.ModelSerializer):
+    """DC12 — profil site/énergie réutilisable, attaché au client.
+
+    Société posée CÔTÉ SERVEUR (HiddenField — jamais lue du corps de requête,
+    multi-tenant). Le client référencé doit appartenir à la même société
+    (``same_company_fields``) et à la portée du rôle. Une seule fiche par client (OneToOne).
+
+    CI #997 api-fuzz : décimaux / textes / booléens STRICTS (``ChampsStrictsMixin``)
+    — un nombre JSON pour un décimal-chaîne (``pompe_debit_m3h: 0``) est un 400,
+    et ``""`` (non renseigné) est publié au schéma d'un décimal nullable."""
+    company = serializers.HiddenField(default=_CurrentCompanyDefault())
+    gps_lat = CoordonneeGps(90)
+    gps_lng = CoordonneeGps(180)
+    same_company_fields = ('client',)
+
+    class Meta:
+        model = SiteProfile
+        fields = [
+            'id', 'company', 'client',
+            'facture_hiver', 'facture_ete', 'ete_differente',
+            'conso_mensuelle_kwh', 'tranche_onee', 'raccordement',
+            'regularisation_8221', 'type_installation',
+            'pompe_actuelle_cv', 'pompe_hmt_m', 'pompe_debit_m3h',
+            'type_toiture', 'surface_toiture_m2', 'orientation',
+            'inclinaison_deg', 'ombrage', 'ombrage_notes',
+            'gps_lat', 'gps_lng',
+            'date_creation', 'date_modification',
+        ]
+        read_only_fields = ['date_creation', 'date_modification']

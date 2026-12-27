@@ -5,16 +5,15 @@ from rest_framework import serializers
 from core.champs_stricts import (
     ChampsStrictsBornesMixin, ChampsStrictsMixin, IdInconnu404Mixin,
 )
-from core.mixins import SameCompanyFKSerializerMixin
 from core.parseurs import ObjetJSON
 
 from .params_requete import UniciteEn409Mixin
 from .champs_api import (
-    MAPPING_DATE_HEURE_RFC3339, CoordonneeGps, DateHeureRfc3339,
+    MAPPING_DATE_HEURE_RFC3339, DateHeureRfc3339,
 )
-from .models import Appointment, PointContact, SavedView, SiteProfile
+from .models import Appointment, PointContact, SavedView
 from .serializers_communs import (
-    _CurrentCompanyDefault, _LeadEnPorteeMixin, _ClientEnPorteeMixin,
+    _CurrentCompanyDefault, _LeadEnPorteeMixin,
 )
 # Ré-exports : lus par des fichiers d'une autre campagne (webhooks.py,
 # cadence_selectors.py, cadence_messages.py) et par les tests d'autres
@@ -39,41 +38,6 @@ def nom_affichable_responsable(user) -> str | None:
     prénom en dur."""
     from core.user_display import nom_affiche
     return nom_affiche(user)
-
-
-# DC12 — Profil site/énergie réutilisable par client ─────────────────────────
-
-class SiteProfileSerializer(UniciteEn409Mixin, _ClientEnPorteeMixin,
-                            SameCompanyFKSerializerMixin, ChampsStrictsMixin,
-                            serializers.ModelSerializer):
-    """DC12 — profil site/énergie réutilisable, attaché au client.
-
-    Société posée CÔTÉ SERVEUR (HiddenField — jamais lue du corps de requête,
-    multi-tenant). Le client référencé doit appartenir à la même société
-    (``same_company_fields``) et à la portée du rôle. Une seule fiche par client (OneToOne).
-
-    CI #997 api-fuzz : décimaux / textes / booléens STRICTS (``ChampsStrictsMixin``)
-    — un nombre JSON pour un décimal-chaîne (``pompe_debit_m3h: 0``) est un 400,
-    et ``""`` (non renseigné) est publié au schéma d'un décimal nullable."""
-    company = serializers.HiddenField(default=_CurrentCompanyDefault())
-    gps_lat = CoordonneeGps(90)
-    gps_lng = CoordonneeGps(180)
-    same_company_fields = ('client',)
-
-    class Meta:
-        model = SiteProfile
-        fields = [
-            'id', 'company', 'client',
-            'facture_hiver', 'facture_ete', 'ete_differente',
-            'conso_mensuelle_kwh', 'tranche_onee', 'raccordement',
-            'regularisation_8221', 'type_installation',
-            'pompe_actuelle_cv', 'pompe_hmt_m', 'pompe_debit_m3h',
-            'type_toiture', 'surface_toiture_m2', 'orientation',
-            'inclinaison_deg', 'ombrage', 'ombrage_notes',
-            'gps_lat', 'gps_lng',
-            'date_creation', 'date_modification',
-        ]
-        read_only_fields = ['date_creation', 'date_modification']
 
 
 # FG36 — Modèles de messages WhatsApp/SMS ─────────────────────────────────────
