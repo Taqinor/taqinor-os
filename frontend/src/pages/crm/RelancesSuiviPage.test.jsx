@@ -1072,7 +1072,7 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
     cliquer(etape, 'WhatsApp')
     await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalledWith(etape.id))
     const envoyer = await screen.findByRole('button', { name: 'Ouvrir WhatsApp' })
-    await waitFor(() => expect(envoyer).not.toBeDisabled())
+    await waitFor(() => expect(envoyer).toBeEnabled())
     fireEvent.click(envoyer)
     await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalledWith(etape.id))
     expect(ouvrir).toHaveBeenCalledWith(APERCU_SUIVI.wa_url, '_blank', 'noopener')
