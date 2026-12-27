@@ -272,7 +272,7 @@ _seq = itertools.count(1)
 def L(nom, etape, corps, code=200, erreur=None, **attendu):
     """Une ligne de la table. ``etape`` décrit la touche visée (voir
     ``_touche``), ``corps`` la requête (``action='sauter'`` change de route)."""
-    ligne = {'nom': nom, 'etape': etape, 'corps': dict(corps), 'code': code,
+    ligne = {'nom': nom, 'etape': etape, 'corps': corps, 'code': code,
              'erreur': erreur, 'fermees': [], 'deplacees': [], 'nees': [],
              'activites': []}
     ligne.update(attendu)
@@ -379,8 +379,10 @@ class _Effets(TestCase):
 
     def _jouer(self, ligne):
         lead, etape = self._touche(ligne['etape'])
-        corps = dict(ligne['corps'])
-        action = corps.pop('action', 'fait')
+        corps, action = ligne['corps'], 'fait'
+        if isinstance(corps, dict):
+            corps = dict(corps)
+            action = corps.pop('action', action)
         avant = self._photo(lead)
         derniere = lead.activites.order_by('-pk').values_list(
             'pk', flat=True).first() or 0
@@ -433,6 +435,34 @@ _MODIFIE = {'cadence': 'apres_devis', 'cle': 'devis_modifie'}
 _PLANIFIER = {'cadence': 'apres_devis', 'cle': 'planifier'}
 _CRENEAU = {'cadence': 'generique', 'cle': 'message_creneau'}
 _DEBRIEF = {'cadence': 'apres_devis', 'cle': 'debrief'}
+
+
+# Les effets attendus, en raccourci.
+def _close(outcome='', statut='fait'):
+    return [('visee', statut, outcome)]
+
+
+def _nee(cadence, canal, due, cle=''):
+    return [(cle, cadence, canal, due, 'a_faire')]
+
+
+def _touche_faite(kind='appel', outcome='', field=''):
+    """La ligne d'historique du geste, signée de l'acteur."""
+    return (kind, outcome, field, 'acteur')
+
+
+def _modif(champ):
+    return ('modification', '', champ, 'acteur')
+
+
+_SYS = ('note', '', '', 'sys')                        # note du système
+_NOTE_RAPPEL = ('note', '', 'rappel_pose', 'acteur')
+_J2 = _nee('contact', 'appel', '23/09 12:27')         # barreau suivant
+_A_LA_DATE = _nee('contact', 'appel', '28/09 11:00')
+_DEPLACEE = [('visee', '28/09 11:00')]
+_DEVIS_A_FAIRE = _nee('generique', 'appel', '24/09 10:00', 'infos_devis')
+_SUIVI_J = _nee('apres_devis', 'appel', '21/10 18:00')
+_CONVENU = _nee('generique', 'appel', '28/09 11:00', 'rappel_convenu')
 
 
 def _faite(spec):
@@ -500,49 +530,98 @@ _PRIORITES_MARQUER = [
 ]
 
 _EFFETS_MARQUER = [
-    L('pas de réponse : barreau suivant', _APPEL, {'outcome': 'non_joint'}),
-    L('saut humain', _APPEL, {'action': 'sauter'}),
-    L('joint : filet devis', _APPEL, {'outcome': 'joint'}),
+    L('pas de réponse : barreau suivant', _APPEL, {'outcome': 'non_joint'},
+      fermees=_close('non_joint'), nees=_J2,
+      activites=[_touche_faite(outcome='non_joint')]),
+    L('saut humain', _APPEL, {'action': 'sauter'},
+      fermees=_close(statut='sautee'), nees=_J2,
+      activites=[_touche_faite('note')]),
+    L('joint : filet devis', _APPEL, {'outcome': 'joint'},
+      fermees=_close('joint'), nees=_DEVIS_A_FAIRE,
+      activites=[_touche_faite(outcome='joint'), _SYS]),
     L('refus avec motif', _APPEL,
       {'outcome': 'refuse', 'motif_refus': 'motif essai'},
-      corps_activite='Motif essai'),
+      corps_activite='Motif essai', fermees=_close('refuse'),
+      nees=_nee('generique', 'appel', '24/09 10:00', 'decider_suite'),
+      activites=[_touche_faite(outcome='refuse'), _SYS]),
     L('canal déclaré « appel »', _MSG,
-      {'outcome': 'joint', 'canal_reel': 'appel'}),
-    L('message fait sans issue', _MSG, {}),
-    L('filet generique sans issue', {'cadence': 'generique', 'ordre': 1}, {}),
-    L('devis modifié sans issue', _MODIFIE, {}),
-    L('appel traité par message', dict(_APPEL, message_ouvert=True), {}),
+      {'outcome': 'joint', 'canal_reel': 'appel'},
+      fermees=_close('joint'), nees=_DEVIS_A_FAIRE,
+      activites=[_touche_faite(outcome='joint'), _SYS]),
+    L('message fait sans issue', _MSG, {}, fermees=_close(),
+      nees=_nee('contact', 'appel', '23/09 10:03'),
+      activites=[_touche_faite('whatsapp')]),
+    L('filet generique sans issue', {'cadence': 'generique', 'ordre': 1}, {},
+      fermees=_close(), nees=_nee('generique', 'whatsapp', '28/09 10:00'),
+      activites=[_touche_faite()]),
+    L('devis modifié sans issue', _MODIFIE, {}, fermees=_close(),
+      nees=_nee('apres_devis', 'whatsapp', '24/09 09:30'),
+      activites=[_touche_faite(), _SYS]),
+    L('appel traité par message', dict(_APPEL, message_ouvert=True), {},
+      fermees=_close(), nees=_J2, activites=[_touche_faite()]),
     L('frein principal posé', _DECISION,
       {'outcome': 'joint', 'frein_principal': 'prix'},
-      lead={'frein_principal': 'prix'}),
+      lead={'frein_principal': 'prix'}, fermees=_close('joint'),
+      nees=_SUIVI_J,
+      activites=[_modif('frein_principal'), _touche_faite(outcome='joint'),
+                 _modif('stage')]),
     L('frein déjà connu', dict(_DECISION, lead={'frein_principal': 'prix'}),
-      {'outcome': 'joint'}),
+      {'outcome': 'joint'}, fermees=_close('joint'), nees=_SUIVI_J,
+      activites=[_touche_faite(outcome='joint'), _modif('stage')]),
     L('frein ignoré ailleurs', _APPEL,
-      {'outcome': 'joint', 'frein_principal': 'zzz'}),
-    L('planifier sans réponse', _PLANIFIER, {'outcome': 'non_joint'}),
+      {'outcome': 'joint', 'frein_principal': 'zzz'},
+      lead={'frein_principal': None}, fermees=_close('joint'),
+      nees=_DEVIS_A_FAIRE,
+      activites=[_touche_faite(outcome='joint'), _SYS]),
+    L('planifier sans réponse', _PLANIFIER, {'outcome': 'non_joint'},
+      fermees=_close('non_joint'),
+      nees=_nee('apres_devis', 'appel', '24/09 09:00', 'planifier'),
+      activites=[_touche_faite(outcome='non_joint'), _SYS]),
     L('planifier sans réponse, date', _PLANIFIER,
-      dict(_RAPPEL, outcome='non_joint')),
-    L('créneau convenu', _CRENEAU, dict(_RAPPEL, outcome='rappel')),
+      dict(_RAPPEL, outcome='non_joint'), fermees=_close('non_joint'),
+      nees=_nee('apres_devis', 'appel', '28/09 11:00', 'planifier'),
+      activites=[_touche_faite(outcome='non_joint'), _SYS, _NOTE_RAPPEL]),
+    L('créneau convenu', _CRENEAU, dict(_RAPPEL, outcome='rappel'),
+      fermees=_close('rappel'), nees=_CONVENU,
+      activites=[_touche_faite('whatsapp', 'rappel', 'rappel_pose'), _SYS]),
     L('dernier réveil', {'cadence': 'reveil', 'ordre': 'dernier'},
-      dict(_RAPPEL, outcome='rappel')),
+      dict(_RAPPEL, outcome='rappel'), fermees=_close('rappel'),
+      nees=_CONVENU,
+      activites=[_touche_faite('whatsapp', 'rappel', 'rappel_pose'),
+                 _modif('stage'), _SYS]),
     L('dernière touche de contact', {'ordre': 'dernier'},
-      dict(_RAPPEL, outcome='rappel')),
+      dict(_RAPPEL, outcome='rappel'), fermees=_close('rappel'),
+      nees=_CONVENU,
+      activites=[_touche_faite('whatsapp', 'rappel', 'rappel_pose'), _SYS]),
     L('dernière touche deuxième affaire',
       {'cadence': 'deuxieme_affaire', 'ordre': 'dernier'},
-      dict(_RAPPEL, outcome='rappel')),
+      dict(_RAPPEL, outcome='rappel'), fermees=_close('rappel'),
+      nees=_CONVENU,
+      activites=[_touche_faite('appel', 'rappel', 'rappel_pose'), _SYS]),
     L('dernière touche du suivi',
       {'cadence': 'apres_devis', 'ordre': 'dernier'},
-      dict(_RAPPEL, outcome='rappel')),
+      dict(_RAPPEL, outcome='rappel'), fermees=_close('rappel'),
+      nees=_CONVENU,
+      activites=[_touche_faite('appel', 'rappel', 'rappel_pose'), _SYS]),
     L('filet : l’étape est déplacée', _DEVIS,
-      dict(_RAPPEL, outcome='rappel', note='Essai note'), note='Essai note'),
+      dict(_RAPPEL, outcome='rappel', note='Essai note'), note='Essai note',
+      deplacees=_DEPLACEE, activites=[_NOTE_RAPPEL]),
     L('visite : l’étape est déplacée', _DEBRIEF,
-      dict(_RAPPEL, outcome='rappel')),
+      dict(_RAPPEL, outcome='rappel'), deplacees=_DEPLACEE,
+      activites=[_NOTE_RAPPEL]),
     L('rappel ordinaire : la suivante à la date', _APPEL,
-      dict(_RAPPEL, outcome='rappel')),
-    L('pas de réponse avec date', _APPEL, dict(_RAPPEL, outcome='non_joint')),
+      dict(_RAPPEL, outcome='rappel'), fermees=_close('rappel'),
+      nees=_A_LA_DATE,
+      activites=[_touche_faite(outcome='rappel'), _NOTE_RAPPEL]),
+    L('pas de réponse avec date', _APPEL, dict(_RAPPEL, outcome='non_joint'),
+      fermees=_close('non_joint'), nees=_A_LA_DATE,
+      activites=[_touche_faite(outcome='non_joint'), _NOTE_RAPPEL]),
     L('perdu junk', _APPEL,
       {'outcome': 'non_joint', 'perdu_junk': 'junk essai'},
-      lead={'perdu': True, 'motif_perte': 'Junk essai'}),
+      lead={'perdu': True, 'motif_perte': 'Junk essai'},
+      fermees=_close('non_joint'),
+      activites=[_touche_faite(outcome='non_joint'), _modif('perdu'),
+                 _modif('motif_perte')]),
 ]
 
 
@@ -586,30 +665,62 @@ _PRIORITES_REPONDRE = [
 
 _EFFETS_REPONDRE = [
     _R('ne plus contacter', _APPEL, 'ne_plus_contacter',
-       lead={'ne_plus_contacter': True}),
-    _R('plus tard', _APPEL, 'plus_tard', corps=_RAPPEL),
+       lead={'ne_plus_contacter': True}, fermees=_close('refuse'),
+       activites=[_modif('ne_plus_contacter'),
+                  _touche_faite(outcome='refuse')]),
+    _R('plus tard', _APPEL, 'plus_tard', corps=_RAPPEL,
+       deplacees=_DEPLACEE,
+       activites=[_touche_faite(outcome='rappel'), _modif('parc_raison')]),
     _R('attente d’un accord', _APPEL, 'attente_accord',
-       corps=dict(_RAPPEL, raison_attente='banque')),
-    _R('question de prix', _SUIVI, 'question_prix'),
-    _R('devis modifié', _SUIVI, 'devis_modifie'),
-    _R('décision en famille', _SUIVI, 'decision_famille'),
-    _R('décision du propriétaire', _SUIVI, 'decision_proprietaire'),
+       corps=dict(_RAPPEL, raison_attente='financement'),
+       deplacees=_DEPLACEE,
+       activites=[_modif('tags'), _touche_faite(outcome='rappel')]),
+    _R('question de prix', _SUIVI, 'question_prix',
+       fermees=_close('rappel'),
+       nees=_nee('generique', 'appel', '24/09 10:00'),
+       activites=[_touche_faite(outcome='rappel'), _SYS]),
+    _R('devis modifié', _SUIVI, 'devis_modifie', fermees=_close('rappel'),
+       nees=_nee('apres_devis', 'appel', '24/09 09:00', 'devis_modifie'),
+       activites=[_touche_faite(outcome='rappel')]),
+    _R('décision en famille', _SUIVI, 'decision_famille',
+       fermees=_close('rappel'),
+       nees=_nee('apres_devis', 'whatsapp', '27/09 16:00'),
+       activites=[_modif('tags'), _touche_faite(outcome='rappel')]),
+    _R('décision du propriétaire', _SUIVI, 'decision_proprietaire',
+       fermees=_close('rappel'),
+       nees=_nee('apres_devis', 'whatsapp', '27/09 16:00'),
+       activites=[_modif('tags'), _touche_faite(outcome='rappel')]),
     _R('perdu', _DECIDER, 'perdu', corps={'motif_perte': 'motif essai'},
-       lead={'perdu': True, 'motif_perte': 'Motif essai'}),
-    _R('visite abandonnée', _DEBRIEF, 'visite_abandonnee'),
-    _R('joint au téléphone', _MSG, 'joint_telephone'),
+       lead={'perdu': True, 'motif_perte': 'Motif essai'},
+       fermees=_close('refuse'),
+       activites=[_modif('perdu'), _modif('motif_perte'),
+                  _touche_faite(outcome='refuse')]),
+    _R('visite abandonnée', _DEBRIEF, 'visite_abandonnee',
+       fermees=_close('joint'), nees=_DEVIS_A_FAIRE,
+       activites=[_touche_faite(outcome='joint'), _modif('stage'), _SYS,
+                  _SYS]),
+    _R('joint au téléphone', _MSG, 'joint_telephone',
+       fermees=_close('joint'), nees=_DEVIS_A_FAIRE,
+       activites=[_touche_faite(outcome='joint'), _SYS]),
 ]
 
-# ``fait`` avant et après les deux branches ci-dessus.
+# ``fait`` avant et après les deux branches ci-dessus. Constat : le refus
+# « Objet JSON attendu » (clé ``corps``) de la vue n'est jamais atteint, le
+# contrôle commun des corps répond avant lui, sous ``detail``.
 _ACTION_FAIT = [
     L('texte attendu (note nulle)', _APPEL, {'note': None}, 400,
       'erreurs.note'),
-    L('corps qui n’est pas un objet', _APPEL, {}, 400, 'detail'),
+    L('corps qui n’est pas un objet', _APPEL, ['essai'], 400, 'detail'),
+    L('corps vide sur un appel', _APPEL, {}, 409, 'erreurs.outcome',
+      message='issue'),
     L('langue inconnue', _APPEL, {'outcome': 'joint', 'langue': 'zz'}, 400,
       'erreurs.langue'),
     L('langue posée après le geste', _APPEL,
       {'outcome': 'non_joint', 'langue': 'darija'},
-      lead={'langue_preferee': 'darija'}),
+      lead={'langue_preferee': 'darija'}, fermees=_close('non_joint'),
+      nees=_J2,
+      activites=[_touche_faite(outcome='non_joint'),
+                 _modif('langue_preferee')]),
     L('langue non posée sur un refus', _APPEL, {'langue': 'darija'}, 409,
       'erreurs.outcome', message='issue', lead={'langue_preferee': None}),
 ]
