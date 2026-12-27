@@ -10,6 +10,7 @@ ne voit pas les montants de vente (Technicien) ; le Responsable et le
 Directeur lisent le texte entier. Un test par lecteur.
 P45-02 — la liste des équipes se lit par qui ouvre le Planning."""
 import json
+import re
 from types import SimpleNamespace
 from unittest import mock
 
@@ -40,7 +41,22 @@ def _compte(codes):
                            role=SimpleNamespace(permissions=list(codes)))
 
 
+#: Rejeu en direct, F1 : les nombres nus que l'écran masque au Technicien.
+NOMBRES_NUS = {'Karim 12K': '12K', 'onduleur à 18 500': '18 500', 'marge de 20 %': '20 %',
+               'remise 5% accordée': '5%', 'Bennani 4500': '4500', 'Fixation, Karim 7 300': '7 300'}
+
+
 class RegleSansBaseTests(SimpleTestCase):
+    def test_f1_le_compte_rendu_se_rend_pour_celui_qui_l_ouvre(self):
+        from apps.installations import intervention_pdf
+        with mock.patch.object(intervention_pdf, '_rendre_compte_rendu',
+                               side_effect=lambda iv, prenoms: texte_libre.pour_document('Karim 12K')):
+            for demandeur, attendu in ((_compte(TECHNICIEN_PERMISSIONS), 'Karim'),
+                                       (_compte(['ventes_voir', 'prix_vente_voir']), 'Karim 12K')):
+                self.assertEqual(intervention_pdf.compte_rendu_pdf(None, demandeur=demandeur), attendu)
+            # La page publique du client ne nomme personne : inchangée.
+            self.assertEqual(intervention_pdf.compte_rendu_pdf(None, prenoms=True), 'Karim 12K')
+
     def test_l_expression_part_le_reste_de_la_phrase_demeure(self):
         lu = texte_libre.sans_montant(TEXTE, _compte(TECHNICIEN_PERMISSIONS))
         self.assertEqual(
@@ -887,6 +903,35 @@ class AutresLecteursTests(_Socle, TestCase):
         # CHOIX (24/12) : document remis au client — aucun montant écrit,
         # quel que soit le profil qui l'imprime (Directeur compris).
         self.assertEqual(directeur.count('900 DH') + directeur.count('4 500'), 0)
+
+    def test_f1_compte_rendu_ouvert_par_le_technicien_sans_nombre_nu(self):
+        """F1 — ce que l'écran lui masque ne s'imprime pas ; le Directeur et la
+        porte publique du client gardent la détection stricte."""
+        from apps.installations import intervention_pdf
+        Installation.objects.filter(pk=self.inst.pk).update(acces_instructions='\n'.join(NOMBRES_NUS))
+        for texte in NOMBRES_NUS:
+            Reserve.objects.create(company=self.company, installation=self.inst,
+                                   intervention=self.iv, description=texte)
+        rendus = []
+
+        def capter(html):  # sans les images embarquées (« 12K » par hasard)
+            rendus.append(re.sub(r'base64,[A-Za-z0-9+/=]+', '', html))
+            return b'%PDF-test'
+        url = f'{BASE}/interventions/{self.iv.id}/compte-rendu/'
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            for user in (self.tech, self.directeur, self.tech):
+                self.assertEqual(_api(user).get(url).status_code, 200)
+            intervention_pdf.compte_rendu_pdf(self.iv, prenoms=True)
+        technicien, directeur, encore, public = rendus
+        for texte, nombre in NOMBRES_NUS.items():
+            for html in (technicien, encore):
+                self.assertNotIn(texte, html)
+                if '%' not in nombre:  # « 20 % » s'écrit aussi dans la mise en page
+                    self.assertNotIn(nombre, html)
+            for html in (directeur, public):
+                self.assertIn(texte, html)
+        self.assertIn('Bennani', technicien)
+        self.assertNotIn('1 DH', technicien)
 
     def test_b1_compte_rendu_du_bureau_sans_montant_dans_les_designations(self):
         """Garde de fusion B1 — la désignation saisie à la main s'imprime sans

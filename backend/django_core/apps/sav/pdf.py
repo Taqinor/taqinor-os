@@ -104,8 +104,17 @@ def _worksheet_payload(ticket, lire=_lu):
     }
 
 
-def rapport_intervention_pdf(ticket):
-    """Génère le PDF du rapport d'intervention (N45). Renvoie des octets PDF."""
+def rapport_intervention_pdf(ticket, demandeur=None):
+    """Génère le PDF du rapport d'intervention (N45). Renvoie des octets PDF.
+    ``demandeur`` : le compte qui l'ouvre ; sans le droit des prix, il n'y lit
+    rien que l'écran lui masque (``document_pour``). Rendu à chaque demande,
+    jamais gardé : aucun PDF ne passe d'un profil à l'autre."""
+    from core.texte_libre import document_pour
+    with document_pour(demandeur):
+        return _rendre_rapport(ticket)
+
+
+def _rendre_rapport(ticket):
     context = _company_context(company=ticket.company)
     client = ticket.client
     equipement = ticket.equipement
