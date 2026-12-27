@@ -38,6 +38,7 @@ vi.mock('../../../api/crmApi', () => ({
     // aucune touche ouverte ici → le script seul, comme avant.
     getRelanceEtapesLead: vi.fn(() => Promise.resolve({ data: { results: [] } })),
     getRelanceEtapeMessage: vi.fn(() => Promise.resolve({ data: {} })),
+    marquerRelanceEtapeFait: vi.fn(),
     getMessagePremiereTouche: vi.fn(() => Promise.resolve({ data: {} })),
     getLeadVisites: vi.fn(() => Promise.resolve({ data: { visites: [] } })),
     recontacterLead: vi.fn(),
@@ -711,6 +712,24 @@ describe('CAD152 — les tel: du rail ouvrent le panneau d’appel AVANT de comp
     expect(screen.queryByTestId('lw-appel-sans-touche')).not.toBeInTheDocument()
     fireEvent.click(within(screen.getByTestId('lw-appel-etapes-illisibles')).getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByTestId('lw-appel-sans-touche')).toBeInTheDocument()
+  })
+
+  it('issue notée et plus aucune touche : « Appel noté », jamais « Aucune étape » (A6-01)', async () => {
+    const touche = exempleContrat('crm', 'relance_etape_v2').results
+      .find((e) => e.statut === 'a_faire' && e.canal === 'appel')
+    crmApi.getRelanceEtapesLead.mockResolvedValueOnce({ data: { results: [touche] } })
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {} })
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    fireEvent.click(document.querySelector('a[href="tel:0612345678"]'))
+    const zone = await screen.findByTestId('lw-appel-touches')
+    fireEvent.click(await within(zone).findByRole('button', { name: /^Fait$/ }))
+    fireEvent.click(within(zone).getByRole('button', { name: 'Pas joint' }))
+    fireEvent.click(within(zone).getByRole('button', { name: 'Pas de réponse' }))
+    fireEvent.click(within(zone).getByRole('button', { name: 'Confirmer' }))
+    expect(await screen.findByTestId('lw-appel-note')).toHaveTextContent('Appel noté')
+    expect(screen.queryByTestId('lw-appel-sans-touche')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer et continuer' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('une réponse enregistrée depuis la modale rafraîchit la fiche (onAction refresh)', async () => {
