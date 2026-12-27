@@ -82,6 +82,22 @@ class DormantAccountsTests(TestCase):
         self.assertFalse(
             UserSession.objects.filter(user=old, revoked=False).exists())
 
+    def test_command_garde_le_dernier_directeur(self):
+        """D-CHL5-95 — tous les Directeurs sont dormants : le plus récemment
+        connecté reste actif, l'autre est désactivé."""
+        CompanyProfile.objects.create(company=self.company, dormant_days=90)
+        ancien, recent = (
+            UserFactory(company=self.company, username=nom, role_legacy='admin')
+            for nom in ('dir_ancien', 'dir_recent'))
+        self._session(ancien, 300)
+        self._session(recent, 120)
+        call_command('desactiver_comptes_dormants',
+                     '--company', str(self.company.id))
+        ancien.refresh_from_db()
+        recent.refresh_from_db()
+        self.assertFalse(ancien.is_active)
+        self.assertTrue(recent.is_active)
+
     def test_command_zero_threshold_noop(self):
         CompanyProfile.objects.create(company=self.company, dormant_days=0)
         u = UserFactory(company=self.company, username='keep')

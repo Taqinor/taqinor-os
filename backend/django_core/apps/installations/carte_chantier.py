@@ -541,6 +541,10 @@ DOSSIER_A_RENSEIGNER = 'à renseigner'
 DOSSIER_REFUSE = 'refusé'
 
 
+# D-CHL5-99 — le détail d'un dossier parti chez l'autorité, pas encore approuvé.
+DOSSIER_DEPOSE_NON_APPROUVE = 'déposé, pas encore approuvé'
+
+
 def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     """``(en règle ?, détail)`` : LA règle de l'état du dossier réseau, pour la
     fiche, la carte, le Matériel, le Planning, la Réception et
@@ -560,7 +564,7 @@ def verdict_du_dossier(statut, refuse=False, non_concerne=False):
         return False, DOSSIER_REFUSE
     if statut in _STATUTS_CHANTIER_APPROUVES:
         return True, str(Dossier(statut).label)
-    return False, 'déposé, pas encore approuvé' if statut == Dossier.DEPOSE else 'à déposer'
+    return False, DOSSIER_DEPOSE_NON_APPROUVE if statut == Dossier.DEPOSE else 'à déposer'
 
 
 def raison_du_dossier(statut):

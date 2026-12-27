@@ -6,6 +6,7 @@ Lecture tout rôle, écriture responsable/admin. Multi-tenant via ``TenantMixin`
 la livraison référencée est validée tenant. Cross-app : ``records.Attachment``
 (foundation) en string-FK.
 """
+from django.db import transaction
 from django.utils import timezone
 
 from rest_framework.exceptions import ValidationError
@@ -15,6 +16,7 @@ from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 
 from ..models import PreuveLivraison
+from ..photos_pv import exiger_retirable
 from ..serializers import PreuveLivraisonSerializer
 from . import _openapi as oa
 
@@ -77,4 +79,9 @@ class PreuveLivraisonViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin,
 
     def perform_update(self, serializer):
         self._check_tenant(serializer)
-        serializer.save(company=self.request.user.company)
+        avant = serializer.instance.photo
+        apres = serializer.validated_data.get('photo', avant)
+        with transaction.atomic():
+            if avant is not None and apres != avant:  # D-CHL5-96
+                exiger_retirable(avant, request=self.request, remplacee=True)
+            serializer.save(company=self.request.user.company)

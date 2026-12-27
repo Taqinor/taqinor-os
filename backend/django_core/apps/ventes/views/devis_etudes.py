@@ -163,7 +163,7 @@ class DevisEtudesActionsMixin:
         Même verrou de ligne que le PATCH (QJR223)."""
         from ..domain import overrides as registre_overrides
         from ..domain.modifiabilite import (
-            debut_de_geste_devis, fin_de_geste_devis)
+            debut_de_geste_devis, fin_de_geste_devis, trace_si_change)
         from ..domain.verrou_devis import toucher
 
         devis = self.get_object()
@@ -177,13 +177,14 @@ class DevisEtudesActionsMixin:
                 {'chemin': registre_overrides.MSG_CHEMIN_INCONNU},
                 status=status.HTTP_400_BAD_REQUEST)
         avant_geste = debut_de_geste_devis(devis, request.user)
-        with transaction.atomic():
-            devis = registre_overrides.relire_verrouille(devis)
-            registre_overrides.ecrire_colonne(
-                devis, registre_overrides.regenerer(devis, chemin))
-        self._rafraichir_etudes_apres_surcharge(devis)
-        fin_de_geste_devis(devis, request.user, avant=avant_geste,
-                           objet='surcharges')
+        with trace_si_change(devis, request):
+            with transaction.atomic():
+                devis = registre_overrides.relire_verrouille(devis)
+                registre_overrides.ecrire_colonne(
+                    devis, registre_overrides.regenerer(devis, chemin))
+            self._rafraichir_etudes_apres_surcharge(devis)
+            fin_de_geste_devis(devis, request.user, avant=avant_geste,
+                               objet='surcharges')
         toucher(devis)
         reponse = self._overrides_reponse(devis, chemins_regeneres=(chemin,))
         reponse['updated_at'] = _jeton(devis)
@@ -234,7 +235,7 @@ class DevisEtudesActionsMixin:
         """
         from ..domain import overrides as registre_overrides
         from ..domain.modifiabilite import (
-            debut_de_geste_devis, fin_de_geste_devis)
+            debut_de_geste_devis, fin_de_geste_devis, trace_si_change)
         from ..serializers import OverridesSerializer
 
         devis = self.get_object()
@@ -252,18 +253,19 @@ class DevisEtudesActionsMixin:
         serializer = OverridesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         avant_geste = debut_de_geste_devis(devis, request.user)
-        try:
-            with transaction.atomic():
-                devis = registre_overrides.relire_verrouille(devis)
-                registre = registre_overrides.fusionner(
-                    devis, serializer.validated_data, utilisateur=request.user)
-                registre_overrides.ecrire_colonne(devis, registre)
-        except ValueError as exc:
-            return Response({'detail': str(exc)},
-                            status=status.HTTP_400_BAD_REQUEST)
-        self._rafraichir_etudes_apres_surcharge(devis)
-        fin_de_geste_devis(devis, request.user, avant=avant_geste,
-                           objet='surcharges')
+        with trace_si_change(devis, request):
+            try:
+                with transaction.atomic():
+                    devis = registre_overrides.relire_verrouille(devis)
+                    registre = registre_overrides.fusionner(
+                        devis, serializer.validated_data, utilisateur=request.user)
+                    registre_overrides.ecrire_colonne(devis, registre)
+            except ValueError as exc:
+                return Response({'detail': str(exc)},
+                                status=status.HTTP_400_BAD_REQUEST)
+            self._rafraichir_etudes_apres_surcharge(devis)
+            fin_de_geste_devis(devis, request.user, avant=avant_geste,
+                               objet='surcharges')
         toucher(devis)
         reponse = self._overrides_reponse(devis)
         reponse['updated_at'] = _jeton(devis)
@@ -458,6 +460,7 @@ class DevisEtudesActionsMixin:
         deux autres tailles ne sont pas touchées, marqueur ``ajuste`` compris.
         Aucune ligne, aucun total, aucun statut du devis ne bouge (règle #4).
         """
+        from ..domain.modifiabilite import trace_si_change
         from ..offres_tailles import enregistrer_config
         from ..serializers import OffreTailleEcritureSerializer
 
@@ -468,9 +471,10 @@ class DevisEtudesActionsMixin:
         serializer = OffreTailleEcritureSerializer(
             data=request.data, context={'company': devis.company})
         serializer.is_valid(raise_exception=True)
-        enregistrer_config(devis, serializer.validated_data['cle'],
-                           serializer.validated_data['config'],
-                           utilisateur=request.user)
+        with trace_si_change(devis, request):
+            enregistrer_config(devis, serializer.validated_data['cle'],
+                               serializer.validated_data['config'],
+                               utilisateur=request.user)
         return Response(self._offres_tailles_reponse(devis))
 
     @extend_schema(request=D.OffreTailleCleRequest,
@@ -485,6 +489,7 @@ class DevisEtudesActionsMixin:
         marqueur « ajustée ») : la dérivation moteur reprend la main. Les deux
         autres tailles restent intouchées, y compris leur propre marqueur.
         """
+        from ..domain.modifiabilite import trace_si_change
         from ..offres_tailles import lire_config_stockee, regenerer_taille
         from ..serializers import OffreTailleRegenerationSerializer
 
@@ -503,10 +508,11 @@ class DevisEtudesActionsMixin:
         # quand la régénération a lieu (une configuration est stockée pour
         # cette taille ; sinon ``regenerer_taille`` ne fait rien).
         cle = serializer.validated_data['cle']
-        if cle in lire_config_stockee(devis):
-            from ..domain.composition_imposee import effacer_marqueur
-            effacer_marqueur(devis)
-        regenerer_taille(devis, cle)
+        with trace_si_change(devis, request):
+            if cle in lire_config_stockee(devis):
+                from ..domain.composition_imposee import effacer_marqueur
+                effacer_marqueur(devis)
+            regenerer_taille(devis, cle)
         from ..domain.verrou_devis import toucher
         toucher(devis)
         reponse = self._offres_tailles_reponse(devis)

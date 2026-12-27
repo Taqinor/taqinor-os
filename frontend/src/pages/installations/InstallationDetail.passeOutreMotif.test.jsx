@@ -6,6 +6,7 @@ import api from '../../api/axios'
 import { CHAMP_MOTIF_PASSE_OUTRE, ENTETE_PASSE_OUTRE } from '../../lib/passeOutre'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* Décision du fondateur (25/12/2026) — le motif du passe-outre est FACULTATIF, tracé s'il est
    écrit, jamais exigé ; écrit, il part TOUJOURS avec le geste (`motif_passe_outre`, corps).
@@ -35,6 +36,7 @@ const DIRECTEUR = {
 }
 const MOTIF = 'Erreur de saisie à la clôture'
 const MARQUE = { detail: 'Ce chantier est clôturé.', passe_outre: 'directeur', passe_outre_effet: 'Le changement sera inscrit au journal.' }
+const APERCU = { ...reponseContrat('installations', 'chantier_changement_client').data, a_reemettre: ['Attestation témoin'] }
 const SANS_MOTIF_REOUVERTURE = { statut: ['Réouverture refusée : un motif de réouverture est obligatoire.'] }
 
 let chantier
@@ -49,6 +51,7 @@ const repondre = (config, status, data) => {
 }
 const transport = async (config) => {
   if (config.method === 'get') {
+    if (config.url.endsWith('/changement-client/')) return repondre(config, 200, APERCU)
     return repondre(config, 200, /\/installations\/chantiers\/\d+\/$/.test(config.url) ? { ...chantier } : [])
   }
   const corps = typeof config.data === 'string' ? JSON.parse(config.data) : (config.data ?? {})
@@ -72,6 +75,14 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); api.defaults.adapter = adapterAvant })
 
+// D-CHL5-94 — le client se change par son dialogue, une fois lu ce qui va suivre.
+const corrigerLeClient = async (user) => {
+  await user.click(await screen.findByRole('button', { name: 'Corriger le client' }))
+  await screen.findByRole('option', { name: 'Client B' })
+  await user.selectOptions(screen.getByLabelText('Nouveau client'), '13')
+  await screen.findByText('Attestation témoin')
+  await user.click(screen.getByRole('button', { name: 'Changer le client' }))
+}
 // Le dialogue commun, UNE fois : motif proposé « (facultatif) », « Passer outre » offert sans lui.
 const passerOutre = async (user, motif = MOTIF) => {
   const boite = await screen.findByRole('alertdialog', { name: /Passer outre/ })
@@ -97,8 +108,7 @@ describe('Fiche chantier, Directeur — le motif écrit du passe-outre part touj
   it('client d’un chantier clôturé', async () => {
     const user = userEvent.setup()
     renderInstallationDetail({ ...chantier }, DIRECTEUR)
-    await user.selectOptions(await screen.findByLabelText('Client'), await screen.findByRole('option', { name: 'Client B' }))
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await corrigerLeClient(user)
     await passerOutre(user)
     await motifArrive('patch', { client: 13 })
     expect(ecritures).toHaveLength(2)
@@ -154,8 +164,7 @@ describe('Fiche chantier, Directeur — le motif écrit du passe-outre part touj
   it('motif laissé vide : le geste passe, sans motif dans le corps et sans seconde fenêtre', async () => {
     const user = userEvent.setup()
     renderInstallationDetail({ ...chantier }, DIRECTEUR)
-    await user.selectOptions(await screen.findByLabelText('Client'), await screen.findByRole('option', { name: 'Client B' }))
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await corrigerLeClient(user)
     await passerOutre(user, '')
     await motifArrive('patch', { client: 13 }, '')
     expect(ecritures).toHaveLength(2)
@@ -165,8 +174,7 @@ describe('Fiche chantier, Directeur — le motif écrit du passe-outre part touj
     const user = userEvent.setup()
     cleRefusee = true
     renderInstallationDetail({ ...chantier }, DIRECTEUR)
-    await user.selectOptions(await screen.findByLabelText('Client'), await screen.findByRole('option', { name: 'Client B' }))
-    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await corrigerLeClient(user)
     await passerOutre(user)
     await waitFor(() => expect(ecritures).toHaveLength(3))
     expect(ecritures[1].corps).toEqual({ client: 13, [CHAMP_MOTIF_PASSE_OUTRE]: MOTIF })

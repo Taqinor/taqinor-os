@@ -279,8 +279,11 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
         preparation = preparation_chantier(installation, None)
     pret = preparation['pret_a_poser']
     from .prochaine_action import liste_a_renseigner
+    from .carte_chantier import DOSSIER_DEPOSE_NON_APPROUVE
+    # D-CHL5-99 — le dossier coché dès « Déposé » reste dit tant qu'il n'est pas approuvé.
     manquants = {p['cle']: p for p in pret['points']
-                 if not p['ok'] and not liste_a_renseigner(p['cle'], p['valeur'])}
+                 if (not p['ok'] or p['valeur'] == DOSSIER_DEPOSE_NON_APPROUVE)
+                 and not liste_a_renseigner(p['cle'], p['valeur'])}
     raisons = ['Acompte non reçu'] if 'acompte' in manquants else []
     if not lignes:
         raisons.append('Nomenclature vide')

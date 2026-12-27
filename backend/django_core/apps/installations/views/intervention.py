@@ -41,7 +41,7 @@ from ..serializers import (
 )
 from ..services import enregistrer_reverification, lever_reserve_chantier
 from .. import field_services, journee_terrain
-from .. import field_capture
+from .. import field_capture, textes_json
 from .. import field_sync, nom_client, selectors_recette
 from ..calendrier_interventions import colonnes_du_calendrier
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
@@ -917,8 +917,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         slots = field_services.active_shotlist(interv.company)
         by_slot = field_services.pieces_lisibles_par_creneau(interv, request.user)
         metas = field_services.metas_photos_intervention(interv)
-        supprimables = intervention_liens.photos_supprimables(
-            self, interv, [att for pieces in by_slot.values() for att in pieces])
+        toutes = [att for pieces in by_slot.values() for att in pieces]
+        figees = intervention_liens.raisons_photos_figees(toutes)
+        supprimables = intervention_liens.photos_supprimables(self, interv, toutes, figees)
 
         def photo_payload(att):
             return {
@@ -928,7 +929,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'mime': att.mime,
                 'created_at': att.created_at,
                 'uploaded_by_nom': nom_client.nom_personne(att.uploaded_by),
-                'peut_supprimer': att.id in supprimables,
+                'peut_supprimer': att.id in supprimables, 'photo_figee': figees.get(att.id),
                 # Revue chantier 26/10/2026 — géoloc + horodatages (additif).
                 **field_services.meta_photo_payload(metas.get(att.id)),
             }
@@ -1028,7 +1029,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             'filename': field_services.display_filename(att),
             'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
             'slot': slot_cle, 'phase': phase,
-            'peut_supprimer': att.id in intervention_liens.photos_supprimables(self, interv, [att]),
+            'peut_supprimer': att.id in intervention_liens.photos_supprimables(self, interv, [att], {}),
             'lat': geo['lat'], 'lng': geo['lng'], 'accuracy_m': geo['accuracy_m'],
             'horodatage_serveur': geo['horodatage_serveur'], 'client_ts': geo['client_ts'],
         }, status=status.HTTP_201_CREATED)
@@ -1057,9 +1058,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     @action(detail=True, methods=['post'], url_path='supprimer-photo',
             permission_classes=[IsResponsableOrAdmin])
     def supprimer_photo(self, request, pk=None):
-        """F7 — supprime une photo de l'intervention (objet + enregistrement).
+        """F7 — supprime une photo de l'intervention (``retirer_photo``).
         Corps : {"photo": <attachment_id>}. 403 : pièce au texte réservé."""
-        from apps.records.storage import delete_attachment
         interv = self.get_object()
         att = intervention_liens.photo_a_supprimer(interv, request)
         if att is None:
@@ -1069,8 +1069,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if refus is not None:
             return refus
         slot = field_services.libelle_creneau(field_services._slot_of_attachment(att), interv.company)
-        delete_attachment(att.file_key, liberee_par=(att,))  # ADOC200
-        att.delete()
+        intervention_liens.retirer_photo(interv, att, request.user)
         self._tracer_suppression(
             interv, f"Photo supprimée{(' — ' + slot) if slot else ''}", motif)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -1263,7 +1262,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             fields.append('designation')
         if 'caracteristiques' in request.data:
             propre, erreur = field_capture.valider_caracteristiques(
-                request.data.get('caracteristiques'))
+                textes_json.caracteristiques_a_valider(serial, request))
             if erreur:
                 return Response({'caracteristiques': erreur},
                                 status=status.HTTP_400_BAD_REQUEST)
@@ -1322,14 +1321,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if att is None:
             return Response({'detail': 'Photo inconnue.'},
                             status=oa.statut_inconnu(request.data.get('photo')))
-        drawing = request.data.get('drawing')
         ann, _ = PhotoAnnotation.objects.get_or_create(
             attachment=att, defaults={'company': interv.company,
                                       'created_by': request.user})
         if ann.company_id is None:
             ann.company = interv.company
-        if isinstance(drawing, list):
-            ann.drawing = drawing
+        ann.drawing = textes_json.dessin_a_ecrire(ann, request)
         ann.caption = intervention_liens.texte_garde(
             ann, 'caption', request.data.get('caption', ann.caption) or '', request)
         ann.probleme = bool(request.data.get('probleme', ann.probleme))
@@ -2151,7 +2148,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         interv = self.get_object()
         # ACHT37 — un GET n'écrit RIEN : la poussée des n° de série vers le
         # parc installé (F9) se fait à la clôture de l'intervention.
-        pdf_bytes = intervention_pdf.compte_rendu_pdf(interv)
+        pdf_bytes = intervention_pdf.compte_rendu_pdf(interv, demandeur=request.user)
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
         resp['Content-Disposition'] = (
             f'inline; filename="compte-rendu-intervention-{interv.id}.pdf"')
