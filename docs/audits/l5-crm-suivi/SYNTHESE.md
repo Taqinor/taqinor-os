@@ -4,8 +4,19 @@
 suivi et le cockpit d'équipe. La fiche du lead et la liste des leads sont à une autre session : ce qui les touche est marqué
 « demande à la session fiche ».
 
-**État.** Les quatre rounds sont lus en entier. Z7 (script d'appel) et Z8 (passage d'étape et contrôle), rendus en dernier, sont
-intégrés, mais aucun agent neuf ne les a recontrôlés.
+**Version 2 du 27/12 : ce qui a changé.**
+1. Un agent neuf a rouvert les pages de Z3, Z6, Z7 et Z8 : 63 constats confirmés, 13 en partie, 1 déformé (Z10). Huit exigences
+   passent de PROBABLE à FERME.
+2. Douze questions posées à notre code ont une réponse (CODE-06). Un changement d'étape fait à la main peut être défait.
+3. Un défaut neuf : « Reporter » décale les étapes suivantes sans vérifier l'heure. Elles peuvent tomber la nuit ou le week-end
+   (EX-71).
+4. Deux écrans existent déjà et ne sont pas à redessiner à côté : « Confier mes dossiers » et la « Liste froide » (Z11).
+5. Trois exigences sont fondues dans d'autres (EX-21, EX-49, EX-69) et trois s'ajoutent (EX-71 à EX-73). Les numéros des autres
+   n'ont pas bougé.
+6. Deux de nos mesures sont corrigées : le module Tâches est à 44 pixels sur ordinateur (52 sur téléphone), et une règle
+   générale impose déjà 44 pixels aux boutons sur un écran tactile (code relu).
+
+**État.** Rounds 1 à 5 lus en entier. Le round 6, un balayage de contrôle, est en cours.
 
 **D'où viennent les chiffres.** Chaque chiffre porte le code de son fichier.
 
@@ -15,9 +26,10 @@ intégrés, mais aucun agent neuf ne les a recontrôlés.
 | ÉCRAN | `comprendre/04-ecrans-reels.md` | nos écrans regardés sur l'ERP d'essai |
 | GESTES | `comprendre/05-taches-comptees.md` | trois tâches, gestes comptés |
 | CODE | `comprendre/01-moteur-serveur.md` et `comprendre/02-ecrans.md` | notre code lu, pas essayé |
+| CODE-06 | `comprendre/06-questions-au-code.md` | douze questions précises posées à notre code, lu et pas essayé |
 | Z4 | `recherche/Z4-mesures-de-nos-ecrans.md` | nos écrans mesurés dans le navigateur |
-| R1 à R7, Z2, Z3, Z6, Z7, Z8 | `recherche/` | ce que font et disent les autres ; « R1-2 » est le constat 2 du fichier R1 |
-| Z1, Z5 | `recherche/` | les deux recontrôles, faits par des agents neufs. Ils font foi sur les autres |
+| R1 à R7, Z2, Z3, Z6, Z7, Z8, Z11 | `recherche/` | ce que font et disent les autres ; « R1-2 » est le constat 2 du fichier R1 |
+| Z1, Z5, Z10 | `recherche/` | les trois recontrôles, faits par des agents neufs. Ils font foi sur les autres |
 
 Les comptes sont nommés « compte A, B, C, D ». Aucun nom de client n'apparaît.
 
@@ -30,22 +42,26 @@ Les comptes sont nommés « compte A, B, C, D ». Aucun nom de client n'apparaî
    tête » : aujourd'hui elle est en quatrième.
 2. **Le geste le plus fréquent est l'un des plus longs.** 998 messages sur 1 169 n'ont pas eu de réponse (PROD). Le noter
    demande 4 clics (GESTES). Les outils lus en demandent 1 ou 2, d'après leur documentation (Z2-6, non recontrôlé).
+   Le serveur accepte déjà de tout noter en un seul appel : c'est un travail d'écran (CODE-06).
 3. **On n'appelle presque jamais depuis l'ERP.** Le numéro y a été composé 23 fois, pour 1 143 appels notés (PROD). La
    commerciale appelle depuis son téléphone, et le numéro n'est pas sur la ligne (GESTES). Personne ne sait combien de fois le
    script est ouvert : ce n'est pas compté (Z7-1).
 4. **Les retards ne sont pas chez la personne qui travaille la file.** 49 étapes sont en retard, aucune chez le compte A, qui
    fait 90 % du travail (PROD). Un contrôle qui la surveille vise à côté.
 5. **342 échéances tombent à 18 h, quand presque personne ne travaille.** 39 étapes seulement ont été faites après 18 h
-   (PROD). Elles glissent au lendemain.
+   (PROD). Elles glissent au lendemain. 18 h est l'heure que le programme vise par défaut, pas une erreur (CODE-06).
 6. **Le week-end attend le lundi, et cela se voit au devis.** 69 demandes sont arrivées un week-end. Le premier geste vient
-   34,2 heures après en médiane. 46 % de ces demandes arrivent au devis, contre 61 % de celles des heures de travail (PROD).
-   C'est un lien, pas une preuve : ces clients sont peut-être moins décidés.
+   34,2 heures après en médiane, et 40 des 63 fiches étudiées ont attendu plus de 24 h. 46 % de ces demandes arrivent au
+   devis, contre 61 % de celles des heures de travail (PROD). C'est un lien, pas une preuve : ces clients sont peut-être moins
+   décidés.
 7. **Nos lignes sont deux fois trop hautes, et sept éléments s'y touchent.** 117 pixels sur ordinateur, 211 à 370 sur
-   téléphone (Z4). Notre module Tâches tient en 52 pixels (Z5).
+   téléphone (Z4). Notre module Tâches tient en 44 pixels sur ordinateur et 52 sur téléphone (code relu). Et après chaque geste,
+   la file entière est redemandée au serveur (CODE-06).
 8. **La même couleur dit « attention » et « cliquez ici ».** En thème sombre, l'or de l'alerte et l'or des boutons sont
    identiques (R7-36, confirmé par Z5). Deux textes sont trop pâles en thème clair (Z5).
 9. **On ne sait pas encore combien de dossiers sortent du suivi.** Un premier comptage en trouve 25 sans étape prévue, un second,
-   plus strict, en trouve 2 (PROD). L'écart n'est pas expliqué. Il faut recompter avant d'en faire une priorité.
+   plus strict, en trouve 2 (PROD). L'écart n'est pas expliqué. On connaît en revanche les chemins : le plus net est « Arrêter la
+   cadence », qui retire tout et ne repose rien (CODE-06).
 10. **Les chiffres célèbres de la vente ne tiennent pas.** « 5 minutes », « 80 % après 5 relances » : études d'éditeurs ou
     sondage de 1942 (R4-1 et R4-9, confirmés par Z5). Nos exigences partent de nos propres chiffres.
 
@@ -73,13 +89,30 @@ Les comptes sont nommés « compte A, B, C, D ». Aucun nom de client n'apparaî
 | Jamais appelées | 58 fiches sur 273 : 31 chez B, 16 chez A, 10 chez D |
 | Encore en retard | 49 étapes : 24 chez B, 16 chez D, 4 chez C, 5 sans responsable ; âge médian 13 jours. L'écart avec les 43 « ouvertes » n'est pas expliqué dans le fichier |
 | Sorties du suivi | non établi : 25 fiches récentes sans étape au premier comptage, 2 au second, avec un filtre plus strict |
-| Délai et contact | jointes au téléphone : 63 % avec un geste sous une heure, 56 % après 24 h (238 fiches) |
-| Délai et devis | arrivées au devis : 64 % sous une heure, 49 % après 24 h ; semaine aux heures de travail 61 %, week-end 46 % |
 | Appareil | ordinateur : 2 071 « Fait » ; téléphone : 362 |
 | Notes | sur 342 étapes traitées (15 %), 27 caractères en médiane |
 | Réglages d'équipe | 2 équipes déclarées, 0 objectif, 0 absence |
 
-Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne sont tirés au sort, et les nombres sont petits.
+Ces taux sont des constats, pas des preuves : l'heure d'appel n'est pas tirée au sort.
+
+**Le délai change-t-il le résultat ?** 238 fiches arrivées entre 90 et 14 jours avant la lecture, sans l'import d'essai (PROD).
+
+| Premier geste | Fiches | Jointes au téléphone | Arrivées au devis |
+|---|---|---|---|
+| Moins d'une heure | 57 | 63 % | 64 % |
+| 1 à 4 heures | 21 | 71 % | 52 % |
+| 4 à 24 heures | 77 | 64 % | 53 % |
+| Plus de 24 heures | 67 | 56 % | 49 % |
+| Aucun geste noté | 16 | 0 | 31 % |
+
+| Arrivée de la demande | Fiches | Jointes au téléphone | Arrivées au devis |
+|---|---|---|---|
+| Semaine, 9 h à 18 h | 93 | 61 % | 61 % |
+| Semaine, hors heures | 82 | 56 % | 50 % |
+| Week-end | 63 | 57 % | 46 % |
+
+Joindre le client dépend peu du délai. Arriver au devis baisse quand on tarde. **C'est un lien, pas une cause** : les demandes du
+soir et du week-end viennent peut-être de gens moins décidés. Avec 3 signatures, on ne peut rien dire de la vente.
 
 ### 2.2 Les écrans mesurés (Z4, ÉCRAN)
 
@@ -95,6 +128,9 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 - Le cockpit mesure environ 79 000 pixels. Les blocs placés après la file sont à plus de 74 000 pixels : personne ne les voit
   (Z4).
 - La liste arrive en 3,7 secondes et pèse 598 kilo-octets pour 393 lignes (ÉCRAN).
+- Une seconde après chaque geste, la file entière est redemandée. Le suivi, lui, ne relit que la fiche touchée (CODE-06).
+- Les 32 pixels ont été mesurés dans un navigateur d'ordinateur rétréci. Sur un écran tactile, une règle générale impose
+  44 pixels (code relu). À mesurer sur un vrai téléphone.
 - L'ERP d'essai a beaucoup de vieux retards. Le nombre de lignes n'est pas celui de la production ; la hauteur d'une ligne et
   la place de la file, si.
 
@@ -112,7 +148,9 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
   série ou des cases cochées sans rien faire : on ne sait pas.
 - La vraie réponse du client sur WhatsApp : l'ERP ne lit pas WhatsApp.
 - La vraie durée et la vraie heure des appels : ils partent d'un téléphone.
-- D'où viennent les 100 appels sans issue (ancien écran, téléphone, autre chemin).
+- D'où viennent les 100 appels sans issue. Le serveur exige pourtant une issue pour fermer un appel (CODE-06).
+- Combien d'étapes tombent la nuit ou le week-end à cause d'un report (CODE-06).
+- Quand et où la commerciale utilise son téléphone (Z11).
 - Combien de fois le script d'appel est ouvert, et combien de réponses en sortent (Z7-1).
 - Ce que la commerciale pense de l'écran : personne ne le lui a demandé.
 - La file du cockpit sur téléphone : elle n'était pas chargée après 5 secondes (Z4).
@@ -121,7 +159,7 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 
 ## 3. Les trois axes, point par point
 
-« Confirmé » veut dire relu par un agent neuf (Z1 ou Z5). Sans mention, le constat n'est pas recontrôlé.
+« Confirmé » veut dire relu par un agent neuf (Z1, Z5 ou Z10). Sans mention, le constat n'est pas recontrôlé.
 
 ### 3.1 Fonctionnalités
 
@@ -130,19 +168,22 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 | Ce qui entre dans la file | Close y met les réponses et les appels manqués, plus ancien d'abord (R1-1, confirmé) | des étapes datées ; une demande de rappel ou un devis rouvert y crée déjà une ligne (CODE) | une réponse sur WhatsApp n'y entre que si on la note | un groupe « Le client nous attend », tout en haut |
 | Pourquoi la ligne est là | Salesloft montre le signal sur chaque tuile (R1-5, confirmé) | libellé d'étape et quatre pastilles (ÉCRAN) | il faut interpréter | une phrase : ce qui s'est passé, puis quoi faire |
 | Ordre de la file | Close : du plus ancien au plus récent (R1-1, confirmé) | retards d'abord, puis aujourd'hui par heure (code relu) | l'ordre n'est écrit nulle part | garder l'ordre, l'écrire en une phrase |
-| Fiche sans suite | Pipedrive en fait un état visible (R1-2, confirmé) ; Kommo : une prochaine action par dossier (R5-8, confirmé) | 25 ou 2 fiches récentes sans suite, selon le comptage (PROD) | on ne sait pas les compter | recompter ; une liste « Sans suite » dans le contrôle, sur une ligne si elle est vide |
-| Heure des étapes | GoHighLevel repose au créneau suivant (Z3-4) | 342 échéances à 18 h (PROD) | l'heure ne correspond pas au travail réel | la poser dans les heures travaillées (question 1) |
-| Demandes du week-end | conseil d'éditeurs : les traiter en premier (Z3-1) | 34,2 h d'attente médiane (PROD) | rien ne les distingue le lundi | groupe « Arrivées depuis vendredi soir » |
+| Fiche sans suite | Pipedrive en fait un état visible (R1-2, confirmé) ; Kommo : une prochaine action par dossier (R5-8, confirmé) | 25 ou 2 fiches selon le comptage (PROD) ; « Arrêter la cadence » ne repose rien (CODE-06) | une fiche peut rester vide | aucune fin sans suite ni décision ; une liste « Sans suite », à part des retards |
+| Heure des étapes | Apollo : le week-end passe au lundi, une heure fixée est gardée (Z3-4 bis, confirmé) | 342 échéances à 18 h (PROD) ; un report peut pousser les suivantes la nuit ou le week-end (CODE-06) | l'heure ne correspond pas au travail réel | étapes calculées dans les heures travaillées ; heure promise au client gardée (question 1) |
+| Demandes du week-end | conseil d'un éditeur : les traiter en premier (Z3-1, confirmé ; aucune mesure) | 34,2 h d'attente médiane (PROD) | rien ne les distingue le lundi | groupe « Arrivées depuis vendredi soir » |
 | Vieux retards | Outreach conseille le ménage ; un blog donne quatre décisions (R1-16, confirmé) | 49 étapes, 13 jours d'âge médian (PROD) | aucun geste de tri | sur la ligne : faire, reporter, confier, classer |
-| Absence | Salesloft décale les échéances entre deux dates (R1-20, confirmé) | le réglage existe ; 0 absence déclarée (PROD) | réglage inconnu ou introuvable | un geste daté, avec un relais |
+| Absence | Salesloft décale les échéances entre deux dates (R1-20, confirmé) ; aucun retour automatique trouvé (Z11-23) | dates, motif et remplaçant existent, mais aucune étape ne bouge (Z11) ; 0 absence déclarée (PROD) | l'absence cache le retard sans traiter le travail | dire ce qui tombe pendant l'absence ; reporter au retour, sauf les rappels promis |
+| Passer la main | Pipedrive : un compte fermé garde ses dossiers (Z11-19) | « Confier mes dossiers » existe : tout ou rien, sans retour (Z11) ; une étape n'a pas de responsable propre | on ne peut pas confier une partie | choisir les fiches à confier ; signaler les comptes fermés |
+| Dossiers froids | ServiceTitan sépare jamais tenté, injoignable, contacté (Z11-11) | la « Liste froide » existe : 10 proposés, 30 au plus ; elle ne montre rien avant la prise (Z11) | on prend à l'aveugle | voir la liste avant de prendre |
 | Client qui répond | l'arrêt automatique vaut surtout pour l'e-mail ; WhatsApp nulle part (R1-17, en partie) | la réponse se note depuis une étape ouverte | rien pour une réponse hors plan depuis la file | « Il a répondu », en deux gestes, sur toute ligne |
 | Issue d'un appel | HubSpot : liste courte (R1-21, confirmé) ; Outreach dit ce que l'issue déclenche (R1-22, confirmé) | la suite est annoncée ; 100 appels sans issue (PROD) | une porte laisse passer | aucun appel fermé sans issue |
 | Message envoyé | aucun des quatre outils étudiés ne fait saisir « sans réponse » (Z2-3) | réponse à choisir parmi 7 (GESTES) | on saisit un non-événement 998 fois | un seul geste (question 4) |
 | Devis rouvert | Aurora signale chaque ouverture (R2-1, confirmé) | une seule étape posée, jamais doublée (code relu) | rien ne distingue un devis périmé rouvert | le dire sur la ligne |
-| Changement d'étape | HubSpot avance sur une preuve de contact (Z8-1) ; aucune page lue ne montre de message (Z8-8) | la réponse fait avancer la fiche (CODE) | la personne ne le voit pas toujours | le dire après coup, avec « Annuler » |
-| Passage au Froid | aucune mise en dormant automatique par défaut dans les pages lues (Z8-1) | cinq chemins automatiques, dont un sans raison écrite (CODE) | sortie muette | toujours une raison, et une liste des sorties récentes |
+| Changement d'étape | HubSpot avance d'office sur une preuve de contact (Z8-1, confirmé) ; aucune page lue ne montre de message (Z8-8, confirmé) | la réponse fait avancer la fiche, aucun message ne le dit (CODE-06) | la personne ne le voit pas | le dire après coup, avec « Annuler » |
+| Choix fait à la main | HubSpot n'y touche plus après un recul (Z8-2, confirmé) | un recul ou un Froid posé à la main peut être défait (CODE-06) | la machine écrase la personne | le choix de la personne tient |
+| Passage au Froid | aucune mise en dormant automatique par défaut dans les pages lues (Z8-1, confirmé) | six familles de passages automatiques (CODE-06), dont un sans raison écrite (CODE) | sortie muette | toujours une raison, et une liste des sorties récentes |
 | Retards dans le contrôle | Salesloft oublie ceux qui restent ouverts (R1-24, confirmé) | deux calculs peuvent se contredire pendant un congé (CODE) | chiffre discutable | compter l'encore ouvert, un seul calcul |
-| Contrôle par exceptions | Pipedrive et HubSpot : vues « sans activité » toutes faites (Z8-16) | contrôle présent ; il ne mène qu'à la fiche (CODE) | on constate, on n'agit pas | chaque liste permet d'agir |
+| Contrôle par exceptions | Pipedrive : retards et dossiers sans suite, deux cartes d'un même onglet (Z8-16, en partie) | contrôle présent ; il ne mène qu'à la fiche (CODE) | on constate, on n'agit pas | chaque liste permet d'agir |
 | Résumé du matin | HubSpot : court, à 8 h, jours ouvrés (R1-26, confirmé) | un avis part à 8 h 30, sans parler des étapes de la file (CODE) | il manque l'essentiel | un message court sur la file ; rien s'il n'y a rien |
 
 ### 3.2 Facilité d'usage
@@ -155,19 +196,20 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 | Reporter | Close : jours nommés, week-ends sautés (Z2-10) ; Attio : Demain, Semaine prochaine (R1-11, confirmé) | 4 gestes, 9 h par défaut (GESTES) | pas de choix rapide | boutons datés en clair |
 | Après un geste | Zendesk ouvre le suivant (R6-1, confirmé) ; Close et HubSpot offrent « suivant » (R6-3, confirmé) | rien ne se passe (GESTES) | on cherche sa ligne | la suivante est marquée, on reste libre |
 | Voir la fiche | liste plus panneau à côté (R6-6, confirmé) | cliquer sur le nom quitte la file, sans retour (ÉCRAN) | on perd sa place | panneau à côté, file intacte |
-| Se corriger | fenêtres d'annulation observées de 5 à 30 secondes (R6-10, confirmé) | annulation 24 h, sauf dans la file où elle s'arrête à la session (CODE) | on ne la trouve plus | bandeau, plus liste « Fait aujourd'hui » |
+| Se corriger | fenêtres d'annulation observées de 5 à 30 secondes (R6-10, confirmé) | annulation 24 h, refusée dans plusieurs cas ; dans la file, elle s'arrête à la session (CODE-06) | on ne la trouve plus, ou elle refuse | bandeau, plus liste « Fait aujourd'hui » |
 | Clavier | Close se traite sans souris (R1-10, confirmé) | aucun raccourci (GESTES) | — | quelques touches, jamais pour fermer ou archiver |
-| Téléphone | cibles de 1 cm (NN/g), 48 dp (Android), 44 pt (Apple) (R6-30, confirmé) | 32 pixels ; une à deux lignes par écran (Z4) | sous les trois repères | vraie version téléphone de la ligne |
-| Pendant l'appel | l'issue se note au même endroit que le script chez HubSpot et Close (Z7-7) ; réponses à cocher chez noCRM (Z7-20) | numéro et issues tout en bas (CODE) ; un message à l'écran par réponse (Z7) | long défilement, bruit | numéro et issues toujours visibles ; cocher sans bruit |
-| Forme du script | une trame à parcourir, pas un texte à réciter (Z7-10) ; Close se passe de texte (Z7-5) | cinq questions au plus, votre décision du 21/09 (Z7) | peu lisible en parlant | raison de l'appel et trois repères sous la ligne en cours ; le script entier à un clic |
-| Rien à faire, chargement, panne | dire l'état, proposer un geste (R6-20, confirmé) ; forme grise pendant l'attente (R6-21, confirmé) | même phrase pour « rien » et « filtré » ; des blocs s'effacent en silence (CODE) | on croit avoir fini | trois états, trois textes, un « Réessayer » |
-| Longue liste | — (aucune référence recontrôlée) | 393 lignes dessinées d'un coup (Z4) | 3,7 s d'attente (ÉCRAN) | n'afficher que le nécessaire |
+| Téléphone | cibles de 1 cm (NN/g), 48 dp (Android), 44 pt (Apple) (R6-30, confirmé) | une à deux lignes par écran (Z4) ; boutons à remesurer sur un vrai téléphone | trop peu de lignes | vraie version téléphone de la ligne |
+| Retour d'appel | Pipedrive sur iPhone ne pose la question que si l'appel a décroché (Z11-1) | aucune question au retour ; 675 appels sur 1 143 ne décrochent pas (PROD) | l'essai se note à la main | la question vient toujours, « Pas de réponse » en premier |
+| Pendant l'appel | l'issue se note au même endroit que le script chez HubSpot et Close (Z7-7, confirmé) ; réponses à cocher chez noCRM (Z7-6, confirmé) | numéro et issues tout en bas (CODE) ; un message à l'écran par réponse (Z7) | long défilement, bruit | numéro et issues toujours visibles ; cocher sans bruit |
+| Forme du script | une trame à parcourir, pas un texte à réciter (Z7-10, confirmé) ; Close se passe de texte (Z7-5, confirmé) | cinq questions au plus, votre décision du 21/09 (Z7) | peu lisible en parlant | forme courte sous la ligne en cours pour l'habituée ; script entier ouvert pour une recrue |
+| Rien à faire, chargement, panne | dire l'état, proposer un geste (R6-20, confirmé) ; forme grise pendant l'attente (R6-21, confirmé) | même phrase pour « rien » et « filtré » ; des blocs s'effacent en silence (CODE) ; pas de « Réessayer » au premier chargement (CODE-06) | on croit avoir fini | trois états, trois textes, un « Réessayer » |
+| Longue liste | — (aucune référence recontrôlée) | 393 lignes dessinées d'un coup (Z4), et toute la liste redemandée après chaque geste (CODE-06) | 3,7 s d'attente (ÉCRAN) | n'afficher que le nécessaire ; après un geste, ne relire que la fiche touchée |
 
 ### 3.3 Beauté
 
 | Point | Les meilleurs | TAQINOR | Écart | Proposition |
 |---|---|---|---|---|
-| Hauteur de ligne | Carbon : 24 à 64 pixels, 64 pour deux lignes de texte (R6-15, confirmé) | 117 ; notre module Tâches : 52 (Z4, Z5) | presque le double | 64 au plus, 52 visés |
+| Hauteur de ligne | Carbon : 24 à 64 pixels, 64 pour deux lignes de texte (R6-15, confirmé) | 117 (Z4) ; notre module Tâches : 44 sur ordinateur, 52 sur téléphone (code relu) | presque le double | 64 au plus |
 | Gestes sur la ligne | Front a caché ses actions : une quinzaine d'auteurs recomptés s'en plaignent (R7-20, confirmé) | 6 boutons, plus le nom (Z4) | trop, mais rien de caché | quatre gestes écrits, le reste dans un menu |
 | Couleur d'alerte | un seul rouge, sur l'urgent (R7-41, confirmé) | l'or de l'alerte est l'or des boutons (R7-36, confirmé) | l'œil ne trie pas | une couleur d'alerte à part |
 | Retard | Todoist replie la section (R7-4, confirmé) ; jamais la couleur seule (R7-40, confirmé) | « En retard » écrit deux fois par ligne (ÉCRAN) | mur de pastilles | une section comptée ; l'âge en mots |
@@ -209,19 +251,33 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 - **Corrigé dans nos propres chiffres** : « 191 fiches sans suite » est devenu 25, puis **2** avec un filtre plus strict (sans
   les clients qui ne veulent plus être contactés, sans l'import d'essai). L'écart entre 25 et 2 n'est pas expliqué (PROD).
   Aucune exigence ne s'appuie donc sur 191, 25 ou « 18 plans finis sans suite ».
+- **Retiré** : « 88 % d'enquêteurs ne notent pas un essai raté » (Z6-14). La question portait sur un logement où l'on ne frappe
+  pas, pas sur un appel composé (Z10). « Pas de réponse » en un geste tient par nos propres chiffres.
+- **Retiré** : « GoHighLevel repose une étape au créneau suivant » (Z3-4). Il ne retarde que des envois automatiques. Le précédent
+  est Apollo, pour le week-end seulement (Z10). **Déplacer une étape du soir est notre décision**, pas une pratique relevée.
+- **Retiré** : une voix sur les attentes sans date (Z3-12) et une sur les feuilles qui gênent (Z7-15) : un seul auteur chacune.
+- **Corrigé** : « le texte lu s'entend » a 3 auteurs clairs, pas 6 ; « utile au débutant » en a 4, pas 2 (Z7-15).
+- **Corrigé** : « chez HubSpot, un retard efface la prochaine activité » date de plaintes de 2018 à 2024. Pour les prospects, l'aide
+  actuelle dit l'inverse (Z8-15).
+- **Corrigé** : garder la ligne après un échec n'est pas une pratique établie. Un outil lu la fait disparaître (Z6-12). C'est notre
+  choix.
 
 ### 4.3 Contradictions entre rapports, et comment on tranche
 
 | Sujet | Les deux versions | Décision |
 |---|---|---|
 | Hauteur d'une ligne | 150 pixels (ÉCRAN) ; 117 (Z4) | 117 pour la ligne. Une étape occupe environ 185 pixels au cockpit, avec « Arrêter la cadence » et les marges (calcul : 72 700 / 393) |
-| Hauteur visée | 56 à 64 (R6, R7) ; 52 chez nous (Z5) | 64 au plus, car deux lignes de texte ; 52 si une seule suffit |
+| Hauteur visée | 56 à 64 (R6, R7) ; 52 chez nous (Z5) ; 44 sur ordinateur (code relu) | 64 au plus, car deux lignes de texte ; le gabarit Tâches si une seule suffit |
 | Nombre de gestes visibles | deux (R6) ; quatre (R7) | quatre, car les plaintes chez Front visent les gestes cachés. À essayer en maquette |
 | Place de la file | « en tête » (votre décision, `BRIEF-COMMUN.md`) ; quatrième (code du 30/09) | en tête. C'est un écart à corriger, pas une question |
 | Bouton « Appeler » grisé | motif caché dans une bulle (ÉCRAN) ; motif écrit dessous (CODE) | le code relu l'écrit bien sous les boutons. À revoir à l'écran, sans exigence |
-| Annulation chez nous | non trouvée (Z2) ; 24 heures (CODE) | elle existe. Le problème est qu'on ne la retrouve pas |
+| Annulation chez nous | non trouvée (Z2) ; 24 heures (CODE) ; refusée dans plusieurs cas (CODE-06) | elle existe, on ne la retrouve pas, et elle refuse quand la réponse a arrêté le plan ou mis au Froid |
 | « Passer » et « Sauter » | employés l'un pour l'autre | « Passer » ne fait rien, « Sauter » ferme l'étape. Deux mots, deux places |
-| Passages automatiques vers le Froid | sept portes, puis cinq (Z8) | cinq sont automatiques (CODE). À recompter avant de construire |
+| Passages automatiques vers le Froid | sept portes, puis cinq (Z8) ; la liste de CODE-06 en montre six familles, dont un devis expiré | partir de la liste de CODE-06, un essai par ligne |
+| Place du clavier et bandeau « Annuler » | Carbon le donne au bandeau ; Angular le refuse (Z10) | le refuser : le clavier doit rester sur la ligne suivante |
+| Boutons au téléphone | 32 pixels (Z4) ; 44 imposés sur écran tactile (code relu) | mesurer sur un vrai téléphone avant de corriger |
+| Dossier immobile | au contrôle seulement (Z8-22) ; aussi dans la file (Close, Z8-5) | au contrôle : la file ne porte que des étapes datées |
+| « Absent, remplacé par » | absent de la première version de ce document ; existe dans le code (Z11) | compléter l'existant, ne rien redessiner à côté |
 | Le bouton « Appeler » « n'a servi que 23 fois » | première version de PROD ; correction du 27/12 | les 23 comptent le numéro composé dans l'ERP, pas l'ouverture du script |
 | Ligne basse et repères d'appel | 64 pixels au plus (R6, Z5) ; trois questions sous le numéro (Z7) | les repères ne se déplient que sous la ligne en cours ; les autres restent basses |
 | Aller à la suivante | ouverture automatique (Zendesk) ; au choix (Front, Close) | la suivante est marquée, jamais ouverte de force |
@@ -233,6 +289,10 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
   vide alors que des clients attendent. Il faut donc dire à l'écran que ce groupe dépend de ce qu'on note.
 - *Le contrôle est peut-être le mauvais remède.* Avec une personne qui fait 90 % du travail (PROD), réattribuer une fois les
   fiches des autres comptes réglerait l'essentiel (Z8).
+- *Un relais complet est du travail pour un cas rare.* 0 absence en 90 jours (PROD). Reporter au retour, sauf les rappels promis,
+  coûte moins et le client garde le même numéro (Z11).
+- *Une liste froide prend du temps aux demandes neuves.* Il en reste 58 jamais appelées (PROD). Aucune source ne compare les deux
+  (Z11).
 - *Rendre l'issue obligatoire peut faire écrire n'importe quoi.* Aucune étude ne le mesure dans la vente (Z6).
 
 **Facilité d'usage**
@@ -242,7 +302,9 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
   date précise reste donc au même niveau que les boutons rapides.
 - *Passer seul à la suivante enlève la liberté.* Un éditeur connu en ergonomie déconseille un ordre imposé (Z5).
 - *Le script gêne peut-être plus qu'il n'aide.* La commerciale connaît sans doute ses cinq questions (Z7). Il sert surtout à une
-  nouvelle recrue et aux dossiers professionnels ou agricoles. D'où la mesure avant de trancher (EX-30).
+  nouvelle recrue et aux dossiers professionnels ou agricoles. D'où deux formes, et la mesure avant de trancher (EX-30, EX-50).
+- *Refaire l'écran du téléphone peut coûter plus qu'il ne rend.* Il porte 362 « Fait » contre 2 071 sur ordinateur (PROD). Il
+  faut d'abord demander quand il sert (Z11).
 - *Retirer la ligne tout de suite paraît plus rapide.* Mais si l'enregistrement échoue, l'étape semble faite. Nous attendons
   la réponse du serveur.
 
@@ -262,7 +324,8 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 - **Axe** : F = fonctionnalités, U = facilité d'usage, B = beauté.
 - **Contrôle** : confirmé, en partie, non contrôlé, donnée de production, mesure (compté ou vu à l'écran), code lu.
 - **Force** : FERME = production, mesure, ou constat confirmé. PROBABLE = constat non contrôlé, ou code lu sans essai.
-  PARI = notre idée, sans référence.
+  PARI = notre idée, sans référence : il n'en reste aucune, l'unique (EX-21) est fondue dans EX-20.
+- **Numéros** : ils ne changent plus. EX-21 est fondue dans EX-20, EX-49 dans EX-51, EX-69 dans EX-42.
 - FERME prouve le problème ou la référence. **Les seuils de « fini quand » sont nos cibles**, pas des chiffres tirés d'études.
 - Les mesures se refont sur l'ERP d'essai, ordinateur 1440 × 900 et téléphone 390 × 844, en thème clair et en thème sombre.
 
@@ -270,28 +333,27 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 
 | N° | Axe | Sujet | Preuve et contrôle | Référence | Ce qu'on doit voir | Fini quand | Force | Décision |
 |---|---|---|---|---|---|---|---|---|
-| EX-01 | F | file | R1-1, R5-1 confirmés | Close, respond.io | un premier groupe « Le client nous attend » : réponse notée, rappel demandé, devis rouvert | ces lignes sont avant toutes les autres ; aucune ne sort sans un geste humain ; le groupe dit qu'il dépend de ce qu'on note | FERME | à garder |
-| EX-02 | F | file | R1-17 en partie ; l'ERP ne lit pas WhatsApp (GESTES) | HubSpot (arrêt à la réponse) | « Il a répondu » sur toute ligne, même hors plan | 2 gestes au plus ; la cadence s'arrête et l'écran le dit | PROBABLE | à garder |
+| EX-01 | F | file | R1-1, R5-1, Z6-1 confirmés | Close, respond.io | un premier groupe « Le client nous attend » : réponse notée, rappel demandé, devis rouvert | ces lignes sont avant toutes les autres ; aucune ne sort sans un geste humain ; le groupe dit qu'il dépend de ce qu'on note | FERME | à garder |
+| EX-02 | F | file | R1-17 en partie ; Z3-10 confirmé : l'arrêt automatique ne vaut que pour les canaux reliés, et le nôtre ne l'est pas (GESTES) | HubSpot, GoHighLevel (limites) | « Il a répondu » sur toute ligne, même hors plan | 2 gestes au plus ; la cadence s'arrête et l'écran le dit | FERME | à garder |
 | EX-03 | F | ligne | R1-5 confirmé | Salesloft Rhythm | une phrase dit pourquoi la ligne est là et quoi faire | 100 % des lignes ont cette phrase, 90 signes au plus | FERME | à garder |
 | EX-04 | F | file | R3-3 non contrôlé | Close (ordre fixe) | l'ordre de la file est écrit en une phrase | deux ouvertures de suite donnent le même ordre ; un geste ne déplace aucune autre ligne | PROBABLE | à garder |
-| EX-05 | F | contrôle | R1-2, R5-8 confirmés ; notre nombre n'est pas établi (25 ou 2, PROD) | Pipedrive, Kommo | une section « Sans suite », avec « Poser une suite », « Classer », « Attribuer » | elle ne compte ni les « ne plus contacter » ni les restes d'import ; son nombre égale un recomptage fait à part ; chaque fiche se traite sans quitter la liste | FERME | à garder |
-| EX-06 | F | passage d'étape | R1-18 confirmé ; chez nous, le trou reste à recompter (PROD) | noCRM, Pipedrive | un plan qui se termine laisse une suite ou une décision à prendre | un essai par plan : 0 fiche sans étape ni décision après la dernière étape | FERME | à garder, après recomptage |
-| EX-07 | F | file | production : 342 échéances à 18 h, 39 étapes faites après 18 h | GoHighLevel (fenêtre d'envoi, Z3-4) | aucun appel posé hors des heures décidées | 0 nouvelle étape d'appel hors de ces heures sur une semaine d'essai | FERME | à demander (question 1) |
-| EX-08 | F | file | production : 69 demandes le week-end, 34,2 h de médiane, 46 % au devis contre 61 % en heures de travail | conseil d'éditeurs (Z3-1) | le lundi, un groupe « Arrivées depuis vendredi soir », compté, avant les relances | toute demande neuve du week-end y est ; la plus ancienne en premier | FERME | à garder |
+| EX-05 | F | contrôle | R1-2, R5-8 confirmés ; Z8-15, Z8-16 en partie ; notre nombre n'est pas établi (25 ou 2, PROD) | Pipedrive, Kommo | une section « Sans suite », avec « Poser une suite », « Classer », « Attribuer » | une fiche en retard n'y figure pas : le retard reste sa prochaine action ; ni « ne plus contacter », ni restes d'import ; le nombre égale un recomptage fait à part ; tout se traite sans quitter la liste | FERME | à garder |
+| EX-06 | F | passage d'étape | R1-18 confirmé ; code lu : « Arrêter la cadence » retire tout sans rien reposer ; deux autres chemins possibles (CODE-06) | noCRM, Pipedrive | une cadence qui finit ou qu'on arrête laisse une suite ou une décision à prendre | trois essais : arrêt à la main, devis envoyé avec une panne, fiche archivée puis restaurée ; 0 fiche ouverte sans étape ni décision | FERME | à garder |
+| EX-07 | F | file | production : 342 échéances à 18 h, 39 étapes faites après 18 h ; Z3-4 bis confirmé pour le week-end ; le soir est notre décision | Apollo (week-end au lundi, heure fixée gardée) | une étape calculée tombe dans les heures décidées ; une heure promise au client est gardée, même à 18 h 30 | sur une semaine d'essai, 0 étape calculée hors de ces heures et 100 % des heures promises inchangées | FERME | à demander (question 1) |
+| EX-08 | F | file | production : 34,2 h de médiane, 40 fiches sur 63 après 24 h, 46 % au devis contre 61 % en heures de travail (lien, pas cause) ; Z3-1 confirmé | everycatch (conseil, sans mesure) | le lundi, un groupe « Arrivées depuis vendredi soir », compté, avant les relances | toute demande neuve du week-end y est ; la plus ancienne en premier ; si un message a annoncé une heure de rappel, la ligne la montre | FERME | à garder |
 | EX-09 | F | ligne | production : 49 retards, âge médian 13 jours ; R1-16 confirmé | Outreach (ménage) | sur un retard ancien : faire, reporter, confier, classer | les 4 choix paraissent à partir de 5 jours ouvrés de retard ; rien ne se ferme seul | FERME | à garder |
-| EX-10 | F | cockpit d'équipe | production : 0 absence déclarée ; R1-20 confirmé | Salesloft (pause) | « Absent du… au…, remplacé par… » | en 4 gestes au plus ; l'écran annonce le nombre d'étapes touchées ; 0 retard compté pendant l'absence | FERME | à garder |
-| EX-11 | F | cockpit d'équipe | production : 0 retard chez A, 24 chez B, 16 chez D | Outreach, Kommo (R1-23 en partie) | chaque retard ouvert, par personne, avec « Confier à » | la liste s'ouvre en 1 geste et une étape change de main en 2 | FERME | à demander (question 2) |
-| EX-12 | F | script d'appel | production : 100 appels sans issue sur 1 143 | HubSpot (issues courtes, R1-21 confirmé) | tout appel fermé porte une issue | 0 appel sans issue sur les étapes neuves, quel que soit le chemin | FERME | à garder |
+| EX-10 | F | cockpit d'équipe | production : 0 absence déclarée ; R1-20 confirmé ; code lu : dates, motif et remplaçant existent, aucune étape ne bouge (Z11) | Salesloft (pause) | en déclarant l'absence : « 3 rappels promis et 12 étapes tombent pendant ces dates », avec « Reporter au retour » | 4 gestes au plus ; les rappels promis ne sont jamais reportés en lot ; 0 retard compté pendant l'absence ; la fiche garde son responsable | FERME | à garder |
+| EX-11 | F | cockpit d'équipe | production : 0 retard chez A, 24 chez B, 16 chez D ; R1-23 en partie ; code lu : la boîte « Confier mes dossiers » est tout ou rien (Z11) | Outreach, Kommo | chaque retard ouvert, par personne, avec « Confier ces fiches à », dans la boîte qui existe déjà | la liste s'ouvre en 1 geste ; des fiches choisies changent de main en 2, avec toutes leurs étapes | FERME | à demander (question 2) ; confier une étape seule exige un champ neuf : demande à la session fiche |
+| EX-12 | F | script d'appel | production : 100 appels sans issue sur 1 143, alors que le serveur l'exige (CODE-06) ; R1-21 confirmé | HubSpot (issues courtes) | tout appel fermé porte une issue | l'origine des 100 est trouvée ; 0 appel sans issue sur les étapes neuves, quel que soit le chemin | FERME | à garder |
 | EX-13 | F | script d'appel | R1-22 confirmé | Outreach | chaque réponse dit, avant le clic, ce qu'elle va poser | 100 % des réponses ont leur suite écrite, tirée de la table unique du parcours | FERME | à garder |
 | EX-14 | F | script d'appel | R3-2 non contrôlé | HubSpot (contre-exemple) | la réponse ne ferme que l'étape de la fiche ouverte, et la nomme | un essai sur une fiche à deux étapes n'en ferme qu'une | PROBABLE | à garder |
 | EX-15 | F | file | R2-1, R2-23 confirmés ; R2-4 en partie | Aurora, OpenSolar, Solargraf | « A rouvert son devis, 3 fois depuis hier », ou « devis jamais ouvert », dans la phrase de la ligne | 3 ouvertures donnent 1 ligne ; un devis périmé rouvert est dit « périmé » ; « jamais ouvert » ne crée pas d'étape | FERME | à garder |
 | EX-16 | F | report | production : 83 reports sur 112 convenus avec le client | Kommo (R5-11) | un rappel promis porte « promis au client, 15 h » | il monte en tête à l'heure dite ; un report en lot ne peut pas le déplacer | FERME | à garder |
 | EX-17 | F | report | production : 20 étapes reportées deux fois ou plus | aucune : personne ne compte les reports (R1-15 en partie) | « Reporté 2 fois, prévu au départ le 12 » | la première date reste visible sur la ligne et dans le contrôle | FERME | à garder |
-| EX-18 | F | report | Z6-5 non contrôlé | Help Scout, Missive | une étape reportée revient si une réponse du client est notée | une réponse notée avant la date ramène la ligne dans « Le client nous attend » | PROBABLE | à garder |
-| EX-19 | F | passage d'étape | Z8-1, Z8-8 non contrôlés | HubSpot (avance seul, sans le dire) | « Passée de Nouveau à Contacté, car le client a été joint », avec « Annuler » | le message paraît à chaque passage causé par un geste ; « Annuler » rend l'étape d'avant | PROBABLE | à garder |
-| EX-20 | F | passage d'étape | code lu : un chemin vers le Froid sans raison ; Z8-4 non contrôlé | Pipedrive (motif de perte) | toute sortie vers le Froid écrit sa raison | un essai par chemin automatique ; 0 raison vide | PROBABLE | à garder |
-| EX-21 | F | contrôle | Z8-1 non contrôlé ; l'écran est notre idée | aucune | « Passées au Froid ces 7 derniers jours », avec « Reprendre » | une fiche mise au Froid par le dernier réveil y figure avec sa raison | PARI | à garder |
-| EX-22 | F | passage d'étape | Z8-2, Z8-3 non contrôlés ; chez nous, à vérifier | HubSpot, GoHighLevel | l'étape choisie à la main n'est pas refaite par la machine | un événement ancien rejoué après un changement à la main ne bouge rien | PROBABLE | à garder, après lecture de notre code |
+| EX-18 | F | report | Z6-5 confirmé ; là-bas la réponse est lue, chez nous il faut la noter | Help Scout, Missive | une étape reportée revient si une réponse du client est notée | une réponse notée avant la date ramène la ligne dans « Le client nous attend » | FERME | à garder |
+| EX-19 | F | passage d'étape | Z8-1, Z8-8 confirmés ; code lu : aucun message, et la réponse du serveur ne porte pas l'étape (CODE-06) | HubSpot (avance d'office, sans le dire) | « Passée de Nouveau à Contacté, car le client a été joint », avec « Annuler » | le message paraît à chaque passage causé par un geste ; « Annuler » rend l'étape d'avant, ou dit pourquoi il ne peut pas | FERME | à garder |
+| EX-20 | F | passage d'étape | Z8-4 confirmé pour Pipedrive, Z8-7 confirmé ; code lu : un chemin vers le Froid sans raison (CODE) ; la liste est notre idée | Pipedrive (motif de perte) | toute sortie vers le Froid écrit sa raison, et le contrôle liste celles des 7 derniers jours avec « Reprendre » | un essai par chemin automatique de CODE-06 ; 0 raison vide ; une fiche mise au Froid par le dernier réveil est dans la liste | FERME | à garder |
+| EX-22 | F | passage d'étape | Z8-2, Z8-3 confirmés ; code lu : un Froid ou un recul posé à la main peut être défait (CODE-06) | HubSpot, GoHighLevel | l'étape choisie à la main tient | après un recul ou un Froid fait à la main, un devis expiré ou une fin de plan ne change rien ; seul un signe neuf du client la rouvre, et l'écran le dit | FERME | à garder ; s'il faut un champ neuf : demande à la session fiche |
 | EX-23 | F | contrôle | R1-24 confirmé ; code lu : pastille et filtre se contredisent en congé | Salesloft (contre-exemple) | un seul nombre de retards, qui compte ce qui est encore ouvert | bandeau, filtre et pastilles donnent le même nombre, congé compris | FERME | à garder |
 | EX-24 | F | contrôle | production : 2 313 faites, 484 retirées, 8 sautées ; R3-7 non contrôlé | HubSpot (plaintes) | faites, tentées sans joindre, reportées, sautées, retirées : à part | la somme égale le total dû ; chaque nombre ouvre sa liste | FERME | à garder |
 | EX-25 | F | contrôle | code lu : « joint » a deux sens ; deux calculs du premier contact | aucune | un mot, un calcul, sa définition au même endroit | le même nombre sur le cockpit, le contrôle et la vue d'équipe | PROBABLE | à demander (question 3) |
@@ -299,34 +361,36 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 | EX-27 | F | file | R1-26 confirmé ; code lu : l'avis de 8 h 30 ne parle pas des étapes | HubSpot | un message du matin : à faire, en retard, rappels promis | 1 message par jour ouvré au plus ; aucun s'il n'y a rien ; il ouvre la file | FERME | à garder |
 | EX-28 | F | téléphone | code lu : l'accueil mobile lit une autre liste | Close, Pipedrive (même liste partout) | la même file sur téléphone et ordinateur | même compte et même première ligne au même moment | PROBABLE | à garder |
 | EX-29 | F | script d'appel | code lu : les messages se règlent, pas les questions (CODE, Z7) | GoHighLevel, JustCall (textes préparés par un administrateur) | les questions du script viennent des paramètres, cinq au plus | changer une question dans les paramètres la change à l'écran ; une sixième est refusée avec son motif | PROBABLE | à garder |
-| EX-30 | F | script d'appel | code lu : l'ouverture du script n'est comptée nulle part (Z7-1) | aucune | on sait combien d'appels sont notés avec le script ouvert, et combien de réponses en sortent | le chiffre se lit après une semaine ; ce qui n'a pas servi en quatre semaines est proposé au retrait | PROBABLE | à garder |
+| EX-30 | F | script d'appel | Z7-1 confirmé : l'ouverture du script n'est comptée nulle part ; HubSpot la compte par personne (Z10) | HubSpot | on sait combien d'appels sont notés avec le script ouvert, et combien de réponses en sortent | le chiffre se lit après une semaine, sans classement de personnes ; ce qui n'a pas servi en quatre semaines est proposé au retrait | FERME | à garder |
+| EX-71 | F | report | code lu : « Reporter » décale les étapes suivantes du même écart, sans vérifier l'heure (CODE-06) ; pas compté en production | Apollo (week-end au lundi, Z3-4 bis confirmé) | après un report, les étapes suivantes restent dans les heures de travail | un appel de 18 h reporté au lendemain 9 h : 0 étape suivante la nuit, le samedi ou le dimanche, sauf celles prévues ces jours-là | PROBABLE | à garder |
+| EX-72 | F | liste froide | code lu : la carte ne montre aucun dossier avant la prise (Z11) ; Z11-11 non contrôlé | ServiceTitan | « Voir la liste » avant de prendre : nom, déjà appelé ou non, date du dernier signe du client | on lit la liste sans rien prendre ; ses comptes égalent ceux de la carte ; 1 à 30, 10 proposés, inchangé | PROBABLE | à garder |
+| EX-73 | F | cockpit d'équipe | production : 44 retards sur 49 chez B, C et D ; Z11-19 non contrôlé | Pipedrive (contre-exemple) | un compte fermé, ou sans activité, qui porte des dossiers est signalé, avec « Confier » | fermer un compte d'essai qui a des dossiers montre leur nombre et mène à la boîte qui existe déjà | PROBABLE | à garder |
 
 ### 5.2 Facilité d'usage
 
 | N° | Axe | Sujet | Preuve et contrôle | Référence | Ce qu'on doit voir | Fini quand | Force | Décision |
 |---|---|---|---|---|---|---|---|---|
 | EX-31 | U | file | mesure : 952, 1 713 et 1 545 pixels (Z4) ; décision du fondateur | Close | la file ouvre l'écran, pour tous les rôles | la première ligne est entière à l'ouverture, à moins de 320 pixels du haut sur ordinateur et 420 sur téléphone | FERME | à garder |
-| EX-32 | U | ligne | production : 998 messages sans réponse ; 4 clics (GESTES) | Close, Salesloft (Z2-6) | un message sans réponse se note en un toucher | 1 geste après l'envoi, sans « Confirmer », avec « Annuler » | FERME | à demander (question 4) |
+| EX-32 | U | ligne | production : 998 messages sans réponse ; 4 clics (GESTES) ; code lu : un seul appel au serveur suffit, aucun champ exigé (CODE-06) | Close, Salesloft (Z2-6, non contrôlé) | un message sans réponse se note en un toucher | 1 geste après l'envoi, sans « Confirmer », avec « Annuler » ; rien à changer côté serveur | FERME | à demander (question 4) |
 | EX-33 | U | ligne | production : numéro composé 23 fois dans l'ERP pour 1 143 appels | Pipedrive | le numéro est écrit sur la ligne | lisible sans clic ; 1 toucher compose sur téléphone ; 1 clic copie sur ordinateur | FERME | à garder |
-| EX-34 | U | script d'appel | production : 675 non joints ; au moins 4 clics (GESTES) ; Z7-8 non contrôlé | Close, Outreach | « Pas joint » se note depuis la ligne, sans ouvrir le script, et propose le WhatsApp prêt | 2 gestes au plus jusqu'au message ouvert ; rien ne part tout seul | FERME | à garder |
+| EX-34 | U | script d'appel | production : 675 non joints ; au moins 4 clics (GESTES) ; Z7-8 confirmé | Close, Outreach | « Pas joint » se note depuis la ligne, sans ouvrir le script, et propose le WhatsApp prêt | 2 gestes au plus jusqu'au message ouvert ; rien ne part tout seul | FERME | à garder |
 | EX-35 | U | report | mesure : 4 gestes, 9 h par défaut (GESTES) ; R1-11 confirmé | Close, Attio | des boutons datés : « demain », « lundi 4 », « dans une semaine », « date précise » | 2 gestes ; jours non travaillés absents ; heure prise dans les heures d'appel ; même choix par les deux chemins | FERME | à garder |
 | EX-36 | U | file | R6-1, R6-13 confirmés ; rien chez nous (GESTES) | Zendesk | après un geste, la ligne suivante est marquée | le clavier est sur elle ; elle reste au même endroit ; on peut aller ailleurs | FERME | à garder |
 | EX-37 | U | file | R1-3 confirmé | HubSpot | « Passer » va à la suivante sans rien écrire | aucun changement dans l'historique ; distinct de « Sauter » | FERME | à garder |
 | EX-38 | U | file | mesure : cliquer sur le nom quitte la file (ÉCRAN) ; R6-6 confirmé | guides NN/g et Apple | la fiche s'ouvre à côté, la file reste | fermer rend la même ligne, au même défilement, avec les mêmes filtres | FERME | demande à la session fiche (contenu du panneau) |
-| EX-39 | U | états | R6-10 confirmé ; Z6-11 non contrôlé ; annulation perdue à la fermeture (CODE) | Todoist, Gmail | un bandeau « Annuler », puis une liste « Fait aujourd'hui » avec « Rouvrir » | 5 gestes de suite se défont un par un, même après avoir fermé l'écran, pendant 24 h | FERME | à garder |
-| EX-40 | U | états | Z6-12 non contrôlé | Carbon | un enregistrement raté se voit sur la ligne | réseau coupé : la ligne reste, dit « non enregistré », garde réponse, note et date, propose « Réessayer » | PROBABLE | à garder |
-| EX-41 | U | états | règle du fondateur du 02/11 ; code lu : « Indisponible » sans geste | guide web.dev | une mise à jour ratée ne vide jamais la liste | l'ancienne liste reste, avec « à jour à 10 h 42 » et « Réessayer », sur la file, le suivi, la vue d'équipe et les chiffres | PROBABLE | à garder |
-| EX-42 | U | états | R6-20 confirmé ; même phrase pour deux cas (CODE) | NN/g, Primer | « tout est fait », « aucun résultat pour ce filtre » et « pas chargé » sont trois écrans | trois textes, trois gestes ; jamais « tout est fait » pendant un chargement ou après une panne | FERME | à garder |
-| EX-43 | U | états | mesure : 3,7 s pour 393 lignes (ÉCRAN), toutes dessinées (Z4) ; R6-21 confirmé | NN/g (formes grises) | la première ligne vient vite, une forme grise l'annonce | première ligne en moins de 1,5 s avec 393 lignes ; 50 lignes dessinées au plus à l'ouverture | FERME | à garder |
+| EX-39 | U | états | R6-10, Z6-10, Z6-11 confirmés ; code lu : 24 h, refus dans plusieurs cas, l'étape suivante non traitée est supprimée (CODE-06) | Angular, NN/g, Todoist | un bandeau « Annuler », puis une liste « Fait aujourd'hui » avec « Rouvrir » | le bandeau ne prend jamais le clavier et ne part pas seul ; 5 gestes de suite se défont un par un, même après avoir fermé l'écran, pendant 24 h ; un refus dit sa raison | FERME | à garder |
+| EX-40 | U | états | Z6-12 en partie : la saisie gardée est un principe, garder la ligne est notre choix ; code lu : ligne et saisie restent, pas de « Réessayer », avis coupé après 20 s (CODE-06) | NN/g (message près de la cause) | un enregistrement raté se voit sur la ligne | réseau coupé sur 3 lignes : chacune dit « non enregistré » et propose « Réessayer » ; après 20 s sans réponse, l'écran dit « peut-être enregistré » et vérifie avant de renvoyer | PROBABLE | à garder |
+| EX-41 | U | états | règle du fondateur du 02/11 ; code lu : la liste reste après un échec, mais le premier chargement raté n'offre aucun geste (CODE-06) | guide web.dev | une mise à jour ratée ne vide jamais la liste, un premier chargement raté se relance | l'ancienne liste reste, avec « à jour à 10 h 42 » ; « Réessayer » dans les deux cas, sur la file, le suivi, la vue d'équipe et les chiffres | PROBABLE | à garder |
+| EX-42 | U | états | R6-20, R7-26, Z6-13, Z6-16 confirmés ; même phrase pour deux cas (CODE) | NN/g, Primer, Close | « c'est fait pour aujourd'hui », « aucun résultat pour ce filtre » et « pas chargé » sont trois écrans | trois textes, trois gestes ; jamais « tout est fait » pendant un chargement ou après une panne ; ton calme, ni confettis ni reproche ; la suite de demain est annoncée | FERME | à garder |
+| EX-43 | U | états | mesure : 3,7 s pour 393 lignes (ÉCRAN), toutes dessinées (Z4) ; code lu : toute la liste redemandée 1 s après chaque geste, aucune page (CODE-06) ; R6-21 confirmé ; règle du fondateur du 02/11 | NN/g (formes grises) | la première ligne vient vite ; un geste ne relit que la fiche touchée | première ligne en moins de 1,5 s avec 393 lignes ; 50 lignes dessinées au plus à l'ouverture ; 0 relecture de la liste entière après un geste | FERME | à garder |
 | EX-44 | U | file | R1-10, R6-12 confirmés ; aucun raccourci (GESTES) | Close | monter, descendre, ouvrir, passer, aide par « ? » | la file se parcourt sans souris ; lettres écrites sur les boutons ; désactivable ; aucune touche ne ferme, n'archive ni n'arrête | FERME | à garder |
-| EX-45 | U | téléphone | mesure : boutons de 32 pixels (Z4) ; R6-30 confirmé | Android, Apple | des boutons assez grands pour le pouce | 44 pixels au moins, 8 d'écart, sur tout le parcours | FERME | à garder |
+| EX-45 | U | téléphone | R6-30 confirmé ; 32 pixels mesurés en fenêtre rétrécie (Z4), 44 imposés sur écran tactile (code relu) | Android, Apple | des boutons assez grands pour le pouce | mesuré sur un vrai téléphone : 44 pixels au moins, 8 d'écart, sur tout le parcours | FERME | à garder |
 | EX-46 | U | téléphone | mesure : 211 à 370 pixels par ligne (Z4) ; 362 « Fait » au téléphone (PROD) | Pipedrive (R1-28 confirmé) | une ligne pensée pour le téléphone | 140 pixels au plus par ligne ; 4 lignes visibles une fois la file en haut | FERME | à garder |
-| EX-47 | U | téléphone | R1-29 en partie ; R6-8, Z2-1, Z7-3 non contrôlés | HubSpot mobile | au retour de l'appel, la même ligne et la même question sont là, avec « Alors, cet appel ? » | essai sur un vrai téléphone, avec un vrai appel ; fermer ne note rien | PROBABLE | à garder |
-| EX-48 | U | script d'appel | mesure : long défilement (GESTES) | HubSpot, Close (Z7-7) | numéro et issues restent visibles pendant tout le script | 0 défilement pour composer ou noter l'issue, sur les deux tailles d'écran | FERME | à garder |
-| EX-49 | U | script d'appel | code lu : seule la note de « Fait » est gardée ; R3-8 non contrôlé | HubSpot (brouillon, Z7-6) | fermer le script par erreur ne perd rien | réponses, note et date reviennent à la réouverture | PROBABLE | à garder |
-| EX-50 | U | script d'appel | Z7-10, Z7-13 non contrôlés | Aircall, noCRM | sous la ligne en cours : la raison de l'appel et trois questions encore sans réponse | visibles sans clic aux deux tailles ; une réponse se donne en 1 toucher ; le script entier est à 1 clic | PROBABLE | à demander (question 6) |
-| EX-51 | U | script d'appel | code lu : un message à l'écran par réponse (CODE, Z7) | noCRM (cases à cocher) | une réponse se coche sur place, sans bruit | cinq réponses donnent cinq coches et 0 message empilé ; chacune se corrige | PROBABLE | à garder |
-| EX-52 | U | contrôle | code lu : le contrôle ne mène qu'à la fiche ; Z8-19 non contrôlé | Pipedrive | on agit depuis chaque liste du contrôle | chaque ligne porte au moins un geste ; aucun nombre qui ne s'ouvre pas | PROBABLE | à garder |
+| EX-47 | U | téléphone | production : 675 appels sur 1 143 sans réponse ; R1-29 en partie ; Z7-3 confirmé ; Z11-1, Z11-3, Z11-6, Z11-8 non contrôlés ; le retour sur la page n'est pas essayé | HubSpot mobile, SPOTIO | au retour, « Alors, cet appel ? » est ouvert, que l'appel ait décroché ou non ; « Pas de réponse » en premier | sur un vrai téléphone : 2 touchers, dans une feuille d'un seul écran ; la note se dicte au clavier ; la question revient si le navigateur a été fermé ; fermer ne note rien | PROBABLE | à garder |
+| EX-48 | U | script d'appel | mesure : long défilement (GESTES) ; Z7-7 confirmé | HubSpot, Close | numéro et issues restent visibles pendant tout le script | 0 défilement pour composer ou noter l'issue, sur les deux tailles d'écran | FERME | à garder |
+| EX-50 | U | script d'appel | Z7-10, Z7-13 confirmés ; voix partagées (Z7-15 en partie : 3 auteurs contre le texte lu, 4 pour le débutant) | OpenClassrooms, service public britannique | deux formes : sous la ligne en cours, la raison de l'appel et trois questions ; ou le script entier, ouvert | la recrue le voit ouvert, l'habituée non ; passer de l'une à l'autre en 1 clic, et le choix est gardé ; une réponse se donne en 1 toucher | FERME | à demander (question 6) |
+| EX-51 | U | script d'appel | Z7-6 confirmé ; code lu : une réponse est écrite tout de suite avec un message, un texte libre non validé est perdu (CODE-06) | noCRM (cases à cocher), HubSpot (brouillon) | une réponse se coche sans bruit, et rien ne se perd | cinq réponses donnent cinq coches et 0 message empilé ; chacune se corrige ; fermer puis rouvrir rend texte libre, réponse, note et date | FERME | à garder |
+| EX-52 | U | contrôle | code lu : le contrôle ne mène qu'à la fiche (CODE) ; Z8-16 en partie ; Z8-19 non contrôlé | Pipedrive (deux cartes, un seul onglet) | on agit depuis chaque liste du contrôle | chaque ligne porte au moins un geste ; aucun nombre qui ne s'ouvre pas ; retards et « Sans suite » comptés à part, sur la même page | PROBABLE | à garder |
 | EX-53 | U | contrôle | code lu : la phrase repliée oublie les attentes échues ; un bloc en panne disparaît | aucune | replié, le contrôle dit tout ce qui cloche | la somme de la phrase égale celle des sections ; une panne est écrite | PROBABLE | à garder |
 | EX-54 | U | cockpit d'équipe | mesure : page vide sans geste (ÉCRAN) ; 0 objectif (PROD) ; deux vues d'équipe (CODE) ; R6-20 confirmé | Primer | une seule vue d'équipe, qui dit quoi faire quand elle est vide | l'autre adresse y conduit ; un bouton mène au réglage ; le menu n'est pas montré à qui n'y a pas droit | FERME | à demander (question 5) |
 | EX-55 | U | états | code lu : champs sans nom, rien d'annoncé ; R7-27 confirmé | norme WCAG | une personne qui n'y voit pas sait ce qui vient d'être fait | chaque champ a un nom ; chaque geste est annoncé ; 0 erreur au contrôle automatique d'accessibilité | FERME | à garder |
@@ -335,7 +399,7 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 
 | N° | Axe | Sujet | Preuve et contrôle | Référence | Ce qu'on doit voir | Fini quand | Force | Décision |
 |---|---|---|---|---|---|---|---|---|
-| EX-56 | B | ligne | mesure : 117 pixels (Z4) ; R6-15 confirmé ; 52 dans Tâches (Z5) | Carbon, notre module Tâches | une ligne basse, deux lignes de texte au plus | 64 pixels au plus sur ordinateur ; 8 lignes visibles à l'ouverture | FERME | à garder |
+| EX-56 | B | ligne | mesure : 117 pixels (Z4) ; R6-15 confirmé ; module Tâches : 44 sur ordinateur, 52 sur téléphone (code relu) | Carbon, notre module Tâches | une ligne basse, deux lignes de texte au plus | 64 pixels au plus sur ordinateur ; 8 lignes visibles à l'ouverture ; hauteur et cible prises dans les variables communes de la maison | FERME | à garder |
 | EX-57 | B | ligne | mesure : 6 boutons (Z4) ; R7-20, R7-21 confirmés | Front (plaintes), NN/g | quatre gestes écrits, le reste sous « Plus » | Appeler, WhatsApp, Noter, Reporter toujours visibles ; 0 geste fréquent caché au survol | FERME | à garder |
 | EX-58 | B | couleurs | mesure : même or pour l'alerte et l'action (Z5) ; R7-36 confirmé | Few | l'alerte et le bouton n'ont pas la même couleur | deux couleurs distinctes dans les deux thèmes ; le cadre du clavier se voit sur un bouton doré | FERME | à garder |
 | EX-59 | B | couleurs | mesure : 1,89 et 3,03 (Z5) ; R7-35 confirmé | norme WCAG | tous les textes se lisent, en clair comme en sombre | 4,5 pour 1 partout ; une garde automatique refuse une couleur de fond prise pour un texte | FERME | à garder |
@@ -348,7 +412,6 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 | EX-66 | B | couleurs | mesure : carte et fond à 1,06, trait à 1,29 en clair (Z5) ; R7-35 confirmé | norme APCA | on distingue une ligne de la suivante | séparation visible dans les deux thèmes, au seuil publié pour un trait (Lc 15) | FERME | à garder |
 | EX-67 | B | ligne | R7-70 confirmé ; absent de la file (code lu) | norme W3C | un nom en arabe ne dérange ni le numéro ni la ponctuation | nom arabe, numéro et date restent dans l'ordre sur un exemple | FERME | à garder |
 | EX-68 | B | ligne | R7-60, R7-62 confirmés | NN/g | la ligne faite se replie doucement | 0,2 seconde au plus ; rien ne bouge si l'appareil demande moins d'animations ; la ligne part après l'accord du serveur | FERME | à garder |
-| EX-69 | B | états | R7-26 confirmé | Primer, Close | « C'est fait pour aujourd'hui », et ce qui vient demain | une phrase, un geste ; pas de confettis ; aucun reproche dans les textes de retard | FERME | à garder |
 | EX-70 | B | file | mesure : le titre dit « Clients » sur l'écran du suivi (ÉCRAN) ; code lu : le filtre montre des identifiants de connexion ; R5-38 confirmé | respond.io (mots courts et fixes) | le même mot pour la même chose partout | bon titre sur chaque écran ; noms des personnes, jamais leur identifiant ; un seul mot pour « en retard » ; un petit lexique le fixe | FERME | à garder |
 
 ---
@@ -356,10 +419,10 @@ Ces taux sont des constats, pas des preuves : ni l'heure d'appel ni le délai ne
 
 | Axe | FERME | PROBABLE | PARI | Total |
 |---|---|---|---|---|
-| Fonctionnalités | 18 | 11 | 1 | 30 |
-| Facilité d'usage | 17 | 8 | 0 | 25 |
-| Beauté | 14 | 1 | 0 | 15 |
-| **Total** | **49** | **20** | **1** | **70** |
+| Fonctionnalités | 24 | 8 | 0 | 32 |
+| Facilité d'usage | 19 | 5 | 0 | 24 |
+| Beauté | 13 | 1 | 0 | 14 |
+| **Total** | **56** | **14** | **0** | **70** |
 
 Décision : 63 « à garder » ; 6 « à demander » ; 1 « demande à la session fiche ».
 
@@ -372,16 +435,17 @@ votre place.
 
 **1. À quelle heure poser les appels d'après devis, aujourd'hui à 18 h ?** (EX-07)
 342 échéances sont tombées à 18 h ; 39 étapes ont été faites après 18 h (PROD). Votre décision du 01/11 parle de 10 h à 14 h
-et de 16 h à 18 h, mais le réglage de départ pose encore 18 h (code relu).
+et de 16 h à 18 h, mais le programme vise toujours 18 h par défaut (CODE-06). Une heure promise au client est gardée dans tous les cas.
 - a) **Recommandé** : dans les heures du 01/11, de préférence vers 11 h ou 16 h.
 - b) Garder 18 h, et quelqu'un travaille jusqu'à 19 h.
 - c) Le matin seulement.
-- *Sans réponse* : a, pour les nouvelles étapes seulement.
+- *Sans réponse* : a, pour les nouvelles étapes seulement. Aucun des outils lus ne déplace une tâche à cause du soir :
+  c'est votre choix (Z10).
 
 **2. Qui suit les dossiers des comptes B, C et D ?** (EX-11)
 Ils portent 44 des 49 retards ; les 5 autres n'ont pas de responsable. 58 demandes n'ont jamais été appelées, dont 31 chez B
-(PROD).
-- a) **Recommandé** : les confier une fois au compte A ou à une personne que vous nommez, puis suivre la section « Sans suite ».
+(PROD). La boîte « Confier mes dossiers » existe : elle passe tout d'un coup, sans retour (Z11).
+- a) **Recommandé** : les confier une fois au compte A ou à une personne que vous nommez, avec cette boîte.
 - b) Chacun garde les siens et reçoit un message quand un retard dépasse 5 jours.
 - c) Les classer après une relecture fiche par fiche.
 - *Sans réponse* : rien n'est déplacé. L'écran montre ces retards en tête, avec « Confier à ».
@@ -409,9 +473,10 @@ Il y a deux vues d'équipe, 0 objectif et 0 absence réglés (PROD, CODE).
 - *Sans réponse* : a.
 
 **6. Que devient le script d'appel ?** (EX-50)
-On ne sait pas s'il sert : son ouverture n'est pas comptée (Z7-1). Aucune source ne tranche.
-- a) **Recommandé** : la raison de l'appel et trois questions sous la ligne en cours, le script entier à un clic, et on mesure
-  quatre semaines.
+On ne sait pas s'il sert : son ouverture n'est pas comptée (Z7-1). Les avis se partagent : 3 auteurs
+trouvent qu'un texte lu s'entend, 4 le jugent utile au débutant (Z10).
+- a) **Recommandé** : deux formes. Pour l'habituée, la raison de l'appel et trois questions sous la ligne. Pour une recrue, le script
+  entier, ouvert. On mesure quatre semaines.
 - b) Garder le script à part, en mettant le numéro et les issues en haut.
 - c) Le retirer et ne garder que les issues et les champs à remplir, comme Close.
 - *Sans réponse* : a. Votre limite de cinq questions reste.
@@ -440,33 +505,43 @@ Vous avez prévu un passage le samedi à 10 h et le dimanche à 17 h, un week-en
 - **Sites qui ont refusé la lecture**, jamais contournés : les centres d'aide d'Apollo (R1), d'Aurora et d'OpenSolar (R2) ;
   G2 et Capterra (R3) ; une partie du forum HubSpot (R3, Z2, Z3) ; l'aide de Superhuman (R6, Z6) ; plusieurs forums
   d'artisans américains (Z3) ; hsoub et mostaql, en arabe (R5) ; la base médicale PMC (R7, Z3, Z6).
-- **Non recontrôlés** : R3, Z2, Z3, Z6, Z7 et Z8 en entier, plus une partie de R4, R6 et R7 (Z5). Une exigence qui ne repose que
-  sur eux est PROBABLE ou PARI.
+- **Non recontrôlés** : R3, Z2 et Z11 en entier, plus une partie de R4, R6, R7 (Z5), Z3, Z6, Z7 et Z8 (Z10). Une exigence qui ne
+  repose que sur eux est PROBABLE.
 - **Le script d'appel** : aucun écran de produit vu ; aucune étude « script suivi contre non suivi » ; aucune voix en français
   ni en arabe (Z7).
-- **À vérifier chez nous avant de construire** : combien de fiches sont vraiment sans suite (EX-05, EX-06), ce que la machine fait après un changement d'étape à la main (EX-22), et d'où
-  viennent les 100 appels sans issue (EX-12).
+- **Durée de garde d'un prospect** : une règle française donne trois ans depuis le dernier signe du client. La règle marocaine
+  n'a pas été lue (Z11). Aucune exigence n'en sort ; à voir avec un juriste avant de rappeler de vieux dossiers.
+- **Relais vu du client** : un remplaçant appelle d'un autre numéro, et les messages du client arrivent encore chez l'absente
+  (Z11, déduction). Aucune solution lue.
+- **À vérifier chez nous avant de construire** : combien de fiches sont vraiment sans suite (EX-05), d'où viennent les 100 appels
+  sans issue (EX-12), combien d'étapes un report a poussées la nuit ou le week-end (EX-71), les heures vraiment réglées en
+  production (EX-07), la taille des boutons sur un vrai téléphone (EX-45).
+- **CODE-06 est une lecture** : rien n'a été essayé à l'écran.
 
 ---
 
 ## 8. Thèmes par round
 
 **Comment j'ai compté.** Un thème est un sujet qui peut changer l'écran ou la règle. Deux constats sur le même sujet comptent
-pour un. J'ai regroupé moi-même les constats du round 1. Pour les rounds 2 à 4, je suis parti des listes « thèmes nouveaux »
+pour un. J'ai regroupé moi-même les constats du round 1. Pour les rounds 2 à 5, je suis parti des listes « thèmes nouveaux »
 écrites par les lanes. Un autre lecteur trouverait un compte un peu différent : ce sont des ordres de grandeur.
 
 | Round | Fonctionnalités | Facilité d'usage | Beauté | Total |
 |---|---|---|---|---|
 | 1 (R1 à R7) | 23 | 16 | 12 | 51 |
 | 2 (Z1, Z2, Z3, Z5) | 11 nouveaux | 5 nouveaux | 3 nouveaux | 19 nouveaux |
-| 3 (Z4, Z6) | 4 nouveaux | 5 nouveaux | 1 nouveau | 10 nouveaux |
-| **Neuf du round 3, rapporté aux rounds 1 et 2** | 4 sur 34 : **12 %** | 5 sur 21 : **24 %** | 1 sur 15 : **7 %** | 10 sur 70 : **14 %** |
+| 3 (Z4, Z6) | 4 nouveaux | 4 nouveaux | 1 nouveau | 9 nouveaux |
+| **Neuf du round 3, rapporté aux rounds 1 et 2** | 4 sur 34 : **12 %** | 4 sur 21 : **19 %** | 1 sur 15 : **7 %** | 9 sur 70 : **13 %** |
 | 4 (Z7, Z8) | 11 nouveaux | 5 nouveaux | 1 nouveau | 17 nouveaux |
-| **Neuf du round 4, rapporté aux rounds 1 à 3** | 11 sur 38 : **29 %** | 5 sur 26 : **19 %** | 1 sur 16 : **6 %** | 17 sur 80 : **21 %** |
+| **Neuf du round 4, rapporté aux rounds 1 à 3** | 11 sur 38 : **29 %** | 5 sur 25 : **20 %** | 1 sur 16 : **6 %** | 17 sur 79 : **22 %** |
+| 5 (Z10, Z11) | 7 nouveaux | 2 nouveaux | 0 | 9 nouveaux |
+| **Neuf du round 5, rapporté aux rounds 1 à 4** | 7 sur 49 : **14 %** | 2 sur 30 : **7 %** | 0 sur 17 : **0 %** | 9 sur 96 : **9 %** |
+| 6 (Z12, balayage de contrôle) | à compléter | à compléter | à compléter | à compléter |
 
 **Ce que cela dit.** La règle d'arrêt (`recherche/ROUNDS.md`) demande deux rounds de suite à 5 % de neuf ou moins, sur les trois axes. **Elle n'est pas
-remplie.** Le round 3 apporte encore 14 %, le round 4, 21 %. Ce round 4 porte sur deux sujets que les premiers avaient presque
-oubliés : il est normal qu'il soit neuf. La beauté est la plus proche de l'arrêt, mais elle n'a jamais été jugée sur des captures.
+remplie.** Le neuf baisse : 22 % au round 4, 9 % au round 5, dont 0 en beauté. Mais il reste au-dessus de 5 %, et il en faut deux
+de suite. Z11 compte aussi 9 simples confirmations. Zéro en beauté ne veut pas dire que le sujet est épuisé : aucune capture
+n'a été regardée.
 
 **Les thèmes, pour vérifier le compte.**
 - *Round 1, fonctionnalités (23)* : file unique ; « rien de prévu » ; ordre ; report et compteur ; ménage des retards ; arrêt
@@ -483,11 +558,15 @@ oubliés : il est normal qu'il soit neuf. La beauté est la plus proche de l'arr
   relance, choisir le facile donne moins bien, retards ouverts oubliés ; U — appel envoyé vers le téléphone, jours impossibles
   retirés, appels captés par application, mot « hors ligne », touche Z ; B — gabarit maison, couleur de fond prise pour un texte,
   cadre du clavier du même or.
-- *Round 3 (10)* : F — coût d'une réponse imposée, plafond qui pousse à ne pas noter, recoupement du journal, message programmé
-  qui s'annule ; U — essai vain le moins noté, échec porté par la ligne, « Annuler » qui n'efface que le dernier, liste dessinée
+- *Round 3 (9 ; un dixième, « essai vain le moins noté », est retiré par Z10)* : F — coût d'une réponse imposée, plafond qui pousse à ne pas noter, recoupement du journal, message programmé
+  qui s'annule ; U — échec porté par la ligne, « Annuler » qui n'efface que le dernier, liste dessinée
   d'un coup, file jamais visible ; B — ligne qui double au téléphone.
 - *Round 4, Z8 (7)* : F — correction à la main respectée, règles contournées par la machine, mise en dormant automatique, étape
   sans retour, retard qui efface la suite, mesure qui remplace le but ; U — étape changée : le dire et l'annuler.
 - *Round 4, Z7 (10)* : F — où s'affiche le script, sa forme, quand les réponses remplissent la fiche, usage non mesuré, le fondre ou
   l'abandonner ; U — mot à mot ou trame, voix sur les scripts, nombre de questions, dire la raison de l'appel ; B — séparer ce
   qu'on dit de ce qu'on doit savoir.
+- *Round 5, Z10 (4)* : F — rattacher le script à un appel déjà noté, compter les ouvertures du script par personne, montrer ce qui a
+  été annoncé au client ; U — le bandeau « Annuler » ne prend pas le clavier.
+- *Round 5, Z11 (5)* : F — voir la liste froide avant de prendre, limite d'âge d'un dossier réveillé, ce que voit le client quand une
+  autre personne le suit, fermeture d'un compte ; U — noter à la voix.
