@@ -625,6 +625,30 @@ class ConsommationARenseignerTest(SimpleTestCase):
         self.assertNotIn('consommation_a_renseigner', resultat_calepinage(_Calepinage(LAYOUT), materiel=MATERIEL))
 
 
+class PartDeLaConsommationTest(SimpleTestCase):
+    """Lot 90 — « 99 % de votre consommation » pour 4 718 kWh autoconsommés sur 5 856 : la part servie est celle des
+    énergies de la simulation, le taux de la conception reste sous son nom."""
+
+    def _servie(self, **bloc):
+        from apps.calepinage.services.suppositions import avec_part_de_la_consommation
+
+        servi = {'autoconsommation': dict(CONTRAT['part_consommation']['autoconsommation'], **bloc)}
+        for cle in ('part_consommation', 'part_definition'):
+            if cle not in bloc:
+                servi['autoconsommation'].pop(cle)
+        return avec_part_de_la_consommation(servi)['autoconsommation']
+
+    def test_la_part_est_autoconsomme_sur_consomme(self):
+        bloc = self._servie()
+        self.assertEqual(bloc, CONTRAT['part_consommation']['autoconsommation'])
+        self.assertEqual((bloc['taux_couverture'], round(100 * bloc['part_consommation'])), (0.9865, 81))
+
+    def test_absente_sans_energies_ou_quand_le_taux_servi_est_deja_celui_de_la_pose(self):
+        for bloc in ({'energie': None}, {'taux_source': 'pose'}, {'taux_source': 'autre_installation'},
+                     {'energie': {'autoconsomme_kwh': 0.0, 'production_kwh': 1.0, 'consommation_kwh': 0.0}}):
+            self.assertNotIn('part_consommation', self._servie(**bloc), bloc)
+
+
 class SupposeServiParResultatTest(SimpleTestCase):
     """ACAL980 — ``suppose`` tel que ``resultat_calepinage`` le SERT (fiche
     réelle, réglages société lus par le service), pas ``liste_des_suppositions``

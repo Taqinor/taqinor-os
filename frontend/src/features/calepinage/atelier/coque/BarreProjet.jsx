@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
 import useDroitMetier from '../../../sav/useDroitMetier'
-import { usePointsBloquants } from '../../commun/lecturePretAEnvoyer'
+import { usePointsBloquantLeDevis } from '../../commun/lecturePretAEnvoyer'
 import {
   EtatDevisAJour, PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
 } from '../../BoutonDevis'
@@ -125,7 +125,7 @@ function EntreeVisite({ id }) {
   const client = { vers: 'client', testid: 'cal-barre-montrer-client', libelle: 'Montrer au client', titre: 'Montrer au client',
     picto: <><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4" /></> }
   // ACAL2176 — au doigt, « Montrer au client » reste atteignable d'un toucher à côté de « Relevé » : même lien, même route que
-  // celui d'« Avancé » (`AtelierPanneaux.jsx`), cible de 44 px (58-telephone.css), nom lu par les lecteurs d'écran.
+  // celui d'« Avancé » (`AtelierPanneaux.jsx`), cible de 44 px (56-coque-responsive.css), nom lu par les lecteurs d'écran.
   return (doigt ? [releve, client] : [client]).map((pose) => (
     <Link key={pose.vers} to={`/calepinage/${id}/${pose.vers}`} className="cal-barre-entree" data-testid={pose.testid} title={pose.titre}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -146,12 +146,14 @@ function CommandesCarte() {
     <div className="cal-barre-plus-carte">
       <button type="button" className="cal-barre-entree" onClick={geste('.cal-carte-plein-ecran')}>Plein écran</button>
       <button type="button" className="cal-barre-entree" onClick={geste('#rp9-compass')}>Remettre le nord</button>
+      {/* Lot 90 (B22) — le geste du titre de la légende (étape Panneaux seulement, 56-coque-responsive.css). */}
+      <button type="button" className="cal-barre-entree cal-barre-soleil" onClick={geste('#rp9-heatmap-toggle')}>Colorer selon l’ensoleillement</button>
     </div>
   )
 }
 
 export default function BarreProjet({
-  retour, titre, sousTitre = '', enregistrement = null, expert = false, onExpert,
+  retour, titre, sousTitre = '', onEcart = null, enregistrement = null, expert = false, onExpert,
   libelleDevis = 'Générer le devis', onDevis = null, lienDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
   // R41-8 — `{id, reference}` du brouillon lié À JOUR (serveur : `devis_lie.a_jour`), scène non modifiée ; sinon `null`.
   devisAJour = null,
@@ -192,7 +194,7 @@ export default function BarreProjet({
   // BLOQUANT refuserait le devis (409) ; sans droit de dérogation (`calepinage_approuver`, le droit que le serveur sert en
   // `permissions.peut_deroger`), le bouton du haut se désactive et dit le même motif court. Lecture absente ou périmée : rien.
   const peutDeroger = useDroitMetier('calepinage_approuver')
-  const bloquants = usePointsBloquants(calepinageId)
+  const bloquants = usePointsBloquantLeDevis(calepinageId)
   const motifBloque = !peutDeroger && bloquants?.length > 0
     ? `Devis bloqué : ${[...new Set(bloquants.map((p) => p.libelle).filter(Boolean))].join(', ') || 'un point à régler'}.`
     : null
@@ -200,11 +202,13 @@ export default function BarreProjet({
   // reste à un toucher tant qu'elle tient). Le titre, le retour, l'enregistrement et le devis restent toujours dans le bandeau.
   const refBandeau = useRef(null)
   const repliables = calepinageId ? ['mode', 'visite'] : ['mode']
-  // P89-9 — sur tablette, l'entrée de visite est toujours dans « Plus » ; la mesure de place ne porte que sur le mode.
+  // P89-9 — sur tablette, l'entrée de visite est toujours dans « Plus ».
   const tablette = useTablette()
-  const mesures = tablette ? ['mode'] : repliables
+  // Lot 90 (B22) — le segmenté Guidé / Expert aussi : avec « Retirer / Garder » de l'avis d'ombre, l'étape Panneaux tient à 22 commandes.
+  const mesures = tablette ? [] : repliables
   const nbReplies = useRepli(refBandeau, mesures, !cache)
   const replie = new Set(mesures.slice(0, nbReplies))
+  if (tablette) replie.add('mode')
   if (tablette && calepinageId) replie.add('visite')
   const entree = () => calepinageId && <EntreeVisite id={calepinageId} />
   const segmente = () => (
@@ -229,7 +233,12 @@ export default function BarreProjet({
       <h1 className="cal-projet">
         <span className="cal-projet-titre" data-testid="cal-projet-titre" title={titre || undefined}>{titre}</span>
         {/* ACAL2139 — à 820 px le sous-titre est coupé (« … ») : son texte entier reste lu en info-bulle. */}
-        {sousTitre && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre" title={sousTitre}>{sousTitre}</span>}
+        {sousTitre && !onEcart && <span className="cal-projet-sous-titre" data-testid="cal-projet-sous-titre" title={sousTitre}>{sousTitre}</span>}
+        {/* Lot 90 (B69) — la pose et le devis lié n'ont pas le même nombre de panneaux : la ligne le dit ET mène au geste. */}
+        {sousTitre && onEcart && (
+          <button type="button" className="cal-projet-sous-titre cal-projet-ecart" data-testid="cal-projet-sous-titre" onClick={onEcart.onClick}
+            title={`${sousTitre}. ${onEcart.geste}`} aria-label={`${sousTitre}. ${onEcart.geste}`}>{sousTitre}</button>
+        )}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
       {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,

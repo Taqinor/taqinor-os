@@ -15,6 +15,7 @@ import { ChartEmpty, ChartFrame, ChartTooltip } from '../../../ui/charts'
 import {
   CHART_GRID_STYLE, CHART_TOKENS, animationDuration,
 } from '../../../ui/charts/chart-theme.js'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    CALX64 — LE TAPIS DE CHALEUR JOUR × HEURE, ET LA JOURNÉE TYPE PAR MOIS.
@@ -311,7 +312,7 @@ export default function TapisHoraire({
           className="h-36 w-full"
           role="img"
           aria-label={`Tapis de chaleur ${grandeur.libelle.toLowerCase()}, `
-            + `${tapis.jours.length} jour(s) × ${tapis.lignes.length} ligne(s)`}
+            + `${compte(tapis.jours.length, 'jour')} × ${compte(tapis.lignes.length, 'ligne')}`}
           data-testid="cal-tapis-grille"
         >
           {tapis.jours.map((jour, x) => (
@@ -340,7 +341,7 @@ export default function TapisHoraire({
         >
           <span>{valeur(tapis.mini)}</span>
           <span>
-            {tapis.jours.length} jour(s) ·{' '}
+            {compte(tapis.jours.length, 'jour')} ·{' '}
             {tapis.horaire ? '24 heures' : 'journée entière'}
           </span>
           <span>{valeur(tapis.maxi)}</span>

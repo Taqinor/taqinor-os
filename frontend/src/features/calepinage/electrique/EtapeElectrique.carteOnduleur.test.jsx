@@ -1,7 +1,7 @@
 // Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi) ; la carte de l'étape Électrique ne dit
 // plus « Onduleur à désigner » sans rien d'autre : elle dit que le calcul compte cet onduleur et qu'aucun modèle n'est désigné.
 import { MESSAGE_DELAI_DEPASSE } from '../../../lib/apiError'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -68,6 +68,28 @@ describe('CarteOnduleur sans modèle désigné', () => {
 
   const rendreSansModele = (resultat) => render(<CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] } }}
     configs={{ configurations: [] }} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
+
+  /* Lot 90 — l'en-tête dit « 1 onduleur 10 kW », les Résultats et le schéma le nomment : le sélecteur (transparent par-dessus le
+     texte visible) disait « Onduleur à désigner » tant que l'entrée n'était pas lue, puis à côté d'un devis à une autre taille. */
+  it('lot 90 — entrée pas encore lue : l’onduleur compté par le résultat est nommé, jamais « à désigner »', () => {
+    const resultat = { electrique: { onduleurs: [{ nombre: 1, taille_kw: 10, reference: 'Deye 10 kW' }] } }
+    render(<CarteOnduleur id={1} entree={null} entreeEtat={{ enCours: true }} configs={null} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
+    expect(document.querySelector('.cel-choix-nom').textContent).toBe('Deye 10 kW')
+    expect(screen.queryByText(/à désigner|plus désigné/)).toBeNull()
+  })
+
+  it('lot 90 — devis lié à 8 panneaux, 12 posés : la phrase servie dit pourquoi, et le devis n’est pas dit « repris »', () => {
+    const motif = 'onduleur du devis lié (« Onduleur 15kW ») non proposé : le devis porte 8 panneaux, la pose en compte 12'
+    const devis_retenu = { reference: 'DEV-202612-0001', option: 'sans', onduleur: { produit_id: 7, designation: 'Onduleur 15kW' }, nombre_onduleurs: 1, ecarts: [] }
+    const carte = (avertissements) => (
+      <CarteOnduleur id={1} entree={{ materiel: {}, candidats: { onduleurs: [] }, devis_retenu }} configs={{ configurations: [] }}
+        resultat={{ electrique: { onduleurs: [] }, avertissements }} lectureSeule={false} onApplique={() => {}} />)
+    const { rerender } = render(carte(['autre message', motif]))
+    expect(screen.getByText(/^Onduleur du devis lié .* non proposé : le devis porte 8 panneaux, la pose en compte 12\.$/)).toBeVisible()
+    expect(screen.getByTestId('cal-elec-devis-retenu')).toHaveTextContent('Au devis DEV-202612-0001 (option sans batterie) : Onduleur 15kW · 1 onduleur.')
+    rerender(carte([]))
+    expect(screen.getByText('Onduleur du devis lié (« Onduleur 15kW ») non retenu par le calcul : choisissez-le ici pour le garder.')).toBeVisible()
+  })
 
   it('modèle jamais désigné (aucune référence servie) : la phrase d’origine, sans nom de modèle', () => {
     rendreSansModele({ electrique: { onduleurs: [{ nombre: 1, taille_kw: 5, reference: '' }] } })
@@ -147,7 +169,7 @@ describe('Lot 69 — « ne convient pas » nomme ce qui ne va pas, et seulement 
   })
   const enTete = (resultat) => sousTitrePose(resultat).split(' · ').slice(2).join(' · ')
   const carte = (resultat) => {
-    const { container } = render(<CarteOnduleur id={1} entree={{ materiel: { onduleur: { designation: 'Onduleur 10 kW', produit_id: 7 } },
+    const { container } = render(<CarteOnduleur id={1} entree={{ materiel: { onduleur: { designation: SERVI.electrique.onduleurs[0].reference, produit_id: 7 } },
       candidats: { onduleurs: [] } }} configs={{ configurations: [] }} resultat={resultat} lectureSeule={false} onApplique={() => {}} />)
     return container.textContent
   }
@@ -244,7 +266,10 @@ describe('Rejeu 29 — la raison du calibre de l’onduleur, dite dans la carte'
    format de `ratio_devis.detail_ratio` (test_elec_ratio_dc_ac.py). Cas automatique (`moteur`) : inchangé. */
 describe('R26-7 — l’onduleur choisi à la main n’est jamais « proposé »', () => {
   const ENTREE = exempleContrat('calepinage', 'calepinage_entree_electrique')
-  const CONFIGS = exempleContrat('calepinage', 'calepinage_configurations_onduleur')
+  // Les deux exemples de contrat nomment des produits différents : la configuration retenue est ici celle de l'entrée, comme servi.
+  const EXEMPLE = exempleContrat('calepinage', 'calepinage_configurations_onduleur')
+  const CONFIGS = { ...EXEMPLE, configurations: EXEMPLE.configurations.map((c) => (
+    c.role === 'retenue' ? { ...c, produit_id: ENTREE.materiel.onduleur.produit_id } : c)) }
   const RESULTAT_SERVI = exempleContrat('calepinage', 'calepinage_resultat')
   const PHRASE_REFUSEE = 'Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 3,41 — au-delà de la capacité publiée de l’onduleur (fiche constructeur : 10 kWc au plus)'
   const CONTROLE_RATIO = exempleContrat('calepinage', 'calepinage_pret_a_envoyer').controles.find((c) => c.code === 'ratio_dc_ac')
@@ -505,7 +530,8 @@ describe('CarteOnduleur : le catalogue des onduleurs n’est jamais une liste vi
       expect(choix.value).toBe('')
       expect(choix.textContent).not.toContain('Onduleur désigné 5 kW')
       expect(choix.textContent).toContain(etat.enCours ? 'Chargement des onduleurs' : '— à désigner —')
-      expect(document.querySelector('.cel-choix-nom').textContent).toBe('Onduleur à désigner')
+      // Lot 90 — rien n'est lu : la carte dit l'attente ou l'échec, jamais « à désigner » d'un onduleur qu'elle n'a pas lu.
+      expect(document.querySelector('.cel-choix-nom').textContent).toBe(etat.enCours ? 'Lecture de l’onduleur en cours…' : 'Onduleur non lu')
       expect(screen.getByTestId('cal-elec-onduleur-propose').textContent).toBe('proposé par le calcul : Onduleur désigné 5 kW')
       unmount()
     }
@@ -530,6 +556,33 @@ describe('CarteOnduleur : l\u2019enregistrement d\u2019un onduleur est annoncé,
     expect(onApplique).toHaveBeenCalledTimes(1)
     expect(document.getElementById('cel-onduleur-choix').value).toBe('8')
     expect(screen.getByText('Deye 5K', { selector: '.cel-choix-nom' })).toBeTruthy()
+  })
+
+  it('lot 90 (B40) — après un choix : le jugement de l’ancien onduleur n’est jamais à côté du nouveau nom, ni avant ni après la relecture', async () => {
+    let repondre
+    calepinageApi.calepinages.enregistrerEntreeElectrique = vi.fn(() => new Promise((ok) => { repondre = ok }))
+    const entreeDe = (c) => ({ materiel: { onduleur: { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } }, candidats: { onduleurs: CANDIDATS } })
+    const configsDe = (c, verdict, motif) => ({ configurations: [{ role: 'retenue', produit_id: c.id, libelle: c.libelle, verdict, bloquants: motif ? [motif] : [] }] })
+    const [ancien, nouveau] = CANDIDATS
+    const refusee = configsDe(ancien, 'bloquant', 'tension trop haute par grand froid')
+    const carte = (entree, configs, enRelecture) => (
+      <CarteOnduleur id={1} entree={entree} configs={configs} resultat={RESULTAT} lectureSeule={false} onApplique={() => {}} enRelecture={enRelecture} />)
+    const lu = () => [document.querySelector('.cel-choix-nom').textContent, document.querySelector('.cel-choix-ligne')?.textContent ?? '']
+    const avant = entreeDe(ancien)
+    const { rerender } = render(carte(avant, refusee, false))
+    expect(lu()).toEqual([ancien.libelle, expect.stringContaining('ne convient pas : tension trop haute par grand froid')])
+    fireEvent.change(document.getElementById('cel-onduleur-choix'), { target: { value: String(nouveau.id) } })
+    const enCours = [nouveau.libelle, 'vérification de cet onduleur en cours…']
+    await waitFor(() => expect(repondre).toBeTruthy())
+    expect(lu()).toEqual(enCours) // B68 — l'écriture n'a pas encore répondu : jamais l'ancien nom
+    await act(async () => { repondre({ data: {} }) })
+    expect(lu()).toEqual(enCours)
+    rerender(carte(entreeDe(nouveau), refusee, true)) // l'entrée est relue la première, le jugement est encore l'ancien
+    expect(lu()).toEqual(enCours)
+    rerender(carte(entreeDe(nouveau), refusee, false)) // le calcul porte vraiment sur un autre onduleur : il est nommé
+    expect(lu()).toEqual([nouveau.libelle, `le calcul porte sur « ${ancien.libelle} », pas sur cet onduleur : recalculez`])
+    rerender(carte(entreeDe(nouveau), configsDe(nouveau, 'conforme'), false))
+    expect(lu()).toEqual([nouveau.libelle, 'choisi à la main'])
   })
 
   it('sélecteur : refus ⇒ erreur sous le sélecteur, aucune annonce, choix affiché = valeur enregistrée', async () => {

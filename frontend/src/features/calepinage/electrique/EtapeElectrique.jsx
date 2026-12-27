@@ -27,7 +27,7 @@ import { AlerteEcriture, AvisConflit, AvisLectureSeule } from './AvisSaisies'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
-import { ligneCalculSansModele, refusParChamp } from './entreeElectrique'
+import { ligneCalculSansModele, modeleDuResultat, modeleJugeAutre, raisonOnduleurNonPropose, refusParChamp } from './entreeElectrique'
 import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
 import {
   CASE_CABLE, casesPastille, chainesServies, conceptionEnRecalcul, libelleChaine, provenanceLiaisonDc,
@@ -194,7 +194,7 @@ function NombreOnduleurs({ id, entree, lectureSeule, onApplique }) {
   )
 }
 
-export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false }) {
+export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false, enRelecture = false }) {
   const [comparer, setComparer] = useState(false)
   const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: onApplique })
   const [refus, setRefus] = useState(null)
@@ -202,7 +202,13 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   // Valable pour l'entrée lue AVANT l'écriture seulement : dès qu'une nouvelle entrée arrive, c'est elle qui parle.
   const [pose, setPose] = useState(null)
   const servi = entree?.materiel?.onduleur ?? null
-  const choisi = pose != null && pose.entree === entree ? pose.onduleur : servi
+  // Lot 90 (B68) — pendant l'écriture (plusieurs secondes), c'est l'onduleur DEMANDÉ qui est nommé, « en cours » ; un refus rend l'enregistré.
+  const [demande, setDemande] = useState(null)
+  const enEcriture = enCours ? demande : null
+  const choisi = enEcriture ?? (pose != null && pose.entree === entree ? pose.onduleur : servi)
+  // Lot 90 (B40) — le nom, la configuration et le résultat viennent de trois lectures. Juste après un choix, tant qu'elles ne sont pas
+  // toutes relues, le jugement affiché serait celui de l'ANCIEN onduleur : il est « en cours », et ce qui l'accompagne se tait.
+  const jugementEnCours = enEcriture != null || (pose != null && (pose.entree === entree || enRelecture))
   const candidats = entree?.candidats?.onduleurs ?? []
   const designations = Object.fromEntries(ROLES.map((r) => [
     r.champ, entree?.materiel?.[r.role]?.produit_id ?? entree?.entree?.[r.champ] ?? null]))
@@ -223,17 +229,33 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   const phraseRefus = usePhraseDuRefus(id, 'ratio_dc_ac')
   // Rejeu 31 — la provenance servie (`onduleur_provenance`) : l'onduleur venu de l'original (même produit que `choisi`),
   // ou, rien de désigné, celui que le devis prend au catalogue — nommé avec son mot servi ; rien n'est désigné par la lecture.
-  const provenance = perime ? null : entree?.onduleur_provenance ?? null
+  const provenance = perime || jugementEnCours ? null : entree?.onduleur_provenance ?? null
   const repris = choisi && provenance?.produit_id != null && String(provenance.produit_id) === String(choisi.produit_id) ? provenance : null
   const catalogue = !choisi && provenance?.designation ? provenance : null
-  const ligne = perime || proposeServi ? null : catalogue ? catalogue.mot
-    : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus, mot: repris?.mot }) || (choisi || retenue ? null : ligneCalculSansModele(resultat)))
+  // Lot 90 — le texte visible (le sélecteur est transparent par-dessus) : l'onduleur que l'en-tête, les Résultats et le schéma
+  // comptent, tant que l'entrée n'en nomme aucun ; « à désigner » ne se dit qu'une fois l'entrée LUE, jamais pendant l'attente.
+  const nomSansChoix = (perime ? null : modeleDuResultat(resultat))
+    || (entree ? 'Onduleur à désigner' : attenteCatalogue ? 'Lecture de l’onduleur en cours…' : echecCatalogue ? 'Onduleur non lu' : 'Onduleur à désigner')
+  const nonPropose = entree && !choisi && !catalogue && !retenue && !perime && !modeleDuResultat(resultat)
+    ? raisonOnduleurNonPropose(resultat, entree.devis_retenu) : null
+  // Lectures finies : un jugement qui porte sur un AUTRE onduleur que celui nommé ne lui est jamais attribué, l'écran dit lequel il juge.
+  const autreJuge = !jugementEnCours && !perime ? modeleJugeAutre(choisi, retenue, resultat) : null
+  const ligne = perime || proposeServi ? null
+    : jugementEnCours ? (entreeEtat?.erreur && !entreeEtat.enCours ? null : 'vérification de cet onduleur en cours…')
+    : autreJuge ? `le calcul porte sur « ${autreJuge} », pas sur cet onduleur : recalculez`
+    : catalogue ? catalogue.mot
+    : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus, mot: repris?.mot }) || (choisi || retenue || !entree ? null : ligneCalculSansModele(resultat)))
 
+  const designation = (produit) => {
+    const c = candidats.find((x) => String(x.id) === String(produit))
+    return c ? { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } : null
+  }
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.
   const choisir = (evenement) => {
     const produit = evenement.target.value === '' ? null : Number(evenement.target.value)
     setRefus(null)
+    setDemande(designation(produit))
     ecrire({
       corps: { ...designations, onduleur_produit: produit }, depart: designations, lecture: entree,
       apres: (res, retrouve) => apresChoix(produit, retrouve), refus: surRefus,
@@ -242,8 +264,8 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   // Un seul chemin pour le sélecteur et pour « Appliquer » de la comparaison : l'enregistrement est ANNONCÉ (toast unique de
   // l'application) et le modèle choisi reste affiché ; un refus est dit sous le sélecteur, le choix affiché reste l'enregistré.
   const apresChoix = (produit, retrouve = false) => {
-    const c = candidats.find((x) => String(x.id) === String(produit))
-    if (c) setPose({ entree, onduleur: { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } })
+    const onduleur = designation(produit)
+    if (onduleur) setPose({ entree, onduleur })
     if (!retrouve) toastSuccess('Onduleur enregistré') // retrouvé : le geste l'a déjà annoncé
     return onApplique()
   }
@@ -261,7 +283,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
         <span className="cel-choix-texte" aria-hidden="true">
           {/* L66R-G1-02 — conception en recalcul, onduleur non désigné à la main : son modèle va changer, il n'est pas nommé. */}
           <span className="cel-choix-nom">{enRecalcul && !aLaMain ? 'Onduleur en cours de calcul'
-            : choisi?.designation || catalogue?.designation || (proposeServi ? null : retenue?.libelle) || 'Onduleur à désigner'}</span>
+            : choisi?.designation || catalogue?.designation || (proposeServi ? null : retenue?.libelle) || nomSansChoix}</span>
           {ligne && <span className="cel-choix-ligne">{ligne}</span>}
         </span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -301,22 +323,24 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
         </p>
       )}
       {/* ACAL1952 — le devis dont vient l'onduleur, nommé ici : « Repris du devis DEV-… (option …) », avec l'écart d'une saisie contraire. */}
-      {entree?.devis_retenu && (
-        <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart" />
+      {entree?.devis_retenu && !jugementEnCours && (
+        <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart"
+          repris={!nonPropose} />
       )}
+      {nonPropose && <p role="status" data-raison="onduleur-non-propose" className="cel-devis-retenu">{nonPropose}</p>}
       {/* P102-04 — un seul écart à la fois : `devis_retenu` et `onduleur_non_repris` portent déjà le leur. */}
-      {entree && !perime && !enRecalcul && pose?.entree !== entree && !entree.devis_retenu && !entree.onduleur_non_repris?.length && (
+      {entree && !perime && !enRecalcul && !jugementEnCours && !entree.devis_retenu && !entree.onduleur_non_repris?.length && (
         <EcartOnduleurDuDevis id={id} entree={entree} />
       )}
       {/* ACAL2052 — l'onduleur de l'original non repris : la phrase servie par entree-electrique/ (relue à chaque GET),
           jugée sur la pose servie ⇒ muette quand elle a changé (R73-elec). */}
-      {(perime ? [] : entree?.onduleur_non_repris ?? []).map((n) => (
+      {(perime || jugementEnCours ? [] : entree?.onduleur_non_repris ?? []).map((n) => (
         <p key={n.option ?? 'unique'} role={n.refuse ? 'alert' : 'status'} data-testid="cal-elec-onduleur-non-repris"
           className={n.refuse ? 'cel-refus' : 'cel-devis-retenu'}>{(n.option != null ? `${n.libelle} : ` : '') + n.note}</p>
       ))}
       {/* Rejeu 29 (d) — pourquoi ce calibre (triphasé plus gros que la pose) : la phrase servie par entree-electrique/,
           la même que l'aperçu du devis dit à côté du sien (une seule source serveur). */}
-      {!perime && entree?.onduleur_raison && (
+      {!perime && !jugementEnCours && entree?.onduleur_raison && (
         <p role="status" data-testid="cal-elec-onduleur-raison" className="cel-devis-retenu">{entree.onduleur_raison}</p>
       )}
       {autres > 0 && (
@@ -421,7 +445,7 @@ export default function EtapeElectrique(props) {
     select: (r) => { setEntreeLueA(new Date()); return r?.data ?? null },
     errorMessage: (err) => (estDelaiDepasse(err) ? MESSAGE_DELAI_DEPASSE : null),
   })
-  const { data: configs } = useResource((p) => calepinageApi.calepinages.configurationsOnduleur(p.id), cle, { select: (r) => r?.data ?? null })
+  const { data: configs, loading: configsEnCours } = useResource((p) => calepinageApi.calepinages.configurationsOnduleur(p.id), cle, { select: (r) => r?.data ?? null })
 
   // Les couleurs de chaîne sont dessinées par le constructeur (`scene3d`, ACAL286) à partir de la table
   // SERVIE : l'étape la lui repousse à l'ouverture et après chaque raccordement (la carte d'ensoleillement
@@ -596,7 +620,7 @@ export default function EtapeElectrique(props) {
           surRegler={reglerIci} />
       )}
       <CarteOnduleur id={id} entree={entree} entreeEtat={{ enCours: entreeEnCours, erreur: entreeErreur, lueA: entreeLueA, relire: relireEntree }} configs={configs} resultat={resultat} lectureSeule={lectureSeule}
-        onApplique={relire} perime={masque} enRecalcul={enRecalcul} />
+        onApplique={relire} perime={masque} enRecalcul={enRecalcul} enRelecture={entreeEnCours || configsEnCours || resultatEnCours} />
       <section className="cel-schema" data-testid="cal-elec-schema-voir">
         <span className="cel-schema-picto" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="1.8"

@@ -7,6 +7,7 @@ import { refusServeur } from './commun/refusServeur'
 import RetourAtelier from './atelier/RetourAtelier'
 import SelecteurFichier from './commun/SelecteurFichier' // ACAL1443 — le sélecteur de fichier en français, partagé avec PhotoSiteCalage
 import { echelleDepuisDeuxPoints, phraseControleEchelle } from './PlanImporteCalage.helpers'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    CAL63 — CALER UN PLAN IMPORTÉ : rotation, ÉCHELLE SAISIE.
@@ -347,7 +348,7 @@ export default function PlanImporteCalage({
               <option value="">— choisir un calque —</option>
               {(analyse.calques ?? []).map((calque) => (
                 <option key={calque.nom} value={calque.nom}>
-                  {calque.nom} — {calque.entites} tracé(s), {calque.sommets} sommet(s)
+                  {calque.nom} — {compte(calque.entites, 'tracé')}, {compte(calque.sommets, 'sommet')}
                 </option>
               ))}
             </select>
@@ -370,7 +371,7 @@ export default function PlanImporteCalage({
                     checked={String(entiteChoisie) === String(entite.rang)}
                     onChange={() => setEntiteChoisie(String(entite.rang))}
                   />
-                  {`Entité ${entite.rang} — ${entite.sommets} sommet(s), `
+                  {`Entité ${entite.rang} — ${compte(entite.sommets, 'sommet')}, `
                     + `aire ${Number(entite.aire).toFixed(2)} (${texte(analyse.unite)}²), `
                     + `emprise ${Number(entite.emprise?.largeur).toFixed(2)} × `
                     + `${Number(entite.emprise?.hauteur).toFixed(2)}`

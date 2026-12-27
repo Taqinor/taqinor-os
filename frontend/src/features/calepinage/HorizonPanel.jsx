@@ -17,6 +17,7 @@ import {
   lireFichierHorizon, nombreDeColonnes, CONVENTION_NORD, CONVENTION_SUD,
 } from './horizonFichier'
 import ZoneEcriture from './commun/ZoneEcriture'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    CAL93 — L'HORIZON LOINTAIN, tracé en fond de la course du soleil, et appliqué
@@ -436,7 +437,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
         </button>
         {tourIncomplet && !illisible && (
           <p className="text-sm text-amber-300">
-            {MESSAGE_TOUR_INCOMPLET} ({directionsDistinctes(points)} relevée(s)).
+            {MESSAGE_TOUR_INCOMPLET} ({compte(directionsDistinctes(points), 'relevée')}).
           </p>
         )}
         {illisible && (

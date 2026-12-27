@@ -22,7 +22,6 @@ import { useModuleActif } from '../../../hooks/useModuleActif'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { formatDate } from '../../../lib/format'
 import AFaireAujourdhui from './AFaireAujourdhui'
-import OnboardingTerrain from '../OnboardingTerrain'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import EnteteCarteBadge from './EnteteCarteBadge'
 import CartePriseEnMain from '../../onboarding/priseEnMain/CartePriseEnMain'
@@ -79,8 +78,8 @@ export default function CommercialHome() {
   }, [isMobile, userId, essai])
   const relire = () => { setLeads(null); setEvents(null); setEssai((n) => n + 1) }
 
-  const allumee = useModuleActif('prise_en_main') // éteinte : aucune lecture, l'ancienne aide reste
-  // PEM40 — `null` tant que la réponse manque : jamais les deux aides à la fois.
+  const allumee = useModuleActif('prise_en_main') // éteinte : aucune lecture
+  // PEM40 — `null` tant que la réponse manque : pas encore de bouton doré.
   // FB-02 — la réponse elle-même : le bouton doré vise le geste que la carte montre.
   const [accorde, setAccorde] = useState(null)
   const lireAccord = useCallback(() => lirePriseEnMain().then(
@@ -108,9 +107,6 @@ export default function CommercialHome() {
           <FileText className="size-4" aria-hidden="true" /> Créer devis
         </Button>
       </div>
-
-      {/* NTMOB33 — aide contextuelle premiere utilisation terrain. */}
-      {(!allumee || accorde === false) && <OnboardingTerrain userId={userId} />}
 
       {/* NTMOB19 — widget unifié cross-rôle, au-dessus des cartes du rôle. */}
       <AFaireAujourdhui />

@@ -247,6 +247,8 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
 
     differees = etudes == ETUDES_REVISION and _hors_transaction()
     with transaction.atomic():
+        if differees or etudes == ETUDES_APRES_RECOMPOSITION:
+            _prendre_le_calepinage(devis)
         old = (Devis.objects.select_for_update(of=('self',))
                .get(pk=devis.pk))
         if not old.is_active:
@@ -281,7 +283,7 @@ def reviser_devis(devis, *, user=None, etudes=ETUDES_REVISION):
             old, user, f'Remplacé par {nd.reference} (révision).')
         activity.log_devis_note(
             nd, user, f'Révision de {old.reference}.')
-        if a_relier and etudes == ETUDES_AVANT_ACCEPTATION:
+        if differees or (a_relier and etudes == ETUDES_AVANT_ACCEPTATION):
             # V1 inactive : la re-liaison est permise ; les études que
             # l'appelant calculera (celles que l'acceptation portera) voient
             # SON calepinage.
@@ -325,11 +327,18 @@ def reviser_pour_la_conception(devis, *, user=None):
     Lot 69, A8 — le calepinage lié est verrouillé AVANT le devis (même ordre que la génération) : une
     écriture de conception en cours le tient ⇒ :class:`RevisionError` ``calepinage_occupe`` (409 nommé
     par l'appelant), jamais l'interblocage qui rendait un 500."""
+    _prendre_le_calepinage(devis)
+    return reviser_devis(devis, user=user, etudes=ETUDES_PAR_LA_MISE_A_JOUR)
+
+
+def _prendre_le_calepinage(devis):
+    """La ligne du calepinage lié, prise SANS ATTENDRE avant le devis : occupée ⇒ :class:`RevisionError`
+    ``calepinage_occupe``, rien n'est écrit. Lot 90 : « Réviser » le fait aussi ; sinon la V2 était créée puis
+    la réponse attendait, à la re-liaison, le calcul d'arrière-plan qui tenait la ligne."""
     from apps.ventes.conception.porte_calepinage import verrouiller_calepinage_du_devis
 
     if not verrouiller_calepinage_du_devis(devis):
         raise RevisionError(MESSAGE_CALEPINAGE_OCCUPE, code=CODE_CALEPINAGE_OCCUPE)
-    return reviser_devis(devis, user=user, etudes=ETUDES_PAR_LA_MISE_A_JOUR)
 
 
 CODE_CALEPINAGE_OCCUPE = 'calepinage_occupe'

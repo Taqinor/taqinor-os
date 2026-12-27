@@ -248,6 +248,21 @@ class LigneDevisViewSet(SansMontantsVenteMixin, CompanyScopedModelViewSet):
         except RemiseNonApprouvee as erreur:
             raise ConflitEtat({'remise': erreur.message})
 
+    def _avec_alertes(self, response, ligne_id):
+        """Lot 90, C20 — l'avertissement de l'éditeur (onduleur ou batterie sur un pompage), dit aussi ligne à ligne."""
+        from ..models import Devis
+        from .devis_edition import _alertes_d_ecriture
+        devis = Devis.objects.filter(lignes=ligne_id).first() if ligne_id else None
+        response.data = {**response.data, 'alertes': _alertes_d_ecriture(None, devis)}
+        return response
+
+    def create(self, request, *args, **kwargs):
+        response = super().create(request, *args, **kwargs)
+        return self._avec_alertes(response, response.data.get('id'))
+
+    def update(self, request, *args, **kwargs):
+        return self._avec_alertes(super().update(request, *args, **kwargs), self.get_object().pk)
+
     def perform_create(self, serializer):
         from ..domain.modifiabilite import (
             debut_de_geste_devis, fin_de_geste_devis)

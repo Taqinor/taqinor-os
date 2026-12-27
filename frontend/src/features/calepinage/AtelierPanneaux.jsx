@@ -191,6 +191,9 @@ export default function AtelierPanneaux({
   /* ACAL942 — l'empreinte du document change à chaque enregistrement : la fiche
      (« Conception enregistrée : Oui ») se relit sans F5. */
   const empreinteDocument = contexte?.geometrie?.empreinte_document ?? null
+  /* Lot 90 (B30) — l'en-tête dit le devis lié du CONTEXTE, la ligne « Devis lié : » celui de l'agrégat : une V3 créée ne
+     relisait que le premier, et la ligne gardait la V2. Un devis lié différent au contexte relit l'agrégat. */
+  const devisLieServi = contexte?.calepinage?.devis_lie?.id ?? null
   // P98-06 — l'atelier rechargé après « Resynchroniser » redit le succès.
   useEffect(() => { redireSuccesDevis(calepinageId) }, [calepinageId])
   useEffect(() => {
@@ -202,7 +205,7 @@ export default function AtelierPanneaux({
       .then((res) => { if (!annule) setDetail(res?.data ?? null) })
       .catch(() => { if (!annule) setDetail(null) })
     return () => { annule = true }
-  }, [calepinageId, relecture, empreinteDocument])
+  }, [calepinageId, relecture, empreinteDocument, devisLieServi])
   const relire = () => setRelecture((n) => n + 1)
   // ACAL421 — conception automatique : message du serveur ou du builder, jamais un pan sur refus.
   const [messageAuto, setMessageAuto] = useState('')

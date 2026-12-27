@@ -325,6 +325,24 @@ export function traceRoof(map: FakeMap, side = 16, lng0 = -7.62) {
   (document.getElementById('rp9-finish') as HTMLButtonElement).click(); // close() → optimiseur
 }
 
+/** Trace un rectangle de `l` × `h` mètres (est-ouest × nord-sud) centré sur (`lng0`, `lat0`), puis « Terminer ». */
+export function tracerRectangle(map: FakeMap, l: number, h: number, lng0 = -7.62, lat0 = 33.59) {
+  const [dx, dy] = [l / 2 / (111320 * Math.cos((lat0 * Math.PI) / 180)), h / 2 / 111320];
+  vi.useFakeTimers();
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    map.fire('click', { lngLat: { lng: lng0 + sx * dx, lat: lat0 + sy * dy }, point: { x: 0, y: 0 } });
+    vi.advanceTimersByTime(241);
+  }
+  vi.useRealTimers();
+  (document.getElementById('rp9-finish') as HTMLButtonElement).click();
+}
+
+/** PVGIS généreux (1 900 kWh par kWc) : la base de la carte diffère de celle du solveur. */
+export const pvgisGenereux = () => vi.fn(async (_url: string, init?: { body?: string }) => {
+  const legs = init?.body ? (JSON.parse(init.body) as { legs?: { kwc?: number }[] }).legs ?? [] : [];
+  return { ok: true, json: async () => ({ ok: true, annualKwh: legs.reduce((a, lg) => a + (lg.kwc || 1) * 1900, 0) }) } as unknown as Response;
+});
+
 export const txt = (id: string) => document.getElementById(id)?.textContent ?? '';
 
 // Lot 11 — la fixture « production par kWc », partagée (sortie du fichier mur du test pro-10/pro-11).

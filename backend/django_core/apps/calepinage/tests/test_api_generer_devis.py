@@ -1747,6 +1747,41 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
             ranger_conception(lead=self.lead, nb=16)
         return self.api.post(f'/api/django/ventes/devis/{devis.pk}/mettre-a-jour-conception/', corps, format='json')
 
+    def test_lot90_c14_reviser_sur_la_conception_puis_envoyer_sans_autre_geste(self):
+        """Lot 90, C14 — la V2 composée sur la pose courante est « synchronisée » dès sa création ; une conception
+        restée à un autre compte que la pose la laisse « à resynchroniser » (409 à l'envoi)."""
+        from apps.ventes.domain.composition_imposee import CLE_MARQUEUR
+        from core.conflit_etat import ConflitEtat
+
+        from .test_acal_cible_lead import ranger_conception
+
+        for panneaux, part in ((16, True), (18, False)):
+            devis = self._faire_partir(self._chiffrer(12), 'envoi réel')
+            recu = self._ecrit(devis)
+            panneau = devis.lignes.get(designation__startswith='Panneau').produit_id
+            self._poser_a(panneaux)
+            self._saisir(dc_m=12)
+            Devis.objects.filter(pk=devis.pk).update(conception_source=None)
+            version = ranger_conception(lead=self.lead, nb=16)
+            type(version).objects.filter(pk=version.pk).update(blocs={CLE_MARQUEUR: {'demande': {
+                'nb_panneaux': 16, 'panneau_produit_id': panneau}}})
+            with self.subTest(panneaux=panneaux):
+                reponse = self.api.post(f'/api/django/ventes/devis/{devis.pk}/reviser/', {'sur_la_conception': True},
+                                        format='json')
+                self.assertEqual(reponse.status_code, 201, reponse.data)
+                version = Devis.objects.get(pk=reponse.data['id'])
+                self.calepinage.refresh_from_db()
+                self.assertEqual(self.calepinage.devis_id, version.pk)
+                self.assertEqual(sum(li.quantite for li in version.lignes.filter(designation__icontains='panneau')
+                                     if '550' in li.designation), 16)
+                self.assertIs(version.layout_hash == self.calepinage.layout_hash, part)
+                self.assertEqual(self._ecrit(devis), recu)
+                if part:
+                    self.assertEqual(self._faire_partir(version, 'envoi réel').statut, 'envoye')
+                else:
+                    with self.assertRaises(ConflitEtat):
+                        self._faire_partir(version, 'envoi réel')
+
     def test_longueur_inhabituelle_un_geste_de_ventes_montre_le_total_avant_d_ecrire(self):
         gestes = {'taille': lambda devis, **corps: self._appliquer_la_taille(devis, 16, **corps),
                   'lead': self._reprendre_le_lead, 'conception': self._suivre_la_conception}
