@@ -1,10 +1,38 @@
-PRÊT À JUGER 1c02bb6a06 (récursion : b8bb0a3b20 sur `lot92/correctif-recursion`)
+PRÊT À JUGER c164a9f685 (G1 : b740bd114e ; mémoire : 728604ff37 ; R1 et R2 en cours)
+
+**À reprendre dans le lot 92 tout de suite : 8bb6753349 puis c164a9f685** (deux fois une ligne dans `settings/base.py`). Le seul rouge de la CI de `dev-lot92` (fcdc136b47, run 52182104667, tests serveur, part 2) est `test_all_beat_schedule_tasks_are_routed_to_scheduled_or_interactive` : ma tâche de nuit `calepinage.juger_simulations` (ACAL2173) n'avait pas de file attribuée. Après correctif : `core.tests.test_celery_task_routes`, Ran 7 tests, OK.
 
 # Lot 93, cloud A (serveur) : rapport
 
 Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Aucun réglage de production modifié, aucune case cochée.
 
 **Chiffres servis à un client qui changent : aucun relevé.** Nouvelles révisions seulement : le kit d'un toit incliné à panneaux affleurants reste au devis (U4).
+
+## G1, générateur de devis : recherche au serveur (b740bd114e)
+
+| Lectures leads + clients | Avant | Après |
+|---|---|---|
+| Ouverture vierge | toutes les pages (45 relevées sur l'essai) | 0 |
+| `?client=` | toutes les pages, plus le client | 1 |
+| `?lead=` avec client lié et e-mail | toutes les pages | 10 au plus, borné par le test |
+| Une recherche | déjà au serveur pour le client, rien pour le lead | 1 par saisie arrêtée (200 ms), 20 résultats |
+
+Comptes « après » relevés par les tests, pas encore sur la pile d'essai.
+
+**Ce qui se servait de la liste entière, et ce qui le sert maintenant** (`generator/hooks/useFichesLeadClient.js`) :
+
+| Usage | Désormais |
+|---|---|
+| Choix du lead, choix du client, organisme financeur | recherche `?search=` de la liste, bornée à la société |
+| Lead de `?lead=`, client de `?client=`, brouillon local restauré, client lié au lead | lecture par identifiant |
+| « Client existant, même e-mail » | recherche sur cet e-mail |
+| Lead ou client refusé à l'enregistrement | la fiche refusée sort du choix ; plus de rechargement complet |
+
+- **« Chargement… » sans fin** : la fonction de recherche était recréée à chaque rendu, et le champ relançait sa recherche à chaque fois. Elle est maintenant stable.
+- **Échec** : la liste affichée reste, avec « Réessayer » ; même chose pour une fiche lue par identifiant (« Lecture impossible : le lead. »). Une panne n'est plus dite « Lead introuvable ».
+- **Tests** : `DevisGenerator.selecteurAncien.test.jsx` (lead hors de la première page, échec d'une recherche, échec du lead d'arrivée, nombre de lectures). `src/pages/ventes src/features/ventes src/ui src/pages/crm` : 292 fichiers, 3 105 tests, tous verts après reprise de fcdc136b47.
+- **21 instantanés relus écart par écart.** Attendus : le champ lead et l'organisme financeur sont devenus des champs de recherche, les numéros des champs suivants avancent d'un, les lectures par pages disparaissent. Un seul geste change vraiment, « lead/client » : l'ancien double ne renvoyait aucun client exploitable, donc le geste n'en choisissait aucun ; il en choisit un, d'où le profil du site et les prix de ce client en plus.
+- **Vu, non corrigé** : choisir un client sans lead lit deux fois son profil de site (`useLeadClientEcran.js:162` et `:173`), déjà le cas avant.
 
 ## Récursion ventes ↔ calepinage
 
@@ -47,7 +75,15 @@ Mesuré sur la base d'essai par le vrai serveur gunicorn, `--preload`, 1 process
 
 - **Pile d'essai** : deux processus à environ 600 Mo dépassent son plafond de 1,1 Go. Il lui faut `--preload`, ou un seul processus, ou plus de mémoire.
 - **Caches des lots 90 et 91** : aucun ajouté sans borne. Un ancien l'était (séries météo rangées) : borné à 2 000 (19dae0e6b7).
-- **Lien avec les 2,87 Go et les 502** : la boucle garde un résultat en mémoire par niveau et ne rend jamais la main. C'est l'explication la plus plausible ; elle n'est pas mesurée en production.
+- **Était-ce la boucle ? Oui pour la croissance sans fin, non pour le poids de départ.** Mesuré dans un seul processus, sur le dossier du test qui bouclait :
+
+| | Durée | Calculs | Mémoire avant → après |
+|---|---|---|---|
+| Avec la garde, 3 lectures | 0,1 s chacune | 4 | 360 → 361 Mo |
+| Sans la garde, 1re lecture | coupée à 150 s | 6 901 | 361 → 446 Mo |
+| Sans la garde, 2e lecture | coupée à 150 s | 6 625 | 446 → 520 Mo |
+
+  Chaque lecture qui boucle ajoutait donc 74 à 85 Mo en 150 s, jamais rendus, un cœur occupé et des dizaines de Mo de journal. Le poids de départ et celui des moteurs PDF (tableaux ci-dessus) ont été mesurés sans boucle : le correctif 728604ff37 et le recyclage restent utiles. Le lien avec les 2,87 Go de production reste une déduction : rien n'y a été mesuré.
 - Non mesuré : vignettes (404 dans la base d'essai). Vu une fois, non étudié : une erreur 500 sur la liste des produits (1 sur 200).
 
 ## W1, U1, U3, U4
@@ -89,4 +125,15 @@ Rejoué ensemble avant la fusion de la récursion : **Ran 396 tests, OK**. « En
 ## Contrôle
 
 - Gardes vertes sur les deux branches, `check_tests_source_regex` compris.
-- Suites entières `apps.calepinage` et `apps.ventes` sur b8bb0a3b20 : en cours, résultat à venir ici.
+- Suites entières `apps.calepinage` et `apps.ventes` sur b8bb0a3b20 (22 538 tests, quatre parts) : Ran 5468 (2 échecs, 2 erreurs), Ran 5619 (3 échecs), Ran 5819 (1 échec) ; la quatrième part (5 630) tourne encore, sans rouge aux trois quarts. **Pas « OK »** ; aucun de ces rouges n'est dans la CI de `dev-lot92` :
+
+| Rouge ici | Cause |
+|---|---|
+| `test_le_code_de_rendu_ne_change_pas_sans_la_version` | import déplacé par mon correctif ; refigé par vous (fcdc136b47) |
+| `test_full_format_three_pages`, `test_empreintes_html_identiques` | rouges aussi sans mon correctif (214e8249b3) ; cause locale non cherchée |
+| `test_supprime_l_objet_depose` | mon faux stockage de fichiers ne supprime rien |
+| `MigrationRecalculTest`, 2 erreurs | migrations désactivées dans mon montage rapide |
+| `test_tri_titre_suit_le_nom_affiche…` | ordre alphabétique de ma base |
+| `test_lot64_memes_appels_memes_chiffres…` | une fois dans la suite, vert rejoué avec son module (59 tests, seul rouge : l'image du PDF) ; instable, cause non cherchée |
+
+- G1 et la file de nuit ont été poussés sans attendre une nouvelle suite entière : la règle du dépôt fait passer la CI d'abord.
