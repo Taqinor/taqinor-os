@@ -152,7 +152,7 @@ describe('ALEA18 — autosave et refus 400', () => {
 })
 
 // Gel avant restructuration — le refus vu par la commerciale : un seul envoi, un seul message qui nomme le champ, la saisie
-// reste (écran, brouillon, copie de session), « Réessayer » renvoie le même corps. Comportement ACTUEL, défauts compris.
+// reste (écran, brouillon, brouillon gardé en session), « Réessayer » renvoie le même corps. Comportement ACTUEL, défauts compris.
 describe('refus 400 ou 409 — un message, la saisie reste, « Réessayer » renvoie', () => {
   const REFUSEE = '33.5731104'   // sept décimales : refusée par le serveur factice
   const LIBELLE_GPS = fieldLabels.gps_lat?.label || 'gps_lat'
@@ -172,7 +172,7 @@ describe('refus 400 ou 409 — un message, la saisie reste, « Réessayer » ren
     expect(result.current.saveState).toBe('error')
   })
 
-  it('la saisie reste : à l’écran, dans le brouillon et dans la copie de session', async () => {
+  it('la saisie reste : à l’écran, dans le brouillon et dans la brouillon gardé en session', async () => {
     const { result } = await refuser()
     expect(result.current.field('gps_lat')).toBe(REFUSEE)
     expect(result.current.dirty).toBe(true)
@@ -220,7 +220,7 @@ describe('refus 400 ou 409 — un message, la saisie reste, « Réessayer » ren
     expect(result.current.field('gps_lat')).toBe(REFUSEE)
   })
 
-  it('« Réessayer » accepté cette fois : la fiche est enregistrée et la copie de session vidée', async () => {
+  it('« Réessayer » accepté cette fois : la fiche est enregistrée et la brouillon gardé en session vidée', async () => {
     const { result } = await refuser()
     crmApi.updateLead.mockImplementation((id, payload) => Promise.resolve({ data: { id, ...payload, date_modification: 'b' } }))
     let rendu
