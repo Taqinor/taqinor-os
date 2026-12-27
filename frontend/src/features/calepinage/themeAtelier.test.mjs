@@ -589,6 +589,7 @@ test('lot 54 (1980) : à 900 px un refus long reste borné et la liste « Prêt 
 // `min-width: 0` à côté d'un devis de 60 %), l'encadré rouge débordait et « Le devis portera » passait sous le pied collé.
 // Les DERNIERS blocs de la feuille 56 (ils l'emportent) : pied refusé non collé, puis, sous 960 px de haut, texte et devis
 // chacun sur une rangée entière. Mutant : retirer un bloc ou rendre `nowrap` ⇒ échec.
+// Lot 90 (ACAL2178) — « Quel matériel garder ? » suit la même règle : la colonne entière, jamais 60 % du pied.
 test('lot 69 : un pied de devis refusé ne se serre plus et ne recouvre plus « Le devis portera »', () => {
   const src = feuille('calepinage/56-coque-responsive.css')
   const dernierBloc = (entete) => {
@@ -596,7 +597,7 @@ test('lot 69 : un pied de devis refusé ne se serre plus et ne recouvre plus « 
     assert.ok(debut >= 0, `bloc ${entete} absent`)
     return regles(src.slice(debut, src.indexOf('\n}\n', debut)))
   }
-  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'])"
+  const refuse = ".cdoc-pied:has(.cdoc-refus-detail, [data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], [data-testid='cal-ecarts-devis'])"
   const vise = (bloc, sel) => Object.assign({}, ...bloc.filter((r) => r.sel === sel).map((r) => declarations(r.corps)))
   const colle = vise(dernierBloc('@media (min-width: 901px)'), `.cdoc-pret > ${refuse}`)
   assert.equal(colle.position, 'static')

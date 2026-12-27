@@ -585,7 +585,7 @@ def dernier_retour(calepinage):
 
 
 #: L'étude de pompage (``views/pompage.py`` : saisie, dernier dimensionnement) : ni remise ni effacée par un retour.
-CLES_POMPAGE_GARDEES = ('pompage_saisie', 'pompage_dernier')
+CLES_POMPAGE_GARDEES = ('pompage_saisie', 'pompage_dernier', 'pompage_choix')
 
 
 def _resultat_remis(actuel, version):
