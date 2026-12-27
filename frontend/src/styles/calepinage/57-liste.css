@@ -86,6 +86,12 @@
 .cliste-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: auto; padding-top: 10px; font-size: 12px; color: var(--cal-texte-3); }
 /* Lot 69 — la date se lit en entier (jamais « … ») : c'est le pied qui passe à la ligne (le signal descend sous la date), la date garde sa largeur. */
 .cliste-modifie { flex: none; white-space: nowrap; }
+/* Lot 90 — colonne étroite (344 px à 1440 avec la barre de l'ERP) : « Modifié aujourd'hui à 14:41 » et « 5 points à régler » demandaient
+   325 px pour 308, le pied passait sur deux lignes et TOUTES les cartes à 355 px (338 au plus). Le mot « Modifié » cède seul. */
+.cliste-corps { container-type: inline-size; }
+@container (max-width: 335px) {
+  .cliste-pied:has(.cliste-signal) .cliste-modifie-mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .cliste-signal {
   display: flex; align-items: center; gap: 5px;
   min-height: 24px; padding: 0 9px; border-radius: 12px; flex: none; white-space: nowrap;

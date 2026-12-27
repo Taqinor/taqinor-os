@@ -189,6 +189,27 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
 - **À rejouer** : 1440 × 900, Expert, dossier sans cible dont la pose a été dessinée à la main : la note du besoin et le compte
   de panneaux disent le même nombre.
 
+## B16 — téléphone : un bouton posé sur un autre, une carte de liste trop haute, une mesure de spec fausse
+
+- **« Reprendre » couvert : défaut du produit, corrigé.** « +1 alerte » était posé exactement sur « Reprendre », et « Détail » sur
+  « Effacer ». Cause : deux blocs de règles de même poids dans `56-coque-responsive.css`, le plus récent annulait les colonnes
+  réservées à cette rangée. Mesuré à 390 × 664, 390 × 844, 360 × 640, 430 × 932 et 390 × 500 : deux recouvrements par taille avant,
+  aucun après.
+- **Carte de la liste, 355 px pour 338 au plus : défaut du produit, corrigé** (bureau, 1440 × 900 : c'est la hauteur, pas la largeur).
+  Le pied demandait environ 325 px pour 308 et passait sur deux lignes. Dans une carte étroite avec un signal, le mot « Modifié »
+  n'est plus affiché (il reste lu par les lecteurs d'écran), la date et l'heure restent entières.
+- **« Caler le fond » sur la barre du bas : spec fausse, produit juste.** La pastille vit dans une colonne qui défile et qui la coupe
+  au-dessus de la barre ; elle n'y est ni visible ni touchable (capture et `elementFromPoint`). La spec compare maintenant ce qui est
+  réellement au-dessus de la barre, tous les 8 px. Contre-épreuve : la pastille forcée sur la barre fait échouer les deux tests.
+- **Tests** (Chromium, tous verts) : `calepinage-horizon-telephone` (3, avec `E2E_MOTEUR_TELEPHONE=chromium`),
+  `calepinage-mesures-ecran` « 390 × 664 avec bandeau », « ACAL1819 », « Rejeu 19: liste », sans seuil changé ;
+  `CalepinageList.test.jsx` 73 OK. Non joué ici : WebKit, absent de cette machine.
+- **Joué par** : `e2e-full` de `release-verify.yml`, jamais par la CI de PR. À la main :
+  `E2E_MOTEUR_TELEPHONE=chromium npx playwright test e2e/calepinage-horizon-telephone.spec.js --project=chromium --trace off` et
+  `npx playwright test e2e/calepinage-mesures-ecran.spec.js -g "avec bandeau|Rejeu 19: liste" --project=chromium --trace off`.
+- **À rejouer** : téléphone 390 × 664, dossier avec un brouillon d'un autre poste et une autre alerte : une rangée « +1 alerte ·
+  Détail · Reprendre · Effacer », rien l'un sur l'autre. Bureau 1440 × 900, liste : pied de carte sur une ligne, cartes ≤ 338 px.
+
 ## Contrôles joués
 
 Sur `56c19d9bf3` : marqueurs de conflit, eslint (fichiers changés), `check_forme_code`, `check_test_placement`, `node --test`, couleurs hex,
@@ -198,4 +219,4 @@ Suites vitest complètes jouées sur B10 : calepinage et pages de vente 2 870 OK
 
 ## Reste à faire
 
-B16 à B19 (ajouts de la session d'orchestration).
+B17 à B19 (ajouts de la session d'orchestration).
