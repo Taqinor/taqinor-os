@@ -69,7 +69,7 @@ function Barres({ paliers }) {
             <span className={`text-sm font-bold ${decompte(p.gestes).fini ? 'text-[color:var(--v)]' : ''}`}>{decompte(p.gestes).texte}</span>
           </div>
           <div aria-hidden="true" className="mt-2.5 flex gap-1">
-            {p.gestes.map((g) => <span key={g.cle} className={`h-1.5 flex-1 rounded-full ${fait(g) ? 'bg-[var(--v)]' : 'bg-[var(--p)]'}`} />)}
+            {p.gestes.filter((g) => g.etat !== 'sait_deja' && g.etat !== 'nouveau').map((g) => <span key={g.cle} className={`h-1.5 flex-1 rounded-full ${fait(g) ? 'bg-[var(--v)]' : 'bg-[var(--p)]'}`} />)}
           </div>
         </section>
       ))}

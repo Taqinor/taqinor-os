@@ -101,6 +101,17 @@ describe('Référent — son écran', () => {
     expect(container.textContent).not.toMatch(/0 sur 0/)
   })
 
+  it('FB-06 — la barre d’un palier n’a que les gestes comptés : un segment pour « 1 sur 1 »', async () => {
+    telephone.mockReturnValue(true)
+    const [jourJ, ...autres] = anas.paliers
+    const gestes = jourJ.gestes.map((g, i) => ({ ...g, etat: ['fait', 'nouveau'][i] ?? 'sait_deja' }))
+    lireSuivi.mockResolvedValue(avec({ ...anas, paliers: [{ ...jourJ, gestes }, ...autres] }))
+    page()
+    const palier = await screen.findByRole('region', { name: jourJ.titre })
+    expect(palier.textContent).toContain('1 sur 1')
+    expect(palier.querySelectorAll('[aria-hidden="true"] > span')).toHaveLength(1)
+  })
+
   it('au téléphone, sans numéro : une phrase utile, jamais un bouton mort', async () => {
     telephone.mockReturnValue(true)
     lireSuivi.mockResolvedValue(avec({ ...anas, employe: { ...anas.employe, telephone: null } }))
