@@ -590,4 +590,3 @@ class BlocFileDUneFicheTests(_Base):
         with CaptureQueriesContext(connection) as deux_cents:
             self.assertEqual(self._get(**params)['file']['maintenant'], 200)
         self.assertEqual(len(deux_cents), len(une))
-
