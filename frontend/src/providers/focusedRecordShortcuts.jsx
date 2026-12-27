@@ -48,8 +48,8 @@ export const FOCUSED_RECORD_SHORTCUTS = {
   leadForm: {
     title: 'Fiche lead',
     roles: ['commercial'],
-    // INCIDENT 02/10/2026 — plus de touche « a » pour archiver : un lead
-    // vivant (« ouissam merbahi ») a disparu du pipeline sur UNE frappe tapée
+    // INCIDENT 02/10/2026 — plus de touche « a » pour archiver : un lead réel,
+    // vivant, a disparu du pipeline sur UNE frappe tapée
     // dans le panneau devis ouvert par-dessus la fiche. Masquer un lead n'a
     // plus de raccourci à une touche : bouton ou ⌘K, toujours confirmés
     // (LeadWorkspace.doArchive).
