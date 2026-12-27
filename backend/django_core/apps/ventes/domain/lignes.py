@@ -1017,7 +1017,7 @@ def _retarifs(lignes, comptes, geles, messages):
     remettre au barème (abstentions dites dans ``messages``) : boucle de
     :func:`retarifer_forfaits_par_panneau`, partagée avec :func:`lignes_neuves`.
     Lot 90, C19 — un nettoyage vendu sous l'article « Installation » n'hérite jamais de son barème."""
-    from apps.ventes.domain.classe_ligne import suit_le_bareme_par_panneau
+    from apps.ventes.domain.catalogue import suit_le_bareme_par_panneau
     for ligne in lignes:
         produit = getattr(ligne, 'produit', None)
         if not suit_le_bareme_par_panneau(ligne):

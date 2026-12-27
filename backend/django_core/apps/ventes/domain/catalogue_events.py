@@ -301,7 +301,7 @@ def resynchroniser_devis_pour_produit(*, produit, company, champs, user=None):
                         champs_ecrits.append('taux_tva')
             # ── ASTK142 — barème forfaitaire : retarifé par DEVIS plus bas.
             if forfait:
-                from .classe_ligne import suit_le_bareme_par_panneau
+                from .catalogue import suit_le_bareme_par_panneau
                 if suit_le_bareme_par_panneau(ligne):
                     if envoye:
                         suivrait['forfait'] = True

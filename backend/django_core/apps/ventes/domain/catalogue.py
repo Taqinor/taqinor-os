@@ -854,6 +854,13 @@ def _au_centime(montant):
     return Decimal(montant).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
+def suit_le_bareme_par_panneau(ligne):
+    """Lot 90, C19 — la ligne se vend au forfait par panneau de SON article : jamais un service d'entretien vendu
+    sous l'article « Installation »."""
+    from .classe_ligne import entretien_sous_un_autre_article
+    return porte_bareme_par_panneau(getattr(ligne, 'produit', None)) and not entretien_sous_un_autre_article(ligne)
+
+
 def prix_forfait_ht(produit, nb_panneaux):
     """L-FORFAIT — le prix HT d'une ligne TARIFÉE AU PANNEAU, sinon ``None``.
 
