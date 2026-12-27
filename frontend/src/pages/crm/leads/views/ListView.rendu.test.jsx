@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
@@ -19,6 +20,7 @@ import { telHref, waHref } from '../../../../lib/contactLinks'
 vi.mock('../../../../api/crmApi', () => ({ default: {} }))
 
 import ListView from './ListView'
+import { toggleAll, toggleId } from '../../../../features/crm/bulk'
 import { polyfillResizeObserver } from '../../../../test/selectNatif'
 
 beforeAll(polyfillResizeObserver)
@@ -198,6 +200,43 @@ describe('ListView — regroupement « Par étape »', () => {
     expect(noms()).toEqual(['Alpha', 'Bravo'])
     await user.click(screen.getByText('Plat'))
     expect(noms()).toHaveLength(3)
+  })
+})
+
+describe('ListView — « Tout sélectionner » et groupes repliés', () => {
+  // La sélection réelle (toggleAll de la page), tenue par un parent minimal.
+  function AvecSelection({ leads }) {
+    const [selected, setSelected] = useState(() => new Set())
+    return (
+      <ListView leads={leads} onRefetch={vi.fn()} selected={selected}
+        onToggleSelect={(id) => setSelected((s) => toggleId(s, id))}
+        onToggleAll={(ids) => setSelected((s) => toggleAll(s, ids))} />
+    )
+  }
+  const cochees = () => lignes().filter((r) => r.classList.contains('lv-row-selected'))
+
+  it('ne coche que les 4 lignes dépliées, jamais les 6 d’un groupe replié', async () => {
+    localStorage.setItem('taqinor.leads.listGroup', 'stage')
+    const leads = Array.from({ length: 10 }, (_, i) => lead(i + 1, {
+      stage: PIPELINE_STAGES[i < 4 ? 0 : 1],
+    }))
+    render(
+      <Provider store={magasin()}>
+        <ThemeProvider>
+          <MemoryRouter><ConfirmProvider><AvecSelection leads={leads} /></ConfirmProvider></MemoryRouter>
+        </ThemeProvider>
+      </Provider>,
+    )
+    const user = userEvent.setup()
+    const groupe = () => screen.getAllByRole('row').filter((r) => r.classList.contains('lv-group'))[1]
+    await user.click(within(groupe()).getByRole('button', { expanded: true }))
+    const tout = screen.getByRole('checkbox', { name: 'Tout sélectionner' })
+    await user.click(tout)
+    expect(tout).toBeChecked()
+
+    await user.click(within(groupe()).getByRole('button', { expanded: false }))
+    expect(lignes()).toHaveLength(10)
+    expect(cochees()).toHaveLength(4)
   })
 })
 

@@ -908,11 +908,6 @@ export default function ListView({
   const rendus = useMemo(() => sorted.slice(0, limiteRendu), [sorted, limiteRendu])
   const restants = Math.max(0, sorted.length - limiteRendu)
 
-  // La sélection « tout » porte sur les lignes RENDUES (on ne coche jamais ce
-  // qui n'est pas à l'écran — même règle qu'avant, la liste rendue faisait
-  // simplement la totalité).
-  const visibleIds = rendus.map((l) => l.id)
-  const allChecked = allVisibleSelected(selected, visibleIds)
   // LB19 — colonnes réellement rendues (modèle moins celles masquées par
   // l'utilisateur) : réutilisé par le <colgroup> ET le colSpan de l'état
   // vide, pour qu'ils restent TOUJOURS en phase.
@@ -938,6 +933,14 @@ export default function ListView({
       restants: Math.max(0, sorted.filter((l) => l.stage === g.key).length - limiteRendu),
     }))
   }, [sorted, listGroup, limiteRendu])
+
+  // La sélection « tout » porte sur les lignes RENDUES : on ne coche jamais ce
+  // qui n'est pas à l'écran, ni au-delà du palier ni dans un groupe replié.
+  const visibleIds = (groupedRows
+    ? groupedRows.filter((g) => !collapsedGroups.has(g.key)).flatMap((g) => g.leads)
+    : rendus
+  ).map((l) => l.id)
+  const allChecked = allVisibleSelected(selected, visibleIds)
 
   // LB20 — extrait pour être partagé entre le mode Plat (sorted.map) et le
   // mode Par étape (groupedRows[i].leads.map) : AUCUNE duplication du JSX
