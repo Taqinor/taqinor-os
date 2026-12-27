@@ -49,3 +49,19 @@ Une session neuve reprend par ce fichier, puis lit les fichiers qu'il nomme.
 27/12, avant la maquette : 94 $ au tarif de l'API (orchestrateur 23 $, 25 agents 71 $ dont 8 $ pour la passe Fable).
 Passes Fable utilisées : 1 sur 3 (contre-lecture finale de la synthèse : 4 défauts bloquants, 3 questions qui
 rouvraient des décisions déjà prises).
+
+## Mise à jour du 27/12 (après-midi)
+
+- Le fondateur a vu la première maquette (« peut être beaucoup plus jolie »), puis la version redessinée dans le style
+  maison (jetons communs `docs/audits/l5-crm-commun/jetons-maquette.css`, branche de la session fiche) : « much better ».
+  Recherche de beauté : `recherche/B1`, `B2` ; critique : `maquette/CRITIQUE-BEAUTE.md`. Verdict côte à côte en cours
+  (`maquette/VERDICT-BEAUTE.md`).
+- Cahier des tâches contre-lu : 65 lots, 200 tâches (`TACHES.md`, section H). À METTRE À JOUR : les lots d'écran
+  décrivent encore l'ancien dessin (contrôle et équipe au-dessus de la file, couleurs de `tokens.css`).
+- Réponse du fondateur (donnée à la session fiche) : « joint » compte la visite acceptée, un seul nombre partout (Q3
+  close ; SS18 porte la définition unique).
+- PR 1752 fusionnée le 27/12 à 10:15 UTC : les 22 lots qu'elle retenait sont libres.
+- Deux sessions cloud demandées par le fondateur : file serveur (SS01 à SS05), file écran (SE01 à SE04, SE06).
+- Réservations prises (`plan_claims.py`, propriétaire `Reda_Laptop/l5-crm-suivi`, à renouveler toutes les 6 h).
+- Questions encore à poser au fondateur : Q1, Q2, Q4, Q5, Q6, deux ou quatre gestes, seuil du retard fort
+  (5 jours ouvrés), raisons de « Froid », motifs de « Perdue », qui compte comme recrue.
