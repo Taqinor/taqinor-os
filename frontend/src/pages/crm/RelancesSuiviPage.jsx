@@ -15,7 +15,7 @@ import { PARCOURS } from '../../features/crm/relances/parcours'
 import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
-import { aujourdhuiCasa } from '../../features/crm/relances/datesSuivi'
+import { aujourdhuiCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
 import ToucheMessageDialog from './ToucheMessageDialog'
 import RelancesEquipePanel from './RelancesEquipePanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
@@ -83,16 +83,6 @@ function decalerJours(yyyyMmDd, delta) {
   const [y, m, d] = yyyyMmDd.split('-').map(Number)
   // ENF15 : formatage en-CA (AAAA-MM-JJ) ancré UTC — pas de 	oISOString.
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d + delta)))
-}
-
-// Titre de groupe « lundi 7 septembre » — minuit LOCAL (comme `formatDateFr`
-// de `LeadCard.jsx`), jamais UTC, pour ne jamais faire glisser le jour affiché.
-function jourTitre(yyyyMmDd) {
-  const d = new Date(`${yyyyMmDd}T00:00:00`)
-  const semaine = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' }).format(d)
-  const jour = new Intl.DateTimeFormat('fr-FR', { day: 'numeric' }).format(d)
-  const mois = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(d)
-  return `${semaine} ${jour} ${mois}`
 }
 
 const ONGLETS = [
