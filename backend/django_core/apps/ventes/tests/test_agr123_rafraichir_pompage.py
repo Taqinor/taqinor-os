@@ -573,6 +573,16 @@ class PoseReellePompageTests(_Base):
                          [25.0, 45.0])
         self.assertEqual(self._dessine(devis)['production']['plan_irradiation']['source'], 'site_reference')
 
+    def test_d_acal_394_sans_pan_dessine_la_fiche_ne_change_pas_l_eau(self):
+        """D-ACAL-394 (fondateur, 27/12) — aucun pan dessiné : plein sud à 20°, quelle que soit la pente de la fiche."""
+        lus = [self._dessine(self._avec_fiche('DEV-AGR123-92%d' % rang, pente))
+               for rang, pente in enumerate((None, 20, 45))]
+        for lu in lus:
+            plan = lu['production']['plan_irradiation']
+            self.assertEqual((plan['pans'], plan['plan_reference']), ([], {'inclinaison_deg': 20, 'aspect_deg': 0}))
+            self.assertEqual(lu['m3_jour'], lus[0]['m3_jour'])
+        self.assertTrue(lus[0]['m3_jour'])
+
     def test_d_acal_390_la_fiche_garde_la_priorite_hors_du_pompage(self):
         """D-ACAL-325 ne bouge pas : résidentiel, commercial et industriel prennent la pente de la fiche ; un champ
         au sol garde la sienne sur tous les marchés."""
