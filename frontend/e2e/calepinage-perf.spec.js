@@ -243,8 +243,8 @@ test('ACAL890: trois tailles (2 000, 5 000, 10 000 modules) — limite mesurée'
   test.setTimeout(3_600_000)
   // Une limite jamais relevée n'est pas une régression : le cas saute, en disant quoi lancer.
   test.skip(!ECRIRE && !(existsSync(LIMITE) && JSON.parse(readFileSync(LIMITE, 'utf8')).mesures.some((m) => TAILLES.includes(m.modules))),
-    'calepinage-perf.limite.json absent ou sans les tailles de ce cas : lancer une fois sur une pile '
-    + 'qui tourne avec CAL_PERF_ECRIRE=1 CAL_PERF_MARGE_PCT=<marge> (npx playwright test e2e/calepinage-perf.spec.js -g ACAL890), puis committer le JSON')
+    'calepinage-perf.limite.json absent ou sans les tailles de ce cas : lancer une fois '
+    + '`gh workflow run calepinage-perf-limite.yml -f marge_pct=<marge>`, puis committer le JSON de son artefact')
   // ACAL1758 — la marge est CHOISIE par l'orchestrateur à la mesure et écrite dans le fichier : aucun défaut tapé ici.
   const marge = Number(process.env.CAL_PERF_MARGE_PCT)
   if (ECRIRE) expect(Number.isFinite(marge) && marge >= 0, 'CAL_PERF_MARGE_PCT (marge en %, ex. 25) est requis avec CAL_PERF_ECRIRE=1').toBe(true)
@@ -264,14 +264,20 @@ test('ACAL890: trois tailles (2 000, 5 000, 10 000 modules) — limite mesurée'
       .toBeLessThanOrEqual(tracee.limite_ms)
   }
   if (!ECRIRE) return
-  const sous = mesures.filter((m) => m.inp_ms <= PLAFOND).map((m) => m.modules)
+  // Lot 90 — les autres tailles déjà tracées (500, ACAL440) et les mesures locales restent : l'écriture ne remplace que les siennes.
+  const avant = existsSync(LIMITE) ? JSON.parse(readFileSync(LIMITE, 'utf8')) : {}
+  const toutes = [...(avant.mesures ?? []).filter((m) => !TAILLES.includes(m.modules)), ...mesures].sort((a, b) => a.modules - b.modules)
+  const sous = toutes.filter((m) => m.inp_ms <= PLAFOND).map((m) => m.modules)
   writeFileSync(LIMITE, `${JSON.stringify({
     date: new Date().toISOString().slice(0, 10),
     commit: execSync('git rev-parse --short HEAD', { cwd: here }).toString().trim(),
     seuil_ms: PLAFOND,
     seuil_source: `vitals.js INP[${process.env.CI ? 1 : 0}] (${process.env.CI ? 'CI = seuil mauvais' : 'local = seuil bon'})`,
     marge_pct: marge,
-    mesures,
+    mesures: toutes,
     limite_modules: sous.length ? Math.max(...sous) : null,
+    limite_source: `mesures : la plus grande taille sous ${PLAFOND} ms`,
+    ...(avant.note_500 || avant.note ? { note_500: avant.note_500 ?? avant.note } : {}),
+    ...(avant.mesures_locales_sans_gpu ? { mesures_locales_sans_gpu: avant.mesures_locales_sans_gpu } : {}),
   }, null, 2)}\n`)
 })

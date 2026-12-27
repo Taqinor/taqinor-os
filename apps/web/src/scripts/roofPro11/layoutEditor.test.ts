@@ -1356,11 +1356,14 @@ describe('ACAL891 — Remplir et la limite de modules', () => {
     expect(r.horsVolet).toBe(true); // visible volet replié, près du bouton
     expect(r.annonce).toBe('status'); // annoncé aux lecteurs d’écran
   });
-  it('la limite du produit est le plafond dur de la maison (2 000), pas la taille du garde de performance', async () => {
+  it('la limite du produit est lue du fichier de mesure daté (lot 90, ACAL890)', async () => {
     const reel = await vi.importActual<typeof import('./limiteModules')>('./limiteModules');
-    expect(reel.limiteModules()).toBe(2000);
-    expect(reel.refusLimiteModules(2000, reel.limiteModules())).toBeNull();
-    expect(reel.refusLimiteModules(2001, reel.limiteModules())).not.toBeNull();
+    // Lot 90 (D-ACAL-379) — la limite est celle du fichier de mesure daté, jamais un nombre tapé dans le code.
+    const mesure = (await import('../../../../../frontend/e2e/calepinage-perf.limite.json')).default.limite_modules;
+    expect(mesure).toBeGreaterThan(0);
+    expect(reel.limiteModules()).toBe(mesure);
+    expect(reel.refusLimiteModules(mesure, reel.limiteModules())).toBeNull();
+    expect(reel.refusLimiteModules(mesure + 1, reel.limiteModules())).not.toBeNull();
   });
   it('sous la limite, ou limite absente ⇒ inchangé (rempli)', () => {
     expect(remplir(5).posés).toBe(3);
