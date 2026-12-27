@@ -612,22 +612,18 @@ class LeadIntakeActionsMixin:
     def sla_breach(self, request):
         """Leads NEW non contactés depuis plus de lead_sla_hours (filtre SLA).
 
-        Retourne les leads dont first_contacted_at est NULL, stage=NEW,
-        créés il y a plus de lead_sla_hours heures (selon le profil société).
+        L5F-020 — la règle est ``selectors.leads_sla_depasse`` (ni perdu ni
+        « ne plus contacter ») ; ``get_queryset()`` garde la portée du rôle.
         """
-        from django.utils import timezone
-        import datetime
         from .leads_premier_contact import lead_sla_hours as get_sla_hours
-        sla = get_sla_hours(request.user.company)
+        from .selectors import leads_sla_depasse
+        company = request.user.company
+        sla = get_sla_hours(company)
         if sla == 0:
             return Response({'sla_hours': 0, 'count': 0, 'results': []})
-        cutoff = timezone.now() - datetime.timedelta(hours=sla)
+        en_retard = leads_sla_depasse(company, seuil_heures=sla)
         qs = self.get_queryset().filter(
-            is_archived=False,
-            stage='NEW',
-            first_contacted_at__isnull=True,
-            date_creation__lte=cutoff,
-        ).order_by('date_creation')
+            pk__in=en_retard.values('pk')).order_by('date_creation')
         # CAD133 (fix CI #713) — les signaux comportement/fraîcheur sont annotés en
         # sous-requêtes, comme dans get_queryset() : sans cela chaque lead relit ses
         # agrégats (16 requêtes par carte sur la file du jour).
