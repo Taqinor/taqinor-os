@@ -304,7 +304,7 @@ export default function LeadWorkspace({
   // MAJEUR2 — en pleine page la fiche reste ouverte après « Signé » : elle se relit (puis `onSaved`) ; en fenêtre
   // elle est déjà fermée, seule la liste est prévenue.
   const apresSigne = useCallback(
-    () => (variant === 'page' ? apresGesteRelance() : onSaved?.()), [variant, apresGesteRelance, onSaved])
+    () => (variant === 'page' ? apresGesteRelance() : onSaved?.(undefined, leadId)), [variant, apresGesteRelance, onSaved, leadId])
   // PV22 — « Concevoir la toiture (3D) » : la liste des brouillons à départager
   // (plusieurs candidats) et le message SERVEUR quand le dimensionnement
   // automatique est refusé. `null` = aucun dialogue ouvert.
@@ -354,11 +354,11 @@ export default function LeadWorkspace({
             description: 'Retrouvable avec le filtre « Archivés » de la liste des leads.',
             duration: 10000,
             onUndo: () => {
-              dispatch(restoreLead(leadId)).unwrap().then(() => onSaved?.()).catch(() => {})
+              dispatch(restoreLead(leadId)).unwrap().then(() => onSaved?.(undefined, leadId)).catch(() => {})
             },
           })
         }
-        onSaved?.()
+        onSaved?.(undefined, leadId)
         onClose?.()
       } catch { console.warn('LeadWorkspace (relay) : silencieux') } finally { setArchiveBusy(false) }
     })
@@ -791,7 +791,7 @@ export default function LeadWorkspace({
     : (!waPhone ? 'Numéro de téléphone invalide' : null)
 
   const bandeauExemple = leadExemple && (
-    <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(); onClose?.() }} />
+    <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(undefined, leadId); onClose?.() }} />
   )
 
   // ── Rendu du contenu (partagé dialog / sheet / page) ──────────────────────
@@ -1114,7 +1114,7 @@ export default function LeadWorkspace({
         <PlanActiviteDialog
           lead={state.server}
           onClose={() => setPlanOpen(false)}
-          onApplied={() => onSaved?.()}
+          onApplied={() => onSaved?.(undefined, leadId)}
         />
       )}
       {convertOpen && (

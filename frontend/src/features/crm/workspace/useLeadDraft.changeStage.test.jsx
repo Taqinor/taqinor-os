@@ -651,7 +651,8 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     expect(result.current.state.server.stage).toBe(TROISIEME)
     expect(result.current.state.server.ville).toBe('Rabat')
     expect(result.current.dirty).toBe(false)
-    expect(onSaved).toHaveBeenCalledTimes(2)   // une fois pour le brouillon (avec la fiche), une fois pour l'étape (sans)
+    expect(onSaved).toHaveBeenCalledTimes(2)   // une fois pour le brouillon, une fois pour l'étape
+    expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1, stage: TROISIEME }), 1)
     expect(undoToast.fn).toHaveBeenCalledTimes(1)
     const { message, onUndo } = undoToast.fn.mock.calls[0][0]
     expect(message).toBe(`Lead « Salma Essai » → ${STAGE_LABELS[TROISIEME]}`)
@@ -660,6 +661,7 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     expect(result.current.state.server.stage).toBe(DEUXIEME)
     expect(result.current.state.server.ville).toBe('Rabat')   // « Annuler » ne défait que l'étape, pas la saisie
     expect(onSaved).toHaveBeenCalledTimes(3)
+    expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1, stage: DEUXIEME }), 1)
   })
 
   it('« Annuler » en échec : un message, l’étape nouvelle reste', async () => {

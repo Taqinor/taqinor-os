@@ -1323,3 +1323,87 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     expect(carteDans(attendue)).not.toBeNull()
   })
 })
+
+/* Le geste vise SON lead et la liste DEMANDÉE, même si le serveur traîne :
+   chaque réponse est figée au départ de la requête, puis retenue par sa porte. */
+describe('LeadsPage — un geste suit son lead et la liste demandée quand le serveur traîne', () => {
+  const SECONDE = PIPELINE_STAGES[1]
+  const porte = () => {
+    let ouvrir
+    const attente = new Promise((resolve) => { ouvrir = resolve })
+    return { attente, ouvrir: () => act(async () => { ouvrir() }) }
+  }
+  let fiches
+  let portes
+  const ranger = (id, plus) => {
+    fiches.set(id, { ...fiches.get(id), ...plus })
+    return { ...fiches.get(id) }
+  }
+  const serveur = (...liste) => {
+    installerShimsJsdom({ pointerCapture: true })
+    fiches = new Map(liste.map((l) => [l.id, l]))
+    portes = {}
+    const repondre = async (quoi, data) => {
+      await portes[quoi]?.attente
+      return { data }
+    }
+    crmApi.getLead.mockImplementation((id) => repondre('fiche', { ...fiches.get(id) }))
+    crmApi.getLeads.mockImplementation(({ archived }) => {
+      const results = [...fiches.values()]
+        .filter((l) => archived === 'all' || l.is_archived === (archived === 'only'))
+      return repondre('liste', { ...LISTE, count: results.length, results, next: null })
+    })
+    crmApi.updateLead.mockImplementation((id, { stage }) => repondre('etape', ranger(id, { stage })))
+    crmApi.bulkLeads.mockImplementation(async ({ ids, action }) => {
+      ids.forEach((id) => ranger(id, { is_archived: action === 'archive' }))
+      return { data: { updated: ids.length, unchanged: 0, skipped: [] } }
+    })
+  }
+  afterEach(() => {
+    for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads']) crmApi[nom].mockReset()
+  })
+  // Fiche ouverte, le reste de la page est masqué aux rôles : la ligne se lit par son texte.
+  const ligne = (nom) => screen.getByText(nom, { selector: 'tr button' }).closest('tr')
+  const reposer = () => act(() => new Promise((resolve) => { setTimeout(resolve, 60) }))
+
+  describe('l\'étape changée dans la fiche d\'Alpha, puis « lead suivant »', () => {
+    const changerEtapeDansLaFiche = async () => {
+      // Identifiants propres à ce bloc : la fiche garde en cache les leads déjà ouverts plus haut.
+      serveur(lead(41, 'Alpha'), lead(42, 'Bravo'))
+      monter({ url: VUE_LISTE_ })
+      await userEvent.click(await attendreLead('Alpha'))
+      const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
+      await userEvent.click(await within(fiche).findByTitle('Changer l\'étape du lead'))
+      portes.etape = porte()
+      await userEvent.click(await screen.findByTitle(`Passer à « ${STAGE_LABELS[SECONDE]} »`))
+      await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(41, { stage: SECONDE }))
+    }
+    const leadSuivant = async () => {
+      await userEvent.click(screen.getByLabelText(/^Lead (suivant|précédent)/, { selector: 'button:not([disabled])' }))
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Bravo'))
+      await reposer()
+    }
+
+    it('pendant l\'écriture : la ligne d\'Alpha prend la nouvelle étape', async () => {
+      await changerEtapeDansLaFiche()
+      await leadSuivant()
+      await portes.etape.ouvrir()
+      await reposer()
+      expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE])
+      expect(ligne('Bravo')).toHaveTextContent(STAGE_LABELS[PREMIERE])
+    })
+
+    it('puis « Annuler » : la ligne d\'Alpha reprend l\'étape d\'origine', async () => {
+      await changerEtapeDansLaFiche()
+      await portes.etape.ouvrir()
+      await waitFor(() => expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE]))
+      const annonce = (await screen.findAllByText(`Lead « Alpha » → ${STAGE_LABELS[SECONDE]}`))[0]
+      await leadSuivant()
+      await userEvent.click(within(annonce.closest('li')).getByRole('button', { name: 'Annuler' }))
+      await waitFor(() => expect(fiches.get(41).stage).toBe(PREMIERE))
+      await reposer()
+      expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[PREMIERE])
+      expect(ligne('Bravo')).toHaveTextContent(STAGE_LABELS[PREMIERE])
+    })
+  })
+})

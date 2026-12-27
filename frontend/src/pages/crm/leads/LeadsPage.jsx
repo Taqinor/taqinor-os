@@ -680,12 +680,12 @@ export default function LeadsPage() {
     }
   }
   // AERR100 — l'autosauvegarde passe la réponse du PATCH : sa seule ligne
-  // change. Sans réponse (étape, fusion, relecture de la fiche), le lead de la
-  // fiche ouverte est relu seul ; en création, la liste est relue.
-  const onSaved = (res) => {
-    if (res && res.id != null) return dispatch(leadPatchedFromServer(res))
-    const id = (showForm ? editLead : deepLead)?.id
-    return id != null ? relire([id]) : refetch()
+  // change. Sans réponse (archivage, fusion, relecture de la fiche), le lead
+  // MODIFIÉ, nommé par l'appel, est relu seul : la fiche ouverte peut déjà en
+  // montrer un autre. Sans lead (création), la liste est relue.
+  const onSaved = (res, leadId) => {
+    if (res?.id != null) return dispatch(leadPatchedFromServer(res))
+    return leadId != null ? relire([leadId]) : refetch()
   }
 
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue

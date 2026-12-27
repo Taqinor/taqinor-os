@@ -402,6 +402,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     const res = await patcher(id, corps)
     agir(id, { type: 'SET_SERVER', res })
     if (res) setOpenedAt(res.id, res.date_modification)
+    return res
   }), [agir, mettreEnFile, patcher])
   const changeStage = useCallback(async (newStage, { confirmeRecul = false, parcRaison } = {}) => {
     const st = stateRef.current
@@ -412,8 +413,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const corps = { stage: newStage }
       if (confirmeRecul) corps.confirme_recul = true
       if (parcRaison) corps.parc_raison = parcRaison
-      await ecrireEtape(st.leadId, corps)
-      onSavedRef.current?.()
+      const res = await ecrireEtape(st.leadId, corps)
+      // Le lead MODIFIÉ voyage avec l'appel : la fiche ouverte a pu changer entre-temps (« lead suivant »).
+      onSavedRef.current?.(res, st.leadId)
       // AERR119 (D-AERR-2) — avancée (touches 1-4 / menu) : « Annuler » comme le kanban
       // (marqueur `undo`, LB39) ; recul confirmé, Froid avec raison, sortie de Signé : sans.
       if (confirmeRecul || parcRaison || !prev || prev === CONVERSION_STAGE) return
@@ -422,8 +424,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         message: `Lead « ${nom} » → ${STAGE_LABELS[newStage] ?? newStage}`,
         onUndo: async () => {
           try {
-            await ecrireEtape(st.leadId, { stage: prev, undo: true })
-            onSavedRef.current?.()
+            const defait = await ecrireEtape(st.leadId, { stage: prev, undo: true })
+            onSavedRef.current?.(defait, st.leadId)
           } catch { toast.error('Annulation impossible — vérifiez votre connexion.') }
         },
       })
@@ -463,7 +465,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     } catch { console.warn('useLeadDraft (refreshServer) : fiche non relue — avertissement affiché sur la fiche') }
     // Le geste a abouti même si la relecture échoue : la conception et la liste du parent sont relues quand même.
     relireConceptionLead(st.leadId)  // R5A-N6 — devis/facture/fusion : la conception rangée a pu changer
-    onSavedRef.current?.()
+    onSavedRef.current?.(undefined, st.leadId)
   }, [relire])
 
   // Écriture ponctuelle générique (ex. StageControl/point-write d'un autre lane).
