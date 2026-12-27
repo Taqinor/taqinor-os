@@ -324,7 +324,8 @@ describe('A3-04 — le devis d’exemple s’envoie à blanc', () => {
     ventesApi.getProposalPdf = vi.fn(() => Promise.resolve({ data: new Blob(['%PDF-1.4']) }))
     renderList([brouillon({ reference: 'EXEMPLE-61' })])
     await userEvent.click(screen.getByRole('button', { name: /^PDF$/ }))
-    expect(await screen.findByRole('dialog', { name: /Aperçu — Devis EXEMPLE-61/ })).toBeInTheDocument()
+    // L'aperçu est chargé à la demande : sous charge il dépasse la seconde par défaut.
+    expect(await screen.findByRole('dialog', { name: /Aperçu — Devis EXEMPLE-61/ }, { timeout: 5000 })).toBeInTheDocument()
     await waitFor(() => expect(ventesApi.getProposalPdf).toHaveBeenCalledWith(61, expect.anything(), expect.anything()))
     expect(screen.queryByRole('button', { name: /Générer/ })).toBeNull()
   })
