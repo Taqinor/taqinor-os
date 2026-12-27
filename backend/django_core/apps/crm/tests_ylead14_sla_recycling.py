@@ -79,6 +79,23 @@ class LeadsSlaDepasseSelectorTests(TestCase):
         qs = selectors.leads_sla_depasse(self.company, now=now, seuil_heures=0)
         self.assertEqual(list(qs), [])
 
+    def test_perdus_et_opposes_ne_sont_pas_listes(self):
+        # L5F-019 — un lead perdu ou opposé n'attend aucun premier contact ;
+        # le sous-ensemble Meta (alerte publicité) suit la même règle.
+        now = timezone.now()
+        vivant = _old_new_lead(self.company, hours_ago=48)
+        perdu = _old_new_lead(self.company, hours_ago=48)
+        oppose = _old_new_lead(self.company, hours_ago=48)
+        Lead.objects.filter(pk=perdu.pk).update(perdu=True)
+        Lead.objects.filter(pk=oppose.pk).update(ne_plus_contacter=True)
+        Lead.objects.filter(company=self.company).update(
+            canal=Lead.Canal.META_ADS)
+        for lecture in (selectors.leads_sla_depasse,
+                        selectors.leads_meta_sla_depasse):
+            with self.subTest(lecture=lecture.__name__):
+                self.assertEqual(
+                    list(lecture(self.company, now=now)), [vivant])
+
     def test_company_scoped(self):
         other = Company.objects.create(nom='Autre', slug='ylead14-autre')
         CompanyProfile.objects.create(company=other, lead_sla_hours=24)
