@@ -15,6 +15,7 @@ import {
   toPayload,
   currentFields,
   buildCreateDefaults,
+  chargeCreation,
   TRACKED_KEYS,
   SECTION_FIELDS,
   CHAMPS_SITE,
@@ -261,17 +262,18 @@ test('usersAvecResponsable — déjà dans la liste, sans nom servi ou sans resp
   assert.deepEqual(usersAvecResponsable([], null), [])
 })
 
-// ── Gel avant restructuration — la charge de CRÉATION ────────────────────────
-// Ce que `createPayload` du hook envoie : `toPayload(currentFields(state))`. Comportement ACTUEL, écrit tel quel.
+// ── La charge de CRÉATION ────────────────────────────────────────────────────
+// `chargeCreation` est ce que `createPayload` du hook envoie.
 const creation = () => initState({ mode: 'create', currentUserId: 5, lastVille: 'Fès' })
-const chargeCreation = (state) => toPayload(currentFields(state))
 const saisir = (state, champs) => Object.entries(champs)
   .reduce((s, [key, value]) => reducer(s, { type: 'SET_FIELD', key, value }), state)
 
-test('création — la charge porte TOUS les champs suivis, et eux seuls (plus le marqueur du GPS vide)', () => {
+test('création — la charge porte les champs suivis, et eux seuls (un texte non nullable laissé vide ne part pas)', () => {
   const charge = chargeCreation(creation())
-  // Tel quel : un GPS vide vaut « effacer le GPS », donc le marqueur `effacer_gps` part aussi à la création.
-  assert.deepEqual(Object.keys(charge).sort(), [...TRACKED_KEYS, 'effacer_gps'].sort())
+  // `lien_maps` et `ville_reference` refusent `null` côté serveur : laissés vides, ils sont absents de la charge.
+  // Aucun marqueur `effacer_gps` : à la création, il n'y a aucun GPS à effacer.
+  const attendus = TRACKED_KEYS.filter((k) => !['lien_maps', 'ville_reference'].includes(k))
+  assert.deepEqual(Object.keys(charge).sort(), attendus.sort())
   assert.equal(new Set(TRACKED_KEYS).size, TRACKED_KEYS.length)   // aucun champ suivi deux fois
 })
 
@@ -289,7 +291,7 @@ test('création — fiche laissée vide : les seules valeurs non nulles sont les
     regularisation_8221: false,
     visite_effectuee: false,
     custom_data: {},
-    effacer_gps: true,
+    ne_plus_contacter: false,
   })
 })
 
@@ -318,11 +320,11 @@ test('création — la facture d\'été ne part que si « été différent » es
   assert.equal(chargeCreation(saisir(creation(), { facture_ete: '420', ete_differente: true })).facture_ete, '420')
 })
 
-test('création — un seul des deux champs GPS saisi : le marqueur d\'effacement part quand même', () => {
+test('création — un seul des deux champs GPS saisi : aucun marqueur d\'effacement', () => {
   const charge = chargeCreation(saisir(creation(), { gps_lat: '33.5' }))
   assert.equal(charge.gps_lat, '33.5')
   assert.equal(charge.gps_lng, null)
-  assert.equal(charge.effacer_gps, true)
+  assert.equal('effacer_gps' in charge, false)
 })
 
 test('création — une saisie vidée ou faite d\'espaces part telle quelle : vide ⇒ null, espaces gardés', () => {
@@ -332,24 +334,23 @@ test('création — une saisie vidée ou faite d\'espaces part telle quelle : vi
   assert.equal(charge.owner, null)
 })
 
-// DÉFAUT CONNU, FIGÉ TEL QUEL (fiche C1, exigence EX-F-22) — trois champs que les sections de la fiche laissent saisir à la
-// création ne sont PAS suivis : « Ne plus contacter » (`ne_plus_contacter`), le lien Google Maps (`lien_maps`) et la ville
-// de rattachement (`ville_reference`). Saisis, ils sont perdus sans message : la charge de création ne les porte pas.
-// C'est LA seule attente que le lot E19 changera (ils devront alors partir).
-const CHAMPS_PERDUS_A_LA_CREATION = ['ne_plus_contacter', 'lien_maps', 'ville_reference']
+// EX-F-22 — ce que les sections laissent saisir à la création part avec la fiche.
+const SAISIS_HORS_GRILLE = {
+  ne_plus_contacter: true,
+  lien_maps: 'https://maps.example/essai',
+  ville_reference: 'Fès',
+}
 
-test('création — tel quel : « Ne plus contacter », le lien Maps et la ville de rattachement saisis ne partent pas', () => {
-  const s = saisir(creation(), {
-    ne_plus_contacter: true,
-    lien_maps: 'https://maps.example/essai',
-    ville_reference: 'Fès',
-  })
-  // La saisie est bien retenue par la fiche…
-  for (const k of CHAMPS_PERDUS_A_LA_CREATION) assert.notEqual(getField(s, k), undefined, `${k} : saisie non retenue`)
-  // … mais absente de ce qui part.
-  const charge = chargeCreation(s)
-  for (const k of CHAMPS_PERDUS_A_LA_CREATION) {
-    assert.equal(k in charge, false, `${k} part désormais à la création : attente à changer (lot E19)`)
-    assert.equal(TRACKED_KEYS.includes(k), false)
+test('création — « Ne plus contacter », le lien Maps et la ville de rattachement saisis partent à l\'identique', () => {
+  const charge = chargeCreation(saisir(creation(), SAISIS_HORS_GRILLE))
+  for (const [k, v] of Object.entries(SAISIS_HORS_GRILLE)) {
+    assert.equal(charge[k], v, `${k} : la valeur saisie n'est pas dans la charge`)
   }
+})
+
+test('création — lien Maps et rattachement saisis puis vidés : absents de la charge, jamais `null`', () => {
+  const vides = saisir(saisir(creation(), SAISIS_HORS_GRILLE), { lien_maps: '', ville_reference: '' })
+  const charge = chargeCreation(vides)
+  assert.equal('lien_maps' in charge, false)
+  assert.equal('ville_reference' in charge, false)
 })

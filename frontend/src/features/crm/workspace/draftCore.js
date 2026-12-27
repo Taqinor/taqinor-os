@@ -21,6 +21,8 @@ export const TRACKED_KEYS = [
   // Contact
   'nom', 'prenom', 'societe', 'email', 'telephone', 'whatsapp', 'adresse',
   'ville', 'gps_lat', 'gps_lng',
+  // EX-F-22 — un champ saisissable absent de cette liste est perdu à la création.
+  'lien_maps', 'ville_reference', 'ne_plus_contacter',
   // Suivi commercial
   'stage', 'owner', 'canal', 'contact_preference', 'priorite', 'langue_preferee',
   // CAD65 — la civilité (facultative) décide de la salutation des messages.
@@ -435,6 +437,17 @@ export function toPayload(subset) {
   return out
 }
 
+// Ces colonnes texte ont une valeur vide mais pas de `null` : en envoyer un ferait refuser la création entière.
+const OMIS_SI_VIDES = ['lien_maps', 'ville_reference']
+
+// La charge de CRÉATION : tous les champs de la fiche. `effacer_gps` n'y a pas de sens (aucun GPS n'existe encore).
+export function chargeCreation(state) {
+  const out = toPayload(currentFields(state))
+  delete out.effacer_gps
+  for (const k of OMIS_SI_VIDES) if (out[k] === null) delete out[k]
+  return out
+}
+
 // ── Défauts de création (port 1:1 de buildInitialFields(null, uid)) ──────────
 // Pur : la lecture localStorage de la dernière ville (VX93) est faite par le
 // hook et passée en argument (`lastVille`).
@@ -442,6 +455,7 @@ export function buildCreateDefaults({ currentUserId = null, lastVille = '' } = {
   return {
     nom: '', prenom: '', societe: '', email: '', telephone: '', whatsapp: '',
     adresse: '', ville: lastVille || '', gps_lat: '', gps_lng: '',
+    lien_maps: '', ville_reference: '', ne_plus_contacter: false,
     stage: 'NEW',
     owner: currentUserId != null ? String(currentUserId) : '',
     canal: DEFAULT_CANAL,
