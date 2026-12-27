@@ -89,6 +89,8 @@ class ComptageLigneSerializer(SameCompanyFKSerializerMixin,
 
     def to_representation(self, instance):
         donnees = super().to_representation(instance)
+        if instance.session.statut != SessionComptage.Statut.TERMINE:  # close : la case dite telle quelle
+            donnees['compte'] = instance.est_comptee
         if instance.quantite_comptee is None:
             donnees['quantite_theorique'] = None
         return donnees
@@ -133,7 +135,7 @@ class SessionComptageSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_comptes(self, obj):
-        return sum(1 for ligne in obj.lignes.all() if ligne.quantite_comptee is not None)
+        return sum(1 for ligne in obj.lignes.all() if ligne.est_comptee)
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_total(self, obj):
@@ -141,4 +143,4 @@ class SessionComptageSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_ecarts(self, obj):
-        return sum(1 for ligne in obj.lignes.all() if ligne.ecart)
+        return sum(1 for ligne in obj.lignes.all() if ligne.est_comptee and ligne.ecart)

@@ -270,8 +270,13 @@ def commit(request):
     # RENSEIGNER un champ vide — jamais remplacer une valeur déjà saisie. Le
     # défaut sûr est donc l'absence du drapeau.
     ecraser = options.get('ecraser', False)
+    commettre = services.commit
+    if target == 'products':
+        # Le stock note les articles créés : cet import s'annule comme au démarrage.
+        from apps.stock.demarrage import importer_depuis_la_liste
+        commettre = importer_depuis_la_liste
     try:
-        result = services.commit(
+        result = commettre(
             f.read(), f.name, target, request.user.company, request.user,
             mode=mode, external_system=external_system,
             mapping_name=mapping_name, rollback_on_error=rollback_on_error,

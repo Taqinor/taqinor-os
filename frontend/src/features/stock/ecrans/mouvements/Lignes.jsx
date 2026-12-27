@@ -1,4 +1,7 @@
 /* Une ligne du journal, sa paire annulée, son bloc de pose. */
+import { useState } from 'react'
+import { messageErreurBlob, openPdfInGesture } from '../../../../utils/pdfBlob'
+import { bonDePose } from '../../commun/api'
 import Icone from '../../dessin/Icone'
 import Vignette from '../../dessin/Vignette'
 import { heure, libre, nombreCourtDe, pluriel, quantite, uniteAffichee, uniteDe } from '../../commun/mots'
@@ -100,7 +103,28 @@ export function Paire({ paire: [annulation, origine], onAnnuler }) {
   )
 }
 
+/* L'onglet s'ouvre dans le geste (Safari), le PDF y arrive ensuite ; un échec se dit sous l'en-tête de la pose. */
+function useBonDePose(ligne) {
+  const [message, setMessage] = useState(null)
+  const ouvrir = async () => {
+    const attente = openPdfInGesture()
+    setMessage(null)
+    const jour = ligne.date.slice(0, 10)
+    try {
+      const r = await bonDePose(ligne.installation.id, jour)
+      if (!attente.deliver(new Blob([r.data], { type: 'application/pdf' }), `bon-de-pose-${ligne.installation.reference}-${jour}.pdf`)) {
+        setMessage('Ouverture bloquée par le navigateur.')
+      }
+    } catch (err) {
+      attente.win?.close()
+      setMessage(await messageErreurBlob(err, { fallback: "Le bon de pose n'a pas été préparé. Réessayez." }))
+    }
+  }
+  return { message, ouvrir }
+}
+
 export function Pose({ ligne, onAnnuler }) {
+  const bon = useBonDePose(ligne)
   const n = ligne.articles.length
   const titre = [GENRES.pose.mot, ligne.installation?.nom, `${n} article${n > 1 ? 's' : ''}`].filter(Boolean).join(' · ')
   return (
@@ -109,8 +133,13 @@ export function Pose({ ligne, onAnnuler }) {
         <span role="cell" className="mv-pose__heure">{heure(ligne.date)}</span>
         <span role="cell" className="mv-pose__titre"><Icone nom="maison" taille={16} />{titre}</span>
         <span role="cell" className="mv-pose__note">{ligne.note || `Saisi par ${prenom(ligne.par)}`}</span>
+        <span role="cell">
+          {ligne.installation && !ligne.annulee_par
+            ? <button type="button" className="mv-lien" onClick={bon.ouvrir}>Voir le bon de pose</button> : null}
+        </span>
         <span role="cell" className="mv-fin">{ligne.annulee_par ? null : <Annuler ligne={ligne} onAnnuler={onAnnuler} />}</span>
       </div>
+      {bon.message ? <p className="mv-message" role="alert">{bon.message}</p> : null}
       {ligne.articles.map((a) => (
         <div key={a.produit_id} role="row" className="mv-grille mv-ligne mv-ligne--pose">
           <span role="cell" /><span role="cell" />
