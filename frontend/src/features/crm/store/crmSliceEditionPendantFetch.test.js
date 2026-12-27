@@ -7,6 +7,7 @@ import reducer, {
 import crmApi from '../../../api/crmApi'
 import { dedupeInFlight } from '../../../lib/thunkHelpers'
 import { NEW_STAGE, CONTACTED_STAGE } from '../stages'
+import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ALEA21 — `crmSlice` fusionne les pages de `fetchLeads` sans écraser un lead
    modifié localement APRÈS le départ du fetch. Réducteur RÉEL, séquence
@@ -448,13 +449,18 @@ describe('fetchLeads — arrivée des pages : comportement figé', () => {
 
   // COMPORTEMENT ACTUEL, écrit tel quel : seul le lot E08 le changera.
   it('échec de la 1re page : la liste déjà chargée reste affichée, avec l’erreur', async () => {
-    crmApi.getLeads.mockResolvedValueOnce({ data: { count: 2, results: [lead(1), lead(2)] } })
+    // Première réponse : l'exemple de contrat committé de la liste (une seule page), jamais une charge retapée.
+    const premiere = reponseContrat('crm', 'lead_list')
+    const dejaCharges = premiere.data.results.map((l) => l.id)
+    expect(dejaCharges.length).toBeGreaterThan(0)
+    crmApi.getLeads.mockResolvedValueOnce(premiere)
     const store = nouveauStore()
     await store.dispatch(fetchLeads({ cas: 5 }))
+    expect(ids(store)).toEqual(dejaCharges)
     crmApi.getLeads.mockRejectedValueOnce(panne({ detail: 'panne page 1' }))
     await store.dispatch(fetchLeads({ cas: 6 }))
     const etat = store.getState().crm
-    expect(ids(store)).toEqual([1, 2])
+    expect(ids(store)).toEqual(dejaCharges)
     expect(etat.leadsError).toEqual({ detail: 'panne page 1' })
     expect(etat.leadsLoading).toBe(false)
   })
