@@ -397,6 +397,43 @@ class EcartDevisTest(BaseApiCalepinage):
         sans['conception']['devis_envoye'] = None
         self.assertNotIn('Production de la conception', html_de_section({'resultat': sans}))
 
+    def test_lot90_a58_le_rapport_nomme_la_production_du_devis_recu_et_sa_source(self):
+        """Lot 90, A58 (ACAL2035, défaut D2) — le rapport se taisait sur le devis envoyé quand les deux productions
+        sont égales, ou sans conception rangée. Lu dans la réponse du serveur ; brouillon ou sans devis : rien."""
+        phrase = 'Production retenue par le devis DEV-202610-0648 : %s kWh par an'
+        source = 'son étude heure par heure'
+
+        def rapport(statut, kwh, **options):
+            Devis.objects.filter(pk=self.devis.pk).update(statut=statut, layout_hash='a' * 64, etude_params={
+                'etude_horaire': {'annuel': {'production_kwh': kwh}}})
+            Calepinage.objects.filter(company=self.company, titre='ACAL104').delete()
+            calepinage = self._calepinage(**options)
+            Calepinage.objects.filter(pk=calepinage.pk).update(layout_hash='b' * 64)
+            calepinage.refresh_from_db()
+            return html_de_section({'resultat': resultat_calepinage(calepinage, materiel=MATERIEL)})
+
+        autre = rapport('envoye', 10340.4)
+        self.assertIn(phrase % '10\u202f340', autre)
+        self.assertIn(source, autre)
+        self.assertNotIn('le même chiffre', autre)
+        egal = rapport('envoye', P50)
+        self.assertIn(phrase % '15\u202f606', egal)
+        self.assertIn('le même chiffre que cette étude', egal)
+        for sans in (rapport('brouillon', 10340.4), rapport('envoye', 10340.4, devis=False)):
+            self.assertNotIn('Production retenue par le devis', sans)
+            self.assertNotIn(source, sans)
+
+    def test_lot90_a58_un_tableau_qui_nomme_le_devis_dit_aussi_la_source(self):
+        """Le chiffre n'est pas répété : seule la source s'ajoute ; un chiffre que le PDF n'imprime pas se tait."""
+        self._r27_devis_envoye_d_une_autre_conception()
+        calepinage = Calepinage.objects.get(company=self.company, titre='ACAL104')
+        servi = resultat_calepinage(calepinage, materiel=MATERIEL)
+        html = html_de_section({'resultat': servi})
+        self.assertIn('La production du devis est lue dans le chiffre enregistré avec lui.', html)
+        self.assertNotIn('Production retenue par le devis', html)
+        servi['ecart_devis_motif'] = MOTIFS_ECART_DEVIS['production_recalculee_au_rendu']
+        self.assertNotIn('note-production-devis', html_de_section({'resultat': servi}))
+
     def test_r27_2_brouillon_lie_le_rapport_nomme_aussi_le_devis_envoye(self):
         """R27-2 — « Réviser le devis » a re-lié le calepinage à la V2 brouillon : le rapport ne
         nommait que le brouillon. Voulu : le devis ENVOYÉ (V1, même chaîne de révision) nommé
