@@ -1,7 +1,8 @@
 /* PEM44 — la carte « Prise en main » du nouvel employé (maquette `DirNouvelEmploye`).
    Le serveur garde le dernier mot : il refuse en clair un référent ou un geste qui ne va pas. */
+import { RefreshCw } from 'lucide-react'
 import { Interrupteur } from '../../features/onboarding/priseEnMain/directeur'
-import { CARTE, CHAMP, TITRE, compter, de } from '../../features/onboarding/priseEnMain/outils'
+import { CARTE, CHAMP, TITRE, compter, de, prenom } from '../../features/onboarding/priseEnMain/outils'
 
 const PROFILS = [
   ['debute', 'Débute dans le métier', 'Tous les gestes, pas à pas'],
@@ -51,7 +52,7 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, no
                 <option value="">Choisir un référent…</option>
                 {referents.map((u) => <option key={u.id} value={u.id}>{u.nom}{u.role && ` (${u.role})`}</option>)}
               </select>
-              {choisi && <span className="mt-1 block text-xs font-normal">C’est {choisi.nom} qui dira quand la prise en main {de(nom || 'l’employé')} est terminée.</span>}
+              {choisi && <span className="mt-1 block text-xs font-normal">C’est {prenom(choisi.nom)} qui dira quand la prise en main {de(prenom(nom || 'l’employé'))} est terminée.</span>}
             </label>
           </div>
           {sansNumero && gestes.some((g) => g.cle === 'noter_appel') && (
@@ -59,12 +60,17 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, no
           )}
           <p className="m-0 text-sm font-semibold">{compter(gestes.length, 'geste')}, {gestes.length > 1 ? 'tirés' : 'tiré'} de ce que le rôle {role.nom} a le droit de faire</p>
           <div className="grid items-start gap-3.5 md:grid-cols-3">
-            {PALIERS.map(([cle, titre]) => [cle, titre, gestes.filter((g) => g.palier === cle)]).filter(([, , liste]) => liste.length > 0).map(([cle, titre, liste]) => (
+            {PALIERS.map(([cle, titre]) => [cle, titre, gestes.filter((g) => g.palier === cle)]).map(([cle, titre, liste]) => (
               <div key={cle}>
                 <div className="flex items-baseline justify-between border-0 border-b border-solid border-[var(--t)] pb-2">
                   <h4 className={`${TITRE} text-sm`}>{titre}</h4>
                   <span className="text-xs text-[color:var(--l)]">{compter(liste.length, 'geste')}</span>
                 </div>
+                {liste.length === 0 && (
+                  <p className="m-0 mt-2 text-xs text-[color:var(--d)]">
+                    {cle === 'ensuite' && corps.profil === 'metier' ? 'Rien ensuite : ce profil reçoit l’essentiel de la maison.' : 'Aucun geste à ce palier.'}
+                  </p>
+                )}
                 <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
                   {liste.map((g) => {
                     const su = corps.sait_deja.includes(g.cle)
@@ -84,8 +90,11 @@ export default function BlocAccordPriseEnMain({ gestes, corps, changer, role, no
               </div>
             ))}
           </div>
-          <p className="m-0 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] text-[color:var(--d)]">Si le rôle change, la liste suit toute seule.
-            {`${role.nom} `.startsWith('Commercial ') && ' Une fiche d’exemple lui sera proposée.'}
+          <p className="m-0 flex items-start gap-2.5 rounded-xl bg-[var(--f)] px-3.5 py-3 text-[13px] text-[color:var(--d)]">
+            <RefreshCw size={15} aria-hidden="true" className="mt-0.5 flex-none" />
+            <span>Si le rôle change, la liste suit toute seule.
+              {`${role.nom} `.startsWith('Commercial ') && ` Une fiche d’exemple sera proposée à ${prenom(nom || 'l’employé')}. Elle n’entre dans aucun chiffre.`}
+            </span>
           </p>
         </>
       )}

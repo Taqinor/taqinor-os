@@ -564,6 +564,10 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     expect(within(rail).getByRole('link', { name: 'Nouvel employé' })).toHaveAttribute('aria-current', 'page')
     const form = screen.getByRole('button', { name: 'Créer' }).closest('form')
     const role = within(form).getByRole('combobox', { name: /^Rôle/ })
+    // Maquette DirNouvelEmploye : sous le titre, « Le compte de <Prénom Nom> ».
+    await user.type(within(form).getByLabelText('Prénom'), 'Yasmine')
+    await user.type(within(form).getByLabelText('Nom'), 'El Fassi')
+    expect(screen.getByText('Le compte de Yasmine El Fassi')).toBeInTheDocument()
     // Demandé en premier, et aucun rôle pris à la place du Directeur.
     expect(role.textContent).toContain('Choisir un rôle')
     expect(role.compareDocumentPosition(form.querySelector('#new-username')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -584,14 +588,14 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     await user.type(within(form).getByLabelText('Nom'), 'El Fassi')
     await user.click(await screen.findByRole('switch', { name: 'Accorder la prise en main' }))
     await user.selectOptions(screen.getByRole('combobox', { name: /^Référent/ }), 'Salma Idrissi (Commercial)')
-    expect(screen.getByText(/la prise en main de Yasmine El Fassi est terminée/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Créer le compte de Yasmine El Fassi' }))
+    expect(screen.getByText(/la prise en main de Yasmine est terminée/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Créer le compte de Yasmine' }))
     await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/users/', expect.objectContaining({
       username: 'yasmine', first_name: 'Yasmine', last_name: 'El Fassi',
     })))
   })
 
-  it('D-15 — « A déjà du métier » : sans « Ensuite », et rien de masqué n’est envoyé', async () => {
+  it('D-15 — « A déjà du métier » : « Ensuite » à 0 geste (maquette), et rien de masqué n’est envoyé', async () => {
     const user = userEvent.setup()
     await ouvrir(user, 'Commercial')
     await accorder(user)
@@ -599,7 +603,8 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Encaisser un paiement' }))
     await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
     expect(screen.getByText('9 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Ensuite' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Ensuite' })).toBeInTheDocument()
+    expect(screen.getByText('Rien ensuite : ce profil reçoit l’essentiel de la maison.')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Sait déjà : Encaisser un paiement' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))
     await waitFor(() => expect(apiMock.post).toHaveBeenLastCalledWith(ACCORD, {
@@ -623,13 +628,13 @@ describe('UsersManagement — accorder la prise en main à la création (PEM44)'
     await ouvrir(user, 'Commercial')
     await accorder(user)
     expect(screen.getByText('11 gestes, tirés de ce que le rôle Commercial a le droit de faire')).toBeInTheDocument()
-    expect(screen.getByText('C’est Salma Idrissi qui dira quand la prise en main de yasmine est terminée.')).toBeInTheDocument()
+    expect(screen.getByText('C’est Salma qui dira quand la prise en main de yasmine est terminée.')).toBeInTheDocument()
     // D-03 — la liste est celle du serveur, pour ce rôle, avec le rôle à côté du nom.
     expect(apiMock.get).toHaveBeenCalledWith('/onboarding/prise-en-main/referents/',
       { params: { role: 4 }, suppressErrorToast: true })
     expect([...screen.getByRole('combobox', { name: /^Référent/ }).options].map((o) => o.textContent))
       .toEqual(['Choisir un référent…', 'Salma Idrissi (Commercial)', 'Reda Kasri (Directeur)'])
-    expect(screen.getByText(/Une fiche d’exemple lui sera proposée\./)).toBeInTheDocument()
+    expect(screen.getByText(/Une fiche d’exemple sera proposée à yasmine\. Elle n’entre dans aucun chiffre\./)).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Sait déjà : Fixer un rappel' }))
     await user.click(screen.getByRole('button', { name: /A déjà du métier/ }))
     await user.click(screen.getByRole('button', { name: 'Créer le compte de yasmine' }))

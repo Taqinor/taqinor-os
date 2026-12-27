@@ -534,11 +534,11 @@ export default function UsersManagement() {
         <p role="alert" className="text-sm text-destructive">{createError || erreursChamps.submit}</p>
       )}
       <FormActions sticky={false} className={deuxColonnes ? 'mt-auto border-0 bg-transparent' : undefined}>
-        <Button type="button" variant="ghost" onClick={annulerCreation}>
+        <Button type="button" variant={deuxColonnes ? 'secondary' : 'ghost'} onClick={annulerCreation}>
           {compteCree ? 'Fermer' : 'Annuler'}
         </Button>
         <Button type="submit" loading={saving} className={deuxColonnes ? OR : undefined}>
-          {compteCree ? 'Réessayer' : <><UserPlus /> {accord && form.username ? `Créer le compte ${de(nomDe(form))}` : 'Créer'}</>}
+          {compteCree ? 'Réessayer' : accord && form.username ? `Créer le compte ${de(form.first_name.trim() || nomDe(form))}` : <><UserPlus /> Créer</>}
         </Button>
       </FormActions>
     </>
@@ -597,7 +597,7 @@ export default function UsersManagement() {
         {showForm && (
           <Card className={deuxColonnes ? `${PAGE} mx-0 max-w-none border-0 bg-transparent shadow-none` : 'p-4 sm:p-5'}>
             <Form onSubmit={handleCreate} className={deuxColonnes ? 'gap-4 xl:flex-row' : 'gap-4'}>
-              <FormSection title={pourEmploye ? 'Nouvel employé' : 'Nouvel utilisateur'} className={deuxColonnes ? `${compteCree ? 'hidden' : ''} ${CARTE} px-6 py-5 xl:w-[420px] xl:flex-none [&>div:last-child]:sm:grid-cols-1` : undefined}>
+              <FormSection title={pourEmploye ? 'Nouvel employé' : 'Nouvel utilisateur'} description={pourEmploye && (form.first_name || form.last_name) ? `Le compte ${de(nomDe(form))}` : undefined} className={deuxColonnes ? `${compteCree ? 'hidden' : ''} ${CARTE} px-6 py-5 xl:w-[420px] xl:flex-none [&>div:last-child]:sm:grid-cols-1 [&_h3]:text-[22px]` : undefined}>
                 {pourEmploye && champRole}
                 <div className="grid grid-cols-2 gap-3">
                   {[['first_name', 'Prénom'], ['last_name', 'Nom']].map(([champ, libelle]) => (
