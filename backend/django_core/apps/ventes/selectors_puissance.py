@@ -86,3 +86,10 @@ def lignes_vendues_du_devis(devis):
     return [(ligne.designation, quantite, getattr(ligne, 'produit', None),
              getattr(ligne, 'role_devis', None))
             for ligne, quantite in lignes_vendues(devis)]
+
+
+def role_range(ligne):
+    """Lot 90, C16 — le rôle rangé sur une ligne d'un brouillon (``domain.classe_ligne.role_range``)."""
+    from .domain.classe_ligne import role_range as lire
+
+    return lire(ligne)

@@ -255,13 +255,6 @@ def conception_rapide_du_devis(devis):
     return getattr(calepinage, 'etat_conception', '') == 'rapide'
 
 
-def role_range(ligne):
-    """Lot 90, C16 — le rôle rangé sur une ligne d'un brouillon (``domain.classe_ligne.role_range``)."""
-    from .domain.classe_ligne import role_range as lire
-
-    return lire(ligne)
-
-
 def _conception_a_jour(devis, calepinage):
     """ACAL46 — LE prédicat « la conception du devis est celle de son
     calepinage » : comparaison des DEUX empreintes imprimées (ACAL40), jamais
