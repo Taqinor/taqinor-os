@@ -527,7 +527,7 @@ describe('LeadsPage — marquer perdu depuis la carte, la ligne et la prévision
   it.each([
     ['la carte du kanban', () => depuisCarte('/crm/leads?perdus=avec'), 'affiche'],
     ['la ligne de la liste', depuisLigne, 'affiche'],
-    ['la carte de la prévision', () => depuisCarte('/crm/leads?view=prevision&perdus=avec'), 'retire'],
+    ['la carte de la prévision', () => depuisCarte('/crm/leads?view=prevision&perdus=avec'), 'grise'],
   ])('depuis %s : envoie le motif et met l\'écran à jour sans relire la liste', async (_, ouvrir, apres) => {
     perduOk()
     await ouvrir()
@@ -541,8 +541,9 @@ describe('LeadsPage — marquer perdu depuis la carte, la ligne et la prévision
       expect(await screen.findByText('Perdu', { selector: '.lv-badge-perdu, .kb-card *' }))
         .toBeInTheDocument()
     } else {
-      // La prévision ne compte que les leads ouverts : la carte en sort.
-      await waitFor(() => expect(screen.queryByRole('button', { name: 'Actions du lead Alpha' })).toBeNull())
+      // Avec « voir les perdus », la prévision garde la carte, grisée.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Actions du lead Alpha' })
+        .closest('.fv-ecarte')).not.toBeNull())
     }
     expect(screen.queryByPlaceholderText('Motif de perte')).toBeNull()
     expect(crmApi.getLeads.mock.calls.length).toBe(lectures)
@@ -710,6 +711,17 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     monter({ url: '/crm/leads?view=inconnue' })
     await attendreCarte('Alpha')
     vueCochee('Vue kanban')
+  })
+
+  it('`?score=froid` ne montre que les leads au score froid, avec une facette qui le retire', async () => {
+    monter({ url: '/crm/leads?score=froid' })
+    await attendreCarte('Alpha')
+    expect(document.querySelector('[data-lead-id="2"]')).toBeNull()
+    expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(screen.getByRole('button', { name: /Score.*Froid/ }))
+    await attendreCarte('Bravo')
+    await waitFor(() => expect(params().has('score')).toBe(false))
   })
 
   it('une adresse avec filtres ne reçoit ni les filtres de session ni la vue de rang 1', async () => {

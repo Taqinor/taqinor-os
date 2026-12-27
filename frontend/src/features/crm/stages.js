@@ -269,7 +269,8 @@ export const EMPTY_FILTERS = {
   // (LeadsPage.jsx passe `myUsername`, jamais codé en dur ici).
   mesLeads: false,
   // LB24 — tuile KPI « Chauds » (bandeau KPI = filtres, blueprint D5) :
-  // filtre sur `score_label` (scoring.py, serializer) — '' | 'chaud'.
+  // filtre sur `score_label` (scoring.py, serializer) — '' | 'chaud' | 'froid'
+  // ('froid' sans tuile : adresse ou vue enregistrée, retiré par sa facette).
   score: '',
   // Ordre fondateur 2026-09-01 — clé de TRI (LEAD_SORTERS), pas un filtre :
   // filterLeads l'ignore ; portée par le même état pour hériter gratuitement
@@ -429,6 +430,7 @@ export function filterLeads(leads, filters, { myUsername } = {}) {
     // LB24 — « Chauds » (tuile KPI) : `score_label` calculé serveur
     // (apps/crm/scoring.py) — 'Chaud' | 'Tiède' | 'Froid'.
     if (f.score === 'chaud' && (l.score_label ?? '') !== 'Chaud') return false
+    if (f.score === 'froid' && (l.score_label ?? '') !== 'Froid') return false
     // MRY16 — touche de cadence due / en retard (distinct de `relance`
     // ci-dessus, qui lit `relance_date`).
     if (f.touche === 'due' && !l.prochaine_touche_at) return false
