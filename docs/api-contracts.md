@@ -599,7 +599,7 @@
 - frontend/src/api/stockApi.js :: forceDeleteProduit -> /api/django/stock/produits/<>/force-delete
     archived:booleen, bloquants:inconnu, detail:texte, nb_mouvements:nombre
 - frontend/src/api/stockApi.js :: genererBcfReappro -> /api/django/stock/produits/generer-bcf-reappro
-    bon_commande_id:inconnu, detail:texte, fusionne:booleen, nb_lignes:nombre, reference:inconnu
+    bon_commande_id:inconnu, detail:texte, fusionne:inconnu, nb_lignes:nombre, reference:inconnu
 - frontend/src/api/stockApi.js :: getChecklistClotureAchats -> /api/django/stock/achats-parametres/checklist-cloture
     demandes_en_attente_anciennes:liste, detail:texte, documents_expires:inconnu, factures_en_exception:liste, nb_demandes_en_attente_anciennes:nombre, nb_documents_expires:nombre, nb_factures_en_exception:nombre, periode:inconnu, seuil_jours:nombre
 - frontend/src/api/stockApi.js :: getComptesAPayer -> /api/django/stock/factures-fournisseur/comptes-a-payer
