@@ -1651,3 +1651,124 @@ describe('ControleSuiviPanel — une étape reportée une seule fois est LISTÉE
       .toHaveTextContent('1 report — prévue à l\'origine le 27/09, reportée au 02/10')
   })
 })
+
+/* Figeage du bloc tel qu'il se lit aujourd'hui : les six listes d'exceptions, leur
+   repli, l'ordre des blocs du détail et ce qui se voit quand un chargement échoue. */
+describe('ControleSuiviPanel — listes figées : ordre, repli et dépli', () => {
+  const CLES = [
+    'en_retard', 'taches_en_attente', 'reports', 'sans_prochaine_etape', 'standby_echus',
+    'premier_contact_hors_delai',
+  ]
+  const bloc = (cle) => screen.getByTestId(`controle-exception-${cle}`)
+  const entete = (cle) => within(bloc(cle)).getByRole('button')
+
+  /** L'exemple d'alerte du contrat, chaque liste portant au moins une ligne. */
+  function toutesLesListes() {
+    const exceptions = Object.fromEntries(CLES.map((cle) => {
+      const servie = ALERTE.exceptions[cle]
+      const lignes = servie.lignes.length > 0 ? servie.lignes : CONTROLE.exceptions[cle].lignes
+      return [cle, { ...servie, total: Math.max(servie.total, lignes.length), lignes }]
+    }))
+    return { data: { ...ALERTE, exceptions } }
+  }
+
+  beforeEach(() => { crmApi.getControleSuivi.mockResolvedValue(toutesLesListes()) })
+
+  it('les six listes dans l\'ordre du contrat, toutes dépliées', async () => {
+    monter()
+    await attendreVerdict()
+    const rendues = [...screen.getByTestId('controle-exceptions')
+      .querySelectorAll('[data-testid^="controle-exception-"]')]
+      .map((el) => el.getAttribute('data-testid'))
+      .filter((id) => id !== 'controle-exception-ligne')
+    expect(rendues).toEqual(CLES.map((cle) => `controle-exception-${cle}`))
+    CLES.forEach((cle) => expect(entete(cle)).toHaveAttribute('aria-expanded', 'true'))
+  })
+
+  it.each(CLES)('liste « %s » : se replie et se redéplie seule, son compteur reste lu', async (cle) => {
+    const attendu = toutesLesListes().data.exceptions[cle]
+    monter()
+    await attendreVerdict()
+    expect(within(bloc(cle)).getAllByTestId('controle-exception-ligne')).toHaveLength(attendu.lignes.length)
+    fireEvent.click(entete(cle))
+    expect(entete(cle)).toHaveAttribute('aria-expanded', 'false')
+    expect(within(bloc(cle)).queryByTestId('controle-exception-ligne')).not.toBeInTheDocument()
+    expect(screen.getByTestId(`controle-total-${cle}`)).toHaveTextContent(String(attendu.total))
+    CLES.filter((autre) => autre !== cle)
+      .forEach((autre) => expect(entete(autre)).toHaveAttribute('aria-expanded', 'true'))
+    fireEvent.click(entete(cle))
+    expect(within(bloc(cle)).getAllByTestId('controle-exception-ligne')).toHaveLength(attendu.lignes.length)
+  })
+
+  it('constat : le repli d\'une liste n\'est pas mémorisé — au montage suivant elle est rouverte', async () => {
+    const premier = monter()
+    await attendreVerdict()
+    fireEvent.click(entete('en_retard'))
+    premier.unmount()
+    rendre()
+    await attendreVerdict()
+    expect(entete('en_retard')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('le repli d\'une liste survit à un changement de période', async () => {
+    monter()
+    await attendreVerdict()
+    fireEvent.click(entete('reports'))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Période' }))
+      .getByRole('radio', { name: /30/ }))
+    await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenLastCalledWith({ jours: 30 }))
+    await waitFor(() => expect(screen.getByTestId('controle-detail-corps')
+      .querySelector('[aria-busy="true"]')).toBeNull())
+    expect(entete('reports')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('détail déplié : sélecteurs, frise, listes, détail par étape, premier contact, résultats, puis « Comment lire »', async () => {
+    monter()
+    await attendreVerdict()
+    const ordre = [
+      'controle-verdict', 'controle-bascule-detail', 'controle-selecteurs', 'controle-frise',
+      'controle-exceptions', 'controle-detail', 'controle-premier-contact', 'controle-resultats',
+      'controle-comment-lire',
+    ]
+    const rendus = [...screen.getByTestId('controle-suivi-panel').querySelectorAll('[data-testid]')]
+      .map((el) => el.getAttribute('data-testid'))
+      .filter((id) => ordre.includes(id))
+    expect(rendus).toEqual(ordre)
+  })
+})
+
+describe('ControleSuiviPanel — ce qui se voit quand un chargement échoue', () => {
+  it('nouvelle période puis panne : les chiffres de l\'ancienne période sont retirés, « Indisponible » le dit', async () => {
+    monter()
+    await attendreVerdict()
+    crmApi.getControleSuivi.mockRejectedValueOnce(new Error('boom'))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Période' }))
+      .getByRole('radio', { name: /30/ }))
+    expect(await screen.findByTestId('controle-panne')).toHaveTextContent('Indisponible pour le moment.')
+    expect(screen.queryByTestId('controle-verdict')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('controle-exceptions')).not.toBeInTheDocument()
+  })
+
+  it('panne de la liste d\'un jour : elle le dit, le verdict et les exceptions restent', async () => {
+    crmApi.getRelanceEtapesSuivi.mockRejectedValueOnce(new Error('boom'))
+    monter()
+    await attendreVerdict()
+    const cases = within(screen.getByTestId('controle-frise')).getAllByRole('button')
+    fireEvent.click(cases[cases.length - 1])
+    expect(await screen.findByText('Indisponible pour le moment.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.getByTestId('controle-verdict')).toBeInTheDocument()
+    expect(screen.getByTestId('controle-exceptions')).toBeInTheDocument()
+  })
+
+  it('constat : un refus 400 sur un champ sans sélecteur est dit, mais le verdict est retiré et rien n\'offre « Réessayer »', async () => {
+    crmApi.getControleSuivi.mockRejectedValueOnce({
+      response: { status: 400, data: { erreurs: { autre_champ: 'Refus de test.' } } },
+    })
+    monter({ detail: null })
+    expect(await screen.findByTestId('controle-erreur-autre')).toHaveTextContent('Refus de test.')
+    expect(screen.queryByTestId('controle-verdict')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('controle-panne')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+  })
+})
