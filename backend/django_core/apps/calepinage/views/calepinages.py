@@ -1118,15 +1118,28 @@ class CalepinageViewSet(ParsersParActionMixin, PhotosSiteMixin, ReleveTerrainMix
 
         Même origine, jamais l'hôte interne de MinIO ; la clé est celle que
         porte le calepinage (société résolue par ``get_queryset``), absente ⇒
-        404.
+        404. ``?vignette=<version>`` (la liste) : l'image réduite, que le
+        navigateur garde tant que son adresse ne change pas.
         """
+        from ..services import presentation
         from ..services.photos import lire_octets_piece
         from .photos import fichier_introuvable, reponse_fichier
 
         # Lot 90, A66 : la liste demande une vignette par carte — ni la simulation ni la pose ne sont chargées.
         self.queryset = lecture_liste.annoter(self.queryset)
         calepinage = self.get_object()  # borné société par get_queryset
-        return reponse_fichier(lire_octets_piece(_texte(calepinage.roof_image))) or fichier_introuvable()
+
+        def lire():
+            return lire_octets_piece(_texte(calepinage.roof_image))
+        version = request.query_params.get('vignette')
+        if not version:
+            return reponse_fichier(lire()) or fichier_introuvable()
+        reponse = reponse_fichier(presentation.vignette_reduite(calepinage, lire), 'image/webp')
+        if reponse is None:
+            return fichier_introuvable()
+        if version == presentation.version_vignette(calepinage):
+            reponse['Cache-Control'] = 'private, max-age=%d, immutable' % presentation.DUREE_VIGNETTE_S
+        return reponse
 
 
 def _corps_de_layout(donnees):
