@@ -136,6 +136,13 @@ export const PRODUCTION_A_LA_MISE_A_JOUR = 'Production : calculée à la mise à
 
 /** P08-1 — la production servie n'est pas celle de la pose : la phrase du CLIENT. La consigne (et son geste) reste à l'atelier. */
 export const PRODUCTION_EN_CALCUL = 'Production en cours de calcul pour votre toiture'
+/** Lot 90 (B62) — la même tuile quand AUCUN calcul ne tourne : l'état vrai, jamais une attente que rien ne tiendra. */
+export const PRODUCTION_PAS_ENCORE_CALCULEE = 'Production pas encore calculée pour votre toiture'
+
+/** Lot 90 (B62) — un calcul tourne-t-il VRAIMENT ? Trois faits servis : la simulation automatique, la relance de la
+    conception, son premier calcul. */
+const calculVivant = (resultat, chiffrage) => resultat?.simulation_automatique?.en_cours === true
+  || resultat?.conception?.en_recalcul === true || calculEnCours(chiffrage)
 
 /** Lot 23 — le mot de l'atelier pour chaque production montrée (la pilule de la carte bleu nuit) : « Simulation à jour »
     (`CoqueAtelier`, P50 de l'étape Résultats) ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
@@ -265,7 +272,7 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
   // P08-1 — la conception n'est pas calculée pour l'orientation ou l'inclinaison de la pose : ni kWh ni part devant le client.
   const horsPose = kwh > 0 ? productionHorsPose({ chiffrage, plans: plansDesPans(resultat?.pose?.pans) }) : null
   if (horsPose) {
-    tuiles.push({ cle: 'miseajour', valeur: '', libelle: PRODUCTION_EN_CALCUL })
+    tuiles.push({ cle: 'miseajour', valeur: '', libelle: calculVivant(resultat, chiffrage) ? PRODUCTION_EN_CALCUL : PRODUCTION_PAS_ENCORE_CALCULEE })
     return tuileKwc()
   }
   if (kwh > 0 && !moteur) return tuileKwc() // ACAL1353 — taille invérifiable sans le prédicat de l'atelier : ni production ni part, la puissance seule
