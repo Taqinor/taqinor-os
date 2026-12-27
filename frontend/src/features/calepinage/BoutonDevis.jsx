@@ -7,6 +7,7 @@ import { destinationManque, lienEtape, lienManque } from './production/lienManqu
 import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import EcartsDevis from './commun/EcartsDevis'
+import { ID_QUESTION_MATERIEL } from './commun/ecartsDevis'
 import { RefusReplie } from './commun/GroupesPretAEnvoyer'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { PORTEE_ELECTRIQUE, PORTEE_TOUTES_ETAPES, avecPortee, libelleEtat } from './electrique/etatVerdict'
@@ -31,6 +32,7 @@ import {
   bloquageElectrique, refusConnuDuDetail, refusServeur, texteBloquant,
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
+import { amenerDansLaVue } from './atelier/ouvrirChamp'
 import { usePoseModifiee, useSimulationPerimee } from './atelier/simulationFraiche'
 import useEstDirecteurSansStore from './useEstDirecteurSansStore'
 import {
@@ -634,6 +636,8 @@ function BoutonDevisCalepinageRendu({
   // ACAL2096 — l'attente vit dans le store des issues (lue aussi par le bouton du HAUT) : le réessai ne la remet pas à zéro.
   const attendSimulation = useSyncExternalStore(abonnerIssuesDevis,
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
+  const ecritureEnCours = useSyncExternalStore(abonnerIssuesDevis,
+    () => lireIssueDevis(cleIssueDevis(calepinageId, 'creation-en-cours')) === true, () => false)
   const attenteDiteEnHaut = useAttenteDiteEnHaut()
   const phaseDevis = useSyncExternalStore(abonnerIssuesDevis, () => lirePhaseDevis(calepinageId), () => null)
   const poserAttente = (v) => poserIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation'), v,
@@ -699,7 +703,9 @@ function BoutonDevisCalepinageRendu({
   const varianteManquante = totalVariantes > 0 && !variantes.retenue_id
   // R41-10 — du clic au 201 (ou à l'échec final), le bouton reste occupé : la relance automatique n'est pas un nouveau clic.
   // R41-11 — et DÈS le clic (phase posée avant l'enregistrement préalable), même dans une instance remontée entre-temps.
-  const occupe = enCours || attendSimulation || phaseDevis != null
+  // Lot 90 (B72) — l'écriture en cours est celle du CALEPINAGE (le bouton du haut la lit déjà) : l'étape remontée pendant la requête
+  // perdait `enCours`, et « Quel matériel garder ? » offrait un bouton actif au-dessus d'un devis en train de s'écrire.
+  const occupe = enCours || attendSimulation || phaseDevis != null || ecritureEnCours
   const [longue, setLongue] = useState(false) // ACAL1972 — occupé depuis plus de DELAI_GENERATION_LONGUE_MS
   useEffect(() => {
     if (!occupe) return undefined
@@ -1234,6 +1240,27 @@ function BoutonDevisCalepinageRendu({
       ))}
     </fieldset>
   )
+  // REFUS SERVEUR — le bandeau NOMME le champ, le message est celui du serveur, mot pour mot. Lot 90 (B73) — à l'étape Documents
+  // il tient dans la rangée collée du bouton : il se lit entier sans que la colonne descende et cache « Prêt à envoyer ? ».
+  const cadreDuRefus = refus && (
+    <div ref={cadreRefus} data-testid="cal-devis-refus" style={compact ? { order: -2, flex: '1 0 100%', maxHeight: '40vh', overflowY: 'auto' } : undefined}
+      className="border border-alert-300/40 p-3">
+      <p className="text-xs font-semibold text-destructive">
+        {libelleChamp(refus.champ)}
+      </p>
+      <RefusReplie texte={refus.message} classe="mt-1 text-sm text-destructive" role="alert" testId="cal-devis-refus-plus" />
+      {refus.reessayer && (
+        <button type="button" disabled={enCours}
+          onClick={() => (refus.geste === 'sync'
+            ? resynchroniser(dernierCorpsSync.current ?? {}) : generer(dernierCorps.current ?? {}))}
+          className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
+          Réessayer
+        </button>
+      )}
+    </div>
+  )
+  // Lot 90 (B72) — la question qui retient la mise à jour est parfois loin sous l'écran : elle s'annonce à côté du bouton, qui y mène.
+  const questionEnAttente = choixAttendu && devisEnEcart === devisLie?.id && !apercuResync && !occupe
   const pictoFleche = fleche ? <Icone nom="suivant" taille={18} epaisseur={2.2} /> : null
   return (
     <div data-testid="cal-bouton-devis" className={compact
@@ -1253,6 +1280,7 @@ function BoutonDevisCalepinageRendu({
       {/* Lot 90 (ACAL1307) — l'action et la ligne « Devis lié » : ce que le pied de Documents garde en vue quand le reste (question
           du matériel, surfaces, refus) est trop haut pour rester collé (feuille 56, `.cal-devis-action`). */}
       <div className={`cal-devis-action ${compact ? 'contents [&>*:not(button)]:basis-full' : 'space-y-2'}`}>
+      {compact && cadreDuRefus}
       {devisFige && (actionEtape || !passeOutreFige) ? (
         // ACAL351 S-H (rejeu 23) — un devis figé n'est jamais l'action de l'étape : la phrase du haut, en texte. Lot 55
         // (point 2) — en Avancé aussi, sauf pour le compte qui passe outre : son bouton à filet le dit (`passeOutreFige`).
@@ -1316,6 +1344,13 @@ function BoutonDevisCalepinageRendu({
               {devisLie.reference}
             </Link>
           ) : <span className="text-foreground">{devisLie.reference}</span>}
+          {questionEnAttente && (
+            <button type="button" data-testid="cal-devis-question-attend"
+              onClick={() => amenerDansLaVue(document.getElementById(ID_QUESTION_MATERIEL), 'start')}
+              className="block text-left font-semibold text-primary-text underline pointer-coarse:min-h-11">
+              Avant la mise à jour : quel matériel garder ?
+            </button>
+          )}
         </p>
       )}
       </div>
@@ -1360,24 +1395,7 @@ function BoutonDevisCalepinageRendu({
         </div>
       )}
 
-      {/* REFUS SERVEUR — le bandeau NOMME le champ, le message est celui du
-          serveur, mot pour mot. */}
-      {refus && (
-        <div ref={cadreRefus} className="border border-alert-300/40 p-3" data-testid="cal-devis-refus">
-          <p className="text-xs font-semibold text-destructive">
-            {libelleChamp(refus.champ)}
-          </p>
-          <RefusReplie texte={refus.message} classe="mt-1 text-sm text-destructive" role="alert" testId="cal-devis-refus-plus" />
-          {refus.reessayer && (
-            <button type="button" disabled={enCours}
-              onClick={() => (refus.geste === 'sync'
-                ? resynchroniser(dernierCorpsSync.current ?? {}) : generer(dernierCorps.current ?? {}))}
-              className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
-              Réessayer
-            </button>
-          )}
-        </div>
-      )}
+      {!compact && cadreDuRefus}
 
       {/* ACAL171 — refus ÉLECTRIQUE : les bloquants du serveur, mot pour mot ;
           la dérogation n'est offerte qu'à un approbateur. */}

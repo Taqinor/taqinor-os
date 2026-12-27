@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { formatNumber } from '../../../lib/format'
 import { plansDesPans, productionHorsPose } from '../productionDeLaPose' // P08-1 — LA fonction « la production affichée est-elle celle de cette pose ? »
-import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
+import { lireServi, oublierLecturesServies, useLectureServie, useRelireTantQueCalcul } from '../atelier/coque/etapes/panneaux/lectures'
 import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie, productionComptee, simulationPartielle } from '../production/chiffresServis'
 
 /** T4-X8-007 — l'état d'adresse posé par le relevé (« Voir en 3D ») : la vue client sait qu'on vient de lui. */
@@ -320,8 +320,18 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
   const lu = useLectureServie('document', id)
   const lectureContexte = useLectureServie('contexte', id, { servi: contexteServi, actif: lireContexte })
   const lectureResultat = useLectureServie('resultat', id)
-  const contexte = lectureContexte.donnees
-  const resultat = lectureResultat.donnees
+  // Lot 90 (B70) — un calcul tourne à l'ouverture : le résultat ET le contexte sont relus jusqu'à sa fin réelle (jamais seulement au
+  // rechargement) ; la dernière lecture réussie reste montrée pendant la suivante. Aucun calcul : aucune lecture de plus.
+  const [frais, setFrais] = useState(null)
+  const relu = frais?.id === id ? frais : null
+  const contexte = relu?.contexte ?? lectureContexte.donnees
+  const resultat = relu?.resultat ?? lectureResultat.donnees
+  useRelireTantQueCalcul(calculVivant(resultat, contexte?.chiffrage ?? null), async () => {
+    const lire = (nature) => { oublierLecturesServies(nature, id); return lireServi(nature, id).catch(() => null) }
+    const [resultatRelu, contexteRelu] = await Promise.all([lire('resultat'), lire('contexte')])
+    setFrais((avant) => ({ id, resultat: resultatRelu ?? (avant?.id === id ? avant.resultat : null),
+      contexte: contexteRelu ?? (avant?.id === id ? avant.contexte : null) }))
+  })
   const relireLectures = useRelectures([lu, lectureResultat, lectureContexte])
   const { moteur, echec: moteurEchec, reessayer: relireMoteur } = useMoteurToit(charger) // ACAL1353
   const reessayer = useCallback(() => { relireLectures(); relireMoteur() }, [relireLectures, relireMoteur])

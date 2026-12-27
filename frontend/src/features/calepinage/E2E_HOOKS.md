@@ -1175,6 +1175,7 @@ retiré plus un hook ajouté.
 | `cal-docs-attente-relancer` | étape Documents : « Relancer » de la carte dont la préparation dure plus d’une minute et demie (« La préparation dure plus longtemps que prévu »). |
 | `cal-docs-relancer` | étape Documents : lien « Relancer dans Résultats » d’une carte dont la simulation est à relancer (suffixe = clé). |
 | `cal-docs-vide` | étape Documents : aucun document servi. |
+| `cal-devis-question-attend` | étape Documents : « Avant la mise à jour : quel matériel garder ? », près du bouton du devis ; mène à la question (lot 90, B72). |
 | `cal-docs-vers-expert` | étape Documents guidée : lien vers les autres documents, en mode Expert (D107-9). |
 | `cal-docs-lever` | carte de document bloquée : le geste « Régler » du contrôle bloquant. |
 | `cal-docs-public` | étape Documents guidée — destinataire d’une carte (préfixe, suffixé de la clé) (D107-9). |

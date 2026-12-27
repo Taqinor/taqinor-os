@@ -96,7 +96,13 @@ export function etatCoupleServi(resultat) {
   return { etat: 'a_verifier', texte: 'à vérifier', raison: `${reserve.raison.trim()}${ecretage}` }
 }
 
-export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}) {
+/** Lot 90 (B69) — `panneauxDevis` (servi) diffère de la pose lue : l'en-tête dit les deux nombres. */
+export const ecartDePanneaux = (resultat, vivante, panneauxDevis) => {
+  const pose = vivante && Number.isFinite(vivante.panneaux) ? Math.trunc(vivante.panneaux) : Number(resultat?.pose?.total_modules)
+  return panneauxDevis != null && pose > 0 && pose !== panneauxDevis
+}
+
+export function sousTitrePose(resultat, vivante = null, { pompage = false, panneauxDevis = null } = {}) {
   const onduleurs = () => {
     // Lot 67 — la conception du lead se recalcule en file (`conception.en_recalcul`, servi) : l'onduleur servi est celui de
     // l'ANCIENNE version et va changer sans enregistrement (« 10 kW » puis « 15 kW » sur le même état) : il n'est pas chiffré.
@@ -109,6 +115,8 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
     return couple ? `${texte} ${couple.texte}` : texte // la raison est sur la carte Électrique : l'en-tête tient sur une ligne
   }
   const mots = (n) => `${formatNumber(n, { decimals: 0, locale: 'fr' })} panneau${n > 1 ? 'x' : ''}`
+  const ecart = ecartDePanneaux(resultat, vivante, panneauxDevis)
+  const posee = (n) => (ecart ? `pose : ${mots(n)} · devis : ${formatNumber(panneauxDevis, { decimals: 0, locale: 'fr' })}` : mots(n))
   // ACAL2079 — la ligne dit la pose ENREGISTRÉE (panneaux, kWc, onduleur : tous lus sur le résultat servi, jamais mêlés au
   // brouillon). Quand la scène non enregistrée porte un AUTRE nombre de panneaux, elle le dit À PART, étiqueté « non
   // enregistré » : un nombre de brouillon n'est jamais présenté comme la pose enregistrée, ni l'inverse.
@@ -117,14 +125,14 @@ export function sousTitrePose(resultat, vivante = null, { pompage = false } = {}
   // Lot 90 (A21) — champ au sol ou ombrière sans puissance de module : le serveur dit la valeur supposée (`suppose[]`).
   const suppose = (Array.isArray(resultat?.suppose) ? resultat.suppose : []).some((s) => s?.code === 'puissance_module_surface')
   const enregistree = n > 0 && kwc > 0
-    ? [mots(n), `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc${suppose ? ' (supposé)' : ''}`, onduleurs()].filter(Boolean).join(' · ') : ''
+    ? [posee(n), `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc${suppose ? ' (supposé)' : ''}`, onduleurs()].filter(Boolean).join(' · ') : ''
   // Lot 69 (parcours suite, point 4) — l'état en cours est lu sur la MÊME source que la carte (la pose vivante : panneaux ET
   // kWc) et dit en premier. ACAL2155 (lot 73) — la valeur enregistrée vient en second, plus discrète, et ne répète que ce qui
   // a changé : « 6 panneaux · 4,26 kWc — enregistré : 4,29 kWc » (un seul bout de phrase, une ligne à 1440 px).
   if (vivante && Number.isFinite(vivante.panneaux)) {
     const brouillon = Math.max(0, Math.trunc(vivante.panneaux))
     const kwcVivant = brouillon > 0 && typeof vivante.kwc === 'string' ? vivante.kwc.trim() : ''
-    const enCours = brouillon > 0 ? [mots(brouillon), kwcVivant].filter(Boolean).join(' · ') : 'aucun panneau'
+    const enCours = brouillon > 0 ? [posee(brouillon), kwcVivant].filter(Boolean).join(' · ') : 'aucun panneau'
     if (!enregistree) return brouillon > 0 ? `non enregistré : ${enCours}` : 'Aucun panneau posé'
     const kwcEnregistre = `${formatNumber(kwc, { decimals: 2, locale: 'fr' })} kWc`
     const autrePanneaux = brouillon !== n
