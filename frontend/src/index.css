@@ -71,10 +71,10 @@
 @import "./styles/calepinage/53-etape-electrique.css";
 @import "./styles/calepinage/54-etape-resultats.css";
 @import "./styles/calepinage/55-etape-documents.css";
-@import "./styles/calepinage/56-coque-responsive.css";
 @import "./styles/calepinage/57-liste.css";
 @import "./styles/calepinage/58-telephone.css";
-@import "./styles/calepinage/59-coque-telephone.css";
+/* Lot 90 (ACAL1312) — TOUTES les règles @media de la coque, donc chargée après les autres feuilles du module. */
+@import "./styles/calepinage/56-coque-responsive.css";
 @import "./styles/chantiers/contrats.css";
 /* ACHT1100 — jetons v2 du module Chantiers, limités à .chantiers-v2 (aucun sur :root). */
 @import "./styles/chantiers/60-jetons-v2.css";

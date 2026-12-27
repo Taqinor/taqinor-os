@@ -1343,7 +1343,7 @@ describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
 describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se gardent leur place', () => {
   const ouvrir = (expert, toitCotesHidden, coteHidden) => {
     const s = document.createElement('style'); const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
-    s.textContent = css.replace(/@layer base \{([\s\S]*?\n\})\n\}/, '$1') // jsdom ignore le contenu de @layer : on retire l'enveloppe
+    s.textContent = css.replace(/@layer base \{([\s\S]*?)\n\}/, '$1') // jsdom ignore le contenu de @layer : on retire l'enveloppe
     expect(css).toMatch(/@layer base \{\s*\.cal-coque/); document.head.appendChild(s) // hors couche, le [hidden] du preflight gagne
     document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><form id="rp9-toit-cotes" ${toitCotesHidden ? 'hidden' : ''}></form>
       <div id="rp9-trace-chips"><span id="rp9-cote" ${coteHidden ? 'hidden' : ''}></span></div></div>`
@@ -1374,10 +1374,10 @@ describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se g
 /* ACAL2166 — Expert, tracé en cours : à 136 px du bas (place de la pastille d'état du Guidé) la bande des deux boutons remontait
    sur la consigne « un clic par coin » dès que la carte est courte (1 100 px de large). La règle est lue (jsdom n'évalue pas
    @media) ; la géométrie se mesure au navigateur. */
-describe('ACAL2166 — feuille 42 : en Expert hors téléphone, la bande du tracé reste au bas de la carte', () => {
+describe('ACAL2166 — feuille 56 : en Expert hors téléphone, la bande du tracé reste au bas de la carte', () => {
   it('bottom 12 px, dans un bloc min-width 640 px', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
-    expect(css).toMatch(/@media \(min-width: 640px\) \{\s*\.cal-coque\.cal-coque\[data-expert='1'\] [^{]*> div:has\(> #rp9-finish\) \{\s*bottom: 12px;/)
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(css).toMatch(/@media all and \(min-width: 640px\) \{\s*\.cal-coque\.cal-coque\[data-expert='1'\] [^{]*> div:has\(> #rp9-finish\) \{\s*bottom: 12px;/)
   })
 })
 

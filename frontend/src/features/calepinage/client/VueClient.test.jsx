@@ -1402,9 +1402,10 @@ describe('R5D-N1 — vue client en paysage court', () => {
   it('la scène prend la colonne de gauche sur toute la hauteur ; la feuille des chiffres défile à droite, le pied dessous', async () => {
     const { readFileSync } = await import('node:fs')
     const source = document.createElement('style')
-    source.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    source.textContent = ['58-telephone.css', '56-coque-responsive.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(source)
-    const paysage = [...source.sheet.cssRules].find((r) => r.media && /orientation:\s*landscape/.test(r.media.mediaText)
+    const paysage = [...source.sheet.cssRules].findLast((r) => r.media && /orientation:\s*landscape/.test(r.media.mediaText)
       && /max-height:\s*520px/.test(r.media.mediaText))
     expect(paysage, 'bloc paysage court').toBeTruthy()
     const regles = [...paysage.cssRules]
@@ -1452,7 +1453,8 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
   const monter = async () => {
     const { readFileSync } = await import('node:fs')
     const source = document.createElement('style')
-    source.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    source.textContent = ['58-telephone.css', '56-coque-responsive.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
     document.head.appendChild(source)
     const hote = document.createElement('div')
     hote.innerHTML = '<div class="cal-coque" data-presentation="1"><div class="cal-client-soleil">'
@@ -1465,7 +1467,7 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
       .flatMap((r) => [...r.cssRules])
     const lire = (regles) => (sel, nom) => [...regles].filter((r) => r.selectorText && !r.selectorText.includes('::') && hote.querySelector(sel)?.matches(r.selectorText))
       .map((r) => r.style.getPropertyValue(nom)).filter(Boolean).pop()
-    const etroit = [...source.sheet.cssRules].filter((r) => r.media?.mediaText === '(max-width: 359px)')
+    const etroit = [...source.sheet.cssRules].filter((r) => r.media?.mediaText === 'all and (max-width: 359px)')
       .flatMap((r) => [...r.cssRules])
     return { base: lire(source.sheet.cssRules), bureau: lire(bureau), etroit: lire(etroit), sortir: () => { source.remove(); hote.remove() } }
   }

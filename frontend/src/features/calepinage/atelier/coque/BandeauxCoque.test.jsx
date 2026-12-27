@@ -1032,10 +1032,10 @@ describe('Attente de la simulation — plusieurs motifs servis, chacun fini par 
 /* ACAL2166 (reste) — Expert, fenêtre de bureau basse (1 100 × 650) : la carte tombait à 68 px sous l'adresse et les réglages,
    la consigne (12 à 68 px) et « Annuler le dernier point » (44 px au bas) se recouvraient. La carte garde 160 px à l'étape
    Toit et le centre défile. Règle lue (jsdom n'évalue pas @media) ; la géométrie s'est mesurée au navigateur. */
-describe('ACAL2166 — feuille 42 : en Expert sur bureau bas, la carte du Toit garde 160 px', () => {
+describe('ACAL2166 — feuille 56 : en Expert sur bureau bas, la carte du Toit garde 160 px', () => {
   it('min-width 1024 et max-height 740 : min-height 160 px sur la carte, le centre défile', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
-    const bloc = css.split('@media (min-width: 1024px) and (max-height: 740px) {')[1] ?? ''
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    const bloc = css.split('@media all and (min-width: 1024px) and (max-height: 740px) {')[1] ?? ''
     expect(bloc).toMatch(/\[data-etape='toit'\]\[data-expert='1'\] \.cal-coque-centre \{ overflow-y: auto; \}/)
     expect(bloc).toMatch(/\[data-etape='toit'\]\[data-expert='1'\] \.cal-coque-scene \{ flex: 1 0 auto; \}/)
     expect(bloc).toMatch(/\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\) \{ min-height: 160px; \}/)

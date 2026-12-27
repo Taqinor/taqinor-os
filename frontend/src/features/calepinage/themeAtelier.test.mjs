@@ -370,10 +370,10 @@ test('ACAL1942 : « Localiser » et « Recalculer » sont des boutons à contour
 // pied « Retour à l'atelier / Envoyer le lien » posé en haut à droite, sans barre ; la carte de production flotte. Le libellé
 // vient de `PiedClient` (VueClient.test.jsx). Ce cas fige la règle : sans elle la vue client redevient la colonne du téléphone.
 test('ACAL1978 : au bureau (≥ 1024 px) le pied de la vue client est posé en haut à droite, sans barre', () => {
-  const source = readFileSync(new URL('../../styles/calepinage/58-telephone.css', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../../styles/calepinage/56-coque-responsive.css', import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
-  const debut = source.indexOf('@media (min-width: 1024px)')
-  assert.ok(debut >= 0, 'bloc @media (min-width: 1024px) absent')
+  const debut = source.indexOf('@media all and (min-width: 1024px) {')
+  assert.ok(debut >= 0, 'bloc @media all and (min-width: 1024px) absent')
   const bloc = source.slice(debut, source.indexOf('\n}\n', debut))
   const regle = regles(bloc).find((r) => /\.cal-tel-pied\s*$/.test(r.sel))
   assert.ok(regle, 'aucune règle .cal-tel-pied dans le bloc grand écran')
@@ -836,7 +836,7 @@ test('ACAL1982 : téléphone court (hauteur ≤ 700 px), la légende se resserre
 // ACAL1982 (reste) — téléphone court (390 × 664) : la note d'état (« Imagerie satellite indisponible… ») ne passe plus sur 2 lignes
 // à travers le toit : une seule ligne tronquée (le texte entier reste en infobulle). La mesure se prend au navigateur : ce test garde la RÈGLE.
 test('ACAL1982 : téléphone court, la note d’état tient sur une ligne tronquée', () => {
-  const court = blocMedia(feuille('calepinage/58-telephone.css'), '@media (max-width: 639px) and (max-height: 700px)')
+  const court = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (max-height: 700px) and (max-width: 639px)')
   const pastille = court.find((r) => /cal-coque-statut$/.test(r.sel))
   assert.ok(pastille, 'règle de la pastille au téléphone court')
   assert.ok(pastille.sel.includes("data-expert='0'"), 'Guidé seulement')
@@ -1031,6 +1031,7 @@ test('ACAL1801 : le fond translucide (--cal-flottante) du bandeau et du rail est
   for (const f of ['50-coque-atelier.css', '56-coque-responsive.css']) {
     for (const { sel, corps } of regles(feuille(`calepinage/${f}`))) {
       if (declarations(corps).background !== 'var(--cal-flottante)') continue
+      if (/\.cal-(?:client|tel)-[a-z-]+$/.test(sel)) continue // les pièces de la vue client (ex-feuille 58), ni bandeau ni rail
       if (!sel.split(',').every((s) => s.includes("[data-cadre='carte']"))) hors.push(`${f} › ${sel}`)
     }
   }
@@ -1047,6 +1048,17 @@ test('ACAL1312 : aucune règle @media dans les feuilles 50 à 55 ni dans la feui
   const etapes = readdirSync(dossier).filter((f) => f.endsWith('.css') && f >= '50' && f < '56').sort()
   assert.equal(etapes.length, 6, etapes.join(', '))
   assert.deepEqual([...etapes, '../../features/calepinage/atelier/coque/tablette.css'].filter((f) => feuille(`calepinage/${f}`).includes('@media')), [])
+  // Lot 90 — et AUCUNE autre feuille du module n'a de règle @media qui vise la coque (elles vivaient dans les 42, 58 et 59).
+  const visent = readdirSync(dossier).filter((f) => f.endsWith('.css') && f !== '56-coque-responsive.css')
+    .flatMap((f) => feuille(`calepinage/${f}`).split('@media').slice(1).map((bloc) => {
+      let profondeur = 0
+      const fin = [...bloc].findIndex((c) => { profondeur += c === '{' ? 1 : c === '}' ? -1 : 0; return c === '}' && profondeur === 0 })
+      return /\.cal-coque(?![\w-])/.test(bloc.slice(0, fin)) ? `${f} › @media${bloc.split('{')[0]}` : null
+    })).filter(Boolean)
+  assert.deepEqual(visent, [], 'règles @media de la coque hors de 56-coque-responsive.css')
+  // Elle se charge après les autres feuilles du module : ses règles de même poids gardent le dernier mot.
+  const imports = [...readFileSync(new URL('../../index.css', import.meta.url), 'utf8').matchAll(/@import "\.\/styles\/calepinage\/([^"]+)"/g)].map((m) => m[1])
+  assert.equal(imports.at(-1), '56-coque-responsive.css')
   const sels = regles(feuille('calepinage/56-coque-responsive.css')).map((r) => r.sel.split('{').pop().trim())
   for (const attendu of [
     ".cal-coque .cal-outil-carte:hover:where(:not([aria-pressed='true'], :disabled))",
@@ -1469,9 +1481,9 @@ test('R42-14 : téléphone, la phrase de la puce prend sa rangée, les chiffres 
 // du tiroir ET du rail du bas (la bande est `fixed`, le tiroir s'arrête au rail). La règle est lue, la hauteur rendue se mesure
 // au navigateur (390 × 664 : les deux boutons ≥ 44 px, un toucher sur la carte pose un point).
 test('ACAL2105 : au téléphone, les boutons du tracé ne recouvrent pas la carte ni ne passent sous le tiroir', () => {
-  const tel = blocMedia(feuille('calepinage/42-trace-toit.css'), '@media (max-width: 639px)')
+  const tel = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media all and (max-width: 639px)')
   const bande = tel.find((r) => /> div:has\(> :is\(#rp9-finish/.test(r.sel))
-  assert.ok(bande, 'règle de la bande du tracé absente de 42-trace-toit.css')
+  assert.ok(bande, 'règle de la bande du tracé absente de 56-coque-responsive.css')
   assert.equal(declarations(bande.corps).bottom, 'calc(var(--cal-tiroir) + var(--cal-rail-bas))')
 })
 
