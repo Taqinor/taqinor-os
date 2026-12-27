@@ -181,7 +181,6 @@ CRM_ALLOWLIST: dict[str, str] = {
     "frontend/src/pages/crm/leads/LeadsBoardColumns.apx4.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/LeadsPageBulkFloat.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/LeadsPageBulkFloatScrollbar.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/ForecastView.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/views/LeadCardDensity.apx2.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/views/LeadCardMenu.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/views/LeadCardReadinessChips.test.mjs": _CRM_RAISON_GELEE,
