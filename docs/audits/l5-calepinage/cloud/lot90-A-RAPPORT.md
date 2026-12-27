@@ -1271,7 +1271,8 @@ Les exceptions sont dans `simulation_auto.par_le_moteur` : un calepinage sans le
 > fini quand `POST raccordement` avec deux plages 16-18 et 17-19, puis avec une plage 18-16, répond 409 avec l'erreur sous `plages_plafond_injection[<rang de la plage fautive>]`, en français, sans rien écrire, et
 > qu'une plage valide reste acceptée.
 
-Déjà tenu par `test_calx190_autoconsommation.py`. **Question** : « Quand deux plages horaires de plafond se contredisent, l'ERP refuse en montrant la plage fautive ; garde-t-on le code technique actuel (409),
+Tenu au niveau du service par `test_calx190_autoconsommation.py` : refus à état 409, champ `plages_plafond_injection[1]` ; plage à l'envers refusée. Aucun test ne joue le `POST` lui-même.
+**Question** : « Quand deux plages horaires de plafond se contredisent, l'ERP refuse en montrant la plage fautive ; garde-t-on le code technique actuel (409),
 invisible à l'écran ? » Je recommande oui.
 
 ### A73, ACAL2149 : la commande à lancer
