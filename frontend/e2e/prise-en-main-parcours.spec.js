@@ -175,18 +175,21 @@ test.describe('Prise en main — parcours de bout en bout (PEM48)', () => {
     expect(premiere, 'le lead saisi à la main a une première touche').toBeTruthy()
     if (premiere.due_date > AUJOURD_HUI()) await page.getByRole('tab', { name: '7 prochains jours' }).click()
 
-    await page.locator('[data-aide="geste-envoyer-whatsapp"]').first().click()
+    await expect(page.locator('[data-aide="geste-envoyer-whatsapp"]')).toHaveCount(0)
+    await page.getByRole('button', { name: 'WhatsApp', exact: true }).first().click()
     await page.getByRole('button', { name: 'Ouvrir WhatsApp', exact: true }).click()
     await coche(requete, 'envoyer_whatsapp')
     await page.keyboard.press('Escape')
 
-    await page.locator('[data-aide="geste-fixer-rappel"]').first().click()
+    await expect(page.locator('[data-aide="geste-fixer-rappel"]')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Reporter', exact: true }).first().click()
     await page.getByLabel('Reporter au').fill(AUJOURD_HUI())
     await page.getByLabel('Heure').fill('23:00')
     await page.getByRole('button', { name: 'Confirmer', exact: true }).click()
     await coche(requete, 'fixer_rappel')
 
-    await page.locator('[data-aide="geste-noter-appel"]').first().click()
+    await expect(page.locator('[data-aide="geste-noter-appel"]')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Appeler', exact: true }).first().click()
     await page.getByRole('button', { name: 'Saisir l’issue de l’appel' }).click()
     // La première touche d'un lead neuf est un MESSAGE : seule cette réponse dit
     // qu'un APPEL a eu lieu (« Le client a répondu » noterait un WhatsApp).
