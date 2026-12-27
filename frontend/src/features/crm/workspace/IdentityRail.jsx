@@ -723,6 +723,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
             <DatePicker
               value={relance ? new Date(`${relance}T00:00:00`) : null}
               onChange={onRelanceChange}
+              min={new Date()} // A4-07 — un rappel ne se fixe pas dans le passé
               disabled={!peutModifier}
               clearable
             />

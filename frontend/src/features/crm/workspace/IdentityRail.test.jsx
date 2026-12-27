@@ -79,8 +79,10 @@ vi.mock('../../../ui', async (importOriginal) => {
   const actual = await importOriginal()
   return {
     ...actual,
-    DatePicker: ({ value, onChange, disabled, ...reste }) => (
+    DatePicker: ({ value, onChange, min, disabled, ...reste }) => (
       <input
+        min={min ? [min.getFullYear(), min.getMonth() + 1, min.getDate()]
+          .map((n) => String(n).padStart(2, '0')).join('-') : undefined}
         data-aide={reste['data-aide']}
         data-testid="relance-input"
         disabled={disabled}
@@ -1176,5 +1178,16 @@ describe('D-CHL5-61 — client qui ne veut plus être contacté : le rail', () =
     expect(screen.getByText(RAISON_OPPOSE)).toBeInTheDocument()
     ouvrirPlus()
     expect(await screen.findByRole('menuitem', { name: /Appeler/ })).not.toHaveAttribute('aria-disabled', 'true')
+  })
+})
+
+describe('A4-07 — « Relance le » n’accepte pas un jour passé', () => {
+  it('les jours d’avant aujourd’hui sont fermés au calendrier', () => {
+    render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
+    const min = screen.getByTestId('relance-input').getAttribute('min')
+    const d = new Date()
+    const jj = String(d.getDate()).padStart(2, '0')
+    const mm = String(d.getMonth() + 1).padStart(2, '0')
+    expect(min).toBe(`${d.getFullYear()}-${mm}-${jj}`)
   })
 })
