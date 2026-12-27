@@ -359,25 +359,12 @@ class DevisCycleActionsMixin:
             sign = '+' if pct > 0 else '−'
             return f'{sign}{abs(pct)} %'
 
-        created = []
-        # Une variante se COMPOSE pour un nombre entier de panneaux
-        # (``domain/variantes_taille``, par le cloneur du domaine) : jamais une
-        # règle de trois sur les lignes.
-        from .. import activity
-        from ..domain.variantes_taille import creer_variante_de_taille
+        # Une variante se COMPOSE pour un nombre entier de panneaux : jamais une règle de trois sur les lignes. La
+        # note CLIENT de la source reste telle quelle (ADEV32) ; ce qui est dit au vendeur va au chatter de la copie.
+        from ..domain.variantes_taille import creer_variantes_de_taille
 
-        for scale in scales:
-            # Groupe : version_parent = racine, version incrémentée. La note
-            # CLIENT de la source reste telle quelle (ADEV32) ; ce qui est dit
-            # au vendeur va au chatter de la copie.
-            nd, phrases = creer_variante_de_taille(
-                source, scale, user=request.user,
-                version=source.version + len(created) + 1,
-                version_parent=root)
-            activity.log_devis_note(
-                nd, request.user,
-                '\n'.join([f'Variante {_label_for(scale)}', *phrases]))
-            created.append(nd)
+        created = creer_variantes_de_taille(
+            source, scales, user=request.user, version_parent=root, libelle=_label_for)
 
         return Response(
             [DevisSerializer(v, context={'request': request}).data
