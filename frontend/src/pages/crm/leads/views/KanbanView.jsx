@@ -1,7 +1,7 @@
 // Vue kanban des leads CRM, façon Odoo : 6 colonnes canoniques (stages.js,
 // miroir de STAGES.py — jamais de liste d'étapes en dur ici), glisser-déposer
 // via @dnd-kit/core. Le parent gère l'optimistic update : on ne mute rien.
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
 import { ChevronDown, LayoutGrid, X } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
@@ -386,7 +386,7 @@ export default function KanbanView({
 
   // UN SEUL chemin de changement d'étape : le glisser ET « Déplacer vers… » du
   // menu de la carte. « Annuler » vient du parent (`onChangeStage`).
-  const deplacer = useCallback(async (lead, cible) => {
+  const deplacer = async (lead, cible) => {
     if (!lead || cible === lead.stage || !onChangeStage) return
     // LB4 — garde-fou UI : MÊME règle que le serveur (isStageMoveAllowed,
     // miroir _bulk_stage_allowed, stages.js). Bug #7 (recon2-03) : l'ancien
@@ -427,7 +427,11 @@ export default function KanbanView({
     requestAnimationFrame(() => {
       document.querySelector(`[data-lead-id="${lead.id}"]`)?.focus()
     })
-  }, [onChangeStage, confirmerRecul, demanderRaisonFroid])
+  }
+  // Identité FIXE pour les cartes mémoïsées (LB6) : elle relit le dernier `deplacer`.
+  const deplacerRef = useRef(deplacer)
+  useEffect(() => { deplacerRef.current = deplacer })
+  const deplacerDepuisMenu = useCallback((lead, cible) => deplacerRef.current(lead, cible), [])
 
   const handleDragEnd = async ({ active, over }) => {
     setActiveLead(null)
@@ -541,7 +545,7 @@ export default function KanbanView({
                       onToggleSelect={onToggleSelect}
                       onPlanifierRelance={onPlanifierRelance}
                       onMarkPerdu={onMarkPerdu}
-                      onDeplacer={onChangeStage ? deplacer : undefined}
+                      onDeplacer={onChangeStage ? deplacerDepuisMenu : undefined}
                     />
                   ))}
                   <BoutonChargerPlus restants={restants} onClick={() => chargerPlus(col.key)} />
