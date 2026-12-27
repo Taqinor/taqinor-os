@@ -5,14 +5,16 @@ Rejoue la sonde V3 LFICHE-3 : PATCH ``note``, contact secondaire,
 → 2). Valeurs VALIDES de ``contact_preference`` (V3 a eu des 400 avec des
 valeurs hors choix). Source réelle : ``log_changes`` via ``perform_update``.
 """
+import re
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.crm import activity
+from apps.crm import activity, selectors
 from apps.crm.models import Lead, LeadActivity
 from apps.stock.models import Produit
 from authentication.models import Company
@@ -100,3 +102,20 @@ class ChatterChampsFicheTests(TestCase):
                 self.assertTrue(activity.CHAMPS_NON_SUIVIS[champ].strip())
         self.assertFalse(
             set(activity.TRACKED_FIELDS) & set(activity.CHAMPS_NON_SUIVIS))
+
+
+class NomDuChampDeFactureTests(SimpleTestCase):
+    """L5F-198 — le serveur nomme les champs de facture comme l'écran
+    (``fieldLabels.js``, lu ici) : journal de la fiche et messages."""
+
+    def test_le_serveur_reprend_les_libelles_de_l_ecran(self):
+        ecran = (Path(__file__).resolve().parents[4] / 'frontend' / 'src'
+                 / 'features' / 'crm' / 'workspace' / 'fieldLabels.js'
+                 ).read_text(encoding='utf-8')
+        for champ in ('facture_hiver', 'facture_ete'):
+            with self.subTest(champ=champ):
+                ligne = re.search(
+                    rf"^\s*{champ}:.*?\blabel: '([^']+)'", ecran, re.M)
+                self.assertIsNotNone(ligne, champ)
+                self.assertEqual(
+                    selectors.libelle_champ_lead(champ), ligne.group(1))
