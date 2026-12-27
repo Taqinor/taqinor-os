@@ -122,51 +122,27 @@ def _normaliser_depart(depart):
     return depart
 
 
-def calculer_echeances_cadence(lead, cadence, depart, *, gabarits=None,
-                               reveil_justifie=False):
-    """Les ÉCHÉANCES d'une cadence, SANS RIEN ÉCRIRE :
-    ``[(gabarit, échéance aware), …]`` dans l'ordre du gabarit.
+def _gabarits_de_la_cadence(lead, cadence, gabarits, reveil_justifie):
+    """Étape GABARIT — les barreaux de la société, réveils bornés (CADV25).
 
-    C'est le cœur de calcul d'``initialiser_plan_relance``, extrait pour que
-    l'APERÇU du placement (MRY30) puisse DATER une cadence sans la
-    matérialiser. L'aperçu créait auparavant les touches des 277 candidats
-    dans une transaction annulée : plus de 20 s de calcul pour un écran dont
-    le navigateur abandonne au bout de 20 s — les deux 499 lus dans nginx le
-    07/09/2026.
-
-    ``initialiser_plan_relance`` appelle CETTE fonction : les deux ne peuvent
-    donc pas diverger — ce que l'aperçu annonce EST ce que l'application
-    créera. C'était déjà l'intention du dry-run en transaction annulée ; c'en
-    est la version qui ne coûte rien.
-
-    Ne lit la base que pour le gabarit
-    (``CadenceRelanceEtape.cadence_pour``, qui SEEDE la cadence à son premier
-    usage — comportement pré-existant, assumé) et pour les horaires de la
-    société. ``gabarits`` permet de réutiliser un gabarit déjà chargé et
-    d'éviter cette lecture : un placement en lit trois, pas trois cents.
-
-    CADV25 — ``reveil`` : seuls les barreaux que ``nombre_reveils_permis`` laisse
-    au lead ; ``reveil_justifie`` : l'appelant sait que le client a un historique.
+    CADV25 — ``reveil`` sur un lead jamais joint ni chiffré : liste vide, sans
+    exception (``nombre_reveils_permis``). Sauf ``reveil_justifie`` (l'appelant
+    établit l'historique : date donnée par le client, suivi d'un devis) et le
+    chemin humain ``exiger_confirmation`` : une décision, pas un réveil d'office.
     """
-    from datetime import timedelta
-
     from apps.parametres.models_relance import CadenceRelanceEtape
-
-    from . import cadence_temps, horaires
-
-    def _canal(gabarit):
-        """Le canal de CETTE touche — `appel` par défaut, jamais deviné."""
-        return _canal_effectif(gabarit)
 
     if gabarits is None:
         gabarits = CadenceRelanceEtape.cadence_pour(lead.company, cadence)
     if cadence == 'reveil':
         gabarits = list(gabarits)[
             :None if reveil_justifie else nombre_reveils_permis(lead)]
-    if not gabarits:
-        return []
+    return gabarits
 
-    depart = _normaliser_depart(depart)
+
+def _origines(lead, cadence, depart):
+    """Étape ORIGINES — ``(origine, origine_samedi, ancre)``, les points zéro."""
+    from . import horaires
 
     # MRY5/MRY8 — l'ORIGINE des touches du jour même : le premier instant
     # réellement joignable à partir du départ. Sans elle, chaque touche J0
@@ -212,130 +188,253 @@ def calculer_echeances_cadence(lead, cadence, depart, *, gabarits=None,
     # et ferait dérailler le quota de huit réveils par jour ouvré.
     ancre = depart if cadence == 'reveil' else origine
 
+    return origine, origine_samedi, ancre
+
+
+def _preuve_a_la_demande(lead):
+    """La réalisation éligible, lue au plus UNE fois par calcul."""
+    # Lu dans ``cadence_plan`` : c'est là que les appelants le remplacent.
+    from .cadence_plan import _realisation_eligible
+
     # AGR514 (D-AGR-10) — J4 « preuve » n'est posée que s'il existe une
     # réalisation ÉLIGIBLE à montrer (sélecteur filtré par segment, AGR513).
     # Filtre sur une DONNÉE, pas sur un segment : le gabarit reste unique
     # (CAD124) et le trou de numérotation `ordre` est gardé. Calculé une seule
     # fois, et seulement si le gabarit porte cette touche.
-    preuve_disponible = None
+    lue = []
 
-    def _preuve_pour_le_frein():
-        """CADV87 — jamais deux fois la preuve : un gabarit qui porte encore sa
-        touche ``j4_preuve`` (v3) garde ses garanties."""
-        nonlocal preuve_disponible
-        if any((getattr(g, 'template_cle', '') or '') == _TEMPLATE_PREUVE_J4
-               for g in gabarits):
-            return False
-        if preuve_disponible is None:
-            preuve_disponible = _realisation_eligible(lead)
-        return preuve_disponible
+    def preuve():
+        if not lue:
+            lue.append(_realisation_eligible(lead))
+        return lue[0]
+
+    return preuve
+
+
+def _preuve_pour_le_frein(gabarits, preuve):
+    """CADV87 — jamais deux fois la preuve : un gabarit qui porte encore sa
+    touche ``j4_preuve`` (v3) garde ses garanties."""
+    if any((getattr(g, 'template_cle', '') or '') == _TEMPLATE_PREUVE_J4
+           for g in gabarits):
+        return False
+    return preuve()
+
+
+def _barreau_ecarte(lead, gabarit, preuve):
+    """Étape GABARIT — ce barreau ne se pose pas sur CE lead.
+
+    ÉCARTE (MRY4) le barreau ``dimanche_famille`` du suivi après devis quand
+    le lead ne porte PAS l'étiquette « Décision à plusieurs » : le Guide v2.1
+    le réserve aux dossiers décidés en famille.
+    """
+    if (getattr(gabarit, 'template_cle', '') or '') == _TEMPLATE_PREUVE_J4:
+        if not preuve():
+            return True
+    if ((getattr(gabarit, 'template_cle', '') or '')
+            == _TEMPLATE_DIMANCHE_FAMILLE
+            and not _lead_porte_tag(lead, _TAG_DECISION_A_PLUSIEURS)):
+        # MRY4 — touche RÉSERVÉE aux dossiers étiquetés « Décision à
+        # plusieurs ». Posée sur tous, elle envoyait un message dominical
+        # « parlez-en en famille » à des prospects qui décident seuls.
+        # La numérotation `ordre` garde son trou : elle vient du gabarit
+        # de la société, pas d'un compteur local.
+        return True
+    return False
+
+
+def _gabarit_adapte(lead, cadence, gabarit, gabarits, preuve):
+    """Étape GABARIT — le barreau tel qu'il naît sur CE lead (frein, canal)."""
+    from . import cadence_temps
+
+    if cadence == 'apres_devis':
+        gabarit = cadence_temps.adapter_template_au_frein(
+            gabarit, lead,
+            preuve_eligible=lambda: _preuve_pour_le_frein(gabarits, preuve))
+    # CAD32 — « WhatsApp uniquement » est saisi par le client, une fois,
+    # explicitement, et la cadence ne le lisait NULLE PART : le prospect
+    # qui a coché « ne m'appelez pas » recevait quand même les six appels
+    # du protocole. Sur ce segment, un barreau d'appel naît en WhatsApp —
+    # le canal change, rien d'autre : ni le nombre de touches, ni les
+    # libellés, ni les délais, ni les jours.
+    # CAD33 [TRANCHÉ 21/09/2026] — la préférence du client prime JUSQUE
+    # sur le rendez-vous du dimanche : lui aussi naît en WhatsApp pour un
+    # lead `whatsapp_only`. La fenêtre 16 h-19 h et l'unicité de la touche
+    # ne changent pas — c'est le canal, et lui seul, qui suit le client.
+    gabarit = cadence_temps.adapter_canal_au_lead(gabarit, lead)
+    # CAD34 — le symétrique : sans WhatsApp joignable (aucun numéro
+    # exploitable, ou une ligne FIXE), un barreau de message naît en
+    # APPEL. La touche 1 du protocole est un WhatsApp : un lead arrivé
+    # par téléphone n'avait sinon aucune cadence du tout.
+    return cadence_temps.adapter_canal_au_numero(gabarit, lead)
+
+
+def _dimanche_brut(gabarit, ancre):
+    """Étape DATES BRUTES — la touche dominicale, PLACÉE sur un dimanche."""
+    from datetime import timedelta
+
+    from . import horaires
+
+    heure_cible = getattr(gabarit, 'heure_cible', None)
+    # MRY4/MRY8 — une touche dominicale se PLACE sur un dimanche, elle
+    # ne s'y recale pas. `prochain_creneau_appel` ne sait que borner un
+    # instant dans la fenêtre de SON jour : l'« appel du dimanche »
+    # calculé en J+5 depuis un mercredi tombait un lundi, et le seul
+    # rendez-vous dominical du protocole n'avait jamais lieu un
+    # dimanche.
+    # CAD24 — l'HEURE CIBLE du gabarit est désormais HONORÉE quand
+    # elle tombe dans la fenêtre dominicale 16 h-19 h : le réglage de
+    # l'écran Paramètres s'enregistrait sans le moindre effet ici.
+    # Hors de cette fenêtre (10 h 30 un dimanche n'existe pas), on
+    # garde 16 h 30 — le milieu de la fenêtre, jamais son bord.
+    heure_dimanche = (
+        heure_cible
+        if (heure_cible is not None
+            and horaires.DIMANCHE_DEBUT <= heure_cible
+            < horaires.DIMANCHE_FIN)
+        else horaires.DIMANCHE_HEURE_DEFAUT)
+    # CAD23 (TRANCHÉ 21/09/2026) — le dimanche le PLUS PROCHE du J+N
+    # visé, AVANT ou après : le premier dimanche ≥ J+5 faisait dériver
+    # le rendez-vous de J+5 (lead du mardi) à J+11 (lead du mercredi),
+    # et la touche J+7 naissait ensuite déjà en retard. `plancher`
+    # garantit qu'il ne précède jamais l'ancre de la cadence.
+    return horaires.dimanche_le_plus_proche(
+        ancre + timedelta(days=gabarit.delai_jours), heure_dimanche,
+        plancher=ancre)
+
+
+def _date_brute(lead, cadence, gabarit, depart, origines):
+    """Étape DATES BRUTES — ``(échéance, déjà dans sa fenêtre)``.
+
+    ``depart`` est un datetime AWARE (défaut : maintenant). CAD19 — toutes les
+    touches se comptent depuis l'ORIGINE (``prochain_creneau_appel(depart,
+    canal='whatsapp')``, le premier instant réellement joignable), plus depuis
+    l'instant brut d'arrivée : sans quoi un lead du week-end voyait J0, J+1 et
+    J+2 s'écraser sur le même lundi. Seule la cadence ``reveil`` garde
+    ``depart`` pour ancre (MRY30 le rétrodate exprès sur son créneau).
+    Chaque touche vaut donc
+    ``ancre + delai_jours + delai_minutes``, puis — si le gabarit porte une
+    ``heure_cible`` — l'heure locale est REMPLACÉE par celle-ci, et enfin
+    l'instant est recalé sur la fenêtre d'appel de la société
+    (``horaires.prochain_creneau_appel``, MRY8) — sur la fenêtre de SON CANAL
+    (07/09/2026) : un message dès ``message_heure_debut`` (08:30), un appel
+    jamais avant ``appel_heure_debut`` (09:00). EXCEPTION pour les touches du
+    JOUR MÊME (``delai_jours == 0`` sans ``heure_cible``) : elles s'enchaînent
+    depuis l'ORIGINE ouvrable (``prochain_creneau_appel(depart,
+    canal='whatsapp')``, l'ouverture du message d'identité) et non depuis
+    l'heure brute d'arrivée, sans quoi un lead arrivé la nuit voyait ses trois
+    premières touches écrasées sur la même minute d'ouverture. Une
+    touche marquée
+    ``dimanche_ok`` échappe à cette formule : elle est PLACÉE sur le premier
+    dimanche atteignant ``depart + delai_jours``, à 16 h 30 (fenêtre
+    dominicale 16 h-19 h du Protocole v3, ``horaires.prochain_dimanche``).
+    ``due_date`` = date LOCALE de ``due_at`` : les filtres `scope` gardent
+    leur grain jour.
+    """
+    from datetime import timedelta
+
+    from . import horaires
+
+    origine, origine_samedi, ancre = origines
+    delai_minutes = getattr(gabarit, 'delai_minutes', 0) or 0
+    heure_cible = getattr(gabarit, 'heure_cible', None)
+    # CAD43 × CAD19 — cette touche-là compte ses jours depuis l'origine
+    # qui lui ouvre le samedi. La cadence `reveil` garde son ancre
+    # rétrodatée (MRY30) : son créneau d'étalement ne se déplace pas.
+    samedi_ok = bool(getattr(gabarit, 'samedi_ok', False))
+    depuis = (origine_samedi if (samedi_ok and cadence != 'reveil')
+              else ancre)
+    depuis_jour_meme = origine_samedi if samedi_ok else origine
+    if getattr(gabarit, 'dimanche_ok', False):
+        return _dimanche_brut(gabarit, ancre), False
+    canal = _canal_effectif(gabarit)
+    if (samedi_ok and gabarit.delai_jours == 0 and not delai_minutes
+            and heure_cible is None and horaires.est_un_message(canal)
+            and (balayage := horaires.prochain_balayage_weekend(
+                depart, lead.company, canal=canal)) is not None):
+        # CADV30 (D-CADV-6) — le message d'identité du lead du week-end part
+        # au balayage (samedi 10 h, dimanche 17 h), déjà dans sa fenêtre : le
+        # recalage ne connaît pas le dimanche d'un barreau ordinaire.
+        return balayage, True
+    if gabarit.delai_jours == 0 and heure_cible is None:
+        # Les touches DU JOUR MÊME s'enchaînent depuis l'origine ouvrable,
+        # pas depuis l'heure brute d'arrivée du lead : les écarts du
+        # protocole (3 min, 2 h 30) sont ainsi PRÉSERVÉS quelle que soit
+        # l'heure d'arrivée.
+        return depuis_jour_meme + timedelta(minutes=delai_minutes), False
+    echeance = depuis + timedelta(
+        days=gabarit.delai_jours, minutes=delai_minutes)
+    if heure_cible is not None:
+        locale = echeance.astimezone(horaires.CASABLANCA)
+        echeance = locale.replace(
+            hour=heure_cible.hour, minute=heure_cible.minute,
+            second=0, microsecond=0)
+    return echeance, False
+
+
+def _recaler_sur_la_fenetre(lead, gabarit, echeance):
+    """Étape RECALAGE — sur la fenêtre de la société pour SON canal (MRY8)."""
+    from . import horaires
+
+    return horaires.prochain_creneau_appel(
+        echeance, lead.company,
+        dimanche=bool(getattr(gabarit, 'dimanche_ok', False)),
+        # CAD43 — drapeau PAR TOUCHE, faux partout par défaut.
+        samedi=bool(getattr(gabarit, 'samedi_ok', False)),
+        canal=_canal_effectif(gabarit),
+        # CAD21 — l'heure imposée du gabarit SURVIT au passage au jour
+        # ouvré suivant : l'« Appel 4 » de 18 h ne ressort plus à 09 h le
+        # lundi. Jamais sur la touche dominicale : son heure est celle de
+        # la fenêtre 16 h-19 h, et 10 h 30 un dimanche n'existe pas.
+        heure_cible=(None
+                     if getattr(gabarit, 'dimanche_ok', False)
+                     else getattr(gabarit, 'heure_cible', None)))
+
+
+def calculer_echeances_cadence(lead, cadence, depart, *, gabarits=None,
+                               reveil_justifie=False):
+    """Les ÉCHÉANCES d'une cadence, SANS RIEN ÉCRIRE :
+    ``[(gabarit, échéance aware), …]`` dans l'ordre du gabarit.
+
+    C'est le cœur de calcul d'``initialiser_plan_relance``, extrait pour que
+    l'APERÇU du placement (MRY30) puisse DATER une cadence sans la
+    matérialiser. L'aperçu créait auparavant les touches des 277 candidats
+    dans une transaction annulée : plus de 20 s de calcul pour un écran dont
+    le navigateur abandonne au bout de 20 s — les deux 499 lus dans nginx le
+    07/09/2026.
+
+    ``initialiser_plan_relance`` appelle CETTE fonction : les deux ne peuvent
+    donc pas diverger — ce que l'aperçu annonce EST ce que l'application
+    créera. C'était déjà l'intention du dry-run en transaction annulée ; c'en
+    est la version qui ne coûte rien.
+
+    Ne lit la base que pour le gabarit
+    (``CadenceRelanceEtape.cadence_pour``, qui SEEDE la cadence à son premier
+    usage — comportement pré-existant, assumé) et pour les horaires de la
+    société. ``gabarits`` permet de réutiliser un gabarit déjà chargé et
+    d'éviter cette lecture : un placement en lit trois, pas trois cents.
+
+    CADV25 — ``reveil`` : seuls les barreaux que ``nombre_reveils_permis`` laisse
+    au lead ; ``reveil_justifie`` : l'appelant sait que le client a un historique.
+    """
+    from . import cadence_temps
+
+    gabarits = _gabarits_de_la_cadence(lead, cadence, gabarits, reveil_justifie)
+    if not gabarits:
+        return []
+
+    depart = _normaliser_depart(depart)
+    origines = _origines(lead, cadence, depart)
+    preuve = _preuve_a_la_demande(lead)
 
     echeances = []
     for gabarit in gabarits:
-        if (getattr(gabarit, 'template_cle', '') or '') == _TEMPLATE_PREUVE_J4:
-            if preuve_disponible is None:
-                preuve_disponible = _realisation_eligible(lead)
-            if not preuve_disponible:
-                continue
-        if ((getattr(gabarit, 'template_cle', '') or '')
-                == _TEMPLATE_DIMANCHE_FAMILLE
-                and not _lead_porte_tag(lead, _TAG_DECISION_A_PLUSIEURS)):
-            # MRY4 — touche RÉSERVÉE aux dossiers étiquetés « Décision à
-            # plusieurs ». Posée sur tous, elle envoyait un message dominical
-            # « parlez-en en famille » à des prospects qui décident seuls.
-            # La numérotation `ordre` garde son trou : elle vient du gabarit
-            # de la société, pas d'un compteur local.
+        if _barreau_ecarte(lead, gabarit, preuve):
             continue
-        if cadence == 'apres_devis':
-            gabarit = cadence_temps.adapter_template_au_frein(
-                gabarit, lead, preuve_eligible=_preuve_pour_le_frein)
-        # CAD32 — « WhatsApp uniquement » est saisi par le client, une fois,
-        # explicitement, et la cadence ne le lisait NULLE PART : le prospect
-        # qui a coché « ne m'appelez pas » recevait quand même les six appels
-        # du protocole. Sur ce segment, un barreau d'appel naît en WhatsApp —
-        # le canal change, rien d'autre : ni le nombre de touches, ni les
-        # libellés, ni les délais, ni les jours.
-        # CAD33 [TRANCHÉ 21/09/2026] — la préférence du client prime JUSQUE
-        # sur le rendez-vous du dimanche : lui aussi naît en WhatsApp pour un
-        # lead `whatsapp_only`. La fenêtre 16 h-19 h et l'unicité de la touche
-        # ne changent pas — c'est le canal, et lui seul, qui suit le client.
-        gabarit = cadence_temps.adapter_canal_au_lead(gabarit, lead)
-        # CAD34 — le symétrique : sans WhatsApp joignable (aucun numéro
-        # exploitable, ou une ligne FIXE), un barreau de message naît en
-        # APPEL. La touche 1 du protocole est un WhatsApp : un lead arrivé
-        # par téléphone n'avait sinon aucune cadence du tout.
-        gabarit = cadence_temps.adapter_canal_au_numero(gabarit, lead)
-        delai_minutes = getattr(gabarit, 'delai_minutes', 0) or 0
-        heure_cible = getattr(gabarit, 'heure_cible', None)
-        # CAD43 × CAD19 — cette touche-là compte ses jours depuis l'origine
-        # qui lui ouvre le samedi. La cadence `reveil` garde son ancre
-        # rétrodatée (MRY30) : son créneau d'étalement ne se déplace pas.
-        samedi_ok = bool(getattr(gabarit, 'samedi_ok', False))
-        depuis = (origine_samedi if (samedi_ok and cadence != 'reveil')
-                  else ancre)
-        depuis_jour_meme = origine_samedi if samedi_ok else origine
-        if getattr(gabarit, 'dimanche_ok', False):
-            # MRY4/MRY8 — une touche dominicale se PLACE sur un dimanche, elle
-            # ne s'y recale pas. `prochain_creneau_appel` ne sait que borner un
-            # instant dans la fenêtre de SON jour : l'« appel du dimanche »
-            # calculé en J+5 depuis un mercredi tombait un lundi, et le seul
-            # rendez-vous dominical du protocole n'avait jamais lieu un
-            # dimanche.
-            # CAD24 — l'HEURE CIBLE du gabarit est désormais HONORÉE quand
-            # elle tombe dans la fenêtre dominicale 16 h-19 h : le réglage de
-            # l'écran Paramètres s'enregistrait sans le moindre effet ici.
-            # Hors de cette fenêtre (10 h 30 un dimanche n'existe pas), on
-            # garde 16 h 30 — le milieu de la fenêtre, jamais son bord.
-            heure_dimanche = (
-                heure_cible
-                if (heure_cible is not None
-                    and horaires.DIMANCHE_DEBUT <= heure_cible
-                    < horaires.DIMANCHE_FIN)
-                else horaires.DIMANCHE_HEURE_DEFAUT)
-            # CAD23 (TRANCHÉ 21/09/2026) — le dimanche le PLUS PROCHE du J+N
-            # visé, AVANT ou après : le premier dimanche ≥ J+5 faisait dériver
-            # le rendez-vous de J+5 (lead du mardi) à J+11 (lead du mercredi),
-            # et la touche J+7 naissait ensuite déjà en retard. `plancher`
-            # garantit qu'il ne précède jamais l'ancre de la cadence.
-            echeance = horaires.dimanche_le_plus_proche(
-                ancre + timedelta(days=gabarit.delai_jours), heure_dimanche,
-                plancher=ancre)
-        elif (samedi_ok and gabarit.delai_jours == 0 and not delai_minutes
-              and heure_cible is None and horaires.est_un_message(_canal(gabarit))
-              and (balayage := horaires.prochain_balayage_weekend(
-                  depart, lead.company, canal=_canal(gabarit))) is not None):
-            # CADV30 (D-CADV-6) — le message d'identité du lead du week-end part
-            # au balayage (samedi 10 h, dimanche 17 h), déjà dans sa fenêtre : le
-            # recalage du bas ne connaît pas le dimanche d'un barreau ordinaire.
-            echeances.append((gabarit, balayage))
-            continue
-        elif gabarit.delai_jours == 0 and heure_cible is None:
-            # Les touches DU JOUR MÊME s'enchaînent depuis l'origine ouvrable,
-            # pas depuis l'heure brute d'arrivée du lead : les écarts du
-            # protocole (3 min, 2 h 30) sont ainsi PRÉSERVÉS quelle que soit
-            # l'heure d'arrivée.
-            echeance = depuis_jour_meme + timedelta(minutes=delai_minutes)
-        else:
-            echeance = depuis + timedelta(
-                days=gabarit.delai_jours, minutes=delai_minutes)
-            if heure_cible is not None:
-                locale = echeance.astimezone(horaires.CASABLANCA)
-                echeance = locale.replace(
-                    hour=heure_cible.hour, minute=heure_cible.minute,
-                    second=0, microsecond=0)
-        echeance = horaires.prochain_creneau_appel(
-            echeance, lead.company,
-            dimanche=bool(getattr(gabarit, 'dimanche_ok', False)),
-            # CAD43 — drapeau PAR TOUCHE, faux partout par défaut.
-            samedi=samedi_ok,
-            canal=_canal(gabarit),
-            # CAD21 — l'heure imposée du gabarit SURVIT au passage au jour
-            # ouvré suivant : l'« Appel 4 » de 18 h ne ressort plus à 09 h le
-            # lundi. Jamais sur la touche dominicale : son heure est celle de
-            # la fenêtre 16 h-19 h, et 10 h 30 un dimanche n'existe pas.
-            heure_cible=(None
-                         if getattr(gabarit, 'dimanche_ok', False)
-                         else heure_cible))
+        gabarit = _gabarit_adapte(lead, cadence, gabarit, gabarits, preuve)
+        echeance, placee = _date_brute(
+            lead, cadence, gabarit, depart, origines)
+        if not placee:
+            echeance = _recaler_sur_la_fenetre(lead, gabarit, echeance)
         echeances.append((gabarit, echeance))
     # CAD20 — « jamais plus d'un appel ET d'un message par jour » était écrite
     # dans le référentiel des cadences et exécutée nulle part : le recalage sur

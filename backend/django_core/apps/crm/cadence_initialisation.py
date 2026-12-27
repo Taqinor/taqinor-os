@@ -367,101 +367,17 @@ def choix_devis_relance(devis_liste):
         for d in devis_liste]
 
 
-@_sous_verrou_du_lead(_lead_premier_argument)
-def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
-                             devis=None, exiger_confirmation=False,
-                             motif_remplacement='', reveil_justifie=False,
-                             date_du_client=False):
-    """Matérialise UNE cadence de relance sur ``lead`` depuis le gabarit de sa
-    société (``parametres.CadenceRelanceEtape.cadence_pour``).
-
-    IDEMPOTENT **PAR CADENCE** (MRY5) : un lead peut porter simultanément sa
-    prise de contact et le suivi d'un devis ; l'ancienne idempotence globale
-    « ce lead a déjà des étapes » les aurait confondus et un devis envoyé
-    n'aurait jamais eu son plan. Pour ``apres_devis``, l'idempotence est en
-    plus portée PAR DEVIS.
-
-    ``depart`` est un datetime AWARE (défaut : maintenant). CAD19 — toutes les
-    touches se comptent depuis l'ORIGINE (``prochain_creneau_appel(depart,
-    canal='whatsapp')``, le premier instant réellement joignable), plus depuis
-    l'instant brut d'arrivée : sans quoi un lead du week-end voyait J0, J+1 et
-    J+2 s'écraser sur le même lundi. Seule la cadence ``reveil`` garde
-    ``depart`` pour ancre (MRY30 le rétrodate exprès sur son créneau).
-    Chaque touche vaut donc
-    ``ancre + delai_jours + delai_minutes``, puis — si le gabarit porte une
-    ``heure_cible`` — l'heure locale est REMPLACÉE par celle-ci, et enfin
-    l'instant est recalé sur la fenêtre d'appel de la société
-    (``horaires.prochain_creneau_appel``, MRY8) — sur la fenêtre de SON CANAL
-    (07/09/2026) : un message dès ``message_heure_debut`` (08:30), un appel
-    jamais avant ``appel_heure_debut`` (09:00). EXCEPTION pour les touches du
-    JOUR MÊME (``delai_jours == 0`` sans ``heure_cible``) : elles s'enchaînent
-    depuis l'ORIGINE ouvrable (``prochain_creneau_appel(depart,
-    canal='whatsapp')``, l'ouverture du message d'identité) et non depuis
-    l'heure brute d'arrivée, sans quoi un lead arrivé la nuit voyait ses trois
-    premières touches écrasées sur la même minute d'ouverture. Une
-    touche marquée
-    ``dimanche_ok`` échappe à cette formule : elle est PLACÉE sur le premier
-    dimanche atteignant ``depart + delai_jours``, à 16 h 30 (fenêtre
-    dominicale 16 h-19 h du Protocole v3, ``horaires.prochain_dimanche``).
-    ``due_date`` = date LOCALE de ``due_at`` : les filtres `scope` gardent
-    leur grain jour.
-
-    ÉCARTE (MRY4) le barreau ``dimanche_famille`` du suivi après devis quand
-    le lead ne porte PAS l'étiquette « Décision à plusieurs » : le Guide v2.1
-    le réserve aux dossiers décidés en famille.
+def _refus_d_entree(lead, user, cadence, exiger_confirmation, date_du_client):
+    """Étape REFUS — la liste vide à rendre, ou ``None`` si l'on continue.
 
     REFUSE (liste vide + note chatter) un lead ``ne_plus_contacter``, ``perdu``
     ou archivé — les trois cas où relancer serait une faute.
-
-    Pose aussi ``Lead.relance_date`` sur l'échéance de la première touche (via
-    ``sync_relance_activity``) : le Calendrier / « Ma file » reflètent la
-    prochaine touche sans second système de rappel concurrent.
-
-    Le CALCUL des échéances vit dans ``calculer_echeances_cadence`` (partagé
-    avec l'aperçu du placement MRY30) : cette fonction ne fait qu'en
-    matérialiser le résultat, si bien qu'aperçu et application ne peuvent pas
-    dater deux choses différentes.
-
-    CKP2 — MATÉRIALISATION RÉACTIVE (fondateur 2026-09-10) : cette fonction ne
-    crée plus la cadence entière. Elle crée les touches DÉJÀ ÉCHUES (une
-    cadence rétrodatée doit pouvoir montrer, et annuler, ce qui n'a pas eu
-    lieu) PLUS la première encore à venir — et elle seule. Les suivantes
-    naissent de l'ISSUE saisie, une par une
-    (``materialiser_touche_suivante``). ``calculer_echeances_cadence`` reste la
-    PARTITION complète : l'aperçu MRY30 annonce le plan entier, la
-    matérialisation le suit. Chaque touche créée porte l'ancre
-    ``cadence_depart`` pour que la J+5 tombe, des semaines plus tard, très
-    exactement là où l'aperçu l'avait annoncée.
-
-    CAD51 — ``exiger_confirmation`` (le chemin HUMAIN « Relancer la
-    cadence ») : si démarrer cette cadence en ARRÊTAIT une autre, la demande
-    est refusée (``CadenceRemplacementAConfirmer``, avant toute écriture)
-    tant que ``motif_remplacement`` est vide ; avec un motif, l'arrêt passe
-    par ``arreter_cadence`` comme un arrêt normal, sous ce motif. Sans
-    ``exiger_confirmation`` (le moteur), le remplacement reste silencieux.
-
-    CADV25 — ``reveil`` sur un lead jamais joint ni chiffré : liste vide, sans
-    exception (``nombre_reveils_permis``). Sauf ``reveil_justifie`` (l'appelant
-    établit l'historique : date donnée par le client, suivi d'un devis) et le
-    chemin humain ``exiger_confirmation`` : une décision, pas un réveil d'office.
 
     CADV103 — ``reveil`` sur un lead pro : refusé, liste vide et une seule note ;
     le chemin humain reçoit le refus nommé (``CadenceActiveConflit``). Seule une
     date donnée par le client (``date_du_client``, veille au-delà d'un mois) pose
     son réveil daté, pro compris (CIQ508) : ce n'est pas un réveil d'office.
-
-    Retourne la liste des ``RelanceEtape`` MATÉRIALISÉES de CETTE cadence
-    (créées ou déjà existantes)."""
-    from apps.parametres.models_relance import CadenceRelanceEtape
-
-    from . import horaires
-    from .cadence_plan import (
-        _barreaux_ouverts,
-        _q_plan_ouvert,
-        _recaler_file,
-        arreter_cadence,
-    )
-
+    """
     if getattr(lead, 'ne_plus_contacter', False):
         return _refus_cadence(lead, user, 'lead marqué « ne plus contacter »')
     if getattr(lead, 'perdu', False):
@@ -475,6 +391,12 @@ def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
         if lead.activites.filter(body__contains=REFUS_REVEIL_PRO).exists():
             return []
         return _refus_cadence(lead, user, REFUS_REVEIL_PRO)
+    return None
+
+
+def _plan_deja_ouvert(lead, cadence, devis):
+    """Étape IDEMPOTENCE — le plan OUVERT de cette cadence, s'il existe."""
+    from .cadence_plan import _q_plan_ouvert
 
     deja = lead.relance_etapes.filter(cadence=cadence)
     if cadence == 'apres_devis' and devis is not None:
@@ -495,8 +417,21 @@ def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
     ouvertes_deja = list(
         deja.filter(_q_plan_ouvert())  # ACRM46 — prédicat partagé
         .order_by('ordre', 'due_date'))
-    if ouvertes_deja:
-        return ouvertes_deja
+    return ouvertes_deja
+
+
+def _arbitrer_les_cadences(lead, user, cadence, devis, exiger_confirmation,
+                           motif_remplacement):
+    """Étape ARBITRAGE — arrête les autres cadences, ou refuse de démarrer.
+
+    CAD51 — ``exiger_confirmation`` (le chemin HUMAIN « Relancer la
+    cadence ») : si démarrer cette cadence en ARRÊTAIT une autre, la demande
+    est refusée (``CadenceRemplacementAConfirmer``, avant toute écriture)
+    tant que ``motif_remplacement`` est vide ; avec un motif, l'arrêt passe
+    par ``arreter_cadence`` comme un arrêt normal, sous ce motif. Sans
+    ``exiger_confirmation`` (le moteur), le remplacement reste silencieux.
+    """
+    from .cadence_plan import arreter_cadence
 
     # CADX — jamais deux cadences en parallèle (voir le bandeau plus haut).
     # CAD51 — `set` : le tri Meta (`ordre`, `due_date`) entre dans le SELECT
@@ -505,40 +440,48 @@ def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
         lead.relance_etapes.filter(statut=RelanceEtape.Statut.A_FAIRE)
         .exclude(cadence=cadence)
         .values_list('cadence', flat=True)))
-    if actives:
-        prio = _PRIORITE_CADENCE.get(cadence, 1)
-        bloquantes = sorted(
-            c for c in actives if _PRIORITE_CADENCE.get(c, 1) >= prio)
-        if bloquantes:
-            raise CadenceActiveConflit(
-                'Une seule cadence à la fois : la cadence '
-                f'« {bloquantes[0]} » est déjà active sur ce lead — '
-                'arrêtez-la d’abord (« Arrêter la cadence »).')
-        motif_humain = (motif_remplacement or '').strip()
-        if exiger_confirmation and not motif_humain:
-            # CAD51 — jamais un arrêt silencieux depuis la fiche : on refuse
-            # AVANT toute écriture, en nommant ce qui serait arrêté.
-            apercu = apercu_remplacement_cadence(lead, cadence, devis=devis)
-            if apercu is not None:
-                raise CadenceRemplacementAConfirmer(
-                    message_remplacement_cadence(apercu), apercu=apercu)
-        if motif_humain:
-            # CAD51 — l'arrêt confirmé est un arrêt NORMAL : même fonction,
-            # le motif de l'humain en tête, le remplacement nommé à la suite.
-            motif = (f'{motif_humain} (remplacée par la cadence '
-                     f'« {_libelle_cadence(cadence)} »)')
-        else:
-            motif = f'remplacée par la cadence « {cadence} »'
-        arreter_cadence(lead, user=user, motif=motif, cadences=actives)
+    if not actives:
+        return
+    prio = _PRIORITE_CADENCE.get(cadence, 1)
+    bloquantes = sorted(
+        c for c in actives if _PRIORITE_CADENCE.get(c, 1) >= prio)
+    if bloquantes:
+        raise CadenceActiveConflit(
+            'Une seule cadence à la fois : la cadence '
+            f'« {bloquantes[0]} » est déjà active sur ce lead — '
+            'arrêtez-la d’abord (« Arrêter la cadence »).')
+    motif_humain = (motif_remplacement or '').strip()
+    if exiger_confirmation and not motif_humain:
+        # CAD51 — jamais un arrêt silencieux depuis la fiche : on refuse
+        # AVANT toute écriture, en nommant ce qui serait arrêté.
+        apercu = apercu_remplacement_cadence(lead, cadence, devis=devis)
+        if apercu is not None:
+            raise CadenceRemplacementAConfirmer(
+                message_remplacement_cadence(apercu), apercu=apercu)
+    if motif_humain:
+        # CAD51 — l'arrêt confirmé est un arrêt NORMAL : même fonction,
+        # le motif de l'humain en tête, le remplacement nommé à la suite.
+        motif = (f'{motif_humain} (remplacée par la cadence '
+                 f'« {_libelle_cadence(cadence)} »)')
+    else:
+        motif = f'remplacée par la cadence « {cadence} »'
+    arreter_cadence(lead, user=user, motif=motif, cadences=actives)
 
-    gabarits = CadenceRelanceEtape.cadence_pour(lead.company, cadence)
-    if not gabarits:
-        return []
 
-    ancre = _normaliser_depart(depart)
-    echeances = calculer_echeances_cadence(
-        lead, cadence, ancre, gabarits=gabarits,
-        reveil_justifie=reveil_justifie or exiger_confirmation or date_du_client)
+def _jusqu_au_prochain_geste(cadence, echeances):
+    """Étape RÉACTIVE — les ``(gabarit, échéance)`` à matérialiser.
+
+    CKP2 — MATÉRIALISATION RÉACTIVE (fondateur 2026-09-10) : cette fonction ne
+    crée plus la cadence entière. Elle crée les touches DÉJÀ ÉCHUES (une
+    cadence rétrodatée doit pouvoir montrer, et annuler, ce qui n'a pas eu
+    lieu) PLUS la première encore à venir — et elle seule. Les suivantes
+    naissent de l'ISSUE saisie, une par une
+    (``materialiser_touche_suivante``). ``calculer_echeances_cadence`` reste la
+    PARTITION complète : l'aperçu MRY30 annonce le plan entier, la
+    matérialisation le suit. Chaque touche créée porte l'ancre
+    ``cadence_depart`` pour que la J+5 tombe, des semaines plus tard, très
+    exactement là où l'aperçu l'avait annoncée.
+    """
     # CKP2 (fondateur 2026-09-10, décision (3) « CADENCE RÉACTIVE ») — on ne
     # programme QUE le prochain geste. Les trois appels J0 créés d'avance
     # tombaient tous les trois dans la file même quand le premier avait suffi.
@@ -555,36 +498,15 @@ def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
     maintenant = timezone.now()
     reactive = cadence != 'reveil'
     a_creer = []
-    for rang, (gabarit, echeance) in enumerate(echeances):
-        a_creer.append((rang, gabarit, echeance))
+    for gabarit, echeance in echeances:
+        a_creer.append((gabarit, echeance))
         if reactive and echeance >= maintenant:
             break
-    # COCKPIT-CONTRÔLE — ``due_initial_at`` posée ICI : un ``bulk_create`` ne
-    # passe pas par ``RelanceEtape.save``, qui la pose pour tout le reste.
-    etapes = [
-        RelanceEtape(
-            company=lead.company, lead=lead, cadence=cadence,
-            ordre=gabarit.ordre, due_at=echeance, due_initial_at=echeance,
-            due_date=echeance.astimezone(horaires.CASABLANCA).date(),
-            canal=_canal_effectif(gabarit), libelle=gabarit.libelle,
-            template_cle=getattr(gabarit, 'template_cle', '') or '',
-            devis=devis, cadence_depart=ancre,
-        )
-        for _rang, gabarit, echeance in a_creer
-    ]
-    if not etapes:
-        # Tous les barreaux de la cadence ont été écartés (cas limite : une
-        # société dont la cadence ne contient QUE la touche réservée).
-        return []
-    if cadence == 'reveil':
-        _adapter_gabarits_reveil(lead, etapes)
-    try:
-        with transaction.atomic():
-            RelanceEtape.objects.bulk_create(etapes)
-    except IntegrityError:
-        # ACRM55 — le barreau est DÉJÀ ouvert (contrainte) : on relit
-        # l'existant, sans seconde note ni 500.
-        return _barreaux_ouverts(lead, cadence, devis)
+    return a_creer
+
+
+def _barreaux_de_la_cadence(lead, cadence, devis):
+    """Étape RELECTURE — les barreaux de cette cadence (et de ce devis)."""
     # SUIVI E1 — les barreaux de CETTE cadence, jamais les gestes de visite
     # qui partagent sa cadence.
     resultats = list(
@@ -592,8 +514,13 @@ def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
         .order_by('ordre', 'due_date'))
     if devis is not None:
         resultats = [e for e in resultats if e.devis_id == devis.pk]
+    return resultats
 
-    premiere = resultats[0]
+
+def _annoncer_le_plan(lead, cadence, echeances, premiere):
+    """Étape NOTE — le plan annoncé au chatter."""
+    from . import horaires
+
     quand = (premiere.due_at.astimezone(horaires.CASABLANCA)
              .strftime('%d/%m/%Y à %H:%M') if premiere.due_at
              else str(premiere.due_date))
@@ -613,35 +540,123 @@ def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
         body=f'Plan de relance initialisé — cadence « {cadence} » '
              f'({len(echeances)} touche(s) prévue(s), première le {quand}).')
 
-    # ACRM37 — LE recalage unique (``_recaler_file``) : une ancienne
-    # ``relance_date`` déjà passée n'est plus conservée — le lead n'apparaît
-    # plus « en retard » alors que sa première touche est à venir.
-    _recaler_file(lead, user)
+
+def _poser_la_validite(lead, devis):
+    """Étape VALIDITÉ — le plan après-devis date la proposition (best-effort)."""
     # CADV81 (D-CADV-3, remplace VALID1 et CAD57) — le plan après-devis POSE la
     # validité de la proposition (si vide) : le réglage société depuis l'envoi,
     # pour tous, jamais lue sur ses barreaux. Les messages « validité de la
     # proposition » cessent d'omettre leur phrase. Frontière M3 : écriture via
     # la façade services de ventes.
+    try:
+        from apps.ventes.services import jours_validite_societe, poser_validite_devis
+        validite = _validite_selon_financement(devis)
+        motif = f"{jours_validite_societe(lead.company)} jours depuis l'envoi"
+        # AGR523 / CIQ510 — la note garde le contexte d'une subvention en
+        # instruction ou d'une attente d'accord (la date reste la même).
+        if not (lead_finance_a_credit(lead)
+                or lead_financement_pro_declare(lead)):
+            if lead_en_attente_d_accord(lead):
+                motif = MOTIF_VALIDITE_ATTENTE
+            elif lead_dossier_subvention_en_instruction(lead):
+                motif = MOTIF_VALIDITE_SUBVENTION
+        if poser_validite_devis(devis, validite):
+            journal_systeme(
+                company=lead.company, lead=lead,
+                kind=LeadActivity.Kind.NOTE,
+                body=f'Validité posée au {validite:%d/%m/%Y} — {motif}.')
+    except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
+        logger.warning('%s : échec ignoré (dégradé)', 'initialiser_plan_relance', exc_info=True)
+
+
+@_sous_verrou_du_lead(_lead_premier_argument)
+def initialiser_plan_relance(lead, user, *, depart=None, cadence='contact',
+                             devis=None, exiger_confirmation=False,
+                             motif_remplacement='', reveil_justifie=False,
+                             date_du_client=False):
+    """Matérialise UNE cadence de relance sur ``lead`` depuis le gabarit de sa
+    société (``parametres.CadenceRelanceEtape.cadence_pour``).
+
+    IDEMPOTENT **PAR CADENCE** (MRY5) : un lead peut porter simultanément sa
+    prise de contact et le suivi d'un devis ; l'ancienne idempotence globale
+    « ce lead a déjà des étapes » les aurait confondus et un devis envoyé
+    n'aurait jamais eu son plan. Pour ``apres_devis``, l'idempotence est en
+    plus portée PAR DEVIS.
+
+    Pose aussi ``Lead.relance_date`` sur l'échéance de la première touche (via
+    ``sync_relance_activity``) : le Calendrier / « Ma file » reflètent la
+    prochaine touche sans second système de rappel concurrent.
+
+    Le CALCUL des échéances vit dans ``calculer_echeances_cadence`` (partagé
+    avec l'aperçu du placement MRY30) : cette fonction ne fait qu'en
+    matérialiser le résultat, si bien qu'aperçu et application ne peuvent pas
+    dater deux choses différentes.
+
+    Une fonction par étape : refus, idempotence, arbitrage, dates
+    (``calculer_echeances_cadence``), réactivité, note, validité. Les règles
+    de chacune sont écrites sur elle.
+
+    Retourne la liste des ``RelanceEtape`` MATÉRIALISÉES de CETTE cadence
+    (créées ou déjà existantes)."""
+    from apps.parametres.models_relance import CadenceRelanceEtape
+
+    from . import horaires
+    from .cadence_plan import _barreaux_ouverts, _recaler_file
+
+    refus = _refus_d_entree(
+        lead, user, cadence, exiger_confirmation, date_du_client)
+    if refus is not None:
+        return refus
+    ouvertes_deja = _plan_deja_ouvert(lead, cadence, devis)
+    if ouvertes_deja:
+        return ouvertes_deja
+    _arbitrer_les_cadences(
+        lead, user, cadence, devis, exiger_confirmation, motif_remplacement)
+
+    gabarits = CadenceRelanceEtape.cadence_pour(lead.company, cadence)
+    if not gabarits:
+        return []
+
+    ancre = _normaliser_depart(depart)
+    echeances = calculer_echeances_cadence(
+        lead, cadence, ancre, gabarits=gabarits,
+        reveil_justifie=reveil_justifie or exiger_confirmation or date_du_client)
+    a_creer = _jusqu_au_prochain_geste(cadence, echeances)
+    # COCKPIT-CONTRÔLE — ``due_initial_at`` posée ICI : un ``bulk_create`` ne
+    # passe pas par ``RelanceEtape.save``, qui la pose pour tout le reste.
+    etapes = [
+        RelanceEtape(
+            company=lead.company, lead=lead, cadence=cadence,
+            ordre=gabarit.ordre, due_at=echeance, due_initial_at=echeance,
+            due_date=echeance.astimezone(horaires.CASABLANCA).date(),
+            canal=_canal_effectif(gabarit), libelle=gabarit.libelle,
+            template_cle=getattr(gabarit, 'template_cle', '') or '',
+            devis=devis, cadence_depart=ancre,
+        )
+        for gabarit, echeance in a_creer
+    ]
+    if not etapes:
+        # Tous les barreaux de la cadence ont été écartés (cas limite : une
+        # société dont la cadence ne contient QUE la touche réservée).
+        return []
+    if cadence == 'reveil':
+        _adapter_gabarits_reveil(lead, etapes)
+    try:
+        with transaction.atomic():
+            RelanceEtape.objects.bulk_create(etapes)
+    except IntegrityError:
+        # ACRM55 — le barreau est DÉJÀ ouvert (contrainte) : on relit
+        # l'existant, sans seconde note ni 500.
+        return _barreaux_ouverts(lead, cadence, devis)
+    resultats = _barreaux_de_la_cadence(lead, cadence, devis)
+    _annoncer_le_plan(lead, cadence, echeances, resultats[0])
+
+    # ACRM37 — LE recalage unique (``_recaler_file``) : une ancienne
+    # ``relance_date`` déjà passée n'est plus conservée — le lead n'apparaît
+    # plus « en retard » alors que sa première touche est à venir.
+    _recaler_file(lead, user)
     if cadence == 'apres_devis' and devis is not None:
-        try:
-            from apps.ventes.services import jours_validite_societe, poser_validite_devis
-            validite = _validite_selon_financement(devis)
-            motif = f"{jours_validite_societe(lead.company)} jours depuis l'envoi"
-            # AGR523 / CIQ510 — la note garde le contexte d'une subvention en
-            # instruction ou d'une attente d'accord (la date reste la même).
-            if not (lead_finance_a_credit(lead)
-                    or lead_financement_pro_declare(lead)):
-                if lead_en_attente_d_accord(lead):
-                    motif = MOTIF_VALIDITE_ATTENTE
-                elif lead_dossier_subvention_en_instruction(lead):
-                    motif = MOTIF_VALIDITE_SUBVENTION
-            if poser_validite_devis(devis, validite):
-                journal_systeme(
-                    company=lead.company, lead=lead,
-                    kind=LeadActivity.Kind.NOTE,
-                    body=f'Validité posée au {validite:%d/%m/%Y} — {motif}.')
-        except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
-            logger.warning('%s : échec ignoré (dégradé)', 'initialiser_plan_relance', exc_info=True)
+        _poser_la_validite(lead, devis)
     return resultats
 
 
