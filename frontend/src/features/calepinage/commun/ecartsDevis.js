@@ -24,6 +24,9 @@ export const choixAttendu = (ecarts) => ecartsSansChoix(ecarts).some((e) => e.el
 /* Lot 90 (B69) — le nombre de panneaux du devis lié, à côté de celui de la pose. Rien n'est compté ici : un brouillon le
    sert par `ecarts-devis/` (l'écart « panneau »), un devis envoyé par `conception.devis_envoye.ecart_devis`. Sans valeur
    servie, `null` : l'en-tête n'affirme rien. */
+/** Une seule valeur « rien à dire » : la relire ne redessine pas la coque. */
+const AUCUN_ECART = { devis: null, panneaux: null }
+
 const nombre = (v) => (Number.isInteger(v) && v >= 0 ? v : null)
 
 const panneauxDuDevisEnvoye = (resultat, devisId) => {
@@ -36,7 +39,7 @@ const panneauxDuDevisEnvoye = (resultat, devisId) => {
 export function usePanneauxDuDevis({ calepinageId, contexte, resultat, actif, relecture }) {
   const lie = contexte?.calepinage?.devis_lie ?? null
   const brouillon = actif && calepinageId != null && lie?.id != null && lie.statut === 'brouillon'
-  const [lu, setLu] = useState({ devis: null, panneaux: null })
+  const [lu, setLu] = useState(AUCUN_ECART)
   const [tour, setTour] = useState(0)
   useEffect(() => (brouillon ? ecouterMateriel(calepinageId, () => setTour((n) => n + 1)) : undefined), [brouillon, calepinageId])
   useEffect(() => {
@@ -45,9 +48,10 @@ export function usePanneauxDuDevis({ calepinageId, contexte, resultat, actif, re
     Promise.resolve().then(() => calepinageApi.calepinages.ecartsDevis(calepinageId, { suppressErrorToast: true })).then(
       (res) => {
         const ecart = (res?.data?.ecarts ?? []).find((e) => e?.element === 'panneau')
-        if (vivant) setLu({ devis: res?.data?.devis?.id ?? null, panneaux: nombre(ecart?.devis?.quantite) })
+        const panneaux = nombre(ecart?.devis?.quantite)
+        if (vivant) setLu(panneaux == null ? AUCUN_ECART : { devis: res?.data?.devis?.id ?? null, panneaux })
       },
-      () => { if (vivant) setLu({ devis: null, panneaux: null }) },
+      () => { if (vivant) setLu(AUCUN_ECART) },
     )
     return () => { vivant = false }
   }, [brouillon, calepinageId, lie, relecture, tour])
