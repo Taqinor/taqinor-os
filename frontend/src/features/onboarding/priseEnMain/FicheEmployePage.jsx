@@ -4,9 +4,9 @@
 import { useCallback, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { envoyerMot, lireReferents, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
-import { Attente, Avatar, Cadre, ConfirmerVuFaire, Erreur, Interrupteur, MotsLaisses } from './directeur'
+import { Attente, Cadre, ConfirmerVuFaire, Erreur, Interrupteur, MotsLaisses } from './directeur'
 import { SANS_VISITE, decompte } from './commun'
 import {
   BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, compter, dateSeule, de, erreursDe, gestesDe, heure, jour, jourAHeure, jourHeure, prenom, useLecture,
@@ -41,11 +41,12 @@ function Geste({ geste, blocage }) {
 }
 
 function Palier({ palier, blocage }) {
+  const { dits, total, texte } = decompte(palier.gestes)
   return (
     <section aria-label={palier.titre}>
       <div className="mb-2 flex items-baseline justify-between gap-2">
         <h2 className={`${TITRE} text-base`}>{palier.titre}</h2>
-        <span className="text-[13px] font-semibold text-[color:var(--d)]">{decompte(palier.gestes).texte}</span>
+        <span className="text-[13px] font-semibold text-[color:var(--d)]">{total ? `${dits} sur ${total}` : texte}</span>
       </div>
       <ul className="m-0 list-none p-0">
         {palier.gestes.map((g) => <Geste key={g.cle} geste={g} blocage={blocage} />)}
@@ -84,6 +85,10 @@ export default function FicheEmployePage() {
   const questionMoiMeme = referent?.id === moi
     ? `Valider ${nom} alors que ${compte} ?`
     : `Valider ${nom} sans le référent ? ${compte[0].toUpperCase()}${compte.slice(1)}.`
+  // Maquette DirFiche (CORRECTIONS-v1.2 F) : la condition dite avec ce qui reste et son avancement.
+  const ouverts = [premier, semaine].filter((p) => p?.gestes.some((g) => g.etat === 'a_faire' || g.etat === 'nouveau'))
+  const avance = decompte(ouverts.flatMap((p) => p.gestes))
+  const condition = ouverts.length ? `Possible quand ${ouverts.map((p) => p.titre).join(' et ')} ${ouverts.length > 1 ? 'sont terminés' : 'est terminé'}. ${nom} en est à ${avance.dits} sur ${avance.total}.` : fiche.validation_raison ?? (fiche.validation_possible && 'Tout est fait.')
   const aRegler = gestesDe(fiche).filter((g) => g.etat === 'a_faire' || g.etat === 'nouveau')
   // Le geste qui bloque est proposé d'office.
   const geste = choix ?? (aRegler.some((g) => g.cle === blocage?.geste) ? blocage.geste : '')
@@ -124,9 +129,7 @@ export default function FicheEmployePage() {
     <Cadre actif="suivi">
     <div className="flex flex-wrap items-stretch gap-4">
       <section className={`${CARTE} min-w-0 flex-1 lg:min-w-[560px] px-[26px] py-[22px]`}>
-        <Link to="/prises-en-main" className={LIEN}><ArrowLeft size={16} aria-hidden="true" />Retour à Qui en est où</Link>
-        <div className="flex items-center gap-3">
-          <Avatar nom={employe.nom} />
+        <Link to="/prises-en-main" className={LIEN}>Retour à Qui en est où</Link>
           <div>
             <h1 className={`${TITRE} text-2xl`}>La prise en main {de(employe.nom)}</h1>
             <p className="m-0 text-[13px] text-[color:var(--d)]">
@@ -135,7 +138,6 @@ export default function FicheEmployePage() {
             </p>
             {fiche.pret && <p className="m-0 text-[13px] font-semibold text-[color:var(--v)]">Terminée le {jourAHeure(fiche.pret.le)}</p>}
           </div>
-        </div>
         {fiche.paliers.length === 0 ? <p className="mt-6 text-sm">Rien ne s’affiche sur son compte : la prise en main n’est pas accordée.</p> : fiche.attente ? <p className="mt-6 text-sm">{SANS_VISITE}</p> : (
           <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-2">
             <div className="flex flex-col gap-[22px]">
@@ -148,8 +150,7 @@ export default function FicheEmployePage() {
 
       <div className="flex w-full flex-col gap-3.5 xl:w-[392px]">
         <section className={`${CARTE} flex flex-col gap-3 p-5`}>
-          <h2 className={`${TITRE} text-base`}>Pour {nom}</h2>
-          <Interrupteur libelle="Accordée" actif={fiche.accorde} disabled={envoi} onChange={(v) => accord({ accorde: v })} />
+          <div className="flex items-center justify-between gap-3"><h2 className={`${TITRE} text-base`}>Pour {nom}</h2><div><Interrupteur libelle="Accordée" actif={fiche.accorde} disabled={envoi} onChange={(v) => accord({ accorde: v })} /></div></div>
           {fiche.accorde && (
             <>
               <div role="group" aria-label="Profil" className="grid grid-cols-2 gap-2">
@@ -226,7 +227,7 @@ export default function FicheEmployePage() {
             ) : (
               <>
                 <h2 className={`${TITRE} text-base`}>{referent ? `${referent.id === moi ? 'Vous direz' : `${prenom(referent.nom)} dira`} quand la prise en main ${de(nom)} est terminée` : 'Aucun référent nommé'}</h2>
-                {fiche.validation_raison && <p className="m-0 text-[13px] text-[color:var(--d)]">{fiche.validation_raison}</p>}
+                {condition && <p className="m-0 text-[13px] text-[color:var(--d)]">{condition}</p>}
                 {fiche.reponse_referent?.reponse === 'pas_encore' && <p className="m-0 text-[13px] font-semibold">Réponse : pas encore, {jour(fiche.reponse_referent.le)}</p>}
                 {referent && referent.id === moi && confirme !== 'vu_faire' && (
                   <div className="flex flex-wrap gap-2">

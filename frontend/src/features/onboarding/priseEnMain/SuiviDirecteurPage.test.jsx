@@ -78,7 +78,8 @@ describe('Prises en main — Directeur', () => {
     const gestes = anas.paliers[0].gestes
     within(jourJ).getAllByRole('listitem').forEach((ligne, i) => expect(ligne.textContent).toContain(`Fait · ${gestes[i].preuve}`))
     expect(screen.getByRole('region', { name: 'Cette semaine' }).textContent).toContain('Pas encore · se coche quand')
-    expect(screen.getByText(anas.validation_raison)).toBeInTheDocument()
+    // Maquette DirFiche (CORRECTIONS-v1.2 F) : la condition dit le palier qui reste et l'avancement.
+    expect(screen.getByText('Possible quand Cette semaine est terminé. Anas en est à 4 sur 6.')).toBeInTheDocument()
     // Le Directeur n'est pas le référent : ses deux réponses ne lui sont pas proposées.
     expect(screen.queryByRole('button', { name: 'Je l’ai vu faire' })).toBeNull()
   })
