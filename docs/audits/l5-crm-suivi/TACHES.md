@@ -778,20 +778,20 @@ Dépend de : SS05, SS16, SS20. Attend S09 de la session fiche (déplacement de l
 
 Aucune ligne de produit ne change. La ligne `RelanceEtapeRow` sert dans la file du cockpit, le suivi, la frise de la fiche (`src/features/crm/workspace/sections/CadenceFrise.jsx`) et la carte de l'assistant (`src/features/ia/cartes/CarteTouche.jsx`). Ces deux derniers ne sont pas à nous : on fige la ligne avec leurs réglages, sans toucher leurs fichiers.
 
-- [ ] **L5S-101** Figer la ligne dans la file du cockpit. (SE01 · GEL · SS-02 · SS-14)
+- [x] **L5S-101** Figer la ligne dans la file du cockpit. (SE01 · GEL · SS-02 · SS-14)
   Fichiers : `pages/RelancesDuJourWidget.file.test.jsx`.
   À faire : Avec Testing Library, une étape d'appel, une de message et une tâche : ce qui se lit, les gestes offerts, et ce qui part à l'API pour Fait, Sauter, Reporter, ouvrir WhatsApp, Annuler.
   Fini quand : chaque geste vérifie l'appel d'API et son corps exact ; retirer un bouton rend un test rouge. Preuve : test écran, `npx vitest run src/pages/crm/RelancesDuJourWidget.file.test.jsx`.
-- [ ] **L5S-102** Figer la ligne dans l'écran du suivi. (SE01 · GEL · SS-02 · SS-14)
+- [x] **L5S-102** Figer la ligne dans l'écran du suivi. (SE01 · GEL · SS-02 · SS-14)
   Fichiers : `pages/RelancesSuiviPage.test.jsx`.
   À faire : Mêmes trois étapes, plus une étape faite aujourd'hui (Annuler, Arrêter) et une étape future.
   Fini quand : les gestes et corps d'API sont vérifiés ; la réponse d'un geste remplace la ligne sans relire la période. Preuve : test écran, ce fichier.
-- [ ] **L5S-103** Figer la ligne avec les réglages de la frise et de l'assistant. (SE01 · GEL · SS-02 · SS-14)
+- [x] **L5S-103** Figer la ligne avec les réglages de la frise et de l'assistant. (SE01 · GEL · SS-02 · SS-14)
   Fichiers : `relances/RelanceEtapeRow.test.jsx`, `relances/PanneauScriptAppel.test.jsx`.
   À faire : Lire les propriétés que `CadenceFrise.jsx` et `CarteTouche.jsx` passent, et rendre la ligne avec elles par le banc `src/test/relanceEtapeRowHarness.jsx`.
   Fini quand : deux tests nommés « frise » et « assistant » ; ils listent les propriétés lues ; en retirer une de la ligne rend le test rouge. Preuve : test écran, ce fichier.
   Attention : les propriétés de `PanneauScriptAppel` servent aussi à `workspace/IdentityRail.jsx` : les figer de la même façon dans `relances/PanneauScriptAppel.test.jsx`.
-- [ ] **L5S-104** Figer l'appel : composer, revenir, noter l'issue. (SE01 · GEL · SS-02 · EX-47)
+- [x] **L5S-104** Figer l'appel : composer, revenir, noter l'issue. (SE01 · GEL · SS-02 · EX-47)
   Fichiers : `relances/RelanceEtapeRow.cockpit_controle.test.jsx`.
   À faire : « Appeler » enregistre par `appelerRelanceEtape` et ouvre le panneau ; fermer sans issue n'écrit rien ; noter une issue envoie Fait.
   Fini quand : l'ordre des deux appels d'API est vérifié ; un échec du premier n'empêche pas de composer. Preuve : test écran, ce fichier.
@@ -1701,3 +1701,29 @@ Quatre causes : le nouveau dessin, la fusion de la PR 1752, les réponses du fon
 Sans changement : SS02 à SS05, SS11, SS13 à SS16, SS20, SS21, SS26, SS27, SS29, SS31, SS32, SS35, SS36, SE01 à SE03, SE08 à SE10, SE20, SE28, SE29.
 
 Retiré du cahier : la colonne « Bloqué par 1752 » et la colonne « Reda » du tableau A. La feuille `src/styles/suivi/` prévue devient `src/styles/lead/suivi.css` : le registre des propriétaires range déjà `styles/lead` chez le lead.
+
+## J. Journal des fusions
+
+### 27/12 : lot SE01 fusionné (PR 1774, commit de fusion 982ed43023), non déployé, rien de visible
+
+L5S-101 à L5S-104 cochées après relecture par un vérificateur neuf (opus) sur `origin/main` : les quatre « fini quand »
+tenus, CI verte (312 tests, tranches vitest 1 et 2), 38 casses rejouées sur une copie, toutes rouges. Non rejoué : la
+propriété `etape` et le bouton « Arrêter la cadence » (tests lus seulement).
+
+Le test fige le CODE ; là où le « À faire » de ces tâches dit autre chose, c'est le code qui fait foi :
+
+1. L5S-104 : « Appeler » ouvre seulement le panneau ; c'est « Composer le numéro » qui enregistre l'appel.
+2. L5S-104 : « fermer sans issue n'écrit rien » n'est vrai que si l'on n'a pas composé ; après « Composer le numéro »,
+   l'appel est déjà compté.
+3. L5S-104 : noter une issue rend `onFait` au parent, la ligne n'appelle pas l'API ; l'ordre des deux appels est donc
+   vérifié avec un `onFait` branché par le test, pas dans un écran réel.
+4. L5S-102 : une étape faite aujourd'hui offre « Annuler », pas « Arrêter » (réservé aux étapes à faire).
+5. L5S-103 : le test rend la ligne directement, sans le banc `relanceEtapeRowHarness.jsx`.
+6. L5S-101 : une tâche n'a pas de « Sauter », et la file n'a aucun « Annuler » avant un geste.
+
+À couvrir avant de ranger ou de redessiner (SE05, SE17) :
+
+- le second bouton « Appeler (note gardée) » du panneau « Fait » enregistre et compose directement ; aucun test ne fige
+  son appel à `appelerRelanceEtape` ;
+- aucun test ne simule le retour du téléphone (sujet de L5S-157).
+
