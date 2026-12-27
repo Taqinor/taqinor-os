@@ -371,13 +371,15 @@ def _avertissements_de_depart(verrou):
     return agricole, multi_villa, avertissements
 
 
-def _toiture_rangee(toiture, avertissements):
+def _toiture_rangee(layout, toiture, avertissements):
     """D-ACAL-149 (ii) — la toiture à ranger dans ``etude_params`` (servi au client), sans
-    ``suppositions`` ; leurs phrases vont aux ``avertissements`` de la resynchro (le vendeur)."""
+    ``suppositions``, surfaces de pose comprises (lot 90, A13) ; leurs phrases vont aux ``avertissements`` de la resynchro (le vendeur)."""
     from apps.ventes.domain.creation_calepinage import phrases_des_suppositions, toiture_sans_suppositions
 
+    from apps.ventes.domain.geometrie import toiture_avec_les_surfaces
+
     avertissements.extend(phrases_des_suppositions(toiture))
-    return toiture_sans_suppositions(toiture)
+    return toiture_avec_les_surfaces(layout, toiture_sans_suppositions(toiture))
 
 
 def _designations(verrou, intention, layout, veut_batterie, avertissements):
@@ -1324,8 +1326,10 @@ def reconcilier(devis, intention):
             etude['puissance_kwc'] = _kwc_proprietaire
         else:
             etude.pop('puissance_kwc', None)
-        if toiture:  # D-ACAL-149 (ii) — la supposition va au vendeur, jamais au client
-            etude['toiture'] = _toiture_rangee(toiture, avertissements)
+        # D-ACAL-149 (ii) — la supposition va au vendeur, jamais au client
+        toiture_servie = _toiture_rangee(layout, toiture, avertissements)
+        if toiture_servie:
+            etude['toiture'] = toiture_servie
         # PVSCE — le scénario suit l'état RÉEL des lignes après resynchro : sans
         # lui, le moteur PDF garderait le choix stocké d'avant (ou déduirait
         # « Sans batterie » par repli) alors que l'équipement vient de changer.

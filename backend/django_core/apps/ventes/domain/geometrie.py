@@ -325,6 +325,41 @@ def extract_roof_config(layout, *, toit_plat_corrige=False):
     return cfg
 
 
+def toiture_avec_les_surfaces(layout, toiture):
+    """Lot 90, A13 — la toiture RANGÉE au devis (``etude_params['toiture']``) avec ses surfaces de pose (champ au
+    sol, ombrière, façade) : ``extract_roof_config`` ne lit que les zones du toit, et un champ au sol servait la
+    zone vide de l'écran (« Nord », 0 panneau). Une surface posée est un pan (``kind`` la nomme) ; une zone sans
+    module s'efface devant elle. L'orientation principale est celle du pan le plus puissant. Sans surface posée :
+    ``toiture``, le même objet. ``_pans_geometry`` garde le toit seul (ses lecteurs ajoutent les surfaces)."""
+    surfaces = [p for p in pans_vendus(pans_du_document(layout))
+                if p.get('kind') != 'toit' and int(p.get('modules') or 0) > 0]
+    if not surfaces:
+        return toiture
+    toiture = dict(toiture or {})
+    aires = {_noyau_pans.cle_de_surface(rang, brute): _noyau_pans.nombre_fini(brute.get('areaM2')) or 0.0
+             for rang, brute in enumerate(layout.get('poseSurfaces') or ()) if isinstance(brute, dict)}
+    du_toit = [p for p in toiture.get('pans') or () if p.get('nb_panneaux')]
+    racine = layout.get('result') if isinstance(layout.get('result'), dict) else {}
+    if not du_toit and (racine.get('panels') or racine.get('count')):
+        du_toit = list(toiture.get('pans') or ())  # le compte du toit n'est qu'à la racine : ses pans restent
+    poses = [{'label': p['libelle'], 'roof_type': '', 'kind': p['kind'], 'nb_panneaux': int(p['modules']),
+              'kwc': round(p.get('kwc') or 0.0, 3), 'surface_m2': round(aires.get(p['cle']) or 0.0, 2),
+              'azimut_deg': p.get('azimut_deg'), 'inclinaison_deg': p.get('inclinaison_deg'),
+              'orientation': _aspect_to_orientation(_azimut_boussole_vers_aspect(p.get('azimut_deg'))),
+              'source_orientation': 'pose'} for p in surfaces]
+    pans = du_toit + poses
+    toiture.update(
+        surface_m2=round((toiture.get('surface_m2') or 0.0 if du_toit else 0.0) + sum(p['surface_m2'] for p in poses), 2),
+        nb_pans=(toiture.get('nb_pans') or 0 if du_toit else 0) + len(poses), pans=pans,
+        nb_panneaux=(toiture.get('nb_panneaux') or 0) + sum(p['nb_panneaux'] for p in poses),
+        kwc=round((toiture.get('kwc') or 0.0) + sum(p['kwc'] for p in poses), 3))
+    premiere = max(poses, key=lambda p: p['kwc'])
+    if premiere['kwc'] > max((p.get('kwc') or 0.0 for p in du_toit), default=0.0) or not du_toit:
+        toiture.update(orientation_principale=premiere['orientation'], azimut_deg=premiere['azimut_deg'],
+                       inclinaison_deg=premiere['inclinaison_deg'])
+    return toiture
+
+
 #: ACAL40 (D-ACAL-4 + D-ACAL-21) — les clés de l'empreinte « IMPRIMÉE » :
 #: tout ce qui change un chiffre que le client voit. ``a|b`` = alias lus dans
 #: cet ordre. Les six premières entrées sont le canonique HISTORIQUE (QJ17),

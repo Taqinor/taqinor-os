@@ -120,10 +120,11 @@ def _calepinage_range(layout, toiture, kwc, designations=None):
     etude_initiale = {}
     if kwc:
         etude_initiale['puissance_kwc'] = kwc
-    if toiture:
+    toiture_servie = toiture_avec_les_surfaces(layout, toiture_sans_suppositions(toiture))
+    if toiture_servie:
         # D-ACAL-149 (ii) — la supposition est une consigne au VENDEUR (``avertissements``) :
         # ``etude_params`` est servi au client (``data['etude']``), elle n'y entre jamais.
-        etude_initiale['toiture'] = toiture_sans_suppositions(toiture)
+        etude_initiale['toiture'] = toiture_servie
     return layout_stocke, etude_initiale
 
 
@@ -1631,6 +1632,7 @@ from apps.ventes.domain.geometrie import (  # noqa: E402 — fin de module (anti
     scenario_ambigu,
     scenario_du_layout,
     souhait_explicite,
+    toiture_avec_les_surfaces,
 )
 from apps.ventes.domain.pipeline import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     ORIGINE_CALEPINAGE,
