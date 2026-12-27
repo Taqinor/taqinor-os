@@ -365,7 +365,8 @@ def etude_pompage_des_lignes(devis, lignes=None, *, force=False, sortie=None):
             and (localisation.get('lat') is None or localisation.get('lon') is None)):
         corps['localisation'] = dict(localisation, lat=fige['lat'], lon=fige['lon'])
     # AGQ24 — l'étude écrite par le devis automatique est RELUE : jamais deux calculs.
-    sortie = sortie or _sortie_precalculee(devis)
+    # D-ACAL-386 — elle est née sans devis, donc au plan de référence : avec un plan de pose, elle ne sert pas.
+    sortie = None if plan else sortie or _sortie_precalculee(devis)
     if sortie is None:
         from apps.ventes.domain.inclinaison_etudes import plan_de_l_etude_pompage
         with plan_de_l_etude_pompage(devis, recalcul=True):  # 03/12/2026 : brouillon 20°, sinon l'angle rangé

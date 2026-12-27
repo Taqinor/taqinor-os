@@ -398,7 +398,7 @@ def _realigner(devis, version, user=None, *, a_la_demande=False, total_confirme=
 
 #: Lot 90, A2 et C4 — l'avertissement d'une ligne remise telle quelle.
 LIGNE_GARDEE = '%s : ligne hors conception, gardée'
-#: Lot 90, C7 — la même, quand une ligne décidée du même genre est déjà là : jamais retirée en silence.
+#: Lot 90, C7 — la même, quand une ligne du même genre est déjà là (hors révision qui recompose, D-ACAL-387).
 LIGNE_GARDEE_A_VERIFIER = '%s : gardée, à vérifier : peut faire double avec « %s »'
 
 
@@ -644,8 +644,9 @@ def reviser_sur_la_conception(devis, user, *, non_appliquees=None):
     from apps.ventes.conception.porte_calepinage import synchroniser_sans_changer_une_ligne
     from apps.ventes.domain.revision import (
         ETUDES_APRES_RECOMPOSITION, relier_calepinage_de_la_revision, reviser_devis)
+    from apps.ventes.domain.revision_lignes import doubles_retires
 
-    with transaction.atomic():
+    with transaction.atomic(), doubles_retires():
         nouveau = reviser_devis(devis, user=user, etudes=ETUDES_APRES_RECOMPOSITION)
         bilan = appliquer_a_la_demande(nouveau, user, total_montre=True)
         if relier_calepinage_de_la_revision(devis, nouveau, user=user):

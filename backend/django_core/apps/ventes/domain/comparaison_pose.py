@@ -55,11 +55,9 @@ def _part_forfait(ligne, nombre, geles):
     prix tapé (D12 : le prix tapé ne suit pas le compte)."""
     from types import SimpleNamespace
 
-    from apps.ventes.domain.catalogue import porte_bareme_par_panneau, prix_forfait_ht
-    from apps.ventes.domain.classe_ligne import entretien_sous_un_autre_article
+    from apps.ventes.domain.catalogue import prix_forfait_ht, suit_le_bareme_par_panneau
     produit = getattr(ligne, 'produit', None)
-    if (not porte_bareme_par_panneau(produit) or getattr(ligne, 'prix_manuel', False)
-            or entretien_sous_un_autre_article(ligne)):
+    if not suit_le_bareme_par_panneau(ligne) or getattr(ligne, 'prix_manuel', False):
         return None
     bareme = geles.get(str(getattr(produit, 'pk', '')))
     if isinstance(bareme, dict):

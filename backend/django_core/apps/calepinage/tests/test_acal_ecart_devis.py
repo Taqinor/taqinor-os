@@ -205,10 +205,14 @@ class EcartDevisTest(BaseApiCalepinage):
         def avec_le_materiel_de_l_essai(calepinage, **options):
             return resultat_calepinage(calepinage, **dict(options, materiel=options.get('materiel') or MATERIEL))
 
+        # Lot 90, A73 — et aucune tâche en file : ni directe, ni après la transaction.
         with mock.patch('apps.calepinage.services.electrique.resultat_calepinage',
                         side_effect=avec_le_materiel_de_l_essai), \
-                CaptureQueriesContext(connection) as requetes:
+                mock.patch('celery.app.task.Task.apply_async') as tache, \
+                self.captureOnCommitCallbacks() as en_file, CaptureQueriesContext(connection) as requetes:
             call_command('lister_devis_deux_productions', company_id=self.company.pk, stdout=sortie, stderr=fin)
+        tache.assert_not_called()
+        self.assertEqual(en_file, [])
         ecritures = [q['sql'] for q in requetes.captured_queries
                      if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')]
         self.assertEqual(ecritures, [])

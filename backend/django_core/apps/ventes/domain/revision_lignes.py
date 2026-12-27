@@ -3,12 +3,15 @@
 La recomposition remplace toutes les lignes de la version suivante. Deux règles :
 
 * une ligne que la conception ne décide pas (coffret ajouté par le vendeur, câble que le kit ne
-  compose pas…) et dont la provenance est inconnue est GARDÉE (:func:`garder_les_lignes_non_decidees`) ;
+  compose pas…) et dont la provenance est inconnue est GARDÉE (:func:`garder_les_lignes_non_decidees`),
+  sauf, à la révision, celle du même genre qu'une ligne composée : elle part (D-ACAL-387, 27/12/2026) ;
 * tout ce qui change entre les deux versions est DIT (:func:`lignes_changees`).
 
 Aucun prix n'est décidé ici, aucun statut n'est écrit (règle #4).
 """
+import contextlib
 import re
+from contextvars import ContextVar
 from decimal import Decimal
 
 from core.money import quantize_mad
@@ -136,8 +139,8 @@ APPAREILS = ('parafoudre', 'disjoncteur', 'fusible', 'sectionneur')
 
 
 def _genre(ligne, marche):
-    """Lot 90, C18 et C19 — ``(rang du genre, protections couvertes)`` d'une ligne : son rôle, sinon son nom ; ``None`` pour un
-    matériel que la conception décide et pour un service d'entretien, qui n'est jamais l'installation."""
+    """Lot 90, C18 et C19 — ``(rang du genre, protections couvertes)`` d'une ligne : son rôle, sinon son nom ;
+    ``None`` pour un matériel que la conception décide et pour un service d'entretien, jamais l'installation."""
     if entretien_sous_un_autre_article(ligne) or SERVICE_D_ENTRETIEN.match(_nom(ligne)):
         return None
     nom, classe = _nom(ligne), classe_de_la_ligne(ligne)
@@ -159,8 +162,7 @@ def _genre(ligne, marche):
 
 def _double_possible(ligne, autres, marche):
     """Lot 90, C7 et C18 — la désignation de la première ligne d'``autres`` du même genre que ``ligne``, que leurs
-    articles soient classés ou non (deux protections : au moins un appareil commun, au même côté) ; ``''`` sinon. Rien n'est retiré :
-    le vendeur a pu l'ajouter."""
+    articles soient classés ou non (deux protections : au moins un appareil commun, au même côté) ; ``''`` sinon."""
     genre = _genre(ligne, marche)
     for autre in autres if genre else ():
         sien = _genre(autre, marche)
@@ -202,11 +204,29 @@ def _contredite(ligne, composees, classes, marche):
     return classe in CLASSES_HUAWEI and not _onduleur_huawei_present(composees)
 
 
+#: D-ACAL-387 — vrai pendant une révision : l'ancienne ligne qui ferait double part, et la réponse le dit.
+_DOUBLES_RETIRES = ContextVar('doubles_retires', default=False)
+#: Le ``motif`` d'une ligne retirée de ce fait dans :func:`lignes_changees`.
+MOTIF_DOUBLE = 'retirée : faisait double avec « %s »'
+
+
+@contextlib.contextmanager
+def doubles_retires():
+    """D-ACAL-387 (« Retirer d'office ») — posé par la révision qui recompose. Une mise à jour de brouillon, qui
+    peut partir sans personne à l'écran, garde la ligne et la signale."""
+    jeton = _DOUBLES_RETIRES.set(True)
+    try:
+        yield
+    finally:
+        _DOUBLES_RETIRES.reset(jeton)
+
+
 def garder_les_lignes_non_decidees(devis, avant):
     """Remet sur ``devis``, à la fin et telles quelles, les lignes d'``avant`` que la recomposition vient de
     retirer sans que la conception les contredise. Une ligne posée par le moteur (``ligne_composee`` vraie)
-    n'est jamais remise. Une ligne réservée à une option que la version ne vend plus part avec elle. Rend
-    ``[(désignation, ligne décidée qu'elle peut doubler ou '')]``, une paire par ligne gardée."""
+    n'est jamais remise, ni, sous :func:`doubles_retires`, celle qui ferait double. Une ligne réservée à une
+    option que la version ne vend plus part avec elle. Rend ``[(désignation, ligne décidée qu'elle peut doubler
+    ou '')]``, une paire par ligne gardée."""
     from .lignes import CHAMPS_CLONES, creer_ligne
 
     composees = _produits(devis)
@@ -223,10 +243,13 @@ def garder_les_lignes_non_decidees(devis, avant):
             if options:
                 continue
             variante = ''
+        double = _double_possible(ligne, composees, marche)
+        if double and _DOUBLES_RETIRES.get():
+            continue
         ordre += 1
         champs = {champ: getattr(ligne, champ) for champ in CHAMPS_CLONES}
         creer_ligne(devis, **{**champs, 'variante': variante, 'ordre': ordre})
-        gardees.append((ligne.designation, _double_possible(ligne, composees, marche)))
+        gardees.append((ligne.designation, double))
     return gardees
 
 
@@ -269,12 +292,15 @@ def _prix_dit(prix, option):
 
 def lignes_changees(ancien, nouveau):
     """Chaque ligne retirée, ajoutée, ou dont la quantité ou le prix unitaire change entre deux versions :
-    ``[{designation, avant, apres, prix_avant, prix_apres, variante}]``. ``avant`` vide : ligne ajoutée ;
+    ``[{designation, avant, apres, prix_avant, prix_apres, variante, motif}]``. ``avant`` vide : ligne ajoutée ;
     ``apres`` vide : ligne retirée ; égaux : seul le prix change. ``prix_avant`` / ``prix_apres`` : prix unitaire
-    HT, remise de la ligne déduite. ``variante`` : ``'sans'`` / ``'avec'`` quand une seule option change."""
+    HT, remise de la ligne déduite. ``variante`` : ``'sans'`` / ``'avec'`` quand une seule option change.
+    ``motif`` : :data:`MOTIF_DOUBLE` d'une ligne retirée parce que la nouvelle version vend déjà le même genre de
+    ligne, vide sinon (D-ACAL-387)."""
     vendues, proposees = _quantites(ancien), _quantites(nouveau)
     prix = _prix(ancien), _prix(nouveau)
-    sorties = []
+    nouvelles, sorties = _produits(nouveau), []
+    anciennes = {_nom(li): li for li in _produits(ancien) if li.ligne_composee is not True}
     for nom in [*vendues, *(n for n in proposees if n not in vendues)]:
         designation = (vendues.get(nom) or proposees[nom])[0]
         options = [cote.get(nom, ('', {}))[1] for cote in (vendues, proposees)]
@@ -285,7 +311,10 @@ def lignes_changees(ancien, nouveau):
                   for cle in (('sans', 'avec') if en_options else ('',))]
         if en_options and ecarts[0][1:] == ecarts[1][1:]:
             ecarts = [('', *ecarts[0][1:])]
+        double = nom in anciennes and nom not in proposees and _double_possible(
+            anciennes[nom], nouvelles, nouveau.mode_installation)
         sorties.extend({'designation': designation, 'avant': _texte(a), 'apres': _texte(b),
-                        'prix_avant': pa if a else None, 'prix_apres': pb if b else None, 'variante': cle}
+                        'prix_avant': pa if a else None, 'prix_apres': pb if b else None, 'variante': cle,
+                        'motif': MOTIF_DOUBLE % double if double else ''}
                        for cle, a, b, pa, pb in ecarts if a != b or (a and pa != pb))
     return sorties

@@ -6,6 +6,13 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
 
 ## À lire d'abord
 
+- **Chiffres vus par un client qui changent avec les réponses du 27/12/2026. Aucun devis envoyé ou signé ne bouge.**
+  - **12 barres mensuelles (D-ACAL-384)** : devis résidentiel sans pose simulée, brouillon ou envoyé après la mise en service. Sur mon devis d'essai, janvier passe de 832 à 1 026 kWh ; l'année ne
+    bouge pas (15 563 kWh).
+  - **Eau d'un brouillon de pompage (D-ACAL-386)** : le m³/jour suit les pans dessinés. Devis d'essai, météo simulée : 143,5 m³/jour à 20° sud, 87,3 à 35°, 57,1 à 45°.
+  - **Ligne en double (D-ACAL-387)** : à la révision, l'ancienne ligne sans rôle est retirée, donc le total de la V2 baisse de son prix. La réponse nomme la ligne et son prix.
+  - **Nettoyage vendu sous l'article « Installation » (C19)** : il garde son prix quand le nombre de panneaux change (350 HT dans l'essai), au lieu de prendre le barème de la pose (5 000 HT).
+- **Une question reste pour le fondateur, elle change des prix** : dans une variante, toutes les structures et le kit de fixation doivent-ils suivre le nombre de panneaux (C21) ? Je recommande oui.
 - **A34, A37, A39, A40, `acal.spec.js` et C13 sont passés à cloud B** (décision de l'orchestrateur) : je n'y touche pas.
 - **Rouge de la PR #1770 (budget de requêtes, devis commerciaux et industriels) : corrigé par 7ef793c07a..a85cde6ebc.** C8
   demandait la date de mise en service à la base pour chaque devis de la liste, même sans prestation. Elle n'est plus lue que
@@ -35,14 +42,7 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
 - **C8, chiffre client faux, déjà vrai sur `origin/main`** (test rouge joué sur 133d81852c : 20 panneaux comptés pour 18
   vendus). Après : un devis qui vend 18 panneaux et un nettoyage × 2 imprime 18 panneaux et 9,9 kWc, avant 20 et 11.
   Changent : les brouillons et les devis envoyés après la mise en service. Un devis déjà envoyé garde ses chiffres.
-- **Question au fondateur (A41, C12)** : « Sur un devis résidentiel dont la pose n'est pas simulée, les 12 barres mensuelles
-  du PDF et de la page client doivent-elles suivre l'étude heure par heure du même devis, ou rester sur le profil moyen du
-  pays ? » Le total de l'année est le même dans les deux cas.
-  - **Suivre l'étude** : janvier passe de 832 à 1 026 kWh et juillet de 1 780 à 1 598 kWh sur mon devis d'essai (721 et 889 en
-    janvier sur le devis du constat). Changent : les barres des brouillons et des devis envoyés après la mise en service.
-    Les devis déjà envoyés restent tels quels. Un seul document, un seul mois de janvier. C'est ce que je recommande.
-  - **Rester sur le profil du pays** : aucun document ne change ; les barres et l'étude du même devis continuent de se
-    contredire mois par mois.
+- **Question sur les 12 barres (A41, C12) : répondue le 27/12/2026, « suivre l'étude » (D-ACAL-384).** Construite, voir la première puce.
 - **Rouge `bandit` de la PR #1770 : corrigé par 44bb8de994.** Deux B608, pas un : la requête de `lecture_liste.py` et une
   requête de mon test `test_calx390_budgets_requetes.py`. La première est écrite en toutes lettres, seuls la société et
   les identifiants sont liés ; la seconde passe par l'ORM. B310 de `pvgis_profils.py` : c'est l'ancien appel, déplacé ;
@@ -59,12 +59,8 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
   d'un devis dont la pose est un champ au sol disait « Zone 2, Nord, 0 panneau, 0 kWc » ; elle dit la vraie pose (cas
   d'essai : 28 panneaux, 20,02 kWc, Sud). A14 : le ratio DC/AC d'un devis à plusieurs onduleurs passe de 14,59 à 0,97
   (verdict conforme). Les données rangées des devis envoyés ou signés ne sont pas touchées.
-- **C7, décision de l'orchestrateur, à confirmer par le fondateur demain** : « on ne supprime PAS en silence une ligne qu'un
-  vendeur a pu ajouter ; mais (a) une ligne dont la FICHE dit le même rôle qu'une ligne décidée (fiche protection face au
-  coffret décidé) est traitée comme contredite, la fiche passant avant le nom ; (b) toute ligne gardée sans rôle ni fiche à
-  côté d'une ligne décidée du même genre par son nom est signalée dans la réponse ». C6 et C7 ne changent que le contenu, donc
-  le total, des versions créées ou brouillons recomposés après la mise en service ; aucun devis envoyé ou signé.
-- **A15 attend une décision du fondateur** (question exacte à sa section).
+- **C7, C15 et C18 sont remplacés par la réponse du fondateur (D-ACAL-387)** : à la révision, la ligne qui fait double est retirée et la réponse le dit.
+- **A15 est répondu (D-ACAL-386)** : l'eau d'un brouillon suit les pans dessinés. Construit.
 - **Deux règles se contredisent sur ce point, à trancher par l'orchestrateur** : ACAL999 dit « devis déjà envoyés :
   inchangés », D-ACAL-181 (05/12/2026) dit que toute correction touche aussi les devis envoyés, sans nouvelle coupure.
   J'ai suivi la plus stricte, celle de la commande C2, avec le mécanisme déjà en place (clé posée au premier démarrage).
@@ -1158,6 +1154,151 @@ sinon il s'arrête sur une erreur Python. (3) Sans mode météo réglé, il refu
   35 tests, OK. Mutant (clé absente lue comme règle neuve) : rouge.
 - **Reste un trou étroit, non testé** : pendant le remplacement des conteneurs, un ancien processus encore vivant peut envoyer un devis juste **après** la pose de la clé. Ce devis sort
   avec l'ancienne règle et serait relu avec la neuve. Il faut un devis avec une ligne de nettoyage, ou une pose simulée, envoyé dans ces secondes. Déployer hors des heures de travail suffit.
+
+### C18 à C22
+
+| Tâche | État | Commit | Test |
+|---|---|---|---|
+| C18 double signalé même quand l'article est classé | corrigée, puis remplacée par D4 à la révision ; l'avis reste sur un devis retouché et sur la copie | 819f5ffdbb | `test_err_qjr570_ligne_composee.py::…::test_lot90_c18_le_double_est_dit_meme_quand_l_article_est_classe` |
+| C19 un nettoyage vendu sous l'article « Installation » prenait son barème (350 devenait 5 000 HT) | corrigée | c10dc086be, a422d20a1d, 8afabcd0a4 | `…::test_lot90_c19_un_nettoyage_n_herite_pas_du_bareme_de_l_installation` |
+| C20 l'avertissement de C17 aussi sur `POST` et `PATCH devis-lignes/` | corrigée ; la réponse porte toujours `alertes: [{code, message}]` | 99a140925c | `…::test_lot90_c17_pompage_onduleur_et_batterie_ajoutes_a_la_main` |
+| C21 variante × 1,5 et structures | analysée : déjà sur `main`, pas dû au lot | aucun | rejoué sur les deux codes |
+| C22 « Préparation en cours » du rapport d'étude | analysée : jamais sans fin | aucun | `test_acal_rapport_etude_servi.py` |
+
+**C21.** Un devis de 18 panneaux, variante × 1,5, route `dupliquer-variante`, joué sur `main` et sur le lot :
+
+- Même résultat des deux côtés quand les structures ont leur rôle : 18 panneaux deviennent 27, et une seule ligne de structure suit (la principale). Une seconde ligne ne bouge pas (acier 6 reste 6),
+  « Kit fixation toiture » reste à 18, et un « Rail alu » rangé en structure reste à 18 pendant que ses socles passent de 36 à 54.
+- Une différence, à l'avantage du lot : « Structure de montage pour panneaux », sans rôle, était comptée comme un panneau sur `main` (36 panneaux, onduleurs à 6, socles à 108). Le lot rend 27.
+- **Question pour le fondateur, elle change le prix des variantes** : « Dans une variante plus grande ou plus petite, toutes les lignes de structure et le kit de fixation doivent-ils suivre le nombre de
+  panneaux ? » Je recommande oui.
+
+**C22.** La première demande lance une seule préparation et répond 202 « en cours ». Les suivantes attendent la même. Un échec répond 409 avec sa raison, une fois, puis la demande suivante relance. File
+injoignable : 409 tout de suite. Si le processus meurt en route, « en cours » dure 15 minutes au plus (`PERIME_S` = 900), puis 409. Le rendu prend 90 à 120 s.
+
+### Les six réponses du fondateur (D-ACAL-384 à 389)
+
+| Réponse | État | Commit | Test |
+|---|---|---|---|
+| D1, D-ACAL-384 : les 12 barres suivent l'étude heure par heure | construite | c073163032 | `test_err_qjr570_ligne_composee.py::…::test_d_acal_384_les_douze_barres_suivent_l_etude_horaire`, deux mutants rouges |
+| D2, D-ACAL-385 : onduleur ou batterie à la main sur un pompage, accepter et avertir | construite (C17, C20) | 99a140925c | cité en C20 |
+| D3, D-ACAL-386 : m³/jour d'un brouillon de pompage sur les pans dessinés | construite | 2b78af9645 | `test_agr123_rafraichir_pompage.py::PoseReellePompageTests`, les trois `test_d_acal_386_…`, un mutant rouge |
+| D4, D-ACAL-387 : l'ancienne ligne sans rôle qui fait double est retirée | construite, à la révision | c2dd7d4f0c | `…::test_d_acal_387_l_ancienne_ligne_qui_fait_double_part_et_c_est_dit` |
+| D5, D-ACAL-388 : réécrire le seuil d'ACAL440 | texte proposé ci-dessous | registre 3d2f59e008 | |
+| D6, D-ACAL-389 : garder le 6 décembre | rien à construire ; tient tant qu'aucune signature n'est tombée entre cette date et la mise en ligne | registre 3d2f59e008 | |
+
+**D3, l'écart chiffré.** Devis d'essai : pompe 7,5 CV, 10 panneaux, besoin de 135 m³/jour. Météo **simulée dans le test** (PVGIS est en panne) : ces chiffres montrent le sens et l'ordre de grandeur,
+pas une vraie irradiation.
+
+| Pans dessinés | m³/jour imprimé |
+|---|---|
+| référence du site, 20° sud (avant) | 143,5 |
+| 35° | 87,3 |
+| 45° | 57,1 |
+
+Seule l'eau suit les pans ; le champ, la pompe et le variateur ne bougent pas. Sans GPS ou sans réponse de PVGIS, la référence du site reste, avec sa raison. Un devis envoyé garde son volume.
+
+**D4, ce qui se passe.** À la révision d'un devis non retouché, la ligne part et la réponse le dit : `revision.lignes_changees[]` porte `motif: « retirée : faisait double avec « X » »` et `prix_avant`. Un devis
+retouché à la main n'est pas recomposé : la ligne reste, avec l'avis « peut faire double ». Le nettoyage reste toujours.
+
+**D5, le nouveau « fini quand » d'ACAL440 :**
+
+> fini quand, sur un champ de 500 modules et un vrai rendu WebGL, (1) aucune requête serveur ne part pendant le glissé d'un panneau, et (2) la médiane de cinq pires interactions ne dépasse pas de plus de 30 %
+> celle du même geste à 12 modules, mesurée en alternance sur la même machine et dans la même passe ; les dix mesures et la charge de la machine sont consignées.
+
+Mesuré en A51 : aucune requête, et 208 ms contre 176 ms, soit 18 %. À écrire par cloud B dans `frontend/e2e/calepinage-perf.spec.js` : le témoin à 12 modules et le compteur de requêtes n'y sont pas encore.
+
+### A70, relecture adversariale des fichiers non lus par le critique
+
+| Fichier | Changement | Risque | Preuve |
+|---|---|---|---|
+| `conception/moteur.py` | le module et l'onduleur simulés sont lus par le rôle ; le refus nomme l'onduleur désigné (C1) | un nettoyage pris pour le module. Interne au lead, aucun chiffre client direct | mutants rouges : `(1, …) != (2, …)`, et `test_pvcompat_verdicts` pour C1 |
+| `conception/valeurs.py` | rôle rangé d'abord ; le ratio DC/AC servi est le ratio jugé (A14) | 14,59 affiché au lieu de 0,97. Écran interne | mutants rouges : `14.586 != 0.972` |
+| `domain/apercu_etude.py` | rôle rangé d'abord | compte de panneaux d'un aperçu | mutant rouge |
+| `domain/comparaison_pose.py` | compte de panneaux sous la coupure ; barème par panneau (C19) | la page client lit un bloc **rangé** par la commande `comparer_pose` : elle ne change pas toute seule | deux mutants rouges (règle, coupure) |
+| `selectors_calepinage.comparaison_calepinage_devis` | même compte | brouillon seulement pour appliquer ; lignes du devis reçu, donc de sa société | même fonction `texte_de_panneau` |
+| `management/commands/comparer_pose.py` | aucun | sans `--company`, la commande parcourt toutes les sociétés. C'est voulu, elle se lance à la main | lecture du code |
+| `pompage.facture_du_devis` et ses trois lecteurs (`etudes_lignes`, `pompage_resync`, `economie_pompage`) | rôle avec coupure (A62) | un nettoyage × 2 agrandissait le champ d'un pompage, 12 panneaux au lieu de 10, donc l'eau imprimée | deux mutants rouges : `(12, 2) != (10, 1)` et l'inverse pour un devis parti |
+
+- **Devis déjà partis** : les cinq lecteurs rendent leur lecture d'hier pour un devis envoyé avant la règle, c'est dans les mêmes tests.
+- **Le défaut trouvé est dans mes tests, pas dans le code** : huit de ces neuf changements n'avaient, dans les sept modules que j'ai joués, aucun test qui tombait sans eux. Trois tests ajoutés (634de45722) :
+  `test_classification_parite.py::…::test_lot90_a70_une_prestation_n_est_le_module_d_aucun_lecteur`, `…::test_lot90_a70_la_conception_sert_le_ratio_juge`,
+  `test_agr123_rafraichir_pompage.py::NettoyageHorsDuChampTests::test_lot90_a70_un_nettoyage_ne_compte_pas_dans_le_champ_facture`. Les neuf mutants rejoués ensuite sont tous rouges.
+
+### A71, ACAL1201 et ACAL2150, clause par clause
+
+**ACAL2150** (`PLAN_AUDIT_CALEPINAGE.md`) — la ligne complète :
+
+> - [ ] ACAL2150 — **Ne porter aucune mention d'écart quand l'écart du devis s'arrondit à 0,0 % ; fini quand un écart arrondi à zéro n'imprime aucune mention** : Constat : reste de l'arrêt au lot 68 ; code écrit au lot 69 (commit dbba130e13). Given un écart devis arrondi à 0,0 % When on lit la mention d'écart Then elle est absente. Persistance : n/a — affichage ou calcul sans nouvelle donnée. Emplacement : `backend/django_core/apps/calepinage/services/ecart_devis.py::_ecart_devis_et_motif`. Test rouge d'abord : `backend/django_core/apps/calepinage/tests/test_acal_ecart_devis.py::test_lot69_un_ecart_arrondi_a_zero_ne_porte_aucune_mention`. Code net : n/a — code déjà écrit au lot 69, commits cités au constat. Appelants : n/a — aucune modification. Assertions existantes : n/a — aucune modification en dehors des tests du lot 69 cités. Jumeaux : n/a — aucune tâche voisine. Listes figées : n/a — aucune liste figée. Contrat partagé : n/a — aucune route nouvelle. Hors périmètre : n/a — voir D-ACAL-315 à 320 pour les questions ouvertes. Preuve en direct : devis à écart nul, lecture de la carte d'écart. Code écrit au lot 69 (PR 1715), preuve à l'écran à faire. Files: `backend/django_core/apps/calepinage/services/ecart_devis.py`, `backend/django_core/apps/calepinage/tests/test_acal_ecart_devis.py` (ROUTINE) (@model: sonnet)
+
+| Clause | Preuve | Verdict |
+|---|---|---|
+| « fini quand un écart arrondi à zéro n'imprime aucune mention » | `test_acal_ecart_devis.py::test_lot69_un_ecart_arrondi_a_zero_ne_porte_aucune_mention`, `::test_acal2150_le_rapport_n_imprime_aucune_ligne_d_ecart_a_zero` (rapport en français et en anglais) | TENUE |
+| Given 0,0 % / Then la mention est absente | les mêmes ; 4 808,2 et 4 808 kWh, écart −0,004 %, mention vide ; témoin à 4 000 kWh, mention présente | TENUE |
+| test rouge d'abord, celui que la ligne nomme | il existe et passe (module entier, 63 tests, OK) | TENUE |
+| preuve en direct : « devis à écart nul, lecture de la carte d'écart » | côté serveur, `::test_acal2150_la_carte_de_l_assistant_ne_recoit_aucun_ecart_a_zero` | **DEMANDE L'ÉCRAN** : le 26/12 le Copilote n'avait rien répondu en 60 s |
+
+**ACAL1201** (`PLAN_AUDIT_DEVIS.md`, pas le plan calepinage) — la ligne complète :
+
+> - [BLOCKED: code livré le 2026-11-22 sur dev-acal-lot2 ; preuve en direct due à ACAL1031 (acceptation de la vague 2)] ACAL1201 — **Faire calculer la production d'eau d'un NOUVEAU devis agricole de niveau 15 sur le plan réel des panneaux : `etudier_pompage` passe `profils_horaires_pose` au calcul heure par heure d'une pompe neuve, range le plan dans `pvgis_fige.plan`, publie `production.plan_irradiation` et fait entrer le plan dans l'empreinte ; fini quand le `m3_jour` rangé d'un brouillon de niveau 15 suit le plan servi, qu'un devis envoyé garde le sien après une re-simulation, et qu'un devis de niveau ≤ 14 rend ses dérivées et son empreinte à l'octet** : Constat : C-ACAL-L5-1201 (C1, S2, STATIQUE (lecture du 21/11 sur 684d77f02)) — D-ACAL-46 ; lu : le m³/jour imprimé est `m3_jour`, production du mois critique (`backend/django_core/apps/ventes/domain/pompage.py::derivees_de_l_etude`), rangé par `backend/django_core/apps/ventes/domain/pompage.py::rafraichir_etude_pompage_devis`, calculé par `backend/django_core/apps/ventes/domain/pompage.py::etudier_pompage` sur les profils de `_site_du_calcul` (PVGIS, 30° plein sud), relu par `backend/django_core/apps/ventes/quote_engine/agricole/synthese.py::synthese_agricole` ; ces profils servent aussi `backend/django_core/apps/ventes/domain/pompage.py::_besoin` et les heures-pic de `_conception` : le besoin déclaré (D-AGR-3) reste tel quel ; une pompe existante calcule sur son débit DÉCLARÉ (`_systeme_facture`, D-AGR-7, D-AMOT-7) ; Priorité : P1. Given un brouillon agricole de niveau 15 (posé par le test tant qu'ACAL1001 n'a pas activé le niveau), pompe neuve à courbe, `plan_pose_pompage` rendant deux pans et `profils_horaires_pose` des profils distincts de ceux du site When `rafraichir_etude_pompage_devis` calcule Then `commun['profils_horaires']` (tailles, champ, système facturé) reçoit les profils de la pose, tandis que `_besoin` et les deux `_conception` gardent les profils du site ; `production.plan_irradiation` = `{source: 'pose_calepinage', pans, plan_reference: null, motif: null}` (forme d'ACAL1198, ajoutée aussi à `exemple`) et `source_irradiation` reste `pvgis` ; `pvgis_fige.plan` range le plan, et `derivees_de_l_etude` ne garde le `pvgis_fige` rangé que si lat, lon ET `plan` sont égaux ; `_empreinte` gagne la clé `plan_pose` seulement quand un plan est servi ; pompe existante, pompe sans courbe, plan `None` ou profils `None` : profils du site, `source: 'site_reference'`, `plan_reference` = `{inclinaison_deg: PVGIS_ANGLE_DEG, aspect_deg: PVGIS_ASPECT_DEG}` (constantes de `backend/django_core/apps/parametres/pvgis_profils.py`, lues jamais recopiées) et le motif (`diagnostic_plan_pose_pompage` ou « pompe existante : débit déclaré ») ; repli plat : `source: 'repli'`. Chiffre client : nouveaux rendus seulement ; devis déjà envoyés inchangés ; écarts montrés à Reda avant activation (ACAL1203, ACAL1000, ACAL1001). Persistance : `etude_params.pvgis_fige.plan` et `etude_params.production.plan_irradiation` des nouveaux rendus de niveau 15, écrits par l'écrivain existant (`etude_schema.ecrire`) ; aucune migration ; aucun devis existant réécrit. Emplacement : `_site_du_calcul` (≈ 8 l.), `etudier_pompage` (≈ 8 l.), `_forme_production` (≈ 3 l.), `derivees_de_l_etude` (≈ 4 l.), `_empreinte` (≈ 4 l.), `rafraichir_etude_pompage_devis` (≈ 3 l.). Code net : lignes nettes ≤ 35 dans `backend/django_core/apps/ventes/domain/pompage.py` (1 726 l.). Appelants : `etudier_pompage` ← `creation_auto_agricole.py::_build_devis_auto_agricole` (sans devis : site), `rafraichir_etude_pompage_devis`, `backend/django_core/apps/ventes/economie_pompage.py::economie_pompage_pour_devis`, `etude_pompage_view.py::etude_pompage_preview` (4) ; `rafraichir_etude_pompage_devis` ← `etudes.py::_rafraichir_etude_pompage` (1 : lien au calepinage, resynchronisation, lignes). Assertions existantes : `backend/django_core/apps/ventes/tests/test_agr123_rafraichir_pompage.py::EtudeSuitLaPompeFactureeTests` (niveau < 15 : restent verts, dont « second appel sans changement zéro écriture ») ; `backend/django_core/apps/ventes/tests/test_agr121_etude_pompage_preview.py::ContratTests::test_reponse_conforme_au_contrat` (à réaligner par l'`exemple` du contrat) ; `backend/django_core/apps/calepinage/tests/test_agr125_parite_devis.py::PariteVolumesDevisCalepinageTest` (devis sans calepinage : reste vert). Jumeaux : ACAL1170 (résidentiel) et ACAL1195 (C&I) : même niveau, même gel ; `pvgis_fige` (même rôle de reproductibilité). Listes figées : les clés de `production` du contrat (une ajoutée) ; les clés de l'empreinte (une, seulement quand un plan est servi). Contrat partagé : `backend/django_core/apps/ventes/contract_samples/etude_pompage_preview.json` (ACAL1198) affirmé par ce test. Test rouge d'abord : `backend/django_core/apps/ventes/tests/test_agr123_rafraichir_pompage.py` (nouvelle classe « PoseReellePompageTests » : « niveau 15 + plan ⇒ `m3_jour` des profils de la pose ; besoin déclaré identique au niveau 14 ; envoyé puis plan servi changé ⇒ `m3_jour` inchangé ; pompe existante ⇒ site + motif ; pompe sans courbe ⇒ aucun m³/jour ; niveau 14 ⇒ dérivées et empreinte identiques ») ; mutants : passer les profils de la pose à `_besoin` ⇒ échec ; relire le plan vivant d'un envoyé ⇒ échec. Preuve en direct : pile locale, brouillon agricole forcé au niveau 15 (tant qu'ACAL1001 n'a pas activé le niveau, qui attend cette tâche) lié à un calepinage est-ouest simulé : PDF `/proposal` relu (m³/jour changé, mise en page de 3 pages identique) ; un devis envoyé relu : inchangé. Hors périmètre : la forme du PDF agricole (D-ACAL-41 ; la ligne d'annexe « PVGIS, profil horaire du site » reste vraie), l'onglet Pompage du calepinage, le devis automatique créé sans devis lié, relancer le calcul à chaque re-simulation (la resynchronisation existante le fait), l'ombrage du calepinage. (gen manuel 684d77f) Files: `backend/django_core/apps/ventes/domain/pompage.py`, `backend/django_core/apps/ventes/contract_samples/etude_pompage_preview.json`, `backend/django_core/apps/ventes/tests/test_agr123_rafraichir_pompage.py`, `backend/django_core/apps/ventes/tests/test_agr121_etude_pompage_preview.py` (ARCH) (@after: ACAL998, ACAL1198, ACAL1199, ACAL1200) (@lane: devis/pompage-pose) (@model: opus)
+
+| Clause | Preuve (`test_agr123_rafraichir_pompage.py::PoseReellePompageTests` sauf mention) | Verdict |
+|---|---|---|
+| fini quand : le m³/jour d'un brouillon de niveau 15 suit le plan servi | `test_niveau_15_m3_jour_de_la_pose_besoin_inchange` | TENUE |
+| fini quand : un envoyé garde le sien après une nouvelle simulation | `test_envoye_garde_son_m3_jour_apres_re_simulation` | TENUE |
+| fini quand : niveau 14 ou moins, dérivées et empreinte identiques | `test_niveau_14_derivees_et_empreinte_identiques` | TENUE |
+| le besoin et les deux conceptions gardent les profils du site | `test_acal1201_besoin_et_conceptions_gardent_les_profils_du_site` | TENUE |
+| `plan_irradiation` = `{source, pans, plan_reference, motif}`, plan rangé dans `pvgis_fige.plan`, `plan_pose` dans l'empreinte | `test_niveau_15_…` et le contrat, `test_agr121_etude_pompage_preview.py::ContratTests::test_reponse_conforme_au_contrat` | TENUE, avec un ajout de D3 : `estimee` et `part` quand les pans sont seulement dessinés |
+| « plan `None` : profils du site » | **remplacée par D-ACAL-386** : un brouillon sans simulation suit ses pans dessinés ; un envoyé, un niveau 14, un lieu inconnu gardent le site | `test_d_acal_386_…` ; texte à compléter au plan |
+| pompe existante ou sans courbe : site et motif | `test_d_acal_386_ni_envoye_ni_sans_courbe`, `PlanDuCalculTests::test_site_et_repli_avec_motif` | TENUE |
+| appelants et assertions existantes restent verts | `test_agr123`, `test_agr121`, `test_agr125_parite_devis`, `test_agr_economie_pompage` : modules entiers, OK | TENUE |
+| preuve en direct : PDF relu, m³/jour changé, mise en page de 3 pages identique ; un envoyé relu, inchangé | `test_d_acal_386_ecran_et_deux_pdf_disent_le_meme_volume` lit les deux PDF, sans PVGIS réel | **DEMANDE L'ÉCRAN** et une réponse de PVGIS |
+
+Correction de mon A67 : j'y disais ces deux tâches prêtes à cocher sur leur « fini quand ». C'est vrai du serveur seulement ; leur preuve en direct manque.
+
+### A72, deux réécritures proposées
+
+**ACAL2019.** Décisions : D-ACAL-97 (un seul moteur), D-ACAL-279 (les variantes et « Tout recalculer » aussi), D-ACAL-146 (le libellé).
+
+> fini quand, au niveau de règles 15, pour un calepinage rattaché à un lead et hors appel d'offres, « Recalculer » / « Relancer la simulation », la simulation d'une variante et l'enregistrement d'une pose changée
+> mettent en file la tâche du moteur unique (`relancer_moteur_calepinage` ou la file du moteur) et jamais `simuler_calepinage`.
+
+Les exceptions sont dans `simulation_auto.par_le_moteur` : un calepinage sans lead et un appel d'offres simulent directement. Déjà tenu par `SimulationParLeMoteurTest` et `test_moteur_async.py`.
+**Aucune question au fondateur** : ses deux réponses suffisent.
+
+**ACAL1675.** Décision : D-ACAL-360, garder 409, prise par l'orchestrateur le 23/12.
+
+> fini quand `POST raccordement` avec deux plages 16-18 et 17-19, puis avec une plage 18-16, répond 409 avec l'erreur sous `plages_plafond_injection[<rang de la plage fautive>]`, en français, sans rien écrire, et
+> qu'une plage valide reste acceptée.
+
+Tenu au niveau du service par `test_calx190_autoconsommation.py` : refus à état 409, champ `plages_plafond_injection[1]` ; plage à l'envers refusée. Aucun test ne joue le `POST` lui-même.
+**Question** : « Quand deux plages horaires de plafond se contredisent, l'ERP refuse en montrant la plage fautive ; garde-t-on le code technique actuel (409),
+invisible à l'écran ? » Je recommande oui.
+
+### A73, ACAL2149 : la commande à lancer
+
+```bash
+python manage.py lister_devis_deux_productions --company-id 1 > devis_touches.csv
+```
+
+Mettre l'identifiant de votre société à la place de 1. Lignes citées de `calepinage/management/commands/lister_devis_deux_productions.py` :
+
+- **N'écrit rien en base** : l. 302, toute la lecture passe sous `connection.execute_wrapper(garde)` ; l. 101 à 107, la garde refuse INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, TRUNCATE et COPY (l. 78) avant
+  l'exécution ; l. 316 à 319, une écriture refusée est dite dans la ligne du devis. Limite : elle juge le premier mot de la requête, une écriture cachée derrière un `WITH` ne serait pas vue ; le code lu n'en a pas.
+- **Ne met rien en file** : l. 237, chaque devis est lu sous `productible_seul()` et `lecture_de_liste()`, les deux portes qui coupent la relance de simulation et le premier calcul du lead ; l. 194, de même
+  pour l'onduleur.
+- **Épinglé par un test** (e0f03ccb38) : `test_acal_ecart_devis.py::…::test_lot69_liste_des_devis_deux_productions_lecture_seule` vérifie aucune écriture, aucun `apply_async`, aucun travail d'après
+  transaction, aucun nom de client. Ma preuve porte sur la base d'essai du test, pas sur la production.
+- **Sortie**, un CSV séparé par des virgules : `devis, reference, statut, date_envoi, cas, option, valeur_actuelle_kwh, valeur_future_kwh, ecart_kwh, ecart_pct, effet_economies, motif, kwc_actuel, kwc_juste,
+  ecart_prix_ttc, change_au_rendu`. `devis` est le numéro interne, `reference` le numéro du devis. Le résumé (total par cas, devis qui changent, plus grand écart) sort à l'écran, hors du fichier.
+- **Avant de la coller dans le dépôt public** : relire la colonne `motif` des lignes `erreur`, qui reprend le message d'exception (200 caractères au plus). Je n'ai pas vu de nom y passer, mais rien ne l'interdit.
+
+### Pour cloud B, champs ajoutés dans cette vague
+
+- `POST` / `PATCH devis-lignes/` : `alertes: [{code, message}]`, toujours présent, souvent vide. Aucun écran n'appelle cette route aujourd'hui.
+- `revision.lignes_changees[].motif` : `''` ou « retirée : faisait double avec « X » ». À montrer dans `ChangementsVersion.jsx`.
+- Étude de pompage, `production.plan_irradiation` : `estimee: true` (clé absente sinon) et `pans[].part`. `PanneauAgricole.jsx` montre déjà la source ; il peut ajouter « pans dessinés, sans simulation ».
+- D5 : le témoin à 12 modules et le compteur de requêtes de `calepinage-perf.spec.js`.
 
 ### Points optionnels du critique : mon avis (rien corrigé)
 

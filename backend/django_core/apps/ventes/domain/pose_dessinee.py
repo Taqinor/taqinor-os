@@ -1,5 +1,6 @@
 """D-ACAL-325 (fondateur, 23/12/2026) — la pose DESSINÉE au calepinage, lue par la production
-de REPLI (aucune simulation servie) d'un devis résidentiel, commercial ou industriel.
+de REPLI (aucune simulation servie) d'un devis résidentiel, commercial ou industriel ; D-ACAL-386
+(27/12/2026) — et par l'eau livrée d'un devis de pompage (:func:`pans_de_pompage`).
 
 Avant : le repli calculait plein sud à l'inclinaison supposée (20°) même quand le devis portait ses
 pans dessinés (``etude_params.toiture.pans``) : une pose est-ouest à 10° était surestimée de 23 %.
@@ -128,10 +129,9 @@ def texte_des_plans(plans):
 
 # ── Résidentiel : une base de production, pertes comprises ───────────────────
 
-def plans_residentiels(devis):
-    """``(plans, angle)`` de la pose dessinée d'un devis résidentiel ouvert, ``angle`` étant celui que le
-    repli prend aujourd'hui (plein sud) ; ``([], None)`` : rien de dessiné, ou une pose que le repli
-    calcule déjà."""
+def _plans_et_repli(devis):
+    """``(plans, angle du repli)`` d'un devis ouvert, ``([], None)`` sans dessin : l'inclinaison de la fiche
+    (sinon du pan, sinon supposée) et l'orientation du pan (sinon de la fiche)."""
     from .inclinaison_residentielle import _toiture, inclinaison_declaree
     from .regles_calcul import angle_suppose_du_devis
     pans = pans_dessines(devis) if ouvert(devis) else []
@@ -143,11 +143,32 @@ def plans_residentiels(devis):
     plans = plans_de_la_pose(pans, pente_fiche=fiche, angle_suppose=suppose,
                              aspect_fiche=_aspect_de_la_fiche(devis, pans))
     if any(p['toit'] for p in pans):
-        aujourd_hui = suppose if fiche is None else fiche
-    else:  # ACAL2159 — tous les modules hors du toit : l'inclinaison saisie, la même partout, sert déjà
-        angles = {p['pente_deg'] for p in pans}
-        aujourd_hui = (angles.pop() if len(angles) == 1 else None) or suppose
-    return ([], None) if est_le_plan(plans, aujourd_hui, 0) else (plans, aujourd_hui)
+        return plans, suppose if fiche is None else fiche
+    # ACAL2159 — tous les modules hors du toit : l'inclinaison saisie, la même partout, sert déjà
+    angles = {p['pente_deg'] for p in pans}
+    return plans, (angles.pop() if len(angles) == 1 else None) or suppose
+
+
+def plans_residentiels(devis):
+    """``(plans, angle)`` de la pose dessinée d'un devis résidentiel ouvert, ``angle`` étant celui que le
+    repli prend aujourd'hui (plein sud) ; ``([], None)`` : rien de dessiné, ou une pose que le repli
+    calcule déjà."""
+    plans, aujourd_hui = _plans_et_repli(devis)
+    return ([], None) if not plans or est_le_plan(plans, aujourd_hui, 0) else (plans, aujourd_hui)
+
+
+def pans_de_pompage(devis, kwc=None):
+    """D-ACAL-386 — les pans dessinés d'un BROUILLON de pompage, forme de ``plan_irradiation.pans``
+    (azimut en boussole), chacun avec sa ``part`` des panneaux ; ``[]`` sans dessin, ou quand la pose est
+    déjà le plan de référence du site (plein sud, inclinaison supposée)."""
+    from .regles_calcul import angle_suppose_du_devis
+    plans = _plans_et_repli(devis)[0]
+    if not plans or est_le_plan(plans, angle_suppose_du_devis(devis), 0):
+        return []
+    return [{'pan': 'Pose %d' % rang, 'part': plan['part'],
+             'kwc': round(kwc * plan['part'], 3) if kwc else None,
+             'inclinaison_deg': plan['angle_deg'], 'azimut_deg': (plan['aspect_deg'] + 180) % 360}
+            for rang, plan in enumerate(plans, start=1)]
 
 
 def _mensuel_du_plan(plan, ville, lat, lon):
