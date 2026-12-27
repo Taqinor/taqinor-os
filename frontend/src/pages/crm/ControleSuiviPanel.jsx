@@ -50,13 +50,9 @@ import {
   phraseResultats, pl, seuil,
   SEGMENTS_CONTROLE, SEGMENT_TOUS, libelleSegment,
 } from './controleSuiviTexte'
+import { PERIODES_SUIVI } from '../../features/crm/relances/libellesSuivi'
 import TableauDefilant from '../../ui/TableauDefilant'
 
-const PERIODES = [
-  { value: 7, label: '7 jours' },
-  { value: 14, label: '14 jours' },
-  { value: 30, label: '30 jours' },
-]
 const PERIODE_DEFAUT = 14
 
 // Le détail (sélecteurs, frise, listes…) est REPLIÉ par défaut ; le choix de
@@ -149,7 +145,7 @@ function Selecteurs({
       <div className="flex flex-col gap-1">
         <Segmented
           size="sm" aria-label="Période" data-testid="controle-periode"
-          options={PERIODES} value={jours} onChange={onJours}
+          options={PERIODES_SUIVI} value={jours} onChange={onJours}
         />
         {erreurs?.jours && (
           <p role="alert" className="text-xs text-destructive" data-testid="controle-erreur-jours">
