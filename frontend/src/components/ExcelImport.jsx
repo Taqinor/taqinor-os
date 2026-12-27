@@ -8,7 +8,10 @@
 // XPLT2 — mapping colonne→champ sauvegardable/réapplicable + lien CSV des
 // lignes en échec après un commit partiel.
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import importApi, { downloadBlob, filenameFromResponse } from '../api/importApi'
+import { useEstPermise } from '../features/stock/coque/contexteCoque'
+import { GROUPES_PLUS } from '../features/stock/vues'
 
 const TARGET_LABEL = {
   leads: 'leads', clients: 'clients', products: 'produits',
@@ -31,6 +34,20 @@ const MODES = [
 // n'expose donc maj/upsert QUE pour ces cibles, sinon « Créer seulement » seul
 // (fin de l'option qui provoquait une erreur backend évitable).
 const UPSERT_TARGETS = new Set(['leads', 'clients'])
+
+const DEMARRAGE = GROUPES_PLUS.flatMap((g) => g.lignes).find((l) => l.to === '/stock/demarrage')
+
+// Des articles viennent d'être créés : dire où l'import s'annule, à qui peut ouvrir cet écran.
+function AnnulableAuDemarrage() {
+  const estPermise = useEstPermise()
+  if (!estPermise({ ...DEMARRAGE, roles: ['normal', 'responsable', 'admin'] })) return null
+  return (
+    <p className="mt-2.5 text-[13px]">
+      Vous pouvez annuler tout cet import dans le{' '}
+      <Link to={DEMARRAGE.to} className="inline-flex min-h-11 items-center underline">démarrage guidé</Link>.
+    </p>
+  )
+}
 
 export default function ExcelImport({ target, onClose, onDone }) {
   const [file, setFile] = useState(null)
@@ -356,6 +373,7 @@ export default function ExcelImport({ target, onClose, onDone }) {
               {' '}· {result.skipped.length} ignoré(s)
               {result.ecrasements ? <> · <strong>{result.ecrasements}</strong> valeur(s) remplacée(s)</> : null}.
             </div>
+            {target === 'products' && result.created > 0 && <AnnulableAuDemarrage />}
             {/* Valeurs protégées par le garde-fou : rien n'est avalé en
                 silence, l'utilisateur voit ce qu'il devrait autoriser. */}
             {result.refuses?.length > 0 && (

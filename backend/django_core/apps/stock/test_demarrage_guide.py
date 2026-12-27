@@ -319,6 +319,55 @@ class DemarrageTests(TestCase):
         self.assertEqual(Produit.objects.filter(company=self.company, is_archived=True).count(), 4)
 
     # ── Droits et sociétés ──────────────────────────────────────────────────
+    # ── L'ancien écran ──────────────────────────────────────────────────────
+    def _ancien(self, texte=FICHIER, **options):
+        fichier = SimpleUploadedFile('liste-produits.csv', texte.encode(), content_type='text/csv')
+        return self.api.post(
+            '/api/django/imports/commit/', {'file': fichier, 'target': 'products', **options}, format='multipart')
+
+    def test_l_import_de_l_ancien_ecran_s_annule(self):
+        r = self._ancien()
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(sorted(r.json()), [
+            'created', 'ecrasements', 'ecraser', 'job_id', 'mode', 'ok', 'refuses', 'skipped', 'statut', 'target',
+            'total', 'updated'])
+        self.assertEqual((r.json()['created'], r.json()['statut'], r.json()['total']), (4, 'partiel', 5))
+        self.assertFalse(EtapeDemarrage.objects.filter(company=self.company).exists())
+        fait, = self.api.get(URL).json()['imports']
+        self.assertEqual(
+            (fait['fichier'], fait['ecrits'], fait['a_corriger'], fait['annulable']),
+            ('liste-produits.csv', 4, 1, True))
+        r = self._annuler(fait['id'])
+        self.assertEqual((r.status_code, r.json()['retires']), (200, 4), r.content)
+        self.assertEqual(
+            sorted(Produit.objects.filter(company=self.company).values_list('is_archived', 'quantite_stock')),
+            [(True, 0)] * 4)
+        self.assertEqual(MouvementStock.objects.filter(company=self.company).count(), 6)
+        self.assertEqual(self._annuler(fait['id']).status_code, 409)
+        # Aucune étape n'avait été posée : l'annulation n'en invente pas.
+        self.assertFalse(EtapeDemarrage.objects.filter(company=self.company).exists())
+
+    def test_annuler_un_import_de_l_ancien_ecran_garde_l_etape_finie_avant_lui(self):
+        self._etape('articles', 'fait')
+        self.assertEqual(self._ancien().status_code, 200)
+        self.assertEqual(self._annuler(ImportDemarrage.objects.get().pk).status_code, 200)
+        self.assertEqual(self.api.get(URL).json()['etapes'][0]['etat'], 'fait')
+
+    def test_annuler_rouvre_l_etape_finie_sur_les_articles_retires(self):
+        self.assertEqual(self._ancien().status_code, 200)
+        self._etape('articles', 'fait')
+        self.assertEqual(self._annuler(ImportDemarrage.objects.get().pk).status_code, 200)
+        self.assertEqual(self.api.get(URL).json()['etapes'][0]['etat'], 'en_cours')
+
+    def test_l_ancien_ecran_sans_rien_d_ecrit_ne_laisse_aucun_lot(self):
+        r = self._ancien(rollback_on_error='true')
+        self.assertEqual((r.status_code, r.json()['created'], r.json()['statut']), (200, 0, 'echec'), r.content)
+        self.assertEqual(self._ancien(texte='Nom,SKU\n,X-1\n').json()['created'], 0)
+        self.assertEqual(self._ancien(mode='upsert').status_code, 409)
+        self.assertFalse(ImportDemarrage.objects.exists())
+        self.assertFalse(ArticleImporte.objects.exists())
+        self.assertFalse(Produit.objects.filter(company=self.company).exists())
+
     def test_autre_societe(self):
         fait = self._importer()
         _societe, _user, api = self._societe()
