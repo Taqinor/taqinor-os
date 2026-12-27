@@ -60,7 +60,7 @@ import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, p
 import { autresPansENU, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
-import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; // ACAL1839 ; suites v2 — l'étape
+import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
 import { type Ctx } from './context';
 import { poserEtiquettesNumeros } from './numerotation'; // CALX111
 // CALX94 câblage — couleur d'arête RETENUE (correction manuelle prioritaire), PURE.
@@ -1616,7 +1616,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       poignees3d.suivre(m.elements); matriceEcran = m.elements; if (glCanvas) poserCotesBoites(ctx.obstacleMeshes.values(), m.elements, glCanvas.clientWidth, glCanvas.clientHeight); // Lot 52 — cote collée au haut de la boîte
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
       renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
-      renderer.render(scene, threeCamera); liberation.apresRendu(); // ACAL1347
+      renderer.render(scene, threeCamera); liberation.apresRendu(); noterSceneDessinee(map, ctx.closed && (sceneRoot?.children.length ?? 0) > 0, _gl); // ACAL1347 ; L92M
     },
     // W70 — libère TOUTES les ressources GPU quand la couche est retirée (navigation
     // client Astro, démontage de la carte) : meshes/matériaux de scène (disposeScene),

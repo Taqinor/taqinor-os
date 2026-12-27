@@ -243,7 +243,7 @@ import { masquerMarqueur, retirerMarqueur } from './roofPro11/epingleClient'; //
 import { createReperesUi } from './roofPro11/reperesChantier'; // ACAL593
 import { refleterPrioriteRemplissage, translaterPavage } from './roofPro11/prioriteRemplissage'; import { REGLAGE_ECART_TEXTE, REGLAGE_TEXTE_ZONE, remonterEtiquettes } from './roofPro11/etiquettesEcran'; import { anneauxCoupuresDuPanActif, monterChampsCoupures } from './roofPro11/coupuresPavage'; import { monterChampPortee } from './roofPro11/piedsChassis'; import { monterChampsChassis } from './roofPro11/chassisPavage'; import { grouperStructurePose } from './roofPro11/structurePose'; // ACAL576, ACAL579, ACAL585, ACAL1522
 import { createSoleilPlayer, curseurSoleil, type SoleilPlayer } from './roofPro11/soleilPlay';
-import { apiCamera, appliquerVue } from './roofPro11/cadrageToit'; // ACAL435 + F6 (cadrage du toit)
+import { apiCamera, appliquerVue, sceneDessinee, sceneReprise } from './roofPro11/cadrageToit'; // ACAL435 + F6 (cadrage du toit)
 import { cibleDepuisCarte, phraseCible } from './roofPro11/cibleProduction'; // ACAL470, ACAL1618
 import { majBadgesReco } from './roofPro11/recoBadges'; // ACAL562
 import { poserRetraitsPuisRecalculer } from './roofPro11/fermetureDuPan'; // ACAL562
@@ -1692,7 +1692,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   // — Scène 3D Three.js (couche WebGL custom MapLibre) : voir roofPro11/scene3d.ts. Le
   // module possède le renderer/scène/caméra/soleil + la photo de toit (W70) ; l'entrée
   // garde la construction de la carte et le boot map.on('load') (qui ajoute customLayer).
-  const scene3d = createScene3d(ctx, { map, lowEnd, shadowSize, setbacksOf }); // CALX101 — retrait d'acrotère réglé
+  const scene3d = sceneReprise(map, createScene3d(ctx, { map, lowEnd, shadowSize, setbacksOf })); // CALX101 — retrait d'acrotère réglé ; L92M — contexte WebGL perdu : la maison revient
   const customLayer = scene3d.customLayer;
   const disposeScene = scene3d.disposeScene;
   // R75 — le bandeau d'« Appliquer ce plan » s'efface dès qu'un rendu pose un AUTRE compte (jamais périmé).
@@ -4332,7 +4332,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     renderCarteAccesHd: (scale) => shadingUi.avecCarteDAcces(async (periode) => ajouterLegendeAuPng(await scene3d.renderOffscreen(scale), periode)), // ACAL726, ACAL1621 — légende dans l'image
     exporterSceneGltf: () => scene3d.exporterSceneGltf(), // ACAL537
     enregistrerOrbite: (o) => enregistrerOrbite(map, o), // ACAL896 — vidéo d'orbite, hors /proposal
-    ...(camera = apiCamera(map, { anneaux: () => [vertices, ...areas.filter((a) => a.id !== activeAreaId).map((a) => a.vertices)], azimut: () => facingAzimuthDeg, trace: () => drawing, volume: () => scene3d.volumeScene() }, !!opts.reducedMotion)), // ACAL435 + F6 ; ACAL1839 — volume
+    ...(camera = apiCamera(map, { anneaux: () => [vertices, ...areas.filter((a) => a.id !== activeAreaId).map((a) => a.vertices)], azimut: () => facingAzimuthDeg, trace: () => drawing, volume: () => scene3d.volumeScene(), dessinee: () => sceneDessinee(map) }, !!opts.reducedMotion)), // ACAL435 + F6 ; ACAL1839 — volume
     // CAL104 — vue 2D plan : on PROJETTE la géométrie déjà posée (contour de la zone
     // active + centres de modules du plan gagnant), on ne re-pave rien. Le compte et les
     // cotes de la 2D sont donc ceux de la 3D, par construction.

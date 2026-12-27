@@ -4,6 +4,8 @@
 // et UN doigt fait tourner la maison (cap), au lieu de déplacer la carte. Rien n'est écrit : ni géométrie, ni
 // document, ni brouillon ; la caméra n'est pas sérialisée. Le site public et l'atelier ordinaire ne l'appellent pas.
 
+import { surEtatScene, type EtatScene } from './repriseContexteGl';
+
 /** Calques qui ne servent qu'à éditer : masqués en présentation, rendus tels quels à la sortie. */
 export const CALQUES_EDITION = [
   'rp9-pts', 'rp9-line', 'rp9-mesure-line', 'rp9-mesure-label', 'rp9-obs-label', 'rp9-obs-preview',
@@ -62,6 +64,10 @@ export interface VueTenue {
   recadrer?: () => void;
   /** L92L-1 — le cap de la caméra à chaque rotation : le soleil du décor reste du côté d'où vient la lumière. */
   surCap?: (cap: number) => void;
+  /** L92M (M1) — vrai quand la maison a été peinte ; `surPrete` l'attend (absent : non demandé). */
+  dessinee?: () => boolean;
+  /** L92M (M1) — la scène perdue (contexte graphique), rendue, ou qui ne revient pas. */
+  surScene?: (etat: EtatScene) => void;
 }
 
 /** Re-poses au plus (un module qui bougerait la caméra sans fin ne fait jamais tourner la vue en boucle). */
@@ -214,12 +220,13 @@ function tenirVue(map: CartePresentable, e: Etat, vue: VueTenue): { geste: () =>
     // l'atterrissage de l'hydratation déplacera la caméra, et la vue sera reposée à ce repos-là.
     if (!cadree) { cadree = vue.cadrer(); return; }
     if (!posee) posee = cam;
-    if (!prete) { prete = true; if (cam) vue.surCap?.(cam[4]); vue.surPrete?.(); }
+    if (!prete && vue.dessinee?.() !== false) { prete = true; if (cam) vue.surCap?.(cam[4]); vue.surPrete?.(); }
   };
   // Après la pile d'événements en cours (un `moveend` peut en déclencher un autre, et le cadrage s'y accroche).
   const plusTard = () => { if (minuteur === null) minuteur = setTimeout(verifier, 0); };
   map.on?.('moveend', plusTard);
   map.on?.('idle', plusTard);
+  const finScene = surEtatScene(map, (etat) => vue.surScene?.(etat));
   poser();
   plusTard();
   return {
@@ -227,6 +234,7 @@ function tenirVue(map: CartePresentable, e: Etat, vue: VueTenue): { geste: () =>
     fin: () => {
       map.off?.('moveend', plusTard);
       map.off?.('idle', plusTard);
+      finScene();
       if (minuteur !== null) clearTimeout(minuteur);
       map.setPadding?.({ top: 0, bottom: 0, left: 0, right: 0 }); // le ciel gardé de la vue client ne la suit pas
     },

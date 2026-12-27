@@ -27,22 +27,29 @@ function Arbre({ classe, testid }) {
   )
 }
 
+/** Les deux collines, d'un bord à l'autre de la scène ; l'attente de la 3D pose les mêmes (L92M, M4). */
+export function SolDecor({ testid }) {
+  return (
+    <svg className="cal-client-decor-sol" viewBox="0 0 390 160" preserveAspectRatio="none" focusable="false" data-testid={testid}>
+      <defs>
+        <linearGradient id={`cal-decor-${testid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" className="cal-client-decor-sol-haut" />
+          <stop offset="1" className="cal-client-decor-sol-bas" />
+        </linearGradient>
+      </defs>
+      <path className="cal-client-decor-colline" d="M0 20c60-18 130-22 200-12s120 10 190-4V160H0z" />
+      <path d="M0 48c80-14 170-12 250-2s100 8 140-6V160H0z" fill={`url(#cal-decor-${testid})`} />
+    </svg>
+  )
+}
+
 /** Le décor entier : à poser en PREMIER dans une scène isolée (`isolation: isolate`), il se peint derrière tout le reste. */
 export default function DecorClient({ soleil = null }) {
   return (
     <div className="cal-client-decor" data-testid="client-ciel" aria-hidden="true">
       <span className="cal-client-decor-soleil" data-testid="client-decor-soleil"
         style={soleil ? { '--cal-soleil-x': `${(soleil.x * 100).toFixed(1)}%`, '--cal-soleil-bas': soleil.bas.toFixed(3) } : undefined}><i /></span>
-      <svg className="cal-client-decor-sol" viewBox="0 0 390 160" preserveAspectRatio="none" focusable="false" data-testid="client-decor-sol">
-        <defs>
-          <linearGradient id="cal-decor-sol" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" className="cal-client-decor-sol-haut" />
-            <stop offset="1" className="cal-client-decor-sol-bas" />
-          </linearGradient>
-        </defs>
-        <path className="cal-client-decor-colline" d="M0 20c60-18 130-22 200-12s120 10 190-4V160H0z" />
-        <path d="M0 48c80-14 170-12 250-2s100 8 140-6V160H0z" fill="url(#cal-decor-sol)" />
-      </svg>
+      <SolDecor testid="client-decor-sol" />
       <Arbre classe="cal-client-decor-arbre-gauche" testid="client-decor-arbre-gauche" />
       <Arbre classe="cal-client-decor-arbre-droit" testid="client-decor-arbre-droit" />
     </div>

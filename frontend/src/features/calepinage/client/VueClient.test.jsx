@@ -446,6 +446,24 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     expect(modePresentation).toHaveBeenLastCalledWith(false)
   })
 
+  it('L92M (M1) — 3D perdue en cours de route : perdue → l’attente ; revenue → la maison ; pas revenue → c’est dit, avec « Réessayer »', async () => {
+    let vue = null
+    reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation: vi.fn((actif, v) => { if (actif) vue = v; return actif }), cadrerToit: vi.fn(() => true) })
+    rendre({ webgl: true })
+    await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
+    await waitFor(() => expect(vue).not.toBeNull())
+    act(() => vue.surPrete())
+    await screen.findByTestId('client-aide-geste')
+    act(() => vue.surScene('perdue'))
+    expect(screen.queryByTestId('client-aide-geste')).toBeNull()
+    expect(screen.getByTestId('client-voir-3d')).toHaveTextContent('La vue 3D se prépare…')
+    act(() => vue.surScene('rendue'))
+    expect(screen.getByTestId('client-aide-geste')).toBeInTheDocument()
+    act(() => vue.surScene('echec'))
+    expect(screen.getByTestId('client-3d-retard')).toHaveTextContent('La vue 3D n’a pas pu démarrer.')
+    expect(within(screen.getByTestId('client-3d-retard')).getByRole('button', { name: 'Réessayer' })).toBeEnabled()
+  })
+
   it('J1 — l’atelier sous la vue client est inerte (ni Tab ni lecteur d’écran) ; la vue client reste vivante', async () => {
     reinitialiserBoot({ appliquerVue: vi.fn() })
     rendre({ webgl: true })

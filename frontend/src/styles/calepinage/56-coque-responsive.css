@@ -2818,15 +2818,9 @@
 .cal-client-module { fill: var(--color-encre); stroke: var(--color-lune); stroke-width: 0.05; }
 .cal-client-vide { margin: 0; padding: 0 24px; text-align: center; color: var(--cal-texte-2); font-size: 0.875rem; }
 /* ACAL1837 — l'attente de la 3D : un ciel et la silhouette d'une maison (rien de technique), jamais le plan brut. */
-.cal-client-attente {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--cal-lien) 22%, var(--cal-surface)), color-mix(in srgb, var(--cal-lien) 6%, var(--cal-papier)) 72%);
-}
-.cal-client-attente svg { width: 100%; height: 72%; }
-.cal-client-attente-colline { fill: color-mix(in srgb, var(--cal-ok) 24%, var(--cal-papier)); }
+.cal-client-attente { position: absolute; inset: 0; background: linear-gradient(to bottom, var(--cal-ciel-haut), var(--cal-ciel-milieu) 62%, var(--cal-ciel-bas)); }
+/* La silhouette est posée sur les collines, à la place qu'aura la maison ; la pastille « se prépare… » reste dessous. */
+.cal-client-attente-dessin { position: absolute; left: 12%; width: 76%; bottom: 25%; height: 42%; }
 .cal-client-attente-maison { fill: color-mix(in srgb, var(--cal-texte-3) 30%, var(--cal-papier)); }
 .cal-client-attente-toit { fill: color-mix(in srgb, var(--cal-refus) 42%, var(--cal-papier)); }
 /* « Montrer au client » — le DÉCOR de la maquette TelephoneClient (client/DecorClient.jsx) derrière le toit : ciel en dégradé,
@@ -3063,6 +3057,8 @@
   background: var(--cal-surface); border: 1px solid var(--cal-filet); border-radius: var(--cal-rayon-puce);
   font-size: 0.8125rem; line-height: 1.4; color: var(--cal-texte-1);
 }
+/* L92M (M2) — le plan de repli s'arrête au-dessus du message, jamais dessous. */
+.cal-client-repli:has(+ .cal-client-puce ~ .cal-client-repli-retard) .cal-client-plan { height: calc(100% - 72px - 114px); }
 .cal-client-repli-reessayer {
   background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--cal-lien);
   text-decoration: underline; cursor: pointer; min-height: 44px;
@@ -3081,6 +3077,11 @@
   .cal-tel:not(.cal-tel-releve) { position: relative; }
   .cal-tel:not(.cal-tel-releve) .cal-client-scene { position: absolute; inset: 0; height: auto; }
   .cal-client-pastille { bottom: 132px; }
+  /* L92M (M2) — au bureau la barre du soleil flotte sur la scène (104 px du bas) et la carte des chiffres à droite (400 px) : le message
+     et « Réessayer » se posent au-dessus de l'une, à gauche de l'autre ; le plan de repli aussi. */
+  .cal-client-repli-retard { left: 28px; right: 428px; bottom: 120px; width: fit-content; margin-inline: auto; padding-inline: 18px; box-shadow: var(--cal-ombre-flottante); }
+  .cal-client-repli:has(+ .cal-client-puce ~ .cal-client-repli-retard) .cal-client-plan { inset: 116px auto auto 28px; width: calc(100% - 456px); height: calc(100% - 116px - 200px); }
+  .cal-client-attente-dessin { left: 28px; width: calc(100% - 456px); height: 46%; bottom: 21%; }
   .cal-client-nuit {
     padding: 26px 28px;
     border-radius: 24px;

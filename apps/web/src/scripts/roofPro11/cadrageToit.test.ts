@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { apiCamera, cadrerToit, type CarteCadrable } from './cadrageToit';
+import { apiCamera, cadrerToit, sceneDessinee, sceneReprise, type CarteCadrable } from './cadrageToit';
+import { DELAI_RESTAURATION_GL_MS, noterSceneDessinee } from './repriseContexteGl';
 import { zoomToFitRing, type LngLat } from '../../lib/roof';
 import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
@@ -910,5 +911,77 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect(boite([])).toEqual([-0.4, -0.4, 10.4, 5.94]);
     expect(boite([[[10, 0], [20, 0], [20, 6], [10, 6]]])).toEqual([-0.4, -0.4, 10, 5.94]); // un pan accolé à l’est
     expect(avantToit(pan, plan, [], null)).toBeNull();
+  });
+});
+
+describe('L92M (M1) — le contexte graphique perdu puis rendu : la maison revient, ou l’échec est dit', () => {
+  // Comme MapLibre : la perte détruit le style ; au retour il revient SANS la couche personnalisée.
+  function atelierPerdable() {
+    const c = carteCamera();
+    const couches = new Set<string>();
+    const map = Object.assign(c.map as unknown as Record<string, unknown>, {
+      _maxCanvasSize: [4096, 4096], getLayer: (id: string) => couches.has(id) || undefined, isStyleLoaded: () => true, triggerRepaint: vi.fn(),
+      addLayer: vi.fn((k: { id: string; onAdd: () => void }) => { couches.add(k.id); k.onAdd(); }),
+    });
+    const renderScene = vi.fn();
+    const scene = sceneReprise(map as never, { customLayer: { id: 'rp9-3d', onAdd: vi.fn() }, renderScene });
+    (map.addLayer as (k: unknown) => void)(scene.customLayer);
+    const api = apiCamera(c.map, { anneaux: () => [rect(-7.6, 33.6, 12, 8)], azimut: () => 180, trace: () => false, dessinee: () => sceneDessinee(map) }, true);
+    const etats: string[] = [];
+    const prete = vi.fn();
+    api.modePresentation(true, { vue: 'client', cadrage: {}, surPrete: prete, surScene: (e) => etats.push(e) } as never);
+    const perdre = () => { couches.clear(); c.fire('webglcontextlost'); };
+    return { ...c, map, scene, renderScene, etats, prete, perdre, peindre: () => noterSceneDessinee(map, true) };
+  }
+  it('la vue n’est « prête » qu’une fois la maison peinte ; après une perte, la couche est reposée et le dernier rendu rejoué', () => {
+    vi.useFakeTimers();
+    try {
+      const a = atelierPerdable();
+      (a.scene.renderScene as (...x: unknown[]) => void)('doc', 12);
+      vi.advanceTimersByTime(1500);
+      expect(a.prete).not.toHaveBeenCalled(); // cadrée, mais rien de peint : jamais un pré vide montré comme prêt
+      a.peindre();
+      a.fire('idle'); // MapLibre : la carte au repos après l'image peinte
+      vi.advanceTimersByTime(1);
+      expect(a.prete).toHaveBeenCalledTimes(1);
+      a.perdre();
+      expect(a.etats).toEqual(['perdue']);
+      a.fire('webglcontextrestored');
+      expect((a.map.addLayer as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(2);
+      expect(a.renderScene.mock.calls).toEqual([['doc', 12], ['doc', 12]]);
+      a.peindre();
+      vi.advanceTimersByTime(3 * DELAI_RESTAURATION_GL_MS);
+      expect(a.etats).toEqual(['perdue', 'rendue']);
+    } finally { vi.useRealTimers(); }
+  });
+  it('un contexte jamais rendu, ou rendu sans que rien ne se peigne : l’échec est dit', () => {
+    vi.useFakeTimers();
+    try {
+      const jamais = atelierPerdable();
+      jamais.perdre();
+      vi.advanceTimersByTime(DELAI_RESTAURATION_GL_MS);
+      expect(jamais.etats).toEqual(['perdue', 'echec']);
+      const muet = atelierPerdable();
+      muet.perdre();
+      muet.fire('webglcontextrestored');
+      vi.advanceTimersByTime(2 * DELAI_RESTAURATION_GL_MS);
+      expect(muet.etats).toEqual(['perdue', 'echec']);
+    } finally { vi.useRealTimers(); }
+  });
+  it('une surface revenue à 1 px (limite lue à 0 pendant la perte) ne compte pas comme une image : limite et taille rendues', () => {
+    vi.useFakeTimers();
+    try {
+      const a = atelierPerdable();
+      a.map._maxCanvasSize = [0, 0];
+      a.map.resize.mockClear();
+      const gl = { canvas: { clientWidth: 390 }, drawingBufferWidth: 1, isContextLost: () => false };
+      noterSceneDessinee(a.map, true, gl as never);
+      expect(sceneDessinee(a.map)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(a.map._maxCanvasSize).toEqual([4096, 4096]);
+      expect(a.map.resize).toHaveBeenCalled();
+      noterSceneDessinee(a.map, true, { ...gl, drawingBufferWidth: 390 } as never);
+      expect(sceneDessinee(a.map)).toBe(true);
+    } finally { vi.useRealTimers(); }
   });
 });

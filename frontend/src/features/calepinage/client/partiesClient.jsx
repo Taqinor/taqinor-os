@@ -1,3 +1,4 @@
+import { SolDecor } from './DecorClient'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
@@ -60,8 +61,9 @@ export function PlanDessus({ plan }) {
 export function AttenteScene() {
   return (
     <div className="cal-client-attente" data-testid="client-attente" aria-hidden="true">
-      <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMax meet" focusable="false">
-        <path className="cal-client-attente-colline" d="M0 200V164c70-14 140-18 210-8s80 2 110-4v48z" />
+      {/* L92M (M4) — le ciel et les collines du décor, d'un bord à l'autre : dessinées avec la maison, elles s'arrêtaient net au bureau. */}
+      <SolDecor testid="client-attente-sol" />
+      <svg className="cal-client-attente-dessin" viewBox="68 58 184 120" preserveAspectRatio="xMidYMax meet" focusable="false">
         <path className="cal-client-attente-maison" d="M88 176V116h144v60z" />
         <path className="cal-client-attente-toit" d="M72 118L160 62l88 56z" />
       </svg>

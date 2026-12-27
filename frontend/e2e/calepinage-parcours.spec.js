@@ -1143,6 +1143,59 @@ test('Lot 90: vue client — aucune étiquette ni repère d’atelier sur la car
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+// L92M (M1, M2, M4) — « Montrer au client » quand le navigateur retire puis rend la carte graphique (iPhone) : la maison revient, à toute
+// étape du chargement ; jamais rendue, l'échec est DIT avec « Réessayer », lisible en entier (ni sous la barre du soleil, ni sous les chiffres).
+test('L92M: vue client — contexte graphique perdu : la maison revient, sinon le message est lisible', { tag: '@webkit' }, async ({ page, context }) => {
+  test.setTimeout(240_000)
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L92M'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L92M') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, (route) => repondreEnModifiant(route, (corps) => {
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-l92m', mapboxToken: null }
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}' }))
+  await page.addInitScript(sondeCarte)
+  const toile = page.locator('#rp9-map canvas')
+  const perdre = (rendre) => toile.evaluate(async (c, revient) => {
+    const perte = c.getContext('webgl2').getExtension('WEBGL_lose_context')
+    perte.loseContext()
+    if (revient) { await new Promise((r) => { setTimeout(r, 300) }); perte.restoreContext() }
+  }, rendre)
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const delai of [0, 800, 1050, 4000]) {
+    await page.goto(`/calepinage/${id}/client`)
+    await toile.waitFor({ state: 'attached', timeout: 60_000 })
+    await page.waitForTimeout(delai)
+    await perdre(true)
+    await expect(page.getByTestId('client-aide-geste'), `perte à ${delai} ms`).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => toile.evaluate((c) => {
+      const gl = c.getContext('webgl2')
+      return [Boolean(window.__carte440().getLayer('rp9-3d')), gl.isContextLost(), gl.drawingBufferWidth >= c.clientWidth]
+    }), { message: `perte à ${delai} ms : la maison est peinte à la taille de l’écran`, timeout: 20_000 }).toEqual([true, false, true])
+  }
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/calepinage/${id}/client`)
+    await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 60_000 })
+    await perdre(false)
+    const attente = page.getByTestId('client-attente-sol')
+    await expect(attente).toBeVisible()
+    expect(Math.round((await attente.boundingBox()).width), 'les collines de l’attente vont d’un bord à l’autre').toBe(width)
+    const avis = page.getByTestId('client-3d-retard')
+    await expect(avis).toBeVisible({ timeout: 30_000 })
+    const a = await avis.boundingBox()
+    for (const autre of ['client-soleil', 'client-tuiles', 'client-plan']) {
+      const b = await page.getByTestId(autre).boundingBox()
+      const dehors = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+      expect(dehors, `${width} px : le message ne touche pas ${autre} ${JSON.stringify([a, b])}`).toBe(true)
+    }
+    await avis.getByRole('button', { name: 'Réessayer' }).click()
+    await expect(page.getByTestId('client-aide-geste'), 'Réessayer rend la maison').toBeVisible({ timeout: 60_000 })
+  }
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 // Lot 52 (ACAL1725, téléphone court) — « Prêt à envoyer ? » avec QUINZE contrôles dont DOUZE à régler (≥ 9) : à 1440 × 900 la carte
 // ne tient plus (≈ 46 px par point déplié). Lot 67 : la liste ne rétrécit plus, c'est la COLONNE des contrôles qui défile (la page,
 // `.cal-coque-plein`, ne défile pas) ; le pied (devis) ne masque jamais la

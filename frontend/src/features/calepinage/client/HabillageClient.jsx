@@ -64,6 +64,8 @@ function useVueTroisQuarts(builderApi, essai, bureau) {
   const [pretPour, setPretPour] = useState(null)
   // L92L-1 — le cap de la caméra : celui de l'ouverture, puis celui que le doigt lui donne (au degré près).
   const [cap, setCap] = useState({ ouverture: undefined, vu: undefined })
+  // L92M (M1) — le contexte graphique perdu (iPhone) : la maison n'est plus à l'écran. `perdue` : l'attente ; `echec` : c'est dit.
+  const [scene, setScene] = useState('rendue')
   const disponible = typeof builderApi?.appliquerVue === 'function'
   const tenue = disponible && typeof builderApi.modePresentation === 'function'
   useEffect(() => {
@@ -77,13 +79,14 @@ function useVueTroisQuarts(builderApi, essai, bureau) {
     builderApi.modePresentation(true, {
       vue: 'client', cadrage: cadrageClient(bureau), surPrete: () => { if (vivant) setPretPour({ builderApi, essai }) },
       surCap: (c) => { if (vivant) setCap((avant) => ({ ouverture: avant.ouverture ?? c, vu: Math.round(c) })) },
+      surScene: (etat) => { if (vivant) setScene(etat) },
     })
     return () => { vivant = false; builderApi.modePresentation(false) }
   }, [builderApi, essai, disponible, tenue, bureau])
-  const pret = disponible && (!tenue || (pretPour?.builderApi === builderApi && pretPour?.essai === essai))
+  const pret = scene === 'rendue' && disponible && (!tenue || (pretPour?.builderApi === builderApi && pretPour?.essai === essai))
   // Lot 90 (B59) — l'aide « Glissez un doigt » n'est posée qu'une fois la vue prête : la maison est recadrée SOUS elle.
   useEffect(() => { if (pret && tenue) builderApi.cadrerToit?.(cadrageClient(bureau)) }, [pret, tenue, builderApi, bureau])
-  return { pret, tourne: tenue, cap }
+  return { pret, tourne: tenue, cap, perdue: scene === 'echec' }
 }
 
 /** J1 — la saison montrée suit l'état RÉEL : celle que le constructeur dit pressée, sinon (lecture de la journée :
@@ -175,8 +178,9 @@ export default function HabillageClient({
 }) {
   const [essai, setEssai] = useState(0)
   const bureau = useBureau()
-  const { pret, tourne, cap } = useVueTroisQuarts(builderApi, essai, bureau)
-  const retard = useTroisDEnRetard(pret, essai)
+  const { pret, tourne, cap, perdue } = useVueTroisQuarts(builderApi, essai, bureau)
+  const enRetard = useTroisDEnRetard(pret, essai)
+  const retard = enRetard || perdue
   useEteAMidi(pret, donnees.doc)
   useHorsVueClientInerte(noeudScene)
   // Le contexte déjà servi à l'atelier remonte à la vue client (puce) : aucune seconde lecture de design-context.
@@ -184,7 +188,8 @@ export default function HabillageClient({
   useEffect(() => { onRetard?.(retard) }, [retard, onRetard])
   // « Réessayer » : seulement ce qui a échoué — le démarrage de la 3D (relancé par la vue client) et la vue tenue ;
   // les tuiles déjà montrées restent.
-  const reessayer = () => { setEssai((n) => n + 1); onReessayer?.() }
+  // L92M (M1) — un contexte graphique qui n'est pas revenu ne se refait pas dans cette page : elle est rechargée.
+  const reessayer = () => { if (perdue) { window.location.reload(); return } setEssai((n) => n + 1); onReessayer?.() }
   // ACAL2023 / lot 23 — les chiffres sont ceux de l'étape Résultats (`donnees.tuiles`, `tuilesClient`) : le P50 de la simulation
   // à jour, sinon la conception courante servie ; aucune estimation lue sur le constructeur de l'atelier.
   const { tuiles } = donnees
