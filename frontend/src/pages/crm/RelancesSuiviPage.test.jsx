@@ -826,6 +826,22 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     expect(prise).toContainElement(dores()[0])
   })
 
+  it('les repères vont à la ligne d’exemple, même sans numéro, jamais à un vrai client joignable', async () => {
+    const tel = { canal: 'appel', lead_telephone: '+212600000001' }
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES,
+      results: [ligne(1, 10, tel), ligne(2, 11, tel), ligne(3, 12, { exemple: true, canal: 'appel', lead_telephone: '' })] } })
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    mount()
+    const repere = await waitFor(() => {
+      const el = document.querySelector('[data-aide="geste-noter-appel"]')
+      expect(el).not.toBeNull()
+      return el
+    })
+    expect(document.querySelectorAll('[data-aide="geste-noter-appel"]')).toHaveLength(1)
+    expect(repere.closest('li')).not.toBeNull()
+    expect(within(repere.closest('li')).queryByText('Exemple')).not.toBeNull()
+  })
+
   it('la croix la retire pour la session', async () => {
     servir(() => Promise.resolve({ data: moi.exemple }))
     const { unmount } = mount()

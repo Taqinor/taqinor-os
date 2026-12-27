@@ -849,7 +849,10 @@ export default function RelancesSuiviPage() {
   // PEM16 — la ligne de la file qui porte les ancres : la première à faire
   // qui offre Appeler et WhatsApp, à défaut la première à faire.
   const ouvertes = groupes.flatMap(([, liste]) => liste).filter((e) => e.statut === 'a_faire')
-  const etapeAncree = (ouvertes.find((e) => e.canal !== 'email' && e.lead_telephone) ?? ouvertes[0])?.id
+  // La fiche d'exemple d'abord : on ne désigne jamais un vrai client pour s'exercer.
+  const joignable = (e) => e.canal !== 'email' && e.lead_telephone
+  const etapeAncree = (ouvertes.find((e) => e.exemple && joignable(e)) ?? ouvertes.find((e) => e.exemple)
+    ?? ouvertes.find(joignable) ?? ouvertes[0])?.id
 
   // PEM28 — « N leads dans votre file » : ce qu'il reste à faire, la fiche
   // d'exemple à part. Dit seulement quand la file affichée est la sienne.
