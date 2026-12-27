@@ -11,6 +11,7 @@ import {
   VEILLE_PROPOSEE_APRES_JOURS, composerPayload, envoyerFait,
   confirmerReporter, confirmerSauter, confirmerPiece,
 } from './envoiFait'
+import { nommerErreurs, nommerRefus } from './refusGeste'
 import BarreGestes from './BarreGestes'
 import EnteteEtape from './EnteteEtape'
 import PanneauFait from './PanneauFait'
@@ -429,7 +430,8 @@ export default function RelanceEtapeRow({
   // corps `{erreurs: {champ: message}}` qu'un 400 : on lit les deux.
   const afficherRefus = (err) => {
     const statut = err?.response?.status
-    const erreurs = (statut === 400 || statut === 409) ? err?.response?.data?.erreurs : null
+    const erreurs = nommerErreurs((statut === 400 || statut === 409) ? err?.response?.data?.erreurs : null,
+      panel === 'reporter' ? 'Reporter au' : 'Rappeler le')
     const champ = erreurs?.outcome || erreurs?.reponse || erreurs?.etape
     if (champ) setErreurOutcome(champ)
     // CAD27 — la date refusée par le serveur s'affiche SOUS son champ.
@@ -442,7 +444,7 @@ export default function RelanceEtapeRow({
     // CIQ509 — la raison d'attente refusée s'affiche SOUS son sélecteur.
     if (erreurs?.raison_attente) setErreurRaison(erreurs.raison_attente)
     // CADV119 — le frein refusé (409) s'affiche SOUS son sélecteur, le choix reste.
-    if (erreurs?.frein_principal) setErreurFrein(REFUS_FREIN_DECISION)
+    if (erreurs?.frein_principal) setErreurFrein(nommerRefus('Frein principal', REFUS_FREIN_DECISION))
     // CAD63 — la langue refusée s'affiche SOUS sa case.
     if (erreurs?.langue) setErreurLangue(erreurs.langue)
     // SUIVI-REFUS — Fait, Sauter et Reporter passent ici, et le parent ne
