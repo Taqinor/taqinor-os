@@ -258,9 +258,9 @@ function douter(state, envoyees) {
 const memeValeur = (a, b) => canonEq(a, b) || canonEq(String(a ?? '').trim(), String(b ?? '').trim())
 
 // Ce qui se garde en session : la seule saisie à enregistrer, et les doutes. Un envoi en route y compte déjà comme perdu
-// (`enRoute`) : si la page est rechargée, sa réponse n'arrivera jamais. Hors rechargement, seul compte ainsi celui dont un
-// brouillon ATTEND la réponse : le repère de ce brouillon n'est écrit nulle part ailleurs, et la fiche rouverte sur une autre
-// valeur du serveur le prendrait pour une saisie.
+// (`enRoute`) : si la page est rechargée, sa réponse n'arrivera jamais. Hors rechargement, seul compte ainsi celui dont le
+// champ a été remis à son repère pendant le vol, parti d'ici ou d'ailleurs : ce repère n'est écrit nulle part ailleurs, et la
+// fiche rouverte sur une autre valeur du serveur le prendrait pour une saisie.
 // Un repère ramené par la relecture (`state.ramenees`, cf. `accueillir`) sur une fiche qui attend encore un geste n'est pas
 // une saisie : il se garde comme doute `remise`. L'ouverture suivante relira avant de le reproposer — d'ici là un collègue
 // a pu écrire, et sa valeur resterait.
@@ -269,7 +269,7 @@ export const brouillonAGarder = (state) => Object.fromEntries(
   dirtyKeys(state).filter((k) => !rameneeSansGeste(state, k)).map((k) => [k, state.draft[k]]))
 export function doutesAGarder(state, enRoute = false) {
   const comptes = Object.fromEntries(Object.entries({ ...state.ailleurs, ...state.inflight })
-    .filter(([k]) => enRoute || decision(state, k) === 'attendre'))
+    .filter(([k]) => enRoute || (has(state.draft, k) && canonEq(state.draft[k], repereDe(state, k)))))
   const reste = (envois) => envois && Object.fromEntries(Object.entries(envois).filter(([k]) => !has(comptes, k)))
   const etat = { ...state, doutes: douter(state, comptes), inflight: reste(state.inflight), ailleurs: reste(state.ailleurs) }
   const remises = aVerifier(etat)
@@ -321,6 +321,10 @@ function accueillir(avant, suivant, res, { encore = false, envoyees = null, anci
     restored: suivant.restored || (ramenee && !suivant.touched),
   })
 }
+
+// `fiche` a été lue après que le serveur a rangé `res` : sa date de modification est plus récente.
+const lueApres = (fiche, res) => res?.date_modification != null && fiche?.date_modification != null
+  && res.date_modification < fiche.date_modification
 
 // Après une panne, plus rien à enregistrer : la fiche n'est plus en erreur. (Un refus, lui, se lève par `REFUS_RESOLU`.)
 function apaiser(state) {
@@ -934,12 +938,15 @@ export function reducer(state, action) {
       // Tapée ici et une autre écriture du champ suit : elle la remplacera, la saisie reste donc à enregistrer.
       const fait = (k) => has(valeurs, k) && JSON.stringify(state.draft[k]) === JSON.stringify(valeurs[k])
         && !(has(ailleurs, k) && !state.aConfirmer?.includes(k))
+      // Rangée AVANT la fiche tenue (`date_modification`) : cette fiche a été lue après l'écriture, c'est elle qui dit ce que le
+      // serveur porte. La réponse ne la remplace pas, et un doute se juge contre elle — jamais contre une fiche plus ancienne.
+      const vue = lueApres(state.server, res) ? state.server : res
       const suivant = accueillir(state, {
         ...state,
         ailleurs,
-        server: fusionnerServeur(state.server, res),
+        server: vue === res ? fusionnerServeur(state.server, res) : state.server,
         draft: Object.fromEntries(Object.entries(state.draft).filter(([k]) => !fait(k))),
-      }, res, { encore: action.encore, envoyees: valeurs, ancienne: true })
+      }, vue, { encore: action.encore, envoyees: valeurs, ancienne: true })
       return { ...suivant, restored: suivant.restored && isDirty(suivant) }
     }
 
