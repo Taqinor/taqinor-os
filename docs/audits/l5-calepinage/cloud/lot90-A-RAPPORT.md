@@ -11,6 +11,13 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
   demandait la date de mise en service à la base pour chaque devis de la liste, même sans prestation. Elle n'est plus lue que
   si l'ancienne et la nouvelle règle se contredisent. Rejoué : `test_yopsb13_devis_query_budget`, 10 tests, OK, fichier non
   modifié ; avant : `27 != 51`.
+- **Rouge `api-fuzz-pr (1)`, `POST devis/{id}/dupliquer-variante/` : corrigé ; le 500 existe déjà sur `origin/main`.** Rejoué sur
+  les deux codes, base semée comme la CI (`seed_demo`, `seed_catalogue`) : sur les devis semés, 201 ; dès qu'une ligne n'a pas de quantité
+  (titre, note, quantité vide) et que le devis s'ajuste ligne par ligne, 500 sur `main` comme ici (`TypeError` dans
+  `lignes.porter_quantite`). Le lot n'y est pour rien. Le journal du serveur de la CI n'a pas pu être lu (hôte fermé ici) : c'est le seul 500 trouvé
+  parmi 137 états essayés avec le corps du fuzz. Après : la ligne sans quantité est recopiée telle quelle, 201. Test :
+  `ventes/tests/test_qj15_variants.py::TestDupliquerVariante::test_lot90_une_ligne_sans_quantite_se_recopie_telle_quelle`, rouge sans
+  le correctif. Aucune exception ajoutée au fuzz.
 - **A50 : ma coupure C8 fuyait sur des devis déjà envoyés. Corrigé, rien n'avait été mis en ligne.** Détail en A50.
 - **A49 : ACAL440 n'est pas tenue sur ma pile** : médianes 224, 240 et 232 ms pour un seuil de 200 ms. Détail en A49.
 - **C8, chiffre client faux, déjà vrai sur `origin/main`** (test rouge joué sur 133d81852c : 20 panneaux comptés pour 18
