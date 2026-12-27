@@ -1,70 +1,22 @@
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation  # noqa: F401
 
-from django.db.models import BooleanField as ModelBooleanField  # noqa: F401
-from django.db.models import CharField as ModelCharField  # noqa: F401
-from django.db.models import DecimalField as ModelDecimalField  # noqa: F401
-from django.db.models import TextField as ModelTextField  # noqa: F401
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from rest_framework.validators import UniqueValidator  # noqa: F401
 
-from core.champs_stricts import (  # noqa: F401
-    BooleenStrict, ChaineStricte, ChampsStrictsBornesMixin, ChampsStrictsMixin,
-    DecimalSouple, IdInconnu404Mixin,
+from core.champs_stricts import (
+    ChampsStrictsBornesMixin, ChampsStrictsMixin, IdInconnu404Mixin,
 )
-from core.conflit_etat import ConflitEtat  # noqa: F401
-from core.jetons import SansJetonMixin  # noqa: F401
 from core.parseurs import ObjetJSON
-from core.mixins import SameCompanyFKSerializerMixin, VerrouOptimisteSerializerMixin  # noqa: F401
-from core.serializers import (  # noqa: F401
-    model_is_company_scoped,
-    request_company_id,
-    scope_related_field,
-)
-from drf_spectacular.drainage import set_override  # noqa: F401
 
-from .champs_lead import (  # noqa: F401
-    LienMaps, ListeJours, ListeMois, PeriodeFacture, ReleveConso, TrancheDeclaree,
-    schema_cos_phi,
-)
 from .params_requete import UniciteEn409Mixin
-from .champs_api import (  # noqa: F401
-    MAPPING_DATE_HEURE_RFC3339, MAPPING_TEXTE_STRICT, CoordonneeGps,
-    DateHeureRfc3339,
+from .champs_api import (
+    MAPPING_DATE_HEURE_RFC3339, CoordonneeGps, DateHeureRfc3339,
 )
-from .models import (  # noqa: F401
-    Appointment, Client, Lead, LeadActivity, PointContact, SavedView, SiteProfile,
-    WebsiteLeadPayload,
+from .models import Appointment, PointContact, SavedView, SiteProfile
+from .serializers_communs import (
+    _CurrentCompanyDefault, _LeadEnPorteeMixin, _ClientEnPorteeMixin,
 )
-from .devis_auto import (  # noqa: F401
-    catalogue_ci, champs_manquants_detail, champs_requis, message_manquants,
-    mode_pompe_du_lead, source_conso, visite_avant_devis,
-    leads_a_point_eau_valide, visite_point_eau_avant_devis)
-from .scoring import compute_score, score_label, score_reasons  # noqa: F401
-import logging
-from apps.customfields.serializers import ChampsPersonnalisesField  # noqa: F401
-from .serializers_communs import (  # noqa: F401
-    LEAD_PII_FIELDS, PII_MASQUE, pii_masquee_pour, masquer_pii_dict,
-    _CurrentCompanyDefault, _CompanyScopedRelationsMixin, LEAD_INTROUVABLE,
-    _LeadEnPorteeMixin, CLIENT_INTROUVABLE, _ClientEnPorteeMixin,
-    _CompanyScopedUniqueValidator, _scope_unique_validators, LeadDecimalField,
-    MOTIF_JOURS_IRRIGATION, _JoursIrrigationField, _PuissanceKwField,
-    CosPhiLead, CHAMPS_LEAD_EXACTS,
-)
-from .serializers_journal import (  # noqa: F401
-    masquer_valeurs_chatter, LeadActivitySerializer,
-)
-from .serializers_referentiels import (  # noqa: F401
-    _tag_en_usage, _motif_en_usage, LeadTagSerializer, MotifPerteSerializer,
-    CanalSerializer, WebsiteLeadPayloadSerializer,
-)
-from .serializers_lead import (  # noqa: F401
-    _LIBELLES_SEGMENT, _SEGMENTS_PRO, _message_incoherence,
-    incoherence_segment, _MSG_JOURS_IRRIGATION, _MSG_PUISSANCE_SOUSCRITE,
-    LeadSerializer,
-)
-
-logger = logging.getLogger(__name__)
+# Lu par records/tests.py et core/tests (autres applications).
+from .serializers_lead import LeadSerializer  # noqa: F401
 
 
 def nom_affichable_lead(lead) -> str:

@@ -21,11 +21,13 @@ from .models import (
     LeadActivity, Lead, LeadTag, MotifPerte, Canal, SavedView, SiteProfile,
     WebsiteLeadPayload,
 )
-from .serializers import (
-    LeadSerializer, LeadActivitySerializer, LeadTagSerializer, MotifPerteSerializer,
-    CanalSerializer, _tag_en_usage, _motif_en_usage, SiteProfileSerializer,
-    WebsiteLeadPayloadSerializer, SavedViewSerializer,
+from .serializers_lead import LeadSerializer
+from .serializers_journal import LeadActivitySerializer
+from .serializers_referentiels import (
+    LeadTagSerializer, MotifPerteSerializer, CanalSerializer, _tag_en_usage,
+    _motif_en_usage, WebsiteLeadPayloadSerializer,
 )
+from .serializers import SiteProfileSerializer, SavedViewSerializer
 from .exemple_prise_en_main import refuser_champs_figes, refuser_piece_exemple
 from .exemple_views import ExempleDuLead, _leads_avec_jointures
 from .actions_crud import READ_ACTIONS, WRITE_ACTIONS, _PorteeEnfantsMixin, _RepliIsAdminMixin
@@ -807,7 +809,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         from apps.ventes.utils.whatsapp import build_wa_url
 
         from .models import LeadActivity
-        from .serializers import pii_masquee_pour
+        from .serializers_communs import pii_masquee_pour
         from .cadence_messages import garde_contact_du_lead, message_resume_associe
 
         if pii_masquee_pour(request.user):
@@ -1464,7 +1466,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         record(AuditLog.Action.EXPORT,
                detail=f'Export leads (.xlsx) — {len(ids)} ligne(s)')
         # ACRM4 — sans ``client_pii_voir`` : export sans colonnes PII.
-        from .serializers import pii_masquee_pour
+        from .serializers_communs import pii_masquee_pour
         return export_leads_xlsx(
             leads, masquer_pii=pii_masquee_pour(request.user))
 

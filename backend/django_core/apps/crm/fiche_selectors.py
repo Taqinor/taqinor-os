@@ -646,7 +646,7 @@ def lead_chatter_envelope(lead, user=None):
     rendu HISTORIQUE strictement inchangé. TOUTE surface HTTP qui exposera
     cette enveloppe DOIT passer l'utilisateur de la requête.
     """
-    from .serializers import masquer_valeurs_chatter
+    from .serializers_journal import masquer_valeurs_chatter
 
     rows = lead.activites.select_related('user').all()
     sortie = []

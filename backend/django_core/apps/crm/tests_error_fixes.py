@@ -177,7 +177,7 @@ class TestGpsValidation(TestCase):
         lead.full_clean()  # ne lève pas
 
     def test_serializer_rejects_out_of_range(self):
-        from apps.crm.serializers import LeadSerializer
+        from apps.crm.serializers_lead import LeadSerializer
         ser = LeadSerializer(data={
             'nom': 'Bad', 'gps_lat': '120', 'gps_lng': '0'})
         self.assertFalse(ser.is_valid())

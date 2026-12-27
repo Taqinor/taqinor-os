@@ -33,7 +33,7 @@ def _refus_pii_whatsapp(request):
     (``phone``, ``wa_url``) : refusé 403 ``droit_manquant`` sans
     ``client_pii_voir``, exactement comme ``resume_associe``. ``None`` si
     l'appelant a le droit."""
-    from .serializers import pii_masquee_pour
+    from .serializers_communs import pii_masquee_pour
     if not pii_masquee_pour(request.user):
         return None
     return Response(

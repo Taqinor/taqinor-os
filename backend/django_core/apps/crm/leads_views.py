@@ -14,7 +14,9 @@ from rest_framework.throttling import ScopedRateThrottle
 from core.passe_outre import memoriser_requete
 from core.viewsets import CompanyScopedModelViewSet
 from .models import Lead, PointContact
-from .serializers import LeadSerializer, PointContactSerializer, masquer_pii_dict
+from .serializers_lead import LeadSerializer
+from .serializers import PointContactSerializer
+from .serializers_communs import masquer_pii_dict
 from .actions_crud import READ_ACTIONS, _PorteeEnfantsMixin
 from . import activity
 from . import schema_docs as sd

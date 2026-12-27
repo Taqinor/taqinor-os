@@ -1326,7 +1326,7 @@ class ScissionGoldenEcrituresTests(TestCase):
             ['actuel', 'code', 'lock_version'])
 
     def test_roles(self):
-        from apps.crm.serializers import PII_MASQUE
+        from apps.crm.serializers_communs import PII_MASQUE
         rendus = self._rejouer(self._scenes_roles())
 
         def corps(compte, geste):
