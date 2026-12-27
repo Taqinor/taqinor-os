@@ -1350,7 +1350,7 @@ export default function LeadsPage() {
         {/* VX186 — Suspense autour des vues lazy uniquement (Kanban reste
             synchrone, jamais de flash sur le rendu par défaut). */}
         <Suspense fallback={<div className="lp-view-loading"><Spinner /> Chargement de la vue…</div>}>
-          {view === 'liste' && <ListView {...viewProps} />}
+          {view === 'liste' && <ListView {...viewProps} filtres={filters} />}
           {view === 'calendrier' && <CalendarView {...viewProps} />}
           {view === 'graphique' && (
             <ChartsView

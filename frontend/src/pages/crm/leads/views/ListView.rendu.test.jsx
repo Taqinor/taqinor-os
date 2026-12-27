@@ -443,6 +443,39 @@ describe('ListView — plafond d’affichage', () => {
   }, 120000)
 })
 
+describe('ListView — le plafond reste en place quand un lead change', () => {
+  const montees = () => document.querySelectorAll('tr.lv-row').length
+  const fiches = Array.from({ length: 401 }, (_, i) => lead(i + 1))
+  const page = (props) => (
+    <Provider store={magasin()}>
+      <ThemeProvider>
+        <MemoryRouter><ConfirmProvider><ListView onRefetch={vi.fn()} {...props} /></ConfirmProvider></MemoryRouter>
+      </ThemeProvider>
+    </Provider>
+  )
+
+  it('400 lignes restent montées après un changement d’étape ; filtre, ordre et groupe repartent à 200', async () => {
+    const filtres = { q: '' }
+    const vue = render(page({ leads: fiches, filtres }))
+    fireEvent.click(screen.getByText('Charger plus (201 restants)'))
+    expect(montees()).toBe(400)
+
+    const changees = fiches.map((f) => (f.id === 3 ? { ...f, stage: PIPELINE_STAGES[1] } : f))
+    vue.rerender(page({ leads: changees, filtres }))
+    expect(montees()).toBe(400)
+
+    const encore = () => fireEvent.click(screen.getByText('Charger plus (201 restants)'))
+    vue.rerender(page({ leads: changees, filtres: { q: 'Fiche' } }))
+    expect(montees()).toBe(200)
+    encore()
+    vue.rerender(page({ leads: changees, filtres: { q: 'Fiche' }, tri: 'ancien' }))
+    expect(montees()).toBe(200)
+    encore()
+    fireEvent.click(screen.getByText('Par étape'))
+    expect(montees()).toBeLessThanOrEqual(201)
+  }, 180000)
+})
+
 describe('ListView — ligne au clavier', () => {
   const monterUne = (props = {}) => {
     const onOpenLead = vi.fn()

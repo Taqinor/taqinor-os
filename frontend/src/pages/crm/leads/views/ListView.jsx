@@ -646,6 +646,8 @@ export default function ListView({
   selected = new Set(), onToggleSelect, onToggleAll, onInlineSave, onMarkPerdu,
   // Ordre fondateur 2026-09-01 — tri global (FilterBar) ; défaut : récent.
   tri = 'recent',
+  // Filtres de la page : avec le tri et le groupe, eux seuls remettent le plafond.
+  filtres,
 }) {
   const dispatch = useDispatch()
   const { confirm } = useConfirmDialog()
@@ -901,11 +903,12 @@ export default function ListView({
   const chargerPlus = () => setLimiteRendu((n) => n + LIST_RENDER_CAP)
   // Un changement de tri/filtre/groupe repart du premier palier (sinon on
   // garderait « 400 lignes montées » sur une liste qui n'en a plus que 12).
+  // Un lead modifié (nouveau tableau `leads`) garde les lignes déjà montées.
   // Remise au 1er palier quand le tri/filtre/groupe change : reinitialisation
   // ponctuelle d'un plafond d'affichage, jamais une cascade (la valeur posee
   // est une constante, elle ne peut pas re-declencher l'effet).
   // eslint-disable-next-line react-hooks/set-state-in-effect -- remise du plafond d'affichage au 1er palier (constante, pas de cascade) (D-ENF22)
-  useEffect(() => { setLimiteRendu(LIST_RENDER_CAP) }, [sort, tri, listGroup, leads])
+  useEffect(() => { setLimiteRendu(LIST_RENDER_CAP) }, [sort, tri, listGroup, filtres])
   const rendus = useMemo(() => sorted.slice(0, limiteRendu), [sorted, limiteRendu])
   const restants = Math.max(0, sorted.length - limiteRendu)
 
