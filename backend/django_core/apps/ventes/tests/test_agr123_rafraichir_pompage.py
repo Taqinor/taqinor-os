@@ -646,9 +646,12 @@ class PoseReellePompageTests(_Base):
             pompage.rafraichir_etude_pompage_devis(devis, force=True)
             devis.refresh_from_db()
             lu = api.post('/api/django/ventes/etude-pompage/preview/', {**corps, 'devis': devis.pk}, format='json').data
+            nu = api.post('/api/django/ventes/etude-pompage/preview/', {'devis': devis.pk}, format='json').data
             pages = [moteur.render_html_for(build_quote_data(devis, {'pdf_mode': mode}))
                      for mode in ('full', 'onepage')]
         m3 = devis.etude_params['m3_jour']
+        # Lot 92 : ouvert par « ?edit= », l'écran n'envoie aucun nombre de panneaux ; il lit les mêmes lignes.
+        self.assertEqual((nu['champ'], nu['production']), (lu['champ'], lu['production']))
         self.assertEqual(lu['champ']['nb_panneaux'], 12)
         self.assertEqual(lu['production']['m3_jour_mois'][lu['conception']['mois_critique'] - 1], m3)
         self.assertEqual(lu['couverture_pct_mois'], devis.etude_params['couverture_pct_mois'])
