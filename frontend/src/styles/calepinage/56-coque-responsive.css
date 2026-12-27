@@ -1842,7 +1842,7 @@
   .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur-valeur { white-space: nowrap; }
   /* Résultats : « Mois par mois » et « Du soleil au réseau » prennent la hauteur de leur contenu (« Poussière – 3,0 % » n'est plus coupé). */
   .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 auto; min-height: 448px; max-height: none; grid-template-rows: none; }
-  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { min-height: 0; overflow: visible; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { height: auto; min-height: 0; overflow: visible; } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { height: auto; min-height: 0; overflow: visible; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 220px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 40px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste[data-poste='soleil'],
