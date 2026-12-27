@@ -542,6 +542,7 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                                     ('Pose', 1, 'sans'), ('Pose', 1, 'avec'), ('Câble', 60, '')))):
             for nom, quantite, variante in lignes:
                 devis.lignes.create(designation=nom, quantite=quantite, prix_unitaire=1, variante=variante)
+
         def dites():
             return [tuple(li[cle] for cle in ('designation', 'avant', 'apres', 'prix_avant', 'prix_apres', 'variante'))
                     for li in lignes_changees(v1, v2)]
