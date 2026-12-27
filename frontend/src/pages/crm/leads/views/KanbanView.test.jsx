@@ -1,10 +1,11 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, cleanup, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import LeadCard from './LeadCard'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import KanbanView from './KanbanView'
-import { PIPELINE_STAGES, NEW_STAGE, COLD_STAGE } from '../../../../features/crm/stages'
+import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE } from '../../../../features/crm/stages'
+import { ConfirmProvider } from '../../../../providers/ConfirmProvider'
 import { refusEtape } from '../../../../features/crm/raisonsFroid'
 
 // ERR-ACVI9-KANBAN-FROID — le vrai DndContext, dont on capte `onDragEnd` : un
@@ -305,5 +306,159 @@ describe('D-CHL5-61 — client qui ne veut plus être contacté : la carte', () 
     expect(container.querySelector('.kb-quick-wa')).toBeNull()
     expect(getByRole('img', { name: 'Ce client ne veut plus être contacté : pas de message WhatsApp.' })).toBeInTheDocument()
     expect(container.querySelector('.kb-quick-tel')).not.toBeNull()
+  })
+})
+
+/* Gel du board : colonnes, compteurs, glisser à la souris, menu et téléphone. */
+describe('KanbanView — colonnes et compteurs', () => {
+  afterEach(() => { localStorage.clear() })
+  const colonnes = () => screen.getAllByRole('region', { name: /^Étape / })
+  const fiches = () => [
+    lead({ id: 11, nom: 'Alpha', stage: PIPELINE_STAGES[0] }),
+    lead({ id: 12, nom: 'Bravo', stage: PIPELINE_STAGES[0] }),
+    lead({ id: 13, nom: 'Charlie', stage: PIPELINE_STAGES[2] }),
+  ]
+  const attendu = (cle) => fiches().filter((l) => l.stage === cle).length
+
+  it('une colonne par étape, dans l’ordre et avec les libellés de stages.js, même vide', () => {
+    render(<KanbanView leads={fiches()} users={[]} />)
+    expect(colonnes().map((c) => c.querySelector('.kb-col-title').textContent))
+      .toEqual(PIPELINE_STAGES.map((cle) => STAGE_LABELS[cle]))
+  })
+
+  it('chaque colonne compte ses fiches, en texte et dans son nom accessible', () => {
+    render(<KanbanView leads={fiches()} users={[]} />)
+    colonnes().forEach((col, i) => {
+      const cle = PIPELINE_STAGES[i]
+      const n = attendu(cle)
+      expect(col.querySelector('.kb-col-count').textContent).toBe(String(n))
+      expect(col.getAttribute('aria-label'))
+        .toMatch(new RegExp(`^Étape ${STAGE_LABELS[cle]} — ${n} leads?$`))
+      expect(within(col).queryByText('Déposer un lead ici') !== null).toBe(n === 0)
+    })
+  })
+
+  it('une colonne repliée cache ses cartes et garde son compteur, même après remontage', () => {
+    render(<KanbanView leads={fiches()} users={[]} />)
+    const libelle = STAGE_LABELS[PIPELINE_STAGES[0]]
+    fireEvent.click(screen.getByRole('button', { name: `Replier la colonne ${libelle}` }))
+    expect(screen.queryByText('Alpha')).toBeNull()
+    cleanup()
+    render(<KanbanView leads={fiches()} users={[]} />)
+    expect(screen.queryByText('Alpha')).toBeNull()
+    expect(colonnes()[0].querySelector('.kb-col-count').textContent).toBe('2')
+    expect(screen.getByRole('button', { name: `Déplier la colonne ${libelle}` })).toBeInTheDocument()
+  })
+})
+
+// Glisser à la SOURIS : le vrai MouseSensor de dnd-kit. jsdom ne met rien en
+// page, on donne donc un rectangle à chaque colonne (300 px par étape).
+describe('KanbanView — glisser à la souris', () => {
+  const rectOrigine = Element.prototype.getBoundingClientRect
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = rectOrigine
+    localStorage.clear()
+  })
+
+  // La copie qui suit le pointeur (DragOverlay, hors colonnes) reçoit le
+  // rectangle de la carte d'origine : c'est lui que dnd-kit compare aux colonnes.
+  function placer(depuisIndex) {
+    Element.prototype.getBoundingClientRect = function rect() {
+      const colonnes = [...document.querySelectorAll('section[aria-label^="Étape "]')]
+      const col = this.closest('section[aria-label^="Étape "]')
+      const i = col ? colonnes.indexOf(col) : -1
+      const carte = this.closest('[data-lead-id]')
+        || (!col && (this.querySelector('article.kb-card') || this.closest('article.kb-card')))
+      const [x, y, width, height] = carte ? [(i < 0 ? depuisIndex : i) * 300 + 10, 10, 260, 100]
+        : col ? [i * 300, 0, 290, 600] : [0, 0, 0, 0]
+      return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height, toJSON() {} }
+    }
+  }
+  const souffle = () => new Promise((r) => { setTimeout(r, 30) })
+
+  async function glisser(nom, versIndex, { depuisIndex }) {
+    const carte = screen.getByText(nom).closest('[data-lead-id]')
+    const depart = { clientX: depuisIndex * 300 + 100, clientY: 50 }
+    const arrivee = { clientX: versIndex * 300 + 100, clientY: 50 }
+    fireEvent.mouseDown(carte, { button: 0, ...depart })
+    fireEvent.mouseMove(document, { clientX: depart.clientX + 10, clientY: 50 })
+    await souffle()
+    fireEvent.mouseMove(document, arrivee)
+    await souffle()
+    fireEvent.mouseUp(document, arrivee)
+    await souffle()
+  }
+
+  function monterBoard(stage) {
+    const onChangeStage = vi.fn()
+    const fiche = lead({ id: 21, nom: 'Delta', stage })
+    render(
+      <ConfirmProvider>
+        <KanbanView leads={[fiche]} users={[]} onChangeStage={onChangeStage} />
+      </ConfirmProvider>,
+    )
+    placer(PIPELINE_STAGES.indexOf(stage))
+    return { onChangeStage, fiche }
+  }
+
+  it('en avant : enregistré sans question', async () => {
+    const { onChangeStage, fiche } = monterBoard(PIPELINE_STAGES[1])
+    await glisser('Delta', 2, { depuisIndex: 1 })
+    await waitFor(() => expect(onChangeStage).toHaveBeenCalledWith(
+      fiche, PIPELINE_STAGES[2], { confirmeRecul: false, parcRaison: undefined }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('en arrière : une question nomme la fiche et les deux étapes ; « Annuler » n’enregistre rien', async () => {
+    const { onChangeStage } = monterBoard(PIPELINE_STAGES[2])
+    await glisser('Delta', 1, { depuisIndex: 2 })
+    const dialogue = await screen.findByRole('alertdialog')
+    expect(dialogue).toHaveTextContent(
+      `Ramener « Delta » de ${STAGE_LABELS[PIPELINE_STAGES[2]]} à ${STAGE_LABELS[PIPELINE_STAGES[1]]} ?`)
+    expect(onChangeStage).not.toHaveBeenCalled()
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(onChangeStage).not.toHaveBeenCalled()
+  })
+
+  it('en arrière confirmé : enregistré avec le marqueur confirmeRecul', async () => {
+    const { onChangeStage, fiche } = monterBoard(PIPELINE_STAGES[2])
+    await glisser('Delta', 1, { depuisIndex: 2 })
+    const dialogue = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Ramener' }))
+    await waitFor(() => expect(onChangeStage).toHaveBeenCalledWith(
+      fiche, PIPELINE_STAGES[1], { confirmeRecul: true, parcRaison: undefined }))
+  })
+
+  it('lâcher dans la même colonne n’enregistre rien', async () => {
+    const { onChangeStage } = monterBoard(PIPELINE_STAGES[1])
+    await glisser('Delta', 1, { depuisIndex: 1 })
+    expect(onChangeStage).not.toHaveBeenCalled()
+  })
+})
+
+describe('KanbanView — menu de la carte et téléphone', () => {
+  it('le menu propose les gestes câblés (jamais « Archiver » depuis le board) et « Ouvrir » ouvre la fiche', async () => {
+    const onOpenLead = vi.fn()
+    const fiche = lead({ id: 31, nom: 'Echo' })
+    render(<KanbanView leads={[fiche]} users={[]} onOpenLead={onOpenLead}
+      onPlanifierRelance={vi.fn()} onMarkPerdu={vi.fn()} />)
+    const bouton = screen.getByRole('button', { name: 'Actions du lead Echo' })
+    fireEvent.pointerDown(bouton, { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.map((i) => i.textContent.trim()))
+      .toEqual(['Ouvrir', 'Planifier une relance', '✗ Marquer perdu'])
+    fireEvent.click(items[0])
+    expect(onOpenLead).toHaveBeenCalledWith(fiche)
+  })
+
+  it('le téléphone est un lien tel: qui n’ouvre pas la fiche', () => {
+    const onOpenLead = vi.fn()
+    render(<KanbanView leads={[lead({ id: 32, nom: 'Foxtrot', telephone: '06 00 00 00 00' })]}
+      users={[]} onOpenLead={onOpenLead} />)
+    const lien = screen.getByRole('link', { name: 'Appeler Foxtrot' })
+    expect(lien).toHaveAttribute('href', 'tel:0600000000')
+    fireEvent.click(lien)
+    expect(onOpenLead).not.toHaveBeenCalled()
   })
 })
