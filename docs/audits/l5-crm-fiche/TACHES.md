@@ -1044,6 +1044,12 @@ Fusionnés : E01 (PR 1771), E02 (PR 1772), S01 (PR 1773, 14:13 UTC ; L5F-002 et 
 Corrections de gel demandées aux sessions : comparaison des ensembles de clés dans `_ecarts` (PR 1773) ; captures par rôle étendues (L5F-005) ; liste des champs suivis écrite en clair (L5F-083, reste ouverte jusque-là).
 Comportements actuels surprenants, figés tels quels, chacun à transformer en tâche DÉFAUT après accord sur la règle voulue :
 - Après une sortie de « Signé », le journal dit le chantier défait mais la réponse le montre encore signé (`installations/selectors.py::installation_summaries_for_devis` ignore l'état annulé : sélecteur d'une autre application).
+- Une opposition cochée à la création n'est pas inscrite au registre de consentement (`leads_creation.py::creer_lead_saisi`), alors que la modification l'inscrit (`fiche_ecritures.py`, l. 270-280). Trouvé par le relecteur des branches S05, S07, E19, E58.
+- Carte de la vue par étape, « Marquer perdu » : la touche Espace est avalée par le glisser au clavier (« Trop cher » devient « Tropcher »).
+- `?score=froid` ne filtre rien (seul « chaud » agit).
+- Un lead perdu sort de la prévision même avec `?perdus=avec`.
+- La boîte « Express » n'a pas de nom accessible et son titre garde un emoji.
+- Corriger le délai de premier contact (lot S05) change par ricochet l'alerte Meta (`adsengine/alerts.py`, l. 418-456) : perdus et opposés n'y sont plus signalés. À dire dans la PR du lot.
 - `prochaine_touche_at` reste daté après la sortie de « Signé ».
 - Les refus 409 portent tantôt le code `state_conflict`, tantôt `api_error`.
 - Supprimer ou épingler n'écrit rien au journal.
