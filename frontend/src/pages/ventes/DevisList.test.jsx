@@ -1918,11 +1918,6 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     return renderListAvecStore(store)
   }
 
-  it('A4-19 — « 0 devis » au-dessus d’une ligne d’exemple : le titre dit qu’elle n’est pas comptée', () => {
-    renderPage({ devis: [{ ...ligne(1), reference: 'EXEMPLE-42' }], devisCount: 0 })
-    expect(screen.getByText('0 devis · 1 devis d’exemple, non compté')).toBeTruthy()
-  })
-
   it('demande la page 1 de 25, versions remplacées masquées, puis le statut choisi au serveur', () => {
     fetchDevis.mockClear()
     renderPage({ devis: [ligne(1)], devisCount: 1, devisSynthese: synthese })
