@@ -16,8 +16,10 @@ lead à cadence active, son PATCH DÉPLACE la touche au lieu d'ouvrir une
 seconde date à côté.
 """
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -27,6 +29,8 @@ from testkit.time import frozen
 
 from apps.crm import horaires
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
+from apps.crm.report_touche import (
+    ReportToucheRefuse, reporter_depuis_la_fiche)
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -464,3 +468,61 @@ class UnSeulSystemeDeRappelTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         seul.refresh_from_db()
         self.assertEqual(seul.relance_date, datetime.date(2026, 9, 17))
+
+
+class ReporterDepuisLaFicheTests(_Base):
+    """L5S-027 — le service de report que la fiche partage."""
+
+    slug = 'mry10-fiche'
+
+    def setUp(self):
+        gel = frozen(LUNDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        super().setUp()
+
+    def _ecrire_puis_reporter(self, **kwargs):
+        """La transaction de l'appelant : une écriture, puis le report."""
+        with transaction.atomic():
+            LeadActivity.objects.create(
+                company=self.company, lead=self.lead, user=self.acteur,
+                kind=LeadActivity.Kind.APPEL, body='Essai suivi 001')
+            return reporter_depuis_la_fiche(
+                self.lead, self.acteur, datetime.date(2026, 9, 17), **kwargs)
+
+    def _empreinte(self):
+        return (LeadActivity.objects.filter(lead=self.lead).count(),
+                [(e.pk, e.due_at, e.nb_reports) for e in self._rafraichir()])
+
+    def test_panne_releve_et_la_transaction_de_lappelant_necrit_rien(self):
+        avant = self._empreinte()
+        panne = RuntimeError('panne simulée')
+        with mock.patch(
+                'apps.crm.cadence_plan.reporter_prochaine_touche',
+                side_effect=panne):
+            with self.assertLogs('apps.crm.report_touche', 'WARNING') as log:
+                with self.assertRaises(ReportToucheRefuse) as refus:
+                    self._ecrire_puis_reporter(annule='PATCH annulé')
+        self.assertIs(refus.exception.__cause__, panne)
+        self.assertEqual(log.records[0].getMessage(), (
+            f'ALEA30: report de touche échoué sur le lead #{self.lead.pk} — '
+            'PATCH annulé'))
+        self.assertIs(log.records[0].exc_info[1], panne)
+        self.assertEqual(self._empreinte(), avant)
+
+    def test_succes_rend_letape_deplacee(self):
+        cible = self._rafraichir()[0]
+        lignes = LeadActivity.objects.filter(lead=self.lead).count()
+        deplacee = self._ecrire_puis_reporter()
+        self.assertEqual(deplacee.pk, cible.pk)
+        cible.refresh_from_db()
+        self.assertEqual(
+            cible.due_at.astimezone(CASA).date(), datetime.date(2026, 9, 17))
+        self.assertGreater(
+            LeadActivity.objects.filter(lead=self.lead).count(), lignes)
+
+    def test_sans_touche_a_faire_rend_none(self):
+        seul = Lead.objects.create(
+            company=self.company, nom='Essai suivi 002', owner=self.acteur)
+        self.assertIsNone(reporter_depuis_la_fiche(
+            seul, self.acteur, datetime.date(2026, 9, 17)))
