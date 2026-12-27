@@ -712,6 +712,17 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     vueCochee('Vue kanban')
   })
 
+  it('`?score=froid` ne montre que les leads au score froid, avec une facette qui le retire', async () => {
+    monter({ url: '/crm/leads?score=froid' })
+    await attendreCarte('Alpha')
+    expect(document.querySelector('[data-lead-id="2"]')).toBeNull()
+    expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(screen.getByRole('button', { name: /Score.*Froid/ }))
+    await attendreCarte('Bravo')
+    await waitFor(() => expect(params().has('score')).toBe(false))
+  })
+
   it('une adresse avec filtres ne reçoit ni les filtres de session ni la vue de rang 1', async () => {
     crmApi.listSavedViews.mockResolvedValue({ data: RANG_UN })
     sessionStorage.setItem('taqinor.leads.filters', JSON.stringify({ q: 'Alpha' }))

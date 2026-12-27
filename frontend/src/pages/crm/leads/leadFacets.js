@@ -29,6 +29,7 @@ export function buildLeadFacets(filters, canalOptions = []) {
   // « Cette semaine » (panneau) mérite une facette.
   if (filters.relance === 'semaine') facets.push({ key: 'relance', dim: 'Relance', label: RELANCE_LABELS.semaine })
   if (filters.perdus !== EMPTY_FILTERS.perdus) facets.push({ key: 'perdus', dim: 'Perdus', label: filters.perdus === 'avec' ? 'Avec' : filters.perdus === 'sans' ? 'Sans' : 'Seuls' })
+  if (filters.score === 'froid') facets.push({ key: 'score', dim: 'Score', label: 'Froid' })
   if ((filters.archived ?? 'actifs') !== EMPTY_FILTERS.archived) facets.push({ key: 'archived', dim: 'Archivés', label: filters.archived === 'tous' ? 'Inclus' : 'Seuls' })
   return facets
 }
