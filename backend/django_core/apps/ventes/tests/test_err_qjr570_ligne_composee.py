@@ -615,17 +615,24 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         from apps.ventes.horaire.batterie_lignes import capacite_batterie_du_devis
         from apps.ventes.models import Devis, LigneDevis
         from apps.ventes.offres_tailles import _materiel_du_devis
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.generate_devis_premium import render_html_for
         from apps.ventes.selectors_puissance import lignes_vendues_du_devis, puissance_des_lignes
 
         v1, _user = self._avec_nettoyage(envoye=False)
         ligne = LigneDevis.objects.get(devis=v1, designation__startswith='Nettoyage')
+        # La puce « structure et pose » du PDF ne dépend que de cette ligne : une structure, aucune autre pose.
+        LigneDevis.objects.filter(devis=v1, designation__iregex='install|pose').exclude(pk=ligne.pk).delete()
+        LigneDevis.objects.create(devis=v1, produit=ligne.produit, designation='Structure acier', quantite=1,
+                                  prix_unitaire=100, role_devis='structure_acier')
 
         def lus(designation):
             LigneDevis.objects.filter(pk=ligne.pk).update(designation=designation, produit=None, role_devis=None)
             devis = Devis.objects.get(pk=v1.pk)
+            donnees = build_quote_data(devis)
             return (puissance_des_lignes(lignes_vendues_du_devis(devis), devis)[0],
                     _est_service(None, None, designation, devis), capacite_batterie_du_devis(devis),
-                    _materiel_du_devis(devis, 'avec'))
+                    _materiel_du_devis(devis, 'avec'), render_html_for(donnees), donnees['avec_bullets'])
         temoin = lus('Transport')
         self.assertGreater(temoin[2], 0)
         for designation in ('Installation des panneaux', 'Pose et installation panneaux + batterie 5 kWh'):
@@ -636,7 +643,11 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
                 with self._regles_d_hier():
                     etalon = lus(designation)
-                self.assertEqual(lus(designation), etalon)
+                parti = lus(designation)
+                self.assertEqual(parti[:4] + parti[5:], etalon[:4] + etalon[5:])
+                puce = 'Structures + installation complète'  # « pose » la donnait déjà ; « installation », non
+                self.assertEqual((puce in brouillon[5], puce in etalon[5]), (True, designation.startswith('Pose')))
+                self.assertTrue(parti[4] == etalon[4], 'le HTML du devis déjà parti a changé')
                 self.assertNotEqual(etalon[:2], brouillon[:2])
 
     def test_lot90_un_vrai_panneau_reste_un_panneau_une_prestation_jamais_une_batterie(self):
