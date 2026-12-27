@@ -62,3 +62,16 @@ test('la barre en masse est fixe au palier --z-sticky, avec son ombre', () => {
   assert.match(valeur('.lp-bulk-float', 'bottom'), /env\(safe-area-inset-bottom\)/)
   assert.equal(valeur('.lp-bulk-float .bulk-bar', 'box-shadow'), 'var(--shadow-lg)')
 })
+
+test('la barre en masse remonte d’une lane de scrollbar et garde la réserve de la tabbar', () => {
+  const lane = valeur('.kb-board::-webkit-scrollbar', 'height')
+  assert.equal(lane, '10px')
+  assert.equal(valeur(':root', '--kb-scrollbar-h'), lane)
+  const bureau = valeur('.lp-bulk-float', 'bottom')
+  const mobile = valeur('.lp-bulk-float', 'bottom', { medias: ['max-width: 768px'] })
+  for (const bas of [bureau, mobile]) {
+    assert.match(bas, /var\(--kb-scrollbar-h\)/)
+    assert.match(bas, /var\(--lp-bulk-float-gap\)/)
+  }
+  assert.match(mobile, /52px \+ env\(safe-area-inset-bottom\) \+ 12px/)
+})
