@@ -285,7 +285,7 @@ class OrdreNeufCopiesTests(_Base):
 
         def chaine():
             bloc = cadence_selectors.chaine_commerciale(self.acteur, company)
-            (ligne,) = bloc['joints_sans_devis']['lignes']
+            (ligne,) = bloc['joints_sans_devis']['leads']
             return ligne['prochaine_etape']
 
         def annotation():
