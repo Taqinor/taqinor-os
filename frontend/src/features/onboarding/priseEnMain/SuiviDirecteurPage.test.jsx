@@ -183,6 +183,12 @@ describe('Prises en main — Directeur', () => {
     expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveTextContent('Terminée le mar. 5 janv. à 9 h 00')
   })
 
+  it('B5-09 — le référent connecté lit « Vous direz quand… », pas son propre prénom', async () => {
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, pret: null, referent: { ...anas.referent, id: 1 } }] })
+    monter('/prises-en-main/31')
+    expect(await screen.findByRole('heading', { name: /^Vous direz quand la prise en main .+ est terminée$/ })).toBeInTheDocument()
+  })
+
   it('B5-08 — sous le nom du référent : « validera », jamais « valide »', async () => {
     lireSuivi.mockResolvedValue({ ...suivi, employes: [{ ...anas, pret: null }] })
     monter()
