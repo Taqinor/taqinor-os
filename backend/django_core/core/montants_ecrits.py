@@ -825,14 +825,16 @@ CONTEXTES_TECHNIQUES = (
     _contexte('changement de calibre', 'k', 'segment', r"\bpass(?:er|é|age|ons|ez)\s+de\s+\d+\s?k\w*\s+[àa]\s+\d"),
     _contexte('borne de saisie', 'long pct', 'segment', r"\bhors\s+bornes\b|\b[êe]tre\s+(?:comprise?s?\s+)?entre\s+\d"
               r"|\bentre\s+[01]\s+et\s+\d"),
-    _contexte('mise en page', 'pct', 'avant', r"\b(?:width|height|margin|padding|radius|size|left|right|top|bottom)"
+    _contexte('facteur', 'long', 'avant', r"\b(?:divis|multipli)\w*\s+par\s+$"),
+    _contexte('mise en page', 'pct long', 'avant',
+              r"\brgba?\($|\b(?:width|height|margin|padding|radius|size|left|right|top|bottom)"
               r"[\w-]*\s*:\s*[^:;]{0,20}$"),
     # Un pourcentage : la grandeur, le matériel ou l'avancement qu'il mesure.
     _contexte('pourcentage de grandeur', 'pct', 'segment',
               rf"\b(?:{_GRANDEURS}|pentes?|ombr\w+|so[ch]|dod|(?<!à la )(?<!a la )(?:re|d[ée])?charg\w+"
               r"|humidit[ée]|pr|ratio|performances?|autoconsommation|autonomie|couverture|d[ée]gradation|tol[ée]rance"
               r"|ensoleillement|remplissage|r[ée]servoir|signal|r[ée]seau|luminosit[ée]|soutirage|injection"
-              r"|limit\w+|brid\w+|d[ée]rives?"
+              r"|limit\w+|brid\w+|d[ée]rives?|variabilit[ée]"
               r"|fin\s+de\s+vie|garanti|chute|dosage|besoins?|acc[èe]s\s+solaire|η|eol|iam|humide|disque|m[ée]moire"
               r"|(?:\d+\s?%|cent)\s+de\s+pertes?|pertes?\s+(?:totales?\b|syst[èe]me|thermi|ohmi"
               r"|en\s+ligne|joule|d['’])\w*)\b"),

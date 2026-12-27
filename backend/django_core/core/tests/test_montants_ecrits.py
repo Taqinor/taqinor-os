@@ -817,7 +817,7 @@ UN_EXEMPLE_PAR_CONTEXTE = {
  'l\'appareil par son calibre': 'Prendre le 10K', 'geste de pose': 'Installer 10K demain',
  'à poser': 'Encore 10K à poser',
  'changement de calibre': 'Passer de 8K à 12K', 'borne de saisie': 'Doit être entre 0 et 50 %',
- 'mise en page': '<td style="width:72%">',
+ 'facteur': 'Grammes : diviser par 1000', 'mise en page': '<td style="width:72%">',
  'pourcentage de grandeur': 'Pente 15 %', 'pourcentage de matériel': 'Batterie à 80 %',
  'avancement': 'Avancement 60 %',
  'tolérance': 'Pmax ±3 %', 'garantie de puissance': '87,4 % à 30 ans', 'rien ou tout': 'Testé à 100 %',
@@ -826,7 +826,8 @@ UN_EXEMPLE_PAR_CONTEXTE = {
 #: D-CHL5-92 : ce que le Technicien lit MOT POUR MOT, sans fragment perdu.
 NOMBRES_TECHNIQUES = [
  # Calibres et puissances
- 'Autoconsommation retenue : 60 % sans batterie', 'Entre 1 et 1000.', 'azimut 180°, 25 %', '20 % de pertes',
+ 'Autoconsommation retenue : 60 % sans batterie', 'Entre 1 et 1000.',
+ 'color:rgba(255,255,255,.72)', '6 % (variabilité météo)', 'azimut 180°, 25 %', '20 % de pertes',
  "Le devis DEV-31 lit l'ombrage de ce calepinage (8,0 %)",
  'Huawei 10K', 'Deye 12K', 'OK pour 10K hybride', 'batterie 5K', 'Deye 10K ou 12K',
  'Onduleurs Deye 8K, 10K et 12K', 'Le 10K est posé',
