@@ -3,8 +3,8 @@
 // `DeviceOrientationEvent.requestPermission` et émet des `deviceorientation` (cap iOS
 // `webkitCompassHeading`, téléphone debout : beta 90, gamma 0 → hauteur 0°). La boussole réelle
 // d'un appareil reste à essayer sur un vrai iPhone (hors CI). Aucune attente à durée fixe.
-import { test, expect, devices } from '@playwright/test'
-import { gotoLeads, createLead, uniq, repondreEnModifiant } from './helpers'
+import { expect, devices } from '@playwright/test'
+import { testSessionFraiche as test, gotoLeads, createLead, uniq, repondreEnModifiant } from './helpers'
 
 // Appareil WebKit (iPhone 13) pour TOUT le fichier : lance WebKit même sous le projet `chromium`
 // (même mécanisme que `calepinage-atelier-telephone.spec.js`, ACAL482).

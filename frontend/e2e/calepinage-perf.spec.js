@@ -2,13 +2,13 @@
 // Complète `perf.test.ts` (coût pur, sans GPU) par une mesure réelle (Event Timing). Plafond :
 // 200 ms en local ; sur un runner de CI le seuil « mauvais » de `vitals.js` (INP[1]), lu à la source.
 // Fond de repli (comme acceptation/acal6.spec.js::carteRefusee) ; rien n'est écrit hors du calepinage jetable.
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 import { cpus, loadavg } from 'node:os'
-import { API_DJANGO, assurerSessionPage, lireJson, uniq, telephoneMobileUnique, sondeCarte, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, API_DJANGO, assurerSessionPage, lireJson, uniq, telephoneMobileUnique, sondeCarte, repondreEnModifiant } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const CAL = `${API_DJANGO}/calepinage`

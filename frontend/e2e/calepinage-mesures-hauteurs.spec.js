@@ -7,8 +7,8 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { test, expect } from '@playwright/test'
-import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi, repondreEnModifiant } from './helpers'
+import { expect } from '@playwright/test'
+import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi, repondreEnModifiant } from './helpers'
 
 const CAL = `${API_DJANGO}/calepinage`
 const CONTRAT_RESULTAT = join(dirname(fileURLToPath(import.meta.url)),

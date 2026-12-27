@@ -30,11 +30,11 @@
 // par `POST /api/django/calepinage/calepinages/<id>/variantes/`, exactement
 // comme d'autres specs sèment leur donnée ; les gestes suivants (retenir,
 // générer le devis) passent, eux, par l'INTERFACE RÉELLE.
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage, poserToitParApi, repondreEnModifiant } from './helpers'
 import { poserBanc } from './calepinage-maquettes.banc'
 
 const API = '/api/django/calepinage'
