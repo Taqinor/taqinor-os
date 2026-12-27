@@ -16,8 +16,8 @@ marqués « vu » ont été vus. Fréquences : production, 90 jours (`03-product
 | 7 | La ligne disparaît ; rien ne mène à la suivante, il faut la retrouver des yeux | lu |
 Soit 4 clics dans l'ERP pour l'issue la plus banale, plus une case à cocher si le message n'a pas été ouvert depuis l'ERP
 (« Vous n'avez pas ouvert de message WhatsApp pour cette touche »). Aucun de ces gestes n'a de touche clavier.
-Écart probable avec l'usage : 30 % des enchaînements font moins d'une minute, donc une partie des « Fait » se donne sans le
-geste 2 : la réponse est posée APRÈS coup, en lot, sur des messages envoyés plus tôt (ou non envoyés). À éclaircir.
+Écart possible avec l'usage : 30 % des enchaînements font moins d'une minute ; mais 1 292 ouvertures de WhatsApp pour 1 169
+messages faits montrent que le message est bien ouvert depuis l'ERP : ce sont plutôt des envois en série.
 
 ## Tâche 2 — un appel et son issue (1 143 appels faits ; 59 % non joints)
 | # | Geste | Statut |

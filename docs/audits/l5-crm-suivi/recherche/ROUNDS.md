@@ -8,11 +8,11 @@ Au plus trois agents locaux à la fois. Budget de recherches web écrit par lane
 | Lane | Sujet | Point principal | Budget | État | Neuf |
 |---|---|---|---|---|---|
 | R1 | Outils de cadence (HubSpot, Salesloft, Outreach, Close, Pipedrive, Apollo, Attio…) | 1 | 30 | rendu | 30 constats |
-| R2 | Outils des installateurs solaires (Aurora, OpenSolar, Enerflo, Solo…) | 1 | 30 | en cours | |
-| R3 | Ce qu'en disent commerciaux et responsables : forums, avis, vidéos — FR, EN, AR | 2 | 35 | à lancer | |
-| R4 | Études : vitesse de rappel, tentatives, meilleurs moments, reports, file faite ou ignorée | 1 | 30 | à lancer | |
-| R5 | WhatsApp et téléphone au Maroc et dans la région | 1 et 2 | 30 | à lancer | |
-| R6 | Facilité d'usage : clavier, densité, file « une à la fois », états, téléphone | 2 | 30 | à lancer | |
+| R2 | Outils des installateurs solaires (Aurora, OpenSolar, Enerflo, Solo…) | 1 | 30 | rendu | 38 constats |
+| R3 | Ce qu'en disent commerciaux et responsables : forums, avis, vidéos — FR, EN, AR | 2 | 35 | rendu | aucune voix en arabe, beauté mince |
+| R4 | Études : vitesse de rappel, tentatives, meilleurs moments, reports, file faite ou ignorée | 1 | 30 | en cours | |
+| R5 | WhatsApp et téléphone au Maroc et dans la région | 1 et 2 | 30 | en cours | |
+| R6 | Facilité d'usage : clavier, densité, file « une à la fois », états, téléphone | 2 | 30 | en cours | |
 | R7 | Beauté : les plus beaux outils de travail quotidien et pourquoi | 3 | 30 | à lancer | |
 
 ## Round 2 — zoom (défini après lecture du round 1)

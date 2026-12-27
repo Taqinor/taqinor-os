@@ -35,7 +35,7 @@ A est la commerciale principale. Limite : un appel passé sans être noté dans 
   ce sont des rappels convenus, pas une preuve que le soir marche.
 
 ## 5. Les trous
-- **Fiches ouvertes sans aucune prochaine étape : 191 sur 358.** 107 au nom de A, 82 sans responsable ; 114 au stade
+- **Fiches ouvertes sans aucune prochaine étape : 191 sur 358 (voir la correction en bas : le vrai trou récent est de 25).** 107 au nom de A, 82 sans responsable ; 114 au stade
   « Relance » ; âge médian 222 jours. C'est le plus grand écart avec la règle « toujours une prochaine action ».
 - **Étapes échues : 49**, aucune chez A : 24 chez B, 16 chez D, 5 sans responsable, 4 chez C ; âge médian 13 jours.
 - **Jamais appelées : 58 des 273 fiches arrivées**, dont 31 chez B, 16 chez A, 10 chez D.
@@ -54,3 +54,24 @@ A est la commerciale principale. Limite : un appel passé sans être noté dans 
 3. Le coche en rafale (30 % sous une minute) et les 100 appels sans issue disent qu'une partie des étapes est fermée sans
    avoir été vraiment jouée : à regarder à l'écran avant de conclure.
 4. L'e-mail et « Sauter » ne servent presque pas ; le bouton « Appeler » non plus.
+
+## Zoom du round 2 (27/12, `lecture_prod_suivi2.py`) — CORRECTION du point « 191 fiches sans prochaine étape »
+Le chiffre brut est exact mais il surestime le trou :
+- 107 des 191 portent « ne plus contacter » : ne pas avoir d'étape est alors NORMAL. Ce qui manque, c'est leur sortie du
+  stade ouvert (elles restent comptées comme « en cours »).
+- 83 viennent d'un import d'essai Odoo (`odoo_import_test`), sans responsable (82) : des restes, pas des clients suivis.
+- 64 n'ont jamais eu d'étape ; 51 n'ont aucun geste humain.
+- **Le vrai trou récent : 25 fiches de moins de 90 jours**, ouvertes, sans étape (11 au stade « Relance », 7 « Contacté »,
+  6 « Nouveau », 1 « Devis envoyé ») ; pour 18 d'entre elles la dernière étape a été faite et aucune suite n'a été posée
+  (9 fin du plan générique, 9 fin du plan après devis). C'est la fuite à fermer : un plan qui finit sans suite ni clôture.
+- Dernier geste humain sur ces 191 fiches : médiane 47 jours ; 115 entre 30 et 90 jours.
+
+Autres faits :
+- Signés : 15 fiches au stade « Signé », dont 11 sans aucun appel ni étape (ventes entrées directement) ; les 4 suivies
+  ont été jointes au 1er ou au 2e appel, entre 10 h et 15 h, avec 3 à 20 étapes faites. Trop peu pour une règle.
+- 2 équipes commerciales déclarées, 0 objectif, 0 absence déclarée, 0 expérience de cadence : le cockpit d'équipe n'a rien
+  à montrer côté objectifs, et la règle « absence excusée » ne joue jamais faute de saisie.
+- Un à deux comptes actifs par semaine dans le suivi (quatre une seule semaine).
+- Notes : 342 étapes faites sur 2 315 portent une note (15 %), longueur médiane 27 caractères ; 259 appels sur 1 144.
+- WhatsApp : 1 292 ouvertures depuis l'ERP pour 1 169 messages faits : les messages sont bien ouverts depuis l'outil. Les
+  enchaînements de moins d'une minute sont donc compatibles avec des envois en série, pas forcément des coches à vide.

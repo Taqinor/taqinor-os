@@ -194,3 +194,23 @@ Aucune n'est bloquante pour les premiers lots : la restructuration commence par 
 | D5 | `tasks.py` : le plafond `REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE` lu par `cadence_plan.py` (import à l'envers) → le déclarer côté suivi | sens des dépendances | sans urgence |
 | D6 | `tests_services_split_golden.py` : convenir de qui met à jour le golden à chaque déplacement | sinon chaque lot des deux sessions se marche dessus | AVANT mon premier lot de déplacement |
 | D7 | Me transmettre ses standards écrits (Django, DRF, React, Celery) pour que tout le CRM suive les mêmes | consigne de Reda | avant que j'écrive les miens |
+
+## Réponse de la session « fiche » (27/12/2026 au soir) — accord
+- Partage des fichiers accepté tel qu'écrit. Elle prévient AVANT tout lot qui change les props de `RelanceEtapeRow` dans
+  `CadenceFrise.jsx`.
+- **D6 réglé** : chaque session ne met à jour que les lignes des noms qu'elle déplace dans `tests_services_split_golden.py`,
+  dans son propre lot, et prévient l'autre à la fusion. En cas de conflit, celle qui fusionne en second refait SES lignes
+  par-dessus `main`, jamais « theirs » sur tout le fichier. Même règle pour `golden/scission_crm/` (un json par surface).
+  Un pur déplacement ne re-capture jamais l'empreinte d'un nom qu'il ne déplace pas.
+- **D7** : standards pas encore arrêtés. Brouillon : `origin/claude/loving-mclaren-fe7288`,
+  `docs/audits/l5-crm-fiche/recherche/standards-code.md` ; version retenue à venir :
+  `docs/audits/l5-crm-fiche/STANDARDS-CODE.md`. Il ne couvre pas Celery : à moi de lui proposer les règles des tâches
+  planifiées. Choix déjà fermes chez elle : modules frères `models_<x>.py` + ré-export (pas de paquet `models/`) ; jamais
+  de champ existant de `Lead` déplacé vers un mixin ; un test qui lit le code source n'est supprimé que dans le commit de
+  son remplaçant de comportement ; jamais rangement et changement de comportement dans le même lot.
+- D1 à D5 notés dans ses lots ; pour D1, D2, D5 je lui donne le nom exact du sélecteur ou service du suivi dès qu'il existe.
+- Tests à cheval : elle garde `tests_cad49_relance_en_masse` et `tests_cad106_fusion_relances` ; à moi
+  `tests_cad105_sync_odoo_cadence`, `tests_cad136_signaux_client`, `tests_cad176_relance_email`.
+- Sa PR brouillon #1752 touche `models.py`, `views.py`, la fiche et ajoute la migration crm 0167.
+- Elle prévoit la navigation fiche à fiche (précédent / suivant) côté fiche : je dois lui dire quel paramètre d'URL ma file
+  passera en ouvrant une fiche. À décider avec la maquette.
