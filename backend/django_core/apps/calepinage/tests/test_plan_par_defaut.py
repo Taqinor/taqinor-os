@@ -181,7 +181,7 @@ print('CREES %d' % (Calepinage.objects.count() - avant))
             lead = Lead.objects.create(company=self.company, nom='Pose réelle')
             pose = Calepinage.objects.create(
                 company=self.company, lead_id=lead.pk, titre='À plat plein sud',
-                         roof_layout=plan['document'], pertes=[],
+                roof_layout=plan['document'], pertes=[],
                 resultat={'entree_electrique': {'module_produit': produits['module'],
                                                 'onduleur_produit': produits['onduleur']}})
             rendu = simulation.simuler_calepinage(pose, forcer=True, client=_ClientRejoue())
