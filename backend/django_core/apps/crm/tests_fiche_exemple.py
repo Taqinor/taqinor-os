@@ -1242,6 +1242,10 @@ class VisiteABlancTests(SocleDevisExemple):
         self.assertEqual(
             self.visite.retour_terrain, 'Toit plat, accès facile.')
         self.assertIn('terminer_visite', self.gestes_faits())
+        # Z34 — la fiche d'exemple dit ce qui vient d'être fait.
+        self.assertIs(Lead.all_objects.get(pk=self.lead.pk).visite_effectuee, True)
+        fiche = self.api.get(f'{LEADS}{self.lead.pk}/').json()
+        self.assertIs(fiche['visite_effectuee'], True)
 
     def test_l_evenement_d_essai_n_a_que_la_prise_en_main(self):
         """Aucun abonné réel (historique, relances, bureau) ne l'écoute."""

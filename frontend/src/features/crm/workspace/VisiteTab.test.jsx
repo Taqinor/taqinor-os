@@ -116,6 +116,13 @@ describe('AVIS13 — historique des visites du lead', () => {
     expect(visitesApi.createVisite).not.toHaveBeenCalled()
   })
 
+  it('Z34 — fiche d’exemple sans visite : l’onglet dit de commencer par la date', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { ...visitesDeLaFiche(), visites: [] } })
+    monterExemple()
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Commencez par la date : « Planifier une visite » vous y mène. Choisissez aujourd’hui, puis « Visite faite » paraît ici.')
+  })
+
   it('Z22 — la date posée sur la fiche relit les visites de l’onglet', async () => {
     crmApi.getLeadVisites.mockResolvedValue({ data: { ...visitesDeLaFiche(), visites: [] } })
     const { rerender } = monterExemple({ datePrevue: null })
@@ -229,6 +236,19 @@ describe('CADV134 — Visite faite en un geste', () => {
     expect(await screen.findByText('Visite notée faite.')).toBeInTheDocument()
     expect(window.confirm.mock.calls[0][0]).toContain('Aucune relance : visite ancienne')
     expect(screen.queryByTestId('devis-final-propose')).not.toBeInTheDocument()
+  })
+
+  it('Z34 — fiche d’exemple : la boîte dit « répétition », rien n’est annoncé, la fiche se relit', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [ligne({ id: 3, statut: 'brouillon', date_prevue: '2026-12-12' })] } })
+    visitesApi.getVisite.mockResolvedValue({ data: { ...AGREGAT, statut: 'brouillon', date_prevue: '2026-12-12', exemple: true } })
+    visitesApi.constaterVisite.mockResolvedValue({ data: { ...AGREGAT, statut: 'terminee', exemple: true } })
+    const onConstat = vi.fn()
+    render(<MemoryRouter><VisiteTab leadId={118} exemple onConstat={onConstat} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: /^Visite faite/ }))
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining(
+      'Répétition : la visite d’exemple sera notée faite. Rien n’est réellement posé.'))
+    expect(window.confirm).not.toHaveBeenCalledWith(expect.stringContaining('Débrief'))
+    await waitFor(() => expect(onConstat).toHaveBeenCalledTimes(1))
   })
 
   it('annuler la boîte n’envoie rien', async () => {

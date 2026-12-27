@@ -16,6 +16,7 @@ import { toast } from '../../../ui/confirm'
 import { formatDate } from '../../../lib/format'
 import MessageVisiteDialog from '../relances/MessageVisiteDialog'
 import { montrerDateDeVisite } from '../../onboarding/priseEnMain/viser'
+import PhraseExemple from '../../onboarding/priseEnMain/PhraseExemple'
 import VisiteFaiteBouton from '../../visites/VisiteFaiteBouton'
 import DevisFinalPropose from '../../visites/DevisFinalPropose'
 import { STATUT_VISITE_LABEL } from '../../../pages/visites/visiteHelpers'
@@ -108,7 +109,7 @@ function CarteVisiteRiche({ visite, ligne, onOuvrir, onMessage, repere, children
   )
 }
 
-export default function VisiteTab({ leadId, exemple, datePrevue }) {
+export default function VisiteTab({ leadId, exemple, datePrevue, onConstat }) {
   const navigate = useNavigate()
   const [visites, setVisites] = useState([])
   const [loading, setLoading] = useState(true)
@@ -152,6 +153,7 @@ export default function VisiteTab({ leadId, exemple, datePrevue }) {
 
   const apresConstat = (agregat) => {
     setConstatIci(agregat.id)
+    if (exemple) onConstat?.() // Z34 — la fiche relit « Visite effectuée »
     setRiche(agregat)
     setVisites((liste) => liste.map((v) => (v.id === agregat.id ? {
       ...v, statut: agregat.statut, statut_libelle: STATUT_VISITE_LABEL[agregat.statut] ?? v.statut_libelle,
@@ -212,7 +214,12 @@ export default function VisiteTab({ leadId, exemple, datePrevue }) {
         />
       )}
       {visites.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aucune visite technique planifiée pour ce lead.</p>
+        exemple ? (
+          <PhraseExemple>
+            Commencez par la date : « Planifier une visite » vous y mène. Choisissez aujourd’hui, puis
+            « Visite faite » paraît ici.
+          </PhraseExemple>
+        ) : <p className="text-sm text-muted-foreground">Aucune visite technique planifiée pour ce lead.</p>
       ) : (
         <ul className="space-y-2">
           {visites.map((v, i) => (

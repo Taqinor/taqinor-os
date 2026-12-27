@@ -434,6 +434,7 @@ def terminer_a_blanc(visite, user):
     from django.db import transaction
     from django.utils import timezone
 
+    from apps.crm.services import noter_visite_exemple_faite
     from core.events import visite_exemple_terminee
 
     from .models import VisiteTerrain
@@ -448,6 +449,7 @@ def terminer_a_blanc(visite, user):
         visite.statut = S.TERMINEE
         visite.date_realisee = timezone.now()
         visite.save(update_fields=['statut', 'date_realisee'])
+        noter_visite_exemple_faite(visite.lead)
     visite_exemple_terminee.send(
         sender=VisiteTerrain, visite=visite, user=user)
     return visite
