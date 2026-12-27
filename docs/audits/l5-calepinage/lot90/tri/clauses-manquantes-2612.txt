@@ -1,0 +1,183 @@
+ACAL351 | AUCUNE FICHE
+ACAL384 | # ACAL384 — PARTIELLE   (pile l5t, code 8b8099a44, 26/12/2026 01:58)
+    Clause 1 : chaque écran (liste, atelier rail + toit, Production, Documents ; clair et sombre) a sa capture de référence → NON TENUE — preuve : `ls code-8b8099a44/frontend/e2e/*snapshots` ne rend que `visual.spec.js-snapshots` ; `git ls-tree -r origin/main -- frontend/e2e | grep calepinage-visuel` (et 8b8099a44) ne rend que la sp
+    Clause 3 : la spec saute avec une raison nommée là où la carte n'est pas servie → NON TENUE à la lettre — preuve : même fichier, le seul saut « carte » est « design-context illisible : l’atelier ne peut pas booter même sur le fond de repli (ACAL377) » ; quand la carte n'est pas servie, la spec ne saute pas, elle force une clé fa
+ACAL490 | AUCUNE FICHE
+ACAL457 | AUCUNE FICHE
+ACAL464 | AUCUNE FICHE
+ACAL700 | # ACAL700 — PARTIELLE   (pile l5t, code 8b8099a44, 2026-12-26)
+    Clause 10 : preuve en direct — société neuve, saisie des trois réglages puis nouveau calcul ⇒ écran complet → NON JOUÉE — PVGIS (nouveau calcul) ; de plus, saisir les réglages changerait les réglages société d'une pile partagée. La « société neuve » est remplacée ici par l'exemple du contrat.
+ACAL792 | # ACAL792 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026 14:56)
+    Clause 6 : preuve en direct « relancer, lire l'état de charge visé » → NON JOUÉE — NON PROUVÉE : simulation neuve impossible. « Enregistrer et relancer » : POST simuler/ 202, job 889, statut failed : « La source météo ne répond pas pour l'instant. Réessayez plus tard : rien n'est perdu. » (capture ACAL792-5.png ; GET moteur/resu
+ACAL853 | # ACAL853 — PARTIELLE   (pile l5t, code 8b8099a44, 2026-12-26)
+    Clause 4 : deux pans ⇒ le Total est la somme des zones, la zone active y entre avec le kWh de sa carte → NON JOUÉE — sur 853 (deux pans) la carte Recommandation dit « — » (note « table committée — PVGIS indisponible ») et le Total « 12 288 kWh/an · simulation » (valeur du système, pas une somme de cartes) ; aucune somme de zones
+    Clause 5 : aucune des trois formules de carte recopiée ni modifiée → NON JOUÉE (diff du commit non relu).
+    Clause 6 (« fini quand ») : la spec rejoue le tracé de T1-S1-005 et lit un seul nombre → NON TENUE à la lettre — preuve : `apps/web/tests/estimatorRuntimePro10Pro11.test.ts` l.2159-2185 compare bien `rp9-areas-total-prod` à `rp9-reco-prod`, mais sur un tracé synthétique (`traceRoof(fakeMaps[0], 30)`), pas sur le tracé de T1-S1-0
+ACAL935 | # ACAL935 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 15:26)
+    Clause 4 : le cadre et le résumé disent la même phrase (« Preuve en direct » de la tâche) → NON TENUE pour « À compléter » — preuve : même dossier 989, même état enregistré : cadre « 5 points (toutes les étapes) » (somme du rail : Toit 1 + Panneaux 1 + Électrique 2 + Résultats 1), résumé « 2 points » (électrique seul). ACAL935-9
+ACAL813 | # ACAL813 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026 15:25)
+    Clause 3 : lancer un balayage de juillet et lire les deux inclinaisons → NON JOUÉE — NON PROUVÉE : simulation neuve impossible (jobs 898 et 901 en échec : « La source météo ne répond pas pour l'instant. Réessayez plus tard : rien n'est perdu. »).
+ACAL890 | # ACAL890 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026 14:28)
+    Clause 2 : `CAL_PERF_ECRIRE=1` écrit la mesure des trois tailles et la plus grande sous le seuil, avec date et commit → NON TENUE — preuve : `python -I` sur `calepinage-perf.limite.json` : date 2026-12-19, commit 24e150a5c6, `mesures` = [500] seulement, `limite_modules` = 500. L'écriture de la spec ne peut produire que 2000/5000
+    Clause 3 : hors écriture, la spec échoue si une taille déjà mesurée devient plus lente → NON TENUE pour les trois tailles — preuve : lecture du `test.skip` : aucune des trois tailles n'est dans `mesures` (vérifié : False), donc le cas ACAL890 saute. Seuls les 500 modules sont comparés à `limite_ms` 432 (cas ACAL440).
+    Clause 4 : la limite est un nombre lu d'un fichier daté, jamais tapé → NON TENUE — preuve : `apps/web/src/scripts/roofPro11/limiteModules.ts` : `export const PLAFOND_MODULES = 2000;` avec le commentaire « La limite du PRODUIT n'est plus lue dans calepinage-perf.limite.json » (décision du 23/10) ; le JSON porte en plus des notes 
+    Clause « preuve en direct » (relevé sur la pile, committé) : NON JOUÉE — committer un fichier est hors de portée d'un relecteur ; il faut soit une mesure des trois tailles écrite par la spec, soit une décision qui amende le « fini quand » (la limite produit à 2 000 est déjà un choix).
+ACAL487 | AUCUNE FICHE
+ACAL1031 | AUCUNE FICHE
+ACAL1252 | AUCUNE FICHE
+ACAL1253 | AUCUNE FICHE
+ACAL1254 | AUCUNE FICHE
+ACAL1286 | AUCUNE FICHE
+ACAL1302 | # ACAL1302 — PARTIELLE   (pile l5t, code 8b8099a44, 2026-12-26 03:20)
+    Clause 2 : quatre tuiles avec « Écart avec PVGIS » quand l'écart est calculé → NON JOUÉE — PVGIS : `ecart_pvgis` null sur les calepinages 1, 9, 752, 417 (aucun dossier simulé avec écart trouvé).
+    Clause 5b : pastille « Dans N ans » lue sur la dernière ligne de production.projection → NON JOUÉE — la projection ne compte qu'une ligne sur 1, 9, 752, 417 (fiche module sans dégradation, l'écran le dit) ; aucune pastille n'est inventée. Test présent BandeauProvenanceProduction.acal.test.jsx l.190 (non rejoué ici).
+    Clause 8 : test « 4 tuiles sur une ligne, valeurs servies, « — » sans valeur » → NON TENUE à la lettre — les tests de la rangée sont dans BandeauProvenanceProduction.acal.test.jsx (déplacés), mais aucune recherche « Écart avec PVGIS » / data-tuiles ne trouve de cas à quatre tuiles dans production/*.test.jsx.
+    Clause 9 : verdict FIDÈLE face à la maquette (v2 Resultats.dc.html, rendue en file:// à 1440×900, ACAL1302-maquette.png) → NON TENUE — mon verdict de relecteur neuf : PROCHE. Même hero navy avec mini-barres, même donut, même largeur (x108 à 1424). Écarts : tuile PVGIS absente et réglette « plage habituelle » des pertes absente (
+ACAL1307 | # ACAL1307 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026)
+    Clause 5 (« fini quand ») : un relecteur neuf juge la capture FIDÈLE à Documents.dc.html → NON TENUE : PROCHE — structure, largeurs, titre, pastilles, bouton or et bandeau bleu conformes à la maquette (ACAL1726-Documents-maquette-v2.png), mais 4 cartes entières sur 5 sur 833 (DXF coupée à y = 884), cartes de 109 à 212 px au lieu
+ACAL1312 | # ACAL1312 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26)
+    Clause 1 : toutes les règles @media de la coque sont dans une seule feuille → NON TENUE — preuve : grep "@media" sur code-497c21adc/frontend/src/styles/calepinage. Hors de 56-coque-responsive.css, des règles de la coque (sélecteurs .cal-coque) restent sous @media dans 42-trace-toit.css (lignes 95, 115 : max-width 639px ; 124 : m
+ACAL1314 | # ACAL1314 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 14:45)
+    Clause 10 : relecteur neuf juge FIDÈLE à TelephoneClient (preuve PA2.2 de la tâche) → NON TENUE : PROCHE — 736-1.png / 751-1.png face à r-c/mq-TelephoneClient-v2.png : pastille projet, consigne, soleil, curseur, carte bleu nuit, note et pied conformes ; MAIS la maison occupe environ la moitié de la largeur (maquette : presque to
+ACAL1316 | AUCUNE FICHE
+ACAL1327 | AUCUNE FICHE
+ACAL1346 | AUCUNE FICHE
+ACAL1347 | AUCUNE FICHE
+ACAL1350 | AUCUNE FICHE
+ACAL1806 | # ACAL1806 — PROUVÉE   (pile l5t, code 497c21adc, 2026-12-26 20:00)
+ACAL1606 | AUCUNE FICHE
+ACAL1612 | AUCUNE FICHE
+ACAL1809 | AUCUNE FICHE
+ACAL1951 | # ACAL1951 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026 14:50)
+    Clause 1 : devis recommandé « avec » → la cible vaut la quantité de l'option « avec » → NON TENUE (remplacée par décision) — avec le devis lié (12 puis 8 panneaux), GET design-context sert cible 6 panneaux, source « factures » ; l'écran dit « 12 posés / 6 cible (Factures du lead) » (ACAL1951-5.png). La cible ne suit jamais le de
+ACAL1426 | AUCUNE FICHE
+ACAL1675 | AUCUNE FICHE
+ACAL1720 | AUCUNE FICHE
+ACAL1726 | # ACAL1726 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026)
+    Clause 5 : largeurs contrôles 580 / aperçu 320 / cartes ~386 → TENUE — mesurées 580 / 320 / 386 (r-a\d-833-1440.json). Cinq cartes entières → NON TENUE — 833 : 4 (hauteurs 109, 146, 141, 208, puis DXF coupée) ; 763 et 925 : 3 (cartes jusqu'à 287 px).
+    Clause 7 : aucun texte sous le pied collé → NON TENUE — dossiers 1 et 751 (devis lié, question batterie) : le pied collé mesure 540 × 631 px (dossier 1, y 253 à 884) et 540 × 719 px (751) et recouvre la liste. Sur 1 : « 4 points à régler » annoncés, 0 lisible en haut, 1 à mi-défilement, 0 en bas (ACAL1726-1-1440-s0/s50/s100.png)
+    Clause 9 (« fini quand ») : comparaison à 1440 × 900 FIDÈLE → NON TENUE : PROCHE sur 833 (la carte DXF n'entre pas, cartes de hauteurs inégales, bloc « Le devis portera » plus dense) ; ÉLOIGNÉ sur 1 et 751.
+ACAL1732 | AUCUNE FICHE
+ACAL1833 | # ACAL1833 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 14:05)
+    Clause 1 : « déjà sûr » 540x290, 2x2, non servi « à renseigner » → TENUE — réel 540x297, tuiles 241x104 (maq. 241x101), chiffres 38 px (maq. 38), Raccordement « à renseigner », Ombres « à compter ». « Conforme » vert NON JOUÉ (étape électrique non faite ; code ResultatIncomplet.jsx:127-136).
+    Clause 6 : éclair doré et « Voir les valeurs → » → NON JOUÉE pour le bouton — éclair présent ; aucune valeur publiée pour ce manque, l'écran dit « Saisir mes mesures » (réglages société non modifiés). Test PanneauProduction.test.jsx:1342 (non rejoué ici).
+ACAL1834 | AUCUNE FICHE
+ACAL1835 | # ACAL1835 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 14:20)
+    Clause 4 : cartes chiffrées → TENUE sur les chiffres et la largeur (304x101 et 304x96 ; maq. rendue 304x104 et 304x95, pas 340x78), NON TENUE sur la coupe après recalcul (voir E2).
+    Clause 7 (K6) : contrôles visibles <= 22 → NON TENUE — 24 avec le sélecteur de la suite (button, a[href], input, select, textarea, tab), 26 avec les 2 « summary » ; maquette 22, dont 2 (« Retirer », « Garder ») sans objet ici.
+ACAL1836 | # ACAL1836 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 14:35)
+    Clause 6 : cotes préremplies → TENUE (« 12,4 » / « 8,6 ») ; dites « reprises du toit » → NON TENUE à l'écran — la phrase est repliée derrière un « ? » seul (visible avant toucher : false, après : true) ; un technicien peut les prendre pour ses mesures. Test ReleveVisite.test.jsx:822 lit le texte même replié (non rejoué ici).
+ACAL1837 | # ACAL1837 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026)
+    Clause 2 bis : libellés « N kWh par an », pilule « ● Estimation », « % de votre facture » → NON TENUE — l'écran dit « kWh la première année », « ● Simulation à jour », « de votre consommation » (-3 contre -4). Choix postérieur assumé dans le code (VueClient.test.jsx:850 « aucune Estimation », :903 « de votre consommation »), non
+ACAL1838 | # ACAL1838 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026)
+    Clause 4 bis : libellés « kWh par an », pilule « Estimation », « % de votre facture » → NON TENUE — écran : « kWh la première année », « Simulation à jour », « de votre consommation ». Choix postérieur assumé dans le code (VueClient.test.jsx:850 et :903, non rejoués ici) ; à arbitrer.
+ACAL1839 | # ACAL1839 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026 15:14)
+    Clause 9 : export glTF vérifié inchangé → NON JOUÉE (frontend/src/features/calepinage/exportGltf.test.js présent, non rejoué ; export non lancé).
+    Clause 11 : test utilisateur de la partie 2 → HORS DE PORTÉE (il faut une personne réelle).
+ACAL1917 | AUCUNE FICHE
+ACAL1923 | AUCUNE FICHE
+ACAL1756 | AUCUNE FICHE
+ACAL1449 | AUCUNE FICHE
+ACAL1554 | # ACAL1554 — HORS DE PORTÉE   (pile l5t, code 497c21adc, 2026-12-26 20:45)
+    Clause 2 : rejeu sur les calepinages de la revue avec le compte `rev_pose` → NON JOUÉE — preuve : GET `calepinage/calepinages/{1959,1960,1962,1965,1966}/` répond 404 sur cette pile (les 9 autres identifiants non lus) ; `rev_pose` absent de `comptes.txt`.
+    Clause 3 : enregistrement `docs/audits/acceptation/ACAL/` de la tâche → NON TENUE à ce jour — preuve : aucun fichier de ce dossier ne cite ACAL1554 (des ids du lot apparaissent dans d'autres enregistrements, couverture tâche par tâche non vérifiée).
+ACAL1673 | # ACAL1673 — NON CONSTRUITE (tâche d'acceptation)   (pile l5t, code 497c21adc, 26/12/2026 
+    Clause 1 : UN enregistrement ACAL/<date>-<sha9>.md couvre ACAL1602-1622 → NON TENUE — preuve : lecture de tous les *.results.json de code-497c21adc/docs/audits/acceptation/ACAL (script r-n/cov.py) : le meilleur fichier unique en cite 6/21 (2026-11-23-f7d5f1a7e) ; en cumulant les fichiers, 19/21 ont une entrée ; aucune entrée pou
+    Clause 2 : pour chacune, capture 1440 x 900 regardée et chiffre relu avant/après → NON JOUÉE — les captures des enregistrements restent hors du dépôt, non vérifiables d'ici.
+ACAL1757 | # ACAL1757 — NON CONSTRUITE (tâche d'acceptation)   (pile l5t, code 497c21adc, 26/12/2026 
+    Clause 1 : UN enregistrement couvre chaque tâche cochée de ACAL1700-1756 → NON TENUE — preuve : script r-n/cov.py sur les enregistrements servis : le meilleur fichier unique en cite 7/57 ; en cumul 52/57 ; sans entrée : 1720 (BLOCKED), 1726 (BLOCKED), 1732 (BLOCKED), 1756 (SKIP) et ACAL1748, seule tâche COCHÉE sans entrée.
+    Clause 2 : chaque preuve vue à 1440 x 900 ou mesurée au PDF, à côté de la maquette v2, verdict FIDÈLE/PROCHE/ÉLOIGNÉ/ABSENT, results.json à jour → NON JOUÉE — captures hors dépôt, non vérifiables d'ici.
+ACAL1841 | # ACAL1841 — NON PROUVÉE (tâche d'acceptation)   (pile l5t, code 497c21adc, 2026-12-26)
+    Clause 1 : rejouer les preuves des tâches cochées ACAL1800-1840 → NON JOUÉE — sur le code servi, `PLAN_AUDIT_CALEPINAGE.md` compte encore 27 tâches ACAL18xx non cochées en plus d'ACAL1841.
+    Clause 2 : 14 planches v1 | v2 | réel jugées par un relecteur neuf (0 ÉLOIGNÉ, ≥ 10 FIDÈLE) → NON JOUÉE — seules deux ont été jugées ici (`ACAL1828-planche.png`, `ACAL1831-planche.png`).
+    Clause 3 : enregistrement `docs/audits/acceptation/ACAL/<date>-<sha9>.md` → NON TENUE — aucun enregistrement n'a ACAL1841 dans sa ligne `couvre`. La case « [x] ACAL1841 » de `l5-calepinage/rejeux/coches-acceptations.md` est un rappel du texte à affirmer ; la ligne 1915 du plan reste « [ ] ».
+    Clause 4 : WebKit (téléphone), vraie clé de carte, société d'essai aux fiches complètes → HORS DE PORTÉE ici (clé MapTiler factice). Le calepinage 2004 cité par la tâche répond 404 sur cette pile.
+ACAL1975 | # ACAL1975 — NON CONSTRUITE (tâche d'acceptation)   (pile l5t, code 497c21adc, 26/12/2026 
+    Clause 1 : UN enregistrement couvre ACAL1900-1983 (plages citées, 83 ids) → NON TENUE — preuve : script r-n/cov.py : le meilleur fichier unique en cite 10/83 ; en cumul 79/83 ; sans entrée : 1917 (ouverte), 1923 (BLOCKED, re-cadrée), 1951 (BLOCKED, remplacée par ACAL2012/2025 selon D-ACAL-255), 1952 (BLOCKED). Toutes les cochées
+    Clause 2 : capture 1440 x 900 regardée et chiffre relu avant/après pour chacune → NON JOUÉE — captures hors dépôt, non vérifiables d'ici.
+    Clause 3 : frontend/e2e/calepinage-mesures-ecran.baseline.json régénérée UNE fois → NON JOUÉE — git log 497c21adc montre la base reprise plusieurs fois depuis le 23/11 (8973d0ecd6, 453d96f62c, 5f544cf6fa, 6b8f221fc4, 0139a44290) ; « une fois » au titre de cette tâche n'est attribuable à aucun de ces commits d'après leur titre.
+ACAL2019 | AUCUNE FICHE
+ACAL2024 | # ACAL2024 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026 ~16 h 00)
+    Clause 2 : « le plus petit nombre de panneaux pour la couverture » vient du bilan de la conception → NON TENUE — preuve : `services/cible_couverture.py:25-32` calcule par dichotomie avec `bilan_autoconsommation` ; la conception ne range pas la couverture par nombre de panneaux (admis dans la ligne [BLOCKED]).
+    Clause 3 : aucun appel de `bilan_autoconsommation` pour un calepinage de lead → NON TENUE — preuve : appels sans branche « lead » à `services/etapes/autoconsommation.py:438`, `services/batterie_verdict.py:94`, `services/cible_couverture.py:27`.
+    Clause 5 : test « calepinage de lead : 0 appel du bilan local » → NON TENUE — les tests lus (`test_le_lead_lit_l_option_retenue_de_la_conception`, `test_acal2024_simulation_sans_consommation_le_service_lit_les_taux_de_la_conception`) portent sur la lecture de la conception ; je n'ai pas trouvé d'assertion « 0 appel du bilan loca
+    Clause 6 (preuve en direct) : Résultats égaux à la fiche du lead → NON TENUE en entier — le calepinage 1742 n'existe pas ici (404) ; sur 737 à 1440 × 900 l'étape Résultats montre « 99 % de la consommation » (= couverture 0,9865) et 11 531 kWh (ACAL2024-1.png) ; la fiche du lead 1998 montre 11 531 kWh mais n'affiche ni autoconsom
+ACAL2025 | # ACAL2025 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026 ~15 h 50)
+    Clause 2 : `conception_retenue_du_devis` n'est lu que par `ecart_devis`, `selectors_calepinage.py` et les lectures du devis REÇU (`bloc_devis_retenu`, `bloc_production_devis`, état « reçu » de `pret_a_envoyer`) → NON TENUE (lecture du code, via les relais `conception_retenue*` de `calepinage/services/equipements.py`) — preuve : 
+    Clause 4 : les suites du calepinage restent vertes → NON JOUÉE — test non rejoué ici. Lu : `calepinage/tests/test_acal_design_context_devis.py::test_cible_et_materiel_sans_lire_les_lignes_du_devis` (0 appel pour cible / matériel / modules quand le lead a une conception ; assertions de suppression). Il ne couvre pas la voie `ondu
+    Clause 5 (preuve en direct) : atelier ouvert, cible et matériel inchangés, captures avant/après → NON JOUÉE en l'état — le calepinage 1742 n'existe pas sur cette pile (`GET calepinage/calepinages/1742/` → 404) et aucun état « avant » le code n'est disponible. Substitut : cal 964 ouvert puis rechargé (ACAL2025-1.png, ACAL2025-2.p
+ACAL2026 | AUCUNE FICHE
+ACAL2028 | # ACAL2028 — NON PROUVÉE (tâche d'acceptation)   (pile l5t, code 497c21adc, 2026-12-26)
+    Clause 1 : un enregistrement couvre ACAL2012 à 2017 → NON TENUE en un seul — couverture séparée : 2012 (`2026-12-06-702c2e3f5.md`), 2013/2014/2015/2017 (`2026-12-18-1cf02c8f3.md`), 2016 (`2026-12-15-2c95c8894.md`).
+    Clause 2 : dans les trois états (sans devis, brouillon, envoyé), avec captures à côté des maquettes v2 Panneaux, Électrique, Résultats → NON TENUE — ces trois enregistrements ne contiennent ni « maquette », ni « envoyé », ni verdict FIDÈLE / PROCHE / ÉLOIGNÉ.
+    Clause 3 : chiffres égaux à la fiche du lead, devis envoyé nommé avec « Réviser le devis », relus après rechargement → NON JOUÉE. Le calepinage 1742 cité répond 404 sur cette pile (1742 est un identifiant de prospect) : il faut un calepinage à devis envoyé équivalent.
+ACAL2029 | # ACAL2029 — NON PROUVÉE (tâche d'acceptation)   (pile l5t, code 497c21adc, 2026-12-26)
+    Clause 1 : un enregistrement couvre les dix ids → NON TENUE — couverts : ACAL2021 (`2026-12-20-a7135ffff.md`), ACAL2022 (`2026-12-06-702c2e3f5.md`), ACAL2023 et ACAL2020 (`2026-12-15-2c95c8894.md`). Aucune ligne `couvre` pour ALEA71, ADEV152, AGEN11, ADEV153, AGEN12, ACAL2019.
+    Clause 2 : sur 1742, même production à la fiche, à l'écran devis, à l'atelier, à « Montrer au client » et à Résultats → NON JOUÉE (le prospect 1742 existe : GET `crm/leads/1742/` → 200).
+ACAL2035 | # ACAL2035 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 21:20)
+    Clause 2 : la proposition lue nomme l'autre chiffre et la raison de l'écart → NON TENUE — preuve : `GET ventes/devis/834/proposal/` (3 pages), ACAL2035-5.png et texte extrait : seul « 12 668 kWh/an Production estimée » ; aucune occurrence de 14 877, de l'écart ni d'une raison. Le « Hors périmètre » de la tâche interdit de modifi
+    Clause 6 : ACAL1956, calepinage sans devis → NON JOUÉE.
+    Clause 10 : enregistrement `docs/audits/acceptation/ACAL/<date>-<sha9>.md` couvrant ACAL1956 et ACAL1755 → NON TENUE — non écrit (je n'écris aucun fichier du dépôt) ; aucun test à rejouer (tâche d'acceptation).
+ACAL2044 | # ACAL2044 — HORS DE PORTÉE   (pile l5t, code 497c21adc, 26/12)
+    Clause 3 : aucun résultat de simulation ne change → NON JOUÉE — `git show --stat dd4486800 5c773d067` : seuls `pvgis_serie.py` et le test changent (aucune référence `golden_simulation/` retouchée) ; les goldens ne sont pas rejoués ici.
+    Clause 4 (preuve en direct) : `remplir_conceptions --ecarts-sans-toit --limite 60` en UN processus, conteneur à 1 500 Mo, se termine → NON JOUÉE (HORS DE PORTÉE) — il faut créer / lancer un conteneur `docker` limité à 1 500 Mo sur la pile de revue, ce qui est interdit au relecteur. À faire par l'orchestrateur.
+ACAL2052 | # ACAL2052 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 20:25)
+    Clause 4 : le motif donné quand l'onduleur n'est pas repris est le vrai → NON TENUE — preuve : « Onduleur réseau 10kW » (produit 1044, `is_archived=false`, stock 11, proposé comme choix normal dans la liste « Onduleur » de l'atelier) désigné sur 1049 ; copies 1060 et 1061 affichent « il n'est plus au catalogue de la société (sup
+ACAL2088 | AUCUNE FICHE
+ACAL2144 | # ACAL2144 — NON PROUVÉE (simulation neuve impossible)   (pile l5t, code 497c21adc, 26/12/
+    Clause 1 : sans coefficient, le résultat se dit incomplet, nomme le champ, ni PR ni P75/P90 → NON JOUÉE — la simulation échoue (jobs 881 et 883, un rejeu) avec « La source météo ne répond pas pour l'instant. Réessayez plus tard » (capture ACAL2144-1.png). Aucun résultat simulé existant sans coefficient trouvé (976, 977, 978, 981
+    Clause 3 : fiche remplie puis resimulée → résultat complet, identique au bit → NON JOUÉE — même blocage météo. Test lu, non rejoué : test_avec_coefficient_le_resultat_est_identique_au_bit (même classe).
+ACAL2147 | AUCUNE FICHE
+ACAL2148 | AUCUNE FICHE
+ACAL2149 | AUCUNE FICHE
+ACAL2150 | # ACAL2150 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026 15:13)
+    Clause 3 : pas de « écart 0,0 % » sur la carte du Copilote → NON JOUÉE à l'écran — le Copilote n'a rien répondu en 60 s (ACAL2150-2.png), la carte n'a jamais été affichée. Côté serveur : GET calepinages/746/resume/ sert devis.ecart_pct = null. Tests lus, non rejoués : test_acal2150_la_carte_de_l_assistant_ne_recoit_aucun_ecart_a
+ACAL2152 | # ACAL2152 — PARTIELLE   (pile l5t, code 471285a9c, 26/12/2026 12:25)
+    Clause 1 : chaîne de pertes sans mot d'insistance en majuscules → NON TENUE (texte enregistré, servi et lisible) — preuve : /calepinage/reglages, champ « Référence » du profil de départ : « valeur de départ SUPPOSÉE, retenue le 23/11/2026 » (ACAL2152-v2-reglages-supposee.png). Le même texte, et « valeur de CONCEPTION » sur les d
+ACAL2158 | AUCUNE FICHE
+ACAL2160 | AUCUNE FICHE
+ACAL2166 | # ACAL2166 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 21h15)
+    Clause 4 : la consigne du tracé ne bouge plus → NON JOUÉE : code non servi
+ACAL2170 | # ACAL2170 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 14:53)
+    Clause 2 : les noms de mois restent au-dessus du pied → NON TENUE — preuve : même écran, à l'ouverture sans défilement : bas des noms de mois (.cal-res-mois-noms) = 877 px, haut du pied (cal-resultats-pied) = 699 px (pied de 168 px : pertes supposées, message de dégradation, bouton) ; les lettres des mois ne sont pas au premier 
+    Clause 2 bis (essai avec les données du spec) : réponse « resultat » remplacée au navigateur par contract_samples/calepinage_resultat.json sur le même dossier (réponse SIMULÉE) → NON TENUE sur ce dossier : tracé 321 px, bas des noms 824 px, haut du pied 814 px (ACAL2170-3.png). Le spec crée un dossier plus nu (toit seul), il peu
+    Clause 3 : un spec e2e vert porte la mesure → NON JOUÉE — le test « Lot 69 (a) » existe (frontend/e2e/calepinage-mesures-hauteurs.spec.js l.74-103, test( et non fixme, asserte trace >= 150, noms sous la fenêtre et au-dessus du pied) ; test non rejoué ici, état du job e2e de la PR non vérifié.
+ACAL2173 | # ACAL2173 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 15:14)
+    Clause 1 : une page de 50 lignes répond en moins de 5 s sur la pile de revue → NON TENUE — preuve : GET calepinages/?page_size=50 (955 dossiers). Pages à peu de lignes simulées : pages 1 et 2 en 1,7 à 3,6 s (une valeur à 27 s). Pages à environ 38 lignes simulées : page 5 à 9,0 / 10,3 / 15,3 / 12,7 / 11,5 s ; page 12 à 27,9 / 5,4
+    Clause 2 : aucune lecture de liste ne met un calcul en file → NON JOUÉE à l'écran (file non observable d'ici) — le test tests/test_calx390_budgets_requetes.py::test_une_page_de_50_lignes_tient_le_plafond_sans_composer_ni_mettre_en_file l'asserte (50 lignes, zéro tâche, zéro devis composé, plafond de requêtes ; ne mesure pas le t
+    Clause 3 : simulations anciennes sans la clé « onduleur_retenu » : calcul actuel, une fois → NON JOUÉE.
+ACAL2178 | # ACAL2178 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26 20:35)
+    Clause 5 : même chose pour les autres éléments du devis, dont la pompe (D-ACAL-322) → NON TENUE sur le seul dossier pompage essayé — preuve : sur 853, le devis porte une pompe et un variateur VEICHI 5,5 kW ; la carte ne montre que « Onduleur », côté devis « Aucun », côté calepinage « Onduleur réseau Huawei 10kW » ; ni pompe ni v
+ACAL589 | # ACAL589 — NON PROUVÉE   (pile l5t, code 497c21adc, 26/12/2026 — le mécanisme marche pour
+    Clause 0 : « Given un chef d'équipe qui ouvre son intervention » (le Plan s'affiche pour le technicien de l'intervention) → NON TENUE — preuve : anon_tech (Technicien, technicien de l'intervention 3) : GET chantiers/66/plan-pose/ → 404 « No Installation matches the given query. » alors que GET chantiers/66/ → 200. anon_tech_resp
+    Clause 2 : SVG dans une <img> data:image/svg+xml → TENUE — preuve : img src « data:image/svg+xml;charset=utf-8,… » (ACAL589-5.png). « Défilable » → NON TENUE — preuve : la feuille A3 (420 mm, largeur naturelle 1587 px) est rendue à 364 px (max-width calculé 100 %), scrollWidth = clientWidth = 364 : rien à faire défiler, les cote
+    Clause 3 : (fini quand) réseau coupé, l'arrêt rouvert réaffiche le plan avec « Données hors-ligne, dernière synchro à HH:MM » → TENUE pour le Directeur (« …à 19:16 » + plan, ACAL589-6.png ; réseau coupé après ouverture en ligne, navigation dans l'application, le rechargement complet hors ligne échoue : ERR_INTERNET_DISCONNECTED,
+    Clause 4 : sans plan, le motif servi tel quel → TENUE (Directeur) — preuve : chantier 65, « aucun calepinage retenu pour le devis de ce chantier : aucun plan de pose à afficher » (ACAL589-10.png). Le motif « conception modifiée » : NON JOUÉ.
+    Clause 5 : autre société → 404 → NON JOUÉE à l'écran (une seule société utilisable) ; test présent tests_cal245_bloc_calepinage.py::PlanPoseRouteTest::test_chantier_d_une_autre_societe_404 (lu, non rejoué ici). Ses voisins créent un utilisateur role_legacy='technicien' sans rôle : ils n'exercent pas le périmètre du rôle « Techni
+    Clause 6 : requêtes de ma-tournee/ inchangées → NON JOUÉE — test_ma_tournee_compte_fixe non rejoué ici.
+ACAL1287 | # ACAL1287 — NON PROUVÉE   (pile l5t, code 497c21adc, 26/12/2026 — les deux specs n'ont pa
+    Clause 1 (fini quand) : acal10.spec.js et acal.spec.js passent sur la pile avec le bandeau de projet → NON JOUÉE — preuve : projet Playwright « acceptation », semis par manage.py shell (docker), hors de ce rejeu. Dernier rejeu consigné (docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/autres-plans.md) : « acal10 lancé sur la
+    Clause 2 : l'enregistrement se cherche dans le bandeau APRÈS une modification → TENUE à l'écran (produit) — preuve : ouverture d'un document enregistré : aucun bouton, « Enregistré à 19:24 » (ACAL1287-4.png) ; Sens de pose « Paysage » : « Modifications non enregistrées » + « Enregistrer le calepinage » (ACAL1287-5.png) ; clic pu
+    Clause 3 : les attentes d'acal10.spec.js sont celles de la coque → NON TENUE — preuve : l'aide `enregistrer` (ligne 298, appelée aux lignes 376, 572, 721) attend le bouton « Enregistrer le calepinage » ACTIF après l'enregistrement ; à l'écran il disparaît du bandeau (0 bouton, « Enregistré à 19:24 », observé deux fois). Sur un d
+    Clause 4 : géométrie studio d'acal10 (ACAL402) → partielle : TENUE pour page sans défilement (900/900), inspecteur à droite de la scène (x 1040 contre 108+916), carte 1440 x 900 immobile ; NON TENUE sur ce dossier d'essai pour « Déplacer les panneaux » atteignable à la molette : en Guidé #rp9-layout-toggle est masqué (groupe .ca
+ACAL927 | # ACAL927 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26)
+    Clause 3 : porte le kit de fixation (ligne de quantité min(n, nb)) → NON TENUE sur la pile — le devis 839 n'a AUCUNE ligne de fixation. Cause lue au catalogue : le produit 1265 « Kit de fixation toiture inclinée (crochets, rails, pinces) » est à 0,00 (non tarifé) ; « Kit fixation toiture » (1047, 450,00) n'est pas pris (nom sans
+    Clause 4 : absent ⇒ l'avertissement français exact → TENUE côté serveur, NON JOUÉE à l'écran — réponse 201 de generer-devis : « Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. ». Le code rend ces avertissements sur la carte « Devis … créé » (BoutonDevis.jsx ≈ 920-923), mais je ne l'ai pas vu à l
+    Clause 5 : 48/48 ⇒ 0 et 0 ; 40+8 ⇒ 8 et 16 ; niveau < 15 inchangé ; sans affleurant identique → NON JOUÉE en direct (aucun dossier de 48 ni mixte joué) ; tests présents et lus, NON rejoués ici : ventes/tests/test_qjr403_quantites_soeurs.py (test_acal927_les_affleurants_ne_prennent_ni_structure_ni_socle, test_48_sur_48_..., test_
+    Clause 6 : devis déjà envoyés inchangés ; dry-run des écarts montré à Reda avant tout changement de figure client → HORS DE PORTÉE (décision / revue du fondateur).
+ACAL999 | # ACAL999 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26)
+    Clause 1b : même base MENSUELLE sur la page publique (les 12 mois) → NON TENUE pour le graphe mensuel — preuve : même payload, monthly_production = [678,781,1076,1253,1414,1449,1449,1300,1105,900,661,602] alors que la base servie (kwh_kwc_mensuel x 8,58) et le calepinage donnent [876,892,1061,1134,1255,1249,1269,1195,1053,975,85
+ACAL1201 | # ACAL1201 — NON PROUVÉE   (pile l5t, code 497c21adc, 26/12/2026)
+    Clause 1 : le m3_jour rangé d'un brouillon de niveau 15 suit le plan servi → NON JOUÉE — PVGIS indisponible au plan des panneaux.
+    Clause 2 : un devis envoyé garde son m3_jour après une re-simulation → NON JOUÉE — il faut d'abord un plan « pose » rangé (clause 1).
+ACAL1242 | AUCUNE FICHE
+ACAL1216 | # ACAL1216 — PARTIELLE   (pile l5t, code 497c21adc, 26/12/2026, relecteur J)
+    Clause 2 : la carte dit « renseignez la facture hiver/été du lead » au lieu d'un chiffre → NON TENUE dès que le lead a une taille souhaitée en kWc — preuve : lead 2288, cartes « PRODUCTION ANNUELLE 0 kWh/an », « ÉCONOMIES 0 MAD / an » (sans et avec), ROI « à chiffrer » puis « N/A » après « Auto-remplir » (ACAL1216-j-kwc-ouvertur
+ACAL973 | # ACAL973 — PARTIELLE   (pile l5t, code 497c21adc, 2026-12-26)
+    Clause 1 : brouillon niveau 15 SANS facture, calepinage simulé → PDF imprime kWc x kwh_kwc_annuel (sans 0,9302) → NON JOUÉE — sur la pile, le seul devis résidentiel niveau 15 lié à un calepinage à simulation non périmée est le 834 (DEV-202612-0090), qui A une facture ; les brouillons sans facture (833, 829, 806) pointent des cal
+    Clause 4 : un devis de niveau <= 14 imprime la même chose qu'avant au bit → NON JOUÉE (aucune version « avant » sur la pile ; test lu ci-dessus, assertion golden ville x derate, non rejoué).
+    Clause 5 : brouillon passé « envoyé » puis calepinage re-simulé → chiffre inchangé → NON JOUÉE (re-simulation impossible) ; test présent, lu, non rejoué : ...::test_acal973_envoye_puis_calepinage_resimule_toujours_98576_sur_le_chemin_servi.
+ACAL1219 | AUCUNE FICHE
+ACAL1255 | AUCUNE FICHE
+ACAL865 | AUCUNE FICHE
+ACAL2060 | AUCUNE FICHE
