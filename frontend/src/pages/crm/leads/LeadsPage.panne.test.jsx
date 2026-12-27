@@ -82,3 +82,28 @@ describe('LeadsPage — le code HTML du serveur ne s\'affiche jamais', () => {
     expect(texteEcran()).not.toContain('<')
   })
 })
+
+describe('LeadsPage — première lecture en échec : la barre du haut reste', () => {
+  const recherche = () => screen.queryByPlaceholderText(/^Rechercher nom/)
+  const vues = () => screen.queryByRole('button', { name: /^Vues —/ })
+
+  it('recherche, sélecteur de vue et « Nouveau lead » restent ; aucun chiffre inventé', async () => {
+    crmApi.getLeads.mockRejectedValue(refus(502, HTML_502))
+    monter()
+    await screen.findByRole('button', { name: /Réessayer/ })
+    expect(recherche()).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+ Nouveau lead' })).toBeInTheDocument()
+    // Le nombre de leads n'est pas connu : ni « 0 » au sélecteur, ni message « aucun lead ».
+    expect(vues()).toHaveAccessibleName('Vues — vue active : Pipeline')
+    expect(vues()).toHaveTextContent(/^Pipeline$/)
+    expect(texteEcran()).not.toMatch(/Aucun lead/i)
+  })
+
+  it('refus de droit (403) : son message propre, sans barre du haut ni « Réessayer »', async () => {
+    crmApi.getLeads.mockRejectedValue(refus(403, { error: { code: 'permission_denied' } }))
+    monter()
+    expect(await screen.findByText('Accès refusé')).toBeInTheDocument()
+    expect(recherche()).toBeNull()
+    expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+  })
+})

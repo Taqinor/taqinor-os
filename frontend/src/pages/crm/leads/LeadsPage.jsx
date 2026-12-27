@@ -953,16 +953,8 @@ export default function LeadsPage() {
       {fiche}
     </>
   )
-  if (error) return (
-    <>
-      <StateBlock
-        error={`Erreur : ${phraseEchecListe(error, leadsErrorStatus)}`}
-        onRetry={refetch}
-      />
-      {fiche}
-    </>
-  )
-
+  // L5F-108 — toute AUTRE panne à la première lecture garde la page : recherche, sélecteur de vue et « + Nouveau
+  // lead » restent. Seuls les comptes et la zone de vue laissent la place au message : aucun nombre n'est connu.
   return (
     // LB2 — `data-view` pilote le contrat CSS de hauteur (index.css) : le
     // scrolleur change de propriétaire selon la vue active (board/liste vs
@@ -986,7 +978,7 @@ export default function LeadsPage() {
       <div className="page-header lp-header lp-controlbar">
         <LeadViewPicker
           activeName={activeViewName}
-          count={filtered.length}
+          count={error ? null : filtered.length}
           savedViews={savedViews}
           onApply={applySavedView}
           onSave={saveCurrentView}
@@ -999,7 +991,7 @@ export default function LeadsPage() {
           setFilters={setFilters}
           leads={leads}
           mobile={isMobile}
-          panelTop={isMobile ? (
+          panelTop={isMobile && !error ? (
             <>
               <QuickFilterChips
                 leads={kpiPool}
@@ -1015,7 +1007,7 @@ export default function LeadsPage() {
             fréquentes ; critique Fable LB #3 : pool kpiPool, jamais leads
             brut) + total Pipeline discret (masqué < 1600px). Sur mobile les
             deux rendent DANS le panneau Filtres (panelTop). */}
-        {!isMobile && (
+        {!isMobile && !error && (
           <QuickFilterChips
             leads={kpiPool}
             filters={filters}
@@ -1023,7 +1015,7 @@ export default function LeadsPage() {
             myUsername={currentUser?.username}
           />
         )}
-        {!isMobile && (
+        {!isMobile && !error && (
           <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
         )}
         <div className="page-header-actions lp-header-actions">
@@ -1228,7 +1220,7 @@ export default function LeadsPage() {
             header pour que les 6 étapes du funnel (STAGES.py) tiennent d'un
             regard. Masqué au téléphone (le plein écran y est déjà l'état
             naturel et la place est trop précieuse pour un bouton de plus). */}
-        {!isMobile && (
+        {!isMobile && !error && (
           <button
             type="button"
             className="lp-fullscreen-btn"
@@ -1248,17 +1240,22 @@ export default function LeadsPage() {
             squelette EN FORME de la vue active, avec un crossfade FadeSwap
             (même pattern que LeadWorkspace.jsx, LW25) vers le contenu réel
             une fois les leads arrivés. */}
-        <ArchivedSearchHint
-          q={filters.q}
-          archived={filters.archived}
-          count={filtered.length}
-          loading={showSpinner || leadsLoading}
-          onWiden={() => setFilters((prev) => ({ ...prev, archived: 'tous' }))}
-        />
+        {error && (
+          <StateBlock error={`Erreur : ${phraseEchecListe(error, leadsErrorStatus)}`} onRetry={refetch} />
+        )}
+        {!error && (
+          <ArchivedSearchHint
+            q={filters.q}
+            archived={filters.archived}
+            count={filtered.length}
+            loading={showSpinner || leadsLoading}
+            onWiden={() => setFilters((prev) => ({ ...prev, archived: 'tous' }))}
+          />
+        )}
         {showSpinner && (
           <div className="lp-view-loading"><Spinner /> Chargement des leads…</div>
         )}
-        {!showSpinner && (
+        {!error && !showSpinner && (
         <FadeSwap
           loading={showSkeleton}
           className="lp-view-skeleton-swap"
