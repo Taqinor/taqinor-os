@@ -1,8 +1,7 @@
 /* PEM46 — le réglage des gestes (maquette `DirReglages`). Les comptes viennent du registre servi ;
    on masque ou on affiche, on ne rédige rien et rien n'est décoché. */
 import { Fragment, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { lireRegistre, reglerRegistre } from './directeurApi'
 import { Attente, Cadre, Erreur, Interrupteur } from './directeur'
 import {
@@ -39,7 +38,7 @@ function Table({ role, gestes, envoi, masquer }) {
                     {g.masque ? 'masqué par vous' : g.en_service ? 'en service' : 'fonction éteinte'}
                   </td>
                   <td className="text-right">
-                    <button type="button" className={LIEN} disabled={envoi} aria-label={`${g.masque ? 'Afficher' : 'Masquer'} : ${g.titre}`}
+                    <button type="button" className={`${LIEN} !min-h-9`} disabled={envoi} aria-label={`${g.masque ? 'Afficher' : 'Masquer'} : ${g.titre}`}
                       onClick={() => masquer(g)}>{g.masque ? 'Afficher' : 'Masquer'}</button>
                   </td>
                 </tr>
@@ -98,7 +97,6 @@ export default function ReglagesGestesPage() {
   return (
     <Cadre actif="reglages">
     <div className="flex flex-col gap-2">
-      <Link to="/prises-en-main" className={`${LIEN} self-start`}><ArrowLeft size={16} aria-hidden="true" />Retour à Qui en est où</Link>
       <div className="flex flex-wrap items-stretch gap-4">
         <div className="flex min-w-[320px] flex-1 items-center gap-3 rounded-2xl border border-solid border-[#bfdfcf] bg-[#e8f4ee] px-[18px] py-2 dark:border-[#24523f] dark:bg-[#10291f]">
           <Check size={20} aria-hidden="true" className="flex-none text-[color:var(--v)]" />
