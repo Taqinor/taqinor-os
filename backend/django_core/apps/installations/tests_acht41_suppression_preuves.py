@@ -24,7 +24,9 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -709,3 +711,38 @@ class PhotosPvTest(TestCase):
         self.assertIsNone(preuve.photo_id)
         self.assertEqual(preuve.signataire_nom, 'M. Bennani')
         self.assertEqual(self._journal().count(), 1)
+
+    # ── « Photos du chantier » (« Tout le détail ») ──────────────────────────
+    def _fiche(self, user):
+        r = self._api(user).get(PIECES, {
+            'model': 'installations.installation', 'id': self.chantier.pk})
+        self.assertEqual(r.status_code, 200, r.data)
+        lignes = r.data['results'] if isinstance(r.data, dict) else r.data
+        return {ligne['id']: ligne['photo_figee'] for ligne in lignes}
+
+    def test_la_fiche_du_chantier_sert_la_raison_de_la_photo_figee(self):
+        figee, libre = self._photo(self.chantier), self._photo(self.chantier, 'b.jpg')
+        self._reserve(figee)
+        self.assertEqual(self._fiche(self.admin), {figee.pk: None, libre.pk: None})
+        self._signer()
+        for user in (self.admin, self.directeur, self.bureau):
+            self.assertEqual(
+                self._fiche(user), {figee.pk: MESSAGE_RESERVE, libre.pk: None})
+        # Ce que l'écran éteint est ce que la route refuse, mot pour mot.
+        r = self._retirer(self.admin, figee)
+        self.assertEqual((r.status_code, str(r.data['detail'])), (409, MESSAGE_RESERVE))
+        self.assertEqual(self._retirer(self.admin, libre).status_code, 204)
+
+    def test_la_raison_ne_coute_pas_une_requete_par_photo(self):
+        self._signer(timezone.now() + timedelta(hours=1))
+
+        def requetes():
+            with CaptureQueriesContext(connection) as lues:
+                self._fiche(self.admin)
+            return len(lues)
+        self._reserve(self._photo(self.chantier))
+        requetes()  # caches de types et de droits remplis
+        une = requetes()
+        for _ in range(4):
+            self._reserve(self._photo(self.chantier))
+        self.assertEqual(requetes(), une)
