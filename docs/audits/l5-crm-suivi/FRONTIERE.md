@@ -263,3 +263,18 @@ de revenir sur la même ligne. Proposition à confirmer par elle.
   le dessin de ce bloc est à moi. Je lui dois sa hauteur et ses props quand ma maquette les fixe.
 - Les deux maquettes sont en refonte pour la beauté : une seule feuille de style pour les deux (recherche
   `recherche/B1`, `B2`, puis le cahier de dessin).
+
+## Jetons communs : accord du 27/12 (soir)
+
+- Dans le code : `frontend/src/styles/lead/00-jetons-crm.css`, classe `.crm-jetons`, PR 1781 de la session fiche.
+  Après sa fusion, toute modification passe par `main` et change ENSEMBLE ce fichier et
+  `docs/audits/l5-crm-commun/jetons-maquette.css` (un test compare les deux).
+- Ma PR de jetons (à ouvrir après la fusion de 1781, la session fiche la relit) ajoute : `--trait-lignes` (lignes
+  d'une liste ; réutiliser `--filet-fort` si la valeur est proche), `--survol` (#faf9f6), `--panneau-filet`,
+  `--panneau-tuile`, `--panneau-tuile-2`, `--ombre-nuit`, `--panneau-regler`, `--panneau-ok` (aligner sur `--wa-nuit`
+  si même teinte), `--arabe`, `--voile`, `--geste-marque`, `--r-case`, `--c-38` et `--c-58` (exception NOMMÉE pour les
+  grands chiffres du contrôle, jamais dans la fiche ni la liste), et le bloc du thème sombre (le mien fait foi).
+- À ne pas doubler : `--alerte` = `--regler` si le sens est « en retard, à régler » (garder `--alerte` seulement pour
+  une panne ou une erreur de saisie, avec un commentaire) ; `--actif` = `--nuit` s'il vaut #0c1335.
+- Rayons communs : `--r-puce` 10, `--r-bouton` 11, `--r-tuile` 14, `--r-entete` 16, `--r-panneau` 20, `--r-carte` 22.
+- Lot SE30 (coque) : à lancer à la fusion de 1781.
