@@ -362,6 +362,19 @@ async function ouvrirListeEtCocher(...noms) {
   return rendu
 }
 
+describe('LeadsPage — retour de la fiche dans la liste', () => {
+  it('fermer la fiche repère la ligne ouverte', async () => {
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: VUE_LISTE_ })
+    await userEvent.click(await attendreLead('Bravo'))
+    const fiche = await screen.findByRole('dialog')
+    expect(document.querySelector('tr.lv-row-repere')).toBeNull()
+    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(document.querySelector('tr.lv-row-repere'))
+      .toHaveAttribute('data-lead-id', '2'))
+  })
+})
+
 describe('LeadsPage — barre d\'actions en masse', () => {
   it('vers l\'étape « au froid » : la raison est exigée, sans « plus tard à date », et envoyée', async () => {
     crmApi.bulkLeads.mockResolvedValue({ data: { updated: 1, unchanged: 0, skipped: [] } })

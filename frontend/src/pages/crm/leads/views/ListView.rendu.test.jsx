@@ -24,8 +24,8 @@ import { toggleAll, toggleId } from '../../../../features/crm/bulk'
 import { polyfillResizeObserver } from '../../../../test/selectNatif'
 
 beforeAll(polyfillResizeObserver)
-beforeEach(() => { localStorage.clear() })
-afterEach(() => { cleanup(); localStorage.clear() })
+beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear() })
 
 const ENTETES = [
   'Lead', 'Stade', 'Score', 'Téléphone', 'Ville', 'Facture', 'Canal',
@@ -474,6 +474,52 @@ describe('ListView — le plafond reste en place quand un lead change', () => {
     fireEvent.click(screen.getByText('Par étape'))
     expect(montees()).toBeLessThanOrEqual(201)
   }, 180000)
+})
+
+describe('ListView — retour à la ligne de départ', () => {
+  const FICHES = () => Array.from({ length: 250 }, (_, i) => lead(i + 1, {
+    nom: `Fiche ${String(i + 1).padStart(3, '0')}`,
+  }))
+  const ligne = (id) => document.querySelector(`tr.lv-row[data-lead-id="${id}"]`)
+  const reperees = () => [...document.querySelectorAll('tr.lv-row-repere')].map((r) => r.dataset.leadId)
+
+  it('après la fiche en pleine page : même tri, ligne montée, à l’écran et repérée 2 s', async () => {
+    const defile = vi.fn()
+    const origine = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = function scroll() { defile(this.dataset.leadId) }
+    try {
+      rendre(FICHES(), { onOpenLead: vi.fn() })
+      fireEvent.click(entete('Lead').querySelector('button.lv-th-btn'))
+      fireEvent.click(screen.getByText('Charger plus (50 restants)'))
+      fireEvent.click(ligne(240))
+      expect(reperees()).toEqual([])
+
+      cleanup()
+      rendre(FICHES(), { onOpenLead: vi.fn() })
+      expect(entete('Lead')).toHaveAttribute('aria-sort', 'ascending')
+      await waitFor(() => expect(reperees()).toEqual(['240']))
+      expect(defile.mock.calls).toEqual([['240']])
+      await waitFor(() => expect(reperees()).toEqual([]), { timeout: 4000 })
+
+      // Le repère a servi : un nouveau montage ne le repose pas.
+      cleanup()
+      rendre(FICHES(), { onOpenLead: vi.fn() })
+      expect(reperees()).toEqual([])
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origine
+    }
+  }, 180000)
+
+  it('rien n’est repéré tant que la fiche est ouverte', () => {
+    rendre(TROIS(), { onOpenLead: vi.fn() })
+    fireEvent.click(ligne(2))
+    cleanup()
+    rendre(TROIS(), { ficheOuverte: true })
+    expect(reperees()).toEqual([])
+    cleanup()
+    rendre(TROIS())
+    expect(reperees()).toEqual(['2'])
+  })
 })
 
 describe('ListView — ligne au clavier', () => {

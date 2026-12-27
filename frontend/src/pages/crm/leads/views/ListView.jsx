@@ -73,7 +73,7 @@ import { formatMAD } from '../../../../lib/format'
 import { useColumnPrefs } from '../../../../ui/datatable/useColumnPrefs'
 import { ColumnManager, columnStateReducer, initColumnState } from '../../../../ui/datatable'
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
-import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
+import { ecrireStockage, retirerStockage } from '../../../../lib/stockageBestEffort.js'
 
 // LB32 — dédup : hook CANONIQUE `useIsMobile` (ui/ResponsiveDialog, déjà
 // adopté par LeadsPage.jsx/LeadWorkspace) au lieu d'une copie locale
@@ -170,6 +170,19 @@ const ecrireGroupesReplies = (setValue) => {
   ecrireStockage('local', LIST_GROUP_COLLAPSED_KEY, JSON.stringify([...setValue]))
 }
 
+// Retour d'une fiche : le tri de colonne et la ligne de départ, pour la session.
+const LIST_SORT_KEY = 'taqinor.leads.listSort'
+const LIST_RETOUR_KEY = 'taqinor.leads.listRetour'
+const REPERE_MS = 2000
+const lireSession = (cle) => {
+  try { return JSON.parse(sessionStorage.getItem(cle)) }
+  catch { return null }
+}
+const lireTri = () => {
+  const tri = lireSession(LIST_SORT_KEY)
+  return tri && (tri.key === null || tri.key in SORTERS) ? tri : { key: null, dir: 'asc' }
+}
+
 const fullName = (l) => `${l.nom ?? ''} ${l.prenom ?? ''}`.trim()
 
 // QX25 — la colonne Téléphone est masquée sur mobile (`m-hide`, ≤768px) sans
@@ -238,7 +251,7 @@ const ListRow = memo(function ListRow({
   lead, checked, onToggleSelect, onOpenLead, armCallNudgeFor, onInlineSave,
   users, onReassign, onAutoQuote, canDelete, busy, onRestore, onArchive,
   onDelete, isMobile, onOpenInsights, today, hiddenCols = {},
-  onMarkPerdu,
+  onMarkPerdu, repere,
 }) {
   const perdu = isPerdu(lead)
   const stars = PRIORITE_STARS[lead.priorite] ?? 1
@@ -262,7 +275,7 @@ const ListRow = memo(function ListRow({
   }
   return (
     <tr
-      className={`lv-row${perdu ? ' lv-row-perdu' : ''}${lead.is_archived ? ' lv-row-archived' : ''}${checked ? ' lv-row-selected' : ''}`}
+      className={`lv-row${perdu ? ' lv-row-perdu' : ''}${lead.is_archived ? ' lv-row-archived' : ''}${checked ? ' lv-row-selected' : ''}${repere ? ' lv-row-repere outline outline-2 -outline-offset-2 outline-primary' : ''}`}
       onClick={() => onOpenLead(lead)}
       tabIndex={0}
       onKeyDown={onRowKeyDown}
@@ -648,6 +661,8 @@ export default function ListView({
   tri = 'recent',
   // Filtres de la page : avec le tri et le groupe, eux seuls remettent le plafond.
   filtres,
+  // La fiche est ouverte par-dessus la liste : le repère attend sa fermeture.
+  ficheOuverte = false,
 }) {
   const dispatch = useDispatch()
   const { confirm } = useConfirmDialog()
@@ -716,7 +731,18 @@ export default function ListView({
   }, [columnState, onColumnStateChange])
   const hiddenCols = columnState.hidden
   // Par défaut : plus récents d'abord (date_creation desc), aucune colonne active.
-  const [sort, setSort] = useState({ key: null, dir: 'asc' })
+  const [sort, setSort] = useState(lireTri)
+  useEffect(() => { ecrireStockage('session', LIST_SORT_KEY, JSON.stringify(sort)) }, [sort])
+  // Toute ouverture depuis la liste (fiche ou devis auto) note la ligne de départ.
+  const noterDepart = (lead) => ecrireStockage('session', LIST_RETOUR_KEY, JSON.stringify(lead.id))
+  const ouvrirDepuisLaListe = useCallback((lead) => {
+    noterDepart(lead)
+    onOpenLead?.(lead)
+  }, [onOpenLead])
+  const devisDepuisLaListe = useCallback((lead) => {
+    noterDepart(lead)
+    onAutoQuote?.(lead)
+  }, [onAutoQuote])
   const [busyId, setBusyId] = useState(null)
   // WR9 — fiche « Parcours » (timeline multi-touch + correspondance client).
   const [insightsLead, setInsightsLead] = useState(null)
@@ -912,6 +938,33 @@ export default function ListView({
   const rendus = useMemo(() => sorted.slice(0, limiteRendu), [sorted, limiteRendu])
   const restants = Math.max(0, sorted.length - limiteRendu)
 
+  // Au retour (fiche fermée, ou liste remontée après une autre page), la ligne
+  // de départ est montée si le palier l'exclut, amenée à l'écran et repérée.
+  const [repereId, setRepereId] = useState(null)
+  useEffect(() => {
+    if (ficheOuverte) return
+    const id = lireSession(LIST_RETOUR_KEY)
+    if (id == null) return
+    const ligne = wrapRef.current?.querySelector(`tr.lv-row[data-lead-id="${id}"]`)
+    if (ligne) {
+      retirerStockage('session', LIST_RETOUR_KEY)
+      ligne.scrollIntoView?.({ block: 'center' })
+      setRepereId(id)
+      return
+    }
+    const lead = sorted.find((l) => l.id === id)
+    if (!lead) return
+    const groupe = listGroup === 'stage' ? sorted.filter((l) => l.stage === lead.stage) : sorted
+    const palier = Math.ceil((groupe.indexOf(lead) + 1) / LIST_RENDER_CAP) * LIST_RENDER_CAP
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- palier élargi une fois, au retour
+    if (palier > limiteRendu) setLimiteRendu(palier)
+  }, [ficheOuverte, sorted, listGroup, limiteRendu])
+  useEffect(() => {
+    if (repereId == null) return undefined
+    const t = setTimeout(() => setRepereId(null), REPERE_MS)
+    return () => clearTimeout(t)
+  }, [repereId])
+
   // LB19 — colonnes réellement rendues (modèle moins celles masquées par
   // l'utilisateur) : réutilisé par le <colgroup> ET le colSpan de l'état
   // vide, pour qu'ils restent TOUJOURS en phase.
@@ -959,12 +1012,13 @@ export default function ListView({
         lead={lead}
         checked={selected.has(lead.id)}
         onToggleSelect={onToggleSelect}
-        onOpenLead={onOpenLead}
+        onOpenLead={ouvrirDepuisLaListe}
+        repere={repereId === lead.id}
         armCallNudgeFor={armCallNudgeFor}
         onInlineSave={onInlineSave ? inlineSaveAvecUndo : undefined}
         users={users}
         onReassign={onReassign}
-        onAutoQuote={onAutoQuote}
+        onAutoQuote={devisDepuisLaListe}
         canDelete={canDelete}
         busy={busyId === lead.id}
         onRestore={onRestore}
