@@ -1775,3 +1775,12 @@ Tâches neuves, sans lot attribué pour l'instant (à ranger dans un lot serveur
 - [ ] **L5S-221** Après un report, deux étapes recalées peuvent tomber le même jour : appliquer « un geste par jour » aux étapes recalées (constat figé dans SS17). Preuve : test serveur.
 
 À corriger dans le texte du cahier : L5S-042 décrit `_relances_en_retard` comme comparé en SQL, `origin/main` appelle déjà `etape_en_retard`.
+
+### Règle du 27/12 au soir (Reda, relayée) : une seule PR en contrôle à la fois, toutes sessions du dépôt ensemble
+
+- Remplace « une seule PR du suivi ouverte ». Compte GitHub gratuit : 20 tâches en parallèle, un passage de CI en lance 33.
+- Avant toute poussée sur une branche de PR, ouverture de PR ou mise en file : regarder les passages de CI en cours et la file de fusion ; s'il y en a un qui n'est pas le nôtre, attendre et préparer en local.
+- Tour de rôle : la PR ouverte la plus ancienne d'abord ; une PR dans la file de fusion a priorité sur tout.
+- Une seule poussée groupée, aucune correction pendant que la CI tourne.
+- Les sessions cloud ne poussent plus de branche de PR sans feu vert de l'orchestrateur.
+- Blocages du 27/12 (lot de tests serveur 0) : pannes des machines de CI, pas le code (téléchargement calé 62 min ; machine lente). Correctif du téléchargement : PR 1793 de la session calepinage.
