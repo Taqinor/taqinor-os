@@ -5,6 +5,7 @@ module racine ; ``services`` réexporte ce qu'il faut (façade).
 """
 import datetime
 
+from django.db.models import F
 from django.utils import timezone
 
 from apps.parametres import models_relance as gabarit_relance
@@ -21,6 +22,15 @@ from .cadence_config import (
 from .leads_doublons import _strip_accents
 from .models import LeadActivity, RelanceEtape
 from .activity import creer_activite
+
+
+def ordre_prochaine_touche():
+    """L5S-025 — l'ordre « prochaine étape », écrit UNE fois : l'heure d'abord
+    (les lignes sans heure EN DERNIER), puis le jour, puis ``ordre``.
+
+    À déplier dans ``order_by`` ; les filtres et exclusions restent propres à
+    chaque appelant."""
+    return (F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
 
 
 def _lead_premier_argument(lead, *args, **kwargs):

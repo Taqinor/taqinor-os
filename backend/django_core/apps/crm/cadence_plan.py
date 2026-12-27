@@ -50,6 +50,7 @@ from .cadence_reperes import (
     _LIBELLES_FILET_HORS_GABARIT,
     _canal_effectif,
     est_etape_de_visite,
+    ordre_prochaine_touche,
     q_visite,
     tag_injoignable,
 )
@@ -1012,11 +1013,9 @@ def _prochaine_touche_a_faire(lead):
     d'avant MRY5 — qui n'ont pas d'heure — placées EN DERNIER plutôt qu'en
     tête : sans ``nulls_last``, Postgres les remonterait et ``relance_date``
     reculerait vers une vieille étape."""
-    from django.db.models import F
-
     return (lead.relance_etapes
             .filter(statut=RelanceEtape.Statut.A_FAIRE)
-            .order_by(F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
+            .order_by(*ordre_prochaine_touche())
             .first())
 
 

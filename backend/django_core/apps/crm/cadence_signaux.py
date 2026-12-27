@@ -21,7 +21,7 @@ from .cadence_plan import (
 )
 from .cadence_reperes import (
     LIBELLE_SIGNAL_PROPOSITION, LIBELLE_SIGNAL_QUESTIONNAIRE, RAPPEL_DEMANDE_LIBELLE,
-    q_etape_moteur, q_visite)
+    ordre_prochaine_touche, q_etape_moteur, q_visite)
 from .leads_notifications import _build_lead_wa_reply_url
 from .leads_socle import lead_notification_recipients
 from .models import Lead, LeadActivity, RelanceEtape
@@ -291,13 +291,11 @@ def _prochaine_touche_du_plan(lead, exclure_libelles):
     """La prochaine touche À FAIRE du PLAN — un barreau de protocole, pas une
     étape posée à la main par le moteur (filet, visite, rappel, signal) :
     celles-là ont leur propre date, décidée pour une autre raison."""
-    from django.db.models import F
-
     return (lead.relance_etapes
             .filter(statut=RelanceEtape.Statut.A_FAIRE)
             .exclude(q_etape_moteur())
             .exclude(libelle__in=tuple(exclure_libelles))
-            .order_by(F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
+            .order_by(*ordre_prochaine_touche())
             .first())
 
 

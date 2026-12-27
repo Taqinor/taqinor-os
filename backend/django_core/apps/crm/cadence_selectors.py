@@ -392,6 +392,7 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
 
     from . import horaires
     from .cadence_config import CLE_DEVIS, q_etape
+    from .cadence_reperes import ordre_prochaine_touche
     from .models import Lead, RelanceEtape
     from .controle_suivi import etape_en_retard, seuil_retard
     from .serializers import pii_masquee_pour
@@ -414,8 +415,7 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
                 RelanceEtape.objects
                 .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
                         lead_id__in=[lead.pk for lead in joints])
-                .order_by('lead_id', F('due_at').asc(nulls_last=True),
-                          'due_date', 'ordre')
+                .order_by('lead_id', *ordre_prochaine_touche())
                 .values_list('lead_id', 'libelle', 'due_date')):
             prochaines.setdefault(lead_id, (libelle, due_date))
     lignes_joints = []
@@ -1143,8 +1143,7 @@ def prochaine_touche_par_lead(company, lead_ids):
     Une seule requête pour N leads (le badge « touche due » de la liste et du
     kanban ne peut pas coûter une requête par carte). Un lead sans touche
     ouverte est simplement ABSENT du dictionnaire — jamais une entrée vide."""
-    from django.db.models import F
-
+    from .cadence_reperes import ordre_prochaine_touche
     from .models import RelanceEtape
 
     if not lead_ids:
@@ -1152,8 +1151,7 @@ def prochaine_touche_par_lead(company, lead_ids):
     lignes = (RelanceEtape.objects
               .filter(company=company, lead_id__in=list(lead_ids),
                       statut=RelanceEtape.Statut.A_FAIRE)
-              .order_by('lead_id', F('due_at').asc(nulls_last=True),
-                        'due_date', 'ordre')
+              .order_by('lead_id', *ordre_prochaine_touche())
               .values_list('lead_id', 'due_at', 'due_date', 'cadence',
                            'canal'))
     out = {}

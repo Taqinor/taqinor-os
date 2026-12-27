@@ -41,6 +41,7 @@ from .cadence_reperes import (
     VISITE_ORDRE_DEBRIEF,
     _CLES_DEBRIEF,
     annuler_etapes_moteur_ouvertes,
+    ordre_prochaine_touche,
     q_visite,
 )
 from .cadence_touche import marquer_etape_relance
@@ -69,13 +70,11 @@ def _touche_pendante_du_plan(lead):
     même cadence (l'écran les montre dans la même frise) mais ne sont pas des
     barreaux du protocole, et décaler le débrief au motif qu'une visite est
     planifiée n'aurait aucun sens."""
-    from django.db.models import F
-
     return (lead.relance_etapes
             .filter(cadence=VISITE_CADENCE,
                     statut=RelanceEtape.Statut.A_FAIRE)
             .exclude(q_visite())
-            .order_by(F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
+            .order_by(*ordre_prochaine_touche())
             .first())
 
 

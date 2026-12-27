@@ -31,6 +31,7 @@ import logging
 from django.db import models
 
 from . import cadence_temps, horaires, questionnaire
+from .cadence_reperes import ordre_prochaine_touche
 from .models import Lead, RelanceEtape
 from .segment_suggere import segment_suggere
 
@@ -841,11 +842,9 @@ def _touche_en_cours(lead):
     Même tri que ``services._prochaine_touche_a_faire`` (l'heure d'abord, les
     lignes sans heure en dernier) : le panneau d'appel et la file « Relances du
     jour » ne doivent jamais désigner deux touches différentes."""
-    from django.db.models import F
-
     return (lead.relance_etapes
             .filter(statut=RelanceEtape.Statut.A_FAIRE)
-            .order_by(F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
+            .order_by(*ordre_prochaine_touche())
             .first())
 
 
