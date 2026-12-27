@@ -357,3 +357,105 @@ describe('dedupeInFlight — promesse annulée', () => {
     await expect(dedupeInFlight('k-partage', run2, c2.signal)).resolves.toBe('deux')
   })
 })
+
+/* Gel de l’arrivée des pages : ordre, lead modifié ou créé pendant le
+   chargement, échec d’une page. Thunk, pagination et réducteur RÉELS. */
+describe('fetchLeads — arrivée des pages : comportement figé', () => {
+  const nouveauStore = () => configureStore({ reducer: { crm: reducer } })
+  // 16 leads annoncés, 2 par page : 8 pages, lots [2,3,4] [5,6,7] [8].
+  const page = (n) => ({ data: { count: 16, results: [lead(n * 10 + 1), lead(n * 10 + 2)] } })
+  const idsDesPages = (...nums) => nums.flatMap((n) => [n * 10 + 1, n * 10 + 2])
+  const ids = (store) => store.getState().crm.leads.map((l) => l.id)
+  const panne = (data) => Object.assign(new Error('HTTP 500'), { response: { status: 500, data } })
+  const differe = () => {
+    let liberer
+    const promesse = new Promise((resolve) => { liberer = resolve })
+    return { promesse, liberer }
+  }
+
+  beforeEach(() => { crmApi.getLeads.mockReset() })
+
+  it('l’ordre final est celui des pages, même quand les réponses arrivent à l’envers', async () => {
+    crmApi.getLeads.mockImplementation(async (params) => {
+      // dans chaque lot, la page la plus haute répond la première
+      await new Promise((resolve) => { setTimeout(resolve, (9 - params.page) * 3) })
+      return page(params.page)
+    })
+    const store = nouveauStore()
+    await store.dispatch(fetchLeads({ cas: 1 }))
+    expect(ids(store)).toEqual(idsDesPages(1, 2, 3, 4, 5, 6, 7, 8))
+  })
+
+  it('un lead modifié pendant le chargement garde sa version locale quand sa page arrive ensuite', async () => {
+    const suite = differe()
+    const dernierLot = differe()
+    crmApi.getLeads.mockImplementation(async (params) => {
+      if (params.page === 8) await dernierLot.promesse
+      else if (params.page !== 1) await suite.promesse
+      return page(params.page)
+    })
+    const store = nouveauStore()
+    const fin = store.dispatch(fetchLeads({ cas: 2 }))
+    await vi.waitFor(() => { expect(ids(store)).toEqual(idsDesPages(1)) })
+    // le lead 31 n’est pas encore arrivé ; sa version locale fera foi
+    store.dispatch(leadPatchedFromServer(lead(31, CONTACTED_STAGE)))
+    expect(ids(store)).toEqual(idsDesPages(1))
+    suite.liberer()
+    // la page 3 est arrivée par le flux, le chargement n’est pas fini
+    await vi.waitFor(() => { expect(ids(store)).toEqual(idsDesPages(1, 2, 3, 4, 5, 6, 7)) })
+    const lead31 = () => store.getState().crm.leads.find((l) => l.id === 31)
+    expect(lead31().stage).toBe(CONTACTED_STAGE)
+    dernierLot.liberer()
+    await fin
+    expect(ids(store)).toEqual(idsDesPages(1, 2, 3, 4, 5, 6, 7, 8))
+    expect(lead31().stage).toBe(CONTACTED_STAGE)
+  })
+
+  it('un lead créé avant la 1re page reste en tête pendant et après le chargement', async () => {
+    const premiere = differe()
+    const suite = differe()
+    crmApi.getLeads.mockImplementation(async (params) => {
+      await (params.page === 1 ? premiere.promesse : suite.promesse)
+      return page(params.page)
+    })
+    const store = nouveauStore()
+    const fin = store.dispatch(fetchLeads({ cas: 3 }))
+    store.dispatch(createLead.fulfilled(lead(999), 'crea', {}))
+    premiere.liberer()
+    await vi.waitFor(() => { expect(ids(store)).toEqual([999, ...idsDesPages(1)]) })
+    suite.liberer()
+    await fin
+    expect(ids(store)).toEqual([999, ...idsDesPages(1, 2, 3, 4, 5, 6, 7, 8)])
+  })
+
+  // COMPORTEMENT ACTUEL, écrit tel quel : seul le lot E08 le changera.
+  it('échec d’une page : la liste reste PARTIELLE (le lot entier de la page en échec manque) et l’erreur est posée', async () => {
+    crmApi.getLeads.mockImplementation(async (params) => {
+      if (params.page === 6) throw panne({ detail: 'panne page 6' })
+      return page(params.page)
+    })
+    const store = nouveauStore()
+    const action = await store.dispatch(fetchLeads({ cas: 4 }))
+    expect(action.type).toBe(fetchLeads.rejected.type)
+    const etat = store.getState().crm
+    // pages 1 à 4 affichées ; 5 et 7, pourtant reçues, ne le sont pas ; 8 jamais demandée
+    expect(ids(store)).toEqual(idsDesPages(1, 2, 3, 4))
+    expect(crmApi.getLeads.mock.calls.map(([p]) => p.page)).not.toContain(8)
+    expect(etat.leadsError).toEqual({ detail: 'panne page 6' })
+    expect(etat.leadsLoading).toBe(false)
+    expect(etat.fetchLeadsInFlight).toBe(false)
+  })
+
+  // COMPORTEMENT ACTUEL, écrit tel quel : seul le lot E08 le changera.
+  it('échec de la 1re page : la liste déjà chargée reste affichée, avec l’erreur', async () => {
+    crmApi.getLeads.mockResolvedValueOnce({ data: { count: 2, results: [lead(1), lead(2)] } })
+    const store = nouveauStore()
+    await store.dispatch(fetchLeads({ cas: 5 }))
+    crmApi.getLeads.mockRejectedValueOnce(panne({ detail: 'panne page 1' }))
+    await store.dispatch(fetchLeads({ cas: 6 }))
+    const etat = store.getState().crm
+    expect(ids(store)).toEqual([1, 2])
+    expect(etat.leadsError).toEqual({ detail: 'panne page 1' })
+    expect(etat.leadsLoading).toBe(false)
+  })
+})
