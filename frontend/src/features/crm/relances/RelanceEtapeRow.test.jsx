@@ -16,6 +16,9 @@ import { typeEtape } from './parcours'
 vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn() }))
 import { toastInfo } from '../../../lib/toast'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 // Une réponse rangée derrière un groupe (« Pas joint », « Plus tard… ») ou derrière
 // « Autre réponse » : on ouvre d'abord son groupe, puis on clique la réponse.
 function cliquerDans(groupe, nom) {
@@ -1396,5 +1399,54 @@ describe('RelanceEtapeRow — le libellé du canal', () => {
     )
     const ligne = screen.getByTestId('relance-etape-row')
     expect(within(ligne).getAllByText(libelle, { selector: 'span' }).length).toBeGreaterThan(0)
+  })
+})
+
+// ── Le brouillon de la saisie « Fait » : réponse, motif et date ─────────────
+describe('RelanceEtapeRow — la saisie « Fait » se retrouve après fermeture de la ligne', () => {
+  beforeEach(() => window.sessionStorage.clear())
+  afterEach(() => { window.sessionStorage.clear(); vi.useRealTimers() })
+
+  const monterLigne = (onFait = vi.fn(() => Promise.resolve({}))) => render(
+    <RelanceEtapeRow etape={ETAPE_APPEL} onFait={onFait} onSauter={noop} onReporter={noop}
+      onOuvrirMessage={noop} />,
+  )
+
+  it('la réponse, la date et l’heure de rappel reviennent ; l’envoi accepté vide le brouillon', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-23T09:00:00Z'))
+    const premier = monterLigne()
+    fireEvent.click(bouton(/^Fait$/))
+    cliquerDans('Plus tard…', 'À rappeler le…')
+    fireEvent.change(screen.getByLabelText('Rappeler le'), { target: { value: '2026-09-25' } })
+    fireEvent.change(screen.getByLabelText('Heure'), { target: { value: '15:30' } })
+    premier.unmount()
+
+    const onFait = vi.fn(() => Promise.resolve({}))
+    const second = monterLigne(onFait)
+    expect(bouton('À rappeler le…')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Rappeler le')).toHaveValue('2026-09-25')
+    expect(screen.getByLabelText('Heure')).toHaveValue('15:30')
+
+    fireEvent.click(bouton('Confirmer'))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_APPEL.id,
+      expect.objectContaining({ outcome: 'rappel', rappel_le: '2026-09-25', rappel_heure: '15:30' })))
+    await waitFor(() => expect(window.sessionStorage.length).toBe(0))
+    second.unmount()
+    monterLigne()
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).not.toBeInTheDocument()
+  })
+
+  it('le refus choisi et son motif reviennent', async () => {
+    const premier = monterLigne()
+    fireEvent.click(bouton(/^Fait$/))
+    fireEvent.click(bouton('Client refuse'))
+    await screen.findByRole('option', { name: 'Prix' })
+    fireEvent.change(screen.getByLabelText('Motif du refus (facultatif)'), { target: { value: 'Prix' } })
+    premier.unmount()
+
+    monterLigne()
+    await screen.findByRole('option', { name: 'Prix' })
+    expect(screen.getByLabelText('Motif du refus (facultatif)')).toHaveValue('Prix')
   })
 })

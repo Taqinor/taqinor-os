@@ -4,7 +4,7 @@ import { aujourdhuiCasa } from './datesSuivi'
 import { CANAL_LABELS } from './libellesSuivi'
 import {
   messageRefus, messageProchaineTouche, joursEntre,
-  lireBrouillon, ecrireBrouillon, effacerBrouillon, heureTraite,
+  lireBrouillon, ecrireBrouillon, effacerBrouillon, composerBrouillon, heureTraite,
 } from './brouillonTouche'
 import { TexteDeTouche } from './TexteDeTouche'
 import {
@@ -129,8 +129,8 @@ export default function RelanceEtapeRow({
   whatsappExemple = false,
 }) {
   const ancre = (cle) => (porteAncres ? `geste-${cle}` : undefined)
-  // CAD80 — un brouillon de note laissé par un appel (page rechargée au
-  // retour) rouvre le panneau « Fait » avec SA note, jamais une page vide.
+  // CAD80 — un brouillon laissé (page rechargée au retour d'appel, ligne
+  // refermée) rouvre le panneau « Fait » avec SA saisie, jamais une page vide.
   // Lu UNE fois, au montage (initialiseur paresseux).
   const [brouillon] = useState(() => (readOnly ? null : lireBrouillon(etape.id)))
   // '' | 'sauter' | 'fait' | 'reporter' — un seul panneau ouvert à la fois.
@@ -142,9 +142,9 @@ export default function RelanceEtapeRow({
   // de la table), jamais par sa position : un nouveau filtrage de la liste
   // panneau ouvert (visite planifiée, touche relue…) décalait les positions et
   // pouvait faire « choisir » une autre réponse que celle cliquée.
-  const [reponseId, setReponseId] = useState(null)
-  const [rappelLe, setRappelLe] = useState('')
-  const [rappelHeure, setRappelHeure] = useState('')
+  const [reponseId, setReponseId] = useState(brouillon?.reponse ?? null)
+  const [rappelLe, setRappelLe] = useState(brouillon?.rappelLe ?? '')
+  const [rappelHeure, setRappelHeure] = useState(brouillon?.rappelHeure ?? '')
   const [reportDate, setReportDate] = useState('')
   const [reportHeure, setReportHeure] = useState('')
   // CAD26 — '' = le geste PROPOSÉ selon la date ; 'decaler' | 'veille' = le
@@ -163,12 +163,12 @@ export default function RelanceEtapeRow({
   const [motifs, setMotifs] = useState(null)
   // AERR122 — lecture des motifs en ÉCHEC (distincte d'une liste vide).
   const [motifsIllisibles, setMotifsIllisibles] = useState(false)
-  const [motifRefus, setMotifRefus] = useState('')
+  const [motifRefus, setMotifRefus] = useState(brouillon?.motifRefus ?? '')
   const [erreurMotif, setErreurMotif] = useState('')
   // CAD11 — la proposition « perdu, motif junk » (case à cocher : le clic
   // humain décide) et le motif junk choisi ('' = celui proposé par défaut).
-  const [perduJunk, setPerduJunk] = useState(false)
-  const [motifJunk, setMotifJunk] = useState('')
+  const [perduJunk, setPerduJunk] = useState(Boolean(brouillon?.perduJunk))
+  const [motifJunk, setMotifJunk] = useState(brouillon?.motifJunk ?? '')
   // VISCAD6 — modale de planification de la visite, PARTAGÉE par le panneau
   // de coaching (ci-dessous) et l'issue « Visite acceptée » du Fait.
   const [planifierOuvert, setPlanifierOuvert] = useState(false)
@@ -181,7 +181,7 @@ export default function RelanceEtapeRow({
   // s'affichait jamais, et l'étape « Planifier la visite » se re-posait.
   const [gestePlanification, setGestePlanification] = useState('')
   // « Perdu — clore le dossier » : le motif de perte choisi (obligatoire).
-  const [motifPerte, setMotifPerte] = useState('')
+  const [motifPerte, setMotifPerte] = useState(brouillon?.motifPerte ?? '')
   // CIQ509 — « En attente d'un accord » : la RAISON de l'attente (liste de la
   // table du parcours, obligatoire) et le refus du serveur sous son champ.
   const [raisonAttente, setRaisonAttente] = useState('')
@@ -193,7 +193,7 @@ export default function RelanceEtapeRow({
   // Le GROUPE de réponses déplié (« Pas joint », « Plus tard… », « Autre réponse »)
   // : sa clé, '' quand aucune seconde rangée n'est ouverte. Présentation seule —
   // la réponse choisie reste `reponseId`, avec sa clé serveur.
-  const [groupeOuvert, setGroupeOuvert] = useState('')
+  const [groupeOuvert, setGroupeOuvert] = useState(brouillon?.groupe ?? '')
   // RLC3 — la confirmation explicite « marquer faite sans avoir ouvert le
   // message ? ». Jamais un blocage : la case est TOUJOURS disponible (la
   // commerciale peut avoir écrit depuis son téléphone) — elle rend seulement le geste
@@ -237,14 +237,18 @@ export default function RelanceEtapeRow({
   const toucheAppel = etape.canal === 'appel'
   const toucheEmail = etape.canal === 'email'
 
-  // CAD80 — la note du panneau « Fait » est gardée à chaque frappe (elle
-  // survit à un rechargement), effacée quand le panneau se ferme ou que la
-  // note est vidée. Aucun setState ici : l'effet n'écrit que le stockage.
+  // CAD80 — la saisie du panneau « Fait » est gardée à chaque changement (elle
+  // survit à un rechargement), effacée quand le panneau se ferme ou que tout
+  // est vidé. Aucun setState ici : l'effet n'écrit que le stockage.
+  const saisie = JSON.stringify(composerBrouillon({
+    note, parAppel, reponse: reponseId, groupe: groupeOuvert, rappelLe, rappelHeure,
+    motifRefus, motifPerte, perduJunk, motifJunk,
+  }))
   useEffect(() => {
     if (readOnly) return
-    if (panel === 'fait' && note.trim()) ecrireBrouillon(etape.id, { note })
+    if (panel === 'fait' && saisie !== 'null') ecrireBrouillon(etape.id, JSON.parse(saisie))
     else if (panel === '' || panel === 'fait') effacerBrouillon(etape.id)
-  }, [panel, note, etape.id, readOnly])
+  }, [panel, saisie, etape.id, readOnly])
 
   // CAD80 — « Appeler » : le brouillon est écrit AVANT de céder la main au
   // téléphone (la page peut être déchargée dans la foulée).
@@ -253,7 +257,7 @@ export default function RelanceEtapeRow({
   // jamais attendu, jamais bloquant pour l'appel lui-même.
   const appeler = () => {
     if (!etape.lead_telephone) return
-    if (panel === 'fait' && note.trim()) ecrireBrouillon(etape.id, { note, parAppel })
+    if (panel === 'fait' && saisie !== 'null') ecrireBrouillon(etape.id, JSON.parse(saisie))
     if (typeof crmApi.appelerRelanceEtape === 'function') {
       crmApi.appelerRelanceEtape(etape.id).catch(() => {})
     }
@@ -299,6 +303,8 @@ export default function RelanceEtapeRow({
         (Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((m) => !m.archived)))
       .catch(() => { motifsDemandes.current = false; setMotifsIllisibles(true) })
   }
+  // Une réponse reprise du brouillon relit les motifs, comme au clic.
+  useEffect(() => { if (brouillon?.reponse) queueMicrotask(chargerMotifs) }, [brouillon])
 
   // SUIVI-PARCOURS — le TYPE d'étape et ses réponses viennent de la table
   // (`./parcours.js`) : par clé d'abord (une société renomme ses barreaux,

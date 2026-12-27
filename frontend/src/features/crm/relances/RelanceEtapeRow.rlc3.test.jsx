@@ -12,6 +12,9 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RelanceEtapeRow from './RelanceEtapeRow'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn() }))
 
 const [ETAPE_APPEL, ETAPE_MESSAGE] = exempleContrat('crm', 'relance_etape_v2').results

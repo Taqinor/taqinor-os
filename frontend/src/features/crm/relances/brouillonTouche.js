@@ -82,8 +82,8 @@ export function joursEntre(debut, fin) {
 }
 
 // CAD80 — « Appeler » cède la main au téléphone (`tel:`) : sur mobile la page
-// se décharge et se recharge au retour d'appel, et la note déjà tapée dans le
-// panneau « Fait » disparaissait. Le BROUILLON (note du panneau « Fait ») est
+// se décharge et se recharge au retour d'appel, et la saisie du panneau « Fait »
+// disparaissait. Le BROUILLON (note, réponse, motif et date de rappel) est
 // donc gardé dans le stockage de SESSION de l'onglet — il survit au
 // rechargement, meurt avec l'onglet — et restauré au remontage. Effacé dès
 // que la touche est enregistrée ou que le panneau est annulé. Lecture et
@@ -94,10 +94,24 @@ export function lireBrouillon(id) {
   try {
     const brut = window.sessionStorage.getItem(CLE_BROUILLON(id))
     const brouillon = brut ? JSON.parse(brut) : null
-    return typeof brouillon?.note === 'string' && brouillon.note ? brouillon : null
+    return brouillon && typeof brouillon === 'object' ? composerBrouillon(brouillon) : null
   } catch {
     return null
   }
+}
+
+const CHAMPS_BROUILLON = [
+  'note', 'parAppel', 'reponse', 'groupe', 'rappelLe', 'rappelHeure',
+  'motifRefus', 'motifPerte', 'perduJunk', 'motifJunk',
+]
+
+/** La saisie à garder : les seuls champs REMPLIS. `null` quand rien n'est saisi
+    (« par appel » ou un groupe déplié ne sont pas une saisie). */
+export function composerBrouillon(saisie) {
+  const rempli = Object.fromEntries(CHAMPS_BROUILLON
+    .map((champ) => [champ, saisie[champ]])
+    .filter(([, v]) => (typeof v === 'string' ? v.trim() !== '' : Boolean(v) || v === 0)))
+  return Object.keys(rempli).some((c) => c !== 'parAppel' && c !== 'groupe') ? rempli : null
 }
 
 export function ecrireBrouillon(id, brouillon) {
