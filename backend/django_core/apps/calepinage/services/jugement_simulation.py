@@ -192,6 +192,16 @@ def _mettre_en_file(company_id, portee):
 
 
 def programmer_jugement(company_id, **portee):
-    """Après validation de l'écriture en cours, UNE tâche de jugement par portée. Ne lève jamais."""
-    if company_id:
-        transaction.on_commit(lambda: _mettre_en_file(company_id, portee), robust=True)
+    """Après validation de l'écriture en cours, UNE tâche de jugement par portée. Ne lève jamais. Un devis enregistré
+    six fois dans la même transaction n'est cherché qu'une fois : l'attente déjà posée vaut pour toutes, et part
+    avec l'écriture si celle-ci est annulée."""
+    if not company_id:
+        return
+    cible = (company_id, json.dumps(portee, sort_keys=True))
+    if any(getattr(attente[1], 'jugement', None) == cible for attente in transaction.get_connection().run_on_commit):
+        return
+
+    def lancer():
+        _mettre_en_file(company_id, portee)
+    lancer.jugement = cible
+    transaction.on_commit(lancer, robust=True)
