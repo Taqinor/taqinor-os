@@ -481,7 +481,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByText(/Tout le détail de l’intervention/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Arrivée, faite : 08:12. Rouvrir' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sécurité, faite : 3 sur 3. Rouvrir' }))
-    expect(screen.getByText('Tout le détail')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sécurité' })).toHaveAttribute('aria-pressed', 'true')
     // Les 12 parties restent atteignables d'ici.
     expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' }).querySelectorAll('button')).toHaveLength(12)
@@ -495,7 +495,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sur le toit' }))
     expect(screen.getByText('Pose et photos')).toBeInTheDocument()
-    expect(screen.queryByText('Tout le détail')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Parties de l’intervention' })).not.toBeInTheDocument()
   })
 
   it('lot 3 (ACHT1407 écart 3) — avant l’arrivée (aucun temps fait), le lien vers le détail reste, sous l’étape en cours', async () => {
@@ -702,7 +702,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
         <Route path="/ma-journee/sur-le-toit/:id" element={<SurLeToit intervention={STOP} />} />
       </Routes></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'Sécurité, faite : 3 sur 3. Rouvrir' }))
-    expect(screen.getByText('Tout le détail')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Retour du téléphone' }))
     expect(await screen.findByText('Pose et photos')).toBeInTheDocument()
     // « Sur le toit » à l'écran referme aussi, sans laisser le détail derrière lui.

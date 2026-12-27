@@ -1298,23 +1298,34 @@ const PANNEAUX_DETAIL = [
   ['plan', 'Plan'], ['photos', 'Photos'], ['serials', 'N° de série'], ['conso', 'Consommation'],
   ['memos', 'Notes vocales'], ['reserves', 'Réserves'], ['signature', 'Signature'], ['outils', 'Outils'],
 ]
-function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitial }) {
+function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitial, pastille }) {
   // Une adresse à l'onglet inconnu ouvre la première partie, jamais un écran vide.
   const [onglet, setOnglet] = useState(PANNEAUX_DETAIL.some(([cle]) => cle === ongletInitial) ? ongletInitial : 'prep')
   const p = { intervention: stop, onChanged }
   const aide = useAideTerrain()
+  // L'onglet actif reste visible dans la rangée qui défile (FB-01), sans faire défiler la page.
+  const onglets = useRef(null)
+  useEffect(() => {
+    const rangee = onglets.current
+    const actif = rangee?.querySelector('[aria-pressed="true"]')
+    if (!actif) return
+    const r = rangee.getBoundingClientRect()
+    const a = actif.getBoundingClientRect()
+    rangee.scrollLeft += a.left - r.left - (r.width - a.width) / 2
+  }, [onglet])
   return (
     <div className="chantiers-v2 ch-toit ch-toit-detail">
       <header className="ch-toit__tete">
-        <button type="button" className="ch-toit-detail__retour" onClick={onRetour}>
-          <ChevronLeft aria-hidden="true" /> Sur le toit</button>
+        <button type="button" className="ch-toit__retour" onClick={onRetour} aria-label="Sur le toit">
+          <ChevronLeft aria-hidden="true" /></button>
         <span className="ch-toit__titre">
-          <strong>Tout le détail</strong>
-          <small>{stop.client_nom || stop.installation_reference || `Intervention ${stop.id}`}</small>
+          <strong>{stop.client_nom || stop.installation_reference || `Intervention ${stop.id}`}</strong>
+          {stop.site_ville && <small>{stop.site_ville}</small>}
         </span>
+        {pastille}
         <BoutonAide donnees={aide} />
       </header>
-      <nav className="ch-toit-detail__onglets" aria-label="Parties de l’intervention">
+      <nav ref={onglets} className="ch-toit-detail__onglets" aria-label="Parties de l’intervention">
         {PANNEAUX_DETAIL.map(([cle, libelle]) => (
           <button key={cle} type="button" aria-pressed={onglet === cle} onClick={() => setOnglet(cle)}>{libelle}</button>
         ))}
@@ -1745,8 +1756,15 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       // Une signature gardée sur le téléphone vaut signature : le serveur la recevra au retour du réseau.
       : motifPhotoSecurite({ safety: signe ? { signe } : safety, enPanne: securiteEnPanne })
 
+  const pastille = (
+    <PastilleEnvoi className="ch-toit__envoi" echecs={failed?.length} attente={attente} enCours={flushing}
+      mot={!!brouillonDuMot(id)} horsLigne={!online}
+      {...(pending + pendingPhotos > 0 && online ? { onClick: flush, disabled: flushing, action: 'Envoyer maintenant' }
+        : reessayable ? { onClick: reessayer, action: 'Réessayer maintenant' } : {})} />
+  )
+
   if (detail) {
-    return <DetailSurLeToit intervention={stop} onChanged={apresGeste} key={detail} ongletInitial={detail} onRetour={fermerDetail} />
+    return <DetailSurLeToit intervention={stop} onChanged={apresGeste} key={detail} ongletInitial={detail} onRetour={fermerDetail} pastille={pastille} />
   }
   return (
     <div className="chantiers-v2 ch-toit">
@@ -1759,10 +1777,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {/* lot 3 (ACHT1407) — maquette : l'état d'envoi tient dans la pastille du
             bandeau. Avec du réseau et des envois en attente, un appui les fait
             partir (le même `flush` que « Synchroniser »). */}
-        <PastilleEnvoi className="ch-toit__envoi" echecs={failed?.length} attente={attente} enCours={flushing}
-          mot={!!brouillonDuMot(id)} horsLigne={!online}
-          {...(pending + pendingPhotos > 0 && online ? { onClick: flush, disabled: flushing, action: 'Envoyer maintenant' }
-            : reessayable ? { onClick: reessayer, action: 'Réessayer maintenant' } : {})} />
+        {pastille}
         <BoutonAide donnees={aide} />
       </header>
       <main className="ch-toit__corps">

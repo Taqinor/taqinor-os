@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Tag, Mic, Square, Trash2, ListChecks, ShieldCheck, FileText, QrCode,
-  Wrench, AlertTriangle, ScanLine, Camera, X,
+  Wrench, AlertTriangle, ScanLine, Camera, X, ScanBarcode, Smartphone,
 } from 'lucide-react'
 import BarcodeScanner from '../pwa/BarcodeScanner'
 import { barcodeScanSupported } from '../pwa/useBarcodeScanner'
@@ -213,20 +213,42 @@ function AideScan({ replie, enAttente }) {
 
 // lot 2 (fid-tel) — un bouton en français, jamais le « Choose File » natif du navigateur ; le champ de fichier reste
 // celui lu par add(). La plaque se photographie sur place : elle attend la sécurité signée, le numéro non.
-function PhotoPlaque({ fileRef, nom, onNom, securite }) {
+function PhotoPlaque({ fileRef, nom, onNom, securite, terrain }) {
   return (
     <div className="flex flex-col gap-1 text-[13px]">
-      <span id="serie-plaque-libelle">Photo de la plaque</span>
+      <span id="serie-plaque-libelle" className={terrain ? 'sr-only' : undefined}>Photo de la plaque</span>
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={securite.ferme}
         className="sr-only" tabIndex={-1} aria-labelledby="serie-plaque-libelle"
         onChange={(e) => onNom(e.target.files?.[0]?.name ?? '')} />
-      <Button type="button" variant="secondary" disabled={securite.ferme} onClick={() => fileRef.current?.click()}>
-        <Camera className="size-4" aria-hidden="true" /> Choisir une photo
+      <Button type="button" variant={terrain ? 'ghost' : 'secondary'} disabled={securite.ferme} onClick={() => fileRef.current?.click()}
+        className={terrain ? 'self-center !text-[15px] !font-bold' : undefined}>
+        <Camera className="size-4" aria-hidden="true" /> {terrain ? 'Photo de la plaque' : 'Choisir une photo'}
       </Button>
       <AvisPhotoSecurite photo={securite} />
-      <span className="text-muted-foreground" data-testid="serie-plaque-nom">
-        {nom || 'Aucune photo choisie'}
+      <span className={`text-muted-foreground${terrain ? ' text-center' : ''}`} data-testid="serie-plaque-nom">
+        {nom || (terrain ? '' : 'Aucune photo choisie')}
       </span>
+    </div>
+  )
+}
+
+// Maquette TelGeste : le compte en grand et sa barre.
+function CompteSeries({ releves, total }) {
+  return (
+    <div data-testid="serials-progression" className="ch-series-compte">
+      <p><strong>{releves}</strong> <span>sur {total} {total > 1 ? 'numéros relevés' : 'numéro relevé'}</span></p>
+      <progress aria-label="Numéros relevés" max={total} value={Math.min(releves, total)} />
+    </div>
+  )
+}
+
+// Le compte est celui du chantier, la liste celle de ce passage : le vide ne dit pas « aucun » quand le compte en a.
+function AucunNumero({ ailleurs }) {
+  return (
+    <div className="ch-series-vide">
+      <ScanBarcode aria-hidden="true" />
+      <strong>{ailleurs ? 'Aucun numéro sur cette intervention' : 'Aucun numéro pour l’instant'}</strong>
+      <span>Chaque panneau scanné s’ajoutera ici, avec son heure.</span>
     </div>
   )
 }
@@ -403,57 +425,31 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [], terrai
   // Une corbeille touchée par erreur dans une longue liste ne supprime rien : la ligne demande d'abord.
   const [aSupprimer, setASupprimer] = useState(null)
   const peutAjouter = ecritureOuverte(intervention, 'ajouter_serial')
+  // Au terrain, le bouton doré du pied scanne ; dès qu'un numéro ou une plaque est là, il enregistre.
+  const pret = !!numero.trim() || !!plaqueNom
+  // Un refus dit par le bouton du pied ne doit pas rester hors de l'écran.
+  const montrer = terrain ? (el) => el?.scrollIntoView?.({ block: 'center' }) : undefined
 
   if (loading) return <PanelLoading label="des numéros de série" />
   if (estRefus(echec)) return <PanelUnavailable label="Numéros de série non chargés." onRetry={load} />
-  return (
-    <ErrorBoundary>
-    <div className="flex flex-col gap-3 py-2 text-sm">
-      {/* B14 — l'aide du scan en HAUT de la liste, jamais entre deux champs du relevé. */}
-      {peutAjouter && <AideScan replie={aNote} enAttente={aEnvoyer.length} />}
-      {echec && (
-        <div role="status" className="flex flex-col gap-1 rounded border border-border p-2 text-[13px]">
-          <span className="font-medium">Numéros de série non chargés.</span>
-          <span className="text-muted-foreground">
-            {`Les relevés déjà enregistrés ne sont pas affichés (${raisonEchec(echec, 'erreur du serveur')}). `}
-            {peutAjouter && 'Vous pouvez saisir : sans réseau, le numéro est gardé sur le téléphone et part au retour du réseau.'}
-          </span>
-          <Button type="button" variant="outline" className="min-h-[44px] self-start" onClick={() => load()}>
-            Réessayer
-          </Button>
-        </div>
-      )}
-      {!echec && copieDu && (
-        <p role="status" className="text-[13px] text-muted-foreground">
-          Sans réponse du serveur : liste gardée sur le téléphone le {dateHeureMaroc(copieDu)}.
-        </p>
-      )}
-      {attendus && attendus.nb_attendus > 0 && (
-        <div data-testid="serials-progression"
-          className="flex flex-col gap-1 rounded border border-border p-2">
-          <span className="font-medium">
-            N° de série : {attendus.nb_releves + gardes.length}/{attendus.nb_attendus} relevés
-          </span>
-          <div className="flex flex-wrap gap-1">
-            {produits.map((p) => (
-              <Badge key={p.produit_id} tone={toneProgression(p)}>
-                {p.designation} {Math.min(p.releve, p.attendu)}/{p.attendu}
-              </Badge>
-            ))}
-          </div>
-        </div>
-      )}
-      {peutAjouter && (<>
-      <p className="text-[12px] text-muted-foreground">
+  // Le viseur s'ouvre là où l'on regarde : sous le bouton (bureau), en tête de la liste (terrain).
+  const lecteur = peutAjouter && (scanAbsent || scanOuvert) ? (
+    <div ref={montrer} className="flex flex-col gap-2">
+      {scanAbsent && <span role="status" className="text-[12px] text-muted-foreground">{SCAN_INDISPONIBLE}</span>}
+      {scanOuvert && <BarcodeScanner onDetected={onScan} onClose={() => setScanOuvert(false)} />}
+    </div>) : null
+  const saisie = (
+    peutAjouter && (<>
+      {!terrain && <p className="text-[12px] text-muted-foreground">
         Choisissez le composant, scannez ou saisissez son numéro de série et
         photographiez la plaque. Le numéro peut rester vide — il ne bloque
         jamais la suite.
-      </p>
-      <div className="flex flex-col gap-2 rounded border border-border p-2">
+      </p>}
+      <div className={terrain ? 'flex flex-col gap-2' : 'flex flex-col gap-2 rounded border border-border p-2'}>
         {avecListe && (
           <select aria-label="Composant" value={choixEffectif}
             onChange={(e) => choisir(e.target.value)}
-            className="h-10 rounded-md border border-border bg-background px-2 text-sm">
+            className={`h-10 rounded-md border border-border bg-background px-2 text-sm${terrain ? ' order-1' : ''}`}>
             <option value="">Choisir le composant…</option>
             {produits.map((p) => (
               <option key={p.produit_id} value={String(p.produit_id)}>
@@ -464,40 +460,36 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [], terrai
           </select>
         )}
         {erreurComposant && (
-          <span role="alert" className="text-[12px] text-destructive">
+          <span ref={montrer} role="alert" className={`text-[12px] text-destructive${terrain ? ' order-1' : ''}`}>
             {erreurComposant}
           </span>
         )}
         {autreComposant && (
-          <Input ref={firstFieldRef} placeholder="Composant (onduleur, panneau…)"
+          <Input ref={firstFieldRef} placeholder="Composant (onduleur, panneau…)" className={terrain ? 'order-1' : undefined}
             value={designation} onChange={(e) => setDesignation(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy) add() } }} />
         )}
-        <Button type="button" size="lg" variant="secondary" data-aide="geste-scanner-series" onClick={ouvrirScanner}>
-          <ScanLine className="size-5" aria-hidden="true" /> Scanner
-        </Button>
-        {scanAbsent && (
-          <span role="status" className="text-[12px] text-muted-foreground">
-            {SCAN_INDISPONIBLE}
-          </span>
-        )}
-        {scanOuvert && (
-          <BarcodeScanner onDetected={onScan} onClose={() => setScanOuvert(false)} />
-        )}
+        {!terrain && (<>
+          <Button type="button" size="lg" variant="secondary" data-aide="geste-scanner-series" onClick={ouvrirScanner}>
+            <ScanLine className="size-5" aria-hidden="true" /> Scanner
+          </Button>
+          {lecteur}
+        </>)}
+        {terrain && <label htmlFor={`serie-numero-${id}`} className="font-semibold">Étiquette illisible ? Tapez le numéro</label>}
         <Input ref={autreComposant ? undefined : firstFieldRef}
-          placeholder="N° de série (optionnel)" aria-label="N° de série"
+          id={`serie-numero-${id}`} placeholder={terrain ? 'N° de série' : 'N° de série (optionnel)'} aria-label="N° de série"
           value={numero}
           onChange={(e) => { setNumero(e.target.value); setSource('saisie'); setErreurNumero('') }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy) add() } }} />
         {erreurNumero && (
-          <span role="alert" className="text-[12px] text-destructive">{erreurNumero}</span>
+          <span ref={montrer} role="alert" className="text-[12px] text-destructive">{erreurNumero}</span>
         )}
         {!erreurNumero && isDoublon(numero) && (
           <span className="text-[12px] text-destructive">
             Ce numéro de série existe déjà sur ce chantier (parc ou checklist).
           </span>
         )}
-        <details className="rounded border border-border px-2 py-1">
+        <details className={`rounded border border-border px-2 py-1${terrain ? ' order-2' : ''}`}>
           <summary className="cursor-pointer text-[12px]">Caractéristiques</summary>
           <div className="mt-2 flex flex-col gap-2">
             <Input placeholder="Modèle" aria-label="Modèle" value={carac.modele}
@@ -509,13 +501,15 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [], terrai
               onChange={(e) => setCarac((c) => ({ ...c, fabricant: e.target.value }))} />
           </div>
         </details>
-        <PhotoPlaque fileRef={fileRef} nom={plaqueNom} onNom={setPlaqueNom} securite={securite} />
-        <Button size="sm" disabled={busy} onClick={add}>
-          <Tag className="size-4" aria-hidden="true" /> Ajouter le relevé
-        </Button>
+        <PhotoPlaque fileRef={fileRef} nom={plaqueNom} onNom={setPlaqueNom} securite={securite} terrain={terrain} />
+        {/* Au terrain : un relevé sans numéro ni photo reste possible, sans second bouton doré. */}
+        {!(terrain && pret) && (
+          <Button size="sm" variant={terrain ? 'outline' : 'default'} disabled={busy} onClick={add} className={terrain ? 'order-2' : undefined}>
+            <Tag className="size-4" aria-hidden="true" /> Ajouter le relevé
+          </Button>)}
       </div>
-      </>)}
-      {suppression.champ}
+    </>))
+  const liste = (<>
       {aEnvoyer.map((p, rang) => (
         <div key={`file-${rang}`} data-testid="serie-a-envoyer"
           className="flex items-center justify-between gap-2 rounded border border-dashed border-border p-2">
@@ -529,7 +523,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [], terrai
         </div>
       ))}
       {!echec && lus.length === 0 && aEnvoyer.length === 0
-        ? <span className="text-[12px] text-muted-foreground">Aucun relevé.</span>
+        ? (terrain && peutAjouter ? <AucunNumero ailleurs={attendus?.nb_releves > 0} /> : <span className="text-[12px] text-muted-foreground">Aucun relevé.</span>)
         : lus.map((s) => (
           <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-2">
             <div className="min-w-0 flex-1">
@@ -537,6 +531,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [], terrai
               <div className="break-all text-[13px] text-muted-foreground">
                 {s.numero_serie || <em>Sans numéro</em>}
                 {s.serie_ocr && <Badge tone="info" className="ml-1">OCR</Badge>}
+                {terrain && s.date_creation && <span> · {dateHeureMaroc(s.date_creation)}</span>}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -562,6 +557,58 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [], terrai
               </div>)}
           </div>
         ))}
+  </>)
+
+  return (
+    <ErrorBoundary>
+    <div className={`flex flex-col gap-3 py-2 text-sm${terrain ? ' flex-1' : ''}`}>
+      {/* B14 — l'aide du scan en HAUT de la liste, jamais entre deux champs du relevé. */}
+      {peutAjouter && <AideScan replie={aNote} enAttente={aEnvoyer.length} />}
+      {echec && (
+        <div role="status" className="flex flex-col gap-1 rounded border border-border p-2 text-[13px]">
+          <span className="font-medium">Numéros de série non chargés.</span>
+          <span className="text-muted-foreground">
+            {`Les relevés déjà enregistrés ne sont pas affichés (${raisonEchec(echec, 'erreur du serveur')}). `}
+            {peutAjouter && 'Vous pouvez saisir : sans réseau, le numéro est gardé sur le téléphone et part au retour du réseau.'}
+          </span>
+          <Button type="button" variant="outline" className="min-h-[44px] self-start" onClick={() => load()}>
+            Réessayer
+          </Button>
+        </div>
+      )}
+      {!echec && copieDu && (
+        <p role="status" className="text-[13px] text-muted-foreground">
+          Sans réponse du serveur : liste gardée sur le téléphone le {dateHeureMaroc(copieDu)}.
+        </p>
+      )}
+      {attendus && attendus.nb_attendus > 0 && (terrain
+        ? <CompteSeries releves={attendus.nb_releves + gardes.length} total={attendus.nb_attendus} />
+        : (
+        <div data-testid="serials-progression"
+          className="flex flex-col gap-1 rounded border border-border p-2">
+          <span className="font-medium">
+            N° de série : {attendus.nb_releves + gardes.length}/{attendus.nb_attendus} relevés
+          </span>
+          <div className="flex flex-wrap gap-1">
+            {produits.map((p) => (
+              <Badge key={p.produit_id} tone={toneProgression(p)}>
+                {p.designation} {Math.min(p.releve, p.attendu)}/{p.attendu}
+              </Badge>
+            ))}
+          </div>
+        </div>
+      ))}
+      {/* Au terrain, la liste précède la saisie et le bouton doré reste au pied (maquette TelGeste). */}
+      {terrain && lecteur}
+      {terrain ? <>{suppression.champ}{liste}{saisie}</> : <>{saisie}{suppression.champ}{liste}</>}
+      {terrain && peutAjouter && (
+        <footer className="ch-toit__pied ch-series-pied" data-epingle>
+          <button type="button" className="ch-toit__or" data-aide="geste-scanner-series" disabled={busy}
+            onClick={pret ? add : ouvrirScanner}>
+            {pret ? <><Tag aria-hidden="true" /> Ajouter le relevé</> : <><ScanBarcode aria-hidden="true" /> Scanner</>}
+          </button>
+          <p><Smartphone aria-hidden="true" /><span>Tout est gardé sur le téléphone.</span></p>
+        </footer>)}
     </div>
     </ErrorBoundary>
   )

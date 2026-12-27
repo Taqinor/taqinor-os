@@ -767,7 +767,7 @@ describe('Envois, images et gestes refusés', () => {
       await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
       expect(await screen.findByRole('dialog', { name: 'Arrivée' })).toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'Tout le détail de l’intervention' }))
-      expect(await screen.findByText('Tout le détail')).toBeInTheDocument()
+      expect(await screen.findByRole('navigation', { name: 'Parties de l’intervention' })).toBeInTheDocument()
     })
   })
 
@@ -1030,7 +1030,7 @@ describe('Sur le toit — arrivée déclarée, chargement pas confirmé', () => 
     await monter()
     expect(screen.getByText(/^Arrivée déclarée à .*« À préparer » : le chargement n.est pas confirmé\.$/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Confirmer le chargement' }))
-    expect(await screen.findByText('Tout le détail')).toBeInTheDocument()
+    expect(await screen.findByRole('navigation', { name: 'Parties de l’intervention' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Préparation', pressed: true })).toBeInTheDocument()
   })
 
@@ -1119,7 +1119,7 @@ describe('D-CHL5-75 — aucune photo de chantier avant la sécurité signée', (
   it('numéros de série : la photo de la plaque attend, le numéro se saisit', async () => {
     monter(<SerialsPanel intervention={{ id: 77 }} terrain />)
     expect(await screen.findByText(PHRASE)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Choisir une photo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Photo de la plaque' })).toBeDisabled()
     expect(screen.getByRole('textbox', { name: 'N° de série' })).toBeEnabled()
     expect(screen.getByRole('button', { name: /Ajouter le relevé/ })).toBeEnabled()
   })

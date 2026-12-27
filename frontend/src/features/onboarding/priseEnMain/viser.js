@@ -45,6 +45,7 @@ let lacher = () => {}
    centré, on arrivait au milieu, la première chose à faire hors de l'écran. */
 const tropHaut = ({ height }) => height > window.innerHeight - HAUT - BAS
 function amener(vise) {
+  if (vise.closest('[data-epingle]')) return
   const haut = tropHaut(vise.getBoundingClientRect())
   if (haut) vise.style.scrollMarginTop = `${HAUT}px`
   vise.scrollIntoView?.({ block: haut ? 'start' : 'center', behavior: 'smooth' })
@@ -52,6 +53,8 @@ function amener(vise) {
 
 // Dans la fenêtre ET à découvert : la zone de la fiche peut s'arrêter avant le bas de l'écran.
 function enVue(vise) {
+  // Un pied épinglé est toujours à l'écran : le « ramener » pousserait l'aide hors de vue.
+  if (vise.closest('[data-epingle]')) return true
   const { top, bottom, left, width, height } = vise.getBoundingClientRect()
   if (tropHaut({ height })) return top >= 0 && top <= HAUT + 8
   if (top < HAUT || bottom > window.innerHeight - BAS) return false
