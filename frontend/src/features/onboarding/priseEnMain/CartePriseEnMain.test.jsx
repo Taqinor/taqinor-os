@@ -203,6 +203,14 @@ describe('CartePriseEnMain', () => {
     const c = await carte()
     expect(c.textContent).toContain('Le geste en cours')
     expect(within(c).queryByRole('link', { name: 'Le faire maintenant' })).not.toBeInTheDocument()
+    expect(within(c).queryByText('Tout est envoyé')).not.toBeInTheDocument()
+  })
+
+  it('en paliers sous la date (maquette `TelCommercial`) : « 0 sur 2 » et l’état d’envoi', async () => {
+    monter(contrat.exemple, { variante: 'paliers', sansPlusTard: true })
+    const c = await carte()
+    expect(within(c).getByRole('button', { name: /Ensuite/ })).toHaveTextContent('0 sur 2')
+    expect(await within(c).findByText('Tout est envoyé')).toBeInTheDocument()
   })
 
   const FICHE = {

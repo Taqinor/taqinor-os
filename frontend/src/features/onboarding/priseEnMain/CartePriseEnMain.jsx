@@ -21,6 +21,8 @@ import GesteAbsent from './GesteAbsent'
 import Nouvelles from './Nouvelles'
 import { cibleDe, useViser } from './viser'
 import { getApiError } from '../../../lib/apiError'
+import PastilleEnvoi from '../../installations/terrain/PastilleEnvoi'
+import { useFieldOutbox } from '../../installations/offline/useFieldOutbox'
 
 // Jetons du langage v2 (LANGAGE.md), clair puis sombre.
 const JETONS = [
@@ -116,7 +118,7 @@ function PalierReplie({ palier, maintenant, className, pastille }) {
   const avec = (debut) => [debut, annexe].filter(Boolean).join(' · ')
   const compte = fini
     ? avec(`${faits} sur ${total}, fait`)
-    : dits || !total ? texte : avec(`${total} ${total > 1 ? 'gestes' : 'geste'}`)
+    : pastille || dits || !total ? texte : avec(`${total} ${total > 1 ? 'gestes' : 'geste'}`)
   return (
     <div className={className}>
       <button type="button" aria-expanded={ouvert} onClick={() => setOuvert((v) => !v)}
@@ -140,6 +142,15 @@ function Contacts({ referent, classe }) {
       {tel && <a href={tel} aria-label={`Appeler ${nom}`} className={`${BOUTON} ${classe}`}><Phone size={15} aria-hidden="true" />Appeler</a>}
       {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label={`Écrire à ${nom} sur WhatsApp`} className={`${BOUTON} ${classe}`}><MessageCircle size={15} aria-hidden="true" />WhatsApp</a>}
     </>
+  )
+}
+
+// Maquette `TelCommercial` — ce qui attend sur ce téléphone, sous la date de l'hôte (même file qu'en journée).
+function EtatEnvoi({ enAttente }) {
+  const { online, pending, pendingPhotos, failed, flushing } = useFieldOutbox()
+  return (
+    <PastilleEnvoi echecs={failed.length} attente={pending + pendingPhotos || enAttente} enCours={flushing} horsLigne={!online}
+      className="-mb-0.5 flex items-center gap-1 pl-[52px] text-[13px] leading-4 font-semibold text-[color:var(--d)] data-[etat=tout]:text-[color:var(--v)] [&>svg]:size-3.5 [&>svg]:flex-none" />
   )
 }
 
@@ -340,13 +351,14 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
     const bloc = `${CARTE} !rounded-2xl px-3.5`
     return cadre(
       <>
+        {sansPlusTard && <EtatEnvoi enAttente={aEnvoyer.length} />}
         <Nouvelles donnees={donnees} lien className="!bg-[var(--s)]" />
         {paliers.map((p) => (<Fragment key={p.cle}>{p.cle === 'ensuite' && aConfirmer}{p !== palier || !geste ? <PalierReplie pastille palier={p} maintenant={maintenant} className={bloc} /> : (
-          <section aria-label={p.titre} className={`${CARTE} px-3.5 pt-3`}>
+          <section aria-label={p.titre} className={`${CARTE} px-3.5 pt-2`}>
             <h2 className={`${TITRE} text-[17px] font-semibold leading-[30px]`}>{p.titre} · {decompte(p.gestes).texte}</h2>
             <ul className="m-0 list-none p-0">
               {ordonnes(p.gestes).map((g) => (g !== geste ? <Ligne key={g.cle} geste={g} maintenant={maintenant} /> : (
-                <li key={g.cle} aria-current="step" className="-mx-1.5 rounded-2xl bg-[var(--a)] p-3.5 text-[color:var(--at)]">
+                <li key={g.cle} aria-current="step" className="-mx-1.5 rounded-2xl bg-[var(--a)] px-3.5 py-3 text-[color:var(--at)]">
                   <span className="block text-sm font-bold text-[color:var(--ao)]">Le geste en cours</span>
                   {surUnVraiClient(g) ? (
                     <>
@@ -360,7 +372,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
                     </Link>
                   )}
                   <p className="m-0 text-[15px] leading-5">À quoi ça sert : {g.pourquoi}</p>
-                  <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche}<br />{ouFaire(g)}</p>
+                  <p className="m-0 mt-1.5 text-sm leading-[19px] opacity-80">{coche}<br />{ouFaire(g)}</p>
                   {g.moitie && <p className="m-0 mt-1 text-sm font-bold">{g.moitie}</p>}
                   {introuvable}
                 </li>
@@ -378,7 +390,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           </div>
         )}
         {!sansPlusTard && <button type="button" onClick={plusTard} className={`${BOUTON} self-end bg-transparent px-3 text-sm !text-[color:var(--info)]`}>Plus tard</button>}
-      </>, 'flex flex-col gap-2', true,
+      </>, 'flex flex-col gap-1.5', true,
     )
   }
 
