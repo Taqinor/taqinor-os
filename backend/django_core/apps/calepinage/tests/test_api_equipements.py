@@ -501,6 +501,28 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertIn('Onduleur hybride 8 kW', refus.data['garde'])
         self.assertEqual(self.api.get(self.url).data['jeton'], jeton)
 
+    def test_hybride_designe_le_devis_garde_sa_batterie_et_la_question_le_dit(self):
+        """Lot 90 (B46) — l'hybride du calepinage est celui du devis, seule la batterie diffère. « Garder le
+        calepinage » laissait la batterie au devis (D-ACAL-159) : le geste promettait son retrait, et la question
+        revenait. Mutant « refus seulement quand l'onduleur diffère » : 200, rouge."""
+        hybride = self._produit(nom='Onduleur hybride 8 kW', type_fiche='onduleur')
+        batterie = self._produit(nom='Batterie 5 kWh', type_fiche='batterie')
+        self.lie.lignes.update(produit=hybride, designation=hybride.nom)
+        LigneDevis.objects.create(devis=self.lie, produit=batterie, designation=batterie.nom, quantite=Decimal('1'),
+                                  prix_unitaire=Decimal('100'), type_ligne='produit', variante='')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            resultat={'entree_electrique': {'onduleur_produit': hybride.pk, 'nombre_onduleurs': 1}})
+        Devis.objects.filter(pk=self.lie.pk).update(roof_layout={'_designations': {'onduleur': hybride.pk}})
+        servi = self.api.get(self.url).data
+        ecart, = servi['ecarts']
+        self.assertEqual(ecart['element'], 'batterie')
+        self.assertNotIn('retirée', ecart['geste'])
+        self.assertIn('Onduleur hybride 8 kW', ecart['geste'])
+        refus = self.api.post(self.url_choix, {'garde': 'calepinage', 'jeton': servi['jeton']}, format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertIn('onduleur réseau', refus.data['garde'])
+        self.assertEqual(self.api.get(self.url).data['jeton'], servi['jeton'])
+
     def test_choix_par_article_mal_forme_nomme_le_champ(self):
         for garde in ({}, {'structure': 'devis'}, {'onduleur': 'autre'}, {'onduleur': ['devis']}, ['devis'], None):
             with self.subTest(garde=garde):

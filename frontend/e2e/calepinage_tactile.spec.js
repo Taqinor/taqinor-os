@@ -753,6 +753,33 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       expect(Math.max(...hauts) - Math.min(...hauts), `haut de la consigne, coin après coin : ${hauts.join(', ')}`).toBeLessThanOrEqual(1)
       expect(await cachee(), 'px de la consigne cachés au dernier coin').toBe(0)
     })
+
+    // Lot 90 (B43) — un dessin neuf : la consigne se lit en entier, panneau du bas replié PUIS déplié (il la couvrait toute).
+    for (const mode of auDoigt ? ['guide', 'expert'] : []) {
+      test(`dessin neuf (${mode}) : entière, panneau du bas replié ou déplié`, async ({ page }) => {
+        test.setTimeout(600_000)
+        await carteRefusee(page.context())
+        const id = await calepinageVide(page.request, { site: true })
+        await allerSansInterruption(page, `/calepinage/${id}${mode === 'expert' ? '?mode=expert' : ''}`)
+        await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
+        await expect(page.locator('#rp9-etat-vide')).toContainText('Localisez le toit')
+        // Ce que l'on voit vraiment : le haut et le bas de la consigne sont l'élément du dessus en ces points.
+        const lisible = () => page.evaluate(() => {
+          const c = document.querySelector('#rp9-etat-vide')
+          const r = c.getBoundingClientRect()
+          return [r.top + 6, r.bottom - 6].every((y) => c.contains(document.elementFromPoint(r.left + r.width / 2, y)) || getComputedStyle(c).pointerEvents === 'none')
+            && r.top >= document.querySelector('[data-testid="cal-barre-projet"]').getBoundingClientRect().bottom
+            && r.bottom <= document.querySelector('.cal-panneau-etape[data-tiroir="1"]:not([hidden])').getBoundingClientRect().top
+        })
+        const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+        await expect.poll(lisible, { message: 'panneau replié' }).toBe(true)
+        await poignee.click()
+        await expect(poignee).toHaveAttribute('aria-expanded', 'true')
+        await expect.poll(lisible, { message: 'panneau déplié' }).toBe(true)
+        await poignee.click()
+        await expect.poll(lisible, { message: 'panneau replié de nouveau' }).toBe(true)
+      })
+    }
   })
 }
 

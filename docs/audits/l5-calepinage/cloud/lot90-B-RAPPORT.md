@@ -291,13 +291,222 @@ et un second cas lit « 2 pans seront re-pavés. ».
 - **Test** : `CopilotPanel.test.jsx`, groupe B21 : 4 cas rouges avant, 5 verts après. La page `/ia` partage le même code.
 - **À rejouer** : assistant éteint, ouvrir le Copilote, envoyer une question.
 
+## B22 — ACAL1835, étape Panneaux à la tablette : corrigée et mesurée
+
+- **Commit** : `bc05735ec3`.
+- **Cause** : 22 commandes sans aucun avis ; les deux boutons de l'avis d'ombre (« Retirer », « Garder »), que la maquette montre, faisaient 24.
+- **Correctif** : à la tablette, « Guidé | Expert » et le bouton « Ensoleillement de chaque panneau » passent dans « Plus » du bandeau ; il en reste
+  19 (20 avec un lien d'alerte du bandeau, 21 après une pose non enregistrée). Aucune fonction retirée.
+- **Choix à relire** : la maquette Tablette dessine « Guidé | Expert » dans le bandeau. Le ranger est un écart, pris parce que les autres
+  commandes hors maquette (curseur d'heure) servent davantage au doigt. Pour revenir en arrière : `BarreProjet.jsx`, `replie.add('mode')`.
+- **Cartes coupées** : la seule carte coupée que j'ai vue est la légende du soleil (titre de 44 px au doigt, dernière ligne au ras du bord). Elle est
+  entière. Les deux cartes de taille et la carte de résumé étaient entières dans mes états ; la mesure les garde.
+- **Tests** : `calepinage-mesures-hauteurs.spec.js` (d), « ACAL1835: 1180 × 820… » (vert) ; `BarreProjet.test.jsx` (P89-9).
+- **À rejouer** : 1180 × 820 au doigt, étape Panneaux, dossier avec avis d'ombre : compter les commandes (≤ 22), ouvrir « Plus », choisir
+  « Le plus de panneaux », regarder les cartes.
+
+## B23 — vue client au téléphone, maison trop petite : corrigée, non jugeable à l'écran ici (sans clé de carte, la maison ne se dessine pas)
+
+- **Commit** : `cf05630603`.
+- **Correctif** : au téléphone le cadrage vise 84 % de la largeur (`cadrageToit.ts::largeurMin`, `HabillageClient.jsx`).
+- **Compromis** : une maison haute descend derrière la feuille du bas, son toit reste entier ; un toit très allongé vu par le bout peut rester sous 80 %.
+- **Tests** : `cadrageToit.test.ts` (50 OK), `client/VueClient.test.jsx` (88 OK).
+- **À rejouer** : `/calepinage/<id>/client` à 390 × 844 : la maison occupe au moins 80 % de la largeur.
+
+## B24 — « Pertes » sans total : contestée, aucun code
+
+- **Preuves** : la tuile et la réglette suivent ce qui est servi (`BandeauProvenanceProduction.acal.test.jsx`, `data-tuiles` 4 ou 3 ;
+  `EtapeResultats.test.jsx`, ACAL1302, D-ACAL-202). Le serveur sert `total: null`, « aucune bande sourcée ». Rien à dessiner sans l'inventer.
+
+## B25 — spec du tracé par rectangle : corrigée
+
+- **Commit** : `18f164c13e`. Rectangle de 32 × 19 m = 182 modules, puis deux pans (`estimatorRuntimePro11.harnais.ts`, cas ACAL853) ; mutant rouge.
+
+## B26 — résultat incomplet, pertes comptées et facultatives : corrigée
+
+- **Commit** : `1595bf1750`. Les pastilles ne nomment que les pertes comptées, les facultatives sont à part (`ResultatIncomplet.jsx`).
+- **Test** : « B26 — … » dans `production/DiagrammePertes.test.jsx`.
+- **À rejouer** : étape Résultats d'un dossier incomplet : les pastilles et la cascade disent les mêmes pertes.
+
+## B27 — optimiseur, « 110 → 88 » : corrigée
+
+- **Commit** : `82f9def759`. Le message affiché après l'application dit le nombre de panneaux et les kWc avant et après (`PanneauOptimiser.jsx`). Test « B27 » (58 OK).
+- **À rejouer** : appliquer un optimum plus petit : le message dit « 110 → 88 » (nombre et kWc).
+
+## B28 — phrases à trous : corrigée côté écran
+
+- **Commits** : `ec25a46f0c`, `475639660a`. Tests « B28 » (`PompagePanel`, `PretAEnvoyer`).
+- **Reste chez cloud A** : la règle du froid (`core/electrique/types.py`, `REGLE_FROID_DIMENSIONNEMENT`) et la note « — → 30 »
+  (`ventes/conception/service.py::_morceau`).
+
+## B29 — vue client et Documents, débordements : corrigée et mesurée
+
+- **Commit** : `67203dfcd8`.
+- **Titre long** : il s'arrête avant l'aide du geste et les boutons, et passe à la ligne (28 → 588 px à 1440 ; 28 → 380 à 1024).
+- **Demi-disque blanc** : c'était la boussole, rallumée par les règles des étapes Toit et Panneaux ; éteinte en présentation.
+- **Interligne** : le bouton dans la phrase garde 44 px de cible, la phrase fait 42 px pour deux lignes.
+- **Bandeau du brouillon à 390** : le recouvrement trouvé est « +1 alerte » sur « Détail », 6 px, aux étapes Documents et Résultats ; corrigé. Je n'ai
+  pas retrouvé « Reprendre » sur « Détail » (mesuré à 390, 430, 598 et 620 : replié, détail ouvert, déplié, sans autre alerte).
+- **Tuile « Production »** : une phrase qui contient un chiffre (« … inclinaison 20° ») était peinte comme un nombre ; elle reste en texte courant.
+- **Tests** : `calepinage-mesures-hauteurs.spec.js` (e), deux cas rouges sans les feuilles de style, verts avec ; `EtapePanneaux.test.jsx`
+  « ACAL2022 — pendant le dessin » (rouge sans le correctif, vert avec).
+- **À rejouer** : `/calepinage/<id>/client` à 1440 × 900 avec un titre long ; un brouillon non enregistré à 390 × 664, étape Documents.
+
+## B30 — agrégat après la liaison d'un devis : corrigée
+
+- **Commit** : `1a83cb6a9f`. L'atelier relit l'agrégat quand le devis lié change. Test « B30 » (`AtelierPanneaux.test.jsx`, 74 OK).
+- **À rejouer** : générer un devis depuis l'atelier : le devis lié et ses points se lisent sans recharger.
+
+## B31 — aperçu du plan de pose sans panneau : contestée, cause écrite
+
+- **Cause** : le document d'essai, pas le produit. `helpers.js::poserToitParApi` déplace les pans à 33,5732 / -7,5899 et laisse le contour,
+  l'épingle et l'origine de pose de l'exemple du contrat à 33,5 / -7,6 (8 km plus loin), l'obstacle et la zone interdite près de 0 / 0.
+  Le plan montre tout ce qui est dessiné : échelle 1/14 889 903, panneaux invisibles.
+- **Preuve** : le même document avec des coordonnées cohérentes sort à 1/56, pans, cheminée et panneaux visibles (PDF rendu ici par
+  `rendre_plan_pose_pdf`). « 12 panneaux » est aussi le compte que cet exemple déclare.
+- **Pas corrigé** : l'aide d'essai (beaucoup de specs s'appuient dessus). Si le constat vient d'un vrai dossier, il faut son document.
+- **Vu en passant, chez cloud A** : la ligne « Pan Est-Ouest libre — versant Est : … » sort de la page à droite (bandeau de `planche.py`).
+
+## B32 et rouge CI 2 — étape Documents, cinquième carte : corrigée, cause exacte de la CI non établie
+
+- **Commit** : `96f3bf2965`. Le texte des cartes coule sous l'icône ; la cinquième carte finit à 829 px pour un cadre à 884 (947 avant).
+- **Non établi** : les 21 px de trop lus en CI (905 pour 884). L'artefact Playwright n'est pas accessible d'ici.
+- **Inchangé** : la note bleue, écart voulu avec la maquette (`fd181aa910`).
+- **Test** : `calepinage-parcours.spec.js`, « Lot 90: Documents… », avis CO₂ forcé.
+
+## B33 et B36 — « Prêt à envoyer ? » : corrigées
+
+- **Commit** : `73414d0631`. Le chemin d'un réglage dans une phrase de refus (« étape Toit, onglet Terrain… ») se lit en entier ; « Régler » du dossier électrique
+  ouvre la case du raccordement qui manque. Tests dans `PretAEnvoyer.test.jsx` (86 OK).
+- **À rejouer** : étape Documents, un refus qui cite un onglet n'est plus coupé ; « Dossier électrique », « Régler » ouvre la bonne case.
+
+## B34 — fenêtre de confirmation, boutons hors du cadre : corrigée, vue à l'écran
+
+- **Commit** : `953a2d2f83` (`ui/AlertDialog.jsx`). Vu sur la fenêtre « Remplir tout le toit ? » à 1440 × 900 : les deux boutons sont dans le cadre,
+  21 px de marge.
+
+## B35 — pan vide rempli, total et enregistrement : corrigée et rejouée à l'écran
+
+- **Commit** : `da48a5208c`.
+- **Cause** : un pan enregistré sans pose s'ouvre dessiné plein, alors que le document ne porte aucun panneau. « Le plus de panneaux » était déjà
+  « choisi », donc le clic ne faisait rien ; le geste suivant faisait entrer la pose.
+- **Correctif** : dans ce cas le clic pose vraiment (`constructeur.js::poseHorsDuDocument`).
+- **Rejoué** (Chromium, pile locale, spec jetable) : avant, 146 panneaux et « Enregistré » même 2 s après le clic ; après, 162 panneaux et
+  « Enregistrer le calepinage » au plus tard 0,5 s après.
+- **Test** : `panneaux/constructeur.test.js`, groupe B35 (la décision ; le clic entier n'est couvert que par le rejeu).
+- **À rejouer** : deux pans, le second enregistré sans pose ; l'ouvrir, « Le plus de panneaux » : le total et le bouton suivent.
+
+## B37 — révision, avis servis : corrigée
+
+- **Commit** : `fe86f9fcbb`. La fenêtre de révision dit aussi les lignes gardées et la simulation à relancer (`reviserDevis.js`, `ChangementsVersion.jsx`).
+- **C7 de cloud A** (« gardée, à vérifier : peut faire double avec … », `462fc0a26a`) passe par la même clé, `non_appliquees[].raison` : il s'affiche.
+  Vérifié par lecture du code, pas par une réponse exécutée (le test serveur ne tourne pas sur ma base).
+- **Test** : `reviserDevis.test.jsx` (18 OK).
+- **À rejouer** : réviser un devis avec un coffret ajouté à la main : la fenêtre le nomme sous « À vérifier ».
+
+## B38 — fenêtre « ce qui change », avant et après : en attente de C11
+
+La réponse de révision ne sert pas encore les prix et totaux avant / après : C11 n'est pas sur `origin/lot90/cloud-a-serveur` (tête lue : `70116cf60d`).
+Rien n'est construit, pour ne pas inventer la forme. Où brancher : `features/ventes/ChangementsVersion.jsx`, `reviserDevis.js::bilanDeLaRevision`.
+
+## B39 et règle « … panneaux » — en-tête 12 pour 7 : en attente de C8
+
+- **Cause probable, lue dans le code, pas rejouée** : l'en-tête (`RailSysteme.jsx`, `comptePanneauxOption`) compte toute ligne dont le nom contient
+  « panneau ». Une ligne de service « … panneaux » en quantité 5 donnerait 7 + 5 = 12.
+- La même règle existe au serveur (`core/product_roles.py`, contrat `classification_lignes.json`). La changer à l'écran seul ferait diverger
+  l'écran et le PDF : `calc/classification.js::isPanel` attend la règle de C8, absente de la même tête.
+
+## B40 — carte d'onduleur pendant la relecture : corrigée, écart durable non reproduit
+
+- **Commit** : `0a0a6b2362`. Pendant la relecture, la carte dit que le modèle jugé est un autre (`entreeElectrique.js::modeleJugeAutre`, `EtapeElectrique.jsx`).
+- Le constat (écart qui reste) n'a pas été reproduit : l'entrée et les configurations viennent du même calcul serveur. La fiche n'a pas été lue.
+- **Test** : « lot 90 (B40) … » dans `EtapeElectrique.carteOnduleur.test.jsx`.
+- **À rejouer** : étape Électrique, choisir un autre onduleur, lire la carte pendant puis après la relecture.
+
+## B41 — Documents, bouton du devis hors du cadre : corrigée et mesurée
+
+- **Commit** : `fd4b02400c` (`56-coque-responsive.css`). Un `<span class="contents">` coupait la règle qui garde le bouton au pied.
+- **Mesures, 1440 × 900, cadre 156 à 884** : avant, 8 points et la question du matériel, bouton à 935-987 (hors écran). Après, bouton entier à 4 et 8 points.
+- Les cinq cartes étaient déjà entières (dernière à 788) : déjà corrigé par `96f3bf2965`, absent de la base du rejeu.
+- **Test** : « Lot 90: Documents… » de `calepinage-parcours.spec.js`.
+- **À rejouer** : dossier à 8 points avec un écart de matériel, étape Documents, 1440 × 900.
+
+## B42 — Résultats, noms des mois sous le pied avec des bandeaux : corrigée et mesurée
+
+- **Commit** : `04e29e474d` (`54-etape-resultats.css`).
+- **Mesures** : avant, 2 bandeaux, noms jusqu'à 696 pour une zone finissant à 686 ; 3 bandeaux, 764. Après, de 612 à 665 selon le cas ; tracé d'au moins 150 px.
+- **Test** : « Lot 69 (a) » de `calepinage-mesures-hauteurs.spec.js`.
+- **À rejouer** : étape Résultats, 1440 × 900, avec deux bandeaux : les douze mois se lisent.
+
+## B43 — consigne du tracé sur un dessin neuf : corrigée et mesurée
+
+- **Commit** : `355e55be43` (`BandeauxCoque.jsx`, `56-coque-responsive.css`).
+- **Mesures, 390 × 844, dessin neuf** (consigne, puis haut du panneau). Replié, elle était déjà entière (296-352 pour 684 en Guidé). Déplié, elle était
+  couverte dans les quatre cas ; après : Guidé 252-308 pour 360 et 300-356 pour 408 ; Expert 200-256 pour 264 et 248-304 pour 312.
+- **Effet voulu** : panneau déplié plus court (372 à 516 px) tant que la consigne est là ; il reprend sa hauteur une fois le toit dessiné.
+- **Test** : « dessin neuf (guide / expert)… » dans `calepinage_tactile.spec.js`, 2 verts. Le rouge d'avant vient de la mesure, pas de ce test.
+- **À rejouer** : téléphone 390 × 844, calepinage neuf, ouvrir puis fermer le panneau du bas, en Guidé et en Expert.
+
+## B44 — pastilles « N points à régler » : corrigée et mesurée
+
+- **Commit** : `ac54993f3a`. Électrique dit « (électrique) », Documents « (toutes les étapes) ». La pastille reste sur une ligne ; à 1180 px elle passe
+  sous le titre. Mesuré à 1440, 1180 et 390 px : 24 px (Électrique), 28 px (Documents), dans la carte.
+- **Fichiers** : `GroupesPretAEnvoyer.jsx`, `PretAEnvoyer.jsx`, `53-etape-electrique.css`.
+- **Tests** : `PretAEnvoyer.test.jsx`, `PanneauDocuments.test.jsx`, assertions précisées.
+- **À rejouer** : les deux étapes, un dossier avec des points ailleurs qu'en Électrique.
+
+## B45 — question du matériel, bouton éteint sans raison : corrigée
+
+- **Commit** : `dcd5ca0682` (`commun/EcartsDevis.jsx`) : la phrase dit quel choix manque, reliée au bouton. Ce commit contient aussi le test écran de B46.
+- **Test** : « un choix par article… » dans `AtelierPanneaux.test.jsx`, rouge avant.
+- **À rejouer** : ouvrir « Quel matériel garder ? » avec deux écarts, n'en choisir qu'un.
+
+## B46 — « garder le calepinage » laissait la batterie au devis : corrigée
+
+- **Commit** : `5f43f77a24` (`services/arbitrage_devis.py`, `succesDevis.js`, `BoutonDevis.jsx`).
+- **Cause, rejouée sur la pile locale** : un onduleur hybride désigné garde la batterie au devis (D-ACAL-159). La mise à jour répondait « réussi » avec 0 ligne modifiée.
+- **Correctif** : la question le dit avant, le serveur refuse (409) en indiquant l'onduleur réseau à désigner, et l'écran dit « aucune ligne n'a changé » quand c'est le cas.
+- **Tests** : `test_hybride_designe_le_devis_garde_sa_batterie_et_la_question_le_dit` et le test écran « lot 90 (B46)… », rouges avant.
+- **À rejouer** : devis généré d'un calepinage à onduleur hybride désigné, batterie au devis seul, garder le calepinage.
+- **Vu, non traité** : sur un devis créé avant le suivi des désignations, la mise à jour pose un onduleur réseau 5 kW et l'écart « onduleur » revient.
+
+## B47 — onduleur différent après la liaison : contestée, aucun code
+
+- **Rejoué sur la pile locale, transactions annulées** : calepinage désignant un 10 kW triphasé, devis portant un 5 kW monophasé.
+- `POST devis/<id>/layout/` et le geste « Concevoir la toiture » (service `obtenir_ou_creer_pour_devis`, appelé directement, sans clic) finissent
+  dans le même état : chacun garde son onduleur. Aucun écran n'appelle `layout/` en écriture.
+- L'écart n'est pas muet : `ecarts-devis/` le sert dans les deux cas, donc « Quel matériel garder ? » s'affiche. C'est la règle : la commerciale choisit.
+- Une mise à jour du devis sans choix répond 200 sans changer l'onduleur (0 ligne modifiée), et l'écart reste.
+- Sans onduleur désigné, le calepinage prend celui du devis, sans écart.
+- **Non établi** : la phrase « celui du devis lié » de Documents. Je ne l'ai pas trouvée dans le code ; il faut le dossier ou une capture.
+
+## Rouge CI 1 — `EcartsDevis` : corrigé
+
+- **Commit** : `2957a306a7`. Vraie course : le bouton apprenait après l'affichage qu'un choix était attendu (`useLayoutEffect`). Test rendu
+  déterministe, rouge avant, 74 OK après.
+
 ## Contrôles joués
 
-Sur `56c19d9bf3` : marqueurs de conflit, eslint (fichiers changés), `check_forme_code`, `check_test_placement`, `node --test`, couleurs hex,
-flake8, `codemap_fingerprint --check` : tous en code 0.
-Suites vitest complètes jouées sur B10 : calepinage et pages de vente 2 870 OK et 1 échec, générateur 539 OK. L'échec
-(`ToitureDesign.cibleServie`, « renseignez la facture ») passe quand il est rejoué seul ; cause non établie, la CI le juge.
+Sur `ac54993f3a` (B1 à B47) :
+
+- Gardes d'avant poussée : conflits, eslint, flake8, codemap, forme, hex, placement, `node --test` (4 778), tout à 0.
+- Vitest `calepinage`, `ventes`, `ui` : 6 854 verts, 357 fichiers. `apps/web`, après construction : 11 741 verts, 366 fichiers.
+- Serveur : `test_api_equipements` et `test_api_sync_devis`, 63 OK.
+- Playwright Chromium, quatre specs (tactile, mesures-ecran, mesures-hauteurs, parcours) : 83 verts, 1 passé, 1 rouge, puis arrêt au délai de
+  25 minutes avant le dernier test. Le rouge, « Lot 64 » à 390 × 844, est tombé pendant que les tests serveur tournaient à côté ; rejoué seul, vert (3 tailles).
+- Neuf cas « calepinage-atelier-telephone » exigent WebKit, absent ici : non joués.
+
+## Constat hors périmètre — lenteur du menu d'accueil
+
+`apps/reporting/calepinage_kpis.py::kpi_calepinage`, appelé par `reports/kpi-federes/?vue=badges`, recalcule chaque calepinage de la société :
+57,3 s mesurées ici pour 432 calepinages. Non corrigé (fichier hors de mon périmètre).
 
 ## Reste à faire
 
-B17 à B19 (ajouts de la session d'orchestration).
+- B38 attend C11 ; B39 et la règle « … panneaux » attendent C8.
+
+- Rouge WebKit de B17 : non reproduit ici (WebKit absent), non corrigé.
+- B19 : images de référence à produire avec la clé de carte, par l'orchestrateur.
+- `VerdictElectrique` (R5C-N2) est tombé une fois sous charge, vert ensuite ; cause non établie.
+- Chez cloud A : les deux phrases de B28 et la ligne qui sort de la page (B31).
+- L'empreinte de `docs/CODEMAP.md` peut entrer en conflit avec cloud A : la régénérer à l'assemblage.

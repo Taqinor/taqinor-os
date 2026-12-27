@@ -62,6 +62,17 @@ export function modeleDuResultat(resultat) {
   return references.length === 1 ? references[0] : null
 }
 
+/** Lot 90 (B40) — le nom de l'onduleur que le jugement servi concerne quand ce n'est PAS `choisi` (celui que la carte nomme) : la
+    configuration retenue (comparée par son produit), sinon l'unique modèle du résultat (sa `reference` est la `designation` de
+    l'entrée, même source serveur) ; `null` quand c'est le même, ou quand rien de servi ne permet de le dire. */
+export function modeleJugeAutre(choisi, retenue, resultat) {
+  if (choisi?.produit_id == null) return null
+  if (retenue?.produit_id != null && String(retenue.produit_id) !== String(choisi.produit_id)) return retenue.libelle || 'un autre onduleur'
+  const juge = modeleDuResultat(resultat)
+  const nom = typeof choisi.designation === 'string' ? choisi.designation.trim() : ''
+  return retenue?.produit_id == null && juge && nom && juge !== nom ? juge : null
+}
+
 /** Lot 90 — pourquoi l'onduleur du devis lié (ou de la conception du lead) n'est pas proposé ici : la phrase SERVIE par le
     résultat (`services/devis_apercu.py`, `services/equipements.py` : « … non proposé : le devis porte 8 panneaux, la pose en
     compte 12 »), sinon le seul fait servi (le devis porte un onduleur, le calcul n'en retient aucun) ; `null` sans rien à dire. */

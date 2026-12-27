@@ -94,10 +94,11 @@
   background: color-mix(in oklch, var(--cal-ok) 9%, var(--cal-surface));
   color: var(--cal-texte-2);
 }
-.cel-pret-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cel-pret-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .cel-pret-tete h2 { margin: 0; font: 600 0.9375rem var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
 .cel-pret-badge {
   display: inline-flex;
+  white-space: nowrap; /* B44 — « N points à régler (électrique) » : une ligne, sous le titre quand la carte est étroite */
   align-items: center;
   gap: 6px;
   padding: 3px 10px;

@@ -987,9 +987,10 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
   const devis = { id: 987654, reference: 'DEV-2026-0412', statut: 'brouillon', signe: false }
   const quatre = new Set(['verdict_electrique', 'materiel_designe', 'chutes_tension', 'ombrage_chiffre'])
   const controles = CONTROLES_R20.map((x) => (quatre.has(x.code) || x.etat === 'ok' ? x : { ...x, etat: 'ok', valeur_texte: 'Réglé' }))
-  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({
-    json: { calepinage: id, etape: null, pret: false, nombre_bloquants: 0, nombre_a_regler: 4, controles },
-  }))
+  let servis = controles
+  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({ json: {
+    calepinage: id, etape: null, pret: false, nombre_bloquants: 0, nombre_a_regler: servis.filter((x) => x.etat === 'a_regler').length, controles: servis,
+  } }))
   await context.route(new RegExp(`/calepinage/calepinages/${id}/$`), async (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     return repondreEnModifiant(route, (corps) => { corps.devis = devis })
@@ -1034,6 +1035,15 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
   expect(m.couverts, 'point(s) à régler sous le pied collé').toEqual([])
   expect(m.actionEnVue, 'le bouton du devis reste en vue').toBe(true)
   expect(m.hauteurCollee, 'le pied collé ne garde que le bouton et une ligne (px)').toBeLessThanOrEqual(90)
+  // B41 — huit points : la liste dépasse le cadre, le bouton du devis reste entier à l'ouverture et les cinq cartes aussi.
+  const deux = new Set(['pentes_confirmees', 'obstacle_hors_pan'])
+  servis = CONTROLES_R20.map((x) => (deux.has(x.code) ? { ...x, etat: 'a_regler', valeur_texte: 'À compléter : une information manque sur la fiche' } : x))
+  await page.reload()
+  await page.getByTestId('cal-etape-documents').click()
+  await expect(page.getByTestId('cal-ecarts-devis')).toBeVisible()
+  await expect.poll(async () => (await mesure()).points, { message: 'huit points à régler' }).toBe(8)
+  await expect.poll(async () => (await mesure()).actionEnVue, { message: 'le bouton du devis reste entier avec huit points' }).toBe(true)
+  expect((await mesure()).cartesCoupees, 'carte(s) coupée(s) avec huit points').toEqual([])
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })

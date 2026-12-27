@@ -133,6 +133,24 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
   expect(lu.noms, 'les noms de mois (.cal-res-mois-noms) sont dans le graphique').not.toBeNull()
   expect(lu.noms.bas, `bas des noms de mois (${Math.round(lu.noms.bas)}) sous la fenêtre (${lu.fenetre})`).toBeLessThanOrEqual(lu.fenetre)
   if (lu.pied) expect(lu.noms.bas, `bas des noms de mois (${Math.round(lu.noms.bas)}) sous le haut du pied (${Math.round(lu.pied.haut)})`).toBeLessThanOrEqual(lu.pied.haut + 1)
+  // Lot 90 (B42) — les douze noms restent lisibles avec 0, 1 et 2 bandeaux au-dessus de l'écran (le second est une copie du premier).
+  await expect(page.locator('.cal-coque-alertes')).toBeVisible()
+  for (const bandeaux of [1, 2, 0]) {
+    await page.evaluate((n) => {
+      const [premier, ...copies] = document.querySelectorAll('.cal-coque-alertes')
+      copies.forEach((c) => c.remove())
+      premier.style.display = n === 0 ? 'none' : ''
+      if (n === 2) premier.after(premier.cloneNode(true))
+    }, bandeaux)
+    await apresMiseEnPage(page)
+    const m = await page.evaluate(() => {
+      const cadre = document.querySelector('.cal-coque-plein').getBoundingClientRect()
+      const noms = [...document.querySelectorAll('.cal-res-mois-noms > span')].map((x) => x.getBoundingClientRect())
+      return { visibles: noms.filter((r) => r.height > 0 && r.bottom <= cadre.bottom && r.top >= cadre.top).length, trace: document.querySelector('.cal-res-graphe .cal-res-mois').getBoundingClientRect().height }
+    })
+    expect(m.visibles, `noms de mois entiers avec ${bandeaux} bandeau(x)`).toBe(12)
+    expect(m.trace, `hauteur du tracé avec ${bandeaux} bandeau(x)`).toBeGreaterThanOrEqual(TRACE_PLANCHER_PX)
+  }
 })
 
 // Limite assumée : aucun spec existant ne pose un coin par un clic sur la carte (le fond de repli ne place pas de point : « Surface

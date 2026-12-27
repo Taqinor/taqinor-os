@@ -130,7 +130,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
         <PretAEnvoyer testIdCompte="compte" calepinageId={108} filtre="electrique" court />
       </MemoryRouter>,
     )
-    expect(await screen.findByTestId('compte')).toHaveTextContent('6 points à régler')
+    expect(await screen.findByTestId('compte')).toHaveTextContent(/^6 points à régler \(électrique\)$/) // B44 : le compte dit sa portée
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('6 à régler'))
     // Décision fondateur 15/12 : UN seul compte visible (« 6 à régler ») ; le détail se déplie sans second compte.
     const resume = screen.getByTestId('cal-pret-bons').querySelector('summary')

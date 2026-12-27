@@ -14,6 +14,7 @@ import { libelleEtat } from '../electrique/etatVerdict'
 import { lienManque } from '../production/lienManque'
 import Pourquoi from './Pourquoi'
 import { ContexteDevisSigne } from './devisSigne'
+import { PORTEE_ELECTRIQUE } from '../electrique/etatVerdict'
 import {
   CIBLE_AFFECTATION, GROUPES, GROUPE_AUTRES, MESSAGE_ECHEC, MESSAGE_LENT, cibleDuReglage, inviteAAffecter, estDelaiDepasse, etatPret, groupeDuControle, heureDe,
   nombreDePointsDuDossier, valeurAffichee,
@@ -234,7 +235,7 @@ export default function PretAEnvoyer({
   }
 
   if (court) {
-    return <GroupesPretAEnvoyer court unSeulPoint={unSeulPoint} attente={loading} avis={avis} controles={controles} testIdCompte={testIdCompte} onRegler={regler} calepinageId={calepinageId} compte={compte} />
+    return <GroupesPretAEnvoyer court portee={filtre === 'electrique' ? PORTEE_ELECTRIQUE : null} unSeulPoint={unSeulPoint} attente={loading} avis={avis} controles={controles} testIdCompte={testIdCompte} onRegler={regler} calepinageId={calepinageId} compte={compte} />
   }
   if (groupes) {
     const rangees = [...GROUPES, GROUPE_AUTRES]
