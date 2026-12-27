@@ -9,7 +9,7 @@ Branche `lot92/cloud-a-serveur`, avec `origin/dev-lot92` (fe49e6fd9c) fusionnée
 - **QUANTITÉ ET PRIX QUI CHANGENT, nouvelles variantes seulement** : devis à deux options de tailles différentes, avec des kits ou des structures communs aux deux. Exemple rejoué : 12 et 14 panneaux,
   14 kits, × 0,8 donne 10 et 11 panneaux ; **12 kits avant, 11 après**. Aucun devis existant ne bouge.
 - Q1 vert, Q2 fermé, une correction pour Q3, deux textes proposés pour Q4.
-- **Une question au fondateur** (Q3, pente de la fiche sans pan dessiné).
+- Plus aucune question ouverte pour le fondateur : la pente de la fiche sans pan dessiné est répondue (D-ACAL-394).
 - Le chiffre « 78 sur 89 » n'est **pas vérifié** : voir Q4.
 
 ## Q1, `check_forme_code` : vert, 726eff246c
@@ -41,8 +41,8 @@ Le test `test_lot91_n2_l_ecran_d_un_devis_ouvert_decrit_ses_lignes` joue mainten
 - **Kit commun à deux options : défaut, corrigé, 845e68bbe8.** La ligne commune prenait toujours le rapport de l'option sans batterie. Elle suit maintenant l'option dont elle sert les panneaux (son compte
   en est un multiple), la plus grande d'abord. Test rouge avant (12 et 23 au lieu de 11 et 22) : `test_qj15_variants.py::…::test_lot92_une_ligne_commune_suit_l_option_dont_elle_sert_les_panneaux`.
   Module entier : 27 tests, OK.
-- **Pente de la fiche sans pan dessiné : question.** Aujourd'hui, un pompage sans dessin est calculé plein sud à 20°, même si la fiche porte une autre pente. Le corriger changerait le m³/jour de brouillons.
-  > Je recommande de suivre la pente et l'orientation de la fiche quand aucun pan n'est dessiné, sauf pose au sol, où la fiche décrit un toit et non le champ : d'accord ?
+- **Pente de la fiche sans pan dessiné : répondue par le fondateur, D-ACAL-394 (« Garder plein sud »).** Un pompage sans dessin reste calculé plein sud à 20°, même si la fiche porte une autre pente. Aucun
+  code changé, aucun chiffre ne bouge. Tenu par la dernière vérification de `test_agr123_rafraichir_pompage.py::…::test_d_acal_390_chaque_pan_dessine_garde_sa_pente` (fiche à 25°, aucun pan).
 
 ## Q4, les deux textes
 
