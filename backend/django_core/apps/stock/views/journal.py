@@ -4,6 +4,9 @@ Contrat : ``contract_samples/journal_stock.json``. Qui ouvre le stock le lit ;
 un compte borné n'y voit que ses gestes et ceux de ses chantiers. Aucun prix.
 ``?export=xlsx`` : les mêmes lignes en Excel, sous le droit ``stock_export``.
 """
+import datetime
+
+from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -17,7 +20,8 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import LectureDuModule
 
 from .. import selectors_journal
-from ..openapi_helpers import BINARY, DATE_OU_VIDE, ID_OU_VIDE, INT, XLSX, P, corps
+from ..bon_de_pose import bon_de_pose_pdf
+from ..openapi_helpers import BINARY, DATE, DATE_OU_VIDE, ID_OU_VIDE, INT, PDF, XLSX, P, corps
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400, texte_sans_nul_ou_400
 
 _IDS = ('produit', 'installation', 'par', 'emplacement')
@@ -121,3 +125,27 @@ class JournalStockView(APIView):
         for ligne in servies:
             ligne['date'] = timezone.localtime(ligne['date']).isoformat(timespec='seconds')
         return pagination.get_paginated_response(servies)
+
+
+def _obligatoire(valeur, nom):
+    if valeur is None:
+        raise ValidationError({nom: ['Paramètre obligatoire.']})
+    return valeur
+
+
+class BonDePoseView(APIView):
+    """Le bon de pose d'un chantier pour un jour, à qui lit ces poses au journal."""
+
+    permission_classes = [LectureDuModule]
+    permission_module = 'stock'
+
+    @extend_schema(
+        parameters=[P('installation', INT, required=True, mini=1), P('date', DATE, required=True)],
+        responses={PDF: BINARY})
+    def get(self, request):
+        installation = _obligatoire(id_requete_ou_400(request, 'installation'), 'installation')
+        jour = _obligatoire(date_ou_400(request.query_params.get('date'), 'date'), 'date')
+        pdf, reference = bon_de_pose_pdf(request.user, installation, datetime.date.fromisoformat(jour))
+        reponse = HttpResponse(pdf, content_type='application/pdf')
+        reponse['Content-Disposition'] = f'inline; filename="bon-de-pose-{reference}-{jour}.pdf"'
+        return reponse

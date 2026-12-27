@@ -41,7 +41,7 @@ from .views.lieux import LieuView, LieuxView
 from .views.negoce import NiveauxStockAssistantView  # STK3 (copilote vague 2)
 from .views.aujourdhui import AujourdhuiStockView
 from .views.propositions import PasCetteFoisView, SeuilsView
-from .views.journal import JournalStockView
+from .views.journal import BonDePoseView, JournalStockView
 from .views.a_charger import AChargerView, PreparerChargementView
 from .views.a_verifier import PointsAVerifierView, ReglerPointView
 from .views.demarrage import AnnulerImportView, DemarrageView, EtapeDemarrageView, ImportDemarrageView
@@ -174,6 +174,7 @@ urlpatterns = [
     # NTWMS36 - interleaving : tache de prelevement sur le trajet retour.
     path('tache-retour/', tache_retour_view, name='stock-tache-retour'),
     path('journal/', JournalStockView.as_view(), name='stock-journal'),
+    path('bon-de-pose/', BonDePoseView.as_view(), name='stock-bon-de-pose'),
     path('aujourdhui/', AujourdhuiStockView.as_view(), name='stock-aujourdhui'),
     # headless: écran Démarrage (étape Seuils) construit par une autre session (ASTK296)
     path('seuils/', SeuilsView.as_view(), name='stock-seuils'),

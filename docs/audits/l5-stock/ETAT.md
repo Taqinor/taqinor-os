@@ -12,17 +12,18 @@ Dernière écriture : 26/12/2026, session front, avec la dernière PR de la camp
 - Pour rejouer la recette : `frontend/e2e/acceptation/astk6`, `astk7` et `astk8.spec.js`, sur une base de démonstration jetable.
 - `ROUTES-SERVEUR.md` et `apps/stock/contract_samples/` font foi pour ce que les écrans lisent.
 
-## Restes nommés du serveur (à planifier chez leurs propriétaires)
-Réglés au lot 3 du serveur : écriture d'un RIB, tiers décoché, coordonnées des sous-traitants, demandes d'achat du Technicien,
-« Ne plus prévenir » dans les rapports et l'automatisation, disponible des chantiers sans le mis de côté, suppression d'un chantier
-encore chargé, doublon de nom à l'import. Restent :
-- Un brouillon de réception avec plus de numéros que d'unités s'enregistre puis est refusé à la confirmation (test existant qui le fige).
-- Imports faits depuis l'ancien écran : ni listés ni annulables.
-- `generer-bcf-reappro` avec un fournisseur choisi met tous les besoins chez lui : gardé (contrat D21).
-- Frise d'un numéro échangé : ni auteur ni journal ; bon de pose imprimable ; RIB des partenaires du CRM (hors périmètre).
-- Anciennes feuilles d'inventaire (quantité saisie, case « compté » vide) : ne s'appliquent plus tant que la ligne n'est pas recomptée.
+## Restes nommés du serveur : traités (27/12/2026, ASTK341 à 346, contrat D25 à D30)
+Brouillon de réception au surplus numéroté, imports de l'ancien écran, trace d'un échange de numéro, bon de pose, anciennes feuilles
+d'inventaire : corrigés. Photo d'étiquette du Magasinier : marchait déjà, un test le tient. Gardés exprès :
+- `generer-bcf-reappro` avec un fournisseur choisi met tous les besoins chez lui (D21).
+- Les imports d'articles faits avant cette version ne s'annulent pas : leur journal ne dit pas quels articles ils ont créés (D26).
+Vus en passant, pas traités (hors du périmètre demandé) :
+- Trois confirmations simultanées d'une même réception peuvent rendre un 500 (interblocage de la base) ; le stock reste exact.
+- L'écran d'un numéro nomme un chantier à un technicien qui ne le lit pas (liste de gauche, « Charger pour… ») ; antériorité non vérifiée.
+- `apps/crm/leads_consentement.py` : un téléphone importé en nombre fait échouer l'écriture du consentement ; RIB des partenaires du CRM.
+- Au téléphone, `/stock/mouvements` montre l'ancien écran, sans bon de pose.
 
-## Décisions prises sans question à Reda (D11 à D24)
+## Décisions prises sans question à Reda (D11 à D30)
 La liste complète, chacune réversible, est dans `contrat-de-sortie.md` §3 : D11 réception conforme en 3 gestes ; D12 retour du technicien « à vérifier » ;
 D13 il compte sa camionnette ; D14 « Promis » ; D15 et D20 qui lit et écrit coordonnées et RIB ; D16 le gérant termine un comptage ; D17 prendre ce qui est
 chargé pour un autre chantier ; D18 et D21 quoi proposer à commander ; D19 qui voit une demande d'achat ; D22 à D24 choix de la recette finale.

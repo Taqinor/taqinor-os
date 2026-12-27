@@ -283,6 +283,43 @@ class TestComptageADeux(TestCase):
         self.assertIsNotNone(self.session.termine_le)
         self.assertEqual(self._compter(c, quantite_comptee=10).status_code, 409)
 
+    def _d_avant(self, ligne, quantite):
+        """Une ligne saisie avant la case « compté » : quantité, case vide, sans heure."""
+        ComptageLigne.objects.filter(pk=ligne).update(
+            quantite_comptee=quantite, compte=False, compte_le=None, compte_par=None)
+
+    def test_une_feuille_d_avant_s_applique(self):
+        from apps.stock.selectors_aujourdhui import comptage_initial, comptages
+        a, b, c = self.lignes
+        self._d_avant(a, 8)
+        self._d_avant(b, 7)
+        for case in (True, False):  # décochée exprès, sans retaper la quantité
+            self.assertEqual(self._compter(b, compte=case).status_code, 200)
+        url = f'{BASE}/sessions-comptage/{self.session.id}/'
+        self.assertEqual([x['compte'] for x in self.api.get(url).json()['lignes']], [True, False, False])
+        en_cours = comptages(self.company)[0]
+        self.assertEqual((en_cours['comptes'], en_cours['ecarts']), (1, 1))
+        self.assertEqual(comptage_initial(self.company)['comptes'], 1)
+        # Un seul avancement partout : la feuille, la tuile du lieu, le refus « déjà en cours ».
+        from apps.installations.services_comptage import comptages_par_lieu
+        servie = self.api.get(url).json()
+        self.assertEqual((servie['comptes'], servie['ecarts']), (1, 1))
+        lieu = make_emplacement(self.company, 'Dépôt compté')
+        SessionComptage.objects.filter(pk=self.session.pk).update(emplacement=lieu)
+        tuile = comptages_par_lieu(self.company)[lieu.pk]['en_cours']
+        self.assertEqual((tuile.comptes, tuile.ecarts), (1, 1))
+        SessionComptage.objects.filter(pk=self.session.pk).update(emplacement=None)
+        r = self._appliquer(a)
+        self.assertEqual(r.status_code, 400, r.content)  # « Appliquer » exige la raison
+        self.assertEqual(self.api.post(f'{url}terminer/').status_code, 200)  # « Terminer » non
+        self.assertEqual([(m.quantite_avant, m.quantite_apres) for m in self._ajustements()], [(10, 8)])
+        self.assertIsNotNone(self.api.get(url).json()['lignes'][0]['applique_le'])
+        self.assertEqual([x['compte'] for x in self.api.get(url).json()['lignes']], [True, False, False])
+        self._d_avant(c, 4)  # feuille déjà terminée : rien ne bouge
+        self.assertEqual(self.api.post(f'{url}terminer/').status_code, 200)
+        self.assertEqual(self._ajustements().count(), 1)
+        self.assertFalse(self.api.get(url).json()['lignes'][2]['compte'])  # close : rien à expliquer
+
     def test_une_quantite_non_comptee_ne_bouge_pas_le_stock(self):
         a, b, c = self.lignes
         self._compter(a, quantite_comptee=3, compte=False)
