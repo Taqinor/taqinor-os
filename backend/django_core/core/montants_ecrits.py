@@ -10,14 +10,16 @@ LECTURE (seule l'expression part) et ACTE (la ligne entière part).
 Ce qui est un montant :
 - un nombre et une devise, dans un sens ou dans l'autre (« 900 DH »,
   « DH 900 », « MAD 900 »), collés, avec tiret, points, saut de ligne, préfixe
-  K, suffixe HT / TTC (« 5 KDH », « 900 D.H. », « 900-DH », « 900DHTTC ») ;
+  K, suffixe HT / TTC (« 5 KDH », « 900 D.H. », « 900-DH », « 900DHTTC »),
+  devise entre parenthèses, « ,- » et graphies courantes de dirham
+  (« 12 000 (DH) », « 1 200,- DH », « drahem 500 ») ;
 - une somme en lettres (« cinq mille dirhams ») ou le mot de devise seul ;
 - un nombre NU qu'un VERBE d'argent gouverne directement (« paie 12 000 en
   espèces », « doit encore 3 200 ») ;
 - un nombre NU que le mot d'argent INTRODUIT, à trois mots au plus et sans
   virgule entre eux (« retenue de 900 », « solde : 4 500 », « chèque de
   12 000 », « facture F-2026-0042 de 4 500 » : le numéro de facture reste) ;
-- un multiplicateur (« 12 mille DH », « 12 k DH », « acompte de 12k ») ;
+- un multiplicateur (« 12 mille DH », « 1.2M DH », « acompte de 12k ») ;
 - un nombre nu suivi d'un verbe d'argent (« reste 4 500 à encaisser »), de
   « cash », « en espèces », « TTC » ou « HT » ;
 - un nombre que le mot d'argent annonce plus loin par deux-points, entre
@@ -31,7 +33,7 @@ d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »
 téléphone, même après « prix convenu » ; un CALIBRE de matériel : tout nombre
 en K qu'aucun mot d'argent ne gouverne directement (« Huawei 10K et batterie
 5K », « Solde payé. Onduleur Deye 12K posé »), « Coffret DH 63 »,
-« DH 125 A » ; une heure (« acompte reçu à 14:30 ») ; la RÉFÉRENCE collée
+« Coffret DH 40 et DH 63 », « DH 125 A » ; une heure (« acompte reçu à 14:30 ») ; la RÉFÉRENCE collée
 devant un montant (« B51 900 DH » : 900 DH) ; « montant » pièce de structure
 (« Montant 45 tordu ») ; un rang ou une référence (« Tranche 2
 du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un nombre nu ailleurs
@@ -42,9 +44,11 @@ from decimal import Decimal
 
 _ESP = ' \u00a0\u202f'
 #: Un nombre écrit : chiffres, un seul séparateur entre deux groupes.
-_NOMBRE = rf"\d+(?:[{_ESP}.,']\d+)*"
-_DIRHAM = r"[km]?dhs?|k?d\.\s?h\.?|k?mad|dirhams?|drh|درهم|دراهم"
-_DEVISE = rf"(?:{_DIRHAM}|euros?|k?eur|k?€|\$|usd|dollars?|riyals?|centimes)"
+_NOMBRE = rf"\d+(?:[{_ESP}.,'’]\d+)*"
+#: Le mot « dirham » et ses graphies courantes : « drahem », « derham », « drhm », « dhm », « dhrs ».
+_MOT_DIRHAM = r"d[iea]?r[aei]?h[aei]?ms?|d[ae]rahim|dhi?r[ae]?ms?|dhms?|dhrs?|drhs?"
+_DIRHAM = rf"[km]?dhs?|k?d\.\s?h\.?|k?mad|{_MOT_DIRHAM}|د\s?\.\s?م|درهما?|دراهم"
+_DEVISE = rf"(?:{_DIRHAM}|euros?|[km]?eur|[km]?€|\$|usd|dollars?|r[iy]y?als?|centimes)"
 _TAXE = r"(?:\s?(?:ht|ttc))?"
 _FIN = r"(?![^\W\d_])"          # la devise finit le mot (pas « Eurotherm »)
 _DEBUT = r"(?<![^\W_])"         # la devise commence le mot
@@ -55,14 +59,34 @@ _LETTRES = (r"z[ée]ro|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze
 #: Le début d'une FOURCHETTE : « entre 900 et », « de 900 à », « 900 - ».
 _FOURCHETTE = (rf"(?:(?:\bentre\s+{_NOMBRE}\s+et\s+|\bde\s+{_NOMBRE}\s+[àa]\s+|(?<![\w/.,-])\d+[-–](?=\d))\s*)?")
 
-#: Nombre puis devise, devise puis nombre, somme en lettres, devise seule.
+#: Ce qui sépare le nombre de sa devise : rien, un tiret, ou « ,- » (« 1 200,- DH »).
+_JUSQU_A_DEVISE = rf"[\s{_ESP}]*(?:[.,/]\s?[-–—]+|[-–])?[\s{_ESP}]*"
+#: Le multiplicateur écrit avant la devise : « 12 mille DH », « 1.2M DH ». « M »
+#: est un mètre quand un autre nombre suit la devise (« 10 m DH 63 »).
+_MULTIPLIE = (rf"(?:(?P<k>mille|millions?|milliards?|k|m(?=[\s{_ESP}]*{_DEVISE}{_FIN}(?!\s*\d)))"
+              rf"[\s{_ESP}]+(?:d[e'’]\s*)?)?")
+_MILLIERS = rf"(?:\d{{3}}|\d{{1,3}}[{_ESP}.]\d{{3}})"
+#: Ce qui sépare une devise du nombre qui la SUIT. Un point, un tiret détaché ou un
+#: saut de ligne n'annoncent qu'un grand nombre (« réglé en DH. 3 panneaux »).
+_APRES_DEVISE = (rf"(?:[{_ESP}]*(?:[:=.]|(?<=[hs])[-–—](?=\d))?(?<!\.(?=[{_ESP}]\d))[{_ESP}]*"
+                 rf"|[\s{_ESP}]*[:=.–—-]?[\s{_ESP}]*(?={_MILLIERS}))")
+#: « un DH 63 », « deux DH 63 » : une quantité devant une devise qui a son nombre.
+_PETIT_COMPTE = r"(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)[\s-]+(?:dhs?|mad)\s*\d"
+
+#: Nombre puis devise (entre parenthèses ou crochets aussi), devise puis nombre,
+#: somme en lettres, devise seule.
 AVEC_DEVISE = re.compile(
-    rf"{_FOURCHETTE}(?P<n>{_NOMBRE})[\s{_ESP}]*-?[\s{_ESP}]*(?:(?P<k>mille|k)[\s{_ESP}]+)?(?P<d>{_DEVISE}){_TAXE}{_FIN}"
-    rf"|{_DEBUT}(?P<d2>{_DEVISE}){_TAXE}{_FIN}[\s{_ESP}]*[:.=]?[\s{_ESP}]*(?P<n2>{_NOMBRE})"
-    rf"|(?:\b(?:{_LETTRES})\b[\s-]+)*(?:de\s+|d['’])?\b(?:dirhams?|euros?)\b"
-    rf"|(?:\b(?:{_LETTRES})\b[\s-]+)+(?:dhs?|mad)\b"
+    rf"{_FOURCHETTE}(?P<p>[(\[]\s*)?(?P<n>{_NOMBRE})(?(p)\s*[)\]]){_JUSQU_A_DEVISE}{_MULTIPLIE}"
+    rf"(?P<o>[(\[]\s*)?(?:en\s+)?(?P<d>{_DEVISE}){_TAXE}{_FIN}(?(o)\s*[)\]])"
+    rf"|(?<!\d)(?<!\d[{_ESP}])(?P<seul>{_NOMBRE})(?=\s*[(\[]\s*(?:en\s+)?(?P<ds>{_DEVISE}){_TAXE}{_FIN}(?!\s*:?\s*\d))"
+    rf"|(?P<o2>[(\[]\s*)?{_DEBUT}(?P<d2>{_DEVISE}){_TAXE}{_FIN}(?(o2)\s*[)\]]){_APRES_DEVISE}"
+    rf"(?:(?P<p2>[(\[]\s*)(?={_NOMBRE}\s*[)\]])|[(\[]\s*(?={_MILLIERS}))?(?P<n2>{_NOMBRE})(?:,[-–—]+(?!\d))?"
+    rf"(?:[{_ESP}]?(?P<k2>mille|millions?|milliards?|k|(?-i:M))(?![^\W_]))?(?(p2)\s*[)\]])"
+    rf"|(?!et\b)(?:\b(?:{_LETTRES})\b[\s-]+)*(?:de\s+|d['’])?\b(?:{_MOT_DIRHAM}|euros?)\b"
+    rf"|(?!et\b)(?!{_PETIT_COMPTE})(?:\b(?:{_LETTRES})\b[\s-]+)+(?:dhs?|mad)\b"
     rf"|(?<![\w/.,-])\d{{3,}}(?:[{_ESP}]\d{{3}})*\s+balles\b"      # argot : « 900 balles »
     rf"|(?<![\w/.,-])\d+(?:[.,]\d+)?\s+(?:millions?|milliards?)\b(?:\s+d[e'’]\s*(?:dirhams?|dhs?|euros?))?"
+    rf"|(?<![\w/.,-])(?:\d{{1,3}}(?:[{_ESP}.]\d{{3}})+|\d{{3,}}),[-–—]+(?![\w-])"      # « 1 200,- »
     rf"|درهم|دراهم",
     re.IGNORECASE)
 
@@ -252,11 +276,12 @@ def _est_une_date(texte, debut, fin):
 _EN_K = re.compile(
     rf"(?<![\w/.,\-°+])(?<!\d[{_ESP}])\d+(?:[.,]\d+)?[{_ESP}]?k\b(?!-?\w)(?!\s?(?:ohms?|Ω|va|w|wc|wh|g|m|v|a|hz)\b)",
     re.IGNORECASE)
-_APPAREIL = re.compile(
-    r"\b(?:onduleurs?|variateurs?|batteries?|hybrides?|micro-?onduleurs?|pompes?|coffrets?|disjoncteurs?|panneaux?"
+_NOMS_D_APPAREIL = (
+    r"(?:onduleurs?|variateurs?|batteries?|hybrides?|micro-?onduleurs?|pompes?|coffrets?|disjoncteurs?|panneaux?"
     r"|modules?|chargeurs?|bornes?|r[ée]gulateurs?|groupes?|moteurs?|stockage|installations?|centrales?"
     r"|deye|huawei|veichi|growatt|sungrow|solis|goodwe|sma|fronius|victron|sofar|solax|schneider|ingeteam|kstar"
-    r"|dyness|pylontech|byd|felicity|sigenergy|enphase|solaredge|abb|invt|must)\b", re.IGNORECASE)
+    r"|dyness|pylontech|byd|felicity|sigenergy|enphase|solaredge|abb|invt|must)")
+_APPAREIL = re.compile(rf"\b{_NOMS_D_APPAREIL}\b", re.IGNORECASE)
 #: Un geste de chantier : ce que la phrase pose, règle ou remplace est un appareil.
 _GESTE = re.compile(
     r"\b(?:install|pos(?:e|é|er)|mont(?:e|é|er)|mett|mis|remplac|raccord|livr|branch|pass(?:e|é|er)|limit|brid|r[ée]gl"
@@ -273,10 +298,19 @@ _A_REGLER = re.compile(r"\s+[àa]\s+(?:r[ée]gler|facturer)\b", re.IGNORECASE)
 _PAYES = re.compile(r"\s+(?:pay|vers|encaiss|factur|rembours|n[ée]goci)[ée]e?s?\b", re.IGNORECASE)
 #: Les tournures d'un prix qui touchent « 45K » : seules, ou suivies de « à ».
 _PRIX_AVANT_K = re.compile(
-    r"\b(?:(?:px|p\.?\s?u|vaut|val(?:oir|eurs?)|sommes?|achats?|achet[ée]e?s?|achète|moyennant|rabais|promo\w*)\.?"
-    r"\s*:?\s+(?:(?:de|d['’]|[àa]|pour|environ)\s+)?"
-    r"|(?:offres?|offert|propos\w+|accord\w*|concurren\w+|march[ée]|ok)\s+(?:[àa]|de|pour)\s+(?:environ\s+)?)$",
+    r"\b(?:px|p\.?\s?u|vaut|val(?:oir|eurs?)|sommes?|achats?|achet[ée]e?s?|achète|moyennant|rabais|promo\w*)\.?"
+    r"\s*:?\s+(?:(?:de|d['’]|[àa]|pour|environ)\s+)?$", re.IGNORECASE)
+_ACCORD_AVANT_K = re.compile(
+    r"\b(?:offres?|offert|propos\w+|(?P<ok>accord\w*|ok)|concurren\w+|march[ée])\s+(?P<lien>[àa]|de|pour)\s+"
+    r"(?:environ\s+)?$", re.IGNORECASE)
+#: « OK pour 10K hybride », « Prix 10K hybride » : le matériel nommé juste après
+#: le nombre en K en fait un calibre, pas la somme convenue.
+_PHASES = r"hybrides?|tri(?:phas[ée]e?s?)?|mono(?:phas[ée]e?s?)?"
+_HYBRIDE_APRES_K = re.compile(rf"\s+(?:{_PHASES})(?![^\W\d_])", re.IGNORECASE)
+_CALIBRE_NOMME = re.compile(
+    rf"\s+(?:en\s+)?(?:{_PHASES}|kwc?|kva|{_NOMS_D_APPAREIL})(?![^\W\d_])(?!\s+(?:compris|inclus))",
     re.IGNORECASE)
+_NOM_DE_PRIX = re.compile(r"\b(?:prix|tarifs?|devis|factures?|co[uû]ts?|budgets?)\s+(?:d[eu]\s+)?$", re.IGNORECASE)
 _ENTRE = r"(?:entre\s+|de\s+)?"
 #: « Prix onduleurs : Deye 12K, Huawei 15K » : la liste de prix annoncée par
 #: deux-points, tant que chaque ligne porte un nombre et ne dit aucun geste.
@@ -285,6 +319,18 @@ _LISTE_DE_PRIX = re.compile(
 _LIGNE_DE_LISTE = re.compile(r"\s*([^,;.!?\n]+)(?:[,;\n]|$|\.|[!?])")
 _SUR_K = re.compile(r"\s*(?:sur|au\s+lieu\s+de|contre|[àa]|ou|et|/|-)\s*$", re.IGNORECASE)
 _RESTE_K = re.compile(r"\breste(?:nt)?\s+(?:encore\s+)?$", re.IGNORECASE)
+
+
+def _convenu_en_k(texte, depart, proche, debut, fin):
+    """« Offre à 45K », « OK pour 45K » : la somme convenue — jamais le calibre
+    d'un matériel nommé (« OK pour 10K hybride », « Onduleur OK pour 10K »)."""
+    accord = _ACCORD_AVANT_K.search(texte, depart, debut)
+    if not accord:
+        return False
+    if accord.group('lien').lower() in ('à', 'a'):
+        return True
+    return not (_CALIBRE_NOMME.match(texte, fin)
+                or (accord.group('ok') and _APPAREIL.search(texte, proche, debut)))
 
 
 def _liste_de_prix(texte):
@@ -302,6 +348,8 @@ def _gouverne_en_k(texte, depart, debut):
     deux-points ou une parenthèse l'annoncent (« Prix onduleur : 12K »)."""
     if _ARTICLE_D_APPAREIL.search(texte, depart, debut):
         return False
+    if _NOM_DE_PRIX.search(texte, depart, debut) and _HYBRIDE_APRES_K.match(texte, _EN_K.match(texte, debut).end()):
+        return False                     # « Prix 10K hybride » : le prix de l'appareil, non écrit
     for mots, lien in ((_MOT_D_ARGENT, _INTRODUIT), (_VERBE_D_ARGENT, _GOUVERNE)):
         for mot in mots.finditer(texte, depart, debut):
             entre = re.sub(rf"\b{_ENTRE[:-1]}$", '', texte[mot.end():debut])
@@ -331,6 +379,7 @@ def _sommes_en_k(texte):
                 or any(a <= debut and fin == b for a, b in listes)
                 or (precedente and _SUR_K.fullmatch(texte, precedente, debut))
                 or _PRIX_AVANT_K.search(texte, depart, debut)
+                or _convenu_en_k(texte, depart, proche, debut, fin)
                 or (_RESTE_K.search(texte, depart, debut) and _SANS_SUITE.match(texte, fin))
                 or _gouverne_en_k(texte, depart, debut)):
             precedente = fin
@@ -345,13 +394,34 @@ def _sommes_en_k(texte):
 _GRANDEUR_DH = re.compile(
     rf"[{_ESP}]?(?:(?P<a>A)\b(?!['’])(?!\s+(?:PAYER|R[EÉ]GLER|ENCAISSER|VERSER|FACTURER|REMBOURSER|VOIR)\b)"
     rf"|(?:(?i:amp[èe]res?|k[aAvVwW]|m[aA])|[VW]|[1-4]\s?[Pp](?:\+N)?)\b)")
-_DH_PUIS_NOMBRE = re.compile(rf"dhs?[{_ESP}]?\d+", re.IGNORECASE)
-#: « Coffret DH 63 » : une gamme de matériel et son calibre, pas un prix. Liste
-#: FERMÉE d'appareils et de calibres, « DH » en capitales, rien d'autre en devise.
-_GAMME_DH = re.compile(
-    rf"\b(?:[Cc]offrets?|COFFRETS?|[Aa]rmoires?|ARMOIRES?|[Ss]ectionneurs?|SECTIONNEURS?"
-    rf"|[Dd]isjoncteurs?|DISJONCTEURS?|[Ii]nterrupteurs?|INTERRUPTEURS?)[{_ESP}]+$")
-_CALIBRE_DH = re.compile(rf"DH[{_ESP}]?(?:16|32|40|63|80|125|160)")
+#: « DH » puis un nombre entier : la forme commune d'une référence (« Coffret DH 63 »)
+#: et d'un prix (« DH 900 »). Des milliers ou des centimes ne sont jamais une référence.
+_DH_ET_NOMBRE = re.compile(
+    rf"{_DEBUT}(?P<dh>dhs?)[{_ESP}-]?(?P<c>\d+)(?!\d|[.,'’]\d|[{_ESP}]\d{{3}}(?!\d))", re.IGNORECASE)
+_CALIBRES = frozenset(('16', '20', '25', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250'))
+_APPAREILLAGE = (r"(?:coffrets?|armoires?|disjoncteurs?|disj|diff[ée]rentiels?|interrupteurs?|sectionneurs?"
+                 r"|calibres?|parafoudres?|parasurtenseurs?)")
+#: L'appareillage nommé AVANT (« Coffret AC DH 63 »), quatre mots au plus : ni
+#: destinataire ni dépense entre les deux (« Coffret remis au gardien DH 50 »).
+_APPAREILLAGE_AVANT = re.compile(
+    rf"\b{_APPAREILLAGE}\b\.?(?:\s+(?!(?:[àa]|au|aux|chez|pour|par|avec|sans|remis\w*|donn\w+|gardien\w*|nacelle"
+    r"|location|transport|taxi|gasoil|carburant|p[ée]age|main|repas|pourboire)\b)[^\s:=]+){0,4}\s+$", re.IGNORECASE)
+_APPAREILLAGE_APRES = re.compile(
+    rf"\s+(?:diff[ée]rentiel|(?:du|des|de\s+l['’]|dans\s+(?:le|l['’]))\s*{_APPAREILLAGE})\b", re.IGNORECASE)
+#: « Poser DH 63 » : l'ordre de pose nomme un appareil (jamais « Pose DH 63 »).
+_ORDRE_DE_POSE = re.compile(
+    r"\b(?:poser|posez|installer|installez|remplacer|remplacez|raccorder|raccordez|brancher|branchez)\s+"
+    r"(?:(?:le|les|un|deux|trois)\s+)?$", re.IGNORECASE)
+#: Une QUANTITÉ d'appareils devant la référence (« 2 DH 63 »).
+_QUANTITE_AVANT = re.compile(
+    rf"(?:^|[,;(\n/+]|\b(?:et|puis|ou|poser|posez|installer|installez|{_APPAREILLAGE}))\s*"
+    r"(?:[1-9]|1[0-2])\s?x?\s+$", re.IGNORECASE)
+_NOMBRE_AVANT = re.compile(rf"\d[{_ESP}]?x?[{_ESP}]*[-–]?[{_ESP}]*$", re.IGNORECASE)
+_ANNONCE_UN_PRIX = re.compile(r"(?:[:=]|\b(?:[àa]|pour|soit))\s*$", re.IGNORECASE)
+#: « Coffret DH 40 et DH 63 » : la liste prolonge la référence, dans les deux sens.
+_LIEN_DE_REFERENCES = re.compile(
+    r"\s*(?:,|/|\+|\b(?:et|puis|ou|par|ainsi\s+que)\b|,\s*(?:et|puis|ou)\b)\s*"
+    r"(?:(?:une?|le|la|les|du|deux|trois|[1-9]|1[0-2])\s?x?\s+)?", re.IGNORECASE)
 #: Les bornes de la proposition où se juge une gamme : un montant écrit
 #: ailleurs dans le compte rendu ne change rien à « Coffret DH 63 ».
 _BORNE_DE_GAMME = re.compile(r"[,;!?()\n]|\.(?:\s|$)|\s(?:et|mais|puis|-|–)\s", re.IGNORECASE)
@@ -359,30 +429,66 @@ _TOURNURE_DE_PRIX = re.compile(
     r"\b(?:ach(?:at|et|èt)\w*|devis|offre\w*|propos\w+|px|p\.?\s?u|(?:la|par)\s+pi[èe]ce|unitaires?|chacune?s?|nets?"
     r"|bruts?|hors\s+taxes?|ht|ttc|tva|rabais|promo\w*|ch(?:er|ère)s?|vaut|val(?:oir|eur)\w*|sommes?|cash|comptant"
     r"|liquide)(?![^\W\d_])", re.IGNORECASE)
-_DH_NU = re.compile(rf"(?<!\d)(?<!\d[{_ESP}])\bDH[{_ESP}]?\d+(?!\d)")
 
 
-def _est_une_gamme(texte, debut, fin):
-    """« DH 63 » de « Coffret DH 63 à refixer », « DH 125 A » d'un disjoncteur.
-    Pour un DH sans unité, le doute se juge dans SA proposition : un mot
-    d'argent, une tournure de prix ou une autre devise en font une somme ; un
-    autre « DH n » de la même phrase, hors de toute gamme, aussi."""
-    grandeur = _DH_PUIS_NOMBRE.fullmatch(texte, debut, fin) and _GRANDEUR_DH.match(texte, fin)
-    if grandeur:
-        return not (grandeur.group('a') and re.match(r"\s+[A-ZÀ-Ý]", texte[grandeur.end():])
-                    and not _APPAREIL.search(texte, 0, debut))
-    if not (_CALIBRE_DH.fullmatch(texte, debut, fin) and _GAMME_DH.search(texte, 0, debut)):
-        return False
-    gauche = max((m.end() for m in _BORNE_DE_GAMME.finditer(texte, 0, debut)), default=0)
-    borne = _BORNE_DE_GAMME.search(texte, fin)
-    ici = texte[gauche:borne.start() if borne else len(texte)]
-    point = _FIN_DE_PROPOSITION.search(texte, fin)
-    phrase = max((m.end() for m in _FIN_DE_PROPOSITION.finditer(texte, 0, debut)), default=0)
-    autres = [m for m in _DH_NU.finditer(texte, phrase, point.start() if point else len(texte))
-              if not (_GAMME_DH.search(texte, 0, m.start()) or _GRANDEUR_DH.match(texte, m.end()))]
-    return bool(
-        not autres and len(re.findall(_DEBUT + _DEVISE + _FIN, ici, re.IGNORECASE)) == 1
-        and not any(m.search(ici) for m in (_MOT_D_ARGENT, _VERBE_D_ARGENT, _TOURNURE_DE_PRIX)))
+def _unite_apres(texte, dh):
+    """La fin de l'unité électrique qui suit « DH 125 » (« A », « 4P »), ou None."""
+    unite = _GRANDEUR_DH.match(texte, dh.end())
+    if unite and not (unite.group('a') and re.match(r"\s+[A-ZÀ-Ý]", texte[unite.end():])
+                      and not _APPAREIL.search(texte, 0, dh.start())):
+        return unite.end()
+    return None
+
+
+def _parle_d_argent(texte, dh):
+    """La proposition de « DH 63 » dit un prix : mot ou verbe d'argent, tournure
+    de prix, ou une autre devise qui ne porte pas son propre nombre."""
+    gauche = max((m.end() for m in _BORNE_DE_GAMME.finditer(texte, 0, dh.start())), default=0)
+    borne = _BORNE_DE_GAMME.search(texte, dh.end())
+    droite = borne.start() if borne else len(texte)
+    ici = texte[gauche:droite]
+    if any(m.search(ici) for m in (_MOT_D_ARGENT, _VERBE_D_ARGENT, _TOURNURE_DE_PRIX)):
+        return True
+    reste = _DH_ET_NOMBRE.sub(' ', texte[gauche:dh.start()]) + ' ; ' + _DH_ET_NOMBRE.sub(' ', texte[dh.end():droite])
+    reste = re.sub(rf"{_NOMBRE}[{_ESP}]*{_DEVISE}{_FIN}", ' ', reste, flags=re.IGNORECASE)
+    return bool(re.search(_DEBUT + _DEVISE + _FIN, reste, re.IGNORECASE))
+
+
+def _references_dh(texte):
+    """Les ``(début, fin)`` des « DH n » qui nomment un APPAREIL : une unité
+    électrique suit (« DH 125 A »), l'appareillage est nommé dans la même
+    proposition (« Coffret DH 63 à refixer »), ou la référence prolonge une liste
+    (« Coffret DH 40 et DH 63 »). Sans unité, le doute fait une somme."""
+    tous = list(_DH_ET_NOMBRE.finditer(texte))
+    fins = {i: fin for i, fin in ((i, _unite_apres(texte, dh)) for i, dh in enumerate(tous)) if fin}
+    certaines = set(fins)
+    possibles = {i: dh for i, dh in enumerate(tous)
+                 if i not in fins and dh.group('dh') == 'DH' and dh.group('c') in _CALIBRES
+                 and not _parle_d_argent(texte, dh)}
+    ancrables = {i for i, dh in possibles.items()
+                 if not _ANNONCE_UN_PRIX.search(texte, 0, dh.start())
+                 and (not _NOMBRE_AVANT.search(texte, 0, dh.start()) or _QUANTITE_AVANT.search(texte, 0, dh.start()))}
+    for i in ancrables:
+        dh = tous[i]
+        gauche = max((m.end() for m in _BORNE_DE_GAMME.finditer(texte, 0, dh.start())), default=0)
+        if (_APPAREILLAGE_AVANT.search(texte, gauche, dh.start()) or _APPAREILLAGE_APRES.match(texte, dh.end())
+                or _ORDRE_DE_POSE.search(texte, gauche, dh.start())):
+            fins[i] = dh.end()
+    for sens in (range(1, len(tous)), range(len(tous) - 1, 0, -1)):
+        for j in sens:
+            un, deux = (j - 1, j) if sens.step > 0 else (j, j - 1)
+            if (un in fins and deux in ancrables and deux not in fins and _LIEN_DE_REFERENCES.fullmatch(
+                    texte, fins.get(j - 1, tous[j - 1].end()), tous[j].start())):
+                fins[deux] = tous[deux].end()
+    # Un « DH n » de la même phrase, hors de toute gamme, rend le doute à tous
+    # (« Coffret DH 63, vis DH 40 » : une liste de prix).
+    for i in set(possibles) - set(fins):
+        fin = _FIN_DE_PROPOSITION.search(texte, tous[i].end())
+        debut = max((m.end() for m in _FIN_DE_PROPOSITION.finditer(texte, 0, tous[i].start())), default=0)
+        for j in set(fins) - certaines:
+            if debut <= tous[j].start() and (not fin or tous[j].end() <= fin.start()):
+                del fins[j]
+    return [(tous[i].start(), fins[i]) for i in sorted(fins)]
 
 
 #: Une RÉFÉRENCE collée au premier groupe d'un nombre. Listes FERMÉES : une
@@ -397,28 +503,87 @@ _GROUPE_DE_PIECE = re.compile(rf"(?:0\d+|\d{{4,}})[{_ESP}]+(?=[1-9])")
 _PREMIER_GROUPE = re.compile(rf"\d+[{_ESP}]+(?=[1-9])")
 
 
+#: « le 12/11 900 DH », « le 12/11/2026 900 DH » : la fin de la date n'est pas un millier.
+_JOUR_AVANT = re.compile(r"\b(?:le|du|au)\s+\d{1,2}/(?:\d{1,2}/)?$", re.IGNORECASE)
+_BIEN_GROUPE = re.compile(rf"\d{{1,3}}(?:[{_ESP}.]\d{{3}})*(?:,\d+)?")
+_APRES_TELEPHONE = re.compile(rf"(?:{_TELEPHONE.pattern})[{_ESP}]+(?=[1-9])")
+_NOMBRE_APRES = re.compile(rf"[{_ESP}]*:?[{_ESP}]*(?P<s>{_NOMBRE})")
+
+
+def _voisin_avant(texte, debut, fin):
+    """La fin de ce qui, dans ``texte[debut:fin]``, n'est PAS le montant : une
+    référence, un numéro de pièce, un rang (« lot 4 1 200 DH »), un téléphone,
+    une date. ``debut`` quand tout le nombre est le montant."""
+    if _REFERENCE.search(texte, 0, debut) or _JOUR_AVANT.search(texte, 0, debut):
+        voisin = _PREMIER_GROUPE.match(texte, debut, fin)
+    elif _NUMERO_DE_PIECE.search(texte, 0, debut):
+        voisin = _GROUPE_DE_PIECE.match(texte, debut, fin)
+    elif _TELEPHONE.match(texte, debut):
+        voisin = _APRES_TELEPHONE.match(texte, debut, fin)
+    elif _RANG.search(texte, 0, debut) and not _BIEN_GROUPE.fullmatch(texte, debut, fin):
+        voisin = _PREMIER_GROUPE.match(texte, debut, fin)
+    else:
+        voisin = None
+    return voisin.end() if voisin else debut
+
+
+def _devise_du_suivant(texte, m):
+    """« Rangée 3 - DH 900 » : la devise porte le nombre qui la SUIT, « 3 » reste."""
+    if not m.group('n') or m.group('o') or m.group('k'):
+        return False
+    suivant = _NOMBRE_APRES.match(texte, m.end('d'))
+    if not suivant or not re.fullmatch(r"\d{1,2}", m.group('n')):
+        return False
+    return bool(re.match(_MILLIERS, suivant.group('s')) or _RANG.search(texte, 0, m.start('n'))
+                or _A_PAYER.match(texte, suivant.end()) or _PAYES.match(texte, suivant.end()))
+
+
+def _fin_du_montant(texte, m):
+    """La fin de l'expression : ni un bout du mot suivant (« DH 63 4P »,
+    « DH 900 3 panneaux »), ni un reste oublié (« 12 DH 50 »)."""
+    fin = m.end()
+    if m.group('n2'):
+        coupe = re.search(rf"[{_ESP}]\d+$", m.group('n2'))
+        if coupe and fin == m.end('n2') and (
+                re.match(r"[^\W\d_]", texte[fin:])
+                or (len(coupe.group()) < 4 and (_QUANTITE.match(texte, fin) or re.match(r"/\d", texte[fin:])))):
+            return fin - len(coupe.group())
+        en_k = _EN_K.match(texte, m.start('n2'))
+        return max(fin, en_k.end()) if en_k else fin     # « DH 12K »
+    if m.group('n') and fin == m.end('d'):
+        suivant = _NOMBRE_APRES.match(texte, fin)
+        if suivant and _SANS_SUITE.match(texte, suivant.end()):
+            return suivant.end()
+    return fin
+
+
 def _avec_devise(texte):
     """``(début, fin, nombre, correspondance)`` de chaque somme écrite avec sa
     devise — la référence collée au premier groupe n'en fait pas partie, un
     calibre de matériel n'en est pas une."""
-    for m in AVEC_DEVISE.finditer(texte):
-        debut, nombre = m.start(), m.group('n') or m.group('n2')
-        if m.group('n') and debut == m.start('n'):
-            groupe = ((_REFERENCE.search(texte, 0, debut) and _PREMIER_GROUPE.match(texte, debut, m.end('n')))
-                      or (_NUMERO_DE_PIECE.search(texte, 0, debut)
-                          and _GROUPE_DE_PIECE.match(texte, debut, m.end('n'))))
-            if groupe:
-                debut, nombre = groupe.end(), nombre[groupe.end() - debut:]
-        fin = m.end()
-        if m.group('n2'):
-            coupe = re.search(rf"[{_ESP}]\d+$", nombre)
-            if coupe and re.match(r"[^\W\d_]", texte[fin:]):
-                fin -= len(coupe.group())     # « DH 63 4P » : le 4 est celui de « 4P »
-                nombre = nombre[:coupe.start()]
-            elif _EN_K.match(texte, m.start('n2')):
-                fin = _EN_K.match(texte, m.start('n2')).end()     # « DH 12K »
-        if not _est_une_gamme(texte, debut, fin):
+    references = _references_dh(texte)
+    m = AVEC_DEVISE.search(texte)
+    while m:
+        debut, fin = m.span()
+        reference = next(((a, b) for a, b in references if a < fin and b > debut), None)
+        if reference:
+            # « 2 DH 63 » est une quantité ; « 900 DH 125 A » porte une somme avant la référence.
+            if m.group('n') and m.start('n') < reference[0] and not re.fullmatch(r"[1-9]|1[0-2]", m.group('n')):
+                yield m.start('n'), m.end('n'), m.group('n'), m
+            suite = reference[1]
+        elif _devise_du_suivant(texte, m):
+            suite = m.start('d')
+        else:
+            fin = _fin_du_montant(texte, m)
+            nombre = m.group('n') or m.group('seul') or m.group('n2')
+            if m.group('n') and debut == m.start('n'):
+                debut = _voisin_avant(texte, debut, m.end('n'))
+                nombre = texte[debut:m.end('n')]
+            elif m.group('n2'):
+                nombre = texte[m.start('n2'):min(fin, m.end('n2'))]
             yield debut, fin, nombre, m
+            suite = fin
+        m = AVEC_DEVISE.search(texte, max(suite, m.start() + 1))
 
 
 def portees(texte):
@@ -469,7 +634,7 @@ def portees(texte):
 
 
 def _valeur(nombre):
-    brut = re.sub(rf"[{_ESP}']", '', nombre)
+    brut = re.sub(rf"[{_ESP}'’]", '', nombre)
     decimales = re.search(r'[.,](\d{1,2})$', brut)
     entier = re.sub(r'[.,]', '', brut[:decimales.start()] if decimales else brut)
     return Decimal(f'{entier}.{decimales.group(1) if decimales else "0"}')
@@ -480,10 +645,16 @@ def montants_en_dirhams(texte):
     par la même détection (« 5 KDH » = 5 000)."""
     sortie = []
     for _debut, _fin, nombre, m in _avec_devise(str(texte or '')):
-        devise = (m.group('d') or m.group('d2') or '').lower()
-        if nombre and not devise.startswith(('eu', '€', 'keu', 'k€')):
-            mille = devise.startswith('k') or bool(m.group('k'))
-            sortie.append(_valeur(nombre) * (1000 if mille else 1))
+        devise = (m.group('d') or m.group('d2') or m.group('ds') or '').lower()
+        if nombre and not devise.startswith(('eu', '€', 'keu', 'k€', 'meu', 'm€')):
+            echelle = (m.group('k') or m.group('k2') or '').lower()
+            if devise.startswith('k') or echelle in ('k', 'mille'):
+                facteur = 1000
+            elif devise.startswith('mdh') or echelle in ('m', 'million', 'millions'):
+                facteur = 10 ** 6
+            else:
+                facteur = 10 ** 9 if echelle.startswith('milliard') else 1
+            sortie.append(_valeur(nombre) * facteur)
     return sortie
 
 
