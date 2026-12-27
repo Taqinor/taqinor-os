@@ -1,4 +1,6 @@
-PAS PRÊT
+PRÊT À JUGER a622ef1f0f
+
+Lot gelé à ce commit. B76 à B81 ne sont pas dans ce lot : ils partent au lot 91 (`lot91-B-RAPPORT.md`, branche `lot91/cloud-b-ecran`).
 
 # Lot 90 — cloud B (écran) : rapport
 
