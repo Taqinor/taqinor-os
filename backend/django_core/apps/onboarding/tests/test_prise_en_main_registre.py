@@ -103,8 +103,8 @@ class RegistreTests(SimpleTestCase):
 
     def test_champs_du_contrat(self):
         champs = {f.name for f in fields(registre.GestePriseEnMain)}
-        # `lire` et `offert` portent du code : hors du contrat servi.
-        self.assertEqual(champs - {'lire', 'offert'}, CLES_REGISTRE - {
+        # `lire`, `offert`, `montrer` : du code, hors du contrat servi.
+        self.assertEqual(champs - {'lire', 'offert', 'montrer'}, CLES_REGISTRE - {
             'en_service', 'masque', 'essentiel'})
 
     def test_semaine_commerciale_dans_l_ordre_du_parcours(self):

@@ -611,7 +611,8 @@ class GestionTests(SocleGestion):
         rendu = self.appeler('suivi', user=self.referent).json()
         self.assertEqual(rendu['a_aider'], 1)
         self.assertEqual(rendu['employes'][0]['blocage'], {
-            'geste': 'ouvrir_file_du_jour', 'jours': 5, 'ouvertures': 0})
+            'geste': 'ouvrir_file_du_jour', 'jours': 5, 'ouvertures': 0,
+            'intervention_du_jour': None})
         self.prouver('noter_appel', self.employe)
         rendu = self.appeler('suivi', user=self.referent).json()
         self.assertEqual(rendu['a_aider'], 0)

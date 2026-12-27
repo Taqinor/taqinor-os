@@ -161,7 +161,9 @@ SUIVI_EMPLOYE = _forme('Employe', {
     'a_aider': s.BooleanField(),
     'blocage': _forme('Blocage', {
         'geste': s.CharField(), 'jours': s.IntegerField(),
-        'ouvertures': s.IntegerField()}, allow_null=True),
+        'ouvertures': s.IntegerField(),
+        'intervention_du_jour': s.IntegerField(allow_null=True)},
+        allow_null=True),
     'dernier_fait': _forme('DernierFait', {
         'geste': s.CharField(), 'fait_le': s.DateTimeField(),
         'preuve': s.CharField()}, allow_null=True),

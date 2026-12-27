@@ -13,6 +13,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.onboarding.registre_gestes import GestePriseEnMain, declarer
+from core.dates import aujourd_hui_local
 
 from .models import (
     ComponentSerial,
@@ -25,7 +26,9 @@ from .models import (
     Reserve,
     SafetySignoff,
 )
-from .selectors_portee import _q_de_son_equipe, interventions_de_l_action
+from .selectors_portee import (
+    _q_de_son_equipe, interventions_de_l_action, interventions_de_la_personne,
+)
 
 
 #: Écart toléré entre la valeur saisie et sa ligne d'historique (même requête).
@@ -170,6 +173,19 @@ def _lire_cloture(intervention=None, user=None, **_signal):
     return _preuve(user, le, 'Intervention terminée', intervention)
 
 
+def _intervention_du_jour(employe, lecteur):
+    """« Lui montrer sur le chantier » : l'intervention d'aujourd'hui que
+    l'employé et ``lecteur`` ont tous deux dans « Ma journée » (l'écran
+    « Sur le toit » n'ouvre que celles-là)."""
+    if not lecteur.has_erp_permission('installation_voir'):
+        return None
+    du_jour = Intervention.objects.actives().filter(
+        company=employe.company, date_prevue=aujourd_hui_local())
+    communes = interventions_de_la_personne(
+        interventions_de_la_personne(du_jour, employe), lecteur)
+    return communes.order_by('pk').values_list('pk', flat=True).first()
+
+
 def _geste(cle, palier, ordre, titre, pourquoi, se_coche_quand, module,
            lire=None, preuve='fait', offert=None):
     return GestePriseEnMain(
@@ -177,7 +193,8 @@ def _geste(cle, palier, ordre, titre, pourquoi, se_coche_quand, module,
         droit='intervention_gerer', titre=titre, pourquoi=pourquoi,
         se_coche_quand=se_coche_quand, module=module, chemin='/ma-journee',
         ancre=f'geste-{cle.replace("_", "-")}', preuve=preuve, lire=lire,
-        offert=offert)
+        offert=offert,
+        montrer=None if preuve == 'ouverture' else _intervention_du_jour)
 
 
 GESTES = declarer(

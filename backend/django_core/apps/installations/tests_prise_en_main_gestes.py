@@ -458,3 +458,45 @@ class GesteCacheTests(SocleParcours):
             f'{PEM}/employes/{self.tech.pk}/relance/',
             {'cle': 'remplir_fiche'}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
+
+
+class LuiMontrerSurLeChantierTests(SocleParcours):
+    """Z32 — le suivi donne l'intervention d'aujourd'hui où montrer le geste
+    bloqué : celle que l'employé et le lecteur ont tous deux ce jour."""
+
+    def setUp(self):
+        super().setUp()
+        self._accorder()
+        PriseEnMainAccord.objects.filter(user=self.tech).update(
+            accorde_le=timezone.now() - timedelta(days=5))
+        PriseEnMainAvancement.objects.create(
+            company=self.company, user=self.tech, cle='ouvrir_ma_journee',
+            etat='fait', fait_le=timezone.now() - timedelta(days=5),
+            preuve='vu')
+
+    def _blocage(self, lecteur):
+        r = auth(lecteur).get(f'{PEM}/suivi/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return next(e for e in r.data['employes']
+                    if e['employe']['id'] == self.tech.pk)['blocage']
+
+    def test_seulement_le_chantier_du_jour_partage_avec_le_lecteur(self):
+        jour = timezone.localdate()
+        self._intervention(
+            technicien=self.tech, date_prevue=jour + timedelta(days=1))
+        self._intervention(
+            technicien=self.tech, date_prevue=jour, annulee=True)
+        self._intervention(technicien=self.referent, date_prevue=jour)
+        bloc = self._blocage(self.referent)
+        self.assertEqual(bloc['geste'], 'cocher_materiel')
+        self.assertIsNone(bloc['intervention_du_jour'])
+        equipe = Equipe.objects.create(company=self.company, nom='Toiture')
+        equipe.membres.add(self.tech)
+        iv = self._intervention(
+            technicien=self.designe, equipe_ref=equipe, date_prevue=jour)
+        # Ni le référent ni le Directeur n'y sont : leur écran ne s'ouvre pas.
+        self.assertIsNone(self._blocage(self.referent)['intervention_du_jour'])
+        # Ni référent ni Directeur dessus : leur écran reste fermé.
+        equipe.membres.add(self.referent)
+        self.assertEqual(
+            self._blocage(self.referent)['intervention_du_jour'], iv.pk)

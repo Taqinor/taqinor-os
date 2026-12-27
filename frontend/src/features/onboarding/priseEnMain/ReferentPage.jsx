@@ -3,14 +3,14 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
-import { Check, Minus, Phone, MessageCircle } from 'lucide-react'
+import { ArrowRight, Check, Minus, Phone, MessageCircle } from 'lucide-react'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, de, gestesDe, erreursDe, useLecture, aValider, PASTILLE_A_VALIDER } from './outils'
 import { Attente, ConfirmerVuFaire, Erreur, MotsLaisses } from './directeur'
-import { SANS_VISITE, decompte } from './commun'
+import { LIEUX, SANS_VISITE, adresseDe, decompte } from './commun'
 import { relireSuivis } from './referentAcces'
 
 const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
@@ -101,17 +101,29 @@ function Suivi({ fiche, onFiche, telephone }) {
     }
   }
   const repondre = (decision) => agir('reponse', () => validerPret(employe.id, texte ? { decision, mot: texte } : { decision }))
+  // Z32 (maquette TelReferent) — au téléphone, un chantier ce jour : le doré y mène et le rappel
+  // passe au second rang ; rien à valider : un bloc neutre, la réponse sous les contacts.
+  const chantier = telephone && bloque && LIEUX[blocage.geste] && blocage.intervention_du_jour
+  const rienAValider = telephone && !pret && !fiche.validation_possible
+  const classeRappel = chantier ? `${LIEN} !min-h-11 !text-[color:var(--at)] underline`
+    : `${fiche.validation_possible ? BOUTON : OR} mt-2 !min-h-12`
+  const attenteDite = `Vous direz quand la prise en main ${de(nom)} est terminée.`
   const retour = (cle) => suite.cle === cle && (
     suite.erreur ? <Erreur>{suite.erreur}</Erreur>
       : suite.confirmation && <p role="status" className="m-0 text-sm font-semibold">{suite.confirmation}</p>
   )
 
   const carteBlocage = bloque && !pret && (
-    <section aria-label={`${nom} est bloqué`} className="flex flex-col gap-1 rounded-[20px] border border-solid border-[var(--ab)] bg-[var(--af)] p-4 text-[color:var(--at)]">
+    <section aria-label={`${nom} est bloqué`} className="flex flex-col gap-1 rounded-[20px] border border-solid border-[var(--ab)] bg-[var(--af)] px-4 py-3 text-[color:var(--at)] md:p-4">
       <p className="m-0 text-sm">Bloqué depuis {blocage.jours} jour{blocage.jours > 1 ? 's' : ''} sur</p>
-      <h2 className={`${TITRE} text-base`}>{bloque.titre}</h2>
+      <h2 className={`${TITRE} ${telephone ? 'text-xl' : 'text-base'}`}>{bloque.titre}</h2>
       <p className="m-0 text-sm">{blocage.ouvertures ? `Ouvert ${blocage.ouvertures} fois, jamais terminé` : 'Pas encore ouvert'}</p>
-      <button type="button" disabled={envoi} className={`${fiche.validation_possible ? BOUTON : OR} mt-2 !min-h-12`}
+      {chantier && (
+        <Link to={adresseDe(blocage.geste, chantier)} className={`${OR} mt-2`}>
+          Lui montrer sur le chantier<ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      )}
+      <button type="button" disabled={envoi} className={classeRappel}
         onClick={() => agir('relance', () => relancerGeste(employe.id, { cle: blocage.geste }), `Rappel envoyé. ${nom} le verra à sa prochaine connexion.`)}>
         Rappeler ce geste à {nom}
       </button>
@@ -125,8 +137,8 @@ function Suivi({ fiche, onFiche, telephone }) {
         <p className="m-0 text-sm font-bold">{pret.valide_soi_meme ? 'Validé directement' : 'Vu faire'} par {pret.par}, le {jourFinDePhrase(pret.le)}.</p>
       ) : (
         <>
-          <p className="m-0 text-base font-bold">{fiche.validation_possible && !fiche.attente ? `Vous avez vu ${nom} faire ces gestes ?` : `Vous direz quand la prise en main ${de(nom)} est terminée.`}</p>
-          {!fiche.validation_possible && <p className="m-0 text-sm text-[color:var(--d)]">{fiche.validation_raison}</p>}
+          {!rienAValider && <p className="m-0 text-base font-bold">{fiche.validation_possible && !fiche.attente ? `Vous avez vu ${nom} faire ces gestes ?` : attenteDite}</p>}
+          {!rienAValider && !fiche.validation_possible && <p className="m-0 text-sm text-[color:var(--d)]">{fiche.validation_raison}</p>}
           {fiche.reponse_referent?.reponse === 'pas_encore' && (
             <p className="m-0 text-sm text-[color:var(--d)]">Vous avez répondu « pas encore » le {jourFinDePhrase(fiche.reponse_referent.le)}. Vous pourrez changer votre réponse.</p>
           )}
@@ -164,15 +176,21 @@ function Suivi({ fiche, onFiche, telephone }) {
 
   if (telephone) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         <header>
           <h1 className={`${TITRE} text-2xl`}>{nom}, que vous accompagnez</h1>
-          <p className="m-0 mt-2 text-sm text-[color:var(--d)]">{aujourdhui()}</p>
+          <p className="m-0 mt-1 text-sm text-[color:var(--d)]">{aujourdhui()}</p>
         </header>
         {carteBlocage}
         {fiche.attente ? <p className="m-0 text-sm">{SANS_VISITE}</p> : <Barres paliers={fiche.paliers} />}
-        {reponse}
+        {rienAValider ? (
+          <div className="rounded-2xl bg-[var(--p)] px-4 py-3">
+            <p className="m-0 text-sm font-bold">{attenteDite}</p>
+            <p className="m-0 mt-1 text-sm text-[color:var(--d)]">{fiche.validation_raison}</p>
+          </div>
+        ) : reponse}
         {contacts}
+        {rienAValider && reponse}
       </div>
     )
   }
@@ -210,13 +228,15 @@ export default function ReferentPage() {
     if (neuve.pret) relireSuivis() // la coque relit : plus personne à valider de ce côté
   }
   const attendent = suivis.filter(aValider).length
+  // Au téléphone, les collègues tiennent sur une ligne qui défile : à dix-huit, ils prenaient l'écran.
   return (
     <div className={`${PAGE} p-4 pb-24 md:pb-4`}>
       {suivis.length > 1 && (
-        <nav aria-label="Les collègues que vous accompagnez" className="mb-3 flex flex-wrap gap-2">
+        <nav aria-label="Les collègues que vous accompagnez" className="mb-2 flex gap-2 overflow-x-auto md:mb-3 md:flex-wrap">
           {suivis.map((e) => (
             <Link key={e.employe.id} to={`/prise-en-main/suivi/${e.employe.id}`} aria-current={e === fiche ? 'page' : undefined}
-              className={`${BOUTON} !min-h-12 aria-[current=page]:!bg-[#0c1335] aria-[current=page]:!text-white`}>
+              ref={e === fiche ? (n) => { if (n) n.parentElement.scrollLeft = n.offsetLeft - n.parentElement.firstElementChild.offsetLeft } : undefined}
+              className={`${BOUTON} !min-h-12 shrink-0 aria-[current=page]:!bg-[#0c1335] aria-[current=page]:!text-white`}>
               {e.employe.nom}
               {aValider(e) && <> <span className={PASTILLE_A_VALIDER}>À valider</span></>}
             </Link>

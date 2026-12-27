@@ -27,7 +27,7 @@ class RegistreGestesError(ValueError):
 
 
 # Les champs qui portent du code : ni requis, ni servis à un écran.
-_FONCTIONS = ('lire', 'offert')
+_FONCTIONS = ('lire', 'offert', 'montrer')
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -45,6 +45,9 @@ class GestePriseEnMain:
     ``offert`` (facultatif) : ``offert(user)`` dit si le produit peut offrir
     l'action à cet employé aujourd'hui ; sinon le geste n'est ni proposé ni
     compté. Il revient dès que la réponse change.
+
+    ``montrer`` (facultatif) : ``montrer(employe, lecteur)`` rend
+    l'intervention d'aujourd'hui où ``lecteur`` peut lui montrer le geste.
     """
     cle: str
     version: int
@@ -61,6 +64,7 @@ class GestePriseEnMain:
     preuve: str
     lire: Callable | None = None
     offert: Callable | None = None
+    montrer: Callable | None = None
 
     def __post_init__(self):
         vides = [f.name for f in fields(self)

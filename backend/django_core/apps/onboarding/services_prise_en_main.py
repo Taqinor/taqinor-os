@@ -340,7 +340,7 @@ def valider(acteur, cible, decision, directeur, mot=''):
 
 
 # ── Lire : le suivi et le registre ─────────────────────────────────────────
-def _blocage(accord, restants, dernier):
+def _blocage(acteur, accord, restants, dernier):
     """Le geste sur lequel il n'avance plus depuis trois jours, ou rien."""
     if not restants:
         return None
@@ -350,7 +350,9 @@ def _blocage(accord, restants, dernier):
         accord.accorde_le, dernier and dernier['fait_le'],
         vu and vu.premiere_le)))
     jours = (timezone.localdate() - timezone.localdate(depuis)).days
-    return {'geste': cle, 'jours': jours, 'ouvertures': vu.nombre if vu else 0
+    montrer = restants[0].montrer
+    return {'geste': cle, 'jours': jours, 'ouvertures': vu.nombre if vu else 0,
+            'intervention_du_jour': montrer and montrer(accord.user, acteur)
             } if jours >= JOURS_AVANT_AIDE else None
 
 
@@ -380,7 +382,7 @@ def fiche(acteur, cible, accord, masques):
         return {**rendu, 'situation': 'terminee'}
     requis, restants = _etapes(cible, masques)
     motif = _motif_d_attente(requis, restants, rendu['attente'])
-    blocage = _blocage(accord, restants, dernier)
+    blocage = _blocage(acteur, accord, restants, dernier)
     return {**rendu, 'situation': 'en_cours', 'blocage': blocage,
             'a_aider': blocage is not None,
             'validation_possible': motif is None, 'validation_raison': motif}

@@ -84,6 +84,24 @@ describe('Référent — son écran', () => {
     expect(container.textContent).toContain('4 sur 6')
   })
 
+  // Z32 — maquette TelReferent : le doré mène au geste quand l'employé a un chantier ce jour.
+  it.each([
+    ['un chantier ce jour', 88, '/ma-journee/sur-le-toit/88?detail=serials'],
+    ['aucun chantier', null, null],
+  ])('au téléphone, %s : le doré et le rappel à leur rang', async (_nom, intervention, adresse) => {
+    telephone.mockReturnValue(true)
+    lireSuivi.mockResolvedValue(avec({ ...anas, blocage: { ...anas.blocage, intervention_du_jour: intervention } }))
+    page()
+    const rappel = await screen.findByRole('button', { name: 'Rappeler ce geste à Anas' })
+    const montrer = screen.queryByRole('link', { name: 'Lui montrer sur le chantier' })
+    expect(montrer?.getAttribute('href') ?? null).toBe(adresse)
+    expect(rappel.className.includes('#e2b54a')).toBe(!intervention)
+    // Rien à valider : la phrase une seule fois, « Pas encore » sous les contacts.
+    expect(screen.getAllByText('Vous direz quand la prise en main d’Anas est terminée.')).toHaveLength(1)
+    const appeler = screen.getByRole('link', { name: 'Appeler Anas' })
+    expect(appeler.compareDocumentPosition(screen.getByRole('button', { name: 'Pas encore' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   // Z5-6 — un palier entièrement « déjà su » ne se lit pas « 0 sur 0 » en vert (un seul décompte : `commun.js`).
   const toutSu = {
     ...anas,
