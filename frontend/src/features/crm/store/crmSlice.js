@@ -139,7 +139,7 @@ export const createLead = createAsyncThunk('crm/createLead', async (data, { reje
 export const updateLead = createAsyncThunk('crm/updateLead', async ({ id, data }, { rejectWithValue }) => {
   try {
     // Suivie : une fiche lue pendant cette écriture ne montre pas l'ancienne étape pour bonne.
-    return await suivreEcriture(id, async () => (await crmApi.updateLead(id, data)).data)
+    return await suivreEcriture(id, data, async () => (await crmApi.updateLead(id, data)).data)
   } catch (err) {
     return rejectWithValue(err.response?.data ?? err.message)
   }

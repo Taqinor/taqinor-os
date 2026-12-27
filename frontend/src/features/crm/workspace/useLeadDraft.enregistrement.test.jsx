@@ -440,9 +440,9 @@ describe('fiche fermée puis rouverte avant la réponse de l’envoi', () => {
       deplacerDansLeKanban(PIPELINE_STAGES[1])
       await attendre(0)
       taper(h, 'Rabat')
-      await attendre(DELAI_MS)
-      expect(enRoute).toHaveLength(1)   // une écriture à la fois par lead
-      await repondre('panne'); await repondre()
+      await attendre(DELAI_MS - 1)
+      expect(enRoute).toHaveLength(1)
+      await repondre('panne'); await attendre(1); await repondre()
       expect(base).toMatchObject({ ville: 'Rabat', stage: NEW_STAGE })
       expect(h.result.current.dirty).toBe(false)
     })
@@ -525,6 +525,100 @@ describe('fiche fermée puis rouverte avant la réponse de l’envoi', () => {
     expect(h.result.current.field('ville')).toBe('Rabat')
     expect(h.result.current.dirty).toBe(false)
     expect(h.result.current.state.nonRelue).toBe(false)
+  })
+
+  // Kanban, liste et fenêtre « perdu » écrivent par le store : une écriture de plus sur le même lead, à côté de celles de la fiche.
+  describe('le store écrit ce lead en même temps', () => {
+    const ecrireParLeStore = async (data) => {
+      updateLead({ id: 1, data })(vi.fn(), () => ({}), undefined)
+      await attendre(0)
+    }
+    const [, ETAPE] = PIPELINE_STAGES
+
+    it('la fiche fermée et la liste écrivent le même champ ; rouverte, la valeur choisie en dernier est enregistrée', async () => {
+      (await envoyerRabat()).unmount()
+      await ecrireParLeStore({ ville: 'Agadir' })
+      const h = rouvrir()
+      taper(h, 'Agadir'); taper(h, 'Rabat')
+      await repondre()
+      expect(h.result.current.dirty).toBe(true)   // « Rabat » est enregistrée, mais « Agadir » va la remplacer
+      await repondre()
+      expect(base.ville).toBe('Agadir')
+      await attendre(DELAI_MS); await repondre()
+      expect(base.ville).toBe('Rabat')
+      expect(h.result.current.field('ville')).toBe('Rabat')
+      expect(h.result.current.dirty).toBe(false)
+    })
+
+    it.each(['fiche restée ouverte', 'fiche fermée'])('valeur d’origine remise pendant que la liste écrit le champ, %s : elle part après la réponse', async (cas) => {
+      const h = ouvrir()
+      await ecrireParLeStore({ ville: 'Rabat' })
+      taper(h, 'Agadir'); taper(h, 'Fès')
+      if (cas === 'fiche fermée') h.unmount()
+      await attendre(5 * DELAI_MS)
+      expect(villes()).toEqual(['Rabat'])
+      await repondre()
+      await attendre(DELAI_MS); await repondre()
+      expect(base.ville).toBe('Fès')
+      expect(miroir(1)).toBeNull()
+    })
+
+    it.each(['fiche restée ouverte', 'fiche fermée'])('écriture de la liste sans réponse, valeur d’origine remise, %s : relue, rien n’écrase le collègue', async (cas) => {
+      const h = ouvrir()
+      await ecrireParLeStore({ ville: 'Rabat' })
+      taper(h, 'Agadir'); taper(h, 'Fès')
+      if (cas === 'fiche fermée') h.unmount()
+      base = { ...base, ville: 'Tanger' }   // un collègue
+      await repondre('panne')
+      await attendre(DELAI_MS); await attendre(DELAI_MS)
+      expect(villes()).toEqual(['Rabat'])
+      expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+      expect(miroir(1)).toBeNull()
+      if (cas === 'fiche restée ouverte') expect(h.result.current.field('ville')).toBe('Tanger')
+    })
+
+    it('écriture du kanban sans réponse : la saisie de la fiche part à son heure, au plus 1,5 s après le kanban', async () => {
+      const h = ouvrir()
+      await ecrireParLeStore({ stage: ETAPE })
+      taper(h, 'Rabat')
+      await attendre(DELAI_MS)
+      expect(villes()).toEqual([undefined, 'Rabat'])
+      h.unmount()
+    })
+
+    it('écriture du kanban sans réponse : quitter la fiche n’attend pas plus, sans « modifiée ailleurs »', async () => {
+      const h = ouvrir()
+      await ecrireParLeStore({ stage: ETAPE })
+      base = { ...base, stage: ETAPE, date_modification: 'a+' }   // écrite, mais la réponse tarde
+      taper(h, 'Rabat')
+      const sortir = vi.fn()
+      act(() => { h.result.current.leaveGuard(sortir) })
+      await attendre(DELAI_MS)
+      expect(villes()).toEqual([undefined, 'Rabat'])
+      enRoute.pop()('ok')
+      await attendre(0)
+      expect(sortir).toHaveBeenCalledTimes(1)
+      expect(h.result.current.state.stale).toBeNull()
+      expect(base).toMatchObject({ ville: 'Rabat', stage: ETAPE })
+    })
+
+    it('réponse du kanban arrivée après celle d’un envoi plus récent : la fiche garde le plus récent', async () => {
+      const h = ouvrir()
+      const kanban = { ...LEAD, ville: 'Agadir', stage: ETAPE, date_modification: 'b' }
+      let repondreAuKanban
+      crmApi.updateLead.mockReset()
+        .mockImplementationOnce(() => new Promise((ok) => { repondreAuKanban = ok }))
+        .mockResolvedValueOnce({ data: { ...kanban, ville: 'Rabat', date_modification: 'c' } })
+      await ecrireParLeStore({ ville: 'Agadir', stage: ETAPE })
+      taper(h, 'Rabat')
+      await attendre(DELAI_MS)
+      expect(villes()).toEqual(['Agadir', 'Rabat'])
+      repondreAuKanban({ data: kanban })
+      await attendre(0)
+      expect(h.result.current.field('ville')).toBe('Rabat')
+      expect(h.result.current.field('stage')).toBe(ETAPE)
+      expect(h.result.current.dirty).toBe(false)
+    })
   })
 })
 
