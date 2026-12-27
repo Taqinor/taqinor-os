@@ -38,7 +38,7 @@ import {
   guidanceAppel, scriptTouche,
   normaliserSaisie, messageErreurServeur, fenetreAppel,
   mentionEquipementNonCompte, MENTION_D7, BANDEAU_PROFIL_SUPPOSE,
-  EXPLICATION_PROFIL_SUPPOSE, CONSIGNE_ISSUE, ISSUE_EN_AVANCE,
+  EXPLICATION_PROFIL_SUPPOSE,
   AUCUNE_QUESTION, CONSIGNE_CRENEAU, RAMADAN_PAS_DE_SOIR, JOUR_NON_APPELABLE,
   NON_COMPTE_TITRE, NON_COMPTE_FUTURES_CHARGES, NON_COMPTE_TRANCHE_ONEE,
   VISITE_POINT_EAU_TITRE, VISITE_POINT_EAU_CONSIGNE,
@@ -47,6 +47,7 @@ import {
 import { refusConflit } from '../../../lib/apiError'
 import BasculeReplie from './BasculeReplie'
 import { Question, SousQuestions, texteDeLaQuestion } from './QuestionsAppel'
+import IssuesAppel from './IssuesAppel'
 
 const PANNEAU_INDISPONIBLE = 'Questions indisponibles pour le moment — le '
   + 'script de la touche reste lisible.'
@@ -563,29 +564,10 @@ export default function PanneauScriptAppel({
           />
         </div>
       )}
-      {(onComposer || onSaisirIssue) && (
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap justify-end gap-1.5">
-            {onSaisirIssue && (
-              <Button
-                type="button" size="sm" variant="outline" onClick={onSaisirIssue}
-              >
-                Saisir l’issue de l’appel
-              </Button>
-            )}
-            {onComposer && telephone && (
-              <Button type="button" size="sm" onClick={onComposer}>
-                <PhoneCall className="size-3.5" /> Composer le numéro
-              </Button>
-            )}
-          </div>
-          {onSaisirIssue && (
-            <p className="text-right" data-testid="consigne-issue">
-              {issueEnAvance ? ISSUE_EN_AVANCE : CONSIGNE_ISSUE}
-            </p>
-          )}
-        </div>
-      )}
+      <IssuesAppel
+        telephone={telephone} onComposer={onComposer}
+        onSaisirIssue={onSaisirIssue} issueEnAvance={issueEnAvance}
+      />
     </div>
   )
 
