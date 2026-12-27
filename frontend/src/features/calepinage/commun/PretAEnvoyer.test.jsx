@@ -1101,13 +1101,13 @@ describe('PretAEnvoyer — un détail long se coupe et se déplie (ACAL1725)', (
     cleanup()
   })
 
-  it('B33 — le chemin complet du réglage (étape, onglet, mode) se lit sans clic', () => {
-    const texte = 'Saisissez la puissance du module de « Champ au sol 1 » (Module — puissance (Wc)) dans l’étape Toit, onglet Terrain (mode Expert) — sans elle, ses 16 modules ne peuvent pas être chiffrés'
+  it('B58 — un refus qui nomme le réglage (étape, onglet, mode) se lit ENTIER sans clic, raison et suite comprises', () => {
+    const texte = 'Champ au sol « Champ au sol » : renseignez « Module — puissance (Wc) » dans l’étape Toit, onglet Terrain (mode Expert) — sans elle, ses 24 modules ne peuvent pas être chiffrés. Puis relancez « Générer le devis ».'
     render(<RefusReplie texte={texte} testId="refus-chemin" role="alert" />)
     const detail = screen.getByRole('alert')
-    expect(detail.querySelector('[aria-hidden="true"]').textContent).toMatch(/dans l’étape Toit, onglet Terrain \(mode Expert\)$/)
-    expect(detail).toHaveAttribute('data-chemin', 'oui') // la feuille 55 lève alors la coupe à trois lignes
-    expect(screen.getByTestId('refus-chemin')).toHaveTextContent('Voir le détail')
+    expect([detail.textContent, detail.dataset.long, detail.querySelector('[aria-hidden="true"]')]).toEqual([texte, 'non', null])
+    expect(screen.queryByTestId('refus-chemin')).toBeNull() // aucun « Voir le détail »
+    cleanup()
   })
 
   it('lot 69 : sans fin de phrase dans la limite, la coupe ne sépare pas un nombre de son unité', () => {

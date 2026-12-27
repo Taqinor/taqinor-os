@@ -253,10 +253,9 @@ const UNITE_SUIVANTE = /^(kWc?|kVA|Wc?|V|A|Ah|kWh|Ω|%|°C?|mm?|m²|cm|s|h)([.,;
 /* La partie visible quand le refus est replié : la plus longue suite de propositions (coupées après . ; : ! ? ou une virgule suivie
    d'une espace, donc jamais dans « 1,70 ») qui tient dans `limite` signes ; à défaut, des mots entiers, sans finir sur un nombre
    ni séparer un nombre de son unité. */
-/* Lot 90 (B33, ACAL2160) — le chemin du réglage (« dans l'étape Toit, onglet Terrain (mode Expert) ») se lit toujours entier : la coupe
-   s'arrêtait à « … dans l'étape Toit ». */
+/* Lot 90 (B33 puis B58, ACAL2160) — un refus qui nomme le réglage (« dans l'étape Toit, onglet Terrain (mode Expert) ») se lit
+   TOUJOURS entier, sans clic : l'endroit, la raison et la suite. Seul un refus long sans chemin se replie. */
 const CHEMIN = /étape [^,.;:]+, onglet [^,.;:()—]+(?:\([^)]*\))?/i
-const finDuChemin = (texte) => { const m = CHEMIN.exec(texte); return m ? m.index + m[0].trimEnd().length : 0 }
 
 function refusAbrege(texte, limite = REFUS_ENTIER - 5) {
   const plein = String(texte ?? '').trim()
@@ -268,8 +267,6 @@ function refusAbrege(texte, limite = REFUS_ENTIER - 5) {
     if (suite.length > limite) break
     coupe = suite
   }
-  const chemin = finDuChemin(plein)
-  if (chemin > coupe.length) return plein.slice(0, chemin)
   if (coupe && coupe.length >= limite / 3) return coupe.replace(/[,;:]$/, '')
   const mots = plein.split(/\s+/)
   let n = 0
@@ -282,12 +279,11 @@ function refusAbrege(texte, limite = REFUS_ENTIER - 5) {
 export function RefusReplie({ texte, testId, classe = '', ...reste }) {
   const [deplie, setDeplie] = useState(false)
   const plein = String(texte ?? '').trim()
-  const long = plein.length > REFUS_ENTIER
+  const long = plein.length > REFUS_ENTIER && !CHEMIN.test(plein)
   const abrege = long && !deplie
   return (
     <>
-      <p className={`cdoc-refus-detail ${classe}`.trim()} data-ouvert={deplie ? 'oui' : 'non'} data-long={long ? 'oui' : 'non'}
-        data-chemin={abrege && finDuChemin(plein) ? 'oui' : undefined} {...reste}>
+      <p className={`cdoc-refus-detail ${classe}`.trim()} data-ouvert={deplie ? 'oui' : 'non'} data-long={long ? 'oui' : 'non'} {...reste}>
         {abrege ? (
           <>
             <span aria-hidden="true">{refusAbrege(plein)}</span>
