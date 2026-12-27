@@ -1271,3 +1271,35 @@ describe('RelancesSuiviPage — l’année s’écrit quand ce n’est pas l’a
     expect(screen.getByTitle('Prévue à l\'origine le 02/01')).toBeInTheDocument()
   })
 })
+
+describe('RelancesSuiviPage — la langue enregistrée depuis le message', () => {
+  afterEach(() => {
+    delete crmApi.getRelanceEtapeMessageLangue
+    delete crmApi.definirLangueRelanceEtape
+  })
+
+  it('change le badge de langue de la ligne sans relire la période', async () => {
+    crmApi.getRelanceEtapeMessageLangue = vi.fn(() => Promise.resolve({
+      data: exempleContrat('crm', 'relance_etape_message', 'exemple_darija'),
+    }))
+    crmApi.definirLangueRelanceEtape = vi.fn(() => Promise.resolve({ data: {} }))
+    const touche = { ...MESSAGE_J, lead_langue: 'fr' }
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [touche] } })
+    crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: APERCU_SUIVI })
+    crmApi.getRelanceEtapesDues.mockResolvedValue({
+      data: { results: [{ ...touche, lead_langue: 'darija' }] },
+    })
+    mount()
+    await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
+    const avant = screen.getByTestId('badge-langue').textContent
+    cliquer(touche, 'WhatsApp')
+    await screen.findByRole('button', { name: 'Ouvrir WhatsApp' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Darija' }))
+    fireEvent.click(await screen.findByTestId('enregistrer-langue-client'))
+
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues)
+      .toHaveBeenCalledWith({ lead: touche.lead }, { suppressErrorToast: true }))
+    await waitFor(() => expect(screen.getByTestId('badge-langue').textContent).not.toBe(avant))
+    expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(1)
+  })
+})
