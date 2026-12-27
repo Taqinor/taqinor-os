@@ -316,8 +316,7 @@ def _panneaux_variantes(lignes) -> bool:
     for li in lignes:
         if not _variante_de_ligne(li):
             continue
-        produit = getattr(li, "produit", None)
-        if _is_panel(getattr(li, "designation", "") or "", getattr(produit, "nom", "") or "",
+        if _is_panel(getattr(li, "designation", "") or "", getattr(getattr(li, "produit", None), "nom", "") or "",
                      prestation_exclue=not comme_envoye(li, None)):
             return True
     return False

@@ -1356,10 +1356,8 @@ def comparaison_calepinage_devis(devis):
     if devis is None:
         return None
     statut = getattr(devis, 'statut', '')
-    stocke = 0
-    for ligne in devis.lignes.all():
-        if texte_de_panneau(ligne, ligne.designation, devis=devis):
-            stocke += int(ligne.quantite or 0)
+    stocke = sum(int(ligne.quantite or 0) for ligne in devis.lignes.all()
+                 if texte_de_panneau(ligne, ligne.designation, devis=devis))
 
     if statut != STATUT_RECALCULABLE:
         return {

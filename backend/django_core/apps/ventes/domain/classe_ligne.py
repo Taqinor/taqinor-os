@@ -93,13 +93,23 @@ def _textes(ligne):
 
 def vend_une_prestation(ligne):
     """Lot 90, C8 — la ligne vend un travail : le nom de son produit le dit ; sans nom de panneau au produit, le
-    sien. Un produit dont le rôle déclaré est « panneau » n'en est jamais une."""
+    sien. Un produit dont le rôle déclaré est « panneau » n'en est jamais une.
+
+    Produit pas encore chargé : il n'est lu que pour une désignation qui dit À LA FOIS un travail et des panneaux ;
+    ailleurs la question reste au lecteur (``repli``), qui lit le produit comme hier."""
     from core.product_roles import est_panneau, est_prestation, role_declare
 
-    produit = None if isinstance(ligne, dict) or not en_cache(ligne, 'produit') else getattr(ligne, 'produit', None)
+    designation, nom = _textes(ligne)
+    produit = None
+    if not isinstance(ligne, dict) and getattr(ligne, 'produit_id', None) and not en_cache(ligne, 'produit'):
+        if not (est_prestation(designation) and est_panneau(designation, prestation_exclue=False)):
+            return False
+        produit = ligne.produit
+        nom = getattr(produit, 'nom', '') or ''
+    elif not isinstance(ligne, dict):
+        produit = getattr(ligne, 'produit', None)
     if role_declare(getattr(produit, 'role_devis', None)) == PANNEAU:
         return False
-    designation, nom = _textes(ligne)
     return est_prestation(nom) or (est_prestation(designation) and not est_panneau(nom))
 
 
