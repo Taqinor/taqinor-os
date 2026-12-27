@@ -966,7 +966,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
             devis = build_devis_auto(lead=lead, user=user, company=company)
         for ordre, (nom, champs) in enumerate(ajouts.items(), 90):
             fiche = (champs := dict(champs)).pop('fiche', None)
-            article = ProduitFactory(company=company, nom=nom, prix_vente=Decimal('700'), **champs)
+            article = company.produits.filter(
+                nom=champs.get('nom', '')).first() or ProduitFactory(company=company, **{'nom': nom, 'prix_vente': Decimal('700'), **champs})
             if fiche:
                 FicheTechnique.objects.update_or_create(produit=article, defaults={'company': company, **fiche})
             devis.lignes.create(produit=article, designation=nom, quantite=1, prix_unitaire=Decimal('700'), ordre=ordre)
@@ -1054,6 +1055,34 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 self.assertAlmostEqual(devis.total_ht, sum(  # à l'arrondi du TTC à la centaine près
                     li.quantite * li.prix_unitaire for li in lignes.values() if li.variante != 'sans'), delta=100)
                 transaction.set_rollback(True)
+
+    def test_lot91_n1_le_double_est_dit_quel_que_soit_l_article_porteur(self):
+        """Lot 91, N1 (L90I-3) — « Main d'oeuvre et pose » vendue sous l'article de suivi restait à côté
+        d'« Installation » sans un mot : le rôle de l'article cachait ce que dit la ligne. Par la route."""
+        from django.db import transaction
+
+        pose, tableau, transport = 'Installation', 'Tableau De Protection AC/DC', 'Transport'
+        suivi = 'Suivi journalier, maintenance chaque 12 mois pendant 2 ans'
+        ajoutees = {"Main d'oeuvre et pose": pose, 'Protection anti-oiseaux': tableau,
+                    'Installation borne de recharge': pose, 'Transport de gravats': transport}
+        for porteur in ({'nom': suivi}, {'nom': suivi, 'role_devis': 'suivi'}, {'nom': suivi, 'role_devis': 'panneau'},
+                        {'nom': 'Câble solaire 6 mm²', 'role_devis': 'cable_dc'}):
+            with self.subTest(porteur=porteur), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', dict.fromkeys(ajoutees, porteur),
+                                                  (tableau, pose, transport))
+                noms = list(devis.lignes.filter(designation__in=ajoutees).values_list('designation', flat=True))
+                self.assertEqual(sorted(noms), sorted(ajoutees))
+                self.assertEqual(sorted(n['raison'] for n in bilan['non_appliquees'] if 'faire double' in n['raison']),
+                                 sorted('%s : gardée, à vérifier : peut faire double avec « %s »' % paire
+                                        for paire in ajoutees.items()))
+                transaction.set_rollback(True)
+        # La ligne qui nomme un matériel, ou qui reprend son article, reste jugée sur l'article.
+        from types import SimpleNamespace as N
+
+        from apps.ventes.domain.revision_lignes import _genre_du_nom_seul
+        for nom, article, rang in (("Main d'oeuvre et pose", 'Câble 6 mm²', 1),
+                                   ('Structure de montage', 'Rail alu', None), ('Kit de montage', 'Kit de fixation', None)):
+            self.assertEqual(_genre_du_nom_seul(N(designation=nom, produit=N(nom=article)), 'structure'), rang, nom)
 
     def test_lot91_une_ligne_en_option_n_est_jamais_retiree(self):
         """Lot 91 — hors total, une option ne vend rien deux fois : gardée, même de l'article composé."""
