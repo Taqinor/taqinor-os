@@ -1,15 +1,22 @@
 """Référentiels du CRM (Paramètres → CRM) : étiquettes, motifs de perte et
-canaux, avec leurs valeurs de départ et leurs fonctions de renommage (L5F-037,
-venus de ``views.py``)."""
+canaux, avec leurs valeurs de départ et leurs fonctions de renommage (L5F-037)
+et liste des employés assignables (L5F-040), venus de ``views.py``."""
+from drf_spectacular.utils import extend_schema
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.parsers import JSONParser
+from rest_framework.response import Response
 
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
-from authentication.permissions import IsAdminRole, LectureDuModule
+from authentication.permissions import (
+    IsAdminRole, IsResponsableOrAdmin, LectureDuModule,
+)
 
 from . import activity
+from . import schema_docs as sd
 from .actions_crud import READ_ACTIONS
 from .models import Canal, Lead, LeadTag, MotifPerte
+from .params_requete import PARAMETRES_MENU
 from .serializers import (
     CanalSerializer, LeadTagSerializer, MotifPerteSerializer, _motif_en_usage,
     _tag_en_usage,
@@ -328,3 +335,22 @@ class CanalViewSet(UsageGuardedDestroyMixin, CompanyScopedModelViewSet):
             return ("Ce canal est utilisé par des leads — archivez-le "
                     "plutôt que de le supprimer.")
         return None
+
+
+@extend_schema(
+    parameters=PARAMETRES_MENU,
+    responses=sd.liste('CrmAssignableUser'))
+@api_view(['GET'])
+@permission_classes([IsResponsableOrAdmin])
+def assignable_users(request):
+    """Employés assignables comme responsable d'un lead (société courante).
+
+    Léger et accessible à la Commerciale (le sélecteur de responsable doit
+    fonctionner pour elle, pas seulement pour l'admin) — contrairement à
+    /users/ réservé à l'admin. Avatar Odoo (initiales/photo), nom, prénom, poste.
+    """
+    from .collegues import collegues_assignables, filtrer_par_permission
+    from .selectors import ligne_assignable
+    qs = filtrer_par_permission(collegues_assignables(request.user).order_by('username'),
+                                request.query_params.get('permission'), request.query_params.get('lead'), request.user)
+    return Response([ligne_assignable(u) for u in qs])  # ACHT1504 — nom servi

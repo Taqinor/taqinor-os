@@ -3,7 +3,7 @@ from contextlib import contextmanager
 
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework import filters, serializers, status
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
@@ -12,7 +12,7 @@ from core.entite_scoping import EntiteScopeMixin
 from core.viewsets import CompanyScopedModelViewSet
 from .params_requete import (
     CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, CORPS_RESOUDRE_GPS, CORPS_VILLE_STATUT,
-    NOTER_REPERE, PARAMETRES_MENU, RESOUDRE_GPS_REPERE, booleen_param, corps_lu, corps_objet,
+    NOTER_REPERE, RESOUDRE_GPS_REPERE, booleen_param, corps_lu, corps_objet,
     texte_verifie)
 from .models import (
     LeadActivity, Lead,
@@ -93,25 +93,6 @@ def _save_borne_aux_champs(instance, champs):
             del instance.save
         except AttributeError:  # pragma: no cover — défense en profondeur
             instance.save = original
-
-
-@extend_schema(
-    parameters=PARAMETRES_MENU,
-    responses=sd.liste('CrmAssignableUser'))
-@api_view(['GET'])
-@permission_classes([IsResponsableOrAdmin])
-def assignable_users(request):
-    """Employés assignables comme responsable d'un lead (société courante).
-
-    Léger et accessible à la Commerciale (le sélecteur de responsable doit
-    fonctionner pour elle, pas seulement pour l'admin) — contrairement à
-    /users/ réservé à l'admin. Avatar Odoo (initiales/photo), nom, prénom, poste.
-    """
-    from .collegues import collegues_assignables, filtrer_par_permission
-    from .selectors import ligne_assignable
-    qs = filtrer_par_permission(collegues_assignables(request.user).order_by('username'),
-                                request.query_params.get('permission'), request.query_params.get('lead'), request.user)
-    return Response([ligne_assignable(u) for u in qs])  # ACHT1504 — nom servi
 
 
 @extend_schema_view(list=extend_schema(parameters=[sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE]))

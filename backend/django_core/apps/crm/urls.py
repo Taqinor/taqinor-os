@@ -1,11 +1,9 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import (
-    LeadViewSet,
-    assignable_users,
-)
+from .views import LeadViewSet
 # L5F-037 — référentiels (Paramètres → CRM).
-from .referentiels_views import CanalViewSet, LeadTagViewSet, MotifPerteViewSet
+from .referentiels_views import (
+    CanalViewSet, LeadTagViewSet, MotifPerteViewSet, assignable_users)
 # L5F-038 — site web et profils site/énergie.
 from .site_views import SiteProfileViewSet, WebsiteLeadPayloadViewSet
 # L5F-039 — vues enregistrées par compte.
