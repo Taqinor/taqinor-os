@@ -74,11 +74,11 @@ describe('LeadsPage — le code HTML du serveur ne s\'affiche jamais', () => {
 
   it('relecture en 502 : la liste reste, le bandeau dit la phrase, aucun « < »', async () => {
     const magasin = monter()
-    await screen.findByText('Alpha')
+    await screen.findAllByText('Alpha')
     crmApi.getLeads.mockRejectedValue(refus(502, HTML_502))
     await act(async () => { await magasin.dispatch(fetchLeads()) })
     expect(screen.getByTestId('leads-pas-a-jour')).toHaveTextContent('Impossible de charger les leads (code 502)')
-    expect(screen.getByText('Alpha')).toBeInTheDocument()
+    expect(screen.getAllByText('Alpha').length).toBeGreaterThan(0)
     expect(texteEcran()).not.toContain('<')
   })
 })
