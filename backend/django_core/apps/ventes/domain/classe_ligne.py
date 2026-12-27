@@ -104,6 +104,13 @@ def entretien_sous_un_autre_article(ligne):
         (getattr(ligne.produit, 'nom', '') or '').casefold())
 
 
+def suit_le_bareme_par_panneau(ligne):
+    """Lot 90, C19 — la ligne se vend au forfait par panneau de SON article : jamais un service d'entretien vendu
+    sous l'article « Installation »."""
+    from .catalogue import porte_bareme_par_panneau
+    return porte_bareme_par_panneau(getattr(ligne, 'produit', None)) and not entretien_sous_un_autre_article(ligne)
+
+
 def vend_une_prestation(ligne):
     """Lot 90, C8 — la ligne vend un travail : le nom de son produit le dit ; sans nom de panneau au produit, le
     sien. Un produit dont le rôle déclaré est « panneau » n'en est jamais une.

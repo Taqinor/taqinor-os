@@ -1017,10 +1017,10 @@ def _retarifs(lignes, comptes, geles, messages):
     remettre au barème (abstentions dites dans ``messages``) : boucle de
     :func:`retarifer_forfaits_par_panneau`, partagée avec :func:`lignes_neuves`.
     Lot 90, C19 — un nettoyage vendu sous l'article « Installation » n'hérite jamais de son barème."""
-    from apps.ventes.domain.classe_ligne import entretien_sous_un_autre_article
+    from apps.ventes.domain.classe_ligne import suit_le_bareme_par_panneau
     for ligne in lignes:
         produit = getattr(ligne, 'produit', None)
-        if not porte_bareme_par_panneau(produit) or entretien_sous_un_autre_article(ligne):
+        if not suit_le_bareme_par_panneau(ligne):
             continue
         variante = getattr(ligne, 'variante', '') or VARIANTE_COMMUNE
         nb_panneaux = comptes.get(variante, comptes.get(VARIANTE_COMMUNE))
@@ -1619,7 +1619,6 @@ from apps.ventes.domain.catalogue import (  # noqa: E402 — fin de module (anti
     _is_offgrid_inverter,
     _is_panel,
     _parse_watt,
-    porte_bareme_par_panneau,
     prix_forfait_ht,
 )
 from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
