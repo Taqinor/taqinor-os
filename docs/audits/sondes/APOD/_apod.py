@@ -70,6 +70,28 @@ class MinioMemoire:
 
 
 @contextlib.contextmanager
+def contient_json():
+    """SQLite n'a pas `@>` (la GED cherche un document par sa source avec `custom_data__contains`) : pour un dict
+    plat, « contient » = égalité clé par clé. Sans effet sur PostgreSQL."""
+    from django.db import connection
+    from django.db.models.fields.json import DataContains
+    if connection.vendor != "sqlite":
+        yield
+        return
+
+    def as_sql(self, compiler, connexion):
+        colonne, params = compiler.compile(self.lhs)
+        clauses, valeurs = [], []
+        for cle, valeur in getattr(self.rhs, "value", self.rhs).items():
+            clauses.append("JSON_EXTRACT(%s, %%s) = %%s" % colonne)
+            valeurs += list(params) + ['$."%s"' % cle, valeur]
+        return "(%s)" % " AND ".join(clauses), valeurs
+
+    with mock.patch.object(DataContains, "as_sql", as_sql):
+        yield
+
+
+@contextlib.contextmanager
 def stockage():
     """Remplace MinIO partout où le serveur prend son client."""
     import importlib
@@ -83,7 +105,8 @@ def stockage():
     for c in correctifs:
         c.start()
     try:
-        yield faux
+        with contient_json():
+            yield faux
     finally:
         for c in correctifs:
             c.stop()
@@ -207,3 +230,41 @@ def journal():
     """Tout le journal d'audit, une chaîne par ligne."""
     from apps.audit.models import AuditLog
     return [" ".join(str(getattr(a, f.attname)) for f in a._meta.concrete_fields) for a in AuditLog.objects.all()]
+
+
+def chantier(company, cli, **champs):
+    from apps.installations.models import Installation
+    n = numero()
+    return Installation.objects.create(company=company, client=cli, reference="CHT-APOD-%04d" % n, **champs)
+
+
+def deposer_ged(company, source_type, source_id, nom):
+    """Un document figé en GED, rattaché à sa source (ce que dépose le rendu d'un document de chantier)."""
+    from apps.ged import services
+    document, _ = services.deposit_document(
+        company=company, nom=nom, source_type=source_type, source_id=source_id, contenu_bytes=b"%PDF-1.4 " +
+        nom.encode(), mime="application/pdf", filename="%s.pdf" % nom, cabinet_nom="Chantiers", folder_nom="APOD")
+    return document
+
+
+def acte_signe(dossier, cli):
+    """Un acte contractuel SIGNÉ du chantier, ses PDF français et arabe en GED et lus par ``cli`` au portail."""
+    from apps.documents.contrats import services as S
+    from apps.documents.models import ActeContractuel
+    from django.utils import timezone
+    acte = ActeContractuel.objects.create(
+        company=dossier.company, chantier=dossier, type=ActeContractuel.Type.choices[0][0],
+        reference="ACT-APOD-%04d" % numero(), statut="signe", signe_le=timezone.now(), signataire_nom=cli.nom,
+        signature_client="data:image/png;base64,QQ==", emis_le=timezone.now())
+    documents = {}
+    for langue in ("fr", "ar"):
+        nom = "Acte contractuel (%s)" % langue
+        documents[nom] = deposer_ged(dossier.company, S.source_ged(acte, langue), acte.pk, nom)
+    S.remettre_au_portail(acte)
+    return acte, documents
+
+
+def lecteurs(document):
+    """Les clients qui lisent ``document`` au portail."""
+    from apps.ged.models import AclGed
+    return set(AclGed.objects.filter(document=document, client_id__isnull=False).values_list("client_id", flat=True))
