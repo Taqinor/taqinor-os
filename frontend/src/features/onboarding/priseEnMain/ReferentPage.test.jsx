@@ -223,6 +223,8 @@ describe('Référent — son écran', () => {
     page()
     const liste = await screen.findByRole('navigation', { name: 'Les collègues que vous accompagnez' })
     expect(liste.textContent).toContain('1 à valider')
+    // D4 — le compte ne défile pas avec les noms : au téléphone, il sortait de l'écran.
+    expect(within(liste).getByText('1 à valider').closest('.overflow-x-auto')).toBeNull()
     expect(within(liste).getByRole('link', { name: `${anas.employe.nom} À valider` })).toBeInTheDocument()
     expect(within(liste).getByRole('link', { name: 'Aya Alami' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Je l’ai vu faire' }))

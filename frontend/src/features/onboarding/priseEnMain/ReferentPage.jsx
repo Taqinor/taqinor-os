@@ -232,7 +232,9 @@ export default function ReferentPage() {
   return (
     <div className={`${PAGE} p-4 pb-24 md:pb-4`}>
       {suivis.length > 1 && (
-        <nav aria-label="Les collègues que vous accompagnez" className="mb-2 flex gap-2 overflow-x-auto md:mb-3 md:flex-wrap">
+        <nav aria-label="Les collègues que vous accompagnez" className="mb-2 md:mb-3 md:flex md:flex-wrap md:gap-2">
+          {/* D4 — seuls les noms défilent : le compte reste dans la largeur du téléphone. */}
+          <div className="flex gap-2 overflow-x-auto md:contents">
           {suivis.map((e) => (
             <Link key={e.employe.id} to={`/prise-en-main/suivi/${e.employe.id}`} aria-current={e === fiche ? 'page' : undefined}
               ref={e === fiche ? (n) => { if (n) n.parentElement.scrollLeft = n.offsetLeft - n.parentElement.firstElementChild.offsetLeft } : undefined}
@@ -241,7 +243,8 @@ export default function ReferentPage() {
               {aValider(e) && <> <span className={PASTILLE_A_VALIDER}>À valider</span></>}
             </Link>
           ))}
-          {attendent > 0 && <p className="m-0 self-center text-sm font-bold">{attendent} à valider</p>}
+          </div>
+          {attendent > 0 && <p className="m-0 mt-1.5 self-center text-sm font-bold md:mt-0">{attendent} à valider</p>}
         </nav>
       )}
       <Suivi key={fiche.employe.id} fiche={fiche} onFiche={onFiche} telephone={telephone} />
