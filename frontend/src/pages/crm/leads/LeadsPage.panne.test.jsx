@@ -5,7 +5,7 @@
 
    Page, store et `crmApi` comme point unique simulé ; données inventées. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, screen, act, configure, fireEvent } from '@testing-library/react'
+import { render, cleanup, screen, act, configure, fireEvent, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
@@ -80,6 +80,32 @@ describe('LeadsPage — le code HTML du serveur ne s\'affiche jamais', () => {
     expect(screen.getByTestId('leads-pas-a-jour')).toHaveTextContent('Impossible de charger les leads (code 502)')
     expect(screen.getAllByText('Alpha').length).toBeGreaterThan(0)
     expect(texteEcran()).not.toContain('<')
+  })
+
+  // Pannes sans page HTML : corps vide ou texte brut d'un relais.
+  const PANNES = [
+    ['corps vide', 502, ''],
+    ['texte brut', 502, 'error code: 502'],
+    ['texte brut d\'un relais', 503, 'upstream connect error'],
+  ]
+
+  it.each(PANNES)('première lecture, %s (%i) : la phrase avec le code et « Réessayer »', async (_, status, corps) => {
+    crmApi.getLeads.mockRejectedValue(refus(status, corps))
+    monter()
+    expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
+    expect(texteEcran()).toContain(`Impossible de charger les leads (code ${status}). Réessayez dans un instant.`)
+    expect(texteEcran()).not.toMatch(/Aucun lead|error/i)
+  })
+
+  it.each(PANNES)('relecture, %s (%i) : la liste reste, le bandeau dit la phrase', async (_, status, corps) => {
+    const magasin = monter()
+    await screen.findAllByText('Alpha')
+    crmApi.getLeads.mockRejectedValue(refus(status, corps))
+    await act(async () => { await magasin.dispatch(fetchLeads()) })
+    const bandeau = screen.getByTestId('leads-pas-a-jour')
+    expect(bandeau).toHaveTextContent(`Impossible de charger les leads (code ${status}). Réessayez dans un instant.`)
+    expect(within(bandeau).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.getAllByText('Alpha').length).toBeGreaterThan(0)
   })
 })
 

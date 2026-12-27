@@ -4,12 +4,13 @@
 // appelle l'API et journalise « en masse » côté serveur). L'export passe par
 // onExport. Les règles du funnel sont appliquées SERVEUR — ici, on ne fait que
 // présenter les actions.
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Download, X, MoreHorizontal } from 'lucide-react'
 import {
-  PIPELINE_STAGES, STAGE_LABELS, CANAL_LABELS, PRIORITE_LABELS, COLD_STAGE,
+  PIPELINE_STAGES, STAGE_LABELS, PRIORITE_LABELS, COLD_STAGE,
 } from '../../../features/crm/stages'
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
+import useCanaux from '../../../features/crm/useCanaux'
 import {
   Button, Input,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -20,18 +21,41 @@ import { BulkDestructiveConfirm } from '../../../ui/BulkDestructiveConfirm'
 // Radix Select interdit la valeur chaîne vide → sentinelle pour « aucun ».
 const NO_OWNER = '__none'
 
+/* Combien des `ids` sélectionnés n'ont ni carte ni ligne à l'écran (groupe ou
+   colonne repliés, au-delà du palier « Charger plus »). Kanban, liste et
+   prévision posent `data-lead-id` ; on lit le DOM, car le repli et le palier
+   sont des états internes aux vues. Sans `ids` (autres vues) : on ne dit rien. */
+const suivreEcran = (relire) => {
+  const observateur = new MutationObserver(relire)
+  observateur.observe(document.body, { childList: true, subtree: true })
+  return () => observateur.disconnect()
+}
+
+function useNonAffiches(ids) {
+  return useSyncExternalStore(suivreEcran, () => {
+    if (!ids) return 0
+    const affiches = new Set(Array.from(
+      document.querySelectorAll('[data-lead-id]'), (noeud) => noeud.getAttribute('data-lead-id')))
+    return [...ids].filter((id) => !affiches.has(String(id))).length
+  })
+}
+
 export default function BulkActionBar({
-  count, users = [], canDelete, hasArchivedSelected = false,
+  count, ids, users = [], canDelete, hasArchivedSelected = false,
   canReassign = true, canWrite = true, canExport = true, // ADRG20 — droits des gestes (crm_*)
   busy, onAction, onExport, onClear, messageTemplates = [],
 }) {
   // panneau ouvert ('reassign' | 'stage' | 'tag' | 'relance' | 'perdu' | null)
   const [panel, setPanel] = useState(null)
+  const nonAffiches = useNonAffiches(ids)
   const [owner, setOwner] = useState('')
   const [stage, setStage] = useState(PIPELINE_STAGES[0])
   const [parcRaison, setParcRaison] = useState('')
   const versFroid = stage === COLD_STAGE
-  const [canal, setCanal] = useState(Object.keys(CANAL_LABELS)[0])
+  const { proposables: canaux } = useCanaux()
+  const [canalChoisi, setCanal] = useState(null)
+  // Tant que rien n'est choisi (ou que le choix n'est plus proposé) : le premier.
+  const canal = canaux.some((c) => c.value === canalChoisi) ? canalChoisi : canaux[0]?.value
   const [priorite, setPriorite] = useState('normale')
   const [tag, setTag] = useState('')
   const [relance, setRelance] = useState('')
@@ -54,6 +78,7 @@ export default function BulkActionBar({
     <div className="bulk-bar" role="region" aria-label="Actions en masse">
       <div className="bulk-bar-count">
         <strong>{count}</strong> sélectionné{count > 1 ? 's' : ''}
+        {nonAffiches > 0 && `, dont ${nonAffiches} non affiché${nonAffiches > 1 ? 's' : ''}`}
       </div>
 
       {/* VX20 — « soupe d'actions » réduite : Responsable/Étape/Archiver/
@@ -189,8 +214,8 @@ export default function BulkActionBar({
           <Select value={canal} onValueChange={setCanal}>
             <SelectTrigger className="bulk-field"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {Object.entries(CANAL_LABELS).map(([k, v]) => (
-                <SelectItem key={k} value={k}>{v}</SelectItem>
+              {canaux.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
               ))}
             </SelectContent>
           </Select>
