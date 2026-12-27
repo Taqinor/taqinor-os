@@ -217,6 +217,13 @@ def calepinage_du_devis(devis, company=None):
     (inconnu), jamais ``False`` — on ne déclare pas « périmé » ce qu'on n'a pas
     mesuré.
     """
+    from apps.calepinage.services.publication_unique import une_publication_par_dossier
+
+    with une_publication_par_dossier():
+        return _calepinage_du_devis(devis, company)
+
+
+def _calepinage_du_devis(devis, company):
     from apps.calepinage.selectors import calepinage_du_devis as _lire
     from apps.calepinage.selectors import reference_calepinage
     from .domain.choix_article import articles_en_ecart, ecart_avec_onduleur

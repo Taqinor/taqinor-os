@@ -642,6 +642,102 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertIsNotNone(seul[0])
         self.assertIsNotNone(seul[1])
 
+    def test_lot93_la_page_du_devis_calcule_le_resultat_trois_fois_au_plus(self):
+        """R1 — onduleur jugé à 3,5 % : la page du devis relisait 12 fois le résultat du même dossier pour une phrase.
+        Même réponse, octet pour octet, avec et sans la mémoire de l'appel ; rien ne survit entre deux lectures."""
+        import contextlib
+        import json
+
+        from apps.calepinage.services import electrique, publication_unique
+        from apps.ventes import selectors_calepinage
+        from apps.ventes.domain import ecretage_onduleur
+
+        calepinage = self._calepinage()
+        for modele, pk in ((Calepinage, calepinage.pk), (Devis, self.devis.pk)):
+            modele.objects.filter(pk=pk).update(layout_hash='a' * 64)
+        type(self.lead).objects.filter(pk=self.lead.pk).update(facture_hiver=1500)
+        Devis.objects.filter(pk=self.devis.pk).update(lead_id=self.lead.pk, mode_installation='residentiel')
+        self.devis.refresh_from_db()
+        lectures, calcul = [], electrique._resultat_calepinage_calcule
+
+        def compter(*args, **options):
+            lectures.append(options.get('publication_croisee', True))
+            return calcul(*args, materiel=MATERIEL, **options)
+
+        def page():
+            lectures.clear()
+            servi = selectors_calepinage.calepinage_du_devis(Devis.objects.get(pk=self.devis.pk))
+            return json.dumps(servi, sort_keys=True, default=str, ensure_ascii=False), len(lectures)
+
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule', side_effect=compter), \
+                mock.patch.object(ecretage_onduleur, '_champ_de_l_option', return_value=(22, 550.0)):
+            Devis.objects.filter(pk=self.devis.pk).update(etude_params={
+                **self.devis.etude_params, ecretage_onduleur.CLE: {
+                    'empreinte': ecretage_onduleur.empreinte(self.devis), 'options': {'sans': {
+                        'onduleur': {'designation': 'Onduleur réseau 5kW'}, 'panneaux': 22, 'kwc_option': 12.1,
+                        'kwc_calepinage': 12.1, 'histogramme': None, 'vendu': {'pct': 3.5, 'kwh_an': 9}}}}})
+            premiere, seconde = page(), page()
+            with mock.patch.object(publication_unique, 'une_publication_par_dossier', contextlib.nullcontext):
+                sans_memoire = page()
+        self.assertIn('écrête 3,5 %', premiere[0])
+        self.assertLessEqual(premiere[1], 3)
+        self.assertEqual(seconde, premiere)  # recalculé : rien n'est gardé d'une lecture à l'autre
+        self.assertGreater(sans_memoire[1], 3)
+        self.assertEqual(sans_memoire[0], premiere[0])
+
+    def test_lot93_la_memoire_de_l_appel_ne_sert_ni_partiel_ni_dossier_change(self):
+        """R1 — une publication sans ses lectures croisées n'en sert jamais une complète, un dossier dont un champ a
+        changé est recalculé, et corriger ce qu'on a reçu ne touche pas la relecture suivante."""
+        from apps.calepinage.services import electrique
+        from apps.calepinage.services.devis_apercu import sans_onduleur_du_devis
+        from apps.calepinage.services.publication_unique import une_publication_par_dossier
+
+        pk, vues = self._calepinage().pk, []
+
+        def calcul(calepinage, publication_croisee=True):
+            vues.append((calepinage.titre, publication_croisee))
+            return {'complet': publication_croisee, 'liste': []}
+
+        def lire(titre='a', **options):
+            lu = Calepinage.objects.get(pk=pk)
+            lu.titre = titre
+            return electrique.resultat_calepinage(lu, **options)
+
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule', side_effect=calcul):
+            with une_publication_par_dossier():
+                self.assertFalse(lire(publication_croisee=False)['complet'])
+                complet = lire()
+                self.assertTrue(complet['complet'])
+                complet['liste'].append('abîmé')
+                self.assertEqual(lire(), {'complet': True, 'liste': []})
+                lire(titre='b')
+                with sans_onduleur_du_devis():  # la publication abrégée d'une décision en cours
+                    lire()
+            lire()
+        self.assertEqual(vues, [('a', False), ('a', True), ('b', True), ('a', True), ('a', True)])
+
+    def test_lot93_une_boucle_traverse_les_lectures_du_cycle(self):
+        """R2 — les quatre lectures avalaient ``RecursionError`` et passaient à la suivante, donc la boucle du lot 92
+        ne finissait pas. Une autre panne reste avalée."""
+        from apps.ventes.domain import ecretage_onduleur
+        from apps.ventes.horaire import ombrage, productible_pose
+
+        devis = self.devis
+        devis.etude_params = {**devis.etude_params, ecretage_onduleur.CLE: {'empreinte': 'x'}}
+        sites = (
+            ('apps.calepinage.selectors.ombrage_servi', ombrage.perte_ombrage_du_devis, (devis,)),
+            ('apps.ventes.horaire.productible_pose._base_rangee', productible_pose._base_dessinee, (devis,)),
+            ('apps.ventes.horaire.productible_pose._servi_du_brouillon', productible_pose._base_du_brouillon,
+             (devis, None)),
+            ('apps.ventes.domain.ecretage_onduleur.empreinte', ecretage_onduleur.bloc_frais, (devis,)),
+        )
+        for cible, lire, args in sites:
+            with self.subTest(cible):
+                with mock.patch(cible, side_effect=RecursionError), self.assertRaises(RecursionError):
+                    lire(*args)
+                with mock.patch(cible, side_effect=ValueError):
+                    lire(*args)
+
     def test_lot92_une_publication_croisee_par_calepinage_a_la_fois(self):
         """La garde seule : le même calepinage relu pendant sa publication l'est sans les lectures croisées, un
         autre reste entier, et une erreur ne laisse rien derrière elle."""
