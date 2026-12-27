@@ -31,7 +31,10 @@ import BarreProjet from './BarreProjet'
 import { refusConnuDuDetail } from '../../refusDevis'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
 import { documentServiVide, estObjet, useCalepinageAuSol, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
-import { sousTitrePose } from './projet'
+import { ecartDePanneaux, sousTitrePose } from './projet'
+import { usePanneauxDuDevis } from './panneauxDuDevis' // lot 90 (B69)
+import { amenerDansLaVue, attendreElement } from '../ouvrirChamp'
+import { ID_QUESTION_MATERIEL } from '../../commun/ecartsDevis'
 import { ContexteCoque, ContextePresentation } from './contexteCoque'
 import PanneauEtape from './PanneauEtape'
 import { BoutonOr } from './primitives'
@@ -585,6 +588,17 @@ export default function CoqueAtelier({
     cliquerBoutonDevisQuandPret(lancementDevis.current, 100)
   }
   useEffect(() => () => window.clearTimeout(lancementDevis.current.minuterie), [])
+  // Lot 90 (B69) — le devis lié n'a pas le nombre de panneaux de la pose : le geste qui les réconcilie, là où le nombre se lit.
+  const lie = ecranProps.contexte?.calepinage?.devis_lie
+  const panneauxDevis = usePanneauxDuDevis({ calepinageId, contexte: ecranProps.contexte, resultat: resultatServi,
+    actif: !presentation, relecture: enregistreLe })
+  const onEcart = !ecartDePanneaux(resultatServi, poseVivante, panneauxDevis) ? null
+    : lie?.statut === 'envoye' ? (onReviser && ecranProps.contexte?.revision_possible === true
+      ? { geste: 'Réviser le devis (nouvelle version)', onClick: () => onReviser(lie.id, lie.reference ?? '') } : null)
+      : { geste: 'Ouvrir l’étape Documents pour mettre le devis à jour', onClick: () => {
+        if (cleEtape !== 'documents') allerA('documents')
+        attendreElement(ID_QUESTION_MATERIEL, { surTrouve: (el) => amenerDansLaVue(el, 'start') })
+      } }
 
   // N24 — depuis les versions, le rechargement qui suit la restauration emporte l'étape d'origine avec lui.
   const rechargementDesVersions = surLesVersions && etapeDOrigine && ecranProps.onRecharger ? {
@@ -624,7 +638,7 @@ export default function CoqueAtelier({
         data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={ecranProps.outilsFermes === true ? '1' : undefined}
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
-          sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
+          sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte), panneauxDevis }) || sousTitre} onEcart={onEcart}
           libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} onDevis={devisPossible ? onDevis : null}
           devisFige={devisFige}
           lienDevis={estAtelierPompage(ecranProps.contexte) && (
