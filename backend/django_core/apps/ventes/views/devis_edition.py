@@ -341,7 +341,7 @@ def _garde_capacite_totaux(devis):
                 'champ': nom})
 
 
-def _alertes_d_ecriture(resultat, devis):
+def _alertes_d_ecriture(resultat, devis=None):
     """T4-X6-008 (classe) — les avertissements de l'écrivain de lignes
     (``appliquer`` en mode écrire) à la forme ``alertes`` du devis
     automatique (``[{code, message}]``, rendue par ``AlertesDevisAuto``) ;
@@ -349,7 +349,8 @@ def _alertes_d_ecriture(resultat, devis):
     ou une batterie posés sur un pompage y sont dits aussi, jamais refusés."""
     from ..domain.pompage_resync import alertes_onduleur_ou_batterie
     return [{'code': 'enregistrement', 'message': str(a)}
-            for a in ((resultat or {}).get('avertissements') or ()) if a] + alertes_onduleur_ou_batterie(devis)
+            for a in ((resultat or {}).get('avertissements') or ()) if a] + (
+                alertes_onduleur_ou_batterie(devis) if devis else [])
 
 
 def _jeton_sous_verrou(devis, request):
