@@ -53,7 +53,15 @@ vi.mock('../../../api/crmApi', () => ({
 }))
 
 // T2-02 — l'onglet Visite peut s'ouvrir par lien : son contenu n'est pas l'objet ici.
-vi.mock('./VisiteTab', () => ({ default: () => <div data-testid="visite-tab" /> }))
+// La doublure affiche ce que le rail lui passe et offre « constat noté ».
+vi.mock('./VisiteTab', () => ({
+  default: ({ leadId, exemple, datePrevue, onConstat }) => (
+    <div data-testid="visite-tab">
+      {`lead ${leadId} · exemple ${exemple} · prévue ${datePrevue}`}
+      <button type="button" onClick={onConstat}>constat noté</button>
+    </div>
+  ),
+}))
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 beforeEach(() => { try { sessionStorage.clear() } catch { /* noop */ } })
@@ -255,5 +263,27 @@ describe('LW35 — ContextRail : axe-core, aucune violation critique', () => {
     await screen.findByText('DEV-2026-001')
     const results = await axe(container)
     expect(results).toHaveNoViolations()
+  })
+})
+
+describe('Rail de droite — ce qu’il transmet et ce qu’il écoute', () => {
+  it('l’onglet Visite reçoit le lead, le drapeau d’essai et la date prévue ; un constat rafraîchit la fiche', async () => {
+    const user = userEvent.setup()
+    const onAction = vi.fn()
+    const state = leadState({ exemple: true, visite_prevue_le: '2026-04-02' })
+    renderWithStore(<ContextRail {...baseProps({ state, onAction })} />)
+    await user.click(screen.getByRole('tab', { name: /visite/i }))
+    expect(screen.getByTestId('visite-tab')).toHaveTextContent('lead 7 · exemple true · prévue 2026-04-02')
+    await user.click(screen.getByRole('button', { name: 'constat noté' }))
+    expect(onAction.mock.calls).toEqual([['refresh']])
+  })
+
+  it('« lw:open-note-composer » revient sur l’historique et met le curseur dans la note', async () => {
+    const user = userEvent.setup()
+    renderWithStore(<ContextRail {...baseProps({ state: { ...leadState(), composer: { noteBody: '', fichiers: [] } } })} />)
+    await user.click(screen.getByRole('tab', { name: 'Activités' }))
+    window.dispatchEvent(new CustomEvent('lw:open-note-composer'))
+    await waitFor(() => expect(document.activeElement).toHaveClass('chatter-note-input'))
+    expect(screen.getByRole('tab', { name: 'Historique' })).toHaveAttribute('data-state', 'active')
   })
 })
