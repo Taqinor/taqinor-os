@@ -227,7 +227,7 @@
 .cdoc-carte-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .cdoc-carte-titre {
   padding: 0; border: 0; background: transparent; color: var(--cal-texte-1); text-align: left; cursor: pointer;
-  font: 600 15px var(--font-brand);
+  font: 600 15px/20px var(--font-brand); /* interligne fixé : « Noto Sans Arabic », en tête de cette pile, le portait à 32 px et la 5e carte sous l'écran */
 }
 .cdoc-carte-titre:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 .cdoc-carte-description { margin: 0; font-size: 12px; line-height: 1.4; color: var(--cal-texte-2); }
