@@ -39,11 +39,13 @@ function avisDeLaRevision(revision) {
   return [...new Set([...raisons, revision?.message_simulation].map((p) => String(p ?? '').trim()).filter(Boolean))]
 }
 
-/** `{changements, avis}` à montrer avant d'ouvrir la version ; `null` quand il n'y a rien à dire. */
+/** `{changements, avis, total}` à montrer avant d'ouvrir la version ; `null` quand il n'y a rien à dire. */
 function bilanDeLaRevision(revision) {
   const changements = Array.isArray(revision?.lignes_changees) ? revision.lignes_changees : []
   const avis = avisDeLaRevision(revision)
-  return changements.length || avis.length ? { changements, avis } : null
+  const { total_ttc_avant: avant, total_ttc_apres: apres } = revision ?? {}
+  const total = avant && apres ? { avant, apres } : null // C11 : servis ensemble, option recommandée
+  return changements.length || avis.length || (total && avant !== apres) ? { changements, avis, total } : null
 }
 
 /** Les lignes changées et les avis (lignes gardées à vérifier, simulation à relancer), lus AVANT d'ouvrir la version ; faux quand la personne préfère rester où elle est. */
@@ -51,7 +53,7 @@ async function montrerLesChangements(nouveau) {
   const bilan = bilanDeLaRevision(nouveau?.revision)
   if (!bilan) return true
   return demanderConfirmation({
-    title: `${nouveau.reference || 'La nouvelle version'} : ${bilan.changements.length ? 'ce qui change dans le devis' : 'à vérifier'}`,
+    title: `${nouveau.reference || 'La nouvelle version'} : ${bilan.changements.length || (bilan.total && bilan.total.avant !== bilan.total.apres) ? 'ce qui change dans le devis' : 'à vérifier'}`,
     description: createElement(ChangementsVersion, bilan),
     confirmLabel: 'Ouvrir la nouvelle version',
     cancelLabel: 'Rester ici',
