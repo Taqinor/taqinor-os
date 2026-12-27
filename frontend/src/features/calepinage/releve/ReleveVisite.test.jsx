@@ -824,9 +824,10 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     rendre()
     await waitFor(() => expect(screen.getByTestId('releve-longueur')).toHaveValue('12,4'))
     expect(screen.getByTestId('releve-largeur')).toHaveValue('8,6')
-    expect(screen.getByTestId('releve-cotes-reprises')).toHaveTextContent('Reprises du toit')
-    // ACAL1836 — la mention se lit sans toucher : hors de tout <details>, et aucun « ? » pour un toit à un seul pan.
-    expect(screen.getByTestId('releve-cotes-reprises').closest('details')).toBeNull()
+    expect(screen.getByTestId('releve-cotes-reprises')).toHaveTextContent('Cotes reprises du toit dessiné, jamais mesurées')
+    // ACAL1836 — la mention se LIT sans toucher (`toBeVisible` refuse un texte replié dans un <details> fermé), et aucun « ? »
+    // pour un toit à un seul pan.
+    expect(screen.getByTestId('releve-cotes-reprises')).toBeVisible()
     expect(screen.queryByTestId('releve-cotes-explication')).toBeNull()
     // La carte du toit porte le plan servi et les mêmes cotes en pilules.
     expect(within(screen.getByTestId('releve-carte-toit')).getByTestId('client-plan')).toBeInTheDocument()
@@ -844,6 +845,8 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     rendre()
     await waitFor(() => expect(screen.getByTestId('releve-longueur')).toHaveValue('12,4'))
     taper('releve-longueur', '12,6')
+    // Lot 90 — l'autre cote reste reprise tant qu'elle n'est pas retapée : la mention la nomme, elle seule.
+    expect(screen.getByTestId('releve-cotes-reprises')).toHaveTextContent('Largeur reprise du toit dessiné, jamais mesurée')
     taper('releve-largeur', '')
     expect(screen.queryByTestId('releve-cotes-reprises')).toBeNull()
     fireEvent.click(screen.getByTestId('releve-terminer'))
@@ -914,6 +917,9 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     await waitFor(() => expect(screen.getByTestId('releve-longueur')).toHaveValue('12,4'))
     expect(screen.getByTestId('releve-largeur')).toHaveValue('8,6')
     expect(screen.getByTestId('releve-cote-largeur')).toHaveTextContent('8,6')
+    // Lot 90 — le détail pan par pan reste replié derrière « ? » ; la mention, elle, est visible sans l'ouvrir.
+    expect(screen.getByTestId('releve-cotes-pans')).not.toBeVisible()
+    expect(screen.getByTestId('releve-cotes-reprises')).toBeVisible()
     const pans = screen.getByTestId('releve-cotes-pans')
     expect(pans).toHaveTextContent('Pan nord : 12,4 × 4,3 m')
     expect(pans).toHaveTextContent('Pan sud : 12,4 × 4,3 m')
