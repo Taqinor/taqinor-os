@@ -32,7 +32,7 @@ from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — le
 from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from ..nom_client import nom_personne
-from ..pieces_retirees import sans_pieces_retirees
+from ..pieces_retirees import retirer, sans_pieces_retirees
 from ..recherche_serie import dire_serie_ignoree, filtrer_par_serie
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
@@ -1524,9 +1524,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
     def supprimer_releve(self, request, pk=None):
         """FG75 — supprime un relevé de toiture / drone du chantier.
         Corps : {"releve": <attachment_id>}."""
+        # Rien n'est détruit : retrait à la corbeille, comme toute pièce.
         from django.contrib.contenttypes.models import ContentType
         from apps.records.models import Attachment
-        from apps.records.storage import delete_attachment
         inst = self.get_object()
         ct = ContentType.objects.get_for_model(Installation)
         att = sans_pieces_retirees(Attachment.objects).filter(
@@ -1536,10 +1536,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         if att is None:
             return Response({'detail': 'Relevé introuvable.'},  # ENF11 : le chantier existe
                             status=status.HTTP_409_CONFLICT)
-        delete_attachment(att.file_key, liberee_par=(att,))  # ADOC200
-        activity.log_note(inst, request.user,
-                          f"Relevé supprimé : {att.filename}")
-        att.delete()
+        retirer(att, request.user)  # écrit aussi la ligne au fil
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── FG79 — scaffold chaîne d'interventions standard ──────────────────────
