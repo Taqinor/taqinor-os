@@ -121,6 +121,7 @@ numbers, caps and steps are in `L4.md` / `L5.md`.
   founder's decisions in one batch at the start; prove at the cheapest place (CI, then the live test
   company; the private stack only for a risky lot); strict ticking; one PR open at a time per campaign;
   up to three L5 in parallel, one module each.
+- **New or redesigned screen**: research on three axes before any mockup, see `L5.md` § 3 bis.
 - **When**: only when Reda names it. It spans several sessions BY NATURE (days of real use,
   weekly quota windows); each session ends at a merge; the state file is the resume point.
 - **Cost**: measures and the cost line to say are in `L5.md` §9. Known extras: a freeze lane, extra
