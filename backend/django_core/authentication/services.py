@@ -202,6 +202,44 @@ def exiger_courriel(acteur, cible, nouveau):
         _exiger_directeur_ou_soi(acteur, cible, REFUS_COURRIEL_DIRECTEUR)
 
 
+# D-CHL5-95 — un compte de Directeur ne sort que par un Directeur, jamais le dernier.
+REFUS_SORTIE_DIRECTEUR = (
+    'Seul un Directeur désactive ou supprime le compte d\'un Directeur : '
+    'demandez à un Directeur.')
+REFUS_COMPTE_PROTEGE = (
+    'Ce compte propriétaire est protégé : il ne peut pas être rétrogradé ni '
+    'désactivé.')
+REFUS_DERNIER_PROPRIETAIRE = (
+    'Impossible de rétrograder le dernier propriétaire : le système doit '
+    'toujours garder un administrateur.')
+
+
+def exiger_sortie_directeur(acteur, cible):
+    """D-CHL5-95 — désactiver ou supprimer ``cible`` : 403 ``role_directeur`` si
+    c'est un Directeur (ou un super-administrateur) et que l'acteur n'en est pas
+    un ; 409 ``dernier_directeur`` si c'est le dernier, quel que soit l'acteur.
+    ``acteur`` absent (annuaire externe) n'est pas un Directeur."""
+    from .role_tiers import exiger_un_autre_directeur
+    _exiger_directeur_ou_soi(acteur, cible, REFUS_SORTIE_DIRECTEUR)
+    exiger_un_autre_directeur(cible)
+
+
+def exiger_compte_conserve(acteur, cible, *, desactive, role_apres=None):
+    """LA garde de toute écriture qui désactive un compte (``desactive``) ou lui
+    retire son rôle d'administrateur (il porterait ``role_apres``) : compte
+    protégé, Directeur, puis dernier propriétaire."""
+    from rest_framework.exceptions import PermissionDenied
+    from .role_tiers import exiger_retrait_directeur
+    if cible.is_protected:
+        raise PermissionDenied({'detail': REFUS_COMPTE_PROTEGE})
+    if desactive:
+        exiger_sortie_directeur(acteur, cible)
+    else:
+        exiger_retrait_directeur(acteur, cible, role_apres)
+    if cible.est_dernier_proprietaire():
+        raise PermissionDenied({'detail': REFUS_DERNIER_PROPRIETAIRE})
+
+
 # ── ASEC3 — Réinitialisation du mot de passe par un gérant ───────────────────
 def reinitialiser_mot_de_passe(acteur, cible, nouveau):
     """SEULE voie d'écriture du hash d'un AUTRE compte par l'API.

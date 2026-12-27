@@ -29,7 +29,10 @@ import { lireReferents, lireRegistre, poserAccord } from '../../features/onboard
 import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
-import { motDePasseReserve, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_RETRAIT_RESERVE, roleReserve, SUFFIXE_RESERVE } from './roleReserveDirecteur'
+import {
+  motDePasseReserve, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_RETRAIT_RESERVE,
+  roleReserve, SUFFIXE_RESERVE, trierDesactivation,
+} from './roleReserveDirecteur'
 import { isPortalUser } from '../../features/portail/portalScope'
 
 // AERR54 — le toast global (api/axios) dit déjà le refus servi ; seul le 404,
@@ -378,7 +381,7 @@ export default function UsersManagement() {
       await handleDelete(u.id)
       toast.success('Utilisateur supprimé.')
     } catch (err) {
-      if (err?.response?.status === 409) {
+      if (err?.response?.data?.code === 'compte_avec_traces') {
         setRefusTraces({ id: u.id, username: u.username, detail: err.response.data?.detail || 'Ce compte a laissé des traces.' })
       } else signaler404(err, 'Suppression impossible.')
     }
@@ -454,17 +457,19 @@ export default function UsersManagement() {
     },
   ], [])
 
+  const raisonActif = editUser?.is_active ? raisonCompteGarde(editUser, estDirecteur, users) : null // D-CHL5-95
   const mdpReserve = editUser?.username !== currentUsername && motDePasseReserve(editUser, estDirecteur) // D-CHL5-73, 89 : mot de passe et rôle
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
   const rowActions = (u) => {
     const isLastAdmin = isAdminUser(u) && adminCount <= 1
-    const deleteLocked = u.is_protected || isLastAdmin
+    const garde = raisonCompteGarde(u, estDirecteur, users) // D-CHL5-95 : la fiche dit la raison
+    const deleteLocked = u.is_protected || isLastAdmin || !!garde
     const actions = [
       { id: 'edit', label: 'Modifier', icon: Pencil, onClick: () => openEdit(u) },
     ]
-    actions.push(
+    if (!u.is_active || !garde) actions.push(
       u.is_active
         ? { id: 'deactivate', label: 'Désactiver', icon: UserX, onClick: () => setActive(u, false) }
         : { id: 'activate', label: 'Activer', icon: UserCheck, onClick: () => setActive(u, true) },
@@ -498,29 +503,14 @@ export default function UsersManagement() {
       label: 'Désactiver',
       icon: UserX,
       onClick: async () => {
-        // VX235(d) — `bulkActions` ne vérifiait jamais `isLastAdmin` : une
-        // désactivation groupée pouvait vider TOUS les admins actifs d'un
-        // coup (contrairement à la ligne unique, qui n'a jamais ce garde non
-        // plus mais n'agit que sur UN compte à la fois). Ici : compte les
-        // admins ACTIFS de toute la société (pas seulement la sélection) et
-        // exclut de la désactivation groupée le(s) compte(s) nécessaire(s)
-        // pour qu'il en reste au moins un.
-        const activeAdmins = users.filter((u) => isAdminUser(u) && u.is_active).length
-        let remainingActiveAdmins = activeAdmins
-        const skipped = []
-        for (const u of rows) {
-          if (!u.is_active || u.username === currentUsername || u.is_protected) continue
-          if (isAdminUser(u) && remainingActiveAdmins <= 1) {
-            skipped.push(u.username)
-            continue
-          }
-          if (isAdminUser(u)) remainingActiveAdmins -= 1
-          await setActive(u, false)
-        }
-        if (skipped.length > 0) {
+        // VX235(d), D-CHL5-95 — le tri est dans `roleReserveDirecteur.js`.
+        const { aDesactiver, gardes } = trierDesactivation(
+          rows, users, { soi: currentUsername, estDirecteur, estAdmin: isAdminUser })
+        for (const u of aDesactiver) await setActive(u, false)
+        if (gardes.length > 0) {
           toast.info(
-            `${skipped.length} compte(s) laissé(s) actif(s) — au moins un `
-            + `administrateur doit rester actif : ${skipped.join(', ')}.`)
+            `${gardes.length} compte(s) laissé(s) actif(s) : ${gardes.join(', ')}. Il faut toujours un `
+            + "administrateur actif, et seul un Directeur désactive un Directeur, jamais le dernier.")
         }
         clear?.()
       },
@@ -873,10 +863,13 @@ export default function UsersManagement() {
               <label className="flex items-center gap-2.5 text-sm text-foreground">
                 <Switch
                   checked={editForm.is_active}
+                  disabled={!!raisonActif}
+                  aria-describedby={raisonActif ? 'edit-actif-reserve' : undefined}
                   onCheckedChange={(v) => setEditForm(f => ({ ...f, is_active: v }))}
                 />
                 Compte actif
               </label>
+              {raisonActif && <p id="edit-actif-reserve" className="text-sm text-foreground">{raisonActif}</p>}
 
               <div className="rounded-lg border border-border bg-muted/30 p-3">
                 <p className="flex items-start gap-2 text-xs text-muted-foreground">
