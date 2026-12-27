@@ -4,7 +4,7 @@
    ou d'autres vues) figent des gestes isolés, aucun ne fige la FORME du
    tableau (colonnes, tri, colonnes cachées, regroupement, « Charger plus »). */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, cleanup, createEvent, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -450,6 +450,14 @@ describe('ListView — ligne au clavier', () => {
     await user.keyboard('{Enter}')
     await user.keyboard(' ')
     expect(onOpenLead.mock.calls).toEqual([[fiche], [fiche]])
+  })
+
+  it('Espace sur la ligne ouvre la fiche sans faire défiler la page', () => {
+    const { onOpenLead, ligne } = monterUne()
+    const espace = createEvent.keyDown(ligne, { key: ' ' })
+    fireEvent(ligne, espace)
+    expect(onOpenLead).toHaveBeenCalledTimes(1)
+    expect(espace.defaultPrevented).toBe(true)
   })
 
   it('le nom est un bouton qui ouvre la fiche une seule fois, à la souris comme au clavier', async () => {
