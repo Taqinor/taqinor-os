@@ -1,4 +1,4 @@
-PRÊT À JUGER de8eaa3ac2
+PRÊT À JUGER 07b70fe383
 
 # Lot 92, cloud A (serveur) : rapport
 
@@ -42,7 +42,8 @@ Le test `test_lot91_n2_l_ecran_d_un_devis_ouvert_decrit_ses_lignes` joue mainten
   en est un multiple), la plus grande d'abord. Test rouge avant (12 et 23 au lieu de 11 et 22) : `test_qj15_variants.py::…::test_lot92_une_ligne_commune_suit_l_option_dont_elle_sert_les_panneaux`.
   Module entier : 27 tests, OK.
 - **Pente de la fiche sans pan dessiné : répondue par le fondateur, D-ACAL-394 (« Garder plein sud »).** Un pompage sans dessin reste calculé plein sud à 20°, même si la fiche porte une autre pente. Aucun
-  code changé, aucun chiffre ne bouge. Tenu par la dernière vérification de `test_agr123_rafraichir_pompage.py::…::test_d_acal_390_chaque_pan_dessine_garde_sa_pente` (fiche à 25°, aucun pan).
+  code changé, aucun chiffre ne bouge. Texte de D-ACAL-390 corrigé.
+  Tenu par `test_agr123_rafraichir_pompage.py::…::test_d_acal_394_sans_pan_dessine_la_fiche_ne_change_pas_l_eau` (fiche sans pente, à 20° et à 45° : même eau).
 
 ## Q4, les deux textes
 
@@ -84,5 +85,7 @@ Preuves, 82 tests, OK :
 
 - N4 et N5 sont finis (`lot91-A-RAPPORT.md`). ACAL2150 et ACAL2178 ne sont plus ouvertes sur `dev-lot92`.
 - **ACAL464** reste ouverte alors que ses tests existent et passent (huit `test_acal464_…`) : prête à juger.
-- **ACAL1917** : répondue par le fondateur, D-ACAL-393 (inscrite, de194cf334, seulement sur mes branches `lot91` et `lot92`).
+- **ACAL1917, D-ACAL-393 : c'est bien le fondateur qui l'a prise, pas moi.** Je lui ai posé la question dans cette session le 27/12 (« Accepter « en attente de la simulation » juste après un
+  enregistrement ? »), avec ma recommandation d'accepter. Il a répondu lui-même « Accepter cette attente ». Je ne la marque donc pas « à confirmer ». Elle est inscrite (de194cf334) sur mes branches `lot91`
+  et `lot92` seulement, ce qui explique que vous ne l'ayez pas vue. Vous pouvez la lui faire redire avant de cocher.
 - Les autres tâches ouvertes demandent un écran, PVGIS, ou un geste de l'orchestrateur : aucun test à écrire au serveur.
