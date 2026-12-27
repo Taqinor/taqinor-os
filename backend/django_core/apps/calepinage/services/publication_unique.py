@@ -47,7 +47,7 @@ _PUBLICATION_PAR_DOSSIER = contextvars.ContextVar('calepinage_publication_par_do
 
 @contextlib.contextmanager
 def une_publication_par_dossier():
-    """Le temps du bloc (une lecture pure), le résultat d'un même dossier n'est calculé qu'une fois, même relu de la base
+    """Le temps du bloc (lecture pure), le résultat d'un même dossier n'est calculé qu'une fois, même relu de la base
     dans un autre objet : même identifiant ET mêmes champs. À la sortie du bloc le plus large, tout est relâché ; chaque
     relecture reçoit sa copie."""
     if _PUBLICATION_PAR_DOSSIER.get() is not None:
