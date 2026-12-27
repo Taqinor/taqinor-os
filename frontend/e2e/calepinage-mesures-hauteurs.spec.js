@@ -381,3 +381,54 @@ test('Lot 90 (e): téléphone 390 × 664 — « Reprendre », « Détail » et �
   })
   expect(lignes.hauteur, JSON.stringify(lignes)).toBeLessThanOrEqual(lignes.interligne * Math.max(2, lignes.n) + 2)
 })
+
+// L92K-1 — un bilan de révision long (8 avis, 12 lignes) : la boîte « À vérifier » avait 404 px de contenu dans 270 px, et « Rester ici » /
+// « Ouvrir la nouvelle version » étaient sous le bas de l'écran. La réponse de `reviser/` est servie ici, aucun devis n'est révisé.
+test('Lot 92 (V3): fenêtre de révision 1440 × 900 — aucun avis coupé, une seule zone qui défile, les boutons à l’écran', async ({ page, context }) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await amorcerSession(page)
+  const T = { timeout: 120_000 }
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+    ...T, data: { nom: uniq('E2E bilan revision'), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800' },
+  }), 'lead')
+  const devis = await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/`, { ...T,
+    data: { lead: lead.id, taux_tva: '20.00', mode_installation: 'residentiel' } }), 'devis')
+  const produits = await lireJson(await page.request.get(`${API_DJANGO}/stock/produits/?page_size=200`, T), 'catalogue')
+  const materiel = [/^panneau/i, /^onduleur réseau/i].map((nom) => (produits.results ?? produits).find((p) => nom.test(p.nom) && parseFloat(p.prix_vente) > 0))
+  await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/${devis.id}/replace-lines/`, { ...T, data: { lignes: materiel.map((p, ordre) => ({
+    produit: p.id, designation: p.nom, quantite: ordre ? '1.00' : '10.00', prix_unitaire: '5000.00', remise: '0.00', taux_tva: '20.00', type_ligne: 'produit', ordre })) } }), 'lignes')
+  await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/${devis.id}/whatsapp/`, { ...T, data: {} }), 'envoi du devis')
+  const avis = Array.from({ length: 8 }, (_, i) => ({ champ: `c${i}`,
+    raison: `Coffret de protection AC/DC numéro ${i + 1} : gardée, à vérifier : peut faire double avec « Tableau De Protection AC/DC », gardez une seule des deux lignes.` }))
+  const lignes = Array.from({ length: 12 }, (_, i) => ({ designation: `Article changé ${i + 1}`, avant: '12', apres: '18', prix_avant: '450.00', prix_apres: '416.67' }))
+  await context.route(/\/ventes\/devis\/\d+\/reviser\/$/, (route) => route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+    id: devis.id, reference: 'DEV-V3', version: 2, statut: 'brouillon',
+    revision: { lignes_changees: lignes, non_appliquees: avis, total_ttc_avant: '68600.00', total_ttc_apres: '74300.00' } }) }))
+  await page.goto(`/ventes/devis/${devis.id}`)
+  await page.getByRole('button', { name: /Plus d'actions/ }).first().click()
+  await page.getByRole('menuitem', { name: /Réviser/ }).click()
+  const fenetre = page.getByRole('alertdialog')
+  await expect(fenetre.getByRole('listitem')).toHaveCount(20, { timeout: 30_000 })
+  await apresMiseEnPage(page)
+  const mesure = await fenetre.evaluate((f) => {
+    const defile = [f, ...f.querySelectorAll('*')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1)
+    const boite = (e) => { const r = e.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, gauche: r.left, droite: r.right } }
+    const avis = f.querySelector('[aria-label="À vérifier"]')
+    return { fenetre: boite(f), boutons: [...f.querySelectorAll('button')].map(boite), nbDefile: defile.length,
+      coupe: avis.scrollHeight - avis.clientHeight, large: Math.max(...[f, ...f.querySelectorAll('*')].map((e) => e.scrollWidth - e.clientWidth)) }
+  })
+  const trace = JSON.stringify(mesure)
+  expect(mesure.boutons.length, trace).toBe(2)
+  for (const b of [...mesure.boutons, mesure.fenetre]) {
+    expect(b.haut, trace).toBeGreaterThanOrEqual(0)
+    expect(b.bas, trace).toBeLessThanOrEqual(900)
+  }
+  for (const b of mesure.boutons) expect(b.bas, trace).toBeLessThanOrEqual(mesure.fenetre.bas)
+  expect(mesure.coupe, trace).toBeLessThanOrEqual(1)
+  expect(mesure.nbDefile, trace).toBe(1)
+  // Le dernier avis et le total s'atteignent en défilant la fenêtre.
+  await fenetre.locator('[data-zone="total-version"]').scrollIntoViewIfNeeded()
+  await expect(fenetre.locator('[data-zone="total-version"]')).toBeInViewport()
+  await fenetre.getByRole('button', { name: 'Rester ici' }).click()
+})
