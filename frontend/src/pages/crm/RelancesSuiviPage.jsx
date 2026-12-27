@@ -16,7 +16,7 @@ import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
 import { aujourdhuiCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
-import ToucheMessageDialog from './ToucheMessageDialog'
+import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
 import RelancesEquipePanel from './RelancesEquipePanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
