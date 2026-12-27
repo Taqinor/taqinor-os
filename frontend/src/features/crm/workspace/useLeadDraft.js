@@ -319,7 +319,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // Rend la fiche posée, ou `null` quand cette lecture n'a plus d'objet : fiche quittée, ou lecture plus récente qui
   // prend le relais. Pas de boucle : chaque GET de plus suppose une écriture locale de plus, et seule la dernière
   // lecture demandée est rejouée. Un échec de la dernière lecture est dit à l'écran (`state.nonRelue`).
-  // `discrete` : relecture qui tranche un doute ; son échec ne se dit pas, le doute reste.
+  // `discrete` : relecture qui tranche un doute ; son échec ne lève pas d'erreur, le doute reste.
   const relire = useCallback(async (id, config, { discrete = false } = {}) => {
     const suivi = suiviDe(suivisRef.current, id)
     const echange = echangeDe(id)
@@ -338,8 +338,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         const dire = (lecture) => { suivi.echec = lecture; suivi.tue = 0; dispatch({ type: 'RELECTURE', id, echec: true }) }
         if (discrete) {
           if (derniere) suivi.lecture -= 1
-          // Une lecture plus ancienne a échoué pendant celle-ci, sans le dire puisqu'une autre suivait : c'est à dire maintenant.
-          if (derniere && ici && suivi.tue === suivi.lecture) dire(suivi.tue)
+          // Son échec se dit quand même si un champ attendait cette lecture pour être tranché (l'écran montre une valeur que
+          // le serveur n'a peut-être pas), ou si une lecture plus ancienne a échoué pendant celle-ci sans pouvoir le dire.
+          if (derniere && ici && (suivi.tue === suivi.lecture || aVerifier(stateRef.current).length)) dire(suivi.lecture)
           return null
         }
         if (ici && derniere) dire(numero)

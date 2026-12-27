@@ -633,6 +633,21 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
       expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
     })
 
+  it('écrit malgré la panne, origine remise, relecture en échec : la fiche se dit non relue ; « Réessayer » tranche', async () => {
+    const h = await remettre('écrit')
+    lecture = 'panne'; envoi = 'ok'
+    await attendre(10 * DELAI_MS)
+    expect(base.ville).toBe('Rabat')
+    expect(h.result.current.field('ville')).toBe('Fès')
+    expect(h.result.current.state.nonRelue).toBe(true)   // l'écran ne dit pas ce que le serveur a : il le signale
+    lecture = 'ok'
+    await act(async () => { await h.result.current.loadFresh(1) })   // le « Réessayer » de l'avertissement
+    await attendre(DELAI_MS)
+    expect(h.result.current.state.nonRelue).toBe(false)
+    expect(envois()).toEqual([{ ville: 'Rabat' }, { ville: 'Fès' }])
+    expect(base.ville).toBe('Fès')
+  })
+
   // « Fès » ramené par la relecture attend un geste. Fiche refermée sans geste : il reste un doute, relu à l'ouverture suivante.
   it.each([['un collègue a écrit entre-temps : sa valeur reste, seule la note part', 'Agadir'], ['personne n’a écrit : « Fès » est reproposé et part avec la note', null]])(
     'origine ramenée par la relecture, fiche refermée sans geste, puis rouverte — %s', async (_, ecrite) => {
