@@ -602,6 +602,25 @@ describe('fiche fermée puis rouverte avant la réponse de l’envoi', () => {
       expect(base).toMatchObject({ ville: 'Rabat', stage: ETAPE })
     })
 
+    it('réponses croisées de la fiche fermée et de la liste ; rouverte, la valeur choisie en dernier est enregistrée', async () => {
+      const reponses = []
+      crmApi.updateLead.mockReset().mockImplementation(() => new Promise((ok) => { reponses.push(ok) }))
+      const ecrite = (ville, date_modification) => ({ data: { ...LEAD, ville, date_modification } })
+      const fermee = ouvrir()
+      taper(fermee, 'Rabat')
+      fermee.unmount()
+      await attendre(0)
+      await ecrireParLeStore({ ville: 'Agadir' })
+      const h = rouvrir()
+      taper(h, 'Agadir'); taper(h, 'Rabat')
+      reponses[1](ecrite('Agadir', 'c')); await attendre(0)   // écrite en second, rendue en premier
+      reponses[0](ecrite('Rabat', 'b')); await attendre(0)
+      expect(h.result.current.field('ville')).toBe('Rabat')
+      expect(h.result.current.dirty).toBe(true)
+      await attendre(DELAI_MS)
+      expect(villes()).toEqual(['Rabat', 'Agadir', 'Rabat'])
+    })
+
     it('réponse du kanban arrivée après celle d’un envoi plus récent : la fiche garde le plus récent', async () => {
       const h = ouvrir()
       const kanban = { ...LEAD, ville: 'Agadir', stage: ETAPE, date_modification: 'b' }

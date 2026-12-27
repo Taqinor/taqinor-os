@@ -58,8 +58,11 @@ export async function ecrire(id, auteur, valeurs, faire) {
   prevenir(id, auteur, { type: 'AILLEURS' })
   let res = null
   let perdue = false
+  let depassee = false   // une écriture plus récente a déjà répondu
   try {
-    res = retenir(echange, id, await faire())
+    const reponse = await faire()
+    res = retenir(echange, id, reponse)
+    depassee = res !== reponse
     return res
   } catch (err) {
     perdue = reponsePerdue(err)
@@ -67,7 +70,7 @@ export async function ecrire(id, auteur, valeurs, faire) {
   } finally {
     clearPrefetched(id)  // LW24 — la copie pré-chargée date d'avant l'écriture
     echange.enVol.delete(envoi)
-    prevenir(id, auteur, { type: 'AILLEURS_FINI', valeurs, res, perdue })
+    prevenir(id, auteur, { type: 'AILLEURS_FINI', valeurs, res, perdue, depassee })
     finir()
   }
 }

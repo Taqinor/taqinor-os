@@ -893,9 +893,10 @@ export function reducer(state, action) {
       const { res, valeurs } = action
       const ailleurs = action.reste ?? null
       if (!res) return apaiser({ ...state, ailleurs, doutes: action.perdue ? douter(state, valeurs) : state.doutes })
-      // Tapée ici et une autre écriture du champ suit : elle la remplacera, la saisie reste donc à enregistrer.
+      // Tapée ici, et une autre écriture du champ suit ou a déjà répondu : elle remplace celle-ci, la saisie reste à enregistrer.
+      const remplacee = (k) => has(ailleurs, k) || (action.depassee && has(res, k) && !memeValeur(res[k], valeurs[k]))
       const fait = (k) => has(valeurs, k) && JSON.stringify(state.draft[k]) === JSON.stringify(valeurs[k])
-        && !(has(ailleurs, k) && !state.aConfirmer?.includes(k))
+        && !(remplacee(k) && !state.aConfirmer?.includes(k))
       const suivant = accueillir(state, {
         ...state,
         ailleurs,
