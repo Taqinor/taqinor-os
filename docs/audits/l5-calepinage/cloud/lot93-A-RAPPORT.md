@@ -26,13 +26,13 @@ Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Au
 
 Mesuré sur la base d'essai par le vrai serveur gunicorn, `--preload`, 1 processus et 4 fils (Mo).
 
-| Étape | Total | Propre au processus |
-|---|---|---|
-| Départ | 311 | 29 |
-| Leads par 200 | 525 | 243 |
-| Clients, devis, produits, calepinages, résultat | environ 700 | environ 296 |
-| Premiers PDF | | 550 |
-| Second tour des mêmes routes | 705 | 564 |
+| Étape | Total | Processus | dont propre |
+|---|---|---|---|
+| Départ | 311 | 288 | 29 |
+| Leads par 200 | 525 | 372 | 243 |
+| Devis par 200 | non noté | 422 | 296 |
+| PDF | non noté | 691 | 550 |
+| Fin du second tour des mêmes routes | non noté | 705 | 564 |
 
 - **Pas de fuite vue** : palier au second tour. Ce qui grossit : la première grande page, puis les moteurs PDF chargés dans chaque processus. Rien n'est rendu au système.
 - **Correctif, 728604ff37** : le maître charge les moteurs PDF, puis `gc.freeze()` sort son code des visites du ramasse-miettes, qui le recopiait dans chaque processus. Essai court comparable : part propre finale **493 → 389**, total 782 → 719 ; après la première page de leads, 236 → 111 (gel seul). Mesuré avec un essai équivalent piloté par variable, pas remesuré sur le commit. Test : `core/tests/test_health.py::…::test_lot93_la_memoire_du_maitre_reste_partagee`.
