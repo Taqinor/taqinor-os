@@ -285,6 +285,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const champErreur = refuse400 ? messageChampErreur(err.response.data) : null
       const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
       agir(id, { type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
+      onSavedRef.current?.(undefined, id)  // refusée ou sans réponse : le parent relit CE lead
       // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
       if (!affichee()) return false
       toast.error(message)
@@ -426,7 +427,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
           try {
             const defait = await ecrireEtape(st.leadId, { stage: prev, undo: true })
             onSavedRef.current?.(defait, st.leadId)
-          } catch { toast.error('Annulation impossible — vérifiez votre connexion.') }
+          } catch {
+            toast.error('Annulation impossible — vérifiez votre connexion.')
+            onSavedRef.current?.(undefined, st.leadId)
+          }
         },
       })
     } catch (err) {
@@ -437,6 +441,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // plus de clic muet en offline — via un toast générique distinct.
       const detail = refusEtape(err?.response?.data)
       toast.error(detail || "Échec du changement d'étape — réessayez.")
+      onSavedRef.current?.(undefined, st.leadId)
     }
   }, [flush, ecrireEtape])
 
@@ -455,8 +460,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   }, [relire])
 
   // Recharge la vérité serveur sans toucher au draft (après devis/facture/fusion).
-  const refreshServer = useCallback(async () => {
+  // `id` : le lead du geste ; si la fiche en montre un autre depuis, seul le parent relit celui du geste.
+  const refreshServer = useCallback(async (id) => {
     const st = stateRef.current
+    if (id != null && id !== st.leadId) { onSavedRef.current?.(undefined, id); return }
     if (st.mode !== 'edit' || st.leadId == null) return
     try {
       // ACAL1243 — relecture best-effort (souvent après un envoi RÉUSSI) : un délai

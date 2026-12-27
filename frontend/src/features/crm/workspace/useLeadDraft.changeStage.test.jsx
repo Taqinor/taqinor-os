@@ -664,13 +664,23 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     expect(onSaved).toHaveBeenLastCalledWith(expect.objectContaining({ id: 1, stage: DEUXIEME }), 1)
   })
 
+  it('étape refusée : le parent est prévenu du seul identifiant, pour relire ce lead', async () => {
+    const onSaved = vi.fn()
+    const { result } = ouvrir(FICHE, { onSaved })
+    crmApi.updateLead.mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Interdit' } } })
+    await act(async () => { await result.current.changeStage(TROISIEME) })
+    expect(onSaved.mock.calls).toEqual([[undefined, 1]])
+  })
+
   it('« Annuler » en échec : un message, l’étape nouvelle reste', async () => {
-    const { result } = ouvrir()
+    const onSaved = vi.fn()
+    const { result } = ouvrir(FICHE, { onSaved })
     await act(async () => { await result.current.changeStage(TROISIEME) })
     crmApi.updateLead.mockRejectedValueOnce(new Error('Network Error'))
     await act(async () => { await undoToast.fn.mock.calls[0][0].onUndo() })
     expect(toast.error).toHaveBeenCalledWith('Annulation impossible — vérifiez votre connexion.')
     expect(result.current.state.server.stage).toBe(TROISIEME)
+    expect(onSaved).toHaveBeenLastCalledWith(undefined, 1)
   })
 
   it('l’étape n’entre jamais dans le brouillon : sans saisie, un seul PATCH, celui de l’étape', async () => {

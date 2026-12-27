@@ -19,7 +19,7 @@ const MATCH_KEY_LABELS = {
   nom: 'même nom',
 }
 
-function ClusterCard({ cluster, onMerged }) {
+function ClusterCard({ cluster, onMerged, onEchec }) {
   const { confirm } = useConfirmDialog()
   // Survivant initial : la suggestion serveur, sauf si elle est archivée alors
   // qu'un membre actif existe (on ne garde jamais un archivé face à un actif).
@@ -67,9 +67,10 @@ function ClusterCard({ cluster, onMerged }) {
     try {
       await crmApi.mergeLeads(survivor, others)
       setDone(true)
-      onMerged?.(survivor, others)
+      onMerged?.()
     } catch (err) {
       setError(err?.response?.data?.detail ?? 'La fusion a échoué — réessayez.')
+      onEchec?.()  // sans réponse, elle a pu avoir lieu : la page relit sa liste
     } finally {
       setBusy(false)
     }
@@ -213,7 +214,8 @@ export default function DoublonsPanel({ onClose, onAnyMerge }) {
             <ClusterCard
               key={c.members.map(m => m.id).join('-') + i}
               cluster={c}
-              onMerged={(survivant, absorbes) => { onAnyMerge?.(survivant, absorbes); reload() }}
+              onMerged={() => { onAnyMerge?.(); reload() }}
+              onEchec={onAnyMerge}
             />
           ))}
         </div>

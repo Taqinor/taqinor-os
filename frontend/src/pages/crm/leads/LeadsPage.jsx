@@ -12,7 +12,7 @@ import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — 
 import StateBlock from '../../../components/StateBlock'
 import { useSaisieCourte } from '../../../features/crm/useSaisieCourte'
 import { fetchLeads, updateLead, leadStagePatched, leadPatchedFromServer,
-  relireLeads, relireListe, leadsRetires, leadsAbsorbes } from '../../../features/crm/store/crmSlice'
+  relireLeads, relireListe, ecrireLeads, leadsRetires } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { filterLeads, EMPTY_FILTERS, archivedParam, CONVERSION_STAGE, devisAccepteReference } from '../../../features/crm/stages'
@@ -164,7 +164,7 @@ export default function LeadsPage() {
   useDocumentTitle('Leads')
   const dispatch = useDispatch()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { leads, leadsLoading, leadsError, leadsErrorStatus } = useSelector(s => s.crm)
+  const { leads, leadsLoading, leadsError, leadsErrorStatus, leadsNonRelus } = useSelector(s => s.crm)
   // VX224 — « Mes leads » par défaut : résout le toggle FilterBar.jsx contre
   // l'utilisateur COURANT (jamais un nom codé en dur) + décide du défaut par
   // rôle ci-dessous (normal=ON, manager=OFF, comportement historique inchangé).
@@ -492,10 +492,7 @@ export default function LeadsPage() {
   // LB6 — useCallback : `refetch` entre dans `viewProps` (onRefetch) — une
   // référence fraîche à chaque rendu de LeadsPage cassait le memo() des vues
   // qui la reçoivent (bug #4).
-  const refetch = useCallback(
-    () => dispatch(fetchLeads(archivedParam(filters.archived))),
-    [dispatch, filters.archived],
-  )
+  const refetch = useCallback(() => dispatch(relireListe()), [dispatch])
   // VX55 — annule la requête en vol au démontage / changement de filtre : sans
   // ça, une réponse tardive (3G qui cale) peut écraser l'état d'un AUTRE écran
   // après navigation. `thunk.abort()` coupe le signal jusqu'à axios.
@@ -583,25 +580,33 @@ export default function LeadsPage() {
   // (élaguée aux leads encore présents par l'effet ci-dessus).
   // Passe-outre du directeur — archiver un lead signé dont la vente a une
   // suite : ses sauts marqués se proposent, puis se rejouent avec l'en-tête.
+  // Chaque envoi, réussi ou refusé, finit par la relecture de ses leads ; les supprimés sortent sans être lus.
+  const ecrireEnMasse = (ids, action, envoyer) => dispatch(ecrireLeads(ids, envoyer, {
+    deplace: ['archive', 'unarchive', 'delete'].includes(action),
+    aRelire: ({ data }) => {
+      if (action !== 'delete') return ids
+      const sautes = (data?.skipped ?? []).map((s) => s.id)
+      dispatch(leadsRetires(ids.filter((id) => !sautes.includes(id))))
+      return sautes
+    },
+  }))
   const bilanLot = (action, data) => (action === 'archive'
     ? rejouerSautsPasseOutre(data, {
       demander: demanderPasseOutre,
       // Le motif, facultatif, part dans le corps s'il est écrit (décision du 25/12/2026).
-      relancer: async (sautes, motif) => (await crmApi.bulkLeads(
-        { ids: sautes, action, ...(motif ? { [CHAMP_MOTIF_PASSE_OUTRE]: motif } : {}) }, avecPasseOutre())).data,
+      relancer: async (sautes, motif) => (await ecrireEnMasse(sautes, action, () => crmApi.bulkLeads(
+        { ids: sautes, action, ...(motif ? { [CHAMP_MOTIF_PASSE_OUTRE]: motif } : {}) }, avecPasseOutre()))).data,
     })
     : data)
-  // L5F-111/112 — après un geste, seuls les leads touchés sont relus ; la
-  // liste entière (celle demandée à ce moment-là) ne l'est que si l'une de ces lectures échoue.
-  const relire = useCallback(async (ids) => {
-    if (!await dispatch(relireLeads(ids))) dispatch(relireListe())
-  }, [dispatch])
+  // L5F-111/112 — après un geste, seuls les leads touchés sont relus.
+  const relire = useCallback((id) => dispatch(relireLeads([id])), [dispatch])
   const runBulk = async (action, params = {}) => {
     if (!visibleSelected.size) return
     const ids = [...visibleSelected]
     setBulkBusy(true)
     try {
-      const { data } = await crmApi.bulkLeads({ ids, action, ...params })
+      const envoyer = () => crmApi.bulkLeads({ ids, action, ...params })
+      const { data } = await (action === 'prepare_whatsapp' ? envoyer() : ecrireEnMasse(ids, action, envoyer))
       // WIR229/FG33 — `prepare_whatsapp` ne modifie rien côté serveur : il
       // renvoie une file de liens wa.me à ouvrir un par un, jamais un bilan
       // de mise à jour (le bandeau `bulkMsg` habituel n'a pas de sens ici).
@@ -612,10 +617,6 @@ export default function LeadsPage() {
       }
       const bilan = await bilanLot(action, data)
       setBulkMsg(bulkResultMessage(bilan))
-      const sautes = new Set((bilan?.skipped ?? []).map((s) => s.id))
-      const touches = ids.filter((id) => !sautes.has(id))
-      if (action === 'delete') dispatch(leadsRetires(touches))
-      else relire(touches)
       // VX95 — archivage en masse déjà commis serveur : « Annuler » relance
       // l'action inverse (unarchive) sur le même lot d'ids.
       if (action === 'archive' || action === 'unarchive') {
@@ -624,8 +625,7 @@ export default function LeadsPage() {
           message: action === 'archive' ? 'Leads archivés.' : 'Leads restaurés.',
           onUndo: async () => {
             try {
-              await crmApi.bulkLeads({ ids, action: reverse })
-              relire(touches)
+              await ecrireEnMasse(ids, reverse, () => crmApi.bulkLeads({ ids, action: reverse }))
             } catch { toastError('Annulation impossible.') }
           },
         })
@@ -680,12 +680,12 @@ export default function LeadsPage() {
     }
   }
   // AERR100 — l'autosauvegarde passe la réponse du PATCH : sa seule ligne
-  // change. Sans réponse (archivage, fusion, relecture de la fiche), le lead
-  // MODIFIÉ, nommé par l'appel, est relu seul : la fiche ouverte peut déjà en
-  // montrer un autre. Sans lead (création), la liste est relue.
-  const onSaved = (res, leadId) => {
-    if (res?.id != null) return dispatch(leadPatchedFromServer(res))
-    return leadId != null ? relire([leadId]) : refetch()
+  // change aussitôt, puis le lead MODIFIÉ (nommé par l'appel : la fiche ouverte
+  // peut déjà en montrer un autre) est relu seul, écriture réussie ou refusée.
+  // Sans lead (création, fusion), la liste est relue.
+  const onSaved = (res, leadId = res?.id) => {
+    if (res?.id != null) dispatch(leadPatchedFromServer(res))
+    return leadId != null ? relire(leadId) : refetch()
   }
 
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue
@@ -889,6 +889,7 @@ export default function LeadsPage() {
             })).unwrap()
           } catch {
             dispatch(leadStagePatched({ id: lead.id, stage: newStage }))
+            relire(lead.id)
             toastError("Annulation impossible — vérifiez votre connexion.")
           }
         },
@@ -903,6 +904,7 @@ export default function LeadsPage() {
         try { servie = (await crmApi.getLead(lead.id)).data?.stage ?? prev } catch { servie = prev }
       }
       dispatch(leadStagePatched({ id: lead.id, stage: servie }))
+      relire(lead.id)
       if (servie === newStage) return
       // Décision fondateur 08/10/2026 — quitter « Signé » est REFUSÉ (409)
       // quand le devis accepté a une suite réelle (facture émise, chantier
@@ -915,7 +917,7 @@ export default function LeadsPage() {
     } finally {
       setBusyLeadId(null)
     }
-  }, [dispatch])
+  }, [dispatch, relire])
 
   // LB6 — useMemo : `viewProps` était un objet LITTÉRAL neuf à CHAQUE rendu
   // de LeadsPage — même avec des callbacks individuellement stables
@@ -965,6 +967,8 @@ export default function LeadsPage() {
   // AERR100 — la liste ET la fiche restent montées quand une RELECTURE échoue :
   // le bloc plein écran n'est que pour un échec sans aucun lead en mémoire.
   const error = leadsError && leads.length === 0 ? leadsError : null
+  // Un lead touché n'a pas pu être relu : sa ligne reste, la liste est dite « pas à jour ».
+  const [nonRelu] = Object.values(leadsNonRelus)
   // T4-U3-014 — la fiche ouverte par son lien (`?lead=<id>`) ne dépend JAMAIS de la liste : elle reste montée même
   // quand la liste n'a pas pu être lue.
   const fiche = (showForm || deepLead) && (
@@ -1263,9 +1267,10 @@ export default function LeadsPage() {
 
       {/* AERR100 — relecture échouée alors que des leads sont déjà là : la liste
           et la fiche restent, on le DIT et on offre de réessayer. */}
-      {leadsError && leads.length > 0 && (
+      {((leadsError && leads.length > 0) || nonRelu !== undefined) && (
         <div className="lp-stage-error" role="status" data-testid="leads-pas-a-jour">
-          <span>Liste pas à jour — {phraseEchecListe(leadsError, leadsErrorStatus)}</span>
+          <span>Liste pas à jour — {leadsError
+            ? phraseEchecListe(leadsError, leadsErrorStatus) : phraseEchecListe(null, nonRelu)}</span>
           <Button type="button" size="sm" variant="outline" onClick={refetch}>
             Réessayer
           </Button>
@@ -1391,7 +1396,8 @@ export default function LeadsPage() {
           relanceActuelle={relanceLead.relance_date ?? null}
           open={relanceOuverte}
           onOpenChange={(o) => setRelanceOuverte(o)}
-          onLogged={() => { setRelanceLead(null); setRelanceOuverte(false); relire([relanceLead.id]) }}
+          onLogged={() => { setRelanceLead(null); setRelanceOuverte(false); relire(relanceLead.id) }}
+          onPartiel={() => relire(relanceLead.id)}
           trigger={<span className="lp-relance-anchor" aria-hidden="true" />}
         />
       )}
@@ -1399,11 +1405,8 @@ export default function LeadsPage() {
       {showDoublons && (
         <DoublonsPanel
           onClose={() => { setShowDoublons(false); refreshDoublonsCount() }}
-          onAnyMerge={(survivant, absorbes) => {
-            dispatch(leadsAbsorbes(absorbes))
-            relire([survivant])
-            refreshDoublonsCount()
-          }}
+          // Les devis de l'absorbé passent au lead gardé : plusieurs lignes changent.
+          onAnyMerge={() => { refetch(); refreshDoublonsCount() }}
         />
       )}
 
@@ -1420,15 +1423,19 @@ export default function LeadsPage() {
         <SigneDialog
           lead={signeLead}
           saisieInitiale={signeSaisie}
-          onClose={() => { setSigneLead(null); setSigneSaisie(null); relire([signeLead.id]) }}
+          onClose={() => { setSigneLead(null); setSigneSaisie(null); relire(signeLead.id) }}
           onConfirmed={() => {
             // La carte passe en « Signé » tout de suite (fête dès le clic) ;
             // le serveur confirme pendant la fête, puis on resynchronise.
             dispatch(leadStagePatched({ id: signeLead.id, stage: CONVERSION_STAGE }))
             setSigneLead(null)
           }}
-          onAccepted={() => { setSigneSaisie(null); relire([signeLead.id]) }}
-          onFailed={(echec) => { relire([signeLead.id]); rouvrirSigne(signeLead, echec) }}
+          onAccepted={() => { setSigneSaisie(null); relire(signeLead.id) }}
+          onFailed={(echec) => {
+            if (echec) dispatch(leadStagePatched({ id: signeLead.id, stage: signeLead.stage }))
+            relire(signeLead.id)
+            rouvrirSigne(signeLead, echec)
+          }}
         />
       )}
 
@@ -1436,7 +1443,7 @@ export default function LeadsPage() {
       {showExpressModal && (
         <LeadExpressModal
           onClose={() => setShowExpressModal(false)}
-          onSaved={(cree) => { setShowExpressModal(false); relire([cree.id]) }}
+          onSaved={(cree) => { setShowExpressModal(false); relire(cree.id) }}
         />
       )}
 

@@ -232,9 +232,12 @@ describe('LeadsPage — gestes', () => {
     await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1))
   })
 
-  it('archiver depuis une ligne : confirmation nommée, « Lead archivé. », « Annuler » restaure', async () => {
+  it('archiver depuis une ligne : confirmation nommée, « Lead archivé. », il sort des actifs ; « Annuler » l\'y ramène', async () => {
     crmApi.archiverLead.mockResolvedValue({ data: { ...LEADS[0], is_archived: true } })
     crmApi.restaurerLead.mockResolvedValue({ data: LEADS[0] })
+    crmApi.getLead.mockImplementation(async () => ({
+      data: { ...LEADS[0], is_archived: crmApi.restaurerLead.mock.calls.length === 0 },
+    }))
     await monterListe()
 
     await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Archiver' }))
@@ -245,11 +248,13 @@ describe('LeadsPage — gestes', () => {
 
     expect(await screen.findByText('Lead archivé.')).toBeInTheDocument()
     expect(crmApi.archiverLead.mock.calls).toEqual([[1]])
-    expect(within(ligne('Alpha')).getByRole('button', { name: 'Restaurer' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull())
 
     await userEvent.click(annulerDe('Lead archivé.'))
     await waitFor(() => expect(crmApi.restaurerLead.mock.calls).toEqual([[1]]))
-    expect(await within(ligne('Alpha')).findByRole('button', { name: 'Archiver' })).toBeInTheDocument()
+    await attendreLead('Alpha')
+    expect(within(ligne('Alpha')).getByRole('button', { name: 'Archiver' })).toBeInTheDocument()
+    crmApi.getLead.mockReset()
   })
 
   it('action de masse : la charge envoyée, le bilan affiché, la relecture et « Annuler »', async () => {
@@ -528,12 +533,17 @@ describe('LeadsPage — sélection élaguée par le filtre', () => {
 })
 
 describe('LeadsPage — marquer perdu depuis la carte, la ligne et la prévision', () => {
+  afterEach(() => { crmApi.getLead.mockReset() })
   // `perdus=avec` : par défaut un lead perdu quitte l'écran.
   // Un seul mot : depuis une carte du kanban, l'espace est avalé (cas figé plus bas).
   const MOTIF = 'Budget'
-  const perduOk = () => crmApi.updateLead.mockImplementation((id, data) => Promise.resolve({
-    data: { ...LEADS[0], ...data, id },
-  }))
+  const perduOk = () => {
+    crmApi.updateLead.mockImplementation(async (id, data) => {
+      const ecrit = { data: { ...LEADS[0], ...data, id } }
+      crmApi.getLead.mockResolvedValue(ecrit)
+      return ecrit
+    })
+  }
   async function saisirMotif() {
     await userEvent.type(await screen.findByPlaceholderText('Motif de perte'), MOTIF)
     await userEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
@@ -916,7 +926,7 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
     await waitFor(() => expect(rangee('Alpha')).toBeNull())
     expect(rangee('Bravo')).not.toBeNull()
-    expect(lus()).toEqual([1])
+    expect(lus()).toEqual([1, 2])
 
     await userEvent.click(annulerDe('Leads archivés.'))
     await waitFor(() => expect(rangee('Alpha')).not.toBeNull())
@@ -924,7 +934,7 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     expect(lus().filter((id) => id === 1)).toHaveLength(2)
   })
 
-  it('action de masse refusée : la sélection reste, rien n\'est relu', async () => {
+  it('action de masse refusée : la sélection reste, ses leads sont relus, aucune page', async () => {
     poser(lead(1, 'Alpha'), lead(2, 'Bravo'))
     crmApi.bulkLeads.mockRejectedValue({ response: { status: 400, data: { detail: 'Refus du serveur.' } } })
     await ouvrirListeEtCocher('Alpha', 'Bravo')
@@ -933,17 +943,37 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     expect(await screen.findByText('Refus du serveur.')).toBeInTheDocument()
     expect(barreMasse()).toHaveTextContent('2 sélectionnés')
     expect(pages()).toBe(avant)
-    expect(lus()).toEqual([])
+    expect(lus()).toEqual([1, 2])
   })
 
-  it('un lead qui ne se relit pas : la liste entière est relue, comme avant', async () => {
+  it.each([[403, '(code 403)'], [500, 'Erreur serveur.']])('un lead qui ne se relit pas (%i) : sa ligne reste, la liste est dite « pas à jour », puis relue à la demande', async (status, cause) => {
     poser(lead(1, 'Alpha'))
-    crmApi.getLead.mockRejectedValue({ response: { status: 500 } })
+    crmApi.getLead.mockRejectedValue({ response: { status } })
     crmApi.bulkLeads.mockResolvedValue({ data: { updated: 1, unchanged: 0, skipped: [] } })
     await ouvrirListeEtCocher('Alpha')
     const avant = pages()
     await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
+    const bandeau = await screen.findByTestId('leads-pas-a-jour')
+    expect(bandeau).toHaveTextContent('Liste pas à jour —')
+    expect(bandeau).toHaveTextContent(cause)
+    expect(rangee('Alpha')).not.toBeNull()
+    expect(pages()).toBe(avant)
+    await userEvent.click(within(bandeau).getByRole('button'))
     await waitFor(() => expect(pages()).toBe(avant + 1))
+    await waitFor(() => expect(screen.queryByTestId('leads-pas-a-jour')).toBeNull())
+  })
+
+  it('plus de 25 leads à la fois : la liste entière est relue, aucun lead un par un', async () => {
+    const noms = Array.from({ length: 26 }, (_, i) => `Essai${i + 1}`)
+    poser(...noms.map((nom, i) => lead(i + 1, nom)))
+    crmApi.bulkLeads.mockResolvedValue({ data: { updated: 26, unchanged: 0, skipped: [] } })
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Essai1')
+    await userEvent.click(screen.getByRole('checkbox', { name: /^(Tout sélectionner|Sélectionner tou)/ }))
+    const avant = pages()
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
+    await waitFor(() => expect(pages()).toBe(avant + 1))
+    expect(lus()).toEqual([])
   })
 
   it('« Signé » depuis la liste : le seul lead signé est relu, à l\'annulation comme à l\'acceptation', async () => {
@@ -1000,14 +1030,17 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     expect(pages()).toBe(avant)
   })
 
-  it('fusion depuis « Doublons » : l\'absorbé sort sans être lu, le seul survivant est relu', async () => {
+  it('fusion depuis « Doublons » : la liste entière est relue une fois, l\'absorbé en sort', async () => {
     poser(lead(1, 'Alpha'), lead(2, 'Bravo'))
     crmApi.getDoublons.mockResolvedValue({
       data: [{
         members: [lead(1, 'Alpha'), lead(2, 'Bravo')], reasons: ['telephone'], suggested_survivor_id: 1,
       }],
     })
-    crmApi.mergeLeads.mockImplementation(async (survivant) => ({ data: fiches.get(survivant) }))
+    crmApi.mergeLeads.mockImplementation(async (survivant) => {
+      servir(fiches.get(survivant))
+      return { data: fiches.get(survivant) }
+    })
     monter({ url: VUE_LISTE_ })
     await attendreLead('Alpha')
     const avant = pages()
@@ -1018,17 +1051,43 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
 
     await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
     expect(crmApi.mergeLeads.mock.calls).toEqual([[1, [2]]])
-    await waitFor(() => expect(lus()).toEqual([1]))
     await userEvent.click(document.querySelector('.modal-close'))
     await waitFor(() => expect(rangee('Bravo')).toBeNull())
     expect(rangee('Alpha')).not.toBeNull()
-    expect(pages()).toBe(avant)
+    expect(lus()).toEqual([])
+    expect(pages()).toBe(avant + 1)
   })
 
-  it('fusion depuis la fiche, qui la relit : aucune page, l\'absorbé sort de la liste', async () => {
+  it('fusion sans réponse mais faite par le serveur : la liste est relue quand même', async () => {
+    poser(lead(1, 'Alpha'), lead(2, 'Bravo'))
+    crmApi.getDoublons.mockResolvedValue({
+      data: [{
+        members: [lead(1, 'Alpha'), lead(2, 'Bravo')], reasons: ['telephone'], suggested_survivor_id: 1,
+      }],
+    })
+    crmApi.mergeLeads.mockImplementation(async (survivant) => {
+      servir(fiches.get(survivant))
+      throw new Error('timeout')
+    })
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Alpha')
+    const avant = pages()
+    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
+    await confirmer('Fusionner')
+    await waitFor(() => expect(rangee('Bravo')).toBeNull())
+    expect(rangee('Alpha')).not.toBeNull()
+    expect(pages()).toBe(avant + 1)
+  })
+
+  it('fusion depuis la fiche, qui se relit : la liste entière est relue une fois, l\'absorbé en sort', async () => {
     poser(lead(1, 'Alpha'), lead(2, 'Bravo'))
     crmApi.getLeadDuplicates.mockResolvedValue({ data: [{ id: 2, nom: 'Bravo' }] })
-    crmApi.mergeLeads.mockResolvedValue({ data: {} })
+    crmApi.mergeLeads.mockImplementation(async () => {
+      servir(fiches.get(1))
+      return { data: {} }
+    })
     monter({ url: VUE_LISTE_ })
     await attendreLead('Alpha')
     const avant = pages()
@@ -1045,7 +1104,7 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
     await waitFor(() => expect(rangee('Bravo')).toBeNull())
     expect(rangee('Alpha')).not.toBeNull()
-    expect(pages()).toBe(avant)
+    expect(pages()).toBe(avant + 1)
   })
 })
 
@@ -1307,7 +1366,9 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     coupure()
     crmApi.getLead.mockResolvedValue({ data: { ...LEADS[0], stage: ETAPE_2 } })
     await deposer(ETAPE_1, ETAPE_2)
-    await waitFor(() => expect(crmApi.getLead.mock.calls).toEqual([[1]]))
+    // La question « est-ce passé ? », puis la relecture qui suit toute écriture.
+    await waitFor(() => expect(crmApi.getLead.mock.calls.length).toBeGreaterThanOrEqual(2))
+    expect(new Set(crmApi.getLead.mock.calls.map(([id]) => id))).toEqual(new Set([1]))
     expect(carteDans(ETAPE_2)).not.toBeNull()
     expect(screen.queryByText(ECHEC)).toBeNull()
   })
@@ -1327,7 +1388,7 @@ describe('LeadsPage — « Annuler » après un geste', () => {
 /* Le geste vise SON lead et la liste DEMANDÉE, même si le serveur traîne :
    chaque réponse est figée au départ de la requête, puis retenue par sa porte. */
 describe('LeadsPage — un geste suit son lead et la liste demandée quand le serveur traîne', () => {
-  const SECONDE = PIPELINE_STAGES[1]
+  const [, SECONDE, TROISIEME] = PIPELINE_STAGES
   const porte = () => {
     let ouvrir
     const attente = new Promise((resolve) => { ouvrir = resolve })
@@ -1353,36 +1414,49 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
         .filter((l) => archived === 'all' || l.is_archived === (archived === 'only'))
       return repondre('liste', { ...LISTE, count: results.length, results, next: null })
     })
-    crmApi.updateLead.mockImplementation((id, { stage }) => repondre('etape', ranger(id, { stage })))
-    crmApi.bulkLeads.mockImplementation(async ({ ids, action }) => {
-      ids.forEach((id) => ranger(id, { is_archived: action === 'archive' }))
+    // Comme le vrai serveur : la réponse du PATCH porte la touche lue AVANT l'écriture ; le Froid l'annule.
+    crmApi.updateLead.mockImplementation((id, { stage }) => {
+      const { prochaine_touche_at, touche_en_retard } = fiches.get(id)
+      const froid = stage === COLD_STAGE ? { prochaine_touche_at: null, touche_en_retard: false } : {}
+      return repondre('etape', { ...ranger(id, { stage, ...froid }), prochaine_touche_at, touche_en_retard })
+    })
+    crmApi.bulkLeads.mockImplementation(async ({ ids, action, stage }) => {
+      ids.forEach((id) => ranger(id, action === 'set_stage' ? { stage } : { is_archived: action === 'archive' }))
       return { data: { updated: ids.length, unchanged: 0, skipped: [] } }
     })
   }
   afterEach(() => {
-    for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads']) crmApi[nom].mockReset()
+    for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads', 'getDoublons', 'mergeLeads']) crmApi[nom].mockReset()
   })
   const bouton = (nom) => screen.queryByRole('button', { name: nom })
   // Fiche ouverte, le reste de la page est masqué aux rôles : la ligne se lit par son texte.
   const ligne = (nom) => screen.getByText(nom, { selector: 'tr button' }).closest('tr')
-  const reposer = () => act(() => new Promise((resolve) => { setTimeout(resolve, 60) }))
+  const reposer = (ms = 60) => act(() => new Promise((resolve) => { setTimeout(resolve, ms) }))
+  const etapeAuTableau = async (vers) => {
+    await userEvent.click(within(ligne('Alpha')).getByText(STAGE_LABELS[PREMIERE]))
+    await userEvent.selectOptions(within(ligne('Alpha')).getByRole('combobox'), vers)
+    await userEvent.tab()
+  }
+  const ouvrirEtapesDeLaFiche = async () => {
+    await userEvent.click(await attendreLead('Alpha'))
+    const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
+    await userEvent.click(await within(fiche).findByTitle('Changer l\'étape du lead'))
+  }
+  const leadSuivant = async () => {
+    await userEvent.click(screen.getByLabelText(/^Lead (suivant|précédent)/, { selector: 'button:not([disabled])' }))
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Bravo'))
+    await reposer()
+  }
 
   describe('l\'étape changée dans la fiche d\'Alpha, puis « lead suivant »', () => {
     const changerEtapeDansLaFiche = async () => {
       // Identifiants propres à ce bloc : la fiche garde en cache les leads déjà ouverts plus haut.
       serveur(lead(41, 'Alpha'), lead(42, 'Bravo'))
       monter({ url: VUE_LISTE_ })
-      await userEvent.click(await attendreLead('Alpha'))
-      const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
-      await userEvent.click(await within(fiche).findByTitle('Changer l\'étape du lead'))
+      await ouvrirEtapesDeLaFiche()
       portes.etape = porte()
       await userEvent.click(await screen.findByTitle(`Passer à « ${STAGE_LABELS[SECONDE]} »`))
       await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(41, { stage: SECONDE }))
-    }
-    const leadSuivant = async () => {
-      await userEvent.click(screen.getByLabelText(/^Lead (suivant|précédent)/, { selector: 'button:not([disabled])' }))
-      await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Bravo'))
-      await reposer()
     }
 
     it('pendant l\'écriture : la ligne d\'Alpha prend la nouvelle étape', async () => {
@@ -1449,7 +1523,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     expect(Boolean(bouton('Bravo'))).toBe(demande === 'all')
   })
 
-  it('relecture en échec après un changement de liste : c\'est la liste demandée qui est relue', async () => {
+  it('relecture en échec après un changement de liste : la liste demandée, déjà à jour, n\'est pas relue', async () => {
     serveur(lead(1, 'Alpha'), lead(2, 'Bravo'))
     monter({ url: VUE_LISTE_ })
     await attendreLead('Alpha')
@@ -1464,9 +1538,9 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     await waitFor(() => expect(bouton('Bravo')).toBeNull())
     const avant = crmApi.getLeads.mock.calls.length
     await portes.fiche.ouvrir()
-    await waitFor(() => expect(crmApi.getLeads.mock.calls).toHaveLength(avant + 1))
-    expect(crmApi.getLeads.mock.lastCall[0].archived).toBe('only')
     await reposer()
+    expect(crmApi.getLeads.mock.calls).toHaveLength(avant)
+    expect(crmApi.getLeads.mock.lastCall[0].archived).toBe('only')
     expect(bouton('Bravo')).toBeNull()
     expect(bouton('Alpha')).not.toBeNull()
   })
@@ -1480,13 +1554,145 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     await masse('Archiver')
     await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1, expect.anything()))
 
-    await userEvent.click(within(ligne('Alpha')).getByText(STAGE_LABELS[PREMIERE]))
-    await userEvent.selectOptions(within(ligne('Alpha')).getByRole('combobox'), SECONDE)
-    await userEvent.tab()
+    await etapeAuTableau(SECONDE)
     await waitFor(() => expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE]))
     await portes.fiche.ouvrir()
     await reposer()
     expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE])
     expect(within(ligne('Alpha')).getByRole('button', { name: 'Restaurer' })).toBeInTheDocument()
+  })
+
+  /* La ligne finit toujours sur ce que dit le serveur : relu après la fin de l'écriture. */
+  const compte = (etape) => colonne(etape).querySelector('.kb-col-count').textContent
+  const versKanban = () => userEvent.click(screen.getByRole('radio', { name: 'Vue kanban' }))
+  const fermerLaFiche = async () => {
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+  const etapeEnMasse = async (vers) => {
+    const dans = within(barreMasse())
+    await userEvent.click(dans.getByRole('button', { name: 'Étape' }))
+    await userEvent.click(dans.getByRole('combobox'))
+    await userEvent.click(await screen.findByRole('option', { name: STAGE_LABELS[vers] }))
+    await userEvent.click(dans.getByRole('button', { name: 'Appliquer' }))
+  }
+
+  it('fiche passée au Froid, « lead suivant » avant la réponse : la touche annulée quitte la carte', async () => {
+    serveur(lead(201, 'Alpha', { prochaine_touche_at: '2026-11-02T10:30:00Z', touche_en_retard: true }), lead(202, 'Bravo'))
+    monter({ url: VUE_LISTE_ })
+    await ouvrirEtapesDeLaFiche()
+    const lente = portes.etape = porte()
+    await userEvent.click(await screen.findByTitle(`Passer à « ${STAGE_LABELS[COLD_STAGE]} »`))
+    const motif = await waitFor(() => {
+      const fenetre = screen.getAllByRole('dialog').find((d) => d.textContent.startsWith('Mettre'))
+      expect(fenetre).toBeTruthy()
+      return within(fenetre)
+    })
+    await userEvent.selectOptions(motif.getByRole('combobox'), RAISONS_FROID[0][0])
+    await userEvent.click(motif.getByRole('button', { name: 'Mettre au Froid' }))
+    await waitFor(() => expect(fiches.get(201).stage).toBe(COLD_STAGE))
+    await leadSuivant()
+    await lente.ouvrir()
+    await reposer(200)
+    await fermerLaFiche()
+    await versKanban()
+    const carte = document.querySelector('[data-lead-id="201"]')
+    expect(colonne(COLD_STAGE).contains(carte)).toBe(true)
+    expect(carte.querySelector('.kb-card-touche-micro')).toBeNull()
+  })
+
+  it('fiche lente, « lead suivant », puis étape au tableau, rapide : la dernière étape reste', async () => {
+    serveur(lead(211, 'Alpha'), lead(212, 'Bravo'))
+    monter({ url: VUE_LISTE_ })
+    await ouvrirEtapesDeLaFiche()
+    const lente = portes.etape = porte()
+    await userEvent.click(await screen.findByTitle(`Passer à « ${STAGE_LABELS[SECONDE]} »`))
+    await waitFor(() => expect(fiches.get(211).stage).toBe(SECONDE))
+    await leadSuivant()
+    await fermerLaFiche()
+    portes.etape = undefined
+    await etapeAuTableau(TROISIEME)
+    await waitFor(() => expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[TROISIEME]))
+    await lente.ouvrir()
+    await reposer(200)
+    expect(fiches.get(211).stage).toBe(TROISIEME)
+    expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[TROISIEME])
+  })
+
+  describe('étape en masse, puis un changement REFUSÉ pendant la relecture', () => {
+    const enMassePuisRefus = async (changer) => {
+      serveur(lead(121, 'Alpha'), lead(122, 'Bravo'))
+      monter({ url: VUE_LISTE_ })
+      await attendreLead('Alpha')
+      await userEvent.click(coche('Alpha'))
+      portes = { fiche: porte(), liste: porte() }
+      await etapeEnMasse(SECONDE)
+      await waitFor(() => expect(fiches.get(121).stage).toBe(SECONDE))
+      await reposer()
+      const refus = porte()
+      crmApi.updateLead.mockImplementation(async () => {
+        await refus.attente
+        throw { response: { status: 400, data: { stage: ['Refusé.'] } } }
+      })
+      await changer()
+      await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalled())
+      await portes.fiche.ouvrir()
+      await portes.liste.ouvrir()
+      await reposer()
+      await refus.ouvrir()
+      await reposer(200)
+    }
+
+    it('au tableau : la ligne porte l\'étape du serveur', async () => {
+      await enMassePuisRefus(() => etapeAuTableau(TROISIEME))
+      expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE])
+    })
+
+    it('au kanban : les compteurs disent un lead dans chaque étape', async () => {
+      await enMassePuisRefus(async () => {
+        await versKanban()
+        await waitFor(() => expect(compte(PREMIERE)).toBe('2'))
+        await act(async () => {
+          dnd.onDragEnd({ active: { data: { current: { lead: lead(121, 'Alpha') } } }, over: { id: TROISIEME } })
+        })
+      })
+      expect([compte(PREMIERE), compte(SECONDE), compte(TROISIEME)]).toEqual(['1', '1', '0'])
+    })
+  })
+
+  describe('doublons fusionnés : les devis de l\'absorbé passent au lead gardé', () => {
+    const devis = [{ id: 9, reference: 'DEV-9', statut: 'envoye', total_ttc: 90000, total_ttc_affiche: 90000, date_creation: '2026-09-01' }]
+    const fusionner = async (url, afficher, ...autres) => {
+      serveur(lead(221, 'Alpha'), lead(222, 'Bravo', { devis }), ...autres)
+      crmApi.getDoublons.mockImplementation(async () => ({
+        data: [{ members: [fiches.get(221), fiches.get(222)], reasons: ['telephone'], suggested_survivor_id: 221 }],
+      }))
+      crmApi.mergeLeads.mockImplementation(async (garde, absorbes) => {
+        absorbes.forEach((id) => ranger(id, { is_archived: true, devis: [] }))
+        return { data: ranger(garde, { devis }) }
+      })
+      monter({ url })
+      await afficher()
+      const avant = document.querySelector('.kb-col-money')?.textContent
+      await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+      await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
+      await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
+      await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
+      await userEvent.click(document.querySelector('.modal-close'))
+      await reposer(200)
+      return avant
+    }
+
+    it('vue « Tous », kanban : le total de la colonne ne compte pas le devis deux fois', async () => {
+      const avant = await fusionner('/crm/leads?archived=tous', () => attendreCarte('Alpha'))
+      expect(avant).toMatch(/90/)
+      expect(colonne(PREMIERE).querySelector('.kb-col-money')).toHaveProperty('textContent', avant)
+    })
+
+    it('vue « Archivés » : l\'absorbé y apparaît', async () => {
+      await fusionner(VUE_LISTE_ + '&archived=seuls', () => attendreLead('Zoulou'), lead(223, 'Zoulou', { is_archived: true }))
+      expect(bouton('Bravo')).not.toBeNull()
+    })
   })
 })
