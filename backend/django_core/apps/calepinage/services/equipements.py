@@ -829,6 +829,14 @@ def classer_produit_nom(nom):
     return classer(nom)
 
 
+def role_range(ligne):
+    """Lot 90, C16 — le rôle rangé sur une ligne de brouillon (``apps.ventes.selectors_puissance.role_range``),
+    passé par ce module déjà importateur de ventes (même cliquet)."""
+    from apps.ventes.selectors_puissance import role_range as lire
+
+    return lire(ligne)
+
+
 def kwh_du_nom(nom):
     """La capacité (kWh) écrite dans un NOM d'article, la lecture du devis PDF (``apps.ventes.services._parse_kwh``) ;
     ``None`` sans elle. Passée par ce module déjà importateur de ventes (même cliquet)."""

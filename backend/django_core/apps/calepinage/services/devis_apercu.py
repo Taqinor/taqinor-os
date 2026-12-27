@@ -596,10 +596,9 @@ def _role_de_ligne(ligne):
     sans rôle figé (``ventes.domain.bordereau._boq_role_de_ligne``) : le rôle FIGÉ de la ligne, sinon
     le rôle déclaré de son produit, sinon les mots-clés de la désignation — le classifieur unique
     ``core.product_roles.role_effectif``, celui de ventes injecté (``ventes.selectors``)."""
-    from apps.ventes.selectors_puissance import role_range
     from core.product_roles import role_effectif
 
-    from .equipements import classer_produit_nom
+    from .equipements import classer_produit_nom, role_range
 
     declare = role_range(ligne) or getattr(getattr(ligne, 'produit', None), 'role_devis', None)
     return role_effectif(declare, None, ligne.designation or '', classer_nom=classer_produit_nom)[0]

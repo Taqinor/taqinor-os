@@ -421,17 +421,25 @@ ENTRETIEN_RE = re.compile(r"nettoyage|lavage|entretien|maintenance|d[eé]pannage
 POSE_RE = re.compile(r"\bpose\b|installation|montage|d[eé]pose|transport|livraison|manutention|mise en service")
 
 
+#: Un kit vendu par sa puissance : « Kit installation solaire 3 kWc : 6 panneaux ».
+KIT_KWC_RE = re.compile(r'\bkit\b.*\d\s*kwc\b')
+#: « sans maintenance », « sans pose » : le travail est nié, il n'est pas vendu.
+TRAVAIL_NIE_RE = re.compile(r"\bsans\s+(?:aucune?\s+)?(?:%s|%s)" % (ENTRETIEN_RE.pattern, POSE_RE.pattern))
+
+
 def est_prestation(nom):
-    """Lot 90, C8 — le texte ``nom`` nomme-t-il un travail plutôt qu'un article ? Un mot d'entretien, sauf écrit
-    APRÈS un panneau au wattage lisible (« Panneau 550 W, entretien offert ») ; un mot de pose ou de transport,
-    sauf wattage lisible, panneau écrit AVANT (« Panneau solaire (pose comprise) ») ou fourniture (« Fourniture
-    et pose de panneaux »). LA règle du PDF, du calcul et de la révision. Fonction PURE."""
-    d = (nom or '').lower()
-    puissance, entretien, pose = WATT_RE.search(d), ENTRETIEN_RE.search(d), POSE_RE.search(d)
-    if entretien:
-        return not (puissance and est_panneau(d[:entretien.start()], prestation_exclue=False))
-    return (bool(pose) and not puissance and 'fourniture' not in d[:pose.start()]
-            and not est_panneau(d[:pose.start()], prestation_exclue=False))
+    """Lot 90, C8 et A61 — le texte ``nom`` nomme-t-il un travail plutôt qu'un article ? Un mot d'entretien ou de pose,
+    sauf écrit APRÈS le panneau vendu (« Panneau solaire Jinko, entretien offert », « Panneau solaire (pose
+    comprise) »), après une fourniture (« Fourniture et pose de panneaux ») ou nié (« sans maintenance ») ; pour la
+    pose, sauf aussi un wattage lisible ou un kit chiffré en kWc (« Kit installation solaire 3 kWc : 6 panneaux »).
+    LA règle du PDF, du calcul et de la révision. Fonction PURE."""
+    d = TRAVAIL_NIE_RE.sub(' ', (nom or '').lower())
+    travail = ENTRETIEN_RE.search(d) or (
+        None if WATT_RE.search(d) or KIT_KWC_RE.search(d) else POSE_RE.search(d))
+    if travail is None:
+        return False
+    avant = d[:travail.start()]
+    return 'fourniture' not in avant and not est_panneau(avant)
 
 
 def est_panneau(nom, exclut=None, prestation_exclue=True):

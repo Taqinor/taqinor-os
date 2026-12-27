@@ -1404,7 +1404,7 @@ def facture_du_devis(devis, catalogue):
     sont pas facturées : elles sont ignorées. ``lignes`` = l'empreinte
     ``[[produit, quantité], …]`` de ce qui a été lu.
     """
-    from .catalogue import classer_produit
+    from .role_ligne import role_du_texte
 
     par_id = {p.get('id'): p for p in catalogue.get('pompage') or ()}
     pompe = variateur = panneau = None
@@ -1428,8 +1428,8 @@ def facture_du_devis(devis, catalogue):
         elif role == 'variateur_pompage':
             variateur = variateur or element
             nb_variateurs += int(_num(ligne.quantite) or 0)
-        elif (getattr(produit, 'role_devis', None)
-              or classer_produit(produit.nom)) == 'panneau':
+        elif (getattr(produit, 'role_devis', None)  # lot 90, A62 : un devis déjà parti garde son compte
+              or role_du_texte(produit.nom, ligne, devis=devis)) == 'panneau':
             nb += int(_num(ligne.quantite) or 0)
             modeles_panneaux.add(produit.id)
             if panneau is None:
