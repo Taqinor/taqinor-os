@@ -302,12 +302,11 @@ def _suppositions_des_surfaces(servi, layout):
     """Lot 90, A21 — une entrée par surface de pose qui porte des modules sans « Module — puissance (Wc) » : son kWc
     (``pose.pans[]``) est compté au module désigné du calepinage, et le devis la refuse. Rien quand aucun kWc n'est
     compté : l'absence est déjà dite."""
-    from apps.ventes.services import pans_du_document
-    from core.calepinage.pans_poses import nom_ecran_de_surface
+    from core.calepinage.pans_poses import lire_pans, nom_ecran_de_surface
 
     comptes = {pan.get('cle'): pan for pan in (servi.get('pose') or {}).get('pans') or () if isinstance(pan, dict)}
     entrees = []
-    for pan in pans_du_document(layout) if isinstance(layout, dict) else ():
+    for pan in lire_pans(layout) if isinstance(layout, dict) else ():
         kwc = (comptes.get(pan['cle']) or {}).get('kwc')
         if pan['kind'] == 'toit' or not pan['modules'] or pan.get('module_wc') or not kwc:
             continue

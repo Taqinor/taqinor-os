@@ -334,6 +334,7 @@ SURFACE_PUBLIQUE = (
     "stocker_image_toiture",
     # ACAL299 — effacement d'un dépôt de toiture (photos de site).
     "suivre_le_calepinage",  # P98-03 — garder le calepinage : la mise à jour posera l'article désigné
+    "suivre_le_lien_calepinage",  # lot 90, A12 — lier ou délier un calepinage : l'étude du brouillon est relue
     "supprimer_fichier_toiture",
     "sync_devis_from_layout",
     "tache_qui_simule_la_pose",

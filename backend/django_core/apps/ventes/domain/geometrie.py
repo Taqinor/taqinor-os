@@ -339,8 +339,7 @@ def toiture_avec_les_surfaces(layout, toiture):
     aires = {_noyau_pans.cle_de_surface(rang, brute): _noyau_pans.nombre_fini(brute.get('areaM2')) or 0.0
              for rang, brute in enumerate(layout.get('poseSurfaces') or ()) if isinstance(brute, dict)}
     du_toit = [p for p in toiture.get('pans') or () if p.get('nb_panneaux')]
-    racine = layout.get('result') if isinstance(layout.get('result'), dict) else {}
-    if not du_toit and (racine.get('panels') or racine.get('count')):
+    if not du_toit and lire_layout(layout, toiture=toiture).compte > sum(int(p['modules']) for p in surfaces):
         du_toit = list(toiture.get('pans') or ())  # le compte du toit n'est qu'à la racine : ses pans restent
     poses = [{'label': p['libelle'], 'roof_type': '', 'kind': p['kind'], 'nb_panneaux': int(p['modules']),
               'kwc': round(p.get('kwc') or 0.0, 3), 'surface_m2': round(aires.get(p['cle']) or 0.0, 2),
