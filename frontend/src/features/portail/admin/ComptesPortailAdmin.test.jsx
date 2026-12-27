@@ -15,6 +15,7 @@ vi.mock('../../../api/portailApi', () => ({
         creer: vi.fn(),
         patch: vi.fn(),
         provisionnerAcces: vi.fn(),
+        lienAcces: vi.fn(),
       },
     },
   },
@@ -29,6 +30,7 @@ vi.mock('../../../api/crmApi', () => ({
 import portailApi from '../../../api/portailApi'
 import crmApi from '../../../api/crmApi'
 import ComptesPortailAdmin from './ComptesPortailAdmin'
+import { toast } from '../../../ui'
 import { enveloppe, pagine } from './paginationTest'
 
 
@@ -43,7 +45,7 @@ function renderPage(ui) {
 describe('ComptesPortailAdmin — PACT96', () => {
   // AUD141 — l'API ne sert PLUS le jeton en clair : la liste ne porte qu'un
   // aperçu non réutilisable (`token_apercu`, 4 derniers caractères), et le lien
-  // complet ne s'obtient que par l'action serveur journalisée « Copier le lien ».
+  // complet ne s'obtient que par une action serveur journalisée.
   // Le fixture garde volontairement un `token_acces` (charge utile périmée ou
   // hostile) pour prouver que l'écran ne le rend JAMAIS, même s'il lui arrive.
   it('affiche la liste des comptes avec email, aperçu du jeton et statut actif', async () => {
@@ -130,6 +132,32 @@ describe('ComptesPortailAdmin — PACT96', () => {
     await waitFor(() => expect(screen.getAllByText('c@d.ma').length).toBeGreaterThan(0))
     fireEvent.click(screen.getAllByRole('button', { name: /Provisionner l'accès/ })[0])
     await waitFor(() => expect(portailApi.admin.comptes.provisionnerAcces).toHaveBeenCalledWith(7))
+  })
+})
+
+describe("ZB-3 — aucun lien n'ouvre l'accès : l'écran dit comment le client entre", () => {
+  it("copie l'adresse de connexion servie, sans promettre qu'elle donne accès", async () => {
+    portailApi.admin.comptes.liste.mockResolvedValue({
+      data: enveloppe([{ id: 8, client: 6, email: 'e@f.ma', actif: true }]),
+    })
+    const adresse = 'https://exemple.ma/portail/client'
+    portailApi.admin.comptes.lienAcces.mockResolvedValue({ data: { lien: adresse } })
+    const user = userEvent.setup()
+    const ecrire = vi.spyOn(navigator.clipboard, 'writeText')
+    const succes = vi.spyOn(toast, 'success')
+    renderPage(<ComptesPortailAdmin />)
+    await waitFor(() => expect(screen.getAllByText('e@f.ma').length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: /Copier le lien/ })).toBeNull()
+    expect(document.body.textContent).toContain(
+      'lui envoie par e-mail son identifiant et un mot de passe')
+    expect(document.body.textContent).not.toContain('invalide l\'ancien lien')
+    await user.click(screen.getAllByRole('button', {
+      name: "Copier l'adresse de connexion pour e@f.ma",
+    })[0])
+    await waitFor(() => expect(ecrire).toHaveBeenCalledWith(adresse))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith(expect.stringContaining(
+      'le client s\'y connecte avec l\'identifiant et le mot de passe reçus par e-mail')))
+    expect(portailApi.admin.comptes.lienAcces).toHaveBeenCalledWith(8)
   })
 })
 

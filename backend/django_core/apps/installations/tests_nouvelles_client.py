@@ -12,7 +12,7 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from apps.installations import tests_suivi_client
-from apps.installations.models import Installation, Intervention
+from apps.installations.models import Installation, Intervention, JalonProjet
 
 
 class JourDeVisiteDitAuClientTests(SimpleTestCase):
@@ -87,6 +87,28 @@ class ReceptionDiteAuPvSigneTests(SimpleTestCase):
         self.assertEqual([n['texte'] for n in nouvelles(etapes, pv_signe=True)],
                          [reception, mes])
 
+    def test_sans_pv_signe_l_etape_de_reception_n_a_pas_de_jour(self):
+        """ZB-2 — la mise en service pose ``date_reception`` : l'étape ne la
+        dit qu'au PV signé ; un jour prévu à venir reste dit « prévue »."""
+        from apps.installations.suivi_client import _etapes
+        statut = Installation.Statut
+        jour = timezone.localdate()
+        passe, futur = jour - timedelta(days=1), jour + timedelta(days=5)
+        for pv, faits, date_dite, prevue_dite in (
+                (False, (passe, None), None, False),
+                (True, (passe, None), passe.isoformat(), False),
+                (False, (None, passe), None, False),
+                (False, (None, futur), None, True)):
+            with self.subTest(pv=pv, faits=faits), mock.patch(
+                    'apps.installations.jours_reels.dates_dites_au_client',
+                    return_value={statut.RECEPTIONNE: faits}), mock.patch(
+                    'apps.achats.selectors.date_materiel_recu_du_chantier', return_value=None), mock.patch(
+                    'apps.installations.selectors_recette.pv_reception_signe', return_value=pv):
+                _, etapes = _etapes(Installation(statut=statut.RECEPTIONNE))
+                etape = next(e for e in etapes if e['cle'] == 'receptionne')
+                self.assertEqual(etape['date'], date_dite)
+                self.assertEqual('prévue le' in etape['libelle'], prevue_dite)
+
 
 class NouvellesSurLaPageTests(TestCase):
     """La page publique, sur le jeu de données de ``SuiviClientTests``."""
@@ -124,8 +146,28 @@ class NouvellesSurLaPageTests(TestCase):
         textes = self._page()[2]
         self.assertIn('Votre installation est mise en service.', textes)
         self.assertNotIn('La réception est faite avec vous.', textes)
+        self.assertIsNone(self._reception_servie()['date'])  # ZB-2
         chantier.update(signe_le=timezone.now() - timedelta(days=3))
         self.assertIn('La réception est faite avec vous.', self._page()[2])
+        self.assertEqual(self._reception_servie()['date'], jour.isoformat())
+
+    def _reception_servie(self):
+        etapes = self._public().json()['suivi_client']['etapes']
+        return next(e for e in etapes if e['cle'] == 'receptionne')
+
+    def test_sans_pv_signe_un_jour_prevu_depasse_n_est_pas_redit(self):
+        """ZB-2 — réception planifiée hier, sans PV : « Réception avec vous »
+        nue ; un jour à venir reste dit « prévue »."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.RECEPTIONNE, date_reception=None, signe_le=None)
+        for ecart, suite in ((-1, False), (5, True)):
+            jour = timezone.localdate() + timedelta(days=ecart)
+            JalonProjet.objects.update_or_create(
+                installation=self.inst, phase='reception', defaults={
+                    'company': self.company, 'libelle': 'Réception', 'date_cible': jour})
+            servie = self._reception_servie()
+            self.assertIsNone(servie['date'], ecart)
+            self.assertEqual('prévue le' in servie['libelle'], suite, servie['libelle'])
 
     def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
         from apps.visites.models import VisiteTerrain

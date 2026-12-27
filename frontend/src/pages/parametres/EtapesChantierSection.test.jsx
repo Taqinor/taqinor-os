@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, act, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { AxiosError } from 'axios'
+import { toast } from 'sonner'
+import api from '../../api/axios'
 
 /* CH5 — smoke de l'éditeur d'étapes/gates chantier : il se monte, charge les
    étapes, montre les commandes de configuration au Directeur et les cache à un
@@ -142,5 +145,34 @@ describe('CH5 EtapesChantierSection', () => {
     await screen.findByLabelText('Photos minimum')
     expect(screen.getByLabelText('Photos minimum')).toBeDisabled()
     expect(screen.getByLabelText('% de checklist minimum')).toBeDisabled()
+  })
+})
+
+/* ZB-1 — clé d'étape en doublon : le message commun (intercepteur) et l'écran
+   disaient tous deux le refus, sous le nom technique « Cle ». L'écriture passe
+   par la VRAIE api et la vraie instance axios (seul le transport est simulé). */
+describe('ZB-1 — un doublon de clé se dit une seule fois, sous « Clé »', () => {
+  const PHRASE = "Cette clé d'étape existe déjà."
+
+  it('« Ajouter » un libellé déjà pris : un seul message', async () => {
+    const reel = (await vi.importActual('../../api/installationsApi')).default
+    installationsApi.saveStageChantier.mockImplementationOnce(reel.saveStageChantier)
+    const adapterAvant = api.defaults.adapter
+    api.defaults.adapter = async (config) => {
+      const response = { status: 409, data: { cle: [PHRASE] }, headers: {}, config, statusText: '' }
+      throw new AxiosError('refus', 'ERR_BAD_REQUEST', config, null, response)
+    }
+    const erreurs = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    try {
+      await renderSection()
+      fireEvent.change(screen.getByPlaceholderText('Nouvelle étape…'), { target: { value: 'Visite technique' } })
+      fireEvent.click(screen.getByRole('button', { name: /Ajouter/ }))
+      await waitFor(() => expect(erreurs).toHaveBeenCalled())
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+      expect(erreurs.mock.calls.map((c) => c[0])).toEqual([`Clé : ${PHRASE}`])
+    } finally {
+      api.defaults.adapter = adapterAvant
+      erreurs.mockRestore()
+    }
   })
 })

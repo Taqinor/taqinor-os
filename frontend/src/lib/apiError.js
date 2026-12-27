@@ -108,6 +108,8 @@ const LIBELLES_ECRAN = {
   plafond_injection_justification: 'La justification du plafond',
   plafond_soutirage_justification: 'La justification du soutirage',
   dispositif_limitation_injection: 'Le dispositif qui limite l’injection',
+  // ZB-1 — clé d'un référentiel (étape de chantier, checklist…) : « Clé », pas « Cle ».
+  cle: 'Clé',
 }
 
 // Libellé de la carte, sinon la clé lisible (« date_echeance » → « Date echeance »).

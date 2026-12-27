@@ -89,10 +89,11 @@ const installationsApi = {
 
   // CH1/CH5 — étapes/gates configurables du cycle de vie chantier (Directeur).
   getStagesChantier: (params) => api.get('/installations/etapes-chantier/', { params }),
+  // ZB-1 — MUET : l'onglet « Étapes chantier » dit lui-même le refus (une bulle).
   saveStageChantier: (id, data) => id
-    ? api.patch(`/installations/etapes-chantier/${id}/`, data)
-    : api.post('/installations/etapes-chantier/', data),
-  deleteStageChantier: (id) => api.delete(`/installations/etapes-chantier/${id}/`),
+    ? api.patch(`/installations/etapes-chantier/${id}/`, data, MUET)
+    : api.post('/installations/etapes-chantier/', data, MUET),
+  deleteStageChantier: (id) => api.delete(`/installations/etapes-chantier/${id}/`, MUET),
 
   // CH2 — parcours d'étapes du chantier + état de gate par étape (timeline).
   getEtapesChantier: (id) => api.get(`/installations/chantiers/${id}/etapes/`),
