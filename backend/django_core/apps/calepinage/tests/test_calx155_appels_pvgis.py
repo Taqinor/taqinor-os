@@ -1551,6 +1551,8 @@ class BalayageSeriesSuivantesAnticipeesTest(unittest.TestCase):
         vrai_contexte, vraie_chaine = simulation.construire_contexte, simulation.appliquer_chaine
         rustines = [
             mock.patch.object(pvgis_serie, '_transport_urllib', lambda url, timeout_s: transport(url, timeout_s)),
+            # Le client du TMY prend le cache PARTAGÉ du processus : vide au premier balayage, plein au second.
+            mock.patch.object(pvgis_serie, '_CACHE_PARTAGE', pvgis_serie._Cache()),
             mock.patch.object(pvgis_serie, '_maintenant_iso', lambda: '2026-01-01T00:00:00Z'),
             mock.patch.object(pvgis_serie, '_fils_d_anticipation', lambda: pool),
             mock.patch.object(simulation, 'appliquer_chaine', chaine),
