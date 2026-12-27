@@ -1,4 +1,4 @@
-import { useContext, useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
@@ -7,12 +7,13 @@ import { destinationManque, lienEtape, lienManque } from './production/lienManqu
 import { domaineDuMotif } from './electrique/VerdictElectrique.helpers'
 import ApercuMaterielDevis from './commun/ApercuMaterielDevis'
 import EcartsDevis from './commun/EcartsDevis'
+import { ID_QUESTION_MATERIEL } from './commun/ecartsDevis'
 import { RefusReplie } from './commun/GroupesPretAEnvoyer'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
-import { libelleEtat } from './electrique/etatVerdict'
+import { PORTEE_ELECTRIQUE, PORTEE_TOUTES_ETAPES, avecPortee, libelleEtat } from './electrique/etatVerdict'
 import {
   useAReglerPret, useEtatLecturePret, useLecturePartielle, useLecturePretInitiale, usePhraseUnSeulChiffre, usePointARegler,
-  usePointsBloquants,
+  usePointsBloquantLeDevis,
 } from './commun/lecturePretAEnvoyer'
 import { ETAPES, etapeDeOnglet, totalARegler } from './atelier/parcoursGuide'
 import { useRefusPublie } from './production/refusPublie'
@@ -31,12 +32,14 @@ import {
   bloquageElectrique, refusConnuDuDetail, refusServeur, texteBloquant,
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
+import { amenerDansLaVue } from './atelier/ouvrirChamp'
 import { usePoseModifiee, useSimulationPerimee } from './atelier/simulationFraiche'
 import useEstDirecteurSansStore from './useEstDirecteurSansStore'
 import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
   poserIssueDevis,
 } from './atelier/contexteAtelier'
+import { compte } from '@roofpro/accord'
 
 /* R52 reprise — « Régler » d'un bloquant du refus ouvre l'onglet où il se RÈGLE, lu dans la table des domaines du
    verdict (`VerdictElectrique.helpers.js::DOMAINES`) : un contrôle de chaînes (`CH_*`, affectation imposée refusée)
@@ -138,7 +141,7 @@ function messagesDuServeur(data, cles = ['avertissements', 'marques_manquantes']
 function libelleLignesAjoutees(n) {
   const nombre = Number(n) || 0
   if (nombre <= 0) return null
-  return nombre === 1 ? '1 ligne ajoutée au devis' : `${nombre} lignes ajoutées au devis`
+  return `${compte(nombre, 'ligne ajoutée')} au devis`
 }
 
 /* ACAL94 — l'écran est ENREGISTRÉ avant « Générer / Resynchroniser » (prop
@@ -315,11 +318,15 @@ export function usePhaseDevis() {
 export const LIBELLE_ENREGISTREMENT_EN_COURS = 'Enregistrement…'
 export const LIBELLE_GENERATION_EN_COURS = 'Génération du devis…'
 export const LIBELLE_RESYNCHRONISATION_EN_COURS = 'Resynchronisation du devis…'
+// Lot 90 (B61) — le serveur écrit le devis, puis recalcule ses études avant de répondre : l'écran dit où l'on en est.
+export const LIBELLE_DEVIS_ECRIT = 'Devis mis à jour, études en cours…'
+const RELECTURE_DEVIS_ECRIT_MS = 10000
 /** R41-13 — le libellé d'un bouton de devis OCCUPÉ, le même en haut et en bas (pendant l'attente de la simulation, la
     relance réenregistre : le libellé reste « Génération du devis… »). */
 // eslint-disable-next-line react-refresh/only-export-components -- libellé partagé avec BarreProjet (R41-13)
 export function libelleDevisOccupe(phase, { attente = false, resynchro = false } = {}) {
   if (phase === 'enregistrement' && !attente) return LIBELLE_ENREGISTREMENT_EN_COURS
+  if (phase === 'ecrit') return LIBELLE_DEVIS_ECRIT
   return resynchro ? LIBELLE_RESYNCHRONISATION_EN_COURS : LIBELLE_GENERATION_EN_COURS
 }
 
@@ -564,8 +571,8 @@ function BoutonDevisCalepinageRendu({
     ? totalARegler({ pret: lectureRail, refus: refusRail, manque: parcours?.manque, chargement: chargementRail }) : null
   const phraseServie = usePhraseUnSeulChiffre(calepinageId)
   const titreCarte = !retour?.etatTitre ? null
-    : totalRail == null ? retour.etatTitre
-      : totalRail > 0 ? `${libelleEtat('a_completer', totalRail)?.libelle ?? retour.etatTitre}${SUFFIXE_TOUTES_ETAPES}` : null
+    : totalRail == null ? avecPortee(retour.etatTitre, PORTEE_ELECTRIQUE)
+      : totalRail > 0 ? avecPortee(libelleEtat('a_completer', totalRail).libelle, PORTEE_TOUTES_ETAPES) : null
   const [creations, setCreations] = useState(0) // ACAL1705 — nombre de devis créés par CE bouton : la carte s'amène à chaque création
   // ACAL1320 — l'aperçu servi de la resynchronisation, à confirmer (`null` : rien en attente).
   // ACAL2146 — retenus hors de l'écran comme les autres issues (ACAL1946) : l'enregistrement préalable relit le contexte et
@@ -576,8 +583,10 @@ function BoutonDevisCalepinageRendu({
   // P98-03 — le 409 `choix_article` (ou son annonce) ouvre « Quel matériel garder ? », jamais une erreur.
   const [demandeChoix, setDemandeChoix] = useIssueRetenue(calepinageId, 'choixArticle', utilisateurId)
   const [devisEnEcart, setDevisEnEcart] = useState(null)
+  const [choixAttendu, setChoixAttendu] = useState(false) // ACAL2178 — un matériel attend son choix
+  const noterLesEcarts = useCallback((devis, attendu) => { setDevisEnEcart(devis); setChoixAttendu(attendu) }, [])
   const demanderLeChoix = (refus) => setDemandeChoix((avant) => ({
-    n: (avant?.n ?? 0) + 1, detail: refus.detail }))
+    n: (avant?.n ?? 0) + 1, detail: refus.detail, avis: refus.avis }))
   const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime` (ou `version_a_confirmer` : sa phrase)
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
@@ -627,6 +636,8 @@ function BoutonDevisCalepinageRendu({
   // ACAL2096 — l'attente vit dans le store des issues (lue aussi par le bouton du HAUT) : le réessai ne la remet pas à zéro.
   const attendSimulation = useSyncExternalStore(abonnerIssuesDevis,
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
+  const ecritureEnCours = useSyncExternalStore(abonnerIssuesDevis,
+    () => lireIssueDevis(cleIssueDevis(calepinageId, 'creation-en-cours')) === true, () => false)
   const attenteDiteEnHaut = useAttenteDiteEnHaut()
   const phaseDevis = useSyncExternalStore(abonnerIssuesDevis, () => lirePhaseDevis(calepinageId), () => null)
   const poserAttente = (v) => poserIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation'), v,
@@ -692,7 +703,9 @@ function BoutonDevisCalepinageRendu({
   const varianteManquante = totalVariantes > 0 && !variantes.retenue_id
   // R41-10 — du clic au 201 (ou à l'échec final), le bouton reste occupé : la relance automatique n'est pas un nouveau clic.
   // R41-11 — et DÈS le clic (phase posée avant l'enregistrement préalable), même dans une instance remontée entre-temps.
-  const occupe = enCours || attendSimulation || phaseDevis != null
+  // Lot 90 (B72) — l'écriture en cours est celle du CALEPINAGE (le bouton du haut la lit déjà) : l'étape remontée pendant la requête
+  // perdait `enCours`, et « Quel matériel garder ? » offrait un bouton actif au-dessus d'un devis en train de s'écrire.
+  const occupe = enCours || attendSimulation || phaseDevis != null || ecritureEnCours
   const [longue, setLongue] = useState(false) // ACAL1972 — occupé depuis plus de DELAI_GENERATION_LONGUE_MS
   useEffect(() => {
     if (!occupe) return undefined
@@ -705,7 +718,7 @@ function BoutonDevisCalepinageRendu({
   // Lot 69 (devis-bloque) — un point que « Prêt à envoyer ? » sert BLOQUANT refuserait le devis (409) : connu avant l'envoi, le
   // bouton se désactive et dit quoi, où le régler et qui peut déroger. Un approbateur garde le bouton (parcours de dérogation
   // inchangé) ; une lecture absente ou périmée ne désactive rien.
-  const bloquantsConnus = usePointsBloquants(calepinageId)
+  const bloquantsConnus = usePointsBloquantLeDevis(calepinageId)
   const bloqueAvant = !peutDeroger && bloquantsConnus?.length > 0 ? bloquantsConnus : null
   const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null || bloqueAvant != null
 
@@ -998,7 +1011,13 @@ function BoutonDevisCalepinageRendu({
     setApercuResync(data)
   }
   // R41-11 — « Resynchroniser le devis » enregistre aussi d'abord : occupé dès le clic, comme « Générer ».
-  const apercevoir = unSeulGeste(async () => {
+  // ACAL2178 (lot 90) — tant qu'un matériel attend son choix, le bouton ramène la question à l'écran au lieu de proposer
+  // un remplacement que personne n'a choisi ; `choixFait` : la mise à jour lancée par ce choix.
+  const apercevoir = unSeulGeste(async ({ choixFait = false } = {}) => {
+    if (!choixFait && choixAttendu && devisEnEcart === devisLie?.id) {
+      demanderLeChoix({ avis: MESSAGE_CHOIX_D_ABORD })
+      return undefined
+    }
     poserPhaseDevis(calepinageId, 'enregistrement')
     try { return await lireApercu() } finally { poserPhaseDevis(calepinageId, null) }
   })
@@ -1049,6 +1068,13 @@ function BoutonDevisCalepinageRendu({
     const creationVersion = corps.apercu_confirme && annonce?.remplace ? (annonce.version ?? 'nouvelle') : null
     if (creationVersion) config.timeout = DELAI_CREATION_VERSION_MS
     setVersionEnCreation(creationVersion)
+    // B61 — la réponse tarde : le contexte (lecture seule) dit si le brouillon est déjà à jour (`devis_lie.a_jour`).
+    const veille = corps.apercu_confirme && !creationVersion ? setInterval(async () => {
+      const contexte = await calepinageApi.calepinages.designContext(calepinageId).catch(() => null)
+      if (veille != null && gesteEnCours.current && contexte?.data?.calepinage?.devis_lie?.a_jour === true) {
+        poserPhaseDevis(calepinageId, 'ecrit')
+      }
+    }, RELECTURE_DEVIS_ECRIT_MS) : null
     const res = await executer(
       () => calepinageApi.calepinages.syncDevis(calepinageId, { ...selection, ...corps }, config)
         .catch(async (err) => {
@@ -1059,7 +1085,11 @@ function BoutonDevisCalepinageRendu({
           if (relu) return { data: { inchange: false, avertissements: [], ...relu } }
           throw Object.assign(new Error(MESSAGE_SYNC_NON_CONFIRMEE),
             { response: { status: 0, data: { detail: MESSAGE_SYNC_NON_CONFIRMEE } } })
-        }), { geste: 'sync' }).finally(() => setVersionEnCreation(null))
+        }), { geste: 'sync' }).finally(() => {
+      setVersionEnCreation(null)
+      clearInterval(veille)
+      if (lirePhaseDevis(calepinageId) === 'ecrit') poserPhaseDevis(calepinageId, null)
+    })
     if (!res && apercuPerime.current) {
       const avis = typeof apercuPerime.current === 'string' ? apercuPerime.current : MESSAGE_APERCU_RELU
       apercuPerime.current = false
@@ -1081,7 +1111,7 @@ function BoutonDevisCalepinageRendu({
       return
     }
     // P98-06 — le succès se dit, avant tout rechargement.
-    const phraseSucces = phraseSuccesDevis(apercuConfirme.current, data.version_creee)
+    const phraseSucces = phraseSuccesDevis(apercuConfirme.current, data.version_creee, data)
     // Lot 69 — une version 2 créée (devis envoyé) se dit toujours, avec sa référence et son lien.
     const version = data.version_creee && typeof data.version_creee === 'object' ? data.version_creee : null
     const phraseVersion = typeof version?.message === 'string' && version.message.trim() ? [version.message] : []
@@ -1210,6 +1240,27 @@ function BoutonDevisCalepinageRendu({
       ))}
     </fieldset>
   )
+  // REFUS SERVEUR — le bandeau NOMME le champ, le message est celui du serveur, mot pour mot. Lot 90 (B73) — à l'étape Documents
+  // il tient dans la rangée collée du bouton : il se lit entier sans que la colonne descende et cache « Prêt à envoyer ? ».
+  const cadreDuRefus = refus && (
+    <div ref={cadreRefus} data-testid="cal-devis-refus" style={compact ? { order: -2, flex: '1 0 100%', maxHeight: '40vh', overflowY: 'auto' } : undefined}
+      className="border border-alert-300/40 p-3">
+      <p className="text-xs font-semibold text-destructive">
+        {libelleChamp(refus.champ)}
+      </p>
+      <RefusReplie texte={refus.message} classe="mt-1 text-sm text-destructive" role="alert" testId="cal-devis-refus-plus" />
+      {refus.reessayer && (
+        <button type="button" disabled={enCours}
+          onClick={() => (refus.geste === 'sync'
+            ? resynchroniser(dernierCorpsSync.current ?? {}) : generer(dernierCorps.current ?? {}))}
+          className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
+          Réessayer
+        </button>
+      )}
+    </div>
+  )
+  // Lot 90 (B72) — la question qui retient la mise à jour est parfois loin sous l'écran : elle s'annonce à côté du bouton, qui y mène.
+  const questionEnAttente = choixAttendu && devisEnEcart === devisLie?.id && !apercuResync && !occupe
   const pictoFleche = fleche ? <Icone nom="suivant" taille={18} epaisseur={2.2} /> : null
   return (
     <div data-testid="cal-bouton-devis" className={compact
@@ -1226,6 +1277,10 @@ function BoutonDevisCalepinageRendu({
       {choixSurfaces && !compact ? casesSurfaces : null}
       {choixSurfaces && aucuneCochee && <p className="text-xs text-destructive" role="status">Cochez au moins une surface</p>}
       {phraseSurfaces && !(choixSurfaces && compact) && <p className="text-xs text-foreground" role="status">{phraseSurfaces}</p>}
+      {/* Lot 90 (ACAL1307) — l'action et la ligne « Devis lié » : ce que le pied de Documents garde en vue quand le reste (question
+          du matériel, surfaces, refus) est trop haut pour rester collé (feuille 56, `.cal-devis-action`). */}
+      <div className={`cal-devis-action ${compact ? 'contents [&>*:not(button)]:basis-full' : 'space-y-2'}`}>
+      {compact && cadreDuRefus}
       {devisFige && (actionEtape || !passeOutreFige) ? (
         // ACAL351 S-H (rejeu 23) — un devis figé n'est jamais l'action de l'étape : la phrase du haut, en texte. Lot 55
         // (point 2) — en Avancé aussi, sauf pour le compte qui passe outre : son bouton à filet le dit (`passeOutreFige`).
@@ -1289,8 +1344,16 @@ function BoutonDevisCalepinageRendu({
               {devisLie.reference}
             </Link>
           ) : <span className="text-foreground">{devisLie.reference}</span>}
+          {questionEnAttente && (
+            <button type="button" data-testid="cal-devis-question-attend"
+              onClick={() => amenerDansLaVue(document.getElementById(ID_QUESTION_MATERIEL), 'start')}
+              className="block text-left font-semibold text-primary-text underline pointer-coarse:min-h-11">
+              Avant la mise à jour : quel matériel garder ?
+            </button>
+          )}
         </p>
       )}
+      </div>
 
       {/* ACAL109 (D-ACAL-2) — ce que « Générer le devis » chiffre, DIT : la
           conception courante, dont la variante retenue fait partie. */}
@@ -1332,24 +1395,7 @@ function BoutonDevisCalepinageRendu({
         </div>
       )}
 
-      {/* REFUS SERVEUR — le bandeau NOMME le champ, le message est celui du
-          serveur, mot pour mot. */}
-      {refus && (
-        <div ref={cadreRefus} className="border border-alert-300/40 p-3" data-testid="cal-devis-refus">
-          <p className="text-xs font-semibold text-destructive">
-            {libelleChamp(refus.champ)}
-          </p>
-          <RefusReplie texte={refus.message} classe="mt-1 text-sm text-destructive" role="alert" testId="cal-devis-refus-plus" />
-          {refus.reessayer && (
-            <button type="button" disabled={enCours}
-              onClick={() => (refus.geste === 'sync'
-                ? resynchroniser(dernierCorpsSync.current ?? {}) : generer(dernierCorps.current ?? {}))}
-              className="mt-2 inline-flex min-h-11 items-center border border-brass-400 px-4 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
-              Réessayer
-            </button>
-          )}
-        </div>
-      )}
+      {!compact && cadreDuRefus}
 
       {/* ACAL171 — refus ÉLECTRIQUE : les bloquants du serveur, mot pour mot ;
           la dérogation n'est offerte qu'à un approbateur. */}
@@ -1422,11 +1468,12 @@ function BoutonDevisCalepinageRendu({
       {/* ACAL2178 — le devis en brouillon et le calepinage diffèrent : le vendeur choisit lequel garder. */}
       {devisLie?.statut === 'brouillon' && !lectureSeule && !apercuResync && (
         <EcartsDevis calepinageId={calepinageId} signature={detail?.layout_hash ?? ''} desactive={desactive}
-          demande={demandeChoix} onDifferences={setDevisEnEcart}
+          demande={demandeChoix} onDifferences={noterLesEcarts}
           // « Garder le devis » change le calepinage : fiche et dossier relus (jamais la page rechargée), puis la mise à jour.
-          onChoisi={async (garde) => {
-            if (Object.values(garde).includes('devis')) { onRelire?.(); await onRafraichir?.() }
-            await apercevoir()
+          onChoisi={async (garde, { mettreAJour = true } = {}) => {
+            if (Object.values(garde).includes('devis') || !mettreAJour) { onRelire?.(); await onRafraichir?.() }
+            if (mettreAJour) await apercevoir({ choixFait: true })
+            else setDemandeChoix(null)
           }} />
       )}
 
@@ -1682,12 +1729,10 @@ export function EtatDevisAJour({ devis, onResynchroniser, desactive = false, suf
   )
 }
 
+const MESSAGE_CHOIX_D_ABORD = 'Choisissez d’abord quel matériel garder : la mise à jour du devis suivra votre choix.'
+
 /** D-ACAL-106 — sans le droit de la route `generer-devis` (`calepinage_gerer`, usePeutGenererDevis), ni génération, ni resynchronisation,
     ni révision n'est proposée (le Technicien relève, il ne chiffre pas). Le serveur reste l'autorité. */
-// Revue lot 69 : le total de la carte est celui du rail (toutes les étapes), pas les seuls points de l'étape Électrique.
-// Il le dit, pour ne plus passer pour un second compte du même dossier.
-const SUFFIXE_TOUTES_ETAPES = ' (toutes les étapes)'
-
 export default function BoutonDevis(props) {
   const peut = usePeutGenererDevis()
   return peut ? <BoutonDevisCalepinage {...props} /> : null

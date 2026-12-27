@@ -32,6 +32,7 @@ from core.product_roles import (
     PANNEAU_MODULE_QUALIFIERS,
     WATT_RE as _CORE_WATT_RE,
     est_panneau,
+    est_prestation,
 )
 
 
@@ -96,7 +97,7 @@ def _autre_famille_que_panneau(blob: str) -> bool:
                 or is_smart_meter(blob) or is_wifi_dongle(blob))
 
 
-def is_panel(designation: str, produit_nom: str = "") -> bool:
+def is_panel(designation: str, produit_nom: str = "", prestation_exclue: bool = True) -> bool:
     """STKCAT22 — reconnaissance panneau : LA TABLE PARTAGÉE, pas une copie.
 
     Le corps de la reconnaissance (mot « panneau » à frontière de mot, puis
@@ -105,6 +106,10 @@ def is_panel(designation: str, produit_nom: str = "") -> bool:
     ``apps.stock`` (catégorie ET prédicat fiscal). Ce qui reste ici est ce qui
     appartient VRAIMENT au moteur de devis : le TEXTE classé (désignation + nom
     du produit, convention QJR301) et l'exclusion « autre famille ».
+
+    Lot 90, C8 — le nom du PRODUIT tranche avant celui de la ligne : un article
+    de service renommé n'est jamais un panneau, un panneau dont la ligne parle
+    d'entretien en reste un.
     """
     # QJR424 — SEULE définition du texte de classement (QJR301,
     # ``apps.ventes.utils.options.texte_classement``). Import LOCAL : ce
@@ -115,7 +120,11 @@ def is_panel(designation: str, produit_nom: str = "") -> bool:
     # n'existent encore.
     from apps.ventes.utils.options import texte_classement
     blob = texte_classement(designation, produit_nom).lower()
-    return est_panneau(blob, exclut=_autre_famille_que_panneau)
+    if prestation_exclue and produit_nom:
+        if est_prestation(produit_nom):
+            return False
+        prestation_exclue = not est_panneau(produit_nom, exclut=_autre_famille_que_panneau)
+    return est_panneau(blob, exclut=_autre_famille_que_panneau, prestation_exclue=prestation_exclue)
 
 
 def is_battery(designation: str) -> bool:

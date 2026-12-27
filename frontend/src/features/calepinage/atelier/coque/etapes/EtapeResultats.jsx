@@ -45,6 +45,7 @@ import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, 
 import PanneauPertes from '../../PanneauPertes'
 import ChutesTension from '../../../electrique/ChutesTension'
 import { useLectureServie } from './panneaux/lectures'
+import { designationsCourantes } from '../projet'
 import { donneesALEcran, sansKwcServi, usePoseVivante } from './panneaux/constructeur'
 
 /* ============================================================================
@@ -226,7 +227,7 @@ const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { dec
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
 /** R27-2 — exportée pour son test (le module de test de l’étape dépasse 2 000 lignes). */
-export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false, enregistree = false, horsPose = null }) {
+export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false, enregistree = false, horsPose = null, onduleurs = null }) {
   // R104-9 — une autre pose est à l'écran : celle des chiffres servis se nomme « la pose enregistrée », jamais « votre pose ».
   const [laPose, deLaPose] = enregistree ? ['la pose enregistrée', 'de la pose enregistrée'] : ['votre pose', 'de votre pose']
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
@@ -258,7 +259,8 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
   ) : null
   const lieSansLaPose = lie && lie.a_jour === false && lie.devis !== envoye?.devis
   // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
-  if (sansChiffre && !(bloc.designations ?? []).length && !lieSansLaPose && !lie?.ecart) return null
+  const { phrases, note: noteOnduleur } = designationsCourantes(bloc, onduleurs) // lot 90 (B68) — jamais l'onduleur d'avant
+  if (sansChiffre && !phrases.length && !noteOnduleur && !lieSansLaPose && !lie?.ecart) return null
   return (
     <section className="cal-res-carte cal-res-carte-conception flex flex-col gap-1" data-zone="production-conception"
       data-chiffre={different ? 'deux' : 'un-seul'}>
@@ -282,7 +284,8 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
       {/* D-ACAL-109 / D-ACAL-110 — le matériel désigné à la main : quelle option il sert, l'arrondi au module désigné
           (phrases SERVIES par ventes, `conception.designations`, affichées telles quelles). */}
       {/* Rejeu 24 (ACAL2028) — une phrase longue se replie derrière SA tête servie (avant « : », jamais réécrite). */}
-      {(bloc.designations ?? []).map((phrase) => (phrase.length > 90 && phrase.includes(' : ') ? (
+      {noteOnduleur && <p className="cal-res-sourdine" data-zone="onduleur-change">{noteOnduleur}</p>}
+      {phrases.map((phrase) => (phrase.length > 90 && phrase.includes(' : ') ? (
         <details key={phrase} className="cal-res-sourdine cal-res-repli" data-zone="designation-conception">
           <summary>{phrase.split(' : ')[0]}</summary><p>{phrase}</p>
         </details>
@@ -868,6 +871,7 @@ export default function EtapeResultats({
         : data?.conception
           ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
             p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} avant={!simule} enregistree={autrePose}
+            onduleurs={data?.electrique?.onduleurs}
             horsPose={productionHorsPose({ chiffrage: (contexte.etat === 'ok' ? contexte.donnees?.chiffrage : null) ?? contexteAtelier?.chiffrage, plans: plansDesPans(data?.pose?.pans) })} />
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet}
             pose={data?.pose} />}
@@ -878,18 +882,27 @@ export default function EtapeResultats({
     </>
   )
 
-  return (
-    <div className="cal-res" data-zone="etape-resultats">
-      {valeursGardees}
+  const alertes = (
+    <>
       {/* N23 — pendant l'enregistrement, ou la simulation déjà repartie, le geste n'est plus demandé. */}
       {autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} sansGeste={enregistrementEnCours || auto?.en_cours === true} />}
-      {!complet && paves}
       {simule && <PanneauxNonRaccordes data={data} />}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
           carte du bouton de calcul qui le dit). */}
       {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
+      {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
+          `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
+      {simule && <RendementHorsPlage parcours={parcours} />}
+      {complet && <PointsElectriquesARegler calepinageId={id} parcours={parcours} />}
+    </>
+  )
+  return (
+    <div className="cal-res" data-zone="etape-resultats">
+      {valeursGardees}
+      {!complet && paves}
+      {!complet && alertes}
       {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} raison={auto?.raison || raisonPerimee} />}
       {!simule && !enCours && <SimulationEnAttente calepinageId={id} manquants={auto?.manquants} />}
       {!simule && !enCours && (
@@ -900,9 +913,6 @@ export default function EtapeResultats({
       {(incomplet || (simule && periodeMeteo(data))) && (
         <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes} />
       )}
-      {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
-          `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
-      {simule && <RendementHorsPlage parcours={parcours} />}
       {/* R104-11 — résultat incomplet (pas de tuiles) : la batterie du devis (lié, ou reçu du lead) que la simulation ne compte pas reste dite
           (phrase et geste SERVIS, ceux de la tuile « De la consommation » du résultat complet). */}
       {(incomplet || periodePartielle) && batterieDuDevis(data) && (
@@ -916,13 +926,16 @@ export default function EtapeResultats({
           <TuilesResultat data={data} nomProduction={autrePose ? 'Production la première année · pose enregistrée' : null}
             phraseCouverture={phraseCouvertureConception(data, contexte)}
             leadId={leadId} />
-          <PointsElectriquesARegler calepinageId={id} parcours={parcours} />
           {/* ACAL2170 — le milieu suit la tête : sa hauteur (feuille 54, `100cqh - 286px`) suppose les tuiles et une ligne
               au-dessus de lui. Les blocs de hauteur variable (conception, devis, câbles) viennent dessous, sinon à
-              1440 × 900 les noms des mois passent sous le pied. */}
+              1440 × 900 les noms des mois passent sous le pied. Lot 90 : les alertes du résultat non plus ne le poussent pas,
+              elles se lisent à DROITE du graphique (colonne qui défile dans sa hauteur). */}
           <section className="cal-res-milieu">
             <MoisParMois data={data} calepinageId={id} />
-            <DuSoleilAuReseau cascade={data?.cascade} note={note} />
+            <div className="cal-res-droite">
+              <div className="cal-res-alertes" data-zone="alertes-resultat">{alertes}</div>
+              <DuSoleilAuReseau cascade={data?.cascade} note={note} />
+            </div>
           </section>
           {paves}
           <ChutesTension resultat={data} className="cal-res-carte flex flex-col gap-1"

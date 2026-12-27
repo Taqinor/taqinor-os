@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { carteSoleilAllumee, useCarteSoleilALEntree } from './carteSoleilALEntree'
 
@@ -47,6 +47,21 @@ describe('ACAL1984 — useCarteSoleilALEntree', () => {
     unmount()
     expect(carteSoleilAllumee()).toBe(false)
     expect(clics).toEqual(['false', 'true'])
+  })
+
+  it('lot 90 (B60) — le constructeur n’écoute pas encore : le geste est rejoué jusqu’à ce que la carte s’allume, puis plus', () => {
+    vi.useFakeTimers()
+    try {
+      document.body.innerHTML = '<button id="rp9-heatmap-toggle" aria-pressed="false">carte</button>'
+      renderHook(() => useCarteSoleilALEntree(true))
+      expect(carteSoleilAllumee()).toBe(false)
+      const { bouton, clics } = monterBascule() // le constructeur est prêt
+      vi.advanceTimersByTime(1000)
+      expect(carteSoleilAllumee()).toBe(true)
+      bouton.click() // éteinte par l'utilisateur : elle le reste
+      vi.advanceTimersByTime(5000)
+      expect(clics).toEqual(['false', 'true'])
+    } finally { vi.useRealTimers() }
   })
 
   it('déjà allumée à l’entrée : aucun clic, ni à l’entrée ni à la sortie', () => {

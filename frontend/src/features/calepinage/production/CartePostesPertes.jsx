@@ -6,6 +6,7 @@ import { useModeExpert } from '../atelier/modeExpert'
 import CascadePertesLignes from './CascadePertesLignes'
 import { arriveeAffichee, construireCascadeDetaillee } from './DiagrammePertes.helpers'
 import { LEGENDE_EFFETS } from './nomsPertes'
+import { accord } from '@roofpro/accord'
 
 /* ACAL696 — « Du soleil au réseau » : cinq postes en barres lus dans
    `cascade.postes_lisibles` (ACAL695), « Soleil reçu » en tête, « Électricité
@@ -94,7 +95,7 @@ export default function CartePostesPertes({ cascade }) {
             onClick={() => setOuvert((o) => !o)}
             data-testid="acal696-voir-etapes"
           >
-            {ouvert ? 'Masquer les étapes' : `Voir les ${etapes.length} étapes`}
+            {ouvert ? 'Masquer les étapes' : accord(etapes.length, 'Voir l’étape', `Voir les ${etapes.length} étapes`)}
           </button>
           {ouvert && (
             <div data-testid="acal696-etapes">
@@ -133,7 +134,7 @@ export function DuSoleilAuReseau({ cascade, note = null }) {
         {etapes.length > 0 && (
           <button type="button" className="cal-res-lien" aria-expanded={ouvert}
             onClick={() => setOuvert((o) => !o)}>
-            {ouvert ? 'Masquer les étapes' : `Voir les ${etapes.length} étapes`}
+            {ouvert ? 'Masquer les étapes' : accord(etapes.length, 'Voir l’étape', `Voir les ${etapes.length} étapes`)}
           </button>
         )}
       </div>

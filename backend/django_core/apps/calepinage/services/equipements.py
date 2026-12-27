@@ -287,6 +287,39 @@ def _produit_actif(company, identifiant, type_fiche):
 #: Critique lot 24 (constat 3) — le libellé dit du type de fiche attendu (choix de ``FicheTechnique.TypeFiche``).
 _TYPE_DIT = {'module': 'Module (panneau)', 'onduleur': 'Onduleur'}
 
+#: ACAL2052 (lot 90) — un produit ACTIF que sa fiche technique empêche de juger : ce qui manque, et où le saisir.
+RAISON_FICHE_A_COMPLETER = 'sa fiche technique est à compléter : %s'
+
+
+def raison_fiche_a_completer(calepinage, identifiant, type_fiche):
+    """ACAL2052 (lot 90) — la vraie cause quand un produit actif de la société du calepinage n'est pas utilisable
+    faute de fiche : fiche absente, type de fiche autre que ``type_fiche``, ou champs exigés par le contrôle
+    électrique vides (``chaines.CHAMPS_ONDULEUR`` / ``CHAMPS_MODULE``), nommés. ``None`` quand la fiche n'est pas
+    en cause : produit supprimé, archivé ou d'une autre société (l'appelant dit alors « plus au catalogue »), ou
+    fiche complète. Lecture seule."""
+    from apps.stock.selectors import get_produit_scoped, specs_for_produit
+
+    from .chaines import CHAMPS_MODULE, CHAMPS_ONDULEUR, _manquantes
+
+    company = getattr(calepinage, 'company', None)
+    if company is None or not isinstance(identifiant, int) or isinstance(identifiant, bool):
+        return None
+    produit = get_produit_scoped(company, identifiant)
+    if produit is None or getattr(produit, 'is_archived', False):
+        return None
+    if getattr(produit, 'fiche_technique', None) is None:
+        return RAISON_FICHE_A_COMPLETER % 'elle n’existe pas encore (dans le catalogue, sur la fiche du produit)'
+    if type_fiche_produit(produit) != type_fiche:
+        return RAISON_FICHE_A_COMPLETER % (
+            'son « Type de fiche » n’est pas « %s » (Paramètres > Données, section « Fiches techniques »)'
+            % _TYPE_DIT.get(type_fiche, type_fiche))
+    champs = {'module': CHAMPS_MODULE, 'onduleur': CHAMPS_ONDULEUR}.get(type_fiche, ())
+    vides = _manquantes(specs_for_produit(produit), champs)
+    if not vides:
+        return None
+    return RAISON_FICHE_A_COMPLETER % ('%s non renseigné%s (dans le catalogue, sur la fiche du produit)' % (
+        ', '.join('« %s »' % libelle for libelle in vides), 's' if len(vides) > 1 else ''))
+
 
 def _pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designation, sans_fiche=None):
     """Critique lot 24 (constat 3, D-ACAL-228) — POURQUOI le produit retenu par la conception
@@ -359,6 +392,23 @@ def option_que_le_devis_porte(calepinage, conception):
     option = option_du_devis_pour_la_pose(getattr(calepinage, 'company', None), getattr(calepinage, 'lead_id', None),
                                           getattr(calepinage, 'roof_layout', None))
     return option if option in valeurs else retenue
+
+
+def onduleur_d_une_autre_option(calepinage, onduleur):
+    """Lot 90, A16 — vrai quand ``onduleur`` (le produit donné par le moteur) est celui d'une AUTRE option de la
+    conception courante que celle que l'étape Électrique lit (:func:`option_que_le_devis_porte`), et que celle-ci
+    en a un : le sien fait foi. Un onduleur que la conception rangée ne connaît pas (le moteur vient d'en
+    changer) n'est pas concerné. Lecture seule."""
+    from .devis_retenu import conception_du_calepinage
+
+    conception = conception_du_calepinage(calepinage) if onduleur not in (None, '') else None
+    if not conception or conception.get('etat') != 'complet':
+        return False
+    par_option = {option: ((valeurs or {}).get('onduleur_produit') or {}).get('valeur')
+                  for option, valeurs in (conception.get('valeurs') or {}).items()}
+    lu = par_option.get(option_que_le_devis_porte(calepinage, conception))
+    return (lu not in (None, '') and str(lu) != str(onduleur)
+            and str(onduleur) in {str(pk) for pk in par_option.values()})
 
 
 def materiel_de_la_conception(calepinage):
@@ -777,6 +827,14 @@ def classer_produit_nom(nom):
     from apps.ventes.selectors import classer_produit_nom as classer
 
     return classer(nom)
+
+
+def role_range(ligne):
+    """Lot 90, C16 — le rôle rangé sur une ligne de brouillon (``apps.ventes.selectors_puissance.role_range``),
+    passé par ce module déjà importateur de ventes (même cliquet)."""
+    from apps.ventes.selectors_puissance import role_range as lire
+
+    return lire(ligne)
 
 
 def kwh_du_nom(nom):

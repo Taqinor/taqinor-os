@@ -157,6 +157,31 @@ class PorteeApprobationTest(BaseApiCalepinage):
                                  (piece, reponse.status_code))
                 self.assertIn('approbation', str(reponse.data))
 
+    def test_lot90_l_inventaire_dit_disponible_ce_qui_se_telecharge(self):
+        """Lot 90, A17 — chaque pièce de l'inventaire est « disponible » si et seulement si son téléchargement répond,
+        et le motif servi est celui du refus : sans approbation exigée, exigée, puis donnée. Un contrôle « à
+        compléter » (Terre et protections) n'y change rien : le serveur ne bloque aucun document dessus."""
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(roof_layout=copy.deepcopy(LAYOUT_PLANCHE_SIMULABLE))
+
+        def ecarts(codes):
+            sorties = {s['code']: s for s in self.api.get(f'{self.base}sorties/').data['sorties']}
+            vus = {}
+            for code in codes:
+                reponse = self.api.get(sorties[code]['endpoint'])
+                vus[code] = (sorties[code]['disponible'], reponse.status_code < 400)
+                if reponse.status_code >= 400:
+                    self.assertIn(sorties[code]['motif_indisponible'], str(reponse.data), code)
+            return vus
+
+        codes = ('plan_pose_pdf', 'dxf', 'planche_svg')
+        tous = {code: (True, True) for code in codes}
+        self.assertEqual(ecarts(codes), tous)
+        self._exiger()
+        self.assertEqual(ecarts(codes), dict(tous, plan_pose_pdf=(False, False), dxf=(False, False)))
+        self.calepinage.refresh_from_db()
+        decider(self.calepinage, decision='approuve', user=self.user, empreinte=self.calepinage.layout_hash or '')
+        self.assertEqual(ecarts(codes), tous)
+
     def test_livrables_etude_portent_non_approuvee(self):
         from apps.calepinage.services.documents.gabarit_document import (
             MENTION_NON_APPROUVEE, etat_de_conception, mentions_d_etat,

@@ -5,6 +5,7 @@ import { Button, Card, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { refusParChamp } from './entreeElectrique'
 import { volts } from './tensionsChaines'
+import { compte } from '@roofpro/accord'
 
 /* ============================================================================
    ACAL628 — « CONTRÔLE RAPIDE D'UNE CHAÎNE » : un module, un onduleur, N modules et la température
@@ -137,7 +138,7 @@ export default function ControleChaine({ calepinageId } = {}) {
               ))}
             </ul>
             {verdict.longueur_min != null && verdict.longueur_max != null && (
-              <p className="text-sm text-foreground" data-testid="acal628-fenetre">de {verdict.longueur_min} à {verdict.longueur_max} modules par chaîne</p>
+              <p className="text-sm text-foreground" data-testid="acal628-fenetre">de {verdict.longueur_min} à {compte(verdict.longueur_max, 'module')} par chaîne</p>
             )}
             {(verdict.manquantes ?? []).map((m) => <p key={m} className="text-sm text-muted-foreground">{m}</p>)}
           </section>

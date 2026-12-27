@@ -598,9 +598,9 @@ def _role_de_ligne(ligne):
     ``core.product_roles.role_effectif``, celui de ventes injecté (``ventes.selectors``)."""
     from core.product_roles import role_effectif
 
-    from .equipements import classer_produit_nom
+    from .equipements import classer_produit_nom, role_range
 
-    declare = ligne.role_devis or getattr(getattr(ligne, 'produit', None), 'role_devis', None)
+    declare = role_range(ligne) or getattr(getattr(ligne, 'produit', None), 'role_devis', None)
     return role_effectif(declare, None, ligne.designation or '', classer_nom=classer_produit_nom)[0]
 
 

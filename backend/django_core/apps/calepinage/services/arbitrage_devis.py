@@ -15,6 +15,7 @@ import json
 
 from django.db import transaction
 
+from . import arbitrage_pompage
 from .valeurs import nombre
 
 GARDER_DEVIS = 'devis'
@@ -24,7 +25,8 @@ GARDER_CALEPINAGE = 'calepinage'
 ROLE_ONDULEUR_RESEAU = 'onduleur_reseau'
 ROLE_ONDULEUR_HYBRIDE = 'onduleur_hybride'
 
-LIBELLES = {'onduleur': 'Onduleur', 'panneau': 'Panneaux', 'batterie': 'Batterie'}
+LIBELLES = {'onduleur': 'Onduleur', 'pompe': 'Pompe', 'variateur': 'Variateur', 'panneau': 'Panneaux',
+            'batterie': 'Batterie'}
 
 GESTE_ONDULEUR = '« Garder le devis » désigne cet onduleur dans le calepinage.'
 GESTE_ONDULEUR_A_LA_MAIN = ('Le devis ne désigne pas un onduleur unique du catalogue : choisissez-le à l’étape '
@@ -39,10 +41,22 @@ GESTE_BATTERIE_ABSENTE = ('« Garder le devis » désigne cette batterie dans le
 GESTE_BATTERIE_ABSENTE_A_LA_MAIN = ('Le devis ne désigne pas une batterie unique du catalogue : choisissez-la à '
                                     'l’étape Électrique, ou gardez le calepinage puis mettez à jour le devis : elle en '
                                     'sera retirée.')
+#: Lot 90 (B46) — l'onduleur du calepinage est hybride : la mise à jour garde la batterie (D-ACAL-159), le geste
+#: ne promet donc pas de la retirer.
+SANS_BATTERIE_IMPOSSIBLE = ('L’onduleur désigné au calepinage (« %s ») est hybride : le devis le vend avec une '
+                            'batterie. Pour un projet sans batterie, désignez d’abord un onduleur réseau à l’étape '
+                            'Électrique.')
+#: Lot 90 (B48) — la mise à jour garde une batterie au prix ou à la quantité saisis à la main (QJR556, D12) : la
+#: question revenait sans fin, et l'onduleur réseau devenait hybride. On le dit avant.
+BATTERIE_A_LA_MAIN = ('« %s » porte un prix ou une quantité saisis à la main : la mise à jour ne la retirera pas. Pour '
+                      'un projet sans batterie, supprimez d’abord cette ligne du devis.')
 AUCUNE_BATTERIE = 'aucune batterie'
 
 PHRASE = ('Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : %s. Le contrôle électrique '
           'juge ceux du calepinage tant que vous n’avez pas choisi.')
+PHRASE_POMPAGE = ('Le devis en brouillon et le dimensionnement du pompage ne portent pas les mêmes éléments : %s. '
+                  'Dites lequel garder.')
+PHRASE_CHOIX_NOTE = 'Votre choix est noté. Le devis et le calepinage portent toujours un matériel différent : %s.'
 ALERTE = ('Ce contrôle juge les éléments du calepinage (%s) ; ils diffèrent de ceux du devis en brouillon. '
           'Choisissez lequel garder.')
 MESSAGE_PERIME = ('Le devis ou le calepinage a changé depuis l’affichage : relisez les différences, puis '
@@ -51,7 +65,7 @@ MESSAGE_RIEN_A_REPRENDRE = ('Aucun de ces éléments ne peut être repris du dev
                             'calepinage, ou mettez à jour le devis.')
 MESSAGE_CHOIX = 'Choisissez « devis » ou « calepinage ».'
 MESSAGE_CHOIX_VIDE = 'Choisissez « devis » ou « calepinage » pour chaque article affiché.'
-MESSAGE_CHOIX_INCONNU = '« %s » n’est pas un article à choisir : onduleur, panneau ou batterie.'
+MESSAGE_CHOIX_INCONNU = '« %s » n’est pas un article à choisir : onduleur, pompe, variateur, panneau ou batterie.'
 MESSAGE_CHOIX_COTE = '%s : choisissez « devis » ou « calepinage ».'
 MESSAGE_CHOIX_SANS_ECART = '%s : le devis et le calepinage sont d’accord, il n’y a rien à choisir.'
 MESSAGE_CHOIX_MANQUANT = '%s : dites aussi ce que vous gardez, le devis ou le calepinage.'
@@ -157,6 +171,8 @@ def _reprise(element, devis, calepinage, seules=True):
     if element == 'panneau':
         return False, GESTE_PANNEAUX
     unique = seules and bool(devis) and devis['produit'] is not None
+    if element in arbitrage_pompage.ELEMENTS.values():
+        return arbitrage_pompage.reprise(element, unique)
     if element == 'onduleur':
         return unique, GESTE_ONDULEUR if unique else GESTE_ONDULEUR_A_LA_MAIN
     if devis is None:
@@ -192,7 +208,7 @@ def _comparer(lignes, retenus, ligne_comparee=lambda element, retenu: None):
 def _element_du_role(role):
     from core.product_roles import est_onduleur_devis
 
-    return 'onduleur' if est_onduleur_devis(role) else role if role in LIBELLES else None
+    return 'onduleur' if est_onduleur_devis(role) else role if role in ('panneau', 'batterie') else None
 
 
 def _le_nom_seul_dit_batterie(ligne):
@@ -304,14 +320,19 @@ def _ecarts(calepinage, devis, *, entree=None, layout=None):
     from .ecart_devis import ligne_comparee_au_calepinage  # la porte de ventes (cliquet des imports croisés)
     from .electrique import entree_stockee
 
-    lignes = _lignes_du_devis(devis)
+    lignes, pompage = _lignes_du_devis(devis), arbitrage_pompage.lignes_du_pompage(devis)
+    layout_juge = calepinage.roof_layout if layout is None else layout
+    if pompage is not None:  # D-ACAL-322 — un pompage ne propose jamais d'onduleur ni de batterie
+        lignes = [ligne for ligne in lignes if ligne['element'] == 'panneau'] + pompage
+        return arbitrage_pompage.avec_le_choix(calepinage, _comparer(lignes, {
+            'panneau': _panneaux_retenus(calepinage, layout_juge),
+            **arbitrage_pompage.retenus_du_pompage(calepinage, pompage)}))
     if not lignes:
         return []
     a_chaud = entree is not None or layout is not None
     entree = entree_stockee(calepinage) if entree is None else entree
-    layout = calepinage.roof_layout if layout is None else layout
     return _comparer(lignes, {'onduleur': _onduleur_retenu(calepinage, entree, a_chaud),
-                              'panneau': _panneaux_retenus(calepinage, layout),
+                              'panneau': _panneaux_retenus(calepinage, layout_juge),
                               'batterie': _batterie_retenue(calepinage, entree)},
                      lambda element, retenu: ligne_comparee_au_calepinage(devis, element, retenu['produit'],
                                                                           retenu['designation']))
@@ -338,6 +359,16 @@ def _avec_caracteristiques(company, ecarts):
     return [{**ecart, 'devis': cote(ecart['devis']), 'calepinage': cote(ecart['calepinage'])} for ecart in ecarts]
 
 
+def _phrase(ecarts):
+    """La question posée ; une fois la pompe et le variateur choisis, le choix noté est dit (le devis, lui, n'a pas
+    changé). ``None`` sans écart."""
+    if not ecarts:
+        return None
+    modele = (PHRASE if not any('choisi' in ecart for ecart in ecarts)
+              else PHRASE_CHOIX_NOTE if all(ecart.get('choisi') for ecart in ecarts) else PHRASE_POMPAGE)
+    return modele % ', '.join(ecart['libelle'].lower() for ecart in ecarts)
+
+
 def ecarts_avec_le_devis(calepinage, user):
     """Le document servi (contrat ``calepinage_ecarts_devis.json``). Lecture PURE, sans aucun prix."""
     from .devis import lit_les_devis
@@ -350,17 +381,18 @@ def ecarts_avec_le_devis(calepinage, user):
         return servi
     if not lit_les_devis(user):
         return {**servi, 'motif': MOTIF_LECTURE_VENTES}
-    ecarts = _ecarts(calepinage, devis)
-    noms = ', '.join(ecart['libelle'].lower() for ecart in ecarts)
+    ecarts = _dire_la_batterie_gardee(calepinage, devis, _ecarts(calepinage, devis))
     return {**servi, 'ecarts': _avec_caracteristiques(calepinage.company, ecarts),
             'devis': {'id': devis.pk, 'reference': devis.reference},
-            'phrase': PHRASE % noms if ecarts else None, 'jeton': _jeton(ecarts),
+            'phrase': _phrase(ecarts), 'jeton': _jeton(ecarts),
             'onduleur_du_devis': onduleur_du_devis_sur_la_pose(devis, calepinage)}
 
 
 def _signaler_au_verdict(evaluation, ecarts):
     """Le verdict électrique DIT qu'il juge les éléments du calepinage : une alerte, et « conforme » devient
     « alerte ». « bloquant » et « indetermine » restent ; seul le calepinage est nommé (aucun détail du devis)."""
+    # Le contrôle électrique ne juge ni la pompe ni le variateur : la carte seule pose leur question.
+    ecarts = [ecart for ecart in ecarts if ecart['element'] not in arbitrage_pompage.ELEMENTS.values()]
     if not ecarts:
         return evaluation
     noms = ', '.join((ecart['calepinage']['designation'] or ecart['libelle'].lower()) if ecart['calepinage']
@@ -383,7 +415,7 @@ def _reprises_du_devis(ecarts, batterie_stockee):
     """L'entrée électrique à enregistrer pour « Garder le devis ». Fonction PURE ; ``{}`` : rien à reprendre."""
     donnees = {}
     for ecart in ecarts:
-        if not ecart['reprise_possible']:
+        if not ecart['reprise_possible'] or ecart['element'] in arbitrage_pompage.ELEMENTS.values():
             continue
         devis = ecart['devis']
         quantite = (devis or {}).get('quantite')
@@ -453,21 +485,79 @@ def _choix_par_article(ecarts, garde):
     return dict(garde)
 
 
-def _refuser_l_hybride_sans_batterie(calepinage, ecarts, choix):
-    """Un choix MÊLÉ qui garde l'onduleur hybride d'un côté et l'absence de batterie de l'autre : la mise à jour
-    composerait une batterie quand même (D-ACAL-159). On le dit avant, au lieu de ne pas suivre le choix."""
+def _hybride(company, identifiant):
+    """Le nom du produit ``identifiant`` quand c'est un onduleur hybride de la société, sinon ``None``."""
     from .produits_de_page import get_produit_scoped, specs_for_produit
     from .ratio_devis import famille_de_l_onduleur, onduleur_designe_est_hybride
 
+    produit = get_produit_scoped(company, identifiant) if identifiant not in (None, '') else None
+    hybride = produit is not None and onduleur_designe_est_hybride(
+        specs_for_produit(produit), produit.nom, famille_de_l_onduleur(produit))
+    return produit.nom if hybride else None
+
+
+def _hybride_mis_au_devis(calepinage, devis):
+    """Lot 90 (B46) — le nom de l'hybride désigné que la mise à jour de CE devis pose avec une batterie
+    (D-ACAL-159) ; ``None`` quand le devis ne suit pas les désignations."""
+    from .devis import _onduleur_designe, devis_suit_les_designations
+
+    if devis is None or not devis_suit_les_designations(devis):
+        return None
+    return _hybride(calepinage.company, (_onduleur_designe(calepinage) or {}).get('produit_id'))
+
+
+def _batterie_saisie_a_la_main(devis):
+    """Lot 90 (B48) — la désignation d'une batterie du devis que la mise à jour CONSERVE, sinon ``None`` : mêmes
+    conditions que ``apps.ventes`` (``domain/resynchro_batterie.retirer_les_batteries``, ``lignes.prix_negocie``)."""
+    if devis is None:
+        return None
+    batteries = {ligne['pk'] for ligne in _lignes_du_devis(devis) if ligne['element'] == 'batterie'}
+    for ligne in devis.lignes.filter(pk__in=batteries).select_related('produit').order_by('ordre', 'pk'):
+        catalogue = getattr(ligne.produit, 'prix_vente', None)
+        if (ligne.quantite_manuelle or ligne.prix_manuel or ligne.remise or not catalogue
+                or ligne.prix_unitaire != catalogue):
+            return ligne.designation or 'ligne sans désignation'
+    return None
+
+
+def _batterie_non_retiree(calepinage, devis):
+    """La phrase qui dit pourquoi « sans batterie » ne serait pas suivi par la mise à jour ; ``None`` sinon."""
+    hybride = _hybride_mis_au_devis(calepinage, devis)
+    if hybride:
+        return SANS_BATTERIE_IMPOSSIBLE % hybride
+    a_la_main = _batterie_saisie_a_la_main(devis)
+    return BATTERIE_A_LA_MAIN % a_la_main if a_la_main else None
+
+
+def _dire_la_batterie_gardee(calepinage, devis, ecarts):
+    """Le geste de la batterie que seul le devis porte, sans promettre un retrait que la mise à jour ne fera pas.
+    Lot 90 (B61) — ``calepinage_refuse`` : la raison, quand « aucune batterie » serait TOUJOURS refusé (aucun autre
+    onduleur à choisir) ; l'écran n'offre alors pas ce côté."""
+    seule = [ecart for ecart in ecarts if ecart['element'] == 'batterie' and ecart['calepinage'] is None]
+    suite = _batterie_non_retiree(calepinage, devis) if seule else None
+    autre_onduleur = any(ecart['element'] == 'onduleur' for ecart in ecarts)
+    for ecart in seule if suite else ():
+        ecart['geste'] = f'{GESTE_BATTERIE} {suite}' if ecart['reprise_possible'] else suite
+        if not autre_onduleur:
+            ecart['calepinage_refuse'] = suite
+    return ecarts
+
+
+def _refuser_l_hybride_sans_batterie(calepinage, ecarts, choix):
+    """Un choix qui garde un onduleur hybride et l'absence de batterie : la mise à jour composerait une batterie
+    quand même (D-ACAL-159). On le dit avant, au lieu de ne pas suivre le choix. Lot 90 (B46) : y compris quand
+    l'onduleur n'est pas en écart, ou que les deux viennent du calepinage."""
     vus = {ecart['element']: ecart for ecart in ecarts}
-    if (not {'onduleur', 'batterie'} <= set(vus) or choix['onduleur'] == choix['batterie']
-            or vus['batterie'][choix['batterie']] is not None):
+    if 'batterie' not in vus or vus['batterie'][choix['batterie']] is not None:
         return
-    garde = vus['onduleur'][choix['onduleur']] or {}
-    produit = get_produit_scoped(calepinage.company, garde['produit']) if garde.get('produit') else None
-    if produit is not None and onduleur_designe_est_hybride(specs_for_produit(produit), produit.nom,
-                                                            famille_de_l_onduleur(produit)):
-        raise ArbitrageRefuse(MESSAGE_HYBRIDE_SANS_BATTERIE % produit.nom, champ='garde')
+    if 'onduleur' in vus and choix['onduleur'] != choix['batterie']:
+        nom = _hybride(calepinage.company, (vus['onduleur'][choix['onduleur']] or {}).get('produit'))
+        if nom:
+            raise ArbitrageRefuse(MESSAGE_HYBRIDE_SANS_BATTERIE % nom, champ='garde')
+    elif choix['batterie'] == GARDER_CALEPINAGE:
+        raison = _batterie_non_retiree(calepinage, _brouillon_a_arbitrer(calepinage))
+        if raison:
+            raise ArbitrageRefuse(raison, champ='garde')
 
 
 @transaction.atomic
@@ -493,7 +583,8 @@ def arbitrer(calepinage, garde, jeton, *, user):
     du_devis, du_calepinage = ([ecart for ecart in vus['ecarts'] if choix[ecart['element']] == cote]
                                for cote in (GARDER_DEVIS, GARDER_CALEPINAGE))
     donnees = _reprises_du_devis(du_devis, entree_stockee(calepinage).get('batterie'))
-    if du_devis and not donnees:
+    note = arbitrage_pompage.ranger_le_choix(calepinage, vus['ecarts'], choix)
+    if du_devis and not donnees and not note:
         raise ArbitrageRefuse(MESSAGE_RIEN_A_REPRENDRE, champ='garde')
     if du_calepinage and not onduleur_designe_a_la_main(calepinage):
         # La resynchronisation ne porte au devis qu'un onduleur DÉSIGNÉ : celui qui est jugé le devient.

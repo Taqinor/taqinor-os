@@ -312,12 +312,12 @@ def _panneaux_variantes(lignes) -> bool:
     d'options DIFFÉRENTES — il ne décrit plus aucune option. Même classifieur
     que le compte (désignation ET nom du produit lié).
     """
+    from apps.ventes.domain.classe_ligne import comme_envoye
     for li in lignes:
         if not _variante_de_ligne(li):
             continue
-        produit = getattr(li, "produit", None)
-        if _is_panel(getattr(li, "designation", "") or "",
-                     getattr(produit, "nom", "") or ""):
+        if _is_panel(getattr(li, "designation", "") or "", getattr(getattr(li, "produit", None), "nom", "") or "",
+                     prestation_exclue=not comme_envoye(li, None)):
             return True
     return False
 
@@ -1642,6 +1642,8 @@ def build_quote_data(devis, pdf_options=None) -> dict:
         "layout_stale": layout_stale,
         "layout_nb_panneaux": layout_nb_panneaux or None,
         "prod_kwh": roi["prod_kwh"],
+        # ACAL999 — les 12 mois de la base servie (pose simulée ou dessinée) ; clé absente sans elle.
+        **({"prod_profil_mensuel": roi["prod_profil_mensuel"]} if roi.get("prod_profil_mensuel") else {}),
         # F1/L-2OPT — production de CHAQUE option (elle dérive du kWc, qui peut
         # diverger). Égales sur tout l'existant ; le format une page y lit la
         # production de SA branche au lieu de celle de l'option mise en avant.

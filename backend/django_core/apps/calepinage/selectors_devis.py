@@ -20,6 +20,8 @@ MOTIF_SURFACES = ('une surface posée n’a pas été simulée : '
 #: ACAL1008 — rien d'une conception « rapide » (ACAL1006) ne sort côté client.
 MOTIF_CONCEPTION_RAPIDE = ("conception rapide non vérifiée : "
                            "enregistrez-la dans l'atelier")
+MOTIF_AUCUN_LIEN = 'aucun calepinage lié'
+MOTIF_AUCUNE_SIMULATION = 'aucune simulation du calepinage'
 
 
 def conception_rapide(calepinage):
@@ -231,6 +233,15 @@ def _productible_pose_servi(devis_id, company, *, tolerance_kwc_ratio):
     return productible_pose_du_calepinage(
         calepinage, variante=variante,
         tolerance_kwc_ratio=tolerance_kwc_ratio)
+
+
+def motif_sans_pose(devis_id, company):
+    """Lot 90, A12 — pourquoi :func:`productible_pose_servi` ne rend rien : aucun calepinage lié, une conception
+    rapide, ou un calepinage LIÉ dont la pose n'est pas simulée (il se disait « aucun calepinage lié »)."""
+    calepinage = _calepinage_lisible_pour_devis(devis_id, company)
+    if calepinage is None:
+        return MOTIF_AUCUN_LIEN
+    return MOTIF_CONCEPTION_RAPIDE if conception_rapide(calepinage) else MOTIF_AUCUNE_SIMULATION
 
 
 def _reseau_interdit(fournisseur):
@@ -525,3 +536,19 @@ def prefetch_lignes_avec_produit():
     from apps.ventes.selectors_listes import prefetch_lignes_avec_produit as prefetch
 
     return prefetch()
+
+
+def document_du_devis_lie(devis):
+    """Lot 90, C14 — le document courant du calepinage lié DIRECTEMENT à ``devis``, aux surfaces que ce devis chiffre
+    (celui que « Mettre à jour le devis » lui jouerait) ; ``None`` sans lien direct ni pose. Lecture seule."""
+    from .selectors import calepinage_du_devis
+    from .services.devis import DevisRefuse, _layout_des_surfaces, _selection_du_devis
+
+    calepinage = calepinage_du_devis(devis.pk, devis.company)
+    layout = getattr(calepinage, 'roof_layout', None)
+    if calepinage is None or calepinage.devis_id != devis.pk or not isinstance(layout, dict) or not layout:
+        return None
+    try:
+        return _layout_des_surfaces(layout, _selection_du_devis(devis, calepinage))
+    except DevisRefuse:  # la sélection écrite au devis ne désigne plus aucune surface posée
+        return None

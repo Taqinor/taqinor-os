@@ -2,7 +2,7 @@
    COMMITTÉ `installations/calepinage_plan_pose.json` ; le cache de lecture est
    le VRAI `createReadCache` sur un magasin mémoire (IndexedDB absente ici). */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 const api = vi.hoisted(() => ({ getPlanPose: vi.fn() }))
@@ -19,7 +19,7 @@ const PLAN = exempleContrat('installations', 'calepinage_plan_pose')
 const SANS_PLAN = exempleContrat('installations', 'calepinage_plan_pose', 'exemple_sans_plan')
 
 beforeEach(async () => { await readCache.vider() })
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks() })
 
 describe('PlanPoseTerrain (ACAL589)', () => {
   it('en ligne : le SVG dans une <img> data:, jamais injecté dans le DOM', async () => {
@@ -48,7 +48,41 @@ describe('PlanPoseTerrain (ACAL589)', () => {
       .toContain(encodeURIComponent(PLAN.plan_pose_svg))
   })
 
+  it('lot 90 — la feuille garde sa taille (jamais ramenée au téléphone) et s’agrandit à deux doigts dans son cadre', async () => {
+    api.getPlanPose.mockResolvedValue({ data: PLAN })
+    render(<PlanPoseTerrain installationId={4} />)
+    const image = await screen.findByTestId('plan-pose-image')
+    Object.defineProperty(image, 'naturalWidth', { value: 1587 })
+    fireEvent.load(image)
+    expect(image.style.maxWidth).toBe('none')
+    expect(image.style.width).toBe('1587px')
+    const cadre = screen.getByTestId('plan-pose-cadre')
+    const doigts = (d) => [{ clientX: 0, clientY: 0 }, { clientX: d, clientY: 0 }]
+    fireEvent.touchStart(cadre, { touches: doigts(100) })
+    // Le geste est retenu par le cadre : la page, elle, ne s'agrandit pas.
+    expect(fireEvent.touchMove(cadre, { touches: doigts(200) })).toBe(false)
+    expect(image.style.width).toBe('3174px')
+    fireEvent.touchEnd(cadre, { touches: [] })
+    fireEvent.click(screen.getByRole('button', { name: 'Réduire' }))
+    expect(image.style.width).toBe('2116px')
+  })
+
+  it('lot 90 — en ligne mais sans réponse : le serveur n’a pas répondu, jamais « réseau coupé »', async () => {
+    api.getPlanPose.mockRejectedValue(new Error('timeout'))
+    render(<PlanPoseTerrain installationId={9} />)
+    const message = await screen.findByTestId('plan-pose-indisponible')
+    expect(message).toHaveTextContent('le serveur n’a pas répondu')
+    expect(message).not.toHaveTextContent('réseau coupé')
+  })
+
+  it('lot 90 — un refus motivé dit SON motif', async () => {
+    api.getPlanPose.mockRejectedValue({ response: { status: 403, data: { detail: 'Votre rôle ne permet pas de lire ce plan.' } } })
+    render(<PlanPoseTerrain installationId={9} />)
+    expect(await screen.findByTestId('plan-pose-indisponible')).toHaveTextContent('Votre rôle ne permet pas de lire ce plan.')
+  })
+
   it('réseau coupé sans plan jamais ouvert : le dit, aucun plan inventé', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     api.getPlanPose.mockRejectedValue(new Error('Network Error'))
     render(<PlanPoseTerrain installationId={5} />)
     expect(await screen.findByTestId('plan-pose-indisponible')).toHaveTextContent('réseau coupé')

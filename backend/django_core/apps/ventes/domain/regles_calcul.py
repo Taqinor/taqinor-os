@@ -739,6 +739,32 @@ def drapeaux_mise_en_avant(devis) -> dict:
     return {'mise_en_avant_meme_base': True}
 
 
+def instant_barres_de_la_pose():
+    """Lot 90 (ACAL999) — l'instant RÉEL où les 12 barres de production ont commencé à suivre les
+    mois de la pose ; ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_barres_de_la_pose as lire
+    return lire()
+
+
+def barres_de_la_pose_ouvertes(devis) -> bool:
+    """Lot 90 (ACAL999, « devis déjà envoyés : inchangés ») — les 12 barres de production (page du
+    client et PDF) suivent-elles les mois de la pose réelle ? Un devis sorti du brouillon avant
+    :func:`instant_barres_de_la_pose` garde les barres reçues, donc l'empreinte de son PDF."""
+    return not _sorti_du_brouillon_avant(devis, instant_barres_de_la_pose)
+
+
+def instant_prestation_jamais_panneau():
+    """Lot 90, C8 — l'instant RÉEL où une prestation a cessé de compter des panneaux ; ``None`` : pas encore."""
+    from apps.ventes.selectors_deploiement import instant_prestation_jamais_panneau as lire
+    return lire()
+
+
+def prestation_jamais_panneau_ouverte(devis) -> bool:
+    """Lot 90, C8 (« devis déjà envoyés : inchangés ») — une ligne « Nettoyage des panneaux » cesse-t-elle de
+    compter des panneaux ? Un devis sorti du brouillon avant garde les chiffres que son client a reçus."""
+    return not _sorti_du_brouillon_avant(devis, instant_prestation_jamais_panneau)
+
+
 def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
     """Les drapeaux de rendu « nouveaux rendus seulement » posés par le builder
     (D-ACAL-102, D-ACAL-111 à 114, lot 8 : :func:`drapeaux_pdf_2611`,

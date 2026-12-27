@@ -146,15 +146,16 @@ export function deuxOptionsDeclarees(lines, { scenario, produits } = {}) {
 // et de builder.py `_repartir_options` : une ligne DÉCLARÉE tranche seule,
 // sinon rôle puis mots-clés), privées — sur un VRAI devis à deux options
 // (QJR402/QJR300, ERR-QAH-VENTES-TOTAL-DIVERGENCE-CREATION) — des accessoires
-// Huawei orphelins (QF9). Un devis mono-option garde TOUTES ses lignes de
-// panier, comportement historique inchangé. Jamais l'union des deux paniers.
+// Huawei orphelins (QF9). Lot 90 (B67) — un devis à UNE option (pompage compris) garde TOUTES ses lignes, comme
+// `argent._totaux_canoniques` : le filtre écartait la batterie d'un devis agricole, le total affiché perdait son prix.
+// Sans scénario passé (l'éditeur le déclare toujours), le panier d'hier.
 export function lignesDeLOption(lines, option, { scenario, produits } = {}) {
   const comptees = (lines || []).filter(ligneCompteDansTotaux)
-  const panier = option === 'avec'
-    ? comptees.filter(l => appartientAuPanierAvec(l, produits))
-    : comptees.filter(l => appartientAuPanierSans(l, produits))
-  return deuxOptionsDeclarees(comptees, { scenario, produits })
-    ? _retirerAccessoiresHuawei(panier, produits) : panier
+  const deux = deuxOptionsDeclarees(comptees, { scenario, produits })
+  if (scenario && !deux) return comptees
+  const dansLePanier = option === 'avec' ? appartientAuPanierAvec : appartientAuPanierSans
+  const panier = comptees.filter(l => dansLePanier(l, produits))
+  return deux ? _retirerAccessoiresHuawei(panier, produits) : panier
 }
 
 // `options.scenario` (facultatif) — le scénario DÉCLARÉ par l'écran. Absent :

@@ -134,7 +134,7 @@ describe('CALX64 — le tapis d’une année complète', () => {
 
     const legende = await screen.findByTestId('cal-tapis-legende')
     expect(legende).toHaveTextContent('kW')
-    expect(legende).toHaveTextContent('365 jour(s)')
+    expect(legende).toHaveTextContent('365 jours')
     expect(legende).toHaveTextContent('24 heures')
   }, 30_000)
 
