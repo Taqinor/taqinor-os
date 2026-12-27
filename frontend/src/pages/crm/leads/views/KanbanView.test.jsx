@@ -9,6 +9,7 @@ import { ConfirmProvider } from '../../../../providers/ConfirmProvider'
 import { refusEtape } from '../../../../features/crm/raisonsFroid'
 import reportingApi from '../../../../api/reportingApi'
 import { resetProbabilitesEtape } from '../useProbabilitesEtape'
+import { mockMatchMedia } from '../../../../test/matchMedia'
 // Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
 import contratProbas from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
 
@@ -641,5 +642,63 @@ describe('KanbanView — une sélection en cours révèle la case de toutes les 
     expect(screen.getByRole('checkbox', { name: 'Sélectionner Echo' })).not.toBeChecked()
     rerender(vue(new Set()))
     expect(actives()).toEqual([false, false])
+  })
+})
+
+describe('KanbanView — au doigt', () => {
+  const fiches = () => [lead({ id: 31, nom: 'Delta', stage: NEW_STAGE })]
+  const matchMediaOrigine = window.matchMedia
+  afterEach(() => {
+    window.matchMedia = matchMediaOrigine
+    delete HTMLElement.prototype.onscrollend
+    delete navigator.vibrate
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  // Seuls les événements « pointer » sont émis : un capteur qui les écoute
+  // soulèverait la carte au début d'un balayage.
+  it('un balayage (événements pointer tactiles) ne soulève jamais la carte', async () => {
+    const { container } = render(<KanbanView leads={fiches()} users={[]} />)
+    const carte = screen.getByText('Delta').closest('[data-lead-id]')
+    const doigt = { pointerType: 'touch', isPrimary: true, button: 0, clientY: 50 }
+    fireEvent.pointerDown(carte, { ...doigt, clientX: 100 })
+    fireEvent.pointerMove(document, { ...doigt, clientX: 160 })
+    await act(() => new Promise((r) => { setTimeout(r, 60) }))
+    expect(document.querySelector('.kb-drag-overlay')).toBeNull()
+    expect(container.querySelector('.kb-drag-source')).toBeNull()
+    fireEvent.pointerUp(document, { ...doigt, clientX: 160 })
+  })
+
+  function monterPager(tactile) {
+    mockMatchMedia(tactile)
+    HTMLElement.prototype.onscrollend = null
+    navigator.vibrate = vi.fn()
+    const ecoutes = vi.spyOn(HTMLElement.prototype, 'addEventListener')
+    const { container } = render(<KanbanView leads={fiches()} users={[]} />)
+    const board = container.querySelector('.kb-board')
+    fireEvent(board, new Event('scrollend'))
+    return { board, ecoutes }
+  }
+
+  it('pointeur grossier : un souffle de 5 ms quand le pager se pose, écouteur passif', () => {
+    const { ecoutes } = monterPager(true)
+    expect(navigator.vibrate).toHaveBeenCalledWith(5)
+    expect(ecoutes).toHaveBeenCalledWith('scrollend', expect.any(Function), { passive: true })
+  })
+
+  it('pointeur fin : aucune vibration', () => {
+    monterPager(false)
+    expect(navigator.vibrate).not.toHaveBeenCalled()
+  })
+
+  it('sans `navigator.vibrate`, la pose ne lève rien', () => {
+    const { board } = monterPager(true)
+    delete navigator.vibrate
+    const erreurs = vi.fn()
+    window.addEventListener('error', erreurs)
+    fireEvent(board, new Event('scrollend'))
+    window.removeEventListener('error', erreurs)
+    expect(erreurs).not.toHaveBeenCalled()
   })
 })

@@ -11,8 +11,8 @@ import { fuseauMaroc } from '../../../../lib/dateLocale'
 import { NEW_STAGE, CONTACTED_STAGE, CANAL_LABELS, TYPE_INSTALLATION_LABELS } from '../../../../features/crm/stages'
 
 vi.mock('../PerduPopover', async (original) => {
-  const reel = await original()
-  return { default: vi.fn((props) => <reel.default {...props} />) }
+  const { default: Reel } = await original()
+  return { default: vi.fn((props) => <Reel {...props} />) }
 })
 
 afterEach(() => { cleanup(); vi.useRealTimers() })
@@ -316,5 +316,53 @@ describe('LeadCard — prochaine touche de cadence', () => {
     monterLe({ prochaine_touche_at: 'pas-une-date' })
     expect(badge().textContent).toBe('')
     expect(badge().getAttribute('aria-label')).toMatch(/— null$/)
+  })
+})
+
+describe('LeadCard — au doigt : la carte ne se traîne pas, appeler reste à un geste', () => {
+  it('un balayage latéral ne déplace ni ne modifie rien, et laisse le défilement au navigateur', () => {
+    const r = rappels()
+    monter(fiche({ telephone: '0600000000' }), r)
+    const avant = carte().outerHTML
+    const doigt = (clientX) => ({ touches: [{ clientX, clientY: 40 }], changedTouches: [{ clientX, clientY: 40 }] })
+    for (const cible of [carte(), screen.getByText('Golf Hotel')]) {
+      expect(fireEvent.touchStart(cible, doigt(200))).toBe(true)
+      expect(fireEvent.touchMove(cible, doigt(40))).toBe(true)
+      expect(carte().outerHTML).toBe(avant)
+      expect(fireEvent.touchEnd(cible, doigt(40))).toBe(true)
+    }
+    for (const f of Object.values(r)) expect(f).not.toHaveBeenCalled()
+  })
+
+  it('un seul lien d’appel et un seul lien WhatsApp', () => {
+    monter(fiche({ telephone: '0600000000', whatsapp: '0600000000' }))
+    expect(screen.getAllByRole('link', { name: /^Appeler/ })).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: /^Ouvrir WhatsApp/ })).toHaveLength(1)
+  })
+
+  // La zone repliée se referme au doigt : les actions doivent vivre hors d'elle.
+  it('les actions rapides sont sur la rangée du montant, hors de la zone repliée', () => {
+    monter(fiche({ telephone: '0600000000', whatsapp: '0600000000' }))
+    const actions = screen.getByLabelText('Actions rapides')
+    expect(actions.closest('.kb-card-value')).not.toBeNull()
+    expect(actions.closest('.kb-card-reveal')).toBeNull()
+    for (const nom of [/^Appeler/, /^Ouvrir WhatsApp/]) {
+      expect(actions).toContainElement(screen.getByRole('link', { name: nom }))
+    }
+  })
+
+  it('après un appel, le retour dans l’onglet propose de noter le résultat', () => {
+    monter(fiche({ telephone: '0600000000' }))
+    fireEvent(document, new Event('visibilitychange'))
+    expect(screen.queryByText('Appel terminé — noter le résultat ?')).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: /^Appeler/ }))
+    fireEvent(document, new Event('visibilitychange'))
+    expect(screen.getByText('Appel terminé — noter le résultat ?')).toBeInTheDocument()
+  })
+
+  it('coordonnées masquées : un cadenas à la place des liens', () => {
+    monter(fiche({ pii_masked: true, telephone: null, whatsapp: null }))
+    expect(screen.getByLabelText('Coordonnées masquées (permission PII)')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^(Appeler|Ouvrir WhatsApp)/ })).toBeNull()
   })
 })
