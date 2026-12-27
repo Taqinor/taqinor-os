@@ -1,0 +1,57 @@
+{
+ "appel": "ECR action journal d appel",
+ "compte": "responsable",
+ "corps": {
+  "attachment_filename": null,
+  "attachment_mime": null,
+  "attachment_url": null,
+  "body": "Appel du golden",
+  "bulk": false,
+  "created_at": "<masque>",
+  "field": null,
+  "field_label": null,
+  "id": "activite?#1",
+  "kind": "appel",
+  "new_value": null,
+  "old_value": null,
+  "outcome": "joint",
+  "pinned": false,
+  "user_nom": "golden-ecr-resp"
+ },
+ "journal": [
+  {
+   "body": "Appel du golden",
+   "bulk": false,
+   "field": null,
+   "kind": "appel",
+   "lead": "lead#1",
+   "new_value": null,
+   "old_value": null,
+   "outcome": "joint",
+   "user": "user#1"
+  },
+  {
+   "body": "auto — premier contact",
+   "bulk": false,
+   "field": "stage",
+   "kind": "modification",
+   "lead": "lead#1",
+   "new_value": "Contacté",
+   "old_value": "Nouveau",
+   "outcome": "",
+   "user": "user#1"
+  },
+  {
+   "body": "Étape « Appeler le client — compléter les informations du devis » posée automatiquement à la place du devis — À demander au client avant de chiffrer : facture hiver, ville.",
+   "bulk": false,
+   "field": null,
+   "kind": "note",
+   "lead": "lead#1",
+   "new_value": null,
+   "old_value": null,
+   "outcome": "",
+   "user": null
+  }
+ ],
+ "statut": 201
+}

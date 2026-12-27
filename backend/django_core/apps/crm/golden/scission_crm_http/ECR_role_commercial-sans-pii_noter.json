@@ -1,0 +1,35 @@
+{
+ "appel": "ECR role commercial-sans-pii noter",
+ "compte": "commercial-sans-pii",
+ "corps": {
+  "attachment_filename": null,
+  "attachment_mime": null,
+  "attachment_url": null,
+  "body": "Note du rôle",
+  "bulk": false,
+  "created_at": "<masque>",
+  "field": null,
+  "field_label": null,
+  "id": "activite?#1",
+  "kind": "note",
+  "new_value": null,
+  "old_value": null,
+  "outcome": "",
+  "pinned": false,
+  "user_nom": "golden-ecr-commercial-sans-pii"
+ },
+ "journal": [
+  {
+   "body": "Note du rôle",
+   "bulk": false,
+   "field": null,
+   "kind": "note",
+   "lead": "lead#9",
+   "new_value": null,
+   "old_value": null,
+   "outcome": "",
+   "user": "user#5"
+  }
+ ],
+ "statut": 201
+}

@@ -1,0 +1,15 @@
+{
+ "appel": "ECR role commercial suppression",
+ "compte": "commercial",
+ "corps": {
+  "detail": "Vous n'avez pas la permission d'effectuer cette action.",
+  "error": {
+   "code": "permission_denied",
+   "fields": null,
+   "message": "Vous n'avez pas la permission d'effectuer cette action.",
+   "request_id": "<masque>"
+  }
+ },
+ "journal": [],
+ "statut": 403
+}

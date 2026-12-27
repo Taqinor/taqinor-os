@@ -1,0 +1,77 @@
+{
+ "appel": "ECR liste ordering",
+ "compte": "responsable",
+ "corps": {
+  "count": 16,
+  "next": null,
+  "previous": null,
+  "results": [
+   {
+    "id": "lead#6",
+    "nom": "Prospect Compte 6"
+   },
+   {
+    "id": "lead#7",
+    "nom": "Prospect Compte 7"
+   },
+   {
+    "id": "lead#8",
+    "nom": "Prospect Compte 8"
+   },
+   {
+    "id": "lead#9",
+    "nom": "Prospect Compte 9"
+   },
+   {
+    "id": "lead#3",
+    "nom": "Prospect Fiche Devis"
+   },
+   {
+    "id": "lead#2",
+    "nom": "Prospect Fiche Joint"
+   },
+   {
+    "id": "lead#1",
+    "nom": "Prospect Fiche Neuf"
+   },
+   {
+    "id": "lead#5",
+    "nom": "Prospect Fiche Suivi"
+   },
+   {
+    "id": "lead#16",
+    "nom": "Recherche client_ref"
+   },
+   {
+    "id": "lead#17",
+    "nom": "Recherche client_ref_provisoire"
+   },
+   {
+    "id": "lead#13",
+    "nom": "Recherche email"
+   },
+   {
+    "id": "lead#11",
+    "nom": "Recherche prenom"
+   },
+   {
+    "id": "lead#12",
+    "nom": "Recherche societe"
+   },
+   {
+    "id": "lead#14",
+    "nom": "Recherche telephone"
+   },
+   {
+    "id": "lead#15",
+    "nom": "Recherche ville"
+   },
+   {
+    "id": "lead#10",
+    "nom": "Zone 7700"
+   }
+  ]
+ },
+ "journal": [],
+ "statut": 200
+}
