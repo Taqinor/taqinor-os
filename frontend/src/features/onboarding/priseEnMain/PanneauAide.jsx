@@ -8,6 +8,7 @@ import { telHref, waHref } from '../../../lib/contactLinks'
 import {
   BOUTON, JETONS, OR, PANNEAU, PASTILLE_NOUVEAU, PHRASE_VRAI_CLIENT, TITRE, aFaire, chemin, dateDite, decompte, estTechnicien, heure,
   jour, prenomDe, proposeAide, recouvrirEcran, reglerAide, reste, signalerClic, surUnVraiClient, useMoi,
+  phraseAConfirmer,
 } from './commun'
 import GesteAbsent from './GesteAbsent'
 import Nouvelles from './Nouvelles'
@@ -283,9 +284,11 @@ export function PageGestes({ lire }) {
   const { absent, viser } = useViser()
   if (donnees === undefined) return <p role="status" className="p-6 text-sm">Chargement…</p>
   if (!donnees) return <Navigate to="/apps" replace />
+  const suite = phraseAConfirmer(donnees)
   return (
     <div className={`${JETONS} ${PANNEAU} mx-auto flex max-w-[640px] flex-col gap-4 p-6`}>
       <h1 className={`${TITRE} text-2xl font-bold`}>Tous mes gestes</h1>
+      {suite && <p role="status" className="m-0 text-[15px] font-semibold text-[color:var(--v)]">{suite}</p>}
       {donnees.paliers.filter((p) => p.gestes.length).map((p) => (
         <section key={p.cle} aria-label={p.titre}>
           <h2 className="m-0 mb-2 flex justify-between text-base font-semibold">{p.titre}<span className="text-[13px] text-[color:var(--d)]">{decompte(p.gestes).texte}</span></h2>

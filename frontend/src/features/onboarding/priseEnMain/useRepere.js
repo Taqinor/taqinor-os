@@ -2,13 +2,19 @@
    seul un EXEMPLE le porte — on ne désigne jamais un vrai client pour s'exercer (A6-05, Z28).
    Tant que la réponse n'est pas lue, un vrai dossier n'en porte pas non plus. */
 import useFonctionAllumee from './useFonctionAllumee'
-import { useMoi } from './commun'
+import { phraseAConfirmer, useMoi } from './commun'
 import { lirePriseEnMain } from './priseEnMainApi'
 
 const eteinte = () => null
 
-export default function useRepere() {
+// La pose des repères, et ce qu’il reste à dire une fois les gestes faits : une seule lecture.
+export function useRepereEtSuite() {
   const allumee = useFonctionAllumee()
   const moi = useMoi(allumee ? lirePriseEnMain : eteinte)
-  return (ancre, exemple) => (exemple || !allumee || moi === null || moi?.pret ? ancre : undefined)
+  const poser = (ancre, exemple) => (exemple || !allumee || moi === null || moi?.pret ? ancre : undefined)
+  return [poser, phraseAConfirmer(moi)]
+}
+
+export default function useRepere() {
+  return useRepereEtSuite()[0]
 }

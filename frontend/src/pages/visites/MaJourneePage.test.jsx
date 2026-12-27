@@ -584,6 +584,18 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
 })
 
 describe('Prise en main — tant qu’elle s’exerce, aucune vraie visite ne porte de repère', () => {
+  it('les gestes de la semaine faits : « … doit maintenant confirmer » se lit sur « Ma journée » (A6-04)', async () => {
+    const moi = exempleContrat('onboarding', 'prise_en_main_moi')
+    const paliers = moi.paliers.map((p) => (p.cle === 'ensuite' ? p
+      : { ...p, gestes: p.gestes.map((g) => ({ ...g, etat: 'fait' })) }))
+    lirePriseEnMain.mockResolvedValue({ ...moi, paliers })
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, visites: [] } })
+    rendre()
+    expect(await screen.findByText(
+      `Vos gestes sont faits. ${moi.referent.nom.split(' ')[0]} doit maintenant confirmer que vous êtes prêt.`,
+    )).toBeInTheDocument()
+  })
+
   it('« En route » d’une vraie visite n’est pas désigné', async () => {
     lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi'))
     getMaJournee.mockResolvedValue({ data: JOURNEE })

@@ -13,6 +13,7 @@ import usePriseEnMain from './usePriseEnMain'
 import {
   PASTILLE_NOUVEAU, PHRASE_VRAI_CLIENT, decompte, estTechnicien, marquerFinVue, poserCarteDoree, surUnVraiClient,
   signalerClic, useActionDoree, useFin, heure,
+  phraseAConfirmer,
 } from './commun'
 import { nomEcran } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
@@ -210,10 +211,9 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
   const forme = variante ?? (telephone ? 'journee' : 'bureau')
   const replie = repliChoisi ?? Boolean(donnees.plus_tard_le)
   const nomReferent = referent ? prenomDe(referent.nom) : null
-  // B4-03 — « Aujourd’hui » et « Cette semaine » faits, pas encore « Prêt » : la suite est au référent.
-  const debut = paliers.filter((p) => p.cle !== 'ensuite').flatMap((p) => p.gestes)
-  const aConfirmer = !donnees.pret && nomReferent && debut.length > 0 && debut.every((g) => g.etat !== 'a_faire') && (
-    <p role="status" className="m-0 my-2 text-[15px] font-semibold leading-[21px] text-[color:var(--v)]">Vos gestes sont faits. {nomReferent} doit maintenant confirmer que vous êtes prêt.</p>
+  const suite = phraseAConfirmer(donnees)
+  const aConfirmer = suite && (
+    <p role="status" className="m-0 my-2 text-[15px] font-semibold leading-[21px] text-[color:var(--v)]">{suite}</p>
   )
 
   const plusTard = () => {

@@ -33,7 +33,7 @@ import {
   Navigation, MapPin, Play, Phone, MessageCircle, AlertTriangle, AlertCircle, Clock, Truck, ListTodo,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
-import useRepere from '../../features/onboarding/priseEnMain/useRepere'
+import { useRepereEtSuite } from '../../features/onboarding/priseEnMain/useRepere'
 import PageHeader from '../../components/layout/PageHeader'
 import EtatFileVisites from '../../features/visites/EtatFileVisites'
 import { Badge, Button, Card, Spinner, EmptyState } from '../../ui'
@@ -178,7 +178,7 @@ function heureDe(v) {
 
 export default function MaJourneePage() {
   const navigate = useNavigate()
-  const poser = useRepere()
+  const [poser, suite] = useRepereEtSuite()
   const [journee, setJournee] = useState(null)
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(null)
@@ -491,6 +491,7 @@ export default function MaJourneePage() {
         subtitle={journee?.date ? `Visites du ${jourEnFrancais(journee.date)}` : 'Vos visites terrain'}
       />
       <EtatFileVisites className="mb-3" />
+      {suite && <p role="status" className="mb-3 text-base font-semibold text-foreground">{suite}</p>}
 
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg border border-border p-1" role="group" aria-label="Période affichée">
         {VUES.map((o) => (

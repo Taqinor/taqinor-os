@@ -85,6 +85,14 @@ export function decompte(gestes) {
 }
 export const PASTILLE_NOUVEAU = 'inline-flex h-6 items-center rounded-full bg-[var(--a)] px-2.5 text-xs font-bold text-[color:var(--at)]'
 export const prenomDe = (nom) => (nom ?? '').split(' ')[0]
+// B4-03, A6-04 — « Aujourd’hui » et « Cette semaine » faits, pas encore « Prêt » : la suite est au
+// référent. Une seule phrase pour la carte, « Tous mes gestes » et « Ma journée ».
+export function phraseAConfirmer(donnees) {
+  if (!donnees?.referent || donnees.pret) return null
+  const debut = donnees.paliers.filter((p) => p.cle !== 'ensuite').flatMap((p) => p.gestes)
+  return debut.length && debut.every((g) => g.etat !== 'a_faire')
+    ? `Vos gestes sont faits. ${prenomDe(donnees.referent.nom)} doit maintenant confirmer que vous êtes prêt.` : null
+}
 
 /* Z10 N-09 — validée et rien de nouveau : l'état de fin se voit une fois sur ce poste, puis plus
    de carte (« ? Aide » la garde). Un mot arrivé ensuite se montre une fois à son tour. */

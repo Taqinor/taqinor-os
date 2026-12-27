@@ -260,6 +260,16 @@ describe('AidePosee', () => {
 })
 
 describe('A4-14 — « Tous mes gestes » sans palier vide', () => {
+  it('A6-04 : les gestes de la semaine faits, la page dit qui doit confirmer', async () => {
+    const paliers = moi.exemple.paliers.map((p) => (p.cle === 'ensuite' ? p
+      : { ...p, gestes: p.gestes.map((g) => ({ ...g, etat: 'fait' })) }))
+    const lire = () => Promise.resolve({ ...moi.exemple, paliers, accorde: true })
+    render(<MemoryRouter><PageGestes lire={lire} /></MemoryRouter>)
+    expect(await screen.findByText(
+      `Vos gestes sont faits. ${moi.exemple.referent.nom.split(' ')[0]} doit maintenant confirmer que vous êtes prêt.`,
+    )).toBeInTheDocument()
+  })
+
   it('une section sans geste n’est pas affichée', async () => {
     const paliers = moi.exemple.paliers.map((p) => (p.cle === 'ensuite' ? { ...p, gestes: [] } : p))
     const lire = () => Promise.resolve({ ...moi.exemple, paliers, accorde: true })
