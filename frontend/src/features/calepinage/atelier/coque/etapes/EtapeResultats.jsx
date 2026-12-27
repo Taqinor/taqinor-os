@@ -304,8 +304,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
           {/* R28-3 (ACAL1956) — POURQUOI la pose en donne une autre : la phrase SERVIE (`devis_envoye.raison_ecart`), telle quelle. */}
           {envoye.raison_ecart?.phrase && <p className="cal-res-sourdine" data-zone="raison-ecart">{envoye.raison_ecart.phrase}</p>}
           {/* T4-X7-006 — ce que la révision fait VRAIMENT (`reviser_sur_la_conception`) : une copie du devis, remise sur
-              la conception du lead seulement si elle a changé depuis ce devis ; reliée à la pose, elle est déjà à jour quand
-              aucune ligne ne doit changer (L92J-3), sinon « Resynchroniser » montre les lignes à changer. */}
+              la conception du lead seulement si elle a changé depuis ce devis (L92J-3). */}
           <p className="cal-res-sourdine" data-zone="reviser-explique">
             {plusRecente ? (
               <>

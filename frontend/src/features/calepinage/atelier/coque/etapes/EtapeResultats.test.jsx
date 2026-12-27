@@ -1492,7 +1492,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     await waitFor(() => expect(JSON.parse(screen.getByTestId('lieu').dataset.etat)).toEqual({ versionCreee: { id: 99, reference: 'DEV-V2', version: 2 } }))
   })
 
-  it('T4-X7-006 — la révision est dite telle qu’elle est (copie remise sur la conception ; resynchroniser seulement si la pose change des lignes)', async () => {
+  it('T4-X7-006 — L92J-3 — la révision est dite telle qu’elle est (copie remise sur la conception, d’autres lignes montrées avant)', async () => {
     const bloc = SERVI()
     bloc.devis_envoye.ecart_devis = [LIGNE(), { ...LIGNE(), valeur: 'production_annuelle', devis: 6047, conception: 8198 }]
     servir({ ...JAMAIS(), conception: bloc })

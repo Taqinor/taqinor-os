@@ -1,16 +1,51 @@
-PRÊT À JUGER b4ccce6efa
+PRÊT À JUGER 4a98349b12 (ACAL2173 et S1 ; U1 à U4 en cours)
 
 # Lot 92, cloud A (serveur) : rapport
 
 Branche `lot92/cloud-a-serveur`, avec `origin/dev-lot92` (fe49e6fd9c) fusionnée.
+
+## ACAL2173, jugement de chaque ligne : FAIT, d394ae1503 et 4a98349b12 (D-ACAL-395)
+
+Le verdict de l'ouverture du dossier est rangé sur la ligne quand quelque chose change, et la liste le lit avec la ligne.
+
+| Fini quand | Preuve (`test_calx390_budgets_requetes.py`, sauf mention) |
+|---|---|
+| Même verdict que l'ouverture | Onduleur archivé, sans prix, fiche changée, batterie épuisée, lead triphasé ou à la corbeille : six tests `…_la_ligne_se_dit_perimee`. Inchangé : `test_onduleur_inchange_…`. Sans simulation : `test_sans_simulation_…` |
+| 12 requêtes, 5 s | `test_une_page_de_50_lignes_tient_le_plafond_…`. Mesuré ici : 50 lignes, **10 requêtes, 0,08 s** |
+| La lecture ne calcule rien et ne met rien en file | Même test, et `_carte`, utilisé par tous les cas |
+| Reprise à blanc, puis idempotente | `test_la_reprise_est_a_blanc_par_defaut_puis_idempotente` |
+| Migration réversible | 0047 jouée dans les deux sens sur ma base d'essai (colonne posée, retirée, posée) |
+| Multi-société | `test_sans_simulation_ni_pour_une_autre_societe_…` |
+| Mutant | Verdict rangé ignoré : la ligne redevient « non vérifiée », contrôlé dans les six cas |
+
+- **Quand le verdict est rendu** : après l'enregistrement d'un produit, d'une fiche technique, des gammes, d'un lead, d'un devis ou d'une conception, par la tâche `calepinage.juger_simulations`, qui part 10 s après.
+  Un mouvement de stock ordinaire ne rejuge rien. Coût : 50 dossiers en 6,6 s, dans Celery.
+- **Limite** : une écriture en masse (`update()`) n'émet aucun signal. La ligne reste alors « simulation du JJ/MM » jusqu'à la passe de nuit (3 h 40). L'essai n'a pas de tâches planifiées : cette passe n'y tourne pas.
+- **À jouer après le déploiement**, par société : `python manage.py juger_simulations_rangees --company-id <id>` (à blanc), puis avec `--appliquer`.
+- Un lecteur, un dossier archivé ou figé n'écrivent toujours rien en ouvrant le dossier.
+
+**Contrôles** : les gardes de forme sont vertes. Toute la suite calepinage a tourné (9 760 tests) : deux échecs venaient de mon code, corrigés et rejoués. Les autres existent aussi sans mon code
+(stockage MinIO absent ici, fuseaux et tri de cette machine), comparés à la version d'avant ; pour 24 échecs du deuxième groupe, j'ai seulement lu l'erreur de connexion à MinIO.
+La suite `vitest` entière n'est pas encore finie : les 158 tests ciblés et `npm run lint` sont verts.
+
+## S1, générateur de devis : pages de 50, trois lectures à la fois : 8ee86c2d75
+
+Mesuré en HTTP réel sur 420 leads et 310 clients ; tous restent trouvables.
+
+| | Avant | Après |
+|---|---|---|
+| Demandes | 5 | 16 |
+| Lectures à la fois | 8 au plus | 3 au plus |
+| Octets en tout | 2,9 Mo | 2,9 Mo |
+| Réponse la plus lourde | 866 Ko | 288 Ko |
 
 ## À lire d'abord
 
 - **QUANTITÉ ET PRIX QUI CHANGENT, nouvelles variantes seulement** : devis à deux options de tailles différentes, avec des kits ou des structures communs aux deux. Exemple rejoué : 12 et 14 panneaux,
   14 kits, × 0,8 donne 10 et 11 panneaux ; **12 kits avant, 11 après**. Aucun devis existant ne bouge.
 - Q1 vert, Q2 fermé, une correction pour Q3, deux textes proposés pour Q4.
-- **Une question ouverte pour le fondateur**, sur la date dite par la liste : voir R5. La pente de la fiche sans pan dessiné est répondue (D-ACAL-394).
-- **Pour cloud B** : la phrase de « Réviser le devis » (R1) et les lectures du générateur de devis (R3).
+- La question de R5 est répondue (« Juger chaque ligne ») et construite : voir ACAL2173. La pente de la fiche sans pan dessiné est répondue (D-ACAL-394).
+- S2 : la version de cloud B (7c5bc5a5b8) est gardée, la mienne est retirée.
 - Le chiffre « 78 sur 89 » n'est **pas vérifié** : voir Q4.
 
 ## Q1, `check_forme_code` : vert, 726eff246c
