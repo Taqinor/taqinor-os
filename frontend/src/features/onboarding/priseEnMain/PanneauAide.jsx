@@ -42,8 +42,8 @@ function etatDit(g) {
   return jour(g.fait_le) === jour(new Date().toISOString()) ? `Fait à ${heure(g.fait_le)}` : `Fait ${jour(g.fait_le)}`
 }
 
-function Geste({ geste, courant, onAller }) {
-  const [ouvert, setOuvert] = useState(false)
+function Geste({ geste, courant, onAller, deplie = false }) {
+  const [ouvert, setOuvert] = useState(deplie)
   const fait = geste.etat === 'fait'
   const su = geste.etat === 'sait_deja'
   const rond = 'box-border flex size-6 flex-none items-center justify-center rounded-full'
@@ -103,6 +103,21 @@ const liste = (gestes, courant, onAller) => (
   </ul>
 )
 
+// A6-02 — la suite suit l’ordre des paliers : quand cet écran ne porte aucun geste du palier du
+// « suivant », celui-ci passe devant, avant un geste « Ensuite » d’ici.
+function suiteAilleurs(donnees, ici) {
+  const palier = donnees.paliers.find((p) => p.gestes.some((g) => g.cle === donnees.geste_suivant && reste(g)))
+  if (!palier || palier.gestes.some((g) => reste(g) && ici.some((i) => i.cle === g.cle))) return null
+  return palier.gestes.find((g) => g.cle === donnees.geste_suivant)
+}
+
+const Suite = ({ geste, onAller, classe }) => (
+  <>
+    <h3 className={classe}>Le geste suivant</h3>
+    <ul className="m-0 list-none p-0"><Geste key={geste.cle} geste={geste} courant deplie onAller={onAller} /></ul>
+  </>
+)
+
 const CARTE = 'box-border rounded-[18px] bg-[var(--s)] p-3.5 shadow-[0_8px_24px_rgba(12,19,53,0.07)]'
 const SOUS_TITRE = 'm-0 mb-2 mt-5 text-[17px] font-semibold'
 const sansAccent = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -120,7 +135,8 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
   // Une recherche porte sur TOUS les gestes, pas seulement ceux de cet écran (C04).
   const mots = sansAccent(cherche.trim())
   const trouves = mots ? tous.filter((g) => sansAccent(`${g.titre} ${g.pourquoi} ${g.se_coche_quand}`).includes(mots)) : []
-  const courant = enTete(ici, donnees.geste_suivant)
+  const suite = suiteAilleurs(donnees, ici)
+  const courant = suite ? undefined : enTete(ici, donnees.geste_suivant)
   const { absent, viser } = useViser()
   const aller = (g, clic) => viser(g, clic, onFermer)
   const autres = ici.filter((g) => g !== courant)
@@ -158,6 +174,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
             )}
           </>
         ) : (<>
+          {suite && <Suite geste={suite} onAller={aller} classe={SOUS_TITRE} />}
           <h3 className={SOUS_TITRE}>Les gestes de cet écran</h3>
           {ici.length ? (
             <div className={courant ? CARTE : `${CARTE} !py-1`}>
@@ -250,7 +267,8 @@ export default function PanneauAide({ donnees: recues, ecran, onFermer }) {
 
   const tous = donnees.paliers.flatMap((p) => p.gestes)
   const ici = tous.filter((g) => surCetEcran(g, ecran))
-  const courant = enTete(ici, donnees.geste_suivant)?.cle
+  const suite = suiteAilleurs(donnees, ici)
+  const courant = suite ? undefined : enTete(ici, donnees.geste_suivant)?.cle
   const premier = donnees.paliers.find((p) => p.cle === 'aujourd_hui')
   // A2-10 — « aujourd’hui » ne coiffe que des gestes du jour ; sinon on compte les lignes affichées.
   const duJour = ici.every((g) => premier?.gestes.includes(g))
@@ -264,6 +282,7 @@ export default function PanneauAide({ donnees: recues, ecran, onFermer }) {
       </div>
       <Nouvelles donnees={donnees} className="mt-3 flex-none" />
       {donnees.attente && <p className="m-0 mt-3 text-[13px]">{donnees.attente}</p>}
+      {suite && <Suite geste={suite} onAller={(g, clic) => viser(g, clic, onFermer)} classe="m-0 mb-1 mt-3 text-[13px] font-semibold" />}
       <div className="mb-2 mt-3 flex items-baseline justify-between gap-2 text-[13px]">
         <h3 className="m-0 text-[13px] font-semibold">Les gestes de cet écran</h3>
         {compte && <span className="text-[color:var(--d)]">{compte.total ? <><strong className="text-[color:var(--e)]">{compte.dits} sur {compte.total}</strong>{duJour && ' aujourd’hui'}{compte.aEnvoyer && ` · ${compte.aEnvoyer}`}{compte.annexe && ` · ${compte.annexe}`}</> : compte.annexe}</span>}
