@@ -9,6 +9,7 @@ Run:
         python manage.py test apps.ventes.tests.test_from_layout_endpoint -v 2
 """
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -150,6 +151,62 @@ class TestFromLayoutEndpoint(TestCase):
         self.assertEqual(resp.status_code, 201, resp.data)
         devis = Devis.objects.get(pk=resp.data['id'])
         self.assertEqual(devis.mode_installation, 'residentiel')
+
+    def test_acal927_quarante_huit_affleurants_ne_vendent_que_le_kit_a_720(self):
+        """ACAL927, lot 91 — le kit de fixation tarifé 720 DH HT (prix du fondateur, 27/12) : un devis neuf de 48
+        modules affleurants porte UNE ligne de kit, ni structure ni socle ; total, PDF ; l'envoyé ne bouge pas."""
+        import fitz
+        from django.utils import timezone
+
+        for nom, prix in (('Kit de fixation toiture inclinée', '720'), ('Structures acier', '375'),
+                          ('Socles', '66.67')):
+            Produit.objects.create(company=self.company, nom=nom, sku='927-%s' % nom[:8], prix_vente=Decimal(prix),
+                                   prix_achat=Decimal('1'), quantite_stock=500)
+        taille = {'count': 48, 'kwc': 26.4}
+
+        def creer(affleurant):
+            pan = {'id': 'A', 'label': 'Pan sud', 'result': taille,
+                   'geometry': dict(taille, flush=affleurant, pitchDeg=20, azimuthDeg=180)}
+            corps = dict(SAMPLE_LAYOUT, zones=[pan], areas=[dict(SAMPLE_LAYOUT['areas'][0], roofType='pitched')],
+                         result={'panels': 48, 'kwc': 26.4, 'annualKwh': 40000, 'savings': 30000})
+            resp = self.api.post(FROM_LAYOUT_URL, {'layout': corps, 'lead': self._lead().id}, format='json')
+            self.assertEqual(resp.status_code, 201, resp.data)
+            return Devis.objects.get(pk=resp.data['id'])
+
+        def lignes(devis):
+            return [(li.designation, li.quantite, li.prix_unitaire) for li in devis.lignes.order_by('id')]
+
+        def pdf(devis):
+            rendus = {}
+            with mock.patch('apps.ventes.quote_engine.builder._ensure_pdf_bucket'), \
+                    mock.patch('apps.ventes.utils.pdf._upload_pdf', side_effect=lambda o, k: rendus.update({k: o})), \
+                    mock.patch('apps.ventes.utils.pdf.download_pdf', side_effect=lambda cle: rendus[cle]):
+                rendu = self.api.get('/api/django/ventes/devis/%s/proposal/' % devis.pk)
+            self.assertEqual(rendu.status_code, 200)
+            with fitz.open(stream=rendu.content, filetype='pdf') as doc:
+                return ' '.join(' '.join(page.get_text() for page in doc).split())
+        kit = ('Kit de fixation toiture inclinée', Decimal('48'), Decimal('720'))
+        neuf = creer(True)
+        self.assertEqual(lignes(neuf), [('Onduleur réseau Huawei 5kW Monophasé', Decimal('6'), Decimal('14000')),
+                                        ('Panneau Jinko 550W', Decimal('48'), Decimal('1100')), kit])
+        # 84 000 + 52 800 + 34 560 = 171 360 HT ; TTC arrondi à la centaine.
+        self.assertEqual((neuf.total_ht, neuf.total_ttc), (Decimal('171333.33'), Decimal('205600')))
+        page = pdf(neuf)
+        self.assertIn('%s 48 720,00 20%% 34 560,00' % kit[0], page)
+        self.assertIn('Sous-total HT 171 360,00', page)
+        self.assertNotRegex(page, 'Structure|Socle')
+
+        # Parti avant la règle : structures et socles vendus sur le même toit affleurant.
+        ancien = creer(False)
+        Devis.objects.filter(pk=ancien.pk).update(statut='envoye', regles_calcul=14, date_envoi=timezone.now(),
+                                                  roof_layout=neuf.roof_layout)
+        ancien = Devis.objects.get(pk=ancien.pk)
+        avant = lignes(ancien)
+        self.assertEqual([(nom, nb) for nom, nb, _prix in avant[2:]], [('Structures acier', 48), ('Socles', 96)])
+        page = pdf(ancien)
+        self.assertRegex(page, 'Structures acier 48 375,00.*Socles 96 66,67')
+        self.assertNotIn(kit[0], page)
+        self.assertEqual(lignes(ancien), avant)
 
     def test_client_only_also_works(self):
         client = Client.objects.create(

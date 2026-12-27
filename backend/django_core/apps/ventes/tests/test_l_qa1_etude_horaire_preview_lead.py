@@ -59,6 +59,27 @@ class _LeadPreviewBase(TestCase):
 
 
 class PreviewAvecLeadTests(_LeadPreviewBase):
+    def test_acal1219_une_facture_dans_un_saut_du_tarif_est_dite_au_generateur(self):
+        """ACAL1219, lot 91 — le générateur reçoit les nombres de la phrase « 900 MAD : le calcul retient 831,61 MAD » ;
+        une facture hors saut n'en donne aucun."""
+        lead = Lead.objects.create(company=self.company, nom='Lead', prenom='Saut', telephone='+212600000091',
+                                   ville='Casablanca')
+
+        def sauts(facture, corps):
+            Lead.objects.filter(pk=lead.pk).update(facture_hiver=facture)
+            resp = self.api.post('/api/django/ventes/etude-horaire/preview/', dict(
+                corps, mode_installation='residentiel', dimensionner=False, ville='Casablanca'), format='json')
+            self.assertEqual(resp.status_code, 200, resp.content)
+            self.assertTrue(resp.data['consommation']['kwh_mensuels'])
+            return resp.data['consommation']['detail'].get('montants_dans_un_saut')
+        for chemin, corps in (('fiche du lead', {'lead': lead.id}), ('facture tapée seule', {'facture_hiver': 900})):
+            with self.subTest(chemin=chemin):
+                saut, = sauts(900, corps)
+                self.assertEqual((saut['montant_declare_mad'], saut['montant_retenu_mad'], saut['kwh_mensuel']),
+                                 (900.0, 831.61, 510.0))
+                self.assertGreater(saut['montant_au_dessus_du_saut_mad'], 900)
+        self.assertIsNone(sauts(831.61, {'lead': lead.id}))
+
     def test_lead_seul_pose_occupation_et_equipements_actifs(self):
         """LE BUG LIVE : sans ce correctif, occupation=None et
         equipements_actifs=[] même avec un script d'appel complet."""
