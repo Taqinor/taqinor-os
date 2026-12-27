@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
+import { marquerFicheLue } from '../../../features/crm/workspace/useLeadDraft'
 import fieldLabels from '../../../features/crm/workspace/fieldLabels'
 import jumpToField from '../../../features/crm/workspace/jumpToField'
 import FavoriButton from '../../../features/uxviews/FavoriButton'
@@ -44,7 +45,8 @@ export default function LeadDetailPage() {
     setRefus(false)
     setLead(null)
     crmApi.getLead(id)
-      .then((r) => { if (!cancelled) setLead(r.data) })
+      // L5F-142 — la fiche lue ici est passée au moteur, qui ne la redemande pas à l'ouverture.
+      .then((r) => { if (!cancelled) setLead(marquerFicheLue(r.data)) })
       .catch((err) => {
         if (cancelled) return
         if (err?.response?.status === 404) setNotFound(true)

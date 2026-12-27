@@ -4,13 +4,19 @@
 // LeadDetailPage.
 //
 // Run : npx vitest run src/pages/crm/leads/LeadDetailPage.test.jsx
-import { describe, it, expect, vi, beforeAll } from 'vitest'
+import { StrictMode } from 'react'
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, act, waitFor } from '@testing-library/react'
+import { Provider } from 'react-redux'
+// En premier : neutralise les enfants de la vraie fiche qui liraient le réseau au montage.
+import '../../../test/leadWorkspaceMocks'
+import { makeStore } from '../../../test/leadWorkspaceHarness'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 
 const etat = vi.hoisted(() => ({
   props: null,
+  reelle: false,  // la vraie fiche (L5F-142), sinon la sonde
   devis: {
     id: 77, reference: 'DEV-SIGNE-77', statut: 'envoye', total_ttc: 90000, nb_options: 2,
     date_creation: '2026-09-01', mode_installation: 'industriel',
@@ -25,18 +31,29 @@ vi.mock('../../../api/ventesApi', async (importOriginal) =>
   (await import('../../../test/etendreApi')).etendreApi(importOriginal, {
     getDevis: vi.fn(() => Promise.resolve({ data: { results: [etat.devis] } })),
   }))
-// La fiche elle-même est hors sujet : seul compte ce que la PAGE fait du
-// refus que la fiche lui remonte (`onSigneRefuse`).
-vi.mock('../../../features/crm/workspace/LeadWorkspace', () => ({
-  default: (props) => { etat.props = props; return (
-    <div data-testid="lead-workspace">
-      <div data-nav-id="pro"><button type="button" data-field-anchor="lf-jours-ouverture">Jours d'ouverture</button></div>
-    </div>
-  ) },
-}))
+// La fiche est remplacée par une sonde (seul compte ce que la PAGE fait du refus
+// qu'elle lui remonte, `onSigneRefuse`), sauf quand un cas demande la vraie.
+vi.mock('../../../features/crm/workspace/LeadWorkspace', async (importOriginal) => {
+  const Reelle = (await importOriginal()).default
+  return {
+    default: (props) => {
+      etat.props = props
+      if (etat.reelle) return <Reelle {...props} />
+      return (
+        <div data-testid="lead-workspace">
+          <div data-nav-id="pro"><button type="button" data-field-anchor="lf-jours-ouverture">Jours d'ouverture</button></div>
+        </div>
+      )
+    },
+  }
+})
+vi.mock('../../../features/crm/workspace/ContextRail', () => ({ default: () => null }))
+vi.mock('../../../features/crm/workspace/IdentityRail', () => ({ default: () => null }))
 vi.mock('../../../features/uxviews/FavoriButton', () => ({ default: () => null }))
 
 import LeadDetailPage from './LeadDetailPage'
+import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
+import { resetPrefetchCache, setPrefetched } from '../../../features/crm/workspace/leadPrefetch'
 import crmApi from '../../../api/crmApi'
 
 beforeAll(() => { if (typeof window.matchMedia !== 'function') mockMatchMedia(false) })
@@ -117,5 +134,63 @@ describe('LeadDetailPage — lot 73 (P87-4) lien « ?champ= »', () => {
       </MemoryRouter>,
     )
     await waitFor(() => expect(screen.getByRole('button', { name: "Jours d'ouverture" })).toHaveFocus())
+  })
+})
+
+describe('LeadDetailPage — la fiche n’est lue qu’une fois', () => {
+  const FICHE = { id: 12, nom: 'Alami', prenom: 'Karim', ville: 'Rabat', stage: 'NEW', is_archived: false }
+  const ville = () => document.querySelector('#lf-ville')
+  const parAdresse = (envelopper = (page) => page) => render(envelopper(
+    <Provider store={makeStore()}>
+      <MemoryRouter initialEntries={['/crm/leads/12']}>
+        <Routes><Route path="/crm/leads/:id" element={<LeadDetailPage />} /></Routes>
+      </MemoryRouter>
+    </Provider>,
+  ))
+  // Laisse partir les effets et les promesses qui suivent l'affichage.
+  const calme = () => act(() => new Promise((r) => { setTimeout(r, 50) }))
+  const lectures = () => crmApi.getLead.mock.calls.filter(([id]) => String(id) === '12').length
+
+  beforeEach(() => {
+    etat.reelle = true
+    resetPrefetchCache()
+    crmApi.getLead.mockReset()
+    crmApi.getLead.mockImplementation(() => Promise.resolve({ data: { ...FICHE } }))
+    return () => { etat.reelle = false }
+  })
+
+  it('ouverture par adresse : un seul GET de la fiche', async () => {
+    parAdresse()
+    await waitFor(() => expect(ville()).toHaveValue('Rabat'))
+    await calme()
+    expect(lectures()).toBe(1)
+  })
+
+  it('effets joués deux fois (StrictMode) : le moteur n’ajoute aucune lecture à celles de la page', async () => {
+    parAdresse((page) => <StrictMode>{page}</StrictMode>)
+    await waitFor(() => expect(ville()).toHaveValue('Rabat'))
+    await calme()
+    expect(lectures()).toBe(2)
+  })
+
+  it('une copie pré-chargée plus ancienne ne remplace pas la fiche que la page vient de lire', async () => {
+    setPrefetched(12, { ...FICHE, ville: 'Ancienne' })
+    parAdresse()
+    await waitFor(() => expect(ville()).not.toBeNull())
+    await calme()
+    expect(ville()).toHaveValue('Rabat')
+  })
+
+  it('depuis la liste : la ligne partielle est toujours complétée par une relecture', async () => {
+    render(
+      <Provider store={makeStore()}>
+        <MemoryRouter>
+          <LeadWorkspace lead={{ id: 12, nom: 'Alami', stage: 'NEW' }} onClose={vi.fn()} onSaved={vi.fn()} />
+        </MemoryRouter>
+      </Provider>,
+    )
+    await waitFor(() => expect(ville()).toHaveValue('Rabat'))
+    await calme()
+    expect(lectures()).toBe(1)
   })
 })

@@ -78,9 +78,17 @@ function suiviDe(suivis, id) {
 // reçue (le cache gagne sur les clés qu'il connaît). Le GET frais repart
 // TOUJOURS en arrière-plan et remplace via SET_SERVER — ce cache n'est jamais
 // la source de vérité.
+// L5F-142 — fiches que la page pleine vient de lire en entier : `loadFresh` ne les redemande pas à l'ouverture, et la
+// copie pré-chargée (plus ancienne) ne les recouvre pas. L'objet lui-même est marqué : une ligne de liste ne l'est jamais.
+const fichesLues = new WeakSet()
+export function marquerFicheLue(fiche) {
+  if (fiche && typeof fiche === 'object') fichesLues.add(fiche)
+  return fiche
+}
+
 function withPrefetched(lead, mode) {
   const id = lead && lead.id != null ? lead.id : null
-  if (mode !== 'edit' || id == null) return lead
+  if (mode !== 'edit' || id == null || fichesLues.has(lead)) return lead
   const cached = getPrefetched(id)
   return cached ? { ...lead, ...cached } : lead
 }
@@ -513,6 +521,11 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // liste après une vraie mutation, pas à chaque simple consultation).
   const loadFresh = useCallback(async (id) => {
     if (id == null) return
+    const fiche = leadRef.current
+    const suivi = suiviDe(suivisRef.current, id)
+    // L5F-142 — déjà lue en entier par la page, et ni relue ni écrite depuis : pas de deuxième GET. Rien n'est consommé
+    // (l'effet d'ouverture peut se rejouer).
+    if (fiche?.id === id && fichesLues.has(fiche) && !suivi.lecture && !suivi.ecritures) return
     try {
       await relire(id)
     } catch { console.warn('useLeadDraft (loadFresh) : fiche non relue — le premier rendu reste affiché, avec un avertissement') }
