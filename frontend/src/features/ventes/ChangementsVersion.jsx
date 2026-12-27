@@ -46,7 +46,8 @@ export default function ChangementsVersion({ changements, avis = [], total = nul
       {avis.length > 0 && (
         <span className="mb-3 block">
           <strong className="block">À vérifier dans la nouvelle version :</strong>
-          <span role="list" aria-label="À vérifier" className="mt-1 block space-y-1">
+          {/* pb-1 : « Noto Sans Arabic », en tête de la pile, descend 4 px sous une ligne de 20 px là où elle est installée. */}
+          <span role="list" aria-label="À vérifier" className="mt-1 block space-y-1 pb-1">
             {avis.map((phrase) => <span role="listitem" key={phrase} className="block"><Avis phrase={phrase} /></span>)}
           </span>
         </span>
