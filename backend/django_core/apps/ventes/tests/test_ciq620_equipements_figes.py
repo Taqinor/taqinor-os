@@ -68,6 +68,22 @@ class EquipementsFigesTest(TestCase):
         self.assertEqual(resume['equipements_figes'], [])
         self.assertEqual(resume['alertes_modification'], [])
 
+    def test_lot90_a62_un_nettoyage_fige_hier_n_est_pas_une_modification(self):
+        """Lot 90, A62 — « Nettoyage des panneaux » figé comme un panneau avant la règle : devis intact, aucune
+        alerte, ni sur le devis ni sur une révision d'aujourd'hui ; un vrai changement alerte toujours."""
+        nettoyage = self._produit('Nettoyage des panneaux', 'NET-620')
+        LigneDevis.objects.create(devis=self.v1, produit=nettoyage, designation=nettoyage.nom, quantite=Decimal('2'),
+                                  prix_unitaire=Decimal('500'))
+        self._deposer()
+        self.dossier.refresh_from_db()
+        self.dossier.equipements_figes += [{'produit_id': nettoyage.pk, 'modele': nettoyage.nom, 'quantite': 2.0}]
+        self.dossier.save(update_fields=['equipements_figes'])
+        self.assertEqual(self._resume()['alertes_modification'], [])
+        for onduleur, alertes in ((self.ond_a, 0), (self.ond_b, 1)):
+            revision = self._devis(f'DEV-CIQ620-{onduleur.sku}', onduleur)
+            Devis.objects.filter(pk=self.v1.pk).update(superseded_by=revision)
+            self.assertEqual(len(self._resume()['alertes_modification']), alertes, onduleur.nom)
+
     def test_depot_fige_les_equipements(self):
         self._deposer()
         self.dossier.refresh_from_db()
