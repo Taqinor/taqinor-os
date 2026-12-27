@@ -248,9 +248,8 @@ describe('refus 400 ou 409 — un message, la saisie reste, « Réessayer » ren
     expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { nom: 'Ali B' })
   })
 
-  it('tel quel : une panne (ni 400 ni 409) n’est pas un refus, l’envoi repart seul toutes les 1,5 s avec un message à chaque fois', async () => {
-    // Comportement ACTUEL figé, pas un souhait : sans réponse du serveur, rien ne retient la charge. Le même PATCH repart à
-    // chaque délai et le même toast revient, tant que la fiche est ouverte et que la panne dure.
+  it('une panne (ni 400 ni 409) n’est pas un refus : l’envoi repart seul, à des délais qui s’espacent, avec un seul message', async () => {
+    // Les délais eux-mêmes sont tenus par `useLeadDraft.enregistrement.test.jsx`.
     crmApi.updateLead.mockImplementation(() => Promise.reject(new Error('Network Error')))
     const onFieldErrors = vi.fn()
     const { result } = await refuser({ onFieldErrors })
@@ -258,11 +257,12 @@ describe('refus 400 ou 409 — un message, la saisie reste, « Réessayer » ren
     expect(toast.error).toHaveBeenCalledWith("Échec d'enregistrement — réessayez.")
     expect(onFieldErrors).not.toHaveBeenCalled()
     await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
     expect(crmApi.updateLead).toHaveBeenCalledTimes(2)
-    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
-    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
-    expect(crmApi.updateLead).toHaveBeenCalledTimes(4)
-    expect(toast.error).toHaveBeenCalledTimes(4)
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+    expect(crmApi.updateLead).toHaveBeenCalledTimes(3)
+    expect(toast.error).toHaveBeenCalledTimes(1)
     expect(crmApi.updateLead.mock.calls.every(([id, corps]) => id === 1 && corps.gps_lat === REFUSEE)).toBe(true)
     expect(result.current.field('gps_lat')).toBe(REFUSEE)
   })

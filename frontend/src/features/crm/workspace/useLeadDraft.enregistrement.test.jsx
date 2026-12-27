@@ -31,6 +31,11 @@ const LEAD_B = { id: 2, nom: 'Karim', ville: 'Rabat', stage: NEW_STAGE, is_archi
 const LIGNES = { 1: LEAD, 2: LEAD_B }
 
 const attendre = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+// Le temps passe par pas d'une demi-seconde : l'écran se met à jour entre deux essais, comme en vrai (d'un seul bond, les
+// envois répétés d'une panne ne se voient pas).
+const patienter = async (ms) => {
+  for (let reste = ms; reste > 0; reste -= 500) await attendre(Math.min(500, reste))
+}
 const ouvrir = (lead = LEAD, options = {}) => renderHook(
   ({ fiche }) => useLeadDraft(fiche, { mode: fiche ? 'edit' : 'create', currentUserId: 42, ...options }),
   { initialProps: { fiche: lead } },
@@ -462,5 +467,141 @@ describe('quitter la fiche (leaveGuard)', () => {
       expect(action).toHaveBeenCalledTimes(1)
       expect(crmApi.updateLead).not.toHaveBeenCalled()
     })
+  })
+})
+
+// Une panne : le serveur ne répond pas (réseau coupé) ou répond 5xx. Ce n'est pas un refus, l'envoi est retenté tout seul.
+describe('panne : les nouveaux essais s’espacent, la saisie reste', () => {
+  const PANNE = "Échec d'enregistrement — réessayez."
+  const couper = () => crmApi.updateLead.mockImplementation(() => Promise.reject(new Error('Network Error')))
+  const retablir = () => crmApi.updateLead.mockImplementation((id, corps) => Promise.resolve({
+    data: { ...LIGNES[id], ...corps, date_modification: 'b' },
+  }))
+  const envois = () => crmApi.updateLead.mock.calls.length
+  const taper = (h, cle, valeur) => act(() => { h.result.current.setField(cle, valeur) })
+  const enPanne = async (options) => {
+    couper()
+    const h = ouvrir(LEAD, options)
+    taper(h, 'nom', 'Ali B')
+    await patienter(DELAI_MS)
+    return h
+  }
+
+  it('60 s de panne : 5 requêtes au plus, un seul message, la saisie reste à l’écran et en session', async () => {
+    const h = await enPanne()
+    await patienter(60000 - DELAI_MS)
+    expect(envois()).toBeLessThanOrEqual(5)
+    expect(toast.error.mock.calls).toEqual([[PANNE]])
+    expect(h.result.current.saveState).toBe('error')
+    expect(h.result.current.field('nom')).toBe('Ali B')
+    expect(h.result.current.dirty).toBe(true)
+    expect(miroir(1)).toEqual({ draft: { nom: 'Ali B' }, note: '' })
+  })
+
+  it('les essais repartent 2, 5, 15, 30 puis 60 s après chaque échec, et toutes les 60 s ensuite', async () => {
+    await enPanne()
+    let attendus = 1
+    for (const secondes of [2, 5, 15, 30, 60, 60]) {
+      await patienter(secondes * 1000 - 1)
+      expect(envois()).toBe(attendus)
+      await patienter(1)
+      attendus += 1
+      expect(envois()).toBe(attendus)
+    }
+    expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('une erreur 500 est une panne comme une autre : mêmes délais, un seul message', async () => {
+    crmApi.updateLead.mockImplementation(() => Promise.reject({ response: { status: 500 } }))
+    const h = ouvrir()
+    taper(h, 'nom', 'Ali B')
+    await patienter(60000)
+    expect(envois()).toBe(5)
+    expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('le serveur répond de nouveau : l’essai suivant enregistre tout seul, plus rien ne part ensuite', async () => {
+    const h = await enPanne()
+    retablir()
+    await patienter(2000)
+    expect(envois()).toBe(2)
+    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { nom: 'Ali B' })
+    expect(h.result.current.saveState).toBe('saved')
+    expect(h.result.current.dirty).toBe(false)
+    expect(sessionStorage.getItem(CLE_MIROIR(1))).toBeNull()
+    await patienter(120000)
+    expect(envois()).toBe(2)
+  })
+
+  it('après une reprise réussie, une nouvelle panne repart du premier délai et se dit de nouveau', async () => {
+    const h = await enPanne()
+    await patienter(7000)   // deux échecs de plus : le délai suivant serait de 15 s
+    retablir()
+    await patienter(15000)
+    expect(h.result.current.saveState).toBe('saved')
+    couper()
+    taper(h, 'ville', 'Rabat')
+    const avant = envois()
+    await patienter(DELAI_MS + 2000)
+    expect(envois()).toBe(avant + 2)
+    expect(toast.error).toHaveBeenCalledTimes(2)
+  })
+
+  it('taper pendant la panne ne relance pas d’essai avant l’heure ; l’essai suivant porte aussi la frappe', async () => {
+    const h = await enPanne()
+    await patienter(7000)   // trois essais faits, le prochain dans 15 s
+    expect(envois()).toBe(3)
+    taper(h, 'ville', 'Rabat')
+    await patienter(5000)
+    taper(h, 'ville', 'Salé')
+    await patienter(9999)
+    expect(envois()).toBe(3)
+    expect(miroir(1).draft).toEqual({ nom: 'Ali B', ville: 'Salé' })
+    await patienter(1)
+    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { nom: 'Ali B', ville: 'Salé' })
+    expect(envois()).toBe(4)
+  })
+
+  it('« Réessayer » part tout de suite et redit l’échec : c’est un geste', async () => {
+    const h = await enPanne()
+    await act(async () => { await h.result.current.retry() })
+    expect(envois()).toBe(2)
+    expect(toast.error).toHaveBeenCalledTimes(2)
+    await patienter(5000)   // l'essai automatique qui suit, lui, reste muet
+    expect(envois()).toBe(3)
+    expect(toast.error).toHaveBeenCalledTimes(2)
+  })
+
+  it('fermer pendant la panne pose toujours la question ; « Rester » garde la saisie et les essais continuent', async () => {
+    const h = await enPanne()
+    await patienter(7000)
+    const action = vi.fn()
+    let rendu
+    await act(async () => { rendu = await h.result.current.leaveGuard(action) })
+    expect(rendu).toBe(false)
+    expect(question.poser).toHaveBeenCalledTimes(1)
+    expect(action).not.toHaveBeenCalled()
+    expect(h.result.current.field('nom')).toBe('Ali B')
+    expect(miroir(1).draft).toEqual({ nom: 'Ali B' })
+    retablir()
+    await patienter(30000)
+    expect(h.result.current.saveState).toBe('saved')
+  })
+
+  it('fermer l’onglet pendant la panne : le navigateur est toujours prié de demander', async () => {
+    await enPanne()
+    await patienter(20000)
+    const sortie = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(sortie)
+    expect(sortie.defaultPrevented).toBe(true)
+  })
+
+  it('un refus (400) reçu pendant la reprise se dit et arrête les essais', async () => {
+    await enPanne()
+    crmApi.updateLead.mockImplementation(() => Promise.reject({ response: { status: 400, data: { nom: ['Trop long.'] } } }))
+    await patienter(120000)
+    expect(envois()).toBe(2)
+    expect(toast.error).toHaveBeenCalledTimes(2)
+    expect(toast.error.mock.lastCall[0]).toContain('Trop long.')
   })
 })

@@ -7,7 +7,7 @@ import {
   reducer, initState, getField, isDirty, dirtyKeys, isSuggested, signatureCharge,
   toPayload, chargeCreation,
   CLES_DETAIL_CALCULEES,
-  champsMisEnCause, clesRetenues, erreursRetenues, chargeDejaRefusee,
+  champsMisEnCause, clesRetenues, erreursRetenues, chargeDejaRefusee, delaiAvantEnvoi,
 } from './draftCore'
 import { refusEtape } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
@@ -66,10 +66,10 @@ function retirerDuMiroir(id, envoye) {
 }
 
 // MAJEUR2 — le suivi des échanges d'UN lead : numéros de la dernière lecture demandée, posée et échouée, nombre
-// d'écritures parties, nombre encore en attente de réponse, fin de la dernière demandée, et l'écriture de champs EN FILE
-// (une au plus, sans valeur : son corps est lu quand elle part).
+// d'écritures parties, nombre encore en attente de réponse, fin de la dernière demandée, l'écriture de champs EN FILE
+// (une au plus, sans valeur : son corps est lu quand elle part), et si un geste a demandé l'envoi (son échec se dit).
 function suiviDe(suivis, id) {
-  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, ecritures: 0, enAttente: 0, fin: null, enFile: null })
+  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, ecritures: 0, enAttente: 0, fin: null, enFile: null, geste: false })
   return suivis.get(id)
 }
 
@@ -274,9 +274,11 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     const subset = {}
     for (const k of keys) subset[k] = etat.draft[k]
     agir(id, { type: 'FLUSH_START', keys })
+    const suivi = suiviDe(suivisRef.current, id)
     try {
       const res = await patcher(id, toPayload(subset))
       agir(id, { type: 'FLUSH_SUCCESS', res })
+      suivi.geste = false
       // ALEA18 — un enregistrement réussi EFFACE l'erreur périmée sous les
       // champs qu'il vient d'écrire (jamais celle d'un champ non envoyé).
       if (affichee()) {
@@ -303,7 +305,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // réponse 400 en porte un exploitable (messageChampErreur ci-dessus) ;
       // sinon on retombe sur le générique historique (detail, ou le message
       // fixe). `toast.error` fait connaître l'échec au moment où il survient
-      // (une seule fois par échec — appelé ici, jamais au rendu) ; le même
+      // (appelé ici, jamais au rendu ; L5F-140 : une panne se dit une fois, les
+      // essais automatiques qui suivent se taisent, un geste la redit) ; le même
       // texte alimente le chip d'état (SaveChip, LeadWorkspace.jsx) via
       // `state.saveError`.
       // ERR-ENF11-FUZZ-CRM — une règle que le schéma ne dit pas (heure de fin,
@@ -314,18 +317,20 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const reponse = refuse400 ? direNomRequis(err.response.data, subset) : null
       const champErreur = messageChampErreur(reponse)
       const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
+      const aDire = refuse400 || !etat.panne || suivi.geste
+      suivi.geste = false
       // L5F-137 — les champs que le serveur met en cause attendent leur correction ; s'il n'en désigne aucun, rien n'est
       // isolable et toute la charge attend, comme avant.
       const enCause = refuse400 ? champsMisEnCause(reponse, keys) : []
       agir(id, {
-        type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null,
+        type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null, panneA: refuse400 ? null : Date.now(),
         ecartes: enCause.length ? { cles: enCause, erreurs: erreursParChamp(reponse, keys) } : null,
       })
       const apres = etatDe(id) ?? {}
       const suite = enCause.length && !chargeDejaRefusee({ ...apres, refused: null }) ? RESTE : false
       // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
       if (!affichee()) return suite
-      toast.error(message)
+      if (aDire) toast.error(message)
       if (refuse400) refusesRef.current = [...new Set([...(enCause.length ? enCause : keys), ...clesRetenues(apres)])]
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
       // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
@@ -361,7 +366,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   }, [mettreEnFile, envoyerChamps])
 
   // ── flush : enregistrer la fiche affichée ────────────────────────────────
-  const flush = useCallback(async ({ force = false, checkStale = false } = {}) => {
+  // `auto` : envoi du minuteur, sans geste de l'utilisateur.
+  const flush = useCallback(async ({ force = false, checkStale = false, auto = false } = {}) => {
     const { mode: modeFiche, leadId: id } = stateRef.current
     if (modeFiche !== 'edit' || !isDirty(stateRef.current)) return true   // création = pas d'autosave
     // Garde stale (VX243c) — uniquement sur les flushs manuels / de sortie
@@ -386,6 +392,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         }
       } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort : ne jamais bloquer une sauvegarde légitime') }
     }
+    if (!auto) suiviDe(suivisRef.current, id).geste = true
     return enregistrer(id)
   }, [agir, etatDe, enregistrer])
 
@@ -585,9 +592,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     // R5A-N5b — un brouillon RESTAURÉ de la session n'est envoyé qu'après un geste de l'utilisateur sur la fiche (saisie, ou
     // « OK » du chip) : l'ouvrir ne doit écrire aucune requête (le miroir le garde, le garde de sortie reste armé).
     if (state.restored && !state.touched) return undefined
-    const t = setTimeout(() => { flush({}) }, AUTOSAVE_DEBOUNCE_MS)
+    const attente = delaiAvantEnvoi({ panne: state.panne }, AUTOSAVE_DEBOUNCE_MS, Date.now())
+    const t = setTimeout(() => { flush({ auto: true }) }, attente)
     return () => clearTimeout(t)
-  }, [state.mode, state.draft, draftDirty, state.inflight, chargeRefusee, state.restored, state.touched, flush])
+  }, [state.mode, state.draft, draftDirty, state.inflight, chargeRefusee, state.restored, state.touched, state.panne, flush])
 
   // R44-4 — plage refusée (8 → 8) puis heure remise à la valeur enregistrée (22) : aucun PATCH ne part (rien de sale),
   // donc aucun succès n'effaçait l'alerte « plage de 0 h ». L'alerte d'un champ refusé tombe dès

@@ -285,6 +285,18 @@ export function chargeDejaRefusee(state) {
   return (!!state.refused && state.refused === signatureCharge(state)) || clesRetenues(state).length === sales.length
 }
 
+// L5F-140 — une PANNE (aucune réponse, ou une réponse qui n'est pas un refus de la saisie) se retente toute seule, de plus
+// en plus rarement. `state.panne` = { echecs: échecs de suite, depuis: heure du dernier } ; un succès ou un refus l'efface.
+export const REPRISES_MS = [2000, 5000, 15000, 30000, 60000]
+
+// Combien attendre avant l'envoi automatique : `delaiFrappe` après la dernière frappe et, en panne, jamais avant l'heure de
+// l'essai suivant (taper ne la rapproche ni ne la repousse). Borné par le palier : une horloge reculée n'allonge rien.
+export function delaiAvantEnvoi({ panne }, delaiFrappe, maintenant) {
+  if (!panne) return delaiFrappe
+  const palier = REPRISES_MS[Math.min(panne.echecs, REPRISES_MS.length) - 1]
+  return Math.max(delaiFrappe, Math.min(palier, panne.depuis + palier - maintenant))
+}
+
 // VX249(b) — un champ « suggéré » : à la CRÉATION uniquement, une valeur par
 // défaut VX93 (owner=moi, dernière ville) non encore touchée. Dérivé de l'état
 // (pas d'état `touched` séparé) : dès que l'utilisateur édite, la clé entre
@@ -610,6 +622,7 @@ export function initState({
     saveError: null,
     refused: null,           // ALEA18 — signature de la charge refusée en 400 | null
     ecartes: null,           // L5F-137 — champs mis de côté après un refus (cf. clesRetenues) | null
+    panne: null,             // L5F-140 — essais ratés de suite (cf. delaiAvantEnvoi) | null
     stale: null,             // { theirs, at } | null (garde VX243c, keyée)
     nonRelue: false,         // MAJEUR2 — la dernière relecture de la fiche a échoué : l'écran le dit
     restored,                // chip « Brouillon restauré »
@@ -672,6 +685,7 @@ export function applyFlushSuccess(state, res) {
     server: fusionnerServeur(state.server, res),
     draft,
     inflight: null,
+    panne: null,
     restored: false,
   }, { saveState: 'saved' })
 }
@@ -694,7 +708,7 @@ export function reducer(state, action) {
 
     // MAJEUR2 — « Abandonner » : la saisie de cette fiche est jetée, rien ne reste à envoyer.
     case 'ABANDONNER':
-      return { ...state, draft: {}, inflight: null, saveState: 'idle', saveError: null, refused: null, ecartes: null, restored: false }
+      return { ...state, draft: {}, inflight: null, saveState: 'idle', saveError: null, refused: null, ecartes: null, panne: null, restored: false }
 
     case 'SET_FIELD': {
       const { key, value } = action
@@ -738,6 +752,7 @@ export function reducer(state, action) {
         saveState: 'error',
         saveError: action.error || "Échec d'enregistrement",
         refused: action.refused ?? null,
+        panne: action.panneA == null ? null : { echecs: (state.panne?.echecs ?? 0) + 1, depuis: action.panneA },
         ecartes: action.ecartes ? mettreDeCote(state, action.ecartes, action.error) : state.ecartes ?? null,
       }
     }
