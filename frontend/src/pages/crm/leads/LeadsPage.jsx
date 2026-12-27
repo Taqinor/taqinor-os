@@ -312,21 +312,6 @@ export default function LeadsPage() {
       sessionStorage.setItem(FILTERS_KEY, JSON.stringify(filters))
     } catch { console.warn('LeadsPage (onKey) : stockage indisponible') }
   }, [filters])
-  // LB22 — URL partageable (blueprint D5, invariant I7 : une seule écriture
-  // d'URL) : chaque changement de filtres/vue réécrit l'URL en `replace`
-  // (jamais un spam d'historique — l'utilisatrice n'a jamais navigué),
-  // débouncé 300ms pour ne pas fragmenter chaque frappe de recherche.
-  // `applySavedView` (setFilters+setView) traverse ce même effet, aucun
-  // câblage séparé nécessaire. `writeFiltersToParams` ne touche QUE ses
-  // propres clés : les deep-links `?lead=`/`?new=`/`?equipe=` traversent
-  // intacts (mise à jour fonctionnelle sur les derniers params réels, jamais
-  // une valeur `searchParams` figée par une closure obsolète).
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setSearchParams((prev) => writeFiltersToParams(prev, filters, view), { replace: true })
-    }, 300)
-    return () => clearTimeout(t)
-  }, [filters, view, setSearchParams])
   // VX187 — `filterLeads` recalculait en SYNCHRONE dans le commit de CHAQUE
   // frappe de la recherche (le filtre est mis à jour à chaque `onChange`) :
   // `useDeferredValue` dérive `filtered` d'une valeur qui suit `filters` avec
@@ -669,19 +654,22 @@ export default function LeadsPage() {
   const onOpenLead = useCallback((lead) => {
     setEditLead(lead); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
   }, [])
+  // Retire le lien profond ?lead=<id> : fiche fermée ou remplacée par une autre,
+  // il la rouvrirait.
+  const oublierLienProfond = () => {
+    if (!searchParams.has('lead')) return
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('lead')
+      return next
+    }, { replace: true })
+  }
   const closeForm = () => {
     setShowForm(false)
     setEditLead(null)
     setFormDevisIntent(null)
     setFormFocusSection(null)
-    // Nettoie le lien profond ?lead=<id> pour ne pas ré-ouvrir la fiche.
-    if (searchParams.has('lead')) {
-      setSearchParams(prev => {
-        const next = new URLSearchParams(prev)
-        next.delete('lead')
-        return next
-      }, { replace: true })
-    }
+    oublierLienProfond()
   }
   // AERR100 — l'autosauvegarde passe la réponse du PATCH : sa seule ligne
   // change aussitôt, puis le lead MODIFIÉ (nommé par l'appel : la fiche ouverte
@@ -696,13 +684,34 @@ export default function LeadsPage() {
   const [menuPlus, setMenuPlus] = useState(false)
   const voletFiltres = useState(false)
   const fermerDoublons = () => { setShowDoublons(false); refreshDoublonsCount() }
-  useRetourCouche([
+  const adresseLibre = useRetourCouche([
     [showForm],
     [showExpressModal, () => setShowExpressModal(false)],
     [showDoublons, fermerDoublons],
     [menuPlus, () => setMenuPlus(false)],
     [voletFiltres[0], () => voletFiltres[1](false)],
   ])
+
+  // LB22 — URL partageable (blueprint D5, invariant I7 : une seule écriture
+  // d'URL) : chaque changement de filtres/vue réécrit l'URL en `replace`
+  // (jamais un spam d'historique — l'utilisatrice n'a jamais navigué),
+  // débouncé 300ms pour ne pas fragmenter chaque frappe de recherche.
+  // `applySavedView` (setFilters+setView) traverse ce même effet, aucun
+  // câblage séparé nécessaire. `writeFiltersToParams` ne touche QUE ses
+  // propres clés : les deep-links `?lead=`/`?new=`/`?equipe=` traversent
+  // intacts (mise à jour fonctionnelle sur les derniers params réels, jamais
+  // une valeur `searchParams` figée par une closure obsolète).
+  // Une navigation en cours (l'utilisatrice part, ou l'étape du Retour bouge)
+  // passe avant : l'écriture attend, sinon elle l'annulerait.
+  useEffect(() => {
+    let t
+    const ecrire = () => {
+      if (adresseLibre()) setSearchParams((prev) => writeFiltersToParams(prev, filters, view), { replace: true })
+      else t = setTimeout(ecrire, 50)
+    }
+    t = setTimeout(ecrire, 300)
+    return () => clearTimeout(t)
+  }, [filters, view, setSearchParams, adresseLibre])
 
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue
   // vers /crm/leads?new=1 : câblage MINIMAL du paramètre — ouvre directement le
@@ -716,7 +725,10 @@ export default function LeadsPage() {
   // complète puis on bascule le formulaire dessus (même panneau, autre lead).
   const onOpenDuplicate = (id) => {
     crmApi.getLead(id)
-      .then(r => { setEditLead(r.data); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true) })
+      .then(r => {
+        setEditLead(r.data); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
+        oublierLienProfond()
+      })
       .catch(() => {})
   }
 

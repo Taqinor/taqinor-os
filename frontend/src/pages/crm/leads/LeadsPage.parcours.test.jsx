@@ -18,7 +18,7 @@ import { toast } from 'sonner'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import {
-  MemoryRouter, RouterProvider, createMemoryRouter,
+  MemoryRouter, NavLink, Outlet, RouterProvider, createMemoryRouter,
 } from 'react-router-dom'
 import crmReducer from '../../../features/crm/store/crmSlice'
 import {
@@ -1517,14 +1517,22 @@ describe('LeadsPage — « Annuler » après un geste', () => {
 
 // Le Retour du téléphone : le routeur « data » (celui de l'application) en mémoire, avec un écran avant la liste.
 // Deux écrans au départ : un Retour de trop arrive sur « Écran précédent », ce qui montre une étape en moins ou en trop.
-function monterAvecHistorique(url = VUE_LISTE_) {
+// `charge` : chaque écran a un `loader`, comme dans l'application (une navigation dure donc un moment).
+function monterAvecHistorique(url = VUE_LISTE_, charge = undefined) {
   const auth = { role: 'responsable', permissions: PERMISSIONS, user: { id: 5, username: 'moi', is_staff: false } }
   const store = configureStore({
     reducer: { crm: crmReducer, auth: (s = auth) => s },
     middleware: (gdm) => gdm({ serializableCheck: false, immutableCheck: false }),
   })
   const router = createMemoryRouter(
-    [{ path: '/crm/leads', element: <LeadsPage /> }, { path: '/ailleurs', element: <p>Écran précédent</p> }],
+    [{
+      element: <><Outlet /><NavLink to="/devis">Onglet Devis</NavLink></>,
+      children: [
+        { path: '/crm/leads', element: <LeadsPage /> },
+        { path: '/ailleurs', element: <p>Écran précédent</p> },
+        { path: '/devis', element: <p>Écran devis</p> },
+      ].map((ecran) => ({ ...ecran, loader: charge })),
+    }],
     { initialEntries: ['/ailleurs', url], initialIndex: 1 },
   )
   render(
@@ -1668,6 +1676,95 @@ describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie exp
     await retour(router)
     expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
   })
+})
+
+describe('LeadsPage — l\'étape du Retour ne défait aucune navigation et ne meurt pas', () => {
+  // Par petites tranches : un seul `act` retiendrait tous les rendus jusqu'à la fin de l'attente.
+  const pause = async (ms) => {
+    const fin = Date.now() + ms
+    while (Date.now() < fin) await act(() => new Promise((r) => { setTimeout(r, 10) }))
+  }
+  const dure = (ms) => () => new Promise((r) => { setTimeout(() => r(null), ms) })
+  const panneau = () => document.querySelector('.fb-panel')
+  const ouvrirFiltres = async () => {
+    await userEvent.click(screen.getByRole('button', { name: /Filtres/ }))
+    await waitFor(() => expect(panneau()).not.toBeNull())
+    await pause(100)
+  }
+  beforeEach(() => {
+    mockMatchMedia(true)
+    installerShimsJsdom({ pointerCapture: true })
+    crmApi.getLead.mockImplementation(async (id) => ({
+      data: { ...LEADS.find((l) => l.id === Number(id)), note: '', telephone: '0600000000' },
+    }))
+  })
+
+  it.each([
+    ['à la souris', 'mouse', 20], ['au doigt', 'touch', 600],
+  ])('panneau « Filtres » ouvert, un appui sur un onglet %s y mène', async (_, pointerType, ms) => {
+    const router = monterAvecHistorique(VUE_LISTE_, dure(ms))
+    await attendreLead('Bravo')
+    await ouvrirFiltres()
+    await userEvent.click(within(panneau()).getByRole('button', { name: /Chauds/, hidden: true }))
+
+    const onglet = screen.getByText('Onglet Devis')
+    await act(async () => { fireEvent.pointerDown(onglet, { pointerType, bubbles: true }) })
+    await pause(80)
+    await act(async () => { fireEvent.click(onglet) })
+    await pause(ms + 700)
+
+    expect(chemin(router)).toBe('/devis')
+    expect(screen.getByText('Écran devis')).toBeInTheDocument()
+    await retour(router)
+    await attendreLead('Bravo')
+    await waitFor(() => expect(etapeOuverte(router)).toBe(false))
+  }, 30000)
+
+  it.each([20, 250, 320])('filtre touché, panneau fermé %d ms après, fiche ouverte : Retour ferme la fiche', async (ms) => {
+    const router = monterAvecHistorique(VUE_LISTE_, dure(120))
+    await attendreLead('Bravo')
+    await ouvrirFiltres()
+    await pause(500)
+    fireEvent.click(within(panneau()).getByRole('button', { name: /Chauds/, hidden: true }))
+    await pause(ms)
+    fireEvent.click(screen.getByRole('button', { name: /Filtres/, hidden: true }))
+    await pause(1500)
+    expect(router.state.location.search).toBe('?view=liste&score=chaud')
+    await userEvent.click(screen.getByRole('button', { name: 'Bravo' }))
+    await screen.findByRole('dialog')
+    await pause(500)
+
+    await retour(router)
+    await sansDialogue()
+    expect(chemin(router)).toBe('/crm/leads')
+    await pause(300)
+    await retour(router)
+    expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
+  }, 30000)
+
+  it('arrivée par un lien, « Ouvrir » un doublon, puis la croix : aucune fiche ne se rouvre', async () => {
+    crmApi.checkDuplicates.mockImplementation(async () => ({ data: [{ id: 2, nom: 'Bravo', prenom: '' }] }))
+    const router = monterAvecHistorique(`${VUE_LISTE_}&lead=1`, dure(20))
+    await screen.findByRole('dialog')
+    await userEvent.click(screen.getAllByRole('button').find((b) => /^Contact✓/.test(b.textContent)))
+    const doublon = await waitFor(() => {
+      const lien = document.querySelector('.lw-dup-link')
+      expect(lien).not.toBeNull()
+      return lien
+    })
+    await userEvent.click(doublon)
+    await waitFor(() => expect(etapeOuverte(router)).toBe(true))
+    await pause(200)
+
+    await userEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' })[0])
+    await pause(1000)
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(router.state.location.search).toBe('?view=liste')
+    expect(etapeOuverte(router)).toBe(false)
+    await retour(router)
+    expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
+  }, 30000)
 })
 
 describe('LeadsPage — le Retour du téléphone garde « Abandonner les modifications ? »', () => {
