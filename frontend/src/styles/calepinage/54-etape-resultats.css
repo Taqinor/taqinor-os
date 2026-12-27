@@ -164,6 +164,21 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste-arrivee { min-height: 36px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-info { padding: 8px 12px; font-size: 12px; }
 }
+/* Lot 90 (B42) — deux bandeaux en haut de l'atelier : la zone tombe à 462 px, et les tuiles (212) plus le plancher du milieu (260)
+   poussaient les noms des mois sous le pied. Sous 500 px de zone, tuiles et cartes se resserrent (même contenu, mêmes chiffres) ; le
+   tracé garde ses 150 px. Compté avec, en plus, la phrase « valeurs gardées » au-dessus des tuiles. */
+@container (min-width: 861px) and (max-height: 500px) {
+  .cal-coque[data-expert='0'] .cal-res { gap: 12px; }
+  .cal-coque[data-expert='0'] .cal-res-tuiles { min-height: 0; }
+  .cal-coque[data-expert='0'] .cal-res-tuile { gap: 2px; padding: 10px 18px; }
+  .cal-coque[data-expert='0'] .cal-res-tuile-corps { gap: 8px; }
+  .cal-coque[data-expert='0'] .cal-res-tuile-valeur { font-size: 32px; }
+  .cal-coque[data-expert='0'] .cal-res-heros .cal-res-tuile-valeur { font-size: 42px; }
+  .cal-coque[data-expert='0'] .cal-res-heros-pastilles { padding-top: 4px; }
+  .cal-coque[data-expert='0'] .cal-res-minibarres { bottom: 38px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu { flex-basis: 232px; min-height: 232px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte-mois { gap: 4px; padding: 10px 20px 8px; }
+}
 /* Le cadre du haut (production de la conception, devis envoyé) : serré, et le bouton « Réviser » suit sa phrase. */
 .cal-coque[data-expert='0'] .cal-res-carte-conception { padding: 12px 20px; gap: 2px; font-size: 13px; line-height: 1.4; }
 .cal-coque[data-expert='0'] .cal-res-carte-conception .cal-res-lien { min-height: 0; }
