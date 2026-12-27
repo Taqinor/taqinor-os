@@ -383,9 +383,14 @@ class T4X4001PanneauxRetouchesALEcran(_Base):
                 Devis.objects.filter(pk=devis.pk).update(mode_installation=mode)
                 devis.refresh_from_db()
                 par['Panneau Canadian Solar 710W'].update(quantite='7', quantite_manuelle=True)
-                ecrire_lignes(devis, specs, company=self.company)
+                avertissements = []
+                ecrire_lignes(devis, specs, company=self.company, avertissements=avertissements)
                 q = self._quantites(devis)
                 self.assertEqual((q['Structure acier'], q['Socle béton']), (Decimal('5'), Decimal('10')))
+                # Lot 92, U4 — ce qui était compté au panneau et ne suit pas est dit.
+                self.assertEqual([a for a in avertissements if 'à vérifier' in a], [
+                    '« %s » : la quantité reste à %d alors que les panneaux passent de 5 à 7, à vérifier.' % ligne
+                    for ligne in (('Structure acier', 5), ('Socle béton', 10))])
 
     def test_une_soeur_tapee_a_la_main_est_gardee_et_dite(self):
         from apps.ventes.domain.pipeline import ecrire_lignes

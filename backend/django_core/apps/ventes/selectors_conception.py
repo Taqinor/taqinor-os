@@ -217,7 +217,9 @@ def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
     from core.electrique.en_mots import redire  # lot 42 (S3-2, S3-3) : les phrases se disent à la lecture
     if isinstance(forme.get('refus'), dict):  # lot 42 (R42-3) : l'objet du refus en mots, jamais le nom du champ
         from .conception.societe import objet_du_refus
-        forme['refus'] = dict(forme['refus'], objet=objet_du_refus(forme['refus'].get('champ')),
+        champ = forme['refus'].get('champ')
+        ete = champ == 'facture_hiver' and getattr(version.lead, 'ete_differente', False)
+        forme['refus'] = dict(forme['refus'], objet=objet_du_refus(champ, ete),
                               message=redire(forme['refus'].get('message')))
     forme['suppositions'] = [dict(s, message=redire(s['message'])) if isinstance(s, dict) and s.get('message')
                              else s for s in forme.get('suppositions') or []]
