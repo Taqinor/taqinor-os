@@ -7,6 +7,35 @@ import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
     le fuseau par `fuseauMaroc`, ce que les écrans du suivi ne faisaient pas. */
 export const aujourdhuiCasa = () => todayLocalIso(new Date())
 
+/** Millisecondes jusqu'au prochain minuit de Casablanca. */
+function msAvantMinuit(maintenant) {
+  const t = maintenant.getTime()
+  const [h, m, s] = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    timeZone: fuseauMaroc(t),
+  }).format(t).split(':').map(Number)
+  return 86400000 - (h * 3600 + m * 60 + s) * 1000 - maintenant.getMilliseconds()
+}
+
+/** Rend le jour de Casablanca à `relire` après chaque minuit et au retour sur
+    l'onglet. UNE seule minuterie, armée jusqu'à minuit (elle se réarme si
+    l'heure légale a changé entre-temps). Renvoie la fonction de nettoyage. */
+export function suivreLeJour(relire) {
+  let minuterie
+  const passer = () => {
+    clearTimeout(minuterie)
+    relire(aujourdhuiCasa())
+    minuterie = setTimeout(passer, msAvantMinuit(new Date()))
+  }
+  const auRetour = () => { if (document.visibilityState === 'visible') passer() }
+  minuterie = setTimeout(passer, msAvantMinuit(new Date()))
+  document.addEventListener('visibilitychange', auRetour)
+  return () => {
+    clearTimeout(minuterie)
+    document.removeEventListener('visibilitychange', auRetour)
+  }
+}
+
 /** Instant ISO → « HH:MM » à l'heure de Casablanca ; `null` sans instant lisible. */
 export function heureCasa(iso) {
   if (!iso) return null

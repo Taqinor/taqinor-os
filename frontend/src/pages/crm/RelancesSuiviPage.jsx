@@ -15,7 +15,7 @@ import { MesureCadencePanel } from '../../features/crm/relances/MesureCadence'
 import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
-import { aujourdhuiCasa, heureCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
+import { aujourdhuiCasa, heureCasa, jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import RelancesEquipePanel from './RelancesEquipePanel'
@@ -262,7 +262,10 @@ export default function RelancesSuiviPage() {
   // borne la file à lui (re-cliquer revient à toute l'équipe).
   const choisirOwnerDepuisBarre = (id) => setOwnerFiltre(id ? String(id) : 'tous')
 
-  const today = useMemo(() => aujourdhuiCasa(), [])
+  // L'écran reste ouvert des heures : le jour est relu après minuit et au retour
+  // sur l'onglet, et un jour qui change relit la liste (effet plus bas).
+  const [today, setToday] = useState(aujourdhuiCasa)
+  useEffect(() => suivreLeJour(setToday), [])
   const owner = ownerFiltre === 'moi'
     ? currentUserId
     : (ownerFiltre === 'tous' ? '' : ownerFiltre)
