@@ -386,6 +386,9 @@ class TestFG75Releves(TestCase):
             content_type=ct, object_id=self.inst.id,
             phase='releve').first()
         self.assertIsNotNone(att)
+        # ZF-4 — le fil dit « Relevé » une seule fois.
+        self.assertTrue(self.inst.activites.filter(
+            body=f'Relevé ajouté : {att.filename}').exists())
 
     @mock.patch('apps.records.storage.get_minio_client')
     @mock.patch('apps.records.storage.ensure_uploads_bucket')
