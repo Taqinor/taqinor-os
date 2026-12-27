@@ -260,7 +260,7 @@ export default function CockpitEquipePage() {
             {membres.map((m) => (
               <tr key={m.id} className="border-t border-border">
                 <td className={TD}>
-                  <NomMembre m={m} equipeId={equipeId} />
+                  <NomMembre m={m} />
                   {m.fonction && <div className="text-xs text-muted-foreground">{m.fonction}</div>}
                 </td>
                 {metriques.map((mt) => (
@@ -296,7 +296,7 @@ export default function CockpitEquipePage() {
           <tbody>
             {lignesSuivi.map((l) => (
               <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
-                <td className={TD}>{l.m ? <NomMembre m={l.m} equipeId={equipeId} /> : 'Équipe'}</td>
+                <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
                 <td className={TD}>
                   {pctPremier(l.s)}
                   {l.s.premier_contact_mesures > 0 && (
@@ -322,7 +322,7 @@ export default function CockpitEquipePage() {
           <tbody>
             {lignesPipeline.map((l) => (
               <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
-                <td className={TD}>{l.m ? <NomMembre m={l.m} equipeId={equipeId} /> : 'Équipe'}</td>
+                <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
                 <td className={TD}>{l.p.leads_ouverts}</td>
                 <td className={TD}>{l.p.devis_ouverts}</td>
                 <td className={TD}>{formatMAD(l.p.valeur_devis_ouverts, { decimals: 0 })}</td>
