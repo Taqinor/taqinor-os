@@ -429,7 +429,7 @@ describe('fetchLeads — arrivée des pages : comportement figé', () => {
     expect(ids(store)).toEqual([999, ...idsDesPages(1, 2, 3, 4, 5, 6, 7, 8)])
   })
 
-  // COMPORTEMENT ACTUEL, écrit tel quel : seul le lot E08 le changera.
+  // PREMIÈRE lecture (rien en mémoire) : la relecture est couverte plus bas.
   it('échec d’une page : la liste reste PARTIELLE (le lot entier de la page en échec manque) et l’erreur est posée', async () => {
     crmApi.getLeads.mockImplementation(async (params) => {
       if (params.page === 6) throw panne({ detail: 'panne page 6' })
@@ -447,7 +447,6 @@ describe('fetchLeads — arrivée des pages : comportement figé', () => {
     expect(etat.fetchLeadsInFlight).toBe(false)
   })
 
-  // COMPORTEMENT ACTUEL, écrit tel quel : seul le lot E08 le changera.
   it('échec de la 1re page : la liste déjà chargée reste affichée, avec l’erreur', async () => {
     // Première réponse : l'exemple de contrat committé de la liste (une seule page), jamais une charge retapée.
     const premiere = reponseContrat('crm', 'lead_list')
@@ -463,5 +462,47 @@ describe('fetchLeads — arrivée des pages : comportement figé', () => {
     expect(ids(store)).toEqual(dejaCharges)
     expect(etat.leadsError).toEqual({ detail: 'panne page 1' })
     expect(etat.leadsLoading).toBe(false)
+  })
+})
+
+/* Une relecture ne réduit jamais la liste à la première page. Thunk, pagination
+   et réducteur RÉELS ; 120 leads inventés servis en 3 pages de 50, 50 et 20. */
+describe('fetchLeads — relecture d’une liste déjà chargée', () => {
+  const nouveauStore = () => configureStore({ reducer: { crm: reducer } })
+  const suiteDe = (debut, fin) => Array.from({ length: fin - debut + 1 }, (_, i) => debut + i)
+  const TOUS = suiteDe(1, 120)
+  const ids = (store) => store.getState().crm.leads.map((l) => l.id)
+  const servir = (liste) => async (params) => ({
+    data: { count: liste.length, results: liste.slice((params.page - 1) * 50, params.page * 50) },
+  })
+  const charger = async (params = {}) => {
+    crmApi.getLeads.mockImplementation(servir(TOUS.map((id) => lead(id))))
+    const store = nouveauStore()
+    await store.dispatch(fetchLeads(params))
+    expect(ids(store)).toEqual(TOUS)
+    return store
+  }
+
+  beforeEach(() => { crmApi.getLeads.mockReset() })
+
+  it('120 leads restent 120 à l’arrivée de la page 1, puis 120 ; un lead ne part qu’à la fin', async () => {
+    const store = await charger()
+    // côté serveur : le lead 1 a disparu, le 121 est nouveau, le 2 a changé d'étape
+    const nouvelle = [lead(121), lead(2, CONTACTED_STAGE), ...suiteDe(3, 120).map((id) => lead(id))]
+    let liberer
+    const suite = new Promise((resolve) => { liberer = resolve })
+    crmApi.getLeads.mockImplementation(async (params) => {
+      if (params.page !== 1) await suite
+      return servir(nouvelle)(params)
+    })
+    const fin = store.dispatch(fetchLeads({}))
+    await vi.waitFor(() => { expect(ids(store)).toContain(121) })
+    // page 1 fusionnée : rien ne manque, le nouveau est en tête, le modifié à jour
+    expect(ids(store)).toEqual([121, ...TOUS])
+    expect(store.getState().crm.leads.find((l) => l.id === 2).stage).toBe(CONTACTED_STAGE)
+    liberer()
+    await fin
+    expect(ids(store)).toEqual(nouvelle.map((l) => l.id))
+    expect(ids(store)).toHaveLength(120)
   })
 })
