@@ -1526,3 +1526,74 @@ describe('LeadsPage — le Retour du téléphone ferme d\'abord la fiche', () =>
     expect(chemin(router)).toBe('/crm/leads')
   })
 })
+
+describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie express et doublons', () => {
+  beforeEach(() => {
+    mockMatchMedia(true)
+    installerShimsJsdom({ pointerCapture: true })
+    crmApi.getDoublons.mockImplementation(async () => ({ data: [] }))
+  })
+
+  const duMenu = (nom) => async () => {
+    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: nom }))
+  }
+  const COUCHES = [
+    {
+      nom: 'les filtres',
+      ouvrir: () => userEvent.click(screen.getByRole('button', { name: /Filtres/ })),
+      ouverte: () => document.querySelector('.fb-panel'),
+      fermer: () => userEvent.click(screen.getByRole('button', { name: /Filtres/, hidden: true })),
+    },
+    {
+      nom: 'le menu « … »',
+      ouvrir: () => userEvent.click(screen.getByRole('button', { name: "Plus d'actions" })),
+      ouverte: () => screen.queryByRole('menu'),
+      fermer: () => userEvent.keyboard('{Escape}'),
+    },
+    {
+      nom: 'la saisie express',
+      ouvrir: duMenu(/Express/),
+      ouverte: () => screen.queryByText(/Nouveau lead express/),
+      fermer: () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' })),
+    },
+    {
+      nom: 'le panneau de doublons',
+      ouvrir: duMenu(/Doublons/),
+      ouverte: () => document.querySelector('.dbl-overlay'),
+      fermer: () => userEvent.click(document.querySelector('.dbl-overlay .modal-close')),
+    },
+  ]
+
+  async function ouvrirCouche(couche) {
+    const router = monterAvecHistorique()
+    await attendreLead('Bravo')
+    await couche.ouvrir()
+    await waitFor(() => expect(couche.ouverte()).toBeTruthy())
+    await waitFor(() => expect(etapeOuverte(router)).toBe(true))
+    return router
+  }
+
+  it.each(COUCHES)('Retour ferme $nom sans quitter la page', async (couche) => {
+    const router = await ouvrirCouche(couche)
+
+    await retour(router)
+
+    await waitFor(() => expect(couche.ouverte()).toBeFalsy())
+    expect(chemin(router)).toBe('/crm/leads')
+    expect(etapeOuverte(router)).toBe(false)
+    await retour(router)
+    expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
+  })
+
+  it.each(COUCHES)('fermer $nom à la main ne laisse pas d\'étape fantôme', async (couche) => {
+    const router = await ouvrirCouche(couche)
+
+    await couche.fermer()
+
+    await waitFor(() => expect(couche.ouverte()).toBeFalsy())
+    await waitFor(() => expect(etapeOuverte(router)).toBe(false))
+    await retour(router)
+    expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
+  })
+})

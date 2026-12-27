@@ -692,8 +692,17 @@ export default function LeadsPage() {
     return id != null ? relire([id]) : refetch()
   }
 
-  // Le Retour du téléphone ferme d'abord la fiche.
-  useRetourCouche([[showForm]])
+  // Le Retour du téléphone ferme d'abord ce qui est ouvert, du dessus au dessous.
+  const [menuPlus, setMenuPlus] = useState(false)
+  const voletFiltres = useState(false)
+  const fermerDoublons = () => { setShowDoublons(false); refreshDoublonsCount() }
+  useRetourCouche([
+    [showForm],
+    [showExpressModal, () => setShowExpressModal(false)],
+    [showDoublons, fermerDoublons],
+    [menuPlus, () => setMenuPlus(false)],
+    [voletFiltres[0], () => voletFiltres[1](false)],
+  ])
 
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue
   // vers /crm/leads?new=1 : câblage MINIMAL du paramètre — ouvre directement le
@@ -1055,6 +1064,7 @@ export default function LeadsPage() {
           setFilters={setFilters}
           leads={leads}
           mobile={isMobile}
+          volet={voletFiltres}
           panelTop={isMobile && !error ? (
             <>
               <QuickFilterChips
@@ -1083,7 +1093,7 @@ export default function LeadsPage() {
           <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
         )}
         <div className="page-header-actions lp-header-actions">
-          <DropdownMenu>
+          <DropdownMenu open={menuPlus} onOpenChange={setMenuPlus}>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" title="Plus d'actions" aria-label="Plus d'actions">
                 <MoreHorizontal />
@@ -1406,7 +1416,7 @@ export default function LeadsPage() {
 
       {showDoublons && (
         <DoublonsPanel
-          onClose={() => { setShowDoublons(false); refreshDoublonsCount() }}
+          onClose={fermerDoublons}
           onAnyMerge={(survivant, absorbes) => {
             dispatch(leadsAbsorbes(absorbes))
             relire([survivant])
