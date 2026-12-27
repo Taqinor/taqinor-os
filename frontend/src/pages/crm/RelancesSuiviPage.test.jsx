@@ -21,6 +21,8 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/relancesSuiviM
   aToucheExempleAFaire: vi.fn(() => Promise.resolve(false)),
   getMessagePremiereTouche: vi.fn(() => Promise.resolve({ data: {
     message: 'Bonjour', crochets: [], wa_url: 'https://wa.me/212600000000?text=Bonjour' } })),
+  annulerRelanceEtape: vi.fn(() => Promise.resolve({ data: {} })),
+  arreterCadence: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 
 // SUIVI-REFUS — seul `toastError` est remplacé (pour prouver qu'un refus NOMMÉ
@@ -909,5 +911,217 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     expect(suppression).toHaveBeenCalledWith('/crm/fiche-exemple/', { suppressErrorToast: true })
     await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
     suppression.mockRestore()
+  })
+})
+
+/* La LIGNE dans le suivi : ce qu'elle dit, les gestes offerts, le corps exact de
+   chaque appel d'API, pour un appel, un message, une tâche, une étape faite
+   aujourd'hui et une étape future. */
+
+const ligneV2 = exempleContrat('crm', 'relance_etape_v2').results
+const TACHE_V2 = exempleContrat('crm', 'relance_etape_v2', 'exemple_generique')
+  .results.find((e) => e.est_tache)
+const APERCU_SUIVI = exempleContrat('crm', 'relance_etape_message')
+const FAUX_NUMERO = '+212600000000'
+const AUJOURDHUI = casaISO(new Date())
+const DU_JOUR = { due_date: AUJOURDHUI, due_at: `${AUJOURDHUI}T09:00:00Z`, overdue: false }
+
+const APPEL_J = { ...ligneV2[0], ...DU_JOUR }
+const MESSAGE_J = {
+  ...ligneV2[1], ...DU_JOUR, lead_telephone: FAUX_NUMERO, lead_whatsapp: FAUX_NUMERO,
+}
+const TACHE_J = { ...TACHE_V2, ...DU_JOUR }
+const FAITE = {
+  ...ETAPES[0], ...DU_JOUR, id: 9001, lead: 9001, lead_nom: 'Client Test Fait',
+  statut: 'fait', traite_le: new Date().toISOString(),
+}
+const DEMAIN = decalerJours(AUJOURDHUI, 1)
+const FUTURE = {
+  ...ligneV2[0], id: 9002, lead: 9002, lead_nom: 'Client Test Futur', overdue: false,
+  due_date: DEMAIN, due_at: `${DEMAIN}T09:00:00Z`,
+}
+const TOUTES = [APPEL_J, MESSAGE_J, TACHE_J, FAITE, FUTURE]
+
+const rangee = (etape) => screen.getAllByTestId('relance-etape-row')
+  .find((r) => r.textContent.includes(etape.lead_nom))
+const controles = (etape) => rangee(etape).closest('li').nextElementSibling
+const cliquer = (etape, nom) => fireEvent.click(within(rangee(etape)).getByRole('button', { name: nom }))
+const choisir = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
+const gestes = (etape) => within(rangee(etape)).getAllByRole('button')
+  .filter((b) => !b.textContent.includes(etape.lead_nom))
+  .map((b) => b.textContent.trim())
+const lecturesPeriode = () => crmApi.getRelanceEtapesSuivi.mock.calls.length
+
+async function ouvrirSuivi() {
+  crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: TOUTES } })
+  // La relecture du seul lead reste en attente : ce qui change à l'écran vient
+  // alors de la seule réponse du geste.
+  crmApi.getRelanceEtapesDues.mockImplementation(() => new Promise(() => {}))
+  crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: {} })
+  crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: {} })
+  crmApi.reporterRelanceEtape.mockResolvedValue({ data: {} })
+  crmApi.annulerRelanceEtape.mockResolvedValue({ data: {} })
+  crmApi.arreterCadence.mockResolvedValue({ data: {} })
+  crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: APERCU_SUIVI })
+  crmApi.whatsappRelanceEtape.mockResolvedValue({ data: {} })
+  mount()
+  await waitFor(() => expect(screen.getAllByTestId('relance-etape-row').length).toBeGreaterThan(0))
+}
+
+describe('la ligne dans le suivi — ce qui se lit et les gestes offerts', () => {
+  it.each([
+    ['un appel', APPEL_J, 'Appel'],
+    ['un message', MESSAGE_J, 'WhatsApp'],
+    ['une tâche', TACHE_J, 'Appel'],
+    ['une étape faite aujourd’hui', FAITE, 'WhatsApp'],
+  ])('%s montre le nom, le libellé, le canal et la marque de tâche', async (_, etape, canal) => {
+    await ouvrirSuivi()
+    const l = within(rangee(etape))
+    expect(rangee(etape)).toHaveTextContent(etape.lead_nom)
+    expect(rangee(etape)).toHaveTextContent(etape.libelle)
+    expect(l.getByTestId('badge-famille').textContent).not.toBe('')
+    expect(l.getAllByText(canal).length).toBeGreaterThan(0)
+    expect(l.queryByTestId('badge-tache') !== null).toBe(Boolean(etape.est_tache))
+  })
+
+  it('un appel', async () => {
+    await ouvrirSuivi()
+    expect(gestes(APPEL_J)).toEqual(
+      ['Script d’appel', 'Appeler', 'WhatsApp', 'Reporter', 'Pièce reçue', 'Sauter', 'Fait'])
+    expect(within(controles(APPEL_J)).getByRole('button', { name: 'Arrêter la cadence' })).toBeInTheDocument()
+  })
+
+  it('un message', async () => {
+    await ouvrirSuivi()
+    expect(gestes(MESSAGE_J)).toEqual(
+      ['Proposer la visiteSemez la visite', 'Appeler', 'WhatsApp', 'Reporter', 'Sauter', 'Fait'])
+  })
+
+  it('constat : une tâche n\'offre pas « Sauter »', async () => {
+    await ouvrirSuivi()
+    expect(gestes(TACHE_J)).toEqual(['Appeler', 'WhatsApp', 'Reporter', 'Fait'])
+  })
+
+  it('constat : une étape faite aujourd\'hui offre « Annuler » mais pas « Arrêter la cadence »', async () => {
+    await ouvrirSuivi()
+    expect(gestes(FAITE)).toEqual([])
+    const bloc = within(controles(FAITE))
+    expect(bloc.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
+    expect(bloc.queryByRole('button', { name: 'Arrêter la cadence' })).toBeNull()
+  })
+
+  it('une étape future : ni « Fait » ni « Sauter »', async () => {
+    await ouvrirSuivi()
+    activerOnglet('Demain')
+    await waitFor(() => expect(rangee(FUTURE)).toBeDefined())
+    expect(gestes(FUTURE)).toEqual(
+      ['Script d’appel', 'Appeler', 'WhatsApp', 'Reporter', 'Pièce reçue'])
+    expect(within(rangee(FUTURE)).getByTestId('touche-en-avance')).toBeInTheDocument()
+  })
+})
+
+describe('la ligne dans le suivi — corps exact de chaque geste', () => {
+  it.each([
+    ['un appel', APPEL_J, 'Client joint', false, { outcome: 'joint' }],
+    ['un message déjà ouvert depuis l’ERP', MESSAGE_J, 'Le client a répondu', false, { outcome: 'joint' }],
+    ['une tâche', TACHE_J, 'Le client revient — reprendre', false, {}],
+  ])('« Fait » sur %s', async (_, etape, reponseClient, __, corps) => {
+    await ouvrirSuivi()
+    cliquer(etape, 'Fait')
+    choisir(reponseClient)
+    choisir('Confirmer')
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledWith(etape.id, corps))
+  })
+
+  it.each([
+    ['un appel', APPEL_J],
+    ['un message', MESSAGE_J],
+  ])('« Sauter » sur %s', async (_, etape) => {
+    await ouvrirSuivi()
+    cliquer(etape, 'Sauter')
+    choisir('Confirmer')
+    await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledWith(etape.id, ''))
+  })
+
+  it.each([
+    ['un appel', APPEL_J, null],
+    ['un message', MESSAGE_J, null],
+    ['une tâche', TACHE_J, null],
+    ['une étape future', FUTURE, 'Demain'],
+  ])('« Reporter » sur %s', async (_, etape, onglet) => {
+    await ouvrirSuivi()
+    if (onglet) {
+      activerOnglet(onglet)
+      await waitFor(() => expect(rangee(etape)).toBeDefined())
+    }
+    const date = decalerJours(AUJOURDHUI, 2)
+    cliquer(etape, 'Reporter')
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: date } })
+    choisir('Confirmer')
+    await waitFor(() => expect(crmApi.reporterRelanceEtape)
+      .toHaveBeenCalledWith(etape.id, { rappel_le: date, rappel_heure: '09:00' }))
+  })
+
+  it.each([
+    ['un appel', APPEL_J],
+    ['un message', MESSAGE_J],
+    ['une tâche', TACHE_J],
+  ])('ouvrir WhatsApp sur %s', async (_, etape) => {
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    await ouvrirSuivi()
+    cliquer(etape, 'WhatsApp')
+    await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalledWith(etape.id))
+    const envoyer = await screen.findByRole('button', { name: 'Ouvrir WhatsApp' })
+    await waitFor(() => expect(envoyer).toBeEnabled())
+    fireEvent.click(envoyer)
+    await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalledWith(etape.id))
+    expect(ouvrir).toHaveBeenCalledWith(APERCU_SUIVI.wa_url, '_blank', 'noopener')
+    ouvrir.mockRestore()
+  })
+
+  it('« Annuler » sur une étape faite aujourd\'hui', async () => {
+    await ouvrirSuivi()
+    fireEvent.click(within(controles(FAITE)).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(FAITE.id))
+  })
+
+  it('« Arrêter la cadence » envoie le lead et le motif', async () => {
+    await ouvrirSuivi()
+    const bloc = within(controles(APPEL_J))
+    fireEvent.click(bloc.getByRole('button', { name: 'Arrêter la cadence' }))
+    fireEvent.change(screen.getByTestId('cad50-arreter-motif'), { target: { value: 'Client injoignable' } })
+    fireEvent.click(bloc.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(crmApi.arreterCadence)
+      .toHaveBeenCalledWith(APPEL_J.lead, { motif: 'Client injoignable' }))
+  })
+})
+
+describe('la ligne dans le suivi — la réponse du geste remplace la ligne', () => {
+  const faite = (etape) => ({
+    ...etape, statut: 'fait', statut_libelle: 'Fait',
+    traite_le: new Date().toISOString(), traite_par_nom: 'la commerciale',
+  })
+
+  it('« Fait » : la ligne dit « Fait » sans relire la période', async () => {
+    await ouvrirSuivi()
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: faite(APPEL_J) })
+    const avant = lecturesPeriode()
+    cliquer(APPEL_J, 'Fait')
+    choisir('Client joint')
+    choisir('Confirmer')
+    await waitFor(() => expect(rangee(APPEL_J)).toHaveTextContent('la commerciale'))
+    expect(within(rangee(APPEL_J)).queryByRole('button', { name: 'Fait' })).toBeNull()
+    expect(lecturesPeriode()).toBe(avant)
+  })
+
+  it('« Annuler » : la ligne redevient à faire sans relire la période', async () => {
+    await ouvrirSuivi()
+    crmApi.annulerRelanceEtape.mockResolvedValue({
+      data: { ...FAITE, statut: 'a_faire', statut_libelle: 'À faire', traite_le: null },
+    })
+    const avant = lecturesPeriode()
+    fireEvent.click(within(controles(FAITE)).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(within(rangee(FAITE)).getByRole('button', { name: 'Fait' })).toBeInTheDocument())
+    expect(lecturesPeriode()).toBe(avant)
   })
 })
