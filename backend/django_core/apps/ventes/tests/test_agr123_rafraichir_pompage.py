@@ -548,27 +548,68 @@ class PoseReellePompageTests(_Base):
                          [(90.0, 0.5, 3.55), (270.0, 0.5, 3.55)])
         self.assertEqual(self._dessine(devis, (10, 20.0, 180.0))['m3_jour'], site['m3_jour'])
 
-    def test_d_acal_386_la_pente_de_la_fiche_passe_devant_celle_des_pans(self):
-        """Lot 91 — constat, à confirmer par le fondateur : deux pans à 10° et 45° ; une pente saisie sur la fiche du
-        lead (D-ACAL-325) les remplace toutes les deux, l'orientation de chacun reste."""
+    def _avec_fiche(self, reference, pente):
+        """Un brouillon de pompage dont la fiche du lead porte ``pente``."""
         from apps.crm.models import Lead
-        lead = Lead.objects.create(company=self.co, nom='Forage deux pentes')
-        devis = self._devis(15, 'DEV-AGR123-1525')
+        lead = Lead.objects.create(company=self.co, nom='Forage deux pentes', inclinaison_deg=pente)
+        devis = self._devis(15, reference)
         Devis.objects.filter(pk=devis.pk).update(lead=lead)
         devis.refresh_from_db()
+        return devis
 
-        def pans():
-            plan = self._dessine(devis, (5, 10.0, 90.0), (5, 45.0, 270.0))['production']['plan_irradiation']
-            return [(p['inclinaison_deg'], p['azimut_deg']) for p in plan['pans']]
-        self.assertEqual(sorted(pans()), [(10.0, 90.0), (45.0, 270.0)])
-        Lead.objects.filter(pk=lead.pk).update(inclinaison_deg=20)
-        devis.refresh_from_db()
-        self.assertEqual(sorted(pans()), [(20.0, 90.0), (20.0, 270.0)])
+    def test_d_acal_390_chaque_pan_dessine_garde_sa_pente(self):
+        """Lot 91, D-ACAL-390 (fondateur, 27/12) — pans à 10° et 45°, fiche à 25° : l'eau se calcule à 10° et 45°.
+        Un pan dessiné sans pente saisie prend celle de la fiche ; sans pan, rien ne change."""
+        devis = self._avec_fiche('DEV-AGR123-1525', 25)
+        deux = ((5, 10.0, 90.0), (5, 45.0, 270.0))
+        etude = self._dessine(devis, *deux)
+        self.assertEqual(sorted((p['inclinaison_deg'], p['azimut_deg'])
+                                for p in etude['production']['plan_irradiation']['pans']), [(10.0, 90.0), (45.0, 270.0)])
+        a_20 = self._dessine(devis, (5, 20.0, 90.0), (5, 20.0, 270.0))
+        self.assertLess(etude['m3_jour'], a_20['m3_jour'])
+        sans_pente = self._dessine(devis, (5, None, 90.0), (5, 45.0, 270.0))
+        self.assertEqual(sorted(p['inclinaison_deg'] for p in sans_pente['production']['plan_irradiation']['pans']),
+                         [25.0, 45.0])
+        self.assertEqual(self._dessine(devis)['production']['plan_irradiation']['source'], 'site_reference')
+
+    def test_d_acal_390_la_fiche_garde_la_priorite_hors_du_pompage(self):
+        """D-ACAL-325 ne bouge pas : résidentiel, commercial et industriel prennent la pente de la fiche ; un champ
+        au sol garde la sienne sur tous les marchés."""
+        from apps.ventes.domain import pose_dessinee
+        devis = self._avec_fiche('DEV-AGR123-1527', 20)
+        devis.etude_params = dict(devis.etude_params or {}, toiture=self._toiture((5, 10.0, 90.0), (5, 45.0, 270.0)))
+        devis.mode_installation = 'residentiel'
+        self.assertEqual([p['angle_deg'] for p in pose_dessinee.plans_residentiels(devis)[0]], [20.0, 20.0])
+        for marche in ('commercial', 'industriel'):
+            devis.mode_installation = marche
+            plan = pose_dessinee.plan_dessine_ci(devis, {'pente_deg': 20})
+            self.assertEqual([p['angle_deg'] for p in plan['plans']], [20.0, 20.0], marche)
+        au_sol = [{'poids': 5, 'toit': False, 'pente_deg': 30.0, 'aspect_deg': 0.0}]
+        for du_pan in (False, True):
+            lu = pose_dessinee.plans_de_la_pose(au_sol, pente_fiche=20, angle_suppose=15, pente_du_pan_d_abord=du_pan)
+            self.assertEqual([p['angle_deg'] for p in lu], [30.0])
+
+    def test_d_acal_390_un_devis_envoye_garde_son_eau_meme_revenu_au_brouillon(self):
+        """Le plan rangé à l'envoi sert, forme d'avant comprise (pans à la pente de la fiche) ; rouge avant au retour
+        au brouillon : l'eau repassait au plan de référence du site."""
+        from django.utils import timezone
+        devis = self._avec_fiche('DEV-AGR123-1526', 20)
+        envoye = self._dessine(devis, (5, 20.0, 90.0), (5, 20.0, 270.0))['m3_jour']
+        Devis.objects.filter(pk=devis.pk).update(etude_params=dict(
+            devis.etude_params, toiture=self._toiture((5, 10.0, 90.0), (5, 45.0, 270.0))))
+        for statut in ('envoye', 'brouillon'):
+            Devis.objects.filter(pk=devis.pk).update(statut=statut, date_envoi=timezone.now())
+            devis.refresh_from_db()
+            with self._pvgis():
+                pompage.rafraichir_etude_pompage_devis(devis, force=True)
+            devis.refresh_from_db()
+            self.assertEqual(devis.etude_params['m3_jour'], envoye, statut)
+            self.assertEqual(len(devis.etude_params['production']['plan_irradiation']['pans']), 2)
 
     def test_d_acal_386_ecran_et_deux_pdf_disent_le_meme_volume(self):
         from apps.ventes.quote_engine import generate_devis_premium as moteur
         from apps.ventes.quote_engine.builder import build_quote_data
-        devis = self._devis(15, 'DEV-AGR123-1521')
+        devis = self._avec_fiche('DEV-AGR123-1521', 20)  # D-ACAL-390 : le pan à 45° garde sa pente
         api = APIClient()
         api.force_authenticate(self.user)
 

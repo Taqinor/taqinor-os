@@ -10474,3 +10474,14 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Garder le 6 décembre ») ; à condition qu'aucune signature ne tombe entre cette date et la mise en ligne : l'orchestrateur recompte en lecture seule sur la vraie base"
     taches: [ACAL2060]
+  - id: D-ACAL-390
+    question: "Pompage : la fiche du lead et les pans dessinés au calepinage n'ont pas la même pente ; laquelle sert au m³/jour ? (précision de D-ACAL-386)"
+    options:
+      - cle: pente_des_pans
+        texte: "L'inclinaison et l'orientation de chaque pan dessiné ; la pente de la fiche ne sert que sans pan dessiné, ou pour un pan sans pente saisie"
+      - cle: pente_de_la_fiche
+        texte: "La pente de la fiche remplace celle de tous les pans"
+    reponse: pente_des_pans
+    date: "2026-12-27"
+    source: "fondateur, 27/12/2026, transmise par la session de l'orchestrateur ; précise D-ACAL-386. Pompage seul : D-ACAL-325 ne change pas pour le résidentiel, le commercial et l'industriel ; un devis déjà envoyé garde son m³/jour"
+    taches: [ACAL1201]
