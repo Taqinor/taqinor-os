@@ -19,7 +19,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 
 from apps.crm.models import LeadTag, MotifPerte
-from apps.crm.views import (
+from apps.crm.referentiels_views import (
     _DEFAULT_MOTIFS_PERTE, _DEFAULT_TAGS, completer_motifs_perte, seed_tags)
 
 User = get_user_model()
