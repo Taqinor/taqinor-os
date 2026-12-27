@@ -1513,6 +1513,24 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         apercu = self.api.get(url + 'apercu-devis/').data
         self.assertEqual([e for e in apercu['ecarts'] if e['champ'] == 'nombre_onduleurs'], [])
 
+    def test_lot90_la_copie_reprend_l_onduleur_du_devis_quand_la_conception_n_en_donne_aucun(self):
+        """Lot 90, A22 — l'étape Électrique de l'original affiche l'onduleur de son devis lié (R92-12) ; la copie ne
+        lisait que celui de la conception, n'écrivait rien et relisait le sien au catalogue. Elle reprend celui que
+        l'original affiche, marqué « repris de l'original »."""
+        self._pose_au_seuil_par_defaut()
+        _reponse, devis = self._generer()
+        (nom, _un), = self._lignes_onduleur(devis)
+        original = self.calepinage.pk
+        carte = self.api.get('/api/django/calepinage/calepinages/%s/entree-electrique/' % original).data['materiel']
+        self.assertEqual(carte['onduleur']['designation'], nom)
+        reponse = self.api.post('/api/django/calepinage/calepinages/%s/dupliquer/' % original,
+                                {'lead': self.lead_2.pk}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        resultat = Calepinage.objects.get(pk=reponse.data['calepinage']).resultat or {}
+        produit = devis.lignes.get(designation=nom).produit_id
+        self.assertEqual((resultat.get('entree_electrique') or {}).get('onduleur_produit'), produit)
+        self.assertEqual(resultat['onduleur_repris'], {'calepinage': original, 'onduleur_produit': produit})
+
     def test_74_un_devis_envoye_accepte_ou_signe_ne_prend_pas_le_nombre_saisi(self):
         """Lot 74 — figé : ni les lignes, ni le total, ni le statut ne bougent après un nombre saisi (refusé 409
         quand le devis est accepté) puis « Resynchroniser le devis »."""
