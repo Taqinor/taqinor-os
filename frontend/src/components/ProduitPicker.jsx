@@ -9,6 +9,7 @@ import {
 import { classifyProduct } from '../features/ventes/calc/classification.js'
 import { useCanCreateProduit } from '../hooks/useHasPermission'
 import { useVoitPrixVente } from '../features/stock/useVoitPrixAchat'
+import { useCatalogueNonLu } from '../hooks/useCatalogueProduits'
 import { useActiveDescendant } from '../hooks/useActiveDescendant'
 import { formatMAD } from '../lib/format'
 import stockApi from '../api/stockApi'
@@ -59,8 +60,9 @@ import ProduitQuickCreateModal from './ProduitQuickCreateModal'
    `onPicked` (optionnel) est appelé APRÈS une sélection réussie (clic/Entrée/
    Tab) — l'appelant y avance le focus (ex. Qté de la même ligne) au lieu de
    subir le retour par défaut au bouton déclencheur. */
-export default function ProduitPicker({ produits, value, onChange, invalid, typeFilter, onProduitCreated, onPicked }) {
+export default function ProduitPicker({ produits, value, onChange, invalid, typeFilter, onProduitCreated, onPicked, designation = '' }) {
   const [open, setOpen] = useState(false)
+  const relireCatalogue = useCatalogueNonLu() // lot 90 (B80)
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   // T4-V1-002 — vrai dès que l'utilisateur a désigné un article (flèches,
@@ -248,7 +250,9 @@ export default function ProduitPicker({ produits, value, onChange, invalid, type
         >
           {selected
             ? <span className="truncate">{selected.nom}</span>
-            : <span className="text-muted-foreground">— Produit —</span>}
+            /* B80 — produit lié mais absent du catalogue lu (lecture en échec ou en cours) : la ligne garde sa désignation. */
+            : value && designation ? <span className="truncate">{designation}</span>
+              : <span className="text-muted-foreground">— Produit —</span>}
         </button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
@@ -292,7 +296,13 @@ export default function ProduitPicker({ produits, value, onChange, invalid, type
             {/* STKCAT12 — indice honnête : sans recherche, seule la section
                 Recommandé s'affiche ; ce rappel dit qu'il y a plus à chercher,
                 jamais un compte qui prétend que le catalogue s'arrête là. */}
-            {!query && (
+            {relireCatalogue && (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-2 py-3 text-sm text-destructive">
+                Le catalogue des produits n’a pas pu être lu.
+                <button type="button" onClick={relireCatalogue} className="min-h-11 font-medium underline focus-ring">Réessayer</button>
+              </div>
+            )}
+            {!query && !relireCatalogue && (
               <div className="px-2 pb-1.5 pt-1 text-xs text-muted-foreground">
                 Tapez pour chercher dans {totalSelectable} produits
               </div>
@@ -382,7 +392,7 @@ export default function ProduitPicker({ produits, value, onChange, invalid, type
             })}
             {/* STKCAT12 — jamais « Aucun produit pour «  » » : cette phrase ne
                 s'affiche que quand une recherche a réellement été tapée. */}
-            {rows.length === 0 && query.trim() && (
+            {rows.length === 0 && query.trim() && !relireCatalogue && (
               <div className="px-2 py-6 text-center text-sm text-muted-foreground">
                 Aucun produit pour «&nbsp;{query}&nbsp;»
               </div>

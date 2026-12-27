@@ -15,13 +15,19 @@ const etiquette = (avant, apres) => (!dit(avant) ? 'Ajoutée' : !dit(apres) ? 'R
 const enMAD = (prix) => (dit(prix) ? String(prix).split(' / ').map((p) => formatMAD(p)).join(' / ') : null)
 const passage = (avant, apres) => (avant === apres ? avant : `${avant} → ${apres}`)
 
+/** D-ACAL-387 — `motif` servi (« retirée : faisait double avec « … » ») : dit sous la ligne, sans redire « Retirée » que l'étiquette porte. */
+function phraseDuMotif(motif) {
+  const raison = String(motif ?? '').replace(/^retirée\s*:\s*/i, '').trim()
+  return raison && raison[0].toUpperCase() + raison.slice(1)
+}
+
 /** « Quantité : 2 → 1 », « Prix unitaire HT : 10,00 MAD → 12,00 MAD » ; un seul côté quand la ligne n'existe que d'un côté. */
-function phrasesDeLaLigne({ avant, apres, prix_avant: prixAvant, prix_apres: prixApres }) {
+function phrasesDeLaLigne({ avant, apres, prix_avant: prixAvant, prix_apres: prixApres, motif }) {
   const deuxCotes = dit(avant) && dit(apres)
   const quantite = deuxCotes ? passage(enFrancais(avant), enFrancais(apres)) : enFrancais(dit(avant) ? avant : apres)
   const [pa, pb] = [enMAD(prixAvant), enMAD(prixApres)]
   const prix = pa && pb ? passage(pa, pb) : pa ?? pb
-  return [`Quantité : ${quantite}`, prix && `Prix unitaire HT : ${prix}`].filter(Boolean)
+  return [phraseDuMotif(motif), `Quantité : ${quantite}`, prix && `Prix unitaire HT : ${prix}`].filter(Boolean)
 }
 
 export default function ChangementsVersion({ changements, avis = [], total = null }) {

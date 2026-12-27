@@ -636,7 +636,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     servir(data)
     rendre()
     const phrase = await screen.findByTestId('acal700-plafond')
-    expect(phrase).toHaveTextContent('7 pertes manquantes')
+    expect(phrase).toHaveTextContent('7 pertes ne sont pas encore comptées')
     const lignes = screen.getAllByTestId('acal700-ligne')
     expect(lignes).toHaveLength(3)
     // 7 annoncées, 3 listées : la ligne « et 4 autres » comble l'écart, avec son lien.
@@ -651,7 +651,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     data.cascade.a_renseigner.etapes_a_compter = 22 // le compte des étapes de la cascade ne change pas le nombre annoncé
     servir(data)
     rendre()
-    expect((await screen.findByTestId('acal700-plafond'))).toHaveTextContent('3 pertes manquantes')
+    expect((await screen.findByTestId('acal700-plafond'))).toHaveTextContent('3 pertes ne sont pas encore comptées')
     expect(screen.queryByTestId('acal700-autres')).toBeNull()
   })
 

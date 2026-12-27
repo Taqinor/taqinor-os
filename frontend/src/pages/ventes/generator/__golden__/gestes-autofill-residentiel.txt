@@ -132,51 +132,51 @@ Total TTC
 Option
 Ordre
 Option sans batterie
-— Produit —
+Onduleur réseau Huawei 5kW Monophasé
 HT : 14 000 MAD
 16 800 MADHT : 14 000 MAD
 Option avec batterie
-— Produit —
+Onduleur hybride Deye 5kW Monophasé
 HT : 17 000 MAD
 20 400 MADHT : 17 000 MAD
 Option sans batterie
-— Produit —
+Smart Meter
 HT : 1 800 MAD
 2 160 MADHT : 1 800 MAD
 Option sans batterie
-— Produit —
+Wifi Dongle
 HT : 1 200 MAD
 1 440 MADHT : 1 200 MAD
-— Produit —
+Panneau Canadien Solar 710W
 HT : 1 450 MAD
 TVA appliquée : 20 % (catalogue : 10 %)
 13 920 MADHT : 11 600 MAD
 Option avec batterie
-— Produit —
+Batterie Dyness 5 kWh
 HT : 16 000 MAD
 19 200 MADHT : 16 000 MAD
-— Produit —
+Structures acier
 HT : 500 MAD
 4 800 MADHT : 4 000 MAD
-— Produit —
+Socles
 HT : 80 MAD
 1 536 MADHT : 1 280 MAD
-— Produit —
+Câble solaire Nexans 6 mm² (au mètre)
 HT : 14 MAD
 1 037 MADHT : 864 MAD
-— Produit —
+Câble de terre Nexans 6 mm² (au mètre)
 HT : 14 MAD
 691 MADHT : 576 MAD
-— Produit —
+Accessoires
 HT : 417 MAD
 500 MADHT : 417 MAD
-— Produit —
+Tableau De Protection AC/DC
 HT : 1 625 MAD
 1 950 MADHT : 1 625 MAD
-— Produit —
+Installation
 HT : 4 000 MAD
 4 800 MADHT : 4 000 MAD
-— Produit —
+Transport
 HT : 1 000 MAD
 1 200 MADHT : 1 000 MAD
 Total SANS batterie
