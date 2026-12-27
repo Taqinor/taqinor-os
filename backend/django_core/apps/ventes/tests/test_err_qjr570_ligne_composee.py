@@ -499,6 +499,26 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
         self.assertEqual(imprime(), (poses + 2, round((poses + 2) * 0.55, 2)))  # parti avant : inchangé
 
+    def test_lot90_reviser_un_devis_avec_nettoyage_garde_les_panneaux(self):
+        from apps.ventes.models import Devis
+
+        v1, user = self._avec_nettoyage()
+        with self.captureOnCommitCallbacks(execute=True):
+            reponse = self._api(user).post('/api/django/ventes/devis/%d/reviser/' % v1.pk,
+                                           {'sur_la_conception': True}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        v2 = Devis.objects.get(pk=reponse.data['id'])
+        self.assertEqual(reponse.data['revision']['lignes_changees'], [])
+        self.assertEqual({li.designation: li.quantite for li in v2.lignes.all()},
+                         {li.designation: li.quantite for li in v1.lignes.all()})
+        self.assertEqual(v2.total_ttc, v1.total_ttc)
+        with self.captureOnCommitCallbacks(execute=True):  # C10 : la version révisée part
+            envoi = self._api(user).post('/api/django/ventes/devis/%d/share-link/' % v2.pk,
+                                         {'envoi': True}, format='json')
+        self.assertEqual(envoi.status_code, 200, envoi.data)
+        v2.refresh_from_db()
+        self.assertEqual(v2.statut, 'envoye')
+
     def test_lot90_calepinage_occupe_aucune_version_creee(self):
         from unittest import mock
 

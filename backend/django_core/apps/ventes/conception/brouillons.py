@@ -173,6 +173,16 @@ def _taille_de_la_conception(devis, version):
                if nombre is not None)
 
 
+def _panneaux_de_la_conception(devis, version):
+    """Lot 90, C9 — le compte que ``version`` donne à CE brouillon : celui de l'option qu'il garde, sinon le
+    premier rangé (« sans » quand il y en a deux) ; ``None`` sans compte rangé."""
+    option = _option_gardee(devis, version)
+    valeurs = version.valeurs or {}
+    rangees = [valeurs[option]] if option in valeurs else [
+        valeurs[cle] for cle in sorted(valeurs, key=lambda cle: cle != 'sans')]
+    return next((nombre for nombre in ((v.get('nb_panneaux') or {}).get('valeur') for v in rangees) if nombre), None)
+
+
 def _ce_qui_a_change(version):
     """Les entrées nommées par leur libellé (jamais leurs valeurs : une ligne
     du devis survit à l'effacement du lead), sinon le motif de l'origine. Relecture E5
@@ -373,7 +383,8 @@ def _realigner(devis, version, user=None, *, a_la_demande=False, total_confirme=
             avertissements = recomposer(verrou, version, user)
         else:  # quantités tapées gardées (mode réconcilier)
             avertissements = [_dit_pour_la_conception(a, version) for a in (
-                reappliquer_lead(verrou, user=user, company=verrou.company, total_montre=True)
+                reappliquer_lead(verrou, user=user, company=verrou.company, total_montre=True,
+                                 nb_panneaux=_panneaux_de_la_conception(verrou, version))
                 .get('avertissements') or [])]
             suit = residentiel or _taille_de_la_conception(verrou, version)
         if suit:
