@@ -1,6 +1,8 @@
 """D-CHL5-97 — à la Réception, la pièce « Dossier réglementaire loi 82-21 » ne
 compte comme remise qu'à partir du statut « Déposé » du dossier lié.
 
+Nouveau fichier car : règle neuve du lot 7, un module par décision du fondateur.
+
 Run :
     python manage.py test apps.installations.tests_l7_dossier_depose -v2
 """

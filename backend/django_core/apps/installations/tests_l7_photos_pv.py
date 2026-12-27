@@ -2,6 +2,8 @@
 se retire plus par l'équipe ; le Directeur la retire par passe-outre, vers la
 corbeille, avec une ligne au journal.
 
+Nouveau fichier car : règle neuve du lot 7, un module par décision du fondateur.
+
 Run :
     python manage.py test apps.installations.tests_l7_photos_pv -v2
 """

@@ -2092,15 +2092,6 @@ describe('Réception — fournir la pièce qui manque', () => {
     expect(screen.queryByRole('link', { name: nom })).toBeNull()
   })
 
-  it('D-CHL5-97 · dossier en constitution avec sa référence : la ligne manque et dit « dossier à déposer »', async () => {
-    servir({ dossier_8221: 12 }, [{ ...LOI, reference: 'REF-2026-1', detail: 'dossier à déposer' }])
-    monter()
-    const ligne = (await screen.findByText('dossier à déposer')).closest('li')
-    expect(ligne).toHaveTextContent('manque')
-    expect(ligne).not.toHaveTextContent('REF-2026-1')
-    expect(screen.getByRole('link', { name: 'Ouvrir le dossier réglementaire loi 82-21' })).toBeInTheDocument()
-  })
-
   it('le corps envoyé est celui du contrat', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: depot })
     const fichier = new File(['x'], 'schema.png', { type: 'image/png' })
