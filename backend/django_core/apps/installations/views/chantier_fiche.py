@@ -178,6 +178,7 @@ class ChantierFicheMixin(FichiersDeLaVenteMixin, EcritureSansMentionMixin):
         pose et équipe, signature, réserves (contrat
         ``chantier_reception.json``), pièces remises ; autre société ou hors portée ⇒ 404."""
         from core import passe_outre
+        from ..depot_as_built import pieces_a_fournir
         from ..remise_client import acces_du_client, bloc_remise
         from ..selectors_recette import (
             pv_reception_signe, reception_du_chantier, retrait_disponible)
@@ -201,6 +202,9 @@ class ChantierFicheMixin(FichiersDeLaVenteMixin, EcritureSansMentionMixin):
                 installation, lu['reserves'], request.user, request),
             'remise': bloc_remise(installation, peut_cocher),
             'acces_client': acces_du_client(installation, request.user),
+            'pieces_a_fournir': pieces_a_fournir(
+                installation, request.user,
+                peut_modifier=self.peut_modifier_le_chantier(installation)),
             'peut_retirer_reserve': bool(peut_retirer),
             'peut_lever_reserve': la_route_ouvre(
                 self, 'lever_reserve', request.user, installation, lues=lues),

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import ventesApi from '../../api/ventesApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import PageHeader from '../../components/layout/PageHeader'
@@ -194,7 +194,10 @@ const reglagesVersTexte = (v) => {
 // `resume` du contrat.
 function etatDepuisDossier(d) {
   const resume = d.resume || {}
-  const etat = {}
+  const etat = {
+    statut: versTexte(d.statut ?? resume.statut),
+    reference_dossier: versTexte(d.reference_dossier ?? resume.reference),
+  }
   for (const [cle, , lire] of CHAMPS_DATE_DOSSIER) {
     etat[cle] = versTexte(d[cle] ?? lire(resume))
   }
@@ -208,7 +211,9 @@ function etatDepuisDossier(d) {
 }
 
 function payloadDepuisEtat(etat) {
-  const payload = {}
+  const payload = { reference_dossier: etat.reference_dossier.trim() || null }
+  // Un dossier a toujours un statut : sans valeur lue, rien n'est envoyé.
+  if (etat.statut) payload.statut = etat.statut
   for (const [cle] of CHAMPS_DATE_DOSSIER) payload[cle] = etat[cle] || null
   payload.etude_conclusion = etat.etude_conclusion || null
   payload.capacite_etat = etat.capacite_etat || null
@@ -242,7 +247,10 @@ function piecesParEtape(pieces) {
   return groupes.filter((g) => g.pieces.length > 0)
 }
 
-function DossierDetail82({ dossier, onSaved, onClose }) {
+function DossierDetail82({ dossier, viser, onSaved, onClose }) {
+  const cadreRef = useRef(null)
+  // Ouvert par un lien (Réception d'un chantier) : le dossier vient sous les yeux.
+  useEffect(() => { if (viser) cadreRef.current?.scrollIntoView?.({ block: 'start' }) }, [viser])
   const [etat, setEtat] = useState(() => etatDepuisDossier(dossier))
   const [busy, setBusy] = useState(false)
   const [erreurs, setErreurs] = useState({})
@@ -284,7 +292,7 @@ function DossierDetail82({ dossier, onSaved, onClose }) {
     ? <p className="form-error" role="alert">{erreurs[cle]}</p> : null)
 
   return (
-    <div className="mt-3 flex w-full flex-col gap-4 rounded-lg border border-border p-3"
+    <div ref={cadreRef} className="mt-3 flex w-full flex-col gap-4 rounded-lg border border-border p-3"
          data-testid="dossier-detail-8221">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="m-0 text-sm font-semibold text-foreground">Dossier loi 82-21</h4>
@@ -340,6 +348,20 @@ function DossierDetail82({ dossier, onSaved, onClose }) {
 
       <form noValidate className="flex flex-col gap-3" onSubmit={(e) => e.preventDefault()}>
         <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="dossier-statut">Statut du dossier</Label>
+            <select id="dossier-statut" className="form-control" value={etat.statut}
+                    onChange={(e) => champ('statut')(e.target.value)}>
+              {STATUTS_DOSSIER.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            {erreurSous('statut')}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="dossier-reference_dossier">Référence opérateur</Label>
+            <Input id="dossier-reference_dossier" value={etat.reference_dossier}
+                   onChange={(e) => champ('reference_dossier')(e.target.value)} />
+            {erreurSous('reference_dossier')}
+          </div>
           {CHAMPS_DATE_DOSSIER.map(([cle, libelle]) => (
             <div key={cle} className="flex flex-col gap-1.5">
               <Label htmlFor={`dossier-${cle}`}>{libelle}</Label>
@@ -425,7 +447,10 @@ function DossierDetail82({ dossier, onSaved, onClose }) {
 const RESSOURCES_RECETTE_CHANTIER = ['recettes-mes', 'courbes-iv', 'tests-pr-reception']
 
 export default function DossiersReglementairesPage() {
-  const [vue, setVue] = useState('tableau')
+  // `?dossier=<id>` (Réception d'un chantier) ouvre directement ce dossier.
+  const [params] = useSearchParams()
+  const [dossierVise] = useState(() => Number(params.get('dossier')) || null)
+  const [vue, setVue] = useState(dossierVise ? 'file' : 'tableau')
   const [ressource, setRessource] = useState(RESSOURCES[0].value)
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -439,7 +464,7 @@ export default function DossiersReglementairesPage() {
   const [dossiersError, setDossiersError] = useState(false)
   // CIQ638 — dossier dont le détail 82-21 est ouvert (File de travail) ; la
   // version force la ré-ouverture du formulaire depuis la réponse serveur.
-  const [detailId, setDetailId] = useState(null)
+  const [detailId, setDetailId] = useState(dossierVise)
   const [detailVersion, setDetailVersion] = useState(0)
   // Ignore une réponse devenue obsolète (ressource changée entre-temps) —
   // même rôle que le drapeau `active` d'un effet, partagé entre le montage
@@ -762,6 +787,9 @@ export default function DossiersReglementairesPage() {
               description="Les dossiers réglementaires n’ont pas pu être chargés."
             />
           )}
+          {!dossiersLoading && !dossiersError && dossierVise && !dossiers.some((d) => d.id === dossierVise) && (
+            <p className="form-error" role="alert">Le dossier demandé n’est pas dans votre liste.</p>
+          )}
           {!dossiersLoading && !dossiersError && STATUTS_DOSSIER.map((s) => {
             const groupe = dossiersParStatut[s.value] || []
             return (
@@ -816,6 +844,7 @@ export default function DossiersReglementairesPage() {
                             <DossierDetail82
                               key={`${d.id}-${detailVersion}`}
                               dossier={d}
+                              viser={d.id === dossierVise}
                               onSaved={dossierEnregistre}
                               onClose={() => setDetailId(null)}
                             />

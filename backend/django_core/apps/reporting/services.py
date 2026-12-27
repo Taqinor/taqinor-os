@@ -86,6 +86,17 @@ def portee_du_role(user):
     return visible_user_ids(user) if user is not None else None
 
 
+def lit_la_valeur_du_stock(user):
+    """La valeur du stock de TOUTE la société (quantité × prix de vente) se lit
+    avec la lecture du stock, le droit aux prix de vente et une portée « tout »
+    — même règle que ``demo_resume.lit_le_ca_de_la_societe`` : un Commercial,
+    borné à ses propres chiffres, ne la reçoit pas."""
+    from authentication.permissions import peut_lire_module
+    return (peut_lire_module(user, 'stock')
+            and bool(user.can_view_sale_prices)
+            and portee_du_role(user) is None)
+
+
 def borner_portee(qs, user, sorte):
     """ALEC22 — ``qs`` (déjà borné société) réduit à la portée du rôle :
     ``devis`` (auteur, ou lead dont il est responsable — règle de

@@ -9,7 +9,7 @@
 // enregistre ses propres données, sans le bouton « Enregistrer » global). Tout
 // le texte est en français ; les clés techniques restent en anglais.
 import { useEffect, useState } from 'react'
-import { useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
+import { useEstDirecteur } from '../../hooks/useHasPermission'
 import { Plus, Trash2, ChevronUp, ChevronDown, AlertCircle, Lock } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import { apiErrorMessage } from '../../lib/apiError'
@@ -38,11 +38,9 @@ const slugify = (s) => s.trim().toLowerCase()
 
 export default function EtapesChantierSection() {
   const { confirmDelete } = useConfirmDialog()
-  // Le Directeur (ou un compte admin hérité) peut configurer ; sinon lecture.
-  // Les deux hooks sont appelés inconditionnellement (règle des hooks).
-  const isDirecteur = useHasPermission(null, ['Directeur'])
-  const isAdmin = useIsAdmin()
-  const canEdit = isDirecteur || isAdmin
+  // Règle du serveur (`IsDirecteur` → `core.passe_outre.est_directeur`), lue par
+  // le hook commun : un Administrateur, refusé en 403, lit sans rien se voir offrir.
+  const canEdit = useEstDirecteur()
 
   const [stages, setStages] = useState([])
   const [loading, setLoading] = useState(true)
@@ -116,7 +114,7 @@ export default function EtapesChantierSection() {
         <CardContent className="py-8 text-center space-y-3">
           <AlertCircle className="mx-auto text-destructive" />
           <p>Impossible de charger les étapes.</p>
-          <Button onClick={load}>Réessayer</Button>
+          <Button type="button" onClick={load}>Réessayer</Button>
         </CardContent>
       </Card>
     )
@@ -162,24 +160,24 @@ export default function EtapesChantierSection() {
                   )}
                   {canEdit && (
                     <>
-                      <IconButton aria-label="Monter"
+                      <IconButton type="button" aria-label="Monter"
                         onClick={() => moveStage(idx, -1)} disabled={idx === 0}>
                         <ChevronUp size={16} />
                       </IconButton>
-                      <IconButton aria-label="Descendre"
+                      <IconButton type="button" aria-label="Descendre"
                         onClick={() => moveStage(idx, 1)}
                         disabled={idx === stages.length - 1}>
                         <ChevronDown size={16} />
                       </IconButton>
-                      <Button variant="ghost" size="sm"
+                      <Button type="button" variant="ghost" size="sm"
                         onClick={() => toggleBloquant(s)}>
                         {s.bloquant ? 'Rendre consultatif' : 'Rendre bloquant'}
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => toggleActif(s)}>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => toggleActif(s)}>
                         {s.actif ? 'Désactiver' : 'Activer'}
                       </Button>
                       {!s.protege && (
-                        <IconButton aria-label="Supprimer" onClick={() => delStage(s)}>
+                        <IconButton type="button" aria-label="Supprimer" onClick={() => delStage(s)}>
                           <Trash2 size={16} />
                         </IconButton>
                       )}
@@ -245,9 +243,13 @@ export default function EtapesChantierSection() {
             placeholder="Nouvelle étape…"
             value={newLibelle}
             onChange={(e) => setNewLibelle(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && addStage()}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return
+              e.preventDefault() // la section vit dans le <form> du profil
+              addStage()
+            }}
           />
-          <Button onClick={addStage}><Plus size={16} /> Ajouter</Button>
+          <Button type="button" onClick={addStage}><Plus size={16} /> Ajouter</Button>
         </div>
       )}
     </div>

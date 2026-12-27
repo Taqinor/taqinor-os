@@ -33,7 +33,7 @@ import FicheInterventionModelesSection from './FicheInterventionModelesSection'
 
 const store = configureStore({
   reducer: {
-    auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [], user: null }) => s,
+    auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: ['passe_outre_directeur'], user: null }) => s,
   },
 })
 
@@ -70,7 +70,7 @@ describe('ACHT77 EtapesChantierSection — doublon de clé', () => {
     await screen.findByDisplayValue('Étude site')
     fireEvent.change(screen.getByPlaceholderText('Nouvelle étape…'), { target: { value: 'Etude site' } })
     fireEvent.click(screen.getByRole('button', { name: /Ajouter/ }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Cle : Cette clé existe déjà.')) // AERR52
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Clé : Cette clé existe déjà.')) // AERR52, ZB-1
     expect(apiMock.saveStageChantier.mock.calls[0][1].cle).toBe('etude_site')
   })
 

@@ -616,7 +616,7 @@ def _role_a_la_creation(champs, devis=None):
     Un rôle absent vaut NULL, et NULL veut dire « les mots-clés décideront à la
     lecture », le comportement historique exact.
     """
-    from core.product_roles import role_declare
+    from core.product_roles import est_prestation, role_declare
 
     from apps.ventes.domain.regles_calcul import classe_par_role_ouverte
 
@@ -630,7 +630,10 @@ def _role_a_la_creation(champs, devis=None):
     # ``designation`` peut manquer (une section/note n'en porte pas toujours) :
     # le classifieur rend alors None, et la ligne naît sans rôle.
     from .catalogue import classer_produit
-    return role_declare(classer_produit(champs.get('designation') or ''))
+    role = role_declare(classer_produit(champs.get('designation') or ''))
+    # Lot 90, C8 — un article de service renommé « Panneaux… » garde son métier.
+    nom = getattr(produit, 'nom', '') or ''
+    return role_declare(classer_produit(nom)) if role == 'panneau' and est_prestation(nom) else role
 
 
 def _role_de_la_fiche(produit):

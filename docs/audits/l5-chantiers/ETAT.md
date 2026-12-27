@@ -1,10 +1,60 @@
 # Chantiers L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 26/12/2026, fin du lot 5 (branche `dev-l5-chantiers-lot5`, PR #1743, une seule fusion par la file ;
-NON déployé : le déploiement est le geste de Reda). Les lots 1 à 4 sont sur `main`. Le « lot 6 » a été plié dans le lot 5.
+Dernière écriture : 27/12/2026, fin du lot 6 (branche `dev-l5-chantiers-lot6`, PR #1764, une seule fusion par la file ;
+NON déployé : le déploiement est le geste de Reda). Les lots 1 à 5 sont sur `main` (lot 5 déployé le 26/12 à sa demande).
 
-**Prochaine action unique** : les réponses de Reda (section « Lot 5 : ce qui attend Reda »), puis, dans une session NEUVE,
-les 27 tâches ouvertes ci-dessous. Rien d'autre n'est dû : la campagne est finie pour tout ce qui ne dépend pas de lui.
+**Prochaine action unique** : les réponses de Reda (section « Lot 6 : ce qui attend Reda »). La campagne est finie :
+320 tâches, 314 cochées à preuve, 6 ouvertes, chacune avec sa raison ci-dessous. Rien d'autre n'est dû.
+
+## Lot 6 : état final (27/12/2026, PR #1764, branche `dev-l5-chantiers-lot6`)
+- Décisions du fondateur du 26/12 appliquées : D-CHL5-84 à 91 (`docs/audits/decisions.yml`). D-CHL5-87 (tous les
+  documents suivent vers le nouveau client) remplace D-CHL5-66 ; Reda en a été averti, sans réponse contraire.
+- Construit : tableau de bord par profil (aucun faux zéro, valeur du stock réservée à qui lit stock + prix de vente +
+  toute la société, y compris rapport et alertes KPI) ; aperçu avant de facturer et phrase unique « Solde à facturer » ;
+  liens du planning vers la bonne semaine ; corbeille des pièces d'un chantier (migration `0153_piece_chantier_retiree`,
+  rien n'est détruit, y compris par `supprimer-releve` ; l'import GED saute les pièces retirées) ; détecteur de montants
+  étendu (`core/montants_ecrits.py`) ; changement de client d'un chantier (partages, actes non signés et attestation
+  « à réémettre », trace au fil) ; accès de dépannage restreint (ASEC97 : le dernier Directeur n'est jamais rétrogradé) ;
+  échéancier gardé en pourcentages ; « Réalisée le » au PDF du compte rendu ; réception jamais dite sans PV signé (page
+  de suivi, portail, prochain jalon) ; dépôt du dossier as-built d'un chantier existant
+  (`POST installations/chantiers/{id}/dossier-as-built/`) et statut + référence du dossier 82-21 lié : la Réception
+  n'est plus une impasse.
+- Preuves : relecteurs neufs sur la pile de revue, rapports `lot5/verdicts/rejuge11.md` à `rejuge16.md` (piles
+  ad76ebd8e9, 02a683f4e2, a65782ad16, 4fb897ec52) ; signatures et géolocalisation jouées par l'orchestrateur (script
+  c28, pile 02a683f4e2 : ACHT1944, ACHT1954, ACHT1984, ACHT2000, ACHT2030) ; scripts c03, c06, c16 à c20, k09 PASS sur
+  la tête 4fb897ec52 ; critique adverse du diff serveur `lot5/verdicts/critique-serveur-lot6.md` (aucun bloquant, deux
+  défauts corrigés dans le lot). Enregistrements : `docs/audits/acceptation/{ACHT,ACTR,APOD}/2026-12-2[67]-*.md`.
+- Gel K10 (`test_gel_l5_chantiers.py`) et `test_regime.py` : non modifiés par le lot 6.
+- Les 6 tâches ouvertes :
+  - décision du fondateur en attente : ACHT1922 (détecteur de montants ; toutes les formes d'argent essayées par trois
+    relecteurs sont masquées et le bureau lit tout, mais deux règles restent à trancher : le nombre nu sans marque de
+    monnaie, et « DH nn » calibre de disjoncteur écrit sans mot d'appareillage à côté, aujourd'hui masqué).
+  - non jouable sur la pile de revue : ACHT1921 (ni Caddy ni nginx sur la pile ; il faut une ligne de journal citée),
+    ACHT1932 (titres d'onglet justes ; l'aperçu du lien partagé vit dans nginx), ACHT1940 (la pile sert `meteo: null`),
+    ACHT2025 (aucun « #numéro » lu ; les parties portail demandent une session de client, dont l'accès ne part que
+    par e-mail).
+  - à rejouer après la fusion : APOD5 (son « fini quand » exige une pile qui sert `main` et les sondes APOD jouées
+    avant/après ; les gestes Directeur, Commercial et Administrateur sont PASS en direct, `lot5/verdicts/rejuge11.md`
+    et `rejuge14.md`).
+- Limites dites : un chantier dont le client a changé avant ce lot n'a pas de trace ; en industriel, un dépôt as-built
+  le jour de la pose ou sans date de pose ne compte pas (l'écran le dit) ; retirer le fichier déposé laisse la pièce
+  « présente » ; après 30 jours une photo retirée ne se restaure plus depuis un écran (le fichier reste) ; le bandeau
+  du Directeur ne compte que les devis envoyés du mois ; c09 non rejoué (il lui faut un hôte interne, absent de la pile).
+- Non corrigé, mineur : boutons « Vérification… » éteints jusqu'à 16 s dans « À encaisser » ; corbeille en avance
+  d'une heure sur un navigateur aux fuseaux anciens ; « Motif (facultatif) » encore offert après le motif de
+  réouverture (décision du 25/12) ; les lignes de fil « Relevé relevé ajouté » déjà écrites.
+- Hors module, vu en passant : `frontend` de `main` ne se construit pas sous Windows (`Journal.jsx` et `journal.js`
+  dans `features/stock/ecrans/mouvements/`, l'import sans extension prend le mauvais) — fichiers de la session stock.
+
+## Lot 6 : ce qui attend Reda
+1. Nombre nu sans marque de monnaie (« Karim 12K », « onduleur à 18 500 », « marge de 20 % ») : lisible par le
+   Technicien aujourd'hui, figé par un test « décision fondateur en attente ». Masquer, ou laisser ?
+2. Le client d'un chantier ne se corrige à l'écran qu'après la clôture (champ en lecture seule avant). Voulu ?
+3. Un Administrateur peut encore désactiver le compte d'un Directeur (il ne peut plus lui retirer son rôle). À fermer ?
+4. Retirer une photo de réserve ou de livraison déjà portée par un PV signé : permis aujourd'hui. À interdire ?
+5. « DH 63 » écrit seul (« il manque un DH 63 ») : calibre ou montant ? Aujourd'hui masqué au Technicien.
+6. Déploiement du lot 6 : `scripts/deploy-prod.ps1`.
+
 
 ## Lot 5 : état final (26/12/2026, PR #1743, branche `dev-l5-chantiers-lot5`)
 - Campagne entière : 320 tâches, 293 cochées à preuve, 27 ouvertes avec leur raison. Le lot 5 en coche 105

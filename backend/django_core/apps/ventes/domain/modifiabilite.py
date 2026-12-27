@@ -199,6 +199,10 @@ def est_modifiable(devis, geste=ENTETE):
 #: (garde ``devis_fige``) — hors de la table :data:`GESTES`.
 DERIVE = 'DERIVE'
 
+#: Une tranche couverte par un simple BROUILLON de facture, corrigée par le
+#: Directeur — hors de la table :data:`GESTES` (aucun gel par statut).
+TRANCHE_BROUILLON = 'TRANCHE_BROUILLON'
+
 LIBELLES_GESTES = {
     LIGNES: 'modification des lignes',
     ENTETE: "modification de l'en-tête",
@@ -208,6 +212,7 @@ LIBELLES_GESTES = {
     CALEPINAGE: 'modification de la conception (calepinage)',
     TAILLE: "application d'une taille d'offre",
     ECHEANCIER: "modification de l'échéancier",
+    TRANCHE_BROUILLON: "modification d'une tranche déjà en brouillon de facture",
     DERIVE: 'reprise des valeurs du lead',
 }
 
@@ -349,6 +354,13 @@ def passe_outre_edition(devis, geste, request=None):
         return False
     if not passe_outre.accorde(request if request is not None else http):
         return False
+    _noter_franchi(http, devis, geste)
+    return True
+
+
+def _noter_franchi(http, devis, geste):
+    """Le passe-outre ACCORDÉ attend sa trace, écrite à la réponse de la vue
+    (:func:`tracer_passe_outre_edition`)."""
     attente = getattr(http, _ATTENTE, None)
     if attente is None:
         attente = {}
@@ -360,7 +372,6 @@ def passe_outre_edition(devis, geste, request=None):
             'libelle_statut': _libelle_statut(devis)}
     if geste not in entree['gestes']:
         entree['gestes'].append(geste)
-    return True
 
 
 def marquer_refus_edition(corps, devis, request=None, effet=None, geste=None):
@@ -858,15 +869,16 @@ CODE_ECHEANCIER_INVALIDE = 'echeancier_invalide'
 
 class EcheancierRefuse(Exception):
     """Refus du geste ÉCHÉANCIER : ``corps()`` = ``{detail, code[, tranche]}``
-    (contrat ``devis_echeancier.json``) ; ``status`` = 400 ou 409."""
+    (contrat ``devis_echeancier.json``) ; ``status`` = 400 ou 409.
+    ``marque`` : les clés du passe-outre, pour le seul Directeur."""
 
-    def __init__(self, detail, *, code, status=400, tranche=None):
+    def __init__(self, detail, *, code, status=400, tranche=None, marque=None):
         super().__init__(detail)
         self.detail, self.code, self.status = detail, code, status
-        self.tranche = tranche
+        self.tranche, self.marque = tranche, marque or {}
 
     def corps(self):
-        corps = {'detail': self.detail, 'code': self.code}
+        corps = {'detail': self.detail, 'code': self.code, **self.marque}
         if self.tranche is not None:
             corps['tranche'] = self.tranche
         return corps
@@ -951,9 +963,28 @@ def rebaser_echeancier_ou_409(devis, *, ttc_avant=None):
         raise ConflitEtat({'echeancier': [str(exc)]})
 
 
-def _exiger_couvertes_inchangees(plan, tranches, figer_brouillons):
+def _franchir_tranche_brouillon(devis):
+    """``(franchie ?, marque du refus)`` — une tranche couverte par un simple
+    BROUILLON de facture se corrige par le Directeur (en-tête + droit, trace à
+    la réponse) : rien n'est encore émis, et la facture demande ensuite quel
+    montant garder (``montant_devis_divergent``). Sans en-tête, son refus est
+    marqué ; tout autre compte garde le refus nu."""
+    from core import passe_outre
+    http = _requete_http()
+    if http is None or not getattr(http, _SUIVI, False):
+        return False, {}
+    if passe_outre.accorde(http):
+        _noter_franchi(http, devis, TRANCHE_BROUILLON)
+        return True, {}
+    return False, passe_outre.marquer({}, http, effet=(
+        'La facture en brouillon garde son montant : ouvrez-la ensuite pour '
+        'prendre celui du devis.'))
+
+
+def _exiger_couvertes_inchangees(devis, plan, tranches, figer_brouillons):
     """409 ``tranche_facturee`` si une tranche couverte (émise ; brouillon
-    quand ``figer_brouillons``) disparaît ou change (unité, valeur, libellé)."""
+    quand ``figer_brouillons``, sauf passe-outre du Directeur) disparaît ou
+    change (unité, valeur, libellé)."""
     from decimal import Decimal
 
     from apps.ventes.utils.echeancier import cles_tranches
@@ -966,10 +997,15 @@ def _exiger_couvertes_inchangees(plan, tranches, figer_brouillons):
                 and n['libelle'] == t['libelle']
                 and Decimal(str(n['valeur'])) == Decimal(str(t['valeur']))):
             continue
+        marque = {}
+        if t['statut'] == 'brouillon' and n is not None:
+            franchie, marque = _franchir_tranche_brouillon(devis)
+            if franchie:
+                continue
         raise EcheancierRefuse(
             f"La tranche « {t['libelle']} » est déjà facturée : elle ne peut "
             'plus être modifiée.', code=CODE_TRANCHE_FACTUREE, status=409,
-            tranche={'cle': t['cle'], 'libelle': t['libelle']})
+            tranche={'cle': t['cle'], 'libelle': t['libelle']}, marque=marque)
 
 
 def controler_echeancier_vente(devis, entries, *, figer_brouillons=True,
@@ -986,7 +1022,8 @@ def controler_echeancier_vente(devis, entries, *, figer_brouillons=True,
     Passe-outre du directeur (vague 2) — ``passe_outre=True`` (la vue l'a
     accordé, :func:`passe_outre_edition`) lève le seul gel PAR STATUT d'un
     devis ACTIF refusé ou expiré, relu ici sous le verrou de la chaîne. La
-    règle d'argent et les tranches couvertes restent pour tous."""
+    règle d'argent et les tranches ÉMISES restent pour tous ; une tranche en
+    simple brouillon se franchit (:func:`_franchir_tranche_brouillon`)."""
     from apps.ventes.utils.echeancier import (
         UNITE_MONTANT, UNITE_PCT, EcheancierInvalide, valider_echeancier)
     from apps.ventes.vente_facturation import plan_facturation
@@ -1004,7 +1041,7 @@ def controler_echeancier_vente(devis, entries, *, figer_brouillons=True,
                            unite=UNITE_MONTANT)
         tranches[-1] = dict(tranches[-1], valeur=float(reste),
                             unite=UNITE_MONTANT)
-    _exiger_couvertes_inchangees(plan, tranches, figer_brouillons)
+    _exiger_couvertes_inchangees(devis, plan, tranches, figer_brouillons)
     return entrees
 
 

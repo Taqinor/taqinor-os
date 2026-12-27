@@ -13,7 +13,7 @@
     "unite": "`unite` ∈ pct | montant, par tranche.",
     "derniere_tranche": "la DERNIÈRE tranche est le reste : sa valeur est recalculée par le serveur (prix convenu − somme des autres).",
     "somme": "Σ des tranches NON dernières ≤ prix convenu ; tout en pourcentage ⇒ total = 100 ; sinon 400 `somme_invalide`.",
-    "tranche_facturee": "une tranche déjà facturée (émise ou brouillon) ne peut être ni supprimée ni modifiée : 409 `tranche_facturee`."
+    "tranche_facturee": "une tranche déjà facturée (émise ou brouillon) ne peut être ni supprimée ni modifiée : 409 `tranche_facturee`. Une tranche qui n'a qu'une facture en BROUILLON se modifie par le Directeur (en-tête de passe-outre, tracé) : son refus porte alors `passe_outre` et `passe_outre_effet`, pour lui seul ; elle ne se supprime pas."
   },
   "exemple": {
     "id": 412,

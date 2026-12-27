@@ -96,14 +96,14 @@ def _montant_devis_retenu(vue, facture):
     raise ConflitEtat(corps)
 
 
-def _prendre_montant_devis(request, serializer, montant):
-    """Le brouillon prend le montant du devis, par la voie « Modifier le
-    montant » ; la réponse sert la facture relue."""
+def _prendre_montant_devis(request, serializer):
+    """Le brouillon prend le montant du devis, dont l'échéancier garde sa
+    forme ; la réponse sert la facture relue."""
     from apps.ventes.domain.facturation_vente import (
-        FacturationVenteRefusee, modifier_montant_tranche)
+        FacturationVenteRefusee, prendre_montant_du_devis)
     try:
-        serializer.instance = modifier_montant_tranche(
-            serializer.instance, montant, user=request.user)
+        serializer.instance = prendre_montant_du_devis(
+            serializer.instance, user=request.user)
     except FacturationVenteRefusee as exc:
         raise ConflitEtat(exc.corps)
 
@@ -407,7 +407,7 @@ class FactureViewSet(OrdreTotalMixin, FactureCycleActionsMixin,
         serializer.save(updated_by=self.request.user, **(
             {'acompte_auto_le': None} if facture.acompte_auto_le else {}))
         if montant_devis is not None:
-            _prendre_montant_devis(self.request, serializer, montant_devis)
+            _prendre_montant_devis(self.request, serializer)
         if argent_touche:
             from apps.ventes.models import FactureActivity
             instance = serializer.instance

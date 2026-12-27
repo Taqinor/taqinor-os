@@ -753,6 +753,18 @@ def barres_de_la_pose_ouvertes(devis) -> bool:
     return not _sorti_du_brouillon_avant(devis, instant_barres_de_la_pose)
 
 
+def instant_prestation_jamais_panneau():
+    """Lot 90, C8 — l'instant RÉEL où une prestation a cessé de compter des panneaux ; ``None`` : pas encore."""
+    from apps.ventes.selectors_deploiement import instant_prestation_jamais_panneau as lire
+    return lire()
+
+
+def prestation_jamais_panneau_ouverte(devis) -> bool:
+    """Lot 90, C8 (« devis déjà envoyés : inchangés ») — une ligne « Nettoyage des panneaux » cesse-t-elle de
+    compter des panneaux ? Un devis sorti du brouillon avant garde les chiffres que son client a reçus."""
+    return not _sorti_du_brouillon_avant(devis, instant_prestation_jamais_panneau)
+
+
 def drapeaux_nouveaux_rendus(devis, *, annexe=False) -> dict:
     """Les drapeaux de rendu « nouveaux rendus seulement » posés par le builder
     (D-ACAL-102, D-ACAL-111 à 114, lot 8 : :func:`drapeaux_pdf_2611`,

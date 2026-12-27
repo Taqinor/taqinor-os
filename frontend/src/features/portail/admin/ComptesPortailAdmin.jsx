@@ -102,9 +102,10 @@ export default function ComptesPortailAdmin() {
     }
   }
 
-  // AUD141 — le lien tokenisé se DEMANDE (action serveur journalisée) et part
-  // directement dans le presse-papiers : il n'est jamais rendu à l'écran, donc
-  // jamais capté par une capture d'écran ou un partage de session.
+  // AUD141 — l'adresse servie par le serveur (action journalisée) part
+  // directement dans le presse-papiers. ZB-3 — c'est la page de l'espace client,
+  // SANS jeton : aucun lien n'ouvre l'accès, le client entre avec les
+  // identifiants envoyés par e-mail (« Provisionner l'accès »).
   const copierLien = async (row) => {
     setBusyId(row.id)
     try {
@@ -112,9 +113,9 @@ export default function ComptesPortailAdmin() {
       const lien = r.data?.lien
       if (!lien) throw new Error('lien absent')
       await navigator.clipboard.writeText(lien)
-      toast.success("Lien d'accès copié — cette demande est journalisée")
+      toast.success('Adresse de connexion copiée. Elle n\'ouvre rien à elle seule : le client s\'y connecte avec l\'identifiant et le mot de passe reçus par e-mail.')
     } catch (e) {
-      toast.error(e?.response?.data?.detail ?? "Lien d'accès indisponible.")
+      toast.error(e?.response?.data?.detail ?? 'Adresse de connexion indisponible.')
     } finally {
       setBusyId(null)
     }
@@ -124,7 +125,7 @@ export default function ComptesPortailAdmin() {
     setBusyId(row.id)
     try {
       await portailApi.admin.comptes.regenererJeton(row.id)
-      toast.success("Jeton régénéré — l'ancien lien ne fonctionne plus")
+      toast.success("Jeton régénéré — l'ancien jeton n'est plus valable")
       load()
     } catch (e) {
       toast.error(e?.response?.data?.detail ?? 'Régénération impossible.')
@@ -169,8 +170,8 @@ export default function ComptesPortailAdmin() {
           </Button>
           <Button variant="outline" size="sm" disabled={busyId === row.id}
                   onClick={() => copierLien(row)}
-                  aria-label={`Copier le lien d'accès de ${row.email || row.client}`}>
-            <Link2 /> Copier le lien
+                  aria-label={`Copier l'adresse de connexion pour ${row.email || row.client}`}>
+            <Link2 /> Copier l'adresse de connexion
           </Button>
           <Button variant="outline" size="sm" disabled={busyId === row.id}
                   onClick={() => regenerer(row)}
@@ -185,14 +186,13 @@ export default function ComptesPortailAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Un compte porte le jeton d'accès self-service d'un client. « Provisionner
-        l'accès » crée le vrai compte utilisateur portail (mot de passe
-        temporaire envoyé par email, jamais affiché ici). Révoquer un compte
-        (bascule Actif) ferme son accès IMMÉDIATEMENT — magic-link et compte
-        utilisateur, y compris une session déjà ouverte (AUD138). Le jeton
-        d'accès n'est jamais affiché ni exporté : « Copier le lien » le place
-        directement dans le presse-papiers (demande journalisée) et
-        « Régénérer » invalide l'ancien lien.
+        Pour donner son accès à un client : « Provisionner l'accès » crée son
+        compte et lui envoie par e-mail son identifiant et un mot de passe
+        temporaire (jamais affiché ici) ; si l'e-mail n'a pas pu partir, le
+        message le dit. « Copier l'adresse de connexion » copie la page où il se
+        connecte : elle n'ouvre rien à elle seule. Révoquer un compte (bascule
+        Actif) ferme son accès immédiatement, y compris une session déjà
+        ouverte.
       </p>
 
       <Card className="p-4">

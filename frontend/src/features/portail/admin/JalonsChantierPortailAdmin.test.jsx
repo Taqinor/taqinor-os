@@ -3,8 +3,8 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
 
-/* PACT100 — Jalons de chantier (portail) : marquer_atteint (date posée côté
-   serveur uniquement si absente). ADOC129 — plus de création manuelle :
+/* PACT100 — Jalons de chantier (portail) : marquer_atteint (aucune date
+   inventée : « à renseigner » tant qu'elle manque). ADOC129 — plus de création manuelle :
    correction en ligne (libellé, date, atteint), « Marquer non atteint »,
    suppression des seuls jalons hérités (sans clé de phase). portailApi mocké. */
 
@@ -39,6 +39,23 @@ describe('JalonsChantierPortailAdmin — PACT100', () => {
     await waitFor(() => expect(screen.getAllByText('Étude').length).toBeGreaterThan(0))
     expect(screen.getAllByText('Atteint').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Omar Tazi (CHT-7)').length).toBeGreaterThan(0)
+  })
+
+  it('dit « à renseigner » pour un jalon atteint sans date, jamais une date inventée', async () => {
+    portailApi.admin.jalonsChantier.liste.mockResolvedValue({
+      data: enveloppe([{ id: 5, chantier_id: 21, libelle: 'Installation', ordre: 5, atteint: true, date_jalon: null, cle_phase: 'pose' }]),
+    })
+    renderPage(<JalonsChantierPortailAdmin />)
+    expect((await screen.findAllByText('à renseigner')).length).toBeGreaterThan(0)
+  })
+
+  it('un jalon non atteint sans date ne réclame rien', async () => {
+    portailApi.admin.jalonsChantier.liste.mockResolvedValue({
+      data: enveloppe([{ id: 5, chantier_id: 21, libelle: 'Installation', ordre: 5, atteint: false, date_jalon: null, cle_phase: 'pose' }]),
+    })
+    renderPage(<JalonsChantierPortailAdmin />)
+    await waitFor(() => expect(screen.getAllByText('Installation').length).toBeGreaterThan(0))
+    expect(screen.queryAllByText('à renseigner')).toHaveLength(0)
   })
 
   it('marque un jalon non atteint comme atteint', async () => {

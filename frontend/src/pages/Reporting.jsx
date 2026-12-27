@@ -337,7 +337,10 @@ export function Component() {
         <ClickableStat navigate={navigate} to="/ventes/factures?statut=payee" label="CA encaissé" value={dhCompact(kpis.ca_paye)} hint="Factures payées" icon={Wallet} />
         <ClickableStat navigate={navigate} to="/ventes/factures?statut=en_retard" label="En attente de paiement" value={dhCompact(kpis.ca_attente)} hint="Émises + en retard" icon={Clock} />
         <ClickableStat navigate={navigate} to="/crm" label="Clients actifs" value={formatNumber(kpis.nb_clients)} hint="Total base clients" icon={Users} />
-        <ClickableStat navigate={navigate} to="/stock" label="Valeur du stock" value={dhCompact(kpis.valeur_stock)} hint="Prix vente × quantité" icon={Package} />
+        {/* `null` = le compte n'a pas droit à la valeur du stock de la société : tuile absente. */}
+        {kpis.valeur_stock != null && (
+          <ClickableStat navigate={navigate} to="/stock" label="Valeur du stock" value={dhCompact(kpis.valeur_stock)} hint="Prix vente × quantité" icon={Package} />
+        )}
       </div>
 
       {/* ── Graphiques ligne 1 ── */}

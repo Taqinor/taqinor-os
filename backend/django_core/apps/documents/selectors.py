@@ -41,6 +41,15 @@ def motif_du_refus(chantier, attestation_type=None):
     return None
 
 
+def attestations_a_reemettre(chantier):
+    """``{type: phrase}`` des attestations du chantier encore au nom de son
+    ancien client ; vide (sans requête) tant qu'aucune ne peut être émise."""
+    if motif_du_refus(chantier) is not None:
+        return {}
+    from .builders import attestations_a_reemettre as lire
+    return lire(chantier)
+
+
 def actes_face_au_prix(devis):
     """Les actes du chantier de ``devis`` que touche, ou non, un changement de
     prix : ``(émis, signés)``, en titres. Un acte émis qui porte le prix ou

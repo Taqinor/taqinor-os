@@ -171,6 +171,44 @@ class TestStockReport(ReportsBase):
                       self.api.get('/api/django/reporting/reports/stock/').data['par_categorie']]
         self.assertEqual([n for n in noms_admin if n], ['Zinc', 'Acier'])  # par valeur, inchangé
 
+    def test_valeur_de_vente_par_profil(self):
+        """La valeur de vente du stock de la société suit la règle de la tuile
+        du tableau de bord (``services.lit_la_valeur_du_stock``) : lire le
+        stock, voir les prix de vente ET voir toute la société. Le Commercial,
+        borné à ses propres chiffres, garde le rapport sans la valeur."""
+        from io import BytesIO
+
+        from openpyxl import load_workbook
+
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        url = '/api/django/reporting/reports/stock/'
+        livres = dict(CANONICAL_SYSTEM_ROLES)
+        Produit.objects.create(company=self.company, nom='Bas', sku='VPP-1',
+                               prix_vente=Decimal('98765.43'), quantite_stock=1, seuil_alerte=5)
+        for nom, lit in (('Directeur', True), ('Commercial responsable', True), ('Admin Ventes', True),
+                         ('Commercial', False), ('Technicien responsable', False)):
+            with self.subTest(role=nom):
+                # Les deux codes d'export en plus : le classeur suit la même règle.
+                role = Role.objects.create(
+                    company=self.company, nom=nom,
+                    permissions=sorted({*livres[nom], 'reporting_export', 'stock_export'}))
+                compte = User.objects.create_user(
+                    username=f'vpp-{role.pk}', password='x', company=self.company, role=role)
+                api = APIClient()
+                api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(compte)}')
+                resp = api.get(url)
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.assertEqual('valorisation_vente' in resp.data, lit)
+                self.assertEqual('98765' in str(resp.data), lit)
+                self.assertEqual([p['nom'] for p in resp.data['bas_stock']], ['Bas'])
+                xlsx = api.get(url, {'export': 'xlsx'})
+                self.assertEqual(xlsx.status_code, 200)
+                lignes = list(load_workbook(BytesIO(xlsx.content), read_only=True).active
+                              .iter_rows(values_only=True))
+                self.assertEqual('Valeur vente HT' in lignes[0], lit)
+                self.assertEqual('98765' in str(lignes), lit)
+
     def test_low_stock_excludes_zero_threshold(self):
         """ERR57 — un produit à seuil_alerte=0 (aucun seuil) n'est PAS signalé
         bas stock, même à 0 en stock ; un produit avec seuil renseigné l'est."""

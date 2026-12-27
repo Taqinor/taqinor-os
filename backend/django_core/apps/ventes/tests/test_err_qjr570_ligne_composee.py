@@ -458,6 +458,68 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         self.assertIn('Simulation à relancer', bilan['message_simulation'])
         self.assertEqual(self._figes(v1), avant)  # le devis envoyé, au bit près
 
+    def _avec_nettoyage(self, envoye=True):
+        """Un devis dont l'article « Installation », renommé, vend « Nettoyage des panneaux » × 2."""
+        from django.utils import timezone
+
+        from apps.ventes.models import Devis
+        from apps.ventes.services import build_devis_auto
+
+        company, lead = self._cas('res_batterie_avec')
+        self._tcl()._reglages_de_la_societe(company)
+        user = self._utilisateur(company)
+        with self.captureOnCommitCallbacks(execute=True):
+            v1 = build_devis_auto(lead=lead, user=user, company=company)
+        article = Produit.objects.filter(company=company, nom='Installation').first() or ProduitFactory(
+            company=company, nom='Installation', prix_vente=Decimal('600'))
+        reponse = self._api(user).post('/api/django/ventes/devis-lignes/', {
+            'devis': v1.pk, 'produit': article.pk, 'designation': 'Nettoyage des panneaux, 1re année',
+            'quantite': '2', 'prix_unitaire': '600'}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        if envoye:
+            Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
+        return Devis.objects.get(pk=v1.pk), user
+
+    def test_lot90_un_nettoyage_des_panneaux_n_est_pas_un_panneau(self):
+        from django.utils import timezone
+
+        from apps.ventes.models import Devis, LigneDevis
+        from apps.ventes.quote_engine.builder import build_quote_data
+
+        v1, _user = self._avec_nettoyage(envoye=False)
+        poses = sum(int(li.quantite) for li in v1.lignes.all() if li.designation.startswith('Panneau'))
+
+        def imprime():
+            donnees = build_quote_data(Devis.objects.get(pk=v1.pk))
+            return donnees['nb_panneaux'], round(donnees['puissance_kwc'], 2)
+        self.assertEqual(imprime(), (poses, round(poses * 0.55, 2)))
+        LigneDevis.objects.filter(devis=v1, quantite=2, designation__startswith='Nettoyage').update(
+            role_devis='panneau')  # un brouillon d'hier : le rôle rangé sur le seul mot « panneaux »
+        self.assertEqual(imprime(), (poses, round(poses * 0.55, 2)))
+        Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
+        self.assertEqual(imprime(), (poses + 2, round((poses + 2) * 0.55, 2)))  # parti avant : inchangé
+
+    def test_lot90_reviser_un_devis_avec_nettoyage_garde_les_panneaux(self):
+        from apps.ventes.models import Devis
+
+        v1, user = self._avec_nettoyage()
+        with self.captureOnCommitCallbacks(execute=True):
+            reponse = self._api(user).post('/api/django/ventes/devis/%d/reviser/' % v1.pk,
+                                           {'sur_la_conception': True}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        v2 = Devis.objects.get(pk=reponse.data['id'])
+        self.assertEqual(reponse.data['revision']['lignes_changees'], [])
+        self.assertEqual({li.designation: li.quantite for li in v2.lignes.all()},
+                         {li.designation: li.quantite for li in v1.lignes.all()})
+        self.assertEqual([reponse.data['revision'][cle] for cle in ('total_ttc_avant', 'total_ttc_apres')],
+                         ['%.2f' % v1.total_ttc] * 2)
+        with self.captureOnCommitCallbacks(execute=True):  # C10 : la version révisée part
+            envoi = self._api(user).post('/api/django/ventes/devis/%d/share-link/' % v2.pk,
+                                         {'envoi': True}, format='json')
+        self.assertEqual(envoi.status_code, 200, envoi.data)
+        v2.refresh_from_db()
+        self.assertEqual(v2.statut, 'envoye')
+
     def test_lot90_calepinage_occupe_aucune_version_creee(self):
         from unittest import mock
 
@@ -480,10 +542,18 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                                     ('Pose', 1, 'sans'), ('Pose', 1, 'avec'), ('Câble', 60, '')))):
             for nom, quantite, variante in lignes:
                 devis.lignes.create(designation=nom, quantite=quantite, prix_unitaire=1, variante=variante)
-        self.assertEqual(lignes_changees(v1, v2), [
-            {'designation': 'Batterie', 'avant': '2', 'apres': '1', 'variante': 'avec'},
-            {'designation': 'Socles', 'avant': '4', 'apres': '6', 'variante': 'avec'},
-            {'designation': 'Câble', 'avant': None, 'apres': '60', 'variante': ''}])
+
+        def dites():
+            return [tuple(li[cle] for cle in ('designation', 'avant', 'apres', 'prix_avant', 'prix_apres', 'variante'))
+                    for li in lignes_changees(v1, v2)]
+        quantites = [('Batterie', '2', '1', '1.00', '1.00', 'avec'), ('Socles', '4', '6', '1.00', '1.00', 'avec')]
+        cable = ('Câble', None, '60', None, '1.00', '')
+        self.assertEqual(dites(), [*quantites, cable])
+        # C11 : même quantité, autre prix (dans une option), puis une remise de ligne : dits aussi.
+        v2.lignes.filter(designation='Pose', variante='avec').update(prix_unitaire=3)
+        self.assertEqual(dites(), [*quantites, ('Pose', '1', '1', '1.00', '3.00', 'avec'), cable])
+        v2.lignes.filter(designation='Pose').update(prix_unitaire=2, remise=25)
+        self.assertEqual(dites(), [*quantites, ('Pose', '1', '1', '1.00', '1.50', ''), cable])
 
     def test_lot90_contredite_par_le_role_ou_la_fiche_avant_le_nom(self):
         """Lot 90, C3 — « Onduleur … SUN2000-8KTL-M1 » et « … Powerwall 10 kWh » ne disent pas leur classe par leur

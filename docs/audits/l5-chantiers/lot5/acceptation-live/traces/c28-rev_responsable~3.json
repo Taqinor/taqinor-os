@@ -1,0 +1,170 @@
+{
+ "etape": "c28",
+ "taches": [
+  "ACHT2000",
+  "ACHT1944",
+  "ACHT2030",
+  "ACHT1954",
+  "ACHT1984"
+ ],
+ "sha_servi": "02a683f4e2",
+ "date": "2026-12-27T00:28:00.031Z",
+ "jour_du_semis": "2026-12-27",
+ "profil": "rev_responsable",
+ "taille": "1440x900",
+ "gestes": [
+  {
+   "quoi": "nomenclature du chantier d’essai : panneaux et onduleur",
+   "attendu": "les deux lignes",
+   "lu": "[[\"Panneau mono 550W\",\"12.00\"],[\"Onduleur hybride 5kW\",\"1.00\"],[\"Kit fixation toiture\",\"1.00\"],[\"Structures acier\",\"12.00\"],[\"Tableau De Protection AC/DC\",\"1.00\"],[\"Installation et mise en service\",\"1.00\"]]",
+   "ok": true
+  },
+  {
+   "quoi": "sans série relevée, la ligne panneaux part de zéro et reste saisissable",
+   "attendu": "util=0, origine saisie",
+   "lu": "{\"util\":\"0.00\",\"origine\":\"saisie\"}",
+   "ok": true
+  },
+  {
+   "quoi": "3 séries relevées : ligne à 3 sans saisie",
+   "attendu": "util=3, origine=series",
+   "lu": "{\"util\":\"3.00\",\"origine\":\"series\"}",
+   "ok": true
+  },
+  {
+   "quoi": "écran du bureau : le nombre et sa source",
+   "attendu": "/Utilisé : 3, compté sur les numéros de série relevés/",
+   "lu": "ez-les avant de valider. | Panneau mono 550W | Prévu : 12 | Utilisé : 3, compté sur les numéros de série relevés | Onduleur hybride 5kW | Prévu : 1 | Utilisé : 1, compté sur les numéros de série relevés | Kit fixation toiture | Prévu : 1 | Utilisé | Structures",
+   "ok": true
+  },
+  {
+   "quoi": "aucune saisie sur la ligne panneaux",
+   "attendu": "pas de champ",
+   "lu": "0",
+   "ok": true
+  },
+  {
+   "quoi": "avant validation : sortie prévue des panneaux",
+   "attendu": "3",
+   "lu": "[{\"ligne\":41,\"quantite\":3},{\"ligne\":42,\"quantite\":1},{\"ligne\":43,\"quantite\":1},{\"ligne\":44,\"quantite\":12},{\"ligne\":45,\"quantite\":1}]",
+   "ok": true
+  },
+  {
+   "quoi": "dialogue de validation 44 : ce qui sortira du stock",
+   "attendu": "/Sortiront du stock/",
+   "lu": "Valider la consommation de CHT-202612-0066 ? | Sortiront du stock : 3 × Panneau mono 550W, 1 × Onduleur hybride 5kW, 1 × Kit fixation toiture, 12 × Structures acier, 1 × Tableau De Protection AC/DC. Validation définitive : la consommation ne sera ",
+   "ok": true
+  },
+  {
+   "quoi": "consommation 44 validée",
+   "attendu": "valide=true",
+   "lu": "{\"valide\":true}",
+   "ok": true
+  },
+  {
+   "quoi": "stock des panneaux : sortie de 3 (API de stock avant / après)",
+   "attendu": "304 - 3 = 301",
+   "lu": "{\"avant\":304,\"apres\":301}",
+   "ok": true
+  },
+  {
+   "quoi": "après validation, l’écran du bureau dit toujours 3",
+   "attendu": "/Panneau mono 550W[\\s\\S]{0,120}(^|\\D)3(\\D|$)/",
+   "lu": "Validée — stock mis à jour | Panneau mono 550W | Prévu : 12 | Utilisé : 3, compté sur les numéros de série relevés | Onduleur hybride 5kW | Prévu : 1 | Utilisé : 1, compté sur les numéros de série relevés | Kit fixation toiture |",
+   "ok": true
+  },
+  {
+   "quoi": "lien du compte rendu",
+   "attendu": "un chemin",
+   "lu": "{\"http\":200}",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 390 : 3 panneaux",
+   "attendu": "3 près de la désignation",
+   "lu": "Ouvrir | Matériel posé | Panneau mono 550W | 3 | Onduleur hybride 5kW | 1 | Kit fixation toitur",
+   "ok": true
+  },
+  {
+   "quoi": "page du client 1440 : 3 panneaux",
+   "attendu": "3 près de la désignation",
+   "lu": "Ouvrir | Matériel posé | Panneau mono 550W | 3 | Onduleur hybride 5kW | 1 | Kit fixation toitur",
+   "ok": true
+  },
+  {
+   "quoi": "compte rendu (PDF du lien public) : 3 panneaux",
+   "attendu": "3 près de la désignation",
+   "lu": "osé | DÉSIGNATION POSÉ | Panneau mono 550W 3 | Onduleur hybride 5kW 1 | Kit fixation toiture 1 ",
+   "ok": true
+  },
+  {
+   "quoi": "passage suivant, avant tout nouveau relevé",
+   "attendu": "util=0",
+   "lu": "{\"util\":\"0.00\",\"origine\":\"series\"}",
+   "ok": true
+  },
+  {
+   "quoi": "passage suivant : seules les 2 séries relevées depuis",
+   "attendu": "util=2, origine=series",
+   "lu": "{\"util\":\"2.00\",\"origine\":\"series\"}",
+   "ok": true
+  },
+  {
+   "quoi": "écran : 2 et sa source",
+   "attendu": "/Utilisé : 2, compté sur les numéros de série relevés/",
+   "lu": "ez-les avant de valider. | Panneau mono 550W | Prévu : 12 | Utilisé : 2, compté sur les numéros de série relevés | Onduleur hybride 5kW | Prévu : 1 | Utilisé : 0, compté sur les numéros de série relevés | Kit fixation toiture | Prévu : 1 | Utilisé | Justifier ",
+   "ok": true
+  }
+ ],
+ "reseau_4xx_5xx": [],
+ "console_erreurs": [],
+ "captures": [
+  "c28-….png",
+  "c28-….png",
+  "c28-….png",
+  "c28-….png",
+  "c28-….png",
+  "c28-….png"
+ ],
+ "notes": [
+  "préparation : lead neuf ZS C28 013478-4 → HTTP 201",
+  "préparation : devis d'essai aux lignes de DEV-L5-01 (6 lignes) → HTTP 201",
+  "préparation : devis DEV-202612-0017 accepté au bureau → HTTP 200",
+  "préparation : chantier du devis DEV-202612-0017 → HTTP 200",
+  "préparation : intervention pose du 2026-12-27 sur CHT-202612-0066 → HTTP 201",
+  "préparation : liste de préparation de l'intervention 44 → HTTP 200",
+  "préparation : matériel chargé 23 → HTTP 200",
+  "préparation : matériel chargé 24 → HTTP 200",
+  "préparation : matériel chargé 25 → HTTP 200",
+  "préparation : matériel chargé 26 → HTTP 200",
+  "préparation : matériel chargé 27 → HTTP 200",
+  "préparation : « Tout est chargé » confirmé sur l'intervention 44 → HTTP 200",
+  "préparation : départ dépôt de l'intervention 44 → HTTP 200",
+  "préparation : arrivée sur l'intervention 44 → HTTP 200",
+  "préparation : numéro de série PAN-1 → HTTP 201",
+  "préparation : numéro de série PAN-2 → HTTP 201",
+  "préparation : numéro de série PAN-3 → HTTP 201",
+  "préparation : numéro de série OND-1 → HTTP 201",
+  "préparation : consigne cochée epi_portes → HTTP 200",
+  "préparation : consigne cochée consignation_electrique → HTTP 200",
+  "préparation : consigne cochée zone_securisee → HTTP 200",
+  "préparation : consigne cochée echelle_stable → HTTP 200",
+  "préparation : consigne cochée ci_hauteur → HTTP 200",
+  "préparation : consigne cochée ci_levage → HTTP 200",
+  "préparation : consigne cochée ci_toiture_fragile → HTTP 200",
+  "préparation : consigne cochée ci_coactivite → HTTP 200",
+  "préparation : consigne cochée ci_habilitation → HTTP 200",
+  "préparation : consigne cochée ci_consignation_exploitant → HTTP 200",
+  "préparation : consigne cochée ci_permis_feu → HTTP 200",
+  "préparation : consigne cochée ci_extincteur → HTTP 200",
+  "préparation : consignes signées → HTTP 200",
+  "préparation : photos obligatoires déposées : toiture_avant, tableau_electrique_avant, toiture_apres, onduleur_installe, tableau_electrique_apres, vue_ensemble",
+  "préparation : intervention terminée → HTTP 200",
+  "préparation : intervention controle du 2026-12-27 sur CHT-202612-0066 → HTTP 201",
+  "préparation : départ dépôt de l'intervention 45 → HTTP 200",
+  "préparation : arrivée sur l'intervention 45 → HTTP 200",
+  "préparation : numéro de série PAN2-1 → HTTP 201",
+  "préparation : numéro de série PAN2-2 → HTTP 201"
+ ],
+ "verdict": "PASS"
+}

@@ -685,7 +685,7 @@ class PhraseDEtatUtileTests(TestCase):
         texte (« À encaisser : Acompte (…). »)."""
         inst, _devis, _client = self._receptionne()
         S = Installation.Statut
-        for statut, phrase in ((S.RECEPTIONNE, 'Acompte à encaisser'),
+        for statut, phrase in ((S.RECEPTIONNE, 'Acompte à facturer'),
                                (S.PLANIFIE, 'Acompte attendu')):
             with self.subTest(phrase=phrase):
                 Installation.objects.filter(pk=inst.pk).update(
@@ -858,7 +858,7 @@ class PhraseDEtatUtileTests(TestCase):
         # La tranche due est nommée : l'acompte d'un devis accepté.
         # Lue dans la liste SERVIE (chantier relu en base), comme les deux autres.
         self.assertEqual(lignes[du.pk]['etat_carte'],
-                         {'niveau': 'a_surveiller', 'libelle': 'Acompte à encaisser'})
+                         {'niveau': 'a_surveiller', 'libelle': 'Acompte à facturer'})
         self.assertEqual(lignes[reserve.pk]['etat_carte'],
                          {'niveau': 'a_surveiller', 'libelle': '1 réserve ouverte'})
         self.assertEqual(lignes[rien.pk]['etat_carte'],
@@ -1114,7 +1114,7 @@ class PhraseDEtatUtileTests(TestCase):
             with CaptureQueriesContext(connection) as ctx:
                 cartes = cartes_de_la_page(page, self.user)
             dits = sorted({c['etat_carte']['libelle'] for c in cartes.values()})
-            self.assertEqual(dits, ['Acompte à encaisser', "Mise en service aujourd'hui"])
+            self.assertEqual(dits, ['Acompte à facturer', "Mise en service aujourd'hui"])
             tables = ('"installations_intervention"', '"sav_equipement"',
                       '"installations_jalonprojet"')
             return [sum(1 for q in ctx.captured_queries if f'FROM {t}' in q['sql'])
@@ -1363,6 +1363,8 @@ class ConflitDEquipeTests(TestCase):
                 action = fiche['prochaine_action']
                 self.assertEqual((action['cle'], action['geste'], action['detail']),
                                  ('regler_conflit', 'ouvrir_planning', f'{phrase}.'))
+                # Delta 9 (D4) : le planning s'ouvre sur la semaine de CE jour.
+                self.assertEqual(action['jour'], str(timezone.localdate() + datetime.timedelta(days=1)))
         self.assertNotIn('Conflit', liste[libre.pk]['etat_carte']['libelle'])
         accueil, (ligne,) = self._aujourdhui()   # UNE ligne pour les deux
         self.assertEqual(set(ligne['installation_ids']), {a.pk, b.pk})

@@ -207,21 +207,40 @@ def _texte(quantite):
     return format(quantite.normalize(), 'f') if quantite else None
 
 
+def _prix(devis):
+    """Lot 90, C11 — ``{nom: {option: {prix unitaire HT, remise de la ligne déduite}}}``."""
+    sorties = {}
+    for ligne in _produits(devis):
+        net = Decimal(ligne.prix_unitaire or 0) * (1 - Decimal(ligne.remise or 0) / 100)
+        sorties.setdefault(_nom(ligne), {}).setdefault(ligne.variante or '', set()).add(net.quantize(Decimal('0.01')))
+    return sorties
+
+
+def _prix_dit(prix, option):
+    """Le prix d'une option (lignes communes comprises) en texte ; plusieurs prix : ``« 10.00 / 12.00 »``."""
+    lus = prix.get('', set()) | (prix.get(option, set()) if option else set().union(*prix.values(), set()))
+    return ' / '.join(str(valeur) for valeur in sorted(lus)) or None
+
+
 def lignes_changees(ancien, nouveau):
-    """Chaque ligne retirée, ajoutée ou dont la quantité change entre deux versions : ``[{designation, avant,
-    apres, variante}]``. ``avant`` vide : ligne ajoutée ; ``apres`` vide : ligne retirée ; ``variante`` : ``'sans'``
-    / ``'avec'`` quand une seule option change, vide sinon."""
+    """Chaque ligne retirée, ajoutée, ou dont la quantité ou le prix unitaire change entre deux versions :
+    ``[{designation, avant, apres, prix_avant, prix_apres, variante}]``. ``avant`` vide : ligne ajoutée ;
+    ``apres`` vide : ligne retirée ; égaux : seul le prix change. ``prix_avant`` / ``prix_apres`` : prix unitaire
+    HT, remise de la ligne déduite. ``variante`` : ``'sans'`` / ``'avec'`` quand une seule option change."""
     vendues, proposees = _quantites(ancien), _quantites(nouveau)
+    prix = _prix(ancien), _prix(nouveau)
     sorties = []
     for nom in [*vendues, *(n for n in proposees if n not in vendues)]:
         designation = (vendues.get(nom) or proposees[nom])[0]
         options = [cote.get(nom, ('', {}))[1] for cote in (vendues, proposees)]
         en_options = any(cle for cote in options for cle in cote)
         avant, apres = (_par_option(cote, en_options) for cote in options)
-        ecarts = [(cle, avant.get(cle, Decimal(0)), apres.get(cle, Decimal(0)))
+        ecarts = [(cle, avant.get(cle, Decimal(0)), apres.get(cle, Decimal(0)),
+                   *(_prix_dit(cote.get(nom, {}), cle) for cote in prix))
                   for cle in (('sans', 'avec') if en_options else ('',))]
         if en_options and ecarts[0][1:] == ecarts[1][1:]:
             ecarts = [('', *ecarts[0][1:])]
-        sorties.extend({'designation': designation, 'avant': _texte(a), 'apres': _texte(b), 'variante': cle}
-                       for cle, a, b in ecarts if a != b)
+        sorties.extend({'designation': designation, 'avant': _texte(a), 'apres': _texte(b),
+                        'prix_avant': pa if a else None, 'prix_apres': pb if b else None, 'variante': cle}
+                       for cle, a, b, pa, pb in ecarts if a != b or (a and pa != pb))
     return sorties
