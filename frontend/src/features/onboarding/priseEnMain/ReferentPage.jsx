@@ -69,7 +69,7 @@ function Barres({ paliers }) {
             <span className={`text-sm font-bold ${decompte(p.gestes).fini ? 'text-[color:var(--v)]' : ''}`}>{decompte(p.gestes).texte}</span>
           </div>
           <div aria-hidden="true" className="mt-2.5 flex gap-1">
-            {p.gestes.map((g) => <span key={g.cle} className={`h-1.5 flex-1 rounded-full ${fait(g) ? 'bg-[var(--v)]' : 'bg-[var(--p)]'}`} />)}
+            {p.gestes.filter((g) => g.etat !== 'sait_deja' && g.etat !== 'nouveau').map((g) => <span key={g.cle} className={`h-1.5 flex-1 rounded-full ${fait(g) ? 'bg-[var(--v)]' : 'bg-[var(--p)]'}`} />)}
           </div>
         </section>
       ))}
@@ -141,6 +141,7 @@ function Suivi({ fiche, onFiche, telephone }) {
         ? <ConfirmerVuFaire nom={nom} disabled={envoi} classe={`${OR} mt-1 w-full`} oui={() => repondre('vu_faire')} annuler={() => setAConfirmer(false)} />
         : <button type="button" disabled={envoi || Boolean(fiche.attente)} className={`${OR} mt-2 disabled:cursor-default disabled:opacity-50 disabled:shadow-none`} onClick={() => setAConfirmer(true)}>Je l’ai vu faire</button>
       )}
+      {!pret && fiche.validation_possible && <p className="m-0 text-xs text-[color:var(--d)]">Tout est fait. Vous confirmez que le travail est bon.</p>}
       {!pret && <button type="button" disabled={envoi} className={`${BOUTON} !min-h-12`} onClick={() => repondre('pas_encore')}>Pas encore</button>}
       {texte && (
         <button type="button" disabled={envoi} className={`${LIEN} !min-h-12`}

@@ -33,6 +33,15 @@ export function poserCarteDoree() {
   return () => { cartesDorees -= 1; abonnes.forEach((r) => r()) }
 }
 export const useCarteDoree = () => useSyncExternalStore(abonner, () => cartesDorees > 0)
+// Maquette `Geste` — « ? Aide » ouverte au bureau : la carte lui laisse sa colonne, le geste se
+// désigne dans la page (bande en tête de liste, repère doré).
+let aides = 0
+export function poserAide() {
+  aides += 1
+  abonnes.forEach((r) => r())
+  return () => { aides -= 1; abonnes.forEach((r) => r()) }
+}
+export const useAideOuverte = () => useSyncExternalStore(abonner, () => aides > 0)
 
 // Où vit chaque geste du technicien : la partie du chantier à ouvrir, ou la fin de journée. Leur
 // `chemin` servi est « Ma journée » : c'est elle qui trouve le chantier du jour.
@@ -73,10 +82,11 @@ export function decompte(gestes) {
   const dits = faits + enAttente
   const aEnvoyer = enAttente ? `dont ${enAttente} à envoyer` : ''
   const dejaSus = sus ? `${sus} déjà ${sus > 1 ? 'sus' : 'su'}` : ''
-  const annexe = [nouveaux ? `${nouveaux} ${nouveaux > 1 ? 'nouveaux' : 'nouveau'}` : '', dejaSus]
+  const annonce = nouveaux ? `${nouveaux} ${nouveaux > 1 ? 'nouveaux' : 'nouveau'}` : ''
+  const annexe = [annonce, dejaSus]
     .filter(Boolean).join(' · ')
   return {
-    faits, dits, aEnvoyer, sus, total, annexe,
+    faits, dits, aEnvoyer, sus, total, annexe, annonce,
     restants: total - faits,
     fini: total > 0 && faits === total,
     // Sans rien à compter, pas de « 0 sur 0 ».

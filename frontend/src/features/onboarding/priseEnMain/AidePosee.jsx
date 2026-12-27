@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, MessageCircle, Phone, SquarePen, X } from 'lucide-react'
-import { BOUTON, JETONS, TITRE, preuveParEcran, proposeAide, reste } from './commun'
+import { BOUTON, JETONS, TITRE, estTechnicien, poserCarteDoree, preuveParEcran, proposeAide, reste, useAideOuverte } from './commun'
 import { remettrePlusTard, signalerOuverture } from './priseEnMainApi'
 
 // Ces gestes ont leur propre aide dans leur écran : pas une seconde ici. « Ouvrir Ma journée » est
@@ -13,6 +13,8 @@ const POSEES_AILLEURS = new Set(['scanner_series', 'ouvrir_ma_journee'])
 
 // Les aides fermées restent fermées tant que l'application est ouverte.
 const fermees = new Set()
+// Maquette `Geste` — aide ouverte : le bouton du geste désigné est le seul doré.
+const DORE = { backgroundColor: '#e2b54a', borderColor: '#e2b54a', color: '#0c1335', fontWeight: '700' }
 
 const horizontal = (el) => {
   const { display, flexDirection } = getComputedStyle(el)
@@ -72,6 +74,7 @@ export default function AidePosee({ donnees, ecran = '' }) {
   const [pose, setPose] = useState(null)
   const [muette, setMuette] = useState('') // écran sur lequel on a fermé
   const [plusTard, setPlusTard] = useState(false)
+  const aideOuverte = useAideOuverte()
   const actif = Boolean(donnees && proposeAide() && !donnees.plus_tard_le && !plusTard && muette !== `${ecran}|`)
 
   useEffect(() => {
@@ -86,14 +89,15 @@ export default function AidePosee({ donnees, ecran = '' }) {
       retirer()
       courant = geste?.repere ?? null
       if (geste) {
-        const cible = pointDInsertion(geste.repere)
+        // Maquette `Geste` — dans une liste qui le demande, la bande se pose en tête de liste.
+        const cible = geste.repere.closest('[data-aide-tete]')?.firstElementChild ?? pointDInsertion(geste.repere)
         hote = document.createElement(/^(UL|OL)$/.test(cible.parentElement.tagName) ? 'li' : 'div')
         hote.style.listStyle = 'none'
         cible.parentElement.insertBefore(hote, cible)
         // Une nouveauté montrée est une nouveauté vue : le serveur la garde.
         if (geste.geste.etat === 'nouveau' && !preuveParEcran(geste.geste)) Promise.resolve(signalerOuverture(geste.geste.cle)).catch(() => {})
       }
-      setPose(geste ? { geste: geste.geste, hote } : null)
+      setPose(geste ? { geste: geste.geste, hote, repere: courant } : null)
     }
     placer()
     const veille = new MutationObserver(placer)
@@ -111,6 +115,14 @@ export default function AidePosee({ donnees, ecran = '' }) {
     document.addEventListener('keydown', echap)
     return () => document.removeEventListener('keydown', echap)
   }, [pose, ecran])
+
+  const aDorer = actif && aideOuverte && !estTechnicien(donnees) ? pose?.repere : null
+  useEffect(() => {
+    if (!aDorer) return undefined
+    Object.assign(aDorer.style, DORE)
+    const rendre = poserCarteDoree()
+    return () => { Object.keys(DORE).forEach((k) => { aDorer.style[k] = '' }); rendre() }
+  }, [aDorer])
 
   if (!actif || !pose) return null
   const fermer = () => { fermees.add(pose.geste.cle); setMuette(`${ecran}|`) }

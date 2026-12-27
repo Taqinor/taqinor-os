@@ -12,7 +12,9 @@ from core.numbering import PREFIXE_EXEMPLE
 
 #: PEM21 — le nom de la fiche d'exemple (le journal d'audit la reconnaît
 #: à ce préfixe).
-NOM_FICHE_EXEMPLE = 'Exemple (votre fiche d’essai)'
+NOM_FICHE_EXEMPLE = 'Client d’exemple'
+#: Les fiches ouvertes avant gardent leur nom : le journal les écarte aussi.
+ANCIEN_NOM_FICHE_EXEMPLE = 'Exemple (votre fiche d’essai)'
 
 _ouverte = ContextVar('crm_fiche_exemple_ouverte', default=None)
 
@@ -40,6 +42,7 @@ def journal_sans_exemple(qs):
     """PEM26 — les lignes d'audit à COMPTER : le journal reste entier,
     les chiffres qu'on en tire ignorent la fiche et le devis d'exemple."""
     return qs.exclude(Q(object_repr__startswith=NOM_FICHE_EXEMPLE)
+                      | Q(object_repr__startswith=ANCIEN_NOM_FICHE_EXEMPLE)
                       | Q(object_repr__startswith=PREFIXE_EXEMPLE))
 
 

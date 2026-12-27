@@ -19,7 +19,7 @@ from core.conflit_etat import ConflitEtat
 
 from core.exemple_ouverture import NOM_FICHE_EXEMPLE, fermee, ouvrir
 
-LIBELLE_ETAPE = 'Exemple : premier appel d’essai'
+LIBELLE_ETAPE = 'Appel d’ouverture'
 NUMERO_MANQUANT = (
     'Votre compte ne porte pas de numéro de téléphone : les boutons Appeler et '
     'WhatsApp de cette fiche ne peuvent pas servir. Ajoutez-le dans '

@@ -66,7 +66,7 @@ function Termine({ donnees, prenom }) {
           <section key={p.cle} aria-label={p.titre} className="min-w-0 flex-1">
             <div className="flex min-h-[30px] items-baseline justify-between gap-2">
               <h2 className={`${TITRE} text-base font-semibold`}>{p.titre}</h2>
-              <span className={`text-xs font-semibold ${decompte(p.gestes).fini ? 'text-[color:var(--v)]' : 'text-[color:var(--d)]'}`}>{decompte(p.gestes).texte}{p.termine_le ? ` · ${jour(p.termine_le)}` : ''}</span>
+              <span className={`text-xs font-semibold ${decompte(p.gestes).fini ? 'text-[color:var(--v)]' : 'text-[color:var(--d)]'}`}>{decompte(p.gestes).total ? `${decompte(p.gestes).dits} sur ${decompte(p.gestes).total}` : decompte(p.gestes).texte}</span>
             </div>
             <ul className="m-0 list-none p-0">
               {p.gestes.map((g) => (
@@ -86,16 +86,17 @@ function Termine({ donnees, prenom }) {
         <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-[var(--a)] font-bold text-[color:var(--at)]">{par?.[0]}</span>
         <div className="min-w-0 flex-1">
           <span className={`${TITRE} block text-base font-semibold`}>
-            {`${par} a validé votre prise en main, ${quand}`}
+            {`${par} a validé : prête, ${quand}`}
           </span>
           {mot && (
             <>
               <span className="mt-1 block text-sm text-[color:var(--d)]">« {mot.texte} »</span>
-              <span className="block text-xs text-[color:var(--l)]">{mot.auteur}, le {jour(mot.le)} à {heure(mot.le)}</span>
+              {/* Signé seulement quand le mot n'est pas de celui qui a validé. */}
+              {mot.auteur !== pret.par && <span className="block text-xs text-[color:var(--l)]">{mot.auteur}, le {jour(mot.le)} à {heure(mot.le)}</span>}
             </>
           )}
         </div>
-        <span className="flex h-7 items-center gap-1.5 rounded-full bg-[var(--vf)] px-3 text-[13px] font-bold text-[color:var(--v)]"><Check size={14} strokeWidth={3} aria-hidden="true" />Terminée</span>
+        <span className="flex h-7 items-center gap-1.5 rounded-full bg-[var(--vf)] px-3 text-[13px] font-bold text-[color:var(--v)]"><Check size={14} strokeWidth={3} aria-hidden="true" />Prête</span>
       </section>
       <div className="min-h-4 flex-1" />
       <div className="flex flex-wrap items-center gap-4">

@@ -151,7 +151,7 @@ class CreationTests(SocleExemple):
             (self.employe, client.pk, NUMERO, NUMERO))
         self.assertEqual((etape.lead_id, etape.due_date),
                          (lead.pk, timezone.localdate()))
-        self.assertIn('Exemple', lead.nom)
+        self.assertIn('exemple', lead.nom)  # CORRECTIONS-v1.2 C : « Client d’exemple »
         self.assertFalse(LeadActivity.objects.filter(lead=lead).exists())
 
     def test_retiree_puis_jamais_recreee_d_office(self):

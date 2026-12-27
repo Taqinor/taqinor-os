@@ -319,6 +319,16 @@ describe('A3-04 — le devis d’exemple s’envoie à blanc', () => {
     ouvre.mockRestore()
   })
 
+  // PEM (bande « Voir son PDF ») — le serveur refuse `generer-pdf` sur un exemple (409) : « PDF » l'AFFICHE par /proposal.
+  it('« PDF » ouvre l’aperçu /proposal, sans dialogue de format ni génération', async () => {
+    ventesApi.getProposalPdf = vi.fn(() => Promise.resolve({ data: new Blob(['%PDF-1.4']) }))
+    renderList([brouillon({ reference: 'EXEMPLE-61' })])
+    await userEvent.click(screen.getByRole('button', { name: /^PDF$/ }))
+    expect(await screen.findByRole('dialog', { name: /Aperçu — Devis EXEMPLE-61/ })).toBeInTheDocument()
+    await waitFor(() => expect(ventesApi.getProposalPdf).toHaveBeenCalledWith(61, expect.anything(), expect.anything()))
+    expect(screen.queryByRole('button', { name: /Générer/ })).toBeNull()
+  })
+
   it('une fois envoyé, « Relancer » ne lui est pas proposé', () => {
     renderList([brouillon({ reference: 'EXEMPLE-61', statut: 'envoye' })])
     expect(screen.queryByRole('button', { name: /Relancer/ })).toBeNull()

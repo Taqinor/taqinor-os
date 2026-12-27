@@ -901,7 +901,7 @@ export default function RelancesSuiviPage() {
       {carte && (
         <div className="mb-3 xl:absolute xl:bottom-0 xl:right-0 xl:top-0 xl:mb-0 xl:w-[400px]">
           <div className="xl:sticky xl:top-0 xl:h-[calc(100dvh-7rem)]">
-            <CartePriseEnMain prenom={prenom} donnees={priseEnMain}
+            <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
               onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
           </div>
         </div>
@@ -983,7 +983,7 @@ export default function RelancesSuiviPage() {
           ) : groupes.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucune touche sur cette période.</p>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4" data-aide-tete>
               {groupes.map(([jour, etapesJour]) => (
                 <div key={jour}>
                   {jour === 'exemple'

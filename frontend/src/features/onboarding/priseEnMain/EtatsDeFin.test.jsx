@@ -64,10 +64,10 @@ describe('EtatsDeFin', () => {
   it('validé : autonome, les dates, qui a validé, le mot, le retour à la file', async () => {
     monter(sansNeuf(valide))
     expect(await screen.findByRole('heading', { name: 'Vous êtes autonome, Yasmine.' })).toBeInTheDocument()
-    // Z5-4 — phrase épicène : « prête » ne s'accordait qu'avec une femme (maquette).
-    expect(screen.getByText('Salma a validé votre prise en main, le ven. 15 janv. à 15 h 10')).toBeInTheDocument()
-    expect(screen.getByText('Terminée')).toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/prêt/i)
+    // La forme de la maquette remplace la phrase épicène de Z5-4 (le produit ignore le genre).
+    // CORRECTIONS-v1.2 G : « Salma a validé : prête, … », mention « Prête ».
+    expect(screen.getByText('Salma a validé : prête, le ven. 15 janv. à 15 h 10')).toBeInTheDocument()
+    expect(screen.getByText('Prête')).toBeInTheDocument()
     expect(screen.getByText(`« ${valide.mot.texte} »`)).toBeInTheDocument()
     expect(screen.getByText('Fait le lun. 4 janv. à 8 h 12')).toBeInTheDocument()
     expect(screen.getByText('Vous saviez déjà, noté par Reda')).toBeInTheDocument()
@@ -166,7 +166,7 @@ describe('EtatsDeFin', () => {
     const sus = paliers.flatMap((p) => p.gestes).filter((g) => g.etat === 'sait_deja').length
     monter({ ...valide, paliers, pret: { le: valide.pret.le, par: 'Reda Alaoui', valide_soi_meme: true } })
     expect(await screen.findByRole('heading', { name: 'Votre prise en main est validée, Yasmine.' })).toBeInTheDocument()
-    expect(screen.getByText('Reda Alaoui a validé votre prise en main, le ven. 15 janv. à 15 h 10')).toBeInTheDocument()
+    expect(screen.getByText('Reda Alaoui a validé : prête, le ven. 15 janv. à 15 h 10')).toBeInTheDocument()
     expect(screen.getByText(`1 geste fait sur ${total}, ${sus} que vous saviez déjà. Voici les dates, palier par palier.`)).toBeInTheDocument()
     expect(screen.getByText('Vous saviez déjà, noté par Reda')).toBeInTheDocument()
     expect(screen.getByText(`${valide.mot.auteur}, le ven. 15 janv. à 15 h 10`)).toBeInTheDocument()
@@ -180,10 +180,10 @@ describe('EtatsDeFin', () => {
     expect(document.body.textContent).not.toContain('Voici les dates')
   })
 
-  it('jamais « Terminée » sans validation, même tous les gestes faits', async () => {
+  it('jamais « Prête » sans validation, même tous les gestes faits', async () => {
     monter({ ...sansNeuf(valide), pret: null, mot: null })
     expect(await screen.findByRole('heading', { name: 'Ma prise en main' })).toBeInTheDocument()
-    expect(screen.queryByText('Terminée')).not.toBeInTheDocument()
+    expect(screen.queryByText('Prête')).not.toBeInTheDocument()
     expect(screen.queryByText(/autonome/)).not.toBeInTheDocument()
   })
 
