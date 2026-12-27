@@ -47,11 +47,17 @@ export function champsDuResultat(aRenseigner, socle) {
   return { comptes: champs.filter((c) => duSocle(c, socle)), facultatifs: champs.filter((c) => !duSocle(c, socle)) }
 }
 
+/** Lot 90 (B26) — les pertes du socle servi qui n'ont AUCUNE ligne à renseigner ici : comptées, donc nommées. */
+export function pertesSansLigne(aRenseigner, socle) {
+  const lignes = Array.isArray(aRenseigner?.lignes) ? aRenseigner.lignes : []
+  return (socle ?? []).filter((nom) => !lignes.some((l) => dansSocle(l, [nom])))
+}
+
 export function compteDuResultat(aRenseigner, socle = null) {
   const lignes = Array.isArray(aRenseigner?.lignes) ? aRenseigner.lignes : []
   const { comptes: champs } = champsDuResultat(aRenseigner, socle)
   // L62A-G2-05 — socle servi : N = sa longueur ; « ici » = ses pertes qui ont une ligne. Sinon, l'ancien compte servi.
-  const ici = socle ? socle.filter((nom) => lignes.some((l) => dansSocle(l, [nom]))).length : lignes.length
+  const ici = socle ? socle.length - pertesSansLigne(aRenseigner, socle).length : lignes.length
   const pertes = socle ? socle.length
     : Math.max((aRenseigner?.etapes_a_compter ?? 0) - (aRenseigner?.etapes_comptees ?? 0), lignes.length)
   // ACAL1934 — une ligne qui porte le `motif` servi est un réglage REMPLI que l'étape ne sait pas lire : pas un « vide ».

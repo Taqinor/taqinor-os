@@ -901,6 +901,19 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     expect(new Set(nombres)).toEqual(new Set(['7']))
   })
 
+  it('B26 — « 1 perte manquante » : la pastille et « et 1 autre » la nomment ; la facultative n’est jamais une pastille', () => {
+    const a = BORNE.cascade.a_renseigner
+    const faible = { ...a.lignes[0], etape: 'niveau_irradiance', libelle: 'Bas éclairement', cle: 'niveau_irradiance' }
+    const production = { ...BORNE.production, total: { ...BORNE.production.total, socle_manquant: ['Échauffement des modules'] } }
+    const etapes = [...(BORNE.cascade.etapes ?? []), { etape: 'thermique', libelle: 'Échauffement des modules' }]
+    render(<MemoryRouter><ResultatIncomplet calepinageId={1} onVoirEtapes={() => {}}
+      data={{ production, cascade: { ...BORNE.cascade, etapes, a_renseigner: { ...a, lignes: [faible] } } }} /></MemoryRouter>)
+    expect(screen.getByTestId('acal700-plafond')).toHaveTextContent('1 perte manquante.')
+    expect([...screen.getByTestId('acal1833-manques').children].map((n) => n.textContent)).toEqual(['Chaleur des panneaux'])
+    expect(screen.getByTestId('acal700-autres')).toHaveTextContent('et 1 autreperte manquante, dans le détail du calcul : Chaleur des panneaux')
+    expect(screen.getByTestId('acal700-liste')).toHaveTextContent(/Facultatives.*Lumière faible/)
+  })
+
   it('ACAL1305 — « N étapes sur M » seulement si `etapes_comptees` ET `etapes_a_compter` sont servis', () => {
     const a = BORNE.cascade.a_renseigner
     expect(a.lignes.length).toBeGreaterThan(0)
