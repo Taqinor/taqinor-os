@@ -1727,3 +1727,16 @@ Le test fige le CODE ; là où le « À faire » de ces tâches dit autre chose,
   son appel à `appelerRelanceEtape` ;
 - aucun test ne simule le retour du téléphone (sujet de L5S-157).
 
+### 27/12 : PR groupées (décision du fondateur, relayée : « Oui, regroupe », « et même plus que 5 ou 6 »)
+
+Le frein mesuré est le nombre de passages en CI (une à deux heures par PR), pas la production. Remplace « une PR par
+lot » partout dans ce cahier :
+
+- toujours UNE seule PR du suivi ouverte à la fois, mais elle prend tous les lots prêts et relus d'une file (dix ou
+  plus si prêts) ; les deux files ouvrent en alternance ;
+- les commits d'un lot restent groupés, dans l'ordre des lots, nommés par leur lot ; un rangement et un changement de
+  comportement ne partagent jamais un même commit ; un rouge se corrige dans la même PR ;
+- le corps de la PR donne, lot par lot, les tâches, la preuve de chaque « fini quand », et une ligne « ce qui change
+  pour la commerciale » ;
+- un lot qui change un écran est toujours jugé sur l'ERP d'essai avant la fusion de la PR qui le porte.
+
