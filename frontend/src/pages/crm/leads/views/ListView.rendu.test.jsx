@@ -56,14 +56,19 @@ const SESSION = { role: 'admin', permissions: [], user: { id: 1 } }
 const magasin = () => configureStore({ reducer: { crm: crmReducer, auth: (etat = SESSION) => etat } })
 
 function rendre(leads = TROIS(), props = {}) {
-  const tableau = <ListView leads={leads} onRefetch={vi.fn()} {...props} />
-  return render(
-    <Provider store={magasin()}>
+  const store = magasin()
+  const arbre = (fiches, proprietes) => (
+    <Provider store={store}>
       <ThemeProvider>
-        <MemoryRouter><ConfirmProvider>{tableau}</ConfirmProvider></MemoryRouter>
+        <MemoryRouter>
+          <ConfirmProvider><ListView leads={fiches} onRefetch={vi.fn()} {...proprietes} /></ConfirmProvider>
+        </MemoryRouter>
       </ThemeProvider>
-    </Provider>,
+    </Provider>
   )
+  const vue = render(arbre(leads, props))
+  // Nouvelles propriétés sur le MÊME tableau monté (son état local survit).
+  return { ...vue, changer: (fiches, proprietes = props) => vue.rerender(arbre(fiches, proprietes)) }
 }
 
 const entetes = () => screen.getAllByRole('columnheader')
@@ -402,6 +407,29 @@ describe('ListView — plafond d’affichage', () => {
     await user.click(screen.getByText('Charger plus (1 restant)'))
     expect(montees()).toHaveLength(201)
   }, 120000)
+
+  it('un changement de filtre, d’ordre global ou de groupe repart du premier palier', async () => {
+    const user = userEvent.setup()
+    const toutes = Array.from({ length: 202 }, (_, i) => lead(i + 1))
+    const filtrees = toutes.slice(1)
+    const { changer } = rendre(toutes)
+    const deplier = async (total) => {
+      await user.click(screen.getByText(/^Charger plus/))
+      expect(montees()).toHaveLength(total)
+    }
+
+    await deplier(202)
+    changer(filtrees)
+    expect(montees()).toHaveLength(200)
+
+    await deplier(201)
+    changer(filtrees, { tri: 'ancien' })
+    expect(montees()).toHaveLength(200)
+
+    await deplier(201)
+    await user.click(screen.getByText('Par étape'))
+    expect(montees()).toHaveLength(200)
+  }, 180000)
 })
 
 describe('ListView — ligne au clavier', () => {
