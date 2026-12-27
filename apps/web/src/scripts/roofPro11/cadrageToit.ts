@@ -25,7 +25,7 @@ export interface OptionsCadrage extends OptionsCadrageToit {
    *  fermeture du contour la bande « Surface du toit » et la pastille d'état sont là, pas à l'ouverture. Absent : `margesPx`. */
   mesurerMarges?: () => { haut: number; gauche: number; droite: number; bas: number } | undefined;
   /** Lot 90 (B23, ACAL1314) — vue client au téléphone : part MINIMALE de la largeur libre prise par la maison, en vue
-   *  inclinée. Si la hauteur libre l'empêche, le bas des murs passe derrière la feuille du bas ; le toit reste entier. */
+   *  inclinée, quelle que soit sa forme (B59) : ce qui dépasse en hauteur passe derrière la feuille du bas. */
   largeurMin?: number;
 }
 
@@ -45,6 +45,7 @@ export interface CarteCadrable {
   project?(ll: LngLat): { x: number; y: number };
   unproject?(p: [number, number]): { lng: number; lat: number };
   getPitch?(): number;
+  getBearing?(): number;
   getZoom?(): number;
 }
 
@@ -69,51 +70,85 @@ const LARGEUR_TELEPHONE_MAX = 500;
 export const PART_VOLUME_ATELIER = 0.72; // l'air autour du volume à l'entrée d'une étape (inchangé) ; à la fermeture, `cadrerALaFermeture` passe `part` (0,80, plafonné ici à PART_VOLUME_MAX)
 const M_PAR_DEG = (Math.PI / 180) * WGS84_RADIUS;
 
+/** Lot 90 (B59) — l'ouverture verticale de la carte (0,6435 rad, le défaut de MapLibre, jamais changé ici) : l'œil est à
+ *  1,5 × la hauteur de la carte du centre. */
+const OEIL = 0.5 / Math.tan(0.6435011087932844 / 2);
+
+/** Lot 90 (B59) — un point du volume hors des pans tracés (obstacle resté à une autre adresse) n'est pas de la maison : gardé,
+ *  il dézoomait jusqu'à ne plus la voir. 2 m d'air autour de la boîte de tous les pans. */
+function volumeDesPans(volume: readonly (readonly [number, number, number])[], anneaux: readonly LngLat[][]) {
+  const pts = anneaux.filter((a) => Array.isArray(a) && a.length >= 3).flat();
+  if (pts.length === 0) return volume;
+  const [lngs, lats, air] = [pts.map((p) => p[0]), pts.map((p) => p[1]), 2 / M_PAR_DEG];
+  return volume.filter(([lng, lat]) => lng >= Math.min(...lngs) - air && lng <= Math.max(...lngs) + air
+    && lat >= Math.min(...lats) - air && lat <= Math.max(...lats) + air);
+}
+
 /**
  * ACAL1839 — en vue INCLINÉE, le cadrage du contour au sol coupait les murs (maison de 6 m : un mur qui remplit l'écran).
- * Le volume entier — chaque sommet au sol et à sa hauteur — est projeté par la caméra posée, puis zoom et centre
- * sont corrigés (4 passes, la perspective change avec le zoom) pour qu'il tienne dans la zone libre, centré, à au plus
- * `part` de sa largeur et de sa hauteur. Caméra seule ; faux si la carte ne sait pas projeter.
+ * Le volume entier — chaque sommet au sol et à sa hauteur — tient dans la zone libre, centré, à au plus `part` de sa largeur
+ * et de sa hauteur. Caméra seule ; faux si la carte ne sait pas projeter.
+ *
+ * Lot 90 (B59) — par la VRAIE perspective : un sommet haut est plus proche de l'œil, donc plus grand (de près, le toit d'une
+ * petite maison débordait des deux côtés). Et par recherche du zoom, jamais par corrections successives de la carte, qui
+ * divergeaient quand elle est basse (390 × 450 au téléphone). Repère de l'œil : `u` à droite, `v` devant (mètres depuis le
+ * centre, tournés du cap), pente θ ; profondeur `D + s·(v·sin θ − z·cos θ)`, `s` = pixels par mètre au centre.
  */
 function cadrerVolume(map: CarteCadrable, sommets: readonly (readonly [number, number, number])[], libre: { x0: number; y0: number; x1: number; y1: number }, part: number, zoomMax: number, largeurMin = 0): boolean {
-  const { project, unproject, getZoom, getPitch } = map;
-  if (!project || !unproject || !getZoom || !getPitch || sommets.length === 0) return false;
-  const cos = Math.cos((sommets[0][1] * Math.PI) / 180);
-  for (let passe = 0; passe < 4; passe++) {
-    // En CHAQUE sommet (la perspective grossit ce qui est près de l'œil, et l'angle du rayon y diffère de la pente) : le sol
-    // s'y projette par une application linéaire M (1 m est, 1 m nord) de valeurs singulières s (en travers du rayon) et
-    // s·cos θ (le long) ; 1 m vertical y monte de s·sin θ = (‖M‖² ² − 4·det²)^¼.
-    const pts = sommets.flatMap(([lng, lat, z]) => {
-      const p = project.call(map, [lng, lat]);
-      const e = project.call(map, [lng + 1 / (M_PAR_DEG * cos), lat]);
-      const n = project.call(map, [lng, lat + 1 / M_PAR_DEG]);
-      const [ex, ey, nx, ny] = [e.x - p.x, e.y - p.y, n.x - p.x, n.y - p.y];
-      const f2 = ex * ex + ey * ey + nx * nx + ny * ny;
-      const det = ex * ny - ey * nx;
-      return [p, { x: p.x, y: p.y - z * Math.pow(Math.max(0, f2 * f2 - 4 * det * det), 0.25) }];
-    });
-    const [x0, x1] = [Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x))];
-    const [y0, y1] = [Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y))];
-    // Rejeu 52 (390 × 664, retour de « Montrer au client ») — des marges bornées chacune à 60 % d'une carte raccourcie donnaient
-    // une zone libre NÉGATIVE : log2(f < 0) = NaN, puis « Invalid LngLat object: (NaN, NaN) ». La zone libre compte au moins 1 px,
-    // et rien de non fini n'est donné à la carte : faux, et l'appelant pose le cadrage du contour (déjà fini).
-    const f = Math.min((part * Math.max(1, libre.x1 - libre.x0)) / Math.max(1, x1 - x0), (part * Math.max(1, libre.y1 - libre.y0)) / Math.max(1, y1 - y0));
-    // B23 — la largeur demandée, tant que le TOIT (sommets à leur hauteur, un point sur deux) tient seul dans la zone libre.
-    const yToit = pts.filter((_, i) => i % 2 === 1).map((p) => p.y);
-    const hLibre = Math.max(1, libre.y1 - libre.y0);
-    const fLarge = Math.min((largeurMin * Math.max(1, libre.x1 - libre.x0)) / Math.max(1, x1 - x0), (part * hLibre) / Math.max(1, Math.max(...yToit) - y0));
-    const k = Math.max(f, fLarge);
-    const zoom = Math.min(zoomMax, getZoom.call(map) + Math.log2(k));
-    if (!(Number.isFinite(k) && k > 0 && Number.isFinite(zoom))) return false;
-    // Une maison plus haute que la zone se cale sur le haut (l'air de `part` au-dessus du toit) ; sinon elle est centrée.
-    const deborde = (y1 - y0) * k > hLibre;
-    const yMaison = deborde ? y0 : (y0 + y1) / 2;
-    const yLibre = deborde ? libre.y0 + ((1 - part) / 2) * hLibre : (libre.y0 + libre.y1) / 2;
-    const { clientWidth: w, clientHeight: h } = map.getContainer();
-    const c = unproject.call(map, [w / 2 + (x0 + x1) / 2 - (libre.x0 + libre.x1) / 2, h / 2 + yMaison - yLibre]);
-    if (!(Number.isFinite(c?.lng) && Number.isFinite(c?.lat))) return false;
-    map.jumpTo({ center: [c.lng, c.lat], zoom });
+  if (!map.getPitch || sommets.length === 0) return false;
+  const { clientWidth: w, clientHeight: h } = map.getContainer();
+  const [cap, pente] = [((map.getBearing?.() ?? 0) * Math.PI) / 180, (map.getPitch() * Math.PI) / 180];
+  const [lng0, lat0] = [sommets.reduce((t, p) => t + p[0], 0) / sommets.length, sommets.reduce((t, p) => t + p[1], 0) / sommets.length];
+  const cos = Math.cos((lat0 * Math.PI) / 180);
+  const D = OEIL * h;
+  const points = sommets.flatMap(([lng, lat, z]) => {
+    const [est, nord] = [(lng - lng0) * M_PAR_DEG * cos, (lat - lat0) * M_PAR_DEG];
+    const [u, v] = [est * Math.cos(cap) - nord * Math.sin(cap), est * Math.sin(cap) + nord * Math.cos(cap)];
+    return [{ u, v, z: 0 }, { u, v, z }];
+  });
+  // Rejeu 52 (390 × 664) — des marges bornées chacune à 60 % d'une carte raccourcie donnaient une zone libre NÉGATIVE : elle
+  // compte au moins 1 px, et rien de non fini n'est donné à la carte (faux : l'appelant pose le cadrage du contour).
+  const [wLibre, hLibre] = [Math.max(1, libre.x1 - libre.x0), Math.max(1, libre.y1 - libre.y0)];
+  // À un zoom donné : le centre qui pose la maison à sa place, et sa boîte à l'écran. `null` : trop près de l'œil.
+  const poseA = (zoom: number) => {
+    const s = (512 * 2 ** zoom) / (2 * Math.PI * WGS84_RADIUS * cos);
+    let [cu, cv] = [0, 0];
+    for (let i = 0; i < 40; i++) {
+      const vus = points.map((p) => {
+        const profondeur = D + s * ((p.v - cv) * Math.sin(pente) - p.z * Math.cos(pente));
+        const g = D / profondeur;
+        return { x: w / 2 + (p.u - cu) * s * g, y: h / 2 - s * ((p.v - cv) * Math.cos(pente) + p.z * Math.sin(pente)) * g, profondeur };
+      });
+      if (vus.some((p) => !(p.profondeur > 0.2 * D))) return null;
+      const [x0, x1] = [Math.min(...vus.map((p) => p.x)), Math.max(...vus.map((p) => p.x))];
+      const [y0, y1] = [Math.min(...vus.map((p) => p.y)), Math.max(...vus.map((p) => p.y))];
+      // Une maison plus haute que la zone se cale sur le haut (l'air de `part` au-dessus du toit) ; sinon elle est centrée.
+      const deborde = y1 - y0 > hLibre;
+      const dx = (x0 + x1) / 2 - (libre.x0 + libre.x1) / 2;
+      const dy = deborde ? y0 - (libre.y0 + ((1 - part) / 2) * hLibre) : (y0 + y1) / 2 - (libre.y0 + libre.y1) / 2;
+      if (Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) return { cu, cv, largeur: x1 - x0, hauteur: y1 - y0 };
+      cu += (0.7 * dx) / s;
+      cv -= (0.7 * dy) / (s * Math.max(0.2, Math.cos(pente)));
+    }
+    return null;
+  };
+  // `largeurMin` (B23) — la largeur demandée est tenue quelle que soit la forme : ce qui dépasse en hauteur descend derrière la
+  // feuille du bas, par les murs d'abord. Sinon le volume entier tient à `part` près.
+  const tient = (p: ReturnType<typeof poseA>) => p !== null
+    && (p.largeur <= largeurMin * wLibre || (p.largeur <= part * wLibre && p.hauteur <= part * hLibre));
+  let [bas, haut] = [2, zoomMax];
+  if (!(Number.isFinite(haut) && h > 0 && tient(poseA(bas)))) return false;
+  if (tient(poseA(haut))) bas = haut;
+  for (let i = 0; i < 24 && haut - bas > 0.002; i++) {
+    const milieu = (bas + haut) / 2;
+    if (tient(poseA(milieu))) bas = milieu; else haut = milieu;
   }
+  const pose = poseA(bas);
+  if (!pose) return false;
+  const [est, nord] = [pose.cu * Math.cos(cap) + pose.cv * Math.sin(cap), -pose.cu * Math.sin(cap) + pose.cv * Math.cos(cap)];
+  const centre: LngLat = [lng0 + est / (M_PAR_DEG * cos), lat0 + nord / M_PAR_DEG];
+  if (!centre.every(Number.isFinite)) return false;
+  map.jumpTo({ center: centre, zoom: bas });
   return true;
 }
 
@@ -142,7 +177,7 @@ export function cadrerToit(map: CarteCadrable, sources: SourcesCamera, options: 
     const pose = cadrageZoneLibre(sources.anneaux(), clientWidth, clientHeight, { haut, gauche, droite, bas }, { ...options, part });
     if (!pose) return false;
     const ciel = Math.max(0, Math.min(options.cielPx ?? 0, clientHeight * 0.6));
-    const volume = sources.volume?.() ?? [];
+    const volume = volumeDesPans(sources.volume?.() ?? [], sources.anneaux());
     if (volume.length >= 3 && (map.getPitch?.() ?? 0) > 1 && map.project) { // ACAL1839 — vue inclinée : le volume entier, avec de l'air
       map.jumpTo({ ...pose, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
       const libre = { x0: gauche, y0: Math.max(haut, ciel), x1: clientWidth - droite, y1: clientHeight - bas };

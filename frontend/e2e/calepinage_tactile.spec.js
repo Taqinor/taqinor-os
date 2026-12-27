@@ -772,12 +772,23 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
             && r.bottom <= document.querySelector('.cal-panneau-etape[data-tiroir="1"]:not([hidden])').getBoundingClientRect().top
         })
         const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
+        // B57 — la vue suit ce qui change au-dessus de la carte sans que personne ne l'ait touchée (un bandeau qui arrive, puis part).
+        const bandeau = (px) => page.evaluate((h) => { document.querySelector('.cal-coque-alertes').style.paddingBottom = h ? `${h}px` : '' }, px)
         await expect.poll(lisible, { message: 'panneau replié' }).toBe(true)
+        await bandeau(60)
+        await expect.poll(lisible, { message: 'panneau replié, un bandeau de plus' }).toBe(true)
         await poignee.click()
         await expect(poignee).toHaveAttribute('aria-expanded', 'true')
         await expect.poll(lisible, { message: 'panneau déplié' }).toBe(true)
+        await bandeau(0)
+        await expect.poll(lisible, { message: 'panneau déplié, le bandeau parti' }).toBe(true)
         await poignee.click()
         await expect.poll(lisible, { message: 'panneau replié de nouveau' }).toBe(true)
+        if (mode === 'expert') { // au premier coin la consigne passe à trois lignes : la dernière se lit aussi
+          await poserCoins(page, (await coinsLibres(page)).slice(0, 1), (x, y) => page.touchscreen.tap(x, y))
+          await expect(page.locator('#rp9-etat-vide')).toContainText('pour fermer')
+          await expect.poll(lisible, { message: 'premier coin posé' }).toBe(true)
+        }
       })
     }
   })

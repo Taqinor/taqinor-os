@@ -156,13 +156,15 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
      pour 340). Il prend la hauteur utile de la zone moins ce qui le précède : tuiles 212 px, bandeau et écarts 74 px = 286 px
      (à 900 : 598 - 286 = 312 px, mesure de l'écran). Plancher 260 px : titre 38, graphe 150, noms des mois 20, marges 52 ;
      en dessous de cette hauteur la zone défile. Plafond 448 px, la maquette. */
-  /* Lot 90 (B56) — la hauteur utile est un PLANCHER : « Mois par mois » n'est jamais plus courte que son contenu (en-tête sur deux
-     rangées, « Consommation non tracée »…), sinon elle rognait ses propres noms de mois. La colonne de droite suit sa hauteur et défile. */
-  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 auto; min-height: clamp(260px, calc(100cqh - 286px), 448px); grid-template-rows: minmax(min-content, 1fr); }
-  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { height: 0; min-height: 100%; overflow-y: auto; }
-  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte-mois { height: auto; min-height: 0; overflow: visible; }
-  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { height: 0; min-height: 100%; }
-  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-alertes:not(:empty) ~ .cal-res-carte { height: auto; min-height: 0; }
+  /* Lot 90 (B56) — la hauteur utile est le PLANCHER de la rangée : elle grandit jusqu'au contenu de « Mois par mois » (en-tête sur deux
+     rangées, « Consommation non tracée »…), qui rognait sinon ses propres noms de mois. La colonne de droite ne compte pas dans la
+     rangée (`contain: size`) : elle en prend la hauteur et défile. */
+  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 auto; min-height: 260px; max-height: 448px;
+    grid-template-rows: minmax(clamp(260px, calc(100cqh - 286px), 448px), auto); }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { min-height: 0; overflow-y: auto; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte:not(.cal-res-carte-mois),
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { contain: size; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-alertes:not(:empty) ~ .cal-res-carte { contain: none; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 32px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste[data-poste='soleil'],
@@ -181,7 +183,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
   .cal-coque[data-expert='0'] .cal-res-heros .cal-res-tuile-valeur { font-size: 42px; }
   .cal-coque[data-expert='0'] .cal-res-heros-pastilles { padding-top: 4px; }
   .cal-coque[data-expert='0'] .cal-res-minibarres { bottom: 38px; }
-  .cal-coque[data-expert='0'] .cal-res-milieu { min-height: 232px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu { min-height: 232px; grid-template-rows: minmax(232px, auto); }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte-mois { gap: 4px; padding: 10px 20px 8px; }
 }
 /* Le cadre du haut (production de la conception, devis envoyé) : serré, et le bouton « Réviser » suit sa phrase. */
