@@ -712,7 +712,7 @@ _EFFETS_REPONDRE = [
 _ACTION_FAIT = [
     L('texte attendu (note nulle)', _APPEL, {'note': None}, 400,
       'erreurs.note'),
-    L('corps qui n’est pas un objet', _APPEL, ['essai'], 400, 'detail'),
+    L('corps qui n’est pas un objet', _APPEL, ['essai'], 400, 'detail,error'),
     L('corps vide sur un appel', _APPEL, {}, 409, 'erreurs.outcome',
       message='issue'),
     L('langue inconnue', _APPEL, {'outcome': 'joint', 'langue': 'zz'}, 400,
