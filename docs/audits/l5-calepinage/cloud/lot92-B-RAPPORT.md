@@ -151,6 +151,29 @@ Corrigé :
 - L'écran jugé est celui de P1. La clause des `@media` est tenue : `git grep -n '@media' -- frontend/src/styles/calepinage` ne trouve
   plus aucune règle dans les feuilles 42 et 50 à 55 ; restent la 56, la 58 (téléphone, D-ACAL-359) et la 57 (page de liste, hors coque).
 
+## P5 — « Enregistrer » bloqué après une 502, et 35 s avant l'atelier
+
+**a) Le 409 après une 502 : cause au serveur, attente dite à l'écran.**
+
+- Cause, lue dans le code : `replace-lines` réserve une clé avant d'écrire (`core/idempotency.py::_reserver`). Quand le processus est tué
+  (502), rien ne la libère ; elle reste « en cours » **15 minutes** (`RESERVATION_EXPIREE`). Le même corps retombe donc sur ce 409.
+  Changer la date de validité débloque, comme vu en L90I-2 : le corps n'est plus le même.
+- L'écran réessayait toutes les 2 s pendant 4 min **sans rien dire**. Maintenant, au 3e refus : « Le serveur est encore en train de traiter
+  votre enregistrement précédent : l'écran réessaie tout seul. Gardez cette page ouverte, vos saisies y sont toujours. » ; retiré à la fin.
+- Test (rouge avant) : `DevisGeneratorVerrouEdition.test.jsx`, « 409 « en cours » qui dure ». Pas rejoué avec une vraie 502.
+- **Le déblocage lui-même est pour cloud A** (voir plus bas).
+
+**b) Les ~35 s : pas reproduites, l'écran n'y ajoute rien.** Mesuré sur ma pile (devis 54, calepinage 1067), du clic à l'atelier :
+
+| Cas | Temps | Dont |
+|---|---|---|
+| Devis non modifié | 1,0 s | aucun enregistrement (R2-19) |
+| Un prix modifié, essai 1 | 3,9 s | `replace-lines` 2,2 s, `etude-params` 0,5 s |
+| Un prix modifié, essai 2 | 4,3 s | `replace-lines` 2,8 s, `etude-params` 0,5 s |
+
+L'écran n'attend que ces deux appels. Les 34,8 s et 36,2 s, relevées pendant des 502, viennent probablement de l'ERP d'essai saturé : non
+prouvé, ses journaux n'ont pas été lus. Pour trancher : rejouer le clic sur la pile de revue au repos, onglet réseau ouvert.
+
 ## P7 — ACAL1219, facture recalée au barème dans le générateur : défaut réel, corrigé
 
 - **Trouvé en écrivant le test** : la carte « Aperçu de la Simulation » ne disait plus JAMAIS le recalage. Elle lisait `consommation.detail`,
@@ -182,3 +205,5 @@ Corrigé :
   seul mettrait la CI au rouge. Il faut les trois fichiers dans le même commit.
 - **Plage de pertes totales** : `cascade.plages.total` est toujours nul (« aucune bande sourcée »). L'écran sait dessiner la réglette et dire
   « Dans la plage habituelle » (maquette Résultats) dès qu'une bande totale sourcée est servie.
+- **Réservation d'idempotence abandonnée (P5)** : ramener l'expiration sous les 4 min pendant lesquelles l'écran réessaie. À vérifier avant :
+  en production gunicorn tourne avec des threads, donc `--timeout 120` ne borne pas la durée d'une requête ; l'écran, lui, abandonne à 120 s.
