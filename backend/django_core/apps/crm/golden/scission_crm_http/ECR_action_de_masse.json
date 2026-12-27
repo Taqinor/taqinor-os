@@ -1,0 +1,36 @@
+{
+ "appel": "ECR action de masse",
+ "compte": "responsable",
+ "corps": {
+  "ok": true,
+  "skipped": [],
+  "total": 2,
+  "unchanged": 0,
+  "updated": 2
+ },
+ "journal": [
+  {
+   "body": null,
+   "bulk": true,
+   "field": "priorite",
+   "kind": "modification",
+   "lead": "lead#1",
+   "new_value": "Haute",
+   "old_value": "Normale",
+   "outcome": "",
+   "user": "user#1"
+  },
+  {
+   "body": null,
+   "bulk": true,
+   "field": "priorite",
+   "kind": "modification",
+   "lead": "lead#2",
+   "new_value": "Haute",
+   "old_value": "Normale",
+   "outcome": "",
+   "user": "user#1"
+  }
+ ],
+ "statut": 200
+}
