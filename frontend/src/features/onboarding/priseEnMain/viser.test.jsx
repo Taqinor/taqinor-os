@@ -10,7 +10,7 @@ import CartePriseEnMain from './CartePriseEnMain'
 import PanneauAide from './PanneauAide'
 import { creerFicheExemple, lireFicheExemple, signalerOuverture } from './priseEnMainApi'
 import { LIEUX, adresseDe, chemin } from './commun'
-import { useViser } from './viser'
+import { designer, useViser } from './viser'
 import { nomEcran } from './nomEcran'
 import { tailles } from './taillesEcrites'
 // Z18 A3-02 — les écrans où vivent les repères (lus comme texte).
@@ -531,4 +531,27 @@ describe('Z22 — chaque geste du Commercial et du Commercial terrain', () => {
     expect(ecran, `écran de ${arrivee}`).toBeTruthy()
     expect(ecran, arrivee).toMatch(new RegExp(`${gestes.find((g) => g.cle === cle).ancre}['"]`))
   })
+})
+
+describe('B5-02 — un repère plus haut que l’écran se montre par son début', () => {
+  const montrer = (height) => {
+    const panneau = document.body.appendChild(document.createElement('div'))
+    panneau.scrollIntoView = vi.fn()
+    panneau.getBoundingClientRect = () => ({ height, top: 64, bottom: 64 + height, left: 0, width: 390 })
+    designer(panneau)
+    const [{ block }] = panneau.scrollIntoView.mock.calls[0]
+    return { panneau, block }
+  }
+  afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
+
+  it('le panneau des photos arrive en haut, sous l’en-tête, et n’est pas ramené sans cesse', () => {
+    vi.useFakeTimers()
+    const { panneau, block } = montrer(2400)
+    expect(block).toBe('start')
+    expect(panneau.style.scrollMarginTop).toBe('64px')
+    vi.advanceTimersByTime(3000)
+    expect(panneau.scrollIntoView).toHaveBeenCalledTimes(1)
+  })
+
+  it('un bouton reste centré', () => { expect(montrer(48).block).toBe('center') })
 })
