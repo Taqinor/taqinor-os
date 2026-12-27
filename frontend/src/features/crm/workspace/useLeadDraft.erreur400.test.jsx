@@ -4,6 +4,7 @@ import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { useLeadDraft } from './useLeadDraft'
 import fieldLabels from './fieldLabels'
+import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 
 // ALEA18 — l'autosave ne réémet JAMAIS une charge déjà refusée en 400 tant que
 // le brouillon n'a pas changé (constaté en direct le 07/10/2026 : 15 PATCH 400
@@ -475,5 +476,50 @@ describe('L5F-138 — l’enveloppe `error` du serveur ne compte pas comme un ch
       { email: ['Adresse invalide.'], telephone: ['Numéro invalide.'] }, { email: 'faux', telephone: 'x' })
     expect(toast.error).toHaveBeenCalledWith(
       `Non enregistré — « ${fieldLabels.email.label} » : Adresse invalide. (+ 1 autre)`)
+  })
+})
+
+// L5F-139 — nom vidé sur une fiche existante : le serveur répond « nul » (ou « vide » pour des espaces) ; l'écran dit
+// « Nom requis », comme à la création. Les erreurs par champ passent par le vrai `useServerFieldErrors`.
+describe('L5F-139 — nom vidé : « Nom requis »', () => {
+  const vider = async (saisie, refusNom) => {
+    crmApi.updateLead.mockImplementation((id, envoye) => {
+      if (!('nom' in envoye)) return Promise.resolve({ data: { ...LEAD, ...envoye, date_modification: 'b' } })
+      const champs = { nom: [refusNom] }
+      return Promise.reject({ response: { status: 400, data: {
+        ...champs, error: { code: 'validation_error', message: 'Refusé', fields: champs, request_id: 'r1' },
+      } } })
+    })
+    const h = renderHook(() => {
+      const champs = useServerFieldErrors()
+      return { champs, ...useLeadDraft(LEAD, { mode: 'edit', currentUserId: 42, onFieldErrors: champs.setFromResponse }) }
+    })
+    act(() => { Object.entries(saisie).forEach(([k, v]) => h.result.current.setField(k, v)) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500) })
+    return h
+  }
+  const MESSAGE = 'Non enregistré — « Nom » : Nom requis'
+
+  it.each([
+    ['nom vidé', '', 'Ce champ ne peut être nul.'],
+    ['nom fait d’espaces', '   ', 'Ce champ ne peut être vide.'],
+  ])('%s : « Nom requis » sous le champ et dans le message', async (_cas, nom, refusNom) => {
+    const { result } = await vider({ nom }, refusNom)
+    expect(result.current.champs.errors.nom).toBe('Nom requis')
+    expect(result.current.state.saveError).toBe(MESSAGE)
+    expect(toast.error.mock.calls).toEqual([[MESSAGE]])
+  })
+
+  it('les autres champs partent, le message reste « Nom requis »', async () => {
+    const { result } = await vider({ nom: '', societe: 'Essai' }, 'Ce champ ne peut être nul.')
+    expect(crmApi.updateLead).toHaveBeenLastCalledWith(1, { societe: 'Essai' })
+    expect(result.current.state.saveError).toBe(MESSAGE)
+    expect(result.current.champs.errors.nom).toBe('Nom requis')
+  })
+
+  it('un nom saisi mais refusé garde le texte du serveur', async () => {
+    const { result } = await vider({ nom: 'Essai' }, 'Trop long.')
+    expect(result.current.champs.errors.nom).toBe('Trop long.')
+    expect(result.current.state.saveError).toBe('Non enregistré — « Nom » : Trop long.')
   })
 })

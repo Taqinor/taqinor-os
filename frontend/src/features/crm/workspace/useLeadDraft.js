@@ -108,6 +108,13 @@ function messageChampErreur(data) {
   return `Non enregistré — « ${label} » : ${msg}${suffixe}`
 }
 
+// L5F-139 — un nom vidé se dit « Nom requis », comme à la création, et non « Ce champ ne peut être nul » : la réponse
+// du serveur est retraduite ici, avant le message, l'alerte sous le champ et les champs mis de côté.
+function direNomRequis(data, envoi) {
+  if (!data?.nom || !('nom' in envoi) || String(envoi.nom ?? '').trim()) return data
+  return { ...data, nom: ['Nom requis'] }
+}
+
 // L5F-137 — le refus d'un envoi, champ par champ : la valeur du serveur, et la phrase à montrer si ce champ reste seul fautif.
 const RESTE = 'reste'
 function erreursParChamp(data, envoyes) {
@@ -304,14 +311,15 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // qu'un 400 : même message nommé, même signature « refusée » (sinon
       // l'autosauvegarde réémettrait en boucle le même corps).
       const refuse400 = err?.response?.status === 400 || err?.response?.status === 409
-      const champErreur = refuse400 ? messageChampErreur(err.response.data) : null
+      const reponse = refuse400 ? direNomRequis(err.response.data, subset) : null
+      const champErreur = messageChampErreur(reponse)
       const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
       // L5F-137 — les champs que le serveur met en cause attendent leur correction ; s'il n'en désigne aucun, rien n'est
       // isolable et toute la charge attend, comme avant.
-      const enCause = refuse400 ? champsMisEnCause(err.response.data, keys) : []
+      const enCause = refuse400 ? champsMisEnCause(reponse, keys) : []
       agir(id, {
         type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null,
-        ecartes: enCause.length ? { cles: enCause, erreurs: erreursParChamp(err.response.data, keys) } : null,
+        ecartes: enCause.length ? { cles: enCause, erreurs: erreursParChamp(reponse, keys) } : null,
       })
       const apres = etatDe(id) ?? {}
       const suite = enCause.length && !chargeDejaRefusee({ ...apres, refused: null }) ? RESTE : false
@@ -321,9 +329,9 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       if (refuse400) refusesRef.current = [...new Set([...(enCause.length ? enCause : keys), ...clesRetenues(apres)])]
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
       // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
-      if (refuse400 && err.response.data) {
+      if (refuse400 && reponse) {
         onFieldErrorsRef.current?.(retenues.length && enCause.length
-          ? { ...alertesRetenues(apres), ...err.response.data } : err.response.data)
+          ? { ...alertesRetenues(apres), ...reponse } : reponse)
       }
       return suite
     }
