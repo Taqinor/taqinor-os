@@ -72,7 +72,7 @@ class PreviewAvecLeadTests(_LeadPreviewBase):
             self.assertEqual(resp.status_code, 200, resp.content)
             self.assertTrue(resp.data['consommation']['kwh_mensuels'])
             return resp.data['consommation']['detail'].get('montants_dans_un_saut')
-        for chemin, corps in (('fiche du lead', {'lead': lead.id}), ('facture tapée, sans lead', {'facture_hiver': 900})):
+        for chemin, corps in (('fiche du lead', {'lead': lead.id}), ('facture tapée seule', {'facture_hiver': 900})):
             with self.subTest(chemin=chemin):
                 saut, = sauts(900, corps)
                 self.assertEqual((saut['montant_declare_mad'], saut['montant_retenu_mad'], saut['kwh_mensuel']),

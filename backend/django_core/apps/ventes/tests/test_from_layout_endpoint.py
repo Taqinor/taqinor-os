@@ -179,7 +179,7 @@ class TestFromLayoutEndpoint(TestCase):
         def pdf(devis):
             rendus = {}
             with mock.patch('apps.ventes.quote_engine.builder._ensure_pdf_bucket'), \
-                    mock.patch('apps.ventes.utils.pdf._upload_pdf', side_effect=lambda o, cle: rendus.update({cle: o})), \
+                    mock.patch('apps.ventes.utils.pdf._upload_pdf', side_effect=lambda o, k: rendus.update({k: o})), \
                     mock.patch('apps.ventes.utils.pdf.download_pdf', side_effect=lambda cle: rendus[cle]):
                 rendu = self.api.get('/api/django/ventes/devis/%s/proposal/' % devis.pk)
             self.assertEqual(rendu.status_code, 200)

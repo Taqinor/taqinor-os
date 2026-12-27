@@ -564,7 +564,8 @@ class PoseReellePompageTests(_Base):
         deux = ((5, 10.0, 90.0), (5, 45.0, 270.0))
         etude = self._dessine(devis, *deux)
         self.assertEqual(sorted((p['inclinaison_deg'], p['azimut_deg'])
-                                for p in etude['production']['plan_irradiation']['pans']), [(10.0, 90.0), (45.0, 270.0)])
+                                for p in etude['production']['plan_irradiation']['pans']),
+                         [(10.0, 90.0), (45.0, 270.0)])
         a_20 = self._dessine(devis, (5, 20.0, 90.0), (5, 20.0, 270.0))
         self.assertLess(etude['m3_jour'], a_20['m3_jour'])
         sans_pente = self._dessine(devis, (5, None, 90.0), (5, 45.0, 270.0))
