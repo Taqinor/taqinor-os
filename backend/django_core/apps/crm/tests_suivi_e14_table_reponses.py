@@ -20,21 +20,44 @@ Cette garde LIT la table et exige :
 * le serveur ACCEPTE chaque réponse qu'il sert (restrictions par cadence,
   par CLÉ d'étape et par CANAL de ``REPONSES_TOUCHE``).
 
-Aucune base de données : ``SimpleTestCase``.
+Les classes de la table ne touchent pas la base (``SimpleTestCase``).
+
+L5S-002 (GEL) — à la suite, la table « requête → réponse HTTP → effets » de
+« Fait » / « Sauter » : UNE ligne par branche de ``_marquer`` et ``_repondre``
+(``cadence_views.py``), avec les étapes fermées, déplacées et nées, et les
+activités écrites DANS L'ORDRE. Horloge FIXE : mercredi 23/09/2026, 10 h à
+Casablanca. ``fait`` porte aussi un refus « Objet JSON attendu » qu'aucune
+requête n'atteint (``CorpsTexteMixin`` refuse le corps avant) : constat.
 """
+import datetime
+import itertools
 import json
 from pathlib import Path
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.crm import stages, cadence_reperes
+from authentication.models import Company
+from testkit.time import frozen
+
+from apps.crm import horaires, stages, cadence_reperes
 from apps.crm import cadence_reponses
 from apps.crm import suite_touche as st
-from apps.crm.cadence_config import CADENCE_DE_LA_CLE
-from apps.crm.models import Lead, LeadActivity, RelanceEtape
+from apps.crm.cadence_config import (
+    CADENCE_DE_LA_CLE, cle_de, ordres_appel_decision)
+from apps.crm.cadence_reperes import prefixe_activite_message_ouvert
+from apps.crm.cadence_views import (
+    MESSAGE_ETAPE_DEJA_TRAITEE, MESSAGE_ISSUE_APPEL_OBLIGATOIRE,
+    MESSAGE_REFUS_SUR_DECIDER_SUITE, MESSAGE_TACHE_NON_SAUTABLE)
+from apps.crm.models import Lead, LeadActivity, MotifPerte, RelanceEtape
+from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import (
-    CADENCES_DEFAUT, Cadence, barreau_par_defaut)
+    CADENCES_DEFAUT, Cadence, CadenceRelanceEtape, barreau_par_defaut)
+
+User = get_user_model()
 
 RACINE = Path(__file__).resolve().parents[4]
 RELANCES = RACINE / 'frontend' / 'src' / 'features' / 'crm' / 'relances'
@@ -228,3 +251,394 @@ class RestrictionsParCleEtParCanalTests(SimpleTestCase):
             refus = cadence_reponses.refus_reponse_touche(appel, 'temoin')
         self.assertIn('« Réponse témoin »', refus)
         self.assertIn('WhatsApp', refus)
+
+
+# ── L5S-002 — la table « requête → réponse HTTP → effets » ──────────────────
+
+GEL = datetime.datetime(2026, 9, 23, 10, 0, tzinfo=horaires.CASABLANCA)
+_A_FAIRE = RelanceEtape.Statut.A_FAIRE
+_MESSAGES = {
+    'deja': MESSAGE_ETAPE_DEJA_TRAITEE,
+    'tache': MESSAGE_TACHE_NON_SAUTABLE,
+    'decider': MESSAGE_REFUS_SUR_DECIDER_SUITE,
+    'issue': MESSAGE_ISSUE_APPEL_OBLIGATOIRE,
+}
+#: Rappel à venir (lundi 28/09 à 11 h, dans la fenêtre d'appel) et passé.
+_RAPPEL = {'rappel_le': '2026-09-28', 'rappel_heure': '11:00'}
+_PASSE = {'rappel_le': '2026-09-22'}
+_seq = itertools.count(1)
+
+
+def L(nom, etape, corps, code=200, erreur=None, **attendu):
+    """Une ligne de la table. ``etape`` décrit la touche visée (voir
+    ``_touche``), ``corps`` la requête (``action='sauter'`` change de route)."""
+    ligne = {'nom': nom, 'etape': etape, 'corps': dict(corps), 'code': code,
+             'erreur': erreur, 'fermees': [], 'deplacees': [], 'nees': [],
+             'activites': []}
+    ligne.update(attendu)
+    return ligne
+
+
+class _Effets(TestCase):
+
+    def setUp(self):
+        gel = frozen(GEL)
+        gel.start()
+        self.addCleanup(gel.stop)
+        n = next(_seq)
+        self.company = Company.objects.create(
+            nom=f'Suivi table {n}', slug=f'suivi-table-{n}')
+        CompanyProfile.objects.get_or_create(company=self.company)
+        for cadence in CADENCES_DEFAUT:
+            CadenceRelanceEtape.cadence_pour(self.company, cadence)
+        MotifPerte.objects.get_or_create(
+            company=self.company, nom='Motif essai')
+        MotifPerte.objects.get_or_create(
+            company=self.company, nom='Junk essai', est_junk=True)
+        self.acteur = User.objects.create_user(
+            username=f'suivi-table-resp-{n}', password='x',
+            role_legacy='responsable', company=self.company)
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
+        self.rang = itertools.count(1)
+
+    def _ordre(self, cadence, ordre):
+        ordres = sorted(e['ordre'] for e in CADENCES_DEFAUT[cadence])
+        if ordre == 'premier':
+            return ordres[0]
+        if ordre == 'dernier':
+            return ordres[-1]
+        if ordre == 'decision':
+            return min(ordres_appel_decision(self.company.pk))
+        return ordre
+
+    def _poser(self, lead, cadence='contact', ordre='premier', canal=None,
+               cle='', statut=_A_FAIRE, jours=0):
+        if cle:
+            gabarit = barreau_par_defaut(CADENCE_DE_LA_CLE[cle], cle)
+            ordre = 1
+        else:
+            ordre = self._ordre(cadence, ordre)
+            gabarit = next(e for e in CADENCES_DEFAUT.get(cadence, [])
+                           if e['ordre'] == ordre) if cadence != 'generique' \
+                else {'canal': 'appel', 'libelle': 'Touche essai'}
+        due = GEL + datetime.timedelta(days=jours)
+        return RelanceEtape.objects.create(
+            company=self.company, lead=lead, cadence=cadence, ordre=ordre,
+            canal=canal or gabarit['canal'], libelle=gabarit['libelle'],
+            cle=cle, statut=statut, due_at=due, due_date=due.date(),
+            cadence_depart=GEL)
+
+    def _touche(self, spec):
+        """Le lead et la touche visée d'une ligne."""
+        spec = dict(spec)
+        champs = spec.pop('lead', {})
+        autres = spec.pop('autres', [])
+        message_ouvert = spec.pop('message_ouvert', False)
+        n = next(self.rang)
+        cadence = spec.get('cadence', 'contact')
+        champs.setdefault('stage', _stage(cadence, cadence == 'apres_devis'))
+        lead = Lead.objects.create(
+            company=self.company, nom=f'Essai suivi {n:03d}',
+            owner=self.acteur, telephone=f'+2126000{n:05d}', **champs)
+        etape = self._poser(lead, **spec)
+        for autre in autres:
+            self._poser(lead, **autre)
+        if message_ouvert:
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, user=self.acteur,
+                kind=LeadActivity.Kind.WHATSAPP,
+                body=prefixe_activite_message_ouvert(etape) + ' essai')
+        return lead, etape
+
+    def _photo(self, lead):
+        return {e.pk: (e.statut, e.due_at)
+                for e in lead.relance_etapes.all()}
+
+    def _effets(self, lead, etape, avant, derniere_activite):
+        """Étapes fermées / déplacées / nées et activités écrites."""
+        fermees, deplacees, nees = [], [], []
+        for e in lead.relance_etapes.order_by('pk'):
+            alias = 'visee' if e.pk == etape.pk else f'autre {e.ordre}'
+            due = e.due_at.astimezone(horaires.CASABLANCA).strftime('%d/%m %H:%M')
+            if e.pk not in avant:
+                nees.append((cle_de(e), e.cadence, e.canal, due, e.statut))
+                continue
+            statut, due_avant = avant[e.pk]
+            if e.statut != statut:
+                fermees.append((alias, e.statut, e.outcome))
+            if e.due_at != due_avant:
+                deplacees.append((alias, due))
+        activites = [
+            (a.kind, a.outcome, a.field or '', 'acteur' if a.user_id else 'sys')
+            for a in lead.activites.filter(pk__gt=derniere_activite
+                                           ).order_by('pk')]
+        return {'fermees': fermees, 'deplacees': deplacees, 'nees': nees,
+                'activites': activites}
+
+    def _jouer(self, ligne):
+        lead, etape = self._touche(ligne['etape'])
+        corps = dict(ligne['corps'])
+        action = corps.pop('action', 'fait')
+        avant = self._photo(lead)
+        derniere = lead.activites.order_by('-pk').values_list(
+            'pk', flat=True).first() or 0
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/{action}/',
+            corps, format='json')
+        return lead, etape, resp, self._effets(lead, etape, avant, derniere)
+
+    def _erreur(self, resp):
+        if resp.status_code < 400:
+            return None
+        if 'erreurs' in resp.data:
+            return ','.join(f'erreurs.{k}' for k in resp.data['erreurs'])
+        return ','.join(resp.data)
+
+    def _verifier(self, table):
+        for ligne in table:
+            with self.subTest(ligne=ligne['nom']):
+                lead, etape, resp, effets = self._jouer(ligne)
+                self.assertEqual(resp.status_code, ligne['code'], resp.data)
+                self.assertEqual(self._erreur(resp), ligne['erreur'], resp.data)
+                attendu = {k: ligne[k] for k in effets}
+                self.assertEqual(effets, attendu)
+                self._verifier_details(ligne, lead, etape, resp)
+
+    def _verifier_details(self, ligne, lead, etape, resp):
+        if 'message' in ligne:
+            [texte] = resp.data['erreurs'].values()
+            self.assertEqual(texte, _MESSAGES[ligne['message']])
+        etape.refresh_from_db()
+        lead.refresh_from_db()
+        for champ, valeur in ligne.get('lead', {}).items():
+            self.assertEqual(getattr(lead, champ), valeur, champ)
+        if 'note' in ligne:
+            self.assertEqual(etape.note, ligne['note'])
+        if 'corps_activite' in ligne:
+            self.assertTrue(lead.activites.filter(
+                body__contains=ligne['corps_activite']).exists())
+
+
+# Les touches visées par la table (défaut : contact, premier barreau).
+_MSG = {}                                             # message WhatsApp
+_APPEL = {'ordre': 2}                                 # appel de contact
+_SUIVI = {'cadence': 'apres_devis', 'ordre': 2}       # appel de suivi
+_SUIVI_MSG = {'cadence': 'apres_devis'}
+_DECISION = {'cadence': 'apres_devis', 'ordre': 'decision'}
+_DEVIS = {'cadence': 'generique', 'cle': 'devis'}
+_DECIDER = {'cadence': 'generique', 'cle': 'decider_suite'}
+_MODIFIE = {'cadence': 'apres_devis', 'cle': 'devis_modifie'}
+_PLANIFIER = {'cadence': 'apres_devis', 'cle': 'planifier'}
+_CRENEAU = {'cadence': 'generique', 'cle': 'message_creneau'}
+_DEBRIEF = {'cadence': 'apres_devis', 'cle': 'debrief'}
+
+
+def _faite(spec):
+    return dict(spec, statut=RelanceEtape.Statut.FAIT)
+
+
+_REFUS_MARQUER = [
+    L('déjà traitée', _faite(_APPEL), {'outcome': 'joint'}, 409,
+      'erreurs.etape', message='deja'),
+    L('sauter une tâche', _DEVIS, {'action': 'sauter'}, 409, 'erreurs.etape',
+      message='tache'),
+    L('issue inconnue', _APPEL, {'outcome': 'zzz'}, 400, 'outcome'),
+    L('refus sur « Décider la suite »', _DECIDER, {'outcome': 'refuse'}, 409,
+      'erreurs.outcome', message='decider'),
+    L('motif de refus sans « refus »', _APPEL,
+      {'outcome': 'joint', 'motif_refus': 'Motif essai'}, 400,
+      'erreurs.motif_refus'),
+    L('motif de refus hors liste', _APPEL,
+      {'outcome': 'refuse', 'motif_refus': 'Inconnu'}, 400,
+      'erreurs.motif_refus'),
+    L('junk sans « non joint »', _APPEL,
+      {'outcome': 'joint', 'perdu_junk': 'Junk essai'}, 400,
+      'erreurs.perdu_junk'),
+    L('junk sur « Sauter »', _APPEL,
+      {'action': 'sauter', 'outcome': 'non_joint', 'perdu_junk': 'Junk essai'},
+      400, 'erreurs.perdu_junk'),
+    L('motif non junk', _APPEL,
+      {'outcome': 'non_joint', 'perdu_junk': 'Motif essai'}, 400,
+      'erreurs.perdu_junk'),
+    L('appel fait sans issue', _APPEL, {}, 409, 'erreurs.outcome',
+      message='issue'),
+    L('rappel illisible', _APPEL, {'outcome': 'rappel', 'rappel_le': 'x'}, 400,
+      'rappel_le'),
+    L('rappel passé', _APPEL, dict(_PASSE, outcome='rappel'), 400,
+      'erreurs.rappel_le'),
+    L('frein principal manquant', _DECISION, {'outcome': 'joint'}, 409,
+      'erreurs.frein_principal'),
+    L('frein principal inconnu', _DECISION,
+      {'outcome': 'joint', 'frein_principal': 'zzz'}, 409,
+      'erreurs.frein_principal'),
+]
+
+# Deux refus applicables à la fois : le PREMIER de la vue répond. Une ligne
+# par couple de contrôles voisins (l'ordre des contrôles est figé).
+_PRIORITES_MARQUER = [
+    L('déjà traitée > tâche', _faite(_DEVIS), {'action': 'sauter'}, 409,
+      'erreurs.etape', message='deja'),
+    L('tâche > issue inconnue', _DEVIS,
+      {'action': 'sauter', 'outcome': 'zzz'}, 409, 'erreurs.etape',
+      message='tache'),
+    L('issue inconnue > motif de refus', _APPEL,
+      {'outcome': 'zzz', 'motif_refus': 'Motif essai'}, 400, 'outcome'),
+    L('décider la suite > motif de refus', _DECIDER,
+      {'outcome': 'refuse', 'motif_refus': 'Inconnu'}, 409,
+      'erreurs.outcome', message='decider'),
+    L('motif de refus > junk', _APPEL,
+      {'outcome': 'joint', 'motif_refus': 'Motif essai',
+       'perdu_junk': 'Junk essai'}, 400, 'erreurs.motif_refus'),
+    L('junk > issue obligatoire', _APPEL, {'perdu_junk': 'Junk essai'}, 400,
+      'erreurs.perdu_junk'),
+    L('issue obligatoire > rappel', _APPEL, {'rappel_le': 'x'}, 409,
+      'erreurs.outcome', message='issue'),
+    L('rappel > frein principal', _DECISION,
+      {'outcome': 'joint', 'rappel_le': 'x'}, 400, 'rappel_le'),
+]
+
+_EFFETS_MARQUER = [
+    L('pas de réponse : barreau suivant', _APPEL, {'outcome': 'non_joint'}),
+    L('saut humain', _APPEL, {'action': 'sauter'}),
+    L('joint : filet devis', _APPEL, {'outcome': 'joint'}),
+    L('refus avec motif', _APPEL,
+      {'outcome': 'refuse', 'motif_refus': 'motif essai'},
+      corps_activite='Motif essai'),
+    L('canal déclaré « appel »', _MSG,
+      {'outcome': 'joint', 'canal_reel': 'appel'}),
+    L('message fait sans issue', _MSG, {}),
+    L('filet generique sans issue', {'cadence': 'generique', 'ordre': 1}, {}),
+    L('devis modifié sans issue', _MODIFIE, {}),
+    L('appel traité par message', dict(_APPEL, message_ouvert=True), {}),
+    L('frein principal posé', _DECISION,
+      {'outcome': 'joint', 'frein_principal': 'prix'},
+      lead={'frein_principal': 'prix'}),
+    L('frein déjà connu', dict(_DECISION, lead={'frein_principal': 'prix'}),
+      {'outcome': 'joint'}),
+    L('frein ignoré ailleurs', _APPEL,
+      {'outcome': 'joint', 'frein_principal': 'zzz'}),
+    L('planifier sans réponse', _PLANIFIER, {'outcome': 'non_joint'}),
+    L('planifier sans réponse, date', _PLANIFIER,
+      dict(_RAPPEL, outcome='non_joint')),
+    L('créneau convenu', _CRENEAU, dict(_RAPPEL, outcome='rappel')),
+    L('dernier réveil', {'cadence': 'reveil', 'ordre': 'dernier'},
+      dict(_RAPPEL, outcome='rappel')),
+    L('dernière touche de contact', {'ordre': 'dernier'},
+      dict(_RAPPEL, outcome='rappel')),
+    L('dernière touche deuxième affaire',
+      {'cadence': 'deuxieme_affaire', 'ordre': 'dernier'},
+      dict(_RAPPEL, outcome='rappel')),
+    L('dernière touche du suivi',
+      {'cadence': 'apres_devis', 'ordre': 'dernier'},
+      dict(_RAPPEL, outcome='rappel')),
+    L('filet : l’étape est déplacée', _DEVIS,
+      dict(_RAPPEL, outcome='rappel', note='Essai note'), note='Essai note'),
+    L('visite : l’étape est déplacée', _DEBRIEF,
+      dict(_RAPPEL, outcome='rappel')),
+    L('rappel ordinaire : la suivante à la date', _APPEL,
+      dict(_RAPPEL, outcome='rappel')),
+    L('pas de réponse avec date', _APPEL, dict(_RAPPEL, outcome='non_joint')),
+    L('perdu junk', _APPEL,
+      {'outcome': 'non_joint', 'perdu_junk': 'junk essai'},
+      lead={'perdu': True, 'motif_perte': 'Junk essai'}),
+]
+
+
+def _R(nom, etape, reponse, code=200, erreur=None, corps=None, **attendu):
+    return L(nom, etape, dict(corps or {}, reponse=reponse), code, erreur,
+             **attendu)
+
+
+_REFUS_REPONDRE = [
+    _R('déjà traitée', _faite(_APPEL), 'ne_plus_contacter', 409,
+       'erreurs.etape', message='deja'),
+    _R('réponse inconnue', _APPEL, 'zzz', 400, 'erreurs.reponse'),
+    _R('réponse sans valeur ici', _APPEL, 'question_prix', 409,
+       'erreurs.reponse'),
+    _R('motif de perte absent', _DECIDER, 'perdu', 409,
+       'erreurs.motif_perte'),
+    _R('motif de perte hors liste', _DECIDER, 'perdu', 409,
+       'erreurs.motif_perte', {'motif_perte': 'Inconnu'}),
+    _R('date convenue absente', _APPEL, 'plus_tard', 409, 'erreurs.rappel_le'),
+    _R('raison d’attente absente', _APPEL, 'attente_accord', 409,
+       'erreurs.raison_attente', _RAPPEL),
+    _R('raison d’attente inconnue', _APPEL, 'attente_accord', 400,
+       'erreurs.raison_attente', dict(_RAPPEL, raison_attente='zzz')),
+    _R('date illisible', _APPEL, 'plus_tard', 400, 'erreurs.rappel_le',
+       {'rappel_le': 'x'}),
+    _R('date passée', _APPEL, 'plus_tard', 400, 'erreurs.rappel_le', _PASSE),
+]
+
+_PRIORITES_REPONDRE = [
+    _R('déjà traitée > réponse inconnue', _faite(_APPEL), 'zzz', 409,
+       'erreurs.etape', message='deja'),
+    _R('réponse refusée > motif de perte', _APPEL, 'perdu', 409,
+       'erreurs.reponse'),
+    _R('motif de perte > date illisible', _DECIDER, 'perdu', 409,
+       'erreurs.motif_perte', {'rappel_le': 'x'}),
+    _R('date absente > raison', _APPEL, 'attente_accord', 409,
+       'erreurs.rappel_le'),
+    _R('raison > date illisible', _APPEL, 'attente_accord', 409,
+       'erreurs.raison_attente', {'rappel_le': 'x'}),
+]
+
+_EFFETS_REPONDRE = [
+    _R('ne plus contacter', _APPEL, 'ne_plus_contacter',
+       lead={'ne_plus_contacter': True}),
+    _R('plus tard', _APPEL, 'plus_tard', corps=_RAPPEL),
+    _R('attente d’un accord', _APPEL, 'attente_accord',
+       corps=dict(_RAPPEL, raison_attente='banque')),
+    _R('question de prix', _SUIVI, 'question_prix'),
+    _R('devis modifié', _SUIVI, 'devis_modifie'),
+    _R('décision en famille', _SUIVI, 'decision_famille'),
+    _R('décision du propriétaire', _SUIVI, 'decision_proprietaire'),
+    _R('perdu', _DECIDER, 'perdu', corps={'motif_perte': 'motif essai'},
+       lead={'perdu': True, 'motif_perte': 'Motif essai'}),
+    _R('visite abandonnée', _DEBRIEF, 'visite_abandonnee'),
+    _R('joint au téléphone', _MSG, 'joint_telephone'),
+]
+
+# ``fait`` avant et après les deux branches ci-dessus.
+_ACTION_FAIT = [
+    L('texte attendu (note nulle)', _APPEL, {'note': None}, 400,
+      'erreurs.note'),
+    L('corps qui n’est pas un objet', _APPEL, {}, 400, 'detail'),
+    L('langue inconnue', _APPEL, {'outcome': 'joint', 'langue': 'zz'}, 400,
+      'erreurs.langue'),
+    L('langue posée après le geste', _APPEL,
+      {'outcome': 'non_joint', 'langue': 'darija'},
+      lead={'langue_preferee': 'darija'}),
+    L('langue non posée sur un refus', _APPEL, {'langue': 'darija'}, 409,
+      'erreurs.outcome', message='issue', lead={'langue_preferee': None}),
+]
+
+
+class TableDesEffetsTests(_Effets):
+
+    def test_les_refus_de_marquer(self):
+        self._verifier(_REFUS_MARQUER)
+
+    def test_l_ordre_des_refus_de_marquer(self):
+        self._verifier(_PRIORITES_MARQUER)
+
+    def test_les_effets_de_marquer(self):
+        self._verifier(_EFFETS_MARQUER)
+
+    def test_les_refus_de_repondre(self):
+        self._verifier(_REFUS_REPONDRE)
+
+    def test_l_ordre_des_refus_de_repondre(self):
+        self._verifier(_PRIORITES_REPONDRE)
+
+    def test_les_effets_de_repondre(self):
+        self._verifier(_EFFETS_REPONDRE)
+
+    def test_l_action_fait_autour_des_deux_branches(self):
+        self._verifier(_ACTION_FAIT)
+
+    def test_chaque_reponse_du_serveur_a_sa_ligne(self):
+        self.assertEqual({ligne['corps']['reponse']
+                          for ligne in _EFFETS_REPONDRE},
+                         set(cadence_reponses.REPONSES_TOUCHE))
