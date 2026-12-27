@@ -327,6 +327,19 @@ class EcartsAvecLeDevisTest(BaseEquipements):
         self.assertEqual(ecart['calepinage']['produit'], self.choisi.pk)
         self.assertNotIn('prix', str(reponse.data))
 
+    def test_lot90_a64_un_nettoyage_range_panneau_n_est_pas_compte(self):
+        """Lot 90, A64 — « Quel matériel garder ? » disait 11 panneaux pour 9 vendus : l'ancienne ligne « Nettoyage des
+        panneaux » × 2 porte encore le rôle rangé « panneau »."""
+        panneau = self._produit(nom='Panneau Jinko 550W', type_fiche='panneau')
+        service = Produit.objects.create(company=self.company, nom='Nettoyage des panneaux', sku='NET', prix_vente=100)
+        for produit, quantite in ((panneau, 9), (service, 2)):
+            self.lie.lignes.create(produit=produit, designation=produit.nom, quantite=quantite, prix_unitaire=100,
+                                   role_devis='panneau')
+        pose = {'produit': panneau.pk, 'designation': panneau.nom, 'quantite': 10}
+        with mock.patch('apps.calepinage.services.arbitrage_devis._panneaux_retenus', return_value=pose):
+            ecarts = {e['element']: e for e in self.api.get(self.url).data['ecarts']}
+        self.assertEqual(ecarts['panneau']['devis']['quantite'], 9)
+
     def _onduleur_juge(self, pct, *, statut='brouillon'):
         """Le même onduleur des deux côtés, la même pose, et ``pct`` d'écrêtage rangé par la simulation du jour."""
         from apps.ventes.domain import ecretage_onduleur
