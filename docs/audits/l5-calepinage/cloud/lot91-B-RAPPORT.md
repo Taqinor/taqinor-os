@@ -1,4 +1,4 @@
-PRÊT À JUGER 979aedb6c5
+PRÊT À JUGER 53ba9f46f6
 
 # Lot 91 — cloud B (écran) : rapport
 
@@ -53,6 +53,8 @@ Branche `lot91/cloud-b-ecran`, tirée de `origin/dev-lot90` (`e9cde341e3`). Cett
 - **Correctif** : un bandeau dit « Le catalogue des produits n'a pas pu être lu. Les lignes du devis sont gardées telles quelles. »
   avec « Réessayer ». Les lignes gardent leur désignation ; la recherche dit l'échec au lieu de « Aucun produit ».
 - **Test** : `DevisGeneratorEditionAtomique.test.jsx`, « B80 ».
+- **Garde déplacée** : `LeadDevisPanel.wiring.test.mjs` lisait la lecture paginée dans `DevisGenerator.jsx` ; elle l'exige maintenant dans
+  `useCatalogueProduits.js`, et interdit toute lecture directe dans le générateur.
 - **Témoins recapturés, changement voulu** : `gestes-autofill-residentiel.txt` et `gestes-recalcul-dimensionnement.txt`. Une ligne dont
   le produit n'est pas dans le catalogue lu montre sa désignation au lieu de « — Produit — » (14 lignes par témoin, rien d'autre).
 - **Geste** : bloquer une page de `stock/produits/`, ouvrir un devis, puis « Réessayer ».
