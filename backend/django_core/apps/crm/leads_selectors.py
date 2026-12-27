@@ -91,6 +91,9 @@ def leads_sla_depasse(company, now=None, seuil_heures=None):
     lead_sla_hours``, si non fourni). ``now`` est injectable (tests
     déterministes) ; ``seuil_heures=0`` (SLA désactivé) renvoie un queryset
     vide — comportement identique au filtre existant. Lecture seule.
+
+    L5F-019 — un lead perdu ou « ne plus contacter » n'attend personne : il
+    est écarté, comme dans ``escalader_premier_contact``.
     """
     from django.utils import timezone as _timezone
     import datetime as _dt
@@ -111,6 +114,8 @@ def leads_sla_depasse(company, now=None, seuil_heures=None):
         stage='NEW',
         first_contacted_at__isnull=True,
         date_creation__lte=cutoff,
+        perdu=False,
+        ne_plus_contacter=False,
     ).order_by('date_creation')
 
 
