@@ -4,7 +4,11 @@ réponses du client, « Reporter »), descendues de ``cadence_views.py``.
 Aucune ``Response`` n'est construite ici : les vues rendent les réponses.
 Ce module n'importe JAMAIS ``cadence_views`` (c'est elle qui l'importe).
 """
-from .models import LeadActivity
+from typing import NamedTuple
+
+from rest_framework import status
+
+from .models import LeadActivity, RelanceEtape
 
 
 #: CAD4 (résiduel) — le refus d'un appel coché « Fait » sans issue NOMME les
@@ -113,3 +117,253 @@ def _message_ouvert_sur_touche(etape):
         kind=LeadActivity.Kind.WHATSAPP,
         body__startswith=prefixe_activite_message_ouvert(etape),
     ).exists()
+
+
+class Refus(NamedTuple):
+    """Un refus à rendre par la vue : statut HTTP, champ fautif, phrase.
+    ``a_plat`` : corps ``{champ: phrase}`` au lieu de
+    ``{"erreurs": {champ: phrase}}``."""
+    statut: int
+    champ: str
+    phrase: str
+    a_plat: bool = False
+
+
+# ── Contrôles d'un « Fait » / « Sauter » : chacun rend ``None`` ou le refus ──
+def refus_deja_traitee(etape):
+    """SUIVI E8 — jamais un second « Fait » sur une touche close.
+    ERR-ENF11-FUZZ-CRM — c'est un ÉTAT (409), pas une erreur de corps."""
+    if etape.statut == RelanceEtape.Statut.A_FAIRE:
+        return None
+    return Refus(status.HTTP_409_CONFLICT, 'etape', MESSAGE_ETAPE_DEJA_TRAITEE)
+
+
+def refus_tache_non_sautable(etape, statut):
+    """COCKPIT-CONTRÔLE B4 — « Sauter » est refusé sur une TÂCHE, AVANT toute
+    écriture (« déjà traitée » prime, SUIVI E8). ERR-ENF11-FUZZ-CRM — le corps
+    est conforme, c'est la nature de la touche enregistrée qui s'y oppose :
+    409."""
+    from .suite_touche import est_tache
+    if statut == RelanceEtape.Statut.SAUTEE and est_tache(etape):
+        return Refus(status.HTTP_409_CONFLICT, 'etape',
+                     MESSAGE_TACHE_NON_SAUTABLE)
+    return None
+
+
+def refus_issue_inconnue(outcome):
+    """L'issue saisie appartient à la liste du chatter."""
+    if outcome and outcome not in {k for k, _ in LeadActivity.OUTCOMES}:
+        return Refus(status.HTTP_400_BAD_REQUEST, 'outcome', 'Issue inconnue.',
+                     a_plat=True)
+    return None
+
+
+def refus_refus_sur_decider_suite(etape, outcome):
+    """SUIVI E2 (30/09/2026) — « refus » sur « Décider la suite » re-posait
+    la même étape à l'infini (le filet du récepteur MRY9 ne connaît pas
+    la clé de la touche close : la ceinture anti-tapis-roulant ne
+    jouait pas). La décision se prend par « Perdu » (avec son motif) ou
+    par une relance ultérieure."""
+    from .cadence_config import CLE_DECIDER_SUITE, est_etape
+    if outcome == 'refuse' and est_etape(etape, CLE_DECIDER_SUITE):
+        return Refus(status.HTTP_409_CONFLICT, 'outcome',
+                     MESSAGE_REFUS_SUR_DECIDER_SUITE)
+    return None
+
+
+def controler_motif_refus(etape, outcome, motif_refus, body):
+    """CAD10 — le motif de refus, FACULTATIF : seulement avec l'issue
+    « refus », seulement un motif de la liste paramétrée, et journalisé
+    sur la ligne de chatter de la touche (jamais sur ``motif_perte`` :
+    « perdu » reste une décision humaine, MRY22).
+
+    Rend ``(body, None)`` (``body`` porte alors la mention du motif) ou
+    ``(body, refus)``."""
+    if not motif_refus:
+        return body, None
+    from .cadence_reponses import mention_motif_refus
+    from .leads_socle import motif_refus_valide
+    if outcome != 'refuse':
+        return body, Refus(
+            status.HTTP_400_BAD_REQUEST, 'motif_refus',
+            '« Motif du refus » ne vaut qu’avec la réponse « Refus ».')
+    nom = motif_refus_valide(etape.company, motif_refus)
+    if nom is None:
+        return body, Refus(
+            status.HTTP_400_BAD_REQUEST, 'motif_refus',
+            f'« Motif du refus » : « {motif_refus} » n’est pas '
+            'un motif de la liste (Paramètres → CRM).')
+    return f'{body} {mention_motif_refus(nom)}'.strip(), None
+
+
+def controler_perdu_junk(etape, statut, outcome, perdu_junk):
+    """CAD11 — « Numéro invalide / a bloqué » : la PROPOSITION « perdu,
+    motif junk » acceptée en un clic. Seulement sur une touche close
+    « non joint » (le patron Répondeur/Occupé), seulement avec un motif
+    JUNK de la liste de la société — le clic humain décide (MRY22).
+
+    Rend ``(motif_junk, None)`` (``None`` sans saisie) ou ``(None, refus)``."""
+    if not perdu_junk:
+        return None, None
+    from .cadence_reponses import motif_junk_valide
+    if statut != RelanceEtape.Statut.FAIT or outcome != 'non_joint':
+        return None, Refus(
+            status.HTTP_400_BAD_REQUEST, 'perdu_junk',
+            '« Marquer perdu (junk) » ne vaut qu’avec une touche '
+            'faite « Numéro invalide » ou « A bloqué ».')
+    motif_junk = motif_junk_valide(etape.company, perdu_junk)
+    if motif_junk is None:
+        return None, Refus(
+            status.HTTP_400_BAD_REQUEST, 'perdu_junk',
+            f'« Marquer perdu (junk) » : « {perdu_junk} » n’est '
+            'pas un motif junk de la liste (Paramètres → CRM).')
+    return motif_junk, None
+
+
+def refus_issue_obligatoire(etape, statut, outcome):
+    """VISITE-CADENCE — « Visite acceptée » vaut sur TOUTE touche : prise
+    de contact, réveil, étape du filet, suivi de proposition. Décision
+    fondateur du 24/09/2026 (« après l'appel il n'y a plus rien à faire,
+    sauf organiser la visite ») : la visite peut se caler dès la prise
+    de contact. L'ancienne garde (revue Fable 15/09) refusait l'issue
+    hors du suivi de proposition, si bien que la file ne proposait
+    jamais la visite après un appel de prise de contact — alors que la
+    doctrine CAD123 AVERTIT d'une visite sans devis, elle ne la BLOQUE
+    pas. La suite est décidée par le moteur, pas ici
+    (``CADENCES_ARRETEES_PAR_ISSUE`` + filet « planifier la visite »).
+    CKP2 — l'ISSUE est OBLIGATOIRE pour clore un APPEL « fait » : c'est
+    elle, et elle seule, qui programme la suite du protocole (cadence
+    réactive) et qui arrête la cadence quand le client a répondu. Un
+    appel coché sans issue laissait le dossier sans prochain geste et
+    sans trace de ce qui s'était dit. Les autres canaux
+    (WhatsApp/e-mail/visite) gardent l'issue FACULTATIVE : envoyer un
+    message n'a pas d'issue tant que personne n'a répondu.
+    EXCEPTION filets « generique » (fondateur 15/09/2026, capture à
+    l'appui) : « Fait — passer à la suite » sur un filet part SANS
+    issue PAR CONSTRUCTION — c'est CE clic qui vaut « devis parti »
+    (QJ-FUNNEL) ou clôt l'étape posée par le moteur, et le panneau ne
+    propose volontairement pas Joint/Non joint. Exiger ici une issue
+    que l'écran n'offre pas était un mur sans porte.
+    L'erreur NOMME le champ fautif (règle fondateur 08/09/2026) —
+    jamais un « non enregistré » générique.
+    EXCEPTION CAD45 — la touche d'appel TRAITÉE PAR ÉCRIT : le message de
+    cette touche a été ouvert depuis l'ERP (trace RLC3). Aucun appel n'a
+    eu lieu, exiger « Joint / Non joint » demanderait l'issue d'un appel
+    qui n'existe pas. L'issue reste obligatoire sur un appel réellement
+    passé — c'est elle qui alimente l'adhérence CKP3.
+    SUIVI E13 (30/09/2026) — EXCEPTION « Préparer le devis modifié » :
+    c'est une TÂCHE (comme l'étape devis), son « Fait » sans issue vaut
+    « devis modifié envoyé »."""
+    from .cadence_config import CLE_DEVIS_MODIFIE, est_etape
+    if (statut == RelanceEtape.Statut.FAIT
+            and etape.canal == RelanceEtape.Canal.APPEL
+            and etape.cadence != 'generique'
+            and not outcome
+            and not est_etape(etape, CLE_DEVIS_MODIFIE)
+            and not _message_ouvert_sur_touche(etape)):
+        return Refus(status.HTTP_409_CONFLICT, 'outcome',
+                     MESSAGE_ISSUE_APPEL_OBLIGATOIRE)
+    return None
+
+
+def controler_rappel_fait(data):
+    """MRY10 — « rappelez-moi jeudi » saisi DEPUIS la touche : elle est
+    reportée, plutôt que marquée faite et oubliée.
+
+    Rend ``(quand, None)`` (``None`` sans date) ou ``(None, refus)``."""
+    rappel_le = (data.get('rappel_le') or '').strip()
+    if not rappel_le:
+        return None, None
+    quand = _parse_rappel(
+        rappel_le, (data.get('rappel_heure') or '').strip())
+    if quand is None:
+        return None, Refus(
+            status.HTTP_400_BAD_REQUEST, 'rappel_le',
+            'Date invalide (AAAA-MM-JJ attendu, heure HH:MM optionnelle).',
+            a_plat=True)
+    # CAD27 — jamais un rappel dans le passé (le champ est nommé).
+    refus = _refus_date_passee(quand, 'Rappeler le')
+    if refus:
+        return None, Refus(status.HTTP_400_BAD_REQUEST, 'rappel_le', refus)
+    return quand, None
+
+
+def controler_frein_principal(etape, outcome, saisie):
+    """CADV118 — l'appel de décision « joint » exige le frein principal :
+    refus 409 nommé. Rend ``(frein, None)`` ou ``(None, refus)`` ; ne pose
+    rien (l'appelant écrit le frein, dernier refus possible passé)."""
+    from .cadence_reponses import refus_frein_principal
+    frein, refus = refus_frein_principal(etape, outcome, saisie)
+    if refus:
+        return None, Refus(status.HTTP_409_CONFLICT, 'frein_principal', refus)
+    return frein, None
+
+
+# ── Contrôles d'une réponse du client ────────────────────────────────────────
+def refus_reponse_de_la_touche(etape, reponse):
+    """Clé hors vocabulaire : 400 ; clé connue mais sans valeur sur CETTE
+    touche (cadence, étape, canal) : un ÉTAT, 409."""
+    from .cadence_reponses import refus_reponse_touche, reponse_touche
+    refus = refus_reponse_touche(etape, reponse)
+    if not refus:
+        return None
+    return Refus(
+        status.HTTP_400_BAD_REQUEST if reponse_touche(reponse) is None
+        else status.HTTP_409_CONFLICT, 'reponse', refus)
+
+
+def controler_motif_perte(etape, spec, data):
+    """SUIVI E2 — « Perdu » exige un motif ACTIF de la société : absent ou
+    hors liste, le refus NOMME le champ, avant toute écriture. Rend
+    ``(motif_perte, None)`` ou ``(None, refus)``."""
+    if not spec.get('motif_perte_requis'):
+        return None, None
+    from .cadence_reponses import refus_motif_perte
+    motif_perte, refus = refus_motif_perte(
+        etape.company, data.get('motif_perte'))
+    if refus:
+        return None, Refus(status.HTTP_409_CONFLICT, 'motif_perte', refus)
+    return motif_perte, None
+
+
+def refus_date_requise(spec, rappel_le):
+    """La date convenue avec le client, quand la réponse en exige une."""
+    if spec.get('date_requise') and not rappel_le:
+        return Refus(
+            status.HTTP_409_CONFLICT, 'rappel_le',
+            '« Rappeler le » : la date convenue avec le client est '
+            f'obligatoire pour « {spec["libelle"]} ».')
+    return None
+
+
+def refus_raison_requise(spec, raison_attente):
+    """CIQ508 — la RAISON de l'attente (liste fermée) est obligatoire :
+    absente ou inconnue, le refus NOMME le champ et LISTE les valeurs."""
+    if not spec.get('raison_requise'):
+        return None
+    from .cadence_reponses import refus_raison_attente
+    refus = refus_raison_attente(raison_attente)
+    if not refus:
+        return None
+    return Refus(
+        status.HTTP_409_CONFLICT if not raison_attente
+        else status.HTTP_400_BAD_REQUEST, 'raison_attente', refus)
+
+
+def controler_rappel_reponse(rappel_le, data):
+    """La date convenue avec le client (« Rappeler le ») — même lecture, mêmes
+    refus nommés que « À rappeler le… » (format, puis CAD27 : jamais dans le
+    passé). Rend ``(quand, None)`` ou ``(None, refus)``."""
+    if not rappel_le:
+        return None, None
+    quand = _parse_rappel(
+        rappel_le, (data.get('rappel_heure') or '').strip())
+    if quand is None:
+        return None, Refus(
+            status.HTTP_400_BAD_REQUEST, 'rappel_le',
+            '« Rappeler le » : date invalide (AAAA-MM-JJ '
+            'attendu, heure HH:MM optionnelle).')
+    refus = _refus_date_passee(quand, 'Rappeler le')
+    if refus:
+        return None, Refus(status.HTTP_400_BAD_REQUEST, 'rappel_le', refus)
+    return quand, None
