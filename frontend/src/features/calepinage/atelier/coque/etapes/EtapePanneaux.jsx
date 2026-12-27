@@ -14,7 +14,7 @@ import { DansPanneau, SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
 import useTablette from '../useTablette'
-import { BESOIN_MAX, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import { BESOIN_MAX, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, poseHorsDuDocument, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import ToitTerrasse from './panneaux/ToitTerrasse'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
@@ -449,7 +449,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   // ACAL2091 (D-ACAL-277) — pendant le calcul de la taille conseillée, « Le plus de panneaux » DEMANDE avant de remplir
   // le toit : remplir maintenant, ou attendre la taille (refuser ne touche pas à la pose, la taille auto reste possible).
   const choisirLePlus = async () => {
-    if (max) { aLaMain.current = true; return }
+    // B35 — déjà choisie : rien à refaire, sauf une pose seulement affichée, que le clic fait entrer dans le document.
+    if (max && !etat.horsDocument) { aLaMain.current = true; return }
     // relecture en vol comprise (`tailleInconnue`, jamais `calculEnCours` qui retombe à faux pendant une relecture).
     if (servi.facture.tailleInconnue && !(await confirm(CONFIRMATION_REMPLIR_LE_TOIT))) return
     aLaMain.current = true
@@ -1024,8 +1025,9 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   if (lus.length === 0 && !phrase && !echecLecture && !aRefaireTexte && !enCoursTexte && !incompleteTexte && !nonRaccordesTexte && !nulleTexte) return null
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
+      {/* Lot 90 (B29) — une phrase qui CONTIENT un chiffre (« … inclinaison 20° … ») n'en est pas un : jamais en très gros. */}
       {lus.map(([libelle, valeur, aide]) => (
-        <Indicateur key={libelle} className={libelle === 'De la consommation' ? '' : libelle === 'Total du site' || enPhrase(valeur) ? 'cal-pan-puce-garde cal-pan-puce-ligne' : 'cal-pan-puce-garde'} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
+        <Indicateur key={libelle} className={libelle === 'De la consommation' ? '' : libelle === 'Total du site' || enPhrase(valeur) ? 'cal-pan-puce-garde cal-pan-puce-ligne' : 'cal-pan-puce-garde'} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/^[≈\d]/.test(valeur) ? <ValeurUnite texte={valeur} />
           : valeur === '—' && libelle === 'Production' && prodEtat ? <PartPuceOmise court={prodEtat.court} motif={prodEtat.motif} />
           : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} postes={prixManquants} />
             : <PartPuceOmise resultat={resultat} partDeLaConception={partDeLaConception} motif={calculEnCours ? null : motifPart} postes={prixManquants}
@@ -1075,17 +1077,21 @@ const borneAcces = (a) => <>{Math.round(a * 100) >= 100 ? 'plein soleil ' : 'acc
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
 function LegendeSoleil({ carte, g, builderApi = null }) {
   const active = !!carte?.active
+  const tablette = useTablette()
   // ACAL2088 — `carte.plage` : le min et le max que le script a teintés ; sinon (ACAL1829) ceux que la pose enregistrée
   // sert ; sans l'un ni l'autre, les mots seuls.
   const plage = active ? carte.plage ?? plageServie(builderApi) : null
   const egaux = plage != null && Math.round(plage.min * 100) >= Math.round(plage.max * 100)
   return (
     <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
-      <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
-        title={active ? 'Retirer les couleurs des panneaux' : 'Colorer les panneaux'}
-        disabled={!carte} onClick={g.carteSoleil}>
-        Ensoleillement de chaque panneau
-      </button>
+      {/* Lot 90 (B22) — à la tablette le titre est un texte (maquette v2) : son geste est dans « Plus » du bandeau. */}
+      {tablette ? <span className="cal-pan-legende-nom">Ensoleillement de chaque panneau</span> : (
+        <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
+          title={active ? 'Retirer les couleurs des panneaux' : 'Colorer les panneaux'}
+          disabled={!carte} onClick={g.carteSoleil}>
+          Ensoleillement de chaque panneau
+        </button>
+      )}
       {active && <div className="cal-pan-degrade" style={{ background: egaux ? rgbAcces(plage.min) : degrade() }} />}
       {active && (
         <div className="cal-pan-legende-bornes">
@@ -1157,7 +1163,7 @@ export default function EtapePanneaux({
   // Lot 73 (sol-guide-2) — calepinage AU SOL (champ posé, aucun toit) : même lecture du document que `usePoseVivante`.
   let documentOutil = null
   try { documentOutil = builderApi?.serializeLayout?.() ?? null } catch { documentOutil = null }
-  const etat = { ...lu, figures: sansPuissanceNulle(lu.figures, site), pan: contextePan(documentOutil) } // ACAL1749 ; M1 — le pan ouvert
+  const etat = { ...lu, figures: sansPuissanceNulle(lu.figures, site), pan: contextePan(documentOutil), horsDocument: poseHorsDuDocument(documentOutil, lu.figures) } // ACAL1749 ; M1 — le pan ouvert
   const solPose = estCalepinageAuSol(documentOutil) ? { panneaux: site?.panneaux ?? null } : null
   // Chaque geste part au vrai contrôle, puis la lecture est refaite tout de suite (sinon elle suit 0,4 s plus tard).
   const g = Object.fromEntries(Object.entries(gestes).map(([nom, geste]) => [

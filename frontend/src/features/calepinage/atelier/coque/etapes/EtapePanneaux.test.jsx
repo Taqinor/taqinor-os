@@ -1702,13 +1702,12 @@ describe('étape Panneaux — sur la carte', () => {
     monterConstructeur({ prod: '<span aria-hidden="true">—</span><span>production au prochain enregistrement</span>', cover: '—' }) // le DOM peint par `peindreTotalProduction`
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
-    expect(puce).toHaveTextContent('Production')
     await waitFor(() => expect(puce).toHaveTextContent('au prochain enregistrement'))
-    expect(puce).not.toHaveTextContent('estimation')
-    expect(puce).not.toHaveTextContent('kWh')
+    expect(puce).not.toHaveTextContent(/estimation|kWh/)
     expect(puce).toHaveTextContent('6,96 kWc') // seuls les panneaux et le kWc posés
-    // Une valeur en lettres peut passer à la ligne entre ses mots (la valeur chiffrée reste insécable).
-    expect(within(puce).getByText('au prochain enregistrement')).toHaveClass('cal-valeur-texte')
+    expect(within(puce).getByText('au prochain enregistrement')).toHaveClass('cal-valeur-texte') // en lettres : passe à la ligne
+    document.getElementById('rp9-reco-prod').textContent = 'estimation pour une pose plein sud (inclinaison 20°)' // lot 90 (B29) — une phrase qui contient un chiffre n'en est pas un
+    await waitFor(() => expect(within(puce).getByText('estimation pour une pose plein sud (inclinaison 20°)')).toHaveClass('cal-valeur-texte'), { timeout: 3000 })
   })
 
   // T4-X9-006 — la phrase débordait de la bande (une case de chiffre, sans retour à la ligne) et disait « 4,4 kWc » quand

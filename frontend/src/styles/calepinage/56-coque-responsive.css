@@ -2267,6 +2267,8 @@
   .cal-coque .cal-coque-alertes[data-repli='cote'][data-deplie='0'] > .cal-coque-alertes-contenu { flex: 1 1 0; min-width: 0; }
   .cal-coque .cal-coque-alertes[data-repli='cote'][data-deplie='0'] > .cal-coque-alertes-resume { flex: 0 0 auto; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] > .cal-coque-alertes-resume { flex: 0 0 84px; align-self: flex-start; margin: -48px 0 0 12px; position: relative; }
+  /* Lot 90 (B29) — étapes sans carte (Résultats, Documents) : le bandeau part 20 px plus à gauche, « +1 alerte » couvrait « Détail » de 6 px. */
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'][data-repli='brouillon'] > .cal-coque-alertes-resume { margin-left: 4px; }
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau {
     grid-template-columns: auto minmax(0, 1fr) auto !important; gap: 2px 6px !important; padding-block: 2px !important;
   }
@@ -2303,6 +2305,7 @@
   .cal-coque .cal-barre-plus-menu button.cal-barre-entree { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .cal-coque .cal-barre-plus-carte { display: flex; flex-direction: column; align-items: flex-start; }
   .cal-coque[data-cadre='plein'] .cal-barre-plus-carte { display: none; }
+  .cal-coque:not([data-etape='panneaux']) .cal-barre-plus-carte .cal-barre-soleil { display: none; }
 }
 
 /* ============================================================================
@@ -3127,6 +3130,8 @@
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce {
     top: 28px; left: 28px; gap: 14px; padding: 12px 18px 12px 14px; border-radius: var(--cal-rayon-outils);
     box-shadow: var(--cal-ombre-flottante);
+    /* Lot 90 (B29) — un titre long passe à la ligne avant l'aide du geste (centrée, 240 px) et les deux boutons, jamais dessous. */
+    box-sizing: border-box; max-width: calc(50% - 28px - 132px); overflow-wrap: anywhere;
   }
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce-icone { width: 40px; height: 40px; border-radius: var(--cal-rayon-tuile); }
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce-titre { font-size: 1.125rem; }
