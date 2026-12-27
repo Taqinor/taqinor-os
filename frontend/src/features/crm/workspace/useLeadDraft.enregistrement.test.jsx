@@ -981,6 +981,28 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
     expect(miroir(1)).toBeNull()
   })
 
+  // Même réponse ancienne, reçue par la fiche qui vient de taper : ce qu'elle rend pour un champ qu'elle ne portait pas date d'avant
+  // la valeur affichée, la saisie reste à envoyer.
+  it('saisie sur une fiche rouverte pendant un envoi encore en route, aussitôt refermée : la réponse de cet envoi ne l’efface pas', async () => {
+    envoi = 'rangé'
+    const premiere = ouvrir()
+    taper(premiere, { ville: 'Rabat' })
+    premiere.unmount()
+    await attendre(0)
+    expect(envois()).toEqual([{ ville: 'Rabat' }])
+    const repondreAuPremier = repondre
+    ecrire({ nom: 'Cid' })                       // un collègue, après l'envoi rangé
+    envoi = 'ok'
+    const h = ouvrir({ ...base })                // ligne à jour : « Cid » à l'écran
+    taper(h, { nom: 'Ali' })
+    h.unmount()
+    await act(async () => { repondreAuPremier(); await vi.advanceTimersByTimeAsync(0) })
+    await attendre(20 * DELAI_MS)
+    expect(envois().slice(1)).toEqual([{ nom: 'Ali' }])
+    expect(base.nom).toBe('Ali')
+    expect(miroir(1)).toBeNull()
+  })
+
   it('déconnexion : le doute gardé en session ne passe pas à la personne suivante, qui n’envoie que sa saisie', async () => {
     lecture = 'panne'
     const premiere = await remettre('écrit')

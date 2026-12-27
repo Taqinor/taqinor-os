@@ -201,8 +201,9 @@ export function currentFields(state) {
 // entre deux — une fiche reçue ensuite est jugée par `accueillir`, elle ne change pas une valeur remise en saisie à envoyer.
 //
 //   voulue ≠ repère              ENVOYER, toujours : un doute ne retient jamais une saisie.
-//   voulue = repère, sans doute  RIEN, et la valeur suivante du serveur est adoptée. (Brouillon retrouvé sur une fiche pas
-//                                encore relue, `aConfirmer` : ENVOYER, cette copie ne dit pas ce que le serveur a.)
+//   voulue, à confirmer          ENVOYER de même, quoi que la fiche tenue porte (`aConfirmer`) : une saisie dont cette copie
+//                                ne peut pas dire qu'elle est enregistrée. Un envoi perdu n'y change rien.
+//   voulue = repère, sans doute  RIEN, et la valeur suivante du serveur est adoptée.
 //   voulue = repère, un doute    RELIRE D'ABORD. Le serveur porte un envoi perdu : la valeur voulue part. Il porte le
 //                                repère : rien. Il porte autre chose : un collègue a écrit, sa valeur est ADOPTÉE.
 //   pas de frappe, `remise`      de même RELIRE D'ABORD : le repère était voulu quand la fiche a été fermée.
@@ -219,9 +220,8 @@ function decision(state, k) {
     if (saisie || (voulue && has(state.inflight, k))) return 'envoyer'
     return voulue ? 'attendre' : 'rien'
   }
-  if (saisie) return 'envoyer'
-  if (has(state.doutes, k)) return voulue || state.doutes[k].remise ? 'relire' : 'rien'
-  return voulue && state.aConfirmer?.includes(k) ? 'envoyer' : 'rien'
+  if (saisie || (voulue && state.aConfirmer?.includes(k))) return 'envoyer'
+  return has(state.doutes, k) && (voulue || state.doutes[k].remise) ? 'relire' : 'rien'
 }
 
 // Saleté CANONIQUE : une clé du draft textuellement différente mais numériquement égale à son repère ('800' vs '800.00')
@@ -234,8 +234,10 @@ export const clesAEnvoyer = (state) => Object.keys(state.draft || {}).filter((k)
 // Rien à envoyer, une relecture à faire.
 export const aVerifier = (state) => Object.keys(state.doutes || {}).filter((k) => decision(state, k) === 'relire')
 
-// `state.aConfirmer` — les champs d'un brouillon retrouvé dans la session, posé sur une fiche pas encore relue : une vraie
-// saisie, à enregistrer même égale à cette copie, jusqu'à ce qu'une réponse du serveur porte le champ.
+// `state.aConfirmer` — les champs dont la valeur voulue est une vraie saisie que la fiche tenue ne peut pas dire enregistrée :
+// brouillon retrouvé dans la session et posé sur une fiche pas encore relue, ou saisie qu'une réponse plus ancienne que l'écran
+// (`accueillir`, `ancienne`) semble porter. À enregistrer même égale à cette copie, jusqu'à ce qu'une lecture, ou la réponse
+// d'une écriture de cette fiche, porte le champ.
 //
 // `state.doutes` — un envoi resté SANS RÉPONSE a peut-être été écrit. Par champ : `origine` = le repère (ci-dessus),
 // `valeurs` = celles des envois perdus depuis, `remise` = le repère était voulu quand le brouillon a été rangé (il n'est
@@ -278,8 +280,9 @@ export function doutesAGarder(state, enRoute = false) {
 // La fiche rendue par le serveur, posée sur `avant`, l'état d'avant cette réponse. `encore` : une autre écriture du lead est en
 // route, la réponse ne lève donc aucun doute. Sinon, pour un champ remis à l'origine après un envoi perdu : le serveur porte cet
 // envoi (ou celui auquel il répond, `envoyees`), l'origine est à renvoyer ; il porte autre chose, sa valeur l'emporte.
-// `ancienne` : la réponse d'une écriture partie d'ailleurs, peut-être AVANT ce que la personne voyait en tapant le brouillon
-// retrouvé. Elle rend la fiche d'alors : de ce brouillon, elle ne confirme que les champs que l'écriture portait.
+// `ancienne` : la réponse d'une écriture partie d'ailleurs, peut-être rangée AVANT ce que la personne voyait en tapant. Elle rend
+// la fiche d'alors et ne tranche que les champs que l'écriture portait : un brouillon retrouvé reste à confirmer, et une saisie
+// reste une saisie même si cette fiche plus ancienne porte la même valeur (`aConfirmer`, jusqu'à une lecture).
 function accueillir(avant, suivant, res, { encore = false, envoyees = null, ancienne = false } = {}) {
   if (!res) return suivant
   const sales = dirtyKeys(avant)
@@ -303,13 +306,15 @@ function accueillir(avant, suivant, res, { encore = false, envoyees = null, anci
   for (const k of Object.keys(draft)) {
     if (has(avant.draft, k) && !sales.includes(k) && !has(avant.doutes, k) && has(res, k) && !canonEq(draft[k], res[k])) delete draft[k]
   }
+  const tranche = (k) => has(ancienne ? envoyees : res, k)
+  const tenues = ancienne ? clesAEnvoyer(avant).filter((k) => has(draft, k) && !tranche(k)) : []
   // R5A-N5b — ramenée sur une fiche ouverte sans geste, l'origine y attend un geste, comme tout brouillon retrouvé.
   return apaiser({
     ...suivant,
     draft,
     doutes,
     ramenees,
-    aConfirmer: encore ? suivant.aConfirmer : (suivant.aConfirmer || []).filter((k) => !has(ancienne ? envoyees : res, k)),
+    aConfirmer: [...new Set([...(suivant.aConfirmer || []).filter((k) => encore || !tranche(k)), ...tenues])],
     restored: suivant.restored || (ramenee && !suivant.touched),
   })
 }
@@ -757,7 +762,9 @@ export function initState({
     draft,
     inflight: null,          // { clé: valeur } envoyée, en attente | null
     ailleurs,                // { clé: valeur } qu'une autre fenêtre du même lead est en train d'enregistrer | null
-    aConfirmer: Object.keys(draft),   // cf. `douter`
+    // cf. `douter`. Une valeur retrouvée égale au repère de son doute (gardée parce qu'une écriture du champ est en route) est
+    // une remise : elle se relit, elle ne se confirme pas.
+    aConfirmer: Object.keys(draft).filter((k) => !has(doutes, k) || !canonEq(draft[k], doutes[k].origine)),
     doutes: Object.fromEntries(Object.entries(doutes).map(([k, doute]) => (
       [k, { ...doute, remise: doute.remise || (has(restoredDraft?.draft, k) && !has(draft, k)) }]))),   // cf. `douter`
     ramenees: {},            // { clé: valeur que le serveur portait } — repères ramenés par la relecture, cf. `brouillonAGarder`
