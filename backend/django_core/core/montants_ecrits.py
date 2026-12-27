@@ -8,9 +8,11 @@ jamais une expression à part. Deux MODES, ici aussi (``sans_montant``) :
 LECTURE (seule l'expression part) et ACTE (la ligne entière part).
 Une détection PLUS LARGE, à part (D-CHL5-92) : ``portees_pour_lecteur_sans_droit``
 y ajoute le nombre NU qui ressemble à un prix (« Karim 12K », « 18 500 »,
-« 20 % ») sauf si un des ``CONTEXTES_TECHNIQUES`` lui est attaché. Réservée à
-``core.texte_libre``, pour le texte libre LU par un compte interne sans le
-droit : jamais un document, un export ni un refus d'émission.
+« 20 % ») sauf si un des ``CONTEXTES_TECHNIQUES`` lui est attaché. Elle sert
+le texte libre LU par un compte interne sans le droit (``core.texte_libre``) et
+les gardes d'écriture de ce même texte (``apps.visites.textes_reserves``), qui
+doivent reconnaître ce que la lecture a masqué : jamais un document, un nom de
+fichier, un export ni un refus d'émission.
 
 Ce qui est un montant :
 - un nombre et une devise, dans un sens ou dans l'autre (« 900 DH »,
@@ -750,11 +752,48 @@ _JUSQU_AU_NOMBRE = (
     rf"(?:[\s:=.'’(]+(?!(?:remplac|pos[ée]|install|chang|mont[ée])|{_NOM_D_ARGENT})[^\W\d]+){{0,4}}"
     rf"[\s:=.(]*(?:[A-Z]+\d*[{_ESP}])?$")
 
+#: Les instruments de mesure et leurs marques : « Fluke 1664 », « pince 4210 ».
+_INSTRUMENT = (
+    r"(?:fluke|metrel|chauvin(?:[\s-]+arnoux)?|hioki|megger|kyoritsu|testo|flir|benning|gossen|metrawatt|seaward|sonel"
+    r"|uni-?t|extech|amprobe|hikmicro|solmetric|instruments?|multim[èe]tres?|pinces?|m[ée]g(?:a|ohm)?m[èe]tres?"
+    r"|(?:tellur|lux|therm|solari|pyran|amp[èe]r|volt|watt|ohm|hygr|an[ée]m|tachy|t[ée]l[ée]|sono)o?m[èe]tres?"
+    r"|contr[ôo]leurs?|testeurs?|analyseurs?|mesureurs?|traceurs?|oscilloscopes?|enregistreurs?|cam[ée]ras?"
+    r"|v[ée]rificateurs?|d[ée]tecteurs?|localisateurs?|perceuses?|visseuses?|perforateurs?|meuleuses?|sertisseuses?)")
+#: Ce que l'instrument mesure, entre son nom et son modèle.
+_USAGE_D_INSTRUMENT = (
+    r"(?:amp[èe]rem[ée]triques?|thermiques?|infrarouges?|num[ée]riques?|multifonctions?|digita(?:l|le|ux|les)"
+    r"|(?:de|du|des|la)\s+(?:terre|boucle|courbes?|mesures?|r[ée]seau|tension|courant|installations?|prises?)"
+    r"|d['’](?:isolement|[ée]nergie|installations?|irradiance)|mod[èe]le|type|ref|r[ée]f[ée]rence)")
+_PRENOM = (
+    r"(?:karim|kamal|kamel|mohamm?ed|mohamed|mehdi|ahmed|hamid|hamza|hassan|hasan|hicham|hocine|houssam|hussein|hussine"
+    r"|h[ou]ss?a[iï]n|youssef|yousse?f|yassine?|younes?|yasser|yahya|ali|omar|othmane?|osman|said|sa[iï]d|samir"
+    r"|salah|salim|sami|soufiane?|tarik|tariq|taha|rachid|r[ée]da|redouane?|rida|abdel\w*|abdou\w*|abder\w*|adil"
+    r"|adam|amine?|anas|anouar|aziz|ayoub|badr|bilal|brahim|ibrahim|driss|idriss|fouad|farid|faical|fay[cç]al|ismail"
+    r"|isma[iï]l|jamal|jalal|jaouad|jawad|khalid|larbi|mustapha|mostafa|moustapha|mounir|mourad|moha|nabil|noureddine"
+    r"|nordine|oussama|simo|walid|zakaria|zouhair|ziad|max|marc|jean|pierre|paul|fatima|fatiha|khadija|zineb|zohra"
+    r"|sara|salma|nadia|naima|na[iï]ma|leila|la[iï]la|latifa|hanane?|hind|houda|imane?|asmaa?|amina|aicha|a[iï]cha"
+    r"|meryem|maryam|mariam|malika|samira|sanaa?|siham|souad|loubna|ghita|kenza|rim|rania|nisrine)")
+#: Le mot capitalisé qui n'est PAS une marque : une personne, l'argent, ou un mot
+#: courant que seul le début de phrase capitalise (« Prends 4500 », « Reste 8500 »).
+_PAS_UNE_MARQUE = (
+    rf"(?:{_PRENOM}|{_NOM_D_ARGENT}|\w+(?:ez|er|ers|é|ée|és|ées|oirs?|ages?|[ts]ions?|ments?|erie)\b"
+    r"|restes?|totale?|totaux|sommes?|montants?|cash|esp[èe]ces?"
+    r"|liquide|esp|prends?|prendre|voir|vu|demandes?|donnes?|dit|dis|dire|mets?|mettre|fais|faire|fait|laisses?|veut|veux"
+    r"|propose|offre|accord|ok|oui|non|environ|pour|avec|chez|contre|entre|jusqu|moins|plus|encore|autour|vers|sous|sur"
+    r"|dans|par|sans|et|ou|soit|donc|puis|mais|il|elle|on|le|la|les|un|une|des|du|de|au|aux|ce|cette|son|sa|ses|mon|ma"
+    r"|leur|notre|votre|ici|total|maximum|minimum|max|min|forfait|main|pose|transport|nacelle"
+    r"|gasoil|carburant|repas|p[ée]age|taxi|camion|grue|peinture|ma[çc]ons?|\w+iciens?|sous-?traitants?|parts?|valeurs?"
+    r"|villa|client|patron|chef|gardien|voisin|monsieur|madame|si|sidi|lalla|haj"
+    r"|hajj?a?|mme|mr|dhs?|mad|euros?|ttc|ht|px)")
+
+
 #: Un contexte qui rend un nombre nu TECHNIQUE, donc lisible. ``formes`` : celles de
 #: ``_FORMES_DE_PRIX`` qu'il protège. ``place`` : ``apres`` (collé derrière le nombre),
 #: ``avant`` (dans le segment, jusqu'au nombre), ``segment`` (dans le segment),
-#: ``mot`` (le mot, sans espace, qui porte le nombre), ``nombre`` (l'écriture
-#: du nombre elle-même), ``texte`` (la valeur entière).
+#: ``marque`` (comme ``avant``, pour quatre chiffres tout juste et sans un mot
+#: d'argent dans le segment), ``mot`` (le mot, sans espace, qui porte le
+#: nombre), ``nombre`` (l'écriture du nombre elle-même), ``texte`` (la valeur
+#: entière).
 Contexte = namedtuple('Contexte', 'nom formes place motif')
 
 
@@ -811,6 +850,16 @@ CONTEXTES_TECHNIQUES = (
               rf"|\d+\s?mm[²2]?))*\s*[:(]?\s*$"),
     _contexte('modèle d\'appareil', 'compact', 'avant',
               rf"\b{_MATERIEL_NOMME}(?:\s+(?:de|hybrides?|lithium|{_PHASES}))*\s+$"),
+    _contexte('instrument / modèle', 'compact', 'avant',
+              rf"\b(?i:{_INSTRUMENT})(?:\s+(?!(?i:{_PAS_UNE_MARQUE})\b)(?:(?i:{_USAGE_D_INSTRUMENT})\b"
+              r"|[A-ZÀ-Ý][\w-]*)){0,3}\s+$", casse=True),
+    # « Marque + nombre » en général. Après « vu avec », « chez », « pour » ou
+    # un titre, le nom propre est une personne, et le nombre son prix.
+    _contexte('marque et modèle', 'compact', 'marque',
+              r"(?<![\w'’-])(?<!(?i:vu avec) )(?<!(?i:voir avec) )(?<!(?i:chez) )(?<!(?i:pour) )"
+              r"(?<!(?i:client) )(?<!(?i:mme) )(?<!(?i:mr) )"
+              rf"(?<!(?i:si) )(?<!(?i:par) )(?<!(?i:voir) )(?<!M\. )(?<!(?i:à) )(?!(?i:{_PAS_UNE_MARQUE})\b)"
+              r"[A-ZÀ-Ý][a-zà-ÿ]+(?:\s+[A-Z]{1,3})?\s+$", casse=True),
     _contexte('pièce « montant »', 'long', 'avant', r"\bmontants?\s+(?:(?:gauche|droit|central)\s+)?$"),
     _contexte('manque déjà jugé', 'long', 'avant', r"\bmanque(?:nt)?\s+(?:encore\s+|toujours\s+)?$"),
     # Un calibre en K : le matériel nommé, l'article ou le geste de pose.
@@ -871,6 +920,9 @@ def contexte_technique(texte, debut, fin, forme, segment=None):
             trouve = motif.match(texte, fin)
         elif contexte.place == 'avant':
             trouve = motif.search(texte, gauche, debut)
+        elif contexte.place == 'marque':
+            trouve = (fin - debut == 4 and not _ARGENT_ET_POURCENT.search(texte, gauche, droite)
+                      and motif.search(texte, gauche, debut))
         elif contexte.place == 'segment':
             trouve = motif.search(texte, gauche, droite)
         elif contexte.place == 'nombre':
@@ -928,7 +980,9 @@ def portees_pour_lecteur_sans_droit(texte):
     """D-CHL5-92 — les portées ``(début, fin)`` de tout ce qu'un lecteur sans le droit ne
     lit pas, dans l'ordre, sans chevauchement : les montants écrits
     (``portees``) et les nombres nus qui ressemblent à un prix. Appelée par
-    ``core.texte_libre`` seul : un document garde ``portees``."""
+    ``core.texte_libre`` (lecture) et par les gardes d'écriture du texte libre
+    (``apps.visites.textes_reserves``) : un document et un nom de fichier
+    gardent ``portees``."""
     marques = portees(texte)
     if not isinstance(texte, str) or not re.search(r"\d", texte):
         return marques
