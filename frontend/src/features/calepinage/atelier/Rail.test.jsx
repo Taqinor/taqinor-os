@@ -1388,7 +1388,7 @@ describe('ACAL1803 — les traits de progression de la coque lisent le parcours 
     )
     const traits = await screen.findByTestId('cal-progression-etapes', {}, { timeout: DELAI_PANNEAU })
     await waitFor(() => expect([...traits.children].map((t) => t.getAttribute('data-etat')))
-      .toEqual(['fait', 'actif', 'a-venir', 'a-venir', 'a-venir']))
+      .toEqual(['passe', 'actif', 'a-venir', 'a-venir', 'a-venir']))
   }, 60_000)
 })
 

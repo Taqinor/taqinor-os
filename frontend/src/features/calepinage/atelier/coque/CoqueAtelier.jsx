@@ -693,7 +693,7 @@ export default function CoqueAtelier({
             cache={(pleine && !avance) || !!presentation} refCorps={setNoeudPanneau} refPied={setNoeudPiedPanneau}
             pied={piedParDefaut} tiroir={tiroir} deplie={deplie} onDeplier={setDeplie} refControle={setNoeudControle} aRegler={aReglerTiroir}
             resume={resumeTiroir}
-            etats={parcours.etats} replie={replie} onReplier={presentation ? null : setReplie}>
+            replie={replie} onReplier={presentation ? null : setReplie}>
             {/* J1 — présentation : l'écran d'étape n'est pas monté (il ne tient aucun nœud `rp9-*`, il les LIT) — sa
                 caméra d'entrée (« Plan » à l'étape Toit) ne remet jamais la vue client de dessus. */}
             {carteVisible && !presentation && ecranMonte}

@@ -306,7 +306,7 @@ test.describe('Lot 90 (d): tablette au doigt', () => {
         if (c) { c.querySelector('.cal-indicateur-valeur').textContent = texte; c.classList.add('cal-pan-puce-long') }
       }
       const cases = [...copie.children].map((e) => e.getBoundingClientRect())
-      const lu = { h: copie.getBoundingClientRect().height, n: cases.length, rangees: cases.filter((r, i) => i > 0 && r.left < cases[i - 1].right - 1).length + 1, deborde: copie.scrollWidth - copie.clientWidth }
+      const lu = { h: copie.getBoundingClientRect().height, n: cases.length, rangees: cases.filter((r, i) => i > 0 && r.top >= cases[i - 1].bottom - 1).length + 1, deborde: copie.scrollWidth - copie.clientWidth }
       copie.remove()
       el.style.display = ''
       return lu

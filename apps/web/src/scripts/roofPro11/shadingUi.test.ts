@@ -867,11 +867,11 @@ describe('ACAL726 — executerAvecCarte', () => {
     try {
       const atelier = await teinteDuModule('atelier');
       const site = await teinteDuModule('site');
-      // L'accès réel du module est le même sous les deux palettes : on le retrouve sur la rampe atelier, puis on exige la rampe du site au même accès.
+      // L'accès réel du module est le même sous les deux palettes : on le retrouve sur la rampe du site (continue), puis on exige le ton de l’atelier au même accès (sept tons, L93).
       const proche = (c: { r: number; g: number; b: number }, d: { r: number; g: number; b: number }) => Math.abs(c.r - d.r) + Math.abs(c.g - d.g) + Math.abs(c.b - d.b) < 1e-6;
-      const acces = Array.from({ length: 1001 }, (_, i) => i / 1000).find((a) => proche(couleurAccesActive(a, 'atelier'), atelier));
-      expect(acces, 'la couleur peinte à l’atelier est un point de la rampe atelier').toBeDefined();
-      expect(proche(site, solarAccessColorRGB(acces!)), 'sur le site public : la rampe rouge → vert au même accès').toBe(true);
+      const acces = Array.from({ length: 1001 }, (_, i) => i / 1000).find((a) => Math.abs(solarAccessColorRGB(a).r - site.r) + Math.abs(solarAccessColorRGB(a).g - site.g) < 2.1e-3);
+      expect(acces, 'la couleur peinte sur le site public est un point de la rampe rouge → vert').toBeDefined();
+      expect(proche(atelier, couleurAccesActive(acces!, 'atelier')), 'à l’atelier : le ton de la maquette au même accès').toBe(true);
       expect(proche(atelier, site)).toBe(false);
     } finally { choisirPaletteAcces('site'); }
   });

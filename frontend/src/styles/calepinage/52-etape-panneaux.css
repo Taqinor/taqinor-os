@@ -147,7 +147,13 @@
    `flex: 1 1 auto` — la phrase reste visible, sur sa propre ligne. */
 .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase { display: block; flex: 1 0 100%; }
 /* Lot 90 (B60) — tablette : le « ? » qui dit d'où viennent les chiffres, sur leur rangée ; déplié, il prend la sienne. */
-.rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > details.cal-pan-puce-sources:not([open]) { flex: 0 0 44px; padding: 0; margin: 0 -8px 0 -16px; } /* lot 92 : 44 px au doigt sans élargir la bande de la maquette (451) */
+.rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > details.cal-pan-puce-sources:not([open]) { flex: 0 0 44px; padding: 0; margin: 0 -6px 0 -16px; }
+/* L93 (ACAL1835) — bande de la maquette (439) : le « ? » se pose sous le dernier libellé, à côté de sa valeur, sans prendre de
+   largeur ; une valeur longue ou en toutes lettres garde sa place, et le « ? » la sienne à droite. */
+.rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > .cal-indicateur:not(.cal-pan-puce-long, :has(.cal-valeur-texte)) + details.cal-pan-puce-sources:not([open]) { margin: 0 0 0 -44px; }
+.cal-coque .cal-pan-puce > .cal-indicateur:not(.cal-pan-puce-long, :has(.cal-valeur-texte)) + .cal-pan-puce-sources:not([open]) > summary {
+  box-sizing: border-box; align-items: flex-end; justify-content: flex-end; padding: 0 6px 3px 0;
+}
 .cal-coque .cal-pan-puce-sources > summary[data-avis] > span[aria-hidden] {
   width: 24px; line-height: 24px; border-radius: 50%; text-align: center; background: var(--cal-or, var(--primary)); color: var(--cal-marine, var(--primary-foreground));
 }
@@ -165,7 +171,7 @@
   color: var(--cal-texte-2); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
 }
 .cal-coque .cal-pan-puce .cal-indicateur + .cal-indicateur::before {
-  content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: var(--cal-filet-fort);
+  content: ''; position: absolute; left: 0; top: calc(50% - 15px); height: 30px; width: 1px; background: var(--cal-filet-fort);
 }
 /* Interlignes de la maquette : libellé 12/16, valeur 20/22. */
 .cal-coque .cal-pan-puce .cal-indicateur-libelle { line-height: 16px; }

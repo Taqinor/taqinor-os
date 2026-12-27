@@ -1044,24 +1044,24 @@ describe('ACAL1803 — tête et pied du panneau d’étape (maquettes v2)', () =
   })
   afterEach(() => { style.remove(); cleanup() })
 
-  it('le panneau d’étape rend cinq traits, l’actif au rang de l’étape, les faits lus du parcours', async () => {
+  it('le panneau d’étape rend cinq traits, l’actif au rang de l’étape, les faits avant lui dorés', async () => {
     const { default: PanneauEtape } = await import('../PanneauEtape')
     const { BoutonOr } = await import('../primitives')
     render(
       <div className="rp9-host cal-coque">
-        <PanneauEtape numero={2} total={5} titre="Les panneaux" etats={{ toit: 'fait', panneaux: 'en_cours' }}
+        <PanneauEtape numero={2} total={5} titre="Les panneaux"
           pied={<BoutonOr plein fleche>Raccorder les panneaux</BoutonOr>} />
       </div>,
     )
     const traits = [...screen.getByTestId('cal-progression-etapes').children]
-    expect(traits.map((t) => t.getAttribute('data-etat'))).toEqual(['fait', 'actif', 'a-venir', 'a-venir', 'a-venir'])
+    expect(traits.map((t) => t.getAttribute('data-etat'))).toEqual(['passe', 'actif', 'a-venir', 'a-venir', 'a-venir'])
     expect(screen.getByTestId('cal-progression-etapes')).toHaveAttribute('aria-hidden', 'true')
     const cs = (el) => getComputedStyle(el)
-    // ACAL2003 — seul le trait de l'étape COURANTE est doré ; les faites sont neutres soutenues, les autres claires.
-    expect(cs(traits[0]).background).toContain('--cal-progression-faite')
+    // L93 (ACAL1835) — dorés jusqu'à l'étape affichée (maquettes v2), clairs ensuite.
+    expect(cs(traits[0]).background).toContain('--cal-action')
     expect(cs(traits[1]).background).toContain('--cal-action')
     expect(cs(traits[2]).background).toContain('--cal-progression-a-venir')
-    expect(traits.map((t) => cs(t).background.includes('--cal-action'))).toEqual([false, true, false, false, false])
+    expect(traits.map((t) => cs(t).background.includes('--cal-action'))).toEqual([true, true, false, false, false])
     expect(cs(traits[0]).height).toBe('4px')
     const rang = screen.getByText('Étape 2 sur 5')
     expect(cs(rang).fontSize).toBe('0.75rem')
@@ -1077,18 +1077,15 @@ describe('ACAL1803 — tête et pied du panneau d’étape (maquettes v2)', () =
     expect(cs(bouton).boxShadow).toBe('var(--cal-action-ombre)')
   })
 
-  it('ACAL2003 — aux cinq étapes, un seul trait est doré : celui de l’étape courante', async () => {
+  it('L93 (ACAL1835, ACAL2003) — aux cinq étapes : dorés jusqu’à l’étape courante, jamais au-delà', async () => {
     const { default: PanneauEtape } = await import('../PanneauEtape')
-    const { ETAPES } = await import('../../parcoursGuide')
-    const etats = Object.fromEntries(ETAPES.map((e) => [e.cle, 'fait']))
     for (let n = 1; n <= 5; n += 1) {
       const { unmount } = render(
-        <div className="rp9-host cal-coque"><PanneauEtape numero={n} total={5} titre="x" etats={etats} /></div>,
+        <div className="rp9-host cal-coque"><PanneauEtape numero={n} total={5} titre="x" /></div>,
       )
       const dores = [...screen.getByTestId('cal-progression-etapes').children]
         .map((t) => getComputedStyle(t).background.includes('--cal-action'))
-      expect(dores.filter(Boolean)).toHaveLength(1)
-      expect(dores[n - 1]).toBe(true)
+      expect(dores).toEqual([1, 2, 3, 4, 5].map((k) => k <= n))
       unmount()
     }
   })
