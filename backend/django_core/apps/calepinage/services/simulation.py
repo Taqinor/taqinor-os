@@ -63,6 +63,7 @@ from .incertitude import (
     IncertitudeInvalide, bloc_incertitude, masquer_depassements,
 )
 from .performance import bloc_performance
+from .profil_depart import sections_pour_l_empreinte
 from .pvgis_serie import (
     AVERTISSEMENT_EST_OUEST_SUPPOSE, BASE_PAR_DEFAUT, ClientPvgis,
     EntreeInvalide, PvgisIndisponible, azimut_pvgis, jambes_du_pan,
@@ -705,8 +706,7 @@ def empreinte_et_parties(calepinage, *, document, donnees, materiel,
         'postes': getattr(calepinage, 'pertes', None) or [],
         # Une section absente et une section vide disent la même chose
         # (« rien de saisi ») : elles ne doivent pas périmer l'une l'autre.
-        'reglages': {section: reglages.get(section) or {}
-                     for section in SECTIONS_REGLAGES_SIMULEES},
+        'reglages': sections_pour_l_empreinte(reglages, SECTIONS_REGLAGES_SIMULEES),
         'materiel': {
             'module': materiel.get('module'),
             'onduleur': materiel.get('onduleur'),

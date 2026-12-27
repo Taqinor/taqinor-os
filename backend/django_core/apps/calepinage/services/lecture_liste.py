@@ -222,6 +222,7 @@ def _parties_du_jour(calepinage):
     from .batterie import heures_tarif_societe
     from .electrique import CLE_ENTREE, _options_entree, entree_stockee, parametres_societe
     from .limites_livraison import saisie_pour_simulation
+    from .profil_depart import sections_pour_l_empreinte
     from .raccordement import CLE_SAISIE, saisie_du_calepinage
     from .simulation import ENTREES_ELECTRIQUES_SIMULEES, SECTIONS_REGLAGES_SIMULEES, _parties_de_la_charge
 
@@ -232,7 +233,7 @@ def _parties_du_jour(calepinage):
                                lambda: parametres_societe(calepinage))
     parties = _parties_de_la_charge({
         'postes': calepinage.pertes or [],
-        'reglages': {section: reglages.get(section) or {} for section in SECTIONS_REGLAGES_SIMULEES},
+        'reglages': sections_pour_l_empreinte(reglages, SECTIONS_REGLAGES_SIMULEES),
         'tou_heures': heures_tarif_societe(calepinage.company),
         'entree': {cle: donnees[cle] for cle in ENTREES_ELECTRIQUES_SIMULEES
                    if donnees.get(cle) is not None and donnees[cle] != []},

@@ -3139,7 +3139,7 @@ def parametres_societe(calepinage):
     try:
         from ..selectors import parametres_de_societe
 
-        return parametres_de_societe(company) or {}
+        return parametres_de_societe(company, avec_origine=True) or {}
     except Exception:  # un réglage illisible ne casse pas un
         logging.getLogger(__name__).warning("electrique.parametres_societe : exception ignorée", exc_info=True)
         # calcul de tension ; il le laisse simplement sans borne société.

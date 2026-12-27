@@ -175,6 +175,28 @@ def _journaliser(company, user, avant, apres):
                 _texte_journal(nouvelle.get(cle)))
 
 
+#: ACAL2152 — la clé, à côté des sections, des textes d'origine (jamais servie par ``GET parametres/``).
+CLE_TEXTES_D_ORIGINE = '_textes_d_origine'
+
+
+def lire_les_reglages(company):
+    """Toutes les sections de ``company`` (``{}`` pour chacune sans réglage), plus :data:`CLE_TEXTES_D_ORIGINE`
+    quand la migration des majuscules en a gardé. Lecture pure ; appelant : ``selectors.parametres_de_societe``."""
+    from ..models import ParametresCalepinage
+    from ..selectors import SECTIONS_PARAMETRES
+
+    reglages = (None if company is None
+                else ParametresCalepinage.objects.filter(company=company).order_by('id').first())
+    lus = {section: (getattr(reglages, section, None) or {}) for section in SECTIONS_PARAMETRES}
+    origine = getattr(reglages, 'textes_d_origine', None)
+    return {**lus, CLE_TEXTES_D_ORIGINE: origine} if origine else lus
+
+
+def sans_origine(lus):
+    """Les seules sections : la forme que l'écran et les autres lecteurs reçoivent."""
+    return {cle: valeur for cle, valeur in lus.items() if cle != CLE_TEXTES_D_ORIGINE}
+
+
 def enregistrer_parametres(company, donnees, *, remplacer=False, user=None):
     """Pose les sections de ``donnees`` sur les réglages de ``company``.
 
