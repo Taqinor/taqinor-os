@@ -16,6 +16,7 @@ import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
 import { aujourdhuiCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
+import { CANAL_LABELS } from '../../features/crm/relances/libellesSuivi'
 import ToucheMessageDialog from './ToucheMessageDialog'
 import RelancesEquipePanel from './RelancesEquipePanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
@@ -159,9 +160,6 @@ function visiblesPourStatuts(coches, results, today) {
 // CAD100 (moitié écran de CAD87) — canal/jour en clair, mêmes clés que le
 // serveur (jamais un vocabulaire inventé ici). `jour_semaine` : 0 = lundi
 // (contrat `mesure_cadence.json`).
-const CANAL_LABELS_MESURE = {
-  appel: 'Appel', whatsapp: 'WhatsApp', email: 'E-mail', visite: 'Visite',
-}
 const JOURS_SEMAINE_LABELS = [
   'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche',
 ]
@@ -257,7 +255,7 @@ function MesureCadencePanel() {
                   className="border-b border-border/50"
                 >
                   <td className="py-1 pr-2">{c.ordre}</td>
-                  <td className="py-1 pr-2">{CANAL_LABELS_MESURE[c.canal] ?? c.canal}</td>
+                  <td className="py-1 pr-2">{CANAL_LABELS[c.canal] ?? c.canal}</td>
                   <td className="py-1 pr-2">{JOURS_SEMAINE_LABELS[c.jour_semaine] ?? c.jour_semaine}</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{c.heure}h</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{c.closes}</td>

@@ -12,6 +12,7 @@ import { toastInfo } from '../../../lib/toast'
 import { formatDate } from '../../../lib/format'
 import { fuseauMaroc } from '../../../lib/dateLocale'
 import { aujourdhuiCasa } from './datesSuivi'
+import { CANAL_LABELS } from './libellesSuivi'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import PanneauProposerVisite from './PanneauProposerVisite'
@@ -68,13 +69,6 @@ import WhatsAppLigneExemple from '../../onboarding/priseEnMain/WhatsAppLigneExem
 // aucun autre fichier n'en a besoin (`CadenceFrise.jsx` garde sa PROPRE copie
 // locale, motif déjà en place avant cette extraction : page → section, sens
 // d'import inverse).
-const CANAL_LABELS = {
-  appel: 'Appel',
-  whatsapp: 'WhatsApp',
-  email: 'E-mail',
-  visite: 'Visite',
-}
-
 // CAD81 — libellés COURTS de la langue du client (valeurs de
 // `Lead.langue_preferee`, servies en `lead_langue`).
 const LANGUE_LABELS = {
