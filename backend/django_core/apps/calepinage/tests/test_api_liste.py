@@ -21,6 +21,7 @@ Run :
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -1851,3 +1852,35 @@ class FraicheurListeEtResultatTest(BaseApiCalepinage):
         with mock.patch.object(type(Calepinage.objects.all()), 'update') as ecriture:
             self.api.get(f'{URL}{pk}/resultat/')
         self.assertEqual(ecriture.call_count, 0)  # relire ne réécrit rien
+
+    def test_lot92_un_dossier_sans_fin_ne_tient_pas_la_tache(self):
+        """Lot 92 — le jugement d'un dossier qui ne finit jamais (ses lectures avalent toute ``Exception``) est
+        abandonné au bout de la borne ; les dossiers suivants sont jugés, l'alarme est retirée."""
+        import signal
+        from unittest import mock
+
+        from apps.calepinage.services import jugement_simulation as jugement
+
+        sans_fin, sain = self._dossier(p50_kwh=10106.4), self._dossier(p50_kwh=9000.0)
+        Calepinage.objects.filter(pk__in=(sans_fin, sain)).update(jugement_simulation=None)
+        du_jour = jugement._nature_du_jour
+
+        def lire(calepinage):
+            if calepinage.pk != sans_fin:
+                return du_jour(calepinage)
+            for _tour in range(500):  # cinq secondes sans la borne
+                try:
+                    time.sleep(0.01)
+                except Exception:  # noqa: BLE001 — comme les lectures traversées
+                    continue
+            return 'simulation_a_jour'
+
+        avant = signal.getsignal(signal.SIGALRM)
+        with mock.patch.object(jugement, 'DUREE_MAX_DOSSIER_S', 0.2), \
+                mock.patch.object(jugement, '_nature_du_jour', side_effect=lire), \
+                self.assertLogs(jugement.logger, 'ERROR') as dits:
+            jugement.juger(self.company)
+        self.assertIn('#%s non jugée' % sans_fin, dits.output[0])
+        self.assertIsNone(Calepinage.objects.get(pk=sans_fin).jugement_simulation)
+        self.assertEqual(Calepinage.objects.get(pk=sain).jugement_simulation['nature'], 'simulation_a_jour')
+        self.assertEqual((signal.getsignal(signal.SIGALRM), signal.getitimer(signal.ITIMER_REAL)[0]), (avant, 0.0))
