@@ -242,3 +242,49 @@ class LeadCompteursBudgetTests(AssertQueryBudgetMixin, _BaseCompteurs):
                 self.assertEqual(list(contrat[nom]), list(recu))
                 self.assertEqual(
                     list(contrat[nom]['par_etape']), list(STAGES))
+
+
+class LeadCompteursFiltresTests(_BaseCompteurs):
+    """L5F-024 — les filtres de la liste qui ont un sens côté serveur."""
+
+    def setUp(self):
+        super().setUp()
+        self._semer(60)
+        self._semer(9, company=self.autre, debut=100)
+
+    def test_chaque_filtre_egale_le_compte_en_python(self):
+        cas = (
+            ({'ville': 'casablanca'}, lambda x: x.ville == 'Casablanca'),
+            ({'owner': self.commercial.pk},
+             lambda x: x.owner_id == self.commercial.pk),
+            ({'canal': Lead.Canal.META_ADS},
+             lambda x: x.canal == Lead.Canal.META_ADS),
+            ({'type_installation': Lead.TypeInstallation.AGRICOLE},
+             lambda x: x.type_installation == Lead.TypeInstallation.AGRICOLE),
+            ({'ville': 'Rabat', 'owner': self.collegue.pk},
+             lambda x: (x.ville, x.owner_id) == ('Rabat', self.collegue.pk)),
+        )
+        for params, garder in cas:
+            with self.subTest(**params):
+                recu = self._lire(self.direction, **params)
+                self.assertEqual(recu, self._attendu(garder))
+                self.assertEqual(
+                    sum(recu['par_etape'].values()), recu['total'])
+                self.assertLess(recu['total'], self._attendu()['total'])
+
+    def test_archives(self):
+        for valeur in ('all', 'only'):
+            with self.subTest(archived=valeur):
+                self.assertEqual(
+                    self._lire(self.direction, archived=valeur),
+                    self._attendu(archived=valeur))
+
+    def test_le_filtre_ne_sort_pas_de_la_portee(self):
+        recu = self._lire(self.commercial, owner=self.collegue.pk)
+        self.assertEqual(recu['total'], 0)
+        self.assertEqual(recu['archives'], 0)
+
+    def test_responsable_illisible_refuse_en_nommant_le_champ(self):
+        resp = _api(self.direction).get(self.URL, {'owner': 'abc'})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('owner', str(resp.data))

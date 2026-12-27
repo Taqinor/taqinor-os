@@ -608,7 +608,10 @@ class LeadIntakeActionsMixin:
 
     # ── L5F-022 — compteurs exacts de la liste ──────────────────────────────
     @extend_schema(
-        parameters=[sd.P_ARCHIVED],
+        parameters=[
+            sd.param_entier_ou_vide('owner', 'Responsable (identifiant).'),
+            sd.param('canal'), sd.param('type_installation'), sd.param('ville'),
+            sd.P_ARCHIVED],
         responses=inline_serializer('CrmLeadCompteurs', {
             'total': serializers.IntegerField(),
             'par_etape': serializers.DictField(child=serializers.IntegerField()),
@@ -627,6 +630,10 @@ class LeadIntakeActionsMixin:
         from .leads_selectors import compteurs_leads
         nombres = compteurs_leads(
             self.get_queryset(), request.user.company, request.user,
+            owner=entier_param(request, 'owner', mini=0, maxi=2**63 - 1),
+            canal=texte_param(request, 'canal'),
+            type_installation=texte_param(request, 'type_installation'),
+            ville=texte_param(request, 'ville'),
             archived=texte_param(request, 'archived'))
         # Enveloppe écrite en clair : ``check_api_shapes`` la compare au
         # contrat (mêmes clés, même ordre).

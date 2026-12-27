@@ -599,11 +599,15 @@ def q_lead_compte():
     return ~Q(ne_plus_contacter=True) & ~Q(tags__iregex=motif)
 
 
-def compteurs_leads(leads, company, user, *, archived=None):
+def compteurs_leads(leads, company, user, *, owner=None, canal=None,
+                    type_installation=None, ville=None, archived=None):
     """L5F-022 — les nombres exacts de la liste des leads, comptés par le
     serveur. ``leads`` = le queryset de la liste (société et portée du rôle
     déjà appliquées) ; ``archived`` se lit comme sur la liste (``all``,
     ``only``, sinon les actifs).
+
+    L5F-024 — ``owner`` (identifiant), ``canal``, ``type_installation`` et
+    ``ville`` (casse ignorée) restreignent TOUS les nombres ; vide = absent.
 
     « En retard » et « aujourd'hui » ne sont pas recalculés ici : ce sont les
     portées ``overdue`` et ``today`` de ``cadence_selectors.relances_du_jour``
@@ -617,6 +621,14 @@ def compteurs_leads(leads, company, user, *, archived=None):
     from .stages import STAGES
 
     base = Lead.objects.filter(pk__in=leads.values('pk'))
+    if owner is not None:
+        base = base.filter(owner_id=owner)
+    if canal:
+        base = base.filter(canal=canal)
+    if type_installation:
+        base = base.filter(type_installation=type_installation)
+    if ville and ville.strip():
+        base = base.filter(ville__iexact=ville.strip())
     if archived == 'only':
         liste = Q(is_archived=True)
     elif archived == 'all':
