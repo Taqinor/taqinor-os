@@ -187,3 +187,23 @@ def facture(company, user, cli, ttc, statut="emise", reference=None, **champs):
     return Facture.objects.create(
         company=company, reference=reference or "FAC-APOD-%04d" % numero(), client=cli, statut=statut,
         taux_tva=Decimal("20"), montant_ht=ht, montant_tva=ttc - ht, montant_ttc=ttc, created_by=user, **champs)
+
+
+def facturer(api, d, paiements=()):
+    """La facture COMPLÈTE d'un devis accepté par la route « Facturer » : émise, stock sorti sous sa référence."""
+    from apps.ventes.models import Facture
+    reponse = api.post(BASE + "devis/%d/facturer-complet/" % d.pk, {"paiements": list(paiements)})
+    if reponse.status_code >= 300:
+        raise RuntimeError("facturation de départ refusée : %s" % corps(reponse))
+    return Facture.objects.get(pk=reponse.data["facture_id"])
+
+
+def stock(p):
+    p.refresh_from_db()
+    return float(p.quantite_stock)
+
+
+def journal():
+    """Tout le journal d'audit, une chaîne par ligne."""
+    from apps.audit.models import AuditLog
+    return [" ".join(str(getattr(a, f.attname)) for f in a._meta.concrete_fields) for a in AuditLog.objects.all()]
