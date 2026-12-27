@@ -2,7 +2,9 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { useState } from 'react'
 import ForecastView from './ForecastView'
-import { formatMAD } from '../../../../features/crm/stages'
+import {
+  formatMAD, COLD_STAGE, NEW_STAGE, QUOTE_SENT_STAGE, SIGNED_STAGE,
+} from '../../../../features/crm/stages'
 // Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
 import contrat from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
 
@@ -48,22 +50,22 @@ const thisMonthDate = `${thisMonthKey}-15`
 
 const leads = [
   {
-    id: 1, nom: 'Ouvert daté', stage: 'QUOTE_SENT', perdu: false,
+    id: 1, nom: 'Ouvert daté', stage: QUOTE_SENT_STAGE, perdu: false,
     date_cloture_prevue: thisMonthDate,
     devis: [{ total_ttc: '100000' }],
   },
   {
-    id: 2, nom: 'Ouvert sans date', stage: 'NEW', perdu: false,
+    id: 2, nom: 'Ouvert sans date', stage: NEW_STAGE, perdu: false,
     date_cloture_prevue: null,
     devis: [],
   },
   {
-    id: 3, nom: 'Perdu', stage: 'COLD', perdu: true,
+    id: 3, nom: 'Perdu', stage: COLD_STAGE, perdu: true,
     date_cloture_prevue: thisMonthDate,
     devis: [{ total_ttc: '50000' }],
   },
   {
-    id: 4, nom: 'Déjà signé', stage: 'SIGNED', perdu: false,
+    id: 4, nom: 'Déjà signé', stage: SIGNED_STAGE, perdu: false,
     date_cloture_prevue: thisMonthDate,
     devis: [{ total_ttc: '80000' }],
   },
@@ -110,8 +112,8 @@ describe('ForecastView (XSAL15)', () => {
     render(
       <ForecastView
         leads={[
-          { id: 10, nom: 'Perdu', stage: 'COLD', perdu: true, date_cloture_prevue: null, devis: [] },
-          { id: 11, nom: 'Signé', stage: 'SIGNED', perdu: false, date_cloture_prevue: null, devis: [] },
+          { id: 10, nom: 'Perdu', stage: COLD_STAGE, perdu: true, date_cloture_prevue: null, devis: [] },
+          { id: 11, nom: 'Signé', stage: SIGNED_STAGE, perdu: false, date_cloture_prevue: null, devis: [] },
         ]}
         users={[]}
       />,
@@ -204,9 +206,9 @@ async function aLaSouris(nom, de, vers) {
 
 describe('ForecastView — colonnes de mois', () => {
   const fiches = [
-    { id: 51, nom: 'Alpha', stage: 'QUOTE_SENT', date_cloture_prevue: thisMonthDate, devis: [{ total_ttc: '100000' }] },
-    { id: 52, nom: 'Bravo', stage: 'QUOTE_SENT', date_cloture_prevue: `${moisDans(1).cle}-20`, devis: [{ total_ttc: '30000' }] },
-    { id: 53, nom: 'Charlie', stage: 'NEW', date_cloture_prevue: null, devis: [] },
+    { id: 51, nom: 'Alpha', stage: QUOTE_SENT_STAGE, date_cloture_prevue: thisMonthDate, devis: [{ total_ttc: '100000' }] },
+    { id: 52, nom: 'Bravo', stage: QUOTE_SENT_STAGE, date_cloture_prevue: `${moisDans(1).cle}-20`, devis: [{ total_ttc: '30000' }] },
+    { id: 53, nom: 'Charlie', stage: NEW_STAGE, date_cloture_prevue: null, devis: [] },
   ]
 
   it('six mois à venir puis « Non daté », chaque carte dans la colonne de son mois', () => {
@@ -259,7 +261,7 @@ describe('ForecastView — déplacer une carte', () => {
   afterEach(() => { Element.prototype.getBoundingClientRect = rectOrigine })
 
   const fiche = (over = {}) => ({
-    id: 61, nom: 'Delta', stage: 'QUOTE_SENT', devis: [],
+    id: 61, nom: 'Delta', stage: QUOTE_SENT_STAGE, devis: [],
     date_cloture_prevue: thisMonthDate, ...over,
   })
 
