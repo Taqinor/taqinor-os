@@ -485,7 +485,7 @@ def _enrichir_meta_trace(lead, extras):
             activity.journal_systeme(
                 company=lead.company, lead=lead,
                 kind=LeadActivity.Kind.MODIFICATION, field=champ,
-                field_label=_activity.TRACKED_FIELDS.get(champ, champ),
+                field_label=_activity.libelle_champ(champ, lead) or champ,
                 old_value=_activity._display(lead, champ, avant.get(champ)),
                 new_value=_activity._display(
                     lead, champ, getattr(lead, champ, None)))

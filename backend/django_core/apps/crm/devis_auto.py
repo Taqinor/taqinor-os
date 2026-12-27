@@ -331,9 +331,8 @@ _LIBELLES = {
     # peut partir (groupe « l'un des » de :func:`champs_requis`).
     'conso_mensuelle_kwh': 'consommation mensuelle (kWh)',
     # Résidentiel — comportement simulateur : la facture été n'est requise
-    # QUE si elle diffère de l'hiver (toggle existant).
-    'facture_hiver': 'facture hiver',
-    'facture_ete': 'facture été',
+    # QUE si elle diffère de l'hiver (toggle existant). Leur nom est celui du
+    # champ de la fiche (``activity.libelle_champ``, L5F-198), jamais redit ici.
     # ALEA47 (D-ACI-5=a) — un libellé par groupe ; les deux groupes de
     # rythme partagent le leur (une seule puce).
     'contrat_electricite': "Contrat d'électricité",
@@ -370,6 +369,8 @@ def champs_manquants_detail(lead, requis=None) -> list[dict]:
     """QJR600 — ``[{champ, label}]`` des groupes requis sans aucun champ
     rempli (``champ`` = premier champ du groupe, nom du champ ``Lead``) ; un
     groupe de rythme n'est requis QUE manquant (ALEA47, règle du moteur)."""
+    from .activity import libelle_champ
+
     detail = []
     mode = lead.type_installation or 'residentiel'
     groupes = champs_requis(lead) if requis is None else requis
@@ -381,7 +382,8 @@ def champs_manquants_detail(lead, requis=None) -> list[dict]:
         label = (_LIBELLES_PRO[mode] if mode in _MODES_ETUDE
                  and groupe[0] in GROUPE_CONSO_PRO
                  else LIBELLE_RYTHME if rythme and rythmes > 1
-                 else _LIBELLES[groupe[0]])
+                 else _LIBELLES.get(groupe[0])
+                 or libelle_champ(groupe[0], lead))
         if rythme and not _categorie_peut_lever_le_rythme(lead):
             label = label.replace(_PROMESSE_CATEGORIE, '')
         if all(entree['label'] != label for entree in detail):

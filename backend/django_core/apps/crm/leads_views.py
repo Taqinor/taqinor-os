@@ -316,8 +316,6 @@ class LeadIntakeActionsMixin:
         clusters, _ = find_duplicate_clusters(
             request.user.company, include_archived=include_archived,
             queryset=self._leads_en_portee())
-        # Libellés FR des champs comblés à la fusion (aperçu avant confirmation).
-        field_labels = activity.TRACKED_FIELDS
         out = []
         for group in clusters:
             suggested = max(
@@ -344,7 +342,9 @@ class LeadIntakeActionsMixin:
                 if _est_vide(suggested, field, cur):
                     if any(not _est_vide(d, field, getattr(d, field, None))
                            for d in others):
-                        champs_combles.append(field_labels.get(field, field))
+                        # Libellé FR du champ comblé (aperçu avant confirmation).
+                        champs_combles.append(
+                            activity.libelle_champ(field, suggested) or field)
             out.append({
                 'suggested_survivor_id': suggested.id,
                 'match_keys': cluster_match_keys(group),
