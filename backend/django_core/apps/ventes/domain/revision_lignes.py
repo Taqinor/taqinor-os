@@ -8,18 +8,56 @@ La recomposition remplace toutes les lignes de la version suivante. Deux règles
 
 Aucun prix n'est décidé ici, aucun statut n'est écrit (règle #4).
 """
+import re
 from decimal import Decimal
 
 #: Ce que la conception décide toujours : l'absence dans la composition est un choix, jamais un oubli.
 CLASSES_DECIDEES = frozenset({
-    'panneau', 'onduleur_reseau', 'onduleur_hybride', 'onduleur_offgrid', 'batterie', 'structure', 'socle'})
+    'panneau', 'onduleur', 'onduleur_reseau', 'onduleur_hybride', 'onduleur_offgrid', 'batterie', 'structure',
+    'structure_acier', 'structure_alu', 'socle'})
+#: La famille qu'une fiche (ou une catégorie) prouve ; un onduleur dont elle ne dit pas la famille reste un onduleur.
+CLASSE_DE_LA_FICHE = {'module': 'panneau', 'panneau': 'panneau', 'onduleur': 'onduleur', 'batterie': 'batterie',
+                      'structure': 'structure'}
 #: Le duo Huawei : il part avec le dernier onduleur Huawei (règle du 07/12/2026).
 CLASSES_HUAWEI = frozenset({'smart_meter', 'wifi_dongle'})
 
 
+#: Ce que :func:`classe_de_la_ligne` lit du produit, chargé d'un coup.
+RELATIONS = ('produit', 'produit__fiche_technique', 'produit__categorie')
+
+
 def _produits(devis):
-    return [li for li in devis.lignes.select_related('produit').order_by('ordre', 'pk')
+    return [li for li in devis.lignes.select_related(*RELATIONS).order_by('ordre', 'pk')
             if (li.type_ligne or 'produit') == 'produit']
+
+
+def _classe_par_le_nom(ligne):
+    from .composition import _classe_kit_de_ligne
+
+    classe = _classe_kit_de_ligne(ligne)
+    if classe:
+        return classe
+    nom = _nom(ligne)
+    if nom.startswith(('onduleur', 'micro-onduleur')):  # « Onduleur <marque> <modèle> » : aucun mot de famille
+        return 'onduleur'
+    return 'batterie' if re.search(r'\d\s*kwh\b(?!\s*/)', nom) else None
+
+
+def classe_de_la_ligne(ligne):
+    """Lot 90, C3 — ce qu'est une ligne d'AVANT, dans l'ordre de la maison (24/11/2026) : rôle déclaré du produit,
+    fiche, rôle rangé sur la ligne, catégorie, nom en dernier. « Accessoires » est un fourre-tout : le rôle ne dit
+    pas que deux accessoires se remplacent, seul le nom peut le dire."""
+    from apps.stock.selectors import type_fiche_produit
+    from core.product_roles import role_declare
+
+    produit = ligne.produit
+    classe = produit and (role_declare(produit.role_devis) or CLASSE_DE_LA_FICHE.get(type_fiche_produit(produit)))
+    classe = classe or role_declare(ligne.role_devis) or (produit and CLASSE_DE_LA_FICHE.get(
+        getattr(produit.categorie, 'type_equipement', None)))
+    par_le_nom = _classe_par_le_nom(ligne)
+    if classe == 'accessoires' and par_le_nom != 'accessoires':
+        return None
+    return classe or par_le_nom
 
 
 def _nom(ligne):
@@ -42,16 +80,15 @@ def garder_les_lignes_non_decidees(devis, avant):
     retirer sans que la conception les contredise. Une ligne posée par le moteur (``ligne_composee`` vraie)
     n'est jamais remise. Une ligne réservée à une option que la version ne vend plus part avec elle. Rend les
     désignations gardées."""
-    from .composition import _classe_kit_de_ligne
     from .lignes import CHAMPS_CLONES, creer_ligne
 
     composees = _produits(devis)
-    classes = {_classe_kit_de_ligne(li) for li in composees}
+    classes = {classe_de_la_ligne(li) for li in composees}
     options = {li.variante or '' for li in composees} - {''}
     ordre = max([li.ordre or 0 for li in composees] or [0])
     gardees = []
     for ligne in avant:
-        if ligne.ligne_composee is True or _contredite(ligne, _classe_kit_de_ligne(ligne), composees, classes):
+        if ligne.ligne_composee is True or _contredite(ligne, classe_de_la_ligne(ligne), composees, classes):
             continue
         variante = ligne.variante or ''
         if variante and variante not in options:
