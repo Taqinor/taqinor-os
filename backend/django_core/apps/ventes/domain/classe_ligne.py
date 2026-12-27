@@ -95,14 +95,21 @@ def vend_une_prestation(ligne):
     """Lot 90, C8 — la ligne vend un travail : le nom de son produit le dit ; sans nom de panneau au produit, le
     sien. Un produit dont le rôle déclaré est « panneau » n'en est jamais une.
 
-    Produit pas encore chargé : il n'est lu que pour une désignation qui dit À LA FOIS un travail et des panneaux ;
-    ailleurs la question reste au lecteur (``repli``), qui lit le produit comme hier."""
+    A63 — la réponse ne dépend pas du chargement du produit. Ligne rangée « panneau » ET dont le nom désigne un
+    panneau : c'en est un, sans lire le produit (aucune requête de plus dans une liste) ; rangée « panneau » sous un
+    autre nom, ou nom qui dit À LA FOIS un travail et des panneaux : le produit est lu, au besoin en base. Ailleurs
+    la question reste au lecteur (``repli``), qui lit le produit comme hier."""
     from core.product_roles import est_panneau, est_prestation, role_declare
 
     designation, nom = _textes(ligne)
+    range_panneau = (ligne.get('role_devis') if isinstance(ligne, dict)
+                     else getattr(ligne, 'role_devis', None)) == PANNEAU
+    if range_panneau and est_panneau(designation):
+        return False
     produit = None
     if not isinstance(ligne, dict) and getattr(ligne, 'produit_id', None) and not en_cache(ligne, 'produit'):
-        if not (est_prestation(designation) and est_panneau(designation, prestation_exclue=False)):
+        if not range_panneau and not (
+                est_prestation(designation) and est_panneau(designation, prestation_exclue=False)):
             return False
         produit = ligne.produit
         nom = getattr(produit, 'nom', '') or ''

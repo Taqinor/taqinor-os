@@ -699,6 +699,44 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                     'Transport des panneaux et de la batterie': 'transport'}
         self.assertEqual({nom: classer_produit(nom) for nom in attendus}, attendus)
 
+    def test_lot90_a61_un_panneau_qui_parle_d_entretien_reste_un_panneau(self):
+        """Lot 90, A61 — sans puissance dans son nom, un vrai panneau devenait une prestation."""
+        from apps.ventes.domain.catalogue import classer_produit
+        panneaux = (  # les sept premiers : les noms du critique, « panneau » sur main
+            'Panneau solaire Jinko Tiger Neo, entretien offert', 'Panneau solaire bifacial sans maintenance',
+            'Panneau photovoltaïque monocristallin - entretien facile',
+            'Panneau solaire Longi Hi-MO 6 (visite technique offerte)',
+            'Panneaux solaires Canadian Solar - maintenance incluse 2 ans',
+            'Module photovoltaïque bifacial maintenance réduite', 'Kit installation solaire 3 kWc : 6 panneaux',
+            "Panneaux solaires et main d'œuvre", 'Panneau solaire, installation et maintenance comprises',
+            'Sans entretien : panneau solaire noir', 'Fourniture et entretien de panneaux solaires')
+        prestations = ('Nettoyage des panneaux', 'Nettoyage panneaux, 1re année', 'Entretien panneau 550 W',
+                       'Installation de panneaux solaires 6 kWc', 'Installation panneaux + maintenance',
+                       'Pose de panneaux solaires', 'Dépose et repose des panneaux', 'Livraison panneaux sur site',
+                       'Visite annuelle des panneaux sans nettoyage')
+        for noms, attendu in ((panneaux, True), (prestations, False)):
+            for nom in noms:
+                with self.subTest(nom=nom):
+                    self.assertEqual(classer_produit(nom) == 'panneau', attendu)
+
+    def test_lot90_a63_meme_reponse_que_le_produit_soit_charge_ou_non(self):
+        """Lot 90, A63 — ligne rangée « panneau » sur un article de service, renommée « Nettoyage annuel » : une
+        prestation dans les deux cas ; un vrai panneau n'ouvre jamais son produit."""
+        from apps.ventes.domain.classe_ligne import role_range, vend_une_prestation
+        from apps.ventes.models import Devis, LigneDevis
+
+        v1, _user = self._avec_nettoyage(envoye=False)
+        ligne = LigneDevis.objects.get(devis=v1, designation__startswith='Nettoyage')
+        for designation in ('Nettoyage annuel', 'Forfait de la 1re année'):
+            LigneDevis.objects.filter(pk=ligne.pk).update(designation=designation, role_devis='panneau')
+            lues = [LigneDevis.objects.get(pk=ligne.pk), LigneDevis.objects.select_related('produit').get(pk=ligne.pk)]
+            with self.subTest(designation=designation):
+                self.assertEqual([(vend_une_prestation(li), role_range(li)) for li in lues], [(True, None)] * 2)
+        ligne.delete()
+        devis = Devis.objects.get(pk=v1.pk)
+        with self.assertNumQueries(1):
+            [vend_une_prestation(li) for li in devis.lignes.all()]
+
     def test_lot90_reviser_un_devis_avec_nettoyage_garde_les_panneaux(self):
         from apps.ventes.models import Devis
 
