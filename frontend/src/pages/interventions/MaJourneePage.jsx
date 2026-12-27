@@ -1159,7 +1159,7 @@ export default function MaJourneePage() {
     navigate(ici ? pathname : adresseDe(demande.cle, stop.id, { signe: !!stop.signe_le }),
       { replace: true, state: null })
     if (ici) queueMicrotask(() => setVolet({ stop, tab: 'preparation' }))
-    designerDesQuIlParait(demande)
+    setTimeout(designerDesQuIlParait, ici ? 100 : 0, demande) // D2 — le bouton de la feuille, pas la ligne qu'elle recouvre
   }, [demande, loading, erreur, courant, aFinir, pathname, navigate])
   const versLeToit = (stop) => navigate(`/ma-journee/sur-le-toit/${stop.id}`)
   // La demande partie se garde aussi dans la copie du téléphone, à l'âge de cette copie : rouvert sans réseau, l'écran
@@ -1216,7 +1216,7 @@ export default function MaJourneePage() {
   // « Le faire maintenant » mène à Ma journée, où l'on est déjà : le matériel s'ouvre ici.
   const surLaCarte = (e) => {
     if (materiel && courant && donneesAide.geste_suivant === 'cocher_materiel'
-      && e.target.closest('[data-variante="journee"] a[href="/ma-journee"]')) setVolet({ stop: courant, tab: 'preparation' })
+      && e.target.closest('[data-variante="journee"] a[href="/ma-journee"]')) { setVolet({ stop: courant, tab: 'preparation' }); setTimeout(designerDesQuIlParait, 100, materiel) }
   }
   const besoin = courant && (manqueDit ? (
     <div className="ch-journee__manque-rang">
