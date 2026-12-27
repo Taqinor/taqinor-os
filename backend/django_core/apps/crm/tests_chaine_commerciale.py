@@ -31,6 +31,7 @@ from core.test_utils import AssertQueryBudgetMixin
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_reperes
 from apps.crm.models import Client, Lead, LeadActivity, RelanceEtape
 from apps.crm.selectors import chaine_commerciale
@@ -38,6 +39,9 @@ from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
 from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
 from apps.visites.models import VisiteTerrain
+
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
 
 User = get_user_model()
 
@@ -285,7 +289,7 @@ class DevisAPreparerTests(_Base):
                     cle='devis')
         ancienne = self._lead('Ancienne')
         self._etape(ancienne, jour=DEMAIN,
-                    libelle=cadence_reperes._FILET_JOINT_LIBELLE_ANCIEN)
+                    libelle=cadence_config.LIBELLE_DEVIS_ANCIEN)
         renommee = self._lead('Renommee')
         self._etape(renommee, jour=AUJOURDHUI, libelle='Faire le devis',
                     cle='devis')
@@ -295,7 +299,7 @@ class DevisAPreparerTests(_Base):
         self._etape(faite, jour=HIER, libelle=cadence_reperes.FILET_JOINT_LIBELLE,
                     cle='devis', statut=RelanceEtape.Statut.FAIT)
         self._etape(self._lead('Autre etape'), jour=HIER,
-                    libelle=cadence_reperes.FILET_REFUS_LIBELLE, cle='decider_suite')
+                    libelle=LIB_REFUS, cle='decider_suite')
         self._etape(self._lead('Autre', owner=self.autre), jour=HIER,
                     libelle=cadence_reperes.FILET_JOINT_LIBELLE, cle='devis')
         self._etape(self._lead('Archive', is_archived=True), jour=HIER,

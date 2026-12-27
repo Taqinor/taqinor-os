@@ -13,7 +13,7 @@ CAD97 (« demain » annoncé pour un barreau posé à son délai).
 
 LA RÉPONSE. La promesse n'est plus écrite à l'écran : elle est CALCULÉE ICI, à
 partir des MÊMES tables et fonctions de décision que le moteur
-(``CADENCES_ARRETEES_PAR_ISSUE``, ``_palier_sans_reponse``, les libellés de
+(``CADENCES_ARRETEES_PAR_ISSUE``, ``prochain_palier_sans_reponse``, les libellés de
 filet et de visite, les barreaux actifs du gabarit, ``REPONSES_TOUCHE``), et
 servie avec la touche (clé ``suites`` du contrat ``relance_etape_v2``) : pour
 chaque réponse que l'écran propose, une LISTE DE CODES D'EFFET. L'écran ne

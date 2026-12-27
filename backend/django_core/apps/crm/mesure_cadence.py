@@ -935,14 +935,34 @@ def _motif_arret_lot(company, maintenant, debut, fin):
     return 'reponses_hostiles' if hostiles >= HOSTILES_MAX else None
 
 
+def _nombre_de_commerciaux(company):
+    """Les personnes actives qui portent des fiches (ni archivées ni d'exemple)
+    et ont le droit ``crm_voir``, jugé comme ``HasPermissionOrLegacy`` ; le nom
+    du rôle ne compte pas."""
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    from .models import Lead
+
+    porteurs = Lead.objects.filter(
+        company=company, is_archived=False, exemple=False,
+        owner__isnull=False).values('owner_id')
+    return get_user_model().objects.filter(
+        company=company, is_active=True, pk__in=porteurs,
+    ).filter(
+        Q(is_superuser=True)
+        | Q(role__permissions__contains=['crm_voir'])
+        | Q(role__isnull=True, role_legacy__in=['admin', 'responsable']),
+    ).count()
+
+
 def lot_reactivation(company, maintenant=None, *, seau=None):
     """CADV106 — ``{taille, motif_arret}`` (contrat ``reactivation_seaux.json``,
     clé ``lot``), en LECTURE SEULE : taille = min(marge, 40), où marge = 112 touches
-    par commercial actif (rôle « Commercial », comme l'attribution) moins les touches
+    par commercial actif (``_nombre_de_commerciaux``) moins les touches
     faites la semaine passée ; 0 avec son motif nommé dès qu'une règle d'arrêt tombe,
     ou ``marge_nulle``. ``seau='k6_p2'`` ajoute l'arrêt définitif du palier 2.
     Même instant ⇒ même lot."""
-    from django.contrib.auth import get_user_model
     from django.utils import timezone
 
     from core.dates import aujourd_hui_local
@@ -957,8 +977,7 @@ def lot_reactivation(company, maintenant=None, *, seau=None):
     motif = _motif_arret_lot(company, maintenant, debut, fin)
     if motif:
         return {'taille': 0, 'motif_arret': motif}
-    commerciaux = get_user_model().objects.filter(
-        company=company, is_active=True, role__nom='Commercial').count()
+    commerciaux = _nombre_de_commerciaux(company)
     faites = RelanceEtape.objects.filter(
         company=company, statut=RelanceEtape.Statut.FAIT, lead__exemple=False,
         traite_le__gte=debut, traite_le__lt=fin).count()

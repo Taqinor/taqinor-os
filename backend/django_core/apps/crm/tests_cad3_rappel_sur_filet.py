@@ -14,7 +14,7 @@ Ce module verrouille les trois faits du Done :
 
   * l'étape est toujours OUVERTE après le geste ;
   * elle est à la date choisie ;
-  * ``FILET_REFUS_LIBELLE`` n'apparaît nulle part.
+  * le libellé « Décider la suite » n'apparaît nulle part.
 
 Plus deux garde-fous : un barreau de PROTOCOLE garde son comportement
 d'avant (report de la touche SUIVANTE après clôture), et un filet clôturé
@@ -34,12 +34,18 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages
 from apps.crm.models import Lead, RelanceEtape
 from apps.crm.cadence_plan import calculer_echeances_cadence
-from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE, FILET_RAPPEL_LIBELLE, FILET_REFUS_LIBELLE
+from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CadenceRelanceEtape
+
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
+(LIB_RAPPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_RAPPEL_CONVENU)
 
 User = get_user_model()
 
@@ -113,7 +119,7 @@ class RappelSurFiletTests(_Base):
 
     def test_le_libelle_d_arbitrage_n_apparait_nulle_part(self):
         self._rappeler(self._filet())
-        self.assertNotIn(FILET_REFUS_LIBELLE, self._libelles())
+        self.assertNotIn(LIB_REFUS, self._libelles())
 
     def test_aucune_etape_n_est_ajoutee(self):
         etape = self._filet()
@@ -137,7 +143,7 @@ class RappelSurFiletTests(_Base):
     def test_l_etape_de_decision_se_reporte_aussi(self):
         # Le filet « décider la suite » est lui aussi une étape de filet : un
         # rappel convenu dessus la déplace, il ne la consomme pas.
-        etape = self._filet(libelle=FILET_REFUS_LIBELLE)
+        etape = self._filet(libelle=LIB_REFUS)
         self._rappeler(etape)
         etape.refresh_from_db()
         self.assertEqual(etape.statut, RelanceEtape.Statut.A_FAIRE)
@@ -232,8 +238,8 @@ class RappelSansDateTests(_Base):
         ouvertes = list(self.lead.relance_etapes.filter(
             statut=RelanceEtape.Statut.A_FAIRE))
         self.assertEqual(len(ouvertes), 1, [e.libelle for e in ouvertes])
-        self.assertEqual(ouvertes[0].libelle, FILET_RAPPEL_LIBELLE)
-        self.assertNotIn(FILET_REFUS_LIBELLE, self._libelles())
+        self.assertEqual(ouvertes[0].libelle, LIB_RAPPEL)
+        self.assertNotIn(LIB_REFUS, self._libelles())
 
 
 class BarreauDeProtocoleInchangeTests(_Base):

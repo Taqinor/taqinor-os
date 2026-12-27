@@ -44,7 +44,6 @@ from .cadence_filet import (
     _poser_etape_visite,
     _visite_a_venir,
     assurer_prochaine_etape_apres_succes,
-    prochain_palier_sans_reponse,
 )
 from .cadence_plan import (
     CADENCE_DEUXIEME_AFFAIRE,
@@ -74,7 +73,6 @@ from .cadence_reperes import (
     VISITE_ORDRE_DEBRIEF,
     VISITE_ORDRE_FILET,
     _CANAL_VERS_KIND,
-    _canal_configure,
     _lead_porte_tag,
     annuler_etapes_moteur_ouvertes,
     prefixe_activite_touche,
@@ -85,33 +83,6 @@ from .leads_consentement import (
 from .leads_doublons import _marquer_lead_ne_plus_contacter, find_duplicates_by_contact, normalize_phone
 
 logger = logging.getLogger(__name__)
-
-
-def _palier_sans_reponse(touche_close, issue_touche_close, company=None):
-    """CAD102 — le palier suivant de l'escalier « ne décroche pas », ou
-    ``None`` si cette clôture n'en déclenche aucun.
-
-    Rend ``(libelle, canal, delai_jours)`` — ceux du barreau de ``company``
-    (Paramètres), ou les défauts livrés sans société. ``touche_close`` : la
-    touche close, ou son libellé (reconnu s'il est un libellé par défaut)."""
-    if isinstance(touche_close, str):
-        touche_close = RelanceEtape(libelle=touche_close)
-    if company is None:
-        def _config(cle):
-            defaut = gabarit_relance.barreau_par_defaut(
-                cadence_config.CADENCE_DE_LA_CLE[cle], cle)
-            return dict(defaut, actif=True)
-    else:
-        def _config(cle):
-            return cadence_config.config_cle(company, cle)
-    cle = prochain_palier_sans_reponse(
-        cle_de(touche_close), issue_touche_close,
-        lambda c: _config(c)['actif'])
-    if cle is None:
-        return None
-    config = _config(cle)
-    return (config['libelle'], _canal_configure(config),
-            config['delai_jours'])
 
 
 # ── CAD-D ── CAD54 — réattribuer un lead : la passation se dit ───────────────
@@ -135,7 +106,8 @@ def _palier_sans_reponse(touche_close, issue_touche_close, company=None):
 PASSATION_TEMPLATE_CLE = 'passation'
 
 #: Le libellé de la touche, lui, est déclaré plus haut avec ses sœurs de
-#: FILET (``PASSATION_LIBELLE``) : `_LIBELLES_FILET` doit le connaître, et un
+#: FILET (``PASSATION_LIBELLE``) : `_LIBELLES_FILET_HORS_GABARIT` doit le
+#: connaître, et un
 #: second littéral aurait dérivé au premier ajustement de la phrase.
 
 #: Rang hors de la plage des gabarits (1-10), même précaution que les étapes
@@ -1945,23 +1917,11 @@ def creer_lead_proprietaire(locataire, user, donnees, *, queryset=None):
 def clore_locataire_sans_proprietaire(lead, user):
     """CAD164 — le locataire ne communique pas son propriétaire (ou il est
     injoignable) : « Perdu — Locataire », motif EXISTANT, et toutes ses
-    touches s'arrêtent (même conséquence que la bascule « perdu » de la
-    fiche, MRY9). Idempotente. Renvoie ``True`` si le lead vient de passer
-    perdu."""
-    import copy
-
+    touches s'arrêtent (``marquer_lead_perdu``). Idempotente. Renvoie
+    ``True`` si le lead vient de passer perdu."""
     _marquer_locataire(lead, user)
     if lead.perdu:
         return False
     motif = (motif_refus_valide(lead.company, MOTIF_PERTE_LOCATAIRE)
              or MOTIF_PERTE_LOCATAIRE)
-    avant = copy.copy(lead)
-    lead.perdu = True
-    lead.motif_perte = motif
-    lead.save(update_fields=['perdu', 'motif_perte'])
-    activity.log_changes(avant, lead, user)
-    arreter_cadence(lead, user=user, motif=motif)
-    # ACVI24 — le rendez-vous en attente s'annule avec le lead perdu.
-    from .cadence_visite import annuler_rendez_vous_sur_arret, cause_rdv_perdu
-    annuler_rendez_vous_sur_arret(lead, user, cause=cause_rdv_perdu(motif))
-    return True
+    return marquer_lead_perdu(lead, user, motif)

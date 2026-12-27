@@ -24,12 +24,16 @@ from django.test import TestCase
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages
 from apps.crm.models import Lead, RelanceEtape
 from apps.crm.cadence_touche import marquer_etape_relance
 from apps.crm.cadence_plan import initialiser_plan_relance
-from apps.crm.cadence_reperes import FILET_APPEL_LIBELLE, FILET_JOINT_LIBELLE
+from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE
 from apps.parametres.models import CompanyProfile
+
+(LIB_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_APPEL_APRES_REPONSE)
 
 User = get_user_model()
 
@@ -90,7 +94,7 @@ class ReponseAvantAppelOuvertureTests(_Base):
             touche, self.acteur, RelanceEtape.Statut.FAIT, outcome='joint')
         ouvertes = self._ouvertes()
         self.assertEqual(len(ouvertes), 1, [e.libelle for e in ouvertes])
-        self.assertEqual(ouvertes[0].libelle, FILET_APPEL_LIBELLE)
+        self.assertEqual(ouvertes[0].libelle, LIB_APPEL)
         self.assertEqual(ouvertes[0].template_cle, CLE_ATTENDUE)
 
     def test_le_script_de_l_appel_d_ouverture_n_est_pas_recolle(self):

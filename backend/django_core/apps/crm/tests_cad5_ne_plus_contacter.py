@@ -35,13 +35,16 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_touche import annuler_touche_relance, AnnulationToucheRefusee
-from apps.crm.cadence_reperes import FILET_REFUS_LIBELLE
 from apps.crm.cadence_reponses import MOTIF_NE_PLUS_CONTACTER
 from apps.crm.tests_fiche_exemple import SocleExemple
 from apps.parametres.models import CompanyProfile
+
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
 
 User = get_user_model()
 
@@ -120,7 +123,7 @@ class NePlusContacterTests(_Base):
         self._repondre(self._touche())
         libelles = set(self.lead.relance_etapes.values_list(
             'libelle', flat=True))
-        self.assertNotIn(FILET_REFUS_LIBELLE, libelles)
+        self.assertNotIn(LIB_REFUS, libelles)
         self.assertEqual(self._ouvertes(), [])
 
     def test_la_note_typee_est_sur_la_ligne_de_la_touche(self):

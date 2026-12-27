@@ -286,43 +286,27 @@ MOTIF_VISITE_PLANIFIEE = 'visite planifiée'
 #: désormais les DÉFAUTS LIVRÉS du gabarit « Après l'appel (avant devis) »
 #: de Paramètres (``apps/parametres/models_relance.py``, source unique) : une
 #: société peut les renommer. Le moteur ne compare plus JAMAIS un libellé —
-#: il reconnaît une étape par sa CLÉ (``cadence_config.est_etape``). Les noms
-#: ci-dessous restent des alias des défauts, pour les lecteurs historiques.
-_FILET_JOINT_LIBELLE_ANCIEN = cadence_config.LIBELLE_DEVIS_ANCIEN
+#: il reconnaît une étape par sa CLÉ (``cadence_config.est_etape``). Le nom
+#: ci-dessous reste un alias du défaut, pour les lecteurs historiques.
 FILET_JOINT_LIBELLE = gabarit_relance.LIBELLE_DEVIS
 
 #: RELANCE-SUITE — le client a RÉPONDU à un MESSAGE (WhatsApp, e-mail) : la
 #: suite est de L'APPELER, au prochain créneau d'appel — jamais le suivi de
 #: proposition avant qu'un devis soit parti (« je fais le devis, je l'envoie,
 #: PUIS vos étapes viennent »).
-FILET_APPEL_LIBELLE = gabarit_relance.LIBELLE_APPEL_APRES_REPONSE
 _KINDS_MESSAGE = frozenset({LeadActivity.Kind.WHATSAPP, LeadActivity.Kind.EMAIL})
 
-#: QJ-INVARIANT — libellé du filet après un REFUS (téléphonique ou de devis) :
-#: la suite d'un refus est une décision HUMAINE (MRY22), mais le dossier ne
-#: doit pas disparaître des files en attendant qu'elle soit prise.
-FILET_REFUS_LIBELLE = gabarit_relance.LIBELLE_DECIDER_SUITE
-
-#: CAD3 — le filet posé après un RAPPEL CONVENU. « Rappelle-moi la semaine
-#: prochaine » est la réponse la plus fréquente avant décision : la ceinture
-#: anti-tapis-roulant renommait pourtant l'étape « Décider la suite — perdu
-#: (motif) ou relance ultérieure », c'est-à-dire un arbitrage, là où le client
-#: a seulement demandé du temps. Le nom de l'étape doit dire la vérité.
-FILET_RAPPEL_LIBELLE = gabarit_relance.LIBELLE_RAPPEL_CONVENU
-
-#: CAD102 — les deux paliers de « il a écrit, puis il ne décroche plus ».
-#: L'appel du filet resté sans réponse envoyait directement sur « préparer et
-#: envoyer le devis » : l'ERP réclamait un chiffrage pour quelqu'un que
-#: personne n'avait jamais eu au téléphone. On tente d'abord de le JOINDRE —
-#: un message pour convenir d'un créneau, puis un dernier appel — et seulement
-#: ensuite on parle de devis. Ce sont des étapes de FILET, pas des barreaux du
-#: protocole : le nombre de touches de la cadence ne bouge pas.
-FILET_MESSAGE_CRENEAU_LIBELLE = gabarit_relance.LIBELLE_MESSAGE_CRENEAU
-FILET_DERNIER_APPEL_LIBELLE = gabarit_relance.LIBELLE_DERNIER_APPEL
+#: Les libellés des autres étapes de filet après l'appel se lisent dans
+#: ``cadence_config.libelles_par_defaut``. Doctrine : après un REFUS la suite
+#: est une décision HUMAINE (MRY22, QJ-INVARIANT) ; après un RAPPEL CONVENU
+#: l'étape le dit, sans réclamer d'arbitrage (CAD3) ; un client qui a écrit
+#: puis ne décroche pas reçoit un message de créneau puis un dernier appel
+#: avant tout devis (CAD102).
 
 #: CAD54 — la touche qui DIT au client que son dossier change de mains. C'est
 #: une étape de FILET (posée par le moteur, hors protocole), déclarée ici avec
-#: ses sœurs pour que `_LIBELLES_FILET` la connaisse sans second littéral.
+#: ses sœurs pour que `_LIBELLES_FILET_HORS_GABARIT` la connaisse sans second
+#: littéral.
 PASSATION_LIBELLE = 'Passation — prévenir le client du changement de conseiller'
 
 #: CAD7 — le client NÉGOCIE le prix : le suivi de proposition se met en PAUSE
@@ -390,11 +374,6 @@ CLES_ETAPES_MOTEUR = (CLE_PIECES_RECUES, CLE_RAPPEL_FDA, CLE_VALIDITE_A_RENOUVEL
 CLE_LISTE_FROIDE = 'liste_froide'
 LIBELLE_LISTE_FROIDE = 'Appeler — liste froide'
 LISTE_FROIDE_ORDRE = 99
-#: Les libellés PAR DÉFAUT des étapes de filet (les étapes posées avant la
-#: clé en portent un) — un lecteur ne s'en sert plus pour RECONNAÎTRE une
-#: étape (``est_etape_de_filet``/``_q_filet``), seulement pour les nommer.
-_LIBELLES_FILET = (cadence_config.libelles_par_defaut(*CLES_APRES_CONTACT)
-                   | _LIBELLES_FILET_HORS_GABARIT)
 
 # ── VISITE-CADENCE — LES TROIS GESTES DU RENDEZ-VOUS ────────────────────────
 #
@@ -411,9 +390,8 @@ _LIBELLES_FILET = (cadence_config.libelles_par_defaut(*CLES_APRES_CONTACT)
 #   3. le technicien est reparti → RAPPELER dans les 24-48 h, quand tout est
 #      encore frais. C'est le geste que la visite existe pour provoquer.
 #: PARAM-CADENCE — défauts livrés du gabarit « Visite technique » de
-#: Paramètres (source unique), réglables par société ; alias historiques.
-VISITE_FILET_LIBELLE = gabarit_relance.LIBELLE_PLANIFIER
-VISITE_CONFIRMATION_LIBELLE = gabarit_relance.LIBELLE_CONFIRMATION
+#: Paramètres (source unique), réglables par société ; les libellés des deux
+#: premiers gestes se lisent dans ``cadence_config.libelles_par_defaut``.
 VISITE_DEBRIEF_LIBELLE = gabarit_relance.LIBELLE_DEBRIEF
 
 #: AMENDEMENT FONDATEUR n°2 (15/09/2026) — quand le terrain rapporte que le
@@ -458,18 +436,22 @@ def q_etape_moteur():
     return _q_filet() | q_visite()
 
 
-def annuler_etapes_moteur_ouvertes(lead, *cles, note):
+def annuler_etapes_moteur_ouvertes(lead, *cles, note, seulement=None):
     """SUIVI-PARCOURS — ANNULE (statut moteur CKP1 : ``traite_par`` NULL, le
     motif dans ``note``) les étapes moteur encore ouvertes de ces CLÉS —
     reconnues par la clé, ou le libellé par défaut d'une étape posée avant
     la clé (``q_etape``). Une étape qui a rempli son office n'est jamais
-    « sautée par un humain ». Renvoie le nombre d'étapes annulées."""
+    « sautée par un humain ». ``seulement`` borne l'annulation à cette
+    étape-là. Renvoie le nombre d'étapes annulées."""
     if not cles:
         return 0
-    return lead.relance_etapes.filter(
-        q_etape(*cles), statut=RelanceEtape.Statut.A_FAIRE,
-    ).update(statut=RelanceEtape.Statut.ANNULEE, note=(note or '')[:500],
-             traite_par=None, traite_le=timezone.now())
+    ouvertes = lead.relance_etapes.filter(
+        q_etape(*cles), statut=RelanceEtape.Statut.A_FAIRE)
+    if seulement is not None:
+        ouvertes = ouvertes.filter(pk=seulement.pk)
+    return ouvertes.update(
+        statut=RelanceEtape.Statut.ANNULEE, note=(note or '')[:500],
+        traite_par=None, traite_le=timezone.now())
 
 
 def _canal_configure(config):
