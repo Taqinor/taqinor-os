@@ -45,7 +45,7 @@ test('XSAL15 : le drop PATCHe date_cloture_prevue via onInlineSave existant (pas
   // LB28 — le glisser ET le <select> clavier passent désormais par le MÊME
   // point d'entrée `commitDate` (busy-lock partagé) plutôt que d'appeler
   // `onInlineSave` en direct depuis handleDragEnd.
-  assert.match(SRC, /onInlineSave\?\.\(lead, 'date_cloture_prevue', `\$\{targetKey\}-01`\)/)
+  assert.match(SRC, /onInlineSave\?\.\(lead, 'date_cloture_prevue', date\)/)
   assert.match(SRC, /commitDate\(lead, over\.id\)/)
 })
 
