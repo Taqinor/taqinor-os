@@ -226,7 +226,20 @@ jobs:
       # migrations courant (cf. le job `backend-testdb`).
       testdb_hit: ${{ steps.testdb.outputs.cache-hit }}
     steps:
+      # TELECHARGEMENT BORNE (27/12/2026) — mesure : un `actions/checkout` est reste
+      # 62 min sur UN shard (40 s d'habitude) et a gele toute la file de fusion.
+      # Chaque checkout de ce fichier est donc borne a 5 min, puis repris UNE fois
+      # (10 min) ; le second essai, lui, echoue franchement.
       - uses: actions/checkout@v4
+        id: depot1
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot1.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
         with:
           fetch-depth: 0
       # WOW8-ONCE (09/10/2026) — `lookup-only` : ne telecharge rien (~5 s),
@@ -540,6 +553,13 @@ jobs:
       image_e2e: ${{ steps.tag.outputs.image_e2e }}
     steps:
       - uses: actions/checkout@v4
+        id: depot2
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot2.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       # Source UNIQUE des etiquettes, partagee avec `ci-image.yml` : si les deux
       # les calculaient separement, la moindre divergence reconstruirait les
       # images a chaque run.
@@ -629,6 +649,13 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        id: depot3
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot3.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'   # MUST match prod (django_core/fastapi Dockerfiles: python:3.11.x). A 3.12+/3.13 CI would not catch 3.11-only SyntaxErrors (e.g. backslash in f-string) that crash the live PDF generator.
@@ -696,6 +723,13 @@ jobs:
         password: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        id: depot4
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot4.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       # YAPIC6 — le schéma OpenAPI (YAPIC5) doit rester GÉNÉRABLE, VALIDE
       # (validation OpenAPI 3 de drf-spectacular) et sans NOUVEL avertissement
       # de génération : un serializer non résolu ou une collision d'operationId
@@ -835,6 +869,13 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        id: depot5
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot5.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -866,6 +907,13 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        id: depot6
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot6.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -909,6 +957,13 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        id: depot7
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot7.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       - name: Construire django_core, fastapi_ia et frontend (compose prod, sans push)
         env:
           PUBLIC_HOSTNAME: ci.invalid
@@ -1185,6 +1240,13 @@ jobs:
       MINIO_BUCKET_UPLOADS: erp-uploads
     steps:
       - uses: actions/checkout@v4
+        id: depot8
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot8.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       # Meme action, memes reglages que les lanes — seul `testdb-save: 'true'`
       # change : restaure (exact / delta / froid), migre si besoin, re-dumpe et
       # SAUVE sous la cle exacte. Les lanes qui suivent restaurent ce dump.
@@ -1315,6 +1377,13 @@ jobs:
       MINIO_BUCKET_UPLOADS: erp-uploads
     steps:
       - uses: actions/checkout@v4
+        id: depot9
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot9.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       # WOW7 — shared WeasyPrint + pip (requirements-dev.txt) + MinIO setup.
       # WOW8 — restore the cached pre-migrated test DB (measured: the ~850-
       # migration replay was 2255s of a 2388s shard — 97% of the job); the test
@@ -1428,6 +1497,13 @@ jobs:
       POSTGRES_RLS_ENABLED: '1'
     steps:
       - uses: actions/checkout@v4
+        id: depot10
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot10.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       - uses: ./.github/actions/backend-env
         with:
           testdb-cache-into: test_erp_db
@@ -1495,6 +1571,13 @@ jobs:
           - 6379:6379
     steps:
       - uses: actions/checkout@v4
+        id: depot11
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot11.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'   # MUST match prod (python:3.11.x).
@@ -1620,6 +1703,13 @@ jobs:
       # CI-5MIN (23/10/2026) — checkout superficiel : la portee (qui exigeait
       # l'historique complet pour son `git diff`) est calculee par `changes`.
       - uses: actions/checkout@v4
+        id: depot12
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot12.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       - uses: ./.github/actions/backend-env
         if: ${{ needs.changes.outputs.fuzz_owners != '' }}
         with:
@@ -1843,6 +1933,13 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        id: depot13
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot13.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -1933,6 +2030,13 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        id: depot14
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot14.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -2010,6 +2114,15 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        id: depot15
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          fetch-depth: 0   # AMET86 : check_forme_code.py juge le diff vs merge-base(origin/main) ; clone superficiel = echec ferme
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot15.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
         with:
           fetch-depth: 0   # AMET86 : check_forme_code.py juge le diff vs merge-base(origin/main) ; clone superficiel = echec ferme
       - uses: actions/setup-python@v5
@@ -2063,6 +2176,13 @@ jobs:
           echo "changes=${{ needs.changes.result }} - le filtre de chemins n'a pas resolu, aucun test n'a ete decide."
           exit 1
       - uses: actions/checkout@v4
+        id: depot16
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot16.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
         if: ${{ needs.changes.result == 'success' }}
       # -- TAQINOR (apps/web) --------------------------------------------------
       - uses: actions/setup-node@v4
@@ -2266,6 +2386,13 @@ jobs:
       LOGIN_RATE_LIMIT: '1000/minute'  # nocturne #726 — matrice e2e, une IP
     steps:
       - uses: actions/checkout@v4
+        id: depot17
+        timeout-minutes: 5
+        continue-on-error: true
+      - name: Telechargement du depot, second essai
+        if: ${{ steps.depot17.outcome != 'success' }}
+        uses: actions/checkout@v4
+        timeout-minutes: 10
       # WOW-CI RONDE 5 — `actions/setup-python` a disparu (Python 3.11 et toutes
       # les dépendances sont dans l'image). `actions/setup-node` RESTE : il ne
       # coûte que 4 s et il apporte le cache npm, sans lequel `npm ci` passerait
