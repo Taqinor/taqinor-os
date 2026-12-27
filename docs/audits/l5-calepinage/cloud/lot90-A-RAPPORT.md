@@ -1,4 +1,4 @@
-PRÊT À JUGER 23fb3fcc23
+PAS PRÊT
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -6,15 +6,18 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
 
 ## À lire d'abord
 
-- **Question ouverte, bloque A34, A37, A39, A40 et `acal.spec.js`** : ces points demandent de modifier `frontend/**`. La
-  consigne du fondateur pour cette session l'interdit (« Tu ne touches PAS `frontend/**` ni `apps/web/**` »). L'accord doit
-  venir du fondateur, pas d'une autre session. Rien n'y a été touché ; les correctifs précis sont écrits plus bas.
+- **A34, A37, A39, A40, `acal.spec.js` et C13 sont passés à cloud B** (décision de l'orchestrateur) : je n'y touche pas.
 - **C8, chiffre client faux, déjà vrai sur `origin/main`** (test rouge joué sur 133d81852c : 20 panneaux comptés pour 18
   vendus). Après : un devis qui vend 18 panneaux et un nettoyage × 2 imprime 18 panneaux et 9,9 kWc, avant 20 et 11.
   Changent : les brouillons et les devis envoyés après la mise en service. Un devis déjà envoyé garde ses chiffres.
-- **C12, décision à prendre** : les 12 barres d'un devis sans pose simulée suivent le profil du pays, pas l'étude horaire
-  du même devis (section C12). Corriger changerait les barres de ces devis : pas fait sans accord.
-- **C13 n'est pas traitée ici** : l'arbitrage du matériel est à cloud B (consigne du fondateur). Cause lue, écrite pour lui.
+- **Question au fondateur (A41, C12)** : « Sur un devis résidentiel dont la pose n'est pas simulée, les 12 barres mensuelles
+  du PDF et de la page client doivent-elles suivre l'étude heure par heure du même devis, ou rester sur le profil moyen du
+  pays ? » Le total de l'année est le même dans les deux cas.
+  - **Suivre l'étude** : janvier passe de 832 à 1 026 kWh et juillet de 1 780 à 1 598 kWh sur mon devis d'essai (721 et 889 en
+    janvier sur le devis du constat). Changent : les barres des brouillons et des devis envoyés après la mise en service.
+    Les devis déjà envoyés restent tels quels. Un seul document, un seul mois de janvier. C'est ce que je recommande.
+  - **Rester sur le profil du pays** : aucun document ne change ; les barres et l'étude du même devis continuent de se
+    contredire mois par mois.
 - **Rouge `bandit` de la PR #1770 : corrigé par 44bb8de994.** Deux B608, pas un : la requête de `lecture_liste.py` et une
   requête de mon test `test_calx390_budgets_requetes.py`. La première est écrite en toutes lettres, seuls la société et
   les identifiants sont liés ; la seconde passe par l'ORM. B310 de `pvgis_profils.py` : c'est l'ancien appel, déplacé ;
@@ -59,7 +62,7 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
   (`est_prestation`) et `solar_classification.is_panel`. Règle : (1) nom du produit = prestation : jamais un panneau ; (2) nom
   du produit = panneau : panneau, quoi que dise la ligne ; (3) sinon, une désignation de prestation n'est pas un panneau.
   Prestation : `nettoyage|lavage|entretien|maintenance|dépannage|visite|main d'œuvre`, sauf écrit après « panneau » avec un
-  wattage lisible ; ou `\bpose\b|installation|montage|dépose|transport|livraison|manutention|mise en service` sans wattage.
+  wattage lisible ; ou `\bpose\b|installation|montage|dépose|transport|livraison|manutention|mise en service` sans wattage et sans « panneau » écrit avant.
   Je n'ai pas ajouté de cas à `classification_lignes.json` : le test de parité de l'écran serait rouge avant son alignement.
   Cas à y mettre avec le correctif : « Nettoyage des panneaux, 1re année » sur « Installation » : pas un panneau ;
   « Fourniture et pose panneaux 710 W » : panneau.
@@ -90,6 +93,15 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
   (ou `ombriere` ; `null` pour une façade). « Ce que ce résultat suppose » la reçoit sans changement. L'en-tête
   (`atelier/coque/projet.js:101`) écrit toujours le kWc seul : à lui d'ajouter « supposé » quand cette entrée est là.
 - **A20** : le contrôle « Matériel électrique désigné » peut dire « Désigné, absent du catalogue de vente » (`a_regler`).
+
+## Rouges de la PR #1770 à f520321d1c : les deux corrigés
+- `check_money_rounding` : le prix de `revision_lignes.py` passe par `core.money.quantize_mad`. Aucune exception ajoutée.
+- `test_pv16_cible_depuis_lignes…designation_muette` : vert, **sans modifier le test**. Deux causes. (1) Le produit d'une ligne
+  lue sans être chargé était ignoré, donc « Panneau solaire (pose comprise) » était jugée sur son seul nom. (2) Ce nom même
+  était pris pour une prestation. Un mot de pose ou de transport écrit APRÈS « panneau » n'exclut plus ; « Pose des panneaux »,
+  « Nettoyage des panneaux » restent des prestations. **Pour cloud B : même règle dans `isPanel`.**
+- `ci_guards.py backend-lint-fast` et `stage-names` joués. Restent rouges ici, et pas à cause du code : un test de
+  `test_ci_guards` (aussi rouge sur `origin/main` ici) et un test de `test_nightly_qa_scripts` (`pwsh` absent de ma machine).
 
 ## Constats de la critique (C1 à C7)
 
@@ -550,6 +562,62 @@ Pile : gunicorn, PostgreSQL et Redis locaux, front construit avec `VITE_E2E=1`, 
 
 ### A40, ma section « Pour cloud B » : bloquée
 Hors de la liste de B il reste `atelier/coque/projet.js` (A21) et `classification.js` (C8), tous deux sous `frontend/**`.
+
+### A41, les deux séries de douze mois : écrites, rien corrigé
+- `test_err_qjr570_ligne_composee.py`, `test_lot90_les_barres_du_pdf_et_l_etude_horaire_disent_les_memes_mois`, en échec attendu.
+  Son voisin `…barres_et_etude_portent_la_meme_annee` vérifie à part ce qui est sûr (12 mois, même année à 12 kWh près).
+- Mon devis d'essai donne 832 contre 1 026 kWh en janvier, pas 721 contre 889 : ces deux-là sont ceux du constat. Même rapport (0,81).
+
+### A42, garanties d'un devis déjà envoyé : la limite était un vrai défaut, corrigé
+- Un devis envoyé avant la règle, dont la prestation portait la seule durée de garantie, perdait sa ligne « Panneaux ». Tous
+  les lecteurs qui ne lisent que le texte suivent maintenant la même coupure (garanties résidentielles et de pompage, garantie
+  imprimée, équipements C&I, schéma unifilaire, comparaison de pose).
+- Test : même fichier, `test_lot90_un_devis_deja_parti_avec_nettoyage_garde_son_html_et_ses_garanties` : rendu comparé à celui de
+  l'ancienne règle. Résidentiel : même HTML, même empreinte, mêmes garanties. Pompage : même empreinte et mêmes garanties
+  (HTML non comparé). Rouge avant dans les deux cas.
+
+### A43, comptage en lecture seule : écrit
+```bash
+python manage.py acal_dryrun_prestation_panneau --dry-run
+```
+- Une ligne par ligne de devis (`devis | référence | statut | ligne | quantité`), puis le total par statut (`brouillon`, `envoye`,
+  `signe`, et les autres statuts rencontrés ; `signe` = une signature électronique existe). Ni client ni désignation. Option
+  `--company <slug>`. La transaction est ouverte en lecture seule : PostgreSQL refuse toute écriture. La commande doit être
+  déployée pour tourner sur la production.
+- Test : même fichier, `test_lot90_dry_run_n_ecrit_rien_et_liste_les_prestations_rangees_panneau`.
+
+### A44, ACAL973 : les deux tests existent, verts
+- `ventes/tests/test_dimensionnement_exemples.py`, `test_lot90_acal973_avec_facture_pdf_bloc_range_et_page_publique_au_kwh` : devis
+  avec facture, 98 576 kWh dans le HTML du PDF, dans l'étude rangée et sur la page publique servie (route réelle).
+- Même fichier, `test_lot90_acal973_commercial_industriel_agricole_ne_lisent_pas_la_pose` : mêmes données de rendu avec et sans pose
+  simulée ; le résidentiel sert de témoin. Mutant joué (pose lue sur tous les marchés) : rouge.
+
+### A45, ACAL2173 : tenue sur ma pile, aucune dérive
+- 320 dossiers (la moitié avec devis, simulations avec série horaire de 8 760 points, périmées, absentes et anciennes),
+  `GET calepinages/?page_size=50` par HTTP (gunicorn, 2 processus), trois passes sur les pages 1, 3 et 7 : **0,10 à 0,25 s**.
+  Requêtes : **11 ou 12 par page** (plafond 12). Premier appel d'un processus neuf, mesuré hors HTTP : 2,8 s.
+- Test : `calepinage/tests/test_calx390_budgets_requetes.py`, `test_lot90_la_page_de_50_coute_autant_a_300_dossiers_qu_a_60`.
+- Limite : ma base est plus petite que la pile de revue (1 007 dossiers) ; la mesure officielle reste à refaire là-bas.
+
+### A46, ACAL2024 : réécriture proposée du « fini quand »
+D-ACAL-324 dit qu'une simulation à jour prime la conception pour un résidentiel sans batterie. Le texte actuel dit l'inverse. Au plus court :
+
+> fini quand, pour un calepinage de lead, les taux servis viennent de la conception rangée, **sauf résidentiel sans batterie dont
+> la simulation horaire est à jour (D-ACAL-324) : ils viennent alors du bilan de la simulation** ; que le verdict de batterie
+> n'appelle pas `bilan_autoconsommation` ; et que `plus_petit_nombre_pour_couverture` **lit la série de la simulation rangée,
+> sans en relancer une**.
+
+- La dernière clause change pour une autre raison que D-ACAL-324 : la conception ne range pas la couverture de chaque taille.
+- D-ACAL-324 est au registre « libellé à confirmer par le fondateur » : la réécriture en dépend.
+
+### A47, ACAL2052 et ACAL2026 : les gestes sont joués par des tests
+- **ACAL2052** : `calepinage/tests/test_acal_regle_de_copie.py`, `test_lot90_acal2052_le_geste_complet_vers_le_meme_lead_puis_un_autre` :
+  onduleur désigné par la route de l'écran, copie vers le même lead puis un autre, aperçu ouvert puis rouvert, onduleur qui
+  convient, qui ne convient pas, puis fiche incomplète complétée. Ne remplace pas la capture 1440 × 900 que la tâche demande.
+- **ACAL2026** : `calepinage/tests/test_plan_par_defaut.py`, `test_lot90_acal2026_le_geste_en_ligne_de_commande` : la commande `shell`
+  jouée telle quelle, 0 calepinage créé, même production que la même pose enregistrée. Seule la météo est rejouée.
+- **Le geste que j'avais écrit en A10 était incomplet** : il lui manquait les produits et le mode météo de la société. Le bon
+  texte est la constante `GESTE_PA25` de ce test ; la société doit avoir choisi son mode météo dans les réglages.
 
 ## Gardes avant la dernière poussée
 Rejouées sur a1b159d6da : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`,

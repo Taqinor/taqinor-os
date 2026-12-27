@@ -327,6 +327,34 @@ class BudgetsRequetesCalepinageEnBaseTest(
         self.assertEqual([espion.call_count for espion in (file_, envoi, apercu, composition)], [0, 0, 0, 0])
         self.assertLessEqual(len(capture.captured_queries), budget_du_manifeste(LISTE)[0])
 
+    def test_lot90_la_page_de_50_coute_autant_a_300_dossiers_qu_a_60(self):
+        """Lot 90, A45 (ACAL2173) — la page de 50 lignes ne coûte pas plus de requêtes quand la société grandit,
+        sur aucune page, simulations anciennes (sans ``onduleur_retenu``) comprises."""
+        modeles = semer_file_simulee(self, self._devis)
+        for modele in modeles[:2]:
+            modele.resultat.get('simulation', {}).pop('onduleur_retenu', None)
+
+        def grossir(jusqu_a):
+            manque = jusqu_a - Calepinage.objects.filter(company=self.company).count()
+            Calepinage.objects.bulk_create([Calepinage(
+                company=self.company, lead_id=modele.lead_id, titre='Copie %d' % rang, roof_layout=modele.roof_layout,
+                devis=self._devis() if rang % 2 else None, resultat=modele.resultat)
+                for rang, modele in ((rang, modeles[rang % len(modeles)]) for rang in range(manque))])
+
+        def requetes(page):
+            cache.clear()
+            with CaptureQueriesContext(connection) as capture:
+                reponse = self.api.get(LISTE, {'page_size': 50, 'page': page})
+            self.assertEqual((reponse.status_code, len(reponse.data['results'])), (200, 50))
+            return len(capture.captured_queries)
+        grossir(60)
+        requetes(1)  # caches de processus
+        a_60 = requetes(1)
+        grossir(300)
+        a_300 = [requetes(page) for page in (1, 3, 6)]
+        self.assertLessEqual(max(a_300), a_60)
+        self.assertLessEqual(max(a_300), budget_du_manifeste(LISTE)[0])
+
     def test_lot90_cinquante_simulations_lourdes_ne_sont_ouvertes_qu_une_fois_chacune(self):
         """Lot 90, A5 (ACAL2173) — le nombre de requêtes était borné, pas leur COÛT : une seule requête
         décompressait douze fois la série horaire de chaque ligne simulée. Ce qui est lu sur le disque par la

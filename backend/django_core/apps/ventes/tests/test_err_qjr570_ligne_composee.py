@@ -11,6 +11,7 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.ventes.tests.test_err_qjr570_ligne_composee"
 """
+import unittest
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -498,6 +499,100 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         self.assertEqual(imprime(), (poses, round(poses * 0.55, 2)))
         Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
         self.assertEqual(imprime(), (poses + 2, round((poses + 2) * 0.55, 2)))  # parti avant : inchangé
+
+    def test_lot90_dry_run_n_ecrit_rien_et_liste_les_prestations_rangees_panneau(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.ventes.models import Devis, LigneDevis
+
+        devis, _user = self._avec_nettoyage(envoye=False)
+        nettoyage = devis.lignes.get(designation__startswith='Nettoyage')
+
+        def liste():
+            sortie = StringIO()
+            with CaptureQueriesContext(connection) as capture, self.captureOnCommitCallbacks() as en_file:
+                call_command('acal_dryrun_prestation_panneau', '--dry-run', stdout=sortie)
+            self.assertEqual(en_file, [])
+            for requete in capture.captured_queries:
+                self.assertRegex(
+                    requete['sql'], r'^(SELECT|DECLARE|FETCH|CLOSE|SET TRANSACTION READ ONLY|SAVEPOINT|RELEASE)')
+            return sortie.getvalue()
+        self.assertIn('brouillon : 0 devis, 0 ligne(s)', liste())  # les vrais panneaux ne sont pas listés
+        LigneDevis.objects.filter(pk=nettoyage.pk).update(role_devis='panneau')
+        avant = list(LigneDevis.objects.order_by('pk').values()), list(Devis.objects.order_by('pk').values())
+        texte = liste()
+        self.assertIn('%d | %s | brouillon | %d | 2' % (devis.pk, devis.reference, nettoyage.pk), texte)
+        self.assertIn('brouillon : 1 devis, 1 ligne(s)', texte)
+        self.assertNotIn(devis.client.nom, texte)
+        self.assertEqual(
+            (list(LigneDevis.objects.order_by('pk').values()), list(Devis.objects.order_by('pk').values())), avant)
+
+    def _douze_mois(self, devis):
+        """Les barres du PDF et les mois de l'étude horaire du même devis, en kWh entiers. Les constats sûrs
+        (douze mois, même année) sont vérifiés à part, pour que l'échec attendu ne soit que le désaccord."""
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.productible import production_mensuelle
+
+        donnees = build_quote_data(devis)
+        etude = [round(mois['production_kwh']) for mois in devis.etude_params['etude_horaire']['mois']]
+        return production_mensuelle(donnees['prod_kwh'], donnees.get('prod_profil_mensuel')), etude
+
+    def test_lot90_barres_et_etude_portent_la_meme_annee(self):
+        devis, _user = self._avec_nettoyage(envoye=False)
+        barres, etude = self._douze_mois(devis)
+        self.assertEqual((len(barres), len(etude)), (12, 12))
+        self.assertAlmostEqual(sum(barres), sum(etude), delta=12)
+
+    @unittest.expectedFailure  # lot 90, A41 : question posée au fondateur, ne rien corriger avant sa réponse
+    def test_lot90_les_barres_du_pdf_et_l_etude_horaire_disent_les_memes_mois(self):
+        """Sans pose simulée, le PDF répartit la production selon le profil du pays et l'étude heure par heure du
+        même devis selon le lieu et l'inclinaison : même année, douze mois différents (janvier au rapport)."""
+        devis, _user = self._avec_nettoyage(envoye=False)
+        barres, etude = self._douze_mois(devis)
+        self.assertEqual(barres, etude)
+
+    def test_lot90_un_devis_deja_parti_avec_nettoyage_garde_son_html_et_ses_garanties(self):
+        """Lot 90, A42 — les garanties lisent le nom d'un item sans connaître le devis. L'étalon est le rendu de
+        l'ancien code (aucune ligne n'est une prestation), en résidentiel et en pompage."""
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.ventes.models import Devis
+        from apps.ventes.quote_engine.builder import build_quote_data, empreinte_donnees_pdf
+        from apps.ventes.quote_engine.generate_devis_premium import render_html_for
+        from apps.ventes.utils.garanties import garanties_de_la_vente
+
+        v1, _user = self._avec_nettoyage(envoye=False)
+        Produit.objects.filter(company=v1.company).update(garantie_mois=None, garantie_production_mois=None)
+        Produit.objects.filter(lignes_devis__devis=v1, nom='Installation').update(
+            nom='Entretien panneaux', garantie_mois=84, garantie='7 ans')  # la seule durée d'un « panneau »
+
+        def rendu(mode, hier):
+            Devis.objects.filter(pk=v1.pk).update(mode_installation=mode)
+            devis = Devis.objects.get(pk=v1.pk)
+            if not hier:
+                donnees = build_quote_data(devis)
+                return (render_html_for(donnees) if mode == 'residentiel' else '', empreinte_donnees_pdf(donnees),
+                        garanties_de_la_vente(devis))
+            with mock.patch('core.product_roles.est_prestation', return_value=False), \
+                    mock.patch('apps.ventes.solar_classification.est_prestation', return_value=False):
+                return rendu(mode, False)
+        for mode in ('residentiel', 'agricole'):
+            with self.subTest(mode=mode):
+                Devis.objects.filter(pk=v1.pk).update(statut='brouillon', date_envoi=None)
+                brouillon = rendu(mode, hier=False)
+                self.assertNotIn('7 ans', str(brouillon[2]))  # une prestation n'est plus la garantie des panneaux
+                Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
+                etalon, parti = rendu(mode, hier=True), rendu(mode, hier=False)
+                self.assertIn('7 ans', str(etalon[2]))
+                self.assertEqual(parti[2], etalon[2])
+                self.assertEqual(parti[1], etalon[1])
+                self.assertTrue(parti[0] == etalon[0], 'le HTML du devis déjà parti a changé')
 
     def test_lot90_reviser_un_devis_avec_nettoyage_garde_les_panneaux(self):
         from apps.ventes.models import Devis

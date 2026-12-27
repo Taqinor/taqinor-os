@@ -358,6 +358,7 @@ def diagram_params_from_devis(devis):
     N'écrit rien, ne lève jamais sur données incomplètes.
     """
     from . import solar_classification as sc
+    from .domain.classe_ligne import texte_de_panneau
 
     n_panneaux = 0
     wc = 0
@@ -373,7 +374,7 @@ def diagram_params_from_devis(devis):
         if produit is not None:
             prod_nom = getattr(produit, "nom", "") or ""
         qte = _coerce_int(getattr(ligne, "quantite", 0), 0)
-        if sc.is_panel(desig, prod_nom):
+        if texte_de_panneau(ligne, desig, prod_nom, devis=devis):
             n_panneaux += qte
             pw = sc.parse_watt(desig) or sc.parse_watt(prod_nom)
             if pw:

@@ -11,6 +11,8 @@ Aucun prix n'est décidé ici, aucun statut n'est écrit (règle #4).
 import re
 from decimal import Decimal
 
+from core.money import quantize_mad
+
 #: Ce que la conception décide toujours : l'absence dans la composition est un choix, jamais un oubli.
 CLASSES_DECIDEES = frozenset({
     'panneau', 'onduleur', 'onduleur_reseau', 'onduleur_hybride', 'onduleur_offgrid', 'batterie', 'structure',
@@ -212,7 +214,7 @@ def _prix(devis):
     sorties = {}
     for ligne in _produits(devis):
         net = Decimal(ligne.prix_unitaire or 0) * (1 - Decimal(ligne.remise or 0) / 100)
-        sorties.setdefault(_nom(ligne), {}).setdefault(ligne.variante or '', set()).add(net.quantize(Decimal('0.01')))
+        sorties.setdefault(_nom(ligne), {}).setdefault(ligne.variante or '', set()).add(quantize_mad(net))
     return sorties
 
 
