@@ -401,7 +401,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   align-items: center;
   gap: 2px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 18px; /* une ligne : pastille ; plusieurs (B60) : le texte ne touche plus l'arrondi */
   background: color-mix(in oklch, var(--card) 94%, transparent);
   box-shadow: var(--shadow-xs);
 }
