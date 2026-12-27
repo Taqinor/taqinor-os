@@ -738,7 +738,7 @@ def _veille_simple(lead, user, cible, quand, *, journaliser=True, note=''):
 
 
 def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True,
-                              note=''):
+                               note=''):
     """CAD26 — plus d'un mois d'attente : la cadence en cours s'ARRÊTE (motif
     tracé sur chaque touche + note) et un RÉVEIL est daté du jour demandé.
 
