@@ -266,12 +266,13 @@ describe('LeadsPage — premier chargement et erreur', () => {
     expect(colonnes()).toHaveLength(6)
   })
 
-  it('échec du premier chargement : bloc d\'erreur à la place de la page, « Réessayer » relit', async () => {
+  it('échec du premier chargement : bloc d\'erreur dans la zone de la vue, la recherche reste, « Réessayer » relit', async () => {
     const serveur = enAttente('')
     await avance(600)
     await act(async () => { serveur.echouer() })
     expect(screen.getByText(/^Erreur : /)).toBeInTheDocument()
-    expect(screen.queryByPlaceholderText(/^Rechercher nom/)).toBeNull()
+    // L5F-108 : la panne ne retire plus la barre ; seule la zone de la vue porte l'erreur.
+    expect(screen.getByPlaceholderText(/^Rechercher nom/)).toBeInTheDocument()
     expect(document.querySelector('.page-error, .page-loading')).toBeNull()
 
     const avant = lectures()
