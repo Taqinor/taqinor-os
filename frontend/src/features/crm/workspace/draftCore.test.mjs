@@ -668,3 +668,34 @@ test('valeur à confirmer dont l\'envoi se perd ou vole encore — gardée comme
     assert.deepEqual([getField(rouverte, 'nom'), clesAEnvoyer(rouverte), aVerifier(rouverte)], ['Ali', ['nom'], []])
   }
 })
+
+test('origine remise pendant son propre envoi encore en route — gardée avec son repère, jamais comme saisie à la réouverture', () => {
+  const VILLE = { id: 7, ville: 'Fès' }
+  const parti = reducer(saisir(initState({ mode: 'edit', lead: VILLE }), { ville: 'Agadir' }), { type: 'FLUSH_START' })
+  const remise = saisir(parti, { ville: 'Fès' })
+  const gardes = doutesAGarder(remise)
+  assert.deepEqual([brouillonAGarder(remise), gardes], [{ ville: 'Fès' }, { ville: { origine: 'Fès', valeurs: ['Agadir'], remise: true } }])
+  // Fiche refermée, puis rouverte depuis une ligne où un collègue a mis « Rabat », l'envoi d'« Agadir » toujours en route.
+  const rouverte = initState({
+    mode: 'edit', lead: { id: 7, ville: 'Rabat' }, restoredDraft: { draft: brouillonAGarder(remise) }, ailleurs: { ville: 'Agadir' }, doutes: gardes,
+  })
+  assert.deepEqual([getField(rouverte, 'ville'), clesAEnvoyer(rouverte), aVerifier(rouverte)], ['Fès', [], []])
+  const perdu = reducer(rouverte, { type: 'AILLEURS_FINI', valeurs: { ville: 'Agadir' }, res: null, perdue: true, reste: null, encore: false })
+  const relue = (ville) => reducer(perdu, { type: 'SET_SERVER', res: { id: 7, ville } })
+  assert.deepEqual([clesAEnvoyer(relue('Rabat')), getField(relue('Rabat'), 'ville')], [[], 'Rabat'])   // le collègue garde sa valeur
+  assert.deepEqual([clesAEnvoyer(relue('Agadir')), getField(relue('Agadir'), 'ville')], [['ville'], 'Fès'])   // l'envoi avait été écrit
+})
+
+test('réponse d\'une écriture rangée AVANT la fiche tenue — la fiche tenue reste, l\'origine retapée ne part pas', () => {
+  // « Rabat » est parti d'une fiche refermée ; un collègue a remis « Fès » ensuite ; la ligne ouverte, plus récente, le montre.
+  const ouverte = initState({
+    mode: 'edit', lead: { id: 7, ville: 'Fès', date_modification: 'a++' }, restoredDraft: { draft: { ville: 'Rabat' } }, ailleurs: { ville: 'Rabat' },
+  })
+  const remise = saisir(ouverte, { ville: 'Fès' })
+  const fini = (res) => reducer(remise, { type: 'AILLEURS_FINI', valeurs: { ville: 'Rabat' }, res, reste: null, encore: false })
+  const ancienne = fini({ id: 7, ville: 'Rabat', date_modification: 'a+' })
+  assert.deepEqual([clesAEnvoyer(ancienne), aVerifier(ancienne), ancienne.server.ville, ancienne.server.date_modification], [[], [], 'Fès', 'a++'])
+  // La même réponse, plus récente que la fiche tenue : le serveur porte « Rabat », « Fès » est à renvoyer.
+  const recente = fini({ id: 7, ville: 'Rabat', date_modification: 'a+++' })
+  assert.deepEqual([clesAEnvoyer(recente), recente.server.ville], [['ville'], 'Rabat'])
+})
