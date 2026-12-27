@@ -11,6 +11,7 @@ import TimelineTab from './TimelineTab'
 import { Provider } from 'react-redux'
 import { makeStore } from '../../../test/leadWorkspaceHarness'
 import { initState } from './draftCore'
+import { oublierEchanges } from './useLeadDraft'
 
 /* LW37 — sémantiques MIGRÉES des anciennes suites LeadForm.test.jsx +
    LeadFormVX89ResponsiveDialog.test.jsx sur le NOUVEAU cockpit, PLUS les tests
@@ -255,6 +256,68 @@ describe('LW37 — adversité du moteur (blueprint D2)', () => {
       { timeout: 3000 },
     )
   })
+
+  // Un envoi resté sans réponse laisse un doute dans la session. Il ne fait jamais taire une frappe faite sur une fiche à jour :
+  // « Alami » → « Autre » (perdu) → « Alami », fiche fermée pendant la panne ; un collègue écrit « Benali » ; la fiche est
+  // rouverte depuis la liste À JOUR et « Alami » est retapé par-dessus « Benali ».
+  it.each([['relecture en échec', 'panne'], ['relecture lente, frappe avant sa réponse', 400]])(
+    'doute ancien, fiche rouverte sur le nom mis par un collègue (%s) : le nom retapé part et se dit enregistré', async (_, relecture) => {
+      sessionStorage.clear(); oublierEchanges()
+      let base = { ...LEAD_A, id: 31, nom: 'Alami', date_modification: '2026-01-01T00:00:00Z' }
+      let envoi = 'ok'
+      let lecture = 0
+      const envois = []
+      const dormir = (ms) => new Promise((fin) => { setTimeout(fin, ms) })
+      crmApi.getLead.mockImplementation(async () => {
+        const [issue, lue] = [lecture, { ...base }]
+        await dormir(issue === 'panne' ? 100 : issue)
+        if (issue === 'panne') throw Object.assign(new Error('panne'), { response: { status: 503, data: '' } })
+        return { data: lue }
+      })
+      crmApi.updateLead.mockImplementation(async (id, corps) => {
+        const issue = envoi
+        envois.push(corps)
+        await dormir(200)
+        if (issue === 'panne') throw new Error('réseau')
+        base = { ...base, ...corps, date_modification: `2026-01-02T00:00:0${envois.length}Z` }
+        return { data: { ...base } }
+      })
+      const avancer = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
+      const nom = () => document.querySelector('#lf-nom')
+      const taper = (valeur) => fireEvent.change(nom(), { target: { value: valeur } })
+      vi.useFakeTimers()
+      try {
+        let vue = renderLeadWorkspace({ lead: { ...base } })
+        await avancer(3000)
+        envoi = 'panne'; lecture = 'panne'
+        taper('Autre')
+        await avancer(2500)
+        expect(envois).toEqual([{ nom: 'Autre' }])
+        taper('Alami')
+        await avancer(500)
+        vue.unmount()
+        await avancer(4000)
+        base = { ...base, nom: 'Benali', date_modification: '2026-01-02T00:00:00Z' }
+        envoi = 'ok'; lecture = relecture
+        vue = renderLeadWorkspace({ lead: { ...base } })
+        await avancer(relecture === 'panne' ? 2000 : 250)
+        expect(nom().value).toBe('Benali')
+        taper('Alami')
+        await avancer(4000)
+        expect(envois.slice(1)).toEqual([{ nom: 'Alami' }])
+        expect(base.nom).toBe('Alami')
+        expect(nom().value).toBe('Alami')
+        expect(document.querySelector('.lw-savechip--saved')).toHaveTextContent('Enregistré')
+        expect(document.querySelector('.lw-savechip--error')).toBeNull()
+        vue.unmount()
+        await avancer(3000)
+        expect(envois).toHaveLength(2)
+      } finally {
+        vi.useRealTimers()
+        crmApi.getLead.mockReset(); crmApi.updateLead.mockReset()
+        sessionStorage.clear(); oublierEchanges()
+      }
+    })
 
   it('écho canonisé du serveur ré-hydrate le champ (jamais la valeur optimiste)', async () => {
     crmApi.updateLead.mockResolvedValueOnce({

@@ -11,6 +11,7 @@ import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { NEW_STAGE, PIPELINE_STAGES } from '../stages'
 import { useLeadDraft, oublierEchanges } from './useLeadDraft'
+import { LOGOUT_EVENT } from './leadPrefetch'
 
 // Seul le réseau est simulé, avec le toast et la question de sortie (réponse pilotée par test, « Rester » par défaut).
 const question = vi.hoisted(() => ({ poser: vi.fn() }))
@@ -609,6 +610,104 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
     expect(base.ville).toBe('Agadir')
   })
 
+  // La même fiche, rouverte depuis une ligne de liste À JOUR : l'écran montre « Agadir », et « Fès » y est une vraie saisie.
+  it.each([['relecture encore en échec', 'panne'], ['relecture rendue après la frappe', 'ok']])(
+    'fiche fermée pendant la panne, rouverte depuis une ligne à jour (%s) : « Fès » retapé par-dessus « Agadir » part', async (_, relecture) => {
+      lecture = 'panne'
+      const premiere = await remettre('jamais écrit')
+      premiere.unmount()
+      await attendre(0)
+      collegue('Agadir'); envoi = 'ok'; lecture = relecture
+      const h = ouvrir({ ...base })
+      act(() => { h.result.current.loadFresh(1) })
+      expect(h.result.current.field('ville')).toBe('Agadir')
+      taper(h, { ville: 'Fès' })
+      expect(h.result.current.dirty).toBe(true)
+      await attendre(DELAI_MS)
+      expect(envois().slice(1)).toEqual([{ ville: 'Fès' }])
+      expect(base.ville).toBe('Fès')
+      expect(h.result.current.field('ville')).toBe('Fès')
+      expect(h.result.current.saveState).toBe('saved')
+      await attendre(20 * DELAI_MS)
+      expect(envois()).toHaveLength(2)
+      expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
+    })
+
+  it('écrit malgré la panne, origine remise, relecture en échec : la fiche se dit non relue ; « Réessayer » tranche', async () => {
+    const h = await remettre('écrit')
+    lecture = 'panne'; envoi = 'ok'
+    await attendre(10 * DELAI_MS)
+    expect(base.ville).toBe('Rabat')
+    expect(h.result.current.field('ville')).toBe('Fès')
+    expect(h.result.current.state.nonRelue).toBe(true)   // l'écran ne dit pas ce que le serveur a : il le signale
+    lecture = 'ok'
+    await act(async () => { await h.result.current.loadFresh(1) })   // le « Réessayer » de l'avertissement
+    await attendre(DELAI_MS)
+    expect(h.result.current.state.nonRelue).toBe(false)
+    expect(envois()).toEqual([{ ville: 'Rabat' }, { ville: 'Fès' }])
+    expect(base.ville).toBe('Fès')
+  })
+
+  // « Fès » ramené par la relecture attend un geste. Fiche refermée sans geste : il reste un doute, relu à l'ouverture suivante.
+  it.each([['un collègue a écrit entre-temps : sa valeur reste, seule la note part', 'Agadir'], ['personne n’a écrit : « Fès » est reproposé et part avec la note', null]])(
+    'origine ramenée par la relecture, fiche refermée sans geste, puis rouverte — %s', async (_, ecrite) => {
+      lecture = 'panne'
+      const premiere = await remettre('écrit')
+      premiere.unmount()
+      await attendre(0)
+      envoi = 'ok'; lecture = 'ok'
+      const deuxieme = rouvrir()
+      await attendre(10 * DELAI_MS)
+      expect(deuxieme.result.current.field('ville')).toBe('Fès')
+      expect(deuxieme.result.current.state.restored).toBe(true)
+      deuxieme.unmount()
+      await attendre(10 * DELAI_MS)
+      expect(envois()).toHaveLength(1)
+      if (ecrite) collegue(ecrite)
+      const h = rouvrir()
+      await attendre(10 * DELAI_MS)
+      expect(h.result.current.field('ville')).toBe(ecrite || 'Fès')
+      expect(h.result.current.state.restored).toBe(!ecrite)
+      taper(h, { note: 'n9' })
+      await attendre(DELAI_MS)
+      expect(envois().slice(1)).toEqual([ecrite ? { note: 'n9' } : { ville: 'Fès', note: 'n9' }])
+      expect(base.ville).toBe(ecrite || 'Fès')
+    })
+
+  it('déconnexion : le doute gardé en session ne passe pas à la personne suivante, qui n’envoie que sa saisie', async () => {
+    lecture = 'panne'
+    const premiere = await remettre('écrit')
+    premiere.unmount()
+    await attendre(0)
+    expect(sessionStorage.getItem(CLE_DOUTE)).not.toBeNull()
+    act(() => { window.dispatchEvent(new Event(LOGOUT_EVENT)) })
+    expect(sessionStorage.getItem(CLE_DOUTE)).toBeNull()
+    envoi = 'ok'; lecture = 'ok'
+    const h = rouvrir()
+    await attendre(10 * DELAI_MS)
+    expect(h.result.current.field('ville')).toBe('Rabat')
+    expect(h.result.current.state.restored).toBe(false)
+    taper(h, { note: 'B' })
+    await attendre(DELAI_MS)
+    expect(envois().slice(1)).toEqual([{ note: 'B' }])
+    expect(base.ville).toBe('Rabat')
+  })
+
+  it('lecture d’ouverture en échec pendant qu’une relecture de doute est en route, en échec elle aussi : la fiche se dit non relue', async () => {
+    const dormir = (ms) => new Promise((fin) => { setTimeout(fin, ms) })
+    crmApi.getLead.mockImplementation(async () => { await dormir(20000); throw new Error('réseau') })
+    const h = ouvrir()
+    act(() => { h.result.current.loadFresh(1) })
+    await attendre(200)
+    envoi = 'jamais écrit'
+    taper(h, { ville: 'Rabat' })
+    await attendre(16300)          // parti à 1,7 s, resté sans réponse
+    taper(h, { ville: 'Fès' })     // la relecture du doute part à 18 s ; la lecture d'ouverture échoue à 20 s, elle à 38 s
+    await attendre(30000)
+    expect(crmApi.getLead).toHaveBeenCalledTimes(2)
+    expect(h.result.current.state.nonRelue).toBe(true)
+  })
+
   it('page rechargée après la panne, envoi écrit : « Fès » revient comme brouillon et part au premier geste', async () => {
     lecture = 'panne'
     const premiere = await remettre('écrit')
@@ -620,7 +719,9 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
     await attendre(10 * DELAI_MS)
     expect(h.result.current.field('ville')).toBe('Fès')
     expect(h.result.current.state.restored).toBe(true)
-    expect(miroir(1)).toEqual({ draft: { ville: 'Fès' }, note: '' })
+    // Tant qu'aucun geste ne l'a confirmé, « Fès » reste gardé comme une valeur à vérifier, pas comme une saisie.
+    expect(miroir(1)).toBeNull()
+    expect(JSON.parse(sessionStorage.getItem(CLE_DOUTE))).toEqual({ ville: { origine: 'Fès', valeurs: ['Rabat'], remise: true } })
     expect(envois()).toHaveLength(1)   // ouvrir une fiche n'écrit rien
     act(() => { h.result.current.clearRestored() })
     await attendre(DELAI_MS)
