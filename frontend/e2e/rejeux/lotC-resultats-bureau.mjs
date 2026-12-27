@@ -172,7 +172,7 @@ await rejeu('lotC-resultats-bureau', { taille: 'bureau' }, async ({ page, preuve
   const nonPret = () => (!INCOMPLET ? sansDossier('resultat_incomplet')
     : lignesServies.length === 0 ? { verdict: 'NON_PROUVE', texte_lu: null, note: `${INCOMPLET} ne sert aucune ligne a_renseigner : résultat complet, pas le dossier « resultat_incomplet »` }
       : !bloc ? { verdict: 'NON_PROUVE', texte_lu: null, note: 'bloc « Pour un résultat complet » (acal700-incomplet) absent alors que des lignes sont servies' } : null)
-  await preuve('ACAL1619', 'le nombre annoncé (« N pertes manquantes ») = socle servi = compteur ; « et K autres » = socle sans ligne ; lignes à l’écran = champs servis', async () => {
+  await preuve('ACAL1619', 'le nombre annoncé (« N pertes ne sont pas encore comptées ») = socle servi = compteur ; « et K autres » = socle sans ligne ; lignes à l’écran = champs servis', async () => {
     const attente = nonPret()
     if (attente) return attente
     const plafond = await lire(page.getByTestId('acal700-plafond'))

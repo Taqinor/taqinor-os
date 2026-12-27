@@ -1319,7 +1319,7 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     const a = borneHaute.cascade.a_renseigner
     expect(within(bloc).getByTestId('acal700-etiquette')).toHaveTextContent('Production la première année · au plus')
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveTextContent(
-      `C'est un plafond : ${borneHaute.production.total.socle_manquant.length} pertes manquantes. Le chiffre réel sera plus bas.`)
+      `C'est un plafond : ${borneHaute.production.total.socle_manquant.length} pertes ne sont pas encore comptées. Le chiffre réel sera plus bas.`)
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveAttribute('title', 'Toutes sont à renseigner ici.')
     expect(within(bloc).queryByTestId('acal700-jauge')).toBeNull() // R3-06 : plus de troisième compte
     const lignes = within(bloc).getAllByTestId('acal700-ligne')
@@ -1363,7 +1363,7 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     rendreAvecParcours({ etapes: [], manque: [] })
     const bloc = await screen.findByTestId('acal700-incomplet')
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveTextContent(
-      "C'est un plafond : 3 pertes manquantes. Le chiffre réel sera plus bas.")
+      "C'est un plafond : 3 pertes ne sont pas encore comptées. Le chiffre réel sera plus bas.")
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveAttribute('title', 'Toutes sont à renseigner ici.')
     // La barre dit les étapes servies (4 sur 21) ; le nombre de pertes est celui du socle servi, comme le rapport.
     expect(within(bloc).getByTestId('acal700-progression')).toHaveTextContent('4 étapes sur 21')

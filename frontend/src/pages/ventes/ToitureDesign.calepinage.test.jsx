@@ -1684,8 +1684,8 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     expect(within(alerte).getByRole('button', { name: 'Réessayer' })).toBeVisible()
     const bouton = within(screen.getByTestId('cal-enregistrer-calepinage')).getAllByRole('button')[0]
     expect(bouton).toBeDisabled()
-    await userEvent.click(bouton)
-    await new Promise((r) => { setTimeout(r, 1700) })
+    await userEvent.click(bouton); await new Promise((r) => { setTimeout(r, 1700) })
+    expect(screen.queryAllByRole('button', { name: /(Générer|Resynchroniser) le devis/ }).filter((b) => !b.disabled), 'B81 : le devis lié est inconnu').toEqual([])
     expect(screen.queryByText('Modifications non enregistrées')).toBeNull()
     expect(initRoofToolPro8).not.toHaveBeenCalled()
     for (const nom of ['enregistrerLayoutCalepinageConditionnel', 'modifierVariante', 'envoyerBrouillon', 'effacerBrouillon']) {

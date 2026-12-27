@@ -57,10 +57,11 @@ function libelleRemplir(compte) {
 /** La page Démarrage rapide, avec CES réglages seuls cochés : elle annonce le même nombre. */
 const lienDemarrage = (compte) => `/calepinage/reglages/demarrage-rapide?reglages=${compte.remplissables.join(',')}`
 
-/* L62A-G2-05 — « N pertes manquantes » : le mot et le nombre de « Prêt à envoyer ? » et du rapport (socle servi). */
+/* L62A-G2-05 — le mot de « Prêt à envoyer ? » et du rapport, pour la ligne « et N autres » ; le nombre est celui du socle servi. */
 const manquantes = (n) => `${n > 1 ? 'pertes manquantes' : 'perte manquante'}`
+/* M0 (fondateur, 27/12) — la phrase de la maquette (`ResultatsIncomplet.dc.html`, l. 84), mot pour mot. */
 function phraseDuCompte(compte) {
-  return `${compte.pertes} ${manquantes(compte.pertes)}.`
+  return compte.pertes > 1 ? `${compte.pertes} pertes ne sont pas encore comptées.` : `${compte.pertes} perte n'est pas encore comptée.`
 }
 
 /* La part de ce compte qu'on règle ICI (les lignes de la liste) — dite à côté, pas dans la phrase de 14 px
