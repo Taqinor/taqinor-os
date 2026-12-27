@@ -1,4 +1,4 @@
-PRÊT À JUGER c164a9f685 (G1 : b740bd114e ; mémoire : 728604ff37 ; R1 et R2 en cours)
+PRÊT À JUGER 34b44ed2ef (G1 : b740bd114e ; mémoire : 728604ff37 ; R1 et R2 : 2fec7e4703 et 34b44ed2ef)
 
 **À reprendre dans le lot 92 tout de suite : 8bb6753349 puis c164a9f685** (deux fois une ligne dans `settings/base.py`). Le seul rouge de la CI de `dev-lot92` (fcdc136b47, run 52182104667, tests serveur, part 2) est `test_all_beat_schedule_tasks_are_routed_to_scheduled_or_interactive` : ma tâche de nuit `calepinage.juger_simulations` (ACAL2173) n'avait pas de file attribuée. Après correctif : `core.tests.test_celery_task_routes`, Ran 7 tests, OK.
 
@@ -33,6 +33,21 @@ Comptes « après » relevés par les tests, pas encore sur la pile d'essai.
 - **Tests** : `DevisGenerator.selecteurAncien.test.jsx` (lead hors de la première page, échec d'une recherche, échec du lead d'arrivée, nombre de lectures). `src/pages/ventes src/features/ventes src/ui src/pages/crm` : 292 fichiers, 3 105 tests, tous verts après reprise de fcdc136b47.
 - **21 instantanés relus écart par écart.** Attendus : le champ lead et l'organisme financeur sont devenus des champs de recherche, les numéros des champs suivants avancent d'un, les lectures par pages disparaissent. Un seul geste change vraiment, « lead/client » : l'ancien double ne renvoyait aucun client exploitable, donc le geste n'en choisissait aucun ; il en choisit un, d'où le profil du site et les prix de ce client en plus.
 - **Vu, non corrigé** : choisir un client sans lead lit deux fois son profil de site (`useLeadClientEcran.js:162` et `:173`), déjà le cas avant.
+
+## R1 et R2, jugement de l'onduleur sur la page du devis (2fec7e4703, 34b44ed2ef)
+
+| `calepinage_du_devis`, onduleur à 3,5 % | Avant | Après |
+|---|---|---|
+| Calculs du résultat | 12 | 2 |
+| Durée | 0,47 s | 0,13 s |
+| Requêtes SQL | 187 | 59 |
+
+- Mesuré sur le dossier du test ; vos 30 calculs viennent d'un autre dossier, non rejoué ici.
+- **Cause** : l'ombrage et le productible sont relus par plusieurs chemins, chacun sur sa propre lecture du calepinage. La mémoire existante ne reconnaît que le même objet, donc ne servait jamais.
+- **Correctif** : `publication_unique.py::une_publication_par_dossier`, ouverte par `ecart_avec_onduleur` seulement. Même identifiant, mêmes champs, même contexte de lecture ; une publication abrégée n'en sert jamais une complète ; chaque relecture reçoit sa copie ; tout est relâché à la sortie.
+- **Tests** (`test_acal_ecart_devis.py`) : `test_lot93_la_page_du_devis_calcule_le_resultat_trois_fois_au_plus` (réponse identique octet pour octet avec et sans la mémoire), `…_la_memoire_de_l_appel_ne_sert_ni_partiel_ni_dossier_change`.
+- **R2** : les quatre `except Exception` laissent passer `RecursionError` ; `…_une_boucle_traverse_les_lectures_du_cycle`, un cas par site. Conséquence voulue : une boucle future donnera une erreur visible au lieu d'une page sans fin.
+- `Ran 68 tests, OK` sur ce module. Votre note `critique-recursion.md` n'était pas encore sur `origin/dev-lot92` (fcdc136b47) : non lue.
 
 ## Récursion ventes ↔ calepinage
 
@@ -125,15 +140,16 @@ Rejoué ensemble avant la fusion de la récursion : **Ran 396 tests, OK**. « En
 ## Contrôle
 
 - Gardes vertes sur les deux branches, `check_tests_source_regex` compris.
-- Suites entières `apps.calepinage` et `apps.ventes` sur b8bb0a3b20 (22 538 tests, quatre parts) : Ran 5468 (2 échecs, 2 erreurs), Ran 5619 (3 échecs), Ran 5819 (1 échec) ; la quatrième part (5 630) tourne encore, sans rouge aux trois quarts. **Pas « OK »** ; aucun de ces rouges n'est dans la CI de `dev-lot92` :
+- Suites entières `apps.calepinage` et `apps.ventes` sur b8bb0a3b20 (22 538 tests, quatre parts) : Ran 5468 (2 échecs, 2 erreurs), Ran 5619 (3 échecs), Ran 5819 (1 échec)  ; Ran 5630 (1 échec). **Pas « OK »** ; aucun de ces rouges n'est dans la CI de `dev-lot92` :
 
 | Rouge ici | Cause |
 |---|---|
 | `test_le_code_de_rendu_ne_change_pas_sans_la_version` | import déplacé par mon correctif ; refigé par vous (fcdc136b47) |
-| `test_full_format_three_pages`, `test_empreintes_html_identiques` | rouges aussi sans mon correctif (214e8249b3) ; cause locale non cherchée |
+| `test_full_format_three_pages`, `test_empreintes_html_identiques`, `test_render_html_for_identique_au_golden` | rouges aussi sans mon correctif (214e8249b3) ; cause locale non cherchée |
 | `test_supprime_l_objet_depose` | mon faux stockage de fichiers ne supprime rien |
 | `MigrationRecalculTest`, 2 erreurs | migrations désactivées dans mon montage rapide |
 | `test_tri_titre_suit_le_nom_affiche…` | ordre alphabétique de ma base |
 | `test_lot64_memes_appels_memes_chiffres…` | une fois dans la suite, vert rejoué avec son module (59 tests, seul rouge : l'image du PDF) ; instable, cause non cherchée |
 
-- G1 et la file de nuit ont été poussés sans attendre une nouvelle suite entière : la règle du dépôt fait passer la CI d'abord.
+- Suites entières sur la tête du lot 93 : lancées après cette poussée, résultat à venir ici.
+- G1, la file de nuit, R1 et R2 ont été poussés sans attendre une nouvelle suite entière : la règle du dépôt fait passer la CI d'abord.
