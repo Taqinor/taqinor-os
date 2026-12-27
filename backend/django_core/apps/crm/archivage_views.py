@@ -14,7 +14,7 @@ from authentication.permissions import IsResponsableOrAdmin
 
 from . import schema_docs as sd
 from .models import Lead
-from .serializers import LeadSerializer
+from .serializers_lead import LeadSerializer
 
 
 class LeadArchivageMixin:

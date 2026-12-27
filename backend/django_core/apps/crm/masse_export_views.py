@@ -111,6 +111,6 @@ class LeadMasseExportMixin:
         record(AuditLog.Action.EXPORT,
                detail=f'Export leads (.xlsx) — {len(ids)} ligne(s)')
         # ACRM4 — sans ``client_pii_voir`` : export sans colonnes PII.
-        from .serializers import pii_masquee_pour
+        from .serializers_communs import pii_masquee_pour
         return export_leads_xlsx(
             leads, masquer_pii=pii_masquee_pour(request.user))

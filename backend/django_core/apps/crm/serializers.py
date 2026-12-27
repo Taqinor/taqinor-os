@@ -15,10 +15,10 @@ from .models import Appointment, PointContact, SavedView, SiteProfile
 from .serializers_communs import (
     _CurrentCompanyDefault, _LeadEnPorteeMixin, _ClientEnPorteeMixin,
 )
-# Lu par records/tests.py et core/tests (autres applications).
+# Ré-exports : lus par des fichiers d'une autre campagne (webhooks.py,
+# cadence_selectors.py, cadence_messages.py) et par les tests d'autres
+# applications (records, core).
 from .serializers_lead import LeadSerializer  # noqa: F401
-# Lu par cadence_messages.message_pour_etape, dont le corps est figé par
-# tests_services_split_golden (empreinte AST) : son import ne change pas.
 from .serializers_communs import pii_masquee_pour  # noqa: F401
 
 
