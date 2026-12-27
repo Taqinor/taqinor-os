@@ -1,4 +1,4 @@
-PRÊT À JUGER 38afd3f153
+PRÊT À JUGER 44b2027740
 
 # Lot 91, cloud A (serveur) : rapport
 
@@ -7,7 +7,10 @@ Branche `lot91/cloud-a-serveur`, tirée de `dev-lot90` (5b1c637200). Le retrait 
 ## À lire d'abord
 
 - **Retrait des doubles (D-ACAL-387) : corrigé, branche `lot91/retrait-doubles`, 7dbb797913.** Le défaut du critique était réel, rejoué sur le code d'avant : trois échecs.
-- **Une question au fondateur sur la pente d'un pompage (D-ACAL-386)**, plus bas.
+- **CHIFFRE CLIENT QUI CHANGE, brouillons de pompage seulement (D-ACAL-390).** Quand la fiche du lead porte une pente et que des pans sont dessinés, le m³/jour suit maintenant la pente de chaque pan.
+  Devis d'essai, pans à 10° est et 45° ouest, fiche à 20° : **114,7 m³/jour avant, 50,5 après**. Ces deux nombres viennent de la météo fictive des tests (PVGIS est en panne) : ils prouvent le sens, pas
+  l'ampleur réelle. Les devis envoyés gardent leur eau.
+- **Une question reste pour le fondateur, elle change des prix** : la variante plus grande ou plus petite (L4, plus bas).
 - D1, D3, D4, C21, C22 et A70 à A73 étaient déjà finis et sont partis avec le lot 90 (`lot90-A-RAPPORT.md`).
 - **A74 finie : 106 tests rouges ici, les 106 rouges aussi sur `origin/main`. Zéro dû au lot.**
 
@@ -28,16 +31,66 @@ Branche `lot91/cloud-a-serveur`, tirée de `dev-lot90` (5b1c637200). Le retrait 
   `…::test_lot91_une_ligne_en_option_n_est_jamais_retiree`. Quatre mutants rouges : règle des mots, chemin de l'article, entretien en tête seulement, option. Module entier : 45 tests, OK. Révision dans
   `test_conception_lead` : 6 tests, OK. Les cinq gardes et `lint-imports` : verts.
 
-## La pente d'un pompage : ce que le code fait (D-ACAL-386)
+## La liste fermée, L1 à L6
 
-Deux pans dessinés à 10° et 45°. Si la fiche du lead porte une pente de 20°, les deux deviennent 20° ; l'orientation de chaque pan reste. Sans pente sur la fiche, 10° et 45° servent.
-Test : `test_agr123_rafraichir_pompage.py::PoseReellePompageTests::test_d_acal_386_la_pente_de_la_fiche_passe_devant_celle_des_pans`.
+| Point | État | Preuve |
+|---|---|---|
+| L6, D-ACAL-390 (pente d'un pompage) | construit, e18ea3c8b7 | trois tests `test_d_acal_390_…` et `test_d_acal_386_ecran_et_deux_pdf_…`, `test_agr123_rafraichir_pompage.py` ; six mutants rouges |
+| L1, ACAL1675 (POST des plages) | test, 5db5e2858a | `test_api_raccordement.py::…::test_acal1675_une_plage_refusee_repond_409_et_nomme_son_rang` |
+| L2, ACAL2044 (mémoire) | joué trois fois, OK | tableau plus bas |
+| L3, ACAL927 (kit à 720) | test, 889ceed0ff | `test_from_layout_endpoint.py::…::test_acal927_quarante_huit_affleurants_ne_vendent_que_le_kit_a_720` |
+| L4, C21 (variante) | déjà sur `main`, rien changé | rejoué sur les deux codes, mêmes nombres |
+| L5, ACAL1219 (facture recalée) | test de la route, 965e492d22 | `test_l_qa1_etude_horaire_preview_lead.py::…::test_acal1219_une_facture_dans_un_saut_du_tarif_est_dite_au_generateur` |
+| Registre | D-ACAL-324 et 362 confirmées, D-ACAL-390 et 391 ajoutées | `check_decisions.py` et `test_check_decisions` (16 tests) verts |
 
-- **C'est un écart avec les mots de la réponse** : « Pans dessinés (inclinaison et orientation des pans du calepinage, sans simulation) ». Elle ne parle pas de la fiche.
-- **C'est conforme à la règle qu'elle étend** : D-ACAL-325 donne la priorité à la pente de la fiche, pour le résidentiel, le commercial et l'industriel. Mais ce libellé a été reconstitué du code, et son entrée
-  dit « à confirmer par le fondateur ».
-- **Rien n'est changé.** Question : « Quand la fiche du lead donne une pente et que les pans dessinés en donnent d'autres, laquelle sert à calculer l'eau d'un pompage ? » Je recommande celle des pans : elle
-  est par pan, et c'est ce que dit la réponse. Un champ au sol n'est pas concerné, il garde déjà la sienne.
+Les tests de L1, L3 et L5 passent aussi sur `origin/main` (dec20238fe) : ils prouvent un comportement déjà là, ils ne corrigent rien.
+
+### L6 : la pente de chaque pan (D-ACAL-390, réponse du fondateur transmise par l'orchestrateur)
+
+1. Pans à 10° et 45°, fiche à 25° : le calcul prend 10° et 45°. Rouge sur le code d'avant (il lisait la pente de la fiche pour les deux).
+2. Sans pan dessiné, rien ne change : l'eau se calcule au plan de référence du site. **À savoir : dans ce cas la pente de la fiche ne servait pas non plus avant**, seule l'inclinaison supposée sert.
+   Un pan dessiné sans pente saisie prend celle de la fiche. Un champ au sol garde la sienne.
+3. Résidentiel, commercial et industriel gardent la priorité de la fiche (D-ACAL-325), testé pour les trois.
+4. Un devis envoyé garde son eau **sans clé `en-service:…`** : il lit le plan rangé avec lui, jamais les pans du jour. **Défaut trouvé en le testant** : renvoyé au brouillon, il repassait au plan de
+   référence du site (114,7 devenait 143,5 dans l'essai). Corrigé : le plan rangé sert encore. Limite : cela vaut pour un plan estimé d'après les pans dessinés ; un plan simulé suit la règle d'avant.
+5. Écran, PDF complet et PDF une page donnent le même volume, avec une fiche à 20° et un pan à 45°.
+
+### L2 : la mémoire (ACAL2044)
+
+| Passage | Test | Processus entier | Mémoire ajoutée de la 1re à la 20e simulation | Plafond | Pic du processus |
+|---|---|---|---|---|---|
+| 1 | OK | 33 s | 67 Mo | 300 Mo | 436 Mo |
+| 2 | OK | 29 s | 67 Mo | 300 Mo | 436 Mo |
+| 3 | OK | 28 s | 70 Mo | 300 Mo | 436 Mo |
+
+Le conteneur de 1 500 Mo n'est pas joué.
+
+### L3 : 48 modules affleurants, kit à 720 DH HT
+
+Devis neuf par la route : 6 onduleurs à 14 000, 48 panneaux à 1 100, **48 kits à 720 = 34 560**, ni structure ni socle. Sous-total 171 360, arrondi commercial − 26,67, total 171 333,33 HT, 205 600 TTC.
+Le PDF de `/proposal` porte la ligne et ne dit ni « Structure » ni « Socle ». Un devis envoyé avant, au même toit, garde ses 48 structures et 96 socles, en base et au PDF. Le stockage des fichiers est
+simulé dans le test ; le PDF est vraiment composé puis relu. Le rejeu à l'écran reste à faire.
+
+### L4 : la variante × 1,5 (C21)
+
+Même devis de 48 panneaux affleurants, route `dupliquer-variante`, mêmes résultats sur `main` et ici :
+
+| | Panneaux | Kits à 720 | Total TTC |
+|---|---|---|---|
+| Original | 48 | 48 | 205 600 |
+| × 0,5 | 24 | **48** | 123 500 |
+| × 1,5 | 72 | **48** | 270 900 |
+
+Sur un toit à structures, structures et socles suivent bien (72 et 144). Avec le kit, la moitié vend 24 kits de trop (17 280 HT) et la grande en oublie 24. La variante ne reprend pas le dessin du toit :
+elle ne sait donc plus que les modules sont affleurants. **Question pour le fondateur** : « Dans une variante plus grande ou plus petite, le kit de fixation et toutes les structures doivent-ils suivre
+le nombre de panneaux ? » Je recommande oui, d'autant que le kit a maintenant un vrai prix.
+
+### L5 : la facture recalée (ACAL1219)
+
+Le rejeu demandé : au générateur, une facture d'hiver de 900 MAD, et la phrase « 900 MAD… le calcul retient 831,61 MAD » sous l'aperçu. Joué par la route de l'aperçu, sans PVGIS : elle rend 900 déclarés,
+831,61 retenus, 510 kWh, pour un lead et pour une facture tapée seule ; hors saut, rien. La carte à l'écran reste à voir (cloud B).
+
+**Constat, déjà sur `main`, rien changé** : quand un lead est lié, l'aperçu lit la facture de la fiche et ignore celle que l'écran envoie. Lead sans facture et 900 MAD envoyés : « consommation absente ».
 
 ## A74, la grande passe
 
