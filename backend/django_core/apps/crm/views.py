@@ -80,6 +80,95 @@ def _save_borne_aux_champs(instance, champs):
             instance.save = original
 
 
+def _droits_de_lecture(vue):
+    """VTA4 (12/09/2026, bug CI #25 en sens inverse) — la lecture des leads
+    exige le code fin ``crm_voir`` : get_permissions PRIME sur tout, donc
+    l'attribut ``read_permission`` posé sur la classe était MORT et le rôle
+    « Commercial terrain » (app Visites seule) listait l'annuaire leads en 200.
+    ``OrLegacy`` préserve les comptes historiques sans Role fin ; tous les
+    rôles métier seedés (Responsable :509, Commercial resp :641, Commercial
+    :682, Viewer :807) portent déjà crm_voir.
+
+    CRX19/CRX37 — l'historique COMPLET d'un lead (et ses jalons devis, qui sont
+    le même historique vu côté ventes) exige ``crm_voir`` : posée seulement sur
+    l'@action, la garde fine était morte — `historique` retombait sur IsAnyRole
+    (ouvert à TOUT porteur de rôle) et `jalons_devis`, absent de toutes les
+    listes, sur le `[IsAdminRole()]` final (403 pour la Commerciale).
+
+    ASEC50 / D-ASEC-4 — l'export exige EN PLUS ``crm_export``."""
+    return [HasPermissionOrLegacy('crm_voir')()] + droits_de_la_grille(
+        vue, export_xlsx=[DroitDeLaGrille('crm_export')])
+
+
+def _droits_resume_associe(vue):
+    """AGR534 — la permission DÉCLARÉE sur l'@action (responsable ou admin)."""
+    return [IsResponsableOrAdmin()]
+
+
+def _droits_locataire(vue):
+    """CAD164 — LIRE la proposition « locataire » est une lecture de la fiche
+    (`crm_voir`) ; créer la fiche du propriétaire ou clore « Perdu —
+    Locataire » est une écriture commerciale ordinaire (`crm_modifier`)."""
+    code = ('crm_voir' if vue.request.method in ('GET', 'HEAD', 'OPTIONS')
+            else 'crm_modifier')
+    return [HasPermissionOrLegacy(code)()]
+
+
+def _droits_de_modification(vue):
+    """VX199 — fusion / conversion de lead : permission ERP FINE
+    (crm_modifier), pas le grossier IsResponsableOrAdmin. LW28 —
+    épingler/désépingler suivent la même règle."""
+    return [HasPermissionOrLegacy('crm_modifier')()]
+
+
+def _droits_d_ecriture(vue):
+    """L'archivage réversible est ouvert à la Commerciale.
+
+    ASEC50 / D-ASEC-4 — réaffecter (bulk ``reassign`` ou changement d'``owner``
+    au PATCH) exige ``crm_reassign`` ; la suppression en masse ``delete`` exige
+    ``crm_supprimer``."""
+    return [IsResponsableOrAdmin()] + droits_de_la_grille(
+        vue, create=[DroitDeLaGrille('crm_creer')],  # ASEC76
+        bulk=[DroitDeLaGrille('crm_reassign', operation='reassign'),
+              DroitDeLaGrille('crm_supprimer', operation='delete')],
+        update=[DroitDeLaGrille('crm_reassign', champ='owner')],
+        partial_update=[DroitDeLaGrille('crm_reassign', champ='owner')])
+
+
+def _droits_de_suppression(vue):
+    """La suppression DÉFINITIVE reste réservée à l'admin/propriétaire ET
+    exige ``crm_supprimer`` (ASEC50)."""
+    return [IsAdminRole(), DroitDeLaGrille('crm_supprimer')()]
+
+
+# Action -> droits de ``LeadViewSet``. Une action absente suit la chaîne des
+# mixins (``super().get_permissions()``).
+_DROITS_PAR_ACTION = {
+    **dict.fromkeys(READ_ACTIONS + [
+        'export_xlsx', 'historique', 'jalons_devis',
+        # AGR516 — les réalisations proches sont une LECTURE de la fiche.
+        'references_proches',
+    ], _droits_de_lecture),
+    'resume_associe': _droits_resume_associe,
+    'locataire': _droits_locataire,
+    **dict.fromkeys(('epingler', 'desepingler', 'whatsapp_ouvert'),
+                    _droits_de_modification),
+    **dict.fromkeys(WRITE_ACTIONS + [
+        'noter', 'archiver', 'restaurer',
+        'synchroniser_client',
+        'bulk',
+        'log_interaction',
+        # GPS7 — sans cette ligne, resoudre-gps retomberait sur IsAdminRole et
+        # la Commerciale serait refusée alors que l'@action déclare
+        # crm_modifier.
+        'resoudre_gps',
+        # VREF — même motif (bug CI #25) pour « Vérifier la ville ».
+        'ville_statut',
+    ], _droits_d_ecriture),
+    'destroy': _droits_de_suppression,
+}
+
+
 @extend_schema_view(list=extend_schema(parameters=[sd.param('stage'), sd.param('source'), sd.P_ARCHIVED, sd.P_ENTITE]))
 class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin,
                   LeadClientsActionsMixin, LeadVisitesActionsMixin,
@@ -461,77 +550,11 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         appliquer_bascules_fiche(old, new_lead, self.request.user)
 
     def get_permissions(self):
-        if self.action in READ_ACTIONS + [
-                'export_xlsx', 'historique', 'jalons_devis',
-                # AGR516 — les réalisations proches sont une LECTURE de la
-                # fiche : même garde fine que l'@action (sinon le
-                # `[IsAdminRole()]` final).
-                'references_proches']:
-            # VTA4 (12/09/2026, bug CI #25 en sens inverse) — la lecture des
-            # leads exige le code fin ``crm_voir`` : ce get_permissions PRIME
-            # sur tout, donc l'attribut ``read_permission`` posé sur la classe
-            # était MORT et le rôle « Commercial terrain » (app Visites seule)
-            # listait l'annuaire leads en 200. ``OrLegacy`` préserve les
-            # comptes historiques sans Role fin ; tous les rôles métier seedés
-            # (Responsable :509, Commercial resp :641, Commercial :682,
-            # Viewer :807) portent déjà crm_voir.
-            # CRX19/CRX37 — l'historique COMPLET d'un lead (et ses jalons
-            # devis, qui sont le même historique vu côté ventes) exige
-            # ``crm_voir``. get_permissions() PRIME sur le permission_classes
-            # de l'@action : posée seulement là-bas, la garde fine était morte
-            # — `historique` retombait sur IsAnyRole (ouvert à TOUT porteur de
-            # rôle) et `jalons_devis`, absent de toutes les listes, sur le
-            # `return [IsAdminRole()]` final (403 pour la Commerciale).
-            # ASEC50 / D-ASEC-4 — l'export exige EN PLUS ``crm_export``.
-            return [HasPermissionOrLegacy('crm_voir')()] + droits_de_la_grille(
-                self, export_xlsx=[DroitDeLaGrille('crm_export')])
-        elif self.action == 'resume_associe':
-            # AGR534 — la permission DÉCLARÉE sur l'@action (responsable ou
-            # admin) ; get_permissions() PRIME sur elle (bug CI #25), d'où
-            # cette branche explicite plutôt que le `[IsAdminRole()]` final.
-            return [IsResponsableOrAdmin()]
-        elif self.action == 'locataire':
-            # CAD164 — LIRE la proposition « locataire » est une lecture de la
-            # fiche (`crm_voir`) ; créer la fiche du propriétaire ou clore
-            # « Perdu — Locataire » est une écriture commerciale ordinaire
-            # (`crm_modifier`). Listé ICI : get_permissions() PRIME sur
-            # l'@action (bug CI #25).
-            code = ('crm_voir' if self.request.method in ('GET', 'HEAD',
-                                                          'OPTIONS')
-                    else 'crm_modifier')
-            return [HasPermissionOrLegacy(code)()]
-        elif self.action in ('epingler', 'desepingler', 'whatsapp_ouvert'):
-            # VX199 — fusion / conversion de lead : permission ERP FINE
-            # (crm_modifier), pas le grossier IsResponsableOrAdmin. get_permissions
-            # PRIME sur le permission_classes de l'@action, donc la garde fine
-            # doit être ICI. LW28 — épingler/désépingler suivent la même règle.
-            return [HasPermissionOrLegacy('crm_modifier')()]
-        elif self.action in WRITE_ACTIONS + [
-            'noter', 'archiver', 'restaurer',
-            'synchroniser_client',
-            'bulk',
-            'log_interaction',
-            # GPS7 — même motif : sans cette ligne, resoudre-gps
-            # retomberait sur IsAdminRole et la Commerciale serait
-            # refusée alors que l'@action déclare crm_modifier.
-            'resoudre_gps',
-            # VREF — même motif (bug CI #25) pour « Vérifier la ville ».
-            'ville_statut',
-        ]:
-            # L'archivage réversible est ouvert à la Commerciale.
-            # ASEC50 / D-ASEC-4 — réaffecter (bulk ``reassign`` ou changement
-            # d'``owner`` au PATCH) exige ``crm_reassign`` ; la suppression en
-            # masse ``delete`` exige ``crm_supprimer``.
-            return [IsResponsableOrAdmin()] + droits_de_la_grille(
-                self, create=[DroitDeLaGrille('crm_creer')],  # ASEC76
-                bulk=[DroitDeLaGrille('crm_reassign', operation='reassign'),
-                      DroitDeLaGrille('crm_supprimer', operation='delete')],
-                update=[DroitDeLaGrille('crm_reassign', champ='owner')],
-                partial_update=[DroitDeLaGrille('crm_reassign', champ='owner')])
-        elif self.action == 'destroy':
-            # La suppression DÉFINITIVE reste réservée à l'admin/propriétaire
-            # ET exige ``crm_supprimer`` (ASEC50).
-            return [IsAdminRole(), DroitDeLaGrille('crm_supprimer')()]
+        # La table ``_DROITS_PAR_ACTION`` PRIME sur le permission_classes des
+        # @action (bug CI #25) : une action à garde fine doit y figurer.
+        droits = _DROITS_PAR_ACTION.get(self.action)
+        if droits is not None:
+            return droits(self)
         # SPL75 — les actions des mixins (cadence…) se gardent elles-mêmes ;
         # la chaîne finit sur _RepliIsAdminMixin ([IsAdminRole()]).
         return super().get_permissions()
