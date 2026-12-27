@@ -1344,3 +1344,22 @@ describe('RelancesSuiviPage — la langue enregistrée depuis le message', () =>
     expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('RelancesSuiviPage — une réponse tardive après « Réessayer »', () => {
+  it('la réponse de l’ancienne fenêtre, arrivée après « Demain », est ignorée', async () => {
+    crmApi.getRelanceEtapesSuivi.mockRejectedValue(new Error('panne'))
+    mount()
+    await screen.findByText('Les touches de la période n’ont pas pu être chargées.')
+    let servirAncienne
+    crmApi.getRelanceEtapesSuivi.mockReturnValueOnce(
+      new Promise((resolve) => { servirAncienne = resolve }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [FUTURE] } })
+    activerOnglet('Demain')
+    await waitFor(() => expect(rangee(FUTURE)).toBeDefined())
+    await act(async () => { servirAncienne({ data: { ...DONNEES, results: [] } }) })
+
+    expect(rangee(FUTURE)).toBeDefined()
+  })
+})
