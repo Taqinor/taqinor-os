@@ -527,7 +527,7 @@ describe('LeadsPage — marquer perdu depuis la carte, la ligne et la prévision
   it.each([
     ['la carte du kanban', () => depuisCarte('/crm/leads?perdus=avec'), 'affiche'],
     ['la ligne de la liste', depuisLigne, 'affiche'],
-    ['la carte de la prévision', () => depuisCarte('/crm/leads?view=prevision&perdus=avec'), 'retire'],
+    ['la carte de la prévision', () => depuisCarte('/crm/leads?view=prevision&perdus=avec'), 'grise'],
   ])('depuis %s : envoie le motif et met l\'écran à jour sans relire la liste', async (_, ouvrir, apres) => {
     perduOk()
     await ouvrir()
@@ -541,8 +541,9 @@ describe('LeadsPage — marquer perdu depuis la carte, la ligne et la prévision
       expect(await screen.findByText('Perdu', { selector: '.lv-badge-perdu, .kb-card *' }))
         .toBeInTheDocument()
     } else {
-      // La prévision ne compte que les leads ouverts : la carte en sort.
-      await waitFor(() => expect(screen.queryByRole('button', { name: 'Actions du lead Alpha' })).toBeNull())
+      // Avec « voir les perdus », la prévision garde la carte, grisée.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Actions du lead Alpha' })
+        .closest('.fv-ecarte')).not.toBeNull())
     }
     expect(screen.queryByPlaceholderText('Motif de perte')).toBeNull()
     expect(crmApi.getLeads.mock.calls.length).toBe(lectures)
