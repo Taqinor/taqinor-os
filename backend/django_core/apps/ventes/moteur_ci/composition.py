@@ -447,6 +447,14 @@ def _parafoudre_ac(catalogue, poles):
     return exact or repli
 
 
+def _avec_la_tension_de_la_fiche(libelle, article):
+    """D-ACAL-380 — ``libelle`` suivi de la tension assignée écrite sur la FICHE de l'article vendu
+    (« Protection DC par chaîne 1000 V »). Fiche muette ⇒ ``libelle`` au caractère près : jamais une tension
+    supposée, ni celle que l'étude calcule."""
+    tension = _f((article.get('fiche') or {}).get('prot_tension_v'))
+    return '%s %g V' % (libelle, tension) if tension and tension > 0 else libelle
+
+
 def _poste_absent(alertes, cle, libelle):
     alertes.append(_alerte(
         'POSTE_ABSENT_CATALOGUE',
@@ -483,6 +491,7 @@ def _protections_dc_et_terre(catalogue, unitaires, lignes, alertes, *,
         if article is None:
             _poste_absent(alertes, cle, libelle)
             continue
+        libelle = _avec_la_tension_de_la_fiche(libelle, article)
         if statut == 'bloquant':
             lignes.append(_ligne('protection_dc', article, libelle, None, 'u',
                                  motif=MOTIF_CHAINES_BLOQUANTES, a_confirmer=True,
