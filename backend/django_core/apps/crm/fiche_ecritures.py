@@ -3,6 +3,8 @@
 Module de type (a) de la scission : il n'importe ni ``.services`` ni un
 module racine ; ``services`` réexporte ce qu'il faut (façade).
 """
+import datetime
+
 from django.utils import timezone
 
 from core.dates import aujourd_hui_local
@@ -231,6 +233,54 @@ def facture_au_mois(montant, periodicite):
         return None
     mois = Lead.PERIODICITES_FACTURE[periodicite]
     return quantize_mad(Decimal(str(montant)) / Decimal(mois))
+
+
+def _valeur_de_parcage(champ, affichee):
+    """La valeur de colonne derrière un affichage de chatter (``_display``).
+    Lève ``ValueError`` si elle est illisible : on ne devine jamais un parcage."""
+    if affichee in (None, '', '—'):
+        return None
+    if champ == 'parc_jusqu_au':
+        return datetime.date.fromisoformat(affichee)
+    for cle, libelle in Lead._meta.get_field(champ).choices:
+        if affichee in (libelle, cle):
+            return cle
+    raise ValueError(f'{champ} illisible au chatter : {affichee!r}')
+
+
+def defaire_parcage_du_froid(lead):
+    """L5F-274 — « Annuler » un passage au Froid : ``parc_etat``,
+    ``parc_raison`` et ``parc_jusqu_au`` reprennent leur valeur d'AVANT.
+
+    À n'appeler que sur une annulation VÉRIFIÉE (LB39) et avant que le retour
+    d'étape soit journalisé. L'état d'avant vit au chatter : le PATCH du Froid
+    écrit la ligne d'étape puis une ligne par colonne de parcage changée
+    (``activity.log_changes``). Une colonne sans ligne n'avait pas changé ; une
+    colonne bougée depuis, ou une valeur illisible : rien n'est touché.
+    ``perform_update`` journalise le retour."""
+    traces = LeadActivity.objects.filter(
+        lead=lead, kind=LeadActivity.Kind.MODIFICATION)
+    mouvement = (traces.filter(field='stage')
+                 .order_by('-created_at', '-id').first())
+    if mouvement is None:
+        return
+    avant = {}
+    try:
+        for ligne in traces.filter(
+                field__in=('parc_etat', 'parc_raison', 'parc_jusqu_au'),
+                pk__gt=mouvement.pk).order_by('pk'):
+            if (ligne.bulk or ligne.field in avant or getattr(lead, ligne.field)
+                    != _valeur_de_parcage(ligne.field, ligne.new_value)):
+                raise ValueError(f'{ligne.field} a bougé depuis le Froid')
+            avant[ligne.field] = _valeur_de_parcage(ligne.field, ligne.old_value)
+    except ValueError as exc:
+        logger.warning('L5F-274 : parcage non restauré (lead #%s) : %s',
+                       lead.pk, exc)
+        return
+    if avant:
+        for champ, valeur in avant.items():
+            setattr(lead, champ, valeur)
+        lead.save(update_fields=list(avant))
 
 
 def appliquer_bascules_fiche(old, new_lead, user):

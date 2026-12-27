@@ -724,6 +724,11 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                     if refus:
                         raise ConflitEtat({'parc_raison': [refus]})
                     self._parc_raison = raison
+                # L5F-274 — annuler un passage au Froid rend aussi le parcage
+                # d'avant (voir ``update``) ; une sortie ordinaire le garde.
+                self._froid_annule = (
+                    undo and current == stage_mod.COLD
+                    and self._undo_of_last_stage_change(current, target))
         # ORDRE FONDATEUR (24/08/2026) — le GPS ne doit JAMAIS être écrasé ni
         # supplanté par l'adresse. Le Lead Workspace (LW9, draftCore.js) ne
         # PATCH déjà que les clés réellement modifiées (dirty keys) — éditer
@@ -1249,6 +1254,9 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             parquer_lead(
                 lead, self._parc_raison, None,
                 getattr(self.context.get('request'), 'user', None), journal=False)
+        if getattr(self, '_froid_annule', False):  # L5F-274
+            from .fiche_ecritures import defaire_parcage_du_froid
+            defaire_parcage_du_froid(lead)
         reprendre_cadence_si_numero_ajoute(
             lead, numero_avant, getattr(self.context.get('request'), 'user', None))
         return lead

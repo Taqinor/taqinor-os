@@ -16,6 +16,7 @@ Horloge FIXE : mercredi 23/09/2026, 10 h à Casablanca.
 """
 import datetime
 import itertools
+import unittest
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -106,6 +107,99 @@ class ParquerAuFroidTests(TestCase):
         self.assertEqual(self.lead.parc_raison, 'budget')
         self.assertEqual(self.lead.activites.filter(
             kind=LeadActivity.Kind.MODIFICATION, field='parc_raison').count(), 1)
+
+    # ── L5F-274 — « Annuler » juste après un passage au Froid ──
+    # Le corps exact de l'écran (``LeadsPage.jsx``, ``useLeadDraft.js``) :
+    # ``{stage: <étape d'avant>, undo: true}``.
+
+    def _patch(self, corps):
+        return self.api.patch(f'/api/django/crm/leads/{self.lead.pk}/', corps,
+                              format='json')
+
+    def _parcage(self):
+        self.lead.refresh_from_db()
+        return (self.lead.stage, self.lead.parc_etat, self.lead.parc_raison,
+                self.lead.parc_jusqu_au, self.lead.motif_perte, self.lead.tags)
+
+    def _touches(self):
+        self.lead.refresh_from_db()
+        return (self.lead.relance_date, list(
+            self.lead.relance_etapes.order_by('pk').values(
+                'pk', 'cadence', 'ordre', 'cle', 'canal', 'statut', 'due_at',
+                'due_date', 'note', 'outcome', 'traite_par', 'traite_le')))
+
+    def _froid_puis_annuler(self, raison):
+        etape = self.lead.stage
+        res = self._patch({'stage': stages.COLD, 'parc_raison': raison})
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data['stage'], stages.COLD)
+        res = self._patch({'stage': etape, 'undo': True})
+        self.assertEqual(res.status_code, 200, res.content)
+        return res
+
+    def test_annuler_le_froid_rend_le_parcage_vide_d_avant(self):
+        from apps.crm.cadence_reveil_saison import motif_exclu_du_contact
+        for raison in ('budget', 'concurrent'):  # nurture, puis archive
+            with self.subTest(raison=raison):
+                Lead.objects.filter(pk=self.lead.pk).update(
+                    parc_etat=None, parc_raison=None, parc_jusqu_au=None)
+                avant = self._parcage()
+                res = self._froid_puis_annuler(raison)
+                self.assertIsNone(
+                    motif_exclu_du_contact(Lead.objects.get(pk=self.lead.pk)))
+                self.assertEqual(self._parcage(), avant)
+                # L'écran ne relit pas la liste : la réponse porte déjà tout.
+                self.assertEqual(
+                    (res.data['stage'], res.data['parc_etat'],
+                     res.data['parc_raison'], res.data['parc_jusqu_au']),
+                    avant[:4])
+
+    def test_annuler_le_froid_rend_le_standby_date_d_avant(self):
+        from apps.crm.fiche_funnel import parquer_lead
+        parquer_lead(self.lead, 'plus_tard_date', datetime.date(2026, 11, 2),
+                     self.acteur)
+        avant = self._parcage()
+        self.assertEqual(avant[1:4], ('standby', 'plus_tard_date',
+                                      datetime.date(2026, 11, 2)))
+        self._froid_puis_annuler('budget')
+        self.assertEqual(self._parcage(), avant)
+
+    def test_annuler_le_froid_garde_la_raison_que_le_froid_n_a_pas_changee(self):
+        """Raison gardée d'un parcage passé (sortie ordinaire) : la remise au
+        Froid sous la même raison n'écrit aucune ligne, rien n'est à défaire."""
+        Lead.objects.filter(pk=self.lead.pk).update(
+            parc_etat='nurture', parc_raison='budget')
+        avant = self._parcage()
+        self._froid_puis_annuler('budget')
+        self.assertEqual(self._parcage(), avant)
+
+    def test_une_sortie_ordinaire_du_froid_garde_les_colonnes_de_parcage(self):
+        """Sans marqueur vérifié, rien ne change : sortie nue, recul confirmé,
+        ou « Annuler » passé la fenêtre du serveur."""
+        from apps.crm.serializers_lead import LeadSerializer
+        tard = datetime.timedelta(seconds=LeadSerializer.UNDO_WINDOW_SECONDS + 1)
+        for corps, delai in (({}, datetime.timedelta()),
+                             ({'confirme_recul': True}, datetime.timedelta()),
+                             ({'undo': True}, tard)):
+            with self.subTest(corps=corps):
+                res = self._patch({'stage': stages.COLD, 'parc_raison': 'budget'})
+                self.assertEqual(res.status_code, 200, res.content)
+                with frozen(GEL + delai):
+                    res = self._patch({'stage': stages.CONTACTED, **corps})
+                    self.assertEqual(res.status_code, 200, res.content)
+                self.assertEqual(self._parcage()[:4],
+                                 (stages.CONTACTED, 'nurture', 'budget', None))
+
+    # DÉFAUT CONNU, prouvé rouge : aucune porte publique de la cadence ne rouvre
+    # les touches fermées par le passage au Froid. Retirer le marqueur dès que
+    # la cadence l'offre (le test passera alors, et Django l'exigera).
+    @unittest.expectedFailure
+    def test_annuler_le_froid_remet_les_touches_prevues(self):
+        filet = self._filet_ouvert()
+        Lead.objects.filter(pk=self.lead.pk).update(relance_date=filet.due_date)
+        avant = self._touches()
+        self._froid_puis_annuler('budget')
+        self.assertEqual(self._touches(), avant)
 
     def test_une_etape_de_filet_ne_bloque_plus_les_reveils(self):
         filet = self._filet_ouvert()
