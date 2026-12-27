@@ -13,6 +13,7 @@ Ce qui est un montant :
   K, suffixe HT / TTC (« 5 KDH », « 900 D.H. », « 900-DH », « 900DHTTC »),
   devise entre parenthèses, « ,- » et graphies courantes de dirham
   (« 12 000 (DH) », « 1 200,- DH », « drahem 500 ») ;
+- les DEUX bornes d'une fourchette que la devise ferme (« 500 à 600 dhs ») ;
 - une somme en lettres (« cinq mille dirhams ») ou le mot de devise seul ;
 - un nombre NU qu'un VERBE d'argent gouverne directement (« paie 12 000 en
   espèces », « doit encore 3 200 ») ;
@@ -586,12 +587,48 @@ def _avec_devise(texte):
         m = AVEC_DEVISE.search(texte, max(suite, m.start() + 1))
 
 
+#: La borne BASSE d'une fourchette, juste avant la somme qui porte la devise :
+#: « 500 à », « entre 500 et », « 500- », « 500 ou ». Un tiret détaché ne lie que
+#: deux nombres du même ordre (« Onduleur 5 - 900 DH » : 5 reste).
+_BORNE_BASSE = re.compile(
+    rf"(?:(?P<entre>\bentre\s+)|(?<![\w/°])(?<!\d[.,])(?<!\w-))"
+    rf"(?P<n>\d{{1,3}}(?:[{_ESP}.]\d{{3}})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?:[{_ESP}]?(?:mille|millions?|k)\b)?"
+    rf"(?:\s+(?:(?P<a>[àa])|ou|jusqu['’][àa])\s+|[-–—]|(?P<detache>[{_ESP}]+[-–—][{_ESP}]*|[-–—][{_ESP}]+)"
+    rf"|(?(entre)\s+et\s+|(?!)))$", re.IGNORECASE)
+
+
+#: « 2 ou 3 DH 63 » : des quantités devant une référence, jugées ailleurs.
+_DES_DH = re.compile(rf"(?:[1-9]|1[0-2])[{_ESP}]DH[{_ESP}](?:{'|'.join(sorted(_CALIBRES))})(?!\d)")
+
+
+def _debut_de_fourchette(texte, debut):
+    """Le début de la fourchette dont la borne haute commence à ``debut`` (ou
+    ``debut``). Un rang, un jour, un téléphone ou un calibre (« 125 A ») n'en
+    est pas une."""
+    while True:
+        basse = _BORNE_BASSE.search(texte, max(0, debut - 60), debut)
+        haute = re.match(_NOMBRE, texte[debut:debut + 60])
+        if not basse or not haute or _DES_DH.match(texte, debut):
+            return debut
+        ici, fin = basse.span('n')
+        petit = len(basse.group('n')) <= 2
+        telephone = any(t.end() > ici for t in _TELEPHONE.finditer(texte, max(0, ici - 20), fin))
+        if (telephone or _est_une_date(texte, ici, fin)
+                or (basse.group('a') == 'A' and basse.group('n') in _CALIBRES)
+                or (petit and (_RANG.search(texte, 0, ici) or (
+                    basse.group('detache') and _valeur(basse.group('n')) * 10 < _valeur(haute.group()))))):
+            return debut
+        debut = basse.start()
+
+
 def portees(texte):
     """Les portées ``(début, fin)`` de chaque montant écrit de ``texte``,
     dans l'ordre, sans chevauchement."""
     if not isinstance(texte, str) or not texte:
         return []
-    trouvees = [(debut, fin) for debut, fin, _nombre, _m in _avec_devise(texte)] + list(_sommes_en_k(texte))
+    trouvees = list(_sommes_en_k(texte))
+    for debut, fin, _nombre, m in _avec_devise(texte):
+        trouvees.append((min(debut, _debut_de_fourchette(texte, max(debut, m.start('n')))), fin))
     for mots, lien in ((_MOT_D_ARGENT, _INTRODUIT), (_VERBE_D_ARGENT, _GOUVERNE)):
         for mot in mots.finditer(texte):
             fin = _FIN_DE_PROPOSITION.search(texte, mot.end())

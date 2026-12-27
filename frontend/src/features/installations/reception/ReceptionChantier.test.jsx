@@ -2035,6 +2035,25 @@ describe('Réception — fournir la pièce qui manque', () => {
     expect(installationsApi.getPackRemise.mock.calls.length).toBeGreaterThan(lectures)
   })
 
+  it('la pièce présente se redépose par la même route, pour qui en a le droit', async () => {
+    const NOUVELLE = 'Déposer une nouvelle version'
+    servir({}, [depot.piece, LOI])
+    installationsApi.deposerAsBuilt.mockResolvedValue({ data: depot })
+    monter()
+    expect(await screen.findByRole('button', { name: NOUVELLE })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+    const fichier = new File(['%PDF-1.4'], 'schema-v2.pdf', { type: 'application/pdf' })
+    choisir(fichier)
+    expect(await screen.findByText(depot.detail)).toBeInTheDocument()
+    expect(installationsApi.deposerAsBuilt).toHaveBeenCalledWith(101, 'schema_unifilaire', fichier)
+    expect(screen.getByRole('button', { name: NOUVELLE })).toBeEnabled()
+    cleanup()
+    servir({ peut_deposer_as_built: false }, [depot.piece, LOI])
+    monter()
+    await screen.findByText("Schéma de l'installation")
+    expect(screen.queryByRole('button', { name: NOUVELLE })).toBeNull()
+  })
+
   it('un refus du serveur se lit, le bouton reste', async () => {
     servir()
     const detail = 'Fichier trop volumineux (max 10 Mo).'

@@ -34,6 +34,30 @@ MASQUE = [
  ('Onduleur rayé, retenue de 900 DH.', 'Onduleur rayé, retenue de [x].'),
  ('Reste 8 100 DH à régler', 'Reste [x] à régler'),
 ]
+#: Une fourchette que la devise ferme : ses deux bornes sont des montants. Sans
+#: monnaie, ou quand le premier nombre est un rang ou un jour, rien ne change.
+FOURCHETTES = [
+ ('500 à 600 dhs', '[x]'), ('Compter 500 à 600 dhs de main', 'Compter [x] de main'),
+ ('500 a 600 DH', '[x]'), ('de 500 à 600 DH', '[x]'), ('entre 500 et 600 DH', '[x]'),
+ ('entre 1 500 et 2 000 dirhams', '[x]'), ('500-600 DH', '[x]'),
+ ('500 - 600 DH', '[x]'), ('500 – 600 €', '[x]'),
+ ('1 500-2 000 DH', '[x]'), ('1 500 à 2 000 DH TTC', '[x]'), ('500 ou 600 DH', '[x]'),
+ ('500 ou 600 ou 700 DH', '[x]'), ('5 à 6 mille DH', '[x]'), ('5K à 6K DH', '[x]'), ('entre 5K et 6K DH', '[x]'),
+ ('5 à 6 KDH', '[x]'), ('500 à 600 (DH)', '[x]'), ('12,50 à 13,50 DH le mètre', '[x] le mètre'),
+ ('10 à 12 panneaux', '10 à 12 panneaux'), ('6-10 mm²', '6-10 mm²'),
+ ('entre 10 et 12 modules', 'entre 10 et 12 modules'),
+ ('3 ou 4 crochets', '3 ou 4 crochets'), ('500 à 600 kWh', '500 à 600 kWh'),
+ ('Câble 6-10 mm², 900 DH', 'Câble 6-10 mm², [x]'),
+ ('10 à 12 panneaux, 500 à 600 DH', '10 à 12 panneaux, [x]'),
+ ('10 à 12 panneaux à 900 DH', '10 à 12 panneaux à [x]'),
+ ('Lot 3 à 900 DH', 'Lot 3 à [x]'), ('Livré le 15 à 900 DH', 'Livré le 15 à [x]'),
+ ('Rangée 3 - 900 DH', 'Rangée 3 - [x]'),
+ ('Onduleur 5 - 900 DH', 'Onduleur 5 - [x]'), ('Vis 8x80 à 5 DH', 'Vis 8x80 à [x]'),
+ ('Coffret DH 40 ou DH 63', 'Coffret DH 40 ou DH 63'),
+ ('Disjoncteur 125 A 900 DH', 'Disjoncteur 125 A [x]'), ('500 A 600 DH', '[x]'),
+ ('06 61 23 45 67 ou 900 DH', '06 61 23 45 67 ou [x]'),
+ ('Rangée 12\n- 900 DH', 'Rangée 12\n- [x]'),
+]
 LISIBLE = [
  'Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
  'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567', 'remise en état de 4 chevrons',
@@ -739,6 +763,11 @@ class MarquesDeMonnaieTests(SimpleTestCase):
         for phrase in REFERENCES_D_APPAREIL:
             with self.subTest(phrase=phrase):
                 self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), phrase)
+
+    def test_les_deux_bornes_d_une_fourchette_en_monnaie_sont_masquees(self):
+        for phrase, attendu in FOURCHETTES:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), attendu)
 
     def test_nombre_nu_fige_en_attendant_la_decision_du_fondateur(self):
         # Décision fondateur en attente : ne pas lire cette table comme une règle.
