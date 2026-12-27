@@ -907,8 +907,8 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
       const b = m.geometry.boundingBox!;
       return [b.min.x, b.min.y, b.max.x, b.max.y].map((v) => Math.round(v * 100) / 100 + 0);
     };
-    expect(boite([])).toEqual([-0.4, -0.4, 10.4, 6]);
-    expect(boite([[[10, 0], [20, 0], [20, 6], [10, 6]]])).toEqual([-0.4, -0.4, 10, 6]); // un pan accolé à l’est
+    expect(boite([])).toEqual([-0.4, -0.4, 10.4, 5.94]);
+    expect(boite([[[10, 0], [20, 0], [20, 6], [10, 6]]])).toEqual([-0.4, -0.4, 10, 5.94]); // un pan accolé à l’est
     expect(avantToit(pan, plan, [], null)).toBeNull();
   });
 });

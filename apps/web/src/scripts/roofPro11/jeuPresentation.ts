@@ -104,10 +104,11 @@ export function hauteurMurClient(h: Pick<HauteurExtrusion, 'hauteurM' | 'origine
 /** Débord et épaisseur de l'avant-toit (m) : décor, jamais une mesure (aucune surface ni aucun panneau n'en dépend). */
 export const DEBORD_TOIT_M = 0.4;
 const EPAISSEUR_DEBORD_M = 0.14;
+const RETRAIT_FAITAGE_M = 0.06;
 type Pt = readonly [number, number];
 
-/** Le contour débordé de `debord` mètres vers l'extérieur sur les arêtes que `libre` accepte (les autres ne bougent pas). */
-export function contourDeborde(ring: readonly Pt[], debord: number, libre: (milieu: Pt, normale: Pt) => boolean): [number, number][] {
+/** Le contour dont chaque arête est poussée vers l'extérieur de `debord(milieu, normale)` mètres (négatif : vers l'intérieur). */
+export function contourDeborde(ring: readonly Pt[], debord: (milieu: Pt, normale: Pt) => number): [number, number][] {
   const n = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.length - 1 : ring.length;
   const pts = ring.slice(0, n);
   const aire = pts.reduce((t, [x, y], i) => t + x * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * y, 0);
@@ -116,7 +117,7 @@ export function contourDeborde(ring: readonly Pt[], debord: number, libre: (mili
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const t: Pt = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
     const normale: Pt = aire >= 0 ? [t[1], -t[0]] : [-t[1], t[0]];
-    const d = libre([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], normale) ? debord : 0;
+    const d = debord([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], normale);
     return { a: [a[0] + normale[0] * d, a[1] + normale[1] * d] as Pt, t, normale, d };
   });
   return pts.map((p, i) => {
@@ -130,14 +131,13 @@ export function contourDeborde(ring: readonly Pt[], debord: number, libre: (mili
 }
 
 /** L'avant-toit d'un pan en pente montré au client : une dalle mince, dans le plan du pan, qui dépasse des murs à l'égout et aux
- *  rampants. Rien au faîtage ni sur une arête partagée avec un autre pan (`voisins`). `null` hors présentation. */
+ *  rampants. En retrait au faîtage (son chant y dessinait un trait sombre), rien sur une arête partagée avec un autre pan (`voisins`). `null` hors présentation. */
 export function avantToit(ring: readonly Pt[], plan: { azimutDeg: number; penteDeg: number; dessus: (x: number, y: number) => number },
   voisins: readonly (readonly Pt[])[], teintes: { dalle: number } | null): THREE.Mesh | null {
   if (!teintes || ring.length < 3) return null;
   const az = plan.azimutDeg * DEG2RAD;
   const amont: Pt = [-Math.sin(az), -Math.cos(az)];
-  const bord = contourDeborde(ring, DEBORD_TOIT_M, ([x, y], n) => n[0] * amont[0] + n[1] * amont[1] < 0.5
-    && !voisins.some((r) => dansAnneau(r as [number, number][], x + n[0] * DEBORD_TOIT_M, y + n[1] * DEBORD_TOIT_M)));
+  const bord = contourDeborde(ring, ([x, y], n) => (n[0] * amont[0] + n[1] * amont[1] >= 0.5 ? -RETRAIT_FAITAGE_M : voisins.some((r) => dansAnneau(r as [number, number][], x + n[0] * DEBORD_TOIT_M, y + n[1] * DEBORD_TOIT_M)) ? 0 : DEBORD_TOIT_M));
   const [x0, y0] = ring[0];
   const z0 = plan.dessus(x0, y0) - 0.005; // au ras de la dalle, au-dessus du haut des murs : aucun filet de mur ne perce au bord du toit
   const z = (x: number, y: number) => z0 + Math.tan(plan.penteDeg * DEG2RAD) * ((x - x0) * amont[0] + (y - y0) * amont[1]);
