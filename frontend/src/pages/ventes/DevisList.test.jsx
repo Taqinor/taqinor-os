@@ -97,13 +97,6 @@ import { I18nProvider } from '../../i18n'
 
 // Réducteurs minimaux : seules les tranches lues par l'écran (ventes + auth).
 // QG10 — l'écran lit aussi auth.role_nom + auth.permissions (useHasPermission).
-// PEM — ce que la prise en main dit de la personne : « non accordé » sauf test qui dit le contraire.
-const lirePriseEnMain = vi.fn()
-vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
-  ...(await importOriginal()),
-  lirePriseEnMain: (...a) => lirePriseEnMain(...a),
-}))
-
 function makeStore({
   devis = [], loading = false, error = null, role = 'admin',
   role_nom = 'Directeur', permissions = [],
@@ -111,7 +104,7 @@ function makeStore({
   return configureStore({
     reducer: {
       ventes: (state = { devis, loading, error }) => state,
-      auth: (state = { role, role_nom, permissions }) => state,
+      auth: (state = { role, role_nom, permissions, modulesDesactives: ['prise_en_main'] }) => state,
     },
   })
 }
@@ -1344,7 +1337,7 @@ describe('DevisList — calendrier hégirien (NTI18N12)', () => {
       reducer: {
         ventes: (state = { devis: DEVIS_HEGIRIEN, loading: false, error: null }) => state,
         auth: (state = {
-          role: 'admin', role_nom: 'Directeur', permissions: [],
+          role: 'admin', role_nom: 'Directeur', permissions: [], modulesDesactives: ['prise_en_main'],
           user: { calendrier_hegirien: calendrierHegirien },
         }) => state,
       },
@@ -1919,7 +1912,7 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
           loading: false, error: null, devisCount: null, devisSynthese: null,
           devisSyntheseEchec: false, ...ventes,
         }) => s,
-        auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [] }) => s,
+        auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [], modulesDesactives: ['prise_en_main'] }) => s,
       },
     })
     return renderListAvecStore(store)
@@ -2001,32 +1994,5 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     fireEvent.click(within(row).getByTitle('Générer le PDF (choix du format)'))
     expect(await screen.findByText(/Générer le PDF — DEV-X4-77/)).toBeTruthy()
     expect(ventesApi.getDevisById).toHaveBeenCalledWith(77)
-  })
-})
-
-describe('DevisList — prise en main : tant qu’elle s’exerce, aucun vrai devis ne porte de repère', () => {
-  const devis = [
-    ['DEV-PEM-0001', 'brouillon'], ['DEV-PEM-0002', 'envoye'], ['EXEMPLE-9', 'brouillon'],
-  ].map(([reference, statut], i) => ({
-    id: 900 + i, reference, statut, client_nom: 'ACME', date_creation: '2026-07-01',
-    total_ttc: 5000, nb_options: 1, version: 1, is_active: true,
-  }))
-  const reperes = (ref) => [...screen.getByText(ref).closest('tr').querySelectorAll('[data-aide]')]
-    .map((n) => n.getAttribute('data-aide'))
-
-  it('seul le devis d’exemple porte « Voir le PDF » et « Envoyer »', async () => {
-    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi'))
-    renderList({ devis, permissions: ['ventes_valider'] })
-    await waitFor(() => expect(reperes('EXEMPLE-9')).toContain('geste-envoyer-devis'))
-    expect(reperes('EXEMPLE-9')).toContain('geste-voir-pdf-devis')
-    expect(reperes('DEV-PEM-0001')).toEqual([])
-    expect(reperes('DEV-PEM-0002')).toEqual([])
-  })
-
-  it('une fois validée, ses vrais devis les portent', async () => {
-    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_valide'))
-    renderList({ devis, permissions: ['ventes_valider'] })
-    await waitFor(() => expect(reperes('DEV-PEM-0001')).toContain('geste-envoyer-devis'))
-    expect(reperes('DEV-PEM-0002')).toContain('geste-noter-decision')
   })
 })

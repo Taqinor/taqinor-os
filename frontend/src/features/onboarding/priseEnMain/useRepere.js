@@ -10,5 +10,5 @@ const eteinte = () => null
 export default function useRepere() {
   const allumee = useFonctionAllumee()
   const moi = useMoi(allumee ? lirePriseEnMain : eteinte)
-  return (ancre, exemple) => (exemple || moi === null || moi?.pret ? ancre : undefined)
+  return (ancre, exemple) => (exemple || !allumee || moi === null || moi?.pret ? ancre : undefined)
 }
