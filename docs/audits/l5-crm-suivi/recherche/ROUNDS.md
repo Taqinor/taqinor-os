@@ -20,14 +20,20 @@ Au plus trois agents locaux à la fois. Budget de recherches web écrit par lane
 |---|---|---|---|
 | Z1 | Recontrôle par un agent neuf (opus) de R1, R2, R5 | rendu | 104 constats jugés : 82 confirmés, 18 en partie, 1 faux, 3 illisibles ; 5 à retirer, 18 à réécrire |
 | Z2 | Gestes comptés chez Close, HubSpot, Pipedrive, Salesloft | rendu | 13 constats ; personne ne fait saisir « sans réponse » ; déduit de la documentation, aucun outil essayé |
-| Z3 | Petites équipes, soirs et week-ends, réponses hors plan | en cours | |
-| Z5 | Recontrôle par un agent neuf (opus) de R6, R7 et d'une part de R4 | en cours | |
+| Z3 | Petites équipes, soirs et week-ends, réponses hors plan | rendu | environ un tiers de neuf (limites et déductions) ; aucun effet mesuré ; aucune voix d'installateur solaire |
+| Z5 | Recontrôle par un agent neuf (opus) de R6, R7 et d'une part de R4 | rendu | 74 affirmations : 67 confirmées, 5 déformées, 2 illisibles ; deux textes sous le contraste exigé en thème clair |
 
 ## Round 3 — zones encore minces
 | Lane | Sujet | État | Neuf |
 |---|---|---|---|
-| Z6 | Outils centrés WhatsApp gestes comptés, « Annuler » après un geste, états de la file, qualité des issues saisies | en cours | |
-| Z4 | Beauté jugée à l'œil : nos écrans à côté d'écrans de référence nommés | à lancer | |
+| Z6 | Outils centrés WhatsApp gestes comptés, « Annuler » après un geste, états de la file, qualité des issues saisies | rendu | 7 thèmes nouveaux |
+| Z4 | Nos écrans mesurés dans le navigateur (la comparaison à l'œil avec des références n'a pas pu être faite : relecteur sans navigateur) | rendu en partie | 3 thèmes nouveaux : file entière dessinée d'un coup, ligne de 117 px (211 px et plus au téléphone), file jamais visible à l'ouverture |
+
+## Round 4 — deux sujets du périmètre presque absents des rounds 1 à 3
+| Lane | Sujet | État | Neuf |
+|---|---|---|---|
+| Z7 | Le script d'appel à l'écran | en cours | |
+| Z8 | Le passage d'étape déclenché par le suivi ; le contrôle du suivi pour une très petite équipe | en cours | |
 
 ## Contre-lecture (agent neuf, opus)
 
