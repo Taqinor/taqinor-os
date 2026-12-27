@@ -450,6 +450,89 @@ class ReceptionAbimesTests(_Gestes, TestCase):
         self.assertEqual((refus.status_code, point), (409, None), refus.content)
         self.assertIn('T4 déjà en stock', refus.data['detail'])
 
+    def _surplus_numerote(self, porte, decision, puis_annuler=True):
+        """12 numéros comptés pour 10 attendus, par « Recevoir » ou par un
+        brouillon confirmé, puis la décision et l'annulation : les états lus."""
+        numeros = [f'{porte}-{decision}-{puis_annuler}-{i:02d}' for i in range(12)]
+        bc, ligne, produit = self._bcf(10)
+
+        def etat(rid):
+            lue = self._lire(rid)
+            return (
+                lue['statut'], [li['quantite_appliquee'] for li in lue['lignes']],
+                [len(li['numeros_serie'] or []) for li in lue['lignes']],
+                [t['en_trop'] for t in lue['trop_recu']], self._stock(produit),
+                sorted(n[-2:] for n in series_en_stock(self.company, produit.pk, numeros)))
+
+        if porte == 'recevoir':
+            recue = self._recevoir_series(bc, ligne, numeros)
+            self.assertEqual(recue.status_code, 200, recue.content)
+            rid = recue.data['reception']['id']
+        else:
+            rid = self._brouillon(bc, ligne, 12, numeros_serie=numeros).data['id']
+            confirmee = self.api.post(f'{BASE}/receptions-fournisseur/{rid}/confirmer/', {}, format='json')
+            self.assertEqual(confirmee.status_code, 200, confirmee.content)
+        reception = ReceptionFournisseur.objects.get(pk=rid)
+        point = PointAVerifier.objects.get(reception=reception)
+        self.assertEqual(trop_recu._numeros_du_surplus(point, reception), numeros[10:])
+        self.assertIn(f'non enregistrés : {numeros[10]}, {numeros[11]}', reception.note)
+        etats = [etat(rid)]
+        trancher(point, decision, self.user)
+        etats.append(etat(rid))
+        if puis_annuler:
+            annulee = self.api.post(f'{BASE}/receptions-fournisseur/{rid}/annuler/', {}, format='json')
+            # Gardé en stock : l'annulation est refusée, par les deux portes.
+            self.assertEqual(annulee.status_code, 409 if decision == 'garder' else 200, annulee.content)
+            etats.append(etat(rid))
+        return etats
+
+    def test_un_brouillon_au_surplus_numerote_se_confirme(self):
+        for decision in ('garder', 'rendre'):
+            brouillon = self._surplus_numerote('brouillon', decision)
+            self.assertEqual(brouillon, self._surplus_numerote('recevoir', decision), decision)
+            self.assertEqual(brouillon[0][1:5], ([10], [10], [2], 10))
+            self.assertEqual(len(brouillon[1][5]), 12 if decision == 'garder' else 10)
+
+    def test_annuler_un_brouillon_confirme_au_surplus_en_attente(self):
+        etats = []
+        for porte in ('brouillon', 'recevoir'):
+            numeros = [f'{porte}-{i:02d}' for i in range(12)]
+            bc, ligne, produit = self._bcf(10)
+            if porte == 'recevoir':
+                rid = self._recevoir_series(bc, ligne, numeros).data['reception']['id']
+            else:
+                rid = self._brouillon(bc, ligne, 12, numeros_serie=numeros).data['id']
+                self.api.post(f'{BASE}/receptions-fournisseur/{rid}/confirmer/', {}, format='json')
+            annulee = self.api.post(f'{BASE}/receptions-fournisseur/{rid}/annuler/', {}, format='json')
+            self.assertEqual(annulee.status_code, 200, annulee.content)
+            point = PointAVerifier.objects.get(reception_id=rid)
+            if point.regle_le is None:
+                with self.assertRaises(ConflitEtat):
+                    trancher(point, 'garder', self.user)
+            etats.append((self._stock(produit), self._en_route(produit), point.decision,
+                          point.regle_le is None,
+                          sorted(n[-2:] for n in series_en_stock(self.company, produit.pk, numeros))))
+        self.assertEqual(etats[0], etats[1])
+        self.assertEqual(etats[0][:2], (0, 10))
+
+    def test_brouillon_aux_numeros_au_dela_du_compte_refuse(self):
+        bc, ligne, produit = self._bcf(10)
+        forme = FORME['refus_de_numero']['trop_de_numeros_400']
+
+        def refuse(reponse):
+            self.assertEqual(reponse.status_code, 400, reponse.content)
+            self.assertEqual((reponse.data['produit'], reponse.data['numero']), (produit.pk, 'N3'))
+            self.assertEqual(reponse.data['detail'], reponse.data['lignes'][0])
+            self.assertEqual(set(reponse.data) - {'error', 'lignes'}, set(forme))
+
+        refuse(self._brouillon(bc, ligne, 2, numeros_serie=['N1', 'N2', 'N3']))
+        self.assertEqual(ReceptionFournisseur.objects.filter(bon_commande=bc).count(), 0)
+        rid = self._brouillon(bc, ligne, 2, numeros_serie=['N1', 'N2']).data['id']
+        avant = self._lire(rid)
+        refuse(self._corriger(rid, {'numero_bon': 'BL-9', 'lignes': [
+            {'ligne_commande': ligne.pk, 'quantite': 2, 'numeros_serie': ['N1', 'N2', 'N3']}]}))
+        self.assertEqual(self._lire(rid), avant)
+
     def test_le_refus_de_numero_dit_l_article_et_le_numero(self):
         forme = json.loads((Path(__file__).parent / 'contract_samples' / 'reception_abimes.json').read_text(
             encoding='utf-8'))['refus_de_numero']
