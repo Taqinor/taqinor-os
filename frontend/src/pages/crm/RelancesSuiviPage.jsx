@@ -287,8 +287,11 @@ export default function RelancesSuiviPage() {
   // que pour un onglet ou un filtre qui change.
   // La fenêtre (onglet, responsable) des lignes réellement servies.
   const servie = useRef(null)
+  const demande = useRef(0) // seule la DERNIÈRE demande a le droit d'écrire l'écran
   const charger = ({ enPlace: demandeEnPlace = false } = {}) => {
     let active = true
+    const numero = ++demande.current
+    const perimee = () => !active || numero !== demande.current
     const { date_debut, date_fin } = bornes
     const fenetre = `${onglet}|${owner}`
     // « En place » n'a de sens que sur des lignes de CETTE fenêtre.
@@ -301,7 +304,7 @@ export default function RelancesSuiviPage() {
     if (owner) params.owner = owner
     crmApi.getRelanceEtapesSuivi(params)
       .then((r) => {
-        if (!active) return
+        if (perimee()) return
         servie.current = fenetre
         setDonnees(r.data)
         setPasAJour(false)
@@ -318,10 +321,10 @@ export default function RelancesSuiviPage() {
       // de NOUVELLE fenêtre (onglet, responsable) tombe en erreur : les
       // lignes de l'ancienne fenêtre ne répondraient pas à la question posée.
       .catch(() => {
-        if (!active) return
+        if (perimee()) return
         if (enPlace) setPasAJour(true); else setErreur(true)
       })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => { if (!perimee()) setLoading(false) })
     return () => { active = false }
   }
 
