@@ -148,17 +148,34 @@ class AtomicIdempotentTests(TestCase):
         self.assertEqual(self._nb(), 1)
 
     def test_reservation_en_cours_bloque_un_second_post(self):
-        """Réservation présente et non terminée -> ``creer()`` ne s'exécute pas."""
+        """Une requête identique tourne dans un autre processus -> ``creer()`` ne s'exécute pas. Lot 91, N3
+        (L90I-2) — ce processus tué (l'écran a reçu une 502), le même geste passe tout de suite : il restait refusé
+        « déjà en cours » un quart d'heure."""
+        from django.db import connection
+
         from apps.ventes.views.devis_edition import DevisEditionActionsMixin
+        from core import idempotency
 
         self._reservation('agnr40-en-cours')
+        autre = connection.copy()  # la connexion de l'autre processus
+        self.addCleanup(autre.close)
+        with patch.object(idempotency, 'connection', autre):
+            verrou = idempotency._prendre_verrou(self.company, self._endpoint(), 'agnr40-en-cours')
+        idempotency._VERROUS_TENUS.discard(verrou)  # un autre processus : le nôtre n'en sait rien
+        cle = {'HTTP_IDEMPOTENCY_KEY': 'agnr40-en-cours'}
         with patch.object(DevisEditionActionsMixin, '_creer_atomique') as creer:
-            r = self.api.post(URL, self._corps(), format='json',
-                              HTTP_IDEMPOTENCY_KEY='agnr40-en-cours')
+            r = self.api.post(URL, self._corps(), format='json', **cle)
         self.assertEqual(r.status_code, 409, r.content)
         self.assertEqual(r.json()['code'], 'idempotency_en_cours')
         creer.assert_not_called()
         self.assertEqual(self._nb(), 0)
+        with connection.cursor() as curseur:  # le processus est tué
+            curseur.execute('SELECT pg_terminate_backend(%s, 5000)', [autre.connection.info.backend_pid])
+        repris = self.api.post(URL, self._corps(), format='json', **cle)
+        self.assertIn(repris.status_code, (200, 201), repris.content)
+        self.assertEqual(self.api.post(URL, self._corps(), format='json', **cle).json()['id'], repris.json()['id'])
+        self.assertEqual(self._nb(), 1)
+        self.assertEqual(idempotency._VERROUS_TENUS, set())
 
     def test_corps_different_pendant_reservation_409_conflit(self):
         self._reservation('agnr40-en-cours-autre')
