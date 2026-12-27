@@ -132,6 +132,22 @@ function montrerLaConsigne(coque, hautTiroir, pose) {
   return centre.scrollTop
 }
 
+/* B43 — tiroir déplié sur un dessin neuf : il couvrait toute la consigne. Rend la place (px, depuis le haut du corps) qu'il lui laisse
+   (`--cal-consigne-place`, feuille 56). Elle ne fait que grandir tant que le tiroir reste déplié : la consigne, replacée dans la
+   place gagnée, ne la fait pas osciller. En Expert la carte est dans le flux : le centre amène la consigne en haut, une fois. */
+function placePourLaConsigne(coque, prise) {
+  const corps = coque.querySelector('.cal-coque-corps')?.getBoundingClientRect()
+  const consigne = coque.querySelector('#rp9-etat-vide:not([hidden])')
+  if (!corps || !consigne || !(consigne.getBoundingClientRect().height > 0)) return prise
+  const expert = coque.getAttribute('data-expert') === '1'
+  if (expert && prise > 0) return prise
+  if (expert) {
+    const centre = coque.querySelector('.cal-coque-centre')
+    if (centre) centre.scrollTop += consigne.getBoundingClientRect().top - centre.getBoundingClientRect().top - ECART_PX
+  }
+  return Math.max(prise, Math.ceil(consigne.getBoundingClientRect().bottom + ECART_PX - corps.top))
+}
+
 function usePlacementTelephone(ref) {
   useEffect(() => {
     const coque = ref.current?.closest?.('.cal-coque')
@@ -139,6 +155,7 @@ function usePlacementTelephone(ref) {
     let image = 0
     let scene = null
     let defile = 0 // B20 : le défilement posé pour montrer la consigne ; `null` après un geste (la vue appartient à la personne)
+    let place = 0 // B43 : la place laissée à la consigne au-dessus du tiroir déplié
     let ajout = 0 // Lot 52 (choix 2) : les px ajoutés au corps quand la boîte se déclare trop petite
     const cache = {}
     const observees = new Set()
@@ -153,6 +170,7 @@ function usePlacementTelephone(ref) {
       attribut('data-pl', null); attribut('data-pl-libre', null); attribut('data-pl-toit-min', null)
       attribut('data-pl-trop-petit', null); variable(coque, '--cal-pl-corps', null); ajout = 0
       for (const nom of NOMS_PIECES) { attribut(`data-pl-${nom}`, null); variable(el, `--cal-pl-${nom}`, null) }
+      variable(coque, '--cal-consigne-place', null); place = 0
       variable(el, '--cal-statut-bande', null); variable(el, '--cal-pl-dessous', null)
     }
     const poserPile = (p) => {
@@ -243,6 +261,8 @@ function usePlacementTelephone(ref) {
       attribut('data-pl-toit-min', pl.toitMinimal ? '1' : '0')
       attribut('data-pl', '1')
       if (defile != null && !deplie) defile = montrerLaConsigne(coque, tiroir?.height > 0 ? tiroir.top : rs.bottom, defile)
+      place = deplie ? placePourLaConsigne(coque, place) : 0
+      variable(coque, '--cal-consigne-place', place > 0 ? `${place}px` : null)
       // La pile dans la zone libre : entre la bande du haut et celle du bas, au-dessus du tiroir (sans boussole : la feuille 56
       // la tait au téléphone hors plein écran, R43-6).
       const rc = commandes()

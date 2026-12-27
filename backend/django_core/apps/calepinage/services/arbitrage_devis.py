@@ -41,6 +41,11 @@ GESTE_BATTERIE_ABSENTE = ('« Garder le devis » désigne cette batterie dans le
 GESTE_BATTERIE_ABSENTE_A_LA_MAIN = ('Le devis ne désigne pas une batterie unique du catalogue : choisissez-la à '
                                     'l’étape Électrique, ou gardez le calepinage puis mettez à jour le devis : elle en '
                                     'sera retirée.')
+#: Lot 90 (B46) — l'onduleur du calepinage est hybride : la mise à jour garde la batterie (D-ACAL-159), le geste
+#: ne promet donc pas de la retirer.
+SANS_BATTERIE_IMPOSSIBLE = ('L’onduleur désigné au calepinage (« %s ») est hybride : le devis le vend avec une '
+                            'batterie. Pour un projet sans batterie, désignez d’abord un onduleur réseau à l’étape '
+                            'Électrique.')
 AUCUNE_BATTERIE = 'aucune batterie'
 
 PHRASE = ('Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : %s. Le contrôle électrique '
@@ -372,7 +377,7 @@ def ecarts_avec_le_devis(calepinage, user):
         return servi
     if not lit_les_devis(user):
         return {**servi, 'motif': MOTIF_LECTURE_VENTES}
-    ecarts = _ecarts(calepinage, devis)
+    ecarts = _dire_l_hybride(calepinage, devis, _ecarts(calepinage, devis))
     return {**servi, 'ecarts': _avec_caracteristiques(calepinage.company, ecarts),
             'devis': {'id': devis.pk, 'reference': devis.reference},
             'phrase': _phrase(ecarts), 'jeton': _jeton(ecarts),
@@ -476,21 +481,52 @@ def _choix_par_article(ecarts, garde):
     return dict(garde)
 
 
-def _refuser_l_hybride_sans_batterie(calepinage, ecarts, choix):
-    """Un choix MÊLÉ qui garde l'onduleur hybride d'un côté et l'absence de batterie de l'autre : la mise à jour
-    composerait une batterie quand même (D-ACAL-159). On le dit avant, au lieu de ne pas suivre le choix."""
+def _hybride(company, identifiant):
+    """Le nom du produit ``identifiant`` quand c'est un onduleur hybride de la société, sinon ``None``."""
     from .produits_de_page import get_produit_scoped, specs_for_produit
     from .ratio_devis import famille_de_l_onduleur, onduleur_designe_est_hybride
 
+    produit = get_produit_scoped(company, identifiant) if identifiant not in (None, '') else None
+    hybride = produit is not None and onduleur_designe_est_hybride(
+        specs_for_produit(produit), produit.nom, famille_de_l_onduleur(produit))
+    return produit.nom if hybride else None
+
+
+def _hybride_mis_au_devis(calepinage, devis):
+    """Lot 90 (B46) — le nom de l'hybride désigné que la mise à jour de CE devis pose avec une batterie
+    (D-ACAL-159) ; ``None`` quand le devis ne suit pas les désignations."""
+    from .devis import _onduleur_designe, devis_suit_les_designations
+
+    if devis is None or not devis_suit_les_designations(devis):
+        return None
+    return _hybride(calepinage.company, (_onduleur_designe(calepinage) or {}).get('produit_id'))
+
+
+def _dire_l_hybride(calepinage, devis, ecarts):
+    """Le geste de la batterie que seul le devis porte, sans promettre un retrait que la mise à jour ne fera pas."""
+    seule = [ecart for ecart in ecarts if ecart['element'] == 'batterie' and ecart['calepinage'] is None]
+    hybride = _hybride_mis_au_devis(calepinage, devis) if seule else None
+    for ecart in seule if hybride else ():
+        suite = SANS_BATTERIE_IMPOSSIBLE % hybride
+        ecart['geste'] = f'{GESTE_BATTERIE} {suite}' if ecart['reprise_possible'] else suite
+    return ecarts
+
+
+def _refuser_l_hybride_sans_batterie(calepinage, ecarts, choix):
+    """Un choix qui garde un onduleur hybride et l'absence de batterie : la mise à jour composerait une batterie
+    quand même (D-ACAL-159). On le dit avant, au lieu de ne pas suivre le choix. Lot 90 (B46) : y compris quand
+    l'onduleur n'est pas en écart, ou que les deux viennent du calepinage."""
     vus = {ecart['element']: ecart for ecart in ecarts}
-    if (not {'onduleur', 'batterie'} <= set(vus) or choix['onduleur'] == choix['batterie']
-            or vus['batterie'][choix['batterie']] is not None):
+    if 'batterie' not in vus or vus['batterie'][choix['batterie']] is not None:
         return
-    garde = vus['onduleur'][choix['onduleur']] or {}
-    produit = get_produit_scoped(calepinage.company, garde['produit']) if garde.get('produit') else None
-    if produit is not None and onduleur_designe_est_hybride(specs_for_produit(produit), produit.nom,
-                                                            famille_de_l_onduleur(produit)):
-        raise ArbitrageRefuse(MESSAGE_HYBRIDE_SANS_BATTERIE % produit.nom, champ='garde')
+    if 'onduleur' in vus and choix['onduleur'] != choix['batterie']:
+        nom = _hybride(calepinage.company, (vus['onduleur'][choix['onduleur']] or {}).get('produit'))
+        if nom:
+            raise ArbitrageRefuse(MESSAGE_HYBRIDE_SANS_BATTERIE % nom, champ='garde')
+    elif choix['batterie'] == GARDER_CALEPINAGE:
+        nom = _hybride_mis_au_devis(calepinage, _brouillon_a_arbitrer(calepinage))
+        if nom:
+            raise ArbitrageRefuse(SANS_BATTERIE_IMPOSSIBLE % nom, champ='garde')
 
 
 @transaction.atomic

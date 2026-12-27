@@ -719,7 +719,7 @@ describe('ACAL712 — carte chaîne touchée par l’ombre', () => {
 describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)', () => {
   const resultat = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat'))
   const entree = () => structuredClone(exempleContrat('calepinage', 'calepinage_entree_electrique'))
-  const configs = () => structuredClone(exempleContrat('calepinage', 'calepinage_configurations_onduleur'))
+  const configs = () => JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_configurations_onduleur')).replaceAll('"produit_id":42', '"produit_id":901')) // 901 : l'onduleur de l'entrée
   const pret = (controles) => {
     const p = structuredClone(exempleContrat('calepinage', 'calepinage_pret_a_envoyer'))
     if (controles) p.controles = controles

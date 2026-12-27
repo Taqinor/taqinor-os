@@ -1205,9 +1205,13 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     expect(within(within(carte).getByTestId('cal-ecart-panneau')).getAllByRole('radio')[0]).toBeDisabled() // le dessin fait foi
     const bouton = within(carte).getByRole('button', { name: BOUTON })
     expect(bouton).toBeDisabled()
+    const [nomOnduleur, ...autres] = ECARTS.ecarts.map((e) => e.libelle)
+    expect(bouton).toHaveAccessibleDescription(new RegExp(`: ${[nomOnduleur, ...autres].join(', ')}\\.$`)) // B45
     fireEvent.click(within(onduleur).getAllByRole('radio')[0])
     expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAccessibleDescription(new RegExp(`: ${autres.join(', ')}\\.$`))
     cocher(carte, 1)
+    expect(bouton).not.toHaveAccessibleDescription()
     fireEvent.click(within(onduleur).getAllByRole('radio')[0]) // l’onduleur du devis, le reste du calepinage
     fireEvent.click(bouton)
     expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument() // la mise à jour est relancée
@@ -1427,6 +1431,18 @@ describe('BoutonDevis — attente et succès', () => {
     vue.unmount()
     redireSuccesDevis(DETAIL.id) // l'atelier rechargé
     expect(sessionStorage.getItem(cle)).toBeNull()
+  })
+
+  it('lot 90 (B46) — la mise à jour n’a touché aucune ligne : elle n’est jamais annoncée « mis à jour »', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU })
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({
+      data: { inchange: false, avertissements: [], lignes_modifiees: 0, lignes_ajoutees: 0 } })
+    monter({ onRecharger: vi.fn() })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    await userEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+    const cle = `taqinor.calepinage.succes-devis.${DETAIL.id}`
+    await waitFor(() => expect(sessionStorage.getItem(cle)).toContain('aucune ligne n’a changé'))
+    expect(sessionStorage.getItem(cle)).not.toContain('mis à jour')
   })
 
   it('P98-04 — l’aperçu dit l’étude avant → après ; une valeur inconnue s’écrit « à confirmer par la simulation »', async () => {

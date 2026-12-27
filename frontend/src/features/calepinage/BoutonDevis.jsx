@@ -1090,7 +1090,7 @@ function BoutonDevisCalepinageRendu({
       return
     }
     // P98-06 — le succès se dit, avant tout rechargement.
-    const phraseSucces = phraseSuccesDevis(apercuConfirme.current, data.version_creee)
+    const phraseSucces = phraseSuccesDevis(apercuConfirme.current, data.version_creee, data)
     // Lot 69 — une version 2 créée (devis envoyé) se dit toujours, avec sa référence et son lien.
     const version = data.version_creee && typeof data.version_creee === 'object' ? data.version_creee : null
     const phraseVersion = typeof version?.message === 'string' && version.message.trim() ? [version.message] : []

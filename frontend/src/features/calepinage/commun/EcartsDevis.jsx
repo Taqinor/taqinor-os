@@ -91,6 +91,7 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   const garde = ecarts.every((e) => cotes[e.element])
     ? Object.fromEntries(ecarts.map((e) => [e.element, cotes[e.element]])) : null
   const bloque = desactive || enCours
+  const manquants = ecarts.filter((e) => !cotes[e.element]).map((e) => e.libelle)
 
   const choisir = async () => {
     if (enCours || !garde) return
@@ -151,9 +152,15 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
       </ul>
       {ecarts.length > 0 && !rienDeNeuf && (
         <button type="button" disabled={bloque || !garde} onClick={choisir}
+          aria-describedby={manquants.length ? `${titre}-manque` : undefined}
           className="min-h-[44px] rounded-md border border-border px-3 text-sm font-semibold text-foreground disabled:opacity-60">
           {ecarts.some((e) => suitLaMiseAJour(e.element)) ? 'Garder ce choix et mettre à jour' : 'Garder ce choix'}
         </button>
+      )}
+      {manquants.length > 0 && (
+        <p id={`${titre}-manque`} className="text-xs text-muted-foreground">
+          {`Pour continuer, choisissez le devis ou le calepinage pour : ${manquants.join(', ')}.`}
+        </p>
       )}
       {refus && <p role="alert" className="text-destructive">{refus}</p>}
     </section>
