@@ -995,6 +995,11 @@
   gap: 0.75rem;
 }
 
+/* La carte Conception vit sous les onglets : un peu d'air quand elle est là. */
+.lw-context-conception:not(:empty) {
+  margin-top: 0.75rem;
+}
+
 /* Onglet Activités : bouton « Appliquer un plan » au-dessus du panneau. */
 .lw-context-activites-head {
   margin-bottom: 0.5rem;

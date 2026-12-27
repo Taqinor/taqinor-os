@@ -9,6 +9,8 @@ import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { BrowserRouter, useLocation, useSearchParams } from 'react-router-dom'
 import recordsApi from '../../../api/recordsApi'
+import ventesApi from '../../../api/ventesApi'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 expect.extend(axeMatchers)
 
@@ -285,5 +287,36 @@ describe('Rail de droite — ce qu’il transmet et ce qu’il écoute', () => {
     window.dispatchEvent(new CustomEvent('lw:open-note-composer'))
     await waitFor(() => expect(document.activeElement).toHaveClass('chatter-note-input'))
     expect(screen.getByRole('tab', { name: 'Historique' })).toHaveAttribute('data-state', 'active')
+  })
+})
+
+// La conception arrive du réseau APRÈS la zone de note : sa carte ne doit rien
+// pousser. jsdom ne mesure pas de hauteur ; on lit l'ordre dans la page.
+describe('Rail de droite — la note garde sa place quand la conception arrive', () => {
+  const avant = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  // Tout ce qui précède la note dans le rail, ancêtres exclus.
+  const auDessus = (note) => [...screen.getByTestId('lw-context-rail').querySelectorAll('*')]
+    .filter((el) => !el.contains(note) && avant(el, note))
+
+  it('la carte Conception est sous la note et le journal, et rien ne s’insère au-dessus', async () => {
+    let servir
+    const lecture = vi.spyOn(ventesApi, 'getConceptionLead')
+      .mockImplementation(() => new Promise((res) => { servir = res }))
+    try {
+      renderWithStore(<ContextRail {...baseProps()} />)
+      await screen.findByRole('tab', { name: /Activités \(1\)/ })
+      await waitFor(() => expect(servir).toBeTypeOf('function'))
+      const note = document.querySelector('.chatter-note-input')
+      expect(screen.queryByTestId('carte-conception')).toBeNull()
+      const precedents = auDessus(note)
+      servir({ data: exempleContrat('ventes', 'conception_lead') })
+      const carte = await screen.findByTestId('carte-conception')
+      expect(avant(note, carte)).toBe(true)
+      expect(avant(document.querySelector('.lw-context-timeline'), carte)).toBe(true)
+      expect(document.querySelector('.lw-context-timeline').contains(carte)).toBe(false)
+      expect(auDessus(note)).toEqual(precedents)
+    } finally {
+      lecture.mockRestore()
+    }
   })
 })
