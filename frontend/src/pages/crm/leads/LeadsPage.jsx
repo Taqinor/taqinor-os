@@ -1184,6 +1184,7 @@ export default function LeadsPage() {
         <div className="lp-bulk-float">
           <BulkActionBar
             count={visibleSelected.size}
+            ids={['kanban', 'liste', 'prevision'].includes(view) ? visibleSelected : undefined}
             users={users}
             canDelete={canDelete}
             hasArchivedSelected={hasArchivedSelected}

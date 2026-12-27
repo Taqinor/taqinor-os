@@ -32,6 +32,7 @@ vi.mock('../../../api/crmApi', () => {
 import crmApi from '../../../api/crmApi'
 import recordsApi from '../../../api/recordsApi'
 import ventesApi from '../../../api/ventesApi'
+import BulkActionBar from './BulkActionBar'
 import LeadsPage from './LeadsPage'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../../design/ThemeProvider'
@@ -1220,6 +1221,39 @@ describe('LeadsPage — WhatsApp en masse', () => {
     await preparer({ queue: [], skipped: [] })
     expect(file()).toHaveTextContent('Aucun lead sélectionné n\'a de numéro WhatsApp/téléphone.')
     expect(screen.queryByTestId('lp-wa-skipped')).toBeNull()
+  })
+})
+
+/* ── Sélection : dire combien de leads cochés ne sont pas à l'écran ──────── */
+
+describe('LeadsPage — sélectionnés non affichés', () => {
+  const compte = () => barreMasse().querySelector('.bulk-bar-count').textContent
+
+  it('rien de plus quand tout est visible ; un groupe replié est compté', async () => {
+    localStorage.setItem('taqinor.leads.listGroup', 'stage')
+    servir(lead(1, 'Alpha'), lead(2, 'Bravo', { stage: PIPELINE_STAGES[1] }),
+      lead(3, 'Charlie', { stage: PIPELINE_STAGES[1] }))
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Alpha')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
+    expect(compte()).toBe('3 sélectionnés')
+
+    const groupe = document.querySelectorAll('tr.lv-group button')[1]
+    await userEvent.click(groupe)
+    await waitFor(() => expect(compte()).toBe('3 sélectionnés, dont 2 non affichés'))
+    await userEvent.click(groupe)
+    await waitFor(() => expect(compte()).toBe('3 sélectionnés'))
+  })
+
+  it('312 sélectionnés venus de plusieurs paliers, 50 à l\'écran : 262 non affichés', () => {
+    const ids = new Set(Array.from({ length: 312 }, (_, i) => i + 1))
+    render(
+      <>
+        <ul>{[...ids].slice(0, 50).map((id) => <li key={id} data-lead-id={id} />)}</ul>
+        <BulkActionBar count={ids.size} ids={ids} onAction={vi.fn()} onClear={vi.fn()} />
+      </>,
+    )
+    expect(compte()).toBe('312 sélectionnés, dont 262 non affichés')
   })
 })
 

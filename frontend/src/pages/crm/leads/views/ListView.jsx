@@ -266,6 +266,7 @@ const ListRow = memo(function ListRow({
       onClick={() => onOpenLead(lead)}
       tabIndex={0}
       onKeyDown={onRowKeyDown}
+      data-lead-id={lead.id}
     >
       {onToggleSelect && (
         <td
