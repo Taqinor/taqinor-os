@@ -1635,7 +1635,8 @@ class UnSeulCompteDePanneauxTest(SimpleTestCase):
             intention = pl.IntentionDevis(origine=pl.ORIGINE_AUTO, company=None,
                                           cible=pl.CibleDevis(nb_panneaux=compte))
             devis = SimpleNamespace(pk=5, company='societe', lead=None, taux_tva=None, remise_globale=None,
-                                    statut='brouillon', refresh_from_db=lambda *a, **k: None)
+                                    statut='brouillon', refresh_from_db=lambda *a, **k: None,
+                                    lignes=SimpleNamespace(select_related=lambda *_: []))
             with mock.patch.object(B, '_imposition_de_la_version', return_value=None), \
                     mock.patch.object(R, 'dimensionneur_de_la_conception', return_value=None), \
                     mock.patch.object(decisions, 'decider_taille_residentielle', return_value=None), \

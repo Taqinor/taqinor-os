@@ -806,6 +806,8 @@ class M1GhiSourceUniqueTests(SimpleTestCase):
         # SPL241 — ``public_views.py`` est découpé en ``public/*.py`` : la
         # garde lit le GROUPE (jamais vide) et cherche l'import en AST,
         # indépendamment de sa profondeur relative (``.`` ou ``..``).
+        # Lot 90 (ACAL999) — la page passe par la dérivation du graphe du PDF
+        # (``productible.production_mensuelle``), seule à importer les poids.
         import ast
 
         from apps.ventes.tests.split_golden import fichiers_du_groupe
@@ -816,12 +818,16 @@ class M1GhiSourceUniqueTests(SimpleTestCase):
             self.assertNotIn("_GHI_MONTHLY", src, chemin)
             importe = importe or any(
                 isinstance(n, ast.ImportFrom)
-                and n.module == "quote_engine.constants"
-                and any(a.name == "MOROCCO_SOLAR_MONTHLY_WEIGHTS"
-                        for a in n.names)
+                and n.module == "quote_engine.productible"
+                and any(a.name == "production_mensuelle" for a in n.names)
                 for n in ast.walk(ast.parse(src)))
-        self.assertTrue(importe, "MOROCCO_SOLAR_MONTHLY_WEIGHTS n'est plus "
-                                 "importé de quote_engine.constants")
+        self.assertTrue(importe, "production_mensuelle n'est plus importée "
+                                 "de quote_engine.productible")
+        [derivation] = fichiers_du_groupe("quote_engine/productible.py")
+        source = derivation.read_text(encoding="utf-8")
+        self.assertIn("from .constants import MOROCCO_SOLAR_MONTHLY_WEIGHTS",
+                      source)
+        self.assertNotIn("83.99", source)
 
     def test_les_poids_derivent_de_la_table_ghi_verrouillee(self):
         from apps.ventes.quote_engine import constants
