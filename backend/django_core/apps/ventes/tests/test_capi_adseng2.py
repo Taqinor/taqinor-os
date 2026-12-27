@@ -114,6 +114,24 @@ class Adseng2CapiEmitterTests(TestCase):
             self.assertEqual(self._posts(), 0)
         self.assertTrue(any('avenant' in ligne for ligne in logs.output))
 
+    # ── Société d'essai — aucune vente fictive vers le compte réel ──────────
+
+    @override_settings(SOCIETES_ESSAI_SLUGS=['adseng2-co'])
+    def test_societe_essai_zero_post(self):
+        with self.assertLogs('apps.ventes.services', level='INFO') as logs:
+            self.assertEqual(self._posts(), 0)
+        self.assertTrue(any("société d'essai" in ligne for ligne in logs.output))
+
+    @override_settings(SOCIETES_ESSAI_SLUGS=['une-autre-societe'])
+    def test_societe_normale_poste_comme_avant(self):
+        self.assertEqual(self._posts(), 1)
+
+    def test_reglage_par_defaut_designe_la_societe_d_essai(self):
+        from core.societes_essai import est_societe_essai
+        self.assertTrue(est_societe_essai(Company(slug='taqinor-essai')))
+        self.assertFalse(est_societe_essai(Company(slug='taqinor-demo')))
+        self.assertFalse(est_societe_essai(None))
+
 
 class Adseng2SharedVersionTests(SimpleTestCase):
     def test_version_is_single_source(self):

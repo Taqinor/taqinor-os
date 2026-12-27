@@ -23,6 +23,8 @@ pas le nom sous lequel une ligne de journal est émise.
 """
 import logging
 
+from core.societes_essai import hors_societes_essai
+
 logger = logging.getLogger("apps.ventes.services")
 
 
@@ -737,9 +739,9 @@ def send_devis_followup_nudges():
 
     # Only look at envoye devis with a known send date.
     # QJR520 — une version remplacée (is_active=False) n'est jamais relancée.
-    # AFAC43 — sociétés suspendues ignorées (SCA19).
+    # AFAC43 — sociétés suspendues ignorées (SCA19), sociétés d'essai aussi.
     from authentication.selectors import active_company_ids
-    candidates = Devis.objects.filter(
+    candidates = hors_societes_essai(Devis.objects).filter(
         statut=Devis.Statut.ENVOYE,
         is_active=True,
         date_envoi__isnull=False,

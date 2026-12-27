@@ -142,6 +142,37 @@ class BeatsSocieteSuspendueTests(TestCase):
         self.assertEqual(devis.statut, Devis.Statut.ENVOYE)
         self.assertFalse(devis.nudge_logs.exists())
 
+    def test_societe_essai_active_sans_envoi_automatique(self):
+        """Société d'essai ACTIVE : ni relance facture, ni rappel, ni relance
+        devis ; la société normale reste servie."""
+        from django.utils import timezone
+        from apps.ventes.domain.recouvrement import send_devis_followup_nudges
+        from apps.ventes.models import Devis, EmailLog, RelanceLog
+        from apps.ventes.scheduled import (
+            pre_echeance_reminders, relance_reminders)
+        essai = self._societe(actif=True)
+        devis = {}
+        for cle, ctx in (('essai', essai), ('normale', self.a)):
+            devis[cle] = Devis.objects.create(
+                company=ctx['company'], reference=f'DEV-ESSAI-{_nxt()}',
+                client=ctx['client'], statut=Devis.Statut.ENVOYE,
+                taux_tva=Decimal('20'),
+                date_envoi=timezone.now() - timedelta(days=3))
+        with override_settings(SOCIETES_ESSAI_SLUGS=[essai['company'].slug]):
+            relance_reminders()
+            pre_echeance_reminders()
+            send_devis_followup_nudges()
+        self.assertFalse(EmailLog.objects.filter(
+            client=essai['client']).exists())
+        self.assertFalse(RelanceLog.objects.filter(
+            facture__company=essai['company']).exists())
+        self.assertFalse(devis['essai'].nudge_logs.exists())
+        self.assertTrue(RelanceLog.objects.filter(
+            facture=self.a['en_retard']).exists())
+        self.assertTrue(EmailLog.objects.filter(
+            facture=self.a['pre_echeance']).exists())
+        self.assertTrue(devis['normale'].nudge_logs.exists())
+
     def test_societe_active_temoin(self):
         """Réactiver B ⇒ le passage suivant la traite."""
         from authentication.models import Company
