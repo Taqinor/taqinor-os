@@ -10,7 +10,7 @@ import { fuseauMaroc } from '../../../lib/dateLocale'
 import { envoyerMot, lireSuivi, relancerGeste, validerPret } from './directeurApi'
 import { PAGE, CARTE, TITRE, OR, BOUTON, LIEN, CHAMP, dateSeule, jour, jourFinDePhrase, jourHeure, prenom, de, gestesDe, erreursDe, useLecture } from './outils'
 import { Attente, ConfirmerVuFaire, Erreur, MotsLaisses } from './directeur'
-import { decompte } from './commun'
+import { SANS_VISITE, decompte } from './commun'
 
 const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
 const fait = (g) => g.etat === 'fait' || g.etat === 'sait_deja'
@@ -124,9 +124,8 @@ function Suivi({ fiche, onFiche, telephone }) {
         <p className="m-0 text-sm font-bold">{pret.valide_soi_meme ? 'Validé directement' : 'Vu faire'} par {pret.par}, le {jourFinDePhrase(pret.le)}.</p>
       ) : (
         <>
-          <p className="m-0 text-base font-bold">{fiche.validation_possible ? `Vous avez vu ${nom} faire ces gestes ?` : `Vous direz quand la prise en main ${de(nom)} est terminée.`}</p>
+          <p className="m-0 text-base font-bold">{fiche.validation_possible && !fiche.attente ? `Vous avez vu ${nom} faire ces gestes ?` : `Vous direz quand la prise en main ${de(nom)} est terminée.`}</p>
           {!fiche.validation_possible && <p className="m-0 text-sm text-[color:var(--d)]">{fiche.validation_raison}</p>}
-          {fiche.attente && <p className="m-0 text-sm text-[color:var(--d)]">{fiche.attente}</p>}
           {fiche.reponse_referent?.reponse === 'pas_encore' && (
             <p className="m-0 text-sm text-[color:var(--d)]">Vous avez répondu « pas encore » le {jourFinDePhrase(fiche.reponse_referent.le)}. Vous pourrez changer votre réponse.</p>
           )}
@@ -139,7 +138,7 @@ function Suivi({ fiche, onFiche, telephone }) {
         onChange={(e) => setMot(e.target.value)} className={`${CHAMP} !min-h-12 !text-base`} />
       {!pret && fiche.validation_possible && (aConfirmer
         ? <ConfirmerVuFaire nom={nom} disabled={envoi} classe={`${OR} mt-1 w-full`} oui={() => repondre('vu_faire')} annuler={() => setAConfirmer(false)} />
-        : <button type="button" disabled={envoi} className={`${OR} mt-2`} onClick={() => setAConfirmer(true)}>Je l’ai vu faire</button>
+        : <button type="button" disabled={envoi || Boolean(fiche.attente)} className={`${OR} mt-2 disabled:cursor-default disabled:opacity-50 disabled:shadow-none`} onClick={() => setAConfirmer(true)}>Je l’ai vu faire</button>
       )}
       {!pret && <button type="button" disabled={envoi} className={`${BOUTON} !min-h-12`} onClick={() => repondre('pas_encore')}>Pas encore</button>}
       {texte && (
@@ -169,7 +168,7 @@ function Suivi({ fiche, onFiche, telephone }) {
           <p className="m-0 mt-2 text-sm text-[color:var(--d)]">{aujourdhui()}</p>
         </header>
         {carteBlocage}
-        <Barres paliers={fiche.paliers} />
+        {fiche.attente ? <p className="m-0 text-sm">{SANS_VISITE}</p> : <Barres paliers={fiche.paliers} />}
         {reponse}
         {contacts}
       </div>
@@ -180,9 +179,11 @@ function Suivi({ fiche, onFiche, telephone }) {
       <article className={`${CARTE} min-w-0 flex-[1_1_640px] px-[26px] py-[22px]`}>
         <h1 className={`${TITRE} text-2xl`}>La prise en main {de(employe.nom)}</h1>
         <p className="m-0 mt-1 text-sm text-[color:var(--d)]">{employe.role} · arrivée {dateSeule(employe.arrive_le, LONG)} · vous l’accompagnez</p>
-        <div className="mt-6 flex flex-wrap gap-7">
-          {fiche.paliers.map((p) => <Colonne key={p.cle} palier={p} />)}
-        </div>
+        {fiche.attente ? <p className="m-0 mt-6 text-sm">{SANS_VISITE}</p> : (
+          <div className="mt-6 flex flex-wrap gap-7">
+            {fiche.paliers.map((p) => <Colonne key={p.cle} palier={p} />)}
+          </div>
+        )}
       </article>
       <aside className="flex w-[360px] flex-none flex-col gap-3.5">
         {carteBlocage}

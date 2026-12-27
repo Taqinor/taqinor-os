@@ -40,7 +40,8 @@ ATTENTE_DE_VISITE = 'Ces gestes se feront à votre première vraie visite.'
 NON_ACCORDE = {
     'accorde': False, 'profil': None, 'referent': None, 'mot': None,
     'mots': [], 'relances': [],
-    'plus_tard_le': None, 'attente': None, 'reponse_referent': None,
+    'plus_tard_le': None, 'attente': None, 'a_venir': [],
+    'reponse_referent': None,
     'pret': None,
     'geste_suivant': None, 'paliers': []}
 
@@ -291,6 +292,9 @@ def prise_en_main_de(accord, masques):
     mots = mots_de(accord)
     a_faire = {g['cle'] for p in paliers for g in p['gestes']
                if g['etat'] not in REGLES and g['etat'] != 'fait'}
+    attente = attente_de(user, masques, accord.profil)
+    a_venir = gestes_montres(
+        user, masques, accord.profil, caches=True) if attente else []
     return {
         'accorde': True, 'profil': accord.profil or None,
         'referent': compte(accord.referent),
@@ -298,7 +302,9 @@ def prise_en_main_de(accord, masques):
         # Chez l'employé : seulement ce qui reste à faire.
         'relances': [r for r in relances_de(accord) if r['geste'] in a_faire],
         'plus_tard_le': heure(plus_tard),
-        'attente': attente_de(user, masques, accord.profil),
+        'attente': attente,
+        # Z26 A5-14 — ce qui l'attend, à lire seulement.
+        'a_venir': [g.titre for g in a_venir],
         'reponse_referent': {'reponse': accord.reponse_referent,
                              'le': heure(accord.reponse_referent_le)}
         if accord.reponse_referent else None,

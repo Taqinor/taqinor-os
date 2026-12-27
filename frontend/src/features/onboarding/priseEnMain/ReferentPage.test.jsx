@@ -54,6 +54,22 @@ describe('Référent — son écran', () => {
     expect(container.innerHTML).not.toMatch(/onboarding|checklist|tutoriel|\btour\b/i)
   })
 
+  it.each([false, true])('A5-14 — rien d’offert faute de visite (téléphone : %s) : une phrase, rien à confirmer', async (tel) => {
+    telephone.mockReturnValue(tel)
+    const sans = {
+      ...anas, attente: 'Ces gestes se feront à votre première vraie visite.', validation_possible: true,
+      validation_raison: null, blocage: null, paliers: anas.paliers.map((p) => ({ ...p, faits: 0, total: 0, gestes: [] })),
+    }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [sans] })
+    const { container } = page()
+    expect(await screen.findByText('Ses gestes commenceront à sa première visite attribuée.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Je l’ai vu faire' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Pas encore' })).toBeEnabled()
+    expect(container.textContent).not.toContain('Vous avez vu')
+    expect(container.textContent).not.toContain('votre première vraie visite')
+    expect(container.textContent).not.toContain('Cette semaine')
+  })
+
   it('Z10 N-11 — le titre élide : « d’Anas », jamais « de Anas »', async () => {
     page()
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(`La prise en main d’${anas.employe.nom}`)

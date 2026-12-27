@@ -839,6 +839,14 @@ class TerrainSansVisiteTests(SocleGestion):
         self.assertEqual(self.gestes_servis(), {
             'planifier_visite': 'nouveau', 'terminer_visite': 'nouveau'})
 
+    def test_sans_visite_ses_gestes_a_venir_sont_dits(self):
+        """Z26 A5-14 — il lit ce qui l'attend ; rien à venir ensuite."""
+        self.assertCountEqual(self.moi()['a_venir'], [
+            g.titre for g in GESTES_DES_VISITES
+            if g.cle in ('planifier_visite', 'terminer_visite')])
+        self.attribuer_une_visite()
+        self.assertEqual(self.moi()['a_venir'], [])
+
     def test_avec_une_visite_les_gestes_sont_offerts(self):
         self.attribuer_une_visite()
         self.assertEqual(self.gestes_servis(), {

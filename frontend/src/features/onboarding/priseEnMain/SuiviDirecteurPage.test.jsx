@@ -259,6 +259,20 @@ describe('Prises en main — Directeur', () => {
     expect(validerPret).toHaveBeenCalledWith(31, { decision: 'vu_faire' })
   })
 
+  it('A5-14 — rien d’offert faute de visite : une phrase, « Je l’ai vu faire » inactif', async () => {
+    const sien = {
+      ...anas, referent: { ...anas.referent, id: 1 }, validation_possible: true, validation_raison: null,
+      attente: 'Ces gestes se feront à votre première vraie visite.', blocage: null,
+      paliers: anas.paliers.map((p) => ({ ...p, faits: 0, total: 0, gestes: [] })),
+    }
+    lireSuivi.mockResolvedValue({ ...suivi, employes: [sien] })
+    const { container } = monter('/prises-en-main/31')
+    expect(await screen.findByText('Ses gestes commenceront à sa première visite attribuée.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Je l’ai vu faire' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Valider moi-même' })).toBeEnabled()
+    expect(container.textContent).not.toContain('Cette semaine')
+  })
+
   it('N-12 — le serveur dit « pas d’écriture » : ni champ ni bouton du mot, le dernier reste lisible', async () => {
     const lecteur = { ...anas, peut_ecrire: false }
     lireSuivi.mockResolvedValue({ ...suivi, employes: [lecteur] })

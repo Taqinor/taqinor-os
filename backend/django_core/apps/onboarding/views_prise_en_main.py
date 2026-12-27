@@ -42,6 +42,8 @@ _CHAMPS_MOI = {
     'accorde': s.BooleanField(),
     # Z24 A4-13 — rien d'offert faute de visite : la phrase à afficher.
     'attente': s.CharField(allow_null=True),
+    # Z26 A5-14 — les titres des gestes à venir, pendant cette attente.
+    'a_venir': s.ListField(child=s.CharField()),
     'profil': s.ChoiceField(
         PriseEnMainAccord.PROFIL_CHOICES, allow_null=True),
     'referent': _forme('Referent', {

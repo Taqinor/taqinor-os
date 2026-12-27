@@ -121,6 +121,8 @@ export const signalerClic = (g) => {
 export const surUnVraiClient = (g) => g.cle === 'noter_decision' || g.cle === 'encaisser_paiement'
   || (g.cle === 'planifier_visite' && !!g.detourne)
 export const PHRASE_VRAI_CLIENT = 'Ce geste se fera sur votre premier vrai client.'
+// Z26 A5-14 — dit au référent et au Directeur, rien n'étant offert faute de visite.
+export const SANS_VISITE = 'Ses gestes commenceront à sa première visite attribuée.'
 
 /* Z22 A3-09 — un rappel posé reporte la touche : depuis la file, la ligne de la fiche d'exemple
    est sous « 7 prochains jours ». La file qui répond annule l'événement, puis appelle `montrer`

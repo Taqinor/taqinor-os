@@ -301,6 +301,16 @@ describe('Z24 A4-13 — aucune visite au nom du commercial terrain', () => {
     paliers: contrat.exemple.paliers.map((p) => ({ ...p, faits: 0, total: 0, gestes: [] })),
   }
 
+  it.each(['bureau', 'journee', 'paliers'])('%s : ses gestes à venir et son référent (A5-14)', async (variante) => {
+    monter({ ...VIDE, a_venir: ['Planifier une visite', 'Terminer la visite'] }, { variante })
+    const c = await carte()
+    const liste = within(c).getByRole('list', { name: 'Vos gestes à venir' })
+    expect(within(liste).getAllByRole('listitem').map((li) => li.textContent))
+      .toEqual(['Planifier une visite', 'Terminer la visite'])
+    expect(c).toHaveTextContent(`Votre référent : ${contrat.exemple.referent.nom}`)
+    expect(within(c).queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it.each(['bureau', 'journee', 'paliers'])('%s : la carte le dit, sans bouton', async (variante) => {
     monter(VIDE, { variante })
     const c = await carte()

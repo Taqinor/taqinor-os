@@ -254,6 +254,12 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
           <div className="flex h-11 items-center gap-2"><h2 className={`${TITRE} flex-1 text-base font-semibold`}>Ma prise en main</h2>{croix}</div>
         )}
         <p className="m-0 mt-2 text-[13px] text-[color:var(--d)]">{donnees.attente}</p>
+        {donnees.a_venir?.length > 0 && (
+          <ul aria-label="Vos gestes à venir" className="m-0 mt-2 list-none p-0 text-[13px] text-[color:var(--l)]">
+            {donnees.a_venir.map((titre) => <li key={titre} className="py-1">{titre}</li>)}
+          </ul>
+        )}
+        {referent && <p className="m-0 mt-2 text-[13px] font-semibold">Votre référent : {referent.nom}</p>}
       </>, forme === 'paliers' ? '' : `${CARTE} px-3.5 py-2`,
     )
   }

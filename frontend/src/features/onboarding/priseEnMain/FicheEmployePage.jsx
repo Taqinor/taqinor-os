@@ -7,7 +7,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
 import { envoyerMot, lireReferents, lireSuivi, marquerSaitDeja, poserAccord, relancerGeste, validerPret } from './directeurApi'
 import { Attente, Avatar, Cadre, ConfirmerVuFaire, Erreur, Interrupteur, MotsLaisses } from './directeur'
-import { decompte } from './commun'
+import { SANS_VISITE, decompte } from './commun'
 import {
   BOUTON, CARTE, CHAMP, LIEN, OR, TITRE, compter, dateSeule, de, erreursDe, gestesDe, heure, jour, jourAHeure, jourHeure, prenom, useLecture,
 } from './outils'
@@ -136,7 +136,7 @@ export default function FicheEmployePage() {
             {fiche.pret && <p className="m-0 text-[13px] font-semibold text-[color:var(--v)]">Terminée le {jourAHeure(fiche.pret.le)}</p>}
           </div>
         </div>
-        {fiche.paliers.length === 0 ? <p className="mt-6 text-sm">Rien ne s’affiche sur son compte : la prise en main n’est pas accordée.</p> : (
+        {fiche.paliers.length === 0 ? <p className="mt-6 text-sm">Rien ne s’affiche sur son compte : la prise en main n’est pas accordée.</p> : fiche.attente ? <p className="mt-6 text-sm">{SANS_VISITE}</p> : (
           <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-2">
             <div className="flex flex-col gap-[22px]">
               {[premier, ...suite].filter(Boolean).map((p) => <Palier key={p.cle} palier={p} blocage={blocage} />)}
@@ -230,7 +230,7 @@ export default function FicheEmployePage() {
                 {fiche.reponse_referent?.reponse === 'pas_encore' && <p className="m-0 text-[13px] font-semibold">Réponse : pas encore, {jour(fiche.reponse_referent.le)}</p>}
                 {referent && referent.id === moi && confirme !== 'vu_faire' && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={OR} disabled={envoi || !fiche.validation_possible} onClick={() => setConfirme('vu_faire')}>Je l’ai vu faire</button>
+                    <button type="button" className={`${OR} disabled:cursor-default disabled:opacity-50 disabled:shadow-none`} disabled={envoi || !fiche.validation_possible || Boolean(fiche.attente)} onClick={() => setConfirme('vu_faire')}>Je l’ai vu faire</button>
                     <button type="button" className={BOUTON} disabled={envoi} onClick={() => valider('pas_encore')}>Pas encore</button>
                   </div>
                 )}
