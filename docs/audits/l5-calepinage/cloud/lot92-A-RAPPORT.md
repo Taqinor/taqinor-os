@@ -13,6 +13,12 @@ Branche `lot92/cloud-a-serveur`, avec `origin/dev-lot92` (fe49e6fd9c) fusionnée
 - Contrôle : tous les tests du générateur, 76 fichiers, 587 tests verts ; lint vert ; gardes vertes ; `check_tests_source_regex` OK.
 - **Hors de mon périmètre, même CI** : `e2e-shard (1)` a trois échecs d'écran, `calepinage-mesures-hauteurs.spec.js:286` et `:387`, `calepinage-parcours.spec.js:982`. Je ne les ai pas étudiés.
 
+## CI du lot 92, D1 et D2 : bbc5d6f994 et 3359f9fe8c
+
+- **D1** : `calepinage-juger-simulations` est placée avant `taches-balayer`, qui reste la dernière entrée.
+- **D2** : 454 requêtes, puis **449** ; la limite de 450 n'est pas relevée. Sans le jugement rangé, ce chemin en fait 447. Les sept requêtes ajoutées sont la même question, « ce devis (6 fois) ou ce lead (1 fois) a-t-il un calepinage ? » : `SELECT 1 FROM calepinage_calepinage WHERE company_id = … AND devis_id = …`. Un devis automatique est enregistré six fois ; la question est maintenant posée une fois par transaction. **La marge n'est que d'une requête** : tout ajout sur ce chemin refera rougir ce test.
+- Contrôle : `apps.taches.tests.test_balayage` et `apps.ventes.tests.test_devis_auto` entiers, 84 tests OK ; `test_calx390_budgets_requetes` et `test_api_liste`, 177 tests OK.
+
 ## ACAL2173, jugement de chaque ligne : FAIT, d394ae1503 et 4a98349b12 (D-ACAL-395)
 
 Le verdict de l'ouverture du dossier est rangé sur la ligne quand quelque chose change, et la liste le lit avec la ligne.
