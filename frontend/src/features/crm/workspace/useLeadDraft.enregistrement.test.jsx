@@ -12,17 +12,17 @@ import { toast } from '../../../ui'
 import { NEW_STAGE } from '../stages'
 import { useLeadDraft } from './useLeadDraft'
 
-vi.mock('../../../api/crmApi', () => ({
-  default: { updateLead: vi.fn(), getLead: vi.fn() },
-}))
-vi.mock('../../../ui', async (importOriginal) => {
-  const actual = await importOriginal()
-  return { ...actual, toast: { ...actual.toast, error: vi.fn(), success: vi.fn() } }
-})
-// La question de sortie : réponse pilotée par test, « Rester » par défaut.
+// Seul le réseau est simulé, avec le toast et la question de sortie (réponse pilotée par test, « Rester » par défaut).
 const question = vi.hoisted(() => ({ poser: vi.fn() }))
-vi.mock('../../../ui/confirm', async (importOriginal) => (
-  { ...(await importOriginal()), useConfirmDialog: () => ({ confirm: question.poser }) }))
+vi.mock('../../../api/crmApi', () => ({ default: { updateLead: vi.fn(), getLead: vi.fn() } }))
+vi.mock('../../../ui', async (importOriginal) => {
+  const reel = await importOriginal()
+  return { ...reel, toast: { ...reel.toast, error: vi.fn(), success: vi.fn() } }
+})
+vi.mock('../../../ui/confirm', async (importOriginal) => {
+  const reel = await importOriginal()
+  return { ...reel, useConfirmDialog: () => ({ confirm: question.poser }) }
+})
 
 const DELAI_MS = 1500   // 1,5 s après la dernière frappe
 const CLE_MIROIR = (id) => `taqinor.lead.draft.${id}`
@@ -109,7 +109,7 @@ describe('enregistrement automatique — ce qui part', () => {
     expect(crmApi.updateLead).toHaveBeenNthCalledWith(2, 1, { ville: 'Rabat' })
   })
 
-  it('l’enregistrement réussi prévient le parent avec la fiche rendue, et vide la copie de session', async () => {
+  it('l’enregistrement réussi prévient le parent avec la fiche rendue, et vide le brouillon gardé en session', async () => {
     const onSaved = vi.fn()
     const { result } = ouvrir(LEAD, { onSaved })
     act(() => { result.current.setField('nom', 'Ali B') })
@@ -130,7 +130,7 @@ describe('enregistrement automatique — ce qui part', () => {
     await act(async () => { unmount(); await vi.advanceTimersByTimeAsync(0) })
     expect(crmApi.updateLead).not.toHaveBeenCalled()
     expect(crmApi.getLead).not.toHaveBeenCalled()
-    expect(sessionStorage.length).toBe(0)   // la création n'a pas de copie de session
+    expect(sessionStorage.length).toBe(0)   // rien n'est gardé en session pour une création
   })
 })
 
@@ -179,7 +179,7 @@ describe('le départ — fermer ou changer de lead envoie le brouillon', () => {
       await attendre(10 * DELAI_MS)
       await act(async () => { unmount(); await vi.advanceTimersByTimeAsync(0) })
       expect(crmApi.updateLead).not.toHaveBeenCalled()
-      expect(miroir(1)).toEqual({ draft: { nom: 'Ali retrouvé' }, note: 'à rappeler' })   // la copie reste
+      expect(miroir(1)).toEqual({ draft: { nom: 'Ali retrouvé' }, note: 'à rappeler' })   // le brouillon gardé en session reste
     })
 
     it('une saisie est un geste : le brouillon retrouvé part avec elle, 1,5 s après', async () => {
@@ -210,7 +210,7 @@ describe('le départ — fermer ou changer de lead envoie le brouillon', () => {
       expect(crmApi.updateLead).toHaveBeenCalledWith(1, { nom: 'Ali retrouvé', ville: 'Rabat' })
     })
 
-    it('la copie d’une autre fiche n’est pas reprise', () => {
+    it('le brouillon gardé pour une autre fiche n’est pas repris', () => {
       const { result } = ouvrir(LEAD_B)
       expect(result.current.state.restored).toBe(false)
       expect(result.current.field('nom')).toBe('Karim')
@@ -274,7 +274,7 @@ describe('quitter la fiche (leaveGuard)', () => {
     expect(miroir(1)).toEqual({ draft: { nom: 'Ali B' }, note: '' })
   })
 
-  it('« Abandonner » : la sortie se fait, la saisie et sa copie sont jetées, rien ne repart à la fermeture', async () => {
+  it('« Abandonner » : la sortie se fait, la saisie et son brouillon gardé en session sont jetés, rien ne repart à la fermeture', async () => {
     crmApi.updateLead.mockRejectedValue(new Error('Network Error'))
     question.poser.mockResolvedValue(true)
     const action = vi.fn()

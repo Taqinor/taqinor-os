@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import crmApi from '../../../api/crmApi'
 import { toastWithUndo } from '../../../lib/toast'
 
-/* INCIDENT 02/10/2026 — lead « ouissam merbahi » archivé sans le vouloir.
+/* INCIDENT 02/10/2026 — lead réel archivé sans le vouloir.
    Meryem modifiait le devis du lead dans le panneau devis ouvert DEPUIS la
    fiche (LeadDevisPanel, une Sheet posée par-dessus la fiche). La fiche
    restait montée, son écouteur clavier `window` aussi : une touche « a »
@@ -34,7 +34,7 @@ vi.mock('../../../lib/toast', async (importOriginal) => ({
   toastWithUndo: vi.fn(),
 }))
 
-const LEAD = { id: 1569, nom: 'ouissam merbahi', stage: 'FOLLOW_UP', is_archived: false }
+const LEAD = { id: 1569, nom: 'karim essai', stage: 'FOLLOW_UP', is_archived: false }
 
 installerHooksLeadWorkspace()
 
@@ -115,7 +115,7 @@ describe('Incident 02/10 — la fiche seule garde ses raccourcis, l’archivage 
     await waitFor(() => expect(crmApi.archiverLead).toHaveBeenCalledWith(1569))
     await waitFor(() => expect(toastWithUndo).toHaveBeenCalledTimes(1))
     const opts = toastWithUndo.mock.calls[0][0]
-    expect(opts.message).toContain('ouissam merbahi')
+    expect(opts.message).toContain('karim essai')
     expect(opts.duration).toBeGreaterThanOrEqual(10000)
     opts.onUndo()
     await waitFor(() => expect(crmApi.restaurerLead).toHaveBeenCalledWith(1569))
