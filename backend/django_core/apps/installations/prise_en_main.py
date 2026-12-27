@@ -210,7 +210,8 @@ GESTES = declarer(
            'La garantie suit chaque panneau posé.',
            'un numéro de série est enregistré', 'Chantier', _lecteur(
                ComponentSerial, 'Numéro de série enregistré',
-               'created_by', 'date_creation')),
+               # B5-03 — un relevé « Sans numéro » ne prouve rien.
+               'created_by', 'date_creation', numero_serie__regex=r'\S')),
     _geste('noter_consommation', 'cette_semaine', 3, 'Noter la consommation',
            'Le stock reste juste après le chantier.',
            'le matériel utilisé est noté', 'Chantier',

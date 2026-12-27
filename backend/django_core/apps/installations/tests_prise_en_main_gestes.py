@@ -131,6 +131,18 @@ class GestesChantierTests(TestCase):
         self._rejouer('intervention.serial', numero_serie='SN-PEM13')
         self.assertCoche('scanner_series')
 
+    def test_scanner_series_sans_numero(self):
+        # B5-03 — un relevé « Sans numéro » (écran : 0/17) ne prouve rien.
+        self._post('ajouter-serial', {'designation': 'Panneau 550 W'})
+        self._rejouer('intervention.serial', numero_serie='  ')
+        lire = PAR_CLE['scanner_series'].lire
+        self.assertIsNone(lire(self.moi, self.avant))
+        # Le numéro saisi ensuite sur SON relevé prouve le geste.
+        releve = self.iv.serials.order_by('pk').first()
+        self._post('modifier-serial',
+                   {'serial': releve.pk, 'numero_serie': 'SN-B503'})
+        self.assertCoche('scanner_series')
+
     def _ligne_du_collegue(self):
         r = auth(self.collegue).post(
             f'{API}/interventions/{self.iv.pk}/ajouter-ligne-consommation/',
