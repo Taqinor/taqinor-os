@@ -2177,13 +2177,13 @@ jobs:
           exit 1
       - uses: actions/checkout@v4
         id: depot16
+        if: ${{ needs.changes.result == 'success' }}
         timeout-minutes: 5
         continue-on-error: true
       - name: Telechargement du depot, second essai
-        if: ${{ steps.depot16.outcome != 'success' }}
+        if: ${{ needs.changes.result == 'success' && steps.depot16.outcome != 'success' }}
         uses: actions/checkout@v4
         timeout-minutes: 10
-        if: ${{ needs.changes.result == 'success' }}
       # -- TAQINOR (apps/web) --------------------------------------------------
       - uses: actions/setup-node@v4
         if: ${{ needs.changes.outputs.web == 'true' }}
