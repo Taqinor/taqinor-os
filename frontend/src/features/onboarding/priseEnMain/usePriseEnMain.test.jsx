@@ -56,6 +56,21 @@ describe('Prise en main : relire après le geste (A4-05)', () => {
     await act(() => api.post('/crm/leads/1/whatsapp-ouvert/', {}, { adapter: servir }))
     await waitFor(() => expect(lire).toHaveBeenCalledTimes(2))
   })
+
+  // WK-3 — en ligne, un geste du terrain n'attend dans aucune file : son écriture doit faire relire.
+  it('un geste du terrain accepté fait relire ; une position envoyée, non', async () => {
+    const lire = vi.fn(() => Promise.resolve(contrat.exemple))
+    renderHook(() => useRelireApresEnvoi(true))
+    renderHook(() => usePriseEnMain(lire))
+    await waitFor(() => expect(lire).toHaveBeenCalledTimes(1))
+    await act(() => api.post('/installations/positions-techniciens/ping/', {}, { adapter: servir }))
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(lire).toHaveBeenCalledTimes(1)
+    await act(() => api.post('/installations/interventions/7/confirmer-charge/', {}, { adapter: servir }))
+    await waitFor(() => expect(lire).toHaveBeenCalledTimes(2))
+    await act(() => api.post('/installations/chantiers/3/reserves/', {}, { adapter: servir }))
+    await waitFor(() => expect(lire).toHaveBeenCalledTimes(3))
+  })
 })
 
 // Tour 2 technicien, « à vérifier » : la carte et « ? Aide » disparus après la fermeture d'une feuille.

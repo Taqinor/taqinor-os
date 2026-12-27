@@ -43,8 +43,8 @@ function useSaisies(onEnvoi) {
   return saisies
 }
 
-// Les écritures commerciales qui peuvent cocher un geste (le terrain passe par sa file d'attente).
-const COCHABLE = /^(\/api\/django)?\/(crm|ventes|visites)\//
+// Les écritures qui peuvent cocher un geste, terrain compris : en ligne, il part sans file (WK-3).
+const COCHABLE = /^(\/api\/django)?\/(crm|ventes|visites|installations\/(interventions|chantiers))\//
 
 /* Z18 — la coquille le monte une fois : quand la file part, tout ce qui affiche la réponse « moi »
    (« ? Aide » de l'en-tête compris, panneau fermé ou ouvert) la relit, sans attendre un autre écran.
