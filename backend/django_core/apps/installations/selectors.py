@@ -3017,8 +3017,8 @@ def chantiers_du_client_portail(company, client_id):
     donnée financière (BOM/prix exclus — le contrat de ce sélecteur, jamais
     étendu). Scopée société ET client (jamais les chantiers d'un autre
     client) ; les chantiers annulés n'ont rien à montrer au client."""
+    from .jours_reels import statut_dit_au_client
     from .models import Installation
-
     if company is None or not client_id:
         return []
     qs = (Installation.objects
@@ -3027,8 +3027,7 @@ def chantiers_du_client_portail(company, client_id):
     return [{
         'id': c.id,
         'reference': c.reference,
-        'statut': c.statut,
-        'statut_display': c.get_statut_display(),
+        **statut_dit_au_client(c),
         'site_ville': c.site_ville,
         'date_creation': c.date_creation,
     } for c in qs]
@@ -3163,7 +3162,8 @@ def recette_ci_portail(company, client_id, chantier_id):
                                if r.date_echeance else None)}
             for rang, r in enumerate(reserves_ouvertes(chantier), start=1)],
         'date_reception_provisoire': jours_reels.jour_de_reception_provisoire(chantier),
-        'date_reception_definitive': reception['date_reception_definitive'],
+        'date_reception_definitive': jours_reels.reception_dite(
+            chantier, reception['date_reception_definitive'], None)[0],
     }
 
 

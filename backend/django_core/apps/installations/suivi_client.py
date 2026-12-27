@@ -231,7 +231,8 @@ def _etapes(installation, debut_reel=None):
     # sinon la date prévue dite « prévue », sinon aucune (``jours_reels``) ;
     # sans date réelle, aucune nouvelle (ACHT1520). La frise du bureau, elle,
     # garde le passage noté au journal.
-    from .jours_reels import dates_dites_au_client
+    from .jours_reels import dates_dites_au_client, reception_dite
+    from .selectors_recette import pv_reception_signe
     dates, aujourd_hui = dates_dites_au_client(installation), aujourd_hui_local()
     canon = Installation.canonical_statut(installation.statut)
     ordre = [str(s) for s in Installation.STATUT_ORDER]
@@ -256,13 +257,7 @@ def _etapes(installation, debut_reel=None):
             if recu is not None:
                 libelle, date = LIBELLE_MATERIEL_RECU, recu
         if cle == 'receptionne' and (date or prevue):
-            # ZB-2 — sans PV signé, la réception n'est pas dite faite (la
-            # mise en service seule pose ``date_reception``) : ni jour passé,
-            # ni jour prévu dépassé ; seul un jour à venir se dit « prévue ».
-            from .selectors_recette import pv_reception_signe
-            if not pv_reception_signe(installation):
-                date = None
-                prevue = prevue if prevue and prevue >= aujourd_hui else None
+            date, prevue = reception_dite(installation, date, prevue)  # ZB-2
         if prevue is not None and (prevue >= aujourd_hui if etat == 'a_venir' else date is None):
             libelle = f'{libelle}, prévue le {_jour_en_lettres(prevue)}'
         # ACHT1519 — chronologie croissante dans l'ordre des étapes : une date
