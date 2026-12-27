@@ -9,7 +9,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
-import { NEW_STAGE } from '../stages'
+import { NEW_STAGE, PIPELINE_STAGES } from '../stages'
 import { useLeadDraft, oublierEchanges } from './useLeadDraft'
 
 // Seul le réseau est simulé, avec le toast et la question de sortie (réponse pilotée par test, « Rester » par défaut).
@@ -321,6 +321,122 @@ describe('fiche fermée puis rouverte avant la réponse de l’envoi', () => {
     expect(h.result.current.dirty).toBe(true)
     expect(miroir(1)).toEqual({ draft: { ville: 'Rabat' }, note: '' })
     h.unmount()
+  })
+})
+
+// Ce que l'utilisateur veut pour un champ (sa dernière frappe) est à enregistrer tant que le SERVEUR ne l'a pas confirmé. Une
+// copie périmée (ligne de liste, lecture d'avant), même si elle montre déjà cette valeur, ne le confirme pas.
+describe('valeur voulue, égale à une copie périmée de la fiche', () => {
+  const LECTURE_MS = 200
+  let base, enRoute, perdues
+  const taper = (h, ville) => act(() => { h.result.current.setField('ville', ville) })
+  const repondre = (issue = 'ok') => act(async () => { enRoute.shift()(issue); await vi.advanceTimersByTimeAsync(0) })
+  const rouvrir = () => {   // depuis la ligne de liste d'AVANT les enregistrements, relue à l'ouverture comme à l'écran
+    const h = ouvrir({ ...LEAD })
+    act(() => { h.result.current.loadFresh(1) })
+    return h
+  }
+  beforeEach(() => {
+    base = { ...LEAD }; enRoute = []; perdues = 0
+    crmApi.getLead.mockImplementation(() => new Promise((ok) => {
+      const lue = { ...base }
+      setTimeout(() => ok({ data: lue }), LECTURE_MS)
+    }))
+    crmApi.updateLead.mockImplementation((id, corps) => new Promise((ok, ko) => {
+      enRoute.push((issue) => {
+        base = { ...base, ...corps, date_modification: `${base.date_modification}+` }   // écrit, même si la réponse se perd
+        if (issue === 'perdue') { perdues += 1; ko(new Error('réseau')) } else ok({ data: { ...base } })
+      })
+    }))
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  // « Rabat » est en base ; la liste montre encore « Fès ». Une étape part, « Fès » est remis pendant ce temps, on ferme.
+  const remettreFesPuisFermer = async () => {
+    const h = ouvrir()
+    taper(h, 'Rabat')
+    await attendre(DELAI_MS); await repondre()
+    expect(base.ville).toBe('Rabat')
+    act(() => { h.result.current.changeStage(PIPELINE_STAGES[1]) })
+    await attendre(0)
+    taper(h, 'Fès')
+    h.unmount()
+  }
+
+  it.each([['refermée avant sa relecture', true], ['laissée ouverte', false]])(
+    'remise pendant un autre envoi, fiche rouverte depuis la liste puis %s : elle finit en base', async (_, refermee) => {
+      await remettreFesPuisFermer()
+      const h = rouvrir()
+      await attendre(100)
+      if (refermee) h.unmount()
+      expect(miroir(1)).toEqual({ draft: { ville: 'Fès' }, note: '' })
+      await repondre()
+      expect(enRoute).toHaveLength(1)
+      await repondre()
+      await attendre(10 * DELAI_MS)
+      expect(base.ville).toBe('Fès')
+      expect(miroir(1)).toBeNull()
+      if (!refermee) expect(h.result.current.dirty).toBe(false)
+    })
+
+  it('session du navigateur indisponible : la valeur voulue est gardée quand même et finit en base', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('stockage bloqué') })
+    await remettreFesPuisFermer()
+    rouvrir().unmount()
+    await repondre()
+    expect(enRoute).toHaveLength(1)
+    await repondre()
+    expect(base.ville).toBe('Fès')
+  })
+
+  it('retapée après la réouverture, avant la relecture, puis fiche refermée : elle part', async () => {
+    base = { ...LEAD, ville: 'Rabat' }
+    const h = rouvrir()
+    taper(h, 'Tanger'); taper(h, 'Fès')
+    h.unmount()
+    await attendre(0)
+    expect(enRoute).toHaveLength(1)
+    await repondre()
+    expect(base.ville).toBe('Fès')
+  })
+
+  it('réponse perdue après l’écriture, puis ancienne valeur remise : elle repart', async () => {
+    const h = ouvrir()
+    taper(h, 'Rabat')
+    await attendre(DELAI_MS)
+    taper(h, 'Fès')
+    await repondre('perdue')
+    expect(base.ville).toBe('Rabat')
+    expect(h.result.current.dirty).toBe(true)
+    await attendre(DELAI_MS)
+    await repondre()
+    expect(base.ville).toBe('Fès')
+    expect(h.result.current.dirty).toBe(false)
+  })
+
+  it('réponse perdue de la fiche déjà fermée, ancienne valeur retapée à la réouverture : elle repart', async () => {
+    const premiere = ouvrir()
+    taper(premiere, 'Rabat')
+    premiere.unmount()
+    const h = rouvrir()
+    taper(h, 'Fès')
+    await repondre('perdue')
+    expect(perdues).toBe(1)
+    expect(h.result.current.dirty).toBe(true)
+    await attendre(10 * DELAI_MS)
+    await repondre()
+    expect(base.ville).toBe('Fès')
+  })
+
+  it('relue au serveur, la valeur voulue y est déjà : rien ne part et le brouillon gardé est vidé', async () => {
+    sessionStorage.setItem(CLE_MIROIR(1), JSON.stringify({ draft: { ville: 'Fès' }, note: '' }))
+    const h = rouvrir()
+    await attendre(0)
+    expect(miroir(1)).toEqual({ draft: { ville: 'Fès' }, note: '' })   // la ligne de liste ne suffit pas
+    await attendre(LECTURE_MS)
+    expect(h.result.current.dirty).toBe(false)
+    expect(miroir(1)).toBeNull()
+    expect(enRoute).toHaveLength(0)
   })
 })
 

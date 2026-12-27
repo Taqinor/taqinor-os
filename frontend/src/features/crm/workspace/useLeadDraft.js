@@ -40,8 +40,11 @@ export const rememberVille = (v) => {
 // Miroir sessionStorage `taqinor.lead.draft.<id>` (blueprint D2#6) : le draft
 // (+ note du composer) y est recopié à chaque changement, purgé au flush
 // réussi. Même un crash d'onglet ne perd plus une frappe.
+// `horsSession` le remplace, le temps de la page, quand le navigateur refuse d'écrire (navigation privée, quota plein).
 const MIRROR_PREFIX = 'taqinor.lead.draft.'
+const horsSession = new Map()
 function readMirror(id) {
+  if (horsSession.has(id)) return horsSession.get(id)
   try {
     const raw = window.sessionStorage.getItem(MIRROR_PREFIX + id)
     if (!raw) return null
@@ -51,9 +54,11 @@ function readMirror(id) {
   } catch { return null }
 }
 function writeMirror(id, data) {
-  ecrireStockage('session', MIRROR_PREFIX + id, JSON.stringify(data))
+  if (ecrireStockage('session', MIRROR_PREFIX + id, JSON.stringify(data))) horsSession.delete(id)
+  else horsSession.set(id, data)
 }
 function clearMirror(id) {
+  horsSession.delete(id)
   retirerStockage('session', MIRROR_PREFIX + id)
 }
 // Après un enregistrement : seules les valeurs ENVOYÉES quittent le miroir, une frappe plus récente y reste.
@@ -89,8 +94,11 @@ function enVolAilleurs(id, moi = null) {
 const fenetres = new Set()   // chaque fenêtre ouverte : `(id, auteur, action)` à chaque départ et retour d'écriture
 const prevenir = (...faits) => fenetres.forEach((recevoir) => recevoir(...faits))
 /** oublierEchanges — plus aucune écriture attendue (tests, et déconnexion : la session suivante n'attend pas celles d'avant). */
-export function oublierEchanges() { echanges.clear() }
+export function oublierEchanges() { echanges.clear(); dernieresOuvertures.clear(); horsSession.clear() }
 if (typeof window !== 'undefined') window.addEventListener(LOGOUT_EVENT, oublierEchanges)
+
+// Aucune réponse du serveur, ou une panne : l'envoi a peut-être été écrit. Un refus (4xx), lui, n'a rien écrit.
+const reponsePerdue = (err) => !(err?.response?.status >= 400 && err.response.status < 500)
 
 // Par lead, la dernière fenêtre (le `suivisRef.current` de son hook) à l'avoir ouvert. Un envoi encore en file quand la fiche
 // est rouverte ailleurs garde les valeurs d'AVANT : il ne porte alors que ce que le brouillon en session demande toujours.
@@ -191,13 +199,17 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // Filet navigateur (beforeunload) — même contrat que les 7 adoptants VX166.
   useDirtyGuard(isDirty(state))
 
-  const setField = useCallback((key, value) => { dispatch({ type: 'SET_FIELD', key, value }) }, [dispatch])
 
   // MAJEUR2 — l'ordre des réponses est tenu PAR LEAD. Les écritures d'un lead se suivent (une à la fois) ; une lecture
   // n'est posée que si aucune écriture de CE lead n'est partie entre son départ et son retour. D'où : une réponse
   // ne vaut que pour son lead, et rien de plus ancien que l'état affiché n'est posé.
   // `tache` s'exécute quand son tour vient ; elle compte pour attendue jusqu'à ce que sa réponse soit posée.
   const suivisRef = useRef(new Map())
+  // Tant que la dernière relecture demandée n'est pas revenue, l'égalité avec la copie affichée ne prouve rien (`incertain`).
+  const setField = useCallback((key, value) => {
+    const suivi = suivisRef.current.get(stateRef.current.leadId)
+    dispatch({ type: 'SET_FIELD', key, value, incertain: Boolean(suivi) && suivi.lecture > suivi.posee })
+  }, [dispatch])
   const mettreEnFile = useCallback((id, tache) => {
     const suivi = suiviDe(suivisRef.current, id)
     const echange = echangeDe(id)
@@ -225,13 +237,17 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     echange.enVol = { auteur, valeurs }
     prevenir(id, auteur, { type: 'AILLEURS', valeurs })
     let res = null
+    let perdue = false
     try {
       res = (await crmApi.updateLead(id, corps)).data
       return res
+    } catch (err) {
+      perdue = reponsePerdue(err)
+      throw err
     } finally {
       clearPrefetched(id)  // LW24 — la copie pré-chargée date d'avant l'écriture
       echange.enVol = null
-      prevenir(id, auteur, { type: 'AILLEURS_FINI', valeurs, res })
+      prevenir(id, auteur, { type: 'AILLEURS_FINI', valeurs, res, perdue })
     }
   }, [])
   // Une écriture de cette fiche partie d'une autre fenêtre (la même fiche, fermée avant la réponse) compte ici aussi.
@@ -364,7 +380,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // isolable et toute la charge attend, comme avant.
       const enCause = refuse400 ? champsMisEnCause(err.response.data, keys) : []
       agir(id, {
-        type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null,
+        type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null, perdue: reponsePerdue(err),
         ecartes: enCause.length ? { cles: enCause, erreurs: erreursParChamp(err.response.data, keys) } : null,
       })
       const apres = etatDe(id) ?? {}
