@@ -230,7 +230,7 @@ function AideTelephone({ donnees, ecran, onFermer, croix }) {
               return (
                 <div key={p.cle} className="min-w-0 flex-1">
                   <dt className="whitespace-nowrap leading-[19px] text-[color:var(--d)]">{p.titre}</dt>
-                  <dd className="m-0 flex items-center gap-[5px] text-xl font-bold leading-6">{total ? <>{n}{' '}<span className="text-[15px] font-normal">sur {total}</span></> : annexe}
+                  <dd className="m-0 flex items-center gap-1 text-[22px] font-bold leading-6">{total ? `${n} sur ${total}` : annexe}
                     {fini && <Check size={16} strokeWidth={3} aria-label="terminé" className="text-[color:var(--v)]" />}
                   </dd>
                   {aEnvoyer && <dd className="m-0 text-[13px] text-[color:var(--d)]">{aEnvoyer}</dd>}
