@@ -120,12 +120,50 @@ Branche `lot90/cloud-b-ecran`, tirée de `11dee73e6c`. Pour B1 et B2, aucune bas
 - **À rejouer** : générateur, 1440 × 900, lead à 5 kWc souhaités sans facture, puis lead sans rien : « à chiffrer : renseignez
   la facture hiver / été du lead » ; le lien ouvre la fiche sur le champ.
 
+## B11 — portée du compte « à régler » : corrigée
+
+- **Commit** : `a21ba9e6e2`.
+- **Correctif** : l'affectation des chaînes dit « À compléter : 4 points (électrique) » ; la carte du devis dit son total du rail
+  « (toutes les étapes) ». Deux nombres différents ne se contredisent plus.
+- **Tests** : `AffectationChaines.test.jsx`, `BoutonDevis.test.jsx` (249 OK sur les fichiers touchés).
+- **À rejouer** : 1440 × 900, étape Électrique puis carte du devis : chaque compte porte sa portée.
+
+## B12 — limite de « Remplir automatiquement » lue du fichier de mesure (ACAL890) : corrigée, avec un choix à relire
+
+- **Commit** : `c63b9b7675`.
+- **Correctif** : `limiteModules.ts` lit `limite_modules` de `frontend/e2e/calepinage-perf.limite.json`.
+- **À relire** : le fichier disait 500, le produit appliquait 2 000. Prendre 500 à la lettre aurait baissé la limite du produit. J'ai
+  écrit 2 000 dans le fichier, avec sa source (mesure locale du 20/12 : 400 ms à 2 000 panneaux, plafond de 500 ms).
+- **Job** (hors de mon périmètre strict, demandé) : `.github/workflows/calepinage-perf-limite.yml`. Le fichier doit d'abord être sur
+  `main`. Commande : `gh workflow run calepinage-perf-limite.yml --ref <branche> -f marge_pct=100` ; l'artefact
+  `calepinage-perf-limite` se range sous `frontend/e2e/`. Une nouvelle mesure peut donc changer la limite du produit.
+- **Test** : `layoutEditor.test.ts` (109 OK). Le job n'a jamais tourné.
+
+## B13 — étape Documents, pied collé et cinq cartes : corrigée
+
+- **Cause (a)** : le pied restait collé avec tout son contenu. B3 l'avait décollé pour « Quel matériel garder ? » seulement, et
+  le bouton partait avec. Seule la rangée « bouton + Devis lié » reste maintenant collée, pour tout encadré du devis.
+- **Cause (b)** : à côté des contrôles (700 px) et de l'aperçu (320 px), une carte ne gardait que 262 px, son texte environ 100.
+  L'aperçu passe à 196 px, la carte retrouve les 386 px de la maquette. Sous 960 px de haut seulement.
+- **Écart voulu avec la maquette** : l'aperçu y fait 320 px. Les 580 px de la colonne des contrôles restent incompatibles avec les
+  rejeux 19 et 20, donc c'est l'aperçu qui cède.
+- **Une ligne en moins** : quand la pastille dit « Il manque : … », le motif coupé à une ligne n'est plus répété dans la carte. Il se
+  lit en entier dans l'aperçu.
+- **Mesure** : dossier semé sans simulation (mentions les plus longues), sous un bandeau d'alerte. Avant : cartes de 161 à 454 px, la
+  dernière à y = 1671 pour un cadre à 884. Après : les cinq dans le cadre.
+- **Test** : `e2e/calepinage-parcours.spec.js`, « Lot 90 » (rouge puis vert) ; rejeux 19, 20 et lot 52 verts ; vitest documents,
+  commun et BoutonDevis 366 OK. Joué par la CI de PR. À la main :
+  `npx playwright test e2e/calepinage-parcours.spec.js -g "Lot 90" --project=chromium --trace off`.
+- **À rejouer** : 1440 × 900, dossier à devis brouillon lié qui diffère par sa batterie : les points à régler se lisent, le bouton
+  reste en bas de la carte, la question défile, les cinq cartes sont entières.
+
 ## Contrôles joués
 
 Sur `56c19d9bf3` : marqueurs de conflit, eslint (fichiers changés), `check_forme_code`, `check_test_placement`, `node --test`, couleurs hex,
 flake8, `codemap_fingerprint --check` : tous en code 0.
-Les suites vitest complètes du calepinage et du générateur n'ont pas fini dans ce conteneur au moment d'écrire : la CI les juge.
+Suites vitest complètes jouées sur B10 : calepinage et pages de vente 2 870 OK et 1 échec, générateur 539 OK. L'échec
+(`ToitureDesign.cibleServie`, « renseignez la facture ») passe quand il est rejoué seul ; cause non établie, la CI le juge.
 
 ## Reste à faire
 
-B11 à B19 (ajouts de la session d'orchestration).
+B14 à B19 (ajouts de la session d'orchestration).
