@@ -718,6 +718,57 @@ class ProfilDepartApplicationTest(TestCase):
         self.assertEqual(self.api_dir.delete(URL_PROFIL).status_code, 200)
         self.assertEqual(self._simulation(self.autre), avant)
 
+    def test_lot90_acal2152_les_textes_d_origine_perdent_leurs_majuscules_sans_perimer(self):
+        """Lot 90, A8 (ACAL2152, D-ACAL-377) — la migration réécrit la référence restée égale à l'original,
+        jamais celle que la société a retouchée ; second passage sans effet, marche arrière exacte ; aucune
+        valeur ne change et l'empreinte de simulation reste celle d'avant."""
+        from importlib import import_module
+
+        from django.apps import apps
+
+        from apps.calepinage.models import ParametresCalepinage
+        from apps.calepinage.selectors import parametres_de_societe
+        from apps.calepinage.services.profil_depart import (
+            charger_profil, reference_ecrite, sections_pour_l_empreinte)
+
+        migration = import_module('apps.calepinage.migrations.0046_acal2152_textes_sans_insistance')
+        origines = {cle: migration.textes_d_origine(cle)[0] for cle in migration.ORIGINES}
+        retouche = origines['ohmique_ac_conception_pct'] + ' (vu avec le bureau)'
+        valeurs = dict.fromkeys(origines, 7.0) | {'lid_par_techno': {'perc': {'pct': 7.0}}}
+        avant = {cle: {'valeur': valeurs[cle], 'source': 'texte', 'reference': texte}
+                 for cle, texte in origines.items()}
+        avant['ohmique_ac_conception_pct']['reference'] = retouche
+        ligne = ParametresCalepinage.objects.create(company=self.company, simulation=avant)
+        ParametresCalepinage.objects.create(company=self.autre, simulation={'b0_iam': {'valeur': 0.07}})
+
+        def comptees():
+            return sections_pour_l_empreinte(parametres_de_societe(self.company, avec_origine=True), ('simulation',))
+
+        empreinte = comptees()
+        migration.reecrire(apps, None)
+        ligne.refresh_from_db()
+        profil = {v['cle']: reference_ecrite(v) for v in charger_profil()['valeurs']}
+        for cle in origines:
+            attendue = retouche if cle == 'ohmique_ac_conception_pct' else profil[cle]
+            self.assertEqual(ligne.simulation[cle], dict(avant[cle], reference=attendue))
+        self.assertEqual(comptees(), empreinte)
+        self.assertEqual(empreinte, {'simulation': avant})
+        self.assertNotIn('_textes_d_origine', parametres_de_societe(self.company))
+        une_fois = (ligne.simulation, ligne.textes_d_origine)
+        migration.reecrire(apps, None)
+        ligne.refresh_from_db()
+        self.assertEqual((ligne.simulation, ligne.textes_d_origine), une_fois)
+        self.assertEqual(ParametresCalepinage.objects.get(company=self.autre).textes_d_origine, {})
+        # Retouchée APRÈS la migration : la nouvelle référence compte, l'original n'a plus cours.
+        enregistrer_parametres(self.company, {SECTION_SIMULATION: {
+            'salissure_mensuelle_pct': {'valeur': 7.0, 'source': 'societe', 'reference': 'Mesure du bureau'}}})
+        self.assertEqual(comptees()['simulation']['salissure_mensuelle_pct']['reference'], 'Mesure du bureau')
+        migration.rendre(apps, None)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.textes_d_origine, {})
+        self.assertEqual(ligne.simulation['ohmique_dc_conception_pct'], avant['ohmique_dc_conception_pct'])
+        self.assertEqual(ligne.simulation['salissure_mensuelle_pct']['reference'], 'Mesure du bureau')
+
 
 #: Sigles et noms propres admis en capitales dans un texte servi (jamais un mot d'insistance).
 SIGLES_ADMIS = frozenset((

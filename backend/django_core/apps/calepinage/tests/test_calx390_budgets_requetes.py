@@ -42,6 +42,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
+from django.db.models import BigIntegerField, F, Func, Sum
 from django.test.utils import CaptureQueriesContext
 
 from apps.calepinage.models import Calepinage, CalepinageVersion
@@ -325,6 +326,47 @@ class BudgetsRequetesCalepinageEnBaseTest(
         self.assertEqual(natures, {None, 'simulation_non_verifiee', 'simulation_perimee'})
         self.assertEqual([espion.call_count for espion in (file_, envoi, apercu, composition)], [0, 0, 0, 0])
         self.assertLessEqual(len(capture.captured_queries), budget_du_manifeste(LISTE)[0])
+
+    def test_lot90_cinquante_simulations_lourdes_ne_sont_ouvertes_qu_une_fois_chacune(self):
+        """Lot 90, A5 (ACAL2173) — le nombre de requêtes était borné, pas leur COÛT : une seule requête
+        décompressait douze fois la série horaire de chaque ligne simulée. Ce qui est lu sur le disque par la
+        page (blocs de 8 Ko, mesurés par PostgreSQL) dit combien de fois chacun est ouvert. Ces simulations
+        n'ont pas la clé ``onduleur_retenu`` (anciennes) : la liste ne compose rien pour elles non plus."""
+        import random
+
+        from apps.calepinage.services import devis_apercu
+
+        hasard = random.Random(90)
+        serie = [{'t': heure, 'p_kw': round(hasard.random() * 9, 4), 'g': round(hasard.random() * 900, 2)}
+                 for heure in range(8760)]
+        for rang in range(50):
+            Calepinage.objects.create(
+                company=self.company, lead_id=self.lead.pk, titre='Lourd %d' % rang, roof_layout=LAYOUT,
+                layout_hash='%064d' % rang, resultat={
+                    'production': {'total': {'p50_kwh': 12000 + rang, 'kwc': 13.5}, 'serie_horaire': serie},
+                    'pose': {'total_modules': 19, 'kwc': 13.5},
+                    'simulation': {'hash_entree': 'a' * 64, 'calcule_le': '2026-12-01T10:00:00Z'}})
+        cache.clear()
+        with mock.patch.object(devis_apercu, '_apercu_complet') as apercu, \
+                CaptureQueriesContext(connection) as capture:
+            reponse = self.api.get(LISTE, {'page_size': 50})
+        apercu.assert_not_called()
+        servies = {ligne['production_kwh_an'] for ligne in reponse.data['results']}
+        self.assertEqual(servies, {12000 + rang for rang in range(50)})
+        lus = 0
+        ranges = Calepinage.objects.aggregate(
+            octets=Sum(Func(F('resultat'), function='pg_column_size', output_field=BigIntegerField())))['octets'] / 8192
+        with connection.cursor() as curseur:
+            for requete in capture.captured_queries:
+                if requete['sql'].startswith('SELECT') and 'resultat' in requete['sql']:
+                    curseur.execute('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' + requete['sql'])
+                    plan = curseur.fetchone()[0]
+                    plan = (json.loads(plan) if isinstance(plan, str) else plan)[0]['Plan']
+                    lus += plan['Shared Hit Blocks'] + plan['Shared Read Blocks']
+        self.assertGreater(ranges, 500)  # des résultats lourds, sinon la mesure ne dit rien
+        self.assertGreater(lus, 0)
+        # Une ouverture coûte environ 2,5 blocs par bloc rangé (données et index) ; la version d’avant : 14,6.
+        self.assertLess(lus, 4 * ranges)
 
     def test_la_garde_mord_sans_le_prefetch_des_lignes(self):
         """Témoin : sans ``prefetch_related('devis__lignes')``, ça grandit."""

@@ -1,0 +1,107 @@
+"""Lot 90, A2 — les lignes d'un devis RÉVISÉ sur la conception de son lead.
+
+La recomposition remplace toutes les lignes de la version suivante. Deux règles :
+
+* une ligne que la conception ne décide pas (coffret ajouté par le vendeur, câble que le kit ne
+  compose pas…) et dont la provenance est inconnue est GARDÉE (:func:`garder_les_lignes_non_decidees`) ;
+* tout ce qui change entre les deux versions est DIT (:func:`lignes_changees`).
+
+Aucun prix n'est décidé ici, aucun statut n'est écrit (règle #4).
+"""
+from decimal import Decimal
+
+#: Ce que la conception décide toujours : l'absence dans la composition est un choix, jamais un oubli.
+CLASSES_DECIDEES = frozenset({
+    'panneau', 'onduleur_reseau', 'onduleur_hybride', 'onduleur_offgrid', 'batterie', 'structure', 'socle'})
+#: Le duo Huawei : il part avec le dernier onduleur Huawei (règle du 07/12/2026).
+CLASSES_HUAWEI = frozenset({'smart_meter', 'wifi_dongle'})
+
+
+def _produits(devis):
+    return [li for li in devis.lignes.select_related('produit').order_by('ordre', 'pk')
+            if (li.type_ligne or 'produit') == 'produit']
+
+
+def _nom(ligne):
+    return ' '.join((ligne.designation or '').split()).casefold()
+
+
+def _contredite(ligne, classe, composees, classes):
+    """La conception a-t-elle décidé cette ligne autrement (ou la vend-elle déjà) ?"""
+    from .resynchronisation import _onduleur_huawei_present
+
+    if any((ligne.produit_id and li.produit_id == ligne.produit_id) or _nom(li) == _nom(ligne) for li in composees):
+        return True
+    if classe in CLASSES_DECIDEES or (classe is not None and classe in classes):
+        return True
+    return classe in CLASSES_HUAWEI and not _onduleur_huawei_present(composees)
+
+
+def garder_les_lignes_non_decidees(devis, avant):
+    """Remet sur ``devis``, à la fin et telles quelles, les lignes d'``avant`` que la recomposition vient de
+    retirer sans que la conception les contredise. Une ligne posée par le moteur (``ligne_composee`` vraie)
+    n'est jamais remise. Une ligne réservée à une option que la version ne vend plus part avec elle. Rend les
+    désignations gardées."""
+    from .composition import _classe_kit_de_ligne
+    from .lignes import CHAMPS_CLONES, creer_ligne
+
+    composees = _produits(devis)
+    classes = {_classe_kit_de_ligne(li) for li in composees}
+    options = {li.variante or '' for li in composees} - {''}
+    ordre = max([li.ordre or 0 for li in composees] or [0])
+    gardees = []
+    for ligne in avant:
+        if ligne.ligne_composee is True or _contredite(ligne, _classe_kit_de_ligne(ligne), composees, classes):
+            continue
+        variante = ligne.variante or ''
+        if variante and variante not in options:
+            if options:
+                continue
+            variante = ''
+        ordre += 1
+        champs = {champ: getattr(ligne, champ) for champ in CHAMPS_CLONES}
+        creer_ligne(devis, **{**champs, 'variante': variante, 'ordre': ordre})
+        gardees.append(ligne.designation)
+    return gardees
+
+
+def _quantites(devis):
+    """``{nom: (désignation, {option: quantité})}``, l'option vide pour une ligne commune."""
+    sorties = {}
+    for ligne in _produits(devis):
+        _designation, options = sorties.setdefault(_nom(ligne), (ligne.designation or '', {}))
+        cle = ligne.variante or ''
+        options[cle] = options.get(cle, Decimal(0)) + Decimal(ligne.quantite or 0)
+    return sorties
+
+
+def _par_option(options, en_options):
+    """Une ligne commune compte dans chaque option dès que l'autre version la vend option par option."""
+    if not en_options:
+        return dict(options)
+    commune = options.get('', Decimal(0))
+    return {cle: options.get(cle, Decimal(0)) + commune for cle in ('sans', 'avec')}
+
+
+def _texte(quantite):
+    return format(quantite.normalize(), 'f') if quantite else None
+
+
+def lignes_changees(ancien, nouveau):
+    """Chaque ligne retirée, ajoutée ou dont la quantité change entre deux versions : ``[{designation, avant,
+    apres, variante}]``. ``avant`` vide : ligne ajoutée ; ``apres`` vide : ligne retirée ; ``variante`` : ``'sans'``
+    / ``'avec'`` quand une seule option change, vide sinon."""
+    vendues, proposees = _quantites(ancien), _quantites(nouveau)
+    sorties = []
+    for nom in [*vendues, *(n for n in proposees if n not in vendues)]:
+        designation = (vendues.get(nom) or proposees[nom])[0]
+        options = [cote.get(nom, ('', {}))[1] for cote in (vendues, proposees)]
+        en_options = any(cle for cote in options for cle in cote)
+        avant, apres = (_par_option(cote, en_options) for cote in options)
+        ecarts = [(cle, avant.get(cle, Decimal(0)), apres.get(cle, Decimal(0)))
+                  for cle in (('sans', 'avec') if en_options else ('',))]
+        if en_options and ecarts[0][1:] == ecarts[1][1:]:
+            ecarts = [('', *ecarts[0][1:])]
+        sorties.extend({'designation': designation, 'avant': _texte(a), 'apres': _texte(b), 'variante': cle}
+                       for cle, a, b in ecarts if a != b)
+    return sorties

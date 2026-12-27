@@ -464,6 +464,14 @@ CODE_DESIGNATION_HORS_CATALOGUE = 'designation_hors_catalogue'
 MESSAGE_HORS_CATALOGUE = ('Le matériel désigné « %s » n\'est plus au catalogue de vente : la conception utilise le '
                           'matériel choisi par le moteur. Désignez un autre produit à l\'étape Électrique, ou '
                           'remettez celui-ci en vente dans Stock.')
+#: Lot 90 (jumeau d'ACAL2052) — la vraie cause d'un produit de la société NON archivé : « plus au catalogue » serait
+#: faux. ``%s`` : le nom, la cause, le geste.
+MESSAGE_DESIGNATION_ECARTEE = ('Le matériel désigné « %s » %s : la conception utilise le matériel choisi par le '
+                               'moteur. %s, ou désignez un autre produit à l\'étape Électrique.')
+CAUSE_SANS_PRIX = ('n\'a pas de prix de vente', 'Renseignez son « Prix de vente » dans Stock')
+CAUSE_AUTRE_GENRE = {'panneau': ('n\'est pas reconnu comme un panneau', 'Vérifiez son « Rôle de devis » dans Stock'),
+                     'onduleur': ('n\'est pas reconnu comme un onduleur',
+                                  'Vérifiez son « Rôle de devis » dans Stock')}
 #: Rôle de l'étape Électrique → (champ imposé du moteur, genre du vivier).
 _ROLES_DESIGNES = (('module_produit', 'panneau_produit_id', 'panneau'),
                    ('onduleur_produit', 'onduleur_produit_id', 'onduleur'))
@@ -496,17 +504,23 @@ def _designations(company, calepinage_id, lu=None):
         if rc.resoudre_par_id(company, genre, produit_id, entrees=vivier).statut == rc.STATUT_UNIQUE:
             imposes[cle] = produit_id
         else:
-            ecartees.append({'champ': role, 'nom': _nom_produit(company, produit_id)})
+            ecartees.append({'champ': role, **_produit_ecarte(company, produit_id, genre)})
     return imposes, ecartees
 
 
-def _nom_produit(company, produit_id):
+def _produit_ecarte(company, produit_id, genre):
+    """``{nom, cause}`` d'une désignation refusée. ``cause`` : ``None`` = plus au catalogue (supprimé, archivé, d'une
+    autre société) ; sinon ``(constat, geste)`` d'un produit actif sans prix de vente, ou d'un autre genre."""
     from apps.stock.selectors import get_produit_scoped
+    from apps.ventes.domain.catalogue import _has_price
     try:
         produit = get_produit_scoped(company, int(produit_id)) if company is not None else None
     except (TypeError, ValueError):
         produit = None
-    return getattr(produit, 'nom', None) or None
+    nom = getattr(produit, 'nom', None) or None
+    if nom is None or produit.is_archived:
+        return {'nom': nom, 'cause': None}
+    return {'nom': nom, 'cause': CAUSE_AUTRE_GENRE[genre] if _has_price(produit) else CAUSE_SANS_PRIX}
 
 
 def calepinage_du_lead(company, lead, calepinage_id=None, toit=None):
@@ -600,7 +614,8 @@ def designations_ecartees(company, calepinage_id):
     que le catalogue de vente refuse : la conception garde le matériel du moteur et le DIT,
     le produit nommé (jamais son identifiant)."""
     return [{'code': CODE_DESIGNATION_HORS_CATALOGUE, 'champ': e['champ'], 'valeur': None, 'source': 'defaut',
-             'message': (MESSAGE_HORS_CATALOGUE % e['nom'] if e['nom'] else
+             'message': (MESSAGE_DESIGNATION_ECARTEE % (e['nom'], *e['cause']) if e['cause'] else
+                         MESSAGE_HORS_CATALOGUE % e['nom'] if e['nom'] else
                          MESSAGE_HORS_CATALOGUE.replace('« %s »', "à l'étape Électrique"))}
             for e in _designations(company, calepinage_id)[1]]
 

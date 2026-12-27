@@ -69,6 +69,7 @@ from .pvgis_serie import (
 )
 from . import irradiation_mensuelle as _irr
 from . import (devis_apercu as _devis_apercu, etapes as _etapes, production_parties as _parties,
+               profil_depart as _profil_depart,
                periode_meteo as _periode, transposition as _transposition)
 from .a_renseigner import construire as construire_a_renseigner
 from .bifacial_sheds import CLE_HORIZONTALE_LEGALE
@@ -705,8 +706,7 @@ def empreinte_et_parties(calepinage, *, document, donnees, materiel,
         'postes': getattr(calepinage, 'pertes', None) or [],
         # Une section absente et une section vide disent la même chose
         # (« rien de saisi ») : elles ne doivent pas périmer l'une l'autre.
-        'reglages': {section: reglages.get(section) or {}
-                     for section in SECTIONS_REGLAGES_SIMULEES},
+        'reglages': _profil_depart.sections_pour_l_empreinte(reglages, SECTIONS_REGLAGES_SIMULEES),
         'materiel': {
             'module': materiel.get('module'),
             'onduleur': materiel.get('onduleur'),

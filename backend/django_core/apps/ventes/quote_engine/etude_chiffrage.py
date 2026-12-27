@@ -352,6 +352,7 @@ def _roi_principal(base_pose, puissance_kwc, total_sans, total_avec, roi_kwargs)
                                 **roi_kwargs)
     if base_pose:
         roi["productible_source"] = base_pose["source"]
+        roi["prod_profil_mensuel"] = base_pose.get("kwh_kwc_mensuel")  # ACAL999 — les 12 mois de CETTE pose
     return roi
 
 

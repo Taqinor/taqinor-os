@@ -1051,6 +1051,12 @@ class ParametresCalepinage(TenantModel):
     #: refuse au même titre que les onze autres sections.
     documents = models.JSONField('Documents', default=dict, blank=True)
 
+    #: ACAL2152 (D-ACAL-377) — ``{section: {cle: texte}}`` : la référence d'ORIGINE d'un réglage dont la
+    #: migration ``0046`` a réécrit les majuscules. Ce n'est PAS une section (jamais servie, jamais saisie) :
+    #: l'empreinte de simulation la lit (``profil_depart.sections_pour_l_empreinte``) pour qu'un simple
+    #: changement de casse ne périme aucune simulation, et la marche arrière la rend.
+    textes_d_origine = models.JSONField("Textes d'origine", default=dict, blank=True, editable=False)
+
     def clean(self):
         """Chaque section est un OBJET — jamais une liste ni un scalaire."""
         erreurs = {}

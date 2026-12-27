@@ -287,6 +287,39 @@ def _produit_actif(company, identifiant, type_fiche):
 #: Critique lot 24 (constat 3) — le libellé dit du type de fiche attendu (choix de ``FicheTechnique.TypeFiche``).
 _TYPE_DIT = {'module': 'Module (panneau)', 'onduleur': 'Onduleur'}
 
+#: ACAL2052 (lot 90) — un produit ACTIF que sa fiche technique empêche de juger : ce qui manque, et où le saisir.
+RAISON_FICHE_A_COMPLETER = 'sa fiche technique est à compléter : %s'
+
+
+def raison_fiche_a_completer(calepinage, identifiant, type_fiche):
+    """ACAL2052 (lot 90) — la vraie cause quand un produit actif de la société du calepinage n'est pas utilisable
+    faute de fiche : fiche absente, type de fiche autre que ``type_fiche``, ou champs exigés par le contrôle
+    électrique vides (``chaines.CHAMPS_ONDULEUR`` / ``CHAMPS_MODULE``), nommés. ``None`` quand la fiche n'est pas
+    en cause : produit supprimé, archivé ou d'une autre société (l'appelant dit alors « plus au catalogue »), ou
+    fiche complète. Lecture seule."""
+    from apps.stock.selectors import get_produit_scoped, specs_for_produit
+
+    from .chaines import CHAMPS_MODULE, CHAMPS_ONDULEUR, _manquantes
+
+    company = getattr(calepinage, 'company', None)
+    if company is None or not isinstance(identifiant, int) or isinstance(identifiant, bool):
+        return None
+    produit = get_produit_scoped(company, identifiant)
+    if produit is None or getattr(produit, 'is_archived', False):
+        return None
+    if getattr(produit, 'fiche_technique', None) is None:
+        return RAISON_FICHE_A_COMPLETER % 'elle n’existe pas encore (dans le catalogue, sur la fiche du produit)'
+    if type_fiche_produit(produit) != type_fiche:
+        return RAISON_FICHE_A_COMPLETER % (
+            'son « Type de fiche » n’est pas « %s » (Paramètres > Données, section « Fiches techniques »)'
+            % _TYPE_DIT.get(type_fiche, type_fiche))
+    champs = {'module': CHAMPS_MODULE, 'onduleur': CHAMPS_ONDULEUR}.get(type_fiche, ())
+    vides = _manquantes(specs_for_produit(produit), champs)
+    if not vides:
+        return None
+    return RAISON_FICHE_A_COMPLETER % ('%s non renseigné%s (dans le catalogue, sur la fiche du produit)' % (
+        ', '.join('« %s »' % libelle for libelle in vides), 's' if len(vides) > 1 else ''))
+
 
 def _pourquoi_non_servi(company, identifiant, type_fiche, role, libelle, designation, sans_fiche=None):
     """Critique lot 24 (constat 3, D-ACAL-228) — POURQUOI le produit retenu par la conception
