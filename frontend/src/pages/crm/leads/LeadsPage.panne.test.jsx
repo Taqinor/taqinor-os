@@ -5,7 +5,7 @@
 
    Page, store et `crmApi` comme point unique simulé ; données inventées. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, screen, act, configure } from '@testing-library/react'
+import { render, cleanup, screen, act, configure, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
@@ -105,5 +105,35 @@ describe('LeadsPage — première lecture en échec : la barre du haut reste', (
     expect(await screen.findByText('Accès refusé')).toBeInTheDocument()
     expect(recherche()).toBeNull()
     expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+  })
+})
+
+describe('LeadsPage — un lien `?lead=` qui ne mène à rien le dit', () => {
+  const ouvrirLien = async (status, data) => {
+    listeServie([UN_LEAD])
+    crmApi.getLead.mockRejectedValue(refus(status, data))
+    monter('/crm/leads?lead=42')
+    const annonce = await screen.findByTestId('lead-lien-echec')
+    // La liste reste à l'écran.
+    expect((await screen.findAllByText('Alpha')).length).toBeGreaterThan(0)
+    return annonce
+  }
+
+  it('404 : lead introuvable', async () => {
+    expect(await ouvrirLien(404, { detail: 'Pas trouvé.' }))
+      .toHaveTextContent('Ce lead est introuvable : il a peut-être été supprimé.')
+  })
+
+  it('403 : pas le droit', async () => {
+    expect(await ouvrirLien(403, { error: { code: 'permission_denied' } }))
+      .toHaveTextContent('Vous n’avez pas le droit d’ouvrir ce lead.')
+  })
+
+  it('502 : panne ; « Fermer » retire le message', async () => {
+    const annonce = await ouvrirLien(502, HTML_502)
+    expect(annonce).toHaveTextContent('Impossible d’ouvrir ce lead pour le moment')
+    expect(texteEcran()).not.toContain('<')
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer le message du lien' }))
+    expect(screen.queryByTestId('lead-lien-echec')).toBeNull()
   })
 })

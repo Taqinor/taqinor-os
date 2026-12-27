@@ -12,7 +12,7 @@ import crmApi from '../../../api/crmApi'
  * et propose « ⋯ → Restaurer ».
  */
 // eslint-disable-next-line no-unused-vars -- `leadsLoading` reste dans la signature des appelants (T4-U3-014 : plus lu)
-export default function useDeepLinkedLead(wantedLeadId, leads, leadsLoading) {
+export default function useDeepLinkedLead(wantedLeadId, leads, leadsLoading, onEchec) {
   const inList = useMemo(() => {
     if (!wantedLeadId) return null
     return (leads ?? []).find((l) => String(l.id) === String(wantedLeadId)) ?? null
@@ -28,9 +28,10 @@ export default function useDeepLinkedLead(wantedLeadId, leads, leadsLoading) {
     let vivant = true
     crmApi.getLead(wantedLeadId)
       .then((r) => { if (vivant && r?.data?.id != null) setFetched(r.data) })
-      .catch(() => {})
+      // L5F-109 — un lien qui ne mène à rien se dit : l'appelant reçoit le numéro demandé et le code d'erreur.
+      .catch((err) => { if (vivant) onEchec?.({ id: wantedLeadId, statut: err?.response?.status ?? null }) })
     return () => { vivant = false }
-  }, [wantedLeadId, inList, fetchedMatches])
+  }, [wantedLeadId, inList, fetchedMatches, onEchec])
 
   return inList ?? (fetchedMatches ? fetched : null)
 }

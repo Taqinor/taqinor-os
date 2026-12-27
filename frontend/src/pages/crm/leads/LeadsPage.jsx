@@ -96,6 +96,13 @@ const MOTIFS_FILE_WA = {
   'hors seau': 'hors du groupe de réactivation choisi',
 }
 
+// L5F-109 — une phrase par cause d'un lien `?lead=` qui ne mène à rien.
+function phraseEchecLien(statut) {
+  if (statut === 404) return 'Ce lead est introuvable : il a peut-être été supprimé.'
+  if (statut === 403) return 'Vous n’avez pas le droit d’ouvrir ce lead.'
+  return 'Impossible d’ouvrir ce lead pour le moment : le serveur ou le réseau ne répond pas. Rechargez la page pour réessayer.'
+}
+
 // L5F-107 — la phrase d'un échec de lecture de la liste. Un corps qui est une page HTML (proxy, serveur en panne) ne
 // s'affiche jamais : on écrit la phrase nous-mêmes, avec le code d'erreur quand on le connaît.
 function phraseEchecListe(erreur, status) {
@@ -484,7 +491,8 @@ export default function LeadsPage() {
   const wantedLeadId = searchParams.get('lead')
   // Incident 02/10/2026 — repli sur la fiche elle-même quand le lead n'est
   // pas dans la liste chargée (lead ARCHIVÉ) : voir useDeepLinkedLead.
-  const deepLead = useDeepLinkedLead(wantedLeadId, leads, leadsLoading)
+  const [echecLien, setEchecLien] = useState(null)
+  const deepLead = useDeepLinkedLead(wantedLeadId, leads, leadsLoading, setEchecLien)
 
   useEffect(() => {
     if (!stageError) return undefined
@@ -945,11 +953,26 @@ export default function LeadsPage() {
       onNavigateLead={showForm ? onOpenLead : null}
     />
   )
+  // L5F-109 — lien `?lead=` sans fiche : dire pourquoi. « Fermer » retire aussi le paramètre de l'adresse.
+  const bandeauLien = !deepLead && echecLien && String(echecLien.id) === String(wantedLeadId) && (
+    <div className="lp-stage-error" role="alert" data-testid="lead-lien-echec">
+      <span>{phraseEchecLien(echecLien.statut)}</span>
+      <IconButton
+        variant="ghost"
+        className="lp-stage-error-close"
+        label="Fermer le message du lien"
+        onClick={() => { setEchecLien(null); closeForm() }}
+      >
+        <X />
+      </IconButton>
+    </div>
+  )
   // T4-X8-016 — un 403 dit le droit manquant (jamais « Erreur » + « Réessayer » : réessayer ne donne pas le droit) ; la fiche
   // ouverte par son lien, elle, reste montée comme pour toute autre erreur de la liste.
   if (error && estRefusDeDroit(error)) return (
     <>
       <RefusDeDroit objet="les leads" />
+      {bandeauLien}
       {fiche}
     </>
   )
@@ -1201,6 +1224,8 @@ export default function LeadsPage() {
           </IconButton>
         </div>
       )}
+
+      {bandeauLien}
 
       {/* AERR100 — relecture échouée alors que des leads sont déjà là : la liste
           et la fiche restent, on le DIT et on offre de réessayer. */}
