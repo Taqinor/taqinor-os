@@ -3,194 +3,300 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Maquette CRM : fiche et liste des leads</title>
 <style>
 /* Polices de la marque, incluses dans le fichier (mêmes fichiers que frontend/public/fonts). */
 @font-face{font-family:'Archivo';font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,@@ARCHIVO@@) format('woff2')}
 @font-face{font-family:'Hanken Grotesk';font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,@@HANKEN@@) format('woff2')}
-/* Jetons : copie de docs/audits/l5-crm-commun/jetons-maquette.css (source unique). */
-:root{--fond:#f5f4f0;--surface:#fff;--surface-2:#ebe9e2;--surface-3:#f5f4f0;--a-venir:#e3e0d6;--texte-1:#0c1335;--texte-2:#4a5072;--texte-3:#656b8c;--filet:rgba(12,19,53,.10);--filet-fort:rgba(12,19,53,.14);--contour-champ:#8a8fa8;--nuit:#0c1335;--nuit-detail:#c7cce3;--or:#e2b54a;--or-trait:#c99a2b;--or-texte:#8a6a12;--actif-ombre:0 6px 14px rgba(12,19,53,.28);--action-ombre:0 8px 20px rgba(201,154,43,.38),inset 0 1px 0 rgba(255,255,255,.45);--ok:#1e7a57;--regler:#c2410c;--surveiller-fond:#fbf6e6;--surveiller-filet:#efdfae;--surveiller-texte:#5b4a12;--lien:#1f4fd8;--ombre-posee:0 8px 24px rgba(12,19,53,.07),0 1px 2px rgba(12,19,53,.06);--ombre-menu:0 18px 48px rgba(12,19,53,.22);--police-titre:'Archivo','Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;--police:'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif}
+/* Jetons : base docs/audits/l5-crm-commun/jetons-maquette.css. Écarts voulus, tirés de recherche/beaute-2.md (B) :
+   or-texte, filet, ombres, et les couples retard / fait / WhatsApp. À reporter dans le fichier commun. */
+:root{--fond:#f5f4f0;--surface:#fff;--surface-2:#ebe9e2;--surface-3:#f5f4f0;--a-venir:#e3e0d6;--texte-1:#0c1335;--texte-2:#4a5072;--texte-3:#656b8c;--filet:rgba(12,19,53,.07);--filet-fort:rgba(12,19,53,.14);--contour-champ:#8a8fa8;--nuit:#0c1335;--nuit-detail:#c7cce3;--or:#e2b54a;--or-trait:#c99a2b;--or-texte:#7a5c0c;--ok:#1e7a57;--ok-fonce:#186a4a;--regler:#c2410c;--retard-fond:#fdf1ec;--retard-texte:#9a330a;--retard-fort-fond:#fbdccf;--retard-fort-texte:#8a2d08;--retard-nuit:#ffb4a0;--surveiller-fond:#fbf6e6;--surveiller-filet:#efdfae;--surveiller-texte:#5b4a12;--lien:#1f4fd8;--wa:#13713a;--wa-fond:#e4f4ea;--wa-nuit:#7fe0a5;
+--ombre-carte:0 0 0 1px rgba(12,19,53,.05),0 1px 2px rgba(12,19,53,.06),0 3px 8px -2px rgba(12,19,53,.06);
+--ombre-posee:0 0 0 1px rgba(12,19,53,.035),0 1px 2px rgba(12,19,53,.05),0 10px 28px -6px rgba(12,19,53,.09);
+--ombre-menu:0 0 0 1px rgba(12,19,53,.06),0 2px 6px rgba(12,19,53,.06),0 18px 48px -8px rgba(12,19,53,.22);
+--ombre-actif:inset 0 1px 0 rgba(255,255,255,.12),0 4px 10px -2px rgba(12,19,53,.32);
+--ombre-or:0 0 0 1px rgba(143,106,14,.28),inset 0 1px 0 rgba(255,255,255,.55),0 6px 16px -4px rgba(201,154,43,.5);
+--fond-or:linear-gradient(180deg,#efc968,#e2b54a);
+--fond-nuit:radial-gradient(130% 150% at 100% 0,rgba(226,181,74,.10),rgba(226,181,74,0) 55%),linear-gradient(165deg,#172152,#0c1335 58%);
+--police-titre:'Archivo','Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;--police:'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif}
+/* Tailles : 12, 13, 14, 16, 18, 20, 24. Graisses : 400 et 600 ; 700 seulement dans les ronds à initiales. */
 *{box-sizing:border-box}
 body{margin:0;font-family:var(--police);font-size:14px;line-height:1.4;color:var(--texte-1);background:#d9d7cf;-webkit-font-smoothing:antialiased}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
+b{font-weight:600}
 svg{flex:none;display:block}
-.t{font-family:var(--police-titre);font-weight:600;letter-spacing:-.015em;word-spacing:.14em}
+:focus-visible{outline:2px solid var(--lien);outline-offset:2px}
+.action :focus-visible,.tcarte.nuit :focus-visible{outline-color:#fff}
+.noter:focus-within,.cherche:focus-within{outline:2px solid var(--lien);outline-offset:1px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.t{font-family:var(--police-titre);font-weight:600;letter-spacing:-.02em;word-spacing:.08em}
 .n{font-family:var(--police-titre);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .g2{color:var(--texte-2)}.g3{color:var(--texte-3)}.p13{font-size:13px}.p12{font-size:12px}.f6{font-weight:600}
 .dr{margin-left:auto}
-.choix{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#fff;position:sticky;top:0;z-index:50;flex-wrap:wrap;box-shadow:0 1px 0 var(--filet)}
+.choix{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#fff;position:sticky;top:0;z-index:50;flex-wrap:wrap;box-shadow:0 1px 0 var(--filet-fort)}
 .choix b{margin-right:8px}
 .choix button{min-height:32px;padding:0 12px;border:1px solid var(--filet-fort);border-radius:10px;background:#fff}
 .choix button[aria-pressed=true]{background:var(--nuit);color:#fff;border-color:var(--nuit)}
 .choix small{color:var(--texte-3);font-size:12px;margin-left:auto}
 .scene{padding:16px;display:flex;justify-content:center}
-.cadre{background:var(--fond);box-shadow:0 2px 20px rgba(12,19,53,.2);overflow:hidden;position:relative;transform-origin:top center}
-.ordi{width:1440px;height:900px;padding:16px}
+.cadre{background:var(--fond);box-shadow:0 2px 20px rgba(12,19,53,.2);overflow:hidden;position:relative;transform-origin:top center;flex:none}
+.ordi{width:1440px;height:900px;padding:16px;container:ordi/size}
 .tel{width:390px;height:844px;border-radius:28px}
 .ecran{display:none;height:100%}
 .ordi .ecran.actif{display:grid;grid-template-columns:76px 1fr;grid-template-rows:56px 1fr;gap:16px}
 .tel .ecran.actif{display:flex;flex-direction:column}
 .piece{background:var(--surface);box-shadow:var(--ombre-posee);border-radius:22px}
-.bandeau{grid-column:1/3;border-radius:16px;display:flex;align-items:center;gap:14px;padding:0 10px 0 18px}
-.rail{border-radius:20px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}
+.bandeau{grid-column:1/3;border-radius:16px;display:flex;align-items:center;gap:14px;padding:0 8px 0 18px}
+.bandeau.personne{padding-left:8px;gap:12px}
+.bandeau .nom1{font-size:20px;line-height:24px;white-space:nowrap}.bandeau .nom1 span{font-weight:400}
+.rail{border-radius:20px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0}
 .rail a{width:64px;height:64px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--texte-2);text-decoration:none}
-.rail a.ici{background:var(--nuit);color:#fff;font-weight:600;box-shadow:var(--actif-ombre)}
+.rail a.ici{background:var(--nuit);color:#fff;font-weight:600;box-shadow:var(--ombre-actif)}
 .rail a.ici svg{color:var(--or)}
 .rail .bas{margin-top:auto}
 .b{min-height:40px;padding:0 14px;border-radius:11px;border:0;background:var(--surface-3);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;white-space:nowrap}
 .b.petit{min-height:32px;padding:0 11px;border-radius:10px;font-size:13px}
-.b.nuit{background:var(--nuit);color:#fff;box-shadow:var(--actif-ombre)}
-.b.or{background:var(--or);color:var(--nuit);box-shadow:var(--action-ombre);min-height:52px;border-radius:12px;font-size:16px}
+.b.nuit{background:var(--nuit);color:#fff;box-shadow:var(--ombre-actif)}
+.b.or{background:var(--fond-or);color:var(--nuit);box-shadow:var(--ombre-or);min-height:52px;border-radius:12px;font-size:16px}
 .b.clair{background:rgba(255,255,255,.1);color:#fff}
+.b.haute{min-height:52px;border-radius:12px}
+.b.nu{background:none}.b.blanc{background:#fff}
 .b.icone{width:40px;padding:0}
 .b.icone.petit{width:32px}
+.wa svg{color:var(--wa)}.b.clair.wa svg{color:var(--wa-nuit)}
 .etat{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-size:13px;white-space:nowrap}
-.lien{color:var(--lien);background:none;border:0;padding:0;min-height:24px;display:inline-flex;align-items:center;font-weight:600}
-.av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--police-titre);font-weight:700;font-size:12px;flex:none}
-.av.mini{width:24px;height:24px;font-size:11px}
-.av.nuit{background:var(--nuit)!important;color:var(--or)!important}
-.s{display:inline-flex;align-items:center;gap:7px}
+.lien{color:var(--lien);background:none;border:0;padding:0;min-height:24px;display:inline-flex;align-items:center;font-weight:600;white-space:nowrap}
+/* Visages : la couleur ne veut rien dire, elle est toujours la même pour une même personne */
+.av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--police-titre);font-weight:700;font-size:12px;letter-spacing:-.02em;flex:none;box-shadow:inset 0 0 0 1px rgba(12,19,53,.06)}
+.av.grand{width:40px;height:40px;font-size:16px}
+.av.mini{width:24px;height:24px}
+.av.moi{background:var(--nuit)!important;color:var(--or)!important}
+.av.autre{background:#eceef5!important;color:#3f4a6e!important}
+/* Signes d'état, toujours avec un mot */
+.s{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .s::before{content:'';width:9px;height:9px;border-radius:50%;flex:none;border:2px solid var(--or-trait)}
 .s.retard{color:var(--regler);font-weight:600}
 .s.retard::before{border:0;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid var(--regler);border-radius:0}
 .s.jour{color:var(--lien);font-weight:600}.s.jour::before{border:0;background:var(--lien)}
 .s.plus{color:var(--texte-2)}.s.plus::before{border-color:var(--texte-3)}
 .s.rien{color:var(--or-texte)}
+.jr{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:22px;padding:0 6px;border-radius:7px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--retard-fond);color:var(--retard-texte);flex:none}
+.jr.fort{background:var(--retard-fort-fond);color:var(--retard-fort-texte)}
+.quoi{display:inline-flex;align-items:center;gap:9px;white-space:nowrap}.quoi .s+.g2{margin-left:-4px}
+.et{display:inline-flex;align-items:center;gap:9px}
+.et i{display:inline-flex;gap:2px}
+.et u{width:4px;height:12px;border-radius:2px;background:rgba(12,19,53,.14)}.et u.p{background:var(--nuit)}
 /* FICHE */
 .zone{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
-.haut{display:grid;grid-template-columns:1fr 430px;overflow:hidden;flex:none}
-.parcours{padding:18px 26px 14px;position:relative}
-.parcours h2{font-size:24px;margin:0;display:inline}
-.pas{display:grid;grid-template-columns:repeat(5,1fr) 150px;gap:8px;margin-top:20px}
-.pas div{font-size:13px;color:var(--texte-3)}
-.pas div::before{content:'';display:block;height:7px;border-radius:4px;background:var(--a-venir);margin-bottom:12px}
+.haut{display:grid;grid-template-columns:1fr 430px;flex:none}
+.parcours{padding:16px 26px 14px;display:flex;flex-direction:column}
+.ancre{position:relative}
+.parcours .l1{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.parcours h2{font-size:24px;line-height:36px;margin:0}
+.parcours .ancre>.b{min-height:36px}
+.pas{display:grid;grid-template-columns:repeat(5,1fr) 130px;gap:8px;margin-top:14px}
+.pas div{font-size:13px;line-height:18px;color:var(--texte-3)}
+.pas div::before{content:'';display:block;height:7px;border-radius:4px;background:var(--a-venir);margin-bottom:8px}
 .pas .fait{color:var(--texte-1);font-weight:600}.pas .fait::before{background:var(--ok)}
-.pas .ici{color:var(--texte-1);font-weight:700}.pas .ici::before{background:var(--nuit);box-shadow:0 0 0 3px rgba(12,19,53,.14)}
-.pas .froid::before{background:none;border-top:2px dashed var(--filet-fort);height:0;margin:2px 0 15px}
-.pas small{display:block;font-weight:400;color:var(--texte-3);font-size:12px;margin-top:4px}
-.action{background:var(--nuit);color:#fff;padding:16px 24px;display:flex;flex-direction:column;gap:6px}
-.action .cap{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--or)}
+.pas .ici{color:var(--texte-1);font-weight:600}.pas .ici::before{background:var(--nuit);box-shadow:0 0 0 3px rgba(12,19,53,.14)}
+.pas .froid::before{background:none;border-top:2px dashed var(--contour-champ);border-radius:0;height:0;margin:2px 0 11px}
+.pas small{display:block;font-weight:400;color:var(--texte-3);font-size:12px;line-height:16px}
+.faits{display:flex;align-items:center;gap:22px;margin-top:auto;padding-top:12px;border-top:1px solid var(--filet);white-space:nowrap}
+.faits>div+div{border-left:1px solid var(--filet-fort);padding-left:22px}
+.faits div span{display:block;font-size:12px;line-height:16px;color:var(--texte-2)}
+.faits .n{font-size:20px;line-height:24px;letter-spacing:-.02em}
+.faits .n small,.ch .v small{font:400 12px/16px var(--police);letter-spacing:0;color:var(--texte-3);margin-left:4px}
+.faits .gestes{display:flex;gap:8px;margin-left:auto}
+.action{background:var(--fond-nuit);color:#fff;padding:16px 24px;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden;border-radius:0 22px 22px 0}
+.action>*{position:relative}
+.action .soleil{position:absolute;right:-80px;top:-80px;width:160px;height:160px}
+.cap{font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--or)}
 .action h3{font-size:18px;margin:0}
 .action p{margin:0;color:var(--nuit-detail);font-size:13px}
+.tard{color:var(--retard-nuit);font-weight:600}
 .action .rangee{display:flex;gap:8px;margin-top:8px}
-.action .rangee .b{flex:1}
+.action .rangee+.rangee{margin-top:2px}
+.action .rangee .b{flex:1}.action .rangee .b.or{flex:2.2}
 .bas2{display:grid;grid-template-columns:1fr 500px;gap:16px;flex:1;min-height:0}
-.fil{display:flex;flex-direction:column;min-height:0;padding:22px 24px 0}
-.fil .tete{display:flex;align-items:center;gap:8px;margin-bottom:14px}
-.fil h3,.carte h3{font-size:18px;margin:0}
+.fil{display:flex;flex-direction:column;min-height:0;padding:18px 24px 0}
+.fil .tete{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.fil h3,.carte h3{font-size:18px;margin:0;white-space:nowrap}
 .puce{min-height:32px;padding:0 12px;border-radius:16px;background:var(--surface-3);border:0;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
-.puce b{color:var(--or-texte);font-weight:600}
-.puce.ici{background:var(--nuit);color:#fff;box-shadow:var(--actif-ombre)}.puce.ici b{color:var(--or)}
+.puce b{color:var(--texte-3)}.puce b.rouge{color:var(--regler)}
+.puce.ici{background:var(--nuit);color:#fff;box-shadow:var(--ombre-actif)}.puce.ici b{color:#e8c676}
 .noter{background:var(--surface-3);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:6px}
-.noter input{flex:1;border:0;background:none;height:40px;font-size:16px;outline:0;min-width:0}
+.noter .b{border-radius:8px;box-shadow:none}
+.noter input{flex:1;border:0;background:none;height:40px;font-size:16px;outline:0;min-width:0;text-overflow:ellipsis}
 .noter input::placeholder{color:var(--texte-3)}
-.epingle{margin-top:12px;background:var(--surveiller-fond);border:1px solid var(--surveiller-filet);color:var(--surveiller-texte);border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:flex-start}
+.epingle{margin-top:10px;background:var(--surveiller-fond);box-shadow:inset 0 0 0 1px var(--surveiller-filet);color:var(--surveiller-texte);border-radius:12px;padding:8px 14px;display:flex;gap:10px;align-items:flex-start}
 .epingle svg{margin-top:2px;color:var(--or-texte)}
-.suite{flex:1;overflow:auto;margin-top:6px;padding-bottom:16px}
-.ev{display:grid;grid-template-columns:64px 1fr;gap:14px;padding:13px 0;border-bottom:1px solid var(--filet)}
-.ev .q{font-size:12px;color:var(--texte-3);line-height:1.35;font-variant-numeric:tabular-nums}
-.ev .ti{font-weight:600}
-.ev .so{font-size:13px;color:var(--texte-2)}
-.ev .so em{font-style:normal;color:var(--or-texte)}
-.auto{width:100%;border:0;background:none;text-align:left;padding:10px 0 10px 78px;border-bottom:1px solid var(--filet);color:var(--texte-2);font-size:13px;display:flex;gap:8px;align-items:center;min-height:40px}
-.droite{display:flex;flex-direction:column;gap:16px;min-height:0;overflow:auto;margin:-12px;padding:12px}
+.suite{flex:1;min-height:0;overflow:auto;margin-top:6px;padding-bottom:24px;scrollbar-width:thin;scrollbar-color:var(--filet-fort) transparent}
+.suite,.pile{-webkit-mask-image:linear-gradient(#000 calc(100% - 20px),transparent);mask-image:linear-gradient(#000 calc(100% - 20px),transparent)}
+.ev{display:grid;grid-template-columns:44px 28px 1fr;gap:12px;padding:6px 0;position:relative}
+.ev::before{content:'';position:absolute;left:69px;top:37px;bottom:-3px;width:2px;border-radius:1px;background:rgba(12,19,53,.08)}
+.ev:last-child::before{display:none}
+.ev .q{font-size:12px;line-height:16px;color:var(--texte-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rd{width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
+.rd.oui{background:var(--nuit);color:#fff}
+.rd.absent,.rd.auto1{background:#fff;color:var(--texte-3);box-shadow:inset 0 0 0 1.5px var(--filet-fort)}
+.rd.wa{background:var(--wa-fond)}
+.rd.note{background:var(--surface-2);color:var(--texte-1)}
+.ev .ti{font-weight:600;line-height:20px}
+.ev .ti.dit{width:fit-content;max-width:100%;font-weight:400;background:var(--surface-3);border-radius:4px 12px 12px 12px;padding:4px 12px;margin-bottom:2px}
+.ev .so{font-size:13px;line-height:18px;color:var(--texte-2)}
+.auto{width:100%;border:0;background:none;text-align:left;padding:0 0 0 63px;color:var(--texte-2);font-size:13px;display:flex;gap:19px;align-items:center;min-height:32px}
+.droite{display:flex;flex-direction:column;gap:16px;min-height:0;overflow:auto;margin:-12px;padding:12px;scrollbar-width:none}
 .carte{padding:16px 20px;flex:none}
-.carte h3 span{font-family:var(--police);font-size:13px;font-weight:600;color:var(--or-texte);margin-left:8px;letter-spacing:0}
-.manque{margin:10px 0 2px;background:var(--surveiller-fond);border:1px solid var(--surveiller-filet);color:var(--surveiller-texte);border-radius:12px;padding:6px 12px;font-size:13px}
-.manque .lien{color:var(--surveiller-texte);text-decoration:underline}
+.carte h3 span{font-family:var(--police);font-size:13px;font-weight:400;color:var(--texte-2);margin-left:8px;letter-spacing:0;word-spacing:0}
+.carte .l1{display:flex;align-items:center;gap:8px}
+.droite .carte:last-child{flex:1 0 auto;display:flex;flex-direction:column}.droite .carte:last-child .gr{flex:1}
+.manque{margin:8px 0 4px;color:var(--texte-2);font-size:13px}
+.manque::before,.pt-or::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--or-trait);margin:0 8px 1px 0}
+.manque .lien{color:var(--texte-1);text-decoration:underline;text-underline-offset:2px}
 .grille{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
-.ch{display:flex;align-items:center;justify-content:space-between;min-height:34px;border-bottom:1px solid var(--filet);gap:8px}
-.ch:nth-last-child(-n+2){border-bottom:0}
-.ch label{color:var(--texte-2);font-size:13px}
+.ch{display:flex;align-items:center;justify-content:space-between;min-height:38px;border-bottom:1px solid var(--filet);gap:8px}
+.ch:nth-last-child(-n+2),.gr button:nth-last-child(-n+2){border-bottom:0}
+.ch label{color:var(--texte-2);font-size:13px;white-space:nowrap}
 .ch .v{font-weight:600;text-align:right;white-space:nowrap}
-.ch .v small{font-weight:400;color:var(--texte-3);font-size:12px;margin-left:3px;font-family:var(--police)}
-.ch .v.vide{color:var(--or-texte);display:inline-flex;align-items:center;gap:4px}
-.chiffres{display:flex;gap:28px;margin-top:10px;align-items:flex-end}
-.chiffres div span{display:block;font-size:12px;color:var(--texte-3)}
-.chiffres .n{font-size:24px;line-height:1.1}
-.chiffres .n small{font-size:12px;color:var(--texte-3);font-weight:500;margin-left:3px;font-family:var(--police)}
-.groupes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.menu{position:absolute;background:#fff;border-radius:14px;box-shadow:var(--ombre-menu);padding:8px;display:none;z-index:20;min-width:230px}
+.vide{color:var(--texte-2);font-weight:400!important;display:inline-flex;align-items:center;gap:4px;min-height:24px;border:0;background:none;padding:0}
+.vide svg{color:var(--or-trait)}
+/* Le reste de la fiche : une table des matières */
+.gr{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;margin-top:6px}
+.gr button{display:flex;align-items:center;gap:8px;min-height:44px;border:0;border-bottom:1px solid var(--filet);background:none;padding:0;text-align:left;font-size:13px;white-space:nowrap}
+.gr button>svg{color:var(--texte-3)}
+.gr em{font-style:normal;font-size:12px;color:var(--texte-2);min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+.gr button>span:not(.jg){flex:1}
+.jg{width:26px;height:4px;border-radius:2px;background:rgba(12,19,53,.1);overflow:hidden;flex:none}.jg i{display:block;height:100%;border-radius:2px;background:var(--nuit)}
+.menu{position:absolute;background:#fff;border-radius:14px;box-shadow:var(--ombre-menu);padding:8px;display:none;z-index:20;min-width:230px;left:0;top:44px}
 .menu.ouvert{display:block}
-.menu button{display:flex;width:100%;min-height:36px;align-items:center;gap:10px;padding:0 10px;border:0;background:none;border-radius:9px;text-align:left}
+.menu button{display:flex;width:100%;min-height:36px;align-items:center;gap:10px;padding:0 10px;border:0;background:none;border-radius:6px;text-align:left}
 .menu button:hover{background:var(--surface-3)}
-.annule{display:inline-flex;align-items:center;gap:10px;background:var(--surface-3);border-radius:10px;padding:0 4px 0 12px;min-height:36px;font-size:13px;margin-left:12px;vertical-align:middle}
+.annule{display:inline-flex;align-items:center;gap:10px;background:var(--surface-3);border-radius:10px;padding:0 4px 0 12px;min-height:36px;font-size:13px}
+.annule .b{min-height:28px;border-radius:6px}
 /* LISTE */
 .cherche{height:40px;border-radius:11px;background:var(--surface-3);display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--texte-3)}
+.bandeau .cherche{width:420px}
 .cherche input{flex:1;border:0;background:none;outline:0;min-width:0;font-size:14px}
 .cherche input::placeholder{color:var(--texte-3)}
 .cherche kbd{font:inherit;font-size:12px;background:#fff;border-radius:6px;padding:2px 6px;color:var(--texte-2)}
-.vues{display:flex;align-items:center;gap:8px;flex:none}
-.vues h2{font-size:22px;margin:0 10px 0 4px;white-space:nowrap}
-.vues .puce{min-height:40px;border-radius:20px;padding:0 16px;background:#fff;box-shadow:var(--ombre-posee)}
-.vues .puce.ici{background:var(--nuit);box-shadow:var(--actif-ombre)}
-.seg{display:inline-flex;background:var(--surface-2);border-radius:13px;padding:3px;gap:2px}
-.seg button{min-height:38px;padding:0 14px;border:0;background:none;border-radius:10px;display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--texte-2);white-space:nowrap}
-.seg button.ici{background:var(--nuit);color:#fff;box-shadow:var(--actif-ombre)}.seg button.ici svg{color:var(--or)}
-.filtres{display:flex;align-items:center;gap:8px;flex:none;font-size:13px}
-.filtres .puce{background:none;border:1px solid var(--filet-fort);color:var(--texte-2)}
-.table{flex:1;min-height:0;overflow:auto;padding:6px 10px}
+.vues{display:flex;align-items:center;gap:6px;flex:none}
+.vues h2{font-size:20px;margin:0 10px 0 4px;white-space:nowrap}
+.vues .puce{min-height:40px;border-radius:20px;padding:0 13px;background:#fff;box-shadow:var(--ombre-carte)}
+.vues .puce.ici{background:var(--nuit);box-shadow:var(--ombre-actif)}
+.seg{display:inline-flex;background:var(--surface-2);border-radius:13px;padding:3px;gap:2px;flex:none}
+.seg.papier{background:var(--surface-3)}
+.seg button{min-height:38px;padding:0 11px;border:0;background:none;border-radius:10px;display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--texte-2);white-space:nowrap}
+.seg.papier button{min-height:34px;font-weight:400}
+.seg button.ici{background:var(--nuit);color:#fff;box-shadow:var(--ombre-actif)}.seg button.ici svg{color:var(--or)}
+.filtres{display:flex;align-items:center;gap:8px;flex:none;font-size:13px;white-space:nowrap}
+.filtres .puce{background:none;box-shadow:inset 0 0 0 1px var(--filet-fort);color:var(--texte-2)}
+.table{flex:1;min-height:0;overflow:auto;padding:6px 10px;scrollbar-width:none}
 table{border-collapse:collapse;width:100%;table-layout:fixed}
-th{white-space:nowrap;height:38px;text-align:left;font-size:12px;font-weight:600;color:var(--texte-3);padding:0 10px;position:sticky;top:0;background:#fff;border-bottom:1px solid var(--filet);z-index:1}
-td{height:40px;padding:0 10px;border-bottom:1px solid var(--filet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+col:nth-child(1){width:36px}col:nth-child(2){width:252px}col:nth-child(3){width:106px}col:nth-child(4){width:142px}col:nth-child(5){width:232px}col:nth-child(6){width:178px}col:nth-child(7){width:140px}col:nth-child(8){width:98px}
+th{white-space:nowrap;height:38px;text-align:left;font-size:12px;font-weight:600;color:var(--texte-3);padding:0 10px;position:sticky;top:-6px;background:#fff;box-shadow:inset 0 -1px 0 var(--filet-fort);z-index:1}
+td{height:38px;padding:0 10px;border-bottom:1px solid var(--filet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td:first-child{border-bottom-color:transparent}
 tr:last-child td{border-bottom:0}
-tbody tr:hover td{background:var(--surface-3)}
+tbody tr{transition:background-color .12s}
+tbody tr:not(.sec):hover{background:#faf9f6}
+tr.sec td{height:30px;font-size:12px;line-height:16px}
+tr.sec .s,tr.sec .g3{vertical-align:middle}
+tr.suivantes td{font-size:13px}
 td:first-child,th:first-child{padding:0 4px 0 8px}
 .case{width:24px;height:24px;border:0;background:none;padding:4px;display:block}
 .case::before{content:'';display:block;width:16px;height:16px;border:1.5px solid var(--contour-champ);border-radius:5px}
 .nom{display:inline-flex;align-items:center;gap:10px;min-height:28px;color:var(--texte-1);font-weight:600;text-decoration:none;max-width:100%}
+.nom .av{width:26px;height:26px}
 .nom span:last-child{overflow:hidden;text-overflow:ellipsis}
+td .et,td .quoi,td .appel,td .nom,td .vide,td .n{vertical-align:middle}
 .dte{text-align:right;font-variant-numeric:tabular-nums}
-td .g2{font-size:13px}
+.tn{font-variant-numeric:tabular-nums}
 .appel{display:inline-flex;align-items:center;gap:8px}
 .kan{flex:1;min-height:0;display:none;gap:12px}
 .col{flex:1;min-width:0;background:var(--surface-2);border-radius:20px;padding:14px 8px 8px;display:flex;flex-direction:column}
-.col header{padding:0 8px 10px}
-.col header b{font-family:var(--police-titre);font-size:16px;font-weight:600}
+.col header{padding:0 8px 6px}
+.col header b{font-family:var(--police-titre);font-size:16px;letter-spacing:-.01em}
 .col header span{color:var(--texte-2);font-weight:600;margin-left:6px}
 .col header small{display:block;color:var(--texte-2);font-size:12px;margin-top:2px}
-.fiche{background:#fff;border-radius:14px;padding:12px 12px 8px;margin-bottom:8px;box-shadow:0 1px 2px rgba(12,19,53,.06)}
-.fiche .l1{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.fiche .l1 a{font-weight:600;color:var(--texte-1);text-decoration:none;min-height:24px;display:inline-block;line-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fiche .l2{font-size:13px;color:var(--texte-2)}
-.fiche .l3{font-size:12px;color:var(--texte-3);margin-bottom:8px}
-.fiche .s{font-size:13px;align-items:flex-start;line-height:1.3}
-.fiche .s::before{margin-top:4px}
-.fiche .pied{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--filet);margin-top:10px;padding-top:8px;font-size:12px;color:var(--texte-2)}
-.fiche .pied b{color:var(--texte-1)}
+.pile{flex:0 1 auto;min-height:0;overflow:auto;margin:0 -4px;padding:4px 4px 16px;scrollbar-width:none}
+.fiche{background:#fff;border-radius:12px;padding:12px;box-shadow:var(--ombre-carte)}
+.fiche+.fiche{margin-top:8px}
+.fiche .l1{display:flex;align-items:flex-start;gap:8px}
+.fiche .l1 a{flex:1;min-width:0;font-weight:600;color:var(--texte-1);text-decoration:none;min-height:24px;line-height:18px;padding:3px 0}
+.fiche .l2{font-size:12px;line-height:16px;color:var(--texte-3);margin-top:3px}
+.fiche .l3{display:flex;align-items:center;gap:8px;min-height:24px;margin-top:8px;font-size:13px}
+.fiche .l3 .av{margin-left:0}.fiche .l3 .quoi{gap:7px;flex:1;min-width:0}
+.dv{color:var(--texte-2);position:relative;width:24px;height:24px;display:grid;place-items:center}
 .pt{width:24px;height:24px;border:0;background:none;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:var(--texte-3);padding:0;flex:none}
-.col .voir{margin:auto 8px 4px;font-size:13px}
+.pt.fond{background:var(--surface-3);color:var(--texte-1)}
+.pt:hover{background:var(--surface-2)}
+.voir .c{display:none}
+.col .voir{margin:auto 8px 4px;font-size:13px;align-self:flex-start}
 .hors{width:64px;flex:none;border:1.5px dashed var(--filet-fort);border-radius:20px;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:4px;color:var(--texte-2);font-size:13px;font-weight:600;background:none}
 .hors .n{font-size:16px;color:var(--texte-1)}
-.hors .b{margin-top:8px;background:#fff;box-shadow:var(--ombre-posee)}
+.hors .b{margin-top:8px;background:#fff;box-shadow:var(--ombre-carte)}
 .mode-kanban .table{display:none}.mode-kanban .kan{display:flex}.mode-kanban #bCol{display:none}
+/* Petit ordinateur, 1366 × 768 */
+@container ordi (max-width:1400px){
+.haut{grid-template-columns:1fr 404px}.parcours{padding-left:20px;padding-right:20px}.parcours .l1{gap:9px}.annule{gap:6px;padding-left:10px}
+.pas{grid-template-columns:repeat(5,1fr) 118px}.faits{gap:16px}.faits>div+div{padding-left:16px}
+.action{padding-left:20px;padding-right:20px}
+.bas2{grid-template-columns:1fr 470px}.carte{padding-left:18px;padding-right:18px}.grille,.gr{column-gap:22px}
+.vues{gap:5px}.vues h2{margin-right:6px}.vues .puce{padding:0 10px}.seg button{padding:0 9px;gap:6px}
+col:nth-child(1){width:36px}col:nth-child(2){width:240px}col:nth-child(3){width:110px}col:nth-child(4){width:140px}col:nth-child(5){width:232px}col:nth-child(6){width:176px}col:nth-child(7){width:80px}col:nth-child(8){width:98px}
+td .rnom{display:none}
+}
+@container ordi (max-height:800px){
+.ordi .ecran.actif{gap:12px}.zone,.bas2,.droite{gap:12px}
+.parcours{padding-top:12px;padding-bottom:10px}.pas{margin-top:8px}.faits{padding-top:8px}
+.action{padding-top:12px;padding-bottom:12px;gap:4px}.action .rangee{margin-top:6px}
+.carte{padding-top:12px;padding-bottom:10px}.ch{min-height:32px}.manque{margin:4px 0 0}.gr{margin-top:2px}.gr button{min-height:36px}
+.fil{padding-top:12px}.fil .tete{margin-bottom:8px}.epingle{margin-top:8px;padding:6px 14px}.suite{margin-top:4px}.ev{padding:4px 0}.ev::before{top:35px}.auto{min-height:26px}
+.fiche{padding:10px 12px}.fiche .l3{margin-top:4px}
+.fiche:nth-child(5),.voir .g{display:none}.voir .c{display:inline}
+}
 /* TÉLÉPHONE */
-.tcorps{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
-.thaut{background:#fff;border-radius:0 0 22px 22px;box-shadow:var(--ombre-posee);padding:10px 12px 14px;flex:none}
+.tcorps{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.thaut{background:#fff;border-radius:0 0 22px 22px;box-shadow:var(--ombre-posee);padding:10px 12px 12px;flex:none}
 .thaut .l1{display:flex;align-items:center;gap:4px}
-.thaut h1{font-size:20px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.b44{min-width:44px;min-height:44px;border-radius:12px;border:0;background:var(--surface-3);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;font-weight:600}
+.thaut h1{font-size:20px;margin:0;flex:1;min-width:0}
+.b44{min-width:44px;min-height:44px;border-radius:12px;border:0;background:var(--surface-3);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;font-weight:600;white-space:nowrap}
 .b44.nu{background:none}
-.b44.nuit{background:var(--nuit);color:#fff}
-.tpas{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 4px 6px}
+.b44.nuit{background:var(--nuit);color:#fff;box-shadow:var(--ombre-actif)}
+.b44.clair{background:rgba(255,255,255,.1);color:#fff;flex:1}
+.b44.etape{width:100%;justify-content:space-between;background:none;padding:0 4px}
+.tpas{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 4px 4px}
 .tpas i{height:6px;border-radius:3px;background:var(--a-venir)}
 .tpas i.fait{background:var(--ok)}.tpas i.ici{background:var(--nuit)}
 .tcarte{padding:14px 16px;border-radius:18px;flex:none}
-.tcarte.nuit{background:var(--nuit);color:#fff}
-.tgr{display:flex;align-items:center;min-height:48px;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--filet);text-align:left;padding:0}
+.tcarte.nuit{background:var(--fond-nuit);color:#fff;box-shadow:var(--ombre-posee)}
+.tcorps .epingle{margin:0;flex:none}
+.tgr{display:flex;align-items:center;min-height:48px;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--filet);text-align:left;padding:0;white-space:nowrap}
 .tgr:last-child{border-bottom:0}
 .tgr svg{color:var(--texte-3)}
-.pouce{display:flex;gap:8px;padding:10px 12px 16px;background:#fff;box-shadow:0 -6px 20px rgba(12,19,53,.08);border-radius:22px 22px 0 0;flex:none}
+.pouce{display:flex;gap:8px;padding:10px 12px 16px;background:#fff;box-shadow:0 -1px 0 var(--filet),0 -6px 20px rgba(12,19,53,.08);border-radius:22px 22px 0 0;flex:none}
 .pouce .b44{flex:1;min-height:52px}
-.pouce .or{background:var(--or);color:var(--nuit);box-shadow:var(--action-ombre);flex:1.4}
-.tvues{scrollbar-width:none;display:flex;gap:8px;overflow:auto;padding:12px 12px 4px;flex:none}
-.tvues .puce{min-height:44px;border-radius:22px;padding:0 16px;background:#fff;box-shadow:var(--ombre-posee)}
-.tvues .puce.ici{background:var(--nuit)}
-.tl{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;border-radius:18px;flex:none}
+.pouce .b44.wa{flex:1.2;padding:0 8px}
+.pouce .or{background:var(--fond-or);color:var(--nuit);box-shadow:var(--ombre-or);flex:1.4}
+.tvues{display:flex;gap:6px;padding:12px 12px 0;flex:none}
+.tvues .puce{flex:1 0 auto;justify-content:center;min-height:44px;border-radius:22px;padding:0 12px;background:#fff;box-shadow:var(--ombre-carte)}
+.tvues .puce.ici{background:var(--nuit);box-shadow:var(--ombre-actif)}
+#tcartes{padding-top:2px;gap:0}
+.tsec{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;font-size:12px;flex:none;white-space:nowrap}
+.tsec .lien{min-height:44px}
+.bloc{border-radius:18px;overflow:hidden;flex:none}
+.tl{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;border-bottom:1px solid var(--filet)}
+.tl:last-child{border-bottom:0}
 .tl .x{flex:1;min-width:0}
-.tl .x div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tl .s{font-size:13px}
+.tl .x .f6{line-height:18px}
+.tl .x .quoi{display:flex;font-size:13px;margin:2px 0;gap:7px}
+.tl .x .ou{font-size:12px;line-height:16px;color:var(--texte-3)}
+.tl .jr{height:20px;min-width:36px}
+.tl .b44{padding:0}.tl .b44+.b44{margin-left:-2px}
+.bloc .tout{width:100%;min-height:44px;justify-content:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -201,46 +307,54 @@ td .g2{font-size:13px}
   <button data-e="kanban" aria-pressed="false">Par étape, ordinateur</button>
   <button data-e="tfiche" aria-pressed="false">Fiche, téléphone</button>
   <button data-e="tliste" aria-pressed="false">Liste, téléphone</button>
-  <small>Données inventées. Ordinateur 1440 × 900, téléphone 390 × 844.</small>
+  <small>Données inventées. Téléphone 390 × 844. Ordinateur :</small>
+  <button data-f="1440" aria-pressed="true">1440 × 900</button>
+  <button data-f="1366" aria-pressed="false">1366 × 768</button>
 </div>
 
 <div class="scene">
 <div class="cadre ordi" id="ordi">
 
  <div class="ecran actif" id="fiche">
-  <div class="bandeau piece">
-   <button class="b icone" aria-label="Retour à la liste" style="background:none"><i data-ic="gauche"></i></button>
-   <div><div class="t" style="font-size:16px">Yasmine El Exemple <span class="g3" style="font-weight:500">· Kénitra</span></div>
+  <div class="bandeau personne piece">
+   <button class="b icone nu" aria-label="Retour à la liste"><i data-ic="gauche"></i></button>
+   <span data-av="Yasmine El Exemple" data-avc="grand"></span>
+   <div><div class="t nom1">Yasmine El Exemple <span class="g3">· Kénitra</span></div>
    <div class="p12 g2">Résidentiel · +212 6 00 00 00 01 · WhatsApp au même numéro · suivie par Commercial 1</div></div>
    <span class="dr etat"><i data-ic="coche" data-t="16"></i>Enregistré</span>
-   <span class="seg" style="background:var(--surface-3)"><button aria-label="Lead précédent"><i data-ic="gauche" data-t="16"></i></button><button style="font-weight:500">12 sur 163</button><button aria-label="Lead suivant"><i data-ic="droite" data-t="16"></i></button></span>
+   <span class="seg papier"><button aria-label="Lead précédent"><i data-ic="gauche" data-t="16"></i></button><button>12 sur 163</button><button aria-label="Lead suivant"><i data-ic="droite" data-t="16"></i></button></span>
    <button class="b icone" aria-label="Autres actions : archiver, questionnaire, arrêter la cadence"><i data-ic="points"></i></button>
   </div>
   <nav class="rail piece" aria-label="CRM"></nav>
   <div class="zone">
    <div class="haut piece">
     <div class="parcours">
-     <h2 class="t">Contacté</h2> <span class="g2" style="margin-left:8px">étape 2 sur 5 · depuis <b class="f6" style="color:var(--texte-1)">3 jours</b></span>
-     <button class="b petit" id="chg" aria-haspopup="menu" style="margin-left:14px;min-height:36px">Changer l'étape <i data-ic="bas" data-t="14"></i></button>
-     <span class="annule">Passée de Nouveau à Contacté <button class="b petit" style="background:#fff;min-height:28px">Annuler</button></span>
-     <div class="menu" id="menuEtape" role="menu" style="left:250px;top:62px">
-      <button role="menuitem">Nouveau</button><button role="menuitem"><b>Contacté</b>&nbsp;· en cours</button><button role="menuitem">Devis envoyé</button><button role="menuitem">Relance</button><button role="menuitem">Signé…</button><button role="menuitem">Froid…</button>
-     </div>
+     <div class="l1"><h2 class="t">Contacté</h2><span class="g2">étape 2 sur 5 · depuis <b style="color:var(--texte-1)">3 jours</b></span>
+      <span class="ancre"><button class="b petit" id="chg" aria-haspopup="menu">Changer l'étape <i data-ic="bas" data-t="14"></i></button>
+       <div class="menu" id="menuEtape" role="menu"><button role="menuitem">Nouveau</button><button role="menuitem"><span><b>Contacté</b> · en cours</span></button><button role="menuitem">Devis envoyé</button><button role="menuitem">Relance</button><button role="menuitem">Signé…</button><button role="menuitem">Froid…</button></div></span>
+      <span class="annule">Passée de Nouveau à Contacté <button class="b petit blanc">Annuler</button></span></div>
      <div class="pas">
       <div class="fait">Nouveau<small>22 déc.</small></div>
       <div class="ici">Contacté<small>Vous êtes ici</small></div>
-      <div>Devis envoyé<small>1 devis en brouillon</small></div>
+      <div>Devis envoyé</div>
       <div>Relance</div>
       <div>Signé</div>
       <div class="froid">Froid<small>à part du parcours</small></div>
      </div>
+     <div class="faits">
+      <div><span>Facture d'hiver</span><b class="n">1 150<small>MAD / mois</small></b></div>
+      <div><span>Puissance</span><b class="n">5,7<small>kWc, 10 panneaux</small></b></div>
+      <div><span>Devis</span><b class="n">1<small>en brouillon</small></b></div>
+      <span class="gestes"><button class="b petit">Devis auto</button><button class="b petit">Calepinage</button></span>
+     </div>
     </div>
     <div class="action">
+     <svg class="soleil" viewBox="0 0 160 160" fill="none" stroke="#e2b54a" aria-hidden="true"><circle cx="80" cy="80" r="34" stroke-opacity=".34"/><circle cx="80" cy="80" r="54" stroke-opacity=".2"/><circle cx="80" cy="80" r="74" stroke-opacity=".11"/></svg>
      <div class="cap">PROCHAINE ACTION</div>
      <h3 class="t">Rappeler Yasmine</h3>
-     <p><span style="color:#ffb4a0;font-weight:600">En retard de 2 jours</span> · prévu mercredi 23 décembre à 18:30</p>
-     <div class="rangee"><button class="b or" style="flex:2.2"><i data-ic="tel"></i>Appeler</button><button class="b clair" style="min-height:52px;border-radius:12px"><i data-ic="bulle"></i>WhatsApp</button></div>
-     <div class="rangee" style="margin-top:2px"><button class="b clair petit">Fait</button><button class="b clair petit">Reporter</button><button class="b clair petit">Sauter</button><button class="b clair petit">Script d'appel</button></div>
+     <p><span class="tard">En retard de 2 jours</span> · prévu mercredi 23 décembre à 18:30</p>
+     <div class="rangee"><button class="b or"><i data-ic="tel"></i>Appeler</button><button class="b clair haute wa"><i data-ic="wa"></i>WhatsApp</button></div>
+     <div class="rangee"><button class="b clair petit">Fait</button><button class="b clair petit">Reporter</button><button class="b clair petit">Sauter</button><button class="b clair petit">Script d'appel</button></div>
     </div>
    </div>
    <div class="bas2">
@@ -248,19 +362,19 @@ td .g2{font-size:13px}
      <div class="tete"><h3 class="t">Le fil du lead</h3><span class="dr"></span>
       <button class="puce ici">Échanges <b>5</b></button><button class="puce">Notes <b>2</b></button><button class="puce">Appels <b>2</b></button><button class="puce">Tout le détail</button></div>
      <div class="noter"><input aria-label="Écrire une note" placeholder="Écrire une note… Ctrl + Entrée pour l'enregistrer">
-      <button class="b icone petit" style="background:none" aria-label="Dicter"><i data-ic="micro" data-t="18"></i></button>
-      <button class="b icone petit" style="background:none" aria-label="Joindre un fichier"><i data-ic="trombone" data-t="18"></i></button>
-      <button class="b petit" style="background:#fff;min-height:40px">Journal d'appel</button>
-      <button class="b nuit" style="box-shadow:none">Noter</button></div>
-     <div class="epingle"><i data-ic="epingle" data-t="16"></i><div><b class="f6">Note épinglée</b> · 24 déc.<br>Veut rester sous 60 000 MAD. Décide avec son mari, rappeler après 18:00.</div></div>
+      <button class="b icone petit nu" aria-label="Dicter"><i data-ic="micro" data-t="18"></i></button>
+      <button class="b icone petit nu" aria-label="Joindre un fichier"><i data-ic="trombone" data-t="18"></i></button>
+      <button class="b blanc p13">Journal d'appel</button>
+      <button class="b nuit">Noter</button></div>
+     <div class="epingle"><i data-ic="epingle" data-t="16"></i><div><b>Note épinglée</b> · 24 déc.<br>Veut rester sous 60 000 MAD. Décide avec son mari, rappeler après 18:00.</div></div>
      <div class="suite">
-      <div class="ev"><div class="q">Ven. 25<br>16:50</div><div><div class="ti">Message « premier contact » ouvert dans WhatsApp</div><div class="so"><em>WhatsApp</em> · relu avant l'ouverture · par Commercial 1</div></div></div>
-      <div class="ev"><div class="q">Ven. 25<br>16:42</div><div><div class="ti">Appel répondu : intéressée, demande un devis avec batterie</div><div class="so">Envoie sa facture d'été ce soir · par Commercial 1</div></div></div>
-      <div class="ev"><div class="q">Jeu. 24<br>11:05</div><div><div class="ti" dir="auto" style="text-align:left">الزبونة تفضل الاتصال بعد السادسة مساء</div><div class="so">Note · par Commercial 2</div></div></div>
+      <div class="ev"><div class="q">Ven. 25<br>16:50</div><span class="rd wa"><i data-ic="wa" data-t="14"></i></span><div><div class="ti">Message « premier contact » ouvert dans WhatsApp</div><div class="so">WhatsApp · relu avant l'ouverture · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Ven. 25<br>16:42</div><span class="rd oui"><i data-ic="tel" data-t="14"></i></span><div><div class="ti">Appel répondu : intéressée, demande un devis avec batterie</div><div class="so">Envoie sa facture d'été ce soir · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Jeu. 24<br>11:05</div><span class="rd note"><i data-ic="crayon" data-t="14"></i></span><div><div class="ti dit" dir="auto">الزبونة تفضل الاتصال بعد السادسة مساء</div><div class="so">Note · par Commercial 2</div></div></div>
       <button class="auto"><i data-ic="droite" data-t="14"></i>14 événements automatiques (conception recalculée, champs modifiés)</button>
-      <div class="ev"><div class="q">Mer. 23<br>09:12</div><div><div class="ti">Appel sans réponse : messagerie</div><div class="so">Rappel prévu le lendemain · par Commercial 1</div></div></div>
-      <div class="ev"><div class="q">Mar. 22<br>15:30</div><div><div class="ti">Maison R+1, toit terrasse dégagé d'après elle. Chauffe-eau électrique.</div><div class="so">Note · par Commercial 1</div></div></div>
-      <div class="ev"><div class="q">Mar. 22<br>14:58</div><div><div class="ti">Lead créé tout seul</div><div class="so">Formulaire du site</div></div></div>
+      <div class="ev"><div class="q">Mer. 23<br>09:12</div><span class="rd absent"><i data-ic="tel" data-t="14"></i></span><div><div class="ti">Appel sans réponse : messagerie</div><div class="so">Rappel prévu le lendemain · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Mar. 22<br>15:30</div><span class="rd note"><i data-ic="crayon" data-t="14"></i></span><div><div class="ti dit">Maison R+1, toit terrasse dégagé d'après elle. Chauffe-eau électrique.</div><div class="so">Note · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Mar. 22<br>14:58</div><span class="rd auto1"><i data-ic="plus" data-t="14"></i></span><div><div class="ti">Lead créé tout seul</div><div class="so">Formulaire du site</div></div></div>
      </div>
     </div>
     <div class="droite">
@@ -270,29 +384,25 @@ td .g2{font-size:13px}
       <div class="grille">
        <div class="ch"><label>Facture d'hiver</label><span class="v n">1 150<small>MAD / mois</small></span></div>
        <div class="ch"><label>Climatisation</label><span class="v">Oui</span></div>
-       <div class="ch"><label>Facture d'été</label><span class="v vide"><i data-ic="plus" data-t="14"></i>Ajouter</span></div>
+       <div class="ch"><label>Facture d'été</label><button class="v vide"><i data-ic="plus" data-t="14"></i>Ajouter</button></div>
        <div class="ch"><label>Chauffe-eau électrique</label><span class="v">Oui</span></div>
-       <div class="ch"><label>Raccordement</label><span class="v vide"><i data-ic="plus" data-t="14"></i>Ajouter</span></div>
+       <div class="ch"><label>Raccordement</label><button class="v vide"><i data-ic="plus" data-t="14"></i>Ajouter</button></div>
        <div class="ch"><label>Pompe ou piscine</label><span class="v">Non</span></div>
        <div class="ch"><label>Batterie souhaitée</label><span class="v">Oui</span></div>
-       <div class="ch"><label>Voiture électrique</label><span class="v vide"><i data-ic="plus" data-t="14"></i>Ajouter</span></div>
+       <div class="ch"><label>Voiture électrique</label><button class="v vide"><i data-ic="plus" data-t="14"></i>Ajouter</button></div>
        <div class="ch"><label>Surface du toit</label><span class="v n">90<small>m²</small></span></div>
        <div class="ch"><label>Présence en journée</label><span class="v">Oui</span></div>
       </div>
      </div>
      <div class="carte piece">
-      <div style="display:flex;align-items:center;gap:8px"><h3 class="t">Devis et conception</h3><span class="dr"></span><button class="b petit">Devis auto</button><button class="b petit">Calepinage</button></div>
-      <div class="chiffres">
-       <div><span>Puissance</span><b class="n">5,7<small>kWc</small></b></div>
-       <div><span>Panneaux</span><b class="n">10</b></div>
-       <div><span>Devis</span><b class="n">1<small>en brouillon</small></b></div>
-       <div class="p12 g3" style="margin-left:auto;text-align:right;max-width:150px">La même puissance que sur le devis : une seule valeur.</div>
-      </div>
-     </div>
-     <div class="carte piece">
-      <div style="display:flex;align-items:center"><h3 class="t">Le reste de la fiche</h3><button class="lien dr p13">Tout ouvrir</button></div>
-      <div class="groupes">
-       <button class="puce">Contact et adresse <b>4 / 9</b></button><button class="puce">Origine et suivi <b>5 / 8</b></button><button class="puce">Toit et site <b>2 / 14</b></button><button class="puce">Visite <b>0</b></button><button class="puce">Documents <b>1</b></button><button class="puce">Détails résidentiels <b>0 / 11</b></button>
+      <div class="l1"><h3 class="t">Le reste de la fiche</h3><button class="lien dr p13">Tout ouvrir</button></div>
+      <div class="gr">
+       <button><i data-ic="gens" data-t="16"></i><span>Contact et adresse</span><span class="jg"><i style="width:44%"></i></span><em>4 / 9</em></button>
+       <button><i data-ic="toit" data-t="16"></i><span>Toit et site</span><span class="jg"><i style="width:14%"></i></span><em>2 / 14</em></button>
+       <button><i data-ic="barres" data-t="16"></i><span>Origine et suivi</span><span class="jg"><i style="width:62%"></i></span><em>5 / 8</em></button>
+       <button><i data-ic="doc" data-t="16"></i><span>Documents</span><em>1</em></button>
+       <button><i data-ic="maison" data-t="16"></i><span>Détails résidentiels</span><span class="jg"><i style="width:0%"></i></span><em>0 / 11</em></button>
+       <button><i data-ic="jour" data-t="16"></i><span>Visite</span><em>0</em></button>
       </div>
      </div>
     </div>
@@ -304,7 +414,7 @@ td .g2{font-size:13px}
   <div class="bandeau piece">
    <div class="t" style="font-size:18px">Leads</div><span class="g2 p13">Dimanche 27 décembre</span>
    <span class="dr"></span>
-   <div class="cherche" style="width:420px"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"><kbd>Ctrl K</kbd></div>
+   <div class="cherche"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"><kbd>Ctrl K</kbd></div>
    <span class="etat"><i data-ic="coche" data-t="16"></i>Tout est à jour · 08:41</span>
    <button class="b icone" aria-label="Importer, exporter, doublons, archivés, saisie express"><i data-ic="points"></i></button>
    <button class="b nuit"><i data-ic="plus" data-t="18"></i>Nouveau lead</button>
@@ -314,7 +424,7 @@ td .g2{font-size:13px}
    <div class="vues">
     <h2 class="t">163 leads à traiter</h2>
     <button class="puce ici">À traiter <b>163</b></button>
-    <button class="puce"><span class="s retard"></span>En retard <b style="color:var(--regler)">41</b></button>
+    <button class="puce"><span class="s retard"></span>En retard <b class="rouge">41</b></button>
     <button class="puce"><span class="s jour"></span>Aujourd'hui <b>12</b></button>
     <button class="puce"><span class="s rien"></span>Rien de prévu <b>27</b></button>
     <button class="puce">Mes leads <b>97</b></button>
@@ -326,12 +436,12 @@ td .g2{font-size:13px}
     <button class="puce">Étape <i data-ic="bas" data-t="14"></i></button><button class="puce">Responsable <i data-ic="bas" data-t="14"></i></button><button class="puce">Canal <i data-ic="bas" data-t="14"></i></button><button class="puce">Type <i data-ic="bas" data-t="14"></i></button><button class="puce">Ville <i data-ic="bas" data-t="14"></i></button>
     <span class="g2" style="margin-left:8px">Tri : la plus urgente d'abord</span>
     <span class="dr g2">1 041 fiches masquées : Froid, Archivées, Signé</span><button class="lien">Tout montrer</button>
-    <button class="puce" id="bCol" style="margin-left:8px">Colonnes</button>
+    <button class="puce" id="bCol">Colonnes</button>
    </div>
    <div class="table piece">
     <table>
-     <colgroup><col style="width:36px"><col style="width:222px"><col style="width:112px"><col style="width:118px"><col style="width:270px"><col style="width:196px"><col style="width:140px"><col style="width:112px"><col></colgroup>
-     <thead><tr><th><button class="case" aria-label="Tout cocher"></button></th><th>Nom</th><th>Ville</th><th>Étape</th><th>Prochaine action</th><th>Téléphone</th><th>Responsable</th><th class="dte">Facture d'hiver</th><th class="dte">Dernier contact</th></tr></thead>
+     <colgroup><col><col><col><col><col><col><col><col><col></colgroup>
+     <thead><tr><th><button class="case" aria-label="Tout cocher"></button></th><th>Nom</th><th>Ville</th><th>Étape</th><th>Prochaine action</th><th>Téléphone</th><th>Suivi par</th><th class="dte" title="Facture d'hiver, en MAD par mois">Hiver, MAD</th><th class="dte">Dernier contact</th></tr></thead>
      <tbody id="lignes"></tbody>
     </table>
    </div>
@@ -346,31 +456,31 @@ td .g2{font-size:13px}
    <div class="l1"><button class="b44 nu" aria-label="Retour à la liste"><i data-ic="gauche"></i></button><h1 class="t">Yasmine El Exemple</h1><span class="etat"><i data-ic="coche" data-t="16"></i></span><button class="b44 nu" aria-label="Lead suivant"><i data-ic="droite"></i></button></div>
    <div class="g2 p13" style="margin-left:48px">Kénitra · Résidentiel · +212 6 00 00 00 01</div>
    <div class="tpas"><i class="fait"></i><i class="ici"></i><i></i><i></i><i></i></div>
-   <button class="b44" style="width:100%;justify-content:space-between;background:none;padding:0 4px"><span><b class="t" style="font-size:18px">Contacté</b> <span class="g2 p13" style="font-weight:400">· étape 2 sur 5 · depuis 3 jours</span></span><i data-ic="bas" data-t="18"></i></button>
+   <button class="b44 etape"><span><b class="t" style="font-size:18px">Contacté</b> <span class="g2 p13" style="font-weight:400">· étape 2 sur 5 · depuis 3 jours</span></span><i data-ic="bas" data-t="18"></i></button>
   </div>
   <div class="tcorps">
-   <div class="tcarte nuit"><div class="p12" style="font-weight:700;letter-spacing:.08em;color:var(--or)">PROCHAINE ACTION</div><div class="t" style="font-size:18px;margin:4px 0 2px">Rappeler Yasmine</div><div class="p13" style="color:var(--nuit-detail)"><span style="color:#ffb4a0;font-weight:600">En retard de 2 jours</span> · prévu mer. 23 à 18:30</div>
-    <div style="display:flex;gap:8px;margin-top:12px"><button class="b44" style="flex:1;background:rgba(255,255,255,.1);color:#fff">Fait</button><button class="b44" style="flex:1;background:rgba(255,255,255,.1);color:#fff">Reporter</button><button class="b44" style="flex:1;background:rgba(255,255,255,.1);color:#fff">Script</button></div></div>
-   <div class="epingle" style="margin:0"><i data-ic="epingle" data-t="16"></i><div><b class="f6">Note épinglée</b> · 24 déc.<br>Veut rester sous 60 000 MAD. Décide avec son mari, rappeler après 18:00.</div></div>
+   <div class="tcarte nuit"><div class="cap">PROCHAINE ACTION</div><div class="t" style="font-size:18px;margin:4px 0 2px">Rappeler Yasmine</div><div class="p13" style="color:var(--nuit-detail)"><span class="tard">En retard de 2 jours</span> · prévu mer. 23 à 18:30</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="b44 clair">Fait</button><button class="b44 clair">Reporter</button><button class="b44 clair">Script</button></div></div>
+   <div class="epingle"><i data-ic="epingle" data-t="16"></i><div><b>Note épinglée</b> · 24 déc.<br>Veut rester sous 60 000 MAD. Décide avec son mari, rappeler après 18:00.</div></div>
    <div class="tcarte piece"><div class="p12 g3">Dernier appel · ven. 25 à 16:42</div><div class="f6">Intéressée, demande un devis avec batterie</div><div class="p13 g2">Envoie sa facture d'été ce soir</div></div>
    <div class="tcarte piece" style="padding:4px 16px">
-    <button class="tgr"><span class="f6">Énergie</span><span class="p13" style="color:var(--or-texte);font-weight:600">7 sur 10 · 2 manquent</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
-    <button class="tgr"><span class="f6">Le fil</span><span class="p13 g2">2 notes, 2 appels, 1 message</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
-    <button class="tgr"><span class="f6">Devis et conception</span><span class="p13 g2">5,7 kWc · 1 brouillon</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
-    <button class="tgr"><span class="f6">Contact et adresse</span><span class="p13 g2">4 sur 9</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
-    <button class="tgr"><span class="f6">Origine et suivi</span><span class="p13 g2">5 sur 8</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
-    <button class="tgr"><span class="f6">Toit, visite, documents</span><span class="p13 g2">3 remplis</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><i data-ic="eclair" data-t="18"></i><span class="f6">Énergie</span><span class="p13 g2 pt-or">7 sur 10 · 2 manquent</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><i data-ic="bulle" data-t="18"></i><span class="f6">Le fil</span><span class="p13 g2">2 notes, 2 appels, 1 message</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><i data-ic="doc" data-t="18"></i><span class="f6">Devis et conception</span><span class="p13 g2">5,7 kWc · 1 brouillon</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><i data-ic="gens" data-t="18"></i><span class="f6">Contact et adresse</span><span class="p13 g2">4 sur 9</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><i data-ic="barres" data-t="18"></i><span class="f6">Origine et suivi</span><span class="p13 g2">5 sur 8</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><i data-ic="toit" data-t="18"></i><span class="f6">Toit, visite, documents</span><span class="p13 g2">3 remplis</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
    </div>
   </div>
-  <div class="pouce"><button class="b44"><i data-ic="crayon" data-t="20"></i>Note</button><button class="b44"><i data-ic="bulle" data-t="20"></i>WhatsApp</button><button class="b44 or"><i data-ic="tel" data-t="20"></i>Appeler</button></div>
+  <div class="pouce"><button class="b44"><i data-ic="crayon" data-t="20"></i>Note</button><button class="b44 wa"><i data-ic="wa" data-t="20"></i>WhatsApp</button><button class="b44 or"><i data-ic="tel" data-t="20"></i>Appeler</button></div>
  </div>
 
  <div class="ecran" id="tliste">
   <div class="thaut">
    <div class="l1" style="padding-left:6px"><h1 class="t">Leads</h1><button class="b44 nuit"><i data-ic="plus" data-t="18"></i>Nouveau</button></div>
-   <div class="cherche" style="height:44px;margin-top:10px"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"></div>
+   <div class="l1" style="gap:8px;margin-top:10px"><div class="cherche" style="height:44px;flex:1"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"></div><button class="b44"><i data-ic="filtre" data-t="18"></i>Filtres</button></div>
   </div>
-  <div class="tvues"><button class="puce ici">À traiter <b>163</b></button><button class="puce"><span class="s retard"></span>En retard <b style="color:var(--regler)">41</b></button><button class="puce"><span class="s jour"></span>Aujourd'hui <b>12</b></button><button class="puce">Filtres</button></div>
+  <div class="tvues"><button class="puce ici">À traiter <b>163</b></button><button class="puce"><span class="s retard"></span>En retard <b class="rouge">41</b></button><button class="puce"><span class="s jour"></span>Aujourd'hui <b>12</b></button></div>
   <div class="tcorps" id="tcartes"></div>
  </div>
 </div>
@@ -379,7 +489,8 @@ td .g2{font-size:13px}
 <script>
 // Icônes au trait (24 px, trait 1,8, bouts ronds), comme les maquettes approuvées.
 const IC={tel:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
-bulle:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',gauche:'<path d="m15 18-6-6 6-6"/>',droite:'<path d="m9 18 6-6-6-6"/>',bas:'<path d="m6 9 6 6 6-6"/>',coche:'<path d="M20 6 9 17l-5-5"/>',
+wa:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path stroke="none" fill="currentColor" transform="translate(4.1 4.1) scale(.66)" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>',
+bulle:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',filtre:'<path d="M3 6h18M7 12h10M10 18h4"/>',eclair:'<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>',toit:'<path d="M3 20 7 5h10l4 15ZM5 12.5h14M12 5v15"/>',maison:'<path d="m3 11 9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6"/>',jour:'<path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/>',gauche:'<path d="m15 18-6-6 6-6"/>',droite:'<path d="m9 18 6-6-6-6"/>',bas:'<path d="m6 9 6 6 6-6"/>',coche:'<path d="M20 6 9 17l-5-5"/>',
 points:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',loupe:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',plus:'<path d="M5 12h14M12 5v14"/>',
 soleil:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
 gens:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -403,23 +514,34 @@ const K=['5,7 kWc','9,1 kWc','62 kWc','','4,3 kWc','','','6,8 kWc','','28 kWc','
 const J=[2,7,6,5,5,4,4,4,3,3,3,3,2,2,2,2,2,1,1,1];
 const TEINTES=[['#e7ecfb','#22347a'],['#fbeede','#7a4a12'],['#e3f3ea','#17563d'],['#f6e6ef','#7a2452'],['#e6f1f6','#1d5266'],['#efeaf9','#48307e']];
 const av=(n,c='')=>{const t=TEINTES[[...n].reduce((a,x)=>a+x.charCodeAt(0),0)%6];return `<span class="av ${c}" style="background:${t[0]};color:${t[1]}">${n.split(' ').map(x=>x[0]).slice(0,2).join('')}</span>`};
-const R=['Commercial 1','Commercial 2'];
+const R=['Commercial 1','Commercial 2'], MOI=R[0]; // bleu nuit et or : moi seulement
+const avr=r=>`<span class="av mini ${r===MOI?'moi':'autre'}" title="${r}">${r[0]+r.slice(-1)}</span>`;
+document.querySelectorAll('[data-av]').forEach(e=>e.outerHTML=av(e.dataset.av,e.dataset.avc));
 const L=N.map((n,i)=>({n,v:V[i],e:E[i],ty:TY[i],s:'retard',a:G[E[i]],d:`En retard de ${J[i]} jour${J[i]>1?'s':''}`,r:R[i%2],f:F[i],k:K[i],t:'+212 6 00 00 00 '+String(i+1).padStart(2,'0'),c:(i?22-J[i]:25)+' déc.',j:J[i]}));
 L.sort((x,y)=>y.j-x.j);
-const M=[['Exemple Un','Rabat','Nouveau','jour','Premier appel','Aujourd\'hui'],['Exemple Deux','Salé','Contacté','jour','Rappeler','Aujourd\'hui à 15:00'],['Exemple Trois','Fès','Devis envoyé','plus','Relancer le devis','Mardi'],['Exemple Quatre','Agadir','Relance','plus','Rappeler','Jeudi'],['Exemple Cinq','Tanger','Nouveau','rien','','Rien de prévu'],['Exemple Six','Oujda','Contacté','rien','','Rien de prévu'],['Exemple Sept','Meknès','Devis envoyé','jour','Relancer le devis','Aujourd\'hui'],['Exemple Huit','Témara','Relance','rien','','Rien de prévu']].map((m,i)=>({n:m[0],v:m[1],e:m[2],s:m[3],a:m[4],d:m[5],k:'',ty:'Résidentiel',r:R[i%2]}));
-const pa=l=>`<span class="s ${l.s}">${l.d}</span>${l.a?` <span class="g2">· ${l.a}</span>`:''}`;
-const vide='<span class="g3">—</span>';
-document.getElementById('lignes').innerHTML=L.slice(0,17).map(l=>`<tr><td><button class="case" aria-label="Cocher ${l.n}"></button></td><td><a class="nom" href="#" data-ouvre>${av(l.n)}<span>${l.n}</span></a></td><td>${l.v}</td><td>${l.e}</td><td>${pa(l)}</td><td><span class="appel"><span style="font-variant-numeric:tabular-nums">${l.t}</span><button class="pt" style="background:var(--surface-3);color:var(--texte-1)" aria-label="Appeler ${l.n}">${ic('tel',14)}</button></span></td><td><span class="appel">${av(l.r,'mini nuit')}${l.r}</span></td><td class="dte">${l.f?`<span class="n">${l.f.replace(' ','&nbsp;')}</span> <span class="g3 p12">MAD</span>`:vide}</td><td class="dte g2">${l.c}</td></tr>`).join('');
+const M=[['Exemple Un','Rabat','Nouveau','jour','Premier appel','Aujourd\'hui'],['Exemple Deux','Salé','Contacté','jour','Rappeler','Aujourd\'hui à 15:00'],['Exemple Trois','Fès','Devis envoyé','plus','Relancer le devis','Mardi'],['Exemple Quatre','Agadir','Relance','plus','Rappeler','Jeudi'],['Exemple Cinq','Tanger','Nouveau','rien','','Rien de prévu'],['Exemple Six','Oujda','Contacté','rien','','Rien de prévu'],['Exemple Sept','Meknès','Devis envoyé','jour','Relancer le devis','Aujourd\'hui'],['Exemple Huit','Témara','Relance','rien','','Rien de prévu']].map((m,i)=>({n:m[0],v:m[1],e:m[2],s:m[3],a:m[4],d:m[5],k:'',f:'',t:'+212 6 00 00 01 0'+(i+1),c:'26 déc.',ty:'Résidentiel',r:R[i%2]}));
+const RANG={'Nouveau':1,'Contacté':2,'Devis envoyé':3,'Relance':4};
+const rang=e=>`<span class="et"><i aria-hidden="true">${[1,2,3,4,5].map(n=>`<u${n<=RANG[e]?' class="p"':''}></u>`).join('')}</i>${e}</span>`;
+// Le retard : une pastille courte à l'oeil, la phrase entière pour un lecteur d'écran. Soutenue dès 5 jours.
+const pastille=l=>`<span class="jr${l.j>=5?' fort':''}" title="${l.d}"><span class="sr">${l.d}</span><span aria-hidden="true">${l.j} j</span></span>`;
+const quoi=l=>l.s==='retard'?`<span class="quoi">${pastille(l)}<span>${l.a}</span></span>`:`<span class="quoi"><span class="s ${l.s}">${l.d}</span>${l.a?`<span class="g2">· ${l.a}</span>`:''}</span>`;
+const vide=n=>`<button class="vide p13" aria-label="Ajouter la facture d'hiver de ${n}">Ajouter</button>`;
+const ligne=l=>`<tr><td><button class="case" aria-label="Cocher ${l.n}"></button></td><td><a class="nom" href="#" data-ouvre>${av(l.n)}<span>${l.n}</span></a></td><td>${l.v}</td><td>${rang(l.e)}</td><td>${quoi(l)}</td><td><span class="appel"><span class="tn">${l.t}</span><button class="pt fond" aria-label="Appeler ${l.n}">${ic('tel',14)}</button></span></td><td><span class="appel g2">${avr(l.r)}<span class="rnom">${l.r}</span></span></td><td class="dte">${l.f?`<span class="n">${l.f.replace(' ','&nbsp;')}</span>`:vide(l.n)}</td><td class="dte g2">${l.c}</td></tr>`;
+const groupe=(s,m,n)=>`<tr class="sec"><td></td><td colspan="8"><span class="s ${s}">${m}</span> <span class="g3">· ${n}</span></td></tr>`;
+const suivantes=t=>`<tr class="suivantes"><td></td><td colspan="8"><button class="lien">${t}</button></td></tr>`;
+const AUJ=M.filter(m=>m.s==='jour'), RIEN=M.filter(m=>m.s==='rien');
+document.getElementById('lignes').innerHTML=groupe('retard','En retard',41)+L.map(ligne).join('')+suivantes('Voir les 21 autres en retard')+groupe('jour',"Aujourd'hui",12)+AUJ.map(ligne).join('')+suivantes("Voir les 9 autres d'aujourd'hui")+groupe('rien','Rien de prévu',27)+RIEN.map(ligne).join('')+suivantes('Voir les 24 autres');
 const etapes=['Nouveau','Contacté','Devis envoyé','Relance'], nb=[31,58,34,40], rt=[7,16,10,8];
-const carte=l=>`<div class="fiche"><div class="l1"><a href="#" data-ouvre>${l.n}</a><button class="pt" aria-label="Déplacer ${l.n} vers une autre étape" title="Déplacer vers…">${ic('points',18)}</button></div><div class="l3">${l.v} · ${l.ty}${l.k?' · '+l.k:''}</div><span class="s ${l.s}"><span>${l.d}${l.a?`<span class="g2" style="font-weight:400"> · ${l.a.toLowerCase()}</span>`:''}</span></span><div class="pied"><span>${l.k?'Devis <b>en brouillon</b>':'Devis <b>à faire</b>'}</span>${av(l.r,'mini nuit')}</div></div>`;
-document.getElementById('kan').innerHTML=etapes.map((e,i)=>{const c=L.filter(l=>l.e===e).slice(0,2).concat(M.filter(l=>l.e===e));return `<div class="col"><header><b>${e}</b><span>${nb[i]}</span><small>${rt[i]} en retard</small></header>${c.map(carte).join('')}<button class="lien voir">Voir les ${nb[i]-c.length} suivantes</button></div>`}).join('')
+const carte=l=>`<div class="fiche"><div class="l1">${av(l.n,'mini')}<a href="#" data-ouvre>${l.n}</a><button class="pt" aria-label="Déplacer ${l.n} vers une autre étape" title="Déplacer vers…">${ic('points',18)}</button></div><div class="l2">${l.v} · ${l.ty}${l.k?' · '+l.k:''}</div><div class="l3">${quoi(l)}${l.k?`<span class="dv" title="Devis en brouillon"><span class="sr">Devis en brouillon</span>${ic('doc',16)}</span>`:''}${avr(l.r)}</div></div>`;
+document.getElementById('kan').innerHTML=etapes.map((e,i)=>{const c=L.filter(l=>l.e===e).slice(0,3).concat(M.filter(l=>l.e===e));return `<div class="col"><header><b>${e}</b><span>${nb[i]}</span><small>${rt[i]} en retard</small></header><div class="pile">${c.map(carte).join('')}</div><button class="lien voir">Voir les&nbsp;<span class="g">${nb[i]-c.length}</span><span class="c">${nb[i]-c.length+1}</span>&nbsp;suivantes</button></div>`}).join('')
  +`<button class="hors" aria-label="Signé, hors de cette liste, ouvrir">Signé<span class="n">14</span><span class="b icone petit">${ic('droite',16)}</span></button><button class="hors" aria-label="Froid, hors de cette liste, ouvrir">Froid<span class="n">702</span><span class="b icone petit">${ic('droite',16)}</span></button>`;
-document.getElementById('tcartes').innerHTML=`<div class="p13 g2" style="padding:0 4px;display:flex;align-items:center;gap:8px;flex:none">1 041 fiches masquées <button class="lien" style="min-height:44px">Tout montrer</button></div>`+L.slice(0,8).map(l=>`<div class="tl piece">${av(l.n)}<div class="x"><div class="f6">${l.n}</div><div class="p13 g2">${l.v} · ${l.e}</div><div><span class="s ${l.s}">${l.d}</span></div></div><button class="b44" aria-label="WhatsApp">${ic('bulle',20)}</button><button class="b44" aria-label="Appeler">${ic('tel',20)}</button></div>`).join('');
+const tl=l=>`<div class="tl">${av(l.n)}<div class="x"><div class="f6">${l.n}</div>${quoi(l)}<div class="ou">${l.v} · ${l.e}</div></div><button class="b44 nu wa" aria-label="WhatsApp, ${l.n}">${ic('wa',20)}</button><button class="b44" aria-label="Appeler ${l.n}">${ic('tel',20)}</button></div>`;
+document.getElementById('tcartes').innerHTML=`<div class="tsec"><span class="s retard">En retard</span><span class="g3">· 41</span><span class="dr g2">1 041 fiches masquées ·</span><button class="lien">Tout montrer</button></div><div class="bloc piece">${L.slice(0,10).map(tl).join('')}<button class="lien tout">Voir les 31 autres en retard</button></div><div class="tsec"><span class="s jour">Aujourd'hui</span><span class="g3">· 12</span></div><div class="bloc piece">${AUJ.map(tl).join('')}<button class="lien tout">Voir les 9 autres</button></div>`;
 
 const ordi=document.getElementById('ordi'), tel=document.getElementById('tel'), liste=document.getElementById('liste');
 function montre(e){
   if(!['fiche','liste','kanban','tfiche','tliste'].includes(e))e='fiche';
-  document.querySelectorAll('.choix button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));
+  document.querySelectorAll('.choix [data-e]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));
   document.querySelectorAll('.ecran').forEach(x=>x.classList.remove('actif'));
   const t=e[0]==='t';
   ordi.style.display=t?'none':''; tel.style.display=t?'':'none';
@@ -428,8 +550,10 @@ function montre(e){
   document.getElementById('bKan').classList.toggle('ici',e==='kanban');document.getElementById('bTab').classList.toggle('ici',e!=='kanban');
   echelle();
 }
-function echelle(){const k=Math.min(1,(innerWidth-32)/1440);ordi.style.transform=`scale(${k})`;ordi.style.marginBottom=(900*(k-1))+'px'}
-document.querySelectorAll('.choix button').forEach(b=>b.onclick=()=>montre(b.dataset.e));
+let CL=1440,CH=900;
+function echelle(){const k=Math.min(1,(innerWidth-32)/CL);ordi.style.width=CL+'px';ordi.style.height=CH+'px';ordi.style.transform=`scale(${k})`;ordi.style.marginBottom=(CH*(k-1))+'px'}
+document.querySelectorAll('.choix [data-e]').forEach(b=>b.onclick=()=>montre(b.dataset.e));
+document.querySelectorAll('.choix [data-f]').forEach(b=>b.onclick=()=>{[CL,CH]=b.dataset.f==='1366'?[1366,768]:[1440,900];document.querySelectorAll('.choix [data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(ordi.style.display==='none')montre('fiche');echelle()});
 document.getElementById('bKan').onclick=()=>montre('kanban');
 document.getElementById('bTab').onclick=()=>montre('liste');
 document.addEventListener('click',ev=>{
