@@ -422,6 +422,9 @@ describe('en-tête du projet — onduleur à désigner (lot 69, onduleur-sol)', 
   })
 
   it('pas de pose : rien ; pompage : jamais ; un onduleur servi garde son texte', () => {
+    // Lot 90 (A21) — puissance de module d'un champ au sol supposée par le serveur (`suppose[]`, test_acal_regle_de_copie.py) : dit.
+    expect(sousTitrePose({ ...vide(), suppose: [{ code: 'puissance_module_surface', valeur: 710 }] }, null, { pompage: true }))
+      .toBe('12 panneaux · 8,64 kWc (supposé)')
     expect(sousTitrePose({ ...vide(), pose: { ...vide().pose, total_modules: 0, kwc: 0 } })).toBe('')
     expect(sousTitrePose(vide(), null, { pompage: true })).toBe('12 panneaux · 8,64 kWc')
     expect(servi().electrique.onduleur_a_designer).toBe(false)
