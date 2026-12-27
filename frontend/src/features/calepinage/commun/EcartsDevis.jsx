@@ -9,7 +9,7 @@
    D-ACAL-322 — un pompage compare la pompe et le variateur (jamais un onduleur) ; `choisi` : le choix déjà noté.
    R104 — `onduleur_du_devis` : l'onduleur vendu est trop petit pour la pose, même sans aucun écart ; dit sans choix à
    faire. `dejaDit` : la phrase que l'hôte montre déjà au-dessus, pour ne pas la répéter. */
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
 import { ecouterMateriel, publierMateriel } from '../../../api/calepinageMateriel'
 import { formatNumber } from '../../../lib/format'
@@ -74,7 +74,8 @@ export default function EcartsDevis({ calepinageId, signature = '', desactive = 
   // `attendu` : un matériel (pas les seuls panneaux) attend ce choix, la mise à jour du devis ne passe pas avant lui.
   const devisEnEcart = ecartsSansChoix(ecarts).length ? donnees.devis?.id ?? null : null
   const attendu = choixAttendu(ecarts)
-  useEffect(() => { onDifferences?.(devisEnEcart, attendu) }, [devisEnEcart, attendu, onDifferences])
+  // Avant l'affichage (`useLayoutEffect`) : un clic sur « Resynchroniser » dès que la carte paraît lançait encore l'aperçu.
+  useLayoutEffect(() => { onDifferences?.(devisEnEcart, attendu) }, [devisEnEcart, attendu, onDifferences])
   const juge = donnees?.onduleur_du_devis
   const onduleurJuge = juge && !dejaDit?.includes(juge) ? juge : null
   const question = donnees?.phrase || demande?.detail

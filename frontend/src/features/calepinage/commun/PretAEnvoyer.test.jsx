@@ -25,6 +25,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import { phraseSansTrou } from './phraseServie'
 import PretAEnvoyer from './PretAEnvoyer'
 import { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
@@ -1100,6 +1101,15 @@ describe('PretAEnvoyer — un détail long se coupe et se déplie (ACAL1725)', (
     cleanup()
   })
 
+  it('B33 — le chemin complet du réglage (étape, onglet, mode) se lit sans clic', () => {
+    const texte = 'Saisissez la puissance du module de « Champ au sol 1 » (Module — puissance (Wc)) dans l’étape Toit, onglet Terrain (mode Expert) — sans elle, ses 16 modules ne peuvent pas être chiffrés'
+    render(<RefusReplie texte={texte} testId="refus-chemin" role="alert" />)
+    const detail = screen.getByRole('alert')
+    expect(detail.querySelector('[aria-hidden="true"]').textContent).toMatch(/dans l’étape Toit, onglet Terrain \(mode Expert\)$/)
+    expect(detail).toHaveAttribute('data-chemin', 'oui') // la feuille 55 lève alors la coupe à trois lignes
+    expect(screen.getByTestId('refus-chemin')).toHaveTextContent('Voir le détail')
+  })
+
   it('lot 69 : sans fin de phrase dans la limite, la coupe ne sépare pas un nombre de son unité', () => {
     const texte = 'Le courant de court-circuit des panneaux est de 111,5 A alors que cet onduleur accepte au plus 22,0 A par entrée sans autre réglage possible'
     render(<RefusReplie texte={texte} testId="refus-chiffre" role="alert" />)
@@ -1202,6 +1212,21 @@ describe('PretAEnvoyer — jamais « Prêt à envoyer » sur un contrôle non jo
     const badge = screen.getByTestId('cal-pret-a-envoyer').querySelector('.cdoc-badge')
     expect(badge).toHaveTextContent('2 contrôles non calculés')
     expect(badge.dataset.ton).toBe('non_calcule')
+  })
+
+  it('B28 — aucune chaîne : « Une seule orientation par entrée » n’a rien lu, elle n’est pas « bonne »', async () => {
+    const sansChaine = ['tension_froid', 'tension_chaud', 'courant_entree'].map((code) => ({ ...SANS_CHAINE, code }))
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([ligne(modeleOk, 'orientation_mppt'), ...sansChaine]))
+    monter({ calepinageId: 704, groupes: true })
+    expect(await screen.findByTestId('compte')).toHaveTextContent('0 contrôle sur 4 est bon.')
+  })
+
+  it.each([
+    ['Panneaux posés au calepinage — → 30', 'Panneaux posés au calepinage : 30 (rien d’enregistré avant)'],
+    ['Recalculé : Facture 900 → — ; HMT (m) — → 40', 'Recalculé : Facture 900, retiré depuis ; HMT (m) : 40 (rien d’enregistré avant)'],
+    ['Facture hiver 900 → 1 200 MAD — sans délai', 'Facture hiver 900 → 1 200 MAD — sans délai'],
+  ])('B28 — une phrase servie à trou se lit : « %s »', (servie, lue) => {
+    expect(phraseSansTrou(servie)).toBe(lue)
   })
 
   it('carte simple : « 2 contrôles non calculés » sous le titre', async () => {
@@ -1541,6 +1566,16 @@ describe('ACAL1943 — la marge du bouton de la carte Documents', () => {
 
 // Le schéma ne règle rien : « Régler » du ratio panneaux / onduleur mène au choix de l'onduleur.
 describe('« Régler » du ratio panneaux / onduleur', () => {
+  it('B36 — « Dossier électrique · À compléter » sans champ servi : « Régler » mène à la case du raccordement que le motif cite', () => {
+    const verdict = { etape: 'electrique', onglet: 'verdict-electrique', champ: '' }
+    const dossier = (code, phrase) => ({ code: 'verdict_electrique', etat: 'a_regler', cible: verdict, points: [{ code, phrase, cible: verdict }] })
+    expect(cibleDuReglage(dossier('puissance_souscrite', 'Puissance souscrite non saisie')))
+      .toEqual({ etape: 'electrique', onglet: 'raccordement', champ: 'calx244-champ-puissance_souscrite_kva' })
+    expect(cibleDuReglage(dossier('regime_phases', 'Phases non saisies')).champ).toBe('calx244-champ-phases')
+    // Un motif de chaîne n'a pas de case : la cible servie est gardée.
+    expect(cibleDuReglage(dossier('voc_cold_under_vmax', 'Tension trop haute'))).toEqual(verdict)
+  })
+
   it('mène au champ de l’onduleur, pas au schéma', () => {
     expect(cibleDuReglage({ code: 'ratio_dc_ac', etat: 'a_regler', cible: { etape: 'electrique', onglet: 'schema', champ: '' } }))
       .toEqual({ etape: 'electrique', onglet: 'materiel-electrique', champ: 'acal149-champ-onduleur_produit' })

@@ -1005,10 +1005,15 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
       ecart('batterie', 'Batterie', { designation: 'Batterie lithium', quantite: 2, capacite_kwh: 10 }, null),
     ],
   } }))
+  // D-ACAL-374 — une société sans facteur CO₂ (la base de la CI) ajoute un avis à la carte « Rapport d'étude » : servi ici partout,
+  // avec la phrase du contrat, pour que la mesure soit la même sur toute base.
+  const { motif } = JSON.parse(lireSource('..', '..', 'backend', 'django_core', 'apps', 'calepinage', 'contract_samples', 'calepinage_documents.json')).co2_omis.facteur_incomplet
+  await context.route(/\/calepinages\/\d+\/documents\/(\?.*)?$/, (route) => repondreEnModifiant(route, (corps) => { corps.co2_omis = { motif } }))
   await page.goto(`/calepinage/${id}`)
   await page.getByTestId('cal-etape-documents').click()
   await expect(page.getByTestId('cal-ecarts-devis')).toBeVisible()
   await expect(page.getByTestId('cal-docs-carte')).toHaveCount(5)
+  await expect(page.getByTestId('cal-docs-avis-rapport_etude')).toBeVisible()
 
   const mesure = () => page.getByTestId('cal-etape-documents-ecran').evaluate((el) => {
     const boite = (n) => n.getBoundingClientRect()

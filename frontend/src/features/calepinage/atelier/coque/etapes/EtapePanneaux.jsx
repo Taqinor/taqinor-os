@@ -36,6 +36,7 @@ import PrixARenseigner from '../../../commun/PrixARenseigner'
 import CorrectionFiche from '../../../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../../../commun/prixARenseigner.helpers'
 import { raisonLectureSeule } from '../../../conflitEcriture'
+import { phraseSansTrou } from '../../../commun/phraseServie'
 
 /* Lot 69 (parcours-suite) — le code servi par `cible-factures/` quand un prix de prestation manque
    (`apps/ventes/domain/etude_ci.py::CODE_PRIX_A_RENSEIGNER`) et la ligne courte que la carte dit à sa place. */
@@ -633,7 +634,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
           ACAL1835 — SOUS les deux cartes de taille : au-dessus, elle poussait « Le plus de panneaux » sous le pied. */}
       {!pompage && servi.facture.recalculee && (
         <p className="cal-pan-note" data-zone="conception-recalculee" role="status">
-          {servi.facture.recalculee.raison ? `Conception recalculée : ${servi.facture.recalculee.raison}`
+          {servi.facture.recalculee.raison ? `Conception recalculée : ${phraseSansTrou(servi.facture.recalculee.raison)}`
             : 'Conception recalculée depuis l’ouverture de l’atelier.'}
         </p>
       )}

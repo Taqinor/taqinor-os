@@ -10,7 +10,7 @@ import { refusDepuisErreur, refusDepuisJob } from '../production/suiviSimulation
 import useSuiviJob from '../production/useSuiviJob'
 import { useModeExpert } from './modeExpert'
 import { demandeMoteur, motifChampVide, motifRefus, repereDeLaDemande } from '../ModeTerrain.helpers'
-import { contourTraceM, documentSurfacePose, KIND_SOL, remplacerSurface, saisieDepuisSurface } from '../surfacePose'
+import { contourTraceM, documentSurfacePose, KIND_SOL, remplacerSurface, saisieDepuisSurface, totalPose } from '../surfacePose'
 
 /* ============================================================================
    ACAL469 — L'ONGLET « OPTIMISER » : lancer le balayage d'un pan, voir la carte
@@ -63,6 +63,16 @@ const INTERVALLE_SUIVI_MS = 2000
 const RELECTURES_SANS_REPONSE = 3
 
 const nombre = (v) => (v === '' || v === null ? NaN : Number(v))
+
+/* Lot 90 (B27) — ce que l'application change à la pose : « 110 → 88 panneaux (78,65 → 62,92 kWc) » était tu. Lu des deux
+   poses, avant et après ; nombre inchangé ou illisible : rien. Se place avant « … le calepinage pour… ». */
+function changementDePose(avant, apres) {
+  const [n0, n1] = [avant?.panneaux, apres?.panneaux].map(Number)
+  if (avant?.panneaux == null || apres?.panneaux == null || !Number.isFinite(n0) || !Number.isFinite(n1) || n0 === n1) return ' : enregistrez'
+  const kwc = (v) => formatNumber(v, { decimals: 2 })
+  const puissance = avant.kwc > 0 && apres.kwc > 0 ? ` (${kwc(avant.kwc)} → ${kwc(apres.kwc)} kWc)` : ''
+  return `. Le nombre de panneaux change : ${formatNumber(n0, { decimals: 0 })} → ${formatNumber(n1, { decimals: 0 })}${puissance}. Enregistrez`
+}
 
 /* ACAL813 — « Optimiser pour le mois de » : critère `{nom: 'mois', mois}` du
    balayage (ACAL812) ; la réponse est LUE de `optimum_mois`, `optimum` et
@@ -324,7 +334,8 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
         const repere = repereDeLaDemande(saisie, contourM)
         const nouvelle = documentSurfacePose(saisie, repere ? { ...data, _repereTables: repere } : data, KIND_SOL, surface)
         builderApi.appliquerSection('poseSurfaces', remplacerSurface(builderApi.serializeLayout()?.poseSurfaces, nouvelle))
-        setMessage(`Inclinaison ${degres(nouvelle.tiltDeg)} et azimut ${degres(nouvelle.rowAzimuthDeg)} posés sur ${nom} : enregistrez le calepinage pour les conserver.${suitePartage}`)
+        const change = changementDePose(totalPose({ poseSurfaces: [surface] }), totalPose({ poseSurfaces: [nouvelle] }))
+        setMessage(`Inclinaison ${degres(nouvelle.tiltDeg)} et azimut ${degres(nouvelle.rowAzimuthDeg)} posés sur ${nom}${change} le calepinage pour les conserver.${suitePartage}`)
       })
       .catch((e) => setMessage(`L’optimum n’est pas appliqué à ${nom} : ${motifRefus(e?.response?.data) || 'le moteur de pose n’a pas répondu, réessayez.'}`))
   }
@@ -333,18 +344,20 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
     const surface = builderApi.serializeLayout
       ? surfaceDuPan(pans, dernier ? dernier.pan : panLance, builderApi.serializeLayout()?.poseSurfaces) : null
     if (surface) { poserSurLeChamp(point, surface); return }
+    const lirePose = () => totalPose(builderApi.serializeLayout?.())
+    const avant = lirePose()
     const corps = { epingles: [] }
     if (point.inclinaison_deg !== undefined) { corps.tilt = point.inclinaison_deg; corps.epingles.push('tilt') }
     if (point.azimut_deg !== undefined) { corps.azimuth = point.azimut_deg; corps.epingles.push('azimuth') }
     builderApi.appliquerSection('choixConception', corps)
     const relu = builderApi.serializeLayout?.()?.choixConception
     if (corps.azimuth === undefined || !builderApi.serializeLayout || Number(relu?.azimuth) === Number(corps.azimuth)) {
-      setMessage('Optimum appliqué à l’atelier : enregistrez le calepinage pour le conserver.')
+      setMessage(`Optimum appliqué à l’atelier${changementDePose(avant, lirePose())} le calepinage pour le conserver.`)
       return
     }
     const { azimuth, ...sansAzimut } = corps
     builderApi.appliquerSection('choixConception', { ...sansAzimut, epingles: corps.epingles.filter((a) => a !== 'azimuth') })
-    setMessage(`L’azimut de ${degres(azimuth)} n’a pas pu être appliqué : l’atelier pose ce pan plein sud ou aligné sur le toit, jamais à un autre angle.${corps.tilt !== undefined ? ` Seule l’inclinaison de ${degres(corps.tilt)} est appliquée : enregistrez le calepinage pour la conserver.` : ''}`)
+    setMessage(`L’azimut de ${degres(azimuth)} n’a pas pu être appliqué : l’atelier pose ce pan plein sud ou aligné sur le toit, jamais à un autre angle.${corps.tilt !== undefined ? ` Seule l’inclinaison de ${degres(corps.tilt)} est appliquée${changementDePose(avant, lirePose())} le calepinage pour la conserver.` : ''}`)
   }
 
   return (

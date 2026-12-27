@@ -525,6 +525,22 @@ describe('ACAL867 — l’étape Documents guidée porte « Générer le devis �
   })
 })
 
+/* Lot 90 (B30) — après « Version 3 créée », l'en-tête disait la V3 et la ligne « Devis lié : » encore la V2. */
+it('B30 — un nouveau devis lié au contexte : la ligne « Devis lié : » relit et dit la même référence', async () => {
+  mocks.hasPermission.mockReturnValue(true)
+  const lie = CTX.calepinage.devis_lie
+  const v3 = { ...lie, id: lie.id + 1, reference: 'DEV-ESSAI-V3', statut: 'brouillon' }
+  const lu = (devis) => ({ data: { id: CTX.calepinage.id, layout_hash: 'x', devis } })
+  calepinageApi.calepinages.get.mockResolvedValue(lu({ ...lie, statut: 'brouillon' }))
+  const vue = (devis) => (
+    <MemoryRouter><AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={{ ...CTX, calepinage: { ...CTX.calepinage, devis_lie: devis } }} /></MemoryRouter>)
+  const { rerender } = render(vue(lie))
+  expect(await screen.findByTestId('cal-devis-lie-lien')).toHaveTextContent(lie.reference)
+  calepinageApi.calepinages.get.mockResolvedValue(lu(v3))
+  rerender(vue(v3))
+  await waitFor(() => expect(screen.getByTestId('cal-devis-lie-lien')).toHaveTextContent('DEV-ESSAI-V3'))
+})
+
 /* ACAL351 S-H (lot 54, rejeu 23) — devis lié FIGÉ (`devis_lie.statut`, lu par `projet.phraseDevisFige`, la source du haut) :
    l'étape Documents ne l'offre plus en bouton principal, elle DIT « Devis … : lecture seule » (texte). Le chemin « Passer
    outre » du Directeur reste le bouton à filet de l'Avancé. Un brouillon ou un envoyé garde son bouton doré.
@@ -1292,9 +1308,15 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
   it('lot 90 — « Resynchroniser » avant le choix : la question reste et le dit, aucun aperçu demandé', async () => {
     calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS })
     calepinageApi.calepinages.apercuResync.mockClear()
+    // Le clic part à l'instant où la carte apparaît : le bouton doit déjà savoir qu'un choix est attendu (rouge de CI, lot 90).
+    const observateur = new MutationObserver(() => {
+      if (!screen.queryByTestId('cal-ecart-onduleur')) return
+      observateur.disconnect()
+      fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    })
+    observateur.observe(document.body, { childList: true, subtree: true })
     monter(brouillon(2186))
     await screen.findByTestId('cal-ecart-onduleur')
-    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
     expect(await screen.findByText(/Choisissez d’abord quel matériel garder/)).toBeInTheDocument()
     expect(screen.getByTestId('cal-ecart-onduleur')).toBeInTheDocument()
     expect(calepinageApi.calepinages.apercuResync).not.toHaveBeenCalled()

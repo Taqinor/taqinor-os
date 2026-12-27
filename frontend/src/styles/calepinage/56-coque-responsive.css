@@ -247,9 +247,17 @@
   .cdoc-ecran .cdoc-apercu-actions > .cdoc-bouton { flex: none; }
   .cdoc-ecran .cdoc-info { padding: 10px 12px; font-size: 12px; line-height: 1.4; }
   .cdoc-ecran .cdoc-cartes { gap: 5px; }
-  .cdoc-ecran .cdoc-carte { gap: 10px; min-height: 0; padding: 5px 4px 5px 10px; }
-  .cdoc-ecran .cdoc-carte .cdoc-vignette { width: 46px; height: auto; aspect-ratio: 66 / 89; }
-  .cdoc-ecran .cdoc-carte-texte { gap: 1px; }
+  /* Le téléchargement reste en haut à droite et le texte coule SOUS lui (un vide flottant de 44 px lui garde sa place) : la colonne
+     de 44 px réservée sur toute la hauteur coupait chaque phrase à 262 px. Compté avec les avis les plus longs (facteur CO₂ non
+     renseigné, chaînes non calculables, simulation absente) : c'est l'avis CO₂ qui coupait la 5ᵉ carte sur une société neuve. */
+  .cdoc-ecran .cdoc-carte { position: relative; gap: 10px; min-height: 0; padding: 5px 8px 5px 8px; }
+  .cdoc-ecran .cdoc-carte .cdoc-vignette { width: 42px; height: auto; aspect-ratio: 66 / 89; }
+  .cdoc-ecran .cdoc-carte-texte { display: flow-root; }
+  .cdoc-ecran .cdoc-carte-texte::before { content: ''; float: right; padding: 20px; }
+  .cdoc-ecran .cdoc-carte > .cdoc-icone { position: absolute; top: 2px; right: 4px; }
+  .cdoc-ecran .cdoc-carte-texte > .cdoc-carte-lien { margin-right: 10px; }
+  .cdoc-ecran .cdoc-carte-etat { gap: 0 8px; }
+  .cdoc-ecran .cdoc-carte .cdoc-pastille { gap: 5px; padding: 0 7px; line-height: 1.3; }
   .cdoc-ecran .cdoc-carte-motif[data-deja-dit='oui'] { display: none; }
   .cdoc-ecran .cdoc-carte-description, .cdoc-ecran .cdoc-carte-motif { line-height: 1.3; }
 }
