@@ -431,7 +431,7 @@ def marche_au_plan_par_defaut(marche):
 def _materiel_des_lignes(resultat, devis=None):
     """``{module, onduleur}`` (identifiants produit) des lignes du moteur : l'onduleur de
     l'option « avec » d'abord. Le rôle RANGÉ d'abord (``domain.classe_ligne``), sinon les mots-clés."""
-    from apps.ventes.domain.classe_ligne import role_de_ligne
+    from apps.ventes.domain.role_ligne import role_de_ligne
 
     classes = [(li, role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) or '')
                for li in resultat.lignes if li.type_ligne == 'produit' and not li.optionnelle]

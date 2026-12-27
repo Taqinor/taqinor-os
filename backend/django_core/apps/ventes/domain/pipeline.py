@@ -712,7 +712,7 @@ def _reecrire_quantites_soeurs(lignes_in, nb_panneaux, affleurants=0, avertissem
 def _panneaux_par_variante(lignes, devis=None):
     """``{variante: nb panneaux}`` de lignes (specs dict ou ``LigneDevis``) : lignes produit non
     optionnelles de rôle RANGÉ ``panneau`` (``domain.classe_ligne``), sinon dites panneau par ``classer_produit``."""
-    from apps.ventes.domain.classe_ligne import role_de_ligne
+    from apps.ventes.domain.role_ligne import role_de_ligne
 
     def lire(li, champ, defaut=None):
         return li.get(champ, defaut) if isinstance(li, dict) else getattr(li, champ, defaut)

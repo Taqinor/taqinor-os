@@ -109,7 +109,7 @@ def classer_produit_nom(nom, devis=None):
 
     ``devis`` — lot 90, C8 : celui dont l'acte est rendu ; parti avant la règle des prestations, il garde la sienne.
     """
-    from .domain.classe_ligne import role_du_texte
+    from .domain.role_ligne import role_du_texte
     return role_du_texte(nom, devis=devis)
 
 

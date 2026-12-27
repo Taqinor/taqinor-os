@@ -289,7 +289,7 @@ def _payback_servi(version, valeurs):
         return valeurs, {'devis_ref': None, 'motif': MOTIF_PAYBACK_SANS_DEVIS}
     from . import offres_tailles
     from .conception.valeurs import entrees_du_payback
-    from .domain.classe_ligne import role_de_ligne
+    from .domain.role_ligne import role_de_ligne
     from .quote_engine.pricing import payback_publiable
     from .utils.options import lignes_avec_produit, option_totaux
 

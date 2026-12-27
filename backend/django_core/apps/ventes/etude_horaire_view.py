@@ -708,7 +708,7 @@ def _batterie_de_l_apercu(devis, batterie_kwh_corps):
             capacite_batterie_du_devis, ligne_dans_option, lignes_lues,
             puissance_batterie_du_devis, rendement_batterie_du_devis,
         )
-        from apps.ventes.domain.classe_ligne import role_de_ligne
+        from apps.ventes.domain.role_ligne import role_de_ligne
         from apps.ventes.services import _parse_kwh
         nominal = 0.0
         for ligne in lignes_lues(devis):

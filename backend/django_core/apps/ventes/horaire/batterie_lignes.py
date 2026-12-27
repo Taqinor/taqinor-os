@@ -79,7 +79,7 @@ def capacite_batterie_du_devis(devis, option='avec'):
     """
     try:
         from apps.ventes.dimensionnement import capacite_utile_batterie
-        from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
+        from apps.ventes.domain.role_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
         total = 0.0
         for ligne in _lignes_de_l_option(devis, option):
             designation = getattr(ligne, 'designation', '') or ''
@@ -153,7 +153,7 @@ def banque_batterie_du_devis(devis, option='avec'):
     """
     try:
         from apps.ventes.dimensionnement import capacite_utile_batterie
-        from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
+        from apps.ventes.domain.role_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
         nb_packs = 0.0
         capacite_totale = 0.0
         nominal_total = 0.0
@@ -280,7 +280,7 @@ def puissances_batterie_des_lignes(lignes, roles=None, devis=None):
         'charge_source': None,
     }
     try:
-        from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
+        from apps.ventes.domain.role_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
         from apps.ventes.domain.regles_calcul import REGLES_ECARTS_0411, regles_au_moins
         from core.product_roles import est_onduleur_devis
         est_onduleur = (est_onduleur_devis if regles_au_moins(devis, REGLES_ECARTS_0411)
@@ -388,7 +388,7 @@ def rendement_batterie_des_lignes(lignes, roles=None):
     """
     resultat = {'rendement': None, 'source': RENDEMENT_SOURCE_HYPOTHESE}
     try:
-        from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
+        from apps.ventes.domain.role_ligne import role_de_ligne  # rôle RANGÉ, puis mots-clés
         roles = list(roles or ())
         publies = []
         lignes_batterie = 0

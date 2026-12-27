@@ -163,26 +163,6 @@ def role_stocke(ligne, devis=None):
     return role
 
 
-def role_du_texte(texte, ligne=None, *, devis=None, classer=None):
-    """``classer_produit`` sur ``texte``, avec la coupure du lot 90 (C8) : un devis parti avant la règle des
-    prestations garde le rôle qu'il lisait. ``classer`` — un classifieur de même signature."""
-    from core.product_roles import est_prestation
-
-    if classer is None:
-        from apps.ventes.domain.catalogue import classer_produit as classer
-    role = classer(texte or '')
-    if not est_prestation(texte):
-        return role
-    hier = classer(texte, prestation_exclue=False)
-    return hier if hier != role and comme_envoye(ligne, devis) else role
-
-
-def role_de_ligne(ligne, texte, *, devis=None, classer=None):
-    """Le rôle d'une ligne pour un lecteur qui raisonne en RÔLES : le rôle rangé,
-    sinon celui de ``texte`` (:func:`role_du_texte`)."""
-    return role_stocke(ligne, devis) or role_du_texte(texte, ligne, devis=devis, classer=classer)
-
-
 def classe_de_ligne(ligne, classe, repli, *, devis=None):
     """LA question des lecteurs aval : ``ligne`` (objet ou item) est-elle de la
     classe ``classe`` (:data:`PANNEAU`, :data:`BATTERIE`, une famille d'onduleur,

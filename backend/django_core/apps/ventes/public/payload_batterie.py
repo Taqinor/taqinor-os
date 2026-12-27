@@ -703,7 +703,7 @@ def _fiche_batterie_publique(devis):
             RENDEMENT_SOURCE_FICHE, _puissance_fiche,
             rendement_batterie_des_lignes,
         )
-        from ..domain.classe_ligne import role_de_ligne
+        from ..domain.role_ligne import role_de_ligne
         lignes = []
         for ligne in devis.lignes.all():
             designation = getattr(ligne, 'designation', '') or ''

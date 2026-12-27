@@ -30,7 +30,7 @@ def _lignes_classees(resultat, option):
     """``[(ligne, rôle)]`` des lignes de produit de ``option``."""
     lignes = [li for li in resultat.lignes if li.type_ligne == 'produit' and not li.optionnelle
               and (li.variante or '') in ('', option)]
-    from apps.ventes.domain.classe_ligne import role_de_ligne  # rôle RANGÉ à l'écriture, puis le nom
+    from apps.ventes.domain.role_ligne import role_de_ligne  # rôle RANGÉ à l'écriture, puis le nom
     return [(li, role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation) or '') for li in lignes]
 
 
@@ -145,7 +145,7 @@ def _payback(resultat, option, investissement, economie, company):
         lignes = filter_lines_for_option(lignes, AVEC_BATTERIE if option == 'avec' else SANS_BATTERIE, devis=devis)
     portees = [li for li in lignes if li.type_ligne == 'produit']
     remise = float(getattr(devis, 'remise_globale', 0) or 0)
-    from apps.ventes.domain.classe_ligne import role_de_ligne
+    from apps.ventes.domain.role_ligne import role_de_ligne
     # Lecteurs aval (suite 4) — le rôle RANGÉ d'abord, comme ``selectors_conception._payback_servi``
     # et le PDF ; devis envoyé avant ``COUPURE_CLASSE_PAR_ROLE`` : le classifieur d'hier.
     cout = offres_tailles._cout_onduleur_ttc(

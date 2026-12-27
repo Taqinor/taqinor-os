@@ -1825,7 +1825,7 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
     def _conseil_de_l_ecran(self):
         """Le conseil « Auto » de l'écran RETOUCHÉ (``useConceptionEcran``) : l'aperçu libre ; si l'option avec
         batterie du devis n'a pas son nombre de panneaux, l'aperçu imposé, sans la pose, jugé sur CE devis."""
-        from apps.ventes.domain.classe_ligne import role_de_ligne
+        from apps.ventes.domain.role_ligne import role_de_ligne
 
         def apercu(calepinage, imposes):
             reponse = self.api.post('/api/django/ventes/conception/apercu/', {
@@ -1837,7 +1837,7 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
         roles = {}
         for ligne in Devis.objects.get(pk=self.devis.pk).lignes.select_related('produit'):
             if ligne.type_ligne == 'produit' and (ligne.variante or '') in ('', 'avec'):
-                roles.setdefault(role_de_ligne(ligne, lambda: '') or '', ligne)
+                roles.setdefault(role_de_ligne(ligne, '') or '', ligne)
         panneaux = int(roles['panneau'].quantite)
         rendu = apercu(self.calepinage.pk, {})
         if rendu['valeurs']['avec']['nb_panneaux']['valeur'] != panneaux:

@@ -143,7 +143,7 @@ def brouillons_a_mettre_a_jour(company_id, lead_id, version, en_ecart=()):
 def _comptes(devis):
     """``{option: panneaux}`` (« '' » = commune) — classement du moteur PDF : le rôle
     RANGÉ d'abord (``domain.classe_ligne.role_de_ligne``), sinon les mots-clés."""
-    from apps.ventes.domain.classe_ligne import role_de_ligne
+    from apps.ventes.domain.role_ligne import role_de_ligne
 
     par_option = {}
     for ligne in devis.lignes.filter(type_ligne='produit', optionnelle=False).select_related('produit'):

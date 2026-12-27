@@ -59,7 +59,7 @@ def _paniers(devis):
 
 
 def _roles(devis, lignes):
-    from .classe_ligne import role_de_ligne
+    from .role_ligne import role_de_ligne
 
     return [role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation,
                           devis=devis) for li in lignes]
