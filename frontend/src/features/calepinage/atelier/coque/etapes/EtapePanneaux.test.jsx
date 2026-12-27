@@ -1703,8 +1703,7 @@ describe('étape Panneaux — sur la carte', () => {
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(puce).toHaveTextContent('au prochain enregistrement'))
-    expect(puce).not.toHaveTextContent('estimation')
-    expect(puce).not.toHaveTextContent('kWh')
+    expect(puce).not.toHaveTextContent(/estimation|kWh/)
     expect(puce).toHaveTextContent('6,96 kWc') // seuls les panneaux et le kWc posés
     expect(within(puce).getByText('au prochain enregistrement')).toHaveClass('cal-valeur-texte') // en lettres : passe à la ligne
     document.getElementById('rp9-reco-prod').textContent = 'estimation pour une pose plein sud (inclinaison 20°)' // lot 90 (B29) — une phrase qui contient un chiffre n'en est pas un
