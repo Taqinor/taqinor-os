@@ -10,11 +10,11 @@
 // sécurité CAL107 (un glissé relâché hors du canvas termine quand même le geste,
 // parité avec le PV34 de `layoutEditor.ts`) + la boîte de tolérance ajoutée à
 // `obstacleAtPoint` (doigt ⊃ trait fin).
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { gotoLeads, createLead, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte } from './helpers'
+import { testSessionFraiche as test, gotoLeads, createLead, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, repondreEnModifiant } from './helpers'
 
 test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true })
 
@@ -959,6 +959,9 @@ for (const taille of TAILLES_BANDEAU) {
         return rep.ok() ? Number((await rep.json())?.pose?.kwc) > 0 : false
       }, { timeout: 300_000, intervals: [3_000] }).toBe(true)
       const lu = {}
+      // Lot 90 (ACAL1346) — le bandeau ne paraît que pour un super-utilisateur ; `seed_demo` n'en crée aucun (demo_admin : is_superuser=False, et il le
+      // reste). Comme la date du tri ci-dessous, SEULE la réponse lue par l'écran est réécrite : aucun droit n'est donné au compte, aucun appel de plus.
+      await page.route(/\/api\/django\/auth\/me\/$/, (route) => repondreEnModifiant(route, (corps) => { corps.is_superuser = true }))
       for (const etat of ['avec', 'sans']) {
         await page.unroute(/\/core\/health\/ready\//).catch(() => {})
         await page.route(/\/core\/health\/ready\//, (route) => route.fulfill({
@@ -971,7 +974,7 @@ for (const taille of TAILLES_BANDEAU) {
         await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
         await expect(page.getByTestId('cal-projet-titre')).toBeVisible()
         await expect(page.locator('.cal-coque .cal-barre-projet .cal-projet')).toContainText('kWc') // le résumé servi, lu
-        if (etat === 'avec') await expect(page.getByTestId('bandeau-tri-problemes'), 'le compte de recette est super-utilisateur : le bandeau paraît').toBeVisible()
+        if (etat === 'avec') await expect(page.getByTestId('bandeau-tri-problemes'), 'lu comme super-utilisateur, tri jamais passé : le bandeau paraît').toBeVisible()
         else await expect(page.getByTestId('bandeau-tri-problemes')).toHaveCount(0)
         // La hauteur du bandeau est publiée à l'effet, la mise en page suit : deux lectures de suite identiques.
         let precedente = null
@@ -997,6 +1000,26 @@ for (const taille of TAILLES_BANDEAU) {
   })
 }
 
+// Lot 90 (ACAL1346) — « ResizeObserver loop completed with undelivered notifications » (WebKit, nuit du 26/12, geste « − ») ne dit pas QUI
+// boucle. Chaque observateur est nommé par sa ligne de création et ses cibles ; les six derniers rappels avant l'erreur sont gardés et cités par
+// l'échec. L'erreur reste un échec : rien n'est filtré.
+function nommerObservateurs() {
+  const Natif = window.ResizeObserver
+  const rappels = []
+  window.__boucleRO = []
+  window.ResizeObserver = class extends Natif {
+    constructor(rappel) {
+      const ou = (new Error().stack || '').split('\n').filter((l) => /assets|src\//.test(l)).slice(0, 2).join(' < ')
+      super((entrees, obs) => {
+        rappels.push(`${entrees.map((e) => e.target.id || e.target.getAttribute('class') || e.target.tagName).join(', ')} [${ou}]`)
+        if (rappels.length > 6) rappels.shift()
+        rappel(entrees, obs)
+      })
+    }
+  }
+  window.addEventListener('error', (e) => { if (/ResizeObserver/.test(e.message)) window.__boucleRO.push([...rappels]) })
+}
+
 // WebKit réel (iPhone 13) : les gestes à un point (tap, « + » / « − », plein écran). Ignoré, en le disant, quand
 // le navigateur WebKit n'est pas installé (aucune installation n'est tentée) ; les gestes à deux doigts restent
 // jouables seulement sous Chromium (protocole DevTools).
@@ -1013,6 +1036,7 @@ test('ACAL988 — WebKit iPhone 13 : tap coin, « + » / « − », plein écran
   try {
     const page = await contexte.newPage()
     await carteRefusee(contexte)
+    await contexte.addInitScript(nommerObservateurs)
     const taper = (x, y) => page.touchscreen.tap(x, y)
     // ACAL1346 (lot 70) — carte centrée sur le site du lead : sans lui elle s'ouvre au niveau du pays, trois taps à 120 px
     // y tracent ~35 000 km² et le serveur refuse le pan (ACAL2167, plus de 10 hectares) : c'était le 400 relevé sous WebKit.
@@ -1030,7 +1054,8 @@ test('ACAL988 — WebKit iPhone 13 : tap coin, « + » / « − », plein écran
       }, { site: true })
       const ok = plusPetit ? v.echelle < base.echelle * 0.9 : v.echelle > base.echelle * 1.1
       expect(ok, `geste « ${sens} » (${WEBKIT}) : le zoom change dans le bon sens (${base.echelle} -> ${v.echelle})`).toBe(true)
-      expect(v.erreurs, `geste « ${sens} » (${WEBKIT}) : aucun pageerror`).toEqual([])
+      const boucles = await page.evaluate(() => window.__boucleRO)
+      expect(v.erreurs, `geste « ${sens} » (${WEBKIT}) : aucun pageerror (observateurs en boucle : ${JSON.stringify(boucles)})`).toEqual([])
     }
   } finally {
     await contexte.close()

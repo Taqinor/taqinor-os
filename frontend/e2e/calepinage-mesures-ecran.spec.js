@@ -4,12 +4,12 @@
 // `CAL_MESURES_ECRIRE=1` écrit calepinage-mesures-ecran.baseline.json ; sinon
 // la spec échoue si une mesure dépasse la base (la base ne remonte qu'à la main).
 // Sans base committée la spec est rouge (voulu : test rouge d'abord).
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execSync } from 'node:child_process'
-import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, poserToitParApi, repondreEnModifiant } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BASE = join(here, 'calepinage-mesures-ecran.baseline.json')
@@ -1248,7 +1248,9 @@ test('Lot 48: bandeau « Site non localisé », étape Toit à 390 × 664 et 390
   for (const [id, toit] of [[vide, false], [avecToit, true]]) {
     for (const taille of TAILLES_LOT48.slice(1)) {
       await ouvrirAtelier(page, id, taille)
-      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: 'Position approximative : centre de Casablanca' }), 'le bandeau du site non localisé est posé').toBeVisible({ timeout: 60_000 })
+      // Lot 90 — toit déjà tracé : la phrase dit où se fait le calcul (« …au centre de Casablanca, pas sur le toit tracé »), `phraseSiteNonLocalise`.
+      const phrase = `Position approximative : ${toit ? 'le calcul se fait au centre de Casablanca, pas sur le toit tracé' : 'centre de Casablanca'}`
+      await expect(page.getByTestId('pv-sans-gps').filter({ hasText: phrase }), 'le bandeau du site non localisé est posé').toBeVisible({ timeout: 60_000 })
       await page.getByTestId('cal-etape-toit').click()
       await expect(page.getByTestId('cal-etape-toit')).toHaveAttribute('aria-current', 'step')
       fautes.push(...await mesurerScene(page, `Site non localisé${toit ? ' avec toit' : ''}`, taille, { toit }))
