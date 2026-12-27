@@ -247,7 +247,7 @@ class ImportSansPiecesRetireesTests(SimpleTestCase):
         from apps.ged.management.commands import migrate_attachments_to_ged as cmd
         en_place, retiree = mock.MagicMock(company=None), mock.MagicMock(company=None)
         with mock.patch.object(cmd, 'Attachment') as pieces, \
-                mock.patch('apps.installations.selectors.sans_pieces_retirees',
+                mock.patch('apps.installations.pieces_retirees.sans_pieces_retirees',
                            create=True) as lecteur, \
                 mock.patch('apps.installations.selectors_sons.sons_reserves_au_bureau',
                            return_value=set()):

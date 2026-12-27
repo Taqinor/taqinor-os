@@ -85,7 +85,7 @@ def import_attachments(company=None, dry_run=False):
     Idempotent — une pièce jointe déjà importée (même `file_key` dans la même
     société) est comptée dans ``skipped`` et ne crée rien.
     """
-    from apps.installations.selectors import sans_pieces_retirees
+    from apps.installations.pieces_retirees import sans_pieces_retirees
     from apps.installations.selectors_sons import sons_reserves_au_bureau
     counters = {'documents': 0, 'liens': 0, 'skipped': 0, 'reserves': 0}
     sons_reserves = sons_reserves_au_bureau(company)
