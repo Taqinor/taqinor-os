@@ -641,13 +641,15 @@ def reviser_sur_la_conception(devis, user, *, non_appliquees=None):
     jour n'a pas pris, et pourquoi."""
     from django.db import transaction
 
+    from apps.ventes.conception.porte_calepinage import synchroniser_sans_changer_une_ligne
     from apps.ventes.domain.revision import (
         ETUDES_APRES_RECOMPOSITION, relier_calepinage_de_la_revision, reviser_devis)
 
     with transaction.atomic():
         nouveau = reviser_devis(devis, user=user, etudes=ETUDES_APRES_RECOMPOSITION)
         bilan = appliquer_a_la_demande(nouveau, user, total_montre=True)
-        relier_calepinage_de_la_revision(devis, nouveau, user=user)
+        if relier_calepinage_de_la_revision(devis, nouveau, user=user):
+            synchroniser_sans_changer_une_ligne(nouveau, user)
     if non_appliquees is not None:
         non_appliquees.extend(bilan['non_appliquees'])
     nouveau.refresh_from_db()
@@ -666,12 +668,16 @@ def reviser_et_dire(devis, user, *, sur_la_conception=False):
     from apps.parametres.pvgis_profils import source_meteo_a_un_essai
     from apps.ventes.domain.modifiabilite import ttc_du_devis
     from apps.ventes.domain.revision import reviser_devis
-    from apps.ventes.domain.revision_lignes import lignes_changees
+    from apps.ventes.domain.revision_lignes import doubles_possibles, lignes_changees
 
     non_appliquees = []
     with source_meteo_a_un_essai() as meteo:
         nouveau = (reviser_sur_la_conception(devis, user, non_appliquees=non_appliquees) if sur_la_conception
                    else reviser_devis(devis, user=user))
+    # Lot 90, C15 — une version retouchée ou copiée ne passe pas par la recomposition, seule à dire les doubles.
+    dites = {avis['raison'] for avis in non_appliquees}
+    non_appliquees.extend({'champ': 'composition', 'raison': raison} for raison in _dire_les_lignes_gardees(
+        doubles_possibles(nouveau)) if raison not in dites)
     return nouveau, {
         'lignes_changees': lignes_changees(devis, nouveau),
         'total_ttc_avant': '%.2f' % ttc_du_devis(devis), 'total_ttc_apres': '%.2f' % ttc_du_devis(nouveau),

@@ -42,6 +42,10 @@ GENRES_PAR_LE_NOM = (re.compile(r'coffret|tableau|protection|parafoudre|disjonct
                      re.compile(r'transport|livraison'), re.compile(r'suivi|monitoring|supervision'))
 
 
+#: Lot 90, C16 — un service d'entretien vendu sous l'article d'une autre ligne (« Installation » renommée
+#: « Nettoyage des panneaux ») : c'est un autre travail, l'article commun ne le dit pas déjà vendu.
+SERVICE_D_ENTRETIEN = re.compile(r'nettoyage|lavage|entretien|maintenance|d[eé]pannage')
+
 #: Ce que :func:`classe_de_la_ligne` lit du produit, chargé d'un coup.
 RELATIONS = ('produit', 'produit__fiche_technique', 'produit__categorie')
 
@@ -70,9 +74,11 @@ def classe_de_la_ligne(ligne):
     from apps.stock.selectors import type_fiche_produit
     from core.product_roles import role_declare
 
+    from .classe_ligne import role_range
+
     produit = ligne.produit
     classe = produit and (role_declare(produit.role_devis) or CLASSE_DE_LA_FICHE.get(type_fiche_produit(produit)))
-    classe = classe or role_declare(ligne.role_devis) or (produit and CLASSE_DE_LA_FICHE.get(
+    classe = classe or role_declare(role_range(ligne)) or (produit and CLASSE_DE_LA_FICHE.get(
         getattr(produit.categorie, 'type_equipement', None)))
     par_le_nom = _classe_par_le_nom(ligne)
     if classe == 'accessoires' and par_le_nom != 'accessoires':
@@ -129,8 +135,10 @@ def _double_possible(ligne, composees, marche):
     from apps.stock.selectors import type_fiche_produit
     from core.product_roles import role_declare
 
+    from .classe_ligne import role_range
+
     produit = ligne.produit
-    if role_declare(ligne.role_devis) or (produit and (
+    if role_declare(role_range(ligne)) or (produit and (
             role_declare(produit.role_devis) or produit.role_ci or produit.role_pompage
             or type_fiche_produit(produit) not in (None, '', 'autre'))):
         return ''
@@ -143,10 +151,25 @@ def _double_possible(ligne, composees, marche):
     return ''
 
 
+def doubles_possibles(devis):
+    """Lot 90, C15 — ``[(désignation, ligne qu'elle peut doubler)]`` de toutes les lignes de ``devis``, quel que soit
+    le chemin qui l'a écrit (recomposé, retouché, copié). Une ligne que son rôle, sa fiche ou son nom classe, ou que
+    le moteur a posée, n'est jamais dite en double : elle est ce qu'une autre double."""
+    marche, reconnues, inconnues = devis.mode_installation, [], []
+    for ligne in _produits(devis):
+        connue = ligne.ligne_composee is True or classe_de_la_ligne(ligne) or _role_de_marche(ligne, marche)
+        (reconnues if connue else inconnues).append(ligne)
+    paires = ((ligne.designation, _double_possible(ligne, reconnues, marche)) for ligne in inconnues)
+    return [(nom, double) for nom, double in paires if double]
+
+
 def _contredite(ligne, composees, classes, marche):
     """La conception a-t-elle décidé cette ligne autrement (ou la vend-elle déjà) ?"""
     from .resynchronisation import _onduleur_huawei_present
 
+    if (SERVICE_D_ENTRETIEN.match(_nom(ligne))
+            and not SERVICE_D_ENTRETIEN.search((getattr(ligne.produit, 'nom', '') or '').casefold())):
+        return _nom(ligne) in {_nom(li) for li in composees}
     classe, role = classe_de_la_ligne(ligne), _role_de_marche(ligne, marche)
     if (marche == 'agricole' and _hors_pompage(ligne, role)) or _deja_protege(ligne, classes):
         return True

@@ -656,6 +656,32 @@ def relier_calepinage_au_devis_revise(ancien, nouveau, *, user=None):
     return calepinage_services.relier_au_devis_revise(ancien, nouveau, user=user)
 
 
+def synchroniser_sans_changer_une_ligne(devis, user=None):
+    """Lot 90, C14 — la V2 que la révision vient de composer reçoit la pose du calepinage qui lui est lié (document et
+    empreinte, posés par LA resynchronisation) quand celle-ci n'a AUCUNE ligne à changer ; sinon rien n'est écrit et le
+    devis reste « à resynchroniser ». Les études se calculent après, par l'appelant. Vrai : le devis est synchronisé."""
+    from django.db import transaction
+
+    from apps.calepinage.selectors_devis import document_du_devis_lie
+    from apps.ventes.conception.brouillons import empreinte_des_lignes
+    from apps.ventes.domain.resynchronisation import SyncLayoutError, sync_devis_from_layout
+
+    layout = document_du_devis_lie(devis)
+    if not layout:
+        return False
+    avant = empreinte_des_lignes(devis)
+    try:
+        with transaction.atomic():
+            sync_devis_from_layout(devis, layout, user)
+            if empreinte_des_lignes(devis) == avant:
+                return True
+            transaction.set_rollback(True)
+    except SyncLayoutError:
+        pass
+    devis.refresh_from_db()
+    return False
+
+
 def specs_module_du_calepinage(specs, nom):
     """La fiche électrique d'un module (``apps.calepinage.services.chaines.specs_module``)
     — lue par ``domain/etude_ci_module.py``."""

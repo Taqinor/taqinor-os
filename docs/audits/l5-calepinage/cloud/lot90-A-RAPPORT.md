@@ -1,4 +1,4 @@
-PAS PRÊT
+PRÊT À JUGER d7cd1ac32b
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -18,8 +18,13 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
   parmi 137 états essayés avec le corps du fuzz. Après : la ligne sans quantité est recopiée telle quelle, 201. Test :
   `ventes/tests/test_qj15_variants.py::TestDupliquerVariante::test_lot90_une_ligne_sans_quantite_se_recopie_telle_quelle`, rouge sans
   le correctif. Aucune exception ajoutée au fuzz.
+- **C16, un vrai défaut de contenu, corrigé** : « Nettoyage des panneaux » créé avant C8, vendu sous l'article « Installation » et
+  jamais retouché, était retiré de la V2 à la révision. Il y reste. Seules des versions neuves changent.
+- **Question au fondateur (C17)** : « Ajouter à la main un onduleur ou une batterie à un devis de pompage doit-il être refusé à
+  l'enregistrement, ou accepté avec un avertissement ? » Aujourd'hui c'est accepté sans un mot. Je recommande l'avertissement.
 - **A50 : ma coupure C8 fuyait sur des devis déjà envoyés. Corrigé, rien n'avait été mis en ligne.** Détail en A50.
-- **A49 : ACAL440 n'est pas tenue sur ma pile** : médianes 224, 240 et 232 ms pour un seuil de 200 ms. Détail en A49.
+- **A49 et A51 : ACAL440 n'est pas tenue sur ma pile** : médianes 224, 240, 232 puis 208 ms machine au repos, pour 200 ms. Mais le même
+  geste sur 12 modules y prend déjà 176 ms : la mesure dépend surtout de la machine. Réécriture proposée en A51.
 - **C8, chiffre client faux, déjà vrai sur `origin/main`** (test rouge joué sur 133d81852c : 20 panneaux comptés pour 18
   vendus). Après : un devis qui vend 18 panneaux et un nettoyage × 2 imprime 18 panneaux et 9,9 kWc, avant 20 et 11.
   Changent : les brouillons et les devis envoyés après la mise en service. Un devis déjà envoyé garde ses chiffres.
@@ -70,6 +75,30 @@ migrations. Les tests Django cités ont tourné là ; la CI reste le juge.
 visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
 
 ## Pour cloud B
+
+### Relecture du code serveur de cloud B (A53)
+
+Lus : 74bc71fc15 (B1), a4cb049155 (B3), 5f43f77a24 (B46), 037a9de1d0 (B48). Rien modifié chez lui.
+
+- **À corriger, prouvé par un essai** : `calepinage/services/arbitrage_devis.py::_refuser_l_hybride_sans_batterie`. Devis avec un
+  onduleur réseau et une batterie au prix tapé à la main, l'onduleur aussi en écart. Choix `{onduleur: devis, batterie:
+  calepinage}` : réponse 200, alors que la mise à jour gardera la batterie et que la question reviendra. Le même devis avec
+  `{onduleur: calepinage, batterie: calepinage}` répond bien 409. Cause : dès que l'onduleur est dans la question, la première
+  branche est prise, `nom` vaut `None` pour un onduleur réseau, et `_batterie_non_retiree` n'est jamais appelée. Il manque le
+  test de cette combinaison.
+- **Tenu** : société toujours filtrée (`get_object`, `_devis_lie_actif`, `get_produit_scoped`, `suivre_le_calepinage`) ; seul un
+  brouillon est arbitré (`_brouillon_a_arbitrer`), l'écriture au devis relit le statut sous verrou ; `arbitrer` est dans une
+  transaction ; aucun prix d'achat servi ; les tests passent par l'API (33 rejoués à sa tête, OK).
+- **Facultatif** : `_batterie_saisie_a_la_main` recopie la règle de ventes (`_est_au_prix_catalogue`, `_quantite_verrouillee`) au
+  lieu d'appeler un sélecteur ; le calepinage n'est pas verrouillé entre la lecture du jeton et l'écriture (deux choix
+  simultanés : le dernier gagne) ; `pompe_gardee` n'est pas lié aux deux produits, à la différence du variateur.
+
+### Rôle rangé « panneau » sur une prestation (C16)
+
+`calc/classification.js::_roleDeLigne` lit `role_devis` de la ligne avant tout. Un brouillon créé avant C8 porte encore
+`role_devis: 'panneau'` sur « Nettoyage des panneaux » : rouvert dans le générateur, il compterait la prestation comme un panneau
+(lu dans le code, pas joué). Même règle que le serveur (`domain/classe_ligne.py::role_range`) : ce rôle-là ne compte pas.
+`lignesEcran.js` renvoie ensuite ce rôle au serveur, qui l'ignore.
 
 - **C8, règle de la prestation, version finale (A50)** : la seule source est `core/product_roles.py::est_prestation`. Un mot
   d'entretien fait une prestation, sauf écrit après un panneau au wattage lisible (« Module Jinko 550 W garantie maintenance »
@@ -219,6 +248,63 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
   pose change (`conception/receivers.py`), et après un changement du catalogue à la lecture suivante, en file
   (`conception/societe.py`). Retirer une ligne du devis ne la relance pas : le devis ne décide pas la conception. La fiche
   `L90D-A2.md` de `dev-lot90` ne décrit pas ce geste ; il me faut lequel (ligne du devis, étape Électrique ou catalogue).
+
+### C14, une V2 recomposée refusée à l'envoi : corrigée
+
+Cause : la révision composait les lignes sur la conception courante, mais laissait à la V2 le dessin et l'empreinte de la V1. L'envoi
+compare les deux empreintes : 409 `conception_a_resynchroniser`. Après : une fois le calepinage re-lié, la même resynchronisation que
+le bouton est jouée dans la transaction de la révision (`porte_calepinage.synchroniser_sans_changer_une_ligne`). Elle est gardée si
+aucune ligne ne bouge, annulée sinon : une conception restée à un autre compte que la pose laisse donc la V2 « à resynchroniser »,
+et son envoi reste refusé. Le devis envoyé n'est pas touché.
+
+Test : `calepinage/tests/test_api_generer_devis.py::LongueurDeCableAuDevisTest::test_lot90_c14_reviser_sur_la_conception_puis_envoyer_sans_autre_geste`
+(les deux cas), rouge sans le correctif. L'envoi y passe par le service `mark_devis_sent`, celui qui rend le 409.
+
+Même forme, non traitée : un **brouillon** que « Mettre à jour » recompose garde lui aussi l'ancienne empreinte (lu dans
+`brouillons._realigner`, pas joué).
+
+### C15, doubles possibles jamais signalés : corrigée
+
+Pourquoi l'avis manquait : il n'était calculé que par la recomposition. Or une V1 où le vendeur a tapé une quantité, un prix ou une
+remise, ou ajouté une ligne à l'écran, est « retouchée » : la révision la met à jour sans la recomposer. Une révision qui ne suit pas la conception
+copie. Ces deux chemins gardaient les lignes sans un mot. Après : la réponse de « réviser » relit la V2 finie
+(`revision_lignes.doubles_possibles`), quel que soit le chemin, une fois par ligne. L'avis est dans `revision.non_appliquees`, comme avant.
+
+Test par la route : `test_err_qjr570_ligne_composee.py::ReviserSansPerdreUneLigneTests::test_lot90_c15_l_avis_de_double_est_dit_quel_que_soit_le_chemin_de_la_revision`.
+Sans le correctif : « recomposée » verte, « retouchée » et « copie » rouges.
+
+### C16, rôle « panneau » rangé sur une prestation : deux lecteurs corrigés
+
+`grep role_devis` sur `apps/` et `core/`, hors tests et migrations. Lecteurs du rôle rangé sur la LIGNE (les autres lisent celui du produit) :
+
+| Lecteur | Compte la prestation comme un panneau ? |
+|---|---|
+| `domain/revision_lignes.py` (`classe_de_la_ligne`, `_double_possible`) | **oui, corrigé** : la ligne partait de la V2 |
+| `calepinage/services/devis_apercu.py::_role_de_ligne` (lu aussi par `onduleurs_minimum` et `arbitrage_devis`) | **oui, corrigé** : elle pouvait être prise pour le module du devis |
+| `domain/classe_ligne.py` (`role_stocke`, `classe_de_ligne`, `cle_prestation`) | non, C8, avec la coupure |
+| `selectors_puissance.py`, `commercial/equip.py`, `agricole/garanties.py` | non, C8 |
+| `utils/options.py`, `quote_engine/builder.py` (paniers sans / avec) | sans effet : panneau et prestation vont dans les deux paniers |
+| `electrical_service.py`, `onduleurs_du_schema.py`, `creation_calepinage.py` | ne cherchent que batterie ou onduleur |
+| `bordereau.py`, `bordereau_organes.py`, `conditions_commerciales.py` | ne cherchent que câble, coffret, structure ou pose |
+| `generate_devis_premium.py::icon_img` | la vignette seule ; le mot « panneaux » du nom donne déjà la même |
+| `lignes_classement.py`, `lignes.py` (copie), `serializers.py` | transportent la valeur, ne comptent rien |
+| `acal_dryrun_prestation_panneau.py` | la cherche exprès (A43) |
+
+Aucun lecteur dans les listes, exports, statistiques, cockpit, SAV, garanties ou stock : ces modules lisent le rôle du produit.
+L'écran, lui, le lit : voir « Pour cloud B ».
+
+Tests : `test_lot90_c16_une_prestation_rangee_panneau_hier_reste_a_la_revision` (rouge avant) et
+`calepinage/tests/test_api_sync_devis.py::ApercuBrouillonLibreSansBaseTest::test_role_fige_puis_mots_cles_et_aucun_onduleur` (rouge avant).
+
+### C17, onduleur et batterie ajoutés à un pompage : établi, rien changé
+
+Ce que fait la révision, test `test_lot90_c17_pompage_onduleur_et_batterie_ajoutes_a_la_main` :
+- V1 non retouchée, révision sur la conception : les deux lignes partent et `lignes_changees` le dit ;
+- quantité tapée à la main sur ces lignes, ou révision sans suivre la conception : elles sont gardées, sans avis.
+
+Règle écrite : « une composition de pompage ne contient ni onduleur ni batterie » (CLAUDE.md) ; le contrôle de nuit
+`DOC_POMPAGE_SANS_ONDULEUR_BATTERIE` la signale en gravité critique après coup. Aucune règle ne dit quoi faire à l'enregistrement
+d'une ligne ajoutée à la main : question en tête de rapport.
 
 ### Gardes d'architecture rouges sur b8b641af76 (PR #1770) : les cinq corrigées
 - **1, `test_qjr_pipeline_appliquer`** (A12) : `suivre_le_lien_calepinage` appelait `appliquer`. Un lien ne change aucune ligne :
@@ -701,16 +787,91 @@ Relu par moi et par un relecteur neuf.
   l'ancien code) et `test_lot90_un_vrai_panneau_reste_un_panneau_une_prestation_jamais_une_batterie`. Le premier compare aussi le
   HTML et les puces du PDF ; il est rouge quand on retire la coupure de la puce (mutant joué).
 
+### A51, ACAL440 : la mesure dépend surtout de la machine ; aucun correctif, seuil à réécrire
+
+**Ce n'est pas une route.** Le glissé à 500 modules n'envoie aucune requête (5 mesures sur 5), donc aucun SQL : le serveur n'y peut rien.
+(À 12 modules, 6 et 8 requêtes sont parties pendant deux des cinq gestes, cause non cherchée : la page finissait sans doute de charger.)
+
+Cinq mesures de chaque, en alternance, machine au repos, même construction de l'écran, rendu logiciel (pas de carte graphique) :
+
+| Modules | Pire interaction (ms) | Médiane |
+|---|---|---|
+| 500 | 200, 216, 224, 208, 208 | **208** |
+| 12 | 184, 176, 192, 164, 176 | **176** |
+
+Avec 40 fois moins de panneaux on ne gagne que 32 ms : 176 ms sur 208 sont le prix du geste sur cette machine. Dans la pire interaction (le
+relâché, mesuré en A49) le code compte pour 27 à 31 ms, le reste est l'attente et l'affichage. Pas d'« avant / après » : je n'ai rien
+corrigé, le geste vit dans `frontend/**`.
+
+**Réécriture proposée** (je n'ai pas touché au plan) : « Fini quand, sur 500 modules : (1) aucune requête pendant le glissé ;
+(2) la médiane de cinq mesures ne dépasse pas de plus de 30 % celle du même geste à 12 modules, sur la même machine et en alternance (mesuré :
+18 %) ; (3) 200 ms au plus sur un poste avec carte graphique. » Le point 3 n'a pas été mesuré, je n'ai pas un tel poste. La garde de
+`calepinage-perf.limite.json` reste tenue.
+
+**Ouverture de l'atelier, routes comptées** (cinq appels par route, temps médian) : 29 lectures, 474 requêtes SQL. Le compte est le même à 12 et à
+500 modules, route par route : pas de requête par panneau.
+
+| Route de `calepinages/{id}/` | SQL | Temps SQL | Temps total |
+|---|---|---|---|
+| `parcours/` | 79 | 47 ms | 255 ms |
+| `pret-a-envoyer/` | 67 | 40 ms | 203 ms |
+| `resultat/` | 53 | 34 ms | 190 ms |
+| `pret-a-envoyer/?etape=electrique` | 58 | 25 ms | 188 ms |
+| `entree-electrique/` | 55 | 30 ms | 183 ms |
+| `configurations-onduleur/` | 46 | 22 ms | 160 ms |
+| `apercu-devis/` | 44 | 21 ms | 140 ms |
+| les 22 autres | 72 | moins de 13 ms chacune | moins de 45 ms chacune |
+
+Temps relevés en mode DEBUG, donc plus longs qu'en service. Sept routes font 402 des 474 requêtes, et l'essentiel de leur temps est hors SQL.
+
+### A52, témoin `split_eh_bat` : quatre lecteurs, un cas réel chacun
+
+Le témoin a été recapturé parce que l'appel est réécrit. Classement rendu par `classer_produit`, `origin/main` puis cette branche :
+
+| Lecteur | Désignation dont la classe change | Avant | Après |
+|---|---|---|---|
+| `capacite_batterie_du_devis` | Pose et installation panneaux + batterie 5 kWh | panneau | installation |
+| `banque_batterie_du_devis` | Main d'oeuvre pose panneaux et batterie 10 kWh | panneau | aucune |
+| `puissances_batterie_des_lignes` | Transport des panneaux et de la batterie | panneau | transport |
+| `rendement_batterie_des_lignes` | Maintenance panneaux et batterie | panneau | aucune |
+
+Ne changent pas : « Batterie Deye 5 kWh », « Installation batterie 10 kWh » (batterie), « Module Jinko 550 W garantie maintenance »,
+« Fourniture et pose de panneaux photovoltaïques » (panneau). Le chiffre rendu par chaque lecteur ne change dans aucun cas : la
+ligne n'était pas une batterie avant, elle ne l'est pas après. Un devis déjà envoyé garde la classe d'hier (même coupure).
+Test : `test_err_qjr570_ligne_composee.py::ReviserSansPerdreUneLigneTests::test_lot90_a52_les_quatre_lecteurs_de_batterie_changent_de_classe_jamais_de_chiffre`.
+
+### A53, relecture du code serveur de cloud B : faite
+
+Un défaut prouvé et trois remarques facultatives, sous « Pour cloud B ».
+
+### A54, la commande de comptage d'A43 : la ligne exacte, et la preuve qu'elle n'écrit rien
+
+À lancer sur le serveur, une fois le lot déployé (la commande n'existe pas avant) :
+
+```bash
+cd /opt/taqinor-os && docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T django_core python manage.py acal_dryrun_prestation_panneau
+```
+
+Preuve par lecture de `ventes/management/commands/acal_dryrun_prestation_panneau.py` : l.28, la transaction est mise en lecture seule
+côté PostgreSQL, toute écriture serait refusée par la base ; l.35-39, un seul `filter(...).select_related(...)` ; l.43-52, une boucle qui
+n'appelle que `stdout.write`. Aucun `.delay`, `apply_async`, `.save(` ni `on_commit` dans la commande ni dans les quatre modules
+qu'elle lit (`classe_ligne`, `product_roles`, `regles_calcul`, `solar_classification`) : grep vide. Aucun signal n'est branché sur la
+lecture d'un modèle ; le marqueur de mise en service ne se pose que dans un serveur ou un worker, jamais dans une commande
+(`core/health.py::est_processus_serveur`). Test : `test_lot90_dry_run_n_ecrit_rien_et_liste_les_prestations_rangees_panneau`.
+Pas lancée en production.
+
 ## Gardes avant la dernière poussée
-Rejouées sur a1b159d6da : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`,
-`lint-imports` (22 contrats), `check_duplicats_litteraux` : verts. `makemigrations --check` (ventes, calepinage) : aucun écart.
-`check_openapi_schema.py --write` : aucun changement, 0 avertissement.
 
-Suites jouées sur C8 à C11, sans échec : `test_conception_lead` (219, réparties sur trois bases), `test_quote_engine` (25),
-`test_devis_sent` et quatre voisines (195), composition, révision et ombrage (141), pompage et catalogue du stock (260).
-Gardes qui lisent les sources : 129 modules et 44 modules, 11 échecs, tous déjà vus sans ce code et non dus à lui : `test_calx182_module_par_module`
-(8), `test_split_devis_solar` (1) : identiques sur `origin/main` ici ; `core.tests.test_parquer_app` (2) : probablement ma base
-sans migrations. Suite Django complète : non jouée ici, la CI juge.
+Rejouées après fusion de `dev-lot90` (3f2c955dd8) : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`,
+`codemap_fingerprint --check`, `lint-imports` (22 contrats tenus), `check_duplicats_litteraux`, `check_money_rounding` : verts.
+`ci_guards.py backend-lint-fast` : vert, code 0. `ci_guards.py stage-names` : deux rouges, déjà là sans ce code, faute des outils
+Windows que ces tests appellent.
 
-Après fusion de `dev-lot90` (23fb3fcc23) : mêmes gardes vertes ; rejoués sans échec : les tests de C8 à C11, `test_acal_ombrage_etude_devis`,
-`test_stkcat23_role_ligne`, `test_reviser_devis_service`, `test_devis_sent`. Le reste des suites a tourné avant cette fusion.
+Suites jouées sur C14 à C17, avant cette fusion : `test_conception_lead` (219, OK) ; `test_api_generer_devis`, `test_acal_devis_revise_evenement`,
+`test_devis_sent`, `test_reviser_devis_service` (OK) ; `test_pv78_conception_lead`, `test_err_qjr570_ligne_composee`,
+`test_qj15_variants`, `test_api_sync_devis` (167, OK) ; `test_acal_ecart_devis` et les modules `split` et `moteur_golden` (106, deux rouges :
+`test_moteur_golden_legacy` et `test_split_devis_solar`, empreintes HTML propres à cet environnement). Rejoués après la fusion : les tests du lot 90 de
+`test_err_qjr570_ligne_composee` et `test_api_sync_devis` (23, OK).
+
+Suite complète `ventes` et `documents`, jouée avant C14 : rouges seulement dans des modules qui demandent MinIO, absent ici, et dans ces mêmes empreintes. Les huit
+parts de `backend-tests` de la CI étaient vertes sur `dev-lot90` à 3f2c955dd8, avant C14 à C17 et le correctif du 500 : la CI doit rejouer ceux-là.
