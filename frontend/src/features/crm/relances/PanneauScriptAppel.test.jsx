@@ -1067,3 +1067,51 @@ describe('CIQ420 — script d’appel pro', () => {
       .not.toMatch(/\d[\d\s.,]*\s*(MAD|DH|dirhams?|%|kWh)/i)
   })
 })
+
+// GEL — la fenêtre « Appeler » de la fiche (`workspace/IdentityRail.jsx`) monte
+// le panneau avec : mode="fiche", leadId, telephone, onComposer, onLeadEcrit.
+// Une propriété que le panneau cesserait de lire rend le test rouge.
+describe('GEL PanneauScriptAppel — réglages du rail de la fiche', () => {
+  function rail(props = {}) {
+    armer()
+    crmApi.updateLead.mockResolvedValue({ data: { id: PANNEAU.lead_id, score: 51 } })
+    const onComposer = vi.fn()
+    const onLeadEcrit = vi.fn()
+    render(
+      <PanneauScriptAppel
+        mode="fiche" leadId={PANNEAU.lead_id} telephone="0612345678"
+        onComposer={onComposer} onLeadEcrit={onLeadEcrit} {...props}
+      />,
+    )
+    return { onComposer, onLeadEcrit }
+  }
+
+  it('mode="fiche" : panneau déjà déplié, sans bascule, et lu pour le leadId donné', async () => {
+    rail()
+    expect(screen.queryByRole('button', { name: /Script d’appel/ })).not.toBeInTheDocument()
+    expect(await screen.findByTestId('questions-appel')).toBeInTheDocument()
+    expect(crmApi.getPanneauAppel).toHaveBeenCalledWith(PANNEAU.lead_id)
+  })
+
+  it('leadId et onLeadEcrit : une réponse écrit CE lead et remonte la fiche relue', async () => {
+    const { onLeadEcrit } = rail()
+    const bandeau = await screen.findByTestId('bandeau-profil-suppose')
+    fireEvent.click(within(bandeau).getByRole('button', { name: OCCUPATION.choix[0].libelle }))
+    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(
+      PANNEAU.lead_id, { occupation_jour: OCCUPATION.choix[0].valeur }))
+    await waitFor(() => expect(onLeadEcrit).toHaveBeenCalledWith({ id: PANNEAU.lead_id, score: 51 }))
+  })
+
+  it('telephone et onComposer : « Composer le numéro » appelle la fiche ; pas de « Saisir l’issue »', async () => {
+    const { onComposer } = rail()
+    fireEvent.click(await screen.findByRole('button', { name: /Composer le numéro/ }))
+    expect(onComposer).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: /Saisir l’issue/ })).not.toBeInTheDocument()
+  })
+
+  it('sans telephone : aucun bouton « Composer le numéro »', async () => {
+    rail({ telephone: '' })
+    expect(await screen.findByTestId('questions-appel')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Composer le numéro/ })).not.toBeInTheDocument()
+  })
+})

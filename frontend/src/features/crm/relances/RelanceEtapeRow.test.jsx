@@ -6,10 +6,12 @@
 // confondent jamais (vérité des sautées, CKP1). Étape de départ = le premier
 // résultat du contrat COMMITTÉ `relance_etape_v2.json` (canal appel) —
 // jamais un objet retapé à la main.
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RelanceEtapeRow from './RelanceEtapeRow'
+import crmApi from '../../../api/crmApi'
+import { typeEtape } from './parcours'
 
 vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn() }))
 import { toastInfo } from '../../../lib/toast'
@@ -1131,5 +1133,224 @@ describe('PEM16 RelanceEtapeRow — ancres d’aide', () => {
       expect(porteurs[0]).toHaveAccessibleName(nom)
       expect(porteurs[0]).toBeVisible()
     })
+  })
+})
+
+// ════════════════════════════════════════════════════════════════════════════
+// GEL — la ligne avec les réglages des deux écrans qui l'embarquent sans être à
+// nous : la frise de la fiche et la carte de l'assistant. Une propriété que la
+// ligne cesserait de lire rend le test rouge.
+// Rendu direct, et non par `test/relanceEtapeRowHarness` : le banc pose ses
+// propres `vi.mock` sur `toast` et `crmApi`, qui doubleraient ceux de ce fichier.
+// ════════════════════════════════════════════════════════════════════════════
+
+const PANNEAU_APPEL = exempleContrat('crm', 'panneau_appel')
+
+// Les lectures et écritures dont les gestes ci-dessous ont besoin, ajoutées au
+// faux `crmApi` du fichier le temps de ces deux blocs seulement.
+function armerApiEmbarquee() {
+  crmApi.getPanneauAppel = vi.fn(() => Promise.resolve({ data: PANNEAU_APPEL }))
+  crmApi.getRelanceEtapeMessage = vi.fn(() => Promise.resolve({ data: { message: 'Texte simulé' } }))
+  crmApi.updateLead = vi.fn(() => Promise.resolve({ data: { id: ETAPE_APPEL.lead, score: 51 } }))
+  crmApi.enregistrerPieceRecue = vi.fn(() => Promise.resolve({ data: { piece: 'facture' } }))
+}
+
+function desarmerApiEmbarquee() {
+  delete crmApi.getPanneauAppel
+  delete crmApi.getRelanceEtapeMessage
+  delete crmApi.updateLead
+  delete crmApi.enregistrerPieceRecue
+  window.sessionStorage.clear()
+}
+
+const bouton = (nom) => screen.getByRole('button', { name: nom })
+const sansBouton = (nom) => expect(screen.queryByRole('button', { name: nom })).not.toBeInTheDocument()
+const aujourdhuiMaroc = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date())
+
+// Propriétés lues dans `workspace/sections/CadenceFrise.jsx` : etape, busyId,
+// compact, enAvance, panneauAppelInitial, onFait, onSauter, onReporter,
+// onOuvrirMessage, onVisiteChanged, onPieceRecue.
+describe('GEL RelanceEtapeRow — réglages de la frise', () => {
+  beforeEach(armerApiEmbarquee)
+  afterEach(desarmerApiEmbarquee)
+
+  function frise(props = {}) {
+    const espions = {
+      onFait: vi.fn(() => Promise.resolve({})),
+      onSauter: vi.fn(() => Promise.resolve({})),
+      onReporter: vi.fn(() => Promise.resolve({})),
+      onOuvrirMessage: vi.fn(),
+      onVisiteChanged: vi.fn(),
+      onPieceRecue: vi.fn(),
+    }
+    const reglages = {
+      etape: ETAPE_APPEL, busyId: null, compact: true, enAvance: false,
+      panneauAppelInitial: false, ...espions, ...props,
+    }
+    return { ...render(<RelanceEtapeRow {...reglages} />), ...espions }
+  }
+
+  it('etape : la famille et le canal de CETTE touche sont à l’écran', () => {
+    frise()
+    expect(screen.getByTestId('badge-famille')).toHaveTextContent(typeEtape(ETAPE_APPEL).famille)
+    expect(screen.getByText('Appel')).toBeInTheDocument()
+  })
+
+  it('busyId : la touche en cours d’envoi grise ses gestes', () => {
+    frise({ busyId: ETAPE_APPEL.id })
+    for (const nom of [/^Appeler$/, /Reporter/, /^Sauter$/, /^Fait$/]) expect(bouton(nom)).toBeDisabled()
+  })
+
+  it('compact : ni nom du lead ni badge de priorité', () => {
+    frise({ etape: { ...ETAPE_APPEL, lead_nom: 'Client Test', lead_priorite: 'haute' } })
+    expect(screen.queryByText('Client Test')).not.toBeInTheDocument()
+    expect(screen.queryByText('Haute')).not.toBeInTheDocument()
+  })
+
+  it('enAvance : « Fait » et « Sauter » absents, la raison est dite', () => {
+    frise({ enAvance: true })
+    sansBouton(/^Fait$/)
+    sansBouton(/^Sauter$/)
+    expect(screen.getByTestId('touche-en-avance')).toBeInTheDocument()
+  })
+
+  it('panneauAppelInitial : le panneau d’appel est déplié au montage, et lu', async () => {
+    frise({ panneauAppelInitial: true })
+    expect(bouton(/Script d’appel/)).toHaveAttribute('aria-expanded', 'true')
+    await waitFor(() => expect(crmApi.getPanneauAppel).toHaveBeenCalledWith(ETAPE_APPEL.lead))
+  })
+
+  it('onFait : reçoit l’identifiant et l’issue', async () => {
+    const { onFait } = frise()
+    fireEvent.click(bouton(/^Fait$/))
+    fireEvent.click(bouton('Client joint'))
+    fireEvent.click(bouton('Confirmer'))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_APPEL.id, { outcome: 'joint' }))
+  })
+
+  it('onSauter : reçoit l’identifiant et la note', async () => {
+    const { onSauter } = frise()
+    fireEvent.click(bouton(/^Sauter$/))
+    fireEvent.change(screen.getByPlaceholderText(/pourquoi sauter/), { target: { value: 'doublon' } })
+    fireEvent.click(bouton('Confirmer'))
+    await waitFor(() => expect(onSauter).toHaveBeenCalledWith(ETAPE_APPEL.id, 'doublon'))
+  })
+
+  it('onReporter : reçoit l’identifiant, la date et l’heure', async () => {
+    const { onReporter } = frise()
+    const jour = aujourdhuiMaroc()
+    fireEvent.click(bouton(/Reporter/))
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: jour } })
+    fireEvent.click(bouton('Confirmer'))
+    await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
+      ETAPE_APPEL.id, { rappel_le: jour, rappel_heure: '09:00' }))
+  })
+
+  it('onOuvrirMessage : « WhatsApp » remonte la touche, sans écrire', () => {
+    const { onOuvrirMessage } = frise()
+    fireEvent.click(bouton(/WhatsApp/))
+    expect(onOuvrirMessage).toHaveBeenCalledWith(ETAPE_APPEL)
+  })
+
+  it('onVisiteChanged : une réponse écrite sur la fiche depuis le panneau le prévient', async () => {
+    const { onVisiteChanged, onPieceRecue } = frise({ panneauAppelInitial: true })
+    const question = PANNEAU_APPEL.champs_a_poser.find((q) => q.champ === 'occupation_jour')
+    const bandeau = await screen.findByTestId('bandeau-profil-suppose')
+    fireEvent.click(within(bandeau).getByRole('button', { name: question.choix[0].libelle }))
+    await waitFor(() => expect(onVisiteChanged).toHaveBeenCalledWith(ETAPE_APPEL.id))
+    expect(onPieceRecue).not.toHaveBeenCalled()
+  })
+
+  it('onPieceRecue : la pièce enregistrée le prévient, lui et non onVisiteChanged', async () => {
+    const { onPieceRecue, onVisiteChanged } = frise()
+    fireEvent.click(bouton(/Pièce reçue/))
+    fireEvent.click(bouton('Facture'))
+    fireEvent.click(bouton('Confirmer'))
+    await waitFor(() => expect(onPieceRecue).toHaveBeenCalledWith(ETAPE_APPEL.id, { piece: 'facture' }))
+    expect(crmApi.enregistrerPieceRecue).toHaveBeenCalledWith(
+      ETAPE_APPEL.id, { type_piece: 'facture', note: undefined, fichier: undefined })
+    expect(onVisiteChanged).not.toHaveBeenCalled()
+  })
+})
+
+// Propriétés lues dans `features/ia/cartes/CarteTouche.jsx` : etape, busyId,
+// navigate, showStatut, readOnly, onFait, onSauter, onReporter, onOuvrirMessage.
+describe('GEL RelanceEtapeRow — réglages de l’assistant', () => {
+  beforeEach(armerApiEmbarquee)
+  afterEach(desarmerApiEmbarquee)
+
+  const ETAPE_CARTE = { ...ETAPE_APPEL, lead_nom: 'Client Test', statut: 'a_faire', overdue: false }
+
+  function assistant(props = {}) {
+    const espions = {
+      navigate: vi.fn(),
+      onFait: vi.fn(() => Promise.resolve({})),
+      onSauter: vi.fn(() => Promise.resolve({})),
+      onReporter: vi.fn(() => Promise.resolve({})),
+      onOuvrirMessage: vi.fn(),
+    }
+    const reglages = {
+      etape: ETAPE_CARTE, busyId: null, showStatut: true, readOnly: false, ...espions, ...props,
+    }
+    return { ...render(<RelanceEtapeRow {...reglages} />), ...espions }
+  }
+
+  it('etape : le nom du lead et la famille de CETTE touche sont à l’écran', () => {
+    assistant()
+    expect(screen.getByText('Client Test')).toBeInTheDocument()
+    expect(screen.getByTestId('badge-famille')).toHaveTextContent(typeEtape(ETAPE_CARTE).famille)
+  })
+
+  it('busyId : la touche en cours d’envoi grise ses gestes', () => {
+    assistant({ busyId: ETAPE_CARTE.id })
+    for (const nom of [/^Appeler$/, /Reporter/, /^Sauter$/, /^Fait$/]) expect(bouton(nom)).toBeDisabled()
+  })
+
+  it('navigate : le nom du lead ouvre sa fiche', () => {
+    const { navigate } = assistant()
+    fireEvent.click(screen.getByText('Client Test'))
+    expect(navigate).toHaveBeenCalledWith(`/crm/leads?lead=${ETAPE_CARTE.lead}`)
+  })
+
+  it('showStatut : le statut et la note servie sont affichés', () => {
+    assistant({ etape: { ...ETAPE_CARTE, note: 'note servie' } })
+    expect(screen.getByText('À faire')).toBeInTheDocument()
+    expect(screen.getByText('note servie')).toBeInTheDocument()
+  })
+
+  it('readOnly : une touche traitée se lit, sans aucun geste', () => {
+    assistant({ etape: { ...ETAPE_CARTE, statut: 'fait' }, readOnly: true })
+    for (const nom of [/^Appeler$/, /WhatsApp/, /Reporter/, /^Sauter$/, /^Fait$/, /Script d’appel/]) sansBouton(nom)
+  })
+
+  it('onFait : reçoit l’identifiant et l’issue', async () => {
+    const { onFait } = assistant()
+    fireEvent.click(bouton(/^Fait$/))
+    fireEvent.click(bouton('Client joint'))
+    fireEvent.click(bouton('Confirmer'))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_CARTE.id, { outcome: 'joint' }))
+  })
+
+  it('onSauter : reçoit l’identifiant et la note', async () => {
+    const { onSauter } = assistant()
+    fireEvent.click(bouton(/^Sauter$/))
+    fireEvent.click(bouton('Confirmer'))
+    await waitFor(() => expect(onSauter).toHaveBeenCalledWith(ETAPE_CARTE.id, ''))
+  })
+
+  it('onReporter : reçoit l’identifiant, la date et l’heure', async () => {
+    const { onReporter } = assistant()
+    const jour = aujourdhuiMaroc()
+    fireEvent.click(bouton(/Reporter/))
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: jour } })
+    fireEvent.click(bouton('Confirmer'))
+    await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
+      ETAPE_CARTE.id, { rappel_le: jour, rappel_heure: '09:00' }))
+  })
+
+  it('onOuvrirMessage : « WhatsApp » remonte la touche à la carte', () => {
+    const { onOuvrirMessage } = assistant()
+    fireEvent.click(bouton(/WhatsApp/))
+    expect(onOuvrirMessage).toHaveBeenCalledWith(ETAPE_CARTE)
   })
 })
