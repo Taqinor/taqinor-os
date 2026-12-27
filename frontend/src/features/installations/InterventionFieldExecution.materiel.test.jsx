@@ -94,6 +94,7 @@ vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => <div data-test
 
 import { PreparationPanel, PhotosPanel, SurLeToit, TrajetPanel } from './InterventionFieldExecution'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
+import http from '../../api/axios'
 
 const INTERVENTION = { id: 11 }
 
@@ -368,14 +369,30 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
       { cle: 'd', libelle: 'Toit nettoyé', fait: false }] } })
   })
 
+  it('un geste fait sur le chantier relit la prise en main, une seule fois (C05)', async () => {
+    api.checkin = vi.fn(() => Promise.resolve({ data: {} }))
+    const lecture = vi.spyOn(http, 'get').mockResolvedValue({ data: exempleContrat('onboarding', 'prise_en_main_moi') })
+    const lectures = () => lecture.mock.calls.filter(([url]) => url === '/onboarding/prise-en-main/moi/').length
+    try {
+      render(<MemoryRouter><SurLeToit intervention={{ ...STOP, arrivee_site_le: null }} /></MemoryRouter>)
+      const bouton = await screen.findByRole('button', { name: 'Check-in (arrivée)' })
+      await waitFor(() => expect(lectures()).toBe(1))
+      await userEvent.click(bouton)
+      await waitFor(() => expect(lectures()).toBe(2))
+      await new Promise((r) => setTimeout(r, 100))
+      expect(lectures()).toBe(2) // ni boucle, ni double lecture
+      expect(api.checkin).toHaveBeenCalledTimes(1)
+    } finally { lecture.mockRestore() }
+  })
+
   it('cinq étapes dans l\'ordre ; un seul bouton or', async () => {
     const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     expect(await screen.findByText('3 sur 3')).toBeInTheDocument()
     expect([...container.querySelectorAll('[data-etape]')].map((e) => e.dataset.etape))
       .toEqual(['Arrivée', 'Sécurité', 'Pose et photos',
         'Fin de journée', 'Signature du client'])
-    expect(container.querySelector('.ch-toit__compte').textContent).toBe("3 sur 5 aujourd'hui")
-    expect(screen.queryByText(/Étape/)).not.toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__compte').textContent).toBe('Étape 3 sur 5')
+    expect(screen.getAllByText(/Étape/)).toHaveLength(1)
     const or = container.querySelectorAll('.ch-toit__or')
     expect(or).toHaveLength(1)
     expect(or[0]).toHaveTextContent('Prendre la photo suivante')
@@ -393,6 +410,39 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByRole('checkbox', { name: 'Câbles attachés' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Terre raccordée' })).toBeInTheDocument()
     expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
+  })
+
+  // B4-01 — la zone de signature porte le repère du geste ; signée, c'est « Terminer la journée » qui le porte.
+  const DERNIER = { ...STOP, jour_chantier: { n: 1, total: 1 }, signe_le: null }
+  const REPERE = '[data-aide="geste-signer-fin-journee"]'
+  const surLeToit = (stop, adresse = '/') => render(
+    <MemoryRouter initialEntries={[adresse]}><SurLeToit intervention={stop} /></MemoryRouter>)
+
+  it('B4-01 — pas signé : la ligne « Signature du client » ouvre la zone, qui porte le repère', async () => {
+    const { container } = surLeToit(DERNIER)
+    const ligne = () => container.querySelector('[data-etape="Signature du client"]')
+    await waitFor(() => expect(ligne()).toHaveTextContent('à faire'))
+    expect(ligne()).not.toHaveTextContent('Le dernier jour seulement')
+    await userEvent.click(within(ligne()).getByRole('button'))
+    const zone = await waitFor(() => {
+      const z = container.querySelector(REPERE)
+      expect(z).not.toBeNull()
+      return z
+    })
+    expect(within(zone).getByRole('button', { name: /Enregistrer la signature/ })).toBeInTheDocument()
+  })
+
+  it('B4-01 — signé : la ligne le dit, et la zone mène à « Terminer la journée »', async () => {
+    const signe = { ...DERNIER, signe_le: '2026-12-18T16:00:00Z', signataire_nom: 'M. Alami' }
+    const vue = surLeToit(signe)
+    const ligne = () => vue.container.querySelector('[data-etape="Signature du client"]')
+    await waitFor(() => expect(ligne()).toHaveTextContent('signée'))
+    expect(ligne()).toHaveAttribute('data-etat', 'fait')
+    vue.unmount()
+    const { container } = surLeToit(signe, '/?detail=signature')
+    const suite = await screen.findByRole('link', { name: 'Terminer la journée' })
+    expect(suite).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+    expect(container.querySelector(REPERE)).toBe(suite)
   })
 
   it.each([[404], [403]])('C7 — check-list refusée (%s) : dit en clair, jamais « 0 / 8 » sans cases ; le reste marche', async (status) => {
@@ -431,12 +481,12 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByText(/Tout le détail de l’intervention/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Arrivée, faite : 08:12. Rouvrir' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sécurité, faite : 3 sur 3. Rouvrir' }))
-    expect(screen.getByText('Tout le détail')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sécurité' })).toHaveAttribute('aria-pressed', 'true')
     // Les 12 parties restent atteignables d'ici.
     expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' }).querySelectorAll('button')).toHaveLength(12)
     await user.click(screen.getByRole('button', { name: 'Préparation' }))
-    await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id))
+    await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id, { suppressErrorToast: true }))
     // Pas de saut vers la page bureau des demandes d'achat (champ « Prix estimé ») depuis le téléphone.
     expect(await screen.findByRole('button', { name: 'Confirmer « Tout est chargé »' })).toBeInTheDocument()
     expect(screen.queryByText(/Nouvelle demande d'achat/)).not.toBeInTheDocument()
@@ -445,7 +495,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByText(/MAD|DH|prix/i)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sur le toit' }))
     expect(screen.getByText('Pose et photos')).toBeInTheDocument()
-    expect(screen.queryByText('Tout le détail')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Parties de l’intervention' })).not.toBeInTheDocument()
   })
 
   it('lot 3 (ACHT1407 écart 3) — avant l’arrivée (aucun temps fait), le lien vers le détail reste, sous l’étape en cours', async () => {
@@ -529,7 +579,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(container.querySelector('.ch-toit__compte').textContent).toBe('Journée terminée')
     expect(container.querySelector('.ch-toit__courante')).toBeNull()
     expect(screen.queryByText('En cours')).not.toBeInTheDocument()
-    expect(screen.queryByText(/sur 5 aujourd/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Étape \d sur 5/)).not.toBeInTheDocument()
     expect(container.querySelector('.ch-toit__or')).toBeNull()
     expect(screen.queryByRole('button', { name: /Prendre la photo|Note vocale|Scanner/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -652,7 +702,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
         <Route path="/ma-journee/sur-le-toit/:id" element={<SurLeToit intervention={STOP} />} />
       </Routes></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'Sécurité, faite : 3 sur 3. Rouvrir' }))
-    expect(screen.getByText('Tout le détail')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Retour du téléphone' }))
     expect(await screen.findByText('Pose et photos')).toBeInTheDocument()
     // « Sur le toit » à l'écran referme aussi, sans laisser le détail derrière lui.

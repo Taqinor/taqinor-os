@@ -23,7 +23,6 @@ import { isTypingTarget } from '../../../providers/shortcuts'
 import { useFocusedRecordShortcuts, LEAD_STAGE_SHORTCUTS, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { pushRecentEntity } from '../../../providers/commandActions'
 import { normalizePhoneE164 } from '../../../lib/format'
-import { buildWaUrl } from '../../../lib/contactLinks'
 import { COLD_STAGE, RAISON_WHATSAPP_OPPOSE, isStageMoveBackward } from '../stages'
 import { useRaisonFroid } from '../useRaisonFroid'
 import { useSaisieCourte } from '../useSaisieCourte'
@@ -56,6 +55,7 @@ import ConvertirClientDialog from '../../../pages/crm/leads/ConvertirClientDialo
 import ChoisirDevisPourDesign, { DevisAutoImpossibleDialog } from '../../ventes/ChoisirDevisPourDesign'
 import { useCreerUnAutre } from '../../../hooks/useCreerUnAutre'
 import SwitchCreerUnAutre from '../../../ui/SwitchCreerUnAutre'
+import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
 
 // LW10 — Le shell `LeadWorkspace` : UNE fenêtre, deux enveloppes (Dialog quasi
 // plein écran depuis la liste/kanban ; pleine page à /crm/leads/:id), le scroll
@@ -172,10 +172,12 @@ export default function LeadWorkspace({
       const evt = new CustomEvent(e.type, { detail: { ...(e.detail || {}), relayed: true } })
       requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(evt)))
     }
+    window.addEventListener('lw:open-onglet', relay)
     window.addEventListener('lw:show-kwc-cible', relay)
     window.addEventListener('lw:open-note-composer', relay)
     window.addEventListener('lw:open-whatsapp-composer', relay)
     return () => {
+      window.removeEventListener('lw:open-onglet', relay)
       window.removeEventListener('lw:show-kwc-cible', relay)
       window.removeEventListener('lw:open-note-composer', relay)
       window.removeEventListener('lw:open-whatsapp-composer', relay)
@@ -206,6 +208,7 @@ export default function LeadWorkspace({
   // entier — on ne dépend que de scalaires.
   const leadId = lead?.id ?? null
   const leadArchived = !!lead?.is_archived
+  const leadExemple = !!(state.server ?? lead)?.exemple // PEM21 (A-14)
   // Ordre fondateur 2026-08-01 — scalaires du recul confirmé, hoistés pour la
   // même raison que ci-dessus (deps du useCallback = scalaires uniquement).
   // L'étape de RÉFÉRENCE est celle du serveur, jamais celle du draft : `stage`
@@ -670,8 +673,8 @@ export default function LeadWorkspace({
       ...SECTION_JUMP_TARGETS.map((s) => ({
         id: `lw-goto-${s.id}`, label: s.label, run: () => goToSection(s.id),
       })),
-    ].filter(Boolean)
-  }, [mode, leadId, leadArchived, onAction, oppose])
+    ].filter((a) => a && !(leadExemple && ['lw-archive', 'lw-convert'].includes(a.id)))
+  }, [mode, leadId, leadArchived, leadExemple, onAction, oppose])
 
   useEffect(() => {
     if (!paletteActions.length) return undefined
@@ -784,6 +787,12 @@ export default function LeadWorkspace({
   const whatsappWs = (getField(state, 'whatsapp') || '').trim()
   const callPhone = telephoneWs || whatsappWs
   const waPhone = normalizePhoneE164(whatsappWs || telephoneWs)
+  const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
+    : (!waPhone ? 'Numéro de téléphone invalide' : null)
+
+  const bandeauExemple = leadExemple && (
+    <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(); onClose?.() }} />
+  )
 
   // ── Rendu du contenu (partagé dialog / sheet / page) ──────────────────────
   const renderBody = (TitleComp) => (
@@ -846,6 +855,9 @@ export default function LeadWorkspace({
           <button type="button" className="modal-close" onClick={requestClose} aria-label="Fermer">✕</button>
         </div>
       </header>
+
+      {/* A4-06 — au téléphone le bandeau est dans le corps qui défile (plus bas). */}
+      {!(isMobile && mode === 'edit') && bandeauExemple}
 
       {state.restored && (
         <div role="status" className="lw-banner lw-banner--info">
@@ -924,6 +936,7 @@ export default function LeadWorkspace({
           )}
         >
           <div className="lw-body lw-body--edit">
+            {isMobile && bandeauExemple}
             <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy} />
             <SectionsPane
               state={state}
@@ -1004,6 +1017,9 @@ export default function LeadWorkspace({
           toujours atteignables sans défiler le formulaire. La « Note »
           réutilise l'événement `lw:open-note-composer` déjà écouté par
           ContextRail (câblage lane 4, inchangé). */}
+      {mode === 'edit' && isMobile && !leadLoading && raisonNumero && (
+        <p className="lw-raison-numero lw-raison-numero--pouce">{raisonNumero}</p>
+      )}
       {mode === 'edit' && isMobile && (
         <div className="lw-thumbbar" role="toolbar" aria-label="Actions rapides">
           {/* SUIVI-BLOCAGE (30/09/2026) — plus un `tel:` nu : le bouton ouvre la
@@ -1014,6 +1030,7 @@ export default function LeadWorkspace({
             type="button"
             className="lw-thumbbar-btn"
             disabled={!callPhone}
+            data-aide={leadExemple ? 'geste-noter-appel' : undefined}
             onClick={() => window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId } }))}
           >
             <span aria-hidden="true">☎</span>
@@ -1026,11 +1043,9 @@ export default function LeadWorkspace({
               type="button"
               className="lw-thumbbar-btn"
               disabled={!waPhone}
-              onClick={() => {
-                // QJR635 — constructeur wa.me unique (lib/contactLinks).
-                const url = buildWaUrl(waPhone)
-                if (url) window.open(url, '_blank', 'noopener')
-              }}
+              // Z11 A2-07 — même chemin que le bouton du rail (IdentityRail).
+              data-aide={leadExemple ? 'geste-envoyer-whatsapp' : undefined}
+              onClick={() => window.dispatchEvent(new Event('lw:open-whatsapp'))}
             >
               <span aria-hidden="true">🟢</span>
               <span>WhatsApp</span>

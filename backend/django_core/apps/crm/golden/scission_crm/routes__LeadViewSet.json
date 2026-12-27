@@ -519,6 +519,22 @@
  },
  {
   "actions_map": {
+   "post": "whatsapp_ouvert"
+  },
+  "motif": "^leads/(?P<pk>[^/.]+)/whatsapp-ouvert/$",
+  "nom": "lead-whatsapp-ouvert",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
+   "post": "whatsapp_ouvert"
+  },
+  "motif": "^leads/(?P<pk>[^/.]+)/whatsapp-ouvert\\.(?P<format>[a-z0-9]+)/?$",
+  "nom": "lead-whatsapp-ouvert",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
    "delete": "destroy",
    "get": "retrieve",
    "patch": "partial_update",

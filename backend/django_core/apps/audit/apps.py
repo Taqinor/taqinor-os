@@ -30,7 +30,9 @@ class AuditConfig(AppConfig):
         # ENF20 — branche le recorder comme enregistreur générique de `core`
         # (`core.audit_registry`, même pattern que `core.notify_registry`) :
         # stock/automation/dataimport journalisent SANS importer apps.audit.
-        from core.audit_registry import enregistrer
+        from core.audit_registry import enregistrer, enregistrer_lecteur
         from .recorder import current_request, current_user, record
         enregistrer(record, current_user=current_user,
                     current_request=current_request)
+        from .selectors import lignes_de
+        enregistrer_lecteur(lignes_de)

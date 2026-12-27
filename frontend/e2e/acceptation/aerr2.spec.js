@@ -837,11 +837,6 @@ l = Lead.all_objects.get(pk=${pk}); sortie([l.is_archived, bool(getattr(l, 'is_d
   const ligne = (n) => p.locator('tr.lv-row').filter({ hasText: n })
   const nA = `Ahmed Benali ${m}`
   await expect(ligne(`Benali ${m}`), 'lead listé').toBeVisible({ timeout: 60_000 })
-  // Compte neuf : la visite guidée de l'écran (ProductTour, bulle non modale) se pose sur la liste ; on la ferme
-  // par son bouton, comme un utilisateur.
-  const fermerVisite = p.getByRole('button', { name: 'Fermer la visite guidée' })
-  await fermerVisite.waitFor({ state: 'visible', timeout: 10_000 }).then(() => fermerVisite.click()).catch(() => undefined)
-  await expect(fermerVisite).toHaveCount(0)
   const archivages = compteur(p, 'POST', (ch) => ch === `${API}/crm/leads/${a}/archiver/`)
   const boite = p.getByRole('alertdialog')
   // 1er tour : « Annuler » ⇒ aucun archiveLead.

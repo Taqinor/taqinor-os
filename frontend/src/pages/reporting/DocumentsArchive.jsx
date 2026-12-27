@@ -158,6 +158,7 @@ export default function DocumentsArchive({ kind, id }) {
         description="Téléchargeable ou ouvrable dans un onglet."
         filename={apercu ? `${apercu.reference || typeLabel(apercu)}.pdf` : undefined}
         fetchBlob={lirePdf}
+        geste={apercu?.type === 'devis' ? 'voir_pdf_devis' : undefined}
       />
     </Card>
   )

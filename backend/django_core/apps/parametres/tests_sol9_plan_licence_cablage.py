@@ -35,13 +35,15 @@ class PlanNulAccesCompletTests(TestCase):
     def test_sans_profil_acces_complet(self):
         self.assertTrue(feature_flags.module_actif(self.company, 'pos'))
         self.assertEqual(
-            feature_flags.modules_desactives(self.company), set())
+            feature_flags.modules_desactives(self.company),
+            {'prise_en_main'})
 
     def test_profil_sans_plan_acces_complet(self):
         CompanyProfile.objects.create(company=self.company, nom='Sans plan')
         self.assertTrue(feature_flags.module_actif(self.company, 'mrp'))
         self.assertEqual(
-            feature_flags.modules_desactives(self.company), set())
+            feature_flags.modules_desactives(self.company),
+            {'prise_en_main'})
 
     def test_verificateur_bien_enregistre(self):
         self.assertIn('plan_licence', feature_flags.registered_access_checks())
@@ -93,7 +95,8 @@ class PlanRestreintTests(TestCase):
     def test_isolation_multi_tenant(self):
         voisine = Company.objects.create(nom='Voisine', slug='sol9-voisine')
         self.assertTrue(feature_flags.module_actif(voisine, 'pos'))
-        self.assertEqual(feature_flags.modules_desactives(voisine), set())
+        self.assertEqual(feature_flags.modules_desactives(voisine),
+                         {'prise_en_main'})
 
     def test_version_groupee_et_unitaire_concordent(self):
         groupee = plan_flags.modules_hors_plan(self.company)
@@ -185,7 +188,8 @@ class PlanSolaireTests(TestCase):
         seed_plan_solaire()
         profil = CompanyProfile.objects.get(company=company)
         self.assertIsNone(profil.plan)
-        self.assertEqual(feature_flags.modules_desactives(company), set())
+        self.assertEqual(feature_flags.modules_desactives(company),
+                         {'prise_en_main'})
 
     def test_une_societe_sur_le_plan_solaire_garde_tout_le_metier(self):
         company = Company.objects.create(nom='Solaire', slug='sol9-solaire')

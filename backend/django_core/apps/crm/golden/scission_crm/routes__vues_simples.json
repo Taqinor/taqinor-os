@@ -109,6 +109,12 @@
  },
  {
   "actions_map": null,
+  "motif": "fiche-exemple/",
+  "nom": "fiche-exemple",
+  "vue": "fiche_exemple"
+ },
+ {
+  "actions_map": null,
   "motif": "forecast/historique/",
   "nom": "forecast-historique",
   "vue": "forecast_historique_view"

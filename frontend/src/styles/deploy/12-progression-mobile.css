@@ -332,7 +332,6 @@
     min-height: 100dvh;
     transform: translateX(-105%);
     transition: transform var(--motion-slow) ease;
-    box-shadow: 8px 0 28px rgba(15, 23, 42, 0.35);
     /* Le tiroir occupe tout l'écran : on dégage l'encoche (haut), l'indicateur
        d'accueil (bas) et l'inset gauche (paysage) — marque + déconnexion
        restent visibles et tappables en PWA plein écran iOS. */
@@ -340,7 +339,8 @@
     padding-bottom: env(safe-area-inset-bottom);
     padding-left: env(safe-area-inset-left);
   }
-  .layout.drawer-open .sidebar { transform: none; }
+  /* A4-18 — l'ombre ne vaut que tiroir ouvert : fermé, ses 28 px débordaient en bande grise à gauche. */
+  .layout.drawer-open .sidebar { transform: none; box-shadow: 8px 0 28px rgba(15, 23, 42, 0.35); }
   .drawer-overlay {
     display: block;
     position: fixed;
@@ -528,6 +528,19 @@
   .gen-page { max-width: 100%; }
   .devis-totals { min-width: 0; width: 100%; }
   .nb-panel { width: min(320px, calc(100vw - 16px)); }
+}
+
+/* PEM42 (constat C-12) — avec l’entrée du référent ou « ? Aide », le titre tombait à 0 px : l’emblème (doublon de
+   l’onglet « Apps ») et le code de langue (le globe reste) lui cèdent la place, les écarts se resserrent et « ? Aide »
+   se replie en « ? » (le mot reste lu) ; l’entrée du référent passe au tiroir du téléphone, écrite en entier. */
+@media (max-width: 767px) {
+  .header:has([data-acces-referent], [data-aide-bouton]) { padding-inline: 12px; gap: 8px; }
+  .header:has([data-acces-referent], [data-aide-bouton]) :is(.header-brand, .header-lang-code) { display: none; }
+  .header:has([data-acces-referent], [data-aide-bouton]) .header-left { gap: 6px; }
+  .header:has([data-acces-referent], [data-aide-bouton]) :is(.header-right, .header-cluster) { gap: 2px; }
+  .header [data-aide-bouton] { position: relative; padding-inline: 0; font-size: 1.1rem; }
+  .header [data-aide-bouton] .header-aide-mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .header [data-acces-referent] { display: none; }
 }
 
 /* ── Utility ──────────────────────────────────────────── */

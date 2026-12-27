@@ -154,4 +154,8 @@ class LeFiltreSocieteDuMixinEstAppliqueSurLesAdminsReels(SimpleTestCase):
         for adm in self._admins_mixin():
             with self.subTest(modele=adm.model.__name__):
                 sans = adm.get_queryset(_requete(company_id=None))
-                self.assertEqual(len(sans.query.where.children), 0)
+                # Le gestionnaire du modèle peut filtrer de lui-même (PEM20 :
+                # ``Client`` et ``Devis`` écartent les fiches d'exemple) ; le
+                # mixin, lui, n'y ajoute rien.
+                base = adm.model._default_manager.all()
+                self.assertEqual(sans.query.where, base.query.where)

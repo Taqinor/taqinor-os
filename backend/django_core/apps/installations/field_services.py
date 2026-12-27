@@ -933,6 +933,19 @@ def transition_block_reason(intervention, new_statut):
     return None
 
 
+#: B4-02 — la partie du chantier qui lève chaque refus (début du message ci-dessus).
+PARTIES_DU_REFUS = (('Confirmez', 'prep'), ('Photos obligatoires', 'photos'),
+                    ('Champs obligatoires', 'fiche'), ('Signature du client', 'signature'))
+
+
+def refus_terminee(intervention):
+    """B4-02 — ce qui ferait refuser « Terminée » maintenant : ``{motif,
+    partie}``, les deux ``None`` quand rien ne bloque."""
+    motif = transition_block_reason(intervention, Intervention.Statut.TERMINEE)
+    return {'motif': motif, 'partie': next(
+        (p for debut, p in PARTIES_DU_REFUS if motif and motif.startswith(debut)), None)}
+
+
 def signature_client_requise(intervention):
     """EZ7 — la société exige-t-elle la signature client pour clôturer ?
 

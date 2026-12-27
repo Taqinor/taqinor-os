@@ -492,6 +492,17 @@ def _cles_categorie_a_poser(lead):
     return tuple((courbe + base)[:MAX_REPONSES_CATEGORIE])
 
 
+#: A4-04 — colonnes dont le ``help_text``, après la question, est une note de
+#: développeur : le panneau ne sert que la question (le modèle ne change pas,
+#: donc aucune migration).
+SANS_NOTE_TECHNIQUE = frozenset({
+    'occupation_jour', 'type_bien', 'equip_ve_km_semaine', 'equip_clim_pieces',
+    'equip_chauffe_eau_electrique', 'equip_chauffe_eau_creneau',
+    'equip_ve_creneau', 'equip_clim_creneau', 'equip_piscine_creneau',
+    'nb_personnes_foyer', 'chauffage_electrique_hiver',
+})
+
+
 def _question_pro(lead, champ, segment):
     """CIQ410 — la question PRO d'une colonne (``QUESTIONS_PRO``)."""
     texte = QUESTIONS_PRO[champ]
@@ -509,6 +520,8 @@ def _question(lead, champ, section):
     # `help_text` du modèle, jamais dans ce module. CIQ410 — un lead PRO lit
     # la question pro du contrat CIQ1, jamais la consigne résidentielle.
     question = str(meta.help_text or '')
+    if champ in SANS_NOTE_TECHNIQUE:
+        question = question[:question.find('»') + 1]
     segment = _segment_pro(lead)
     if champ in QUESTIONS_ETE and not segment:
         question = PREFIXE_QUESTION + QUESTIONS_ETE[champ]

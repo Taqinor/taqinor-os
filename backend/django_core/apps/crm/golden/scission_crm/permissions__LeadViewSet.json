@@ -622,5 +622,15 @@
     "classe": "IsResponsableOrAdmin"
    }
   ]
+ },
+ {
+  "action": "whatsapp_ouvert",
+  "methode": "POST",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "HasPermissionOrLegacy_crm_modifier"
+   }
+  ]
  }
 ]

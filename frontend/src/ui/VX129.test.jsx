@@ -8,7 +8,7 @@ import {
 } from './DropdownMenu'
 import { Textarea } from './Textarea'
 import { Progress } from './Progress'
-import { Avatar, AvatarFallback, AvatarGroup } from './Avatar'
+import { Avatar, AvatarFallback, AvatarGroup, initials } from './Avatar'
 import { Tag, tagBase } from './Tag'
 import { MultiSelect } from './MultiSelect'
 
@@ -157,5 +157,15 @@ describe('VX129 — UNE grammaire de chip : MultiSelect et Tag partagent rayon/h
     for (const cls of tagBase.split(' ')) {
       expect(chip.className).toContain(cls)
     }
+  })
+})
+
+describe('C-11 / A-20 — les initiales ne prennent que des lettres', () => {
+  it('parenthèse, tiret et chiffres ne sont pas des initiales', () => {
+    expect(initials('Exemple (votre fiche d’essai)')).toBe('EV')
+    expect(initials('Atlas — Ferme')).toBe('AF')
+    expect(initials('Lot 2 « Élan »')).toBe('LÉ')
+    expect(initials('( )')).toBe('')
+    expect(initials('Reda Kasri')).toBe('RK')
   })
 })

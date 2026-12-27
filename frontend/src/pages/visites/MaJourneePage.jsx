@@ -33,6 +33,7 @@ import {
   Navigation, MapPin, Play, Phone, MessageCircle, AlertTriangle, AlertCircle, Clock, Truck, ListTodo,
 } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
+import { useRepereEtSuite } from '../../features/onboarding/priseEnMain/useRepere'
 import PageHeader from '../../components/layout/PageHeader'
 import EtatFileVisites from '../../features/visites/EtatFileVisites'
 import { Badge, Button, Card, Spinner, EmptyState } from '../../ui'
@@ -177,6 +178,7 @@ function heureDe(v) {
 
 export default function MaJourneePage() {
   const navigate = useNavigate()
+  const [poser, suite] = useRepereEtSuite()
   const [journee, setJournee] = useState(null)
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(null)
@@ -317,6 +319,9 @@ export default function MaJourneePage() {
   const rang = (v) => `${v.date_prevue ?? ''} ${v.heure_debut ?? ''}`
   const resteAvant = Boolean(epinglee) && suivantes.some((v) => rang(v) < rang(epinglee))
   const idEpinglee = epinglee?.id ?? null
+  // Prise en main : « Enregistrer une visite » désigne le bouton principal de la première carte.
+  const idRepere = (epinglee ?? suivantes[0] ?? faites[0])?.id
+  const repere = (v) => (v.id === idRepere ? poser('geste-terminer-visite', v.exemple) : undefined)
 
   // AVIS50 — le téléphone de la visite épinglée (un seul agrégat lu).
   useEffect(() => {
@@ -341,7 +346,7 @@ export default function MaJourneePage() {
         type="button"
         variant={estEpinglee ? 'default' : 'outline'}
         className={estEpinglee ? 'min-h-14 w-full text-base' : 'min-h-12 w-full'}
-        disabled={enVol === v.id} onClick={() => progresser(v, etape)}
+        disabled={enVol === v.id} onClick={() => progresser(v, etape)} data-aide={repere(v)}
       >
         {etape === 'route' ? 'En route' : 'Arrivé'}
       </Button>
@@ -411,6 +416,7 @@ export default function MaJourneePage() {
               className="min-h-14 w-full text-base"
               aria-label={`Reprendre la visite en cours — ${v.lead_nom ?? ''}`.trim()}
               onClick={() => navigate(`/visites/${v.id}`)}
+              data-aide={repere(v)}
             >
               <Play {...ICONE} />
               Reprendre la visite en cours
@@ -421,6 +427,7 @@ export default function MaJourneePage() {
               variant={estEpinglee ? 'default' : 'outline'}
               className={estEpinglee ? 'min-h-14 w-full text-base' : 'min-h-12 w-full'}
               onClick={() => navigate(`/visites/${v.id}`)}
+              data-aide={repere(v)}
             >
               Ouvrir la visite
             </Button>
@@ -484,6 +491,7 @@ export default function MaJourneePage() {
         subtitle={journee?.date ? `Visites du ${jourEnFrancais(journee.date)}` : 'Vos visites terrain'}
       />
       <EtatFileVisites className="mb-3" />
+      {suite && <p role="status" className="mb-3 text-base font-semibold text-foreground">{suite}</p>}
 
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg border border-border p-1" role="group" aria-label="Période affichée">
         {VUES.map((o) => (
@@ -534,10 +542,12 @@ export default function MaJourneePage() {
           {visites.length === 0 ? (
             // État vide HONNÊTE : rien n'est planifié aujourd'hui — on ne
             // remplit pas l'écran avec autre chose pour faire joli.
-            <EmptyState
-              title="Aucune visite aujourd’hui"
-              description="Rien n’est planifié pour vous à cette date. Une visite planifiée par le bureau apparaîtra ici."
-            />
+            <div data-aide="geste-terminer-visite">
+              <EmptyState
+                title="Aucune visite aujourd’hui"
+                description="Rien n’est planifié pour vous à cette date. Une visite planifiée par le bureau apparaîtra ici."
+              />
+            </div>
           ) : (
             <div className="space-y-4">
               {epinglee && (

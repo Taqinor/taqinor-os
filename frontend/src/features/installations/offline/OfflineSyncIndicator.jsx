@@ -23,6 +23,7 @@ const NOMS = {
   [FIELD_OPS.SERIAL]: 'Numéro de série', [FIELD_OPS.CONSOMMATION_LIGNE]: 'Matériel utilisé', [FIELD_OPS.RESERVE]: 'Réserve',
   [FIELD_OPS.COCHER_SAFETY]: 'Consigne de sécurité', [FIELD_OPS.COCHER_CHECKLIST]: 'Case de la check-list',
   [FIELD_OPS.SIGNER_CLIENT]: 'Signature du client', [FIELD_OPS.COCHER_MATERIEL]: 'Matériel à charger', [FIELD_OPS.COCHER_OUTIL]: 'Outil à charger',
+  [FIELD_OPS.CONFIRMER_CHARGE]: '« Tout est chargé »', [FIELD_OPS.SIGNER_SAFETY]: 'Signature des consignes',
 }
 const accord = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 

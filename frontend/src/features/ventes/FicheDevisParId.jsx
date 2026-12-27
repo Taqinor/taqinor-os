@@ -9,6 +9,7 @@ import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { formatDate, formatMAD } from '../../lib/format'
 import { libelleStatutDevis } from './devisStatuts'
 import EnteteVentes from './EnteteVentes'
+import BandeauExemple from '../onboarding/priseEnMain/BandeauExemple'
 import DevisList from '../../pages/ventes/DevisList'
 
 /* ÉCRAN DEVIS — `/ventes/devis/:id` (fondateur, 15/12/2026 : « un vrai écran, simple, avec l'existant, aucune
@@ -122,6 +123,9 @@ function FicheContenu({ d }) {
           <p className="mt-2 text-sm text-warning-text" data-testid="calepinage-non-reprise">{calepinage.non_reprise}</p>
         )}
       </EnteteVentes>
+
+      {/* PEM21 — un devis d'essai se reconnaît à sa référence. */}
+      {d.reference?.startsWith('EXEMPLE-') && <BandeauExemple className="mb-4" />}
 
       <Card className="overflow-hidden">
         <LignesDuDevis lignes={d.lignes ?? []} />

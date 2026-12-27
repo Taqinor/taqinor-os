@@ -1,0 +1,338 @@
+{
+ "sha": "ecd2c22e37b1ccb76a3dfe5719292ed2a798364c",
+ "date": "2026-12-27",
+ "groupe": "PEM",
+ "verdict": "PASS",
+ "couvre": [
+  "PEM21",
+  "PEM23",
+  "PEM27",
+  "PEM28",
+  "PEM29",
+  "PEM30",
+  "PEM31",
+  "PEM32",
+  "PEM33",
+  "PEM34",
+  "PEM35",
+  "PEM36",
+  "PEM37",
+  "PEM38",
+  "PEM39",
+  "PEM40",
+  "PEM41",
+  "PEM42",
+  "PEM43",
+  "PEM44",
+  "PEM45",
+  "PEM46",
+  "PEM47",
+  "PEM48",
+  "PEM49",
+  "PEM50",
+  "PEM53"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "K4.BUREAU",
+   "taches": [
+    "PEM27",
+    "PEM28",
+    "PEM31",
+    "PEM32",
+    "PEM34",
+    "PEM42",
+    "PEM44",
+    "PEM45",
+    "PEM46",
+    "PEM35"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "K4.TELEPHONE",
+   "taches": [
+    "PEM27",
+    "PEM29",
+    "PEM33",
+    "PEM36",
+    "PEM37",
+    "PEM40",
+    "PEM42",
+    "PEM39",
+    "PEM41"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "PEM30.ETEINT-ET-COCHES",
+   "taches": [
+    "PEM30",
+    "PEM28",
+    "PEM29"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "PEM21-23.FICHE-ET-DEVIS-EXEMPLE",
+   "taches": [
+    "PEM21",
+    "PEM23"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "PEM35.COMMERCIAL-BUREAU",
+   "taches": [
+    "PEM35",
+    "PEM31",
+    "PEM32",
+    "PEM34"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "PEM39.TECHNICIEN-HORS-LIGNE",
+   "taches": [
+    "PEM39",
+    "PEM36",
+    "PEM37",
+    "PEM38"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "PEM41.COMMERCIAL-TELEPHONE",
+   "taches": [
+    "PEM41",
+    "PEM40"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "PEM43.REFERENT",
+   "taches": [
+    "PEM43",
+    "PEM42"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "PEM47.DIRECTEUR",
+   "taches": [
+    "PEM47",
+    "PEM44",
+    "PEM45",
+    "PEM46"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "K5.PARCOURS",
+   "taches": [
+    "PEM48",
+    "PEM47"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "K18.RETRAIT",
+   "taches": [
+    "PEM53",
+    "PEM49",
+    "PEM50"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "K15.WEBKIT",
+   "taches": [
+    "PEM30",
+    "PEM39",
+    "PEM41"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  }
+ ]
+}

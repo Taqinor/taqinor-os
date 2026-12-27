@@ -264,6 +264,15 @@
       ]
     },
     {
+      "nom": "envoyer_exemple",
+      "url_path": "envoyer-exemple",
+      "url_name": "envoyer-exemple",
+      "detail": true,
+      "methodes": [
+        "post"
+      ]
+    },
+    {
       "nom": "etat_pdf",
       "url_path": "etat-pdf",
       "url_name": "etat-pdf",
@@ -695,11 +704,13 @@
     }
   ],
   "noms_publics": [
+    "GESTES_EXEMPLE",
     "_allowed_methods",
     "_avec_idempotence",
     "_creer_atomique",
     "_idempotency_endpoint",
     "_idempotency_key",
+    "_mes_exemples",
     "_offres_tailles_reponse",
     "_overrides_reponse",
     "_perform_update_tenant",
@@ -724,6 +735,7 @@
     "atomic",
     "authentication_classes",
     "auto",
+    "avec_exemple",
     "avenant_demander_signature",
     "check_object_permissions",
     "check_permissions",
@@ -750,6 +762,7 @@
     "entite_field",
     "entite_inconnue_404",
     "envoyer_email",
+    "envoyer_exemple",
     "etat_pdf",
     "etude_params",
     "facturer",
@@ -791,6 +804,7 @@
     "initial",
     "initialize_request",
     "layout",
+    "lead_de_la_route",
     "lecture_client",
     "lignes_assistant",
     "list",
@@ -804,6 +818,7 @@
     "offres_tailles_config",
     "offres_tailles_regenerer",
     "options",
+    "ouvrir_exemple",
     "override_regenerer",
     "overrides",
     "paginate_queryset",

@@ -787,6 +787,7 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
 
                 <PdfPreviewBody
                   {...previewBodyProps(preview, reloadPreview)}
+                  geste="voir_pdf_devis"
                   loadingText="Chargement de l'aperçu… La première génération d'un devis peut prendre ~30 secondes."
                   serverMessage={preview.errorMessage || MESSAGE_APERCU_SERVEUR}
                   serverReessayable={!formatPossible}

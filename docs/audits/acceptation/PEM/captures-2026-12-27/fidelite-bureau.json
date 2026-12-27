@@ -1,0 +1,92 @@
+[
+ {
+  "ecran": "Main",
+  "verdict": "FIDÈLE",
+  "ecarts": [
+   "cosmétique (S4) — après « Appel noté », le sous-titre devient « 0 lead dans votre file. » : « plus votre fiche d'exemple » disparaît alors que la ligne d'exemple reste affichée"
+  ],
+  "capture": "cap/Main.png"
+ },
+ {
+  "ecran": "Bienvenue",
+  "verdict": "FIDÈLE",
+  "ecarts": [
+   "cosmétique — icônes différentes"
+  ],
+  "capture": "cap/Bienvenue.png"
+ },
+ {
+  "ecran": "Geste",
+  "verdict": "FIDÈLE",
+  "ecarts": [
+   "cosmétique — « Se coche … depuis la fiche » alors que l'utilisateur est sur la liste (libellé du registre, arbitré)"
+  ],
+  "capture": "cap/Geste.png"
+ },
+ {
+  "ecran": "Termine",
+  "verdict": "FIDÈLE",
+  "ecarts": [
+   "arbitré — « Salma a validé votre prise en main, le … » + pastille « Validée » ; colonne « Ensuite » absente (profil métier), « 8 gestes » au lieu de 10"
+  ],
+  "capture": "cap/Termine.png"
+ },
+ {
+  "ecran": "Nouveaute",
+  "verdict": "PROCHE",
+  "ecarts": [
+   "gêne réelle (S2) — maquette : « Essayer sur mon prochain devis » pour un geste de devis / produit : le même libellé pour le geste « Fixer un rappel » ; au clic : « Fixer un rappel n’est pas à l’écran pour l’instant. Essayez-le sur la fiche d’exemple. » (aucun devis)",
+   "gêne légère — maquette : le titre dit ce qui a changé (« …vous pouvez maintenant joindre la fiche de visite ») / produit : nom du geste et son « À quoi ça sert » général, rien sur ce qui est nouveau (texte du registre)",
+   "cosmétique — pastille « Nouveau » en texte or (maquette : blanc)"
+  ],
+  "capture": "cap/Nouveaute.png"
+ },
+ {
+  "ecran": "Referent",
+  "verdict": "FIDÈLE",
+  "ecarts": [
+   "arbitré — « Vous avez vu Yasmine faire ces gestes ? », « Je l’ai vu faire » / « Pas encore » au lieu de « Valider : Yasmine est prête »",
+   "cosmétique — bouton « Accompagner Yasmine · 1 à valider » à la place de « ? Aide », pastille « 1 » à cheval sur son coin"
+  ],
+  "capture": "cap/Referent.png"
+ },
+ {
+  "ecran": "DirNouvelEmploye",
+  "verdict": "FIDÈLE",
+  "ecarts": [
+   "cosmétique — « Débute dans le métier » sur deux lignes",
+   "gêne légère (S3) — Téléphone vide (état par défaut) : l'avertissement « Sans numéro… » pousse la phrase de pied, coupée sous la barre Annuler/Créer à 1440×900 (cap/x-nouvel-accorde.png)"
+  ],
+  "capture": "cap/DirNouvelEmploye.png"
+ },
+ {
+  "ecran": "DirSuivi",
+  "verdict": "FIDÈLE",
+  "ecarts": [
+   "cosmétique — maquette : « valide » / produit : « validera »",
+   "cosmétique — maquette : « Accueil Commercial » dans le rail / produit : absent",
+   "cosmétique, lié aux données — les lignes « À valider » passent avant la ligne « à aider » : le compte bloqué arrive 4e ou 5e, partiellement sous le pli alors que le bouton doré le nomme",
+   "cosmétique — « 1 sur 1 · 4 déjà sus » passe à la ligne"
+  ],
+  "capture": "cap/DirSuivi.png"
+ },
+ {
+  "ecran": "DirFiche",
+  "verdict": "FIDÈLE",
+  "ecarts": [
+   "cosmétique — « Accordée » à gauche de l'interrupteur",
+   "cosmétique — bloc du bas non ancré au bas de l'écran",
+   "cosmétique — rail sans « Accueil Commercial »"
+  ],
+  "capture": "cap/DirFiche.png"
+ },
+ {
+  "ecran": "DirReglages",
+  "verdict": "FIDÈLE",
+  "ecarts": [
+   "cosmétique — interrupteur « proposée aux nouveaux comptes » éteint (maquette : allumé), réglage de la pile",
+   "cosmétique — titre de la bannière sur deux lignes"
+  ],
+  "capture": "cap/DirReglages.png"
+ }
+]

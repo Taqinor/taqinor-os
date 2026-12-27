@@ -21,6 +21,7 @@ vi.mock('../../../api/visitesApi', () => ({
   },
 }))
 vi.mock('../../../ui/confirm', () => ({ toast: { error: vi.fn() } }))
+vi.mock('../../../api/crmApi', () => ({ default: { getLeadVisites: vi.fn() } }))
 
 // AVIS54 — le dialogue est remplacé par un témoin qui expose ses props.
 vi.mock('../relances/MessageVisiteDialog', () => ({
@@ -31,6 +32,7 @@ vi.mock('../relances/MessageVisiteDialog', () => ({
 import visitesApi from '../../../api/visitesApi'
 import VisiteTab from './VisiteTab'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import crmApi from '../../../api/crmApi'
 
 const ligne = (o) => ({
   id: 1, statut: 'brouillon', statut_libelle: 'Planifiée', gabarit: 'toiture',
@@ -74,6 +76,59 @@ describe('AVIS13 — historique des visites du lead', () => {
     expect(dates).toHaveLength(3)
     expect(dates[0].textContent).toContain('09:30 · 60 min')
     expect(dates[0].textContent).toContain('Karim')
+  })
+
+  // Fiche d'exemple : le « résumé » du module Visites l'écarte, l'onglet lit les visites de la fiche.
+  const visitesDeLaFiche = () => exempleContrat('crm', 'lead_visites')
+  const monterExemple = (props) => render(<MemoryRouter><VisiteTab leadId={118} exemple {...props} /></MemoryRouter>)
+
+  it('A3-07 — fiche d’exemple : « Ouvrir la visite » porte le repère « terminer la visite »', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: visitesDeLaFiche() })
+    visitesApi.getVisite.mockResolvedValue({ data: AGREGAT })
+    monterExemple()
+    const bouton = await screen.findByRole('button', { name: 'Ouvrir la visite' })
+    expect(crmApi.getLeadVisites).toHaveBeenCalledWith(118)
+    expect(visitesApi.getVisitesResume).not.toHaveBeenCalled()
+    expect(bouton).toHaveAttribute('data-aide', 'geste-terminer-visite')
+    expect(document.querySelectorAll('[data-aide="geste-terminer-visite"]')).toHaveLength(1)
+    fireEvent.click(bouton)
+    expect(navigate).toHaveBeenCalledWith('/visites/3')
+  })
+
+  it('fiche d’exemple, détail de la visite illisible : sa ligne porte le repère', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: visitesDeLaFiche() })
+    visitesApi.getVisite.mockRejectedValue(new Error('boom'))
+    monterExemple()
+    await waitFor(() => expect(document.querySelector('[data-aide="geste-terminer-visite"]')).not.toBeNull())
+    fireEvent.click(document.querySelector('[data-aide="geste-terminer-visite"]'))
+    expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/visites\/(9|12)$/))
+  })
+
+  it('Z22 — fiche d’exemple sans visite : « Planifier une visite » porte le repère et mène à la date de la fiche', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { ...visitesDeLaFiche(), visites: [] } })
+    render(<MemoryRouter><input type="date" aria-label="date de la fiche" data-aide="geste-planifier-visite" />
+      <VisiteTab leadId={118} exemple /></MemoryRouter>)
+    const bouton = await screen.findByRole('button', { name: 'Planifier une visite' })
+    expect(bouton).toHaveAttribute('data-aide', 'geste-terminer-visite')
+    fireEvent.click(bouton)
+    await waitFor(() => expect(screen.getByLabelText('date de la fiche')).toHaveFocus())
+    // La création directe est refusée sur l'exemple.
+    expect(visitesApi.createVisite).not.toHaveBeenCalled()
+  })
+
+  it('Z34 — fiche d’exemple sans visite : l’onglet dit de commencer par la date', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { ...visitesDeLaFiche(), visites: [] } })
+    monterExemple()
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Commencez par la date : « Planifier une visite » vous y mène. Choisissez aujourd’hui, puis « Visite faite » paraît ici.')
+  })
+
+  it('Z22 — la date posée sur la fiche relit les visites de l’onglet', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { ...visitesDeLaFiche(), visites: [] } })
+    const { rerender } = monterExemple({ datePrevue: null })
+    await waitFor(() => expect(crmApi.getLeadVisites).toHaveBeenCalledTimes(1))
+    rerender(<MemoryRouter><VisiteTab leadId={118} exemple datePrevue="2026-12-31" /></MemoryRouter>)
+    await waitFor(() => expect(crmApi.getLeadVisites).toHaveBeenCalledTimes(2))
   })
 
   it('sans visite : message vide', async () => {
@@ -181,6 +236,19 @@ describe('CADV134 — Visite faite en un geste', () => {
     expect(await screen.findByText('Visite notée faite.')).toBeInTheDocument()
     expect(window.confirm.mock.calls[0][0]).toContain('Aucune relance : visite ancienne')
     expect(screen.queryByTestId('devis-final-propose')).not.toBeInTheDocument()
+  })
+
+  it('Z34 — fiche d’exemple : la boîte dit « répétition », rien n’est annoncé, la fiche se relit', async () => {
+    crmApi.getLeadVisites.mockResolvedValue({ data: { visites: [ligne({ id: 3, statut: 'brouillon', date_prevue: '2026-12-12' })] } })
+    visitesApi.getVisite.mockResolvedValue({ data: { ...AGREGAT, statut: 'brouillon', date_prevue: '2026-12-12', exemple: true } })
+    visitesApi.constaterVisite.mockResolvedValue({ data: { ...AGREGAT, statut: 'terminee', exemple: true } })
+    const onConstat = vi.fn()
+    render(<MemoryRouter><VisiteTab leadId={118} exemple onConstat={onConstat} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: /^Visite faite/ }))
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining(
+      'Répétition : la visite d’exemple sera notée faite. Rien n’est réellement posé.'))
+    expect(window.confirm).not.toHaveBeenCalledWith(expect.stringContaining('Débrief'))
+    await waitFor(() => expect(onConstat).toHaveBeenCalledTimes(1))
   })
 
   it('annuler la boîte n’envoie rien', async () => {

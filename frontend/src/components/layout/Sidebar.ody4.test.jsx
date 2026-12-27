@@ -96,3 +96,15 @@ describe('ODY4 — immersion : aucune entrée d’une AUTRE app dans la coquille
     })
   })
 })
+
+describe('A-10 — « Ma prise en main » est l’accueil : aucune app à choisir à côté', () => {
+  it('sur /prise-en-main la coquille neutre ne demande pas de choisir une application', () => {
+    const { container } = renderSidebar('/prise-en-main', { role: 'normal', permissions: ['crm_voir'] })
+    expect(container.textContent).not.toContain('Choisissez une application')
+  })
+
+  it('ailleurs hors app, la phrase reste', () => {
+    const { container } = renderSidebar('/parametres-personnels-inconnus')
+    expect(container.textContent).toContain('Choisissez une application pour commencer.')
+  })
+})

@@ -55,7 +55,10 @@ export function DevisPageHeader({
     : remplaceesVisibles
       ? `${total} devis dont ${versions}`
       : `${total - versionsRemplacees} devis · ${versions}`
-  const portee = filtreActif ? `${compte}, sur l’ensemble de vos devis` : compte
+  // A4-19 — le devis d'exemple est à l'écran sans entrer dans aucun compte : on le dit.
+  const exemples = devis.filter(d => d.reference?.startsWith('EXEMPLE-')).length
+  const nonComptes = exemples ? ` · ${exemples} devis d’exemple, non compté${exemples > 1 ? 's' : ''}` : ''
+  const portee = `${filtreActif ? `${compte}, sur l’ensemble de vos devis` : compte}${nonComptes}`
   return (
     <EnteteVentes
       icon={FileText}

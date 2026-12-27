@@ -35,6 +35,13 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   useNavigate: () => naviguer,
 }))
 
+// PEM — ce que la prise en main dit de la personne : « non accordé » sauf test qui dit le contraire.
+const lirePriseEnMain = vi.fn()
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  lirePriseEnMain: (...a) => lirePriseEnMain(...a),
+}))
+
 vi.mock('../../api/visitesApi', () => ({
   default: {
     getMaJournee: (...a) => getMaJournee(...a),
@@ -115,6 +122,9 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     rendre()
     await screen.findByText('Client Démo')
 
+    // Z22 — le bouton principal de la visite épinglée est l'endroit du geste « Enregistrer une visite ».
+    await waitFor(() => expect(screen.getByRole('button', { name: 'En route' }))
+      .toHaveAttribute('data-aide', 'geste-terminer-visite'))
     await user.click(screen.getByRole('button', { name: 'En route' }))
     await waitFor(() => expect(demarrerRouteVisite).toHaveBeenCalledWith(7, undefined, expect.objectContaining({ silencieuxExpiration: true })))
     // L'heure vient de la RÉPONSE serveur, jamais d'une horloge locale.
@@ -127,7 +137,8 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     // propose la reprise (AVIS50 — bouton principal piloté par le statut).
     expect(screen.queryByRole('button', { name: 'En route' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Arrivé' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Reprendre la visite en cours/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Reprendre la visite en cours/ }))
+      .toHaveAttribute('data-aide', 'geste-terminer-visite')
     expect(screen.getByRole('heading', { name: 'En cours' })).toBeInTheDocument()
   })
 
@@ -136,6 +147,7 @@ describe('MaJourneePage — VTA9/VTA12', () => {
     getMaJournee.mockResolvedValue({ data: { ...JOURNEE, en_retard_count: 0, visites: [] } })
     rendre()
     expect(await screen.findByText(/Aucune visite aujourd/)).toBeInTheDocument()
+    expect(document.querySelector('[data-aide="geste-terminer-visite"]')).toHaveTextContent(/Aucune visite/)
     expect(screen.queryByText(/en retard/)).not.toBeInTheDocument()
   })
 
@@ -568,5 +580,29 @@ describe('MaJourneePage — AVIS50 (épinglée, un toucher, statut lisible)', ()
     expect(await screen.findByRole('heading', { name: 'Ensuite' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'En route' })).toHaveLength(2)
     expect(getVisite).toHaveBeenCalledWith(3)
+  })
+})
+
+describe('Prise en main — tant qu’elle s’exerce, aucune vraie visite ne porte de repère', () => {
+  it('les gestes de la semaine faits : « … doit maintenant confirmer » se lit sur « Ma journée » (A6-04)', async () => {
+    const moi = exempleContrat('onboarding', 'prise_en_main_moi')
+    const paliers = moi.paliers.map((p) => (p.cle === 'ensuite' ? p
+      : { ...p, gestes: p.gestes.map((g) => ({ ...g, etat: 'fait' })) }))
+    lirePriseEnMain.mockResolvedValue({ ...moi, paliers })
+    getMaJournee.mockResolvedValue({ data: { ...JOURNEE, visites: [] } })
+    rendre()
+    expect(await screen.findByText(
+      `Vos gestes sont faits. ${moi.referent.nom.split(' ')[0]} doit maintenant confirmer vous avoir vu faire.`,
+    )).toBeInTheDocument()
+  })
+
+  it('« En route » d’une vraie visite n’est pas désigné', async () => {
+    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi'))
+    getMaJournee.mockResolvedValue({ data: JOURNEE })
+    rendre()
+    await screen.findByText('Client Démo')
+    await waitFor(() => expect(lirePriseEnMain).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 0) })
+    expect(screen.getByRole('button', { name: 'En route' })).not.toHaveAttribute('data-aide')
   })
 })

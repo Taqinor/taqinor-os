@@ -13,6 +13,8 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 
+from .export_registry import hors_exemple
+
 
 def _co_qs(model, user, company_id=None, portee=None):
     """Queryset borné à UNE société — jamais « toutes » (AUD315).
@@ -23,7 +25,7 @@ def _co_qs(model, user, company_id=None, portee=None):
     profil doit DÉSIGNER la société exportée (``company`` dans le corps) ;
     sans sélecteur explicite, on ne renvoie rien (fail-closed).
     """
-    qs = model.objects.all()
+    qs = hors_exemple(model.objects.all())  # PEM26
     if portee:  # APFS23 — la portée de l'écran (« soi », équipe) borne aussi l'export
         from core.scoping import scope_queryset
         qs = scope_queryset(qs, user, portee)

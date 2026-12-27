@@ -14,7 +14,8 @@ const PALETTE = [
 ]
 
 function initialsOf(name) {
-  const parts = String(name ?? '').trim().split(/[\s._-]+/).filter(Boolean)
+  // Des lettres seulement : une parenthèse ou un chiffre ne fait pas une initiale.
+  const parts = String(name ?? '').split(/[\s._-]+/).map((p) => p.replace(/[^\p{L}]/gu, '')).filter(Boolean)
   if (!parts.length) return '?'
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return (parts[0][0] + parts[1][0]).toUpperCase()

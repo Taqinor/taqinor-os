@@ -1433,8 +1433,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             ligne.justification_memo = memo
             fields.append('justification_memo')
         if fields:
-            # ACHT32 — `auto_now` ne joue qu'avec le champ dans update_fields.
-            ligne.save(update_fields=fields + ['date_modification'])
+            auteurs_textes.enregistrer_ligne(ligne, fields, request.user)  # ACHT32, B3-02
         return Response(ConsommationLigneSerializer(ligne).data)
 
     @oa.extend_schema(request=oa.body('SupprimerLigneConsommationRequete', ligne=oa.i(True)), responses={204: None})

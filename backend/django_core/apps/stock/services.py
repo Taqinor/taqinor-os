@@ -9,7 +9,8 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.db import models, transaction
 
 from .erreurs_achats import (
-    ConflitEtat, EtatIncompatible, IntrouvableMetier, NumeroDejaPris, delta_revalorisation_borne)
+    ConflitEtat, EtatIncompatible, IntrouvableMetier, NumeroDejaPris, controler_capacite_bcf,
+    debordement_compteur_en_409, delta_revalorisation_borne)
 from .services_produit import get_or_create_produit
 from .services_verrous import verrouiller_commande, verrouiller_pour_reception
 
@@ -3720,8 +3721,7 @@ def generer_bcf_reappro(company, user, fournisseur_id):
     pour un produit encore absent) au lieu d'ouvrir un second brouillon —
     deux appels successifs n'ouvrent donc qu'UN seul brouillon par
     fournisseur."""
-    from apps.ventes.utils.references import create_with_reference
-    from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur, Fournisseur
+    from .models import Fournisseur
     from .propositions import prix_de_ligne_proposee
 
     besoins = produits_a_reapprovisionner(company)
@@ -3755,6 +3755,27 @@ def generer_bcf_reappro(company, user, fournisseur_id):
             for pid, qte, besoin in lignes)
     ]
 
+    # ERR fuzz : des seuils ou des prix extrêmes déjà enregistrés font déborder
+    # la ligne ou le total du BCF — 409 et rien d'écrit, jamais 500.
+    with debordement_compteur_en_409(_MESSAGE_QUANTITE_BCF):
+        bon, fusionne = _ecrire_bcf_reappro(company, user, fournisseur, lignes_produits)
+        controler_capacite_bcf(bon)
+    return {'bon_commande_id': bon.id, 'reference': bon.reference,
+            'nb_lignes': len(lignes_produits), 'fusionne': fusionne}
+
+
+_MESSAGE_QUANTITE_BCF = (
+    'Quantité impossible à enregistrer : la quantité à commander dépasse la '
+    'capacité d’une ligne de bon de commande (vérifiez le seuil et la cible de '
+    'réapprovisionnement des articles).')
+
+
+def _ecrire_bcf_reappro(company, user, fournisseur, lignes_produits):
+    """Fusionne ``lignes_produits`` dans le brouillon réappro ouvert du
+    fournisseur, sinon en crée un. Renvoie ``(bon, fusionne)``."""
+    from apps.ventes.utils.references import create_with_reference
+    from .models import BonCommandeFournisseur, LigneBonCommandeFournisseur
+
     # Dernier BROUILLON réappro auto du MÊME fournisseur (le plus récent).
     bon_existant = (BonCommandeFournisseur.objects
                     .filter(company=company, fournisseur=fournisseur,
@@ -3777,12 +3798,7 @@ def generer_bcf_reappro(company, user, fournisseur_id):
                     quantite=qte,
                     prix_achat_unitaire=(
                         Decimal(prix) if prix else Decimal('0')))
-        return {
-            'bon_commande_id': bon_existant.id,
-            'reference': bon_existant.reference,
-            'nb_lignes': len(lignes_produits),
-            'fusionne': True,
-        }
+        return bon_existant, True
 
     created_bon = {}
 
@@ -3801,9 +3817,7 @@ def generer_bcf_reappro(company, user, fournisseur_id):
         return bon
 
     create_with_reference(BonCommandeFournisseur, 'BCF', company, _save)
-    bon = created_bon['bon']
-    return {'bon_commande_id': bon.id, 'reference': bon.reference,
-            'nb_lignes': len(lignes_produits), 'fusionne': False}
+    return created_bon['bon'], False
 
 
 # ── FG55 — PDF facture fournisseur ────────────────────────────────────────────

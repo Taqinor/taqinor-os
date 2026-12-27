@@ -5,7 +5,7 @@ qualification -> cadence de contact -> visite -> ``/visites/revue``. Cette
 garde la confronte au CODE par analyse AST, sans base de données : chaque
 ``declencheur.source``, ``fonction_entree``, ``checkpoint.persistance`` et
 ``regles_aval[].source`` désigne un symbole qui existe ; ``portes[]`` liste les
-13 portes de création de lead ; ``provenance.ecrivains_auto`` nomme les
+14 portes de création de lead ; ``provenance.ecrivains_auto`` nomme les
 écrivains automatiques de chaque champ saisi.
 
 Lancer : ``python -m unittest apps.crm.test_parcours_pa1`` (depuis
@@ -71,10 +71,10 @@ class ParcoursPA1Tests(unittest.TestCase):
                                 f'{ident} : règle aval introuvable '
                                 f'{regle["source"]}')
 
-    def test_les_treize_portes_de_creation_de_lead_resolvent(self):
+    def test_les_quatorze_portes_de_creation_de_lead_resolvent(self):
         portes = TABLE['portes']
-        self.assertEqual(len(portes), 13)
-        self.assertEqual(len({p['id'] for p in portes}), 13)
+        self.assertEqual(len(portes), 14)
+        self.assertEqual(len({p['id'] for p in portes}), 14)
         for porte in portes:
             self.assertTrue(porte['description'].strip(), porte['id'])
             self.assertTrue(_symbole_existe(porte['source']),

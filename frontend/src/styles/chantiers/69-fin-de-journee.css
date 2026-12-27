@@ -20,8 +20,8 @@
 }
 .chantiers-v2 .ch-fin__titre { font-family: var(--ch-police-titre); font-size: 17px; font-weight: 600; line-height: 1.2; }
 .chantiers-v2 .ch-fin__sous {
-  display: block; font-size: 13px; color: var(--ch-texte-2);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  font-size: 13px; color: var(--ch-texte-2);
 }
 .chantiers-v2 .ch-fin__jour { font-size: 13px; font-weight: 600; color: var(--ch-texte-2); flex-shrink: 0; }
 .chantiers-v2 .ch-fin__jour::first-letter { text-transform: uppercase; }

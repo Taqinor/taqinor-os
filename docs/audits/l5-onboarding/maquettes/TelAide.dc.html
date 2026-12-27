@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Prise en main — téléphone, aide</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1f4fd8}a:hover{color:#0c1335}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #f5f4f0; color: #0c1335; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; font-variant-numeric: tabular-nums">
+<header style="position: absolute; left: 0; right: 0; top: 0; height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 4px; background: #ffffff; box-shadow: 0 1px 0 rgba(12,19,53,0.08)">
+  <a href="TelGeste.dc.html" aria-label="Retour au chantier" style="flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; color: #0c1335"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+  <h1 style="flex: 1; margin: 0; font: 600 22px 'Archivo', sans-serif; letter-spacing: -0.015em">Aide</h1>
+  <a href="TelJournee.dc.html" style="height: 44px; display: flex; align-items: center; padding: 0 8px; font: 600 15px 'Hanken Grotesk', sans-serif">Ma journée</a>
+</header>
+<div style="position: absolute; left: 16px; right: 16px; top: 76px; height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 2px solid rgba(12,19,53,0.20); border-radius: 12px; background: #ffffff">
+  <label for="recherche" aria-label="Chercher dans l'aide" style="display: flex; color: #656b8c"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></label>
+  <input id="recherche" type="search" placeholder="Chercher un geste" style="flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; color: #0c1335; font: 500 16px 'Hanken Grotesk', sans-serif">
+</div>
+<h2 style="position: absolute; left: 20px; right: 16px; top: 136px; height: 20px; box-sizing: border-box; margin: 0; font: 600 17px/20px 'Archivo', sans-serif">Les gestes de cet écran</h2>
+<section aria-label="Scanner les numéros de série, à faire" style="position: absolute; left: 16px; right: 16px; top: 162px; height: 112px; box-sizing: border-box; padding: 8px 12px 12px; border-radius: 18px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+  <h3 style="margin: 0; font: 600 16px/22px 'Archivo', sans-serif">Scanner les numéros de série</h3>
+  <p style="margin: 0; line-height: 20px; color: #4a5072">Pour la garantie de chaque panneau.</p>
+  <a href="TelGeste.dc.html" style="margin-top: 6px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 16px; background: #e2b54a; color: #0c1335; font: 700 17px 'Hanken Grotesk', sans-serif; text-decoration: none; box-shadow: 0 8px 20px rgba(201,154,43,0.38), inset 0 1px 0 rgba(255,255,255,0.45)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 015.5 4H8M16 4h2.5A1.5 1.5 0 0120 5.5V8M20 16v2.5a1.5 1.5 0 01-1.5 1.5H16M8 20H5.5A1.5 1.5 0 014 18.5V16"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Le faire maintenant</a>
+</section>
+<h2 style="position: absolute; left: 20px; right: 16px; top: 286px; height: 20px; box-sizing: border-box; margin: 0; font: 600 17px/20px 'Archivo', sans-serif">Revoir un geste</h2>
+<div style="position: absolute; left: 16px; right: 16px; top: 312px; height: 188px; box-sizing: border-box; border-radius: 18px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); overflow: hidden">
+  <ul aria-label="Gestes déjà faits" style="margin: 0; padding: 0; list-style: none">
+  <li style="height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 12px">
+    <span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #e4f1ea; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+    <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font: 600 15px/19px 'Hanken Grotesk', sans-serif">Prendre les photos</span><span style="line-height: 18px; color: #1e7a57">fait le 28 décembre</span></span>
+    <button type="button" aria-label="Revoir le geste Prendre les photos" style="height: 44px; padding: 0 10px; border: 0; background: transparent; color: #1f4fd8; font: 600 15px 'Hanken Grotesk', sans-serif">Revoir</button>
+  </li>
+  <li style="height: 48px; box-sizing: border-box; border-top: 1px solid rgba(12,19,53,0.08); display: flex; align-items: center; gap: 10px; padding: 0 6px 0 12px">
+    <span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #e4f1ea; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+    <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font: 600 15px/19px 'Hanken Grotesk', sans-serif">Pointer l’arrivée</span><span style="line-height: 18px; color: #1e7a57">fait le 28 décembre</span></span>
+    <button type="button" aria-label="Revoir le geste Pointer l’arrivée" style="height: 44px; padding: 0 10px; border: 0; background: transparent; color: #1f4fd8; font: 600 15px 'Hanken Grotesk', sans-serif">Revoir</button>
+  </li>
+  <li style="height: 48px; box-sizing: border-box; border-top: 1px solid rgba(12,19,53,0.08); display: flex; align-items: center; gap: 10px; padding: 0 6px 0 12px">
+    <span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #e4f1ea; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+    <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font: 600 15px/19px 'Hanken Grotesk', sans-serif">Remplir la fiche</span><span style="line-height: 18px; color: #1e7a57">fait</span></span>
+    <button type="button" aria-label="Revoir le geste Remplir la fiche" style="height: 44px; padding: 0 10px; border: 0; background: transparent; color: #1f4fd8; font: 600 15px 'Hanken Grotesk', sans-serif">Revoir</button>
+  </li>
+  </ul>
+  <button type="button" style="width: 100%; height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-top: 1px solid rgba(12,19,53,0.08); background: #ffffff; color: #1f4fd8; font: 600 15px 'Hanken Grotesk', sans-serif">Voir les 9 gestes faits<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+</div>
+<section aria-label="Votre référent" style="position: absolute; left: 16px; right: 16px; top: 512px; height: 116px; box-sizing: border-box; padding: 10px 14px 12px; border-radius: 18px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+  <div style="height: 40px; display: flex; align-items: center; gap: 12px">
+    <span aria-hidden="true" style="flex: none; width: 40px; height: 40px; border-radius: 20px; background: #0c1335; color: #e2b54a; display: flex; align-items: center; justify-content: center; font: 700 18px 'Archivo', sans-serif">H</span>
+    <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+      <span style="font: 600 17px/22px 'Archivo', sans-serif">Votre référent : Hamza</span>
+      <span style="font-size: 15px; line-height: 18px; color: #4a5072">Chef d’équipe</span>
+    </span>
+  </div>
+  <div style="margin-top: 10px; display: flex; gap: 10px">
+    <a href="#" aria-label="Appeler Hamza" style="flex: 1; height: 48px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid rgba(12,19,53,0.14); border-radius: 12px; background: #f5f4f0; color: #0c1335; font: 600 15px 'Hanken Grotesk', sans-serif; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h3.5l1.8 4.5-2.3 1.4a11 11 0 006.1 6.1l1.4-2.3L20 15.5V19a1.5 1.5 0 01-1.6 1.5A16.5 16.5 0 013.5 5.6 1.5 1.5 0 015 4z"/></svg>Appeler</a>
+    <a href="#" aria-label="Écrire à Hamza sur WhatsApp" style="flex: 1; height: 48px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid rgba(12,19,53,0.14); border-radius: 12px; background: #f5f4f0; color: #0c1335; font: 600 15px 'Hanken Grotesk', sans-serif; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1112 20a8 8 0 01-4-1.1z"/><path d="M9 10h6M9 13.5h4"/></svg>WhatsApp</a>
+  </div>
+</section>
+<section aria-label="Ma prise en main" style="position: absolute; left: 16px; right: 16px; top: 640px; height: 104px; box-sizing: border-box; padding: 10px 14px; border-radius: 18px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06)">
+  <h2 style="margin: 0 0 10px; font: 600 17px/22px 'Archivo', sans-serif">Ma prise en main</h2>
+  <div style="display: flex; gap: 8px">
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="line-height: 19px; color: #4a5072; white-space: nowrap">Aujourd'hui</span><span style="display: flex; align-items: center; gap: 5px"><strong style="font: 700 20px/24px 'Archivo', sans-serif">5</strong><span style="color: #4a5072">sur 5</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1e7a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span></div>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="line-height: 19px; color: #4a5072; white-space: nowrap">Cette semaine</span><span style="display: flex; align-items: center; gap: 5px"><strong style="font: 700 20px/24px 'Archivo', sans-serif">4</strong><span style="color: #4a5072">sur 6</span></span></div>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="line-height: 19px; color: #4a5072; white-space: nowrap">Ensuite</span><span style="display: flex; align-items: center; gap: 5px"><strong style="font: 700 20px/24px 'Archivo', sans-serif">0</strong><span style="color: #4a5072">sur 2</span></span></div>
+  </div>
+</section>
+<label for="proposer" style="position: absolute; left: 16px; right: 16px; top: 756px; height: 68px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 18px; background: #ffffff; box-shadow: 0 8px 24px rgba(12,19,53,0.07), 0 1px 2px rgba(12,19,53,0.06); cursor: pointer">
+  <span style="flex: 1; line-height: 21px; font-weight: 600">Me proposer de l'aide sur les écrans nouveaux</span>
+  <span style="flex: none; position: relative; width: 56px; height: 44px">
+    <input id="proposer" type="checkbox" role="switch" checked="checked" style="appearance: none; -webkit-appearance: none; position: absolute; left: 0; top: 6px; width: 56px; height: 32px; margin: 0; border-radius: 16px; background: #0c1335; cursor: pointer">
+    <span aria-hidden="true" style="position: absolute; right: 4px; top: 10px; width: 24px; height: 24px; border-radius: 12px; background: #e2b54a; pointer-events: none"></span>
+  </span>
+</label>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

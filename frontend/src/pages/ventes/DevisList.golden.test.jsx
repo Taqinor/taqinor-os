@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 
 /* SPL191 — GOLDEN DOM de la liste des devis (aucun déplacement).
@@ -89,7 +90,7 @@ function renderList(devis = jeuDeDevis()) {
     devis,
     // ADRG11 — le Directeur livré porte `parametres_modifier` : le % de variante
     // reste modifiable dans la modale, comme avant le gating par code.
-    auth: { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'prix_vente_voir', 'ventes_valider', 'parametres_modifier'] },
+    auth: { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'prix_vente_voir', 'ventes_valider', 'parametres_modifier'], modulesDesactives: ['prise_en_main'] },
   })
 }
 
@@ -267,5 +268,13 @@ describe('SPL191 — golden DOM de DevisList (code actuel)', () => {
 
     openSpy.mockRestore()
     await expect(out).toMatchFileSnapshot('./devisList/__golden__/devisList.modales.html')
+  })
+})
+
+describe('A4-19 — « 0 devis » au-dessus d’une ligne d’exemple', () => {
+  it('le titre dit qu’elle n’est pas comptée', async () => {
+    const { DevisPageHeader } = await import('./devisList/DevisListChrome.jsx')
+    render(<MemoryRouter><DevisPageHeader devis={[{ id: 1, reference: 'EXEMPLE-42' }]} nombreTotal={0} expiringSoon={[]} /></MemoryRouter>)
+    expect(screen.getByText('0 devis · 1 devis d’exemple, non compté')).toBeTruthy()
   })
 })

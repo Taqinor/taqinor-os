@@ -1016,7 +1016,7 @@ def saisies_joint_anormales(company, maintenant=None):
               LeadActivity.Kind.APPEL: SAISIE_JOINT_TAUX_MAX_APPEL}
     lignes = (LeadActivity.objects
               .filter(company=company, user__isnull=False, kind__in=seuils,
-                      created_at__gte=depuis)
+                      created_at__gte=depuis, lead__exemple=False)
               .values('user_id', 'kind')
               .annotate(saisies=Count('pk'),
                         joints=Count('pk', filter=Q(

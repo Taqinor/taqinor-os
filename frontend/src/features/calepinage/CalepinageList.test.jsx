@@ -907,6 +907,7 @@ describe('CalepinageList.helpers — modifieDe / initiales', () => {
   it('initiales : deux lettres au plus, null sans nom', () => {
     expect(initiales('Hamza Bennani')).toBe('HB')
     expect(initiales('demo_admin')).toBe('D')
+    expect(initiales('Exemple (votre fiche d’essai)')).toBe('EV')
     expect(initiales('')).toBeNull()
   })
 })

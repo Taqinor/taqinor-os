@@ -10,6 +10,9 @@ import {
 import { initials } from '../../../ui/Avatar'
 import { normalizePhoneE164, formatDate, formatNumber } from '../../../lib/format'
 import { buildWaUrl } from '../../../lib/contactLinks'
+import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
+import useWhatsAppExemple from '../../onboarding/priseEnMain/useWhatsAppExemple'
+import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 import { useConfirmDialog, toast } from '../../../ui/confirm'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
@@ -134,6 +137,8 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   const ville = getField(state, 'ville')
   const sub = [societe, ville].filter(Boolean).join(' · ')
   const archived = !!server.is_archived
+  // PEM21 (A-14) — fiche d'exemple : les gestes d'une vraie fiche ne s'offrent pas.
+  const exemple = !!server.exemple
 
   // ── Score + raisons (LW17) ──────────────────────────────────────────────────
   const hasScore = server.score != null || server.score_label != null
@@ -303,6 +308,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // LW7 — bouton WhatsApp armé UNIQUEMENT sur un numéro normalisable (sinon
   // null). 25/08/2026 — E.164 générale : un numéro étranger arme aussi.
   const waPhone = normalizePhoneE164(whatsapp || telephone)
+  // La raison d'un bouton grisé, écrite à côté (« invalide » seulement quand un numéro existe).
+  const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
+    : (!waPhone ? 'Numéro de téléphone invalide' : null)
   const oppose = leadOppose(state)
 
   // ── Préparation (chips QX28) ────────────────────────────────────────────────
@@ -429,10 +437,19 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       .catch((err) => toast.error(err?.response?.data?.detail || 'Mise à jour de la fiche client impossible.'))
       .finally(() => setSyncBusy(false))
   }
+  const messageExemple = useWhatsAppExemple(leadId, exemple)
+  const carteDoree = useCarteDoree() // un seul doré à l'écran : celui du geste guidé
   const openWhatsApp = () => {
-    const url = buildWaUrl(waPhone)  // QJR635 — constructeur unique
+    if (oppose) return
+    const url = messageExemple || buildWaUrl(waPhone)  // QJR635 — constructeur unique
     if (url) window.open(url, '_blank', 'noopener')
+    if (exemple) signalerWhatsAppExemple(leadId) // Z26 A5-01 — texte lu ou non, il est ouvert
   }
+  // Z11 A2-07 — la barre-pouce mobile passe par le même chemin que ce bouton.
+  useEffect(() => {
+    window.addEventListener('lw:open-whatsapp', openWhatsApp)
+    return () => window.removeEventListener('lw:open-whatsapp', openWhatsApp)
+  })
   const composer = () => {
     if (callPhone) window.location.href = `tel:${callPhone}`
   }
@@ -446,6 +463,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // ouverte (le script s'affiche seul et l'issue se note via « Journaliser »).
   const [touchesAppel, setTouchesAppel] = useState(null)
   const [friseAppelToken, setFriseAppelToken] = useState(0)
+  // A6-01 — une issue vient d'être notée dans CETTE fenêtre : sans autre touche,
+  // elle le dit, au lieu du texte « Aucune étape » qui se lisait comme un échec.
+  const [appelNote, setAppelNote] = useState(false)
   const call = () => {
     if (!callPhone) return
     if (leadId) { setTouchesAppel(null); setPanneauAppel(true) } else composer()
@@ -463,7 +483,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
     <aside className="lw-zone lw-rail-identity" data-testid="lw-identity-rail">
       {/* Bannières intelligentes (LW18) — en tête, tones sémantiques (jamais
           de hex : dark-mode par tokens). */}
-      {allDups.length > 0 && (
+      {!exemple && allDups.length > 0 && (
         <div className="lw-banner-card lw-banner-card--warning" role="status">
           <span>
             {allDups.length} doublon{allDups.length > 1 ? 's' : ''} probable{allDups.length > 1 ? 's' : ''}
@@ -476,7 +496,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       )}
       {/* T4-X9-017 — le client DÉJÀ lié n'est pas une correspondance trouvée : son seul
           encart est « Client lié » plus bas. */}
-      {autresClients.length > 0 && (
+      {!exemple && autresClients.length > 0 && (
         <div className="lw-banner-card lw-banner-card--info" role="status">
           <span>Ce contact correspond au client {autresClients[0].nom}</span>
           <a
@@ -641,6 +661,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           {callPhone && (
             <a
               className="lw-rail-contact-link" href={`tel:${callPhone}`}
+              data-aide={exemple ? 'geste-noter-appel' : undefined}
               onClick={(e) => {
                 if (!leadId) return
                 e.preventDefault()
@@ -673,10 +694,13 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         <div className="lw-rail-field">
           <span className="lw-rail-label">Responsable</span>
           <AssigneePicker
-            users={users} disabled={!peutReassigner}
+            users={users} disabled={!peutReassigner || exemple}
             value={owner ?? ''} nomServi={server.owner_nom}
             onChange={(id) => onAction('set-field', { key: 'owner', value: id ?? '' })}
           />
+          {exemple && (
+            <span className="text-xs text-muted-foreground">Fiche d’exemple : elle reste à votre nom.</span>
+          )}
         </div>
         <div className="lw-rail-field">
           <span className="lw-rail-label">Prochaine action</span>
@@ -696,12 +720,15 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
             </button>
           )}
         </div>
-        <div className="lw-rail-field">
+        {/* A3-05 — le repère est le champ entier : sur le bouton de la date, la consigne posée
+            au-dessus entrait dans le sélecteur et sa croix « Effacer la date » flottait dedans. */}
+        <div className="lw-rail-field" data-aide={exemple ? 'geste-fixer-rappel' : undefined}>
           <span className="lw-rail-label">Relance le</span>
           <FieldSavedPulse pulseKey={relancePulse}>
             <DatePicker
               value={relance ? new Date(`${relance}T00:00:00`) : null}
               onChange={onRelanceChange}
+              min={new Date()} // A4-07 — un rappel ne se fixe pas dans le passé
               disabled={!peutModifier}
               clearable
             />
@@ -875,7 +902,8 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
             className="lw-rail-actions-wa"
             disabled={!waPhone}
             onClick={openWhatsApp}
-            title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : 'Numéro de téléphone invalide'}
+            data-aide={exemple ? 'geste-envoyer-whatsapp' : undefined} data-aide-dore={exemple ? '' : undefined}
+            title={waPhone ? 'Ouvrir WhatsApp avec ce contact' : raisonNumero}
           >
             🟢 WhatsApp
           </Button>
@@ -884,6 +912,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           type="button"
           disabled={!devisReady}
           onClick={() => onAction('open-devis', 'auto')}
+          variant={carteDoree ? 'outline' : 'default'}
           title={devisReady ? 'Créer le devis automatique (affiché ici)' : devisNotReadyMsg}
           // Nom accessible CANONIQUE — le libellé visuel est raccourci pour le
           // rail de 288px, mais le contrat e2e/lecteur d'écran garde
@@ -896,17 +925,19 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         </Button>
         {/* ACAL904 — l'UNIQUE porte du calepinage, visible sans menu, sans
             condition de facture (D-ACAL-12 : le même calepinage à chaque fois). */}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!leadId}
-          onClick={ouvrirModuleCalepinage}
-          title={conceptionCalepinage
-            ? `Ouvrir le calepinage ${conceptionCalepinage.reference || `CAL-${conceptionCalepinage.id}`} de ce lead`
-            : `Ouvrir le calepinage de ce lead pour dessiner son ${pompage ? 'champ au sol' : 'toit'}`}
-        >
-          {conceptionCalepinage ? 'Ouvrir le calepinage' : `Dessiner le ${pompage ? 'champ au sol' : 'toit'}${hasGps ? ' 📍' : ''}`}
-        </Button>
+        {!exemple && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!leadId}
+            onClick={ouvrirModuleCalepinage}
+            title={conceptionCalepinage
+              ? `Ouvrir le calepinage ${conceptionCalepinage.reference || `CAL-${conceptionCalepinage.id}`} de ce lead`
+              : `Ouvrir le calepinage de ce lead pour dessiner son ${pompage ? 'champ au sol' : 'toit'}`}
+          >
+            {conceptionCalepinage ? 'Ouvrir le calepinage' : `Dessiner le ${pompage ? 'champ au sol' : 'toit'}${hasGps ? ' 📍' : ''}`}
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <IconButton
@@ -922,66 +953,71 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
             <DropdownMenuItem
               disabled={!callPhone}
               onSelect={call}
-              title={callPhone ? 'Appeler ce contact' : 'Aucun numéro de téléphone'}
+              title={callPhone ? 'Appeler ce contact' : raisonNumero}
             >
               ☎ Appeler
             </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={!leadId}
-              onSelect={() => demanderALAssistant(leadId)}
-              title="Ouvrir l'assistant avec ce lead : résumé avant l'appel"
-            >
-              Demander à l'assistant
-            </DropdownMenuItem>
-            {/* ACAL904 — plus de portes jumelles ici : « Dessiner le toit »
-                (bouton visible ci-dessus) est l'unique porte du calepinage ;
-                l'ancienne « Concevoir la toiture (3D) » lançait un devis
-                automatique (409 sans facture), elle est retirée. */}
-            {/* LANE Q-C (fondateur 25/08/2026) — le commercial choisit quelles
-                informations demander au lead (défaut = ce qui manque),
-                toutes cochables/décochables avant l'envoi. */}
-            <DropdownMenuItem
-              onSelect={() => onAction('questionnaire')}
-              title="Envoyer un lien de questionnaire au lead (2 min, sections cochables)"
-            >
-              Envoyer un questionnaire
-            </DropdownMenuItem>
-            {!alreadyClient && (
-              <DropdownMenuItem disabled={!peutModifier}
-                onSelect={() => onAction('convert')}
-                title="Convertir ce lead en client (nouveau, existant, ou aucun)"
-              >
-                Convertir en client
-              </DropdownMenuItem>
+            {!exemple && (
+              <>
+                <DropdownMenuItem
+                  disabled={!leadId}
+                  onSelect={() => demanderALAssistant(leadId)}
+                  title="Ouvrir l'assistant avec ce lead : résumé avant l'appel"
+                >
+                  Demander à l'assistant
+                </DropdownMenuItem>
+                {/* ACAL904 — plus de portes jumelles ici : « Dessiner le toit »
+                    (bouton visible ci-dessus) est l'unique porte du calepinage ;
+                    l'ancienne « Concevoir la toiture (3D) » lançait un devis
+                    automatique (409 sans facture), elle est retirée. */}
+                {/* LANE Q-C (fondateur 25/08/2026) — le commercial choisit quelles
+                    informations demander au lead (défaut = ce qui manque),
+                    toutes cochables/décochables avant l'envoi. */}
+                <DropdownMenuItem
+                  onSelect={() => onAction('questionnaire')}
+                  title="Envoyer un lien de questionnaire au lead (2 min, sections cochables)"
+                >
+                  Envoyer un questionnaire
+                </DropdownMenuItem>
+                {!alreadyClient && (
+                  <DropdownMenuItem disabled={!peutModifier}
+                    onSelect={() => onAction('convert')}
+                    title="Convertir ce lead en client (nouveau, existant, ou aucun)"
+                  >
+                    Convertir en client
+                  </DropdownMenuItem>
+                )}
+                {/* MRY15 — raccourcis du moteur de relances (le choix complet de
+                    cadence + l'arrêt avec motif vivent aussi dans Suivi
+                    commercial, SectionPipeline) : jamais de crmApi direct ici
+                    (contrat PerduPopover), tout passe par onAction. */}
+                <DropdownMenuItem disabled={!peutModifier}
+                  onSelect={() => onAction('relance-cadence')}
+                  title="Relancer la cadence de contact de ce lead"
+                >
+                  Relancer la cadence
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!peutModifier}
+                  onSelect={() => onAction('relance-arreter')}
+                  title="Arrêter les cadences de relance en cours (motif demandé)"
+                >
+                  Arrêter la cadence
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  destructive={!archived}
+                  disabled={archiveBusy || !peutModifier}
+                  onSelect={() => onAction('archive')}
+                  title={archived ? 'Restaurer ce lead' : 'Archiver ce lead'}
+                >
+                  {archived ? 'Restaurer' : 'Archiver'}
+                </DropdownMenuItem>
+              </>
             )}
-            {/* MRY15 — raccourcis du moteur de relances (le choix complet de
-                cadence + l'arrêt avec motif vivent aussi dans Suivi
-                commercial, SectionPipeline) : jamais de crmApi direct ici
-                (contrat PerduPopover), tout passe par onAction. */}
-            <DropdownMenuItem disabled={!peutModifier}
-              onSelect={() => onAction('relance-cadence')}
-              title="Relancer la cadence de contact de ce lead"
-            >
-              Relancer la cadence
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={!peutModifier}
-              onSelect={() => onAction('relance-arreter')}
-              title="Arrêter les cadences de relance en cours (motif demandé)"
-            >
-              Arrêter la cadence
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              destructive={!archived}
-              disabled={archiveBusy || !peutModifier}
-              onSelect={() => onAction('archive')}
-              title={archived ? 'Restaurer ce lead' : 'Archiver ce lead'}
-            >
-              {archived ? 'Restaurer' : 'Archiver'}
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {leadId && raisonNumero && <p className="lw-raison-numero lw-raison-numero--rail">{raisonNumero}</p>}
     </aside>
 
     {/* CAD152 — le panneau d'appel guidé, portalisé hors du rail (288 px :
@@ -989,7 +1025,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         rafraîchit la fiche par le moteur (`onAction('refresh')`) : le
         brouillon relit la valeur et le score recalculés par le serveur. */}
     {panneauAppel && leadId && (
-      <Dialog open onOpenChange={(o) => { if (!o) setPanneauAppel(false) }}>
+      <Dialog open onOpenChange={(o) => { if (!o) { setPanneauAppel(false); setAppelNote(false) } }}>
         <DialogContent className="lw-appel-dialog" aria-describedby={undefined}>
           <DialogTitle>Appel — {nom}</DialogTitle>
           {/* La ligne de la prochaine touche, panneau d'appel ouvert : mêmes
@@ -1003,7 +1039,10 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
               seulementActionnable
               appelOuvert
               onEtapes={setTouchesAppel}
-              onChanged={() => { setFriseAppelToken((k) => k + 1); onAction('refresh') }}
+              onChanged={(geste) => {
+                if (geste === 'fait') setAppelNote(true)
+                setFriseAppelToken((k) => k + 1); onAction('refresh')
+              }}
             />
           </div>
           {/* AERR102 — lecture des étapes en échec : jamais « relancez la cadence ». */}
@@ -1018,7 +1057,18 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
               </Button>
             </div>
           )}
-          {Array.isArray(touchesAppel) && touchesAppel.length === 0 && (
+          {Array.isArray(touchesAppel) && touchesAppel.length === 0 && appelNote && (
+            <div className="flex flex-wrap items-center gap-2" role="status" data-testid="lw-appel-note">
+              <p className="text-sm">Appel noté.</p>
+              <Button
+                type="button" size="sm" variant="outline"
+                onClick={() => { setPanneauAppel(false); setAppelNote(false) }}
+              >
+                Fermer et continuer
+              </Button>
+            </div>
+          )}
+          {Array.isArray(touchesAppel) && touchesAppel.length === 0 && !appelNote && (
             <>
               <p className="text-xs text-muted-foreground" data-testid="lw-appel-sans-touche">
                 Aucune étape de suivi ouverte sur ce lead : le script reste lisible ci-dessous ;

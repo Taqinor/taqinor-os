@@ -173,20 +173,19 @@ def devis_recipient_phone(devis):
     return (getattr(client, 'telephone', None) or '') if client is not None else ''
 
 
-def build_single_devis_whatsapp(request, devis, langue='fr'):
-    """QG8 — Message WhatsApp pour UN devis (miroir de la voie lead CRM).
+#: Ce que le message d'un devis d'exemple montre à la place du lien client.
+LIEN_D_EXEMPLE = '(ici, le lien vers la proposition)'
 
-    Réutilise le modèle « devis_unique » de la société, crée/réutilise un lien
-    public tokenisé (30 j) vers la page ``/proposition`` du devis (ADVS42 :
-    jamais le PDF brut, ni prix d'achat ni marge). Renvoie (message, link_info).
-    Le nom du destinataire vient du client, sinon du lead."""
-    from apps.ventes.models import ShareLink
+
+def message_devis_exemple(devis, langue='fr'):
+    """Le même message que ``build_single_devis_whatsapp``, SANS lien : ni
+    ``ShareLink`` ni page de rendez-vous ne sont créés pour un exemple."""
+    return _message_devis_unique(devis, langue, LIEN_D_EXEMPLE, lambda: '')
+
+
+def _message_devis_unique(devis, langue, url, lien_rdv):
     from apps.parametres.models import MessageTemplate
-    from apps.ventes.utils.client_links import url_proposition
-    from apps.ventes.domain.envoi import exiger_contact_permis
 
-    exiger_contact_permis(devis)  # ACVI102 — ni message ni lien vers un opposé
-    company = devis.company
     client = getattr(devis, 'client', None)
     lead = getattr(devis, 'lead', None)
     if client is not None:
@@ -195,15 +194,33 @@ def build_single_devis_whatsapp(request, devis, langue='fr'):
         nom = _nom_complet(getattr(lead, 'prenom', ''), getattr(lead, 'nom', ''))
     else:
         nom = ''
+    tpl = MessageTemplate.get_corps(devis.company, 'devis_unique', langue)
+    # APAR84 — ``{lien_rdv}`` résolu comme la voie lead ; vide sans lead.
+    return render_message_template(tpl, {
+        'civilite': '', 'nom': nom,
+        'reference': devis.reference, 'lien': url,
+        'lien_rdv': lien_rdv() if '{lien_rdv}' in tpl else '',
+        'marque': marque_societe(devis.company)})
+
+
+def build_single_devis_whatsapp(request, devis, langue='fr'):
+    """QG8 — Message WhatsApp pour UN devis (miroir de la voie lead CRM).
+
+    Réutilise le modèle « devis_unique » de la société, crée/réutilise un lien
+    public tokenisé (30 j) vers la page ``/proposition`` du devis (ADVS42 :
+    jamais le PDF brut, ni prix d'achat ni marge). Renvoie (message, link_info).
+    Le nom du destinataire vient du client, sinon du lead."""
+    from apps.ventes.models import ShareLink
+    from apps.ventes.utils.client_links import url_proposition
+    from apps.ventes.domain.envoi import exiger_contact_permis
+
+    exiger_contact_permis(devis)  # ACVI102 — ni message ni lien vers un opposé
+    lead = getattr(devis, 'lead', None)
     link = ShareLink.for_devis(devis)
     url = url_proposition(devis, link.token)
-    tpl = MessageTemplate.get_corps(company, 'devis_unique', langue)
-    # APAR84 — ``{lien_rdv}`` résolu comme la voie lead ; vide sans lead.
-    lien_rdv = _lien_rdv_for(lead, request) if lead is not None and '{lien_rdv}' in tpl else ''
-    message = render_message_template(tpl, {
-        'civilite': '', 'nom': nom,
-        'reference': devis.reference, 'lien': url, 'lien_rdv': lien_rdv,
-        'marque': marque_societe(company)})
+    message = _message_devis_unique(
+        devis, langue, url,
+        lambda: _lien_rdv_for(lead, request) if lead is not None else '')
     return message, {'token': link.token, 'url': url}
 
 

@@ -37,6 +37,7 @@ import logging
 from django.db.models.signals import post_save, pre_save
 
 from core.events import abonne_best_effort
+from core.numbering import est_reference_exemple
 
 from .types_evenements import EventType
 from .services import notify, resolve_recipients_reason
@@ -69,6 +70,8 @@ def lead_post_save(sender, instance, created, **kwargs):
     old_owner = getattr(instance, _OLD_OWNER_ATTR, None)
     new_owner = instance.owner_id
     if not new_owner or new_owner == old_owner:
+        return
+    if instance.exemple:  # PEM21 — la fiche d'exemple n'est pas un lead reçu
         return
     if getattr(instance, 'is_deleted', False):
         return  # jamais « Nouveau lead assigné » pour un lead en corbeille
@@ -106,6 +109,8 @@ def devis_post_save(sender, instance, created, **kwargs):
     from apps.ventes.models import Devis
     old = getattr(instance, _OLD_STATUT_ATTR, None)
     if instance.statut != Devis.Statut.ACCEPTE or old == Devis.Statut.ACCEPTE:
+        return
+    if est_reference_exemple(instance.reference):  # PEM23
         return
     # VNT53 — un AVENANT n'est pas une nouvelle vente : aucune notification.
     from apps.ventes.selectors import predecesseur_accepte

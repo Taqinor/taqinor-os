@@ -218,8 +218,7 @@ export function useApercuEtude(ctx) {
   const recoMoteur = decisionMoteur.recommandation ?? null
   const motifMoteurServeur = decisionMoteur.motif ?? null
   useEffect(() => {
-    // dispatch SYNCHRONE dans l'effet, idiome MAISON (ProductTour.jsx,
-    // Avatar.jsx, FollowToggle.jsx…) : la valeur arrive d'un aller-retour
+    // dispatch SYNCHRONE dans l'effet, idiome MAISON (Avatar.jsx, FollowToggle.jsx…) : la valeur arrive d'un aller-retour
     // réseau DÉJÀ asynchrone, et la différer encore d'une microtâche
     // n'ajouterait qu'un tour de boucle. Aucune de ces valeurs n'est relue
     // dans le MÊME rendu.

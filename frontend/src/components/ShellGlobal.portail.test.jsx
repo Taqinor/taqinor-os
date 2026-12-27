@@ -111,12 +111,14 @@ describe('ADOC146 — ShellGlobal pour un compte portail', () => {
     })
   }
 
-  it('contrôle : un compte interne garde le comportement actuel (accueil + lecture des messages)', async () => {
+  it('PEM49 — compte interne aux drapeaux vierges : messages lus, aucun ancien accueil monté', async () => {
     rendre({ username: 'demo_admin', portee: 'interne', langue_interface: 'fr' })
     await waitFor(() => expect(
       appels.some(({ url }) => url === '/notifications/messages-accueil/a-lire/'),
     ).toBe(true))
-    expect(await screen.findByText(/Bienvenue chez Taqinor/i)).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Bienvenue chez Taqinor/i)).not.toBeInTheDocument()
   })
 })
 

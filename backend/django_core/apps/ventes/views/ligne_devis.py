@@ -2,6 +2,7 @@ from django.db import transaction
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.parsers import JSONParser
 from rest_framework import viewsets
+from ..exemple_devis import LIGNES_D_ESSAI
 from ..models import LigneDevis
 from ..serializers import LigneDevisSerializer
 from ..gardes_lecture import SansMontantsVenteMixin  # D-ACAL-165
@@ -113,7 +114,9 @@ class LigneDevisViewSet(SansMontantsVenteMixin, CompanyScopedModelViewSet):
     def get_queryset(self):
         # NE PAS passer par super() (TenantMixin filtrerait sur un champ
         # `company` absent de LigneDevis) : on part du queryset ModelViewSet brut.
-        qs = viewsets.ModelViewSet.get_queryset(self)
+        # Les lignes d'un devis d'essai ne passent pas par cette route : elles
+        # se lisent et s'écrivent par le devis, sur la fiche d'exemple.
+        qs = viewsets.ModelViewSet.get_queryset(self).exclude(LIGNES_D_ESSAI)
         user = self.request.user
         if user.company_id:
             # ADEV21 (C-ADEV-025) — même portée équipe que ``DevisViewSet``
