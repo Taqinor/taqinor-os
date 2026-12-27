@@ -6,6 +6,28 @@ La maquette montre la mise en page et les règles. Elle ne montre pas : les fen�
 motif de perte), les états de panne et d'attente, le bandeau « Ne plus contacter », la sélection de plusieurs lignes.
 Ces états sont décrits dans les exigences et seront jugés sur l'écran réel.
 
+## Version 3 (27/12) : redessinée dans la famille déjà approuvée
+
+Reda a dit de la version 2 : « la maquette peut encore être bien plus jolie ». Cause trouvée : elle ne suivait pas le
+langage visuel qu'il a déjà approuvé sur le calepinage (v2, « fait foi partout »), les chantiers (19/12) et le stock (26/12).
+La version 3 le reprend tel quel, par les jetons de `docs/audits/l5-crm-commun/jetons-maquette.css` (communs avec la
+session « suivi ») :
+
+- fond papier chaud, pièces blanches qui flottent avec une ombre douce, grands arrondis, plus de cadres gris ;
+- polices de la marque : Archivo pour les titres et les chiffres, Hanken Grotesk pour le reste (incluses dans le fichier) ;
+- bleu nuit pour ce qui est actif (vue choisie, entrée du menu), avec pictogramme or ;
+- UN seul bouton doré par écran, l'action suivante : « Appeler ». Il vit dans un panneau bleu nuit « Prochaine action »,
+  comme sur la fiche d'un chantier ;
+- l'étape est une ligne de cinq traits (fait en vert, en cours en bleu nuit, à venir en gris), « Froid » à part en pointillé ;
+- icônes au trait, initiales colorées devant chaque nom, signes d'état (triangle rouge = en retard, point bleu = aujourd'hui,
+  anneau or = rien de prévu), toujours avec leurs mots ;
+- coque du module comme les chantiers : bandeau de 56 px et rail de 76 px (Ma file, Leads, Cockpit, Devis).
+
+Ce qui remplace les choix 1 à 5 et 10 ci-dessous : le bouton plein n'est plus bleu nuit mais or ; le champ vide est
+« + Ajouter » en or foncé ; lignes de tableau de 40 px (17 visibles). `maquette-source.html` est la source (polices en
+attente) ; `maquette.html` est le fichier à ouvrir. Le verdict de `VERDICT.md` porte sur la version 1 : la version 3 n'a
+pas encore été jugée par un autre agent.
+
 ## Choix pris à la place de Reda (à confirmer ou à changer)
 
 | N° | Choix | Pourquoi | Exigence |

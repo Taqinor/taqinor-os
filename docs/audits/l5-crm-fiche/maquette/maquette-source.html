@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette CRM : fiche et liste des leads</title>
+<style>
+/* Polices de la marque, incluses dans le fichier (mêmes fichiers que frontend/public/fonts). */
+@font-face{font-family:'Archivo';font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,@@ARCHIVO@@) format('woff2')}
+@font-face{font-family:'Hanken Grotesk';font-weight:100 900;font-display:swap;src:url(data:font/woff2;base64,@@HANKEN@@) format('woff2')}
+/* Jetons : copie de docs/audits/l5-crm-commun/jetons-maquette.css (source unique). */
+:root{--fond:#f5f4f0;--surface:#fff;--surface-2:#ebe9e2;--surface-3:#f5f4f0;--a-venir:#e3e0d6;--texte-1:#0c1335;--texte-2:#4a5072;--texte-3:#656b8c;--filet:rgba(12,19,53,.10);--filet-fort:rgba(12,19,53,.14);--contour-champ:#8a8fa8;--nuit:#0c1335;--nuit-detail:#c7cce3;--or:#e2b54a;--or-trait:#c99a2b;--or-texte:#8a6a12;--actif-ombre:0 6px 14px rgba(12,19,53,.28);--action-ombre:0 8px 20px rgba(201,154,43,.38),inset 0 1px 0 rgba(255,255,255,.45);--ok:#1e7a57;--regler:#c2410c;--surveiller-fond:#fbf6e6;--surveiller-filet:#efdfae;--surveiller-texte:#5b4a12;--lien:#1f4fd8;--ombre-posee:0 8px 24px rgba(12,19,53,.07),0 1px 2px rgba(12,19,53,.06);--ombre-menu:0 18px 48px rgba(12,19,53,.22);--police-titre:'Archivo','Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;--police:'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--police);font-size:14px;line-height:1.4;color:var(--texte-1);background:#d9d7cf;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+svg{flex:none;display:block}
+.t{font-family:var(--police-titre);font-weight:600;letter-spacing:-.015em;word-spacing:.14em}
+.n{font-family:var(--police-titre);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.g2{color:var(--texte-2)}.g3{color:var(--texte-3)}.p13{font-size:13px}.p12{font-size:12px}.f6{font-weight:600}
+.dr{margin-left:auto}
+.choix{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#fff;position:sticky;top:0;z-index:50;flex-wrap:wrap;box-shadow:0 1px 0 var(--filet)}
+.choix b{margin-right:8px}
+.choix button{min-height:32px;padding:0 12px;border:1px solid var(--filet-fort);border-radius:10px;background:#fff}
+.choix button[aria-pressed=true]{background:var(--nuit);color:#fff;border-color:var(--nuit)}
+.choix small{color:var(--texte-3);font-size:12px;margin-left:auto}
+.scene{padding:16px;display:flex;justify-content:center}
+.cadre{background:var(--fond);box-shadow:0 2px 20px rgba(12,19,53,.2);overflow:hidden;position:relative;transform-origin:top center}
+.ordi{width:1440px;height:900px;padding:16px}
+.tel{width:390px;height:844px;border-radius:28px}
+.ecran{display:none;height:100%}
+.ordi .ecran.actif{display:grid;grid-template-columns:76px 1fr;grid-template-rows:56px 1fr;gap:16px}
+.tel .ecran.actif{display:flex;flex-direction:column}
+.piece{background:var(--surface);box-shadow:var(--ombre-posee);border-radius:22px}
+.bandeau{grid-column:1/3;border-radius:16px;display:flex;align-items:center;gap:14px;padding:0 10px 0 18px}
+.rail{border-radius:20px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}
+.rail a{width:64px;height:64px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--texte-2);text-decoration:none}
+.rail a.ici{background:var(--nuit);color:#fff;font-weight:600;box-shadow:var(--actif-ombre)}
+.rail a.ici svg{color:var(--or)}
+.rail .bas{margin-top:auto}
+.b{min-height:40px;padding:0 14px;border-radius:11px;border:0;background:var(--surface-3);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;white-space:nowrap}
+.b.petit{min-height:32px;padding:0 11px;border-radius:10px;font-size:13px}
+.b.nuit{background:var(--nuit);color:#fff;box-shadow:var(--actif-ombre)}
+.b.or{background:var(--or);color:var(--nuit);box-shadow:var(--action-ombre);min-height:52px;border-radius:12px;font-size:16px}
+.b.clair{background:rgba(255,255,255,.1);color:#fff}
+.b.icone{width:40px;padding:0}
+.b.icone.petit{width:32px}
+.etat{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-size:13px;white-space:nowrap}
+.lien{color:var(--lien);background:none;border:0;padding:0;min-height:24px;display:inline-flex;align-items:center;font-weight:600}
+.av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:var(--police-titre);font-weight:700;font-size:12px;flex:none}
+.av.mini{width:24px;height:24px;font-size:11px}
+.av.nuit{background:var(--nuit)!important;color:var(--or)!important}
+.s{display:inline-flex;align-items:center;gap:7px}
+.s::before{content:'';width:9px;height:9px;border-radius:50%;flex:none;border:2px solid var(--or-trait)}
+.s.retard{color:var(--regler);font-weight:600}
+.s.retard::before{border:0;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid var(--regler);border-radius:0}
+.s.jour{color:var(--lien);font-weight:600}.s.jour::before{border:0;background:var(--lien)}
+.s.plus{color:var(--texte-2)}.s.plus::before{border-color:var(--texte-3)}
+.s.rien{color:var(--or-texte)}
+/* FICHE */
+.zone{display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0}
+.haut{display:grid;grid-template-columns:1fr 430px;overflow:hidden;flex:none}
+.parcours{padding:18px 26px 14px;position:relative}
+.parcours h2{font-size:24px;margin:0;display:inline}
+.pas{display:grid;grid-template-columns:repeat(5,1fr) 150px;gap:8px;margin-top:20px}
+.pas div{font-size:13px;color:var(--texte-3)}
+.pas div::before{content:'';display:block;height:7px;border-radius:4px;background:var(--a-venir);margin-bottom:12px}
+.pas .fait{color:var(--texte-1);font-weight:600}.pas .fait::before{background:var(--ok)}
+.pas .ici{color:var(--texte-1);font-weight:700}.pas .ici::before{background:var(--nuit);box-shadow:0 0 0 3px rgba(12,19,53,.14)}
+.pas .froid::before{background:none;border-top:2px dashed var(--filet-fort);height:0;margin:2px 0 15px}
+.pas small{display:block;font-weight:400;color:var(--texte-3);font-size:12px;margin-top:4px}
+.action{background:var(--nuit);color:#fff;padding:16px 24px;display:flex;flex-direction:column;gap:6px}
+.action .cap{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--or)}
+.action h3{font-size:18px;margin:0}
+.action p{margin:0;color:var(--nuit-detail);font-size:13px}
+.action .rangee{display:flex;gap:8px;margin-top:8px}
+.action .rangee .b{flex:1}
+.bas2{display:grid;grid-template-columns:1fr 500px;gap:16px;flex:1;min-height:0}
+.fil{display:flex;flex-direction:column;min-height:0;padding:22px 24px 0}
+.fil .tete{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.fil h3,.carte h3{font-size:18px;margin:0}
+.puce{min-height:32px;padding:0 12px;border-radius:16px;background:var(--surface-3);border:0;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.puce b{color:var(--or-texte);font-weight:600}
+.puce.ici{background:var(--nuit);color:#fff;box-shadow:var(--actif-ombre)}.puce.ici b{color:var(--or)}
+.noter{background:var(--surface-3);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:6px}
+.noter input{flex:1;border:0;background:none;height:40px;font-size:16px;outline:0;min-width:0}
+.noter input::placeholder{color:var(--texte-3)}
+.epingle{margin-top:12px;background:var(--surveiller-fond);border:1px solid var(--surveiller-filet);color:var(--surveiller-texte);border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:flex-start}
+.epingle svg{margin-top:2px;color:var(--or-texte)}
+.suite{flex:1;overflow:auto;margin-top:6px;padding-bottom:16px}
+.ev{display:grid;grid-template-columns:64px 1fr;gap:14px;padding:13px 0;border-bottom:1px solid var(--filet)}
+.ev .q{font-size:12px;color:var(--texte-3);line-height:1.35;font-variant-numeric:tabular-nums}
+.ev .ti{font-weight:600}
+.ev .so{font-size:13px;color:var(--texte-2)}
+.ev .so em{font-style:normal;color:var(--or-texte)}
+.auto{width:100%;border:0;background:none;text-align:left;padding:10px 0 10px 78px;border-bottom:1px solid var(--filet);color:var(--texte-2);font-size:13px;display:flex;gap:8px;align-items:center;min-height:40px}
+.droite{display:flex;flex-direction:column;gap:16px;min-height:0;overflow:auto;margin:-12px;padding:12px}
+.carte{padding:16px 20px;flex:none}
+.carte h3 span{font-family:var(--police);font-size:13px;font-weight:600;color:var(--or-texte);margin-left:8px;letter-spacing:0}
+.manque{margin:10px 0 2px;background:var(--surveiller-fond);border:1px solid var(--surveiller-filet);color:var(--surveiller-texte);border-radius:12px;padding:6px 12px;font-size:13px}
+.manque .lien{color:var(--surveiller-texte);text-decoration:underline}
+.grille{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+.ch{display:flex;align-items:center;justify-content:space-between;min-height:34px;border-bottom:1px solid var(--filet);gap:8px}
+.ch:nth-last-child(-n+2){border-bottom:0}
+.ch label{color:var(--texte-2);font-size:13px}
+.ch .v{font-weight:600;text-align:right;white-space:nowrap}
+.ch .v small{font-weight:400;color:var(--texte-3);font-size:12px;margin-left:3px;font-family:var(--police)}
+.ch .v.vide{color:var(--or-texte);display:inline-flex;align-items:center;gap:4px}
+.chiffres{display:flex;gap:28px;margin-top:10px;align-items:flex-end}
+.chiffres div span{display:block;font-size:12px;color:var(--texte-3)}
+.chiffres .n{font-size:24px;line-height:1.1}
+.chiffres .n small{font-size:12px;color:var(--texte-3);font-weight:500;margin-left:3px;font-family:var(--police)}
+.groupes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.menu{position:absolute;background:#fff;border-radius:14px;box-shadow:var(--ombre-menu);padding:8px;display:none;z-index:20;min-width:230px}
+.menu.ouvert{display:block}
+.menu button{display:flex;width:100%;min-height:36px;align-items:center;gap:10px;padding:0 10px;border:0;background:none;border-radius:9px;text-align:left}
+.menu button:hover{background:var(--surface-3)}
+.annule{display:inline-flex;align-items:center;gap:10px;background:var(--surface-3);border-radius:10px;padding:0 4px 0 12px;min-height:36px;font-size:13px;margin-left:12px;vertical-align:middle}
+/* LISTE */
+.cherche{height:40px;border-radius:11px;background:var(--surface-3);display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--texte-3)}
+.cherche input{flex:1;border:0;background:none;outline:0;min-width:0;font-size:14px}
+.cherche input::placeholder{color:var(--texte-3)}
+.cherche kbd{font:inherit;font-size:12px;background:#fff;border-radius:6px;padding:2px 6px;color:var(--texte-2)}
+.vues{display:flex;align-items:center;gap:8px;flex:none}
+.vues h2{font-size:22px;margin:0 10px 0 4px;white-space:nowrap}
+.vues .puce{min-height:40px;border-radius:20px;padding:0 16px;background:#fff;box-shadow:var(--ombre-posee)}
+.vues .puce.ici{background:var(--nuit);box-shadow:var(--actif-ombre)}
+.seg{display:inline-flex;background:var(--surface-2);border-radius:13px;padding:3px;gap:2px}
+.seg button{min-height:38px;padding:0 14px;border:0;background:none;border-radius:10px;display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--texte-2);white-space:nowrap}
+.seg button.ici{background:var(--nuit);color:#fff;box-shadow:var(--actif-ombre)}.seg button.ici svg{color:var(--or)}
+.filtres{display:flex;align-items:center;gap:8px;flex:none;font-size:13px}
+.filtres .puce{background:none;border:1px solid var(--filet-fort);color:var(--texte-2)}
+.table{flex:1;min-height:0;overflow:auto;padding:6px 10px}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th{white-space:nowrap;height:38px;text-align:left;font-size:12px;font-weight:600;color:var(--texte-3);padding:0 10px;position:sticky;top:0;background:#fff;border-bottom:1px solid var(--filet);z-index:1}
+td{height:40px;padding:0 10px;border-bottom:1px solid var(--filet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--surface-3)}
+td:first-child,th:first-child{padding:0 4px 0 8px}
+.case{width:24px;height:24px;border:0;background:none;padding:4px;display:block}
+.case::before{content:'';display:block;width:16px;height:16px;border:1.5px solid var(--contour-champ);border-radius:5px}
+.nom{display:inline-flex;align-items:center;gap:10px;min-height:28px;color:var(--texte-1);font-weight:600;text-decoration:none;max-width:100%}
+.nom span:last-child{overflow:hidden;text-overflow:ellipsis}
+.dte{text-align:right;font-variant-numeric:tabular-nums}
+td .g2{font-size:13px}
+.appel{display:inline-flex;align-items:center;gap:8px}
+.kan{flex:1;min-height:0;display:none;gap:12px}
+.col{flex:1;min-width:0;background:var(--surface-2);border-radius:20px;padding:14px 8px 8px;display:flex;flex-direction:column}
+.col header{padding:0 8px 10px}
+.col header b{font-family:var(--police-titre);font-size:16px;font-weight:600}
+.col header span{color:var(--texte-2);font-weight:600;margin-left:6px}
+.col header small{display:block;color:var(--texte-2);font-size:12px;margin-top:2px}
+.fiche{background:#fff;border-radius:14px;padding:12px 12px 8px;margin-bottom:8px;box-shadow:0 1px 2px rgba(12,19,53,.06)}
+.fiche .l1{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fiche .l1 a{font-weight:600;color:var(--texte-1);text-decoration:none;min-height:24px;display:inline-block;line-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fiche .l2{font-size:13px;color:var(--texte-2)}
+.fiche .l3{font-size:12px;color:var(--texte-3);margin-bottom:8px}
+.fiche .s{font-size:13px;align-items:flex-start;line-height:1.3}
+.fiche .s::before{margin-top:4px}
+.fiche .pied{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--filet);margin-top:10px;padding-top:8px;font-size:12px;color:var(--texte-2)}
+.fiche .pied b{color:var(--texte-1)}
+.pt{width:24px;height:24px;border:0;background:none;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:var(--texte-3);padding:0;flex:none}
+.col .voir{margin:auto 8px 4px;font-size:13px}
+.hors{width:64px;flex:none;border:1.5px dashed var(--filet-fort);border-radius:20px;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:4px;color:var(--texte-2);font-size:13px;font-weight:600;background:none}
+.hors .n{font-size:16px;color:var(--texte-1)}
+.hors .b{margin-top:8px;background:#fff;box-shadow:var(--ombre-posee)}
+.mode-kanban .table{display:none}.mode-kanban .kan{display:flex}.mode-kanban #bCol{display:none}
+/* TÉLÉPHONE */
+.tcorps{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+.thaut{background:#fff;border-radius:0 0 22px 22px;box-shadow:var(--ombre-posee);padding:10px 12px 14px;flex:none}
+.thaut .l1{display:flex;align-items:center;gap:4px}
+.thaut h1{font-size:20px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b44{min-width:44px;min-height:44px;border-radius:12px;border:0;background:var(--surface-3);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;font-weight:600}
+.b44.nu{background:none}
+.b44.nuit{background:var(--nuit);color:#fff}
+.tpas{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 4px 6px}
+.tpas i{height:6px;border-radius:3px;background:var(--a-venir)}
+.tpas i.fait{background:var(--ok)}.tpas i.ici{background:var(--nuit)}
+.tcarte{padding:14px 16px;border-radius:18px;flex:none}
+.tcarte.nuit{background:var(--nuit);color:#fff}
+.tgr{display:flex;align-items:center;min-height:48px;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--filet);text-align:left;padding:0}
+.tgr:last-child{border-bottom:0}
+.tgr svg{color:var(--texte-3)}
+.pouce{display:flex;gap:8px;padding:10px 12px 16px;background:#fff;box-shadow:0 -6px 20px rgba(12,19,53,.08);border-radius:22px 22px 0 0;flex:none}
+.pouce .b44{flex:1;min-height:52px}
+.pouce .or{background:var(--or);color:var(--nuit);box-shadow:var(--action-ombre);flex:1.4}
+.tvues{scrollbar-width:none;display:flex;gap:8px;overflow:auto;padding:12px 12px 4px;flex:none}
+.tvues .puce{min-height:44px;border-radius:22px;padding:0 16px;background:#fff;box-shadow:var(--ombre-posee)}
+.tvues .puce.ici{background:var(--nuit)}
+.tl{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;border-radius:18px;flex:none}
+.tl .x{flex:1;min-width:0}
+.tl .x div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl .s{font-size:13px}
+</style>
+</head>
+<body>
+<div class="choix" role="group" aria-label="Écran montré">
+  <b>Maquette CRM</b>
+  <button data-e="fiche" aria-pressed="true">Fiche, ordinateur</button>
+  <button data-e="liste" aria-pressed="false">Liste, ordinateur</button>
+  <button data-e="kanban" aria-pressed="false">Par étape, ordinateur</button>
+  <button data-e="tfiche" aria-pressed="false">Fiche, téléphone</button>
+  <button data-e="tliste" aria-pressed="false">Liste, téléphone</button>
+  <small>Données inventées. Ordinateur 1440 × 900, téléphone 390 × 844.</small>
+</div>
+
+<div class="scene">
+<div class="cadre ordi" id="ordi">
+
+ <div class="ecran actif" id="fiche">
+  <div class="bandeau piece">
+   <button class="b icone" aria-label="Retour à la liste" style="background:none"><i data-ic="gauche"></i></button>
+   <div><div class="t" style="font-size:16px">Yasmine El Exemple <span class="g3" style="font-weight:500">· Kénitra</span></div>
+   <div class="p12 g2">Résidentiel · +212 6 00 00 00 01 · WhatsApp au même numéro · suivie par Commercial 1</div></div>
+   <span class="dr etat"><i data-ic="coche" data-t="16"></i>Enregistré</span>
+   <span class="seg" style="background:var(--surface-3)"><button aria-label="Lead précédent"><i data-ic="gauche" data-t="16"></i></button><button style="font-weight:500">12 sur 163</button><button aria-label="Lead suivant"><i data-ic="droite" data-t="16"></i></button></span>
+   <button class="b icone" aria-label="Autres actions : archiver, questionnaire, arrêter la cadence"><i data-ic="points"></i></button>
+  </div>
+  <nav class="rail piece" aria-label="CRM"></nav>
+  <div class="zone">
+   <div class="haut piece">
+    <div class="parcours">
+     <h2 class="t">Contacté</h2> <span class="g2" style="margin-left:8px">étape 2 sur 5 · depuis <b class="f6" style="color:var(--texte-1)">3 jours</b></span>
+     <button class="b petit" id="chg" aria-haspopup="menu" style="margin-left:14px;min-height:36px">Changer l'étape <i data-ic="bas" data-t="14"></i></button>
+     <span class="annule">Passée de Nouveau à Contacté <button class="b petit" style="background:#fff;min-height:28px">Annuler</button></span>
+     <div class="menu" id="menuEtape" role="menu" style="left:250px;top:62px">
+      <button role="menuitem">Nouveau</button><button role="menuitem"><b>Contacté</b>&nbsp;· en cours</button><button role="menuitem">Devis envoyé</button><button role="menuitem">Relance</button><button role="menuitem">Signé…</button><button role="menuitem">Froid…</button>
+     </div>
+     <div class="pas">
+      <div class="fait">Nouveau<small>22 déc.</small></div>
+      <div class="ici">Contacté<small>Vous êtes ici</small></div>
+      <div>Devis envoyé<small>1 devis en brouillon</small></div>
+      <div>Relance</div>
+      <div>Signé</div>
+      <div class="froid">Froid<small>à part du parcours</small></div>
+     </div>
+    </div>
+    <div class="action">
+     <div class="cap">PROCHAINE ACTION</div>
+     <h3 class="t">Rappeler Yasmine</h3>
+     <p><span style="color:#ffb4a0;font-weight:600">En retard de 2 jours</span> · prévu mercredi 23 décembre à 18:30</p>
+     <div class="rangee"><button class="b or" style="flex:2.2"><i data-ic="tel"></i>Appeler</button><button class="b clair" style="min-height:52px;border-radius:12px"><i data-ic="bulle"></i>WhatsApp</button></div>
+     <div class="rangee" style="margin-top:2px"><button class="b clair petit">Fait</button><button class="b clair petit">Reporter</button><button class="b clair petit">Sauter</button><button class="b clair petit">Script d'appel</button></div>
+    </div>
+   </div>
+   <div class="bas2">
+    <div class="fil piece">
+     <div class="tete"><h3 class="t">Le fil du lead</h3><span class="dr"></span>
+      <button class="puce ici">Échanges <b>5</b></button><button class="puce">Notes <b>2</b></button><button class="puce">Appels <b>2</b></button><button class="puce">Tout le détail</button></div>
+     <div class="noter"><input aria-label="Écrire une note" placeholder="Écrire une note… Ctrl + Entrée pour l'enregistrer">
+      <button class="b icone petit" style="background:none" aria-label="Dicter"><i data-ic="micro" data-t="18"></i></button>
+      <button class="b icone petit" style="background:none" aria-label="Joindre un fichier"><i data-ic="trombone" data-t="18"></i></button>
+      <button class="b petit" style="background:#fff;min-height:40px">Journal d'appel</button>
+      <button class="b nuit" style="box-shadow:none">Noter</button></div>
+     <div class="epingle"><i data-ic="epingle" data-t="16"></i><div><b class="f6">Note épinglée</b> · 24 déc.<br>Veut rester sous 60 000 MAD. Décide avec son mari, rappeler après 18:00.</div></div>
+     <div class="suite">
+      <div class="ev"><div class="q">Ven. 25<br>16:50</div><div><div class="ti">Message « premier contact » ouvert dans WhatsApp</div><div class="so"><em>WhatsApp</em> · relu avant l'ouverture · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Ven. 25<br>16:42</div><div><div class="ti">Appel répondu : intéressée, demande un devis avec batterie</div><div class="so">Envoie sa facture d'été ce soir · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Jeu. 24<br>11:05</div><div><div class="ti" dir="auto" style="text-align:left">الزبونة تفضل الاتصال بعد السادسة مساء</div><div class="so">Note · par Commercial 2</div></div></div>
+      <button class="auto"><i data-ic="droite" data-t="14"></i>14 événements automatiques (conception recalculée, champs modifiés)</button>
+      <div class="ev"><div class="q">Mer. 23<br>09:12</div><div><div class="ti">Appel sans réponse : messagerie</div><div class="so">Rappel prévu le lendemain · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Mar. 22<br>15:30</div><div><div class="ti">Maison R+1, toit terrasse dégagé d'après elle. Chauffe-eau électrique.</div><div class="so">Note · par Commercial 1</div></div></div>
+      <div class="ev"><div class="q">Mar. 22<br>14:58</div><div><div class="ti">Lead créé tout seul</div><div class="so">Formulaire du site</div></div></div>
+     </div>
+    </div>
+    <div class="droite">
+     <div class="carte piece">
+      <h3 class="t">Énergie <span>7 sur 10</span></h3>
+      <div class="manque">Il manque pour finir le devis : <button class="lien">facture d'été</button>, <button class="lien">raccordement</button></div>
+      <div class="grille">
+       <div class="ch"><label>Facture d'hiver</label><span class="v n">1 150<small>MAD / mois</small></span></div>
+       <div class="ch"><label>Climatisation</label><span class="v">Oui</span></div>
+       <div class="ch"><label>Facture d'été</label><span class="v vide"><i data-ic="plus" data-t="14"></i>Ajouter</span></div>
+       <div class="ch"><label>Chauffe-eau électrique</label><span class="v">Oui</span></div>
+       <div class="ch"><label>Raccordement</label><span class="v vide"><i data-ic="plus" data-t="14"></i>Ajouter</span></div>
+       <div class="ch"><label>Pompe ou piscine</label><span class="v">Non</span></div>
+       <div class="ch"><label>Batterie souhaitée</label><span class="v">Oui</span></div>
+       <div class="ch"><label>Voiture électrique</label><span class="v vide"><i data-ic="plus" data-t="14"></i>Ajouter</span></div>
+       <div class="ch"><label>Surface du toit</label><span class="v n">90<small>m²</small></span></div>
+       <div class="ch"><label>Présence en journée</label><span class="v">Oui</span></div>
+      </div>
+     </div>
+     <div class="carte piece">
+      <div style="display:flex;align-items:center;gap:8px"><h3 class="t">Devis et conception</h3><span class="dr"></span><button class="b petit">Devis auto</button><button class="b petit">Calepinage</button></div>
+      <div class="chiffres">
+       <div><span>Puissance</span><b class="n">5,7<small>kWc</small></b></div>
+       <div><span>Panneaux</span><b class="n">10</b></div>
+       <div><span>Devis</span><b class="n">1<small>en brouillon</small></b></div>
+       <div class="p12 g3" style="margin-left:auto;text-align:right;max-width:150px">La même puissance que sur le devis : une seule valeur.</div>
+      </div>
+     </div>
+     <div class="carte piece">
+      <div style="display:flex;align-items:center"><h3 class="t">Le reste de la fiche</h3><button class="lien dr p13">Tout ouvrir</button></div>
+      <div class="groupes">
+       <button class="puce">Contact et adresse <b>4 / 9</b></button><button class="puce">Origine et suivi <b>5 / 8</b></button><button class="puce">Toit et site <b>2 / 14</b></button><button class="puce">Visite <b>0</b></button><button class="puce">Documents <b>1</b></button><button class="puce">Détails résidentiels <b>0 / 11</b></button>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <div class="ecran" id="liste">
+  <div class="bandeau piece">
+   <div class="t" style="font-size:18px">Leads</div><span class="g2 p13">Dimanche 27 décembre</span>
+   <span class="dr"></span>
+   <div class="cherche" style="width:420px"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"><kbd>Ctrl K</kbd></div>
+   <span class="etat"><i data-ic="coche" data-t="16"></i>Tout est à jour · 08:41</span>
+   <button class="b icone" aria-label="Importer, exporter, doublons, archivés, saisie express"><i data-ic="points"></i></button>
+   <button class="b nuit"><i data-ic="plus" data-t="18"></i>Nouveau lead</button>
+  </div>
+  <nav class="rail piece" aria-label="CRM"></nav>
+  <div class="zone">
+   <div class="vues">
+    <h2 class="t">163 leads à traiter</h2>
+    <button class="puce ici">À traiter <b>163</b></button>
+    <button class="puce"><span class="s retard"></span>En retard <b style="color:var(--regler)">41</b></button>
+    <button class="puce"><span class="s jour"></span>Aujourd'hui <b>12</b></button>
+    <button class="puce"><span class="s rien"></span>Rien de prévu <b>27</b></button>
+    <button class="puce">Mes leads <b>97</b></button>
+    <button class="puce">Autres listes <i data-ic="bas" data-t="14"></i></button>
+    <span class="dr"></span>
+    <span class="seg"><button id="bTab" class="ici"><i data-ic="liste" data-t="18"></i>Liste</button><button id="bKan"><i data-ic="colonnes" data-t="18"></i>Par étape</button><button>Autres vues <i data-ic="bas" data-t="14"></i></button></span>
+   </div>
+   <div class="filtres">
+    <button class="puce">Étape <i data-ic="bas" data-t="14"></i></button><button class="puce">Responsable <i data-ic="bas" data-t="14"></i></button><button class="puce">Canal <i data-ic="bas" data-t="14"></i></button><button class="puce">Type <i data-ic="bas" data-t="14"></i></button><button class="puce">Ville <i data-ic="bas" data-t="14"></i></button>
+    <span class="g2" style="margin-left:8px">Tri : la plus urgente d'abord</span>
+    <span class="dr g2">1 041 fiches masquées : Froid, Archivées, Signé</span><button class="lien">Tout montrer</button>
+    <button class="puce" id="bCol" style="margin-left:8px">Colonnes</button>
+   </div>
+   <div class="table piece">
+    <table>
+     <colgroup><col style="width:36px"><col style="width:222px"><col style="width:112px"><col style="width:118px"><col style="width:270px"><col style="width:196px"><col style="width:140px"><col style="width:112px"><col></colgroup>
+     <thead><tr><th><button class="case" aria-label="Tout cocher"></button></th><th>Nom</th><th>Ville</th><th>Étape</th><th>Prochaine action</th><th>Téléphone</th><th>Responsable</th><th class="dte">Facture d'hiver</th><th class="dte">Dernier contact</th></tr></thead>
+     <tbody id="lignes"></tbody>
+    </table>
+   </div>
+   <div class="kan" id="kan"></div>
+  </div>
+ </div>
+</div>
+
+<div class="cadre tel" id="tel" style="display:none">
+ <div class="ecran" id="tfiche">
+  <div class="thaut">
+   <div class="l1"><button class="b44 nu" aria-label="Retour à la liste"><i data-ic="gauche"></i></button><h1 class="t">Yasmine El Exemple</h1><span class="etat"><i data-ic="coche" data-t="16"></i></span><button class="b44 nu" aria-label="Lead suivant"><i data-ic="droite"></i></button></div>
+   <div class="g2 p13" style="margin-left:48px">Kénitra · Résidentiel · +212 6 00 00 00 01</div>
+   <div class="tpas"><i class="fait"></i><i class="ici"></i><i></i><i></i><i></i></div>
+   <button class="b44" style="width:100%;justify-content:space-between;background:none;padding:0 4px"><span><b class="t" style="font-size:18px">Contacté</b> <span class="g2 p13" style="font-weight:400">· étape 2 sur 5 · depuis 3 jours</span></span><i data-ic="bas" data-t="18"></i></button>
+  </div>
+  <div class="tcorps">
+   <div class="tcarte nuit"><div class="p12" style="font-weight:700;letter-spacing:.08em;color:var(--or)">PROCHAINE ACTION</div><div class="t" style="font-size:18px;margin:4px 0 2px">Rappeler Yasmine</div><div class="p13" style="color:var(--nuit-detail)"><span style="color:#ffb4a0;font-weight:600">En retard de 2 jours</span> · prévu mer. 23 à 18:30</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="b44" style="flex:1;background:rgba(255,255,255,.1);color:#fff">Fait</button><button class="b44" style="flex:1;background:rgba(255,255,255,.1);color:#fff">Reporter</button><button class="b44" style="flex:1;background:rgba(255,255,255,.1);color:#fff">Script</button></div></div>
+   <div class="epingle" style="margin:0"><i data-ic="epingle" data-t="16"></i><div><b class="f6">Note épinglée</b> · 24 déc.<br>Veut rester sous 60 000 MAD. Décide avec son mari, rappeler après 18:00.</div></div>
+   <div class="tcarte piece"><div class="p12 g3">Dernier appel · ven. 25 à 16:42</div><div class="f6">Intéressée, demande un devis avec batterie</div><div class="p13 g2">Envoie sa facture d'été ce soir</div></div>
+   <div class="tcarte piece" style="padding:4px 16px">
+    <button class="tgr"><span class="f6">Énergie</span><span class="p13" style="color:var(--or-texte);font-weight:600">7 sur 10 · 2 manquent</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><span class="f6">Le fil</span><span class="p13 g2">2 notes, 2 appels, 1 message</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><span class="f6">Devis et conception</span><span class="p13 g2">5,7 kWc · 1 brouillon</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><span class="f6">Contact et adresse</span><span class="p13 g2">4 sur 9</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><span class="f6">Origine et suivi</span><span class="p13 g2">5 sur 8</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+    <button class="tgr"><span class="f6">Toit, visite, documents</span><span class="p13 g2">3 remplis</span><span class="dr"><i data-ic="droite" data-t="18"></i></span></button>
+   </div>
+  </div>
+  <div class="pouce"><button class="b44"><i data-ic="crayon" data-t="20"></i>Note</button><button class="b44"><i data-ic="bulle" data-t="20"></i>WhatsApp</button><button class="b44 or"><i data-ic="tel" data-t="20"></i>Appeler</button></div>
+ </div>
+
+ <div class="ecran" id="tliste">
+  <div class="thaut">
+   <div class="l1" style="padding-left:6px"><h1 class="t">Leads</h1><button class="b44 nuit"><i data-ic="plus" data-t="18"></i>Nouveau</button></div>
+   <div class="cherche" style="height:44px;margin-top:10px"><i data-ic="loupe" data-t="18"></i><input aria-label="Chercher" placeholder="Nom, téléphone, ville…"></div>
+  </div>
+  <div class="tvues"><button class="puce ici">À traiter <b>163</b></button><button class="puce"><span class="s retard"></span>En retard <b style="color:var(--regler)">41</b></button><button class="puce"><span class="s jour"></span>Aujourd'hui <b>12</b></button><button class="puce">Filtres</button></div>
+  <div class="tcorps" id="tcartes"></div>
+ </div>
+</div>
+</div>
+
+<script>
+// Icônes au trait (24 px, trait 1,8, bouts ronds), comme les maquettes approuvées.
+const IC={tel:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+bulle:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',gauche:'<path d="m15 18-6-6 6-6"/>',droite:'<path d="m9 18 6-6-6-6"/>',bas:'<path d="m6 9 6 6 6-6"/>',coche:'<path d="M20 6 9 17l-5-5"/>',
+points:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',loupe:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',plus:'<path d="M5 12h14M12 5v14"/>',
+soleil:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+gens:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+liste:'<path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13"/>',colonnes:'<path d="M6 5v11M12 5v6M18 5v14"/>',barres:'<path d="M12 20V10M18 20V4M6 20v-4"/>',
+micro:'<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
+trombone:'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+epingle:'<path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+doc:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v5h6M8 13h8M8 17h6"/>',crayon:'<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'};
+const ic=(n,t=20,w=1.8)=>`<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+document.querySelectorAll('i[data-ic]').forEach(e=>e.outerHTML=ic(e.dataset.ic,+e.dataset.t||20));
+document.querySelectorAll('.rail').forEach(r=>r.innerHTML=[['soleil','Ma file'],['gens','Leads',1],['barres','Cockpit'],['doc','Devis']].map(x=>`<a href="#" class="${x[2]?'ici':''}">${ic(x[0],22,x[2]?2:1.8)}${x[1]}</a>`).join('')+`<a href="#" class="bas">${ic('points',22)}Plus</a>`);
+
+// Données inventées : aucun vrai client, aucun vrai numéro.
+const N=['Yasmine El Exemple','Omar Démonstration','Société Modèle SARL','Salma Fictive','Hicham Essai','Nadia Spécimen','Ferme Exemple du Gharb','Karim Illustratif-Benexemple','Imane Échantillon','Atelier Maquette','Mehdi Prototype','Zineb Gabarit','Anas Brouillon','Hôtel Factice','Soukaina Témoin','Rachid Simulé','Lina Postiche','Youssef Canevas','Coopérative Exemple','Sara Esquisse'];
+const V=['Kénitra','Rabat','Casablanca','Témara','Salé','Kénitra','Sidi Slimane','Mohammédia','Rabat','Tanger','Fès','Meknès','Agadir','Marrakech','Kénitra','El Jadida','Rabat','Oujda','Berkane','Tétouan'];
+const E=['Contacté','Devis envoyé','Contacté','Nouveau','Relance','Nouveau','Contacté','Devis envoyé','Contacté','Relance','Devis envoyé','Contacté','Relance','Devis envoyé','Nouveau','Contacté','Relance','Contacté','Nouveau','Contacté'];
+const TY=['Résidentiel','Résidentiel','Commerce','Résidentiel','Résidentiel','Résidentiel','Pompage agricole','Résidentiel','Résidentiel','Industrie','Résidentiel','Résidentiel','Résidentiel','Commerce','Résidentiel','Résidentiel','Résidentiel','Résidentiel','Pompage agricole','Résidentiel'];
+const G={'Nouveau':'Premier appel','Contacté':'Rappeler','Devis envoyé':'Relancer le devis','Relance':'Rappeler'};
+const F=['1 150','2 400','18 600','','900','','','1 700','1 300','7 200','2 050','','1 480','41 000','','980','1 620','','','1 240'];
+const K=['5,7 kWc','9,1 kWc','62 kWc','','4,3 kWc','','','6,8 kWc','','28 kWc','8,0 kWc','','5,2 kWc','120 kWc','','','6,1 kWc','','',''];
+const J=[2,7,6,5,5,4,4,4,3,3,3,3,2,2,2,2,2,1,1,1];
+const TEINTES=[['#e7ecfb','#22347a'],['#fbeede','#7a4a12'],['#e3f3ea','#17563d'],['#f6e6ef','#7a2452'],['#e6f1f6','#1d5266'],['#efeaf9','#48307e']];
+const av=(n,c='')=>{const t=TEINTES[[...n].reduce((a,x)=>a+x.charCodeAt(0),0)%6];return `<span class="av ${c}" style="background:${t[0]};color:${t[1]}">${n.split(' ').map(x=>x[0]).slice(0,2).join('')}</span>`};
+const R=['Commercial 1','Commercial 2'];
+const L=N.map((n,i)=>({n,v:V[i],e:E[i],ty:TY[i],s:'retard',a:G[E[i]],d:`En retard de ${J[i]} jour${J[i]>1?'s':''}`,r:R[i%2],f:F[i],k:K[i],t:'+212 6 00 00 00 '+String(i+1).padStart(2,'0'),c:(i?22-J[i]:25)+' déc.',j:J[i]}));
+L.sort((x,y)=>y.j-x.j);
+const M=[['Exemple Un','Rabat','Nouveau','jour','Premier appel','Aujourd\'hui'],['Exemple Deux','Salé','Contacté','jour','Rappeler','Aujourd\'hui à 15:00'],['Exemple Trois','Fès','Devis envoyé','plus','Relancer le devis','Mardi'],['Exemple Quatre','Agadir','Relance','plus','Rappeler','Jeudi'],['Exemple Cinq','Tanger','Nouveau','rien','','Rien de prévu'],['Exemple Six','Oujda','Contacté','rien','','Rien de prévu'],['Exemple Sept','Meknès','Devis envoyé','jour','Relancer le devis','Aujourd\'hui'],['Exemple Huit','Témara','Relance','rien','','Rien de prévu']].map((m,i)=>({n:m[0],v:m[1],e:m[2],s:m[3],a:m[4],d:m[5],k:'',ty:'Résidentiel',r:R[i%2]}));
+const pa=l=>`<span class="s ${l.s}">${l.d}</span>${l.a?` <span class="g2">· ${l.a}</span>`:''}`;
+const vide='<span class="g3">—</span>';
+document.getElementById('lignes').innerHTML=L.slice(0,17).map(l=>`<tr><td><button class="case" aria-label="Cocher ${l.n}"></button></td><td><a class="nom" href="#" data-ouvre>${av(l.n)}<span>${l.n}</span></a></td><td>${l.v}</td><td>${l.e}</td><td>${pa(l)}</td><td><span class="appel"><span style="font-variant-numeric:tabular-nums">${l.t}</span><button class="pt" style="background:var(--surface-3);color:var(--texte-1)" aria-label="Appeler ${l.n}">${ic('tel',14)}</button></span></td><td><span class="appel">${av(l.r,'mini nuit')}${l.r}</span></td><td class="dte">${l.f?`<span class="n">${l.f.replace(' ','&nbsp;')}</span> <span class="g3 p12">MAD</span>`:vide}</td><td class="dte g2">${l.c}</td></tr>`).join('');
+const etapes=['Nouveau','Contacté','Devis envoyé','Relance'], nb=[31,58,34,40], rt=[7,16,10,8];
+const carte=l=>`<div class="fiche"><div class="l1"><a href="#" data-ouvre>${l.n}</a><button class="pt" aria-label="Déplacer ${l.n} vers une autre étape" title="Déplacer vers…">${ic('points',18)}</button></div><div class="l3">${l.v} · ${l.ty}${l.k?' · '+l.k:''}</div><span class="s ${l.s}"><span>${l.d}${l.a?`<span class="g2" style="font-weight:400"> · ${l.a.toLowerCase()}</span>`:''}</span></span><div class="pied"><span>${l.k?'Devis <b>en brouillon</b>':'Devis <b>à faire</b>'}</span>${av(l.r,'mini nuit')}</div></div>`;
+document.getElementById('kan').innerHTML=etapes.map((e,i)=>{const c=L.filter(l=>l.e===e).slice(0,2).concat(M.filter(l=>l.e===e));return `<div class="col"><header><b>${e}</b><span>${nb[i]}</span><small>${rt[i]} en retard</small></header>${c.map(carte).join('')}<button class="lien voir">Voir les ${nb[i]-c.length} suivantes</button></div>`}).join('')
+ +`<button class="hors" aria-label="Signé, hors de cette liste, ouvrir">Signé<span class="n">14</span><span class="b icone petit">${ic('droite',16)}</span></button><button class="hors" aria-label="Froid, hors de cette liste, ouvrir">Froid<span class="n">702</span><span class="b icone petit">${ic('droite',16)}</span></button>`;
+document.getElementById('tcartes').innerHTML=`<div class="p13 g2" style="padding:0 4px;display:flex;align-items:center;gap:8px;flex:none">1 041 fiches masquées <button class="lien" style="min-height:44px">Tout montrer</button></div>`+L.slice(0,8).map(l=>`<div class="tl piece">${av(l.n)}<div class="x"><div class="f6">${l.n}</div><div class="p13 g2">${l.v} · ${l.e}</div><div><span class="s ${l.s}">${l.d}</span></div></div><button class="b44" aria-label="WhatsApp">${ic('bulle',20)}</button><button class="b44" aria-label="Appeler">${ic('tel',20)}</button></div>`).join('');
+
+const ordi=document.getElementById('ordi'), tel=document.getElementById('tel'), liste=document.getElementById('liste');
+function montre(e){
+  if(!['fiche','liste','kanban','tfiche','tliste'].includes(e))e='fiche';
+  document.querySelectorAll('.choix button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));
+  document.querySelectorAll('.ecran').forEach(x=>x.classList.remove('actif'));
+  const t=e[0]==='t';
+  ordi.style.display=t?'none':''; tel.style.display=t?'':'none';
+  document.getElementById(e==='kanban'?'liste':e).classList.add('actif');
+  liste.classList.toggle('mode-kanban',e==='kanban');
+  document.getElementById('bKan').classList.toggle('ici',e==='kanban');document.getElementById('bTab').classList.toggle('ici',e!=='kanban');
+  echelle();
+}
+function echelle(){const k=Math.min(1,(innerWidth-32)/1440);ordi.style.transform=`scale(${k})`;ordi.style.marginBottom=(900*(k-1))+'px'}
+document.querySelectorAll('.choix button').forEach(b=>b.onclick=()=>montre(b.dataset.e));
+document.getElementById('bKan').onclick=()=>montre('kanban');
+document.getElementById('bTab').onclick=()=>montre('liste');
+document.addEventListener('click',ev=>{
+  const m=document.getElementById('menuEtape');
+  if(ev.target.closest('#chg')||ev.target.closest('.pas div')){m.classList.toggle('ouvert');return}
+  m.classList.remove('ouvert');
+  if(ev.target.closest('[data-ouvre]')){ev.preventDefault();montre('fiche')}
+});
+addEventListener('resize',echelle);
+montre('fiche');
+</script>
+</body>
+</html>

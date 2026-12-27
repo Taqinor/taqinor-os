@@ -1,0 +1,64 @@
+/* Jetons communs aux maquettes du CRM (fiche et liste ; suivi et relances).
+   Une seule source pour les deux sessions : tout désaccord se règle ici.
+   Valeurs recopiées de la famille déjà approuvée par le fondateur :
+   docs/audits/l5-calepinage/maquettes-v2/LANGAGE.md et
+   frontend/src/styles/chantiers/60-jetons-v2.css. Variables seulement. */
+:root {
+  /* Fonds et surfaces */
+  --fond: #f5f4f0;            /* papier chaud, fond de page */
+  --surface: #ffffff;         /* pièces flottantes */
+  --surface-2: #ebe9e2;       /* pistes, colonnes, fonds de champ */
+  --surface-3: #f5f4f0;       /* fond de champ dans une pièce blanche */
+  --a-venir: #e3e0d6;         /* trait d'étape pas encore atteinte */
+
+  /* Texte : trois niveaux, tous à 4,5:1 au moins sur blanc */
+  --texte-1: #0c1335;
+  --texte-2: #4a5072;
+  --texte-3: #656b8c;
+  --filet: rgba(12, 19, 53, 0.10);
+  --filet-fort: rgba(12, 19, 53, 0.14);
+  --contour-champ: #8a8fa8;   /* contour d'un champ : 3:1 au moins */
+
+  /* Bleu nuit : l'actif. Or : l'action suivante, une seule par écran */
+  --nuit: #0c1335;
+  --nuit-texte: #ffffff;
+  --nuit-detail: #c7cce3;
+  --or: #e2b54a;
+  --or-trait: #c99a2b;
+  --or-texte: #8a6a12;
+  --actif-ombre: 0 6px 14px rgba(12, 19, 53, 0.28);
+  --action-ombre: 0 8px 20px rgba(201, 154, 43, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+
+  /* Couleurs de sens, toujours avec un mot ou un signe */
+  --ok: #1e7a57;              /* fait, gagné */
+  --regler: #c2410c;          /* en retard, à régler */
+  --surveiller-fond: #fbf6e6; /* à surveiller, manque */
+  --surveiller-filet: #efdfae;
+  --surveiller-texte: #5b4a12;
+  --lien: #1f4fd8;            /* lien, aujourd'hui */
+
+  /* Relief : la lumière, pas les traits */
+  --ombre-posee: 0 8px 24px rgba(12, 19, 53, 0.07), 0 1px 2px rgba(12, 19, 53, 0.06);
+  --ombre-menu: 0 18px 48px rgba(12, 19, 53, 0.22);
+
+  /* Rayons */
+  --r-puce: 10px;
+  --r-bouton: 11px;
+  --r-tuile: 14px;
+  --r-entete: 16px;
+  --r-panneau: 20px;
+  --r-carte: 22px;
+
+  /* Polices : Archivo pour titres et chiffres, Hanken Grotesk pour l'interface */
+  --police-titre: 'Archivo', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --police: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  /* Échelle : 12 légendes, 13 étiquettes, 14 texte, 16 saisies, 18 titre de carte, 24 titre d'étape */
+  --t-12: 12px; --t-13: 13px; --t-14: 14px; --t-16: 16px; --t-18: 18px; --t-24: 24px;
+
+  /* Coque */
+  --marge: 16px;
+  --bandeau: 56px;
+  --rail: 76px;
+  --cible: 44px;              /* au doigt ; 24 px au moins à la souris */
+  --bouton-action: 52px;
+}
