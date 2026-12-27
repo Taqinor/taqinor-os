@@ -89,3 +89,76 @@ export function fusionnerLignes(donnees, idsRemplaces, servies, bornes) {
   const count = results.filter((e) => !e.exemple).length
   return { ...donnees, count, resume, results }
 }
+
+/* La file du cockpit (« À faire aujourd'hui ») suit la même règle : après un
+   geste, la touche vient de sa réponse et ses sœurs de la relecture du SEUL
+   lead. La liste n'y est pas une période mais un segment (`all` / `tomorrow` /
+   `week`) et ses compteurs sont le bloc `file` du serveur. */
+
+const RANG_PRIORITE = { haute: 0, normale: 1, basse: 2 }
+const rangPriorite = (e) => RANG_PRIORITE[e.lead_priorite] ?? RANG_PRIORITE.normale
+
+/** Le tri de la file du cockpit (`cadence_selectors.trier_file_du_jour`) : jour,
+ *  heure (sans heure en dernier), priorité, score décroissant, `ordre`. */
+export function comparerLignesFile(a, b) {
+  if (a.due_date !== b.due_date || a.due_at !== b.due_at) return comparerLignes(a, b)
+  const priorite = rangPriorite(a) - rangPriorite(b)
+  if (priorite !== 0) return priorite
+  const score = (b.lead_score ?? -Infinity) - (a.lead_score ?? -Infinity)
+  return score || comparerLignes(a, b)
+}
+
+const jourPlus = (jour, n) => new Date(Date.parse(`${jour}T00:00:00Z`) + n * 86400000)
+  .toISOString().slice(0, 10)
+
+/** Les segments (clés du bloc `file`) où une touche se trouve — la règle de
+ *  `cadence_selectors.relance_etapes_dues` : à faire seulement ; une tâche est
+ *  « maintenant » quelle que soit sa date, et nulle part ailleurs. */
+function segmentsFile(etape, today) {
+  if (etape.statut !== 'a_faire') return []
+  const jour = etape.due_date
+  if (etape.est_tache) return ['maintenant']
+  if (jour <= today) return ['maintenant']
+  const segments = []
+  if (jour === jourPlus(today, 1)) segments.push('demain')
+  if (jour <= jourPlus(today, 7)) segments.push('semaine')
+  return segments
+}
+
+const CLE_DU_SCOPE = { all: 'maintenant', tomorrow: 'demain', week: 'semaine' }
+
+/** Fusionne dans la file `{ etapes, file, scope }` les touches que le serveur
+ *  vient de rendre ; renvoie une nouvelle file. `idsRemplaces` : comme
+ *  `fusionnerLignes`. Les compteurs de `file` restent ceux du serveur : on leur
+ *  applique le seul delta des lignes remplacées ou entrées dans la liste. Une
+ *  touche d'un AUTRE segment, jamais affichée, n'est pas connue avant le geste :
+ *  elle ne bouge aucun compteur (la prochaine lecture entière les redit). */
+export function fusionnerFile(liste, idsRemplaces, servies, today) {
+  const cle = CLE_DU_SCOPE[liste.scope]
+  const recues = (Array.isArray(servies) ? servies : []).filter((e) => e?.id != null)
+  const idsRecus = new Set(recues.map((e) => e.id))
+  const remplacee = (e) => idsRemplaces.has(e.id) || idsRecus.has(e.id)
+  const sorties = liste.etapes.filter(remplacee)
+  const idsSorties = new Set(sorties.map((e) => e.id))
+  const ajoutees = recues.filter((e) => segmentsFile(e, today).includes(cle))
+  const lignes = [...liste.etapes.filter((e) => !remplacee(e)), ...ajoutees]
+  // PEM21 — la fiche d'exemple reste en tête, hors de tout compteur.
+  const etapes = [
+    ...lignes.filter((e) => e.exemple),
+    ...lignes.filter((e) => !e.exemple).sort(comparerLignesFile),
+  ]
+  if (!liste.file) return { ...liste, etapes }
+  const file = { ...liste.file }
+  const bouger = (compteur, delta) => {
+    if (typeof file[compteur] === 'number') file[compteur] = Math.max(0, file[compteur] + delta)
+  }
+  sorties.filter((e) => !e.exemple)
+    .forEach((e) => segmentsFile(e, today).forEach((s) => bouger(s, -1)))
+  recues.filter((e) => !e.exemple && (idsSorties.has(e.id) || ajoutees.includes(e)))
+    .forEach((e) => {
+      segmentsFile(e, today).forEach((s) => bouger(s, 1))
+      // Une touche affichée que le serveur rend « faite » compte comme traitée.
+      if (e.statut === 'fait' && idsSorties.has(e.id)) bouger('traitees_aujourdhui', 1)
+    })
+  return { ...liste, etapes, file }
+}

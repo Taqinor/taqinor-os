@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest'
 import {
   render, screen, cleanup, waitFor, fireEvent, within,
 } from '@testing-library/react'
@@ -500,8 +500,155 @@ describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
   })
 })
 
-// Après un geste, la file se relit 1 s plus tard (`setTimeout` du widget). Si le
+// Après un geste, la fiche se relit 1 s plus tard (`setTimeout` du widget). Si le
 // dernier test finit avant, cette relecture part quand l'environnement du test
 // est déjà démonté (« window is not defined », erreur non rattrapée qui rougit
 // la suite par intermittence). On laisse donc passer ce délai avant de rendre la main.
 afterAll(() => new Promise((resolve) => { setTimeout(resolve, 1100) }))
+
+/* Un geste ne relit que SA fiche (`?lead=`). Le faux serveur ci-dessous tient
+   l'état des touches : la file fusionnée à l'écran doit être la même que celle
+   qu'une relecture complète du même état afficherait. */
+const jourPlus = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' })
+  .format(new Date(Date.now() + n * 24 * 60 * 60 * 1000))
+
+function fauxServeur() {
+  const touche = (modele, plus, heure, surcharge = {}) => ({
+    ...modele, statut: 'a_faire', due_date: jourPlus(plus),
+    due_at: `${jourPlus(plus)}T${heure}:00:00Z`, overdue: plus < 0, ...surcharge,
+  })
+  const etat = {
+    traitees: 2,
+    touches: [
+      touche(APPEL, 0, '09', { lead: 101, lead_nom: 'Client Test A' }),
+      touche(APPEL, 3, '09', {
+        id: 7001, lead: 101, lead_nom: 'Client Test A', libelle: 'Relance suivante', ordre: 9,
+      }),
+      touche(MESSAGE_JOIGNABLE, 0, '10', { lead: 102, lead_nom: 'Client Test B' }),
+      touche(TACHE, 0, '11', { lead: 103, lead_nom: 'Client Test C' }),
+    ],
+  }
+  const segment = (scope) => etat.touches.filter((e) => e.statut === 'a_faire' && ({
+    all: e.due_date <= jourPlus(0) || e.est_tache,
+    tomorrow: e.due_date === jourPlus(1) && !e.est_tache,
+    week: e.due_date > jourPlus(0) && e.due_date <= jourPlus(7) && !e.est_tache,
+  })[scope]).sort((a, b) => a.due_at.localeCompare(b.due_at))
+  const lire = (params) => {
+    if (params.lead) {
+      const results = etat.touches.filter((e) => e.lead === params.lead).map((e) => ({ ...e }))
+      return Promise.resolve({ data: { count: results.length, results } })
+    }
+    return Promise.resolve(reponse(segment(params.scope).map((e) => ({ ...e })), {
+      maintenant: segment('all').length, demain: segment('tomorrow').length,
+      semaine: segment('week').length, traitees_aujourdhui: etat.traitees,
+    }))
+  }
+  const changer = (id, champs) => {
+    const e = etat.touches.find((t) => t.id === id)
+    Object.assign(e, champs)
+    return Promise.resolve({ data: { ...e } })
+  }
+  // La clôture fait naître une touche due AUJOURD'HUI, avant toutes les autres.
+  const NEE = 7002
+  const clore = (id, statut) => {
+    etat.touches.push(touche(MESSAGE_JOIGNABLE, 0, '08', {
+      id: NEE, lead: 101, lead_nom: 'Client Test A', libelle: 'Message né du geste',
+    }))
+    if (statut === 'fait') etat.traitees += 1
+    return changer(id, { statut })
+  }
+  crmApi.getRelanceEtapesDues.mockImplementation(lire)
+  crmApi.marquerRelanceEtapeFait.mockImplementation((id) => clore(id, 'fait'))
+  crmApi.marquerRelanceEtapeSautee.mockImplementation((id) => clore(id, 'sautee'))
+  // Reporter décale aussi la touche suivante du même dossier.
+  crmApi.reporterRelanceEtape.mockImplementation((id) => {
+    changer(7001, { due_date: jourPlus(4), due_at: `${jourPlus(4)}T09:00:00Z` })
+    return changer(id, { due_date: jourPlus(1), due_at: `${jourPlus(1)}T09:00:00Z` })
+  })
+  crmApi.annulerRelanceEtape.mockImplementation((id) => {
+    etat.touches = etat.touches.filter((t) => t.id !== NEE)
+    etat.traitees -= 1
+    return changer(id, { statut: 'a_faire' })
+  })
+}
+
+/** Ce que la file affiche : les lignes dans l'ordre, et tous ses comptes. */
+const affichage = () => ({
+  lignes: screen.getAllByTestId('relance-etape-row').map((r) => r.textContent),
+  comptes: screen.getAllByRole('radio').map((r) => r.textContent),
+  progression: screen.getByTestId('file-progression').textContent,
+})
+const lecturesEntieres = () => crmApi.getRelanceEtapesDues.mock.calls
+  .filter(([params]) => !params.lead)
+const lecturesDeFiche = () => crmApi.getRelanceEtapesDues.mock.calls
+  .filter(([params]) => params.lead).map(([params]) => params)
+
+const A = { lead_nom: 'Client Test A' }
+let avantAnnuler = null
+const faireA = () => { cliquer(A, 'Fait'); choisir('Client joint'); choisir('Confirmer') }
+
+describe('« À faire aujourd\'hui » — un geste relit la seule fiche, jamais toute la file', () => {
+  // Les blocs précédents laissent des relectures différées en vol : on les
+  // laisse partir avant de compter.
+  beforeAll(() => new Promise((resolve) => { setTimeout(resolve, 1100) }))
+
+  it.each([
+    ['« Fait »', async () => { faireA() }, 'Faite'],
+    ['« Sauter »', async () => { cliquer(A, 'Sauter'); choisir('Confirmer') }, 'Sautée'],
+    ['« Reporter »', async () => {
+      cliquer(A, 'Reporter')
+      fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: jourPlus(1) } })
+      choisir('Confirmer')
+    }, null],
+    ['« Annuler »', async () => {
+      faireA()
+      const liste = await screen.findByTestId('cad50-annuler-liste')
+      await screen.findByText(/Message né du geste/, {}, { timeout: 3000 })
+      crmApi.getRelanceEtapesDues.mockClear()
+      avantAnnuler = affichage()
+      fireEvent.click(within(liste).getByRole('button', { name: 'Annuler' }))
+    }, null],
+  ])('après %s : aucune relecture entière, et la même file qu\'une relecture complète', async (_, geste, mention) => {
+    fauxServeur()
+    mount()
+    await attendreListe()
+    avantAnnuler = null
+    const avant = affichage()
+    crmApi.getRelanceEtapesDues.mockClear()
+    await geste()
+    await waitFor(() => expect(lecturesDeFiche()).toEqual([{ lead: 101 }]), { timeout: 3000 })
+    // Au-delà d'une seconde : aucune relecture différée ne part non plus.
+    await new Promise((resolve) => { setTimeout(resolve, 1200) })
+    expect(lecturesEntieres()).toEqual([])
+    const fusionne = affichage()
+    expect(fusionne.lignes).not.toEqual((avantAnnuler ?? avant).lignes)
+    // La ligne traitée garde son « Annuler ».
+    if (mention) {
+      expect(screen.getByTestId('cad50-annuler-liste')).toHaveTextContent(`Client Test A — ${mention}`)
+    } else {
+      expect(screen.queryByTestId('cad50-annuler-liste')).not.toBeInTheDocument()
+    }
+    cleanup()
+    mount()
+    await attendreListe()
+    expect(fusionne).toEqual(affichage())
+  })
+
+  it('une relecture de fiche en échec ne vide pas la file : les lignes restent, « Réessayer » relit tout', async () => {
+    fauxServeur()
+    mount()
+    await attendreListe()
+    crmApi.getRelanceEtapesDues.mockClear()
+    crmApi.getRelanceEtapesDues.mockRejectedValueOnce(new Error('réseau'))
+    faireA()
+    expect(await screen.findByTestId('file-pas-a-jour', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText('Client Test B')).toBeInTheDocument()
+    expect(screen.getByText('Client Test C')).toBeInTheDocument()
+    expect(lecturesEntieres()).toEqual([])
+    choisir('Réessayer')
+    await screen.findByText(/Message né du geste/, {}, { timeout: 3000 })
+    expect(lecturesEntieres()).toEqual([[{ scope: 'all' }]])
+    expect(screen.queryByTestId('file-pas-a-jour')).not.toBeInTheDocument()
+  })
+})
+
