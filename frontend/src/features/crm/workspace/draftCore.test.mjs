@@ -444,6 +444,15 @@ test('champs mis en cause — un champ sans groupe est seul ; un refus sans cham
   }
 })
 
+test('champs mis en cause — un nom inconnu de la fiche désigne les champs personnalisés, s\'ils sont partis', () => {
+  const envoyes = ['custom_data', 'note']
+  assert.deepEqual(champsMisEnCause({ profondeur_essai: REFUS, error: { code: 'validation_error' } }, envoyes), ['custom_data'])
+  assert.deepEqual(champsMisEnCause({ profondeur_essai: REFUS }, ['note']), [])
+  for (const rien of [{ detail: 'Verrouillé.' }, { non_field_errors: REFUS }, { error: {} }, { code: 'conflit_version' }, { ville: REFUS }]) {
+    assert.deepEqual(champsMisEnCause(rien, envoyes), [])
+  }
+})
+
 // L5F-137 — un champ mis de côté attend un vrai changement de la saisie, ou de son groupe.
 test('champ mis de côté — retenu tant que rien ne change ; un nombre égal écrit autrement est une correction', () => {
   const saisi = { gps_lat: '33.5731100', gps_lng: '-7.5', note: 'a' }
@@ -454,4 +463,25 @@ test('champ mis de côté — retenu tant que rien ne change ; un nombre égal �
   assert.deepEqual(clesRetenues(reducer(s, { type: 'SET_FIELD', key: 'note', value: 'b' })), cles)
   assert.deepEqual(clesRetenues(reducer(s, { type: 'SET_FIELD', key: 'gps_lat', value: '33.57311' })), [])
   assert.deepEqual(clesRetenues(reducer(s, { type: 'ABANDONNER' })), [])
+})
+
+test('création — ville retapée après un rattachement : le rattachement tombe, à l\'écran comme dans la charge', () => {
+  const rattachee = saisir(creation(), { ville: 'Douar Essai', ville_reference: 'Marrakech' })
+  assert.equal(chargeCreation(rattachee).ville_reference, 'Marrakech')
+  const retapee = saisir(rattachee, { ville: 'Rabat' })
+  assert.equal(getField(retapee, 'ville_reference'), '')
+  assert.equal(chargeCreation(retapee).ville, 'Rabat')
+  assert.equal('ville_reference' in chargeCreation(retapee), false)
+})
+
+test('création — rattachement gardé tant que la ville ne change pas, et reposé après une nouvelle ville', () => {
+  const rattachee = saisir(creation(), { ville: 'Douar Essai', ville_reference: 'Marrakech' })
+  assert.equal(chargeCreation(saisir(rattachee, { ville: 'Douar Essai' })).ville_reference, 'Marrakech')
+  const reposee = saisir(saisir(rattachee, { ville: 'Autre Douar' }), { ville_reference: 'Rabat' })
+  assert.equal(chargeCreation(reposee).ville_reference, 'Rabat')
+})
+
+test('édition — retaper la ville n\'ajoute rien au brouillon : le serveur efface lui-même le rattachement périmé', () => {
+  const s = saisir(initState({ mode: 'edit', lead: { id: 1, ville: 'Douar Essai', ville_reference: 'Marrakech' } }), { ville: 'Rabat' })
+  assert.deepEqual(dirtyKeys(s), ['ville'])
 })
