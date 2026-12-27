@@ -10,3 +10,8 @@ locale et n'est pas sur `main`. Les preuves sont dans la description de chaque P
 `serializers.py` ré-exporte aussi `LeadSerializer` (lu par `crm/webhooks.py` de la campagne « suivi », `records/tests.py`
 et `core/tests/test_acal_same_company_fk_borne.py`). La garde ne le signale pas (symbole déplacé) : aucune exception
 n'est posée pour lui. À retirer quand ces trois fichiers auront réorienté leur import.
+
+## Lot S20 : une liste explicite des champs servis
+
+- [x] L5F-065 — `LeadSerializer` sert une liste écrite de champs, identique à celle d'avant. Nouveau fichier car : `backend/django_core/apps/crm/tests_l5f065_champs_explicites.py` prouve la règle sur les deux classes sans base de données, et aucun module de test existant ne porte sur ce contrat.
+- [x] L5F-066 — `ClientSerializer` : même liste écrite, même test.
