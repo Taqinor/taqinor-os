@@ -2701,65 +2701,6 @@ class BookingLink(models.Model):
 # ── FG235 — Suivi des commissions partenaires ──────────────────────────────
 
 
-# ── FG236 — Gestion des territoires / zones commerciales ───────────────────
-
-class TerritoireCommercial(models.Model):
-    """Zone commerciale : découpage géographique + affectation auto (FG236).
-
-    Un territoire regroupe des villes/régions (liste de mots-clés en minuscules)
-    et un commercial responsable (par id — ``owner_user_id``, jamais un import
-    hors foundation). Le service ``affecter_territoire`` associe un lead à la
-    zone qui matche sa ville, en respectant la priorité (plus haute d'abord).
-    Scopé société.
-
-    WIR81 — le moteur d'assignation des leads par territoire (module
-    ``territoires``, NTCRM1/2, consulté depuis
-    ``crm.services.default_responsable_for``) est SORTI (SOLMVP10) : ce
-    référentiel ``TerritoireCommercial`` (FG236) est désormais le SEUL,
-    conservé (jamais supprimé) car NTDST11 prévoit une FK vers lui ; son
-    ViewSet est exposé sous l'UNIQUE préfixe
-    ``/api/django/compta/territoires-commerciaux/`` (le double montage ODX13 a
-    été retiré ; le retrait complet ODX22 reste futur).
-    """
-    company = models.ForeignKey(
-        'authentication.Company',
-        on_delete=models.CASCADE,  # on_delete: donnée propre à la société — supprimée avec elle (multi-tenant)
-        related_name='territoires_commerciaux',
-        verbose_name='Société',
-    )
-    nom = models.CharField(max_length=120, verbose_name='Nom du territoire')
-    villes = models.JSONField(
-        default=list, blank=True,
-        verbose_name='Villes / régions (liste)')
-    owner_user_id = models.PositiveIntegerField(
-        null=True, blank=True, verbose_name='Commercial responsable (id)')
-    priorite = models.IntegerField(
-        default=0, verbose_name='Priorité (haute = prioritaire)')
-    actif = models.BooleanField(default=True, verbose_name='Actif')
-    date_creation = models.DateTimeField(
-        auto_now_add=True, verbose_name='Créé le')
-
-    class Meta:
-        verbose_name = 'Territoire commercial'
-        verbose_name_plural = 'Territoires commerciaux'
-        db_table = 'compta_territoirecommercial'
-        ordering = ['-priorite', 'nom']
-
-    def __str__(self):
-        return self.nom
-
-    def matche_ville(self, ville):
-        """True si ``ville`` correspond à l'une des villes/régions du zonage."""
-        if not ville:
-            return False
-        cible = str(ville).strip().lower()
-        for v in (self.villes or []):
-            mot = str(v).strip().lower()
-            if mot and (mot == cible or mot in cible or cible in mot):
-                return True
-        return False
-
-
 class LeadActivityArchive(models.Model):
     """YOPSB11 — copie FROIDE d'une ``LeadActivity`` archivée.
 

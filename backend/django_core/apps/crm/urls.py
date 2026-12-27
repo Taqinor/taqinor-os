@@ -87,8 +87,6 @@ router.register(r'partenaires', PartenaireViewSet)
 # ``SoumissionLeadPartenaire``/``CommissionPartenaire`` restent en base mais
 # n'ont PAS de route ici — hors périmètre du correctif CI courant (compta
 # était leur seule maison ; aucun test actif ne les requiert).
-# WIR81 — ``crm.TerritoireCommercial`` (FG236, legacy) N'EST pas monté ici
-# non plus, pour la même raison ; reste conservé pour la FK à venir NTDST11.
 # NTCRM4 — Catégories de forecast (commit/best-case/pipeline/omis).
 router.register(r'forecast-entries', ForecastEntryViewSet)
 # NTCRM10 — Plan de compte (Account Planning).

@@ -911,11 +911,10 @@ def resume_portail_partenaire(company, partenaire_id):
             Decimal('0'))
         return str(total)
 
-    # NB — « territoire assigné » (NTPRT27) n'est PAS servi ici :
-    # ``TerritoireCommercial`` (FG236) porte un ``owner_user_id``, pas de
-    # rattachement à un ``Partenaire``. Inventer ce lien serait un changement
-    # de schéma que personne n'a demandé ; la carte reste absente tant que la
-    # relation n'existe pas, plutôt que remplie d'un chiffre faux.
+    # NB — « territoire assigné » (NTPRT27) n'est PAS servi ici : aucun modèle
+    # ne rattache un territoire à un ``Partenaire``. Inventer ce lien serait un
+    # changement de schéma que personne n'a demandé ; la carte reste absente
+    # tant que la relation n'existe pas, plutôt que remplie d'un chiffre faux.
     return {
         'partenaire_nom': partenaire.nom,
         'statut_onboarding': partenaire.statut_onboarding or '',
