@@ -7,6 +7,19 @@ Branche `lot90/cloud-a-serveur`, tirée de `origin/main` 11dee73e6c.
 ## À lire d'abord
 
 - **A34, A37, A39, A40, `acal.spec.js` et C13 sont passés à cloud B** (décision de l'orchestrateur) : je n'y touche pas.
+- **Rouge de la PR #1770 (budget de requêtes, devis commerciaux et industriels) : corrigé par 7ef793c07a..a85cde6ebc.** C8
+  demandait la date de mise en service à la base pour chaque devis de la liste, même sans prestation. Elle n'est plus lue que
+  si l'ancienne et la nouvelle règle se contredisent. Rejoué : `test_yopsb13_devis_query_budget`, 10 tests, OK, fichier non
+  modifié ; avant : `27 != 51`.
+- **Rouge `api-fuzz-pr (1)`, `POST devis/{id}/dupliquer-variante/` : corrigé ; le 500 existe déjà sur `origin/main`.** Rejoué sur
+  les deux codes, base semée comme la CI (`seed_demo`, `seed_catalogue`) : sur les devis semés, 201 ; dès qu'une ligne n'a pas de quantité
+  (titre, note, quantité vide) et que le devis s'ajuste ligne par ligne, 500 sur `main` comme ici (`TypeError` dans
+  `lignes.porter_quantite`). Le lot n'y est pour rien. Le journal du serveur de la CI n'a pas pu être lu (hôte fermé ici) : c'est le seul 500 trouvé
+  parmi 137 états essayés avec le corps du fuzz. Après : la ligne sans quantité est recopiée telle quelle, 201. Test :
+  `ventes/tests/test_qj15_variants.py::TestDupliquerVariante::test_lot90_une_ligne_sans_quantite_se_recopie_telle_quelle`, rouge sans
+  le correctif. Aucune exception ajoutée au fuzz.
+- **A50 : ma coupure C8 fuyait sur des devis déjà envoyés. Corrigé, rien n'avait été mis en ligne.** Détail en A50.
+- **A49 : ACAL440 n'est pas tenue sur ma pile** : médianes 224, 240 et 232 ms pour un seuil de 200 ms. Détail en A49.
 - **C8, chiffre client faux, déjà vrai sur `origin/main`** (test rouge joué sur 133d81852c : 20 panneaux comptés pour 18
   vendus). Après : un devis qui vend 18 panneaux et un nettoyage × 2 imprime 18 panneaux et 9,9 kWc, avant 20 et 11.
   Changent : les brouillons et les devis envoyés après la mise en service. Un devis déjà envoyé garde ses chiffres.
@@ -58,6 +71,11 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
 
 ## Pour cloud B
 
+- **C8, règle de la prestation, version finale (A50)** : la seule source est `core/product_roles.py::est_prestation`. Un mot
+  d'entretien fait une prestation, sauf écrit après un panneau au wattage lisible (« Module Jinko 550 W garantie maintenance »
+  est un panneau). Un mot de pose ou de transport fait une prestation, sauf wattage lisible, panneau écrit avant (« Panneau
+  solaire (pose comprise) ») ou « fourniture » écrit avant (« Fourniture et pose de panneaux »). `classifyProduct` : une
+  prestation n'est jamais une batterie, même si son nom en cite une (« Pose panneaux + batterie » : installation).
 - **C8, `frontend/src/features/ventes/calc/classification.js::isPanel` (l. 84)** : à aligner sur `core/product_roles.py`
   (`est_prestation`) et `solar_classification.is_panel`. Règle : (1) nom du produit = prestation : jamais un panneau ; (2) nom
   du produit = panneau : panneau, quoi que dise la ligne ; (3) sinon, une désignation de prestation n'est pas un panneau.
@@ -618,6 +636,70 @@ D-ACAL-324 dit qu'une simulation à jour prime la conception pour un résidentie
   jouée telle quelle, 0 calepinage créé, même production que la même pose enregistrée. Seule la météo est rejouée.
 - **Le geste que j'avais écrit en A10 était incomplet** : il lui manquait les produits et le mode météo de la société. Le bon
   texte est la constante `GESTE_PA25` de ce test ; la société doit avoir choisi son mode météo dans les réglages.
+
+### A48, sections 2 et 3 du juge des coches
+Tests écrits ou durcis (commit 3f2d6de9f1), verts :
+- ACAL999, étude et page sur la même base : `ventes/tests/test_acal_ombrage_etude_devis.py::OmbrageEtudeDevisTest::test_acal999_niveau_15_meme_base_aux_entrees_et_a_la_page`
+  (une branche qui ne vérifiait rien est retirée) ; douze mois du PDF : même fichier, `test_acal1237_meme_pdf_rendu_deux_fois_…`.
+- ACAL1242 : `ventes/tests/test_l_intprev_apercu_interne.py::test_lot90_acal1242_le_jeton_interne_d_un_brouillon_repond_sans_session_ni_trace`.
+- ACAL1255 : `stock/test_zpur1_politique_facturation_achat.py::test_lot90_acal1255_un_technicien_lit_la_politique_jamais_le_prix_d_achat_ni_la_marge`.
+- ACAL1253 : `calepinage/tests/test_acal_regle_de_copie.py::OnduleurReprisCheminReelTest::test_lot90_la_copie_reprend_l_onduleur_du_devis_quand_la_conception_n_en_donne_aucun`.
+- ACAL1219 : `ventes/tests/test_dimensionnement_exemples.py::ExemplesFondateurTest::test_lot90_acal1219_le_pdf_ne_dit_rien_d_une_facture_recalee`.
+
+Clauses déjà prouvées par un test serveur existant :
+- ACAL457 : `calepinage/tests/test_calx186_p95.py::QuantilesPubliesTest` (`test_les_quatre_quantiles_sont_publies`, `test_p99_n_est_pas_publie`).
+- ACAL1923 : `calepinage/tests/test_traduction_layout.py::test_un_toit_plat_au_curseur_garde_ses_rangees`,
+  `calepinage/tests/test_cal171_planche.py::PenteDuToitPlatTest`, `ventes/tests/test_acal_orientation_pose.py::ToitPlatAuCurseurTest`.
+- ACAL2173 : `calepinage/tests/test_calx390_budgets_requetes.py`, les deux tests `test_lot90_…`, et la mesure A45.
+- ACAL2052 et ACAL2026 : tests d'A47. ACAL2024 : A6 et A46. ACAL973 : A44. ACAL2025 : A7, décision D-ACAL-362 à confirmer.
+- ACAL2178, clause 5 côté serveur, boucle du 409 et effet : `calepinage/tests/test_api_equipements.py`
+  (`test_lot90_pompage_compare_pompe_et_variateur_jamais_un_onduleur`, `test_jeton_perime_et_choix_inconnu_refuses`,
+  `test_un_choix_par_article_chacun_son_cote`, `test_garder_le_devis_ramene_l_onduleur_du_devis`). La carte à l'écran : cloud B.
+- ACAL2035, clause 6 : tests d'A24. Le reste demande l'écran et une acceptation enregistrée.
+- ACAL865, clause 3 côté serveur : `calepinage/tests/test_calx245_terre_continuite.py::CibleDeLaJustificationTest::test_lot90_dossier_a_completer_mene_a_la_premiere_case_vide`.
+- ACAL1756, trois genres sans intitulé marocain : `calepinage/tests/test_cal193_pack_france.py::GenresFranceTest::test_les_trois_genres_sont_declares`.
+  « Autre dossier… » est à l'écran : pour cloud B.
+
+Hors de ma portée :
+- ACAL1917 : météo en panne, écran, et peut-être une décision sur l'attente admise.
+- ACAL927 : il manque le prix de l'article 1265, que seul Reda peut donner.
+- ACAL1312, ACAL2166, ACAL988, ACAL1316, ACAL1350 : écran. Pour cloud B.
+- ACAL1314, ACAL1835, ACAL1834 : jugement de fidélité à la maquette par un relecteur neuf.
+- ACAL1426, ACAL384 : images de référence à produire et à relire.
+- ACAL700, ACAL1302 : texte de la tâche à réécrire, puis mesure à l'écran pour ACAL1302.
+- ACAL890, ACAL1347 : mesure de vitesse à refaire sur une machine avec carte graphique (voir A49).
+
+### A49, seconde mesure
+Pile montée depuis `origin/dev-lot90` 1f8729fe7e, base semée, machine au repos, Chromium.
+- **ACAL440 : seuil de 200 ms NON tenu ici.** `calepinage-perf.spec.js`, « ACAL440: glissé », cinq mesures par passe :
+  216 / 208 / 248 / 232 / 224 (médiane 224 ms) ; 248 / 224 / 240 / 248 / 224 (240 ms) ; 264 / 224 / 232 / 232 / 240 (232 ms).
+  - **Aucune requête en trop : zéro requête réseau pendant le geste**, sur les cinq mesures de la dernière passe.
+  - Le temps du pire geste, le relâcher : 97 à 119 ms d'attente avant le code, 27 à 31 ms de code, puis 91 à 122 ms d'affichage.
+  - Cette machine n'a pas de carte graphique : le dessin 3D est calculé par le processeur (SwiftShader). C'est la cause la
+    plus probable, non prouvée. Pour trancher : la même commande sur le poste de Reda, au repos. La limite de garde de 432 ms tient.
+- **ACAL1819 : tenue, deux passes identiques.** 390 × 664, sans défiler : haut de la première carte à 205 px, nom du client de
+  392 à 411 px. Chromium seulement : WebKit n'est pas installé ici, la trace du 15/12 (203 px) était sous WebKit.
+
+### A50, relecture de mon diff complet
+Relu par moi et par un relecteur neuf.
+- **Fonction sans appelant** : aucune.
+- **Test affaibli** : un, `test_conception_lead.py::_hors_catalogue`. La fin de la phrase (le geste à faire) n'était plus
+  vérifiée ; elle l'est de nouveau. Aucun test sauté ; un échec attendu, celui de la question A41.
+- **Chemins client d'un devis déjà envoyé : quatre défauts, une seule cause.** Pour une ligne sans rôle rangé, des lecteurs
+  du nom appliquaient C8 sans la date de mise en service. Corrigés :
+  1. puissance en tête des actes de chantier : 9,23 kWc devenait 8,52 sur un devis signé de 12 × 710 W avec une ligne
+     « Main d'oeuvre pose panneaux 710W » ;
+  2. liste du matériel du PV et du bon de livraison : « Installation des panneaux » en sortait ;
+  3. page du client : la capacité de batterie passait de 5 à 10 kWh avec « Pose et installation panneaux + batterie 5 kWh » ;
+  4. une puce des conditions commerciales pouvait apparaître sur un PDF déjà envoyé.
+- **Trois erreurs de classement, corrigées** : « Pose et installation panneaux + batterie » n'est plus une batterie ; « Module
+  Jinko 550 W garantie maintenance » et « Fourniture et pose de panneaux photovoltaïques » restent des panneaux.
+- Commits : 7ef793c07a..a85cde6ebc. Le rôle lu dans un nom vit dans `ventes/domain/role_ligne.py` (contrat d'imports des
+  modèles). Témoin `split_eh_bat` recapturé : quatre lecteurs de batterie changés volontairement.
+- Tests : `ventes/tests/test_err_qjr570_ligne_composee.py`,
+  `test_lot90_une_prestation_sans_role_range_actes_batterie_et_page_d_un_devis_deja_parti` (le devis envoyé donne ce que donnait
+  l'ancien code) et `test_lot90_un_vrai_panneau_reste_un_panneau_une_prestation_jamais_une_batterie`. Le premier compare aussi le
+  HTML et les puces du PDF ; il est rouge quand on retire la coupure de la puce (mutant joué).
 
 ## Gardes avant la dernière poussée
 Rejouées sur a1b159d6da : marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`,

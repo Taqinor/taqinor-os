@@ -38,8 +38,7 @@ def _quantite_ajustee(ligne, echelle):
     from .catalogue import est_article_pompage, porte_bareme_par_panneau
 
     produit = getattr(ligne, 'produit', None)
-    if ligne.quantite is None or est_article_pompage(produit) \
-            or porte_bareme_par_panneau(produit):
+    if est_article_pompage(produit) or porte_bareme_par_panneau(produit):
         return ligne.quantite
     brute = Decimal(str(ligne.quantite)) * Decimal(str(echelle))
     if ligne.quantite == ligne.quantite.to_integral_value():
@@ -248,7 +247,8 @@ def creer_variante_de_taille(source, echelle, *, user, version,
             phrases = _recomposer(copie, echelle, user, source)
             if phrases is None:
                 phrases = [PHRASE_LIGNE_A_LIGNE]
-                for ligne in copie.lignes.select_related('produit'):
+                # Un titre, une note : aucune quantité à mettre à l'échelle.
+                for ligne in copie.lignes.filter(quantite__isnull=False).select_related('produit'):
                     porter_quantite(ligne, _quantite_ajustee(ligne, echelle))
                 retarifer_forfaits_par_panneau(copie, avertissements=phrases)
             echeancier_pour_copie(copie)
