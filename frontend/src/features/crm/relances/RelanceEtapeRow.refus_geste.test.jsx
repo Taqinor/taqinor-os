@@ -22,6 +22,9 @@ vi.mock('../../../api/crmApi', () => ({
 
 import { toastInfo } from '../../../lib/toast'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 const ETAPE_APPEL = exempleContrat('crm', 'relance_etape_v2').results[0]
 
 // Le message EXACT du serveur (`views.MESSAGE_ETAPE_DEJA_TRAITEE`).
