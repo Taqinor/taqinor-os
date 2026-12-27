@@ -40,6 +40,21 @@ export function texteOnduleurs(onduleurs) {
   return lignes.join(' + ')
 }
 
+/** Lot 90 (B68) — l'onduleur que l'étape Résultats nomme est celui de l'étape Électrique (`electrique.onduleurs[].reference`,
+    servi) ; les phrases de la CONCEPTION (`conception.designations`) sont écrites pour l'onduleur avec lequel elle a été calculée.
+    Conception en recalcul : ses phrases se taisent, l'attente est dite. Phrase qui cite un AUTRE onduleur que l'actuel : elle est
+    tue, et l'écart est dit avec le nom actuel (servi « Marque Nom », la phrase ne cite que le nom). Sans onduleur servi, rien ne prouve l'écart : les phrases restent. */
+const CITE_ONDULEUR = /^(?:Onduleur désigné à la main|Le matériel désigné) « (.+?) »/
+export const DESIGNATIONS_EN_RECALCUL = 'Matériel changé : la conception se recalcule, ce qu’elle en dit s’affichera ici.'
+export function designationsCourantes(conception, onduleurs) {
+  const phrases = conception?.designations ?? []
+  if (conception?.en_recalcul === true) return { phrases: [], note: phrases.length > 0 ? DESIGNATIONS_EN_RECALCUL : null }
+  const noms = (Array.isArray(onduleurs) ? onduleurs : []).map((o) => o?.reference).filter(Boolean)
+  const justes = phrases.filter((p) => { const cite = CITE_ONDULEUR.exec(p)?.[1]; return !cite || !noms.length || noms.some((n) => n.endsWith(cite)) })
+  return { phrases: justes, note: justes.length === phrases.length ? null
+    : `Onduleur choisi à l’étape Électrique : « ${noms.join(' », « ')} ». La conception a été calculée avec un autre onduleur.` }
+}
+
 /* Lot 69 (couple-suite) — les verdicts servis qui jugent le COUPLE panneaux / onduleur (les codes de
    `pret_a_envoyer._CHAMP_DU_VERDICT_DE_CHAINE`) et la ligne de « Prêt à envoyer ? » qui porte chacun (`LIGNE_DU_VERDICT`,
    en minuscule) : seul l'échec bloquant de l'un d'eux fait dire « ne convient pas » à l'onduleur, et le dit avec ce nom. */

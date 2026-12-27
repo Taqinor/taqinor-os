@@ -1,7 +1,7 @@
 // Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi) ; la carte de l'étape Électrique ne dit
 // plus « Onduleur à désigner » sans rien d'autre : elle dit que le calcul compte cet onduleur et qu'aucun modèle n'est désigné.
 import { MESSAGE_DELAI_DEPASSE } from '../../../lib/apiError'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -559,7 +559,8 @@ describe('CarteOnduleur : l\u2019enregistrement d\u2019un onduleur est annoncé,
   })
 
   it('lot 90 (B40) — après un choix : le jugement de l’ancien onduleur n’est jamais à côté du nouveau nom, ni avant ni après la relecture', async () => {
-    calepinageApi.calepinages.enregistrerEntreeElectrique = vi.fn().mockResolvedValue({ data: {} })
+    let repondre
+    calepinageApi.calepinages.enregistrerEntreeElectrique = vi.fn(() => new Promise((ok) => { repondre = ok }))
     const entreeDe = (c) => ({ materiel: { onduleur: { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } }, candidats: { onduleurs: CANDIDATS } })
     const configsDe = (c, verdict, motif) => ({ configurations: [{ role: 'retenue', produit_id: c.id, libelle: c.libelle, verdict, bloquants: motif ? [motif] : [] }] })
     const [ancien, nouveau] = CANDIDATS
@@ -572,7 +573,10 @@ describe('CarteOnduleur : l\u2019enregistrement d\u2019un onduleur est annoncé,
     expect(lu()).toEqual([ancien.libelle, expect.stringContaining('ne convient pas : tension trop haute par grand froid')])
     fireEvent.change(document.getElementById('cel-onduleur-choix'), { target: { value: String(nouveau.id) } })
     const enCours = [nouveau.libelle, 'vérification de cet onduleur en cours…']
-    await waitFor(() => expect(lu()).toEqual(enCours))
+    await waitFor(() => expect(repondre).toBeTruthy())
+    expect(lu()).toEqual(enCours) // B68 — l'écriture n'a pas encore répondu : jamais l'ancien nom
+    await act(async () => { repondre({ data: {} }) })
+    expect(lu()).toEqual(enCours)
     rerender(carte(entreeDe(nouveau), refusee, true)) // l'entrée est relue la première, le jugement est encore l'ancien
     expect(lu()).toEqual(enCours)
     rerender(carte(entreeDe(nouveau), refusee, false)) // le calcul porte vraiment sur un autre onduleur : il est nommé

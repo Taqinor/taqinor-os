@@ -202,10 +202,13 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   // Valable pour l'entrée lue AVANT l'écriture seulement : dès qu'une nouvelle entrée arrive, c'est elle qui parle.
   const [pose, setPose] = useState(null)
   const servi = entree?.materiel?.onduleur ?? null
-  const choisi = pose != null && pose.entree === entree ? pose.onduleur : servi
+  // Lot 90 (B68) — pendant l'écriture (plusieurs secondes), c'est l'onduleur DEMANDÉ qui est nommé, « en cours » ; un refus rend l'enregistré.
+  const [demande, setDemande] = useState(null)
+  const enEcriture = enCours ? demande : null
+  const choisi = enEcriture ?? (pose != null && pose.entree === entree ? pose.onduleur : servi)
   // Lot 90 (B40) — le nom, la configuration et le résultat viennent de trois lectures. Juste après un choix, tant qu'elles ne sont pas
   // toutes relues, le jugement affiché serait celui de l'ANCIEN onduleur : il est « en cours », et ce qui l'accompagne se tait.
-  const jugementEnCours = pose != null && (pose.entree === entree || enRelecture)
+  const jugementEnCours = enEcriture != null || (pose != null && (pose.entree === entree || enRelecture))
   const candidats = entree?.candidats?.onduleurs ?? []
   const designations = Object.fromEntries(ROLES.map((r) => [
     r.champ, entree?.materiel?.[r.role]?.produit_id ?? entree?.entree?.[r.champ] ?? null]))
@@ -243,11 +246,16 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
     : catalogue ? catalogue.mot
     : (ligneOnduleur(retenue, resultat, { aLaMain, phraseRefus, mot: repris?.mot }) || (choisi || retenue || !entree ? null : ligneCalculSansModele(resultat)))
 
+  const designation = (produit) => {
+    const c = candidats.find((x) => String(x.id) === String(produit))
+    return c ? { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } : null
+  }
   // Choisir = le geste de l'onglet Matériel / « Appliquer » de la comparaison : les trois désignations
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.
   const choisir = (evenement) => {
     const produit = evenement.target.value === '' ? null : Number(evenement.target.value)
     setRefus(null)
+    setDemande(designation(produit))
     ecrire({
       corps: { ...designations, onduleur_produit: produit }, depart: designations, lecture: entree,
       apres: (res, retrouve) => apresChoix(produit, retrouve), refus: surRefus,
@@ -256,8 +264,8 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   // Un seul chemin pour le sélecteur et pour « Appliquer » de la comparaison : l'enregistrement est ANNONCÉ (toast unique de
   // l'application) et le modèle choisi reste affiché ; un refus est dit sous le sélecteur, le choix affiché reste l'enregistré.
   const apresChoix = (produit, retrouve = false) => {
-    const c = candidats.find((x) => String(x.id) === String(produit))
-    if (c) setPose({ entree, onduleur: { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } })
+    const onduleur = designation(produit)
+    if (onduleur) setPose({ entree, onduleur })
     if (!retrouve) toastSuccess('Onduleur enregistré') // retrouvé : le geste l'a déjà annoncé
     return onApplique()
   }

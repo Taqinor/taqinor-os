@@ -285,6 +285,22 @@ describe('Production de la conception — devis envoyé déjà révisé (R27-2),
   }
   const montrer = (b) => render(<MemoryRouter><ProductionDeLaConception bloc={b} /></MemoryRouter>)
 
+  it('lot 90 (B68) — l’onduleur nommé est celui de l’étape Électrique : une phrase écrite pour l’ancien est tue, et l’attente est dite', () => {
+    const phrase = "Onduleur désigné à la main « Onduleur A 100kW » : il sert l'option sans batterie."
+    const lire = (extra, reference) => {
+      const { unmount } = render(<MemoryRouter><ProductionDeLaConception bloc={{ ...bloc(null), designations: [phrase], ...extra }}
+        onduleurs={[{ reference, nombre: 1, taille_kw: 5 }]} /></MemoryRouter>)
+      const lu = document.body.textContent
+      unmount()
+      return lu
+    }
+    expect(lire({}, 'Huawei Onduleur A 100kW')).toContain(phrase) // servi « Marque Nom »
+    expect(lire({}, 'Onduleur B 5kW')).not.toContain('Onduleur A')
+    expect(lire({}, 'Onduleur B 5kW')).toContain('Onduleur choisi à l’étape Électrique : « Onduleur B 5kW ».')
+    expect(lire({ en_recalcul: true }, 'Onduleur A 100kW')).not.toContain('Onduleur A')
+    expect(lire({ en_recalcul: true }, 'Onduleur A 100kW')).toContain('la conception se recalcule')
+  })
+
   it('version plus récente servie : elle est nommée, aucun bouton « Réviser le devis »', () => {
     const v2 = exempleContrat('calepinage', 'calepinage_resultat', 'r27_2_version_plus_recente')
     montrer(bloc(v2))

@@ -1449,8 +1449,8 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
   })
 
   it('D-ACAL-109 / 110 — les phrases servies sur le matériel désigné sont affichées telles quelles ; aucune sans désignation', async () => {
-    const bloc = sans()
-    servir({ ...COMPLET(), conception: bloc }); const { unmount } = rendre()
+    const bloc = sans(); const actuel = [{ reference: 'Onduleur hybride Deye 5kW Monophasé' }] // B68 : celui que la phrase cite
+    servir({ ...COMPLET(), electrique: { ...COMPLET().electrique, onduleurs: actuel }, conception: bloc }); const { unmount } = rendre()
     await screen.findByTestId('cal-resultats-tuiles')
     const dites = [...document.querySelectorAll('[data-zone="designation-conception"]')] // Rejeu 24 : longue = repliée sous SA tête
     expect(bloc.designations.some((d) => d.length > 90)).toBe(true)
