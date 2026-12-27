@@ -169,3 +169,17 @@ Branche `claude/gallant-mendel-qn8nn0`, tête poussée `b268659036`, PR #1752 (b
 **Limites** : WebKit absent de cet environnement, les écrans de téléphone sont joués en Chromium à 390×844.
 
 **Hors périmètre, à déposer à part (ajout)** : sur un vrai client, « Planifier une visite » crée en un clic une visite sans date (comportement de l'écran existant).
+
+## Point du 27/12/2026, 07:15 UTC (clôture : fidélité, parcours, WebKit, enregistrement)
+
+- **Fidélité, passe de clôture (relecteurs neufs, tête `f8710b49e`)** : 16 écrans, **14 FIDÈLE, 2 PROCHE (Nouveaute, TelReferent), 0 ÉLOIGNÉ, 0 ABSENT** ; `Main` et `TelJournee` FIDÈLES. La première passe de la nuit donnait 0 FIDÈLE et 4 ÉLOIGNÉ.
+- **Parcours (tête `ecd2c22e3`)** : cinq parcours verts trois passes de suite, accessibilité 18/18, 0 erreur serveur. Le parcours (a) lisait les comptes sur une seule page de 200 : spec corrigée.
+- **Rejeu d'acceptation clause par clause (tête `ecd2c22e3`)** : 21 clauses, 21 PASS (fonction éteinte sans trace, coches sans clic, scan hors ligne coché au retour du réseau, « Rouvrir », les quatre clauses du référent, le lot Directeur, le retrait des cinq anciens accueils et leurs routes à 404).
+- **WebKit** : un vrai WebKit (WebKitGTK 2.52.6, paquet `webkit2gtk-driver`, piloté en WebDriver) a été installé sur la machine de la session ; six écrans de téléphone à 390×844 : 0 débordement, 0 erreur JavaScript, 0 cible sous 44 px, un geste coché. Ce n'est ni Safari iOS ni un vrai téléphone.
+- **K16 (deux juges à l'aveugle, 32 paires)** : contre l'accueil d'aujourd'hui, 16 sur 16 pour chaque juge. Contre la maquette, 3 sur 16 pour chaque juge : **seuil de 12 NON atteint**. Raison presque unique des juges : la maquette ne dessine ni le menu, ni la barre de l'ERP, ni les tableaux de l'écran hôte, et la pile de revue porte des dizaines de comptes d'essai. Dit tel quel dans l'enregistrement, pas rejoué sur des images recadrées.
+- **Enregistrement** : `docs/audits/acceptation/PEM/2026-12-27-ecd2c22e3.md` (+ `.results.json`, pièces dans `captures-2026-12-27/`). PEM48 et les sept tâches d'acceptation (PEM30, 35, 39, 41, 43, 47, 53) cochées, écarts écrits sur chaque ligne. `check_acceptation` et `check_test_placement` verts.
+- **`origin/main` fusionné** (95 commits) : deux vrais conflits (`authentication/serializers.py`, `UsersManagement.jsx`, les deux côtés gardés), un import en double né de la fusion retiré, CODEMAP et instantané OpenAPI régénérés.
+- **Dernières finitions (lanes Z35, Z36)** : bulles du technicien entières dans la fenêtre, « Votre référent : <Prénom> » en texte quand il n'a pas de téléphone, « n à valider » entier à 390 px, tiroir du matériel ouvert en haut, bulle retirée une fois le geste fait, marge de la bienvenue du Commercial.
+- **Reste ouvert, pour Reda** : PEM52 (le bandeau d'astuces des accueils de téléphone, sixième mécanisme : part-il avec les cinq autres ?) ; K16 contre la maquette ; les défauts à confirmer listés au point de 04:00.
+- **Hors périmètre, ajoutés** : sur la liste du matériel d'une intervention, des appuis rapprochés sont perdus pendant la réponse du serveur (8 appuis, 3 retenus) ; sur un vrai lead, la case « Visite effectuée » se laisse cocher alors que le serveur refuse le changement ; « Sans prochaine action » affiché malgré une relance posée ; l'alerte « La fiche client diffère du lead » sur une fiche neuve.
+- **Limites inchangées** : migrations jouées seulement par la file de fusion ; rien en ligne avant `scripts/deploy-prod.ps1` puis l'allumage de la fonction.
