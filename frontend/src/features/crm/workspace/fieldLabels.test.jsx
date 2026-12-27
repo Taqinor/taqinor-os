@@ -1,60 +1,102 @@
-import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { createElement } from 'react'
+import { render, cleanup, fireEvent } from '@testing-library/react'
 import fieldLabels from './fieldLabels'
-import { SECTION_FIELDS, TRACKED_KEYS } from './draftCore'
+import { SECTION_FIELDS, TRACKED_KEYS, initState } from './draftCore'
+import { sectionsPaneBase } from '../../../test/sectionsPaneSetup'
+import { documentContrat } from '../../../test/fixtures/contractSamples'
+import SectionContact from './sections/SectionContact'
+import SectionPipeline from './sections/SectionPipeline'
+import SectionEnergie, { SectionPompage, SectionEquipements } from './sections/SectionEnergie'
+import SectionSite from './sections/SectionSite'
+import SectionVisite from './sections/SectionVisite'
+import SectionDivers from './sections/SectionDivers'
+import SectionPro from './sections/SectionPro'
 
-// RÈGLE FONDATEUR 08/09/2026 — garde-fou anti-dérive de fieldLabels.js : lu
-// en TEST contre la SOURCE des sections (même patron que
-// hooks/useDuplicateCheckWiring.test.mjs — lecture directe des fichiers,
-// aucun rendu nécessaire), donc AUCUN champ édité dans le Lead Workspace ne
-// peut se retrouver sans libellé/section/inputId le jour où une erreur
-// serveur le cible (SaveChip, useLeadDraft.messageChampErreur).
-//
-// Fichier en .test.jsx (et non .test.mjs) : vitest.config.js n'inclut QUE
-// `src/**/*.test.jsx` par défaut (les .test.mjs sont une couche séparée
-// exécutée par `node --test`, jamais par `npm run test:unit`) — ce garde-fou
-// doit tourner sous vitest, comme demandé par la lane.
-const HERE = dirname(fileURLToPath(import.meta.url))
-const SECTIONS_DIR = join(HERE, 'sections')
+// RÈGLE FONDATEUR 08/09/2026 — garde-fou anti-dérive de fieldLabels.js : les
+// sections sont RENDUES (leads de chaque type d'installation, en édition et en
+// création) et chaque champ trouvé à l'écran doit avoir son libellé, sinon une
+// erreur serveur ne peut pas le nommer (SaveChip, useLeadDraft). Un champ
+// orphelin rend le test rouge et il est NOMMÉ ; un libellé sans champ à
+// l'écran aussi. Un champ montré sous une condition nouvelle demande un lead
+// qui la remplit dans `LEADS` ci-dessous.
 
-// Les 6 fichiers de sections du registre qui portent des champs ÉDITABLES.
-// SectionOrigine/SectionWebQuestionnaire (dans SectionDivers.jsx) sont de la
-// pure LECTURE SEULE (DefinitionList, jamais un FormField/htmlFor) — hors
-// périmètre par construction (rien à y trouver).
-const SECTION_FILES = [
-  'SectionContact.jsx',
-  'SectionPipeline.jsx',
-  'SectionEnergie.jsx', // porte aussi SectionEquipements + SectionPompage
-  'SectionSite.jsx',
-  'SectionVisite.jsx',
-  'SectionDivers.jsx',
-  'SectionPro.jsx', // CIQ418 — « Professionnel » (lead commercial / industriel)
-]
+vi.mock('../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => [] }))
+vi.mock('../useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
+vi.mock('../../../components/AssigneePicker', () => ({ default: () => <div data-testid="assignee" /> }))
+vi.mock('../../../components/CustomFieldsInput', () => ({ default: () => null }))
+vi.mock('../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
+vi.mock('../relances/PlanifierVisiteModal', () => ({ default: () => null }))
+// Le catalogue de structures vient du serveur : le sélecteur rend son champ
+// avec l'identifiant reçu, comme avec un catalogue rempli.
+vi.mock('../../stock/StructureSelector', () => ({ default: ({ id, fallback }) => <><select id={id} />{fallback}</> }))
+
+afterEach(cleanup)
+
+const SECTIONS = {
+  Contact: SectionContact,
+  Pipeline: SectionPipeline,
+  Pro: SectionPro,
+  Energie: SectionEnergie,
+  Equipements: SectionEquipements,
+  Pompage: SectionPompage,
+  Site: SectionSite,
+  Visite: SectionVisite,
+  Divers: SectionDivers,
+}
 
 const REGISTRY_SECTIONS = [
   'contact', 'pipeline', 'pro', 'energie', 'equipements', 'pompage', 'toiture', 'visite', 'divers',
 ]
 
-function htmlForIdsIn(source) {
+const REMPLI = {
+  id: 1, nom: 'Exemple', societe: 'Société exemple', stage: 'COLD', perdu: true,
+  motif_perte: 'prix', contact_preference: 'phone_ok', ville: 'Marrakech',
+  gps_lat: '31.6', gps_lng: '-8.0', facture_hiver: 800, facture_ete: 900,
+  ete_differente: true, raccordement: 'triphase',
+  equip_piscine: true, equip_voiture_electrique: true, equip_clim: true,
+  equip_chauffe_eau_electrique: true, visite_effectuee: true,
+  contact_secondaire_nom: 'Contact exemple', canal: 'walk_in',
+}
+
+const LEADS = ['residentiel', 'agricole', 'commercial', 'industriel']
+  .map((type) => ({ ...REMPLI, type_installation: type }))
+
+const etats = () => [
+  ...LEADS.map((lead) => initState({ lead, mode: 'edit' })),
+  initState({ mode: 'create', currentUserId: 1 }),
+]
+
+// Les identifiants des champs présents à l'écran.
+function champsRendus(racine) {
+  const ids = [
+    ...[...racine.querySelectorAll('label[for]')].map((e) => e.htmlFor),
+    ...[...racine.querySelectorAll('input[id], select[id], textarea[id]')].map((e) => e.id),
+    ...[...racine.querySelectorAll('[data-field-anchor]')].map((e) => e.dataset.fieldAnchor),
+  ]
+  // Les cases d'un même groupe (« x », « x-2 », « x-3 »…) partagent le libellé de la première.
+  return ids.filter((id) => id.startsWith('lf-') && !ids.includes(id.replace(/-\d+$/, '') === id
+    ? '' : id.replace(/-\d+$/, '')))
+}
+
+function rendreSection(Section) {
   const ids = new Set()
-  // QJR593 — StructureSelector porte son id en prop (pas de htmlFor externe).
-  // QJR593 — `data-field-anchor` : ancre d'un contrôle sans htmlFor (case
-  // imbriquée dans son <label>, AssigneePicker, CustomFieldsInput).
-  const re = /htmlFor="([\w-]+)"|<StructureSelector\s+id="([\w-]+)"|data-field-anchor="([\w-]+)"/g
-  let m = re.exec(source)
-  while (m) {
-    ids.add(m[1] || m[2] || m[3])
-    m = re.exec(source)
+  for (const state of etats()) {
+    const { container } = render(createElement(Section, { state, ...sectionsPaneBase(state.mode) }))
+    // Les blocs repliés (boutons « aria-expanded=false ») s'ouvrent aussi.
+    for (const bouton of container.querySelectorAll('button[aria-expanded="false"]')) {
+      fireEvent.click(bouton)
+    }
+    champsRendus(container).forEach((id) => ids.add(id))
+    cleanup()
   }
   return ids
 }
 
-const idsByFile = Object.fromEntries(
-  SECTION_FILES.map((f) => [f, htmlForIdsIn(readFileSync(join(SECTIONS_DIR, f), 'utf8'))]),
+const idsParSection = Object.fromEntries(
+  Object.entries(SECTIONS).map(([nom, Section]) => [nom, rendreSection(Section)]),
 )
-const allKnownIds = new Set(Object.values(idsByFile).flatMap((s) => [...s]))
+const allKnownIds = new Set(Object.values(idsParSection).flatMap((s) => [...s]))
 const mappedInputIds = new Set(Object.values(fieldLabels).map((f) => f.inputId))
 
 const CAD149_SAISIS_PAR_SECTION_POMPAGE = [
@@ -64,10 +106,11 @@ const CAD149_SAISIS_PAR_SECTION_POMPAGE = [
 ]
 
 describe('fieldLabels — la carte ne dérive pas des sections réelles (règle fondateur 08/09/2026)', () => {
-  for (const file of SECTION_FILES) {
-    it(`tous les htmlFor de ${file} ont une entrée dans fieldLabels.js`, () => {
-      const missing = [...idsByFile[file]].filter((id) => !mappedInputIds.has(id))
-      expect(missing).toEqual([])
+  for (const nom of Object.keys(SECTIONS)) {
+    it(`chaque champ rendu par la section ${nom} a une entrée dans fieldLabels.js`, () => {
+      expect(idsParSection[nom].size).toBeGreaterThan(0)
+      const sansLibelle = [...idsParSection[nom]].filter((id) => !mappedInputIds.has(id))
+      expect(sansLibelle, `champ(s) sans libellé : ${sansLibelle.join(', ')}`).toEqual([])
     })
   }
 
@@ -154,9 +197,7 @@ describe('fieldLabels — la carte ne dérive pas des sections réelles (règle 
 // `crm.selectors.LEAD_PROVENANCE_FIELDS` (garde backend
 // `apps/crm/tests_lead_provenance_fields_contract.py`).
 describe('QJR656 — un libellé court pour chaque champ de provenance du lead', () => {
-  const contrat = JSON.parse(readFileSync(join(HERE, '..', '..', '..', '..', '..',
-    'backend', 'django_core', 'apps', 'crm', 'contract_samples',
-    'lead_provenance_fields.json'), 'utf8'))
+  const contrat = documentContrat('crm', 'lead_provenance_fields')
   const champs = contrat.exemple.champs
 
   it('l’échantillon n’est pas vide', () => {
