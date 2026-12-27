@@ -11,6 +11,12 @@ import { messageProchaineTouche, effacerBrouillon } from './brouillonTouche'
 // garde CAD17 `GlissementDuPlanTests`). Une seule constante, deux champs.
 export const GLISSEMENT_DU_PLAN = 'Le reste du suivi glisse du même nombre de jours.'
 
+// CAD26 — au-delà de ce report (7 à 10 jours dans l'audit : on retient le bas
+// de la fourchette), « Mettre en veille jusqu'au… » est PROPOSÉ de lui-même :
+// un client qui fixe une date lointaine demande du temps, pas que tout le plan
+// glisse. Le serveur, lui, bascule la veille en réveil daté au-delà d'un mois.
+export const VEILLE_PROPOSEE_APRES_JOURS = 7
+
 // CKP4 — `onFait` renvoie une promesse (widget/frise/suivi) : succès →
 // message de confirmation lu de LA RÉPONSE serveur uniquement (jamais
 // calculé ici), panneau refermé (la ligne peut rester à l'écran : une étape
