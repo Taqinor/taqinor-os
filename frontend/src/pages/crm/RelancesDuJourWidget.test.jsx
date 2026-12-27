@@ -473,6 +473,36 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
   })
 })
 
+// ── Le « aujourd'hui » de la file autour de minuit (Casablanca) ─────────────
+describe('RelancesDuJourWidget — le jour lu autour de minuit à Casablanca', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([
+    ['hiver, 23 h 30', '2026-01-14T22:30:00Z', '2026-01-14', '2026-01-15'],
+    ['hiver, 0 h 30', '2026-01-14T23:30:00Z', '2026-01-15', '2026-01-16'],
+    ['été, 23 h 30', '2026-07-14T22:30:00Z', '2026-07-14', '2026-07-15'],
+    ['été, 0 h 30', '2026-07-14T23:30:00Z', '2026-07-15', '2026-07-16'],
+  ])('%s : seule l’échéance du lendemain est « en avance »', async (_, instant, jour, lendemain) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    crmApi.getRelanceEtapesDues.mockResolvedValue({
+      data: {
+        count: 2,
+        results: [
+          { ...PREMIERE, id: 991, lead_nom: 'Client Test du jour', due_date: jour },
+          { ...PREMIERE, id: 992, lead_nom: 'Client Test du lendemain', due_date: lendemain },
+        ],
+      },
+    })
+    mount()
+    await waitFor(() => expect(screen.getByText('Client Test du lendemain')).toBeInTheDocument())
+    const marques = screen.getAllByTestId('touche-en-avance')
+    expect(marques).toHaveLength(1)
+    expect(marques[0].closest('[data-testid="relance-etape-row"]'))
+      .toHaveTextContent('Client Test du lendemain')
+  })
+})
+
 // Après un geste, la file se relit 1 s plus tard (`setTimeout` du widget). Si le
 // dernier test finit avant, cette relecture part quand l'environnement du test
 // est déjà démonté (« window is not defined », erreur non rattrapée qui rougit

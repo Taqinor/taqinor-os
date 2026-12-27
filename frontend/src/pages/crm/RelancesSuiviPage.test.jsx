@@ -1125,3 +1125,24 @@ describe('la ligne dans le suivi — la réponse du geste remplace la ligne', ()
     expect(lecturesPeriode()).toBe(avant)
   })
 })
+
+// ── Le « aujourd'hui » du suivi autour de minuit (Casablanca) ───────────────
+describe('RelancesSuiviPage — le jour lu autour de minuit à Casablanca', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([
+    ['hiver, 23 h 30', '2026-01-14T22:30:00Z', '2026-01-14', '2026-01-15'],
+    ['hiver, 0 h 30', '2026-01-14T23:30:00Z', '2026-01-15', '2026-01-16'],
+    ['été, 23 h 30', '2026-07-14T22:30:00Z', '2026-07-14', '2026-07-15'],
+    ['été, 0 h 30', '2026-07-14T23:30:00Z', '2026-07-15', '2026-07-16'],
+  ])('%s : les bornes envoyées partent de ce jour-là', async (_, instant, jour, lendemain) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    mount()
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledWith(
+      expect.objectContaining({ date_fin: jour })))
+    activerOnglet('Demain')
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledWith(
+      expect.objectContaining({ date_debut: lendemain, date_fin: lendemain })))
+  })
+})
