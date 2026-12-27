@@ -1,6 +1,6 @@
 # Stock L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 26/12/2026, session front, avec la dernière PR de la campagne.
+Dernière écriture : 27/12/2026, session serveur, avec la PR des cinq points.
 
 ## Reprendre ici
 - **Tout est construit** : le serveur (lots 1 à 3 : PR #1753, #1755 portée par #1763, #1762), la coque et les 18 écrans (PR #1750, #1754, #1760, #1763),
@@ -17,13 +17,18 @@ Brouillon de réception au surplus numéroté, imports de l'ancien écran, trace
 d'inventaire : corrigés. Photo d'étiquette du Magasinier : marchait déjà, un test le tient. Gardés exprès :
 - `generer-bcf-reappro` avec un fournisseur choisi met tous les besoins chez lui (D21).
 - Les imports d'articles faits avant cette version ne s'annulent pas : leur journal ne dit pas quels articles ils ont créés (D26).
-Vus en passant, pas traités (hors du périmètre demandé) :
-- Trois confirmations simultanées d'une même réception peuvent rendre un 500 (interblocage de la base) ; le stock reste exact.
-- L'écran d'un numéro nomme un chantier à un technicien qui ne le lit pas (liste de gauche, « Charger pour… ») ; antériorité non vérifiée.
-- `apps/crm/leads_consentement.py` : un téléphone importé en nombre fait échouer l'écriture du consentement ; RIB des partenaires du CRM.
-- Au téléphone, `/stock/mouvements` montre l'ancien écran, sans bon de pose.
+- RIB des partenaires du CRM (hors du périmètre demandé).
 
-## Décisions prises sans question à Reda (D11 à D30)
+## Les cinq points vus au passage : traités (27/12/2026, ASTK347 à 351, contrat D31 à D35)
+Confirmations simultanées d'une réception (plus d'interblocage), chantier d'un autre masqué dans les numéros de série, téléphone importé
+en nombre au registre de consentement, Mouvements au téléphone avec le bon de pose, test instable de la prise en main. Preuve :
+`docs/audits/acceptation/ASTK/2026-12-27-523ce8e7f.md`. Restent, hors du périmètre demandé :
+- Des provisions de réception ont pu se perdre en silence en production avant cette correction (confirmations simultanées) : ni lues, ni réparées.
+- « Promis à » de la fiche article et la traçabilité d'un numéro semblent nommer les chantiers à tout compte qui lit le stock : lu dans le code, non essayé.
+- Mouvements au téléphone : pas d'annulation d'une ligne ; la sortie libre ouvre l'ancien écran ; une pose saisie article par article donne une
+  carte, donc un bouton, par article (le même PDF).
+
+## Décisions prises sans question à Reda (D11 à D35)
 La liste complète, chacune réversible, est dans `contrat-de-sortie.md` §3 : D11 réception conforme en 3 gestes ; D12 retour du technicien « à vérifier » ;
 D13 il compte sa camionnette ; D14 « Promis » ; D15 et D20 qui lit et écrit coordonnées et RIB ; D16 le gérant termine un comptage ; D17 prendre ce qui est
 chargé pour un autre chantier ; D18 et D21 quoi proposer à commander ; D19 qui voit une demande d'achat ; D22 à D24 choix de la recette finale.
