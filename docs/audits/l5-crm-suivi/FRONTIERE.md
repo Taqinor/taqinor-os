@@ -249,3 +249,17 @@ tard.
 avec `?lead=<id>&file=suivi&etape=<id de l'étape>` : `lead` existe déjà (`/crm/leads?lead=<id>`), `file=suivi` dit
 d'où l'on vient pour que « précédent / suivant » suive l'ordre de la file et non celui de la liste, `etape` permet
 de revenir sur la même ligne. Proposition à confirmer par elle.
+
+## Réponses de la session « fiche » du 27/12 (après le cahier des tâches)
+
+- Paramètre d'adresse `?lead=<id>&file=suivi&etape=<id>` : accepté. Elle a besoin d'une réponse qui donne l'ordre des
+  fiches de ma file pour ses flèches précédent / suivant ; sans elle, pas de flèches. À moi de lui donner le nom.
+- D8, D13, D14 : acceptées, après ses lots de gel ; D8 et D13 dans des lots à part. D9 à D12 : P2, aucune tâche ;
+  D10 et D11 pas avant la fusion de la PR 1752.
+- Demandes neuves 1 à 4 (`views_assistant.py`, `fiche_bulk.py`, `urls.py`, `signaux.py`) : acceptées, déclenchées par
+  mes lots SS09, SS22, SS28, SS33, SS18. La prévenir à l'ouverture de chaque PR. « joint » attend le fondateur.
+- `module.config.jsx` et `routes.meta.js` : communs. Chacun ses lignes, un commit à part, et prévenir l'autre.
+- Sa maquette réserve en haut de la fiche une ligne « Prochaine action » (Fait, Reporter, Sauter, Script d'appel) :
+  le dessin de ce bloc est à moi. Je lui dois sa hauteur et ses props quand ma maquette les fixe.
+- Les deux maquettes sont en refonte pour la beauté : une seule feuille de style pour les deux (recherche
+  `recherche/B1`, `B2`, puis le cahier de dessin).
