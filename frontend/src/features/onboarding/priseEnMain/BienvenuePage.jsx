@@ -7,7 +7,8 @@ import { createPortal } from 'react-dom'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import {
-  ArrowRight, CalendarClock, Check, CircleHelp, ListChecks, MessageCircle, Phone, Smartphone, SquarePen, X,
+  ArrowRight, Calendar, CalendarClock, Check, ChevronLeft, CircleHelp, Ellipsis, ListChecks, MessageCircle, Phone,
+  Smartphone, SquarePen, Sun, Users, X,
 } from 'lucide-react'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import {
@@ -20,7 +21,10 @@ import Nouvelles from './Nouvelles'
 import PanneauAide from './PanneauAide'
 import { remettrePlusTard } from './priseEnMainApi'
 import useFicheExemple from './useFicheExemple'
-import { surLaFiche, designerDesQuIlParait, useViser } from './viser'
+import { surLaFiche, designerDesQuIlParait } from './viser'
+import DoreDuJour from './DoreDuJour'
+import BoutonAide from '../../installations/terrain/BoutonAide'
+import useEstTelephone from '../../../hooks/useEstTelephone'
 import { getApiError } from '../../../lib/apiError'
 import { ecrireStockage } from '../../../lib/stockageBestEffort'
 
@@ -144,34 +148,62 @@ function premierJour(donnees, userId) {
   } catch { return true }
 }
 
-function EtatCourant({ donnees, ouvrir }) {
+// Maquette `TelCommercial` — les quatre onglets sous le pouce, vers les écrans de l'ERP.
+const ONGLETS = [
+  { vers: '/activites', texte: 'Ma file', Icone: Sun, ici: true }, { vers: '/crm/leads', texte: 'Leads', Icone: Users },
+  { vers: '/calendrier', texte: 'Agenda', Icone: Calendar }, { vers: '/apps', texte: 'Plus', Icone: Ellipsis },
+]
+
+/* FB-04 — la commerciale au téléphone (maquette `TelCommercial`) : retour et date en tête, la carte
+   qui défile, le bouton doré et les onglets toujours dans la fenêtre. */
+function AccueilCommercial({ donnees, date, quitter }) {
   const action = useActionDoree()
-  const { viser } = useViser()
-  const date = dateDite(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-  const journee = estTechnicien(donnees)
-    ? donnees.paliers.flatMap((p) => p.gestes).find((g) => g.cle === 'ouvrir_ma_journee')
-    : null
-  // A2-15 — le bouton mène au geste en cours (celui de la carte), jamais à un geste déjà coché.
-  const tous = donnees.paliers.flatMap((p) => p.gestes)
-  const enCours = tous.find((g) => g.cle === donnees.geste_suivant && aFaire(g)) ?? tous.find(aFaire)
-  const autre = !journee && enCours && enCours.cle !== 'ouvrir_file_du_jour' ? enCours : null
-  const cible = journee ?? autre
-  const retour = retourDuMetier(donnees)
-  const file = retour.vers === '/crm/relances'
-  // Z18 A3-01 — à l'arrivée, le geste en cours est amené sous les yeux.
-  const toucher = (clic) => { if (autre) viser(autre, clic); ouvrir(cible) }
+  return createPortal(
+    <div className={`${JETONS} fixed inset-0 z-[var(--z-overlay)] flex flex-col bg-[var(--f)] text-[15px]`}>
+      <header className="mx-auto flex w-full max-w-[480px] flex-none items-center gap-2 px-3 py-2">
+        <button type="button" aria-label="Retour" onClick={quitter} className={`${BOUTON} size-11 flex-none !rounded-full bg-[var(--s)] !px-0`}><ChevronLeft size={22} aria-hidden="true" /></button>
+        <div className="min-w-0 flex-1">
+          <h1 className={`${TITRE} truncate text-xl font-bold leading-6`}>Ma prise en main</h1>
+          <p className="m-0 text-sm text-[color:var(--d)]">{date}</p>
+        </div>
+        <BoutonAide donnees={donnees} />
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+        <div className="mx-auto max-w-[480px]">
+          <CartePriseEnMain variante="paliers" sansPlusTard donnees={{ ...donnees, plus_tard_le: null }} />
+        </div>
+      </div>
+      <div className="mx-auto w-full max-w-[480px] flex-none px-3 py-2">
+        <DoreDuJour donnees={donnees} className={`${action} !rounded-2xl !text-[17px]`} />
+      </div>
+      <nav aria-label="Navigation principale" className="flex flex-none border-0 border-t border-solid border-[var(--t)] bg-[var(--s)] pb-[env(safe-area-inset-bottom)]">
+        {ONGLETS.map((o) => (
+          <Link key={o.vers} to={o.vers} className={`flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-semibold no-underline ${o.ici ? 'text-[color:var(--e)]' : 'text-[color:var(--l)]'}`}>
+            <span className={`flex h-7 w-14 items-center justify-center rounded-full ${o.ici ? 'bg-[var(--a)] text-[color:var(--at)]' : ''}`}><o.Icone size={20} aria-hidden="true" /></span>{o.texte}
+          </Link>
+        ))}
+      </nav>
+    </div>, document.body,
+  )
+}
+
+function EtatCourant({ donnees, quitter }) {
+  const action = useActionDoree()
+  const telephone = useEstTelephone()
+  const jourDit = dateDite(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const date = jourDit[0].toUpperCase() + jourDit.slice(1)
+  if (telephone && retourDuMetier(donnees).vers === '/crm/relances') {
+    return <AccueilCommercial donnees={donnees} date={date} quitter={quitter} />
+  }
   return (
     <div className={`${JETONS} mx-auto flex w-full max-w-[480px] flex-col gap-2`}>
       <div>
         <h1 className={`${TITRE} text-2xl font-bold`}>Ma prise en main</h1>
-        <p className="m-0 text-sm text-[color:var(--d)]">{date[0].toUpperCase() + date.slice(1)}</p>
+        <p className="m-0 text-sm text-[color:var(--d)]">{date}</p>
       </div>
       {/* Elle est venue la lire : « Plus tard » déjà dit ne la replie pas ici. */}
       <CartePriseEnMain variante="paliers" donnees={{ ...donnees, plus_tard_le: null }} />
-      <Link to={cible ? chemin(cible) : retour.vers} onClick={cible ? toucher : undefined}
-        className={`${action} !rounded-2xl !text-[17px]`}>
-        {journee ? 'Ouvrir ma journée' : autre ? 'Le faire maintenant' : file ? 'Ouvrir ma file du jour' : retour.libelle}<ArrowRight size={18} aria-hidden="true" />
-      </Link>
+      <DoreDuJour donnees={donnees} className={`${action} !rounded-2xl !text-[17px]`} />
     </div>
   )
 }
@@ -224,7 +256,7 @@ export default function BienvenuePage({ lire }) {
     Promise.resolve(remettrePlusTard()).catch(() => {})
     navigate('/apps')
   }
-  if (!bienvenue) return <EtatCourant donnees={donnees} ouvrir={ouvrir} />
+  if (!bienvenue) return <EtatCourant donnees={donnees} quitter={() => navigate('/apps')} />
   if (estTechnicien(donnees)) {
     return <AccueilTechnicien donnees={donnees} premier={premier} prenom={prenom} societe={societe} ouvrir={ouvrir} plusTard={plusTard} quitter={() => navigate('/apps')} />
   }

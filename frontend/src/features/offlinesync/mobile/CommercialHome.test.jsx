@@ -118,14 +118,15 @@ describe('CommercialHome (NTMOB4)', () => {
   })
 
   // PEM40 — la carte « Ma prise en main » dans l'accueil du téléphone.
-  it('accordé : le geste en cours est ouvert et la file du jour reste en bas', async () => {
+  it('accordé : le geste en cours est ouvert et le bouton du bas mène à lui', async () => {
     lirePriseEnMain.mockResolvedValue(contrat.exemple)
     renderPage()
     const carte = await screen.findByRole('complementary', { name: 'Ma prise en main' })
     expect(carte.textContent).toContain('Le geste en cours')
     expect(carte.textContent).toContain('Demander à Salma')
     expect(screen.getByRole('button', { name: /Cette semaine/ })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('link', { name: 'Ouvrir ma file du jour' })).toHaveAttribute('href', '/crm/relances')
+    // FB-02 — le doré vise le geste affiché par la carte.
+    expect(screen.getByRole('link', { name: 'Le faire maintenant' })).toHaveAttribute('href', '/crm/relances')
   })
 
   it('accordé : une lecture au montage, pas de relecture sans cause', async () => {
@@ -148,7 +149,7 @@ describe('CommercialHome (NTMOB4)', () => {
     renderPage()
     expect(await screen.findByTestId('onboarding-terrain')).toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Ma prise en main' })).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Ouvrir ma file du jour' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Ouvrir ma file du jour|Le faire maintenant/ })).toBeNull()
   })
 
   it('fonction éteinte pour la société : aucune lecture, l’ancienne aide reste', async () => {

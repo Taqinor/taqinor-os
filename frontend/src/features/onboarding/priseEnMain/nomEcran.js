@@ -11,3 +11,7 @@ export const nomEcran = (g) => {
   if (!lieu) return duMenu(g)
   return lieu.partie ? 'le chantier du jour' : 'la fin de journée'
 }
+// Maquette `TelCommercial` — la visite s'enregistre sur la fiche du client (onglet Visite) : jamais
+// « Ma journée », que la commerciale ne peut pas ouvrir (FB-03).
+const OU = { terminer_visite: 'la fiche du client, pendant le rendez-vous' }
+export const ouFaire = (g) => (OU[g.cle] ? `Où : ${OU[g.cle]}.` : `Dans ${nomEcran(g)}.`)

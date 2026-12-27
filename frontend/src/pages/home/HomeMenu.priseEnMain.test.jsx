@@ -47,7 +47,8 @@ describe('HomeMenu — la prise en main au téléphone', () => {
     expect(aside.textContent).toContain('Cette semaine')
     expect((await screen.findByRole('link', { name: /Ma fiche d’exemple/ })).getAttribute('href')).toBe('/crm/leads/9')
     expect(aside.textContent).toContain('Demander à Salma')
-    expect(screen.getByRole('link', { name: 'Ouvrir ma file du jour' }).getAttribute('href')).toBe('/crm/relances')
+    // FB-02 — le doré vise le geste que la carte montre (ici un geste de la file), pas la file en général.
+    expect(screen.getByRole('link', { name: 'Le faire maintenant' }).getAttribute('href')).toBe('/crm/relances')
   })
 
   it('au bureau : rien, aucun appel', async () => {
@@ -71,7 +72,7 @@ describe('HomeMenu — la prise en main au téléphone', () => {
     await waitFor(() => expect(lirePriseEnMain).toHaveBeenCalled())
     await passer()
     expect(carte()).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Ouvrir ma file du jour' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Ouvrir ma file du jour|Le faire maintenant/ })).toBeNull()
   })
 
   it('le Technicien a son propre écran : pas de carte ici', async () => {

@@ -15,7 +15,7 @@ import {
   signalerClic, useActionDoree, useFin, heure,
   phraseAConfirmer,
 } from './commun'
-import { nomEcran } from './nomEcran'
+import { ouFaire } from './nomEcran'
 import useFicheExemple from './useFicheExemple'
 import GesteAbsent from './GesteAbsent'
 import Nouvelles from './Nouvelles'
@@ -110,7 +110,7 @@ function Barre({ palier, courant }) {
 }
 
 // Un palier replié : « Cette semaine · 5 gestes », qui s'ouvre sur sa liste.
-function PalierReplie({ palier, maintenant, className }) {
+function PalierReplie({ palier, maintenant, className, pastille }) {
   const [ouvert, setOuvert] = useState(false)
   const { faits, dits, total, fini, annexe, texte } = decompte(palier.gestes)
   const avec = (debut) => [debut, annexe].filter(Boolean).join(' · ')
@@ -121,6 +121,7 @@ function PalierReplie({ palier, maintenant, className }) {
     <div className={className}>
       <button type="button" aria-expanded={ouvert} onClick={() => setOuvert((v) => !v)}
         className="flex min-h-[46px] w-full items-center gap-2.5 border-0 bg-transparent p-0 text-left text-sm font-semibold text-[color:var(--e)]">
+        {pastille && fini && <span aria-hidden="true" className="flex size-[26px] flex-none items-center justify-center rounded-full bg-[var(--v)] text-white"><Check size={15} strokeWidth={3} /></span>}
         <span className="flex-1">{palier.titre}</span>
         <span className={`text-[13px] font-medium ${fini ? 'text-[color:var(--v)]' : 'text-[color:var(--l)]'}`}>{compte}</span>
         <ChevronDown size={16} aria-hidden="true" className={`text-[color:var(--l)] ${ouvert ? 'rotate-180' : ''}`} />
@@ -184,9 +185,10 @@ function LigneExemple() {
  * @param {object} [donnees] réponse « moi » que l'hôte a DÉJÀ lue : la carte ne la relit pas
  * @param {string} [ecran] clé du geste que prouve l'ouverture de l'écran hôte
  * @param {Date} [maintenant] « aujourd'hui »
+ * @param {boolean} [sansPlusTard] paliers : l'hôte a son propre retour (maquette `TelCommercial`)
  * @param {() => void} [onFermer] prévient l'hôte quand la croix ferme la carte
  */
-export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues, ecran, maintenant = new Date(), onFermer, className = '' }) {
+export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues, ecran, maintenant = new Date(), onFermer, sansPlusTard, className = '' }) {
   const action = useActionDoree(OR)
   const relues = usePriseEnMain(lues ? null : lire, ecran)
   const donnees = lues ?? relues
@@ -310,7 +312,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             {geste.etat === 'nouveau' && <span className={`${PASTILLE_NOUVEAU} mt-3 self-start`}>Nouveau</span>}
             <h3 className={`${TITRE} mt-3 text-lg font-bold leading-6`}>{geste.titre}</h3>
             <p className="m-0 mt-0.5 text-[15px] leading-[21px]">{geste.pourquoi}</p>
-            <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">Dans {nomEcran(geste)}.<br />{coche}</p>
+            <p className="m-0 mt-0.5 text-[15px] leading-[21px] text-[color:var(--d)]">{ouFaire(geste)}<br />{coche}</p>
             {surUnVraiClient(geste) ? <p className="m-0 mt-2.5 text-[15px] font-semibold leading-[21px]">{PHRASE_VRAI_CLIENT}</p>
               : introuvable || <LienDore to={chemin(geste)} onClick={faire(geste)} className={`${action} mt-2.5 rounded-2xl text-[17px]`}>Le faire maintenant<ArrowRight size={20} aria-hidden="true" /></LienDore>}
           </>
@@ -336,7 +338,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
     return cadre(
       <>
         <Nouvelles donnees={donnees} lien className="!bg-[var(--s)]" />
-        {paliers.map((p) => (<Fragment key={p.cle}>{p.cle === 'ensuite' && aConfirmer}{p !== palier || !geste ? <PalierReplie palier={p} maintenant={maintenant} className={bloc} /> : (
+        {paliers.map((p) => (<Fragment key={p.cle}>{p.cle === 'ensuite' && aConfirmer}{p !== palier || !geste ? <PalierReplie pastille palier={p} maintenant={maintenant} className={bloc} /> : (
           <section aria-label={p.titre} className={`${CARTE} px-3.5 pt-3`}>
             <h2 className={`${TITRE} text-[17px] font-semibold leading-[30px]`}>{p.titre} · {decompte(p.gestes).texte}</h2>
             <ul className="m-0 list-none p-0">
@@ -355,7 +357,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
                     </Link>
                   )}
                   <p className="m-0 text-[15px] leading-5">À quoi ça sert : {g.pourquoi}</p>
-                  <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche} Dans {nomEcran(g)}.</p>
+                  <p className="m-0 mt-2 text-sm leading-[19px] opacity-80">{coche}<br />{ouFaire(g)}</p>
                   {g.moitie && <p className="m-0 mt-1 text-sm font-bold">{g.moitie}</p>}
                   {introuvable}
                 </li>
@@ -372,7 +374,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
             <Contacts referent={referent} classe={`${CARTE} !rounded-xl px-3 text-sm`} />
           </div>
         )}
-        <button type="button" onClick={plusTard} className={`${BOUTON} self-end bg-transparent px-3 text-sm !text-[color:var(--info)]`}>Plus tard</button>
+        {!sansPlusTard && <button type="button" onClick={plusTard} className={`${BOUTON} self-end bg-transparent px-3 text-sm !text-[color:var(--info)]`}>Plus tard</button>}
       </>, 'flex flex-col gap-2', true,
     )
   }
@@ -411,7 +413,7 @@ export default function CartePriseEnMain({ prenom, variante, lire, donnees: lues
                 <span className="block text-sm font-bold">{g.titre}</span>
                 {g.etat === 'nouveau' && <span className={`${PASTILLE_NOUVEAU} mt-1`}>Nouveau</span>}
                 <span className="mt-1 block text-[13px] leading-[1.4] text-[color:var(--d)]">{g.pourquoi}</span>
-                <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">Dans {nomEcran(g)}. {coche}</span>
+                <span className="mt-1 block text-xs leading-[1.4] text-[color:var(--l)]">{ouFaire(g)} {coche}</span>
                 {g.moitie && <span className="mt-1 block text-[13px] font-semibold">{g.moitie}</span>}
               </span>
             </li>

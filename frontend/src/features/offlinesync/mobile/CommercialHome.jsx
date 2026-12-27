@@ -26,6 +26,7 @@ import OnboardingTerrain from '../OnboardingTerrain'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import EnteteCarteBadge from './EnteteCarteBadge'
 import CartePriseEnMain from '../../onboarding/priseEnMain/CartePriseEnMain'
+import DoreDuJour from '../../onboarding/priseEnMain/DoreDuJour'
 import { lirePriseEnMain } from '../../onboarding/priseEnMain/priseEnMainApi'
 
 // Priorité haute → normale → basse (Lead.Priorite, crm/models.py).
@@ -80,9 +81,10 @@ export default function CommercialHome() {
 
   const allumee = useModuleActif('prise_en_main') // éteinte : aucune lecture, l'ancienne aide reste
   // PEM40 — `null` tant que la réponse manque : jamais les deux aides à la fois.
+  // FB-02 — la réponse elle-même : le bouton doré vise le geste que la carte montre.
   const [accorde, setAccorde] = useState(null)
   const lireAccord = useCallback(() => lirePriseEnMain().then(
-    (d) => { setAccorde(Boolean(d?.accorde && d.paliers?.length)); return d },
+    (d) => { setAccorde(d?.accorde && d.paliers?.length ? d : false); return d },
     (e) => { setAccorde(false); throw e },
   ), [])
 
@@ -191,12 +193,10 @@ export default function CommercialHome() {
       </Button>
 
       {/* L'action principale du jour reste sous le pouce (maquette `TelCommercial`). */}
-      {/* La réserve basse de la coquille reste sous le pied collant : on la masque. */}
+      {/* FB-05 — sans barre d'onglets ici, le pied descend dans la réserve basse de la coquille. */}
       {accorde && (
-        <div className="sticky bottom-0 z-10 -mx-3 bg-background px-3 py-3 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-background after:content-['']">
-          <Link to="/crm/relances" className="flex h-[52px] items-center justify-center rounded-2xl bg-[#e2b54a] text-[17px] font-bold text-[#0c1335] no-underline shadow-[0_8px_20px_rgba(201,154,43,0.38)]">
-            Ouvrir ma file du jour
-          </Link>
+        <div className="sticky bottom-[calc(-64px-max(0.9rem,env(safe-area-inset-bottom)))] z-10 -mx-3 bg-background px-3 py-3">
+          <DoreDuJour donnees={accorde} className="flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#e2b54a] text-[17px] font-bold text-[#0c1335] no-underline shadow-[0_8px_20px_rgba(201,154,43,0.38)]" />
         </div>
       )}
     </div>
