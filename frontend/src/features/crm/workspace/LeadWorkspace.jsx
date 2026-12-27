@@ -932,8 +932,10 @@ export default function LeadWorkspace({
         // est lui DANS le FadeSwap (children ci-dessous) — masqué comme le
         // reste du corps tant que `showSkeleton` est vrai, remplacé par son
         // propre squelette (avatar + 3 lignes) le temps du GET détail.
+        // Le squelette ne couvre qu'une fiche qui n'a encore RIEN à montrer : dès que
+        // l'étape est connue (ligne de la liste), la fiche est lisible et reste à l'écran.
         <FadeSwap
-          loading={showSkeleton}
+          loading={showSkeleton && !stageCourant}
           className="lw-skeleton-swap"
           skeleton={(
             <div className="lw-body lw-body--edit" aria-hidden="true">
