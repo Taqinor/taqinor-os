@@ -14,6 +14,7 @@ import { ConfirmProvider } from '../../../../providers/ConfirmProvider'
 import crmReducer from '../../../../features/crm/store/crmSlice'
 import { PIPELINE_STAGES, STAGE_LABELS, CANAL_LABELS } from '../../../../features/crm/stages'
 import { formatDate, formatMAD } from '../../../../lib/format'
+import { telHref, waHref } from '../../../../lib/contactLinks'
 
 vi.mock('../../../../api/crmApi', () => ({ default: {} }))
 
@@ -401,4 +402,148 @@ describe('ListView — plafond d’affichage', () => {
     await user.click(screen.getByText('Charger plus (1 restant)'))
     expect(montees()).toHaveLength(201)
   }, 120000)
+})
+
+describe('ListView — ligne au clavier', () => {
+  const monterUne = (props = {}) => {
+    const onOpenLead = vi.fn()
+    const fiche = lead(1, { nom: 'Delta', stage: PIPELINE_STAGES[2] })
+    rendre([fiche], { onOpenLead, ...props })
+    return { onOpenLead, fiche, ligne: lignes()[0] }
+  }
+
+  it('la ligne est focalisable ; Entrée et Espace ouvrent la fiche, pas une autre touche', async () => {
+    const user = userEvent.setup()
+    const { onOpenLead, fiche, ligne } = monterUne()
+    expect(ligne).toHaveAttribute('tabindex', '0')
+    ligne.focus()
+    await user.keyboard('a')
+    expect(onOpenLead).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    await user.keyboard(' ')
+    expect(onOpenLead.mock.calls).toEqual([[fiche], [fiche]])
+  })
+
+  it('le nom est un bouton qui ouvre la fiche une seule fois, à la souris comme au clavier', async () => {
+    const user = userEvent.setup()
+    const { onOpenLead } = monterUne()
+    const nom = screen.getByRole('button', { name: 'Delta' })
+    await user.click(nom)
+    expect(onOpenLead).toHaveBeenCalledTimes(1)
+    nom.focus()
+    await user.keyboard('{Enter}')
+    expect(onOpenLead).toHaveBeenCalledTimes(2)
+  })
+
+  it('une touche partie d’un contrôle de la ligne n’ouvre pas la fiche', () => {
+    const { onOpenLead } = monterUne({ onToggleSelect: vi.fn() })
+    for (const controle of [
+      screen.getByRole('checkbox', { name: 'Sélectionner Delta' }),
+      screen.getByRole('button', { name: 'Parcours' }),
+    ]) {
+      fireEvent.keyDown(controle, { key: 'Enter' })
+      fireEvent.keyDown(controle, { key: ' ' })
+    }
+    expect(onOpenLead).not.toHaveBeenCalled()
+  })
+
+  it('« Marquer perdu » reste sur la ligne, sauf fiche déjà perdue', () => {
+    monterUne({ onMarkPerdu: vi.fn() })
+    expect(screen.getByRole('button', { name: 'Marquer perdu' })).toBeInTheDocument()
+    cleanup()
+    rendre([lead(1, { perdu: true })], { onMarkPerdu: vi.fn() })
+    expect(screen.queryByRole('button', { name: 'Marquer perdu' })).toBeNull()
+  })
+})
+
+describe('ListView — garde d’étape sur la cellule Stade', () => {
+  async function ouvrirStade(user, ligne) {
+    await user.click(within(cellule(ligne, 'Stade')).getByRole('button'))
+    return within(cellule(ligne, 'Stade')).getByRole('combobox')
+  }
+  const monterEtape = () => {
+    const onInlineSave = vi.fn(() => Promise.resolve())
+    const fiche = lead(1, { nom: 'Delta', stage: PIPELINE_STAGES[2] })
+    rendre([fiche], { onInlineSave })
+    return { onInlineSave, fiche }
+  }
+  async function choisir(user, cible) {
+    const liste = await ouvrirStade(user, lignes()[0])
+    await user.selectOptions(liste, cible)
+    fireEvent.blur(liste)
+  }
+
+  it('chaque ligne propose toutes les étapes et ne grise que la sienne', async () => {
+    const user = userEvent.setup()
+    rendre(TROIS(), { onInlineSave: vi.fn() })
+    for (const fiche of TROIS()) {
+      const ligne = lignes().find((r) => r.querySelector('.lv-lead-name').textContent === fiche.nom)
+      const liste = await ouvrirStade(user, ligne)
+      const options = within(liste).getAllByRole('option')
+      expect(options.map((o) => o.textContent))
+        .toEqual(PIPELINE_STAGES.map((c) => STAGE_LABELS[c]))
+      expect(options.filter((o) => o.disabled).map((o) => o.value)).toEqual([fiche.stage])
+      fireEvent.keyDown(liste, { key: 'Escape' })
+    }
+  })
+
+  it('en arrière : question maison nommant la fiche et les deux étapes ; « Annuler » n’écrit rien', async () => {
+    const natif = vi.spyOn(window, 'confirm')
+    const user = userEvent.setup()
+    const { onInlineSave } = monterEtape()
+    await choisir(user, PIPELINE_STAGES[0])
+    const question = await screen.findByRole('alertdialog')
+    expect(question).toHaveTextContent(
+      `Ramener « Delta » de ${STAGE_LABELS[PIPELINE_STAGES[2]]} à ${STAGE_LABELS[PIPELINE_STAGES[0]]} ?`)
+    await user.click(within(question).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(onInlineSave).not.toHaveBeenCalled()
+    expect(natif).not.toHaveBeenCalled()
+    natif.mockRestore()
+  })
+
+  it('en arrière confirmé : enregistré avec le marqueur confirmeRecul', async () => {
+    const user = userEvent.setup()
+    const { onInlineSave, fiche } = monterEtape()
+    await choisir(user, PIPELINE_STAGES[0])
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
+    await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
+      fiche, 'stage', PIPELINE_STAGES[0], { confirmeRecul: true, parcRaison: undefined }))
+  })
+
+  it('en avant : enregistré sans question', async () => {
+    const user = userEvent.setup()
+    const { onInlineSave, fiche } = monterEtape()
+    await choisir(user, PIPELINE_STAGES[3])
+    await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
+      fiche, 'stage', PIPELINE_STAGES[3], { confirmeRecul: false, parcRaison: undefined }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+})
+
+describe('ListView — appeler depuis la cellule Lead', () => {
+  const NUMERO = '06 00 00 00 09'
+
+  it('liens tel et WhatsApp avec icône ; le clic n’ouvre pas la fiche', async () => {
+    const user = userEvent.setup()
+    const onOpenLead = vi.fn()
+    rendre([lead(1, { nom: 'Delta', telephone: NUMERO, whatsapp: NUMERO })], { onOpenLead })
+    const dans = within(cellule(lignes()[0], 'Lead'))
+    const appel = dans.getByRole('link', { name: 'Appeler Delta' })
+    const message = dans.getByRole('link', { name: 'WhatsApp Delta' })
+    expect(appel).toHaveAttribute('href', telHref(NUMERO))
+    expect(message).toHaveAttribute('href', waHref(NUMERO))
+    for (const lien of [appel, message]) {
+      expect(lien.querySelector('svg')).not.toBeNull()
+      expect(lien.closest('.m-hide')).toBeNull()
+      lien.addEventListener('click', (e) => e.preventDefault())
+      await user.click(lien)
+    }
+    expect(onOpenLead).not.toHaveBeenCalled()
+  })
+
+  it('sans numéro, aucun lien de contact', () => {
+    rendre([lead(1)])
+    expect(within(lignes()[0]).queryByRole('link')).toBeNull()
+  })
 })
