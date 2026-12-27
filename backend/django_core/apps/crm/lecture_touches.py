@@ -20,7 +20,9 @@ def lu_par_lot(contexte, memo, parent, obj, lire, cle='lead_id'):
     à la première touche dont la ``cle`` n'y est pas. Sur une réponse de LISTE,
     ``parent`` est le ``ListSerializer`` et son ``.instance`` (déjà lu) porte
     toutes les touches de la réponse ; sur un DÉTAIL, ``parent`` est absent.
-    Une touche non enregistrée (contrôles purs) se lit seule, sans mémo."""
+    Une touche non enregistrée (contrôles purs) se lit seule, sans mémo.
+    Un contexte sert UNE réponse : il n'est jamais réutilisé après une écriture,
+    le mémo garderait la valeur d'avant."""
     valeur = getattr(obj, cle)
     if valeur is None:
         return lire([obj])[None]
@@ -127,7 +129,10 @@ def devis_envoye_par_lead(etapes):
     if a_lire:
         from apps.ventes.selectors import leads_ayant_recu_un_devis
 
-        avec = leads_ayant_recu_un_devis(etapes[0].company_id, a_lire)
+        # La société est celle de la première touche à lire (comme avant le
+        # rangement), jamais celle d'une touche déjà au stade « devis ».
+        societe = next(t.company_id for t in etapes if t.lead_id in a_lire)
+        avec = leads_ayant_recu_un_devis(societe, a_lire)
         lues.update({lid: lid in avec for lid in a_lire})
     return lues
 
