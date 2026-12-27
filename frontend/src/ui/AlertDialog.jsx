@@ -21,7 +21,8 @@ export const AlertDialogContent = forwardRef(function AlertDialogContent({ class
           // (boutons Annuler/Confirmer inaccessibles). 100dvh suit la hauteur
           // visible réelle d'iOS (barre d'adresse dynamique).
           'fixed left-1/2 top-1/2 z-[var(--z-modal)] grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain',
-          'rounded-xl border border-border bg-card p-5 text-card-foreground shadow-ui-lg',
+          // Lot 90 (B34) — deux boutons longs côte à côte élargissaient la colonne au-delà de la boîte : le texte touchait le bord droit.
+          'grid-cols-[minmax(0,1fr)] rounded-xl border border-border bg-card p-5 text-card-foreground shadow-ui-lg',
           'data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out focus:outline-none',
           // VX176 — près de sa hauteur max, le haut de l'AlertDialog approche
           // le bord haut de l'écran (centrage vertical) : safe-area en PWA
@@ -40,7 +41,7 @@ export function AlertDialogHeader({ className, ...props }) {
 }
 export function AlertDialogFooter({ className, ...props }) {
   return (
-    <div className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)} {...props} />
+    <div className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end', className)} {...props} />
   )
 }
 export const AlertDialogTitle = forwardRef(function AlertDialogTitle({ className, ...props }, ref) {

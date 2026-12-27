@@ -27,8 +27,9 @@ from core.calepinage.types import Parametres
 
 from .degagements import SECTION, allee_technique
 
-__all__ = ['avec_consommation_a_renseigner', 'avec_phrases_justes', 'liste_des_suppositions', 'reference_de_longueur',
-           'repli_longueur_dossier', 'supposition_conso_du_lead', 'suppositions_de_l_onduleur']
+__all__ = ['avec_consommation_a_renseigner', 'avec_part_de_la_consommation', 'avec_phrases_justes',
+           'liste_des_suppositions', 'reference_de_longueur', 'repli_longueur_dossier', 'supposition_conso_du_lead',
+           'suppositions_de_l_onduleur']
 
 CHAMP_FICHES = 'fiche technique du module et de l\'onduleur'
 CHAMP_ALLEE = ("panneau Allées de l'atelier (largeur de l'allée technique)")
@@ -208,6 +209,31 @@ def avec_consommation_a_renseigner(servi, calepinage):
     return dict(servi, consommation_a_renseigner={'raison': raison, 'champ': champ, 'cible': cible})
 
 
+#: Lot 90 — « Pourquoi ce chiffre ? » de la part lue sur les énergies de la pose simulée.
+DEFINITION_PART = ('Part de la consommation = énergie solaire consommée sur place (%s kWh par an) ÷ consommation '
+                   '(%s kWh par an), les deux énergies de la simulation heure par heure de cette pose.')
+
+
+def avec_part_de_la_consommation(servi):
+    """Lot 90 — ``servi`` avec ``autoconsommation.part_consommation`` (0..1, et sa ``part_definition``) : les kWh
+    autoconsommés ÷ les kWh consommés PUBLIÉS dans le même bloc. ``taux_couverture`` reste le taux de la conception du
+    lead (ACAL2024 : batterie, marché professionnel), un autre calcul : écrit « de votre consommation » à côté des
+    énergies de la simulation, il les contredisait (99 % pour 4 718 kWh sur 5 856). Clé absente quand le taux servi
+    est déjà celui de ces énergies, ou quand l'une manque. Posée à la LECTURE par la vue : aucune empreinte ne bouge."""
+    from .diagramme_pertes import kwh_entiers
+    from .etapes.autoconsommation import TAUX_DE_LA_CONCEPTION, _taux_des_energies
+
+    bloc = servi.get('autoconsommation')
+    if not isinstance(bloc, dict) or bloc.get('taux_source') != TAUX_DE_LA_CONCEPTION:
+        return servi
+    energie = bloc.get('energie')
+    taux = _taux_des_energies(energie)
+    if taux is None or not energie['consommation_kwh'] > 0:
+        return servi
+    definition = DEFINITION_PART % tuple(kwh_entiers(energie[cle]) for cle in ('autoconsomme_kwh', 'consommation_kwh'))
+    return dict(servi, autoconsommation=dict(bloc, part_consommation=taux[1], part_definition=definition))
+
+
 #: Le champ où l'onduleur de la production se choisit (étape Électrique de l'atelier).
 CHAMP_ONDULEUR_ATELIER = "étape Électrique de l'atelier (onduleur)"
 
@@ -267,12 +293,44 @@ def _cible_dite_juste(entree, calepinage):
 _DITES_JUSTES = {'onduleur_de_l_atelier': _onduleur_dit_juste, 'consommation_facture_lead': _cible_dite_juste}
 
 
-def avec_phrases_justes(servi, calepinage):
-    """``servi`` avec ``suppose[]`` tel qu'il se LIT. Posé par la vue seule, sur sa réponse : ni résultat
+#: Lot 90, A21 — l'onglet de l'étape Toit où se saisit la puissance du module d'une surface (la façade n'en a pas).
+CIBLES_PUISSANCE_SURFACE = {'sol': {'onglet': 'terrain', 'champ': 'cal-terrain-puissanceWc'},
+                            'ombriere': {'onglet': 'ombriere', 'champ': 'cal-ombriere-puissanceWc'}}
+
+
+def _suppositions_des_surfaces(servi, layout):
+    """Lot 90, A21 — une entrée par surface de pose qui porte des modules sans « Module — puissance (Wc) » : son kWc
+    (``pose.pans[]``) est compté au module désigné du calepinage, et le devis la refuse. Rien quand aucun kWc n'est
+    compté : l'absence est déjà dite."""
+    from core.calepinage.pans_poses import lire_pans, nom_ecran_de_surface
+
+    comptes = {pan.get('cle'): pan for pan in (servi.get('pose') or {}).get('pans') or () if isinstance(pan, dict)}
+    entrees = []
+    for pan in lire_pans(layout) if isinstance(layout, dict) else ():
+        kwc = (comptes.get(pan['cle']) or {}).get('kwc')
+        if pan['kind'] == 'toit' or not pan['modules'] or pan.get('module_wc') or not kwc:
+            continue
+        nom, onglet = nom_ecran_de_surface(pan['kind'])
+        puissance = round(kwc * 1000.0 / pan['modules'], 1)
+        entrees.append({
+            'code': 'puissance_module_surface',
+            'libelle': '%s « %s » : puissance du module non renseignée, %s Wc supposés (le module désigné) pour ses %d '
+                       'modules' % (nom, pan['libelle'], ('%g' % puissance).replace('.', ','), pan['modules']),
+            'valeur': puissance,
+            'champ': 'Module — puissance (Wc)%s' % (',' + onglet if onglet else ''),
+            'cible': dict(CIBLES_PUISSANCE_SURFACE[pan['kind']]) if pan['kind'] in CIBLES_PUISSANCE_SURFACE else None})
+    return entrees
+
+
+def avec_phrases_justes(servi, calepinage, layout=None):
+    """``servi`` avec ``suppose[]`` tel qu'il se LIT, puissances de module supposées comprises (``layout`` : la pose
+    servie quand ce n'est pas celle du calepinage, une variante). Posé par la vue seule, sur sa réponse : ni résultat
     rangé, ni empreinte changée (``empreinte_livrable`` hache ``suppose`` en entier)."""
     suppose = servi.get('suppose') or []
     justes = [_DITES_JUSTES[entree['code']](entree, calepinage) if entree.get('code') in _DITES_JUSTES else entree
               for entree in suppose]
+    pose = getattr(calepinage, 'roof_layout', None) if layout is None else layout
+    justes += _suppositions_des_surfaces(servi, pose)
     return servi if justes == suppose else dict(servi, suppose=justes)
 
 

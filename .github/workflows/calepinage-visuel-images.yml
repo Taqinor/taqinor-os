@@ -78,6 +78,9 @@ jobs:
       TENANT_RATE_LIMIT: '0'
       LOGIN_RATE_LIMIT: '1000/minute'
       EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      # Lot 90 - la spec saute atelier, Production et Documents quand le serveur ne sert pas la carte. Cle de BANC (pas un secret, refusee par le
+      # fournisseur) : la spec coupe les tuiles et cache leur rendu, l'image est donc la meme qu'avec une vraie cle.
+      PUBLIC_MAPTILER_KEY: banc-visuel-sans-tuiles
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

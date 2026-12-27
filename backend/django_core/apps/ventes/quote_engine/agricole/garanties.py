@@ -78,15 +78,12 @@ def _duree_texte(mois):
 
 
 def _est_panneau(it):
-    if it.get("role_devis") == "panneau":
-        return True
     try:
-        from apps.ventes.solar_classification import is_panel
+        from apps.ventes.domain.classe_ligne import item_de_panneau
     except Exception:  # noqa: BLE001 — jamais casser un rendu (D-ENF22-BLE001)
         logger.warning("garanties._est_panneau : erreur ignorée (mode dégradé)", exc_info=True)
         return False
-    return is_panel(it.get("designation", "") or "",
-                    it.get("_produit_nom", "") or "")
+    return (it.get("role_devis") == "panneau" and not it.get("prestation")) or item_de_panneau(it)
 
 
 def _composant_de(it):

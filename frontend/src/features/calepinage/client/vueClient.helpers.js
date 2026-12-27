@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { formatNumber } from '../../../lib/format'
 import { plansDesPans, productionHorsPose } from '../productionDeLaPose' // P08-1 — LA fonction « la production affichée est-elle celle de cette pose ? »
-import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
+import { lireServi, oublierLecturesServies, useLectureServie, useRelireTantQueCalcul } from '../atelier/coque/etapes/panneaux/lectures'
 import { etatSimulation, partDAutreTaille, partDeLaConceptionDite, partServie, productionComptee, simulationPartielle } from '../production/chiffresServis'
 
 /** T4-X8-007 — l'état d'adresse posé par le relevé (« Voir en 3D ») : la vue client sait qu'on vient de lui. */
@@ -136,6 +136,13 @@ export const PRODUCTION_A_LA_MISE_A_JOUR = 'Production : calculée à la mise à
 
 /** P08-1 — la production servie n'est pas celle de la pose : la phrase du CLIENT. La consigne (et son geste) reste à l'atelier. */
 export const PRODUCTION_EN_CALCUL = 'Production en cours de calcul pour votre toiture'
+/** Lot 90 (B62) — la même tuile quand AUCUN calcul ne tourne : l'état vrai, jamais une attente que rien ne tiendra. */
+export const PRODUCTION_PAS_ENCORE_CALCULEE = 'Production pas encore calculée pour votre toiture'
+
+/** Lot 90 (B62) — un calcul tourne-t-il VRAIMENT ? Trois faits servis : la simulation automatique, la relance de la
+    conception, son premier calcul. */
+const calculVivant = (resultat, chiffrage) => resultat?.simulation_automatique?.en_cours === true
+  || resultat?.conception?.en_recalcul === true || calculEnCours(chiffrage)
 
 /** Lot 23 — le mot de l'atelier pour chaque production montrée (la pilule de la carte bleu nuit) : « Simulation à jour »
     (`CoqueAtelier`, P50 de l'étape Résultats) ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
@@ -265,7 +272,7 @@ export function tuilesClient(document, resultat, chiffrage = null, moteur = null
   // P08-1 — la conception n'est pas calculée pour l'orientation ou l'inclinaison de la pose : ni kWh ni part devant le client.
   const horsPose = kwh > 0 ? productionHorsPose({ chiffrage, plans: plansDesPans(resultat?.pose?.pans) }) : null
   if (horsPose) {
-    tuiles.push({ cle: 'miseajour', valeur: '', libelle: PRODUCTION_EN_CALCUL })
+    tuiles.push({ cle: 'miseajour', valeur: '', libelle: calculVivant(resultat, chiffrage) ? PRODUCTION_EN_CALCUL : PRODUCTION_PAS_ENCORE_CALCULEE })
     return tuileKwc()
   }
   if (kwh > 0 && !moteur) return tuileKwc() // ACAL1353 — taille invérifiable sans le prédicat de l'atelier : ni production ni part, la puissance seule
@@ -313,8 +320,18 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
   const lu = useLectureServie('document', id)
   const lectureContexte = useLectureServie('contexte', id, { servi: contexteServi, actif: lireContexte })
   const lectureResultat = useLectureServie('resultat', id)
-  const contexte = lectureContexte.donnees
-  const resultat = lectureResultat.donnees
+  // Lot 90 (B70) — un calcul tourne à l'ouverture : le résultat ET le contexte sont relus jusqu'à sa fin réelle (jamais seulement au
+  // rechargement) ; la dernière lecture réussie reste montrée pendant la suivante. Aucun calcul : aucune lecture de plus.
+  const [frais, setFrais] = useState(null)
+  const relu = frais?.id === id ? frais : null
+  const contexte = relu?.contexte ?? lectureContexte.donnees
+  const resultat = relu?.resultat ?? lectureResultat.donnees
+  useRelireTantQueCalcul(calculVivant(resultat, contexte?.chiffrage ?? null), async () => {
+    const lire = (nature) => { oublierLecturesServies(nature, id); return lireServi(nature, id).catch(() => null) }
+    const [resultatRelu, contexteRelu] = await Promise.all([lire('resultat'), lire('contexte')])
+    setFrais((avant) => ({ id, resultat: resultatRelu ?? (avant?.id === id ? avant.resultat : null),
+      contexte: contexteRelu ?? (avant?.id === id ? avant.contexte : null) }))
+  })
   const relireLectures = useRelectures([lu, lectureResultat, lectureContexte])
   const { moteur, echec: moteurEchec, reessayer: relireMoteur } = useMoteurToit(charger) // ACAL1353
   const reessayer = useCallback(() => { relireLectures(); relireMoteur() }, [relireLectures, relireMoteur])

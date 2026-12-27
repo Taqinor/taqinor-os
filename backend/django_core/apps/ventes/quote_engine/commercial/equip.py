@@ -336,13 +336,14 @@ def _rangees_installation(d, L, fmt):
     from apps.ventes.domain import classe_ligne as cl
 
     def _classe(it, classe, repli):
+        if classe == cl.PANNEAU and it.get("prestation"):
+            return False
         declaree = (cl.classe_du_role(it.get("role_devis"))
                     if d.get("classe_par_role") else None)
         return cl.verdict(declaree, classe, repli)
 
     panneaux = [f'{_num(it.get("quantite")):g} × {it.get("designation")}'
-                for it in items if _classe(it, cl.PANNEAU, lambda it=it: sc.is_panel(
-                    it.get("designation") or "", it.get("_produit_nom") or ""))]
+                for it in items if _classe(it, cl.PANNEAU, lambda it=it: cl.item_de_panneau(it))]
     if panneaux:
         watt = _num(d.get("watt_par_panneau"), None)
         kwc = premium_base.kwc_str(systeme.get("kwc"), "")

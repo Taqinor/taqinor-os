@@ -43,6 +43,7 @@ beforeEach(() => {
   calepinageApi.calepinages.designContext.mockResolvedValue(
     reponseContrat('calepinage', 'calepinage_design_context'))
   calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: [] })
+  calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_ecarts_devis', 'exemple_sans_ecart') })
   calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
     { data: { inchange: false, version: 4, empreinte_document: 'b'.repeat(64) } })
 })

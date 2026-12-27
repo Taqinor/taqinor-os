@@ -450,14 +450,16 @@ def _points_du_dossier(motifs, defaut):
     """T4-U4-007 — les points que « Bloquant : N » / « À compléter » comptent :
     code, phrase du verdict (servie telle quelle), geste et onglet."""
     from .etat_dossier_electrique import motifs_comptes
+    from .raccordement import cible_du_manque
 
     points = []
     for motif in motifs_comptes(motifs):
         geste, onglet = _geste_et_onglet(motif.get('code'), motif.get('libelle'), defaut)
         points.append({'code': motif.get('code'), 'phrase': motif.get('libelle') or '',
                        'geste': geste,
-                       'cible': _cible_du_code(motif.get('code'),
-                                               {'etape': 'electrique', 'onglet': onglet, 'champ': ''})})
+                       'cible': cible_du_manque(motif.get('libelle')) or _cible_du_code(
+                           motif.get('code'),
+                           {'etape': 'electrique', 'onglet': onglet, 'champ': ''})})
     return points
 
 
@@ -507,8 +509,10 @@ def _verdict_electrique(publication, autres=()):
     cause = detail[0]['phrase'] if detail else ''
     if etat == ETATS_DOSSIER[1]:
         # ACAL1539 — « À compléter » seul : les motifs sont détaillés au Verdict.
+        # Lot 90, A19 — « Régler » ouvre la première case réellement vide, sinon le Verdict.
+        case = next((p['cible'] for p in detail if p['cible'].get('champ')), None)
         return _elec('verdict_electrique', libelle, 'a_regler', 'À compléter',
-                     geste=geste, cause=cause, points=detail)
+                     geste=geste, cause=cause, points=detail, **({'cible': case} if case else {}))
     return _elec('verdict_electrique', libelle, 'bloquant',
                  'Bloquant : %d' % points, geste=geste, cause=cause,
                  points=detail)
@@ -945,6 +949,22 @@ def _origine_de_l_onduleur(calepinage, resolu, provenance):
     return 'devis' if fine == 'devis' else 'moteur'
 
 
+def _refuse_par_le_catalogue(calepinage, materiel):
+    """Lot 90, A20 — un matériel désigné que le catalogue de vente refuse n'est pas « Désigné » : le contrôle dit la
+    phrase du bandeau de la conception, du même jugement (``ventes.selectors_conception.designations_refusees``).
+    Un matériel absent ou à fiche incomplète garde sa cause."""
+    from apps.ventes.selectors_conception import designations_refusees
+
+    if materiel['etat'] == 'a_regler' or not getattr(calepinage, 'company', None):
+        return materiel
+    phrases = designations_refusees(calepinage)
+    if not phrases:
+        return materiel
+    return _controle('materiel_designe', materiel['libelle'], 'a_regler', 'Désigné, absent du catalogue de vente',
+                     cause=' '.join(phrases), geste='Désigner un autre produit, ou remettre celui-ci en vente',
+                     cible=CIBLE_MATERIEL)
+
+
 def controles_electriques(calepinage):
     """ACAL858 — les neuf contrôles électriques (T4-U4-012 : la chaleur), LUS. Ne lève pas.
 
@@ -1005,6 +1025,7 @@ def controles_electriques(calepinage):
     else:
         materiel = _controle('materiel_designe', 'Matériel électrique désigné',
                              'ok', 'Désigné', cible=CIBLE_MATERIEL)
+    materiel = _refuse_par_le_catalogue(calepinage, materiel)
     if absents:
         pourquoi_ratio = absents[0].split(' — ')[0]
     elif fiche:

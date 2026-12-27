@@ -174,6 +174,13 @@ def _production_nulle(lu):
     return production_nulle_lue(lu)
 
 
+def designations_refusees(calepinage):
+    """Lot 90, A20 — les phrases des matériels désignés à l'étape Électrique que le catalogue de vente refuse :
+    le jugement même du bandeau de la conception (``porte_calepinage.designations_ecartees``)."""
+    from .conception.porte_calepinage import designations_ecartees
+    return [e['message'] for e in designations_ecartees(calepinage.company, calepinage.pk, calepinage)]
+
+
 def _batterie_choisie(version, lu):
     """D-ACAL-366 — le choix du vendeur que la fiche et l'atelier disent tous deux : écrit dans la pose du calepinage
     de la version (``lu``), sinon du calepinage ouvert du lead, sinon sur la fiche. Une LISTE ne le demande pas."""
@@ -281,9 +288,8 @@ def _payback_servi(version, valeurs):
     if devis is None:
         return valeurs, {'devis_ref': None, 'motif': MOTIF_PAYBACK_SANS_DEVIS}
     from . import offres_tailles
-    from .domain.catalogue import classer_produit
     from .conception.valeurs import entrees_du_payback
-    from .domain.classe_ligne import role_de_ligne
+    from .domain.role_ligne import role_de_ligne
     from .quote_engine.pricing import payback_publiable
     from .utils.options import lignes_avec_produit, option_totaux
 
@@ -311,8 +317,8 @@ def _payback_servi(version, valeurs):
         # (constat 5) : le rôle RANGÉ d'abord, comme le PDF (``etude_chiffrage._cout_onduleur``) ;
         # devis envoyé avant ``COUPURE_CLASSE_PAR_ROLE`` : le classifieur d'hier.
         cout = offres_tailles._cout_onduleur_ttc(
-            portees, [role_de_ligne(li, lambda li=li: classer_produit(
-                getattr(li.produit, 'nom', '') or li.designation), devis=devis) for li in portees],
+            portees,
+            [role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) for li in portees],
             1 - float(devis.remise_globale or 0) / 100, devis.taux_tva, getattr(devis, 'company', None), devis)
         investissement = option_totaux(devis, '', lignes=de_l_option)['ttc']
         economie = (table.get('economies_annuelles') or {}).get('valeur')

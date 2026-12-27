@@ -423,7 +423,7 @@ def build_all(data: dict) -> dict:
     # dès que la production annuelle manque (carte omise, jamais fabriquée).
     from ..productible import production_mensuelle as _prod_mens
     lg = _langue_image(data)
-    prod_chart = production_mensuelle(_prod_mens(data.get("prod_kwh")),
+    prod_chart = production_mensuelle(_prod_mens(data.get("prod_kwh"), data.get("prod_profil_mensuel")),
                                       langue=lg)
     if data.get("masquer_synthese"):
         return {"roof": roof_layout(data["nb_panneaux"]),

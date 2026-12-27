@@ -77,6 +77,10 @@ const SELECTEURS_PIECES = {
 }
 // Hauteurs de repli (px) d'une pièce que le placement a repliée (display: none) et qu'on n'a pas encore vue posée.
 const HAUTEURS_PAR_DEFAUT = { trace: 44, adresse: 56, consigne: 48, bulle: 60, resume: 62, legende: 40, outils: 56, raccorder: 56, lecteur: 56, soleil: 54 }
+/* B20 (ACAL2166 c4) — « Terminer le tracé » n'arrive qu'au 3e coin ; sous 474 px les deux boutons (326 px, feuille 56 : largeur
+   − 148 px) prennent alors deux rangées et la consigne descendait de 52 px. Leur place à DEUX est tenue dès l'ouverture. */
+const TRACE_DEUX_RANGEES_PX = 44 + 8 + 44
+const LARGEUR_UNE_RANGEE_PX = 326 + 148
 const NOMS_PIECES = [...PIECES_HAUT, ...PIECES_BAS]
 
 function lirePieces(coque, cache) {
@@ -109,7 +113,42 @@ function lirePieces(coque, cache) {
   // sur la zone de tracé (le 2e coin tombait à moitié sous elle). Tant que la consigne est là, sa place est donc RÉSERVÉE (la
   // zone libre, et le cadrage du toit, sont ceux d'après le premier coin) : la consigne ne bouge plus quand la barre arrive.
   if (avantPremierCoin && pieces.consigne && !pieces.trace) pieces.trace = { present: true, hauteur: cache.trace ?? HAUTEURS_PAR_DEFAUT.trace }
+  if (pieces.consigne && pieces.trace && coque.clientWidth < LARGEUR_UNE_RANGEE_PX) pieces.trace.hauteur = Math.max(pieces.trace.hauteur, TRACE_DEUX_RANGEES_PX)
   return pieces
+}
+
+// B57 — « 2 · Touchez la carte pour poser chaque coin… » tient sur trois lignes au téléphone, une de plus que la phrase de l'ouverture.
+const CONSIGNE_TROIS_LIGNES_PX = 76
+
+/* B20 — en Expert le formulaire d'adresse est dans le flux : à l'ouverture la carte commençait si bas que le tiroir replié cachait
+   la moitié de la consigne. Tant que personne n'a touché ni fait défiler la carte, le centre défile de ce qui manque ; recalculé à
+   chaque mesure, donc rendu si la place revient. La place est celle de la consigne la plus haute (B57) : rien ne bouge au premier
+   coin. Un défilement posé par l'écran lui-même (entrée d'étape, bandeau parti) n'est pas un geste : on ne fait alors que descendre. */
+function montrerLaConsigne(coque, hautTiroir, pose) {
+  const centre = coque.querySelector('.cal-coque-centre')
+  const consigne = coque.querySelector('#rp9-etat-vide:not([hidden])')?.getBoundingClientRect()
+  if (!centre || !(consigne?.height > 0) || coque.getAttribute('data-expert') !== '1') return pose
+  const manque = Math.ceil(consigne.top + Math.max(consigne.height, CONSIGNE_TROIS_LIGNES_PX) + ECART_PX - hautTiroir)
+  if (manque > 0 || Math.abs(centre.scrollTop - pose) <= 1) centre.scrollTop = Math.max(0, centre.scrollTop + manque)
+  return centre.scrollTop
+}
+
+/* B43 — tiroir déplié sur un dessin neuf : il couvrait toute la consigne. Rend la place (px, depuis le haut du corps) qu'il lui laisse
+   (`--cal-consigne-place`, feuille 56). Elle ne fait que grandir tant que le tiroir reste déplié : la consigne, replacée dans la
+   place gagnée, ne la fait pas osciller. En Expert la carte est dans le flux : le centre tient la consigne en haut, jusqu'à ce que
+   la personne touche la carte (`suivre`, B57 : un bandeau parti après coup la laissait sous le tiroir). */
+function placePourLaConsigne(coque, prise, suivre) {
+  const corps = coque.querySelector('.cal-coque-corps')?.getBoundingClientRect()
+  const consigne = coque.querySelector('#rp9-etat-vide:not([hidden])')
+  if (!corps || !consigne || !(consigne.getBoundingClientRect().height > 0)) return prise
+  const expert = coque.getAttribute('data-expert') === '1'
+  if (expert && !suivre) return prise
+  if (expert) {
+    const centre = coque.querySelector('.cal-coque-centre')
+    if (centre) centre.scrollTop += Math.round(consigne.getBoundingClientRect().top - centre.getBoundingClientRect().top - ECART_PX)
+  }
+  const r = consigne.getBoundingClientRect()
+  return Math.max(prise, Math.ceil(r.top + (expert ? Math.max(r.height, CONSIGNE_TROIS_LIGNES_PX) : r.height) + ECART_PX - corps.top))
 }
 
 function usePlacementTelephone(ref) {
@@ -118,6 +157,9 @@ function usePlacementTelephone(ref) {
     if (!coque) return undefined
     let image = 0
     let scene = null
+    let defile = 0 // B20 : le défilement posé pour montrer la consigne ; `null` après un geste sur la carte (la vue appartient à la personne)
+    let suivre = true // B57 : tiroir déplié, la consigne est tenue en haut jusqu'à un geste sur la carte
+    let place = 0 // B43 : la place laissée à la consigne au-dessus du tiroir déplié
     let ajout = 0 // Lot 52 (choix 2) : les px ajoutés au corps quand la boîte se déclare trop petite
     const cache = {}
     const observees = new Set()
@@ -132,6 +174,7 @@ function usePlacementTelephone(ref) {
       attribut('data-pl', null); attribut('data-pl-libre', null); attribut('data-pl-toit-min', null)
       attribut('data-pl-trop-petit', null); variable(coque, '--cal-pl-corps', null); ajout = 0
       for (const nom of NOMS_PIECES) { attribut(`data-pl-${nom}`, null); variable(el, `--cal-pl-${nom}`, null) }
+      variable(coque, '--cal-consigne-place', null); place = 0
       variable(el, '--cal-statut-bande', null); variable(el, '--cal-pl-dessous', null)
     }
     const poserPile = (p) => {
@@ -221,6 +264,10 @@ function usePlacementTelephone(ref) {
       attribut('data-pl-libre', `${pl.libre.haut},${pl.libre.bas}`)
       attribut('data-pl-toit-min', pl.toitMinimal ? '1' : '0')
       attribut('data-pl', '1')
+      if (defile != null && !deplie) defile = montrerLaConsigne(coque, tiroir?.height > 0 ? tiroir.top : rs.bottom, defile)
+      place = deplie ? placePourLaConsigne(coque, place, suivre) : 0
+      if (!deplie) suivre = true
+      variable(coque, '--cal-consigne-place', place > 0 ? `${place}px` : null)
       // La pile dans la zone libre : entre la bande du haut et celle du bas, au-dessus du tiroir (sans boussole : la feuille 56
       // la tait au téléphone hors plein écran, R43-6).
       const rc = commandes()
@@ -249,8 +296,12 @@ function usePlacementTelephone(ref) {
       attributeFilter: ['hidden', 'data-plein-ecran', 'data-etape', 'data-ouvert', 'data-masque', 'data-avance', 'data-sans-toit', 'data-contredit', 'data-presentation', 'data-deplie'],
     })
     window.addEventListener('resize', sur)
+    const GESTES = ['pointerdown', 'wheel', 'keydown']
+    const surGeste = (e) => { if (e.target?.closest?.('.cal-coque-centre')) { defile = null; suivre = false } }
+    for (const g of GESTES) coque.addEventListener(g, surGeste, { capture: true, passive: true })
     return () => {
       window.removeEventListener('resize', sur)
+      for (const g of GESTES) coque.removeEventListener(g, surGeste, { capture: true })
       mutation?.disconnect(); obs?.disconnect()
       window.cancelAnimationFrame(image)
       coque.removeAttribute('data-scene-courte')

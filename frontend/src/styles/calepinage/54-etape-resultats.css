@@ -20,6 +20,8 @@
 .cal-res-lien { background: transparent; border: 0; padding: 0; min-height: 44px; color: var(--cal-lien);
   font: 600 13px var(--font-brand); text-decoration: underline; cursor: pointer; }
 .cal-res-sourdine { color: var(--cal-texte-2); }
+/* Lot 90 (B29) — un bouton dans une phrase garde ses 44 px de cible sans écarter les lignes de la phrase. */
+p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 
 /* ── Grands chiffres : Archivo 700 serré, unité plus petite et grise sur la même ligne de base ─────────── */
 .cal-gros { display: inline-flex; align-items: baseline; gap: 8px; }
@@ -86,8 +88,15 @@
 /* ── Mois par mois + Du soleil au réseau ─────────────────────────────────── */
 /* R41-2 — la colonne de droite garde une rangée de poste (282) + marges (48) + barre de défilement (15) : à 1180 × 820 elle était coupée. */
 .cal-res-milieu { display: grid; grid-template-columns: minmax(0, 760px) minmax(348px, 1fr); gap: 16px; min-height: 448px; }
-.cal-res-milieu > .cal-res-carte { padding: 22px 24px 16px; }
+.cal-res-milieu .cal-res-carte { padding: 22px 24px 16px; }
 .cal-res-carte-mois { gap: 10px; }
+/* Lot 90 (ACAL2170) — les alertes du résultat (conception refusée, points électriques, rendement…) se lisent à droite du graphique :
+   au-dessus, elles poussaient les noms des mois sous le pied. Sans alerte, la colonne n'existe pas (la carte est dans la grille). */
+.cal-res-droite { display: contents; }
+.cal-res-droite:has(> .cal-res-alertes:not(:empty)) { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; }
+.cal-res-droite:has(> .cal-res-alertes:not(:empty)) > .cal-res-carte { flex: 1 0 auto; }
+.cal-res-alertes { display: flex; flex-direction: column; gap: 12px; }
+.cal-res-alertes:empty { display: none; }
 .cal-res-legende { display: inline-flex; align-items: center; gap: 12px; height: 30px; padding: 0 12px; border-radius: 15px;
   background: var(--cal-papier); font-size: 12px; color: var(--cal-texte-2); }
 .cal-res-legende strong { font-weight: 600; color: var(--cal-texte-1); }
@@ -147,13 +156,35 @@
      pour 340). Il prend la hauteur utile de la zone moins ce qui le précède : tuiles 212 px, bandeau et écarts 74 px = 286 px
      (à 900 : 598 - 286 = 312 px, mesure de l'écran). Plancher 260 px : titre 38, graphe 150, noms des mois 20, marges 52 ;
      en dessous de cette hauteur la zone défile. Plafond 448 px, la maquette. */
-  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 clamp(260px, calc(100cqh - 286px), 448px); min-height: 260px; max-height: 448px; grid-template-rows: minmax(0, 1fr); }
-  .cal-coque[data-expert='0'] .cal-res-milieu > .cal-res-carte { min-height: 0; overflow-y: auto; }
+  /* Lot 90 (B56) — la hauteur utile est le PLANCHER de la rangée : elle grandit jusqu'au contenu de « Mois par mois » (en-tête sur deux
+     rangées, « Consommation non tracée »…), qui rognait sinon ses propres noms de mois. La colonne de droite ne compte pas dans la
+     rangée (`contain: size`) : elle en prend la hauteur et défile. */
+  .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 auto; min-height: 260px; max-height: 448px;
+    grid-template-rows: minmax(clamp(260px, calc(100cqh - 286px), 448px), auto); }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { min-height: 0; overflow-y: auto; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte:not(.cal-res-carte-mois),
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { contain: size; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-alertes:not(:empty) ~ .cal-res-carte { contain: none; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 32px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste[data-poste='soleil'],
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste-arrivee { min-height: 36px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-info { padding: 8px 12px; font-size: 12px; }
+}
+/* Lot 90 (B42) — deux bandeaux en haut de l'atelier : la zone tombe à 462 px, et les tuiles (212) plus le plancher du milieu (260)
+   poussaient les noms des mois sous le pied. Sous 500 px de zone, tuiles et cartes se resserrent (même contenu, mêmes chiffres) ; le
+   tracé garde ses 150 px. Compté avec, en plus, la phrase « valeurs gardées » au-dessus des tuiles. */
+@container (min-width: 861px) and (max-height: 500px) {
+  .cal-coque[data-expert='0'] .cal-res { gap: 12px; }
+  .cal-coque[data-expert='0'] .cal-res-tuiles { min-height: 0; }
+  .cal-coque[data-expert='0'] .cal-res-tuile { gap: 2px; padding: 10px 18px; }
+  .cal-coque[data-expert='0'] .cal-res-tuile-corps { gap: 8px; }
+  .cal-coque[data-expert='0'] .cal-res-tuile-valeur { font-size: 32px; }
+  .cal-coque[data-expert='0'] .cal-res-heros .cal-res-tuile-valeur { font-size: 42px; }
+  .cal-coque[data-expert='0'] .cal-res-heros-pastilles { padding-top: 4px; }
+  .cal-coque[data-expert='0'] .cal-res-minibarres { bottom: 38px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu { min-height: 232px; grid-template-rows: minmax(232px, auto); }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte-mois { gap: 4px; padding: 10px 20px 8px; }
 }
 /* Le cadre du haut (production de la conception, devis envoyé) : serré, et le bouton « Réviser » suit sa phrase. */
 .cal-coque[data-expert='0'] .cal-res-carte-conception { padding: 12px 20px; gap: 2px; font-size: 13px; line-height: 1.4; }
@@ -320,6 +351,9 @@
   .cal-res-milieu, .cal-resinc-haut { grid-template-columns: 1fr; }
   .cal-res-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cal-res-milieu { min-height: 0; }
+  /* Une colonne : les alertes reviennent au-dessus du graphique, sous les tuiles. */
+  .cal-res-droite.cal-res-droite { display: contents; }
+  .cal-res-alertes { order: -1; }
   .cal-res-pied { flex-wrap: wrap; }
   .cal-res-pied > .cal-res-cta { width: 100%; }
   .cal-res-heros { grid-column: 1 / -1; }
