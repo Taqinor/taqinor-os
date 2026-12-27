@@ -780,12 +780,9 @@ export function reducer(state, action) {
     case 'SET_SERVER': {
       const { res } = action
       if (res && res.id != null && state.leadId != null && res.id !== state.leadId) return state
-      return {
-        ...state,
-        server: fusionnerServeur(state.server, res),
-        aConfirmer: encoreADouter(state, res),
-        verifiee: state.verifiee || Boolean(res),
-      }
+      const server = fusionnerServeur(state.server, res)
+      if (action.provisoire) return { ...state, server }   // lue pendant un envoi : elle complète l'écran, ne confirme rien
+      return { ...state, server, aConfirmer: encoreADouter(state, res), verifiee: state.verifiee || Boolean(res) }
     }
 
     // Une autre fenêtre du même lead (la fiche fermée avant la réponse) enregistre `valeurs`…

@@ -322,6 +322,76 @@ describe('fiche fermée puis rouverte avant la réponse de l’envoi', () => {
     expect(miroir(1)).toEqual({ draft: { ville: 'Rabat' }, note: '' })
     h.unmount()
   })
+
+  // Le corps de la fiche est masqué tant que `loadFresh` n'a pas rendu la main (LeadWorkspace).
+  const relireALOuverture = (h) => {
+    const suite = { rendue: false }
+    act(() => { h.result.current.loadFresh(1).then(() => { suite.rendue = true }) })
+    return suite
+  }
+
+  it('envoi sans réponse : la fiche s’affiche après 1 s, dite non relue et complétée, puis se relit seule à la réponse', async () => {
+    (await envoyerRabat()).unmount()
+    base = { ...base, email: 'essai@example.com', stage: PIPELINE_STAGES[1] }   // ce que la ligne de liste ne sait pas
+    const h = rouvrir()
+    const relecture = relireALOuverture(h)
+    await attendre(500)
+    expect(relecture.rendue).toBe(false)
+    await attendre(600)
+    expect(relecture.rendue).toBe(true)
+    expect(h.result.current.state.nonRelue).toBe(true)
+    expect(h.result.current.field('email')).toBe('essai@example.com')
+    expect(h.result.current.field('stage')).toBe(PIPELINE_STAGES[1])
+    expect(h.result.current.field('ville')).toBe('Rabat')   // la saisie en route reste à l'écran et dans le brouillon
+    expect(miroir(1)).toEqual({ draft: { ville: 'Rabat' }, note: '' })
+    base = { ...base, email: 'neuf@example.com' }
+    await repondre()
+    expect(h.result.current.state.nonRelue).toBe(false)
+    expect(h.result.current.field('email')).toBe('neuf@example.com')
+    expect(miroir(1)).toBeNull()
+  })
+
+  it('envoi qui répond avant 1 s : une seule relecture, après lui, sans avertissement', async () => {
+    (await envoyerRabat()).unmount()
+    const h = rouvrir()
+    const relecture = relireALOuverture(h)
+    await attendre(900)
+    expect(crmApi.getLead).not.toHaveBeenCalled()
+    await repondre()
+    expect(relecture.rendue).toBe(true)
+    await attendre(5000)
+    expect(crmApi.getLead).toHaveBeenCalledTimes(1)
+    expect(h.result.current.state.nonRelue).toBe(false)
+    expect(h.result.current.field('ville')).toBe('Rabat')
+  })
+
+  it('réponse à 0,9 s et relecture lente : la fiche attend sa relecture, jamais une ligne ancienne montrée sans le dire', async () => {
+    (await envoyerRabat()).unmount()
+    crmApi.getLead.mockImplementation(() => new Promise((ok) => { setTimeout(() => ok({ data: { ...base } }), 500) }))
+    const relecture = relireALOuverture(rouvrir())
+    await attendre(900)
+    await repondre()
+    await attendre(300)
+    expect(relecture.rendue).toBe(false)
+    await attendre(300)
+    expect(relecture.rendue).toBe(true)
+  })
+
+  it('lecture faite pendant l’attente et revenue après la réponse : elle n’écrase pas ce qui vient d’être enregistré', async () => {
+    (await envoyerRabat()).unmount()
+    const lectures = []
+    crmApi.getLead.mockImplementation(() => new Promise((ok) => { const lue = { ...base }; lectures.push(() => ok({ data: lue })) }))
+    const h = rouvrir()
+    relireALOuverture(h)
+    await attendre(1100)
+    expect(lectures).toHaveLength(1)
+    await repondre()
+    expect(lectures).toHaveLength(2)
+    await act(async () => { lectures[1](); await vi.advanceTimersByTimeAsync(0); lectures[0](); await vi.advanceTimersByTimeAsync(0) })
+    expect(h.result.current.field('ville')).toBe('Rabat')
+    expect(h.result.current.dirty).toBe(false)
+    expect(h.result.current.state.nonRelue).toBe(false)
+  })
 })
 
 // Ce que l'utilisateur veut pour un champ (sa dernière frappe) est à enregistrer tant que le SERVEUR ne l'a pas confirmé. Une

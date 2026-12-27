@@ -27,6 +27,8 @@ import { ecrireStockage, retirerStockage } from '../../../lib/stockageBestEffort
 // Debounce d'autosauvegarde : ~1 PATCH par champ QUITTÉ, jamais par frappe
 // (blueprint D2#9). Le flush-au-blur borne encore la fréquence.
 const AUTOSAVE_DEBOUNCE_MS = 1500
+// Ouverture d'une fiche dont un envoi attend encore sa réponse : au-delà, elle s'affiche avec l'avertissement « non relue ».
+const PATIENCE_OUVERTURE_MS = 1000
 
 // VX93 — dernière ville saisie (création). Miroir de LeadForm.jsx.
 const LAST_VILLE_KEY = 'vx93.lead.ville'
@@ -560,12 +562,29 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // `refreshServer` : ne notifie PAS `onSaved` (ouvrir/naviguer une fiche
   // n'est pas un enregistrement — `onSaved` sert au parent à rafraîchir SA
   // liste après une vraie mutation, pas à chaque simple consultation).
+  // Rend la main (la fiche s'affiche) dès qu'elle est relue. Un envoi sans réponse ne la masque pas au-delà de la patience :
+  // elle est alors dite non relue, complétée par une lecture provisoire, et la vraie relecture suit la réponse.
   const loadFresh = useCallback(async (id) => {
     if (id == null) return
-    try {
-      await relire(id)
-    } catch { console.warn('useLeadDraft (loadFresh) : fiche non relue — le premier rendu reste affiché, avec un avertissement') }
-  }, [relire])
+    const echange = echangeDe(id)
+    const enAttente = echange.enAttente > 0
+    let relue = false
+    const relecture = relire(id)
+      .catch(() => console.warn('useLeadDraft (loadFresh) : fiche non relue — le premier rendu reste affiché, avec un avertissement'))
+      .then(() => { relue = true })
+    if (!enAttente) { await relecture; return }
+    let minuteur
+    await Promise.race([relecture, new Promise((fin) => { minuteur = setTimeout(fin, PATIENCE_OUVERTURE_MS) })])
+    clearTimeout(minuteur)
+    if (relue || stateRef.current.leadId !== id) return
+    if (!echange.enAttente) { await relecture; return }   // la réponse est là, la relecture est partie
+    dispatch({ type: 'RELECTURE', id, echec: true })
+    const { ecritures } = echange
+    crmApi.getLead(id, { suppressErrorToast: true }).then(({ data }) => {
+      // Une écriture partie ou une réponse arrivée depuis : cette lecture est plus ancienne que l'écran.
+      if (echange.enAttente && ecritures === echange.ecritures) dispatch({ type: 'SET_SERVER', res: data, provisoire: true })
+    }).catch(() => console.warn('useLeadDraft (loadFresh) : lecture provisoire impossible — la fiche reste dite non relue'))
+  }, [dispatch, relire])
 
   // Recharge la vérité serveur sans toucher au draft (après devis/facture/fusion).
   const refreshServer = useCallback(async () => {
