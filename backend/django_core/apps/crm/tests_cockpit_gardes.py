@@ -20,6 +20,7 @@ Horloge FIXE : mercredi 30/09/2026, 10 h à Casablanca (jour ouvré).
 import datetime
 import itertools
 import json
+import pathlib
 import re
 from unittest import mock
 
@@ -53,6 +54,9 @@ User = get_user_model()
 GEL = datetime.datetime(2026, 9, 30, 10, 0, tzinfo=horaires.CASABLANCA)
 URL = '/api/django/crm/relance-etapes/'
 A_FAIRE = RelanceEtape.Statut.A_FAIRE
+CONTRAT_CONTROLE = json.loads(
+    (pathlib.Path(__file__).parent / 'contract_samples'
+     / 'controle_suivi.json').read_text(encoding='utf-8'))
 
 #: Une étape de chaque TYPE-TÂCHE de la table : (cadence, clé, libellé).
 TACHES = (
@@ -281,11 +285,10 @@ TABLE = (
     ('chaine_commerciale', 'get', 'relance-etapes/chaine-commerciale/',
      {},
      (200, 0), (200, 0), (403, None), (200, 0)),
-    # constat : le Technicien (aucun droit CRM) est servi sur ``controle/``,
-    # et y lit la ligne d'un commercial de son équipe (même superviseur).
+    # L5S-043 : sans droit CRM ni fiche à suivre, le contrôle est vide.
     ('controle', 'get', 'relance-etapes/controle/',
      {},
-     (200, 2), (200, 1), (200, 1), (200, 0)),
+     (200, 2), (200, 1), (200, 0), (200, 0)),
     ('message', 'get', 'relance-etapes/{whatsapp}/message/',
      {},
      (200, None), (200, None), (403, None), (404, None)),
@@ -503,6 +506,38 @@ class TableRolesRoutesTests(_Base):
                         (reponse.status_code, lignes), attendu,
                         getattr(reponse, 'data', None))
         self.assertEqual(mail.outbox, [])
+
+    def _controle(self, role, requete=''):
+        return self._appeler(
+            role, 'get', 'relance-etapes/controle/' + requete, {})
+
+    def test_sans_droit_ni_fiche_le_controle_est_vide_et_le_dit(self):
+        """L5S-043 — 200 (jamais 403), aucune ligne, aucun nom, la raison ;
+        les paramètres ne sont pas lus (aucun responsable devinable)."""
+        commercial = self.comptes['commercial']
+        for requete in ('', f'?owner={commercial.pk}', '?owner=999999',
+                        '?jours=abc'):
+            with self.subTest(requete=requete):
+                reponse = self._controle('technicien', requete)
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(
+                    reponse.data, CONTRAT_CONTROLE['exemple_hors_role'])
+                corps = json.dumps(reponse.data)
+                self.assertNotIn(commercial.username, corps)
+                self.assertNotIn('Essai suivi', corps)
+
+    def test_avec_le_droit_ou_une_fiche_le_controle_est_servi(self):
+        """Témoin : une réponse servie porte ``raison`` nulle."""
+        for role in ('directeur', 'commercial', 'autre_societe'):
+            with self.subTest(role=role):
+                self.assertIsNone(self._controle(role).data['raison'])
+        self._touche(self._fiche(
+            self.company, self.comptes['technicien'], 9,
+            stage=stages.CONTACTED), heures=-72)
+        reponse = self._controle('technicien')
+        self.assertIsNone(reponse.data['raison'])
+        self.assertIn(self.comptes['technicien'].pk,
+                      [c['id'] for c in reponse.data['commerciaux']])
 
     def _lectures(self, roles):
         """Le corps JSON de chaque GET de la table, pour ces rôles, sans

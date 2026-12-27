@@ -525,6 +525,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
                        'par_type': serializers.ListField(child=serializers.DictField()),
                        'premier_contact': serializers.DictField(),
                        'resultats': serializers.DictField(),
+                       'raison': serializers.CharField(allow_null=True),
                    }))
     @action(detail=False, methods=['get'], url_path='controle',
             permission_classes=[IsAnyRole])
@@ -535,18 +536,24 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         premier contact, résultats. ``?jours=7|14|30`` (14 par défaut),
         ``?owner=<id>`` (un responsable de la portée, facultatif).
 
-        LECTURE OUVERTE À TOUS LES RÔLES (même garde que ``kpi_adherence``,
-        transparence CKP3) ; seule la portée de visibilité (``scope_queryset``
+        Jamais de 403 (l'écran du cockpit l'appelle pour tous). L5S-043 : qui
+        n'a ni le droit ``crm_voir`` ni fiche à suivre reçoit ``controle_vide``
+        et ``raison: "hors_role"``, avant toute lecture des paramètres. Pour les
+        autres (transparence CKP3), la portée de visibilité (``scope_queryset``
         via le lead) borne ce qui est lu. Refus 400 ``{"erreurs": {champ:
         message}}`` qui NOMME le champ : ``jours`` hors 7/14/30, ``owner``
         non numérique — levés (``DRFValidationError``) pour que la forme
         versionnée reste celle de la réponse. ``owner`` ENTIER mais inconnu
         ou hors portée : 404, même corps (ERR-ENF11-FUZZ-CRM)."""
         from .controle_suivi import (
-            controle_suivi, entier_ascii, parametre_segment,
-            parametres_controle,
+            a_des_fiches_a_suivre, controle_suivi, controle_vide,
+            entier_ascii, parametre_segment, parametres_controle,
         )
 
+        if (not DroitDeLaGrille('crm_voir')().has_permission(request, self)
+                and not a_des_fiches_a_suivre(request.user.company,
+                                              request.user)):
+            return Response(controle_vide('hors_role'))
         jours, owner, erreurs = parametres_controle(
             request.user.company, request.user,
             request.query_params.get('jours'),
