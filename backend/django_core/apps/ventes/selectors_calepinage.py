@@ -1350,14 +1350,15 @@ def comparaison_calepinage_devis(devis):
     brouillon : la comparaison reste LISIBLE (elle informe l'arbitrage), mais
     aucun appelant n'a le droit de l'appliquer.
     """
-    from .services import _is_panel, compte_moteur_du_layout
+    from .domain.classe_ligne import texte_de_panneau
+    from .services import compte_moteur_du_layout
 
     if devis is None:
         return None
     statut = getattr(devis, 'statut', '')
     stocke = 0
     for ligne in devis.lignes.all():
-        if _is_panel(ligne.designation):
+        if texte_de_panneau(ligne, ligne.designation, devis=devis):
             stocke += int(ligne.quantite or 0)
 
     if statut != STATUT_RECALCULABLE:

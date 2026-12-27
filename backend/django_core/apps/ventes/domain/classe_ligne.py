@@ -111,6 +111,29 @@ def _comme_envoye(ligne, devis):
     return connu is not None and not prestation_jamais_panneau_ouverte(connu)
 
 
+def texte_de_panneau(ligne, designation, nom='', *, devis=None):
+    """Les mots-clés « panneau » d'une ligne pour un lecteur qui ne lit que son texte, avec la même coupure :
+    un devis parti avant la règle des prestations garde le verdict qu'il a imprimé."""
+    from apps.ventes.solar_classification import is_panel
+    return is_panel(designation or '', nom or '', prestation_exclue=not _comme_envoye(ligne, devis))
+
+
+def cle_prestation(ligne):
+    """``{'prestation': True}`` sur l'item d'une ligne que l'ancienne règle comptait comme un panneau, ``{}``
+    sinon : le document d'un devis parti avant la règle garde ses données, donc son empreinte."""
+    from apps.ventes.solar_classification import is_panel
+    if not _prestation(ligne) or _comme_envoye(ligne, None):
+        return {}
+    hier = getattr(ligne, 'role_devis', None) == PANNEAU or is_panel(*_textes(ligne), prestation_exclue=False)
+    return {'prestation': True} if hier else {}
+
+
+def item_de_panneau(item):
+    """Le verdict « panneau » au texte d'un ITEM du moteur PDF (:func:`cle_prestation` porte la coupure)."""
+    from apps.ventes.solar_classification import is_panel
+    return not item.get('prestation') and is_panel(*_textes(item), prestation_exclue=False)
+
+
 def role_stocke(ligne, devis=None):
     """Le rôle RANGÉ sur ``ligne`` (objet ou item) quand ce devis le lit, sinon ``None``."""
     from core.product_roles import role_declare

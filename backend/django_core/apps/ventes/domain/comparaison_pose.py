@@ -43,9 +43,9 @@ def _lignes(devis):
 
 def nombre_de_panneaux(devis):
     """Les panneaux VENDUS (somme des lignes panneau), ``0`` sans ligne panneau."""
-    from apps.ventes.solar_classification import is_panel
+    from apps.ventes.domain.classe_ligne import texte_de_panneau
     return int(round(sum(_num(ligne.quantite) for ligne in _lignes(devis)
-                         if is_panel(ligne.designation or '', getattr(ligne.produit, 'nom', '') or ''))))
+                         if texte_de_panneau(ligne, ligne.designation, getattr(ligne.produit, 'nom', ''), devis=devis))))
 
 
 def _part_forfait(ligne, nombre, geles):
@@ -73,7 +73,7 @@ def ttc_par_panneau(devis):
     change). ``None`` sans panneau."""
     from apps.ventes.domain.dimensionnement_devis import facteur_remise_du_devis
     from apps.ventes.domain.envoi import baremes_forfaits_geles
-    from apps.ventes.solar_classification import is_panel
+    from apps.ventes.domain.classe_ligne import texte_de_panneau
     nombre = nombre_de_panneaux(devis)
     if nombre <= 0:
         return None
@@ -82,7 +82,7 @@ def ttc_par_panneau(devis):
     for ligne in _lignes(devis):
         quantite = _num(ligne.quantite)
         par_panneau = quantite / nombre
-        panneau = is_panel(ligne.designation or '', getattr(ligne.produit, 'nom', '') or '')
+        panneau = texte_de_panneau(ligne, ligne.designation, getattr(ligne.produit, 'nom', ''), devis=devis)
         forfait = None if panneau else _part_forfait(ligne, nombre, geles)
         if forfait is not None:
             prix, par_panneau = forfait, quantite

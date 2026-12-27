@@ -499,6 +499,45 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
         self.assertEqual(imprime(), (poses + 2, round((poses + 2) * 0.55, 2)))  # parti avant : inchangé
 
+    def test_lot90_un_devis_deja_parti_avec_nettoyage_garde_son_html_et_ses_garanties(self):
+        """Lot 90, A42 — les garanties lisent le nom d'un item sans connaître le devis. L'étalon est le rendu de
+        l'ancien code (aucune ligne n'est une prestation), en résidentiel et en pompage."""
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.ventes.models import Devis
+        from apps.ventes.quote_engine.builder import build_quote_data, empreinte_donnees_pdf
+        from apps.ventes.quote_engine.generate_devis_premium import render_html_for
+        from apps.ventes.utils.garanties import garanties_de_la_vente
+
+        v1, _user = self._avec_nettoyage(envoye=False)
+        Produit.objects.filter(company=v1.company).update(garantie_mois=None, garantie_production_mois=None)
+        Produit.objects.filter(lignes_devis__devis=v1, nom='Installation').update(
+            nom='Entretien panneaux', garantie_mois=84, garantie='7 ans')  # la seule durée d'un « panneau »
+
+        def rendu(mode, hier):
+            Devis.objects.filter(pk=v1.pk).update(mode_installation=mode)
+            devis = Devis.objects.get(pk=v1.pk)
+            if not hier:
+                donnees = build_quote_data(devis)
+                return (render_html_for(donnees) if mode == 'residentiel' else '', empreinte_donnees_pdf(donnees),
+                        garanties_de_la_vente(devis))
+            with mock.patch('core.product_roles.est_prestation', return_value=False), \
+                    mock.patch('apps.ventes.solar_classification.est_prestation', return_value=False):
+                return rendu(mode, False)
+        for mode in ('residentiel', 'agricole'):
+            with self.subTest(mode=mode):
+                Devis.objects.filter(pk=v1.pk).update(statut='brouillon', date_envoi=None)
+                brouillon = rendu(mode, hier=False)
+                self.assertNotIn('7 ans', str(brouillon[2]))  # une prestation n'est plus la garantie des panneaux
+                Devis.objects.filter(pk=v1.pk).update(statut='envoye', date_envoi=timezone.now())
+                etalon, parti = rendu(mode, hier=True), rendu(mode, hier=False)
+                self.assertIn('7 ans', str(etalon[2]))
+                self.assertEqual(parti[2], etalon[2])
+                self.assertEqual(parti[1], etalon[1])
+                self.assertTrue(parti[0] == etalon[0], 'le HTML du devis déjà parti a changé')
+
     def test_lot90_reviser_un_devis_avec_nettoyage_garde_les_panneaux(self):
         from apps.ventes.models import Devis
 
