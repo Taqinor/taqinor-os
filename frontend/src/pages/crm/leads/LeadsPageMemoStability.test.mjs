@@ -37,9 +37,9 @@ test('LB6→LB27 : viewProps est useMemo, placé AVANT useDelayedLoading et le r
   // LB27 — le retour anticipé PLEIN-PAGE loading a disparu (blueprint I9,
   // squelette EN FORME dans le shell) ; `initialLoading` reste un hook
   // dérivé placé, comme viewProps, AVANT le seul retour anticipé restant
-  // (error).
+  // (le refus de droit 403 ; toute autre panne se dit dans la page, L5F-108).
   const initialLoadingIdx = PAGE_SRC.indexOf('const initialLoading = leadsLoading && leads.length === 0')
-  const errorReturnIdx = PAGE_SRC.indexOf('if (error) return (')
+  const errorReturnIdx = PAGE_SRC.indexOf('if (error && estRefusDeDroit(error)) return (')
   assert.ok(initialLoadingIdx > 0 && errorReturnIdx > 0, 'retour anticipé error ou initialLoading introuvable')
   assert.ok(viewPropsIdx < initialLoadingIdx, 'viewProps doit précéder initialLoading/useDelayedLoading')
   assert.ok(viewPropsIdx < errorReturnIdx, 'viewProps doit précéder le retour anticipé error')

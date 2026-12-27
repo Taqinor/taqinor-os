@@ -1265,7 +1265,7 @@ export default function LeadsPage() {
             header pour que les 6 étapes du funnel (STAGES.py) tiennent d'un
             regard. Masqué au téléphone (le plein écran y est déjà l'état
             naturel et la place est trop précieuse pour un bouton de plus). */}
-        {!isMobile && !error && (
+        {!isMobile && (
           <button
             type="button"
             className="lp-fullscreen-btn"
@@ -1285,9 +1285,6 @@ export default function LeadsPage() {
             squelette EN FORME de la vue active, avec un crossfade FadeSwap
             (même pattern que LeadWorkspace.jsx, LW25) vers le contenu réel
             une fois les leads arrivés. */}
-        {error && (
-          <StateBlock error={`Erreur : ${phraseEchecListe(error, leadsErrorStatus)}`} onRetry={refetch} />
-        )}
         {!error && (
           <ArchivedSearchHint
             q={filters.q}
@@ -1300,7 +1297,7 @@ export default function LeadsPage() {
         {showSpinner && (
           <div className="lp-view-loading"><Spinner /> Chargement des leads…</div>
         )}
-        {!error && !showSpinner && (
+        {!showSpinner && (!error ? (
         <FadeSwap
           loading={showSkeleton}
           className="lp-view-skeleton-swap"
@@ -1356,7 +1353,12 @@ export default function LeadsPage() {
           {view === 'prevision' && <ForecastView {...viewProps} />}
         </Suspense>
         </FadeSwap>
-        )}
+        ) : (
+          <StateBlock
+            error={`Erreur : ${phraseEchecListe(error, leadsErrorStatus)}`}
+            onRetry={refetch}
+          />
+        ))}
       </div>
 
       {fiche}

@@ -25,7 +25,8 @@ test('LB27 : useDelayedLoading pilote initialLoading (spinner/squelette), placé
   assert.ok(initIdx > 0)
   const hookIdx = SRC.indexOf('const { showSpinner, showSkeleton } = useDelayedLoading(initialLoading)')
   assert.ok(hookIdx > initIdx)
-  const errorReturnIdx = SRC.indexOf('if (error) return (')
+  const errorReturnIdx = SRC.indexOf('if (error && estRefusDeDroit(error)) return (')
+  assert.ok(errorReturnIdx > 0)
   assert.ok(hookIdx < errorReturnIdx, 'useDelayedLoading doit précéder le retour anticipé error')
 })
 
@@ -63,7 +64,8 @@ test('LB27 : le header/FilterBar/KPI restent HORS de la zone de vue (visibles im
   assert.ok(kpiIdx < viewAreaIdx && filterBarIdx < viewAreaIdx)
 })
 
-test('LB27 : erreur — StateBlock plein-page INCHANGÉ (aucun rapport avec le squelette)', () => {
-  assert.match(SRC, /if \(error\) return \(/)
+test('L5F-108 : erreur — StateBlock dans la zone de vue, plus de page remplacée (hors refus de droit)', () => {
+  assert.doesNotMatch(SRC, /if \(error\) return \(/)
+  assert.ok(SRC.indexOf('<StateBlock') > SRC.indexOf('<div className="lp-view-area"'))
   assert.match(SRC, /<StateBlock\s*\n\s*error=\{`Erreur : /)
 })
