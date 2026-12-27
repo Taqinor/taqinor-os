@@ -83,16 +83,18 @@ const PANEL_BRANDS = [
 ]
 // Lot 90, C8 — une PRESTATION (« Nettoyage des panneaux ») n'est jamais un panneau. Miroir exact de
 // `core/product_roles.py::est_prestation` : un mot d'entretien, sauf écrit APRÈS un panneau au wattage lisible ;
-// un mot de pose ou de transport, sauf wattage lisible (« Fourniture et pose panneaux 710 W » reste un panneau).
+// un mot de pose ou de transport, sauf wattage lisible (« Fourniture et pose panneaux 710 W » reste un panneau) ou
+// écrit APRÈS le panneau (« Panneau solaire (pose comprise) »).
 const ENTRETIEN_RE = /nettoyage|lavage|entretien|maintenance|depannage|visite|main[ -]d.\s?(?:oe|œ)uvre/
 const POSE_RE = /\bpose\b|installation|montage|depose|transport|livraison|manutention|mise en service/
 export const isPrestation = (nom) => {
   const n = _norm(nom)
   const puissance = WATT_RE.test(n)
   const entretien = n.search(ENTRETIEN_RE)
-  if (entretien < 0) return !puissance && POSE_RE.test(n)
   const panneau = n.search(/\bpanneaux?\b/)
-  return !(puissance && panneau >= 0 && panneau < entretien)
+  if (entretien >= 0) return !(puissance && panneau >= 0 && panneau < entretien)
+  const pose = n.search(POSE_RE)
+  return pose >= 0 && !puissance && !(panneau >= 0 && panneau < pose)
 }
 // Le nom du PRODUIT tranche avant celui de la ligne : service renommé, jamais un panneau ; panneau dont la ligne
 // parle d'entretien, toujours un panneau (`solar_classification.is_panel`).

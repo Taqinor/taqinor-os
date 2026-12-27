@@ -100,6 +100,7 @@ test('lot 90 — une prestation nommée « … panneaux » n’est jamais un pan
   for (const [ligne, produit, attendu] of [
     ['Nettoyage des panneaux', '', false], ['Pose des panneaux', '', false], ['Dépose panneaux', '', false],
     ['Fourniture et pose panneaux 710 W', '', true], ['Panneau 550 W, entretien offert', '', true],
+    ['Panneau solaire (pose comprise)', '', true], ['Panneau solaire (pose comprise)', 'Panneau solaire (pose comprise)', true],
     ['Entretien panneau 550 W', '', false], ['Entretien inclus', 'Panneau Jinko 550W', true],
     ['Panneau 550 W', 'Installation', false], ['Lot solaire', 'Visite de contrôle des panneaux', false],
   ]) assert.equal(isPanel(ligne, produit), attendu, `${ligne} / ${produit}`)
