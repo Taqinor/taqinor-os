@@ -441,13 +441,15 @@ function DevisSansEcart({ data }) {
 /** D-ACAL-202 — « Ce que ce résultat suppose » : les trois pertes RÉELLEMENT appliquées par la simulation, lues sur leur
     étape servie de `cascade.etapes` (`salissure`, `lid`, `mismatch_fabricant` : `perte_pct`). Une perte non servie est omise
     (jamais une valeur de la maquette) ; aucune servie ⇒ pas de bloc. Rien n'est calculé. */
+// Quatrième et cinquième colonnes : le réglage figé de la perte, et le poste de « Du soleil au réseau » qui la contient.
 const PERTES_SUPPOSEES = [
-  ['salissure', 'Poussière et salissure', 'Poussière'], ['lid', 'Vieillissement initial', 'Vieillissement initial'],
-  ['mismatch_fabricant', 'Écarts entre panneaux', 'Écarts entre panneaux'],
+  ['salissure', 'Poussière et salissure', 'Poussière', 'salissure_mensuelle_pct', 'poussiere'],
+  ['lid', 'Vieillissement initial', 'Vieillissement initial', 'lid_par_techno', 'autres'],
+  ['mismatch_fabricant', 'Écarts entre panneaux', 'Écarts entre panneaux', 'mismatch_fabricant_pct', 'autres'],
 ]
 function lignesPertes(cascade) {
   const etapes = cascade?.etapes ?? []
-  return PERTES_SUPPOSEES.map(([cle, nom, court]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct, court])
+  return PERTES_SUPPOSEES.map(([cle, nom, court, reglage, poste]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct, court, reglage, poste])
     .filter(([, pct]) => typeof pct === 'number' && Number.isFinite(pct))
 }
 function ListePertes({ lignes }) {
@@ -475,7 +477,7 @@ function CeQueCeResultatSuppose({ cascade }) {
 }
 /** Guidé — décision du fondateur (15/12) : UN SEUL bloc réunit les pertes appliquées, les replis servis (`suppose[]`, chacun
     avec le lien vers son champ) et, en dépliant, le détail des pertes et réglages. Rien n'est calculé. */
-function BlocSuppose({ cascade, suppose, calepinageId, children }) {
+function BlocSuppose({ cascade, suppose, calepinageId, note = null, children }) {
   const lignes = lignesPertes(cascade)
   /* ACAL1630 — sans supposition ni perte chiffrée, aucun bloc : pas de titre au-dessus de rien. Le détail reste. */
   if (lignes.length === 0 && !(Array.isArray(suppose) && suppose.length > 0)) {
@@ -483,8 +485,10 @@ function BlocSuppose({ cascade, suppose, calepinageId, children }) {
   }
   return (
     <section className="cal-res-carte flex flex-col gap-2" data-testid="cal-res-suppose">
-      <h3 className="cal-res-sourdine m-0 font-medium">Ce que ce résultat suppose</h3>
+      {/* Lot 92 (maquette v2) — « Ce que ce résultat suppose » est le titre du bloc du pied ; ici, le détail de ce bloc. */}
+      <h3 className="cal-res-sourdine m-0 font-medium">{lignes.length > 0 ? 'Le détail de ce qui est supposé' : 'Ce que ce résultat suppose'}</h3>
       {lignes.length > 0 && <ListePertes lignes={lignes} />}
+      {note && lignes.length > 0 && <p className="cal-res-sourdine m-0 text-xs">{note}</p>}
       <Suppose suppose={suppose} calepinageId={calepinageId} integre />
       {children}
     </section>
@@ -818,6 +822,10 @@ export default function EtapeResultats({
   const voirEtapes = () => setAvanceOuvert(true)
   const note = publiees.length > 0
     ? <NoteValeursPubliees simulation={data?.simulation} onVoirSources={voirSources} /> : null
+  // Lot 92 (maquette v2) — les pertes du pied, et celles dont le réglage figé est une valeur publiée (point doré du poste).
+  const pertesDuPied = complet && !expert ? lignesPertes(data?.cascade) : []
+  const pertesPubliees = lignesPertes(data?.cascade)
+    .filter(([, , , reglage]) => publiees.some((cle) => cle === reglage || cle.endsWith(`.${reglage}`)))
   const auto = data?.simulation_automatique
   const enCours = !simule && auto?.en_cours === true
   const raisonPerimee = raisonDeRelance(data)
@@ -935,7 +943,7 @@ export default function EtapeResultats({
             <MoisParMois data={data} calepinageId={id} />
             <div className="cal-res-droite">
               <div className="cal-res-alertes" data-zone="alertes-resultat">{alertes}</div>
-              <DuSoleilAuReseau cascade={data?.cascade} note={note} />
+              <DuSoleilAuReseau cascade={data?.cascade} note={pertesDuPied.length > 0 ? null : note} publies={pertesPubliees.map((l) => l[4])} />
             </div>
           </section>
           {paves}
@@ -952,7 +960,7 @@ export default function EtapeResultats({
       {/* ACAL1630 — les replis cachés du moteur, servis (`suppose[]`), sous la production ; vide ⇒ rien. En guidé,
           ils sont dans le bloc unique plus bas. */}
       {complet && !expert
-        ? <BlocSuppose cascade={data?.cascade} suppose={data?.suppose} calepinageId={calepinageId}>{detail}</BlocSuppose>
+        ? <BlocSuppose cascade={data?.cascade} suppose={data?.suppose} calepinageId={calepinageId} note={note}>{detail}</BlocSuppose>
         : <Suppose suppose={data?.suppose} calepinageId={calepinageId} />}
       {/* ACAL1958 — le bouton de l'étape est là dans les TROIS états (avant simulation, incomplet, complet) ;
           la phrase de durée ne lit que les valeurs d'un résultat complet.
@@ -960,7 +968,7 @@ export default function EtapeResultats({
           hors coque, rendu sur place. */}
       <PiedEtape>
         <PiedResultats production={complet ? data?.production : null} action={action}
-          pastilles={complet && !expert ? lignesPertes(data?.cascade).map(([, , court]) => court) : []}
+          pastilles={pertesDuPied.map(([, , court]) => court)} publiees={pertesDuPied.length > 0 ? pertesPubliees.length : 0}
           onVoirSources={complet && !expert ? voirSources : null} />
       </PiedEtape>
       {!(complet && !expert) && detail}

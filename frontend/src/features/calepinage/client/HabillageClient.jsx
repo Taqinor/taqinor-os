@@ -14,7 +14,7 @@ import DecorClient from './DecorClient'
    autour de la VRAIE 3D du constructeur, jamais un second constructeur.
    - Sur la scène : la puce du projet ; tant que la 3D n'est pas prête, le toit
      enregistré dessiné de dessus (repli 2D) et « La vue 3D se prépare… ».
-   - J1 — LA VUE DE TROIS QUARTS TENUE : `builderApi.modePresentation(true, { vue: 'trois-quarts', … })`
+   - J1 — LA VUE DE TROIS QUARTS TENUE : `builderApi.modePresentation(true, { vue: 'client', … })`
      (roofPro11/presentationCarte.ts) la pose et la REPOSE après tout mouvement de caméra qui n'est pas
      un geste de l'utilisateur (atterrissage du boot, hydratation, cadrage tardif), jusqu'à ce qu'il
      tourne la maison ; `surPrete` dit quand elle est posée et le toit cadré : la 3D est alors montrée.
@@ -52,7 +52,7 @@ function margesClient(doc = document) {
     Lot 90 (B23) — au téléphone la maison prend au moins 80 % de la largeur (maquette TelephoneClient : 341 px sur 390) :
     une maison haute descend derrière la feuille du bas, son toit reste entier. */
 const cadrageClient = (bureau) => ({
-  zoomMax: 22, part: bureau ? 0.62 : 0.8, cielPx: bureau ? 190 : 0, ...(bureau ? {} : { largeurMin: 0.84 }), get margesPx() { return margesClient() },
+  zoomMax: 22, part: bureau ? 0.75 : 0.8, cielPx: bureau ? 150 : 0, ...(bureau ? {} : { largeurMin: 0.84 }), get margesPx() { return margesClient() },
 })
 
 const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', libelle: 'Été' }]
@@ -67,13 +67,13 @@ function useVueTroisQuarts(builderApi, essai, bureau) {
   useEffect(() => {
     if (!disponible) return undefined
     if (!tenue) {
-      builderApi.appliquerVue('trois-quarts')
+      builderApi.appliquerVue('client')
       builderApi.cadrerToit?.(cadrageClient(bureau))
       return undefined
     }
     let vivant = true
     builderApi.modePresentation(true, {
-      vue: 'trois-quarts', cadrage: cadrageClient(bureau), surPrete: () => { if (vivant) setPretPour({ builderApi, essai }) },
+      vue: 'client', cadrage: cadrageClient(bureau), surPrete: () => { if (vivant) setPretPour({ builderApi, essai }) },
     })
     return () => { vivant = false; builderApi.modePresentation(false) }
   }, [builderApi, essai, disponible, tenue, bureau])
