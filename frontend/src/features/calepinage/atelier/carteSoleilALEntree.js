@@ -15,7 +15,10 @@ export const carteSoleilAllumee = () => document.getElementById('rp9-heatmap-tog
 export function useCarteSoleilALEntree(actif, rafraichir = null) {
   useEffect(() => {
     if (!actif || carteSoleilAllumee()) return undefined
-    gestes.carteSoleil(); rafraichir?.()
-    return () => { if (carteSoleilAllumee()) gestes.carteSoleil() }
+    // Lot 90 (B60) — l'étape peut s'afficher avant que le constructeur n'écoute sa bascule : le geste se perdait, et la légende
+    // restait éteinte une ouverture sur deux. Il est rejoué jusqu'à ce qu'elle réponde, puis plus jamais.
+    const allumer = () => { gestes.carteSoleil(); rafraichir?.(); return carteSoleilAllumee() }
+    const essai = allumer() ? null : setInterval(() => { if (carteSoleilAllumee() || allumer()) clearInterval(essai) }, 300)
+    return () => { clearInterval(essai); if (carteSoleilAllumee()) gestes.carteSoleil() }
   }, [actif, rafraichir])
 }
