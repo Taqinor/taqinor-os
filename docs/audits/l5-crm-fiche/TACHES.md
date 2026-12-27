@@ -1056,6 +1056,7 @@ Comportements actuels surprenants, figés tels quels, chacun à transformer en t
 - Canaux (lot E18), restes à planifier : un canal d'origine supprimé reste proposé puis refusé par le serveur ; la fiche montre la clé brute d'un canal créé par la société au lieu de son libellé.
 - Menu « ⋯ » partagé : entrées d'environ 32 px de haut, sous les 44 px voulus au téléphone ; à traiter dans les lots d'écran.
 - Lot S03, restes hors périmètre : `webhooks.py` l. 900 importe encore par l'ancien chemin `crm/serializers.py` (exception C20 gardée ; fichier de l'entrée des leads, ni à cette campagne ni au suivi : à signaler à Reda en fin de campagne). `cadence_messages.py` et `cadence_selectors.py` : réorientés par la campagne suivi après la fusion de S03, l'exception se retire alors.
+- Décisions de Reda du 27/12/2026 au soir (outil de question) : (1) L5F-075, supprimer la table `TerritoireCommercial` : confirmé, exception signée dans `scripts/exceptions_permanentes.yml`, table à recompter juste avant la fusion ; (2) L5F-198, nom du champ de facture : « selon la case », c'est-à-dire « Facture mensuelle (MAD/mois) » si l'été n'est pas différent, « Facture Hiver (MAD/mois) » s'il l'est ; les messages du serveur citent le libellé de l'écran.
 - `prochaine_touche_at` reste daté après la sortie de « Signé ».
 - Les refus 409 portent tantôt le code `state_conflict`, tantôt `api_error`.
 - Supprimer ou épingler n'écrit rien au journal.
