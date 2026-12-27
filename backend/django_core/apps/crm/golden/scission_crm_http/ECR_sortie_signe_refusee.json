@@ -1,0 +1,15 @@
+{
+ "appel": "ECR sortie signe refusee",
+ "compte": "responsable",
+ "corps": {
+  "detail": "Impossible de sortir ce lead de « Signé » : la facture FAC-202609-8801 est déjà émise. Annulez-la d'abord.",
+  "error": {
+   "code": "api_error",
+   "fields": null,
+   "message": "Impossible de sortir ce lead de « Signé » : la facture FAC-202609-8801 est déjà émise. Annulez-la d'abord.",
+   "request_id": "<masque>"
+  }
+ },
+ "journal": [],
+ "statut": 409
+}

@@ -1,0 +1,16 @@
+{
+ "appel": "ECR role commercial-sans-pii reaffectation",
+ "compte": "commercial-sans-pii",
+ "corps": {
+  "code": "droit_manquant",
+  "detail": "Droit « Réaffecter » manquant (crm_reassign).",
+  "error": {
+   "code": "permission_denied",
+   "fields": null,
+   "message": "Droit « Réaffecter » manquant (crm_reassign).",
+   "request_id": "<masque>"
+  }
+ },
+ "journal": [],
+ "statut": 403
+}
