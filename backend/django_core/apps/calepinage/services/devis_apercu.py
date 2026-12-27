@@ -55,6 +55,9 @@ MOT_ONDULEUR_CATALOGUE = 'choisi au catalogue pour le devis, à confirmer'
 #: décision de ``ventes`` quand il a été proposé comme une désignation et que le devis ne le chiffre pas).
 MESSAGE_ECART_REPRIS = ('L’onduleur %s « %s » n’est pas celui que %s portera (« %s ») : %s. La conception '
                         'affiche l’onduleur %s, %s portera un autre onduleur.')
+#: Lot 92 (L92J-1, L92J-2) — la raison est déjà dite par la note de l'option (:data:`MESSAGE_NON_REPRIS`) : ne reste
+#: que ce que la note ne dit pas, et seulement tant que la conception affiche encore l'onduleur de l'original.
+MESSAGE_CONCEPTION_RESTE_SUR_LE_REPRIS = 'La conception affiche l’onduleur %s, %s portera un autre onduleur.'
 MESSAGE_REPRIS_SANS_ONDULEUR = ('L’onduleur %s « %s » n’est porté par aucune ligne %s : %s. La conception '
                                 'affiche l’onduleur %s, %s ne porte aucun onduleur.')
 #: Lot 22 (fondateur, 06/12/2026, réponse à Q-b de la critique lot 21-e : « basculer, mais l'annoncer
@@ -259,7 +262,9 @@ def _ecarts_repris(calepinage, options, repris, get_produit_scoped, decision=Non
     (``decision`` de la composition), il est jugé comme elle : passage « avec batterie » dit par la phrase de
     la décision, seule l'option qui le porte jugée ; chaque phrase dit sa raison (:func:`_raison_repris`).
     Lot 22 (Q-b) — ce passage (seule décision imposée qui porte une phrase) est ANNONCÉ :
-    :data:`MESSAGE_ANNONCE_REPRIS_HYBRIDE`, par le canal ``ecarts`` existant."""
+    :data:`MESSAGE_ANNONCE_REPRIS_HYBRIDE`, par le canal ``ecarts`` existant. Lot 92 — l'option dont la note dit
+    déjà la raison (:func:`_noter_onduleurs`) ne la redit pas ici ; rien du tout quand la conception affiche déjà
+    l'onduleur que l'option portera (rejeu 33, :func:`onduleur_du_devis`)."""
     def _nom(secours=None):
         try:
             produit = get_produit_scoped(calepinage.company, int(repris))
@@ -278,6 +283,10 @@ def _ecarts_repris(calepinage, options, repris, get_produit_scoped, decision=Non
         return []
     motif = _raison_repris(calepinage, decision, brouillon=brouillon, sous_la_regle=sous_la_regle).rstrip('. ')
     nom = _nom()
+    impose, affiche = bool(decision and decision.get('impose')), None
+    if not impose:
+        with lecture_du_propose():  # comme la carte Électrique le lit : hors de la décision en cours
+            affiche = onduleur_du_devis(calepinage)
     phrases = []
     for o in autres:
         if o['option'] is None:
@@ -289,6 +298,10 @@ def _ecarts_repris(calepinage, options, repris, get_produit_scoped, decision=Non
         if o['onduleur_produit'] in (None, ''):
             message = MESSAGE_REPRIS_SANS_ONDULEUR % (MOT_ONDULEUR_REPRIS, nom, de_cible, motif,
                                                       MOT_ONDULEUR_REPRIS, rappel)
+        elif not impose:  # la note de l'option dit la raison
+            if affiche is not None and str(affiche) == str(o['onduleur_produit']):
+                continue
+            message = MESSAGE_CONCEPTION_RESTE_SUR_LE_REPRIS % (MOT_ONDULEUR_REPRIS, cible)
         else:
             message = MESSAGE_ECART_REPRIS % (MOT_ONDULEUR_REPRIS, nom, cible, o['onduleur'] or 'produit inconnu',
                                               motif, MOT_ONDULEUR_REPRIS, rappel)
