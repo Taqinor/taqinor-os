@@ -137,3 +137,64 @@ describe('LeadsPage — un lien `?lead=` qui ne mène à rien le dit', () => {
     expect(screen.queryByTestId('lead-lien-echec')).toBeNull()
   })
 })
+
+describe('LeadsPage — une vue enregistrée qui ne se lit ou ne s’écrit pas le dit', () => {
+  const VUE = { id: 7, name: 'Mes chauds', filters: {}, view: 'liste' }
+  const ouvrirMenu = async () => {
+    const declencheur = await screen.findByRole('button', { name: /^Vues —/ })
+    declencheur.focus()
+    fireEvent.keyDown(declencheur, { key: 'Enter' })
+    return screen.findByRole('menu')
+  }
+  const deux = [VUE, { id: 8, name: 'En retard', filters: {}, view: 'liste' }]
+
+  beforeEach(() => { listeServie([UN_LEAD]) })
+
+  it('lecture en échec : le menu le dit', async () => {
+    crmApi.listSavedViews.mockRejectedValue(refus(502, HTML_502))
+    monter()
+    await ouvrirMenu()
+    expect(await screen.findByTestId('vues-illisibles'))
+      .toHaveTextContent('Vos vues enregistrées n’ont pas pu être lues.')
+  })
+
+  it('lecture réussie et vide : aucun message d’échec', async () => {
+    monter()
+    await ouvrirMenu()
+    await act(async () => {})
+    expect(screen.queryByTestId('vues-illisibles')).toBeNull()
+  })
+
+  it('enregistrement en échec : un message, et la vue n’apparaît pas comme enregistrée', async () => {
+    crmApi.createSavedView.mockRejectedValue(refus(502, HTML_502))
+    monter()
+    await ouvrirMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: /Enregistrer la vue actuelle/ }))
+    fireEvent.change(await screen.findByRole('textbox', { name: /Nom de la vue/i }), { target: { value: 'Ma vue' } })
+    fireEvent.click(screen.getByRole('button', { name: /^(OK|Valider|Confirmer|Enregistrer)$/ }))
+    expect(await screen.findByText(/la vue n’est pas enregistrée/)).toBeInTheDocument()
+    await ouvrirMenu()
+    expect(screen.queryByRole('menuitem', { name: 'Ma vue' })).toBeNull()
+  })
+
+  it('suppression en échec : un message, la vue reste la vue active', async () => {
+    crmApi.listSavedViews.mockResolvedValue({ data: [VUE] })
+    crmApi.deleteSavedView.mockRejectedValue(refus(502, HTML_502))
+    monter()
+    await ouvrirMenu()
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Mes chauds/ }))
+    await ouvrirMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer la vue Mes chauds' }))
+    expect(await screen.findByText(/La vue « Mes chauds » n’a pas été supprimée/)).toBeInTheDocument()
+    expect(document.querySelector('.lvp-name')).toHaveTextContent('Mes chauds')
+  })
+
+  it('nouvel ordre en échec : un message', async () => {
+    crmApi.listSavedViews.mockResolvedValue({ data: deux })
+    crmApi.reorderSavedViews.mockRejectedValue(refus(502, HTML_502))
+    monter()
+    await ouvrirMenu()
+    fireEvent.click(await screen.findByRole('button', { name: 'Descendre la vue Mes chauds' }))
+    expect(await screen.findByText('L’ordre des vues n’a pas été enregistré.')).toBeInTheDocument()
+  })
+})

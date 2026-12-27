@@ -11,7 +11,7 @@ import crmApi from '../../../api/crmApi'
  * (le serveur sert un lead archivé en détail) ; la fiche montre « Archivé »
  * et propose « ⋯ → Restaurer ».
  */
-// eslint-disable-next-line no-unused-vars -- `leadsLoading` reste dans la signature des appelants (T4-U3-014 : plus lu)
+// `leadsLoading` reste dans la signature des appelants (T4-U3-014 : plus lu).
 export default function useDeepLinkedLead(wantedLeadId, leads, leadsLoading, onEchec) {
   const inList = useMemo(() => {
     if (!wantedLeadId) return null

@@ -356,7 +356,7 @@ export default function LeadsPage() {
   // depuis les chips (▲▼). L'adaptateur conserve la forme {name, state}
   // attendue par SavedViewsBar/applySavedView/buildShareUrl.
   const {
-    views: accountViews, loaded: viewsLoaded, saveView, deleteView, moveView,
+    views: accountViews, loaded: viewsLoaded, saveView, deleteView, moveView, refresh: refreshViews,
   } = useAccountViews('crm.leads')
   const savedViews = useMemo(
     () => accountViews.map((v) => ({ id: v.id, name: v.name, state: v.payload })),
@@ -368,15 +368,33 @@ export default function LeadsPage() {
     const name = await demanderSaisie('Enregistrer la vue', 'Nom de la vue enregistrée')
     if (!name) return
     const ok = await saveView(name, { filters, view })
-    if (!ok) toastError('Enregistrement impossible — ce nom existe peut-être déjà.')
+    if (!ok) toastError('Enregistrement impossible — la vue n’est pas enregistrée (nom déjà pris ou serveur injoignable).')
   }
-  const deleteSavedView = (name) => {
+  // L5F-110 — le hook rend `false` quand l'écriture échoue : on le dit, et l'écran ne change pas.
+  const deleteSavedView = async (name) => {
     const v = savedViews.find((x) => x.name === name)
-    if (v) deleteView(v.id)
+    if (v && !(await deleteView(v.id))) {
+      toastError(`La vue « ${name} » n’a pas été supprimée.`)
+      return
+    }
     // Supprimer la vue ACTIVE rend son nom mensonger — retour au libellé neutre.
-    if (name === activeViewName) setActiveViewName('Pipeline')
+    setActiveViewName((actif) => (actif === name ? 'Pipeline' : actif))
   }
-  const moveSavedView = (v, dir) => moveView(v.id, dir)
+  const moveSavedView = async (v, dir) => {
+    if (!(await moveView(v.id, dir))) toastError('L’ordre des vues n’a pas été enregistré.')
+  }
+  // L5F-110 — le hook tait une LECTURE en échec (liste vide) : à l'ouverture d'un menu sans vue, on relit pour
+  // distinguer « aucune vue » de « pas lue ».
+  const [erreurVues, setErreurVues] = useState(false)
+  const verifierVues = (ouvert) => {
+    if (!ouvert || savedViews.length > 0) return
+    crmApi.listSavedViews('crm.leads')
+      .then((r) => {
+        setErreurVues(false)
+        if ((r?.data?.results ?? r?.data)?.length) refreshViews()
+      })
+      .catch(() => setErreurVues(true))
+  }
   // LB50 — libellé du trigger du picker : « Pipeline » par défaut, le nom
   // de la vue enregistrée après application (le compteur, lui, vit toujours).
   const [activeViewName, setActiveViewName] = useState('Pipeline')
@@ -1008,6 +1026,8 @@ export default function LeadsPage() {
           onMove={moveSavedView}
           onDelete={deleteSavedView}
           buildShareUrl={buildShareUrl}
+          onOpenChange={verifierVues}
+          erreurLecture={erreurVues}
         />
         <FilterBar
           filters={filters}

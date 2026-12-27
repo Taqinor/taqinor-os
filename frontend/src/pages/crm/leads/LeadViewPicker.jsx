@@ -18,7 +18,7 @@ import { toastSuccess, toastError } from '../../../lib/toast'
 // deleteSavedView/buildShareUrl).
 export default function LeadViewPicker({
   activeName, count, savedViews,
-  onApply, onSave, onMove, onDelete, buildShareUrl,
+  onApply, onSave, onMove, onDelete, buildShareUrl, onOpenChange, erreurLecture,
 }) {
   const copyLink = async (v) => {
     if (!buildShareUrl) return
@@ -34,7 +34,7 @@ export default function LeadViewPicker({
   const compteConnu = count != null
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -50,6 +50,12 @@ export default function LeadViewPicker({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="lvp-menu">
+        {/* L5F-110 — « pas lue » n'est pas « aucune vue ». */}
+        {erreurLecture && savedViews.length === 0 && (
+          <p className="px-2 py-1 text-sm text-destructive" role="status" data-testid="vues-illisibles">
+            Vos vues enregistrées n’ont pas pu être lues.
+          </p>
+        )}
         {savedViews.map((v, i) => (
           <div key={v.name} className="lvp-row">
             <DropdownMenuItem className="lvp-apply" onSelect={() => onApply(v)}>
