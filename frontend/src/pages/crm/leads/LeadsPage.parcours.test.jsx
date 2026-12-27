@@ -1130,6 +1130,22 @@ describe('LeadsPage — habillage du board', () => {
     }
   })
 
+  it('fiche ouverte en plein écran : Échap ferme la fiche, un second Échap sort du plein écran', async () => {
+    localStorage.setItem(PLEIN, '1')
+    crmApi.getLead.mockImplementation(async () => ({ data: { ...LEADS[0], note: '' } }))
+    monter({ url: '/crm/leads?lead=1' })
+    await screen.findByRole('dialog', {}, { timeout: 10000 })
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(racine()).toHaveClass('lp-page--fullscreen')
+    expect(localStorage.getItem(PLEIN)).toBe('1')
+
+    await userEvent.keyboard('{Escape}')
+    expect(racine()).not.toHaveClass('lp-page--fullscreen')
+    expect(localStorage.getItem(PLEIN)).toBe('0')
+  }, 20000)
+
   it('au téléphone, pas de bouton « Plein écran »', async () => {
     mockMatchMedia(true)
     monter()

@@ -159,6 +159,16 @@ function LeadsViewSkeleton({ view }) {
   )
 }
 
+// Échap revient d'abord à la fenêtre ouverte (critique Fable LB #6) : un
+// dialogue, menu ou popover Radix pose `defaultPrevented` en se fermant, ou vit
+// encore dans [data-state="open"]. La page n'agit (plein écran, sélection) que
+// si rien de tel ne le consomme.
+function echapDejaPris(e) {
+  return e.defaultPrevented || Boolean(document.querySelector(
+    '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [data-radix-popper-content-wrapper]',
+  ))
+}
+
 export default function LeadsPage() {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant).
   useDocumentTitle('Leads')
@@ -257,7 +267,7 @@ export default function LeadsPage() {
   useEffect(() => {
     if (!boardFullscreen) return undefined
     const onKey = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !echapDejaPris(e)) {
         setBoardFullscreen(false)
         try { localStorage.setItem(BOARD_FULLSCREEN_KEY, '0') } catch { console.warn('LeadsPage (onKey) : échec ignoré (dégradé)') }
       }
@@ -564,14 +574,7 @@ export default function LeadsPage() {
     if (visibleSelected.size === 0) return undefined
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return
-      // Critique Fable LB #6 : Échap ne vide la sélection que si RIEN d'autre
-      // ne le consomme — un dialogue/menu/popover Radix ouvert (il pose
-      // defaultPrevented ou vit dans [data-state="open"]) garde son Échap ;
-      // sinon fermer un dialogue effacerait la sélection en silence.
-      if (e.defaultPrevented) return
-      if (document.querySelector(
-        '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [data-radix-popper-content-wrapper]',
-      )) return
+      if (echapDejaPris(e)) return
       clearSelection()
     }
     window.addEventListener('keydown', onKeyDown)
