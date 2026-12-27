@@ -12,25 +12,26 @@
 
    Store Redux et page réels ; seul le réseau (`crmApi`) est simulé. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, screen, waitFor, fireEvent, within, act, configure } from '@testing-library/react'
+import { render, cleanup, screen, waitFor, fireEvent, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import {
-  MemoryRouter, RouterProvider, createMemoryRouter, useLocation, useNavigationType,
+  MemoryRouter, RouterProvider, createMemoryRouter,
 } from 'react-router-dom'
 import crmReducer from '../../../features/crm/store/crmSlice'
 import {
   PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS, CANAL_LABELS,
 } from '../../../features/crm/stages'
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
+import {
+  LISTE, lead, LEADS, PERMISSIONS, params, monter, attendreLead, attendreCarte,
+  VUE_LISTE_, barreMasse, coche, colonne, installerCadreLeadsPage,
+} from '../../../test/leadsPageHarness'
+import { dnd } from '../../../test/dndCapte'
 
-vi.mock('../../../api/crmApi', () => {
-  const vide = () => Promise.resolve({ data: [] })
-  const defaut = {}
-  return { default: new Proxy(defaut, { get: (t, k) => (k in t ? t[k] : (t[k] = vi.fn(vide))) }) }
-})
+vi.mock('../../../api/crmApi', async () => (await import('../../../test/crmApiVide')).crmApiVide())
 
 import crmApi from '../../../api/crmApi'
 import recordsApi from '../../../api/recordsApi'
@@ -41,90 +42,17 @@ import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../../design/ThemeProvider'
 import { Toaster } from '../../../ui/Toaster'
 import { mockMatchMedia } from '../../../test/matchMedia'
-import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
+import { documentContrat } from '../../../test/fixtures/contractSamples'
 import { installerShimsJsdom } from '../../../test/shimsEcran'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 
-// Le vrai DndContext, dont on capte `onDragEnd` : un dépôt sur une colonne n'est
-// pas jouable dans jsdom (toutes les boîtes mesurent zéro).
-const dnd = vi.hoisted(() => ({ onDragEnd: null }))
-vi.mock('@dnd-kit/core', async (charger) => {
-  const reel = await charger()
-  // Enveloppe transparente : le contexte reste le vrai.
-  const DndContext = (props) => {
-    dnd.onDragEnd = props.onDragEnd
-    return <reel.DndContext {...props} />
-  }
-  return { ...reel, DndContext }
-})
+vi.mock('@dnd-kit/core', async (charger) => (await import('../../../test/dndCapte')).dndKitCapte(charger))
 
-// La vue liste est `lazy` : elle se transforme ici, pas sous le délai d'un `findBy`.
-await import('./views/ListView')
-
-// La page entière est lourde à rendre : sur une machine chargée, la seconde par défaut d'un `findBy` ne suffit pas
-// (vu une fois : « recherche sans lead actif » en échec dans une passe du dossier entier, vert seul).
-configure({ asyncUtilTimeout: 10000 })
+installerCadreLeadsPage()
 
 const [PREMIERE] = PIPELINE_STAGES
-const LISTE = exempleContrat('crm', 'lead_list')
-const lead = (id, nom, plus = {}) => ({
-  ...LISTE.results[0], id, nom, prenom: '', societe: '', stage: PREMIERE, owner: null, owner_nom: '',
-  devis: [], tags: [], perdu: false, is_archived: false, stage_since_days: 1, ...plus,
-})
-const LEADS = [
-  lead(1, 'Alpha', { owner_nom: 'moi', score_label: 'Froid' }),
-  lead(2, 'Bravo', { owner_nom: 'collegue', score_label: 'Chaud' }),
-]
-
-// Le rôle de repli (`auth.role`) décide le défaut « Mes leads » ; les permissions
-// ouvrent les gestes (mêmes codes CRM que LeadsPage.droits.test.jsx).
-const PERMISSIONS = ['crm_voir', 'crm_creer', 'crm_modifier', 'crm_export']
-
-function Adresse() {
-  // `data-navigation` : PUSH, REPLACE ou POP (dernière écriture d'adresse).
-  return <div data-testid="adresse" data-navigation={useNavigationType()}>{useLocation().search}</div>
-}
-const params = () => new URLSearchParams(screen.getByTestId('adresse').textContent)
-
-function monter({ role = 'responsable', url = '/crm/leads', permissions = PERMISSIONS } = {}) {
-  const auth = { role, permissions, user: { id: 5, username: 'moi', is_staff: false } }
-  const store = configureStore({
-    reducer: { crm: crmReducer, auth: (s = auth) => s },
-    middleware: (gdm) => gdm({ serializableCheck: false, immutableCheck: false }),
-  })
-  return render(
-    <Provider store={store}>
-      <ThemeProvider>
-        <MemoryRouter initialEntries={[url]}>
-          <ConfirmProvider>
-            <LeadsPage />
-            <Adresse />
-            <Toaster />
-          </ConfirmProvider>
-        </MemoryRouter>
-      </ThemeProvider>
-    </Provider>,
-  )
-}
-
-// Le premier montage à froid de la page dépasse la seconde par défaut.
-const attendreLead = (nom) => screen.findByRole('button', { name: nom }, { timeout: 10000 })
-const attendreCarte = (nom) => screen.findByText(nom, {}, { timeout: 10000 })
 const recherche = () => screen.getByPlaceholderText('Rechercher nom, téléphone, email…')
 const chip = (nom) => screen.getByRole('button', { name: nom })
-
-beforeEach(() => {
-  mockMatchMedia(false)
-  crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, results: LEADS, next: null } })
-  // `clearAllMocks` garde les réponses posées : sans vue enregistrée par défaut.
-  crmApi.listSavedViews.mockResolvedValue({ data: [] })
-})
-afterEach(() => {
-  cleanup()
-  vi.clearAllMocks()
-  sessionStorage.clear()
-  localStorage.clear()
-})
 
 describe('LeadsPage — adresse et session', () => {
   it('une recherche, un filtre rapide et la vue se lisent dans l\'adresse et reviennent après démontage', async () => {
@@ -351,9 +279,6 @@ describe('LeadsPage — gestes', () => {
 
 /* ── Barre d'actions en masse, sélection, perdu, relance ─────────────────── */
 
-const VUE_LISTE_ = '/crm/leads?view=liste'
-const barreMasse = () => screen.queryByRole('region', { name: 'Actions en masse' })
-const coche = (nom) => screen.getByRole('checkbox', { name: `Sélectionner ${nom}` })
 const menuCarte = async (nom) => {
   await userEvent.click(await screen.findByRole(
     'button', { name: `Actions du lead ${nom}` }, { timeout: 10000 }))
@@ -1144,8 +1069,6 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
 
 /* ── Habillage du board : colonnes et plein écran ────────────────────────── */
 
-const colonne = (etape) => screen.getByLabelText(new RegExp(`^Étape ${STAGE_LABELS[etape]} — `))
-
 describe('LeadsPage — habillage du board', () => {
   const PLEIN = 'taqinor.leads.boardFullscreen'
   const racine = () => document.querySelector('.lp-page')
@@ -1786,317 +1709,5 @@ describe('LeadsPage — le Retour du téléphone garde « Abandonner les modific
     await waitFor(() => expect(etapeOuverte(router)).toBe(false))
     await retour(router)
     expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
-  })
-})
-
-/* Le geste vise SON lead et la liste DEMANDÉE, même si le serveur traîne :
-   chaque réponse est figée au départ de la requête, puis retenue par sa porte. */
-describe('LeadsPage — un geste suit son lead et la liste demandée quand le serveur traîne', () => {
-  const [, SECONDE, TROISIEME] = PIPELINE_STAGES
-  const porte = () => {
-    let ouvrir
-    const attente = new Promise((resolve) => { ouvrir = resolve })
-    return { attente, ouvrir: () => act(async () => { ouvrir() }) }
-  }
-  let fiches
-  let portes
-  const ranger = (id, plus) => {
-    fiches.set(id, { ...fiches.get(id), ...plus })
-    return { ...fiches.get(id) }
-  }
-  const serveur = (...liste) => {
-    installerShimsJsdom({ pointerCapture: true })
-    fiches = new Map(liste.map((l) => [l.id, l]))
-    portes = {}
-    const repondre = async (quoi, data) => {
-      await portes[quoi]?.attente
-      return { data }
-    }
-    crmApi.getLead.mockImplementation((id) => repondre('fiche', { ...fiches.get(id) }))
-    crmApi.getLeads.mockImplementation(({ archived }) => {
-      const results = [...fiches.values()]
-        .filter((l) => archived === 'all' || l.is_archived === (archived === 'only'))
-      return repondre('liste', { ...LISTE, count: results.length, results, next: null })
-    })
-    // Comme le vrai serveur : la réponse du PATCH porte la touche lue AVANT l'écriture ; le Froid l'annule.
-    crmApi.updateLead.mockImplementation((id, { stage }) => {
-      const { prochaine_touche_at, touche_en_retard } = fiches.get(id)
-      const froid = stage === COLD_STAGE ? { prochaine_touche_at: null, touche_en_retard: false } : {}
-      return repondre('etape', { ...ranger(id, { stage, ...froid }), prochaine_touche_at, touche_en_retard })
-    })
-    crmApi.bulkLeads.mockImplementation(async ({ ids, action, stage }) => {
-      ids.forEach((id) => ranger(id, action === 'set_stage' ? { stage } : { is_archived: action === 'archive' }))
-      return { data: { updated: ids.length, unchanged: 0, skipped: [] } }
-    })
-  }
-  afterEach(() => {
-    for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads', 'getDoublons', 'mergeLeads']) crmApi[nom].mockReset()
-  })
-  const bouton = (nom) => screen.queryByRole('button', { name: nom })
-  // Fiche ouverte, le reste de la page est masqué aux rôles : la ligne se lit par son texte.
-  const ligne = (nom) => screen.getByText(nom, { selector: 'tr button' }).closest('tr')
-  const reposer = (ms = 60) => act(() => new Promise((resolve) => { setTimeout(resolve, ms) }))
-  const etapeAuTableau = async (vers) => {
-    await userEvent.click(within(ligne('Alpha')).getByText(STAGE_LABELS[PREMIERE]))
-    await userEvent.selectOptions(within(ligne('Alpha')).getByRole('combobox'), vers)
-    await userEvent.tab()
-  }
-  const ouvrirEtapesDeLaFiche = async () => {
-    await userEvent.click(await attendreLead('Alpha'))
-    const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
-    await userEvent.click(await within(fiche).findByTitle('Changer l\'étape du lead'))
-  }
-  const leadSuivant = async () => {
-    await userEvent.click(screen.getByLabelText(/^Lead (suivant|précédent)/, { selector: 'button:not([disabled])' }))
-    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Bravo'))
-    await reposer()
-  }
-
-  describe('l\'étape changée dans la fiche d\'Alpha, puis « lead suivant »', () => {
-    const changerEtapeDansLaFiche = async () => {
-      // Identifiants propres à ce bloc : la fiche garde en cache les leads déjà ouverts plus haut.
-      serveur(lead(41, 'Alpha'), lead(42, 'Bravo'))
-      monter({ url: VUE_LISTE_ })
-      await ouvrirEtapesDeLaFiche()
-      portes.etape = porte()
-      await userEvent.click(await screen.findByTitle(`Passer à « ${STAGE_LABELS[SECONDE]} »`))
-      await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(41, { stage: SECONDE }))
-    }
-
-    it('pendant l\'écriture : la ligne d\'Alpha prend la nouvelle étape', async () => {
-      await changerEtapeDansLaFiche()
-      await leadSuivant()
-      await portes.etape.ouvrir()
-      await reposer()
-      expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE])
-      expect(ligne('Bravo')).toHaveTextContent(STAGE_LABELS[PREMIERE])
-    })
-
-    it('puis « Annuler » : la ligne d\'Alpha reprend l\'étape d\'origine', async () => {
-      await changerEtapeDansLaFiche()
-      await portes.etape.ouvrir()
-      await waitFor(() => expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE]))
-      const annonce = (await screen.findAllByText(`Lead « Alpha » → ${STAGE_LABELS[SECONDE]}`))[0]
-      await leadSuivant()
-      await userEvent.click(within(annonce.closest('li')).getByRole('button', { name: 'Annuler' }))
-      await waitFor(() => expect(fiches.get(41).stage).toBe(PREMIERE))
-      await reposer()
-      expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[PREMIERE])
-      expect(ligne('Bravo')).toHaveTextContent(STAGE_LABELS[PREMIERE])
-    })
-  })
-
-  const masse = async (geste) => {
-    if (geste === 'Archiver') {
-      await userEvent.click(within(barreMasse()).getByRole('button', { name: geste }))
-    } else {
-      await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Plus d\'actions en masse' }))
-      await userEvent.click(await screen.findByRole('menuitem', { name: geste }))
-    }
-  }
-  const versTous = async () => {
-    await userEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
-    await userEvent.click(within(await screen.findByRole('radiogroup', { name: 'Filtre leads archivés' }))
-      .getByRole('radio', { name: 'Tous' }))
-    await userEvent.keyboard('{Escape}')
-  }
-  const versBouton = (nom) => () => userEvent.click(bouton(nom))
-
-  it.each([
-    ['« Actifs » → « Archivés »', '', 'Archiver', versBouton('Voir les leads archivés'), 'only'],
-    ['« Archivés » → « Actifs »', '&archived=seuls', 'Restaurer', versBouton('Revenir aux leads actifs'), undefined],
-    ['« Actifs » → « Tous »', '', 'Archiver', versTous, 'all'],
-  ])('%s pendant la relecture d\'une action de masse : le lead touché est à l\'écran', async (_, url, geste, changerDeListe, demande) => {
-    const archives = geste === 'Restaurer'
-    serveur(lead(1, 'Alpha', { is_archived: archives }), lead(2, 'Bravo', { is_archived: archives }))
-    monter({ url: VUE_LISTE_ + url })
-    await attendreLead('Alpha')
-    await userEvent.click(coche('Alpha'))
-    portes = { fiche: porte(), liste: porte() }
-    await masse(geste)
-    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1, expect.anything()))
-    await changerDeListe()
-    await waitFor(() => expect(crmApi.getLeads.mock.lastCall[0].archived).toBe(demande))
-
-    await portes.fiche.ouvrir()
-    await reposer()
-    await portes.liste.ouvrir()
-    await waitFor(() => expect(bouton('Alpha')).not.toBeNull())
-    await reposer()
-    expect(bouton('Alpha')).not.toBeNull()
-    expect(Boolean(bouton('Bravo'))).toBe(demande === 'all')
-  })
-
-  it('relecture en échec après un changement de liste : la liste demandée, déjà à jour, n\'est pas relue', async () => {
-    serveur(lead(1, 'Alpha'), lead(2, 'Bravo'))
-    monter({ url: VUE_LISTE_ })
-    await attendreLead('Alpha')
-    await userEvent.click(coche('Alpha'))
-    portes.fiche = porte()
-    crmApi.getLead.mockImplementation(async () => {
-      await portes.fiche.attente
-      throw { response: { status: 500 } }
-    })
-    await masse('Archiver')
-    await versBouton('Voir les leads archivés')()
-    await waitFor(() => expect(bouton('Bravo')).toBeNull())
-    const avant = crmApi.getLeads.mock.calls.length
-    await portes.fiche.ouvrir()
-    await reposer()
-    expect(crmApi.getLeads.mock.calls).toHaveLength(avant)
-    expect(crmApi.getLeads.mock.lastCall[0].archived).toBe('only')
-    expect(bouton('Bravo')).toBeNull()
-    expect(bouton('Alpha')).not.toBeNull()
-  })
-
-  it('une relecture partie avant un changement d\'étape ne l\'efface pas', async () => {
-    serveur(lead(1, 'Alpha'), lead(2, 'Bravo'))
-    monter({ url: VUE_LISTE_ + '&archived=tous' })
-    await attendreLead('Alpha')
-    await userEvent.click(coche('Alpha'))
-    portes.fiche = porte()
-    await masse('Archiver')
-    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1, expect.anything()))
-
-    await etapeAuTableau(SECONDE)
-    await waitFor(() => expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE]))
-    await portes.fiche.ouvrir()
-    await reposer()
-    expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE])
-    expect(within(ligne('Alpha')).getByRole('button', { name: 'Restaurer' })).toBeInTheDocument()
-  })
-
-  /* La ligne finit toujours sur ce que dit le serveur : relu après la fin de l'écriture. */
-  const compte = (etape) => colonne(etape).querySelector('.kb-col-count').textContent
-  const versKanban = () => userEvent.click(screen.getByRole('radio', { name: 'Vue kanban' }))
-  const fermerLaFiche = async () => {
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fermer' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  }
-  const etapeEnMasse = async (vers) => {
-    const dans = within(barreMasse())
-    await userEvent.click(dans.getByRole('button', { name: 'Étape' }))
-    await userEvent.click(dans.getByRole('combobox'))
-    await userEvent.click(await screen.findByRole('option', { name: STAGE_LABELS[vers] }))
-    await userEvent.click(dans.getByRole('button', { name: 'Appliquer' }))
-  }
-
-  it('fiche passée au Froid, « lead suivant » avant la réponse : la touche annulée quitte la carte', async () => {
-    serveur(lead(201, 'Alpha', { prochaine_touche_at: '2026-11-02T10:30:00Z', touche_en_retard: true }), lead(202, 'Bravo'))
-    monter({ url: VUE_LISTE_ })
-    await ouvrirEtapesDeLaFiche()
-    const lente = portes.etape = porte()
-    await userEvent.click(await screen.findByTitle(`Passer à « ${STAGE_LABELS[COLD_STAGE]} »`))
-    const motif = await waitFor(() => {
-      const fenetre = screen.getAllByRole('dialog').find((d) => d.textContent.startsWith('Mettre'))
-      expect(fenetre).toBeTruthy()
-      return within(fenetre)
-    })
-    await userEvent.selectOptions(motif.getByRole('combobox'), RAISONS_FROID[0][0])
-    await userEvent.click(motif.getByRole('button', { name: 'Mettre au Froid' }))
-    await waitFor(() => expect(fiches.get(201).stage).toBe(COLD_STAGE))
-    await leadSuivant()
-    await lente.ouvrir()
-    await reposer(200)
-    await fermerLaFiche()
-    await versKanban()
-    const carte = document.querySelector('[data-lead-id="201"]')
-    expect(colonne(COLD_STAGE).contains(carte)).toBe(true)
-    expect(carte.querySelector('.kb-card-touche-micro')).toBeNull()
-  })
-
-  it('fiche lente, « lead suivant », puis étape au tableau, rapide : la dernière étape reste', async () => {
-    serveur(lead(211, 'Alpha'), lead(212, 'Bravo'))
-    monter({ url: VUE_LISTE_ })
-    await ouvrirEtapesDeLaFiche()
-    const lente = portes.etape = porte()
-    await userEvent.click(await screen.findByTitle(`Passer à « ${STAGE_LABELS[SECONDE]} »`))
-    await waitFor(() => expect(fiches.get(211).stage).toBe(SECONDE))
-    await leadSuivant()
-    await fermerLaFiche()
-    portes.etape = undefined
-    await etapeAuTableau(TROISIEME)
-    await waitFor(() => expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[TROISIEME]))
-    await lente.ouvrir()
-    await reposer(200)
-    expect(fiches.get(211).stage).toBe(TROISIEME)
-    expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[TROISIEME])
-  })
-
-  describe('étape en masse, puis un changement REFUSÉ pendant la relecture', () => {
-    const enMassePuisRefus = async (changer) => {
-      serveur(lead(121, 'Alpha'), lead(122, 'Bravo'))
-      monter({ url: VUE_LISTE_ })
-      await attendreLead('Alpha')
-      await userEvent.click(coche('Alpha'))
-      portes = { fiche: porte(), liste: porte() }
-      await etapeEnMasse(SECONDE)
-      await waitFor(() => expect(fiches.get(121).stage).toBe(SECONDE))
-      await reposer()
-      const refus = porte()
-      crmApi.updateLead.mockImplementation(async () => {
-        await refus.attente
-        throw { response: { status: 400, data: { stage: ['Refusé.'] } } }
-      })
-      await changer()
-      await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalled())
-      await portes.fiche.ouvrir()
-      await portes.liste.ouvrir()
-      await reposer()
-      await refus.ouvrir()
-      await reposer(200)
-    }
-
-    it('au tableau : la ligne porte l\'étape du serveur', async () => {
-      await enMassePuisRefus(() => etapeAuTableau(TROISIEME))
-      expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE])
-    })
-
-    it('au kanban : les compteurs disent un lead dans chaque étape', async () => {
-      await enMassePuisRefus(async () => {
-        await versKanban()
-        await waitFor(() => expect(compte(PREMIERE)).toBe('2'))
-        await act(async () => {
-          dnd.onDragEnd({ active: { data: { current: { lead: lead(121, 'Alpha') } } }, over: { id: TROISIEME } })
-        })
-      })
-      expect([compte(PREMIERE), compte(SECONDE), compte(TROISIEME)]).toEqual(['1', '1', '0'])
-    })
-  })
-
-  describe('doublons fusionnés : les devis de l\'absorbé passent au lead gardé', () => {
-    const devis = [{ id: 9, reference: 'DEV-9', statut: 'envoye', total_ttc: 90000, total_ttc_affiche: 90000, date_creation: '2026-09-01' }]
-    const fusionner = async (url, afficher, ...autres) => {
-      serveur(lead(221, 'Alpha'), lead(222, 'Bravo', { devis }), ...autres)
-      crmApi.getDoublons.mockImplementation(async () => ({
-        data: [{ members: [fiches.get(221), fiches.get(222)], reasons: ['telephone'], suggested_survivor_id: 221 }],
-      }))
-      crmApi.mergeLeads.mockImplementation(async (garde, absorbes) => {
-        absorbes.forEach((id) => ranger(id, { is_archived: true, devis: [] }))
-        return { data: ranger(garde, { devis }) }
-      })
-      monter({ url })
-      await afficher()
-      const avant = document.querySelector('.kb-col-money')?.textContent
-      await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-      await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
-      await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
-      await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
-      await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
-      await userEvent.click(document.querySelector('.modal-close'))
-      await reposer(200)
-      return avant
-    }
-
-    it('vue « Tous », kanban : le total de la colonne ne compte pas le devis deux fois', async () => {
-      const avant = await fusionner('/crm/leads?archived=tous', () => attendreCarte('Alpha'))
-      expect(avant).toMatch(/90/)
-      expect(colonne(PREMIERE).querySelector('.kb-col-money')).toHaveProperty('textContent', avant)
-    })
-
-    it('vue « Archivés » : l\'absorbé y apparaît', async () => {
-      await fusionner(VUE_LISTE_ + '&archived=seuls', () => attendreLead('Zoulou'), lead(223, 'Zoulou', { is_archived: true }))
-      expect(bouton('Bravo')).not.toBeNull()
-    })
   })
 })
