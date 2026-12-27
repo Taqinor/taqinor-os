@@ -92,6 +92,17 @@ class SansBaseTests(SimpleTestCase):
                     (data['filename'], document_reserve_au_bureau(piece, user)),
                     attendu, (nom, mime, user.username))
 
+    def test_nom_de_fichier_juge_sur_un_montant_ecrit(self):
+        """Un nombre nu dans un nom de fichier (numéro, puissance) ne prive pas
+        le technicien du document ; un montant écrit, si."""
+        for nom, refuse in (('Document 1234.pdf', False), ('schema 12K.pdf', False),
+                            ('slot:pose|schema_12K.pdf', False),
+                            (DEVIS, True), ('facture_4500.pdf', True)):
+            piece = Attachment(pk=7, filename=nom, mime='application/pdf', uploaded_by_id=BUREAU.pk)
+            for user, attendu in ((TECH, refuse), (BUREAU, False)):
+                with self.subTest(nom=nom, compte=user.username):
+                    self.assertIs(document_reserve_au_bureau(piece, user), attendu)
+
     def test_journal_la_ligne_de_cout_est_retiree(self):
         ligne = SimpleNamespace(kind='modification', field='cout', field_label='Coût',
                                 old_value='1200', new_value='1500')

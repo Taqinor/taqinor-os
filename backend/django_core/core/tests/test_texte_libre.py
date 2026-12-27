@@ -44,8 +44,8 @@ class DetecteurTests(SimpleTestCase):
               'reste 4 500 à encaisser', 'reste à payer 4500', '900 à régler samedi')
     LISIBLES = ('Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
                 'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567',
-                'remise en état de 4 chevrons', '96 panneaux', 'pente 15 %',
-                'payé en 3 jours', 'facture F-2026-0042',
+                'remise en état de 4 chevrons', '96 panneaux', '15 % du solde',
+                'remise de 15 %', 'payé en 3 jours', 'facture F-2026-0042',
                 'reste 4 panneaux à poser', '3 câbles à remplacer')
 
     def test_fuites_du_verificateur_fermees(self):
@@ -110,6 +110,28 @@ class LectureEtDocumentTests(SimpleTestCase):
             with self.subTest(texte=texte):
                 self.assertEqual(T.sans_montant(texte, TECH), lu)
                 self.assertEqual(T.sans_montant(texte, BUREAU), texte)
+
+    def test_d_chl5_92_ce_qu_il_lit_masque_il_ne_l_efface_pas(self):
+        objet, ancien = _objet(description='Karim 12K'), 'Karim 12K\nGoulotte à refixer'
+        with _auteur(None):
+            self.assertTrue(T.reserve(objet, 'description', TECH))
+            self.assertFalse(T.reserve(objet, 'description', BUREAU))
+        self.assertEqual(T.completer(ancien, f'Karim {T.MENTION}\nGoulotte refixée'),
+                         ('Karim 12K\nGoulotte refixée', False))
+        self.assertEqual(T.completer(ancien, ''), (ancien, True))
+
+    def test_d_chl5_92_la_recherche_ne_dit_pas_le_nombre_masque(self):
+        self.assertTrue(T.lu_seulement_dans_un_montant(['Karim 12K'], '12K'))
+        self.assertFalse(T.lu_seulement_dans_un_montant(['Karim 12K'], 'Karim'))
+        self.assertFalse(T.lu_seulement_dans_un_montant(['Huawei 10K'], '10K'))
+
+    def test_d_chl5_92_un_document_garde_le_nombre_nu(self):
+        for texte in ('Karim 12K', '30 % à la commande', 'remise de 15 %', 'onduleur à 18 500'):
+            for user in (TECH, BUREAU):
+                with self.subTest(texte=texte):
+                    self.assertEqual(T.pour_document(texte, user), texte)
+                    self.assertEqual(T.reserve_pour_document(texte, 1, user), texte)
+                    self.assertEqual(T.designation_pour_document(texte), texte)
 
     def test_l_auteur_lit_son_texte_auteur_inconnu_non(self):
         objet = _objet(description=self.RESERVES[0])

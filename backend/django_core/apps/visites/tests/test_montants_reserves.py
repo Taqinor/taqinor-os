@@ -387,6 +387,67 @@ class AjoutSansBaseTests(SimpleTestCase):
             self.technicien, dits), dict(QUALIFICATION, devis_details=self.ATTENDU))
         self.assertEqual(dits, [])
 
+    # ── Aller-retour : ce que l'écran a lu est ce que la garde protège ─────
+    ORIGINAUX = ('Karim 12K', 'Karim 900 DH', 'Voir Karim, 4500')
+
+    def _lu(self, valeur):
+        return textes_reserves.lu_hors_ligne(valeur, self.technicien)
+
+    def _mesure(self, original, saisie):
+        """La mesure en base après l'envoi de ``saisie(texte lu)``."""
+        self.visite.mesures = {'toiture': {'obstacles_notes': original}}
+        lu = self._lu(self.visite.mesures)['toiture']['obstacles_notes']
+        self.assertIn(MENTION, lu)
+        ecrites = textes_reserves.proteger_mesures(
+            self.visite, 'toiture', {'obstacles_notes': saisie(str(lu))}, self.technicien, [])
+        return {**self.visite.mesures['toiture'], **ecrites}['obstacles_notes']
+
+    def _qualification(self, original, saisie):
+        self.visite.qualification = dict(QUALIFICATION, devis_details=original, conseil_closing='')
+        lue = self._lu(self.visite.qualification)
+        self.assertIn(MENTION, lue['devis_details'])
+        return textes_reserves.proteger_qualification(
+            self.visite, dict(lue, devis_details=saisie(str(lue['devis_details']))),
+            self.technicien, [])['devis_details']
+
+    def _annotation(self, original, saisie):
+        """Les textes de la couche en base après l'envoi, dans l'ordre."""
+        media = VisiteMedia(pk=4, annotation={
+            'version': 1, 'formes': [dict(FORME, texte=original), dict(FLECHE)]})
+        lues = self._lu(media.annotation)['formes']
+        self.assertIn(MENTION, lues[0]['texte'])
+        lues[0]['texte'] = saisie(str(lues[0]['texte']))
+        return [f['texte'] for f in textes_reserves.proteger_annotation(
+            media, lues, self.technicien) if 'texte' in f]
+
+    def test_renvoi_tel_que_lu_garde_l_original(self):
+        for original in self.ORIGINAUX:
+            with self.subTest(original=original):
+                self.assertEqual(self._mesure(original, lambda t: t), original)
+                self.assertEqual(self._qualification(original, lambda t: t), original)
+                self.assertEqual(self._annotation(original, lambda t: t), [original])
+
+    def test_reste_du_texte_modifie_garde_le_montant(self):
+        for original in self.ORIGINAUX:
+            with self.subTest(original=original):
+                for ecrit in (self._mesure, self._qualification):
+                    self.assertEqual(ecrit(original, lambda t: f'{t}\nToit propre'),
+                                     f'{original}\nToit propre')
+                    self.assertEqual(ecrit(original, lambda t: 'Toit propre'),
+                                     f'{original}\nToit propre')
+                    self.assertEqual(ecrit(original, lambda t: ''), original)
+                self.assertEqual(self._annotation(original, lambda t: 'Toit propre'),
+                                 ['Toit propre', original])
+
+    def test_liste_de_mesures_renvoyee_ou_reduite(self):
+        ancienne = [{'id': 'z1', 'libelle': 'Karim 12K', 'surface': 40}, {'id': 'z2', 'libelle': 'Est'}]
+        lue = self._lu(ancienne)
+        lue[0]['surface'] = 42
+        self.assertEqual(textes_reserves.fusionner(ancienne, lue, self.technicien)[0],
+                         [dict(ancienne[0], surface=42), ancienne[1]])
+        self.assertEqual(textes_reserves.fusionner(ancienne, lue[1:], self.technicien),
+                         (ancienne, True))
+
 
 class AnnotationClientTests(SimpleTestCase):
     def test_texte_pose_sur_la_photo_sans_montant(self):
