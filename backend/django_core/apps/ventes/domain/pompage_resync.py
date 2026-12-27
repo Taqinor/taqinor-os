@@ -125,6 +125,19 @@ def _ranger_la_conception(devis, layout, toiture, empreinte, avertissements):
     return kwc
 
 
+def vend_un_pompage(devis):
+    """Lot 90, A23 — le devis vend une pompe et ni onduleur ni batterie : c'est un pompage, même si son marché ne dit
+    pas « agricole ». Une maison qui ajoute une pompe garde son onduleur, donc sa composition."""
+    from apps.stock.selectors import role_pompage_produit
+
+    from .revision_lignes import RELATIONS, classe_de_la_ligne
+
+    lignes = [(li, role_pompage_produit(li.produit)) for li in devis.lignes.select_related(*RELATIONS)
+              if li.produit_id]
+    return any(role == 'pompe' for _li, role in lignes) and not any(
+        role is None and (classe_de_la_ligne(li) or '').startswith(('onduleur', 'batterie')) for li, role in lignes)
+
+
 def suivre_la_pose(devis, layout, toiture, *, nb_dessines, empreinte, comptes_avant):
     """Porte un brouillon agricole (VERROUILLÉ par l'appelant, dans sa transaction) au nombre de
     panneaux dessinés. Rend le dict de ``resynchronisation.reconcilier`` ; lève ``SyncLayoutError``

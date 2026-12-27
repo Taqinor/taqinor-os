@@ -359,10 +359,11 @@ def _avertissements_de_depart(verrou):
     dits d'entrée (extrait de :func:`reconcilier`, mêmes phrases)."""
     from apps.ventes.models import Devis
 
+    from .pompage_resync import vend_un_pompage
     avertissements = []
     # Cohérence avec PV17 : ces deux cas y sont déclarés NON modifiables.
-    agricole = (
-        verrou.mode_installation == Devis.ModeInstallation.AGRICOLE)
+    agricole = (verrou.mode_installation == Devis.ModeInstallation.AGRICOLE
+                or vend_un_pompage(verrou))
     multi_villa = verrou.lignes.filter(groupe_index__gte=1).exists()
     if multi_villa:
         avertissements.append(
