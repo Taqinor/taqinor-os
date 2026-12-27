@@ -1052,6 +1052,9 @@ Comportements actuels surprenants, figés tels quels, chacun à transformer en t
 - Corriger le délai de premier contact (lot S05) change par ricochet l'alerte Meta (`adsengine/alerts.py`, l. 418-456) : perdus et opposés n'y sont plus signalés. À dire dans la PR du lot.
 - Règle de rangement précisée le 27/12 (relecteur du lot S03) : la garde `check_forme_code.py` interdit les façades de ré-export ; un lot de RANGEMENT réoriente donc les appelants vers le nouveau module au lieu de garder l'ancien chemin importable, et garde l'ancien nom de logger. Toute phrase « reste importable depuis l'ancien chemin » des lots S03 et suivants se lit ainsi.
 - L5F-005 : la réponse masquée rend `null` et `pii_masked`, pas « ••• » ; le texte de la tâche se lit ainsi.
+- L5F-111 et L5F-112, précision du 27/12 : une fusion de doublons, ou une action de masse sur plus de 25 leads, peut relire la liste UNE fois (moins coûteux que 25 relectures unitaires), à condition que la liste ne se vide jamais si cette relecture échoue. Tous les autres gestes ne relisent que le lead touché.
+- Canaux (lot E18), restes à planifier : un canal d'origine supprimé reste proposé puis refusé par le serveur ; la fiche montre la clé brute d'un canal créé par la société au lieu de son libellé.
+- Menu « ⋯ » partagé : entrées d'environ 32 px de haut, sous les 44 px voulus au téléphone ; à traiter dans les lots d'écran.
 - `prochaine_touche_at` reste daté après la sortie de « Signé ».
 - Les refus 409 portent tantôt le code `state_conflict`, tantôt `api_error`.
 - Supprimer ou épingler n'écrit rien au journal.
