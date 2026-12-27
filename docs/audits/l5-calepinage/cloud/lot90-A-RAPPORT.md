@@ -1,4 +1,4 @@
-PAS PRÊT
+PRÊT À JUGER 003a4f9641
 
 # Lot 90, cloud A (serveur) : rapport
 
@@ -55,6 +55,10 @@ visite, et `test_acal_remise_document` n'a pas fini en 105 s. À lire en CI.
 - **C7** : `revision.non_appliquees[]` garde sa forme `{champ, raison}`. Une ligne douteuse y arrive avec `champ: 'composition'` et
   `raison: « <ligne> : gardée, à vérifier : peut faire double avec « <ligne décidée> » »`. L'écran doit montrer cette liste
   après « Réviser » comme après « Mettre à jour » (`BandeauConception.jsx` la lit déjà ; je n'ai pas vérifié l'autre).
+- **A21** : `GET resultat/`, `suppose[]`, nouvelle entrée `{code: 'puissance_module_surface', libelle, valeur, champ, cible}` par
+  champ au sol ou ombrière dont la puissance du module est vide ; `cible` = `{onglet: 'terrain', champ: 'cal-terrain-puissanceWc'}`
+  (ou `ombriere` ; `null` pour une façade). « Ce que ce résultat suppose » la reçoit sans changement. L'en-tête
+  (`atelier/coque/projet.js:101`) écrit toujours le kWc seul : à lui d'ajouter « supposé » quand cette entrée est là.
 - **A20** : le contrôle « Matériel électrique désigné » peut dire « Désigné, absent du catalogue de vente » (`a_regler`).
 
 ## Constats de la critique (C1 à C7)
@@ -313,6 +317,16 @@ PY
   (sans prix, puis archivé), rouge sans le correctif. Voisins : 167, 108 et 78 OK.
 - Fichiers : `calepinage/services/pret_a_envoyer.py`, `ventes/conception/porte_calepinage.py`, `ventes/selectors_conception.py`.
 
+### A21, kWc d'un champ sans puissance de module : corrigée côté serveur (supposition dite)
+- Commit : 003a4f9641. Cause : `chaines.bloc_pose` compte un pan sans module au module désigné à l'étape Électrique (16 × 715 Wc =
+  11,44 kWc) sans le dire, alors que le devis exige la puissance saisie sur la surface et refuse.
+- Le kWc servi ne change pas : la simulation est faite avec ce module. Il est maintenant annoncé, avec la case à remplir. Entrée
+  posée à la lecture : ni résultat rangé, ni empreinte de document changés.
+- Un pan de toit sans module n'est pas annoncé ici : le constat porte sur les surfaces de pose, que le devis refuse.
+- Test : `calepinage/tests/test_acal_regle_de_copie.py::OnduleurReprisCheminReelTest::test_lot90_un_champ_au_sol_sans_puissance_de_module_dit_celle_qui_est_supposee`,
+  par la route `resultat/`, rouge avant (11,36 kWc servis, rien de dit). Voisins : 135, 132, 115, 74 et 72 OK.
+- Fichiers : `calepinage/services/suppositions.py`, `calepinage/views/electrique.py`, `core/calepinage/pans_poses.py`.
+
 ### A22, ACAL1253, copie sans « repris de l'original » : corrigée
 - Commit : e18ccf0bc7. Cause : quand la conception du lead ne donne pas d'onduleur, l'original affiche celui de son devis lié ;
   la copie ne lisait que la conception et n'écrivait rien. Elle reprend maintenant l'onduleur du devis lié, avec sa marque.
@@ -325,4 +339,6 @@ PY
 ## Gardes avant la dernière poussée
 Marqueurs de conflit, `flake8`, `check_forme_code`, `check_test_placement`, `codemap_fingerprint --check`, `lint-imports`
 (22 contrats) et `check_duplicats_litteraux` : verts. `makemigrations calepinage --check` : aucun écart.
+Rejouées sur 003a4f9641. Contrat OpenAPI vérifié sur 462fc0a26a (C7) : à jour, 0 avertissement ; A21, seul commit de code après,
+ne touche aucun sérialiseur ni aucune route.
 Suite Django complète : non jouée ici, la CI juge.
