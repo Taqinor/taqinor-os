@@ -607,3 +607,33 @@ test('origine ramenée par la relecture sur une fiche sans geste — gardée com
   const confirmee = reducer(ramenee, { type: 'CLEAR_RESTORED' })     // « OK » du bandeau : c'est maintenant une saisie
   assert.deepEqual([brouillonAGarder(confirmee), doutesAGarder(confirmee)], [{ note: 'n0' }, {}])
 })
+
+test('origine remise pendant qu\'une autre fenêtre envoie encore — gardée avec son repère, jamais comme saisie à la réouverture', () => {
+  const VILLE = { id: 7, ville: 'Fès' }
+  const remise = saisir(initState({ mode: 'edit', lead: VILLE, restoredDraft: { draft: { ville: 'Agadir' } }, ailleurs: { ville: 'Agadir' } }), { ville: 'Fès' })
+  assert.deepEqual([dirtyKeys(remise), clesAEnvoyer(remise)], [['ville'], []])
+  const gardes = doutesAGarder(remise)
+  assert.deepEqual(gardes, { ville: { origine: 'Fès', valeurs: ['Agadir'], remise: true } })
+  // Rouverte depuis une ligne où un collègue a mis « Rabat », l'envoi d'« Agadir » toujours en route.
+  const rouverte = initState({
+    mode: 'edit', lead: { id: 7, ville: 'Rabat' }, restoredDraft: { draft: brouillonAGarder(remise) }, ailleurs: { ville: 'Agadir' }, doutes: gardes,
+  })
+  assert.deepEqual([getField(rouverte, 'ville'), clesAEnvoyer(rouverte), aVerifier(rouverte)], ['Fès', [], []])
+  const perdu = reducer(rouverte, { type: 'AILLEURS_FINI', valeurs: { ville: 'Agadir' }, res: null, perdue: true, reste: null, encore: false })
+  assert.deepEqual([clesAEnvoyer(perdu), aVerifier(perdu)], [[], ['ville']])
+  const relue = (ville) => reducer(perdu, { type: 'SET_SERVER', res: { id: 7, ville } })
+  assert.deepEqual([clesAEnvoyer(relue('Rabat')), getField(relue('Rabat'), 'ville')], [[], 'Rabat'])   // le collègue garde sa valeur
+  assert.deepEqual([clesAEnvoyer(relue('Agadir')), getField(relue('Agadir'), 'ville')], [['ville'], 'Fès'])   // l'envoi avait été écrit
+  const ecrit = reducer(rouverte, { type: 'AILLEURS_FINI', valeurs: { ville: 'Agadir' }, res: { id: 7, ville: 'Agadir' }, reste: null, encore: false })
+  assert.deepEqual([clesAEnvoyer(ecrit), getField(ecrit, 'ville')], [['ville'], 'Fès'])
+})
+
+test('brouillon retrouvé — la réponse d\'une écriture partie d\'ailleurs ne le confirme que pour les champs qu\'elle portait', () => {
+  const retrouve = initState({
+    mode: 'edit', lead: { id: 7, note: 'n0', ville: 'Fès' }, restoredDraft: { draft: { note: 'n0', ville: 'Rabat' } }, ailleurs: { ville: 'Rabat' },
+  })
+  const repondu = reducer(retrouve, { type: 'AILLEURS_FINI', valeurs: { ville: 'Rabat' }, res: { id: 7, note: 'n0', ville: 'Rabat' }, reste: null, encore: false })
+  assert.deepEqual([clesAEnvoyer(repondu), brouillonAGarder(repondu), repondu.restored], [['note'], { note: 'n0' }, true])
+  const relu = reducer(repondu, { type: 'SET_SERVER', res: { id: 7, note: 'n0', ville: 'Rabat' } })   // une LECTURE, elle, le dit enregistré
+  assert.deepEqual([clesAEnvoyer(relu), brouillonAGarder(relu)], [[], {}])
+})

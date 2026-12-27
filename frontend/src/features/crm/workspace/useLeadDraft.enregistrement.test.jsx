@@ -526,9 +526,10 @@ describe('valeur voulue, égale à une copie périmée de la fiche', () => {
 // ne part que si le serveur porte la valeur de cet envoi. Sinon un collègue a pu écrire, et sa valeur reste.
 describe('valeur remise à l’origine après un envoi sans réponse', () => {
   const CLE_DOUTE = 'taqinor.lead.doute.1'
-  let base, envoi, lecture
+  let base, envoi, lecture, repondre
   const taper = (h, valeurs) => act(() => { Object.entries(valeurs).forEach(([k, v]) => h.result.current.setField(k, v)) })
   const collegue = (ville) => { base = { ...base, ville, date_modification: `${base.date_modification}+` } }
+  const ecrire = (corps) => { base = { ...base, ...corps, date_modification: `${base.date_modification}+` }; return { ...base } }
   const envois = () => crmApi.updateLead.mock.calls.map(([, corps]) => corps)
   const rouvrir = () => { const h = ouvrir({ ...LEAD }); act(() => { h.result.current.loadFresh(1) }); return h }
   const sortir = async (h) => { const action = vi.fn(); await act(async () => { await h.result.current.leaveGuard(action) }); return action }
@@ -536,6 +537,12 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
     base = { ...LEAD }; envoi = 'ok'; lecture = 'ok'
     crmApi.getLead.mockImplementation(async () => { if (lecture !== 'ok') throw new Error('réseau'); return { data: { ...base } } })
     crmApi.updateLead.mockImplementation(async (id, corps) => {
+      // La réponse attend `repondre`. « rangé » : écrit au départ, elle rend la fiche d'alors. « en route » : elle se perd,
+      // l'envoi écrit à ce moment-là ('écrit') ou jamais.
+      if (envoi === 'rangé') { const rendue = ecrire(corps); return new Promise((ok) => { repondre = () => ok({ data: rendue }) }) }
+      if (envoi === 'en route') {
+        return new Promise((ok, ko) => { repondre = (issue) => { if (issue === 'écrit') ecrire(corps); ko(new Error('réseau')) } })
+      }
       if (typeof envoi === 'number') throw Object.assign(new Error('refus'), { response: { status: envoi, data: { detail: 'refus' } } })
       if (envoi !== 'jamais écrit') base = { ...base, ...corps, date_modification: `${base.date_modification}+` }
       if (envoi !== 'ok') throw new Error('réseau')
@@ -673,6 +680,59 @@ describe('valeur remise à l’origine après un envoi sans réponse', () => {
       expect(envois().slice(1)).toEqual([ecrite ? { note: 'n9' } : { ville: 'Fès', note: 'n9' }])
       expect(base.ville).toBe(ecrite || 'Fès')
     })
+
+  // « Agadir » vole encore quand « Fès » est remis : cette valeur n'est pas une saisie, et le reste après une réouverture.
+  it.each([['jamais écrit : la valeur du collègue reste', 'perdu', 'Rabat'], ['écrit : « Fès » repart', 'écrit', 'Fès']])(
+    'origine remise pendant un envoi encore en route, fiche refermée, un collègue écrit, rouverte depuis une ligne à jour — envoi %s', async (_, issue, finale) => {
+      envoi = 'en route'
+      const premiere = ouvrir()
+      taper(premiere, { ville: 'Agadir' })
+      premiere.unmount()
+      await attendre(0)
+      expect(envois()).toEqual([{ ville: 'Agadir' }])
+      envoi = 'ok'
+      const deuxieme = ouvrir({ ...LEAD })
+      taper(deuxieme, { ville: 'Fès' })
+      deuxieme.unmount()
+      await attendre(0)
+      if (issue === 'perdu') collegue('Rabat')
+      const h = ouvrir({ ...base, ville: issue === 'perdu' ? 'Rabat' : 'Fès' })
+      taper(h, { note: 'n9' })
+      await attendre(DELAI_MS)
+      expect(envois()).toHaveLength(1)             // les écritures d'un lead se suivent : la note attend la réponse
+      await act(async () => { repondre(issue); await vi.advanceTimersByTimeAsync(0) })
+      await attendre(10 * DELAI_MS)
+      expect(Object.assign({}, ...envois().slice(1))).toEqual(issue === 'écrit' ? { ville: 'Fès', note: 'n9' } : { note: 'n9' })
+      expect(base.ville).toBe(finale)
+      expect(h.result.current.field('ville')).toBe(finale)
+    })
+
+  // La réponse d'un envoi parti AVANT la saisie rend la fiche d'alors : elle ne dit pas qu'un brouillon retrouvé est enregistré.
+  it('saisie par-dessus la valeur d’un collègue, fiche fermée en panne puis rouverte depuis une ligne ancienne : la réponse d’un envoi plus ancien ne l’efface pas', async () => {
+    envoi = 'rangé'
+    const premiere = ouvrir()
+    taper(premiere, { ville: 'Rabat' })
+    premiere.unmount()
+    await attendre(0)
+    ecrire({ nom: 'Cid' })                       // un collègue, après l'envoi rangé
+    envoi = 503; lecture = 'panne'
+    const deuxieme = ouvrir({ ...base })         // ligne à jour : « Cid » à l'écran
+    taper(deuxieme, { nom: 'Ali' })
+    deuxieme.unmount()
+    await attendre(0)
+    const h = ouvrir({ ...LEAD, ville: 'Rabat' })   // ligne d'avant le collègue, relecture en panne
+    act(() => { h.result.current.loadFresh(1) })
+    await act(async () => { repondre(); await vi.advanceTimersByTimeAsync(0) })
+    await attendre(DELAI_MS)
+    expect(miroir(1)?.draft).toEqual({ nom: 'Ali' })
+    expect(h.result.current.field('nom')).toBe('Ali')
+    envoi = 'ok'; lecture = 'ok'
+    taper(h, { note: 'n9' })
+    await attendre(20 * DELAI_MS)
+    expect(base.nom).toBe('Ali')
+    expect(h.result.current.field('nom')).toBe('Ali')
+    expect(miroir(1)).toBeNull()
+  })
 
   it('déconnexion : le doute gardé en session ne passe pas à la personne suivante, qui n’envoie que sa saisie', async () => {
     lecture = 'panne'

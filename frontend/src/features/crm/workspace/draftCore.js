@@ -253,7 +253,9 @@ function douter(state, envoyees) {
 const memeValeur = (a, b) => canonEq(a, b) || canonEq(String(a ?? '').trim(), String(b ?? '').trim())
 
 // Ce qui se garde en session : la seule saisie à enregistrer, et les doutes. Un envoi en route y compte déjà comme perdu
-// (`enRoute`) : si la page est rechargée, sa réponse n'arrivera jamais.
+// (`enRoute`) : si la page est rechargée, sa réponse n'arrivera jamais. Hors rechargement, seul compte ainsi celui dont un
+// brouillon ATTEND la réponse : le repère de ce brouillon n'est écrit nulle part ailleurs, et la fiche rouverte sur une autre
+// valeur du serveur le prendrait pour une saisie.
 // Un repère ramené par la relecture (`state.ramenees`, cf. `accueillir`) sur une fiche qui attend encore un geste n'est pas
 // une saisie : il se garde comme doute `remise`. L'ouverture suivante relira avant de le reproposer — d'ici là un collègue
 // a pu écrire, et sa valeur resterait.
@@ -261,7 +263,10 @@ const rameneeSansGeste = (state, k) => state.restored && !state.touched && has(s
 export const brouillonAGarder = (state) => Object.fromEntries(
   dirtyKeys(state).filter((k) => !rameneeSansGeste(state, k)).map((k) => [k, state.draft[k]]))
 export function doutesAGarder(state, enRoute = false) {
-  const etat = enRoute ? { ...state, doutes: douter(state, { ...state.ailleurs, ...state.inflight }), inflight: null, ailleurs: null } : state
+  const comptes = Object.fromEntries(Object.entries({ ...state.ailleurs, ...state.inflight })
+    .filter(([k]) => enRoute || decision(state, k) === 'attendre'))
+  const reste = (envois) => envois && Object.fromEntries(Object.entries(envois).filter(([k]) => !has(comptes, k)))
+  const etat = { ...state, doutes: douter(state, comptes), inflight: reste(state.inflight), ailleurs: reste(state.ailleurs) }
   const remises = aVerifier(etat)
   const doutes = Object.fromEntries(Object.entries(etat.doutes || {}).map(([k, doute]) => [k, { ...doute, remise: remises.includes(k) }]))
   for (const k of Object.keys(etat.ramenees || {})) {
@@ -273,7 +278,9 @@ export function doutesAGarder(state, enRoute = false) {
 // La fiche rendue par le serveur, posée sur `avant`, l'état d'avant cette réponse. `encore` : une autre écriture du lead est en
 // route, la réponse ne lève donc aucun doute. Sinon, pour un champ remis à l'origine après un envoi perdu : le serveur porte cet
 // envoi (ou celui auquel il répond, `envoyees`), l'origine est à renvoyer ; il porte autre chose, sa valeur l'emporte.
-function accueillir(avant, suivant, res, { encore = false, envoyees = null } = {}) {
+// `ancienne` : la réponse d'une écriture partie d'ailleurs, peut-être AVANT ce que la personne voyait en tapant le brouillon
+// retrouvé. Elle rend la fiche d'alors : de ce brouillon, elle ne confirme que les champs que l'écriture portait.
+function accueillir(avant, suivant, res, { encore = false, envoyees = null, ancienne = false } = {}) {
   if (!res) return suivant
   const sales = dirtyKeys(avant)
   const remises = aVerifier(suivant)
@@ -302,7 +309,7 @@ function accueillir(avant, suivant, res, { encore = false, envoyees = null } = {
     draft,
     doutes,
     ramenees,
-    aConfirmer: encore ? suivant.aConfirmer : (suivant.aConfirmer || []).filter((k) => !has(res, k)),
+    aConfirmer: encore ? suivant.aConfirmer : (suivant.aConfirmer || []).filter((k) => !has(ancienne ? envoyees : res, k)),
     restored: suivant.restored || (ramenee && !suivant.touched),
   })
 }
@@ -922,7 +929,7 @@ export function reducer(state, action) {
         ailleurs,
         server: fusionnerServeur(state.server, res),
         draft: Object.fromEntries(Object.entries(state.draft).filter(([k]) => !fait(k))),
-      }, res, { encore: action.encore, envoyees: valeurs })
+      }, res, { encore: action.encore, envoyees: valeurs, ancienne: true })
       return { ...suivant, restored: suivant.restored && isDirty(suivant) }
     }
 
