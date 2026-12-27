@@ -6,6 +6,11 @@ actes, le refus d'émission d'un montant figé (``contenu.montants_du_texte``)
 et le masquage du texte libre (``core.texte_libre``) lisent ``portees`` —
 jamais une expression à part. Deux MODES, ici aussi (``sans_montant``) :
 LECTURE (seule l'expression part) et ACTE (la ligne entière part).
+Une détection PLUS LARGE, à part (D-CHL5-92) : ``portees_pour_lecteur_sans_droit``
+y ajoute le nombre NU qui ressemble à un prix (« Karim 12K », « 18 500 »,
+« 20 % ») sauf si un des ``CONTEXTES_TECHNIQUES`` lui est attaché. Réservée à
+``core.texte_libre``, pour le texte libre LU par un compte interne sans le
+droit : jamais un document, un export ni un refus d'émission.
 
 Ce qui est un montant :
 - un nombre et une devise, dans un sens ou dans l'autre (« 900 DH »,
@@ -26,13 +31,6 @@ Ce qui est un montant :
 - un nombre que le mot d'argent annonce plus loin par deux-points, entre
   parenthèses ou par « , soit » (« Coût des travaux du mur : 4 800 ») ;
 - des milliers que « il manque » laisse sans objet (« Il manque 1 800 »).
-- pour un LECTEUR interne sans le droit seulement (D-CHL5-92) : un nombre NU qui
-  ressemble à un prix — « 12K », « 2M », quatre chiffres ou plus, un pourcentage —
-  sauf si un des ``CONTEXTES_TECHNIQUES`` lui est attaché (« Huawei 10K »,
-  « 5000 W », « 1200 vis », « pente 15 % », « code 4512 », « 2026 »).
-``portees`` rend tout cela ; ``portees_d_argent`` ne rend que les montants
-marqués : c'est elle que lisent les DOCUMENTS DU CLIENT, où un nombre nu n'est
-jamais retiré (« garantie 80 % », « Portée 1 800 »).
 Ce qui n'en est pas un : un mot d'argent SANS nombre introduit (« Prix du
 câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remise
 d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »,
@@ -44,8 +42,8 @@ en K qu'aucun mot d'argent ne gouverne directement (« Huawei 10K et batterie
 « Coffret DH 40 et DH 63 », « DH 125 A » ; une heure (« acompte reçu à 14:30 ») ; la RÉFÉRENCE collée
 devant un montant (« B51 900 DH » : 900 DH) ; « montant » pièce de structure
 (« Montant 45 tordu ») ; un rang ou une référence (« Tranche 2
-du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un petit nombre nu
-ailleurs (« 96 panneaux », « 3 jours », « 10 mm² », une date) ; un
+du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un nombre nu ailleurs
+(« 96 panneaux », « 3 jours », « 10 mm² », une date, « 15 % du solde ») ; un
 mot qui commence comme une devise (« européenne », « Eurotherm »)."""
 import re
 from bisect import bisect_right
@@ -630,9 +628,9 @@ def _debut_de_fourchette(texte, debut):
         debut = basse.start()
 
 
-def portees_d_argent(texte):
-    """Les portées ``(début, fin)`` de chaque montant MARQUÉ de ``texte``
-    (devise, mot ou verbe d'argent), dans l'ordre, sans chevauchement."""
+def portees(texte):
+    """Les portées ``(début, fin)`` de chaque montant écrit de ``texte``,
+    dans l'ordre, sans chevauchement."""
     if not isinstance(texte, str) or not texte:
         return []
     trouvees = list(_sommes_en_k(texte))
@@ -926,11 +924,12 @@ def _prix_nus(texte, marques):
         yield cache
 
 
-def portees(texte):
-    """Les portées ``(début, fin)`` de tout ce qu'un lecteur sans le droit ne
-    lit pas, dans l'ordre, sans chevauchement : les montants marqués
-    (``portees_d_argent``) et les nombres nus qui ressemblent à un prix."""
-    marques = portees_d_argent(texte)
+def portees_pour_lecteur_sans_droit(texte):
+    """D-CHL5-92 — les portées ``(début, fin)`` de tout ce qu'un lecteur sans le droit ne
+    lit pas, dans l'ordre, sans chevauchement : les montants écrits
+    (``portees``) et les nombres nus qui ressemblent à un prix. Appelée par
+    ``core.texte_libre`` seul : un document garde ``portees``."""
+    marques = portees(texte)
     if not isinstance(texte, str) or not re.search(r"\d", texte):
         return marques
     sortie = []
@@ -974,6 +973,22 @@ MENTION_ACTE = {
     'ar': 'عبارة تتضمن مبلغاً: غير مدرجة في هذه النسخة.'}
 
 
+def _expressions_remplacees(texte, trouvees, mention):
+    sortie, curseur = [], 0
+    for debut, fin in trouvees:
+        sortie += [texte[curseur:debut], mention]
+        curseur = fin
+    return ''.join(sortie) + texte[curseur:]
+
+
+def sans_montant_pour_lecteur_sans_droit(texte, mention):
+    """D-CHL5-92 — ``texte`` tel qu'un compte interne sans le droit le lit :
+    chaque montant écrit et chaque nombre nu qui ressemble à un prix est
+    remplacé par ``mention`` (``portees_pour_lecteur_sans_droit``)."""
+    trouvees = portees_pour_lecteur_sans_droit(texte)
+    return _expressions_remplacees(texte, trouvees, mention) if trouvees else texte
+
+
 def sans_montant(texte, mention, expression=False):
     """``texte`` sans ses montants écrits — deux modes, UNE détection.
 
@@ -981,17 +996,12 @@ def sans_montant(texte, mention, expression=False):
     montant est remplacée EN ENTIER par ``mention`` — jamais le seul mot
     « DH », qui laisserait le chiffre.
     Mode LECTURE (``expression=True``, profil interne sans le droit) : seule
-    l'EXPRESSION du montant est remplacée ; le reste de la phrase reste. Lui
-    seul perd les nombres nus qui ressemblent à un prix (D-CHL5-92)."""
-    trouvees = portees(texte) if expression else portees_d_argent(texte)
+    l'EXPRESSION du montant est remplacée ; le reste de la phrase reste."""
+    trouvees = portees(texte)
     if not trouvees:
         return texte
     if expression:
-        sortie, curseur = [], 0
-        for debut, fin in trouvees:
-            sortie += [texte[curseur:debut], mention]
-            curseur = fin
-        return ''.join(sortie) + texte[curseur:]
+        return _expressions_remplacees(texte, trouvees, mention)
     sortie, debut_ligne = [], 0
     for ligne in texte.split('\n'):
         fin_ligne = debut_ligne + len(ligne)
@@ -1111,12 +1121,9 @@ def sans_proposition(texte):
     proposition porte un mot de défaut (« à refixer », « abîmé », « manque »…)
     — le défaut n'est JAMAIS coupé : seul le groupe du montant part
     (« retenue de 900 DH »). Un second défaut ne disparaît donc jamais.
-    Peut rendre un texte sans aucun mot : l'appelant le dit alors. Un texte
-    sans montant marqué est rendu tel quel."""
-    if not portees_d_argent(texte):
-        return texte
+    Peut rendre un texte sans aucun mot : l'appelant le dit alors."""
     for _ in range(20):
-        trouvees = portees_d_argent(texte)
+        trouvees = portees(texte)
         if not trouvees:
             break
         debut, fin = _groupe(texte, *trouvees[0])
@@ -1143,7 +1150,7 @@ def reserve_sans_montant(ligne, numero, langue='fr'):
     la proposition qui porte le montant est retirée, sans mention. S'il ne
     reste aucun mot du défaut : « Réserve n° N — détail au dossier du
     chantier », suivie de sa date et de son responsable."""
-    if not isinstance(ligne, str) or not portees_d_argent(ligne):
+    if not isinstance(ligne, str) or not portees(ligne):
         return ligne
     reste = sans_proposition(ligne).strip()
     defaut, parenthese, suite = reste.partition('(')

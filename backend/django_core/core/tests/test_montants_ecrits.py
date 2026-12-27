@@ -65,7 +65,7 @@ LISIBLE = [
  'Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
  'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567', 'remise en état de 4 chevrons',
  'Il faut avoir 3 câbles', 'Il doit poser 12 panneaux', 'il doit revenir le 15', 'Il doit 3 câbles au voisin',
- '96 panneaux', '3 jours', '10 mm²', 'le 15/01/2027', '06 12 34 56 78',
+ '96 panneaux', '3 jours', '10 mm²', 'le 15/01/2027', '06 12 34 56 78', '15 % du solde', 'remise de 15 %',
  'payé en 3 jours', 'facture F-2026-0042', 'norme européenne', 'Eurotherm', 'Eurocable 6 mm²',
  'onduleur 5 kW', 'reste 4 panneaux à poser', '3 câbles à remplacer', 'Goulotte à refixer',
  'Tableau AC à étiqueter (avant le 15/01/2027)', 'paiement prévu le 15 janvier', 'solde des 3 rangées à poser',
@@ -171,7 +171,7 @@ class ProduitOuMontantTests(SimpleTestCase):
         # 27/12/2026 : « il faut just cacher les prix rien dautre »).
         *((texte,) * 3 for texte in (
             'Onduleur Deye 12k', 'Onduleur Deye à 12K', 'Onduleur Deye 12K vendu', 'Prix onduleur Deye 12K',
-            'Batterie Dyness 12K')),
+            'Batterie Dyness 12K', 'Karim 12K')),
         ('Onduleur Deye 12K cash', 'Onduleur Deye [x] cash', 'Onduleur Deye'),
         # La référence collée devant le montant reste entière (ROUGE : « B »).
         ('B51 900 DH', 'B51 [x]', 'B51'), ('Modèle B51 1 900,50 DH', 'Modèle B51 [x]', 'Modèle B51'),
@@ -225,7 +225,7 @@ class CalibreOuMontantTests(SimpleTestCase):
         'Disjoncteur DH 125A à poser', 'DH 125 A', 'Solde payé. Onduleur Deye 12K posé.',
         'Solde payé, onduleur Deye 12K posé', 'Solde payé onduleur Deye 12K posé', 'Solde payé batterie 5K posée',
         'Coffret DH 63 posé, onduleur Deye 12K', 'Coffret DH 63 et armoire DH 125',
-        'Coffret DH 63 posé, disjoncteur DH 125 A à poser', 'Remplacer le 10K par un 12K', 'Onduleur 5 kW',
+        'Coffret DH 63 posé, disjoncteur DH 125 A à poser', 'Remplacer le 10K par un 12K', '10K', 'Onduleur 5 kW',
         'Passer de 8K à 12K', "Passer l'onduleur Deye à 12K", 'Onduleur réglé à 10K',
         'Onduleur Huawei 10K à régler', 'Onduleur Deye 12K vendu avec batterie 5K',
         "Facture de l'onduleur Deye 12K à joindre", "Prix de l'onduleur 12K à confirmer",
@@ -465,7 +465,7 @@ CRITIQUE = [
     ("Espèces d'oiseaux : 3 nids", False),
     ('Un centime de jeu', False),
     ('Réserve n° 3 sur le solde', False),
-    ('Acompte de 30 % reçu', True),  # D-CHL5-92 : un pourcentage d'argent
+    ('Acompte de 30 % reçu', False),
     ('Virement attendu sous 48 h', False),
     ('la dhs', False),
 ]
@@ -478,6 +478,7 @@ LIMITES_CONNUES = {
     'Coffret posé, il manque 1 800': 'un matériel est nommé avant : le nombre peut le compter',
     'Montant 1250': "« montant » est aussi une pièce de structure, 1250 sa cote",
     'Laisser 300 à Karim': "la personne n'est pas nommée par son rôle (gardien, client…)",
+    'Demande 1 500 pour le passage': "« demander » n'est pas un verbe d'argent ici",
 }
 
 
@@ -514,7 +515,7 @@ CONTRE_VERIFICATION = [
     # Jamais pris : un nombre après un mot de mesure, une unité, un rang.
     ('Compteur total : 45872', []), ('Pression réglée : 3', []), ('Total modules : 96', []),
     ('Tension 230 V', []), ('Production 4500 kWh', []), ('Total : 12 m de câble', []),
-    ('Intensité totale 16 A', []), ('Total 96 %', ['96 %']), ('total 30 mm', []),
+    ('Intensité totale 16 A', []), ('Total 96 %', []), ('total 30 mm', []),
     ('Payé le 12/01', []), ('4 balles de laine', []), ('12 briques cassées', []),
     ('FACTURE ONEE 45872', []), ('Montant 45 tordu, à remplacer', []),
 ]
@@ -856,7 +857,8 @@ NOMBRES_TECHNIQUES = [
 
 
 def _lu(phrase):
-    return M.sans_montant(phrase, '[x]', expression=True)
+    """Ce que lit un compte interne sans le droit."""
+    return M.sans_montant_pour_lecteur_sans_droit(phrase, '[x]')
 
 
 class NombreNuDChl592Tests(SimpleTestCase):
@@ -886,19 +888,33 @@ class NombreNuDChl592Tests(SimpleTestCase):
                 with mock.patch.object(M, 'CONTEXTES_TECHNIQUES', autres):
                     self.assertIn('[x]', _lu(phrase))
 
-    def test_les_documents_du_client_ne_changent_pas(self):
-        """Seul le lecteur interne perd le nombre nu : un acte garde « 30 % à la commande »."""
-        for phrase in ('Karim 12K', 'onduleur à 18 500', 'marge de 20 %', '30 % à la commande', '15 % du solde'):
+    def test_la_detection_des_documents_ne_voit_pas_le_nombre_nu(self):
+        """Actes, exports, refus d'émission : « 30 % à la commande » y reste."""
+        for phrase in ('Karim 12K', 'onduleur à 18 500', 'marge de 20 %', 'remise de 5 %', 'bénéfice 12 000',
+                       'Karim 12 000', '60 000 encaissés', 'Voir Karim pour les 12K', '12K pour Karim', 'Prends 12K',
+                       'Coffret posé 8 500', '30 % à la commande', '15 % du solde'):
             with self.subTest(phrase=phrase):
+                self.assertIn('[x]', _lu(phrase))
+                self.assertEqual(M.portees(phrase), [])
                 self.assertEqual(M.sans_montant(phrase, '[x]'), phrase)
-                self.assertEqual(M.sans_proposition(phrase), phrase)
-                self.assertEqual(M.portees_d_argent(phrase), [])
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), phrase)
+                self.assertEqual(M.reserve_sans_montant(phrase, 1), phrase)
                 self.assertEqual(M.montants_en_dirhams(phrase), [])
+
+    def test_la_detection_large_contient_la_stricte(self):
+        """Un montant écrit que la stricte retire n'est jamais rendu au lecteur sans le droit."""
+        for phrase in (*MASQUE, *LISIBLE, *(p for p, _ in CRITIQUE)):
+            with self.subTest(phrase=phrase):
+                larges = M.portees_pour_lecteur_sans_droit(phrase)
+                for debut, fin in M.portees(phrase):
+                    self.assertTrue(any(d <= debut and fin <= f for d, f in larges))
 
 
 class DhSeulDChl593Tests(SimpleTestCase):
     def test_d_chl5_93_dh_63_ecrit_seul_reste_masque(self):
         for phrase in ('DH 63', 'DH 63.', ' DH 63 ', 'DH 63\nGoulotte à refixer'):
             with self.subTest(phrase=phrase):
-                self.assertEqual(_lu(phrase), phrase.replace('DH 63', '[x]'))
+                attendu = phrase.replace('DH 63', '[x]')
+                self.assertEqual(_lu(phrase), attendu)
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), attendu)
         self.assertEqual(_lu('Coffret DH 63'), 'Coffret DH 63')
