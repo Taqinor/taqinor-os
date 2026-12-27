@@ -1345,3 +1345,111 @@ describe('Saisie entière — « 6,5 » n’est jamais lu comme 65', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+/* Inventaire « groupe : champs » de la fiche, par type d'installation. Il sert
+   à prouver qu'aucun champ ne disparaît quand les groupes sont réorganisés :
+   un champ retiré, ajouté ou déplacé se lit dans la différence. Les noms sont
+   les identifiants à l'écran sans « lf- » ; les cases d'un même groupe (jours,
+   mois) comptent pour un champ. Lead rempli et toutes sections dépliées, pour
+   montrer aussi les champs conditionnels. Catalogue de structures vide : la
+   structure est le champ « structure » de repli. */
+const LEAD_INVENTAIRE = {
+  id: 1, nom: 'Exemple', societe: 'Société exemple', stage: 'COLD', perdu: true,
+  motif_perte: 'prix', contact_preference: 'phone_ok', ville: 'Marrakech',
+  gps_lat: '31.6', gps_lng: '-8.0', facture_hiver: 800, facture_ete: 900,
+  ete_differente: true, raccordement: 'triphase', canal: 'walk_in',
+  equip_piscine: true, equip_voiture_electrique: true, equip_clim: true,
+  equip_chauffe_eau_electrique: true, visite_effectuee: true,
+  contact_secondaire_nom: 'Contact exemple',
+}
+
+const liste = (texte) => texte.trim().split(/\s+/)
+
+const CONTACT = liste(`adresse email gps-lat gps-lng lien-maps nom prenom societe
+  telephone ville whatsapp`)
+const PIPELINE = liste(`canal civilite contact-preference contact-secondaire-nom
+  contact-secondaire-tel date-cloture declencheur frein-principal langue-preferee
+  montant-estime motif-perte owner priorite relance-date tags type-installation`)
+const ENERGIE = liste(`bill-kwh conso-mensuelle distributeur facture-ete facture-hiver
+  facture-periode regularisation-8221`)
+const ENERGIE_PARTICULIER = [...ENERGIE, 'raccordement', 'tranche-onee']
+const EQUIPEMENTS = liste(`equip-chauffe-eau equip-chauffe-eau-creneau equip-chauffe-eau-kw
+  equip-clim equip-clim-creneau equip-clim-kw equip-clim-pieces equip-piscine
+  equip-piscine-creneau equip-piscine-heures equip-piscine-kw equip-ve
+  equip-ve-chargeur-kw equip-ve-creneau equip-ve-km equip-ve-statut occupation-jour`)
+const TOITURE = liste(`batterie inclinaison nb-etages ombrage ombrage-notes orientation
+  structure surface-toiture taille-souhaitee type-toiture`)
+const VISITE = liste('visite-effectuee visite-notes visite-prevue')
+const DIVERS = liste('custom-data financing-intent note ownership project-timeline roof-age')
+const POMPAGE = liste(`autorisation-debit autorisation-numero autorisation-prelevement
+  autorisation-volume besoin-eau besoin-eau-source butane-bouteilles-jour
+  carburant-litres-mois carburant-prix compteur-eau culture debit-forage
+  debit-forage-source decideur deja-beneficiaire-fda depense-carburant
+  depense-electricite-pompe depense-electricite-pompe-part-fixe distance-forage-champ
+  electricite-sur-place irrigation-methode jours-irrigation-semaine mode-pompe
+  mois-irrigation niveau-statique niveau-statique-source pompage-heures-jour
+  pompe-actuelle-cv pompe-actuelle-debit pompe-actuelle-kw pompe-actuelle-phases
+  pompe-actuelle-tension pompe-actuelle-type pompe-alim-actuelle pompe-debit pompe-hmt
+  pompe-hmt-source profondeur-forage projet-pompage region-agricole source-eau
+  surface-irriguee`)
+const PRO = liste(`adresse-siege charge-moyenne-pct compteur-puissance-kva
+  contact-secondaire-email contact-secondaire-fonction contrat-electricite
+  equipements-hors-horaires facture-tranche fermeture-mois fonction-contact
+  groupe-depense groupe-electrogene groupe-kva groupe-litres-mois heure-debut heure-fin
+  ice if-fiscal jours-ouverture option-tarifaire-bt puissance-max-appelee-kva
+  puissance-souscrite-source pv-existant raccordement rc regime-equipes releve-conso
+  surface-source tension-raccordement tension-source tva-recuperable type-surface`)
+
+const PARTICULIER = [
+  ['contact', [...CONTACT, 'ice']],
+  ['pipeline', PIPELINE],
+  ['energie', ENERGIE_PARTICULIER],
+  ['equipements', EQUIPEMENTS],
+  ['toiture', TOITURE],
+  ['visite', VISITE],
+  ['divers', DIVERS],
+]
+const professionnel = (propres) => [
+  ['contact', CONTACT],
+  ['pipeline', PIPELINE],
+  ['pro', [...PRO, ...propres]],
+  ['energie', ENERGIE],
+  ['toiture', TOITURE],
+  ['visite', VISITE],
+  ['divers', DIVERS],
+]
+
+const INVENTAIRE = {
+  residentiel: PARTICULIER,
+  agricole: [
+    ...PARTICULIER.slice(0, 4),
+    ['pompage', POMPAGE],
+    ...PARTICULIER.slice(4, 6),
+    ['divers', [...DIVERS, 'dossier-subvention', 'dossier-subvention-le']],
+  ],
+  commercial: professionnel(['categorie-commerciale', 'reponses-categorie']),
+  industriel: professionnel(['cos-phi', 'cos-phi-source', 'export-ue', 'secteur-industriel']),
+}
+
+// Les champs à l'écran, groupe par groupe, dans l'ordre des groupes.
+function champsParGroupe(lead) {
+  const { container } = monter(lead)
+  for (const bouton of container.querySelectorAll('button[aria-expanded="false"]')) fireEvent.click(bouton)
+  return [...container.querySelectorAll('[data-nav-id]')].map((groupe) => {
+    const ids = [
+      ...[...groupe.querySelectorAll('label[for]')].map((e) => e.htmlFor),
+      ...[...groupe.querySelectorAll('input[id], select[id], textarea[id]')].map((e) => e.id),
+      ...[...groupe.querySelectorAll('[data-field-anchor]')].map((e) => e.dataset.fieldAnchor),
+    ].filter((id) => id.startsWith('lf-'))
+    const champs = [...new Set(ids)]
+      .filter((id) => !/-\d+$/.test(id) || !ids.includes(id.replace(/-\d+$/, '')))
+    return [groupe.dataset.navId, champs.map((id) => id.slice(3)).sort()]
+  })
+}
+
+describe('Inventaire des champs montrés par type d’installation', () => {
+  it.each(Object.keys(INVENTAIRE))('lead %s : chaque groupe montre exactement ses champs', (type) => {
+    const attendu = INVENTAIRE[type].map(([groupe, champs]) => [groupe, [...champs].sort()])
+    expect(champsParGroupe({ ...LEAD_INVENTAIRE, type_installation: type })).toEqual(attendu)
+  })
+})
