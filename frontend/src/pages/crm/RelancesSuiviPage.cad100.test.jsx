@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '../../test/relancesSuiviHarness'
 import { isAdminOrResponsableMock } from '../../test/relancesSuiviMocks'
-import { screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { ReactReduxContext } from 'react-redux'
+import RelancesSuiviPage from './RelancesSuiviPage'
 
 /* CAD100 (moitié écran de CAD87) — les deux tableaux de `mesure_cadence`
    (taux de joint par touche × heure × jour × canal, signatures par nombre
@@ -178,5 +182,161 @@ describe('RelancesSuiviPage — CIQ519 (colonnes C&I du tableau « Par segment �
     expect(within(commercial).getByTestId('mesure-joints-par-creneau')).toHaveTextContent('—')
     expect(within(commercial).getByTestId('mesure-delais-signature')).toHaveTextContent('—')
     expect(tableau.querySelectorAll('input, select, button')).toHaveLength(0)
+  })
+})
+
+/* Gel : la vue d'équipe avec 0, 1 et 3 personnes, et le geste qui confie des
+   dossiers (bouton « Déléguer… », boîte « À qui confier … ? »). */
+const CONTROLE = exempleContrat('crm', 'controle_suivi')
+const EQUIPE = [
+  { id: 101, username: 'commerciale.a', first_name: 'Commerciale A' },
+  { id: 102, username: 'commercial.b', first_name: 'Commercial B' },
+  { id: 103, username: 'commerciale.c', first_name: 'Commerciale C' },
+]
+const MOI = { id: 42, username: 'le.responsable', first_name: 'Le responsable' }
+const PASSATION = 'Poser une étape de passation sur chaque dossier déjà contacté (message à envoyer par vous)'
+
+const serviEquipe = (n) => ({
+  data: {
+    ...CONTROLE,
+    par_commercial: EQUIPE.slice(0, n).map((u, i) => ({
+      ...CONTROLE.par_commercial[0], id: u.id, nom: u.first_name, du: 30 - i,
+    })),
+  },
+})
+
+function monterResponsable({ permissions = [] } = {}) {
+  const etat = { auth: { user: { id: MOI.id }, role: 'responsable', permissions } }
+  const store = { getState: () => etat, subscribe: () => () => {} }
+  render(
+    <ReactReduxContext.Provider value={{ store }}>
+      <MemoryRouter><RelancesSuiviPage /></MemoryRouter>
+    </ReactReduxContext.Provider>,
+  )
+}
+
+const preparer = (n) => {
+  isAdminOrResponsableMock.mockReturnValue(true)
+  crmApi.getControleSuivi.mockResolvedValue(serviEquipe(n))
+  crmApi.getAssignableUsers.mockResolvedValue({ data: [MOI, ...EQUIPE.slice(0, n)] })
+}
+
+const options = (boite) => within(boite).getAllByRole('option').map((o) => o.textContent)
+
+describe('RelancesSuiviPage — vue d’équipe avec 0, 1 et 3 personnes', () => {
+  it('0 personne : les tuiles et « — » à la place des barres', async () => {
+    preparer(0)
+    monterResponsable()
+    const panneau = await screen.findByTestId('relances-equipe-panel')
+    expect(await within(panneau).findByTestId('equipe-tuiles')).toBeInTheDocument()
+    expect(within(panneau).queryByTestId('equipe-barres')).not.toBeInTheDocument()
+    expect(within(within(panneau).getByRole('region', { name: 'Par commercial' })).getByText('—'))
+      .toBeInTheDocument()
+  })
+
+  it('société sans données (exemple_vide) : une phrase, ni tuiles ni barres', async () => {
+    isAdminOrResponsableMock.mockReturnValue(true)
+    crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi', 'exemple_vide'))
+    monterResponsable()
+    expect(await screen.findByTestId('equipe-vide'))
+      .toHaveTextContent('Pas encore de données sur cette période.')
+    expect(screen.queryByTestId('equipe-tuiles')).not.toBeInTheDocument()
+  })
+
+  it.each([1, 3])('%i personne(s) : une barre chacune dans l’ordre servi, chiffres du serveur', async (n) => {
+    preparer(n)
+    monterResponsable()
+    const barres = await screen.findByTestId('equipe-barres')
+    const lignes = within(barres).getAllByRole('listitem')
+    expect(lignes).toHaveLength(n)
+    const s = CONTROLE.par_commercial[0]
+    lignes.forEach((li, i) => {
+      expect(within(li).getByRole('button', { name: EQUIPE[i].first_name })).toBeInTheDocument()
+      expect(within(li).getByRole('img')).toHaveAttribute('aria-label',
+        `${EQUIPE[i].first_name} : ${30 - i} touche(s) jugée(s) — ${s.ouvert} toujours en retard, `
+        + `${s.en_retard} traitées en retard, ${s.a_temps} à temps, ${s.sautees} sautées`)
+      expect(li).toHaveTextContent(`${s.en_retard_actuel} en retard`)
+    })
+  })
+
+  it.each([0, 1, 3])('%i collègue(s) : « Déléguer mes dossiers » ouvre la liste des collègues, sans moi', async (n) => {
+    const user = userEvent.setup()
+    preparer(n)
+    monterResponsable()
+    await user.click(await screen.findByRole('button', { name: 'Déléguer mes dossiers' }))
+    const boite = await screen.findByTestId('delegation-dialog')
+    expect(boite).toHaveTextContent('À qui confier vos dossiers ?')
+    const attendu = ['Choisir…', ...EQUIPE.slice(0, n).map((u) => u.first_name)]
+    await waitFor(() => expect(options(boite)).toEqual(attendu))
+    expect(within(boite).getByRole('button', { name: 'Déléguer' })).toBeDisabled()
+    expect(within(boite).queryByRole('button', { name: /confier/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('RelancesSuiviPage — confier des dossiers : le corps d’API exact', () => {
+  beforeEach(() => {
+    crmApi.apercuDelegation = vi.fn(() => Promise.resolve(reponseContrat('crm', 'lead_deleguer', 'exemple_apercu')))
+    crmApi.deleguerDossiers = vi.fn(() => Promise.resolve(reponseContrat('crm', 'lead_deleguer', 'exemple')))
+  })
+
+  const ouvrirEtChoisir = async (user, bouton, vers) => {
+    await user.click(await screen.findByRole('button', { name: bouton }))
+    const boite = await screen.findByTestId('delegation-dialog')
+    await within(boite).findByRole('option', { name: vers.first_name })
+    await user.selectOptions(within(boite).getByLabelText('Collègue'), String(vers.id))
+    await within(boite).findByTestId('delegation-apercu')
+    return boite
+  }
+
+  it.each([1, 3])('%i collègue(s), mes dossiers : GET {vers} puis POST {vers, prevenir_clients:false}, et la file est relue', async (n) => {
+    const user = userEvent.setup()
+    preparer(n)
+    monterResponsable()
+    const vers = EQUIPE[n - 1]
+    const boite = await ouvrirEtChoisir(user, 'Déléguer mes dossiers', vers)
+    expect(crmApi.apercuDelegation.mock.calls).toEqual([[{ vers: String(vers.id) }]])
+    const ap = exempleContrat('crm', 'lead_deleguer', 'exemple_apercu')
+    expect(within(boite).getByTestId('delegation-apercu')).toHaveTextContent(
+      `${ap.dossiers} dossiers, dont ${ap.etapes_ouvertes} étapes ouvertes (${ap.etapes_en_retard} en retard), passeront à ${ap.vers_nom}.`)
+    const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
+    await user.click(within(boite).getByRole('button', { name: 'Déléguer' }))
+    await waitFor(() => expect(screen.queryByTestId('delegation-dialog')).not.toBeInTheDocument())
+    expect(crmApi.deleguerDossiers.mock.calls).toStrictEqual([[{ vers: vers.id, prevenir_clients: false }]])
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi.mock.calls.length).toBeGreaterThan(lectures))
+  })
+
+  it('constat : dossiers d’un collègue choisi par sa barre — libellé à l’identifiant, moi proposé, POST {vers, prevenir_clients:true, de}', async () => {
+    const user = userEvent.setup()
+    preparer(3)
+    monterResponsable()
+    const barres = await screen.findByTestId('equipe-barres')
+    await user.click(within(barres).getByRole('button', { name: 'Commercial B' }))
+    const boite = await ouvrirEtChoisir(user, 'Déléguer les dossiers de commercial.b', EQUIPE[2])
+    expect(boite).toHaveTextContent('À qui confier les dossiers de commercial.b ?')
+    expect(options(boite)).toEqual(['Choisir…', 'Le responsable', 'Commerciale A', 'Commerciale C'])
+    expect(crmApi.apercuDelegation.mock.calls).toEqual([[{ vers: '103', de: 102 }]])
+    await user.click(within(boite).getByLabelText(PASSATION))
+    await user.click(within(boite).getByRole('button', { name: 'Déléguer' }))
+    await waitFor(() => expect(screen.queryByTestId('delegation-dialog')).not.toBeInTheDocument())
+    expect(crmApi.deleguerDossiers.mock.calls).toStrictEqual([[{ vers: 103, prevenir_clients: true, de: 102 }]])
+  })
+
+  it('refus du serveur à l’envoi : dit sous « Collègue », la boîte reste ouverte', async () => {
+    const user = userEvent.setup()
+    preparer(1)
+    const refus = exempleContrat('crm', 'lead_deleguer', 'exemple_refus')
+    crmApi.deleguerDossiers.mockRejectedValue({ response: { status: 400, data: refus } })
+    monterResponsable()
+    const boite = await ouvrirEtChoisir(user, 'Déléguer mes dossiers', EQUIPE[0])
+    await user.click(within(boite).getByRole('button', { name: 'Déléguer' }))
+    expect(await within(boite).findByText(refus.vers[0])).toBeInTheDocument()
+    expect(screen.getByTestId('delegation-dialog')).toBeInTheDocument()
+  })
+
+  it('sans le droit « crm_reassign » (rôle fin) : aucun bouton pour confier', async () => {
+    preparer(3)
+    monterResponsable({ permissions: ['crm_view'] })
+    await screen.findByTestId('equipe-barres')
+    expect(screen.queryByTestId('bouton-deleguer-dossiers')).not.toBeInTheDocument()
   })
 })
