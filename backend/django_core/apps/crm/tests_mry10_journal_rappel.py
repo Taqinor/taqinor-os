@@ -299,6 +299,51 @@ class ReporterTests(_Base):
         self.assertEqual(
             etape.due_at.astimezone(CASA).date(), datetime.date(2026, 9, 14))
 
+    def _reporter(self, **corps):
+        return self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etapes[0].pk}/reporter/',
+            {'rappel_le': '2026-09-17', **corps}, format='json')
+
+    def _notes_du_journal(self, texte):
+        return [a.body for a in LeadActivity.objects.filter(lead=self.lead)
+                if texte in (a.body or '')]
+
+    def test_la_note_du_report_est_rendue_par_la_file_a_la_date_dite(self):
+        from apps.crm.cadence_reperes import est_note_de_report
+
+        resp = self._reporter(note='Essai suivi : après le marché')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        with frozen(_casa(17, 9)):
+            # Dix jours plus tard : le jeton du départ a expiré.
+            self.api.force_authenticate(self.acteur)
+            file = self.api.get('/api/django/crm/relance-etapes/')
+        self.assertEqual(
+            [e['note'] for e in file.data['results']
+             if e['id'] == self.etapes[0].pk],
+            ['Essai suivi : après le marché'])
+        lignes = self._notes_du_journal('après le marché')
+        self.assertEqual(len(lignes), 1)
+        ligne = LeadActivity.objects.get(lead=self.lead, body=lignes[0])
+        self.assertTrue(est_note_de_report(ligne))
+
+    def test_la_note_est_gardee_aussi_en_mise_en_veille(self):
+        resp = self._reporter(mode='veille', note='Essai suivi : en voyage')
+
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['note'], 'Essai suivi : en voyage')
+        self.assertEqual(len(self._notes_du_journal('en voyage')), 1)
+
+    def test_note_trop_longue_refusee_en_nommant_le_champ(self):
+        avant = self.etapes[0].due_at
+
+        resp = self._reporter(note='a' * 501)
+
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertIn('note', resp.data['erreurs'])
+        self.etapes[0].refresh_from_db()
+        self.assertEqual(self.etapes[0].due_at, avant)
+        self.assertEqual(self._reporter(note='a' * 500).status_code, 200)
+
     def test_touche_dune_autre_societe_404(self):
         autre = _company('mry10-autre')
         owner = User.objects.create_user(

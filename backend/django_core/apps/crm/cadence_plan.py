@@ -751,7 +751,8 @@ def deplacer_echeance_etape(etape, quand, *, report_humain=False):
 
 
 def reporter_prochaine_touche(lead, user, quand, *, etape=None,
-                              journaliser=True, compter_report=True):
+                              journaliser=True, compter_report=True,
+                              note=''):
     """MRY10 — « Rappelez-moi jeudi » : décale une touche ET sa suite.
 
     Décaler la SEULE touche du jour serait faux : les suivantes se
@@ -812,6 +813,9 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
     ancien = cible.due_at
     delta = (nouveau - ancien) if ancien else None
     deplacer_echeance_etape(cible, nouveau, report_humain=compter_report)
+    if note:  # EX-03 — la note écrite au moment du report reste sur la touche.
+        cible.note = note
+        cible.save(update_fields=['note'])
     # CADV11 — seul un geste humain écrit la date convenue ; c'est celle de la
     # touche recalée sur la fenêtre (la date que le client verra tenue).
     if compter_report:
@@ -888,6 +892,7 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
             body=(PREFIXE_NOTE_REPORT
                   + f'{quand_local:%d/%m/%Y à %H:%M} — touche « '
                   + f'{(cible.libelle or cible.get_canal_display())} »'
+                  + (f' (note : {note})' if note else '')
                   + FIN_NOTE_REPORT))
 
     # ACRM37 — LE recalage unique de la file (``_recaler_file``).
