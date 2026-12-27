@@ -176,13 +176,17 @@ async function carteRefusee(context, suivi) {
   }))
 }
 
+const enregistre = (page) => page.getByTestId('cal-enregistrer-calepinage').getByText(/Enregistré (à|le) /)
+
 /** Ouvre l'atelier et attend la scène HYDRATÉE, la carte captée et l'API publique. */
 async function ouvrirAtelier(page, id, onglet = null, { pret = true } = {}) {
   await page.goto(`/calepinage/${id}${onglet ? `?onglet=${onglet}` : ''}`)
   const bouton = page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ })
   if (pret) {
     try {
-      await expect(bouton, '« Enregistrer le calepinage » actif (scène hydratée)').toBeEnabled({ timeout: 240_000 })
+      // Lot 90 — une scène rouverte sans retouche n'a plus de bouton : « ✓ Enregistré à … » la dit hydratée.
+      await expect.poll(async () => await enregistre(page).isVisible() || (await bouton.count() > 0 && await bouton.isEnabled()),
+        { timeout: 240_000, message: 'scène hydratée : « Enregistrer le calepinage » actif, ou « Enregistré à … »' }).toBe(true)
     } catch (e) {
       console.log(`[atelier] scène non hydratée ; #rp9-status : « ${await page.locator('#rp9-status').innerText().catch(() => '?')} »`)
       throw e
@@ -242,13 +246,16 @@ async function panneauxEcran(page) {
   return out
 }
 
+async function passerEnExpert(page) {
+  if (await page.getByTestId('cal-mode-expert').isChecked()) return
+  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+}
+
 /** « Personnaliser la disposition » : mode disposition, vue de dessus (pitch 0, déprojection exacte). */
 async function modeDisposition(page) {
   // Coque (22/11) : les contrôles du constructeur (`#rp9-layout-*`, `#rp9-need-*`, `#rp9-results`, rangées sous
   // la carte) sont ceux du mode EXPERT (« Avancé » en guidé est une feuille à part, sans eux).
-  if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
-    await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  }
+  await passerEnExpert(page)
   const bascule = page.locator('#rp9-layout-toggle')
   await expect(bascule, '« Personnaliser la disposition » visible').toBeVisible(T)
   if ((await bascule.getAttribute('aria-pressed')) !== 'true') await bascule.click()
@@ -289,13 +296,17 @@ async function selectionner(page, cibles) {
 
 /** « Enregistrer le calepinage » (écriture COMPLÈTE, If-Match) puis relecture du document stocké. */
 async function enregistrer(page, id, bouton) {
+  // Une retouche ramène le bouton au sondage suivant (≤ 4 s) ; s'il ne revient pas, il n'y a rien à écrire.
+  if (!await bouton.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false)) {
+    return (await lireLayout(page.request, id)).roof_layout
+  }
   const ecrit = page.waitForResponse((x) => x.request().method() !== 'GET'
     && new URL(x.url()).pathname.endsWith(`/calepinages/${id}/layout/`), T)
   await bouton.click()
   const r = await ecrit
   expect(r.status(), `Enregistrer le calepinage → ${(await r.text()).slice(0, 300)}`).toBeLessThan(300)
-  // Lot 90 — enregistré, le bouton cède sa place à « Enregistré à … » (ou reste, éteint) : il n'a plus rien à écrire.
-  await expect.poll(async () => await bouton.count() === 0 || await bouton.isDisabled(), { timeout: 60_000 }).toBe(true)
+  // Lot 90 — enregistré, le bouton cède sa place à « ✓ Enregistré à … » (`BarreEnregistrement.jsx`) ; éteint seul, il écrit encore.
+  await expect(enregistre(page)).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId('cal-erreur-enregistrement')).toHaveCount(0)
   return (await lireLayout(page.request, id)).roof_layout
 }
@@ -356,9 +367,7 @@ etape('PA2.5-ACAL401-resume-vivant', ['ACAL401'], async ({ page, context, suivi 
 
     // Coque (22/11) : les contrôles du constructeur (`#rp9-layout-*`, `#rp9-need-*`, `#rp9-results`, rangées sous
     // la carte) sont ceux du mode EXPERT (« Avancé » en guidé est une feuille à part, sans eux).
-    if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
-      await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-    }
+    await passerEnExpert(page)
     const moins = page.locator('#rp9-need-minus')
     await expect(moins, '« − » des panneaux à poser (inspecteur) actif').toBeEnabled(T)
     const t0 = Date.now()
@@ -539,6 +548,7 @@ etape('PA2.5-ACAL418-retirer-selection', ['ACAL418'], async ({ page, context, su
     const barre = page.locator('#rp9-barre-selection')
     const pans = await panneauxEcran(page)
     expect(pans.length).toBe(5)
+    await expect(page.getByTestId('cal-resume-panneaux')).toHaveText(/^\d+ panneaux$/, T) // « — » tant que la pose se relit
     const nb0 = chiffres(await page.getByTestId('cal-resume-panneaux').innerText())
     await selectionner(page, pans.slice(0, 3))
     await barre.getByRole('button', { name: 'Retirer la sélection' }).click()
@@ -921,14 +931,14 @@ sortie(1)`)
 }
 
 /** Ouvre l'atelier à l'instant (jour, heure), l'incline au maximum, rend le dernier ciel reçu par `setSky`. */
-async function cielA(page, id, jour, heure) {
+async function cielA(page, id, jour, heure, relue = heure) {
   await poserDocument(id, docPentu({ scene: { sunDay: jour, sunHour: heure } }))
   await ouvrirAtelier(page, id)
   await page.evaluate(() => { const m = window.__carteAtelier(); m.jumpTo({ pitch: m.getMaxPitch() }) })
   await attendreCarteImmobile(page)
   await images(page)
   const relu = (await docVivant(page))?.scene
-  expect(relu, 'instant de scène hydraté').toEqual({ sunDay: jour, sunHour: heure })
+  expect(relu, 'instant de scène hydraté').toEqual({ sunDay: jour, sunHour: relue })
   return page.evaluate(() => ({ n: window.__ciel.length, dernier: window.__ciel[window.__ciel.length - 1] ?? null }))
 }
 
@@ -953,10 +963,10 @@ etape('PA2.3-ACAL431-ciel', ['ACAL431'], async ({ page, context, suivi }) => {
     expect(r7, '7 h : teinte chaude près de l’horizon (rouge > bleu)').toBeGreaterThan(b7)
     expect(matin.dernier['sky-color'], '7 h en été : soleil levé').not.toBe('#0b1226')
     await capture(page.locator('#rp9-map'), 'PA2.3-ACAL431', '7h')
-    // 20 h (hiver) : soleil sous l'horizon ⇒ ciel sombre.
-    const soir = await cielA(page, cal.id, HIVER, 20)
+    // 20 h (hiver) : ACAL1838 borne l'heure entre lever et coucher ⇒ ramenée à 16 h, jamais un ciel de nuit.
+    const soir = await cielA(page, cal.id, HIVER, 20, 16)
     console.log(`[ACAL431] 20 h hiver : ${JSON.stringify(soir)}`)
-    expect(soir.dernier['sky-color'], '20 h : sous l’horizon ⇒ sombre').toBe('#0b1226')
+    expect(soir.dernier['sky-color'], '20 h ramenée au jour : jamais le ciel de nuit').not.toBe('#0b1226')
     await capture(page.locator('#rp9-map'), 'PA2.3-ACAL431', '20h')
     // Bas de gamme : deviceMemory 4 ⇒ aucun ciel.
     await page.evaluate(() => localStorage.setItem('acal10-bas-de-gamme', '1'))
@@ -1017,6 +1027,7 @@ etape('PA2.3-ACAL433-texture', ['ACAL433'], async ({ page, context, suivi }) => 
     }
     const paysage = page.locator('[data-orient="landscape"]').first()
     const portrait = page.locator('[data-orient="portrait"]').first()
+    await passerEnExpert(page) // le choix de pose du constructeur vit en Expert
     await expect(paysage, 'choix de pose paysage').toBeVisible(T)
     console.log(`[ACAL433] toiles au démarrage : ${JSON.stringify(await toiles(page))} ; pose ${await page.locator('[data-orient][aria-pressed="true"]').first().getAttribute('data-orient').catch(() => '?')}`)
     await paysage.click()
