@@ -201,7 +201,15 @@ class ChaqueQuestionVientDuChampLuiMeme(SimpleTestCase):
                            + panneau.QUESTIONS_ETE[champ])
             else:
                 attendu = str(Lead._meta.get_field(champ).help_text or '')
+                if champ in panneau.SANS_NOTE_TECHNIQUE:
+                    attendu = attendu[:attendu.find('»') + 1]
             self.assertEqual(question['question'], attendu, champ)
+
+    def test_aucune_note_de_developpeur_ne_se_lit_a_l_appel(self):
+        """A4-04 — chemins de code et décisions internes restent au code."""
+        lus = ' '.join(q['question'] for q in panneau.questions_a_poser(_lead()))
+        for note in ('apps/', '.py', 'PILOTE', 'décision du', 'repli sur'):
+            self.assertNotIn(note, lus)
 
     def test_un_champ_a_vocabulaire_ferme_sert_ses_choix_dans_l_ordre(self):
         questions = {q['champ']: q for q in panneau.questions_a_poser(_lead())}
