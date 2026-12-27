@@ -1,11 +1,12 @@
 // Les questions du panneau d'appel (`PanneauScriptAppel.jsx`) : le texte d'une
-// question, sa saisie, et les sous-questions « propres à l'activité ». Aucun
-// état ici : tout descend du panneau par propriétés.
+// question, sa saisie, les sous-questions « propres à l'activité » et la
+// section qui les liste. Aucun état ici : tout descend du panneau par
+// propriétés.
 import { Button, Input } from '../../../ui'
 import fieldLabels from '../workspace/fieldLabels'
 import { COMMERCIAL_CATEGORY_QUESTIONS } from '../../ventes/solar'
 import {
-  texteQuestion, decouperQuestion, normaliserSaisie,
+  texteQuestion, decouperQuestion, normaliserSaisie, AUCUNE_QUESTION,
   CONSIGNE_OUVERT_24H, CONSIGNE_CONTRAT_INCONNU, CONSIGNE_HMT_INCONNUE,
 } from './appelGuidance'
 
@@ -27,8 +28,7 @@ const PERIODES_FACTURE = Object.freeze([
   { valeur: 'bimestrielle', libelle: '2 mois' },
 ])
 
-// eslint-disable-next-line react-refresh/only-export-components
-export function texteDeLaQuestion(entree) {
+function texteDeLaQuestion(entree) {
   return decouperQuestion(
     entree?.question || fieldLabels[entree?.champ]?.label || texteQuestion(entree))
 }
@@ -55,7 +55,7 @@ const CLES_DATE = Object.freeze(['fermeture_du', 'fermeture_au'])
  *  chaque réponse réécrit l'objet FUSIONNÉ `{...existant, cle: valeur}` (le PATCH
  *  remplace tout le JSON). Booléens en vrai/faux JSON, nombres numériques,
  *  choix en chaîne. */
-export function SousQuestions({
+function SousQuestions({
   entree, existant, categorie, saisies, occupe, onSaisie, onEcrire, erreur, onErreur,
 }) {
   const ecrire = (cle, valeur) => onEcrire({ ...existant, [cle]: valeur })
@@ -179,7 +179,7 @@ export function SousQuestions({
   )
 }
 
-export function Question({
+function Question({
   entree, saisie, erreur, occupe, onChoix, onSaisie, onEnregistrer, periode, onPeriode,
 }) {
   const id = `panneau-appel-${entree.champ}`
@@ -308,6 +308,87 @@ export function Question({
         <p className="text-xs text-danger" role="alert" data-testid={`erreur-question-${entree.champ}`}>
           {erreur}
         </p>
+      )}
+    </div>
+  )
+}
+
+/** Une question posée : l'étape à saisies groupées, les sous-questions
+ *  d'activité ou la question simple. L'état (saisies, erreurs, écritures) vit
+ *  dans le panneau et arrive par propriétés. */
+export function QuestionPosee({ entree, ...contexte }) {
+  const {
+    leadId, prefill, objetsEcrits, saisies, erreurs, enCours, periodes,
+    setSaisies, setErreurs, setPeriodes, ecrire, choisir, avecPeriode,
+    enregistrerLibre,
+  } = contexte
+  return entree.complementsVisibles ? (
+    // CSV2 — l'étape facture : la question une fois, puis les DEUX saisies
+    // (dirhams et kWh) côte à côte, chacune étiquetée de son unité.
+    <div key={entree.champ} className="flex flex-col gap-2" data-testid="groupe-appel-visible">
+      <p className="text-sm text-foreground">{texteDeLaQuestion(entree).question}</p>
+      {[entree, ...entree.complements].map((c) => (
+        <QuestionPosee
+          key={c.champ}
+          entree={{ ...c, question: '', complements: [], complementsVisibles: false }}
+          {...contexte}
+        />
+      ))}
+    </div>
+  ) : entree.sous_questions?.length > 0 ? (
+    <SousQuestions
+      key={entree.champ}
+      entree={entree}
+      existant={objetsEcrits[`${leadId}.${entree.champ}`] || prefill?.[entree.champ] || {}}
+      categorie={prefill?.categorie_commerciale}
+      saisies={saisies}
+      occupe={Boolean(enCours)}
+      erreur={erreurs[entree.champ] || ''}
+      onSaisie={(cle, valeur) => {
+        setSaisies((s) => ({ ...s, [cle]: valeur }))
+        setErreurs((e) => ({ ...e, [entree.champ]: '' }))
+      }}
+      onErreur={(message) => setErreurs((e) => ({ ...e, [entree.champ]: message }))}
+      onEcrire={(objet) => ecrire(entree, objet)}
+    />
+  ) : (
+    <Question
+      key={entree.champ}
+      entree={entree}
+      saisie={saisies[entree.champ] ?? ''}
+      erreur={erreurs[entree.champ] || ''}
+      occupe={Boolean(enCours)}
+      onChoix={(valeur) => choisir(entree, valeur)}
+      onSaisie={(valeur) => {
+        setSaisies((s) => ({ ...s, [entree.champ]: valeur }))
+        setErreurs((e) => ({ ...e, [entree.champ]: '' }))
+      }}
+      onEnregistrer={() => enregistrerLibre(entree)}
+      periode={periodes[entree.champ] || 'mensuelle'}
+      onPeriode={avecPeriode(entree)
+        ? (valeur) => setPeriodes((p) => ({ ...p, [entree.champ]: valeur })) : undefined}
+    />
+  )
+}
+
+/** La liste ordonnée des questions de l'appel (segment livré). */
+export function SectionQuestions({ g, contexte }) {
+  // Q5 — la présence en journée remonte EN TÊTE : la liste ordonnée ne la
+  // répète pas (l'ordre des autres étapes reste celui de CAD162).
+  const questions = g.questions.filter((q) => !g.enTete || q.champ !== g.enTete.champ)
+  return (
+    <div className="flex flex-col gap-2" data-testid="questions-appel">
+      <p className="font-medium text-foreground">
+        {g.phase === 'rappel' ? 'Questions du rappel' : 'Questions de l’appel'}
+      </p>
+      {questions.length > 0
+        ? questions.map((q) => <QuestionPosee key={q.champ} entree={q} {...contexte} />)
+        : !g.enTete && <p data-testid="aucune-question">{AUCUNE_QUESTION}</p>}
+      {/* CAD175 — réponses sans colonne : à NOTER, jamais un champ inventé. */}
+      {g.aNoter?.length > 0 && (
+        <ul className="ml-4 list-disc" data-testid="a-noter">
+          {g.aNoter.map((t) => <li key={t}>{t}</li>)}
+        </ul>
       )}
     </div>
   )
