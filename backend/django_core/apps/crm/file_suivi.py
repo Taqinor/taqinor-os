@@ -794,15 +794,13 @@ def _compter_depuis(qs, depuis, maintenant):
 
 def reponse_courte(request, lead_id, owner):
     """La réponse SANS ligne demandée sur la file (``scope=all``, sans
-    ``lead``), dans la portée de l'appelant ; sinon un dictionnaire vide —
-    chaque ``return`` reste un dictionnaire, pour que la garde des formes
-    d'API (``check_api_shapes``) lise encore la route."""
+    ``lead``), dans la portée de l'appelant ; sinon ``None``."""
     params = request.query_params
     if lead_id is not None or params.get('scope') != 'all':
-        return {}
+        return None
     compte, ordre = params.get('compte') == '1', params.get('ordre') == '1'
     if not (compte or ordre):
-        return {}
+        return None
     from .cadence_selectors import relance_etapes_dues
 
     depuis = _lire_instant(params.get('depuis')) if compte else None
