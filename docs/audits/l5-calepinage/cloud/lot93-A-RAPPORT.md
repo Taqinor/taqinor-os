@@ -1,6 +1,49 @@
-À JUGER : tête de la branche. **K1, K2, K3 corrigés ; K4 et K5 répondus ; J1 et J3 sont des questions pour Reda, avec leurs chiffres ; J2 fait.** Aucune base réelle lue : tout est à rejouer chez toi.
+À JUGER : tête de la branche. **J1-a construit : la tension par forte chaleur se juge à la pose réelle. Avant la mise en production, le fondateur doit voir la liste (commande plus bas).** J1-b : rien touché. J1-c et J3 : réponses écrites, rien construit. Aucune base réelle lue.
 
-**Aucun chiffre servi à un client ne change** (PDF, page client, devis envoyés ou signés) : K1 et K3 ne touchent que des écrans de l'équipe, K2 fait le même calcul une fois au lieu de trois.
+**Aucun chiffre servi à un client ne change** (PDF du devis, page client, envoyés ou signés). J1-a change un contrôle de l'équipe et le rapport d'étude, si on le redemande.
+
+## J1-a (D-ACAL-414) : la tension par forte chaleur, à la pose réelle
+
+ANTÉRIEUR au lot 93. La règle lit maintenant la même table que la simulation (D-ACAL-84), avec l'air le plus chaud de l'année type, en plein soleil et sans vent.
+
+| 4 panneaux en série, onduleur à 140 V, air à 35 °C | Avant | Après |
+|---|---|---|
+| À plat sur la couverture | 142,3 V à 66 °C, conforme | **125,7 V à 102 °C, en alerte** |
+| Sur châssis | 142,3 V à 66 °C, conforme | 140,8 V à 69 °C, conforme |
+
+- **Ce qui suit la règle :** la ligne « Tension des chaînes par forte chaleur », le tableau des chaînes et l'alerte du contrôle électrique. Un toit à deux poses juge chaque chaîne à la sienne.
+- **Le contrôle de démarrage suit aussi.** Il lit la même tension ; le laisser à 66 °C aurait donné deux tensions pour une chaîne. La liste dit quel seuil est franchi.
+- **Ce qui ne bouge pas :** une température saisie à la main, un site sans météo. Une pose sans ligne dans la table prend la fiche du panneau, comme en simulation. La règle reste une alerte, jamais un blocage.
+- **À savoir :** la composition automatique et le refus « chaîne trop courte » d'un câblage à la main restent à 66 °C. L'automatique peut donc encore proposer 4 panneaux et le contrôle les mettre en alerte. Les aligner changerait des chaînes déjà posées : je ne l'ai pas fait.
+
+**Devis déjà envoyé :** son PDF et sa page client ne changent pas, ils ne lisent pas cette règle. Un rapport d'étude déjà remis reste rangé tel quel ; il se dira « périmé », et le redemander donnera « à vérifier » au lieu de « conforme ». C'est vrai aussi d'un dossier qui reste conforme, car la température écrite change.
+**Devis signé :** rien ne change, écran et rapport compris (`garde_ce_qui_est_signe`).
+
+**La liste pour le fondateur, en lecture seule, toutes sociétés :**
+```bash
+python manage.py lister_calepinages_chaud_de_pose > calepinages_chaud_de_pose.csv
+```
+- Une ligne par calepinage : pose, panneaux par chaîne, température et tension avant et après, plancher de l'onduleur, seuil franchi, devis et statut. Ni nom de client ni prix.
+- Toute écriture est refusée. Le total par société sort sur la sortie d'erreur, avec les « non jugés » : leur météo n'est pas en cache, la liste est alors incomplète. `--reseau` autorise à la demander à PVGIS, en panne le 28/12. `--company-id <id>` : une seule société.
+- La commande a besoin du code neuf : à lancer sur l'ERP d'essai avec une copie récente de la base, ou en production sans exposer la version.
+
+## J1-c : le câblage fait à la main n'est pas lu (cause établie, rien corrigé)
+
+**Cause, ANTÉRIEURE :** `chaines.py::_chainage` écrit « panneaux par chaîne » d'après les chaînes automatiques. La simulation (tension d'entrée de l'onduleur, perte dans les câbles continus, rendement de l'onduleur) lit ce nombre. Les contrôles de tension et de courant jugent aussi l'automatique ; seul le ratio DC/AC suit déjà le câblage réel. Le contrôle électrique, lui, lit le câblage à la main : d'où deux réponses.
+
+**Ce qu'il faudrait changer :** ce nombre, lu sur le câblage réel, et les contrôles jugés sur lui. Avec des chaînes inégales, il n'y a plus un nombre unique : l'étape « tension » devrait compter chaîne par chaîne, sinon elle s'omet.
+
+**Effet mesuré**, 8 panneaux câblés 2 × 4 à la main (l'automatique ferait 1 × 8) :
+
+| Onduleur, pose | Production affichée | Après | Contrôle |
+|---|---|---|---|
+| 200 V, à plat | 11 097 kWh | **0** | conforme → en alerte |
+| 200 V, sur châssis | 11 820 kWh | **0** | conforme → en alerte |
+| 140 V, à plat | 11 097 kWh | **6 674** (−39,9 %) | conforme → en alerte |
+| 140 V, sur châssis | 11 820 kWh | 11 820 | conforme |
+| 90 V, les deux | inchangée | inchangée | conforme |
+
+Le « 0 » vient de la règle prudente gardée en J1-b. Seuls les calepinages câblés à la main bougeraient, mais leur production, donc les économies d'un brouillon, baisserait. **Question pour Reda :** corriger pour les brouillons et les nouveaux seulement ?
 
 ## ACAL1726 : les trois points à lever
 
@@ -77,28 +120,6 @@ etat_atteint: True ; libelles_attendus: 29 ; trouvés: 28
 ### K5 : la clause, mot pour mot
 « sinon, garde son propre calcul et **le dit sur le devis** (D-ACAL-403) ». La fiche du devis suffit. L'éditeur porte déjà la même phrase, sous les lignes, dans le bloc « Calepinage de ce devis » ; je n'ai rien ajouté dans l'onglet Simulation.
 
-## J1 : la règle existe, mais elle ne juge pas à la même température
-
-La règle est « Tension des chaînes par forte chaleur » (`vmp_hot_over_mppt_min`). Elle suppose des panneaux ventilés. La simulation, elle, suit D-ACAL-84 : posés à plat sur le toit, ils chauffent bien plus.
-
-Cas reproduit : 4 panneaux en série, onduleur qui travaille à partir de 140 V, climat type Casablanca.
-
-| | Règle | Simulation |
-|---|---|---|
-| Température retenue | 66 °C | environ 100 °C |
-| Pose à plat sur le toit | « conforme », aucune alerte | **39,9 % perdus** (2 212 kWh, 1 035 heures) |
-| Pose sur châssis | « conforme » | 0 % |
-
-C'est le même mécanisme que le dossier 977 ; je n'ai pas reproduit ses 67,8 % exacts. Le mot juste est « tension trop basse », pas « trop de panneaux ». Aucune décision ne fixe la température de cette règle. Je n'ai rien changé.
-
-**Deux questions pour Reda :**
-1. La règle doit-elle juger à la température de la pose réelle ? Ici elle demanderait 5 panneaux par chaîne au lieu de 4, et des dossiers aujourd'hui « conformes » passeraient en alerte. Ma recommandation : oui.
-2. La simulation compte zéro pour toute heure où la tension est trop basse. Un onduleur réel continue souvent à produire, un peu moins bien : la perte est sans doute surestimée (raisonnement, pas mesure). Faut-il garder ce calcul prudent ? Le changer modifierait la production affichée.
-
-**À lire sur 977 :** à l'étape « mppt », la tension d'entrée, la plage de l'onduleur et les heures hors plage ; puis la température chaude du contrôle électrique.
-
-**Vu au passage, non corrigé :** la simulation et ce verdict lisent les chaînes automatiques, pas le câblage fait à la main. Avec 8 panneaux câblés 2 × 4 à la main, à 200 V, ils disent « conforme » et 0 % de perte alors que le contrôle électrique est bloquant.
-
 ## J2 : la liste sous les cartes, en Expert (`477b46ac8e`, INTRODUIT par `b2b81cfb6d`)
 
 | Pièce | Retiré, car déjà sur la carte | Gardé dans la liste |
@@ -119,18 +140,18 @@ C'est le même mécanisme que le dossier 977 ; je n'ai pas reproduit ses 67,8 % 
 ```
 - **À jouer :** Expert, Documents : une seule fois « Télécharger » pour ces quatre pièces ; puis la langue, « Remettre » et une version.
 
-## J3 : « sans batterie », 5 538 sur journées types ou 5 814 heure par heure
+## J3 (D-ACAL-416) : « sans batterie » heure par heure, le plan (décidé le 28/12, hors lot 95, rien construit)
 
-1. **Où :** colonne « sans batterie » d'un devis résidentiel à DEUX options : éditeur, fiche du devis, PDF, page client, carte du lead.
-2. **Pourquoi :** D-ACAL-324 n'aligne que les devis sans aucune batterie ; dès qu'une batterie est à l'étude, la colonne « sans » reste sur douze journées types.
-3. **Brouillon :** 5 538 aujourd'hui ; 5 814 après alignement (+276 MAD/an, +5 %). Le retour « sans » raccourcirait d'autant.
-4. **Avec batterie :** inchangé, par exemple 7 736. Le gain affiché de la batterie passerait de 2 198 à 1 922 MAD/an (−13 %).
-5. **Envoyé :** rien ne change sans décision. Le bilan « sans » n'est pas rangé à l'envoi pour ces devis ; il faudrait le relire au calepinage.
-6. **Signé :** jamais touché (`garde_ce_qui_est_signe`).
-7. **Obstacle :** quand le calepinage simule la batterie, il ne sert que le bilan APRÈS batterie. Il faudrait lui faire garder aussi celui d'avant.
-8. **Pour aligner :** les deux colonnes suivraient la même méthode, et le même devis dirait le même chiffre à une ou deux options.
-9. **Contre :** l'argument de vente de la batterie baisse un peu.
-10. **Question pour Reda :** aligner les nouveaux devis seulement, les brouillons et les envoyés, ou ne rien changer ? Les 5 538 et 5 814 viennent de tes relevés, pas d'une mesure ici.
+1. **Décision :** nouveaux devis et brouillons ; envoyés et signés gardent leurs chiffres.
+2. **Garder au calepinage :** la simulation avec batterie range aussi le bilan d'avant batterie (énergie et douze mois), dans un bloc à part de l'autoconsommation.
+3. **Le servir :** `batterie_devis.py::_bilan_sans_batterie` rend ce bloc au lieu de rien quand une batterie est simulée.
+4. **Dossiers déjà simulés :** sans ce bloc, il faut relancer la simulation ; d'ici là, la colonne garde les journées types et l'écran le dit.
+5. **Où le devis le lit :** `bilan_sans_batterie.py` n'écarte plus « étude avec batterie ». Il aligne l'étude « sans » de l'option (`etude_horaire_sans`), jamais celle « avec ».
+6. **Mêmes chiffres partout :** l'éditeur, le PDF, la page client et la carte du lead lisent cette étude ; `etudes_lignes.py` et `moteur.py` passent par la même fonction.
+7. **Figer à l'envoi :** `envoi.py` range déjà le bilan sous `bilan_sans_batterie_envoi` ; il le ferait aussi pour deux options. Un envoyé se relit sur ce bilan, jamais sur le calepinage.
+8. **Envoyés d'avant et signés :** sans bilan rangé, ils gardent les journées types ; la porte des signés reste la même.
+9. **Effet attendu :** 5 538 → 5 814 MAD/an « sans » (+5 %) ; gain de la batterie 2 198 → 1 922 (−13 %) ; « avec » inchangé. Chiffres de tes relevés, pas d'une mesure ici.
+10. **Tests et liste :** brouillon aligné, envoyé et signé identiques au centime ; puis une liste en lecture seule des brouillons qui changent, avant la production.
 
 ## Reste ouvert
 - **4 tests d'écran rouges, déjà présents sur `lot94/fiches-relecteurs`** (rejoués là : 4 rouges ; à `7b72a41575`, avant ces fusions : 12 verts). `ToitureDesign.golden.test.jsx` (2) : le bouton du haut a un nouveau balisage (`cal-libelle-suite`), venu de `fc2a5cbf69`. `ToitureDesign.acalReviserLectureSeule.test.jsx` (2, ACAL351) : même commit (`MotifAuRepos`), la phrase « Devis accepté : lecture seule » est maintenant coupée en deux éléments ; elle est toujours écrite. Les deux tests sont à réaligner par qui a voulu ce balisage. Je n'y ai pas touché : c'est l'autre session. **La CI sera rouge tant que ce n'est pas tranché.**
