@@ -263,7 +263,7 @@ class AutresLecteursTests(_Socle, TestCase):
             self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
             self.assertFalse(VoiceMemo.objects.filter(pk=memo.pk).exists())
         fil = self._lu(self.directeur, f'{BASE}/interventions/{self.iv.id}/historique/')
-        self.assertEqual(fil.count('Mémo vocal supprimé'), 3)
+        self.assertEqual(fil.count('Mémo vocal mis à la corbeille'), 3)
 
     def test_memo_du_technicien_retouche_par_le_bureau_refus_explique(self):
         """Il l'entend encore, ne peut plus le supprimer : le 403 dit pourquoi
@@ -323,10 +323,10 @@ class AutresLecteursTests(_Socle, TestCase):
     def test_la_suppression_d_un_memo_garde_qui_quand_et_le_texte(self):
         for user, texte in ((self.tech, 'Rail coupé au bon repère.'), (self.resp, TEXTE)):
             memo = self._memo(texte, user)
-            marque = f'voicememo:{memo.pk}:transcript'
+            marque = f'voicememo:{memo.pk}:transcript:corbeille'
             self.assertEqual(self._supprimer_memo(user, memo).status_code, 204)
             ligne, = [x for x in self._lignes(self.directeur) if x['field'] == marque]
-            self.assertIn('Mémo vocal supprimé', ligne['body'])
+            self.assertIn('Mémo vocal mis à la corbeille', ligne['body'])
             self.assertIn(texte, ligne['body'])   # le Directeur lit tout
             self.assertTrue(ligne['user_nom'])
             self.assertTrue(ligne['created_at'])

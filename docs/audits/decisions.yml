@@ -10500,6 +10500,50 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, message du 27/12/2026 (« Tick at Déposé »)"
     taches: []
+  - id: D-CHL5-100
+    question: "Qui peut retirer une photo de la fiche d'un chantier (vers la corbeille) ?"
+    options:
+      - cle: directeur_admin
+        texte: "Le Directeur et l'Administrateur seulement"
+      - cle: avec_responsable
+        texte: "Le Responsable aussi"
+    reponse: directeur_admin
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep Directeur + Admin (Recommended) »)"
+    taches: []
+  - id: D-CHL5-101
+    question: "La photo libre d'une intervention et le mémo vocal sont-ils détruits ou mis à la corbeille ?"
+    options:
+      - cle: corbeille
+        texte: "Les deux partent à la corbeille, rien n'est détruit"
+      - cle: destruction
+        texte: "Ils restent réellement supprimés"
+    reponse: corbeille
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Send both to the trash (Recommended) »)"
+    taches: []
+  - id: D-CHL5-102
+    question: "Admin Ventes peut-il gérer la fiche d'un chantier ?"
+    options:
+      - cle: lecture
+        texte: "Non, lecture seule"
+      - cle: gestion
+        texte: "Oui, comme le Responsable"
+    reponse: lecture
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep read-only (Recommended) »)"
+    taches: []
+  - id: D-CHL5-103
+    question: "Comment fermer les quatre tâches non jouables sur la pile de revue (ACHT1921, ACHT1932, ACHT1940, ACHT2025) ?"
+    options:
+      - cle: prod_apres_deploy
+        texte: "Lecture seule sur l'ERP réel après le deploy du fondateur"
+      - cle: ouvertes
+        texte: "Les laisser ouvertes"
+    reponse: prod_apres_deploy
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Check on prod after deploy (Recommended) »)"
+    taches: []
   - id: D-ACAL-384
     question: "Les 12 barres mensuelles d'un devis résidentiel dont la pose n'est pas simulée"
     options:

@@ -7,6 +7,7 @@ import {
 } from '../../ui'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { formatDate } from '../../lib/format'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 
 /* ============================================================================
    « Liste froide » (fondateur, 17/11/2026) — la commerciale PREND elle-même ses
@@ -15,7 +16,8 @@ import { formatDate } from '../../lib/format'
    placer » (dossiers NON Froid). Contrat `apps/crm/contract_samples/liste_froide.json`
    (`GET`/`POST /crm/leads/liste-froide/`) : chaque chiffre de cette carte vient
    du serveur, jamais d'un recompte écran. Visible pour qui a des dossiers dans
-   le vivier (ou des appels encore ouverts) ; une lecture impossible la tait. Un
+   le vivier (ou des appels encore ouverts) ; une lecture ratée se dit et se
+   relance, un droit refusé (403) la tait. Un
    refus s'affiche SOUS le bouton qui l'a causé, jamais en toast nu.
    `onPris` : la page relit la file du jour et le contrôle après une prise.
    20/11/2026 (fondateur) — les dossiers repris d'Odoo sans responsable passent
@@ -64,16 +66,36 @@ export default function ListeFroideCard({ onPris } = {}) {
   const [saisie, setSaisie] = useState('')
   const [busy, setBusy] = useState(false)
   const [succes, setSucces] = useState('')
+  const [panne, setPanne] = useState(false)
+  const [tentative, setTentative] = useState(0)
   const { errors, setFromResponse, clearAll } = useServerFieldErrors()
 
   useEffect(() => {
     let actif = true
     crmApi.getListeFroide()
-      .then((r) => { if (actif) { setEtat(r.data); setSaisie(proposee(r.data)) } })
-      .catch(() => { if (actif) setEtat(null) })
+      .then((r) => {
+        if (actif) { setEtat(r.data); setSaisie(proposee(r.data)); setPanne(false) }
+      })
+      .catch((e) => { if (actif) setPanne(e?.response?.status !== 403) })
     return () => { actif = false }
-  }, [])
+  }, [tentative])
 
+  if (panne) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <PhoneCall className="h-4 w-4" /> Liste froide
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <BlocPanne onReessayer={() => setTentative((n) => n + 1)}>
+            La liste froide n’a pas pu être chargée.
+          </BlocPanne>
+        </CardContent>
+      </Card>
+    )
+  }
   if (!etat) return null
   const {
     restes_odoo: restes = 0,

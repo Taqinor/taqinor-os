@@ -21,6 +21,9 @@ import {
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RelanceEtapeRow from './RelanceEtapeRow'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 const [BARREAU] = exempleContrat('crm', 'relance_etape_v2', 'exemple_generique').results
 const ETAPE_DEVIS = { ...BARREAU, libelle: 'Préparer et envoyer le devis (ou fixer un rappel)' }
 const ETAPE_DEVIS_ANCIEN_LIBELLE = {

@@ -8,7 +8,7 @@ import {
 import * as guidance from './appelGuidance.js'
 import {
   SEGMENT_RESIDENTIEL, segmentLivre, guidanceAppel, messageSegmentNonLivre,
-  MESSAGE_SEGMENT_A_CONFIRMER, ORDRE_APPEL_1, BUDGET_APPEL_1,
+  MESSAGE_SEGMENT_A_CONFIRMER, ORDRE_APPEL_1,
   CLES_TOUCHES_APPEL_1, estToucheDeRappel, questionsDeLAppel, texteQuestion,
   OBJECTION_LOI_8221, OBJECTIONS,
   OBJECTION_GENERATEUR, OBJECTION_SUBVENTIONS, INTERDITS_APPEL, ISSUES_APPEL,
@@ -146,7 +146,7 @@ test('CAD162 — l\'entrée construite garde exactement la forme du contrat', ()
 })
 
 test('CAD162 — l\'appel 1 a cinq étapes, dans l\'ordre fondateur', () => {
-  assert.equal(BUDGET_APPEL_1, 5)
+  assert.equal(ORDRE_APPEL_1.length, 5)
   assert.deepEqual(ORDRE_APPEL_1.map((e) => e.etape),
     ['facture', 'ete', 'occupation', 'toit_type_bien', 'objectif'])
 })
@@ -155,7 +155,7 @@ test('CAD162 — lead vierge, appel d\'ouverture : exactement ces cinq questions
   const g = guidanceAppel(leadVierge(toucheCle('appel_ouverture')))
   assert.equal(g.phase, 'appel_1')
   assert.deepEqual(g.questions.map((q) => q.champ), CINQ)
-  assert.equal(g.questions.length, BUDGET_APPEL_1)
+  assert.equal(g.questions.length, ORDRE_APPEL_1.length)
   assert.ok(!g.questions.some((q) => q.champ === 'ownership'))
   // Le montant de l'été n'est pas une sixième question : il complète la 2e.
   assert.deepEqual(g.questions[1].complements.map((q) => q.champ), ['facture_ete'])
@@ -549,7 +549,7 @@ test('AGR418 — agricole vierge : énergie → eau → besoin → heures/distan
     'irrigation_methode',
   ])
   assert.equal(g.questions.length, 5)
-  assert.ok(g.questions.length <= BUDGET_APPEL_1)
+  assert.ok(g.questions.length <= ORDRE_APPEL_1.length)
   // Énergie actuelle inconnue : la suite dépend de la réponse — rien d'autre.
   assert.deepEqual(g.questions[0].complements, [])
   // CSV5 — la ville (ni ville ni GPS sur la fiche) clôt l'étape de l'eau.
@@ -692,7 +692,7 @@ test('CIQ420 — l\'ordre pro tient en cinq étapes à l\'appel 1 : facture, rac
   const appel1 = guidance.ORDRE_PRO.filter((e) => !e.rappelSeulement)
   assert.deepEqual(appel1.map((e) => e.etape),
     ['facture', 'raccordement', 'activite_rythme', 'surface', 'decideur'])
-  assert.equal(appel1.length, BUDGET_APPEL_1)
+  assert.equal(appel1.length, ORDRE_APPEL_1.length)
   // CIQ427 — la seule étape de plus est celle du RAPPEL (financement).
   assert.deepEqual(guidance.ORDRE_PRO.filter((e) => e.rappelSeulement).map((e) => e.etape),
     ['financement'])
@@ -955,7 +955,7 @@ test('CIQ427 — fixe + décideur vide : « whatsapp » en COMPLÉMENT de « dé
   assert.deepEqual(decideur.complements.map((q) => q.champ), ['whatsapp'])
   // Aucune sixième étape à l'appel 1.
   assert.equal(g.questions.length, 5)
-  assert.ok(g.questions.length <= BUDGET_APPEL_1)
+  assert.ok(g.questions.length <= ORDRE_APPEL_1.length)
 })
 
 test('CIQ427 — décideur « direction / associé » : contact secondaire servi, jamais « whatsapp »', () => {
