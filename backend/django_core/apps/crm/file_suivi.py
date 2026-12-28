@@ -24,6 +24,7 @@ from .cadence_filet import NOTE_RELEVE_POINT_EAU
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
     anciennete, etape_echue, etapes_en_retard, heure_passee,
+    jours_de_retard_par_etape,
 )
 from .models import LeadActivity, RelanceEtape
 from .suite_touche import est_tache, type_etape
@@ -593,6 +594,20 @@ def phrases_par_etape(contexte, etapes):
             e, maintenant, reponse=reponses.get(e.pk), devis=devis,
             jamais_ouvert=jamais)
     return phrases
+
+
+# ── L5S-202 — les jours de retard de la ligne ───────────────────────────────
+
+
+def jours_retard_par_etape(contexte, etapes):
+    """``{pk: jours de retard COMPTÉS}`` de ``etapes`` (d'une seule société),
+    0 pour une étape close ou pas en retard. La règle et son calendrier sont
+    ceux de la pastille (``controle_suivi``), lus une fois."""
+    ouvertes = [e for e in etapes if e.statut == RelanceEtape.Statut.A_FAIRE]
+    retards = jours_de_retard_par_etape(
+        ouvertes, ouvertes[0].company_id, aujourd_hui_local(),
+        memo=contexte.setdefault('_alea32_retard', {})) if ouvertes else {}
+    return {e.pk: retards.get(e.pk, 0) for e in etapes}
 
 
 # ── L5S-072 — le montant du devis, à qui peut le voir ───────────────────────

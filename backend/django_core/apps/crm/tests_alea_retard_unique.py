@@ -372,3 +372,81 @@ class ComptageCommunTests(TestCase):
             ecrans = self._ecrans()
         self.assertEqual(pastilles, 1)
         self.assertEqual(ecrans, {nom: pastilles for nom in ecrans})
+
+
+class JoursRetardServiTests(TestCase):
+    """L5S-202 — ``jours_retard`` sur chaque étape servie : LA règle
+    ``_jours_comptes``, 0 hors retard, jamais contre la pastille."""
+
+    URL = '/api/django/crm/relance-etapes/'
+
+    def setUp(self):
+        gel = frozen(MERCREDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.company = Company.objects.create(
+            nom='Retard Servi', slug='l5s202-retard')
+        CompanyProfile.objects.get_or_create(company=self.company)
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom='Commercial responsable',
+            defaults={'permissions': list(COMMERCIAL_PERMISSIONS)})
+        self.resp = User.objects.create_user(
+            username='l5s202-resp', password='x', company=self.company,
+            role=role, role_legacy='responsable')
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.resp)}')
+
+    def _lead(self):
+        return Lead.objects.create(
+            company=self.company, nom='Essai suivi 002', owner=self.resp,
+            stage=stages.CONTACTED)
+
+    def _etape(self, lead, jour, *, ordre=1, **champs):
+        return RelanceEtape.objects.create(
+            company=self.company, lead=lead, cadence='generique',
+            ordre=ordre, canal=RelanceEtape.Canal.APPEL, libelle='Appel',
+            due_date=jour, **champs)
+
+    def _servies(self, **params):
+        resp = self.api.get(self.URL, params)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return {ligne['id']: ligne
+                for ligne in resp.data.get('results', resp.data)}
+
+    def test_pastille_et_nombre_vont_ensemble(self):
+        lead = self._lead()
+        # Lundi 5 → mercredi 14 : 7 jours ouvrés, moins le 8 en congé.
+        PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.resp,
+            date_debut=datetime.date(2026, 10, 8),
+            date_fin=datetime.date(2026, 10, 8))
+        vieille = self._etape(lead, LUNDI_5)
+        recente = self._etape(lead, MARDI.date(), ordre=2)
+        du_jour = self._etape(lead, MERCREDI.date(), ordre=3)
+        close = self._etape(
+            lead, LUNDI_5, ordre=4, statut=RelanceEtape.Statut.FAIT)
+        lignes = self._servies(lead=lead.pk)
+        self.assertEqual(
+            {e.pk: lignes[e.pk]['jours_retard']
+             for e in (vieille, recente, du_jour, close)},
+            {vieille.pk: 6, recente.pk: 1, du_jour.pk: 0, close.pk: 0})
+        for ligne in lignes.values():
+            self.assertEqual(ligne['overdue'], ligne['jours_retard'] > 0)
+        self.assertEqual(
+            max(ligne['jours_retard'] for ligne in lignes.values()),
+            retard_max_par_lead(
+                [lead.pk], self.company, MERCREDI.date())[lead.pk])
+
+    def test_pas_une_requete_de_plus_par_ligne(self):
+        def mesurer(nombre):
+            for _ in range(nombre):
+                self._etape(self._lead(), LUNDI_5)
+            self._servies(scope='all')  # échauffement
+            with CaptureQueriesContext(connection) as ctx:
+                lignes = self._servies(scope='all')
+            self.assertEqual({ligne['jours_retard']
+                              for ligne in lignes.values()}, {7})
+            return len(ctx.captured_queries)
+
+        self.assertEqual(mesurer(2), mesurer(18))

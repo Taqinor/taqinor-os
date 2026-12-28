@@ -49,6 +49,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     lead_frein_principal = serializers.SerializerMethodField()
     devis_reference = serializers.SerializerMethodField()
     overdue = serializers.SerializerMethodField()
+    # L5S-202 (contrat `relance_etape_v2`, additif) — le nombre de la
+    # pastille « N j » ; 0 quand l'étape n'est pas en retard.
+    jours_retard = serializers.SerializerMethodField()
     # MRY30 — QUI a traité la touche, et QUAND. Le modèle les portait déjà
     # (`traite_par`/`traite_le`, écrits par `marquer_etape_relance`) mais rien
     # ne les servait : l'écran « Suivi des relances » montrait une touche
@@ -182,6 +185,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'phrase',
             # L5S-072 — additif (contrat `relance_etape_v2.json`).
             'devis_montant',
+            # L5S-202 — additif (contrat `relance_etape_v2.json`).
+            'jours_retard',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
@@ -361,6 +366,12 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         memo = (self.context.setdefault('_alea32_retard', {})
                 if isinstance(self.context, dict) else None)
         return etape_en_retard(obj, memo=memo)
+
+    def get_jours_retard(self, obj) -> int:
+        """L5S-202 — ``file_suivi.jours_retard_par_etape``."""
+        return self._lu_par_etape(
+            '_l5s202_retards', obj,
+            partial(file_suivi.jours_retard_par_etape, self.context))
 
     def get_traite_par_nom(self, obj) -> str:
         # `select_related('traite_par')` côté sélecteur de période : jamais
