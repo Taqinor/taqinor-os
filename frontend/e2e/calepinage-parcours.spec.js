@@ -343,8 +343,9 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   // sont) : la carte est amenée au zoom 20, centre inchangé, vue de dessus, par la sonde (même que ACAL440). ──
   await expect.poll(() => page.evaluate(() => Boolean(window.__carte440?.())), { timeout: 60_000 }).toBe(true)
   await page.evaluate(() => window.__carte440().jumpTo({ zoom: 20, pitch: 0, bearing: 0 }))
-  await expect.poll(() => page.evaluate(() => {
+  await expect.poll(() => page.evaluate(() => { // un recadrage de l'ouverture peut suivre le saut : il est alors refait
     const m = window.__carte440()
+    if (!m.isMoving() && Math.abs(m.getZoom() - 20) >= 0.01) m.jumpTo({ zoom: 20, pitch: 0, bearing: 0 })
     return !m.isMoving() && Math.abs(m.getZoom() - 20) < 0.01
   }), { timeout: 30_000 }).toBe(true)
   // La coque se met en page en plusieurs temps (bandeau, feuille, rangées) : on ne mesure la carte qu'une fois
