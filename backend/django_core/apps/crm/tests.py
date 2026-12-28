@@ -3,8 +3,10 @@ import datetime
 from unittest import expectedFailure
 
 from django.conf import settings
+from django.db import connection
 from django.utils import timezone
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -1555,6 +1557,36 @@ class TestLeadVersionDepassee(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.lead.refresh_from_db()
         self.assertEqual(r.data['lock_version'], self.lead.lock_version)
+
+    def test_budget_de_requetes_accepte_et_refuse(self):
+        """L5F-279 — surcoût fixe du verrou sur un PATCH accepté, et plafond
+        du refus 409."""
+        jumeaux = [Lead.objects.create(
+            company=self.company, nom='Jumeau', ville='Oujda',
+            telephone=f'+21266200099{i}', owner=self.masque) for i in range(2)]
+        api = self._api()
+        # Amorçage : les caches de la première requête ne comptent pas.
+        self.assertEqual(api.patch(
+            self.url, {'ville': 'Taza'}, format='json').status_code, 200)
+
+        def mesurer(lead, corps, attendu):
+            with CaptureQueriesContext(connection) as ctx:
+                r = api.patch(f'/api/django/crm/leads/{lead.pk}/', corps,
+                              format='json')
+            self.assertEqual(r.status_code, attendu, r.data)
+            return len(ctx.captured_queries)
+
+        sans = mesurer(jumeaux[0], {'ville': 'Rabat'}, 200)
+        avec = mesurer(jumeaux[1], {
+            'ville': 'Rabat',
+            'lock_version': Lead.objects.get(pk=jumeaux[1].pk).lock_version,
+        }, 200)
+        refus = mesurer(jumeaux[1], {'ville': 'Fès', 'lock_version': 0}, 409)
+        # La version coûte 4 requêtes, jamais davantage : sa lecture après
+        # validation, puis point de sauvegarde, relecture verrouillée et
+        # libération à l'écriture (``core.mixins``, commun à tout le dépôt).
+        self.assertEqual(avec, sans + 4)
+        self.assertLessEqual(refus, 20)  # 17 mesurées
 
     def test_compte_sans_pii_valeur_masquee(self):
         v0 = self.lead.lock_version
