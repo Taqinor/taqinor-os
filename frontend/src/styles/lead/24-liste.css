@@ -228,3 +228,24 @@
   }
 }
 
+
+/* ── Signes communs de la maquette (features/crm/signes/). Les variables viennent
+      de `.crm-jetons`, à poser sur l'écran qui les montre. ── */
+.sg-jr {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: var(--t-12);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--retard-fond);
+  color: var(--retard-texte);
+}
+table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
+.sg-jr-fort { background: var(--retard-fort-fond); color: var(--retard-fort-texte); }
