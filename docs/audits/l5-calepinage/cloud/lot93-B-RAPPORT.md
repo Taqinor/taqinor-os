@@ -193,7 +193,7 @@ Premier passage : 27 étapes, 6 vertes, 21 rouges. Après correction des specs, 
 | P5.5 | « Affiner ma consommation » absent de l'atelier. Cause non établie |
 | PA2.5-ACAL459, 460, 472 | des lectures répondent 404 pendant l'étape. Cause non établie (le dossier effacé trop tôt est une piste) |
 
-Vu au passage (ACAL401) : 126 panneaux dessinés et non enregistrés, et la barre dit « Aucun panneau posé ». À reproduire avant d'en faire un défaut.
+Défaut trouvé au passage et corrigé : 126 panneaux dessinés, jamais enregistrés, et la barre refusait le devis avec « Aucun panneau posé ». Elle dit maintenant « Modifications non enregistrées ». Cause : pour un dossier dont aucune pose n'a été enregistrée, le serveur ne donne aucun compte, et l'écart avec la scène n'était pas vu. Test : `EtapeResultats.test.jsx` « O-1 », compte `null`. Non rejoué à l'écran.
 
 ## Pour cloud A
 

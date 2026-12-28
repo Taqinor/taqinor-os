@@ -2358,12 +2358,12 @@ describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enre
     )
   }
 
-  it('document servi sans panneau, 5 panneaux à l’écran : « Modifications non enregistrées », jamais « ✓ Enregistré »', async () => {
-    monter({ ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 0 }, 5)
+  it.each([0, null])('document servi sans panneau (compte %s), 5 à l’écran : « Modifications non enregistrées », ni « ✓ Enregistré » ni « Aucun panneau posé »', async (compte) => {
+    monter({ ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), devis_refus_connu: null, surfaces_chiffrables: [], layout_nb_panneaux: compte }, 5)
     await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalled())
     await waitFor(() => expect(screen.getByTestId('cal-enregistrer-calepinage')).toHaveTextContent('Modifications non enregistrées'))
     expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Enregistré')
-    expect(screen.getByRole('button', { name: 'Enregistrer le calepinage' })).toBeInTheDocument()
+    expect([screen.queryByTestId('cal-devis-refus-connu-haut'), screen.getByRole('button', { name: 'Enregistrer le calepinage' }).disabled]).toEqual([null, false])
   })
 
   it('la pose à l’écran est celle du document servi : « ✓ Enregistré »', async () => {
