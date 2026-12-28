@@ -1,4 +1,4 @@
-À JUGER : tête de la branche. Suites entières ventes et calepinage en cours sur 10591a2fdb, pas encore vertes ; N1 et les tests ajoutés depuis ne sont couverts que par leurs modules (voir « Contrôle »)
+À JUGER : tête de la branche. Suites entières ventes et calepinage sur 10591a2fdb : deux parts sur quatre finies, 3 rouges propres à mon installation ; N1 et les tests ajoutés depuis ne sont couverts que par leurs modules (voir « Contrôle »)
 
 **À reprendre dans le lot 92 tout de suite : 8bb6753349 puis c164a9f685** (deux fois une ligne dans `settings/base.py`). Le seul rouge de la CI de `dev-lot92` (fcdc136b47, run 52182104667, tests serveur, part 2) est `test_all_beat_schedule_tasks_are_routed_to_scheduled_or_interactive` : ma tâche de nuit `calepinage.juger_simulations` (ACAL2173) n'avait pas de file attribuée. Après correctif : `core.tests.test_celery_task_routes`, Ran 7 tests, OK.
 
@@ -112,6 +112,25 @@ Mesuré sur la base d'essai par le vrai serveur gunicorn, `--preload`, 1 process
 - **U4** (d939a6b6a6) : le kit d'un toit incliné suit les panneaux à la révision. En pompage et C&I, la structure ne change pas, mais c'est dit : « la quantité reste à 12 alors que les panneaux passent de 12 à 16, à vérifier ».
 - **U3** : « Coffret DC 2 strings » part avec l'ancien matériel. L'article « asfsa » reste : dans le doute, la ligne reste.
 - **U1** : borne du cache des séries, ci-dessus.
+
+## Réponses du fondateur du 28/12, inscrites (90db741d4d)
+
+Documents seuls ; aucune tâche cochée. Gardes `check_decisions`, `check_acceptation`, `check_ancres_taches`, `check_taches_cablage`, `check_plan_taches_mixtes`, `check_ownership` : vertes.
+
+| Point | Où | Fait |
+|---|---|---|
+| Textes d'ACAL2024, 1612, 2025 | D-ACAL-396 | Réécrits comme proposé plus bas |
+| ACAL1951 | D-ACAL-397 | Fermée sans coche : « BLOCKED: sans objet — … remplacée par … ; ne pas construire », comme ASAV72 et AFAC35 ; « remplacée, non prouvée à l'écran » y est écrit |
+| ACAL1806 et 1839, test utilisateur | D-ACAL-398 | Clause retirée ; ce qui reste dû est écrit dans l'état de la tâche |
+| ACAL1809 | D-ACAL-328 | Confirmée |
+| ACAL1917 | D-ACAL-393 | Confirmée ; note sur la tâche, qui reste ouverte |
+| Révision, ligne en double | D-ACAL-399 | Rien à construire |
+| Écrans « à la maquette » | D-ACAL-400 | FIDÈLE seulement ; les huit lignes ne sont pas touchées |
+
+**Deux restes à trancher :**
+
+- **Test utilisateur** : la même clause est encore dans l'état d'ACAL1726, 1834, 1835, 1836, 1837 et 1838. La réponse transmise ne nommait que 1806 et 1839, je ne les ai pas touchées.
+- **ACAL2024, « Preuve en direct »** : elle demande encore une autoconsommation et une couverture « égales à celles de la fiche du lead », alors que le nouveau texte admet un écart avec une conception à batterie. Ma réécriture ne couvrait pas cette phrase.
 
 ## N1, passe de nuit des verdicts (013c55cbf1)
 
@@ -314,4 +333,6 @@ Aussi corrigé : 57a13e5e6d, mon correctif R1 ajoutait un 26e fichier de `ventes
 
 - **Sur 10591a2fdb** : `apps.crm` entière, 6 128 tests, un seul rouge (`test_aucune_migration_en_attente`, migrations désactivées dans mon installation). Modules de W2 : `test_conception_lead` 219 OK ; `test_pv78_conception_lead`, la classe rouge au premier passage (j'avais modifié un fichier pendant l'exécution) rejouée seule : 19 OK.
 - **Depuis 10591a2fdb**, modules rejoués verts : `test_calx390_budgets_requetes` (51 tests, N1 compris), `test_acal_ecart_devis`, `test_calx195_validation`, `test_acal_regle_de_copie` (187 ensemble).
-- **En cours, pas encore de résultat** : les suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb.
+- **Suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb**, en quatre parts ; deux finies, deux en cours, sans résultat :
+  - une part : Ran 5423 tests, OK ;
+  - une part : Ran 5777 tests, **1 échec, 2 erreurs**, déjà connus comme propres à mon installation : `test_render_html_for_identique_au_golden`, et `MigrationRecalculTest` deux fois (« Node … not a valid node »).
