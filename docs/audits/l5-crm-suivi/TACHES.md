@@ -1810,3 +1810,10 @@ Mesures prises au navigateur sur `/crm/cockpit`, `/crm/relances`, `/crm/cockpit-
   Fini quand : « jeudi 26 novembre 2026 » (année montrée dès que ce n'est pas l'année en cours ou que la date a plus de 30 jours) ; une seule mention de retard par ligne, qui dit depuis combien de jours ouvrés. Preuve : test écran.
 
 Vu et déjà couvert, rien d'ajouté : le Directeur lit « Vous ne dirigez aucune équipe commerciale » sur `/crm/cockpit-equipe` (L5S-099, EX-78) ; deux étapes du même lead sur deux lignes (refonte de la file, maquette) ; pas de note dans « Reporter » (L5S-047).
+
+### Demande de la session « fiche » (28/12) : rendre les relances après un « Annuler » du passage en Froid
+
+- [ ] **L5S-229** Fonction de la cadence `rouvrir_touches_arretees(lead, user, *, motif, depuis)` (nom et forme à la main de la file serveur), appelée par la session « fiche » pour sa tâche L5F-274 (décision de Reda du 27/12 : « Annuler » après un passage en Froid rend l'étape, le motif ET les relances prévues).
+  À faire : remet « à faire » les étapes annulées pour ce motif depuis l'instant donné, sauf celles traitées à la main entre-temps ; vide leur note et leur date de traitement ; recale la file ; écrit une note système ; respecte l'unicité par barreau ; rend aussi `relance_date` ; renvoie ce qu'elle a rouvert. Exposée par `services.py` de la cadence, filtrée par société.
+  Fini quand : test serveur : passage en Froid puis annulation → mêmes étapes, mêmes dates et même `relance_date` qu'avant ; une étape traitée à la main entre-temps reste traitée ; deux appels de suite ne créent aucun doublon ; une autre société ne rouvre rien. Preuve : test serveur. PR : la PR serveur qui suit celle des dix-sept lots (avec SS17 et L5S-222). Prévenir « fiche » à la fusion.
+- À venir de « fiche » (L5F-282) : une écriture directe en base dans un fichier de la cadence ne fait pas monter `lock_version` et contourne le refus d'enregistrer sur une version dépassée (décision de Reda du 28/12, L5F-279). Ligne exacte attendue ; tâche à créer à sa réception.
