@@ -18,7 +18,8 @@ import {
 // spinner discret jusqu'à 500ms, puis un squelette au-delà.
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import ArchivedSearchHint from './ArchivedSearchHint'
-import { filtresAffiches, libelleVue } from './vuesLeads'
+import { filtresAffiches, libelleVue, listeEstComplete } from './vuesLeads'
+import { NombresExacts } from './nombresExacts'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
@@ -376,10 +377,11 @@ export default function LeadsPage() {
   )
   // L5F-108 — toute AUTRE panne à la première lecture garde la page : recherche, sélecteur de vue et « + Nouveau
   // lead » restent. Seuls les comptes et la zone de vue laissent la place au message : aucun nombre n'est connu.
+  const complet = listeEstComplete({ leadsParams, fetchLeadsInFlight, leadsError })
   // L5F-165 — ce que la vue masque, dit au pied (au téléphone, en tête).
   const masquees = (
     <FichesMasquees view={view} filters={filters} setFilters={setFilters} leads={kpiPool}
-      myUsername={currentUser?.username} complet={leadsParams != null && !fetchLeadsInFlight}
+      myUsername={currentUser?.username} complet={complet}
       court={isMobile} hote={isMobile && view === 'liste' ? titreHote : null} />
   )
 
@@ -390,11 +392,13 @@ export default function LeadsPage() {
     <div
       className={`page lp-page crm-jetons${boardFullscreen ? ' lp-page--fullscreen' : ''}`}
       data-view={view}
+      data-nombres={complet ? undefined : 'inconnus'}
     >
+      <NombresExacts.Provider value={complet}>
       <BarreLeads
         activeViewName={activeViewName} error={error} savedViews={savedViews}
         choisirFiltres={choisirFiltres} menuListes={menuListes}
-        listeComplete={leadsParams != null && !fetchLeadsInFlight}
+        listeComplete={complet}
         applySavedView={applySavedView} saveCurrentView={saveCurrentView} moveSavedView={moveSavedView}
         deleteSavedView={deleteSavedView} buildShareUrl={buildShareUrl} verifierVues={verifierVues}
         erreurVues={erreurVues} filters={filters} setFilters={setFilters} leads={leads} isMobile={isMobile}
@@ -489,7 +493,7 @@ export default function LeadsPage() {
         <Suspense fallback={<div className="lp-view-loading"><Spinner /> Chargement de la vue…</div>}>
           {view === 'liste' && (
             <ListView {...viewProps} filtres={filtresVus} ficheOuverte={Boolean(fiche)} piedHote={piedHote}
-              listeComplete={leadsParams != null && !fetchLeadsInFlight}
+              listeComplete={complet}
               razTri={razTri} onTriColonne={setColonneTriee} hoteMention={setTitreHote} />
           )}
           {view === 'calendrier' && <CalendarView {...viewProps} />}
@@ -609,6 +613,7 @@ export default function LeadsPage() {
           icon={<Plus className="size-5" aria-hidden="true" />}
           onClick={openNew} />
       )}
+      </NombresExacts.Provider>
     </div>
   )
 }

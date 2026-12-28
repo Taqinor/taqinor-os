@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import { isPerdu, latestDevisTotal, formatMAD } from '../../../features/crm/stages'
 import { filtrerLeads } from './vuesLeads'
+import { NombresExacts } from './nombresExacts'
 import { useProbabilitesEtape, ponderer } from './useProbabilitesEtape'
 
 // LB51 — le total Pipeline devient un TEXTE discret (blueprint cockpit,
@@ -11,6 +12,7 @@ import { useProbabilitesEtape, ponderer } from './useProbabilitesEtape'
 // par CSS (reste lisible dans le panneau Filtres mobile + les en-têtes
 // kanban).
 export default function PipelineTotal({ leads, filters, myUsername }) {
+  const exact = useContext(NombresExacts)
   const probas = useProbabilitesEtape()
   const { brut, pondere } = useMemo(() => {
     const pool = filtrerLeads(leads, filters, { myUsername }).filter((l) => !isPerdu(l))
@@ -22,6 +24,7 @@ export default function PipelineTotal({ leads, filters, myUsername }) {
     }
   }, [leads, filters, myUsername, probas])
 
+  if (!exact) return null
   return (
     <span
       className="lp-pipeline-total num"

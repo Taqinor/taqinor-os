@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useContext, useMemo } from 'react'
 import { Button } from '../../../ui'
 import { filtrerLeads, VUES_URGENCE } from './vuesLeads'
+import { NombresExacts } from './nombresExacts'
 
 // L5F-163 — LA rangée des vues : les vues d'urgence puis « Mes leads ». Une
 // vue ne porte un nombre que s'il est exact (`comptes`, voir vuesLeads.js).
@@ -34,6 +35,7 @@ export function RangeeVues({ filters, comptes, onVue, onMesLeads, cles, mesLeads
 // Les filtres rapides qui ne sont pas des vues : rangés en tête du panneau
 // « Filtres ». Chacun lit et écrit le même état `filters` que le reste.
 export default function QuickFilterChips({ leads, filters, setFilters, myUsername }) {
+  const exact = useContext(NombresExacts)
   const countWith = useCallback((overrides) => filtrerLeads(
     leads, { ...filters, ...overrides }, { myUsername },
   ).length, [leads, filters, myUsername])
@@ -88,7 +90,7 @@ export default function QuickFilterChips({ leads, filters, setFilters, myUsernam
           onClick={c.onClick}
         >
           {c.label}
-          {c.count > 0 && <span className="count-badge">{c.count}</span>}
+          {exact && c.count > 0 && <span className="count-badge">{c.count}</span>}
         </Button>
       ))}
     </div>

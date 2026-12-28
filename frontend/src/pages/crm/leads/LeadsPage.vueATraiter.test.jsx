@@ -132,3 +132,46 @@ describe('une recherche sous « À traiter » porte sur tous les leads chargés'
     await waitFor(() => expect(params().get('vue')).toBe('a_traiter'))
   })
 })
+
+describe('une liste pas entièrement lue n’affiche aucun nombre', () => {
+  // Page 1 lue (deux leads sur quatre annoncés), page 2 en panne ou sans réponse.
+  const page2 = (reponse) => crmApi.getLeads.mockImplementation(({ page } = {}) => (
+    page > 1 ? reponse() : Promise.resolve({ data: {
+      ...LISTE, count: 4, next: 'page=2', results: [lead(1, 'Alpha'), lead(2, 'Bravo')],
+    } })
+  ))
+  const panne = () => Promise.reject(Object.assign(new Error('panne'), { response: { status: 500 } }))
+  const jamais = () => new Promise(() => {})
+  const sansNombre = async () => {
+    await montre('Alpha')
+    await waitFor(() => expect(crmApi.getLeads.mock.calls.length).toBeGreaterThan(1))
+    expect(document.querySelectorAll(
+      '.lp-puce-n, .kb-col-count, .kb-col-retard, .kb-col-money, .lp-pipeline-total, .lv-titre-n',
+    )).toHaveLength(0)
+    expect(screen.queryByLabelText(/^Étape .* — \d+ lead/)).toBeNull()
+  }
+
+  it.each([['en panne', panne], ['encore en route', jamais]])(
+    'page 2 %s : ni vues, ni colonnes, ni bandes', async (_cas, reponse) => {
+      page2(reponse)
+      installerShimsJsdom({ pointerCapture: true })
+      monter()
+      await sansNombre()
+    },
+  )
+
+  it('page 2 en panne : les titres de la liste se lisent sans nombre', async () => {
+    page2(panne)
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: '/crm/leads?view=liste&tri=urgence' })
+    await montre('Alpha')
+    await screen.findAllByText('Rien de prévu', { selector: '.lv-etat' })
+    await sansNombre()
+  })
+
+  it('liste entièrement lue : les nombres sont là', async () => {
+    await ouvrir()
+    expect(rangee().getByRole('button', { name: /^À traiter/ })).toHaveTextContent('À traiter 1')
+    expect(document.querySelectorAll('.kb-col-count').length).toBeGreaterThan(0)
+  })
+})

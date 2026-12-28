@@ -1,7 +1,7 @@
 // Vue kanban des leads CRM : une colonne par étape active et une bande étroite
 // pour « Signé » et « Froid » (étapes lues dans stages.js), glisser-déposer
 // via @dnd-kit/core. Le parent gère l'optimistic update : on ne mute rien.
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState, useContext } from 'react'
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
 import { ChevronDown, ChevronRight, LayoutGrid, X } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
@@ -29,6 +29,7 @@ import { useProbabilitesEtape, ponderer } from '../useProbabilitesEtape'
 import EtatVideVueLeads from './EtatVideVueLeads'
 import { useDeplacementKanban } from './useDeplacementKanban'
 import { groupeUrgence } from './groupesUrgence'
+import { NombresExacts } from '../nombresExacts'
 import { comparerProchaineAction } from './prochaineActionListe'
 import { filtrerLeads } from '../vuesLeads'
 
@@ -117,6 +118,11 @@ const DraggableCard = memo(function DraggableCard({
 const CARTES_AU_REPOS = 5
 const CARTES_AU_REPOS_FENETRE_BASSE = 4
 
+const libelleSuivantes = (restants, exact) => {
+  if (!exact) return 'Voir les suivantes'
+  return restants === 1 ? 'Voir la suivante' : `Voir les ${restants} suivantes`
+}
+
 // Les retards d'abord ; avec le tri « la plus urgente d'abord », tout l'ordre
 // d'urgence. Le tri est stable : à rang égal l'ordre choisi est gardé.
 const ordonnerColonne = (leads, tri) => [...leads].sort(tri === 'urgence'
@@ -136,6 +142,9 @@ const ordonnerColonne = (leads, tri) => [...leads].sort(tri === 'urgence'
 // reste une zone droppable à part entière (surbrillance `kb-over` incluse).
 function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.key })
+  const exact = useContext(NombresExacts)
+  const nom = exact
+    ? `Étape ${col.label} — ${col.count} lead${col.count === 1 ? '' : 's'}` : `Étape ${col.label}`
   // Prévisionnel pondéré : total devis × probabilité SERVIE de l'étape (AANA67).
   const probas = useProbabilitesEtape()
   const forecast = ponderer(probas, col.key, col.totalDevis)
@@ -149,14 +158,14 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
     collapsed && bande && 'kb-col-bande',
   ].filter(Boolean).join(' ')
   // « N en retard » : la règle de la vue « En retard », comptée sur la colonne.
-  const enRetard = HORS_URGENCE.includes(col.key)
+  const enRetard = !exact || HORS_URGENCE.includes(col.key)
     ? null : col.leads.filter((l) => groupeUrgence(l) === 'retard').length
   if (collapsed && bande) {
     const libelle = `${col.label}, hors de cette liste, ouvrir`
     return (
       <section
         ref={setNodeRef}
-        aria-label={`Étape ${col.label} — ${col.count} lead${col.count === 1 ? '' : 's'}`}
+        aria-label={nom}
         className={sectionClassName}
       >
         <button
@@ -164,12 +173,12 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
           className="kb-col-bande-btn"
           aria-expanded="false"
           aria-label={libelle}
-          aria-describedby={`kb-bande-${col.key}`}
+          aria-describedby={exact ? `kb-bande-${col.key}` : undefined}
           title={libelle}
           onClick={onToggleCollapse}
         >
           <span className="kb-col-title">{col.label}</span>
-          <span className="kb-col-count" id={`kb-bande-${col.key}`}>{col.count}</span>
+          {exact && <span className="kb-col-count" id={`kb-bande-${col.key}`}>{col.count}</span>}
           <span className="kb-col-bande-fleche" aria-hidden="true"><ChevronRight size={16} /></span>
         </button>
       </section>
@@ -178,7 +187,7 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   return (
     <section
       ref={setNodeRef}
-      aria-label={`Étape ${col.label} — ${col.count} lead${col.count === 1 ? '' : 's'}`}
+      aria-label={nom}
       className={sectionClassName}
       style={{ '--kb-accent': col.color }}
     >
@@ -198,7 +207,7 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
             />
           </button>
           {!collapsed && <span className="kb-col-title">{col.label}</span>}
-          <span className="kb-col-count">{col.count}</span>
+          {exact && <span className="kb-col-count">{col.count}</span>}
         </div>
         {!collapsed && enRetard != null && <span className="kb-col-retard">{enRetard} en retard</span>}
         {/* LB9 — une SEULE rangée « total MAD · Prév. pondéré » (au lieu de
@@ -206,7 +215,7 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
             la table SERVIE (useProbabilitesEtape — jamais une table locale).
             APX6 — la somme porte explicitement `.num` (typographie de données)
             et s'aligne à DROITE de l'en-tête. */}
-        {!collapsed && col.totalDevis > 0 && (
+        {exact && !collapsed && col.totalDevis > 0 && (
           <span
             className="kb-col-money num"
             title={probas
@@ -283,6 +292,7 @@ export default function KanbanView({
   // usePanScroll.js) : ref à poser sur `.kb-board`, aucun autre câblage —
   // le hook attache lui-même ses écouteurs natifs pointerdown/move/up/cancel.
   const boardRef = usePanScroll()
+  const nombresExacts = useContext(NombresExacts)
   /* PHYSIQUE TACTILE (B1/B2) — deux défauts du TouchSensor, corrigés ensemble.
      B2 : `{ delay: 150, tolerance: 8 }` armait un drag pendant un scroll LENT
      (150 ms de contact, 8 px de tolérance : un pouce qui démarre doucement
@@ -525,7 +535,7 @@ export default function KanbanView({
                   ))}
                   {restants > 0 && (
                     <button type="button" className="kb-voir-suivantes" onClick={() => voirSuivantes(col.key)}>
-                      {restants === 1 ? 'Voir la suivante' : `Voir les ${restants} suivantes`}
+                      {libelleSuivantes(restants, nombresExacts)}
                     </button>
                   )}
                 </>

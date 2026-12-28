@@ -116,6 +116,12 @@ const couvre = (charges, voulu) => {
   return charges !== 'seuls'
 }
 
+/** La seule réponse à « la liste est-elle entièrement chargée ? » : toutes les
+    pages lues AVEC SUCCÈS. Sinon aucun nombre de leads ne s'affiche. */
+export const listeEstComplete = ({ leadsParams, fetchLeadsInFlight, leadsError }) => (
+  leadsParams != null && !fetchLeadsInFlight && !leadsError
+)
+
 /**
  * LES NOMBRES DE LA PAGE, tous lus ici : `{ a_traiter, retard, jour, rien,
  * plus, mesLeads, sans_responsable, tous, signes, froid, archives }`. Chaque

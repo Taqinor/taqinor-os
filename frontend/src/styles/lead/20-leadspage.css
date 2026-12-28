@@ -383,3 +383,7 @@
   .lp-page .lp-vues .fb-bar > button { padding: 0 10px; }
   .vs-group button { padding: 0 9px; gap: 6px; }
 }
+
+/* Liste pas entièrement lue : les titres de groupe d'étape du tableau ne
+   montrent ni nombre ni total (un nombre est exact ou n'est pas affiché). */
+.lp-page[data-nombres='inconnus'] :is(.lv-group-count, .lv-group-total) { display: none; }
