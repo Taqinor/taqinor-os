@@ -458,6 +458,33 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertIn('{:,} · {:,}'.format(sans, avec).replace(',', ' '), texte)
         self.assertEqual(lues['saisie'][0], (10289, 10289))
 
+    def test_l93f19_un_devis_signe_reimprime_la_production_unique_qu_il_portait(self):
+        """L93F-19 — règle du fondateur (21/12) : les envoyés se corrigent, les signés jamais. Le même devis, envoyé,
+        dit une production par option ; signé, il réimprime la production unique d'avant, au PDF, dans les données
+        servies et sur la page du client."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            geler_document_engage(devis, self.user, statut=Devis.Statut.ENVOYE)
+            etude = Devis.objects.get(pk=devis.pk).etude_params
+            lues = {}
+            for statut in ('envoye', 'accepte'):
+                Devis.objects.filter(pk=devis.pk).update(
+                    statut=statut,
+                    etude_params=dict(etude, production_annuelle=10289, production_source='calepinage'))
+                servi, donnees, texte, _editeur = lire()
+                page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()['quote']
+                lues[statut] = {(lu['prod_kwh_sans'], lu['prod_kwh_avec']) for lu in (servi, donnees, page)}
+                deux = re.search(r'([\d ]+) · ([\d ]+)\s*kWh', re.sub(r'[\u202f\xa0]', ' ', texte))
+                lues[statut, 'pdf'] = deux and tuple(int(n.replace(' ', '')) for n in deux.groups())
+        self.assertEqual((lues['envoye'], lues['envoye', 'pdf']), ({(10289, 5581)}, (10289, 5581)))
+        self.assertEqual((lues['accepte'], lues['accepte', 'pdf']), ({(5581, 5581)}, None))
+
     def test_l93f18_envoye_avec_l_etude_d_une_autre_puissance_aucune_economie_jamais_un_forfait(self):
         """L93F-18 — un devis ENVOYÉ avant la correction, dont l'étude rangée décrit encore 8 panneaux sans batterie :
         ni les données servies, ni le PDF, ni la page du client n'impriment le forfait de repli (4 962 MAD/an).

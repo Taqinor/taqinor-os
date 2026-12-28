@@ -22,7 +22,7 @@ import contextvars
 import logging
 
 from apps.ventes.domain.reglages_figes_lecture import reglages_figes
-from apps.ventes.horaire.etude_du_rendu import etude_du_rendu, options_a_etude_perimee
+from apps.ventes.horaire.etude_du_rendu import etude_du_rendu, garde_ce_qui_est_signe, options_a_etude_perimee
 from core.money import quantize_mad
 
 from .montants import arrondi_affichage  # D-ENF-ARRONDI-PDF — moitié vers le haut (niveau 6)
@@ -706,8 +706,8 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
         # vaut pour les deux options (comme les économies d'étude juste en
         # dessous). Sans ce réalignement, le une-page aurait pu servir une
         # production dérivée pendant que la page 1 sert celle de l'étude.
-        # L93F-19 — celle du CALEPINAGE n'est pas une saisie : deux tailles gardent chacune la leur.
-        if not _prod_du_calepinage:
+        # L93F-19 — celle du CALEPINAGE n'est pas une saisie : chaque taille garde la sienne (sauf devis signé).
+        if not _prod_du_calepinage or garde_ce_qui_est_signe(devis):
             prod_kwh_sans = prod_kwh_avec = roi["prod_kwh"]
         # ── QJR410 (a) / S8-F6 — LE CHIFFRE DÉCRIT L'OPTION QUE LE DOCUMENT
         # TITRE ────────────────────────────────────────────────────────────
