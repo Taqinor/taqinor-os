@@ -10,8 +10,6 @@ lui-même n'ajoute rien à vérifier ici : il délègue à ``core.pdf.render_pdf
 Run :
     python manage.py test apps.calepinage.tests.test_cal171_planche -v2
 """
-import math
-
 from django.test import SimpleTestCase
 
 from apps.calepinage.services.planche import (
@@ -407,41 +405,15 @@ class EmpriseVraieDesModulesTest(SimpleTestCase):
             geometrie_de_planche(_layout_de_48_modules('portrait')))
         self.assertNotIn('r="0.7"', svg)
         self.assertNotIn('orientation non enregistrée', svg)
-        svg = svg_de_planche(geometrie_de_planche(_layout_de_48_modules('diagonale')))
-        self.assertIn('r="0.7"', svg)
-        # R3-21 : la légende est coupée à la largeur du bandeau. ACAL1834 : aucun geste, le dossier peut être figé.
-        for morceau in ('Module posé — orientation non', 'enregistrée (figuré par son centre)'):
-            self.assertIn(morceau, svg)
-        self.assertNotIn('ouvrir et enregistrer', svg)
-
-    def test_acal1834_un_ancien_calepinage_sans_pose_dessine_ses_panneaux(self):
-        """La pose non enregistrée est MESURÉE sur l'écart des voisins de rangée ; sans voisin, ou avec un écart
-        que deux poses expliquent, rien n'est conclu."""
-        from apps.calepinage.services.planche_mentions import pose_mesuree
-
         layout = _layout_de_48_modules('portrait')
-        attendu = geometrie_de_planche(layout)['pans'][0]
         del layout['zones'][0]['geometry']['panelOrientation']
-        geometrie = geometrie_de_planche(layout)
-        pan = geometrie['pans'][0]
-        self.assertEqual([coins_du_module(pan, c) for c in pan['modules']],
-                         [coins_du_module(attendu, c) for c in attendu['modules']])
-        self.assertNotIn('r="0.7"', svg_de_planche(geometrie))
-
-        def lue(pas_u, pas_f, module, colonnes=3, azimut=200.0, pente=10.0):
-            az = math.radians(azimut)
-            return pose_mesuree([(-math.cos(az) * i * pas_u + math.sin(az) * j * pas_f,
-                                  math.sin(az) * i * pas_u + math.cos(az) * j * pas_f)
-                                 for i in range(colonnes) for j in range(2)], azimut, pente, module)
-
-        grand, demi = (2.384, 1.303), (2.278, 1.134)
-        self.assertEqual(lue(1.323, 3.6, grand), 'portrait')
-        self.assertEqual(lue(2.404, 2.0, grand), 'landscape')
-        self.assertIsNone(lue(2.646, 3.6, grand))  # une colonne sur deux
-        self.assertIsNone(lue(1.323, 3.6, grand, colonnes=1))
-        self.assertEqual(lue(1.154, 3.4, demi), 'portrait')
-        self.assertEqual(lue(2.298, 1.7, demi), 'landscape')
-        self.assertIsNone(lue(2.308, 3.4, demi))  # paysage, ou portrait une colonne sur deux
+        svg = svg_de_planche(geometrie_de_planche(layout))
+        self.assertIn('r="0.7"', svg)
+        # R3-21 : la légende est coupée à la largeur du bandeau.
+        for morceau in ('Module posé — orientation non',
+                        'enregistrée (figuré par son centre) ;',
+                        'ouvrir et enregistrer le calepinage'):
+            self.assertIn(morceau, svg)
 
 
 # ── ACAL603 — les cotes générales mesurent le TOIT seul ─────────────────────

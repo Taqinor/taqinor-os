@@ -520,19 +520,6 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
     expect(screen.queryByTestId('csch-bloc-batterie')).toBeNull()
   })
 
-  // ACAL1806 (Q2) — la maquette dit à quoi sert chaque organe ; son calibre servi reste au survol et dans le schéma détaillé.
-  it('ACAL1806 — coffrets : le rôle de l’organe comme la maquette, le calibre servi au survol', async () => {
-    servir()
-    const options = exempleContrat('ventes', 'schema_electrique').schema_electrique.options
-    calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: { ...sld(), schema_electrique: structuredClone(options.sans_batterie) } })
-    rendre()
-    const blocs = await screen.findByTestId('csch-blocs')
-    const ecrits = [...blocs.querySelectorAll('text')].map((n) => n.textContent)
-    for (const mot of ['protège de la foudre', 'coupe les panneaux', 'calibre : note de calcul']) expect(ecrits.join(' ')).toContain(mot)
-    expect(ecrits.join(' ')).not.toMatch(/kA|1000 V DC/)
-    expect([...blocs.querySelectorAll('title')].map((n) => n.textContent)).toContain('Sectionneur : 1000 V DC · 32 A')
-  })
-
   // ACAL1831 — sections et longueurs de câble (mm² · m) : `schema_electrique.liaisons` les sert par côté (null quand aucun
   // cheminement n'est tracé, `core/electrique/schema_electrique.py::_liaison`). Servies : écrites ; absentes : dit en clair.
   it('ACAL1831 — liaisons non servies : le panneau dit que sections et longueurs ne sont pas calculées et ouvre « Cheminement & câbles »', async () => {
@@ -1047,21 +1034,6 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(max.nextElementSibling).toBe(commune)
     expect(screen.queryByTestId('cal-panneaux-part-omise-facture')).toBeNull()
     expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
-  })
-
-  it('L93J (ACAL1835) — tablette : une seule ligne sous les cartes, la phrase entière au toucher', async () => {
-    vi.stubGlobal('matchMedia', (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} }))
-    try {
-      constructeur()
-      const cible = cibleServie('exemple_cible_couverture_omise')
-      const motif = cible.cible_factures.couverture_pct.motif
-      ouvrir(cible, Promise.resolve({ data: { ...couvertureServie('exemple_couverture_omise'), motif } }))
-      const commune = await screen.findByTestId('cal-panneaux-part-omise-commune')
-      expect(commune.tagName).toBe('DETAILS')
-      expect(commune).not.toHaveAttribute('open')
-      expect(commune.querySelector('summary')).toHaveTextContent(/^Part de la consommation non calculée : pourquoi \?$/)
-      expect(commune.querySelector('p').textContent.toLowerCase()).toContain(motif.toLowerCase())
-    } finally { vi.unstubAllGlobals() }
   })
 
   // ACAL1917 (rejeu) — rechargée pendant la simulation, ou simulation en attente d'un matériel : le serveur omet la part

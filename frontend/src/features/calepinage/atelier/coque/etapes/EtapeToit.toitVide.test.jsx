@@ -366,11 +366,10 @@ describe('P89-9 — tablette : les commandes secondaires de l’étape Panneaux 
       const puce = within(within(surCarte).getByTestId('cal-sur-carte-resume'))
       expect(screen.queryByTestId('cal-panneaux-sens-pose')).toBeNull()
       expect(puce.queryAllByRole('button', { name: 'Pourquoi ce chiffre ?' })).toHaveLength(0)
-      // L93K (ACAL1835) — sans avis à dire, aucune commande sur la bande : l'origine des chiffres est dans le même « Plus ».
-      expect(surCarte.querySelector('.cal-pan-puce-sources')).toBeNull()
-      fireEvent.click(screen.getByText('Plus : sens de pose, disposition, chiffres'))
+      fireEvent.click(puce.getByText('Plus : d’où viennent ces chiffres ?'))
+      expect(puce.getAllByRole('button', { name: 'Pourquoi ce chiffre ?' }).length).toBeGreaterThan(1)
+      fireEvent.click(screen.getByText('Plus : sens de pose et disposition'))
       const disposition = within(screen.getByTestId('cal-panneaux-disposition'))
-      expect(disposition.getAllByRole('button', { name: 'Pourquoi ce chiffre ?' }).length).toBeGreaterThan(1)
       expect(disposition.getByTestId('cal-panneaux-sens-pose')).toHaveTextContent('Paysage')
       expect(disposition.getByRole('button', { name: 'Retirer un panneau' })).toBeInTheDocument()
     } finally { window.matchMedia = avant }

@@ -1763,7 +1763,7 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
     with transaction.atomic():
         resultat = sync_devis_from_layout(devis, layout, user, designations=designations)
         exiger_le_choix(devis, resultat, libre=forcer_etudes)
-        exiger_le_compte(devis, layout, confirme=bool((designations or {}).get('apercu_confirme')))
+        exiger_le_compte(devis, layout, confirme=bool((designations or {}).get('apercu_confirme')), libre=forcer_etudes)
         attente = attente_de_l_apercu(devis, layout, designations, resultat)
         if attente:
             transaction.set_rollback(True)

@@ -57,7 +57,7 @@ from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
     _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _modules_sur_la_feuille, _noms_des_obstacles,
-    annoter_degagements, legende_au_centre, place_de_la_fleche, pose_mesuree, puissance_du_pan,
+    annoter_degagements, legende_au_centre, place_de_la_fleche, puissance_du_pan,
     _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation, _versants_est_ouest)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
@@ -412,8 +412,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
                 else _nombre(zone.get('pitchDeg'))),
             'modules': modules,
             'reperes_modules': reperes,
-            # ACAL601 — la pose DÉCLARÉE, sinon MESURÉE sur les rangées (ACAL1834, plus bas) ;
-            # ``None`` : le module reste figuré par son centre.
+            # ACAL601 — la pose DÉCLARÉE (``None`` si absente ou inconnue :
+            # le module reste alors figuré par son centre).
             'orientation_modules': _POSE_DECLAREE.get(lu['pose']) if lu else (
                 geometrie.get('panelOrientation')
                 if geometrie.get('panelOrientation') in MODES_DE_POSE
@@ -427,8 +427,6 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
             'existant': zone.get('existant') is True,
             'annee_mise_en_service': _annee(zone.get('anneeMiseEnService')),
         }
-        if 'panelOrientation' not in geometrie:
-            pan['orientation_modules'] = pose_mesuree(modules, pan['azimut_deg'], pan['pente_deg'], pan['module_m'])
         # R92-14 — une pose est-ouest s'écrit par versant, jamais « azimut 90° ».
         versants = _versants_est_ouest(roof_layout, zone)
         if versants:

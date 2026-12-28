@@ -343,9 +343,8 @@ const calepinageApi = {
     declencherDocument: (endpoint, params, options) => api.post(endpoint, null, { params, ...options }), // ACAL
     // ACAL223 — l'aperçu HTML EXACT d'une pièce (`apercu-document?code=&langue=`), texte brut.
     // Réponse text/html décrite par contract_samples/calepinage_apercu_document.json (ENF15).
-    // L93J (ACAL1726) — `options` : le délai des documents ; la coupure générale à 20 s passait pour une page illisible.
-    apercuDocument: (id, code, params, options) => api.get(`${pivot(id)}apercu-document/`, // ACAL
-      { ...options, responseType: 'text', params: { code, ...params } }),
+    apercuDocument: (id, code, params) => api.get(`${pivot(id)}apercu-document/`, // ACAL
+      { responseType: 'text', params: { code, ...params } }),
     // ACAL23 — contrat calepinage_layout_section.json (ACAL1/ACAL22). L'écriture COMPLÈTE
     // porte l'empreinte « document » lue au boot (ou rendue par la dernière écriture) dans
     // l'en-tête If-Match : un document modifié ailleurs répond 409 `document_modifie`, rien

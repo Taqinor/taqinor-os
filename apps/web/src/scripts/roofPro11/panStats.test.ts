@@ -253,25 +253,6 @@ describe('ACAL1404 — pan existant rouvert : case, année, cotes, liste', () =>
   });
 });
 
-// L93J (ACAL1286, CALX130) — la phrase des cotes remplaçait le message du geste (« Sommet inséré sur le côté… ») à chaque rendu.
-it('pan à cinq côtés : la raison des cotes grisées se lit près des champs, jamais à la place du message du geste', () => {
-  const g = globalThis as unknown as { document?: Document };
-  const avant = g.document;
-  g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="rp9-areas-list"></ul></div></body>').window.document;
-  try {
-    const [a, b, ...reste] = rectRing(9, 7);
-    const pan = zone('area-1', { vertices: [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 3e-5], b, ...reste], roofType: 'flat' });
-    const ctx = { ...ctxDeBase([pan]), vertices: pan.vertices, closed: true, activeArea: () => pan,
-      liveResult: { winner: { placedCount: 10, kwc: 7.2, annualKwh: 12000, savingsLow: 1, savingsHigh: 2 }, target: 12000 }, shadeAnnualFactor: 1, horizonAnnualFactor: 1,
-      dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('rp9-areas-list') } } as unknown as Ctx;
-    const etats: string[] = [];
-    createZones(ctx, { setStatus: (t: string) => { etats.push(t); } }).renderAreasPanel();
-    const raison = document.getElementById('rp9-pan-geometry-erreur')!;
-    expect([raison.hidden, raison.textContent]).toEqual([false, 'Zone 1 : la saisie largeur/longueur ne s’applique qu’à un pan à 4 côtés. La rotation, elle, reste disponible.']);
-    expect(etats).toEqual([]);
-  } finally { g.document = avant; }
-});
-
 // ACAL1404 clause 5 — dimensions relues, liste des pans visible, case décochable, sur un pan rouvert « existant ».
 describe('ACAL1404 c5 : réouverture d’un pan existant — dimensions, liste, case', () => {
   it('ACAL1404 c5 : dimensions du toit relues (9 × 7 m), ligne de la liste « Existant 2019 », case décochable', () => {

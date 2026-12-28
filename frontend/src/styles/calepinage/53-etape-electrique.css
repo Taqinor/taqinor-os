@@ -98,7 +98,7 @@
 .cel-pret-tete h2 { margin: 0; font: 600 0.9375rem var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
 .cel-pret-badge {
   display: inline-flex;
-  box-sizing: border-box; max-width: 100%; /* L94 (M1) — « …, dont 1 bloquant » : passe à la ligne plutôt que de toucher le bord de la carte */
+  white-space: nowrap; /* B44 — « N points à régler (électrique) » : une ligne, sous le titre quand la carte est étroite */
   align-items: center;
   gap: 6px;
   padding: 3px 10px;

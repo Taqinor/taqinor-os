@@ -101,7 +101,6 @@ function lirePage({ blocs, cote, sel }) {
     const cs = getComputedStyle(el)
     if (cs.visibility === 'hidden' || cs.display === 'none') return false
     if (cs.display === 'contents') return true
-    if (el.checkVisibility && !el.checkVisibility()) return false // contenu d'un menu replié (`<details>` fermé) : pas à l'écran
     const r = el.getBoundingClientRect()
     return r.width > 0 && r.height > 0
   }

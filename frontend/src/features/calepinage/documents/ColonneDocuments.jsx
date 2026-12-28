@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { Link, useInRouterContext, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowDownToLine, Info } from 'lucide-react'
 import { insecable, quandEnregistre } from '../atelier/contexteAtelier'
@@ -10,7 +10,7 @@ import { avisLuDansLApercu, CARTE_PAR_DEFAUT } from './cartesGuide'
 import { publicDeLaPiece } from './publicDesPieces'
 import Attente from './Attente'
 import { PARAM_ONGLET } from '../atelier/onglets'
-import { PARAM_CHAMP, amenerDansLaVue } from '../atelier/ouvrirChamp'
+import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { lienEtape, lienManque } from '../production/lienManque'
 import {
   LIBELLE_LECTURE_PRET, useEtatLecturePret, useLectureDeLaColonne, usePointsBloquants,
@@ -38,9 +38,7 @@ function Erreurs({ erreurs }) {
 
 /** L'état de la pièce, en un mot : le format quand elle est prête, ce qui manque (libellé SERVI) sinon. */
 function etatDeLaCarte(carte) {
-  if (carte.enLecture) return { ton: 'manque', texte: 'Lecture en cours' }
   if (carte.disponible && (carte.aAffecter || carte.reglage)) return { ton: 'manque', texte: `Sans chaînes · ${String(carte.entree?.format || 'DXF').toUpperCase()}` }
-  if (carte.disponible && carte.enPoints) return { ton: 'manque', texte: 'Panneaux non dessinés · PDF' }
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }
   // Lot 69 — « sans objet » SERVI par `sorties/` (la note de calcul d'un pompage) : jamais déduit du type de lead ici.
   if (carte.entree?.sans_objet) return { ton: 'manque', texte: 'Sans objet pour un pompage' }
@@ -57,6 +55,10 @@ function etatDeLaCarte(carte) {
   return { ton: 'manque', texte: manque ? `Il manque : ${manque}` : 'Pas encore prête' }
 }
 
+/** Lot 69 (ACAL1721) — l'avis (« Enregistrez le calepinage pour que le plan porte les chaînes. ») et la mention
+    « Provisoire » d'une carte de `cartesGuide` : UN composant, rendu par la carte guidée ET par la ligne DXF de la vue
+    Expert (`PanneauDocuments.jsx::SectionSorties`), qui rendait l'ancienne carte sans cette phrase. Les deux passent
+    à la ligne, jamais coupés par l'ellipse du motif (`.cdoc-carte-avis`, `.cdoc-carte-mention`). */
 function GesteAffecter({ onglet = 'affectation', testId = 'cal-docs-affecter', children = 'Affecter les chaînes' }) {
   const [, setParams] = useSearchParams()
   return (
@@ -130,10 +132,10 @@ function etatSelonLesControles(etat, { colonne, signe, lecture, point }) {
 /** L93 (ACAL1834) — sur la carte du Guidé, un avis qui a son geste (facteur CO₂, « Affecter les chaînes », « Choisir le
     module… ») ou sa mention (conception en recalcul) tient sur UNE ligne : ce geste ou cette mention. La phrase servie reste lue par un lecteur d'écran, en info-bulle, et s'écrit entière dans la
     colonne d'aperçu quand la carte est ouverte. */
-function AvisDeCarte({ carte }) {
+export function AvisDeCarte({ carte, court = false }) {
   return (
     <>
-      {avisLuDansLApercu(carte) ? (
+      {court && avisLuDansLApercu(carte) ? (
         <p className="cdoc-carte-motif cdoc-carte-avis" data-testid={`cal-docs-avis-${carte.cle}`} title={carte.avis}>
           <span className="sr-only">{carte.avis} </span>
           <LienDAvis lien={carte.avisLien} testId={`cal-docs-avis-lien-${carte.cle}`} />
@@ -145,7 +147,7 @@ function AvisDeCarte({ carte }) {
         </p>
       ) : null}
       <AffecterSiRoutee carte={carte} />
-      {carte?.mention && !carte.avis ? (
+      {carte?.mention && !(court && carte.avis) ? (
         <p className="cdoc-carte-motif cdoc-carte-mention" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
       ) : null}
     </>
@@ -180,7 +182,7 @@ function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreu
             {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point}>À régler<span className="sr-only"> avant l’envoi</span>{` : ${etat.point.libelle}`}</GesteLever> : etat.texte}
           </span>
         </div>
-        <AvisDeCarte carte={carte} />
+        <AvisDeCarte carte={carte} court />
         {etat.echec ? (
           <>
             <p className="cdoc-carte-motif" role="alert">{etat.echec.message}</p>
@@ -220,7 +222,7 @@ function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreu
 }
 
 export default function ColonneDocuments({
-  calepinageId = null, cartes, enregistreLe = null, enCoursDe, enFondDe = () => false, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null, publics, apercuEnVue = false,
+  calepinageId = null, cartes, enregistreLe = null, enCoursDe, enFondDe = () => false, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null, publics,
 }) {
   const lecture = useEtatLecturePret(calepinageId)
   const colonne = useLectureDeLaColonne(calepinageId)
@@ -233,11 +235,6 @@ export default function ColonneDocuments({
   // La pièce choisie, tant que l'on n'en a pas choisi une autre : celle de la maquette v2 (le Plan de pose) dès que le serveur
   // la sert (prête ou non : une pièce non prête s'ouvre avec son motif), sinon la première pièce prête, sinon la première.
   const [cleChoisie, setCleChoisie] = useState(null)
-  // L93K-1834-2 — l'Expert empile l'aperçu au-dessus des cartes : une carte du bas l'ouvrait hors de la vue.
-  const section = useRef(null)
-  useEffect(() => {
-    if (apercuEnVue && cleChoisie) amenerDansLaVue(section.current?.querySelector('.cdoc-apercu-col'), 'nearest')
-  }, [apercuEnVue, cleChoisie])
   const choisie = cartes.find((c) => c.cle === cleChoisie) ?? cartes.find((c) => c.cle === CARTE_PAR_DEFAUT)
     ?? cartes.find((c) => c.disponible) ?? cartes[0] ?? null
   const note = (
@@ -251,7 +248,7 @@ export default function ColonneDocuments({
     </div>
   )
   return (
-    <section ref={section} data-testid="cal-docs-liste" aria-labelledby="cdoc-docs-titre" className="cdoc-docs">
+    <section data-testid="cal-docs-liste" aria-labelledby="cdoc-docs-titre" className="cdoc-docs">
       <div className="cdoc-docs-tete">
         <h2 id="cdoc-docs-titre" className="cdoc-titre">Documents du projet</h2>
         {quand ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée ${quand}.`}</span> : null}
@@ -264,7 +261,7 @@ export default function ColonneDocuments({
         </>
       ) : (
         <div className="cdoc-docs-corps">
-          <ApercuDocument key={`${choisie.cle}-${choisie.langue ?? ''}`} carte={choisie} enCours={enCoursDe(choisie) || apercuEnVolDe(choisie)} apercuEnVol={apercuEnVolDe(choisie)} onApercu={onApercu}
+          <ApercuDocument key={choisie.cle} carte={choisie} enCours={enCoursDe(choisie) || apercuEnVolDe(choisie)} apercuEnVol={apercuEnVolDe(choisie)} onApercu={onApercu}
             onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} avisEntier={avisLuDansLApercu(choisie)}
             destinataire={publicDeLaPiece(choisie.livre || choisie.code, publics) /* D107-9 — le public de ce que la carte LIVRE */} />
           <div className="cdoc-cartes">

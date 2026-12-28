@@ -513,12 +513,6 @@ def devis_est_signe(devis):
     return lire(devis)
 
 
-def garde_ce_qui_est_signe(devis):
-    """Relais de ``ventes.selectors_conception.garde_ce_qui_est_signe`` (D-ACAL-414)."""
-    from apps.ventes.selectors_conception import garde_ce_qui_est_signe as lire
-    return lire(devis)
-
-
 def devis_lu_par_pk(devis_id):
     """Relais de ``ventes.selectors_calepinage.devis_lu_par_pk``."""
     from apps.ventes.selectors_calepinage import devis_lu_par_pk as lire

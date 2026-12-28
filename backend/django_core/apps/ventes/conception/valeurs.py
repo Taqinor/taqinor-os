@@ -127,19 +127,6 @@ def _source_de_la_production(resultat, option):
                  if isinstance(h, dict) and h.get('source') in servies), 'moteur')
 
 
-def _production_de_la_pose_seule(resultat, kwc):
-    """L93F-15 — ``(annuelle, mensuelle, source)`` d'une pose simulée quand aucune étude heure par heure n'existe (lead
-    résidentiel sans facture) : la production n'a pas besoin de la consommation. Même lecture que l'étude et le PDF
-    (``base_depuis_servi`` au kWc de l'option) ; ``None`` sans pose servie à cette puissance."""
-    from apps.ventes.horaire.productible_pose import SOURCE_POSE, base_depuis_servi
-
-    base = base_depuis_servi(resultat.productible_pose, kwc=kwc)[0] if kwc else None
-    if resultat.marche != 'residentiel' or not base:
-        return None
-    return (round(base['kwh_kwc_annuel'] * kwc), [round(m * kwc) for m in base['kwh_kwc_mensuel']],
-            'pose' if base['source'] == SOURCE_POSE else 'plan_par_defaut')
-
-
 def _payback(resultat, option, investissement, economie, company):
     """E7d (revue lot 4, M1) — le payback de ``option`` sur ``investissement`` (MAD TTC de
     vente, ``None`` ⇒ ``None``), par LA fonction du payback servi à la lecture
@@ -223,9 +210,6 @@ def valeurs(resultat, option, investissement, *, froid, company=None):
     payback, entrees_payback = _payback(resultat, option, investissement, economies, company)
     devis = resultat.lignes[0].devis if resultat.lignes else None
     kwc = kwc_des_lignes(panneaux, nb, watt, devis)
-    if production is None:
-        production, mensuelle, source_production = (
-            _production_de_la_pose_seule(resultat, kwc) or (production, mensuelle, source_production))
     verdicts = _verdicts(resultat, onduleurs, kwc, chaines, company,
                          ailleurs=bool(design) and _portee_ailleurs(resultat, option))
     ratio = (verdicts.get('ratio_dc_ac') or {}).get('valeur') or ratio  # lot 90, A14 : le ratio JUGÉ, le seul

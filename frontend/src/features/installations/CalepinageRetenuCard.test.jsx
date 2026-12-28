@@ -13,7 +13,6 @@ vi.mock('react-router-dom', async (importOriginal) => {
 
 import CalepinageRetenuCard from './CalepinageRetenuCard'
 import calepinageApi from '../../api/calepinageApi'
-import installationsApi from '../../api/installationsApi'
 import { downloadBlob } from '../../utils/downloadBlob'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
@@ -86,21 +85,6 @@ describe('CalepinageRetenuCard (CAL213)', () => {
     render(wrap(<CalepinageRetenuCard calepinage={CALEPINAGE} />))
     await userEvent.click(screen.getByRole('button', { name: 'Plan de pose (PDF)' }))
     expect(await screen.findByTestId('acal903-erreur-pdf')).toHaveTextContent('n’a pas pu être produit')
-  })
-
-  it('L93F-17 : le technicien affecté n’a aucun lien fermé, et ouvre le plan de SON chantier sur place', async () => {
-    const plan = exempleContrat('installations', 'calepinage_plan_pose', 'exemple')
-    const lire = vi.spyOn(installationsApi, 'getPlanPose').mockResolvedValue({ data: plan })
-    render(wrap(<CalepinageRetenuCard installationId={66} calepinage={{
-      ...CALEPINAGE, planche_url: null, plan_pose_url: null, plan_pose_pdf_url: null,
-    }}
-    />))
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Voir le plan de pose'])
-    await userEvent.click(screen.getByRole('button', { name: 'Voir le plan de pose' }))
-    expect(await screen.findByTestId('plan-pose-image')).toBeInTheDocument()
-    expect(lire).toHaveBeenCalledWith(66)
-    await userEvent.click(screen.getByRole('button', { name: 'Fermer le plan de pose' }))
-    expect(screen.queryByTestId('plan-pose-image')).not.toBeInTheDocument()
   })
 
   it('ACAL274 : affiche le kWc VENDU puis le dessin et l’écart', () => {

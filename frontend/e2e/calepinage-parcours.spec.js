@@ -39,7 +39,6 @@ import { passerEnExpert } from './calepinage-bandeau'
 import { poserBanc } from './calepinage-maquettes.banc'
 
 const API = '/api/django/calepinage'
-const ATTENTE_DEVIS_MS = 200_000 // l'écran attend la fin de la simulation, 12 relances de 15 s au plus (BoutonDevis.jsx), avant de créer le devis ou de dire le refus
 
 /** L'identifiant du calepinage ouvert, lu sur l'URL de son atelier. */
 function idDansUrl(url) {
@@ -65,7 +64,6 @@ async function ouvrirOngletRail(page, cle) {
 }
 
 test('CAL221: /calepinage → créer depuis un lead → variante → retenir → devis', async ({ page }) => {
-  test.setTimeout(420_000)
   // ── 0. Un lead FRAIS, jamais un enregistrement partagé qu'on mute ───────
   await gotoLeads(page)
   const nomLead = await createLead(page, {
@@ -166,8 +164,8 @@ test('CAL221: /calepinage → créer depuis un lead → variante → retenir →
     // ou bascule sur la resynchronisation), soit le SERVEUR refuse en NOMMANT le champ
     // fautif — jamais un bouton muet.
     await expect.poll(async () => /\/ventes\/devis\/\d+\/design/.test(page.url())
-      || await resynchroniser.or(page.getByTestId(/^cal-devis-(refus|conflit-plus)$/)).first().isVisible(),
-    { timeout: ATTENTE_DEVIS_MS }).toBe(true)
+      || await resynchroniser.or(page.getByTestId('cal-devis-refus')).first().isVisible(),
+    { timeout: 30_000 }).toBe(true)
   } else {
     // Déjà lié : le parcours s'achève sur la resynchronisation, qui est la
     // MÊME sortie CAL24/CAL25 côté serveur.
@@ -345,12 +343,11 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   // sont) : la carte est amenée au zoom 20, centre inchangé, vue de dessus, par la sonde (même que ACAL440). ──
   await expect.poll(() => page.evaluate(() => Boolean(window.__carte440?.())), { timeout: 60_000 }).toBe(true)
   await page.evaluate(() => window.__carte440().jumpTo({ zoom: 20, pitch: 0, bearing: 0 }))
-  const alEchelle = () => expect.poll(() => page.evaluate(() => { // un recadrage de l'ouverture peut suivre le saut : il est alors refait
+  await expect.poll(() => page.evaluate(() => { // un recadrage de l'ouverture peut suivre le saut : il est alors refait
     const m = window.__carte440()
     if (!m.isMoving() && Math.abs(m.getZoom() - 20) >= 0.01) m.jumpTo({ zoom: 20, pitch: 0, bearing: 0 })
     return !m.isMoving() && Math.abs(m.getZoom() - 20) < 0.01
   }), { timeout: 30_000 }).toBe(true)
-  await alEchelle()
   // La coque se met en page en plusieurs temps (bandeau, feuille, rangées) : on ne mesure la carte qu'une fois
   // sa boîte ET celle de la rangée « Terminer le tracé » identiques sur deux lectures successives.
   const lireBoites = async () => ({
@@ -384,7 +381,7 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   // Coque (22/11) : « Terminer le tracé » / « Annuler le dernier point » sont remontés au-dessus de la barre
   // d'outils (L1) ; le rectangle se trace AU-DESSUS d'eux (même surface qu'avant : 220 × 150 px).
   const haut = box.y + 60
-  const garde = (gardeY ?? (box.y + box.height)) - 44 // la rangée (44 px) n'apparaît qu'au premier point : elle couvrait le 4e coin sur une carte basse
+  const garde = gardeY ?? (box.y + box.height)
   const h = Math.max(80, Math.min(150, garde - 16 - haut))
   const demi = Math.round(16500 / h)
   const corners = [
@@ -393,7 +390,6 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
     { x: cx + demi, y: haut + h },
     { x: cx - demi, y: haut + h },
   ]
-  await alEchelle() // un recadrage tardif de l'ouverture (niveau pays) rendait le tracé « trop grand »
   // Les coins en coordonnées de la carte : le contour fermé, l'atelier RECADRE le toit dans la zone libre (ACAL1801), les
   // pixels cliqués ne sont plus ceux du toit — le milieu de l'arête se relit par la carte après le recadrage.
   const coinsGeo = await page.evaluate((cs) => {
@@ -420,13 +416,12 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   // sur l'arête (projeté orthogonal, `obstaclesUi.ts insererSommetAu`), actif
   // uniquement une fois le contour fermé. ──────────────────────────────────
   await expect.poll(() => page.evaluate(() => !window.__carte440().isMoving()), { timeout: 30_000 }).toBe(true)
-  const milieuDe = (geo) => page.evaluate((g) => {
+  const milieuArete = await page.evaluate((geo) => {
     const m = window.__carte440()
     const r = m.getContainer().getBoundingClientRect()
-    const [p, q] = [m.project(g[0]), m.project(g[1])]
+    const [p, q] = [m.project(geo[0]), m.project(geo[1])]
     return { x: r.left + (p.x + q.x) / 2, y: r.top + (p.y + q.y) / 2 }
-  }, geo)
-  const milieuArete = await milieuDe(coinsGeo)
+  }, coinsGeo)
   await page.mouse.dblclick(milieuArete.x, milieuArete.y)
   await expect(page.locator('#rp9-status')).toContainText('Sommet inséré', { timeout: 5_000 })
 
@@ -454,8 +449,6 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   // Coque : la recommandation (`#rp9-results`, où vivent les puces de cible) accompagne l'étape Panneaux.
   await page.getByTestId('cal-etape-panneaux').click()
   const cibleChip = page.locator('[data-cible="compte"]')
-  const comparer = page.locator('details:has(> #rp9-compare-wrap)') // le comparatif, où vivent les puces, s'ouvre replié
-  if (!(await comparer.evaluate((d) => d.open))) await comparer.locator('> summary').click()
   await expect(cibleChip).toBeVisible({ timeout: 10_000 })
   await expect(cibleChip).toHaveAttribute('aria-pressed', 'false')
   await cibleChip.click()
@@ -463,21 +456,22 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
 
   // ── 7. CALX118 — OUVRIR L'ONGLET COURSE DU SOLEIL (même patron que CALX1 :
   // hook DOM `data-testid`, jamais un texte traduit). ─────────────────────
-  await page.getByTestId('cal-etape-toit').click() // l'onglet vit à l'étape Toit : depuis Panneaux, son lien rechargeait l'atelier et le tracé non enregistré
-  await expect(page.getByTestId('cal-onglet-course-soleil')).toBeVisible()
   await ouvrirOngletRail(page, 'course-soleil')
   await expect(page.getByTestId('cal-onglet-course-soleil')).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('cal-onglet-panneau')).toBeVisible()
   await expect(page.getByTestId('cal-onglet-erreur')).toHaveCount(0)
 
-  // ── 7bis. CALX94 — CORRIGER LE TYPE D'UNE ARÊTE : clic au milieu du côté BAS (le sommet
-  // CALX91 est sur le côté HAUT, l'obstacle près du centre). ─────────────────────────────
+  // ── 7bis. CALX94 — CORRIGER LE TYPE D'UNE ARÊTE. Le panneau (`#rp9-edge-mode` /
+  // `#rp9-edge-type`) n'existe QUE si `#rp9-areas-window` est présent dans le DOM
+  // (`edgesUi.ts ensurePanel`, anchor = repli sur cette fenêtre) — la preuve directe que
+  // le conteneur ajouté par FIX-RP9 rend enfin ce geste joignable. Clic au milieu du côté
+  // BAS (corners[2]→corners[3]) : le seul côté qu'aucun autre geste de ce test ne touche
+  // (le sommet CALX91 a été inséré sur le côté HAUT, l'obstacle est près du centre). ──
   const edgeModeBtn = page.locator('#rp9-edge-mode')
   await expect(edgeModeBtn).toBeVisible({ timeout: 10_000 })
   await edgeModeBtn.click()
   await expect(edgeModeBtn).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(() => page.evaluate(() => !window.__carte440().isMoving()), { timeout: 30_000 }).toBe(true)
-  const milieuBas = await milieuDe(coinsGeo.slice(2))
+  const milieuBas = { x: (corners[2].x + corners[3].x) / 2, y: (corners[2].y + corners[3].y) / 2 }
   await page.mouse.click(milieuBas.x, milieuBas.y)
   const edgeInfo = page.locator('#rp9-edge-info')
   await expect(edgeInfo).toContainText('Arête nº', { timeout: 5_000 })
@@ -492,12 +486,14 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   await edgeModeBtn.click() // désarme le mode — rend le clic carte au tracé/obstacles
   await expect(edgeModeBtn).toHaveAttribute('aria-pressed', 'false')
 
-  // ── 7ter. CALX109 — CHOISIR UN MODULE DU STOCK sur le pan actif : celui posé en 0bis
+  // ── 7ter. CALX109 — CHOISIR UN MODULE DU STOCK sur le pan actif. Même anchor que
+  // CALX94 ci-dessus (`zones.ts ensureModulePicker`, `ctx.dom.areasWindowEl`) : le
+  // sélecteur ne peut exister que depuis le même correctif. Le module posé en 0bis
   // (fiche complète) est SÉLECTIONNABLE — jamais l'un des modèles grisés. ─────────
   const moduleSelect = page.locator('#rp9-pan-module-select')
   await expect(moduleSelect).toBeVisible({ timeout: 10_000 })
   await moduleSelect.selectOption({ label: nomModule })
-  await expect(page.locator('#rp9-status')).toContainText('choisi pour tout le toit', { timeout: 10_000 })
+  await expect(page.locator('#rp9-status')).toContainText('repavé à ses cotes', { timeout: 10_000 })
 
   // ── 8. ENREGISTRER le calepinage (CAL37, bouton unique du BANDEAU du projet
   // depuis la coque — ACAL1286 —, JAMAIS un statut ni un devis touché — règle #4). ─────
@@ -510,9 +506,12 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   await expect(bandeau.getByTestId('cal-etat-enregistrement')).toContainText(/Enregistré/, { timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Enregistrer le calepinage' })).toHaveCount(0) // nulle part sur la page
 
-  // ── 9. RELU À L'IDENTIQUE, PAR LE DOCUMENT SERVEUR : obstacle polygonal (CALX85/103), cible
-  // (CALX88/114), arête corrigée (CALX94), module choisi (CALX109). ─────────────────────────
-  const detail = await page.request.get(`${API}/calepinages/${calepinageId}/layout/`) // la fiche ne sert plus le document
+  // ── 9. RELU À L'IDENTIQUE, PAR LE DOCUMENT SERVEUR — la preuve la plus
+  // stable : le document `roof_layout` enregistré porte la forme réelle de
+  // l'obstacle (CALX85/CALX103), la cible saisie (CALX88/CALX114), l'arête corrigée
+  // (CALX94) et le module choisi (CALX109), sans dépendre du recentrage 3D de la
+  // caméra à la réouverture de l'écran. ─────────────────────────────────────
+  const detail = await page.request.get(`${API}/calepinages/${calepinageId}/`)
   expect(detail.ok(), `GET calepinage (${detail.status()})`).toBeTruthy()
   const layout = (await detail.json())?.roof_layout ?? {}
   const zones = Array.isArray(layout.zones) ? layout.zones : []
@@ -546,7 +545,6 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   await page.goto(`/calepinage/${calepinageId}?mode=expert`)
   await expect(page.locator('#rp9-config')).toBeVisible({ timeout: 20_000 })
   await page.getByTestId('cal-etape-panneaux').click()
-  await comparer.locator('> summary').click()
   const cibleChipRouverte = page.locator('[data-cible="compte"]')
   await expect(cibleChipRouverte).toBeVisible({ timeout: 10_000 })
   await expect(cibleChipRouverte).toHaveAttribute('aria-pressed', 'true')
@@ -586,7 +584,6 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
 // DEUX preuves attendues par la tâche, dans l'ordre où l'application les rend
 // réellement disponibles.
 test('CALX386: atelier → simulation → électrique → documents → devis → retour CRM', async ({ page }) => {
-  test.setTimeout(420_000)
   await gotoLeads(page)
   const nomLead = await createLead(page, {
     nom: uniq('CALX386 Lead'), facture: 900, ville: 'Casablanca',
@@ -634,8 +631,9 @@ test('CALX386: atelier → simulation → électrique → documents → devis �
       page.getByTestId('cal236-total').or(page.getByTestId('calx48-refus')).first(),
     ).toBeVisible({ timeout: 15_000 })
   } else {
-    // Bouton désactivé : « non simulé » (aucun poste de perte saisi, CALX48), ou la simulation partie seule à l'enregistrement et DITE en cours.
-    await expect(page.getByTestId('cal236-non-simule').or(page.getByTestId('calx48-simulation-en-cours')).first()).toBeVisible()
+    // Bouton désactivé (aucun poste de perte saisi, CALX48) : l'état
+    // « non simulé » est lui-même le résultat servi pour ce calepinage.
+    await expect(page.getByTestId('cal236-non-simule')).toBeVisible()
   }
 
   // ── 3. ÉLECTRIQUE (« Équipements électriques », CALX222) ───────────────
@@ -659,12 +657,6 @@ test('CALX386: atelier → simulation → électrique → documents → devis �
   await ouvrirOngletRail(page, 'documents')
   await expect(page.getByTestId('cal-onglet-documents')).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('cal-doc-panneau')).toBeVisible()
-  // ACAL1834 — en Expert, les mêmes cartes que l'écran guidé, au-dessus du panneau ; ACAL1307 — le DXF a son image et « Aperçu ».
-  await expect(page.getByTestId('cal-documents-expert').getByTestId('cal-docs-carte')).toHaveCount(5)
-  await page.getByRole('button', { name: 'Plan au format DXF', exact: true }).click()
-  const apercuDxf = page.getByTestId('cal-docs-colonne-apercu')
-  await expect(apercuDxf.getByRole('img', { name: 'Aperçu : Plan au format DXF' })).toBeVisible({ timeout: 30_000 })
-  await expect(apercuDxf.getByRole('button', { name: 'Aperçu' })).toBeEnabled()
 
   // ── 5. GÉNÉRER LE DEVIS (CAL24/CAL38) — aucune variante sur ce
   // calepinage : le serveur chiffre la conception elle-même (voir l'en-tête
@@ -684,11 +676,11 @@ test('CALX386: atelier → simulation → électrique → documents → devis �
     // Succès → l'écran NAVIGUE vers la conception du devis créé (`BoutonDevis.jsx
     // ::generer`) : l'URL porte son identifiant. Refus → le serveur NOMME le
     // champ fautif — les deux sont un résultat servi, jamais un bouton muet.
-    await expect.poll(async () => /\/ventes\/devis\/\d+\/design/.test(page.url()) || await page.getByTestId(/^cal-devis-(refus|conflit-plus)$/).first().isVisible(), { timeout: ATTENTE_DEVIS_MS }).toBe(true)
+    await expect(page).toHaveURL(/\/ventes\/devis\/\d+\/design|\/calepinage\/\d+/)
     if (/\/ventes\/devis\/(\d+)\/design/.test(page.url())) {
       devisId = /\/ventes\/devis\/(\d+)\/design/.exec(page.url())[1]
     } else {
-      await expect(page.getByTestId(/^cal-devis-(refus|conflit-plus)$/)).toBeVisible()
+      await expect(page.getByTestId('cal-devis-refus')).toBeVisible()
     }
   } else {
     // Déjà lié (course avec un run précédent sur le même calepinage — ne se
@@ -750,7 +742,6 @@ test('ACAL987: calepinage enregistré non simulé — aucun onglet ne produit d�
   // ACAL2167 — le serveur refuse un tracé de plus de 10 hectares : les sommets de l'exemple du contrat sont en MÈTRES
   // ([0, 0] … [10, 6]), lus comme des degrés ils font un « toit » de la taille d'un pays. Ils sont posés ici en lon/lat
   // sur un vrai toit de Casablanca : 10 m x 6 m = 60 m² par pan (m -> degrés : 1 m = 9e-6 deg de latitude, 1,08e-5 de longitude).
-  delete document.underlay // l'exemple désigne une pièce jointe que ce calepinage n'a pas : `plan-importe/` la refuse (409), à raison
   document.zones = document.zones.map((zone) => ({
     ...zone, vertices: zone.vertices.map(([x, y]) => [-7.5899 + x * 1.08e-5, 33.5732 + y * 9e-6]),
   }))

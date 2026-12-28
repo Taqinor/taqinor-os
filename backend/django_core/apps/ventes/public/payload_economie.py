@@ -279,13 +279,6 @@ def _sans_internes_bancables(data):
     return propre
 
 
-def donnees_servables(devis, data):
-    """Ce que la page du client peut lire : sans l'étude bancable brute, ni l'économie d'une option dont
-    l'étude rangée décrit une autre puissance (L93F-18)."""
-    from ..horaire.etude_du_rendu import retirer_economies_perimees
-    return retirer_economies_perimees(devis, _sans_internes_bancables(data))
-
-
 def _bankable_headline(devis, data):
     """PV77 — les DEUX chiffres client de l'étude bancable, ou ``None``.
 

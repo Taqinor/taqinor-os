@@ -15,7 +15,7 @@ const PAGE = 'var(--cal-surface)'
 const PAPIER = 'var(--cal-papier)'
 const BLEU = 'var(--cal-lien)'
 const CHAINE_1 = 'var(--cal-vignette-chaine-1)'
-const CHAINE_2 = 'var(--cal-vignette-chaine-2)' // les deux premières teintes de `core/electrique/schema.py::PALETTE_CHAINES`, celles du plan imprimé
+const CHAINE_2 = 'var(--cal-vignette-chaine-2)' // L93 — les deux chaînes de la maquette : bleu et violet (la seconde était grise)
 const OK = 'var(--cal-ok)'
 const PROD = 'var(--cal-production)'
 

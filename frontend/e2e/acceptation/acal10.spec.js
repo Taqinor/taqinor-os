@@ -9,23 +9,22 @@
 //    de `Map`) ; le document vivant est relu par `builderApi.serializeLayout()` (API publique de l'atelier, retrouvée
 //    sur l'arbre React) — lecture seule, jamais un geste remplacé, sauf là où l'étape le DIT (ACAL472 : la pose d'un
 //    organe par clic n'est reliée à aucun geste — l'organe est posé par `builderApi.electrique.poser`).
-//  • OSM (ACAL421) : la recherche d'emprise du serveur (qui appelle Overpass) est simulée par son contrat servi
-//    (`lead_emprise_recherche.json`) : aucune requête ne sort de l'ERP.
+//  • OSM (ACAL421) : le bâtiment est choisi par une requête Overpass faite DEPUIS le runner (service public), son
+//    centroïde devient l'épingle du lead ; le serveur relit ensuite Overpass lui-même. Injoignable ⇒ NON JOUABLE.
 //  • Calage (ACAL424) : JPEG + fichier monde .jgw générés au test.
 // Données propres à chaque étape (lead + calepinage au shell Django), nettoyées.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, fermerDjangoApresTout } from './_django.js'
 import { RACINE, aujourdHui } from './_enregistrement.js'
-import { calculerConception, designerMateriel, reglerMeteo, resterDansLErp, restaurerMeteo, simulationServeur } from './_calepinage.js'
 import { API_DJANGO, assurerSessionPage, lireJson } from '../helpers.js'
 
 // Rejeu ciblé (`--grep`) : `ACAL10_TACHES` (ids séparés par des virgules) restreint ce que l'enregistrement COUVRE aux
 // tâches des étapes rejouées ; chaque id couvert exige toujours son étape PASS (`_enregistrement.js::composer`).
 const etape = groupe('ACAL', process.env.ACAL10_TACHES ? process.env.ACAL10_TACHES.split(',') : ['ACAL401', 'ACAL402',
-  'ACAL411', 'ACAL418', 'ACAL421', 'ACAL424', 'ACAL425', 'ACAL431', 'ACAL433', 'ACAL459', 'ACAL460', 'ACAL472', 'ACAL1917'])
+  'ACAL411', 'ACAL418', 'ACAL421', 'ACAL424', 'ACAL425', 'ACAL431', 'ACAL433', 'ACAL459', 'ACAL460', 'ACAL472'])
 fermerDjangoApresTout()
 test.describe.configure({ timeout: 900_000 })
 test.use({ viewport: { width: 1440, height: 900 }, actionTimeout: 60_000 })
@@ -103,12 +102,8 @@ function sondes() {
   }
 }
 
-test.beforeEach(async ({ page, context, baseURL }) => {
-  await resterDansLErp(context, baseURL)
+test.beforeEach(async ({ page, context }) => {
   await context.addInitScript(sondes)
-  enVol.clear()
-  page.on('request', (r) => { if (r.url().includes('/api/django/')) enVol.add(r) })
-  for (const fin of ['requestfinished', 'requestfailed']) page.on(fin, (r) => enVol.delete(r))
   await assurerSessionPage(page)
 })
 
@@ -166,10 +161,9 @@ sortie(1)`)
 
 /** Fin d'étape, assertions jouées : l'atelier resté ouvert relit son dossier pendant qu'on l'efface, et ces 404 comptaient comme
     une panne (lot 93). Ses lectures suivantes restent en suspens ; l'écran reste là pour la capture. */
-const enVol = new Set()
 const figerLectures = async (page) => {
-  await page.route('**/api/django/**', (route) => { enVol.delete(route.request()) })
-  await expect.poll(() => enVol.size, { ...T, message: 'lectures déjà parties, terminées avant l’effacement' }).toBe(0)
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)
+  await page.route('**/api/django/**', () => undefined)
 }
 
 const lireLayout = async (request, id) => lireJson(await request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')
@@ -178,10 +172,8 @@ const lireLayout = async (request, id) => lireJson(await request.get(`${CAL}/cal
 /** Montage ACAL377 : clé carte factice servie par `design-context`, style d'imagerie refusé (403, déclaré). */
 async function carteRefusee(context, suivi) {
   await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    // La page a pu être quittée entre la demande et la réponse : plus personne à servir. Un vrai échec se voit à l'écran (carte absente).
-    const reelle = await route.fetch().catch(() => null)
-    const corps = await reelle?.json().catch(() => null)
-    if (!corps) { await route.abort().catch(() => undefined); return }
+    const reelle = await route.fetch()
+    const corps = await reelle.json()
     corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal10', mapboxToken: null }
     await route.fulfill({ response: reelle, json: corps })
   })
@@ -454,23 +446,14 @@ etape('PA2.5-ACAL402-studio-1440', ['ACAL402'], async ({ page, context, suivi })
     // « le reste de la page » défile : les commandes du constructeur (sous la carte, dans la colonne scène) restent
     // atteignables à la molette — sinon « Déplacer les panneaux » ne s'atteint plus qu'au clavier.
     // Coque (22/11) : les commandes de pose (`BuilderPose`) sont dans le panneau de l'étape Panneaux, dont le corps défile.
-    // En Guidé, « Déplacer les panneaux » n'y est pas : c'est une commande du mode Expert.
-    await passerEnExpert(page)
     await page.getByTestId('cal-etape-panneaux').click()
     const carte = page.locator('#rp9-studio-inspecteur .cal-panneau-etape-corps')
     const debord = await carte.evaluate((el) => ({ scrollH: el.scrollHeight, clientH: el.clientHeight, overflowY: getComputedStyle(el).overflowY }))
     const cb = await carte.boundingBox()
     await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height - 30)
+    await page.mouse.wheel(0, 3000)
+    await stable(() => carte.evaluate((el) => el.scrollTop), 'défilement de la colonne scène terminé')
     const bascule = page.locator('#rp9-layout-toggle')
-    // À la molette, cran par cran, comme un utilisateur : jusqu'à la commande, ou jusqu'au bout du panneau.
-    for (let cran = 0; cran < 60; cran += 1) {
-      const b = await bascule.boundingBox()
-      if (b && b.y + b.height <= cb.y + cb.height - 8) break
-      const avant = await carte.evaluate((el) => el.scrollTop)
-      await page.mouse.wheel(0, 300)
-      await stable(() => carte.evaluate((el) => el.scrollTop), 'défilement du panneau terminé')
-      if (await carte.evaluate((el) => el.scrollTop) === avant) break
-    }
     const visible = await bascule.isVisible()
     const bb = visible ? await bascule.boundingBox() : null
     const atteinte = !!bb && bb.y >= cb.y && bb.y + bb.height <= cb.y + cb.height && bb.y + bb.height <= 900
@@ -632,26 +615,54 @@ etape('PA2.5-ACAL418-retirer-selection', ['ACAL418'], async ({ page, context, su
 // ACAL421 — calepinage d'un lead épinglé sur un VRAI bâtiment (OSM), « Conception automatique » : contour du bâtiment
 // et toit rempli, rien d'enregistré avant « Enregistrer le calepinage ».
 // ════════════════════════════════════════════════════════════════════════════
-/** L'emprise simulée : un bâtiment à cinq côtés autour de l'épingle, dans la forme du contrat servi par le serveur. */
-const EMPRISE = JSON.parse(readFileSync(join(RACINE, 'backend/django_core/apps/crm/contract_samples/lead_emprise_recherche.json'), 'utf8'))
-const BATIMENT = [[-7.58998, 33.57318], [-7.58964, 33.57320], [-7.58960, 33.57302], [-7.58978, 33.57296], [-7.59000, 33.57300]]
-  .map(([lng, lat]) => ({ lat, lng }))
+/** Un bâtiment OSM réel de Casablanca (Overpass, depuis le runner) : son centroïde. */
+async function batimentCasablanca() {
+  const centres = [[33.5890, -7.6110], [33.5731, -7.5898], [33.5950, -7.6190], [33.5770, -7.6300]]
+  const erreurs = []
+  for (const [lat, lng] of centres) {
+    const q = `[out:json][timeout:25];way(around:300,${lat},${lng})["building"];out geom;`
+    try {
+      const r = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST', body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(40_000),
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'taqinor-acceptation-e2e/1.0' },
+      })
+      if (!r.ok) { erreurs.push(`${lat},${lng} → HTTP ${r.status}`); continue }
+      const d = await r.json()
+      for (const w of d.elements || []) {
+        const g = (w.geometry || []).slice(0, -1)
+        if (g.length < 4 || g.length > 12) continue
+        const cos = Math.cos((lat * Math.PI) / 180)
+        const xy = g.map((n) => [n.lon * DEG2M * cos, n.lat * DEG2M])
+        let a = 0
+        for (let i = 0; i < xy.length; i += 1) {
+          const [x1, y1] = xy[i]
+          const [x2, y2] = xy[(i + 1) % xy.length]
+          a += x1 * y2 - x2 * y1
+        }
+        a = Math.abs(a) / 2
+        if (a < 150 || a > 1500) continue
+        return { way: w.id, aire: Math.round(a), lat: g.reduce((s, n) => s + n.lat, 0) / g.length, lng: g.reduce((s, n) => s + n.lon, 0) / g.length }
+      }
+      erreurs.push(`${lat},${lng} : aucun bâtiment de 150-1500 m²`)
+    } catch (e) {
+      erreurs.push(`${lat},${lng} → ${e.message}`)
+    }
+  }
+  // Overpass injoignable DEPUIS LA SPEC (instable sur le runner, run 44866838249) : repli sur le bâtiment réel trouvé par
+  // cette même recherche aux runs 44863910518 et 44865072703 (way 417968795, 735 m², centroïde ci-dessous). Le serveur
+  // relit Overpass lui-même : la preuve reste celle du serveur.
+  console.log(`[ACAL421] Overpass injoignable depuis la spec (${erreurs.join(' ; ')}) : repli sur le bâtiment way 417968795`)
+  return { way: 417968795, aire: 735, lat: 33.58955554444444, lng: -7.6100877777777765 }
+}
 
 etape('PA2.5-ACAL421-conception-auto', ['ACAL421'], async ({ page, context, suivi }) => {
   await carteRefusee(context, suivi)
   simulationAutoAttendue(page, suivi)
-  const cal = await calepinageAvec('ACAL421', null, { roofPoint: PIN })
-  const enCours = EMPRISE.exemple_vide
-  let lectures = 0
-  await context.route(/\/crm\/leads\/\d+\/roof-footprint\/recherche\/$/, (route) => route.fulfill({ status: 202, json: enCours }))
-  await context.route(/\/crm\/leads\/roof-footprint\/recherche\/\d+\/$/, (route) => {
-    lectures += 1
-    return route.fulfill({ status: 200, json: lectures < 2 ? enCours : { ...EMPRISE.exemple, polygon: BATIMENT } })
-  })
+  const bat = await batimentCasablanca()
+  console.log(`[ACAL421] bâtiment OSM way ${bat.way}, ${bat.aire} m², épingle ${bat.lat},${bat.lng}`)
+  const cal = await calepinageAvec('ACAL421', null, { roofPoint: { lat: bat.lat, lng: bat.lng } })
   try {
     await ouvrirAtelier(page, cal.id, null, { pret: false })
-    // Coque : les actions de l'atelier sont dans le volet « Avancé » du rail.
-    await page.getByTestId('cal-rail-avance').click(T)
     const auto = page.getByTestId('cal-conception-auto')
     await expect(auto, '« Conception automatique » offert (lead épinglé, aucun pan tracé)').toBeVisible({ timeout: 240_000 })
     const avant = await docVivant(page)
@@ -665,12 +676,41 @@ etape('PA2.5-ACAL421-conception-auto', ['ACAL421'], async ({ page, context, suiv
       if (corps) statuts.push(corps)
     })
     const msg = page.getByTestId('cal-conception-auto-message')
-    await auto.click()
-    // La vraie condition : le message quitte « en cours » (l'atelier borne lui-même son attente à 90 s).
-    await expect(msg).toBeVisible(T)
-    await expect(msg).not.toHaveText(/en cours/i, { timeout: 150_000 })
-    const message = await msg.innerText()
-    console.log(`[ACAL421] statuts servis : ${statuts.map((x) => x.statut).join(' → ')}`)
+    let message = ''
+    for (let essai = 1; essai <= 3; essai += 1) {
+      const lancement = page.waitForResponse((x) => /\/crm\/leads\/\d+\/roof-footprint\/recherche\/$/.test(x.url()), T)
+      await auto.click()
+      const recu = await lancement
+      console.log(`[ACAL421] POST recherche (essai ${essai}) : HTTP ${recu.status()} ${JSON.stringify(await recu.json().catch(() => null)).slice(0, 300)}`)
+      await expect(msg).toBeVisible(T)
+      // La vraie condition : le message quitte « en cours » (l'atelier borne lui-même son attente à 90 s).
+      await expect(msg).not.toHaveText(/en cours/i, { timeout: 150_000 })
+      message = await msg.innerText()
+      console.log(`[ACAL421] statuts servis (essai ${essai}) : ${statuts.map((s) => s.statut).join(' → ')} ; dernier : ${JSON.stringify(statuts.at(-1)).slice(0, 400)}`)
+      if (message.includes('Contour posé')) break
+      console.log(`[ACAL421] essai ${essai} : « ${message} »`)
+      if (!/indisponible|Aucune emprise|réseau|n'a pas répondu|trop de temps|n'a pas abouti/i.test(message)) break // Overpass injoignable est nommé, on réessaie
+    }
+    if (!message.includes('Contour posé')) {
+      // Le serveur appelle-t-il Overpass avec succès DEPUIS ce runner (même requête que `roof_detect`) ?
+      const diag = await py(`import requests
+from apps.crm import roof_detect as rd
+q = rd._build_query(${bat.lat}, ${bat.lng}, rd.DELAI_TACHE_S)
+try:
+    r = requests.post(rd._OVERPASS_URL, data={'data': q}, headers={'User-Agent': getattr(rd, '_USER_AGENT', '')}, timeout=(10, rd.DELAI_TACHE_S))
+    sortie({'status': r.status_code, 'ua': r.request.headers.get('User-Agent'), 'corps': r.text[:300]})
+except Exception as e:
+    import time
+    t = time.time()
+    try:
+        r2 = requests.post(rd._OVERPASS_URL, data={'data': q}, headers={'User-Agent': getattr(rd, '_USER_AGENT', '')}, timeout=(5, 90))
+        lent = {'status': r2.status_code, 'secondes': round(time.time() - t, 1)}
+    except Exception as e2:
+        lent = {'erreur': repr(e2)[:120], 'secondes': round(time.time() - t, 1)}
+    sortie({'erreur': repr(e)[:300], 'meme_requete_delai_90s': lent})`)
+      console.log(`[ACAL421] appel Overpass du serveur (même requête) : ${JSON.stringify(diag)}`)
+      test.info().annotations.push({ type: 'diagnostic', description: `Overpass côté serveur : ${JSON.stringify(diag).slice(0, 400)}` })
+    }
     expect(message, 'contour posé, toit rempli').toBe('Contour posé : le toit est rempli.')
     // Le contour servi par la tâche de fond (dernier statut `pret`), relu tel que l'atelier l'a reçu.
     await expect.poll(() => statuts.some((s) => s.statut === 'pret'), T).toBe(true)
@@ -700,7 +740,6 @@ etape('PA2.5-ACAL421-conception-auto', ['ACAL421'], async ({ page, context, suiv
     expect(ecrit.zones.filter((x) => (x.vertices || []).length >= 3), 'enregistré : le pan du bâtiment').toHaveLength(1)
     await expect(page.getByTestId('cal-conception-auto'), 'pan tracé : bouton absent (jamais écrasé)').toHaveCount(0)
   } finally {
-    await figerLectures(page)
     await nettoyer(cal)
   }
 })
@@ -936,7 +975,7 @@ etape('PA2.3-ACAL431-ciel', ['ACAL431'], async ({ page, context, suivi }) => {
     expect(bs, '12 h : ciel bleu').toBeGreaterThan(rs)
     const [r12, , b12] = rgb(midi.dernier['horizon-color'])
     expect(b12, '12 h : horizon clair (bleu ≥ rouge)').toBeGreaterThanOrEqual(r12)
-    await attendreCarteImmobile(page) // aucune animation du ciel : la carte se pose (le cadrage d'ouverture, lui, peut finir ici)
+    expect(await page.evaluate(() => window.__carteAtelier().isMoving()), 'aucune animation').toBe(false)
     await capture(page.locator('#rp9-map'), 'PA2.3-ACAL431', '12h')
     // 7 h (été) : soleil bas ⇒ teinte chaude près de l'horizon.
     const matin = await cielA(page, cal.id, ETE, 7)
@@ -1164,69 +1203,79 @@ etape('PA2.5-ACAL472-trace-propose', ['ACAL472'], async ({ page, context, suivi 
   }
 })
 
-// ───────────────────── PA2.3 — ACAL1917 : deux cartes chiffrées ─────────────────────
-// Le scénario de la tâche : toit plat de 12 × 8 m ; ouvrir, choisir « Le plus de panneaux », enregistrer, recharger. À chaque étape simulée,
-// panneaux, kWc et % sur LES DEUX cartes. Juste après l'enregistrement, « en attente de la simulation » est admis (D-ACAL-393).
-const PLAT_12x8 = [[0, 0], [12, 0], [12, 8], [0, 8]].map(([x, y]) => versLngLat(ORIGINE, x, y))
-const CARTES = ['cal-panneaux-option-facture', 'cal-panneaux-option-max']
-
-/** Les trois chiffres d'une carte ; `null` pour celui qu'elle ne dit pas. */
-async function chiffresDeLaCarte(page, carte) {
-  const texte = (await page.getByTestId(carte).textContent()).replace(/[\s\u00a0\u202f]+/g, ' ') // le mot « consommation » s'abrège à l'œil
-  const lu = (re) => re.exec(texte)?.[1] ?? null
-  return { panneaux: lu(/(\d+) panneaux?\b/), kwc: lu(/([\d ]*\d,\d+) kWc/), part: lu(/≈ ([\d,]+) % de la consommation/) }
-}
-
-async function ouvrirPanneaux(page, id) {
-  await ouvrirAtelier(page, id)
-  await page.getByTestId('cal-etape-panneaux').click()
-  await expect(page.getByTestId(CARTES[1])).toBeVisible(T)
-}
-
-/** Attend les trois chiffres des deux cartes et les rend. */
-async function deuxCartesChiffrees(page, quand) {
-  let lues
-  await expect.poll(async () => {
-    lues = await Promise.all(CARTES.map((c) => chiffresDeLaCarte(page, c)))
-    return lues.flatMap((c, i) => Object.entries(c).filter(([, v]) => v === null).map(([k]) => `${CARTES[i]} : ${k}`))
-  }, { ...T, message: `${quand} : panneaux, kWc et % sur les deux cartes` }).toEqual([])
-  console.log(`[ACAL1917] ${quand} : ${JSON.stringify(lues)}`)
-  return lues
-}
-
-etape('PA2.3-ACAL1917-deux-cartes', ['ACAL1917'], async ({ page, context, suivi }) => {
-  await carteRefusee(context, suivi)
-  simulationAutoAttendue(page, suivi)
-  const meteo = await reglerMeteo()
-  const cal = await calepinageAvec('ACAL1917', { version: 2, pin: PIN, activeAreaId: 'z1',
-    zones: [{ id: 'z1', label: 'Terrasse', vertices: PLAT_12x8, roofType: 'flat' }] }, { roofPoint: PIN })
+// ───────────────────────────── simulation serveur (acal6) ─────────────────────────────
+async function simulationServeur(id) {
+  let r
   try {
-    await designerMateriel(cal.id)
-    expect(await calculerConception(cal.lead), 'conception du lead rangée').toMatchObject({ rangee: true })
-    await ouvrirPanneaux(page, cal.id)
-    await page.getByTestId(CARTES[0]).click(T)
-    await enregistrer(page, cal.id, page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }))
-    await simulationServeur(cal.id)
-
-    await ouvrirPanneaux(page, cal.id)
-    const [factureAvant, plusAvant] = await deuxCartesChiffrees(page, 'à l’ouverture')
-    await page.reload()
-    expect(await deuxCartesChiffrees(page, 'après un rechargement'), 'un rechargement ne change rien').toEqual([factureAvant, plusAvant])
-
-    await page.getByTestId(CARTES[1]).click()
-    await expect(page.getByTestId(CARTES[1])).toHaveAttribute('aria-pressed', 'true')
-    await deuxCartesChiffrees(page, '« Le plus » choisi')
-    await enregistrer(page, cal.id, page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }))
-    await simulationServeur(cal.id)
-    await page.reload()
-    const [factureApres, plusApres] = await deuxCartesChiffrees(page, '« Le plus » enregistré, simulé, rechargé')
-    await expect(page.getByTestId(CARTES[1])).toHaveAttribute('aria-pressed', 'true')
-    await capture(page.locator('.cal-panneau-etape'), 'PA2.3-ACAL1917', 'le-plus-recharge')
-    expect(plusApres.panneaux, '« Le plus » dit le même nombre').toBe(plusAvant.panneaux)
-    expect(factureApres.panneaux, '« Couvrir la facture » dit le même nombre').toBe(factureAvant.panneaux)
-    await figerLectures(page)
-  } finally {
-    await restaurerMeteo(meteo)
-    await nettoyer(cal)
+    r = await py(`from apps.calepinage.models import Calepinage
+from apps.calepinage.services.simulation import simuler_calepinage, SimulationRefusee
+c = Calepinage.objects.get(pk=${Number(id)})
+try:
+    r = simuler_calepinage(c, forcer=True, enregistrer=True)
+    t = ((r.get('blocs') or {}).get('production') or {}).get('total') or {}
+    sortie({'p50': t.get('p50_kwh'), 'complete': t.get('complete')})
+except SimulationRefusee as refus:
+    sortie({'refus': str(refus), 'champ': getattr(refus, 'champ', '')})`)
+  } catch (e) {
+    const m = String(e.message)
+    if (/pvgis|ConnectionError|Timeout|Max retries|NameResolution|resolve|unreachable|injoignable/i.test(m)) {
+      throw new Error(`NON JOUABLE sur ce runner — PVGIS injoignable pour la simulation serveur : ${m.slice(-500)}`)
+    }
+    throw new Error(`simulation serveur en erreur : ${m.slice(-700)}`)
   }
-})
+  if (r?.refus) throw new Error(`simulation serveur REFUSÉE (${r.champ}) : ${r.refus}`)
+  return r
+}
+
+async function reglerMeteo() {
+  return py(`from apps.calepinage.models import ParametresCalepinage
+co = U.objects.get(username='demo_admin').company
+p = ParametresCalepinage.objects.filter(company=co).order_by('id').first()
+avant = None if p is None else dict(p.simulation or {})
+if p is None:
+    p = ParametresCalepinage.objects.create(company=co)
+sim = dict(p.simulation or {})
+sim['mode_meteo'] = {'valeur': 'pluriannuel', 'source': 'societe', 'reference': 'acceptation ACAL10'}
+sim['fenetre_annees'] = {'valeur': '2020-2020', 'source': 'societe', 'reference': 'acceptation ACAL10'}
+p.simulation = sim
+p.save(update_fields=['simulation'])
+sortie({'cree': avant is None, 'avant': avant})`)
+}
+
+async function restaurerMeteo(etat) {
+  if (!etat) return
+  await py(`import json
+from apps.calepinage.models import ParametresCalepinage
+co = U.objects.get(username='demo_admin').company
+p = ParametresCalepinage.objects.filter(company=co).order_by('id').first()
+if p is not None:
+    if ${etat.cree ? 'True' : 'False'}:
+        p.delete()
+    else:
+        p.simulation = json.loads(${JSON.stringify(JSON.stringify(etat.avant || {}))})
+        p.save(update_fields=['simulation'])
+sortie(1)`)
+}
+
+async function designerMateriel(id) {
+  const r = await py(`from apps.calepinage.models import Calepinage
+from apps.calepinage.services.chaines import CHAMPS_MODULE, CHAMPS_ONDULEUR
+from apps.calepinage.services.electrique import enregistrer_entree
+from apps.stock.selectors import produits_par_type_fiche_qs
+from apps.stock.selectors_fiche_technique import produits_modules_qs, specs_for_produit
+c = Calepinage.objects.get(pk=${Number(id)})
+def premier(qs, champs):
+    for p in qs:
+        s = specs_for_produit(p) or {}
+        if all(s.get(cle) not in (None, '') for cle, _ in champs):
+            return {'id': p.pk, 'nom': p.nom}
+    return None
+module = premier(produits_modules_qs(c.company), CHAMPS_MODULE)
+onduleur = premier(produits_par_type_fiche_qs(c.company, 'onduleur'), CHAMPS_ONDULEUR)
+if module and onduleur:
+    enregistrer_entree(c, {'module_produit': module['id'], 'onduleur_produit': onduleur['id']},
+                       user=U.objects.get(username='demo_admin'))
+sortie({'module': module, 'onduleur': onduleur})`)
+  if (!r?.module || !r?.onduleur) throw new Error(`NON JOUABLE sur ce runner — matériel non désignable : ${JSON.stringify(r)}`)
+  return r
+}

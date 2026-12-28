@@ -173,11 +173,11 @@ export const PRODUCTION_PAS_ENCORE_CALCULEE = 'Production pas encore calculée p
 const calculVivant = (resultat, chiffrage) => resultat?.simulation_automatique?.en_cours === true
   || resultat?.conception?.en_recalcul === true || calculEnCours(chiffrage)
 
-/** La pilule de la carte bleu nuit : « Estimation », comme la maquette, même pour le P50 de l'étape Résultats — devant le client, une
-    production simulée en reste une (ACAL1837, fondateur, 28/12/2026 ; l'atelier garde « Simulation à jour ») ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
+/** Lot 23 — le mot de l'atelier pour chaque production montrée (la pilule de la carte bleu nuit) : « Simulation à jour »
+    (`CoqueAtelier`, P50 de l'étape Résultats) ; avant un résultat complet (jamais simulé, périmé, en cours, incomplet),
     « Estimation de la pose » — D-ACAL-88 (réponse `estimation_pose` : « l'estimation de la pose, dite « estimation de la
     pose » »). */
-export const ETIQUETTE_SIMULATION = 'Estimation'
+export const ETIQUETTE_SIMULATION = 'Simulation à jour'
 export const ETIQUETTE_PARTIELLE = 'Simulation partielle' // lot 69 (P95-12) — des panneaux câblés manquent au calcul
 export const ETIQUETTE_ESTIMATION = 'Estimation de la pose'
 
@@ -234,7 +234,7 @@ export const PART_A_SIMULER = 'de votre consommation : simulation à lancer'
 /**
  * Les tuiles de la maquette, dans son ordre ; une donnée non servie ⇒ tuile omise.
  * Lot 23 (rejeu R89, D-ACAL-86) — LA PRODUCTION EST CELLE DE L'ÉTAPE RÉSULTATS, lue par son sélecteur (`etatSimulation`) :
- * simulation à jour et complète de cette pose ⇒ son P50 (`production.total.p50_kwh`), pilule « Estimation », sans prédicat de
+ * simulation à jour et complète de cette pose ⇒ son P50 (`production.total.p50_kwh`), « Simulation à jour », sans prédicat de
  * taille (c'est la pose elle-même) ; sinon, comme l'atelier dans le même état, la production de la CONCEPTION COURANTE du lead
  * (ACAL2023, D-ACAL-97 : bloc `chiffrage` du design-context), à côté d'une pose de la même taille seulement (B1). Aucune
  * estimation propre à la vue, aucun calcul. Les pertes par défaut de la conception sont DITES (`nature: 'pertes'`) ; la

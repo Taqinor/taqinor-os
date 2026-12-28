@@ -119,8 +119,6 @@ def _sans_conception():
         'devis': serializers.IntegerField(
             required=False, allow_null=True,
             help_text='Devis ouvert à l’écran (scopé société) : sa production juge une taille autre que la pose.'),
-        'deux_options': serializers.BooleanField(
-            required=False, help_text='L’option imposée est la colonne d’un devis à deux options (L93K-4).'),
     }),
     extensions=_APERCU_RESSERRE,
     responses={200: OpenApiResponse(description=_FORME), 400: _ERREUR, 404: _ERREUR, 409: _ERREUR},
@@ -161,8 +159,7 @@ def apercu_conception(request):
             return Response({'detail': 'Client introuvable.', 'champ': 'client'}, status=404)
     try:
         sortie, refus = apercu(lead, company, calepinage=calepinage, saisies=entrees, imposes=imposes,
-                               investissement=corps.get('investissement'), devis=devis,
-                               deux_options=corps.get('deux_options') is True)  # E7d (M1)
+                               investissement=corps.get('investissement'), devis=devis)  # E7d (M1)
     except SaisieRefusee as exc:
         return Response({'detail': str(exc), 'champ': exc.champ}, status=400)
     except SimulationEnCours as exc:  # Rejeu 25 — la pose pas encore simulée : sa phrase, jamais un 500

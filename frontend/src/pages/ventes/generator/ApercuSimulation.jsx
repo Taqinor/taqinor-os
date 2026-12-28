@@ -51,7 +51,7 @@ export default function ApercuSimulation({
       : 'facture hiver / été'}
   </>)
   const motifSiAbsent = (v) => (facturesSaisies
-    ? (v != null ? null : roi?.chargement ? 'calcul en cours…' : 'non chiffré par le moteur pour cet aperçu')
+    ? (v != null ? null : 'non chiffré par le moteur pour cet aperçu')
     : v > 0 ? null : <>à chiffrer : {inviteFacture}</>)
   // Pas de retour sur investissement sans économie : sans facture, la carte ROI dit le même manque, jamais « N/A ».
   const motifRoi = (economie) => (facturesSaisies ? null : motifSiAbsent(economie))

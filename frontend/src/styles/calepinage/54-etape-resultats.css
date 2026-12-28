@@ -28,7 +28,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-gros-n { font-family: var(--cal-police-chiffres); font-weight: 700; letter-spacing: -0.02em; }
 /* L'espace des milliers (U+202F) : le glyphe n'est pas dessiné par la police ; une largeur propre le rend lisible. */
 .cal-gros-sep { display: inline-block; width: 0.24em; overflow: hidden; text-indent: 1em; white-space: nowrap; }
-.cal-gros-u { font-family: var(--cal-police-texte, var(--font-brand)); font-weight: 500; font-size: 18px; line-height: normal; letter-spacing: 0; color: var(--cal-texte-2); }
+.cal-gros-u { font: 500 16px var(--cal-police-texte, var(--font-brand)); letter-spacing: 0; color: var(--cal-texte-2); }
 
 /* ── Quatre tuiles : le héros (500 px) puis trois lectures de même hauteur (212 px) ─────────────────────── */
 .cal-res-tuiles { display: grid; grid-template-columns: 500px repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 212px; }
@@ -171,9 +171,6 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
      le devis (ce qu'il annonce, l'écart, la version envoyée) garde ses 58 px au-dessus du pied : elle se lit sans défiler. */
   .cal-coque[data-expert='0'] .cal-res-milieu:has(~ :is([data-zone='production-devis'], [data-testid^='acal1638-'], [data-testid^='acal995-'], [data-testid^='acal2015-'], .cal-res-carte-conception[data-chiffre='deux'])) {
     grid-template-rows: minmax(clamp(260px, calc(100cqh - 286px), 448px), auto); }
-  /* L93K (772) — deux lignes dans ce cadre (la production, puis l'onduleur désigné) : 22 px de plus, la seconde n'est plus tranchée. */
-  .cal-coque[data-expert='0'] .cal-res-milieu:has(~ .cal-res-carte-conception[data-chiffre='deux'] > * + *) {
-    grid-template-rows: minmax(clamp(260px, calc(100cqh - 308px), 448px), auto); }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { min-height: 0; overflow-y: auto; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte:not(.cal-res-carte-mois),
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { contain: size; }
@@ -211,7 +208,6 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 /* Le cadre du haut (production de la conception, devis envoyé) : serré, et le bouton « Réviser » suit sa phrase. */
 .cal-coque[data-expert='0'] .cal-res-carte-conception { padding: 12px 20px; gap: 2px; font-size: 13px; line-height: 1.4; }
 .cal-coque[data-expert='0'] .cal-res-carte-conception .cal-res-lien { min-height: 0; }
-@container (min-width: 861px) and (max-height: 500px) { .cal-coque[data-expert='0'] .cal-res-carte-conception { padding-block: 6px; } }
 /* ACAL2076 (R87 D8) — Expert, étape Résultats : les onglets Production, Pertes, Économie (le bloc « Avancé » du panneau) viennent
    AVANT les groupes Toit et Pose, qui suivent. Ordre visuel seulement : l'ordre du DOM (et du clavier) est celui de CoqueAtelier.jsx. */
 .cal-coque[data-expert='1'][data-etape='resultats'] .cal-coque-avance { order: -1; }
@@ -289,13 +285,12 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-colonne { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .cal-resinc-plafond { min-height: 340px; padding: 26px 28px 24px; gap: 0; }
 .cal-resinc-plafond-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cal-resinc-pilule-plafond { display: inline-flex; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; padding: 0 10px;
-  border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--color-brass-200);
+.cal-resinc-pilule-plafond { display: inline-flex; align-items: center; gap: 6px; height: 26px; box-sizing: border-box; padding: 0 10px;
+  border-radius: 13px; font-size: 12px; font-weight: 600; color: var(--color-brass-200);
   background: color-mix(in oklch, var(--cal-action) 16%, transparent);
   border: 1px solid color-mix(in oklch, var(--cal-action) 40%, transparent); }
-.cal-resinc-plafond .cal-res-tuile-valeur { display: flex; align-items: flex-start; height: 58px; margin-top: 10px; }
-.cal-resinc-plafond .cal-gros-n { line-height: 58px; letter-spacing: -0.025em; }
-.cal-resinc-plafond .cal-gros-sep { width: 0.16em; vertical-align: top; } /* sinon sa boîte, posée sur la ligne de base, descend tout le chiffre de 10 px */
+.cal-resinc-plafond .cal-res-tuile-valeur { display: flex; align-items: center; height: 58px; margin-top: 10px; }
+.cal-resinc-plafond .cal-gros-n { line-height: 58px; }
 .cal-resinc-phrase { font-size: 14px; line-height: 1.5; margin: 14px 0 0; max-width: 430px; color: var(--color-lune); }
 .cal-resinc-progres { margin-top: auto; padding-top: 16px; }
 .cal-resinc-progres-tete { display: flex; align-items: baseline; justify-content: space-between; }

@@ -85,9 +85,7 @@
 /* Rejeu 24 (ACAL2028) — part omise : la raison courte en UNE ligne sous la carte (cible tactile 44 px), le motif servi replié. */
 /* Lot 64 (ACAL1296 / ACAL1829) — la cible de 44 px mange les écarts de 10 px autour d'elle : la ligne colle à sa carte, comme
    la maquette v2, sans perdre la cible tactile (le panneau gagne ≈ 16 px par carte, l'alerte d'ombre remonte d'autant). */
-.cal-coque .cal-pan-part-omise { margin: -4px 0 -6px; font-size: 0.75rem; line-height: 1.45; color: var(--cal-texte-3); }
-/* Repliée, sa cible de 44 px fait déjà l'écart ; en phrase, 6 px la séparent de sa carte (L93J, ACAL1835 : elle y était collée). */
-.cal-coque details.cal-pan-part-omise { margin-top: -10px; }
+.cal-coque .cal-pan-part-omise { margin: -10px 0 -6px; font-size: 0.75rem; line-height: 1.45; color: var(--cal-texte-3); }
 .cal-coque .cal-pan-part-omise > summary {
   display: flex; align-items: center; min-height: 44px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }

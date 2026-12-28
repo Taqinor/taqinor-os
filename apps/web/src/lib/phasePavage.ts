@@ -15,15 +15,13 @@
  * `departRangees.ts`). L'entraxe des rangées, donc l'ombre portée, ne change jamais.
  */
 import { makeCellTests, makeClearanceAt, latticeDims } from './estimatorBrainGeom';
-import { bandesDansLeToit, auPlus, compterDans, compteurDe, horsObstacles, obstacleEnBandes, type Bande, type ToitEnBandes } from './bandesLibres';
+import { bandesDansLeToit, auPlus, compterDans, horsObstacles, obstacleEnBandes, type Bande, type ToitEnBandes } from './bandesLibres';
 import { departsDeRangee, plafondDeRangee } from './departRangees';
 import { ringUVBounds, uvToENU } from './roofGrid';
 import { extremityTotalM, type PerimeterSetbacks } from './roofPro2';
 
 type Pt = [number, number];
 const DEG2RAD = Math.PI / 180;
-/** Près d'un bout de bande, l'arrondi pourrait contredire le test exact : lui seul décide. */
-const FLOU_M = 1e-6;
 const somme = (xs: number[]): number => xs.reduce((s, x) => s + x, 0);
 
 export interface CelluleDePavage {
@@ -100,20 +98,15 @@ function balayer(d: DemandeDePavage, r: Repere, uStart: number, cols: number): P
   const { toENU } = r;
   const { cellDepthM, panelDepthM, rowWidthM } = d.cell;
   const panels: PanneauPave[] = [];
-  const toit = enBandes(d, r);
   for (let i = 0; i < r.rows; i++) {
     const v0 = r.vStart + i * d.cell.pitchM;
     const v1 = v0 + cellDepthM;
     if (v1 > r.vFin) break;
-    const libres = bandesDansLeToit(toit, v0, v1, rowWidthM);
     for (let c = 0; c < cols; c++) {
       const u0 = uStart + c * r.colPitch;
       const u1 = u0 + rowWidthM;
       if (u0 < r.gauche || u1 > r.droite) continue;
-      // L94 (Q6) — les bandes libres disent déjà si l'empreinte tient ; au micron du bord seulement, le rectangle exact tranche.
-      if (!libres.some(([a, b]) => u0 >= a - FLOU_M && u0 <= b + FLOU_M)) continue;
-      if (!libres.some(([a, b]) => u0 >= a + FLOU_M && u0 <= b - FLOU_M)
-        && !r.cellInside([toENU(u0, v0), toENU(u1, v0), toENU(u1, v1), toENU(u0, v1)])) continue;
+      if (!r.cellInside([toENU(u0, v0), toENU(u1, v0), toENU(u1, v1), toENU(u0, v1)])) continue;
       for (let k = 0; k < d.cell.panelsPerCell; k++) {
         const va = v0 + panelDepthM * k;
         const vb = va + panelDepthM;
@@ -156,9 +149,9 @@ function meilleurDepart(bandes: Bande[], r: Repere, aBattre: number): { uStart: 
   };
   let choix: number | null = null;
   let n = aBattre;
-  const compter = compteurDe(bandes, r.colPitch); // L94 (Q6)
+  const plafond = somme(auPlus(bandes, r.colPitch));
   for (const phase of new Set(bandes.map((b) => b[0]))) {
-    const m = compter(phase, n);
+    const m = compterDans(bandes, phase, r.colPitch, plafond, n);
     if (m > n || (choix !== null && m === n && ecart(phase) < ecart(choix) - 1e-9)) {
       n = m;
       choix = phase;

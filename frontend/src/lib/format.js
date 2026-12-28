@@ -136,9 +136,7 @@ export function formatNumber(value, { decimals, maxDecimals, locale } = {}) {
  * `formatKwc(6)` → « 6 kWc »).
  */
 export function formatKwc(value, { locale } = {}) {
-  // L94 (V6) — un total additionné module par module (27,884999…) s'arrondit comme sa valeur vraie, 27,885.
-  const n = toNumber(value)
-  return `${formatNumber(n === null ? value : Math.round(n * 1e6) / 1e6, { maxDecimals: 2, locale })} kWc`
+  return `${formatNumber(value, { maxDecimals: 2, locale })} kWc`
 }
 
 /** Pourcentage : `formatPercent(19)` → « 19 % » ; `formatPercent(0.5,{decimals:1})` → « 0,5 % ». */

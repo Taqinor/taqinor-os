@@ -3,9 +3,6 @@
 // `zones[].coupuresPavage`, évitées par un `packConfig` inchangé.
 import { describe, expect, it } from 'vitest';
 import { packConfig } from '../../lib/estimatorBrainV2';
-import { makeCoinDansLeToit } from '../../lib/estimatorBrainGeom';
-import { distToBoundary, pointInPolygon } from '../../lib/roof';
-import { compterDans, compteurDe, auPlus, type Bande } from '../../lib/bandesLibres';
 import { PANEL_SIDE_GAP_M } from '../../lib/roofPro2';
 import { rectRing } from './harnaisAtelier';
 import { monterChampsChassis } from './chassisPavage';
@@ -223,54 +220,5 @@ describe('ACAL579 — l’écouteur du champ « Portée entre pieds (m) »', () 
     expect(erreur.textContent).toContain('Source de la portée');
     expect(pan.porteeEntrePieds).toBeUndefined();
     expect(recalcs()).toBe(0);
-  });
-});
-
-// L94 (Q6) — un pan de 200 × 200 m gelait l'atelier : chaque case de chaque rangée essayée mesurait sa distance à chaque rive.
-describe('L94 (Q6) — pavage plus rapide, MÊMES poses', () => {
-  type Pt = [number, number];
-  const MLAT = 1 / 111320;
-  const MLNG = MLAT / Math.cos((33.6 * Math.PI) / 180);
-  const geo = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [-7.6 + x * MLNG, 33.6 + y * MLAT]);
-  const PAN = geo([[0, 0], [90, 20], [70, 110], [30, 60], [-20, 90]]); // cinq côtés, un angle rentrant, aucun d'équerre
-  const OBSTACLE = geo([[20, 30], [24, 31], [23, 36], [19, 35]]);
-
-  it('les poses d’avant, au panneau et au millimètre près (relevées sur l’ancien calcul), sans mesurer chaque case', () => {
-    const { hypot } = Math;
-    let mesures = 0;
-    Math.hypot = (...x) => { mesures += 1; return hypot(...x); };
-    try {
-      const somme = (g: { panels: { cx: number; cy: number }[] }) => Math.round(g.panels.reduce((t, q) => t + q.cx * 3 + q.cy * 7, 0) * 1000);
-      const poses = (['south', 'eastwest'] as const).map((family) => {
-        const p = packConfig(PAN, 33.6, { family, tiltDeg: 10, azimuthDeg: 163, obstructions: [OBSTACLE] });
-        return [p.portrait.count, p.landscape.count, p.mixed?.count, somme(p.portrait), somme(p.landscape)];
-      });
-      expect(poses).toEqual([[1463, 1442, 1508, -89629721, -90541181], [1802, 1773, 1802, -112127817, -112599692]]);
-    } finally { Math.hypot = hypot; }
-    expect(mesures).toBeLessThan(60_000); // 478 895 avant
-  });
-
-  it('le test d’un coin et le compte d’une grille rendent exactement ceux d’avant, au ras des seuils compris', () => {
-    let graine = 7;
-    const tirer = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
-    const ring: Pt[] = [[0, 0], [30, 4], [26, 25], [14, 12], [-5, 22]];
-    for (const seuil of [0.5, 0.2, 0, -1e-6, -0.3]) {
-      const tient = makeCoinDansLeToit(ring, seuil);
-      for (let i = 0; i < 3000; i++) {
-        const k = i % ring.length;
-        const [a, b] = [ring[k], ring[(k + 1) % ring.length]];
-        const [t, l] = [tirer(), Math.hypot(b[0] - a[0], b[1] - a[1])];
-        const recul = i % 3 ? tirer() * 6 - 3 : seuil + (tirer() - 0.5) * 1e-9; // un tiers des points au ras du seuil
-        const c: Pt = [a[0] + t * (b[0] - a[0]) - (recul * (b[1] - a[1])) / l, a[1] + t * (b[1] - a[1]) + (recul * (b[0] - a[0])) / l];
-        const d = distToBoundary(c, ring);
-        expect(tient(c)).toBe((pointInPolygon(c, ring) ? d : -d) >= seuil);
-      }
-    }
-    for (let i = 0; i < 300; i++) {
-      const bandes = Array.from({ length: 1 + (i % 9) }, (): Bande => { const x = tirer() * 40; return [x, x + tirer() * 12]; });
-      const plafond = auPlus(bandes, 1.32).reduce((t, x) => t + x, 0);
-      const compter = compteurDe(bandes, 1.32);
-      for (const [phase] of bandes) for (const min of [0, 10, plafond - 1]) expect(compter(phase, min)).toBe(compterDans(bandes, phase, 1.32, plafond, min));
-    }
   });
 });

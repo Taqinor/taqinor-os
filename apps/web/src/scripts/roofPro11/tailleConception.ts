@@ -11,9 +11,8 @@
  */
 import { fmtKwc } from './dom';
 
-/** Écart d'ÉGALITÉ de deux puissances (kWc) : l'arrondi d'affichage à deux décimales, pas un seuil métier. Un demi-centième
- *  PILE (27,885 posés, 27,89 servis) est encore un arrondi (L94, V6). */
-const ECART_KWC = 0.005 + 1e-6;
+/** Écart d'ÉGALITÉ de deux puissances (kWc) : l'arrondi d'affichage à deux décimales, pas un seuil métier. */
+const ECART_KWC = 0.005;
 
 const nombre = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 

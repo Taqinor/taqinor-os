@@ -72,12 +72,11 @@ def refus_de_compte(devis, layout):
             'derogation_possible': False}
 
 
-def exiger_le_compte(devis, layout, *, confirme):
+def exiger_le_compte(devis, layout, *, confirme, libre=False):
     """Lève le 409 de :func:`refus_de_compte` DANS la transaction de l'appelant. Seulement pour la mise à jour
-    confirmée sur son aperçu (``confirme``), version suivante d'un devis envoyé comprise : le refus la défait
-    (L93F-7, D-ACAL-402). Les autres chemins gardent leur avertissement (ACAL100), et le devis n'y est plus dit à
-    jour."""
-    if not confirme:
+    confirmée sur son aperçu (``confirme``) ; ``libre`` : la version suivante d'un devis envoyé. Les autres
+    chemins gardent leur avertissement (ACAL100), et le devis n'y est plus dit à jour."""
+    if not confirme or libre:
         return
     from apps.ventes.models import Devis
 

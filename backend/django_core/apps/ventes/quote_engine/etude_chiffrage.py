@@ -22,7 +22,6 @@ import contextvars
 import logging
 
 from apps.ventes.domain.reglages_figes_lecture import reglages_figes
-from apps.ventes.horaire.etude_du_rendu import etude_du_rendu, garde_ce_qui_est_signe, options_a_etude_perimee
 from core.money import quantize_mad
 
 from .montants import arrondi_affichage  # D-ENF-ARRONDI-PDF — moitié vers le haut (niveau 6)
@@ -339,7 +338,7 @@ def _productible_canonique(devis, client_city, co_productible, mode_ci, *, avec_
     return productible, co_productible, base_pose
 
 
-def _roi_principal(devis, etude, base_pose, puissance_kwc, total_sans, total_avec, roi_kwargs):
+def _roi_principal(devis, base_pose, puissance_kwc, total_sans, total_avec, roi_kwargs):
     """L'appel principal de ``calculate_savings_roi`` de ``chiffrer_etude``.
 
     ACAL973 — base de la pose réelle servie : ``productible`` pertes et
@@ -354,7 +353,7 @@ def _roi_principal(devis, etude, base_pose, puissance_kwc, total_sans, total_ave
     if base_pose:
         roi["productible_source"] = base_pose["source"]
     # ACAL999 — les 12 mois de CETTE pose ; sans pose, ceux de l'étude heure par heure (D-ACAL-384).
-    profil = (base_pose or {}).get("kwh_kwc_mensuel") or _mois_de_l_etude_horaire(devis, etude)
+    profil = (base_pose or {}).get("kwh_kwc_mensuel") or _mois_de_l_etude_horaire(devis)
     if profil:
         from apps.ventes.domain.regles_calcul import barres_de_la_pose_ouvertes
         if barres_de_la_pose_ouvertes(devis):
@@ -362,12 +361,12 @@ def _roi_principal(devis, etude, base_pose, puissance_kwc, total_sans, total_ave
     return roi
 
 
-def _mois_de_l_etude_horaire(devis, etude):
+def _mois_de_l_etude_horaire(devis):
     """D-ACAL-384 (fondateur, 27/12/2026) — les douze productions (kWh) de l'étude horaire rangée d'un devis
     résidentiel, qui ne servent que de RÉPARTITION : l'année imprimée ne change pas. ``None`` sans elles."""
     if (getattr(devis, "mode_installation", None) or "residentiel") != "residentiel":
         return None
-    etude = (etude or {}).get("etude_horaire")
+    etude = (getattr(devis, "etude_params", None) or {}).get("etude_horaire")
     lus = [mois.get("production_kwh") for mois in (etude or {}).get("mois") or () if isinstance(mois, dict)]
     return lus if len(lus) == 12 and all(isinstance(v, (int, float)) and v >= 0 for v in lus) and sum(lus) > 0 else None
 
@@ -405,17 +404,6 @@ def _etude_sans_economie_imposee(devis, devis_etude_override, mode_ci):
     return etude
 
 
-def _modeles_des_colonnes(devis, roi, savings_model, par_option, totaux_seuls):
-    """``((modèle, estimé) sans, (modèle, estimé) avec, repli périmé)``. L93F-18 — le dernier est vrai quand une
-    colonne est au modèle de repli parce que l'étude rangée décrit une autre puissance : omise, jamais imprimée."""
-    defaut = (savings_model, bool(roi.get("savings_estimated")))
-    if savings_model == "etude" or not par_option:
-        par_option = {"sans": defaut, "avec": defaut}
-    perime = not totaux_seuls and bool(options_a_etude_perimee(
-        devis, {option: modele for option, (modele, _estime) in par_option.items()}))
-    return par_option["sans"], par_option["avec"], perime
-
-
 def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_differee,
                    avec_items, avec_ok, avertissements_internes, deux_options,
                    devis, devis_etude_override, has_batterie, mode,
@@ -429,9 +417,6 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     # production/savings are canonical; payback and prix/kWc are recomputed from
     # the canonical totals so edited lines can never desynchronize the document.
     # CIQ129 — sans les clés retirées du schéma (jamais relues, D-CIQ-21).
-    # L93F-18 — les blocs horaires d'un brouillon décrivent ses lignes, même entre l'écriture et le recalcul.
-    if not (_totaux_seuls and (_LISTE_SANS_ROI.get() or not deux_options)):
-        devis_etude_override = etude_du_rendu(devis, devis_etude_override)
     etude = _etude_sans_economie_imposee(devis, devis_etude_override, _mode_ci)
     # ── QJR625 — UNE ÉTUDE I/C CALCULÉE POUR UN AUTRE KWC N'EST PAS IMPRIMÉE ─
     # Les chiffres saisis d'une étude I/C décrivent le kWc de sa base
@@ -618,7 +603,7 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     # dérivent toutes). ``calculate_savings_roi`` rend alors des zéros ; le
     # drapeau ``puissance_inconnue`` fait OMETTRE ces vignettes au rendu, au
     # lieu d'imprimer « 0 kWh » / « 0 MAD/an » / « Retour en 0 ans ».
-    roi = _roi_principal(devis, etude, _base_pose, puissance_kwc or 0, total_sans, total_avec,
+    roi = _roi_principal(devis, _base_pose, puissance_kwc or 0, total_sans, total_avec,
                          roi_kwargs)  # ACAL973
     # ── F1/L-2OPT (26/08/2026) — LA CHAÎNE ÉCONOMIQUE SE CALCULE PAR OPTION ──
     # ``calculate_savings_roi`` dérive TOUT (production, autoconsommation,
@@ -706,9 +691,7 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
         # vaut pour les deux options (comme les économies d'étude juste en
         # dessous). Sans ce réalignement, le une-page aurait pu servir une
         # production dérivée pendant que la page 1 sert celle de l'étude.
-        # L93F-19 — celle du CALEPINAGE n'est pas une saisie : chaque taille garde la sienne (sauf devis signé).
-        if not _prod_du_calepinage or garde_ce_qui_est_signe(devis):
-            prod_kwh_sans = prod_kwh_avec = roi["prod_kwh"]
+        prod_kwh_sans = prod_kwh_avec = roi["prod_kwh"]
         # ── QJR410 (a) / S8-F6 — LE CHIFFRE DÉCRIT L'OPTION QUE LE DOCUMENT
         # TITRE ────────────────────────────────────────────────────────────
         # ``_ref_total`` était clavé sur ``sans_ok`` : sur un document dont
@@ -864,9 +847,13 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     # impose UN chiffre aux deux options : les deux colonnes sont alors
     # 'etude'. Sinon, chaque colonne déclare le modèle qui l'a réellement
     # chiffrée (identique au modèle du document tant que rien ne diverge).
-    ((savings_model_sans, savings_estimated_sans), (savings_model_avec, savings_estimated_avec),
-     _repli_perime) = _modeles_des_colonnes(devis, roi, savings_model, _modeles_par_option, _totaux_seuls)
-    masquer_economies |= _repli_perime
+    _sm_defaut = (savings_model, bool(roi.get("savings_estimated")))
+    if savings_model == "etude" or not _modeles_par_option:
+        savings_model_sans = savings_model_avec = _sm_defaut[0]
+        savings_estimated_sans = savings_estimated_avec = _sm_defaut[1]
+    else:
+        savings_model_sans, savings_estimated_sans = _modeles_par_option["sans"]
+        savings_model_avec, savings_estimated_avec = _modeles_par_option["avec"]
     if savings_model == "factures":
         # Persistance dans les paramètres d'étude RENDUS : la page étude et la
         # proposition web reprennent exactement les mêmes chiffres (une seule

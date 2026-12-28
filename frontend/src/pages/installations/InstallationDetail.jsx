@@ -1310,13 +1310,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             {/* Fiche v2 : ancre de la pastille « Plan de pose » (défilement + focus). */}
             {fiche ? (
               <div id="ch-detail-plan-pose" tabIndex={-1} className="ch-fiche__plan-pose">
-                {current.calepinage ? <CalepinageRetenuCard calepinage={current.calepinage} installationId={current.id} /> : (
+                {current.calepinage ? <CalepinageRetenuCard calepinage={current.calepinage} /> : (
                   <p className="text-sm text-muted-foreground">
                     Plan de pose : aucun pour ce chantier, son devis n’a pas de calepinage retenu.
                   </p>
                 )}
               </div>
-            ) : <CalepinageRetenuCard calepinage={current.calepinage} installationId={current.id} />}
+            ) : <CalepinageRetenuCard calepinage={current.calepinage} />}
             {/* ── AVIS16 — visite technique du chantier : feu vert, date, complétude,
                 photos + mesures de la visite validée (rien sans `visites_voir`). ── */}
             <VisiteChantierBloc installationId={current.id} leadId={current.lead} />

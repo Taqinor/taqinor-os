@@ -48,7 +48,7 @@ from .public.payload_conditions import (
 )
 from .public.payload_economie import (
     _bankable_headline, _economies_mensuelles_publiques, _mode_kpis,
-    _mode_kpis_ci, _monthly_consumption, _monthly_production, donnees_servables,
+    _mode_kpis_ci, _monthly_consumption, _monthly_production, _sans_internes_bancables,
 )
 from .public.payload_horaire import (
     _dimensionnement_options_publique, _estimation_conso_publique,
@@ -1229,7 +1229,7 @@ def proposal_data(request, token):
         # franchit jamais la frontière publique : seul le titre à deux chiffres
         # ci-dessous en sort. Devis sans simulation → dict inchangé.
         bankable = _bankable_headline(devis, data)
-        data = donnees_servables(devis, data)
+        data = _sans_internes_bancables(data)
         # PVCOV — synthèse économies/couverture, calculée par LE code de la
         # page 1 du PDF (import paresseux : frontière quote_engine).
         from .quote_engine.residential.renderer import (
@@ -1942,7 +1942,7 @@ def _data_pour_taille_detail(devis, link):
     # AMOT66 — même jeton servi que ``proposal_data`` (données identiques).
     data = _strip_confidential_deep(build_quote_data(
         devis, _opts_quote_data_public(link)))
-    data = donnees_servables(devis, data)
+    data = _sans_internes_bancables(data)
     resid = is_residential(devis, {'pdf_mode': 'full'})
     if resid and ancrage_reel_absent(data):
         for cle in ('eco_s_ann', 'eco_a_ann', 'eco_a_cumul',

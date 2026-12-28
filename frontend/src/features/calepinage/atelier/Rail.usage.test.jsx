@@ -187,9 +187,7 @@ const ARCHIVE = { ...CTX, archive: true, modifiable: false, permissions: { peut_
 
 // LECTURES : expliquer, télécharger, prévisualiser, déplier, naviguer, changer de vue ou de sélection.
 const LECTURES = /^(\?|Pourquoi ce chiffre|Télécharger|Aperçu|Voir|Régler dans|Exporter|Comparer avec|Où va|Réessayer|Irradiation|Couleur de la lumière|Teinter par|Affecter les chaînes$|Comparer des capacités)/
-// ACAL1834 — les cartes de l'étape Documents : « À régler… » mène au réglage, le titre choisit la pièce à l'aperçu.
-const LECTURES_REPERES = /^(cal234-module-|acal617-lien|cal-docs-lever$)/
-const choisitUneCarte = (b) => b.matches('[data-testid="cal-docs-carte"] [aria-pressed]')
+const LECTURES_REPERES = /^(cal234-module-|acal617-lien)/
 
 // Les sélecteurs de COMPARAISON (quelle variante, quelle version) ne changent que la vue.
 const CHOIX_DE_VUE = /^(Variante de (gauche|droite)|Version|État)/
@@ -236,7 +234,7 @@ describe('Rail — dossier archivé : aucun bouton d’écriture actif dans « A
     // « Contrôle rapide d’une chaîne » est une calculette : rien n’est dessiné ni enregistré.
     const ecritures = boutonsActifs(panneau).filter((b) => !b.closest('[data-testid="acal628-panneau"]'))
       .filter((b) => !(b.getAttribute('role') === 'combobox' && CHOIX_DE_VUE.test(b.getAttribute('aria-label') ?? '')))
-      .filter((b) => !LECTURES.test(nom(b)) && !LECTURES_REPERES.test(b.getAttribute('data-testid') ?? '') && !choisitUneCarte(b))
+      .filter((b) => !LECTURES.test(nom(b)) && !LECTURES_REPERES.test(b.getAttribute('data-testid') ?? ''))
       .map(nom)
     expect(ecritures).toEqual([])
   }, 60000)

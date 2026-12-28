@@ -17,7 +17,6 @@ que lit l'utilisateur (« Recalculé le 23/11 à 14 h 05 : Facture mensuelle (MA
 marge n'entre dans ``valeurs`` ni ``blocs`` (parcours récursif). Aucun devis
 n'est lu ni écrit ici : un devis envoyé ou accepté ne bouge jamais.
 """
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -322,20 +321,8 @@ class SaisieRefusee(ValueError):
         self.champ = champ
 
 
-@contextmanager
-def _pose_lue_une_fois():
-    """L93K-1 — l'aperçu n'écrit rien : la simulation du calepinage et le productible qu'il en tire y sont lus une
-    fois. Une taille autre que la pose (l'option à 5 panneaux d'une pose de 8) les relisait 27 fois."""
-    from apps.ventes.conception.porte_calepinage import une_publication_par_dossier
-    from apps.ventes.horaire.productible_pose import servi_lu_une_fois
-
-    with une_publication_par_dossier(), servi_lu_une_fois():
-        yield
-
-
-@_pose_lue_une_fois()
 def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, saisies=None, imposes=None,
-                      investissement=None, devis=None, deux_options=False):
+                      investissement=None, devis=None):
     """ADEV137/ADEV152 — la sortie du moteur (contrat, clés ``CLES_SORTIE``)
     pour des valeurs TAPÉES et non enregistrées, SANS AUCUNE ÉCRITURE : le
     porteur (lead, ou calepinage sans lead) est copié en mémoire, ses colonnes
@@ -346,9 +333,7 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
     illisible. E7d (M1) : ``investissement`` = ``{option: MAD TTC de vente}`` des
     lignes de l'écran, le prix du payback de chaque option (``valeurs._payback``).
     MAJEUR1i : ``devis`` = le devis ouvert ; la pose écartée par la saisie, le calcul se fait sur SA
-    production (celle de son étude et de son document), pas sur le plan par défaut d'un toit supposé.
-    L93K-4 : ``deux_options`` = l'option imposée est la colonne d'un devis à deux options : « sans » y garde les
-    journées types de son document (D-ACAL-416 : plus tard)."""
+    production (celle de son étude et de son document), pas sur le plan par défaut d'un toit supposé."""
     import copy
 
     from django.core.exceptions import ValidationError
@@ -397,14 +382,12 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
                                                 imposition_du_corps(imposes or {}) or None)
         try:
             resultat = calculer_conception(copie, company, imposes=composition, investissement=prix,
-                                           calepinage_id=pk, souple=souple, pour_l_ecran=True,
-                                           deux_options=deux_options,
+                                           calepinage_id=pk, souple=souple,
                                            devis_ouvert=devis if lu is not None and pk is None else None)
         except SimulationEnCours:
             if nomme:
                 raise
-            resultat = calculer_conception(copie, company, imposes=composition, investissement=prix, souple=souple,
-                                           pour_l_ecran=True)
+            resultat = calculer_conception(copie, company, imposes=composition, investissement=prix, souple=souple)
             resultat.suppositions = [*resultat.suppositions, P.pose_non_simulee()]
         _tailles_des_options(resultat)
     for champ in saisies:

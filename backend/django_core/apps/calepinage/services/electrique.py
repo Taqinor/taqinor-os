@@ -58,7 +58,7 @@ from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (rev
                batterie_declaration as _batterie_declaration,  # ACAL786
                hors_reseau_declaration as _hors_reseau_declaration,  # ACAL790
                pret_a_envoyer as _pret_a_envoyer, produits_de_page as _produits_de_page,  # H5 — une_fois_par_lecture
-               simulation_auto as _simulation_auto, chaud_de_pose as _chaud_de_pose,  # ACAL1987, J1-a
+               simulation_auto as _simulation_auto,  # ACAL1987
                suppositions as _suppositions,  # ACAL980
                temperatures_tmy as _temperatures_tmy)  # Lot 22 — MENTION_CHAUD_SUPPOSE
 from .regle_chaine_publiee import _regle_chaine_publiee, specs_module_de_regle  # ACAL645 — extraite
@@ -150,12 +150,14 @@ class TemperaturesInvalides(ValueError):
 
 
 @dataclass(frozen=True)
-class TemperaturesSite(_chaud_de_pose.ChaleurDeLaPose):
+class TemperaturesSite:
     """Les deux températures de dimensionnement ET leur provenance.
 
-    ``source`` vaut ``'saisie'``, ``'tmy'`` ou ``None``. ``mention`` : vide quand la source est établie, sinon
-    ``MENTION_NON_SOURCEE``, publiée à côté du verdict ; cas mélangé (chaud de repli faute de NOCT) :
-    ``temperatures_tmy.MENTION_CHAUD_SUPPOSE``.
+    ``source`` vaut ``'saisie'``, ``'tmy'`` ou ``None``. ``mention`` est vide
+    quand la source est établie et porte ``MENTION_NON_SOURCEE`` sinon : c'est
+    elle que la note de calcul et le résultat publient à côté du verdict.
+    Cas mélangé (froid du fichier météo, chaud de repli faute de NOCT sur la
+    fiche) : ``temperatures_tmy.MENTION_CHAUD_SUPPOSE``, qui ne prétend pas le froid inconnu.
     """
 
     froid_c: float
@@ -331,10 +333,10 @@ def temperatures_site(*, pin=None, saisie=None, fournisseur=None,
         if cellule is not None:
             chaud, formule = cellule
             return TemperaturesSite(
-                froid_c=froid, chaud_c=chaud, source=SOURCE_TMY_NOCT, ambiante_max_c=ambiante,
+                froid_c=froid, chaud_c=chaud, source=SOURCE_TMY_NOCT,
                 detail='%s ; %s' % (detail, formule))
         return TemperaturesSite(
-            froid_c=froid, chaud_c=TEMP_CHAUD_DEFAUT_C, source=SOURCE_TMY, ambiante_max_c=ambiante,
+            froid_c=froid, chaud_c=TEMP_CHAUD_DEFAUT_C, source=SOURCE_TMY,
             mention=_temperatures_tmy.MENTION_CHAUD_SUPPOSE,
             detail="%s ; chaud : repli du noyau électrique (%.1f °C de "
                    "cellule) — la fiche module ne publie pas la température "
@@ -1326,12 +1328,11 @@ def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=Non
     simulation lisent du dossier — l'entrée enregistrée, le document, le matériel résolu par
     le sélecteur du stock (fiche de chaque module de pan comprise). Aucune conception n'est
     construite ici : c'est la part LÉGÈRE de :func:`conception_du_calepinage`."""
-    from .production import avec_noms_distincts
-
-    donnees = {**entree_stockee(calepinage), **(entree or {})}
-    # Lot 93, F1 — un nom par pan : les séries et les chaînes sont rangées par ce nom.
-    document = avec_noms_distincts(layout if layout is not None else getattr(
-        calepinage, 'roof_layout', None))
+    donnees = dict(entree_stockee(calepinage))
+    if entree:
+        donnees.update(entree)
+    document = layout if layout is not None else getattr(
+        calepinage, 'roof_layout', None)
     if materiel is None:
         materiel = resoudre_materiel(getattr(calepinage, 'company', None),
                                      donnees, calepinage=calepinage)
@@ -1370,7 +1371,8 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
 
     donnees, document, materiel, sans_fiche = _entrees_de_simulation(
         calepinage, entree=entree, layout=layout, materiel=materiel)
-    # ACAL164 — la fiche module (``noct_c``) fait du chaud TMY une température de CELLULE.
+    # ACAL164 — la fiche module (``noct_c``) fait du chaud TMY une
+    # température de CELLULE.
     temperatures = temperatures_pour_calepinage(
         calepinage, saisie=donnees, module_specs=materiel.get('module'))
     conception = concevoir_par_pan(
@@ -1387,12 +1389,10 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
             getattr(calepinage, 'company', None), materiel['onduleur']),
         # ACAL650 — tolérance d'orientation SAISIE (sourcée) ou None.
         tolerance_orientation_deg=tolerance_orientation_societe(
-            reglages := parametres_societe(calepinage) if reglages is None else reglages),
+            parametres_societe(calepinage) if reglages is None else reglages),
         **options_de_la_conception(_options_entree(donnees), calepinage, donnees, document),  # ACAL2013, E5 M4
         **_options_batterie(calepinage, donnees, materiel))
-    return (_nommer_module_pose(_chaud_de_pose.juger_a_la_pose(  # D-ACAL-414
-        conception, document, materiel, reglages, getattr(calepinage, 'devis', None)), materiel, document),
-            materiel, donnees, document)
+    return (_nommer_module_pose(conception, materiel, document), materiel, donnees, document)
 
 
 def _nommer_module_pose(conception, materiel, document):
@@ -3756,7 +3756,7 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
 
     voc_max = max(c.voc_froid_v for c in chaines)
     vmp_froid_max = max(c.vmp_froid_v for c in chaines)
-    vmp_chaud_min, temperatures_chaud, chaud_c = _chaud_de_pose.a_chaud(conception)  # J1-a : la pose réelle
+    vmp_chaud_min = min(c.vmp_chaud_v for c in chaines)
     imp_par_mppt = {}
     isc_par_mppt = {}
     for chaine in chaines:
@@ -3809,7 +3809,8 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
                  'Vmp à chaud au-dessus du bas de la plage MPPT',
                  vmp_chaud_min, onduleur.mppt_v_min, 'au-dessus',
                  bloquant=False, unite='V',
-                 temperatures=temperatures_chaud, temperature_c=chaud_c),
+                 temperatures=conception.temperatures,
+                 temperature_c=conception.entree.temp_chaud_c),
     ]
 
     # Courant d'entrée : DEUX bornes de fiche, et la ligne de partage n'est

@@ -184,7 +184,6 @@
   .cdoc-docs-corps { flex-direction: column; flex: none; }
   .cdoc-apercu-col { width: auto; }
   .cdoc-apercu { flex: none; }
-  .cdoc-apercu-feuille { container-type: normal; } /* hauteur libre ici : la feuille garde sa largeur, bornée à la fenêtre (L93H-2) */
   /* T4-X7-009 — la colonne n'a plus de hauteur fixée : la liste prend la hauteur de ses cartes (avec flex-basis 0 elle
      mesurait 4 px à 1180 × 820 et 820 × 1180, le rapport d'étude ne s'atteignait pas). */
   .cdoc-cartes { flex: none; overflow-y: visible; }
@@ -294,7 +293,7 @@
 
 /* Lot 91 (P2) — les huit écrans v2 à 1 440 px ont la flèche seule, puis un filet ; le mot reste lu et en info-bulle. */
 @media (min-width: 1280px) {
-  .cal-coque .cal-retour { position: relative; width: 44px; flex: none; justify-content: center; margin-right: 12px; }
+  .cal-coque .cal-retour { position: relative; width: 44px; justify-content: center; margin-right: 12px; }
   .cal-coque .cal-retour::after { content: ''; position: absolute; right: -10px; top: 10px; width: 1px; height: 24px; background: var(--cal-filet); }
   .cal-coque .cal-retour-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
@@ -2333,28 +2332,6 @@
 @media (min-width: 1024px) {
   .cal-coque .cal-barre-motif { min-width: 7rem; }
   .cal-coque .cal-barre-projet:has(> .cal-barre-motif) .cal-projet { flex-basis: auto; }
-  .cal-coque .cal-barre-projet > .cal-barre-enregistrement { flex: none; white-space: nowrap; } /* L94 (W3) — le motif cède seul, « Enregistrer… » ne passe pas à deux lignes */
-  .cal-coque .cal-barre-motif { -webkit-line-clamp: 3; } /* L94 (Y1) — trois lignes de 16 px dans la barre de 56 : le motif se lit en entier */
-}
-
-/* L94 (W2) — le bouton du devis garde UNE largeur, celle de « Générer le devis » (gabarit sans hauteur) : ni le devis lié lu en cours de
-   chargement, ni le geste en vol ne poussent Guidé | Expert. Le nom entier reste lu ; au téléphone, il reste dessiné. */
-@media (min-width: 768px) {
-  .cal-coque .cal-barre-projet .cal-bouton-devis { flex: none; padding: 0 12px; }
-  .cal-coque .cal-barre-projet .cal-bouton-devis::after { content: 'Générer le devis'; display: block; height: 0; padding: 0 6px; overflow: hidden; visibility: hidden; }
-  .cal-coque .cal-barre-projet .cal-libelle-suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-
-/* L94 (ACAL2181) — l'état (« Enregistré à 07:40 ») prend la place du bouton « Enregistrer le calepinage » : « Montrer au client » glissait de
-   10 à 58 px à ce moment. La case garde la largeur du bouton, l'état contre Guidé | Expert. */
-@media (min-width: 1024px) and (pointer: fine) {
-  .cal-coque .cal-barre-projet > .cal-barre-enregistrement { min-width: 11.75rem; justify-content: flex-end; }
-  /* Un calcul d'un autre jour (« Simulation à jour · 22/12/2026 à 10:08 », 239 px) passe à la ligne dans la même case. */
-  .cal-coque .cal-barre-projet .cal-bouton-enregistrer-etat { max-width: 11.75rem; }
-  .cal-coque .cal-barre-projet .cal-bouton-enregistrer-etat > .cal-etat-ok { flex: 0 1 auto; white-space: normal; line-height: 16px; }
-}
-@media (min-width: 1024px) and (max-width: 1359px) {
-  .cal-coque .cal-barre-motif-suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* L93 (ACAL1835, ACAL1312) — tablette à 1024 px et plus : la ligne de la pose se lit ENTIÈRE et l'heure d'enregistrement tient sur
@@ -2428,10 +2405,6 @@
 .cal-client-plan[data-fond='ciel'] { overflow: visible; }
 .cal-tel-carte-toit .cal-client-plan[data-fond='ciel'] { top: 56px; height: calc(100% - 95px); }
 .cal-client-plan[data-fond='ciel'] .cal-client-pan { fill: color-mix(in srgb, var(--cal-or-trait) 8%, transparent); stroke-width: 2px; }
-/* ACAL1836 (M2) — sans vue du ciel (aucune clé, ouvert hors ligne), le schéma reste un toit vu d'en haut : le sol, les tuiles si le toit est en pente. */
-.cal-tel-carte-toit[data-toit] { background: linear-gradient(to bottom, var(--cal-sol-haut), var(--cal-sol-bas)); }
-.cal-tel-carte-toit[data-toit] .cal-client-pan { fill: var(--cal-papier); }
-.cal-tel-carte-toit[data-toit='pente'] .cal-client-pan { fill: color-mix(in srgb, var(--cal-refus) 42%, var(--cal-papier)); }
 .cal-client-poignee { fill: white; stroke: var(--cal-or-trait); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .cal-tel-credit { position: absolute; right: 8px; bottom: 43px; padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, var(--cal-surface) 80%, transparent); font: 500 10px/14px var(--font-brand); color: var(--cal-texte-1); }
 .cal-tel-carte-vide { position: absolute; inset: 96px 24px auto 24px; margin: 0; text-align: center; font: 500 0.875rem/1.4 var(--font-brand); color: var(--cal-texte-2); }
@@ -2483,11 +2456,10 @@
 .cal-tel-projet-titre { font-family: var(--cal-police-titre); font-weight: 600; font-size: 1rem; line-height: 1.2; letter-spacing: -0.01em; }
 .cal-tel-projet-ligne {
   font-size: 0.75rem;
-  line-height: 1.2;
   color: var(--cal-texte-2);
-  /* ACAL1836 (M2) — à côté de « Hors ligne », un nom long se lit sur deux lignes : l'en-tête garde ses 58 px. */
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cal-tel-pastille {
   flex: none;
@@ -2743,11 +2715,10 @@
 .cal-tel-explication > summary { list-style: none; }
 .cal-tel-explication > summary::-webkit-details-marker { display: none; }
 .cal-tel-explication-q {
-  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px 0 -6px auto;
   border-radius: 22px; cursor: pointer; font-weight: 700; color: var(--cal-texte-2);
 }
-.cal-tel-explication-titre { display: flex; align-items: center; margin: -11px 0; cursor: pointer; }
-.cal-tel-explication[open] { display: flex; flex-direction: column; gap: 8px; }
+.cal-tel-explication { display: flex; flex-direction: column; gap: 8px; }
 .cal-tel-explication[open] .cal-tel-explication-q { color: var(--cal-texte-1); }
 .cal-tel-erreur { margin: 0; font-size: 0.875rem; color: var(--destructive); }
 /* ACAL1812 — la réponse de « Terminer le relevé » : une bannière ENTRE le corps défilant et le pied fixe (jamais sous la
@@ -2773,7 +2744,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  background: var(--cal-info-fond);
+  background: color-mix(in srgb, var(--cal-lien) 9%, var(--cal-surface));
   border-radius: var(--cal-rayon-pile);
   font-size: 0.8125rem;
   line-height: 1.45;
@@ -2781,7 +2752,7 @@
 .cal-tel-note svg { flex: none; color: var(--cal-lien); }
 /* Lot 64 (B62-G4-F2) — la note hors ligne, hors du corps défilant : posée au-dessus du pied, aux marges du corps. */
 .cal-tel-feuille > .cal-tel-note { flex: none; margin: 0 16px 8px; }
-.cal-tel-note span { color: var(--cal-info-texte); }
+.cal-tel-note span { color: var(--cal-texte-1); }
 
 /* ── Pied : « Voir en 3D » à filet, l'action dorée (54 px, rayon 15) ────────── */
 .cal-tel-pied {
@@ -3223,8 +3194,6 @@
    passe sous le bandeau du projet (bas mesuré : 162 px) ; ailleurs dans l'ERP, le Toaster partagé ne bouge pas. */
 @media (max-width: 640px) {
   body[data-cal-atelier] [data-sonner-toaster][data-y-position='top'] { top: calc(env(safe-area-inset-top, 0px) + 176px); }
-  /* L93K (1301) — l'avis s'arrête avant la colonne « + / − » (44 px, à 13 px du bord) : il la recouvrait. */
-  body[data-cal-atelier] [data-sonner-toaster][data-y-position='top'] [data-sonner-toast] { width: calc(100vw - 89px); }
 }
 
 /* ── Lot 90 (ACAL1312) — vue client et bandeau (venaient des anciennes feuilles 58 et 59), en dernier ── */
@@ -3354,72 +3323,6 @@
 @media all and (max-width: 639px) {
   .cal-coque[data-expert='1']:has(#rp9-etat-vide:not([hidden])) .cal-barre-projet:not(:has(> .cal-barre-motif))::after { content: ''; order: 6; flex: 0 0 100%; height: 31px; }
   .rp9-host.cal-coque[data-expert='1'] #rp9-etat-vide { left: 64px !important; right: 70px !important; transform: none !important; max-width: none !important; }
-}
-
-/* L94 (M1 ; ACAL1835, ACAL1312) — étapes à carte, dès 1 024 px : la bande d'alertes se pose au-dessus de la carte, entre le rail et le
-   panneau. Rail et panneau gardent la place de la maquette (un avis les descendait de 68 à 104 px et coupait « Sens de pose »). */
-@media (min-width: 1024px) and (min-height: 521px) {
-  .rp9-host.cal-coque:not([data-presentation='1']):is([data-etape='toit'], [data-etape='panneaux'], [data-etape='electrique']):has(.cal-panneau-etape:not([hidden]):not([data-replie='1'])) .cal-coque-alertes {
-    margin-left: calc(var(--cal-libre-gauche) - 16px); margin-right: calc(var(--cal-libre-droite) - 16px); padding-inline: 16px;
-  }
-  .rp9-host.cal-coque:not([data-presentation='1']):is([data-etape='toit'], [data-etape='panneaux'], [data-etape='electrique']):has(.cal-panneau-etape:not([hidden]):not([data-replie='1'])) .cal-coque-corps > :is([data-testid='cal-rail-etapes'], .cal-panneau-etape) {
-    margin-top: calc(-1 * var(--cal-alertes-h, 0px));
-  }
-}
-
-/* L94 (T4 ; ACAL1833) — Résultats et Documents, bande repliée : UNE ligne de 40 px. Une alerte qui bloque parle seule ; les avis simples
-   attendent « En savoir plus » (deux phrases faisaient 84 px et cachaient l'indice de performance). */
-@media (min-width: 640px) {
-  .cal-coque.cal-coque.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu:has([role='alert'], .cal-alerte-entiere) > :not(.sr-only):not([role='alert']):not(.cal-alerte-entiere):not(:has([role='alert'])),
-  .cal-coque.cal-coque.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu:has([data-testid='cal-a-regler-module']) > [data-testid='cal-ecart-module'] { display: none; }
-}
-@media (min-width: 1280px) {
-  .cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu a { min-height: 40px; }
-}
-
-/* L94 (M1, T4) — brouillon, bande repliée : une rangée « titre · Reprendre · Effacer » ; la phrase reste lue par le lecteur d'écran et
-   s'ouvre par « En savoir plus » (le bandeau prenait jusqu'à 168 px au-dessus de la carte). */
-@media (min-width: 1024px) {
-  .cal-coque.cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; margin: 0; }
-  .cal-coque.cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > .cal-brouillon-titre { flex: 1 1 0; min-width: 0; max-width: none; white-space: normal; font-size: 0.75rem; line-height: 16px; letter-spacing: 0; }
-  .cal-coque.cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > p[data-testid='cal-brouillon-detail'] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
-  .cal-coque.cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau > .cal-brouillon-actions { display: flex; flex: none; flex-wrap: nowrap; gap: 4px; margin: 0; }
-  .cal-coque.cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau .cal-brouillon-bouton { min-height: 36px; padding: 4px 10px; font-size: 0.8125rem; white-space: nowrap; }
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .cal-coque.cal-coque.cal-coque.cal-coque .cal-coque-alertes[data-deplie='0'] .cal-brouillon-bandeau .cal-brouillon-bouton { min-height: 44px; }
-}
-
-/* L94 (M1) — Tablette.dc.html : icônes du rail 24 px, pile du zoom 50 × 99, sélecteur Guidé / Expert 14 px, titre du panneau à y 146. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .cal-coque.cal-coque .cal-rail-etape svg { width: 24px; height: 24px; }
-  .cal-coque.cal-coque .cal-barre-projet .cal-segmente > button { font-size: 0.875rem; }
-  .cal-coque.cal-coque .maplibregl-ctrl-top-right .maplibregl-ctrl-group:first-child > button { width: 48px; height: 48px; }
-  .cal-coque.cal-coque .maplibregl-ctrl-top-right .maplibregl-ctrl-group:first-child > button + button { height: 50px; }
-  .cal-coque.cal-coque .cal-panneau-etape-tete { padding-top: 16px; }
-}
-
-/* L94 (Q3, N2) — « Le serveur met plus de temps… » couvrait « Aperçu », « Télécharger », « Années basses » et les derniers mois. À Résultats
-   le message tient dans la bande du pied, à gauche du bouton or ; à Documents, au bas de la feuille d'aperçu, au-dessus de son titre. */
-@media (min-width: 1280px) {
-  body[data-cal-atelier]:has(.cal-coque[data-etape='resultats']:not([data-presentation='1'])) { --cal-toast-bas: 20px; }
-  body[data-cal-atelier]:has(.cal-coque[data-etape='documents'][data-expert='0']) { --cal-toast-bas: 326px; --cal-toast-droite: calc(100vw - 704px - 320px); } /* la feuille commence à x 704, son titre à 318 px du bas au plus */
-  body[data-cal-atelier]:has(.cal-coque[data-etape='documents'][data-expert='0']) [data-sonner-toaster] { --width: 320px !important; }
-}
-
-/* L94 (X1, L93G-26) — « Montrer au client », téléphone debout : la carte 3D garde UNE hauteur (maquette : 464 sur 844). Elle prenait ce que la
-   feuille laissait : l'arrivée des chiffres la redimensionnait après son premier dessin (la maison sautait, et disparaissait dans WebKit). La
-   feuille remplit le reste ; plus haute, elle monte PAR-DESSUS la carte. `svh` : la barre du navigateur ne change rien non plus. */
-@media all and (max-width: 1023px) and (orientation: portrait), all and (max-width: 1023px) and (min-height: 521px) {
-  .cal-coque.cal-coque[data-presentation='1'] {
-    --cal-client-carte: max(260px, calc(100svh - 380px));
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(120px, var(--cal-client-carte)) minmax(min-content, 1fr) auto;
-  }
-  .cal-coque.cal-coque[data-presentation='1'] .cal-coque-corps { grid-row: 1; align-self: start; height: var(--cal-client-carte); min-height: 0; }
-  .cal-coque.cal-coque[data-presentation='1'] .cal-client-corps { grid-row: 2; max-height: calc(100svh - 180px); box-sizing: border-box; }
-  .cal-coque.cal-coque[data-presentation='1'] .cal-tel-pied { grid-row: 3; }
 }
 
 /* Lot 69 (ACAL1807, N4) — au téléphone, le toit d'abord. Tout est sous 600 px. */

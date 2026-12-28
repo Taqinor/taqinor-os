@@ -271,18 +271,6 @@ def trace_a_jour(bloc, servi):
     return isinstance(trace, dict) and trace.get('empreinte') == empreinte_servi(servi)
 
 
-def simulation_lue_par_le_devis(etude_params, blocs, economie):
-    """L93F-13 — le devis « Sans batterie » lit la simulation du calepinage (D-ACAL-324) ; la conception du lead à
-    deux options garde ses douze journées moyennes, même pour son option sans batterie : 5 814 MAD d'un côté, 5 550
-    de l'autre, sans qu'aucune donnée ne diffère. Rend le bilan annuel du devis quand la méthode est le SEUL écart
-    (avant la simulation, le devis comptait ``economie``, celle de la conception), sinon ``None``. PUR."""
-    bloc, conception = _dict(_dict(etude_params).get('etude_horaire')), _dict(_dict(blocs).get('etude_horaire'))
-    moteur = _nombre(_dict(bloc.get(CLE_BLOC_SANS)).get('economie_moteur_mad'))
-    if None in (moteur, economie) or bloc.get('batterie_kwh_utile') or not conception.get('batterie_kwh_utile'):
-        return None
-    return _dict(bloc.get('annuel')) if round(moteur) == round(float(economie)) else None
-
-
 def bilan_sans_a_ranger_a_l_envoi(devis):
     """Le bilan que le BROUILLON imprime, lu AVANT la bascule de statut ; ``None`` sans bilan
     ou quand il n'est plus celui du calepinage."""
@@ -298,7 +286,6 @@ def supposition_journee_moyenne(resultat):
     tourne sur douze journées moyennes le DIT (``[supposition]``), ``[]`` sinon."""
     bloc = resultat.etude_params.get('etude_horaire')
     if resultat.marche != 'residentiel' or resultat.pose_a_produire is None or not isinstance(bloc, dict) \
-            or getattr(resultat, 'deux_options', False) \
             or bloc.get('batterie_kwh_utile') or isinstance(bloc.get(CLE_BLOC_SANS), dict):
         return []
     motif = _dict(bloc.get(CLE_REFUS_SANS)).get('motif') or 'aucune simulation à jour au calepinage'

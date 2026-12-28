@@ -42,7 +42,6 @@
  * sans-ombre maintenant introduirait de l'ombre non modélisée : volontairement différé
  * pour garder chaque chiffre honnête. JAMAIS un devis : une fourchette indicative.
  */
-import { memoireDuToit } from './memoireDuToit';
 import { type LngLat } from './roof';
 import { PERIMETER_SETBACK_M, retraitsSaisis, type PerimeterSetbacks } from './roofPro2';
 import { PANEL2_WATT, type ConfigFamily, type PackResult, type PanelGrid, type TariffGrid, annualSavingsMad, billToAnnualKwh, neededPanelsForTarget, optimalSouthTiltDeg, packConfig, roofDominantAzimuthDeg, tariffForCity } from './estimatorBrainV2';
@@ -374,37 +373,6 @@ export function paveLigneMatrice(
   return { pack, setbackM };
 }
 
-/** L94 (Q6) — ce que le tableau lit d'un pavage : l'azimut et deux comptes, jamais les milliers de panneaux eux-mêmes. */
-interface ComptePavage { azimuthDeg: number; portrait: number; landscape: number }
-/** Les comptes des derniers toits balayés, par géométrie : le tableau estimé, puis ses deux affinages (seuls les rendements changent)
- *  ne pavent qu'une fois. */
-const comptesParToit = memoireDuToit<ComptePavage>();
-type GeometrieBalayage = Pick<MatrixV6Options, 'overhangM' | 'obstructionClearancesM' | 'setbacksM'>;
-
-function comptesDuToit(ring: LngLat[], latitudeDeg: number, obstructions: LngLat[][], o: GeometrieBalayage): Map<string, ComptePavage> {
-  return comptesParToit(ring, latitudeDeg, obstructions, o.overhangM ?? 0, o.obstructionClearancesM, o.setbacksM);
-}
-
-const cleDeCompte = (c: Pick<MatrixCfg, 'family' | 'tiltDeg' | 'azimuthDeg' | 'margin'>) => `${c.family}|${c.tiltDeg}|${c.azimuthDeg}|${c.margin}`;
-
-function compteDeLigne(ring: LngLat[], latitudeDeg: number, cfg: MatrixCfg, obstructions: LngLat[][], options: GeometrieBalayage, comptes: Map<string, ComptePavage>): ComptePavage {
-  const cle = cleDeCompte(cfg);
-  let c = comptes.get(cle);
-  if (!c) {
-    const { pack } = paveLigneMatrice(ring, latitudeDeg, cfg, obstructions, options);
-    c = { azimuthDeg: pack.azimuthDeg, portrait: pack.portrait.count, landscape: pack.landscape.count };
-    comptes.set(cle, c);
-  }
-  return c;
-}
-
-/** Les pavages du balayage qui restent à faire sur ce toit, un par un : `balayageParTranches.ts` rend la main au navigateur entre deux. */
-export function pavagesRestants(ring: LngLat[], latitudeDeg: number, obstructions: LngLat[][] = [], options: GeometrieBalayage = {}): (() => void)[] {
-  const comptes = comptesDuToit(ring, latitudeDeg, obstructions, options);
-  const parCle = new Map(configsDuBalayage(ring, latitudeDeg, options).map((c) => [cleDeCompte(c), c]));
-  return [...parCle].filter(([cle]) => !comptes.has(cle)).map(([, c]) => () => void compteDeLigne(ring, latitudeDeg, c, obstructions, options, comptes));
-}
-
 function evalMatrixConfig(
   ring: LngLat[],
   latitudeDeg: number,
@@ -415,12 +383,12 @@ function evalMatrixConfig(
   options: MatrixV6Options,
   tariff: TariffGrid,
   cache: Map<string, PackResult>,
-  comptes: Map<string, ComptePavage>,
 ): MatrixEvalV6 {
   const { yieldFn, mesuresCible } = options;
   const moduleWatt = (options.moduleWatt ?? 0) > 0 ? options.moduleWatt : undefined;
-  const pack = compteDeLigne(ring, latitudeDeg, cfg, obstructions, options, comptes);
-  const fitCount = pack[cfg.orientation];
+  const { pack } = paveLigneMatrice(ring, latitudeDeg, cfg, obstructions, options, cache);
+  const grid = cfg.orientation === 'portrait' ? pack.portrait : pack.landscape;
+  const fitCount = grid.count;
   const placedCount = needed > 0 ? Math.min(needed, fitCount) : fitCount;
   const kwc = (placedCount * (moduleWatt ?? PANEL2_WATT)) / 1000; // ACAL1514 — le module choisi quand l'appelant le dit
   const prod = configProduction(cfg.family, cfg.tiltDeg, pack.azimuthDeg, kwc, yieldFn, latitudeDeg);
@@ -448,8 +416,7 @@ function evalMatrixConfig(
   // CALX114 — les mesures viennent de l'APPELANT (atelier) ou n'existent pas : sans
   // `mesuresCible`, la ligne ne porte AUCUNE clé de mesure — elle est identique à avant.
   if (mesuresCible) {
-    const pave = paveLigneMatrice(ring, latitudeDeg, cfg, obstructions, options, cache).pack;
-    const m = mesuresCible({ row, grid: pave[cfg.orientation], pack: pave });
+    const m = mesuresCible({ row, grid, pack });
     if (m && Number.isFinite(m.accesSolaireMoyen as number)) row.accesSolaireMoyen = m.accesSolaireMoyen;
     if (m && Number.isFinite(m.degagementFaitageM as number)) row.degagementFaitageM = m.degagementFaitageM;
   }
@@ -721,22 +688,6 @@ export interface MatrixV6Result {
   yieldSource: YieldSource;
 }
 
-/** Toutes les configurations du balayage, dans l'ordre d'évaluation. */
-function configsDuBalayage(ring: LngLat[], latitudeDeg: number, options: Pick<MatrixV6Options, 'setbacksM'>): MatrixCfg[] {
-  const roofAz = roofDominantAzimuthDeg(ring);
-  const offSouthDeg = ((roofAz - 180 + 540) % 360) - 180;
-  const orientations: AxisOrient[] = ['portrait', 'landscape'];
-  const margins: AxisMargin[] = retraitsSaisis(options.setbacksM) ? ['keep'] : ['keep', 'remove']; // ACAL1902
-  const alignedAz = round1(norm360(roofAz));
-  const poses = (family: ConfigFamily, azimuthDeg: number, tilts: readonly number[], azimuthAxis: AzimuthAxis): MatrixCfg[] =>
-    tilts.flatMap((tiltDeg) => margins.flatMap((margin) => orientations.map((orientation) => ({ family, tiltDeg, azimuthDeg, orientation, margin, azimuthAxis }))));
-  return [
-    ...uniqueAz([...uniqueAz(southSpanAzimuths()), alignedAz]).flatMap((az) =>
-      poses('south', az, matrixTiltGrid(latitudeDeg), Math.abs(az - alignedAz) < 0.5 && Math.abs(offSouthDeg) >= 2 ? 'aligned' : Math.abs(az - 180) < 0.5 ? 'south' : 'span')),
-    ...uniqueAz([90, norm360(roofAz - 90)]).flatMap((az) => poses('eastwest', az, EW_TILTS, Math.abs(az - 90) < 0.5 ? 'south' : 'aligned')),
-  ];
-}
-
 /**
  * BALAYAGE DENSE qui RENVOIE la matrice complète + le vrai optimum. Couvre la grille
  * fine d'inclinaisons, l'azimut {sud ±45° par pas de 15°, aligné toit} et le mode
@@ -757,8 +708,15 @@ export function fineGridMatrixV6(
   const needed = (options.neededPanelsPose ?? 0) > 0 ? Math.round(options.neededPanelsPose as number) : neededPanelsForTarget(target, latitudeDeg);
   const roofAz = roofDominantAzimuthDeg(ring);
   const offSouthDeg = ((roofAz - 180 + 540) % 360) - 180;
+  const southTilts = matrixTiltGrid(latitudeDeg);
+  const orientations: AxisOrient[] = ['portrait', 'landscape'];
+  const margins: AxisMargin[] = retraitsSaisis(options.setbacksM) ? ['keep'] : ['keep', 'remove']; // ACAL1902
   const cache = new Map<string, PackResult>();
-  const comptes = comptesDuToit(ring, latitudeDeg, obstructions, options);
+
+  const span = uniqueAz(southSpanAzimuths());
+  const alignedAz = round1(norm360(roofAz));
+  const southAzes = uniqueAz([...span, alignedAz]);
+  const ewAzes = uniqueAz([90, norm360(roofAz - 90)]);
 
   const rows: MatrixEvalV6[] = [];
   const vues = new Set<string>(); // ACAL1918
@@ -769,7 +727,7 @@ export function fineGridMatrixV6(
   let aFaitage = false;
 
   const consider = (cfg: MatrixCfg) => {
-    const e = evalMatrixConfig(ring, latitudeDeg, cfg, needed, target, obstructions, options, tariff, cache, comptes);
+    const e = evalMatrixConfig(ring, latitudeDeg, cfg, needed, target, obstructions, options, tariff, cache);
     // ACAL1918 — une pose déjà listée (même libellé, mêmes nombres, même énergie — typiquement marge gardée /
     // retirée sans effet sur ce toit) n'est pas listée deux fois ; la première, dans l'ordre d'évaluation, reste.
     const signature = `${e.label}|${e.fitCount}|${e.placedCount}|${Math.round(e.annualKwh)}`;
@@ -781,7 +739,26 @@ export function fineGridMatrixV6(
     if (Number.isFinite(e.degagementFaitageM as number)) aFaitage = true;
   };
 
-  for (const cfg of configsDuBalayage(ring, latitudeDeg, options)) consider(cfg);
+  for (const az of southAzes) {
+    const axis: AzimuthAxis = Math.abs(az - alignedAz) < 0.5 && Math.abs(offSouthDeg) >= 2 ? 'aligned' : Math.abs(az - 180) < 0.5 ? 'south' : 'span';
+    for (const tiltDeg of southTilts) {
+      for (const margin of margins) {
+        for (const orientation of orientations) {
+          consider({ family: 'south', tiltDeg, azimuthDeg: az, orientation, margin, azimuthAxis: axis });
+        }
+      }
+    }
+  }
+  for (const az of ewAzes) {
+    const axis: AzimuthAxis = Math.abs(az - 90) < 0.5 ? 'south' : 'aligned';
+    for (const tiltDeg of EW_TILTS) {
+      for (const margin of margins) {
+        for (const orientation of orientations) {
+          consider({ family: 'eastwest', tiltDeg, azimuthDeg: az, orientation, margin, azimuthAxis: axis });
+        }
+      }
+    }
+  }
 
   // CALX114 — l'objectif est résolu APRÈS le balayage (il faut savoir ce qui a été
   // mesuré), puis le gagnant est élu en parcourant les lignes DANS L'ORDRE D'ÉVALUATION :

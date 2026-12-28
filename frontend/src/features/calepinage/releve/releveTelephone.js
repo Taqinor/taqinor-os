@@ -12,7 +12,7 @@
      * Photos → les photos de site (genres de `PhotoSite.Genre` : drone / oblique / sol)
        par `fileEnvoiPhotos.deposerOuMettreEnFile` (la file hors ligne existante).
    ========================================================================== */
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import api from '../../../api/axios'
 import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
@@ -202,10 +202,6 @@ const metresSaisis = (v) => {
 /** Deux cotes au dixième près : la même. */
 const memeCote = (a, b) => a !== null && b !== null && b !== undefined && Math.abs(a - b) < 0.1 - 1e-9
 
-/** ACAL1836 (M2) — à 5 % près, le toit DESSINÉ est encore celui du relevé (12,4 corrigé en 12,5) : son plan reste, avec ses panneaux. */
-const TOLERANCE_DESSIN = 0.05
-const memeToit = (a, b) => a !== null && b != null && Math.abs(a - b) <= TOLERANCE_DESSIN * b
-
 /**
  * P89-2 — le dessin et ses cotes disent LE MÊME toit. Le plan de l'atelier (10 × 6) portait les cotes du relevé
  * (12,6 × 8,1) : quand le toit dessiné est un rectangle et que le relevé en donne d'autres cotes, le dessin est le
@@ -217,10 +213,7 @@ export function dessinDuReleve({ plan, cotesToit, longueur, largeur }) {
   const [l, w] = [metresSaisis(longueur), metresSaisis(largeur)]
   if (!plan) return { plan: null, source: null, debout: false, montrerLongueur: true, montrerLargeur: true }
   const [memeL, memeW] = [memeCote(l, cotesToit?.[LONGUEUR]), memeCote(w, cotesToit?.[LARGEUR])]
-  if (memeToit(l, cotesToit?.[LONGUEUR]) && memeToit(w, cotesToit?.[LARGEUR])) {
-    return { plan, source: 'atelier', debout: plan.maxY - plan.minY > plan.maxX - plan.minX, montrerLongueur: true, montrerLargeur: true }
-  }
-  if (l !== null && w !== null && cotesToit?.[LONGUEUR] != null) {
+  if (l !== null && w !== null && !(memeL && memeW) && cotesToit?.[LONGUEUR] != null) {
     return {
       plan: {
         pans: [[{ x: 0, y: 0 }, { x: l, y: 0 }, { x: l, y: w }, { x: 0, y: w }]],
@@ -392,8 +385,7 @@ export function tuilesDuCiel(plan, cle) {
   return tuiles
 }
 
-/** Les tuiles à poser, ou `null` : sans clé, une tuile en échec, ou une société qui a choisi un autre fournisseur (le schéma reste).
- *  ACAL1836 (M2) — hors ligne, la vue déjà obtenue reste à l'écran ; ouverte sans réseau, la page n'a pas de clé : le schéma. */
+/** Les tuiles à poser, ou `null` : hors ligne, sans clé, une tuile en échec, ou une société qui a choisi un autre fournisseur (le schéma reste). */
 export function useVueDuCiel(plan, enLigne) {
   const [cle, setCle] = useState(null)
   const voulue = Boolean(plan?.origine) && enLigne
@@ -406,40 +398,5 @@ export function useVueDuCiel(plan, enLigne) {
     }).catch(() => {}) // sans clé : le schéma reste
     return () => { vivant = false }
   }, [voulue])
-  return { tuiles: tuilesDuCiel(plan, cle), perdre: () => setCle(null) }
-}
-
-/**
- * L93K-1836-1 — la place des deux cotes d'après le bord RÉEL du toit dessiné (`pans` : les boîtes à l'écran des contours), aux
- * écarts de la maquette : la cote du dessus à cheval sur le bord supérieur (11 px plus haut, jamais sous l'en-tête), celle de
- * droite à 23 px du bord droit, à mi-hauteur. Rien de mesurable : `null`, la feuille de style garde sa place fixe.
- */
-export function placesDesCotes(cadre, pans) {
-  const vus = pans.filter((p) => p.width > 0 && p.height > 0)
-  if (!vus.length || !(cadre?.width > 0)) return null
-  const [gauche, haut] = [Math.min(...vus.map((p) => p.left)) - cadre.left, Math.min(...vus.map((p) => p.top)) - cadre.top]
-  const [droite, bas] = [Math.max(...vus.map((p) => p.right)) - cadre.left, Math.max(...vus.map((p) => p.bottom)) - cadre.top]
-  return {
-    longueur: { top: Math.max(74, Math.round(haut - 11)), left: Math.round((gauche + droite) / 2) - 4 },
-    largeur: { top: Math.round((haut + bas) / 2 - 11), left: Math.round(Math.min(droite + 23, cadre.width - 72)), right: 'auto' },
-  }
-}
-
-/** `placesDesCotes`, relu quand le dessin change et quand la carte change de taille (rotation, tablette). */
-export function usePlacesDesCotes(carte, dessin, ciel) {
-  const [places, setPlaces] = useState(null)
-  useLayoutEffect(() => {
-    const noeud = carte.current
-    if (!noeud) return undefined
-    const lire = () => {
-      const lues = placesDesCotes(noeud.getBoundingClientRect(), [...noeud.querySelectorAll('.cal-client-pan')].map((n) => n.getBoundingClientRect()))
-      setPlaces((avant) => (JSON.stringify(avant) === JSON.stringify(lues) ? avant : lues))
-    }
-    lire()
-    if (typeof ResizeObserver === 'undefined') return undefined
-    const guet = new ResizeObserver(lire)
-    guet.observe(noeud)
-    return () => guet.disconnect()
-  }, [carte, dessin, ciel])
-  return places
+  return { tuiles: voulue ? tuilesDuCiel(plan, cle) : null, perdre: () => setCle(null) }
 }

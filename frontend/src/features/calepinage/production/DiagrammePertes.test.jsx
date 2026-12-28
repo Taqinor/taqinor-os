@@ -889,7 +889,6 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
       expect(lu).toHaveBeenCalledWith(1273)
       expect(screen.queryByRole('link', { name: 'Renseigner' })).toBeNull()
       expect(screen.getAllByRole('link', { name: 'Choisir le panneau' })[0].getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
-      expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent(/^\d+ à régler$/) // L94 (T5) — un geste à faire, pas une « valeur vide »
     } finally { lu.mockRestore() }
   })
 

@@ -17,22 +17,16 @@
 // carte MapTiler absente du serveur) lève `nonJouable(...)` : FAIL, raison en
 // notes — jamais un PASS.
 import { execFileSync } from 'node:child_process'
-import { expect, request as api, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { groupe } from './_oracles.js'
-import { fermerDjangoApresTout } from './_django.js'
-import { designerMateriel, reglerMeteo, resterDansLErp, restaurerMeteo, simulationServeur } from './_calepinage.js'
 import {
-  ADMIN, API_DJANGO, assurerSessionPage, connexionApi, executerDansDjango, lireJson, listeDe, textePdf, uniq, telephoneMobileUnique,
+  API_DJANGO, assurerSessionPage, executerDansDjango, lireJson, listeDe, textePdf, uniq, telephoneMobileUnique,
 } from '../helpers.js'
 
 test.describe.configure({ timeout: 900_000 })
 test.use({ viewport: { width: 1600, height: 1000 }, actionTimeout: 60_000 })
 const etape = groupe('ACAL', ['ACAL250', 'ACAL251', 'ACAL279', 'ACAL280', 'ACAL282', 'ACAL284', 'ACAL289', 'ACAL311'])
-fermerDjangoApresTout()
-test.beforeEach(async ({ page, context, baseURL }) => {
-  await resterDansLErp(context, baseURL)
-  await assurerSessionPage(page)
-})
+test.beforeEach(async ({ page }) => { await assurerSessionPage(page) })
 
 const CAL = `${API_DJANGO}/calepinage`
 const T = { timeout: 120_000 }
@@ -107,10 +101,6 @@ async function ecrireLayout(request, id, roofLayout) {
 /** Un pan fermé autour de l'épingle A : le plus petit document qui ouvre les étapes après le Toit. */
 const TOIT = { version: 2, pin: A, activeAreaId: 'z1', zones: [{ id: 'z1', label: 'Pan sud', roofType: 'pitched', pitchDeg: 15,
   facingAzimuthDeg: 180, facingManual: true, vertices: R.map(({ lat, lng }) => [lng, lat]) }] }
-
-/** Le même toit, `n` panneaux posés en deux rangées (centres en mètres autour de l'épingle). */
-const avecPose = (n) => ({ ...TOIT, zones: [{ ...TOIT.zones[0], result: { count: n }, geometry: { mode: 'free', origin: [A.lng, A.lat], count: n,
-  panels: Array.from({ length: n }, (_, i) => ({ cx: (i >> 1) * 1.4 - 3, cy: i % 2 ? 2 : -2, n: i + 1 })) } }] })
 
 async function lireParametres(request) {
   return lireJson(await request.get(`${CAL}/parametres/`, T), 'réglages calepinage')
@@ -293,19 +283,13 @@ etape('P6.1', ['ACAL279'], async ({ page, suivi }) => {
   })
 })
 
-etape('P6.3', ['ACAL279'], async ({ page, suivi, testInfo }) => {
+etape('P6.3', ['ACAL279'], async ({ page, suivi }) => {
   // Onglet Approbation : la DÉCISION refusée en 404 (corps RÉEL du handler, lu sur le
   // serveur puis rejoué sur le POST de l'onglet) affiche le `detail`, jamais l'enveloppe
   // `error` rendue telle quelle (« Objects are not valid as a React child »).
-  // ACAL946 — l'auteur d'un dossier ne l'approuve pas : un second compte (`demo_resp`) le conçoit, la page (demo_admin) décide.
-  const auteur = await api.newContext({ baseURL: testInfo.project.use.baseURL, storageState: { cookies: [], origins: [] } })
-  let cal
-  try {
-    await connexionApi(auteur, { ...ADMIN, username: 'demo_resp' })
-    const lead = await creerLead(auteur, 'ACC CAL Approbation')
-    cal = await creerCalepinage(auteur, lead.id)
-    await ecrireLayout(auteur, cal.id, TOIT) // lot 69 : sans toit, l'atelier renvoie toute adresse au Toit
-  } finally { await auteur.dispose() }
+  const lead = await creerLead(page.request, 'ACC CAL Approbation')
+  const cal = await creerCalepinage(page.request, lead.id)
+  await ecrireLayout(page.request, cal.id, TOIT) // lot 69 : sans toit, l'atelier renvoie toute adresse au Toit
   const reel = await page.request.post(`${CAL}/calepinages/999999999/approbation/`, {
     ...T, data: { decision: 'approuve', motif: '' },
   })
@@ -569,7 +553,6 @@ etape('P5.1+P6.2+P8.1', ['ACAL289'], async ({ page }) => {
   const section = (avant.documents?.catalogue_rapport || []).find((s) => !s.obligatoire)
   const obligatoire = (avant.documents?.catalogue_rapport || []).find((s) => s.obligatoire)
   expect(section, 'une section facultative au catalogue').toBeTruthy()
-  let meteo = null
   try {
     // P5.1 — saisir 2 versions conservées, décocher une section, par l'écran.
     await page.goto('/calepinage/reglages')
@@ -609,12 +592,15 @@ etape('P5.1+P6.2+P8.1', ['ACAL289'], async ({ page }) => {
     // P6.2 — la borne purge les versions les plus anciennes à chaque enregistrement.
     const lead = await creerLead(page.request, 'ACC CAL Versions')
     const cal = await creerCalepinage(page.request, lead.id)
-    for (const n of [4, 6, 8, 10]) await ecrireLayout(page.request, cal.id, avecPose(n))
-    // Le rapport d'étude exige une simulation ENREGISTRÉE (409 sinon) : matériel désigné, puis simulation du serveur, météo enregistrée.
-    await designerMateriel(cal.id)
-    meteo = await reglerMeteo()
-    const sim = await simulationServeur(cal.id)
-    expect(sim?.p50, `simulation chiffrée (${JSON.stringify(sim)})`).toBeGreaterThan(0)
+    for (const n of [4, 6, 8, 10]) {
+      await ecrireLayout(page.request, cal.id, {
+        pin: B, zones: [{ id: 'z1', label: 'Sud', result: { count: n }, facingAzimuthDeg: 180.0, pitchDeg: 15.0 }],
+      })
+    }
+    // Le rapport d'étude exige un résultat moteur enregistré (409 sinon) : saisie électrique.
+    await lireJson(await page.request.post(`${CAL}/calepinages/${cal.id}/entree-electrique/`, {
+      ...T, data: { phases: 3 },
+    }), 'saisie électrique')
     const versions = listeDe(await lireJson(await page.request.get(`${CAL}/calepinages/${cal.id}/versions/`, T), 'versions'))
     expect(versions.length, `versions conservées (${versions.length})`).toBe(2)
     await page.goto(`/calepinage/${cal.id}?onglet=versions`)
@@ -633,7 +619,6 @@ etape('P5.1+P6.2+P8.1', ['ACAL289'], async ({ page }) => {
     expect(sommaire, 'sommaire lu').toContain('Système')
     expect(sommaire, `section « ${section.titre} » absente du rapport`).not.toContain(section.titre)
   } finally {
-    await restaurerMeteo(meteo)
     await ecrireParametres(page.request, { presets: presetsAvant, documents: documentsAvant })
   }
 })
@@ -678,11 +663,18 @@ async function parcoursConsommation(page) {
   await page.goto(`/calepinage/${cal.id}`)
   await expect(page.locator('#rp9-map')).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId('cal-enregistrer-calepinage')).toBeVisible({ timeout: 120_000 })
-  // ACAL1287 — « Affiner ma consommation » est une commande de l'étape Panneaux en mode Expert (masquée en Guidé).
-  await page.getByTestId('cal-etape-panneaux').click(T)
-  if (!await page.getByTestId('cal-mode-expert').isChecked()) await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
   const bascule = page.locator('#rp9-cons-toggle')
-  await expect(bascule, 'bouton « Affiner ma consommation » à l’écran').toBeVisible({ timeout: 90_000 })
+  try {
+    await expect(bascule, 'bouton « Affiner ma consommation » à l’écran').toBeVisible({ timeout: 90_000 })
+  } catch (e) {
+    const ids = await page.locator('[id^="rp9-cons"], [data-cons-bareme]').count()
+    const texte = await page.getByText('Affiner ma consommation').count()
+    throw new Error(`« Affiner ma consommation » absent de l'atelier /calepinage/${cal.id} (éléments rp9-cons* / data-cons-bareme dans le DOM : ${ids} ; texte « Affiner ma consommation » : ${texte}). `
+      + 'Condition : consumption.ts::renderConsumption ne montre `#rp9-cons-window` qu’avec un plan de production '
+      + '(ctx.prodScaled et ctx.prodPanels > 0) — dans l’ERP, posé par prodWindow.ts::syncProductionSansFenetre via '
+      + 'l’option `productionAtelier` (useAtelierBoot.js) ; 0 élément rp9-cons* = gabarit CONS_WINDOW_HTML absent de ToitureDesign.jsx. '
+      + `Attendu : panneau « estimation (barème indicatif) » puis « Reprendre du lead ». (${String(e.message).split('\n')[0]})`)
+  }
   if ((await bascule.getAttribute('aria-expanded')) !== 'true') await bascule.click()
   const note = page.locator('[data-cons-bareme]')
   await expect(note).toHaveText('estimation (barème indicatif)', { timeout: 30_000 })
@@ -714,8 +706,6 @@ async function parcoursConsommation(page) {
   await ecrit
   const c1 = await relire()
   expect(c1?.source?.bareme, 'source.bareme persisté').toBe('societe')
-  // La vue 3D part APRÈS l'écriture : recharger avant « Enregistré à … » ferait demander « quitter la page ? ».
-  await expect(barre.getByText(/Enregistré (à|le) /), 'enregistrement terminé').toBeVisible(T)
   await page.reload()
   await expect(barre).toBeVisible({ timeout: 120_000 })
   // Scène propre déjà versionnée : l'état seul, sans bouton (rien à enregistrer sans toucher).

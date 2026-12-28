@@ -50,37 +50,9 @@ class SelectorCalepinageTest(TestCase):
         # R2-12 — ``reference`` (CAL-AAMM-NNNN) est ADDITIVE (contrat
         # ``calepinage_du_devis.json``, lue par ``BlocCalepinageDevis.jsx``).
         self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart',
-                                     'non_reprise', 'articles', 'origine_batterie', 'productions'})
+                                     'non_reprise', 'articles'})
         self.assertEqual(bloc['titre'], 'Villa Anfa')
         self.assertTrue(bloc['a_jour'])
-
-    def test_acal2148_le_devis_qui_garde_son_calcul_de_batterie_le_dit(self):
-        """ACAL2148 (L93F, Z5) — le calepinage n'a pas simulé de batterie, ou le devis n'a pas pu lire sa simulation :
-        l'option « avec » vient du calcul du devis et le bloc le dit, brouillon comme envoyé. Rien quand la
-        simulation est lue, sans batterie, ni sur un autre marché."""
-        import json
-
-        from apps.ventes.horaire.batterie_servie import CLE_BLOC, CLE_REFUS
-
-        Calepinage.objects.create(company=self.company, client=self.client_a, devis=self.devis,
-                                  titre='Villa Anfa', layout_hash='a' * 64)
-
-        def dit(etude, *, mode='residentiel', statut='brouillon'):
-            Devis.objects.filter(pk=self.devis.pk).update(
-                etude_params={'etude_horaire': etude}, mode_installation=mode, statut=statut)
-            return calepinage_du_devis(Devis.objects.get(pk=self.devis.pk))['origine_batterie']
-
-        avec = {'batterie_kwh_utile': 4.6}
-        contrat = json.loads((RACINE_VENTES.parent / 'calepinage' / 'contract_samples' / 'calepinage_du_devis.json')
-                             .read_text(encoding='utf-8'))
-        phrase = contrat['exemple_partiel']['calepinage']['origine_batterie']
-        self.assertEqual(dit(avec), phrase)
-        self.assertEqual(dit(avec, statut='envoye'), phrase)
-        self.assertEqual(dit(dict(avec, **{CLE_REFUS: {'motif': 'la simulation est périmée'}})),
-                         phrase[:-1] + ' (la simulation est périmée).')
-        self.assertIsNone(dit(dict(avec, **{CLE_BLOC: {'source': 'calepinage'}})))
-        self.assertIsNone(dit({'batterie_kwh_utile': None}))
-        self.assertIsNone(dit(avec, mode='commercial'))
 
     def test_p98_03_onduleur_different_l_ecart_montre_les_deux(self):
         """P98-03 — même pose, autre onduleur : « à jour » est faux, les deux articles sont servis ; un devis
@@ -236,33 +208,9 @@ class SerializerCalepinageTest(TestCase):
         # R2-12 — ``reference`` (CAL-AAMM-NNNN) est ADDITIVE (contrat
         # ``calepinage_du_devis.json``, lue par ``BlocCalepinageDevis.jsx``).
         self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart',
-                                     'non_reprise', 'articles', 'origine_batterie', 'productions'})
+                                     'non_reprise', 'articles'})
         self.assertEqual(bloc['titre'], 'Villa Anfa')
         self.assertTrue(bloc['a_jour'])
-
-    def test_l93f16_la_fiche_sert_la_production_que_le_pdf_imprime(self):
-        """L93F-16 — Résultats envoie sur le devis « pour voir sa production » : la fiche la sert, celle du rendu, une
-        par option ; rien en pompage ni sans rendu."""
-        from apps.stock.models import Produit
-        from apps.ventes.horaire.etude_du_rendu import productions_du_rendu
-
-        Calepinage.objects.create(company=self.company, client=self.client_a, devis=self.devis,
-                                  titre='Villa Anfa', layout_hash='a' * 64)
-        Devis.objects.filter(pk=self.devis.pk).update(mode_installation='residentiel')
-        for nom, quantite in (('Panneau Canadian Solar 710W', 8), ('Onduleur réseau Huawei 5kW Monophasé', 1)):
-            produit = Produit.objects.create(company=self.company, nom=nom, sku=f'L93F16-{quantite}', prix_achat=1,
-                                             prix_vente=1200, quantite_stock=50)
-            self.devis.lignes.create(produit=produit, designation=nom, quantite=quantite, prix_unitaire=1200)
-        self.devis.refresh_from_db()
-        servies = self._serialiser()['calepinage']['productions']
-        from apps.ventes.quote_engine.builder import build_quote_data
-        self.assertEqual(servies, {'unique': build_quote_data(self.devis, {})['prod_kwh']})
-        self.assertGreater(servies['unique'], 0)
-        data = {'prod_kwh': 5581, 'prod_kwh_sans': 10289, 'prod_kwh_avec': 5581}
-        self.assertEqual(productions_du_rendu(self.devis, {'nb_options': 2}, data), {'sans': 10289, 'avec': 5581})
-        self.assertIsNone(productions_du_rendu(self.devis, {'nb_options': 1}, None))
-        self.devis.mode_installation = 'agricole'
-        self.assertIsNone(productions_du_rendu(self.devis, {'nb_options': 1}, data))
 
     def test_devis_sans_calepinage_publie_none(self):
         self.assertIsNone(self._serialiser()['calepinage'])

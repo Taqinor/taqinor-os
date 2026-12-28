@@ -18,10 +18,8 @@ import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
 import { attendLeCalcul, cartesGuide, chainesDansLeDxf, LIEN_REGLAGE_CO2 } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
-import ColonneDocuments, { LienDAvis } from './ColonneDocuments'
-import { cleRemise, codesSurCarte, erreursDeLaLigne, estRemettable } from './lignesExpert'
+import ColonneDocuments, { AvisDeCarte, LienDAvis } from './ColonneDocuments'
 import { grouperParPublic, publicDeLaPiece } from './publicDesPieces'
-import { sourceDeLApercu } from './apercuDxf'
 import Attente from './Attente'
 import DevisEnvoye from './DevisEnvoye'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
@@ -84,6 +82,7 @@ import ZoneEcriture, { ZoneSelon } from '../commun/ZoneEcriture'
    aucune des deux n'était gouvernée par `sorties()`, ni par `documents()`.
    ========================================================================== */
 
+/** La liste des motifs/signalements d'une carte — jamais en tête de panneau. */
 /** Le retour VISIBLE d'une remise : version créée (201) ou « déjà remise »
     (200 `deja_remise`, même contenu). Jamais de silence après le clic. */
 function retourDeRemise(donnees) {
@@ -283,7 +282,7 @@ function PublicDeLaPiece({ code, publics }) {
     historique). ACAL223 : sélecteur de langue (cartes `langues` à deux
     entrées), Remettre (versionne), Aperçu HTML, DXF, méthode POST. */
 function CarteDocument({
-  entree, surCarte, calepinageId, enCours, enFond, onTelecharger, erreurs,
+  entree, calepinageId, enCours, enFond, onTelecharger, erreurs,
   langue, onLangue, onRemettre, enRemise, onApercu, onAutreFormat, resultatPost, retourRemise, publics,
 }) {
   const estPost = entree.methode === 'POST'
@@ -300,14 +299,20 @@ function CarteDocument({
           <PublicDeLaPiece code={entree.code} publics={publics} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!surCarte && <Button size="sm" variant="outline" disabled={!entree.disponible} loading={enCours}
-            onClick={onTelecharger} data-testid={`cal-doc-bouton-${entree.code}`}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!entree.disponible}
+            loading={enCours}
+            onClick={onTelecharger}
+            data-testid={`cal-doc-bouton-${entree.code}`}
+          >
             {estPost ? 'Composer' : 'Télécharger'}
-          </Button>}
-          {enCours && !surCarte && (
+          </Button>
+          {enCours && (
             <Attente texte={enFond ? TEXTE_ATTENTE_FOND : TEXTE_ATTENTE} className="w-full text-xs text-muted-foreground" data-testid="acal769-attente" />
           )}
-          {entree.apercu && !surCarte && (
+          {entree.apercu && (
             <Button
               size="sm"
               variant="outline"
@@ -364,9 +369,12 @@ function CarteDocument({
       )}
       {!entree.disponible && (
         <>
-          {!surCarte && <p className="mt-2 text-xs text-muted-foreground" data-testid={`cal-doc-motif-${entree.code}`}>
+          <p
+            className="mt-2 text-xs text-muted-foreground"
+            data-testid={`cal-doc-motif-${entree.code}`}
+          >
             {entree.motif_indisponible}
-          </p>}
+          </p>
           <ListeManque manque={entree.manque} calepinageId={calepinageId} code={entree.code} />
         </>
       )}
@@ -551,18 +559,24 @@ function SectionImages({
   )
 }
 
+/** ACAL228 — les cinq PDF du registre de remise (`REGISTRE_REMISE`,
+    `views/remise_document.py`) proposent « Remettre » ; les autres sorties
+    se téléchargent seulement. */
+const SORTIES_REMETTABLES = new Set([
+  'planche_pdf', 'plan_pose_pdf', 'plan_toiture_pdf', 'plan_masse_pdf', 'note_calcul_pdf',
+])
+
 /** ACAL228 — la seconde section « Plans et exports » : l'inventaire
     `sorties/` (CALX19), DISTINCT de `documents/` (D-ACAL-20). Chaque entrée
     servie est affichée telle quelle (libellé, format, motif) ; l'`endpoint`
     vient de l'entrée, jamais reconstruit. */
 function SectionSorties({
-  sorties: servies = [], documents = [], rendreDocument, publics, surCartes,
-  enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise,
+  sorties = [], documents = [], rendreDocument, publics,
+  enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise, carteDxf = null,
 }) {
   const [expert] = useModeExpert()
-  if (!servies.length && !documents.length) return null
-  const sorties = servies.filter((s) => !surCartes.has(s.code) || estRemettable(s))
-  const dxf = servies.find((s) => s.code === 'dxf' && s.endpoint?.includes('export.dxf/'))
+  if (!sorties.length && !documents.length) return null
+  const dxf = sorties.find((s) => s.code === 'dxf' && s.endpoint?.includes('export.dxf/'))
   const avecKml = expert && Boolean(dxf)
   // D107-9 — UNE liste, groupée par public : documents et sorties d'un même destinataire côte à côte.
   const groupes = grouperParPublic(
@@ -570,6 +584,7 @@ function SectionSorties({
   )
   const carteSortie = (sortie) => {
           const pack = sortie.code === 'pack_technique'
+          const rendu3d = sortie.code === 'image_3d'
           return (
             <div
               key={sortie.code}
@@ -581,11 +596,19 @@ function SectionSorties({
                   <p className="text-sm text-foreground">{sortie.libelle}</p>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{sortie.format}</p>
                   <PublicDeLaPiece code={sortie.code} publics={publics} />
+                  {/* Lot 69 (ACAL1721) — la ligne DXF dit ce que dit la carte guidée : même description, même avis
+                      (`cartesGuide`, `AvisDeCarte`), au lieu de l'ancienne carte qui taisait « Enregistrez le calepinage… ». */}
+                  {sortie.code === 'dxf' && carteDxf ? (
+                    <>
+                      <p className="cdoc-carte-description">{carteDxf.description}</p>
+                      <AvisDeCarte carte={carteDxf} />
+                    </>
+                  ) : null}
                 </div>
-                {sortie.endpoint && (
+                {!rendu3d && (
                   <div className="flex flex-wrap items-center gap-2">
                     {/* ACAL1534 — « Aperçu » des pièces PDF (le même appel que ACAL1193, jamais un second chemin). */}
-                    {sortie.format === 'pdf' && !pack && onApercu && !surCartes.has(sortie.code) && (
+                    {sortie.format === 'pdf' && !pack && onApercu && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -597,7 +620,7 @@ function SectionSorties({
                       </Button>
                     )}
                     {/* Composer ÉCRIT le dossier ; télécharger ne fait que lire. */}
-                    {!surCartes.has(sortie.code) && <ZoneSelon ecrit={pack}>
+                    <ZoneSelon ecrit={pack}>
                     <Button
                       size="sm"
                       variant="outline"
@@ -608,8 +631,8 @@ function SectionSorties({
                     >
                       {pack ? 'Composer le dossier technique' : 'Télécharger'}
                     </Button>
-                    </ZoneSelon>}
-                    {estRemettable(sortie) && (
+                    </ZoneSelon>
+                    {sortie.disponible && SORTIES_REMETTABLES.has(sortie.code) && (
                       <ZoneEcriture>
                       <Button
                         size="sm"
@@ -633,11 +656,11 @@ function SectionSorties({
                   {sortie.motif_indisponible}
                 </p>
               )}
-              {enCours === sortie.code && !surCartes.has(sortie.code) && (
+              {enCours === sortie.code && (
                 <Attente texte={TEXTE_ATTENTE} className="mt-1 text-xs text-muted-foreground" data-testid="acal769-attente" />
               )}
               {pack && <ResultatPost resultat={resultatPack} />}
-              <ErreursSortie erreurs={erreursDeLaLigne(erreurs, sortie.code, surCartes)} />
+              <ErreursSortie erreurs={erreurs[sortie.code]} />
               <RetourRemise retour={retoursRemise?.[sortie.code]} code={sortie.code} />
             </div>
           )
@@ -686,8 +709,9 @@ function SectionSorties({
   )
 }
 
-/* ACAL1193 / ACAL1834 — les cartes de la maquette (`ColonneDocuments`) dans les DEUX niveaux ; sous elles, en Expert, le
-   panneau d'origine : ce que l'Expert a en plus (empreinte, langues, remises, versions, autres pièces). `guide` : l'écran guidé. Mêmes gestes, mêmes helpers, mêmes textes d'erreur dans les deux vues.
+/* ACAL1193 — `guide` : l'écran Documents GUIDÉ (`ColonneDocuments`, maquette `Documents.dc.html`) ; le
+   panneau d'origine ci-dessous en reste la vue Expert (rendue en plus, sous la colonne, en mode
+   expert seulement). Mêmes gestes, mêmes helpers, mêmes textes d'erreur dans les deux vues.
    Reprise de 9609fe480 — un AUTRE calepinage est un autre panneau (clé de montage = son identifiant) : `useResource`
    garde sa dernière lecture quand ses paramètres changent, et un échec de lecture de B laissait les cartes de A. */
 export function PanneauDocuments(props) {
@@ -888,11 +912,11 @@ function PanneauDocumentsDuCalepinage({
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
     try {
       const reponse = await calepinageApi.calepinages.apercuDocument(
-        id, code, { langue: langueDe(entree) }, OPTIONS_TELECHARGEMENT)
+        id, code, { langue: langueDe(entree) })
       const url = URL.createObjectURL(new Blob([reponse.data], { type: 'text/html' }))
       window.open(url, '_blank', 'noopener')
     } catch (erreur) {
-      const details = await erreurDeTelechargement(erreur, { delai: true })
+      const details = await erreurDeTelechargement(erreur)
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     }
   }
@@ -939,7 +963,7 @@ function PanneauDocumentsDuCalepinage({
   async function remettre(code) {
     const entree = parCode.get(code)
     if (!entree) return
-    setErreurs((precedent) => ({ ...precedent, [cleRemise(code)]: null }))
+    setErreurs((precedent) => ({ ...precedent, [code]: null }))
     setRetoursRemise((precedent) => ({ ...precedent, [code]: REMISE_EN_COURS }))
     setEnRemise(code)
     try {
@@ -950,7 +974,7 @@ function PanneauDocumentsDuCalepinage({
     } catch (erreur) {
       setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
       const details = await erreurDeTelechargement(erreur, { delai: true })
-      setErreurs((precedent) => ({ ...precedent, [cleRemise(code)]: details }))
+      setErreurs((precedent) => ({ ...precedent, [code]: details }))
     } finally {
       setEnRemise(null)
     }
@@ -1000,9 +1024,9 @@ function PanneauDocumentsDuCalepinage({
     const code = sortie.code
     setErreursSorties((precedent) => ({ ...precedent, [code]: null }))
     try {
-      const { endpoint, type } = sourceDeLApercu(sortie) // ACAL1307 — le DXF : l'image servie du fichier
-      const reponse = await calepinageApi.calepinages.telechargerSortie(endpoint, undefined, OPTIONS_TELECHARGEMENT)
-      window.open(URL.createObjectURL(new Blob([reponse.data], { type })), '_blank', 'noopener')
+      const reponse = await calepinageApi.calepinages.telechargerSortie(
+        sortie.endpoint, undefined, OPTIONS_TELECHARGEMENT)
+      window.open(URL.createObjectURL(new Blob([reponse.data], { type: 'application/pdf' })), '_blank', 'noopener')
     } catch (erreur) {
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreursSorties((precedent) => ({ ...precedent, [code]: details }))
@@ -1011,7 +1035,7 @@ function PanneauDocumentsDuCalepinage({
 
   async function remettreSortie(sortie) {
     const code = sortie.code
-    setErreursSorties((precedent) => ({ ...precedent, [cleRemise(code)]: null }))
+    setErreursSorties((precedent) => ({ ...precedent, [code]: null }))
     setRetoursRemise((precedent) => ({ ...precedent, [code]: REMISE_EN_COURS }))
     setEnRemiseSortie(code)
     try {
@@ -1021,7 +1045,7 @@ function PanneauDocumentsDuCalepinage({
     } catch (erreur) {
       setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
       const details = await erreurDeTelechargement(erreur, { delai: true })
-      setErreursSorties((precedent) => ({ ...precedent, [cleRemise(code)]: details }))
+      setErreursSorties((precedent) => ({ ...precedent, [code]: details }))
     } finally {
       setEnRemiseSortie(null)
     }
@@ -1120,7 +1144,7 @@ function PanneauDocumentsDuCalepinage({
 
   // P93-04 — la carte du schéma livre `schema-unifilaire.pdf/` : quand l'inventaire la dit en attente du calcul,
   // on demande à la source d'Électrique > Voir si le schéma se dessine déjà.
-  const schemaEnAttente = attendLeCalcul((data?.documents || []).find((d) => d.code === 'plan_cablage'))
+  const schemaEnAttente = guide && attendLeCalcul((data?.documents || []).find((d) => d.code === 'plan_cablage'))
   const [schemaDessine, setSchemaDessine] = useState(false)
   useEffect(() => {
     if (!schemaEnAttente || !id) return undefined
@@ -1137,13 +1161,14 @@ function PanneauDocumentsDuCalepinage({
 
   const documents = data?.documents || []
   // Lot 69 — le serveur dit lui-même si le DXF porte les chaînes (`sorties/` › `dxf_porte_les_chaines`) ; sans la clé,
-  // la lecture de l'affectation publiée (`resultat/`) reste le repli.
+  // la lecture de l'affectation publiée (`resultat/`, lue à l'écran guidé seulement) reste le repli. Inconnu (`null`) :
+  // la vue Expert ne dit rien de plus que la pièce servie.
   const chainesServies = typeof inventaireSorties?.dxf_porte_les_chaines === 'boolean'
-    ? inventaireSorties.dxf_porte_les_chaines : chainesDansLeDxf(resultatServi)
+    ? inventaireSorties.dxf_porte_les_chaines : (guide ? chainesDansLeDxf(resultatServi) : null)
   const cartes = cartesGuide(documents, inventaireSorties?.sorties,
     {
       sortiesIllisibles: Boolean(erreurSorties) && !inventaireSorties,
-      chainesDansLeDxf: chainesServies,
+      chainesDansLeDxf: chainesServies === true,
       enRecalcul: resultatServi?.conception?.en_recalcul === true,
       simulationEnCours: resultatServi?.simulation_automatique?.en_cours === true,
       causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
@@ -1151,14 +1176,13 @@ function PanneauDocumentsDuCalepinage({
       schemaDessine: schemaEnAttente && schemaDessine,
       schemaUnifilaire: data?.schema_unifilaire ?? null, // P94-06
       co2Omis: data?.co2_omis ?? null, // D-ACAL-374
-      planEnPoints: inventaireSorties?.plan_pose_en_points === true,
-      sortiesEnLecture: !inventaireSorties && !erreurSorties,
-    }).map((c) => (c.source === 'document' && c.entree ? { ...c, langue: langueDe(c.entree) } : c))
+    })
+  const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 
-  const surCartes = codesSurCarte(cartes) // ce que la carte fait déjà ne se répète pas dans le panneau
   const vueExpert = (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-doc-panneau">
-      <h2 className="text-base font-semibold">Toutes les pièces : langues, remises et versions</h2>
+      <h2 className="text-base font-semibold">Documents</h2>
+      {guide ? null : <DevisEnvoye resultat={resultatServi} className="text-sm text-foreground" />}
       {data?.layout_hash && (
         <p className="text-xs text-muted-foreground" data-testid="cal-doc-empreinte">
           Empreinte de la conception : <code>{data.layout_hash.slice(0, 12)}</code>
@@ -1170,8 +1194,7 @@ function PanneauDocumentsDuCalepinage({
           Aucun document disponible pour l’instant.
         </p>
       )}
-      {/* L93K (ACAL1834) — la carte du rapport porte déjà la phrase et son geste. */}
-      {data?.co2_omis?.motif && !cartes.some((c) => c.avis === data.co2_omis.motif) && (
+      {data?.co2_omis?.motif && (
         <p className="text-xs text-muted-foreground" data-testid="cal-doc-co2-omis">
           {data.co2_omis.motif} <LienDAvis lien={LIEN_REGLAGE_CO2} testId="cal-doc-co2-lien" />
         </p>
@@ -1179,7 +1202,6 @@ function PanneauDocumentsDuCalepinage({
       {/* ACAL228 — les inventaires `documents/` et `sorties/` en une liste, groupée par public (D107-9). */}
       <SectionSorties
         sorties={inventaireSorties?.sorties}
-        surCartes={surCartes}
         publics={data?.publics}
         documents={documents}
         rendreDocument={(entree) => (
@@ -1191,8 +1213,7 @@ function PanneauDocumentsDuCalepinage({
               enCours={Boolean(enCours[entree.code])}
               enFond={enCours[entree.code] === 'fond'}
               onTelecharger={() => telecharger(entree.code)}
-              surCarte={surCartes.has(entree.code)}
-              erreurs={erreursDeLaLigne(erreurs, entree.code, surCartes)}
+              erreurs={erreurs[entree.code]}
               langue={langueDe(entree)}
               onLangue={(l) => setLangues((precedent) => ({ ...precedent, [entree.code]: l }))}
               onRemettre={() => remettre(entree.code)}
@@ -1211,6 +1232,7 @@ function PanneauDocumentsDuCalepinage({
         onTelecharger={telechargerSortie}
         onRemettre={remettreSortie}
         onApercu={apercuSortie}
+        carteDxf={carteDxf}
       />
       {/* CALX28 — HORS inventaire (aucun document ne le déclare) : toujours
           visible, jamais gouverné par `disponible`. */}
@@ -1236,52 +1258,48 @@ function PanneauDocumentsDuCalepinage({
       />
     </Card>
   )
+  if (!guide) return vueExpert
 
   const estDocument = (carte) => carte.source === 'document'
-  const colonne = (
-    <ColonneDocuments
-      calepinageId={id}
-      cartes={cartes}
-      enregistreLe={enregistreLe}
-      devisEnvoye={<DevisEnvoye resultat={resultatServi} className="cdoc-sous" />}
-      enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}
-      enFondDe={(c) => estDocument(c) && enCours[c.code] === 'fond'}
-      apercuEnVolDe={(c) => apercuEnVol === c.code}
-      erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
-      publics={data?.publics}
-      apercuEnVue={!guide}
-      onTelecharger={(c) => {
-        if (c.livre === 'schema_unifilaire') return schemaPdf(c, false) // ACAL1723
-        return estDocument(c) ? telecharger(c.code) : telechargerSortie(c.entree)
-      }}
-      onApercu={(c) => {
-        if (c.livre === 'schema_unifilaire') return schemaPdf(c, true) // ACAL1723
-        return c.apercu === 'html' ? apercu(c.code) : apercuSortie(c.entree)
-      }}
-      // ACAL1726 — la première page réelle d'une pièce à aperçu HTML : le MÊME appel que « Aperçu », lu sans erreur affichée.
-      chargerHtml={(c) => calepinageApi.calepinages
-        .apercuDocument(id, c.code, { langue: langueDe(c.entree) }, OPTIONS_TELECHARGEMENT).then((r) => r.data)}
-      // ACAL1726 — la première page du VRAI PDF d'une pièce de `sorties/` : les mêmes octets que « Télécharger » ;
-      // R52 — le schéma aussi (les octets de `sldPdf`, ceux de son « Télécharger ») : un refus du serveur laisse le
-      // modèle de page, sans erreur à l'écran (l'aperçu n'est qu'un coup d'œil).
-      chargerPdf={async (c) => {
-        if (c.livre === 'schema_unifilaire') return (await calepinageApi.calepinages.sldPdf(id, OPTIONS_TELECHARGEMENT))?.data ?? null
-        if (estDocument(c) || c.livre || !c.entree?.endpoint) return null
-        const reponse = await calepinageApi.calepinages.telechargerSortie(sourceDeLApercu(c.entree).endpoint, undefined, OPTIONS_TELECHARGEMENT)
-        return reponse?.data ?? null
-      }}
-    />
-  )
-  // `cdoc-docs-expert` : l'Expert est un volet étroit, la colonne s'y empile (55-etape-documents.css).
   return (
     <>
-      {guide ? colonne : <div className="cdoc-docs-expert">{colonne}</div>}
-      {expert || !guide ? vueExpert : null}
+      <ColonneDocuments
+        calepinageId={id}
+        cartes={cartes}
+        enregistreLe={enregistreLe}
+        devisEnvoye={<DevisEnvoye resultat={resultatServi} className="cdoc-sous" />}
+        enCoursDe={(c) => (estDocument(c) ? Boolean(enCours[c.code]) : enCoursSortie === c.code)}
+        enFondDe={(c) => estDocument(c) && enCours[c.code] === 'fond'}
+        apercuEnVolDe={(c) => apercuEnVol === c.code}
+        erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
+        publics={data?.publics}
+        onTelecharger={(c) => {
+          if (c.livre === 'schema_unifilaire') return schemaPdf(c, false) // ACAL1723
+          return estDocument(c) ? telecharger(c.code) : telechargerSortie(c.entree)
+        }}
+        onApercu={(c) => {
+          if (c.livre === 'schema_unifilaire') return schemaPdf(c, true) // ACAL1723
+          return c.apercu === 'html' ? apercu(c.code) : apercuSortie(c.entree)
+        }}
+        // ACAL1726 — la première page réelle d'une pièce à aperçu HTML : le MÊME appel que « Aperçu », lu sans erreur affichée.
+        chargerHtml={(c) => calepinageApi.calepinages
+          .apercuDocument(id, c.code, { langue: langueDe(c.entree) }).then((r) => r.data)}
+        // ACAL1726 — la première page du VRAI PDF d'une pièce de `sorties/` : les mêmes octets que « Télécharger » ;
+        // R52 — le schéma aussi (les octets de `sldPdf`, ceux de son « Télécharger ») : un refus du serveur laisse le
+        // modèle de page, sans erreur à l'écran (l'aperçu n'est qu'un coup d'œil). Le DXF garde le modèle de page.
+        chargerPdf={async (c) => {
+          if (c.livre === 'schema_unifilaire') return (await calepinageApi.calepinages.sldPdf(id, OPTIONS_TELECHARGEMENT))?.data ?? null
+          if (estDocument(c) || c.livre || c.entree?.format !== 'pdf' || !c.entree?.endpoint) return null
+          const reponse = await calepinageApi.calepinages.telechargerSortie(c.entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
+          return reponse?.data ?? null
+        }}
+      />
+      {expert ? vueExpert : null}
     </>
   )
 }
 
-/* Niveau EXPERT de l'onglet Documents : les cartes de l'écran guidé et le panneau d'origine (ACAL1834), précédés du même « Prêt à envoyer ? » que
+/* Niveau EXPERT de l'onglet Documents : le panneau d'origine, précédé du même « Prêt à envoyer ? » que
    l'écran guidé (les contrôles ne dépendent pas du niveau). Sans « Générer le devis » : le bouton du rail
    n'est relayé qu'à l'écran guidé. C'est l'export PAR DÉFAUT de ce fichier : le registre `atelier/onglets.js`
    le monte via `P_PanneauDocuments` de `panneauxAtelier.js` (la garde des onglets testés ne lit que

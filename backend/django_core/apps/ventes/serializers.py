@@ -610,10 +610,8 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
     def get_calepinage(self, obj):
         if self.parent is not None:
             return None
-        from .horaire.etude_du_rendu import productions_du_rendu
         from .selectors import calepinage_du_devis
-        return calepinage_du_devis(obj, productions=productions_du_rendu(
-            obj, self._display(obj), getattr(obj, '_display_data_cache', None)))
+        return calepinage_du_devis(obj)
 
     def _peremption_layout(self, obj):
         """DÉTAIL seulement : en LISTE, les deux clés valent ``null``.
@@ -947,8 +945,6 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
             if not data:
                 from .quote_engine.builder import build_quote_data
                 data = build_quote_data(obj, {'pdf_mode': 'onepage'})
-            from .horaire.etude_du_rendu import retirer_economies_perimees
-            data = data if self.parent is not None else retirer_economies_perimees(obj, dict(data))  # L93F-18
             # ERR-QAC-MULTIVILLA-TOTAL-XN — ×N villas : la comparaison montre
             # les totaux ×N, ceux du total affiché et facturé.
             multi = data.get('totaux_multi') or {}

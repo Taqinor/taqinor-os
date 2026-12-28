@@ -35,22 +35,6 @@ describe('DevisLineRow (VX188) — mémoïsation', () => {
     expect(qte.value).toBe('4')
   })
 
-  it('L94 (V3) — `?ligne=` : la ligne nommée vient à l’écran, curseur dans « Qté » ; une autre ligne, ou un curseur déjà posé, rien', () => {
-    const vue = Element.prototype.scrollIntoView
-    Element.prototype.scrollIntoView = vi.fn()
-    window.history.replaceState(null, '', '/ventes/devis/nouveau?edit=9&ligne=Panneau%20solaire%20450W')
-    const { unmount } = render(<table><tbody>{wrap(<DevisLineRow {...baseProps()} />)}</tbody></table>)
-    const qte = () => screen.getByDisplayValue('Panneau solaire 450W').closest('tr').querySelector('td[data-label="Qté"] input')
-    expect(qte()).toHaveFocus()
-    expect(Element.prototype.scrollIntoView.mock.contexts).toEqual([qte()])
-    unmount()
-    window.history.replaceState(null, '', '/ventes/devis/nouveau?edit=9&ligne=Onduleur')
-    render(<table><tbody>{wrap(<DevisLineRow {...baseProps()} />)}</tbody></table>)
-    expect(qte()).not.toHaveFocus()
-    window.history.replaceState(null, '', '/')
-    Element.prototype.scrollIntoView = vue
-  })
-
   it('U4 — affiche le HT unitaire dérivé (lecture seule) sous le prix TTC et le total HT sous le total TTC', () => {
     render(
       <table><tbody>{wrap(<DevisLineRow {...baseProps()} />)}</tbody></table>,

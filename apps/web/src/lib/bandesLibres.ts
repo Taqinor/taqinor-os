@@ -16,7 +16,6 @@ const ARRONDI_M = 1e-9;
 
 /** Réunion d'intervalles, triée et sans recouvrement. */
 function reunir(bandes: Bande[]): Bande[] {
-  if (bandes.length < 2) return bandes;
   const out: Bande[] = [];
   for (const [a, b] of [...bandes].sort((x, y) => x[0] - y[0])) {
     const der = out[out.length - 1];
@@ -191,23 +190,3 @@ export function compterDans(bandes: Bande[], phase: number, pas: number, plafond
 
 /** Nombre d'empreintes que chaque bande peut loger au plus, avec sa propre grille au pas `pas`. */
 export const auPlus = (bandes: Bande[], pas: number): number[] => bandes.map(([a, b]) => Math.floor((b - a) / pas + 1e-9) + 1);
-
-/** L94 (Q6) — `compterDans` pour BEAUCOUP de phases sur les mêmes bandes : mêmes opérations, dans le même ordre, sans refaire à chaque
- *  phase ce qui ne dépend que des bandes (sur un pan de 200 × 200 m, la moitié du temps du pavage). */
-export function compteurDe(bandes: Bande[], pas: number): (phase: number, minimum: number) => number {
-  const debuts = Float64Array.from(bandes, (b) => b[0]);
-  const fins = Float64Array.from(bandes, (b) => b[1]);
-  const plus = Float64Array.from(auPlus(bandes, pas));
-  const plafond = plus.reduce((s, x) => s + x, 0);
-  return (phase, minimum) => {
-    let n = 0;
-    let reste = plafond;
-    for (let i = 0; i < plus.length; i++) {
-      const k = Math.floor((fins[i] - phase) / pas) - Math.ceil((debuts[i] - phase) / pas) + 1;
-      if (k > 0) n += k;
-      reste -= plus[i];
-      if (n + reste < minimum) return -1;
-    }
-    return n;
-  };
-}

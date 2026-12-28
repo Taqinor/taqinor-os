@@ -22,8 +22,6 @@ import { DEPUIS_RELEVE } from './vueClient.helpers'
 
 const RAISON_SANS_DEVIS = 'Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.'
 const RAISON_LECTURE = 'Recherche du devis lié…'
-// L93J (ACAL1314) — le serveur met plusieurs secondes à rendre le lien : le bouton grisé le dit, il ne se tait plus.
-const RAISON_EN_COURS = 'Le lien WhatsApp se prépare.'
 const RAISON_ECHEC = 'Le lien de la page client n’a pas pu être préparé. Réessayez.'
 // `share-link` est réservé aux responsables (IsResponsableOrAdmin) : un 403 le dit simplement, sans « Réessayez ».
 const RAISON_DROITS = 'L’envoi du lien au client est réservé aux responsables.'
@@ -42,13 +40,12 @@ const RAISON_COURTE = {
   [RAISON_OPPOSE]: 'Contact refusé',
   [RAISON_PERDU_ARCHIVE]: 'Lead perdu ou archivé',
   [RAISON_NON_PARTI]: 'Lien non parti',
-  [RAISON_EN_COURS]: 'Préparation du lien…',
 }
 
 /** Le toit enregistré vu de dessus (pans + modules du document). */
 /* L93 (ACAL1836) — `fond` : les tuiles de la vue du ciel, posées en mètres dans le repère du plan (relevé seulement) ; le toit n'est alors que
    son contour doré et ses poignées, comme la maquette Telephone. `onFondPerdu` : une tuile manque, l'hôte revient au schéma. */
-export function PlanDessus({ plan, fond = null, onFondPerdu, sommets = Boolean(fond) }) {
+export function PlanDessus({ plan, fond = null, onFondPerdu }) {
   const marge = 2
   const larg = plan.maxX - plan.minX + 2 * marge
   const haut = plan.maxY - plan.minY + 2 * marge
@@ -61,8 +58,8 @@ export function PlanDessus({ plan, fond = null, onFondPerdu, sommets = Boolean(f
       {fond?.map((t) => <image key={t.url} href={t.url} preserveAspectRatio="none" onError={onFondPerdu}
         x={(t.x - plan.minX + marge).toFixed(3)} y={(plan.maxY - t.y + marge).toFixed(3)} width={t.largeur.toFixed(3)} height={t.hauteur.toFixed(3)} />)}
       {plan.pans.map((pan, i) => <polygon key={`p${i}`} className="cal-client-pan" points={pan.map(pt).join(' ')} />)}
+      {fond && plan.pans.flat().map((p, i) => <circle key={`c${i}`} className="cal-client-poignee" cx={(p.x - plan.minX + marge).toFixed(2)} cy={(plan.maxY - p.y + marge).toFixed(2)} r={larg / 50} />)}
       {!fond && plan.modules.map((q, i) => <polygon key={`m${i}`} className="cal-client-module" points={q.map(pt).join(' ')} />)}
-      {sommets && plan.pans.flat().map((p, i) => <circle key={`c${i}`} className="cal-client-poignee" cx={(p.x - plan.minX + marge).toFixed(2)} cy={(plan.maxY - p.y + marge).toFixed(2)} r={larg / 50} />)}
     </svg>
     {plan.motifs?.length > 0 && (<p className="cal-client-plan-motif" data-testid="client-plan-motif">{`${plan.motifs.join(' ; ')}.`.replace(/^./, (c) => c.toUpperCase())}</p>)}
     </>
@@ -192,7 +189,7 @@ function Chiffre({ tuile }) {
 
 /**
  * ACAL1837 — LA CARTE BLEU NUIT (maquette TelephoneClient : 358 × 178 r22) : la production en grand (46 px ; 72 px au
- * bureau) avec sa pilule (`tuile.etiquette` — « Estimation », « Estimation de la pose »), puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
+ * bureau) avec sa pilule (lot 23 : le mot de l'atelier, `tuile.etiquette` — « Simulation à jour » ou « Conception »), puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
  * donnée non servie est omise, jamais fabriquée. Au bureau, le sur-titre et les mentions entrent dans la carte.
  */
 export function TuilesClient({ tuiles, ville, bureau = false, sansDevis = false }) {
@@ -275,7 +272,7 @@ export function PiedClient({ id, contexte = null }) {
   }, [peutDevis, devisId, leadId])
   const refus = refusContact(lead)
   const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS : refus
-    || (envoi.enCours ? RAISON_EN_COURS : envoi.echec) || null
+    || envoi.echec || null
   const courte = RAISON_COURTE[raison] ?? null
   const envoyer = async () => {
     // Motif VX48 / ACAL1271 (IdentityRail) : Safari iOS bloque un `window.open` après un await ; l'onglet s'ouvre

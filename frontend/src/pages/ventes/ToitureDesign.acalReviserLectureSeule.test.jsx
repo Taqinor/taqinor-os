@@ -124,9 +124,7 @@ describe('ToitureDesign — Réviser depuis la lecture seule (ACAL93)', () => {
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
     const barre = await screen.findByTestId('cal-barre-projet')
     expect(within(barre).queryByTestId('cal-generer-devis-haut')).toBeNull()
-    // ACAL2181 (fc2a5cbf69) — le motif est écrit en deux morceaux (le second cède quand la place manque) : la phrase entière reste dite.
-    await waitFor(() => expect(barre).toHaveTextContent('Devis accepté : lecture seule'))
-    expect(within(barre).getByTitle('Devis accepté : lecture seule')).toBeVisible()
+    expect(await within(barre).findByText('Devis accepté : lecture seule')).toBeVisible()
   })
 
   it('révision impossible : aucun bouton Réviser dans le bandeau', async () => {

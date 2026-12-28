@@ -13,7 +13,6 @@ import {
 } from './PretAEnvoyer.helpers'
 import useExplications, { remplirPhrase } from './useExplications'
 import { LIBELLE_LECTURE_PRET, bloqueLeDevis, reessayerRelecture } from './lecturePretAEnvoyer'
-import { abonnerIssuesDevis, cleVerrouDevis, lireIssueDevis } from '../atelier/contexteAtelier'
 import { PORTEE_TOUTES_ETAPES, avecPortee } from '../electrique/etatVerdict'
 import { EmplacementApercuDevis } from './emplacementApercuDevis'
 
@@ -306,19 +305,10 @@ export function RefusReplie({ texte, testId, classe = '', ...reste }) {
   )
 }
 
-/* L94 (L93F-6) — le bouton du devis est désactivé (« Choisissez d'abord une variante retenue. ») : la ligne qui propose ce geste dit
-   la même raison, au lieu d'un bouton qui ne change rien à l'écran. */
-function useMotifDuDevisVerrouille(concerne) {
-  const calepinageId = useContext(CalepinageDeLaListe)
-  const lire = () => (concerne && calepinageId != null ? lireIssueDevis(cleVerrouDevis(calepinageId))?.motif ?? null : null)
-  return useSyncExternalStore(abonnerIssuesDevis, lire, lire)
-}
-
 function Ligne({ controle, onRegler }) {
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
   const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
   const etape = libelleEtape(cible)
-  const verrou = useMotifDuDevisVerrouille(controle.geste === 'Resynchroniser le devis')
   return (
     <li data-testid={`cal-pret-ligne-${controle.code}`} data-etat={controle.etat} className="cdoc-ligne"
       data-detail={String(valeurAffichee(controle) ?? '').length > DETAIL_DESSOUS ? 'dessous' : undefined}>
@@ -333,7 +323,6 @@ function Ligne({ controle, onRegler }) {
         {aRegler && cible?.champ && controle.geste ? (
           <span className="cdoc-ligne-geste" data-testid={`cal-pret-geste-${controle.code}`}>{controle.geste}</span>
         ) : null}
-        {aRegler && verrou ? <span className="cdoc-ligne-geste" role="status">{verrou}</span> : null}
       </span>
       <Pourquoi controle={controle} />
       {inviteAAffecter(controle) && (

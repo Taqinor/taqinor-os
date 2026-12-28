@@ -472,12 +472,6 @@ export default function CoqueAtelier({
   const choisirRef = useRef(choisirEtape)
   useLayoutEffect(() => { choisirRef.current = choisirEtape }) // dès le commit : en effet passif, un clic lisait l'ancien refus
   const allerA = useCallback((cle) => choisirRef.current(cle), [])
-  // L93K-1834-1 — en Expert, le panneau empile toutes les étapes : « Documents », cliqué au rail, amène aux documents (ils étaient
-  // 14 000 px plus bas). Un geste de la personne pendant l'attente l'arrête (`attendreElement`).
-  const choisirAuRail = (cle) => {
-    allerA(cle)
-    if (expert && cle === 'documents') attendreElement('cdoc-docs-titre', { surTrouve: (el) => amenerDansLaVue(el, 'start') })
-  }
   useEffect(() => { onEtape?.({ etape: cleEtape, expert, allerA }) }, [onEtape, cleEtape, expert, allerA])
   // ACAL1731 — l'étape où l'on s'arrête (choisie par l'URL) est mémorisée sur cet appareil : l'atelier y rouvre.
   useEffect(() => { if (cleActive && !presentation) memoriserEtape(calepinageId, cleEtape) },
@@ -679,7 +673,7 @@ export default function CoqueAtelier({
           {alertes}
         </BandeauAlertes>
         <div id="rp9-studio" className="cal-coque-corps">
-          <RailEtapes calepinageId={calepinageId} cache={!!presentation} etapeActive={surLesVersions ? etapeDOrigine : cleEtape} parcours={parcours} onChoisir={choisirAuRail}
+          <RailEtapes calepinageId={calepinageId} cache={!!presentation} etapeActive={surLesVersions ? etapeDOrigine : cleEtape} parcours={parcours} onChoisir={allerA}
             avance={feuille || (expert && !tiroir)} onAvance={setAvanceOuvert} />
           <main className="cal-coque-centre">
             <div id="rp9-studio-scene" className="cal-coque-scene" hidden={!carteVisible}>

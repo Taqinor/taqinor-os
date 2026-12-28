@@ -35,21 +35,7 @@ def bloc_calepinage(serializer, obj):
     if serializer.parent is not None:
         return None
     from .selectors import calepinage_retenu_du_chantier
-    bloc = calepinage_retenu_du_chantier(obj)
-    user = getattr((serializer.context or {}).get('request'), 'user', None)
-    return _sans_liens_fermes(bloc, user, obj) if bloc and getattr(user, 'is_authenticated', False) else bloc
-
-
-def _sans_liens_fermes(bloc, user, chantier):
-    """L93F-17 — un lien que le compte ne peut pas ouvrir n'est pas servi (``None``) : le technicien affecté au
-    chantier recevait trois boutons, trois refus. Son plan, sans prix, est celui de ``chantiers/<id>/plan-pose/``."""
-    from apps.calepinage.selectors_chantier import calepinage_ouvrable_par
-    from apps.ventes.selectors_assistant import devis_ouvrable_par
-
-    fermes = () if calepinage_ouvrable_par(user, bloc['calepinage_id']) else ('planche_url', 'plan_pose_pdf_url')
-    if not devis_ouvrable_par(user, chantier.devis_id):
-        fermes += ('plan_pose_url',)
-    return dict(bloc, **dict.fromkeys(fermes))
+    return calepinage_retenu_du_chantier(obj)
 
 
 def bloc_dossier_8221_resume(serializer, obj):

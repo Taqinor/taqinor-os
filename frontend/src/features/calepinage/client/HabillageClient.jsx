@@ -54,12 +54,9 @@ function margesClient(bureau, doc = document) {
     Lot 90 (B23) — au téléphone la maison prend au moins 80 % de la largeur (maquette TelephoneClient : 341 px sur 390) :
     une maison haute descend derrière la feuille du bas, son toit reste entier.
     L93 (ACAL1838) — `largeurMax` : une maison à deux pans, large et basse, prenait 910 px au bureau pour 682 sur la maquette (0,77 du libre, débord du toit en plus).
-    ACAL1314 — au téléphone, entre 84 et 82 % de la largeur, une maison à murs hauts rétrécit pour montrer son pied au-dessus de la feuille.
-    L94 — téléphone COUCHÉ : aucune feuille en bas (elle est à droite), la maison se montre entière ; tenue à 82 % de la largeur, elle
-    perdait son pied sous le bord de l'écran. */
-const couche = () => window.innerWidth > window.innerHeight // relu à chaque cadrage : le téléphone tourne pendant la visite
+    ACAL1314 — au téléphone, entre 84 et 82 % de la largeur, une maison à murs hauts rétrécit pour montrer son pied au-dessus de la feuille. */
 const cadrageClient = (bureau) => ({
-  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, largeurMax: bureau ? 0.77 : 0.84, get largeurMin() { return bureau || couche() ? 0 : 0.82 }, get margesPx() { return margesClient(bureau) },
+  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? { largeurMax: 0.77 } : { largeurMin: 0.82, largeurMax: 0.84 }), get margesPx() { return margesClient(bureau) },
 })
 
 const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', libelle: 'Été' }]

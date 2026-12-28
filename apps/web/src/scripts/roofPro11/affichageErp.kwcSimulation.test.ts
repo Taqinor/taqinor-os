@@ -2,8 +2,8 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, chiffrageDeLaPose, plansPoses, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE, p50DuPan } from './affichageErp';
-import { fmtKwc, fmtKwcCourt, fmtMad } from './dom';
+import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, p50DuPan, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, chiffrageDeLaPose, plansPoses, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
+import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import type { Ctx } from './context';
@@ -233,13 +233,6 @@ describe('R26-5 — site à plusieurs pans : jamais un pan opposé à la concept
       .toBe('Production et économie calculées pour la conception du lead : 20,00 kWc — votre pose en compte 17,75 kWc.');
     expect(kwcDuSite(4.97, [{ engine: { modules: 18 }, moduleWc: null }])).toBeNull(); // module du champ inconnu : aucune phrase, jamais un faux écart
     expect([cePanEstLeSite(1, []), cePanEstLeSite(1, SOL), cePanEstLeSite(2, [])]).toEqual([true, false, false]);
-  });
-  it('L94 (V6, ACAL853) — 39 × 715 W additionnés un par un : « 27,89 » comme la conception, et aucune phrase d’écart', () => {
-    const pose = Array.from({ length: 39 }).reduce<number>((t) => t + 0.715, 0);
-    expect(pose).toBeLessThan(27.885); // le résidu du calcul, celui qui faisait lire 27,88
-    expect([fmtKwc(pose), fmtKwcCourt(pose), phraseTaillesDuChiffrage(conception(27.89), pose), phraseTaillesDuChiffrage(conception(27.89), 27.885)])
-      .toEqual(['27,89', '27,89', '', '']);
-    expect(phraseTaillesDuChiffrage(conception(27.88), 27.89)).not.toBe(''); // un vrai centième d'écart reste dit
   });
   it('la carte d’UN pan : jamais « votre pose en compte » quand le site compte un champ au sol ou un autre pan', () => {
     const g = globalThis as unknown as { document?: Document };

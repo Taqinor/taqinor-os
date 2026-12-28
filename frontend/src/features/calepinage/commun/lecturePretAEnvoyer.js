@@ -443,17 +443,6 @@ export function usePointARegler(calepinageId, code) {
   return Boolean(lu && (pointsLus.get(cle) ?? []).some((p) => p.code === code))
 }
 
-/** L93J-3 — la liste, lue EN ENTIER et à jour, ne demande de resynchroniser ni la conception ni le chiffre de production : le devis
-    n'a rien à recevoir. Relue après chaque calcul, elle passe devant le `devis_lie.a_jour` lu à l'ouverture de l'écran. */
-export function useRienAResynchroniser(calepinageId) {
-  const lue = useAReglerPret(calepinageId) != null
-  const partielle = useLecturePartielle(calepinageId)
-  const perimee = useEtatLecturePret(calepinageId)
-  const conception = usePointARegler(calepinageId, 'conception_perimee')
-  const chiffre = usePointARegler(calepinageId, 'un_seul_chiffre')
-  return lue && !partielle && !perimee && !conception && !chiffre
-}
-
 /** R26-7 — la phrase que « Prêt à envoyer ? » SERT pour le refus de CE contrôle (`null` : pas refusé par un seuil, pas lu, ou lecture
     périmée — pose changée, relecture en cours). Jamais recomposée à l'écran : la carte de l'onduleur dit la même phrase que le bandeau. */
 export function usePhraseDuRefus(calepinageId, code) {

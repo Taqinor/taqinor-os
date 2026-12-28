@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Grid3x3 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardHeader, CardTitle, CardContent, Button } from '../../ui'
-import PlanPoseTerrain from './PlanPoseTerrain'
 import calepinageApi from '../../api/calepinageApi'
 import { downloadBlob, filenameFromResponse } from '../../utils/downloadBlob'
 
@@ -22,13 +21,11 @@ import { downloadBlob, filenameFromResponse } from '../../utils/downloadBlob'
    ce composant est purement un AFFICHAGE de la donnée servie ; il n'existe
    aucun état local, aucune écriture, aucune dépendance à `apps.calepinage`.
    ========================================================================== */
-export default function CalepinageRetenuCard({ calepinage, installationId }) {
+export default function CalepinageRetenuCard({ calepinage }) {
   const navigate = useNavigate()
   // ACAL903 — état du téléchargement du PDF « Plan de pose » (blob par le client API).
   const [enCours, setEnCours] = useState(false)
   const [erreurPdf, setErreurPdf] = useState(null)
-  // L93F-17 — compte sans accès au PDF (technicien affecté) : le plan du chantier s'ouvre ici, sans prix.
-  const [planOuvert, setPlanOuvert] = useState(false)
 
   // Discipline du null (CAL245) : pas de calepinage retenu -> l'encart
   // DISPARAÎT, jamais une carte vide ou un tiret qui laisserait croire à une
@@ -98,13 +95,7 @@ export default function CalepinageRetenuCard({ calepinage, installationId }) {
               Plan de pose (PDF)
             </Button>
           )}
-          {!planPosePdfUrl && installationId && (
-            <Button size="sm" variant="outline" aria-expanded={planOuvert} onClick={() => setPlanOuvert((o) => !o)}>
-              {planOuvert ? 'Fermer le plan de pose' : 'Voir le plan de pose'}
-            </Button>
-          )}
         </div>
-        {planOuvert && !planPosePdfUrl && <PlanPoseTerrain installationId={installationId} />}
         {erreurPdf && (
           <p role="alert" className="text-xs text-destructive" data-testid="acal903-erreur-pdf">
             {erreurPdf}

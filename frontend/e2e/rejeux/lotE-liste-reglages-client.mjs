@@ -147,7 +147,7 @@ await rejeu('lotE-liste-reglages-client', { taille: 'bureau' }, async (o) => {
     const distincts = [...new Set(r.valeurs)]
     return { verdict: distincts.length <= 1 ? 'PASS' : 'FAIL', texte_lu: `chiffres en kWh lus : ${r.valeurs.join(' | ') || 'aucun'} ; tuiles : ${r.tuiles.join(' | ')}`, note: 'le libellé de la tuile (nature du chiffre) est à confirmer sur la capture, selon la réponse D-ACAL-88' }
   })
-  // La tuile de production dit la nature du chiffre : la pastille « Estimation » (résultat complet) ou « Estimation de la
+  // La tuile de production dit la nature du chiffre : la pastille « Simulation à jour » (résultat complet) ou « Estimation de la
   // pose » (D-ACAL-88, résultat incomplet) ; sans tuile kWh, la page dit « Production : calculée à la mise à jour de la
   // conception. ». Textes servis par `vueClient.helpers.js` (ETIQUETTE_SIMULATION, ETIQUETTE_ESTIMATION, PRODUCTION_A_LA_MISE_A_JOUR).
   await preuve('ACAL1840', 'tuile de production nommée par la nature du chiffre (texte lu)', async () => {
@@ -161,7 +161,7 @@ await rejeu('lotE-liste-reglages-client', { taille: 'bureau' }, async (o) => {
       }
     })
     if (r.tuile !== null) {
-      const nommee = /^(Estimation|Simulation partielle|Estimation de la pose)$/.test(r.pilule || '')
+      const nommee = /^(Simulation à jour|Estimation de la pose)$/.test(r.pilule || '')
       return { verdict: nommee ? 'PASS' : 'FAIL', texte_lu: `tuile « ${r.tuile} » ; pastille « ${r.pilule || 'absente'} »` }
     }
     if (r.miseAJour) return { verdict: 'PASS', texte_lu: 'aucune tuile kWh ; la page dit « Production : calculée à la mise à jour de la conception. »' }

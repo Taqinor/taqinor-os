@@ -258,33 +258,10 @@ Détail et options : `docs/audits/decisions.yml`. Ce sont des réponses du fonda
 ## 28/12/2026 : réponses du fondateur
 
 Détail et options : `docs/audits/decisions.yml`. Ne pas les reposer.
-- Textes d'ACAL2024, ACAL1612 et ACAL2025 réécrits (D-ACAL-396) ; aucune n'est cochée, elles se jugent à l'écran sur le nouveau texte. Preuve en direct sans numéro de dossier étendue à ACAL1612 : confirmée (D-ACAL-404).
+- Textes d'ACAL2024, ACAL1612 et ACAL2025 réécrits (D-ACAL-396) ; aucune n'est cochée, elles se jugent à l'écran sur le nouveau texte. Preuve en direct sans numéro de dossier étendue à ACAL1612 par lecture de l'orchestrateur le 28/12, à confirmer par le fondateur.
 - ACAL1951 fermée comme remplacée par ACAL2012 et ACAL2025 (D-ACAL-397), sans preuve à l'écran.
 - Test utilisateur abandonné pour ACAL1806 et ACAL1839 (D-ACAL-398) ; leurs autres clauses restent dues. Étendu à ACAL1726 et ACAL1834 à 1838 par l'orchestrateur, à confirmer.
 - Tablette 1180 × 820 : les boutons secondaires de l'étape Toit vont dans « Plus » (D-ACAL-328, confirmée).
 - Carte « Couvrir la facture » (D-ACAL-393, confirmée) : après un enregistrement, le % attend la simulation et l'écran le dit ; jamais d'estimation.
 - Révision qui retire une ligne en double (D-ACAL-399) : le montant est annoncé après la création du brouillon ; rien à construire.
 - Écrans « à la maquette », ACAL1833 à 1838, 1307 et 1726 (D-ACAL-400, 27/12/2026) : cochés seulement au verdict FIDÈLE ; des écarts listés et chiffrés ne suffisent plus.
-- Déploiement : un lot fusionné qui emporte un écran utilisé par la commerciale se déploie le soir, hors de ses heures.
-- ACAL2147 (D-ACAL-401) : le correctif d'1 kWh sur les brouillons résidentiels est gardé ; l'étude commerciale (un panneau compté en trop) attend la liste des devis touchés et la correction de la régression de l'option avec batterie. D-ACAL-381 reste vraie pour le reste.
-- Deux options chiffrant chacune moins de panneaux que la pose (D-ACAL-402) : le devis reste « pas à jour », mise à jour refusée ; on réduit la pose ou on porte une option à la pose.
-- Sans simulation de batterie au calepinage (D-ACAL-403) : le devis garde son propre calcul de l'option avec batterie et le dit.
-- Preuve en direct citant un dossier disparu ou un écran sans la valeur (D-ACAL-404) : réécrite sans numéro de dossier figé, rejouée telle quelle, réécriture inscrite (ACAL2024, 935, 1286, 2060, 853).
-- ACAL1951 : fermeture comme remplacée, déjà inscrite (D-ACAL-397).
-- Mentions de l'atelier absentes de la maquette v2 (« Pose actuelle », « ≈ 53 % », « 710 Wc », « Sens de pose », « Marge gardée », bloc Obstacles et Notes) : gardées, ce ne sont plus des écarts (D-ACAL-405).
-- Annexe technique (D-ACAL-406) : la liste de matériel compte tous les organes dessinés, ATS compris ; un devis signé garde son annexe d'avant.
-- ACAL2181 (D-ACAL-407) : clause réécrite, « le motif est rendu à gauche des boutons de la barre, sur la zone du nom ; aucun bouton ne bouge à son arrivée ».
-- ACAL700 (D-ACAL-408) : reste ouverte tant que sa comparaison à PVGIS ne peut pas être jouée (PVGIS en panne jusqu'au 4 janvier).
-- Aperçu du DXF (D-ACAL-409) : à construire, image du même tracé que le fichier téléchargé, sans bibliothèque payante ; les cinq pièces de l'étape Documents ont leur aperçu.
-- Documents en mode Expert (D-ACAL-410) : mêmes cartes qu'en Guidé, sans rien perdre de ce que l'Expert permet.
-- « Envoyer le lien » sans devis lié (D-ACAL-411, ACAL1314) : bouton inactif qui dit « Aucun devis lié ».
-- « Lignes nettes attendues ≤ N » (D-ACAL-412) : c'est une estimation, elle ne bloque plus une coche ; le dépassement mesuré est écrit en réserve.
-- « Mesuré des deux côtés » (D-ACAL-413) : mesurer, comme écrit ; le verdict FIDÈLE à l'œil ne suffit pas.
-- Tension des chaînes par forte chaleur (D-ACAL-414) : la règle juge à la température de la pose réelle, comme la simulation ; avant la production, liste en lecture seule des dossiers qui passeraient en alerte, montrée au fondateur ; un devis signé ne change jamais.
-- Heures sous la tension de démarrage (D-ACAL-415) : la simulation garde son calcul prudent (zéro production), aucun changement du moteur.
-- Colonne « sans batterie » du devis à deux options (D-ACAL-416) : heure par heure pour les nouveaux et les brouillons ; envoyés et signés gardent leurs chiffres ; à construire après le lot 95.
-- « Envoyer le lien » quand le devis n'a pas encore de lien (D-ACAL-417, ACAL1314) : le bouton crée le lien de proposition du devis s'il n'existe pas encore, jamais un second ; le statut du devis ne change pas (comportement actuel, gardé). Corrigé le 28/12/2026 : la mention « passe à envoyé » était une erreur de l'orchestrateur. ACAL1314 non cochée.
-- « Tel fichier ne grossit pas » (D-ACAL-418, ACAL1307) : estimation, comme les lignes nettes ; chiffres mesurés en réserve, le contrôle de la forme du code reste le garde-fou.
-- Pilule de la carte de production, écran client du téléphone (D-ACAL-419, ACAL1837) : « Estimation », comme la maquette ; code à corriger, non cochée d'ici là.
-- Câblage fait à la main (D-ACAL-420) : la simulation et les contrôles lisent le câblage réellement dessiné ; avant la mise en ligne, liste en lecture seule des dossiers qui changeraient, montrée au fondateur ; un devis signé ne change jamais ; dans un lot après le lot 95.
-- Chaînes automatiques (D-ACAL-421) : la composition et le refus « chaîne trop courte » utilisent la même température que le contrôle ; les dossiers enregistrés gardent leurs chaînes tant qu'on ne les recompose pas ; même liste montrée avant la mise en ligne.

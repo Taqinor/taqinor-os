@@ -23,9 +23,7 @@ Tests PURS : le noyau et le service électrique se calculent sans base.
 """
 from __future__ import annotations
 
-import copy
 import unittest
-from unittest import mock
 
 from apps.calepinage.services.chaines import concevoir_par_pan
 from apps.calepinage.services.electrique import (
@@ -267,80 +265,6 @@ class VerdictsServisTest(unittest.TestCase):
         par_code = {v['code']: v for v in _verdicts_electriques(conception)}
         self.assertIsNone(par_code['courant_par_entree_mppt']['temperature_c'])
         self.assertIsNone(par_code['ratio_dc_ac']['temperature_c'])
-
-
-class ChaudDeLaPoseReelleTest(unittest.TestCase):
-    """J1-a (fondateur, 28/12/2026 : « Oui, pose réelle ») — la tension par forte chaleur se juge à la température
-    de la pose de la simulation (D-ACAL-84), pas à celle d'un panneau ventilé."""
-
-    AIR = {'temperature_min_c': 5.0, 'temperature_max_c': 35.0, 'base': 'essai'}
-
-    def _calepinage(self, *poses, saisie=None):
-        from .test_calx5_simulation import LAYOUT, MATERIEL, _Calepinage
-
-        materiel, document = copy.deepcopy(MATERIEL), copy.deepcopy(LAYOUT)
-        materiel['module'].update(vmp_v=40.40, voc_v=48.3, noct_c=45.0, pmax_wc=710.0, temp_coeff_pmax_pct_c=-0.29)
-        materiel['onduleur'].update(mppt_v_min=140.0, mppt_v_max=980.0, n_mppt=2, ac_kw=5.0, v_max_abs=1100.0)
-        zone = document['zones'][0]
-        zone['geometry'].pop('family', None)
-        zones = []
-        for rang, flush in enumerate(poses):
-            copie = copy.deepcopy(zone)
-            copie.update(id='z%d' % rang, label='Pan %d' % rang, azimuth=90.0 + 90.0 * rang)
-            copie['geometry'].update(count=4, flush=flush)
-            zones.append(copie)
-        document['zones'] = zones
-        calepinage = _Calepinage(layout=document)
-        return calepinage, materiel, saisie
-
-    def _juger(self, *poses, saisie=None, table=True):
-        """``(verdict à chaud servi, évaluation)`` du champ de 4 panneaux par pan."""
-        from apps.calepinage.services import electrique as E
-
-        ligne = {'uv_w_m3sk': 0.0, 'source': 'texte', 'reference': 'essai'}
-        reglages = {'simulation': {'thermique_par_pose': {
-            'valeur': {'dos_isole': {'uc_w_m2k': 15.0, **ligne}, 'pose_libre': {'uc_w_m2k': 29.0, **ligne}},
-            'source': 'texte', 'reference': 'essai'}}} if table else {}
-        calepinage, materiel, saisie = self._calepinage(*poses, saisie=saisie)
-        ancien = E.enregistrer_fournisseur_temperatures(lambda lat, lon: dict(self.AIR))
-        try:
-            with mock.patch.object(E, 'parametres_societe', return_value=reglages):
-                conception = E.conception_du_calepinage(calepinage, entree=saisie, materiel=materiel)[0]
-                evaluation = E.evaluation_electrique(calepinage, entree=saisie, materiel=materiel)
-        finally:
-            E.enregistrer_fournisseur_temperatures(ancien)
-        return {v['code']: v for v in _verdicts_electriques(conception)}['vmp_hot_over_mppt_min'], evaluation
-
-    def test_pose_a_plat_en_alerte_sur_chassis_conforme(self):
-        a_plat, evaluation = self._juger(True)
-        self.assertIs(a_plat['conforme'], False)
-        self.assertFalse(a_plat['bloquant'])
-        self.assertEqual(a_plat['temperature_c'], 101.7)  # 35 °C d'air + 1 000 / 15
-        self.assertEqual(a_plat['temperature_source'], 'TMY + pose réelle')
-        self.assertEqual(evaluation['verdict'], 'alerte')
-        (chaine,) = evaluation['chaines']
-        self.assertEqual((chaine['nombre_modules'], chaine['vmp_chaud_v'], chaine['vmp_chaud_conforme']),
-                         (4, 125.7, False))
-        self.assertEqual(chaine['temperature_chaude_c'], 101.67)
-        self.assertTrue([a for a in evaluation['alertes'] if '125,7' in str(a)], evaluation['alertes'])
-        chassis, evaluation = self._juger(False)
-        self.assertIs(chassis['conforme'], True)
-        self.assertEqual(chassis['temperature_c'], 69.5)  # 35 °C d'air + 1 000 / 29
-        self.assertEqual(evaluation['verdict'], 'conforme')
-
-    def test_deux_poses_la_chaine_a_plat_est_jugee_a_la_sienne(self):
-        verdict, evaluation = self._juger(False, True)
-        self.assertIs(verdict['conforme'], False)
-        self.assertEqual(verdict['temperature_c'], 101.7)
-        self.assertEqual({c['pan']: c['vmp_chaud_conforme'] for c in evaluation['chaines']},
-                         {'Pan 0': True, 'Pan 1': False})
-
-    def test_saisie_et_table_absente_gardent_la_temperature_d_avant(self):
-        saisie, _evaluation = self._juger(True, saisie={'temperature_min_c': 5.0, 'temperature_max_c': 66.0})
-        self.assertEqual((saisie['temperature_c'], saisie['conforme'], saisie['temperature_source']),
-                         (66.0, True, SOURCE_SAISIE))
-        sans_table, _evaluation = self._juger(True, table=False)
-        self.assertEqual((sans_table['temperature_c'], sans_table['conforme']), (66.2, True))  # NOCT de la fiche
 
 
 if __name__ == '__main__':      # pragma: no cover

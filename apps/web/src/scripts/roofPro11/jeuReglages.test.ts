@@ -253,19 +253,6 @@ describe('ACAL2088 — la boîte « Appliquer ces réglages à… » et le pan e
     } finally { fermer(); }
   });
 
-  it('L94 (Q5) — module sorti du catalogue : le refus dit son nom, jamais « produit-1041 » ; sans nom, « le module de ce pan »', () => {
-    const note = (modulesDuDocument: unknown[]) => {
-      const { boite, fermer } = ouvrirBoiteReport([panDeTest('area-1', { label: 'Zone 1', moduleId: 'produit-1041' }), panDeTest('area-2', { label: 'Zone 2' })], undefined, { modulesDuDocument });
-      try {
-        boite!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = true;
-        boite!.querySelector<HTMLButtonElement>('[data-report="ok"]')!.click();
-        return boite!.querySelector('#rp9-pan-report-note')!.textContent!;
-      } finally { fermer(); }
-    };
-    expect(note([{ id: 'produit-1041', libelle: 'Panneau mono 550W' }])).toMatch(/^Zone 1 : Le module « Panneau mono 550W » ne figure pas dans le catalogue/);
-    expect(note([])).toMatch(/^Zone 1 : Le module de ce pan ne figure pas dans le catalogue/);
-  });
-
   it('Lot 90 — la note s’accorde : « 2 pans seront re-pavés. »', () => {
     const { boite, fermer } = ouvrirBoiteReport([panDeTest('area-1', { label: 'Zone 1' }), panDeTest('area-2', { label: 'Zone 2' }), panDeTest('area-3', { label: 'Zone 3' })]);
     try {

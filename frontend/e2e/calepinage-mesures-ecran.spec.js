@@ -94,9 +94,9 @@ async function lirePremierEcran(page, { sansAlertes = false } = {}) {
     const vh = window.innerHeight
     const visible = (el) => {
       const r = el.getBoundingClientRect()
-      if (!(r.width > 0 && r.height > 0) || !el.checkVisibility({ visibilityProperty: true })) return false
-      let [g, h, d, b] = [Math.max(0, r.left), Math.max(0, r.top), Math.min(vw, r.right), Math.min(vh, r.bottom)] // L93J (ACAL1286) : seul compte ce qui se voit SANS défiler, dans chaque cadre qui coupe (« + Ajouter », défilé sous le pied, comptait)
-      for (let a = el.parentElement; a; a = a.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(a).overflow)) { const c = a.getBoundingClientRect(); [g, h, d, b] = [Math.max(g, c.left), Math.max(h, c.top), Math.min(d, c.right), Math.min(b, c.bottom)] } return d - g > 1 && b - h > 1
+      const cs = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
+        && r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw
     }
     // Le rail suffixe son nom accessible de l'état de l'étape (RailGuide : « Toit (fait) ») ; la maquette n'a que « Toit ».
     // Seul ce vocabulaire fermé, et seulement dans le rail, est retiré : le contrôle reste compté et comparé.
@@ -542,9 +542,9 @@ test('ACAL385: mesures de l’atelier ≤ base committée', async ({ page }) => 
     const vh = window.innerHeight
     const visible = (el) => {
       const r = el.getBoundingClientRect()
-      if (!(r.width > 0 && r.height > 0) || !el.checkVisibility({ visibilityProperty: true })) return false
-      let [g, h, d, b] = [Math.max(0, r.left), Math.max(0, r.top), Math.min(vw, r.right), Math.min(vh, r.bottom)] // même règle que `lirePremierEcran`
-      for (let a = el.parentElement; a; a = a.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(a).overflow)) { const c = a.getBoundingClientRect(); [g, h, d, b] = [Math.max(g, c.left), Math.max(h, c.top), Math.min(d, c.right), Math.min(b, c.bottom)] } return d - g > 1 && b - h > 1
+      const cs = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
+        && r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw
     }
     // Le bandeau d'alerte sort du COMPTE (amendement du 15/12), pas des cibles ; un toast, message passager, sort de toute mesure.
     const tous = [...document.querySelectorAll(SEL)].filter((el) => visible(el) && !el.closest('[data-sonner-toast]'))
@@ -1020,7 +1020,7 @@ test(`ACAL1824: K-COUCHE-FIXE — rien ne recouvre consigne, réponse, commande,
   await expect(page.locator('[data-testid^="client-"]').first()).toBeVisible({ timeout: 120_000 })
   // La vue client se redessine à l'arrivée de ses données : mesurer une page au repos, pas un nœud en train d'être remplacé.
   await page.waitForLoadState('networkidle')
-  noter('vue client', taille, await recouverts(page, '[data-testid^="client-"] button, [data-testid^="client-"][role="status"]:not(.sr-only), [data-testid="client-lien-raison"]:not(.sr-only), [data-testid="client-lien-raison-courte"]', { defiler: true }))
+  noter('vue client', taille, await recouverts(page, '[data-testid^="client-"] button, [data-testid^="client-"][role="status"], [data-testid="client-lien-raison"]', { defiler: true }))
   expect(fautes, 'pièce fixe ou flottante qui recouvre une réponse, une consigne ou une commande').toEqual([])
 })
 }

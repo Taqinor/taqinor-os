@@ -33,9 +33,9 @@
  * vrai panneau Canadian Solar 720 W de roofPro2.ts, et la table PVGIS committée
  * (yieldTable.ts). JAMAIS un devis. Voir apps/web/ESTIMATOR_BRAIN_NOTES.md.
  */
-import { geodesicAreaM2, geodesicPerimeterM, type LngLat } from './roof';
+import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, type LngLat } from './roof';
 import { obstructionOverlapM2 } from './recouvrementObstacles';
-import { makeClearanceAt, makeHitsObstruction, makeCellInside, makeCoinDansLeToit } from './estimatorBrainGeom';
+import { makeClearanceAt, makeHitsObstruction, makeCellInside } from './estimatorBrainGeom';
 import { paverUniforme, type CelluleDePavage as CellParams } from './phasePavage';
 import { mieuxQueLeMixte } from './pavageMixte';
 import { PANEL2_WATT, PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2'; import { panneauxMixtes } from './remplissageAiles';
@@ -1072,7 +1072,6 @@ function packMixedCells(
   // Lot 67 (d8) — le test partagé : boîte de portée, puis exact ; un rectangle sondé par ses coins compte en entier.
   const hitsObstruction = makeHitsObstruction(obstructionsENU, clearanceAt);
   const cellInside = makeCellInside(ringENU, setbacks.parapetM, overhangM, EDGE_EPS_M); // PV63 — acrotère
-  const coinTient = makeCoinDansLeToit(ringENU, setbacks.parapetM - overhangM - EDGE_EPS_M);
   /** Rectangle (u0..u1 × v0..v1) posable : entièrement dans le toit ET hors obstacle. */
   const rectOk = (u0: number, u1: number, v0: number, v1: number): boolean => {
     const corners: [number, number][] = [toENU(u0, v0), toENU(u1, v0), toENU(u1, v1), toENU(u0, v1)];
@@ -1098,7 +1097,11 @@ function packMixedCells(
     const edgeAt = (uu: number): { inside: boolean; hit: boolean } => {
       const a0: [number, number] = toENU(uu, v0);
       const a1: [number, number] = toENU(uu, v1);
-      const inside = coinTient(a0) && coinTient(a1);
+      const inside = [a0, a1].every((c) => {
+        const d = distToBoundary(c, ringENU);
+        const sd = pointInPolygon(c, ringENU) ? d : -d;
+        return sd >= setbacks.parapetM - overhangM - EDGE_EPS_M;
+      });
       return { inside, hit: inside ? hitsObstruction([a0, a1]) : false };
     };
     const bands: { a: number; b: number }[] = [];

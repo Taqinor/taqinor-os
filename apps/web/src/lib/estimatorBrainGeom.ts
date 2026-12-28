@@ -116,33 +116,6 @@ export function latticeDims(
   return { ohRows, ohCols, rows, cols };
 }
 
-/** L94 (Q6) — un coin est-il à au moins `seuil` mètres à l'intérieur du toit (distance signée : + dedans, − dehors) ? Même réponse que
- *  `distToBoundary` + `pointInPolygon` : le carré des distances suffit, et la distance exacte ne tranche qu'au ras du seuil. */
-export function makeCoinDansLeToit(ringENU: Pt[], seuil: number): (c: Pt) => boolean {
-  const exact = (c: Pt): boolean => {
-    const d = distToBoundary(c, ringENU);
-    return (pointInPolygon(c, ringENU) ? d : -d) >= seuil;
-  };
-  const [bas, haut] = [Math.max(0, Math.abs(seuil) - 1e-6) ** 2, (Math.abs(seuil) + 1e-6) ** 2];
-  const n = ringENU.length;
-  return (c) => {
-    const [px, py] = c;
-    let min = Infinity;
-    for (let i = 0, j = n - 1; i < n; j = i++) {
-      const [ax, ay] = ringENU[j];
-      const dx = ringENU[i][0] - ax;
-      const dy = ringENU[i][1] - ay;
-      const len2 = dx * dx + dy * dy;
-      const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
-      const [ex, ey] = [px - ax - t * dx, py - ay - t * dy];
-      min = Math.min(min, ex * ex + ey * ey);
-    }
-    if (!(min < bas || min > haut)) return exact(c); // au ras du seuil (ou NaN)
-    if (seuil > 0) return min > haut && pointInPolygon(c, ringENU);
-    return min < bas || pointInPolygon(c, ringENU);
-  };
-}
-
 /** Une cellule tient si chaque coin est à au moins `parapetM − overhangM − epsM` à l'intérieur
  *  (distance SIGNÉE au bord : + dedans, − dehors). */
 export function makeCellInside(
@@ -151,8 +124,12 @@ export function makeCellInside(
   overhangM: number,
   epsM: number,
 ): (corners: Pt[]) => boolean {
-  const tient = makeCoinDansLeToit(ringENU, parapetM - overhangM - epsM);
-  return (corners: Pt[]): boolean => corners.every(tient);
+  return (corners: Pt[]): boolean =>
+    corners.every((c) => {
+      const d = distToBoundary(c, ringENU);
+      const sd = pointInPolygon(c, ringENU) ? d : -d;
+      return sd >= parapetM - overhangM - epsM;
+    });
 }
 
 /** Tests de pose d'un balayage : obstruction (avec dégagement par obstruction) + cellule dans le toit. */

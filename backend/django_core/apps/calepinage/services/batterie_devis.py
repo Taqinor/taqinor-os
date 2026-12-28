@@ -56,11 +56,7 @@ def bilan_batterie_servi(devis_id, company):
     servie est celle d'après la batterie, de ``autoconsommation`` (``energie``
     et les douze lignes ``par_mois``) ; ``None`` sans
     calepinage, sans simulation de batterie ou sans société."""
-    return _bilan_batterie(_resultat_du_devis(devis_id, company))
-
-
-def _bilan_batterie(resultat):
-    """Le bilan de :func:`bilan_batterie_servi`, lu sur le résultat servi ``resultat``."""
+    resultat = _resultat_du_devis(devis_id, company)
     if not isinstance(resultat, dict):
         return None
     total = (resultat.get('batterie') or {}).get('total')
@@ -99,9 +95,8 @@ def bilan_sans_batterie_servi(devis_id, company):
     return _bilan_sans_batterie(_resultat_du_devis(devis_id, company))
 
 
-def bilan_de_la_pose(calepinage, *, batterie=False):
-    """D-ACAL-324, L93F-22 — le même bilan, sans ou avec ``batterie``, pour la conception du lead,
-    qui n'a pas encore de devis : le devis et la conception lisent la même simulation.
+def bilan_sans_batterie_de_la_pose(calepinage):
+    """D-ACAL-324 — le même bilan pour la conception du lead, qui n'a pas encore de devis.
     Lu sous ``lecture_de_liste`` : la conception rangée est lue telle quelle, sans relance."""
     from ..selectors import lignes_lues_une_fois
     from ..selectors_devis import conception_rapide
@@ -110,4 +105,4 @@ def bilan_de_la_pose(calepinage, *, batterie=False):
     if calepinage is None or conception_rapide(calepinage):
         return None
     with lecture_de_liste(), lignes_lues_une_fois():
-        return (_bilan_batterie if batterie else _bilan_sans_batterie)(_resultat(calepinage))
+        return _bilan_sans_batterie(_resultat(calepinage))

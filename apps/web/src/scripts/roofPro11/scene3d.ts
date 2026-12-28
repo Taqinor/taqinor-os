@@ -57,7 +57,7 @@ import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, p
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu'; import { decoupeCroupes } from './croupes'; import { findReflexVertexIndex, splitIntoConvexWings } from './ailes'; // E110-6
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
-import { autresPansENU, degradeDuToit, nuancer, nuanceDesMurs, marquerPoseEnPente, montrerPosesVues, couleursDuVerre, ombreAuPied, jupePorteOmbre, voisinDansLeDecor, retraitOmbreMurs, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
+import { autresPansENU, degradeDuToit, nuancer, nuanceDesMurs, marquerPoseEnPente, montrerPosesVues, couleursDuVerre, ombreAuPied, jupePorteOmbre, retraitOmbreMurs, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee, sonderMaison } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
@@ -2568,7 +2568,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         const mesh = new THREE.Mesh(geo, mat);
         if (isTree) mesh.rotation.x = Math.PI / 2; // cylindre THREE = axe Y, scène = axe Z « haut »
         mesh.position.set(ox, oy, h / 2); // posé au sol
-        mesh.castShadow = true; voisinDansLeDecor(mesh, opts, jeuScene()); // L94 (Q2)
+        mesh.castShadow = true;
         sceneRoot.add(mesh);
       }
     }

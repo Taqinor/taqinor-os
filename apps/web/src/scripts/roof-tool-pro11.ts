@@ -1293,7 +1293,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   const matrix = createMatrix(ctx, {
     renderConfig: (o) => optimizer.renderConfig(o),
     monthlyBill: () => monthlyBill(),
-    obstructionRings, obstructionClearances, setbacksOf, apresBalayage: () => { renderMatrixOptimumCard(); optimizer.renderVariantCards(); }, // demande croisée — retraits/dégagements du balayage, comme buildMatrix ; L94 (Q6)
+    obstructionRings, obstructionClearances, setbacksOf, // demande croisée — retraits/dégagements du balayage, comme buildMatrix
   });
   const paintComparison = matrix.paintComparison;
   const renderMatrixRow = matrix.renderMatrixRow;
@@ -2855,7 +2855,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     }
     // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
     if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
-    if (!edgesUi.isEdgeMode() && !edgesUi.isAzimuthMode()) tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point); // L93J — arête à désigner : un obstacle voisin n'avale pas le clic
+    tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point);
   });
   map.on('mousemove', (e) => {
     if (glisseFond) {
@@ -2901,7 +2901,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
       if (obstacleMode) { beginDraw([e.lngLat.lng, e.lngLat.lat], e.point); return; }
       // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
       if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
-      if (!edgesUi.isEdgeMode() && !edgesUi.isAzimuthMode()) tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point); // L93J — arête à désigner : un obstacle voisin n'avale pas le clic
+      tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point);
     }
   });
   map.on('touchmove', (e) => {

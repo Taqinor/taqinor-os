@@ -11,9 +11,7 @@
       "a_jour": true,
       "ecart": null,
       "non_reprise": null,
-      "articles": [],
-      "origine_batterie": null,
-      "productions": {"unique": 10289}
+      "articles": []
     }
   },
   "exemple_a_rejouer": {
@@ -25,9 +23,7 @@
       "a_jour": false,
       "ecart": "La conception a changé : le calepinage pose 11 panneaux, ce devis en chiffre 4.",
       "non_reprise": null,
-      "articles": [],
-      "origine_batterie": null,
-      "productions": null
+      "articles": []
     }
   },
   "exemple_partiel": {
@@ -39,9 +35,7 @@
       "a_jour": true,
       "ecart": "Ce devis chiffre 9 des 14 panneaux posés dans le calepinage.",
       "non_reprise": null,
-      "articles": [],
-      "origine_batterie": "Option avec batterie : l’économie vient du calcul du devis, pas d’une simulation de batterie au calepinage.",
-      "productions": {"sans": 10289, "avec": 5581}
+      "articles": []
     }
   },
   "exemple_onduleur_trop_petit": {
@@ -53,9 +47,7 @@
       "a_jour": true,
       "ecart": "L'onduleur du devis (« Onduleur réseau 5kW Monophasé ») écrête 12,3 % de la production de cette pose. Choisissez un modèle plus puissant à l'étape Électrique, puis dites quel matériel garder.",
       "non_reprise": null,
-      "articles": [],
-      "origine_batterie": null,
-      "productions": null
+      "articles": []
     }
   },
   "exemple_inconnu": {
@@ -67,9 +59,7 @@
       "a_jour": null,
       "ecart": null,
       "non_reprise": null,
-      "articles": [],
-      "origine_batterie": null,
-      "productions": null
+      "articles": []
     }
   },
   "exemple_non_repris": {
@@ -81,9 +71,7 @@
       "a_jour": false,
       "ecart": "La conception a changé : le calepinage pose 11 panneaux, ce devis en chiffre 4.",
       "non_reprise": "La pose de l'atelier diffère de ce devis et n'a pas été reprise : le courant des panneaux (18,6 A) dépasse ce qu'une entrée de cet onduleur accepte (18,0 A). Le devis garde ses chiffres.",
-      "articles": [],
-      "origine_batterie": null,
-      "productions": null
+      "articles": []
     }
   },
   "exemple_articles": {
@@ -116,9 +104,7 @@
             "capacite_kwh": null
           }
         }
-      ],
-      "origine_batterie": null,
-      "productions": null
+      ]
     }
   },
   "exemple_vide": {

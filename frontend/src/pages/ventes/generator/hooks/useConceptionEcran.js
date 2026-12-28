@@ -111,19 +111,12 @@ export function concordeAvecLesLignes(conception, composition) {
   if (!conception || conception.etat !== 'complet' || !composition) return true
   const valeurs = conception.valeurs || {}
   if (composition.deux && !(valeurs.sans && valeurs.avec)) return false
-  // L93K-4 — un devis « sans batterie » seul lit la simulation heure par heure du calepinage (D-ACAL-324) ; dans une
-  // conception à deux options, « sans » garde les journées types : 5 550 à l'éditeur, 5 814 au PDF.
-  if (!composition.deux && composition.sans && valeurs.avec) return false
   const memes = (table, lignes) => !lignes
     || (valeur(table, 'nb_panneaux') === lignes.nb_panneaux
       && (!lignes.panneau_produit_id || valeur(table, 'module_produit') === lignes.panneau_produit_id)
       && (!lignes.onduleur_produit_id || valeur(table, 'onduleur_produit') === lignes.onduleur_produit_id))
   return Object.entries(valeurs).every(([opt, table]) => memes(table, composition[opt]))
 }
-
-/** L93F-21 — une option servie compte-t-elle d'autres panneaux que les lignes de cette option ? */
-const autresPanneaux = (conception, composition) => Boolean(composition) && Object.entries(conception?.valeurs || {})
-  .some(([opt, table]) => composition[opt] && valeur(table, 'nb_panneaux') !== composition[opt].nb_panneaux)
 
 /** MAJEUR1c — les colonnes « avec batterie » d'une ligne du tableau des tailles : à la taille de l'option avec
  *  batterie, elles viennent de l'aperçu qui l'a calculée (sa batterie, ses économies, son verdict). */
@@ -241,7 +234,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   // Imposé : la composition des LIGNES (compte, panneau, onduleur, batterie), une option
   // par aperçu ; « Les deux » : deux aperçus, réunis par `reunirOptions`.
   const libre = apercu.libre?.cle === cleLibre ? apercu.libre.donnees : null
-  const imposer = (lignes) => (lignes ? { ...corpsEffectif, ...(composition.deux ? { deux_options: true } : {}), imposes: { ...corpsEffectif.imposes, ...lignes } } : null)
+  const imposer = (lignes) => (lignes ? { ...corpsEffectif, imposes: { ...corpsEffectif.imposes, ...lignes } } : null)
   const premiere = composition?.sans || composition?.avec
   const impose = corpsEffectif && premiere && libre && !concordeAvecLesLignes(libre, composition)
     ? [imposer(premiere), composition.deux && composition.sans ? imposer(composition.avec) : null].filter(Boolean)
@@ -253,13 +246,8 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
     const demander = async () => {
       try {
         const lu = JSON.parse(cle)
-        const demandes = (Array.isArray(lu) ? lu : [lu])
-          .map((corpsLu) => ventesApi.apercuConception(corpsLu, { signal: ctrl.signal }))
-        // L93F-21 — le refus d'une option est dit dès qu'il arrive : attendre l'autre le remplaçait par son délai dépassé.
-        const refus = new Promise((resoudre) => {
-          demandes.forEach((d) => Promise.resolve(d).then((r) => { if (r?.data?.etat === 'refus') resoudre([r]) }, () => {}))
-        })
-        const reponses = await Promise.race([refus, Promise.all(demandes)])
+        const reponses = await Promise.all((Array.isArray(lu) ? lu : [lu])
+          .map((corpsLu) => ventesApi.apercuConception(corpsLu, { signal: ctrl.signal })))
         const [premier, second] = reponses.map((r) => (r?.data?.etat ? r.data : null))
         const donnees = premier && second ? reunirOptions(premier, second) : premier
         if (!ctrl.signal.aborted) {
@@ -294,14 +282,8 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   const echec = Boolean(cle) && Boolean(apercu.erreur) && apercu.cleErreur === cle
   const retard = echec && Boolean(apercu.delai)
   const refuse = echec && !retard
-  const conception = refuse ? null : (apercu.donnees ?? servie)
   return {
-    conception, servie, chargement: apercu.chargement,
-    // L93F-18 — la réponse affichée porte d'autres panneaux que les lignes, celle des lignes n'est pas encore là :
-    // ses économies sont celles d'une taille que le devis ne vend pas (7 935 pour 8 panneaux, l'option en vend 5).
-    // L93F-21 — la version rangée du lead aussi, dès le premier appel : son nombre de panneaux n'est pas celui des lignes.
-    autreTaille: Boolean(cle) && apercu.cle !== cle
-      && (impose ? !concordeAvecLesLignes(conception, composition) : autresPanneaux(conception, composition)),
+    conception: refuse ? null : (apercu.donnees ?? servie), servie, chargement: apercu.chargement,
     apercuServi: !refuse && Boolean(cle) && Boolean(apercu.donnees),
     perimee: retard && (apercu.donnees ?? servie) ? { heure: apercu.donnees ? apercu.luA : null } : null,
     delai: retard,

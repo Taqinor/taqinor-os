@@ -29,7 +29,6 @@
  *  spacieux : le surplus n'est pas rémunéré au Maroc). Repli gracieux sur la table
  *  committée (« estimé ») si PVGIS est injoignable. JAMAIS un devis : une fourchette.
  */
-import { memoireDuToit } from './memoireDuToit';
 import { type LngLat } from './roof';
 import { centroidLngLat } from './roofGrid';
 import { contourRentrant } from './remplissageAiles';
@@ -245,9 +244,6 @@ function familyAzes(orientation: OrientationAxis, roofAz: number): { family: Con
   return [{ family: 'south', azimuthDeg: 180 }];
 }
 
-/** L94 (Q6) — ce que le solveur lit d'un pavage : jamais les milliers de panneaux eux-mêmes. */
-const comptesParToit = memoireDuToit<{ azimuthDeg: number; count: number; parAiles: boolean }>();
-
 function evalOne(
   ctx: SolveCtx,
   orientation: OrientationAxis,
@@ -271,10 +267,9 @@ function evalOne(
     : '';
   const chKey = ctx.chassis ? `|ch${ctx.chassis.rangs}x${ctx.chassis.modulesParRang}/${ctx.chassis.jeuEntreRangsM}` : ''; // ACAL585 : sinon deux châssis partageraient un pavage
   const key = `${family}|${tiltDeg}|${Math.round(azimuthDeg * 1000)}|${Math.round(setbackM * 1000)}|${Math.round(ctx.overhangM * 1000)}|${sbKey}${ewKey}${chKey}`;
-  const pavage = (): PackResult => {
-    const deja = ctx.cache.get(key);
-    if (deja) return deja;
-    const neuf = packConfig(ctx.ring, ctx.latitudeDeg, {
+  let pack = ctx.cache.get(key);
+  if (!pack) {
+    pack = packConfig(ctx.ring, ctx.latitudeDeg, {
       family,
       tiltDeg,
       azimuthDeg,
@@ -289,22 +284,12 @@ function evalOne(
       module: ctx.module,
       chassis: ctx.chassis, // ACAL585
     });
-    ctx.cache.set(key, neuf);
-    return neuf;
-  };
-  // L94 (Q6) — d'une résolution à l'autre du MÊME toit, seuls le besoin, les verrous et les rendements changent : le compte est gardé.
-  const comptes = comptesParToit(ctx.ring, ctx.latitudeDeg, ctx.obstructions, ctx.obstructionClearancesM, ctx.module);
-  const cleCompte = `${key}|${layout}`;
-  let pack = comptes.get(cleCompte);
-  if (!pack) {
-    const pave = pavage();
-    // PV62 — pose MIXTE : grille dédiée (repli sur la meilleure uniforme si le mixte perd).
-    const grid = layout === 'mixed' ? pave.mixed ?? pave.best : layout === 'portrait' ? pave.portrait : pave.landscape;
-    pack = { azimuthDeg: pave.azimuthDeg, count: grid.count, parAiles: !!grid.parAiles };
-    comptes.set(cleCompte, pack);
+    ctx.cache.set(key, pack);
   }
+  // PV62 — pose MIXTE : grille dédiée (repli sur la meilleure uniforme si le mixte perd).
+  const grid = layout === 'mixed' ? pack.mixed ?? pack.best : layout === 'portrait' ? pack.portrait : pack.landscape;
   // W48 — borne défensive : un pavage ne rend JAMAIS un compte négatif/non entier/NaN.
-  const fitCount = Number.isFinite(pack.count) && pack.count > 0 ? Math.floor(pack.count) : 0;
+  const fitCount = Number.isFinite(grid.count) && grid.count > 0 ? Math.floor(grid.count) : 0;
   // Posé = min(besoin, ce qui tient) ≤ besoin, plafond TOUJOURS respecté, jamais < 0.
   // L2 — `needImposedZero` : besoin nul IMPOSÉ (devis sans ligne panneau) ≠ absence de
   // besoin (repli historique `fitCount`, mode lead/estimateur) — on pose 0.
@@ -349,7 +334,7 @@ function evalOne(
     orientationLabel,
     layoutLabel: LAYOUT_FR[layout],
     label: `${tiltDeg}° · ${orientationLabel} · ${LAYOUT_FR[layout]}`,
-    ...(layout === 'mixed' && pack.parAiles && { parAiles: true as const }),
+    ...(layout === 'mixed' && grid.parAiles && { parAiles: true as const }),
   };
 }
 
