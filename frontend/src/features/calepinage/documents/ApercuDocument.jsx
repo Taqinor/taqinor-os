@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownToLine, Maximize } from 'lucide-react'
 import Vignette from './Vignettes'
+import { imageSvg } from './apercuDxf'
 
 /* ACAL1726 — la colonne d'APERÇU de l'étape Documents (maquette v2 `Documents.dc.html`, 320 px) : la feuille du
    document choisi, son titre, « Aperçu » (le geste d'origine : le document en grand, dans un onglet) et
@@ -11,8 +12,9 @@ import Vignette from './Vignettes'
      dessinée par pdfjs chargé À LA DEMANDE (`premierePagePdf`, import dynamique). L93 (ACAL1834) — tant qu'elle se prépare, le
      modèle est là ET le dit ; elle le remplace dès qu'elle arrive, même tard (avant : abandonnée au bout de 15 s, le modèle
      passait pour l'aperçu). Un PDF refusé ou illisible est dit, avec le geste qui reste ;
-   - toute autre pièce (DXF), ou lecture refusée : le MODÈLE de page de son type (la vignette
-     agrandie), dit comme tel — jamais un faux plan du projet ni un chiffre inventé ;
+   - DXF : l'image que le serveur rend depuis le fichier lui-même (ACAL1307, `apercuDxf.js`) ;
+   - lecture refusée : le MODÈLE de page de son type (la vignette agrandie), dit comme tel — jamais un faux plan du
+     projet ni un chiffre inventé ;
    - pièce indisponible : le modèle grisé et le motif servi. */
 
 const LARGEUR_PAGE = 794 // une page A4 à 96 dpi : la largeur à laquelle le HTML servi est mis en page
@@ -42,7 +44,8 @@ function PremierePage({ html, titre }) {
 export default function ApercuDocument({ carte, enCours, apercuEnVol = false, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null, destinataire = null, avisEntier = false }) {
   const [lu, setLu] = useState({ cle: null, html: null })
   const [page, setPage] = useState({ cle: null, image: null })
-  const pdfReel = carte.apercu === 'pdf' && carte.disponible && typeof chargerPdf === 'function'
+  const dxf = carte.apercu === 'dxf'
+  const pdfReel = (dxf || carte.apercu === 'pdf') && carte.disponible && typeof chargerPdf === 'function'
   useEffect(() => {
     if (!pdfReel) return undefined
     let vivant = true
@@ -50,6 +53,7 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
     ;(async () => {
       const blob = await chargerPdf(carte)
       if (!blob) return null
+      if (dxf) return imageSvg(blob)
       const { default: premierePagePdf } = await import('./premierePagePdf')
       return premierePagePdf(blob, LARGEUR_FEUILLE)
     })().then((image) => dire(typeof image === 'string' && image ? image : null)).catch(() => dire(null))
@@ -75,7 +79,7 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
         <div className="cdoc-apercu-feuille" data-disponible={carte.disponible ? 'oui' : 'non'}>
           {html ? <PremierePage html={html} titre={carte.titre} /> : image ? (
             <span className="cdoc-feuille-reelle cdoc-feuille-image" data-testid="cal-docs-colonne-feuille-pdf">
-              <img src={image} alt={`Première page : ${carte.titre}`} />
+              <img src={image} alt={`${dxf ? 'Aperçu' : 'Première page'} : ${carte.titre}`} />
             </span>
           ) : <Vignette nom={carte.vignette} grande />}
         </div>
@@ -83,10 +87,10 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
           <div className="cdoc-apercu-titres">
             <span className="cdoc-apercu-titre">{carte.titre}</span>
             <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-legende">
-              {html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
+              {html || image ? (dxf ? 'Aperçu du plan' : 'Aperçu de la première page') : 'Modèle de page de ce document'}
             </span>
-            {lecture === 'en_cours' ? <span className="cdoc-apercu-sous" role="status">La première page se prépare : elle remplacera ce modèle.</span> : null}
-            {lecture === 'refusee' ? <span className="cdoc-apercu-sous">La première page n’a pas pu être lue. « Aperçu » relance sa préparation.</span> : null}
+            {lecture === 'en_cours' ? <span className="cdoc-apercu-sous" role="status">{dxf ? 'L’image' : 'La première page'} se prépare : elle remplacera ce modèle.</span> : null}
+            {lecture === 'refusee' ? <span className="cdoc-apercu-sous">{dxf ? 'L’image' : 'La première page'} n’a pas pu être lue. « Aperçu » relance sa préparation.</span> : null}
             {/* D107-9 — à qui la pièce s'adresse, quand son titre ne le dit pas déjà (« Plan de pose pour l'équipe »). */}
             {destinataire && !/pour l.équipe/i.test(carte.titre) ? <span className="cdoc-apercu-sous" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
             {/* ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, se prend ici (L93). */}
@@ -97,8 +101,6 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
               </button>
             ) : null}
             {avisEntier ? <span className="cdoc-apercu-sous">{carte.avis}</span> : null}
-            {carte.sansApercu
-              ? <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-sans-apercu">{carte.sansApercu}</span> : null}
             {carte.precision ? <span className="cdoc-apercu-sous">{carte.precision}</span> : null}
             {/* P101-15 — un Aperçu prend des secondes : l'attente se dit. */}
             {apercuEnVol ? <span className="cdoc-apercu-sous" role="status">Préparation de l’aperçu, patientez…</span> : null}

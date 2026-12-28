@@ -1161,9 +1161,8 @@ retiré plus un hook ajouté.
 | `cal-docs-telecharger` | étape Documents : bouton « Télécharger » d’un document (suffixe = clé). |
 | `cal-docs-colonne-apercu` | étape Documents : la colonne d’aperçu du document choisi (`data-document` = clé de la pièce ; « Aperçu » et « Télécharger » dedans, ACAL1726). |
 | `cal-docs-colonne-feuille-reelle` | étape Documents : la première page RÉELLE (aperçu HTML servi, cadre isolé) ; absente quand seul le modèle de page est montré. |
-| `cal-docs-colonne-legende` | étape Documents : la légende de la feuille d’aperçu (« Aperçu de la première page » ou « Modèle de page de ce document »). |
+| `cal-docs-colonne-legende` | étape Documents : la légende de la feuille d’aperçu (« Aperçu de la première page », « Aperçu du plan » pour le DXF, ou « Modèle de page de ce document »). |
 | `cal-docs-colonne-motif` | étape Documents : le motif SERVI, en entier, d’un document indisponible choisi (la carte le coupe à deux lignes). |
-| `cal-docs-colonne-sans-apercu` | étape Documents : la phrase qui dit pourquoi la pièce choisie n’a pas d’aperçu et quoi ouvrir à la place (fichier DXF, ACAL1307). |
 | `cal-docs-colonne-telecharger` | étape Documents : « Télécharger » de la colonne d’aperçu (suffixe = clé du document choisi). |
 | `cal-docs-plan-cablage` | étape Documents : bouton du plan de câblage, dans l'aperçu du schéma choisi (suffixe = clé de la carte, ACAL1723). |
 | `cal-docs-pastille` | étape Documents : pastille d’état d’une carte, « Prêt · PDF » ou « Il manque : … » (suffixe = clé). |

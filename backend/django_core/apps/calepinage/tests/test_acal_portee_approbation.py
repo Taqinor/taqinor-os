@@ -11,6 +11,7 @@ Run :
 """
 import copy
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, tag
@@ -156,6 +157,22 @@ class PorteeApprobationTest(BaseApiCalepinage):
                 self.assertEqual(reponse.status_code, 409,
                                  (piece, reponse.status_code))
                 self.assertIn('approbation', str(reponse.data))
+
+    def test_acal1307_l_apercu_du_dxf_suit_la_porte_du_fichier(self):
+        """L'image est celle des octets du fichier : servie quand il l'est, refusée quand il l'est."""
+        from apps.calepinage.services.apercu_dxf import svg_du_dxf
+
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(roof_layout=copy.deepcopy(LAYOUT_PLANCHE_SIMULABLE))
+        servi = [s for s in self.api.get(f'{self.base}sorties/').data['sorties'] if s['code'] == 'dxf'][0]
+        image = self.api.get(servi['apercu'])
+        self.assertEqual((image.status_code, image['Content-Type']), (200, 'image/svg+xml'))
+        with mock.patch('apps.calepinage.services.apercu_dxf.svg_du_dxf', wraps=svg_du_dxf) as rendu:
+            self.api.get(servi['apercu'])
+        self.assertIn(b'MODULE_POSE', rendu.call_args.args[0])  # les octets du fichier, pas un autre dessin
+        self._exiger()
+        refus = self.api.get(servi['apercu'])
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertIn('approbation', str(refus.data))
 
     def test_lot90_l_inventaire_dit_disponible_ce_qui_se_telecharge(self):
         """Lot 90, A17 — chaque pièce de l'inventaire est « disponible » si et seulement si son téléchargement répond,

@@ -13,9 +13,11 @@ Run :
 import io
 from types import SimpleNamespace
 from unittest import mock
+from xml.etree import ElementTree
 
 from django.test import SimpleTestCase
 
+from apps.calepinage.services.apercu_dxf import svg_du_dxf
 from apps.calepinage.services.export_dxf import (
     CALQUE_COTES, CALQUE_MODULES, CALQUE_NUMEROS, CALQUE_OBSTACLES, CALQUE_TOITURE, CALQUES,
     _document_dxf, _geometrie_et_modules, dxf_porte_les_chaines, exporter_dxf, octets_dxf,
@@ -240,3 +242,40 @@ class EmpriseVraieDxfTest(SimpleTestCase):
         for i, a in enumerate(carres):
             for b in carres[i + 1:]:
                 self.assertFalse(_se_recouvrent(a, b))
+
+
+class ApercuDuDxfTest(SimpleTestCase):
+    """ACAL1307 — l'image d'aperçu est rendue depuis les OCTETS du fichier téléchargé, jamais d'un dessin à part."""
+
+    def setUp(self):
+        self.octets = octets_dxf(geometrie_de_planche(LAYOUT))
+
+    def _document_modifie(self, geste):
+        document = relire(self.octets)
+        geste(document)
+        tampon = io.StringIO()
+        document.write(tampon)
+        return tampon.getvalue().encode('utf-8')
+
+    def _traits(self, octets):
+        """Le nombre de formes dessinées, lu dans le SVG."""
+        svg = svg_du_dxf(octets).decode('utf-8')
+        racine = ElementTree.fromstring(svg)
+        self.assertTrue(racine.tag.endswith('svg'))
+        self.assertNotIn('<script', svg)
+        return sum(1 for e in racine.iter() if e.tag.endswith('path'))
+
+    def test_chaque_entite_du_fichier_est_dans_l_image(self):
+        complet = self._traits(self.octets)
+        for calque in (CALQUE_TOITURE, CALQUE_MODULES, CALQUE_COTES):
+            with self.subTest(calque=calque):
+                def retirer(document, calque=calque):
+                    espace = document.modelspace()
+                    for entite in list(espace.query('*[layer=="%s"]' % calque)):
+                        espace.delete_entity(entite)
+                self.assertLess(self._traits(self._document_modifie(retirer)), complet)
+
+    def test_une_entite_de_plus_dans_le_fichier_se_voit(self):
+        def ajouter(document):
+            document.modelspace().add_circle((0, 0), 1.0)
+        self.assertGreater(self._traits(self._document_modifie(ajouter)), self._traits(self.octets))
