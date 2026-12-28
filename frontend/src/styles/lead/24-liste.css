@@ -297,6 +297,28 @@
 @media (min-width: 769px) and (max-width: 1400px) {
   .lv-table col[data-col='owner'] { width: 80px !important; }
 }
+.lv-wrap .lv-table .actions-cell { gap: 2px; }
+/* Avec « Actions », les neuf colonnes tiennent encore à 1366 sans défiler : les
+   cellules se resserrent et « Suivi par » ne garde que le rond. */
+@media (min-width: 769px) and (max-width: 1600px) {
+  .lv-wrap .lv-table.lv-avec-actions thead th:not(.lv-check-col),
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td:not(.lv-check-col) { padding: 0 6px; }
+  .lv-table.lv-avec-actions col[data-col='lead'] { width: 158px !important; }
+  .lv-table.lv-avec-actions col[data-col='ville'] { width: 72px !important; }
+  .lv-table.lv-avec-actions col[data-col='stage'] { width: 132px !important; }
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 168px !important; }
+  .lv-table.lv-avec-actions col[data-col='telephone'] { width: 136px !important; }
+  .lv-table.lv-avec-actions col[data-col='owner'] { width: 64px !important; }
+  .lv-table.lv-avec-actions col[data-col='facture'] { width: 76px !important; }
+  .lv-table.lv-avec-actions col[data-col='dernier_contact'] { width: 98px !important; }
+  .lv-table.lv-avec-actions td .sg-resp-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 
 /* ── Priorité (2 étoiles) ── */
 .lv-stars {
@@ -553,6 +575,7 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
     color: var(--nuit-texte);
   }
   .lv-tl-texte { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
+  .lv-tl-gestes { display: flex; flex: none; flex-direction: column; align-items: flex-end; margin-block: -6px; }
   .lv-wrap .lv-table .lv-tl .lv-lead-name {
     display: block;
     max-width: 100%;

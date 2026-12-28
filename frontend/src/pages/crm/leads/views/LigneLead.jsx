@@ -1,6 +1,8 @@
 // Ligne du tableau des leads et ses cellules (colonnes : colonnesLeads.js).
 import { Fragment, memo } from 'react'
-import { MoreHorizontal, Phone, PhoneCall, MessageCircle, MessageCircleOff } from 'lucide-react'
+import {
+  Archive, ArchiveRestore, MoreHorizontal, Phone, PhoneCall, MessageCircle, MessageCircleOff, Zap,
+} from 'lucide-react'
 import {
   STAGE_LABELS,
   PRIORITE_LABELS,
@@ -373,7 +375,7 @@ function MenuLead({
   onArchive, onDelete, canDelete, busy, isMobile,
 }) {
   return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '2px' }}>
       {/* VX223 — « ✗ Perdu » : action à 2 clics toujours visible sur
           la ligne (pas enfouie dans le menu « ⋯ » mobile — le
           geste le plus fréquent du quotidien commercial). Absente
@@ -388,15 +390,17 @@ function MenuLead({
           idPrefix="lv"
           align="start"
           trigger={(
-            <IconButton label="Marquer perdu" variant="ghost" size="icon" className="size-8">
+            <IconButton label="Marquer perdu" variant="ghost" size="icon" className={isMobile ? 'size-8' : 'size-6'}>
               ✗
             </IconButton>
           )}
         />
       )}
       {(() => {
-        // Actions de ligne dans l'ordre — partagées entre l'affichage
-        // boutons (desktop) et le menu « ⋯ » (mobile).
+        // Actions de ligne dans l'ordre. Au téléphone elles sont toutes dans
+        // « ⋯ » ; à l'ordinateur « Devis auto » et « Archiver » sont en icônes
+        // sur la ligne, le reste dans « ⋯ » (cinq boutons en toutes lettres ne
+        // tiennent pas dans la colonne).
         const releveEau = releveEauRequis(lead.devis_auto) // R11-30 — le moteur refuserait
         const actions = [
           {
@@ -409,7 +413,7 @@ function MenuLead({
             onClick: () => onOpenInsights(lead),
           },
           {
-            id: 'devis', label: '⚡ Devis auto',
+            id: 'devis', label: '⚡ Devis auto', Icone: Zap,
             // ALEA63 — prêt ET catalogue C&I prêt ; motif nommé sinon.
             disabled: !lead.devis_auto?.pret || Boolean(releveEau) || catalogueCiBloque(lead.devis_auto),
             title: lead.devis_auto?.pret && !releveEau
@@ -420,12 +424,12 @@ function MenuLead({
           },
           lead.is_archived
             ? {
-              id: 'restore', label: 'Restaurer',
+              id: 'restore', label: 'Restaurer', Icone: ArchiveRestore,
               disabled: busy,
               onClick: () => onRestore(lead),
             }
             : {
-              id: 'archive', label: 'Archiver',
+              id: 'archive', label: 'Archiver', Icone: Archive,
               disabled: busy,
               onClick: () => onArchive(lead),
             },
@@ -437,56 +441,55 @@ function MenuLead({
             onClick: () => onDelete(lead),
           })
         }
-        if (isMobile) {
-          // Mobile : un seul bouton « ⋯ » ouvre le menu d'actions.
-          return (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  label="Actions du lead"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                >
-                  <MoreHorizontal />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                {actions.map((a) => (
-                  <Fragment key={a.id}>
-                    {a.destructive && <DropdownMenuSeparator />}
-                    <DropdownMenuItem
-                      destructive={a.destructive}
-                      disabled={a.disabled}
-                      onSelect={() => a.onClick()}
-                    >
-                      {a.label}
-                    </DropdownMenuItem>
-                  </Fragment>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )
-        }
+        const enIcones = isMobile ? [] : actions.filter((a) => a.Icone)
+        const auMenu = isMobile ? actions : actions.filter((a) => !a.Icone)
+        const menu = (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label="Actions du lead"
+                variant="ghost"
+                size="icon"
+                className={isMobile ? 'size-8' : 'size-6'}
+              >
+                <MoreHorizontal />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              {auMenu.map((a) => (
+                <Fragment key={a.id}>
+                  {a.destructive && <DropdownMenuSeparator />}
+                  <DropdownMenuItem
+                    destructive={a.destructive}
+                    disabled={a.disabled}
+                    onSelect={() => a.onClick()}
+                  >
+                    {a.label}
+                  </DropdownMenuItem>
+                </Fragment>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )
+        if (isMobile) return menu
         return (
           <div className="actions-cell">
-            {actions.map((a) => (
-              <Button
+            {enIcones.map((a) => (
+              <IconButton
                 key={a.id}
-                type="button"
-                size="sm"
-                variant={a.destructive
-                  ? 'destructive'
-                  : (a.id === 'devis' ? undefined : 'outline')}
-                className={a.id === 'devis' ? 'gen-btn-orange' : undefined}
-                disabled={a.disabled}
+                label={a.label}
                 title={a.title}
+                disabled={a.disabled}
+                variant="ghost"
+                size="icon"
+                className="size-6"
                 onClick={() => a.onClick()}
               >
-                {a.label}
-              </Button>
+                <a.Icone aria-hidden="true" />
+              </IconButton>
             ))}
+            {menu}
           </div>
         )
       })()}
@@ -508,6 +511,9 @@ export function CelluleActions(ligne) {
 function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
   const { lead, perdu, onOpenLead, armCallNudgeFor } = ligne
   const nom = fullName(lead) || lead.societe
+  const contacts = (
+    <LiensContact lead={lead} armCallNudgeFor={armCallNudgeFor} taille="size-5" iconeAppel={Phone} />
+  )
   return (
     <div className="lv-tl">
       <span className="lv-tl-rond" onClick={onToggleSelect && ((e) => e.stopPropagation())}>
@@ -536,8 +542,13 @@ function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
           <MarqueOppose lead={lead} />
         </div>
       </div>
-      {menu && <span onClick={(e) => e.stopPropagation()}><MenuLead {...ligne} /></span>}
-      <LiensContact lead={lead} armCallNudgeFor={armCallNudgeFor} taille="size-5" iconeAppel={Phone} />
+      {menu ? (
+        // Deux étages : le texte de la ligne garde sa largeur.
+        <div className="lv-tl-gestes">
+          {contacts}
+          <span onClick={(e) => e.stopPropagation()}><MenuLead {...ligne} /></span>
+        </div>
+      ) : contacts}
     </div>
   )
 }

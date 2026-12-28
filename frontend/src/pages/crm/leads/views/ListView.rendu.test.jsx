@@ -33,12 +33,14 @@ beforeAll(polyfillResizeObserver)
 beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear() })
 
-// L5F-169 — les neuf colonnes du premier affichage (la case à part), puis celles au choix.
-const PAR_DEFAUT = [
+// Le premier affichage (la case à part) : les colonnes de la maquette, puis
+// « Actions » (décision du fondateur, écart voulu à la maquette).
+const DE_LA_MAQUETTE = [
   'Nom', 'Ville', 'Étape', 'Prochaine action', 'Téléphone', 'Suivi par',
   'Hiver, MAD', 'Dernier contact',
 ]
-const ENTETES = [...PAR_DEFAUT, 'Score', 'Canal', 'Priorité', 'Relance', 'Tags', 'Actions']
+const PAR_DEFAUT = [...DE_LA_MAQUETTE, 'Actions']
+const ENTETES = [...DE_LA_MAQUETTE, 'Score', 'Canal', 'Priorité', 'Relance', 'Tags', 'Actions']
 const CLE = 'taqinor.leads.columns.v2.columnPrefs'
 const toutMontrer = () => localStorage.setItem(CLE, JSON.stringify({
   order: [], pinned: {}, widths: {}, hidden: {},
@@ -772,7 +774,7 @@ describe('ListView — ligne au clavier', () => {
     const { onOpenLead } = monterUne({ onToggleSelect: vi.fn() })
     for (const controle of [
       screen.getByRole('checkbox', { name: 'Sélectionner Delta' }),
-      screen.getByRole('button', { name: 'Parcours' }),
+      screen.getByRole('button', { name: 'Actions du lead' }),
     ]) {
       fireEvent.keyDown(controle, { key: 'Enter' })
       fireEvent.keyDown(controle, { key: ' ' })
@@ -1094,6 +1096,30 @@ describe('ListView — « Colonnes » au téléphone', () => {
     await user.click(screen.getByRole('button', { name: /Colonnes/ }))
     const proposees = screen.getAllByRole('menuitemcheckbox').map((i) => i.textContent.trim())
     expect(proposees).toEqual(['Actions'])
+  })
+
+  it('sans rien cocher, la ligne porte « Marquer perdu » et le menu « ⋯ », avec WhatsApp et Appeler', async () => {
+    const user = userEvent.setup()
+    rendre([lead(1, { telephone: '0600000000', whatsapp: '0600000000' })], { onMarkPerdu: vi.fn() })
+    const [ligne] = lignes()
+    expect(within(ligne).getByRole('button', { name: 'Marquer perdu' })).toBeInTheDocument()
+    expect(within(ligne).getByRole('link', { name: /WhatsApp/ })).toBeInTheDocument()
+    expect(within(ligne).getByRole('link', { name: /Appeler/ })).toBeInTheDocument()
+    await user.click(within(ligne).getByRole('button', { name: 'Actions du lead' }))
+    expect(screen.getByRole('menuitem', { name: '⚡ Devis auto' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Archiver' })).toBeInTheDocument()
+  })
+
+  it('la personne qui masque « Actions » retrouve son choix', async () => {
+    const user = userEvent.setup()
+    const props = { onMarkPerdu: vi.fn() }
+    rendre(TROIS(), props)
+    await user.click(screen.getByRole('button', { name: /Colonnes/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Actions' }))
+    cleanup()
+    rendre(TROIS(), props)
+    expect(screen.queryByRole('button', { name: 'Actions du lead' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Marquer perdu' })).toBeNull()
   })
 
   it('réinitialiser au téléphone rend les neuf colonnes au bureau', async () => {

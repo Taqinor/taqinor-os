@@ -454,7 +454,9 @@ describe('LeadsPage — aucune lecture en trop', () => {
     crmApi.deleteLead.mockResolvedValue({ data: { corbeille_id: 77 } })
     role = 'admin'
     const avant = await liste()
-    await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Supprimer' }))
+    // « Supprimer » est rangé dans le menu « ⋯ » de la ligne.
+    await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Actions du lead' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(lectures()).toBe(avant + 1))
     await annuler('Lead supprimé.')
