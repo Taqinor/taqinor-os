@@ -117,8 +117,8 @@ export function instantSoleilChoisi(document) {
 
 /* L92L-1 — LE SOLEIL DU DÉCOR suit l'heure et la saison. Sa hauteur et son azimut sont ceux que le constructeur donne à la
    lumière de la maison (`sunDirection`, passée par l'hôte) ; le disque se pose du côté d'où elle vient, vu du cap de la caméra.
-   Repère de la maquette TelephoneClient : à midi, à l'ouverture, il est à 78 % de la largeur ; le 21 juin, tout en haut. */
-const X_MAQUETTE = 0.78
+   Repère de la maquette TelephoneClient : à midi, à l'ouverture, il est à 81,5 % de la largeur (318 px sur 390) ; le 21 juin, tout en haut. */
+const X_MAQUETTE = 0.815
 const X_BORDS = [0.08, 0.93]
 const JOUR_ETE = 172
 /** Le côté d'où vient la lumière à l'écran : -1 à gauche, +1 à droite, 0 au-dessus ou dans l'axe. */

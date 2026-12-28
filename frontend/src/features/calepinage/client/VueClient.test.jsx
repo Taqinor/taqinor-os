@@ -1520,7 +1520,11 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
     try {
       expect(base('.cal-client-soleil-piste > input', 'display')).toBe('block')
       expect(base('.cal-client-marine-grille', 'grid-template-columns')).toBe('minmax(max-content, 1fr) minmax(calc(50% - 7px), max-content)')
-      expect(base('.cal-client-marine-filet', 'margin')).toBe('10px 0px')
+      expect(base('.cal-client-marine-filet', 'margin')).toBe('12px 0px')
+      // L92M (ACAL1837) — interlignes et retrait de la maquette : les valeurs du bas à y 633, jamais poussées par la police du « % ».
+      expect(base('.cal-client-marine-unite', 'line-height')).toBe('1.3')
+      expect(base('.cal-client-marine-valeur small', 'line-height')).toBe('1')
+      expect(base('.cal-client-nuit + .cal-client-mention:last-child', 'min-height')).toBe('3em') // la feuille reste à y 426
     } finally { sortir() }
   })
 
@@ -1535,13 +1539,14 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
     } finally { sortir() }
   })
 
-  it('ordinateur : la date du soleil tient sur une ligne et la carte héros perd ses espaces en trop (382 px)', async () => {
+  it('ordinateur : la date du soleil tient sur une ligne et la carte héros perd ses espaces en trop (383 px, L92M)', async () => {
     const { base, bureau, sortir } = await monter()
     try {
-      expect(bureau('.cal-client-soleil', 'grid-template-columns')).toBe('50px 158px minmax(0, 1fr) auto')
+      expect(bureau('.cal-client-soleil', 'grid-template-columns')).toBe('50px minmax(118px, max-content) minmax(0, 1fr) auto')
       expect(base('.cal-client-soleil-quand', 'white-space')).toBe('nowrap')
-      expect(bureau('.cal-client-marine-filet', 'margin')).toBe('16px 0px')
-      expect(bureau('.cal-client-marine-mentions', 'margin-top')).toBe('12px')
+      expect(bureau('.cal-client-marine-filet', 'margin')).toBe('22px 0px')
+      expect(bureau('.cal-client-marine-mentions', 'margin-top')).toBe('22px')
+      expect(bureau('.cal-client-soleil', 'background')).toContain('97.8%') // blanc 0,88 (0,90 × 97,8 %)
     } finally { sortir() }
   })
 })
@@ -1572,7 +1577,7 @@ describe('L92L-1 : le soleil du décor suit l’heure et la saison', () => {
   }
   it('été, 8 h, 12 h, 16 h : à droite puis à gauche, au plus haut à midi, à la place de la maquette (78 %)', async () => {
     const [matin, midi, soir] = [await place('2026-06-21', 8), await place('2026-06-21', 12), await place('2026-06-21', 16)]
-    expect([midi.x, midi.bas]).toEqual([expect.closeTo(0.78, 3), expect.closeTo(0, 3)])
+    expect([midi.x, midi.bas]).toEqual([expect.closeTo(0.815, 3), expect.closeTo(0, 3)])
     expect(matin.x).toBeGreaterThan(midi.x + 0.08)
     expect(soir.x).toBeLessThan(midi.x - 0.3)
     for (const p of [matin, soir]) expect(p.bas).toBeGreaterThan(0.1)
