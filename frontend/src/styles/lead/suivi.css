@@ -617,6 +617,7 @@ span.cs-action__forme::before { content: none; }
   .cs-afficher__panneau { position: static; }
   .cs-coque [role='tablist']:has([aria-controls='suivi-liste']) { height: var(--cible); }
   .cs-coque #suivi-liste > div { padding-inline: 8px; }
+  .cs-file [data-testid='suivi-pas-a-jour'] { gap: 0; margin-bottom: 0; }
   /* Cockpit : le titre court et les périodes sur une rangée, les pastilles sur la suivante. */
   .cs-file .cs-file__entete { padding: 8px 0 4px; gap: 4px 8px; }
   .cs-file__entete > [role='radiogroup'] { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
