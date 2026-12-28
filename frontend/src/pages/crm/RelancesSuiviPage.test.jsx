@@ -1175,6 +1175,17 @@ describe('la ligne dans le suivi — la pièce Contrôle se relit après un gest
   })
 })
 
+describe('la ligne dans le suivi — un seul titre « Contrôle » sous 1280 px', () => {
+  it('bloc déplié : le bouton porte le titre visible, celui de la pièce reste pour le lecteur d’écran seul', async () => {
+    isAdminOrResponsableMock.mockReturnValue(false)
+    await ouvrirSuivi()
+    const bascule = screen.getByRole('button', { name: /^Contrôle/, expanded: false })
+    fireEvent.click(bascule)
+    expect(bascule).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('heading', { name: 'Contrôle du suivi' })).toHaveClass('sr-only')
+  })
+})
+
 describe('la ligne dans le suivi — la réponse du geste remplace la ligne', () => {
   const faite = (etape) => ({
     ...etape, statut: 'fait', statut_libelle: 'Fait',

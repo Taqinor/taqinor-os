@@ -1,4 +1,4 @@
-import { MarqueSuivi, lignesDuCadre, numeroLisible } from './marqueSuivi'
+import { MarqueSuivi, PieceRepliee, lignesDuCadre, numeroLisible } from './marqueSuivi'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, MessageCircle, Phone } from 'lucide-react'
@@ -98,7 +98,7 @@ function Replie({ titre, resume, children }) {
         {resume && <span className="cs-replie__resume">{resume}</span>}
         <ChevronDown className="size-4" aria-hidden="true" />
       </button>
-      <div id={id} hidden={!ouvert}>{children}</div>
+      <div id={id} hidden={!ouvert}><PieceRepliee.Provider value>{children}</PieceRepliee.Provider></div>
     </Piece>
   )
 }

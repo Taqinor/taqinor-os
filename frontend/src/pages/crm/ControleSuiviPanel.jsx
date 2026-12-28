@@ -30,7 +30,7 @@
 // l'exemple du contrat, jamais un objet retapé. Aucun chiffre n'est recalculé
 // ici (voir `controleSuiviTexte.js`) ; les noms d'étapes et de réponses sont lus
 // dans la table du parcours (`parcours_suivi.json`).
-import { useEffect, useId, useState } from 'react'
+import { useContext, useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import { Badge, Button } from '../../ui'
@@ -45,6 +45,7 @@ import {
 } from '../../features/crm/relances/controle/DetailControle'
 import { Frise } from '../../features/crm/relances/controle/ListesControle'
 import SigneEtat from '../../features/crm/signes/SigneEtat'
+import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
 
 const PERIODE_DEFAUT = 14
 
@@ -75,6 +76,7 @@ function donneesSegment(donnees) {
  *  sans changer ni la période ni le commercial choisis. */
 export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onResume } = {}) {
   const navigate = useNavigate()
+  const repliee = useContext(PieceRepliee)
   const [jours, setJours] = useState(PERIODE_DEFAUT)
   // `null` = toute l'équipe ; sinon l'identifiant du commercial servi par le
   // serveur (jamais un nom écrit dans le code).
@@ -188,7 +190,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
   return (
     <div className="cs-controle" data-testid="controle-suivi-panel">
       <div className="cs-carte__tete">
-        <h2 className="cs-carte__titre">Contrôle{' '}<span className="sr-only">du suivi</span></h2>
+        <h2 className={repliee ? 'sr-only' : 'cs-carte__titre'}>Contrôle{' '}<span className="sr-only">du suivi</span></h2>
         {signe && (
           <span
             role="status" className="cs-controle__verdict"

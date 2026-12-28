@@ -13,3 +13,6 @@ export const LIGNE = '[data-testid="relance-etape-row"]'
 // Les panneaux ouverts sous une ligne portent la même accroche : ils ne comptent pas.
 export const lignesDuCadre = (cadre) => [...cadre.querySelectorAll(LIGNE)]
   .filter((el) => !el.closest('[data-dessous]'))
+
+/* Vrai dans une pièce repliée : son bouton dit déjà le titre, la pièce ne l'affiche pas une seconde fois. */
+export const PieceRepliee = createContext(false)
