@@ -9,7 +9,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from core.entite_scoping import EntiteScopeMixin
 from core.viewsets import CompanyScopedModelViewSet
-from .params_requete import corps_objet, texte_verifie
+from .params_requete import corps_objet
 from .models import Lead
 from .serializers_lead import LeadSerializer
 from .exemple_prise_en_main import refuser_champs_figes
@@ -19,7 +19,8 @@ from .archivage_views import LeadArchivageMixin
 from .chatter_views import LeadChatterMixin
 from .fiche_ecritures import (
     effets_apres_modification, journaliser_modification, lire_heure_du_rappel,
-    preparer_champs_ecrits, reporter_touche_du_patch)
+    preparer_champs_ecrits, reporter_touche_du_patch,
+    transmettre_resume_associe)
 from .geo_views import LeadGeoMixin
 from .leads_views import LeadIntakeActionsMixin
 from .liste_views import LeadListeMixin
@@ -28,7 +29,7 @@ from .clients_views import LeadClientsActionsMixin, _RechercheSansPii
 from .visites_views import LeadVisitesActionsMixin
 from .devis_views import LeadDevisActionsMixin
 from .cadence_views import LeadCadenceActionsMixin, _best_effort, _parse_rappel
-from . import activity, stages
+from . import stages
 from . import schema_docs as sd
 from authentication.permissions import (
     HasPermissionOrLegacy, IsAdminRole, IsResponsableOrAdmin,
@@ -440,11 +441,8 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         touchés (CAD144, règle #4 : le lien est la proposition existante)."""
         from apps.ventes.selectors import devis_for_lead
         from apps.ventes.utils.phone import normalize_phone_e164
-        from apps.ventes.utils.whatsapp import build_wa_url
-
-        from .models import LeadActivity
         from .serializers_communs import pii_masquee_pour
-        from .cadence_messages import garde_contact_du_lead, message_resume_associe
+        from .cadence_messages import garde_contact_du_lead
 
         if pii_masquee_pour(request.user):
             return Response(
@@ -479,19 +477,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                         else status.HTTP_409_CONFLICT if devis
                         else status.HTTP_404_NOT_FOUND))
         devis = devis[0]
-        langue = ((brut if isinstance(brut := request.data.get('langue'), str) else texte_verifie(request, 'langue'))
-                  or lead.langue_preferee or 'fr').strip()  # fuzz #1176 : non texte → 400 nommé
-        if langue not in ('fr', 'darija'):
-            langue = 'fr'
-        message = message_resume_associe(lead, devis, langue, user=request.user)  # AMSG12
-        nom = (lead.contact_secondaire_nom or '').strip() or 'l’associé'
-        activity.creer_activite(
-            company=lead.company, lead=lead, user=request.user,
-            kind=LeadActivity.Kind.NOTE,
-            body=f'Résumé transmis à {nom} — accord du client noté '
-                 f'(proposition {devis.reference}).')
-        return Response({'wa_url': build_wa_url(phone, message),
-                         'phone': phone, 'message': message})
+        return transmettre_resume_associe(lead, request, devis, phone)
 
     @extend_schema(request=None, responses=sd.OBJ)
     @action(detail=True, methods=['post'], url_path='synchroniser-client',

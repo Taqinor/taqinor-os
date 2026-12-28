@@ -8,6 +8,7 @@ import datetime
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.response import Response
 
 from core.dates import aujourd_hui_local
 
@@ -644,3 +645,61 @@ def effets_apres_modification(old, new_lead, ecrits, user):
     _identite_client_apres_patch(old, new_lead, ecrits, user)
     # ACVI31 — bascules perdu, opposition, réouverture et responsable.
     appliquer_bascules_fiche(old, new_lead, user)
+
+
+def journaliser_interaction(lead, user, kind, body, outcome, quand):
+    """FG30 — écrit l'appel / l'e-mail / le WhatsApp au chatter (L5F-050)."""
+    # ALEA30 — l'interaction, le premier contact et le report de la
+    # touche forment UNE transaction : un report en panne n'écrit rien
+    # (avant : chatter écrit puis 500, touche jamais déplacée).
+    from django.db import transaction
+
+    from . import activity
+    from .cadence_plan import reporter_prochaine_touche
+    from .leads_premier_contact import marquer_premier_contact
+    with transaction.atomic():
+        act = activity.creer_activite(
+            lead=lead,
+            company=lead.company,
+            kind=kind,
+            body=body or None,
+            outcome=outcome,
+            user=user,
+        )
+        # FG28/MRY19 — tout contact direct = première prise de contact,
+        # posée par LA source unique. Aucune chaîne d'étape ici.
+        marquer_premier_contact(lead)
+        if quand is not None:
+            try:
+                reporter_prochaine_touche(lead, user, quand)
+            except Exception as exc:
+                _journal_fiche.warning(
+                    'ALEA30: report de touche échoué sur le lead #%s — '
+                    'interaction annulée', lead.pk, exc_info=True)
+                raise ReportToucheEchoue() from exc
+    return act
+
+
+def transmettre_resume_associe(lead, request, devis, phone):
+    """AGR534 — tous les refus passés : une ligne d'historique, puis le lien
+    WhatsApp vers l'associé (L5F-050). Les refus restent dans la vue, où la
+    garde des formes d'API les lit."""
+    from apps.ventes.utils.whatsapp import build_wa_url
+
+    from . import activity
+    from .cadence_messages import message_resume_associe
+    from .params_requete import texte_verifie
+
+    langue = ((brut if isinstance(brut := request.data.get('langue'), str) else texte_verifie(request, 'langue'))
+              or lead.langue_preferee or 'fr').strip()  # fuzz #1176 : non texte → 400 nommé
+    if langue not in ('fr', 'darija'):
+        langue = 'fr'
+    message = message_resume_associe(lead, devis, langue, user=request.user)  # AMSG12
+    nom = (lead.contact_secondaire_nom or '').strip() or 'l’associé'
+    activity.creer_activite(
+        company=lead.company, lead=lead, user=request.user,
+        kind=LeadActivity.Kind.NOTE,
+        body=f'Résumé transmis à {nom} — accord du client noté '
+             f'(proposition {devis.reference}).')
+    return Response({'wa_url': build_wa_url(phone, message),
+                     'phone': phone, 'message': message})
