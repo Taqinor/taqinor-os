@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, Maximize2 } from 'lucide-react'
+import { ArrowDownToLine, Maximize } from 'lucide-react'
 import Vignette from './Vignettes'
 
 /* ACAL1726 — la colonne d'APERÇU de l'étape Documents (maquette v2 `Documents.dc.html`, 320 px) : la feuille du
@@ -34,7 +34,7 @@ function PremierePage({ html, titre }) {
   )
 }
 
-export default function ApercuDocument({ carte, enCours, apercuEnVol = false, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null }) {
+export default function ApercuDocument({ carte, enCours, apercuEnVol = false, onApercu, onTelecharger, chargerHtml, chargerPdf = null, note = null, destinataire = null, avisEntier = false }) {
   const [lu, setLu] = useState({ cle: null, html: null })
   const [page, setPage] = useState({ cle: null, image: null, pages: 1 })
   const [couchee, setCouchee] = useState(null) // B74 — la page dont l'image est plus large que haute
@@ -81,8 +81,12 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
             <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-legende">
               {image && page.pages > 1 ? 'Aperçu des deux premières pages' : html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
             </span>
+            {/* D107-9 — à qui la pièce s'adresse ; L93 : ici et non sur chaque carte (la maquette n'y a que titre, phrase et état). */}
+            {destinataire ? <span className="cdoc-apercu-sous" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
+            {avisEntier ? <span className="cdoc-apercu-sous">{carte.avis}</span> : null}
             {carte.sansApercu
               ? <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-sans-apercu">{carte.sansApercu}</span> : null}
+            {carte.precision ? <span className="cdoc-apercu-sous">{carte.precision}</span> : null}
             {/* P101-15 — un Aperçu prend des secondes : l'attente se dit. */}
             {apercuEnVol ? <span className="cdoc-apercu-sous" role="status">Préparation de l’aperçu, patientez…</span> : null}
             {/* le motif SERVI en entier (la carte le coupe à une ligne) */}
@@ -93,13 +97,13 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
             {carte.apercu ? (
               <button type="button" className="cdoc-bouton" disabled={!carte.disponible}
                 data-testid={`cal-docs-apercu-${carte.cle}`} onClick={() => onApercu(carte)}>
-                <Maximize2 size={16} aria-hidden="true" />Aperçu
+                <Maximize size={16} aria-hidden="true" />Aperçu
               </button>
             ) : null}
             <button type="button" className="cdoc-bouton cdoc-bouton-marine" disabled={!carte.disponible || enCours}
               aria-busy={enCours || undefined} data-testid={`cal-docs-colonne-telecharger-${carte.cle}`}
               onClick={() => onTelecharger(carte)}>
-              <Download size={16} aria-hidden="true" />Télécharger
+              <ArrowDownToLine size={16} aria-hidden="true" />Télécharger
             </button>
           </div>
         </div>

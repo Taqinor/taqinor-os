@@ -38,7 +38,7 @@ import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { publierResultat } from '../atelier/resultatPartage'
 import {
-  ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
+  ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, etatPret, groupeDuControle, rangerControles, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 
 const pret = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'exemple')
@@ -131,7 +131,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
         <PretAEnvoyer testIdCompte="compte" calepinageId={108} filtre="electrique" court />
       </MemoryRouter>,
     )
-    expect(await screen.findByTestId('compte')).toHaveTextContent(/^6 points à régler \(électrique\)$/) // B44 : le compte dit sa portée
+    expect(await screen.findByTestId('compte')).toHaveTextContent(/^6 points à régler, dont 1 bloquant \(électrique\)$/) // B44 : le compte dit sa portée ; lot 93 (Q2) : et sa part bloquante
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('6 à régler'))
     // Décision fondateur 15/12 : UN seul compte visible (« 6 à régler ») ; le détail se déplie sans second compte.
     const resume = screen.getByTestId('cal-pret-bons').querySelector('summary')
@@ -154,6 +154,14 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(ligneDossier).not.toHaveTextContent('Bloquant : 2 Bloquant')
   })
 
+  it('Q2 (ACAL935) — une seule phrase pour les deux comptes : « 4 points à régler, dont 1 bloquant »', () => {
+    const c = (...etats) => etats.map((etat) => ({ etat }))
+    expect(etatPret(c('bloquant', 'a_regler', 'a_regler', 'a_regler', 'ok')).texte).toBe('4 points à régler, dont 1 bloquant')
+    expect(etatPret(c('bloquant', 'bloquant', 'a_regler')).texte).toBe('3 points à régler, dont 2 bloquants')
+    expect(etatPret(c('bloquant')).texte).toBe('1 point à régler, bloquant')
+    expect(etatPret(c('a_regler', 'a_regler', 'ok')).texte).toBe('2 points à régler')
+  })
+
   it('R6-N3 — valeurAffichee : singulier, autre état ou autre contrôle laissés tels que servis', () => {
     expect(valeurAffichee({ code: 'verdict_electrique', etat: 'bloquant', valeur_texte: 'Bloquant : 1' })).toBe('Bloquant : 1 point du dossier')
     // le champ structuré `points` prime sur le chiffre du texte servi, qui n'est que le repli
@@ -164,7 +172,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(valeurAffichee({ code: 'verdict_electrique', etat: 'bloquant', valeur_texte: 'Autre phrase' })).toBe('Autre phrase')
   })
 
-  it('par étape (Documents) : le groupe qui porte un point à régler passe en tête, ses points à régler d’abord', async () => {
+  it('par étape (Documents) : les groupes dans l’ordre des étapes, les points à régler d’abord dans chacun (L93, maquette v2)', async () => {
     const controles = [
       ligne(modeleOk, 'visite_validee'), ligne(modeleOk, 'pentes_confirmees'),
       ligne(modeleInfo, 'ecart_pvgis'), ligne(modeleARegler, 'simulation_fraiche'), ligne(modeleOk, 'dossier_pieces'),
@@ -173,7 +181,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     monter({ calepinageId: 102, groupes: true })
     await screen.findByTestId('cal-pret-groupe-resultats')
     const groupes = [...document.querySelectorAll('[data-testid^="cal-pret-groupe-"]')].map((n) => n.dataset.testid)
-    expect(groupes).toEqual(['cal-pret-groupe-resultats', 'cal-pret-groupe-toit'])
+    expect(groupes).toEqual(['cal-pret-groupe-toit', 'cal-pret-groupe-resultats'])
     expect(codesAffiches(screen.getByTestId('cal-pret-groupe-resultats')))
       .toEqual(['simulation_fraiche', 'dossier_pieces', 'ecart_pvgis'])
     expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalledWith(102, undefined)
@@ -701,7 +709,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(codesAffiches(toit)).toHaveLength(4)
   })
 
-  it('les groupes qui portent un point à régler restent dépliés, en tête, avec leurs six points ; aucune hauteur fixe', async () => {
+  it('les groupes qui portent un point à régler restent dépliés, dans l’ordre des étapes, avec leurs six points ; aucune hauteur fixe', async () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(quinze()))
     monter({ calepinageId: 302, groupes: true })
     await screen.findByTestId('cal-pret-groupe-electrique')
@@ -710,7 +718,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     }
     const groupes = screen.getByTestId('cal-pret-groupes')
     expect([...groupes.children].map((n) => n.dataset.testid))
-      .toEqual(['cal-pret-groupe-electrique', 'cal-pret-groupe-resultats', 'cal-pret-groupe-toit', 'cal-pret-groupe-panneaux'])
+      .toEqual(['cal-pret-groupe-toit', 'cal-pret-groupe-panneaux', 'cal-pret-groupe-electrique', 'cal-pret-groupe-resultats'])
     expect(groupes.querySelectorAll('li[data-etat="a_regler"]')).toHaveLength(6)
     // plus de dix contrôles : un groupe déplié ne montre que ses points, le reste suit sur une ligne repliée
     const reste = within(screen.getByTestId('cal-pret-groupe-electrique')).getByText('Autres contrôles — 2 bons').closest('details')

@@ -4,7 +4,7 @@ import { Icone, Segmente } from '../atelier/coque/primitives'
 import { gestes, useConstructeur } from '../atelier/coque/etapes/panneaux/constructeur'
 import { jourMois } from '../atelier/coque/etapes/panneaux/formats'
 import { AttenteScene, AvisEchec3D, AvisMoteurEchec, PastilleAttente, PiedClient, PlanDessus, PuceProjet, TuilesClient, IconeTourner } from './partiesClient'
-import { instantSoleilChoisi, useBureau } from './vueClient.helpers'
+import { instantSoleilChoisi, latitudeDuToit, soleilDuDecor, useBureau } from './vueClient.helpers'
 import { useHorsVueClientInerte } from './inerteHorsClient'
 import DecorClient from './DecorClient'
 
@@ -52,7 +52,7 @@ function margesClient(doc = document) {
     Lot 90 (B23) — au téléphone la maison prend au moins 80 % de la largeur (maquette TelephoneClient : 341 px sur 390) :
     une maison haute descend derrière la feuille du bas, son toit reste entier. */
 const cadrageClient = (bureau) => ({
-  zoomMax: 22, part: bureau ? 0.75 : 0.8, cielPx: bureau ? 150 : 0, ...(bureau ? {} : { largeurMin: 0.84 }), get margesPx() { return margesClient() },
+  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? {} : { largeurMin: 0.84 }), get margesPx() { return margesClient() },
 })
 
 const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', libelle: 'Été' }]
@@ -62,6 +62,10 @@ const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', lib
 function useVueTroisQuarts(builderApi, essai, bureau) {
   // `pret` vaut pour UN essai et UNE instance du constructeur (« Réessayer » repart de zéro).
   const [pretPour, setPretPour] = useState(null)
+  // L92L-1 — le cap de la caméra : celui de l'ouverture, puis celui que le doigt lui donne (au degré près).
+  const [cap, setCap] = useState({ ouverture: undefined, vu: undefined })
+  // L92M (M1) — le contexte graphique perdu (iPhone) : la maison n'est plus à l'écran. `perdue` : l'attente ; `echec` : c'est dit.
+  const [scene, setScene] = useState('rendue')
   const disponible = typeof builderApi?.appliquerVue === 'function'
   const tenue = disponible && typeof builderApi.modePresentation === 'function'
   useEffect(() => {
@@ -74,13 +78,15 @@ function useVueTroisQuarts(builderApi, essai, bureau) {
     let vivant = true
     builderApi.modePresentation(true, {
       vue: 'client', cadrage: cadrageClient(bureau), surPrete: () => { if (vivant) setPretPour({ builderApi, essai }) },
+      surCap: (c) => { if (vivant) setCap((avant) => ({ ouverture: avant.ouverture ?? c, vu: Math.round(c) })) },
+      surScene: (etat) => { if (vivant) setScene(etat) },
     })
     return () => { vivant = false; builderApi.modePresentation(false) }
   }, [builderApi, essai, disponible, tenue, bureau])
-  const pret = disponible && (!tenue || (pretPour?.builderApi === builderApi && pretPour?.essai === essai))
+  const pret = scene === 'rendue' && disponible && (!tenue || (pretPour?.builderApi === builderApi && pretPour?.essai === essai))
   // Lot 90 (B59) — l'aide « Glissez un doigt » n'est posée qu'une fois la vue prête : la maison est recadrée SOUS elle.
   useEffect(() => { if (pret && tenue) builderApi.cadrerToit?.(cadrageClient(bureau)) }, [pret, tenue, builderApi, bureau])
-  return { pret, tourne: tenue }
+  return { pret, tourne: tenue, cap, perdue: scene === 'echec' }
 }
 
 /** J1 — la saison montrée suit l'état RÉEL : celle que le constructeur dit pressée, sinon (lecture de la journée :
@@ -139,6 +145,19 @@ function LecteurSoleil({ bureau = false }) {
   )
 }
 
+/** L92L-1 — le décor, son soleil posé pour l'heure et la saison que la scène montre. La formule est celle du constructeur
+ *  (`sunDirection`), chargée à part comme le reste du moteur ; absente, le disque reste à sa place de la maquette. */
+function DecorDeLHeure({ latitude, cap, bureau }) {
+  const [{ soleil }] = useConstructeur()
+  const [sunDirection, setSunDirection] = useState(null)
+  useEffect(() => {
+    let vivant = true
+    import('@rooflib/roofPro2').then((m) => { if (vivant) setSunDirection(() => m.sunDirection) }, () => {})
+    return () => { vivant = false }
+  }, [])
+  return <DecorClient soleil={soleilDuDecor({ sunDirection, latitude, date: soleil.date, heure: soleil.heure, cap: cap.vu, capOuverture: cap.ouverture, xMaquette: bureau ? 0.757 : undefined })} />
+}
+
 /** Délai au-delà duquel une 3D toujours pas démarrée est DITE (le repli 2D reste), avec « Réessayer ». */
 export const DELAI_3D_MS = 45000
 
@@ -159,8 +178,9 @@ export default function HabillageClient({
 }) {
   const [essai, setEssai] = useState(0)
   const bureau = useBureau()
-  const { pret, tourne } = useVueTroisQuarts(builderApi, essai, bureau)
-  const retard = useTroisDEnRetard(pret, essai)
+  const { pret, tourne, cap, perdue } = useVueTroisQuarts(builderApi, essai, bureau)
+  const enRetard = useTroisDEnRetard(pret, essai)
+  const retard = enRetard || perdue
   useEteAMidi(pret, donnees.doc)
   useHorsVueClientInerte(noeudScene)
   // Le contexte déjà servi à l'atelier remonte à la vue client (puce) : aucune seconde lecture de design-context.
@@ -168,7 +188,8 @@ export default function HabillageClient({
   useEffect(() => { onRetard?.(retard) }, [retard, onRetard])
   // « Réessayer » : seulement ce qui a échoué — le démarrage de la 3D (relancé par la vue client) et la vue tenue ;
   // les tuiles déjà montrées restent.
-  const reessayer = () => { setEssai((n) => n + 1); onReessayer?.() }
+  // L92M (M1) — un contexte graphique qui n'est pas revenu ne se refait pas dans cette page : elle est rechargée.
+  const reessayer = () => { if (perdue) { window.location.reload(); return } setEssai((n) => n + 1); onReessayer?.() }
   // ACAL2023 / lot 23 — les chiffres sont ceux de l'étape Résultats (`donnees.tuiles`, `tuilesClient`) : le P50 de la simulation
   // à jour, sinon la conception courante servie ; aucune estimation lue sur le constructeur de l'atelier.
   const { tuiles } = donnees
@@ -176,7 +197,7 @@ export default function HabillageClient({
     <>
       {/* Le décor (ciel dégradé, soleil et halo, collines, arbres — maquette TelephoneClient) DERRIÈRE la carte 3D, qui est
           transparente en présentation : posé dans la scène même (parent du nœud des pièces), à z-index -1. */}
-      {noeudScene && createPortal(<DecorClient />, noeudScene.parentElement ?? noeudScene)}
+      {noeudScene && createPortal(<DecorDeLHeure latitude={latitudeDuToit(donnees.doc.document)} cap={cap} bureau={bureau} />, noeudScene.parentElement ?? noeudScene)}
       {noeudScene && createPortal(
         <>
           {!pret && (
@@ -199,7 +220,8 @@ export default function HabillageClient({
       <div className="cal-client-corps" data-testid="cal-vue-client" data-vue-client="">
         <LecteurSoleil bureau={bureau} />
         {donnees.moteurEchec && <AvisMoteurEchec />}
-        <TuilesClient tuiles={tuiles} ville={donnees.ville} bureau={bureau} />
+        <TuilesClient tuiles={tuiles} ville={donnees.ville} bureau={bureau}
+          sansDevis={!!contexte?.calepinage && contexte.calepinage.devis_lie == null} />
       </div>
       <PiedClient id={calepinageId} contexte={contexte} />
     </>

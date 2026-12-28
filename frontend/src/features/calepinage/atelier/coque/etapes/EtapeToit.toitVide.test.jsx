@@ -285,6 +285,21 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
       outilVide()
       calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [{ module: { id: 'p-715', libelle: 'Panneau 715' } }] } })
     })
+    it('lot 93 — d’autres pans portent des panneaux : les chiffres du pan ouvert disent « ce pan » ; un seul pan posé : rien', async () => {
+      document.getElementById('rp9-need-note').dataset.tiennent = '15'
+      document.getElementById('rp9-need-note').textContent = '15 tiennent sur ce toit.'
+      document.getElementById('rp9-need-input').value = '4'
+      document.getElementById('rp9-reco-panels').textContent = '4 × 715 W'
+      document.getElementById('rp9-reco-kwc').textContent = '2,86 kWc'
+      rendrePanneaux({ activeAreaId: 'a2', zones: [Z1, { ...Z2, geometry: { count: 4, kwc: 2.86 } }] })
+      const max = await screen.findByTestId('cal-panneaux-option-max')
+      await waitFor(() => expect(max).toHaveTextContent(/15 panneaux · 10,7[23] kWc · ce pan/))
+      expect(document.querySelector('[data-zone="pose-actuelle"]')).toHaveTextContent('Pose actuelle : 4 panneaux · ce pan')
+      cleanup()
+      rendrePanneaux({ activeAreaId: 'a2', zones: [{ ...Z1, geometry: { count: 0, kwc: 0, panels: [] } }, { ...Z2, geometry: { count: 4, kwc: 2.86 } }] })
+      expect(await screen.findByTestId('cal-panneaux-option-max')).toHaveTextContent(/15 panneaux/)
+      expect(screen.getByTestId('cal-panneaux-option-max')).not.toHaveTextContent('ce pan')
+    })
     it('les phrases nomment le pan ouvert et disent où est la pose', async () => {
       rendrePanneaux({ activeAreaId: 'a2', zones: [Z1, Z2] })
       const max = await screen.findByTestId('cal-panneaux-option-max')

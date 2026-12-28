@@ -24,6 +24,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import stockApi from '../../../api/stockApi'
 import DiagrammePertes from './DiagrammePertes'
 import PanneauProduction from './PanneauProduction'
 import { HAUTEUR_RESERVEE } from '../atelier/onglets'
@@ -878,6 +879,18 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     expect(screen.getByRole('link', { name: 'Choisir le panneau' }).getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
   })
 
+  it('Q3 (ACAL700) — panneau retiré du catalogue : la ligne le dit et mène au choix du panneau, jamais « Renseigner » vers une fiche absente', async () => {
+    const lu = vi.spyOn(stockApi, 'getProduit').mockRejectedValue({ response: { status: 404 } })
+    try {
+      rendreIncomplet({ ...BORNE.cascade.a_renseigner, lignes: [{ ...BORNE.cascade.a_renseigner.lignes[0], nature: 'fiche_panneau', motif: undefined,
+        cle: 'temp_coeff_pmax_pct_c', cible: { produit_id: 1273, champ: 'temp_coeff_pmax_pct_c' } }] })
+      expect(await screen.findByText('Le panneau n’est plus au catalogue : sa fiche ne peut pas être complétée')).toBeInTheDocument()
+      expect(lu).toHaveBeenCalledWith(1273)
+      expect(screen.queryByRole('link', { name: 'Renseigner' })).toBeNull()
+      expect(screen.getByRole('link', { name: 'Choisir le panneau' }).getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
+    } finally { lu.mockRestore() }
+  })
+
   it('ACAL700 — la phrase du plafond s’accorde : « 1 perte n’est pas… », « 2 pertes ne sont pas… »', () => {
     const phrase = (socle) => {
       const vue = render(<MemoryRouter><ResultatIncomplet calepinageId={1} data={{
@@ -915,7 +928,7 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     expect(new Set(nombres)).toEqual(new Set(['7']))
   })
 
-  it('B26 — « 1 perte manquante » : la pastille et « et 1 autre » la nomment ; la facultative n’est jamais une pastille', () => {
+  it('B26 / L92M (M8) — « 1 perte manquante » : sa rangée porte son NOM et le rang 1, jamais « et 1 autre » ; la facultative n’est jamais une pastille', () => {
     const a = BORNE.cascade.a_renseigner
     const faible = { ...a.lignes[0], etape: 'niveau_irradiance', libelle: 'Bas éclairement', cle: 'niveau_irradiance' }
     const production = { ...BORNE.production, total: { ...BORNE.production.total, socle_manquant: ['Échauffement des modules'] } }
@@ -924,7 +937,8 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
       data={{ production, cascade: { ...BORNE.cascade, etapes, a_renseigner: { ...a, lignes: [faible] } } }} /></MemoryRouter>)
     expect(screen.getByTestId('acal700-plafond')).toHaveTextContent("C'est un plafond : 1 perte n'est pas encore comptée. Le chiffre réel sera plus bas.")
     expect([...screen.getByTestId('acal1833-manques').children].map((n) => n.textContent)).toEqual(['Chaleur des panneaux'])
-    expect(screen.getByTestId('acal700-autres')).toHaveTextContent('et 1 autreperte manquante, dans le détail du calcul : Chaleur des panneaux')
+    expect(screen.getByTestId('acal700-autres')).toHaveTextContent('1Chaleur des panneauxPerte manquante, dans le détail du calculVoir les étapes')
+    expect(screen.getByTestId('acal700-liste')).not.toHaveTextContent('et 1 autre')
     expect(screen.getByTestId('acal700-liste')).toHaveTextContent(/Facultatives.*Lumière faible/)
   })
 

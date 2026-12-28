@@ -132,13 +132,13 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(tuiles).not.toHaveTextContent('0 %')
   })
 
-  it('P94-02 — batterie du devis lié non simulée : la jauge garde sa part, la phrase et le geste servis à côté', async () => {
+  it('P94-02 — batterie du devis lié non simulée : la jauge garde sa part, un mot à côté, la phrase et le geste servis derrière « Pourquoi ce chiffre ? »', async () => {
     const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
     servir({ ...COMPLET(), batterie_du_devis_non_simulee: servie })
     rendre()
     const conso = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="couverture"]')
     expect(conso.querySelector('.cal-res-tuile-valeur').textContent.replace(/\s/g, ' ')).toBe('71 %')
-    expect(conso).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
+    expect(conso).toHaveTextContent('Batterie du devis non comptée'); fireEvent.click(within(conso).getByRole('button', { name: 'Pourquoi ce chiffre ?' })); expect(conso).toHaveTextContent(`${servie.phrase} ${servie.geste}`) // L93 : derrière le « ? », tuile de 212 px
   })
 
   it('ACAL1631 — consommation absente sans motif servi : « — » et la phrase de repli de la tuile jumelle', async () => {
@@ -612,11 +612,11 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
   it('carte « au plus » et « Pour un résultat complet » côte à côte, sans tuiles ni pied', async () => {
     const base = COMPLET()
     const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
-    servir({ ...base, production: borne.production, simulation: borne.simulation, cascade: borne.cascade })
+    servir({ ...base, panneaux_non_raccordes: { phrase: '2 panneaux posés ne sont raccordés à aucun onduleur.' }, production: { ...borne.production, hors_chaine: { modules: 2 } }, simulation: borne.simulation, cascade: borne.cascade })
     rendre()
     const bloc = await screen.findByTestId('acal700-incomplet')
     const haut = bloc.querySelector('.cal-resinc-haut')
-    expect(haut.children).toHaveLength(2)
+    expect([haut.children.length, document.querySelector('[data-zone="etape-resultats"]').firstElementChild === bloc]).toEqual([2, true]) // L92M (ACAL1833) — les colonnes OUVRENT l'étape
     expect(haut.children[0]).toHaveTextContent('Production la première année · au plus')
     expect(haut.children[1]).toHaveTextContent('Pour un résultat complet')
     expect(within(bloc).getAllByText('Renseigner').length).toBeGreaterThan(0)

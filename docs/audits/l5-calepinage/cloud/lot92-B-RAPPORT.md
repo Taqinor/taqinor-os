@@ -1,6 +1,91 @@
 # Lot 92, cloud B (écran)
 
-**PRÊT À JUGER c000dd6ed2** : P1, P2, P3, P5, P6, P7, P8. P4 : images produites par la CI, à télécharger depuis le poste local.
+**PRÊT À JUGER bfb51e6703** : V1 à V4, T1 à T5, P1 à P3, P5 à P8. P4 : images produites par la CI, à télécharger depuis le poste local.
+
+## V1 à V4 — défauts du relecteur K
+
+| Point | Ce qui change | Preuve | Commit |
+|---|---|---|---|
+| **V1**, L92K-5 | « Renseigner » ouvre la fiche du bon panneau, curseur dans le champ manquant (`/stock?produit=<id>&champ=<clé>`). L'article est lu seul, sans attendre tout le catalogue. Article archivé ou supprimé : l'écran le dit. Aucun panneau connu (cas 907) : le bouton devient « Choisir le panneau » et mène à l'étape Panneaux. | `StockList.test.jsx` « ACAL700 : `&champ=…` » et « ACAL700 : un article hors de la liste » ; `DiagrammePertes.test.jsx` « ACAL2144 » et « ACAL700 — la phrase du plafond s'accorde » (singulier et pluriel). Vu au navigateur sur ma pile : le curseur est dans « Coefficient de température Pmax ». | `ddf6a2c0bb` |
+| **V2**, L92K-4 | L'écran attend 120 s, le `--timeout` du serveur. Il dit « Création des trois variantes en cours : jusqu'à deux minutes ». La fenêtre ne se ferme pas et aucun second envoi ne part. Après une réponse perdue, le même devis au même pourcentage garde sa clé, même fenêtre rouverte. | `DevisList.test.jsx` « ACNC13 / L92K-4 » ; `ventesApi.acceptation.test.js` « L92K-4 » | `8a44224412` |
+| **V3**, L92K-1 | Une seule zone défile, le titre et les deux boutons restent à l'écran, la boîte est plus large. | `calepinage-mesures-hauteurs.spec.js` « Lot 92 (V3) », vert ici : 1440 × 900, 8 avis et 12 lignes ; aucun avis coupé, une zone qui défile, boutons entre 0 et 900 px. La réponse de `reviser/` y est simulée. | `8d5d5d51e3` |
+| **V4**, 403 | Un refus de clé est retenu une heure par le navigateur : l'atelier rouvert part du fond neutre et le dit. Les polices ne sont plus demandées au fournisseur qui refuse. La clé n'est plus écrite en console. | `roofConfig.test.ts` « V4 ». Au navigateur, avec un 403 simulé : 4 erreurs par ouverture avant ; 1 à la première et 0 à la suivante après. | `bd0221b063` |
+
+**Limites à connaître**
+
+- V1 : pourquoi l'article 1273 (dossier 984) n'ouvrait rien n'est pas prouvé ; ma pile n'a pas ce dossier. Deux causes possibles sont couvertes :
+  liste longue à charger, article archivé.
+- V1 : clause 6 de L92K-5 **pas corrigée**. Sur 907, « Chaleur des panneaux » n'a que « Voir les étapes », car le serveur la range dans
+  `non_localisables`. Voir « Pour cloud A ».
+- V4 : la première ouverture garde une ligne d'erreur, écrite par le navigateur lui-même. Seul un serveur qui n'enverrait pas une clé refusée
+  l'éviterait. Une clé réparée n'est reprise qu'au bout d'une heure sur un poste qui a vu le refus.
+- V4 : l'origine du 403 vu par le relecteur (style de carte ou autre) n'est pas lue dans son journal ; j'ai corrigé celui que je reproduis.
+
+## T1 — écarts de fidélité : ce qui reste
+
+Fermé depuis : la bande des chiffres de la tablette (451 × 62, comme la maquette ; `d3ee10ca0a`). Restent :
+
+| Écart restant | Raison | Décision |
+|---|---|---|
+| Rampe à sept teintes | la même liste est tenue par un contrat et un module du serveur | à faire avec cloud A |
+| « De la consommation » ; « Production, 1re année » | mots choisis | D-ACAL-204 ; D-ACAL-213 et 219 |
+| « Montrer au client », « Relevé » | ajoutés à la maquette | D-ACAL-271 |
+| Tuile « Écart avec PVGIS » | affichée seulement si calculée | D-ACAL-202 et 208 |
+| « Rapport d'étude » plus haut | avis sur le facteur CO₂ | D-ACAL-374 |
+| Mots de la vue client | mots actuels gardés | D-ACAL-382 |
+| « Aucun devis n'est lié… » | explique le bouton grisé | D-ACAL-191 |
+| Plan en paysage ; réglette de plage totale | le serveur produit le plan ainsi ; aucune plage totale sourcée | donnée absente |
+| Points à régler, choix recommandé, étapes non comptées, année basse, dans 25 ans, avis d'imagerie, hauteur des murs, part de consommation, « Retour à l'atelier » | dépendent du dossier ou de l'écran d'origine | donnée du dossier |
+
+Questions pour le fondateur, sans décision à ce jour :
+
+1. « Le devis portera : … » à l'étape Documents : je recommande de **le garder**, il dit ce que le devis va contenir avant de le générer. D'accord ?
+2. « Voir les autres (Expert) » : je recommande de **le retirer**, le bouton Expert du bandeau mène au même endroit. D'accord ?
+
+Tant que la rampe et ces deux réponses manquent, les écrans Panneaux et Documents ne sont pas identiques à la maquette. Le verdict est au relecteur.
+
+## T2 et T3 — clauses et preuves
+
+| Tâche | Clause du « fini quand » | Preuve |
+|---|---|---|
+| ACAL700 | héros « au plus » | `EtapeResultats.test.jsx` « carte « au plus » et « Pour un résultat complet » côte à côte » |
+| ACAL700 | phrase du plafond, singulier et pluriel | `DiagrammePertes.test.jsx` « ACAL700 — la phrase du plafond s'accorde » |
+| ACAL700 | étapes comptées | `DiagrammePertes.test.jsx` « ACAL1305 — « N étapes sur M » » ; `PanneauProduction.test.jsx` « incomplet : plafond, n étapes sur N… » |
+| ACAL700 | liste « Pour un résultat complet », « Renseigner » | `PanneauProduction.test.jsx`, même cas ; V1 pour l'ouverture du champ |
+| ACAL700 | « Démarrage rapide » | `EtapeResultats.test.jsx` « « Démarrage rapide » ne compte que ce que « Remplir » remplit » |
+| ACAL700 | « Ce qui est déjà sûr » | `EtapeResultats.test.jsx` « carte sombre + … dans cet ordre » |
+| ACAL700 | complet : aucun de ces blocs | `BandeauProvenanceProduction.acal.test.jsx` « ACAL700 — un résultat complet ne rend aucun des blocs » |
+| ACAL1917 | trois chiffres sur les deux cartes à l'ouverture et après rechargement | `EtapePanneaux.test.jsx`, cas ACAL1917 (l. 610 et 2313) ; `EtapeSchema.test.jsx` « la part de la consommation servie des deux cartes (ACAL1917) » ; attente acceptée, D-ACAL-393 |
+| ACAL2170 | hauteur du graphique, noms de mois au-dessus du pied | `calepinage-mesures-hauteurs.spec.js` « Lot 69 (a) », vert ici ; la tâche demande aussi le job e2e de la PR |
+| ACAL1286 | specs citées vertes | **partiel** : studio, mesures-ecran et tactile vertes ici ; parcours garde 5 rouges, présents aussi sur la base ; perf dépasse 200 ms ici |
+| ACAL1286 | étape Toit : 33 contrôles et 6 tailles de texte au plus | remplacée par 35 et 7 (D-ACAL-271 et 306) ; base à relever par l'orchestrateur |
+| ACAL1346 | tactile verte, quatre scénarios | **partiel** : Chromium vert ici ; WebKit absent, à lire sur la CI de la PR |
+| ACAL1347 | sous 200 ms au repos, ou cause écrite avec la mesure | **non tenue ici** : 264 et 240 ms au repos, base 248 ms. Ma machine n'a pas de carte graphique, ce qui peut l'expliquer sans le prouver ; à remesurer sur le poste local |
+| ACAL890 | mesures à trois tailles et limite lue du fichier | T4 ci-dessous |
+
+ACAL700, à voir par le relecteur sur la pile : le clic « Renseigner » sur 984 et 907 ; un dossier à deux pertes manquantes ou plus ; remplir la
+donnée, relancer, et voir le résultat devenir complet (demande PVGIS).
+
+## T4 — ACAL890, limite mesurée
+
+La spec a écrit `calepinage-perf.limite.json`. Deux séries, trois passes par taille, machine au repos (charge 0,6 à 1,2 sur 4 cœurs au départ) :
+
+| Modules | Série 1, médiane | Série 2, médiane (au fichier) | Seuil |
+|---|---|---|---|
+| 2 000 | 352 ms | 280 ms | 500 ms |
+| 5 000 | 448 ms | 456 ms | 500 ms |
+| 10 000 | 600 ms | 576 ms | 500 ms |
+
+- **Changement visible** : la limite de « Remplir automatiquement » passe de 2 000 à **5 000** panneaux par zone, par la règle écrite (plus grande
+  taille sous le seuil). Elle est au ras : des passes isolées à 5 000 ont donné 544 et 584 ms.
+- Mesure prise dans un conteneur cloud sans carte graphique, pas sur le runner ; le fichier le dit maintenant (`banc`).
+- La limite est jugée au seuil de la CI (500 ms) quel que soit le poste. Marge de 100 %, celle déjà choisie.
+- Conséquence : la spec rejouera ces trois tailles à chaque e2e complet, environ 4 minutes de plus.
+
+## T5 — constats du relecteur J
+
+- L92J-1 et L92J-2 : corrigés au serveur par cloud A (`354f7d71ef`). Recherche dans `frontend/src` et `apps/web/src` : aucun texte d'écran ne les redit.
+- L92J-3 : corrigé à l'écran (`7c5bc5a5b8`) ; test réécrit dans `EtapeResultats.test.jsx`.
 
 Fidélité aux maquettes et suites (P1 à P8).
 
@@ -19,7 +104,7 @@ Corrigé, avec la mesure maquette / écran avant / écran après :
 | Bouton « Lire la journée » | 48 × 48 | 44 × 44 | 48 × 48 |
 | Bornes « 5 h / 19 h » sur la barre | absentes | présentes | absentes à la tablette |
 | Zoom | 48 × 98, x 748 | 46 × 89, x 742 | 48 × 97, x 748 |
-| Bande des chiffres | 451 × 62 | 511 × 62 | 475 × 62 |
+| Bande des chiffres | 451 × 62 | 511 × 62 | 451 × 62 |
 | Guidé / Expert | dans le bandeau | dans « Plus » | dans le bandeau |
 | « Le plus de panneaux » | chiffres, puis la mention | mention, puis chiffres | chiffres, puis la mention |
 | Pastille d'état sur la carte | absente | 320 × 83 | 320 × 42 |
@@ -29,7 +114,6 @@ Corrigé, avec la mesure maquette / écran avant / écran après :
 | Écart | Maquette | Écran | Pourquoi |
 |---|---|---|---|
 | Rampe d'ensoleillement | sept teintes, #00224e à #fee838 | #1f3b73 à #f59e0b | **à corriger avec cloud A**, voir « Pour cloud A » |
-| Bande des chiffres | 451 px | 475 px | le « ? » qui dit d'où viennent les chiffres (44 px) |
 | Quatrième chiffre | De la facture | De la consommation | D-ACAL-204 |
 | Troisième chiffre | Production · estimation | Production · 1re année | D-ACAL-213, dossier simulé |
 | Mention de la carte « Le plus de panneaux » | dépasse la consommation | ≈ 53 % de la consommation | part servie ; aucun champ ne dit le dépassement |
@@ -272,6 +356,10 @@ Specs rejouées sur ma pile (Chromium, sans PVGIS ni fond de carte) :
 
 ## Pour cloud A
 
+- **« Chaleur des panneaux » sans bouton (L92K-5, clause 6)** : quand la série météo n'a pas de température, `a_renseigner` range l'étape dans
+  `non_localisables` avec un motif technique. Servir une ligne avec sa cible, ou un motif lisible, pour que l'écran propose le geste.
+- **Clé d'imagerie refusée (V4)** : ne pas la servir (`carte.available` faux) supprimerait aussi la première erreur en console.
+- **Variantes de taille (V2)** : l'écran renvoie la même clé dans `idempotency_key` ; le serveur doit rejouer les mêmes variantes.
 - **Rampe v2.** `LANGAGE.md` fixe sept teintes à pas égaux : `[0,34,78] [42,63,109] [87,93,109] [125,124,120] [165,156,116] [210,192,96]
   [254,232,56]` aux accès 0, 1/6, 2/6, 3/6, 4/6, 5/6, 1. `RAMPE_ATELIER` (écran) est tenue par le contrat
   `contract_samples/legende_acces_solaire.json` (`stops_atelier`) et par `rapport_ombrage.py`, tous deux côté serveur : changer l'écran

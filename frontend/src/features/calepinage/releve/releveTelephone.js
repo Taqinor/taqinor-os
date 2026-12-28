@@ -281,8 +281,8 @@ export function penteDuPan(zone, pente = null) {
   const provenance = provenancePente(zone)
   if (!provenance) {
     return {
-      valeur: `${degres(deg)} · à confirmer`, nombre: degres(deg), provenance: 'à confirmer',
-      aide: 'Valeur de départ du pan, jamais mesurée.', bouton: 'Mesurer',
+      valeur: `${degres(deg)} · valeur de départ, à confirmer`, nombre: degres(deg), provenance: 'valeur de départ, à confirmer',
+      aide: null, bouton: 'Mesurer',
     }
   }
   return {

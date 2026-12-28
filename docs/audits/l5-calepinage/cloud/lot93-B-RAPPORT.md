@@ -1,0 +1,159 @@
+# Lot 93 — cloud B (écran) — rapport
+
+## Où prendre le travail
+
+- **Garde `check_test_determinism.py` : corrigée dans `cb2bd29dc1`**, tête contrôlée `962f66bafe`. Les attentes fixes de `calepinage-parcours.spec.js` sont remplacées par quatre moments du chargement attendus sur condition (toile posée, style chargé, couche de la maison ajoutée, vue prête). Scénario « L92M » rejoué ici : vert. Les quatre gardes demandées passent avant chaque poussée.
+- **Suite `frontend` entière sur `1f37372cb2`** (copie séparée) : lint vert ; 18 671 tests verts, 0 test rouge ; 1 207 fichiers verts sur 1 208. Le fichier restant, `src/lib/maplibreDefault.test.js`, ne se charge pas dans la copie seulement (« Denied ID », `node_modules` en lien symbolique) ; il passe 3 sur 3 dans l'arbre principal.
+- Depuis ce commit : tests ciblés et gardes verts à chaque poussée, suite entière PAS encore rejouée.
+
+## Dernier rouge du lot 92 (PR #1792), le curseur de la fiche produit — `0c6eab5000`
+
+**POUSSÉ, à prendre maintenant** : `git fetch origin lot93/cloud-b-ecran && git cherry-pick 0c6eab5000` sur `dev-lot92`.
+
+Commit unique `0c6eab5000`, parent `1d89cc79fd` (tête de `dev-lot92`) : `git cherry-pick 0c6eab5000` ou `git merge 0c6eab5000`.
+La branche `lot92/correctif-curseur` n'a PAS été créée : cette session n'a le droit de pousser que sur sa propre branche ; le commit est
+donc joignable depuis `lot93/cloud-b-ecran`.
+
+**Cause (trace de `focus()` et du document, `StockList.test.jsx`, au repos et sous 24 boucles de charge).** Personne ne reprend le
+curseur : `pf-nom` le reçoit UNE fois, par son `autoFocus`, à l'ouverture ; aucun remontage de la fiche, et #1787 n'y est pour rien.
+Le champ demandé n'existe qu'après la lecture de la fiche technique. Il était cherché par minuterie (100 ms, 50 passes au plus) :
+- en test, une vérification de `waitFor` a coûté jusqu'à 4 s sous charge, soit plus que son délai de 1 s : la minuterie passe trop tard ;
+- à l'écran, une fiche servie en plus de 5 s faisait renoncer la recherche. C'est l'explication probable du « 3 fois sur 4 » du
+  relecteur ; elle est déduite du code, pas mesurée sur l'ERP d'essai.
+
+**Correction.** Un guetteur du document vise le champ dès qu'il apparaît ; il s'arrête au premier clic ou à la première touche de la
+personne. Avec un champ demandé, « Nom » n'a plus d'`autoFocus` et la fenêtre garde le curseur sur elle-même. Rustine des 3 passes retirée.
+
+| Contrôle | Résultat |
+|---|---|
+| Échec de la CI reproduit tel quel ici | NON : 3 passages au repos et 6 sous charge, tous verts avant correction |
+| Test resserré (minuterie figée), sans la correction | ROUGE : 1 échec, `toHaveFocus` |
+| `StockList.test.jsx` avec la correction | 28/28, 10 passages sur 10 (5 au repos, 5 sous charge) avant le resserrement, 1 sur 1 après |
+| `src/pages/stock` + `src/features/stock` | 80 fichiers, 1 236 tests verts |
+| Vrai navigateur (Chromium, pile locale), fiche technique servie en 7 s | le curseur arrive dans le coefficient ; laissé dans « Nom » si la personne y a cliqué entre-temps |
+| `npm run lint` entier, `0c6eab5000` | VERT |
+| Suite entière `frontend`, `0c6eab5000`, copie séparée | 1 207 fichiers verts sur 1 208, 18 661 tests verts, 0 test rouge. 1 fichier ne se charge pas : `src/lib/maplibreDefault.test.js`, « Denied ID …/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url ». Il est propre à la copie (son `node_modules` est un lien symbolique, que Vite refuse) : le même fichier passe, 3 sur 3, dans l'arbre principal, correctif compris |
+
+`frontend-lint` rouge sur `1d89cc79fd` : ce contrôle ne fait que refléter le shard 4 (`frontend-static=success`, `frontend-vitest-shard=failure`).
+
+## Tâches du lot 93
+
+| Tâche | État | Commit | Test |
+|---|---|---|---|
+| ACAL1833 + M8, Résultats incomplet | fait ; restent : « N à régler » du rail (question), les deux encadrés du 984 non rejoués (dossier absent ici) | `4858a95175`, `fd16a092c2` | `EtapeResultats.test.jsx` « côte à côte, sans tuiles ni pied » (rouge avant) ; `DiagrammePertes.test.jsx` « B26 / L92M (M8) » |
+| Q1, « Générer le devis » muet | fait : la raison et son lien se lisent dans l'en-tête, aussi pour qui peut déroger ; un clic qui ne lance rien l'annonce. Cause lue dans le code : bouton de l'étape désactivé, le clic donnait le focus à un bouton désactivé. Le cas exact du relecteur n'a pas été rejoué (dossier absent ici) | `cf7830d81d` | `BarreProjet.test.jsx` « Q1 — le bouton de l'étape reste désactivé » et « lot 69 (parcours-suite) » |
+| Q2, ACAL935, deux comptes | fait : « 8 points à régler, dont 2 bloquants » vu à l'écran. Les cartes de la liste ne le disent pas : le serveur n'y sert que `points_a_regler` (pour cloud A) | `c094968d2f` | `PretAEnvoyer.test.jsx` « Q2 (ACAL935) » |
+| Q3, ACAL700, panneau retiré du catalogue | fait : la ligne dit « Le panneau n’est plus au catalogue : sa fiche ne peut pas être complétée » et son geste devient « Choisir le panneau » (réponse 404 du catalogue). Le pluriel de la phrase avait déjà son test | `813c3f44e9` | `DiagrammePertes.test.jsx` « Q3 (ACAL700) » |
+| Q4, variantes « v1, v2, v3 » | RIEN CHANGÉ : aucune maquette v2 (`docs/audits/l5-calepinage/maquettes-v2/*.html`) ne contient le mot « variante », elle ne fixe donc aucun nom | — | — |
+| Q5, ACAL853, somme des zones | fait : le serveur SERT le kWh par pan (`production.par_pan`), l'écran ne le lisait pas. À plusieurs pans et simulation à jour, la carte et chaque ligne disent le leur (11 500 + 10 500 = Total 22 000, vu à l'écran avec une réponse à deux pans fabriquée : aucun dossier local simulé n'en a deux). Deux pans du même nom : rien n'est dit, car `par_pan` ne porte que le libellé (pour cloud A : y ajouter `cle`) | `70b26893b1` et sa suite | `useAtelierBoot.test.js` (`pansFrais`), `cablageModules.test.ts` « Lot 73 (f) », `affichageErp.kwcSimulation.test.ts` « lot 64 (ACAL547) » |
+| Étape Panneaux, deux pans | fait : « Pose actuelle : 4 panneaux · ce pan », « 15 panneaux · 10,73 kWc · ce pan ». La maquette ne dessine qu'un pan : j'ai repris le mot que la bande de chiffres emploie déjà | `2e4ff48674` | `EtapeToit.toitVide.test.jsx` « lot 93 — d’autres pans » |
+| M7, bandeau et étape Documents | en partie. Fait : la légende reste sur une ligne, et le bout de texte qui se voyait sous le coin arrondi du pied a disparu. Reste : un bandeau prend toujours 68 px (52 + 16) à la liste, qui défile donc sous le pied. Vu avec le bandeau « Lecture seule » sur 1710, pas sur le 853 | « M7 » dans `git log` | feuille de style, aucun test unitaire : capture 1440 × 900 |
+| M9, Expert, colonne ouverte au milieu | fait. Cause : choisir une étape amenait en vue l'onglet monté tout en bas (12 684 px sur 14 965). La colonne s'ouvre maintenant en haut aux cinq étapes et au rechargement ; un lien direct vers un onglet y mène toujours | « M9 » dans `git log` | `Rail.test.jsx` « M9 — une ÉTAPE choisie se lit depuis son début » |
+| M1, M2, M4, contexte graphique perdu | fait : la maison revient, sinon l'échec est dit avec « Réessayer », au-dessus de la barre du soleil ; collines d'un bord à l'autre. NON PROUVÉ : que cette perte soit bien ce que le relecteur a vu sur WebKit (absent ici, joué sous Chromium) | `f0e6eef8b9`, `cb2bd29dc1` | `calepinage-parcours.spec.js` « L92M: vue client — contexte graphique perdu » |
+| M3, porte coupée sur iPhone | tenu sur le 1222 (murs de 7,5 m, 390 × 844) : la feuille reste à y 426 sans devis (elle montait à 379), la porte est entière. Un coin de mur passe encore sous la feuille, choix du lot 90 (B23 : 80 % de la largeur). Les 977 et 992 n'existent pas ici, non rejoués | `235350b2f2`, `cb2bd29dc1` | `cadrageToit.test.ts` « B23 / B59 » |
+| M5, M6 | fait : la note du toit en pente nomme le retrait et ses mètres ; « table de secours » | `459f8eb58f` | dans le commit |
+| M10, ACAL1286 | fait : la bande d'avis suit son titre ; plein écran et boussole sous le zoom à la souris | `4c3bae662c` | `calepinage-mesures-ecran.spec.js` |
+
+## Fidélité aux maquettes, écart par écart
+
+Mesures faites ici sous Chromium, sur les dossiers locaux 1222 et 1710. Le verdict FIDÈLE revient à un relecteur neuf.
+
+### ACAL1837, vue client au téléphone (390 × 844) — `cb2bd29dc1`, `962f66bafe`
+
+| Écart de la fiche | État |
+|---|---|
+| Feuille à y 379 sans devis | fermé : 426 |
+| Soleil 304 → 318 | fermé |
+| « Retour » 54 → 56 px | fermé (`067fe6a511`) : 16,770, 56 de haut |
+| Valeurs du bas +3 px | fermé : y 633, libellés 667, mention 710, comme la maquette |
+| Deux arbres | fermé : un seul |
+| « Casablanca » seul à deux pans | non rejoué sur un dossier à deux pans |
+| Maison (murs, fenêtres, débord, cheminée) | fermé pour la maison sans hauteur saisie ; une hauteur SAISIE est gardée, ses murs restent donc hauts |
+
+### ACAL1838, vue client au bureau (1440 × 900) — `cb2bd29dc1`, `c1a353bd1c`
+
+| Écart de la fiche | État |
+|---|---|
+| Soleil à 1090,150 | fermé |
+| Maison 538 → 680 px | fermé sur le 1222 : environ 665 px |
+| Arbre de droite, x 1046 | fermé |
+| Ombre de la maison au sol | fermé : ombre douce au pied des murs. C'est un décor, elle ne suit pas le soleil |
+| Carte héros : filet 407, valeurs 430, mention 514 | fermé : 408, 431, 515 |
+| Curseur 291 → 251 | fermé : 251, 988 de large. En hiver, « 21 décembre » élargit la colonne de la date et le curseur recule d'autant |
+| Blanc de la barre 0,90 → 0,88 | fermé |
+
+### ACAL1836, relevé de visite (390 × 844) — `067fe6a511`
+
+| Écart de la fiche | État |
+|---|---|
+| Carte pente et orientation 169 → 131 | fermé : 130. **Changement voulu :** la consigne de la boussole vient quand on touche « Boussole », plus avant |
+| Rangée « Pente du toit », texte à 13 px du bord | fermé : 64 px, texte à 13 px |
+| « Cotes reprises… » sur une ligne | fermé : « Cotes reprises du toit dessiné, jamais mesurées (vues de dessus). » |
+| Blancs 0,88 et 0,92 | fermé |
+| Cases 50 px, segments et photos −2 px | fermé : photos à y 293 |
+| Puce de largeur à x 290 | fermé |
+| Toit en schéma plat au lieu d'une vue du ciel | reste : décision |
+| « Obstacles » et « Notes » en plus | reste : décision. Ils défilent au-dessus du pied |
+
+« 22° · à confirmer » et la ligne « Valeur de départ du pan, jamais mesurée. » deviennent une seule ligne : « 22° · valeur de départ, à confirmer ».
+`calepinage-atelier-telephone.spec.js` exige WebKit : NON JOUÉ ici.
+
+### ACAL1834, ACAL1726, ACAL1307, étape Documents (1440 × 900) — `8c59fc4fd9`, `1676faaf26`
+
+| Écart de la fiche | État |
+|---|---|
+| Vignettes 66 × 89 ; téléchargement centré ; cartes à y 138, 292, 442, 592, 742 | fermé |
+| Ordre des groupes | fermé : ordre des étapes |
+| Titre et groupes à x 132 | fermé. Le titre reste 8 px plus haut que la maquette : la carte est compactée sous 960 px de haut (ACAL1725) |
+| Pictogrammes « Aperçu » et « Télécharger » | fermé : ceux de la maquette |
+| CO₂ sur une ligne | fermé |
+| Anneau x 487 | reste, 389 : la pastille « 7 points à régler, dont 1 bloquant » est plus longue |
+| Aperçu : deux pages couchées | reste : décidé au lot 74 (B74), ce sont les vraies pages |
+| « Voir les autres (Expert) », « Plan de câblage », « Le devis portera », mentions de public | reste : question. Mon avis : garder « Le devis portera », retirer « Voir les autres (Expert) » |
+| Bandeau d'avis : 68 px | reste |
+
+### ACAL1835, étape Panneaux à la tablette (1180 × 820, au doigt) — `ece49396a6`, `593f27cd5c`
+
+| Écart de la fiche | État |
+|---|---|
+| Rampe en sept teintes, légende et panneaux | fermé |
+| Bande des chiffres 475 → 439 | fermé |
+| Carte « Le plus de panneaux » 102 → 93 | fermé |
+| Étapes 1 et 2 dorées | fermé |
+| « conso. » → « consommation » | fermé |
+| Note « Module de la conception… » | fermé : absente du 1222 |
+| « Pose actuelle : 12 panneaux » ; « ≈ 53 % » au lieu de « dépasse la consommation » | reste : à inscrire comme voulu. Le pourcentage est servi, et 53 % ne dépasse rien |
+
+### ACAL1833, Résultats incomplet
+
+Voir la ligne du tableau. Reste « N à régler » sous les étapes du rail (décision) ; « Raccordement » et « Ombres » sont des données.
+
+## ACAL1809 — ce que contient « Plus » à 1180 × 820, au doigt (rien changé)
+
+| Étape | Dans « Plus » |
+|---|---|
+| Toit | Relevé, Montrer au client, Plein écran, Remettre le nord |
+| Panneaux | les mêmes, et « Colorer selon l’ensoleillement » |
+| Électrique | Relevé, Montrer au client, Plein écran, Remettre le nord |
+| Résultats, Documents | Relevé, Montrer au client |
+
+## Tâches ouvertes
+
+| Tâche | Clause | Preuve |
+|---|---|---|
+| ACAL1286 | six specs vertes | `calepinage-mesures-ecran` : 44 passés sur `3bedc5db6e`, non rejouée depuis. `CAL_MESURES_ECRIRE=1` reste à l'orchestrateur |
+| ACAL1346 | `calepinage_tactile` vert | NON PROUVÉ : 21 passés, 3 rouges sur machine chargée, dont ACAL988 au doigt ; à rejouer au repos et sous WebKit |
+| ACAL1347 | moins de 200 ms, ou cause écrite | 248 ms pour 500 modules sur machine chargée (264 pour 2 000, 533 pour 5 000, 504 pour 10 000) : le temps ne suit pas le nombre de modules. La cause n'est pas établie |
+| ACAL1426, ACAL384 | images de référence produites sur le runner | impossible ici : elles viennent d'un lancement manuel de la CI, que je ne fais pas |
+| ACAL890 | — | déjà faite : `bfb51e6703` |
+| ACAL1302 | trois tuiles, quatre avec l'écart PVGIS | déjà faite : `BandeauProvenanceProduction.acal.test.jsx` |
+
+## Pour cloud A
+
+- `legende_acces_solaire.json` (`stops_atelier`) et `rapport_ombrage.py::STOPS_LEGENDE` : aligner sur `#00224e #2a3f6d #575d6d #7d7c78 #a59c74 #d2c060 #fee838`.
+- `production.par_pan` : servir la `cle` du pan ; liste : servir le nombre de points bloquants.
+- « Chaleur des panneaux » `non_localisables` ; plage totale des pertes ; clé d'imagerie refusée ; réservation d'idempotence.
+
+## Changements voulus à connaître
+
+Groupes de Documents dans l'ordre des étapes ; progression dorée jusqu'à l'étape affichée ; sept teintes d'ensoleillement ; silhouette de la maison du client, aussi sur le lien public ; reprise du contexte graphique aussi dans l'atelier ; Résultats incomplet sans barre collée ; raison du blocage dite aussi à l'approbateur.

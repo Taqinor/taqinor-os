@@ -446,6 +446,24 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     expect(modePresentation).toHaveBeenLastCalledWith(false)
   })
 
+  it('L92M (M1) — 3D perdue en cours de route : perdue → l’attente ; revenue → la maison ; pas revenue → c’est dit, avec « Réessayer »', async () => {
+    let vue = null
+    reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation: vi.fn((actif, v) => { if (actif) vue = v; return actif }), cadrerToit: vi.fn(() => true) })
+    rendre({ webgl: true })
+    await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
+    await waitFor(() => expect(vue).not.toBeNull())
+    act(() => vue.surPrete())
+    await screen.findByTestId('client-aide-geste')
+    act(() => vue.surScene('perdue'))
+    expect(screen.queryByTestId('client-aide-geste')).toBeNull()
+    expect(screen.getByTestId('client-voir-3d')).toHaveTextContent('La vue 3D se prépare…')
+    act(() => vue.surScene('rendue'))
+    expect(screen.getByTestId('client-aide-geste')).toBeInTheDocument()
+    act(() => vue.surScene('echec'))
+    expect(screen.getByTestId('client-3d-retard')).toHaveTextContent('La vue 3D n’a pas pu démarrer.')
+    expect(within(screen.getByTestId('client-3d-retard')).getByRole('button', { name: 'Réessayer' })).toBeEnabled()
+  })
+
   it('J1 — l’atelier sous la vue client est inerte (ni Tab ni lecteur d’écran) ; la vue client reste vivante', async () => {
     reinitialiserBoot({ appliquerVue: vi.fn() })
     rendre({ webgl: true })
@@ -1136,7 +1154,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
       .toBe('Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.'))
   })
 
-  it('la feuille : rayon 26, carte nuit 22, conseil de geste 32 px, boutons du pied 54 px de rayon 15 — lus dans la feuille de style', async () => {
+  it('la feuille : rayon 26, carte nuit 22, conseil de geste 32 px, boutons du pied 54 et 56 px de rayon 15 — lus dans la feuille de style', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
     style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
@@ -1149,13 +1167,13 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
       expect(getComputedStyle(screen.getByTestId('client-tuiles')).borderRadius).toBe('var(--cal-rayon-carte)')
       expect(getComputedStyle(screen.getByTestId('client-envoyer-lien')).height).toBe('54px')
       expect(getComputedStyle(screen.getByTestId('client-envoyer-lien')).borderRadius).toBe('15px')
-      expect(getComputedStyle(screen.getByTestId('client-retour-atelier')).height).toBe('54px')
+      expect(getComputedStyle(screen.getByTestId('client-retour-atelier')).height).toBe('56px')
     } finally {
       style.remove()
     }
   })
 
-  it('lot 40 (ACAL1837) — sans devis lié, la raison sous le pied garde sa marge de 16 px et le fond du pied', async () => {
+  it('ACAL1314 — sans devis lié, la raison est DANS le bouton grisé (la feuille ne remonte plus) ; lot 40 — une raison dite après le geste garde ses 16 px sous le pied', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
     style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
@@ -1168,9 +1186,12 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
       rendre()
       const raison = await screen.findByTestId('client-lien-raison')
       expect(raison.closest('.cal-tel')).not.toBeNull()
-      expect(getComputedStyle(raison).paddingLeft).toBe('16px')
-      expect(getComputedStyle(raison).paddingRight).toBe('16px')
-      expect(getComputedStyle(raison).backgroundColor).toBe('var(--cal-surface)')
+      await waitFor(() => expect(screen.getByTestId('client-lien-raison-courte')).toHaveTextContent('Aucun devis lié'))
+      expect(raison).toHaveClass('sr-only') // la phrase entière : lecteur d'écran et info-bulle
+      const bouton = screen.getByTestId('client-envoyer-lien')
+      expect(bouton).toHaveAccessibleName('Envoyer le lien')
+      expect(bouton).toHaveAccessibleDescription(/Aucun devis n’est lié/)
+      expect(bouton.title).toBe(raison.textContent)
       // Rejeu lot 40 — la vue 3D (HabillageClient) pose le pied dans la coque de présentation, hors `.cal-tel` :
       // la note y garde aussi ses 16 px (le rejeu lisait `0 4px`, la règle de `.cal-client-mention`).
       const coque = document.createElement('div')
@@ -1182,6 +1203,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
       document.body.appendChild(coque)
       expect(getComputedStyle(note).paddingLeft).toBe('16px')
       expect(getComputedStyle(note).paddingRight).toBe('16px')
+      expect(getComputedStyle(note).backgroundColor).toBe('var(--cal-surface)')
       coque.remove()
     } finally {
       style.remove()
@@ -1482,7 +1504,8 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
       + '<div class="cal-client-soleil-curseur"><span class="cal-client-soleil-quand"></span></div>'
       + '<div class="cal-client-soleil-piste"><input class="cal-pan-heure"></div><div class="cal-segmente"></div></div>'
       + '<div class="cal-client-nuit"><hr class="cal-client-marine-filet"><div class="cal-client-marine-grille"></div>'
-      + '<div class="cal-client-marine-mentions"></div></div></div>'
+      + '<span class="cal-client-marine-unite"></span><span class="cal-client-marine-valeur"><small></small></span>'
+      + '<div class="cal-client-marine-mentions"></div></div><span class="cal-client-mention"></span></div>'
     document.body.appendChild(hote)
     const bureau = [...source.sheet.cssRules].filter((r) => r.media && /min-width:\s*1024px/.test(r.media.mediaText))
       .flatMap((r) => [...r.cssRules])
@@ -1498,7 +1521,11 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
     try {
       expect(base('.cal-client-soleil-piste > input', 'display')).toBe('block')
       expect(base('.cal-client-marine-grille', 'grid-template-columns')).toBe('minmax(max-content, 1fr) minmax(calc(50% - 7px), max-content)')
-      expect(base('.cal-client-marine-filet', 'margin')).toBe('10px 0px')
+      expect(base('.cal-client-marine-filet', 'margin')).toBe('12px 0px')
+      // L92M (ACAL1837) — interlignes et retrait de la maquette : les valeurs du bas à y 633, jamais poussées par la police du « % ».
+      expect(base('.cal-client-marine-unite', 'line-height')).toBe('1.3')
+      expect(base('.cal-client-marine-valeur small', 'line-height')).toBe('1')
+      expect(base('.cal-client-nuit + .cal-client-mention:last-child', 'min-height')).toBe('3em') // la feuille reste à y 426
     } finally { sortir() }
   })
 
@@ -1513,13 +1540,14 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
     } finally { sortir() }
   })
 
-  it('ordinateur : la date du soleil tient sur une ligne et la carte héros perd ses espaces en trop (382 px)', async () => {
+  it('ordinateur : la date du soleil tient sur une ligne et la carte héros perd ses espaces en trop (383 px, L92M)', async () => {
     const { base, bureau, sortir } = await monter()
     try {
-      expect(bureau('.cal-client-soleil', 'grid-template-columns')).toBe('50px 158px minmax(0, 1fr) auto')
+      expect(bureau('.cal-client-soleil', 'grid-template-columns')).toBe('50px minmax(118px, max-content) minmax(0, 1fr) auto')
       expect(base('.cal-client-soleil-quand', 'white-space')).toBe('nowrap')
-      expect(bureau('.cal-client-marine-filet', 'margin')).toBe('16px 0px')
-      expect(bureau('.cal-client-marine-mentions', 'margin-top')).toBe('12px')
+      expect(bureau('.cal-client-marine-filet', 'margin')).toBe('22px 0px')
+      expect(bureau('.cal-client-marine-mentions', 'margin-top')).toBe('22px')
+      expect(bureau('.cal-client-soleil', 'background')).toContain('97.8%') // blanc 0,88 (0,90 × 97,8 %)
     } finally { sortir() }
   })
 })
@@ -1538,5 +1566,39 @@ describe('tuile des panneaux montrée au client', () => {
 
   it('garde le pluriel à partir de deux', async () => {
     expect((await tuilePanneaux(2)).libelle).toBe('panneaux')
+  })
+})
+
+describe('L92L-1 : le soleil du décor suit l’heure et la saison', () => {
+  // Maison à Casablanca, panneaux au sud : la vue client regarde vers 328° (cap d'ouverture, `cibleVue('client', 180)`).
+  const place = async (date, heure, cap = 328) => {
+    const { soleilDuDecor } = await import('./vueClient.helpers')
+    const { sunDirection } = await import('@rooflib/roofPro2')
+    return soleilDuDecor({ sunDirection, latitude: 33.5, date, heure, cap, capOuverture: 328 })
+  }
+  it('été, 8 h, 12 h, 16 h : à droite puis à gauche, au plus haut à midi, à la place de la maquette (78 %)', async () => {
+    const [matin, midi, soir] = [await place('2026-06-21', 8), await place('2026-06-21', 12), await place('2026-06-21', 16)]
+    expect([midi.x, midi.bas]).toEqual([expect.closeTo(0.815, 3), expect.closeTo(0, 3)])
+    expect(matin.x).toBeGreaterThan(midi.x + 0.08)
+    expect(soir.x).toBeLessThan(midi.x - 0.3)
+    for (const p of [matin, soir]) expect(p.bas).toBeGreaterThan(0.1)
+    for (const p of [matin, midi, soir]) { expect(p.x).toBeGreaterThanOrEqual(0.08); expect(p.x).toBeLessThanOrEqual(0.93) }
+  })
+  it('hiver : plus bas qu’en été à la même heure ; tourner la maison déplace le soleil avec la lumière', async () => {
+    for (const h of [8, 12, 16]) expect((await place('2026-12-21', h)).bas).toBeGreaterThan((await place('2026-06-21', h)).bas + 0.1)
+    expect((await place('2026-06-21', 8, 148)).x).toBeLessThan(0.5) // vue du nord : le matin passe à gauche
+  })
+  it('rien de supposé : sans latitude, date ou heure, le disque garde la place de la feuille', async () => {
+    const { soleilDuDecor, latitudeDuToit } = await import('./vueClient.helpers')
+    const { sunDirection } = await import('@rooflib/roofPro2')
+    const base = { sunDirection, latitude: 33.5, date: '2026-06-21', heure: 12, cap: 328 }
+    for (const manque of [{ latitude: null }, { date: '' }, { heure: null }, { cap: undefined }, { sunDirection: null }]) expect(soleilDuDecor({ ...base, ...manque })).toBeNull()
+    expect(latitudeDuToit({ zones: [{ vertices: [[-7.6, 33.5], [-7.5, 33.5], [-7.5, 33.6]] }] })).toBe(33.5)
+    expect(latitudeDuToit({ zones: [] })).toBeNull()
+    const { default: DecorClient } = await import('./DecorClient')
+    const { rerender } = render(<DecorClient />)
+    expect(screen.getByTestId('client-decor-soleil').getAttribute('style')).toBeNull()
+    rerender(<DecorClient soleil={{ x: 0.364, bas: 0.25 }} />)
+    expect(screen.getByTestId('client-decor-soleil').style.getPropertyValue('--cal-soleil-x')).toBe('36.4%')
   })
 })

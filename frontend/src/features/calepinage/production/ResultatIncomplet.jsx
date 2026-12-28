@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import stockApi from '../../../api/stockApi'
 import { Icone } from '../atelier/coque/primitives'
 import { lienManque, lienEtape, estOnduleurNonDesigne } from './lienManque'
 import { BandeauBorneHaute } from './BandeauProvenanceProduction'
 import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helpers'
-import { nomDePerte } from './nomsPertes'
+import { nomCourtDePerte, nomDePerte } from './nomsPertes'
 import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
 import { champsDuResultat, compteDuResultat, pertesSansLigne, socleServi } from './ResultatIncomplet.helpers'
@@ -44,11 +46,24 @@ function produitDuPanneau(ligne, parcours) {
   return ligne.cible?.produit_id
     ?? (parcours?.manque || []).find((m) => m.code === 'fiche_panneau')?.cible?.produit_id
 }
-function gesteDeLaLigne(calepinageId, ligne, parcours, designer) {
+/* Lot 93 (Q3) — le panneau dont la fiche est à compléter a pu être retiré du catalogue depuis (404 : archivé ou supprimé). `true`
+   seulement sur cette réponse ; une lecture en cours ou en panne ne dit rien et « Renseigner » reste offert. */
+function useArticleRetire(produitId) {
+  const [retire, setRetire] = useState(null)
+  useEffect(() => {
+    if (produitId == null) return undefined
+    let actif = true
+    Promise.resolve(stockApi.getProduit(produitId)).catch((err) => { if (actif && err?.response?.status === 404) setRetire(produitId) })
+    return () => { actif = false }
+  }, [produitId])
+  return retire
+}
+const RAISON_RETIRE = 'Le panneau n’est plus au catalogue : sa fiche ne peut pas être complétée'
+function gesteDeLaLigne(calepinageId, ligne, parcours, designer, retire = null) {
   if (designer) return { to: lienEtape(calepinageId, 'electrique'), libelle: 'Désigner' }
   if (ligne.nature !== 'fiche_panneau') return { to: lienManque(calepinageId, ligne.cible), libelle: 'Renseigner' }
   const produit = produitDuPanneau(ligne, parcours)
-  if (produit == null) return { to: lienEtape(calepinageId, 'panneaux'), state: { etapeChoisie: true }, libelle: 'Choisir le panneau' }
+  if (produit == null || produit === retire) return { to: lienEtape(calepinageId, 'panneaux'), state: { etapeChoisie: true }, libelle: 'Choisir le panneau' }
   const champ = ligne.cle ? `&champ=${encodeURIComponent(ligne.cle)}` : ''
   return { to: `/stock?produit=${encodeURIComponent(produit)}${champ}`, libelle: 'Renseigner' }
 }
@@ -285,6 +300,8 @@ function voirLesEtapes(onVoirEtapes) {
 }
 
 export default function ResultatIncomplet({ calepinageId, data, parcours = null, onVoirEtapes = null, nomProduction = null }) {
+  const ligneDeFiche = (data?.cascade?.a_renseigner?.lignes ?? []).find((l) => l?.nature === 'fiche_panneau')
+  const articleRetire = useArticleRetire(ligneDeFiche ? produitDuPanneau(ligneDeFiche, parcours) ?? null : null)
   const total = data?.production?.total
   // Relecture E5 M1 — la conception servie à côté : la production de la POSE porte son nom exact.
   const nom = nomProduction ?? 'Production la première année'
@@ -310,14 +327,17 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   // Lot 90 (B26) — les pastilles nomment les pertes COMPTÉES : celles de la liste, puis celles sans ligne ici ; jamais une facultative.
   const sansLigne = pertesSansLigne(aRenseigner, socle)
     .map((nom) => nomDePerte((data?.cascade?.etapes ?? []).find((e) => e?.libelle === nom)?.etape ?? nom, nom).nom)
-  const pastilles = [...champs.map((l) => nomDePerte(l.etape, l.libelle).nom), ...sansLigne].slice(0, MAX_PASTILLES)
+  const pastilles = [...champs.map((l) => nomCourtDePerte(l.etape, l.libelle)), ...sansLigne].slice(0, MAX_PASTILLES)
   // Le compte annoncé (« N pertes ») égale les lignes listées, sinon « et K autres » avec « Voir les étapes ».
   const compte = compteDuResultat(aRenseigner, socle)
   const { autres, reglagesVides: societe } = compte
+  // L92M (M8) — une seule perte hors de la liste : son NOM (« et 1 autre » en première rangée ne suivait rien).
+  const seule = autres === 1 && sansLigne.length === 1 ? sansLigne[0] : null
   const sansOnduleur = sansOnduleurDesigne(parcours)
   const ligneDuChamp = (ligne, rang) => {
     const designer = sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape)
-    const geste = gesteDeLaLigne(calepinageId, ligne, parcours, designer)
+    const geste = gesteDeLaLigne(calepinageId, ligne, parcours, designer, articleRetire)
+    const retire = !designer && articleRetire != null && ligne.nature === 'fiche_panneau' && produitDuPanneau(ligne, parcours) === articleRetire
     return (
       <li key={`${ligne.etape}-${ligne.cle}`} className="cal-resinc-ligne" data-testid="acal700-ligne">
         <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
@@ -326,7 +346,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
             {nomsDesEtapes(ligne.etapes)}
           </span>
           {RAISON[ligne.nature] && (
-            <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : raisonDe(ligne)}</span>
+            <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : retire ? RAISON_RETIRE : raisonDe(ligne)}</span>
           )}
         </span>
         <Link to={geste.to} state={geste.state} className="cal-resinc-bouton" data-testid="acal700-renseigner">
@@ -379,9 +399,14 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
               {champs.map((ligne, i) => ligneDuChamp(ligne, i + 1))}
               {autres > 0 && (
                 <li className="cal-resinc-ligne cal-resinc-autres" data-testid="acal700-autres">
+                  {seule && <span className="cal-resinc-rang" aria-hidden="true">{champs.length + 1}</span>}
                   <span className="cal-resinc-texte">
-                    <span className="cal-resinc-nom">{`et ${autres} ${autres > 1 ? 'autres' : 'autre'}`}</span>
-                    <span className="cal-resinc-raison">{`${manquantes(autres)}, dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`}</span>
+                    <span className="cal-resinc-nom">{seule ?? (champs.length === 0 ? `${autres} ${manquantes(autres)}` : `et ${autres} ${autres > 1 ? 'autres' : 'autre'}`)}</span>
+                    <span className="cal-resinc-raison">
+                      {seule ? 'Perte manquante, dans le détail du calcul'
+                        : champs.length === 0 ? `Dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`
+                          : `${manquantes(autres)}, dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`}
+                    </span>
                   </span>
                   {onVoirEtapes && (
                     <button type="button" className="cal-resinc-bouton" onClick={() => voirLesEtapes(onVoirEtapes)}>Voir les étapes</button>
@@ -390,7 +415,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
               )}
               {facultatifs.length > 0 && (
                 // L62A-G2-05 — hors du socle servi : listées pour être renseignées, jamais comptées dans le nombre.
-                <li className="cal-resinc-ligne cal-resinc-autres">
+                <li className="cal-resinc-ligne cal-resinc-autres cal-resinc-facultatives">
                   <span className="cal-resinc-texte">
                     <span className="cal-resinc-nom">Facultatives</span>
                     <span className="cal-resinc-raison">Le résultat est complet sans elles.</span>
