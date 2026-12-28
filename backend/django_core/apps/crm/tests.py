@@ -13,6 +13,7 @@ from authentication.models import Company
 from apps.crm.tasks import reancrer_relances_demo
 from apps.crm.models import Client, Lead, LeadActivity
 from apps.crm.selectors import libelle_champ_lead
+from apps.crm.serializers import LeadSerializer
 from apps.crm import stages
 
 User = get_user_model()
@@ -1517,6 +1518,28 @@ class TestLeadVersionDepassee(TestCase):
         self.assertEqual(r.json()['champs_changes'], [{
             'champ': 'ville', 'libelle': libelle_champ_lead('ville'),
             'valeur_actuelle': 'Rabat'}])
+
+    def test_fiche_entiere_renvoyee_sur_version_depassee_409(self):
+        """Un client renvoie TOUTE la fiche lue (clés en lecture seule et
+        calculées comprises, dont ``avertissements``) avec une version
+        dépassée : 409, et seuls des champs écrivables sont nommés."""
+        Lead.objects.filter(pk=self.lead.pk).update(
+            type_installation='residentiel', conso_mensuelle_kwh=100000,
+            facture_hiver=500)
+        api = self._api()
+        corps = api.get(self.url).json()
+        self.assertIn('avertissements', corps)
+        autre = self._api().patch(self.url, {'ville': 'Rabat'}, format='json')
+        self.assertEqual(autre.status_code, 200, autre.data)
+        corps['ville'] = 'Fès'
+        r = api.patch(self.url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['code'], 'conflit_version')
+        champs = [c['champ'] for c in r.json()['champs_changes']]
+        self.assertIn('ville', champs)
+        fields = LeadSerializer(Lead.objects.get(pk=self.lead.pk)).fields
+        self.assertEqual(
+            [c for c in champs if c not in fields or fields[c].read_only], [])
 
     def test_sans_version_accepte_et_la_version_monte(self):
         api = self._api()
