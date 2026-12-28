@@ -315,8 +315,7 @@ describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
     simulee.pose = { ...simulee.pose, total_modules: 12, kwc: 8.52 }
     simulee.autoconsommation = { ...simulee.autoconsommation, taux_source: 'autre_installation', taux_couverture: 0.474 }
     publierPoseModifiee(7, true)
-    monterPoseEnregistree({ chiffrage: chiffrage(8.52, 77), resultat: simulee, pose: { cover: '—', prod: '<span>enregistrez pour recalculer</span>' }, ...parts })
-    document.getElementById('faux-constructeur').insertAdjacentHTML('beforeend', '<p id="rp9-reco-non-raccordes">8 panneaux posés ne sont raccordés à aucune chaîne.</p>')
+    monterPoseEnregistree({ chiffrage: chiffrage(8.52, 77), resultat: simulee, pose: { cover: '—', prod: '<span>enregistrez pour recalculer</span></p><p id="rp9-reco-non-raccordes">8 panneaux posés ne sont raccordés à aucune chaîne.</p><p id="rp9-reco-tailles">Votre pose en compte 14,20 kWc.' }, ...parts })
     const bande = within(document.getElementById('faux-noeud-carte')).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-max')).toHaveTextContent('≈ 91 % de la consommation'))
     await waitFor(() => expect(bande).toHaveTextContent(/De la consommation≈ 91 %/))
