@@ -4074,7 +4074,7 @@ class BrouillonsSuiventLaConceptionTests(_emprunt(RelanceConceptionTests, '_rela
         attendu = {option: valeurs['nb_panneaux']['valeur'] for option, valeurs in v2.valeurs.items()}
         self.assertEqual({option: panneaux.get(option, panneaux.get('')) for option in attendu}, attendu)
         ligne = DevisActivity.objects.filter(devis=relu, body__startswith='Mis à jour : panneaux ').get()
-        self.assertTrue(ligne.body.endswith(' (champ modifié : Facture mensuelle (MAD/mois))'), ligne.body)  # rejeu E5 (c)
+        self.assertTrue(ligne.body.endswith(' (champ modifié : Facture mensuelle (MAD/mois))'), ligne.body)
         from types import SimpleNamespace
 
         from apps.ventes.conception.brouillons import _ce_qui_a_change
@@ -4289,8 +4289,8 @@ class BrouillonsSuiventLaConceptionTests(_emprunt(RelanceConceptionTests, '_rela
         raisons = [n['raison'] for n in corps['non_appliquees'] if n['champ'] == 'composition']
         self.assertEqual(raisons, [
             'La conception du lead porte le devis de 5 à 7 panneaux (champ modifié : Facture mensuelle (MAD/mois)).',
-            "La conception du lead n'a pas pu être entièrement appliquée (champ modifié : Facture mensuelle (MAD/mois)) : "
-            'corrigez la cause ci-dessus puis cliquez de nouveau « Mettre à jour ».',
+            "La conception du lead n'a pas pu être entièrement appliquée (champ modifié : Facture mensuelle (MAD/mois)) "
+            ': corrigez la cause ci-dessus puis cliquez de nouveau « Mettre à jour ».',
             'Autre avertissement.'])
         self.assertFalse([r for r in raisons if 'calepinage' in r or '3D' in r])
 

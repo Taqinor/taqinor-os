@@ -1457,7 +1457,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
 
         perimee, chiffree, vide = ('simulation_perimee', False), ('simulation_non_verifiee', True), (None, False)
         self.assertEqual([liste()[pk] for pk in tous], [chiffree] * 4 + [perimee] * 2 + [chiffree] * 2 + [vide] * 2)
-        call_command('juger_simulations_rangees', '--company-id', str(self.company.pk), '--appliquer', stdout=StringIO())
+        call_command('juger_simulations_rangees', '--company-id', str(self.company.pk), '--appliquer',
+                     stdout=StringIO())
         servie = liste()
         self.assertEqual([servie[pk] for pk in tous], [perimee] * 4 + [chiffree] * 4 + [vide] * 2)
         self.assertEqual([bool(self._ouvrir_le_dossier(pk)) for pk in tous], [True] * 4 + [False] * 6)
