@@ -261,7 +261,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
       {detailOuvert && (
         <div id={idDetail} className="flex flex-col gap-4" data-testid="controle-detail-corps">
           <p className="text-sm text-muted-foreground">
-            Ce qui devait être fait l&apos;a-t-il été ? Mêmes chiffres pour tous les rôles.
+            Ce qui devait être fait l&apos;a-t-il été ? Les chiffres portent sur les dossiers que votre compte peut voir.
           </p>
           {donnees && (
             <div
