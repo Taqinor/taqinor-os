@@ -700,6 +700,83 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
     # dossier. La lecture des visites passe par le SÉLECTEUR de ``apps.visites``
     # (frontière M3) : ce module n'importe jamais ses modèles.
 
+    # ENF11 (nocturne 15/10) — GET et POST ne servent pas la même forme : le
+    # POST rend l'issue (201 fiche propriétaire créée, 200 sinon), déclarée.
+    @extend_schema(methods=['GET'], responses=inline_serializer('CrmLeadLocataire', {
+        'locataire': serializers.BooleanField(),
+        'propose': serializers.ListField(child=serializers.CharField()),
+        'motif_perte': serializers.CharField(),
+    }))
+    @extend_schema(methods=['POST'], request=sd.corps(
+        'CrmLocataireRequest', proprietaire=serializers.DictField(required=False),
+        proprietaire_inconnu=serializers.BooleanField(required=False)),
+        extensions=sd.LOCATAIRE_SUITE, responses={code: sd.LOCATAIRE_ISSUE for code in (200, 201)})
+    @action(detail=True, methods=['get', 'post'], url_path='locataire')
+    def locataire(self, request, pk=None):
+        """CAD164 — [TRANCHÉ 21/09/2026] le client est LOCATAIRE.
+
+        ``GET`` : ce que l'écran propose — les deux suites (créer la fiche du
+        propriétaire, ou « Perdu — Locataire ») quand la réponse est
+        « locataire ».
+
+        ``POST`` : ``{proprietaire: {nom, prenom?, telephone|whatsapp}}`` crée
+        (ou relie, s'il est déjà connu) la fiche du propriétaire, liée au
+        locataire — 201 ; ``{proprietaire_inconnu: true}`` clôt la fiche du
+        locataire avec le motif EXISTANT « Locataire » — 200. Chaque refus
+        NOMME son champ. Aucune valeur d'énumération neuve (contrat
+        ``lead_locataire``)."""
+        from .cadence_reponses import (
+            clore_locataire_sans_proprietaire,
+            creer_lead_proprietaire,
+            proposition_locataire,
+            refus_longueur_proprietaire,
+            refus_proprietaire,
+        )
+
+        lead = self.get_object()
+        if request.method == 'GET':
+            return Response(proposition_locataire(lead))
+
+        # Nocturne 24/10 : un corps qui n'est pas un objet JSON (texte, liste,
+        # nombre) levait ``.get`` (500) — 400 nommé.
+        if corps_objet(request).get('proprietaire_inconnu') is True:
+            clore_locataire_sans_proprietaire(lead, request.user)
+            lead.refresh_from_db()
+            return Response({
+                'issue': 'perdu_locataire',
+                'lead_proprietaire': None,
+                'locataire': {'id': lead.pk, 'ownership': lead.ownership,
+                              'perdu': lead.perdu,
+                              'motif_perte': lead.motif_perte or ''},
+            })
+
+        donnees = request.data.get('proprietaire')
+        if donnees is None:
+            return Response(
+                {'proprietaire': ['« Propriétaire » : ses coordonnées, ou '
+                                  '« propriétaire inconnu » pour clore la '
+                                  'fiche avec le motif « Locataire ».']},
+                status=status.HTTP_400_BAD_REQUEST)
+        if refus := refus_proprietaire(donnees) or refus_longueur_proprietaire(donnees):
+            # Les erreurs de CHAMP vivent sous `proprietaire` (même forme que
+            # le corps) ; une charge illisible est refusée sur `proprietaire`.
+            corps = refus if 'proprietaire' in refus else {'proprietaire': refus}
+            return Response(corps, status=status.HTTP_400_BAD_REQUEST)
+        # ACRM7 — rapprochement borné aux leads en portée (D-ACRM-1).
+        proprietaire, cree = creer_lead_proprietaire(
+            lead, request.user, donnees, queryset=self._leads_en_portee())
+        lead.refresh_from_db()
+        return Response({
+            'issue': 'proprietaire_cree' if cree else 'proprietaire_relie',
+            'lead_proprietaire': {'id': proprietaire.pk,
+                                  'nom': proprietaire.nom,
+                                  'prenom': proprietaire.prenom or ''},
+            'locataire': {'id': lead.pk, 'ownership': lead.ownership,
+                          'perdu': lead.perdu,
+                          'motif_perte': lead.motif_perte or ''},
+        }, status=status.HTTP_201_CREATED if cree else status.HTTP_200_OK)
+
+
 # ── ZSAL2 — Plans d'activité ──────────────────────────────────────────────────
 
 

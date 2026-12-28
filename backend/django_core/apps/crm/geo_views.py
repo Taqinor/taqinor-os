@@ -1,11 +1,15 @@
 """Rangement S13 (L5F-044) — la position et la ville d'un lead : GPS, contrôle
-de ville, client locataire et réalisations proches.
+de ville et réalisations proches.
+
+``locataire`` reste dans ``views.LeadViewSet`` : sans ``permission_classes``
+sur son décorateur, sa garde est celle du ``get_permissions`` de la classe,
+et la garde ``core.tests.test_action_permissions`` l'exige au même endroit.
 
 Mixin hérité par ``views.LeadViewSet`` (URL, noms de route et droits
 inchangés) ; les droits effectifs restent posés par son ``get_permissions``.
 """
-from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import serializers, status
+from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -14,11 +18,11 @@ from authentication.permissions import HasPermissionOrLegacy
 from . import schema_docs as sd
 from .params_requete import (
     CORPS_RESOUDRE_GPS, CORPS_VILLE_STATUT, RESOUDRE_GPS_REPERE, booleen_param,
-    corps_lu, corps_objet)
+    corps_lu)
 
 
 class LeadGeoMixin:
-    """GPS, ville, locataire et références proches de la fiche lead."""
+    """GPS, ville et références proches de la fiche lead."""
 
     @extend_schema(responses=sd.OBJ)
     @action(detail=True, methods=['get'], url_path='references-proches',
@@ -144,79 +148,3 @@ class LeadGeoMixin:
             'proches': proches,
             'gps_hors_zone': gps_hors_zone,
         })
-
-    # ENF11 (nocturne 15/10) — GET et POST ne servent pas la même forme : le
-    # POST rend l'issue (201 fiche propriétaire créée, 200 sinon), déclarée.
-    @extend_schema(methods=['GET'], responses=inline_serializer('CrmLeadLocataire', {
-        'locataire': serializers.BooleanField(),
-        'propose': serializers.ListField(child=serializers.CharField()),
-        'motif_perte': serializers.CharField(),
-    }))
-    @extend_schema(methods=['POST'], request=sd.corps(
-        'CrmLocataireRequest', proprietaire=serializers.DictField(required=False),
-        proprietaire_inconnu=serializers.BooleanField(required=False)),
-        extensions=sd.LOCATAIRE_SUITE, responses={code: sd.LOCATAIRE_ISSUE for code in (200, 201)})
-    @action(detail=True, methods=['get', 'post'], url_path='locataire')
-    def locataire(self, request, pk=None):
-        """CAD164 — [TRANCHÉ 21/09/2026] le client est LOCATAIRE.
-
-        ``GET`` : ce que l'écran propose — les deux suites (créer la fiche du
-        propriétaire, ou « Perdu — Locataire ») quand la réponse est
-        « locataire ».
-
-        ``POST`` : ``{proprietaire: {nom, prenom?, telephone|whatsapp}}`` crée
-        (ou relie, s'il est déjà connu) la fiche du propriétaire, liée au
-        locataire — 201 ; ``{proprietaire_inconnu: true}`` clôt la fiche du
-        locataire avec le motif EXISTANT « Locataire » — 200. Chaque refus
-        NOMME son champ. Aucune valeur d'énumération neuve (contrat
-        ``lead_locataire``)."""
-        from .cadence_reponses import (
-            clore_locataire_sans_proprietaire,
-            creer_lead_proprietaire,
-            proposition_locataire,
-            refus_longueur_proprietaire,
-            refus_proprietaire,
-        )
-
-        lead = self.get_object()
-        if request.method == 'GET':
-            return Response(proposition_locataire(lead))
-
-        # Nocturne 24/10 : un corps qui n'est pas un objet JSON (texte, liste,
-        # nombre) levait ``.get`` (500) — 400 nommé.
-        if corps_objet(request).get('proprietaire_inconnu') is True:
-            clore_locataire_sans_proprietaire(lead, request.user)
-            lead.refresh_from_db()
-            return Response({
-                'issue': 'perdu_locataire',
-                'lead_proprietaire': None,
-                'locataire': {'id': lead.pk, 'ownership': lead.ownership,
-                              'perdu': lead.perdu,
-                              'motif_perte': lead.motif_perte or ''},
-            })
-
-        donnees = request.data.get('proprietaire')
-        if donnees is None:
-            return Response(
-                {'proprietaire': ['« Propriétaire » : ses coordonnées, ou '
-                                  '« propriétaire inconnu » pour clore la '
-                                  'fiche avec le motif « Locataire ».']},
-                status=status.HTTP_400_BAD_REQUEST)
-        if refus := refus_proprietaire(donnees) or refus_longueur_proprietaire(donnees):
-            # Les erreurs de CHAMP vivent sous `proprietaire` (même forme que
-            # le corps) ; une charge illisible est refusée sur `proprietaire`.
-            corps = refus if 'proprietaire' in refus else {'proprietaire': refus}
-            return Response(corps, status=status.HTTP_400_BAD_REQUEST)
-        # ACRM7 — rapprochement borné aux leads en portée (D-ACRM-1).
-        proprietaire, cree = creer_lead_proprietaire(
-            lead, request.user, donnees, queryset=self._leads_en_portee())
-        lead.refresh_from_db()
-        return Response({
-            'issue': 'proprietaire_cree' if cree else 'proprietaire_relie',
-            'lead_proprietaire': {'id': proprietaire.pk,
-                                  'nom': proprietaire.nom,
-                                  'prenom': proprietaire.prenom or ''},
-            'locataire': {'id': lead.pk, 'ownership': lead.ownership,
-                          'perdu': lead.perdu,
-                          'motif_perte': lead.motif_perte or ''},
-        }, status=status.HTTP_201_CREATED if cree else status.HTTP_200_OK)
