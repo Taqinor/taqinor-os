@@ -609,6 +609,34 @@ class R27FactureCorrigeeApresLaSimulationTest(
     def test_r27_6_devis_accepte_jamais_touche_la_fiche_dit_la_nouvelle_facture(self):
         self._fiche_dit_la_nouvelle_facture('accepte')
 
+    def test_l93f14_option_que_le_devis_ne_vend_pas_ni_prix_ni_retour(self):
+        """L93F-14 — devis « Sans batterie » seul, conception à deux options : la carte du lead annonçait l'option
+        « avec batterie » au prix du devis MOINS son onduleur (25 500 MAD pour 42 500). Ni prix ni retour, et la
+        raison ; l'option vendue garde le sien."""
+        from apps.ventes.domain.role_ligne import role_de_ligne
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors import conception_courante
+        from apps.ventes.services import build_devis_auto
+        from apps.ventes.tests._conception_fixtures import _reglages_de_la_societe
+
+        company, lead = self._cas('res_facture_dirhams')
+        _reglages_de_la_societe(company)
+        self._relancer(lead, company, _tcl._declencheur())
+        with self.captureOnCommitCallbacks(execute=True):
+            devis = build_devis_auto(lead=lead, user=self._utilisateur(company), company=company)
+        retirees = [li.pk for li in devis.lignes.all() if li.variante == 'avec'
+                    or role_de_ligne(li, li.designation, devis=devis) in ('batterie', 'onduleur_hybride')]
+        self.assertTrue(retirees)
+        devis.lignes.filter(pk__in=retirees).delete()
+        Devis.objects.filter(pk=devis.pk).update(etude_params=dict(devis.etude_params, scenario='Sans batterie'))
+        lue = conception_courante(company, lead.pk)
+        vendue, autre = (lue['valeurs'][option]['payback'] for option in ('sans', 'avec'))
+        self.assertGreater(vendue['valeur'], 0)
+        self.assertEqual((autre['valeur'], autre.get('investissement_ttc')), (None, None))
+        self.assertEqual(lue['payback_devis']['motifs'], {
+            'avec': 'retour sur investissement non chiffré : le devis %s ne vend pas l’option avec batterie'
+                    % devis.reference})
+
     def test_r27_6_devis_refuse_jamais_touche(self):
         self._devis_parti('refuse')
 
