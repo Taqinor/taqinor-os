@@ -1955,7 +1955,7 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
     const carte = await screen.findByTestId('cal-devis-resync-apercu')
     expect(within(carte).getByTestId('cal-devis-resync-refus')).toHaveTextContent(BLOQUE.refus_confirmation.detail)
     expect([within(carte).getByTestId('cal-devis-resync-regler').textContent, vue.mock.contexts.includes(carte)]).toEqual(['Régler dans Électrique', true]) // L94 (V4) — la carte est amenée à l'écran
-    expect(within(carte).queryByTestId('cal-devis-resync-confirmer')).toBeNull()
+    expect(within(carte).queryByTestId('cal-devis-resync-confirmer')).toBeNull(); expect(within(carte).getByTestId('cal-devis-resync-statut')).toHaveTextContent(/rien ne sera écrit/) // L93F-5
     await userEvent.click(within(carte).getByTestId('cal-devis-resync-annuler'))
     expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()

@@ -217,6 +217,8 @@ const messageEnvoyeVersion = (version) => MESSAGE_ENVOYE_VERSION_2.replace('une 
   Number.isFinite(version) ? `une version ${version}` : 'une nouvelle version')
 export const MESSAGE_RIEN_A_CHANGER = 'Rien à changer : le devis porte déjà cette conception. Rien n’a été écrit.'
 export const MESSAGE_BROUILLON_MIS_A_JOUR = 'Le devis brouillon sera mis à jour.'
+// L94 (L93F-5) — un refus est annoncé dessous : la carte ne promet pas une mise à jour qui n'aura pas lieu.
+const MESSAGE_RIEN_NE_SERA_ECRIT = 'rien ne sera écrit tant que le point ci-dessous n’est pas réglé.'
 /* Passe-outre du directeur (vague 2) — l'aperçu d'un devis accepté, refusé ou expiré n'est servi qu'au Directeur
    qui a passé outre : la carte dit ce que la confirmation fera de ce devis. */
 const LIBELLES_FIGES = { accepte: 'accepté', refuse: 'refusé', expire: 'expiré' }
@@ -401,7 +403,7 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, ca
     <div ref={carte} className="border border-warning/40 bg-warning/10 p-3" data-testid="cal-devis-resync-apercu">
       {avis && <p className="mb-2 text-sm text-foreground" role="status" data-testid="cal-devis-resync-avis">{avis}</p>}
       <p className="text-sm font-semibold text-foreground" role="alert" data-testid="cal-devis-resync-statut">
-        {apercu?.reference ? `Devis ${apercu.reference} — ` : ''}{phraseStatutApercu(apercu)}
+        {apercu?.reference ? `Devis ${apercu.reference} — ` : ''}{refusAnnonce ? MESSAGE_RIEN_NE_SERA_ECRIT : phraseStatutApercu(apercu)}
       </p>
       <ul className="mt-2 space-y-1 text-sm text-foreground">
         {lignes.length > 0 ? lignes.map((l) => <li key={l}>{l}</li>)
@@ -422,7 +424,7 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, ca
           {avertissements.map((m) => <li key={m}>{m}</li>)}
         </ul>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">{MESSAGE_VERIFICATION_A_LA_CONFIRMATION}</p>
+      {!refusAnnonce && <p className="mt-2 text-xs text-muted-foreground">{MESSAGE_VERIFICATION_A_LA_CONFIRMATION}</p>}
       {refusAnnonce && (
         <div className="mt-3 text-sm text-destructive" role="alert" data-testid="cal-devis-resync-refus">
           <p>{refusAnnonce.detail}</p>
