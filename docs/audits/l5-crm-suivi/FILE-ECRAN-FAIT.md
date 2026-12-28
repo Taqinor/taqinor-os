@@ -13,3 +13,4 @@ l'ajoute (garde `scripts/check_test_placement.py`). Le cahier des tâches reste 
 - [x] L5S-211 Les trois écrans du suivi dans la coque. Nouveau fichier car : `frontend/src/pages/crm/SuiviCoque.test.jsx` ; il couvre les trois pages à la fois.
 - [x] L5S-134 La disposition du suivi (colonne « Prochaine action », replis étroits). Nouveau fichier car : `frontend/src/features/crm/relances/ColonneSuivi.test.jsx` ; il couvre la disposition seule, sans les pages.
 - [x] L5S-136 Filtres à pastilles et tranches de 50. Essais dans le même fichier neuf que L5S-134 : `frontend/src/features/crm/relances/ColonneSuivi.test.jsx`.
+- [x] L5S-239 Le lexique sur les écrans montés du suivi. Nouveau fichier car : `frontend/src/features/crm/relances/lexique.ecrans.test.jsx` ; il monte les écrans avec l’API simulée de la page du suivi, ce que les mocks de `parcours.test.jsx` (la ligne seule) ne permettent pas.

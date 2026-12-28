@@ -41,7 +41,7 @@ describe('RelancesDuJourWidget — CAD99 « cadences échues à clore »', () =>
     mount()
     await waitFor(() => expect(crmApi.getCadencesEchues).toHaveBeenCalledWith({ jours: 7 }))
     expect(await screen.findByTestId('cad99-cadences-echues')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('1 cadence échue à clore'))
+    fireEvent.click(screen.getByText('1 suivi échu à clore'))
     expect(await screen.findByText(LIGNE.lead)).toBeInTheDocument()
     expect(screen.getByLabelText('Retard de plus de (jours)')).toHaveValue(7)
     expect(screen.getByText(new RegExp(`en retard de ${LIGNE.jours_de_retard} j`))).toBeInTheDocument()
@@ -49,7 +49,7 @@ describe('RelancesDuJourWidget — CAD99 « cadences échues à clore »', () =>
 
   it('aucun geste de cet écran ne clôt une cadence : une ligne ouvre la fiche, rien d’autre', async () => {
     mount()
-    fireEvent.click(await screen.findByText('1 cadence échue à clore'))
+    fireEvent.click(await screen.findByText('1 suivi échu à clore'))
     fireEvent.click(await screen.findByText(LIGNE.lead))
     expect(naviguer).toHaveBeenCalledWith(`/crm/leads?lead=${LIGNE.lead_id}`)
     // Les SEULS boutons de la section : le compteur (déplier) et la ligne
@@ -66,7 +66,7 @@ describe('RelancesDuJourWidget — CAD99 « cadences échues à clore »', () =>
 
   it('changer le seuil relit la liste avec le seuil AFFICHÉ', async () => {
     mount()
-    fireEvent.click(await screen.findByText('1 cadence échue à clore'))
+    fireEvent.click(await screen.findByText('1 suivi échu à clore'))
     fireEvent.change(screen.getByLabelText('Retard de plus de (jours)'), { target: { value: '14' } })
     await waitFor(() => expect(crmApi.getCadencesEchues).toHaveBeenCalledWith({ jours: 14 }))
   })

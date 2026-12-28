@@ -382,15 +382,15 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
   })
 
   it.each(['getKpiPremierContact', 'getKpiCadences'])(
-    '%s en panne : la carte « Premier contact & cadences » le dit et « Réessayer » la recharge',
+    '%s en panne : la carte « Premier contact & relances » le dit et « Réessayer » la recharge',
     async (methode) => {
       crmApi[methode].mockImplementation(panne)
       mount()
       await attendreLesBlocs()
-      await relancer('Les chiffres de premier contact et de cadences n’ont pas pu être chargés.',
+      await relancer('Les chiffres de premier contact et de relances n’ont pas pu être chargés.',
         methode, reponseContrat('crm', methode === 'getKpiCadences' ? 'kpi_cadences' : 'kpi_premier_contact'))
       const carte = within(screen.getByTestId('kpi-relances-panel'))
-      expect(await carte.findByText('Cadences complètes')).toBeInTheDocument()
+      expect(await carte.findByText('Relances complètes')).toBeInTheDocument()
     },
   )
 

@@ -20,7 +20,7 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/relancesSuiviM
 }))
 
 import crmApi from '../../api/crmApi'
-import { arreterCadenceAvecMotif } from '../../test/arreterCadenceMotif'
+import { arreterSuiviAvecMotif } from '../../features/crm/relances/arreterSuiviMotif.testkit'
 
 function casaISO(d) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(d)
@@ -43,7 +43,7 @@ describe('RelancesSuiviPage — CAD50 (« Annuler »/« Arrêter » hors fiche)'
     mount()
     await screen.findAllByTestId('relance-etape-row')
 
-    await arreterCadenceAvecMotif(crmApi, ETAPE_MODELE.lead)
+    await arreterSuiviAvecMotif(crmApi, ETAPE_MODELE.lead)
   })
 
   it('une touche « fait » traitée il y a moins de 24h porte « Annuler », qui appelle crmApi.annulerRelanceEtape', async () => {

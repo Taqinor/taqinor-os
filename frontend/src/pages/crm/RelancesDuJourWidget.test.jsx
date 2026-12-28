@@ -215,7 +215,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
       reponseContrat('crm', 'relance_etape_v2', 'exemple_vide'))
     mount()
     await waitFor(() => expect(screen.getByText('Tout est traité pour maintenant.')).toBeInTheDocument())
-    expect(screen.getByText(/Les cadences démarrent seules à l'arrivée d'un lead/))
+    expect(screen.getByText(/Les suivis démarrent seuls à l'arrivée d'un lead/))
       .toBeInTheDocument()
   })
 
@@ -406,7 +406,7 @@ describe('PEM21 (A-13) — la fiche d’exemple ne compte pas dans le cockpit', 
     expect(screen.getByRole('button', { name: /^Tâches\s*0$/ })).toBeInTheDocument()
     // A2-17 — la ligne listée sous des compteurs à 0 est expliquée.
     expect(screen.getByText('Plus votre fiche d’exemple, hors compteurs.')).toBeInTheDocument()
-    expect(screen.queryByText(/Arrêter la cadence/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Arrêter le suivi/)).not.toBeInTheDocument()
   })
 
   it('avec une vraie touche, seule la vraie est comptée', async () => {
@@ -414,7 +414,7 @@ describe('PEM21 (A-13) — la fiche d’exemple ne compte pas dans le cockpit', 
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
     expect(screen.getByRole('button', { name: /^Tout\s*1$/ })).toBeInTheDocument()
-    expect(screen.getAllByText(/Arrêter la cadence/)).toHaveLength(1)
+    expect(screen.getAllByText(/Arrêter le suivi/)).toHaveLength(1)
   })
 })
 

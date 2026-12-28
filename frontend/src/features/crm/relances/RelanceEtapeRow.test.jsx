@@ -329,7 +329,7 @@ describe('CAD84 RelanceEtapeRow — une question qui ne présume pas le canal', 
     ouvrirFait({ ...ETAPE_APRES_DEVIS, message_ouvert_le: null })
     const question = screen.getByTestId('confirmer-sans-ouverture')
     expect(question).toHaveTextContent(
-      'Vous n’avez pas ouvert de message WhatsApp pour cette touche — c’est normal si vous avez appelé à la place.')
+      'Vous n’avez pas ouvert de message WhatsApp pour cette étape — c’est normal si vous avez appelé à la place.')
     expect(question).not.toHaveTextContent(/marquer faite sans avoir ouvert/)
   })
 
@@ -738,7 +738,7 @@ describe('CAD26 RelanceEtapeRow — décaler ou mettre en veille', () => {
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
       ETAPE_APPEL.id, { rappel_le: '2026-10-14', rappel_heure: '09:00', mode: 'veille' }))
     await waitFor(() => expect(toastInfo).toHaveBeenCalledWith(
-      'Dossier en veille : la cadence reprendra à cette même touche.'))
+      'Dossier en veille : le suivi reprendra à cette même étape.'))
   })
 
   // CAD27 — une date passée est REFUSÉE par l'écran (champ borné, message qui

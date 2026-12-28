@@ -453,7 +453,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
       await rafraichirLead(leadId)
       return true
     } catch {
-      toastError('Arrêt de la cadence impossible pour le moment.')
+      toastError('Arrêt du suivi impossible pour le moment.')
       return false
     }
   }
@@ -615,7 +615,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
       )}
 
       {/* `suivi-liste` = le panneau commun que désignent les onglets (axe). */}
-      <Card className="mt-3" data-aide="geste-ouvrir-file-du-jour" id="suivi-liste" role="tabpanel" aria-label="Touches de la période">
+      <Card className="mt-3" data-aide="geste-ouvrir-file-du-jour" id="suivi-liste" role="tabpanel" aria-label="Étapes de la période">
         <CardContent className="pt-4">
           {/* SUIVI-RELOAD — le serveur n'a pas répondu, mais les touches
               affichées restent : on le DIT au lieu de vider l'écran, et on
@@ -625,7 +625,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
               role="status" className="mb-3" data-testid="suivi-pas-a-jour"
               onReessayer={() => charger({ enPlace: true })}
             >
-              Liste non rafraîchie — le serveur n’a pas répondu. Les touches
+              Liste non rafraîchie — le serveur n’a pas répondu. Les étapes
               affichées {lueA
                 ? `sont à jour à ${heureCasa(lueA).replace(':', ' h ')}`
                 : 'datent du dernier chargement réussi'} ; vos gestes
@@ -636,10 +636,10 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             <Spinner />
           ) : erreur ? (
             <BlocPanne onReessayer={() => charger()}>
-              Les touches de la période n’ont pas pu être chargées.
+              Les étapes de la période n’ont pas pu être chargées.
             </BlocPanne>
           ) : groupes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucune touche sur cette période.</p>
+            <p className="text-sm text-muted-foreground">Aucune étape sur cette période.</p>
           ) : (
             <div className="flex flex-col gap-4" data-aide-tete>
               <FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} />

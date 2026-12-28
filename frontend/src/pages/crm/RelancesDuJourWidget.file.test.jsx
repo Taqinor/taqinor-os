@@ -279,7 +279,7 @@ describe('« À faire aujourd\'hui » — le sous-bloc « leads sans cadence » 
     mount()
     await attendreListe()
     expect(await screen.findByTestId('cad99-cadences-echues')).toBeInTheDocument()
-    expect(screen.getByText('1 cadence échue à clore')).toBeInTheDocument()
+    expect(screen.getByText('1 suivi échu à clore')).toBeInTheDocument()
   })
 })
 
@@ -493,7 +493,7 @@ describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
   it('« Arrêter la cadence » envoie le lead et le motif', async () => {
     await ouvrirFile()
     const bloc = ligne(APPEL).closest('li').nextElementSibling
-    fireEvent.click(within(bloc).getByRole('button', { name: 'Arrêter la cadence' }))
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Arrêter le suivi' }))
     fireEvent.change(screen.getByTestId('cad50-arreter-motif'), { target: { value: 'Client injoignable' } })
     fireEvent.click(within(bloc).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.arreterCadence)
