@@ -1,96 +1,155 @@
-// Nouveau fichier car : composants neufs (signes du suivi, montés par un lot suivant).
-import { describe, it, expect, afterEach, vi } from 'vitest'
-import { cleanup, render, screen, fireEvent } from '@testing-library/react'
+// Nouveau fichier car : les signes communs de la maquette sont des composants neufs
+// (features/crm/signes/), sans test existant à étendre.
+import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
 import PastilleRetard, { SEUIL_RETARD_FORT } from './PastilleRetard'
-import SigneEtat from './SigneEtat'
-import RondPersonne from './RondPersonne'
-import PastilleFiltre from '../relances/PastilleFiltre'
-
-afterEach(cleanup)
-
-describe('Pastille de retard', () => {
-  it.each([0, undefined, null])('sans retard (%s) : rien', (jours) => {
+import RondPersonne, { Responsable } from './RondPersonne'
+describe('PastilleRetard', () => {
+  it.each([0, null, undefined, 1.5, 4.5, NaN, '3'])('ne montre rien à %s', (jours) => {
     const { container } = render(<PastilleRetard jours={jours} />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it.each([
-    [1, '1 jour ouvré de retard', false],
-    [4, '4 jours ouvrés de retard', false],
-    [5, '5 jours ouvrés de retard', true],
-    [12, '12 jours ouvrés de retard', true],
-  ])('%s : « j » à l’écran, nom lu en entier, forte dès le seuil', (jours, nom, fort) => {
-    const { container } = render(<PastilleRetard jours={jours} />)
+    [1, false, 'En retard de 1 jour ouvré'],
+    [4, false, 'En retard de 4 jours ouvrés'],
+    [5, true, 'En retard de 5 jours ouvrés'],
+    [12, true, 'En retard de 12 jours ouvrés'],
+  ])('%s jours : chiffre du serveur, soutenue = %s', (jours, fort, phrase) => {
+    render(<PastilleRetard jours={jours} />)
+    const pastille = screen.getByTitle(phrase)
     expect(screen.getByText(`${jours} j`)).toHaveAttribute('aria-hidden', 'true')
-    expect(screen.getByText(nom)).toHaveClass('sr-only')
-    expect(container.firstChild.classList.contains('cs-retard--fort')).toBe(fort)
+    expect(screen.getByText(phrase)).toHaveClass('sr-only')
+    expect(pastille.classList.contains('sg-jr-fort')).toBe(fort)
   })
 
-  it('le seuil des vieux retards est de cinq jours ouvrés', () => {
+  it('le seuil est de 5 jours ouvrés', () => {
     expect(SEUIL_RETARD_FORT).toBe(5)
   })
 })
 
-describe('Signe d’état', () => {
-  it.each([
-    ['regler', 'à régler'],
-    ['surveiller', 'à surveiller'],
-    ['ok', 'tout va bien'],
-  ])('%s : toujours avec le mot, et sa propre forme', (etat, mot) => {
-    render(<SigneEtat etat={etat} />)
-    expect(screen.getByText(mot)).toHaveClass(`cs-signe--${etat}`)
+// Contraste WCAG et teinte (degrés) d'une couleur `#rrggbb`.
+const canaux = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+const clarte = (hex) => canaux(hex)
+  .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  .reduce((somme, c, i) => somme + c * [0.2126, 0.7152, 0.0722][i], 0)
+const contraste = (a, b) => (Math.max(clarte(a), clarte(b)) + 0.05) / (Math.min(clarte(a), clarte(b)) + 0.05)
+const teinte = (hex) => {
+  const [r, v, b] = canaux(hex)
+  const max = Math.max(r, v, b)
+  const d = max - Math.min(r, v, b)
+  if (!d) return null
+  let h = (r - v) / d + 4
+  if (max === r) h = ((v - b) / d) % 6
+  else if (max === v) h = (b - r) / d + 2
+  return (h * 60 + 360) % 360
+}
+
+describe('RondPersonne', () => {
+  const couleurs = (nom) => {
+    const { container, unmount } = render(<RondPersonne nom={nom} />)
+    const { background, color } = container.firstChild.style
+    unmount()
+    return `${background}|${color}`
+  }
+
+  const paires = () => new Set(['Ab', 'Ac', 'Ad', 'Ae', 'Af', 'Ag', 'Ah', 'Ai', 'Aj', 'Ak', 'Al', 'Am'].map(couleurs))
+  const enHex = (rgb) => `#${rgb.match(/\d+/g).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`
+
+  it('le même nom rend la même paire de couleurs', () => {
+    expect(couleurs('Yasmine Exemple')).toBe(couleurs('Yasmine Exemple'))
+    expect(paires().size).toBeGreaterThan(1)
   })
 
-  it('un texte précis remplace le mot ; un état inconnu n’écrit rien', () => {
-    render(<SigneEtat etat="regler">3 points à voir</SigneEtat>)
-    expect(screen.getByText('3 points à voir')).toHaveClass('cs-signe--regler')
-    cleanup()
-    const { container } = render(<SigneEtat etat="toString" />)
-    expect(container).toBeEmptyDOMElement()
+  it('six paires au plus, lisibles à 4,5 pour 1, ni rouge du retard ni vert de « gagné »', () => {
+    expect(paires().size).toBeLessThanOrEqual(6)
+    paires().forEach((paire) => {
+      const [fond, texte] = paire.split('|').map(enHex)
+      expect(contraste(fond, texte)).toBeGreaterThanOrEqual(4.5)
+      for (const t of [teinte(fond), teinte(texte)]) {
+        expect(t > 22 && t < 345).toBe(true)
+        expect(t > 90 && t < 180).toBe(false)
+      }
+    })
   })
-})
 
-describe('Rond de personne', () => {
+  it('écrit les initiales des lettres, le nom au survol et au lecteur d’écran', () => {
+    render(<RondPersonne nom="Omar (Démonstration)" />)
+    const rond = screen.getByRole('img', { name: 'Omar (Démonstration)' })
+    expect(rond.textContent).toBe('O')
+    expect(rond).toHaveAttribute('title', 'Omar (Démonstration)')
+  })
+
   it.each([
-    ['Client Test', 'C'],
-    ['de Test Client', 'T'],
-    ['commerciale.test', 'C'],
-    ['زبون', 'ز'],
-  ])('%s : une seule initiale %s, nom entier lu', (nom, attendu) => {
+    ['de la Tour Fatima', 'TF'],
+    ['عميل تجريبي', 'ع'],
+  ])('« %s » : initiales selon la règle commune, « %s »', (nom, attendu) => {
+    const { container } = render(<RondPersonne nom={nom} />)
+    expect(container.firstChild).toHaveTextContent(attendu, { normalizeWhitespace: true })
+    expect(container.firstChild.textContent).toBe(attendu)
+  })
+
+  it.each([[1, 'T'], [2, 'TF']])('lettres = %s : « %s »', (lettres, attendu) => {
+    const { container } = render(<RondPersonne nom="de la Tour Fatima" lettres={lettres} />)
+    expect(container.firstChild.textContent).toBe(attendu)
+  })
+
+  it('compte arrêté : rond grisé, « compte inactif » dit en plus du nom', () => {
+    render(<RondPersonne nom="Salma Fictive" arrete />)
+    const rond = screen.getByRole('img', { name: 'Salma Fictive, compte inactif' })
+    expect(rond).toHaveClass('sg-rond-arrete')
+    expect(rond).toHaveAttribute('title', 'Salma Fictive, compte inactif')
+    expect(rond.style.background).toBe('')
+  })
+
+  it('compte arrêté et nom écrit à côté : « compte inactif » reste dit', () => {
+    render(<RondPersonne nom="Salma Fictive" arrete muet />)
+    expect(screen.getByRole('img', { name: 'compte inactif' })).toHaveClass('sg-rond-arrete')
+  })
+
+  it.each(['', '   ', null, undefined])('personne non désignée (%s) : rond pointillé « ? »', (nom) => {
     render(<RondPersonne nom={nom} />)
-    expect(screen.getByRole('img', { name: nom }).textContent).toBe(attendu)
+    const rond = screen.getByRole('img', { name: 'Personne non désignée' })
+    expect(rond).toHaveClass('sg-rond-vide')
+    expect(rond).toHaveAttribute('title', 'Personne non désignée')
+    expect(rond.textContent).toBe('?')
+    expect(rond.style.background).toBe('')
   })
 
-  it('32 px par défaut, 28 px sur demande (liste d’équipe)', () => {
-    render(<RondPersonne nom="Client Test" />)
-    expect(screen.getByRole('img')).not.toHaveClass('cs-rond--28')
-    cleanup()
-    render(<RondPersonne nom="Client Test" taille={28} />)
-    expect(screen.getByRole('img')).toHaveClass('cs-rond--28')
+  it.each([24, 26, 28, 32, 40])('taille %s : diamètre en px', (taille) => {
+    const { container } = render(<RondPersonne nom="Salma Fictive" taille={taille} />)
+    expect(container.firstChild.style.width).toBe(`${taille}px`)
+    expect(container.firstChild.style.height).toBe(`${taille}px`)
   })
 
-  it('sans nom : « ? » en pointillé ; décoratif : non lu', () => {
-    render(<RondPersonne />)
-    expect(screen.getByRole('img', { name: 'Personne non désignée' })).toHaveClass('cs-rond--vide')
-    cleanup()
-    render(<RondPersonne nom="Client Test" decoratif />)
-    expect(screen.queryByRole('img')).toBeNull()
+  it('se tait quand le nom est déjà écrit à côté', () => {
+    const { container } = render(<RondPersonne nom="Salma Fictive" muet />)
+    expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')
   })
 })
 
-describe('Pastille de filtre', () => {
-  it('le compte est à côté du mot, le choix est annoncé, le clic remonte', () => {
-    const choisir = vi.fn()
-    render(<PastilleFiltre actif compte={0} onClick={choisir}>Appels</PastilleFiltre>)
-    const bouton = screen.getByRole('button', { name: /Appels/ })
-    expect(bouton).toHaveTextContent('Appels0')
-    expect(bouton).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(bouton)
-    expect(choisir).toHaveBeenCalledTimes(1)
+describe('Responsable', () => {
+  const rond = (moi) => {
+    const { container, unmount } = render(<Responsable nom="compte.un" moi={moi} />)
+    const classes = [...container.querySelector('.sg-rond').classList]
+    unmount()
+    return classes
+  }
+
+  it('le même responsable est « moi » pour un compte, pâle pour l’autre', () => {
+    expect(rond('compte.un')).toContain('sg-rond-moi')
+    expect(rond('compte.deux')).toContain('sg-rond-autre')
+    expect(rond(undefined)).toContain('sg-rond-autre')
   })
 
-  it('sans compte servi, aucun chiffre ; non choisie par défaut', () => {
-    render(<PastilleFiltre>Tout</PastilleFiltre>)
-    expect(screen.getByRole('button', { name: 'Tout' })).toHaveAttribute('aria-pressed', 'false')
+  it('écrit le nom à côté du rond et au survol', () => {
+    render(<Responsable nom="compte.un" moi="compte.deux" />)
+    expect(screen.getByText('compte.un')).toHaveClass('sg-resp-nom')
+    expect(screen.getByTitle('compte.un')).toBeInTheDocument()
+  })
+
+  it.each([null, '', undefined])('sans responsable (%s), le dit en toutes lettres', (nom) => {
+    render(<Responsable nom={nom} moi="compte.un" />)
+    expect(screen.getByText('Sans responsable')).not.toHaveClass('sg-resp-nom')
   })
 })
