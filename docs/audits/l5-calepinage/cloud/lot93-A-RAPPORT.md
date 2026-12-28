@@ -27,6 +27,8 @@ python manage.py lister_calepinages_chaud_de_pose > calepinages_chaud_de_pose.cs
 - Toute écriture est refusée. Le total par société sort sur la sortie d'erreur, avec les « non jugés » : leur météo n'est pas en cache, la liste est alors incomplète. `--reseau` autorise à la demander à PVGIS, en panne le 28/12. `--company-id <id>` : une seule société.
 - La commande a besoin du code neuf : à lancer sur l'ERP d'essai avec une copie récente de la base, ou en production sans exposer la version.
 
+**Tests :** rouges avant (2 cas à plat jugés conformes), verts après : 33 sur 33 dans les deux fichiers touchés, dont la liste et le devis signé. Suite complète de `calepinage` en cours au moment de cette poussée ; ses résultats suivront ici. `core` et deux fichiers de `ventes` : 3 813 joués, 4 rouges dans `core`, les mêmes sans mon code (base d'essai ancienne, générateur d'application).
+
 ## J1-c : le câblage fait à la main n'est pas lu (cause établie, rien corrigé)
 
 **Cause, ANTÉRIEURE :** `chaines.py::_chainage` écrit « panneaux par chaîne » d'après les chaînes automatiques. La simulation (tension d'entrée de l'onduleur, perte dans les câbles continus, rendement de l'onduleur) lit ce nombre. Les contrôles de tension et de courant jugent aussi l'automatique ; seul le ratio DC/AC suit déjà le câblage réel. Le contrôle électrique, lui, lit le câblage à la main : d'où deux réponses.
