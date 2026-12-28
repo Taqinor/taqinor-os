@@ -434,10 +434,16 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(modePresentation).toHaveBeenCalledWith(true, expect.objectContaining({
-      vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.82, largeurMax: 0.84 }),
+      vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMax: 0.84 }),
     })))
     // ACAL1839 — la zone libre est MESURÉE à chaque cadrage : au téléphone, le corps couvre le bas de la carte.
     const cadrage = modePresentation.mock.calls[0][1].cadrage
+    // L94 — la largeur tenue au téléphone DEBOUT cède quand il est tourné (relu à chaque cadrage) : couché, le pied de la maison se voit.
+    vi.stubGlobal('innerWidth', 390); vi.stubGlobal('innerHeight', 844)
+    expect(cadrage.largeurMin).toBe(0.82)
+    vi.stubGlobal('innerWidth', 844); vi.stubGlobal('innerHeight', 390)
+    expect(cadrage.largeurMin).toBe(0)
+    vi.unstubAllGlobals()
     const boite = (top, left, width, height) => ({ top, left, width, height, bottom: top + height, right: left + width, x: left, y: top })
     const carteEl = document.getElementById('rp9-map')
     const corps = screen.getByTestId('cal-vue-client')
