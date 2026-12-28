@@ -1,4 +1,33 @@
-À JUGER : tête de la branche. **L1 à L5 traités ; L1, qui retenait ACAL2148, est corrigé à la cause.** L1, L2 et L93F-20 restent à revoir sur tes dossiers : je n'ai ni 1033, ni 1023, ni 1021 ici. J1-a, J1-c et le plan de J3 étaient déjà poussés, plus bas.
+**PARQUÉ, ROUGE : ne pas fusionner.** Lire le point d'arrêt du rapport de `lot93/cloud-a-serveur`. Le texte ci-dessous a été écrit avant la découverte des 31 rouges.
+
+À JUGER : tête de la branche. **Nouveau : la décision « Aligner l'automatique » est construite.** L1 à L5 étaient déjà poussés (`9ac2cd5716`), après ton message. J1-c attend son lot : rien construit.
+
+## « Aligner l'automatique » (D-ACAL-414, suite du 28/12)
+
+Défaut ANTÉRIEUR au lot 93. La composition automatique et le refus « chaîne trop courte » lisent maintenant la température de la pose réelle, comme le contrôle.
+
+| 16 panneaux à plat, onduleur à 140 V, 4 entrées, air à 35 °C | Avant | Après |
+|---|---|---|
+| Chaînes proposées | 4 + 4 + 4 + 4, mises en alerte par le contrôle | **6 + 5 + 5, conforme** |
+| Chaîne de 4 câblée à la main | acceptée, puis en alerte | refusée : minimum 5 panneaux à 102 °C |
+| Les mêmes panneaux sur châssis | 4 + 4 + 4 + 4 | inchangé |
+
+- **Dossiers déjà enregistrés :** ils gardent leurs chaînes. Ils passent à la règle quand on change la pose, le module, l'onduleur, l'optimiseur, le nombre d'onduleurs ou la longueur forcée, ou par « Raccorder automatiquement ». Ce bouton ne marque pas un dossier dont les chaînes ne bougeraient pas : sa simulation reste à jour.
+- **Jamais un panneau débranché :** si la règle neuve laissait des panneaux hors chaîne (8 panneaux ici : 5 + 3 impossible), l'automatique garde 4 + 4 et l'alerte reste. Une longueur forcée par la personne est aussi gardée.
+- **Migration 0048**, une colonne ajoutée, vide pour tout l'existant. À passer sur l'ERP d'essai.
+- **Commande `lister_calepinages_chaud_de_pose` :** deux colonnes de plus, `panneaux_par_chaine_recompose` (à lire à côté de `panneaux_par_chaine`) et `alerte_apres_recomposition` (oui / non). Elle n'écrit toujours rien, et ne liste que les dossiers qui passent en alerte.
+
+**Chiffres et devis envoyés ou signés :** à la mise en ligne, aucun chiffre ne change. Quand quelqu'un recompose un dossier, sa simulation est refaite et sa production peut bouger avec les chaînes. Un devis envoyé garde ses chiffres rangés ; un devis signé garde ses chaînes.
+
+**Deux limites :**
+- L'onduleur changé seulement sur le devis ne fait pas passer un ancien dossier à la règle, tant que personne ne touche au calepinage.
+- Le choix de l'onduleur par le devis juge toujours les chaînes à la température du site. Je n'y ai pas touché.
+
+**Tests :** trois nouveaux, rouges sans la règle. Suite entière : 31 rouges de plus, non résolus.
+
+---
+
+**L1, qui retenait ACAL2148, est corrigé à la cause.** L1, L2 et L93F-20 restent à revoir sur tes dossiers : je n'ai ni 1033, ni 1023, ni 1021 ici.
 
 **Aucun chiffre servi à un client ne change** (PDF du devis, page client, envoyés ou signés). L2 change ce que l'ÉDITEUR affiche, pour qu'il dise le chiffre du PDF.
 
@@ -75,7 +104,7 @@ ANTÉRIEUR au lot 93. La règle lit maintenant la même table que la simulation 
 - **Ce qui suit la règle :** la ligne « Tension des chaînes par forte chaleur », le tableau des chaînes et l'alerte du contrôle électrique. Un toit à deux poses juge chaque chaîne à la sienne.
 - **Le contrôle de démarrage suit aussi.** Il lit la même tension ; le laisser à 66 °C aurait donné deux tensions pour une chaîne. La liste dit quel seuil est franchi.
 - **Ce qui ne bouge pas :** une température saisie à la main, un site sans météo. Une pose sans ligne dans la table prend la fiche du panneau, comme en simulation. La règle reste une alerte, jamais un blocage.
-- **À savoir :** la composition automatique et le refus « chaîne trop courte » d'un câblage à la main restent à 66 °C. L'automatique peut donc encore proposer 4 panneaux et le contrôle les mettre en alerte. Les aligner changerait des chaînes déjà posées : je ne l'ai pas fait.
+- **Depuis, la composition automatique et le refus « chaîne trop courte » suivent aussi** : voir « Aligner l'automatique », en tête.
 
 **Devis déjà envoyé :** son PDF et sa page client ne changent pas, ils ne lisent pas cette règle. Un rapport d'étude déjà remis reste rangé tel quel ; il se dira « périmé », et le redemander donnera « à vérifier » au lieu de « conforme ». C'est vrai aussi d'un dossier qui reste conforme, car la température écrite change.
 **Devis signé :** rien ne change, écran et rapport compris (`garde_ce_qui_est_signe`).
