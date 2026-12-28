@@ -31,13 +31,12 @@ Image 08 : sous une recherche, les vues ne montrent volontairement aucun nombre,
 
 ## Écarts restants
 
-- Tableau : noms et villes coupés pour loger « Actions », « Suivi par » réduit aux initiales, 14 lignes entières au lieu de 17.
-- Tableau et téléphone : sur un rappel dépassé, la date prend la place et l'action est coupée (« Rapp… »).
-- Tableau : « Dernier contact » reste un tiret (la liste ne sert aucune date), le pied garde « Grouper ».
+- Tableau : « Suivi par » réduit aux initiales ; 14 lignes entières à 1440 au lieu de 17 ; un rappel dépassé passe sur deux rangs (action, puis date : ligne de 46 px au lieu de 38). À 1366, « Karim Illustratif-Benexemple » est coupé (nom complet en infobulle).
+- Tableau : le pied garde « Grouper ». Si l'utilisateur ajoute « Dernier contact », la colonne reste un tiret (la liste ne sert aucune date) et, à 1366, des noms et des villes sont coupés.
 - En-tête : ni « Ctrl K » ni « Tout est à jour ».
 - Rangée de vues : « Plus tard » et « Mes leads » passent dans « Autres listes ».
-- Par étape : 3 ou 4 cartes entières par colonne au lieu de 5 ; des lignes passent à la ligne ou sont abrégées ; « Aujourd'hui » sans point bleu.
-- Téléphone : 4 leads entiers au lieu de 8 ; « × » et « ⋯ » sous WhatsApp et Appeler ; bouton flottant « Nouveau lead ».
+- Par étape : 3 ou 4 cartes entières par colonne au lieu de 5 ; colonnes plus étroites, donc l'action passe sous la pastille (entière, sur une ligne), « Aujourd'hui » peut faire de même et la ligne ville · type · kWc est parfois abrégée.
+- Téléphone : 5 leads entiers au lieu de 8 (lignes de 75 à 77 px ; la place restante est prise par l'en-tête de l'ERP, la barre d'onglets et la réserve du bouton flottant « Nouveau lead »).
 - Filtres : la maquette liste des rubriques à sous-menus, le construit montre cinq champs et « Plus de filtres ».
 
 ## Dépendances

@@ -7,10 +7,10 @@ serveur ni sur un vrai téléphone. Images côte à côte : `captures-liste/` (d
 
 | Écran | Taille | Verdict | Ce qui diffère encore |
 |---|---|---|---|
-| Liste en tableau | 1440 × 900 | PROCHE | Coque de l'ERP et colonne « Actions » (voulus). Pour loger « Actions » : noms longs et villes coupés, « Suivi par » réduit aux initiales. À l'ordinateur, au repos, seul « × » se voit : « Devis auto », « Archiver » et « ⋯ » apparaissent au survol de la ligne ou au clavier (règle commune `.calm-list`, `styles/deploy/03-ui-base.css`, inchangée). « Ctrl K » et « Tout est à jour · 08:41 » ne sont pas posés. Le pied garde « Grouper » et « Colonnes ». Le nombre de fiches masquées et le nombre de jours de retard attendent le serveur. Sur un rappel dépassé, la date fait couper l'action (tableau et téléphone). |
+| Liste en tableau | 1440 × 900 | PROCHE | Coque de l'ERP et colonne « Actions » (voulus). « Dernier contact » n'est plus affichée d'emblée (voulu). « Suivi par » réduit aux initiales ; à 1366 le nom le plus long est coupé (infobulle). À l'ordinateur, au repos, seul « × » se voit : « Devis auto », « Archiver » et « ⋯ » apparaissent au survol de la ligne ou au clavier (règle commune `.calm-list`, `styles/deploy/03-ui-base.css`, inchangée). « Ctrl K » et « Tout est à jour · 08:41 » ne sont pas posés. Le pied garde « Grouper » et « Colonnes ». Le nombre de fiches masquées et le nombre de jours de retard attendent le serveur. Un rappel dépassé montre l'action en entier puis la date, sur deux rangs au tableau. |
 | Rangée de vues | 1440 × 900 | PROCHE | Les nombres ne s'affichent que si la liste est lue en entier. Une seule ligne, rien de coupé à 1440 et 1366, menu ouvert ou réduit (mesuré sur 8 états de filtres). Ce qui manque de place passe dans « Autres listes » : « Plus tard », « Mes leads » et « Archivés » menu ouvert, « Archivés » menu réduit ; la liste active reste dans la rangée. La maquette n'a pas de bouton « Archivés » dans la rangée. |
-| Par étape (kanban) | 1440 × 900 | PROCHE | Voir les mesures ci-dessous. Colonnes plus étroites (menu de l'ERP) : des lignes passent à la ligne ou sont abrégées. Le nombre de jours de retard s'affiche quand le serveur le sert ; un rappel dépassé garde sa date. « Aujourd'hui » s'écrit sans point bleu et peut passer à la ligne. |
-| Liste au téléphone | 390 × 844 | PROCHE | 4 leads entiers au lieu de 8 : en-tête de l'ERP, barre d'onglets, bouton flottant « Nouveau lead » et lignes de 93 px. |
+| Par étape (kanban) | 1440 × 900 | PROCHE | Voir les mesures ci-dessous. Colonnes plus étroites (menu de l'ERP) : l'action, entière, passe sous la pastille ; la ligne ville · type · kWc est parfois abrégée. Le nombre de jours de retard s'affiche quand le serveur le sert ; un rappel dépassé garde sa date. |
+| Liste au téléphone | 390 × 844 | PROCHE | 5 leads entiers au lieu de 8 (lignes de 75 à 77 px) : en-tête de l'ERP, barre d'onglets et réserve du bouton flottant « Nouveau lead ». |
 | Barre de sélection | 1440 × 900 | PROCHE | Elle remplace les filtres. À 390 elle tient sur deux lignes (104 px au lieu de 141) : compte et « Annuler », puis Responsable, Étape, Archiver et « ⋯ », qui contient Exporter Excel et les autres gestes. La maquette ne montre pas de sélection. |
 | Panneau de filtres | 1440 × 900 | PROCHE | La maquette liste des rubriques à sous-menus ; le construit montre cinq champs et « Plus de filtres ». |
 | Création courte | 1440 × 900 | ÉLOIGNÉ | La maquette n'a que l'entrée « Saisie express » de son menu « ⋯ », pas de formulaire : rien à comparer. |
@@ -18,17 +18,17 @@ serveur ni sur un vrai téléphone. Images côte à côte : `captures-liste/` (d
 ## Mesures dans la coque actuelle de l'ERP
 
 Le menu et le bandeau de l'ERP sont gardés : les limites de hauteur du cahier se lisent dans cette coque.
-Mesuré par script, données inventées, deux cartes portant « Devis expiré », aucune « Rappel demandé » : une telle fiche ajoute une ligne à sa carte, porte sa ligne du tableau à 41 px et celle du téléphone à 93 ou 95 px.
+Mesuré par script, données inventées, deux cartes portant « Devis expiré », aucune « Rappel demandé » (une telle fiche ajoute une ligne à sa carte et à sa ligne). Un rappel dépassé porte sa ligne du tableau à 46 px.
 
 | Mesure | 1440 × 900 | 1366 × 768 | 390 × 844 |
 |---|---|---|---|
-| Haut de la première carte « Par étape » (px) | 283 | 275 | 378 |
-| Cartes entières par colonne (quatre colonnes) | 4, 4, 4, 5 | 4, 4, 3, 4 | 3 |
-| Lignes entières du tableau | 14 (38 px) | 11 (38 px) | sans objet |
-| Leads entiers au téléphone | sans objet | sans objet | 4 (93 px ; 5 à 75 px sans « Actions ») |
+| Haut de la première carte « Par étape » (px) | 283 | 275 | 378 (non remesuré) |
+| Cartes entières par colonne (quatre colonnes) | 4, 4, 3, 4 | 3, 3, 3, 3 | 3 (non remesuré) |
+| Lignes entières du tableau | 14 (38 et 46 px) | 10 (38 et 46 px) | sans objet |
+| Leads entiers au téléphone | sans objet | sans objet | 5 (75 à 77 px) |
 | Défilement latéral | 0 | 0 | 0 |
 
-Au tableau, les neuf colonnes et « Actions » tiennent sans défilement latéral. Sous 1440 px, l'icône d'appel à
+Au tableau, les colonnes par défaut et « Actions » tiennent sans défilement latéral. Sous 1440 px, l'icône d'appel à
 côté du numéro est retirée tant que « Actions » est affichée ; le numéro reste le lien d'appel.
 
 ## Où se retrouve ce qui a quitté la carte
@@ -55,7 +55,9 @@ colonnes ne s'affichent pas (`views/LigneLead.jsx:513`). Chemins sous `frontend/
 - Aucun nombre n'est écrit tant que la liste n'est pas lue en entier.
 - Le nom d'un lead est un lien (nouvel onglet possible). Cocher des lignes remplace les filtres par les actions de masse.
 - Un lead « Ne plus contacter » est marqué sur la ligne et la carte ; WhatsApp n'y est plus proposé, Appeler reste.
-- La colonne « Actions » est affichée d'emblée : « × » (Marquer perdu) est sur la ligne ; à l'ordinateur le menu « ⋯ » apparaît au survol, au téléphone il est toujours là ; « Colonnes » permet de masquer le tout.
+- La colonne « Actions » est affichée d'emblée : à l'ordinateur « × » (Marquer perdu) est sur la ligne et le menu « ⋯ » apparaît au survol ; au téléphone, WhatsApp, Appeler et « ⋯ » sont sur un seul rang et « Marquer perdu » est dans « ⋯ » ; « Colonnes » permet de masquer la colonne.
+- « Dernier contact » n'est plus affichée d'emblée ; « Colonnes » permet de l'ajouter.
+- Un rappel dépassé montre d'abord l'action, en entier, puis la date courte (« 22 déc. »).
 - La carte « Par étape » redit « Devis expiré ».
 - Le liseré rouge d'une carte dit, au survol et au lecteur d'écran, depuis combien de jours la fiche stagne.
 - Kanban : en faisant défiler, les titres de colonne restent lisibles, les cartes passent dessous.
