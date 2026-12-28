@@ -528,6 +528,9 @@ span.cs-action__forme::before { content: none; }
 .crm-jetons .cs-ligne__exemple { flex: none; border: 1px dashed currentColor; border-radius: 999px; padding: 0 6px; font-size: 12px; }
 .cs-ligne__quand { float: right; margin-left: 12px; font-size: var(--t-13); line-height: 18px; color: var(--texte-2); white-space: nowrap; }
 .cs-ligne__phrase { display: block; width: 100%; text-align: left; font-size: var(--t-13); line-height: 17px; color: var(--texte-2); overflow-wrap: anywhere; }
+/* La phrase tient sur DEUX lignes au plus, à toute largeur : entière une fois la ligne ouverte, et
+   toujours dans le nom lu du bouton. */
+.cs-ligne__phrase[aria-expanded='false'] .cs-ligne__coupe { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .cs-ligne__dessous { margin: 0; padding: 0 0 8px; list-style: none; }
 .cs-depliee { display: grid; gap: 4px; padding: 0 0 8px; }
 .cs-depliee__numero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
@@ -561,9 +564,7 @@ span.cs-action__forme::before { content: none; }
   .cs-ligne__rang { display: block; position: relative; padding: 2px 0; }
   .cs-geste { min-height: var(--cible); padding: 0; }
   .cs-plus { position: absolute; right: -4px; top: 2px; }
-  /* Nom et heure ENTIERS, puis la phrase sur DEUX lignes au plus (entière une fois la ligne ouverte, et
-     toujours dans le nom lu du bouton), puis les gestes. Tout le bloc de texte déplie la ligne. */
-  .cs-ligne__phrase[aria-expanded='false'] .cs-ligne__coupe { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  /* Nom et heure ENTIERS, puis la phrase, puis les gestes. Tout le bloc de texte déplie la ligne. */
   .cs-ligne__texte { position: relative; min-height: var(--cible); }
   .cs-ligne__tete { display: flex; align-items: baseline; gap: 8px; padding-right: 40px; }
   .cs-ligne__nom { flex: 0 1 auto; min-width: 0; }

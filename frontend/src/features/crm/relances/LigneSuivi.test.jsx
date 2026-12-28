@@ -55,9 +55,9 @@ describe('LigneSuivi — la ligne au repos', () => {
   })
 })
 
-/* SE13 — au téléphone la hauteur d'une ligne est bornée PAR CONSTRUCTION : phrase coupée à deux lignes tant que
-   la ligne est fermée. jsdom ne mesure rien : la hauteur réelle se vérifie au navigateur. */
-describe('LigneSuivi — la phrase longue au téléphone', () => {
+/* SE13 — la hauteur d'une ligne est bornée PAR CONSTRUCTION : phrase coupée à deux lignes tant que
+   la ligne est fermée, à toute largeur. jsdom ne mesure rien : la hauteur réelle se vérifie au navigateur. */
+describe('LigneSuivi — la phrase longue', () => {
   const PHRASE = 'Rappeler le client au sujet de son devis et de la visite technique. '.repeat(3).trim()
   const NOM = 'Abderrahmane Bennani-Lahlou Essaidi Filsx'
 
@@ -70,8 +70,8 @@ describe('LigneSuivi — la phrase longue au téléphone', () => {
     fireEvent.click(bouton)
     expect(bouton).toHaveAttribute('aria-expanded', 'true')
     const css = readFileSync(resolve(cwd(), 'src/styles/lead/suivi.css'), 'utf8')
-    const telephone = css.slice(css.indexOf('@container zone (max-width: 639px)'))
-    expect(telephone).toMatch(/\.cs-ligne__phrase\[aria-expanded='false'\] \.cs-ligne__coupe \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/)
+    // En début de ligne : la règle n'est sous aucune requête de largeur.
+    expect(css).toMatch(/^\.cs-ligne__phrase\[aria-expanded='false'\] \.cs-ligne__coupe \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/m)
     expect(css).not.toMatch(/\.cs-ligne__nom[^{]*\{[^}]*(line-clamp|ellipsis|nowrap)/)
   })
 })
