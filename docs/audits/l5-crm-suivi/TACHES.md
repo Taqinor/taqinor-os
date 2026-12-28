@@ -935,7 +935,7 @@ Dépend de : SE02. La PR 1752 a changé quelques lignes de `ControleSuiviPanel.j
 
 Dépend de : SE02. La PR 1752 a changé quatre endroits de `RelancesDuJourWidget.jsx` : repartir de `origin/main`.
 
-- [ ] **L5S-120** Sortir la logique de la file du cockpit. (SE07 · RANGEMENT · S-16 · S-35 · S-53)
+- [x] **L5S-120** Sortir la logique de la file du cockpit. (SE07 · RANGEMENT · S-16 · S-35 · S-53)
   Fichiers : `relances/useFileSuivi.js` (neuf), `pages/RelancesDuJourWidget.jsx`.
   À faire : `charger`, `traiter`, `annulerTouche` et `arreterCadenceLead` deviennent `useFileSuivi()`. Aucun changement de comportement, le délai d'une seconde compris.
   Fini quand : contrôle R ; les cinq suites `RelancesDuJourWidget*.test.jsx` vertes sans modification. Preuve : test écran, `npx vitest run src/pages/crm`.
@@ -944,17 +944,17 @@ Dépend de : SE02. La PR 1752 a changé quatre endroits de `RelancesDuJourWidget
 
 Dépend de : SE05. Lot à part (SS-15). `git grep` du nom avant chaque retrait, sortie collée dans la PR.
 
-- [ ] **L5S-121** Retirer les propriétés et arguments jamais lus. (SE08 · NETTOYAGE · SS-15)
+- [x] **L5S-121** Retirer les propriétés et arguments jamais lus. (SE08 · NETTOYAGE · SS-15)
   Fichiers : `pages/CockpitEquipePage.jsx`, `relances/fusionSuivi.js`, `pages/RelancesSuiviPage.jsx`.
   À faire : La propriété `equipeId` de `NomMembre` et le second argument de `estEnRetard`.
   Fini quand : les suites de ces deux fichiers sont vertes sans modification ; rien ne change à l'écran. Preuve : test écran, `npx vitest run src/pages/crm/CockpitEquipePage.test.jsx src/pages/crm/RelancesSuiviPage.test.jsx`.
   Attention : ne pas retirer la liste « Type de visite » de `PlanifierVisiteModal.jsx` : elle règle la durée proposée (60, 90 ou 120 minutes), deux tests le prouvent.
-- [ ] **L5S-122** Trancher les exports lus par des tests seulement. (SE08 · NETTOYAGE · SS-15)
+- [x] **L5S-122** Trancher les exports lus par des tests seulement. (SE08 · NETTOYAGE · SS-15)
   Fichiers : `pages/controleSuiviTexte.js`, `pages/controleSuiviTexte.test.js`, `relances/appelGuidance.js`, `relances/appelGuidance.test.mjs`.
   À faire : Retirer `typeDeLaTable`, `familleType`, `typeEstTache` et `BUDGET_APPEL_1` : seuls les tests les lisent. Les tests lisent `PARCOURS` et `ORDRE_APPEL_1.length`.
   Fini quand : ces quatre noms sont absents de `git grep` ; suites vertes, aucune valeur attendue changée. Preuve : test écran, `npx vitest run src/features/crm/relances src/pages/crm`.
   Attention : garder quatre noms : `gestes` (`parcours.js`, SE13 le lit), `codesConnus` (`suite.js`, preuve que chaque code a sa phrase), `ISSUES_APPEL` et `texteAccroche` (lus dans `appelGuidance.js` lui-même).
-- [ ] **L5S-123** Retirer l'ancien chemin de la fenêtre de message. (SE08 · NETTOYAGE · SS-15 · S-28)
+- [x] **L5S-123** Retirer l'ancien chemin de la fenêtre de message. (SE08 · NETTOYAGE · SS-15 · S-28)
   Fichiers : `pages/ToucheMessageDialog.jsx`, `pages/ToucheMessageDialog.mry14.test.jsx`, `relances/ToucheMessageDialog.test.jsx`.
   À faire : Le fichier de `pages/` ne fait que ré-exporter celui de `relances/`. Déplacer ses tests dans la suite existante, corriger les imports, puis le retirer.
   Fini quand : aucun import de `pages/crm/ToucheMessageDialog` ne reste ; tous les cas de test déplacés passent. Preuve : test écran, `npx vitest run src/features/crm/relances/ToucheMessageDialog.test.jsx`.
@@ -977,15 +977,15 @@ Dépend de : SE07. Défaut prouvé : après chaque geste, la file entière est r
 
 Dépend de : SE02. Défaut prouvé : la file, la vue d'équipe et les chiffres disent « Indisponible » sans rien proposer ; la chaîne commerciale disparaît.
 
-- [ ] **L5S-126** Offrir « Réessayer » sur un premier chargement raté. (SE10 · DÉFAUT · EX-41 · SS-12)
+- [x] **L5S-126** Offrir « Réessayer » sur un premier chargement raté. (SE10 · DÉFAUT · EX-41 · SS-12)
   Fichiers : `pages/RelancesDuJourWidget.jsx`, `pages/RelancesSuiviPage.jsx`, `pages/CockpitEquipePage.jsx`, `pages/KpiRelancesPanel.jsx`, `pages/CrmCockpit.jsx`, `pages/ListeFroideCard.jsx`.
   À faire : Un même bloc : ce qui n'a pas chargé, et « Réessayer ». `ChaineCommercialePanel` ne rend plus `null` sur une erreur.
   Fini quand : un test par écran : panne, bloc visible, clic, contenu affiché. Preuve : test écran, `npx vitest run src/pages/crm`.
-- [ ] **L5S-127** Garder l'ancienne liste avec son heure. (SE10 · DÉFAUT · EX-41 · SS-12)
+- [x] **L5S-127** Garder l'ancienne liste avec son heure. (SE10 · DÉFAUT · EX-41 · SS-12)
   Fichiers : `pages/RelancesDuJourWidget.jsx`, `pages/RelancesSuiviPage.jsx`, `pages/RelancesDuJourWidget.test.jsx`.
   À faire : Une relecture ratée garde les lignes et montre « à jour à 10 h 42 » avec « Réessayer ».
   Fini quand : après une panne simulée, le nombre de lignes est inchangé et l'heure affichée est celle de la dernière réussite. Preuve : test écran, ce fichier de test.
-- [ ] **L5S-128** Compter les attentes échues dans la phrase du contrôle. (SE10 · DÉFAUT · EX-53)
+- [x] **L5S-128** Compter les attentes échues dans la phrase du contrôle. (SE10 · DÉFAUT · EX-53)
   Fichiers : `pages/controleSuiviTexte.js`, `pages/controleSuiviTexte.test.js`.
   À faire : `phraseExceptions` ignore `standby_echus` : l'ajouter, et écrire « contrôle indisponible » si la réponse manque.
   Fini quand : la somme de la phrase égale celle des sections sur un jeu où chaque section est non vide. Preuve : test écran, `npx vitest run src/pages/crm/controleSuiviTexte.test.js`.
@@ -994,7 +994,7 @@ Dépend de : SE02. Défaut prouvé : la file, la vue d'équipe et les chiffres d
 
 Dépend de : SE05. Libre depuis la fusion de la PR 1752, qui a changé `RelanceEtapeRow.jsx` et `RelancesSuiviPage.jsx` : repartir de `origin/main`, après SE05.
 
-- [ ] **L5S-129** Garder la réponse et la date quand le panneau « Fait » se ferme. (SE11 · DÉFAUT · EX-51 · SYNTHESE § 5.5)
+- [x] **L5S-129** Garder la réponse et la date quand le panneau « Fait » se ferme. (SE11 · DÉFAUT · EX-51 · SYNTHESE § 5.5)
   Fichiers : `relances/RelanceEtapeRow.jsx`, `relances/brouillonTouche.js` (neuf), `relances/RelanceEtapeRow.test.jsx`.
   À faire : Le brouillon ne garde aujourd'hui que la note. Y ajouter réponse, motif et date de rappel, par `src/lib/safeStorage.js`.
   Fini quand : choisir une réponse et une date, fermer, rouvrir : tout est là ; après l'envoi accepté, le brouillon est vide. Preuve : test écran, ce fichier de test.
@@ -1002,15 +1002,15 @@ Dépend de : SE05. Libre depuis la fusion de la PR 1752, qui a changé `RelanceE
   Fichiers : `pages/RelancesSuiviPage.jsx`, `relances/datesSuivi.js` (neuf), `pages/RelancesSuiviPage.test.jsx`.
   À faire : `today` est figé à l'ouverture. Le relire au retour sur l'onglet et après minuit, puis relire la liste.
   Fini quand : avec une horloge simulée, passer minuit change l'onglet « Aujourd'hui » sans recharger la page. Preuve : test écran, ce fichier de test.
-- [ ] **L5S-131** Écrire l'année quand elle n'est pas l'année en cours. (SE11 · DÉFAUT · SYNTHESE § 5.5)
+- [x] **L5S-131** Écrire l'année quand elle n'est pas l'année en cours. (SE11 · DÉFAUT · SYNTHESE § 5.5)
   Fichiers : `relances/datesSuivi.js` (neuf), `pages/RelancesSuiviPage.jsx`, `pages/RelancesSuiviPage.test.jsx`.
   À faire : Titres de jour et dates d'origine : « lundi 28 décembre 2026 » si l'année diffère de celle du jour.
   Fini quand : début janvier simulé : une étape de décembre montre son année ; une étape de janvier non. Preuve : test écran, ce fichier de test.
-- [ ] **L5S-132** Recharger la ligne quand la langue du message change. (SE11 · DÉFAUT · SYNTHESE § 5.5)
+- [x] **L5S-132** Recharger la ligne quand la langue du message change. (SE11 · DÉFAUT · SYNTHESE § 5.5)
   Fichiers : `pages/RelancesSuiviPage.jsx`, `pages/RelancesSuiviPage.test.jsx`.
   À faire : Brancher `onLangueEnregistree` sur `rafraichirLead`, comme la file du cockpit le fait déjà.
   Fini quand : changer la langue change la pastille de langue de la ligne, sans relire la période. Preuve : test écran, ce fichier de test.
-- [ ] **L5S-133** Écrire chaque refus sous son champ. (SE11 · DÉFAUT · EX-82)
+- [x] **L5S-133** Écrire chaque refus sous son champ. (SE11 · DÉFAUT · EX-82)
   Fichiers : `relances/refusGeste.js`, `relances/DelegationDialog.jsx`, `relances/RelanceEtapeRow.refus_geste.test.jsx`.
   À faire : Un refus de « Fait », « Reporter » et « Confier » se place sous le champ nommé par le serveur, avec le nom du champ. La saisie reste.
   Fini quand : un test par refus : texte sous le champ, `aria-describedby` posé, saisie intacte, aucun message général seul. Preuve : test écran, ce fichier de test.
@@ -1824,7 +1824,7 @@ Vu et déjà couvert, rien d'ajouté : le Directeur lit « Vous ne dirigez aucun
 - Relecture par un vérificateur neuf (lecture du code fusionné, aucun test relancé par lui, rendu visuel non contrôlé) : 12 tâches TENUES et cochées (L5S-106, 107, 108, 111 à 119) ; 3 EN PARTIE, laissées ouvertes (L5S-105, 109, 110). Aucun comportement changé trouvé ; code déplacé identique ; aucun commit ne mélange rangement et comportement.
 - Ce qui change pour la commerciale : rien (rangement et tests figeants).
 
-- [ ] **L5S-230** (finit L5S-105) Le relevé `frontend/src/features/crm/relances/E2E_HOOKS.md` et `ALL_HOOKS` oublient cinq accroches lues par les tests : `cad50-arreter-motif`, `delegation-dialog`, `equipe-barres`, `controle-erreur-autre`, `liste-froide-card`.
+- [x] **L5S-230** (finit L5S-105) Le relevé `frontend/src/features/crm/relances/E2E_HOOKS.md` et `ALL_HOOKS` oublient cinq accroches lues par les tests : `cad50-arreter-motif`, `delegation-dialog`, `equipe-barres`, `controle-erreur-autre`, `liste-froide-card`.
   Fini quand : les cinq sont au relevé et dans `ALL_HOOKS` ; renommer l'une d'elles fait rougir `e2eHooks.test.mjs` (essai rouge collé dans la PR). Preuve : test écran.
 - [ ] **L5S-231** (finit L5S-109) Prénoms restants dans les tests du suivi : quatre commentaires (`RelanceEtapeRow.rlc3.test.jsx:5`, `PlacementAnciensLeadsCard.test.jsx:124` et `:171`, `RelancesSuiviPage.test.jsx:477`) et les jeux de test.
   Fini quand : la recherche de prénoms sur le dossier du suivi (tests compris) ne rend rien ; les jeux de test portent des noms neutres. Preuve : garde ou test écran.
@@ -1872,4 +1872,20 @@ Relecteur neuf (opus, lecture du journal du run 52236799649 et du code de main) 
 - [ ] **L5S-240** (COMPORTEMENT, URGENT, en tête du prochain groupe serveur) Deux relances à égalité (même échéance, même rang, même score, même ordre) changent de place d'un chargement à l'autre : le tri de la file finit sur `ordre`, sans départage unique.
   À faire : ajouter `pk` en dernier critère dans `cadence_selectors.py:1653` (`trier_file_du_jour`) et `:854` (`relance_etapes_periode`, route `suivi/`). Regarder les trois autres tris sans départage : `cadence_reperes.py:33` (`ordre_prochaine_touche`, choisit LA prochaine étape d'un lead), `cadence_selectors.py:1550`, `exemple_views.py:95`. Ne pas trier les réponses dans le test.
   Fini quand : un test neuf pose deux étapes à égalité totale et lit l'ordre par identifiant sur `relance-etapes/?scope=all` et sur `suivi/` ; `tests_cockpit_gardes` vert dix fois de suite. Preuve : tests serveur + rejeu répété.
+
+## 28/12 : PR 1800 fusionnée (7364782d45) et relue
+
+Relecteur neuf (opus, lecture du code fusionné ; tests de la PR non rejoués par lui, CI verte ; rendu réel non vu par lui) :
+12 tâches TENUES et cochées (L5S-120 à 123, 126 à 129, 131 à 133, 230) ; L5S-130, 231 et 232 restent ouvertes.
+Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport : `relecture-1800.md` (dossier de travail).
+
+- [ ] **L5S-241** (RÉGRESSION de L5S-130, URGENT, en tête du prochain groupe écran) Onglet « Aujourd'hui + retard » : quand le jour change (page restée ouverte après minuit), les étapes de la veille non faites disparaissent de l'écran avant la relecture (`pages/crm/RelancesSuiviPage.jsx:125-128`, `visiblesPourOnglet`). Si la relecture échoue, l'écran dit « à jour à … » avec zéro ligne ; un « Reporter » ouvert perd sa date. Avant la PR 1800 les lignes restaient.
+  À faire : filtrer avec le jour des données servies jusqu'à la lecture réussie du nouveau jour.
+  Fini quand : deux tests sur l'onglet PAR DÉFAUT (minuit passé + relecture réussie ; minuit passé + relecture en échec) montrent que les lignes en retard restent et qu'un panneau ouvert garde sa saisie. Preuve : tests écran qui échouent sans le correctif.
+- [ ] **L5S-242** (finit L5S-231) Prénoms restants dans les tests : `relances/PlanifierVisiteModal.test.jsx` (8 lignes, dès la l. 19), `pages/crm/ControleSuiviPanel.test.jsx:583,602,647`, `pages/crm/CrmCockpit.test.jsx:132`, `pages/crm/CockpitEquipePage.test.jsx:33,38`. Ajouter la garde qui manque.
+  Fini quand : une garde cherche les prénoms connus dans les deux dossiers du suivi, tests compris, et ne rend rien. Preuve : garde.
+- [ ] **L5S-243** (DÉFAUT ancien, hors PR 1800) `pages/crm/RelancesDuJourWidget.jsx:188` (`CadencesEchues`) vide la liste « à clore » sur une lecture ratée, sans rien dire.
+  Fini quand : sur une lecture ratée la liste reste et le bloc de panne s'affiche avec « Réessayer ». Preuve : test écran « panne ».
+- [ ] **L5S-244** (écart au texte de L5S-129) Le brouillon de « Fait » est écrit par `sessionStorage` en direct, pas par `src/lib/safeStorage.js` comme demandé.
+  Fini quand : le brouillon passe par `safeStorage.js` (ou la tâche dit pourquoi non), un test couvre le stockage refusé par le navigateur. Preuve : test écran.
 
