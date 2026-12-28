@@ -203,7 +203,7 @@ describe('une recherche ne tait rien de ce que la personne a le droit de voir', 
       : Promise.resolve({ data: { ...LISTE, count: 4, next: 'page=2', results: [lead(1, 'Alpha')] } })))
     await ouvrir()
     await chercher('Zoulou')
-    expect(await screen.findByText(/parmi les leads déjà lus/)).toBeInTheDocument()
+    expect(await screen.findByText(/Rien trouvé pour « Zoulou » parmi les leads déjà lus/)).toBeInTheDocument()
     expect(screen.queryByText(/Aucun lead actif/)).toBeNull()
   })
 })
@@ -243,6 +243,18 @@ describe('une liste pas entièrement lue n’affiche aucun nombre', () => {
     await screen.findAllByText('Rien de prévu', { selector: '.lv-etat' })
     await sansNombre()
   })
+
+  it('page 2 en panne : « Charger plus » de la liste ne dit pas combien restent', async () => {
+    const cent = Array.from({ length: 201 }, (_, i) => lead(i + 1, `Fiche ${i + 1}`))
+    crmApi.getLeads.mockImplementation(({ page } = {}) => (page > 1 ? panne() : Promise.resolve({
+      data: { ...LISTE, count: 402, next: 'page=2', results: cent },
+    })))
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: '/crm/leads?view=liste' })
+    expect(await screen.findByRole('button', { name: 'Charger plus' }, { timeout: 30000 }))
+      .toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/restant/)
+  }, 60000)
 
   it('liste entièrement lue : les nombres sont là', async () => {
     await ouvrir()

@@ -1,7 +1,7 @@
 // Vue LISTE des leads CRM — table dense et triable, façon Odoo.
 // Les étapes viennent EXCLUSIVEMENT de features/crm/stages (miroir de
 // STAGES.py) : aucune liste d'étapes n'est déclarée ici.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { List } from 'lucide-react'
 import { useSelector } from 'react-redux'
@@ -27,6 +27,8 @@ import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 import { ecrireStockage, retirerStockage } from '../../../../lib/stockageBestEffort.js'
 import { LIST_COLUMNS, SORTERS } from './colonnesLeads'
 import LignesUrgence from './LignesUrgence'
+import { NombresExacts } from '../nombresExacts'
+import { VideIncomplet } from './AvisListeIncomplete'
 import { TRIS_PAR_URGENCE, sectionsUrgence, monterSections } from './sectionsUrgence'
 import useGestesTableau from './useGestesTableau'
 import useColonnesTableau from './useColonnesTableau'
@@ -251,6 +253,7 @@ export default function ListView({
   // est une constante, elle ne peut pas re-declencher l'effet).
   // eslint-disable-next-line react-hooks/set-state-in-effect -- remise du plafond d'affichage au 1er palier (constante, pas de cascade) (D-ENF22)
   useEffect(() => { setLimiteRendu(LIST_RENDER_CAP); setAjouts({}) }, [sort, tri, listGroup, filtres])
+  const exact = useContext(NombresExacts)
   const rendus = useMemo(() => sorted.slice(0, limiteRendu), [sorted, limiteRendu])
   const restants = Math.max(0, sorted.length - limiteRendu)
   const montees = useMemo(
@@ -426,11 +429,13 @@ export default function ListView({
               <td colSpan={emptyColSpan} className="lv-empty">
                 {/* VX147 — « 0 lead » unifié sur `EmptyState` (calqué sur
                     ChartsView) au lieu du texte brut précédent. */}
-                <EmptyState
-                  icon={List}
-                  title="Aucun lead"
-                  description="Aucun lead ne correspond à ces filtres."
-                />
+                {exact ? (
+                  <EmptyState
+                    icon={List}
+                    title="Aucun lead"
+                    description="Aucun lead ne correspond à ces filtres."
+                  />
+                ) : <VideIncomplet />}
               </td>
             </tr>
           )}
@@ -466,7 +471,7 @@ export default function ListView({
                 <tr className="lv-charger-plus-row">
                   <td colSpan={emptyColSpan}>
                     <button type="button" className="lv-charger-plus" onClick={chargerPlus}>
-                      Charger plus ({g.restants} restant{g.restants > 1 ? 's' : ''})
+                      Charger plus{exact && ` (${g.restants} restant${g.restants > 1 ? 's' : ''})`}
                     </button>
                   </td>
                 </tr>
@@ -479,7 +484,7 @@ export default function ListView({
             <tr className="lv-charger-plus-row">
               <td colSpan={emptyColSpan}>
                 <button type="button" className="lv-charger-plus" onClick={chargerPlus}>
-                  Charger plus ({restants} restant{restants > 1 ? 's' : ''})
+                  Charger plus{exact && ` (${restants} restant${restants > 1 ? 's' : ''})`}
                 </button>
               </td>
             </tr>

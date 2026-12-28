@@ -10,11 +10,13 @@
  * Réutilise le composant MapView (N85 / src/components/MapView.jsx) qui pilote
  * Leaflet de façon impérative, sans react-leaflet.
  */
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import { Map } from 'lucide-react'
 import MapView, { escapeHtml } from '../../../../components/MapView'
 import { STAGE_COLORS, STAGE_LABELS } from '../../../../features/crm/stages'
 import { EmptyState } from '../../../../ui'
+import { NombresExacts } from '../nombresExacts'
+import AvisListeIncomplete, { VideIncomplet } from './AvisListeIncomplete'
 
 // LB29 — Couleur de l'épingle selon l'étape (repli neutre tokenisé — recon-05
 // hex hunt : STAGE_COLORS renvoie déjà des `var(--stage-*)`, seul CE repli
@@ -34,6 +36,7 @@ function buildPopupHtml(lead) {
 }
 
 export default function CarteView({ leads = [], onOpenLead }) {
+  const exact = useContext(NombresExacts)
   // Séparer les leads avec et sans GPS.
   const { withGps, withoutGps } = useMemo(() => {
     const withGps = []
@@ -74,6 +77,7 @@ export default function CarteView({ leads = [], onOpenLead }) {
   // aucun lead du tout (distinct du cas « des leads existent mais sans GPS »
   // ci-dessous, conservé tel quel).
   if (!leads || leads.length === 0) {
+    if (!exact) return <VideIncomplet />
     return (
       <EmptyState
         icon={Map}
@@ -99,10 +103,14 @@ export default function CarteView({ leads = [], onOpenLead }) {
             </span>
           </span>
         ))}
-        <span className="carte-legend-item carte-legend-total" role="listitem">
-          <strong>{withGps.length}</strong> / {leads.length} avec GPS
-        </span>
+        {exact && (
+          <span className="carte-legend-item carte-legend-total" role="listitem">
+            <strong>{withGps.length}</strong> / {leads.length} avec GPS
+          </span>
+        )}
       </div>
+
+      <AvisListeIncomplete sujet="cette carte ne porte" />
 
       {/* Carte Leaflet */}
       {withGps.length > 0 ? (
@@ -115,7 +123,7 @@ export default function CarteView({ leads = [], onOpenLead }) {
       ) : (
         <div className="carte-no-gps" role="status" aria-live="polite">
           <p>
-            Aucun lead dans cette sélection n'a de coordonnées GPS.
+            {exact ? 'Aucun lead dans cette sélection' : 'Aucun des leads lus'} n&apos;a de coordonnées GPS.
             Renseignez <em>gps_lat</em> / <em>gps_lng</em> dans la fiche lead pour le voir ici.
           </p>
         </div>
@@ -125,7 +133,9 @@ export default function CarteView({ leads = [], onOpenLead }) {
       {withoutGps.length > 0 && (
         <details className="carte-no-gps-list">
           <summary>
-            {withoutGps.length} lead{withoutGps.length > 1 ? 's' : ''} sans GPS (non affiché{withoutGps.length > 1 ? 's' : ''})
+            {exact
+              ? `${withoutGps.length} lead${withoutGps.length > 1 ? 's' : ''} sans GPS (non affiché${withoutGps.length > 1 ? 's' : ''})`
+              : 'Leads sans GPS (non affichés)'}
           </summary>
           {/* LB29 — recon-01 : `hoveredId` était posé ici (survol d'un lead
               SANS GPS) mais ne pilotait plus rien qu'un `aria-current` sur
