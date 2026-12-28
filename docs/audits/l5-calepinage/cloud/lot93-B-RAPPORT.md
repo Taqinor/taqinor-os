@@ -1,6 +1,6 @@
 # Lot 93 — cloud B (écran) — rapport
 
-**PRÊT À REJOUER : ACAL1833, ACAL1834, ACAL1307, ACAL1726, ACAL1835, ACAL1312, ACAL1836, ACAL1837, ACAL1838, ACAL1302** — tête de code `af9459a221`.
+**PRÊT À REJOUER : ACAL1833, ACAL1834, ACAL1307, ACAL1726, ACAL1835, ACAL1312, ACAL1836, ACAL1837, ACAL1838, ACAL1302, ACAL1314** (points 0 à 6, H1 à H8).
 
 « PRÊT À JUGER » n'est PAS encore écrit : la suite entière + lint n'ont pas fini sur cette tête (dernière complète : `82ed627df2`).
 
@@ -72,6 +72,21 @@
 | Conseil à x 614 | voulu : mieux centré |
 | Dessin de la maison, cheminée | ACAL1839 |
 
+### ACAL1314 (H3) et L93C-2 (H4)
+| Écart | Réponse |
+|---|---|
+| « Casablanca » sans « · 2 pans » | corrigé par `1e15376081`, vu |
+| Maison à deux pans, 387 px | corrigé par `d1916ca6a1`, vu : 346 px (342 sur la maquette) |
+| Pied caché sous la feuille | `d1916ca6a1` ne suffisait pas : plancher de largeur de 84 à 82 % (`d5933bffad` + le commit suivant, à prendre ENSEMBLE : le premier seul a 3 tests rouges dans `cadrageToit.test.ts`). Vu à un pan : pied visible, 325 px. Des murs encore plus hauts que ceux d'ici passeront toujours un peu sous la feuille : la largeur reste au-dessus de 80 % |
+| Cheminée, tirets du faîtage | ACAL1839 |
+| Refus d'envoi, quatre lignes devant le client | corrigé (`961ec390a0`) : le bouton dit « Lien non parti », aucune ligne ajoutée. Au retour dans l'atelier, le vendeur lit le motif ; pour l'ombrage : « … Relancez-le à l'étape Panneaux, puis renvoyez le lien. » Le refus du serveur est inchangé. Testé, non vu sur un vrai refus 409 |
+
+### L93C-1 (H5), le banc des maquettes (`21254366c5`)
+Corrigé. Le banc attend la fin des squelettes, des zones en lecture et des statuts d'attente, sans délai fixe ; ce qui charge encore est écrit « NON ATTEINT » sur la planche. Une lecture échouée (« prend plus de temps que prévu ») comptait aussi comme atteinte : elle ne compte plus. Test : « L93C-1 » dans le spec.
+
+### H8, présentation client vide sous WebKit
+**WebKit non mesuré : il n'est pas installé ici.** Le spec est écrit et étiqueté `@webkit` (« L93: vue client — de l'ouverture à la maison… », `89c1056d07`) ; il écrit les durées au rapport du test et échoue si l'écran reste un instant sans attente ni maison. Sous Chromium, tuiles refusées : attente à 0,66 s, toile à 1,16 s, style à 1,39 s, couche de la maison à 1,75 s, maison à 2,40 s, aucun trou. L'état d'attente de la maquette existe donc déjà. À jouer chez vous : `npx playwright test e2e/calepinage-parcours.spec.js --project=calepinage-webkit -g "L93: vue client"`. L'étape la plus longue dira la cause.
+
 ### ACAL1302 (`4c2521f4be`)
 | Écart | Réponse |
 |---|---|
@@ -79,7 +94,7 @@
 | Janvier 189 → 180 | corrigé, vu : 180 |
 | « Poussière » 512 → 505 | corrigé, vu : 505 ; premières et dernières lignes à 1,5 et 4,5 px |
 | Pied des barres | corrigé |
-| « Dans la plage habituelle » | non fait : aucune plage n'est servie (Pour cloud A, ou décision) |
+| « Dans la plage habituelle » (H6) | non affiché : aucune plage sourcée n'est servie. **Décision à prendre** : servir une plage avec sa source (demandée à cloud A), ou retirer le repère de la maquette |
 | 1002, note qui repousse les pertes | non traité |
 
 Les étapes (a), (b) et (c) du spec « Lot 69 » passent avec ce code.

@@ -166,13 +166,25 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     for (const [H, bas] of [[844, 496], [450, 26], [387, 26]]) {
     const { map, boite } = carteInclinee(390, H);
     const src = { ...sources(pans), volume: () => [...pans.flat().map(([lng, lat]) => [lng, lat, h] as const), ...ailleurs] };
-    cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas } });
+    cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.82, largeurMax: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas } });
     const v = boite(pans.flat(), h);
     expect((v.x1 - v.x0) / 390).toBeGreaterThanOrEqual(0.8);
     expect((v.x1 - v.x0) / 390).toBeLessThanOrEqual(0.95);
     expect(v.x0).toBeGreaterThan(0); expect(v.x1).toBeLessThan(390);
     expect(v.y0).toBeGreaterThanOrEqual(112); // le faîtage n'est pas sous la pastille
     }
+  });
+  it('L93 (ACAL1314) — au téléphone, une maison à murs hauts garde son pied au-dessus de la feuille : la largeur cède de 84 à 82 %', () => {
+    const pieds = [0.84, 0.82].map((largeurMin) => {
+      const { map, boite } = carteInclinee(390, 450);
+      const pan = rect(-7.62, 33.59, 12.4, 8.6);
+      cadrerToit(map, { ...sources([pan]), volume: () => pan.map(([lng, lat]) => [lng, lat, 7] as const) },
+        { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin, largeurMax: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas: 26 } });
+      const v = boite(pan, 7);
+      expect((v.x1 - v.x0) / 390).toBeGreaterThanOrEqual(0.8);
+      return v.y1;
+    });
+    expect(pieds[1]).toBeLessThan(pieds[0]);
   });
   it.each([[1440, 900, 400, 0.66], [390, 450, 0, 0.84]])('L93 (ACAL1838) — `largeurMax` : un bâtiment long à %i × %i ne dépasse pas sa part de la largeur libre', (l, h, droite, max) => {
     const { map, boite } = carteInclinee(l, h);
