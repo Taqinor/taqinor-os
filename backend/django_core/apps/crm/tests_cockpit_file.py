@@ -26,7 +26,7 @@ from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -56,6 +56,7 @@ User = get_user_model()
 
 GEL = datetime.datetime(2026, 9, 30, 10, 0, tzinfo=horaires.CASABLANCA)
 URL = '/api/django/crm/relance-etapes/'
+_SIX = ('limite', 'curseur', 'canal', 'depuis', 'compte', 'ordre')
 TABLE = json.loads(
     (Path(__file__).resolve().parents[4] / 'frontend' / 'src' / 'features'
      / 'crm' / 'relances' / 'parcours_suivi.json').read_text(encoding='utf-8'))
@@ -1262,8 +1263,92 @@ class DemandesDepuisLaDerniereLectureTests(_Base):
     def test_sans_compte_la_reponse_est_celle_d_aujourd_hui(self):
         self._demande(_a(0, 9))
         nue = self.api.get(URL, {'scope': 'all'})
-        avec = self.api.get(URL, {'scope': 'all', 'depuis': 'hier'})
+        avec = self.api.get(
+            URL, {'scope': 'all', 'depuis': _a(0, 8).isoformat()})
         self.assertEqual(avec.content, nue.content)
+
+
+class SchemaDeLaFileTests(_Base):
+    """Le schéma servi dit ce que la file accepte, avec ou sans ``scope=all``,
+    avec ou sans ``lead`` (api-fuzz)."""
+
+    def _parametres(self):
+        from django.urls import include, path
+        from drf_spectacular.generators import SchemaGenerator
+
+        from apps.crm import urls as crm_urls
+
+        schema = SchemaGenerator(patterns=[
+            path('api/django/crm/', include(crm_urls)),
+        ]).get_schema(request=None, public=True)
+        operation = schema['paths'][URL]['get']
+        return {p['name']: p['schema'] for p in operation['parameters']}
+
+    def _combinaisons(self):
+        lead = {'lead': self.lead.pk}
+        return ({}, {'scope': 'all'}, lead, {'scope': 'all', **lead})
+
+    def _exiger(self, statut, nom, valeurs, **avec):
+        for combinaison in self._combinaisons():
+            for valeur in valeurs:
+                params = {**combinaison, **avec, nom: valeur}
+                with self.subTest(params=params):
+                    resp = self.api.get(URL, params)
+                    self.assertEqual(
+                        resp.status_code, statut, resp.content[:200])
+                    if statut == 400:
+                        champs = resp.data.get('erreurs') or resp.data
+                        self.assertIn(nom, str(champs))
+
+    def test_les_six_parametres_publies_sont_ceux_de_la_vue(self):
+        vide = {'type': 'string', 'maxLength': 0}
+        drapeau = {'type': 'string', 'enum': [*fs.DRAPEAUX, '']}
+        publies = self._parametres()
+        self.assertEqual(
+            {nom: publies[nom] for nom in _SIX},
+            {'limite': {'anyOf': [
+                {'type': 'integer', 'minimum': 1, 'maximum': fs.PAGE_MAXI},
+                vide]},
+             'curseur': {'type': 'string', 'pattern': fs.MOTIF_CURSEUR,
+                         'maxLength': fs.CURSEUR_MAXI},
+             'canal': {'type': 'string', 'enum': [*fs.CANAUX, '']},
+             'depuis': {'anyOf': [
+                 {'type': 'string', 'format': 'date-time'}, vide]},
+             'compte': drapeau, 'ordre': drapeau})
+
+    def _refuser_le_hors_schema(self):
+        hors = {
+            'limite': ('0', '-1', str(fs.PAGE_MAXI + 1), 'abc', '2.5'),
+            'curseur': ('a b', '!!', 'é', 'A' * (fs.CURSEUR_MAXI + 1)),
+            'canal': ('pigeon',),
+            'depuis': ('abc', 'hier', '2026-09-23', '2026-09-23T10:00:00',
+                       '2026-13-40T10:00:00Z'),
+            'compte': ('abc', '2'), 'ordre': ('abc', '2')}
+        for nom in _SIX:
+            self._exiger(400, nom, hors[nom])
+
+    def test_le_hors_schema_est_refuse_en_le_nommant(self):
+        self._etape(_a(0, 9))
+        self._refuser_le_hors_schema()
+
+    @override_settings(API_QUERY_PARAMS_STRICT=False)
+    def test_la_vue_refuse_seule_sans_le_controle_de_plateforme(self):
+        self._refuser_le_hors_schema()
+
+    def test_les_valeurs_limites_sont_admises(self):
+        self._etape(_a(0, 9))
+        self._etape(_a(0, 10))
+        vrai = self.api.get(
+            URL, {'scope': 'all', 'limite': 1}).data['curseur_suivant']
+        instants = ('2026-09-23T10:00:00Z', '2026-09-23T10:00:00.5+01:00',
+                    '0001-01-01T00:00:00+23:59', '9999-12-31T23:59:59-23:59')
+        self._exiger(200, 'limite', ('', '1', str(fs.PAGE_MAXI)))
+        self._exiger(200, 'curseur', ('', vrai), limite=1)
+        self._exiger(200, 'canal', ('', *fs.CANAUX))
+        self._exiger(200, 'depuis', ('', *instants))
+        self._exiger(200, 'depuis', instants, compte=1)
+        self._exiger(200, 'compte', ('', *fs.DRAPEAUX), depuis=instants[0])
+        self._exiger(200, 'ordre', ('', *fs.DRAPEAUX))
 
 
 class OrdreDeLaFileTests(_Base):

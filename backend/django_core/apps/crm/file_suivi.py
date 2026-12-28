@@ -641,14 +641,36 @@ def jours_ouvres_retard_par_etape(contexte, etapes):
 #: Au plus ce nombre de lignes par page.
 PAGE_MAXI = 200
 
+#: Longueur au-delà de laquelle un curseur n'est même pas décodé : le plus
+#: long qu'``_ecrire_curseur`` produise reste en dessous.
+CURSEUR_MAXI = 400
+
+#: La forme d'un curseur (base64url), vide compris.
+MOTIF_CURSEUR = r'^([A-Za-z0-9_-]+={0,2})?$'
+
+#: Les valeurs d'un drapeau : ``1`` demande la réponse, ``0`` ne demande rien.
+DRAPEAUX = ('0', '1')
+
+#: Un instant ``date-time`` (RFC 3339) : le fuseau est obligatoire.
+_INSTANT = re.compile(
+    r'\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})')
+
 #: Les paramètres facultatifs de la file, publiés au schéma.
+#: ``verifier_les_parametres`` refuse tout ce qui en sort.
 PARAMETRES = [
-    sd.param_entier_ou_vide('limite', 'Lignes par page (scope=all).'),
-    sd.param('curseur', description='Le curseur_suivant de la page reçue.'),
+    sd.param_entier_borne(
+        'limite', 1, PAGE_MAXI, 'Lignes par page (scope=all).'),
+    sd.param_texte_motif(
+        'curseur', MOTIF_CURSEUR, CURSEUR_MAXI,
+        'Le curseur_suivant d’une page reçue, tel quel : toute autre valeur '
+        'est refusée en 400 quand la page est demandée (limite).'),
     sd.param_enum_ou_vide('canal', CANAUX, 'Un seul type de geste.'),
-    sd.param('depuis', description='Instant ISO 8601 de la dernière lecture.'),
-    sd.param_entier_ou_vide('compte', '1 : les deux nombres, sans ligne.'),
-    sd.param_entier_ou_vide('ordre', '1 : fiche et étape, dans l’ordre.'),
+    sd.param_instant_ou_vide(
+        'depuis', 'Instant de la dernière lecture, avec fuseau (compte=1).'),
+    sd.param_enum_ou_vide(
+        'compte', DRAPEAUX, '1 : les deux nombres, sans ligne (avec depuis).'),
+    sd.param_enum_ou_vide(
+        'ordre', DRAPEAUX, '1 : fiche et étape, dans l’ordre.'),
 ]
 
 
@@ -674,10 +696,6 @@ def _ecrire_curseur(paire):
     brut = json.dumps(_cle_de_rang(*paire)).encode()
     return base64.urlsafe_b64encode(brut).decode()
 
-
-#: Longueur au-delà de laquelle un curseur n'est même pas décodé : le plus
-#: long qu'``_ecrire_curseur`` produise reste en dessous.
-CURSEUR_MAXI = 400
 
 #: Les places d'une clé après son groupe, selon ``_cle_de_rang`` : ``i``
 #: entier, ``j`` jour, ``d`` drapeau, ``f`` instant, ``h`` instant ou 0.
@@ -735,14 +753,12 @@ def _lire_curseur(brut):
 
 
 def _coupe_demandee(request):
-    """``(limite, curseur lu, canal)`` de la requête, validés."""
-    limite = entier_param(request, 'limite', mini=1, maxi=PAGE_MAXI)
+    """``(limite, curseur lu, canal)`` de la requête (déjà vérifiée par
+    ``verifier_les_parametres``)."""
+    limite = entier_param(request, 'limite')
     apres = None if limite is None else _lire_curseur(
         request.query_params.get('curseur'))
     canal = request.query_params.get('canal') or None
-    if canal and canal not in CANAUX:
-        raise serializers.ValidationError(
-            {'canal': f"Valeurs admises : {', '.join(CANAUX)}."})
     return limite, apres, canal
 
 
@@ -792,16 +808,41 @@ def lire_la_file(qs, serialiser, request, exemples):
 
 
 def _lire_instant(brut):
-    """L'instant ``depuis`` (sans fuseau : heure de Casablanca)."""
-    try:
-        instant = parse_datetime(brut or '')
-    except ValueError:
-        instant = None
+    """L'instant ``depuis`` en UTC ; ``None`` s'il est absent ou vide."""
+    if not brut:
+        return None
+    instant = None
+    if _INSTANT.fullmatch(brut):
+        with contextlib.suppress(ValueError):
+            instant = parse_datetime(brut.upper())
     if instant is None:
+        raise serializers.ValidationError({'depuis': (
+            'Une date et une heure ISO 8601 avec fuseau sont attendues.')})
+    try:
+        return instant.astimezone(datetime.timezone.utc)
+    except OverflowError:  # l'an 1 ou 9999, poussé hors bornes par le fuseau
+        borne = datetime.datetime.min if instant.year == 1 else (
+            datetime.datetime.max)
+        return borne.replace(tzinfo=datetime.timezone.utc)
+
+
+def verifier_les_parametres(request):
+    """Refuse en 400, en le nommant, tout paramètre de la file hors de ce que
+    ``PARAMETRES`` publie — que la requête s'en serve ou non. Vide = absent."""
+    params = request.query_params
+    limite = entier_param(request, 'limite')
+    if limite is not None and not 1 <= limite <= PAGE_MAXI:
         raise serializers.ValidationError(
-            {'depuis': 'Une date et une heure ISO 8601 sont attendues.'})
-    return (instant if timezone.is_aware(instant)
-            else instant.replace(tzinfo=horaires.CASABLANCA))
+            {'limite': f'Un entier de 1 à {PAGE_MAXI} est attendu.'})
+    curseur = params.get('curseur') or ''
+    if len(curseur) > CURSEUR_MAXI or not re.fullmatch(MOTIF_CURSEUR, curseur):
+        raise serializers.ValidationError({'curseur': 'Curseur illisible.'})
+    for nom, valeurs in (('canal', CANAUX), ('compte', DRAPEAUX),
+                         ('ordre', DRAPEAUX)):
+        if params.get(nom) and params[nom] not in valeurs:
+            raise serializers.ValidationError(
+                {nom: f"Valeurs admises : {', '.join(valeurs)}."})
+    _lire_instant(params.get('depuis'))
 
 
 def _compter_depuis(qs, depuis, maintenant):
@@ -834,6 +875,9 @@ def reponse_courte(request, lead_id, owner):
     from .cadence_selectors import relance_etapes_dues
 
     depuis = _lire_instant(params.get('depuis')) if compte else None
+    if compte and depuis is None:
+        raise serializers.ValidationError(
+            {'depuis': 'Obligatoire avec compte=1.'})
     company = request.user.company
     qs = relance_etapes_dues(company, request.user, scope='all', owner=owner)
     if compte:
@@ -842,11 +886,12 @@ def reponse_courte(request, lead_id, owner):
 
 
 def servir_les_reponses_courtes(liste):
-    """Décore ``list`` de la file : ``?compte=1`` et ``?ordre=1`` sont servis
-    ICI. Le corps de ``list`` ne rend que la liste, seule forme que la garde
+    """Décore ``list`` de la file : les paramètres sont vérifiés, puis
+    ``?compte=1`` et ``?ordre=1`` sont servis ICI. Le corps de ``list`` ne rend que la liste, seule forme que la garde
     des formes d'API (``check_api_shapes``) doit y lire."""
     @functools.wraps(liste)
     def enveloppe(self, request, *args, **kwargs):
+        verifier_les_parametres(request)
         courte = reponse_courte(
             request, entier_param(request, 'lead'),
             entier_param(request, 'owner'))
