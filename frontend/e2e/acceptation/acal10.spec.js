@@ -423,7 +423,7 @@ etape('PA2.5-ACAL402-studio-1440', ['ACAL402'], async ({ page, context, suivi })
     expect(insp.x, 'deux colonnes : inspecteur à droite de la carte').toBeGreaterThanOrEqual(scene.x + scene.width - 1)
     const carte0 = await page.locator('#rp9-map').boundingBox()
     // Régler un contrôle EN BAS de l'inspecteur : le dernier champ/bouton actif de l'inspecteur.
-    const dernier = page.locator('#rp9-studio-inspecteur').locator('input:visible:enabled, select:visible:enabled').last()
+    const dernier = page.locator('#rp9-studio-inspecteur').locator('.cal-panneau-etape-corps').locator('input:visible:enabled, select:visible:enabled, button:visible:enabled').last()
     await dernier.scrollIntoViewIfNeeded()
     const nom = await dernier.evaluate((el) => `${el.tagName.toLowerCase()}#${el.id || el.getAttribute('data-testid') || el.name || '?'}`)
     await dernier.focus()
