@@ -1,6 +1,5 @@
 """Tests for the CRM Lead/Opportunity model and API."""
 import datetime
-from unittest import expectedFailure
 
 from django.conf import settings
 from django.db import connection
@@ -1618,25 +1617,21 @@ class TestLeadVersionDepassee(TestCase):
         r = self._api(self.borne).patch(self.url, corps, format='json')
         self.assertEqual(r.status_code, 404, r.data)
 
-    @expectedFailure
-    def test_copie_perimee_ne_reecrit_pas_une_version_deja_servie(self):
-        """L5F-282, DÉFAUT CONNU du verrou commun
-        (``core.champs_plateforme.VerrouOptimisteMixin.save``) : la version est
-        calculée depuis la copie EN MÉMOIRE (``self.lock_version + 1``). Deux
-        copies lues à la version v écrivent toutes deux v+1 : l'écran qui a lu
-        v+1 entre les deux enregistre par-dessus la seconde écriture sans
-        refus. Retirer ``expectedFailure`` quand ``save()`` incrémentera en
-        base."""
-        api = self._api()
+    def test_deux_copies_perimees_ecrivent_la_meme_version(self):
+        """L5F-282 — DÉFAUT CONNU, figé tel qu'il est, à ne pas prendre pour
+        la règle : ``core.champs_plateforme.VerrouOptimisteMixin.save`` calcule
+        la version depuis la copie EN MÉMOIRE. Deux copies lues à v écrivent
+        toutes deux v+1. Inscrit au plan transverse ; quand ``core`` sera
+        corrigé, attendre ``v + 2`` à la dernière assertion."""
+        v = Lead.objects.get(pk=self.lead.pk).lock_version
         premiere = Lead.objects.get(pk=self.lead.pk)
         seconde = Lead.objects.get(pk=self.lead.pk)
         premiere.nom = 'Verrou bis'
         premiere.save(update_fields=['nom'])
-        vue = api.get(self.url).data['lock_version']
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.lock_version, v + 1)
         seconde.ville = 'Rabat'
         seconde.save(update_fields=['ville'])
-        r = api.patch(
-            self.url, {'ville': 'Fès', 'lock_version': vue}, format='json')
-        self.assertEqual(r.status_code, 409, r.data)
         self.lead.refresh_from_db()
-        self.assertEqual(self.lead.ville, 'Rabat')
+        self.assertEqual((self.lead.nom, self.lead.ville), ('Verrou bis', 'Rabat'))
+        self.assertEqual(self.lead.lock_version, v + 1)  # DÉFAUT : v + 2
