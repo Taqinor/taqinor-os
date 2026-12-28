@@ -1368,6 +1368,7 @@ describe('ACAL891 — Remplir et la limite de modules', () => {
     const fichier = (await import('../../../../../frontend/e2e/calepinage-perf.limite.json')).default;
     expect(fichier.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(fichier.commit).toMatch(/^[0-9a-f]{7,40}$/);
+    for (const taille of [2000, 5000, 10000]) expect(fichier.mesures.find((m) => m.modules === taille)?.passes_ms.length, `${taille} modules mesurés`).toBeGreaterThan(0);
     expect(mesure).toBe(Math.max(...fichier.mesures.filter((m) => m.inp_ms <= fichier.seuil_ms).map((m) => m.modules)));
   });
   it('sous la limite, ou limite absente ⇒ inchangé (rempli)', () => {
