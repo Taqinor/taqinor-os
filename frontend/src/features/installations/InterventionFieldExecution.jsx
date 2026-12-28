@@ -969,16 +969,16 @@ export function PhotosPanel({ intervention, onChanged, terrain = false, versSecu
   }
   const suppression = useSuppressionAvecMotif(
     (photoId, motif) => installationsApi.supprimerPhoto(id, photoId, motif),
-    async () => { toast.success('Photo supprimée.'); await load(); onChanged?.() })
-  // P410-02 — un effacement se confirme en nommant la photo, comme un mémo ; l'écran dit le résultat.
+    async () => { toast.success('Photo mise à la corbeille.'); await load(); onChanged?.() })
+  // P410-02 — une mise à la corbeille se confirme en nommant la photo, comme un mémo ; l'écran dit le résultat.
   const confirm = useConfirm()
   const remove = async (photo, libelle) => {
     const origine = [libelle && `« ${libelle} »`, photo.uploaded_by_nom && `de ${photo.uploaded_by_nom}`,
       photo.created_at && `du ${dateHeureMaroc(photo.created_at)}`].filter(Boolean).join(' ')
     if (await confirm({
-      title: 'Supprimer cette photo ?',
-      description: `Photo ${origine ? `${origine} ` : ''}: ${photo.filename || 'sans nom de fichier'}. ${photo.photo_figee ? 'Elle ira à la corbeille' : 'Elle sera effacée définitivement'} ; l'historique garde la trace de la suppression.`,
-      confirmLabel: 'Supprimer', cancelLabel: 'Garder', destructive: true,
+      title: 'Mettre cette photo à la corbeille ?',
+      description: `Photo ${origine ? `${origine} ` : ''}: ${photo.filename || 'sans nom de fichier'}. Elle part à la corbeille : elle peut être restaurée pendant 30 jours. L'historique garde la trace.`,
+      confirmLabel: 'Mettre à la corbeille', cancelLabel: 'Garder', destructive: true,
     })) suppression.remove(photo.id)
   }
 
@@ -1225,7 +1225,8 @@ function PhotoThumb({ photo, onRemove, busy }) {
       {(photo.peut_supprimer !== false || photo.photo_figee) && (
         <button type="button" disabled={busy || eteinte}
           onClick={() => onRemove(photo)} aria-describedby={eteinte ? idRaison : undefined}
-          title={eteinte ? photo.photo_figee : 'Supprimer la photo'} aria-label={`Supprimer la photo ${photo.filename ?? ''}`.trim()}
+          title={eteinte ? photo.photo_figee : 'Mettre la photo à la corbeille'}
+          aria-label={`Mettre la photo ${photo.filename ? `${photo.filename} ` : ''}à la corbeille`}
           className="absolute -right-3 -top-3 flex size-12 items-center justify-center disabled:opacity-50">
           {/* 24 px à l'œil, 48 px sous le doigt. */}
           <span className="flex size-6 items-center justify-center rounded-full bg-destructive text-white shadow">

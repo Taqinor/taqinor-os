@@ -640,7 +640,7 @@ def libelle_creneau(cle, company=None):
 def creneau_en_clair(corps):
     """Une ligne d'historique déjà écrite avec la clé du créneau (« Photo
     ajoutée — chantier_nettoye. ») se lit avec son nom ; aucune requête."""
-    return re.sub(r'^(Photo (?:ajoutée|supprimée) — )(\w+)(?=[ .]|$)',
+    return re.sub(r'^(Photo (?:ajoutée|supprimée|mise à la corbeille) — )(\w+)(?=[ .]|$)',
                   lambda m: m[1] + libelle_creneau(m[2]), corps or '')
 
 

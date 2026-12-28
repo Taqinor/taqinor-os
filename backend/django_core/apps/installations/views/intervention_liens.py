@@ -447,20 +447,6 @@ def photo_a_supprimer(interv, request):
     return piece
 
 
-def retirer_photo(interv, piece, user):
-    """La photo libre d'une intervention est effacée, comme hier. Celle qu'un
-    document signé porte (D-CHL5-96) n'est jamais détruite : le Directeur la
-    retire par passe-outre, elle part à la corbeille du chantier."""
-    from apps.records.storage import delete_attachment
-    from ..pieces_retirees import retirer
-    figee = refuser_a_l_equipe(piece, user)
-    if figee is not None:
-        retirer(piece, user, chantier=interv.installation or figee.chantier)
-        return
-    delete_attachment(piece.file_key, liberee_par=(piece,))  # ADOC200
-    piece.delete()
-
-
 def raisons_photos_figees(pieces):
     """``{id: raison}`` servi par la galerie (``photo_figee``)."""
     return {pk: figee.raison for pk, figee in photos_figees(pieces).items()}
