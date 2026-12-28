@@ -222,6 +222,20 @@ class DossierDuLeadTest(TestCase):
         self.assertEqual(set(dossier['factures']), set(modele['factures']))
         self.assertEqual(set(dossier['devis']), set(modele['devis']))
 
+    @override_settings(ASSISTANT_COPILOTE='tous')
+    def test_l5f284_dossier_ignore_le_devis_refuse_recent(self):
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+        client = Client.objects.create(company=self.company, nom='BRF3')
+        envoye = Devis.objects.create(
+            company=self.company, lead=self.lead, client=client,
+            statut='envoye', reference='DEV-BRF3-E')
+        Devis.objects.create(
+            company=self.company, lead=self.lead, client=client,
+            statut='refuse', reference='DEV-BRF3-R')
+        dossier = _api(self.admin).get(self.url).data['dossier']
+        self.assertEqual(dossier['devis']['id'], envoye.pk)
+
 
 class RequetesBorneesTest(AssertQueryBudgetMixin, TestCase):
     """BRF6 — le point du matin et le résumé ne grandissent pas avec les
