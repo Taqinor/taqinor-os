@@ -302,10 +302,10 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   color: var(--nuit-texte);
   font-family: var(--police);
   font-size: var(--t-13);
+  font-weight: 400;
   box-shadow: 0 12px 32px rgba(12, 19, 53, 0.24);
 }
 .sg-annule [data-icon] { display: none; }
-.sg-annule [data-title] { font-weight: 400; }
 [data-sonner-toaster] .sg-annule [data-button] {
   flex: none;
   min-height: 32px;
