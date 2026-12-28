@@ -20,7 +20,7 @@ import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { GesteCommander } from './MaterielChantiers'
 import { PAS_WHATSAPP } from '../fiche/useContactClient'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
-import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
+import { useEstTechnicien, useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../sav/useDroitMetier'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { toast } from '../../../ui'
@@ -1107,7 +1107,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
   const role = useSelector((st) => st.auth?.role) || 'normal'
   const permissions = useSelector((st) => st.auth?.permissions)
   const roleNom = useSelector((st) => st.auth?.role_nom)
-  const technicien = roleNom === 'Technicien'
+  const technicien = useEstTechnicien()
   const permis = (chemin) => {
     const nu = chemin.split('?')[0]
     const route = routes.find((r) => r.path === (nu === RECEPTION ? '/chantiers' : nu))

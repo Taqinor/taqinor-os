@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
+import { useState } from 'react'
 import ForecastView from './ForecastView'
-import { formatMAD } from '../../../../features/crm/stages'
+import {
+  formatMAD, COLD_STAGE, NEW_STAGE, QUOTE_SENT_STAGE, SIGNED_STAGE,
+} from '../../../../features/crm/stages'
 // Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
 import contrat from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
 
@@ -23,6 +26,21 @@ vi.mock('./LeadCard', () => ({
   default: ({ lead }) => <div data-testid={`lead-${lead.id}`}>{lead.nom}</div>,
 }))
 
+const sonde = vi.hoisted(() => ({ active: false, appels: 0 }))
+vi.mock('@dnd-kit/core', async (original) => {
+  const reel = await original()
+  const inerte = { attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: false }
+  return {
+    ...reel,
+    useDraggable: (args) => {
+      if (!sonde.active) return reel.useDraggable(args)
+      sonde.appels += 1
+      return inerte
+    },
+  }
+})
+
+
 beforeEach(() => { resetProbabilitesEtape() })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -32,22 +50,22 @@ const thisMonthDate = `${thisMonthKey}-15`
 
 const leads = [
   {
-    id: 1, nom: 'Ouvert daté', stage: 'QUOTE_SENT', perdu: false,
+    id: 1, nom: 'Ouvert daté', stage: QUOTE_SENT_STAGE, perdu: false,
     date_cloture_prevue: thisMonthDate,
     devis: [{ total_ttc: '100000' }],
   },
   {
-    id: 2, nom: 'Ouvert sans date', stage: 'NEW', perdu: false,
+    id: 2, nom: 'Ouvert sans date', stage: NEW_STAGE, perdu: false,
     date_cloture_prevue: null,
     devis: [],
   },
   {
-    id: 3, nom: 'Perdu', stage: 'COLD', perdu: true,
+    id: 3, nom: 'Perdu', stage: COLD_STAGE, perdu: true,
     date_cloture_prevue: thisMonthDate,
     devis: [{ total_ttc: '50000' }],
   },
   {
-    id: 4, nom: 'Déjà signé', stage: 'SIGNED', perdu: false,
+    id: 4, nom: 'Déjà signé', stage: SIGNED_STAGE, perdu: false,
     date_cloture_prevue: thisMonthDate,
     devis: [{ total_ttc: '80000' }],
   },
@@ -94,8 +112,8 @@ describe('ForecastView (XSAL15)', () => {
     render(
       <ForecastView
         leads={[
-          { id: 10, nom: 'Perdu', stage: 'COLD', perdu: true, date_cloture_prevue: null, devis: [] },
-          { id: 11, nom: 'Signé', stage: 'SIGNED', perdu: false, date_cloture_prevue: null, devis: [] },
+          { id: 10, nom: 'Perdu', stage: COLD_STAGE, perdu: true, date_cloture_prevue: null, devis: [] },
+          { id: 11, nom: 'Signé', stage: SIGNED_STAGE, perdu: false, date_cloture_prevue: null, devis: [] },
         ]}
         users={[]}
       />,
@@ -115,7 +133,8 @@ describe('ForecastView (XSAL15)', () => {
     const nextMonthKey = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`
     fireEvent.change(select, { target: { value: nextMonthKey } })
     await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 1 }), 'date_cloture_prevue', `${nextMonthKey}-01`,
+      // Le jour (le 15) suit le lead dans son nouveau mois.
+      expect.objectContaining({ id: 1 }), 'date_cloture_prevue', `${nextMonthKey}-15`,
     ))
   })
 
@@ -131,5 +150,240 @@ describe('ForecastView (XSAL15)', () => {
     const select = screen.getByLabelText('Replanifier Ouvert sans date')
     expect(select.value).toBe('undated')
     expect([...select.options].map((o) => o.textContent)).toContain('Non daté')
+  })
+
+  it.each([
+    ['le 17 mars devient le 17 avril', '2031-03-17', '2031-04', '2031-04-17'],
+    ['le 31 mars devient le 30 avril', '2031-03-31', '2031-04', '2031-04-30'],
+    ['un lead sans date prend le 1er du mois', null, '2031-04', '2031-04-01'],
+  ])('changement de mois : %s', async (_cas, depart, mois, attendu) => {
+    const onInlineSave = vi.fn(() => Promise.resolve({}))
+    const deplace = { id: 20, nom: 'Déplacé', stage: 'NEW', date_cloture_prevue: depart }
+    // Un second lead fait exister la colonne d'avril 2031.
+    const repere = { id: 21, nom: 'Repère', stage: 'NEW', date_cloture_prevue: '2031-04-05' }
+    render(<ForecastView leads={[deplace, repere]} users={[]} onInlineSave={onInlineSave} />)
+    fireEvent.change(screen.getByLabelText('Replanifier Déplacé'), { target: { value: mois } })
+    await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 20 }), 'date_cloture_prevue', attendu,
+    ))
+  })
+})
+
+/* Gel de la vue : colonnes de mois, glisser (clavier et souris), verrou, pan. */
+const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+  'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+const moisDans = (n) => {
+  const d = new Date(now.getFullYear(), now.getMonth() + n, 1)
+  return {
+    cle: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+    libelle: `${MOIS[d.getMonth()]} ${d.getFullYear()}`,
+  }
+}
+const NON_DATE = 6 // rang de la colonne « Non daté », après les six mois.
+const colonnes = () => [...document.querySelectorAll('section.fv-col')]
+const titres = () => colonnes().map((c) => c.querySelector('.kb-col-title').textContent)
+const poignee = (nom) => screen.getByText(nom, { selector: '[data-testid^="lead-"]' }).closest('[data-lead-id]')
+const rangDe = (nom) => colonnes().indexOf(poignee(nom).closest('section'))
+const souffle = () => act(() => new Promise((r) => { setTimeout(r, 60) }))
+
+// jsdom ne met rien en page : 300 px par colonne, la carte dans la sienne.
+const rectOrigine = Element.prototype.getBoundingClientRect
+function placer(depuisIndex) {
+  Element.prototype.getBoundingClientRect = function rect() {
+    const col = this.closest('section.fv-col')
+    const i = col ? colonnes().indexOf(col) : -1
+    const carte = this.closest('[data-lead-id]')
+      || (!col && this.querySelector('[data-testid^="lead-"]'))
+    const [x, y, width, height] = carte ? [(i < 0 ? depuisIndex : i) * 300 + 10, 10, 260, 100]
+      : col ? [i * 300, 0, 290, 600] : [0, 0, 0, 0]
+    return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height, toJSON() {} }
+  }
+}
+async function auClavier(nom, pas, touche = 'ArrowRight') {
+  const carte = poignee(nom)
+  act(() => { carte.focus() })
+  fireEvent.keyDown(carte, { code: 'Space', key: ' ' })
+  await souffle()
+  for (let i = 0; i < pas * 12; i += 1) fireEvent.keyDown(document, { code: touche, key: touche })
+  await souffle()
+  fireEvent.keyDown(document, { code: 'Space', key: ' ' })
+  await souffle()
+}
+async function aLaSouris(nom, de, vers) {
+  const carte = poignee(nom)
+  const base = { button: 0, isPrimary: true, pointerId: 1, clientY: 50 }
+  fireEvent.pointerDown(carte, { ...base, clientX: de * 300 + 100 })
+  fireEvent.pointerMove(document, { ...base, clientX: de * 300 + 110 })
+  await souffle()
+  fireEvent.pointerMove(document, { ...base, clientX: vers * 300 + 100 })
+  await souffle()
+  fireEvent.pointerUp(document, { ...base, clientX: vers * 300 + 100 })
+  await souffle()
+}
+
+describe('ForecastView — colonnes de mois', () => {
+  const fiches = [
+    { id: 51, nom: 'Alpha', stage: QUOTE_SENT_STAGE, date_cloture_prevue: thisMonthDate, devis: [{ total_ttc: '100000' }] },
+    { id: 52, nom: 'Bravo', stage: QUOTE_SENT_STAGE, date_cloture_prevue: `${moisDans(1).cle}-20`, devis: [{ total_ttc: '30000' }] },
+    { id: 53, nom: 'Charlie', stage: NEW_STAGE, date_cloture_prevue: null, devis: [] },
+  ]
+
+  it('six mois à venir puis « Non daté », chaque carte dans la colonne de son mois', () => {
+    render(<ForecastView leads={fiches} users={[]} />)
+    expect(titres()).toEqual([...[0, 1, 2, 3, 4, 5].map((n) => moisDans(n).libelle), 'Non daté'])
+    expect([rangDe('Alpha'), rangDe('Bravo'), rangDe('Charlie')]).toEqual([0, 1, NON_DATE])
+    expect(colonnes().map((c) => c.querySelector('.kb-col-count').textContent))
+      .toEqual(['1', '1', '0', '0', '0', '0', '1'])
+  })
+
+  it('chaque colonne porte son total brut et son pondéré, rien quand elle vaut zéro', async () => {
+    reportingApi.getProbabilitesEtape.mockResolvedValue({ data: contrat.exemple })
+    render(<ForecastView leads={fiches} users={[]} />)
+    const tete = (i) => colonnes()[i].querySelector('header').textContent
+    await waitFor(() => expect(tete(0)).toContain(`Prév. ${formatMAD(40000)}`))
+    expect(tete(0)).toContain(formatMAD(100000))
+    expect(tete(1)).toContain(formatMAD(30000))
+    expect(tete(1)).toContain(`Prév. ${formatMAD(12000)}`)
+    expect(tete(NON_DATE)).not.toContain('Prév.')
+  })
+
+  it('un mois vide invite à déposer ; « Non daté » vide dit seulement « Aucun lead »', () => {
+    render(<ForecastView leads={[fiches[0]]} users={[]} />)
+    expect(within(colonnes()[1]).getByText('Déposer un lead ici')).toBeInTheDocument()
+    expect(within(colonnes()[NON_DATE]).getByText('Aucun lead')).toBeInTheDocument()
+    expect(within(colonnes()[NON_DATE]).queryByText('Déposer un lead ici')).toBeNull()
+  })
+
+  // Le vrai `useDraggable` lit le contexte dnd-kit, qui ré-exécute chaque carte
+  // à chaque rendu de la vue : la sonde le remplace (puis le rend) pour ne
+  // mesurer que le `memo()` de l'enveloppe.
+  it('à propriétés égales, l’enveloppe d’une carte n’est pas réexécutée', () => {
+    sonde.active = true
+    try {
+      const rien = () => {}
+      const personne = []
+      const vue = () => <ForecastView leads={fiches} users={personne} onOpenLead={rien} />
+      const { rerender } = render(vue())
+      const avant = sonde.appels
+      expect(avant).toBeGreaterThanOrEqual(fiches.length)
+      rerender(vue())
+      expect(sonde.appels).toBe(avant)
+    } finally {
+      sonde.active = false
+    }
+  })
+})
+
+describe('ForecastView — déplacer une carte', () => {
+  afterEach(() => { Element.prototype.getBoundingClientRect = rectOrigine })
+
+  const fiche = (over = {}) => ({
+    id: 61, nom: 'Delta', stage: QUOTE_SENT_STAGE, devis: [],
+    date_cloture_prevue: thisMonthDate, ...over,
+  })
+
+  // Le parent ne range la carte qu'à la réponse (`finir`), comme LeadsPage ;
+  // `ranger` l'y met AVANT la réponse.
+  const serveur = {}
+  function Vivant({ depart, onInlineSave }) {
+    const [fiches, setFiches] = useState([depart])
+    return (
+      <ForecastView leads={fiches} users={[]} onInlineSave={(l, champ, valeur) => {
+        onInlineSave(l, champ, valeur)
+        return new Promise((resoudre) => {
+          serveur.ranger = () => setFiches([{ ...l, [champ]: valeur }])
+          serveur.finir = resoudre
+        })
+      }} />
+    )
+  }
+
+  it('au clavier : Espace, flèches, Espace enregistrent le même jour du mois visé (L5F-114), annonces en français', async () => {
+    const onInlineSave = vi.fn()
+    render(<Vivant depart={fiche()} onInlineSave={onInlineSave} />)
+    placer(0)
+    const carte = poignee('Delta')
+    expect(document.getElementById(carte.getAttribute('aria-describedby')).textContent)
+      .toContain('Pour déplacer une carte au clavier')
+    await auClavier('Delta', 1)
+    expect(onInlineSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 61 }), 'date_cloture_prevue', `${moisDans(1).cle}-15`)
+    expect(document.body.textContent)
+      .toContain(`Carte Delta déposée dans la colonne ${moisDans(1).libelle}.`)
+  })
+
+  it('à la souris : même enregistrement', async () => {
+    const onInlineSave = vi.fn()
+    render(<Vivant depart={fiche()} onInlineSave={onInlineSave} />)
+    placer(0)
+    await aLaSouris('Delta', 0, 2)
+    expect(onInlineSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 61 }), 'date_cloture_prevue', `${moisDans(2).cle}-15`)
+  })
+
+  it('« Non daté » n’est jamais une cible, ni la colonne d’origine', async () => {
+    const onInlineSave = vi.fn()
+    render(<Vivant depart={fiche()} onInlineSave={onInlineSave} />)
+    placer(0)
+    await aLaSouris('Delta', 0, NON_DATE)
+    await aLaSouris('Delta', 0, 0)
+    expect(onInlineSave).not.toHaveBeenCalled()
+  })
+
+  it('le focus suit la carte, seulement une fois l’enregistrement répondu', async () => {
+    render(<Vivant depart={fiche()} onInlineSave={vi.fn()} />)
+    placer(0)
+    await auClavier('Delta', 1)
+    act(() => { serveur.ranger() })
+    await souffle()
+    expect(rangDe('Delta')).toBe(1)
+    expect(document.activeElement).not.toBe(poignee('Delta'))
+    await act(async () => { serveur.finir() })
+    await waitFor(() => expect(document.activeElement).toBe(poignee('Delta')))
+  })
+
+  it('pendant l’enregistrement, ni le sélecteur ni un second glisser', async () => {
+    const onInlineSave = vi.fn()
+    render(<Vivant depart={fiche()} onInlineSave={onInlineSave} />)
+    placer(0)
+    await aLaSouris('Delta', 0, 1)
+    const select = screen.getByLabelText('Replanifier Delta')
+    expect(select).toBeDisabled()
+    await aLaSouris('Delta', 0, 2)
+    expect(onInlineSave).toHaveBeenCalledTimes(1)
+    await act(async () => { serveur.finir() })
+    await waitFor(() => expect(select).not.toBeDisabled())
+  })
+
+  it('le sélecteur dit « Enregistrement… » et le verrou du parent le ferme aussi', () => {
+    render(<Vivant depart={fiche()} onInlineSave={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('Replanifier Delta'), { target: { value: moisDans(1).cle } })
+    expect(screen.getByText(/Enregistrement/)).toBeInTheDocument()
+    cleanup()
+    render(<ForecastView leads={[fiche()]} users={[]} busyLeadId={61} onInlineSave={vi.fn()} />)
+    expect(screen.getByLabelText('Replanifier Delta')).toBeDisabled()
+  })
+
+  it('le sélecteur vit hors de la poignée : y appuyer ne saisit pas la carte', async () => {
+    render(<Vivant depart={fiche()} onInlineSave={vi.fn()} />)
+    placer(0)
+    const select = screen.getByLabelText('Replanifier Delta')
+    expect(select.closest('[data-lead-id]')).toBeNull()
+    fireEvent.keyDown(select, { code: 'Space', key: ' ' })
+    await souffle()
+    expect(document.body.textContent).not.toContain('Carte Delta saisie.')
+  })
+
+  it('tirer le fond du board le fait défiler ; il se focalise au clavier', () => {
+    render(<ForecastView leads={[fiche()]} users={[]} />)
+    const board = screen.getByLabelText('Board de prévision')
+    expect(board).toHaveAttribute('tabindex', '0')
+    let defile = 100
+    Object.defineProperty(board, 'scrollLeft', { get: () => defile, set: (v) => { defile = v } })
+    const base = { button: 0, pointerId: 7, pointerType: 'mouse', clientY: 10 }
+    fireEvent.pointerDown(board, { ...base, clientX: 300 })
+    fireEvent.pointerMove(board, { ...base, clientX: 240 })
+    fireEvent.pointerUp(board, { ...base, clientX: 240 })
+    expect(defile).toBe(160)
   })
 })

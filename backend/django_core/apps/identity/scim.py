@@ -49,6 +49,19 @@ def _error(detail, http_status):
         status=http_status, content_type='application/scim+json')
 
 
+def _refus_dernier_directeur(user):
+    """D-CHL5-95 — 409 SCIM si désactiver ``user`` laisserait la société sans
+    Directeur actif, sinon ``None``. L'annuaire signale un départ réel : les
+    autres Directeurs sortent, sinon leur accès survivrait à leur départ."""
+    from authentication.role_tiers import exiger_un_autre_directeur
+    from core.conflit_etat import ConflitEtat
+    try:
+        exiger_un_autre_directeur(user)
+    except ConflitEtat as refus:
+        return _error(str(refus.detail['detail']), status.HTTP_409_CONFLICT)
+    return None
+
+
 def _authenticate(request, company_slug):
     """Résout la société depuis le jeton Bearer SCIM, ou renvoie une Response.
 
@@ -204,17 +217,20 @@ class ScimUsersView(APIView):
                                  (401, 'application/scim+json'): OpenApiTypes.OBJECT,
                                  (403, 'application/scim+json'): OpenApiTypes.OBJECT,
                                  (404, 'application/scim+json'): OpenApiTypes.OBJECT,
+                                 (409, 'application/scim+json'): OpenApiTypes.OBJECT,
                                  **_URL_404}),
     patch=extend_schema(request=OpenApiTypes.OBJECT,
                         responses={(200, 'application/scim+json'): OpenApiTypes.OBJECT,
                                    (401, 'application/scim+json'): OpenApiTypes.OBJECT,
                                    (403, 'application/scim+json'): OpenApiTypes.OBJECT,
                                    (404, 'application/scim+json'): OpenApiTypes.OBJECT,
+                                   (409, 'application/scim+json'): OpenApiTypes.OBJECT,
                                    **_URL_404}),
     delete=extend_schema(responses={204: None,
                                     (401, 'application/scim+json'): OpenApiTypes.OBJECT,
                                     (403, 'application/scim+json'): OpenApiTypes.OBJECT,
                                     (404, 'application/scim+json'): OpenApiTypes.OBJECT,
+                                    (409, 'application/scim+json'): OpenApiTypes.OBJECT,
                                     **_URL_404}),
 )
 class ScimUserDetailView(APIView):
@@ -258,6 +274,10 @@ class ScimUserDetailView(APIView):
             except PermissionDenied as refus:
                 return _error(str(refus.detail['detail']),
                               status.HTTP_403_FORBIDDEN)
+        if 'active' in body and not active:
+            refus = _refus_dernier_directeur(user)
+            if refus is not None:
+                return refus
         fields = []
         if 'userName' in body and username:
             user.username = username
@@ -294,6 +314,9 @@ class ScimUserDetailView(APIView):
         if user is None:
             return _error('Utilisateur introuvable.',
                           status.HTTP_404_NOT_FOUND)
+        refus = _refus_dernier_directeur(user)
+        if refus is not None:
+            return refus
         # SCIM DELETE = désactivation (jamais suppression dure) + révocation.
         if user.is_active:
             user.is_active = False

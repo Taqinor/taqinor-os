@@ -1,11 +1,29 @@
-import { describe, it, expect, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
-import { renderHook, act } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { renderHook, render, cleanup, act } from '@testing-library/react'
 import useCardPaste from './useCardPaste'
+import { initState } from './draftCore'
+import { sectionsPaneBase } from '../../../test/sectionsPaneSetup'
+import SectionEnergie, { SectionEquipements } from './sections/SectionEnergie'
+import SectionPipeline from './sections/SectionPipeline'
+import SectionSite from './sections/SectionSite'
 
-const HERE = dirname(fileURLToPath(import.meta.url))
+// Les `<option>` d'énumération viennent d'UN module : on y ajoute un témoin,
+// visible à l'écran seulement si la section passe par lui.
+vi.mock('./sections/enumOptions', async (importOriginal) => {
+  const reel = await importOriginal()
+  const enumOptions = (labels, desactives) => [
+    ...reel.enumOptions(labels, desactives),
+    <option key="temoin" value="__temoin__">témoin</option>,
+  ]
+  return { enumOptions, default: enumOptions }
+})
+vi.mock('../useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
+vi.mock('../../../components/AssigneePicker', () => ({ default: () => null }))
+vi.mock('../../../components/CustomFieldsInput', () => ({ default: () => null }))
+vi.mock('../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
+
+afterEach(cleanup)
+
 const evt = (text) => ({ clipboardData: { getData: () => text } })
 
 describe('useCardPaste (QJR638)', () => {
@@ -31,12 +49,21 @@ describe('useCardPaste (QJR638)', () => {
     expect(result.current.cardPaste).toBeNull()
     expect(appliquer).not.toHaveBeenCalled()
   })
+})
 
-  it('garde de source : `const enumOptions` n\'est défini que dans enumOptions.js', () => {
-    const dir = join(HERE, 'sections')
-    for (const f of ['SectionEnergie.jsx', 'SectionPipeline.jsx', 'SectionSite.jsx']) {
-      expect(readFileSync(join(dir, f), 'utf8')).not.toMatch(/const enumOptions\s*=/)
+describe('QJR638 — une seule définition des options d’énumération', () => {
+  it.each([
+    ['Énergie', SectionEnergie, ['lf-raccordement', 'lf-distributeur']],
+    ['Équipements', SectionEquipements, ['lf-occupation-jour']],
+    ['Suivi commercial', SectionPipeline, ['lf-type-installation', 'lf-priorite', 'lf-civilite']],
+    ['Toiture', SectionSite, ['lf-type-toiture', 'lf-orientation']],
+  ])('section %s : ses listes passent par le module partagé', (_, Section, ids) => {
+    const state = initState({ lead: { id: 1, nom: 'Exemple' }, mode: 'edit' })
+    render(<Section state={state} {...sectionsPaneBase('edit')} />)
+    for (const id of ids) {
+      const valeurs = [...document.querySelector(`#${id}`).options].map((o) => o.value)
+      expect(valeurs[0], id).toBe('')
+      expect(valeurs.at(-1), id).toBe('__temoin__')
     }
-    expect(readFileSync(join(dir, 'enumOptions.js'), 'utf8')).toMatch(/const enumOptions\s*=/)
   })
 })

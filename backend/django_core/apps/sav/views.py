@@ -2029,7 +2029,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
 
         Aucun prix d'achat / marge n'y figure. Disponible sur tout ticket."""
         ticket = self.get_object()
-        pdf_bytes = rapport_intervention_pdf(ticket)
+        pdf_bytes = rapport_intervention_pdf(ticket, demandeur=request.user)
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
         resp['Content-Disposition'] = (
             f'attachment; filename="rapport-intervention-{ticket.reference}.pdf"')

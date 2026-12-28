@@ -153,14 +153,50 @@ REFUS_DERNIER_DIRECTEUR = (
     'compte.')
 
 
-def _reste_un_directeur(cible):
+CODE_DERNIER_DIRECTEUR = 'dernier_directeur'
+
+
+def directeurs_actifs(company_id):
+    """Les comptes ACTIFS de cette société qui comptent pour un Directeur : la
+    règle de ``core.passe_outre.est_directeur``, écrite en requête."""
     from django.contrib.auth import get_user_model
     from django.db.models import Q
     from core.passe_outre import CODE_DROIT
     return get_user_model().objects.filter(
         Q(role__permissions__contains=[CODE_DROIT])
         | Q(role__isnull=True, role_legacy=ROLE_ADMIN) | Q(is_superuser=True),
-        is_active=True, company_id=cible.company_id).exclude(pk=cible.pk).exists()
+        is_active=True, company_id=company_id)
+
+
+def _reste_un_directeur(cible):
+    return directeurs_actifs(cible.company_id).exclude(pk=cible.pk).exists()
+
+
+def exiger_un_autre_directeur(cible):
+    """D-CHL5-95 — 409 ``dernier_directeur`` si ``cible`` est le dernier
+    Directeur actif de sa société. Vaut pour tout acteur, lui-même compris."""
+    from core.passe_outre import est_directeur
+    if cible.is_active and est_directeur(cible) and not _reste_un_directeur(cible):
+        _lever_dernier_directeur()
+
+
+def _lever_dernier_directeur():
+    from core.conflit_etat import ConflitEtat
+    raise ConflitEtat({'detail': REFUS_DERNIER_DIRECTEUR, 'code': CODE_DERNIER_DIRECTEUR})
+
+
+def sans_le_dernier_directeur(company_id, comptes):
+    """D-CHL5-95 — ``(comptes à désactiver, compte gardé ou None)`` : quand la
+    liste emporterait tous les Directeurs actifs de la société, celui qui s'est
+    connecté le plus récemment (``derniere_activite``) reste."""
+    from core.passe_outre import est_directeur
+    directeurs = [c for c in comptes if est_directeur(c)]
+    if not directeurs or directeurs_actifs(company_id).exclude(
+            pk__in=[c.pk for c in directeurs]).exists():
+        return comptes, None
+    garde = max(directeurs, key=lambda c: (
+        c.derniere_activite is not None, c.derniere_activite, -c.pk))
+    return [c for c in comptes if c.pk != garde.pk], garde
 
 
 def refus_retrait_directeur(acteur, cible, role_apres):
@@ -180,8 +216,11 @@ def refus_retrait_directeur(acteur, cible, role_apres):
 
 
 def exiger_retrait_directeur(acteur, cible, role_apres):
-    """403 ``retrait_directeur`` quand ``refus_retrait_directeur``."""
+    """403 ``retrait_directeur`` quand ``refus_retrait_directeur`` ; 409
+    ``dernier_directeur`` quand c'est le dernier (aucun droit n'y change rien)."""
     refus = refus_retrait_directeur(acteur, cible, role_apres)
+    if refus == REFUS_DERNIER_DIRECTEUR:
+        _lever_dernier_directeur()
     if refus:
         from rest_framework.exceptions import PermissionDenied
         raise PermissionDenied({'detail': refus, 'code': CODE_RETRAIT_DIRECTEUR})

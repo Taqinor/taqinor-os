@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { ReactReduxContext } from 'react-redux'
 import ArbreHistorique from './ArbreHistorique'
 import { entreeArbre } from './arbreEntree'
@@ -111,5 +111,16 @@ describe('ArbreHistorique — rendu', () => {
   it('sans profil, le fuseau par défaut est Africa/Casablanca (même heure que l’API Intl sur la même date)', () => {
     render(<ArbreHistorique historique={[act('whatsapp', { id: 5, created_at: ENTREE })]} />)
     expect(screen.getByText(heureDans('Africa/Casablanca'))).toBeInTheDocument()
+  })
+})
+
+describe('ArbreHistorique — journal non lu', () => {
+  it('lecture ratée : « Non chargé » et « Réessayer », jamais « Aucun échange »', () => {
+    const onReessayer = vi.fn()
+    render(<ArbreHistorique historique={[]} chatterRecent={[]} nonLu onReessayer={onReessayer} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Non chargé : journal')
+    expect(screen.queryByText(/Aucun échange enregistré/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(onReessayer).toHaveBeenCalledTimes(1)
   })
 })

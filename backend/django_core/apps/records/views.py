@@ -1307,9 +1307,11 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
         return resp
 
     def perform_destroy(self, instance):
-        """Sur un chantier, rien n'est détruit : la pièce est retirée de la
-        fiche et part à la corbeille (``installations.pieces_retirees``)."""
-        if (instance.content_type.app_label, instance.content_type.model) == ('installations', 'installation'):
+        """Sur un chantier ou l'une de ses interventions, rien n'est détruit :
+        la pièce est retirée de la fiche et part à la corbeille, sauf refus
+        d'un document signé (``installations.pieces_retirees``)."""
+        cible = instance.content_type
+        if cible.app_label == 'installations' and cible.model in ('installation', 'intervention'):
             from apps.installations.pieces_retirees import retirer
             if retirer(instance, self.request.user) is not None:
                 return

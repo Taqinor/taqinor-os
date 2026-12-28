@@ -2013,16 +2013,15 @@ describe('Réception — fournir la pièce qui manque', () => {
       data: { ...reception, pieces_a_fournir: { ...reception.pieces_a_fournir, ...droits } } })
     installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: false, pieces } })
   }
+  const servirPuisMonter = (...reponse) => { servir(...reponse); return monter() }
   const choisir = (fichier) => fireEvent.change(screen.getByLabelText('Fichier du dossier as-built'), { target: { files: [fichier] } })
 
   beforeAll(polyfillResizeObserver)
-  beforeEach(() => { vi.clearAllMocks(); file.etat = { online: true, pending: 0, pendingPhotos: 0 }; preparer() })
+  beforeEach(() => { vi.clearAllMocks(); file.etat = { online: true, pending: 0, pendingPhotos: 0 }; preparer(); installationsApi.deposerAsBuilt.mockResolvedValue({ data: depot }) })
   afterEach(cleanup)
 
   it('dépose le fichier avec son type, dit la phrase du serveur et relit la liste', async () => {
-    servir()
-    installationsApi.deposerAsBuilt.mockResolvedValue({ data: depot })
-    monter()
+    servirPuisMonter()
     expect(await screen.findByRole('button', { name: BOUTON })).toBeEnabled()
     fireEvent.change(screen.getByLabelText('Type de document as-built'), { target: { value: 'plan_chaines' } })
     servir({}, [depot.piece, LOI])
@@ -2037,9 +2036,7 @@ describe('Réception — fournir la pièce qui manque', () => {
 
   it('la pièce présente se redépose par la même route, pour qui en a le droit', async () => {
     const NOUVELLE = 'Déposer une nouvelle version'
-    servir({}, [depot.piece, LOI])
-    installationsApi.deposerAsBuilt.mockResolvedValue({ data: depot })
-    monter()
+    servirPuisMonter({}, [depot.piece, LOI])
     expect(await screen.findByRole('button', { name: NOUVELLE })).toBeEnabled()
     expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
     const fichier = new File(['%PDF-1.4'], 'schema-v2.pdf', { type: 'application/pdf' })
@@ -2048,17 +2045,15 @@ describe('Réception — fournir la pièce qui manque', () => {
     expect(installationsApi.deposerAsBuilt).toHaveBeenCalledWith(101, 'schema_unifilaire', fichier)
     expect(screen.getByRole('button', { name: NOUVELLE })).toBeEnabled()
     cleanup()
-    servir({ peut_deposer_as_built: false }, [depot.piece, LOI])
-    monter()
+    servirPuisMonter({ peut_deposer_as_built: false }, [depot.piece, LOI])
     await screen.findByText("Schéma de l'installation")
     expect(screen.queryByRole('button', { name: NOUVELLE })).toBeNull()
   })
 
   it('un refus du serveur se lit, le bouton reste', async () => {
-    servir()
     const detail = 'Fichier trop volumineux (max 10 Mo).'
     installationsApi.deposerAsBuilt.mockRejectedValue({ response: { status: 400, data: { detail } } })
-    monter()
+    servirPuisMonter()
     await screen.findByRole('button', { name: BOUTON })
     choisir(new File(['x'], 'schema.png', { type: 'image/png' }))
     expect(await screen.findByText(detail)).toBeInTheDocument()
@@ -2066,15 +2061,13 @@ describe('Réception — fournir la pièce qui manque', () => {
   })
 
   it('sans le droit servi, ni bouton ni lien ; la condition du site professionnel se dit', async () => {
-    servir({ peut_deposer_as_built: false, peut_completer_8221: false })
-    monter()
+    servirPuisMonter({ peut_deposer_as_built: false, peut_completer_8221: false })
     await screen.findByText("Schéma de l'installation")
     expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
     expect(screen.queryByRole('link', { name: /82-21/ })).toBeNull()
     cleanup()
     const condition_as_built = 'Site professionnel : le document compte après la pose.'
-    servir({ condition_as_built })
-    monter()
+    servirPuisMonter({ condition_as_built })
     expect(await screen.findByText(condition_as_built)).toBeInTheDocument()
   })
 
@@ -2082,14 +2075,21 @@ describe('Réception — fournir la pièce qui manque', () => {
     [12, 'Ouvrir le dossier réglementaire loi 82-21', '/ventes/dossiers-reglementaires?dossier=12'],
     [null, 'Renseigner le dossier loi 82-21 sur la fiche du chantier', '/chantiers?id=101&onglet=apercu'],
   ])('82-21 manquant, dossier lié %s : le lien mène là où il se remplit', async (dossier_8221, nom, href) => {
-    servir({ dossier_8221 })
-    monter()
+    servirPuisMonter({ dossier_8221 })
     expect(await screen.findByRole('link', { name: nom })).toHaveAttribute('href', href)
     cleanup()
-    servir({ dossier_8221 }, [PIECE, { ...LOI, present: true }])
-    monter()
+    servirPuisMonter({ dossier_8221 }, [PIECE, { ...LOI, present: true }])
     await screen.findByRole('button', { name: BOUTON })
     expect(screen.queryByRole('link', { name: nom })).toBeNull()
+  })
+
+  // D-CHL5-97 — la pièce ne compte qu'à partir de « Déposé » : l'écran dit quoi faire.
+  it('82-21 en constitution avec sa référence : la ligne manque et dit « dossier à déposer »', async () => {
+    servirPuisMonter({ dossier_8221: 12 }, [{ ...LOI, reference: 'REF-2026-1', detail: 'dossier à déposer' }])
+    const ligne = (await screen.findByText('dossier à déposer')).closest('li')
+    expect(ligne).toHaveTextContent('manque')
+    expect(ligne).not.toHaveTextContent('REF-2026-1')
+    expect(screen.getByRole('link', { name: 'Ouvrir le dossier réglementaire loi 82-21' })).toBeInTheDocument()
   })
 
   it('le corps envoyé est celui du contrat', async () => {

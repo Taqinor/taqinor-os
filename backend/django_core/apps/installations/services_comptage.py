@@ -139,6 +139,8 @@ def enregistrer_saisie(serializer, user):
         champs = _champs_de_saisie(ligne, produit, data['quantite_comptee'], user)
         if data['quantite_comptee'] is not None and 'compte' not in data:
             champs['compte'] = True  # une quantité saisie est un comptage
+    if 'compte' in data and ligne.quantite_comptee is not None and ligne.compte_le is None:
+        champs.setdefault('compte_le', timezone.now())  # ligne d'avant : la case décide désormais
     quantite = data.get('quantite_comptee', ligne.quantite_comptee)
     theorique = champs.get('quantite_theorique', ligne.quantite_theorique)
     ecart = None if quantite is None else quantite - theorique
@@ -155,7 +157,7 @@ def enregistrer_saisie(serializer, user):
 def _corriger_le_stock(session, lignes, user):
     """Corrige le stock des lignes comptées à écart et les marque appliquées."""
     from apps.stock.services import appliquer_ecarts_comptage
-    a_corriger = [li for li in lignes if li.compte and li.produit_id is not None and li.ecart]
+    a_corriger = [li for li in lignes if li.est_comptee and li.produit_id is not None and li.ecart]
     appliquer_ecarts_comptage(
         company=session.company, lignes=a_corriger, user=user,
         reference=session.reference, emplacement=session.emplacement)
@@ -163,12 +165,17 @@ def _corriger_le_stock(session, lignes, user):
         applique_le=timezone.now(), applique_par=user)
 
 
+def q_lignes_comptees(prefixe):
+    """``ComptageLigne.q_comptee`` pour le Stock, qui n'importe pas le modèle."""
+    return ComptageLigne.q_comptee(prefixe)
+
+
 def _exiger_raisons(lignes):
     for ligne in lignes:
         nom = ligne.designation or f'ligne {ligne.pk}'
         if ligne.quantite_comptee is None:
             raise ValidationError({'lignes': f'« {nom} » (ligne {ligne.pk}) n’est pas comptée.'})
-        if ligne.compte and ligne.ecart and not _raison_valable(ligne.raison, ligne.ecart):
+        if ligne.est_comptee and ligne.ecart and not _raison_valable(ligne.raison, ligne.ecart):
             raise ValidationError(
                 {'lignes': f'Donnez la raison de l’écart de « {nom} » (ligne {ligne.pk}).'})
 
@@ -198,6 +205,7 @@ def terminer(session, user):
     session.statut = SessionComptage.Statut.TERMINE
     session.termine_le = timezone.now()
     session.save(update_fields=['statut', 'termine_le', 'date_modification'])
+    session.lignes.filter(ComptageLigne.q_comptee()).update(compte=True)  # close, la feuille se relit telle quelle
     _corriger_le_stock(session, list(session.lignes.select_for_update().filter(applique_le__isnull=True)), user)
 
 
@@ -212,7 +220,7 @@ def _exiger_pas_deja_en_cours(company, lieu, allee):
         'compte_par').order_by('compte_le').first()
     par = _auteur(feuille, premiere and premiere.compte_par)
     total = feuille.lignes.count()
-    comptes = feuille.lignes.filter(quantite_comptee__isnull=False).count()
+    comptes = feuille.lignes.filter(ComptageLigne.q_comptee()).count()
     conflit = ConflitEtat()
     conflit.detail = {
         'detail': (f'La feuille {feuille.reference} est déjà en cours ici : commencée par '
@@ -285,12 +293,12 @@ def equipe_de_la_societe(company, pk):
 
 def comptages_par_lieu(company):
     """``{emplacement_id: {'dernier': …, 'en_cours': …}}``, en deux requêtes."""
-    compte = Q(lignes__quantite_comptee__isnull=False)
+    compte = ComptageLigne.q_comptee('lignes__')
     sessions = SessionComptage.objects.filter(
         company=company, emplacement__isnull=False,
     ).select_related('created_by').exclude(statut=SessionComptage.Statut.PLANIFIE).annotate(
         total=Count('lignes'), comptes=Count('lignes', filter=compte),
-        ecarts=Count('lignes', filter=compte & ~Q(
+        ecarts=Count('lignes', filter=compte & Q(lignes__quantite_comptee__isnull=False) & ~Q(
             lignes__quantite_comptee=F('lignes__quantite_theorique'))),
     ).order_by(F('termine_le').desc(nulls_last=True), '-id')
     lieux = {}

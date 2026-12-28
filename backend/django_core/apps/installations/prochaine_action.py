@@ -130,15 +130,19 @@ def _point_du_materiel(resume, etat):
 def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
-    from .carte_chantier import avertissement_dossier, date_de_pose_dite
+    from .carte_chantier import (
+        DOSSIER_DEPOSE_NON_APPROUVE, avertissement_dossier, date_de_pose_dite)
     acompte, equipe = faits['acompte'], faits['equipe']
     date = date_de_pose_dite(faits)  # S3 — la date de la carte et de l'en-tête
     points = [
         ('acompte', acompte, 'Acompte reçu',
          montant_acompte if acompte and montants else None),
         _point_du_materiel(resume, faits['etat_materiel']),
-        ('dossier_82_21', faits['dossier_ok'], 'Dossier réseau (loi 82-21)',
-         faits['dossier_detail']),
+        # D-CHL5-99 (fondateur, 27/12/2026) — le point se coche dès « Déposé » ;
+        # sa valeur dit encore « pas encore approuvé », l'avertissement reste.
+        ('dossier_82_21',
+         faits['dossier_ok'] or faits['dossier_detail'] == DOSSIER_DEPOSE_NON_APPROUVE,
+         'Dossier réseau (loi 82-21)', faits['dossier_detail']),
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
          f"{_jour(date)} · {equipe or EQUIPE_A_CHOISIR}" if date else None),
     ]
