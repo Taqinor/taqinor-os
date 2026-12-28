@@ -559,8 +559,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   )
 
   // SE13 — la tête de file, comme au cockpit : le compte et les pastilles sur une rangée, les périodes
-  // et les réglages sur la suivante. Au téléphone : titre et périodes, puis les pastilles ; les réglages
-  // passent sous la file. Le compte vient des lignes de la pastille « Tout » (`CompteFile`), jamais de
+  // et les réglages sur la suivante. Au téléphone : le compte et la date, les périodes, puis les
+  // pastilles ; les réglages passent sous la file. Le compte vient des lignes de la pastille « Tout » (`CompteFile`), jamais de
   // `resume`, qui couvre toute la fenêtre lue.
   const titre = (
     <div className="cs-suivi-titre">
@@ -574,6 +574,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         {loading || erreur || !donnees ? 'Relances' : <CompteFile lignes={chargees} />}
         {telephone && statutsCoches.size > 0 && ' · filtré'}
       </h2>
+      {/* Au téléphone, le jour des lignes SERVIES (`jourServi`) sous le compte. */}
+      {telephone && !loading && !erreur && donnees && <p className="cs-suivi-date">{jourTitre(jourServi)}</p>}
       {!telephone && enTete && <p className="m-0 text-xs text-muted-foreground">{enTete}</p>}
     </div>
   )

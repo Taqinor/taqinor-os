@@ -43,7 +43,7 @@ import RelancesEquipePanel from './RelancesEquipePanel'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
 import api from '../../api/axios'
 import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
-import { suivreLeJour } from '../../features/crm/relances/datesSuivi'
+import { jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
 
 // L5S-245 — la carte « prise en main » lit `api` en direct, hors du mock de `crmApi` :
 // réponse neutre (non accordée, aucune fiche d'exemple), aucun réseau réel.
@@ -1657,6 +1657,26 @@ describe('RelancesSuiviPage — l’en-tête de la file dit les populations', ()
     await monterAvec([ligne(1), ligne(2)], { a_faire: 2, en_retard: 0, fait: 0, sautee: 0, annulee: 0 })
     expect(entete()).toHaveTextContent(/^2 relances à faire$/)
     expect(somme()).toBe(tout())
+  })
+
+  it('au téléphone : l’en-tête dit le compte, la date du jour servi et les faites', async () => {
+    const dorigine = window.matchMedia
+    window.matchMedia = (query) => ({
+      matches: query === '(max-width: 767px)', media: query,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+    })
+    try {
+      await monterAvec([ligne(1), ligne(2), ligne(3, { statut: 'fait' })],
+        { a_faire: 2, en_retard: 0, fait: 1, sautee: 0, annulee: 0 })
+      const titre = document.querySelector('.cs-suivi-titre')
+      expect(titre).toHaveTextContent('2 relances à faire · 1 faite')
+      expect(titre).toHaveTextContent(jourTitre(casaISO(new Date())))
+    } finally { window.matchMedia = dorigine }
+  })
+
+  it('au bureau : aucune date ajoutée à l’en-tête', async () => {
+    await monterAvec([ligne(1)], { a_faire: 1, en_retard: 0, fait: 0, sautee: 0, annulee: 0 })
+    expect(document.querySelector('.cs-suivi-titre')).not.toHaveTextContent(jourTitre(casaISO(new Date())))
   })
 
   it('lecture en échec : aucun nombre', async () => {

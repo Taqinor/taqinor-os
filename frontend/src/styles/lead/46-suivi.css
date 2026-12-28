@@ -594,12 +594,13 @@ span.cs-action__forme::before { content: none; }
 .cs-file [data-testid='suivi-pas-a-jour'] { margin-bottom: 4px; gap: 4px 8px; }
 .cs-file [data-testid='suivi-pas-a-jour'] span { font-size: var(--t-12); line-height: 15px; }
 @media (max-width: 767px) {
-  .cs-suivi-tete:has(> .cs-suivi-onglets) { flex-wrap: nowrap; gap: 8px; }
-  .cs-suivi-tete > .cs-suivi-titre { flex: none; }
-  .cs-suivi-tete > .cs-suivi-onglets { flex: 1 1 0; }
-  .cs-suivi-titre .lp-cb-title, .cs-suivi-compte__mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* La file : le compte et la date sur leur rangée, les périodes dessous, pleine largeur. */
+  .cs-suivi-tete:has(> .cs-suivi-onglets) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; }
+  .cs-suivi-titre .lp-cb-title, .cs-file__entete .cs-suivi-compte__mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cs-suivi-compte { font-size: var(--t-14); }
-  .cs-suivi-compte__autre { display: block; }
+  .cs-suivi-titre .cs-suivi-compte { font-size: var(--t-24); line-height: 28px; white-space: normal; }
+  .cs-suivi-compte__autre { display: inline-block; margin-left: 4px; font-size: var(--t-13); font-weight: 500; color: var(--texte-2); }
+  .cs-suivi-date { margin: 0; font-size: var(--t-13); line-height: 16px; color: var(--texte-2); }
   /* Les périodes sur deux rangées : libellés entiers, aucun défilement de côté. */
   .cs-suivi-onglets [role='tablist'] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; overflow: visible; }
   .cs-suivi-onglets [role='tab'] { min-height: var(--cible); white-space: normal; line-height: 15px; text-align: center; }
