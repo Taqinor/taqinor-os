@@ -1,8 +1,8 @@
 À JUGER : tête de la branche. Suites entières ventes et calepinage finies sur 10591a2fdb : 22 550 tests, 6 rouges, tous propres à mon installation. Les tâches faites depuis (N1, E1, E2) ne sont couvertes que par leurs modules (voir « Contrôle »)
 
-**À trancher : deux pans du même nom font une production fausse, côté serveur** (vu en faisant E1, non corrigé car il change des chiffres). La simulation range la série de chaque pan sous son nom : le second pan écrase le premier. Même toit de test, 10 panneaux au sud et 4 à l'est : noms distincts, 107,5 kWh (76,8 + 30,7) ; même nom, **61,4 kWh** (30,7 deux fois). Cause : `simulation.py::_plans_du_contexte` (`'cle': repere`). L'atelier renomme les pans par leur rang, donc le cas demande un ancien document ou une surface de pose de même nom ; je n'ai pas compté les dossiers concernés. Correctif proposé : la clé stable du pan à la place du nom, et cette clé ajoutée à `par_pan`. Avant de le construire, compter en production les dossiers qui ont deux pans de même nom.
+**Pour exclure de l'assemblage la correction des pans de même nom : ne pas prendre `7dd43470e3` ni `369fa48f20`** (sa suite d'une ligne). Tout le reste de la branche s'en passe. Le dernier commit qui les précède est `e3f864c21b` ; après eux, il n'y a que le retrait d'un essai en double (`e5aca9ed46`) et ce rapport.
 
-**À reprendre dans le lot 92 tout de suite : 8bb6753349 puis c164a9f685** (deux fois une ligne dans `settings/base.py`). Le seul rouge de la CI de `dev-lot92` (fcdc136b47, run 52182104667, tests serveur, part 2) est `test_all_beat_schedule_tasks_are_routed_to_scheduled_or_interactive` : ma tâche de nuit `calepinage.juger_simulations` (ACAL2173) n'avait pas de file attribuée. Après correctif : `core.tests.test_celery_task_routes`, Ran 7 tests, OK.
+**À jouer en production dès la fusion, avant de décider** : `python manage.py compter_pans_meme_nom --company-id <id> > pans_meme_nom.csv`. Lecture seule. Elle interroge PVGIS pour les seuls dossiers touchés.
 
 # Lot 93, cloud A (serveur) : rapport
 
@@ -12,8 +12,70 @@ Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Au
 
 - U4 : le kit d'un toit incliné à panneaux affleurants reste au devis.
 - P2 : une ligne « Rails de montage », « Support… » ou « Fixation… » vendue sous un article sans rôle part quand la version vend déjà la structure ou le kit. Le total baisse du prix de cette ligne (test : 700 MAD HT). La fenêtre « ce qui change » le dit.
+- C3 : « Fixation et pose des panneaux » reste au devis si la version ne vend pas la main-d'œuvre à part. Avant, la ligne partait et la pose n'était plus vendue (test : 700 MAD HT).
+- F1, seulement si le correctif est pris : la production d'un dossier à deux pans de même nom change (test : 61,4 devient 107,5 kWh). Sa simulation passe « périmée » et se refait. Un devis envoyé garde ses chiffres rangés, mais je ne l'ai pas prouvé dossier par dossier : c'est ce que la liste doit montrer.
 
 **À faire une fois après la mise en ligne** (détail : `docs/audits/l5-calepinage/lot93/apres-deploiement.md`) : `juger_simulations_rangees --company-id <id>` (à blanc), puis `--appliquer`. Sans elle, la liste garde ses anciens verdicts jusqu'à la passe de nuit de 3 h 40 (P1).
+
+## Critique du lot 93 : C1, C2 et les trois points optionnels
+
+**C1, mauvais lead au devis (b8f5f4203f).** Tant que la recherche charge, Entrée et Tab ne choisissent rien.
+
+- Le correctif est dans `ui/Combobox.jsx` ; tous les champs à recherche serveur passent par lui : lead, client et tiers payeur du générateur, liste et rattachement des calepinages, bibliothèque, conversion d'un lead, fiche client, SAV (tickets, alarmes, problèmes), recherche d'entreprise.
+- Test rouge d'abord, joué sur les champs Lead ET Client de la vraie carte : « Karim » puis Entrée, puis Tab, avant la réponse. `ui/Selectors.test.jsx`, « C1 ».
+- `MultiSelect` a la même faiblesse, mais aucun écran ne s'en sert avec une recherche serveur : non touché.
+- Après une recherche en ERREUR, la liste d'avant reste affichée (choix voulu, R11-21) et Entrée y choisit encore la ligne surlignée. Non changé.
+
+**C2, garde rouge (7f53c289f0).** `_tour_depuis` est privée. Toutes les gardes ont été rejouées : voir « Gardes de `ci_guards.py` » plus bas. Elles ont trouvé deux rouges de plus, corrigés (aaf9f7ee11) :
+
+- « un seul moteur » : ma commande F1 appelait la simulation directement ; elle passe par `simuler_a_blanc`, qui existait déjà ;
+- « fetchAllPages » : l'exception de `usePersistanceDevis.js` ne servait plus depuis G1 ; retirée.
+
+**Un rouge de moi dans la PR, corrigé (48a8646534).** 14 tests de `DevisGeneratorEditBlocs.test.jsx` échouaient depuis e94c45258a (« Auto-remplir » ne remplit rien sans catalogue) : ils montaient l'écran avec un catalogue vide. L'essai fournit maintenant des articles ; l'écran n'a pas changé.
+
+**Optionnels.**
+
+| Point | Résultat |
+|---|---|
+| « Fixation et pose des panneaux » | Défaut confirmé et corrigé (3fe69ed209) : la ligne partait même quand la version ne vendait aucune main-d'œuvre. Elle part seulement si la structure ET l'installation sont déjà vendues. Test rouge d'abord, les deux cas |
+| Palette `STOPS_LEGENDE` | Retirée, avec `stops_atelier` du contrat (a752ba67c8). Cloud B demandait de l'aligner : plus rien à aligner |
+| « Facture hiver / été » dans le PDF client | Il en reste une forme : « Estimation — deux factures (hiver/été) », sous le graphe mensuel (`i18n_labels.py`, `res_estimation_deux_factures`), aussi en anglais et en arabe, et sur la page publique. Elle décrit la source du calcul, ce n'est pas l'ancien nom du champ. Je n'y ai pas touché |
+
+## F1 à F5
+
+**F1, pans de même nom.** La simulation range la production de chaque pan sous son nom : à nom égal, le dernier pan remplace les autres.
+
+- **Commande** `compter_pans_meme_nom` (1a9c7827a2, aaf9f7ee11). Une ligne par dossier ou variante : numéros, statut du devis, signé ou non, production servie, production rejouée telle quelle, production corrigée, écart. L'écart compare les deux rejeux, donc il ne mesure que l'effet du nom. Ni nom de client, ni nom de pan.
+- **Preuve de lecture seule** : aucune requête d'écriture, aucune tâche en file, aucune relance de conception, y compris sur un lead jamais calculé (`test_acal_multi_pans.py::PansDeMemeNomTest`).
+- **Correctif** (7dd43470e3, 369fa48f20) : à la lecture, le second « Zone 1 » devient « Zone 1 (2) ». Le document enregistré n'est pas modifié et un dossier sans doublon garde la même empreinte. Test rouge d'abord : 61,4 au lieu de 107,5 kWh.
+- **Effet à connaître** : l'étude électrique et ses schémas montreront « Zone 1 (2) » pour ces dossiers.
+
+**F2, modifications non enregistrées (1b0dec94ca).** La carte du pan dit « enregistrez pour recalculer », avec un pan comme avec plusieurs. La maquette n'a pas de phrase pour ce cas. Test rouge d'abord. **Hors des fichiers donnés** : trois lignes dans `pages/ventes/ToitureDesign.jsx`, sans lesquelles l'information n'atteint pas l'outil.
+
+**F3, `L92P-ACAL1917.md` relue.** Il manquait un point d'E2, corrigé (f15d2d36a4) : 15 panneaux de 715 W valaient 10,72 kWc sur une carte et 10,73 sur l'autre. Un arrondi de calcul (10,7249…) ; les deux disent 10,73. « Ce pan » est déjà dit depuis E2. **Reste non prouvé** : la clause 4, le % de consommation après rechargement sur un dossier simulé. PVGIS est fermée sur l'ERP d'essai ; aucun test ne remplace ce passage à l'écran.
+
+**F4, mes six rouges** (sur 10591a2fdb, 22 550 tests). À comparer à la CI de la PR n° 1798, que je n'ai pas lue.
+
+| Test | Raison ici | Aussi rouge sur `main` ici |
+|---|---|---|
+| `ventes…test_moteur_golden_legacy.MoteurGoldenLegacyTests.test_render_html_for_identique_au_golden` | le HTML de référence diffère au segment 3 ; cause exacte non trouvée | oui |
+| `ventes…test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques` | empreintes du même HTML ; cause exacte non trouvée | oui |
+| `calepinage…test_acal_liste_forme.TriParTitreAfficheTest.test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents` | ordre alphabétique de ma base (C.UTF-8), cause probable | oui |
+| `calepinage…test_acal_empreinte_imprimee.MigrationRecalculTest.test_devis_sans_document_suit_son_calepinage` | migrations désactivées dans mon installation | non rejoué |
+| `calepinage…test_acal_empreinte_imprimee.MigrationRecalculTest.test_migration_recalcule_et_reverse` | même raison | non rejoué |
+| `ventes…test_acal_supprimer_fichier_toiture.SupprimerFichierToitureTest.test_supprime_l_objet_depose` | mon faux stockage de fichiers ne supprime pas l'objet | non rejoué |
+
+**F5, un test seul suffit-il au « fini quand » ?**
+
+| Tâche | Réponse |
+|---|---|
+| ACAL890 | **Oui, écrit** (924be9016f) : `layoutEditor.test.ts`, « la limite du produit est lue du fichier de mesure daté » vérifie aussi la date, le commit, et que 5 000 est la plus grande taille mesurée sous 500 ms |
+| ACAL1219 | **Oui, déjà là.** La tâche est dans `PLAN_AUDIT_MOTEUR.md`. Écran : `DevisGeneratorPaybackMoteur.test.jsx`, « ACAL1219 ». PDF : `test_dimensionnement_exemples.py::…test_lot90_acal1219_le_pdf_ne_dit_rien_d_une_facture_recalee`, rejoué vert |
+| ACAL2060 (code) | **Oui, déjà là** : `InstantRetraitCoupuresTests` (posé une seule fois) et `test_annexe_avant_et_apres_la_pose_de_l_instant_reel` (aucune date dans le code), rejoués verts. Le comptage en production reste à montrer |
+| ACAL1426 | Non : il faut les 8 images de référence, faites sur la machine de la CI. Elles n'existent pas dans le dépôt |
+| ACAL384 | Non : mêmes images, à relire à l'œil |
+| ACAL1286 | Non : six essais de bout en bout à passer sur la pile. Et la ligne du plan demande 33 contrôles et 6 tailles de texte, alors que la base ratifiée est 34 et 7 (D-ACAL-291, D-ACAL-306) : texte à réécrire |
+| ACAL2147 | Non : elle attend que Reda ait vu la liste |
 
 ## E1, E2, E3 (liste du 28/12)
 
@@ -28,10 +90,10 @@ Cloud B avait déjà fait l'essentiel d'E1 et d'E2, réuni dans `dev-lot93` (70b
 | `p50_kwh` vide ⇒ « simulation à refaire » | manquait : la carte disait « — » ; fait, test rouge puis vert |
 
 - Si la case a déjà une raison plus précise, elle reste. Tant que le serveur n'a pas répondu, « — » reste.
-- Limite : avec des modifications non enregistrées, la carte garde « — ». L'atelier efface alors la simulation, et rien ne distingue ce cas d'une attente de réponse. Le distinguer demande de modifier `simulationFraiche.js`, hors de mes fichiers.
+- Modifications non enregistrées : fait depuis, voir F2.
 - La première clause (les 182 modules de T1-S1-005) n'a pas été rejouée ici.
 
-**E2, ACAL1917 (b600c16416, puis 59cde503a7).** Les deux cartes et « Pose actuelle » disent « ce pan » dès qu'un autre pan porte des panneaux. « Le plus de panneaux » dit le site entier, sans mention, quand le serveur donne ce total. La maquette ne montre qu'un seul pan et n'écrit aucune portée : la règle « ce pan » vient de votre consigne. J'ai ajouté le test de « Couvrir la facture », qui n'en avait pas ; il est rouge sans la mention. `L92P-ACAL1917.md` n'est ni dans ma branche ni dans `dev-lot93` : je n'ai pas pu la relire.
+**E2, ACAL1917 (b600c16416, puis 59cde503a7).** Les deux cartes et « Pose actuelle » disent « ce pan » dès qu'un autre pan porte des panneaux. « Le plus de panneaux » dit le site entier, sans mention, quand le serveur donne ce total. La maquette ne montre qu'un seul pan et n'écrit aucune portée : la règle « ce pan » vient de votre consigne. J'ai ajouté le test de « Couvrir la facture », qui n'en avait pas ; il est rouge sans la mention. `L92P-ACAL1917.md` relue depuis : voir F3.
 
 **E3, ACAL2148 : question à poser à Reda.**
 
@@ -367,7 +429,7 @@ Aussi corrigé : 57a13e5e6d, mon correctif R1 ajoutait un 26e fichier de `ventes
 - « Facture hiver / été » écrit à l'ancienne dans `SiteProfilePage.jsx` et dans la donnée d'essai de `PretAEnvoyer.test.jsx:1244`.
 
 - Écran « Variante » : porter l'attente de 20 s à 120 s (3 variantes : 2,3 à 4,2 s ici, 37 à 98 s relevées sur l'essai, non reproduites).
-- Rampe de soleil : `stops_atelier` dans `legende_acces_solaire.json`. `cascade.plages.total` vaut toujours `null`.
+- `cascade.plages.total` vaut toujours `null`.
 
 ## Contrôle
 
