@@ -1516,7 +1516,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         rows = (
             obj.activites
             .select_related('user', 'attachment')
-            .order_by('-pinned', '-created_at')[:50]
+            .order_by('-pinned', '-created_at', '-id')[:50]
         )
         return LeadActivitySerializer(
             rows, many=True, context=self.context).data

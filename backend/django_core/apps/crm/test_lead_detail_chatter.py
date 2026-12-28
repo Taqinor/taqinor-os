@@ -184,3 +184,26 @@ class LeadDetailChatterRecentTests(AssertQueryBudgetMixin, TestCase):
         self.assertEqual(
             [ligne['id'] for ligne in r.data],
             [ligne.pk for ligne in reversed(lignes)])
+
+    def test_chatter_recent_departage_le_meme_instant_par_l_identifiant(self):
+        """L5F-277 (jumeau) — même règle pour ``chatter_recent`` de la fiche :
+        à instant égal, la ligne la plus récente sort d'abord."""
+        import datetime
+
+        from django.utils import timezone
+        instant = timezone.make_aware(datetime.datetime(2026, 12, 27, 9, 0))
+        lignes = [
+            LeadActivity.objects.create(
+                company=self.company, lead=self.lead, user=self.owner,
+                kind=LeadActivity.Kind.NOTE, body=f'Même instant {i}')
+            for i in range(6)]
+        # Réécrites une à une dans le désordre : l'ordre physique de la base
+        # n'est alors ni croissant ni décroissant.
+        for i in (3, 0, 5, 1, 4, 2):
+            LeadActivity.objects.filter(pk=lignes[i].pk).update(
+                created_at=instant)
+        r = self.api.get(self._detail_url())
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            [ligne['id'] for ligne in r.data['chatter_recent']],
+            [ligne.pk for ligne in reversed(lignes)])
