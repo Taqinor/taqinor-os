@@ -292,3 +292,15 @@ export function asseoirSurLesDalles(racine: THREE.Object3D | null): void {
     poserPointille(dalles, b, a.h); // W2
   }
 }
+
+/** L94 (Q1) — un point SUR chaque dalle de la scène (le centre de son premier triangle) : là où la maison doit être peinte. */
+export function pointsDuToit(racine: THREE.Object3D | null): [number, number, number][] {
+  return (racine?.children ?? []).flatMap((o) => {
+    const geo = o.name === NOM_DALLE ? (o as THREE.Mesh).geometry : null;
+    const pos = geo?.attributes.position;
+    if (!geo || !pos || pos.count < 3) return [];
+    const i = [0, 1, 2].map((k) => (geo.index ? geo.index.getX(k) : k));
+    const c = (lire: (n: number) => number) => (lire(i[0]) + lire(i[1]) + lire(i[2])) / 3;
+    return [[c((n) => pos.getX(n)) + o.position.x, c((n) => pos.getY(n)) + o.position.y, c((n) => pos.getZ(n)) + o.position.z] as [number, number, number]];
+  });
+}

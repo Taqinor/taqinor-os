@@ -1,5 +1,37 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## LOT 94 — points faits (tenu à chaque poussée)
+
+| Point | État |
+|---|---|
+| **Q1** maison absente au téléphone | **fait dans Chromium ; à rejouer sous WebKit, absent de mon installation** (détail ci-dessous) |
+| Q4 pied de façade coupé après un glissé | fait, `fd7dd0499b` |
+| N1 réglages, pans tenus | fait, `01c04dff8e` |
+| M4 teintes, ombre, faîte (ACAL1838/1839) | `0a49a0aa58`, `1eab733c0c` ; T2 le reprend |
+| Contrôle « encore en chargement » du banc (ACAL1806) | fait, `62d97665f7` ; planches à rejouer et à regarder en dernier |
+| L3, L4, L6 | faits, `2e693b5947`, `a5847ead7d`, `6b81da9ba1` |
+| Q2, Q3 (N2), Q5, T1 à T6, Q6, M1 à M3, M5, M6 | à faire |
+
+### Q1 — cause
+- **Établi (journal instrumenté).** L'ERP utilise MapLibre 6.4.1. Si une erreur est levée pendant un mouvement de caméra, sa file d'images n'est jamais rouverte : toutes les images suivantes échouent (« Attempting to run(), but is already running »). Le pré et les chiffres restent, la maison ne vient plus, sans message.
+- **L'erreur de départ vue ici** : `cotesAretes.ts` réglait la visibilité des cotes à chaque changement de pente, donc aussi pendant que le style de la carte était remplacé (« Style is not done loading »). Aucune perte de contexte n'est nécessaire : ma reprise précédente ne pouvait pas le couvrir.
+- **Deuxième cause établie** : contexte perdu juste avant le `load` de la carte ; Three.js levait et l'ouverture s'arrêtait.
+- **Non prouvé** : que ce soit la même erreur sous WebKit sur 751, 853 et 977. Le symptôme correspond (absence définitive, sans message).
+
+### Q1 — correctif
+1. Les écouteurs de mouvement et les tâches d'image sont isolés : une erreur est écrite en console, l'image suivante vient.
+2. La vue client lit les pixels là où est le toit. Rendue mais pas peinte : surface rétablie, puis couche reposée, puis « Réessayer » (environ 10 s). « Prête » exige la maison VUE.
+3. `window.__calSceneGl.journal` dit ce que la scène a vécu : à relever si une ouverture manque encore.
+
+### Q1 — mesures (Chromium, 390 × 844, rendu logiciel)
+| Essai | Avant | Après |
+|---|---|---|
+| Test « L94: vue client au téléphone — vingt ouvertures », une sur deux reçoit une erreur d'écouteur | **10 maisons sur 20** (les 10 absentes sont celles qui reçoivent l'erreur) | **20 sur 20** |
+| Contexte perdu à un instant tiré au hasard dans les 1,5 s | 16 maisons sur 27 | 24 sur 24 |
+| Sans rien provoquer | 12 sur 12 : l'absence spontanée n'est PAS reproduite ici | 10 sur 10 (contrôle fait avant le dernier correctif) |
+
+Commande WebKit : `npx playwright test e2e/calepinage-parcours.spec.js -g "L94:" --project=calepinage-webkit --workers=1`.
+
 ## ROUGES CI CORRIGÉS : `3e59653af3` + `664a6fdb63` (rejeux 19 et 20), `9c67d5c6de` (`map.once`). Tête à prendre : `664a6fdb63`
 
 1. **`calepinage-parcours.spec.js` entier, sur `3e59653af3` : 10 verts, 5 rouges** : CAL221 (l. 168), CALX130 (349), CALX386 (635), ACAL987 (797), ACAL1641 (1524). Les cinq sont rouges aussi sur `27d361f4d6` (dernier commit commun avec la PR), même pile. Mon témoin est `27d361f4d6`, PAS `dc87928015`, que je n'ai pas rejoué. Quatre échouent sur la même erreur dans les deux cas ; ACAL987 a 24 lignes au lieu de 20 (l'écart n'est pas étudié). CALX130 s'arrêtait plus tôt sur ma tête : course du test avec le recadrage d'ouverture (zoom 12 après le saut à 20), corrigée dans `55bfcc296a` (test seul) ; elle échoue maintenant à `#rp9-finish`, comme le témoin. Elle est sautée quand le serveur ne publie aucune clé de carte.

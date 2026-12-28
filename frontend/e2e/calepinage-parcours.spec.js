@@ -1212,6 +1212,58 @@ test('L92M: vue client — contexte graphique perdu : la maison revient, sinon l
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+// L94 (Q1, ACAL1839) — au téléphone, la maison manquait à 9 ouvertures sur 26, sans message. Vingt ouvertures, vingt maisons : jugées sur les
+// PIXELS de l'écran (murs et toit : rouge > vert > bleu), pas sur ce que l'écran dit. Une ouverture sur deux reçoit l'erreur qui figeait la
+// carte : un écouteur qui lève pendant un mouvement de caméra (un calque réglé pendant que le style est remplacé).
+test('L94: vue client au téléphone — vingt ouvertures, la maison dessinée vingt fois', { tag: '@webkit' }, async ({ page, context }) => {
+  test.setTimeout(600_000)
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L94 Q1'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L94 Q1') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, (route) => repondreEnModifiant(route, (corps) => {
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-l94', mapboxToken: null }
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}' }))
+  await page.addInitScript(sondeCarte)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('l94-erreur') !== '1') return
+    const guet = setInterval(() => {
+      const carte = window.__carte440?.()
+      if (!carte?.once) return
+      clearInterval(guet)
+      carte.once('move', () => { throw new Error('L94 : Style is not done loading.') })
+    }, 5)
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  const partMaison = async () => {
+    const image = (await page.screenshot({ clip: { x: 0, y: 112, width: 390, height: 300 }, scale: 'css' })).toString('base64')
+    return page.evaluate(async (b64) => {
+      const img = new Image()
+      img.src = `data:image/png;base64,${b64}`
+      await img.decode()
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d')
+      c.drawImage(img, 0, 0)
+      const d = c.getImageData(0, 0, img.width, img.height).data
+      let n = 0
+      for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 1] + 35 && d[i + 1] > d[i + 2] + 15 && d[i] > 120 && d[i] < 235) n += 1
+      return Math.round((1000 * n) / (d.length / 4)) / 10
+    }, image)
+  }
+  const bilan = []
+  await page.goto('/calepinage')
+  for (let n = 0; n < 20; n += 1) {
+    await page.evaluate((v) => sessionStorage.setItem('l94-erreur', v), String(n % 2))
+    await page.goto(`/calepinage/${id}/client`)
+    const dite = await page.getByTestId('client-aide-geste').waitFor({ timeout: 25_000 }).then(() => true, () => false)
+    bilan.push(dite ? await partMaison() : `absente ${JSON.stringify(await page.evaluate(() => window.__calSceneGl?.journal ?? null))}`)
+  }
+  console.log(`[L94 Q1] part de la maison à l’écran, en % : ${JSON.stringify(bilan)}`)
+  test.info().annotations.push({ type: 'mesure', description: JSON.stringify(bilan) })
+  expect(bilan.filter((p) => !(p > 3)), 'ouvertures sans maison').toEqual([])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 // L93 (H8) — sous WebKit, la vue client restait vide 7 à 14 s. Mesure image par image, de l'ouverture à la maison : l'attente de la
 // maquette (ciel, silhouette, « La vue 3D se prépare… ») tient tout ce temps, sans trou. Les durées sont écrites au rapport du test.
 test('L93: vue client — de l’ouverture à la maison, l’attente est montrée sans trou, et sa durée est mesurée', { tag: '@webkit' }, async ({ page, context }) => {
