@@ -26,7 +26,7 @@ import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { testSessionFraiche as test, uniq, gotoLeads, createLead, lireJson, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead, lireJson, poserToitParApi, repondreEnModifiant, carteRefusee } from './helpers'
 import { passerEnExpert } from './calepinage-bandeau'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -323,6 +323,7 @@ test('ACAL2181 : le motif ne déplace pas Guidé | Expert', async ({ page }) => 
 // à l'étape Résultats deux alertes tiennent en une ligne (84 px vus).
 test('L94 M1 : un avis se pose au-dessus de la carte, le panneau garde sa place', async ({ page }) => {
   test.setTimeout(120_000)
+  await carteRefusee(page.context()) // sans clé, « Carte indisponible… » ajoute sa propre ligne : ce n'est pas l'état mesuré ici
   const creer = async (quoi, corps) => (await lireJson(await page.request.post(quoi, { data: corps }), quoi)).id
   const id = await creer(`${API}/calepinages/`,
     { lead: await creer('/api/django/crm/leads/', { nom: uniq('L94 M1'), ville: 'Casablanca' }), nom: uniq('L94 M1') })
