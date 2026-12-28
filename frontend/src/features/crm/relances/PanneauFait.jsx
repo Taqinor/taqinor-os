@@ -99,7 +99,8 @@ export default function PanneauFait({
           <span>{libelleSansOuverture}</span>
         </label>
       )}
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={questionsTouche.question}>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={questionsTouche.question}
+           aria-describedby={erreurOutcome ? `erreur-outcome-${etape.id}` : undefined}>
         {affichageReponses.map((item) => (item.genre === 'reponse' ? (
           <Button
             key={`reponse-${item.idx}`} type="button" size="sm"
@@ -173,7 +174,8 @@ export default function PanneauFait({
         </p>
       )}
       {erreurOutcome && (
-        <p className="text-xs text-danger" role="alert" data-testid="erreur-outcome">
+        <p className="text-xs text-danger" role="alert" data-testid="erreur-outcome"
+               id={`erreur-outcome-${etape.id}`}>
           {erreurOutcome}
         </p>
       )}
@@ -183,13 +185,16 @@ export default function PanneauFait({
             <Label className="text-xs" htmlFor={`rappel-le-${etape.id}`}>Rappeler le</Label>
             <Input id={`rappel-le-${etape.id}`} type="date" className="w-40"
                    min={aujourdhui} aria-invalid={Boolean(messageRappel)}
+                   aria-describedby={messageRappel ? `erreur-rappel-le-${etape.id}` : undefined}
                    value={rappelLe}
                    onChange={(e) => { setRappelLe(e.target.value); setErreurRappel('') }} />
           </div>
           <div className="flex flex-col gap-1">
             <Label className="text-xs" htmlFor={`rappel-heure-${etape.id}`}>Heure</Label>
             <Input id={`rappel-heure-${etape.id}`} type="time" className="w-28"
-                   value={rappelHeure} onChange={(e) => setRappelHeure(e.target.value)} />
+                   aria-describedby={messageRappel ? `erreur-rappel-le-${etape.id}` : undefined}
+                   value={rappelHeure}
+                   onChange={(e) => { setRappelHeure(e.target.value); setErreurRappel('') }} />
           </div>
         </div>
       )}
@@ -203,7 +208,8 @@ export default function PanneauFait({
         </p>
       )}
       {reponseChoisie?.date && messageRappel && (
-        <p className="text-xs text-danger" role="alert" data-testid="erreur-rappel-le">
+        <p className="text-xs text-danger" role="alert" data-testid="erreur-rappel-le"
+               id={`erreur-rappel-le-${etape.id}`}>
           {messageRappel}
         </p>
       )}
@@ -219,6 +225,7 @@ export default function PanneauFait({
             id={`raison-attente-${etape.id}`}
             className={messageRaison ? 'form-select is-invalid' : 'form-select'}
             value={raisonEffective}
+            aria-describedby={messageRaison ? `erreur-raison-attente-${etape.id}` : undefined}
             onChange={(e) => { setRaisonAttente(e.target.value); setErreurRaison('') }}
           >
             <option value="">— Choisir la raison —</option>
@@ -227,7 +234,8 @@ export default function PanneauFait({
             ))}
           </select>
           {messageRaison && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-raison-attente">
+            <p className="text-xs text-danger" role="alert" data-testid="erreur-raison-attente"
+               id={`erreur-raison-attente-${etape.id}`}>
               {messageRaison}
             </p>
           )}
@@ -245,6 +253,7 @@ export default function PanneauFait({
             id={`frein-principal-${etape.id}`}
             className={messageFrein ? 'form-select is-invalid' : 'form-select'}
             value={freinEffectif}
+            aria-describedby={messageFrein ? `erreur-frein-principal-${etape.id}` : undefined}
             onChange={(e) => { setFrein(e.target.value); setErreurFrein('') }}
           >
             <option value="">— Choisir le frein —</option>
@@ -253,7 +262,8 @@ export default function PanneauFait({
             ))}
           </select>
           {messageFrein && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-frein-principal">
+            <p className="text-xs text-danger" role="alert" data-testid="erreur-frein-principal"
+               id={`erreur-frein-principal-${etape.id}`}>
               {messageFrein}
             </p>
           )}
@@ -273,6 +283,7 @@ export default function PanneauFait({
             id={`motif-refus-${etape.id}`}
             className={erreurMotif ? 'form-select is-invalid' : 'form-select'}
             value={motifRefus}
+            aria-describedby={erreurMotif ? `erreur-motif-refus-${etape.id}` : undefined}
             onChange={(e) => { setMotifRefus(e.target.value); setErreurMotif('') }}
           >
             <option value="">— Sans motif —</option>
@@ -281,7 +292,8 @@ export default function PanneauFait({
             ))}
           </select>
           {erreurMotif && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-motif-refus">
+            <p className="text-xs text-danger" role="alert" data-testid="erreur-motif-refus"
+               id={`erreur-motif-refus-${etape.id}`}>
               {erreurMotif}
             </p>
           )}
@@ -301,6 +313,7 @@ export default function PanneauFait({
             id={`motif-perte-${etape.id}`}
             className={erreurMotif ? 'form-select is-invalid' : 'form-select'}
             value={motifPerte}
+            aria-describedby={erreurMotif ? `erreur-motif-perte-${etape.id}` : undefined}
             onChange={(e) => { setMotifPerte(e.target.value); setErreurMotif('') }}
           >
             <option value="">— Choisir le motif —</option>
@@ -322,7 +335,8 @@ export default function PanneauFait({
             </p>
           )}
           {erreurMotif && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-motif-perte">
+            <p className="text-xs text-danger" role="alert" data-testid="erreur-motif-perte"
+               id={`erreur-motif-perte-${etape.id}`}>
               {erreurMotif}
             </p>
           )}
@@ -336,6 +350,7 @@ export default function PanneauFait({
           <label className="flex items-center gap-1.5 text-xs">
             <input
               type="checkbox" checked={perduJunk}
+              aria-describedby={erreurMotif ? `erreur-perdu-junk-${etape.id}` : undefined}
               onChange={(e) => { setPerduJunk(e.target.checked); setErreurMotif('') }}
             />
             <span>Marquer le lead perdu — motif junk (pas un vrai prospect)</span>
@@ -343,6 +358,7 @@ export default function PanneauFait({
           {perduJunk && (
             <select
               aria-label="Motif junk"
+              aria-describedby={erreurMotif ? `erreur-perdu-junk-${etape.id}` : undefined}
               className={erreurMotif ? 'form-select is-invalid' : 'form-select'}
               value={motifJunkEffectif}
               onChange={(e) => { setMotifJunk(e.target.value); setErreurMotif('') }}
@@ -353,7 +369,8 @@ export default function PanneauFait({
             </select>
           )}
           {erreurMotif && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-perdu-junk">
+            <p className="text-xs text-danger" role="alert" data-testid="erreur-perdu-junk"
+               id={`erreur-perdu-junk-${etape.id}`}>
               {erreurMotif}
             </p>
           )}
@@ -366,12 +383,14 @@ export default function PanneauFait({
           <label className="flex items-center gap-1.5 text-xs" data-testid="ne-parle-que-darija">
             <input
               type="checkbox" checked={queDarija}
+              aria-describedby={erreurLangue ? `erreur-langue-${etape.id}` : undefined}
               onChange={(e) => { setQueDarija(e.target.checked); setErreurLangue('') }}
             />
             <span>Le client ne parle que darija — enregistrer sa langue sur la fiche</span>
           </label>
           {erreurLangue && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-langue">
+            <p className="text-xs text-danger" role="alert" data-testid="erreur-langue"
+               id={`erreur-langue-${etape.id}`}>
               {erreurLangue}
             </p>
           )}

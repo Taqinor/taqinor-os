@@ -15,8 +15,9 @@ import { MesureCadencePanel } from '../../features/crm/relances/MesureCadence'
 import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
-import { aujourdhuiCasa, jourTitre } from '../../features/crm/relances/datesSuivi'
-import ToucheMessageDialog from './ToucheMessageDialog'
+import { aujourdhuiCasa, heureCasa, jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
+import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 import RelancesEquipePanel from './RelancesEquipePanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
@@ -123,7 +124,7 @@ function bornesOnglet(onglet, today) {
 // fenêtre — aucun filtrage supplémentaire.
 function visiblesPourOnglet(onglet, results, today) {
   if (onglet !== 'aujourdhui') return results
-  return results.filter((e) => e.due_date === today || estEnRetard(e, today))
+  return results.filter((e) => e.due_date === today || estEnRetard(e))
 }
 
 // SUIVI-FILTRE — les cinq cases à cocher, dans l'ordre des compteurs ; `cle`
@@ -148,10 +149,10 @@ function lireStatuts(searchParams) {
 }
 
 /** Aucune case cochée = tout ; sinon l'UNION des règles cochées. */
-function visiblesPourStatuts(coches, results, today) {
+function visiblesPourStatuts(coches, results) {
   if (coches.size === 0) return results
   const regles = STATUTS_FILTRE.filter((s) => coches.has(s.cle))
-  return results.filter((e) => regles.some((s) => s.retient(e, today)))
+  return results.filter((e) => regles.some((s) => s.retient(e)))
 }
 
 
@@ -223,6 +224,8 @@ export default function RelancesSuiviPage() {
   // rafraîchissement a échoué alors que des touches étaient déjà à l'écran.
   // Distinct de `erreur`, qui dit « rien à montrer pour cette fenêtre ».
   const [pasAJour, setPasAJour] = useState(false)
+  // Heure de la dernière lecture réussie de la période, dite par l'avis ci-dessus.
+  const [lueA, setLueA] = useState(null)
   const [donnees, setDonnees] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [messageEtape, setMessageEtape] = useState(null)
@@ -259,7 +262,10 @@ export default function RelancesSuiviPage() {
   // borne la file à lui (re-cliquer revient à toute l'équipe).
   const choisirOwnerDepuisBarre = (id) => setOwnerFiltre(id ? String(id) : 'tous')
 
-  const today = useMemo(() => aujourdhuiCasa(), [])
+  // L'écran reste ouvert des heures : le jour est relu après minuit et au retour
+  // sur l'onglet, et un jour qui change relit la liste (effet plus bas).
+  const [today, setToday] = useState(aujourdhuiCasa)
+  useEffect(() => suivreLeJour(setToday), [])
   const owner = ownerFiltre === 'moi'
     ? currentUserId
     : (ownerFiltre === 'tous' ? '' : ownerFiltre)
@@ -279,9 +285,17 @@ export default function RelancesSuiviPage() {
   // par un spinner : les lignes étaient démontées et toute fenêtre ouverte
   // (planification de la visite) disparaissait avec elles. Le spinner ne vaut
   // que pour un onglet ou un filtre qui change.
-  const charger = ({ enPlace = false } = {}) => {
+  // La fenêtre (onglet, responsable) des lignes réellement servies.
+  const servie = useRef(null)
+  const demande = useRef(0) // seule la DERNIÈRE demande a le droit d'écrire l'écran
+  const charger = ({ enPlace: demandeEnPlace = false } = {}) => {
     let active = true
+    const numero = ++demande.current
+    const perimee = () => !active || numero !== demande.current
     const { date_debut, date_fin } = bornes
+    const fenetre = `${onglet}|${owner}`
+    // « En place » n'a de sens que sur des lignes de CETTE fenêtre.
+    const enPlace = demandeEnPlace && servie.current === fenetre
     // setState différé au prochain microtask (jamais synchrone dans l'effet) —
     // évite react-hooks/set-state-in-effect, même patron que
     // `RelancesDuJourWidget.jsx`/`KpiRelancesPanel.jsx`.
@@ -289,7 +303,13 @@ export default function RelancesSuiviPage() {
     const params = { date_debut, date_fin }
     if (owner) params.owner = owner
     crmApi.getRelanceEtapesSuivi(params)
-      .then((r) => { if (active) { setDonnees(r.data); setPasAJour(false) } })
+      .then((r) => {
+        if (perimee()) return
+        servie.current = fenetre
+        setDonnees(r.data)
+        setPasAJour(false)
+        setLueA(new Date().toISOString())
+      })
       // SUIVI-RELOAD (02/11/2026) — une relecture EN PLACE qui échoue ne VIDE
       // plus l'écran. Mesuré en production ce jour-là : la relecture de la
       // période (~1,5 Mo) dépassait le délai d'attente du navigateur pendant
@@ -301,16 +321,21 @@ export default function RelancesSuiviPage() {
       // de NOUVELLE fenêtre (onglet, responsable) tombe en erreur : les
       // lignes de l'ancienne fenêtre ne répondraient pas à la question posée.
       .catch(() => {
-        if (!active) return
+        if (perimee()) return
         if (enPlace) setPasAJour(true); else setErreur(true)
       })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => { if (!perimee()) setLoading(false) })
     return () => { active = false }
   }
 
-  useEffect(() => charger(),
+  // Seul le jour change (minuit, retour sur l'onglet) : relecture en place.
+  const fenetreDemandee = useRef(null)
+  useEffect(() => {
+    const jourSeul = fenetreDemandee.current === `${onglet}|${owner}`
+    fenetreDemandee.current = `${onglet}|${owner}`
+    return charger({ enPlace: jourSeul })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `charger` recrée une fermeture à chaque rendu (owner/today/onglet la referment déjà) ; l'ajouter provoquerait un rechargement à chaque frappe sans rien changer aux dépendances réelles. (D-ENF22)
-    [onglet, owner, today])
+  }, [onglet, owner, today])
 
   // Z22 A3-09 — « Prise en main » : la touche reportée de la fiche d'exemple est à venir.
   useEffect(() => {
@@ -348,7 +373,7 @@ export default function RelancesSuiviPage() {
   const fusionnerUneLigne = (ligne) => {
     if (ligne?.id == null) return false
     setDonnees((prev) => (prev
-      ? fusionnerLignes(prev, new Set([ligne.id]), [ligne], bornes, today)
+      ? fusionnerLignes(prev, new Set([ligne.id]), [ligne], bornes)
       : prev))
     return true
   }
@@ -375,7 +400,7 @@ export default function RelancesSuiviPage() {
           const ids = new Set(prev.results
             .filter((e) => e.lead === leadId).map((e) => e.id))
           return fusionnerLignes(
-            prev, ids, servies.filter((e) => e.lead === leadId), bornes, today)
+            prev, ids, servies.filter((e) => e.lead === leadId), bornes)
         })
       })
       .catch(() => setPasAJour(true))
@@ -446,7 +471,7 @@ export default function RelancesSuiviPage() {
 
   const groupes = useMemo(() => {
     const lignes = donnees
-      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, today), today)
+      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, today))
       : []
     const map = new Map()
     // PEM28 — la fiche d'exemple (`exemple`, PEM21) passe devant les jours.
@@ -580,27 +605,23 @@ export default function RelancesSuiviPage() {
               affichées restent : on le DIT au lieu de vider l'écran, et on
               offre de réessayer. « Réessayer » relit la période en place. */}
           {pasAJour && !erreur && (
-            <div
-              className="mb-3 flex flex-wrap items-center gap-2"
-              role="status" data-testid="suivi-pas-a-jour"
+            <BlocPanne
+              role="status" className="mb-3" data-testid="suivi-pas-a-jour"
+              onReessayer={() => charger({ enPlace: true })}
             >
-              <span className="text-sm text-muted-foreground">
-                Liste non rafraîchie — le serveur n’a pas répondu. Les touches
-                affichées datent du dernier chargement réussi ; vos gestes
-                enregistrés, eux, sont bien partis.
-              </span>
-              <Button
-                type="button" size="sm" variant="outline"
-                onClick={() => charger({ enPlace: true })}
-              >
-                Réessayer
-              </Button>
-            </div>
+              Liste non rafraîchie — le serveur n’a pas répondu. Les touches
+              affichées {lueA
+                ? `sont à jour à ${heureCasa(lueA).replace(':', ' h ')}`
+                : 'datent du dernier chargement réussi'} ; vos gestes
+              enregistrés, eux, sont bien partis.
+            </BlocPanne>
           )}
           {loading ? (
             <Spinner />
           ) : erreur ? (
-            <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+            <BlocPanne onReessayer={() => charger()}>
+              Les touches de la période n’ont pas pu être chargées.
+            </BlocPanne>
           ) : groupes.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucune touche sur cette période.</p>
           ) : (
@@ -670,6 +691,9 @@ export default function RelancesSuiviPage() {
           setMessageEtape(null)
           if (!fusionnerUneLigne(data?.etape)) rafraichirLead(leadId)
         }}
+        // CAD63 — la langue écrite sur la fiche : seules les touches du lead
+        // sont relues, la fenêtre reste ouverte.
+        onLangueEnregistree={() => rafraichirLead(messageEtape?.lead)}
       />
     </div>
   )

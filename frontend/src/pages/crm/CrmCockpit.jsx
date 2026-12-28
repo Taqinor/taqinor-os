@@ -9,6 +9,7 @@ import { useT } from '../../i18n'
 import { fetchClients, fetchLeads } from '../../features/crm/store/crmSlice'
 import { formatDate, formatNumber } from '../../lib/format'
 import crmApi from '../../api/crmApi'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 import CrmInsightsPanel from './leads/CrmInsightsPanel'
 import DormantAccountsWidget from './DormantAccountsWidget'
 import PortfolioWidget from './dashboard/PortfolioWidget'
@@ -114,21 +115,33 @@ function TuileChaine({ cle, titre, data, dateChamp, limite, navigate }) {
   )
 }
 
-/** « Où en est la chaîne » — au-dessus de la file du jour. Erreur réseau : le
- *  panneau se TAIT (`null`), jamais un cockpit cassé par un widget en plus. */
+/** « Où en est la chaîne » — au-dessus de la file du jour. Une lecture ratée se
+ *  dit et se relance à la place des tuiles ; un droit refusé (403) n'est pas une
+ *  panne : le panneau reste absent. */
 function ChaineCommercialePanel({ navigate }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(false)
+  const [tentative, setTentative] = useState(0)
 
   useEffect(() => {
     let active = true
     crmApi.getChaineCommerciale()
-      .then((r) => { if (active) setDonnees(r.data) })
-      .catch(() => { if (active) setErreur(true) })
+      .then((r) => { if (active) { setDonnees(r.data); setErreur(false) } })
+      .catch((e) => { if (active) setErreur(e?.response?.status !== 403) })
     return () => { active = false }
-  }, [])
+  }, [tentative])
 
-  if (erreur || !donnees) return null
+  if (erreur) {
+    return (
+      <div>
+        <h2 className="mb-2 text-sm font-semibold text-foreground">Où en est la chaîne</h2>
+        <BlocPanne onReessayer={() => setTentative((n) => n + 1)}>
+          La chaîne commerciale n’a pas pu être chargée.
+        </BlocPanne>
+      </div>
+    )
+  }
+  if (!donnees) return null
 
   return (
     <div data-testid="chaine-commerciale-panel">

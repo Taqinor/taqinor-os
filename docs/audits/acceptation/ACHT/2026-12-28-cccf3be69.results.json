@@ -1,0 +1,59 @@
+{
+ "sha": "cccf3be69b397391d8089d0e06cf572136458abb",
+ "date": "2026-12-28",
+ "groupe": "ACHT",
+ "verdict": "PASS",
+ "couvre": [
+  "ACHT1921",
+  "ACHT1932"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "prod1921",
+   "taches": [
+    "ACHT1921"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot8/sondes/prod-cccf3be69b.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Lecture seule de l’ERP réel après le deploy de main cccf3be69b : trois adresses publiques et la page du client jouées avec un jeton factice ; les quatre lignes du journal de nginx portent « <jeton> » à la place du jeton, aucun journal de Caddy ne le contient."
+  },
+  {
+   "id": "prod1932",
+   "taches": [
+    "ACHT1932"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/l5-chantiers/lot8/sondes/prod-cccf3be69b.md",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "PASS",
+    "8": "PASS",
+    "9": "PASS",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "10": "NA"
+   },
+   "notes": "Page publique servie par l’ERP réel (main cccf3be69b) : titre et aperçu « Suivi de votre installation », description pour le client, le mot « ERP » absent de la page. Le nom de la société est posé à l’ouverture par titreOnglet.js, non rejoué faute de vrai lien."
+  }
+ ]
+}

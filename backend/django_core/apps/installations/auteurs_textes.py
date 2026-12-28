@@ -81,12 +81,13 @@ def auteur_note(objet, champ):
     return _par_retouche(objet, champ)
 
 
-def texte_efface(objet, champ):
-    """À lire AVANT la suppression : ``(suite, marque)`` de sa ligne
-    d'historique. ``suite`` cite le texte effacé ; ``marque`` la dit recopiée,
-    donc sans montant pour quiconque n'a pas le droit de les lire."""
+def texte_retire(objet, champ):
+    """``(suite, marque)`` de la ligne d'historique d'un texte mis à la
+    corbeille. ``suite`` le cite ; ``marque`` la dit recopiée, donc sans montant
+    pour quiconque n'a pas le droit de les lire. Ce n'est pas la marque d'une
+    retouche : qui retire le texte n'en devient pas l'auteur s'il est restauré."""
     texte = (getattr(objet, champ, None) or '').strip()
-    return (f' — texte effacé : « {texte} »' if texte else ' — sans texte'), _marque(objet, champ)
+    return (f' — texte : « {texte} »' if texte else ' — sans texte'), _marque(objet, f'{champ}:corbeille')
 
 
 def citer_la_retouche(objet, champ, user):

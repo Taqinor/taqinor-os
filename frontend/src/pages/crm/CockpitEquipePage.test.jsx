@@ -103,3 +103,16 @@ describe('CockpitEquipePage — 0, 1 et 3 personnes', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
+
+describe('CockpitEquipePage — premier chargement raté', () => {
+  it('le dit, et « Réessayer » affiche le cockpit', async () => {
+    const user = userEvent.setup()
+    getCockpitEquipe.mockRejectedValueOnce(new Error('panne de test'))
+    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Le cockpit d’équipe n’a pas pu être chargé.')
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Octobre 2026')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})

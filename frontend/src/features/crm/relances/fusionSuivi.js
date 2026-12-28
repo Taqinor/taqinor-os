@@ -42,10 +42,10 @@ export function comparerLignes(a, b) {
  *  un SOUS-ENSEMBLE de « à faire » (contrat), jamais un cinquième statut :
  *  une touche ouverte et échue compte dans les deux. La fiche d'exemple
  *  (`exemple`, PEM21) n'appartient à aucun : le serveur ne la compte pas. */
-function seauxResume(etape, today) {
+function seauxResume(etape) {
   if (etape.exemple) return []
   const seaux = [etape.statut]
-  if (estEnRetard(etape, today)) seaux.push('en_retard')
+  if (estEnRetard(etape)) seaux.push('en_retard')
   return seaux
 }
 
@@ -65,7 +65,7 @@ function seauxResume(etape, today) {
  *  période entière. `bornes` est la fenêtre SERVEUR de l'onglet courant,
  *  celle-là même que `resume` compte : une touche reportée au-delà quitte la
  *  liste ET les compteurs, exactement comme à la prochaine relecture. */
-export function fusionnerLignes(donnees, idsRemplaces, servies, bornes, today) {
+export function fusionnerLignes(donnees, idsRemplaces, servies, bornes) {
   if (!donnees || !Array.isArray(donnees.results)) return donnees
   const dansFenetre = (e) => Boolean(e?.due_date)
     && e.due_date >= bornes.date_debut && e.due_date <= bornes.date_fin
@@ -79,7 +79,7 @@ export function fusionnerLignes(donnees, idsRemplaces, servies, bornes, today) {
     .sort(comparerLignes)
   const resume = { ...(donnees.resume || {}) }
   const bouger = (lignes, signe) => lignes.forEach(
-    (e) => seauxResume(e, today).forEach((cle) => {
+    (e) => seauxResume(e).forEach((cle) => {
       if (typeof resume[cle] === 'number') {
         resume[cle] = Math.max(0, resume[cle] + signe)
       }

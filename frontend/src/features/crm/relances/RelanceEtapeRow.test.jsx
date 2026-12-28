@@ -16,6 +16,9 @@ import { typeEtape } from './parcours'
 vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn() }))
 import { toastInfo } from '../../../lib/toast'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 // Une réponse rangée derrière un groupe (« Pas joint », « Plus tard… ») ou derrière
 // « Autre réponse » : on ouvre d'abord son groupe, puis on clique la réponse.
 function cliquerDans(groupe, nom) {
@@ -163,13 +166,13 @@ describe('CKP4 RelanceEtapeRow — issue obligatoire sur un appel', () => {
 describe('CKP1/CKP4 RelanceEtapeRow — badges honnêtes (sautée ≠ annulée)', () => {
   it('« sautee » affiche « Sautée · qui · HH:MM » (auteur ET heure visibles)', () => {
     const etape = {
-      ...ETAPE_APPEL, statut: 'sautee', traite_par_nom: 'meryem', traite_le: '2026-09-10T09:05:00Z',
+      ...ETAPE_APPEL, statut: 'sautee', traite_par_nom: 'Commerciale Test', traite_le: '2026-09-10T09:05:00Z',
     }
     render(
       <RelanceEtapeRow etape={etape} onFait={noop} onSauter={noop} onReporter={noop}
         onOuvrirMessage={noop} showStatut readOnly />,
     )
-    expect(screen.getByText(/^Sautée · meryem · \d{2}:\d{2}$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Sautée · Commerciale Test · \d{2}:\d{2}$/)).toBeInTheDocument()
   })
 
   it('« annulee » affiche « Annulée (moteur) · motif », jamais un auteur', () => {
@@ -205,7 +208,7 @@ describe('CAD16 RelanceEtapeRow — le dernier réveil annonce la fin', () => {
     expect(suite).toHaveTextContent(
       'C’était le dernier réveil : plus aucune relance n’est programmée, le dossier reste au Froid.')
     expect(suite).not.toHaveTextContent(/réveil suivant/)
-    expect(suite).not.toHaveTextContent(/touche suivante est programmée/)
+    expect(suite).not.toHaveTextContent(/étape suivante est programmée/)
   })
 
   // SUIVI E17 (30/09/2026) — la date choisie sur le dernier réveil n'est plus perdue : la
@@ -377,14 +380,14 @@ describe('CAD47 RelanceEtapeRow — « Sauter » dit ce qu’il fait', () => {
     ouvrirSauter(ETAPE_APPEL)
     expect(ETAPE_APPEL.suites.sauter).toEqual(['touche_suivante'])
     expect(screen.getByTestId('suite-sauter')).toHaveTextContent(
-      'La cadence continue : sa touche suivante est programmée à son délai prévu.')
+      'Le suivi continue : son étape suivante est programmée à son délai prévu.')
   })
 
   it('sur le DERNIER réveil, le panneau dit la vérité : plus aucune relance', () => {
     const [dernier] = exempleContrat('crm', 'relance_etape_v2', 'exemple_dernier_reveil').results
     ouvrirSauter(dernier)
     expect(screen.getByTestId('suite-sauter')).toHaveTextContent(/dernier réveil/)
-    expect(screen.getByTestId('suite-sauter')).not.toHaveTextContent(/La cadence continue/)
+    expect(screen.getByTestId('suite-sauter')).not.toHaveTextContent(/Le suivi continue/)
   })
 })
 
@@ -1396,5 +1399,87 @@ describe('RelanceEtapeRow — le libellé du canal', () => {
     )
     const ligne = screen.getByTestId('relance-etape-row')
     expect(within(ligne).getAllByText(libelle, { selector: 'span' }).length).toBeGreaterThan(0)
+  })
+})
+
+// ── Le brouillon de la saisie « Fait » : réponse, motif et date ─────────────
+describe('RelanceEtapeRow — la saisie « Fait » se retrouve après fermeture de la ligne', () => {
+  beforeEach(() => window.sessionStorage.clear())
+  afterEach(() => { window.sessionStorage.clear(); vi.useRealTimers() })
+
+  const monterLigne = (onFait = vi.fn(() => Promise.resolve({}))) => render(
+    <RelanceEtapeRow etape={ETAPE_APPEL} onFait={onFait} onSauter={noop} onReporter={noop}
+      onOuvrirMessage={noop} />,
+  )
+
+  it('la réponse, la date et l’heure de rappel reviennent ; l’envoi accepté vide le brouillon', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-23T09:00:00Z'))
+    const premier = monterLigne()
+    fireEvent.click(bouton(/^Fait$/))
+    cliquerDans('Plus tard…', 'À rappeler le…')
+    fireEvent.change(screen.getByLabelText('Rappeler le'), { target: { value: '2026-09-25' } })
+    fireEvent.change(screen.getByLabelText('Heure'), { target: { value: '15:30' } })
+    premier.unmount()
+
+    const onFait = vi.fn(() => Promise.resolve({}))
+    const second = monterLigne(onFait)
+    expect(bouton('À rappeler le…')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Rappeler le')).toHaveValue('2026-09-25')
+    expect(screen.getByLabelText('Heure')).toHaveValue('15:30')
+
+    fireEvent.click(bouton('Confirmer'))
+    await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_APPEL.id,
+      expect.objectContaining({ outcome: 'rappel', rappel_le: '2026-09-25', rappel_heure: '15:30' })))
+    await waitFor(() => expect(window.sessionStorage.length).toBe(0))
+    second.unmount()
+    monterLigne()
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).not.toBeInTheDocument()
+  })
+
+  it('le refus choisi et son motif reviennent', async () => {
+    const premier = monterLigne()
+    fireEvent.click(bouton(/^Fait$/))
+    fireEvent.click(bouton('Client refuse'))
+    await screen.findByRole('option', { name: 'Prix' })
+    fireEvent.change(screen.getByLabelText('Motif du refus (facultatif)'), { target: { value: 'Prix' } })
+    premier.unmount()
+
+    monterLigne()
+    await screen.findByRole('option', { name: 'Prix' })
+    expect(screen.getByLabelText('Motif du refus (facultatif)')).toHaveValue('Prix')
+  })
+
+  const monterEtape = (etape) => render(
+    <RelanceEtapeRow etape={etape} onFait={vi.fn()} onSauter={noop} onReporter={noop}
+      onOuvrirMessage={noop} />,
+  )
+
+  it('la raison de l’attente et la date reviennent', () => {
+    const industriel = { ...ETAPE_APPEL, lead_segment: 'industriel' }
+    const premier = monterEtape(industriel)
+    fireEvent.click(bouton(/^Fait$/))
+    cliquerDans('Plus tard…', 'En attente d\'un accord')
+    fireEvent.change(screen.getByLabelText('Rappeler le'), { target: { value: '2027-02-25' } })
+    fireEvent.change(screen.getByLabelText('Raison de l’attente'), { target: { value: 'financement' } })
+    premier.unmount()
+
+    monterEtape(industriel)
+    expect(screen.getByLabelText('Rappeler le')).toHaveValue('2027-02-25')
+    expect(screen.getByLabelText('Raison de l’attente')).toHaveValue('financement')
+  })
+
+  it('le frein principal choisi et la case « darija » reviennent', () => {
+    const decision = exempleContrat('crm', 'relance_etape_v2', 'exemple_appel_decision').results[0]
+    const premier = monterEtape(decision)
+    fireEvent.click(bouton(/^Fait$/))
+    fireEvent.click(bouton('Client joint'))
+    fireEvent.change(screen.getByLabelText('Frein principal (obligatoire)'), { target: { value: 'prix' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /ne parle que darija/ }))
+    premier.unmount()
+
+    monterEtape(decision)
+    expect(screen.getByLabelText('Frein principal (obligatoire)')).toHaveValue('prix')
+    expect(screen.getByRole('checkbox', { name: /ne parle que darija/ })).toBeChecked()
   })
 })

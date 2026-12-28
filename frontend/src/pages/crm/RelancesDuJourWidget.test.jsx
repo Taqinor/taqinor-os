@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import { mount } from '../../test/relancesWidgetHarness'
-import { screen, cleanup, waitFor, fireEvent, render } from '@testing-library/react'
+import { screen, cleanup, waitFor, fireEvent, render, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 /* MRY14 — Cockpit « Relances du jour » v2 : message prêt + WhatsApp (aperçu-
@@ -108,6 +108,31 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     expect(screen.queryByText('Indisponible pour le moment.')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(screen.queryByTestId('file-pas-a-jour')).not.toBeInTheDocument())
+  })
+
+  it('relecture ratée : mêmes lignes, et l’heure de la dernière réussite à Casablanca', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-09-15T09:42:00Z'))
+      crmApi.getRelanceEtapesDues.mockResolvedValue(
+        reponseContrat('crm', 'relance_etape_v2'))
+      mount()
+      await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+      vi.setSystemTime(new Date('2026-09-15T10:15:00Z'))
+      crmApi.getRelanceEtapesDues.mockRejectedValueOnce(new Error('réseau'))
+      fireEvent.click(screen.getAllByRole('button', { name: /^Fait$/ })[0])
+      fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+      await waitFor(() => expect(screen.getAllByTestId('relance-etape-row'))
+        .toHaveLength(ETAPES.length - 1))
+      const avis = await screen.findByTestId('file-pas-a-jour', {}, { timeout: 3000 })
+      expect(avis).toHaveTextContent('Liste à jour à 10 h 42.')
+      expect(avis).toHaveTextContent('Pas à jour')
+      expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(ETAPES.length - 1)
+      expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('le mini-formulaire Fait envoie l\'issue choisie', async () => {
@@ -248,13 +273,14 @@ describe('RelancesDuJourWidget (MRY14)', () => {
 
 /* « Déléguer mes dossiers » — l'aperçu et le résultat viennent de l'exemple
    COMMITTÉ `lead_deleguer.json` (PACT10), jamais d'un objet retapé. */
-const APERCU = exempleContrat('crm', 'lead_deleguer', 'exemple_apercu')
-const RESULTAT = exempleContrat('crm', 'lead_deleguer')
+// Seul le nom du collègue est remplacé : l'exemple porte un nom propre.
+const APERCU = { ...exempleContrat('crm', 'lead_deleguer', 'exemple_apercu'), vers_nom: 'Commerciale Test' }
+const RESULTAT = { ...exempleContrat('crm', 'lead_deleguer'), vers_nom: 'Commerciale Test' }
 
 async function ouvrirEtChoisir() {
   fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
   const select = await screen.findByLabelText('Collègue')
-  await screen.findByRole('option', { name: 'meryem' })
+  await screen.findByRole('option', { name: 'commerciale' })
   fireEvent.change(select, { target: { value: '12' } })
   await screen.findByTestId('delegation-apercu')
 }
@@ -263,7 +289,7 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
   beforeEach(() => {
     droit.mockReturnValue(true)
     crmApi.getAssignableUsers.mockResolvedValue({ data: [
-      { id: 3, username: 'reda' }, { id: 12, username: 'meryem' },
+      { id: 3, username: 'responsable' }, { id: 12, username: 'commerciale' },
     ] })
     crmApi.apercuDelegation.mockResolvedValue({ data: APERCU })
     crmApi.deleguerDossiers.mockResolvedValue({ data: RESULTAT })
@@ -288,13 +314,13 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
     await ouvrirEtChoisir()
     expect(crmApi.apercuDelegation).toHaveBeenCalledWith({ vers: '12' })
     expect(await screen.findByTestId('delegation-apercu')).toHaveTextContent(
-      '26 dossiers, dont 41 étapes ouvertes (40 en retard), passeront à Meryem.')
+      '26 dossiers, dont 41 étapes ouvertes (40 en retard), passeront à Commerciale Test.')
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Déléguer' }))
     await waitFor(() => expect(crmApi.deleguerDossiers).toHaveBeenCalledWith(
       { vers: 12, prevenir_clients: false }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
-      '26 dossiers confiés à Meryem.'))
+      '26 dossiers confiés à Commerciale Test.'))
     expect(onDone).toHaveBeenCalledWith(RESULTAT)
   })
 
@@ -312,27 +338,27 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
     crmApi.apercuDelegation.mockResolvedValue({ data: { ...APERCU, dossiers: 0 } })
     mount()
     await ouvrirEtChoisir()
-    expect(screen.getByTestId('delegation-apercu')).toHaveTextContent('Aucun dossier à confier à Meryem.')
+    expect(screen.getByTestId('delegation-apercu')).toHaveTextContent('Aucun dossier à confier à Commerciale Test.')
     expect(screen.getByRole('button', { name: 'Déléguer' })).toBeDisabled()
   })
 
   it('le collègue est nommé comme dans l’aperçu (prénom, à défaut identifiant)', async () => {
     crmApi.getAssignableUsers.mockResolvedValue({ data: [
-      { id: 3, username: 'reda' }, { id: 12, username: 'meryem', first_name: 'Meryem' },
+      { id: 3, username: 'responsable' }, { id: 12, username: 'commerciale', first_name: 'Commerciale Test' },
     ] })
     mount()
     fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
-    expect(await screen.findByRole('option', { name: 'Meryem' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'reda' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: 'Commerciale Test' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'responsable' })).toBeInTheDocument()
   })
 
   it('agit sur un autre responsable avec `de`', async () => {
-    render(<BoutonDeleguerDossiers de={3} deNom="reda" />)
-    fireEvent.click(screen.getByRole('button', { name: /Déléguer les dossiers de reda/ }))
+    render(<BoutonDeleguerDossiers de={3} deNom="responsable" />)
+    fireEvent.click(screen.getByRole('button', { name: /Déléguer les dossiers de responsable/ }))
     const select = await screen.findByLabelText('Collègue')
-    await screen.findByRole('option', { name: 'meryem' })
+    await screen.findByRole('option', { name: 'commerciale' })
     // le propriétaire des dossiers n'est pas proposé comme cible
-    expect(screen.queryByRole('option', { name: 'reda' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'responsable' })).toBeNull()
     fireEvent.change(select, { target: { value: '12' } })
     await waitFor(() => expect(crmApi.apercuDelegation).toHaveBeenCalledWith(
       { vers: '12', de: 3 }))
@@ -500,6 +526,54 @@ describe('RelancesDuJourWidget — le jour lu autour de minuit à Casablanca', (
     expect(marques).toHaveLength(1)
     expect(marques[0].closest('[data-testid="relance-etape-row"]'))
       .toHaveTextContent('Client Test du lendemain')
+  })
+})
+
+describe('RelancesDuJourWidget — une réponse qui n’est pas celle de la dernière demande', () => {
+  const autre = { ...PREMIERE, id: 993, lead_nom: 'Client Test de demain' }
+  const demain = () => fireEvent.click(screen.getByRole('radio', { name: /^Demain/ }))
+
+  it('la réponse tardive de « Réessayer », arrivée après « Demain », est ignorée', async () => {
+    crmApi.getRelanceEtapesDues.mockRejectedValueOnce(new Error('réseau'))
+    mount()
+    await screen.findByText('La file du jour n’a pas pu être chargée.')
+    let servirAncienne
+    crmApi.getRelanceEtapesDues.mockReturnValueOnce(
+      new Promise((resolve) => { servirAncienne = resolve }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [autre] } })
+    demain()
+    await screen.findByText(autre.lead_nom)
+    await act(async () => { servirAncienne({ data: { results: [PREMIERE] } }) })
+
+    expect(screen.getByText(autre.lead_nom)).toBeInTheDocument()
+    expect(screen.queryByText(PREMIERE.lead_nom)).not.toBeInTheDocument()
+  })
+
+  it('la relecture d’après un geste demande le segment affiché, pas celui du geste', async () => {
+    mount()
+    await screen.findByText(PREMIERE.lead_nom)
+    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument())
+    demain()
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2))
+    // La relecture différée d'1 s.
+    await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(3), { timeout: 3000 })
+    expect(crmApi.getRelanceEtapesDues).toHaveBeenLastCalledWith({ scope: 'tomorrow' })
+  })
+
+  it('segment changé pendant une panne : aucune heure « à jour » pour les lignes d’un autre segment', async () => {
+    mount()
+    await screen.findByText(PREMIERE.lead_nom)
+    crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('réseau'))
+    demain()
+
+    const avis = await screen.findByTestId('file-pas-a-jour')
+    expect(avis).toHaveTextContent('Pas à jour')
+    expect(avis).not.toHaveTextContent('Liste à jour à')
   })
 })
 
