@@ -79,7 +79,7 @@ def devis_pour_relance(lead, cadence, donnees):
             devis = envoyes[0]
         elif len(envoyes) > 1:
             questions['devis_a_choisir'] = {
-                'choix': choix_devis_relance(envoyes),
+                'choix': _choix_devis_relance(envoyes),
                 'propose': envoyes[0].pk}
             erreurs['devis'] = [MESSAGE_RELANCE_PLUSIEURS_DEVIS]
         elif donnees.get('sans_devis_confirme') not in OUI:
@@ -95,12 +95,8 @@ def remplacement_a_confirmer(lead, cadence, devis, confirme, questions, erreurs)
     ``erreurs`` la demande de confirmation quand elle manque. ``messages``
     porte les phrases du refus, dans l'ordre : le remplacement, puis le
     devis."""
-    from .cadence_plan import (
-        apercu_remplacement_cadence,
-        message_remplacement_cadence,
-    )
-    apercu = apercu_remplacement_cadence(lead, cadence, devis=devis)
-    message = message_remplacement_cadence(apercu) if apercu else ''
+    apercu = _apercu_remplacement_cadence(lead, cadence, devis=devis)
+    message = _message_remplacement_cadence(apercu) if apercu else ''
     messages = []
     if apercu is not None and not confirme:
         questions['remplacement'] = apercu
@@ -258,7 +254,7 @@ class CadenceRemplacementAConfirmer(Exception):
     Le moteur (devis envoyé, placement…) remplace en silence, c'est voulu :
     la cadence la plus prioritaire gagne (CADX). Mais un HUMAIN qui clique
     « Relancer la cadence » doit savoir ce qu'il tue : ce refus porte
-    ``apercu`` (``apercu_remplacement_cadence``) — la ou les cadences qui
+    ``apercu`` (``_apercu_remplacement_cadence``) — la ou les cadences qui
     seraient arrêtées et le nombre de touches ouvertes perdues — et n'est
     levé que sur demande (``exiger_confirmation``), tant qu'aucun motif
     d'arrêt n'accompagne la demande."""
@@ -274,7 +270,7 @@ def _libelle_cadence(cadence):
     return dict(Cadence.choices).get(cadence, cadence)
 
 
-def apercu_remplacement_cadence(lead, cadence, *, devis=None):
+def _apercu_remplacement_cadence(lead, cadence, *, devis=None):
     """CAD51 — ce que DÉMARRER ``cadence`` sur ``lead`` arrêterait, SANS rien
     écrire. ``None`` quand rien ne serait arrêté.
 
@@ -318,7 +314,7 @@ def apercu_remplacement_cadence(lead, cadence, *, devis=None):
     }
 
 
-def message_remplacement_cadence(apercu):
+def _message_remplacement_cadence(apercu):
     """CAD51 — la phrase qui NOMME ce qui sera arrêté (écran + refus 409)."""
     libelles = apercu['cadences_arretees_libelles']
     arretees = ('la cadence ' if len(libelles) == 1 else 'les cadences ') \
@@ -331,7 +327,7 @@ def message_remplacement_cadence(apercu):
             "Confirmez, avec un motif d'arrêt.")
 
 
-def choix_devis_relance(devis_liste):
+def _choix_devis_relance(devis_liste):
     """CAD55 — la ligne de choix « lequel ? » : ``[{id, reference,
     date_envoi}]`` (date LOCALE Casablanca, AAAA-MM-JJ). Aucun montant."""
     from . import horaires
@@ -429,10 +425,10 @@ def _arbitrer_les_cadences(lead, user, cadence, devis, exiger_confirmation,
     if exiger_confirmation and not motif_humain:
         # CAD51 — jamais un arrêt silencieux depuis la fiche : on refuse
         # AVANT toute écriture, en nommant ce qui serait arrêté.
-        apercu = apercu_remplacement_cadence(lead, cadence, devis=devis)
+        apercu = _apercu_remplacement_cadence(lead, cadence, devis=devis)
         if apercu is not None:
             raise CadenceRemplacementAConfirmer(
-                message_remplacement_cadence(apercu), apercu=apercu)
+                _message_remplacement_cadence(apercu), apercu=apercu)
     if motif_humain:
         # CAD51 — l'arrêt confirmé est un arrêt NORMAL : même fonction,
         # le motif de l'humain en tête, le remplacement nommé à la suite.

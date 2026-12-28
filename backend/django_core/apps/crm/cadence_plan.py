@@ -35,8 +35,6 @@ from .cadence_initialisation import (
 from .cadence_initialisation import (  # noqa: F401
     CadenceRemplacementAConfirmer,
     _sous_verrou_du_lead,
-    apercu_remplacement_cadence,
-    message_remplacement_cadence,
 )
 from .cadence_reperes import (
     CLES_ETAPES_MOTEUR,
