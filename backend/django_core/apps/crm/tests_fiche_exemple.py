@@ -27,7 +27,7 @@ from apps.crm.management.commands import notifier_relances_dues as commande
 from apps.crm.models import EquipeCommerciale, Lead, LeadActivity
 from apps.crm.models_cadence import RelanceEtape
 from apps.crm.models_clients import Client
-from apps.crm.serializers import LeadSerializer
+from apps.crm.serializers_lead import LeadSerializer
 from apps.crm.serializers_clients import ClientSerializer
 from apps.notifications.models import Notification
 from apps.onboarding.models import PriseEnMainAccord

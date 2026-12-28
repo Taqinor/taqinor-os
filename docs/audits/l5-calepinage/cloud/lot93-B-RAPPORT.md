@@ -1,5 +1,53 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## URGENCE PR 1801 : les 4 rouges de `apps/web` sont corrigés (commit « site public : les 4 rouges de la PR 1801 »)
+
+Les quatre étaient des défauts du PRODUIT, aucun test existant n'a été ajusté.
+
+- **Tracé public (3 tests).** Mon « coin double » jugeait à l'écran seulement (14 px). Sur une carte dézoomée, 14 px font des mètres (3,5 m au zoom 18, 7 m au zoom 17) : deux vrais coins voisins étaient avalés. Désormais il faut AUSSI être à moins de 1,5 m du coin déjà posé.
+- **Visionneuse publique (1 test).** Ma relecture du style prenait « la carte accepte la couche » pour la preuve que le style est revenu. Or MapLibre crée un style VIDE et accepte : la maison sur du vide, sans repli. Désormais le fond doit être là (`getStyle()` rend des calques) ; sinon le repli part au bout de 5 s, comme avant.
+- Deux gardes ajoutées, rouges sur l'ancien code (avec les 4 autres : 6 rouges), vertes ensuite.
+- `cd apps/web && npx vitest run` : `Test Files 366 passed (366)`, `Tests 11775 passed (11775)`.
+
+## LOT 94 — points faits (tenu à chaque poussée)
+
+| Point | État |
+|---|---|
+| **Q1** maison absente au téléphone | **fait dans Chromium ; à rejouer sous WebKit, absent de mon installation** (détail ci-dessous) |
+| Q4 pied de façade coupé après un glissé | fait, `fd7dd0499b` |
+| N1 réglages, pans tenus | fait, `01c04dff8e` |
+| M4 teintes, ombre, faîte (ACAL1838/1839) | `0a49a0aa58`, `1eab733c0c` ; T2 le reprend |
+| Contrôle « encore en chargement » du banc (ACAL1806) | fait, `62d97665f7` ; planches à rejouer et à regarder en dernier |
+| L3, L4, L6 | faits, `2e693b5947`, `a5847ead7d`, `6b81da9ba1` |
+| **W1** coin double au tracé | fait : un appui sur la pastille d’un coin déjà posé (14 px d’écran, la même tolérance que la fermeture sur le premier coin) n’ajoute rien, au doigt comme à la souris, et l’écran le dit. Test « L94 (W1) » rouge (3 sommets) puis vert. **La spec tactile iPhone 13 WebKit n’est pas jouée ici (navigateur absent).** Pour cloud A : fusionner aussi les sommets consécutifs confondus au serveur, pour les documents déjà enregistrés ou les autres entrées |
+| **T2** maison de la vue client | fait : (1) l’ombre suit la crête réelle de la colline (17 relevés) au lieu de s’arrêter à sa partie la plus basse : elle touche le pied du mur à gauche et à droite, et ne monte pas sur le ciel (vu ici sur un pan et deux pans, bureau et téléphone ; 853 n’existe pas ici) ; (2) un pan vu à moins de 5° ne montre plus ses panneaux par la tranche, donc plus de filet ni de tirets au faîte : **non reproduit ici, à rejouer sur 853** ; (3) façade et pignon s’assombrissent vers le pied, dans le rapport de la maquette (234,225,207 vers 224,213,190). Trois tests rouges puis verts. (4) **Non corrigé, à inscrire** : coin du toit à 2 px sous le conseil sur 773 et 977. La maison y remplit déjà la hauteur (3 px au-dessus de la feuille) et la règle des 80 % de largeur interdit de la réduire (essayé : 0,895 donne 78 %, test rouge) |
+| **V1** « Chaleur des panneaux » | fait : la ligne dit la raison enregistrée (« La météo ne donne pas la température de l’air (relancez la simulation ou déposez un fichier météo). ») et « Déposer un fichier météo » ouvre l’onglet Séries sur la case du fichier. Les deux blocs absents (Indice, Années basses) portent le même geste, le compteur dit « 1 à régler ». Au passage, la case du fichier ne venait pas à l’écran (y 1098 sur 900) : elle y est (y 740). Test « B26 / L92M (M8) » étendu, rouge puis vert ; 600 tests verts |
+| **V2** « Renseigner » le rendement selon l’éclairement | fait : la fiche s’ouvre sur le bloc de la courbe, curseur sur « Ajouter un point » (y 434 sur 900 ici, 2 659 avant). Test « L94 (V2) » rouge puis vert ; 836 tests verts |
+| **T3** plan de pose sans panneaux | **cause trouvée, au serveur (cloud A)** : le PDF lui-même est vide de panneaux, l’écran le montre fidèlement. `services/planche.py::coins_du_module` ne dessine un rectangle que si `geometry.panelOrientation` est enregistré ; un calepinage plus ancien ne l’a pas, chaque panneau n’est alors qu’un point. Prouvé ici sur 1222, même symptôme : 0 rectangle sur 12 tel quel, 12 sur 12 avec la clé ajoutée en mémoire (la clé est à contrôler sur 772, 752 et 981, absents ici). La vue 3D, elle, déduit la pose des écarts entre panneaux (`viewerFullModel.ts::inferPanelPose`). À faire par cloud A : la même déduction dans la planche et le DXF, et, quand elle est impossible, le publier sur la pièce `plan_pose` de `documents/` pour que la carte ne dise plus « Prêt · PDF » ; ne plus demander d’« ouvrir et enregistrer » un dossier en lecture seule. L’écran suivra dès que ce champ existe |
+| **T1** carte des contrôles sans défilement | fait : quand elle déborde, la carte se resserre par paliers (groupes repliés sur une rangée, « Le devis portera » sur une ligne, puis détails sur une ligne, entiers en info-bulle). Mesuré ici sur 1222, contrôles servis par le banc : 6 à 9 points dont 2 bloquants, cadre 740 et 796 → 0 px (746 / 740 avant à 6 points) ; 7 points, devis lié, cadre 680 → 0 px. 752, 853 et 981 n'existent pas ici. Limite : 9 points + devis lié + cadre 680 déborde encore de 53 px. Test : « Rejeu 20 » |
+| T4, boutons « Régler » collés | fait : 36 px peints, 9 px entre deux, cible de 44 px gardée. Le bandeau de 981 / 984 reste à faire |
+| Q2, Q3 (N2), Q5, W2 à W6, V3 à V6, T4 (bandeau), T5, T6, Q6, M1 à M3, M5, M6 | à faire |
+
+### Q1 — cause
+- **Établi (journal instrumenté).** L'ERP utilise MapLibre 6.4.1. Si une erreur est levée pendant un mouvement de caméra, sa file d'images n'est jamais rouverte : toutes les images suivantes échouent (« Attempting to run(), but is already running »). Le pré et les chiffres restent, la maison ne vient plus, sans message.
+- **L'erreur de départ vue ici** : `cotesAretes.ts` réglait la visibilité des cotes à chaque changement de pente, donc aussi pendant que le style de la carte était remplacé (« Style is not done loading »). Aucune perte de contexte n'est nécessaire : ma reprise précédente ne pouvait pas le couvrir.
+- **Deuxième cause établie** : contexte perdu juste avant le `load` de la carte ; Three.js levait et l'ouverture s'arrêtait.
+- **Non prouvé** : que ce soit la même erreur sous WebKit sur 751, 853 et 977. Le symptôme correspond (absence définitive, sans message).
+
+### Q1 — correctif
+1. Les écouteurs de mouvement et les tâches d'image sont isolés : une erreur est écrite en console, l'image suivante vient.
+2. La vue client lit les pixels là où est le toit. Rendue mais pas peinte : surface rétablie, puis couche reposée, puis « Réessayer » (environ 10 s). « Prête » exige la maison VUE.
+3. `window.__calSceneGl.journal` dit ce que la scène a vécu : à relever si une ouverture manque encore.
+
+### Q1 — mesures (Chromium, 390 × 844, rendu logiciel)
+| Essai | Avant | Après |
+|---|---|---|
+| Test « L94: vue client au téléphone — vingt ouvertures », une sur deux reçoit une erreur d'écouteur | **10 maisons sur 20** (les 10 absentes sont celles qui reçoivent l'erreur) | **20 sur 20** |
+| Contexte perdu à un instant tiré au hasard dans les 1,5 s | 16 maisons sur 27 (mesuré avec la vérification des pixels mais sans l’isolement des erreurs) | 24 sur 24 |
+| Sans rien provoquer | 12 sur 12 : l'absence spontanée n'est PAS reproduite ici | 10 sur 10 (contrôle fait avant le dernier correctif) |
+
+Commande WebKit : `npx playwright test e2e/calepinage-parcours.spec.js -g "L94:" --project=calepinage-webkit --workers=1`.
+
 ## ROUGES CI CORRIGÉS : `3e59653af3` + `664a6fdb63` (rejeux 19 et 20), `9c67d5c6de` (`map.once`). Tête à prendre : `664a6fdb63`
 
 1. **`calepinage-parcours.spec.js` entier, sur `3e59653af3` : 10 verts, 5 rouges** : CAL221 (l. 168), CALX130 (349), CALX386 (635), ACAL987 (797), ACAL1641 (1524). Les cinq sont rouges aussi sur `27d361f4d6` (dernier commit commun avec la PR), même pile. Mon témoin est `27d361f4d6`, PAS `dc87928015`, que je n'ai pas rejoué. Quatre échouent sur la même erreur dans les deux cas ; ACAL987 a 24 lignes au lieu de 20 (l'écart n'est pas étudié). CALX130 s'arrêtait plus tôt sur ma tête : course du test avec le recadrage d'ouverture (zoom 12 après le saut à 20), corrigée dans `55bfcc296a` (test seul) ; elle échoue maintenant à `#rp9-finish`, comme le témoin. Elle est sautée quand le serveur ne publie aucune clé de carte.

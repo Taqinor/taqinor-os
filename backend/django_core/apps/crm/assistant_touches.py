@@ -97,7 +97,7 @@ def _bloc_appel(request, etape):
     """Script et questions encore à poser (le MÊME code que le panneau
     d'appel) ; téléphone vide sans ``client_pii_voir``."""
     from .panneau_appel import _script_servi, questions_a_poser
-    from .serializers import pii_masquee_pour
+    from .serializers_communs import pii_masquee_pour
 
     lead = etape.lead
     masque = pii_masquee_pour(request.user)
@@ -113,7 +113,7 @@ def _refus_du_rendu(rendu, etape, user):
     (preuve manquante, numéro inexploitable), sinon ``None``."""
     from .cadence_messages import REFUS_PREUVE_MANQUANTE
     from .models import RelanceEtape
-    from .serializers import pii_masquee_pour
+    from .serializers_communs import pii_masquee_pour
 
     if rendu.get('preuve_manquante'):
         return {'code': 'preuve_manquante', 'detail': REFUS_PREUVE_MANQUANTE}

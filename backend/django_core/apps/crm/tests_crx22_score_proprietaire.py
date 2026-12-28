@@ -25,7 +25,7 @@ from apps.crm import stages
 from apps.crm.models import Lead
 from apps.crm.scoring import compute_score, score_label, score_reasons
 from apps.crm.selectors import leads_chauds_non_contactes
-from apps.crm.serializers import LeadSerializer
+from apps.crm.serializers_lead import LeadSerializer
 from apps.crm.leads_score import (
     DELAI_SCORE_OBSOLETE_JOURS,
     recalculer_scores_obsoletes,

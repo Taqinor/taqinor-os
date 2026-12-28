@@ -577,3 +577,52 @@ class TestFG30CommunicationLog(TestCase):
         self.assertEqual(resp.status_code, 201)
         self.assertIn('outcome', resp.data)
         self.assertEqual(resp.data['outcome'], 'rappel')
+
+
+class TestL5F020SlaBreachPerdusOpposes(TestCase):
+    """L5F-020 — ``sla-breach`` lit ``leads_sla_depasse`` : ni perdu ni
+    opposé, et la portée du rôle reste appliquée."""
+
+    URL = '/api/django/crm/leads/sla-breach/'
+
+    def setUp(self):
+        import datetime
+        from django.utils import timezone
+        from apps.parametres.models import CompanyProfile
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+
+        self.company = make_company('l5f020-co', 'L5F020 Co')
+        CompanyProfile.objects.create(company=self.company, lead_sla_hours=24)
+        role = Role.objects.create(
+            company=self.company, nom='Commercial',
+            permissions=list(COMMERCIAL_PERMISSIONS))
+        self.commercial, self.collegue = [
+            User.objects.create_user(
+                username=nom, password='x', company=self.company, role=role)
+            for nom in ('l5f020-com', 'l5f020-collegue')]
+        self.direction = make_user(self.company, 'l5f020-dir', role='admin')
+        self.vivant = self._lead(self.commercial)
+        self._lead(self.commercial, perdu=True)
+        self._lead(self.commercial, ne_plus_contacter=True)
+        self.du_collegue = self._lead(self.collegue)
+        Lead.objects.filter(company=self.company).update(
+            date_creation=timezone.now() - datetime.timedelta(hours=48))
+
+    def _lead(self, owner, **champs):
+        lead = Lead.objects.create(company=self.company, nom='Prospect SLA')
+        Lead.objects.filter(pk=lead.pk).update(owner=owner, **champs)
+        return lead
+
+    def _lire(self, user):
+        resp = make_api(user).get(self.URL)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data['count'], {ligne['id'] for ligne in resp.data['results']}
+
+    def test_un_commercial_ne_voit_que_ses_leads_vivants(self):
+        self.assertEqual(self._lire(self.commercial), (1, {self.vivant.pk}))
+
+    def test_la_direction_ne_compte_ni_perdu_ni_oppose(self):
+        self.assertEqual(
+            self._lire(self.direction),
+            (2, {self.vivant.pk, self.du_collegue.pk}))

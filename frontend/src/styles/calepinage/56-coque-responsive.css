@@ -207,8 +207,24 @@
   .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 0; padding-block: 0; }
   /* L93 (ACAL1834) — l'air de la maquette (marges de 22 px, ligne à régler de 69 px) pour trois points au plus (`data-aere`) ; au-delà la
      carte reste serrée : six points à 69 px faisaient défiler la colonne et passer la dernière ligne sous le pied (ACAL1725). */
-  .cdoc-ecran .cdoc-pret[data-aere='oui'] { padding-block: 22px; }
+  .cdoc-ecran .cdoc-pret[data-aere='oui'] { padding-block: 22px; gap: 11px; }
   .cdoc-ecran .cdoc-pret[data-aere='oui'] .cdoc-ligne:is([data-etat='a_regler'], [data-etat='bloquant']) { min-height: 69px; padding-block: 12px; }
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-ligne[data-detail='dessous'] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0 12px; }
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-ligne[data-detail='dessous'] > .cdoc-ligne-texte { display: contents; }
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-ligne[data-detail='dessous'] > .cdoc-ico { grid-area: 1 / 1; }
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-ligne[data-detail='dessous'] .cdoc-ligne-titre { grid-area: 1 / 2; }
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-ligne[data-detail='dessous'] > .cdoc-aide { grid-area: 1 / 3; }
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-ligne[data-detail='dessous'] > .cdoc-regler { grid-area: 1 / 4; }
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-ligne[data-detail='dessous'] :is(.cdoc-ligne-detail, .cdoc-ligne-geste) { grid-column: 2 / -1; }
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-ligne[data-detail='dessous'] { padding-bottom: 5px; }
+  /* L94 (T4) — deux « Régler » se touchaient (1 px entre des boutons de 44) : 36 px peints, la cible garde les 44 de la ligne. */
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-regler { position: relative; height: auto; padding-block: 7px; line-height: 22px; }
+  .cdoc-ecran .cdoc-pret:not([data-aere='oui']) .cdoc-regler::after { content: ''; position: absolute; inset: -4px 0; }
+  /* L94 (T1) — la carte déborde encore sans aucun bon montré (`usePlaceLibre`) : paliers `data-serre` 1 à 3. */
+  .cdoc-ecran .cdoc-pret[data-serre] > .cdoc-groupes { flex-flow: row wrap; }
+  .cdoc-ecran .cdoc-pret[data-serre] > .cdoc-groupes > * { flex: 1 0 100%; min-width: 0; }
+  .cdoc-ecran .cdoc-pret[data-serre] > .cdoc-groupes > details.cdoc-groupe-replie:not([open]) { flex: 0 1 auto; padding-right: 14px; }
+  .cdoc-ecran .cdoc-pret:is([data-serre='2'], [data-serre='3']) > .cdoc-apercu-devis > *:not(:has([data-refuse='1'])) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; margin-block: 0; padding-block: 2px; }
   .cdoc-ecran .cdoc-pied { margin-top: auto; padding-top: 8px; }
   /* Rejeu 19 — « Tout voir » (24 px de haut, une rangée par détail long) et les plis des groupes sans point (36 px) restaient les
      dernières hauteurs à rogner : le lien se resserre sur sa ligne, le pli sur sa ligne de titre. Aucun texte n'est coupé de plus : le détail garde ses deux lignes, « Tout voir » le déplie. */
@@ -227,6 +243,7 @@
   /* Rejeu 20 (maquette v2) — le détail se lit EN ENTIER sous le titre, sans coupure ni points de suspension : plus de limite de lignes,
      donc plus de « Tout voir » à offrir (rien n'est caché). Le gain de hauteur vient du pied et des plis, pas du texte. */
   .cdoc-ecran .cdoc-ligne-detail { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+  .cdoc-ecran .cdoc-pret[data-serre='3'] :is(.cdoc-ligne-detail, .cdoc-ligne-geste) { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
   /* Pied : le devis (bouton + « Devis lié ») se range À DROITE du texte et de la légende au lieu de s'empiler dessous (trois rangées
      devenaient une) ; le lien « Devis lié » garde 24 px de haut utile, le bouton ses 52 px. */
   .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-pied-texte { display: contents; }
@@ -261,7 +278,8 @@
   .cdoc-ecran .cdoc-carte-etat { gap: 0 8px; }
   .cdoc-ecran .cdoc-carte .cdoc-pastille { gap: 5px; padding: 0 7px; line-height: 1.3; }
   .cdoc-ecran .cdoc-carte-motif[data-deja-dit='oui'] { display: none; }
-  .cdoc-ecran .cdoc-carte-description, .cdoc-ecran .cdoc-carte-motif { line-height: 1.3; }
+  .cdoc-ecran .cdoc-carte-motif { line-height: 1.3; }
+  .cdoc-ecran .cdoc-carte-description { line-height: 17px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

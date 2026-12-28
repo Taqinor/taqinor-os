@@ -464,6 +464,38 @@ class LignesDuDevisPlusSourceTest(_DevisDeuxOptions):
         self.assertFalse(hasattr(devis_retenu, 'produits_retenus'))
         self.assertFalse(hasattr(devis_retenu, 'cible_de_l_option_retenue'))
 
+    def test_lot94_changer_la_quantite_du_devis_ne_bouge_ni_la_cible_ni_le_materiel(self):
+        """R1 (ACAL2025) — la preuve en direct, jouée par l'API : la quantité du devis lié change, la cible et le
+        matériel servis à l'atelier restent les mêmes ; seul l'écart entre la conception et le devis bouge."""
+        from apps.calepinage.services import electrique
+        from apps.calepinage.services.devis_retenu import bloc_conception
+
+        from .test_acal_cible_lead import ranger_conception
+
+        ranger_conception(lead=self.lead_lie, nb=35, option='sans')
+        devis = self._les_deux('Sans batterie')
+        calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead_lie.pk, devis=devis,
+                                               titre='QA-LOT94-R1')
+
+        def lire():
+            servi = Calepinage.objects.get(pk=calepinage.pk)
+            contexte = self.api.get(url_contexte(calepinage.pk))
+            self.assertEqual(contexte.status_code, 200, contexte.data)
+            ecarts = (bloc_conception(servi)['devis_envoye'] or {}).get('ecart_devis') or []
+            return ((contexte.data['cible'], electrique.resoudre_materiel(self.company, {}, calepinage=servi)),
+                    {e['valeur']: e for e in ecarts}.get('nb_panneaux'))
+
+        source, ecart = lire()
+        self.assertEqual(source[0]['panneaux'], 35)
+        lignes = [ligne for ligne in devis.lignes.all() if 'anneau' in ligne.designation]
+        self.assertTrue(lignes)
+        for ligne in lignes:
+            type(ligne).objects.filter(pk=ligne.pk).update(quantite=21)
+        source_apres, ecart_apres = lire()
+        self.assertEqual(source_apres, source)
+        self.assertNotEqual(ecart_apres, ecart)
+        self.assertEqual((ecart_apres['devis'], ecart_apres['conception']), (21, 35))
+
     def test_lot90_l_onduleur_de_la_conception_ne_lit_pas_le_devis_lie(self):
         """Lot 90, A7 (ACAL2025, D-ACAL-362) — le chemin de l'ONDULEUR, pose enregistrée comprise : la
         conception en donne un ⇒ le devis lié n'est pas lu. Sans onduleur dans la conception, et là seulement,

@@ -1,8 +1,495 @@
-À JUGER : tête de la branche. Suites entières ventes et calepinage finies sur 10591a2fdb : 22 550 tests, 6 rouges, tous propres à mon installation. Les tâches faites depuis (N1, E1, E2) ne sont couvertes que par leurs modules (voir « Contrôle »)
+À JUGER : tête de la branche. **Liste S faite (S1 à S4). UN CHIFFRE CLIENT CHANGE** (S3) : la production annuelle de certains devis en brouillon, d'un kilowattheure environ. Aucune ligne du plan n'est touchée. Aucun écran n'a été ouvert, aucune base réelle n'a été lue.
 
-**Nouveau depuis votre dernier assemblage (`e3f864c21b`), à prendre** : `e5aca9ed46` (essai en double retiré), `f2f4ca5eb1` (G1), `fdc8acfd76` (G2), `e940cd4f39` (ACAL890) et les commits de ce rapport. **À laisser dehors** : `7dd43470e3` et `369fa48f20`, le correctif des pans de même nom. Rejoués sans eux sur `e3f864c21b`, les quatre premiers s'appliquent sans conflit.
+| Commit | Quoi |
+|---|---|
+| `03e55d3f29`, `c034577363` | S2, ACAL1254 : deux sociétés, quatre rôles, lien de partage, plan du technicien |
+| `4cc9590d38` | S3, ACAL2147 : la preuve de bout en bout, et l'écart d'arrondi qu'elle a trouvé |
 
-**À jouer en production dès la fusion, avant de décider** : `python manage.py compter_pans_meme_nom --company-id <id> > pans_meme_nom.csv`. Lecture seule. Elle interroge PVGIS pour les seuls dossiers touchés.
+**Le chiffre client qui change (S3)**
+
+| | Résultats, liste, rapport d'étude | Fiche du devis, PDF, page client |
+|---|---|---|
+| Avant | 15 606 kWh | **15 607 kWh** |
+| Après | 15 606 kWh | **15 606 kWh** |
+
+- **Qui est touché :** les devis résidentiels en brouillon, sans consommation connue, dont la pose est simulée. L'écart valait au plus 0,05 kWh par kWc installé, plus l'arrondi final. Les économies qui en découlent bougent d'autant.
+- **Qui ne l'est pas :** un devis envoyé garde la production rangée à son envoi. Avec une consommation connue, le devis lisait déjà les douze mois exacts.
+- **Effet de bord attendu (lu dans le code, pas joué) :** l'étude rangée des brouillons à pose simulée, avec consommation, sera recalculée une fois, parce que son empreinte contient ce nombre. Le résultat ne doit pas changer : il se calcule sur les douze mois.
+
+## S1 : les dix tâches que personne n'avait regardées
+
+Aucune des dix n'est du code serveur à construire. « Couverte » veut dire : la tâche fille est cochée et un procès-verbal d'acceptation PASS la cite. Compté sur le plan de `origin/lot94/fiches-relecteurs`.
+
+| Tâche | Classement |
+|---|---|
+| ACAL2012 | **Rien à faire** : déjà cochée, couverte par le procès-verbal `2026-12-06-702c2e3f5`. |
+| ACAL1951 | **Bloquée, à clore comme remplacée** : la ligne dit « sans objet, ne pas construire » (D-ACAL-255, D-ACAL-397). ACAL2012 et ACAL2025 la remplacent. |
+| ACAL1554 | **Déjà construite.** Ses 54 filles sont cochées, les 50 qui demandent une preuve en direct sont couvertes. Manque : une capture par écran à côté de la maquette v2, avec le verdict d'un relecteur neuf. |
+| ACAL1449 | **Déjà construite.** 48 filles sur 49, toutes couvertes. Manque ACAL1426 : les images de référence, produites par le workflow manuel `calepinage-visuel-images.yml`. |
+| ACAL1254 | **Déjà construite.** 71 filles sur 72, 62 preuves sur 62. Les essais (1) et (2) sont prouvés par test (S2). Manquent : le rejeu au téléphone (F1-027, F1-030, R6-05, gestes au doigt), l'iPhone réel (ACAL1271, geste de Reda) et ACAL1253, **bloquée par PVGIS**. |
+| ACAL490 | **Déjà construite.** 97 filles sur 98, 75 preuves sur 75. Manque la relecture d'ACAL384, puis des **gestes de Reda** : déploiement, 30 minutes sur l'appareil, cinq jours d'usage. |
+| ACAL1031 | **Déjà construite.** 465 filles sur 471, 366 preuves sur 366. Restent ouvertes 487 (**page publique**), 700, 853, 890, 935 et 1026, plus les mesures K1 à K15 à écrire. |
+| ACAL1327 | **Déjà construite en grande partie.** 64 filles sur 72, 54 preuves sur 54. Restent 1286, 1287, 1302, 1307, 1312, 1314, 1346 et 1347, et un verdict FIDÈLE par écran (rejeu à l'écran). |
+| ACAL351 | **Déjà construite**, mais c'est la plus grosse preuve manquante. Ses 348 filles sont cochées ; sur 301 preuves en direct, 16 sont couvertes et 285 sont dans la dette gelée. Manque le rejeu à l'écran des scénarios S-A à S-H ; ceux qui demandent une simulation neuve sont **bloqués par PVGIS**. |
+| ACAL1287 | **Déjà construite** (`54596fad9c`, `bfc8979349`). Manque : `acal10.spec.js` et `acal.spec.js` verts sur la pile de revue. Cloud B les a joués le 28/12 ; il reste des rouges dus au réseau de sa machine, et deux sans cause établie : `rapport-etude.pdf` en 409, et « Affiner ma consommation » absent. |
+
+Aucune question nouvelle pour le fondateur dans ces dix lignes.
+
+## S2 : ACAL1254, clause par clause
+
+| Clause | Test | Sortie |
+|---|---|---|
+| (1) Une société B n'ouvre aucun dossier de A : dossiers de calepinage, leads, devis, avec quatre rôles, sur toutes les routes à identifiant et toutes les méthodes | `test_acal_oracle_inter_societes.py::test_aucun_role_de_b_n_atteint_un_dossier_de_a` | OK |
+| (1) Le lien de partage de A s'ouvre avec son seul jeton | même fichier, `test_le_lien_de_partage_de_a_se_lit_par_son_seul_jeton` | OK |
+| (2) Le technicien affecté lit le plan ; non affecté ou d'une autre société : 404 | `tests_cal245_bloc_calepinage.py::PlanPoseRouteTest`, trois tests existants | OK |
+| (2) Son plan ne dit ni prix ni marge | même classe, `test_acal1254_le_plan_dessine_ne_dit_ni_prix_ni_marge_au_technicien` | OK |
+
+- **« Jamais 403 » n'est pas tenu à la lettre.** Un rôle sans le droit reçoit 403. Mais il reçoit le même 403 pour un numéro qui n'existe pas : rien n'est révélé. Le test accepte ce cas et refuse tout autre écart.
+- **Ma première version du test ne prouvait rien** (`03e55d3f29`) : elle visait toujours le numéro 1, qui n'existe pas. Je l'ai vu en ouvrant exprès une route à toutes les sociétés, et le test restait vert. Corrigé dans `c034577363` : la même brèche le fait tomber (4 écarts), et un témoin vérifie que A ouvre bien ses dossiers.
+- Ces tests portent sur du code déjà en place : ils n'ont pas eu de rouge préalable, hors cette contre-épreuve.
+
+## S3 : ACAL2147, le même nombre partout
+
+`calepinage/tests/test_acal_ecart_devis.py::test_acal2147_le_meme_nombre_a_la_fiche_au_devis_au_pdf_a_la_page_et_a_resultats`, joué avec une simulation complète, puis incomplète (le cas de D-ACAL-310).
+
+| Endroit lu | Avant | Après |
+|---|---|---|
+| Résultats (`GET resultat/`) | 15 606 | 15 606 |
+| Liste des calepinages | 15 606 | 15 606 |
+| Rapport d'étude (texte) | 15 606 | 15 606 |
+| Fiche du devis, les deux options | 15 607 | 15 606 |
+| Données du PDF, les deux options | 15 607 | 15 606 |
+| Texte du PDF (la page HTML dont il est tiré) | 15 607 | 15 606 |
+| Page client, après l'envoi | 15 607 | 15 606 |
+
+- **Cause :** le calepinage donnait au devis sa production par kWc arrondie au dixième (1 156,9), que le devis remultipliait par 13,49 kWc. ACAL2029 avait retiré cet arrondi des douze mois, pas de l'année. Le contrat partagé écrit déjà « P50 ÷ kWc », sans arrondi.
+- **Rouge avant** (`15607 != 15606`, dans les deux cas), **vert après**.
+- **Deux assertions existantes alignées** : elles figeaient l'arrondi (`test_acal_ombrage_servi.py`, `test_acal_ombrage_etude_devis.py`).
+- **Pas couvert par ce test :** la carte « Conception » du lead (`test_conception_lead.py` la vérifie contre l'étude, pas contre le rapport), et les devis commerciaux et agricoles.
+
+ACAL890 : rien fait, comme demandé.
+
+## S4 : les deux rouges de rendu avec graphique
+
+Rejoués seuls sur `main` (`7364782d45`), sans aucun de mes commits : rouges tous les deux. Je n'ai régénéré aucune image et je n'ai pas trouvé la cause ; je ne sais pas s'ils sont rouges en CI.
+
+**1.** `apps.ventes.tests.test_moteur_golden_legacy.MoteurGoldenLegacyTests.test_render_html_for_identique_au_golden`
+
+```text
+  File "backend/django_core/apps/ventes/tests/test_moteur_golden_legacy.py", line 395, in test_render_html_for_identique_au_golden
+    self.assertEqual(ecarts, {}, 'HTML de render_html_for changé '
+AssertionError: {'etude_production_unique': {'segments_differents': [3]}} != {}
+- {'etude_production_unique': {'segments_differents': [3]}}
++ {} : HTML de render_html_for changé (segment 0 = en-tête/CSS)
+
+----------------------------------------------------------------------
+Ran 3 tests in 6.980s
+
+FAILED (failures=1)
+```
+
+Le segment 3 est l'image du graphique de l'étude : mêmes dimensions, pixels différents.
+
+**2.** `apps.ventes.tests.test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques`
+
+```text
+-  'residentiel_long': '4720b8662437a3e0f928743ff9f2a04d7a12a8e34e5827b2ec6b9c27542d9016',
+-  'residentiel_sans': 'c04026ed198ff6210cbed9a28d1a41d0e26f892bf2c85ba45e99b27cafc615db'}
++  'residentiel_deux': 'a35defa9977a19b33f31528d68f571a2bca8f401b6119537ccf3b29326b5179f',
++  'residentiel_long': 'ca7c0cc418f7c6899a7e2f38117ef9ed3947cc629044045fa204da7e60e8e8f1',
++  'residentiel_sans': '263c1642594fb253f147bd2f6b6939c96d0993b2d8e594e34183bfe1eb395fee'}
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.638s
+
+FAILED (failures=1)
+```
+
+Seules les trois empreintes résidentielles diffèrent.
+
+## Tests joués
+
+| Série | Sortie |
+|---|---|
+| `test_acal_oracle_inter_societes` et `tests_cal245_bloc_calepinage` | `Ran 40 tests` OK ; le test des rôles rejoué seul après sa correction : OK |
+| 12 modules voisins de S3 (écart, contrats, resynchronisation, cohérence, budget de requêtes, étude copiée) | `Ran 462 tests` : 2 rouges, les deux assertions d'arrondi, alignées ensuite |
+| 9 modules voisins de S3 (dont ces deux-là, conception du lead, chiffrage, paliers, C&I, exemples chiffrés, pompage) | `Ran 566 tests` OK |
+
+La suite complète n'a pas été jouée ici : à la CI de la juger.
+
+---
+
+## Liste R (déjà prise)
+
+**Points R1 à R5 faits. Aucun chiffre client ne change, aucune ligne du plan n'est touchée.** Aucun écran n'a été ouvert, aucune base réelle n'a été lue.
+
+| Commit | Quoi |
+|---|---|
+| `2f5dbf3d2f` | R1 : deux tests, pour les clauses d'ACAL2024 et ACAL2025 qui n'en avaient pas |
+| `5e08c83dcc`, `524edc6cca` | R5 : la commande `lister_devis_options_sous_la_pose` (les deux ensemble) |
+
+**Trois choses à savoir :**
+
+1. **Mon tableau I5 était faux sur ACAL2147 et ACAL2148, et le plan aussi.** J'écrivais « pas de code », le plan écrit « RIEN n'est construit ». Les deux sont construites depuis le lot 69, pour les brouillons.
+2. **ACAL2148 : une clause n'est pas tenue à la lettre.** Le devis garde son propre calcul de batterie quand le calepinage n'en a pas simulé. Il le dit, mais « ne simule plus de son côté » est faux dans ce cas.
+3. **ACAL2060 : je propose le devis 882, pas la copie 1014**, pour la preuve avec batterie (R3).
+
+## R1 : ce qu'un test prouve, clause par clause
+
+Cinq tâches retenues. Les autres lignes ouvertes sont des recettes, des planches jugées à l'écran, ou des tests de bout en bout (cloud B ou la CI). ACAL1720 est notée « sans objet » (D-ACAL-361) : rien à prouver.
+
+Les deux tests ajoutés étaient verts dès l'écriture : ils prouvent du code existant, ils n'ont pas eu de rouge préalable.
+
+**ACAL2025** (`calepinage/tests/test_acal_design_context_devis.py`)
+
+| Clause | Test | Sortie |
+|---|---|---|
+| Cible et matériel servis sans lire les lignes du devis | `test_cible_et_materiel_sans_lire_les_lignes_du_devis` | OK |
+| Liste exacte des lecteurs du devis retenu | `test_lot90_les_lecteurs_du_devis_retenu_sont_ceux_de_la_tache` | OK |
+| Exception D-ACAL-362 | `test_lot90_l_onduleur_de_la_conception_ne_lit_pas_le_devis_lie` | OK |
+| Changer la quantité du devis (35 → 21) ne bouge que l'écart | `test_lot94_changer_la_quantite_du_devis_ne_bouge_ni_la_cible_ni_le_materiel` (nouveau) | OK |
+
+Votre relecteur F l'a jugée cochable, sous réserve de ces tests verts en CI.
+
+**ACAL2024** (`calepinage/tests/test_conso_couv_auto.py`, sauf mention)
+
+| Clause | Test | Sortie |
+|---|---|---|
+| Les taux d'un lead viennent de la conception rangée | `test_le_lead_lit_l_option_retenue_de_la_conception`, `test_avec_batterie_les_taux_restent_ceux_de_la_conception_et_le_disent`, `test_acal2024_simulation_sans_consommation_le_service_lit_les_taux_de_la_conception` | OK |
+| Sauf résidentiel sans batterie, simulation à jour | `test_sans_batterie_le_bloc_publie_les_taux_de_la_simulation_et_le_dit` | OK |
+| La tuile dit la part couverte et sa définition | `EtapeResultats.test.jsx`, cas « D-ACAL-324 / T4-X9-008 » | OK |
+| Le verdict de batterie n'appelle pas le bilan | `test_calx188_batterie.py::test_acal793_faits_de_deux_jours_connus` | OK |
+| Le bilan n'a que ses deux appelants permis | `test_lot94_le_bilan_propre_n_a_que_deux_appelants` (nouveau) | OK |
+| Le plus petit nombre de panneaux se lit dans la simulation rangée | `test_acal2024_le_plus_petit_nombre_se_lit_dans_la_simulation_rangee` | OK |
+
+Même verdict du relecteur F : cochable, sous réserve de la CI.
+
+**ACAL935, ACAL853, ACAL890**
+
+| Tâche et clause | Test | Sortie | Ce qui reste |
+|---|---|---|---|
+| 935 : « À compléter : N points », au cadre et au résumé | `BoutonDevis.test.jsx` et `AffectationChaines.test.jsx`, cas « ACAL935 » | OK | rien par test ; votre relecteur A l'a jugée cochable |
+| 853 : un tracé de 182 modules, même nombre sur les deux cartes, puis la somme de deux pans | `apps/web/tests/estimatorRuntimePro10Pro11.test.ts`, « runtime ACAL853 » | OK | la preuve en direct |
+| 853 : les fonctions de calcul derrière | `panStats.test.ts`, `affichageErp.kwcSimulation.test.ts` | OK | |
+| 890 : la limite est lue d'un fichier daté, pas tapée | `layoutEditor.test.ts`, « la limite du produit est lue du fichier de mesure daté » : 5 000 modules, fichier du 27/12/2026 | 109 sur 109 | un passage de `calepinage-perf.spec.js -g ACAL890` sur un poste au repos |
+
+Pour 853, les coordonnées de T1-S1-005 n'ont jamais été archivées : le test prend un rectangle qui donne aussi 182 modules.
+
+## R2 : ACAL2147 et ACAL2148
+
+**ACAL2147, la production du rapport d'étude partout**
+
+| Clause | Aujourd'hui | Test |
+|---|---|---|
+| Un brouillon lit la production du rapport, même incomplète, et le dit | prouvé | `test_acal_ombrage_etude_devis…test_acal2147_brouillon_incomplet_lit_la_production_du_rapport` |
+| Un devis envoyé, accepté ou refusé ne bouge pas | prouvé | `…test_acal2147_signe_accepte_envoye_ne_bougent_pas` |
+| Les lecteurs de la page client reçoivent la même base | prouvé | `…test_acal999_les_lecteurs_publics_passent_la_base_au_moteur` |
+| La liste des devis se tire sans rien écrire | prouvé | `test_acal_ecart_devis…test_lot69_liste_des_devis_deux_productions_lecture_seule` |
+| Même nombre à la fiche, au devis, au PDF et à Résultats | **non prouvé de bout en bout** : chaque lecteur est testé, pas les quatre ensemble | écran |
+| Liste montrée au fondateur | non prouvable par test | |
+
+**ACAL2148, une seule simulation de batterie** (`ventes/tests/test_etude_horaire.py::BatterieCalculUniqueTest`)
+
+| Clause | Aujourd'hui | Test |
+|---|---|---|
+| Le devis lit le bilan du calepinage, au kWh près | prouvé | `test_trois_cas_le_devis_lit_le_bilan_entier_du_calepinage` |
+| Même taux au devis et au calepinage | prouvé | `test_taux_d_autoconsommation_avec_egal_a_celui_du_calepinage` |
+| Envoyé et signé figés | prouvé | `test_portes_brouillon_vivant_envoye_range_signe_fige` |
+| « Le moteur du devis ne simule plus de son côté » | **non tenu à la lettre** : sans simulation de batterie au calepinage, le devis garde son calcul et le motif devient une ligne à régler | `test_repli_jamais_muet_motif_juste_et_ligne_a_regler` |
+| La liste se tire sans rien écrire (`lister_devis_batterie_unique`) | prouvé | `test_commande_de_controle_lecture_seule` |
+| Liste montrée au fondateur | non prouvable par test | |
+
+**Question ouverte d'ACAL2148** : quand le calepinage n'a pas simulé de batterie, le devis garde-t-il son calcul en le disant (ma recommandation), ou n'affiche-t-il aucun chiffre « avec batterie » ?
+
+Au plan, les deux constats « RIEN n'est construit » sont à remplacer par « construit au lot 69, brouillons seulement ; reste la liste à montrer et l'écran ».
+
+## R3 : ACAL2060, ligne réécrite complète
+
+La question de `RETRAIT_COUPURES_LE` est tranchée : D-ACAL-389, « garder le 6 décembre », à condition qu'aucune signature ne tombe entre cette date et la mise en ligne. Ce recomptage sur la vraie base est à vous : `acal_dryrun_coupures_signature` le donne en lecture seule.
+
+> - [ ] ACAL2060 — **Retirer les coupures 4 (schéma électrique de l'annexe) et 7 (ATS, « Compteur SRM ») à l'instant RÉEL de mise en service enregistré par l'ERP ; fini quand (1) le retrait lit un instant posé une seule fois par le premier processus serveur qui sert ce code, (2) aucune date de retrait n'est écrite dans le code pour ces deux coupures, (3) l'annexe d'un devis envoyé non signé porte le dessin actuel et celle d'un devis signé électroniquement avant l'instant garde l'ancien, (4) la question de `RETRAIT_COUPURES_LE` est tranchée dans `docs/audits/decisions.yml`** : Constat : D-ACAL-220 (06/12/2026) ; code livré au lot 22 (`selectors_deploiement.instant_retrait_coupures`, lu par `regles_calcul.schema_electrique_ouvert` et `schema_ats_srm_ouvert`), la constante provisoire `RETRAIT_COUPURES_LOT21_LE` n'existe plus. D-ACAL-389 (27/12/2026) : `RETRAIT_COUPURES_LE` garde le 6 décembre. K1 (28/12/2026) : l'annexe ouverte tient dans la page et sa liste compte les organes du dessin. Given l'instant posé When l'annexe technique est rendue Then un devis envoyé non signé porte le schéma en blocs, « Compteur SRM » et, avec batterie, l'« Inverseur ATS » au dessin et dans la liste ; un devis signé électroniquement avant l'instant garde l'ancien dessin, « Compteur ONEE », sans ATS. Persistance : relire ⇒ identique, l'instant n'est jamais réécrit. Tests : (1) `test_regles_calcul_nouveaux_rendus.py::InstantRetraitCoupuresTests` ; (2) et (3) `test_regles_calcul_rendu_origine.py::test_annexe_avant_et_apres_la_pose_de_l_instant_reel` (instant non posé, puis posé), `test_pv81_proposition_sld.py::test_l_annexe_d_un_devis_signe_garde_le_dessin_signe` ; K1 `test_l_choix_avec_sld.py::test_lot93_la_nomenclature_de_l_annexe_compte_les_organes_du_dessin`, `test_regles_calcul_rendu_origine.py::test_lot93_l_annexe_ne_deborde_jamais_et_n_oublie_aucune_ligne`. Preuve en direct : PA2.3, sur la copie d'essai et le code servi, trois PDF générés par `POST /api/django/ventes/devis/<id>/generer-pdf/` avec `{"include_annexe_technique": true}`, puis téléchargés, page d'annexe lue en image : devis 642 (envoyé, sans batterie) ⇒ « Compteur SRM », pas d'ATS ; devis 882 (envoyé, deux options) ⇒ « Compteur SRM », et pour l'option avec batterie « Inverseur ATS » au dessin, une ligne ATS dans la liste, 4 organes côté réseau, aucune ligne coupée ; devis 607 (signé le 26/11, une batterie) ⇒ ancien dessin, « Compteur ONEE », pas d'ATS. L'état d'avant l'instant ne se rejoue pas en direct : il est prouvé par test. Hors périmètre : la page d'annexe coupée du devis signé 607 (rendu signé inchangé) ; les coupures 3, 11, 12 et 13 ; `RETRAIT_COUPURES_LE`. Files: `backend/django_core/apps/ventes/domain/regles_calcul.py`, `backend/django_core/apps/ventes/selectors_deploiement.py`, `backend/django_core/apps/ventes/quote_engine/artefacts_rendu.py`, `backend/django_core/apps/ventes/annexe_schema.py`, `backend/django_core/apps/ventes/tests/test_regles_calcul_rendu_origine.py`, `backend/django_core/apps/ventes/tests/test_regles_calcul_nouveaux_rendus.py` (SCHEMA) (@atomique: calepinage, devis, moteur) (@lane: transverse/coupures-instant-reel) (@model: opus)
+
+**Avant de jouer** : générer remplace le PDF enregistré du devis sur la copie d'essai. Le relecteur D avait votre accord pour 607 et 642 ; **882 le demande aussi**. L'annexe de 642 et celle de 607 ont été lues par lui avant K1 ; celle de 882 ne l'a jamais été, seulement sa copie 1014.
+
+Tests de cette ligne, avec ceux des coupures : `Ran 207 tests` … `OK` (hors `test_l_choix_avec_sld`, vert dans la passe K1).
+
+## R4 : les rouges d'installation
+
+Rejoués sur `origin/main` propre (`7364782d45`) : `Ran 68 tests` … `FAILED (failures=4, errors=2)`. Les six sont donc rouges sans mon travail.
+
+| Test | Raison | Preuve |
+|---|---|---|
+| `test_acal_liste_forme…test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents` | ma base trie en C.UTF-8, la CI en en_US.UTF-8 | vert sur une base triée à l'anglaise |
+| `test_acal_supprimer_fichier_toiture…test_supprime_l_objet_depose` | mon faux stockage ignorait la suppression | vert une fois corrigé |
+| `test_acal_empreinte_imprimee.MigrationRecalculTest` (2) | mes réglages coupent les migrations (`NodeNotFoundError … 0018_acal40_empreinte_imprimee`) | verts une fois les migrations rendues visibles : `Ran 8 tests` … `OK` |
+| `test_moteur_golden_legacy…test_render_html_for_identique_au_golden` | une seule image de graphique diffère, l'étude « production et consommation » | **cause exacte non trouvée** |
+| `test_split_devis_solar…test_empreintes_html_identiques` | seuls les trois rendus résidentiels diffèrent ; commercial et industriel identiques | **cause exacte non trouvée** |
+
+Pour le graphique : mêmes dimensions (1306 × 406), même longueur de page (62 616), même nombre de pages ; seuls des pixels changent. Les versions de matplotlib, numpy et Pillow sont celles exigées, et couper les instructions AVX n'y change rien. Aucune image de référence n'a été régénérée.
+
+`test_ligne_client_seul_porte_reference_image…`, signalé plus bas, est un septième, dû aux numéros à cinq chiffres de ma base réutilisée.
+
+## R5 : la liste pour le fondateur
+
+```bash
+python manage.py lister_devis_options_sous_la_pose --company-id <id> > devis_sous_la_pose.csv
+```
+
+| Colonne | Se lit |
+|---|---|
+| `panneaux_sans`, `panneaux_avec`, `panneaux_poses` | ce que chaque option chiffre, et la pose |
+| `manque_sans`, `manque_avec` | panneaux de moins que la pose |
+| `deux_options`, `quantite_saisie` | pourquoi la mise à jour ne corrige pas |
+| `mise_a_jour`, `motif` | « refusée » ou « possible », et la phrase servie |
+
+Les lignes à deux options « refusée » sont celles que la question du fondateur concerne. Les autres colonnes identifient le devis : société, numéro, référence, date, marché, calepinage.
+
+- **Rien n'est écrit** : lecture seule imposée à la base, une écriture tentée est refusée et dite. Rien en file, pas d'appel météo, ni nom de client ni prix.
+- **Non lus** : devis de pompage (leur nombre est donné à la fin), devis liés seulement à une variante.
+- **Pas encore lancée** sur des données réelles : deux tests (`test_acal_multi_pans.py::ListeDesOptionsSousLaPoseTest`), `Ran 21 tests` … `OK`.
+
+## Tests de cette liste
+
+| Passe | Résultat |
+|---|---|
+| R1, preuves existantes | `Ran 128 tests` … `OK` |
+| R1, avec les deux nouveaux tests | `Ran 95 tests` … `OK` |
+| R1, écran | 383 passés (3 fichiers) ; `apps/web` ACAL853 10 passés ; `layoutEditor` 109 passés |
+| R2 | `Ran 423 tests` … `OK` |
+| R3 | `Ran 207 tests` … `OK` |
+| R5 | `Ran 21 tests` … `OK` |
+| Gardes de la racine | vertes sur `524edc6cca` |
+
+---
+
+## Listes J, K et P (déjà prises au lot 94)
+
+**J1 est corrigé au serveur, sur le cas exact de votre fiche.** J2, K1, K3 et P1 faits ; K2, K4 et K5 répondus plus bas. Aucun écran n'a été ouvert.
+
+**Pour le lot 94, à prendre dans cet ordre** :
+
+| Commit | Quoi |
+|---|---|
+| `5af8edb5e9` | K3, ACAL890 : la charge du poste, mesurée aussi sous Windows |
+| `dfe3f875bf` | P1, ACAL1612 : preuve en direct sans numéro de dossier (documents) |
+| `af7330a908` | J1, ACAL935 : un devis à 10 panneaux pour 23 posés ne se dit plus « à jour » |
+| `100cfb9382` | J2, ACAL935 : étape de la liste, et compte de la conception |
+| `661c7967bd`, `7588a7ee56`, `29a40a7ccb`, `36488a0028` | K1, ACAL2060 : l'annexe technique (les quatre ensemble) |
+
+**Ce qui change pour un client** : seulement l'annexe technique du PDF, que seule l'API propose, pour un devis non signé ou signé après le retrait des coupures.
+
+| Annexe technique | Avant | Après |
+|---|---|---|
+| Devis avec batterie | la liste annonce 3 organes côté réseau, sans ATS | 4 organes, et une ligne « Inverseur de source automatique (ATS) », quantité 1 |
+| Liste trop longue pour la page | lignes perdues | une page de plus, comptée dans « Page x / y » |
+
+Aucun prix ne change, aucun devis enregistré n'est modifié.
+
+**À décider** :
+
+1. **Fondateur, J1 : un devis à deux options plus petites que la pose.** Si 10 et 12 panneaux sont voulus pour un toit de 23, le devis reste « pas à jour » et la mise à jour confirmée est refusée, tant qu'aucune option ne vaut 23 ou que la pose n'est pas réduite. C'est ce que demande votre point (c), et ce que disait déjà « Prêt à envoyer ? » après rechargement.
+2. **Vous, K1 : le devis signé 607 reste coupé.** Vous demandez que le rendu d'un devis signé ne change pas : je n'y ai pas touché. Le réparer, sans changer le contenu du dessin, demande votre accord.
+3. **À confirmer, K1 : l'ATS dans la liste.** Le code du 02/12 dit que l'ATS n'est qu'un dessin, absent de tout bordereau. Je l'ai ajouté à la liste imprimée de l'annexe seulement ; la conception enregistrée et le chiffrage ne le portent pas.
+
+## J1 : cause et correction
+
+**Cause.** Deux règles laissent un devis au-dessous de la pose sans rien écrire :
+
+- un devis à deux options prend la pose pour plafond : la mise à jour n'augmente jamais une option. C'est votre dossier (10 et 12 pour 23) ;
+- une quantité saisie à la main n'est jamais remplacée (QJR60, D12). C'est aussi le cas d'une ligne mise à 10 par l'API.
+
+La réponse était donc `lignes_modifiees: 0`. L'en-tête, lui, ne comparait que les empreintes des deux poses, égales, d'où « Devis à jour ». **Le module sorti du catalogue n'y est pour rien** : même défaut avec un module au catalogue.
+
+**Après, sur un brouillon** :
+
+| Situation | Maintenant |
+|---|---|
+| Deux options sous la pose, ou quantité saisie | En-tête « pas à jour » ; l'aperçu annonce le refus ; la confirmation répond 409 `quantite_a_corriger` et n'écrit rien |
+| Écart que rien n'empêche de corriger | La ligne passe au compte de la pose, même si la pose n'a pas bougé |
+| Devis envoyé ou accepté | Inchangé |
+
+Phrase servie : « Ce devis chiffre 10 panneaux sans batterie et 12 avec, le calepinage en pose 23. Chaque option a son nombre de panneaux et la mise à jour n'en augmente aucune : corrigez dans le devis le champ « Quantité » de la ligne de panneaux de l'option à suivre, ou la pose. Rien n'a été écrit. »
+
+Pour un brouillon, « Prêt à envoyer ? » lit maintenant le verdict de l'en-tête et donne la même phrase. Un écart de câble, d'article ou de production, déjà dit en haut, y apparaît donc aussi.
+
+**Limites** : l'enregistrement de la pose depuis Ventes garde son avertissement (ACAL100). L'envoi d'un tel brouillon n'est pas bloqué, comme avant.
+
+## J2 : serveur ou écran, constats 2 à 6
+
+| Constat | Où | État |
+|---|---|---|
+| 2. Réponse au clic hors de l'écran | écran | pour cloud B |
+| 3. 10 et 15 panneaux pour « la conception du lead » | serveur | Un défaut de ce type corrigé : le cadre lisait l'option que le devis portera, « Prêt à envoyer ? » l'option retenue. Les deux lisent la première. **Non vérifié sur votre dossier.** Nommer l'option à l'écran reste à faire |
+| 4. Refus de « Générer le devis » coupé | écran | pour cloud B ; je n'ai pas vérifié que le serveur sert la phrase entière |
+| 5. « non relu » après une mise à jour | écran | état gardé par `commun/lecturePretAEnvoyer.js` tant qu'une relecture n'a pas réussi. Une requête en erreur dans l'onglet réseau serait à me renvoyer |
+| 6. Aperçu du plan resté à 24 | non tranché | vu une fois, pas rejoué |
+| Carte 743 : « Prêt à envoyer » et « 5 points à régler » | serveur | Corrigé : l'étape demande zéro point à régler. Des cartes passeront de « Prêt à envoyer » à « Brouillon », et les compteurs avec elles |
+
+**Pour cloud B, sur J1** : le lien « Régler » de la carte d'aperçu devrait ouvrir le devis pour `quantite_a_corriger` (`BoutonDevis.jsx`, `refusAnnonce`). La phrase s'affiche déjà.
+
+## K1 à K5
+
+**K1, causes établies.**
+
+- Page coupée : l'ancienne planche fait 1 122 px, soit 841 points ; avec la marge on retrouve vos 876. Plus large que la page, elle élargissait tout, liste comprise. Pour un devis ouvert, elle est ramenée à la colonne.
+- Lignes perdues : la page a une hauteur fixe. La liste est maintenant mesurée avant l'impression et passe sur une page de plus si besoin, option par option. La coupe à 22 lignes disparaît pour ces devis.
+- Dessin et liste : l'ATS n'était ajouté qu'au dessin. La liste de l'annexe est maintenant tirée du dessin imprimé au-dessus.
+
+J'ai regardé un PDF d'essai de 40 lignes : rien de coupé, « Page 5 / 5 ». Je n'ai pas généré l'annexe de 607 ni de 1014.
+
+**K2, ACAL2060, réécriture proposée** (décision à inscrire, plan non touché) : « Preuve en direct, sur le code servi : l'annexe technique d'un devis envoyé non signé porte le dessin actuel (Compteur SRM, et l'ATS s'il y a une batterie) ; celle d'un devis signé électroniquement avant l'instant garde l'ancien (Compteur ONEE, sans ATS). »
+
+**K3, ACAL890.** `os.loadavg()` rend toujours 0 sous Windows. La charge y est maintenant calculée sur le temps des processeurs de la dernière minute, dans la même unité. Sans donnée, la spec écrit « charge inconnue » et ne juge pas la durée ; la CI juge toujours. Une charge connue, même de 100 %, laisse le verdict : le message la donne. Je n'ai pas de poste Windows : prouvé par un essai simulé, à relire dans votre prochaine sortie. Les 784 ms restent à rejouer au repos.
+
+**K4, ACAL1286, réécriture proposée** (celle du relecteur, relue sur le fichier de base : 34 et 7) : « … la base de mesures de l'étape Toit compte au plus 34 contrôles (limite ratifiée, D-ACAL-291 ; plafond de la maquette v2 : 35) et 7 tailles de texte (D-ACAL-306) ». Aussi : `maquettes/Main.dc.html` devient `maquettes-v2/Main.dc.html`, « six specs » devient « cinq specs » (la ligne n'en nomme que cinq), et la phrase du lot 41 sort. `decisions.yml` confirme : D-ACAL-291, « ratifiées », réponse du fondateur du 19/12. La ligne 177 de `calepinage-decisions-fondateur.md` dit encore « non ratifiées » : elle est périmée, à corriger avec la réécriture.
+
+**K5 : ce n'est pas un calcul serveur.** Une bonne part du gel vient du navigateur : `fineGridMatrixV6` (`apps/web/src/lib/estimatorBrainV6.ts`), qui essaie toutes les poses d'un coup et bloque la page. Mesuré ici au repos, hors navigateur :
+
+| Zone | Panneaux possibles | Comparaison des poses | Pose courante |
+|---|---|---|---|
+| 20 × 20 m | 56 | 0,3 s | moins de 0,1 s |
+| 50 × 50 m | 407 | 1,0 s | moins de 0,1 s |
+| 100 × 100 m | 1 702 | 2,6 s | 0,2 s |
+| 200 × 200 m | 6 750 | **9,0 s** | 0,7 s |
+
+Je n'ai pas profilé la page elle-même : le reste des 11 à 20 s, et le remplissage, ne sont pas attribués. Appels : `roofPro11/matrix.ts::recomputeMatrix` et `roofPro11/optimizer.ts`. C'est à cloud B : découper ce calcul ou le sortir du fil de la page. Rien n'est corrigé.
+
+**P1, ACAL1612.** La preuve en direct dit « un calepinage à plusieurs pans déjà simulé ». D-ACAL-396 étendue, à confirmer par le fondateur. Je n'ai pas lu `L93F-ACAL1612.md`, absente de la branche à ma lecture ; j'ai pris votre texte. Le « Given » cite encore le calepinage 1898. Tâche non cochée.
+
+## Tests
+
+| Passe | Résultat |
+|---|---|
+| J1 et J2, suites voisines | 2 626 joués : 2 échecs, 6 erreurs, aucun dû aux corrections (détail dessous) |
+| J1 et J2, quatre modules, après écriture finale | `Ran 377 tests` … `OK` |
+| Stockage démarré : les 4 erreurs de connexion rejouées | `Ran 91 tests` … `OK` |
+| K1, suites de l'annexe et du schéma | `Ran 279 tests` … `OK` (code final) ; `Ran 301 tests` … `OK` avant le dernier déplacement |
+| K3 | 13 essais sur 13, eslint vert ; la spec elle-même n'a pas été jouée |
+| Gardes de la racine | vertes sur `36488a0028` ; gardes du plan et des décisions vertes |
+
+Rouges restants, tous d'installation ici : `MigrationRecalculTest` (2, migrations coupées), `test_ligne_client_seul_porte_reference_image…` (numéros à cinq chiffres dans ma base réutilisée, rouge aussi sans la correction), `test_tri_titre…` (ordre alphabétique de ma base, déjà signalé). `test_moteur_golden_legacy…identique_au_golden` est rouge aussi sans K1.
+
+Tests ajoutés, rouges avant : `test_api_generer_devis…test_lot93_deux_options_plus_petites_que_la_pose_ne_se_disent_jamais_a_jour`, `…test_lot93_une_quantite_tapee_contre_la_pose_ne_se_dit_jamais_a_jour` ; J2 : `test_api_liste.py`, `test_calx248_verdict_publiable.py` ; K1 : `test_regles_calcul_rendu_origine…test_lot93_l_annexe_ne_deborde_jamais_et_n_oublie_aucune_ligne`, `test_l_choix_avec_sld…test_lot93_la_nomenclature_de_l_annexe_compte_les_organes_du_dessin`. Sans rouge préalable : la planche ramenée à la colonne, et K3.
+
+---
+
+## Réponse courte du 28/12 : gardes `stage-names` sur 8598226bad
+
+**Rien d'autre à corriger derrière `check_date_jour_utc.py`.** `python scripts/ci_guards.py stage-names --jobs 2` sur `8598226bad` : **code de sortie 1**, 200 gardes, 198 vertes, 2 rouges. Les deux rouges, rejouées seules, sont **rouges aussi sur `origin/main` (`3e663f02b6`) chez moi**, avec le même test en échec. Aucune n'est propre à cette tête.
+
+1. « Test des garde-fous des scripts de QA de nuit (QAH11) » (`scripts.tests.test_nightly_qa_scripts`). Cause : `pwsh` n'est pas installé ici (« pwsh introuvable : ce test ne se saute jamais »). Cinq dernières lignes :
+
+```
+
+----------------------------------------------------------------------
+Ran 46 tests in 0.123s
+
+FAILED (failures=1, skipped=7)
+```
+
+2. « Tests runner de gardes + inverse branchement (ADEP12/21) (ADEP21) » (`scripts.tests.test_ci_guards`), test `test_feuille_neuve_jugee_par_les_tests_de_logique_pure` : `'non jugé' != 'rouge'`. Cause non établie ; même échec sur `origin/main` ici. Cinq dernières lignes :
+
+```
+
+----------------------------------------------------------------------
+Ran 47 tests in 100.943s
+
+FAILED (failures=1)
+```
+
+Limites : la branche a avancé à `2d2036ee81` pendant la passe (deux commits, un seul fichier de test, `test_qx49_proposal_payload.py`) : je n'ai pas rejoué dessus. Seules les gardes de `ci_guards.py stage-names` ont tourné, pas les autres étapes de ce travail CI. Rien n'a été modifié sur votre branche.
+
+---
+
+**Livré avant J, K et P** (tête `679748538d`). I1 à I5 faits. **À jouer d'abord sur la copie d'essai, avant d'ouvrir un dossier : `comparer_verdicts_liste_resultat`** (I1). Rien n'a été vu à l'écran.
+
+**Nouveau depuis votre dernier assemblage, à prendre dans cet ordre** :
+
+| Commit | Quoi |
+|---|---|
+| `d25400d528` | I1, ACAL2173 : la commande de lecture seule |
+| `a79d957978` | I1, ACAL2173 : une passe de jugement coupée finit son tour |
+| `cbeb2621bb` | I4 : tâche ACAL2181 au plan, documents seulement |
+
+**À laisser dehors** : `7dd43470e3` et `369fa48f20`, le correctif des pans de même nom (inchangé).
+
+**À jouer en production dès la fusion, avant de décider du correctif des pans** : `python manage.py compter_pans_meme_nom --company-id <id> > pans_meme_nom.csv`. Lecture seule. Elle interroge PVGIS pour les seuls dossiers touchés.
+
+## I1 à I5
+
+### I1, ACAL2173 : un défaut trouvé et corrigé, pas encore prouvé sur les 67
+
+**La commande** :
+
+```bash
+python manage.py comparer_verdicts_liste_resultat --company-id <id> > verdicts.csv
+```
+
+- `--ids 515,503,488` limite la lecture à ces dossiers. Une ligne CSV par dossier en désaccord ; la dernière ligne, sur la sortie d'erreur, donne le total et le dossier où la dernière passe s'est arrêtée (gardé 30 jours au plus dans le cache).
+- Colonnes : verdict de la liste, verdict de `resultat/`, verdict rangé, partie de l'empreinte qui a changé (pose, matériel, réglages…), version rangée et version du jour, date du calcul, motif dit par le dossier ouvert.
+- **À jouer avant d'ouvrir les dossiers** : l'ouverture range le bon verdict et efface le désaccord. Les 67 déjà ouverts par le relecteur ne ressortiront donc pas ; il faut une copie fraîche.
+- Rien n'est écrit (toute écriture est refusée pendant la lecture), rien ne part en file, la météo n'est pas appelée.
+- **Champ demandé et absent** : la date du verdict rangé. Elle n'est pas enregistrée en base. La colonne `jugement_range` dit à la place « jamais jugée », « jugée sur un autre contenu », ou le verdict rangé sur ce contenu.
+
+**Le défaut corrigé (`a79d957978`).** Une passe de jugement arrêtée par sa durée maximale ne se relançait pas. Les dossiers non atteints gardaient leur ancien verdict jusqu'à l'écriture ou la nuit suivante. Elle remet maintenant en file le reste de son tour, et lui seul ; la nuit, les sociétés non commencées partent aussi. Une passe qui n'avance d'aucun dossier ne se relance pas.
+
+- Ce défaut expliquerait vos 67, tous de numéro ≤ 515 : une passe reprise après 515, puis coupée avant de revenir au début. **Je ne l'ai pas prouvé sur ces dossiers, je ne les ai pas.**
+- Écarté à la lecture du code : la passe et l'ouverture lisent la même conception rangée ; seule la mention « conception périmée » diffère, et elle n'entre pas dans l'empreinte.
+
+**Comment lire la sortie** :
+
+| `jugement_range` | Ce que cela veut dire |
+|---|---|
+| « jamais jugée » ou « jugée sur un autre contenu » | la passe n'est pas arrivée jusque-là : c'est le défaut corrigé, ou un dossier sauté (plus de 30 s, ou en erreur : le journal dit « non jugée ») |
+| `simulation_a_jour` | jugée à jour, puis changée sans signal. `champs_differents` dit quoi. Le correctif ne couvre pas ce cas avant la passe suivante : envoyez-moi ces lignes |
+
+**Tests** (`test_calx390_budgets_requetes.py`) : `test_lot93_la_commande_nomme_le_champ_qui_separe_la_liste_du_dossier` et `test_lot93_une_passe_coupee_finit_son_tour_sans_attendre_la_nuit`, ce dernier rouge avant le correctif. Le test des deux nuits coupées (N1) a été ajusté : il suppose maintenant la suite en file perdue. 113 tests verts avec `test_moteur_async` et `test_imports_croises_ventes`. Les suites entières n'ont pas été rejouées depuis.
+
+### I2 : les sept rouges restants
+
+« Nuit du 27/12 » : passage « Release verify (full suite) » 52091236786 sur `main`, travail `backend-full`. Il a été annulé avant sa fin, mais les tests cités y ont été joués. « CI du lot 92 » : passage 52200431153, branche `dev-lot92`.
+
+| Test | Verdict | Preuve ou raison |
+|---|---|---|
+| `test_quote_engine_snapshot…test_full_format_three_pages` | **rouge sur `main` aussi** | FAIL dans la nuit du 27/12, et dans celle du 26/12 (passage 51928766203) |
+| `test_split_devis_solar…test_empreintes_html_identiques` | propre à l'installation | vert dans la CI du lot 92 ; rouge ici sur `main` aussi. Cause précise non cherchée |
+| `test_acal_liste_forme…test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents` | propre à l'installation | vert dans la nuit du 27/12 ; l'ordre alphabétique de ma base diffère |
+| `test_acal_empreinte_imprimee…test_devis_sans_document_suit_son_calepinage` | propre à l'installation | vert dans la nuit du 27/12 ; mes migrations sont désactivées (`NodeNotFoundError`) |
+| `test_acal_empreinte_imprimee…test_migration_recalcule_et_reverse` | propre à l'installation | même raison, même preuve |
+| `test_acal_supprimer_fichier_toiture…test_supprime_l_objet_depose` | propre à l'installation | vert dans la CI du lot 92 ; mon faux stockage répond sans supprimer |
+| `test_moteur_golden_legacy…test_render_html_for_identique_au_golden` | **non tranché** | rouge ici sur `main` aussi, donc pas de ce lot. Je ne l'ai trouvé ni dans la nuit du 27/12 ni dans la CI du lot 92 : étiqueté `pdf`, il est inscrit dans `scripts/exceptions_permanentes.yml`. L'écart porte sur un seul cas, `etude_production_unique` (page de l'étude, dont le graphe est comparé pixel par pixel) : police locale possible, non vérifié |
+
+### I3 : la garde rouge, cause trouvée
+
+Garde « Tests runner de gardes + inverse branchement (ADEP12/21) (ADEP21) », commande `python -m unittest scripts.tests.test_ci_guards -v`. Test : `TestControleBranche.test_feuille_neuve_jugee_par_les_tests_de_logique_pure`.
+
+```
+AssertionError: 'non jugé' != 'rouge'
+Joué : 1 fichiers changés, 2 gardes, 2 fichiers de test frontend.
+NON JUGÉ (1) : node:test interrompu (code 1, node-test.log)
+```
+
+- **Cause** : `scripts/controle_branche.py` (`CAS_NODE`, l. 74) attend l'attribut `file="…"` dans le rapport junit de node. Le node installé ici, v22.24.0, ne l'écrit pas : constaté sur un test échoué fait exprès. Aucun rouge n'est alors reconnu.
+- **Dans la CI** : ce test est vert (passage 52213787227, `stage-names`). Propre à l'installation, rien à corriger pour ce lot.
+- **À savoir** : sur un poste au même node, le contrôle local dit « non jugé » au lieu de « rouge » pour un test node:test cassé. Il ne dit jamais « vert ». Je n'y ai pas touché.
+
+### I4 : ACAL2181 inscrite
+
+Dans `docs/plans/PLAN_AUDIT_CALEPINAGE.md`, à la suite d'ACAL2177. ACAL2179 est libre aussi, mais ACAL2180 est déjà cité par un test (`lectureUnique.test.jsx`) sans tâche au plan : j'ai pris le numéro d'après. Le test rouge demandé est un test de bout en bout, car jsdom ne mesure aucune position. Gardes du plan vertes.
+
+### I5 : tâches encore ouvertes, ce qu'un test seul peut prouver
+
+**Aucune tâche serveur ouverte ne peut être cochée sur un test seul aujourd'hui.** Tableau incomplet : ACAL853, 890, 935, 2024 et 2025 y manquaient, voir R1 en tête.
+
+| Tâche | Ce qu'un test prouve déjà | Ce qui manque |
+|---|---|---|
+| ACAL2173 | aucune lecture de liste ne met un calcul en file, nombre de requêtes borné, péremption jugée sans composer de devis | la page de 50 lignes sous 5 s sur la pile de revue, et les 67 |
+| ACAL2149 | la commande liste les devis sans rien écrire (`test_acal_ecart_devis.py`) | la liste montrée à Reda : le « fini quand » le demande |
+| ACAL1917 | la part servie à une taille donnée (`test_conso_couv_auto.py`) | le rejeu à l'écran, au retour de PVGIS |
+| ACAL2147, ACAL2148 | **corrigé le 28/12 : construites au lot 69, voir R2 en tête** | la liste montrée au fondateur, et l'écran |
+| ACAL464 | rien, pas de code | deux champs de fiche module à créer dans le stock |
+
+ACAL1346, 1347, 1426, 2170 et 2181 se prouvent par un test de bout en bout, côté écran : c'est pour cloud B ou la CI. ACAL351, 490, 1031, 1254, 1327, 1449, 1554, 1673, 1757, 1841, 1975, 2028 et 2029 sont des recettes en direct : aucun test ne les remplace. ACAL487 attend sa page hôte et ACAL1286 se joue sur la pile.
 
 # Lot 93, cloud A (serveur) : rapport
 
@@ -26,7 +513,7 @@ Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Au
 - **Test** : `test_calx390_budgets_requetes.py::…test_lot93_liste_et_resultat_rendent_le_meme_verdict`. Six dossiers ouverts puis relus dans la liste : intact, autre kWc, autre nombre de panneaux, autre empreinte de pose, autre version, autre empreinte ; puis deux écritures après le verdict. Rouge d'abord sur deux des trois comparaisons (panneaux, empreinte de pose). Le cas « autre kWc » était déjà vert dans l'essai : il ne prouve pas le défaut.
 - **Limite** : la fiche ne dit pas laquelle des trois valeurs diffère sur vos 8 dossiers, et je n'ai pas ces dossiers. À revoir à l'écran sur 743 et 907.
 
-**Les 67 périmés dits bons : cause non trouvée, une hypothèse.** Ils portent tous un numéro ≤ 515. La commande commence par le plus petit numéro ; interrompue, elle aurait laissé les plus GRANDS. La passe en file, elle, reprend après le dernier dossier vu : c'est ce qu'on verrait si elle en était à 515 du tour précédent et n'avait pas fini le nouveau quand la liste a été lue. Une ligne jamais jugée dit « non vérifiée » avec sa date, jamais « à jour ».
+**Les 67 périmés dits bons : voir I1 en tête, qui remplace ce paragraphe.** Ils portent tous un numéro ≤ 515. La commande commence par le plus petit numéro ; interrompue, elle aurait laissé les plus GRANDS. La passe en file, elle, reprend après le dernier dossier vu : c'est ce qu'on verrait si elle en était à 515 du tour précédent et n'avait pas fini le nouveau quand la liste a été lue. Une ligne jamais jugée dit « non vérifiée » avec sa date, jamais « à jour ».
 
 À faire pour trancher, sur la copie : relancer `juger_simulations_rangees --company-id <id>` sans `--appliquer`. Elle doit annoncer 0 verdict à ranger. Si elle en liste, ou si son journal dit « non jugée », envoyez-moi ces numéros.
 
@@ -60,6 +547,27 @@ Mention d'état, à la place de la mention BLOCKED actuelle :
 - **Reste non joué** (fiche `L93C-ACAL1720.md`) : le pan sans chaîne à l'écran, et le PDF.
 - **À dire à Reda avec la question** : la numérotation est propre à chaque pan. Sur le dossier 1137, les numéros 9, 10 et 11 existent sur les deux pans.
 - **S'il préfère 1 à N partout** : il faudra, dans le même changement, vider ou signaler les chaînes posées à la main sur le pan repavé. Sans cela, elles s'appliquent en silence à d'autres panneaux ; c'est pourquoi ce correctif a été retiré du lot 7.
+
+## G4 à G6 (contrôle clause par clause)
+
+**G4, ACAL2025 : fait (36c85e1923, 4d7d25d7c3).** La recherche confirme vos deux noms et en trouve un troisième : `devis_retenu.py::_devis_envoye_lie`, qui nomme le devis envoyé dans le bloc `conception`. Les trois sont dans le texte de la tâche, au titre et au « Then ».
+
+- `bloc_production_devis`, `bloc_couverture_devis` et `_devis_envoye_lie` lisent par `_devis_recu_du_calepinage`, qui choisit le devis reçu. Aucun ne choisit la cible ni le matériel.
+- Test : `test_acal_design_context_devis.py::…test_lot90_les_lecteurs_du_devis_retenu_sont_ceux_de_la_tache`, étendu. Il lit tout le backend Django (avant : le calepinage seul) et fige 13 lecteurs. Vérifié : un lecteur ajouté sous un nom d'import différent le fait rougir.
+- Limite : un appel dont le nom serait construit à l'exécution lui échapperait.
+
+**G5, ACAL2025 : fait (4d7d25d7c3).** Le numéro de dossier est remplacé par « un calepinage de la copie anonymisée lié à un devis envoyé », avec ce qu'il faut noter avant, le geste, et ce qui doit rester identique après. J'ai prévu le cas où le devis envoyé refuse la modification : le geste se fait alors sur un brouillon lié à une copie. Même remplacement dans la preuve d'ACAL2024.
+
+Vous m'aviez interdit `docs/plans/` ; j'y ai touché pour ces deux lignes seulement, à votre demande. Aucune case cochée, mentions BLOCKED laissées telles quelles.
+
+**G6, ACAL2024 : oui, un test suffit pour la dernière clause, il est écrit (f89d507728).** `test_conso_couv_auto.py::…test_acal2024_le_plus_petit_nombre_se_lit_dans_la_simulation_rangee` :
+
+- une vraie simulation est faite et rangée, avec 48 heures de météo fixées dans l'essai (PVGIS n'est pas appelé) ;
+- l'objectif de couverture est demandé à 5, 15 et 25 % ; le nombre rendu est comparé à un calcul refait dans l'essai, heure par heure, sur la série rangée ;
+- aucune lecture météo ni simulation de plus pendant la recherche ;
+- il rougit si la recherche rend un panneau de trop, ou si elle lit une production différente de la série rangée.
+
+Il était vert dès l'écriture : le code était bon, il manquait la preuve. Il appelle le service, pas le bouton : le parcours « Optimiser » à l'écran reste non joué. Avec les quatre clauses tenues dans votre fiche, ACAL2024 me paraît cochable, à vous de juger.
 
 ## ACAL890 et ACAL1219, clause par clause
 
@@ -513,3 +1021,293 @@ Aussi corrigé : 57a13e5e6d, mon correctif R1 ajoutait un 26e fichier de `ventes
 - **Sur 10591a2fdb** : `apps.crm` entière, 6 128 tests, un seul rouge (`test_aucune_migration_en_attente`, migrations désactivées dans mon installation). Modules de W2 : `test_conception_lead` 219 OK ; `test_pv78_conception_lead`, la classe rouge au premier passage (j'avais modifié un fichier pendant l'exécution) rejouée seule : 19 OK.
 - **Depuis 10591a2fdb**, modules rejoués verts : `test_calx390_budgets_requetes` (51 tests, N1 compris), `test_acal_ecart_devis`, `test_calx195_validation`, `test_acal_regle_de_copie` (187 ensemble).
 - **Suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb, finies** : 5 777 (1 échec, 2 erreurs), 5 805 (2 échecs), 5 423 (OK), 5 545 (1 échec). Les six rouges sont déjà dans le tableau ci-dessus comme propres à mon installation. Trois rejoués seuls sur `origin/main` (cccf3be69b) y échouent aussi : `test_render_html_for_identique_au_golden`, `test_empreintes_html_identiques`, `test_tri_titre_suit_le_nom_affiche…`.
+- **Suites entières `apps.ventes` et `apps.calepinage` sur `369fa48f20`, finies** : 5 777 (2 échecs, 2 erreurs), 5 812 (3 échecs), 5 424 (1 échec), 5 545 (1 échec). Les neuf rouges :
+
+| Rouge | Cause |
+|---|---|
+| `test_le_code_de_rendu_ne_change_pas_sans_la_version` | de moi (a752ba67c8), corrigé par 6919a8fe4d |
+| `test_aucune_hausse` (imports croisés) | de moi (1a9c7827a2), corrigé par a1f40f1f2d |
+| `test_full_format_three_pages` | rouge sur `main` aussi (voir « Image du PDF ») |
+| `test_render_html_for_identique_au_golden`, `test_empreintes_html_identiques`, `test_tri_titre_suit_le_nom_affiche…` | rouges sur `main` aussi dans mon installation |
+| `MigrationRecalculTest` (2 erreurs) | migrations désactivées dans mon installation |
+| `test_supprime_l_objet_depose` | mon faux stockage de fichiers répond « supprimé » sans supprimer |
+
+- **Après `369fa48f20`**, les suites entières ne sont pas rejouées, seulement les modules touchés : liste et verdicts (223 tests), empreinte, couverture, lecteurs, imports croisés, pans de même nom : verts. Rien n'a été regardé à l'écran.
+
+## Gardes de `ci_guards.py`
+
+Jouées sur `a1f40f1f2d`, la dernière tête de code (après elle, seul ce rapport change) : 259 gardes, 2 rouges, aucune de moi.
+
+- **QAH11, un test sur sa série** : `pwsh introuvable`, PowerShell n'est pas installé ici.
+- **ADEP12/21, un test sur sa série** : `test_feuille_neuve_jugee_par_les_tests_de_logique_pure` répond « non jugé » au lieu de « rouge », car `node --test` finit sans rapport lisible ici. Cause non trouvée. Le test et le script qu'il juge sont identiques à `main`. À lire dans votre CI.
+
+Le premier passage, sur `6919a8fe4d`, avait trouvé un vrai rouge de moi (ancres d'ACAL2173), corrigé par `440b40edd2`.
+
+**`backend-lint-fast`, 59 gardes**
+
+| Garde | État | Dernière ligne |
+|---|---|---|
+| Byte-compile on prod Python (catches 3.11-only SyntaxErrors, incl. in flake8-noqa files) | OK | (aucune sortie) |
+| Lint imports (import-linter contracts — M3) | OK | Contracts: 22 kept, 0 broken. |
+| Test the CRM no-foreign-views import contract (ALEA41) | OK | Ran 2 tests : OK |
+| Check on_delete completeness/justification (YDATA1/3) | OK | check_on_delete: OK — no violation found. |
+| Check financial-target on_delete sweep (YDATA2) | OK | check_on_delete: OK — no violation found. |
+| Check multi-tenant company-FK completeness (YDATA4) | OK | check_company_fk: OK — every business model is company-scoped (directly, transitively, or exempted). |
+| Test the company-FK checker itself (ATST41) | OK | Ran 3 tests : OK |
+| Check money fields are DecimalField (YDATA6) | OK | check_money_fields: OK. |
+| Check money DecimalField max_digits/decimal_places (YDATA7) | OK | check_money_fields: OK. |
+| Check money rounding convention — no new round() on money (YDATA8/QJR4) | OK | check_money_rounding: OK (bloquant -- tous les sites sont dans la base). |
+| Test the money-rounding checker itself (QJR4) | OK | Ran 21 tests : OK |
+| Check statut read_only on state-machine models (AUD515) | OK | check_machine_etats_statut_readonly: OK — aucun « statut » writable sur un modele gouverne. |
+| Check binaires de sous-processus <-> paquets de l'image de prod (ADEP1) | OK | check_binaires_image : OK (chaque binaire de sous-processus a son paquet) |
+| Test the state-machine statut checker on Meta.exclude (ASEC46) | OK | Ran 2 tests : OK |
+| Tests de la garde binaires/image (ADEP1) | OK | Ran 4 tests : OK |
+| Test the state-machine statut checker itself (AUD515) | OK | Ran 11 tests : OK |
+| Check override-registry write sites — no unregistered override write (QJR6) | OK | check_override_registry: OK (bloquant -- tous les sites sont dans la base). |
+| Test allowlists sans ligne morte (fichier absent, ADEP26) | OK | Ran 4 tests : OK |
+| Check lecture de devis sans version en vigueur (is_active, ACRM51) | OK | check_version_en_vigueur : OK — toute lecture « devis accepté / envoyé » du périmètre passe par la version en vigueur. |
+| Test the version-en-vigueur checker itself (ACRM51) | OK | Ran 8 tests : OK |
+| Check for naive datetime / DateField timestamps (YDATA10/11) | OK | check_naive_datetime: OK. |
+| Test the override-registry checker itself (QJR6) | OK | Ran 54 tests : OK |
+| Check actions crm multi-ecritures atomiques (ACRM54) | OK | check_actions_atomiques : OK — chaque @action crm à écritures multiples est atomique (ou listée avec sa raison). |
+| Test the actions-atomiques checker itself (ACRM54) | OK | Ran 9 tests : OK |
+| Check exports non bornes (should_async_export, APRF28) | OK | check_exports_bornes : OK — 35 export(s) listé(s) en exception datée, aucun nouveau non borné. |
+| Check lecture d IP hors primitive (ip_de_requete, ADOC79) | OK | check_ip_primitive : OK — aucune lecture d'IP hors de la primitive (1 lecteur(s) historique(s) gelé(s)). |
+| Check Celery task signatures — no new unsafe task signature (YDATA14) | OK | check_celery_tasks: OK. |
+| Check scheduled management commands (AUD231) | OK | check_commandes_planifiees: OK. |
+| Test the scheduled-commands checker itself (AUD231) | OK | Ran 11 tests : OK |
+| Test the exports-bornes checker itself (APRF28) | OK | Ran 12 tests : OK |
+| Mono-devise MAD — montant+devise ensemble, registre a jour, 0 constat (YDATA22/ENF13) | OK | check_money_monodevise --check: document a jour. |
+| Invariants DB — 0 ecart CheckConstraint, registre a jour (YDATA19/ENF13) | OK | check_db_invariants: docs/db-invariants-gap.md OK (à jour, 0 écart). |
+| Check get_or_create/update_or_create — no new unguarded call (YDATA15) | OK | check_get_or_create: OK. |
+| Test the read-modify-write checker itself (YDATA16) | OK | Ran 18 tests : OK |
+| Lint backend (flake8) | OK | (aucune sortie) |
+| Test the IP-primitive checker itself (ADOC79) | OK | Ran 10 tests : OK |
+| Check fan-outs beat scopés aux sociétés actives (AUD415) | OK | check_beat_active_companies : OK — tout fan-out beat passe par active_companies() (allowlist respectée). |
+| Test the beat-active-companies checker itself (AUD415) | OK | Ran 44 tests : OK |
+| Check unique constraints are tenant-scoped (YDATA18) | OK | check_unique_scoping: OK — every business unique is company-scoped or allowlisted. |
+| Test the unique-scoping checker itself (YDATA18) | OK | Ran 13 tests : OK |
+| Check migration safety — 3-step constraints + name drift (YDATA20) | OK | check_migration_safety: OK — no unsafe migration outside the allowlist. |
+| Test the migration-safety checker itself (YDATA20) | OK | Ran 8 tests : OK |
+| Check read-modify-write locking on shared counters (YDATA16) | OK | check_read_modify_write: OK — no unlocked read-modify-write outside the allowlist. |
+| Test the tenant-isolation checker itself (YDATA21) | OK | Ran 22 tests : OK |
+| Check viewset tenant base vs model scope (AUD834) | OK | check_viewset_model_scope : OK — 306 vue(s) a base tenant, chacune sur un modele porteur de company ou scopee autrement (0 bypass documente(s)). |
+| Check multi-tenant view isolation (YDATA21) | OK | check_tenant_isolation: OK — every business view is company-scoped or allowlisted. |
+| Check MouvementStock passe par son service unique (AUD223) | OK | check_mouvement_stock_service : OK — aucune création directe de MouvementStock hors du service (allowlist respectée). |
+| Test the viewset-model-scope checker itself (AUD834) | OK | Ran 15 tests : OK |
+| Test the MouvementStock-service checker itself (AUD223) | OK | Ran 17 tests : OK |
+| Test the tier-only write-route checker itself (ADRG79) | OK | Ran 5 tests : OK |
+| Check cross-app FK serializer scoping (AUD601) | OK | check_fk_scoping: OK — 471 FK cross-app écrivables, toutes validées même-société ou allowlistées. |
+| Check write routes are never guarded by the tier alone (ADRG79) | OK | check_palier_seul : OK (550 routes en dette gelée). |
+| Check reglages lus declares (ADEP20) | OK | check_settings_declares: OK — 0 clé(s) non déclarée(s) gelée(s), aucune nouvelle. |
+| Test the FK-scoping checker itself (AUD601) | OK | Ran 25 tests : OK |
+| Check @action permissions are never silently overridden (AUD421) | OK | check_action_permission_override : OK — aucun get_permissions() à branchement brut n'affaiblit une @action déclarée (allowlist respectée). |
+| Test the liens client absolus (AFAC94) checker itself | OK | Ran 7 tests : OK |
+| Check liens client absolus (AFAC94) | OK | check_liens_client_absolus: OK — 1 lien(s) relatif(s) gelé(s), aucun nouveau. |
+| Test the action-permission checker itself (AUD421) | OK | Ran 18 tests : OK |
+| Test the reglages lus declares (ADEP20) checker itself | OK | Ran 6 tests : OK |
+
+**`stage-names`, 200 gardes**
+
+| Garde | État | Dernière ligne |
+|---|---|---|
+| Tests de la garde des ancres d aide (PEM8) | OK | Ran 5 tests : OK |
+| Check ancres d aide de la prise en main : ancres et chemins reels (PEM8) | OK | check_ancres_aide : 24 geste(s), 0 défaut(s). |
+| Garde mojibake du guide utilisateur : aucune ligne Ã/â€/Â, UTF-8 valide (ACAL334) | OK | Ran 7 tests : OK |
+| Tests des crochets api-fuzz : le fuzzeur ne se verrouille jamais dehors (ENF1b) | OK | ENF11 ids de chemin : 0 opérations avec id réel, 3 sans inventaire, 0 avec id aléatoire conservé |
+| Tests nginx : X-Forwarded-Proto amont relaye seulement depuis un pair de confiance (ASEC52) | OK | Ran 3 tests : OK |
+| Tests nginx : login de l admin Django en login_limit (ASEC47) | OK | Ran 4 tests : OK |
+| Tests nginx : no-store sur l API seulement, en-tetes de securite herites (ADEP5) | OK | Ran 17 tests : OK |
+| Tests Caddy : IP Cloudflare crue seulement avec le secret de relais du Worker (ADEP103) | OK | Ran 14 tests : OK |
+| Tests de l installation du serveur (unites systemd versionnees, ADCG96) | OK | Ran 4 tests : OK |
+| Check date du jour en UTC : plus de nouveau toISOString().slice(0, 10) (ADEV73) | OK | check_date_jour_utc : OK |
+| Tests de la garde date du jour UTC (ADEV73) | OK | Ran 7 tests : OK |
+| Check fetchAllPages sans taille de page (page_size, APRF29) | OK | check_fetchallpages_taille_page : OK (56 appel(s) en exception datée) |
+| Test the fetchallpages-taille-page checker itself (APRF29) | OK | Ran 9 tests : OK |
+| Check echeances reglementaires du moteur (AMOT74 : rouge 30 j avant chaque fin de validite) | OK | check_echeances_reglementaires : OK (3 echeance(s) surveillee(s), fenetre 30 j, au 2026-12-28) |
+| Tests de la garde echeances reglementaires (AMOT74) | OK | Ran 12 tests : OK |
+| Check garde de contact : touche / wa.me / e-mail passent par peut_contacter (ACRM50) | OK | check_garde_contact : OK |
+| Tests symboles du moteur sans lecteur (AMOT75) | OK | Ran 7 tests : OK |
+| Check repli TVA : plus de taux_tva or <non nul> dans ventes (AMOT73) | OK | check_taux_tva_repli : OK |
+| Tests de la garde repli TVA (AMOT73) | OK | Ran 7 tests : OK |
+| Tests check_money_fields : cles d exception par contenu (ADEP25) | OK | Ran 4 tests : OK |
+| Tests de la garde determinisme des tests (ADEP24) | OK | Ran 9 tests : OK |
+| Tests celery tasks (ADEP21) | OK | Ran 9 tests : OK |
+| Tests garde CVE HIGH/CRITICAL (ENF12) | OK | Ran 6 tests : OK |
+| Tests gardes CVE de dependency-audit.yml bloquantes (pipefail, ADCG62) | OK | Ran 2 tests : OK |
+| Tests garde score de mutation (ENF12) | OK | Ran 5 tests : OK |
+| Tests budgets Lighthouse (ENF12) | OK | Ran 5 tests : OK |
+| Tests exceptions permanentes signees (ENF14) | OK | Ran 5 tests : OK |
+| Tests de la sequence de deploy unique (auto-deploy.sh au banc, ADCG1) | OK | Ran 29 tests : OK |
+| Tests fk scoping m2m (ADEP21) | OK | Ran 5 tests : OK |
+| Tests db invariants (ADEP21) | OK | Ran 13 tests : OK |
+| Tests on_delete (ADEP21) | OK | Ran 7 tests : OK |
+| Tests stage names (ADEP21) | OK | Ran 12 tests : OK |
+| Tests money monodevise (ADEP21) | OK | Ran 13 tests : OK |
+| Tests check_naive_datetime : cles d exception par contenu (ADEP25) | OK | Ran 6 tests : OK |
+| Tests extraction i18n (ADEP21) | OK | Ran 16 tests : OK |
+| Tests plan_lanes append-only (ADEP21) | OK | Ran 15 tests : OK (skipped=3) |
+| Tests litteraux de stages (ADEP21) | OK | Ran 14 tests : OK |
+| Tests plan_progress (ADEP21) | OK | Ran 18 tests : OK |
+| Check filtre de chemins ci.yml : lectures croisees frontend (ADEP13) | OK | check_filtre_chemins_ci : OK |
+| Tests plan_lanes (ADEP21) | OK | Ran 112 tests : OK |
+| Tests de la garde filtre de chemins (ADEP13) | OK | Ran 6 tests : OK |
+| Tests des bases gelees de check_platform (ADCG77) | OK | Ran 2 tests : OK |
+| Test the market-mode parity checker itself (QJR231) | OK | Ran 18 tests : OK |
+| Check market-mode enumeration parity (QJR231) | OK | [check_modes_marche] OK : les six sites sont en parité avec ['agricole', 'commercial', 'industriel', 'residentiel'] (backend/django_core/apps/ventes/contracts/modes_march |
+| Platform-kernel guards (check_platform — ARC8/26/11/6) | OK | check_platform: OK |
+| Check for new source-regex tests (QJR239) | OK | [check_tests_source_regex] ATST53 - stock gele : 130 test(s) front, 145 test(s) back, 12 code(s) de permission hors registre. |
+| Check .dockerignore : aucun motif racine-seul non justifie (ADEP4) | OK | check_dockerignore : OK |
+| Tests de la garde .dockerignore (ADEP4) | OK | Ran 4 tests : OK |
+| Test the source-regex checker itself (QJR239) | OK | Ran 19 tests : OK |
+| Check parite image de prod <-> environnements CI (ADEP2) | OK | check_parite_image_ci : OK |
+| Tests de la garde parite image/CI (ADEP2) | OK | Ran 12 tests : OK |
+| Check module registry <-> frontend consistency (ODX21) | OK | [check_modules] OK - 87 backend manifests, 21 frontend module.config, all correlated. |
+| Tests de la garde de contact (ACRM50) | OK | Ran 11 tests : OK |
+| Tests de la garde apps parquées (SOLMVP53) | OK | Ran 14 tests : OK |
+| Check apps parquées (SOLMVP53 — aucun import/FK/url/beat vers une app sortie) | OK | check_parked_apps : OK — aucune référence vers les 47 apps parquées (imports, FK, urls, beat, frontend, contrat de coquille). |
+| Test the API-contract checker itself | OK | Ran 49 tests : OK |
+| Tests runner de gardes + inverse branchement (ADEP12/21) (ADEP21) | ECHEC | Ran 47 tests : FAILED (failures=1) |
+| Check pipeline stage names against STAGES.py | OK | Stage names consistent with STAGES.py. |
+| Check front<->back API contract (aucun appel vers une route inexistante) | OK | OK : 2465 appel(s) frontend verifies, tous resolus vers une route backend reelle (0 dette(s) historique(s) en base de reference, dont 0 desormais corrigee(s)). |
+| Check routes crm appelees (ACRM49 - aucune route servie sans appelant) | OK | check_routes_appelees : OK - 198 routes crm, 18 dette(s) A_CORRIGER motivee(s). |
+| Test the routes-appelees checker itself (ACRM49) | OK | Ran 14 tests : OK |
+| Check paramètres de requête frontend ⊆ schéma OpenAPI (ENF D1 : aucun ?x= non déclaré) | OK | OK : aucun paramètre de requête frontend hors contrat (1057 vérifiés). |
+| Docs calepinage cohérentes avec le code (ACAL333) | OK | Ran 3 tests : OK |
+| Check parité tunnel <-> webhook CRM (aucune clé perdue à l'arrivée) | OK | OK : 75 cle(s) du registre du tunnel en parite avec backend/django_core/apps/crm/webhooks.py. |
+| Test the lead-webhook parity checker itself (QJR230) | OK | Ran 22 tests : OK |
+| Tests de la garde paramètres de requête frontend (ENF D1) | OK | Ran 14 tests : OK |
+| Check OpenAPI response shapes (aucun agrégat ne se déclare « un objet ») | OK | OK : 0 forme vide, 0/0 « unable to guess serializer », 0 endpoint(s) agrege(s) en dette (dont 0 desormais corrige(s)). |
+| Check listes de choix à source déclarée (PACT159) | OK | OK : 90 liste(s) de choix frontend a source declaree, toutes alignees sur le vocabulaire du serveur. |
+| Test the declared-choices checker itself (PACT159) | OK | Ran 35 tests : OK |
+| Check miroirs du vocabulaire de rôles (STKCAT2) | OK | OK : 18 roles de composition (source core/product_roles.py ROLES_DEVIS), identiques dans les quatre miroirs (backend models / libelles / familles / solar.js). |
+| Check écrans atteignables (aucun écran livré hors du menu) | OK | OK : 1137 ecran(s) sous features/+pages/, aucun NOUVEL ecran inatteignable ni placeholder devant un ecran reel (0 dette(s) historique(s) gelee(s), dont 0 desormais branch |
+| Check API response shapes (aucun mock ne contredit le serveur) | OK | OK : 418 endpoint(s) agrege(s) + 440 ressource(s) a serialiseur sous contrat, aucun mock de test ne contredit le serveur (0 dette(s) historique(s)). |
+| Test the OpenAPI-shapes checker itself (PACT7) | OK | Ran 22 tests : OK |
+| Test the reachable-screens checker itself | OK | Ran 49 tests : OK |
+| Check listes paginées lues en entier (aucune lecture de la page 1, ADOC38) | OK | check_liste_page1: OK — 82 site(s) historique(s) gelé(s) (dont 65 endpoint(s) non paginé(s) du registre), aucune nouvelle liste lue sur la page 1. |
+| Test the page-1-list checker itself (ADOC38) | OK | Ran 29 tests : OK |
+| Check except larges journalisants (aucun handler silencieux, ENF22) | OK | check_except_larges: OK (0 site(s) silencieux gelé(s)). |
+| Tests de la garde des tests sautés (ADCG82) | OK | Ran 6 tests : OK |
+| Check écrans publicité (page 1 / échec de chargement avalé, AACQ77) | OK | check_adsengine_ecrans: OK — 0 site(s) historique(s) gelé(s), aucun nouveau. |
+| Tests du generateur de clauses audit_tache (AMET80-82) | OK | Ran 25 tests : OK (skipped=2) |
+| Test the adsengine-screens checker itself (AACQ77) | OK | Ran 6 tests : OK |
+| Test the broad-except checker itself (ENF22) | OK | Ran 10 tests : OK |
+| Check point unique d ecriture des notifications (APAR63) | OK | check_notify_point_unique: OK — 0 site(s) historique(s) gelé(s), aucune nouvelle écriture hors notify(). |
+| Test the notify-single-point checker itself (APAR63) | OK | Ran 7 tests : OK |
+| Check surfaces portail sans écran (route mes-*/mon-*/ma-*/client/* sans appelant, ADOC147) | OK | check_portail_surfaces : OK — 0 surface(s) GATED listée(s), aucune route self-service sans écran. |
+| Test the portal-surfaces checker itself (ADOC147) | OK | Ran 11 tests : OK |
+| Test the SQL-agent Postgres role provisioning (AANA30) | OK | Ran 6 tests : OK |
+| Test the API-shapes checker itself | OK | Ran 103 tests : OK |
+| Test the parameterized-path reachability rule (CALX56) | OK | Ran 16 tests : OK |
+| Tests de la garde d acceptation (AMET88) | OK | Ran 30 tests : OK |
+| Check acceptation : taches cochees a preuve executable couvertes ou en dette (AMET88) | OK | OK — toute tâche cochée à preuve est couverte ou en dette gelée. |
+| Check tests sautés = environnement signé (ENF23) | OK | check_tests_sautes_environnement: OK — 135 saut(s), tous signés (environnement). |
+| Check parcours : tables PA* valides (declencheur, entree, checkpoint, regle aval, symboles, portes) (AMET98) | OK | Tables de parcours : 7 table(s), 85 étape(s), 0 échec(s) ; dette gelée sans portes : PA5, PA7. |
+| Check seuils électriques (aucun seuil sans source, CALX250) | OK | OK : 66 littéral(aux) numérique(s) analysé(s) dans 26 fichier(s), aucun NOUVEAU sans source (0 dette(s) historique(s) gelée(s), dont 0 désormais sourcée(s) ou disparue(s) |
+| Test the electrical-threshold-source checker itself (CALX250) | OK | Ran 29 tests : OK |
+| Tests de la garde des parcours et du rejeu (AMET98) | OK | Ran 29 tests : OK |
+| Check tâches mixtes (une moitié livrée ne peut pas être cochée) | OK | OK : 668 tache(s) mixte(s) lue(s), aucune moitie manquante nouvelle (0 dette(s) historique(s), dont 0 desormais corrigee(s)). |
+| Test the mixed-task checker itself (PACT12) | OK | Ran 17 tests : OK |
+| Check tâches de plan (aucune ne commande du travail mort) | OK | FORME 5 : 12 tache(s) v2 gelee(s), 132 tache(s) v3. |
+| Check duplicata littéral >= 6 lignes (ACAL345, base décroissante) | OK | Ces dettes resorbees peuvent quitter la base : python scripts/check_duplicats_litteraux.py --write-baseline |
+| Test the plan-task wiring checker itself | OK | Ran 58 tests : OK |
+| Test the literal-duplicate checker itself (ACAL345) | OK | Ran 10 tests : OK |
+| Check propriété des fichiers (OWN — un propriétaire par fichier, tâches routées) | OK | OK — 21372 fichiers, chacun à UN propriétaire parmi 22 ; 30 plans vérifiés ; 67 surfaces append-only |
+| Check registre des audits (unites.yml <-> dossiers, AMET91) | OK | Registre des audits : unites.yml cohérent avec dossiers et plans. |
+| Tests du registre des audits (AMET91) | OK | Ran 21 tests : OK |
+| Test the file-ownership checker itself (OWN) | OK | Ran 44 tests : OK |
+| Check one engine (ADEP108 — no new call of the five design kernels) | OK | check_moteur_unique : OK — 20 appelant(s) restant(s) hors de apps/ventes/conception/, aucun nouveau. |
+| Test the one-engine checker itself (ADEP108) | OK | Ran 6 tests : OK |
+| Test the anti-jargon checker itself (EZ16) | OK | Ran 16 tests : OK |
+| Check no raw JSON / bare error object is shown to the user (EZ16) | OK | [check_frontend_errors] OK - 1768 fichiers, aucun JSON brut ni toast d'erreur nu. |
+| Check test determinism (no sleeps / unfrozen live-clock assertions) | OK | Test-determinism guard: no sleeps / unfrozen live-clock assertions found. |
+| Test the orphan-service checker itself (CALX57) | OK | Ran 27 tests : OK |
+| Check heavy tests carry a @tag (WOW5 — keep the fast tier fast) | OK | check_test_tags: OK — tous les tests lourds sont étiquetés. |
+| Check no app has both tests.py and tests/ (ERR-QAH-CRM-TESTS-MASQUES — package silently shadows the module) | OK | OK: aucune app ne porte a la fois tests.py et tests/. |
+| Test the test-package-shadow checker itself | OK | Ran 4 tests : OK |
+| Check invariant registry (docs/invariants.md still points at real tests) | OK | Invariant registry OK — 19 reference(s) resolve to a real test. |
+| Tests registre des invariants : fichier absent = rouge (ADCG81) | OK | Ran 7 tests : OK |
+| Check services appelés (aucun service livré sans appelant) | OK | OK : 1382 fonction(s) publique(s) de service lue(s) dans 307 module(s), aucune NOUVELLE sans appelant (0 dette(s) historique(s) gelee(s), dont 0 desormais branchee(s)). |
+| Check CODEMAP structural fingerprint | OK | docs/CODEMAP.md plan fingerprint OK (7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a). |
+| Check carte de l ERP de l assistant a jour (menus, ecrans, actions, droits) | OK | OK : carte de l'ERP à jour (31169 caractères). |
+| Tests des baux plan_claims (ADCG85, ADCG86), du crochet garde_agents et du registre des verdicts | OK | Ran 34 tests : OK |
+| Tests empreinte CODEMAP : montee de version seule (ADCG65) | OK | Ran 3 tests : OK |
+| Tests de la carte de l ERP de l assistant (couverture, fraicheur) | OK | Ran 5 tests : OK |
+| Check plafonds METHODE (450) et SKILL d audit (80) (ADCG78) | OK | METHODE et SKILL sous leurs plafonds. |
+| Tests du lint de dossier (AMET92) | OK | Ran 17 tests : OK |
+| Check for unsafe migration DDL patterns (YOPSB4) | OK | check_safe_migrations: OK — no unsafe pattern outside the allowlist. |
+| Test the safe-migrations checker itself (YOPSB4) | OK | Ran 10 tests : OK |
+| Validate docs/BUILD_ORDER.yml (SCA5 — acyclic DAG, parseable thresholds, no orphaned plan prefix) | OK | BUILD_ORDER.yml valide : DAG acyclique, seuils parseables, aucun préfixe orphelin. |
+| Test the BUILD_ORDER.yml checker itself (SCA5) | OK | Ran 17 tests : OK |
+| Check écritures Odoo (règle | OK | check_odoo_writes : OK — tout appel Odoo est une lecture, sauf les ecritures declarees (crm.lead.write, account.move.create, account.payment.create). |
+| Test the Odoo-writes checker itself (CRX11) | OK | Ran 24 tests : OK |
+| Test the testdb-cache safety guard itself (WOW8 — a wrong DELTA verdict false-greens a stale schema) | OK | Ran 26 tests : OK |
+| Test the backend-test shard split itself (WOW-CI2 — completude du decoupage) | OK | Ran 20 tests : OK |
+| Test the frontend-test lane split itself (WOW-CI4 — completude du decoupage) | OK | Ran 15 tests : OK |
+| Check frontend test-runner coverage (ERR-QAH-CI-TESTS-JS-JAMAIS-EXECUTES — aucun *.test.* sous frontend/src ramasse par ZERO lanceur) | OK | check_frontend_test_runner_coverage : OK — tous les fichiers *.test.* sous frontend/src sont ramasses par au moins un lanceur (suffixes couverts : ['js', 'jsx', 'mjs']). |
+| Test the frontend test-runner coverage checker itself (ERR-QAH-CI-TESTS-JS-JAMAIS-EXECUTES) | OK | Ran 10 tests : OK |
+| Tests du lanceur de sondes (AMET93) | OK | Ran 17 tests : OK |
+| Test the ci.yml changes filter itself (AUD826 — scripts/ est une surface backend) | OK | Ran 49 tests : OK |
+| Check query-budget test coverage (endpoints "enforced" doivent avoir un test de budget) | OK | check_query_budgets: OK — 27 endpoint(s) gardé(s) ont un test de budget. |
+| Test the query-budgets checker itself (AUD831) | OK | Ran 20 tests : OK |
+| Check documents calepinage (un document déclaré a un rendu, CALX329) | OK | check_documents_calepinage : OK — chaque document déclaré a un rendu (ou un motif « produit ailleurs » vérifié), aucun rendu orphelin. |
+| Test the declared-document-renders checker itself (CALX329) | OK | Ran 20 tests : OK |
+| Check tenant distinctness (a "second tenant" in a test must be a real second row) | OK | Tenant-distinctness guard: every test that builds a second tenant really builds one. |
+| Test the calepinage-actions-consumed checker itself (CALX381) | OK | Ran 22 tests : OK |
+| Check onglets calepinage testés (un onglet du rail arrive avec son test, CALX383) | OK | OK : 43 onglet(s) lu(s), aucune cle dupliquee, aucun contournement du registre, aucun NOUVEL onglet sans test (0 dette(s) historique(s) gelee(s), dont 0 desormais testee( |
+| Check decisions : aucune tache conditionnelle sur une decision repondue (AMET94) | OK | OK : decisions coherentes avec les taches (0 signalement(s)). |
+| Tests de la garde decisions (AMET94) | OK | Ran 16 tests : OK |
+| Test the tenant-distinctness checker itself | OK | Ran 15 tests : OK |
+| Test the onglets-tested checker itself (CALX383) | OK | Ran 12 tests : OK |
+| Test the constants-provenance checker itself (CALX384) | OK | Ran 11 tests : OK |
+| Check provenance constantes calepinage (aucune constante numérique nue, CALX384) | OK | OK : 283 fichier(s) de apps/calepinage/services/ lu(s), aucune constante numérique sans provenance. |
+| Test the two-halves-contract checker itself (CALX385) | OK | Ran 9 tests : OK |
+| Check frontière calepinage (aucun import neuf ao/ged/visites.models, CALX372) | OK | OK : 439 fichier(s) de apps/calepinage/ lu(s) (hors tests), aucun import interdit hors base (2 dette(s) historique(s) gelée(s) ; apps.visites.selectors admis). |
+| Check contrats calepinage deux moitiés (aucun contrat à une seule moitié, CALX385) | OK | OK : 104 échantillon(s) lu(s), tous cités côté serveur, aucun échantillon sans moitié cliente hors base à jour (0 dette(s) historique(s) gelée(s)). |
+| Tests de la garde des ancres (AMET83) | OK | Ran 11 tests : OK |
+| Check format des lignes ERR-PROD : Signature, test rouge dans le module existant (BPQ13) | OK | check_err_prod : OK |
+| Tests de la garde ERR-PROD (BPQ13) | OK | Ran 7 tests : OK |
+| Test the calepinage-frontier checker itself (CALX372) | OK | Ran 19 tests : OK |
+| Test des garde-fous des scripts de QA de nuit (QAH11) | ECHEC | Ran 46 tests : FAILED (failures=1, skipped=7) |
+| Check aucun instantané anonymisé suivi par git (var/anon, *.anon.json.gz) | OK | OK : aucun instantane anonymise suivi (37714 fichiers vus). |
+| Tests de la garde des instantanés anonymisés (ATST52) | OK | Ran 4 tests : OK |
+| Check aucun nom de commande de gestion partagé entre deux apps | OK | OK : aucun nom de commande de gestion partagé entre deux apps. |
+| Test the nightly alert-gate decision (CAD177) | OK | Ran 17 tests : OK |
+| Tests ordre des etapes du nocturne release-verify (build avant vitest, ADCG68) | OK | Ran 3 tests : OK |
+| Tests scenarios Locust : page dans les bornes, client avec e-mail (ADCG73) | OK | Ran 7 tests : OK |
+| Check écrivains du layout calepinage (aucun écran hors atelier, ACAL317) | OK | check_calepinage_ecrivains_layout: OK — seul l'atelier réécrit le document entier (0 passif(s) gelé(s)). |
+| Check ancres des taches v3 : fichier::symbole resolu, jamais fichier:ligne nu (AMET83) | OK | Ancres de taches : 65 tache(s) v3 verifiee(s), 160 ancre(s) fichier::symbole ; 4 tache(s) v2, 0 ancre(s) derivee(s) (rapport seul) ; 0 echec(s) bloquant(s), 0 en rapport. |
+| Check forme du code sur le diff (C20, AMET85) | OK | check_forme_code : OK — forme du code conforme (C20). |
+| Test the écrivains du layout calepinage (aucun écran hors atelier, ACAL317) checker itself | OK | Ran 5 tests : OK |
+| Check écrivain unique de Calepinage.resultat (ACAL321) | OK | check_resultat_ecrivain_unique: OK — 0 écriture(s) directe(s) historique(s) gelée(s), aucune nouvelle. |
+| Test the écrivain unique de Calepinage.resultat (ACAL321) checker itself | OK | Ran 5 tests : OK |
+| Test the forme du code (C20, AMET85) checker itself | OK | Ran 15 tests : OK |
+| Check dossier d audit v3 : 6 regles du gabarit (AMET92) | OK | Dossiers d'audit v3 conformes au gabarit. |
+| Check tests squelettes (skip inconditionnel, ACAL341) | OK | check_tests_skips_inconditionnels: OK — 0 test(s) squelette(s) gelé(s), aucun nouveau. |
+| Test the tests squelettes (skip inconditionnel, ACAL341) checker itself | OK | Ran 6 tests : OK |
+| Check saisies électriques branchées (lecteur backend + écrivain d écran, ACAL322) | OK | check_saisies_electriques_branchees: OK — 0 dette(s) gelée(s). |
+| Test the saisies électriques branchées (lecteur backend + écrivain d écran, ACAL322) checker itself | OK | Ran 10 tests : OK |
+| Check routes GET calepinage sous contrat (ACAL348) | OK | check_calepinage_routes_sous_contrat: OK — 94 route(s) GET, 0 dette(s) gelée(s). |
+| Test the routes GET calepinage sous contrat (ACAL348) checker itself | OK | Ran 5 tests : OK |
+| Test the gardes à dépôt déplacé (ADEP27) checker itself | OK | Ran 2 tests : OK |
+| Test the verificateur de sortie unittest (ADEP14) checker itself | OK | Ran 6 tests : OK |
+| Test the dockerfiles construits (ADEP6) checker itself | OK | Ran 9 tests : OK |
+| Check clés du document roof_layout_v2 (exemple + écrivain, ACAL343) | OK | check_calepinage_cles_document: OK — 919 source(s) lue(s), 0 dette(s) gelée(s) ; clés non rattachées : aucune. |
+| Check proxys relayant le contrat (ADEV72) | OK | check_proxy_relaie_contrat: OK — 1 proxy(s), 0 dette(s) connue(s). |
+| Test the proxys relayant le contrat (ADEV72) checker itself | OK | Ran 5 tests : OK |
+| Check champs ecran sans consommateur (AGNR41) | OK | check_champs_ecran_sans_consommateur: OK — 4 champ(s) gelé(s), aucun nouveau. |
+| Test the champs ecran sans consommateur (AGNR41) checker itself | OK | Ran 6 tests : OK |
+| Test the clés du document roof_layout_v2 (exemple + écrivain, ACAL343) checker itself | OK | Ran 11 tests : OK |
+| Check page_size front sous le plafond serveur (APAR65) | OK | check_page_size_front: OK — plafond serveur 200, 0 dette(s) gelée(s), aucune nouvelle. |
+| Check placement des tests : aucun fichier de test neuf nomme par id de tache (AMET84) | OK | check_test_placement : OK — placement des tests conforme (AMET84). |
+| Check polices PDF : aucun @font-face au nom d une police systeme de l image (APDF51) | OK | Aucun @font-face homonyme d'une police systeme (APDF51). |
+| Check actions calepinage consommées (aucune @action sans appelant, CALX381) | OK | OK : 315 @action lue(s), aucune NOUVELLE sans consommateur (0 dette(s) historique(s) gelee(s), dont 0 desormais branchee(s)). |
+| Test the page_size front sous le plafond serveur (APAR65) checker itself | OK | Ran 7 tests : OK |
+| Tests de la garde polices PDF (APDF51) | OK | Ran 4 tests : OK |
+| Check retard de touche defini en un seul endroit (ALEA43) | OK | check_retard_unique : OK — « en retard » n'est défini qu'en un seul endroit (controle_suivi.py). |
+| Test the retard-unique checker itself (ALEA43) | OK | Ran 10 tests : OK |
+| Test the refus du calepinage en clair (ACAL2062) checker itself | OK | Ran 10 tests : OK |
+| Tests de la garde de placement des tests (AMET84) | OK | Ran 10 tests : OK |
+| Check refus du calepinage en clair (ni numéro ni nom technique, ACAL2062) | OK | check_calepinage_refus_clairs: OK — 391 source(s) lue(s), messages lus : modele 31, serialiseur 15, service 960, vue 65 ; 0 dette(s) gelée(s). |
+| Test the get_or_create en lecture seule (ADEP29) checker itself | OK | Ran 36 tests : OK |

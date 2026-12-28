@@ -140,7 +140,7 @@ export function reglagesDePan(source: AreaRecord): Partial<AreaRecord> {
 }
 
 /** Pose les réglages de `source` sur `cibles` (mutation), efface leur pose et leur résultat
- *  périmés ; la géométrie reste, le pan est re-pavé à son activation. Rend les pans réglés à la
+ *  périmés ; son contour reste, le pan est re-pavé à son activation. Rend les pans réglés à la
  *  main qui ont été écrasés (listés AVANT par l'appelant, qui demande confirmation).
  *  ACAL2088 — un pan « existant » (ACAL574) n'est jamais une cible : rien n'y est écrit. */
 export function appliquerReglagesAuxPans(source: AreaRecord, demandees: readonly AreaRecord[]): AreaRecord[] {
@@ -155,6 +155,7 @@ export function appliquerReglagesAuxPans(source: AreaRecord, demandees: readonly
     }
     c.result = null;
     c.renderPlan = null;
+    delete c.geometrieEnregistree; // N1 — sa pose enregistrée aussi : « Voir » la reposait telle quelle, au pas de l'ancien réglage
   }
   return ecrases;
 }

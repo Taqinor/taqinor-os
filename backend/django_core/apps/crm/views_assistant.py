@@ -219,7 +219,7 @@ def construire_resume(user, lead):
     carte « fiche_lead » n'a qu'une forme."""
     from core.dates import aujourd_hui_local
 
-    from .serializers import pii_masquee_pour
+    from .serializers_communs import pii_masquee_pour
 
     devis = _bloc_devis(lead)
     touche = _bloc_prochaine_touche(lead)
@@ -361,7 +361,7 @@ def lead_brouillon_suivi(request, lead_id):
     from apps.ventes.utils.whatsapp import build_wa_url
 
     from . import cadence_messages as cm
-    from .serializers import pii_masquee_pour
+    from .serializers_communs import pii_masquee_pour
 
     donnees = corps_valide(request, _CORPS_BROUILLON)
     lead = _lead_en_portee_ou_404(request.user, lead_id)
@@ -534,7 +534,7 @@ def _leads_trouves(request, terme, etape):
     from rest_framework.filters import SearchFilter
 
     from .portee_selectors import leads_visibles
-    from .serializers import pii_masquee_pour
+    from .serializers_communs import pii_masquee_pour
     from .views import LeadViewSet
 
     leads = leads_visibles(request.user, request.user.company)
@@ -597,7 +597,7 @@ def leads_recherche(request):
     quand une touche est ouverte, ``prochaine_touche.touche_id`` (UNE requête
     pour toutes les lignes). Aucune fiche complète, aucun prix d'achat."""
     from .params_requete import entier_param
-    from .serializers import pii_masquee_pour
+    from .serializers_communs import pii_masquee_pour
 
     terme = (request.query_params.get('q') or '').strip()
     etape = (request.query_params.get('etape') or '').strip()
@@ -804,7 +804,7 @@ def lead_message_visite(request, lead_id):
         cles_message_visite_du_lead, garde_contact_du_lead,
         langue_relance_du_lead, message_visite_pour_lead,
         refus_langue_relance)
-    from .serializers import pii_masquee_pour
+    from .serializers_communs import pii_masquee_pour
 
     lead = _lead_en_portee_ou_404(request.user, lead_id)
     cle = (request.query_params.get('cle') or '').strip()

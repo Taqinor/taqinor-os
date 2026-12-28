@@ -436,8 +436,9 @@ def annoter_etape_commerciale(lignes):
 
     ``signe`` = devis lié accepté ; ``devis_envoye`` = devis lié envoyé ;
     ``pret_a_envoyer`` = dernier verdict « Prêt à envoyer ? » RANGÉ
-    (``dernier_verdict``) sans point bloquant et d'empreinte égale à celle du
-    document (le contrôle n'est jamais lancé pour la liste) ; ``brouillon`` = le
+    (``dernier_verdict``) sans AUCUN point (ni bloquant ni à régler : le ``pret`` du
+    contrôle, J2 lot 93) et d'empreinte égale à celle du document (le contrôle
+    n'est jamais lancé pour la liste) ; ``brouillon`` = le
     reste. Le devis se lit par la FK ``devis`` (jointure, une requête), la
     société est celle du queryset de départ.
     """
@@ -451,7 +452,7 @@ def annoter_etape_commerciale(lignes):
             .annotate(etape_commerciale=Case(
                 When(devis__statut='accepte', then=Value('signe')),
                 When(devis__statut='envoye', then=Value('devis_envoye')),
-                When(Q(dernier_verdict__bloquants=0)
+                When(Q(dernier_verdict__bloquants=0) & Q(dernier_verdict__a_regler=0)
                      & Q(_verdict_empreinte=F('layout_hash'))
                      & ~Q(_verdict_empreinte=''),
                      then=Value('pret_a_envoyer')),
@@ -469,7 +470,7 @@ def etape_commerciale_de(calepinage):
     if statut_devis == 'envoye':
         return 'devis_envoye'
     verdict = getattr(calepinage, 'dernier_verdict', None)
-    if (isinstance(verdict, dict) and verdict.get('bloquants') == 0
+    if (isinstance(verdict, dict) and verdict.get('bloquants') == 0 and verdict.get('a_regler') == 0
             and verdict.get('empreinte')
             and verdict.get('empreinte') == (calepinage.layout_hash or '')):
         return 'pret_a_envoyer'

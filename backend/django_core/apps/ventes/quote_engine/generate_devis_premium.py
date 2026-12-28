@@ -318,7 +318,7 @@ PAGE3_NUM = 3                  # numéro de la page de signature
 # sans les clés du builder rendent exactement le PDF d'aujourd'hui).
 INCLUDE_ANNEXE = False
 ELECTRICAL_DESIGN = {}
-SLD_SVG, ANNEXES_OPTIONS = "", []  # D-ACAL-166 : une page d'annexe par option rangée
+SLD_SVG, ANNEXES_OPTIONS, ANNEXE_MESUREE = "", [], False  # D-ACAL-166 : une page par option ; K1 : page de plus
 # CAL182 — page « Calepinage » (planche cotée CAL171) : mêmes défauts INERTES.
 # Sans les clés du builder, la page n'existe pas et le PDF est byte-identique.
 INCLUDE_CALEPINAGE = False
@@ -2894,7 +2894,7 @@ def _composition_avec():
     return _L("lg_compo_hybride") if _batterie_differee() else _L("lg_compo_stockage")
 
 
-def page_annexe_technique(design=None, svg=None, titre=""):
+def page_annexe_technique(design=None, svg=None, titre="", bom_max=None):
     """PV46 \u2014 annexe technique : sch\u00e9ma unifilaire + nomenclature \u00e9lectrique.
 
     Rendue depuis ``devis.electrical_design`` (PV41) et le SVG du sch\u00e9ma, tous
@@ -2923,8 +2923,8 @@ def page_annexe_technique(design=None, svg=None, titre=""):
     # coupée à 22 lignes sans mention ni marqueur : le lecteur croyait
     # tenir la liste complète des composants.
     _bom = [it for it in (design.get("bom") or []) if isinstance(it, dict)]
-    _bom_reste, lignes = max(0, len(_bom) - BOM_MAX_LIGNES), []
-    for item in _bom[:BOM_MAX_LIGNES]:
+    _bom_reste, lignes = max(0, len(_bom) - (bom_max or BOM_MAX_LIGNES)), []  # K1 — ``bom_max`` : page mesurée
+    for item in _bom[:bom_max or BOM_MAX_LIGNES]:
         if not isinstance(item, dict):
             continue
         quantite = item.get("quantite")
@@ -3127,9 +3127,9 @@ def build_html():
     img_roi = ("" if (_sans_economies or not _courbes_roi_tracables())
                else make_chart_roi())
     img_mon = "" if (_sans_economies or not SHOW_MONTHLY) else make_chart_monthly()
-    etude_html = page_etude() if etude_rendue() else ""
     annexe_html = (pages_annexe_technique(sys.modules[__name__])
                    if (INCLUDE_ANNEXE and ELECTRICAL_DESIGN) else "")
+    etude_html = page_etude() if etude_rendue() else ""
     # CAL182 — la planche s'intercale APRÈS l'annexe, avant la signature :
     # l'ordre du document va du commercial au technique, puis à l'engagement.
     calepinage_html = (page_calepinage()
@@ -3553,7 +3553,7 @@ def apply_quote_data(data: dict) -> None:
     # PV46 — annexe technique (schéma unifilaire + nomenclature). Même patron
     # de global que INCLUDE_ETUDE, mêmes défauts inertes : sans les clés du
     # builder, la page n'existe pas et le PDF est byte-identique.
-    global INCLUDE_ANNEXE, ELECTRICAL_DESIGN, SLD_SVG, ANNEXES_OPTIONS
+    global INCLUDE_ANNEXE, ELECTRICAL_DESIGN, SLD_SVG, ANNEXES_OPTIONS, ANNEXE_MESUREE
     # CAL182 — page « Calepinage » (planche cotée). Même patron, mêmes défauts
     # inertes : sans les clés du builder, la page n'existe pas.
     global INCLUDE_CALEPINAGE, CALEPINAGE_SVG, CALEPINAGE_EMPREINTE
@@ -3660,7 +3660,9 @@ def apply_quote_data(data: dict) -> None:
     INCLUDE_ETUDE  = bool(data.get("include_etude", False))
     INCLUDE_ANNEXE = bool(data.get("include_annexe_technique", False))
     ELECTRICAL_DESIGN = data.get("electrical_design") or {}
-    SLD_SVG, ANNEXES_OPTIONS = data.get("sld_svg") or "", list(data.get("annexes_options") or [])
+    # K1 — la clé manque pour un devis signé avant le retrait : son annexe reste celle d'hier.
+    SLD_SVG, ANNEXES_OPTIONS, ANNEXE_MESUREE = (
+        data.get("sld_svg") or "", list(data.get("annexes_options") or []), bool(data.get("schema_electrique_annexe")))
     INCLUDE_CALEPINAGE = bool(data.get("include_calepinage", False))
     # ACAL103 (C-ACAL-117, QJR666) — un devis RÉSIDENTIEL rendu par ce moteur
     # (cas « + étude ») n'ajoute la planche que sur une demande EXPLICITE

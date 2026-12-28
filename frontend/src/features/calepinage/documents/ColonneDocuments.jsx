@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from 'react'
 import { Link, useInRouterContext, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowDownToLine, Info } from 'lucide-react'
-import { formaterHeureBrouillon } from '../atelier/contexteAtelier'
+import { insecable, quandEnregistre } from '../atelier/contexteAtelier'
 import usePeutGenererDevis from '../usePeutGenererDevis'
 import { DELAI_PREPARATION_LONGUE_MS, MINUTES_DE_DELAI } from './telechargement'
 import ApercuDocument from './ApercuDocument'
@@ -85,9 +85,6 @@ export function LienDAvis({ lien, testId }) {
   if (!routee || !lien) return null
   return <Link to={lien.vers} className="underline" data-testid={testId}>{lien.texte}</Link>
 }
-
-/** Le signe double ne passe jamais seul à la ligne (« protections / : chaque chiffre »). */
-const insecable = (texte) => (typeof texte === 'string' ? texte.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : texte)
 
 /** Lot 69 — le geste du contrôle bloquant : la même cible que « Régler » de « Prêt à envoyer ? ». Lot 91 (P2) — la pastille EST le
     geste : « Régler : … » en plus dessous redisait la même phrase et ôtait une rangée à la vignette de la maquette. */
@@ -198,7 +195,7 @@ function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreu
           </Link>
         ) : null}
         {!disponible && carte.motif ? (
-          <p className="cdoc-carte-motif" data-testid={`cal-docs-motif-${carte.cle}`}
+          <p className="cdoc-carte-motif" title={carte.motif} data-testid={`cal-docs-motif-${carte.cle}`}
             data-deja-dit={etat.texte.startsWith('Il manque') ? 'oui' : undefined}>{carte.motif}</p>
         ) : null}
         {preparation ? (
@@ -233,7 +230,7 @@ export default function ColonneDocuments({
   const controles = {
     colonne, lecture, signe: useContext(ContexteDevisSigne), point: (colonne ? colonne.bloquants : lus)?.[0],
   }
-  const heure = enregistreLe ? formaterHeureBrouillon(enregistreLe) : ''
+  const quand = quandEnregistre(enregistreLe) // L93 — la date dès que la version n'est pas d'aujourd'hui
   const peutDevis = usePeutGenererDevis() // D-ACAL-106 — le Technicien n'a ni devis ni prix : la note ne les promet pas
   // La pièce choisie, tant que l'on n'en a pas choisi une autre : celle de la maquette v2 (le Plan de pose) dès que le serveur
   // la sert (prête ou non : une pièce non prête s'ouvre avec son motif), sinon la première pièce prête, sinon la première.
@@ -254,7 +251,7 @@ export default function ColonneDocuments({
     <section data-testid="cal-docs-liste" aria-labelledby="cdoc-docs-titre" className="cdoc-docs">
       <div className="cdoc-docs-tete">
         <h2 id="cdoc-docs-titre" className="cdoc-titre">Documents du projet</h2>
-        {heure ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée à ${heure}.`}</span> : null}
+        {quand ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée ${quand}.`}</span> : null}
         {devisEnvoye}
       </div>
       {cartes.length === 0 ? (
