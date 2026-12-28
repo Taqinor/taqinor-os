@@ -535,6 +535,16 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     enTete = `${n} ${n > 1 ? 'leads' : 'lead'} dans votre file${aFaire.some((e) => e.exemple) ? ', plus votre fiche d’exemple' : ''}.`
   }
 
+  /* 17/11/2026 — confier ces dossiers à un collègue (droit crm_reassign, testé par le bouton) ; avec un
+     responsable précis choisi, il agit sur SES dossiers (`de`), sinon sur les miens. Au téléphone, sous
+     la liste : rien au-dessus d'elle que le titre et les filtres. */
+  const delegation = (
+    <BoutonDeleguerDossiers
+      de={deDelegation} deNom={deNomDelegation}
+      onDone={() => charger({ enPlace: true })}
+    />
+  )
+
   const contenu = (
     <div className="page">
       <DispositionSuivi
@@ -554,8 +564,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         ) : null}
         resumeEquipe={effectif > 0 ? `${effectif} ${effectif > 1 ? 'personnes' : 'personne'}` : null}
         file={(
-          <div>
-      <div className="lp-controlbar crm-controlbar mb-3">
+          <div className="cs-suivi-pile">
+      <div className="lp-controlbar crm-controlbar cs-suivi-tete mb-3">
         {!auBandeau && (
           <h1 className="lp-cb-title flex items-center gap-2">
             <CalendarClock className="h-5 w-5" aria-hidden="true" />
@@ -574,18 +584,12 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             </SelectContent>
           </Select>
         )}
-        {/* 17/11/2026 — confier ces dossiers à un collègue (droit crm_reassign,
-            testé par le bouton) ; avec un responsable précis choisi, il agit
-            sur SES dossiers (`de`), sinon sur les miens. */}
-        <BoutonDeleguerDossiers
-          de={deDelegation} deNom={deNomDelegation}
-          onDone={() => charger({ enPlace: true })}
-        />
+        {!telephone && delegation}
       </div>
 
       {enTete && <p className="mb-3 text-sm text-muted-foreground">{enTete}</p>}
 
-      <Tabs value={onglet} onValueChange={setOnglet}>
+      <Tabs value={onglet} onValueChange={setOnglet} className="cs-suivi-onglets">
         <TabsList>
           {ONGLETS.map((o) => (
             <TabsTrigger key={o.value} value={o.value} aria-controls="suivi-liste">{o.label}</TabsTrigger>
@@ -596,7 +600,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
       {/* SUIVI-FILTRE — les compteurs du serveur (`resume`, jamais recomptés)
           sont aussi les cases du filtre d'écran. */}
       <div
-        className="mt-3 flex flex-wrap items-center gap-2" role="group"
+        className="cs-suivi-statuts mt-3 flex flex-wrap items-center gap-2" role="group"
         aria-label="Filtrer par statut" data-testid="relances-suivi-resume"
       >
         <span className="text-xs text-muted-foreground">Afficher :</span>
@@ -707,6 +711,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
           )}
         </CardContent>
       </Card>
+      {telephone && <div className="mt-3">{delegation}</div>}
 
           </div>
         )}

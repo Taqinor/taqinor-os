@@ -14,6 +14,7 @@ import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/r
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
+import useEstTelephone from '../../hooks/useEstTelephone'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { formatNumber } from '../../lib/format'
 import { pl } from './controleSuiviTexte'
@@ -266,6 +267,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
     scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
     signaler, charger, retirer, traiter, annulerTouche, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
+  const telephone = useEstTelephone()
   // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
   // cette fenêtre) : on garde ce qui est montré au lieu d'annoncer une panne nue.
   const perimee = error && (etapes.length > 0 || reussite?.scope === scope)
@@ -307,6 +309,8 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
       <BoutonDeleguerDossiers onDone={() => { charger(); signaler() }} />
     </>
   )
+  // Au téléphone, ces portes passent sous la file : au-dessus d'elle, le titre et les filtres seuls.
+  const porteEnBas = enCoque && telephone
   const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} />
 
   const carte = (
@@ -331,7 +335,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
             className="max-w-full flex-wrap" size="sm" aria-label="Période de la file"
             options={optionsScope} value={scope} onChange={setScope}
           />
-          {enCoque && <div className="flex flex-wrap items-center gap-3">{porte}</div>}
+          {enCoque && !porteEnBas && <div className="flex flex-wrap items-center gap-3">{porte}</div>}
         </div>
         {enCoque ? <div className="sr-only"><Progression file={file} /></div> : <Progression file={file} />}
         {/* CAD99 — les cadences échues que personne n'a closes (CAD75),
@@ -429,6 +433,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
             <SuiteFile reste={toutes.length - visibles.length} onSuite={voirSuite} />
           </>
         )}
+        {porteEnBas && <div className="mt-3 flex flex-wrap items-center gap-3">{porte}</div>}
       </CardContent>
       <ToucheMessageDialog
         etape={messageEtape}

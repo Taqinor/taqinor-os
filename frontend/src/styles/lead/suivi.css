@@ -553,4 +553,36 @@ span.cs-action__forme::before { content: none; }
   .cs-ligne__gestes { grid-template-columns: 106px repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
   .cs-geste { min-height: var(--cible); padding: 0; }
   .cs-plus { position: absolute; right: -4px; top: 2px; }
+  /* Deux rangées : nom, phrase (elle déplie) et heure sur la première, gestes compacts sur la seconde. */
+  .cs-ligne__texte { display: flex; min-height: var(--cible); align-items: center; gap: 8px; padding-right: 40px; }
+  .cs-ligne__tete { display: contents; }
+  .cs-ligne__nom { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cs-ligne__phrase { order: 1; flex: 1 1 0; width: auto; min-width: 32px; min-height: var(--cible); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cs-ligne__quand { order: 2; flex: 0 1 auto; min-width: 0; float: none; margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
+  .cs-ligne__gestes { grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
+  .cs-geste { justify-content: center; text-align: center; font-size: var(--t-12); line-height: 14px; }
+  .cs-geste--un { margin-right: 0; }
 }
+@media (max-width: 767px) {
+  .cs-suivi-tete { flex-wrap: nowrap; gap: 8px; margin-bottom: 8px; }
+  .cs-suivi-tete .lp-cb-title { min-width: 0; font-size: var(--t-14); }
+  .cs-suivi-statuts { flex-wrap: nowrap; margin-top: 8px; overflow-x: auto; }
+  .cs-suivi-statuts > * { flex: none; min-height: var(--cible); }
+  .cs-coque [role='tablist']:has([aria-controls='suivi-liste']) { height: var(--cible); }
+  .cs-coque #suivi-liste > div { padding-inline: 8px; }
+  .cs-suivi-tete ~ .cs-suivi-statuts { margin-top: 4px; }
+  .cs-coque .cs-suivi-tete { margin-bottom: 4px; }
+}
+/* La première ligne du suivi reste haute : en-tête serré, et sur ordinateur les périodes à côté du sélecteur. */
+.cs-suivi-pile { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.cs-suivi-pile > * { flex: 1 1 100%; min-width: 0; }
+.cs-suivi-pile > .cs-suivi-statuts { margin-top: 4px; }
+@media (min-width: 1280px) {
+  .cs-suivi-pile > :is(.cs-suivi-tete, .cs-suivi-onglets) { flex: 0 1 auto; margin: 0; }
+  .cs-suivi-tete [aria-label='Responsable'] { width: 160px; }
+}
+.cs-coque #suivi-liste { margin-top: 4px; }
+.cs-coque #suivi-liste > div { padding-block: 4px 8px; }
+.cs-coque #suivi-liste [data-aide-tete] { gap: 4px; }
+.cs-coque #suivi-liste .cs-filtres { padding-block: 0 4px; }
+.cs-coque #suivi-liste h3 { margin-bottom: 0; }
