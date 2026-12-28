@@ -31,7 +31,7 @@ Cloud B avait déjà fait l'essentiel d'E1 et d'E2, réuni dans `dev-lot93` (70b
 - Limite : avec des modifications non enregistrées, la carte garde « — ». L'atelier efface alors la simulation, et rien ne distingue ce cas d'une attente de réponse. Le distinguer demande de modifier `simulationFraiche.js`, hors de mes fichiers.
 - La première clause (les 182 modules de T1-S1-005) n'a pas été rejouée ici.
 
-**E2, ACAL1917 (b600c16416).** Les deux cartes et « Pose actuelle » disent « ce pan » dès qu'un autre pan porte des panneaux. « Le plus de panneaux » dit le site entier, sans mention, quand le serveur donne ce total. La maquette ne montre qu'un seul pan et n'écrit aucune portée : la règle « ce pan » vient de votre consigne. J'ai ajouté le test de « Couvrir la facture », qui n'en avait pas ; il est rouge sans la mention. `L92P-ACAL1917.md` n'est ni dans ma branche ni dans `dev-lot93` : je n'ai pas pu la relire.
+**E2, ACAL1917 (b600c16416, puis 59cde503a7).** Les deux cartes et « Pose actuelle » disent « ce pan » dès qu'un autre pan porte des panneaux. « Le plus de panneaux » dit le site entier, sans mention, quand le serveur donne ce total. La maquette ne montre qu'un seul pan et n'écrit aucune portée : la règle « ce pan » vient de votre consigne. J'ai ajouté le test de « Couvrir la facture », qui n'en avait pas ; il est rouge sans la mention. `L92P-ACAL1917.md` n'est ni dans ma branche ni dans `dev-lot93` : je n'ai pas pu la relire.
 
 **E3, ACAL2148 : question à poser à Reda.**
 
@@ -41,7 +41,7 @@ Cloud B avait déjà fait l'essentiel d'E1 et d'E2, réuni dans `dev-lot93` (70b
 > Dans les deux cas, les devis envoyés ou signés ne changent pas.
 > Recommandation : A, car B vide 215 brouillons d'un coup ; le « fini quand » d'ACAL2148 dirait alors « lit le calepinage dès qu'il a un bilan de batterie ».
 
-**Contrôles E1 et E2** : outil du toit 61 fichiers, 2 746 tests ; atelier 40 fichiers, 1 711 tests, puis `EtapePanneaux` rejoué avec le test ajouté, 149 ; lint du frontend et types du site verts. Rien n'a été regardé à l'écran.
+**Contrôles E1 et E2** : outil du toit 61 fichiers, 2 746 tests ; atelier 40 fichiers, 1 711 tests, puis `EtapeToit.toitVide` rejoué avec le test ajouté, 32 ; lint du frontend et types du site verts. Rien n'a été regardé à l'écran.
 
 ## G1, générateur de devis : recherche au serveur (b740bd114e)
 
