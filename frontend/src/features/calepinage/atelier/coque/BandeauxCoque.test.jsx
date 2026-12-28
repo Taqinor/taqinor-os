@@ -1625,6 +1625,31 @@ describe('M4 — au doigt, les liens et le résumé de la carte reçoivent le to
   })
 })
 
+describe('ACAL2181 (L94) — la barre du haut à 1280 px', () => {
+  // jsdom ignore les requêtes de média : les règles qu'une requête porte sont posées telles quelles, puis lues sur l'écran rendu.
+  const poser = (requete) => {
+    const css = FEUILLE_COQUE()
+    const debut = css.indexOf(`@media ${requete} {\n`)
+    expect(debut).toBeGreaterThan(-1)
+    const style = document.createElement('style')
+    style.textContent = css.slice(css.indexOf('{', debut) + 1, css.indexOf('\n}', debut))
+    document.head.appendChild(style)
+    return style
+  }
+  it('l’état garde la largeur du bouton qu’il remplace ; le motif se lit par son début, la suite reste lue', () => {
+    const styles = [poser('(min-width: 1024px) and (pointer: fine)'), poser('(min-width: 1024px) and (max-width: 1359px)')]
+    const phrase = 'Aucun panneau posé : posez des panneaux à l’étape « Panneaux », puis générez le devis.'
+    render(<MemoryRouter><div className="cal-coque"><BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} onDevis={() => {}}
+      refusDevis={phrase} enregistrement={<BarreEnregistrement enregistreLe="2026-12-28T07:40:00Z" libelle="Enregistrer le calepinage" onEnregistrer={() => {}} />} /></div></MemoryRouter>)
+    expect(getComputedStyle(screen.getByTestId('cal-enregistrer-calepinage')).minWidth).toBe('11.75rem')
+    const motif = screen.getByTestId('cal-devis-refus-connu-haut')
+    expect(motif).toHaveTextContent(phrase)
+    expect(motif.firstChild.textContent).toBe('Aucun panneau posé')
+    expect(getComputedStyle(motif.querySelector('.cal-barre-motif-suite')).position).toBe('absolute')
+    styles.forEach((style) => style.remove())
+  })
+})
+
 describe('M5 — couché, la bulle d’état laisse les boutons de zoom de la carte libres', () => {
   it('« Les panneaux » et « Le toit » panneau replié : la bulle s’arrête avant la colonne du zoom', () => {
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')

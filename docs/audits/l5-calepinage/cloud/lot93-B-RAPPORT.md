@@ -4,6 +4,28 @@
 
 **À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
 
+## Dernière poussée : fusion du lot, M2, M3 et la barre du haut
+
+| Sujet | Fait | Preuve |
+|---|---|---|
+| Fusion de `lot94/fiches-relecteurs` | `calepinage-perf.spec.js` : la charge vient de K3 seule (`suivreCharge`), le saut « non jugé » est gardé, mon « image seule » et son message aussi | spec rejouée : 280 ms, image seule 89 ms, charge 4,05 sur 4 : ACAL440 rouge ici (attendu, sans carte graphique) ; bas de gamme et sonde verts |
+| Test rouge **sur la branche du lot** | « L93F-7 : le refus nomme « Quantité » » attendait la phrase d'ACAL935, la phrase générale de L93F-5 la recouvrait. La phrase propre à « Quantité » gagne | `atelier` + `BoutonDevis.test.jsx` : 1 868 verts |
+| « Montrer au client » glissait de 10 à 58 px | corrigé : la case garde la largeur du bouton qu'elle remplace | relevé image par image, 1280 et 1440, deux dossiers : x 580 et 740 du début à la fin, et au passage à Résultats |
+| Motif coupé à 1280 | corrigé : « Aucun panneau posé » entier sur une ligne ; la suite en info-bulle et au lecteur d'écran | boîte 114 × 16 (texte de 78 px dans 47 avant) ; entier à 1440 |
+| M2, « ? » isolé (1836) | corrigé : à côté du titre « Mesures » | carte de la pente à y 505 avec et sans « ? » |
+| M2, panneaux qui disparaissent à 12,5 | corrigé : à 5 % près, le plan et ses panneaux restent | capture, dossier d'un pan de 12,4 m |
+| M2, hors ligne | corrigé : fond (238, 242, 253), texte (36, 48, 107) ; nom sur deux lignes, en-tête toujours de 58 px | mesuré à 390 × 844, hors ligne |
+| M2, vue du ciel absente sur 853 | **cause non vérifiée sur ta pile**. Elle demande une clé MapTiler servie par `ventes/roof-config/` et une page ouverte en ligne ; à vérifier d'abord. Sans elle, le schéma dessine maintenant le sol, les tuiles et les coins. La vue déjà chargée reste hors ligne | test ; l'image réelle n'est PAS vue ici (réseau refusé) |
+| M3, en-tête de 853 (1302) | déjà réglé par `fc2a5cbf69`, après la tête jugée | simulé avec « 22/12/2026 à 10:08 » et un devis bloqué : une ligne, sous-titre entier. Pas joué sur 853 |
+| M3, bandeau à deux lignes | corrigé à Résultats seulement : 5 px d'air, 46 px de haut | mesuré ; Documents intact |
+| M3, « % » de 16 px | corrigé : 18 px | test |
+| M3, pied à y 797 (814) et arrivée à 683 (688) | **laissé** : le pied porte « Production sur la durée : la fiche du module ne porte pas sa dégradation », et la carte « 4 points électriques restent à régler ». La maquette n'a pas ces deux lignes ; les ôter cacherait une donnée absente | capture |
+| M3, rail de 82 px avec « N à régler » | **laissé** : la maquette ne dessine pas de point à régler | capture |
+
+- **ACAL1426** : la barre du haut a changé, les images du passage 52322151585 sont donc **périmées**. Ne les range pas : je relance le workflow sur la tête finale.
+- **Reste** : une simulation d'un autre jour (« 22/12/2026 à 10:08 ») est plus large que la case ; en arrivant à Résultats, « Montrer au client » glisse encore d'environ 50 px.
+- **À jouer par le relecteur** : 1297, 1230 et 853 à 1280 et 1440, chargement complet, l'œil sur « Montrer au client » ; `/calepinage/<n>/releve` à 390 × 844, couper le réseau, taper 12,5.
+
 ## Les quatre tâches : clause du « fini quand » → preuve
 
 | Tâche | Clause | Preuve | État |
@@ -23,7 +45,7 @@
 gh run download 52322151585 -R taqinor/taqinor-os -n calepinage-visuel-images -D .
 ```
 
-  L'archive porte l'arborescence du dépôt (`frontend/e2e/calepinage-visuel.spec.js-snapshots/`). Aucun écran n'a changé sur ma branche depuis `e0706d4f0a`. Un changement visible venu de l'autre session (Documents) périme les siennes : relancer alors le workflow.
+  L'archive porte l'arborescence du dépôt (`frontend/e2e/calepinage-visuel.spec.js-snapshots/`). **Périmées depuis, voir plus haut.** Un changement visible venu de l'autre session (Documents) périme les siennes : relancer alors le workflow.
 - Test du test, ici, avec des images locales jetées ensuite : écran identique, 4 verts ; fond de la carte de la liste changé, rouge, « 30971 pixels (ratio 0.04 of all image pixels) are different ».
 - **À jouer par le relecteur** : regarder les 8 images avant de les commiter.
 

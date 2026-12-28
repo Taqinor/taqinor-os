@@ -2345,6 +2345,15 @@
   .cal-coque .cal-barre-projet .cal-libelle-suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
+/* L94 (ACAL2181) — l'état (« Enregistré à 07:40 ») prend la place du bouton « Enregistrer le calepinage » : « Montrer au client » glissait de
+   10 à 58 px à ce moment. La case garde la largeur du bouton, l'état contre Guidé | Expert. */
+@media (min-width: 1024px) and (pointer: fine) {
+  .cal-coque .cal-barre-projet > .cal-barre-enregistrement { min-width: 11.75rem; justify-content: flex-end; }
+}
+@media (min-width: 1024px) and (max-width: 1359px) {
+  .cal-coque .cal-barre-motif-suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
 /* L93 (ACAL1835, ACAL1312) — tablette à 1024 px et plus : la ligne de la pose se lit ENTIÈRE et l'heure d'enregistrement tient sur
    une ligne ; c'est le nom du projet qui passe à la ligne ; Guidé | Expert ne va sous « Plus » que faute de place. */
 @media (pointer: coarse) and (min-width: 1024px) and (min-height: 500px) and (max-width: 1279px) {
