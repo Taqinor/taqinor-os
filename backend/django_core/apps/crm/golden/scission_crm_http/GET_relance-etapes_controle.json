@@ -42,6 +42,7 @@
    },
    "sans_prochaine_etape": {
     "lignes": [],
+    "sans_responsable": 0,
     "total": 0
    },
    "standby_echus": {
@@ -132,6 +133,7 @@
     "sautees": 0
    }
   ],
+  "liste": null,
   "owner": null,
   "par_commercial": [
    {
@@ -192,6 +194,15 @@
   "verdict": {
    "a_temps": 0,
    "a_temps_pct": null,
+   "comptes": {
+    "faites": 0,
+    "ouvertes": 5,
+    "reportees": 0,
+    "retirees": 0,
+    "sautees": 0,
+    "tentees_sans_joindre": 0,
+    "total": 5
+   },
    "du": 0,
    "en_retard": 0,
    "niveau": "ok",

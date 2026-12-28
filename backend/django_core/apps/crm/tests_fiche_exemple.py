@@ -391,6 +391,29 @@ class CreationTests(SocleExemple):
             envoi.assert_called_once()
 
 
+class VersionApresVisiteTests(SocleExemple):
+    """L5S-246 — les écritures directes de la visite font monter
+    ``lock_version`` : une saisie partie d'une version lue avant est refusée."""
+
+    def _assert_version_perimee(self, ecrire):
+        self.creer()
+        url = f'{LEADS}{self.lead.pk}/'
+        lue = self.api.get(url).json()['lock_version']
+        ecrire(self.lead)
+        resp = self.api.patch(
+            url, {'ville': 'Rabat', 'lock_version': lue}, format='json')
+        self.assertEqual(resp.status_code, 409, resp.json())
+        self.assertEqual(resp.json()['code'], 'conflit_version')
+        self.assertEqual(self.lead.lock_version, resp.json()['lock_version'])
+
+    def test_date_de_visite_posee(self):
+        self._assert_version_perimee(lambda lead: services.dater_visite_exemple(
+            lead, timezone.localdate()))
+
+    def test_visite_notee_faite(self):
+        self._assert_version_perimee(services.noter_visite_exemple_faite)
+
+
 class RetraitTests(SocleExemple):
 
     def test_n_efface_qu_elle(self):
