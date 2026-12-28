@@ -170,7 +170,7 @@ export function useApercuEtude(ctx) {
     deux: Boolean(showSans && showAvec),
   } : null
   const conceptionEcran = useConceptionEcran({ leadId, corps: corpsConception, composition })
-  const chiffres = chiffresConception(conceptionEcran.conception)
+  const chiffres = conceptionEcran.autreTaille ? null : chiffresConception(conceptionEcran.conception)
   // La conception affichée est-elle l'APERÇU de cet écran (payback sur ses lignes) ?
   // La version rangée porte le payback d'un devis de RÉFÉRENCE : jamais affiché ici.
   const surApercu = conceptionEcran.apercuServi
@@ -235,8 +235,8 @@ export function useApercuEtude(ctx) {
   const etudeHoraireSourceServeur = !!etudeHoraireAnnuel
   const etudeHoraireAnnuelAvec = etudeHoraireDonneesPourAvec?.etude?.annuel || null
   const etudeHoraireLignes = useMemo(
-    () => lignesAffichables(etudeHoraireDonnees?.dimensionnement),
-    [etudeHoraireDonnees])
+    () => (conceptionEcran.autreTaille ? [] : lignesAffichables(etudeHoraireDonnees?.dimensionnement)),
+    [etudeHoraireDonnees, conceptionEcran.autreTaille])
   // La source de la consommation (« estimation ») est dite par les phrases du
   // moteur (`notes`), plus par l'étiquette de l'aperçu horaire.
   const etudeHoraireSourceLabel = null
