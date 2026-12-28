@@ -1203,17 +1203,12 @@ def retard_max_par_lead(lead_ids, company, today):
     ou à 0 jour compté, est ABSENTE du dictionnaire : lire ``.get(id, 0)``.
     Une requête pour les étapes puis les lectures du calendrier, quel que soit
     le nombre de fiches ; aucune si ``lead_ids`` est vide."""
-    from .controle_suivi import jours_de_retard_par_etape
-    from .models import RelanceEtape
+    from .controle_suivi import etapes_echues_des_leads, jours_de_retard_par_etape
 
     ids = list(lead_ids)
     if not ids:
         return {}
-    etapes = list(RelanceEtape.objects
-                  .filter(company=company, lead_id__in=ids,
-                          statut=RelanceEtape.Statut.A_FAIRE,
-                          due_date__lt=today)
-                  .select_related('lead'))
+    etapes = etapes_echues_des_leads(ids, company, today)
     retards = jours_de_retard_par_etape(etapes, company, today)
     plus_grands = {}
     for etape in etapes:

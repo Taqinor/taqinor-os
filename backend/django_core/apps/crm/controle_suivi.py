@@ -354,6 +354,19 @@ def compter_en_retard(etapes, company, aujourd_hui=None):
     return len(etapes_en_retard(etapes, company, aujourd_hui))
 
 
+def etapes_echues_des_leads(lead_ids, company, today):
+    """L5S-201 — les étapes ouvertes et ÉCHUES (échéance avant ``today``) des
+    fiches ``lead_ids`` de ``company``, chacune avec son ``lead``. Une seule
+    requête. L'échéance se compare ICI, source unique du retard (ALEA43)."""
+    from .models import RelanceEtape
+
+    return list(RelanceEtape.objects
+                .filter(company=company, lead_id__in=list(lead_ids),
+                        statut=RelanceEtape.Statut.A_FAIRE,
+                        due_date__lt=today)
+                .select_related('lead'))
+
+
 def jours_de_retard_par_etape(etapes, company, today):
     """``{id d'étape: jours de retard COMPTÉS}`` pour les étapes échues de
     ``etapes`` — LA règle ``_jours_comptes`` (jours ouvrés de la société, hors
