@@ -287,6 +287,8 @@ export default function RelancesSuiviPage() {
   // que pour un onglet ou un filtre qui change.
   // La fenêtre (onglet, responsable) des lignes réellement servies.
   const servie = useRef(null)
+  // L5S-241 — jour des lignes SERVIES : l'onglet du jour filtre avec lui jusqu'à la lecture réussie du nouveau jour.
+  const [jourServi, setJourServi] = useState(today)
   const demande = useRef(0) // seule la DERNIÈRE demande a le droit d'écrire l'écran
   const charger = ({ enPlace: demandeEnPlace = false } = {}) => {
     let active = true
@@ -294,6 +296,7 @@ export default function RelancesSuiviPage() {
     const perimee = () => !active || numero !== demande.current
     const { date_debut, date_fin } = bornes
     const fenetre = `${onglet}|${owner}`
+    const jourDemande = today
     // « En place » n'a de sens que sur des lignes de CETTE fenêtre.
     const enPlace = demandeEnPlace && servie.current === fenetre
     // setState différé au prochain microtask (jamais synchrone dans l'effet) —
@@ -306,6 +309,7 @@ export default function RelancesSuiviPage() {
       .then((r) => {
         if (perimee()) return
         servie.current = fenetre
+        setJourServi(jourDemande)
         setDonnees(r.data)
         setPasAJour(false)
         setLueA(new Date().toISOString())
@@ -471,7 +475,7 @@ export default function RelancesSuiviPage() {
 
   const groupes = useMemo(() => {
     const lignes = donnees
-      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, today))
+      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, jourServi))
       : []
     const map = new Map()
     // PEM28 — la fiche d'exemple (`exemple`, PEM21) passe devant les jours.
@@ -481,7 +485,7 @@ export default function RelancesSuiviPage() {
       map.get(cle).push(etape)
     }
     return [...map.entries()]
-  }, [donnees, onglet, today, statutsCoches])
+  }, [donnees, onglet, jourServi, statutsCoches])
 
   const resume = donnees?.resume ?? {
     a_faire: 0, en_retard: 0, fait: 0, sautee: 0, annulee: 0,
@@ -508,7 +512,7 @@ export default function RelancesSuiviPage() {
   let enTete = null
   if (priseEnMain && donnees && !loading && !erreur && onglet === 'aujourdhui'
     && (!isResponsableOuAdmin || ownerFiltre === 'moi')) {
-    const aFaire = visiblesPourOnglet(onglet, donnees.results, today).filter((e) => e.statut === 'a_faire')
+    const aFaire = visiblesPourOnglet(onglet, donnees.results, jourServi).filter((e) => e.statut === 'a_faire')
     const n = new Set(aFaire.filter((e) => !e.exemple).map((e) => e.lead)).size
     enTete = `${n} ${n > 1 ? 'leads' : 'lead'} dans votre file${aFaire.some((e) => e.exemple) ? ', plus votre fiche d’exemple' : ''}.`
   }
