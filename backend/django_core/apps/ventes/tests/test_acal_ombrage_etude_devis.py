@@ -675,7 +675,7 @@ class BaseDeProductionSansBaseTest(SimpleTestCase):
         meme = [SimpleNamespace(type_ligne='produit', produit_id=p) for p in (1065, 1071)]
         (base, motif), _lu = self._diag(self._devis(lignes=SimpleNamespace(all=lambda: meme)),
                                         servi=servi, kwc=2.84)
-        self.assertEqual((base['kwh_kwc_annuel'], motif), (353.6, ''))
+        self.assertEqual((round(base['kwh_kwc_annuel'], 1), motif), (353.6, ''))
 
     def test_acal999_les_lecteurs_publics_passent_la_base_au_moteur(self):
         """ACAL999 — « les lecteurs publics passent la base » : chacun la transmet au moteur horaire."""

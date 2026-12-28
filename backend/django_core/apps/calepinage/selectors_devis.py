@@ -110,7 +110,9 @@ def contrat_depuis_servi(servi, kwc_document, *, tolerance_kwc_ratio):
     cascade = servi.get('cascade') or {}
     rendu.update(
         perime=bool(motif), motif=motif, kwc_simule=kwc, p50_kwh=p50,
-        kwh_kwc_annuel=round(p50 / kwc, 1),
+        # ACAL2147 — SANS arrondi, comme ses 12 mois (ACAL2029) : au dixième, remultiplié par 13,49 kWc, le devis
+        # imprimait 15 607 kWh pour un P50 de 15 606.
+        kwh_kwc_annuel=p50 / kwc,
         kwh_kwc_mensuel=_mensuel_au_p50(production.get('mensuel') or (), p50, kwc),
         complete=complete, pertes_et_ombrage_inclus=complete,
         etapes_omises=list(cascade.get('etapes_omises') or ()),
@@ -406,7 +408,7 @@ def production_comptee_du_calepinage(calepinage):
         kwc = kwc_document  # la règle ACAL2023 du contrat : le P50 rapporté au kWc POSÉ
     return {'hors_chaine': servis['modules'],
             'phrase': phrase_production_comptee(resultat, _pose_rangee(calepinage, resultat)),
-            'kwh_kwc_annuel': round(p50 / kwc, 1) if p50 and kwc and kwc_document else None}
+            'kwh_kwc_annuel': p50 / kwc if p50 and kwc and kwc_document else None}
 
 
 def _p50_nul(resultat):
