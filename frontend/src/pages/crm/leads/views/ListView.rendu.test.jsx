@@ -878,6 +878,27 @@ describe('ListView — « ne plus contacter » se lit sur la ligne', () => {
     })
 })
 
+describe('ListView — « rappel demandé » se lit sur la ligne', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([['au bureau', false], ['au téléphone', true]])(
+    '%s : les mots restent quand une action est prévue, jamais sur un perdu', (_ou, telephone) => {
+      vi.stubGlobal('matchMedia', (requete) => ({
+        matches: telephone, media: requete, addEventListener() {}, removeEventListener() {},
+      }))
+      const prevue = { state: 'today', summary: 'Visite inventée', due_date: '2026-06-10' }
+      rendre([
+        lead(1, { nom: 'Delta', contact_preference: 'phone_ok', next_activity: prevue }),
+        lead(2, { nom: 'Echo', next_activity: prevue }),
+        lead(3, { nom: 'Fox', contact_preference: 'phone_ok', perdu: true, statut: 'perdu' }),
+      ], { filters: { showPerdus: true } })
+      const ligneDe = (nom) => within(screen.getByRole('link', { name: new RegExp(nom) }).closest('tr'))
+      expect(ligneDe('Delta').getByText('☎ Rappel demandé')).toBeInTheDocument()
+      expect(ligneDe('Echo').queryByText('☎ Rappel demandé')).toBeNull()
+      expect(ligneDe('Fox').queryByText('☎ Rappel demandé')).toBeNull()
+    })
+})
+
 describe('ListView — le nom est un lien vers la fiche', () => {
   const auTelephone = () => vi.stubGlobal('matchMedia', (requete) => ({
     matches: true, media: requete, addEventListener() {}, removeEventListener() {},

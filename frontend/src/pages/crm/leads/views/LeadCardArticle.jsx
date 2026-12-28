@@ -4,6 +4,7 @@
 import { FileText, Lock, MessageCircleOff, Send } from 'lucide-react'
 import { RAISON_WHATSAPP_OPPOSE, estOppose } from '../../../../features/crm/stages'
 import MarqueOppose from '../../../../features/crm/signes/MarqueOppose'
+import MarqueRappel from '../../../../features/crm/signes/MarqueRappel'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import ExternalLink from '../../../../ui/ExternalLink'
 import { Responsable } from '../../../../features/crm/signes/RondPersonne'
@@ -11,13 +12,13 @@ import { Responsable } from '../../../../features/crm/signes/RondPersonne'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import LeadCardTete from './LeadCardTete'
 import LeadCardQuoi from './LeadCardQuoi'
-import { devisExpireAMarquer, etatDevisCarte } from './carteLead'
+import { devisExpireAMarquer, etatDevisCarte, rappelDitEnL3 } from './carteLead'
 import { nbsp } from '../../../../lib/format'
 
 export default function LeadCardArticle({ actionEnPlus, ...vue }) {
   const {
     lead, onOpen, classes, rot, ageJours, tel, wa, nomComplet, armCallNudge, lieu, users,
-    onReassign, moi, nudgeVisible, dismissNudge, perdu,
+    onReassign, moi, nudgeVisible, dismissNudge, perdu, minutesNouveau,
   } = vue
   const responsable = users.find((u) => String(u.id) === String(lead.owner))?.username
     ?? lead.owner_nom
@@ -100,6 +101,8 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
         {devisExpireAMarquer(lead, perdu) && (
           <div className="kb-card-expire">Devis expiré</div>
         )}
+
+        {!rappelDitEnL3(lead, minutesNouveau) && <MarqueRappel lead={lead} perdu={perdu} />}
 
         {/* L3 — la prochaine action à gauche, le responsable à droite. */}
         <div className="kb-card-foot">

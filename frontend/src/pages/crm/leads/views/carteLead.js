@@ -85,6 +85,14 @@ export const etatDevisCarte = (lead) => {
   return MOTS_DEVIS[statut] ? { statut, mots: MOTS_DEVIS[statut] } : null
 }
 
+// La troisième ligne de la carte écrit elle-même « Rappel demandé » quand elle
+// n'a rien de plus pressé ; sinon la carte le pose sur sa propre ligne.
+export const rappelDitEnL3 = (lead, minutesNouveau) => (
+  prochaineActionListe(lead).etat === 'rien'
+  && !(minutesNouveau != null && !lead.next_activity)
+  && !lead.parc_etat
+)
+
 // « Devis expiré » porte sur le devis le plus récent de la fiche (le premier
 // servi). Il se tait quand la carte a plus pressé à dire : fiche perdue,
 // relance en retard, rappel demandé.

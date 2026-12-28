@@ -19,6 +19,7 @@ import {
 import { formatDate, formatNumber } from '../../../../lib/format'
 import { telHref, waHref } from '../../../../lib/contactLinks'
 import MarqueOppose from '../../../../features/crm/signes/MarqueOppose'
+import MarqueRappel from '../../../../features/crm/signes/MarqueRappel'
 import RondPersonne, { Responsable } from '../../../../features/crm/signes/RondPersonne'
 import TraitsEtape from '../../../../features/crm/signes/TraitsEtape'
 import PastilleRetard from '../../../../features/crm/signes/PastilleRetard'
@@ -115,6 +116,7 @@ export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
           {perdu && <span className="lv-badge-perdu">Perdu</span>}
         </NomLead>
         <MarqueOppose lead={lead} />
+        <MarqueRappel lead={lead} perdu={perdu} />
         {lead.societe ? (
           <span className="lv-lead-societe" title={lead.societe}>{lead.societe}</span>
         ) : null}
@@ -540,6 +542,7 @@ function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
             <StadeEnPlace {...ligne} display={STAGE_LABELS[lead.stage] ?? lead.stage} />
           </span>
           <MarqueOppose lead={lead} />
+          <MarqueRappel lead={lead} perdu={perdu} />
         </div>
       </div>
       {menu ? (

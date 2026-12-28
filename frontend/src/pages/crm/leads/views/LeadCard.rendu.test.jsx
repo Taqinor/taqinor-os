@@ -231,6 +231,22 @@ describe('LeadCard — la troisième ligne ne dit qu’une chose, par ordre de p
     expect(quoi()[0].textContent.startsWith(texte)).toBe(true)
   })
 
+  it.each([
+    ['activité du jour', { next_activity: { state: 'today', summary: 'Visite inventée', due_date: '2026-06-10' } }],
+    ['en retard', { touche_en_retard: true }],
+    ['lead parqué', { parc_etat: 'au_parc' }],
+    ['rien de prévu', {}],
+  ])('rappel demandé reste écrit, une seule fois : %s', (_cas, champs) => {
+    monterLe({ ...champs, contact_preference: 'phone_ok' })
+    expect(within(carte()).getAllByText('☎ Rappel demandé')).toHaveLength(1)
+    expect(quoi()).toHaveLength(1)
+  })
+
+  it('perdu : aucun rappel demandé', () => {
+    monterLe({ perdu: true, statut: 'perdu', contact_preference: 'phone_ok' })
+    expect(carte()).not.toHaveTextContent('Rappel demandé')
+  })
+
   it('premier contact dépassé : le ton vient du serveur', () => {
     monterLe(neuf, { slaHours: 1, slaEnRetard: true })
     expect(quoi()[0]).toHaveClass('kb-sla', 'kb-actionline-danger')

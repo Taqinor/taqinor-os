@@ -469,9 +469,19 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
 }
 /* Les mots ne prennent jamais la place du nom ni de la ville : dans le tableau
    ils passent sous le nom, sur la ligne du téléphone à la ligne suivante. */
-.lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose) { flex-wrap: wrap; row-gap: 0; }
-.lv-wrap .lv-table .lv-lead-cell > .sg-oppose { order: 9; flex: 0 0 100%; padding: 0; background: none; text-align: left; }
-.lv-wrap .lv-tl .lv-tl-ou:has(> .sg-oppose) { flex-wrap: wrap; }
+.sg-rappel {
+  flex: none;
+  color: var(--texte-2, var(--muted-foreground));
+  font-size: var(--t-12);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose, > .sg-rappel) { flex-wrap: wrap; row-gap: 0; }
+.lv-wrap .lv-table .lv-lead-cell > .sg-oppose,
+.lv-wrap .lv-table .lv-lead-cell > .sg-rappel { order: 9; flex: 0 0 100%; padding: 0; background: none; text-align: left; }
+/* Le nom cède la place : les mots ne font qu'une ligne de plus, pas deux. */
+.lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose, > .sg-rappel) > .lv-lead-name { flex: 1 1 0; min-width: 0; }
+.lv-wrap .lv-tl .lv-tl-ou:has(> .sg-oppose, > .sg-rappel) { flex-wrap: wrap; }
 .sg-rond {
   display: inline-flex;
   flex: none;
