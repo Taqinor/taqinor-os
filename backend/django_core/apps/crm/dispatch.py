@@ -23,7 +23,7 @@ import logging
 import unicodedata
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -479,7 +479,10 @@ def responsable_change(equipe, ancien_id):
             attente.echeance = timezone.now()
             attente.save(update_fields=['echeance'])
             continue
-        Lead.objects.filter(pk=lead.pk).update(owner_id=equipe.responsable_id)
+        # L5F-282 : la version monte avec le responsable (``update`` ne passe
+        # pas par ``save``), sinon une fiche lue avant l'écraserait en silence.
+        Lead.objects.filter(pk=lead.pk).update(
+            owner_id=equipe.responsable_id, lock_version=F('lock_version') + 1)
         activity.log_note(
             lead, None, "En attente d'attribution chez le nouveau "
             f'responsable : {nom_affiche(equipe.responsable)}')

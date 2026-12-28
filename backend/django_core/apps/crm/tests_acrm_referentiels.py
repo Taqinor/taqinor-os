@@ -99,3 +99,43 @@ class ReferentielsTests(TestCase):
         resp = self.api.delete(f'{TAGS}{tag.pk}/')
         self.assertIn(resp.status_code, (400, 409))
         self.assertTrue(LeadTag.objects.filter(pk=tag.pk).exists())
+
+    def _renommer_puis_enregistrer(self, url, ref, nouveau, lead, champ, tape):
+        """L5F-282 — fiche lue, libellé renommé dans les Paramètres, puis la
+        fiche (ancienne version) est enregistrée sur le même champ."""
+        fiche = f'/api/django/crm/leads/{lead.pk}/'
+        vue = self.api.get(fiche).data['lock_version']
+        resp = self.api.patch(f'{url}{ref.pk}/', {'nom': nouveau},
+                              format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        lead.refresh_from_db()
+        renommee = getattr(lead, champ)
+        resp = self.api.patch(fiche, {champ: tape, 'lock_version': vue},
+                              format='json')
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertEqual(resp.json()['code'], 'conflit_version')
+        lead.refresh_from_db()
+        self.assertEqual(getattr(lead, champ), renommee)
+        relue = self.api.get(fiche).data['lock_version']
+        resp = self.api.patch(fiche, {champ: tape, 'lock_version': relue},
+                              format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        lead.refresh_from_db()
+        self.assertEqual(getattr(lead, champ), tape)
+
+    def test_etiquette_renommee_depasse_la_version_lue(self):
+        tag = LeadTag.objects.get(company=self.company,
+                                  nom='Facilité de paiement')
+        lead = Lead.objects.create(company=self.company, nom='Porteur',
+                                   tags='Facilité de paiement, VIP')
+        self._renommer_puis_enregistrer(
+            TAGS, tag, 'Paiement échelonné', lead, 'tags',
+            'Facilité de paiement, VIP, Toiture plate')
+
+    def test_motif_renomme_depasse_la_version_lue(self):
+        motif = MotifPerte.objects.get(company=self.company, nom='Concurrent')
+        lead = Lead.objects.create(company=self.company, nom='Perdu',
+                                   perdu=True, motif_perte='Concurrent')
+        self._renommer_puis_enregistrer(
+            MOTIFS, motif, 'Concurrent moins cher', lead, 'motif_perte',
+            'Prix')
