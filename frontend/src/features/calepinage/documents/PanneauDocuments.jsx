@@ -570,7 +570,6 @@ function SectionSorties({
   )
   const carteSortie = (sortie) => {
           const pack = sortie.code === 'pack_technique'
-          const rendu3d = sortie.code === 'image_3d'
           return (
             <div
               key={sortie.code}
@@ -583,7 +582,7 @@ function SectionSorties({
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{sortie.format}</p>
                   <PublicDeLaPiece code={sortie.code} publics={publics} />
                 </div>
-                {!rendu3d && (
+                {sortie.endpoint && (
                   <div className="flex flex-wrap items-center gap-2">
                     {/* ACAL1534 — « Aperçu » des pièces PDF (le même appel que ACAL1193, jamais un second chemin). */}
                     {sortie.format === 'pdf' && !pack && onApercu && !surCartes.has(sortie.code) && (
@@ -1171,7 +1170,8 @@ function PanneauDocumentsDuCalepinage({
           Aucun document disponible pour l’instant.
         </p>
       )}
-      {data?.co2_omis?.motif && (
+      {/* L93K (ACAL1834) — la carte du rapport porte déjà la phrase et son geste. */}
+      {data?.co2_omis?.motif && !cartes.some((c) => c.avis === data.co2_omis.motif) && (
         <p className="text-xs text-muted-foreground" data-testid="cal-doc-co2-omis">
           {data.co2_omis.motif} <LienDAvis lien={LIEN_REGLAGE_CO2} testId="cal-doc-co2-lien" />
         </p>
@@ -1249,6 +1249,7 @@ function PanneauDocumentsDuCalepinage({
       apercuEnVolDe={(c) => apercuEnVol === c.code}
       erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
       publics={data?.publics}
+      apercuEnVue={!guide}
       onTelecharger={(c) => {
         if (c.livre === 'schema_unifilaire') return schemaPdf(c, false) // ACAL1723
         return estDocument(c) ? telecharger(c.code) : telechargerSortie(c.entree)

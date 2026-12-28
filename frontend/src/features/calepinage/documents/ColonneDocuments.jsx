@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Link, useInRouterContext, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowDownToLine, Info } from 'lucide-react'
 import { insecable, quandEnregistre } from '../atelier/contexteAtelier'
@@ -10,7 +10,7 @@ import { avisLuDansLApercu, CARTE_PAR_DEFAUT } from './cartesGuide'
 import { publicDeLaPiece } from './publicDesPieces'
 import Attente from './Attente'
 import { PARAM_ONGLET } from '../atelier/onglets'
-import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
+import { PARAM_CHAMP, amenerDansLaVue } from '../atelier/ouvrirChamp'
 import { lienEtape, lienManque } from '../production/lienManque'
 import {
   LIBELLE_LECTURE_PRET, useEtatLecturePret, useLectureDeLaColonne, usePointsBloquants,
@@ -220,7 +220,7 @@ function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreu
 }
 
 export default function ColonneDocuments({
-  calepinageId = null, cartes, enregistreLe = null, enCoursDe, enFondDe = () => false, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null, publics,
+  calepinageId = null, cartes, enregistreLe = null, enCoursDe, enFondDe = () => false, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null, publics, apercuEnVue = false,
 }) {
   const lecture = useEtatLecturePret(calepinageId)
   const colonne = useLectureDeLaColonne(calepinageId)
@@ -233,6 +233,11 @@ export default function ColonneDocuments({
   // La pièce choisie, tant que l'on n'en a pas choisi une autre : celle de la maquette v2 (le Plan de pose) dès que le serveur
   // la sert (prête ou non : une pièce non prête s'ouvre avec son motif), sinon la première pièce prête, sinon la première.
   const [cleChoisie, setCleChoisie] = useState(null)
+  // L93K-1834-2 — l'Expert empile l'aperçu au-dessus des cartes : une carte du bas l'ouvrait hors de la vue.
+  const section = useRef(null)
+  useEffect(() => {
+    if (apercuEnVue && cleChoisie) amenerDansLaVue(section.current?.querySelector('.cdoc-apercu-col'), 'nearest')
+  }, [apercuEnVue, cleChoisie])
   const choisie = cartes.find((c) => c.cle === cleChoisie) ?? cartes.find((c) => c.cle === CARTE_PAR_DEFAUT)
     ?? cartes.find((c) => c.disponible) ?? cartes[0] ?? null
   const note = (
@@ -246,7 +251,7 @@ export default function ColonneDocuments({
     </div>
   )
   return (
-    <section data-testid="cal-docs-liste" aria-labelledby="cdoc-docs-titre" className="cdoc-docs">
+    <section ref={section} data-testid="cal-docs-liste" aria-labelledby="cdoc-docs-titre" className="cdoc-docs">
       <div className="cdoc-docs-tete">
         <h2 id="cdoc-docs-titre" className="cdoc-titre">Documents du projet</h2>
         {quand ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée ${quand}.`}</span> : null}

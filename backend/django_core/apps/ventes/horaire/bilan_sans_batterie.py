@@ -298,6 +298,7 @@ def supposition_journee_moyenne(resultat):
     tourne sur douze journées moyennes le DIT (``[supposition]``), ``[]`` sinon."""
     bloc = resultat.etude_params.get('etude_horaire')
     if resultat.marche != 'residentiel' or resultat.pose_a_produire is None or not isinstance(bloc, dict) \
+            or getattr(resultat, 'deux_options', False) \
             or bloc.get('batterie_kwh_utile') or isinstance(bloc.get(CLE_BLOC_SANS), dict):
         return []
     motif = _dict(bloc.get(CLE_REFUS_SANS)).get('motif') or 'aucune simulation à jour au calepinage'

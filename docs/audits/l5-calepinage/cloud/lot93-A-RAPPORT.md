@@ -1,6 +1,67 @@
-À JUGER : tête de la branche. **J1-a construit : la tension par forte chaleur se juge à la pose réelle. Avant la mise en production, le fondateur doit voir la liste (commande plus bas).** J1-b : rien touché. J1-c et J3 : réponses écrites, rien construit. Aucune base réelle lue.
+À JUGER : tête de la branche. **L1 à L5 traités ; L1, qui retenait ACAL2148, est corrigé à la cause.** L1, L2 et L93F-20 restent à revoir sur tes dossiers : je n'ai ni 1033, ni 1023, ni 1021 ici. J1-a, J1-c et le plan de J3 étaient déjà poussés, plus bas.
 
-**Aucun chiffre servi à un client ne change** (PDF du devis, page client, envoyés ou signés). J1-a change un contrôle de l'équipe et le rapport d'étude, si on le redemande.
+**Aucun chiffre servi à un client ne change** (PDF du devis, page client, envoyés ou signés). L2 change ce que l'ÉDITEUR affiche, pour qu'il dise le chiffre du PDF.
+
+**Geste du fondateur, à faire avant la mise en production :** voir la liste de J1-a (commande plus bas).
+
+## L1 (L93K-1, ACAL2148) : la tuile qui ne finissait pas
+
+**Cause, ANTÉRIEURE (sur `main` depuis `e945cd8764`, 25/12) : la simulation du calepinage était relue, pas recalculée, 27 fois de trop.** Quand l'option vendue n'a pas la taille de la pose (5 panneaux pour une pose de 8), l'aperçu juge chaque taille sur la production du devis ouvert, et chaque jugement republiait tout le résultat du calepinage. L'aperçu calculait aussi deux dimensionnements de comparaison qu'aucun écran ne lit.
+
+| Un aperçu, 189 produits, ma machine au repos | Avant | Après |
+|---|---|---|
+| Option à 5 panneaux | 5,2 s · 550 requêtes · 28 lectures du calepinage | **1,9 s · 154 · 2** |
+| Option à 8 panneaux | 4,0 s · 259 · 6 | 2,4 s · 209 · 5 |
+| Aperçu libre, demandé d'abord | 5,5 s · 308 · 5 | 4,3 s · 258 · 4 |
+
+- **Correctif :** dans un aperçu, qui n'écrit rien, la simulation et la production servie sont lues une fois. Les dimensionnements de comparaison restent dans la version rangée. Le délai de 60 s n'a pas bougé.
+- **Chiffres identiques :** la tuile et le tableau disent 7 632 avant et après sur mon dossier d'essai.
+- **Non prouvé ici :** le temps sur ta copie chargée. Le même rapport donnerait 30 à 55 s au lieu de 85 à 147 : c'est une estimation, à mesurer sur 1033, 5 ouvertures.
+
+## L2 (L93K-4) : 5 550 à l'éditeur, 5 814 au PDF
+
+**Défaut de l'éditeur seul, ANTÉRIEUR ; le PDF est juste.** Les deux méthodes sont celles de J3, mais ce n'est pas le cas que J3 reporte : ce devis n'a qu'une option, et D-ACAL-324 l'aligne déjà. L'éditeur prenait l'option « sans » d'une conception à DEUX options, qui garde les journées types, parce que son nombre de panneaux et son matériel étaient les mêmes.
+
+- **Correctif :** pour un devis « sans batterie » seul, l'éditeur demande le calcul de ce devis et lit la simulation, comme le PDF.
+- **Le même défaut à l'envers, corrigé aussi :** sur un devis à deux options, la tuile « sans batterie » aurait reçu 5 814 alors que son PDF dit 5 538 (ta remarque sur 1033). Elle dit maintenant le chiffre de son document, jusqu'au lot de J3.
+- **À rejouer :** 1023, attendu 5 814 et 7,4 ans ; 1033, attendu 5 538 pour « sans ». L'attente avant ce chiffre dit « calcul en cours… ».
+
+## L3 : quatre points
+
+| Point | Origine | Résultat |
+|---|---|---|
+| L93F-20, devis 1021 | ANTÉRIEUR | Même cause que L1 d'après ta fiche, même correctif. **Non rejoué** |
+| L93F-13, devis envoyé à jour | ANTÉRIEUR | « Devis à jour · DEV-… » en haut et en bas, comme sur un brouillon, quand la liste lue en entier ne demande rien. « Resynchroniser » reste en lien et interroge toujours le serveur |
+| L93K-2, « Rien à changer » qui reste | ANTÉRIEUR | La phrase s'efface dès que la pose est retouchée, ou enregistrée depuis une autre étape |
+| L93K-3, « Devis lié » sur 5 lignes | ANTÉRIEUR | La ligne ne s'affiche plus quand « Devis à jour · DEV-… » dit déjà le numéro |
+
+## L4 (ACAL1834) : Expert, étape Documents
+
+- **« Documents » amène aux documents.** Le bloc de l'étape passe devant les outils du toit et de la pose, comme à l'étape Résultats, et le clic au rail amène aux cartes. ANTÉRIEUR.
+- **L'aperçu vient dans la vue** quand on choisit une carte du bas. INTRODUIT par `b2b81cfb6d` (les cartes en Expert).
+- **CO₂ :** la phrase et son lien ne sont plus que sur la carte du rapport.
+- **« Rendu 3D » :** bouton « Télécharger », ou la raison quand il n'y en a pas. ANTÉRIEUR.
+- **Rapport en anglais, page 3 :** 17 phrases fixes traduites (contrôles électriques, écart avec PVGIS, autoconsommation) ; un test les compare à leur source. ANTÉRIEUR. **Reste en français ailleurs dans ce rapport :** le détail mesuré des contrôles électriques et les motifs composés avec des nombres.
+- `VERSION_RENDU` passe à 17. Le rapport français ne change pas de texte, mais tout rapport déjà remis se dira « à refaire » une fois. Le PDF du devis et la page client ne sont pas touchés.
+
+## L5 : les quatre tests rouges du lot 94
+
+Tous corrigés sur ma tête par `9f4bc574db`. Cause : `fc2a5cbf69` (ACAL2181) écrit exprès le bouton et le motif du haut en deux morceaux ; seuls les tests étaient en retard.
+1. `ToitureDesign.golden`, mode devis : balisage du bouton du haut mis à jour.
+2. `ToitureDesign.golden`, mode calepinage : idem.
+3. `ToitureDesign.acalReviserLectureSeule`, accepté, franchissable faux : la phrase entière est lue dans le bandeau.
+4. Le même, franchissable vrai : idem.
+
+## Effet sur les devis envoyés ou signés, L1 à L5
+
+PDF et page client : rien. À l'écran de l'équipe, un devis envoyé à une option montre dans l'éditeur le chiffre de son PDF, et l'atelier dit « Devis à jour » quand c'est vrai. Aucun chiffre rangé n'est réécrit.
+
+**Tests, L1 à L5 :** chaque correctif a son test, rouge sans lui et vert avec (L93F-20 excepté, couvert par celui de L1). 
+
+- **Serveur :** environ 1 400 tests joués autour de l'aperçu, de la conception et du rapport : tous verts, après deux faux objets de test complétés. Le premier (`test_pvuni_verite_unique_calepinage.py`) venait de L2, sur `377938ca5e` ; il vérifie maintenant aussi le cas à deux options. Le second (`test_classification_parite.py`, un ratio DC/AC) venait de mon commit `f6f08dee5f` (L93F-15). Aucun code de produit touché pour les deux.
+- **Écran :** `src/pages/ventes`, `src/features/ventes` et `src/api` : 2 117 verts et les 4 rouges de L5, verts depuis. Tout `calepinage` : 4 604 sur 4 604. Lint et 180 tests d'API verts.
+- **Non joué :** Playwright, et la suite serveur entière. La relance de 85 modules autour de J1-a a été coupée sans résultat : n'en tirer aucune conclusion.
+- Trois fichiers de test étaient au mur des 2 000 lignes : quelques tests ont changé de fichier, sans changer de contenu (la garde des commandes `lister_*` est dans `test_acal_multi_pans.py`).
 
 ## J1-a (D-ACAL-414) : la tension par forte chaleur, à la pose réelle
 
@@ -156,7 +217,7 @@ etat_atteint: True ; libelles_attendus: 29 ; trouvés: 28
 10. **Tests et liste :** brouillon aligné, envoyé et signé identiques au centime ; puis une liste en lecture seule des brouillons qui changent, avant la production.
 
 ## Reste ouvert
-- **4 tests d'écran rouges, déjà présents sur `lot94/fiches-relecteurs`** (rejoués là : 4 rouges ; à `7b72a41575`, avant ces fusions : 12 verts). `ToitureDesign.golden.test.jsx` (2) : le bouton du haut a un nouveau balisage (`cal-libelle-suite`), venu de `fc2a5cbf69`. `ToitureDesign.acalReviserLectureSeule.test.jsx` (2, ACAL351) : même commit (`MotifAuRepos`), la phrase « Devis accepté : lecture seule » est maintenant coupée en deux éléments ; elle est toujours écrite. Les deux tests sont à réaligner par qui a voulu ce balisage. Je n'y ai pas touché : c'est l'autre session. **La CI sera rouge tant que ce n'est pas tranché.**
+- 4 tests d'écran rouges venus de la fusion du lot 94 : corrigés, voir L5.
 - Le reste des tests d'écran de `calepinage`, `api` et `ventes` : 6 269 verts.
 - **`lot95/etude-ci-panneau-de-trop` n'est pas poussée.** Tu as écrit « oui », mais c'est à Reda que je l'avais demandé : mes règles m'interdisent de pousser une autre branche sans son accord. Elle n'existe que sur cette machine (`f59145ee29`).
 

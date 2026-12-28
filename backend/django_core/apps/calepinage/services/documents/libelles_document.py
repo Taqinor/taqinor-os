@@ -26,7 +26,8 @@ Ce qui n'est PAS traduit
   (décision fondateur 9 du 21/09/2026 : « l'arabe plus tard ») ;
 * les MOTIFS et avertissements rédigés par le moteur et par le contrat des
   sections restent dans leur langue d'origine (le français) : seuls les
-  titres, les en-têtes et les phrases fixes du gabarit sont traduits ;
+  titres, les en-têtes et les phrases fixes du gabarit sont traduits, et les
+  phrases fixes que la synthèse reprend du moteur (:data:`TEXTES_SERVIS`) ;
 * l'ATELIER reste en français (D10) — ce module ne concerne que les pièces.
 """
 from __future__ import annotations
@@ -34,7 +35,7 @@ from __future__ import annotations
 __all__ = [
     'LANGUES_SERVIES', 'LANGUE_DE_REPLI', 'LIBELLES', 'LibelleInconnu',
     'libelle', 'langue_servie', 'resolution_langue', 'langue_du_document',
-    'libelles_de_garde', 'non_calcule',
+    'libelles_de_garde', 'non_calcule', 'texte_servi',
 ]
 
 #: Les langues RÉELLEMENT servies par les documents du module.
@@ -689,6 +690,43 @@ def libelle(code, langue='fr'):
             "des libellés de document, en français ET en anglais." % code
         ) from None
     return entree[langue_servie(langue)]
+
+
+#: L93K-1834-4 — les phrases FIXES servies par le moteur que la synthèse du rapport reprend, en anglais : les contrôles
+#: électriques, ceux de l'écran, l'absence d'écart avec PVGIS, l'autoconsommation. Un test les compare à leur source.
+TEXTES_SERVIS = {
+    "Voc à froid sous la tension maximale admissible de l'onduleur":
+        "Cold-weather Voc below the inverter's maximum input voltage",
+    'Vmp à froid dans le haut de la plage MPPT': 'Cold-weather Vmp below the top of the MPPT range',
+    'Vmp à chaud au-dessus du bas de la plage MPPT': 'Hot-weather Vmp above the bottom of the MPPT range',
+    'Courant par entrée MPPT sous le courant admissible': 'Current per MPPT input below the allowed current',
+    'Ratio DC/AC face à la borne du devis ou de la société': 'DC/AC ratio against the quote or company limit',
+    'Courant des panneaux face à l’entrée de l’onduleur': 'Panel current against the inverter input',
+    'Tension des chaînes par grand froid': 'String voltage in very cold weather',
+    'Tension des chaînes par forte chaleur': 'String voltage in very hot weather',
+    'Une seule orientation par entrée': 'A single orientation per input',
+    'Chutes de tension des câbles': 'Cable voltage drops',
+    'Terre et protections': 'Earthing and protection',
+    "Aucune simulation lancée : aucun écart n'a été mesuré contre PVcalc.":
+        'No simulation run: no difference was measured against PVcalc.',
+    "Écart non mesuré : la série météo a été déposée, PVGIS n'a pas calculé la même installation.":
+        'Difference not measured: the weather series was uploaded, PVGIS did not compute the same installation.',
+    "Écart non mesuré : l'installation compte plusieurs orientations, PVcalc n'en décrit qu'une.":
+        'Difference not measured: the installation has several orientations, PVcalc describes only one.',
+    'Écart non mesuré : le délai de la simulation était atteint avant la réponse de PVcalc.':
+        'Difference not measured: the simulation time limit was reached before PVcalc replied.',
+    "Écart non mesuré : PVcalc n'a pas répondu, ou une donnée de la demande manque.":
+        'Difference not measured: PVcalc did not reply, or an input is missing.',
+    "L'autoconsommation n'est pas calculée : saisissez la consommation, ou relancez la simulation si elle l'est déjà.":
+        'Self-consumption is not calculated: enter the consumption, or run the simulation again if already entered.',
+}
+
+
+def texte_servi(texte, langue='fr'):
+    """La phrase FIXE servie par le moteur, dans la langue du document ; une phrase inconnue est rendue telle."""
+    if langue_servie(langue) != 'en':
+        return texte
+    return TEXTES_SERVIS.get(texte, texte)
 
 
 #: Le genre et le nombre des libellés dont une valeur peut s'imprimer « non

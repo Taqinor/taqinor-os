@@ -174,10 +174,9 @@ def _inventaire_des_sorties(calepinage):
                'export.xlsx/', dessinable, motif_geometrie),
         entree('tableur_csv', 'Modules, chaînes et nomenclature (CSV)', 'csv',
                'export.csv/', dessinable, motif_geometrie),
-        # Le rendu 3D n'a pas d'endpoint propre : son URL PRÉSIGNÉE voyage
-        # dans l'agrégat de détail (clé ``image``). Annoncer ici une route
-        # ``image/`` qui n'existe pas serait l'incident PACT10 reproduit.
-        entree('image_3d', 'Rendu 3D de la toiture', 'png', '',
+        # L93K-1834-3 — le rendu 3D se télécharge par la route qui sert ses octets (ACAL200) : sans elle, la ligne
+        # n'avait ni bouton ni raison.
+        entree('image_3d', 'Rendu 3D de la toiture', 'png', 'roof-image/fichier/',
                bool(calepinage.roof_image), SANS_IMAGE),
         entree('pack_technique', 'Dossier technique (pièces fusionnées)',
                'pdf', 'pack-technique/', dessinable and a_resultat,
