@@ -185,6 +185,12 @@ function placePourLaConsigne(coque, prise, suivre) {
   return Math.max(prise, Math.ceil(r.top + (expert ? Math.max(r.height, CONSIGNE_TROIS_LIGNES_PX) : r.height) + ECART_PX - corps.top))
 }
 
+/* ACAL1347 — pendant un glissé de panneaux, la carte réécrit à chaque mouvement la cause du refus, la note de la disposition et la bulle de
+   survol (souvent `hidden` à l'identique) : l'écran remesurait tout son placement, de force, 6 à 11 ms par image. */
+const TEXTES_DU_GESTE = '#rp9-glisse-cause, #rp9-layout-note, .rp11-ombrage-bulle'
+const changeLePlacement = ({ type, target, attributeName, oldValue }) => !(target.closest ? target : target.parentElement)?.closest(TEXTES_DU_GESTE)
+  && (type !== 'attributes' || target.getAttribute(attributeName) !== oldValue)
+
 function usePlacementTelephone(ref) {
   useEffect(() => {
     const coque = ref.current?.closest?.('.cal-coque')
@@ -324,9 +330,14 @@ function usePlacementTelephone(ref) {
     // dans l'image suivante, le premier rendu montrait l'ancien placement (WebKit, CI 50581441999 : légende ∩ lecteur 7 840 px²).
     const maintenant = () => { window.cancelAnimationFrame(image); mesurer() }
     const mutation = typeof MutationObserver === 'function'
-      ? new MutationObserver((lues) => { regarder(); if (lues.some((m) => m.type === 'attributes')) maintenant(); else planifier() }) : null
+      ? new MutationObserver((lues) => {
+        const vraies = lues.filter(changeLePlacement)
+        if (!vraies.length) return
+        regarder()
+        if (vraies.some((m) => m.type === 'attributes')) maintenant(); else planifier()
+      }) : null
     mutation?.observe(coque, {
-      childList: true, subtree: true, characterData: true, attributes: true,
+      childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true,
       attributeFilter: ['hidden', 'data-plein-ecran', 'data-etape', 'data-ouvert', 'data-masque', 'data-avance', 'data-sans-toit', 'data-contredit', 'data-presentation', 'data-deplie'],
     })
     window.addEventListener('resize', sur)

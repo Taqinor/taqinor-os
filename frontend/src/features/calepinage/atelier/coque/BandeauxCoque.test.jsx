@@ -368,6 +368,23 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : jamais à 390 × 664
   })
 
+  it('ACAL1347 — pendant un glissé, les textes du geste et un attribut réécrit à l’identique ne remesurent rien ; un état qui change, si', async () => {
+    telephone(true)
+    const t = monterCoque()
+    const bulle = Object.assign(document.createElement('div'), { id: 'rp9-glisse-cause', hidden: true })
+    const autre = Object.assign(document.createElement('div'), { hidden: true })
+    t.scene.append(bulle, autre)
+    const image = () => act(() => new Promise((fini) => { requestAnimationFrame(() => requestAnimationFrame(fini)) }))
+    await image()
+    const lire = vi.spyOn(t.scene, 'getBoundingClientRect')
+    for (let i = 0; i < 5; i += 1) { autre.hidden = true; bulle.hidden = false; bulle.textContent = `Ici : rive ${i} cm`; bulle.hidden = true }
+    await image()
+    expect(lire).not.toHaveBeenCalled()
+    autre.hidden = false
+    await image()
+    expect(lire).toHaveBeenCalled()
+  })
+
   it('390 × 664 avec brouillon (128 px) : la pastille cède sa bande (0 px), les chiffres sont masqués, la barre reste', () => {
     telephone(true)
     const t = monterCoque({ brouillon: true })

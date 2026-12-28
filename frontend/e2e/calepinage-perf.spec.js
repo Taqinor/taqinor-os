@@ -65,7 +65,26 @@ test.beforeEach(async ({ page, context }) => {
 
 // ACAL1347 — la charge du banc est écrite AVEC chaque mesure (charge moyenne sur 1 min rapportée aux cœurs) : une
 // pire interaction au-dessus du plafond sur un poste chargé se lit comme telle, jamais comme un verdict sur le code.
-const chargeBanc = () => `banc : charge ${loadavg()[0].toFixed(2)} sur ${cpus().length} cœurs`
+// Windows ne tient pas de charge moyenne (`loadavg()` y vaut toujours 0) : le relevé le dit, jamais « 0.00 ».
+const chargeBanc = () => `banc : ${loadavg()[0] > 0 ? `charge ${loadavg()[0].toFixed(2)}` : 'charge non mesurable'} sur ${cpus().length} cœurs`
+
+/** Une image de la carte SANS aucun geste (médiane de 9, pixel relu : le dessin est fini). Une interaction attend l'image en cours, puis la
+ *  suivante : sans carte graphique (rendu logiciel), ces deux images font l'essentiel de la mesure. */
+const imageSeule = (page) => page.evaluate(async () => {
+  const m = window.__carte440()
+  const gl = m.getCanvas().getContext('webgl2') || m.getCanvas().getContext('webgl')
+  const durees = []
+  for (let i = 0; i < 9; i += 1) {
+    const debut = performance.now()
+    const rendue = new Promise((fini) => { m.once('render', fini) })
+    m.triggerRepaint()
+    await rendue
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    durees.push(performance.now() - debut)
+  }
+  const infos = gl.getExtension('WEBGL_debug_renderer_info')
+  return `image seule ${Math.round(durees.sort((a, b) => a - b)[4])} ms, rendu « ${gl.getParameter(infos ? infos.UNMASKED_RENDERER_WEBGL : gl.RENDERER)} »`
+})
 
 function consigner(nom, valeur, cible) {
   const ligne = `${nom} = ${valeur} ms (${cible} ; ${chargeBanc()})`
@@ -223,9 +242,10 @@ test('ACAL440: glissé de panneaux sur 500 modules — pire interaction sous le 
   const mesures = []
   for (let i = 0; i < NB_MESURES; i += 1) mesures.push(await mesurerGlisse(page, id))
   const pire = mediane(mesures)
-  consigner(`Atelier 500 modules (${VERSION}) — pire interaction, médiane de ${NB_MESURES} (${mesures.join(' / ')})`, pire,
+  const image = await imageSeule(page)
+  consigner(`Atelier 500 modules (${VERSION}) — pire interaction, médiane de ${NB_MESURES} (${mesures.join(' / ')} ; ${image})`, pire,
     `plafond ${PLAFOND} ms, ${process.env.CI ? 'CI = seuil mauvais' : 'local = seuil bon'} de vitals.js`)
-  expect(pire, `la médiane des pires interactions (${mesures.join(', ')} ms ; ${chargeBanc()}) reste sous le plafond`).toBeLessThanOrEqual(PLAFOND)
+  expect(pire, `la médiane des pires interactions (${mesures.join(', ')} ms ; ${chargeBanc()}) reste sous le plafond ; ${image}`).toBeLessThanOrEqual(PLAFOND)
   // ACAL1758 — la limite MESURÉE (calepinage-perf.limite.json) : un glissé plus lent qu'elle échoue en la nommant.
   const tracee = existsSync(LIMITE) ? JSON.parse(readFileSync(LIMITE, 'utf8')).mesures.find((m) => m.modules === NB) : null
   if (tracee) expect(pire, `${NB} modules : médiane ${pire} ms (${mesures.join(', ')}), au-dessus de la limite ${tracee.limite_ms} ms de calepinage-perf.limite.json`)
