@@ -466,7 +466,7 @@
 @media (max-width: 768px) {
   .lv-table.data-table tr.lv-row { padding: 0; border-left-width: 1px; }
   .lv-table.data-table td.lv-tl-cellule { display: block; padding: 0; text-align: left; }
-  .lv-tl { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px 8px 12px; }
+  .lv-tl { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 2px 8px 8px; }
   .lv-tl-rond { position: relative; display: inline-flex; flex: none; }
   /* La case couvre le rond : cible de 44 px, visible une fois cochée. */
   .lv-wrap .lv-tl-rond > button {
@@ -489,7 +489,8 @@
     color: var(--nuit-texte);
   }
   .lv-tl-texte { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
-  .lv-tl-gestes { display: flex; flex: none; flex-direction: column; align-items: flex-end; margin-block: -6px; }
+  .lv-tl-gestes { display: flex; flex: none; align-items: center; margin-right: -2px; }
+  .lv-wrap .lv-tl-gestes button[aria-label="Actions du lead"] { width: 44px; height: 44px; }
   .lv-wrap .lv-table .lv-tl .lv-lead-name {
     display: block;
     max-width: 100%;
@@ -502,7 +503,7 @@
     white-space: nowrap;
   }
   .lv-tl .lv-quoi { gap: 7px; margin: 2px 0; font-size: var(--t-13); line-height: 18px; white-space: nowrap; }
-  .lv-tl .lv-quoi-rappel { display: flex; white-space: normal; }
+  .lv-tl .lv-quoi-rappel { display: flex; column-gap: 6px; white-space: normal; }
   .lv-tl .lv-etat + .lv-quoi-action { margin-left: -2px; }
   .lv-tl .sg-jr + .lv-quoi-action { color: var(--texte-1); }
   table .lv-tl span.sg-jr { min-width: 36px; height: 20px; padding: 0 6px; background: var(--retard-fond); }
@@ -535,6 +536,7 @@
   }
   .lv-wrap .lv-tl-etape .ie-input { min-height: 44px; margin: -14px 0; font-size: var(--t-16); }
   .lv-tl .lv-lead-contact { display: flex; flex: none; gap: 8px; margin: 0; }
+  .lv-tl .lv-tl-gestes .lv-lead-contact { gap: 0; }
   .lv-wrap .lv-tl .lv-lead-contact > * {
     display: inline-flex;
     align-items: center;

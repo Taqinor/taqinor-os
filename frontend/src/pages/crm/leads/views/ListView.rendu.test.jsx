@@ -1209,16 +1209,24 @@ describe('ListView — « Colonnes » au téléphone', () => {
     expect(proposees).toEqual(['Actions'])
   })
 
-  it('sans rien cocher, la ligne porte « Marquer perdu » et le menu « ⋯ », avec WhatsApp et Appeler', async () => {
+  it('sans rien cocher, la ligne porte WhatsApp, Appeler et « ⋯ » sur un seul rang ; la croix est dans le menu', async () => {
     const user = userEvent.setup()
-    rendre([lead(1, { telephone: '0600000000', whatsapp: '0600000000' })], { onMarkPerdu: vi.fn() })
+    const onMarkPerdu = vi.fn(() => Promise.resolve())
+    rendre([lead(1, { telephone: '0600000000', whatsapp: '0600000000' })], { onMarkPerdu })
     const [ligne] = lignes()
-    expect(within(ligne).getByRole('button', { name: 'Marquer perdu' })).toBeInTheDocument()
-    expect(within(ligne).getByRole('link', { name: /WhatsApp/ })).toBeInTheDocument()
-    expect(within(ligne).getByRole('link', { name: /Appeler/ })).toBeInTheDocument()
-    await user.click(within(ligne).getByRole('button', { name: 'Actions du lead' }))
+    const menu = within(ligne).getByRole('button', { name: 'Actions du lead' })
+    const rang = menu.closest('.lv-tl-gestes')
+    expect(within(rang).getByRole('link', { name: /WhatsApp/ })).toBeInTheDocument()
+    expect(within(rang).getByRole('link', { name: /Appeler/ })).toBeInTheDocument()
+    expect(within(ligne).queryByRole('button', { name: 'Marquer perdu' })).toBeNull()
+    await user.click(menu)
     expect(screen.getByRole('menuitem', { name: '⚡ Devis auto' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Archiver' })).toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: '✗ Marquer perdu' }))
+    expect(await screen.findByPlaceholderText('Motif de perte')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByPlaceholderText('Motif de perte')).toBeNull()
+    expect(onMarkPerdu).not.toHaveBeenCalled()
   })
 
   it('la personne qui masque « Actions » retrouve son choix', async () => {

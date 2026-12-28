@@ -1,5 +1,5 @@
 // Ligne du tableau des leads et ses cellules (colonnes : colonnesLeads.js).
-import { Fragment, memo } from 'react'
+import { Fragment, memo, useState } from 'react'
 import {
   Archive, ArchiveRestore, MoreHorizontal, Phone, PhoneCall, MessageCircle, MessageCircleOff, Zap,
 } from 'lucide-react'
@@ -382,23 +382,25 @@ function MenuLead({
   lead, perdu, onMarkPerdu, onOpenLead, onOpenInsights, onAutoQuote, onRestore,
   onArchive, onDelete, canDelete, busy, isMobile,
 }) {
+  // Au téléphone la croix vit dans « ⋯ » : la popover s'ouvre alors de là.
+  const [perduOuvert, setPerduOuvert] = useState(false)
+  const perdable = !perdu && Boolean(onMarkPerdu)
   return (
       <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '6px' : '2px' }}>
-      {/* VX223 — « ✗ Perdu » : action à 2 clics toujours visible sur
-          la ligne (pas enfouie dans le menu « ⋯ » mobile — le
-          geste le plus fréquent du quotidien commercial). Absente
-          si déjà perdu. */}
+      {/* VX223 — « ✗ Perdu » : action à 2 clics sur la ligne à
+          l'ordinateur ; au téléphone elle est dans « ⋯ » (décision du
+          fondateur, une seule ligne de gestes). Absente si déjà perdu. */}
       {/* LB21(fold) — le mini-flux « Marquer perdu » vit dans le composant
           PARTAGÉ PerduPopover (LB15) : une seule implémentation carte+liste,
           état interne (motifs lazy, busy, rejet garde la popover ouverte). */}
-      {!perdu && onMarkPerdu && (
+      {perdable && !isMobile && (
         <PerduPopover
           lead={lead}
           onMarkPerdu={onMarkPerdu}
           idPrefix="lv"
           align="start"
           trigger={(
-            <IconButton label="Marquer perdu" variant="ghost" size="icon" className={isMobile ? 'size-8' : 'size-6'}>
+            <IconButton label="Marquer perdu" variant="ghost" size="icon" className="size-6">
               ✗
             </IconButton>
           )}
@@ -477,10 +479,37 @@ function MenuLead({
                   </DropdownMenuItem>
                 </Fragment>
               ))}
+              {isMobile && perdable && (
+                // Ouverture différée d'un frame : la fermeture du menu ne
+                // referme pas aussitôt la popover.
+                <DropdownMenuItem
+                  destructive
+                  onSelect={() => requestAnimationFrame(() => setPerduOuvert(true))}
+                >
+                  ✗ Marquer perdu
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )
-        if (isMobile) return menu
+        if (isMobile) {
+          return (
+            <>
+              {menu}
+              {perdable && (
+                <PerduPopover
+                  lead={lead}
+                  onMarkPerdu={onMarkPerdu}
+                  idPrefix="lv"
+                  align="end"
+                  open={perduOuvert}
+                  onOpenChange={setPerduOuvert}
+                  anchor={<span aria-hidden="true" />}
+                />
+              )}
+            </>
+          )
+        }
         return (
           <div className="actions-cell">
             {enIcones.map((a) => (
@@ -514,7 +543,7 @@ export function CelluleActions(ligne) {
 }
 
 // L5F-179 — au téléphone, une ligne = rond, nom, prochaine action,
-// « ville · étape », WhatsApp et Appeler. Le rond coche le lead ; le menu « ⋯ »
+// « ville · étape », puis WhatsApp, Appeler et « ⋯ » côte à côte. Le rond coche le lead ; le menu « ⋯ »
 // suit la colonne « Actions » choisie.
 function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
   const { lead, perdu, onOpenLead, armCallNudgeFor } = ligne
@@ -552,7 +581,6 @@ function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
         </div>
       </div>
       {menu ? (
-        // Deux étages : le texte de la ligne garde sa largeur.
         <div className="lv-tl-gestes">
           {contacts}
           <span onClick={(e) => e.stopPropagation()}><MenuLead {...ligne} /></span>
