@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { initState } from './draftCore'
 import SectionsPane from './SectionsPane'
 import { nettoyerSectionsPane, sectionsPaneBase } from '../../../test/sectionsPaneSetup'
@@ -126,5 +126,75 @@ describe('AGR416 — repli des sections résidentielles d’un lead agricole', (
     localStorage.setItem('taqinor.lw.collapsed', JSON.stringify({ toiture: false }))
     render(<SectionsPane state={etatPour({})} {...base} />)
     expect(ouvertes().some((t) => t.includes('Toiture & site'))).toBe(true)
+  })
+})
+
+/* Le surlignage suit la section affichée. jsdom ne met rien en page : chaque
+   test POSE la géométrie (rail collant de 45 px, sections à des hauteurs
+   choisies) ; l'ancrage visuel réel reste à vérifier à l'écran. */
+describe('rail des sections — le repère surligné', () => {
+  const rect = (top, hauteur) => () => ({
+    top, bottom: top + hauteur, height: hauteur, left: 0, right: 0, width: 0, x: 0, y: top,
+  })
+  const monter = () => {
+    const { container } = render(<SectionsPane state={etat(leadVide)} {...base} />)
+    const box = container.querySelector('.lw-center')
+    const nav = box.querySelector('.lw-secnav')
+    nav.getBoundingClientRect = rect(0, 45)
+    const todo = box.querySelector('.lw-todo')
+    if (todo) todo.getBoundingClientRect = rect(45, 0)
+    const sections = [...box.querySelectorAll('[data-nav-id]')]
+    const reperes = [...nav.querySelectorAll('button')]
+    return { box, sections, reperes }
+  }
+  // Pose les sections de 45 px (repliées) à partir de la section `rang`, posée `decalage` px sous le rail.
+  const poser = (sections, rang, decalage = 0) => sections.forEach((el, i) => {
+    el.getBoundingClientRect = rect(45 + decalage + (i - rang) * 45, 45)
+  })
+  const surligne = () => screen.getByRole('navigation', { name: 'Sections du lead' })
+    .querySelector('[aria-current="true"]').textContent
+  const defiler = async (box) => {
+    fireEvent.scroll(box)
+    await new Promise((fin) => requestAnimationFrame(() => requestAnimationFrame(fin)))
+  }
+
+  it('clic sur chaque repère : c’est LUI qui est surligné après le défilement, pas son voisin', async () => {
+    const { box, sections, reperes } = monter()
+    for (let i = 0; i < reperes.length; i += 1) {
+      fireEvent.click(reperes[i])
+      // Arrivée en haut : la section cible est passée sous le rail, ses voisines courtes suivent juste en dessous.
+      poser(sections, i, -40)
+      await defiler(box)
+      expect(surligne()).toBe(reperes[i].textContent)
+    }
+  })
+
+  it('défilement à la main : une section courte n’est pas doublée par la suivante', async () => {
+    const { box, sections, reperes } = monter()
+    poser(sections, 1)
+    await defiler(box)
+    await waitFor(() => expect(surligne()).toBe(reperes[1].textContent))
+  })
+
+  it('un geste (molette) rend la main à la géométrie après un clic', async () => {
+    const { box, sections, reperes } = monter()
+    fireEvent.click(reperes[1])
+    fireEvent.wheel(box)
+    poser(sections, 3)
+    await defiler(box)
+    await waitFor(() => expect(surligne()).toBe(reperes[3].textContent))
+  })
+
+  it('tout en bas du défilement, la dernière section est surlignée', async () => {
+    const { box, sections, reperes } = monter()
+    Object.defineProperties(box, {
+      scrollHeight: { configurable: true, value: 1000 },
+      clientHeight: { configurable: true, value: 600 },
+      scrollTop: { configurable: true, value: 400 },
+    })
+    // Les quatre dernières sont visibles ensemble : la dernière reste loin sous le rail.
+    poser(sections, sections.length - 4)
+    await defiler(box)
+    await waitFor(() => expect(surligne()).toBe(reperes[reperes.length - 1].textContent))
   })
 })

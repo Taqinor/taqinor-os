@@ -8,7 +8,7 @@ import {
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { TableauLignes } from '../../ui/TableauDefilant'
-import { fuseauMaroc } from '../../lib/dateLocale'
+import { dateHeureCasa } from '../../features/crm/relances/datesSuivi'
 
 /* ============================================================================
    MRY33 — Cockpit (rôles responsable/admin) : « Anciens leads à placer dans
@@ -50,19 +50,6 @@ const LIBELLE_IGNORE = {
 }
 const TON_IGNORE = { devis_accepte_non_signe: 'warning' }
 
-// `prochaine_le` (ISO, fuseau posé par le serveur) → « JJ/MM HH:MM » Casablanca
-// EXPLICITE (jamais le fuseau du navigateur — même trick que `heureDue` de
-// `features/crm/relances/RelanceEtapeRow.jsx`).
-function heureCasa(iso) {
-  if (!iso) return null
-  const t = new Date(iso).getTime()
-  if (Number.isNaN(t)) return null
-  return new Intl.DateTimeFormat('fr-FR', {
-    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-    timeZone: fuseauMaroc(t),
-  }).format(t)
-}
-
 // M de la confirmation « Appliquer » — somme des codes de décision DORMANTS
 // (Froid + réveil étalé, cf. `placement_anciens_leads.json`) — jamais les
 // codes contact/après-devis positionnés, qui ne changent pas l'étape.
@@ -91,8 +78,8 @@ export default function PlacementAnciensLeadsCard() {
   // final annonce ce total, jamais le seul dernier lot.
   const totalPlaceRef = useRef(0)
   // Choix du NOMBRE de leads à placer maintenant (décision fondateur
-  // 07/09/2026) : « Appliquer » ne déverse plus TOUT dans la file de Meryem —
-  // Reda ou elle dose le volume selon sa bande passante et les dossiers déjà
+  // 07/09/2026) : « Appliquer » ne déverse plus TOUT dans la file de la commerciale —
+  // le responsable ou elle dose le volume selon sa bande passante et les dossiers déjà
   // en cours. `budgetRef` = ce qui reste autorisé sur la séquence en cours
   // (décrémenté lot par lot, survit à « Reprendre »).
   const [nombreAPlacer, setNombreAPlacer] = useState('')
@@ -318,7 +305,7 @@ export default function PlacementAnciensLeadsCard() {
                     <span className="text-muted-foreground"> · {l.stage_libelle} · {l.jours} j</span>
                     <span className="block text-muted-foreground">
                       {l.cadence} — {l.prochaine_touche}
-                      {l.prochaine_le ? ` (${heureCasa(l.prochaine_le)})` : ''}
+                      {l.prochaine_le ? ` (${dateHeureCasa(l.prochaine_le)})` : ''}
                     </span>
                   </li>
                 ))}

@@ -24,6 +24,7 @@ import csv
 import io
 import json
 import pathlib
+import re
 from decimal import Decimal
 from html import escape
 from types import SimpleNamespace
@@ -43,6 +44,7 @@ from apps.calepinage.services.ecart_devis import (
     MENTION_ECART_DEVIS, MENTION_ECART_DEVIS_BROUILLON, MOTIFS_ECART_DEVIS, _ecart_devis, _ecart_devis_et_motif,
     cles_ecart_devis,
 )
+from apps.calepinage.services.rapport import energie_kwh_fr
 from apps.calepinage.services.rapport.production import html_de_section
 from apps.ventes.models import Devis
 
@@ -283,6 +285,234 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertNotIn(self.client_a.nom, sortie.getvalue())
         touche.refresh_from_db()
         self.assertEqual(touche.roof_layout['zones'][0]['geometry']['solarAccess'], {'values': [0.9, 0.8]})
+
+    def test_acal2147_le_meme_nombre_a_la_fiche_au_devis_au_pdf_a_la_page_et_a_resultats(self):
+        """ACAL2147 (D-ACAL-310) — la production du rapport d'étude est LUE à chaque endroit qui la montre : Résultats,
+        liste des calepinages, rapport d'étude, fiche du devis, données et texte du PDF, page publique après l'envoi.
+        Un seul nombre, simulation complète ou non (pertes de la société non renseignées : le cas de la décision)."""
+        # 19 panneaux de 715 Wc = 13,585 kWc : le devis compte deux décimales, il imprimait 15 612 kWh.
+        for complete, watt in ((True, 710), (False, 710), (True, 715)):
+            with self.subTest(complete=complete, watt=watt):
+                lus = self._production_lue_partout(complete, watt)
+                self.assertEqual(lus, dict.fromkeys(lus, round(P50)))
+
+    def _production_lue_partout(self, complete, watt):
+        from rest_framework.test import APIClient
+
+        from apps.stock.models import Produit
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+        from apps.ventes.models import ShareLink
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.residential import render, renderer
+
+        def imprimes(html):
+            return {int(re.sub(r'\D', '', n)) for n in re.findall(
+                r'(\d{2}[\s\u202f\u00a0]\d{3})(?:\s|&nbsp;)*kWh\s*/\s*an', re.sub('<[^>]+>', ' ', html))}
+
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='DEV-202612-0%d%d' % (watt, complete),
+            statut='brouillon',
+            mode_installation='residentiel', etude_params={'scenario': SCENARIO_LES_DEUX})
+        for rang, (nom, quantite) in enumerate((
+                ('Panneau Canadian Solar %dW' % watt, 19), ('Onduleur réseau Huawei 10kW Triphasé', 1),
+                ('Onduleur hybride Deye 10kW Triphasé', 1), ('Batterie Deyness 10 kWh', 1))):
+            produit = Produit.objects.create(company=self.company, nom=nom, sku='A2147-%d-%d-%d' % (
+                watt, complete, rang), quantite_stock=50, prix_achat=Decimal('1'), prix_vente=Decimal('9000'))
+            devis.lignes.create(produit=produit, designation=nom, quantite=quantite, prix_unitaire=Decimal('9000'))
+        layout = copy.deepcopy(LAYOUT)
+        for zone in layout['zones']:  # 19 panneaux : 13,49 ou 13,585 kWc
+            modules = zone['geometry']['count']
+            zone['result'] = {'count': modules, 'kwc': modules * watt / 1000}
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            calepinage = Calepinage.objects.create(
+                company=self.company, client=self.client_a, devis=devis, titre='ACAL2147', roof_layout=layout)
+            depose = _simulation(resultat_calepinage(calepinage)['hash_entree'])
+            depose['production']['total'].update(kwc=19 * watt / 1000, complete=complete)
+            depose['production']['mensuel'] = [{'mois': m, 'p50_kwh': P50 / 12} for m in range(1, 13)]
+            Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
+            base = '/api/django/calepinage/calepinages/'
+            resultat = self.api.get('%s%s/resultat/' % (base, calepinage.pk)).json()
+            liste = {li['id']: li for li in self.api.get(base).json()['results']}
+            fiche = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()['comparaison_options']['roi']
+            donnees = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            pdf = imprimes(render.build_html(renderer._augment(donnees)))
+            calepinage.refresh_from_db()
+            rapport = html_de_section({'resultat': resultat_calepinage(calepinage), 'langue': 'fr'})
+            geler_document_engage(Devis.objects.get(pk=devis.pk), self.user, statut=Devis.Statut.ENVOYE)
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()
+        self.assertIn(energie_kwh_fr(P50), rapport)
+        self.assertTrue(pdf)
+        lus = {'résultats': round(resultat['production']['total']['p50_kwh']),
+               'liste des calepinages': liste[calepinage.pk]['production_kwh_an'],
+               'page publique': page['quote']['prod_kwh']}
+        lus.update({'fiche du devis ' + cle: fiche[cle] for cle in ('prod_kwh', 'prod_kwh_sans', 'prod_kwh_avec')})
+        lus.update({'données du PDF ' + cle: donnees[cle] for cle in ('prod_kwh', 'prod_kwh_sans', 'prod_kwh_avec')})
+        lus.update({'texte du PDF %d' % rang: nombre for rang, nombre in enumerate(sorted(pdf))})
+        # Douze barres arrondies au kWh : leur somme ne peut s'écarter que de l'arrondi (un demi par mois).
+        self.assertAlmostEqual(sum(page['monthly_production']), P50, delta=6)
+        return lus
+
+    def _deux_options_8_et_5(self):
+        """Devis résidentiel né à 8 panneaux sur sa pose simulée, puis passé en deux options (8 sans, 5 avec batterie) :
+        l'instant entre l'écriture des lignes et le recalcul des études. Rend ``(devis, lire)``."""
+        from apps.crm.models import Lead
+        from apps.stock.models import Produit
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.residential import render, renderer
+
+        lead = Lead.objects.create(company=self.company, nom='Essai', ville='Casablanca', facture_hiver=800,
+                                   ete_differente=False, type_installation='residentiel')
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, lead=lead, reference='DEV-202612-0777', statut='brouillon',
+            mode_installation='residentiel', etude_params={'scenario': 'Sans batterie'})
+        panneau, reseau, hybride, batterie = (Produit.objects.create(
+            company=self.company, nom=nom, sku='L93F18-%d' % rang, quantite_stock=50, prix_achat=Decimal('1'),
+            prix_vente=Decimal(prix)) for rang, (nom, prix) in enumerate((
+                ('Panneau Canadian Solar 710W', 1200), ('Onduleur réseau Huawei 5kW Monophasé', 11666),
+                ('Onduleur hybride Deye 5kW Monophasé', 14000), ('Batterie Dyness 5 kWh', 9000))))
+
+        def ecrire(*lignes):
+            devis.lignes.all().delete()
+            for produit, quantite, variante in lignes:
+                devis.lignes.create(produit=produit, designation=produit.nom, quantite=quantite,
+                                    prix_unitaire=produit.prix_vente, variante=variante)
+
+        ecrire((panneau, 8, ''), (reseau, 1, ''))
+        layout, reste = copy.deepcopy(LAYOUT), 8
+        for zone in layout['zones']:
+            zone['geometry']['count'] = modules = min(reste, zone['geometry']['count'])
+            zone['result'], reste = {'count': modules, 'kwc': modules * .71}, reste - modules
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=devis, lead_id=lead.pk, titre='L93F-18',
+            roof_layout=layout)
+        depose = _simulation(resultat_calepinage(calepinage)['hash_entree'])
+        depose['production']['total'].update(kwc=5.68, complete=True, p50_kwh=10289.0)
+        depose['production']['mensuel'] = [{'mois': m, 'p50_kwh': 10289 / 12} for m in range(1, 13)]
+        Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
+        rafraichir_etudes_du_devis(Devis.objects.get(pk=devis.pk), force=True)
+        devis.refresh_from_db()
+        Devis.objects.filter(pk=devis.pk).update(etude_params=dict(devis.etude_params, scenario=SCENARIO_LES_DEUX))
+        ecrire((panneau, 8, 'sans'), (panneau, 5, 'avec'), (reseau, 1, 'sans'), (hybride, 1, 'avec'),
+               (batterie, 1, 'avec'))
+
+        def lire():
+            servi = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()['comparaison_options']['roi']
+            donnees = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            texte = re.sub(r'(\s|&nbsp;)+', ' ', re.sub('<[^>]+>', ' ', render.build_html(renderer._augment(donnees))))
+            apercu = self.api.post('/api/django/ventes/conception/apercu/', {
+                'lead': lead.pk, 'calepinage': calepinage.pk, 'devis': devis.pk, 'entrees': {}, 'imposes': {
+                    'nb_panneaux': 5, 'panneau_produit_id': panneau.pk, 'onduleur_produit_id': hybride.pk,
+                    'batterie_produit_id': batterie.pk}}, format='json').json()
+            ligne = next(li for li in apercu['blocs']['dimensionnement']['tableau'] if li['panneaux'] == 5)
+            return servi, donnees, texte, {
+                'tuile': round(apercu['valeurs']['avec']['economies_annuelles']['valeur']),
+                'tableau': round(ligne['economie_avec_mad'] or ligne['stockage_refuse']['economie_mad'])}
+        return Devis.objects.get(pk=devis.pk), lire
+
+    def test_l93f18_une_seule_economie_par_option_stable_et_identique_partout(self):
+        """L93F-18 — option « avec batterie » à 5 panneaux d'une pose de 8 : la tuile et le tableau de l'éditeur, les
+        données servies, le PDF et la page du client disent la MÊME économie, avant comme après le recalcul des
+        études, et sur un devis envoyé avant que ce recalcul ait eu lieu (4 575, puis 7 736 sans aucun geste)."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lus = {}
+            for moment in ('avant recalcul', 'envoyé'):
+                servi, donnees, texte, editeur = lire()
+                lus.update({(moment, cle): valeur for cle, valeur in editeur.items()})
+                lus[moment, 'servi'], lus[moment, 'données du PDF'] = servi['eco_a_ann'], donnees['eco_a_ann']
+                self.assertEqual({int(re.sub(r'\D', '', n)) for n in re.findall(
+                    r'Économie calculée ≈ ([\d\s]+) MAD/an', texte)}, {servi['eco_s_ann'], servi['eco_a_ann']})
+                self.assertEqual(donnees['savings_model_avec'], 'horaire')
+                if moment == 'avant recalcul':
+                    geler_document_engage(devis, self.user, statut=Devis.Statut.ENVOYE)
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()
+        lus['page du client'], lus['page, par mois'] = page['quote']['eco_a_ann'], round(
+            sum(page['quote']['eco_a_monthly']))
+        self.assertEqual(lus, dict.fromkeys(lus, 7632))
+
+    def test_l93f19_deux_tailles_la_production_du_calepinage_ne_recouvre_pas_celle_de_l_autre_option(self):
+        """L93F-19 — « 8 · 5 panneaux » : la production venue du calepinage n'est pas une saisie qui vaut pour les
+        deux options ; les données servies et le PDF donnent celle de chacune. Une production SAISIE reste une."""
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lues = {}
+            for source in ('calepinage', 'saisie'):
+                etude = Devis.objects.get(pk=devis.pk).etude_params
+                Devis.objects.filter(pk=devis.pk).update(
+                    etude_params=dict(etude, production_annuelle=10289, production_source=source))
+                servi, _donnees, texte, _editeur = lire()
+                lues[source] = (servi['prod_kwh_sans'], servi['prod_kwh_avec']), texte.replace('\u202f', ' ')
+        (sans, avec), texte = lues['calepinage']
+        self.assertEqual((sans, avec), (10289, 5581))  # la pose simulée ; cinq panneaux au productible du devis
+        self.assertIn('{:,} · {:,}'.format(sans, avec).replace(',', ' '), texte)
+        self.assertEqual(lues['saisie'][0], (10289, 10289))
+
+    def test_l93f19_un_devis_signe_reimprime_la_production_unique_qu_il_portait(self):
+        """L93F-19 — règle du fondateur (21/12) : les envoyés se corrigent, les signés jamais. Le même devis, envoyé,
+        dit une production par option ; signé, il réimprime la production unique d'avant, au PDF, dans les données
+        servies et sur la page du client."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            geler_document_engage(devis, self.user, statut=Devis.Statut.ENVOYE)
+            etude = Devis.objects.get(pk=devis.pk).etude_params
+            lues = {}
+            for statut in ('envoye', 'accepte'):
+                Devis.objects.filter(pk=devis.pk).update(
+                    statut=statut,
+                    etude_params=dict(etude, production_annuelle=10289, production_source='calepinage'))
+                servi, donnees, texte, _editeur = lire()
+                page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()['quote']
+                lues[statut] = {(lu['prod_kwh_sans'], lu['prod_kwh_avec']) for lu in (servi, donnees, page)}
+                deux = re.search(r'([\d ]+) · ([\d ]+)\s*kWh', re.sub(r'[\u202f\xa0]', ' ', texte))
+                lues[statut, 'pdf'] = deux and tuple(int(n.replace(' ', '')) for n in deux.groups())
+        self.assertEqual((lues['envoye'], lues['envoye', 'pdf']), ({(10289, 5581)}, (10289, 5581)))
+        self.assertEqual((lues['accepte'], lues['accepte', 'pdf']), ({(5581, 5581)}, None))
+
+    def test_l93f18_envoye_avec_l_etude_d_une_autre_puissance_aucune_economie_jamais_un_forfait(self):
+        """L93F-18 — un devis ENVOYÉ avant la correction, dont l'étude rangée décrit encore 8 panneaux sans batterie :
+        ni les données servies, ni le PDF, ni la page du client n'impriment le forfait de repli (4 962 MAD/an).
+        Un devis SIGNÉ garde ce que le client a signé."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=localtime())
+            avant, sortie = Devis.objects.get(pk=devis.pk).etude_params, io.StringIO()
+            call_command('lister_devis_deux_options_bloc_perime', company=self.company.pk, stdout=sortie)
+            self.assertIn('DEV-202612-0777 · envoye · option avec batterie : étude 5,68 kWc, vendue 3,55 kWc',
+                          sortie.getvalue())
+            self.assertIn('1 devis à deux tailles lus ; 1 avec une étude périmée', sortie.getvalue())
+            self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params, avant)
+            servi, donnees, texte, _editeur = lire()
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()
+            Devis.objects.filter(pk=devis.pk).update(statut='accepte')
+            signe = lire()[0]
+        self.assertNotEqual(donnees['savings_model_avec'], 'horaire')  # le cas : aucune étude à cette puissance
+        for lu in (servi, page['quote']):
+            self.assertEqual((lu['eco_a_ann'], lu['roi_a']), (None, None))
+        self.assertEqual(servi['eco_s_ann'], 5514)  # l'option de 8 panneaux garde la sienne à l'équipe
+        self.assertIsNone(page.get('economies_mensuelles'))
+        self.assertNotRegex(texte, r'MAD/an|Rentabilisé en')
+        self.assertGreater(signe['eco_a_ann'], 0)
 
     def test_ecart_null_sans_devis_ou_perime(self):
         sans_devis = self._calepinage(devis=False)
@@ -641,6 +871,126 @@ class EcartDevisTest(BaseApiCalepinage):
             self.assertEqual(relu(), seul)
         self.assertIsNotNone(seul[0])
         self.assertIsNotNone(seul[1])
+
+    def test_lot93_la_page_du_devis_calcule_le_resultat_trois_fois_au_plus(self):
+        """R1 — onduleur jugé à 3,5 % : la page du devis relisait 12 fois le résultat du même dossier pour une phrase.
+        Même réponse, octet pour octet, avec et sans la mémoire de l'appel ; rien ne survit entre deux lectures."""
+        import contextlib
+        import json
+
+        from apps.calepinage.services import electrique, publication_unique
+        from apps.ventes import selectors_calepinage
+        from apps.ventes.domain import ecretage_onduleur
+        from apps.ventes.domain.choix_article import ecart_avec_onduleur
+
+        calepinage = self._calepinage()
+        for modele, pk in ((Calepinage, calepinage.pk), (Devis, self.devis.pk)):
+            modele.objects.filter(pk=pk).update(layout_hash='a' * 64)
+        type(self.lead).objects.filter(pk=self.lead.pk).update(facture_hiver=1500)
+        Devis.objects.filter(pk=self.devis.pk).update(lead_id=self.lead.pk, mode_installation='residentiel')
+        self.devis.refresh_from_db()
+        lectures, calcul = [], electrique._resultat_calepinage_calcule
+
+        def compter(*args, **options):
+            lectures.append(options.get('publication_croisee', True))
+            return calcul(*args, materiel=MATERIEL, **options)
+
+        def page():
+            lectures.clear()
+            servi = selectors_calepinage.calepinage_du_devis(Devis.objects.get(pk=self.devis.pk))
+            return json.dumps(servi, sort_keys=True, default=str, ensure_ascii=False), len(lectures)
+
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule', side_effect=compter), \
+                mock.patch.object(ecretage_onduleur, '_champ_de_l_option', return_value=(22, 550.0)):
+            Devis.objects.filter(pk=self.devis.pk).update(etude_params={
+                **self.devis.etude_params, ecretage_onduleur.CLE: {
+                    'empreinte': ecretage_onduleur.empreinte(self.devis), 'options': {'sans': {
+                        'onduleur': {'designation': 'Onduleur réseau 5kW'}, 'panneaux': 22, 'kwc_option': 12.1,
+                        'kwc_calepinage': 12.1, 'histogramme': None, 'vendu': {'pct': 3.5, 'kwh_an': 9}}}}})
+            premiere, seconde = page(), page()
+            with mock.patch.object(publication_unique, 'une_publication_par_dossier', contextlib.nullcontext):
+                sans_memoire = page()
+            # Le cas du vérificateur (lot 92, « 30 calculs ») : la lecture elle-même, hors de la page.
+            directs = []
+            for memoire in (publication_unique.une_publication_par_dossier, contextlib.nullcontext):
+                lectures.clear()
+                with mock.patch.object(publication_unique, 'une_publication_par_dossier', memoire):
+                    phrase = ecart_avec_onduleur(Devis.objects.get(pk=self.devis.pk),
+                                                 Calepinage.objects.get(pk=calepinage.pk), LAYOUT, True, None)
+                directs.append((phrase, len(lectures)))
+        self.assertIn('écrête 3,5 %', premiere[0])
+        self.assertIn('écrête 3,5 %', directs[0][0])
+        self.assertEqual(directs[0][0], directs[1][0])
+        self.assertLessEqual(directs[0][1], 3)
+        self.assertGreater(directs[1][1], 3)
+        self.assertLessEqual(premiere[1], 3)
+        self.assertEqual(seconde, premiere)  # recalculé : rien n'est gardé d'une lecture à l'autre
+        self.assertGreater(sans_memoire[1], 3)
+        self.assertEqual(sans_memoire[0], premiere[0])
+
+    def test_lot93_la_memoire_de_l_appel_ne_sert_ni_partiel_ni_dossier_change(self):
+        """R1 — une publication sans ses lectures croisées n'en sert jamais une complète, un dossier dont un champ a
+        changé est recalculé, et corriger ce qu'on a reçu ne touche pas la relecture suivante."""
+        from apps.calepinage.services import electrique
+        from apps.calepinage.services.devis_apercu import sans_onduleur_du_devis
+        from apps.calepinage.services.publication_unique import une_publication_par_dossier
+
+        pk, vues = self._calepinage().pk, []
+
+        def calcul(calepinage, publication_croisee=True):
+            vues.append((calepinage.titre, publication_croisee))
+            return {'complet': publication_croisee, 'liste': []}
+
+        def lire(titre='a', **options):
+            lu = Calepinage.objects.get(pk=pk)
+            lu.titre = titre
+            return electrique.resultat_calepinage(lu, **options)
+
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule', side_effect=calcul):
+            with une_publication_par_dossier():
+                self.assertFalse(lire(publication_croisee=False)['complet'])
+                complet = lire()
+                self.assertTrue(complet['complet'])
+                complet['liste'].append('abîmé')
+                self.assertEqual(lire(), {'complet': True, 'liste': []})
+                lire(titre='b')
+                with sans_onduleur_du_devis():  # la publication abrégée d'une décision en cours
+                    lire()
+            lire()
+        self.assertEqual(vues, [('a', False), ('a', True), ('b', True), ('a', True), ('a', True)])
+        # Le compte du vérificateur (lot 92) : 30 lectures du même dossier pour une phrase, chacune relue de la base.
+        vues.clear()
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule', side_effect=calcul), \
+                une_publication_par_dossier():
+            servis = [lire(publication_croisee=bool(rang % 2)) for rang in range(30)]
+        self.assertEqual(vues, [('a', False), ('a', True)])
+        self.assertTrue(all(servi['complet'] for servi in servis[1::2]))  # jamais un partiel pour une lecture complète
+
+    def test_lot93_une_boucle_traverse_les_lectures_du_cycle(self):
+        """R2 — ces lectures avalaient ``RecursionError`` et passaient à la suivante, donc la boucle du lot 92
+        ne finissait pas. Une autre panne reste avalée."""
+        from apps.ventes import selectors_conception
+        from apps.ventes.domain import ecretage_onduleur, inclinaison_residentielle
+        from apps.ventes.horaire import ombrage, productible_pose
+
+        devis = self.devis
+        devis.etude_params = {**devis.etude_params, ecretage_onduleur.CLE: {'empreinte': 'x'}}
+        sites = (
+            ('apps.calepinage.selectors.ombrage_servi', ombrage.perte_ombrage_du_devis, (devis,)),
+            ('apps.ventes.horaire.productible_pose._base_rangee', productible_pose._base_dessinee, (devis,)),
+            ('apps.ventes.horaire.productible_pose._servi_du_brouillon', productible_pose._base_du_brouillon,
+             (devis, None)),
+            ('apps.ventes.domain.ecretage_onduleur.empreinte', ecretage_onduleur.bloc_frais, (devis,)),
+            ('apps.ventes.horaire.productible_pose.base_de_production', inclinaison_residentielle._base_sert, (devis,)),
+            ('apps.ventes.selectors_conception._empreinte_des_entrees', selectors_conception._perimee,
+             (SimpleNamespace(pk=1),)),
+        )
+        for cible, lire, args in sites:
+            with self.subTest(cible):
+                with mock.patch(cible, side_effect=RecursionError), self.assertRaises(RecursionError):
+                    lire(*args)
+                with mock.patch(cible, side_effect=ValueError):
+                    lire(*args)
 
     def test_lot92_une_publication_croisee_par_calepinage_a_la_fois(self):
         """La garde seule : le même calepinage relu pendant sa publication l'est sans les lectures croisées, un

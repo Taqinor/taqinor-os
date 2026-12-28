@@ -124,7 +124,7 @@ def _rapporter_a_la_version_envoyee(depart, version):
 def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None, version_suivante=None):
     """Ce que ``sync_devis_from_layout(devis, layout, user, designations=…)`` CHANGERAIT, sans rien
     écrire (forme : ``apps/calepinage/contract_samples/calepinage_apercu_resync.json``). ``articles_a_trancher``
-    (P98-03) est INTERNE : le pont du calepinage en fait le refus annoncé, il ne sert pas la clé.
+    (P98-03) et ``refus_de_compte`` (J1) sont INTERNES : le pont en fait le refus annoncé, il ne sert pas ces clés.
 
     ``version_suivante`` — devis ENVOYÉ que la confirmation ne corrige pas sur place : l'appelable du pont qui
     crée la version suivante et la rend. Il est joué DANS le point de sauvegarde, et la resynchronisation
@@ -143,6 +143,7 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None, 
 
     from .apercu_etude import etude_de_l_apercu
     from .choix_article import articles_a_trancher
+    from .compte_de_la_pose import refus_de_compte
     from .modifiabilite import apercu_conception_franchi
     from .resynchronisation import (MESSAGE_PRODUCTION_A_REPRENDRE, MESSAGE_REGLES_A_RELEVER, brouillon_a_relever,
                                     brouillon_production_a_reprendre, sync_devis_from_layout)
@@ -168,6 +169,7 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None, 
             jeu['articles'] = ([] if version_suivante is not None
                                else articles_a_trancher(frais, jeu['resultat']))
             relu = jeu['devis'] = lus.get(pk=frais.pk)
+            jeu['compte'] = refus_de_compte(relu, layout)
             jeu['apres'] = _photo(relu)
             jeu['apres']['lignes'] = {copies.get(pk, pk): ligne for pk, ligne in jeu['apres']['lignes'].items()}
             # Critique M (B1) — ACAL1709 : sans ligne changée, le geste réel (``resynchroniser_conception``)
@@ -184,7 +186,8 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None, 
     except _Annule:
         pass
     resultat, inchange = jeu['resultat'], bool(jeu['resultat'].get('inchange'))
-    rien = inchange and not (jeu['releve'] or jeu['production'])
+    # J1 — un refus à dire n'est pas « rien à changer » : l'écran le montre.
+    rien = inchange and not (jeu['releve'] or jeu['production'] or jeu['compte'])
     apres = avant if rien else jeu['apres']  # rien à changer : la version suivante n'est pas gardée non plus
     ajouts, retraits, changements = ecarts_de_lignes(avant['lignes'], apres['lignes'])
     return {
@@ -202,5 +205,5 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None, 
         'etude': etude_de_l_apercu(depart, jeu['devis'], inchange=inchange,
                                    a_refaire=jeu['releve'] or jeu['production']),
         'jeton': jeton,
-        'articles_a_trancher': jeu['articles'],
+        'articles_a_trancher': jeu['articles'], 'refus_de_compte': jeu['compte'],
     }

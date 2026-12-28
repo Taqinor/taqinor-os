@@ -31,11 +31,17 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_touche import marquer_etape_relance
-from apps.crm.cadence_reperes import FILET_APPEL_LIBELLE, FILET_JOINT_LIBELLE, FILET_REFUS_LIBELLE
+from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE
 from apps.parametres.models import CompanyProfile
+
+(LIB_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_APPEL_APRES_REPONSE)
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
 
 User = get_user_model()
 
@@ -177,7 +183,7 @@ class FiletJointTests(_Base):
         self._fait(self.etapes[2], outcome='refuse')
         self.assertEqual(self._filets().count(), 0)
         decisions = self.lead.relance_etapes.filter(
-            cadence='generique', libelle=FILET_REFUS_LIBELLE,
+            cadence='generique', libelle=LIB_REFUS,
             statut=RelanceEtape.Statut.A_FAIRE)
         self.assertEqual(decisions.count(), 1)
 
@@ -232,7 +238,7 @@ class FiletJointTests(_Base):
         ouvertes = list(self._ouvertes())
         self.assertEqual(len(ouvertes), 1)
         appel = ouvertes[0]
-        self.assertEqual(appel.libelle, FILET_APPEL_LIBELLE)
+        self.assertEqual(appel.libelle, LIB_APPEL)
         self.assertEqual(appel.canal, RelanceEtape.Canal.APPEL)
         self.assertGreaterEqual(
             appel.due_date,
@@ -253,7 +259,7 @@ class FiletJointTests(_Base):
         après-devis et ferme l'étape « préparer et envoyer » sans objet."""
         devis = self._brouillon('DEV-MRY34-BR3')
         self._fait(self._touche(RelanceEtape.Canal.WHATSAPP), outcome='joint')
-        appel = self._ouvertes(libelle=FILET_APPEL_LIBELLE).get()
+        appel = self._ouvertes(libelle=LIB_APPEL).get()
         marquer_etape_relance(appel, self.acteur, RelanceEtape.Statut.FAIT)
         self.assertEqual(self._ouvertes(cadence='apres_devis').count(), 0)
         self.assertEqual(self._filets().count(), 1)
@@ -278,7 +284,7 @@ class FiletJointTests(_Base):
         self.assertEqual(
             self.lead.relance_etapes.filter(cadence='reveil').count(), 0)
         decisions = self.lead.relance_etapes.filter(
-            cadence='generique', libelle=FILET_REFUS_LIBELLE,
+            cadence='generique', libelle=LIB_REFUS,
             statut=RelanceEtape.Statut.A_FAIRE)
         self.assertEqual(decisions.count(), 1)
 

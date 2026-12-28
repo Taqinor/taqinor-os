@@ -103,7 +103,8 @@ def _inventaire_des_sorties(calepinage):
     La forme est celle de ``contract_samples/calepinage_sorties.json`` (PACT10).
     """
     from ..services.export_dxf import dxf_porte_les_chaines
-    from ..services.planche import geometrie_de_planche, PlancheRefusee
+    from ..services.planche import coins_du_module, geometrie_de_planche, PlancheRefusee
+    from ..services.planche_mentions import legende_au_centre
 
     base = _base(calepinage)
     motif_dessin = motif_geometrie = None
@@ -196,6 +197,8 @@ def _inventaire_des_sorties(calepinage):
         # Lot 73 (E) — ``chaines_non_calculables`` : la cause nommée et le geste qui la lève, ceux des lignes de
         # chaîne de l'étape Électrique ; ``None`` pour toute autre cause.
         'dxf_sans_chaines_motif': motif_sans_chaines,
+        # ACAL1834 — des modules du plan de pose n'y sont que des points (ni pose ni pas mesurable, ou cotes inconnues).
+        'plan_pose_en_points': legende_au_centre((geometrie or {}).get('pans') or (), coins_du_module)[0],
         'sorties': _selon_la_porte(calepinage, _selon_la_surface(calepinage, sorties)),
     }
 

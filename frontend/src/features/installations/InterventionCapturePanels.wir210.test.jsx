@@ -636,7 +636,7 @@ describe('Panneaux de saisie — droits, quantités et phrases dites', () => {
     it('mémos : même corbeille', async () => {
       api.getMemos.mockResolvedValue({ data: [{ id: 3, transcript: '', transcrit: false }] })
       render(<MemosPanel intervention={INTERVENTION} />)
-      expect(await screen.findByRole('button', { name: 'Supprimer le mémo 1' })).toHaveClass(...CIBLE)
+      expect(await screen.findByRole('button', { name: 'Mettre le mémo 1 à la corbeille' })).toHaveClass(...CIBLE)
     })
   })
 
@@ -752,8 +752,8 @@ describe('Mémos — corbeille selon le droit servi, jamais sans confirmation (P
 
   it('mémo réservé au bureau : aucune corbeille ; les autres gardent la leur', async () => {
     ouvrir([{ ...MEMO, transcript: 'Retenue de [montant réservé au bureau]', peut_supprimer: false }, { ...MEMO, id: 4 }])
-    expect(await screen.findByRole('button', { name: 'Supprimer le mémo 2' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Supprimer le mémo 1' })).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Mettre le mémo 2 à la corbeille' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mettre le mémo 1 à la corbeille' })).toBeNull()
   })
 
   it('son réservé au bureau : la phrase à la place du lecteur ; les autres s\'écoutent', async () => {
@@ -766,11 +766,13 @@ describe('Mémos — corbeille selon le droit servi, jamais sans confirmation (P
 
   it('la question cite le mémo ; annuler ne supprime rien, confirmer supprime', async () => {
     const user = ouvrir([MEMO])
-    const corbeille = await screen.findByRole('button', { name: 'Supprimer le mémo 1' })
+    const corbeille = await screen.findByRole('button', { name: 'Mettre le mémo 1 à la corbeille' })
     await user.click(corbeille)
     const boite = await screen.findByRole('alertdialog')
     expect(boite).toHaveTextContent('« Rail coupé au repère B »')
     expect(boite).toHaveTextContent('Yassine Amrani')
+    expect(boite).toHaveTextContent('il peut être restauré pendant 30 jours')
+    expect(boite).not.toHaveTextContent('définitivement')
     expect(api.supprimerMemo).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
@@ -778,13 +780,13 @@ describe('Mémos — corbeille selon le droit servi, jamais sans confirmation (P
 
     await user.click(corbeille)
     await screen.findByRole('alertdialog')
-    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+    await user.click(screen.getByRole('button', { name: 'Mettre à la corbeille' }))
     await waitFor(() => expect(api.supprimerMemo).toHaveBeenCalledWith(42, 3, ''))
   })
 
   it('mémo sans transcription : la question le dit', async () => {
     const user = ouvrir([{ ...MEMO, transcript: '' }])
-    await user.click(await screen.findByRole('button', { name: 'Supprimer le mémo 1' }))
+    await user.click(await screen.findByRole('button', { name: 'Mettre le mémo 1 à la corbeille' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('enregistrement sans transcription')
   })
 })
@@ -811,14 +813,14 @@ describe('Gestes des panneaux — absents quand le serveur les refusera', () => 
     it('chaque geste suit sa propre clé', async () => {
       await monter({ ajouter_memo: false, modifier_memo: true, supprimer_memo: true })
       expect(bouton('Enregistrer un mémo')).toBeNull()
-      expect(bouton('Supprimer le mémo 1')).toBeInTheDocument()
+      expect(bouton('Mettre le mémo 1 à la corbeille')).toBeInTheDocument()
       expect(screen.getByRole('textbox')).toHaveValue('Rail coupé')
     })
 
     it.each(OUVERTS('ajouter_memo'))('%o : comme avant', async (ecritures) => {
       await monter(ecritures)
       expect(bouton('Enregistrer un mémo')).toBeInTheDocument()
-      expect(bouton('Supprimer le mémo 1')).toBeInTheDocument()
+      expect(bouton('Mettre le mémo 1 à la corbeille')).toBeInTheDocument()
       expect(screen.getByRole('textbox')).toBeInTheDocument()
     })
   })

@@ -113,6 +113,20 @@ class ConceptionPourLeadTest(TestCase):
                          refus={'code': 'localisation_inconnue', 'champ': 'ville', 'message': 'x'})
         self.assertIsNone(conception_pour_lead(self.lead, self.company)['kwc'])
 
+    def test_lot93_la_facture_porte_le_nom_du_champ_affiche_par_la_fiche(self):
+        """L5F-198 (fondateur, 27/12/2026) — la phrase « pourquoi » et l'objet d'un refus nomment la facture comme la
+        fiche du lead l'affiche, selon la case « L'été est différent de l'hiver ? »."""
+        from apps.ventes.conception.service import libelle_champ
+        from apps.ventes.conception.societe import objet_du_refus
+
+        for coche, hiver in ((False, 'Facture mensuelle (MAD/mois)'), (True, 'Facture Hiver (MAD/mois)')):
+            with self.subTest(ete_differente=coche):
+                self.lead.ete_differente = coche
+                self.assertEqual(libelle_champ(self.lead, 'facture_hiver'), hiver)
+                self.assertEqual(objet_du_refus('facture_hiver', self.lead),
+                                 'le champ « %s » de la fiche du lead' % hiver)
+                self.assertEqual(libelle_champ(self.lead, 'facture_ete'), 'Facture Été (MAD/mois)')
+
     def test_lot42_le_refus_servi_dit_son_objet_en_mots(self):
         """Lot 42 (R42-3) — la conception refusée servie à la fiche du lead porte ``refus.objet`` : l'objet
         du refus en mots de métier (« le panneau du catalogue »), que le bandeau affiche à la place du nom
@@ -1403,6 +1417,27 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
             self.assertEqual((nombre(compte), compte['sur_la_pose']), (9, False))
             tapee = demander(calepinage=nomme, imposes={'nb_panneaux': 6, 'panneau_produit_id': autre.pk})
             self.assertEqual((nombre(tapee), produit(tapee), tapee['sur_la_pose']), (6, autre.pk, False))
+
+    def test_l93f15_sans_facture_la_pose_simulee_donne_la_production_jamais_les_economies(self):
+        """L93F-15 — lead sans facture, pose simulée : l'aperçu sert la production de la pose, sans économie."""
+        from apps.crm.models import Lead
+
+        posees = {}
+        company, lead, calepinage, demander = self._neuf(posees)
+        posees[calepinage.pk] = dict(self._pose(6), module_produit=self._panneau(company).pk)
+
+        def lues(corps):
+            valeurs = next(iter(corps['valeurs'].values()))
+            return [valeurs[cle] for cle in ('production_annuelle', 'production_mensuelle', 'economies_annuelles')]
+        avec_facture = lues(demander())
+        Lead.objects.filter(pk=lead.pk).update(facture_hiver=None, facture_ete=None, conso_mensuelle_kwh=None)
+        sans = demander()
+        self.assertEqual((sans['etat'], sans['sur_la_pose']), ('complet', True), sans['refus'])
+        annuelle, mensuelle, economies = lues(sans)
+        self.assertEqual((annuelle['source'], economies['valeur']), ('pose', None))
+        self.assertEqual(round(annuelle['valeur']), round(avec_facture[0]['valeur']))
+        self.assertEqual(len(mensuelle['valeur']), 12)
+        self.assertAlmostEqual(sum(mensuelle['valeur']), annuelle['valeur'], delta=6)
 
     def test_devis_neuf_jamais_la_pose_d_un_autre_lead_ni_une_impasse(self):
         """Le calepinage d'un autre lead, archivé, ou d'une autre société n'entre jamais ; une pose pas encore

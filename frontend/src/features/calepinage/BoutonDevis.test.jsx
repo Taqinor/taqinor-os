@@ -618,7 +618,7 @@ describe('BoutonDevis (CAL38)', () => {
 
     await userEvent.click(screen.getByTestId('cal-devis-reviser'))
     await waitFor(() => expect(ventesApi.reviserDevis)
-      .toHaveBeenCalledWith(DETAIL.devis.id))
+      .toHaveBeenCalledWith(DETAIL.devis.id, undefined, expect.objectContaining({ idempotencyKey: expect.any(String) })))
     expect(navigateMock).toHaveBeenCalledWith('/ventes/devis/77/design')
   })
 
@@ -679,7 +679,7 @@ describe('BoutonDevis (CAL38)', () => {
     expect(screen.queryByTestId('cal-resynchroniser-devis')).toBeNull()
     expect(screen.queryByTestId('cal-generer-devis')).toBeNull()
     await userEvent.click(bouton)
-    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(DETAIL.devis.id))
+    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(DETAIL.devis.id, undefined, expect.objectContaining({ idempotencyKey: expect.any(String) })))
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/ventes/devis/81/design'))
   })
 
@@ -949,7 +949,7 @@ describe('BoutonDevis — enregistrer avant le geste (ACAL94)', () => {
     expect(await screen.findByTestId('cal-devis-retouches'))
       .toHaveTextContent('Retouches non enregistrées')
     // Jamais un refus : la révision part quand même.
-    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(DETAIL.devis.id))
+    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(DETAIL.devis.id, undefined, expect.objectContaining({ idempotencyKey: expect.any(String) })))
     resoudre({ data: { id: 78 } })
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/ventes/devis/78/design'))
   })

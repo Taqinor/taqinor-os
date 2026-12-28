@@ -868,7 +868,8 @@ export function MemosPanel({ intervention, onChanged }) {
   }
   const stop = () => { recorder.current?.stop(); setRecording(false) }
   const suppression = useSuppressionAvecMotif(
-    (mid, motif) => installationsApi.supprimerMemo(id, mid, motif), load)
+    (mid, motif) => installationsApi.supprimerMemo(id, mid, motif),
+    async () => { toast.success('Mémo mis à la corbeille.'); await load() })
   // P48-01 — rien ne part d'un seul clic : la question cite le mémo (auteur, date, texte tel que lu).
   const confirm = useConfirm()
   const remove = async (m) => {
@@ -876,9 +877,9 @@ export function MemosPanel({ intervention, onChanged }) {
       .filter(Boolean).join(' ')
     const texte = (m.transcript || '').trim()
     if (await confirm({
-      title: 'Supprimer ce mémo ?',
-      description: `Mémo ${origine ? `${origine} ` : ''}: ${texte ? `« ${texte} »` : 'enregistrement sans transcription'}. Il sera effacé définitivement ; l'historique garde la trace de la suppression.`,
-      confirmLabel: 'Supprimer', cancelLabel: 'Annuler', destructive: true,
+      title: 'Mettre ce mémo à la corbeille ?',
+      description: `Mémo ${origine ? `${origine} ` : ''}: ${texte ? `« ${texte} »` : 'enregistrement sans transcription'}. Il part à la corbeille avec son enregistrement et sa transcription : il peut être restauré pendant 30 jours. L'historique garde la trace.`,
+      confirmLabel: 'Mettre à la corbeille', cancelLabel: 'Annuler', destructive: true,
     })) suppression.remove(m.id)
   }
   const saveTranscript = async (mid, transcript) => {
@@ -909,7 +910,7 @@ export function MemosPanel({ intervention, onChanged }) {
               {/* P48-01 — le droit servi : la corbeille n'est offerte qu'à qui la route laisse supprimer ce mémo. */}
               {m.peut_supprimer !== false && ecritureOuverte(intervention, 'supprimer_memo') && (
                 <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m)}
-                  title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>
+                  title="Mettre à la corbeille" className={CORBEILLE} aria-label={`Mettre le mémo ${rang + 1} à la corbeille`}>
                   <Trash2 className="size-4" aria-hidden="true" />
                 </button>
               )}

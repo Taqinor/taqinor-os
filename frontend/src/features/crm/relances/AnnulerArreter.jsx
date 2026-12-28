@@ -1,0 +1,70 @@
+// Les gestes « Annuler » et « Arrêter la cadence » d'une ligne de l'écran
+// « Suivi des relances » (`pages/crm/RelancesSuiviPage.jsx`).
+import { useState } from 'react'
+import { Button } from '../../../ui'
+import ArretCadenceChamps from './ArretCadenceChamps'
+
+// CAD50 — « Annuler » (retour arrière 24h, `crmApi.annulerRelanceEtape`) et
+// « Arrêter la cadence » (motif obligatoire, `crmApi.arreterCadence` — même
+// contrat que `SectionPipeline.jsx RelanceCadenceControls`) directement sur
+// la ligne : les deux actions n'existaient jusqu'ici que sur la fiche du
+// lead (`apps/crm/services.py annuler_touche_relance` porte déjà la fenêtre
+// 24h, refus motivé au-delà). Contrairement au Cockpit
+// (`RelancesDuJourWidget.jsx`), cet écran sert TOUS les statuts
+// (`relance_etapes_periode`) : une touche fait/sautée récente est déjà dans
+// `donnees.results`, aucun suivi local séparé n'est nécessaire ici. Rendu en
+// `<li>` SIBLING de `RelanceEtapeRow` (jamais à l'intérieur — composant
+// possédé par une autre lane) via un `Fragment` keyé.
+function estAnnulable(etape) {
+  if (!etape.traite_le) return false
+  if (etape.statut !== 'fait' && etape.statut !== 'sautee') return false
+  return Date.now() - new Date(etape.traite_le).getTime() < 24 * 3600 * 1000
+}
+
+export function AnnulerArreterControl({ etape, onAnnuler, onArreter }) {
+  const [ouvert, setOuvert] = useState(false)
+  const [motif, setMotif] = useState('')
+  const [busy, setBusy] = useState(false)
+  const annulable = estAnnulable(etape)
+  const arretable = etape.statut === 'a_faire'
+  if (!annulable && !arretable) return null
+
+  const annuler = async () => {
+    setBusy(true)
+    try {
+      await onAnnuler(etape.id)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const confirmerArret = async () => {
+    const m = motif.trim()
+    if (!m) return
+    setBusy(true)
+    try {
+      const ok = await onArreter(etape.lead, m)
+      if (ok) { setOuvert(false); setMotif('') }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="flex flex-wrap items-center gap-1.5 pb-1 pl-1" data-testid="cad50-controls">
+      {annulable && (
+        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={annuler}>
+          Annuler
+        </Button>
+      )}
+      {arretable && (
+        <ArretCadenceChamps
+          ouvert={ouvert} motif={motif} busy={busy}
+          onOuvrir={() => setOuvert(true)}
+          onFermer={() => { setOuvert(false); setMotif('') }}
+          onMotif={setMotif} onConfirmer={confirmerArret}
+        />
+      )}
+    </li>
+  )
+}

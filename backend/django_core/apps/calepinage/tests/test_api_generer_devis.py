@@ -19,10 +19,12 @@ Run :
     python manage.py test apps.calepinage.tests.test_api_generer_devis -v2
 """
 import copy
+import json
 import threading
 from contextlib import contextmanager
 from decimal import Decimal
 from functools import lru_cache
+from pathlib import Path
 from unittest import mock
 
 from django.db import OperationalError, connection, transaction
@@ -1866,3 +1868,105 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         Devis.objects.filter(pk=devis.pk).update(company=self.autre)
         reponse = self._composer_au_generateur(devis, 14)
         self.assertEqual((reponse.status_code, reponse.data['detail']), (404, 'Devis inconnu.'))
+
+    def test_lot93_deux_options_plus_petites_que_la_pose_ne_se_disent_jamais_a_jour(self):
+        """J1, le cas de la fiche ACAL935 — 10 panneaux sans batterie, 12 avec, pose de 23 : la mise à jour n'augmente
+        jamais une option (le toit est un plafond), ne changeait rien et le devis se disait « à jour »."""
+        from apps.calepinage.services.equipements import devis_lie_et_pose
+        from apps.calepinage.services.pret_a_envoyer import _devis_lie
+
+        devis = self._chiffrer(12, panneaux=23)
+        ligne = devis.lignes.filter(designation__startswith='Panneau').get()
+        for tapee in (False, True):
+            with self.subTest(quantite_tapee=tapee):
+                modele = type(ligne).objects
+                modele.filter(devis=devis, variante='avec', designation=ligne.designation).delete()
+                modele.filter(pk=ligne.pk).update(quantite=10, variante='sans', quantite_manuelle=tapee)
+                avec = modele.create(devis=devis, produit=ligne.produit, designation=ligne.designation, variante='avec',
+                                     quantite=12, prix_unitaire=ligne.prix_unitaire, ordre=99)
+                self.calepinage.refresh_from_db()
+                entete = devis_lie_et_pose(self.calepinage)
+                pret = {c['code']: c for c in _devis_lie(self.calepinage)}['conception_perimee']
+                self.assertIs(entete['a_jour'], False)
+                self.assertIn('10 panneaux sans batterie et 12 avec, le calepinage en pose 23', entete['ecart'])
+                self.assertEqual((pret['etat'], pret['cause']), ('a_regler', entete['ecart']))
+                avant, apercu = self._ecrit(devis), self._apercu()
+                self.assertIs(apercu['inchange'], False)  # « rien à changer » cacherait le refus
+                self.assertEqual(apercu['refus_confirmation']['code'], 'quantite_a_corriger')
+                refus = self._confirmer(apercu['jeton'])
+                self.assertEqual((refus.status_code, refus.data['code']), (409, 'quantite_a_corriger'), refus.data)
+                self.assertIn('« Quantité »', refus.data['detail'])
+                self.assertEqual(self._ecrit(devis), avant)
+                # Une option portée à la pose : plus d'écart de panneaux.
+                modele.filter(pk=avec.pk).update(quantite=23)
+                self.calepinage.refresh_from_db()
+                self.assertNotIn('panneaux', devis_lie_et_pose(self.calepinage).get('ecart') or '')
+                self.assertEqual(self._confirmer(self._apercu()['jeton']).status_code, 200)
+                self.calepinage.refresh_from_db()
+                self.assertIs(devis_lie_et_pose(self.calepinage)['a_jour'], True)
+
+    def test_lot93_une_quantite_tapee_contre_la_pose_ne_se_dit_jamais_a_jour(self):
+        """J1 — pose de 23 panneaux, ligne du brouillon ramenée à 10 par l'API : l'en-tête disait « Devis à jour »,
+        la mise à jour confirmée ne changeait rien, et « Prêt à envoyer ? » disait le contraire."""
+        from apps.calepinage.services.equipements import devis_lie_et_pose
+        from apps.calepinage.services.pret_a_envoyer import _devis_lie
+        from apps.stock.models import Produit
+
+        def verdicts():
+            self.calepinage.refresh_from_db()
+            pret = {c['code']: c for c in _devis_lie(self.calepinage)}['conception_perimee']
+            return devis_lie_et_pose(self.calepinage), pret
+
+        for archive in (False, True):
+            with self.subTest(module_hors_catalogue=archive):
+                devis = self._chiffrer(12, panneaux=23)
+                ligne = devis.lignes.filter(designation__startswith='Panneau').get()
+                self.assertEqual(int(ligne.quantite), 23)
+                self.assertEqual(verdicts()[1]['etat'], 'ok')
+                Produit.objects.filter(pk=ligne.produit_id).update(is_archived=archive)
+                reponse = self.api.patch(f'/api/django/ventes/devis-lignes/{ligne.pk}/', {'quantite': '10'},
+                                         format='json')
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                entete, pret = verdicts()
+                self.assertIs(entete['a_jour'], False)
+                self.assertIn('chiffre 10 panneaux, le calepinage en pose 23', entete['ecart'])
+                self.assertEqual((pret['etat'], pret['cause']), ('a_regler', entete['ecart']))
+                apercu = self._apercu()
+                self.assertEqual(apercu['refus_confirmation']['code'], 'quantite_a_corriger', apercu)
+                avant = self._ecrit(devis)
+                refus = self._confirmer(apercu['jeton'])
+                self.assertEqual((refus.status_code, refus.data['code']), (409, 'quantite_a_corriger'), refus.data)
+                contrat = json.loads((Path(__file__).resolve().parent.parent / 'contract_samples'
+                                      / 'calepinage_apercu_resync.json').read_text(encoding='utf-8'))
+                self.assertEqual(set(refus.data), set(contrat['reponse_409_quantite_a_corriger']))
+                self.assertEqual(refus.data['detail'], apercu['refus_confirmation']['detail'])
+                for mot in ('« Quantité »', ligne.designation, '10', '23'):
+                    self.assertIn(mot, refus.data['detail'])
+                self.assertEqual(self._ecrit(devis), avant)
+                self.assertIs(verdicts()[0]['a_jour'], False)
+                # Le geste demandé (la quantité corrigée au devis) ferme l'écart, et les deux écrans le disent.
+                self.api.patch(f'/api/django/ventes/devis-lignes/{ligne.pk}/', {'quantite': '23'}, format='json')
+                entete, pret = verdicts()
+                self.assertEqual((entete['a_jour'], pret['etat']), (True, 'ok'), (entete, pret))
+                # Une quantité que personne n'a tapée suit la pose, à empreinte égale aussi.
+                type(ligne).objects.filter(pk=ligne.pk).update(quantite=10, quantite_manuelle=False)
+                self.assertEqual(self._confirmer(self._apercu()['jeton']).status_code, 200)
+                ligne.refresh_from_db()
+                self.assertEqual(int(ligne.quantite), 23)
+                self.assertIs(verdicts()[0]['a_jour'], True)
+                # Un devis envoyé garde le verdict d'aujourd'hui.
+                type(ligne).objects.filter(pk=ligne.pk).update(quantite=10)
+                Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+                self.assertIs(verdicts()[0]['a_jour'], True)
+                # L93F-7 (D-ACAL-402) — sa quantité tapée refuse la mise à jour comme au brouillon : aucune version 2.
+                type(ligne).objects.filter(pk=ligne.pk).update(quantite_manuelle=True)
+                avant, combien, apercu = self._ecrit(devis), Devis.objects.count(), self._apercu()
+                refus = self._confirmer(apercu['jeton'])
+                self.assertEqual((refus.status_code, refus.data.get('code')), (409, 'quantite_a_corriger'), refus.data)
+                self.assertEqual((apercu['version_creee'], apercu['refus_confirmation']['detail']),
+                                 (None, refus.data['detail']))
+                self.assertIn('« Quantité »', refus.data['detail'])
+                self.calepinage.refresh_from_db()
+                self.assertEqual((self._ecrit(devis), Devis.objects.count(), self.calepinage.devis_id),
+                                 (avant, combien, devis.pk))
+                Produit.objects.filter(pk=ligne.produit_id).update(is_archived=False)

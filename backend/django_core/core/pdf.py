@@ -90,6 +90,18 @@ def compter_pages_html(html_string):
     return len(weasyprint.HTML(string=html_string).render().pages)
 
 
+def composer_html(html_string):
+    """Document MIS EN PAGE de ``html_string`` (``weasyprint.HTML(string=).render()``), sans écrire le PDF : pour
+    MESURER des boîtes. Même moteur et mêmes feuilles de style que ``compter_pages_html`` (ARC11)."""
+    try:
+        import weasyprint
+    except ImportError as exc:  # pragma: no cover - dépend de l'environnement
+        raise RuntimeError(
+            "WeasyPrint n'est pas installé : génération PDF indisponible."
+        ) from exc
+    return weasyprint.HTML(string=html_string).render()
+
+
 # ── Branding OPT-IN depuis CompanyProfile (résolution paresseuse) ────────────
 
 def _company_profile(company):

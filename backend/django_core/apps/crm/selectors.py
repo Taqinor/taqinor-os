@@ -219,12 +219,20 @@ def cibles_du_sujet(company, subject_identifier):
     return _cibles(company, subject_identifier)
 
 
-def libelle_champ_lead(champ):
-    """Le libellé d'une colonne du lead dans son historique
-    (``activity.TRACKED_FIELDS``), ou ``None`` : lu par la phrase « pourquoi »
-    de la conception (ventes, relecture m3) sans importer ``crm.activity``."""
+def libelle_champ_lead(champ, lead=None):
+    """Le nom d'un champ du lead tel que sa fiche l'affiche, ou ``None`` : lu par
+    les phrases de la conception (ventes) sans importer ``crm.activity``.
+
+    L5F-198 (fondateur, 27/12/2026) — ``facture_hiver`` suit la case « L'été est
+    différent de l'hiver ? » (``lead.ete_differente``, ``SectionEnergie.jsx``) ;
+    sans ``lead`` : le libellé case non cochée."""
     from .activity import TRACKED_FIELDS
 
+    if champ == 'facture_hiver':
+        return ('Facture Hiver (MAD/mois)' if getattr(lead, 'ete_differente', False)
+                else 'Facture mensuelle (MAD/mois)')
+    if champ == 'facture_ete':
+        return 'Facture Été (MAD/mois)'
     return TRACKED_FIELDS.get(champ)
 
 

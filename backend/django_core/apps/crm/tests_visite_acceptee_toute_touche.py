@@ -37,12 +37,16 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_touche
 from apps.crm import cadence_reperes
 from apps.crm import suite_touche as st
 from apps.crm.models import Client, Lead, LeadActivity, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
+
+(LIB_PLANIFIER,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_PLANIFIER)
 
 User = get_user_model()
 
@@ -95,7 +99,7 @@ class _Base(TestCase):
 
     def _filet_visite(self, lead):
         return lead.relance_etapes.filter(
-            libelle=cadence_reperes.VISITE_FILET_LIBELLE, statut=A_FAIRE)
+            libelle=LIB_PLANIFIER, statut=A_FAIRE)
 
 
 class PriseDeContactTests(_Base):
@@ -127,7 +131,7 @@ class PriseDeContactTests(_Base):
         self.assertEqual(
             set(lead.relance_etapes.filter(statut=A_FAIRE)
                 .values_list('libelle', flat=True)),
-            {cadence_reperes.VISITE_FILET_LIBELLE})
+            {LIB_PLANIFIER})
         # Le chatter le dit : la touche porte l'issue, l'arrêt a son motif.
         self.assertTrue(lead.activites.filter(
             outcome=VISITE, user=self.acteur).exists())

@@ -168,3 +168,22 @@ function makeFakeEnv({ onReport, responseStart = 0 } = {}) {
     _pagehide: () => listeners.pagehide.forEach((fn) => fn()),
   }
 }
+
+// K3 (lot 93) — la charge écrite à côté d'une mesure de fluidité : `os.loadavg()` rend 0 sous Windows, même à 100 %.
+test('charge du banc : calculée sur les processeurs sous Windows, sinon dite inconnue', async () => {
+  const { suivreCharge } = await import('../../e2e/chargeBanc.js')
+  let temps = { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 }
+  let ms = 0
+  const systeme = { platform: () => 'win32', loadavg: () => [0, 0, 0], cpus: () => Array(4).fill({ times: temps }) }
+  const lire = suivreCharge({ systeme, maintenant: () => ms, releverToutes: 0 })
+  assert.deepEqual(lire(), { connue: false, texte: 'banc : charge inconnue sur 4 cœurs' })
+  temps = { ...temps, user: 990, idle: 10 }
+  ms = 1000
+  assert.deepEqual(lire(), { connue: true, texte: 'banc : charge 3.96 sur 4 cœurs' })
+  // Le poste se calme : une minute plus tard, seule la dernière minute compte.
+  temps = { ...temps, idle: 60_010 }
+  ms = 61_000
+  assert.equal(lire().texte, 'banc : charge 0.00 sur 4 cœurs')
+  const linux = suivreCharge({ systeme: { ...systeme, platform: () => 'linux', loadavg: () => [1.5, 0, 0] } })
+  assert.deepEqual(linux(), { connue: true, texte: 'banc : charge 1.50 sur 4 cœurs' })
+})

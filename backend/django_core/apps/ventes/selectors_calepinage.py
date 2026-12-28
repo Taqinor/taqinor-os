@@ -202,7 +202,7 @@ def calepinage_visible_pour(user, company, calepinage_id):
     return calepinages_visibles(user).filter(pk=calepinage_id, company=company).first()
 
 
-def calepinage_du_devis(devis, company=None):
+def calepinage_du_devis(devis, company=None, *, productions=None):
     """CAL28 — le calepinage qui PILOTE ce devis, ou ``None``.
 
     Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un calepinage la pilote, alors que c'est lui
@@ -217,9 +217,9 @@ def calepinage_du_devis(devis, company=None):
     (inconnu), jamais ``False`` — on ne déclare pas « périmé » ce qu'on n'a pas
     mesuré.
     """
-    from apps.calepinage.selectors import calepinage_du_devis as _lire
-    from apps.calepinage.selectors import reference_calepinage
+    from apps.calepinage.selectors import calepinage_du_devis as _lire, reference_calepinage
     from .domain.choix_article import articles_en_ecart, ecart_avec_onduleur
+    from .horaire.batterie_servie import origine_de_l_option_avec
 
     if devis is None:
         return None
@@ -242,6 +242,8 @@ def calepinage_du_devis(devis, company=None):
         # Rejeu 23 — devis sorti du brouillon : la pose de l'atelier diffère et pourquoi elle n'a pas été reprise.
         'non_reprise': _non_reprise(devis, calepinage) if a_jour is False and devis.statut != 'brouillon' else None,
         'articles': articles_en_ecart(devis, calepinage) if a_jour is False else [],  # P98-03 : devis / calepinage
+        'origine_batterie': origine_de_l_option_avec(devis),  # ACAL2148 : le devis garde son calcul et le dit
+        'productions': productions,  # L93F-16 : la production du PDF, où l'écran Résultats envoie la lire
     }
 
 

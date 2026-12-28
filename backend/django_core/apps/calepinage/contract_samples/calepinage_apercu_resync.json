@@ -387,5 +387,11 @@
         }
       }
     ]
+  },
+  "quantite_a_corriger_note": "J1 (lot 93) — BROUILLON dont une quantité de panneaux TAPÉE à la main contredit la pose : la mise à jour ne la remplace jamais (QJR60, D12). L'aperçu le dit dans `refus_confirmation` (`{code: 'quantite_a_corriger', detail, bloquants: [], derogation_possible: false}`, même phrase) et la confirmation répond 409, rien n'est écrit. Le champ à corriger est la quantité de la ligne, DANS LE DEVIS (jamais une étape de l'atelier). Un devis ENVOYÉ est refusé de même (L93F-7, D-ACAL-402) : la mise à jour ne crée aucune version suivante et `version_creee` vaut null.",
+  "reponse_409_quantite_a_corriger": {
+    "detail": "Ce devis chiffre 10 panneaux, le calepinage en pose 23. La quantité de « Panneau d'essai 710 W » a été saisie à la main et la mise à jour ne la remplace pas : corrigez le champ « Quantité » de cette ligne dans le devis, ou la pose. Rien n'a été écrit.",
+    "revision_possible": false,
+    "code": "quantite_a_corriger"
   }
 }

@@ -1385,7 +1385,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       expect(zone()).toHaveAttribute('data-chiffre', 'deux')
       expect(zone()).toHaveTextContent('Le devis envoyé n’est pas modifié')
       fireEvent.click(screen.getByRole('button', { name: 'Réviser le devis' }))
-      await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(PROD().devis))
+      await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(PROD().devis, undefined, expect.objectContaining({ idempotencyKey: expect.any(String) })))
       expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1)
     })
 
@@ -1487,7 +1487,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(zone()).toHaveTextContent('Le devis envoyé n’est pas modifié')
     fireEvent.click(screen.getByRole('button', { name: 'Réviser le devis' }))
     // T4-X5-011 — la V2 née de ce bouton est composée sur la conception courante du lead.
-    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(bloc.devis_envoye.devis, { sur_la_conception: true }))
+    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(bloc.devis_envoye.devis, { sur_la_conception: true }, expect.objectContaining({ idempotencyKey: expect.any(String) })))
     // ACAL2035 (rejeu 24) — l'atelier du brouillon reçoit la version créée, qu'il dit (BandeauxCoque.test.jsx).
     await waitFor(() => expect(JSON.parse(screen.getByTestId('lieu').dataset.etat)).toEqual({ versionCreee: { id: 99, reference: 'DEV-V2', version: 2 } }))
   })

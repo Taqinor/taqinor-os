@@ -218,8 +218,8 @@ def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
     if isinstance(forme.get('refus'), dict):  # lot 42 (R42-3) : l'objet du refus en mots, jamais le nom du champ
         from .conception.societe import objet_du_refus
         champ = forme['refus'].get('champ')
-        ete = champ == 'facture_hiver' and getattr(version.lead, 'ete_differente', False)
-        forme['refus'] = dict(forme['refus'], objet=objet_du_refus(champ, ete),
+        forme['refus'] = dict(forme['refus'],
+                              objet=objet_du_refus(champ, version.lead if champ == 'facture_hiver' else None),
                               message=redire(forme['refus'].get('message')))
     forme['suppositions'] = [dict(s, message=redire(s['message'])) if isinstance(s, dict) and s.get('message')
                              else s for s in forme.get('suppositions') or []]
@@ -231,6 +231,9 @@ MOTIF_PAYBACK_SANS_DEVIS = 'retour sur investissement : après un premier devis'
 #: ACAL2029 — le devis de référence porte une autre taille que l'option de la conception.
 MOTIF_PAYBACK_AUTRE_TAILLE = ('retour sur investissement non chiffré : le devis %s porte %d panneaux, '
                               'la conception %d (%s batterie)')
+
+#: L93F-14 — le devis de référence ne vend pas cette option : aucun prix, donc aucun retour.
+MOTIF_PAYBACK_OPTION_NON_VENDUE = 'retour sur investissement non chiffré : le devis %s ne vend pas l’option %s batterie'
 
 
 def _devis_de_reference(version):
@@ -249,6 +252,18 @@ def _devis_de_reference(version):
     return (actifs.filter(conception_source__version=version.version).order_by('-pk').first()
             or actifs.filter(statut__in=(Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE, Devis.Statut.BROUILLON))
             .order_by(brouillon_apres, '-pk').first())
+
+
+def _vend_l_option(devis, option, lignes):
+    """L93F-14 — le devis vend-il cette option ? Deux options : les deux ; une seule : « avec » quand ses lignes
+    portent une batterie, sinon « sans ». Les lignes sont déjà lues."""
+    from .domain.role_ligne import role_de_ligne
+    from .utils.options import deux_options_declarees
+    if deux_options_declarees(devis, lignes=lignes):
+        return True
+    batterie = any(role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) == 'batterie'
+                   for li in lignes if li.type_ligne == 'produit')
+    return batterie == (option == 'avec')
 
 
 def _lignes_par_option(devis, options, lignes):
@@ -307,6 +322,9 @@ def _payback_servi(version, valeurs):
     for option, table in servies.items():
         if 'payback' not in table:
             continue
+        if len(servies) > 1 and not _vend_l_option(devis, option, lignes):  # L93F-14
+            motif = motifs[option] = MOTIF_PAYBACK_OPTION_NON_VENDUE % (devis.reference, option)
+            continue
         de_l_option, portees = decoupees[option]
         # ACAL2029 — un devis d'une AUTRE taille que l'option (pose non souveraine, brouillon retouché) :
         # son prix sur l'économie de la conception mêlerait deux installations ; le retour est tu et dit.
@@ -323,6 +341,7 @@ def _payback_servi(version, valeurs):
             [role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) for li in portees],
             1 - float(devis.remise_globale or 0) / 100, devis.taux_tva, getattr(devis, 'company', None), devis)
         investissement = option_totaux(devis, '', lignes=de_l_option)['ttc']
+        _lire_la_simulation_du_devis(version, devis, option, table)
         economie = (table.get('economies_annuelles') or {}).get('valeur')
         # Modèle HORAIRE (résidentiel) : l'économie « avec » est déjà nette du rendement de la batterie,
         # le cashflow n'en re-déduit rien (part stockée 0, comme le PDF, AMOT58).
@@ -337,6 +356,19 @@ def _payback_servi(version, valeurs):
                                                      stockage=option == 'avec' and version.marche != 'residentiel'))
         table['payback'].update(_ecart_au_devis_range(devis, option, table, retour))
     return servies, dict({'devis_ref': devis.reference, 'motif': motif}, **({'motifs': motifs} if motifs else {}))
+
+
+def _lire_la_simulation_du_devis(version, devis, option, table):
+    """L93F-13 — la carte du lead dit l'économie et les taux du devis quand seule la méthode les sépare : la
+    simulation heure par heure fait foi, fiche du lead comprise (D-ACAL-324). ``table`` est déjà une copie."""
+    from .horaire.bilan_sans_batterie import simulation_lue_par_le_devis
+
+    lu = option == 'sans' and simulation_lue_par_le_devis(
+        devis.etude_params, version.blocs, (table.get('economies_annuelles') or {}).get('valeur'))
+    for cle, champ in (('economies_annuelles', 'economie_sans_mad'), ('autoconsommation', 'taux_autoconso_sans'),
+                       ('couverture', 'couverture_sans')) if lu else ():
+        if isinstance(table.get(cle), dict) and lu.get(champ) is not None:
+            table[cle]['valeur'] = lu[champ]
 
 
 def _mad(valeur):
@@ -357,6 +389,7 @@ def economies_en_ecart(devis, calepinage):
 
     from .conception.valeurs import _bilan
     from .domain.ecretage_onduleur import _options_du_devis
+    from .horaire.bilan_sans_batterie import simulation_lue_par_le_devis
     from .quote_engine.builder import _compte_du_layout
 
     params = getattr(devis, 'etude_params', None)
@@ -364,7 +397,7 @@ def economies_en_ecart(devis, calepinage):
     if not (isinstance(params, dict) and params.get('etude_horaire') and (lead_id or pk)):
         return None
     version = (_versions(devis.company, lead_id, pk).filter(courante=True, etat='complet', marche='residentiel')
-               .values('option_retenue', 'valeurs', 'empreinte_pose').first())
+               .values('option_retenue', 'valeurs', 'empreinte_pose', 'blocs').first())
     if version is None or (version['empreinte_pose'] and version['empreinte_pose'] != calepinage.layout_hash):
         return None
     poses, trouves = _compte_du_layout(getattr(calepinage, 'roof_layout', None)), {}
@@ -374,7 +407,8 @@ def economies_en_ecart(devis, calepinage):
         nb = (table.get('nb_panneaux') or {}).get('valeur')
         if None in (rangee, economie) or (poses and nb and int(nb) != poses):
             continue
-        if round(float(rangee)) != round(float(economie)):
+        if round(float(rangee)) != round(float(economie)) and not (
+                option == 'sans' and simulation_lue_par_le_devis(params, version['blocs'], economie)):
             trouves[option] = (float(rangee), float(economie))
     vendues = _options_du_devis(devis) if trouves else ()
     return next((trouves[option] for option in (version['option_retenue'], *trouves)
@@ -644,6 +678,8 @@ def _perimee(version, lu=_NON_LU):
 
     try:
         actuelle = _empreinte_des_entrees(version, lu)
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — une lecture ne tombe jamais pour le filet (D-ENF22-BLE001)
         logging.getLogger(__name__).warning('ADEV140 : empreinte des entrées illisible (conception #%s)',
                                             version.pk, exc_info=True)

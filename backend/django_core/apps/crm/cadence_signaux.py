@@ -21,10 +21,11 @@ from .cadence_plan import (
 )
 from .cadence_reperes import (
     LIBELLE_SIGNAL_PROPOSITION, LIBELLE_SIGNAL_QUESTIONNAIRE, RAPPEL_DEMANDE_LIBELLE,
-    q_etape_moteur, q_visite)
+    ordre_prochaine_touche, q_etape_moteur, q_visite)
 from .leads_notifications import _build_lead_wa_reply_url
 from .leads_socle import lead_notification_recipients
 from .models import Lead, LeadActivity, RelanceEtape
+from .portee_selectors import peut_contacter
 from .visites import avec_direction
 
 logger = logging.getLogger(__name__)
@@ -216,7 +217,7 @@ def notifier_signal_client(lead, signal, *, detail='') -> None:
 # ── CAD-K ── CAD130 — un signal du client fait BOUGER la cadence ────────────
 #
 # Audit L3 du 21/09/2026. Le client rouvre sa proposition trois fois dans la
-# soirée : une note, une notification — et la file de Meryem ne bouge pas d'un
+# soirée : une note, une notification — et la file de la commerciale ne bouge pas d'un
 # millimètre. L'avance d'étape sur ouverture a été débranchée à juste titre
 # (règle fondateur du 07/09 : le FUNNEL ne bouge que sur une réponse
 # confirmée), mais rien n'avait pris sa place côté RAPPEL.
@@ -291,13 +292,11 @@ def _prochaine_touche_du_plan(lead, exclure_libelles):
     """La prochaine touche À FAIRE du PLAN — un barreau de protocole, pas une
     étape posée à la main par le moteur (filet, visite, rappel, signal) :
     celles-là ont leur propre date, décidée pour une autre raison."""
-    from django.db.models import F
-
     return (lead.relance_etapes
             .filter(statut=RelanceEtape.Statut.A_FAIRE)
             .exclude(q_etape_moteur())
             .exclude(libelle__in=tuple(exclure_libelles))
-            .order_by(F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
+            .order_by(*ordre_prochaine_touche())
             .first())
 
 
@@ -383,6 +382,8 @@ def poser_touche_signal(lead, signal, *, user=None, maintenant=None):
         if (getattr(lead, 'contact_preference', '')
                 == cadence_temps.PREFERENCE_WHATSAPP_ONLY):
             canal = RelanceEtape.Canal.WHATSAPP
+        if not peut_contacter(lead, canal):
+            return None
         genre = _genre_du_canal(canal)
 
         # 3. Les dates, par la règle PURE (cadence_temps.echeances_signal).
@@ -498,7 +499,7 @@ def poser_etape_preparer_devis(lead, *, origine, user=None, jours=None,
         etape = _poser_etape_de_filet(
             lead, cle=CLE_DEVIS, jours=jours, note=f'Posée : {origine}.')
         _recaler_file(lead, user)
-        if not journaliser:
+        if etape is None or not journaliser:
             return etape
         quand = etape.due_at.astimezone(horaires.CASABLANCA)
         # Note SYSTÈME (``user=None``) : poser une tâche n'est pas un contact.
@@ -785,13 +786,6 @@ def noter_demande_visite_client(lead, *, devis_id=None, creneaux=(), texte='',
         logging.getLogger(__name__).warning(
             'CADV130: noter_demande_visite_client échoué pour lead #%s : %s',
             getattr(lead, 'pk', '?'), exc)
-
-
-#: ACRM63 — source de registre et libellé de chatter d'une opposition levée
-#: PAR la personne elle-même (demande de rappel depuis sa proposition).
-CONSENT_SOURCE_OPPOSITION_LEVEE_CLIENT = (
-    'opposition levée à la demande du client (rappel demandé)')
-NOTE_OPPOSITION_LEVEE_CLIENT = 'opposition levée à la demande du client'
 
 
 #: QW4 — marqueur de note système : posé UNE FOIS par lead pour éviter de

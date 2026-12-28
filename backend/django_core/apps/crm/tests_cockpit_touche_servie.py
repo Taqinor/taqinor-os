@@ -28,16 +28,18 @@ from authentication.models import Company
 from testkit.file_suivi import REGLAGES_PRODUCTION, remplir_file
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import CLE_DEVIS, CLES_VISITE
 from apps.crm.models import Lead, RelanceEtape
 from apps.crm.serializers_cadence import RelanceEtapeSerializer
-from apps.crm.cadence_reperes import (
-    FILET_JOINT_LIBELLE, QUESTION_PRIX_LIBELLE, VISITE_CONFIRMATION_LIBELLE,
-)
+from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE, QUESTION_PRIX_LIBELLE
 from apps.notifications.models import Notification
 from apps.parametres.models import CompanyProfile
+
+(LIB_CONFIRMATION,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_CONFIRMATION)
 
 User = get_user_model()
 
@@ -238,7 +240,7 @@ class RequetesDeLaFileTests(TestCase):
             ('contact', 2, appel, 'Appel', ''),
             ('contact', self.dernier, message, 'Dernier message', ''),
             ('visite', 1, RelanceEtape.Canal.VISITE,
-             VISITE_CONFIRMATION_LIBELLE, CLES_VISITE[1]),
+             LIB_CONFIRMATION, CLES_VISITE[1]),
             ('contact', 2, message, 'Message', ''),
         )[rang % 4]
 

@@ -659,7 +659,7 @@ def reconcilier(devis, intention):
             kwc=kwc_vendu_du_layout(layout, toiture) or _kwc_des_panneaux(total_panneaux, watt)
         ), apercu_confirme(intention)
         if (nouveau_hash and verrou.layout_hash == nouveau_hash and range_ok and not a_rendre and not a_retirer
-                and not (ecarts_cable and confirme)):
+                and not (ecarts_cable and confirme) and not se_corrige_seul(verrou)):
             return {
                 'inchange': True,
                 'panneaux': total_panneaux,
@@ -1664,6 +1664,9 @@ def brouillon_production_a_reprendre(devis):
             or getattr(devis, 'date_envoi', None) is not None
             or surfaces_chiffrees_du_devis(devis) is not None):
         return False
+    from .compte_de_la_pose import ecart_de_compte
+    if ecart_de_compte(devis):  # J1 — un nombre de panneaux à corriger au devis n'est pas une production à reprendre
+        return False
     lie = calepinage_du_devis(devis)
     from .choix_article import phrase_des_articles
     from .concordance_calepinage import DEBUT_ECART_ECONOMIE
@@ -1755,10 +1758,12 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
     from django.db import transaction
 
     from .choix_article import exiger_le_choix
+    from .compte_de_la_pose import exiger_le_compte
 
     with transaction.atomic():
         resultat = sync_devis_from_layout(devis, layout, user, designations=designations)
         exiger_le_choix(devis, resultat, libre=forcer_etudes)
+        exiger_le_compte(devis, layout, confirme=bool((designations or {}).get('apercu_confirme')))
         attente = attente_de_l_apercu(devis, layout, designations, resultat)
         if attente:
             transaction.set_rollback(True)
@@ -1940,6 +1945,7 @@ from apps.ventes.domain.composition import (  # noqa: E402 — fin de module (an
     _refuser_couple_panneau_onduleur_impossible,
     _v_txt,
 )
+from apps.ventes.domain.compte_de_la_pose import se_corrige_seul  # noqa: E402 — anti-cycle (D-ENF22)
 from apps.ventes.domain.creation_calepinage import toiture_a_ranger  # noqa: E402 — anti-cycle (D-ENF22)
 from apps.ventes.domain.gammes import gamme_nom  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
 from apps.ventes.domain.onduleur_du_client import phase_du_client  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)

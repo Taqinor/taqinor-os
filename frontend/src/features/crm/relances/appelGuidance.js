@@ -132,9 +132,6 @@ export const ORDRE_APPEL_1 = Object.freeze([
   Object.freeze({ etape: 'objectif', champs: Object.freeze(['objectif_projet']) }),
 ])
 
-/** Le budget de l'appel 1 : le nombre de ses étapes, jamais un chiffre à part. */
-export const BUDGET_APPEL_1 = ORDRE_APPEL_1.length
-
 // Décision fondateur du 24/09/2026 : « propriétaire ou locataire » ne se pose
 // PLUS — ni à l'appel 1, ni au rappel. TAQINOR n'a pas besoin de cette
 // information : un locataire qui veut installer et qui paie est installé. La
@@ -467,7 +464,7 @@ export const OBJECTIONS = Object.freeze([
 // structure QUAND/RÉPONSE/JAMAIS, servies à la famille agricole EN PLUS des
 // trois objections communes. Aucun chiffre au téléphone. Source :
 // `docs/crm/messages_meryem.md` (`#### objection_…`), re-dérivée par le test.
-// ✎ À valider par Reda ; darija à relire (tâche manuelle).
+// ✎ À valider par le fondateur ; darija à relire (tâche manuelle).
 export const OBJECTION_VOL = Object.freeze({
   cle: 'objection_vol',
   titre: 'Le client craint le vol des panneaux',

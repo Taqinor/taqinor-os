@@ -12,7 +12,7 @@
   {
    "champ_lead": "facture_ete",
    "code": "suppose_ete_egal_hiver",
-   "message": "Facture d'été supposée égale à celle d'hiver : renseignez « Facture été » (et « Été différent ») sur la fiche."
+   "message": "Facture d'été supposée égale à celle d'hiver : renseignez « Facture Été » (et « Été différent ») sur la fiche."
   },
   {
    "champ_lead": "conso_mensuelle_kwh",
@@ -3283,7 +3283,7 @@
     {
      "champ_lead": "facture_ete",
      "code": "suppose_ete_egal_hiver",
-     "message": "Facture d'été supposée égale à celle d'hiver : renseignez « Facture été » (et « Été différent ») sur la fiche."
+     "message": "Facture d'été supposée égale à celle d'hiver : renseignez « Facture Été » (et « Été différent ») sur la fiche."
     },
     {
      "champ_lead": "conso_mensuelle_kwh",
@@ -3518,7 +3518,7 @@
    {
     "champ_lead": "facture_ete",
     "code": "suppose_ete_egal_hiver",
-    "message": "Facture d'été supposée égale à celle d'hiver : renseignez « Facture été » (et « Été différent ») sur la fiche."
+    "message": "Facture d'été supposée égale à celle d'hiver : renseignez « Facture Été » (et « Été différent ») sur la fiche."
    },
    {
     "champ_lead": "conso_mensuelle_kwh",

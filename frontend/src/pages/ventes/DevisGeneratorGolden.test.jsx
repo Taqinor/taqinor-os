@@ -66,7 +66,7 @@ describe('SPL40 — golden du générateur (DOM + appels API)', () => {
 
   it('(b) création depuis ?lead=', async () => {
     const vue = await monter(`/ventes/devis/nouveau?lead=${LEAD.id}`)
-    await waitFor(() => expect(vue.crmApi.getLeads).toHaveBeenCalled())
+    await waitFor(() => expect(vue.crmApi.getLead).toHaveBeenCalled())
     await figerDom(vue.container, 'b-creation-depuis-lead')
   }, 60000)
 

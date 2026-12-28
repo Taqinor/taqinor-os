@@ -600,7 +600,7 @@ def schema_ats_srm_ouvert(devis) -> bool:
     (``core/electrique/schema_blocs_svg``) ; envoyé avant et signé
     électroniquement avant l'instant réel du retrait
     (:func:`instant_retrait_coupures_schema`, D-ACAL-194), l'ancien
-    dessin, octet pour octet (``electrical_service._rendre_schema_de_l_annexe``).
+    dessin, octet pour octet (``annexe_schema._rendre_schema_de_l_annexe``).
     Pas de drapeau de rendu : le dessin changé (``sld_svg``) entre lui-même dans
     l'empreinte des données du PDF des seuls devis ouverts."""
     return _ouvert_hors_signature_anterieure(devis, REGLES_POSE_REELLE_2111,

@@ -8,6 +8,7 @@ import AttachmentsPanel from '../../../components/AttachmentsPanel'
 import recordsApi from '../../../api/recordsApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import TimelineTab from './TimelineTab'
+import NonCharge from './NonCharge'
 import DevisTab from './DevisTab'
 // VT5 — visite technique terrain (fondateur 2026-09-09) : bouton de création
 // depuis la fiche lead + liste des visites déjà planifiées.
@@ -26,6 +27,7 @@ import { ecrireStockage } from '../../../lib/stockageBestEffort.js'
 // création par le shell (LeadWorkspace ne rend `<ContextRail>` qu'en édition).
 
 const TAB_KEY = 'taqinor.lw.contextTab'
+const COMPTES = ['nombre d’activités', 'nombre de pièces']
 // T2-02 — un lien de notification ouvre un onglet précis (`?onglet=visite`).
 const ONGLETS_PAR_LIEN = ['visite', 'devis', 'historique', 'activites', 'pieces']
 const readTab = () => {
@@ -70,7 +72,7 @@ function RetirerOngletDuLien() {
 // la même garantie anti-fuite structurelle, au prix du miroir sessionStorage
 // de secours (D2#6) qui reste inactif tant que `dispatch` n'est pas câblé.
 export default function ContextRail({
-  state, users, historique, refreshHistorique, onAction, dispatch,
+  state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
   kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
 }) {
   const leadId = state.leadId
@@ -141,6 +143,12 @@ export default function ContextRail({
 
   const [openActivites, setOpenActivites] = useState(0)
   const [nbPieces, setNbPieces] = useState(0)
+  // Nombres dont la lecture a échoué : nommés sous les onglets, jamais tus.
+  const [nonComptes, setNonComptes] = useState([])
+  const noterCompte = useCallback((nom, rate) => setNonComptes((l) => {
+    const autres = l.filter((x) => x !== nom)
+    return rate ? COMPTES.filter((x) => x === nom || autres.includes(x)) : autres
+  }), [])
 
   // LW43 — garde d'identité : `requestedId` capturé À L'ENVOI, comparé au
   // VRAI courant (`leadIdRef`, tenu à jour à chaque rendu) — les compteurs
@@ -157,15 +165,18 @@ export default function ContextRail({
         if (leadIdRef.current !== requestedId) return
         const list = Array.isArray(rows) ? rows : (rows?.results ?? [])
         setOpenActivites(list.filter((a) => !a.done).length)
+        noterCompte('nombre d’activités', false)
       })
-      .catch(() => {})
+      .catch(() => { if (leadIdRef.current === requestedId) noterCompte('nombre d’activités', true) })
     fetchAllPages((page, { page_size: pageSize } = {}) =>
       recordsApi.getAttachments('crm.lead', requestedId, { page, page_size: pageSize }).then((r) => r.data))
       .then((rows) => {
-        if (leadIdRef.current === requestedId) setNbPieces((Array.isArray(rows) ? rows : (rows?.results ?? [])).length)
+        if (leadIdRef.current !== requestedId) return
+        setNbPieces((Array.isArray(rows) ? rows : (rows?.results ?? [])).length)
+        noterCompte('nombre de pièces', false)
       })
-      .catch(() => {})
-  }, [leadId])
+      .catch(() => { if (leadIdRef.current === requestedId) noterCompte('nombre de pièces', true) })
+  }, [leadId, noterCompte])
 
   useEffect(() => { loadCounts() }, [loadCounts])
 
@@ -182,6 +193,10 @@ export default function ContextRail({
     setLocalFor(leadId)
     setLocalComposer(state.composer)
     setLocalWa(state.wa)
+    // Les nombres du lead précédent ne sont pas ceux de celui-ci.
+    setOpenActivites(0)
+    setNbPieces(0)
+    setNonComptes([])
   }
 
   const composer = dispatch ? state.composer : localComposer
@@ -220,8 +235,6 @@ export default function ContextRail({
   return (
     <aside className="lw-zone lw-rail-context" data-testid="lw-context-rail">
       {dansRouteur && <RetirerOngletDuLien />}
-      {/* ALEA71 — la conception RANGÉE du lead (moteur unique), lue, jamais calculée. */}
-      <CarteConception key={leadId} leadId={leadId} creeLe={state.server?.date_creation ?? null} calepinage={state.server?.conception?.calepinage ?? null} />
       <Tabs value={tab} onValueChange={changeTab}>
         <TabsList className="lw-context-tabs">
           <TabsTrigger value="historique">Historique</TabsTrigger>
@@ -247,6 +260,7 @@ export default function ContextRail({
           <TimelineTab
             state={state}
             historique={historique}
+            historiqueNonLu={historiqueNonLu}
             refreshHistorique={refreshHistorique}
             onAction={onAction}
             composer={composer}
@@ -295,6 +309,19 @@ export default function ContextRail({
             onConstat={() => onAction?.('refresh')} />
         </TabsContent>
       </Tabs>
+
+      {/* ALEA71 — la conception RANGÉE du lead (moteur unique), lue, jamais calculée.
+          Elle arrive après le reste : SOUS les onglets, elle ne pousse ni la note ni le journal. */}
+      <div className="lw-context-conception">
+        <CarteConception key={leadId} leadId={leadId} creeLe={state.server?.date_creation ?? null} calepinage={state.server?.conception?.calepinage ?? null} />
+      </div>
+
+      {/* L'échec arrive après le premier affichage : en bas du rail (collé au bord visible), jamais avant la note. */}
+      {nonComptes.length > 0 && (
+        <div className="lw-context-nonlu">
+          <NonCharge quoi={nonComptes.join(', ')} onReessayer={loadCounts} />
+        </div>
+      )}
     </aside>
   )
 }

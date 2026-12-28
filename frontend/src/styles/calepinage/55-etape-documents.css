@@ -180,19 +180,20 @@
 }
 .cdoc-apercu-feuille {
   flex: 1 1 auto; min-height: 220px; display: flex; align-items: center; justify-content: center; overflow: hidden;
-  background: var(--cal-surface-2);
+  background: var(--cal-surface-2); container-type: size; /* L93H-2 : la feuille se règle sur la hauteur du cadre */
 }
 .cdoc-apercu-feuille[data-disponible='non'] .cdoc-vignette { opacity: 0.55; }
 .cdoc-feuille-reelle {
-  position: relative; display: block; width: 304px; aspect-ratio: 1 / 1.414; overflow: hidden; flex: none;
+  position: relative; display: block; width: min(304px, calc(100cqh / 1.414)); aspect-ratio: 1 / 1.414; overflow: hidden; flex: none;
+  container-type: inline-size;
   background: var(--cal-surface); box-shadow: var(--cal-ombre-flottante);
 }
-.cdoc-feuille-reelle > iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--cal-surface); }
+.cdoc-feuille-reelle > iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; transform: scale(tan(atan2(100cqw, 794px))); pointer-events: none; background: var(--cal-surface); }
 .cdoc-feuille-reelle > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* R52 — la première page d'un PDF garde SES proportions : un plan ou un schéma en paysage n'est plus noyé dans un cadre
    portrait (une bande de 215 px au milieu de 430, traits illisibles) ; il occupe toute la largeur de la feuille. */
-.cdoc-feuille-image { aspect-ratio: auto; overflow: visible; background: transparent; box-shadow: none; filter: drop-shadow(0 8px 14px var(--cal-filet-fort)); }
-.cdoc-feuille-image > img { height: auto; }
+.cdoc-feuille-image { width: auto; container-type: normal; aspect-ratio: auto; overflow: visible; background: transparent; box-shadow: none; filter: drop-shadow(0 8px 14px var(--cal-filet-fort)); }
+.cdoc-feuille-image > img { width: auto; height: auto; max-width: 304px; max-height: 100cqh; }
 .cdoc-apercu-pied { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
 .cdoc-apercu-titres { display: flex; flex-direction: column; gap: 2px; }
 .cdoc-apercu-titre { font-family: var(--cal-police-titre, var(--font-display)); font-weight: 600; font-size: 15px; }

@@ -17,8 +17,6 @@ import { avecPasseOutre, estRefusFranchissable } from '../../../../lib/passeOutr
 import { toast } from '../../../../ui/confirm'
 import { formatNumber } from '../../../../lib/format'
 import { ecartsAuRegistre } from '../overrides'
-import crmApi from '../../../../api/crmApi'
-import { fetchAllPages } from '../../../../utils/fetchAllPages'
 import { getApiError } from '../../../../lib/apiError'
 import { erreursBaseLegaleServeur, lignesServeurVersEcran, lignesEnvoyees, lignesNonEnvoyees } from '../lignesEcran'
 import { useRef, useState } from 'react'
@@ -678,16 +676,13 @@ export function usePersistanceDevis(ctx) {
       let msg
       if (raw?.lead) {
         msg = 'Ce lead n\'existe plus (supprimé entre-temps ?). '
-          + 'La liste des leads a été rechargée — choisissez-en un autre.'
+          + 'Choisissez-en un autre.'
         setLeadId('')
-        // ALEA40 — rechargée EN ENTIER (pagination DRF), jamais la page 1.
-        fetchAllPages((page) => crmApi.getLeads({ page }).then((r) => r.data))
-          .then((d) => setLeads(d?.results ?? d)).catch(() => {})
+        setLeads(ls => ls.filter(l => String(l.id) !== String(leadId)))
       } else if (raw?.client) {
         msg = 'Ce client n\'existe plus. Choisissez un autre client ou un lead.'
         setClientId('')
-        fetchAllPages((page) => crmApi.getClients({ page }).then((r) => r.data))
-          .then((d) => setClients(d?.results ?? d)).catch(() => {})
+        setClients(cs => cs.filter(c => String(c.id) !== String(clientId)))
       } else if (raw?.code === 'kwh_incoherent_factures') {
         // ERR-QAC-KWH-SAISI-INCOHERENT-FACTURES — refus serveur : sous le champ.
         msg = typeof raw.detail === 'string' ? raw.detail : MESSAGE_KWH_INCOHERENT

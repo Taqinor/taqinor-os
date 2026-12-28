@@ -291,9 +291,12 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
       document.getElementById('rp9-need-input').value = '4'
       document.getElementById('rp9-reco-panels').textContent = '4 × 715 W'
       document.getElementById('rp9-reco-kwc').textContent = '2,86 kWc'
+      calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 33, kwc: 23.595, module_wc: 715 }, refus: '' } })
       rendrePanneaux({ activeAreaId: 'a2', zones: [Z1, { ...Z2, geometry: { count: 4, kwc: 2.86 } }] })
       const max = await screen.findByTestId('cal-panneaux-option-max')
-      await waitFor(() => expect(max).toHaveTextContent(/15 panneaux · 10,7[23] kWc · ce pan/))
+      await waitFor(() => expect(max).toHaveTextContent(/15 panneaux · 10,73 kWc · ce pan/))
+      // E2 (ACAL1917) — la carte de la facture aussi : 15 tiennent ici sur les 33 de la cible ; F3 — les mêmes kWc que « Le plus ».
+      await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent(/15 panneaux · 10,73 kWc · ce pan · 33 cible/))
       expect(document.querySelector('[data-zone="pose-actuelle"]')).toHaveTextContent('Pose actuelle : 4 panneaux · ce pan')
       cleanup()
       rendrePanneaux({ activeAreaId: 'a2', zones: [{ ...Z1, geometry: { count: 0, kwc: 0, panels: [] } }, { ...Z2, geometry: { count: 4, kwc: 2.86 } }] })

@@ -38,6 +38,7 @@ from django.test import TestCase
 
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, cadence_visite
 from apps.crm import cadence_touche
 from apps.crm import cadence_filet
@@ -50,6 +51,11 @@ from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CadenceRelanceEtape
 from apps.visites.models import VisiteTerrain
 from authentication.models import Company
+
+(LIB_PLANIFIER,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_PLANIFIER)
+(LIB_CONFIRMATION,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_CONFIRMATION)
 
 User = get_user_model()
 
@@ -203,7 +209,7 @@ class VisitePlanifieeTests(VisiteCadenceBase):
             cadence_visite.appliquer_visite_planifiee(
                 self.lead, self.acteur, VISITE_LE)
         libelles = set(self._touches().values_list('libelle', flat=True))
-        self.assertEqual(libelles, {cadence_reperes.VISITE_CONFIRMATION_LIBELLE,
+        self.assertEqual(libelles, {LIB_CONFIRMATION,
                                     cadence_reperes.VISITE_DEBRIEF_LIBELLE})
         note = self.lead.activites.filter(
             body__startswith='Visite technique planifiée').get()
@@ -220,7 +226,7 @@ class VisitePlanifieeTests(VisiteCadenceBase):
         self.assertEqual(self.lead.visite_prevue_le, VISITE_LE)
 
         confirmation = self._touches(
-            cadence_reperes.VISITE_CONFIRMATION_LIBELLE).get()
+            LIB_CONFIRMATION).get()
         debrief = self._touches(cadence_reperes.VISITE_DEBRIEF_LIBELLE).get()
         self.assertEqual(
             confirmation.due_date,
@@ -348,7 +354,7 @@ class VisitePlanifieeTests(VisiteCadenceBase):
             cadence_visite.appliquer_visite_planifiee(
                 self.lead, self.acteur, AUJOURDHUI)
         confirmation = self._touches(
-            cadence_reperes.VISITE_CONFIRMATION_LIBELLE).get()
+            LIB_CONFIRMATION).get()
         self.assertGreaterEqual(confirmation.due_date, AUJOURDHUI)
 
     def test_replanifier_deplace_sans_dupliquer(self):
@@ -357,17 +363,17 @@ class VisitePlanifieeTests(VisiteCadenceBase):
             cadence_visite.appliquer_visite_planifiee(
                 self.lead, self.acteur, VISITE_LE)
             confirmation_avant = self._touches(
-                cadence_reperes.VISITE_CONFIRMATION_LIBELLE).get()
+                LIB_CONFIRMATION).get()
             nouveau = VISITE_LE + datetime.timedelta(days=7)
             cadence_visite.appliquer_visite_planifiee(
                 self.lead, self.acteur, nouveau)
 
         self.assertEqual(self._touches(
-            cadence_reperes.VISITE_CONFIRMATION_LIBELLE).count(), 1)
+            LIB_CONFIRMATION).count(), 1)
         self.assertEqual(self._touches(
             cadence_reperes.VISITE_DEBRIEF_LIBELLE).count(), 1)
         confirmation = self._touches(
-            cadence_reperes.VISITE_CONFIRMATION_LIBELLE).get()
+            LIB_CONFIRMATION).get()
         self.assertEqual(confirmation.pk, confirmation_avant.pk)
         self.assertEqual(
             confirmation.due_date,
@@ -896,7 +902,7 @@ class IssueVisiteAccepteeTests(VisiteCadenceBase):
                 etape, self.acteur, RelanceEtape.Statut.FAIT,
                 outcome=cadence_reperes.OUTCOME_VISITE_ACCEPTEE)
 
-        filet = self._touches(cadence_reperes.VISITE_FILET_LIBELLE).get()
+        filet = self._touches(LIB_PLANIFIER).get()
         self.assertEqual(filet.canal, RelanceEtape.Canal.APPEL)
         self.assertEqual(filet.due_date, AUJOURDHUI)
         self.assertEqual(filet.cadence, cadence_reperes.VISITE_CADENCE)
@@ -929,7 +935,7 @@ class IssueVisiteAccepteeTests(VisiteCadenceBase):
                 etape, self.acteur, RelanceEtape.Statut.FAIT,
                 outcome=cadence_reperes.OUTCOME_VISITE_ACCEPTEE)
         self.assertEqual(self._touches(
-            cadence_reperes.VISITE_FILET_LIBELLE).count(), 0)
+            LIB_PLANIFIER).count(), 0)
 
     def test_une_visite_passee_ne_compte_pas_comme_calee(self):
         VisiteTerrain.objects.create(
@@ -941,7 +947,7 @@ class IssueVisiteAccepteeTests(VisiteCadenceBase):
                 etape, self.acteur, RelanceEtape.Statut.FAIT,
                 outcome=cadence_reperes.OUTCOME_VISITE_ACCEPTEE)
         self.assertEqual(self._touches(
-            cadence_reperes.VISITE_FILET_LIBELLE).count(), 1)
+            LIB_PLANIFIER).count(), 1)
 
     def test_lissue_est_un_choix_declare_du_modele(self):
         self.assertIn(
@@ -1017,7 +1023,7 @@ class MessageVisiteTests(VisiteCadenceBase):
             company=self.company, lead=self.lead, cadence='apres_devis',
             ordre=cadence_reperes.VISITE_ORDRE_CONFIRMATION,
             canal=RelanceEtape.Canal.WHATSAPP,
-            libelle=cadence_reperes.VISITE_CONFIRMATION_LIBELLE,
+            libelle=LIB_CONFIRMATION,
             template_cle='visite_confirmation',
             due_date=datetime.date(2026, 9, 21))
         rendu = cadence_messages.message_pour_etape(etape, user=self.acteur)

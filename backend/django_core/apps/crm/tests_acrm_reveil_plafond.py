@@ -20,6 +20,7 @@ from apps.crm.mesure_cadence import lot_reactivation, trace_reactivation
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
+from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
 
 # Un mercredi : la semaine passée va du lundi 6 au dimanche 12 juillet.
 EN_SAISON = datetime.datetime(2026, 7, 15, 10, 0, tzinfo=horaires.CASABLANCA)
@@ -79,12 +80,52 @@ class ReveilPlafondTests(TestCase):
         return LeadActivity.objects.bulk_create([
             LeadActivity(company=self.company, lead=lead, **champs) for lead in leads])
 
+    def _porteur(self, username, role):
+        """Une personne active de ``role``, responsable d'une fiche dormante."""
+        personne = get_user_model().objects.create_user(
+            username=username, password='x', company=self.company, role=role)
+        libre = Lead.objects.filter(
+            company=self.company, stage=stages.COLD, owner__isnull=True).first()
+        Lead.objects.filter(pk=libre.pk).update(owner=personne)
+        return personne
+
+    def test_le_lot_compte_qui_porte_des_fiches_et_voit_le_crm(self):
+        """L5S-037 — le nom du rôle ne compte pas. Deux commerciaux font un lot
+        de 40 ; un seul n'a plus de marge (112 - 150 < 0), même entouré d'un
+        technicien porteur de fiches et d'une personne sans fiche."""
+        role = Role.objects.create(
+            company=self.company, nom='Commercial', permissions=['crm_voir'])
+        premier, second = (self._porteur(f'l5s037-{i}', role) for i in range(2))
+        self._touches_de_la_semaine_passee(150, 0)
+        self._premier_contact_en(4)
+        ouvert = {'taille': 40, 'motif_arret': None}
+        nulle = {'taille': 0, 'motif_arret': 'marge_nulle'}
+        self.assertEqual(lot_reactivation(self.company, EN_SAISON), ouvert)
+
+        Role.objects.filter(pk=role.pk).update(nom='Conseiller solaire')
+        self.assertEqual(lot_reactivation(self.company, EN_SAISON), ouvert)
+
+        get_user_model().objects.filter(pk=second.pk).update(is_active=False)
+        technicien = Role.objects.create(
+            company=self.company, nom='Technicien',
+            permissions=TECHNICIEN_PERMISSIONS)
+        self._porteur('l5s037-technicien', technicien)
+        get_user_model().objects.create_user(
+            username='l5s037-sans-fiche', password='x', company=self.company,
+            role=role)
+        self.assertEqual(lot_reactivation(self.company, EN_SAISON), nulle)
+
+        # Un compte hérité sans rôle fin, responsable, voit le CRM : compté.
+        herite = self._porteur('l5s037-herite', None)
+        get_user_model().objects.filter(pk=herite.pk).update(
+            role_legacy='responsable')
+        self.assertEqual(lot_reactivation(self.company, EN_SAISON), ouvert)
+
     def test_lot_hebdo_borne_par_la_marge_et_nul_sous_les_regles_d_arret(self):
         """CADV106. Mutant : retirer la borne 40 ⇒ le lot vaut 74 et échoue."""
-        role = Role.objects.create(company=self.company, nom='Commercial', permissions=[])
-        commerciaux = [get_user_model().objects.create_user(
-            username=f'cadv106-{i}', password='x', company=self.company, role=role)
-            for i in range(2)]
+        role = Role.objects.create(
+            company=self.company, nom='Commercial', permissions=['crm_voir'])
+        commerciaux = [self._porteur(f'cadv106-{i}', role) for i in range(2)]
         # 150 touches faites (224 - 150 = 74), 140 à l'heure (93,3 %), médiane 4 min.
         self._touches_de_la_semaine_passee(140, 10)
         rappele = self._premier_contact_en(4)

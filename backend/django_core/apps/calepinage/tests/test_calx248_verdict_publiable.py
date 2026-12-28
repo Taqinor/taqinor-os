@@ -684,6 +684,27 @@ class NoteDeLOnduleurJugeTest(unittest.TestCase):
                 mock.patch('apps.ventes.conception.porte_calepinage.verdicts_electriques', return_value={}):
             return pae._verdicts_de_la_conception(mock.Mock())[1]
 
+    def test_lot93_le_compte_de_la_conception_est_celui_de_l_option_que_le_devis_porte(self):
+        """J2 — deux options (10 et 15 panneaux) : la note lisait l'option retenue, l'étape Électrique et l'aperçu du
+        devis celle que la pose fait porter au devis ; la même page disait deux « conception du lead »."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.services import equipements, pret_a_envoyer as pae
+
+        table = {option: {'verdicts': {'valeur': {}}, 'nb_panneaux': {'valeur': nb}}
+                 for option, nb in (('sans', 10), ('avec', 15))}
+        conception = {'etat': 'complet', 'option_retenue': 'sans', 'valeurs': table}
+        pose = {'nb_panneaux': 23, 'kwc': 16.33, 'ratio': 1.1, 'chaines': []}
+        dossier = SimpleNamespace(company=None, lead_id=1, roof_layout={})
+        with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage', return_value=conception), \
+                mock.patch('apps.ventes.selectors_calepinage.option_du_devis_pour_la_pose', return_value='avec'), \
+                mock.patch.object(pae, '_pose_jugee', return_value=pose), \
+                mock.patch('apps.ventes.conception.porte_calepinage.verdicts_electriques', return_value={}):
+            note = pae._verdicts_de_la_conception(dossier)[1]
+            self.assertEqual(equipements._panneaux_de_la_conception(dossier), 15)
+        self.assertIn('la conception du lead en compte 15', note)
+
     #: P102-04 — l'écart se dit avec les DEUX noms (celui de la carte Onduleur d'abord) et le geste de choix.
     ECART = ('jugé pour l’onduleur retenu ici : « Y », %s ; onduleur de la conception du lead : « X »'
              ' ; pour en changer : carte Onduleur de l’étape Électrique')

@@ -8,6 +8,7 @@ import {
 } from '../../ui'
 import { apiErrorMessage } from '../../lib/apiError'
 import { formatMAD, formatNumber } from '../../lib/format'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 
 /* ============================================================================
    Cockpit d'équipe (fondateur, 28/10/2026) — `/crm/cockpit-equipe`.
@@ -208,7 +209,13 @@ export default function CockpitEquipePage() {
   if (interdit) {
     return <p role="alert" className="p-6 text-sm text-muted-foreground">Vous n’avez pas accès au cockpit d’équipe.</p>
   }
-  if (erreur && !data) return <p role="alert" className="p-6 text-sm text-destructive">{erreur}</p>
+  if (erreur && !data) {
+    return (
+      <BlocPanne className="p-6" onReessayer={charger}>
+        Le cockpit d’équipe n’a pas pu être chargé.
+      </BlocPanne>
+    )
+  }
   if (!data) return <div className="p-6"><Spinner /></div>
   if (!data.equipe) {
     return <p className="p-6 text-sm text-muted-foreground">Vous ne dirigez aucune équipe commerciale.</p>
@@ -260,7 +267,7 @@ export default function CockpitEquipePage() {
             {membres.map((m) => (
               <tr key={m.id} className="border-t border-border">
                 <td className={TD}>
-                  <NomMembre m={m} equipeId={equipeId} />
+                  <NomMembre m={m} />
                   {m.fonction && <div className="text-xs text-muted-foreground">{m.fonction}</div>}
                 </td>
                 {metriques.map((mt) => (
@@ -296,7 +303,7 @@ export default function CockpitEquipePage() {
           <tbody>
             {lignesSuivi.map((l) => (
               <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
-                <td className={TD}>{l.m ? <NomMembre m={l.m} equipeId={equipeId} /> : 'Équipe'}</td>
+                <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
                 <td className={TD}>
                   {pctPremier(l.s)}
                   {l.s.premier_contact_mesures > 0 && (
@@ -322,7 +329,7 @@ export default function CockpitEquipePage() {
           <tbody>
             {lignesPipeline.map((l) => (
               <tr key={l.m ? l.m.id : 'equipe'} className={`border-t border-border ${l.m ? '' : 'border-t-2 font-bold'}`}>
-                <td className={TD}>{l.m ? <NomMembre m={l.m} equipeId={equipeId} /> : 'Équipe'}</td>
+                <td className={TD}>{l.m ? <NomMembre m={l.m} /> : 'Équipe'}</td>
                 <td className={TD}>{l.p.leads_ouverts}</td>
                 <td className={TD}>{l.p.devis_ouverts}</td>
                 <td className={TD}>{formatMAD(l.p.valeur_devis_ouverts, { decimals: 0 })}</td>

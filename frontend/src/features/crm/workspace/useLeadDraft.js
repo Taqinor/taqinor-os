@@ -5,7 +5,7 @@ import { useConfirmDialog } from '../../../ui/confirm'
 import { useDirtyGuard, confirmLeaveIfDirty } from '../../../ui/useDirtyGuard'
 import {
   reducer, initState, getField, isDirty, dirtyKeys, isSuggested, signatureCharge,
-  toPayload, currentFields,
+  toPayload, chargeCreation,
   CLES_DETAIL_CALCULEES,
 } from './draftCore'
 import { refusEtape } from '../raisonsFroid'
@@ -482,7 +482,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     })
   }, [currentUserId, dispatch])
 
-  const createPayload = useCallback(() => toPayload(currentFields(stateRef.current)), [])
+  const createPayload = useCallback(() => chargeCreation(stateRef.current), [])
 
   // ── LOAD_LEAD à chaque VRAI changement de lead/mode (navigation) ──────────
   useEffect(() => {

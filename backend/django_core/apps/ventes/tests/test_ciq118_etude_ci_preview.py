@@ -1110,7 +1110,7 @@ class EteDeLaFicheDciq28(_Base):
         self.assertEqual(alerte['champ_lead'], 'facture_ete')
         self.assertEqual(alerte['message'],
                          "Facture d'été supposée égale à celle d'hiver (« Été différent » coché "
-                         "sans montant) : renseignez « Facture été » sur la fiche.")
+                         "sans montant) : renseignez « Facture Été » sur la fiche.")
         self.assertTrue(alerte['interne'])
         self.assertNotIn('facture_ete_non_lue', [a['code'] for a in coche['alertes']])
         self.assertNotIn(CODE_ETE_SUPPOSE, [a['code'] for a in sans['alertes']])

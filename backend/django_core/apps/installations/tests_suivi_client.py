@@ -1436,6 +1436,48 @@ class PhotosClientTests(TestCase):
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
 
+    def test_photo_a_la_corbeille_quitte_la_page_du_client(self):
+        """D-CHL5-101 — la photo retirée de l'intervention est gardée, le client
+        ne la voit plus ; restaurée, elle ne dépasse jamais les trois places."""
+        from unittest import mock
+
+        from apps.installations.models import PhotoClient, PieceChantierRetiree
+        from apps.installations.pieces_retirees import retirer
+        from apps.trash.models import ElementSupprime
+        from apps.trash.services import restaurer
+
+        def acceptee(nom):
+            photo = self._photo(nom=nom)
+            self._choisir([photo.pk])
+            ligne = PhotoClient.objects.get(attachment=photo)
+            self.assertEqual(self._relire(ligne.pk, 'accepter').status_code, 200)
+            return photo, ligne
+
+        def rendre(photo):
+            marque = PieceChantierRetiree.objects.get(attachment=photo, restauree_le__isnull=True)
+            restaurer(ElementSupprime.objects.get(
+                object_id=marque.pk, restaure_le__isnull=True), user=self.directeur)
+
+        def servie(ligne):
+            with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+                return APIClient().get(f'{self.PHOTO_PUBLIQUE}{ligne.token}/').status_code
+
+        photo, ligne = acceptee('a.jpg')
+        self.assertEqual((len(self._nouvelles_photo()), servie(ligne)), (1, 200))
+        retirer(photo, self.directeur)
+        self.assertEqual((self._nouvelles_photo(), servie(ligne)), ([], 404))
+        bureau = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/photos-client/').json()
+        self.assertEqual(bureau['photos'], [])
+        rendre(photo)
+        self.assertEqual((len(self._nouvelles_photo()), servie(ligne)), (1, 200))
+        # Les trois places prises pendant son absence : elle revient sans paraître.
+        retirer(photo, self.directeur)
+        for nom in ('b.jpg', 'c.jpg', 'd.jpg'):
+            acceptee(nom)
+        rendre(photo)
+        ligne.refresh_from_db()
+        self.assertEqual((ligne.etat, servie(ligne)), ('retiree', 404))
+
     def test_acht1963_apercu_du_bureau_adresse_signee_dix_minutes(self):
         """D-CHL5-59 — sans lien du client servi, le jeton de la photo répond
         404 ; l'aperçu porte une adresse signée, sans ce jeton. Mutant : servir
