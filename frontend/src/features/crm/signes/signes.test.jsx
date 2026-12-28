@@ -116,6 +116,12 @@ describe('RondPersonne', () => {
     expect(rond.style.background).toBe('')
   })
 
+  it.each([24, 26, 28, 32, 40])('taille %s : diamètre en px', (taille) => {
+    const { container } = render(<RondPersonne nom="Salma Fictive" taille={taille} />)
+    expect(container.firstChild.style.width).toBe(`${taille}px`)
+    expect(container.firstChild.style.height).toBe(`${taille}px`)
+  })
+
   it('se tait quand le nom est déjà écrit à côté', () => {
     const { container } = render(<RondPersonne nom="Salma Fictive" muet />)
     expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')

@@ -18,7 +18,7 @@ function teinteDe(nom) {
 
 /**
  * @param {string} nom    nom complet : initiales, couleur, survol
- * @param {number} [taille] diamètre en px (24, 26, 28 ou 40 dans la maquette)
+ * @param {number} [taille] diamètre en px (24, 26, 28, 32 ou 40 dans la maquette)
  * @param {boolean} [muet]  vrai quand le nom est déjà écrit à côté
  * @param {1|2} [lettres]   nombre d'initiales affichées
  * @param {boolean} [arrete] compte inactif : rond grisé, et c'est dit même quand `muet`
