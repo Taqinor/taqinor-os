@@ -170,7 +170,6 @@ class LeadIntakeActionsMixin:
                            # MRY19 — lecture ouverte à tout rôle, comme
                            # `sla_breach`.
                            'kpi_premier_contact',
-                           'compteurs',  # L5F-022
                            'points_contact', 'scan_carte'):
             # VTA4 — la lecture des leads exige le code fin ``crm_voir``.
             return [HasPermissionOrLegacy('crm_voir')()]
@@ -599,48 +598,6 @@ class LeadIntakeActionsMixin:
                              tolerant=True)
         from .selectors import kpi_premier_contact as _kpi
         return Response(_kpi(request.user.company, jours=jours))
-
-    # ── L5F-022 — compteurs exacts de la liste ──────────────────────────────
-    @extend_schema(
-        parameters=[
-            sd.param_entier_ou_vide('owner', 'Responsable (identifiant).'),
-            sd.param('canal'), sd.param('type_installation'), sd.param('ville'),
-            sd.P_ARCHIVED],
-        responses=inline_serializer('CrmLeadCompteurs', {
-            'total': serializers.IntegerField(),
-            'par_etape': serializers.DictField(child=serializers.IntegerField()),
-            'archives': serializers.IntegerField(),
-            'perdus': serializers.IntegerField(),
-            'opposes': serializers.IntegerField(),
-            'sans_responsable': serializers.IntegerField(),
-            'en_retard': serializers.IntegerField(),
-            'aujourdhui': serializers.IntegerField(),
-        }))
-    @action(detail=False, methods=['get'], url_path='compteurs',
-            permission_classes=[IsAnyRole])
-    def compteurs(self, request):
-        """Les nombres de la liste, dans la portée du rôle (contrat
-        ``contract_samples/lead_compteurs.json``)."""
-        from .leads_selectors import compteurs_leads
-        nombres = compteurs_leads(
-            self.get_queryset(), request.user.company, request.user,
-            owner=entier_param(request, 'owner', mini=0, maxi=2**63 - 1),
-            canal=texte_param(request, 'canal'),
-            type_installation=texte_param(request, 'type_installation'),
-            ville=texte_param(request, 'ville'),
-            archived=texte_param(request, 'archived'))
-        # Enveloppe écrite en clair : ``check_api_shapes`` la compare au
-        # contrat (mêmes clés, même ordre).
-        return Response({
-            'total': nombres['total'],
-            'par_etape': nombres['par_etape'],
-            'archives': nombres['archives'],
-            'perdus': nombres['perdus'],
-            'opposes': nombres['opposes'],
-            'sans_responsable': nombres['sans_responsable'],
-            'en_retard': nombres['en_retard'],
-            'aujourdhui': nombres['aujourdhui'],
-        })
 
     # ── FG28 — Filtre SLA non contactés ──────────────────────────────────────
     @extend_schema(responses=sd.OBJ)

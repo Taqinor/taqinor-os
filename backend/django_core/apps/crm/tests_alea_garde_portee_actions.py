@@ -71,7 +71,6 @@ SONDES_LEAD = {
     'mesure_cadence': [('get', 'leads/mesure-cadence/', {})],
     'kpi_premier_contact': [('get', 'leads/kpi-premier-contact/', {})],
     'sla_breach': [('get', 'leads/sla-breach/', {})],
-    'compteurs': [('get', 'leads/compteurs/', {})],  # L5F-022
     'export_xlsx': [('post', 'leads/export-xlsx/', {'ids': ['{L1}', '{L1B}']})],
     'placement_cadences': [
         ('post', 'leads/placement-cadences/', {'apply': False}),
