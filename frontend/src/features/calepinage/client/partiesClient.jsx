@@ -22,6 +22,8 @@ import { DEPUIS_RELEVE } from './vueClient.helpers'
 
 const RAISON_SANS_DEVIS = 'Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.'
 const RAISON_LECTURE = 'Recherche du devis lié…'
+// L93J (ACAL1314) — le serveur met plusieurs secondes à rendre le lien : le bouton grisé le dit, il ne se tait plus.
+const RAISON_EN_COURS = 'Le lien WhatsApp se prépare.'
 const RAISON_ECHEC = 'Le lien de la page client n’a pas pu être préparé. Réessayez.'
 // `share-link` est réservé aux responsables (IsResponsableOrAdmin) : un 403 le dit simplement, sans « Réessayez ».
 const RAISON_DROITS = 'L’envoi du lien au client est réservé aux responsables.'
@@ -40,6 +42,7 @@ const RAISON_COURTE = {
   [RAISON_OPPOSE]: 'Contact refusé',
   [RAISON_PERDU_ARCHIVE]: 'Lead perdu ou archivé',
   [RAISON_NON_PARTI]: 'Lien non parti',
+  [RAISON_EN_COURS]: 'Préparation du lien…',
 }
 
 /** Le toit enregistré vu de dessus (pans + modules du document). */
@@ -272,7 +275,7 @@ export function PiedClient({ id, contexte = null }) {
   }, [peutDevis, devisId, leadId])
   const refus = refusContact(lead)
   const raison = !contexte ? RAISON_LECTURE : devisId == null ? RAISON_SANS_DEVIS : refus
-    || envoi.echec || null
+    || (envoi.enCours ? RAISON_EN_COURS : envoi.echec) || null
   const courte = RAISON_COURTE[raison] ?? null
   const envoyer = async () => {
     // Motif VX48 / ACAL1271 (IdentityRail) : Safari iOS bloque un `window.open` après un await ; l'onglet s'ouvre

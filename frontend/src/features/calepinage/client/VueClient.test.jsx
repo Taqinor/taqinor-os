@@ -235,6 +235,24 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(ouvrir).toHaveBeenCalledTimes(1)
   })
 
+  it('L93J (ACAL1314) — pendant que le serveur prépare le lien, le bouton le dit ; le lien rendu, il redevient muet et actif', async () => {
+    let rendreLien = null
+    ventesApi.whatsappPreviewDevis.mockReturnValue(new Promise((ok) => { rendreLien = ok }))
+    const onglet = ongletFactice()
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
+    onTestFinished(() => ouvrir.mockRestore())
+    rendre()
+    const bouton = await screen.findByTestId('client-envoyer-lien')
+    await waitFor(() => expect(bouton).toBeEnabled())
+    fireEvent.click(bouton)
+    expect(bouton).toBeDisabled()
+    expect(screen.getByTestId('client-lien-raison-courte')).toHaveTextContent('Préparation du lien…')
+    await act(async () => { rendreLien({ data: { wa_url: WA_SERVI } }) })
+    expect(onglet.location.href).toBe(WA_SERVI)
+    expect(bouton).toBeEnabled()
+    expect(screen.queryByTestId('client-lien-raison-courte')).toBeNull()
+  })
+
   it('D-ACAL-191 — le lien ne vient pas : l’onglet ouvert est refermé et la raison est dite sous le bouton', async () => {
     ventesApi.whatsappPreviewDevis.mockRejectedValue(Object.assign(new Error('réseau'), { response: { status: 400 } }))
     const onglet = ongletFactice()
