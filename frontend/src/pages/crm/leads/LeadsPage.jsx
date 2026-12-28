@@ -233,6 +233,7 @@ export default function LeadsPage() {
   const [piedHote, setPiedHote] = useState(null)
   const [colonneTriee, setColonneTriee] = useState(null)
   const [razTri, setRazTri] = useState(0)
+  const [titreHote, setTitreHote] = useState(null)
   const fermerDoublons = () => { setShowDoublons(false); refreshDoublonsCount() }
   // Le panneau « Doublons » n'est pas un dialogue Radix : Échap le ferme ici, sur `document`,
   // avant les écouteurs de `window` (plein écran, sélection), qui voient alors la touche prise.
@@ -374,7 +375,8 @@ export default function LeadsPage() {
   // L5F-165 — ce que la vue masque, dit au pied (au téléphone, en tête).
   const masquees = (
     <FichesMasquees view={view} filters={filters} setFilters={setFilters} leads={kpiPool}
-      myUsername={currentUser?.username} complet={leadsParams != null && !fetchLeadsInFlight} />
+      myUsername={currentUser?.username} complet={leadsParams != null && !fetchLeadsInFlight}
+      court={isMobile} hote={isMobile && view === 'liste' ? titreHote : null} />
   )
 
   return (
@@ -416,7 +418,8 @@ export default function LeadsPage() {
 
       {/* VX187 — atténuation discrète pendant que React rattrape le filtre
           différé (jamais sur l'input lui-même, seulement la liste rendue). */}
-      {/* L5F-165 — au téléphone, la mention se lit au-dessus de la liste. */}
+      {/* L5F-165 — au téléphone, la mention se lit à côté du premier titre de la
+          liste, sinon au-dessus de la vue. */}
       {isMobile && !error && masquees}
       <div className="lp-view-area" style={isFiltersStale ? { opacity: 0.6 } : undefined}>
         {/* LB27 — trois paliers, jamais deux affichés ensemble (blueprint
@@ -475,7 +478,7 @@ export default function LeadsPage() {
           {view === 'liste' && (
             <ListView {...viewProps} filtres={filters} ficheOuverte={Boolean(fiche)} piedHote={piedHote}
               listeComplete={leadsParams != null && !fetchLeadsInFlight}
-              razTri={razTri} onTriColonne={setColonneTriee} />
+              razTri={razTri} onTriColonne={setColonneTriee} hoteMention={setTitreHote} />
           )}
           {view === 'calendrier' && <CalendarView {...viewProps} />}
           {view === 'graphique' && (

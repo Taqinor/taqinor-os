@@ -4,9 +4,9 @@ import { Fragment } from 'react'
 import { libelleSuite } from './sectionsUrgence'
 
 export default function LignesUrgence({
-  sections, avecSelection, colonnes, renderRow, onVoirPlus,
+  sections, avecSelection, colonnes, renderRow, onVoirPlus, hoteMention,
 }) {
-  return sections.map((s) => {
+  return sections.map((s, i) => {
     const [mot, nombre] = s.titre.split(' · ')
     return (
       <Fragment key={s.cle}>
@@ -16,6 +16,8 @@ export default function LignesUrgence({
             <span className={s.cle === 'autres' ? 'lv-titre-autres' : `lv-etat lv-etat-${s.cle}`}>{mot}</span>
             {' '}
             <span className="lv-titre-n">· {nombre}</span>
+            {/* Au téléphone, la page pose ici « N fiches masquées ». */}
+            {i === 0 && hoteMention && <span className="lv-titre-mention" ref={hoteMention} />}
           </td>
         </tr>
         {s.rendus.map(renderRow)}

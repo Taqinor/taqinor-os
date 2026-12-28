@@ -64,7 +64,7 @@ import crmApi from '../../../api/crmApi'
 import importApi from '../../../api/importApi'
 import LeadsPage from './LeadsPage'
 import crm from '../../../features/crm/store/crmSlice'
-import { PIPELINE_STAGES, PRIORITE_LABELS, STAGE_LABELS } from '../../../features/crm/stages'
+import { COLD_STAGE, PIPELINE_STAGES, PRIORITE_LABELS, STAGE_LABELS } from '../../../features/crm/stages'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../../design/ThemeProvider'
 import { Toaster } from '../../../ui/Toaster'
@@ -174,6 +174,20 @@ describe('LeadsPage — états vides', () => {
     expect(vide.getByRole('button', { name: 'Importer' })).toBeInTheDocument()
     expect(vide.queryByRole('button', { name: '+ Nouveau lead' })).toBeNull()
     expect(boutons('+ Nouveau lead')).toHaveLength(1)
+  })
+
+  it('au téléphone : « N fiches masquées » se lit à côté du premier titre, sans les raisons', async () => {
+    mockMatchMedia(true)
+    servir([...DEUX, fiche(3, 'Froidin', { stage: COLD_STAGE })])
+    ouvrir('?view=liste&vue=a_traiter&tri=urgence')
+    await screen.findByRole('button', { name: 'Tout montrer' }, LONG)
+    await waitFor(() => expect(document.querySelector('tr.lv-titre')).toContainElement(
+      screen.getByRole('button', { name: 'Tout montrer' })))
+    // Archivés pas chargés : le nombre n'est pas exact, il n'est pas écrit.
+    expect(screen.getByText('Fiches masquées ·')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tout montrer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Revenir à ma vue' }, LONG))
+    await voir('Fiches masquées ·')
   })
 
   it.each([

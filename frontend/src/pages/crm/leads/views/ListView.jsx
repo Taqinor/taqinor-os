@@ -64,7 +64,7 @@ export default function ListView({
   // La fiche est ouverte par-dessus la liste : le repère attend sa fermeture.
   ficheOuverte = false,
   // Toutes les pages sont arrivées : un lead absent n'est plus attendu.
-  listeComplete = true, piedHote,
+  listeComplete = true, piedHote, hoteMention,
 }) {
   const canDelete = useIsAdmin() // règle existante : destroy = admin
   const moi = useSelector((s) => s.auth?.user?.username)
@@ -427,6 +427,7 @@ export default function ListView({
               colonnes={visibleColumns.length}
               renderRow={renderRow}
               onVoirPlus={voirPlus}
+              hoteMention={isMobile ? hoteMention : undefined}
             />
           )}
           {/* LB20 — mode « Par étape » : rangées de groupe collantes

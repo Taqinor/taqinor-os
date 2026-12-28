@@ -267,6 +267,16 @@
   .lv-table.data-table tr.lv-titre td.lv-check-col,
   .lv-table.data-table tr.lv-suivantes td.lv-check-col { display: none; }
 }
+/* « N fiches masquées · Tout montrer », au bout du premier titre. */
+.lv-titre-mention { margin-left: auto; }
+.lv-titre-mention .lp-masquees {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--texte-2);
+  font-weight: 400;
+}
+.lv-titre-mention .lp-masquees button { min-height: 24px; height: auto; padding: 0; }
 /* La case, le nom et le numéro se cliquent sur 24 px au moins. */
 .lv-wrap .lv-check-col button {
   position: relative;

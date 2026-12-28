@@ -3,6 +3,7 @@
 // Zap/GitMerge (GitMerge = même icône que la section « Doublons » de
 // LeadForm.jsx, features/crm/stages : un seul vocabulaire visuel).
 import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Upload, Download, MoreHorizontal, Zap, GitMerge, Move } from 'lucide-react'
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
 import { formatNumber } from '../../../lib/format'
@@ -35,7 +36,9 @@ function dateDuJour() {
 const VUES_TRIEES = ['liste', 'kanban', 'prevision']
 
 /** L5F-165 — « N fiches masquées : … », « Tout montrer », et le retour. */
-function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet }) {
+// Au téléphone (`court`), la mention se réduit au nombre et se pose à côté du
+// premier titre du tableau (`hote`) : sans les raisons, faute de place.
+function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet, court, hote }) {
   // Les filtres d'avant et ceux de « Tout montrer » : le retour ne s'offre que
   // tant que rien d'autre n'a bougé.
   const [retour, setRetour] = useState(null)
@@ -49,9 +52,10 @@ function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet 
   const total = nombre == null
     ? 'Fiches masquées'
     : `${formatNumber(nombre)} ${nombre > 1 ? 'fiches masquées' : 'fiche masquée'}`
-  return (
+  const phrase = court ? `${total} ·` : `${total} : ${raisons.join(', ')}`
+  const mention = (
     <div className="lp-masquees">
-      <span>{montre ? 'Fiches masquées affichées' : `${total} : ${raisons.join(', ')}`}</span>
+      <span>{montre ? 'Fiches masquées affichées' : phrase}</span>
       <Button
         type="button"
         variant="link"
@@ -66,6 +70,7 @@ function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet 
       </Button>
     </div>
   )
+  return hote ? createPortal(mention, hote) : mention
 }
 
 export { FichesMasquees }
