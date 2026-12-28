@@ -19,7 +19,10 @@ from .cadence_plan import (
     nombre_reveils_permis,
     sync_relance_activity,
 )
-from .cadence_reperes import _CLOTURE_TAGS, ordre_prochaine_touche
+from .cadence_reperes import (
+    RAISON_FROID_DORMANT, _CLOTURE_TAGS, journaliser_mise_au_froid,
+    ordre_prochaine_touche,
+)
 from .fiche_funnel import avancer_stage_lead_vers, poser_tag_lead
 from .models import Lead, LeadActivity, RelanceEtape
 from .activity import journal_systeme
@@ -651,9 +654,8 @@ def _placer_un(entree, *, user, maintenant):
     a_faire = [e for e in touches if e.statut == RelanceEtape.Statut.A_FAIRE]
     if entree['cadence'] == 'reveil' and not a_faire:
         # CADV25 — ni touche à nommer ni cadence : la note le dit (système, cf. FG28).
-        journal_systeme(
-            company=lead.company, lead=lead,
-            kind=LeadActivity.Kind.NOTE,
+        journaliser_mise_au_froid(
+            lead, RAISON_FROID_DORMANT,
             body=f'Placé au Froid, sans réveil ({PLACEMENT_MARQUEUR}).')
         return True
     reference = (a_faire or touches or [None])[0]
@@ -672,11 +674,13 @@ def _placer_un(entree, *, user, maintenant):
     # faussé du même coup. Même choix, trois lignes plus haut, que la note de
     # `initialiser_plan_relance`. QUI a lancé le placement reste tracé : par
     # les lignes de modification (étape, étiquette), qui portent l'acteur.
-    journal_systeme(
-        company=lead.company, lead=lead,
-        kind=LeadActivity.Kind.NOTE,
-        body=f'Placé dans la cadence {entree["cadence"]} à la touche '
-             f'« {libelle} » ({PLACEMENT_MARQUEUR}).')
+    body = (f'Placé dans la cadence {entree["cadence"]} à la touche '
+            f'« {libelle} » ({PLACEMENT_MARQUEUR}).')
+    if entree['cadence'] == 'reveil':  # L5S-055 : un dormant part au Froid.
+        journaliser_mise_au_froid(lead, RAISON_FROID_DORMANT, body=body)
+    else:
+        journal_systeme(company=lead.company, lead=lead,
+                        kind=LeadActivity.Kind.NOTE, body=body)
     return True
 
 

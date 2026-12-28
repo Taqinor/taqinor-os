@@ -14,6 +14,7 @@ n'est donc déclenchée que depuis `marquer_etape_relance`, jamais depuis
 Et COLD reste un PARKING, pas une perte : aucun motif de perte n'est posé ici.
 """
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -21,6 +22,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from testkit.time import frozen
 
 from apps.crm import horaires, stages
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
@@ -595,6 +597,75 @@ class GelDesFinsTests(_Base):
         self.assertFalse(self.lead.parc_raison)
         self.assertTrue(self.lead.activites.filter(
             body__startswith='Placé au Froid, sans réveil').exists())
+
+
+class RaisonDeMiseAuFroidTests(_Base):
+    """L5S-055 — chaque chemin vers le Froid écrit UNE ligne système marquée,
+    à raison non vide, à date fixée."""
+    slug = 'mry11-raison-froid'
+
+    def setUp(self):
+        gel = frozen(LUNDI)
+        gel.__enter__()
+        self.addCleanup(gel.__exit__, None, None, None)
+        super().setUp()
+
+    def _verifier(self, raison):
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.stage, stages.COLD)
+        lignes = list(self.lead.activites.filter(field='mise_au_froid'))
+        self.assertEqual([ligne.new_value for ligne in lignes], [raison])
+        self.assertIsNone(lignes[0].user)
+        return lignes[0]
+
+    def test_cloture_de_prise_de_contact(self):
+        self._epuiser('contact')
+        self._verifier('prise de contact sans réponse')
+        cloturer_cadence(self.lead, self.acteur, 'contact')
+        self._verifier('prise de contact sans réponse')
+
+    def test_cloture_apres_devis(self):
+        self.lead.stage = stages.QUOTE_SENT
+        self.lead.save(update_fields=['stage'])
+        self._epuiser('apres_devis')
+        self._verifier('devis sans suite')
+
+    def test_fin_des_reveils(self):
+        from apps.crm.cadence_filet import (
+            NOTE_FIN_DES_REVEILS, cloturer_reveils_sans_reponse,
+        )
+        self._deja_joint()
+        for etape in _materialiser_tout(
+                self.lead, self.acteur, depart=LUNDI, cadence='reveil'):
+            RelanceEtape.objects.filter(pk=etape.pk).update(
+                statut=RelanceEtape.Statut.FAIT)
+        self.assertTrue(cloturer_reveils_sans_reponse(self.lead, self.acteur))
+        self.assertEqual(
+            self._verifier('réveils sans réponse').body, NOTE_FIN_DES_REVEILS)
+
+    def test_placement_en_dormant(self):
+        from apps.crm.cadence_placement import _placer_un
+        self.lead.stage = stages.CONTACTED
+        self.lead.save(update_fields=['stage'])
+        _placer_un(
+            {'lead': self.lead, 'code': 'dormant_jamais_chiffre',
+             'cadence': 'reveil', 'depart': LUNDI, 'devis': None,
+             'historique': False, 'prochaine_touche': ''},
+            user=self.acteur, maintenant=LUNDI)
+        ligne = self._verifier('ancien dossier placé en dormant')
+        self.assertTrue(ligne.body.startswith('Placé au Froid, sans réveil'))
+        self.assertEqual(
+            self.lead.activites.filter(body__startswith='Placé').count(), 1)
+
+    def test_troisieme_plus_tard_a_la_main(self):
+        from apps.crm.cadence_reponses import repondre_plus_tard
+        etape = _materialiser_tout(
+            self.lead, self.acteur, depart=LUNDI, cadence='contact')[0]
+        with mock.patch('apps.crm.cadence_reponses.cycles_standby',
+                        return_value=2):
+            repondre_plus_tard(
+                etape, self.acteur, LUNDI + datetime.timedelta(days=150))
+        self._verifier('troisième « plus tard » du client')
 
 
 class NombreReveilsPermisTests(_Base):

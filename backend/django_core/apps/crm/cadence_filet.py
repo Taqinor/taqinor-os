@@ -43,6 +43,8 @@ from .cadence_reperes import (
     CLE_RAPPEL_FDA,
     LIBELLE_CONFIRMER_SIGNATURE,
     LIBELLE_RELANCE_ACOMPTE,
+    RAISON_FROID_REVEILS,
+    journaliser_mise_au_froid,
     VISITE_CADENCE,
     VISITE_ORDRE_FILET,
     _KINDS_MESSAGE,
@@ -423,8 +425,7 @@ def cloturer_reveils_sans_reponse(lead, user):
                                        demarrer_plan=True) is not None:
         return False
     parquer_lead(lead, RAISON_FIN_DES_REVEILS, None, user, exiger_touche=False)
-    journal_systeme(company=lead.company, lead=lead, kind=LeadActivity.Kind.NOTE,
-                    body=NOTE_FIN_DES_REVEILS)
+    journaliser_mise_au_froid(lead, RAISON_FROID_REVEILS, body=NOTE_FIN_DES_REVEILS)
     return True
 
 

@@ -68,6 +68,8 @@ from .cadence_reperes import (
     CLE_VALIDITE_A_RENOUVELER,
     FILET_JOINT_DELAI_JOURS,
     PASSATION_LIBELLE,
+    RAISON_FROID_PLUS_TARD,
+    journaliser_mise_au_froid,
     PREFIXE_NOTE_VEILLE,
     QUESTION_PRIX_LIBELLE,
     VISITE_ORDRE_DEBRIEF,
@@ -852,7 +854,10 @@ def repondre_plus_tard(etape, user, quand, *, note='', body=''):
     # Après la ligne de réponse : elle est la touche que CADV22 exige.
     try:
         if au_froid:
+            deja_froid = lead.stage == stages.COLD
             parquer_lead(lead, 'pas_maintenant_sans_date', None, user)
+            if lead.stage == stages.COLD and not deja_froid:
+                journaliser_mise_au_froid(lead, RAISON_FROID_PLUS_TARD)
         else:
             parquer_lead(lead, 'plus_tard_date', jour_convenu, user)
     except ParcRefuse as refus:
