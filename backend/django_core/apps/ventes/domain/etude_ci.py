@@ -1922,8 +1922,8 @@ def _option_avec_du_devis(devis, catalogue, kwc_avec, kwc_sans):
     lignes = list(devis.lignes.all())
     # ADEV160 — le devis lui-même (le contexte des lignes, ``etudes_lignes.
     # DevisAuxLignes`` compris) : jamais relu par ``ligne.devis``.
-    imposee = option_imposee_des_lignes(  # ACAL2147 : la taille en panneaux entiers, comme l'option « sans »
-        lignes, catalogue, _taille_en_panneaux_entiers(kwc_avec, catalogue['module'], []), devis=devis)
+    kwc_avec = _taille_en_panneaux_entiers(kwc_avec, catalogue['module'], [])  # ACAL2147 : panneaux entiers
+    imposee = option_imposee_des_lignes(lignes, catalogue, kwc_avec, devis=devis)
     string = {o['produit'] for o in catalogue['onduleurs']}
     mono = imposee is not None and not kwc_sans and not any(
         li.produit_id in string for li in lignes)
