@@ -468,7 +468,7 @@ span.cs-action__forme::before { content: none; }
 .cs-carte__titre { margin: 0; font-family: var(--police-titre); font-size: var(--t-18); font-weight: 700; }
 .cs-carte__lien { margin-left: auto; padding: 0; border: 0; background: none; color: var(--lien); font: inherit; font-size: var(--t-13); font-weight: 600; cursor: pointer; }
 .cs-controle__verdict { font-size: var(--t-13); }
-.cs-controle__chiffres { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cs-controle__chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .cs-controle__nombre { display: block; font-family: var(--police-titre); font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--texte-1); }
 .cs-controle__nom { display: block; font-size: var(--t-13); color: var(--texte-2); }
 .cs-equipe { display: grid; gap: 12px; padding: 20px 24px; }
