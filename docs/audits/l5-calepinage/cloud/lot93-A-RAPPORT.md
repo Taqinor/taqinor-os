@@ -1,4 +1,4 @@
-PRÊT À JUGER 10591a2fdb (suites entières ventes et calepinage en cours, voir « Contrôle »)
+À JUGER : tête de la branche. Suites entières ventes et calepinage sur 10591a2fdb : deux parts sur quatre finies, 3 rouges propres à mon installation ; N1 et les tests ajoutés depuis ne sont couverts que par leurs modules (voir « Contrôle »)
 
 **À reprendre dans le lot 92 tout de suite : 8bb6753349 puis c164a9f685** (deux fois une ligne dans `settings/base.py`). Le seul rouge de la CI de `dev-lot92` (fcdc136b47, run 52182104667, tests serveur, part 2) est `test_all_beat_schedule_tasks_are_routed_to_scheduled_or_interactive` : ma tâche de nuit `calepinage.juger_simulations` (ACAL2173) n'avait pas de file attribuée. Après correctif : `core.tests.test_celery_task_routes`, Ran 7 tests, OK.
 
@@ -11,7 +11,7 @@ Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Au
 - U4 : le kit d'un toit incliné à panneaux affleurants reste au devis.
 - P2 : une ligne « Rails de montage », « Support… » ou « Fixation… » vendue sous un article sans rôle part quand la version vend déjà la structure ou le kit. Le total baisse du prix de cette ligne (test : 700 MAD HT). La fenêtre « ce qui change » le dit.
 
-**À faire une fois après la mise en ligne** : `juger_simulations_rangees --company-id <id>` (à blanc), puis `--appliquer`. Sans elle, la liste garde ses anciens verdicts jusqu'à la passe de nuit de 3 h 40 (P1).
+**À faire une fois après la mise en ligne** (détail : `docs/audits/l5-calepinage/lot93/apres-deploiement.md`) : `juger_simulations_rangees --company-id <id>` (à blanc), puis `--appliquer`. Sans elle, la liste garde ses anciens verdicts jusqu'à la passe de nuit de 3 h 40 (P1).
 
 ## G1, générateur de devis : recherche au serveur (b740bd114e)
 
@@ -113,6 +113,73 @@ Mesuré sur la base d'essai par le vrai serveur gunicorn, `--preload`, 1 process
 - **U3** : « Coffret DC 2 strings » part avec l'ancien matériel. L'article « asfsa » reste : dans le doute, la ligne reste.
 - **U1** : borne du cache des séries, ci-dessus.
 
+## Réponses du fondateur du 28/12, inscrites (90db741d4d)
+
+Documents seuls ; aucune tâche cochée. Gardes `check_decisions`, `check_acceptation`, `check_ancres_taches`, `check_taches_cablage`, `check_plan_taches_mixtes`, `check_ownership` : vertes.
+
+| Point | Où | Fait |
+|---|---|---|
+| Textes d'ACAL2024, 1612, 2025 | D-ACAL-396 | Réécrits comme proposé plus bas |
+| ACAL1951 | D-ACAL-397 | Fermée sans coche : « BLOCKED: sans objet — … remplacée par … ; ne pas construire », comme ASAV72 et AFAC35 ; « remplacée, non prouvée à l'écran » y est écrit |
+| ACAL1806 et 1839, test utilisateur | D-ACAL-398 | Clause retirée ; ce qui reste dû est écrit dans l'état de la tâche |
+| ACAL1809 | D-ACAL-328 | Confirmée |
+| ACAL1917 | D-ACAL-393 | Confirmée ; note sur la tâche, qui reste ouverte |
+| Révision, ligne en double | D-ACAL-399 | Rien à construire |
+| Écrans « à la maquette » | D-ACAL-400 | FIDÈLE seulement ; les huit lignes ne sont pas touchées |
+
+**Deux restes à trancher :**
+
+- **Test utilisateur** : la même clause est encore dans l'état d'ACAL1726, 1834, 1835, 1836, 1837 et 1838. La réponse transmise ne nommait que 1806 et 1839, je ne les ai pas touchées.
+- **ACAL2024, « Preuve en direct »** : elle demande encore une autoconsommation et une couverture « égales à celles de la fiche du lead », alors que le nouveau texte admet un écart avec une conception à batterie. Ma réécriture ne couvrait pas cette phrase.
+
+## N1, passe de nuit des verdicts (013c55cbf1)
+
+- **Avant** : coupée à 25 minutes, elle repartait du premier dossier ; les derniers n'étaient jamais rejugés.
+- **Maintenant** : elle reprend après le dernier dossier vu, et fait le tour. Les premiers traités sont donc ceux vus il y a le plus longtemps. Un dossier trop long ou illisible compte comme vu, sinon il reviendrait en tête chaque nuit.
+- **Plusieurs sociétés** : chaque nuit commence par la société d'après, pour qu'une grosse société ne prive pas les autres.
+- **« Jamais jugés d'abord »** : pas de passage en tête séparé. Un dossier qui échoue à chaque fois resterait « jamais jugé » et prendrait la place des autres toutes les nuits. Le tour les atteint tous.
+- **Aucune migration** : le repère est gardé en cache 30 jours. Cache vidé, la passe repart du premier, une fois.
+- **Limite** : si un tour demande plus de 50 minutes, il faut plus de deux nuits.
+- **Test** : `test_calx390_budgets_requetes.py::LignesLuesUneFoisTest::test_lot93_deux_nuits_coupees_couvrent_tous_les_dossiers`, rouge sans la reprise. Module entier : voir « Contrôle ».
+
+## R1, le cas à 30 calculs du vérificateur (47192fad37)
+
+`ecart_avec_onduleur` appelé directement, onduleur jugé à 3,5 % : **2 calculs, 12 sans la mémoire, même phrase**. Même compte par la page du devis. Les 30 venaient d'un banc à doubles : 30 lectures y donnent 2 calculs, l'un partiel, l'autre complet. Tests : `test_acal_ecart_devis.py::EcartDevisTest::test_lot93_la_page_du_devis_calcule_le_resultat_trois_fois_au_plus` et `…_la_memoire_de_l_appel_ne_sert_ni_partiel_ni_dossier_change`.
+
+## ACAL1253 et ACAL1606 : ce qui se prouve sans réseau, et le reste
+
+Rejoués le 28/12 avec `test_acal_ecart_devis` : Ran 187 tests, OK. Rien à écrire de plus hors réseau.
+
+| Tâche | Prouvé sur une réponse enregistrée | Clause qui exige un appel réel |
+|---|---|---|
+| ACAL1253 | Copie relue : même onduleur, marqué « repris de l'original » ; original et copie simulés sur la même météo : même P50 (`test_acal_regle_de_copie.py`, `…test_acal1253_relire_la_copie_…` et `…test_lot90_la_copie_reprend_…`) | « la copie du calepinage 9 simule avec son onduleur et ne gagne plus 1,9 % » : ce dossier-là, une vraie simulation |
+| ACAL1606 | La perte envoyée exclut les étapes que PVGIS modélise (`test_la_perte_envoyee_exclut_iam_et_thermique`) ; le poste principal est nommé (`test_au_dela_de_la_tolerance_…`, `test_acal1606_…`) | « la tuile du calepinage 1898 n'affiche plus + 17,3 % » : une vraie simulation et l'écran |
+
+La phrase « à pertes système égales » d'ACAL1606 est périmée : ACAL1933 l'a remplacée.
+
+## Tri des tâches ouvertes, côté serveur
+
+55 tâches ACAL ouvertes dans `docs/plans` (`dev-lot92`, 28/12), dont 12 avec des fichiers serveur. **Aucune n'attend de code ou de test que je puisse écrire maintenant** : je n'en marque donc aucune OUI.
+
+| Tâche | Ce qui manque encore | Faisable par moi maintenant |
+|---|---|---|
+| ACAL464 | rien ; vous la cochez | NON |
+| ACAL1219 | décision déjà prise (écran seulement) ; ligne à fermer | NON |
+| ACAL1253 | preuve à l'écran, météo réelle | NON |
+| ACAL1606 | preuve à l'écran, météo réelle ; phrase du plan à réécrire | NON |
+| ACAL1951 | remplacée par ACAL2012 et ACAL2025 (D-ACAL-255) ; ligne à fermer | NON |
+| ACAL2024 | décision sur le texte, puis preuve à l'écran | NON |
+| ACAL2025 | décision sur le texte, puis preuve à l'écran | NON |
+| ACAL2060 | geste en production : `acal_dryrun_coupures_signature` ; PDF à regarder | NON |
+| ACAL2147 | geste en production (la liste d'ACAL2149), puis accord du fondateur ; preuve à l'écran. Le code est écrit (lot 69) : la mention « rien n'est construit » est périmée | NON |
+| ACAL2148 | même chose, avec `lister_devis_batterie_unique --company <id>` | NON |
+| ACAL2149 | geste en production, liste à montrer au fondateur | NON |
+| ACAL2173 | rien d'après moi : page de 50 lignes en 1,3 s au pire (`lot92/preuves/L92J-ACAL2173.md`), aucune mise en file (`test_une_page_de_50_lignes_tient_le_plafond_sans_composer_ni_mettre_en_file`, rejoué vert). À vous de cocher | NON |
+
+**ACAL2147 et ACAL2148, à savoir** : le plan demande la liste « avant la construction », mais le code est déjà dans le dépôt et ne concerne que les brouillons. C'est donc un contrôle après coup.
+
+Les 43 autres n'ont aucun fichier serveur : ACAL351, 384, 487, 490, 700, 853, 890, 935, 1031, 1254, 1286, 1287, 1302, 1307, 1312, 1314, 1327, 1346, 1347, 1426, 1449, 1554, 1612, 1673, 1720, 1726, 1757, 1806, 1809, 1833 à 1839, 1841, 1917, 1975, 2028, 2029, 2088, 2170.
+
 ## S3, S4 et tâches du plan
 
 Rejoué ensemble avant la fusion de la récursion : **Ran 396 tests, OK**. « En direct » : seul un essai à l'écran peut le prouver.
@@ -137,21 +204,85 @@ Rejoué ensemble avant la fusion de la récursion : **Ran 396 tests, OK**. « En
 | ACAL1917 | | D-ACAL-393 | La partie PVGIS, source en panne |
 | ACAL351, 490, 1031, 1254, 1327, 1449, 1554, 1673, 1757, 1841, 1975, 2028, 2029 | Essai en direct | Aucun test ne peut les prouver | L'essai |
 
-### Clauses à réécrire
+### Clauses mot pour mot, relues le 28/12
 
-- **ACAL2024 (et P4)**. La tuile « De la consommation » n'affiche pas le taux d'autoconsommation. Elle affiche la part de la consommation couverte par CETTE pose : kWh solaires consommés sur place ÷ kWh consommés, tous deux de la simulation rangée (`suppositions.py::avec_part_de_la_consommation`, `part_consommation`), arrondie à l'unité. Elle montre « 100 % » dès 99,5 %. Quand la conception a une batterie, ce nombre peut donc différer du taux de la conception, et c'est voulu (lot 90 : « 99 % » contredisait 4 718 kWh sur 5 856). Je n'ai pas rejoué le dossier où vous lisez 100 %. Texte proposé : « fini quand, pour un calepinage de lead, les taux servis viennent de la conception rangée, sauf résidentiel sans batterie dont la simulation est à jour (D-ACAL-324) ; que la tuile dit la part de la consommation de la pose simulée, avec sa définition ; que le verdict de batterie n'appelle pas `bilan_autoconsommation` ; et que le plus petit nombre de panneaux se lit dans la simulation rangée ». Les appels restants (`etapes/autoconsommation.py`, `cible_couverture.py`) sont ceux de cette simulation.
-- **ACAL2025**. Les deux fonctions sont retirées. Les trois lecteurs restants jugent ou nomment le devis lui-même (`selectors::_module_du_devis`, `presentation_compacte::_production_du_devis_lie`, la commande de liste) et sont dans la liste figée du test. Clause à réécrire selon D-ACAL-235 et D-ACAL-362.
-- **ACAL2060**. D-ACAL-389 garde le 6 décembre, à condition qu'aucune signature ne tombe entre cette date et la mise en ligne : à recompter sur la vraie base.
+| Tâche | « Fini quand » du plan | Verdict |
+|---|---|---|
+| ACAL2149 | « `manage.py lister_devis_deux_productions --company-id <id>` imprime les devis touchés sans rien écrire et que la liste est montrée au fondateur » | 1re moitié tenue : `test_acal_ecart_devis.py::EcartDevisTest::test_lot69_liste_des_devis_deux_productions_lecture_seule` (aucune écriture, aucune tâche en file). 2de moitié : la liste de production reste à montrer |
+| ACAL2170 | « un spec e2e vert mesure que le graphique garde sa hauteur et que les noms de mois restent au-dessus du pied » | Tenue : `calepinage-mesures-hauteurs.spec.js`, « Lot 69 (a) », vert en CI (job 161378517222). Le `test.fixme` cité par le plan n'existe plus |
+| ACAL464 | « sur une fiche complète, le rendement relatif à 200 W/m² égale celui de `pvlib.pvsystem.singlediode` appelé dans le test, et que toute fiche incomplète omet l'étape en nommant chaque champ manquant » | Tenue par les deux tests ci-dessus. Les deux champs existent dans `apps/stock` : la mention GATED est périmée |
+| ACAL2025 | « `conception_retenue_du_devis` n'est lu que par `ecart_devis`, `selectors_calepinage.py` et les lectures du devis REÇU par le client […], jamais comme source du calepinage, seule exception : `devis_apercu.onduleur_du_calepinage_lie` » | Tenue sur le fond, pas à la lettre : trois lecteurs de plus, texte proposé ci-dessous |
+| ACAL2060 | « le retrait lit un instant posé une fois par le déploiement, qu'aucune date de retrait n'est écrite dans le code pour ces deux coupures et que la question de `RETRAIT_COUPURES_LE` est posée à l'orchestrateur avec sa cause lue » | Code tenu : `regles_calcul.py::instant_retrait_coupures_schema`. Comptage : `acal_dryrun_coupures_signature`, en lecture seule ; à jouer en production (D-ACAL-389) |
+| ACAL487 | « la visionneuse expose un réglage de l'heure et du mois qui déplace le soleil et les ombres, les chiffres affichés restant ceux que la page reçoit déjà du devis » | Tenue par `propositionViewerFull.test.ts` ; reste l'essai sur la page publique |
+
+**Les trois lecteurs d'ACAL2025** ne choisissent rien pour le calepinage, je les garde :
+
+- `selectors.py::_module_du_devis` juge un devis avec le module de CE devis, si aucun n'est désigné.
+- `presentation_compacte.py::_production_du_devis_lie` imprime la production du devis lié, sous sa référence.
+- `lister_devis_deux_productions.py::_lignes_du_devis` est la commande de liste d'ACAL2149.
+
+La liste des lecteurs est figée par `test_acal_design_context_devis.py::LignesDuDevisPlusSourceTest::test_lot90_les_lecteurs_du_devis_retenu_sont_ceux_de_la_tache` : un lecteur de plus le fait rougir.
+
+### Lignes du plan à réécrire (texte exact proposé, à trancher)
+
+**ACAL2024**, titre et « fini quand » :
+
+> ACAL2024 — **Retirer le second bilan d'autoconsommation du calepinage sur le chemin lead ; fini quand, pour un calepinage de lead, les taux servis viennent de la conception rangée, sauf résidentiel sans batterie dont la simulation horaire est à jour (D-ACAL-324) ; que la tuile « De la consommation » dit la part de la consommation couverte par la pose simulée, avec sa définition, et peut donc différer du taux d'une conception avec batterie ; que le verdict de batterie n'appelle pas `bilan_autoconsommation` ; et que le plus petit nombre de panneaux se lit dans la simulation rangée**
+
+Dans « When… Then… », remplacer « les valeurs viennent du bilan de la conception, aucun appel de `bilan_autoconsommation` n'a lieu pour ce calepinage » par « les taux viennent de la conception ou, sans batterie, de la simulation à jour ; `bilan_autoconsommation` n'est appelé que par cette simulation (`etapes/autoconsommation.py`, `cible_couverture.py`) ». Retirer de la mention BLOCKED les « deux clauses ARRÊTÉES » : elles sont livrées, reste la preuve en direct (ACAL2029).
+
+- **Pourquoi** : la tuile divise les kWh solaires consommés sur place par les kWh consommés, tous deux de la simulation rangée (`suppositions.py::avec_part_de_la_consommation`). Elle montre « 100 % » dès 99,5 %. Je n'ai pas rejoué le dossier où vous lisez 100 %.
+
+**ACAL1612**, titre et « fini quand » :
+
+> ACAL1612 — **Retirer la dégradation inventée de la colonne de l'atelier et faire du total celui de la simulation ; fini quand le bloc « Dans la durée » n'affiche aucun taux annuel que la simulation n'a pas servi et dit pourquoi il se tait, et que, avec une simulation à jour de la même puissance, « Production estimée » montre le P50 de la simulation suivi de « · simulation »**
+
+Dans « Then », retirer « le total dit « estimation de l'atelier » avec […] « simulation : 5 131 kWh/an (écart − 15 %) » ».
+
+- **Pourquoi** : aucun écart ne peut s'afficher, le total EST le chiffre de la simulation. Vu à l'écran sur 853 et 984 (`lot92/preuves/L92M-ACAL1612.md`), qui propose la même réécriture.
+- **Tests déjà en place** : `zones.test.ts`, « ACAL1612 — bande sans taux inventé ; Total qui nomme la simulation », et `affichageErp.kwcSimulation.test.ts`. Pas rejoués aujourd'hui.
+
+**ACAL2025** : après « état « reçu » de `pret_a_envoyer`) », ajouter « , et par les trois lecteurs qui jugent ou nomment le devis lui-même (`selectors::_module_du_devis`, `presentation_compacte::_production_du_devis_lie`, la commande `lister_devis_deux_productions`) ».
 
 ## Point 1, tests rouges ou instables
 
 | Test | Verdict |
 |---|---|
-| `test_quote_engine_snapshot.TestQuoteEngineGoldenSnapshots.test_full_format_three_pages` | **Rouge sur `main`** dans la passe de nuit (« … FAIL », runs 52091236786, 51928766203 et sept autres), invisible car le travail est annulé. Le texte de la page 3 a changé exprès (visite avant signature) ; image refaite (1589f8cd99). Que la machine de GitHub l'accepte n'est pas vérifié |
+| `test_quote_engine_snapshot.TestQuoteEngineGoldenSnapshots.test_full_format_three_pages` | **Toujours rouge sur `main`** dans la passe de nuit (runs 52091236786, 51928766203 et sept autres), invisible car le travail est annulé. **Image refaite puis annulée** (68ae239c78) : voir « Image du PDF » |
 | `test_moteur_golden_legacy…test_render_html_for_identique_au_golden` | Propre à mon installation : « ok » dans la passe de nuit (run 51766913902) ; ici rouge même au commit qui a posé la référence |
 | `test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques` | Propre à mon installation : « ok » en CI (job 161336660622) ; même constat |
 | `test_calx155_appels_pvgis…test_lot64_memes_appels_memes_chiffres…` | Rouge à chaque fois qu'il est joué seul : caches de températures partagés. Corrigé (c2bb74b67c, 9e5aee852b), module 58 OK |
 | « ACON51 — géométrie + SVG d'un 4 × 500 » | Autre rouge de la passe de nuit sur `main` (run 52091236786), non traité |
+
+## Image du PDF : commit annulé (68ae239c78)
+
+Test : `apps.ventes.tests.test_quote_engine_snapshot.TestQuoteEngineGoldenSnapshots.test_full_format_three_pages`, page 3 du devis résidentiel (`residentiel_full_p3.png`, 893 × 1263 points). **Un des quatre écarts ne vient d'aucun commit, donc j'ai annulé l'image.**
+
+| Ce qui a changé | Cause |
+|---|---|
+| « Prochaines étapes » : la visite technique, « Gratuite, sans engagement », passe avant la signature | f135522915, 03/12/2026, voulu par le fondateur |
+| « barème ONEE/SRM » devient « barème national de référence » | ad518d8463, 26/11/2026, ACAL1221 (D-AMOT-10) |
+| Le logo TAQINOR disparaît du centre du QR code | 0a34874414, 24/10/2026, APDF102 : le logo de la société, jamais celui de TAQINOR ; la société du test n'en a pas (lu dans le code) |
+| La flèche de « Signez en ligne → » a une autre forme | **Aucun commit trouvé.** La police de secours de ma machine la dessine autrement. Avec les seules polices de l'image de production, je ne retrouve pas non plus celle de la CI |
+
+- **Mesure** : 18,40 % des points diffèrent ici ; la CI relève 18,37 % (passes de nuit du 20 au 24/12) ; seuil 2 %. Les trois premières causes sont donc réelles aussi en CI.
+- **Zones** (lignes de l'image, écarts nets) : 243 à 368, les deux cartes ; 385 à 472, bas des cartes et note de calcul ; 589 à 814, « Bon pour accord » ; 917 à 1038, bandeau et QR code ; 1111 à 1140, pied. Sous la ligne 385, tout descend de 8 à 9 points parce que la première étape tient sur deux lignes.
+- **À faire** : `python manage.py update_pdf_baselines` dans l'image de la CI (`docs/TESTING.md`), pas chez moi. D'ici là, ce test reste rouge la nuit.
+
+## Révision : devis envoyé ou signé, et montant annoncé (f9c150d96b)
+
+- **Le devis envoyé ou signé ne bouge pas** : `test_err_qjr570_ligne_composee.py::ReviserSansPerdreUneLigneTests::test_lot93_le_devis_envoye_ou_signe_reste_tel_quel_quand_sa_revision_retire_une_ligne`. Statuts « envoyé » et « accepté » : lignes, prix, totaux, dates, étude et pose identiques avant et après ; la ligne « Rails de montage » ne manque qu'à la nouvelle version, un brouillon.
+- **Le montant est annoncé avant d'ouvrir** : `reviserDevis.test.jsx`, « lot 93 (P2) ». La fenêtre dit « Retirée : Rails de montage », son motif, « Prix unitaire HT : 700,00 MAD » et « Total TTC : 53 400,00 → 52 600,00 MAD » (chiffres du test) ; rien ne s'ouvre avant la réponse.
+- **Limite** : cette fenêtre vient APRÈS la création du brouillon. « Rester ici » n'ouvre pas la version mais ne la supprime pas. Un devis accepté pose d'abord une autre question, avant toute création, qui ne donne pas le montant. L'annoncer avant de créer demanderait un essai à blanc de la révision : à décider.
+
+## ACAL853 : le serveur donne déjà un kWh par zone
+
+Oui, rien à ajouter au serveur. **Pour cloud B** : `GET resultat/`, `production.par_pan[]` = `{pan, modules, kwc, p50_kwh, …}`. `pan` est l'`id` de la zone (`PAN-<rang>` si elle n'en a pas).
+
+- **Somme des zones = total**, au dixième de kWh : `test_calx181_agregats.py::TableauxCoherentsTest::test_les_pans_somment_le_total` (deux pans posés, un vide), rejoué vert.
+- `p50_kwh` est vide tant que la simulation n'est pas à jour ou que la météo ne couvre pas douze mois : l'écran doit alors le dire, pas calculer.
+- L'étape Résultats montre déjà ce tableau (« Par pan », `PanneauProduction.jsx`). La carte Recommandation de l'atelier, elle, écrit « — » quand la puissance de la zone n'est pas celle du dossier (`affichageErp.ts:31`) : elle ne lit pas `par_pan`.
+- La clause de la tâche ne demande pas un kWh par zone, mais « le Total est la somme des zones ».
 
 ## W2, libellé de la facture
 
@@ -194,11 +325,14 @@ Aussi corrigé : 57a13e5e6d, mon correctif R1 ajoutait un 26e fichier de `ventes
 
 | Rouge | Cause |
 |---|---|
-| `test_full_format_three_pages` | corrigé depuis (point 1) |
+| `test_full_format_three_pages` | rouge sur `main` aussi ; reste rouge, image à refaire dans la CI (voir « Image du PDF ») |
 | `test_aucune_hausse` | de moi (R1), corrigé par 57a13e5e6d, module rejoué vert |
 | `test_render_html_for_identique_au_golden`, `test_empreintes_html_identiques` | propres à mon installation (point 1) |
 | `test_supprime_l_objet_depose`, `MigrationRecalculTest` (2 erreurs), `test_tri_titre_suit_le_nom_affiche…` | propres à mon installation : faux stockage de fichiers, migrations désactivées, ordre alphabétique de la base |
 | `test_rapport_bloc_schema_natif` | la suite a passé minuit entre deux rendus (27/12 et 28/12) ; vert rejoué |
 
 - **Sur 10591a2fdb** : `apps.crm` entière, 6 128 tests, un seul rouge (`test_aucune_migration_en_attente`, migrations désactivées dans mon installation). Modules de W2 : `test_conception_lead` 219 OK ; `test_pv78_conception_lead`, la classe rouge au premier passage (j'avais modifié un fichier pendant l'exécution) rejouée seule : 19 OK.
-- **En cours, pas encore de résultat** : les suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb.
+- **Depuis 10591a2fdb**, modules rejoués verts : `test_calx390_budgets_requetes` (51 tests, N1 compris), `test_acal_ecart_devis`, `test_calx195_validation`, `test_acal_regle_de_copie` (187 ensemble).
+- **Suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb**, en quatre parts ; deux finies, deux en cours, sans résultat :
+  - une part : Ran 5423 tests, OK ;
+  - une part : Ran 5777 tests, **1 échec, 2 erreurs**, déjà connus comme propres à mon installation : `test_render_html_for_identique_au_golden`, et `MigrationRecalculTest` deux fois (« Node … not a valid node »).

@@ -104,6 +104,30 @@ describe('QJR533 — reviserEtOuvrir', () => {
     } finally { debrancher() }
   })
 
+  it('lot 93 (P2) — la ligne en double retirée est annoncée avec son prix et le total AVANT d’ouvrir la version', async () => {
+    vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const navigate = vi.fn()
+    ventesApi.reviserDevis.mockResolvedValue({ data: { id: 13, reference: 'DEV-202609-0013', version: 2, revision: {
+      lignes_changees: [{ designation: 'Rails de montage', avant: '1', apres: null, prix_avant: '700.00', prix_apres: null,
+        variante: '', motif: 'retirée : faisait double avec « Kit fixation toiture »' }],
+      total_ttc_avant: '53400.00', total_ttc_apres: '52600.00', non_appliquees: [], message_simulation: '' } } })
+    let repondre
+    const confirmer = vi.fn(() => new Promise((r) => { repondre = r }))
+    const debrancher = brancherConfirmation(confirmer)
+    try {
+      const fini = reviserEtOuvrir({ devis: DEVIS, navigate })
+      await vi.waitFor(() => expect(confirmer).toHaveBeenCalledTimes(1))
+      render(confirmer.mock.calls[0][0].description)
+      expect(screen.getByRole('listitem')).toHaveTextContent(
+        'Retirée : Rails de montageFaisait double avec « Kit fixation toiture »Quantité : 1Prix unitaire HT : 700,00 MAD')
+      expect(document.body).toHaveTextContent('Total TTC : 53 400,00 MAD → 52 600,00 MAD')
+      expect(navigate).not.toHaveBeenCalled() // rien n'est ouvert tant que la personne n'a pas répondu
+      repondre(true)
+      await fini
+      expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
+    } finally { debrancher() }
+  })
+
   it('lot 90 — les lignes changées sont montrées avant d’ouvrir la version ; « Rester ici » n’ouvre rien', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {})
     const navigate = vi.fn()

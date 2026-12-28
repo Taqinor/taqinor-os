@@ -254,3 +254,14 @@ Détail et options : `docs/audits/decisions.yml`. Ce sont des réponses du fonda
 ## 24/12/2026 : prise par l'orchestrateur, à confirmer
 
 - CO₂ évité sur le rapport d'étude (D-ACAL-374) : sans date ou sans source du facteur d'émission, la ligne n'est pas imprimée et l'écran Documents nomme le réglage à renseigner. Facteur daté et sourcé : imprimé avec sa source.
+
+## 28/12/2026 : réponses du fondateur
+
+Détail et options : `docs/audits/decisions.yml`. Ne pas les reposer.
+- Textes d'ACAL2024, ACAL1612 et ACAL2025 réécrits (D-ACAL-396) ; aucune n'est cochée, elles se jugent à l'écran sur le nouveau texte.
+- ACAL1951 fermée comme remplacée par ACAL2012 et ACAL2025 (D-ACAL-397), sans preuve à l'écran.
+- Test utilisateur abandonné pour ACAL1806 et ACAL1839 (D-ACAL-398) ; leurs autres clauses restent dues.
+- Tablette 1180 × 820 : les boutons secondaires de l'étape Toit vont dans « Plus » (D-ACAL-328, confirmée).
+- Carte « Couvrir la facture » (D-ACAL-393, confirmée) : après un enregistrement, le % attend la simulation et l'écran le dit ; jamais d'estimation.
+- Révision qui retire une ligne en double (D-ACAL-399) : le montant est annoncé après la création du brouillon ; rien à construire.
+- Écrans « à la maquette », ACAL1833 à 1838, 1307 et 1726 (D-ACAL-400, 27/12/2026) : cochés seulement au verdict FIDÈLE ; des écarts listés et chiffrés ne suffisent plus.
