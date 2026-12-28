@@ -717,14 +717,16 @@ class UserCreationSerializer(UserSerializer):
 class MeSerializer(UserSerializer):
     """ALEA31 — profil de l'utilisateur COURANT (``/auth/me/`` uniquement).
 
-    Ajoute DEUX clés en lecture seule. ``mobile_home_route_suggeree``, la route
+    Ajoute QUATRE clés en lecture seule. ``mobile_home_route_suggeree``, la route
     d'accueil mobile que ``selectors.default_mobile_home_route`` suggère pour
     le rôle de ce compte (fonction pure, rien n'est persisté). Le frontend la
     lit au premier atterrissage mobile au lieu de garder sa propre table.
     ``accompagne`` (PEM42, constat D-14) dit si ce compte est le référent d'une
     prise en main en cours : le frontend ne demande la liste de suivi que dans
-    ce cas (elle répond 403 aux autres). Ni l'une ni l'autre ne figure dans
-    ``UserSerializer`` : la liste d'équipe (UserViewSet) n'expose rien de plus
+    ce cas (elle répond 403 aux autres). ``cockpit_equipe_visible`` et
+    ``attribution_leads_visible`` (L5F-291) disent si ces deux pages ont un
+    contenu pour ce compte : le menu ne montre que celles-là. Aucune ne figure
+    dans ``UserSerializer`` : la liste d'équipe (UserViewSet) n'expose rien de plus
     qu'avant.
 
     ``permissions`` (D-CHL5-95) : un super-utilisateur compte toujours pour un
@@ -732,9 +734,12 @@ class MeSerializer(UserSerializer):
     gestes ; l'écran, qui ne lit que cette liste, les lui offre donc aussi."""
     mobile_home_route_suggeree = serializers.SerializerMethodField()
     accompagne = serializers.SerializerMethodField()
+    cockpit_equipe_visible = serializers.SerializerMethodField()
+    attribution_leads_visible = serializers.SerializerMethodField()
 
     class Meta(UserSerializer.Meta):
-        _calculees = ('mobile_home_route_suggeree', 'accompagne')
+        _calculees = ('mobile_home_route_suggeree', 'accompagne',
+                      'cockpit_equipe_visible', 'attribution_leads_visible')
         fields = UserSerializer.Meta.fields + _calculees
         read_only_fields = UserSerializer.Meta.read_only_fields + _calculees
 
@@ -755,6 +760,21 @@ class MeSerializer(UserSerializer):
             company=obj.company, accorde=True, user__company=obj.company,
             user__is_active=True, user__portee='interne',
         ).exclude(user=obj).exists()
+
+    def _pages_equipe(self, obj):
+        # Une seule lecture pour les deux clés.
+        if not hasattr(self, '_pages_equipe_lues'):
+            from apps.crm.selectors import pages_equipe_visibles
+            self._pages_equipe_lues = pages_equipe_visibles(obj)
+        return self._pages_equipe_lues
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_cockpit_equipe_visible(self, obj):
+        return self._pages_equipe(obj)['cockpit_equipe_visible']
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_attribution_leads_visible(self, obj):
+        return self._pages_equipe(obj)['attribution_leads_visible']
 
 
 class UserSessionSerializer(serializers.ModelSerializer):
