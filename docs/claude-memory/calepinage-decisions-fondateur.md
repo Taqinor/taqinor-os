@@ -273,3 +273,5 @@ Détail et options : `docs/audits/decisions.yml`. Ne pas les reposer.
 - ACAL1951 : fermeture comme remplacée, déjà inscrite (D-ACAL-397).
 - Mentions de l'atelier absentes de la maquette v2 (« Pose actuelle », « ≈ 53 % », « 710 Wc », « Sens de pose », « Marge gardée », bloc Obstacles et Notes) : gardées, ce ne sont plus des écarts (D-ACAL-405).
 - Annexe technique (D-ACAL-406) : la liste de matériel compte tous les organes dessinés, ATS compris ; un devis signé garde son annexe d'avant.
+- ACAL2181 (D-ACAL-407) : clause réécrite, « le motif est rendu à gauche des boutons de la barre, sur la zone du nom ; aucun bouton ne bouge à son arrivée ».
+- ACAL700 (D-ACAL-408) : reste ouverte tant que sa comparaison à PVGIS ne peut pas être jouée (PVGIS en panne jusqu'au 4 janvier).

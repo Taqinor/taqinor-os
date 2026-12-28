@@ -10797,3 +10797,25 @@ decisions:
     date: "2026-12-28"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, liste = schéma »)"
     taches: [ACAL2060]
+  - id: D-ACAL-407
+    question: "ACAL2181 (la bascule Guidé | Expert ne bouge plus quand un motif arrive) : le texte exigeait que le motif reste « juste avant le bouton qu'il explique » et que sa place soit tenue dès le premier rendu ; la correction le place à gauche des boutons, et c'est ce placement qui empêche tout de bouger. Réécrit-on la clause ?"
+    options:
+      - cle: reecrire
+        texte: "Oui : « le motif est rendu à gauche des boutons de la barre, sur la zone du nom ; aucun bouton ne bouge à son arrivée »"
+      - cle: garder
+        texte: "Non : le texte d'origine reste (R41-12)"
+    reponse: reecrire
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, réécrire »)"
+    taches: [ACAL2181]
+  - id: D-ACAL-408
+    question: "ACAL700 (le dossier d'étude) : tout est joué et bon, sauf une clause qui compare à PVGIS, en panne jusqu'au 4 janvier. Que fait-on ?"
+    options:
+      - cle: attendre_pvgis
+        texte: "Attendre PVGIS : la tâche reste ouverte tant que la comparaison ne peut pas être jouée"
+      - cle: fermer_sans
+        texte: "La fermer sans la comparaison à PVGIS"
+    reponse: attendre_pvgis
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Attendre PVGIS »)"
+    taches: [ACAL700]
