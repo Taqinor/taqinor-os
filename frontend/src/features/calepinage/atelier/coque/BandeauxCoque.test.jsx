@@ -111,6 +111,27 @@ describe('BandeauAlertes — « module absent du catalogue » au ton « À régl
   })
 })
 
+describe('ACAL1302 (M3) — Résultats : l’alerte de deux lignes et l’unité des grands chiffres, sous les vraies feuilles', () => {
+  it('l’alerte lue en entier garde 5 px d’air (Documents inchangé) ; « % » fait les 18 px de la maquette', () => {
+    const styles = ['50-coque-atelier.css', '54-etape-resultats.css'].map((nom) => {
+      const style = document.createElement('style')
+      style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}`, 'utf8')
+      document.head.appendChild(style)
+      return style
+    })
+    const rendu = (etape) => render(
+      <div className="cal-coque" data-etape={etape}><div className="cal-coque-alertes" data-deplie="0"><div className="cal-coque-alertes-contenu">
+        <div className="cal-alerte-entiere" data-testid={`alerte-${etape}`}><p>Lecture seule</p><p>Motif de deux lignes</p></div></div></div>
+        <span className="cal-gros-u" data-testid={`unite-${etape}`}>%</span></div>)
+    rendu('resultats'); rendu('documents')
+    const vu = (id) => getComputedStyle(screen.getByTestId(id))
+    expect([vu('alerte-resultats').paddingTop, vu('alerte-resultats').paddingBottom, vu('alerte-resultats').minHeight]).toEqual(['5px', '5px', '40px'])
+    expect(vu('alerte-documents').paddingTop).toBe('0px')
+    expect(vu('unite-resultats').fontSize).toBe('18px')
+    styles.forEach((style) => style.remove())
+  })
+})
+
 /* ACAL2076 (R87 D8) — la VRAIE coque montée (Expert, `?onglet=production`), sous les VRAIES feuilles de style du panneau
    (50-coque-atelier.css : le corps du panneau est une colonne flex ; 54-etape-resultats.css : la règle d'ordre). jsdom ne
    dispose rien : l'ordre visuel est recalculé comme le ferait un conteneur flex (propriété `order`, puis ordre du DOM). */
