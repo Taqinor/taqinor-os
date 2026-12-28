@@ -58,7 +58,12 @@
     "appel_decision": false,
     "lead_frein_principal": "",
     "lead_visite_prevue_ou_faite": false,
-    "exemple": false
+    "exemple": false,
+    "annulation": {
+      "possible": true,
+      "motif": "",
+      "jusqu_a": "2026-10-01T10:00:00+01:00"
+    }
   },
   "notes": {
     "corps": "multipart (avec fichier) ou JSON : `type_piece` (`facture` | `adresse` | `localisation`, OBLIGATOIRE), `fichier` (facultatif), `note` (facultative).",

@@ -3,6 +3,7 @@
  "corps": {
   "cadences_arretees_joint": 0,
   "cadences_completes": 0,
+  "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
   "devis_envoyes": 0,
   "joints_sous_5j_pct": 0.0,
   "perdus_avec_motif_pct": null,

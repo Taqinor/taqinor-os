@@ -1,6 +1,6 @@
 """COCKPIT-CONTRÔLE (30/09/2026) — L'ORACLE du bloc « Contrôle du suivi ».
 
-Ordre fondateur (Reda, 30/09/2026) : « … to make reading the data and if the commercial did
+Ordre fondateur (30/09/2026) : « … to make reading the data and if the commercial did
 everything as she should … and test at the end ». Le bloc ne vaut que s'il DIT VRAI : ce
 module recalcule, À PARTIR DES LIGNES DE LA BASE et des seules règles écrites dans le contrat
 (``contract_samples/controle_suivi.json``, ``notes``), ce que ``GET relance-etapes/controle/``
@@ -226,6 +226,7 @@ class Oracle:
 
         sans_etape = self._sans_prochaine_etape(owner)
         standby_echus = self._standby_echus(owner)
+        mises_au_froid = self._mises_au_froid(owner)
         sla = self._delai_premier_contact()
         hors_delai = self._premier_contact_hors_delai(owner)
 
@@ -307,6 +308,7 @@ class Oracle:
             'reports_plusieurs_fois': plusieurs_fois,
             'sans_prochaine_etape': sans_etape,
             'standby_echus': standby_echus,
+            'mises_au_froid': mises_au_froid,
             'premier_contact_hors_delai': [(pk, heures)
                                            for _cree, pk, heures in hors_delai],
             'par_type': [
@@ -354,6 +356,21 @@ class Oracle:
                 trouves.append((pk, depuis))
         trouves.sort(key=lambda t: (-t[1], t[0]))
         return trouves
+
+    def _mises_au_froid(self, owner):
+        """L5S-056 — ``[(lead, date, raison)]`` : la dernière mise au Froid des 7 derniers
+        jours d'une fiche encore au Froid, la plus ancienne d'abord."""
+        trouves = []
+        for pk, lead in self.leads.items():
+            if lead.stage != stages.COLD or (owner is not None and lead.owner_id != owner):
+                continue
+            note = (lead.activites.filter(field='mise_au_froid')
+                    .order_by('-created_at', '-pk').first())
+            if note is None or (self.today - _local(note.created_at)).days > 6:
+                continue
+            trouves.append((note.created_at, note.pk, (
+                pk, _local(note.created_at).isoformat(), note.new_value)))
+        return [ligne for _quand, _pk, ligne in sorted(trouves)]
 
     def _sans_prochaine_etape(self, owner):
         """``[(lead, jours calendaires depuis sa dernière étape close, étape du funnel)]``,
@@ -470,6 +487,7 @@ def ecarts(attendu, servi):
             ('taches_en_attente', ('etape', 'lead', 'ouverte_depuis_jours')),
             ('sans_prochaine_etape', ('lead', 'depuis_jours', 'stage')),
             ('standby_echus', ('lead', 'depuis_jours_ouvres')),
+            ('mises_au_froid', ('lead', 'date', 'raison')),
             ('premier_contact_hors_delai', ('lead', 'attend_depuis_heures'))):
         verifier(f'exceptions.{cle}.total', len(attendu[cle]),
                  exceptions[cle]['total'])
