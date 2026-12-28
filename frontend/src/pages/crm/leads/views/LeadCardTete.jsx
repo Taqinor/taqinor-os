@@ -1,8 +1,8 @@
-// L1 de la carte lead : case de sélection, nom · société, menu ••• et popover
-// « Marquer perdu ». L'état d'ouverture vit dans LeadCard.
+// L1 de la carte lead : rond (la case de sélection le recouvre), nom, menu ⋯ et
+// popover « Marquer perdu ». L'état d'ouverture vit dans LeadCard.
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
 import { Zap, MoreHorizontal } from 'lucide-react'
-import BadgeParcage from '../../../../features/crm/workspace/BadgeParcage'
+import RondPersonne from '../../../../features/crm/signes/RondPersonne'
 import { COLD_STAGE, CONVERSION_STAGE, PIPELINE_STAGES, STAGE_LABELS } from '../../../../features/crm/stages'
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
@@ -20,15 +20,13 @@ const libelleDeplacement = (etape, courante) => {
 }
 
 export default function LeadCardTete({
-  lead, nomComplet, societeLabel, busy, perdu, selected, onToggleSelect,
+  lead, nomComplet, busy, perdu, selected, onToggleSelect,
   onOpen, onPlanifierRelance, onDeplacer, onAutoQuote, devisAutoOk,
   onMarkPerdu, onArchive, perduOpen, setPerduOpen, relanceChoisieRef,
 }) {
   return (
-        /* ── L1 / TÊTE : checkbox (révélée) · nom · société · menu (révélé) ──
-            APX2 : le ScoreBadge a quitté la tête pour le micro-badge de L2 (le
-            budget de signaux de la carte au repos vit sur UNE ligne). ── */
         <div className="kb-card-head">
+          <RondPersonne nom={nomComplet} taille={24} muet />
           {onToggleSelect && (
             // LB17 — cible tactile ≥44×44 via le label enveloppant (stylesheet,
             // jamais une taille inline) : tue le sliver 16px horizontal
@@ -48,9 +46,7 @@ export default function LeadCardTete({
               />
             </label>
           )}
-          <span className="kb-card-name">{nomComplet}</span>
-          {societeLabel && <span className="kb-card-societe">{societeLabel}</span>}
-          <BadgeParcage lead={lead} />
+          <span className="kb-card-name" title={nomComplet}>{nomComplet}</span>
           {/* LB15 — menu ••• (révélé au survol/focus, permanent au toucher) :
               toutes les actions du lead, atteignables au clavier. Le bouton ✗
               20×20 a quitté la face (blueprint D3). */}

@@ -64,7 +64,7 @@ const DraggableCard = memo(function DraggableCard({
   // qu'on constitue une sélection (blueprint D3). Primitive → memo intact.
   selectionActive,
   // ACVI73 — primitives issues de `sla-breach` → memo intact.
-  slaHours, slaEnRetard,
+  slaHours, slaEnRetard, moi,
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: lead.id,
@@ -92,7 +92,7 @@ const DraggableCard = memo(function DraggableCard({
                   users={users} onReassign={onReassign}
                   selected={selected} onToggleSelect={onToggleSelect}
                   selectionActive={selectionActive}
-                  slaHours={slaHours} slaEnRetard={slaEnRetard}
+                  slaHours={slaHours} slaEnRetard={slaEnRetard} moi={moi}
                   onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu}
                   onDeplacer={onDeplacer} />
       </div>
@@ -522,6 +522,7 @@ export default function KanbanView({
                     <DraggableCard
                       key={lead.id}
                       lead={lead}
+                      moi={moi}
                       slaHours={slaHours}
                       slaEnRetard={slaIds.has(lead.id)}
                       busy={lead.id === busyLeadId}

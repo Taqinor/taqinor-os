@@ -25,42 +25,21 @@ test('la densité ne touche que la carte lead, jamais le .kb-card partagé', () 
   }
 })
 
-test('le nom est tronqué sur une seule ligne par la feuille', () => {
-  const bloc = depuis('.kb-card--lead .kb-card-name {').slice(0, 400)
-  assert.match(bloc, /white-space: nowrap/)
-  assert.match(bloc, /text-overflow: ellipsis/)
+test('le nom tient sur deux lignes au plus, coupé par la feuille', () => {
+  const bloc = regle('.kb-card--lead .kb-card-name {')
+  assert.match(bloc, /-webkit-line-clamp: 2/)
+  assert.match(bloc, /overflow: hidden/)
 })
 
-test('la zone révélée s’ouvre au survol, au focus clavier et sans survol, jamais selon la largeur', () => {
-  const bloc = APX2()
-  assert.match(bloc, /@media \(hover: hover\) \{\s*\n\s*\.kb-card--lead:hover > \.kb-card-reveal/)
-  assert.match(bloc, /\.kb-card--lead:focus-within > \.kb-card-reveal \{/)
-  assert.match(bloc, /@media \(hover: none\) \{/)
-  for (const m of bloc.split('@media').filter((x) => /kb-card-reveal/.test(x))) {
-    assert.doesNotMatch(m.split('{')[0], /width/)
-  }
+test('au survol rien ne bouge : la carte ne se soulève pas, les actions se posent par-dessus', () => {
+  assert.match(regle('.lp-page[data-view] .kb-card--lead:hover {'), /transform: none/)
+  const survol = tactile().slice(tactile().indexOf('@media (hover: hover)'))
+  assert.match(survol, /\.kb-card--lead \.kb-card-value > \.kb-quick \{[^}]*position: absolute;/)
+  assert.doesNotMatch(APX2(), /kb-card-reveal/)
 })
 
-test('repliée, la zone reste focalisable : hauteur nulle, jamais visibility:hidden', () => {
-  const regle = APX2()
-  const bloc = regle.slice(regle.indexOf('.kb-card--lead .kb-card-reveal {')).slice(0, 500)
-  assert.match(bloc, /max-height: 0/)
-  assert.doesNotMatch(bloc, /visibility:\s*hidden/)
-})
-
-test('mouvement réduit : dépliage sans transition', () => {
-  assert.match(APX2(), /@media \(prefers-reduced-motion: reduce\) \{\s*\n\s*\.kb-card--lead \.kb-card-reveal \{ transition: none; \}/)
-})
-
-test('les tons de signaux sont des jetons sémantiques, aucun hex dans le bloc', () => {
-  const bloc = APX2()
-  const tons = {
-    danger: '--destructive', warning: '--warning-text', info: '--info',
-    success: '--success', muted: '--muted-foreground',
-  }
-  for (const [ton, jeton] of Object.entries(tons)) {
-    assert.match(bloc, new RegExp(`\\.kb-signal-${ton} \\{ color: var\\(${jeton}\\); \\}`))
-  }
+test('le bloc de la carte ne code aucune couleur en dur', () => {
+  const bloc = APX2().slice(0, APX2().indexOf('APX3 —')).replace(/\/\*[\s\S]*?\*\//g, '')
   assert.doesNotMatch(bloc, /#[0-9a-fA-F]{3,8}\b/)
 })
 
@@ -96,13 +75,12 @@ test('pager mobile : la colonne défile verticalement et ne devient jamais un sc
   assert.doesNotMatch(colonne, /overflow-x:\s*hidden/)
 })
 
-test('les rangées du montant et du pied ne débordent pas de la carte', () => {
+test('les lignes 2 et 3 ne débordent pas de la carte', () => {
   for (const rangee of ['value', 'foot']) {
-    const corps = regle(`.kb-card--lead .kb-card-${rangee} {`)
-    assert.match(corps, /min-width:\s*0/)
-    assert.match(corps, /overflow:\s*clip/)
+    assert.match(regle(`.kb-card--lead .kb-card-${rangee} {`), /min-width:\s*0/)
   }
-  assert.match(regle('.kb-card--lead .kb-card-montant {'), /min-width:\s*0/)
+  assert.match(regle('.kb-card--lead .kb-card-lieu {'), /text-overflow:\s*ellipsis/)
+  assert.match(regle('.kb-card--lead .kb-quoi-texte {'), /text-overflow:\s*ellipsis/)
 })
 
 // Bloc « téléphone et tablette », sans ses commentaires.
@@ -128,23 +106,17 @@ test('l’anatomie tactile dépend du survol et du pointeur, jamais d’une larg
   assert.doesNotMatch(tactile(), /#[0-9a-fA-F]{3,8}\b/)
 })
 
-test('sans survol : zone révélée fermée, actions visibles sur une rangée de 44px, sans doublon « Devis auto »', () => {
+test('sans survol : actions dans le flux sur une rangée de 44px, sans doublon « Devis auto »', () => {
   const bloc = sansSurvol()
-  assert.match(bloc, /\.kb-card--lead > \.kb-card-reveal \{[^}]*max-height: 0;/)
-  assert.match(bloc, /\.kb-card--lead \.kb-card-value > \.kb-quick \{[^}]*opacity: 1;/)
+  assert.doesNotMatch(bloc, /position: absolute/)
   assert.match(bloc, /\.kb-card--lead \.kb-card-value \{[^}]*min-height: 44px;/)
   assert.match(bloc, /\.kb-card--lead \.kb-card-value > \.kb-quick > \.kb-flash \{\s*display: none;\s*\}/)
 })
 
-test('sans survol : seul le focus clavier déplie la zone, pas le toucher', () => {
-  assert.match(sansSurvol(), /\.kb-card--lead:has\(:focus-visible\) > \.kb-card-reveal \{[^}]*max-height: 14rem;/)
-  assert.doesNotMatch(sansSurvol(), /:focus-within > \.kb-card-reveal/)
-})
-
-test('pointeur fin : les actions n’occupent aucune largeur au repos, et reviennent au survol ou au focus', () => {
+test('survol possible : les actions sont invisibles au repos, et reviennent au survol ou au focus', () => {
   const fin = tactile().slice(tactile().indexOf('@media (hover: hover)'))
-  assert.match(fin, /\.kb-card--lead \.kb-card-value > \.kb-quick \{[^}]*max-width: 0;/)
-  assert.match(fin, /:hover \.kb-card-value > \.kb-quick,\s*\.kb-card--lead:focus-within \.kb-card-value > \.kb-quick \{[^}]*max-width: none;/)
+  assert.match(fin, /\.kb-card--lead \.kb-card-value > \.kb-quick \{[^}]*opacity: 0;/)
+  assert.match(fin, /:hover \.kb-card-value > \.kb-quick,\s*\.kb-card--lead:focus-within \.kb-card-value > \.kb-quick \{[^}]*opacity: 1;/)
 })
 
 test('au pointeur grossier, la case et le menu gardent leur zone tactile élargie', () => {
