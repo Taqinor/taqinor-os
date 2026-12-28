@@ -37,6 +37,7 @@ from apps.crm import horaires, stages, cadence_reperes
 from apps.crm import (
     cadence_placement, cadence_plan, cadence_selectors, cadence_signaux,
     cadence_visite, panneau_appel, views_assistant)
+from apps.crm import file_suivi as fs
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import (
     CADENCE_DE_LA_CLE, CLE_DEBRIEF, CLE_DEVIS, CLE_PLANIFIER)
@@ -590,3 +591,92 @@ class BlocFileDUneFicheTests(_Base):
         with CaptureQueriesContext(connection) as deux_cents:
             self.assertEqual(self._get(**params)['file']['maintenant'], 200)
         self.assertEqual(len(deux_cents), len(une))
+
+
+class GroupesTests(_Base):
+    """L5S-061 — le groupe de chaque étape, faits lus en lot."""
+
+    def _nee(self, etape, jours=-1):
+        """L'étape posée AVANT ce qui lui arrive (l'horloge est figée)."""
+        RelanceEtape.objects.filter(pk=etape.pk).update(
+            created_at=_a(jours))
+        return etape
+
+    def _reponse(self, lead, outcome='joint'):
+        return LeadActivity.objects.create(
+            company=self.company, lead=lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, outcome=outcome,
+            body='Essai : réponse notée')
+
+    def _groupes(self, maintenant=GEL):
+        etapes = list(fs.annoter_reponses(RelanceEtape.objects.filter(
+            company=self.company, statut=RelanceEtape.Statut.A_FAIRE,
+        ).select_related('lead')))
+        faits = fs.lire_faits(etapes, self.company, maintenant)
+        return {e.pk: fs.groupe_de(e, faits, maintenant) for e in etapes}
+
+    def test_en_retard_aujourdhui_et_des_maintenant(self):
+        retard = self._etape(_a(-1))
+        aujourdhui = self._etape(_a(0, 16))
+        tache = self._devis(_a(4))
+        self.assertEqual(self._groupes(), {
+            retard.pk: fs.EN_RETARD, aujourdhui.pk: fs.AUJOURDHUI,
+            tache.pk: fs.DES_MAINTENANT})
+
+    def test_un_rappel_promis_dont_l_heure_est_passee(self):
+        etape = self._etape(_a(0, 11), rappel_convenu_le=GEL.date())
+        self.assertEqual(
+            self._groupes(_a(0, 10, 59))[etape.pk], fs.AUJOURDHUI)
+        self.assertEqual(
+            self._groupes(_a(0, 11, 1))[etape.pk], fs.CLIENT_ATTEND)
+
+    def test_une_etape_reportee_avec_une_reponse_notee(self):
+        etape = self._nee(self._etape(
+            _a(0, 16), cadence='apres_devis', nb_reports=1))
+        self.assertEqual(self._groupes()[etape.pk], fs.AUJOURDHUI)
+        self._reponse(self.lead)
+        self.assertEqual(self._groupes()[etape.pk], fs.CLIENT_ATTEND)
+        # Une étape née de la réponse : la suite existe.
+        self._etape(_a(1))
+        self.assertEqual(self._groupes()[etape.pk], fs.AUJOURDHUI)
+
+    def test_un_devis_relu_depuis_la_naissance_de_l_etape(self):
+        from apps.ventes.models import ShareLink
+
+        etape = self._nee(self._etape(_a(0, 16), cadence='apres_devis'))
+        devis = self._devis_de(self.lead)
+        RelanceEtape.objects.filter(pk=etape.pk).update(devis=devis)
+        lien = ShareLink.objects.create(
+            company=self.company, devis=devis, view_count=1,
+            first_viewed_at=_a(0, 8), last_viewed_at=_a(0, 8))
+        self.assertEqual(self._groupes()[etape.pk], fs.AUJOURDHUI)
+        ShareLink.objects.filter(pk=lien.pk).update(view_count=2)
+        self.assertEqual(self._groupes()[etape.pk], fs.CLIENT_ATTEND)
+
+    def _devis_de(self, lead):
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+
+        client = Client.objects.create(company=self.company, nom='Essai')
+        return Devis.objects.create(
+            company=self.company, client=client, lead=lead,
+            reference=f'DEV-SS22-{self.n}', taux_tva=20)
+
+    def test_une_fiche_signee_perdue_ou_opposee_ne_nous_attend_jamais(self):
+        for champs in ({'stage': stages.SIGNED}, {'perdu': True},
+                       {'ne_plus_contacter': True}):
+            lead = self._lead()
+            Lead.objects.filter(pk=lead.pk).update(**champs)
+            etape = self._nee(self._etape(
+                _a(0, 9), lead=lead, cadence='apres_devis',
+                rappel_convenu_le=GEL.date()))
+            self._reponse(lead)
+            self.assertEqual(
+                self._groupes()[etape.pk], fs.AUJOURDHUI, champs)
+
+    def test_les_arrivees_viennent_apres_le_client_qui_attend(self):
+        etape = self._etape(_a(0, 9))
+        faits = fs.Faits(
+            aujourd_hui=GEL.date(), arrivees=frozenset({etape.pk}),
+            en_retard=frozenset({etape.pk}))
+        self.assertEqual(fs.groupe_de(etape, faits, GEL), fs.ARRIVEES)

@@ -374,6 +374,17 @@ def etape_datee_avant(etape, instant):
     return etape.due_at < instant
 
 
+def etape_echue(etape, jour):
+    """SE12 — l'étape est-elle datée de ``jour`` ou d'avant ? (Le retard, lui,
+    est ``etape_en_retard``.)"""
+    return etape.due_date is not None and etape.due_date <= jour
+
+
+def heure_passee(etape, maintenant):
+    """SE12 — l'heure posée sur l'étape est-elle atteinte ?"""
+    return etape.due_at is not None and etape.due_at <= maintenant
+
+
 def jours_de_retard_par_etape(etapes, company, today):
     """``{id d'étape: jours de retard COMPTÉS}`` pour les étapes échues de
     ``etapes`` — LA règle ``_jours_comptes`` (jours ouvrés de la société, hors
