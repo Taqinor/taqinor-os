@@ -144,6 +144,6 @@ export function sceneReprise<S extends { customLayer: { id: string; onAdd?: (...
     },
     echec: (raison) => { console.warn('[atelier-toit] vue 3D non revenue :', raison); dire(s, 'echec'); },
   });
-  map.once('remove', fin);
+  map.on('remove', fin); // une carte n'est retirée qu'une fois
   return scene;
 }

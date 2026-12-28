@@ -942,6 +942,8 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect(boite([])).toEqual([-0.4, -0.4, 10.4, 5.94]);
     expect(boite([[[10, 0], [20, 0], [20, 6], [10, 6]]])).toEqual([-0.4, -0.4, 10, 5.94]); // un pan accolé à l’est
     expect(avantToit(pan, plan, [], null)).toBeNull();
+    // ACAL1839 — aucun décalage selon la pente vue : il tirait le pan arrière devant le faîtage, en tirets sombres.
+    expect(avantToit(pan, plan, [], { dalle: 0xb8714f })!.material).toMatchObject({ polygonOffsetFactor: 0, polygonOffsetUnits: -8 });
   });
 });
 

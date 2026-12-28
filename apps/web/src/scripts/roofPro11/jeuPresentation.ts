@@ -147,7 +147,7 @@ export function avantToit(ring: readonly Pt[], plan: { azimutDeg: number; penteD
   for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) - EPAISSEUR_DEBORD_M + z(pos.getX(i), pos.getY(i)));
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    color: teintes.dalle, roughness: 0.95, metalness: 0, ...eclatPresentation(teintes.dalle, ECLAT_TOIT), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); // devant le haut des murs, à 1,5 cm dessous
+    color: teintes.dalle, roughness: 0.95, metalness: 0, ...eclatPresentation(teintes.dalle, ECLAT_TOIT), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -8 })); // devant le haut des murs, à 1,5 cm dessous ; ACAL1839 — facteur 0 : vu presque par la tranche, le pan ARRIÈRE était tiré à travers le faîtage (tirets sombres)
   mesh.name = 'avant-toit';
   mesh.receiveShadow = true;
   return mesh;

@@ -35,6 +35,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { testSessionFraiche as test, uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage, poserToitParApi, repondreEnModifiant, listeDe, telephoneMobileUnique } from './helpers'
+import { passerEnExpert } from './calepinage-bandeau'
 import { poserBanc } from './calepinage-maquettes.banc'
 
 const API = '/api/django/calepinage'
@@ -331,9 +332,7 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
 
   // Coque (22/11) : les contrôles du constructeur (`#rp9-snap-angle`, `#rp9-obs-*`, `#rp9-results`, rangées sous
   // la carte) sont ceux du mode EXPERT (« Avancé » en guidé est une feuille à part, sans eux).
-  if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
-    await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  }
+  if (!(await page.getByTestId('cal-mode-expert').isChecked())) await passerEnExpert(page)
 
   // ── 1. LA CARTE ──────────────────────────────────────────────────────────
   const map = page.locator('#rp9-map')
@@ -344,8 +343,9 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   // sont) : la carte est amenée au zoom 20, centre inchangé, vue de dessus, par la sonde (même que ACAL440). ──
   await expect.poll(() => page.evaluate(() => Boolean(window.__carte440?.())), { timeout: 60_000 }).toBe(true)
   await page.evaluate(() => window.__carte440().jumpTo({ zoom: 20, pitch: 0, bearing: 0 }))
-  await expect.poll(() => page.evaluate(() => {
+  await expect.poll(() => page.evaluate(() => { // un recadrage de l'ouverture peut suivre le saut : il est alors refait
     const m = window.__carte440()
+    if (!m.isMoving() && Math.abs(m.getZoom() - 20) >= 0.01) m.jumpTo({ zoom: 20, pitch: 0, bearing: 0 })
     return !m.isMoving() && Math.abs(m.getZoom() - 20) < 0.01
   }), { timeout: 30_000 }).toBe(true)
   // La coque se met en page en plusieurs temps (bandeau, feuille, rangées) : on ne mesure la carte qu'une fois

@@ -13,6 +13,8 @@ HTML).
 Test-du-test : remettre « ligne de contact reconstruite seulement si un
 contact est fourni » ⇒ ``test_rendu_legacy_aucun_litteral_taqinor`` échoue.
 """
+from unittest import mock
+
 from django.test import SimpleTestCase, TestCase
 
 from apps.parametres.models import CompanyProfile
@@ -67,6 +69,15 @@ class RibAutreSocieteTests(TestCase):
 
 
 class LignesIdentiteTests(SimpleTestCase):
+    def setUp(self):
+        # La langue vit dans des globales du moteur : un rendu arabe ou anglais
+        # d'un test voisin (même processus) les y laisse. Français épinglé.
+        repli = G.i18n_labels.LANGUE_DE_REPLI
+        langue = mock.patch.multiple(
+            G, LANGUE_SORTIE=repli, LIBELLES_DOC=G.i18n_labels.libelles(repli))
+        langue.start()
+        self.addCleanup(langue.stop)
+
     def tearDown(self):
         G._apply_entreprise(None)
 

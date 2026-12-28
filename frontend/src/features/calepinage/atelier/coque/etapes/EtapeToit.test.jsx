@@ -628,7 +628,7 @@ describe('Étape Toit — sur la carte', () => {
 
   // ACAL1808 (reprise B2) — la bulle « Nouveau pan » lit le pointeur : au doigt, le geste réel et ce qui annule vraiment.
   describe.each([
-    ['au doigt', true, 'Touchez la carte pour poser chaque coin du pan, puis touchez le premier coin pour le fermer. Pour annuler, touchez de nouveau « Ajouter un pan ».'],
+    ['au doigt', true, 'Touchez la carte pour poser chaque coin du pan, puis touchez le premier coin pour le fermer. Pour annuler, touchez de nouveau « Tracer un pan ».'],
     ['à la souris', false, 'Cliquez sur la carte pour poser chaque coin du pan, double-cliquez pour le fermer. Échap annule l’ajout.'],
   ])('bulle « Nouveau pan » %s', (_nom, tactile, attendu) => {
     it('dit le geste de ce pointeur', async () => {
@@ -636,7 +636,7 @@ describe('Étape Toit — sur la carte', () => {
       window.matchMedia = () => ({ matches: tactile, addEventListener() {}, removeEventListener() {} })
       try {
         rendre({}, (hote) => { scriptZones(hote) })
-        fireEvent.click(within(within(surCarte).getByRole('toolbar')).getByRole('button', { name: 'Ajouter un pan' }))
+        fireEvent.click(within(within(surCarte).getByRole('toolbar')).getByRole('button', { name: 'Tracer un pan' }))
         await waitFor(() => expect(within(surCarte).getByText('Nouveau pan')).toBeInTheDocument())
         const texte = within(surCarte).getByText('Nouveau pan').parentElement.textContent
         expect(texte).toContain(attendu)
@@ -654,10 +654,10 @@ describe('Étape Toit — sur la carte', () => {
 
   it('barre d’outils : 4 outils | annuler · rétablir | Plan · 3D, dans l’ordre de la maquette', () => {
     rendre()
-    const barre = within(surCarte).getByRole('toolbar', { name: 'Outils du plan' })
+    const barre = within(surCarte).getByRole('toolbar', { name: 'Outils de dessin' })
     expect(barre).toHaveAttribute('data-testid', 'cal-barre-outils-carte')
     expect(within(barre).getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent))
-      .toEqual(['Sélectionner', 'Ajouter un pan', 'Ajouter un obstacle', 'Mesurer', 'Annuler', 'Rétablir', 'Plan', '3D'])
+      .toEqual(['Sélectionner', 'Tracer un pan', 'Ajouter un obstacle', 'Mesurer', 'Annuler', 'Rétablir', 'Plan', '3D'])
     expect(within(barre).getByRole('button', { name: 'Sélectionner' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(barre).getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(barre).getByRole('button', { name: 'Rétablir' })).toBeDisabled()
@@ -678,7 +678,7 @@ describe('Étape Toit — sur la carte', () => {
     document.head.appendChild(style)
     try {
       rendre()
-      const barre = within(surCarte).getByRole('toolbar', { name: 'Outils du plan' })
+      const barre = within(surCarte).getByRole('toolbar', { name: 'Outils de dessin' })
       const ordre = (el) => Number(getComputedStyle(el).order || 0)
       const vue = within(barre).getByRole('group', { name: 'Vue' })
       const filets = [...barre.querySelectorAll('.cal-barre-outils-separateur')]
@@ -692,7 +692,7 @@ describe('Étape Toit — sur la carte', () => {
 
   it('P89-3 — outils fermés : dessiner est inactif avec sa raison ; sélectionner, mesurer et changer de vue restent ouverts', () => {
     rendre({ outilsFermes: true }, (h) => { h.querySelector('#rp9-layout-undo').disabled = false })
-    expect(within(surCarte).getAllByRole('button').filter((b) => b.disabled && /^Lecture seule/.test(b.title)).map((b) => b.getAttribute('aria-label'))).toEqual(['Ajouter un pan', 'Ajouter un obstacle', 'Annuler', 'Rétablir'])
+    expect(within(surCarte).getAllByRole('button').filter((b) => b.disabled && /^Lecture seule/.test(b.title)).map((b) => b.getAttribute('aria-label'))).toEqual(['Tracer un pan', 'Ajouter un obstacle', 'Annuler', 'Rétablir'])
   })
   it('chaque outil clique le VRAI contrôle du constructeur', async () => {
     rendre()
@@ -702,7 +702,7 @@ describe('Étape Toit — sur la carte', () => {
     const zone = espion('rp9-add-area')
     const mesure = espion('rp9-mesure-distance')
     fireEvent.click(within(barre).getByRole('button', { name: 'Ajouter un obstacle' }))
-    fireEvent.click(within(barre).getByRole('button', { name: 'Ajouter un pan' }))
+    fireEvent.click(within(barre).getByRole('button', { name: 'Tracer un pan' }))
     fireEvent.click(within(barre).getByRole('button', { name: 'Mesurer' }))
     expect([obstacle, zone, mesure].map((f) => f.mock.calls.length)).toEqual([1, 1, 1])
     // Pendant un tracé, « Annuler » retire le dernier point ; sinon l'historique de pose.
@@ -904,16 +904,16 @@ function scriptZones(hote) {
   return { etat, fermerZone2: () => { etat.zones[1].aTracer = false; ajouter.disabled = false; peindre() } }
 }
 
-describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais destructif)', () => {
+describe('Étape Toit — « Tracer un pan » sur un toit existant (jamais destructif)', () => {
   it('le bouton dit ce qu’il fait ; pendant l’ajout la puce et les cotes gardent le toit ; Échap retire la zone vide', async () => {
     let script
     rendre({}, (hote) => { script = scriptZones(hote) })
     const barre = within(surCarte).getByRole('toolbar')
     const puce = () => [...within(surCarte).getByTestId('cal-sur-carte-resume').querySelectorAll('.cal-indicateur')].map((n) => n.textContent)
     await waitFor(() => expect(puce()).toEqual(['Surface du toit54 m²', 'Pans1', 'Besoin d\'après la facture≈ 6,93 kWc']))
-    fireEvent.click(within(barre).getByRole('button', { name: 'Ajouter un pan' }))
+    fireEvent.click(within(barre).getByRole('button', { name: 'Tracer un pan' }))
     expect(script.etat.zones.map((z) => z.id)).toEqual(['area-1', 'area-2'])
-    await waitFor(() => expect(within(barre).getByRole('button', { name: 'Ajouter un pan' })).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(within(barre).getByRole('button', { name: 'Tracer un pan' })).toHaveAttribute('aria-pressed', 'true'))
     expect(within(surCarte).getByText('Nouveau pan')).toBeInTheDocument()
     expect(puce()).toEqual(['Surface du toit54 m²', 'Pans1', 'Besoin d\'après la facture≈ 6,93 kWc'])
     expect(screen.getByLabelText('Longueur')).toHaveValue('12,4')
@@ -921,7 +921,7 @@ describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais dest
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(script.etat.zones.map((z) => z.id)).toEqual(['area-1'])
     expect(script.etat.active).toBe('area-1')
-    await waitFor(() => expect(within(barre).getByRole('button', { name: 'Ajouter un pan' })).toHaveAttribute('aria-pressed', 'false'))
+    await waitFor(() => expect(within(barre).getByRole('button', { name: 'Tracer un pan' })).toHaveAttribute('aria-pressed', 'false'))
     expect(within(surCarte).queryByText('Nouveau pan')).toBeNull()
   })
 
@@ -929,11 +929,11 @@ describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais dest
     rendre({}, (hote) => { hote.querySelector('#rp9-add-area').disabled = true }) // aucun toit fermé
     const barre = within(surCarte).getByRole('toolbar')
     expect(within(barre).getByRole('button', { name: 'Tracer un contour' })).toBeInTheDocument()
-    expect(within(barre).queryByRole('button', { name: 'Ajouter un pan' })).toBeNull()
+    expect(within(barre).queryByRole('button', { name: 'Tracer un pan' })).toBeNull()
     cleanup(); document.body.innerHTML = ''
     let script
     rendre({}, (hote) => { script = scriptZones(hote) }) // un toit enregistré
-    const bouton = () => within(surCarte).getByRole('button', { name: 'Ajouter un pan' })
+    const bouton = () => within(surCarte).getByRole('button', { name: 'Tracer un pan' })
     fireEvent.click(bouton())
     await waitFor(() => expect(bouton()).toHaveAttribute('aria-pressed', 'true'))
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -945,7 +945,7 @@ describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais dest
   it('re-cliquer annule aussi ; un contour fermé termine l’ajout et garde le nouveau pan', async () => {
     let script
     rendre({}, (hote) => { script = scriptZones(hote) })
-    const bouton = () => within(surCarte).getByRole('button', { name: 'Ajouter un pan' })
+    const bouton = () => within(surCarte).getByRole('button', { name: 'Tracer un pan' })
     fireEvent.click(bouton())
     await waitFor(() => expect(bouton()).toHaveAttribute('aria-pressed', 'true'))
     fireEvent.click(bouton())
@@ -1252,6 +1252,8 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     document.head.insertBefore(panneaux, responsive)
     try {
       await rendreCarte()
+      document.querySelector('.cal-coque').dataset.etape = 'electrique' // L93 — la maquette Électrique montre aussi la boussole
+      expect([cs(document.getElementById('rp9-compass')).display, cs(document.getElementById('rp9-compass')).width]).toEqual(['block', '44px'])
       document.querySelector('.cal-coque').dataset.etape = 'panneaux'
       const enveloppe = document.querySelector('[data-testid="rp9-map-wrap"]')
       enveloppe.setAttribute('data-plein-ecran', '1')

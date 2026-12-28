@@ -201,9 +201,9 @@ function usePlacementTelephone(ref) {
         if (r.width > 0 && r.height > 0) obstacles.push({ haut: r.top - rc.top, bas: r.bottom - rc.top, gauche: r.left, droite: r.right })
       }
       const compas = coque.querySelector('#rp9-compass')
-      // Tue par nous (`data-pile-boussole="0"`), elle se juge sur l'étape : les feuilles 51 / 52 la montrent au Toit et à Panneaux.
+      // Tue par nous (`data-pile-boussole="0"`), elle se juge sur l'étape : les feuilles 51 / 52 la montrent au Toit, à Panneaux et à Électrique.
       const boussole = Boolean(compas) && (coque.getAttribute('data-pile-boussole') === '0'
-        ? ['toit', 'panneaux'].includes(coque.getAttribute('data-etape')) : window.getComputedStyle(compas).display !== 'none')
+        ? ['toit', 'panneaux', 'electrique'].includes(coque.getAttribute('data-etape')) : window.getComputedStyle(compas).display !== 'none')
       const libre = pxDe(window.getComputedStyle(coque).getPropertyValue('--cal-libre-haut'))
       return placementPile({
         haut: (libre ?? 0) + DECALAGE_PILE_TABLETTE_PX, bas: rc.height - ECART_PX, milieu: rc.height / 2,

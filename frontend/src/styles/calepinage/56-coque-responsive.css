@@ -201,11 +201,14 @@
    cadre de 796 px (`.cal-coque-plein`, seul à défiler) et le cadre coupait un bouton en deux. Sous 960 px de haut la carte se
    compacte (marges, interlignes, lignes à régler sans hauteur mini) ; aucun texte n'est retiré, aucune hauteur n'est fixée. */
 @media (min-width: 1301px) and (max-height: 960px) {
-  .cdoc-ecran .cdoc-pret { flex-grow: 1; gap: 5px; padding: 22px 24px 22px; } /* B74 — la carte descend jusqu'au bas du cadre, comme la maquette */
+  .cdoc-ecran .cdoc-pret { flex-grow: 1; gap: 5px; padding: 14px 24px 14px; } /* B74 — la carte descend jusqu'au bas du cadre, comme la maquette */
   .cdoc-ecran .cdoc-groupes { gap: 4px; }
   .cdoc-ecran .cdoc-groupe { gap: 3px; }
-  /* L93 (ACAL1834) — la ligne à régler de la maquette : 69 px, 12 px d'air (le bouton de 44 px touchait les bords). */
-  .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 69px; padding-block: 12px; }
+  .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 0; padding-block: 0; }
+  /* L93 (ACAL1834) — l'air de la maquette (marges de 22 px, ligne à régler de 69 px) pour trois points au plus (`data-aere`) ; au-delà la
+     carte reste serrée : six points à 69 px faisaient défiler la colonne et passer la dernière ligne sous le pied (ACAL1725). */
+  .cdoc-ecran .cdoc-pret[data-aere='oui'] { padding-block: 22px; }
+  .cdoc-ecran .cdoc-pret[data-aere='oui'] .cdoc-ligne:is([data-etat='a_regler'], [data-etat='bloquant']) { min-height: 69px; padding-block: 12px; }
   .cdoc-ecran .cdoc-pied { margin-top: auto; padding-top: 8px; }
   /* Rejeu 19 — « Tout voir » (24 px de haut, une rangée par détail long) et les plis des groupes sans point (36 px) restaient les
      dernières hauteurs à rogner : le lien se resserre sur sa ligne, le pli sur sa ligne de titre. Aucun texte n'est coupé de plus : le détail garde ses deux lignes, « Tout voir » le déplie. */
@@ -218,7 +221,8 @@
   .cdoc-ecran .cdoc-groupe > .cdoc-groupe-replie > summary { position: absolute; top: -7px; right: 0; }
   /* Rejeu 20 (2156, 818 px pour 796) — le pied collé descendait de 20 px dans une marge de 14 : 6 px de trop sur toute carte ; avec
      un devis lié il s'empile sur trois rangées, dont les intervalles se resserrent. */
-  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 22px; margin-bottom: -22px; flex-wrap: wrap; align-items: flex-end; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 14px; margin-bottom: -14px; flex-wrap: wrap; align-items: flex-end; }
+  .cdoc-ecran .cdoc-pret[data-aere='oui'] > .cdoc-pied { padding-bottom: 22px; margin-bottom: -22px; }
   .cdoc-ecran .cdoc-devis { gap: 0; }
   /* Rejeu 20 (maquette v2) — le détail se lit EN ENTIER sous le titre, sans coupure ni points de suspension : plus de limite de lignes,
      donc plus de « Tout voir » à offrir (rien n'est caché). Le gain de hauteur vient du pied et des plis, pas du texte. */
@@ -2896,6 +2900,7 @@
 .cal-client-decor-sol-haut { stop-color: var(--cal-sol-haut); }
 .cal-client-decor-sol-bas { stop-color: var(--cal-sol-bas); }
 /* ACAL1314 — au téléphone la maquette n'a qu'UN arbre, à droite (couronne de 60 px sur 390) ; au bureau les deux de `Presentation`. */
+.cal-client-decor-bureau { display: none; }
 .cal-client-decor-arbre { position: absolute; bottom: 9%; display: block; height: auto; }
 .cal-client-decor-arbre-gauche { display: none; left: 2.4%; width: clamp(140px, 13.7%, 200px); }
 .cal-client-decor-arbre-droit { left: 83%; width: 20.5%; }
@@ -2972,7 +2977,7 @@
 .cal-coque[data-presentation='1'] .cal-client-puce,
 .cal-tel .cal-client-puce { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); }
 .cal-coque[data-presentation='1'] .cal-tel-pied,
-.cal-tel .cal-client-corps ~ .cal-tel-pied { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+.cal-tel .cal-client-corps ~ .cal-tel-pied { position: relative; z-index: calc(var(--z-base) + 13); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
 /* La feuille du bas : papier, rayon 26 qui recouvre le pied de la scène, ombre vers le haut. */
 .cal-client-corps {
   position: relative;
@@ -3026,6 +3031,8 @@
 .cal-coque .cal-client-soleil-piste > .cal-pan-heure { display: block; }
 .cal-coque .cal-client-soleil .cal-segmente { grid-column: 3; grid-row: 1 / span 2; border-radius: 13px; }
 .cal-coque .cal-client-soleil .cal-segmente > button { height: 44px; padding: 0 11px; border-radius: var(--cal-rayon-puce); font-size: 0.875rem; }
+/* L93 — le reste de la piste : le gris de la maquette (12, 19, 53 à 10 %), pas le beige de l'étape Panneaux. */
+.cal-coque .cal-client-soleil .cal-pan-heure { --cal-pan-reste: var(--cal-liste-filet); }
 /* Le bouton du curseur : blanc liseré d'or (maquette : 20 px, 3 px d'or) — celui de l'étape Panneaux reste or liseré de blanc. */
 .cal-coque .cal-client-soleil .cal-pan-heure::-webkit-slider-thumb {
   width: 20px; height: 20px; background: var(--cal-surface); border: 3px solid var(--cal-action); box-shadow: 0 3px 8px var(--cal-filet-fort);
@@ -3101,9 +3108,13 @@
    le soleil, la carte héros et les deux boutons FLOTTENT dessus. Mêmes pièces que le téléphone, autre disposition. Valable pour
    l'atelier en présentation et pour son repli 2D (sans WebGL). Aucun prix, aucun bandeau ni rail de l'atelier. */
 @media (min-width: 1024px) {
-  .cal-client-decor-soleil { --cal-soleil-haut: 16.7%; left: var(--cal-soleil-x, 75.7%); }
+  .cal-client-decor-soleil { --cal-soleil-haut: 16.7%; left: var(--cal-soleil-x, 75.7%); width: 340px; } .cal-client-decor-soleil i { width: 88px; } /* maquette : r 170 et 44 */
   .cal-client-decor-arbre-gauche { display: block; bottom: 16%; }
   .cal-client-decor-arbre-droit { left: 67.8%; bottom: 19.5%; width: 9.65%; }
+  /* L93 — collines et arbres aux cotes de la maquette Presentation : crêtes à 600 et 650, couronnes à 610 et 622 sur 900 (tronc court). */
+  .cal-client-decor-sol { overflow: visible; } .cal-client-decor-tel { display: none; } .cal-client-decor-bureau { display: inline; }
+  .cal-client-decor-arbre { overflow: visible; } .cal-client-decor-arbre circle { cy: 60.9px; } .cal-client-decor-arbre .cal-client-decor-tronc { x: 36.7px; width: 6.6px; }
+  .cal-client-decor-arbre-gauche .cal-client-decor-ombre { cx: 47.3px; cy: 114.4px; rx: 38.9px; ry: 8.9px; } .cal-client-decor-arbre-droit .cal-client-decor-ombre { cx: 36.5px; cy: 115.5px; rx: 40px; ry: 9.2px; }
   .cal-tel:not(.cal-tel-releve) { position: relative; }
   .cal-tel:not(.cal-tel-releve) .cal-client-scene { position: absolute; inset: 0; height: auto; }
   .cal-client-pastille { bottom: 132px; }
@@ -3190,7 +3201,7 @@
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce-titre { font-size: 1.125rem; }
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce-ligne { font-size: 0.8125rem; }
   .cal-coque .cal-client-pastille.cal-client-geste {
-    top: 34px; left: 50%; transform: translateX(-50%); height: 36px; gap: 8px; padding: 0 14px; border-radius: 18px; font-size: 0.8125rem;
+    top: 34px; left: 41.667%; height: 36px; gap: 8px; padding: 0 14px; border-radius: 18px; font-size: 0.8125rem;
   }
   /* La carte héros, à droite : 372 de large, le chiffre à 72 px. */
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-marine-bloc {
