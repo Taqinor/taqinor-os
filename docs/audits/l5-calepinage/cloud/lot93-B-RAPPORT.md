@@ -54,7 +54,18 @@ personne. Avec un champ demandé, « Nom » n'a plus d'`autoFocus` et la fenêtr
 | M5, M6 | fait : la note du toit en pente nomme le retrait et ses mètres ; « table de secours » | `459f8eb58f` | dans le commit |
 | M10, ACAL1286 | fait : la bande d'avis suit son titre ; plein écran et boussole sous le zoom à la souris | `4c3bae662c` | `calepinage-mesures-ecran.spec.js` |
 
-## Fidélité aux maquettes, écart par écart
+## Fidélité aux maquettes : la liste pour le relecteur
+
+| Tâche | Tous les écarts de la fiche corrigés ? | Ce qui reste |
+|---|---|---|
+| ACAL1833 | non, 2 restes | bandes au-dessus des cartes quand le dossier en a ; « N à régler » du rail, +18 px |
+| ACAL1834, 1726, 1307 | non, 6 restes | aperçu à deux pages ; anneau à environ 100 px à gauche ; textes en plus ; contrôles bons repliés ; titre 8 px plus haut ; bandeau de 68 px |
+| ACAL1835 | non, 2 restes | « Pose actuelle » en plus ; « ≈ 53 % de la consommation » au lieu de « dépasse la consommation » |
+| ACAL1836 | non, 2 restes | toit en schéma au lieu d'une vue du ciel ; « Obstacles » et « Notes » en plus |
+| ACAL1837 | oui, sauf un point à voir | « · 2 pans » dans la puce, non rejoué |
+| ACAL1838 | oui sur le 1222 | rien de mesuré au-delà de 15 px |
+
+Aucun des restes n'est un oubli de mise en page : ils viennent d'une décision, d'une donnée du dossier ou d'un texte ajouté par un autre lot. Les écarts en px sont dans les tableaux.
 
 Mesures faites ici sous Chromium, sur les dossiers locaux 1222 et 1710. Le verdict FIDÈLE revient à un relecteur neuf.
 
@@ -104,10 +115,13 @@ Mesures faites ici sous Chromium, sur les dossiers locaux 1222 et 1710. Le verdi
 |---|---|
 | Vignettes 66 × 89 ; téléchargement centré ; cartes à y 138, 292, 442, 592, 742 | fermé |
 | Ordre des groupes | fermé : ordre des étapes |
+| « Prêt · PDF » jamais vu | fermé (`bd762d05de`) : vu en vert sur un dossier sans point bloquant, et prouvé par `calepinage-parcours.spec.js` « Lot 90: Documents » |
+| Titres de groupe : mauvaise police | fermé (`bd762d05de`) : Hanken Grotesk |
+| Contrôles bons repliés | reste : « Autres contrôles — 4 bons » se déplie (ACAL1725) |
 | Titre et groupes à x 132 | fermé. Le titre reste 8 px plus haut que la maquette : la carte est compactée sous 960 px de haut (ACAL1725) |
 | Pictogrammes « Aperçu » et « Télécharger » | fermé : ceux de la maquette |
 | CO₂ sur une ligne | fermé |
-| Anneau x 487 | reste, 389 : la pastille « 7 points à régler, dont 1 bloquant » est plus longue |
+| Anneau x 487 | reste, environ 385 : la pastille dit sa portée, « (toutes les étapes) » (D-ACAL-378) |
 | Aperçu : deux pages couchées | reste : décidé au lot 74 (B74), ce sont les vraies pages |
 | « Voir les autres (Expert) », « Plan de câblage », « Le devis portera », mentions de public | reste : question. Mon avis : garder « Le devis portera », retirer « Voir les autres (Expert) » |
 | Bandeau d'avis : 68 px | reste |
@@ -126,7 +140,20 @@ Mesures faites ici sous Chromium, sur les dossiers locaux 1222 et 1710. Le verdi
 
 ### ACAL1833, Résultats incomplet
 
-Voir la ligne du tableau. Reste « N à régler » sous les étapes du rail (décision) ; « Raccordement » et « Ombres » sont des données.
+Mesuré ici à 1440 × 900 sur le 1222, avec un résultat incomplet servi par interception.
+
+| Écart de la fiche | État (maquette → écran) |
+|---|---|
+| 1. Bandes au-dessus de la carte | sans bande, la carte est à y 88 comme la maquette. Un avis réel du dossier la descend toujours |
+| 2. Carte de droite 546 px | fermé : 475 → 475 |
+| 3. « Années basses » et « Indice » hors du premier écran | fermé : 305 → 305 et 135 → 133, à y 579 et 751 |
+| 4. Pied collé de 83 px | fermé : retiré |
+| 5. Rangées 72 px | fermé : 88 et 89 → 89 |
+| 6. « Déjà sûr », tuiles, pilule | fermé : 289 → 291, 100 → 101, 28 → 28 |
+| 7. « et 1 autre » en première rangée | fermé : la perte est nommée |
+| 8. Deux encadrés pour la même cause | non rejoué : le dossier 984 n'existe pas ici |
+| 9. Rail 82 px | reste : « N à régler », +18 px, décision |
+| 10. Blanc du chiffre | non remesuré |
 
 ## ACAL1809 — ce que contient « Plus » à 1180 × 820, au doigt (rien changé)
 
@@ -147,6 +174,26 @@ Voir la ligne du tableau. Reste « N à régler » sous les étapes du rail (dé
 | ACAL1426, ACAL384 | images de référence produites sur le runner | impossible ici : elles viennent d'un lancement manuel de la CI, que je ne fais pas |
 | ACAL890 | — | déjà faite : `bfb51e6703` |
 | ACAL1302 | trois tuiles, quatre avec l'écart PVGIS | déjà faite : `BandeauProvenanceProduction.acal.test.jsx` |
+
+## ACAL1287 — `acal10.spec.js` et `acal.spec.js` joués ici
+
+Premier passage : 27 étapes, 6 vertes, 21 rouges. Après correction des specs, les étapes rouges restent rouges ici, pour les raisons suivantes.
+
+| Étapes | Raison du rouge |
+|---|---|
+| P1.1, P1.2, P1.1-atelier, P2.5, P2.3, P2.5+P6.4+P7.6, P3.1-cle, P4.6 | réseau : la seule faute relevée est l'imagerie MapTiler, refusée par le réseau de cette machine. À rejouer sur la pile de revue |
+| P6.1, P6.3 | spec corrigée : le dossier d'essai n'avait pas de toit, et l'atelier renvoie alors toute adresse au Toit (lot 69). Il ne reste que la faute MapTiler |
+| P6.3-devis | spec à réécrire : elle cherche l'ancien bouton du devis, masqué |
+| PA2.5-ACAL402 | premier point corrigé ; reste « Déplacer les panneaux », que la spec cherche en Guidé où il est masqué |
+| PA2.5-ACAL424 | réseau : tuiles OpenStreetMap refusées |
+| PA2.5-ACAL421 | « Conception automatique » masquée ; dépend aussi d'Overpass, refusé ici |
+| PA2.5-ACAL401 | « − » inactif : aucun besoin chiffré, la conception du lead était encore en calcul. Cause non établie |
+| PA2.5-ACAL425 | **à regarder** : à l'écart par défaut (2 cm), aucune ligne repère quand on approche un panneau de son voisin. À 0 cm, elle paraît et le panneau se colle. Rouge deux fois sur deux |
+| P5.1+P6.2+P8.1 | `rapport-etude.pdf` répond 409. Cause non établie |
+| P5.5 | « Affiner ma consommation » absent de l'atelier. Cause non établie |
+| PA2.5-ACAL459, 460, 472 | des lectures répondent 404 pendant l'étape. Cause non établie (le dossier effacé trop tôt est une piste) |
+
+Vu au passage (ACAL401) : 126 panneaux dessinés et non enregistrés, et la barre dit « Aucun panneau posé ». À reproduire avant d'en faire un défaut.
 
 ## Pour cloud A
 
