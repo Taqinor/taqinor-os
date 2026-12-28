@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
 import { Ellipsis, Gauge, ListTodo, Target, Users } from 'lucide-react'
 import { estAutoriseEntree } from '../../../../router/moduleGating'
+import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
 
 /* L5S-206 — rail du CRM : quatre tuiles et « Plus ». UN seul menu pour le CRM :
    les tuiles sont la seule liste écrite ici ; « Plus » liste toutes les autres
@@ -32,8 +33,6 @@ export default function RailCrm({ config, compteControle = null }) {
   const roleNom = useSelector((s) => s.auth?.role_nom)
   const { pathname } = useLocation()
   const [ouvert, setOuvert] = useState(false)
-  const idListe = useId()
-  const zone = useRef(null)
   const droits = [role, permissions, roleNom]
   const tuiles = TUILES.filter((t) => peutOuvrir(config, t.to, droits))
   const plus = (config?.nav?.items ?? [])
@@ -43,18 +42,6 @@ export default function RailCrm({ config, compteControle = null }) {
     .filter((e) => couvre(e.to, pathname))
     .sort((a, b) => b.to.length - a.to.length)[0]?.to ?? null
   const compte = Number.isInteger(compteControle) && compteControle > 0 ? compteControle : 0
-
-  useEffect(() => {
-    if (!ouvert) return undefined
-    const fermerClic = (e) => { if (zone.current && !zone.current.contains(e.target)) setOuvert(false) }
-    const fermerTouche = (e) => { if (e.key === 'Escape') setOuvert(false) }
-    document.addEventListener('mousedown', fermerClic)
-    document.addEventListener('keydown', fermerTouche)
-    return () => {
-      document.removeEventListener('mousedown', fermerClic)
-      document.removeEventListener('keydown', fermerTouche)
-    }
-  }, [ouvert])
 
   return (
     <nav className="cs-piece cs-rail" aria-label="Menu du CRM">
@@ -73,20 +60,17 @@ export default function RailCrm({ config, compteControle = null }) {
           </Link>
         )
       })}
-      <div className="cs-rail__plus" ref={zone}>
-        <button
-          type="button"
-          className="cs-rail__tuile"
-          aria-expanded={ouvert}
-          aria-controls={idListe}
+      {/* La liste sort en portail (clic dehors et Échap : ceux du Popover) : elle reprend les jetons. */}
+      <Popover open={ouvert} onOpenChange={setOuvert}>
+        <PopoverTrigger
+          className="cs-rail__tuile cs-rail__plus"
           data-courant={plus.some((it) => it.to === courante) ? 'oui' : undefined}
-          onClick={() => setOuvert((v) => !v)}
         >
           <Ellipsis size={22} strokeWidth={1.8} aria-hidden="true" focusable="false" />
           <span>Plus</span>
-        </button>
-        {ouvert && (
-          <ul id={idListe} className="cs-rail__liste" aria-label="Autres écrans">
+        </PopoverTrigger>
+        <PopoverContent side="right" align="end" sideOffset={12} className="crm-jetons cs-rail__liste">
+          <ul aria-label="Autres écrans">
             {plus.map((it) => (
               <li key={it.to}>
                 <Link
@@ -103,8 +87,8 @@ export default function RailCrm({ config, compteControle = null }) {
               <Link to="/apps" className="cs-rail__lien" onClick={() => setOuvert(false)}>Toutes les applications</Link>
             </li>
           </ul>
-        )}
-      </div>
+        </PopoverContent>
+      </Popover>
     </nav>
   )
 }
