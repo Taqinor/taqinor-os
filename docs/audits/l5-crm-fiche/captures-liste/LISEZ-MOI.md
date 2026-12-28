@@ -35,7 +35,7 @@ Image 08 : sous une recherche, les vues ne montrent volontairement aucun nombre,
 - Tableau : le pied garde « Grouper ». Si l'utilisateur ajoute « Dernier contact », la colonne reste un tiret (la liste ne sert aucune date) et, à 1366, des noms et des villes sont coupés.
 - En-tête : ni « Ctrl K » ni « Tout est à jour ».
 - Rangée de vues : « Plus tard » et « Mes leads » passent dans « Autres listes ».
-- Par étape : 3 ou 4 cartes entières par colonne au lieu de 5 ; colonnes plus étroites, donc l'action passe sous la pastille (entière, sur une ligne), « Aujourd'hui » peut faire de même et la ligne ville · type · kWc est parfois abrégée.
+- Par étape : environ 4 cartes entières par colonne au lieu de 5 ; colonnes plus étroites. La pastille de retard et l'action tiennent sur une ligne (pastille et icône du devis resserrées) ; la date d'un rappel dépassé et « Aujourd'hui · action » passent encore sur deux lignes, et la ligne ville · type · kWc est parfois abrégée.
 - Téléphone : 5 leads entiers au lieu de 8 (lignes de 75 à 77 px ; la place restante est prise par l'en-tête de l'ERP, la barre d'onglets et la réserve du bouton flottant « Nouveau lead »).
 - Filtres : la maquette liste des rubriques à sous-menus, le construit montre cinq champs et « Plus de filtres ».
 
