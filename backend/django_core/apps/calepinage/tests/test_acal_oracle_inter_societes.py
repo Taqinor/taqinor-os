@@ -250,7 +250,7 @@ def _routes_a_objet(prefixe):
         brut = chemin.replace('^', '').replace('$', '').replace('\\', '')
         if not actions or not brut.startswith(prefixe) or 'format' in brut or '(?P<pk>' not in brut:
             continue
-        brut = brut.replace('(?P<pk>[^/.]+)', '{pk}')
+        brut = re.sub(r'\(\?P<pk>[^)]*\)', '{pk}', brut)
         yield '/' + re.sub(r'\(\?P<\w+>[^)]*\)', '1', brut), sorted(m for m in actions if m != 'head')
 
 
@@ -279,6 +279,10 @@ class DeuxSocietesQuatreRolesTest(TestCase):
         return api
 
     def test_aucun_role_de_b_n_atteint_un_dossier_de_a(self):
+        # Témoin : par ces mêmes chemins, le Directeur de A ouvre bien ses trois dossiers.
+        chez_lui = self._api(self.a, 'Directeur', DIRECTEUR_PERMISSIONS)
+        for liste, pk in self.objets.items():
+            self.assertEqual(self._statut(chez_lui, 'get', liste + '{pk}/', pk), 200, liste)
         ecarts, joues = [], 0
         for nom, permissions in (('Directeur', DIRECTEUR_PERMISSIONS), ('Commercial', COMMERCIAL_PERMISSIONS),
                                  ('Commercial responsable', COMMERCIAL_RESP_PERMISSIONS),
@@ -291,6 +295,7 @@ class DeuxSocietesQuatreRolesTest(TestCase):
                 else:
                     self.assertEqual((nom, servie.status_code), ('Technicien', 403), liste)
                 for chemin, methodes in _routes_a_objet(liste[1:]):
+                    self.assertIn('{pk}', chemin)
                     for methode in methodes:
                         joues += 1
                         vu = self._statut(api, methode, chemin, pk)
