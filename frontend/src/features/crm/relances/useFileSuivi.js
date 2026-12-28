@@ -33,10 +33,11 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // différée (après un geste) demande le segment AFFICHÉ au moment où elle part.
   const demande = useRef(0)
   const segment = useRef(scope)
+  // Une demande est périmée dès qu'elle est abandonnée ou qu'une autre est partie.
+  const estPerimee = (d) => !d.active || d.numero !== demande.current
   const charger = () => {
-    let active = true
-    const numero = ++demande.current
-    const perimee = () => !active || numero !== demande.current
+    const laDemande = { active: true, numero: ++demande.current }
+    const perimee = estPerimee.bind(null, laDemande)
     const demandee = segment.current
     crmApi.getRelanceEtapesDues({ scope: demandee })
       .then((r) => {
@@ -48,7 +49,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
       })
       .catch(() => { if (!perimee()) setError(true) })
       .finally(() => { if (!perimee()) setLoading(false) })
-    return () => { active = false }
+    return () => { laDemande.active = false }
   }
 
   useEffect(() => {
