@@ -1539,7 +1539,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                     raise jugement.DossierTropLong()
                 return 'a_jour'
 
-            with mock.patch.object(jugement, '_nature_du_jour', nature):
+            with mock.patch.object(jugement, '_nature_du_jour', nature), \
+                    mock.patch.object(juger_simulations_calepinage, 'apply_async'):  # la suite en file s'est perdue
                 try:
                     juger_simulations_calepinage(**options)
                 except SoftTimeLimitExceeded:
@@ -1556,6 +1557,55 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual(nuit(1, portee={'calepinage_id': a}, **seule), [a])
         self.assertEqual(nuit(3, **seule), [d, e, a])
         self.assertEqual(nuit(3, **seule), [b, c, d])
+
+    def test_lot93_une_passe_coupee_finit_son_tour_sans_attendre_la_nuit(self):
+        """Lot 93, I1 (ACAL2173) — une passe coupée par sa durée remet en file le RESTE de son tour, et lui seul :
+        avant, les dossiers non atteints gardaient leur ancien verdict jusqu'à l'écriture ou la nuit suivante. Les
+        sociétés que la nuit n'a pas commencées partent aussi. Une passe qui n'avance pas ne se relance pas."""
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from apps.calepinage.services import jugement_simulation as jugement
+        from apps.calepinage.tasks import juger_simulations_calepinage
+        from testkit.factories import CompanyFactory
+
+        def semer(company, nombre):
+            client = Client.objects.create(company=company, nom='I1')
+            pks = [Calepinage.objects.create(company=company, client=client, titre='I1 %d' % rang).pk
+                   for rang in range(nombre)]
+            Calepinage.objects.filter(pk__in=pks).update(resultat={'simulation': {'hash_entree': 'i1'}})
+            return pks
+
+        def tout_jouer(duree, **options):
+            """La passe et ses suites, chacune coupée après ``duree`` dossiers : ``(tâches, dossiers vus)``."""
+            vus, en_file, tours = [], [options], []
+            while en_file and len(tours) < 20:
+                kwargs, faits = en_file.pop(0), []
+
+                def nature(calepinage, faits=faits):
+                    if len(faits) >= duree:
+                        raise SoftTimeLimitExceeded()
+                    faits.append(calepinage.pk)
+                    return 'a_jour'
+
+                with mock.patch.object(jugement, '_nature_du_jour', nature), mock.patch.object(
+                        juger_simulations_calepinage, 'apply_async',
+                        side_effect=lambda kwargs=None, **_: en_file.append(kwargs)):
+                    juger_simulations_calepinage(**kwargs)
+                tours.append(kwargs)
+                vus += faits
+            return tours, vus
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        a, b, c, d, e = semer(self.company, 5)
+        seule = {'company_id': self.company.pk}
+        tours, vus = tout_jouer(2, **seule)
+        self.assertEqual((len(tours), vus), (3, [a, b, c, d, e]))  # un tour, chaque dossier une fois
+        self.assertEqual(tours[1], dict(seule, portee={'reste': 3}))
+        self.assertEqual(len(tout_jouer(0, **seule)[0]), 1)
+        f, g = semer(CompanyFactory(), 2)
+        tours, vus = tout_jouer(2)
+        self.assertEqual(sorted(vus), [a, b, c, d, e, f, g])
 
     def test_lot93_la_reprise_ne_met_rien_en_file_et_n_ecrit_que_le_verdict(self):
         """Lot 93 (ACAL2173) — ``juger_simulations_rangees`` : à blanc, aucune écriture en base ; ``--appliquer``
