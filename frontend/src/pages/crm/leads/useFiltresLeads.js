@@ -13,7 +13,7 @@ import { useAccountViews } from '../../../hooks/useAccountViews'
 // membres de cette équipe — filtre client-side, aucun endpoint nouveau.
 import { useEquipeMembreIds } from '../../../hooks/useEquipeMembreIds'
 import { buildLeadFacets } from './leadFacets'
-import { filtrerLeads } from './vuesLeads'
+import { ajusterVue, filtrerLeads } from './vuesLeads'
 // LB22 — URL partageable (blueprint D5/I7) : module PUR encode/decode
 // filtres+vue ↔ URLSearchParams (urlFilters.js) — VALID_VIEWS y vit
 // désormais en SEULE source (jamais une 2e liste déclarée ici).
@@ -82,8 +82,10 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   // filtre géré, elle est la SEULE source retenue (jamais un mélange avec le
   // localStorage), le défaut « Mes leads » (VX224) ne s'applique alors pas
   // (un lien partagé est déjà une intention explicite).
-  const [filters, setFilters] = useState(() => {
-    if (hasUrlFilterState(searchParams)) return readFiltersFromParams(searchParams)
+  const [filters, ecrireFiltres] = useState(() => {
+    if (hasUrlFilterState(searchParams)) {
+      return ajusterVue(EMPTY_FILTERS, readFiltersFromParams(searchParams))
+    }
     const loaded = loadFilters()
     // VX224 — « Mes leads » ON par défaut pour le rôle `normal`, UNIQUEMENT
     // au tout premier chargement (aucun filtre encore persisté) — un choix
@@ -98,6 +100,10 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
       && !searchParams.has('owner') && !searchParams.has('equipe')
     return neuf ? { ...initiaux, vue: 'a_traiter', tri: 'urgence' } : initiaux
   })
+  // Barre, panneau, recherche, vue enregistrée : tout passe par `ajusterVue`.
+  const setFilters = useCallback((suivant) => ecrireFiltres(
+    (avant) => ajusterVue(avant, typeof suivant === 'function' ? suivant(avant) : suivant),
+  ), [])
   useEffect(() => {
     try {
       sessionStorage.setItem(FILTERS_KEY, JSON.stringify(filters))

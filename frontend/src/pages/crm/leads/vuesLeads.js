@@ -61,6 +61,27 @@ export const filtresDeListe = (filters, cle) => ({
   ...LISTES.find((l) => l.cle === cle).filtres,
 })
 
+/* « À traiter » est un point de départ, jamais une cage. Les valeurs de filtre
+   qui désignent des leads qu'aucune vue d'urgence ne montre, écrites ICI. */
+const HORS_VUES = {
+  archived: ['tous', 'seuls'],
+  perdus: ['avec', 'seuls'],
+  stage: [SIGNED_STAGE, COLD_STAGE],
+}
+
+/**
+ * LA règle, pour tout changement de filtres (`avant` → `apres`), quel qu'en soit
+ * l'auteur : une valeur de HORS_VUES qu'on vient de choisir fait quitter la vue
+ * d'urgence. Une valeur déjà là ne compte pas : choisir la vue la remet.
+ */
+export function ajusterVue(avant, apres) {
+  if (!apres.vue) return apres
+  const demande = Object.entries(HORS_VUES).some(
+    ([cle, valeurs]) => apres[cle] !== avant[cle] && valeurs.includes(apres[cle]),
+  )
+  return demande ? { ...apres, vue: '' } : apres
+}
+
 /** Les filtres d'une vue d'urgence : on quitte la liste affichée, les autres
     filtres restent. Le tri de départ (« récent ») cède à l'urgence ; un autre
     tri choisi reste. */
@@ -68,8 +89,11 @@ export function filtresDeVue(filters, cle) {
   const suivant = { ...filters, vue: cle }
   if (!suivant.tri || suivant.tri === EMPTY_FILTERS.tri) suivant.tri = 'urgence'
   for (const k of Object.keys(listeActive(filters)?.filtres ?? {})) suivant[k] = EMPTY_FILTERS[k]
-  // « Archivés seuls » n'a aucun lead à traiter.
+  // Seuls les archivés, les seuls perdus, Signé et Froid n'ont aucun lead à
+  // traiter : choisir la vue les retire.
   if (suivant.archived === 'seuls') suivant.archived = EMPTY_FILTERS.archived
+  if (suivant.perdus === 'seuls') suivant.perdus = EMPTY_FILTERS.perdus
+  if (HORS_VUES.stage.includes(suivant.stage)) suivant.stage = EMPTY_FILTERS.stage
   return suivant
 }
 
