@@ -8,7 +8,8 @@ export function initiale(nom, lettres = 1) {
   const propre = String(nom ?? '').trim()
   if (!propre) return ''
   if (ARABE.test(propre)) return Array.from(propre)[0]
-  const mots = propre.split(/[\s._-]+/).filter(Boolean)
+  // Un mot compte s'il commence par une lettre ou un chiffre : « (démonstration) » n'est pas un nom.
+  const mots = propre.split(/[\s._-]+/).filter((m) => /^[\p{L}\p{N}]/u.test(m))
   const majuscules = mots.filter((m) => /^\p{Lu}/u.test(m))
   // Aucun mot à majuscule (« client test ») : les premiers mots, autant que de lettres demandées.
   const retenus = (majuscules.length ? majuscules : mots.length ? mots : [propre]).slice(0, lettres)

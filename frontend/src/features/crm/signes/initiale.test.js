@@ -50,6 +50,8 @@ describe('initiale — deux lettres', () => {
     ['client test', 'CT'],
     // Une parenthèse n'est pas un nom.
     ['Omar (Démonstration)', 'O'],
+    // Un mot qui ne commence ni par une lettre ni par un chiffre ne compte pas.
+    ['omar (démonstration)', 'O'],
     ['عميل تجريبي', 'ع'],
     ['', ''],
     [null, ''],
