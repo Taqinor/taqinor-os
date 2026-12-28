@@ -804,15 +804,15 @@ Dépend de : SE01.
   Fichiers : `relances/E2E_HOOKS.md` (neuf), `relances/e2eHooks.test.mjs` (neuf).
   À faire : Suivre le patron de `src/features/calepinage/E2E_HOOKS.md` et de son test : id, `data-testid`, clés de stockage (`taqinor.relance.brouillon.<id>`), adresses et événements lus par les tests et par `frontend/e2e/`. Nouveau fichier car : aucun relevé du suivi n'existe.
   Fini quand : le test lit le relevé et vérifie que chaque accroche existe encore dans le code ; en renommer une rend le test rouge et la nomme. Preuve : test écran, `node --test src/features/crm/relances/e2eHooks.test.mjs`.
-- [ ] **L5S-106** Figer combien de fois la file est relue. (SE02 · GEL · EX-43 · S-39)
+- [x] **L5S-106** Figer combien de fois la file est relue. (SE02 · GEL · EX-43 · S-39)
   Fichiers : `pages/RelancesDuJourWidget.test.jsx`.
   À faire : Compter les appels de `getRelanceEtapesDues` après chaque geste : aujourd'hui la file entière est relue à chaque fois.
   Fini quand : le nombre actuel est écrit pour cinq gestes, avec le mot « constat ». Preuve : test écran, ce fichier.
-- [ ] **L5S-107** Figer le contrôle et le cockpit. (SE02 · GEL · S-39)
+- [x] **L5S-107** Figer le contrôle et le cockpit. (SE02 · GEL · S-39)
   Fichiers : `pages/ControleSuiviPanel.test.jsx`, `pages/CrmCockpit.test.jsx`.
   À faire : Listes, filtres, repli et dépli, phrase repliée, ordre des blocs du cockpit, et ce qui se voit quand un chargement échoue.
   Fini quand : un test par liste ; un test par panne ; les pannes muettes portent le mot « constat ». Preuve : test écran, ces deux fichiers.
-- [ ] **L5S-108** Figer la vue d'équipe. (SE02 · GEL · S-39)
+- [x] **L5S-108** Figer la vue d'équipe. (SE02 · GEL · S-39)
   Fichiers : `pages/CockpitEquipePage.test.jsx`, `pages/RelancesSuiviPage.cad100.test.jsx`.
   À faire : Page `/crm/cockpit-equipe` et bloc d'équipe du suivi : ce qui se lit avec 0, 1 et 3 personnes, et les gestes « Confier ».
   Fini quand : trois tailles, deux écrans, gestes vérifiés jusqu'au corps d'API. Preuve : test écran, ces deux fichiers.
@@ -883,15 +883,15 @@ Dépend de : SE30. UN seul composant, à nous. SE12 le pose à droite de la file
 
 Dépend de : SE02. Réunir des doublons est un lot à part, avec ses tests (S-38). La PR 1752, fusionnée, a changé quatre de ces fichiers : repartir de `origin/main`.
 
-- [ ] **L5S-111** Réunir les copies de « aujourd'hui à Casablanca ». (SE04 · NETTOYAGE · S-38 · S-16)
+- [x] **L5S-111** Réunir les copies de « aujourd'hui à Casablanca ». (SE04 · NETTOYAGE · S-38 · S-16)
   Fichiers : `relances/datesSuivi.js` (neuf), `pages/RelancesDuJourWidget.jsx`, `pages/RelancesSuiviPage.jsx`, `relances/RelanceEtapeRow.jsx`, `relances/PlanifierVisiteModal.jsx`.
   À faire : `todayCasa` et `aujourdhuiCasablanca` deviennent un seul appel à `src/lib/dateLocale.js`. Figer d'abord les valeurs à 23 h 30 et 0 h 30.
   Fini quand : contrôle R ; les quatre copies ont disparu (`git grep`) ; mêmes valeurs aux deux heures. Preuve : test écran, `npx vitest run src/pages/crm src/features/crm/relances`.
-- [ ] **L5S-112** Réunir les copies d'affichage de l'heure et du jour. (SE04 · NETTOYAGE · S-38 · S-16)
+- [x] **L5S-112** Réunir les copies d'affichage de l'heure et du jour. (SE04 · NETTOYAGE · S-38 · S-16)
   Fichiers : `relances/datesSuivi.js` (neuf), `pages/controleSuiviTexte.js`, `pages/PlacementAnciensLeadsCard.jsx`, `pages/RelancesSuiviPage.jsx`.
   À faire : Figer d'abord les valeurs de `heureCasa` et `jourTitre` à 23 h 30 et 0 h 30. Puis les deux copies de `heureCasa` et `jourTitre` passent par le même fichier. Le texte affiché ne change pas ici.
   Fini quand : contrôle R ; `pages/controleSuiviTexte.test.js` vert sans modification. Preuve : test écran, `npx vitest run src/pages/crm/controleSuiviTexte.test.js`.
-- [ ] **L5S-113** Réunir les copies des libellés de canal et de période. (SE04 · NETTOYAGE · S-38)
+- [x] **L5S-113** Réunir les copies des libellés de canal et de période. (SE04 · NETTOYAGE · S-38)
   Fichiers : `relances/libellesSuivi.js` (neuf), `relances/RelanceEtapeRow.jsx`, `pages/RelancesSuiviPage.jsx`, `pages/ControleSuiviPanel.jsx`, `pages/RelancesEquipePanel.jsx`.
   À faire : Une table des canaux remplace `CANAL_LABELS` de `RelanceEtapeRow.jsx` et `CANAL_LABELS_MESURE` de `RelancesSuiviPage.jsx`, qui sont identiques. Une liste 7, 14 et 30 jours remplace les deux `PERIODES` identiques du contrôle et de l'équipe.
   Fini quand : textes affichés inchangés ; `git grep` ne trouve plus ces copies dans nos fichiers. Preuve : test écran, `npx vitest run src/pages/crm src/features/crm/relances`.
@@ -901,19 +901,19 @@ Dépend de : SE02. Réunir des doublons est un lot à part, avec ses tests (S-38
 
 Dépend de : SE01, SE04. Libre depuis la fusion de la PR 1752. Sur `origin/main` du 27/12/2026, le fichier fait 1 885 lignes et `RelancesSuiviPage.jsx` 1 060 : repartir de là, et relire ce que la PR y a ajouté (l'exemple de la « Prise en main »). La frise et l'assistant gardent la même ligne, avec les mêmes propriétés.
 
-- [ ] **L5S-114** Déplacer les sous-composants déjà séparés. (SE05 · RANGEMENT · S-16 · S-34 · S-53)
+- [x] **L5S-114** Déplacer les sous-composants déjà séparés. (SE05 · RANGEMENT · S-16 · S-34 · S-53)
   Fichiers : `relances/RelanceEtapeRow.jsx`, `relances/TexteDeTouche.jsx` (neuf), `relances/brouillonTouche.js` (neuf).
   À faire : Premier temps : `TexteDeTouche`, `StatutBadge`, `lireBrouillon`, `ecrireBrouillon`, `effacerBrouillon`, `messageRefus`, `messageProchaineTouche`, sans retoucher un corps.
   Fini quand : contrôle R ; quatre intégrations de SE01 vertes ; le fichier perd au moins 250 lignes. Preuve : test écran, `npx vitest run src/features/crm/relances`.
-- [ ] **L5S-115** Sortir le panneau « Fait » avec sa logique d'envoi. (SE05 · RANGEMENT · S-16 · S-35 · S-36 · S-53)
+- [x] **L5S-115** Sortir le panneau « Fait » avec sa logique d'envoi. (SE05 · RANGEMENT · S-16 · S-35 · S-36 · S-53)
   Fichiers : `relances/PanneauFait.jsx` (neuf), `relances/envoiFait.js` (neuf), `relances/RelanceEtapeRow.jsx`.
   À faire : Second temps : l'affichage dans un composant, `composerPayload` et `envoyerFait` dans un module sans affichage. L'état reste monté aussi longtemps qu'avant.
   Fini quand : corps d'API identiques (SE01) ; accroches de `E2E_HOOKS.md` toutes présentes ; aucun effet ajouté ni retiré. Preuve : test écran, mêmes fichiers.
-- [ ] **L5S-116** Sortir les panneaux « Reporter », « Sauter » et « Pièce reçue ». (SE05 · RANGEMENT · S-16 · S-35 · S-53)
+- [x] **L5S-116** Sortir les panneaux « Reporter », « Sauter » et « Pièce reçue ». (SE05 · RANGEMENT · S-16 · S-35 · S-53)
   Fichiers : `relances/PanneauReporter.jsx` (neuf), `relances/PanneauPiece.jsx` (neuf), `relances/envoiFait.js` (neuf), `relances/RelanceEtapeRow.jsx`, `scripts/check_choices_declares.py`.
   À faire : Un composant par panneau ; `confirmerReporter`, `confirmerSauter` et `confirmerPiece` vont dans `envoiFait.js`.
   Fini quand : mêmes preuves ; `RelanceEtapeRow.jsx` sous 700 lignes ; `scripts/check_choices_declares.py` vert, ses clés suivies dans la même PR. Preuve : test écran, mêmes fichiers.
-- [ ] **L5S-117** Sortir la mesure et les gestes de la page du suivi. (SE05 · RANGEMENT · S-16 · S-35 · S-53)
+- [x] **L5S-117** Sortir la mesure et les gestes de la page du suivi. (SE05 · RANGEMENT · S-16 · S-35 · S-53)
   Fichiers : `pages/RelancesSuiviPage.jsx`, `relances/MesureCadence.jsx` (neuf), `relances/AnnulerArreter.jsx` (neuf).
   À faire : `MesureCadencePanel`, `MesureParSegment`, `estAnnulable` et `AnnulerArreterControl` sortent tels quels.
   Fini quand : contrôle R ; la page passe sous 700 lignes ; tests de SE01 verts. Preuve : test écran, `npx vitest run src/pages/crm/RelancesSuiviPage.test.jsx`.
@@ -922,11 +922,11 @@ Dépend de : SE01, SE04. Libre depuis la fusion de la PR 1752. Sur `origin/main`
 
 Dépend de : SE02. La PR 1752 a changé quelques lignes de `ControleSuiviPanel.jsx` : repartir de `origin/main`.
 
-- [ ] **L5S-118** Séparer le panneau d'appel en trois composants. (SE06 · RANGEMENT · S-16 · S-35 · S-53)
+- [x] **L5S-118** Séparer le panneau d'appel en trois composants. (SE06 · RANGEMENT · S-16 · S-35 · S-53)
   Fichiers : `relances/PanneauScriptAppel.jsx`, `relances/QuestionsAppel.jsx` (neuf), `relances/IssuesAppel.jsx` (neuf).
   À faire : La phrase et le script restent, les questions et les issues sortent. Les propriétés du panneau ne changent pas : la fiche l'utilise.
   Fini quand : contrôle R ; `PanneauScriptAppel.test.jsx` et `appelGuidance.test.mjs` verts sans modification. Preuve : test écran, `npx vitest run src/features/crm/relances/PanneauScriptAppel.test.jsx`.
-- [ ] **L5S-119** Séparer le contrôle en bandeau, listes et détail. (SE06 · RANGEMENT · S-16 · S-35 · S-53)
+- [x] **L5S-119** Séparer le contrôle en bandeau, listes et détail. (SE06 · RANGEMENT · S-16 · S-35 · S-53)
   Fichiers : `pages/ControleSuiviPanel.jsx`, `relances/controle/BandeauControle.jsx` (neuf), `relances/controle/ListesControle.jsx` (neuf), `relances/controle/DetailControle.jsx` (neuf).
   À faire : Déplacer d'abord les composants déjà séparés (`Bandeau`, `Exceptions`, `BlocException`, `LigneException`, `DetailParEtape`, `PremierContactEtResultats`), puis réduire la page à l'assemblage.
   Fini quand : contrôle R ; `ControleSuiviPanel.test.jsx` vert sans modification ; aucun fichier au-dessus de 400 lignes. Preuve : test écran, `npx vitest run src/pages/crm/ControleSuiviPanel.test.jsx`.
@@ -1817,3 +1817,17 @@ Vu et déjà couvert, rien d'ajouté : le Directeur lit « Vous ne dirigez aucun
   À faire : remet « à faire » les étapes annulées pour ce motif depuis l'instant donné, sauf celles traitées à la main entre-temps ; vide leur note et leur date de traitement ; recale la file ; écrit une note système ; respecte l'unicité par barreau ; rend aussi `relance_date` ; renvoie ce qu'elle a rouvert. Exposée par `services.py` de la cadence, filtrée par société.
   Fini quand : test serveur : passage en Froid puis annulation → mêmes étapes, mêmes dates et même `relance_date` qu'avant ; une étape traitée à la main entre-temps reste traitée ; deux appels de suite ne créent aucun doublon ; une autre société ne rouvre rien. Preuve : test serveur. PR : la PR serveur qui suit celle des dix-sept lots (avec SS17 et L5S-222). Prévenir « fiche » à la fusion.
 - À venir de « fiche » (L5F-282) : une écriture directe en base dans un fichier de la cadence ne fait pas monter `lock_version` et contourne le refus d'enregistrer sur une version dépassée (décision de Reda du 28/12, L5F-279). Ligne exacte attendue ; tâche à créer à sa réception.
+
+### 28/12 : PR 1791 fusionnée (écran, lots SE02 à SE06) et relue
+
+- Fusion : 28/12/2026 03:01 UTC, commit `07e45c57f4`, 46 fichiers. CI verte (28 contrôles). Non déployée.
+- Relecture par un vérificateur neuf (lecture du code fusionné, aucun test relancé par lui, rendu visuel non contrôlé) : 12 tâches TENUES et cochées (L5S-106, 107, 108, 111 à 119) ; 3 EN PARTIE, laissées ouvertes (L5S-105, 109, 110). Aucun comportement changé trouvé ; code déplacé identique ; aucun commit ne mélange rangement et comportement.
+- Ce qui change pour la commerciale : rien (rangement et tests figeants).
+
+- [ ] **L5S-230** (finit L5S-105) Le relevé `frontend/src/features/crm/relances/E2E_HOOKS.md` et `ALL_HOOKS` oublient cinq accroches lues par les tests : `cad50-arreter-motif`, `delegation-dialog`, `equipe-barres`, `controle-erreur-autre`, `liste-froide-card`.
+  Fini quand : les cinq sont au relevé et dans `ALL_HOOKS` ; renommer l'une d'elles fait rougir `e2eHooks.test.mjs` (essai rouge collé dans la PR). Preuve : test écran.
+- [ ] **L5S-231** (finit L5S-109) Prénoms restants dans les tests du suivi : quatre commentaires (`RelanceEtapeRow.rlc3.test.jsx:5`, `PlacementAnciensLeadsCard.test.jsx:124` et `:171`, `RelancesSuiviPage.test.jsx:477`) et les jeux de test.
+  Fini quand : la recherche de prénoms sur le dossier du suivi (tests compris) ne rend rien ; les jeux de test portent des noms neutres. Preuve : garde ou test écran.
+- [ ] **L5S-232** (finit L5S-110) Le test du lexique prouve « aucun mot interdit de plus », pas « aucun » : il fige dix textes fautifs (deux précisions servies depuis `parcours_suivi.json`, huit phrases de `suite_phrases.json`).
+  À faire : corriger les dix textes ; les deux de `parcours_suivi.json` dans un lot de COMPORTEMENT à part (la garde des 181 cas reste verte), jamais dans un lot de rangement.
+  Fini quand : la liste des textes tolérés est vide et le test échoue au premier mot interdit. Preuve : test écran + garde du parcours.
