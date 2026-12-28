@@ -975,7 +975,7 @@ function SourcesDesChiffres({ lus, avis = [], zone = null }) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ zoneSources = null, figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null, dansTiroir = false }) {
+function PuceResume({ zoneSources = null, poseModifiee = false, partALaTaille = null, figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null, dansTiroir = false }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const tablette = useTablette()
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
@@ -1013,7 +1013,8 @@ function PuceResume({ zoneSources = null, figures, publiee, site = null, aRefair
       // Lot 60 — hors production publiée, la part du constructeur est une estimation : DITE (jamais à côté de Résultats sans nom).
       // Lot 69 (maquettes, tablette) — « Calcul en cours » : la part de la pose simulée n'est pas encore là ; celle du constructeur
       // (conception du lead) ne se lit pas à sa place, elle contredirait la tuile des Résultats (100 % ici, 53 % là-bas). Un seul chiffre.
-      ['De la consommation', partDeLaConception && figures.couverture && !calculEnCours ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
+      // L93K-1917-1 — pose pas encore enregistrée : la part servie à SA taille, celle de sa carte (jamais « pas pour cette pose » à côté d'elle).
+      ['De la consommation', partALaTaille != null && !autrePan && !calculEnCours ? `≈ ${partALaTaille} %` : partDeLaConception && figures.couverture && !calculEnCours ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
@@ -1032,7 +1033,10 @@ function PuceResume({ zoneSources = null, figures, publiee, site = null, aRefair
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
   // R26-5 — le site compte plus que ce pan : TOTAL du site contre la conception, jamais ce pan seul (`phraseTaillesDeLaBande`).
-  const phrase = publiee ? null : phraseTaillesDeLaBande(figures, site, chiffrage, phraseTaillesDuChiffrage)
+  // L93K-1917-2 — pose pas encore enregistrée : la production dit déjà « enregistrez pour recalculer » ; les phrases qui expliquent
+  // le chiffre servi d'avant n'ont rien à expliquer et faisaient descendre la bande sur les panneaux.
+  const sansChiffre = poseModifiee && figures.productionKwh == null
+  const phrase = publiee || sansChiffre ? null : phraseTaillesDeLaBande(figures, site, chiffrage, phraseTaillesDuChiffrage)
   // T4-X2-002 — la simulation enregistrée est périmée : DIT, avec le geste pour la refaire (jamais un silence).
   // Reprise lot 22 — la VRAIE cause, comme le bandeau de Production : un fichier météo court dit sa période (le serveur y joint déjà
   // le geste « Relancez la simulation »), sinon le toit ou un réglage, avec le geste pour la refaire.
@@ -1049,7 +1053,7 @@ function PuceResume({ zoneSources = null, figures, publiee, site = null, aRefair
       ? ` ; ${incomplete.nonRaccordes} panneau${incomplete.nonRaccordes > 1 ? 'x' : ''} posé${incomplete.nonRaccordes > 1 ? 's' : ''} non raccordé${incomplete.nonRaccordes > 1 ? 's' : ''} : l’estimation ci-dessus ne compte que les panneaux raccordés.` : '.'}`
     : null
   // Lot 11 — des panneaux posés sans chaîne : la phrase de la carte de pose, telle qu'elle la dit (jamais recalculée).
-  const nonRaccordesTexte = publiee ? null : figures.nonRaccordes
+  const nonRaccordesTexte = publiee || sansChiffre ? null : figures.nonRaccordes
   // Lot 59 (rejeu 25) — la pose simulée ne produit rien : LA réserve de l'étape Résultats, du même verdict servi ; les chiffres restent.
   const raisonsNulle = publiee ? null : raisonsProductionNulle(resultat)
   const nulleTexte = raisonsNulle ? [TITRE_PRODUCTION_NULLE, ...causesProductionNulle(raisonsNulle), GESTE_PRODUCTION_NULLE].join(' ') : null
@@ -1219,10 +1223,10 @@ export default function EtapePanneaux({
   ]))
   const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours)
   // Rejeu 24 (ACAL2028) — la part de la pose posée sans valeur : son motif servi par `couverture/?kwc=` (même lecture que les cartes).
-  const kwcSansPart = !etat.figures.couverture && etat.figures.panneaux && etat.figures.watt ? (etat.figures.panneaux * etat.figures.watt) / 1000 : null
+  const poseModifiee = usePoseModifiee(calepinageId)
+  const kwcSansPart = (poseModifiee || !etat.figures.couverture) && etat.figures.panneaux && etat.figures.watt ? (etat.figures.panneaux * etat.figures.watt) / 1000 : null
   const luePart = useCouvertureALaTaille(calepinageId, kwcSansPart)
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
-  const poseModifiee = usePoseModifiee(calepinageId)
   const tablette = useTablette()
   const [zoneSources, setZoneSources] = useState(null) // L93K — où le « Plus » du panneau reçoit l'origine des chiffres de la bande
   const dansTiroir = Boolean(useContext(ContexteCoque)?.tiroir)
@@ -1245,7 +1249,7 @@ export default function EtapePanneaux({
     </div>
   )
   const puce = (
-    <PuceResume zoneSources={zoneSources} dansTiroir={dansTiroir} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
+    <PuceResume zoneSources={zoneSources} poseModifiee={poseModifiee} partALaTaille={poseModifiee ? partServie(luePart.donnees?.couverture_pct)?.pct ?? null : null} dansTiroir={dansTiroir} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
       aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
       partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
       echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}
