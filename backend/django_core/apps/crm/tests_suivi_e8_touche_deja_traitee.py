@@ -26,17 +26,24 @@ Dans l'historique, la garde tient les lignes écrites par ``cadence_touche`` et
 écrivains (``AUTRES_ECRIVAINS``), la tête « Touche « libellé » » de la ligne de
 clôture (un repère que le moteur relit sur l'historique DÉJÀ stocké) et la
 route ``journal``.
+
+L5S-267 — aucun PRÉNOM de l'équipe dans ces mêmes textes servis, ni dans les
+valeurs (libellés, messages) des modules ``cadence_*`` et ``suite_touche``. Les
+commentaires et docstrings ne sont pas lus : ce serait un test sur le source.
 """
 import datetime
+import importlib
 import itertools
+import pkgutil
 import re
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+import apps.crm
 from authentication.models import Company
 from testkit.time import frozen
 
@@ -189,6 +196,9 @@ class TemoinsTests(_Base):
 
 
 MOTS_INTERDITS = re.compile(r'touche|cadence', re.IGNORECASE)
+PRENOMS = re.compile(
+    r'\b(meryem|meriem|reda|réda|sami|sara|salma|fatima|youssef|karim|leila'
+    r'|mehdi|yassine)\b', re.IGNORECASE)
 CODE_INTERNE = re.compile(r'^[a-z0-9_./:-]+$')
 BASE = '/api/django/crm/relance-etapes/'
 AUTRES_ECRIVAINS = (
@@ -250,6 +260,8 @@ class _MotsServis(TestCase):
     def _voir(self, resp, origine):
         self.statuts.append(resp.status_code)
         for texte in _textes(getattr(resp, 'data', None)):
+            if PRENOMS.search(texte):
+                self.fautes.add(f'prénom, {origine}: {texte}')
             if 'historique' in origine:
                 if texte.startswith(AUTRES_ECRIVAINS):
                     continue
@@ -273,6 +285,25 @@ class _MotsServis(TestCase):
                       for lead in leads)):
             resp = self._voir(self.api.get(url), url.split('?')[0])
             self.assertEqual(resp.status_code, 200, url)
+
+
+class PrenomsDesModulesTests(SimpleTestCase):
+    """L5S-267 — les valeurs que les modules du suivi peuvent servir."""
+
+    def test_aucun_prenom_dans_les_valeurs_des_modules(self):
+        noms = [m.name for m in pkgutil.iter_modules(apps.crm.__path__)
+                if m.name.startswith('cadence_') or m.name == 'suite_touche']
+        self.assertIn('suite_touche', noms)
+        fautes = []
+        for nom in noms:
+            module = importlib.import_module(f'apps.crm.{nom}')
+            for attribut, valeur in vars(module).items():
+                if attribut.startswith('__'):
+                    continue
+                fautes += [f'{nom}.{attribut}: {texte}'
+                           for texte in _textes(valeur)
+                           if PRENOMS.search(texte)]
+        self.assertEqual(fautes, [])
 
 
 class RefusAnnulerTests(_MotsServis):
