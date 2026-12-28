@@ -726,6 +726,19 @@ class GroupesServisTests(_Base):
             "D'abord le client qui nous attend, puis les retards, puis les "
             "étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.")
 
+    def test_une_cloture_joint_puis_annulee_ne_nous_attend_pas(self):
+        """L5S-061 — « Annuler » retire l'issue : le client ne nous attend
+        plus, l'étape rouverte reprend son groupe."""
+        etape = self._etape(_a(0, 16))
+        RelanceEtape.objects.filter(pk=etape.pk).update(created_at=_a(-1))
+        base = f'/api/django/crm/relance-etapes/{etape.pk}'
+        for geste, corps in (('fait', {'outcome': 'joint'}), ('annuler', {})):
+            resp = self.api.post(f'{base}/{geste}/', corps, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        groupes = {ligne['id']: ligne['groupe']
+                   for ligne in self._get()['results']}
+        self.assertEqual(groupes[etape.pk], fs.AUJOURDHUI)
+
     def test_la_frise_d_une_fiche_porte_les_memes_groupes(self):
         self._etape(_a(-1))
         entiere = self._get()
