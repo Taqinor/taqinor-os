@@ -83,24 +83,34 @@ export function champCibleMotif(motif) {
 }
 
 /** CCAT12 — à l'ouverture, défile jusqu'au champ `champId` (ouvre le <details>
- * qui le contient) et le focalise ; attend qu'il existe (fiche chargée en
- * asynchrone), ~5 s au plus. `null` = rien à faire. */
+ * qui le contient) et le focalise DÈS qu'il existe : la fiche technique se lit
+ * après l'ouverture, parfois en plusieurs secondes. `null` = rien à faire.
+ * L'attente s'arrête quand la personne agit (clic, touche) : son curseur ne lui
+ * est jamais repris. */
 export function useChampInitial(champId) {
   useEffect(() => {
     if (!champId) return undefined
-    let essais = 0
     const viser = () => {
       const el = document.getElementById(champId)
       if (!el) return false
       el.closest('details')?.setAttribute('open', '')
       el.scrollIntoView?.({ block: 'center' })
-      if (document.activeElement !== el) el.focus?.()
-      return document.activeElement === el
+      el.focus?.()
+      return true
     }
-    // Lot 92 — la fenêtre qui s'ouvre pose elle-même le curseur sur son premier champ, parfois APRÈS nous :
-    // le champ visé est tenu trois passes de suite (300 ms) avant de lâcher, au lieu d'une seule.
-    let tenus = viser() ? 1 : 0
-    const t = setInterval(() => { tenus = viser() ? tenus + 1 : 0; if (tenus >= 3 || ++essais >= 50) clearInterval(t) }, 100)
-    return () => clearInterval(t)
+    if (viser()) return undefined
+    const guet = new MutationObserver(() => { if (viser()) cesser() })
+    const cesser = () => {
+      guet.disconnect()
+      GESTES.forEach((g) => document.removeEventListener(g, cesser, true))
+    }
+    GESTES.forEach((g) => document.addEventListener(g, cesser, true))
+    guet.observe(document.body, { childList: true, subtree: true })
+    return cesser
   }, [champId])
 }
+const GESTES = ['pointerdown', 'keydown']
+
+/** Lot 92 — `onOpenAutoFocus` d'une fenêtre ouverte SUR un champ : elle garde le
+ * curseur chez elle (lecteur d'écran, touche Échap), jamais dans son premier champ. */
+export const ouvrirSansChamp = (e) => { e.preventDefault(); e.currentTarget?.focus?.() }
