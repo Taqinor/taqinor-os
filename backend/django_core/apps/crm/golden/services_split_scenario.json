@@ -29888,7 +29888,7 @@
      {
       "cadence": "apres_devis",
       "code": "apres_devis_positionne",
-      "libelle": "Après devis — positionné depuis l'envoi, touches passées sautées",
+      "libelle": "Après devis — positionné depuis l'envoi, étapes passées sautées",
       "nombre": 2
      }
     ],
