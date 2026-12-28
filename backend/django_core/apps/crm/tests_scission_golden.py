@@ -1771,3 +1771,107 @@ class ScissionGoldenDoublonsTests(TestCase):
             sorted(f'doublons/{p.name}'
                    for p in (_GOLDEN_HTTP / 'doublons').glob('*.json')),
             sorted(noms.values()), 'golden doublons orphelin ou absent')
+
+
+# ==========================================================================
+# Captures NON VIDES de `leads/sla-breach/` (fiches, puis `?resume=1`)
+# ==========================================================================
+#
+# `GET_leads_sla-breach.json` (plus haut) fige le cas « aucun retard » : la
+# fixture commune crée ses leads à l'instant gelé. Cette classe sème les siens
+# et écrit dans le sous-dossier `sla/`, sans toucher aux autres captures. Le
+# délai du profil est à 48 h (et non les 24 h par défaut) : la capture voit
+# donc que le réglage de la société est lu.
+#
+# Capture : `UPDATE_GOLDEN=1 python manage.py test apps.crm.tests_scission_golden.ScissionGoldenSlaTests`.
+
+
+class _NormaliseurSla(_Normaliseur):
+
+    def __call__(self, valeur, cle=None, famille_id=None):
+        # `ids` (résumé) est une liste de leads : sans cela, des pk bruts.
+        if cle == 'ids' and isinstance(valeur, list):
+            return [self._etiquette('lead', v) for v in valeur]
+        return super().__call__(valeur, cle, famille_id)
+
+
+class ScissionGoldenSlaTests(TestCase):
+
+    def setUp(self):
+        gel = frozen(GEL)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.fx = _Fixture()
+        self.company = self.fx.noter('company', Company.objects.create(
+            nom='Golden SLA crm', slug='golden-sla-crm'))
+        autre = self.fx.noter('company', Company.objects.create(
+            nom='Golden SLA autre', slug='golden-sla-autre'))
+        CompanyProfile.objects.update_or_create(
+            company=self.company, defaults={'lead_sla_hours': 48})
+        self.resp = self.fx.noter('user', User.objects.create_user(
+            username='golden-sla-resp', password='x',
+            role_legacy='responsable', company=self.company))
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.resp)}')
+
+        def lead(heures, nom, company=None, **champs):
+            champs.setdefault('stage', stages.NEW)
+            cree = self.fx.noter('lead', Lead.objects.create(
+                company=company or self.company, nom=nom,
+                telephone=f'+212662000{heures:03d}', **champs))
+            Lead.objects.filter(pk=cree.pk).update(
+                date_creation=GEL - datetime.timedelta(hours=heures))
+            return cree
+
+        # En retard, créées dans le DÉSORDRE : l'ordre rendu (la plus ancienne
+        # d'abord) ne peut pas venir des identifiants.
+        recent = lead(72, 'Prospect Retard Récent', owner=self.resp)
+        ancien = lead(216, 'Prospect Retard Ancien', prenom='Alpha',
+                      ville='Casablanca', owner=self.resp)
+        moyen = lead(120, 'Prospect Retard Moyen')
+        self.en_retard = [ancien.pk, moyen.pk, recent.pk]
+
+        # Aussi vieilles, hors règle : une seule raison d'exclusion chacune.
+        lead(200, 'Prospect Déjà Contacté', first_contacted_at=GEL)
+        lead(201, 'Prospect Perdu', perdu=True)
+        lead(202, 'Prospect Opposé', ne_plus_contacter=True)
+        lead(203, 'Prospect Archivé', is_archived=True, archived_at=GEL,
+             archived_by=self.resp)
+        lead(204, 'Prospect Avancé', stage=stages.CONTACTED)
+        # Sous le délai de la société (mais au-delà des 24 h par défaut).
+        lead(30, 'Prospect Dans Les Temps')
+        # AUTRE société, en retard : jamais rendu.
+        lead(205, 'Prospect Voisin', company=autre)
+
+    def test_golden_sla_non_vide(self):
+        appels = (
+            ('GET leads sla-breach', 'leads/sla-breach/'),
+            ('GET leads sla-breach resume', 'leads/sla-breach/?resume=1'),
+        )
+        noms = {libelle: 'sla/' + _nom_fichier(libelle)
+                for libelle, _chemin in appels}
+        if _CAPTURE_HTTP:
+            (_GOLDEN_HTTP / 'sla').mkdir(parents=True, exist_ok=True)
+        for libelle, chemin in appels:
+            with self.subTest(appel=libelle):
+                resp = self.api.get(BASE + chemin)
+                self.assertEqual(resp.status_code, 200, resp.content)
+                brut = json.loads(resp.content.decode('utf-8'))
+                # Une re-capture ne peut pas figer une réponse vide ou fausse.
+                self.assertEqual(
+                    sorted(x['id'] for x in brut['results']),
+                    sorted(self.en_retard))
+                obtenu = {
+                    'appel': libelle, 'statut': resp.status_code,
+                    'corps': _NormaliseurSla(self.fx, 'lead', [])(brut)}
+                if _CAPTURE_HTTP:
+                    _ecrire(noms[libelle], obtenu)
+                    continue
+                ecarts = _ecarts(_lire(noms[libelle]), obtenu)
+                if ecarts:
+                    self.fail(f'{libelle} : ' + ' ; '.join(ecarts[:15]))
+        self.assertEqual(
+            sorted(f'sla/{p.name}'
+                   for p in (_GOLDEN_HTTP / 'sla').glob('*.json')),
+            sorted(noms.values()), 'golden sla orphelin ou absent')
