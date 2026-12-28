@@ -137,27 +137,45 @@ def groupe_de(etape, faits, maintenant):
     return DES_MAINTENANT
 
 
+def _closes(company_id, lead_id):
+    """Les étapes de la fiche, avec la fenêtre « même geste » de leur
+    clôture."""
+    def borne(valeur):
+        return ExpressionWrapper(valeur, output_field=DateTimeField())
+
+    return RelanceEtape.objects.filter(
+        company_id=company_id, lead_id=lead_id,
+    ).alias(
+        traite_tot=borne(F('traite_le') - Value(_MEME_GESTE)),
+        traite_tard=borne(F('traite_le') + Value(_MEME_GESTE)))
+
+
 def annoter_reponses(qs):
     """La file ``qs`` avec, sur chaque étape, « une réponse du client est notée
-    et rien n'a suivi » — lu dans LA requête de la liste, aucune de plus.
+    et rien ne l'a traitée pour elle » — lu dans LA requête de la liste, aucune
+    de plus.
 
     La réponse : une ligne du journal saisie par une personne, issue
     « joint » / « intéressé » / « visite acceptée », écrite APRÈS la naissance
-    de l'étape. La suite : une autre étape de la fiche née ou traitée depuis."""
+    de l'étape. La suite : une autre étape de la fiche close par le geste même
+    qui a noté la réponse, ou née depuis — sauf née d'une clôture postérieure,
+    qui traite sa propre étape et pas la réponse (L5S-274)."""
     reponse = LeadActivity.objects.filter(
         company_id=OuterRef('company_id'), lead_id=OuterRef('lead_id'),
         user__isnull=False, outcome__in=ISSUES_CLIENT_JOINT,
         created_at__gt=OuterRef('created_at'),
     ).order_by('-created_at')
-    suite = RelanceEtape.objects.filter(
-        company_id=OuterRef('company_id'), lead_id=OuterRef('lead_id'),
-    ).alias(
-        traite_marge=ExpressionWrapper(
-            F('traite_le') + Value(_MEME_GESTE),
-            output_field=DateTimeField()),
+    cloture_posterieure = _closes(
+        OuterRef('company_id'), OuterRef('lead_id'),
     ).filter(
+        traite_tot__gt=OuterRef(OuterRef('reponse_le')),
+        traite_tot__lte=OuterRef('created_at'),
+        traite_tard__gte=OuterRef('created_at'))
+    suite = _closes(OuterRef('company_id'), OuterRef('lead_id')).filter(
         Q(created_at__gte=OuterRef('reponse_le'))
-        | Q(traite_marge__gte=OuterRef('reponse_le')))
+        & ~Exists(cloture_posterieure)
+        | Q(traite_tot__lte=OuterRef('reponse_le'),
+            traite_tard__gte=OuterRef('reponse_le')))
     return qs.annotate(
         reponse_le=Subquery(reponse.values('created_at')[:1]),
         reponse_texte=Subquery(reponse.values('body')[:1]),
