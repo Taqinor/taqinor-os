@@ -162,7 +162,10 @@
   ],
   "calepinages.cibleFactures": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true,
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/cible-factures/",
       "verbe": "get"
@@ -248,7 +251,9 @@
       "config": {
         "params": {
           "kwc": 3
-        }
+        },
+        "silencieuxExpiration": true,
+        "timeout": 60000
       },
       "data": null,
       "url": "/calepinage/calepinages/7/couverture/",
