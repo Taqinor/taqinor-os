@@ -1459,19 +1459,6 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.queryByTestId('cal-docs-apercu-dxf')).toBeNull() // le DXF n’a pas d’aperçu
   })
 
-  it('ACAL1834 — plan de pose dont les panneaux ne sont que des points : jamais « Prêt », la raison dans l’aperçu', async () => {
-    servir()
-    const sorties = reponseContrat(APP, 'calepinage_sorties', 'exemple')
-    sorties.data.plan_pose_en_points = true
-    calepinageApi.calepinages.sorties.mockResolvedValue(sorties)
-    monter()
-    const pastille = await screen.findByTestId('cal-docs-pastille-plan_pose')
-    expect(pastille).toHaveTextContent('Panneaux non dessinés · PDF')
-    expect(pastille).toHaveAttribute('data-ton', 'manque')
-    expect(screen.getByTestId('cal-docs-telecharger-plan_pose')).toBeEnabled()
-    expect(screen.getByTestId('cal-docs-colonne-apercu')).toHaveTextContent('leurs dimensions ne sont pas enregistrées')
-  })
-
   // Suite des écrans v2 (24/11) — à 1440 × 900, trois pièces indisponibles faisaient défiler la colonne des cartes
   // (769 px dans 746, la carte DXF coupée) : le motif tient sur une ligne dans la carte, la colonne prend toute la hauteur.
   it('colonne des cartes : la section remplit sa colonne ; le motif d’une carte sur UNE ligne, en entier dans l’aperçu', async () => {

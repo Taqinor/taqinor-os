@@ -104,7 +104,7 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: 13 (25/12/2026) : réunion des rendus 11 (cloud 7) et 12 (cloud 11) après fusion.
 #: 15 (27/12/2026, lot 90) : le rapport nomme la production du devis reçu et sa source même quand elle égale
 #: celle de l'étude, ou sans conception rangée (ACAL2035).
-#: 16 (28/12/2026, lot 94) : la planche dessine les panneaux d'un calepinage qui n'enregistrait pas leur pose (ACAL1834).
+#: 16 (28/12/2026) : la planche dessine les panneaux d'un calepinage qui n'enregistrait pas leur pose (ACAL1834).
 VERSION_RENDU = 16
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).

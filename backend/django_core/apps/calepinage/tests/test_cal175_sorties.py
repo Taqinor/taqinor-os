@@ -82,7 +82,7 @@ class FormeDuContratTest(SimpleTestCase):
             self.assertIs(vue_sorties.inventaire_des_sorties(FauxCalepinage())['dxf_porte_les_chaines'], True)
 
     def test_acal1834_la_liste_dit_quand_le_plan_de_pose_n_a_que_des_points(self):
-        """Des cotes de module inconnues : le plan existe, ses panneaux n'y sont que des points. Un tracé complet : non."""
+        """Cotes de module inconnues : le plan existe, ses panneaux n'y sont que des points."""
         import copy
 
         sans_cotes = copy.deepcopy(LAYOUT)

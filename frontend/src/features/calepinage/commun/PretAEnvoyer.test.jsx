@@ -35,6 +35,7 @@ import RailGuide from './RailGuide'
 import { ContexteDevisSigne } from './devisSigne'
 import ApercuMaterielDevis from './ApercuMaterielDevis'
 import ColonneDocuments from '../documents/ColonneDocuments'
+import { cartesGuide } from '../documents/cartesGuide'
 import { LIBELLE_LECTURE_PRET, publierLecturePret, signalerPoseDifferente } from './lecturePretAEnvoyer'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
@@ -1741,6 +1742,16 @@ describe('L93 (ACAL1834) — la première page arrive tard ; la ligne à régler
       expect(container.querySelector('.cdoc-carte svg [fill="var(--cal-vignette-chaine-2)"]'), vignette).not.toBeNull()
       unmount()
     }
+  })
+  const monterCartes = (cartes) => render(<MemoryRouter><ColonneDocuments calepinageId={9204} cartes={cartes} enCoursDe={() => false} erreursDe={() => []} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+  it('plan de pose dont les panneaux ne sont que des points : jamais « Prêt », la raison dans l’aperçu', () => {
+    const { plan_pose_en_points: enPoints, sorties } = exempleContrat('calepinage', 'calepinage_sorties', 'exemple')
+    expect(enPoints).toBe(false)
+    monterCartes(cartesGuide([], sorties, { planEnPoints: true }))
+    const pastille = screen.getByTestId('cal-docs-pastille-plan_pose')
+    expect([pastille.textContent, pastille.dataset.ton]).toEqual(['Panneaux non dessinés · PDF', 'manque'])
+    expect(screen.getByTestId('cal-docs-telecharger-plan_pose')).toBeEnabled()
+    expect(screen.getByTestId('cal-docs-colonne-apercu')).toHaveTextContent('leurs dimensions ne sont pas enregistrées')
   })
   it('N5 : le guillemet fermant ne passe jamais seul à la ligne', () => {
     expect(insecable('Le devis passe en « avec batterie » : à relire')).toBe('Le devis passe en «\u00a0avec batterie\u00a0»\u00a0: à relire')
