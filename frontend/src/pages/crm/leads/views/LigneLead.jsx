@@ -325,13 +325,16 @@ export function CelluleRelance({ lead, onInlineSave }) {
 
 function Quoi({ lead }) {
   const { etat, date, action, jours, rappel } = prochaineActionListe(lead)
+  const quand = (!jours || rappel) && (
+    <span className={`lv-etat lv-etat-${etat}`}><DateQuoi date={date} rappel={rappel} /></span>
+  )
+  // Rappel dépassé : l'action d'abord, en entier, puis sa date (à la ligne s'il le faut).
   return (
-    <span className="lv-quoi" title={lead.next_activity?.summary || undefined}>
+    <span className={`lv-quoi${rappel ? ' lv-quoi-rappel' : ''}`} title={lead.next_activity?.summary || undefined}>
       {jours && <PastilleRetard jours={jours} />}
-      {(!jours || rappel) && (
-        <span className={`lv-etat lv-etat-${etat}`}><DateQuoi date={date} rappel={rappel} /></span>
-      )}
-      {action && <span className="lv-quoi-action">{jours && !rappel ? action : `· ${action}`}</span>}
+      {!rappel && quand}
+      {action && <span className="lv-quoi-action">{jours || rappel ? action : `· ${action}`}</span>}
+      {rappel && quand}
     </span>
   )
 }

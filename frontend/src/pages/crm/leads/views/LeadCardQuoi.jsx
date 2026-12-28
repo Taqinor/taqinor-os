@@ -49,16 +49,19 @@ export default function LeadCardQuoi({
   }
 
   if (etat !== 'rien') {
-    const texte = [date, action].filter(Boolean).join(' · ')
+    // Rappel dépassé : l'action d'abord, puis sa date.
+    const texte = (rappel ? [action, date] : [date, action]).filter(Boolean).join(' · ')
+    const quand = (!jours || rappel) && (
+      <span className={`kb-quoi-date${rappel ? ' kb-quoi-rappel' : ''}`}>
+        <DateQuoi date={date} rappel={rappel} />
+      </span>
+    )
     return (
       <span className={`kb-quoi kb-quoi-${etat}${touche}`} title={nbsp(texte)}>
         {jours && <PastilleRetard jours={jours} />}
-        {(!jours || rappel) && (
-          <span className={`kb-quoi-date${rappel ? ' kb-quoi-rappel' : ''}`}>
-            <DateQuoi date={date} rappel={rappel} />
-          </span>
-        )}
-        {action && <span className="kb-quoi-texte">{jours && !rappel ? action : `· ${action}`}</span>}
+        {!rappel && quand}
+        {action && <span className="kb-quoi-texte">{jours || rappel ? action : `· ${action}`}</span>}
+        {rappel && quand}
       </span>
     )
   }

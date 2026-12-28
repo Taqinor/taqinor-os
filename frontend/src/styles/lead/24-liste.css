@@ -160,6 +160,9 @@
 .lv-quoi-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--texte-2); }
 .lv-etat { display: inline-flex; align-items: center; gap: 7px; flex: none; }
 .lv-etat + .lv-quoi-action { margin-left: -4px; }
+/* Rappel dépassé : l'action n'est jamais coupée, la date passe à la ligne. */
+.lv-quoi-rappel { flex-wrap: wrap; column-gap: 7px; row-gap: 0; line-height: 18px; white-space: normal; }
+.lv-quoi-rappel .lv-quoi-action { overflow: visible; white-space: normal; }
 /* Le triangle dit déjà le retard : la date et l'action gardent la place. */
 .lv-quoi .quoi-mot { font-size: 0; }
 .lv-etat::before {
@@ -499,6 +502,7 @@
     white-space: nowrap;
   }
   .lv-tl .lv-quoi { gap: 7px; margin: 2px 0; font-size: var(--t-13); line-height: 18px; white-space: nowrap; }
+  .lv-tl .lv-quoi-rappel { display: flex; white-space: normal; }
   .lv-tl .lv-etat + .lv-quoi-action { margin-left: -2px; }
   .lv-tl .sg-jr + .lv-quoi-action { color: var(--texte-1); }
   table .lv-tl span.sg-jr { min-width: 36px; height: 20px; padding: 0 6px; background: var(--retard-fond); }

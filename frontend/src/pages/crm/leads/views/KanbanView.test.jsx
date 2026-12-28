@@ -960,7 +960,8 @@ describe('KanbanView — un rappel manuel dépassé est un retard', () => {
         />
       </ConfirmProvider>,
     )
-    expect(document.querySelector('.kb-quoi-retard')).toHaveTextContent('En retard · Lun. 7 déc.')
+    // L'action d'abord, en entier ; la date ensuite, en court.
+    expect(document.querySelector('.kb-quoi-retard').textContent).toBe('Premier appelEn retard · 7 déc.')
     expect(document.querySelector('.kb-col-retard')).toHaveTextContent('1 en retard')
   })
 
@@ -975,6 +976,6 @@ describe('KanbanView — un rappel manuel dépassé est un retard', () => {
     )
     const quoi = document.querySelector('.kb-quoi-retard')
     expect(quoi).toHaveTextContent('15 j')
-    expect(quoi).toHaveTextContent('En retard · Lun. 7 déc.')
+    expect(quoi).toHaveTextContent('Premier appelEn retard · 7 déc.')
   })
 })

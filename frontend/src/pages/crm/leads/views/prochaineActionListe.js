@@ -20,10 +20,11 @@ const lendemain = (jour) => {
   return d.toISOString().slice(0, 10)
 }
 
-// « Lun. 4 janv. » : le jour est déjà celui du Maroc, lu sans décalage.
-const jourEnClair = (jour) => {
+// « Lun. 4 janv. » (« 4 janv. » sans le jour de la semaine) : le jour est déjà
+// celui du Maroc, lu sans décalage.
+const jourEnClair = (jour, semaine = true) => {
   const texte = new Intl.DateTimeFormat('fr-FR', {
-    weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
+    ...(semaine && { weekday: 'short' }), day: 'numeric', month: 'short', timeZone: 'UTC',
     // Une date d'une année passée dit son année.
     ...(jour.slice(0, 4) < todayLocalIso().slice(0, 4) && { year: 'numeric' }),
   }).format(new Date(`${jour}T12:00:00Z`))
@@ -45,7 +46,7 @@ export function prochaineActionListe(lead) {
     const jours = lead.jours_ouvres_retard
     // Un rappel manuel dépassé s'écrit avec sa date, nombre servi ou non.
     const rappel = rappelDepasse(lead)
-    const enClair = rappel && jourEnClair(rappel)
+    const enClair = rappel && jourEnClair(rappel, false)
     const date = enClair ? `En retard · ${enClair}` : 'En retard'
     return {
       etat: 'retard', date, action, jours: jours >= 1 ? jours : null,
