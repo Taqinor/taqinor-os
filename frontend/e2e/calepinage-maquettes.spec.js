@@ -159,6 +159,26 @@ async function attendreStable(page, mesure = (p) => p.evaluate(() => `${document
   }, { intervals: [500], timeout: 90_000 }).toBeGreaterThanOrEqual(4)
 }
 
+/** Lot 93 (L93C-1) — un squelette immobile est « stable » : la planche Documents a été photographiée en chargement et légendée « État
+    atteint ». Ce qui charge encore à l'écran, lu dans la page : squelettes visibles, `aria-busy`, statuts d'attente. */
+const encoreEnChargement = (page) => page.evaluate(() => {
+  const vu = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) }
+  const statut = (e) => /^(Chargement|Lecture d|Calcul en cours|Recherche d|La première page se prépare|La vue 3D se prépare)/.test((e.getAttribute('aria-label') || e.textContent).trim())
+  return [
+    ...[...document.querySelectorAll('.skeleton-shimmer, [class*="squelette"]')].filter(vu).map(() => 'squelette de chargement'),
+    ...[...document.querySelectorAll('[aria-busy="true"]')].filter(vu).map(() => 'zone en cours de lecture'),
+    ...[...document.querySelectorAll('[role="status"]')].filter((e) => vu(e) && statut(e)).map((e) => `« ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 60)} »`),
+    ...(/prend plus de temps que prévu/.test(document.body.innerText) ? ['une lecture n’a pas abouti (« prend plus de temps que prévu »)'] : []),
+  ].filter((t, i, l) => l.indexOf(t) === i).join(', ')
+})
+
+/** L'écran a fini de charger ET ne bouge plus ; sinon, ce qui charge encore (dit sur la planche : état non atteint). */
+async function attendreCharge(page) {
+  await expect.poll(() => encoreEnChargement(page), { intervals: [500], timeout: 90_000 }).toBe('').catch(() => { /* dit par le retour */ })
+  await attendreStable(page)
+  return encoreEnChargement(page)
+}
+
 async function attendreAtelier(page) {
   await expect(page.getByTestId('cal-rail-etapes')).toBeVisible({ timeout: 240_000 })
   // Sans clé de carte (CI) l'atelier n'amorce pas la carte : ses panneaux se rendent quand même.
@@ -210,7 +230,7 @@ async function ouvrirReel(page, ecran, id) {
   } else {
     await expect(page.locator(ecran.pret).first()).toBeVisible({ timeout: 120_000 })
   }
-  await attendreStable(page)
+  return attendreCharge(page)
 }
 
 // ── La planche : les images posées côte à côte, à leur taille native, sous une légende ──
@@ -253,6 +273,20 @@ function ecrireRapports(rapportEcran) {
   }))
   writeFileSync(join(SORTIE, 'paires.json'), json({ paires }))
 }
+
+test('L93C-1: un squelette immobile, une zone en lecture ou une lecture échouée ne sont jamais un écran chargé', async ({ page }) => {
+  for (const [html, attendu] of [
+    ['<div class="skeleton-shimmer" style="height:20px">&nbsp;</div>', 'squelette de chargement'],
+    ['<ul><li class="cel-pret-ligne cel-pret-squelette"><span>.</span></li></ul>', 'squelette de chargement'],
+    ['<section aria-busy="true">Points</section>', 'zone en cours de lecture'],
+    ['<p role="status">La première page se prépare : elle remplacera ce modèle.</p>', '« La première page se prépare : elle remplacera ce modèle. »'],
+    ['<p>Le contrôle prend plus de temps que prévu.</p>', 'une lecture n’a pas abouti (« prend plus de temps que prévu »)'],
+    ['<div class="skeleton-shimmer" style="display:none">x</div><p role="status">Enregistré à 14:36</p>', ''],
+  ]) {
+    await page.setContent(html)
+    expect(await encoreEnChargement(page), html).toBe(attendu)
+  }
+})
 
 test('ACAL1806: les quatorze écrans de la v2 (canvas.json) sont tous comparés, chacun avec sa liste de libellés', () => {
   const dansCanvas = CANVAS_V2.order.map((f) => f.replace(/\.dc\.html$/, ''))
@@ -303,6 +337,7 @@ for (const ecran of ECRANS) {
     let erreurReel = null
     let reel = null
     let leBanc = null
+    let chargement = ''
     try {
       // Comme auth.setup.js : ni accueil « Bienvenue » ni bannière d'installation devant l'écran photographié.
       await contexteReel.addInitScript(() => {
@@ -312,10 +347,10 @@ for (const ecran of ECRANS) {
       if (ecran.sombre) await contexteReel.addInitScript(() => { try { localStorage.setItem('taqinor-theme', 'dark') } catch { /* ignoré */ } })
       atelier = await contexteReel.newPage()
       if (ecran.sansBanc) {
-        await ouvrirReel(atelier, ecran, null) // écran sans calepinage (liste, démarrage rapide)
+        chargement = await ouvrirReel(atelier, ecran, null) // écran sans calepinage (liste, démarrage rapide)
       } else {
         leBanc = await banc(contexteReel.request, ecran.variante || 'complet')
-        await ouvrirReel(atelier, ecran, leBanc.calId)
+        chargement = await ouvrirReel(atelier, ecran, leBanc.calId)
       }
       await atelier.screenshot({ path: png('reel') })
       lecture = await atelier.evaluate(lirePage, { blocs: ecran.blocs, cote: 'reel', sel: SEL_CONTROLES })
@@ -331,6 +366,8 @@ for (const ecran of ECRANS) {
     let raison = null
     if (erreurReel) {
       raison = `écran réel NON photographié : ${String(erreurReel.message).split('\n')[0].slice(0, 200)}`
+    } else if (chargement) {
+      raison = `l'écran réel n'a pas fini de charger en 90 s : ${chargement}`
     } else if (ecran.besoin === 'simulation' && leBanc && leBanc.simulation.etat !== 'terminee') {
       raison = `le banc n'a pas de simulation terminée : ${leBanc.simulation.raison}`
     } else if (donnees.etat_ancre && !trouve(donnees.etat_ancre, reel)) {
