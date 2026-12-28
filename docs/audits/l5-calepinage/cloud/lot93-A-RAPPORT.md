@@ -1,4 +1,14 @@
-À JUGER : tête de la branche. **Liste U faite (U1 à U5). DES CHIFFRES CLIENT CHANGENT** (U5, brouillons et nouveaux devis). Aucune case cochée. Aucun écran ouvert, aucune base réelle lue.
+À JUGER : tête de la branche. **Réponse sur l'étude commerciale (un panneau de trop), devis envoyés et signés :**
+
+1. **Réimprimer le PDF, ouvrir la fiche ou la page client relit l'étude rangée**, sans repasser par le calcul, pour un devis envoyé comme pour un devis accepté : le chiffre reçu par le client ne bouge pas. Preuve : `test_ciq119_rafraichir_ci.py::test_u5_un_devis_parti_relit_son_etude_rangee_sans_repasser_par_le_calcul`, où l'étude rangée porte exprès 75 613 et où le moteur est interdit d'appel.
+2. **Seul un geste d'édition repasse par ce calcul** (corriger sur place un devis envoyé, le réviser en V2) : il refait l'étude, et prendra donc le bon nombre de panneaux. C'était déjà le cas avant ce changement pour tout calcul de l'étude.
+3. **Pas de nouveau niveau de règles, à mon avis** : D-ACAL-181 (05/12/2026) supprime les coupures pour toute correction future, et aucune donnée rangée n'est réécrite. À faire relire par ta contre-vérification.
+
+---
+
+## Liste U (déjà prise)
+
+**Liste U faite (U1 à U5). DES CHIFFRES CLIENT CHANGENT** (U5, brouillons et nouveaux devis). Aucune case cochée. Aucun écran ouvert, aucune base réelle lue.
 
 **À reprendre au lot 95, dans cet ordre :** `2fe74cc56b`, `ecae412013`, `68cbaf3ff0`, `edff3a385d`, `f59145ee29`, puis le commit de ce rapport. Les trois premiers vont ensemble : `test_conception_lead.py` redevient identique à `main`.
 

@@ -482,3 +482,32 @@ class ProductionDuCalepinagePartoutTests(_Base):
                 with self.subTest(mode=mode, complete=complete, watt=watt):
                     lus = self._lus(mode, complete, watt)
                     self.assertEqual(lus, dict.fromkeys(lus, self.P50))
+
+    def test_u5_un_devis_parti_relit_son_etude_rangee_sans_repasser_par_le_calcul(self):
+        """U5 — l'étude d'un devis envoyé ou accepté porte un panneau de trop (l'ancien compte) : le document
+        réimprimé, la fiche et la page client redisent ces valeurs rangées, sans appeler le moteur."""
+        import copy
+
+        from apps.ventes.models import ShareLink
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.commercial.render import build_html
+        from apps.ventes.quote_engine.commercial.renderer import _augment
+
+        self._lus('commercial', True, 715)
+        devis = Devis.objects.get(reference='DEV-COM-7151')
+        params = copy.deepcopy(devis.etude_params)
+        params['etude_ci']['bilan']['production_kwh'] = 75613
+        jeton = ShareLink.objects.get(devis=devis).token
+        for statut in ('envoye', 'accepte'):
+            Devis.objects.filter(pk=devis.pk).update(statut=statut, etude_params=params)
+            with self.subTest(statut=statut), mock.patch.object(
+                    etude_ci, 'etudier_ci', side_effect=AssertionError('recalcul')) as moteur:
+                pdf = build_html(_augment(build_quote_data(Devis.objects.get(pk=devis.pk), {})))
+                page = APIClient().get('/api/django/public/proposal/%s/data/' % jeton).json()
+                fiche = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()
+                self.assertIn('75\u202f613', pdf)
+                self.assertNotIn('74\u202f563', pdf)
+                self.assertEqual(page['quote']['prod_kwh'], 75613)
+                self.assertEqual(fiche['etude_params']['etude_ci']['bilan']['production_kwh'], 75613)
+                moteur.assert_not_called()
+                self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params['etude_ci'], params['etude_ci'])
