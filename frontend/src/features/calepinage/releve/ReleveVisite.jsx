@@ -97,7 +97,7 @@ function useEnLigne() {
 
 function PastilleHorsLigne() {
   return (
-    <span className="cal-tel-pastille" data-testid="releve-hors-ligne">
+    <span className="cal-tel-pastille" data-hors-ligne="" data-testid="releve-hors-ligne">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M2 8.5a15 15 0 0120 0M5.5 12a10 10 0 0113 0M9 15.5a5 5 0 016 0M3 3l18 18" />
@@ -463,7 +463,7 @@ export default function ReleveVisite() {
     } catch (err) {
       const refus = (texte, champ = null) => setMessage({ texte, ton: 'refus', champ })
       if (!err?.response) {
-        try { await garderSurLeTelephone() } catch (e) { refus(e?.message || 'Le relevé n’a pas pu être gardé sur cet appareil.') }
+        try { await garderSurLeTelephone() } catch (e) { refus((e?.name === 'OutboxQuotaError' && e.message) || 'Le relevé n’a pas pu être gardé sur cet appareil : laissez cet écran ouvert et réessayez.') }
       } else if (lireConflit(err)?.documentModifie) { refus('Le calepinage a changé ailleurs : il est relu, recommencez.'); doc.recharger() } else {
         const { champs } = refusServeur(err)
         setErreurs(champs)

@@ -130,6 +130,9 @@ export function useConceptionRefusee(calepinageId) {
 const RE_FICHE_ABSENTE = /introuvable|pas au catalogue/i
 const fiche = (phrase) => (RE_FICHE_ABSENTE.test(phrase ?? '') ? /produit (?:n° ?|#)?(\d+)/i.exec(phrase)?.[1] ?? null : null)
 
+/** Vrai quand le refus (`motif`) n'est que l'absence de CETTE fiche (`produitId`), déjà dite par la liste du résultat incomplet. */
+export const refusDeCetteFiche = (motif, produitId) => produitId != null && fiche(motif) === String(produitId)
+
 /** Les phrases qui ne redisent pas la fiche absente déjà dite par le refus de la conception (`motif`). */
 export function sansLaFicheDuRefus(phrases, motif) {
   const refusee = fiche(motif)

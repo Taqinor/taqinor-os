@@ -434,7 +434,7 @@
       },
       {
         "libelle": "Place de chaque panneau, distances aux bords du toit, chaînes en couleur",
-        "raison": "L’écran décrit la même pièce autrement : « La pose cotée et à l’échelle, avec les chaînes en couleur »."
+        "raison": "Dépend de l’état : « chaînes en couleur » n’est promis que si les panneaux ont une chaîne affectée ; sinon la phrase s’arrête à « distances aux bords du toit »."
       },
       {
         "libelle": "Prêt · PDF",

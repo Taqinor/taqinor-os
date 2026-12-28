@@ -51,9 +51,9 @@ function margesClient(doc = document) {
     un ciel forfaitaire de 150 px, sous l'aide qui finit à 112, tassait la maison à 116 × 135 px (10 % du canvas).
     Lot 90 (B23) — au téléphone la maison prend au moins 80 % de la largeur (maquette TelephoneClient : 341 px sur 390) :
     une maison haute descend derrière la feuille du bas, son toit reste entier.
-    L93 (ACAL1838) — `largeurMax` : une maison à deux pans, large et basse, prenait 910 px au bureau pour 682 sur la maquette. */
+    L93 (ACAL1838) — `largeurMax` : une maison à deux pans, large et basse, prenait 910 px au bureau pour 682 sur la maquette (0,62 du libre, débord du toit en plus). */
 const cadrageClient = (bureau) => ({
-  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? { largeurMax: 0.66 } : { largeurMin: 0.84, largeurMax: 0.84 }), get margesPx() { return margesClient() },
+  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? { largeurMax: 0.62 } : { largeurMin: 0.84, largeurMax: 0.84 }), get margesPx() { return margesClient() },
 })
 
 const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', libelle: 'Été' }]

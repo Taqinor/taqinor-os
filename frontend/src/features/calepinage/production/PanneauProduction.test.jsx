@@ -1365,8 +1365,8 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveTextContent(
       "C'est un plafond : 3 pertes ne sont pas encore comptées. Le chiffre réel sera plus bas.")
     expect(within(bloc).getByTestId('acal700-plafond')).toHaveAttribute('title', 'Toutes sont à renseigner ici.')
-    // La barre dit les étapes servies (4 sur 21) ; le nombre de pertes est celui du socle servi, comme le rapport.
-    expect(within(bloc).getByTestId('acal700-progression')).toHaveTextContent('4 étapes sur 21')
+    // L93 — les cases vides sont les 3 pertes du socle servi (21 servies : 14 facultatives dites à côté).
+    expect(within(bloc).getByTestId('acal700-progression')).toHaveTextContent('hors 14 facultatives vides4 étapes sur 7')
   })
 
   describe('ACAL-R60 O5 — « Ce qui est déjà sûr » dit les panneaux posés qui ne sont dans aucune chaîne', () => {

@@ -519,24 +519,29 @@ test('lot 67 : « Prêt à envoyer ? » montre tous ses points, la liste ne rét
 // ne se compactait pas à cette hauteur (carte à 22/20 px de marge, lignes à régler à 52 px mini, pied à 14 px). Les
 // règles de densité d'une fenêtre ≤ 960 px de haut sont figées ici ; la mesure (cadre = contenu) se prend à l'écran.
 // Mutant : retirer le bloc ou rendre sa hauteur mini aux lignes à régler ⇒ échec.
+test('L93 (ACAL1302) : « Mois par mois », air au-dessus du tracé seulement quand la zone a la hauteur de la maquette', () => {
+  const corps = regles(feuille('calepinage/54-etape-resultats.css')).filter((r) => r.sel.includes(".cal-res-milieu .cal-res-graphe")).map((r) => declarations(r.corps)).find((d) => d.padding)
+  assert.deepEqual([corps['min-height'], corps['grid-template-columns'], corps.padding], ['150px', '35px minmax(0, 1fr)', 'clamp(0px, 100cqh - 647px, 29px) 5px 0 0'])
+})
+
 test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compacte pour tenir dans le cadre sans défiler', () => {
   const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
   const decl = (sel) => declarations(dense.find((r) => r.sel === sel)?.corps ?? '')
   assert.equal(decl('.cdoc-ecran .cdoc-pret').gap, '5px')
-  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '14px 24px 14px') // L92M (ACAL1726) — titre et groupes à x 132, comme la maquette
+  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '22px 24px 22px') // L93 (ACAL1834) — titre à 132,110, comme la maquette
   assert.equal(decl('.cdoc-ecran .cdoc-groupes').gap, '4px')
   const aRegler = dense.find((r) => r.sel.includes("[data-etat='a_regler']"))
   assert.ok(aRegler, 'règle des lignes à régler')
-  assert.equal(declarations(aRegler.corps)['min-height'], '0')
+  assert.deepEqual([declarations(aRegler.corps)['min-height'], declarations(aRegler.corps)['padding-block']], ['69px', '12px']) // L93 : la ligne de la maquette
   assert.equal(decl('.cdoc-ecran .cdoc-pied')['padding-top'], '8px')
   // Rejeu 19 : « Tout voir » et les plis des groupes sans point se resserrent, sans rien couper de plus
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus')['min-height'], '0')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-texte').gap, '0')
   assert.equal(decl('.cdoc-ecran .cdoc-groupe-replie > summary')['min-height'], '30px')
-  // Rejeu 20 : le pied collé ne descend jamais plus bas que la marge basse de la carte (14 px)
+  // Rejeu 20 : le pied collé ne descend jamais plus bas que la marge basse de la carte (22 px)
   const pied = decl('.cdoc-ecran .cdoc-pret > .cdoc-pied')
-  assert.equal(pied['margin-bottom'], '-14px')
-  assert.equal(pied['padding-bottom'], '14px')
+  assert.equal(pied['margin-bottom'], '-22px')
+  assert.equal(pied['padding-bottom'], '22px')
   assert.equal(pied['row-gap'], '4px')
   assert.equal(decl('.cdoc-ecran .cdoc-devis').gap, '0')
   // Rejeu 20 (ACAL1725) : détail lu en entier (ni coupure ni « Tout voir »), colonne de gauche élargie, devis à droite du texte du pied, colonne de droite à la hauteur du cadre

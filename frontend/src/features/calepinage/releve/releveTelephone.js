@@ -331,16 +331,22 @@ export function noteHorsLigne(enAttente, enLigne, releveEnFile = false, mesures 
   const n = Number(enAttente) || 0
   const m = Number(mesures) || 0
   const photos = n === 0 ? ''
-    : n === 1 ? '1 photo gardée sur cet appareil. Elle partira dès le retour du réseau.'
-      : `${n} photos gardées sur cet appareil. Elles partiront dès le retour du réseau.`
+    : n === 1 ? '1 photo gardée sur ce téléphone. Elle partira dès le retour du réseau.'
+      : `${n} photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.`
   const compte = m === 1 ? '1 mesure' : `${m} mesures`
+  // L93 (ACAL1836) — photos ET mesures : la phrase de la maquette, en deux lignes. Une mesure ne part qu'avec le relevé
+  // terminé : « Elles partiront » n'est dit qu'une fois ce relevé en file.
+  if (n && m) {
+    return `${n === 1 ? '1 photo' : `${n} photos`} et ${compte} gardées sur ce téléphone. ${releveEnFile ? 'Elles partiront dès le retour du réseau.'
+      : `«\u00a0Terminer le relevé\u00a0» enregistre ${m === 1 ? 'la mesure' : 'les mesures'}.`}`
+  }
   let texte = ''
   if (releveEnFile) {
     texte = PHRASES_HORS_LIGNE.termine(m ? ` (${compte})` : '')
   } else if (m) {
-    texte = m === 1 ? '1 mesure gardée sur cet appareil : elle s’enregistre avec « Terminer le relevé ».'
-      : `${m} mesures gardées sur cet appareil : elles s’enregistrent avec « Terminer le relevé ».`
-  } else if (!enLigne) {
+    texte = m === 1 ? '1 mesure gardée sur ce téléphone : elle s’enregistre avec « Terminer le relevé ».'
+      : `${m} mesures gardées sur ce téléphone : elles s’enregistrent avec « Terminer le relevé ».`
+  } else if (!enLigne && !n) { // des photos en attente disent déjà « dès le retour du réseau »
     texte = `Hors ligne : ${PHRASES_HORS_LIGNE.aTerminer}`
   }
   return [photos, texte].filter(Boolean).join(' ')

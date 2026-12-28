@@ -6,10 +6,10 @@
 
 const CARTES = [
   { cle: 'plan_pose', vignette: 'plan_pose', source: 'sortie', code: 'plan_pose_pdf', titre: 'Plan de pose pour l’équipe',
-    description: 'La pose cotée et à l’échelle, avec les chaînes en couleur. PDF.',
+    description: 'Place de chaque panneau, distances aux bords du toit, chaînes en couleur. PDF.',
     // ACAL1726 — le PDF ne peint les chaînes en couleur que si l'affectation publiée en donne (`planche_chaines`) ;
     // sans câblage, les modules restent en vert : la carte ne promet pas de couleurs.
-    descriptionSansChaine: 'La pose cotée et à l’échelle. PDF.' },
+    descriptionSansChaine: 'Place de chaque panneau, distances aux bords du toit. PDF.' },
   // ACAL1723 — l'ÉTAT de la carte (prête / il manque) est celui de la pièce `plan_cablage` servie ; ce qu'elle LIVRE est
   // le schéma unifilaire dessiné (`schema-unifilaire.pdf/`, ACAL1507), plus le plan de câblage (modules teintés).
   { cle: 'schema', vignette: 'schema', source: 'document', code: 'plan_cablage', livre: 'schema_unifilaire', titre: 'Schéma électrique',

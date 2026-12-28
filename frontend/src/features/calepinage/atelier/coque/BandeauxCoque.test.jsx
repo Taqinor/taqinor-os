@@ -30,6 +30,7 @@ import BandeauxAtelier from '../BandeauxAtelier'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
 import { Indicateur } from './primitives'
 
+const FEUILLE_BANDE = () => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
 
@@ -1735,5 +1736,31 @@ describe('L93 — les gestes du devis lié, dits sans ambiguïté', () => {
     expect(within(haut.closest('header')).getByRole('status')).toHaveTextContent('Choisissez d’abord une variante retenue.')
     rerender(page(false))
     expect(haut.disabled).toBe(false)
+  })
+})
+
+describe('L93 (ACAL1833) — la bande à l’étape Résultats', () => {
+  it('panneau absent du catalogue dit par deux alertes : repliée, celle qui porte le geste reste seule, sur une ligne de 40 px ; dépliée, tout se lit', async () => {
+    const style = document.createElement('style')
+    style.textContent = FEUILLE_BANDE()
+    document.head.appendChild(style)
+    try {
+      render(
+        <div className="cal-coque" data-etape="resultats">
+          <p id="rp9-pan-module-erreur" data-code="module-absent" data-ton="a-regler">{MOTIF}</p>
+          <BandeauAlertes>
+            <div role="alert" data-testid="refus"><p>Produit 1273 introuvable dans le catalogue.</p></div>
+            <div role="alert" data-testid="onduleur"><p>Onduleur : produit 88 introuvable dans le catalogue.</p></div>
+          </BandeauAlertes>
+        </div>)
+      const module = await screen.findByTestId('cal-a-regler-module')
+      await waitFor(() => expect(screen.getByTestId('refus')).toHaveAttribute('data-doublon'))
+      expect(getComputedStyle(screen.getByTestId('refus')).display).toBe('none')
+      expect(screen.getByTestId('onduleur')).not.toHaveAttribute('data-doublon')
+      expect(getComputedStyle(module).minHeight).toBe('40px')
+      expect(getComputedStyle(module.querySelectorAll('p')[1]).whiteSpace).toBe('nowrap')
+      fireEvent.click(screen.getByRole('button', { name: 'En savoir plus' }))
+      await waitFor(() => expect(screen.getByTestId('refus')).not.toHaveAttribute('data-doublon'))
+    } finally { style.remove() }
   })
 })

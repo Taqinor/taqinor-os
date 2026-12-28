@@ -17,6 +17,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => fals
 await import('../../../test/toitureDesignHarnessCalepinage')
 const { reinitialiserBoot, apiBuilder } = await import('../../../test/toitureDesignHarness')
 const { default: calepinageApi } = await import('../../../api/calepinageApi')
+const { toastWarning } = await import('../../../lib/toast') // simulé par le harnais
 const { default: ventesApi } = await import('../../../api/ventesApi')
 const { default: axios } = await import('../../../api/axios')
 const { default: crmApi } = await import('../../../api/crmApi')
@@ -79,6 +80,7 @@ function auBureau() {
 }
 
 beforeEach(() => {
+  toastWarning.mockReset()
   vi.clearAllMocks()
   reinitialiserBoot()
   api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE], activeAreaId: 'z1' }, empreinte_document: 'e' } })
@@ -259,13 +261,19 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     await userEvent.click(bouton)
     await waitFor(() => expect(onglet.close).toHaveBeenCalledTimes(1))
     const raison = await screen.findByTestId('client-lien-raison')
-    expect(raison).toHaveTextContent('L’envoi du lien au client est réservé aux responsables.')
+    expect(raison).toHaveTextContent('Le lien n’est pas parti : revenez à l’atelier.')
     expect(raison).not.toHaveTextContent('Réessayez')
+    fireEvent.click(screen.getByTestId('client-retour-atelier'))
+    expect(toastWarning).toHaveBeenCalledWith('Lien non envoyé au client : L’envoi du lien au client est réservé aux responsables.', { duration: 15000 })
   })
 
-  it('D-ACAL-191 — le serveur refuse (409, motif servi) : le motif s’affiche tel quel, l’onglet est refermé', async () => {
+  it.each([
+    ['motif servi', { detail: 'Contact refusé : la personne a demandé à ne plus être contactée' }, 'Contact refusé : la personne a demandé à ne plus être contactée'],
+    ['ombrage périmé', { code: 'ombrage_a_recalculer', detail: 'Envoi refusé : dans le calepinage « X », l’ombrage du pan « Sud » date…' },
+      'l’ombrage date d’avant un changement de panneaux. Relancez-le à l’étape Panneaux, puis renvoyez le lien.'],
+  ])('L93 (H4) — refus 409, %s : rien d’interne devant le client, le motif au vendeur en quittant la vue', async (_, data, motif) => {
     ventesApi.whatsappPreviewDevis.mockRejectedValue(Object.assign(new Error('conflit'), {
-      response: { status: 409, data: { detail: 'Contact refusé : la personne a demandé à ne plus être contactée' } },
+      response: { status: 409, data },
     }))
     const onglet = ongletFactice()
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
@@ -275,8 +283,13 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     await waitFor(() => expect(bouton).toBeEnabled())
     await userEvent.click(bouton)
     await waitFor(() => expect(onglet.close).toHaveBeenCalledTimes(1))
-    expect(await screen.findByTestId('client-lien-raison'))
-      .toHaveTextContent('Contact refusé : la personne a demandé à ne plus être contactée')
+    expect(await screen.findByTestId('client-lien-raison')).toHaveTextContent('Le lien n’est pas parti : revenez à l’atelier.')
+    expect(screen.getByTestId('client-lien-raison-courte')).toHaveTextContent('Lien non parti')
+    expect(screen.getByTestId('client-lien-raison')).toHaveClass('sr-only') // aucune ligne en plus : la maison garde sa place
+    expect(document.body).not.toHaveTextContent(data.detail)
+    expect(toastWarning).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('client-retour-atelier'))
+    expect(toastWarning).toHaveBeenCalledWith(`Lien non envoyé au client : ${motif}`, { duration: 15000 })
     expect(onglet.location.href).toBe('')
   })
 

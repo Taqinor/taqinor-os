@@ -8,21 +8,15 @@ import Vignette from './Vignettes'
    - pièce `documents/` à aperçu HTML servi (`apercu: 'html'`) : la PREMIÈRE PAGE RÉELLE, lue par `chargerHtml`
      (le même appel que « Aperçu »), dans un cadre isolé (`sandbox` : aucun script) ramené à la largeur de la feuille ;
    - pièce PDF de `sorties/` disponible : la PREMIÈRE PAGE du vrai PDF (`chargerPdf` : les mêmes octets que « Télécharger »),
-     dessinée par pdfjs chargé À LA DEMANDE (`premierePagePdf`, import dynamique) ; au-delà de DELAI_PDF_MS, ou si le PDF
-     échoue, le modèle ci-dessous reste ;
+     dessinée par pdfjs chargé À LA DEMANDE (`premierePagePdf`, import dynamique). L93 (ACAL1834) — tant qu'elle se prépare, le
+     modèle est là ET le dit ; elle le remplace dès qu'elle arrive, même tard (avant : abandonnée au bout de 15 s, le modèle
+     passait pour l'aperçu). Un PDF refusé ou illisible est dit, avec le geste qui reste ;
    - toute autre pièce (DXF), ou lecture refusée : le MODÈLE de page de son type (la vignette
      agrandie), dit comme tel — jamais un faux plan du projet ni un chiffre inventé ;
    - pièce indisponible : le modèle grisé et le motif servi. */
 
 const LARGEUR_PAGE = 794 // une page A4 à 96 dpi : la largeur à laquelle le HTML servi est mis en page
 const LARGEUR_FEUILLE = 304
-const DELAI_PDF_MS = 15000 // un PDF qui tarde plus que cela : on garde le modèle de page, sans bloquer la colonne
-
-/** Une promesse qui n'attend pas plus de `ms` : au-delà, elle se résout à `null` (le modèle de page reste). */
-const avecDelai = (promesse, ms) => new Promise((resoudre, rejeter) => {
-  const minuterie = setTimeout(() => resoudre(null), ms)
-  promesse.then((v) => { clearTimeout(minuterie); resoudre(v) }, (e) => { clearTimeout(minuterie); rejeter(e) })
-})
 
 /** La première page réelle, en lecture seule. `html` est du texte servi par le serveur, jamais exécuté. */
 function PremierePage({ html, titre }) {
@@ -43,12 +37,12 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
     if (!pdfReel) return undefined
     let vivant = true
     const dire = (lue) => { if (vivant) setPage({ cle: carte.cle, image: lue?.image ?? lue, pages: lue?.pages ?? 1 }) }
-    avecDelai((async () => {
+    ;(async () => {
       const blob = await chargerPdf(carte)
       if (!blob) return null
       const { default: premierePagePdf } = await import('./premierePagePdf')
       return premierePagePdf(blob, LARGEUR_FEUILLE)
-    })(), DELAI_PDF_MS).then((image) => dire(typeof (image?.image ?? image) === 'string' && image ? image : null)).catch(() => dire(null))
+    })().then((image) => dire(typeof (image?.image ?? image) === 'string' && image ? image : null)).catch(() => dire(null))
     return () => { vivant = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relire seulement quand la pièce choisie change
   }, [pdfReel, carte.cle])
@@ -64,6 +58,7 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relire seulement quand la pièce choisie change
   }, [reel, carte.cle])
   const html = reel && lu.cle === carte.cle ? lu.html : null
+  const lecture = html || image || !(reel || pdfReel) ? null : (reel ? lu.cle : page.cle) === carte.cle ? 'refusee' : 'en_cours'
   return (
     <div className="cdoc-apercu-col" data-testid="cal-docs-colonne-apercu" data-document={carte.cle}>
       <section className="cdoc-apercu" aria-label="Aperçu du document choisi" data-sens={!html && image && couchee === image ? 'couche' : undefined}>
@@ -81,6 +76,8 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
             <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-legende">
               {image && page.pages > 1 ? 'Aperçu des deux premières pages' : html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
             </span>
+            {lecture === 'en_cours' ? <span className="cdoc-apercu-sous" role="status">La première page se prépare : elle remplacera ce modèle.</span> : null}
+            {lecture === 'refusee' ? <span className="cdoc-apercu-sous">La première page n’a pas pu être lue. « Aperçu » relance sa préparation.</span> : null}
             {/* D107-9 — à qui la pièce s'adresse, quand son titre ne le dit pas déjà (« Plan de pose pour l'équipe »). */}
             {destinataire && !/pour l.équipe/i.test(carte.titre) ? <span className="cdoc-apercu-sous" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
             {/* ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, se prend ici (L93). */}

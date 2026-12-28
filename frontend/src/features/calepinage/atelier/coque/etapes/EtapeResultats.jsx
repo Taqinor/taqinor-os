@@ -26,6 +26,7 @@ import { PiedEtape } from '../emplacements'
 import ResultatAvantSimulation from '../../../production/ResultatAvantSimulation'
 import { AlerteConceptionRefusee, LienHorsReglages } from '../../../production/PanneauProduction'
 import ResultatIncomplet from '../../../production/ResultatIncomplet'
+import { refusDejaDansLaListe } from '../../../production/ResultatIncomplet.helpers'
 import { useBureau } from '../../../client/vueClient.helpers'
 import TuilesResultat from '../../../production/TuilesResultat'
 import { memeTaille, phraseTailles, tailleDifferente } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille de l'atelier
@@ -904,7 +905,7 @@ export default function EtapeResultats({
       {simule && <PanneauxNonRaccordes data={data} />}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
           carte du bouton de calcul qui le dit). */}
-      {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
+      {simule && !(incomplet && refusDejaDansLaListe(data, parcours)) && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
       {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code

@@ -159,6 +159,13 @@ Lead.objects.filter(pk__in=${JSON.stringify(ids.map((c) => Number(c.lead)))}).de
 sortie(1)`)
 }
 
+/** Fin d'étape, assertions jouées : l'atelier resté ouvert relit son dossier pendant qu'on l'efface, et ces 404 comptaient comme
+    une panne (lot 93). Ses lectures suivantes restent en suspens ; l'écran reste là pour la capture. */
+const figerLectures = async (page) => {
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined)
+  await page.route('**/api/django/**', () => undefined)
+}
+
 const lireLayout = async (request, id) => lireJson(await request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')
 
 // ───────────────────────────── atelier ─────────────────────────────
@@ -185,7 +192,7 @@ async function ouvrirAtelier(page, id, onglet = null, { pret = true } = {}) {
   if (pret) {
     try {
       // Lot 90 — une scène rouverte sans retouche n'a plus de bouton : « ✓ Enregistré à … » la dit hydratée.
-      await expect.poll(async () => await enregistre(page).isVisible() || (await bouton.count() > 0 && await bouton.isEnabled()),
+      await expect.poll(async () => await enregistre(page).isVisible() || await bouton.isEnabled({ timeout: 1000 }).catch(() => false),
         { timeout: 240_000, message: 'scène hydratée : « Enregistrer le calepinage » actif, ou « Enregistré à … »' }).toBe(true)
     } catch (e) {
       console.log(`[atelier] scène non hydratée ; #rp9-status : « ${await page.locator('#rp9-status').innerText().catch(() => '?')} »`)
@@ -1108,6 +1115,7 @@ etape('PA2.5-ACAL459-table-ombrage', ['ACAL459'], async ({ page, context, suivi 
     const d3 = await enregistrer(page, nu.id, bouton)
     expect(actif(d3)?.geometry?.shadeTable, 'sans obstruction : aucune table écrite').toBeUndefined()
   } finally {
+    await figerLectures(page)
     await nettoyer(ombre, nu)
   }
 })
@@ -1133,6 +1141,7 @@ etape('PA2.5-ACAL460-vue-du-ciel', ['ACAL460'], async ({ page, context, suivi })
     const reluNu = (await lireLayout(page.request, nu.id)).roof_layout
     expect(actif(reluNu)?.geometry?.skyViewFactor, 'sans obstruction : clé absente').toBeUndefined()
   } finally {
+    await figerLectures(page)
     await nettoyer(arbre, nu)
   }
 })
@@ -1189,6 +1198,7 @@ etape('PA2.5-ACAL472-trace-propose', ['ACAL472'], async ({ page, context, suivi 
     expect(t.longueur_m, 'longueur mesurée').toBeGreaterThan(0)
     expect(t.longueur_origine).toBe('plan')
   } finally {
+    await figerLectures(page)
     await nettoyer(cal)
   }
 })

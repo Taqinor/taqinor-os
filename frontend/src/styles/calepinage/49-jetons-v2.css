@@ -67,8 +67,12 @@
   --cal-surveiller-fond: rgb(251 246 230);
   --cal-surveiller-filet: rgb(239 223 174);
   --cal-surveiller-texte: rgb(91 74 18);
+  --cal-hors-ligne-fond: rgb(243 227 168); /* Telephone.dc.html, pastille « Hors ligne » */
+  --cal-hors-ligne-texte: rgb(111 84 7);
   --cal-refus: rgb(194 65 12);
   --cal-production: rgb(226 181 74);
+  --cal-barre-haut: rgb(236 196 99); /* Resultats.dc.html, dégradé des douze barres */
+  --cal-barre-pied: rgb(219 169 58);
   --cal-consommation: rgb(31 79 216);
   --cal-perte: rgb(233 164 138);
   --cal-restant: rgb(47 63 134); /* « Du soleil au réseau » : ce qui reste après la perte */
@@ -187,6 +191,8 @@
   --cal-surveiller-fond: rgba(226, 181, 74, 0.14);
   --cal-surveiller-filet: rgba(226, 181, 74, 0.3);
   --cal-surveiller-texte: rgb(240 212 138);
+  --cal-hors-ligne-fond: var(--cal-surveiller-fond);
+  --cal-hors-ligne-texte: var(--cal-surveiller-texte);
   --cal-refus: rgb(242 107 91);
   --cal-consommation: rgb(108 134 242);
   --cal-perte: rgb(201 120 94);

@@ -286,7 +286,9 @@ export default function BarreProjet({
       )}
       {onDevis && peutDevis && phraseBloque && !refusDevis && !occupe && !devisAJour && (
         <p className="cal-barre-attente cal-barre-motif" role="status" title={phraseBloque} data-testid="cal-devis-bloque-avant-haut">
-          Devis bloqué : {bloque.lien ? <Link {...bloque.lien} className="font-semibold underline">{bloque.noms}</Link> : bloque.noms}.
+          {/* L93 (ACAL1835, ACAL1312) — tablette : deux mots, qui mènent au réglage ; la phrase prenait la place de la pose et de l'heure. */}
+          {tablette && bloque.lien ? <Link {...bloque.lien} className="font-semibold underline" aria-label={phraseBloque}>Devis bloqué</Link>
+            : <>Devis bloqué : {bloque.lien ? <Link {...bloque.lien} className="font-semibold underline">{bloque.noms}</Link> : bloque.noms}.</>}
         </p>
       )}
       {onDevis && peutDevis && (motifClic || verrou?.motif) && !phraseBloque && !refusDevis && !occupe && (

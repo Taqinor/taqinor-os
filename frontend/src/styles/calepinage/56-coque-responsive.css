@@ -201,10 +201,11 @@
    cadre de 796 px (`.cal-coque-plein`, seul à défiler) et le cadre coupait un bouton en deux. Sous 960 px de haut la carte se
    compacte (marges, interlignes, lignes à régler sans hauteur mini) ; aucun texte n'est retiré, aucune hauteur n'est fixée. */
 @media (min-width: 1301px) and (max-height: 960px) {
-  .cdoc-ecran .cdoc-pret { flex-grow: 1; gap: 5px; padding: 14px 24px 14px; } /* B74 — la carte descend jusqu'au bas du cadre, comme la maquette */
+  .cdoc-ecran .cdoc-pret { flex-grow: 1; gap: 5px; padding: 22px 24px 22px; } /* B74 — la carte descend jusqu'au bas du cadre, comme la maquette */
   .cdoc-ecran .cdoc-groupes { gap: 4px; }
   .cdoc-ecran .cdoc-groupe { gap: 3px; }
-  .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 0; padding-block: 0; }
+  /* L93 (ACAL1834) — la ligne à régler de la maquette : 69 px, 12 px d'air (le bouton de 44 px touchait les bords). */
+  .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 69px; padding-block: 12px; }
   .cdoc-ecran .cdoc-pied { margin-top: auto; padding-top: 8px; }
   /* Rejeu 19 — « Tout voir » (24 px de haut, une rangée par détail long) et les plis des groupes sans point (36 px) restaient les
      dernières hauteurs à rogner : le lien se resserre sur sa ligne, le pli sur sa ligne de titre. Aucun texte n'est coupé de plus : le détail garde ses deux lignes, « Tout voir » le déplie. */
@@ -217,7 +218,7 @@
   .cdoc-ecran .cdoc-groupe > .cdoc-groupe-replie > summary { position: absolute; top: -7px; right: 0; }
   /* Rejeu 20 (2156, 818 px pour 796) — le pied collé descendait de 20 px dans une marge de 14 : 6 px de trop sur toute carte ; avec
      un devis lié il s'empile sur trois rangées, dont les intervalles se resserrent. */
-  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 14px; margin-bottom: -14px; flex-wrap: wrap; align-items: flex-end; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied { row-gap: 4px; padding-bottom: 22px; margin-bottom: -22px; flex-wrap: wrap; align-items: flex-end; }
   .cdoc-ecran .cdoc-devis { gap: 0; }
   /* Rejeu 20 (maquette v2) — le détail se lit EN ENTIER sous le titre, sans coupure ni points de suspension : plus de limite de lignes,
      donc plus de « Tout voir » à offrir (rien n'est caché). Le gain de hauteur vient du pied et des plis, pas du texte. */
@@ -230,6 +231,9 @@
   .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: min(60%, calc(100% - 256px)); }
   .cdoc-ecran .cdoc-devis > [data-testid='cal-bouton-devis'] { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; }
   .cdoc-ecran .cdoc-devis a { min-height: 28px; }
+  /* L93 (ACAL1834) — « Générer le devis » seul dans le pied : la phrase et la légende à sa GAUCHE (note à y 807), comme la maquette. */
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cal-bouton-or-grand):not(:has(.cdoc-refus-detail, details, [data-testid='cal-ecarts-devis'], .border)) { flex-wrap: nowrap; }
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cal-bouton-or-grand):not(:has(.cdoc-refus-detail, details, [data-testid='cal-ecarts-devis'], .border)) > .cdoc-pied-texte { display: flex; min-width: 0; }
   /* Bandeau de carte au-dessus du cadre (728 px au lieu de 796) : la colonne de droite suivait la FENÊTRE (100dvh − 104 px) et gardait
      796 px dans un cadre de 728, soit 68 px de défilement. Elle prend maintenant la hauteur de la rangée, que l'écran remplit jusqu'en
      bas du cadre : sans bandeau 796 px comme avant, avec bandeau 728 px. */
@@ -2308,6 +2312,17 @@
   .cal-coque .cal-barre-projet:has(> .cal-barre-motif) .cal-projet { flex-basis: auto; }
 }
 
+/* L93 (ACAL1835, ACAL1312) — tablette à 1024 px et plus : la ligne de la pose se lit ENTIÈRE et l'heure d'enregistrement tient sur
+   une ligne ; c'est le nom du projet qui passe à la ligne ; Guidé | Expert ne va sous « Plus » que faute de place. */
+@media (pointer: coarse) and (min-width: 1024px) and (min-height: 500px) and (max-width: 1279px) {
+  .cal-coque .cal-barre-projet .cal-projet, .cal-coque .cal-barre-projet:has(> .cal-barre-motif) .cal-projet { flex: 1 1 auto; min-width: min-content; }
+  .cal-coque .cal-barre-projet .cal-projet > .cal-projet-titre { width: 0; min-width: 100%; }
+  .cal-coque .cal-barre-projet .cal-projet > .cal-projet-sous-titre { white-space: nowrap; overflow: visible; }
+  .cal-coque .cal-barre-enregistrement, .cal-coque .cal-etat-ok { white-space: nowrap; flex: none; }
+  .cal-coque .cal-barre-motif { min-width: 70px; flex: 0 1 auto; }
+  .cal-coque .cal-barre-motif > a[aria-label] { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
 /* ACAL1835 — tablette (même requête que `useTablette`) : la puce « Plein écran » et la boussole passent sous « Plus »
    (`BarreProjet.jsx::CommandesCarte`). En plein écran elles restent sur la carte : la sortie doit s'y toucher. */
 @media (pointer: coarse) and (min-width: 640px) and (min-height: 500px) and (max-width: 1279px) {
@@ -2384,7 +2399,7 @@
   color: var(--cal-texte-1);
 }
 .cal-tel-cote small { margin-left: 3px; font-size: inherit; font-weight: 500; color: var(--cal-texte-2); }
-.cal-tel-cote-longueur { top: 86px; left: 50%; transform: translateX(-50%); }
+.cal-tel-cote-longueur { top: 88px; left: calc(50% - 4px); transform: translateX(-50%); }
 .cal-tel-cote-largeur { right: 48px; top: 138px; }
 
 /* ── En-tête : une pièce flottante (366 × 58 à 390), jamais une barre pleine ── */
@@ -2437,6 +2452,8 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
+
+.cal-tel-pastille[data-hors-ligne] { background: var(--cal-hors-ligne-fond); color: var(--cal-hors-ligne-texte); }
 
 /* ── La feuille du bas : poignée, corps défilant, réponse, pied ───────────── */
 .cal-tel-feuille {
@@ -2516,6 +2533,9 @@
   font-size: 0.75rem;
   font-weight: 500;
 }
+.cal-tel-tuile-etiquette[data-une-ligne] { white-space: nowrap; }
+.cal-tel-tuile-envoi { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: color-mix(in oklch, var(--color-encre) 80%, transparent); color: var(--app-tile-glyph); }
+.cal-tel-tuile-envoi svg { width: 14px; height: 14px; }
 .cal-tel-tuile-vide {
   height: 64px;
   display: flex;

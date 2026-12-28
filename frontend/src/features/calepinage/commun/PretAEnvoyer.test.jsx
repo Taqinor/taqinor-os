@@ -24,6 +24,7 @@ vi.mock('../../../api/calepinageApi', () => ({
   },
 }))
 
+vi.mock('../documents/premierePagePdf', () => ({ default: async () => 'data:image/png;base64,CCCC' }))
 import calepinageApi from '../../../api/calepinageApi'
 import { phraseSansTrou } from './phraseServie'
 import PretAEnvoyer from './PretAEnvoyer'
@@ -1689,5 +1690,37 @@ describe('« et N autres »', () => {
     screen.getByTestId('cal-pret-bons').scrollIntoView = amener
     fireEvent.click(lien)
     expect(amener).toHaveBeenCalled()
+  })
+})
+
+// L93 (ACAL1834) — dossier 773 : un PDF préparé en plus de 15 s était abandonné, et « Modèle de page » passait pour l'aperçu.
+describe('L93 (ACAL1834) — la première page arrive tard ; la ligne à régler et la pastille de la maquette', () => {
+  const CARTE = { cle: 'pose', vignette: 'plan_pose', titre: 'Plan de pose', description: '', source: 'sortie', apercu: 'pdf', disponible: true, entree: { format: 'PDF', disponible: true } }
+  it('l’attente se dit, puis la vraie page remplace le modèle, même après une minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let servirPdf
+      render(<MemoryRouter><ColonneDocuments calepinageId={9201} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []}
+        onTelecharger={() => {}} onApercu={() => {}} chargerPdf={() => new Promise((r) => { servirPdf = r })} /></MemoryRouter>)
+      expect(screen.getByText('La première page se prépare : elle remplacera ce modèle.')).toBeInTheDocument()
+      await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+      expect(screen.getByText('La première page se prépare : elle remplacera ce modèle.')).toBeInTheDocument()
+      await act(async () => { servirPdf(new Blob(['%PDF'])) })
+      expect(await screen.findByText('Aperçu de la première page')).toBeInTheDocument()
+      expect(screen.queryByText(/se prépare/)).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+  it('pastille d’un point à régler : une ligne de 22 px, le nom entier en info-bulle', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/55-etape-documents.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      publierLecturePret(9202, null, [{ code: 'terre_protections', etat: 'bloquant', libelle: 'Terre et protections', cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' } }])
+      render(<MemoryRouter><ColonneDocuments calepinageId={9202} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+      expect(getComputedStyle(screen.getByTestId('cal-docs-pastille-pose')).height).toBe('22px')
+      const geste = screen.getByTestId('cal-docs-lever')
+      expect([getComputedStyle(geste).whiteSpace, geste.title]).toEqual(['nowrap', 'Régler : Terre et protections'])
+    } finally { style.remove() }
   })
 })

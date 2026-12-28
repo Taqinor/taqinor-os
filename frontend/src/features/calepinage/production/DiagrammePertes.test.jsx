@@ -30,6 +30,7 @@ import PanneauProduction from './PanneauProduction'
 import { HAUTEUR_RESERVEE } from '../atelier/onglets'
 import CartePostesPertes, { DuSoleilAuReseau } from './CartePostesPertes'
 import ResultatIncomplet from './ResultatIncomplet'
+import { refusDejaDansLaListe } from './ResultatIncomplet.helpers'
 import ResultatAvantSimulation from './ResultatAvantSimulation'
 import ResultatHeros from './ResultatHeros'
 import { construireCascadeDetaillee } from './DiagrammePertes.helpers'
@@ -876,7 +877,7 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     // ouvrait le premier article venu, une batterie).
     monter(null)
     expect(screen.queryByRole('link', { name: 'Renseigner' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Choisir le panneau' }).getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
+    expect(screen.getAllByRole('link', { name: 'Choisir le panneau' })[0].getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
   })
 
   it('Q3 (ACAL700) — panneau retiré du catalogue : la ligne le dit et mène au choix du panneau, jamais « Renseigner » vers une fiche absente', async () => {
@@ -887,8 +888,23 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
       expect(await screen.findByText('Le panneau n’est plus au catalogue : sa fiche ne peut pas être complétée')).toBeInTheDocument()
       expect(lu).toHaveBeenCalledWith(1273)
       expect(screen.queryByRole('link', { name: 'Renseigner' })).toBeNull()
-      expect(screen.getByRole('link', { name: 'Choisir le panneau' }).getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
+      expect(screen.getAllByRole('link', { name: 'Choisir le panneau' })[0].getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
     } finally { lu.mockRestore() }
+  })
+
+  it('L93 (ACAL1833, dossier 981) — panneau retiré, deux lignes : la cause une fois ; le refus qui ne dit qu’elle n’a plus d’encadré', async () => {
+    const lu = vi.spyOn(stockApi, 'getProduit').mockRejectedValue({ response: { status: 404 } })
+    const ligne = (etape, cle) => ({ ...BORNE.cascade.a_renseigner.lignes[0], etape, libelle: etape, cle, nature: 'fiche_panneau', motif: undefined, cible: { produit_id: 1273, champ: cle } })
+    const a = { ...BORNE.cascade.a_renseigner, lignes: [ligne('thermique', 'temp_coeff_pmax_pct_c'), ligne('lid', 'lid_pct')] }
+    try {
+      rendreIncomplet(a)
+      expect(await screen.findAllByText(/n’est plus au catalogue/)).toHaveLength(1)
+      expect(screen.getByText('Même panneau, même raison')).toBeInTheDocument()
+    } finally { lu.mockRestore() }
+    const data = (motif) => ({ cascade: { a_renseigner: a }, conception_refusee: { champ: 'plans', motif, nature: 'alerte' } })
+    expect(refusDejaDansLaListe(data('Le moteur n’a pas pu recalculer cette conception : produit 1273 introuvable dans le catalogue.'), null)).toBe(true)
+    expect(refusDejaDansLaListe(data('Produit 99 introuvable dans le catalogue.'), null)).toBe(false)
+    expect(refusDejaDansLaListe(data('La tension dépasse la limite de l’onduleur.'), null)).toBe(false)
   })
 
   it('ACAL700 — la phrase du plafond s’accorde : « 1 perte n’est pas… », « 2 pertes ne sont pas… »', () => {
@@ -938,6 +954,7 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     expect(screen.getByTestId('acal700-plafond')).toHaveTextContent("C'est un plafond : 1 perte n'est pas encore comptée. Le chiffre réel sera plus bas.")
     expect([...screen.getByTestId('acal1833-manques').children].map((n) => n.textContent)).toEqual(['Chaleur des panneaux'])
     expect(screen.getByTestId('acal700-autres')).toHaveTextContent('1Chaleur des panneauxPerte manquante, dans le détail du calculVoir les étapes')
+    expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent(/^1 valeur vide$/)
     expect(screen.getByTestId('acal700-liste')).not.toHaveTextContent('et 1 autre')
     expect(screen.getByTestId('acal700-liste')).toHaveTextContent(/Facultatives.*Lumière faible/)
   })
@@ -947,7 +964,9 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     expect(a.lignes.length).toBeGreaterThan(0)
     // Les deux comptes servis : la barre dit les deux nombres du serveur.
     rendreIncomplet({ ...a, etapes_comptees: 4, etapes_a_compter: 21 })
-    expect(screen.getByTestId('acal700-progression')).toHaveTextContent('4 étapes sur 21')
+    expect(screen.getByTestId('acal700-progression')).toHaveTextContent('hors 14 facultatives vides4 étapes sur 7') // 21 servies, 3 pertes au socle
+    // L93 (ACAL1833) — autant de cases vides que de pertes qui manquent : « 9 sur 22 » en montrait 13 pour une seule perte.
+    expect(screen.getByTestId('acal700-progression').querySelectorAll('[data-fait="non"]')).toHaveLength(BORNE.production.total.socle_manquant.length)
     cleanup()
     // Un compte non servi, ou les deux : aucune barre, aucun « undefined » ni « NaN » à l'écran.
     for (const [comptees, aCompter] of [[4, null], [null, 21], [undefined, undefined]]) {

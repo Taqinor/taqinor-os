@@ -346,6 +346,8 @@ const PHONE_REPLI = '(max-width: 599px)'
 const BROUILLON = '.cal-brouillon-bandeau'
 const JAMAIS_REPLIEE = `[role="alert"], [data-testid="cal-conception-rapide"], [data-testid="acal-derive-repere"], ${BROUILLON}`
 const nomAlerte = (e) => e.dataset.alerteNom || (e.textContent ?? '').trim().slice(0, 40)
+// Le panneau (jamais l'onduleur ni la batterie) absent du catalogue.
+const RE_PANNEAU_ABSENT = /^(?!.*(?:onduleur|batterie)).*(?:panneau|module|produit)[^.]*(?:introuvable|ne figure plus|plus au catalogue|pas au catalogue)/is
 function useRepliAlertes(ref, deplie) {
   const [repli, setRepli] = useState({ n: 0, gardees: 0, noms: '', forme: undefined })
   const poser = useRef(null)
@@ -363,6 +365,10 @@ function useRepliAlertes(ref, deplie) {
         if (!ouvert && aRanger.includes(e)) e.setAttribute('data-repliee', '1')
         else e.removeAttribute('data-repliee')
       }
+      // L93 (ACAL1833) — « Produit 1273 introuvable » et « le module … ne figure plus dans le catalogue » disent la même absence :
+      // bande repliée, la ligne du module (qui porte le geste) la dit seule ; « En savoir plus » rend l'autre.
+      const module = bandeaux.find((e) => e.dataset.testid === 'cal-a-regler-module')
+      for (const e of bandeaux) e.toggleAttribute('data-doublon', !ouvert && Boolean(module) && e !== module && RE_PANNEAU_ABSENT.test(e.textContent ?? ''))
       const gardes = bandeaux.filter((e) => !aRanger.includes(e))
       const forme = !aRanger.length ? undefined : gardes.length !== 1 ? '1' : brouillon ? 'brouillon' : 'cote'
       const suite = { n: aRanger.length, gardees: gardes.length, noms: aRanger.map(nomAlerte).join(', '), forme }
