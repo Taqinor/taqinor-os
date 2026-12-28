@@ -113,3 +113,25 @@ Je NE demande PAS sa fusion : elle entre dans main par la PR finale de la fiche 
 signal contraire de l'aiguilleur. L'écart des 12 `motif` est levé : deux phrases répétées, rien d'inattendu
 (relevé de la fiche : `origin/l5-crm-fiche/reprise-notes`, `docs/audits/l5-crm-fiche/reprise/gel-a-blanc-suivi-3b.md`).
 Reste noté : `corps.file` de `POST sauter` garde les clés `veille_meme_touche` et `touche_suivante`.
+
+**Serveur 3b sauvegardé (21 h 45 UTC)** : `suivi/groupe3b` à cd0034f616, sans PR ; `suivi/l5s262-par-lead` à
+cc5690fa98 (sélecteur par fiche, 4 requêtes au lieu de 2). `suivi/groupe3b-formes` est en retard : la fiche régénère
+sur `suivi/groupe3b`. PAS PRÊT pour une PR. Le compte rendu complet (tableau par tâche, commits, toutes les phrases
+avant → après de L5S-269) est le dernier message de la session `session_011QAencTPhg2GG8rAVFcLyy` (21 h 45 UTC).
+- Joué sur la tête : huit gardes du dépôt à 0, flake8 vide, bandit 0, 115 tests du contrôle verts. NON joué : la suite
+  complète `apps.crm apps.parametres`, `ci_guards.py stage-names`, les tests écran, le fuzz d'API.
+- Finies et relues : L5S-071, 073, 075, 076, 202, 203, 238, 266, 268. Partielles : 070 (rang « remarque du
+  responsable » jamais servi), 262, 267, 269 (la route `journal` gardait « touche »). Finies NON relues : 074
+  (corrections), 271, 273, 274, 275, 277, 278. Sortie : 072. Pas commencée : 276.
+- À faire à la reprise, dans l'ordre : fusionner `origin/main` ; trancher puis appliquer les cinq décisions ; relecteur
+  neuf sur les commits non relus ; suite complète + gardes + bandit + tests écran ; goldens par la fiche (les six des
+  formes, plus `controle` (`corps.portee`), `journal`, et l'empreinte AST de `views`).
+- Mes décisions, à appliquer (aucune n'est appliquée) : (1) L5S-273 déborde sur cinq fichiers hors suivi
+  (`agent_actions.py`, `chatter_views.py`, `leads_socle.py`, `selectors_libelles.py`, `visites_views.py`) : les
+  RETIRER du lot (frontière) et en faire une demande à la fiche ; (2) L5S-266 : la note gardée dans `old_value`
+  survit à l'anonymisation d'un client : NE PAS livrer 266 tant que `dsr_provider.py` (pas à nous) ne l'efface pas,
+  demande à son propriétaire ; (3) et (4) refus 400 de `depuis`, `limite`, `curseur`, `compte` : à relire contre le
+  contrat avant de trancher ; (5) L5S-274, règle « clore la première étape ne sort plus la seconde de “Le client
+  nous attend” » : à confirmer contre la maquette et le cahier.
+- Test d'un autre propriétaire que 269 cassera : `frontend/e2e/acceptation/acvi2.spec.js:241` (attend « cadence de
+  reprise posée. », joué à la main seulement) : demande à faire à son propriétaire.
