@@ -22,7 +22,7 @@ import { Combobox } from '../../../../ui/Combobox'
 import BandeauDevisLie from './BandeauDevisLie'
 import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 import BarreProjet from './BarreProjet'
-import BoutonDevis from '../../BoutonDevis'
+import BoutonDevis, { ApercuResync } from '../../BoutonDevis'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
@@ -1792,5 +1792,20 @@ describe('ACAL1346 — au téléphone, la carte garde sa place sous le doigt qua
       fireEvent.pointerDown(container.querySelector('nav'))
       expect(corps.style.marginTop).toBe('')
     } finally { globalThis.ResizeObserver = avantRO; window.matchMedia = avantMQ }
+  })
+})
+
+describe('L94 (V3, ACAL935) — une quantité tapée à la main se corrige dans le devis', () => {
+  const refus = (detail) => ({ statut: 'brouillon', changements: [], refus_confirmation: { code: 'quantite_a_corriger', detail, bloquants: [], derogation_possible: false } })
+  const rendre = (apercu) => render(<MemoryRouter><ApercuResync apercu={apercu} calepinageId={7} devisId={42} onConfirmer={() => {}} onAnnuler={() => {}} /></MemoryRouter>)
+  it('le lien ouvre le devis en modification sur la ligne nommée par le refus, jamais l’étape Électrique', () => {
+    rendre(refus("Ce devis chiffre 10 panneaux, le calepinage en pose 23. La quantité de « Panneau d'essai 710 W » a été saisie à la main."))
+    const lien = screen.getByTestId('cal-devis-resync-regler')
+    expect(lien).toHaveTextContent('Corriger la quantité dans le devis')
+    expect(lien).toHaveAttribute('href', `/ventes/devis/nouveau?edit=42&ligne=${encodeURIComponent("Panneau d'essai 710 W")}`)
+  })
+  it('aucune ligne nommée : le devis seul', () => {
+    rendre(refus('Ce devis chiffre 10 panneaux.'))
+    expect(screen.getByTestId('cal-devis-resync-regler')).toHaveAttribute('href', '/ventes/devis/nouveau?edit=42')
   })
 })

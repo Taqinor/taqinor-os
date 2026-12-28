@@ -56,6 +56,12 @@ const DOMAINES_REGLES_A_LEUR_ONGLET = ['chaines']
 const ETAPE_DEROGEABLE = 'electrique'
 const etapeDuPoint = (p) => ETAPES.find((e) => e.cle === (p?.cible?.etape || etapeDeOnglet(p?.cible?.onglet)))?.libelle ?? null
 
+/** L94 (V3) — l'écran qui modifie le devis, sur la ligne que le refus NOMME (« La quantité de « X » … ») ; non nommée : l'écran seul. */
+function lienQuantite(devisId, detail) {
+  const ligne = /quantité de «\s*(.+?)\s*»/i.exec(detail ?? '')?.[1]
+  return `/ventes/devis/nouveau?edit=${devisId}${ligne ? `&ligne=${encodeURIComponent(ligne)}` : ''}`
+}
+
 function destinationRegler(calepinageId, b) {
   if (b?.cible?.onglet) return destinationManque(calepinageId, b)
   const domaine = domaineDuMotif(b?.code)
@@ -376,7 +382,7 @@ function lignesEtude(apercu) {
   }))
 }
 
-export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, calepinageId, peutDeroger = false }) {
+export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, calepinageId, devisId = null, peutDeroger = false }) {
   const lignes = lignesApercu(apercu)
   // Lot 69 — le refus que la confirmation opposerait (verdict électrique bloquant) est dit AVANT le clic : le bouton cède
   // la place à la phrase et au lien « Régler » ; l'approbateur garde le bouton (sa dérogation se saisit après).
@@ -384,10 +390,15 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, ca
   const refusAnnonce = annonce && !(peutDeroger && annonce.derogation_possible) ? annonce : null
   // Lot 69 (version2-duree) — la création en vol se DIT sur le bouton, qui ne se reclique pas.
   const creation = enCours && apercu?.statut === 'envoye'
+  // L94 (V3) — une quantité tapée à la main se corrige DANS LE DEVIS, sur sa ligne (contrat `quantite_a_corriger`), pas à une étape.
+  const quantiteACorriger = refusAnnonce?.code === 'quantite_a_corriger' && devisId != null ? lienQuantite(devisId, refusAnnonce.detail) : null
+  // L94 (V4) — la carte paraît sous le bouton, parfois des milliers de pixels plus bas : elle vient à l'écran dès qu'elle paraît.
+  const carte = useRef(null)
+  useEffect(() => { amenerDansLaVue(carte.current) }, [])
   const totaux = apercu?.totaux
   const avertissements = (apercu?.avertissements ?? []).filter((m) => typeof m === 'string' && m.trim())
   return (
-    <div className="border border-warning/40 bg-warning/10 p-3" data-testid="cal-devis-resync-apercu">
+    <div ref={carte} className="border border-warning/40 bg-warning/10 p-3" data-testid="cal-devis-resync-apercu">
       {avis && <p className="mb-2 text-sm text-foreground" role="status" data-testid="cal-devis-resync-avis">{avis}</p>}
       <p className="text-sm font-semibold text-foreground" role="alert" data-testid="cal-devis-resync-statut">
         {apercu?.reference ? `Devis ${apercu.reference} — ` : ''}{phraseStatutApercu(apercu)}
@@ -416,9 +427,9 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, ca
         <div className="mt-3 text-sm text-destructive" role="alert" data-testid="cal-devis-resync-refus">
           <p>{refusAnnonce.detail}</p>
           {(refusAnnonce.bloquants ?? []).map((b, i) => <p key={i} className="text-xs">{texteBloquant(b)}</p>)}
-          {calepinageId != null && <Link {...destinationRegler(calepinageId, refusAnnonce.bloquants?.[0])} data-testid="cal-devis-resync-regler"
+          {calepinageId != null && <Link {...(quantiteACorriger ? { to: quantiteACorriger } : destinationRegler(calepinageId, refusAnnonce.bloquants?.[0]))} data-testid="cal-devis-resync-regler"
             className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline">
-            {etapeDuPoint(refusAnnonce.bloquants?.[0]) ? `Régler dans ${etapeDuPoint(refusAnnonce.bloquants[0])}` : 'Régler'}
+            {quantiteACorriger ? 'Corriger la quantité dans le devis' : etapeDuPoint(refusAnnonce.bloquants?.[0]) ? `Régler dans ${etapeDuPoint(refusAnnonce.bloquants[0])}` : 'Régler'}
           </Link>}
         </div>
       )}
@@ -1493,7 +1504,7 @@ function BoutonDevisCalepinageRendu({
       {/* ACAL1320 — ce que la resynchronisation changera, DIT avant d'agir ; rien n'est écrit avant « Confirmer ». */}
       {apercuResync && (
         <ApercuResync apercu={apercuResync} avis={avisApercu} enCours={enCours}
-          calepinageId={calepinageId} peutDeroger={peutDeroger} onConfirmer={() => confirmerApercu()} onAnnuler={() => setApercuResync(null)} />
+          calepinageId={calepinageId} devisId={devisLie?.id} peutDeroger={peutDeroger} onConfirmer={() => confirmerApercu()} onAnnuler={() => setApercuResync(null)} />
       )}
       {versionEnCreation && (
         <p className="text-sm text-foreground" role="status" data-testid="cal-devis-creation-version">

@@ -1948,13 +1948,13 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
   })
 
   it('lot 69 — verdict bloquant annoncé par l’aperçu : phrase et « Régler » à la place du bouton ; « Annuler » ferme, rien envoyé', async () => {
-    const BLOQUE = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_verdict_bloquant')
+    const BLOQUE = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_verdict_bloquant'); const vue = (Element.prototype.scrollIntoView = vi.fn())
     calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: BLOQUE })
     rendre({ detail: { ...DETAIL, permissions: { ...DETAIL.permissions, peut_deroger: false } } })
     await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
     const carte = await screen.findByTestId('cal-devis-resync-apercu')
     expect(within(carte).getByTestId('cal-devis-resync-refus')).toHaveTextContent(BLOQUE.refus_confirmation.detail)
-    expect(within(carte).getByTestId('cal-devis-resync-regler')).toBeInTheDocument()
+    expect([within(carte).getByTestId('cal-devis-resync-regler').textContent, vue.mock.contexts.includes(carte)]).toEqual(['Régler dans Électrique', true]) // L94 (V4) — la carte est amenée à l'écran
     expect(within(carte).queryByTestId('cal-devis-resync-confirmer')).toBeNull()
     await userEvent.click(within(carte).getByTestId('cal-devis-resync-annuler'))
     expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
