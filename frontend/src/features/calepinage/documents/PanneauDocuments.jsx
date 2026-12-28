@@ -889,11 +889,11 @@ function PanneauDocumentsDuCalepinage({
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
     try {
       const reponse = await calepinageApi.calepinages.apercuDocument(
-        id, code, { langue: langueDe(entree) })
+        id, code, { langue: langueDe(entree) }, OPTIONS_TELECHARGEMENT)
       const url = URL.createObjectURL(new Blob([reponse.data], { type: 'text/html' }))
       window.open(url, '_blank', 'noopener')
     } catch (erreur) {
-      const details = await erreurDeTelechargement(erreur)
+      const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     }
   }
@@ -1259,7 +1259,7 @@ function PanneauDocumentsDuCalepinage({
       }}
       // ACAL1726 — la première page réelle d'une pièce à aperçu HTML : le MÊME appel que « Aperçu », lu sans erreur affichée.
       chargerHtml={(c) => calepinageApi.calepinages
-        .apercuDocument(id, c.code, { langue: langueDe(c.entree) }).then((r) => r.data)}
+        .apercuDocument(id, c.code, { langue: langueDe(c.entree) }, OPTIONS_TELECHARGEMENT).then((r) => r.data)}
       // ACAL1726 — la première page du VRAI PDF d'une pièce de `sorties/` : les mêmes octets que « Télécharger » ;
       // R52 — le schéma aussi (les octets de `sldPdf`, ceux de son « Télécharger ») : un refus du serveur laisse le
       // modèle de page, sans erreur à l'écran (l'aperçu n'est qu'un coup d'œil).

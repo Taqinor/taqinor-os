@@ -656,7 +656,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
 
     await waitFor(() => expect(ouvrir).toHaveBeenCalled())
     expect(calepinageApi.calepinages.apercuDocument)
-      .toHaveBeenCalledWith(1, 'rapport_etude', { langue: 'fr' })
+      .toHaveBeenCalledWith(1, 'rapport_etude', { langue: 'fr' }, OPTIONS_TELECHARGEMENT)
     fenetre.mockRestore()
     vi.unstubAllGlobals()
   })
@@ -1239,7 +1239,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')).toContain('width: min(304px, calc(100cqh / 1.414))') // la feuille suit la hauteur du cadre
     expect(cadre.getAttribute('sandbox')).toBe('') // aucun script du document servi ne s'exécute
     expect(screen.getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Aperçu de la première page')
-    expect(calepinageApi.calepinages.apercuDocument).toHaveBeenCalledWith(1, 'rapport_etude', { langue: expect.any(String) })
+    expect(calepinageApi.calepinages.apercuDocument).toHaveBeenCalledWith(1, 'rapport_etude', { langue: expect.any(String) }, OPTIONS_TELECHARGEMENT)
   })
 
   it('ACAL1726 : aperçu HTML refusé par le serveur — le modèle de page reste, jamais une feuille vide', async () => {
