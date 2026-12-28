@@ -238,6 +238,7 @@ export default function LigneSuivi(props) {
             key={montage}
             {...props} porteAncres={porteAncres}
             panneauAppelInitial={appel}
+            dansLigne
           />
         </ul>
       )}

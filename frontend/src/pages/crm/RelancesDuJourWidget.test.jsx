@@ -542,8 +542,7 @@ describe('RelancesDuJourWidget — le jour lu autour de minuit à Casablanca', (
     await ouvrirLaFile()
     const marques = screen.getAllByTestId('touche-en-avance')
     expect(marques).toHaveLength(1)
-    expect(marques[0].closest('[data-testid="relance-etape-row"]'))
-      .toHaveTextContent('Client Test du lendemain')
+    expect(marques[0].closest('[data-ligne]')).toHaveTextContent('Client Test du lendemain')
   })
 })
 

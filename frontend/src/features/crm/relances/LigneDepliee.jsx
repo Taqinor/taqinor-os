@@ -36,6 +36,7 @@ export default function LigneDepliee({ etape }) {
   const visite = typeEtape(etape).famille === 'Visite technique' ? null : jourMoisCasablanca(etape.visite_prevue_le)
   const raisons = [
     etape.lead_ne_plus_contacter && 'Ne plus contacter',
+    Number.isFinite(etape.lead_score) && `Score de qualité ${etape.lead_score}/100`,
     etape.nb_reports >= 1 && `Reporté ${etape.nb_reports} fois${origine ? `, prévu au départ le ${origine}` : ''}`,
     etape.devis_reference && <>Devis <bdi dir="ltr">{etape.devis_reference}</bdi></>,
     visite && <>Visite prévue le <bdi dir="ltr">{visite}</bdi></>,

@@ -161,6 +161,16 @@ describe('LigneSuivi — la ligne dépliée', () => {
     expect(bloc.textContent).not.toMatch(/TTC|DH|MAD/)
   })
 
+  it('le nom et la phrase ne sont écrits qu’UNE fois ; le score porte son libellé ; la fiche reste ouvrable', () => {
+    ouvrir({ lead_score: 68, lead_owner_nom: 'Compte A' })
+    expect(within(ligne()).getAllByText(ETAPE.lead_nom)).toHaveLength(1)
+    expect(within(ligne()).getAllByText(/Appel de suivi/)).toHaveLength(1)
+    expect(within(ligne()).queryByText('68')).not.toBeInTheDocument()
+    expect(within(ligne()).getByText('Score de qualité 68/100')).toBeInTheDocument()
+    expect(ligne()).toHaveTextContent('Compte A')
+    expect(within(ligne()).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/crm/leads?lead=10')
+  })
+
   it('numéro masqué ou « ne plus contacter » : aucun lien d’appel', () => {
     const bloc = ouvrir({ lead_ne_plus_contacter: true })
     expect(within(bloc).queryByRole('link')).not.toBeInTheDocument()
