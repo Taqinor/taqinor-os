@@ -554,8 +554,8 @@ test.describe('ACAL988 — gestes de carte à la souris (bureau)', () => {
       let depart = null
       const v = vMolette = await mesurerApres(page, clic, async () => {
         const c = await centreCarte(page)
-        depart = await defilement(page)
         const avantGeste = await page.locator('#rp9-map canvas').first().screenshot({ animations: 'disabled' })
+        depart = await defilement(page) // après la capture, qui peut elle-même faire défiler la page
         await page.mouse.move(c.x, c.y)
         await page.mouse.wheel(0, -500)
         await attendreCarteImmobile(page, avantGeste.toString('base64')) // fin de l'animation de zoom
@@ -633,8 +633,8 @@ test.describe('ACAL988 — gestes de carte au doigt (iPhone)', () => {
       let haut = null
       const v = await mesurerApres(page, taper, async () => {
         const c = await centreCarte(page)
-        haut = await defilement(page)
         const avantGeste = (await page.locator('#rp9-map canvas').first().screenshot({ animations: 'disabled' })).toString('base64')
+        haut = await defilement(page) // après la capture : elle fait elle-même défiler la page (8 px) avant le geste
         await doigts(page, [
           { de: { x: c.x - 40, y: c.y }, vers: { x: c.x - 40, y: c.y + 80 } },
           { de: { x: c.x + 40, y: c.y }, vers: { x: c.x + 40, y: c.y + 80 } },
@@ -746,6 +746,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         await (auDoigt ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
         await hautCarteStable(page)
         hauts.push(Math.round((await consigne.boundingBox()).y))
+        // L94 — l'alerte « Calcul de la conception du lead en cours. » part quand le serveur répond, à n'importe quel coin : ici, toujours après le premier.
+        if (hauts.length === 1) await page.evaluate(() => { document.querySelector('.cal-coque-alertes').style.display = 'none' })
       })
       await expect(page.locator('#rp9-finish')).toBeEnabled()
       await hautCarteStable(page)
@@ -1118,7 +1120,7 @@ test('ACAL988 — WebKit iPhone 13 : tap coin, « + » / « − », plein écran
     // y tracent ~35 000 km² et le serveur refuse le pan (ACAL2167, plus de 10 hectares) : c'était le 400 relevé sous WebKit.
     const base = await mesurerApres(page, taper, null, { site: true })
     expect(base.echelle, `geste « clic coin » (${WEBKIT}) : trois taps posent trois coins`).toBeGreaterThan(0)
-    expect(base.erreurs, `geste « clic coin » (${WEBKIT}) : aucun pageerror`).toEqual([])
+    expect(base.erreurs, `geste « clic coin » (${WEBKIT}) : aucun pageerror (observateurs en boucle : ${JSON.stringify(await page.evaluate(() => window.__boucleRO))})`).toEqual([])
     await gestePleinEcran(page, WEBKIT, (b) => b.tap())
     for (const [sens, classe, plusPetit] of [['+', 'maplibregl-ctrl-zoom-in', true], ['−', 'maplibregl-ctrl-zoom-out', false]]) {
       const v = await mesurerApres(page, taper, async () => {

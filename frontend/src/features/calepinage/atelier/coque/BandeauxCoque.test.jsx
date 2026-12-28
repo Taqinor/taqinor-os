@@ -1858,6 +1858,37 @@ describe('ACAL1346 — au téléphone, la carte garde sa place sous le doigt qua
   })
 })
 
+describe('L94 (ACAL2166 c4) — au bureau, la carte garde sa place pendant le tracé quand une alerte s’en va', () => {
+  it('68 px rendus en marge entre deux coins ; l’appui sur le rail ne la rend pas, le clic si ; le contour fermé la rend aussi', async () => {
+    const [avantRO, avantMQ] = [globalThis.ResizeObserver, window.matchMedia]
+    const rappels = []
+    globalThis.ResizeObserver = class { constructor(f) { rappels.push(f) } observe() {} unobserve() {} disconnect() {} }
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+    try {
+      const { container } = render(
+        <div className="cal-coque" data-expert="1"><BandeauAlertes><p>Calcul de la conception du lead en cours.</p></BandeauAlertes>
+          <div className="cal-coque-corps"><nav /><div id="rp9-studio-scene"><canvas /><p id="rp9-etat-vide" /></div></div></div>)
+      const corps = container.querySelector('.cal-coque-corps')
+      let haut = 156
+      corps.getBoundingClientRect = () => ({ top: haut + (parseFloat(corps.style.marginTop) || 0) })
+      const bouge = (px) => { haut = px; rappels.forEach((f) => f([])); return corps.style.marginTop }
+      expect(bouge(88), 'personne ne trace : rien n’est tenu').toBe('')
+      bouge(156)
+      fireEvent.pointerDown(container.querySelector('canvas'))
+      expect(bouge(88)).toBe('68px')
+      fireEvent.pointerDown(container.querySelector('nav'))
+      expect(corps.style.marginTop).toBe('68px')
+      fireEvent.click(container.querySelector('nav'))
+      expect(corps.style.marginTop).toBe('')
+      bouge(156)
+      fireEvent.pointerDown(container.querySelector('canvas'))
+      expect(bouge(88)).toBe('68px')
+      container.querySelector('#rp9-etat-vide').hidden = true
+      await waitFor(() => expect(corps.style.marginTop).toBe(''))
+    } finally { globalThis.ResizeObserver = avantRO; window.matchMedia = avantMQ }
+  })
+})
+
 describe('L94 (V3, ACAL935) — une quantité tapée à la main se corrige dans le devis', () => {
   const refus = (detail) => ({ statut: 'brouillon', changements: [], refus_confirmation: { code: 'quantite_a_corriger', detail, bloquants: [], derogation_possible: false } })
   const rendre = (apercu) => render(<MemoryRouter><ApercuResync apercu={apercu} calepinageId={7} devisId={42} onConfirmer={() => {}} onAnnuler={() => {}} /></MemoryRouter>)
