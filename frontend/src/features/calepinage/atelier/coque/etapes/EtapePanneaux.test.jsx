@@ -591,6 +591,11 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(facture).not.toHaveTextContent('6 panneaux')
     fireEvent.click(facture)
     expect(surInput).not.toHaveBeenCalled() // le besoin 6 est déjà la cible posée : rien à renvoyer, la pose reste 1
+    // E2 (ACAL1917) — le site porte aussi des panneaux sur un autre pan : le compte de la carte dit qu'il est celui de CE pan.
+    cleanup()
+    const pan = (id, label, count) => ({ id, label, vertices: [[0, 0], [10, 0], [10, 6]], geometry: { count, kwc: count * 0.71 } })
+    rendre({ builderApi: { serializeLayout: () => ({ activeAreaId: 'a1', zones: [pan('a1', 'Zone 1', 1), pan('a2', 'Zone 2', 5)] }) } })
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-facture')).toHaveTextContent('1 panneau · 0,71 kWc · ce pan · 6 cible'))
   })
 
   // ACAL1331 (D-ACAL-76) — calepinage vierge : le constructeur a posé la taille de la cible et l'a dite dans sa note ;
