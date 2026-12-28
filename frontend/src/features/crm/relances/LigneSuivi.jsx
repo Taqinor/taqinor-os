@@ -3,7 +3,7 @@ import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
 import SigneEtat from '../signes/SigneEtat'
 import RondPersonne from '../signes/RondPersonne'
-import { heureDue, heureTraite, lireBrouillon } from './brouillonTouche'
+import { heureDue, heureTraite, lireBrouillon, ecrireBrouillon, effacerBrouillon } from './brouillonTouche'
 import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
@@ -97,8 +97,27 @@ export default function LigneSuivi(props) {
   const [appel, setAppel] = useState(false)
   const [suite, setSuite] = useState([])
   const [annonce, setAnnonce] = useState('')
+  const [montage, setMontage] = useState(0)
   const dessous = useRef(null)
 
+  const ouvrir = (chemin = []) => { setOuvert(true); setSuite(chemin) }
+  // La saisie « Fait » mise de côté le temps d'ouvrir un AUTRE panneau.
+  const gardeeRef = useRef(null)
+  const rendreSaisie = () => {
+    if (gardeeRef.current && !lireBrouillon(etape.id)) ecrireBrouillon(etape.id, gardeeRef.current)
+  }
+  // Un geste ouvre toujours SON panneau : les panneaux sont remontés à neuf. Hors « Fait »,
+  // la saisie laissée est écartée le temps du clic (elle rouvrirait « Fait »), puis rendue.
+  const ouvrirPanneau = (chemin) => {
+    rendreSaisie()
+    gardeeRef.current = null
+    if (chemin[0] !== 'Fait') {
+      gardeeRef.current = lireBrouillon(etape.id)
+      effacerBrouillon(etape.id)
+    }
+    setMontage((n) => n + 1)
+    ouvrir(chemin)
+  }
   // Un geste presse, dans les panneaux ouverts sous la ligne, les boutons qui existent déjà :
   // mêmes gestionnaires, aucun envoi ajouté. Un bouton absent (verrou « à venir ») s'ignore.
   useEffect(() => {
@@ -106,18 +125,22 @@ export default function LigneSuivi(props) {
     const minuterie = setTimeout(() => {
       const bouton = [...(dessous.current?.querySelectorAll('button') ?? [])]
         .find((b) => b.textContent.trim().startsWith(suite[0]))
-      if (bouton && !bouton.disabled && bouton.getAttribute('aria-pressed') !== 'true') bouton.click()
+      const dejaChoisi = ['aria-pressed', 'aria-expanded'].some((a) => bouton?.getAttribute(a) === 'true')
+      if (bouton && !bouton.disabled && !dejaChoisi) bouton.click()
+      // Le dernier bouton pressé : le panneau voulu est ouvert, la saisie écartée est rendue.
+      if (suite.length === 1 && gardeeRef.current && !lireBrouillon(etape.id)) {
+        ecrireBrouillon(etape.id, gardeeRef.current)
+      }
       setSuite((s) => s.slice(1))
     }, 0)
     return () => clearTimeout(minuterie)
-  }, [suite])
+  }, [suite, etape.id])
 
   const actif = !readOnly && (!etape.statut || etape.statut === 'a_faire')
   const type = typeEtape(etape)
   const offre = actif ? catalogue(etape, type, props) : {}
   const { ligne, menu, remplaces } = gestesDeLigne(etape, (code) => Boolean(offre[code]), type)
 
-  const ouvrir = (chemin = []) => { setOuvert(true); setSuite(chemin) }
   const apresContact = () => {
     if (remplaces.length) setAnnonce(`${remplaces.map((c) => offre[c].libelle).join(', ')} : sous Plus`)
   }
@@ -132,10 +155,10 @@ export default function LigneSuivi(props) {
       // Sans numéro, la ligne s'ouvre et dit pourquoi.
       if (etape.lead_whatsapp || etape.lead_telephone) onOuvrirMessage(etape)
       else ouvrir()
-    } else if (code === 'email') ouvrir([offre.email.libelle])
-    else if (code === 'reporter') ouvrir([offre.reporter.libelle])
+    } else if (code === 'email') ouvrirPanneau([offre.email.libelle])
+    else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
     else if (code === 'passer') ouvrir([PARCOURS.gestes.find((g) => g.id === 'sauter').label])
-    else ouvrir(['Fait', ...offre[code].chemin])
+    else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
 
   // La disposition sait qu'une ligne est ouverte, et lui demande son appel.
@@ -156,7 +179,7 @@ export default function LigneSuivi(props) {
             {etape.exemple && !ouvert && <span className="cs-ligne__exemple">Exemple</span>}
             <Quand etape={etape} />
           </div>
-          <button type="button" className="cs-ligne__phrase" aria-expanded={ouvert} onClick={() => { setSuite([]); setAppel(false); setOuvert((v) => !v) }}>
+          <button type="button" className="cs-ligne__phrase" aria-expanded={ouvert} onClick={() => { rendreSaisie(); setSuite([]); setAppel(false); setOuvert((v) => !v) }}>
             {etape.libelle}
           </button>
         </div>
@@ -192,6 +215,7 @@ export default function LigneSuivi(props) {
       {ouvert && (
         <ul className="cs-ligne__dessous" data-dessous ref={dessous}>
           <RelanceEtapeRow
+            key={montage}
             {...props} porteAncres={porteAncres}
             panneauAppelInitial={appel}
           />

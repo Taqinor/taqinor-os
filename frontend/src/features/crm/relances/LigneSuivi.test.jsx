@@ -154,3 +154,24 @@ describe('LigneSuivi — l’arabe reste isolé', () => {
     expect(within(screen.getByTestId('ligne-depliee')).getByRole('link')).toHaveAttribute('dir', 'ltr')
   })
 })
+
+const bouton = (nom) => screen.getByRole('button', { name: nom })
+const phraseDeLigne = () => bouton('Appel de suivi')
+
+describe('LigneSuivi — le geste cliqué ouvre son propre panneau', () => {
+  afterEach(() => { window.sessionStorage.clear() })
+
+  it('« Reporter » après une saisie laissée : le panneau de report, et la saisie reste gardée', async () => {
+    monter({ id: 41 })
+    fireEvent.click(bouton('Client joint'))
+    fireEvent.change(await screen.findByPlaceholderText('Note (optionnelle)'), { target: { value: 'Rappeler après la facture' } })
+    fireEvent.click(phraseDeLigne())
+    fireEvent.click(bouton('Reporter'))
+    expect(await screen.findByLabelText('Reporter au')).toBeInTheDocument()
+    // Refermer le report puis la ligne : la saisie du « Fait » revient telle quelle.
+    fireEvent.click(bouton('Annuler'))
+    fireEvent.click(phraseDeLigne())
+    fireEvent.click(phraseDeLigne())
+    expect(screen.getByPlaceholderText('Note (optionnelle)')).toHaveValue('Rappeler après la facture')
+  })
+})
