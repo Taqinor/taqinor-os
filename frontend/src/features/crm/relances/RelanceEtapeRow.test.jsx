@@ -329,7 +329,7 @@ describe('CAD84 RelanceEtapeRow — une question qui ne présume pas le canal', 
     ouvrirFait({ ...ETAPE_APRES_DEVIS, message_ouvert_le: null })
     const question = screen.getByTestId('confirmer-sans-ouverture')
     expect(question).toHaveTextContent(
-      'Vous n’avez pas ouvert de message WhatsApp pour cette touche — c’est normal si vous avez appelé à la place.')
+      'Vous n’avez pas ouvert de message WhatsApp pour cette étape — c’est normal si vous avez appelé à la place.')
     expect(question).not.toHaveTextContent(/marquer faite sans avoir ouvert/)
   })
 
@@ -738,7 +738,7 @@ describe('CAD26 RelanceEtapeRow — décaler ou mettre en veille', () => {
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
       ETAPE_APPEL.id, { rappel_le: '2026-10-14', rappel_heure: '09:00', mode: 'veille' }))
     await waitFor(() => expect(toastInfo).toHaveBeenCalledWith(
-      'Dossier en veille : la cadence reprendra à cette même touche.'))
+      'Dossier en veille : le suivi reprendra à cette même étape.'))
   })
 
   // CAD27 — une date passée est REFUSÉE par l'écran (champ borné, message qui
@@ -1481,5 +1481,35 @@ describe('RelanceEtapeRow — la saisie « Fait » se retrouve après fermeture 
     monterEtape(decision)
     expect(screen.getByLabelText('Frein principal (obligatoire)')).toHaveValue('prix')
     expect(screen.getByRole('checkbox', { name: /ne parle que darija/ })).toBeChecked()
+  })
+
+  it('stockage refusé par le navigateur : la saisie reste à l’écran et l’envoi part', async () => {
+    const refus = () => { throw new DOMException('refusé', 'SecurityError') }
+    const espions = ['getItem', 'setItem', 'removeItem']
+      .map((nom) => vi.spyOn(Storage.prototype, nom).mockImplementation(refus))
+    const avis = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const onFait = vi.fn(() => Promise.resolve({}))
+      monterLigne(onFait)
+      fireEvent.click(bouton(/^Fait$/))
+      cliquerDans('Plus tard…', 'À rappeler le…')
+      fireEvent.change(screen.getByLabelText('Rappeler le'), { target: { value: '2027-02-25' } })
+      expect(screen.getByLabelText('Rappeler le')).toHaveValue('2027-02-25')
+      fireEvent.click(bouton('Confirmer'))
+      await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_APPEL.id,
+        expect.objectContaining({ outcome: 'rappel', rappel_le: '2027-02-25' })))
+      for (const espion of espions) expect(espion).toHaveBeenCalled()
+    } finally {
+      espions.forEach((espion) => espion.mockRestore())
+      avis.mockRestore()
+    }
+  })
+})
+
+describe('L5S-228 RelanceEtapeRow — le retard sans badge de statut (file du jour)', () => {
+  it('dit « En retard » une seule fois, sans « maintenant »', () => {
+    render(<RelanceEtapeRow etape={{ ...ETAPE_APPEL, overdue: true, due_at: '2020-01-06T09:00:00Z' }}
+      onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
+    expect(screen.getAllByText(/En retard/).map((n) => n.textContent)).toEqual(['En retard'])
   })
 })

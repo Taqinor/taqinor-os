@@ -11,7 +11,7 @@ import { GLISSEMENT_DU_PLAN } from './envoiFait'
 
 // SUIVI-BLOCAGE — dite dans le panneau « Fait » d'une touche À VENIR : c'est
 // ce que fait le serveur (`services.touche_traitee_en_avance`, CAD44).
-const REPONSE_EN_AVANCE = 'Touche à venir : la réponse est enregistrée à la '
+const REPONSE_EN_AVANCE = 'Étape à venir : la réponse est enregistrée à la '
   + 'date d’aujourd’hui (« traitée en avance ») — le reste du suivi garde ses dates.'
 
 export default function PanneauFait({

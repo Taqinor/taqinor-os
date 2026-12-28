@@ -48,7 +48,7 @@ describe('MRY29 KpiRelancesPanel', () => {
     await screen.findByText('Médiane (min ouvrées)')
     // Médiane (min ouvrées) et compteurs bruts, tels quels.
     expect(metricValue('Médiane (min ouvrées)')).toBe(String(CONTACT.mediane_minutes_ouvrees))
-    expect(metricValue('Cadences complètes')).toBe(String(CADENCES.cadences_completes))
+    expect(metricValue('Relances complètes')).toBe(String(CADENCES.cadences_completes))
     expect(metricValue('Devis envoyés')).toBe(String(CADENCES.devis_envoyes))
   })
 
@@ -93,7 +93,7 @@ describe('MRY29 KpiRelancesPanel', () => {
     crmApi.getKpiPremierContact.mockRejectedValueOnce(new Error('boom'))
     render(<KpiRelancesPanel />)
     expect(await screen.findByRole('alert'))
-      .toHaveTextContent('Les chiffres de premier contact et de cadences n’ont pas pu être chargés.')
+      .toHaveTextContent('Les chiffres de premier contact et de relances n’ont pas pu être chargés.')
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('Médiane (min ouvrées)')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

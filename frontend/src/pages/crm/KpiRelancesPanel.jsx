@@ -72,10 +72,10 @@ export default function KpiRelancesPanel() {
       <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
         <div>
           <CardTitle className="flex items-center gap-2">
-            <Target className="h-4 w-4" /> Premier contact &amp; cadences
+            <Target className="h-4 w-4" /> Premier contact &amp; relances
           </CardTitle>
           <CardDescription>
-            Objectif « rappelé en moins de {objectif ?? '—'} min ouvrées » et bilan des cadences.
+            Objectif « rappelé en moins de {objectif ?? '—'} min ouvrées » et bilan des relances.
           </CardDescription>
         </div>
         <Select value={jours} onValueChange={setJours}>
@@ -90,7 +90,7 @@ export default function KpiRelancesPanel() {
           <Spinner />
         ) : erreur ? (
           <BlocPanne onReessayer={() => setTentative((n) => n + 1)}>
-            Les chiffres de premier contact et de cadences n’ont pas pu être chargés.
+            Les chiffres de premier contact et de relances n’ont pas pu être chargés.
           </BlocPanne>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -102,7 +102,7 @@ export default function KpiRelancesPanel() {
               hint={contact ? `sur ${contact.nb_nuit} lead(s) de nuit` : undefined}
             />
             <Metric label="Joints sous 5 j ouvrés" value={pct(cadences?.joints_sous_5j_pct)} />
-            <Metric label="Cadences complètes" value={dash(cadences?.cadences_completes)} />
+            <Metric label="Relances complètes" value={dash(cadences?.cadences_completes)} />
             <Metric label="Arrêtées (joint)" value={dash(cadences?.cadences_arretees_joint)} />
             <Metric label="Perdus avec motif" value={pct(cadences?.perdus_avec_motif_pct)} />
             <Metric label="Signatures" value={dash(cadences?.signatures)} />

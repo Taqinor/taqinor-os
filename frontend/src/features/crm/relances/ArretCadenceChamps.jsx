@@ -13,7 +13,7 @@ export default function ArretCadenceChamps({
         type="button" size="sm" variant="outline" disabled={busy}
         onClick={onOuvrir}
       >
-        Arrêter la cadence
+        Arrêter le suivi
       </Button>
     )
   }

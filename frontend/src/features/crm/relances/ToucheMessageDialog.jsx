@@ -169,8 +169,8 @@ export default function ToucheMessageDialog({
       // touche : le clic est journalisé, la touche reste à faire jusqu'à la
       // réponse du client (questions « Fait »).
       toast.success(vocal
-        ? 'Conversation ouverte : enregistrez la note vocale — la touche reste à faire : marquez « Fait » après la réponse du client.'
-        : 'WhatsApp ouvert — la touche reste à faire : marquez « Fait » après la réponse du client.')
+        ? 'Conversation ouverte : enregistrez la note vocale — l’étape reste à faire : marquez « Fait » après la réponse du client.'
+        : 'WhatsApp ouvert — l’étape reste à faire : marquez « Fait » après la réponse du client.')
       onSent?.(etape.id, r?.data)
       onOpenChange(false)
     } catch {
@@ -197,7 +197,7 @@ export default function ToucheMessageDialog({
         )}
         {toucheAppel && (
           <p className="text-xs text-muted-foreground" data-testid="touche-appel-dialogue">
-            Touche d’appel : ce texte est le script à lire au téléphone — le panneau
+            Étape d’appel : ce texte est le script à lire au téléphone — le panneau
             « Script d’appel » de la ligne l’affiche sans rien journaliser. « Ouvrir
             WhatsApp » l’envoie par écrit à la place, et cette ouverture est journalisée.
           </p>
@@ -247,7 +247,7 @@ export default function ToucheMessageDialog({
                 role="status" data-testid="preuve-manquante"
               >
                 <p className="font-medium">
-                  Aucune réalisation publiée : choisissez-en une ou passez cette touche.
+                  Aucune réalisation publiée : choisissez-en une ou passez cette étape.
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Ce message montre une installation comparable RÉELLE ; sans catalogue il se

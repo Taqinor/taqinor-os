@@ -170,40 +170,61 @@ const SEUIL_ECHUES_DEFAUT = 7
 // CAD99 — la liste des dossiers dont la cadence est ÉCHUE et que personne n'a
 // clos (moitié écran de CAD75). LECTURE SEULE : chaque ligne ouvre la fiche
 // du lead, où la décision humaine se prend — aucun bouton de clôture ici
-// (garde-fou de la tâche). Absente quand le serveur ne renvoie rien.
+// (garde-fou de la tâche). Absente quand le serveur ne renvoie rien. Une
+// lecture ratée ne vide jamais la liste : elle se dit et se relance.
 function CadencesEchues({ navigate }) {
   const [seuil, setSeuil] = useState(SEUIL_ECHUES_DEFAUT)
   const [lignes, setLignes] = useState([])
   const [ouvert, setOuvert] = useState(false)
+  const [erreur, setErreur] = useState(false)
+  // Le seuil et l'heure des lignes à l'écran (dernière lecture réussie).
+  const [reussite, setReussite] = useState(null)
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     let active = true
     // Garde défensive (même motif que CAD117) : les suites existantes
     // mockent `crmApi` sans `getCadencesEchues` — la section se tait.
-    const requete = typeof crmApi.getCadencesEchues === 'function'
-      ? crmApi.getCadencesEchues({ jours: seuil })
-      : Promise.reject(new Error('getCadencesEchues indisponible'))
-    requete
-      .then((r) => { if (active) setLignes(r.data?.results ?? []) })
-      .catch(() => { if (active) setLignes([]) })
+    if (typeof crmApi.getCadencesEchues !== 'function') return undefined
+    crmApi.getCadencesEchues({ jours: seuil })
+      .then((r) => {
+        if (!active) return
+        setErreur(false)
+        setLignes(r.data?.results ?? [])
+        setReussite({ seuil, instant: new Date().toISOString() })
+      })
+      .catch(() => { if (active) setErreur(true) })
     return () => { active = false }
-  }, [seuil])
+  }, [seuil, essai])
 
-  if (lignes.length === 0) return null
+  const panne = erreur && (
+    <BlocPanne
+      role={reussite ? 'status' : 'alert'} className="mb-2" data-testid="echues-panne"
+      onReessayer={() => setEssai((n) => n + 1)}
+    >
+      {reussite
+        ? `Pas à jour — le serveur n’a pas répondu. Suivis à clore à jour à ${heureCasa(reussite.instant)?.replace(':', ' h ')}`
+          + `${reussite.seuil === seuil ? '' : `, en retard de plus de ${reussite.seuil} j`}.`
+        : 'La liste des suivis à clore n’a pas pu être chargée.'}
+    </BlocPanne>
+  )
+
+  if (lignes.length === 0) return panne || null
   return (
     <div className="mb-3" data-testid="cad99-cadences-echues">
+      {panne}
       <button
         type="button"
         className="text-xs font-medium text-warning hover:underline"
         aria-expanded={ouvert}
         onClick={() => setOuvert((o) => !o)}
       >
-        {lignes.length} cadence{lignes.length > 1 ? 's' : ''} échue{lignes.length > 1 ? 's' : ''} à clore
+        {lignes.length} suivi{lignes.length > 1 ? 's' : ''} échu{lignes.length > 1 ? 's' : ''} à clore
       </button>
       {ouvert && (
         <div className="mt-1.5 flex flex-col gap-1.5">
           <label className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            Dernière touche en retard de plus de
+            Dernière étape en retard de plus de
             <Input
               type="number" min={0} step="1" className="w-16"
               aria-label="Retard de plus de (jours)"
@@ -357,7 +378,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
             <p className="text-sm text-foreground">{VIDE_SCOPE[scope]}</p>
             {scope === 'all' && (
               <p className="text-xs text-muted-foreground">
-                Les cadences démarrent seules à l&apos;arrivée d&apos;un lead.
+                Les suivis démarrent seuls à l&apos;arrivée d&apos;un lead.
               </p>
             )}
             {/* État vide UTILE : la suite de la journée est un clic, avec son compteur. */}
