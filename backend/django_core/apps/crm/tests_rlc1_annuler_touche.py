@@ -32,8 +32,13 @@ from apps.crm.cadence_touche import (
     annuler_touche_relance,
     marquer_etape_relance,
 )
+from apps.crm.cadence_filet import retirer_chaine_apres_acceptation
 from apps.crm.cadence_plan import initialiser_plan_relance
-from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE
+from apps.crm.cadence_reperes import (
+    FILET_JOINT_LIBELLE,
+    LIBELLE_CONFIRMER_SIGNATURE,
+    LIBELLE_RELANCE_ACOMPTE,
+)
 from apps.crm.serializers_cadence import RelanceEtapeSerializer
 from apps.parametres.models import CompanyProfile
 
@@ -566,6 +571,47 @@ class CinqAnnulationsAVenirTests(CinqAnnulationsTests):
         with self.assertRaises(AnnulationToucheRefusee) as capture:
             self._annuler(un)
         self.assertIn('a déjà été traitée', capture.exception.message)
+
+
+class ResteApresAnnulationTests(_Base):
+    """L5S-060 — ni issue sur l'étape rouverte, ni étape retirée sans date."""
+
+    slug = 'rlc1-reste'
+
+    def _chaine(self):
+        return [RelanceEtape.objects.create(
+            company=self.company, lead=self.lead, cadence='generique',
+            ordre=rang, canal='appel', libelle=libelle,
+            due_date=LUNDI_PASSE.date(), due_at=LUNDI_PASSE)
+            for rang, libelle in enumerate(
+                (LIBELLE_CONFIRMER_SIGNATURE, LIBELLE_RELANCE_ACOMPTE), 1)]
+
+    def test_letape_rouverte_ne_garde_pas_son_issue(self):
+        etape = self.etapes[0]
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
+
+        annuler_touche_relance(etape, self.acteur)
+
+        etape.refresh_from_db()
+        self.assertEqual(etape.outcome, '')
+
+    def test_les_etapes_retirees_sont_datees_et_restent_retirees(self):
+        chaine = self._chaine()
+        etape = self.etapes[0]
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
+        avant = timezone.now()
+
+        self.assertEqual(
+            retirer_chaine_apres_acceptation(self.lead.pk, self.company), 2)
+        # Annuler un AUTRE geste de la même minute ne les rouvre pas.
+        annuler_touche_relance(etape, self.acteur)
+
+        for retiree in chaine:
+            retiree.refresh_from_db()
+            self.assertEqual(retiree.statut, RelanceEtape.Statut.ANNULEE)
+            self.assertGreaterEqual(retiree.traite_le, avant)
 
 
 class ApiAnnulerTests(_Base):

@@ -677,7 +677,7 @@ def annuler_touche_relance(etape, user):
 
     La touche redevient ``a_faire`` à SON échéance d'origine (``due_at``/
     ``due_date`` n'ont jamais bougé — seuls statut, note et traçabilité de
-    clôture sont retirés), et les effets automatiques de son issue sont défaits
+    clôture et l'issue saisie sont retirés), et les effets automatiques de son issue sont défaits
     dans la mesure où le code les prouve défaisables :
 
       * les touches ANNULÉES par l'arrêt de cadence que cette issue a
@@ -697,6 +697,8 @@ def annuler_touche_relance(etape, user):
     pas une prise de contact ; le nom de l'auteur vit dans le texte) qui dit
     qui a annulé et ce qui a été défait. Renvoie la touche remise à faire."""
     from django.db import transaction
+
+    from .cadence_filet import q_chaine_retiree
 
     effets = _EffetsCloture(etape)
     motif = motif_non_annulable(etape, effets)
@@ -733,13 +735,16 @@ def annuler_touche_relance(etape, user):
         restaurees = lead.relance_etapes.filter(
             statut=RelanceEtape.Statut.ANNULEE,
             traite_le__gte=debut, traite_le__lte=fin,
-        ).update(statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
+        ).exclude(q_chaine_retiree()).update(
+            statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
         libelle = (etape.libelle or '').strip() or etape.get_canal_display()
         etape.statut = RelanceEtape.Statut.A_FAIRE
         etape.note = ''
+        etape.outcome = ''
         etape.traite_par = None
         etape.traite_le = None
-        etape.save(update_fields=['statut', 'note', 'traite_par', 'traite_le'])
+        etape.save(update_fields=['statut', 'note', 'outcome', 'traite_par',
+                                  'traite_le'])
         # ACRM37 — LE recalage unique de la file.
         _recaler_file(lead, user)
         # JAMAIS un prénom en dur : l'auteur vient de la variable `user`.

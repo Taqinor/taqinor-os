@@ -1018,6 +1018,19 @@ def _q_chaine_ouverte():
              libelle__in=(LIBELLE_CONFIRMER_SIGNATURE, LIBELLE_RELANCE_ACOMPTE))
 
 
+#: L5S-060 — les motifs que le retrait de la chaîne écrit en note.
+_MOTIFS_CHAINE_RETIREE = ('acceptation annulée', 'acompte reçu')
+
+
+def q_chaine_retiree():
+    """Les touches de la chaîne retirées pour l'un de ces motifs : aucun
+    « Annuler » d'une autre touche ne les rouvre."""
+    from django.db.models import Q
+
+    return Q(cadence='generique', cle='', note__in=_MOTIFS_CHAINE_RETIREE,
+             libelle__in=(LIBELLE_CONFIRMER_SIGNATURE, LIBELLE_RELANCE_ACOMPTE))
+
+
 def retirer_chaine_apres_acceptation(lead_id, company, motif='acceptation annulée'):
     """CADV36 — l'acceptation est annulée (CADV112 : l'acompte est reçu) : ses deux
     touches n'ont plus d'objet, la file pointe la suivante."""
@@ -1025,7 +1038,8 @@ def retirer_chaine_apres_acceptation(lead_id, company, motif='acceptation annul�
     if lead is None:
         return 0
     annulees = lead.relance_etapes.filter(_q_chaine_ouverte()).update(
-        statut=RelanceEtape.Statut.ANNULEE, note=motif)
+        statut=RelanceEtape.Statut.ANNULEE, note=motif,
+        traite_le=timezone.now())
     if annulees:
         _recaler_file(lead, None)
     return annulees
