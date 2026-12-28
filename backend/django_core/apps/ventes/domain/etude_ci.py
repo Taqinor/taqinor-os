@@ -870,7 +870,7 @@ def _borne_toit(res, devis, module, alertes):
             logger.warning('CIQ118 — contenance du devis illisible', exc_info=True)
             nb = None
         if nb:
-            return {'kwc': round(nb * pmax / 1000.0, 2),
+            return {'kwc': round(nb * pmax / 1000.0, 3),  # trois décimales : à deux, 9 × 715 Wc n'en portait que 8
                     'source': 'contenance mesurée du calepinage du devis (%d panneaux)' % nb}
     surface = _num(res.valeur('surface_utile_m2'))
     if surface is None:
@@ -901,7 +901,7 @@ def _borne_toit(res, devis, module, alertes):
     if pose_estimee:
         source = ('surface utile déclarée (%g m²), pose estimée « %s » — estimation, à '
                   'confirmer au calepinage/visite' % (surface, mode_pose))
-    borne = {'kwc': round(float(resultat['kwc']), 2), 'source': source}
+    borne = {'kwc': round(float(resultat['kwc']), 3), 'source': source}
     if not bascule_rasante_admissible({'type_pose': mode_pose, 'pente_deg': pente}):
         return borne
     if devis is not None and not regles_au_moins(devis, REGLES_CORRIGEES_2710):
@@ -918,7 +918,7 @@ def _borne_toit(res, devis, module, alertes):
         puissance_module_wc=pmax, pose_rasante=True)
     if rasante.get('kwc') is None:
         return borne
-    kwc_30, kwc_10 = borne['kwc'], round(float(rasante['kwc']), 2)
+    kwc_30, kwc_10 = borne['kwc'], round(float(rasante['kwc']), 3)
     borne.update({
         'kwc': max(kwc_30, kwc_10), 'kwc_30': kwc_30, 'kwc_10': kwc_10, 'surface_m2': surface,
         'source_30': ('tables à %g° sur la surface déclarée (défaut toit plat, décision fondateur du %s)'
@@ -1250,9 +1250,11 @@ def _taille_en_panneaux_entiers(taille, module, hypotheses):
     pmax = _num((module or {}).get('pmax_wc'))
     if not kwc or kwc <= 0 or not pmax or pmax <= 0:
         return taille
-    nb = int(math.ceil(kwc * 1000.0 / pmax - 1e-9))
+    # ACAL2147 — une taille à DEUX décimales vaut à 5 W près : 71 × 715 Wc (50,765 kWc) rangés 50,77 comptaient 72
+    # panneaux, et l'étude imprimait la production et les économies d'un panneau de trop.
+    nb = max(1, int(math.ceil((kwc * 1000.0 - 5.0) / pmax - 1e-9)))
     pose = round(nb * pmax / 1000.0, 6)
-    if abs(pose - kwc) > 1e-9:
+    if abs(pose - kwc) > 0.0051:
         hypotheses.append({
             'cle': 'taille_panneaux_entiers', 'valeur': pose, 'statut': 'declare',
             'source': '%d panneaux de %g Wc pour la taille saisie de %g kWc' % (nb, pmax, kwc)})
@@ -1920,6 +1922,7 @@ def _option_avec_du_devis(devis, catalogue, kwc_avec, kwc_sans):
     lignes = list(devis.lignes.all())
     # ADEV160 — le devis lui-même (le contexte des lignes, ``etudes_lignes.
     # DevisAuxLignes`` compris) : jamais relu par ``ligne.devis``.
+    kwc_avec = _taille_en_panneaux_entiers(kwc_avec, catalogue['module'], [])  # ACAL2147 : panneaux entiers
     imposee = option_imposee_des_lignes(lignes, catalogue, kwc_avec, devis=devis)
     string = {o['produit'] for o in catalogue['onduleurs']}
     mono = imposee is not None and not kwc_sans and not any(
