@@ -157,7 +157,7 @@ export default function LigneSuivi(props) {
       else ouvrir()
     } else if (code === 'email') ouvrirPanneau([offre.email.libelle])
     else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
-    else if (code === 'passer') ouvrir([PARCOURS.gestes.find((g) => g.id === 'sauter').label])
+    else if (code === 'passer') ouvrirPanneau([PARCOURS.gestes.find((g) => g.id === 'sauter').label])
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
 

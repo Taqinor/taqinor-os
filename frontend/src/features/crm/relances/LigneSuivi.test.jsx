@@ -174,4 +174,15 @@ describe('LigneSuivi — le geste cliqué ouvre son propre panneau', () => {
     fireEvent.click(phraseDeLigne())
     expect(screen.getByPlaceholderText('Note (optionnelle)')).toHaveValue('Rappeler après la facture')
   })
+
+  it('« Passer » depuis « ⋯ » remplace le panneau de report déjà ouvert', async () => {
+    monter({ id: 42 })
+    fireEvent.click(bouton('Reporter'))
+    expect(await screen.findByLabelText('Reporter au')).toBeInTheDocument()
+    fireEvent.click(bouton(`Plus de gestes pour ${ETAPE.lead_nom}`))
+    fireEvent.click(bouton('Passer'))
+    await waitFor(() => expect(screen.queryByLabelText('Reporter au')).not.toBeInTheDocument())
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmer' }))
+    expect(gestes.onSauter).toHaveBeenCalledWith(42, '')
+  })
 })
