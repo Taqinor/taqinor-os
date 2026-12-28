@@ -1277,11 +1277,16 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         masques = self.PII_FIELDS if self._pii_masked() else ()
         changes = []
         for champ in self.initial_data:
-            if champ == 'lock_version' or champ not in actuel:
+            # Un client peut renvoyer la fiche ENTIÈRE : ``actuel`` porte aussi
+            # des clés calculées (``avertissements``) ou en lecture seule.
+            if (champ == 'lock_version' or champ not in actuel
+                    or champ not in self.fields):
                 continue
+            # Un champ masqué est en lecture seule pour ce compte : listé quand
+            # même (ci-dessus), jamais comparé.
             if champ not in masques:
                 field = self.fields[champ]
-                if field.source not in self.validated_data:
+                if field.read_only or field.source not in self.validated_data:
                     continue
                 voulu = self.validated_data[field.source]
                 if voulu is not None:

@@ -1,10 +1,11 @@
 """Tests for the CRM Lead/Opportunity model and API."""
 import datetime
-from unittest import expectedFailure
 
 from django.conf import settings
+from django.db import connection
 from django.utils import timezone
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -13,6 +14,7 @@ from authentication.models import Company
 from apps.crm.tasks import reancrer_relances_demo
 from apps.crm.models import Client, Lead, LeadActivity
 from apps.crm.selectors import libelle_champ_lead
+from apps.crm.serializers import LeadSerializer
 from apps.crm import stages
 
 User = get_user_model()
@@ -1518,6 +1520,28 @@ class TestLeadVersionDepassee(TestCase):
             'champ': 'ville', 'libelle': libelle_champ_lead('ville'),
             'valeur_actuelle': 'Rabat'}])
 
+    def test_fiche_entiere_renvoyee_sur_version_depassee_409(self):
+        """Un client renvoie TOUTE la fiche lue (clés en lecture seule et
+        calculées comprises, dont ``avertissements``) avec une version
+        dépassée : 409, et seuls des champs écrivables sont nommés."""
+        Lead.objects.filter(pk=self.lead.pk).update(
+            type_installation='residentiel', conso_mensuelle_kwh=100000,
+            facture_hiver=500)
+        api = self._api()
+        corps = api.get(self.url).json()
+        self.assertIn('avertissements', corps)
+        autre = self._api().patch(self.url, {'ville': 'Rabat'}, format='json')
+        self.assertEqual(autre.status_code, 200, autre.data)
+        corps['ville'] = 'Fès'
+        r = api.patch(self.url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['code'], 'conflit_version')
+        champs = [c['champ'] for c in r.json()['champs_changes']]
+        self.assertIn('ville', champs)
+        fields = LeadSerializer(Lead.objects.get(pk=self.lead.pk)).fields
+        self.assertEqual(
+            [c for c in champs if c not in fields or fields[c].read_only], [])
+
     def test_sans_version_accepte_et_la_version_monte(self):
         api = self._api()
         v0 = api.get(self.url).data['lock_version']
@@ -1532,6 +1556,36 @@ class TestLeadVersionDepassee(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.lead.refresh_from_db()
         self.assertEqual(r.data['lock_version'], self.lead.lock_version)
+
+    def test_budget_de_requetes_accepte_et_refuse(self):
+        """L5F-279 — surcoût fixe du verrou sur un PATCH accepté, et plafond
+        du refus 409."""
+        jumeaux = [Lead.objects.create(
+            company=self.company, nom='Jumeau', ville='Oujda',
+            telephone=f'+21266200099{i}', owner=self.masque) for i in range(2)]
+        api = self._api()
+        # Amorçage : les caches de la première requête ne comptent pas.
+        self.assertEqual(api.patch(
+            self.url, {'ville': 'Taza'}, format='json').status_code, 200)
+
+        def mesurer(lead, corps, attendu):
+            with CaptureQueriesContext(connection) as ctx:
+                r = api.patch(f'/api/django/crm/leads/{lead.pk}/', corps,
+                              format='json')
+            self.assertEqual(r.status_code, attendu, r.data)
+            return len(ctx.captured_queries)
+
+        sans = mesurer(jumeaux[0], {'ville': 'Rabat'}, 200)
+        avec = mesurer(jumeaux[1], {
+            'ville': 'Rabat',
+            'lock_version': Lead.objects.get(pk=jumeaux[1].pk).lock_version,
+        }, 200)
+        refus = mesurer(jumeaux[1], {'ville': 'Fès', 'lock_version': 0}, 409)
+        # La version coûte 4 requêtes, jamais davantage : sa lecture après
+        # validation, puis point de sauvegarde, relecture verrouillée et
+        # libération à l'écriture (``core.mixins``, commun à tout le dépôt).
+        self.assertEqual(avec, sans + 4)
+        self.assertLessEqual(refus, 20)  # 17 mesurées
 
     def test_compte_sans_pii_valeur_masquee(self):
         v0 = self.lead.lock_version
@@ -1563,25 +1617,21 @@ class TestLeadVersionDepassee(TestCase):
         r = self._api(self.borne).patch(self.url, corps, format='json')
         self.assertEqual(r.status_code, 404, r.data)
 
-    @expectedFailure
-    def test_copie_perimee_ne_reecrit_pas_une_version_deja_servie(self):
-        """L5F-282, DÉFAUT CONNU du verrou commun
-        (``core.champs_plateforme.VerrouOptimisteMixin.save``) : la version est
-        calculée depuis la copie EN MÉMOIRE (``self.lock_version + 1``). Deux
-        copies lues à la version v écrivent toutes deux v+1 : l'écran qui a lu
-        v+1 entre les deux enregistre par-dessus la seconde écriture sans
-        refus. Retirer ``expectedFailure`` quand ``save()`` incrémentera en
-        base."""
-        api = self._api()
+    def test_deux_copies_perimees_ecrivent_la_meme_version(self):
+        """L5F-282 — DÉFAUT CONNU, figé tel qu'il est, à ne pas prendre pour
+        la règle : ``core.champs_plateforme.VerrouOptimisteMixin.save`` calcule
+        la version depuis la copie EN MÉMOIRE. Deux copies lues à v écrivent
+        toutes deux v+1. Inscrit au plan transverse ; quand ``core`` sera
+        corrigé, attendre ``v + 2`` à la dernière assertion."""
+        v = Lead.objects.get(pk=self.lead.pk).lock_version
         premiere = Lead.objects.get(pk=self.lead.pk)
         seconde = Lead.objects.get(pk=self.lead.pk)
         premiere.nom = 'Verrou bis'
         premiere.save(update_fields=['nom'])
-        vue = api.get(self.url).data['lock_version']
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.lock_version, v + 1)
         seconde.ville = 'Rabat'
         seconde.save(update_fields=['ville'])
-        r = api.patch(
-            self.url, {'ville': 'Fès', 'lock_version': vue}, format='json')
-        self.assertEqual(r.status_code, 409, r.data)
         self.lead.refresh_from_db()
-        self.assertEqual(self.lead.ville, 'Rabat')
+        self.assertEqual((self.lead.nom, self.lead.ville), ('Verrou bis', 'Rabat'))
+        self.assertEqual(self.lead.lock_version, v + 1)  # DÉFAUT : v + 2

@@ -63,15 +63,15 @@ propre enregistrement ; `LeadViewSet.perform_update` relit la fiche ensuite, sa 
 `VerrouOptimisteMixin.save()` calcule `self.lock_version + 1` depuis la copie en mémoire. Deux copies lues à la version
 v écrivent toutes deux v+1. Un écran qui a lu v+1 entre les deux enregistre ensuite sans refus par-dessus la seconde
 écriture. Preuve : `apps/crm/tests.py`,
-`TestLeadVersionDepassee.test_copie_perimee_ne_reecrit_pas_une_version_deja_servie` (`expectedFailure` : 200 au lieu
-de 409). Le PATCH de la fiche avec version n'est pas touché, il repart de la version en base sous verrou ; les
+`TestLeadVersionDepassee.test_deux_copies_perimees_ecrivent_la_meme_version` (test vert qui fige le défaut : v+1 au
+lieu de v+2). Le PATCH de la fiche avec version n'est pas touché, il repart de la version en base sous verrou ; les
 services, tâches et signaux qui gardent une copie le sont.
 
 Correction proposée, dans `core` :
 
 1. dans `save()`, poser `self.lock_version = F('lock_version') + 1` au lieu du calcul en mémoire ;
 2. après `super().save()`, relire la seule colonne `lock_version` pour que l'instance porte un entier ;
-3. si `super().save()` échoue, remettre l'ancienne valeur en mémoire, puis retirer `expectedFailure`.
+3. si `super().save()` échoue, remettre l'ancienne valeur en mémoire, puis attendre v+2 dans ce test.
 
 Risques : une requête de plus par enregistrement, donc les budgets de requêtes figés bougent ; les récepteurs
 `post_save` s'exécutent avant la relecture et verraient une expression au lieu d'un entier ; tous les modèles à verrou
