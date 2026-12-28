@@ -147,3 +147,70 @@ def comptes(sorts):
     """``verdict.comptes`` : les six nombres, et leur somme ``total``."""
     nombres = {sort: len(ids) for sort, ids in sorts.items()}
     return {'total': sum(nombres.values()), **nombres}
+
+
+#: L5S-068 — les listes qu'on ouvre (``?liste=``) : celles des exceptions, puis
+#: les comptes de ``verdict.comptes``. ``PAR_PAGE`` lignes à la fois.
+EXCEPTIONS = ('en_retard', 'taches_en_attente', 'reports',
+              'sans_prochaine_etape', 'premier_contact_hors_delai',
+              'standby_echus', 'mises_au_froid')
+LISTES = EXCEPTIONS + SORTS
+PAR_PAGE = 50
+MESSAGE_LISTE = f'Liste inconnue. Valeurs admises : {", ".join(LISTES)}.'
+MESSAGE_PAGE = 'La page est un entier à partir de 1.'
+
+
+def parametres_liste(parametres):
+    """``(liste, page, erreurs)`` depuis ``?liste=`` et ``?page=`` ;
+    ``liste`` absente → ``None`` (le contrôle entier)."""
+    from .controle_suivi import entier_ascii
+
+    liste, brut = parametres.get('liste'), (parametres.get('page') or '1')
+    erreurs = {}
+    if liste is not None and liste not in LISTES:
+        erreurs['liste'] = MESSAGE_LISTE
+    page = int(brut) if entier_ascii(brut.strip()) else 0
+    if liste is not None and page < 1:
+        erreurs['page'] = MESSAGE_PAGE
+    return liste, page, erreurs
+
+
+def liste_ouverte(liste, page, total=0, lignes=(), raison=None):
+    """La forme servie d'une liste (contrat, ``exemple_liste``)."""
+    return {'liste': liste, 'total': total, 'page': page,
+            'par_page': PAR_PAGE, 'lignes': list(lignes), 'raison': raison}
+
+
+def garder_les_listes(collecte, owner, sorts, exceptions):
+    """Range dans ``collecte`` les listes ENTIÈRES du contrôle : ``sorts``
+    (ids d'étapes) et ``exceptions`` (``[(owner_id, ligne)]``, filtrées ici sur
+    ``owner`` comme les listes plafonnées)."""
+    collecte.update(sorts)
+    for nom, lignes in exceptions.items():
+        collecte[nom] = [ligne for proprietaire, ligne in lignes
+                         if owner is None or proprietaire == owner]
+
+
+def _lignes_d_etapes(company, ids, debut):
+    """Les lignes d'une page d'étapes, par échéance — UNE requête."""
+    from .controle_suivi import _ligne_etape
+
+    etapes = (RelanceEtape.objects.filter(company=company, pk__in=ids)
+              .select_related('lead', 'lead__owner')
+              .order_by('due_date', 'due_at', 'pk'))
+    return [_ligne_etape(etape, {})
+            for etape in etapes[debut:debut + PAR_PAGE]]
+
+
+def ouvrir(company, user, liste, page, **parametres):
+    """La page ``page`` de la liste derrière un nombre du contrôle : la MÊME
+    lecture (filtre, portée, ``jours``/``owner``/``segment``), non plafonnée."""
+    from .controle_suivi import controle_suivi
+
+    collecte = {}
+    controle_suivi(company, user, collecte=collecte, **parametres)
+    trouves = collecte[liste]
+    debut = (page - 1) * PAR_PAGE
+    lignes = (_lignes_d_etapes(company, trouves, debut) if liste in SORTS
+              else trouves[debut:debut + PAR_PAGE])
+    return liste_ouverte(liste, page, len(trouves), lignes)

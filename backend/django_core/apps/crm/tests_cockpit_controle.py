@@ -52,6 +52,7 @@ from apps.crm.cadence_reperes import (
     journaliser_mise_au_froid,
 )
 from apps.crm import cadence_absence
+from apps.crm import controle_listes as cl
 from apps.crm import controle_suivi as cs
 from apps.crm import horaires, stages, cadence_plan
 from apps.crm import suite_touche as st
@@ -1820,3 +1821,78 @@ class RefusTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['periode_jours'], 7)
         self.assertEqual(resp.data['owner'], self.acteur.pk)
+
+
+class ListeDerriereLeNombreTests(_Base):
+    """L5S-068 — ``?liste=<clé>`` rend les lignes d'un nombre, 50 à la fois."""
+
+    def _jeu(self):
+        autre = self._utilisateur('collegue')
+        for proprietaire in (self.acteur, autre):
+            lead = self._lead(owner=proprietaire)
+            self._fait(lead, _jour(-9))
+            self._fait(lead, _jour(-5), outcome='non_joint')
+            self._etape(lead, _jour(-2))
+            self._etape(lead, _jour(-1), nb_reports=2)
+            self._devis(lead, _jour(2), cree_le=_a(_jour(-4)))
+            for statut in (RelanceEtape.Statut.SAUTEE,
+                           RelanceEtape.Statut.ANNULEE):
+                RelanceEtape.objects.filter(pk=self._etape(
+                    lead, _jour(-3), statut=statut).pk).update(
+                        traite_le=_a(_jour(-3)))
+            self._lead(owner=proprietaire, stage=stages.NEW,
+                       cree_le=_a(_jour(-6)))
+            self._lead(owner=proprietaire, parc_etat='standby',
+                       parc_raison='plus_tard_date', parc_jusqu_au=_jour(-9))
+            journaliser_mise_au_froid(
+                self._lead(owner=proprietaire, stage=stages.COLD),
+                RAISON_FROID_REVEILS)
+        lead = self._lead()
+        for _ in range(cl.PAR_PAGE + 5):
+            self._fait(lead, _jour(-4))
+        return autre
+
+    def _nombres(self, controle):
+        return {**{nom: controle['exceptions'][nom]['total']
+                   for nom in cl.EXCEPTIONS},
+                **{nom: controle['verdict']['comptes'][nom]
+                   for nom in cl.SORTS}}
+
+    def _toutes_les_lignes(self, filtre, cle):
+        lignes, page = [], 1
+        while True:
+            resp = self.api.get(URL, {**filtre, 'liste': cle, 'page': page})
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertLessEqual(len(resp.data['lignes']), cl.PAR_PAGE)
+            lignes += resp.data['lignes']
+            if len(lignes) >= resp.data['total'] or not resp.data['lignes']:
+                return resp.data['total'], lignes
+            page += 1
+
+    def test_chaque_liste_a_autant_de_lignes_que_son_nombre(self):
+        autre = self._jeu()
+        for filtre in ({}, {'owner': autre.pk}, {'jours': 7}):
+            nombres = self._nombres(self.api.get(URL, filtre).data)
+            self.assertEqual(set(nombres), set(cl.LISTES))
+            for cle, attendu in nombres.items():
+                with self.subTest(cle=cle, filtre=filtre):
+                    self.assertGreater(attendu, 0)
+                    total, lignes = self._toutes_les_lignes(filtre, cle)
+                    self.assertEqual((total, len(lignes)), (attendu, attendu))
+
+    def test_la_forme_servie_est_celle_du_contrat(self):
+        self._jeu()
+        resp = self.api.get(URL, {'liste': 'faites'})
+        attendu = CONTRAT['exemple_liste']
+        self.assertEqual(set(resp.data), set(attendu))
+        self.assertEqual(set(resp.data['lignes'][0]),
+                         set(attendu['lignes'][0]))
+        self.assertEqual(len(resp.data['lignes']), cl.PAR_PAGE)
+
+    def test_cle_ou_page_inconnue_400_qui_la_nomme(self):
+        resp = self.api.get(URL, {'liste': 'inventee'})
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(resp.data['erreurs'], {'liste': cl.MESSAGE_LISTE})
+        resp = self.api.get(URL, {'liste': 'faites', 'page': '0'})
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(resp.data['erreurs'], {'page': cl.MESSAGE_PAGE})

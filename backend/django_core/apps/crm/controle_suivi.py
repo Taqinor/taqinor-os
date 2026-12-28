@@ -1004,7 +1004,7 @@ def a_des_fiches_a_suivre(company, user):
 # ── LA lecture ───────────────────────────────────────────────────────────────
 
 def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
-                   maintenant=None, segment=None):
+                   maintenant=None, segment=None, collecte=None):
     """Le bloc « Contrôle du suivi » — EXACTEMENT la forme de
     ``contract_samples/controle_suivi.json``.
 
@@ -1014,7 +1014,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     PORTÉE aux leads de ce segment : toutes les listes et tous les compteurs
     en découlent ; aucune règle de mesure ne change. Servi en écho.
     ``maintenant`` (instant aware) est injectable pour les tests ; le JOUR est
-    celui d'Africa/Casablanca."""
+    celui d'Africa/Casablanca. ``collecte`` (L5S-068) : un dictionnaire qui
+    reçoit les listes entières, pour ``controle_listes.ouvrir``."""
     from django.db.models import Q
     from django.utils import timezone
 
@@ -1095,12 +1096,20 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
                            or proprietaire.get(e.lead_id) == owner)]
         cases, en_retard_du_jour, verdict, par_type = _mesure_de_la_periode(
             periode, today, absences, proprietaire, ouvres)
-        verdict['comptes'] = controle_listes.comptes(
-            controle_listes.etapes_par_sort(
-                periode,
-                [e for e in retirees
-                 if owner is None or proprietaire.get(e.lead_id) == owner],
-                _reportees_de_la_periode(reports, debut, today, owner)))
+        sorts = controle_listes.etapes_par_sort(
+            periode,
+            [e for e in retirees
+             if owner is None or proprietaire.get(e.lead_id) == owner],
+            _reportees_de_la_periode(reports, debut, today, owner))
+        verdict['comptes'] = controle_listes.comptes(sorts)
+        echus = _standby_echus(standby, today, absences, ouvres)
+        froids = controle_listes.mises_au_froid(company, portee_ids, today)
+        if collecte is not None:
+            controle_listes.garder_les_listes(collecte, owner, sorts, {
+                'en_retard': en_retard, 'taches_en_attente': taches,
+                'reports': reports, 'sans_prochaine_etape': sans_etape,
+                'premier_contact_hors_delai': hors_delai,
+                'standby_echus': echus, 'mises_au_froid': froids})
 
         exceptions = {
             'en_retard': _liste(en_retard, owner),
@@ -1114,10 +1123,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
                 'sans_responsable': sum(
                     owner is None and p is None for p, _l in sans_etape)},
             'premier_contact_hors_delai': _liste(hors_delai, owner),
-            'standby_echus': _liste(
-                _standby_echus(standby, today, absences, ouvres), owner),
-            'mises_au_froid': _liste(controle_listes.mises_au_froid(
-                company, portee_ids, today), owner),
+            'standby_echus': _liste(echus, owner),
+            'mises_au_froid': _liste(froids, owner),
         }
         retard_alerte = any(
             ligne['jours_de_retard'] >= RETARD_ALERTE_JOURS
