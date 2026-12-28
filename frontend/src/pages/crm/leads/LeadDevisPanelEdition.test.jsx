@@ -63,7 +63,7 @@ describe('QJR534 — LeadDevisPanel : Édition complète ou Réviser selon le se
     // Le bouton ignore un second clic pendant la fenêtre d'un double-tap (ui/Button) : on reclique après.
     await waitFor(async () => {
       await userEvent.click(reviser)
-      expect(ventesApi.reviserDevis).toHaveBeenCalledWith(414)
+      expect(ventesApi.reviserDevis).toHaveBeenCalledWith(414, undefined, expect.objectContaining({ idempotencyKey: expect.any(String) }))
     }, { timeout: 4000 })
   })
 

@@ -76,8 +76,33 @@ describe('QJR533 — reviserEtOuvrir', () => {
       expect(ok).toHaveBeenCalledWith('La version 2 du devis est créée : DEV-202609-0013.', expect.anything())
       expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
       expect(erreur).not.toHaveBeenCalled()
-      expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1)
+      // Lot 93 (P5) : la réponse perdue est redemandée une fois, sous la MÊME clé.
+      expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(2)
+      const cles = ventesApi.reviserDevis.mock.calls.map((appel) => appel[2].idempotencyKey)
+      expect(cles[0]).toBeTruthy()
+      expect(cles[1]).toBe(cles[0])
     })
+
+  it('lot 93 (P5) — révision lente : la réponse perdue est relue et la fenêtre « ce qui change » s’ouvre', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(toast, 'success').mockImplementation(() => {})
+    const navigate = vi.fn()
+    ventesApi.reviserDevis.mockRejectedValueOnce({ response: { status: 504, data: '<html>' } })
+      .mockResolvedValueOnce({ data: { id: 13, reference: 'DEV-202609-0013', version: 2, revision: {
+        lignes_changees: [{ designation: 'Batterie', avant: '2', apres: '1', prix_avant: '1.00', prix_apres: '1.00', variante: '' }],
+        total_ttc_avant: '43800.00', total_ttc_apres: '53400.00', non_appliquees: [], message_simulation: '' } } })
+    ventesApi.getDevisById.mockResolvedValueOnce({ data: { id: 12, superseded_by: 13 } })
+      .mockResolvedValueOnce({ data: { id: 13, reference: 'DEV-202609-0013', version: 2 } })
+    const confirmer = vi.fn().mockResolvedValue(false)
+    const debrancher = brancherConfirmation(confirmer)
+    try {
+      const fini = reviserEtOuvrir({ devis: DEVIS, navigate })
+      await vi.advanceTimersByTimeAsync(11000)
+      await fini
+      expect(confirmer).toHaveBeenCalledTimes(1)
+      expect(navigate).not.toHaveBeenCalled()
+    } finally { debrancher() }
+  })
 
   it('lot 90 — les lignes changées sont montrées avant d’ouvrir la version ; « Rester ici » n’ouvre rien', async () => {
     vi.spyOn(toast, 'success').mockImplementation(() => {})
@@ -234,7 +259,7 @@ describe('P95-04 — réviser un devis ACCEPTÉ demande confirmation', () => {
     ventesApi.reviserDevis.mockResolvedValue({ data: { id: 99 } })
     await reviserEtOuvrir({ devis: { ...ACCEPTE, version: undefined }, navigate: vi.fn() })
     expect(confirm.mock.calls[0][0].description).toContain('une nouvelle version en brouillon est créée')
-    expect(ventesApi.reviserDevis).toHaveBeenCalledWith(12)
+    expect(ventesApi.reviserDevis).toHaveBeenCalledWith(12, undefined, expect.objectContaining({ idempotencyKey: expect.any(String) }))
     debrancher()
   })
 
