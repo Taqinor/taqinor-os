@@ -1,0 +1,30 @@
+{
+ "appel": "GET leads duplicates",
+ "corps": [
+  {
+   "email": "foyer.invente@example.test",
+   "id": "lead#2",
+   "is_archived": false,
+   "match_fort": true,
+   "nb_devis": 1,
+   "nom": "Prospect Jumeau Bis",
+   "prenom": null,
+   "societe": null,
+   "stage": "CONTACTED",
+   "telephone": "0660 00 01 01"
+  },
+  {
+   "email": "foyer.invente@example.test",
+   "id": "lead#3",
+   "is_archived": true,
+   "match_fort": false,
+   "nb_devis": 0,
+   "nom": "Prospect Jumeau Ancien",
+   "prenom": null,
+   "societe": null,
+   "stage": "QUOTE_SENT",
+   "telephone": "+212660000102"
+  }
+ ],
+ "statut": 200
+}
