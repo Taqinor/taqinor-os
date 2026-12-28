@@ -9,7 +9,6 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from core.entite_scoping import EntiteScopeMixin
 from core.viewsets import CompanyScopedModelViewSet
-from .params_requete import corps_objet, texte_verifie
 from .models import Lead
 from .serializers_lead import LeadSerializer
 from .exemple_prise_en_main import refuser_champs_figes
@@ -20,6 +19,7 @@ from .chatter_views import LeadChatterMixin
 from .fiche_ecritures import (
     effets_apres_modification, journaliser_modification, lire_heure_du_rappel,
     preparer_champs_ecrits, reporter_touche_du_patch)
+from .fiche_selectors import preparer_resume_associe
 from .geo_views import LeadGeoMixin
 from .leads_views import LeadIntakeActionsMixin
 from .liste_views import LeadListeMixin
@@ -438,13 +438,11 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
         (ERR-ENF11-FUZZ-CRM). Effet : UNE ligne
         d'historique ; aucun statut, aucune date d'envoi, aucune cadence
         touchés (CAD144, règle #4 : le lien est la proposition existante)."""
-        from apps.ventes.selectors import devis_for_lead
-        from apps.ventes.utils.phone import normalize_phone_e164
         from apps.ventes.utils.whatsapp import build_wa_url
 
         from .models import LeadActivity
         from .serializers_communs import pii_masquee_pour
-        from .cadence_messages import garde_contact_du_lead, message_resume_associe
+        from .cadence_messages import garde_contact_du_lead
 
         if pii_masquee_pour(request.user):
             return Response(
@@ -452,38 +450,10 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                            'coordonnées du client.'},
                 status=status.HTTP_403_FORBIDDEN)
         garde_contact_du_lead(lead := self.get_object())  # ACVI104 (D-ACVI-7) — opposé/perdu/archivé : 409
-        accord = corps_objet(request).get('accord_client')  # fuzz #1176 : [null, null] → 400
-        if not (accord is True or str(accord).strip().lower() == 'true'):
-            return Response(
-                {'accord_client': [
-                    "Cochez l'accord du client avant de partager le résumé "
-                    'avec son associé.']},
-                status=status.HTTP_400_BAD_REQUEST)
-        phone = (lead.contact_secondaire_telephone or '').strip()
-        if not phone or not normalize_phone_e164(phone):
-            return Response(
-                {'contact_secondaire_telephone': [
-                    'Aucun numéro valide pour le contact secondaire : '
-                    'renseignez-le sur la fiche.']},
-                status=status.HTTP_409_CONFLICT)  # donnée de la fiche : refus d'état
-        brut = str(request.data.get('devis_id') or '').strip()
-        devis = (devis_for_lead(lead, [int(brut)]) if brut.isdigit() else [])
-        if not devis or devis[0].statut == 'brouillon':
-            # ERR-ENF11-FUZZ-CRM — ``devis_id`` absent / non numérique : 400 ;
-            # devis inconnu de CE lead : 404 ; jamais envoyé (brouillon) : 409.
-            return Response(
-                {'devis_id': [
-                    "Ce devis n'a jamais été envoyé au client : rien à "
-                    'partager.']},
-                status=(status.HTTP_400_BAD_REQUEST if not brut.isdigit()
-                        else status.HTTP_409_CONFLICT if devis
-                        else status.HTTP_404_NOT_FOUND))
-        devis = devis[0]
-        langue = ((brut if isinstance(brut := request.data.get('langue'), str) else texte_verifie(request, 'langue'))
-                  or lead.langue_preferee or 'fr').strip()  # fuzz #1176 : non texte → 400 nommé
-        if langue not in ('fr', 'darija'):
-            langue = 'fr'
-        message = message_resume_associe(lead, devis, langue, user=request.user)  # AMSG12
+        refus, pret = preparer_resume_associe(lead, request)
+        if refus:
+            return Response(refus[0], status=refus[1])
+        phone, devis, message = pret
         nom = (lead.contact_secondaire_nom or '').strip() or 'l’associé'
         activity.creer_activite(
             company=lead.company, lead=lead, user=request.user,

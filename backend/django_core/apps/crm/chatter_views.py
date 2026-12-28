@@ -4,8 +4,6 @@ journal d'appel, épingler et désépingler.
 Mixin hérité par ``views.LeadViewSet`` (URL, noms de route et droits
 inchangés) ; les droits effectifs restent posés par son ``get_permissions``.
 """
-import logging
-
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.decorators import action
@@ -19,15 +17,11 @@ from . import schema_docs as sd
 from .cadence_views import (
     DateRappelPubliee, MOTIF_HEURE_RAPPEL, _geste_atomique, rappel_saisi)
 from .exemple_prise_en_main import refuser_piece_exemple
-from .fiche_ecritures import ReportToucheEchoue
+from .fiche_ecritures import journaliser_interaction
 from .models import LeadActivity
 from .params_requete import (
     CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, NOTER_REPERE, texte_verifie)
 from .serializers_journal import LeadActivitySerializer
-
-# Rangement S13 : ancien nom du journal conservé (ces lignes sortent de
-# ``views.py`` ; rien d'observable ne change, journaux compris).
-logger = logging.getLogger('apps.crm.views')
 
 
 class LeadChatterMixin:
@@ -218,32 +212,8 @@ class LeadChatterMixin:
         if refus:
             return Response(refus, status=status.HTTP_400_BAD_REQUEST)
         quand = quand if outcome == 'rappel' else None
-        # ALEA30 — l'interaction, le premier contact et le report de la
-        # touche forment UNE transaction : un report en panne n'écrit rien
-        # (avant : chatter écrit puis 500, touche jamais déplacée).
-        from django.db import transaction
-        from .cadence_plan import reporter_prochaine_touche
-        from .leads_premier_contact import marquer_premier_contact
-        with transaction.atomic():
-            act = activity.creer_activite(
-                lead=lead,
-                company=lead.company,
-                kind=kind,
-                body=body or None,
-                outcome=outcome,
-                user=request.user,
-            )
-            # FG28/MRY19 — tout contact direct = première prise de contact,
-            # posée par LA source unique. Aucune chaîne d'étape ici.
-            marquer_premier_contact(lead)
-            if quand is not None:
-                try:
-                    reporter_prochaine_touche(lead, request.user, quand)
-                except Exception as exc:
-                    logger.warning(
-                        'ALEA30: report de touche échoué sur le lead #%s — '
-                        'interaction annulée', lead.pk, exc_info=True)
-                    raise ReportToucheEchoue() from exc
+        act = journaliser_interaction(
+            lead, request.user, kind, body, outcome, quand)
         return Response(LeadActivitySerializer(
             act, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)

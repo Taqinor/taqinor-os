@@ -1075,3 +1075,48 @@ def lead_en_attente_ou_veille(lead_id, today, *, company):
     return RelanceEtape.objects.filter(
         lead=lead, statut=RelanceEtape.Statut.A_FAIRE, due_date__gt=today,
     ).exists()
+
+
+def preparer_resume_associe(lead, request):
+    """AGR534 — contrôle la demande et prépare le résumé pour l'associé.
+
+    Lecture seule : ``(refus, None)`` avec ``refus = (corps, statut)``, sinon
+    ``(None, (telephone, devis, message))``."""
+    from rest_framework import status
+
+    from apps.ventes.selectors import devis_for_lead
+    from apps.ventes.utils.phone import normalize_phone_e164
+
+    from .cadence_messages import message_resume_associe
+    from .params_requete import corps_objet, texte_verifie
+
+    accord = corps_objet(request).get('accord_client')  # fuzz #1176 : [null, null] → 400
+    if not (accord is True or str(accord).strip().lower() == 'true'):
+        return ({'accord_client': [
+                "Cochez l'accord du client avant de partager le résumé "
+                'avec son associé.']},
+                status.HTTP_400_BAD_REQUEST), None
+    phone = (lead.contact_secondaire_telephone or '').strip()
+    if not phone or not normalize_phone_e164(phone):
+        return ({'contact_secondaire_telephone': [
+                'Aucun numéro valide pour le contact secondaire : '
+                'renseignez-le sur la fiche.']},
+                status.HTTP_409_CONFLICT), None  # donnée de la fiche : refus d'état
+    brut = str(request.data.get('devis_id') or '').strip()
+    devis = (devis_for_lead(lead, [int(brut)]) if brut.isdigit() else [])
+    if not devis or devis[0].statut == 'brouillon':
+        # ERR-ENF11-FUZZ-CRM — ``devis_id`` absent / non numérique : 400 ;
+        # devis inconnu de CE lead : 404 ; jamais envoyé (brouillon) : 409.
+        return ({'devis_id': [
+            "Ce devis n'a jamais été envoyé au client : rien à "
+            'partager.']},
+            (status.HTTP_400_BAD_REQUEST if not brut.isdigit()
+             else status.HTTP_409_CONFLICT if devis
+             else status.HTTP_404_NOT_FOUND)), None
+    devis = devis[0]
+    langue = ((brut if isinstance(brut := request.data.get('langue'), str) else texte_verifie(request, 'langue'))
+              or lead.langue_preferee or 'fr').strip()  # fuzz #1176 : non texte → 400 nommé
+    if langue not in ('fr', 'darija'):
+        langue = 'fr'
+    message = message_resume_associe(lead, devis, langue, user=request.user)  # AMSG12
+    return None, (phone, devis, message)

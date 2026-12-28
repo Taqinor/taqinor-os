@@ -587,3 +587,36 @@ def effets_apres_modification(old, new_lead, ecrits, user):
     _identite_client_apres_patch(old, new_lead, ecrits, user)
     # ACVI31 — bascules perdu, opposition, réouverture et responsable.
     appliquer_bascules_fiche(old, new_lead, user)
+
+
+def journaliser_interaction(lead, user, kind, body, outcome, quand):
+    """FG30 — écrit l'appel / l'e-mail / le WhatsApp au chatter (L5F-050)."""
+    # ALEA30 — l'interaction, le premier contact et le report de la
+    # touche forment UNE transaction : un report en panne n'écrit rien
+    # (avant : chatter écrit puis 500, touche jamais déplacée).
+    from django.db import transaction
+
+    from . import activity
+    from .cadence_plan import reporter_prochaine_touche
+    from .leads_premier_contact import marquer_premier_contact
+    with transaction.atomic():
+        act = activity.creer_activite(
+            lead=lead,
+            company=lead.company,
+            kind=kind,
+            body=body or None,
+            outcome=outcome,
+            user=user,
+        )
+        # FG28/MRY19 — tout contact direct = première prise de contact,
+        # posée par LA source unique. Aucune chaîne d'étape ici.
+        marquer_premier_contact(lead)
+        if quand is not None:
+            try:
+                reporter_prochaine_touche(lead, user, quand)
+            except Exception as exc:
+                _journal_fiche.warning(
+                    'ALEA30: report de touche échoué sur le lead #%s — '
+                    'interaction annulée', lead.pk, exc_info=True)
+                raise ReportToucheEchoue() from exc
+    return act
