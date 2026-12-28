@@ -193,9 +193,9 @@ class ParquerAuFroidTests(TestCase):
                 self.assertEqual(self._parcage()[:4],
                                  (stages.CONTACTED, 'nurture', 'budget', None))
 
-    # DÉFAUT CONNU, prouvé rouge : aucune porte publique de la cadence ne rouvre
-    # les touches fermées par le passage au Froid. Retirer le marqueur dès que
-    # la cadence l'offre (le test passera alors, et Django l'exigera).
+    # L5F-274 — « Annuler » après un passage au Froid rend les touches fermées
+    # par ce passage et la date de relance, par ``rouvrir_touches_arretees``
+    # de la cadence (L5S-229) : l'état des touches est celui d'avant le Froid.
     def test_annuler_le_froid_remet_les_touches_prevues(self):
         filet = self._filet_ouvert()
         Lead.objects.filter(pk=self.lead.pk).update(relance_date=filet.due_date)
