@@ -1884,7 +1884,7 @@ Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport 
   Fini quand : deux tests sur l'onglet PAR DÉFAUT (minuit passé + relecture réussie ; minuit passé + relecture en échec) montrent que les lignes en retard restent et qu'un panneau ouvert garde sa saisie. Preuve : tests écran qui échouent sans le correctif.
 - [x] **L5S-242** (finit L5S-231) Prénoms restants dans les tests : `relances/PlanifierVisiteModal.test.jsx` (8 lignes, dès la l. 19), `pages/crm/ControleSuiviPanel.test.jsx:583,602,647`, `pages/crm/CrmCockpit.test.jsx:132`, `pages/crm/CockpitEquipePage.test.jsx:33,38`. Ajouter la garde qui manque.
   Fini quand : une garde cherche les prénoms connus dans les deux dossiers du suivi, tests compris, et ne rend rien. Preuve : garde.
-- [ ] **L5S-243** (DÉFAUT ancien, hors PR 1800) `pages/crm/RelancesDuJourWidget.jsx:188` (`CadencesEchues`) vide la liste « à clore » sur une lecture ratée, sans rien dire.
+- [x] **L5S-243** (DÉFAUT ancien, hors PR 1800) `pages/crm/RelancesDuJourWidget.jsx:188` (`CadencesEchues`) vide la liste « à clore » sur une lecture ratée, sans rien dire.
   Fini quand : sur une lecture ratée la liste reste et le bloc de panne s'affiche avec « Réessayer ». Preuve : test écran « panne ».
 - [x] **L5S-244** (écart au texte de L5S-129) Le brouillon de « Fait » est écrit par `sessionStorage` en direct, pas par `src/lib/safeStorage.js` comme demandé.
   Fini quand : le brouillon passe par `safeStorage.js` (ou la tâche dit pourquoi non), un test couvre le stockage refusé par le navigateur. Preuve : test écran.
@@ -1962,10 +1962,10 @@ Directeur avant fusion (239, 228, 224 vus). Cochées : L5S-224, 242, 244 (la rai
 `brouillonTouche.js:94`), 245, 240 (code lu, tests verts en CI par la PR 1798), 241. Restent ouvertes : L5S-239
 (→ L5S-253), L5S-228 (le nombre de jours ouvrés manque, `EnteteEtape.jsx:90`, attend le champ du serveur), L5S-243.
 
-- [ ] **L5S-257** (preuve aveugle de L5S-243) `RelancesDuJourWidget.cad99.test.jsx:90` relit un nœud saisi AVANT la
+- [x] **L5S-257** (preuve aveugle de L5S-243) `RelancesDuJourWidget.cad99.test.jsx:90` relit un nœud saisi AVANT la
   panne : le défaut d'origine remis, le test reste vert. **Fini quand** : le test relit le bloc après la panne
   (`screen.getByTestId('cad99-cadences-echues')`) et rougit quand on retire le correctif ; alors L5S-243 se coche.
-- [ ] **L5S-258** (jumeau de L5S-240 à l'écran) `fusionSuivi.js::comparerLignes` s'arrête à `ordre`, sans
+- [x] **L5S-258** (jumeau de L5S-240 à l'écran) `fusionSuivi.js::comparerLignes` s'arrête à `ordre`, sans
   l'identifiant : après un geste sur la première de deux étapes à égalité, l'écran rend [2, 1]. **Fini quand** : le
   départage par identifiant est le même qu'au serveur ; test écran sur deux étapes à égalité, rouge avant.
 - [ ] **L5S-259** (complète L5S-253) « touche » encore affiché à deux endroits de plus : `appelGuidance.js:698`
@@ -1977,7 +1977,7 @@ Directeur avant fusion (239, 228, 224 vus). Cochées : L5S-224, 242, 244 (la rai
 - [ ] **L5S-260** (DEMANDE à la session fiche si le fichier est le sien, à vérifier dans ownership.yml)
   `PlanifierVisiteModal.jsx:144` vide la liste des techniciens sans rien dire quand la lecture échoue. **Fini
   quand** : la liste reste, un message dit la panne, « Réessayer » relit ; test écran « panne ».
-- [ ] **L5S-261** (test fragile, ancien) `RelancesSuiviPage.test.jsx:554` attend 10 h 42 et reçoit 09 h 42 sur un
+- [x] **L5S-261** (test fragile, ancien) `RelancesSuiviPage.test.jsx:554` attend 10 h 42 et reçoit 09 h 42 sur un
   poste dont Node porte la base de fuseaux 2025b (Maroc en GMT) : le test dépend de la base du poste. **Fini quand** :
   le test fixe son fuseau ou compare à l'heure calculée par la même fonction, et passe sur les deux bases.
 
@@ -2045,3 +2045,26 @@ serveur ; l'écran manque, L5S-265), 222, 048, 049, 051, 052, 053, 056, 057, 058
   (`apps/ventes/domain/recouvrement.py:1127`, tâche planifiée, non bornée) n'écrit AUCUNE ligne ; elle ne paraît donc
   pas dans la liste. Libellés lus chez la fiche (`Lead.ParcRaison.label`) par une lecture publique, jamais par import
   de ses modèles.
+
+## 28/12 : PR 1807 fusionnée (54c3bb6782) et relue
+
+Relecteur neuf (opus) : correctifs retirés un à un pour voir les tests rougir, suites du suivi exécutées (1 691 verts
+sur 1 693, deux rouges hors de la PR : un test de la fiche dépendant du fuseau du poste, un instable sous charge).
+Cochées : L5S-257, 258, 261, et L5S-243 (son test n'est plus aveugle). Restent ouvertes : L5S-254 (→ L5S-271),
+L5S-253 et L5S-259 (→ L5S-272, 273). Jugée par l'orchestrateur sur l'ERP d'essai en Directeur avant la file.
+
+- [ ] **L5S-271** (COMPORTEMENT, reste de L5S-254 ; serveur puis écran) Le contrôle du suivi ne dit pas quelle portée
+  il couvre : l'écran affiche à tous « Les chiffres portent sur les dossiers que votre compte peut voir. ».
+  **Fini quand** : `GET relance-etapes/controle/` sert une clé de portée (mes dossiers / mon équipe / toute la
+  société), décrite dans `controle_suivi.json` ; l'écran écrit la phrase correspondante ; un test par rôle
+  (Commercial, Commercial responsable, Directeur) côté serveur et côté écran.
+- [ ] **L5S-272** (COMPORTEMENT de texte, reste de L5S-253/259 ; touche des textes validés) Cinq phrases affichées
+  disent encore « touche » : `relances/appelGuidance.js:691-692` et `:698` (épinglées à
+  `docs/crm/messages_meryem.md:664-665`), `parcours_suivi.json:38` et `:42` (épinglées par l'empreinte du guide PDF
+  de la commerciale, `apps/ged/tests_guide_suivi_a_jour.py`), `cadence_temps.py:463`. **Fini quand** : les cinq
+  phrases sont réécrites sans « touche » ni « cadence », le texte validé et le guide (HTML et PDF, régénéré sur le
+  poste avec Edge) mis à jour dans le même lot, et le test du lexique n'a plus de liste d'exceptions.
+- [ ] **L5S-273** (test, reste de L5S-259) Le test du lexique des écrans ne monte que l'exemple `exemple` du contrat,
+  pas `exemple_fixe_email` que la ligne affiche (`EnteteEtape.jsx:51-53`) ; le test serveur demandé par L5S-259
+  n'existe pas. **Fini quand** : le lexique lit tous les exemples du contrat, et un test serveur parcourt les
+  phrases servies (constantes et fonctions).
