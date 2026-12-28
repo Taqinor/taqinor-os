@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import gestes from '../../../../../backend/django_core/apps/stock/contract_samples/gestes_stock.json'
-import { exporterJournal, lectures } from '../commun/api'
+import { bonDePose, exporterJournal, lectures } from '../commun/api'
 import { ajouter, article, charge, deux, monter, preparer } from '../../../test/mouvementsStockHarness'
 import { envoyer, garder, publier } from '../../../test/mouvementsStockMocks'
 
@@ -59,6 +59,26 @@ describe('Mouvements', () => {
     monter('/stock/mouvements')
     expect(await screen.findByText('Les mouvements ne sont pas arrivés.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy()
+  })
+
+  it('une pose offre son bon, ouvert dans un onglet ; un refus se dit en clair', async () => {
+    const [modele] = exempleContrat('stock', 'journal_stock').results
+    const pose = { ...modele, cle: 'mouvement-900', genre: 'pose', date: '2026-12-26T17:20:00+01:00', annulee_par: null, annule_ligne: null }
+    lectures.journal.mockResolvedValue({ count: 1, next: null, previous: null, results: [pose] })
+    const onglet = { closed: false, close: vi.fn(), document: {} }
+    vi.spyOn(window, 'open').mockReturnValue(onglet)
+    URL.createObjectURL = vi.fn(() => 'blob:bon')
+    URL.revokeObjectURL = vi.fn()
+    bonDePose.mockResolvedValueOnce({ data: new Blob(['%PDF']) })
+    monter('/stock/mouvements', [])
+    const bouton = await screen.findByRole('button', { name: 'Voir le bon de pose' })
+    fireEvent.click(bouton)
+    await waitFor(() => expect(onglet.location).toBe('blob:bon'))
+    expect(bonDePose).toHaveBeenCalledWith(pose.installation.id, '2026-12-26')
+    bonDePose.mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Aucune pose enregistrée ce jour-là pour ce chantier.' } } })
+    fireEvent.click(bouton)
+    expect(await screen.findByText('Aucune pose enregistrée ce jour-là pour ce chantier.')).toBeTruthy()
+    expect(onglet.close).toHaveBeenCalled()
   })
 
   it('sans droit : pas de panneau, export grisé ; section nulle : ni zéro ni erreur', async () => {

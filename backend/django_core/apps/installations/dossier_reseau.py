@@ -17,6 +17,9 @@ CLE_NON_CONCERNE = 'dossier_non_concerne'
 _CLES = ('regime_8221', 'dossier_statut')
 _NON_CONCERNE = 'non_concerne'
 
+#: Ce que l'écran et la porte de la Réception demandent tant que rien n'est parti.
+DOSSIER_A_DEPOSER = 'dossier à déposer'
+
 
 def dit_non_concerne(installation):
     """Vrai si quelqu'un a répondu « Non concerné » et que ni le régime ni le
@@ -49,34 +52,51 @@ def lire_statut(installation):
     return installation.dossier_statut
 
 
+def dossier_depose(statut, refuse):
+    """PUBLIC — D-CHL5-97 : le dossier 82-21 est-il parti chez l'autorité ?
+    « Déposé » et les statuts qui le suivent. « À déposer » (dont un dossier
+    « En constitution », référence ou non) et un dossier refusé : non. SEULE
+    règle qui dit si la pièce est remise ; l'écran « Pièces à fournir » et la
+    porte de la Réception la lisent tous deux par ``piece_de_remise``."""
+    Statut = Installation.DossierStatut
+    return not refuse and statut in (
+        Statut.DEPOSE, Statut.APPROUVE, Statut.COMPTEUR_POSE)
+
+
 def piece_de_remise(installation):
     """La pièce « Dossier réglementaire loi 82-21 » du pack de remise (écran
     Réception). Obligatoire seulement si le régime l'exige ; AGR625 — la
     « déclaration hors réseau » (art. 3, modalités non sourcées) est
-    facultative. Présente : une référence, un dossier approuvé, ou « Non
-    concerné » dit par quelqu'un ; un dossier refusé, jamais (CIQ617). Rien de
-    renseigné : « à renseigner », jamais « Non concerné »."""
+    facultative. Présente : un dossier déposé (``dossier_depose``), ou « Non
+    concerné » dit par quelqu'un ; un dossier refusé, jamais (CIQ617). Une
+    référence seule ne suffit pas : ``detail`` dit alors ce qui reste à faire.
+    Rien de renseigné : « à renseigner », jamais « Non concerné »."""
     from .carte_chantier import verdict_du_dossier
     from .services import (
-        _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE,
-        REFERENCE_DECLARATION_HORS_RESEAU, etat_dossier_8221,
+        RAISON_DOSSIER_REFUSE, REFERENCE_DECLARATION_HORS_RESEAU,
+        etat_dossier_8221,
     )
     Regime, Statut = Installation.Regime8221, Installation.DossierStatut
     statut, refuse, resume = etat_dossier_8221(installation)
     ok, detail = verdict_du_dossier(statut, refuse, dit_non_concerne(installation))
     reference = resume.get('reference')
     hors_reseau = installation.regime_8221 == Regime.DECLARATION_HORS_RESEAU
-    present = not refuse and (bool(reference) or statut in _STATUTS_CHANTIER_APPROUVES)
+    present = dossier_depose(statut, refuse) or (ok and not hors_reseau)
+    a_deposer = not present and not refuse and not hors_reseau and (
+        statut == Statut.A_DEPOSER or bool(reference))
     if hors_reseau:
         dit = REFERENCE_DECLARATION_HORS_RESEAU
     elif refuse:
         dit = RAISON_DOSSIER_REFUSE
     else:
         dit = detail if statut == Statut.NON_CONCERNE else Statut(statut).label
-    return {
+    piece = {
         'type': 'dossier_8221', 'libelle': 'Dossier réglementaire loi 82-21',
         'reference': reference or dit,
-        'present': present or (ok and not hors_reseau),
+        'present': present,
         'obligatoire': (not hors_reseau
                         and installation.regime_8221 != Regime.NON_CONCERNE),
     }
+    if a_deposer:
+        piece['detail'] = DOSSIER_A_DEPOSER
+    return piece

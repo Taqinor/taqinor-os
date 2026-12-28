@@ -20,7 +20,9 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
+    ADMIN_PERMISSIONS,
     ALL_PERMISSIONS,
+    DIRECTEUR_PERMISSIONS,
     RESPONSABLE_PERMISSIONS,
     UTILISATEUR_PERMISSIONS,
 )
@@ -304,3 +306,38 @@ class TestIsResponsableTightening(RoleTierBase):
             username='viewer_block', password='x', company=self.company,
             role=self._role('RO2', ['ventes_voir', 'crm_voir']))
         self.assertFalse(viewer.is_responsable)
+
+
+class TestProfilDuSuperUtilisateur(RoleTierBase):
+    """D-CHL5-95 — ``/auth/me/`` sert à un super-utilisateur les droits du
+    Directeur, avec ou sans rôle ; personne d'autre n'en reçoit un de plus."""
+
+    def _codes(self, nom, **champs):
+        compte = User.objects.create_user(
+            username=nom, password='x', company=self.company, **champs)
+        return self._client_for(compte).get('/api/django/auth/me/').data['permissions']
+
+    def test_le_super_utilisateur_recoit_les_droits_du_directeur(self):
+        for nom, role in (('su-sans-role', None), ('su-limite', self.commercial_role),
+                          ('su-admin', self.admin_role)):
+            with self.subTest(nom=nom):
+                self.assertEqual(
+                    self._codes(nom, role=role, is_superuser=True), DIRECTEUR_PERMISSIONS)
+
+    def test_les_autres_comptes_gardent_leurs_droits(self):
+        self.admin_role.permissions = ADMIN_PERMISSIONS
+        self.admin_role.save(update_fields=['permissions'])
+        self.assertEqual(self._codes('adm', role=self.admin_role), ADMIN_PERMISSIONS)
+        self.assertNotIn('passe_outre_directeur', ADMIN_PERMISSIONS)
+        self.assertEqual(self._codes('com', role=self.commercial_role),
+                         ['crm_voir', 'ventes_voir', 'ventes_creer'])
+        for palier in ('admin', 'responsable', 'normal'):
+            self.assertEqual(self._codes(f'herite-{palier}', role_legacy=palier), [])
+
+    def test_la_liste_d_equipe_montre_le_role_porte(self):
+        User.objects.create_user(
+            username='su-liste', password='x', company=self.company, is_superuser=True)
+        lignes = self._client_for(self.owner).get('/api/django/users/').data
+        lignes = lignes['results'] if isinstance(lignes, dict) else lignes
+        self.assertEqual(
+            [x['permissions'] for x in lignes if x['username'] == 'su-liste'], [[]])

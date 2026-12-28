@@ -621,6 +621,31 @@ describe('LWC2 — bande « Faits clés » (remplace la pile de boutons)', () =>
     expect(screen.getByText('DEV-2026-07-0003')).toBeInTheDocument()
   })
 
+  // Du plus récent au plus ancien : le refusé et le remplacé ne valent pas
+  // pour le lead ; montant, statut et référence sont ceux d'UN MÊME devis.
+  const ECARTE = (statut, champs) => ({
+    id: 9, reference: 'DEV-2026-08-0009', statut, total_ttc: '90000.00',
+    date_creation: '2026-08-30T12:00:00Z', ...champs,
+  })
+
+  it.each([
+    ['refusé', ECARTE('refuse')],
+    ['remplacé', ECARTE('envoye', { is_active: false, superseded_by: 5 })],
+  ])('devis le plus récent %s : montant, statut et référence du devis retenu', (_cas, ecarte) => {
+    const { container } = render(<IdentityRail state={makeState({ devis: [ecarte, ...DEVIS] })} onAction={onAction} users={[]} />)
+    expect(container.querySelector('.lw-facts-amount').textContent).toBe(formatMAD(48500))
+    expect(screen.getByTestId('lw-lien-devis')).toHaveTextContent('DEV-2026-07-0003')
+    expect(screen.getByTestId('lw-lien-devis')).toHaveAttribute('href', '/ventes/devis?devis=5')
+    expect(screen.getByText('Envoyé')).toBeInTheDocument()
+    expect(screen.queryByText('DEV-2026-08-0009')).toBeNull()
+  })
+
+  it('aucun devis retenu : pas de ligne « Montant estimé » (jamais « 0 MAD »)', () => {
+    render(<IdentityRail state={makeState({ devis: [ECARTE('refuse')], canal: 'site_web' })} onAction={onAction} users={[]} />)
+    expect(screen.getByText('Canal')).toBeInTheDocument()
+    expect(screen.queryByText('Montant estimé')).toBeNull()
+  })
+
   it('n’affiche JAMAIS un prix d’achat ni une marge (total TTC client seulement)', () => {
     const state = makeState({ devis: [{ ...DEVIS[0], prix_achat: '31000.00', marge: '17500.00' }] })
     const { container } = render(<IdentityRail state={state} onAction={onAction} users={[]} />)
@@ -1234,5 +1259,51 @@ describe('A4-07 — « Relance le » n’accepte pas un jour passé', () => {
     const jj = String(d.getDate()).padStart(2, '0')
     const mm = String(d.getMonth() + 1).padStart(2, '0')
     expect(min).toBe(`${d.getFullYear()}-${mm}-${jj}`)
+  })
+})
+
+describe('Rail de gauche — gestes relayés au cockpit', () => {
+  it.each([
+    ['Envoyer un questionnaire', 'questionnaire'],
+    ['Relancer la cadence', 'relance-cadence'],
+    ['Arrêter la cadence', 'relance-arreter'],
+  ])('menu « %s » → onAction(%s)', async (libelle, action) => {
+    const onAction = vi.fn()
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    ouvrirPlus()
+    fireEvent.click(await screen.findByRole('menuitem', { name: libelle }))
+    expect(onAction.mock.calls).toEqual([[action]])
+  })
+
+  it('« Fusionner ici » confirmé : un seul POST de fusion, puis rafraîchissement', async () => {
+    const onAction = vi.fn()
+    const oui = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    crmApi.getLeadDuplicates.mockResolvedValueOnce({ data: [
+      { id: 11, nom: 'Karim', prenom: 'B.', telephone: '0612345678', ville: 'Agadir' },
+    ] })
+    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Examiner/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Fusionner ici/ }))
+    await waitFor(() => expect(onAction).toHaveBeenCalledWith('refresh'))
+    expect(crmApi.mergeLeads.mock.calls).toEqual([[7, [11]]])
+    oui.mockRestore()
+  })
+
+  it('« lw:open-appel » (barre du pouce) ouvre la fenêtre d’appel guidé du lead', async () => {
+    crmApi.getPanneauAppel.mockResolvedValue(reponseContrat('crm', 'panneau_appel'))
+    render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    act(() => { window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId: 7 } })) })
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await waitFor(() => expect(crmApi.getPanneauAppel).toHaveBeenCalledWith(7))
+  })
+
+  it('« lw:open-whatsapp » n’ouvre rien pour un client qui ne veut plus être contacté', async () => {
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    render(<IdentityRail state={makeState({ ne_plus_contacter: true })} onAction={vi.fn()} users={[]} />)
+    await act(async () => { window.dispatchEvent(new Event('lw:open-whatsapp')) })
+    expect(ouvrir).not.toHaveBeenCalled()
+    expect(crmApi.getMessagePremiereTouche).not.toHaveBeenCalled()
+    ouvrir.mockRestore()
   })
 })

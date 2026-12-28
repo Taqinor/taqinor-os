@@ -1,0 +1,20 @@
+{
+  "endpoint": "GET /api/django/installations/chantiers/<int:pk>/changement-client/?client=<id>",
+  "forme_serveur": "partielle",
+  "pourquoi": "D-CHL5-94 (fiche du chantier, « Corriger le client ») : ce que le dialogue dit AVANT de changer le client. Lecture seule ; l'écriture reste PATCH chantiers/<pk>/ {client}. PARAMÈTRE : `client` = l'id du client choisi (absent ou illisible : 400). DROITS : ceux de la correction de la fiche, jamais le Technicien (403) ; chantier ou client d'une autre société, ou hors portée : 404. RÉPONSE : `brouillons` = actes du dossier contractuel encore en brouillon, qui s'établiront au nom du nouveau client ; `documents_deplaces` = noms des documents que le client d'aujourd'hui lit sur son portail et qui passent au nouveau ; `a_reemettre` = actes émis non signés et attestations établis au nom d'un autre client ; `restent` = les pièces qui ne changent PAS de client, chacune {`piece` = son nom et son numéro, `au_nom_de` = le client qu'elle porte, `a_faire` = le geste, écrit par le serveur} : devis accepté, bon de commande, factures non annulées, reçu de l'acompte, actes signés, réception signée sur le chantier (sans acte). JAMAIS un montant. Un même document n'a qu'UNE ligne : l'acte émis ou signé au nom d'un autre qui passe sur l'espace client du nouveau le dit dans `a_reemettre` ou `restent`, pas dans `documents_deplaces`. `rien_ne_passe` = ni brouillon, ni document, ni PDF d'acte ne passe au nouveau client. Une liste vide n'est pas dite ; quand `rien_ne_passe` est vrai, le dialogue dit qu'aucun document ne passe au nouveau client.",
+  "exemple": {
+    "client_actuel": "Youssef Bennani",
+    "client_nouveau": "Sara Alaoui",
+    "brouillons": ["Réception des travaux"],
+    "documents_deplaces": ["PV de réception CHT-2026-0101"],
+    "a_reemettre": ["Contrat d'installation CTR-2026-0007", "Attestation d'installation"],
+    "restent": [
+      {"piece": "Devis DEV-2026-0012", "au_nom_de": "Youssef Bennani", "a_faire": "à réviser au nom de Sara Alaoui"},
+      {"piece": "Facture FAC-2026-0030", "au_nom_de": "Youssef Bennani", "a_faire": "à refaire, par un avoir puis une nouvelle facture au nom de Sara Alaoui"},
+      {"piece": "Reçu de l'acompte", "au_nom_de": "Youssef Bennani", "a_faire": "établi d'après la facture d'acompte, à refaire avec elle"},
+      {"piece": "Livraison du matériel LIV-2026-0003", "au_nom_de": "Youssef Bennani", "a_faire": "déjà signé, jamais réécrit, même s'il passe sur l'espace client de Sara Alaoui ; le Directeur peut le rouvrir pour le faire signer par Sara Alaoui"},
+      {"piece": "Signature de réception", "au_nom_de": "Youssef Bennani", "a_faire": "déjà signée sur le chantier, jamais réécrite ; à faire signer à nouveau par Sara Alaoui, avec un motif"}
+    ],
+    "rien_ne_passe": false
+  }
+}

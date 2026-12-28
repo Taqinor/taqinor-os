@@ -754,3 +754,68 @@ class TestPasseOutreSuppressionFacture(TestCase):
         r = _auth(self._directeur_sans_encaisser()).delete(self._url(facture))
         self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
         self.assertFalse(Facture.objects.filter(pk=facture.pk).exists())
+
+    def test_remise_en_brouillon_ne_contourne_pas_la_garde(self):
+        """Une ÉMISE remise en brouillon (D-AARG-4) garde son numéro : l'API ne
+        la supprime que par le passe-outre du Directeur, tracé."""
+        from apps.roles import permissions_registre as registre
+        from apps.roles.models import Role
+
+        def compte(nom, permissions, palier):
+            role = Role.objects.create(
+                company=self.company, nom=f'{nom} {_nxt()}',
+                permissions=list(permissions))
+            return User.objects.create_user(
+                username=f'aud103_rb_{_nxt()}', password='x', role=role,
+                role_legacy=palier, company=self.company)
+
+        admin = _auth(compte(
+            'Administrateur', registre.ADMIN_PERMISSIONS, 'admin'))
+        # Le Commercial est l'AUTEUR des deux factures : il les voit.
+        auteur = compte(
+            'Commercial', registre.COMMERCIAL_PERMISSIONS, 'normal')
+        commercial = _auth(auteur)
+        # Sans numéro d'émission : le brouillon provisoire reste supprimable.
+        provisoire = self._facture(statut=Facture.Statut.BROUILLON,
+                                   reference='')
+        Facture.objects.filter(pk=provisoire.pk).update(created_by=auteur)
+        self.assertEqual(
+            commercial.delete(self._url(provisoire)).status_code, 403)
+        r = admin.delete(self._url(provisoire), **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertFalse(self._journal(provisoire.pk).exists())
+
+        for nom, remet in (('commercial', commercial), ('admin', admin),
+                           ('directeur', self.api_dir)):
+            with self.subTest(remise_par=nom):
+                facture = self._facture()
+                Facture.objects.filter(pk=facture.pk).update(created_by=auteur)
+                r = remet.post(f'{self._url(facture)}remettre-brouillon/', {},
+                               format='json')
+                self.assertEqual(r.status_code, 200, r.data)
+                numero = facture.reference
+                facture.refresh_from_db()
+                self.assertEqual((facture.statut, facture.reference),
+                                 (Facture.Statut.BROUILLON, numero))
+                self._numerotee_jamais_supprimee_sans_directeur(
+                    facture, commercial, admin)
+
+    def _numerotee_jamais_supprimee_sans_directeur(self, facture, commercial,
+                                                   admin):
+        for entete in ({}, ENTETE):
+            self.assertEqual(commercial.delete(
+                self._url(facture), **entete).status_code, 403)
+            r = admin.delete(self._url(facture), **entete)
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertEqual(r.data['code'], 'reference_legale')
+            self.assertNotIn('passe_outre', r.data)
+        r = self.api_dir.delete(self._url(facture))
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertTrue(Facture.objects.filter(pk=facture.pk).exists())
+        self.assertFalse(self._journal(facture.pk).exists())
+        pk = facture.pk
+        r = self.api_dir.delete(self._url(facture), **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        self.assertFalse(Facture.objects.filter(pk=pk).exists())
+        self.assertEqual(self._journal(pk).count(), 1)

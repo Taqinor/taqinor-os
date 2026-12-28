@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { useEffect } from 'react'
-import { renderHook, act, render, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { renderHook, act, render, fireEvent, cleanup } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { toast } from '../../../ui'
 import { useLeadDraft } from './useLeadDraft'
 import { getPrefetched, setPrefetched } from './leadPrefetch'
 import StageControl from './StageControl'
 import { PIPELINE_STAGES, STAGE_LABELS } from '../stages'
-import { LEAD_STAGE_SHORTCUTS } from '../../../providers/focusedRecordShortcuts'
 
 // LW42 — `changeStage` : messages d'erreur fidèles. Avant ce fix, TOUT 400
 // affichait le même toast fixe « Retour d'étape non autorisé » (un lead perdu
@@ -720,9 +719,8 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
     expect(undoToast.fn).not.toHaveBeenCalled()
   })
 
-  // Les touches 1 à 4 — le vrai contrôle d'étape (`StageControl`) branché sur le vrai moteur, comme dans la fiche MOINS la
-  // question de recul, que pose `LeadWorkspace` (figée par `LeadWorkspace.shortcuts.test.jsx`). Ici : ce que la touche
-  // fait faire au moteur, tel quel.
+  // Les touches 1 à 4 — le vrai contrôle d'étape (`StageControl`) branché sur le vrai moteur : elles n'ont plus aucun effet,
+  // l'étape se change par « Changer l'étape ».
   describe('les touches 1 à 4', () => {
     function Fiche({ lead }) {
       const draft = useLeadDraft(lead, { mode: 'edit', currentUserId: 42 })
@@ -741,32 +739,15 @@ describe('changement d’étape avec une saisie en cours — brouillon, puis ét
       return vue
     }
 
-    it('il y a quatre touches, pour les quatre premières étapes de `stages.js`, dans l’ordre', () => {
-      expect(LEAD_STAGE_SHORTCUTS.map((s) => s.key)).toEqual(['1', '2', '3', '4'])
-      expect(LEAD_STAGE_SHORTCUTS.map((s) => s.stage)).toEqual(PIPELINE_STAGES.slice(0, 4))
-    })
-
-    it.each(LEAD_STAGE_SHORTCUTS.filter((s) => s.stage !== DEUXIEME))(
-      'touche $key (vers une autre étape) : le brouillon part, puis { stage } nu, puis le toast « Annuler »',
-      async ({ key, stage }) => {
+    it.each(['1', '2', '3', '4'])(
+      'touche %s : aucune requête, aucun toast, l’étape reste, la saisie attend son délai',
+      async (key) => {
         const vue = await frapper(key)
-        await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledTimes(2))
-        // Tel quel : même pour la touche qui RECULE (touche 1 depuis la 2e étape), le moteur seul envoie un corps nu, sans
-        // `confirme_recul`, et propose « Annuler ». La question de recul est posée en amont par la fiche, pas ici.
-        expect(corps()).toEqual([{ ville: 'Rabat' }, { stage }])
-        await waitFor(() => expect(undoToast.fn).toHaveBeenCalledTimes(1))
-        expect(undoToast.fn.mock.calls[0][0].message).toBe(`Lead « Salma Essai » → ${STAGE_LABELS[stage]}`)
-        await waitFor(() => expect(vue.getByRole('group', { name: 'Étape du lead' })).toHaveTextContent(STAGE_LABELS[stage]))
+        expect(crmApi.updateLead).not.toHaveBeenCalled()
+        expect(undoToast.fn).not.toHaveBeenCalled()
+        expect(vue.getByRole('group', { name: 'Étape du lead' })).toHaveTextContent(STAGE_LABELS[DEUXIEME])
       },
     )
-
-    it('touche de l’étape en cours : rien ne part, la saisie attend son délai', async () => {
-      const { key } = LEAD_STAGE_SHORTCUTS.find((s) => s.stage === DEUXIEME)
-      const vue = await frapper(key)
-      expect(crmApi.updateLead).not.toHaveBeenCalled()
-      expect(undoToast.fn).not.toHaveBeenCalled()
-      expect(vue.getByRole('group', { name: 'Étape du lead' })).toHaveTextContent(STAGE_LABELS[DEUXIEME])
-    })
 
     it('une touche hors de 1 à 4, ou avec Ctrl, ne change pas l’étape', async () => {
       render(<Fiche lead={FICHE} />)

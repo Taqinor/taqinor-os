@@ -6,7 +6,10 @@ Cinq tables paramétrées : ``MASQUE`` / ``LISIBLE`` (exemples des tours 5 à
 7 du rejeu des droits), ``DEUX`` (gelé n° 40 : réserves à deux défauts),
 ``CRITIQUE`` (les 140 phrases du relecteur, recopiées telles quelles, avec
 ``LIMITES_CONNUES``), ``CONTRE_VERIFICATION`` (phrases hors réglage),
-``NEUVES_AVEC`` / ``NEUVES_SANS`` (60 phrases neuves)."""
+``NEUVES_AVEC`` / ``NEUVES_SANS`` (60 phrases neuves). D-CHL5-92, le nombre
+nu : ``PRIX_NUS``, ``NOMBRES_TECHNIQUES``, ``UN_EXEMPLE_PAR_CONTEXTE``."""
+from unittest import mock
+
 from django.test import SimpleTestCase
 
 from core import montants_ecrits as M
@@ -743,14 +746,6 @@ REFERENCES_D_APPAREIL = [
  'OK pour 10K hybride', 'OK pour 10K Deye', 'OK pour 12K kWc', 'Onduleur OK pour 12K', 'Offre de 10K hybride',
  'Prix 10K hybride à revoir', 'Batterie 10K OK',
 ]
-#: Décision fondateur en attente : un nombre nu SANS aucune marque de monnaie.
-#: Cette table FIGE le comportement du 27/12/2026, elle ne le justifie pas.
-NOMBRES_NUS_EN_ATTENTE = [
- ('Karim 12K', 'Karim 12K'), ('onduleur à 18 500', 'onduleur à 18 500'), ('marge de 20 %', 'marge de 20 %'),
- ('remise de 5 %', 'remise de 5 %'), ('bénéfice 12 000', 'bénéfice 12 000'), ('Karim 12 000', 'Karim 12 000'),
- ('60 000 encaissés', '60 000 encaissés'), ('Voir Karim pour les 12K', 'Voir Karim pour les 12K'),
- ('12K pour Karim', '12K pour Karim'), ('Prends 12K', 'Prends 12K'), ('Coffret posé 8 500', 'Coffret posé 8 500'),
-]
 
 
 class MarquesDeMonnaieTests(SimpleTestCase):
@@ -769,14 +764,359 @@ class MarquesDeMonnaieTests(SimpleTestCase):
             with self.subTest(phrase=phrase):
                 self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), attendu)
 
-    def test_nombre_nu_fige_en_attendant_la_decision_du_fondateur(self):
-        # Décision fondateur en attente : ne pas lire cette table comme une règle.
-        for phrase, actuel in NOMBRES_NUS_EN_ATTENTE:
-            with self.subTest(phrase=phrase):
-                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), actuel)
-
     def test_le_multiplicateur_compte_dans_la_somme_lue(self):
         for phrase, somme in (('1.2M DH', 1200000), ('1,2 MDH', 1200000), ('12 mille DH', 12000), ('DH 12K', 12000),
                               ('5 KDH', 5000), ('drahem 500', 500), ('Rangée 3 - DH 900', 900)):
             with self.subTest(phrase=phrase):
                 self.assertEqual(M.montants_en_dirhams(phrase), [somme])
+
+
+#: D-CHL5-92 : un nombre NU qui ressemble à un prix. (phrase, lue sans le droit)
+PRIX_NUS = [
+ # nK, nM
+ ('Karim 12K', 'Karim [x]'), ('Voir Karim pour les 12K', 'Voir Karim pour les [x]'),
+ ('12K pour Karim', '[x] pour Karim'),
+ ('Prends 12K', 'Prends [x]'), ('10K', '[x]'), ('Karim demande 12 K', 'Karim demande [x]'),
+ ('On est à 22K', 'On est à [x]'),
+ ('Voir pour 2M', 'Voir pour [x]'), ('12,5K et on signe', '[x] et on signe'), ('KARIM 12K', 'KARIM [x]'),
+ ('Entre 10K et 12K', '[x]'), ('10 à 12K', '[x]'),
+ # Quatre chiffres ou plus
+ ('onduleur à 18 500', 'onduleur à [x]'), ('reste 8500', 'reste [x]'), ('Onduleur Deye 18 500', 'Onduleur Deye [x]'),
+ ('Coffret posé 8 500', 'Coffret posé [x]'), ('Karim 12 000', 'Karim [x]'), ('KARIM 12000', 'KARIM [x]'),
+ ('Vu avec MAX 12000', 'Vu avec MAX [x]'), ('bénéfice 12 000', 'bénéfice [x]'), ('60 000 encaissés', '[x] encaissés'),
+ ('12 000 payés', '[x] payés'), ('Demande 1 500 pour le passage', 'Demande [x] pour le passage'),
+ ('5000 en espèces', '[x] en espèces'), ('45 000', '[x]'), ('total 45 000', 'total [x]'),
+ ('18.500 et rien de plus', '[x] et rien de plus'),
+ ('voir pour 18,500', 'voir pour [x]'), ("18'500 dit Karim", '[x] dit Karim'), ('18500,00 convenu', '[x] convenu'),
+ ('Pose à 12 000 le tout', 'Pose à [x] le tout'), ('Panneaux à 1 200', 'Panneaux à [x]'),
+ ('Villa 145 000', 'Villa [x]'),
+ ('Entre 10 000 et 12 000', '[x]'), ('10 000 à 12 000 max', '[x] max'),
+ ('Production vendue 12 000', 'Production vendue [x]'),
+ ('Compteur remplacé 8 500', 'Compteur remplacé [x]'), ('Code payé 12 000', 'Code payé [x]'),
+ ('12 mille pour Karim', '[x] pour Karim'),
+ # Aucun instrument listé : un nom propre et quatre chiffres, c'est un prix.
+ ('Bennani 4500', 'Bennani [x]'), ('Avec Bennani 4500', 'Avec Bennani [x]'), ('Zorglub 1664', 'Zorglub [x]'),
+ ('Pince Bennani 4500', 'Pince Bennani [x]'),
+ ('Karim 4500', 'Karim [x]'), ('Karim 12000', 'Karim [x]'), ('Reste 8500', 'Reste [x]'),
+ ('Prends 4500', 'Prends [x]'), ('Prévoir 4500', 'Prévoir [x]'),
+ ('Voir Karim, 4500', 'Voir Karim, [x]'), ('Nettoyage 1500', 'Nettoyage [x]'),
+ ('Acompte Bennani 4500', 'Acompte Bennani [x]'), ('Chez Bennani 4500', 'Chez Bennani [x]'),
+ ('Bennani 12000', 'Bennani [x]'), ('Zorglub 18 500', 'Zorglub [x]'), ('Fluke 18 500', 'Fluke [x]'),
+ ('Fluke acheté 4500', 'Fluke acheté [x]'), ('Fluke 1664 acheté 4500', 'Fluke [x] acheté [x]'),
+ ('Pince à 1500', 'Pince à [x]'), ('Multimètre Karim 4500', 'Multimètre Karim [x]'),
+ # Pourcentages
+ ('marge de 20 %', 'marge de [x]'), ('remise 5%', 'remise [x]'), ('Karim veut 5 pour cent', 'Karim veut [x]'),
+ ("Remise 5 % sur l'onduleur", "Remise [x] sur l'onduleur"), ('15 % du solde', '[x] du solde'),
+ ('30 % à la commande', '[x] à la commande'), ('Payé à 100 %', 'Payé à [x]'), ('20% pour Karim', '[x] pour Karim'),
+ ('Perte de 20 %', 'Perte de [x]'), ('Total 96 %', 'Total [x]'), ('Intérêt 5 %/an', 'Intérêt [x]/an'),
+]
+
+#: D-CHL5-92 : un exemple par contexte de ``M.CONTEXTES_TECHNIQUES``, lisible
+#: GRÂCE À LUI SEUL (sans lui, le nombre serait caché).
+UN_EXEMPLE_PAR_CONTEXTE = {
+ 'valeur de champ': '81000.00', 'année': 'Karim 2026', 'code à zéro initial': 'Karim 0522',
+ 'identifiant long': 'Colis 2203456789', 'décimale': 'Coefficient 1,134',
+ 'adresse web': 'Voir http://ecran:5173/plan', 'unité': 'Régler à 5000 W',
+ 'petite fourniture comptée': 'Livrer 1200 colliers', 'objets comptés': 'Prévoir 1200 étriers',
+ 'cote': 'Poser à 1200 du bord', 'adresse': '1250, route de Mehdia', 'photo': 'Voir 1234.jpg',
+ 'coordonnées GPS': '33.570, -7.580', 'jour et mois': 'Le 12 janvier 1975',
+ 'référence ou numéro': 'Code portail 4582', 'rang numéroté': 'Rangée 1200', 'code postal': '20250 Casablanca',
+ 'norme ou sigle': 'Conforme IEC 62446', 'seconde cote': 'Tracer 1722 x 1134', 'grandeur mesurée': 'Pression 1200',
+ 'modèle de matériel': 'Huawei 10K', 'pièce « montant »': 'Montant gauche 1250', 'instrument / modèle': 'pince 4210',
+ 'borne de saisie': 'Doit être entre 0 et 50 %', 'facteur': 'Grammes : diviser par 1000',
+ 'mise en page': '<td style="width:72%">', 'pourcentage de grandeur': 'Pente 15 %',
+ 'batterie chargée': 'Batterie à 80 %', 'part d\'une grandeur': '20 % de pertes', 'avancement': 'Avancement 60 %',
+ 'tolérance': 'Pmax ±3 %', 'garantie de puissance': '87,4 % à 30 ans', 'rien ou tout': 'Testé à 100 %',
+}
+
+#: D-CHL5-92 : ce que le Technicien lit MOT POUR MOT, sans fragment perdu.
+NOMBRES_TECHNIQUES = [
+ # Calibres et puissances
+ 'Autoconsommation retenue : 60 % sans batterie', 'Entre 1 et 1000.',
+ 'color:rgba(255,255,255,.72)', '6 % (variabilité météo)', 'azimut 180°', '20 % de pertes',
+ "Le devis DEV-31 lit l'ombrage de ce calepinage (8,0 %)",
+ 'Huawei 10 kW', 'Deye 12 kVA', '10 k W', 'Deye 8 kW ou 12 kW',
+ '10 kW', '5000 W', '6000 Wh', '15000 BTU', '12 000 BTU', '1500 à 2000 W', 'Panneau JKM 5400',
+ # Unités
+ '1000 V', '1500 Vdc', '2000 A', '10 kA', '1000 mA', '1000 kWc', '4500 kWh', '5000 Ah', '1000 Hz', '3000 mm',
+ '1200 mm²', '1200 cm',
+ '2500 m', '1200 m²', '1 200 m³', '1500 kg', '2000 L', '1200 °C', '1500 tr/min', '1200 h', '1200 j',
+ '6000 cycles',
+ # Quantités de matériel
+ '216 panneaux', '1200 vis', '2500 m de câble', '1 200 colliers', 'Câble 6 mm² 1200 m', '1200 modules',
+ '2 000 crochets livrés',
+ # Dates, heures, téléphones
+ 'le 21/12/2026', '2026', 'à 14h30', '2026-12-21T08:00:00Z', 'Appeler le 0661234567', 'Tél 06 61 23 45 67',
+ '+212 661 234 567',
+ # Références et numéros
+ 'CHT-202612-0052', 'n° 12345', 'lot 3', 'SN 2203456789', 'N° de série 45821', '20000 Casablanca',
+ 'norme NF C 15-100',
+ 'Deye SUN-12K-SG04LP3', 'Batterie US5000', 'Compteur relevé à 45 872', '33.5731, -7.5898', 'IMG_20261212.jpg',
+ 'RC : 9911',
+ '1722 x 1134 x 30 mm', 'Table de 2,384 × 1,303',
+ # Instruments et modèles
+ 'Fluke 1664', 'FLUKE 1664', 'Fluke 1664 FC n° 4512', 'Metrel MI 3109', 'Metrel MI 3109, étalonné 2026',
+ 'Chauvin Arnoux 4210', 'Hioki 3280', 'testeur 1653B', 'multimètre 1500', 'Pince ampèremétrique Hioki 3280',
+ 'mégohmmètre 5060', 'contrôleur 2500', "Contrôleur d'installation Metrel 3152", 'analyseur 8335',
+ 'caméra thermique 2400',
+ 'testeur de terre 1625', 'Mesuré au Fluke 1664, terre 12 ohms',
+ # Pourcentages techniques
+ 'pente 15 %', 'ombrage 20 %', 'batterie à 80 %', 'rendement 98 %', 'SOC 20 %', 'charge à 50 %', 'inclinaison 30 %',
+ 'Humidité 45 %', 'Chute de tension 2 %', 'Travaux à 80 %', 'Accès solaire 79,7 %',
+]
+
+#: Le contexte technique TOUCHE le nombre : un mot de matériel, un lieu ou une marque
+#: ailleurs dans la phrase ne protège rien, un mot d'argent l'emporte. (phrase, lue)
+MATERIEL_PAS_A_COTE = [
+ # Les huit phrases du critique, rendues entières avant la correction.
+ ('Karim demande 5K pour poser les panneaux', 'Karim demande [x] pour poser les panneaux'),
+ ("Le client a dit 45K pour l'onduleur et les panneaux", "Le client a dit [x] pour l'onduleur et les panneaux"),
+ ('Les panneaux nous reviennent à 18K', 'Les panneaux nous reviennent à [x]'),
+ ('facture onduleur 14K', 'facture onduleur [x]'),
+ ("on prend 15 % sur l'onduleur", "on prend [x] sur l'onduleur"),
+ ('Chantier Casablanca 85000', 'Chantier Casablanca [x]'), ('villa 85000', 'villa [x]'),
+ ('puissance 6 kWc pour 72000', 'puissance 6 kWc pour [x]'),
+ # nK et nM sans unité collée ni marque listée juste devant.
+ ('OK pour 10K hybride', 'OK pour [x] hybride'),
+ ('batterie 5K', 'batterie [x]'), ('Deye 10K ou 12K', 'Deye [x]'), ('Le 10K est posé', 'Le [x] est posé'),
+ ('Onduleurs Deye 8K, 10K et 12K', 'Onduleurs Deye 8K, [x] et [x]'), ('Blanc 3000K', 'Blanc [x]'),
+ ('5K a été demandé', '[x] a été demandé'), ('12K-Karim', '[x]-Karim'), ('12 000K', '[x]'),
+ ("10k pour l'onduleur 5 kW", "[x] pour l'onduleur 5 kW"), ('onduleur 5 kW à 10k', 'onduleur 5 kW à [x]'),
+ ('le 12 45K pour Karim', 'le 12 [x] pour Karim'), ('Karim 3 2M', 'Karim 3 [x]'),
+ # La marque de matériel listée ne protège que le nombre qui la suit IMMÉDIATEMENT,
+ # et rien quand un mot d'argent est dans la phrase.
+ ('Huawei 10K acheté 45K', 'Huawei [x] acheté [x]'), ('Karim demande Huawei 10K', 'Karim demande Huawei [x]'),
+ ('Huawei 10K pour 45K', 'Huawei 10K pour [x]'), ('Huawei 10K, 45K', 'Huawei 10K, [x]'),
+ ('Huawei 10K 45K', 'Huawei 10K [x]'), ('Huawei 10K - 45K', 'Huawei [x]'), ('Huawei à 45K', 'Huawei à [x]'),
+ ('Huawei : 45K', 'Huawei : [x]'), ('10K Huawei', '[x] Huawei'), ('Huawei 12 000K', 'Huawei [x]'),
+ ('Huawei 2M', 'Huawei [x]'), ('Deye 8000 4500', 'Deye [x]'), ('Batterie Lithium 5K', 'Batterie Lithium [x]'),
+ ('KARIM REC 4500', 'KARIM REC [x]'), ('Karim 12K', 'Karim [x]'), ('Bennani 4500', 'Bennani [x]'),
+ # Quatre chiffres ou plus
+ ('onduleur 14000', 'onduleur [x]'), ('Deye 45000', 'Deye [x]'),
+ ("4500 l'onduleur", "[x] l'onduleur"), ('Bureau 4500', 'Bureau [x]'), ('Lot 12000', 'Lot [x]'),
+ ('Chantier Rabat 12000', 'Chantier Rabat [x]'), ('Rabat 10000', 'Rabat [x]'), ('Vis 1 200', 'Vis [x]'),
+ ('Karim parle de 4500', 'Karim parle de [x]'), ('Karim=4500', 'Karim=[x]'), ('Karim,4500', 'Karim,[x]'),
+ ('Bruno 4500', 'Bruno [x]'), ("85000 m'a dit Karim", "[x] m'a dit Karim"), ('4500 va falloir', '[x] va falloir'),
+ ('payé 4500 2 fois', 'payé [x] 2 fois'), ('4500 min', '[x] min'), ('1440 min', '[x] min'),
+ ('10 000-12 000 pour Karim', '[x] pour Karim'), ('4500 route de Fès pour Karim', '[x] route de Fès pour Karim'),
+ ('Karim 4500 4800', 'Karim [x]'), ('Karim 4500 4800 5000', 'Karim [x]'), ('Karim 2 4500', 'Karim 2 [x]'),
+ ('Karim 4500 06 61 23 45 67', 'Karim [x] 06 61 23 45 67'), ('12 000 4500', '[x] [x]'),
+ ('charge de 5000 pour Karim', 'charge de [x] pour Karim'),
+ # Pourcentages
+ ('prend 20 % sur la batterie', 'prend [x] sur la batterie'), ('Batterie 15 % moins', 'Batterie [x] moins'),
+ ('20 % la pose des panneaux', '[x] la pose des panneaux'), ('azimut 180°, 25 %', 'azimut 180°, [x]'),
+ ('rabais de 20 % puissance', 'rabais de [x] puissance'),
+]
+
+#: Le contexte est collé au nombre : ces phrases restent lues mot pour mot.
+TECHNIQUE_A_COTE = [
+ 'câble 6 mm² sur 25 m', '12 panneaux de 550 W', 'onduleur 5000 W', 'rendement 21 %', 'inclinaison 20 %',
+ 'Fluke 1664 mesuré 0,35 Ω', 'tél 0661 23 45 67', 'rendez-vous le 28/12/2026 à 14h30', 'référence CHT-202612-0006',
+ 'batterie 10 kWh', '6 kWc', 'disjoncteur DH 63', 'réf. 12345', 'facture n° 4512', 'onduleur 5000 W payé',
+ 'Prix du câble à revoir en 2026', 'Compteur total : 45872', '+1 415 555 2671', '+212 661 234 567',
+ 'Écart hors limites (± 9 999,99 %)', 'chute cumulée de 1,18 %', 'Production -7,7 %', "rendement jusqu'à ≈ 22,9 %",
+ '6 000 cycles (80 % DoD)', "55 % d'accès solaire",
+ # Une marque de matériel listée, juste devant son modèle.
+ 'Huawei 10K', 'Deye 12K', 'Growatt 5000', 'onduleur Huawei 10K posé', 'Deye 8000', 'HUAWEI 10K', 'Sungrow 8 K',
+ 'SMA 5000', 'Fronius 6,5K', 'GoodWe 10K', 'Solis 5K', 'Victron 5000', 'Pylontech 3000', 'BYD 10K', 'Jinko 5400',
+ 'Longi 5500', 'Canadian Solar 7100', 'Trina 5500', 'JA Solar 5500', 'Veichi 4K', 'Schneider 5000', 'Legrand 4125',
+ 'Hager 1250', 'Dyness 5K', 'Nexans 1500', 'Huawei 10K, pente 15 %', 'Coffret fermé. Onduleur Deye 12K à régler',
+]
+
+
+def _lu(phrase):
+    """Ce que lit un compte interne sans le droit."""
+    return M.sans_montant_pour_lecteur_sans_droit(phrase, '[x]')
+
+
+#: Rejeu en direct, F2 : « Il manque 1 800 » suivi d'un autre texte.
+IL_MANQUE_SUIVI = [
+    ('Il manque 1 800 lundi', 'Il manque [x] lundi'),
+    ('Il manque 1 800 Le client rappelle samedi', 'Il manque [x] Le client rappelle samedi'),
+    ('Il manque 1 800. Panneaux livrés', 'Il manque [x]. Panneaux livrés'),
+    ('Il manque 1 800\n12 panneaux de 550 W', 'Il manque [x]\n12 panneaux de 550 W')]
+#: Rejeu en direct, F3 : le matériel de la ligne SUIVANTE ne protège rien.
+MATERIEL_A_LA_LIGNE = [
+    ('Acompte 12 000\nPanneaux livrés', 'Acompte [x]\nPanneaux livrés'),
+    ('Reste 4500\nOnduleur à poser', 'Reste [x]\nOnduleur à poser'),
+    ('Onduleur payé 18500\nPanneaux livrés ce matin', 'Onduleur payé [x]\nPanneaux livrés ce matin'),
+    ('Coût matériel 8200\nOnduleur posé au garage', 'Coût matériel [x]\nOnduleur posé au garage'),
+    ('Solde : 15.000,00\nDevis signé', 'Solde : [x]\nDevis signé'),
+    ('Karim 4500\r\nPanneaux livrés', 'Karim [x]\r\nPanneaux livrés'),
+    ('Onduleur Deye.\n4500 Karim', 'Onduleur Deye.\n[x] Karim')]
+#: Une unité, une cote ou une fourchette à cheval sur deux lignes non plus.
+COUPE_PAR_LA_LIGNE = [
+    ('Karim 1200\nde long, le rail', 'Karim [x]\nde long, le rail'),
+    ('Karim 1200\npanneaux posés', 'Karim [x]\npanneaux posés'),
+    ('Karim 4500\nx 1200 mm', 'Karim [x]\nx 1200 mm'),
+    ('Karim 4500\n- 2000 W onduleur', 'Karim [x]\n- 2000 W onduleur')]
+#: Trois chiffres gouvernés par l'argent : « prix », « veut », « laisser… à Karim ».
+TROIS_CHIFFRES_PAYES = [
+    ("prix 900 l'unité", "prix [x] l'unité"), ('prix 900 l’unité', 'prix [x] l’unité'),
+    ('le gardien veut 200', 'le gardien veut [x]'), ('Laisser 300 à Karim', 'Laisser [x] à Karim'),
+    ('remettre 400 à Karim', 'remettre [x] à Karim'), ('le gardien demande 200', 'le gardien demande [x]'),
+    ('donner 250 au voisin', 'donner [x] au voisin'), ('donner à Karim 300', 'donner à Karim [x]'),
+    ('payer Karim 350', 'payer Karim [x]'), ('prix négocié avec Karim 900', 'prix négocié avec Karim [x]'),
+    ("On doit 800 à l'électricien", "On doit [x] à l'électricien"), ('prix unitaire : 450', 'prix unitaire : [x]'),
+    ('le maçon veut 200\nPanneaux posés', 'le maçon veut [x]\nPanneaux posés')]
+#: Les mêmes mots autour d'une cote, d'un calibre, d'un compte : lus mot pour mot.
+TROIS_CHIFFRES_DE_CHANTIER = [
+    'Laisser 200 à droite du compteur', 'Laisser 300 entre les rails', 'laisser 300 mm', 'donner 120 vis',
+    'Laisser un joint de 300', 'Laisser le rail à 300', 'le client veut 200 panneaux', 'le client veut 500 W',
+    'Le client veut un disjoncteur 125', 'il doit poser 120 panneaux', 'la tension doit rester sous 250, sinon couper',
+    'la valeur doit être 230', 'On doit lire 230', 'donner le code 458 au gardien', 'payer la facture n° 123',
+    'régler le disjoncteur sur 125', 'Remettre les 120 au stock', 'prix du câble 100 m', 'devis 312', 'chambre 120',
+    'le client veut le modèle 550', 'disjoncteur 125', 'tension 230', 'Il manque 1 800 vis']
+#: Rejeu final : la somme est masquée QUOI QUI SUIVE, pas seulement en fin de phrase.
+TROIS_CHIFFRES_ET_LA_SUITE = [
+    ('le gardien veut 200 pour ouvrir', 'le gardien veut [x] pour ouvrir'),
+    ("le voisin veut 300 pour l'échelle", "le voisin veut [x] pour l'échelle"),
+    ('Karim a pris 350', 'Karim a pris [x]'), ('Karim a pris 350 hier soir', 'Karim a pris [x] hier soir'),
+    ('il me faut 700 pour la quincaillerie', 'il me faut [x] pour la quincaillerie'),
+    ('il faut 700 pour la quincaillerie', 'il faut [x] pour la quincaillerie'),
+    ('Karim prend 250 par jour', 'Karim prend [x] par jour'),
+    ('il veut encore 100 pour le parking', 'il veut encore [x] pour le parking'),
+    ('il faut prévoir 300 pour le transport', 'il faut prévoir [x] pour le transport'),
+    ('Il le fait pour 300 demain', 'Il le fait pour [x] demain'),
+    ("le gardien demande 200 parce qu'il ouvre", "le gardien demande [x] parce qu'il ouvre"),
+    ('donner 250 sinon il ferme', 'donner [x] sinon il ferme'), ('laisser 300 chez lui', 'laisser [x] chez lui'),
+    ('payer 350 le maçon', 'payer [x] le maçon'), ('On doit 800 depuis mardi', 'On doit [x] depuis mardi'),
+    ('ça coûte 450 chez le voisin', 'ça coûte [x] chez le voisin'), ('prix 900 chez lui', 'prix [x] chez lui'),
+    # Un matériel plus loin, une autre phrase recollée ou une fourchette ne protège rien.
+    ('le gardien veut 200 pour les panneaux', 'le gardien veut [x] pour les panneaux'),
+    ('le maçon veut 200 Panneaux posés', 'le maçon veut [x] Panneaux posés'),
+    ('le gardien veut 200 12 panneaux posés', 'le gardien veut [x] 12 panneaux posés'),
+    ('Pose des panneaux : laisser 300 à Karim', 'Pose des panneaux : laisser [x] à Karim'),
+    ('le gardien veut 200 à 300 pour ouvrir', 'le gardien veut [x] pour ouvrir'),
+    ('le gardien veut 200-300 pour ouvrir', 'le gardien veut [x] pour ouvrir'),
+    ('le gardien veut 200 A rappeler demain', 'le gardien veut [x] A rappeler demain')]
+#: L'unité, le matériel compté ou la cote qui touche le nombre le laisse lisible.
+TROIS_CHIFFRES_ET_LEUR_UNITE = [
+    'il faut 300 m de câble', 'il me faut 250 vis', 'prend 120 A', 'demande 400 V', 'demande 400 V pour démarrer',
+    'la pompe prend 120 A au démarrage', 'il me faut 200 petites vis', 'il faut 300 mètres de câble',
+    'Karim a pris 120 photos', 'il faut 230 entre phase et neutre', 'il faut 300 pour la dilatation',
+    'il faut laisser 300 entre les panneaux', 'Entre les rails, laisser 300', 'Remettre 120 au stock',
+    'il faut un disjoncteur 125', 'disjoncteur pour 125', 'il faut 120 de large', 'il faut 100 x 200',
+    'LE CLIENT VEUT 200 PANNEAUX', 'Karim demande 1 250 vis', 'on prend 1200 tuiles',
+    'le numéro de facture dépasse 100 caractères']
+#: Les deux listes du rejeu, à recoller en UNE ligne : (phrase, lue), puis à lire en entier.
+A_MASQUER_RECOLLEES = [
+    ('Acompte de 12 000 DH reçu', 'Acompte de [x] reçu'), ('reste 4500 MAD à payer', 'reste [x] à payer'),
+    ('Karim 12K', 'Karim [x]'), ('onduleur à 18 500', 'onduleur à [x]'), ('marge de 20 %', 'marge de [x]'),
+    ('remise 5% accordée', 'remise [x] accordée'), ('DH 63', '[x]'), ('Bennani 4500', 'Bennani [x]'),
+    ('facture 23 400,50 dirhams', 'facture [x]'), ('Il manque 1 800 lundi', 'Il manque [x] lundi'),
+    ('Karim demande 5K pour poser les panneaux', 'Karim demande [x] pour poser les panneaux'),
+    ('facture onduleur 14K', 'facture onduleur [x]'), ("on prend 15 % sur l'onduleur", "on prend [x] sur l'onduleur"),
+    ('Chantier Casablanca 85000', 'Chantier Casablanca [x]'), ("prix 900 l'unité", "prix [x] l'unité"),
+    ('le gardien veut 200', 'le gardien veut [x]')]
+A_LIRE_RECOLLEES = [
+    'disjoncteur DH 63', 'câble 6 mm² sur 25 m', '12 panneaux de 550 W', 'onduleur 5000 W', 'rendement 21 %',
+    'inclinaison 20 %', 'Fluke 1664 mesuré 0,35 Ω', 'tél 0661 23 45 67', 'rendez-vous le 28/12/2026 à 14h30',
+    'référence CHT-202612-0006', 'batterie 10 kWh', 'Huawei 10K', 'Deye 12K', 'Growatt 5000']
+
+
+class NombreNuDChl592Tests(SimpleTestCase):
+    """D-CHL5-92 : « masquer quand le nombre ressemble à un prix », sauf si une
+    unité ou un mot technique TOUCHE ce nombre."""
+
+    def _table(self, table):
+        for phrase, attendu in table:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), attendu)
+
+    def test_f2_il_manque_une_somme_quoi_qui_suive(self):
+        self._table(IL_MANQUE_SUIVI)
+
+    def test_f3_la_ligne_suivante_ne_protege_pas_la_somme(self):
+        self._table(MATERIEL_A_LA_LIGNE)
+
+    def test_une_ligne_ou_une_phrase_coupe_l_unite_et_la_fourchette(self):
+        self._table(COUPE_PAR_LA_LIGNE)
+
+    def test_trois_chiffres_gouvernes_par_l_argent(self):
+        self._table(TROIS_CHIFFRES_PAYES)
+
+    def test_trois_chiffres_de_chantier_se_lisent(self):
+        for phrase in TROIS_CHIFFRES_DE_CHANTIER:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), phrase)
+
+    def test_trois_chiffres_gouvernes_quoi_qui_suive(self):
+        self._table(TROIS_CHIFFRES_ET_LA_SUITE)
+
+    def test_l_unite_ou_le_materiel_qui_suit_protege_trois_chiffres(self):
+        self._table([(phrase, phrase) for phrase in TROIS_CHIFFRES_ET_LEUR_UNITE])
+
+    def test_les_phrases_recollees_en_une_ligne(self):
+        """Un champ d'une ligne perd ses retours : chaque somme reste masquée, chaque mesure lisible."""
+        for lien in (' ', '. ', '.'):
+            self._table([(lien.join(p for p, _ in A_MASQUER_RECOLLEES), lien.join(lu for _, lu in A_MASQUER_RECOLLEES)),
+                         (lien.join(A_LIRE_RECOLLEES),) * 2])
+        # « le gardien veut 200 » devant chacune des autres, et non plus en dernier.
+        for phrase, lue in A_MASQUER_RECOLLEES:
+            if phrase != 'DH 63':        # « 200 DH 63 » : une seule somme
+                self._table([(f'le gardien veut 200 {phrase}', f'le gardien veut [x] {lue}')])
+
+    def test_un_mot_de_materiel_ailleurs_dans_la_phrase_ne_protege_rien(self):
+        for phrase, attendu in MATERIEL_PAS_A_COTE:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), attendu)
+
+    def test_le_contexte_colle_au_nombre_le_laisse_lisible(self):
+        for phrase in TECHNIQUE_A_COTE:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), phrase)
+
+    def test_un_nombre_nu_qui_ressemble_a_un_prix_est_masque(self):
+        self.assertGreaterEqual(len(PRIX_NUS), 40)
+        for phrase, attendu in PRIX_NUS:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), attendu)
+
+    def test_un_nombre_technique_est_lu_mot_pour_mot(self):
+        self.assertGreaterEqual(len(NOMBRES_TECHNIQUES), 60)
+        for phrase in NOMBRES_TECHNIQUES:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(_lu(phrase), phrase)
+
+    def test_chaque_contexte_technique_protege_son_exemple(self):
+        noms = [contexte.nom for contexte in M.CONTEXTES_TECHNIQUES]
+        self.assertEqual(sorted(noms), sorted(UN_EXEMPLE_PAR_CONTEXTE))
+        for contexte in M.CONTEXTES_TECHNIQUES:
+            phrase = UN_EXEMPLE_PAR_CONTEXTE[contexte.nom]
+            autres = tuple(c for c in M.CONTEXTES_TECHNIQUES if c is not contexte)
+            with self.subTest(contexte=contexte.nom, phrase=phrase):
+                self.assertEqual(_lu(phrase), phrase)
+                with mock.patch.object(M, 'CONTEXTES_TECHNIQUES', autres):
+                    self.assertIn('[x]', _lu(phrase))
+
+    def test_la_detection_des_documents_ne_voit_pas_le_nombre_nu(self):
+        """Actes, exports, refus d'émission : « 30 % à la commande » y reste."""
+        for phrase in ('Karim 12K', 'onduleur à 18 500', 'marge de 20 %', 'remise de 5 %', 'bénéfice 12 000',
+                       'Karim 12 000', '60 000 encaissés', 'Voir Karim pour les 12K', '12K pour Karim', 'Prends 12K',
+                       'Coffret posé 8 500', '30 % à la commande', '15 % du solde'):
+            with self.subTest(phrase=phrase):
+                self.assertIn('[x]', _lu(phrase))
+                self.assertEqual(M.portees(phrase), [])
+                self.assertEqual(M.sans_montant(phrase, '[x]'), phrase)
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), phrase)
+                self.assertEqual(M.reserve_sans_montant(phrase, 1), phrase)
+                self.assertEqual(M.montants_en_dirhams(phrase), [])
+
+    def test_la_detection_large_contient_la_stricte(self):
+        """Un montant écrit que la stricte retire n'est jamais rendu au lecteur sans le droit."""
+        for phrase in (*MASQUE, *LISIBLE, *(p for p, _ in CRITIQUE)):
+            with self.subTest(phrase=phrase):
+                larges = M.portees_pour_lecteur_sans_droit(phrase)
+                for debut, fin in M.portees(phrase):
+                    self.assertTrue(any(d <= debut and fin <= f for d, f in larges))
+
+
+class DhSeulDChl593Tests(SimpleTestCase):
+    def test_d_chl5_93_dh_63_ecrit_seul_reste_masque(self):
+        for phrase in ('DH 63', 'DH 63.', ' DH 63 ', 'DH 63\nGoulotte à refixer'):
+            with self.subTest(phrase=phrase):
+                attendu = phrase.replace('DH 63', '[x]')
+                self.assertEqual(_lu(phrase), attendu)
+                self.assertEqual(M.sans_montant(phrase, '[x]', expression=True), attendu)
+        self.assertEqual(_lu('Coffret DH 63'), 'Coffret DH 63')

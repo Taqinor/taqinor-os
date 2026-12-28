@@ -133,13 +133,16 @@ def lire_le_fichier(company, user, contenu, nom):
     return lus
 
 
-@transaction.atomic
-def importer_les_articles(company, user, contenu, nom):
-    """``(import, rapport)`` : l'application d'import écrit, le stock note ce qu'elle a créé."""
+def _ecrire_et_noter(contenu, nom, cible, company, user, *, meme_vide, **options):
+    """``(import, rapport)`` : l'application d'import écrit, le stock note ce qu'elle a créé.
+    Sans ``meme_vide``, un fichier qui n'a rien écrit ne laisse aucun import."""
     from apps.dataimport.services import commit
     avant = MouvementStock.objects.aggregate(dernier=models.Max('pk'))['dernier'] or 0
     with _articles_crees(company) as crees:
-        rapport = commit(contenu, nom, 'products', company, user)
+        rapport = commit(contenu, nom, cible, company, user, **options)
+    # ``created`` retombe à 0 quand tout est annulé sur erreur : les numéros notés n'existent plus.
+    if not (meme_vide or rapport['created']):
+        return None, rapport
     lot = ImportDemarrage.objects.create(
         company=company, job_id=rapport['job_id'], fichier=nom[:255], ecrits=len(crees),
         a_corriger=len(rapport['skipped']), par=user)
@@ -148,8 +151,22 @@ def importer_les_articles(company, user, contenu, nom):
         company=company, produit__in=crees, pk__gt=avant).values_list('produit_id', 'pk'))
     ArticleImporte.objects.bulk_create([
         ArticleImporte(company=company, lot=lot, produit_id=pk, mouvement_id=entrees.get(pk)) for pk in crees])
+    return lot, rapport
+
+
+@transaction.atomic
+def importer_les_articles(company, user, contenu, nom):
+    """``(import, rapport)`` de l'étape « articles » du démarrage guidé."""
+    lot, rapport = _ecrire_et_noter(contenu, nom, 'products', company, user, meme_vide=True)
     noter_etape(company, user, EtapeDemarrage.Cle.ARTICLES, fichier=nom[:255], lus=rapport['total'])
     return lot, rapport
+
+
+@transaction.atomic
+def importer_depuis_la_liste(contenu, nom, cible, company, user, **options):
+    """L'import « Importer » de la liste des produits : le rapport tel quel, et un
+    import annulable s'il a écrit des articles. L'étape du démarrage ne bouge pas."""
+    return _ecrire_et_noter(contenu, nom, cible, company, user, meme_vide=False, **options)[1]
 
 
 # ── A-t-il servi ? ──────────────────────────────────────────────────────────
@@ -241,6 +258,19 @@ def annuler_un_import(*, company, user, pk):
     ArticleImporte.objects.bulk_update(retires, ['version_archivee'])
     lot.annule_par, lot.annule_le = user, timezone.now()
     lot.save(update_fields=['annule_par', 'annule_le', 'updated_at'])
-    if not ImportDemarrage.objects.filter(company=company, annule_le__isnull=True, ecrits__gt=0).exists():
-        noter_etape(company, user, EtapeDemarrage.Cle.ARTICLES)
+    _rouvrir_l_etape_articles(company)
     return lot, len(retires)
+
+
+def _rouvrir_l_etape_articles(company):
+    """Plus aucun import : l'étape « articles » finie pendant qu'un import était
+    là redevient à finir. Une étape finie sans lui, ou jamais posée, ne bouge pas."""
+    imports = ImportDemarrage.objects.filter(company=company, ecrits__gt=0)
+    if imports.filter(annule_le__isnull=True).exists():
+        return
+    etapes = EtapeDemarrage.objects.select_for_update(of=('self',)).filter(
+        company=company, cle=EtapeDemarrage.Cle.ARTICLES, termine_le__isnull=False)
+    for etape in etapes:
+        if imports.filter(created_at__lte=etape.termine_le, annule_le__gte=etape.termine_le).exists():
+            etape.termine_par, etape.termine_le = None, None
+            etape.save()
