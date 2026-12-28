@@ -3,8 +3,8 @@
 // la rangée d'actions rapides.
 import { FileText, Lock, MessageCircleOff, Send } from 'lucide-react'
 import { RAISON_WHATSAPP_OPPOSE, estOppose } from '../../../../features/crm/stages'
-import MarqueOppose from '../../../../features/crm/signes/MarqueOppose'
-import MarqueRappel from '../../../../features/crm/signes/MarqueRappel'
+import MarqueOppose from '../../../../features/crm/signesListe/MarqueOppose'
+import MarqueRappel from '../../../../features/crm/signesListe/MarqueRappel'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import ExternalLink from '../../../../ui/ExternalLink'
 import { Responsable } from '../../../../features/crm/signes/RondPersonne'

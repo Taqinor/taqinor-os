@@ -632,3 +632,74 @@
     min-height: 44px;
   }
 }
+
+/* ── Marques propres à la liste (features/crm/signesListe/). ── */
+/* « Ne plus contacter » : des mots, sur la ligne comme sur la carte. */
+.sg-oppose {
+  flex: none;
+  padding: 0 7px;
+  border-radius: var(--r-puce);
+  background: var(--retard-fort-fond);
+  color: var(--retard-fort-texte);
+  font-size: var(--t-12);
+  font-weight: var(--graisse-forte);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.sg-rappel {
+  flex: none;
+  color: var(--texte-2, var(--muted-foreground));
+  font-size: var(--t-12);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.sg-et { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+.sg-et-traits { display: inline-flex; gap: 2px; }
+.sg-et-traits u { width: 4px; height: 12px; border-radius: 2px; background: var(--filet-fort); }
+.sg-et-traits u.sg-et-plein { background: var(--nuit); }
+.sg-et-froid { width: 28px; border-top: 2px dashed var(--contour-champ); }
+/* Message « Annuler » (annulerEtape.js). La liste basse-centre ne sert qu'à lui. */
+[data-sonner-toaster] [data-sonner-toast].sg-annule {
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  min-height: 44px;
+  padding: 0 6px 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--nuit);
+  color: var(--nuit-texte);
+  font-family: var(--police);
+  font-size: var(--t-13);
+  font-weight: 400;
+  box-shadow: var(--ombre-menu, var(--shadow-lg));
+}
+.sg-annule [data-icon] { display: none; }
+[data-sonner-toaster] .sg-annule [data-button] {
+  flex: none;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--nuit-texte, var(--primary-foreground)) 12%, transparent);
+  color: var(--nuit-texte);
+  font: 600 var(--t-13) var(--police);
+  cursor: pointer;
+}
+[data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 24px; }
+@media (max-height: 800px) {
+  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 14px; }
+}
+/* Au téléphone, au-dessus de la barre du pouce. */
+@media (max-width: 640px) {
+  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
+  [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }
+}
