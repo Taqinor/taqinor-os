@@ -167,7 +167,12 @@ class TestProposalPayloadModes(TestCase):
         # 29/10/2026 (#1146) — les empreintes sha256 du payload (``empreinte_contenu``,
         # hex de 64 caractères qui dépend de la date du jour) peuvent contenir
         # « 9999 » par hasard : on les neutralise avant de chercher le prix d'achat.
+        # 28/12/2026 — même hasard pour les identifiants uuid (jeton d'un lien
+        # ``/proposition/…``) : neutralisés aussi, le prix d'achat reste cherché partout.
         blob = re.sub(r'[0-9a-f]{64}', '<sha256>', json.dumps(p))
+        blob = re.sub(
+            r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
+            '<uuid>', blob)
         self.assertNotIn('prix_achat', blob)
         self.assertNotIn('9999', blob)
 
