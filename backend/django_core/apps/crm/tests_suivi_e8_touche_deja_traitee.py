@@ -521,6 +521,20 @@ class GestesAcceptesTests(_MotsServis):
         self.assertTrue(LeadActivity.objects.filter(lead=saute).exists())
         self._lectures(lead, saute)
 
+    def test_annuler_un_passage_au_froid(self):
+        lead, etapes = self._lead()
+        self._post(etapes[0], 'fait', {'outcome': 'joint'})
+        lead.refresh_from_db()
+        url = f'/api/django/crm/leads/{lead.pk}/'
+        for corps in (
+                {'stage': stages.COLD, 'parc_raison': 'budget'},
+                {'stage': lead.stage, 'undo': True}):
+            res = self.api.patch(url, corps, format='json')
+            self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(LeadActivity.objects.filter(
+            lead=lead, body__startswith='Arrêt annulé').exists())
+        self._lectures(lead)
+
 
 class PhrasesDesFonctionsTests(_MotsServis):
     slug = 'mots-fonctions'

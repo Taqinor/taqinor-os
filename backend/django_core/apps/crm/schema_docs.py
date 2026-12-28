@@ -115,6 +115,22 @@ def param_entier_borne(nom, mini, maxi, description):
         OpenApiParameter.QUERY, required=False, description=description)
 
 
+def param_texte_motif(nom, motif, maxi, description):
+    """Paramètre texte à forme imposée (vide = absent) : hors du ``motif`` ou
+    plus long que ``maxi``, le serveur répond 400 nommant le paramètre."""
+    return OpenApiParameter(
+        nom, {'type': 'string', 'pattern': motif, 'maxLength': maxi},
+        OpenApiParameter.QUERY, required=False, description=description)
+
+
+def param_instant_ou_vide(nom, description):
+    """Paramètre instant ISO 8601 AVEC fuseau (vide = absent)."""
+    return OpenApiParameter(
+        nom, {'anyOf': [{'type': 'string', 'format': 'date-time'},
+                        {'type': 'string', 'maxLength': 0}]},
+        OpenApiParameter.QUERY, required=False, description=description)
+
+
 def param_texte_sans_nul(nom, description=None):
     """Paramètre de requête TEXTE sans caractère nul (Postgres le refuse dans
     tout littéral : le serveur répond 400 — le schéma ne le génère plus)."""
