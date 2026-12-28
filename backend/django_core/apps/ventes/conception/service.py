@@ -12,7 +12,7 @@ Ce qui est rangé (contrat ``contract_samples/conception_lead.json``) : la
 sortie du moteur, dont ``blocs`` = le contenu COMPLET de ``etude_params`` tel
 que le devis automatique né de cette conception le porterait (sans les notes
 vendeur ``journal_auto``), et ``declencheur`` dont la ``raison`` est LA phrase
-que lit l'utilisateur (« Recalculé le 23/11 à 14 h 05 : Facture hiver 900 →
+que lit l'utilisateur (« Recalculé le 23/11 à 14 h 05 : Facture mensuelle (MAD/mois) 900 →
 1 200 MAD »), recopiée telle quelle par le chatter du CRM. Aucune clé d'achat ni de
 marge n'entre dans ``valeurs`` ni ``blocs`` (parcours récursif). Aucun devis
 n'est lu ni écrit ici : un devis envoyé ou accepté ne bouge jamais.
@@ -574,9 +574,9 @@ def premier_calcul_en_masse(company, lead_id):
 # ── La phrase « pourquoi » (lue telle quelle au chatter du lead) ─────────────
 
 def phrase_du_declencheur(lead, champs, origine, quand, company=None):
-    """« Recalculé le 23/11 à 14 h 05 : Facture hiver 900 → 1 200 MAD » — date et
+    """« Recalculé le 23/11 à 14 h 05 : Facture mensuelle (MAD/mois) 900 → 1 200 MAD » — date et
     heure locales, chaque champ changé sous le libellé que montrent la fiche et
-    l'historique du lead (``crm.activity.TRACKED_FIELDS``), avant → après."""
+    l'historique du lead (``crm.selectors.libelle_champ_lead``), avant → après."""
     from apps.ventes.conception.batterie_dite import CHAMP_BATTERIE
     from core.tz_display import to_company_tz
 
@@ -656,11 +656,11 @@ def _champ_du_modele(lead, champ):
 
 
 def libelle_champ(lead, champ):
-    # Le libellé de l'historique du lead : la ligne « pourquoi » s'y pose (ALEA69).
+    # Le nom du champ tel que la fiche du lead l'affiche (L5F-198) : la ligne « pourquoi » s'y pose (ALEA69).
     from apps.crm.selectors import libelle_champ_lead
     from apps.ventes.conception.societe import LIBELLES
 
-    libelle = LIBELLES.get(champ) or libelle_champ_lead(champ)
+    libelle = LIBELLES.get(champ) or libelle_champ_lead(champ, lead)
     if libelle:
         return libelle
     modele = _champ_du_modele(lead, champ)

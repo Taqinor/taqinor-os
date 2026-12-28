@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { couleurAccesActive } from '@rooflib/shadingEngine'
+import { barreAcces, couleurAccesActive } from '@rooflib/shadingEngine'
 import { plageDesAcces } from '@roofpro/legendeAcces'
 import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
@@ -20,7 +20,7 @@ import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
-import { partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
+import { mentionDuPlus, partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
 import { fmtKwc, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, productionSelonLaSimulation, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -69,20 +69,21 @@ const NON_SIMULEE = /pas encore simulée/
 
 /** ACAL1829 — la ligne d'une carte de taille (« 12 panneaux · 6,96 kWc · ≈ 82 % de la consommation ») : le nombre de chaque
     morceau est dessiné en gras (Archivo), le texte reste celui de la lecture ; le « · » ne se voit pas (l'écart le remplace). */
-function Seg({ texte }) {
+function Seg({ texte, entier }) {
   const m = /^(≈\s*)?(\d(?:[\d\u00a0\u202f ,.]*\d)?(?:\s%)?)(.*)$/.exec(texte)
   // Un morceau sans chiffre est une PHRASE (« Aucun panneau ne tient… ») : elle se replie, jamais coupée (les chiffres restent d'un bloc).
   if (!m) return <span className="cal-pan-seg-phrase">{texte}</span>
   // ACAL1829 — « de la consommation » s'abrège à l'œil (« de la conso. ») pour que la carte reste à 78 px ; le mot reste entier.
-  const fin = m[3] === ' de la consommation'
+  // L93 — à la tablette la part a sa propre ligne (maquette) : écrite en entier.
+  const fin = !entier && m[3] === ' de la consommation'
     ? <>{' de la conso'}<span className="sr-only">mmation</span><span className="cal-pan-abrege" aria-hidden="true" /></> : m[3]
   return <span>{m[1]}<b>{m[2]}</b>{fin}</span>
 }
-function Ligne({ texte, cache }) {
+function Ligne({ texte, cache, entier = false }) {
   return texte.split(' · ').map((seg, i) => (
     <Fragment key={seg}>
       {i > 0 && <span className="cal-pan-sep"> · </span>}
-      {seg === cache ? <span className="sr-only">{seg}</span> : <Seg texte={seg} />}
+      {seg === cache ? <span className="sr-only">{seg}</span> : <Seg texte={seg} entier={entier} />}
     </Fragment>
   ))
 }
@@ -237,6 +238,7 @@ function moduleAffiche(module, fiches, servis, pan = null, panneaux = 0) {
 
 function ChoixModule({ etat, entrees, servis, lectureSeule, raisonLecture = null, g }) {
   const [ouvert, setOuvert] = useState(false)
+  const tablette = useTablette()
   const { module } = etat
   const fiches = new Map(entrees.map((e) => [e.module.id, e]))
   const options = module.present ? module.options
@@ -305,7 +307,10 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, raisonLecture = null
       {affiche.aucun && !lectureSeule && !sansPan && (
         <p className="cal-pan-note" data-zone="aucun-module">{`Choisissez le panneau de ${etat.pan ? 'ce pan' : 'ce toit'} dans la liste.`}</p>
       )}
-      {mention && <p className="cal-pan-note">{mention}</p>}
+      {/* L93 (ACAL1835) — tablette : la phrase du module prenait quatre lignes ; une seule, entière au toucher. */}
+      {mention && (tablette && mention.length > 48 ? (
+        <details className="cal-pan-part-omise" data-zone="module-mention"><summary>{mention}</summary><p>{mention}</p></details>
+      ) : <p className="cal-pan-note">{mention}</p>)}
       {module.erreur && <p role="alert" className="cal-pan-erreur">{module.erreur}</p>}
     </div>
   )
@@ -378,6 +383,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   const solSeul = solPose != null
   const sansFacture = solSeul || pompage // P99-05 — un pompage n'a pas de facture d'électricité
   const { besoin, figures, memoire } = etat
+  // Lot 93 — d'autres pans portent des panneaux : ce que l'outil compte (pan ouvert) le dit, du mot de la bande (« ce pan »).
+  const portee = etat.pan?.autres?.length ? 'ce pan' : null
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
   // Lot 69 — la carte n'est choisie que si la POSE suit la facture (sa taille, ou tout ce qui tient) : besoin resté à 12 mais
@@ -397,11 +404,14 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   // rive, obstacles, seuil solaire, module trop grand, pan au nord : `causeDuToitVide`) ; sinon elle ne l'invente pas —
   // jamais « vérifiez ce contour » sur un contour juste (toit de 3 × 1,5 m vidé par un retrait de 0,80 m).
   const cause = tient === 0 ? causeDuToitVide(besoin?.note) : null
+  // F3 — le kWc des panneaux qui tiennent, à la puissance d'UN panneau (comme « Le plus ») : le prorata donnait 10,7249… (10,72).
+  const wattCible = cible?.watt ?? cible?.moduleWc
+  const kwcTient = !(tient > 0) ? null : wattCible > 0 ? (tient * wattCible) / 1000 : cible.kwc != null ? (cible.kwc * tient) / cible.panneaux : null
   const ligneTaille = tient == null ? null : tient === 0 ? [
     cause ? `${rienNeTient(etat.pan)} : ${cause}` : `${rienNeTient(etat.pan)} avec les réglages actuels (retraits, obstacles, taille du module)`,
     `${cible.panneaux} cible (${sourceCible})`, etat.pan?.ailleurs || null,
   ].filter(Boolean).join(' · ') : [
-    compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null,
+    compte(tient), kwcTient != null ? fmtKwc(kwcTient) : null, portee,
     `${cible.panneaux} cible (${sourceCible})`, `${cible.panneaux - tient} de moins que la cible`,
   ].filter(Boolean).join(' · ')
   // ACAL1917 / ACAL1514 — LA part de la consommation de chaque carte, SERVIE à SA taille par une seule fonction serveur (part
@@ -482,7 +492,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   ].filter(Boolean).join(' · ')))
   const posee = factureChoisie && cible && figures.panneaux > 0 && figures.kwc
     && (figures.panneaux !== cible.panneaux || (cible.kwc != null && figures.kwc !== fmtKwc(cible.kwc)))
-    ? ['Posé : ' + compte(figures.panneaux), figures.kwc].join(' · ') : null
+    ? ['Posé : ' + compte(figures.panneaux), figures.kwc, portee].filter(Boolean).join(' · ') : null
   // « Le plus de panneaux » : ses chiffres dès l'ouverture — ce que le constructeur dit tenir × la puissance du module
   // qu'il pose (`figures.watt`), jamais une seconde formule ; la mémoire prime quand la carte a été posée.
   const parTenue = besoin?.tiennent ? {
@@ -505,7 +515,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   const partMax = partSelonLaSimulation(simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
     ?? partNonLue(lueMax, kwcMax), servi.resultat)
   // ACAL1298 — maquette v2 : la mention de la consommation se lit à droite du titre de la carte, les chiffres seuls dessous.
-  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc].filter(Boolean).join(' · ') : ''
+  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, poseServie ? null : portee].filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   // Tant qu'une source peut encore répondre (`resultat/`, ou le calcul de l'outil de pose), la carte dit « calcul en cours » :
   // la phrase de repli ne s'affiche que lorsque toutes ont répondu sans chiffre.
@@ -543,7 +553,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
         <h2 className="cal-pan-titre">Combien de panneaux ?</h2>
         {!factureChoisie && !max && figures.panneaux > 0 && (
           <p className="cal-pan-note" data-zone="pose-actuelle">
-            {'Pose actuelle : ' + compte(figures.panneaux)}
+            {['Pose actuelle : ' + compte(figures.panneaux), portee].filter(Boolean).join(' · ')}
             {/* ACAL1298 — la puissance posée est déjà dans la puce de la carte ; ici elle repoussait la mention sous le titre. */}
             {figures.kwc && <span className={KWC_CHIFFRE.test(figures.kwc) ? 'sr-only' : undefined}>{` · ${figures.kwc}`}</span>}
           </p>
@@ -560,7 +570,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
           <span className="cal-pan-option-nom">Couvrir la facture</span>
           {cible && <span className="cal-pan-badge">Recommandé</span>}
         </span>
-        {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} cache={sourceCible} /></span>}
+        {ligneFacture && <span className="cal-pan-option-ligne"><Ligne texte={ligneFacture} cache={sourceCible} entier={tablette} /></span>}
         {/* T4-X8-011 — la conception, dite en entier : une phrase qui se replie, jamais coupée au bord de la carte. */}
         {cible?.conception && <span className="cal-pan-option-phrase" data-zone="conception-du-lead">{cible.conception}</span>}
         {/* Relecture E5 B1 — la conception se calcule (ou, R26-1, sa table de modules se relit) : jamais « 0 panneau ». */}
@@ -624,11 +634,11 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
         disabled={lectureSeule || !besoin} title={raisonLecture ?? undefined} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-tete cal-pan-option-tete-part">
           <span className="cal-pan-option-nom">Le plus de panneaux</span>
-          {ligneMax && partMax?.texte && !tablette && <span className="cal-pan-option-part">{partMax.texte}</span>}
+          {ligneMax && partMax?.texte && !tablette && <span className="cal-pan-option-part">{mentionDuPlus(partMax)}</span>}
         </span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
         {/* Tablette.dc.html : la mention sous les chiffres (à 1 440, à droite du titre). */}
-        {ligneMax && partMax?.texte && tablette && <span className="cal-pan-option-part">{partMax.texte}</span>}
+        {ligneMax && partMax?.texte && tablette && <span className="cal-pan-option-part">{mentionDuPlus(partMax)}</span>}
         {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
@@ -1065,10 +1075,6 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
 
 const rgbAcces = (a) => { const c = couleurAccesActive(a); return `rgb(${[c.r, c.g, c.b].map((v) => Math.round(v * 255)).join(',')})` }
 
-/** Le dégradé de la légende : les couleurs MÊMES que la carte d'accès solaire (palette active de `shadingEngine`), aux
-    arrêts de la rampe de la maquette, rampe entière (les bornes chiffrées disent ce que ses deux bouts représentent). */
-const degrade = () => `linear-gradient(90deg, ${[0, 0.3, 0.5, 0.72, 1].map((a) => `${rgbAcces(a)} ${Math.round(a * 100)}%`).join(', ')})`
-
 /** ACAL1829 — la plage servie par la pose enregistrée (`zones[].geometry.solarAccess.values`, 0–1, alignée sur
     `geometry.panels`, sur l'année) ; une liste non alignée sur la pose est ignorée. */
 function plageServie(builderApi) {
@@ -1110,7 +1116,7 @@ function LegendeSoleil({ carte, g, builderApi = null, posee = false }) {
           Ensoleillement de chaque panneau
         </button>
       )}
-      {active && <div className="cal-pan-degrade" style={{ background: egaux ? rgbAcces(plage.min) : degrade() }} />}
+      {active && <div className="cal-pan-degrade" style={{ background: egaux ? rgbAcces(plage.min) : barreAcces() }} />}
       {active && (
         <div className="cal-pan-legende-bornes">
           {egaux ? <span>tous les panneaux : {borneAcces(plage.min)}</span> : (
@@ -1230,7 +1236,10 @@ export default function EtapePanneaux({
       <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} raisonLecture={raisonLecture} g={gestesEcran} builderApi={builderApi}
         poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} solPose={solPose} pompage={estAtelierPompage(contexte)} />
       {/* D-ACAL-169 — pourquoi un pan neuf ne part pas du panneau « Par défaut » : dit SOUS les cartes de taille (ACAL1835). */}
-      {servi.departExplication && <p className="cal-pan-note" data-zone="depart-hors-defaut">{servi.departExplication}</p>}
+      {/* L93 (ACAL1835, ACAL1312) — tablette : quatre lignes de cause poussaient « Sens de pose » sous le pied ; une ligne, la cause au toucher. */}
+      {servi.departExplication && (tablette ? (
+        <details className="cal-pan-part-omise" data-zone="depart-hors-defaut"><summary>Panneau par défaut non retenu : pourquoi ?</summary><p>{servi.departExplication}</p></details>
+      ) : <p className="cal-pan-note" data-zone="depart-hors-defaut">{servi.departExplication}</p>)}
       <section className="cal-pan-section">
         {/* Lot 64 — le sens retenu « Au mieux » sur la ligne du titre, comme la pose actuelle. */}
         <div className="cal-pan-titre-ligne">

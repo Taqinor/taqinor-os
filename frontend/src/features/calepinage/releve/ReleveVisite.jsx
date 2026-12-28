@@ -15,7 +15,7 @@ import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../cli
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
 import {
   LARGEUR, LONGUEUR, avecMesure, chainesSaisies, dateDuJour, mesureDesChaines, mesureDuCapteur,
-  PHRASES_HORS_LIGNE, cotesDuToit, dessinDuReleve, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, versPoint,
+  PHRASES_HORS_LIGNE, cotesDuToit, dessinDuReleve, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, useVueDuCiel, versPoint,
   versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
@@ -97,7 +97,7 @@ function useEnLigne() {
 
 function PastilleHorsLigne() {
   return (
-    <span className="cal-tel-pastille" data-testid="releve-hors-ligne">
+    <span className="cal-tel-pastille" data-hors-ligne="" data-testid="releve-hors-ligne">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M2 8.5a15 15 0 0120 0M5.5 12a10 10 0 0113 0M9 15.5a5 5 0 016 0M3 3l18 18" />
@@ -305,7 +305,9 @@ export default function ReleveVisite() {
     const m = await lireCapteur('pente')
     if (m) majPente({ degres: m.penteDeg, capteur: true })
   }
+  const [aideBoussole, setAideBoussole] = useState(false) // L92M (ACAL1836) — la consigne vient avec le toucher, la carte garde sa hauteur
   const mesurerAzimut = async () => {
+    setAideBoussole(true)
     const m = await lireCapteur('azimut')
     if (m && m.azimutDeg !== null) {
       setAzimutDeg(String(m.azimutDeg)); setAzimutMain(''); setCapteurLu(true)
@@ -461,7 +463,7 @@ export default function ReleveVisite() {
     } catch (err) {
       const refus = (texte, champ = null) => setMessage({ texte, ton: 'refus', champ })
       if (!err?.response) {
-        try { await garderSurLeTelephone() } catch (e) { refus(e?.message || 'Le relevé n’a pas pu être gardé sur cet appareil.') }
+        try { await garderSurLeTelephone() } catch (e) { refus((e?.name === 'OutboxQuotaError' && e.message) || 'Le relevé n’a pas pu être gardé sur cet appareil : laissez cet écran ouvert et réessayez.') }
       } else if (lireConflit(err)?.documentModifie) { refus('Le calepinage a changé ailleurs : il est relu, recommencez.'); doc.recharger() } else {
         const { champs } = refusServeur(err)
         setErreurs(champs)
@@ -500,6 +502,7 @@ export default function ReleveVisite() {
   const longueur = valeurChamp(LONGUEUR)
   const largeur = valeurChamp(LARGEUR)
   const dessin = dessinDuReleve({ plan, cotesToit, longueur, largeur }) // P89-2 — le dessin à l'échelle de ses cotes
+  const ciel = useVueDuCiel(dessin.plan, enLigne) // L93 (ACAL1836) — la vue du ciel dessous ; sans elle, le schéma
   if (accesRefuse) {
     return (
       <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-acces="refuse">
@@ -515,7 +518,8 @@ export default function ReleveVisite() {
     <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-feuille-reduite={feuilleReduite ? '1' : undefined}>
       {/* ACAL1836 — le toit relevé, derrière la feuille : son plan servi (le même que « Montrer au client »), ses cotes. */}
       <div className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined}>
-        {dessin.plan && <PlanDessus plan={dessin.plan} />}
+        {dessin.plan && <PlanDessus plan={dessin.plan} fond={ciel.tuiles} onFondPerdu={ciel.perdre} />}
+        {ciel.tuiles && <span className="cal-tel-credit" data-testid="releve-credit-carte">© MapTiler © OpenStreetMap</span>}
         {/* ACAL1313 — document relu sans pan dessiné : la zone le dit (aucune image ni cote inventée). */}
         {!plan && doc.etat === 'ok' && (<p className="cal-tel-carte-vide" data-testid="releve-carte-vide">Aucun toit dessiné pour l’instant : le plan apparaîtra ici dès qu’un pan sera créé dans l’atelier.</p>)}
         {longueur && dessin.montrerLongueur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'largeur' : 'longueur'}`} data-testid="releve-cote-longueur">{longueur}<small>m</small></span>}
@@ -561,8 +565,8 @@ export default function ReleveVisite() {
             {/* ACAL1836 — la mention des cotes reprises se LIT sous les champs (une ligne), jamais derrière un « ? » : sans elle
                 un technicien les prend pour ses mesures. Seul le détail (pan par pan, contour non rectangle) reste replié. */}
             {reprises && (
-              <p className="cal-tel-aide" data-testid="releve-cotes-reprises">
-                {nomsRepris.length === 2 ? 'Cotes reprises du toit dessiné, jamais mesurées' : `${nomsRepris[0]} reprise du toit dessiné, jamais mesurée`} (cotes vues de dessus).
+              <p className="cal-tel-aide cal-tel-aide-fine" data-testid="releve-cotes-reprises">
+                {nomsRepris.length === 2 ? 'Cotes reprises du toit dessiné, jamais mesurées' : `${nomsRepris[0]} reprise du toit dessiné, jamais mesurée`} ({nomsRepris.length === 2 ? 'vues' : 'vue'} de dessus).
               </p>
             )}
             {(pansNommes.length > 0 || toitSansPanRectangle) && (
@@ -611,7 +615,7 @@ export default function ReleveVisite() {
               <CarteMesure testId="releve-orientation" libelle="Le toit regarde vers"
                 valeur={direction || 'à relever'} provenance={direction && aMain ? 'saisie à la main' : null}
                 bouton="Boussole" icone={<PictoBoussole />} onBouton={mesurerAzimut}>
-                <p className="cal-tel-aide" data-testid="releve-azimut-aide">Posez le téléphone à plat sur le toit, le haut vers le faîte. La boussole peut dévier près du métal.</p>
+                {aideBoussole && <p className="cal-tel-aide" role="status" data-testid="releve-azimut-aide">Posez le téléphone à plat sur le toit, le haut vers le faîte. La boussole peut dévier près du métal.</p>}
                 {motifs.azimut && <p role="alert" className="cal-tel-aide">{motifs.azimut}</p>}
                 {manuel.azimut && (
                   <ChampDecimal id="releve-azimut-main" testId="releve-azimut-main" libelle="Orientation saisie à la main (0 = nord)" unite="°" compact

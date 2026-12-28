@@ -291,6 +291,8 @@ def _base_dessinee(devis):
         if a_quitte_le_brouillon(devis):
             return rangee if rangee and rangee.get('source') == SOURCE_POSE_DESSINEE else None
         return base_pose_dessinee(devis, rangee=rangee, en_liste=_EN_LISTE.get())
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — dessin ou PVGIS illisible : chemin d'aujourd'hui (D-ENF22-BLE001)
         logger.warning('pose dessinée illisible (devis %s)', getattr(devis, 'pk', None), exc_info=True)
         return None
@@ -315,6 +317,8 @@ def _base_du_brouillon(devis, kwc):
         return base_depuis_servi(
             servi, kwc=_kwc_du_devis(devis) if kwc is None else kwc,
             produits=_produits_du_devis(devis))
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — lecture cross-app, jamais bloquante (D-ENF22-BLE001)
         logger.warning('base de production illisible (devis %s)',
                        getattr(devis, 'pk', None), exc_info=True)

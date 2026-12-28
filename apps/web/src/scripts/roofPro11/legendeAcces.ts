@@ -1,7 +1,7 @@
 // ACAL441 — légende graphique de la carte d'accès solaire : trois repères (0, 0,5, 1) dont les
 // couleurs sont LUES de `solarAccessColorRGB` (jamais recopiées). Les extrémités 0 % / 100 % sont
 // les bornes du domaine de la fonction, pas des mesures.
-import { couleurAccesActive, solarAccessColorRGB } from '../../lib/shadingEngine';
+import { barreAcces, couleurAccesActive, solarAccessColorRGB } from '../../lib/shadingEngine';
 import { esc } from './dom';
 
 /** ACAL1821 — la palette ACTIVE est-elle celle du site (rouge → vert, `solarAccessColorRGB`) ? Lu des couleurs. */
@@ -88,11 +88,10 @@ export const LIBELLE_OMBRAGE_NON_CALCULE = 'ombrage non calculé';
 export function htmlLegendeAcces(periode: string, nonCalcule = false, plage: PlageAcces = null): string {
   const reelle = paletteDuSite() ? null : plage; // ACAL2088 — bornes réelles des panneaux (atelier)
   const unie = reelle != null && !etalee(reelle);
-  const [c0, c1, c2] = unie ? [css(reelle.min), css(reelle.min), css(reelle.min)] : [css(0), css(0.5), css(1)];
   const n = TEINTE_OMBRAGE_NON_CALCULE;
   const neutre = `rgb(${Math.round(n.r * 255)},${Math.round(n.g * 255)},${Math.round(n.b * 255)})`;
   return (
-    `<div style="height:8px;border-radius:4px;background:linear-gradient(to right,${c0},${c1},${c2})"></div>` +
+    `<div style="height:8px;border-radius:4px;background:${unie ? css(reelle.min) : barreAcces()}"></div>` +
     '<div style="display:flex;justify-content:space-between">' +
     (unie
       ? `<span>tous les panneaux : ${borneChiffree(reelle.min)}</span></div>`

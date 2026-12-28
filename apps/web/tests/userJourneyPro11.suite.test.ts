@@ -1247,6 +1247,18 @@ describe('suite pro-11 — rejeu 24 : « Le plus » sur une pose ENREGISTRÉE ro
     const rouvert = posesDu(api2().serializeLayout());
     return { annonce, pose, enregistre: posesDu(enregistre)[actif], rouvert: rouvert[actif], autres: posesDu(enregistre).filter((_, i) => i !== actif) };
   }
+  it.each([['−', 'rp9-need-minus', -1], ['+', 'rp9-need-plus', 1]])('ACAL401 — pose enregistrée sans cible : « %s » part des panneaux posés', async (_nom, id, pas) => {
+    const d = await docUnPan(10, 7, '6');
+    const { consumption: _c, billKwh: _b, ...sansConso } = d as DocPans & { consumption?: unknown; billKwh?: unknown };
+    setupDom(); // la facture du premier dossier ne reste pas saisie
+    const api = await ouvrirErp({ ...sansConso, zones: [{ ...d.zones[0], neededAuto: true }] }, 73); await flush();
+    expect(posesDu(api().serializeLayout())).toEqual([6]);
+    expect((document.getElementById('rp9-need-input') as HTMLInputElement).value, 'aucune cible').toBe('—');
+    const bouton = document.getElementById(id) as HTMLButtonElement;
+    expect(bouton.disabled).toBe(false);
+    bouton.click(); await flush();
+    expect(posesDu(api().serializeLayout())).toEqual([6 + pas]);
+  }, 120000);
   it('un pan en pose libre enregistrée (5 panneaux) : le clic pose, enregistre et rouvre ce que la carte annonce', async () => {
     const d = await docUnPan(6.5, 5, '5');
     const r = await verifier({ ...d, zones: [libre(d.zones[0])] }, 0);

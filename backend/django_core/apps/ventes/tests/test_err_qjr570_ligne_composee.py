@@ -1125,6 +1125,100 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         self.assertFalse(devis.lignes.filter(designation__in=ajoutees).exists())
         self.assertFalse([n for n in bilan['non_appliquees'] if 'montage' in n['raison'] or 'Fixation' in n['raison']])
 
+    def test_lot93_une_fixation_sans_role_fait_double_avec_le_kit_jamais_avec_la_pose(self):
+        """Lot 93, P2 (D-ACAL-387) — « Rails de montage » vendue sous un article sans rôle restait à côté du kit et
+        l'avis nommait « Installation ». Recomposée, elle part, dite avec le kit ; gardée (quantités retouchées ou
+        version copiée), l'avis nomme la structure. Un support qui dit autre chose reste."""
+        from django.db import transaction
+
+        kit, rails, autre = 'Kit fixation toiture', 'Rails de montage', 'Support pour écran de suivi'
+        pose = {'zones': [{'id': 'A', 'geometry': {'count': 3, 'flush': True}}]}
+        for article in ({}, {'nom': kit}):
+            with self.subTest(article=article), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', {rails: article, autre: {}},
+                                                  (kit, 'Installation'), pose=pose)
+                noms = set(devis.lignes.values_list('designation', flat=True))
+                self.assertEqual(noms & {kit, rails, autre}, {kit, autre})
+                self.assertEqual({li['designation']: li['motif'] for li in bilan['lignes_changees'] if li['motif']},
+                                 {rails: 'retirée : faisait double avec « %s »' % kit})
+                transaction.set_rollback(True)
+        for etat in ({'retouche': True}, {'sur_la_conception': False}):
+            with self.subTest(etat=etat), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', {rails: {}},
+                                                  (kit, 'Installation', 'Structures acier'), **etat)
+                self.assertEqual([n['raison'] for n in bilan['non_appliquees'] if 'faire double' in n['raison']],
+                                 ['%s : gardée, à vérifier : peut faire double avec « Structures acier »' % rails])
+                transaction.set_rollback(True)
+
+    def test_lot93_le_devis_envoye_ou_signe_reste_tel_quel_quand_sa_revision_retire_une_ligne(self):
+        """Lot 93, P2 — la ligne en double ne part QUE de la nouvelle version, un brouillon : le devis envoyé, et le
+        devis signé, gardent chaque ligne, prix, total, statut et date. Le bilan dit le prix retiré et les totaux."""
+        from unittest import mock
+
+        from django.db import transaction
+
+        from apps.ventes.conception import brouillons
+        from apps.ventes.models import Devis, LigneDevis
+
+        kit, rails = 'Kit fixation toiture', 'Rails de montage'
+        pose = {'zones': [{'id': 'A', 'geometry': {'count': 3, 'flush': True}}]}
+        reviser, photos = brouillons.reviser_et_dire, []
+
+        def photo(pk):
+            devis = Devis.objects.get(pk=pk)
+            return ({'statut': devis.statut, 'total_ht': devis.total_ht, 'total_ttc': devis.total_ttc,
+                     **Devis.objects.filter(pk=pk).values('date_envoi', 'date_acceptation', 'etude_params',
+                                                          'roof_layout', 'remise_globale').get()},
+                    list(LigneDevis.objects.filter(devis_id=pk).order_by('pk').values()))
+
+        for statut in ('envoye', 'accepte'):
+            def depuis_ce_statut(ancien, *args, **options):
+                Devis.objects.filter(pk=ancien.pk).update(statut=statut)
+                ancien.refresh_from_db()
+                photos[:] = [ancien.pk, photo(ancien.pk)]
+                return reviser(ancien, *args, **options)
+
+            with self.subTest(statut=statut), transaction.atomic(), \
+                    mock.patch.object(brouillons, 'reviser_et_dire', depuis_ce_statut):
+                nouveau, bilan = self._reviser_avec('res_batterie_avec', {rails: {}}, (kit, 'Installation'), pose=pose)
+                ancien, avant = photos
+                self.assertEqual((avant[0]['statut'], nouveau.statut), (statut, 'brouillon'))
+                self.assertIn(rails, [ligne['designation'] for ligne in avant[1]])
+                self.assertEqual(photo(ancien), avant)
+                self.assertFalse(nouveau.lignes.filter(designation=rails).exists())
+                retiree, = [li for li in bilan['lignes_changees'] if li['designation'] == rails]
+                self.assertEqual((retiree['avant'], retiree['apres'], retiree['prix_avant']), ('1', None, '700.00'))
+                self.assertTrue(bilan['total_ttc_avant'] and bilan['total_ttc_apres'])
+                transaction.set_rollback(True)
+
+    def test_lot93_fixation_et_pose_ne_part_que_si_les_deux_sont_deja_vendues(self):
+        """Critique du lot 93 — « Fixation et pose des panneaux » vend aussi la main d'œuvre : elle part
+        quand la version vend le kit ET l'installation ; sans installation, elle reste (la pose serait perdue)."""
+        from django.db import transaction
+
+        kit, ligne = 'Kit fixation toiture', 'Fixation et pose des panneaux'
+        pose = {'zones': [{'id': 'A', 'geometry': {'count': 3, 'flush': True}}]}
+        for catalogue, reste in (((kit, 'Installation'), False), ((kit,), True)):
+            with self.subTest(catalogue=catalogue), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', {ligne: {}}, catalogue, pose=pose)
+                noms = set(devis.lignes.values_list('designation', flat=True))
+                self.assertEqual({'Installation' in noms, kit in noms}, {not reste, True}, noms)
+                self.assertEqual(ligne in noms, reste)
+                self.assertEqual([li['motif'] for li in bilan['lignes_changees'] if li['designation'] == ligne],
+                                 [] if reste else ['retirée : faisait double avec « %s »' % kit])
+                transaction.set_rollback(True)
+
+    def test_lot93_une_structure_en_remplace_une_autre(self):
+        """Lot 93, P2 — la révision qui compose une structure retire l'ancienne d'une autre matière : une seule reste,
+        aux panneaux de la version, et le retrait est dit."""
+        ancienne = 'Structure aluminium sur mesure'
+        devis, bilan = self._reviser_avec('res_batterie_avec', {ancienne: {'role_devis': 'structure_alu'}},
+                                          ('Installation', 'Structures acier'))
+        structures = list(devis.lignes.filter(designation__startswith='Structure'))
+        panneaux = sum(li.quantite for li in devis.lignes.all() if li.designation.startswith('Panneau'))
+        self.assertEqual([(li.designation, li.quantite) for li in structures], [('Structures acier', panneaux)])
+        self.assertIn((ancienne, None), [(li['designation'], li['apres']) for li in bilan['lignes_changees']])
+
     def test_lot91_une_ligne_en_option_n_est_jamais_retiree(self):
         """Lot 91 — hors total, une option ne vend rien deux fois : gardée, même de l'article composé."""
         from apps.ventes.domain.revision_lignes import doubles_retires, garder_les_lignes_non_decidees

@@ -1,6 +1,6 @@
 import { estAtelierPompage } from './contexteAtelier'
 import { Fragment, Suspense, useCallback, useEffect, useRef } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import api from '../../../api/axios'
 import {
   ErrorBoundary, SkeletonCard, SkeletonText, Tabs, TabsContent, TabsList, TabsTrigger,
@@ -192,6 +192,8 @@ function RailCorps({
   const calepinageId = idPropose ?? idUrl ?? null
 
   const [parametres, setParametres] = useSearchParams()
+  // Lot 93 (M9) — l'onglet vient d'une ÉTAPE choisie (rail des étapes, bouton de fin d'étape), pas d'une demande d'onglet.
+  const etapeChoisie = useLocation().state?.etapeChoisie === true
   const actif = resoudreOnglet(parametres.get(PARAM_ONGLET))
   const cleActive = actif?.cle ?? null
   // ACAL393 — rail guidé : 5 étapes ; pour l'étape active, ses seuls essentiels
@@ -216,10 +218,15 @@ function RailCorps({
   useEffect(() => {
     // ACAL1714 — l'onglet ouvert (par le rail OU par `?onglet=`) amène SON panneau dans la vue : en Expert il vit tout en
     // bas d'un panneau très haut, et le focus seul ne le montre pas.
-    if (cleActive) amenerDansLaVue(panneauRef.current, 'start')
+    // Lot 93 (M9) — une étape choisie se lit depuis SON début (ses commandes sont en tête du panneau) : la colonne remonte,
+    // au lieu de s'ouvrir des milliers de pixels plus bas, au milieu des outils experts.
+    const corps = etapeChoisie ? panneauRef.current?.closest('.cal-panneau-etape-corps') : null
+    if (corps) corps.scrollTop = 0
+    else if (cleActive) amenerDansLaVue(panneauRef.current, 'start')
     if (!focusApresOuverture.current) return
     focusApresOuverture.current = false
     panneauRef.current?.focus({ preventScroll: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lu au changement d’onglet, jamais déclencheur
   }, [cleActive])
 
   // CALX397 — l'onglet MONTÉ est signalé (une fois par session, sans bloquer).

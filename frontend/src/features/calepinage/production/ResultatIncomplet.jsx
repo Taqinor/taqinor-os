@@ -1,12 +1,14 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import stockApi from '../../../api/stockApi'
 import { Icone } from '../atelier/coque/primitives'
 import { lienManque, lienEtape, estOnduleurNonDesigne } from './lienManque'
 import { BandeauBorneHaute } from './BandeauProvenanceProduction'
 import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helpers'
-import { nomDePerte } from './nomsPertes'
+import { nomCourtDePerte, nomDePerte } from './nomsPertes'
 import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
-import { champsDuResultat, compteDuResultat, pertesSansLigne, socleServi } from './ResultatIncomplet.helpers'
+import { champsDuResultat, compteDuResultat, pertesSansLigne, socleServi, produitDuPanneau } from './ResultatIncomplet.helpers'
 import { libelleChamp } from '../equipements/FichesIncompletes.helpers'
 
 /* ACAL700 / ACAL1833 — L'ÉTAT « RÉSULTAT INCOMPLET » (maquette v2 ResultatsIncomplet.dc.html) :
@@ -40,25 +42,35 @@ const sansOnduleurDesigne = (parcours) => (parcours?.manque || []).some(estOndul
    sert la ligne, sinon celui que le parcours nomme (`fiche_panneau`). Aucun onglet de l'atelier ne porte ce champ.
    L92K-5 — le lien nomme aussi le CHAMP (`&champ=<clé>`) : la fiche s'ouvre curseur dedans. Aucun article connu :
    il n'y a pas de fiche à ouvrir, le geste est de choisir le panneau (étape Panneaux), jamais le catalogue nu. */
-function produitDuPanneau(ligne, parcours) {
-  return ligne.cible?.produit_id
-    ?? (parcours?.manque || []).find((m) => m.code === 'fiche_panneau')?.cible?.produit_id
+/* Lot 93 (Q3) — le panneau dont la fiche est à compléter a pu être retiré du catalogue depuis (404 : archivé ou supprimé). `true`
+   seulement sur cette réponse ; une lecture en cours ou en panne ne dit rien et « Renseigner » reste offert. */
+function useArticleRetire(produitId) {
+  const [retire, setRetire] = useState(null)
+  useEffect(() => {
+    if (produitId == null) return undefined
+    let actif = true
+    Promise.resolve(stockApi.getProduit(produitId)).catch((err) => { if (actif && err?.response?.status === 404) setRetire(produitId) })
+    return () => { actif = false }
+  }, [produitId])
+  return retire
 }
-function gesteDeLaLigne(calepinageId, ligne, parcours, designer) {
+const RAISON_RETIRE = 'Le panneau n’est plus au catalogue : sa fiche ne peut pas être complétée'
+function gesteDeLaLigne(calepinageId, ligne, parcours, designer, retire = null) {
   if (designer) return { to: lienEtape(calepinageId, 'electrique'), libelle: 'Désigner' }
   if (ligne.nature !== 'fiche_panneau') return { to: lienManque(calepinageId, ligne.cible), libelle: 'Renseigner' }
   const produit = produitDuPanneau(ligne, parcours)
-  if (produit == null) return { to: lienEtape(calepinageId, 'panneaux'), state: { etapeChoisie: true }, libelle: 'Choisir le panneau' }
+  if (produit == null || produit === retire) return { to: lienEtape(calepinageId, 'panneaux'), state: { etapeChoisie: true }, libelle: 'Choisir le panneau' }
   const champ = ligne.cle ? `&champ=${encodeURIComponent(ligne.cle)}` : ''
   return { to: `/stock?produit=${encodeURIComponent(produit)}${champ}`, libelle: 'Renseigner' }
 }
 const raisonDe = (ligne) => (ligne.motif || (ligne.nature === 'fiche_panneau' && ligne.cle
   ? `${RAISON.fiche_panneau} : ${libelleChamp(ligne.cle, 'panneau')}` : RAISON[ligne.nature]))
 
+const libelleVides = (n) => `Remplir ${n > 1 ? `les ${n} réglages vides` : 'le réglage vide'}`
 /** « Remplir les 3 réglages vides » quand « Remplir » les remplit tous ; sinon « Remplir 1 des 3 réglages vides ». */
 function libelleRemplir(compte) {
   const n = compte.remplissables.length
-  if (n === compte.reglagesVides) return `Remplir ${n > 1 ? `les ${n} réglages vides` : 'le réglage vide'}`
+  if (n === compte.reglagesVides) return libelleVides(n)
   return `Remplir ${n} des ${compte.reglagesVides} réglages vides`
 }
 
@@ -171,16 +183,19 @@ export function CeQuiEstSur({ data, parcours, avecNote = true, calepinageId = nu
 }
 
 /* « Étapes du calcul » : N segments (N = `etapes_a_compter` servi), les `etapes_comptees` premiers pleins, les
-   autres en tirets ; au-delà de 48 étapes, une piste continue. Rien si le serveur ne sert pas les deux nombres. */
-function Progression({ aRenseigner }) {
+   autres en tirets ; au-delà de 48 étapes, une piste continue. L93 (ACAL1833) — autant de cases vides que de pertes qui
+   manquent (`pertes`, le socle servi) : « 9 sur 22 » montrait 13 vides pour UNE perte ; les facultatives sont dites à côté. Rien si le serveur ne sert pas les deux nombres. */
+function Progression({ aRenseigner, pertes = null }) {
   const faites = aRenseigner?.etapes_comptees
-  const sur = aRenseigner?.etapes_a_compter
-  if (typeof faites !== 'number' || typeof sur !== 'number' || sur <= 0) return null
+  const servies = aRenseigner?.etapes_a_compter
+  if (typeof faites !== 'number' || typeof servies !== 'number' || servies <= 0) return null
+  const sur = pertes == null ? servies : Math.min(servies, faites + pertes)
+  const enPlus = servies - sur
   const largeur = Math.max(0, Math.min(100, (faites / sur) * 100))
   return (
     <div className="cal-resinc-progres" data-testid="acal700-progression">
       <div className="cal-resinc-progres-tete">
-        <span className="cal-res-tuile-label">Étapes du calcul</span>
+        <span className="cal-res-tuile-label">{`Étapes du calcul${enPlus > 0 ? `, hors ${enPlus} ${enPlus > 1 ? 'facultatives vides' : 'facultative vide'}` : ''}`}</span>
         <span className="cal-resinc-progres-compte">{`${faites} ${faites > 1 ? 'étapes' : 'étape'} sur ${sur}`}</span>
       </div>
       {sur <= 48
@@ -197,7 +212,9 @@ function Progression({ aRenseigner }) {
 function LienRemplir({ compte }) {
   return compte.remplissables.length > 0
     ? <Link to={lienDemarrage(compte)} className="cal-resinc-remplir">{libelleRemplir(compte)}</Link>
-    : <Link to="/calepinage/reglages" className="cal-resinc-remplir">Saisir mes mesures</Link>
+    : <Link to={compte.reglagesVides === 0 && compte.geste ? compte.geste.to : '/calepinage/reglages'} state={compte.reglagesVides === 0 ? compte.geste?.state : undefined}
+      className="cal-resinc-remplir">{compte.reglagesVides > 0 ? libelleVides(compte.reglagesVides)
+          : !compte.geste ? 'Saisir mes mesures' : compte.geste.libelle === 'Renseigner' ? 'Remplir la valeur vide' : compte.geste.libelle}</Link>
 }
 
 function BlocAbsent({ titre, phrase, compte, children, classe }) {
@@ -285,6 +302,8 @@ function voirLesEtapes(onVoirEtapes) {
 }
 
 export default function ResultatIncomplet({ calepinageId, data, parcours = null, onVoirEtapes = null, nomProduction = null }) {
+  const ligneDeFiche = (data?.cascade?.a_renseigner?.lignes ?? []).find((l) => l?.nature === 'fiche_panneau')
+  const articleRetire = useArticleRetire(ligneDeFiche ? produitDuPanneau(ligneDeFiche, parcours) ?? null : null)
   const total = data?.production?.total
   // Relecture E5 M1 — la conception servie à côté : la production de la POSE porte son nom exact.
   const nom = nomProduction ?? 'Production la première année'
@@ -310,14 +329,19 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   // Lot 90 (B26) — les pastilles nomment les pertes COMPTÉES : celles de la liste, puis celles sans ligne ici ; jamais une facultative.
   const sansLigne = pertesSansLigne(aRenseigner, socle)
     .map((nom) => nomDePerte((data?.cascade?.etapes ?? []).find((e) => e?.libelle === nom)?.etape ?? nom, nom).nom)
-  const pastilles = [...champs.map((l) => nomDePerte(l.etape, l.libelle).nom), ...sansLigne].slice(0, MAX_PASTILLES)
+  const pastilles = [...champs.map((l) => nomCourtDePerte(l.etape, l.libelle)), ...sansLigne].slice(0, MAX_PASTILLES)
   // Le compte annoncé (« N pertes ») égale les lignes listées, sinon « et K autres » avec « Voir les étapes ».
-  const compte = compteDuResultat(aRenseigner, socle)
+  const compte = { ...compteDuResultat(aRenseigner, socle),
+    geste: champs[0] ? gesteDeLaLigne(calepinageId, champs[0], parcours, sansOnduleurDesigne(parcours) && ETAPES_ONDULEUR.has(champs[0].etape), articleRetire) : null }
   const { autres, reglagesVides: societe } = compte
+  // L92M (M8) — une seule perte hors de la liste : son NOM (« et 1 autre » en première rangée ne suivait rien).
+  const seule = autres === 1 && sansLigne.length === 1 ? sansLigne[0] : null
   const sansOnduleur = sansOnduleurDesigne(parcours)
+  const premiereRetiree = articleRetire == null ? null : [...champs, ...facultatifs].find((l) => l.nature === 'fiche_panneau' && produitDuPanneau(l, parcours) === articleRetire)
   const ligneDuChamp = (ligne, rang) => {
     const designer = sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape)
-    const geste = gesteDeLaLigne(calepinageId, ligne, parcours, designer)
+    const geste = gesteDeLaLigne(calepinageId, ligne, parcours, designer, articleRetire)
+    const retire = !designer && articleRetire != null && ligne.nature === 'fiche_panneau' && produitDuPanneau(ligne, parcours) === articleRetire
     return (
       <li key={`${ligne.etape}-${ligne.cle}`} className="cal-resinc-ligne" data-testid="acal700-ligne">
         <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
@@ -326,7 +350,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
             {nomsDesEtapes(ligne.etapes)}
           </span>
           {RAISON[ligne.nature] && (
-            <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : raisonDe(ligne)}</span>
+            <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : retire ? (ligne === premiereRetiree ? RAISON_RETIRE : 'Même panneau, même raison') : raisonDe(ligne)}</span>
           )}
         </span>
         <Link to={geste.to} state={geste.state} className="cal-resinc-bouton" data-testid="acal700-renseigner">
@@ -357,7 +381,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
             <p className="cal-resinc-phrase" data-testid="acal700-plafond" title={partIci(compte)}>
               {`C'est un plafond : ${phraseDuCompte(compte)} Le chiffre réel sera plus bas.`}
             </p>
-            <Progression aRenseigner={aRenseigner} />
+            <Progression aRenseigner={aRenseigner} pertes={socle ? compte.pertes : null} />
             <div className="cal-resinc-manques" data-testid="acal1833-manques">
               {pastilles.map((nom, i) => <span key={`${nom}-${i}`} className="cal-resinc-manque">{nom}</span>)}
             </div>
@@ -372,16 +396,22 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
               <span className="cal-res-sourdine cal-resinc-compteur" data-testid="acal1833-compteur">
                 {societe === champs.length && societe === compte.pertes
                   ? `${societe} ${societe > 1 ? 'réglages vides' : 'réglage vide'}`
-                  : `${compte.pertes} à renseigner`}
+                  : (champs.length === 0 || champs.length === compte.pertes) && champs.every((l) => !l.motif) ? `${compte.pertes} valeur${compte.pertes > 1 ? 's vides' : ' vide'}`
+                    : `${compte.pertes} à renseigner`}
               </span>
             </div>
             <ol className="cal-resinc-liste">
               {champs.map((ligne, i) => ligneDuChamp(ligne, i + 1))}
               {autres > 0 && (
                 <li className="cal-resinc-ligne cal-resinc-autres" data-testid="acal700-autres">
+                  {seule && <span className="cal-resinc-rang" aria-hidden="true">{champs.length + 1}</span>}
                   <span className="cal-resinc-texte">
-                    <span className="cal-resinc-nom">{`et ${autres} ${autres > 1 ? 'autres' : 'autre'}`}</span>
-                    <span className="cal-resinc-raison">{`${manquantes(autres)}, dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`}</span>
+                    <span className="cal-resinc-nom">{seule ?? (champs.length === 0 ? `${autres} ${manquantes(autres)}` : `et ${autres} ${autres > 1 ? 'autres' : 'autre'}`)}</span>
+                    <span className="cal-resinc-raison">
+                      {seule ? 'Perte manquante, dans le détail du calcul'
+                        : champs.length === 0 ? `Dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`
+                          : `${manquantes(autres)}, dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`}
+                    </span>
                   </span>
                   {onVoirEtapes && (
                     <button type="button" className="cal-resinc-bouton" onClick={() => voirLesEtapes(onVoirEtapes)}>Voir les étapes</button>
@@ -390,7 +420,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
               )}
               {facultatifs.length > 0 && (
                 // L62A-G2-05 — hors du socle servi : listées pour être renseignées, jamais comptées dans le nombre.
-                <li className="cal-resinc-ligne cal-resinc-autres">
+                <li className="cal-resinc-ligne cal-resinc-autres cal-resinc-facultatives">
                   <span className="cal-resinc-texte">
                     <span className="cal-resinc-nom">Facultatives</span>
                     <span className="cal-resinc-raison">Le résultat est complet sans elles.</span>

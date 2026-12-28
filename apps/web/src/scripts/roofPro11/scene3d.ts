@@ -57,10 +57,10 @@ import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, c
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu'; import { decoupeCroupes } from './croupes'; import { findReflexVertexIndex, splitIntoConvexWings } from './ailes'; // E110-6
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
-import { teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
+import { autresPansENU, ombreAuPied, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
-import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; // ACAL1839 ; suites v2 — l'étape
+import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
 import { type Ctx } from './context';
 import { poserEtiquettesNumeros } from './numerotation'; // CALX111
 // CALX94 câblage — couleur d'arête RETENUE (correction manuelle prioritaire), PURE.
@@ -867,6 +867,8 @@ export function formeDuContour(ring: readonly (readonly [number, number])[]): TH
   return shape;
 }
 
+export { materiauxOuvertures };
+
 // ── ACAL1839 (suite) — fenêtres et porte DESSINÉES sur les murs réels de la maison montrée au client ──
 // Décor, jamais une donnée : aucune ouverture ne porte un chiffre du client. Nombre et place sont DÉDUITS de la longueur de
 // chaque mur de l'emprise ; rien n'est posé sur un mur trop court, et chaque ouverture tient dans sa tranche de mur.
@@ -875,7 +877,7 @@ export const OUVERTURES = {
   margeCoinM: 0.6,
   /** Une fenêtre par tranche de cette longueur de mur utile (m) ; une tranche au moins si le mur porte une fenêtre. */
   trancheM: 3.0,
-  fenetreLargeurM: 1.1,
+  fenetreLargeurM: 1.6, // maquette : plus large que haute
   fenetreHauteurMaxM: 1.2,
   porteLargeurM: 0.95,
   porteHauteurMaxM: 2.1,
@@ -984,15 +986,6 @@ export function geometrieOuvertures(ring: readonly (readonly [number, number])[]
   parGroupe.forEach((g, i) => { geo.addGroup(debut, g.length / 3, i); debut += g.length / 3; });
   geo.computeVertexNormals();
   return geo;
-}
-
-/** Les trois matériaux du décor des ouvertures (verre, porte, cadre) : couleurs de la maquette, lueur propre comme les murs
- *  (restent lisibles à l'ombre). Matériaux PARTAGÉS : créés une fois par scène, jamais libérés avec une zone. */
-export function materiauxOuvertures(): THREE.MeshStandardMaterial[] {
-  const faire = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({
-    color, roughness, metalness, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...eclatPresentation(color),
-  });
-  return [faire(0x9fc4e6, 0.25, 0.1), faire(0x8a5a3e, 0.7), faire(0xf8f3ea, 0.8)];
 }
 
 /** ACAL1984 — le verre d'un panneau. La couche MapLibre rend avec une caméra Three.js IDENTITÉ (hors atelier ERP,
@@ -1353,6 +1346,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   };
   /** ACAL1839 — le jeu de matériaux de la scène : « presentation » quand la carte est montrée au client. */
   const jeuScene = (): JeuPanneau => jeuDeLaScene(opts, atelierErp && enPresentation(map)); // lot 8 : aussi le lien de confiance
+  const hauteurMur = (b: Parameters<typeof hauteurExtrusion>[0]) => hauteurMurClient(hauteurExtrusion(b), jeuScene(), !!(ctx.environment?.length || ctx.shadeObstructions?.length)); // ACAL1314
   // Texture du profilé galvanisé PERFORÉ, PARTAGÉE par toutes les pièces de structure et
   // bakée une seule fois (patron W71 : jamais dans le chemin de rendu). En mode bas de
   // gamme on ne la fabrique PAS — le profilé garde une couleur galva unie : zéro canvas,
@@ -1622,7 +1616,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       poignees3d.suivre(m.elements); matriceEcran = m.elements; if (glCanvas) poserCotesBoites(ctx.obstacleMeshes.values(), m.elements, glCanvas.clientWidth, glCanvas.clientHeight); // Lot 52 — cote collée au haut de la boîte
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
       renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
-      renderer.render(scene, threeCamera); liberation.apresRendu(); // ACAL1347
+      renderer.render(scene, threeCamera); liberation.apresRendu(); noterSceneDessinee(map, ctx.closed && (sceneRoot?.children.length ?? 0) > 0, _gl); // ACAL1347 ; L92M
     },
     // W70 — libère TOUTES les ressources GPU quand la couche est retirée (navigation
     // client Astro, démontage de la carte) : meshes/matériaux de scène (disposeScene),
@@ -1818,7 +1812,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     isOtherZone: boolean = dim,
   ): { deck: THREE.Mesh; deckMat: THREE.MeshStandardMaterial; ring: [number, number][]; dessusDalle?: (x: number, y: number) => number; teindre?: (fn: CouleurDe) => void; pose?: PosePan } {
     const { pack, grid, tiltDeg, family, flush } = plan;
-    const wallH = hauteurExtrusion(plan.batiment).hauteurM; // CALX100 — saisie, sinon dessin
+    const wallH = hauteurMur(plan.batiment); // CALX100 — saisie, sinon dessin
     const ring: [number, number][] = pack.ringENU.map(([x, y]) => [x + offX, y + offY]);
     // W107 — lift de faîtière commune : le pan incliné monte de `ridgeLiftM` (sans changer
     // de pente) pour rejoindre la faîtière partagée d'un pan voisin. CAL61 — un pan PLAT
@@ -1870,7 +1864,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // FIX 1 (V6) — en pente (flush), réf. d'égout (le point le plus AVAL du tracé) :
     // la pente monte à partir de l'égout, rien ne passe sous le toit.
     const pitchEaveCoord = flush ? eaveUpSlopeCoord(ring, pack.azimuthDeg) : 0;
-    const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0xb9bfca, roughness: 0.95, metalness: 0 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0xb9bfca, roughness: 0.95, metalness: 0, ...eclatPresentation(teintes?.dalle, ECLAT_TOIT) });
     if (dim) {
       deckMat.color.set(0x8b9099);
       deckMat.transparent = true;
@@ -1931,7 +1925,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       // z du dessous de la dalle inclinée à un sommet (repère local du mur, base z=0).
       // W107 — + ridgeLiftM : la jupe monte jusqu'à la dalle relevée vers la faîtière commune.
       const deckRiseAt = (x: number, y: number) =>
-        0.02 + ridgeLiftM + pitchedDeckZ(x, y, pitchEaveCoord, 0, tiltDeg, pack.azimuthDeg);
+        (teintes ? -0.04 : 0.02) + ridgeLiftM + pitchedDeckZ(x, y, pitchEaveCoord, 0, tiltDeg, pack.azimuthDeg);
       // Deux triangles par arête (geometrieJupe, la même que pour un pan nu) ; double face pour rester visible quel que
       // soit le sens de parcours de l'anneau.
       const skirtGeo = geometrieJupe(ring, deckRiseAt);
@@ -1945,6 +1939,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         transparent: dim,
         opacity: dim ? 0.55 : 1,
       });
+      const toitClient = dim ? null : avantToit(ring, { azimutDeg: pack.azimuthDeg, penteDeg: tiltDeg, dessus: dessusDalle }, autresPansENU(ctx.areas, ring, pack.origin, offX, offY), teintes); // ACAL1314
+      if (toitClient) sceneRoot!.add(toitClient);
       const skirt = new THREE.Mesh(skirtGeo, skirtMat);
       skirt.position.z = wallH; // base posée sur le toit plat du bâtiment
       skirt.receiveShadow = true;
@@ -2259,7 +2255,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     sceneRoot!.add(building);
     poserOuvertures(ring, wallH, teintes, pente?.azimuthDeg); // ACAL1839 (suite)
     // Dalle nue subduée posée sur le toit (lecture « toit plat sans panneaux »).
-    const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0x8b9099, roughness: 0.95, metalness: 0, transparent: !teintes, opacity: teintes ? 1 : 0.7 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0x8b9099, roughness: 0.95, metalness: 0, ...eclatPresentation(teintes?.dalle, ECLAT_TOIT), transparent: !teintes, opacity: teintes ? 1 : 0.7 });
     if (!teintes) teintesDalle.poser(deckMat, 0x8b9099, racineSombre(racineTheme())); // ACAL1828
     const deck = new THREE.Mesh(new THREE.ShapeGeometry(shape), deckMat);
     deck.position.z = wallH + 0.02;
@@ -2271,7 +2267,9 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       const pos = deck.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) pos.setZ(i, monte(pos.getX(i), pos.getY(i)));
       deck.geometry.computeVertexNormals();
-      const dessous = (x: number, y: number) => 0.02 + monte(x, y);
+      const dessous = (x: number, y: number) => (teintes ? -0.04 : 0.02) + monte(x, y);
+      const toitClient = avantToit(ring, { azimutDeg: pente.azimuthDeg, penteDeg: pente.tiltDeg, dessus: (x, y) => wallH + 0.02 + monte(x, y) }, autresPansENU(ctx.areas, ring, activeOrigin, 0, 0), teintes); // ACAL1314
+      if (toitClient) sceneRoot!.add(toitClient);
       const jupe = new THREE.Mesh(geometrieJupe(ring, dessous), new THREE.MeshStandardMaterial({
         color: teintes?.pignon ?? 0x9aa3b4, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, transparent: !teintes, opacity: teintes ? 1 : 0.55, ...eclatPresentation(teintes?.pignon) }));
       jupe.position.z = wallH;
@@ -2363,7 +2361,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         const bare = buildBareZoneRing(
           a.vertices,
           activeOrigin,
-          hauteurExtrusion(batimentDuPan(ctx.batiments, a.buildingId)).hauteurM, // CALX100
+          hauteurMur(batimentDuPan(ctx.batiments, a.buildingId)), // CALX100
           a.roofType === 'flat' ? null : { tiltDeg: a.pitchDeg, azimuthDeg: a.facingAzimuthDeg }, // ACAL1839
         );
         if (bare) rings.push(bare);
@@ -2462,7 +2460,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // CALX100 — la hauteur du pan ACTIF vient du bâtiment que son `buildingId` désigne
     // dans `buildings[]` (contrat CALX84) ; sans saisie, la hauteur de DESSIN annoncée.
     const batimentActif = batimentDuPan(ctx.batiments, ctx.activeArea()?.buildingId); // CALX100
-    const wallH = hauteurExtrusion(batimentActif).hauteurM;
+    const wallH = hauteurMur(batimentActif);
 
     // W69 — disposition personnalisée : si un ensemble d'index occupés est fourni, on
     // rend EXACTEMENT ces cellules (potentiellement non contiguës) ; sinon on garde le
@@ -2601,7 +2599,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
 
     attacherCoucheElectrique(); // CALX219 câblage — la couche électrique revient sur la scène
     if (scene) poignees3d.poser(scene, !readOnly && ctx.closed ? ctx.vertices : [], pack.origin, wallH); // ACAL1185
-    for (const m of [...construireMaillagesPose(ctx.surfacesPose, pack.origin, readOnly), ...solOmbreClient(opts, shadowRings, wallH)]) sceneRoot!.add(m); // CALX124 — surfaces de pose : volumes et ombres portées ; aucune surface ⇒ rien d'ajouté ; lot 8 — sol qui reçoit les ombres (lien de confiance)
+    for (const m of [...construireMaillagesPose(ctx.surfacesPose, pack.origin, readOnly), ...solOmbreClient(opts, shadowRings, wallH), ...ombreAuPied(jeuScene(), shadowRings)]) sceneRoot!.add(m); // CALX124 — surfaces de pose : volumes et ombres portées ; aucune surface ⇒ rien d'ajouté ; lot 8 — sol qui reçoit les ombres (lien de confiance)
     map.triggerRepaint();
   }
 
@@ -2837,7 +2835,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       const cos = Math.cos(o1 * DEG2RAD);
       const enu = ([lng, lat]: LngLat): [number, number] => [(lng - o0) * DEG2M * cos, (lat - o1) * DEG2M];
       const ring = a.vertices.map(enu);
-      const mur = hauteurExtrusion(batimentDuPan(ctx.batiments, a.buildingId)).hauteurM;
+      const mur = hauteurMur(batimentDuPan(ctx.batiments, a.buildingId));
       const enPente = a.roofType !== 'flat' && a.pitchDeg > 0;
       const egout = enPente ? eaveUpSlopeCoord(ring, a.facingAzimuthDeg) : 0;
       const dalle = ([x, y]: [number, number]) => mur + (enPente ? pitchedDeckZ(x, y, egout, 0, a.pitchDeg, a.facingAzimuthDeg) : 0);

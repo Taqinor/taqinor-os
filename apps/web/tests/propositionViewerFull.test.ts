@@ -534,7 +534,7 @@ describe('visionneuse au soleil — libellé, bornes de carte, légende, teinte'
   it('légende : les couleurs MÊMES que la teinte (palette atelier)', () => {
     const c0 = couleurAccesActive(0, 'atelier');
     expect(degradeLegende()).toContain(`rgb(${Math.round(c0.r * 255)},${Math.round(c0.g * 255)},${Math.round(c0.b * 255)}) 0%`);
-    expect(degradeLegende()).toContain('rgb(245,158,11) 100%');
+    expect(degradeLegende()).toContain('rgb(254,232,56) 100%');
   });
 
   it('teinte du pan actif seulement ; module non calculé = null (la scène garde sa teinte d’origine), jamais un blanc', () => {

@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi, repondreEnModifiant } from './helpers'
+import { passerEnExpert } from './calepinage-bandeau'
 
 const CAL = `${API_DJANGO}/calepinage`
 const CONTRAT_RESULTAT = join(dirname(fileURLToPath(import.meta.url)),
@@ -192,8 +193,7 @@ test('Lot 69 (b): tracé Expert 1440 × 900 — la carte garde sa place quand la
   await amorcerSession(page)
   const id = await calepinageParApi(page.request, 'Lot69 Trace')
   await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
-  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  await expect(page.locator('.cal-coque[data-expert="1"]')).toBeVisible({ timeout: 60_000 })
+  await passerEnExpert(page)
   await expect(page.locator('#rp9-toit-cotes')).toBeAttached()
   await expect(page.locator('#rp9-cote')).toBeAttached()
   await apresMiseEnPage(page)
@@ -319,6 +319,23 @@ test.describe('Lot 90 (d): tablette au doigt', () => {
       expect(lu.h, JSON.stringify(lu)).toBeLessThanOrEqual(84)
       expect(lu.deborde, JSON.stringify(lu)).toBeLessThanOrEqual(1)
     }
+    // ACAL1312 — étape Électrique, câble sans longueur : la case tient dans la bande de 62 px avec de l'air, sa raison se touche.
+    const elec = await bande.evaluate((el) => {
+      const copie = document.createElement('div')
+      copie.className = 'cal-carte-flottante cel-pastille'
+      const cas = (libelle, valeur) => `<div class="cel-pastille-case"><span class="cal-indicateur"><span class="cal-indicateur-libelle">${libelle}</span><span class="cal-indicateur-valeur">${valeur}</span></span></div>`
+      copie.innerHTML = cas('Chaînes', '2 × 6') + cas('Onduleur', '10 kW')
+        + cas('Câble côté panneaux', '<span class="cel-pastille-omise"><span>—</span><details><summary>non tracé</summary></details></span>')
+      el.after(copie)
+      const [b, c, s] = [copie, copie.lastElementChild.firstElementChild, copie.querySelector('summary')].map((e) => e.getBoundingClientRect())
+      const [x, y] = [s.left + s.width / 2, s.top + s.height / 2]
+      const cible = [-21, 0, 21].map((d) => document.elementFromPoint(x, y + d)?.closest('summary') !== null)
+      copie.remove()
+      return { h: b.height, haut: c.top - b.top, bas: b.bottom - c.bottom, cible }
+    })
+    expect(elec.h).toBeLessThanOrEqual(64)
+    expect(Math.min(elec.haut, elec.bas), JSON.stringify(elec)).toBeGreaterThanOrEqual(6)
+    expect(elec.cible).toEqual([true, true, true])
   })
 })
 

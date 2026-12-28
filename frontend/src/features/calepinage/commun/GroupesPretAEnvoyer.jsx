@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 import { ChevronRight, Info } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
@@ -634,6 +635,8 @@ function useRangeesEntieres(ref, dependance) {
    dans la place LIBRE entre la liste et le pied (carte qui descend au bas du cadre), un par étape puis un deuxième : jamais de quoi
    pousser « Générer le devis ». Sans place (beaucoup de points à régler, téléphone) : rien ne change. */
 const MONTRES_AU_PLUS = 10
+// L93 (ACAL1725) — les lignes aérées de la maquette (69 px) tant que les points à régler sont peu nombreux ; au-delà la carte reste serrée et ne défile pas.
+const POINTS_AERES = 3
 const RANGEE_BONNE = 53
 function usePlaceLibre(ref, dependance) {
   const [place, setPlace] = useState(0)
@@ -656,9 +659,11 @@ function usePlaceLibre(ref, dependance) {
       })
     }
     mesurer()
-    const observeur = typeof ResizeObserver === 'function' ? new ResizeObserver(mesurer) : null
+    // Rendu AVANT l'image suivante : la rangée en trop n'est jamais peinte par-dessus le pied.
+    const observeur = typeof ResizeObserver === 'function' ? new ResizeObserver(() => flushSync(mesurer)) : null
     // La carte aussi : « Le devis portera » arrive après la liste et peut la faire déborder.
-    for (const n of [liste.closest('.cdoc-colonne'), liste.parentElement, liste]) if (n) observeur?.observe(n)
+    // L93 : le pied aussi — la carte garde sa hauteur quand « Devis lié » arrive, et une rangée restait 36 px sous le pied collé.
+    for (const n of [liste.closest('.cdoc-colonne'), liste.parentElement, liste, pied]) if (n) observeur?.observe(n)
     return () => observeur?.disconnect()
   }, [ref, dependance])
   return place
@@ -695,10 +700,8 @@ function Groupes({
   // aucun nombre ('non_relu' : la relecture a échoué, « Réessayer la lecture » est offert).
   if (court) return <ListeCourte portee={portee} controles={controles} testIdCompte={testIdCompte} onRegler={onRegler} attente={attente} avis={avis} compte={compte} unSeulPoint={unSeulPoint} />
   if ((attente || avis) && groupes.length === 0) return <AttenteGroupes avis={avis} attente={attente} pied={pied} />
-  // H3 — les groupes qui portent un point bloquant puis à régler passent EN TÊTE (ordre des étapes
-  // gardé à égalité) : le premier point à régler est visible sans défiler.
-  const pire = (g) => Math.min(...g.controles.map((c) => ({ bloquant: 0, a_regler: 1 })[c.etat] ?? 2))
-  const ranges = groupes.map((g, i) => [g, i]).sort(([a, i], [b, j]) => (pire(a) - pire(b)) || (i - j)).map(([g]) => g)
+  // L93 (ACAL1834) — les groupes dans l'ordre des étapes (Toit, Panneaux, Électrique, Résultats), celui de la maquette v2 et du
+  // rail ; dans un groupe, les points à régler d'abord (`rangerControles`) et les bons repliés quand la place manque.
   const tous = groupes.flatMap((g) => g.controles)
   // Critique O (K1) — un contrôle non joué (« Non calculé », « Non évalué ») compte parmi les contrôles qui ne sont pas bons :
   // l'en-tête, l'anneau et la pastille disent le même état (`etatPret`).
@@ -706,9 +709,11 @@ function Groupes({
   const bons = avecVerdict.filter((c) => c.etat === 'ok').length
   const etat = etatPret(tous)
   const message = messagePied(tous, sansPuissance)
-  const montres = bonsAMontrer(ranges, place)
+  const montres = bonsAMontrer(groupes, place)
+  const points = tous.filter(pointVisible).length
   return (
-    <section data-testid="cal-pret-a-envoyer" aria-labelledby="cdoc-pret-titre" className="cdoc-pret">
+    <section data-testid="cal-pret-a-envoyer" aria-labelledby="cdoc-pret-titre" className="cdoc-pret"
+      data-aere={points <= POINTS_AERES ? 'oui' : undefined}>
       <div className="cdoc-pret-tete">
         <div className="cdoc-pret-titres">
           <h2 id="cdoc-pret-titre" className="cdoc-titre">Prêt à envoyer ?</h2>
@@ -721,16 +726,17 @@ function Groupes({
         {!compte && (
           <div className="cdoc-pret-etat">
             <Anneau bons={bons} total={avecVerdict.length} />
-            <span className="cdoc-badge" data-ton={etat.ton}>
+            <span className="cdoc-badge" data-ton={etat.ton} title={avecPortee(etat.texte, PORTEE_TOUTES_ETAPES)}>
               <Pastille etat={etat.ton === 'non_calcule' ? 'info' : etat.ton} taille={16} />
-              {avecPortee(etat.texte, PORTEE_TOUTES_ETAPES)}
+              {/* Q2 — « …, dont N bloquants » prend la place de la portée, gardée en info-bulle : la pastille reste à droite du titre. */}
+              {tous.some((c) => c.etat === 'bloquant') ? etat.texte : avecPortee(etat.texte, PORTEE_TOUTES_ETAPES)}
             </span>
           </div>
         )}
       </div>
       {avis}
       <div ref={liste} className="cdoc-groupes" data-testid="cal-pret-groupes">
-        {ranges.map((g) => <Groupe key={g.cle} groupe={g} onRegler={onRegler} serre={tous.length > 10} montres={montres} />)}
+        {groupes.map((g) => <Groupe key={g.cle} groupe={g} onRegler={onRegler} serre={tous.length > 10} montres={montres} />)}
       </div>
       <PiedAvecApercu pied={pied} toujours>
         <div className="cdoc-pied-texte">
