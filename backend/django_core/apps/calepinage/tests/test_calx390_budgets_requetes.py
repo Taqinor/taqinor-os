@@ -1464,6 +1464,48 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual([bool(self._ouvrir_le_dossier(pk)) for pk in tous], [True] * 4 + [False] * 6)
         self.assertEqual(liste(), servie)  # ouvrir n'apprend plus rien à la liste
 
+    def test_lot93_la_reprise_ne_met_rien_en_file_et_n_ecrit_que_le_verdict(self):
+        """Lot 93 (ACAL2173) — ``juger_simulations_rangees`` : à blanc, aucune écriture en base ; ``--appliquer`` n'écrit
+        que la colonne du verdict, sans signal. Ni l'une ni l'autre ne met une tâche en file, même pour un lead dont la
+        conception n'a jamais été calculée ou est à refaire. Rejouée, elle n'écrit plus rien."""
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from apps.ventes.models import ConceptionLead
+
+        produits = _catalogue_composable(self.company, 'file')
+        dossiers = [self._ligne_simulee_du_jour('file%d' % rang, produits) for rang in range(3)]
+        dossiers[0][1].update(raccordement='triphase')
+        ConceptionLead.objects.filter(lead_id=dossiers[1][1].get().pk).delete()
+
+        def jouer(*options):
+            cache.clear()  # aucun jeton « déjà en file » ne masque une mise en file
+            sortie = StringIO()
+            # La relance d'une conception est coupée pendant les tests : c'est sa demande, à la source, qui est épiée.
+            with mock.patch('celery.app.task.Task.apply_async') as tache, \
+                    mock.patch('apps.ventes.conception.receivers.mettre_en_file') as relance, \
+                    self.captureOnCommitCallbacks() as en_file, CaptureQueriesContext(connection) as lues:
+                call_command('juger_simulations_rangees', '--company-id', str(self.company.pk), *options, stdout=sortie)
+            tache.assert_not_called()
+            relance.assert_not_called()
+            self.assertEqual(en_file, [])
+            return sortie.getvalue().splitlines(), [
+                q['sql'] for q in lues.captured_queries if q['sql'].split(None, 1)[0] in ('INSERT', 'UPDATE', 'DELETE')]
+
+        blanc, ecritures = jouer()
+        self.assertEqual(ecritures, [])
+        self.assertIn('à ranger (rien écrit)', blanc[-1])
+        self.assertGreater(len(blanc), 2)
+        applique, ecritures = jouer('--appliquer')
+        self.assertEqual(applique[:-1], blanc[:-1])  # la liste à blanc dit exactement ce qui sera rangé
+        self.assertTrue(ecritures)
+        for sql in ecritures:
+            self.assertRegex(sql, r'^UPDATE "calepinage_calepinage" SET "jugement_simulation" = .* WHERE ')
+            self.assertEqual(sql.split(' WHERE ')[0].count('" = '), 1)
+        self.assertEqual(jouer('--appliquer'), (['societe,calepinage,verdict_range,verdict_du_jour',
+                                                 'total : 3 simulation(s) lue(s), 0 verdict(s) rangé(s)'], []))
+
     def test_la_passe_de_nuit_juge_ce_qu_une_ecriture_en_masse_a_change(self):
         from apps.calepinage.tasks import juger_simulations_calepinage
         from apps.stock.models import Produit
