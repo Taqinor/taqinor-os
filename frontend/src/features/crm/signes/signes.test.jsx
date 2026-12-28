@@ -12,7 +12,7 @@ import { Toaster, toast } from '../../../ui/Toaster'
 import { ThemeProvider } from '../../../design/ThemeProvider'
 
 describe('PastilleRetard', () => {
-  it.each([0, null, undefined, 1.5, 4.5, NaN, '3'])('ne montre rien à %s', (jours) => {
+  it.each([0, -1, -7, null, undefined, 1.5, 4.5, NaN, '3'])('ne montre rien à %s', (jours) => {
     const { container } = render(<PastilleRetard jours={jours} />)
     expect(container).toBeEmptyDOMElement()
   })

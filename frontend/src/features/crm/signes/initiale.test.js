@@ -7,6 +7,8 @@ describe('initiale — une lettre pour le rond d’une personne', () => {
   it.each([
     ['Client Test', 'C'],
     ['client test', 'C'],
+    // En une lettre, un chiffre ne change rien.
+    ['Commercial 1', 'C'],
     ['  Client Test  ', 'C'],
     ['de la Tour Client', 'T'],
     ['el Client', 'C'],
@@ -50,6 +52,12 @@ describe('initiale — deux lettres', () => {
     ['client test', 'CT'],
     // Une parenthèse n'est pas un nom.
     ['Omar (Démonstration)', 'O'],
+    // En deux lettres, un mot qui commence par un chiffre compte (maquette : « C1 », « C2 »).
+    ['Commercial 1', 'C1'],
+    ['Commercial 2', 'C2'],
+    ['commercial 1', 'C1'],
+    // Un mot qui ne commence ni par une lettre ni par un chiffre ne compte pas.
+    ['omar (démonstration)', 'O'],
     ['عميل تجريبي', 'ع'],
     ['', ''],
     [null, ''],
