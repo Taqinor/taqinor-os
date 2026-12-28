@@ -1968,3 +1968,29 @@ class ListeDerriereLeNombreTests(_Base):
         resp = self.api.get(URL, {'liste': 'faites', 'page': '0'})
         self.assertEqual(resp.status_code, 400, resp.data)
         self.assertEqual(resp.data['erreurs'], {'page': cl.MESSAGE_PAGE})
+
+    def _api_de(self, user):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def test_hors_role_recoit_le_meme_400_de_liste_et_de_page(self):
+        """L5S-277 — une clé ou une page hors contrat est refusée du même
+        corps quel que soit le rôle ; les autres paramètres restent non lus
+        hors rôle (aucun responsable devinable)."""
+        api = self._api_de(self._utilisateur('dehors', role_legacy='normal'))
+        temoin = api.get(URL, {'liste': 'faites', 'owner': '999999'})
+        self.assertEqual(temoin.status_code, 200, temoin.data)
+        self.assertEqual(temoin.data['raison'], 'hors_role')
+        for requete, erreurs in (
+                ({'liste': 'inventee'}, {'liste': cl.MESSAGE_LISTE}),
+                ({'liste': ''}, {'liste': cl.MESSAGE_LISTE}),
+                ({'liste': 'faites', 'page': '0'}, {'page': cl.MESSAGE_PAGE}),
+                ({'liste': 'inventee', 'page': '0'},
+                 {'liste': cl.MESSAGE_LISTE, 'page': cl.MESSAGE_PAGE})):
+            for role, client in (('dedans', self.api), ('hors_role', api)):
+                with self.subTest(requete=requete, role=role):
+                    resp = client.get(URL, requete)
+                    self.assertEqual(resp.status_code, 400, resp.data)
+                    self.assertEqual(resp.data['erreurs'], erreurs)

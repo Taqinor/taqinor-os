@@ -561,7 +561,8 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
 
         Jamais de 403 (l'écran du cockpit l'appelle pour tous). L5S-043 : qui
         n'a ni le droit ``crm_voir`` ni fiche à suivre reçoit ``controle_vide``
-        et ``raison: "hors_role"``, avant toute lecture des paramètres. Pour les
+        et ``raison: "hors_role"``, sans lire ``jours``, ``owner`` ni
+        ``segment`` (``liste``/``page`` hors contrat : 400, L5S-277). Pour les
         autres (transparence CKP3), la portée de visibilité (``scope_queryset``
         via le lead) borne ce qui est lu. Refus 400 ``{"erreurs": {champ:
         message}}`` qui NOMME le champ : ``jours`` hors 7/14/30, ``owner``
@@ -578,11 +579,15 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
             entier_ascii, parametre_segment, parametres_controle,
         )
 
+        cle, page, erreurs_liste = parametres_liste(request.query_params)
         if (not DroitDeLaGrille('crm_voir')().has_permission(request, self)
                 and not a_des_fiches_a_suivre(request.user.company,
                                               request.user)):
+            # L5S-277 — clé ou page hors contrat : même 400 quel que soit le
+            # rôle. Les autres paramètres restent non lus (aucun oracle).
+            if erreurs_liste:
+                raise DRFValidationError({'erreurs': erreurs_liste})
             vide = controle_vide('hors_role')
-            cle, page, _erreurs = parametres_liste(request.query_params)
             if cle is not None:
                 vide['liste'] = bloc_de_liste(cle, page)
             return Response(vide)
@@ -596,7 +601,6 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
             request.query_params.get('segment'))
         if erreur_segment:
             erreurs = {**erreurs, 'segment': erreur_segment}
-        cle, page, erreurs_liste = parametres_liste(request.query_params)
         erreurs = {**erreurs, **erreurs_liste}
         if erreurs:
             if (list(erreurs) == ['owner']
