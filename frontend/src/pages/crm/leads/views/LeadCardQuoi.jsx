@@ -7,6 +7,7 @@ import PastilleRetard from '../../../../features/crm/signes/PastilleRetard'
 import { nbsp } from '../../../../lib/format'
 import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
 import { formatDepuis, prochaineAction } from './carteLead'
+import DateQuoi from './DateQuoi'
 import { prochaineActionListe } from './prochaineActionListe'
 
 // VX223 — « focus au prochain ouvert » : la fiche consomme cette clé une fois.
@@ -27,7 +28,7 @@ export default function LeadCardQuoi({
 }) {
   if (perdu) return <span className="kb-quoi kb-actionline-perdu">Perdu</span>
 
-  const { etat, date, action, jours } = prochaineActionListe(lead)
+  const { etat, date, action, jours, rappel } = prochaineActionListe(lead)
   // La classe `kb-card-touche-micro` marque la ligne qui porte la touche prévue.
   const touche = lead.prochaine_touche_at
     ? ` kb-card-touche-micro${etat === 'retard' ? ' kb-card-touche-micro--retard' : ''}`
@@ -51,10 +52,13 @@ export default function LeadCardQuoi({
     const texte = [date, action].filter(Boolean).join(' · ')
     return (
       <span className={`kb-quoi kb-quoi-${etat}${touche}`} title={nbsp(texte)}>
-        {jours
-          ? <PastilleRetard jours={jours} />
-          : <span className="kb-quoi-date">{date}</span>}
-        {action && <span className="kb-quoi-texte">{jours ? action : `· ${action}`}</span>}
+        {jours && <PastilleRetard jours={jours} />}
+        {(!jours || rappel) && (
+          <span className={`kb-quoi-date${rappel ? ' kb-quoi-rappel' : ''}`}>
+            <DateQuoi date={date} rappel={rappel} />
+          </span>
+        )}
+        {action && <span className="kb-quoi-texte">{jours && !rappel ? action : `· ${action}`}</span>}
       </span>
     )
   }

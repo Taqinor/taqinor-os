@@ -1070,9 +1070,9 @@ describe('ListView — la règle de « Prochaine action » (prochaineActionListe
   it('rappel manuel dépassé : sa date toujours, le nombre seulement s’il est servi', () => {
     const rappel = { relance_date: '2026-12-07' }
     expect(prochaineActionListe(lead(rappel)))
-      .toEqual({ etat: 'retard', date: 'En retard · Lun. 7 déc.', action: 'Rappeler', jours: null })
+      .toEqual({ etat: 'retard', date: 'En retard · Lun. 7 déc.', rappel: 'Lun. 7 déc.', action: 'Rappeler', jours: null })
     expect(prochaineActionListe(lead({ ...rappel, touche_en_retard: true, jours_ouvres_retard: 15 })))
-      .toEqual({ etat: 'retard', date: 'En retard · Lun. 7 déc.', action: 'Rappeler', jours: 15 })
+      .toEqual({ etat: 'retard', date: 'En retard · Lun. 7 déc.', rappel: 'Lun. 7 déc.', action: 'Rappeler', jours: 15 })
   })
 
   it("aujourd'hui, avec l'heure du Maroc ; une touche passée non dite en retard s'y range sans heure", () => {
@@ -1124,6 +1124,14 @@ describe('ListView — un rappel manuel dépassé est un retard', () => {
     expect([...document.querySelectorAll('tr.lv-titre')].map((t) => t.textContent)).toEqual(['En retard · 2'])
     expect(ligneDe('Vieux')).toHaveTextContent('En retard · Lun. 7 déc.· Rappeler')
     expect(ligneDe('Juin')).toHaveTextContent('En retard · Lun. 1 juin· Rappeler')
+  })
+
+  it('avec un nombre de jours servi, la ligne garde la date à côté de la pastille', () => {
+    rendre([lead(1, {
+      nom: 'Vieux', stage: CONTACTED_STAGE, relance_date: '2026-12-07', jours_ouvres_retard: 15,
+    })])
+    expect(ligneDe('Vieux')).toHaveTextContent('15 j')
+    expect(ligneDe('Vieux')).toHaveTextContent('En retard · Lun. 7 déc.· Rappeler')
   })
 
   it('la colonne « Relance » écrit la date en retard', () => {

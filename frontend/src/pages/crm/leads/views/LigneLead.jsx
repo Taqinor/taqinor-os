@@ -20,6 +20,7 @@ import MarqueOppose from '../../../../features/crm/signes/MarqueOppose'
 import RondPersonne, { Responsable } from '../../../../features/crm/signes/RondPersonne'
 import TraitsEtape from '../../../../features/crm/signes/TraitsEtape'
 import PastilleRetard from '../../../../features/crm/signes/PastilleRetard'
+import DateQuoi from './DateQuoi'
 import { dateRelanceEnRetard } from './groupesUrgence'
 import { prochaineActionListe } from './prochaineActionListe'
 import AssigneePicker from '../../../../components/AssigneePicker'
@@ -318,13 +319,14 @@ export function CelluleRelance({ lead, onInlineSave }) {
 }
 
 function Quoi({ lead }) {
-  const { etat, date, action, jours } = prochaineActionListe(lead)
+  const { etat, date, action, jours, rappel } = prochaineActionListe(lead)
   return (
     <span className="lv-quoi" title={lead.next_activity?.summary || undefined}>
-      {jours
-        ? <PastilleRetard jours={jours} />
-        : <span className={`lv-etat lv-etat-${etat}`}>{date}</span>}
-      {action && <span className="lv-quoi-action">{jours ? action : `· ${action}`}</span>}
+      {jours && <PastilleRetard jours={jours} />}
+      {(!jours || rappel) && (
+        <span className={`lv-etat lv-etat-${etat}`}><DateQuoi date={date} rappel={rappel} /></span>
+      )}
+      {action && <span className="lv-quoi-action">{jours && !rappel ? action : `· ${action}`}</span>}
     </span>
   )
 }

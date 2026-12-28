@@ -139,8 +139,11 @@
    l'étroit, un triangle le remplace à l'oeil. Les mots restent lus et au survol. */
 .kb-card--lead .kb-card-foot > .kb-quoi { container-type: inline-size; }
 @container (max-width: 215px) {
-  .kb-card--lead .kb-quoi-retard > .kb-quoi-date { font-size: 0; }
-  .kb-card--lead .kb-quoi-retard > .kb-quoi-date::before { content: '\25B2'; font-size: 10px; }
+  .kb-card--lead .kb-quoi-retard > .kb-quoi-date:not(.kb-quoi-rappel) { font-size: 0; }
+  .kb-card--lead .kb-quoi-retard > .kb-quoi-date:not(.kb-quoi-rappel)::before { content: '\25B2'; font-size: 10px; }
+  /* Une date à dire : elle reste, seul le mot se replie derrière le triangle. */
+  .kb-card--lead .kb-quoi-rappel .quoi-mot { font-size: 0; }
+  .kb-card--lead .kb-quoi-rappel .quoi-mot::before { content: '\25B2'; font-size: 10px; margin-right: 4px; }
 }
 .kb-card--lead .kb-quoi-texte {
   flex: 1 1 0;

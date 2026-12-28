@@ -963,4 +963,18 @@ describe('KanbanView — un rappel manuel dépassé est un retard', () => {
     expect(document.querySelector('.kb-quoi-retard')).toHaveTextContent('En retard · Lun. 7 déc.')
     expect(document.querySelector('.kb-col-retard')).toHaveTextContent('1 en retard')
   })
+
+  it('avec un nombre de jours servi, la carte garde la date à côté de la pastille', () => {
+    render(
+      <ConfirmProvider>
+        <KanbanView
+          leads={[{ id: 1, nom: 'Vieux', stage: NEW_STAGE, relance_date: '2026-12-07', jours_ouvres_retard: 15, devis: [] }]}
+          onOpenLead={vi.fn()} onUpdateLead={vi.fn()}
+        />
+      </ConfirmProvider>,
+    )
+    const quoi = document.querySelector('.kb-quoi-retard')
+    expect(quoi).toHaveTextContent('15 j')
+    expect(quoi).toHaveTextContent('En retard · Lun. 7 déc.')
+  })
 })

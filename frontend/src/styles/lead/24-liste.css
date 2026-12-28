@@ -159,6 +159,8 @@
 .lv-quoi-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--texte-2); }
 .lv-etat { display: inline-flex; align-items: center; gap: 7px; flex: none; }
 .lv-etat + .lv-quoi-action { margin-left: -4px; }
+/* Le triangle dit déjà le retard : la date et l'action gardent la place. */
+.lv-quoi .quoi-mot { font-size: 0; }
 .lv-etat::before {
   content: '';
   flex: none;

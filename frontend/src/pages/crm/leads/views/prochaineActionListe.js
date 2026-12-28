@@ -30,7 +30,8 @@ const jourEnClair = (jour) => {
   return texte.charAt(0).toUpperCase() + texte.slice(1)
 }
 
-/** `{ etat, date, action, jours }` ; `jours` : le nombre servi, sinon null. */
+/** `{ etat, date, action, jours }` ; `jours` : le nombre servi, sinon null ;
+    `rappel` (seulement s'il y en a un) : la date du rappel manuel dépassé. */
 export function prochaineActionListe(lead) {
   const [echeance] = echeances(lead)
   const jour = echeance?.slice(0, 10)
@@ -44,8 +45,12 @@ export function prochaineActionListe(lead) {
     const jours = lead.jours_ouvres_retard
     // Un rappel manuel dépassé s'écrit avec sa date, nombre servi ou non.
     const rappel = rappelDepasse(lead)
-    const date = rappel ? `En retard · ${jourEnClair(rappel)}` : 'En retard'
-    return { etat: 'retard', date, action, jours: jours >= 1 ? jours : null }
+    const enClair = rappel && jourEnClair(rappel)
+    const date = enClair ? `En retard · ${enClair}` : 'En retard'
+    return {
+      etat: 'retard', date, action, jours: jours >= 1 ? jours : null,
+      ...(enClair && { rappel: enClair }),
+    }
   }
   if (!echeance) return { etat: 'rien', date: 'Rien de prévu', action: null, jours: null }
   const aujourdhui = todayLocalIso()
