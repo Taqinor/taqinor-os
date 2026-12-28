@@ -28,7 +28,7 @@ from apps.stock.models import (
 )
 from apps.stock.services import (
     annuler_reception_confirmee, apply_retour_fournisseur,
-    confirm_reception_fournisseur,
+    confirm_reception_fournisseur, facturer_reception,
 )
 from authentication.models import Company
 
@@ -206,8 +206,24 @@ class ReceptionsSansProvisionTests(_Commandes):
     def test_une_reception_d_avant_les_provisions_est_dite_a_part(self):
         ancienne = self.receptions[0]
         ancienne.installations_gr_ir.all().delete()
-        ReceptionFournisseur.objects.filter(pk=ancienne.pk).update(date_creation=timezone.now() - timedelta(days=400))
-        self.assertIn('avant les provisions', self._dire())
+        MouvementStock.objects.filter(reference=ancienne.reference).update(date=timezone.now() - timedelta(days=400))
+        self.assertIn('avant la première provision connue', self._dire())
+
+    def test_un_brouillon_ancien_confirme_depuis_reste_a_regarder(self):
+        perdue = self.receptions[0]
+        perdue.installations_gr_ir.all().delete()
+        ReceptionFournisseur.objects.filter(pk=perdue.pk).update(date_creation=timezone.now() - timedelta(days=400))
+        self.assertIn('à regarder', self._dire())
+
+    def test_la_facture_se_juge_par_reception(self):
+        bc, ligne = self._bcf(10)
+        deux = [confirm_reception_fournisseur(self._reception(bc, ligne, q), self.user) for q in (4, 6)]
+        facturer_reception(self.company, self.user, deux[0])
+        for reception in deux:
+            reception.installations_gr_ir.all().delete()
+        dit = self._dire()
+        self.assertIn(f'{bc.reference} ; 400.00 ; facturée ; ', dit)
+        self.assertIn(f'{bc.reference} ; 600.00 ; non facturée ; ', dit)
 
     def test_la_base_refuse_toute_ecriture_pendant_la_commande(self):
         from apps.stock.management.commands import lister_receptions_sans_provision as module

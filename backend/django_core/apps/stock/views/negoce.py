@@ -21,6 +21,7 @@ from authentication.permissions import (
 )
 from core.champs_stricts import MOTIF_SANS_NUL
 from core.serializers import ChampsTexteBooleenStricts, CompanyScopedRelationsMixin
+from ..chantiers_tus import ChantiersDesAutresTus
 from ..permissions import MasqueMontantsAchatMixin, PeutVoirPrixAchat, cache_prix_vente, retirer_cles
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC92
 from ..droits_magasin import PeutSortirDuStock
@@ -130,7 +131,7 @@ class DepotConsignationSerializer(CompanyScopedRelationsMixin,
 
 @extend_schema_view(list=extend_schema(parameters=[
     P('statut', choix_ou_vide(DepotConsignation.Statut.values)), P('client', ID_OU_VIDE)]))
-class DepotConsignationViewSet(CompanyScopedModelViewSet):
+class DepotConsignationViewSet(ChantiersDesAutresTus, CompanyScopedModelViewSet):
     """NTDST3 — dépôts de consignation chez les clients.
 
     La CRÉATION passe par le service (sortie de stock motivée, sans facture) ;

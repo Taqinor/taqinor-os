@@ -1,17 +1,15 @@
-from django.db.models import Case, CharField, OuterRef, Q, Value, When
-from django.db.models.functions import Replace
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework.parsers import JSONParser
 from rest_framework import filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import serializers
+from ..chantiers_tus import ChantiersDesAutresTus
 from ..openapi_helpers import BINARY, DATE_OU_VIDE, ID_OU_VIDE, LISTE, P, STR, XLSX, corps
 from core.idempotency import IdempotentCreateMixin  # ACNC22
 from core.viewsets import CompanyScopedModelViewSet
 from core.champs_stricts import QUANTITE_MAX
-from ..droits_gestes import chantier_tu
-from ..droits_magasin import PeutSortirDuStock, gere_le_magasin
+from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import ConflitEtat, debordement_compteur_en_409
 from ..models import Produit, MouvementStock
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400
@@ -35,7 +33,8 @@ WRITE_ACTIONS = ['create', 'update', 'partial_update']
                                                    P('produit', ID_OU_VIDE, False, 'Produit (id)'),
                                                    P('date_min', DATE_OU_VIDE), P('date_max', DATE_OU_VIDE)]),
                     create=extend_schema(responses={201: MouvementSaisiReponse}))
-class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC22 — rejeu sans doublon
+class MouvementStockViewSet(
+        ChantiersDesAutresTus, IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC22 — rejeu sans doublon
     # ARC4 — sweep : base transverse unique (TenantMixin + ModelViewSet, via
     # CompanyScopedModelViewSet). get_queryset AJOUTE le garde-fou
     # produit__company (belt-and-braces contre une référence produit
@@ -94,14 +93,6 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         date_max = date_ou_400(params.get('date_max'), 'date_max')
         if date_max:
             qs = qs.filter(date__date__lte=date_max)
-        if not gere_le_magasin(user) and user.company_id:
-            # ASTK352 — le chantier d'un autre n'est pas nommé ; ses propres gestes restent entiers.
-            citee = Replace(OuterRef('reference'), Value('RETOUR-'), Value(''))
-            qs = qs.annotate(chantier_tu=Case(
-                When(created_by=user, then=Value(None)),
-                default=chantier_tu(
-                    user.company, user, Q(reference=citee) | Q(pk=OuterRef('contexte__installation_id')), 'note'),
-                output_field=CharField()))
         return qs
 
     @extend_schema(request=None, parameters=[P('type_mouvement', STR, False, 'Type de mouvement'),
@@ -129,7 +120,7 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         qs = self.filter_queryset(self.get_queryset())
         n_rows = qs.count()
         if not should_async_export(n_rows):
-            return export_mouvements_xlsx(request.user.company, qs)
+            return export_mouvements_xlsx(request.user.company, qs, lecteur=request.user)
 
         from core.jobs import submit
         from ..services import MOUVEMENTS_EXPORT_JOB_KIND

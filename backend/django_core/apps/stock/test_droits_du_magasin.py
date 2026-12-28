@@ -19,6 +19,7 @@ from apps.roles.models import Role
 from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.sav.models import Ticket
 from apps.stock.agent_actions import AJUSTER_STOCK
+from apps.stock.chantiers_tus import taire
 from apps.stock.droits_magasin import (
     REFUS_HORS_DE_SON_CHANTIER, REFUS_SORTIE_LIBRE, est_son_chantier,
     exiger_son_chantier,
@@ -521,7 +522,7 @@ class ChantierDUnAutreTests(DroitsDuMagasinBase):
         from apps.installations.models import SerieEntrepot, StockReservation
         from apps.sav.models import Equipement
         from apps.stock.models import AlerteRappel, BonCommandeFournisseur, GesteStock, LigneGeste
-        from apps.stock.models import LignePicking, PointAVerifier, VaguePicking
+        from apps.stock.models import LignePicking, PointAVerifier, RetourClient, VaguePicking
         super().setUp()
         soc, produit = {'company': self.company}, {'produit': self.produit}
         self.depot = EmplacementStock.objects.filter(is_principal=True, **soc).first()
@@ -553,6 +554,9 @@ class ChantierDUnAutreTests(DroitsDuMagasinBase):
             type='chargement', reference='G-1', source=self.depot, destination=self.camionnette,
             created_by=self.omar, **soc, **ici)
         LigneGeste.objects.create(geste=geste, quantite=1, numeros_serie=['SN-1'], **produit)
+        retour = RetourClient.objects.create(
+            reference='RMA-1', client=client, chantier=self.chantier, motif=f'Rendu par {self.REF}.', **soc)
+        self.assertEqual(retour.client_id, client.pk)
         PointAVerifier.objects.create(
             type=PointAVerifier.Type.TROP_RECU, message=f'Pour {self.NOM} {self.REF}', quantite=1,
             created_by=self.omar, **soc, **produit, **ici)
@@ -607,7 +611,12 @@ class ChantierDUnAutreTests(DroitsDuMagasinBase):
              for li in promis], [(None, None, 'un autre chantier', None, 2, ['SN-1'])])
         [bcf] = json.loads(lues['bons-commande-fournisseur/'])['results']
         self.assertEqual((bcf['chantier_origine'], bcf['chantier_livraison'], bcf['note']),
-                         (None, None, 'Besoin matériel — chantier un autre chantier'))
+                         (None, None, 'Besoin matériel — un autre chantier'))
+        [rma] = json.loads(lues['retours-client/'])['results']
+        self.assertEqual((rma['client'], rma['client_nom'], rma['chantier'], rma['motif']),
+                         (None, None, None, 'Rendu par un autre chantier.'))
+        [vague] = json.loads(lues['vagues-picking/'])['results']
+        self.assertIsNone(vague['lignes'][0]['installation'])
         [picking] = [a for a in json.loads(lues['produits/tracabilite/?lot=LOT-1'])['aval'] if a['type'] == 'picking']
         self.assertEqual((picking['chantier_id'], picking['chantier_reference']), (None, None))
 
@@ -618,3 +627,41 @@ class ChantierDUnAutreTests(DroitsDuMagasinBase):
                 'produits//promis/', 'produits/tracabilite/', 'produits/tracer/', 'produits/resolve/', 'mouvements/',
                 'transferts/', 'bons-commande-fournisseur/', 'alertes-rappel//impact/', 'series/frise/', 'journal/',
             }, nommees, compte.username)
+
+    def test_une_note_ecrite_a_la_main_ne_nomme_que_le_sien(self):
+        """Ponctuation, casse, références proches, plusieurs chantiers à la fois."""
+        proche = Installation.objects.create(
+            company=self.company, reference=f'{self.REF}0', technicien_responsable=self.youssef)
+        notes = {
+            f'Pour ({self.REF}).': 'Pour (un autre chantier).',
+            f'{self.REF.lower()}, urgent': 'un autre chantier, urgent',
+            f'Pour {proche.reference} et {self.REF}': f'Pour {proche.reference} et un autre chantier',
+            f'Chantier {proche.reference}: complément': f'Chantier {proche.reference}: complément',
+        }
+        for note in notes:
+            TransfertStock.objects.create(
+                company=self.company, produit=self.produit, source=self.depot, destination=self.camionnette,
+                quantite=1, note=note, created_by=self.omar)
+        api = APIClient()
+        api.force_authenticate(self.youssef)
+        lues = {ligne['note'] for ligne in api.get(f'{STOCK}/transferts/').data['results']}
+        self.assertLessEqual(set(notes.values()), lues)
+        self.assertEqual(taire(self.company, self.omar, list(notes)), list(notes))
+
+    def test_l_export_et_les_ecrans_du_depot_suivent_la_meme_regle(self):
+        from apps.installations.models import Colis, DemandeTransfert
+        from apps.stock.services import mouvements_export_rows
+        lignes = mouvements_export_rows(MouvementStock.objects.filter(company=self.company))
+        self.assertIn(self.REF, str(lignes))
+        self.assertNotIn(self.REF, str(taire(self.company, self.youssef, lignes)))
+        colis = Colis.objects.create(company=self.company, reference='COL-1', installation=self.chantier)
+        DemandeTransfert.objects.create(
+            company=self.company, reference='DT-1', produit=self.produit, quantite=1, motif=f'Pour {self.REF}',
+            source=self.depot, destination=self.camionnette)
+        api = APIClient()
+        api.force_authenticate(self.youssef)
+        for route in ('colis/', f'colis/{colis.pk}/etiquette/', 'demandes-transfert/'):
+            reponse = api.get(f'/api/django/installations/{route}')
+            self.assertEqual(reponse.status_code, 200, route)
+            self.assertNotIn(self.REF, reponse.content.decode(), route)
+        self.assertIsNone(api.get('/api/django/installations/colis/').data['results'][0]['installation'])

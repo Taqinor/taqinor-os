@@ -2,8 +2,7 @@
 
 Le magasin fait tout ; le technicien charge et rend SON chantier seulement.
 """
-from django.db.models import F, OuterRef, Q, Subquery, TextField, Value
-from django.db.models.functions import Concat, StrIndex
+from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
 
 from authentication.permissions import IsAnyRole
@@ -47,25 +46,6 @@ def promis_lisibles(company, lecteur, lignes):
     tu = {'installation_id': None, 'reference': None, 'nom': autres_chantiers(1), 'ville': None, 'equipe': None}
     return [ligne if ligne['installation_id'] in lus else {**ligne, **{c: tu[c] for c in tu if c in ligne}}
             for ligne in lignes]
-
-
-def chantier_tu(company, lecteur, cles, note=None):
-    """Sous-requête : la référence du chantier que cite la ligne quand ``lecteur``
-    ne le lit pas, nulle sinon. ``cles`` : conditions (``Q``) sur ce chantier ;
-    ``note`` : le champ de texte de la ligne qui peut aussi le citer, entre espaces."""
-    chantiers = chantiers_lisibles(company, lecteur).model.objects.filter(company=company)
-    caches = chantiers.exclude(pk__in=chantiers_lisibles(company, lecteur).order_by().values('pk'))
-    if note:
-        mot = Concat(Value(' '), F('reference'), Value(' '), output_field=TextField())
-        texte = Concat(Value(' '), OuterRef(note), Value(' '), output_field=TextField())
-        caches = caches.annotate(cite=StrIndex(texte, mot))
-        cles |= Q(cite__gt=0)
-    return Subquery(caches.filter(cles).order_by('pk').values('reference')[:1])
-
-
-def sans_le_nommer(texte, reference):
-    """``texte`` où la référence d'un chantier non lu ne se lit plus."""
-    return texte.replace(reference, autres_chantiers(1)) if texte else texte
 
 
 def exiger_le_droit(company, user, installation):

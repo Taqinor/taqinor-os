@@ -7,6 +7,7 @@ que PostgreSQL tient en lecture seule. Elle ne répare rien.
 
     python manage.py lister_receptions_sans_provision
 """
+import re
 from collections import defaultdict
 from decimal import Decimal
 
@@ -15,7 +16,7 @@ from django.db import connection, transaction
 from django.db.models import Min
 from django.utils import timezone
 
-from apps.stock.models import FactureFournisseur, ReceptionFournisseur
+from apps.stock.models import FactureFournisseur, MouvementStock, ReceptionFournisseur
 
 
 class Command(BaseCommand):
@@ -28,30 +29,45 @@ class Command(BaseCommand):
             self._lister()
 
     def _lister(self):
-        # Par société : la provision la plus ancienne. Avant elle, l'absence est normale.
-        premieres = dict(ReceptionFournisseur.objects.filter(installations_gr_ir__isnull=False).order_by()
-                         .values_list('company_id').annotate(Min('installations_gr_ir__date_creation')))
+        # Avant la toute première provision connue, l'absence est normale. Une seule date pour
+        # toutes les sociétés : la plus ancienne provision d'une société a pu être perdue.
+        premiere = ReceptionFournisseur.objects.filter(
+            installations_gr_ir__isnull=False).aggregate(le=Min('installations_gr_ir__date_creation'))['le']
         manquantes = list(
             ReceptionFournisseur.objects.filter(
                 statut=ReceptionFournisseur.Statut.CONFIRME, bon_commande__isnull=False,
                 installations_gr_ir__isnull=True)
-            .select_related('bon_commande').prefetch_related('lignes__ligne_commande').order_by('company_id', 'pk'))
-        facturees = set(FactureFournisseur.objects.filter(
-            bon_commande_id__in={r.bon_commande_id for r in manquantes}).values_list('bon_commande_id', flat=True))
+            .select_related('bon_commande').prefetch_related('lignes__ligne_commande', 'factures_issues')
+            .order_by('company_id', 'pk'))
+        # La confirmation n'est pas datée sur la réception : l'entrée en stock l'est.
+        entrees_le = {
+            (company_id, reference): le for company_id, reference, le in MouvementStock.objects.filter(
+                type_mouvement=MouvementStock.TypeMouvement.ENTREE,
+                reference__in=[r.reference for r in manquantes]).order_by()
+            .values_list('company_id', 'reference').annotate(Min('date'))}
+        # Une facture d'avant le lien direct nomme sa réception dans sa note.
+        anciennes = list(FactureFournisseur.objects.filter(
+            reception__isnull=True, note__startswith='Facture réception ').values_list('company_id', 'note'))
         total, vides, montants = 0, 0, defaultdict(Decimal)
         self.stdout.write('LECTURE SEULE : rien n’est écrit ni réparé.')
+        premier_jour = timezone.localdate(premiere) if premiere else None
+        self.stdout.write(f'Première provision connue : {premier_jour or "aucune"}')
         self.stdout.write('société ; réception ; date ; commande ; provision HT manquante ; facturée ? ; période')
         for reception in manquantes:
             montant, entrees = self._montant(reception)
             if not entrees:
                 vides += 1  # rien n'est entré : aucune provision n'était due
                 continue
-            premiere = premieres.get(reception.company_id)
-            periode = 'à regarder' if premiere and reception.date_creation >= premiere else 'avant les provisions'
-            facturee = 'facturée' if reception.bon_commande_id in facturees else 'non facturée'
+            confirmee = entrees_le.get((reception.company_id, reception.reference), reception.date_mise_a_jour)
+            periode = ('à regarder' if premier_jour and timezone.localdate(confirmee) >= premier_jour
+                       else 'avant la première provision connue')
+            facturee = 'facturée' if reception.factures_issues.all() or any(
+                company_id == reception.company_id
+                and re.match(rf'Facture réception {re.escape(reception.reference)}(?!\w|-\w)', note)
+                for company_id, note in anciennes) else 'non facturée'
             total += 1
             montants[periode, facturee] += montant
-            jour = reception.date_reception or timezone.localdate(reception.date_creation)
+            jour = reception.date_reception or timezone.localdate(confirmee)
             self.stdout.write(
                 f'{reception.company_id} ; {reception.reference} ; {jour.isoformat()} ; '
                 f'{reception.bon_commande.reference} ; {montant:.2f} ; {facturee} ; {periode}')

@@ -6,14 +6,12 @@
 via ``TenantMixin`` ; produit/emplacement/casier/chantier validés tenant.
 Cross-app : ``stock`` en string-FK.
 """
-from django.db.models import OuterRef, Q
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.stock.droits_gestes import chantier_tu
-from apps.stock.droits_magasin import gere_le_magasin
+from apps.stock.chantiers_tus import ChantiersDesAutresTus
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core.parametres_requete import choix_ou_400
 from core.viewsets import CompanyScopedModelViewSet
@@ -30,11 +28,11 @@ STATUTS = ['', *SerieEntrepot.Statut.values]
 
 @oa.listing(oa.qi('produit'), oa.qi('bin'), oa.qi('emplacement'),
             oa.qs('statut', enum=STATUTS), oa.qs('numero_serie'))
-class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
+class SerieEntrepotViewSet(ChantiersDesAutresTus, oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     """FG323 — n° de série en entrepôt. Lecture tout rôle, écriture
     responsable/admin. Filtrable par `produit`, `statut`, `numero_serie`,
-    `bin`, `emplacement`. Hors du magasin, un compte ne lit le chantier que
-    s'il est le sien (ASTK348) : la règle de la frise d'un numéro."""
+    `bin`, `emplacement`."""
+    chantiers_cites = {'installation': ('installation_nom',)}
     queryset = SerieEntrepot.objects.select_related(
         'produit', 'emplacement', 'bin', 'installation__client', 'created_by').all()
     serializer_class = SerieNommeeSerializer
@@ -47,9 +45,6 @@ class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         params = self.request.query_params
-        if not gere_le_magasin(self.request.user):
-            qs = qs.annotate(chantier_tu=chantier_tu(
-                self.request.user.company, self.request.user, Q(pk=OuterRef('installation_id'))))
         if self.action == 'list':
             choix_ou_400(self.request, 'statut', STATUTS)
         for field in ('produit', 'statut', 'bin', 'emplacement'):

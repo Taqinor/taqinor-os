@@ -19,7 +19,6 @@ from core.product_roles import (
 )
 
 from .corps_achats import valider_lignes_modele_bcf
-from .droits_gestes import sans_le_nommer
 from .erreurs_achats import (
     CapaciteMontantsBcfMixin, CapaciteMontantsFactureMixin, ConflitEtat, IdInconnu404LignesMixin,
     refus_corps_ou_etat)
@@ -241,15 +240,6 @@ class MouvementStockSerializer(IdInconnu404Mixin, CompanyScopedRelationsMixin,
         read_only_fields = [
             'quantite_avant', 'quantite_apres', 'created_by', 'date', 'company',
         ]
-
-    def to_representation(self, mouvement):
-        """``chantier_tu`` (posé par la vue) : la référence du chantier que le
-        lecteur ne lit pas ; ni la référence ni la note ne le nomment."""
-        servi = super().to_representation(mouvement)
-        tu = getattr(mouvement, 'chantier_tu', None)
-        if tu:
-            servi.update(reference=None, note=sans_le_nommer(servi['note'], tu))
-        return servi
 
 
 def controle_courbe_pompe_lisible(value):
@@ -1299,10 +1289,6 @@ class TransfertStockSerializer(ChampsTexteBooleenStricts, CompanyScopedRelations
             'date_expedition', 'date_reception',
         ]
 
-    def to_representation(self, transfert):
-        servi, tu = super().to_representation(transfert), getattr(transfert, 'chantier_tu', None)
-        return {**servi, 'note': sans_le_nommer(servi['note'], tu)} if tu else servi
-
 
 class LigneRetourFournisseurSerializer(SameCompanyFKSerializerMixin,
                                        ChampsTexteBooleenStricts, serializers.ModelSerializer):
@@ -1648,17 +1634,6 @@ class BonCommandeFournisseurSerializer(IdInconnu404Mixin, CapaciteMontantsBcfMix
             fields.pop('total_achat', None)
             fields.pop('acomptes', None)
         return fields
-
-    def to_representation(self, bc):
-        """``origine_tue`` et ``livraison_tue`` (posés par la vue) : la référence
-        du chantier que le lecteur ne lit pas ; il n'est ni désigné ni nommé."""
-        servi = super().to_representation(bc)
-        if getattr(bc, 'origine_tue', None):
-            servi.update(chantier_origine=None, chantier_origine_reference=None,
-                         note=sans_le_nommer(servi['note'], bc.origine_tue))
-        if getattr(bc, 'livraison_tue', None):
-            servi.update(chantier_livraison=None, note=sans_le_nommer(servi['note'], bc.livraison_tue))
-        return servi
 
     @extend_schema_field(serializers.ListField(
         child=serializers.DictField()))

@@ -11,6 +11,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
+from ..chantiers_tus import ChantiersDesAutresTus
 from ..openapi_helpers import (
     BINARY, BOOL, DATE, DATE_OU_VIDE, ID_OU_VIDE, INT, OBJET, P, PDF, STR, choix_ou_vide, corps,
 )
@@ -156,7 +157,7 @@ class _ExpeditionCorps404(IdInconnu404Mixin, ExpeditionTransporteurSerializer):
 
 
 @extend_schema_view(list=extend_schema(parameters=[P('statut', STR)]))
-class VaguePickingViewSet(CompanyScopedModelViewSet):
+class VaguePickingViewSet(ChantiersDesAutresTus, CompanyScopedModelViewSet):
     """NTWMS4 — vagues de prélèvement MULTI-SOURCE.
 
     Lecture tout rôle (le magasinier doit voir sa tournée) ; création/lancement
@@ -164,6 +165,7 @@ class VaguePickingViewSet(CompanyScopedModelViewSet):
     ``POST vagues-picking/`` avec ``{besoins: [...], installations: [...]}`` —
     la référence est posée côté serveur.
     """
+    chantiers_cites = {'installation': ()}
     queryset = VaguePicking.objects.prefetch_related(
         'lignes__produit', 'lignes__bin', 'lignes__lot',
     ).select_related('cree_par').all()
@@ -622,7 +624,7 @@ class QuaiViewSet(CompanyScopedModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=[P('quai', ID_OU_VIDE), P('date', DATE_OU_VIDE), P('statut', STR)]))
-class RendezVousTransporteurViewSet(CompanyScopedModelViewSet):
+class RendezVousTransporteurViewSet(ChantiersDesAutresTus, CompanyScopedModelViewSet):
     """NTWMS7 — créneaux transporteur sur un quai.
 
     Le CHEVAUCHEMENT est refusé côté serveur (garde dans
@@ -832,7 +834,7 @@ class ExpeditionTransporteurViewSet(CompanyScopedModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=[P('statut', STR), P('produit', INT)]))
-class AlerteRappelViewSet(CompanyScopedModelViewSet):
+class AlerteRappelViewSet(ChantiersDesAutresTus, CompanyScopedModelViewSet):
     """NTWMS17 — rappels produit/lot (recall).
 
     ``{id}/impact/`` liste EN UN CLIC le stock restant en casier ET les
@@ -946,7 +948,7 @@ class PlanComptageTournantViewSet(CompanyScopedModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=[P('statut', STR), P('produit', ID_OU_VIDE), P('bin', ID_OU_VIDE)]))
-class BlocageQualiteViewSet(CompanyScopedModelViewSet):
+class BlocageQualiteViewSet(ChantiersDesAutresTus, CompanyScopedModelViewSet):
     """NTWMS31 — quarantaine qualité : ce qui est physiquement là mais
     qualitativement bloqué.
 
@@ -1161,7 +1163,7 @@ class PlanChargementViewSet(CompanyScopedModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=[P('motif', STR), P('produit', INT)]))
-class MouvementRebutViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):
+class MouvementRebutViewSet(ChantiersDesAutresTus, IdempotentCreateMixin, CompanyScopedModelViewSet):
     """NTWMS24 — déclarations de casse / freinte / rebut MOTIVÉES.
 
     La déclaration pose elle-même le mouvement de stock (service de rebut
@@ -1227,13 +1229,14 @@ class MouvementRebutViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):
 
 @extend_schema_view(list=extend_schema(parameters=[
     P('statut', choix_ou_vide(RetourClient.Statut.values)), P('client', ID_OU_VIDE)]))
-class RetourClientViewSet(CompanyScopedModelViewSet):
+class RetourClientViewSet(ChantiersDesAutresTus, CompanyScopedModelViewSet):
     """NTWMS23 — retours client (RMA) côté entrepôt.
 
     ``{id}/receptionner/`` acte l'arrivée physique (seules les lignes
     REVENDABLE réintègrent le stock vendable) ; ``{id}/inspecter/`` acte le
     contrôle qualité ligne par ligne.
     """
+    chantiers_cites = {'chantier': ('client', 'client_nom', 'ticket')}
     queryset = RetourClient.objects.select_related(
         'client', 'chantier', 'ticket', 'cree_par').prefetch_related(
             'lignes__produit', 'lignes__bin').all()

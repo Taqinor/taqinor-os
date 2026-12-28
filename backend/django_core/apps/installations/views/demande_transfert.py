@@ -13,6 +13,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from apps.stock.chantiers_tus import ChantiersDesAutresTus
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
@@ -26,7 +27,7 @@ from . import _openapi as oa
 READ_ACTIONS = ['list', 'retrieve']
 
 
-class DemandeTransfertViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
+class DemandeTransfertViewSet(ChantiersDesAutresTus, oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     """FG325 — demandes de transfert. Lecture tout rôle, écriture
     responsable/admin. Filtrable par `statut`, `produit`, `source`,
     `destination`."""

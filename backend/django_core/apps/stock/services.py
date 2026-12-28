@@ -4600,17 +4600,18 @@ def mouvements_export_rows(qs):
             for m in qs.select_related('produit', 'created_by')]
 
 
-def export_mouvements_xlsx(company, qs):
+def export_mouvements_xlsx(company, qs, lecteur=None):
     """Export Excel de la liste filtrée des mouvements de stock (INTERNE).
     Prix d'achat jamais inclus."""
     from apps.crm.exports import build_xlsx_response
+    from .chantiers_tus import taire
     return build_xlsx_response(MOUVEMENTS_EXPORT_FILENAME,
                                MOUVEMENTS_EXPORT_HEADERS,
-                               mouvements_export_rows(qs),
+                               taire(company, lecteur, list(mouvements_export_rows(qs))),
                                sheet_title=MOUVEMENTS_EXPORT_SHEET)
 
 
-def export_mouvements_xlsx_bytes(company_id, mouvement_ids):
+def export_mouvements_xlsx_bytes(company_id, mouvement_ids, lecteur=None):
     """APRF34 — octets de l'export des mouvements ``mouvement_ids`` DANS CET
     ORDRE (celui de la liste filtrée au moment de la demande), bornés à la
     société ``company_id``. Même en-têtes, mêmes lignes, même neutralisation
@@ -4627,6 +4628,9 @@ def export_mouvements_xlsx_bytes(company_id, mouvement_ids):
                 pk__in=ids[debut:debut + 2000],
             ).select_related('produit', 'created_by'))
     rows = [_mouvement_export_row(par_id[i]) for i in ids if i in par_id]
+    if lecteur is not None:
+        from .chantiers_tus import taire
+        rows = taire(lecteur.company, lecteur, rows)
     return workbook_bytes(MOUVEMENTS_EXPORT_HEADERS, rows,
                           sheet_title=MOUVEMENTS_EXPORT_SHEET)
 

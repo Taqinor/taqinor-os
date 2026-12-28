@@ -13,6 +13,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from apps.stock.chantiers_tus import ChantiersDesAutresTus
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core.viewsets import CompanyScopedModelViewSet
 
@@ -26,10 +27,11 @@ READ_ACTIONS = ['list', 'retrieve']
 
 
 @oa.listing(p0=oa.qi('installation'), p1=oa.qs('statut'))
-class ColisViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
+class ColisViewSet(ChantiersDesAutresTus, oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     """FG322 — colis de préparation. Lecture tout rôle, écriture
     responsable/admin. Référence/société/`created_by` posés serveur. Filtrable
     par `installation`, `statut`."""
+    chantiers_cites = {'installation': ()}
     queryset = Colis.objects.select_related(
         'installation', 'controle_par', 'created_by'
     ).prefetch_related('lignes__produit').all()
@@ -109,6 +111,7 @@ class ColisViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
         HTML prêt WeasyPrint, sur le patron des étiquettes FG85/XMFG7."""
         from django.http import HttpResponse as HR
 
+        from apps.stock.droits_gestes import chantier_montre
         from apps.stock.labels import colis_token, render_labels_html
 
         colis = self.get_object()
@@ -118,7 +121,8 @@ class ColisViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
             f'{ligne.designation or (ligne.produit.nom if ligne.produit_id else "?")}'
             for ligne in lignes
         ) or 'Colis vide'
-        chantier = colis.installation.reference if colis.installation_id else ''
+        montre = chantier_montre(request.user.company, request.user, colis.installation)
+        chantier = montre.reference if montre else ''
         sous_titre = f'{chantier} — {contenu}' if chantier else contenu
         items = [{
             'token': colis_token(colis.id),
