@@ -81,9 +81,9 @@ describe('BarreProjet — ACAL2176 : au doigt, « Montrer au client » s’attei
       expect(within(plus).getByTestId('cal-barre-releve')).toHaveAttribute('href', '/calepinage/7/releve')
       expect(within(plus).getByTestId('cal-barre-montrer-client')).toHaveAttribute('href', '/calepinage/7/client')
       expect(screen.getAllByTestId('cal-barre-montrer-client')).toHaveLength(1)
-      // lot 90 (B22) — le segmenté Guidé / Expert et la couleur d'ensoleillement aussi
-      for (const name of ['Guidé', 'Expert', 'Colorer selon l’ensoleillement']) {
-        expect(within(plus).getByText(name)).toBeInTheDocument()
+      expect(within(plus).getByText('Colorer selon l’ensoleillement')).toBeInTheDocument() // lot 90 (B22)
+      for (const name of ['Guidé', 'Expert']) { // lot 91 (P1) — la maquette v2 les montre dans le bandeau
+        expect(within(plus).queryByText(name)).toBeNull()
         expect(screen.getAllByText(name)).toHaveLength(1)
       }
     } finally { window.matchMedia = avant }

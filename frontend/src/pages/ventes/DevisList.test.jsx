@@ -560,22 +560,24 @@ describe('DevisList — QG10 : modale « Variante » (% + navigation comparaison
     date_creation: '2026-07-01', total_ttc: 4000, nb_options: 1, version: 1,
   }])
 
-  it('ACNC13 — deux envois de variantes après ECONNABORTED portent la même clé', async () => {
+  it('ACNC13 / L92K-4 — un seul envoi tant que le premier court, l’attente est dite ; après une réponse perdue, même clé, fenêtre rouverte comprise', async () => {
     const user = userEvent.setup()
-    ventesApi.dupliquerVariante.mockClear()
-    ventesApi.dupliquerVariante.mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
+    let perdre; ventesApi.dupliquerVariante.mockClear().mockImplementationOnce(() => new Promise((_, refuser) => { perdre = refuser }))
     renderList({ loading: false, devis: draft(), role_nom: 'Directeur' })
-    await user.click(within(screen.getByText('DEV-VAR').closest('tr')).getByRole('button', { name: /Plus d'actions/ }))
-    await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
-    await screen.findByLabelText(/Pourcentage de variation/)
-    fireEvent.click(screen.getByRole('button', { name: /Créer les variantes/ }))
-    await waitFor(() => expect(ventesApi.dupliquerVariante).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(screen.getByRole('button', { name: /Créer les variantes/ })).not.toBeDisabled())
-    fireEvent.click(screen.getByRole('button', { name: /Créer les variantes/ }))
-    await waitFor(() => expect(ventesApi.dupliquerVariante).toHaveBeenCalledTimes(2))
-    const [cle1, cle2] = ventesApi.dupliquerVariante.mock.calls.map(c => c[1].idempotency_key)
-    expect(cle1).toBeTruthy()
-    expect(cle2).toBe(cle1)
+    const envoyer = async () => {
+      await user.click(within(screen.getByText('DEV-VAR').closest('tr')).getByRole('button', { name: /Plus d'actions/ }))
+      await user.click(await screen.findByRole('menuitem', { name: /Variante/ }))
+      await waitFor(() => expect(screen.getByLabelText(/Pourcentage de variation/).value).toBe('25'))
+      fireEvent.click(screen.getByRole('button', { name: /Créer les variantes/ }))
+    }
+    await envoyer()
+    expect(await screen.findByText(/Création des trois variantes en cours : jusqu’à deux minutes/)).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }) // la fenêtre reste, son bouton est éteint
+    expect(screen.getByRole('button', { name: /Créer les variantes/ })).toBeDisabled()
+    await act(async () => perdre(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })))
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await envoyer()
+    expect(new Set(ventesApi.dupliquerVariante.mock.calls.map(c => c[1].idempotency_key)).size).toBe(1)
   })
 
   it('ouvre une modale pré-remplie depuis la config société (variante_pct)', async () => {

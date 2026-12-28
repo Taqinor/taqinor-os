@@ -59,7 +59,9 @@ export default function ApercuSimulation({
   // Revue de l'écran (25/11) — la ligne sous le tableau, composée des valeurs servies.
   const motivation = motivationAffichable(etudeHoraireDonnees?.dimensionnement)
   const facturesRecalees = facturesRecaleesAffichables(
-    etudeHoraireDonnees?.consommation?.detail, etudeHoraireCorps)
+    // ACAL1219 — le moteur unique sert ce détail sur l'étude (`detail_consommation`) ; `consommation` y est toujours nul.
+    etudeHoraireDonnees?.consommation?.detail ?? etudeHoraireDonnees?.etude?.detail_consommation,
+    { ...etudeHoraireCorps, ...etudeHoraireCorps?.entrees })
   return (
     <Card id="gen-sec-simulation" data-nav-libelle="Simulation">
       {/* EDC9 — repliable en Édition complète (repliée par défaut, jamais

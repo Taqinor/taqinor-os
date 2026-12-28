@@ -88,7 +88,7 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(labels).toEqual(['Production la première année', 'De la consommation', 'Pertes au total', 'Écart avec PVGIS'])
     const valeurDe = (cle) => tuiles.querySelector(`[data-tuile="${cle}"] .cal-res-tuile-valeur`).textContent.replace(/\s/g, ' ')
     expect(valeurDe('heros')).toBe('13 000 kWh') // P50 servi
-    expect(within(tuiles).getByText('1 505 kWh par kWc · année moyenne (P50)')).toBeInTheDocument()
+    expect(within(tuiles).getByText('1 505 kWh par kWc · année moyenne')).toBeInTheDocument()
     expect(valeurDe('couverture')).toBe('71 %') // taux_couverture 0,71
     const mois = screen.getByTestId('cal-resultats-mois')
     expect(within(mois).getByText('Mois par mois')).toBeInTheDocument()
@@ -105,7 +105,7 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     rendre()
     const carte = await screen.findByTestId('cal-resultats-pertes')
     const lignes = [...carte.querySelectorAll('.cal-res-poste')].map((li) => li.textContent)
-    expect(lignes[0]).toContain('Soleil reçu par les panneaux')
+    expect(lignes[0]).toContain('Soleil reçu')
     expect(lignes[1]).toMatch(/Ombres proches.*− 3,0 %/)
     expect(lignes[2]).toMatch(/Poussière.*non compté/) // ACAL1676 — le poste non compté est montré, sans barre
     expect(lignes[3]).toMatch(/Chaleur.*− 6,4 %/)
@@ -336,7 +336,7 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
     // 1. Héros + 3 tuiles : libellé, chiffre, phrase — dans l'ordre.
     const tuiles = [...screen.getByTestId('cal-resultats-tuiles').children].map((t) => [...t.children].map(texte))
     expect(tuiles).toEqual([
-      ['Production la première année', '13 000 kWh', '1 505 kWh par kWc · année moyenne (P50)', 'Année basse 11 900 kWhDans 2 ans 12 929 kWh'],
+      ['Production la première année', '13 000 kWh', '1 505 kWh par kWc · année moyenne', 'Année basse 11 900 kWhDans 2 ans 12 929 kWh'],
       ['De la consommation', '71 %', 'Pourquoi ce chiffre ?'],
       ['Pertes au total', '18,6 %', 'Dans la plage habituelle'],
       ['Écart avec PVGIS', '− 2,0 %', 'Même site, mêmes panneaux, à pertes système égales · dans ±5 %'],
@@ -351,7 +351,7 @@ describe('Étape Résultats — résultat complet, bloc par bloc (maquette Resul
     // 3. « Du soleil au réseau » : 7 lignes, dans l'ordre de la maquette, puis la note.
     const pertes = screen.getByTestId('cal-resultats-pertes')
     expect([...pertes.querySelectorAll('.cal-res-poste')].map(texte)).toEqual([
-      'Soleil reçu par les panneaux100 %', 'Ombres proches− 3,0 %', 'Poussière− 3,0 %', 'Chaleur− 6,4 %',
+      'Soleil reçu100 %', 'Ombres proches− 3,0 %', 'Poussière− 3,0 %', 'Chaleur− 6,4 %',
       'Câbles et onduleur− 4,5 %', 'Autres pertes− 3,1 %', 'Électricité produite81,4 %',
     ])
     expect(texte(pertes.querySelector('.cal-res-entete'))).toMatch(/^Du soleil au réseauVoir les \d+ étapes$/)
@@ -707,7 +707,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const incomplete = (await screen.findAllByTestId('acal700-ligne')).find((l) => l.textContent.includes('onduleur'))
     expect(incomplete).not.toHaveTextContent('Aucun onduleur désigné')
     expect(incomplete).toHaveTextContent('Absent de la fiche du panneau')
-    expect(within(incomplete).getByRole('link', { name: 'Renseigner' }).getAttribute('href')).toBe('/stock')
+    expect(within(incomplete).getByRole('link', { name: 'Choisir le panneau' }).getAttribute('href')).toContain('/calepinage/1?')
     cleanup()
     // Un onduleur désigné (aucune ligne « matériel » à compléter) : le cas courant garde sa raison de fiche et « Renseigner ».
     servir(data)
@@ -715,7 +715,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const lignes2 = await screen.findAllByTestId('acal700-ligne')
     const fiche = lignes2.find((l) => l.textContent.includes('onduleur'))
     expect(fiche).toHaveTextContent('Absent de la fiche du panneau')
-    expect(within(fiche).getByRole('link', { name: 'Renseigner' })).toBeInTheDocument()
+    expect(within(fiche).getByRole('link', { name: 'Choisir le panneau' })).toBeInTheDocument()
   })
 
   it('ACAL1652 — deux étapes qui demandent le même champ : UNE ligne qui nomme les deux, un seul « à renseigner »', async () => {
@@ -1492,7 +1492,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     await waitFor(() => expect(JSON.parse(screen.getByTestId('lieu').dataset.etat)).toEqual({ versionCreee: { id: 99, reference: 'DEV-V2', version: 2 } }))
   })
 
-  it('T4-X7-006 — la révision est dite telle qu’elle est (copie remise sur la conception, la pose par la resynchronisation)', async () => {
+  it('T4-X7-006 — L92J-3 — la révision est dite telle qu’elle est (copie remise sur la conception, d’autres lignes montrées avant)', async () => {
     const bloc = SERVI()
     bloc.devis_envoye.ecart_devis = [LIGNE(), { ...LIGNE(), valeur: 'production_annuelle', devis: 6047, conception: 8198 }]
     servir({ ...JAMAIS(), conception: bloc })
@@ -1500,7 +1500,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     await screen.findByRole('link', { name: bloc.devis_envoye.reference })
     const phrase = document.querySelector('[data-zone="reviser-explique"]')
     expect(phrase).toHaveTextContent('copie de ce devis remise sur la conception du lead si elle a changé depuis')
-    expect(phrase).toHaveTextContent('Votre pose n’y entre qu’en resynchronisant cette nouvelle version')
+    expect(phrase).toHaveTextContent('Si votre pose demande d’autres lignes, « Resynchroniser le devis » (étape Documents) les montre avant de les changer.')
     expect(zone()).not.toHaveTextContent('crée une nouvelle version sur la conception.')
     // ACAL2077 — « Réviser le devis » suit la phrase sur la même ligne : le cadre du haut reste bas, l'axe des mois visible.
     expect(within(phrase).getByRole('button', { name: 'Réviser le devis' })).toBeInTheDocument()
@@ -1970,12 +1970,12 @@ describe('Étape Résultats — « Ce que ce résultat suppose » (D-ACAL-202)',
   const etape = (nom, perte) => ({ etape: nom, libelle: nom, perte_kwh: null, perte_pct: perte })
 
   it('trois pertes servies ⇒ trois puces avec la valeur servie', async () => {
-    const d = COMPLET()
-    d.cascade.etapes = [etape('salissure', 2.5), etape('lid', 1.4), etape('mismatch_fabricant', 0.8)]
+    const d = COMPLET_MAQUETTE()
+    d.cascade.etapes = [etape('salissure', 2.5), etape('lid', 1.4), etape('mismatch_fabricant', 0.8)]; d.simulation = { ...d.simulation, reglages_utilises: Object.fromEntries(['salissure_mensuelle_pct', 'pertes.lid_par_techno', 'mismatch_fabricant_pct'].map((cle) => [cle, { valeur: 1, source: 'profil', reference: 'Profil de départ — PVsyst' }])) }
     servir(d)
     rendre()
-    const bloc = await screen.findByTestId('cal-res-suppose-pertes')
-    expect(bloc.closest('[data-testid="cal-res-suppose"]')).toHaveTextContent('Ce que ce résultat suppose')
+    const bloc = await screen.findByTestId('cal-res-suppose-pertes'); const pied = screen.getByTestId('cal-resultats-pied')
+    expect(pied.querySelector('.cal-res-pied-suppose')).toHaveTextContent('Ce que ce résultat suppose3 valeurs publiées, pas mesurées sur ce chantier'); expect(pied.querySelectorAll('.cal-res-pied-suppose > .cal-res-pied-ligne')).toHaveLength(1); expect([...document.querySelectorAll('.cal-res-poste-publie')].map((n) => n.closest('[data-poste]').dataset.poste)).toEqual(['poussiere', 'autres']) // lot 92 (maquette v2)
     const puces = [...bloc.querySelectorAll('li')].map((li) => li.textContent.replace(/\s/g, ' '))
     expect(puces).toEqual([
       'Poussière et salissure : 2,5 %', 'Vieillissement initial : 1,4 %', 'Écarts entre panneaux : 0,8 %',

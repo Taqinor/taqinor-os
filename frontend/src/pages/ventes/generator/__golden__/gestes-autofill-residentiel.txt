@@ -324,7 +324,7 @@ Ligne optionnelle (add-on hors total)=on [ ]
     [
       {
         "page": 1,
-        "page_size": 200
+        "page_size": 50
       }
     ]
   ],
@@ -332,7 +332,7 @@ Ligne optionnelle (add-on hors total)=on [ ]
     [
       {
         "page": 1,
-        "page_size": 200
+        "page_size": 50
       }
     ]
   ],

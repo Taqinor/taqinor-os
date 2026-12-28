@@ -299,17 +299,17 @@ class MemoireDeLInventaireTest(SimpleTestCase):
         self.assertEqual(calcul.call_count, 1)
 
     def test_hors_de_la_liste_rien_n_est_retenu(self):
-        from apps.calepinage.services import electrique
+        from apps.calepinage.services import electrique, publication_unique
 
         calepinage = FauxCalepinage()
         self._inventaire_espionne(calepinage)  # la liste elle-même ne laisse rien derrière elle
-        self.assertIsNone(electrique._PUBLICATION_PAR_LECTURE.get())
+        self.assertIsNone(publication_unique._PUBLICATION_PAR_LECTURE.get())
         with mock.patch.object(electrique, '_resultat_calepinage_calcule',
                                return_value={}) as calcul:
             electrique.resultat_calepinage(calepinage)
             electrique.resultat_calepinage(calepinage)
         self.assertEqual(calcul.call_count, 2)
-        self.assertIsNone(electrique._PUBLICATION_PAR_LECTURE.get())
+        self.assertIsNone(publication_unique._PUBLICATION_PAR_LECTURE.get())
 
 
 class ComptageSurCalculReelTest(SimpleTestCase):

@@ -234,7 +234,10 @@ const ventesApi = {
   // demande d'avis a été VUE par le(s) supérieur(s) notifié(s) ci-dessus.
   superiorContactStatus: (id) => api.get(`/ventes/devis/${id}/superior-contact-status/`),
   // QJ15 — Variantes : créer 2–3 copies dimensionnées pour comparaison côte-à-côte.
-  dupliquerVariante: (id, payload = {}) => api.post(`/ventes/devis/${id}/dupliquer-variante/`, payload),
+  // L92K-4 — trois devis composés d'un coup : 37 à 98 s mesurés. L'écran attend autant que le serveur (gunicorn
+  // `--timeout 120`) ; à 20 s il abandonnait, l'utilisateur recliquait et obtenait deux jeux de variantes.
+  dupliquerVariante: (id, payload = {}) =>
+    api.post(`/ventes/devis/${id}/dupliquer-variante/`, payload, { timeout: 120000 }),
   // QJ15 — Lister les variantes liées à ce devis (même version_parent).
   getVariantes: (id) => api.get(`/ventes/devis/${id}/variantes/`),
   // GAMMES — crée la SŒUR « gamme » de ce devis (même mécanique de variantes :

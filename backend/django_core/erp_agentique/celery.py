@@ -991,6 +991,13 @@ app.conf.beat_schedule = {
         'schedule': crontab(hour=3, minute=0),
         'options': _expire_dans(3600),
     },
+    # ACAL2173 — verdict « périmée » des simulations de calepinage, rangé pour la liste : le jour, chaque
+    # écriture (catalogue, lead, devis) le met à jour ; la nuit rattrape les écritures en masse sans signal.
+    'calepinage-juger-simulations': {
+        'task': 'calepinage.juger_simulations',
+        'schedule': crontab(hour=3, minute=40),
+        'options': _expire_dans(3600),
+    },
     # TCH174 — balayage des tâches personnelles (apps/taches/sweeps.py) : rappels posés et
     # sollicitations, sociétés actives à module actif, coupe-circuit `balayage_actif` relu à chaque passage.
     'taches-balayer': {

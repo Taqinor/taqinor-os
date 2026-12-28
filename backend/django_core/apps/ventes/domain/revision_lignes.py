@@ -56,7 +56,7 @@ GENRE_DU_ROLE = {**dict.fromkeys(COTES_PROTEGES, 0), 'installation': 1, 'install
 #: :data:`GENRES_PAR_LE_NOM`. Tout autre mot (« garde-corps », « borne »…) nomme un travail ou un matériel à part.
 MOTS_DU_GENRE = tuple(frozenset(mots.split()) for mots in (
     'coffret coffrets tableau protection protections parafoudre parafoudres disjoncteur disjoncteurs fusible fusibles '
-    'sectionneur sectionneurs ac dc electrique electriques',
+    'sectionneur sectionneurs ac dc electrique electriques string strings chaine chaines',
     'main oeuvre pose installation montage systeme solaire photovoltaique pompage',
     'transport livraison materiel site chantier',
     'suivi monitoring supervision logger production distance'))
@@ -64,9 +64,11 @@ MOTS_NEUTRES = frozenset('a au aux avec c d de des du en et i kit l la le les po
 #: Un calibre ou une taille (« 63A », « 10 kW », « IP65 », « 4P ») ne nomme pas autre chose.
 CALIBRE = re.compile(r'(?:ip|t)?\d+(?:ma|a|v|vac|vdc|w|kw|kwc|kva|p|ph|mm2)?|'
                      r'ma|v|vac|vdc|kw|kwc|kva|mono|tri|monophase|triphase')
+MATERIEL = re.compile(r'panneau|module|onduleur|batterie|structure|pompe|variateur')
+#: Critique du lot 92 — une fixation nommée « … de montage » ou « … et pose » est une structure, pas de la main d'œuvre.
+MATERIEL_DE_STRUCTURE = re.compile(r'\b(?:rail|support|fixation|socle)s?\b')
 #: Ce qui, dit AVANT le mot d'entretien, est le vrai sujet (« Panneau 715 W, entretien inclus »).
-SUJET_AVANT = re.compile(r'panneau|module|onduleur|batterie|structure|pompe|variateur|'
-                         + '|'.join(genre.pattern for genre in GENRES_PAR_LE_NOM))
+SUJET_AVANT = re.compile(MATERIEL.pattern + '|' + '|'.join(genre.pattern for genre in GENRES_PAR_LE_NOM))
 
 
 #: Ce que :func:`classe_de_la_ligne` lit du produit, chargé d'un coup.
@@ -121,17 +123,33 @@ def _entretien(ligne):
     return bool(service) and not SUJET_AVANT.search(nom[:service.start()])
 
 
+def _mots(texte):
+    sans_accent = unicodedata.normalize('NFKD', (texte or '').casefold().replace('œ', 'oe'))
+    return re.findall(r'[a-z0-9]+', ''.join(c for c in sans_accent if not unicodedata.combining(c)))
+
+
 def _dit_autre_chose(ligne, rang):
     """Lot 91 (D-ACAL-387) — la désignation, ou le nom de l'article, nomme autre chose que le genre ``rang`` (la
     marque et le calibre ne comptent pas). Dans le doute, vrai : la ligne vendue reste."""
-    def mots(texte):
-        sans_accent = unicodedata.normalize('NFKD', (texte or '').casefold().replace('œ', 'oe'))
-        return re.findall(r'[a-z0-9]+', ''.join(c for c in sans_accent if not unicodedata.combining(c)))
     produit = ligne.produit
-    lus = mots(ligne.designation)
-    connus = MOTS_DU_GENRE[rang] | MOTS_NEUTRES | set(mots(getattr(produit, 'marque', '')))
+    lus = _mots(ligne.designation)
+    connus = MOTS_DU_GENRE[rang] | MOTS_NEUTRES | set(_mots(getattr(produit, 'marque', '')))
     return not lus or any(mot not in connus and not CALIBRE.fullmatch(mot)
-                          for mot in [*lus, *mots(getattr(produit, 'nom', ''))])
+                          for mot in [*lus, *_mots(getattr(produit, 'nom', ''))])
+
+
+def _genre_du_nom_seul(ligne, role):
+    """Lot 91, N1 (L90I-3) — le rang du genre que dit la désignation d'une ligne vendue sous un article SANS RAPPORT
+    (« Main d'oeuvre et pose » sous l'article de suivi) : le client lit la ligne, pas l'article. ``None`` quand la
+    désignation nomme un matériel, reprend un mot de l'article ou dit déjà le genre du ``role``."""
+    nom = _nom(ligne)
+    rang = next((i for i, genre in enumerate(GENRES_PAR_LE_NOM) if genre.search(nom)), None)
+    du_role = GENRE_DU_ROLE.get(role)
+    if rang is None or MATERIEL.search(nom) or MATERIEL_DE_STRUCTURE.search(nom) or (
+            du_role is not None and GENRES_PAR_LE_NOM[du_role].search(nom)):
+        return None
+    communs = set(_mots(nom)) & set(_mots(getattr(ligne.produit, 'nom', ''))) - (MOTS_NEUTRES - {'kit'})
+    return None if communs else rang
 
 
 def _role_de_marche(ligne, marche):
@@ -184,9 +202,12 @@ def _genre(ligne, marche):
         return None
     nom, classe = _nom(ligne), classe_de_la_ligne(ligne)
     role = (_role_de_marche(ligne, marche) or ('', None))[1] or classe
+    rang_du_nom = _genre_du_nom_seul(ligne, role)
+    if rang_du_nom is not None:
+        classe = role = None
     if classe in CLASSES_DECIDEES or (role is not None and role not in GENRE_DU_ROLE and role != 'accessoires'):
         return None
-    rang = GENRE_DU_ROLE.get(role)
+    rang = GENRE_DU_ROLE.get(role, rang_du_nom)
     if rang is None:
         rang = next((i for i, genre in enumerate(GENRES_PAR_LE_NOM) if genre.search(nom)), None)
     if rang != 0:

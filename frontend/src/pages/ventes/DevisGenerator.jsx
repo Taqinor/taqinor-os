@@ -570,7 +570,7 @@ function EcranDevis({
   // ── Lignes (prix TTC, comme le simulateur) & remise ──
   const [lines, setLines] = useState([])
   // Confirmation d'auto-remplissage agricole (m³/jour + champ PV) — affichée
-  // une fois l'auto-remplissage pompage réussi.
+  // une fois l'auto-remplissage pompage réussi : `{panneaux, panel_watt}` posés.
   const [pompageAutoFilled, setPompageAutoFilled] = useState(false)
   // PVOND — onduleurs GRISÉS par le verrou de complétude : écartés de
   // l'auto-composition parce qu'il leur manque une variable du contrat
@@ -813,10 +813,12 @@ function EcranDevis({
     // stockSlice.js) lit le catalogue ENTIER.
     Promise.allSettled([
       // ALEA40 — clients et leads lus EN ENTIER (pagination DRF 50) : un
-      // client ou un lead hors des 50 plus récents reste sélectionnable.
-      fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getClients({ page, page_size: pageSize }).then((r) => r.data))
+      // client ou un lead hors des 50 plus récents reste sélectionnable. Lot 92 — pages de 50, trois lectures à la fois
+      // au plus pour les deux listes (deux pour les leads, une pour les clients) : par 200 et 8 à la fois, une seule
+      // ouverture occupait tout le serveur.
+      fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getClients({ page, page_size: pageSize }).then((r) => r.data), { pageSize: 50, concurrency: 1 })
         .then((d) => setClients(d?.results ?? d)).catch(() => { fail('clients'); throw 0 }),
-      fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getLeads({ page, page_size: pageSize }).then((r) => r.data))
+      fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getLeads({ page, page_size: pageSize }).then((r) => r.data), { pageSize: 50, concurrency: 2 })
         .then((d) => setLeads(d?.results ?? d)).catch(() => { fail('leads'); throw 0 }),
       lireProduits(),
     ]).finally(() => setRefsLoading(false))

@@ -70,10 +70,10 @@ class FormeDeLaListeTest(BaseApiCalepinage):
         self.assertEqual(ligne['reference'], reference_calepinage(calepinage))
         self.assertRegex(ligne['reference'], r'^CAL-\d{4}-\d{4}$')
         # Chemin RELATIF du proxy Django : jamais une URL MinIO signée.
-        self.assertEqual(
+        self.assertRegex(
             ligne['image']['url'],
-            f'/api/django/calepinage/calepinages/{calepinage.pk}'
-            '/roof-image/fichier/')
+            f'^/api/django/calepinage/calepinages/{calepinage.pk}'
+            r'/roof-image/fichier/\?vignette=[0-9a-f]{12}$')
         self.assertNotIn('X-Amz', json.dumps(ligne['image']))
         self.assertEqual(
             sorted(ligne['image']), ['expire_le', 'genere_le', 'url'])
