@@ -125,7 +125,7 @@ function ListeOuAutre({
  *  choisi ». Réutilisé par l'onglet Séries. */
 export function SelecteurFichier({ id, testId, accept, fichier, onChange }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="relative flex flex-wrap items-center gap-2">
       <input
         id={id}
         type="file"
