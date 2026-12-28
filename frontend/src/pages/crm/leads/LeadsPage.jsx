@@ -370,7 +370,7 @@ export default function LeadsPage() {
     // scrolleur change de propriétaire selon la vue active (board/liste vs
     // page-grow), sans dupliquer la logique en JS.
     <div
-      className={`page lp-page${boardFullscreen ? ' lp-page--fullscreen' : ''}`}
+      className={`page lp-page crm-jetons${boardFullscreen ? ' lp-page--fullscreen' : ''}`}
       data-view={view}
     >
       <BarreLeads

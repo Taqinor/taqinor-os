@@ -22,7 +22,7 @@
   width: 1px;
   align-self: stretch;
   margin: 0.2rem 0.5rem;
-  background: var(--border, #e2e8f0);
+  background: var(--filet-fort, var(--border));
 }
 
 /* Zone derrière les vues : surface sourde de tableau de bord.
@@ -30,7 +30,7 @@
    .lp-view-area` (bloc append-only en fin de fichier) qui borne réellement la
    zone à la hauteur disponible du shell au lieu d'une hauteur mini fixe. */
 .lp-view-area {
-  background: var(--muted, #f1f5f9);
+  background: var(--surface-2, var(--muted));
   border-radius: var(--radius, 10px);
   padding: 0.75rem;
   margin-top: 0.75rem;
@@ -42,20 +42,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  background: color-mix(in srgb, var(--destructive, #dc2626) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--destructive, #dc2626) 35%, transparent);
-  color: var(--destructive, #b91c1c);
+  background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--retard-texte, var(--destructive)) 35%, transparent);
+  color: var(--retard-texte, var(--destructive));
   border-radius: var(--radius-sm, 8px);
   padding: 0.6rem 0.85rem;
   margin-top: 0.75rem;
-  font-size: 0.9rem;
+  font-size: var(--t-14, 0.9rem);
 }
 
 .lp-stage-error-close {
   background: none;
   border: none;
   color: inherit;
-  font-size: 1rem;
+  font-size: var(--t-16, 1rem);
   line-height: 1;
   cursor: pointer;
   padding: 0.25rem;
@@ -64,7 +64,7 @@
 
 @media (hover: hover) {
   .lp-stage-error-close:hover {
-    background: color-mix(in srgb, var(--destructive, #dc2626) 20%, transparent);
+    background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 20%, transparent);
   }
 }
 
@@ -74,13 +74,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  background: color-mix(in srgb, var(--success, #10b981) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--success, #10b981) 35%, transparent);
-  color: var(--success, #065f46);
+  background: color-mix(in srgb, var(--ok, var(--success)) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ok, var(--success)) 35%, transparent);
+  color: var(--ok, var(--success));
   border-radius: var(--radius-sm, 8px);
   padding: 0.6rem 0.85rem;
   margin-top: 0.75rem;
-  font-size: 0.9rem;
+  font-size: var(--t-14, 0.9rem);
 }
 
 /* ── Barre de filtres partagée ───────────────────────────────────────────── */
@@ -138,14 +138,14 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: var(--muted-foreground, #64748b);
+  color: var(--texte-2, var(--muted-foreground));
 }
 .sd-empty {
-  background: color-mix(in srgb, var(--warning, #f59e0b) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent);
+  background: color-mix(in srgb, var(--or, var(--warning)) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--or, var(--warning)) 35%, transparent);
   border-radius: var(--radius-sm, 8px);
   padding: 0.75rem 1rem;
-  color: var(--warning, #9a3412);
+  color: var(--or-texte, var(--warning-text));
 }
 .sd-empty p { margin: 0 0 0.5rem; }
 .sd-empty p:last-child { margin-bottom: 0; }

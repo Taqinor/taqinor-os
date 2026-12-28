@@ -30,24 +30,24 @@
 @media (hover: hover) {
   .lv-table tbody tr.lv-row-perdu,
   .lv-table tbody tr.lv-row-perdu:hover {
-    background: color-mix(in srgb, var(--destructive, #dc2626) 8%, transparent);
+    background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 8%, transparent);
   }
 }
 @media (hover: hover) {
   .lv-table tbody tr.lv-row-perdu:hover {
-    background: color-mix(in srgb, var(--destructive, #dc2626) 14%, transparent);
+    background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 14%, transparent);
   }
 }
 
 /* Lead archivé : ligne grisée/atténuée (visible via Tous / Archivés). */
 .lv-table tbody tr.lv-row-archived {
   opacity: 0.55;
-  background: var(--muted, #f1f5f9);
+  background: var(--surface-2, var(--muted));
 }
 @media (hover: hover) {
   .lv-table tbody tr.lv-row-archived:hover {
     opacity: 0.75;
-    background: var(--accent, #e2e8f0);
+    background: var(--surface-2, var(--accent));
   }
 }
 
@@ -67,18 +67,18 @@
 }
 @media (hover: hover) {
   .lv-th-btn:hover {
-    color: var(--cat-navy, #0b1f3a);
+    color: var(--texte-1, var(--cat-navy));
   }
 }
 .lv-th-btn:focus-visible {
-  outline: 2px solid var(--cat-gold, #f5a623);
+  outline: 2px solid var(--or, var(--cat-gold));
   outline-offset: 2px;
   border-radius: 4px;
 }
 .lv-sort-ind {
-  font-size: 0.6rem;
+  font-size: var(--t-12, 0.6rem);
   min-width: 0.7em;
-  color: var(--cat-gold, #f5a623);
+  color: var(--or, var(--cat-gold));
 }
 
 /* ── Colonne Lead ── */
@@ -90,23 +90,23 @@
 }
 .lv-lead-name {
   font-weight: 600;
-  color: var(--cat-navy, #0b1f3a);
+  color: var(--texte-1, var(--cat-navy));
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 .lv-lead-societe {
-  font-size: 0.75rem;
-  color: var(--muted-foreground, #94a3b8);
+  font-size: var(--t-12, 0.75rem);
+  color: var(--texte-2, var(--muted-foreground));
 }
 .lv-badge-perdu {
   display: inline-block;
   padding: 1px 7px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--destructive, #dc2626) 14%, transparent);
-  color: var(--destructive, #b91c1c);
-  font-size: 0.66rem;
-  font-weight: 700;
+  background: color-mix(in srgb, var(--retard-texte, var(--destructive)) 14%, transparent);
+  color: var(--retard-texte, var(--destructive));
+  font-size: var(--t-12, 0.66rem);
+  font-weight: var(--graisse-forte, 700);
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -116,29 +116,29 @@
   display: inline-block;
   padding: 2px 10px;
   border-radius: 999px;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--t-12, 0.74rem);
+  font-weight: var(--graisse-forte, 700);
   white-space: nowrap;
 }
 
 /* ── Priorité (2 étoiles) ── */
 .lv-stars {
-  font-size: 0.95rem;
+  font-size: var(--t-14, 0.95rem);
   letter-spacing: 1px;
   white-space: nowrap;
 }
-/* LB31 — aligned on .kb-star (was raw #d1d5db, same token the kanban side
+/* LB31 — aligned on .kb-star (was a raw grey, same token the kanban side
    already uses). */
 .lv-star {
-  color: var(--border, #d1d5db);
+  color: var(--filet-fort, var(--border));
 }
 .lv-star-on {
-  color: var(--cat-gold, #f5a623);
+  color: var(--or, var(--cat-gold));
 }
 
 /* ── Relance en retard ── */
 .lv-relance-late {
-  color: var(--destructive, #dc2626);
+  color: var(--retard-texte, var(--destructive));
   font-weight: 600;
 }
 
@@ -152,7 +152,7 @@
   display: inline-block;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: var(--t-12, 0.7rem);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -160,7 +160,7 @@
 /* ── État vide ── */
 .lv-empty {
   text-align: center;
-  color: var(--muted-foreground, #94a3b8);
+  color: var(--texte-2, var(--muted-foreground));
   padding: 24px 14px;
 }
 
@@ -175,20 +175,20 @@
   margin-top: 8px;
   padding: 8px 12px;
   border-radius: 8px;
-  background: var(--color-info-muted, rgba(37, 99, 235, 0.1));
-  font-size: 0.8rem;
+  background: var(--jour-fond, color-mix(in srgb, var(--info) 10%, transparent));
+  font-size: var(--t-13, 0.8rem);
   z-index: 1;
 }
 
-.lv-call-nudge-text { flex: 1; color: var(--foreground, #0b1f3a); }
+.lv-call-nudge-text { flex: 1; color: var(--texte-1, var(--foreground)); }
 
 .lv-call-nudge-log {
   border: none;
-  background: var(--color-info, #2342b5);
-  color: #fff;
+  background: var(--lien, var(--color-info));
+  color: var(--nuit-texte, var(--destructive-foreground));
   border-radius: 4px;
   padding: 3px 10px;
-  font-size: 0.78rem;
+  font-size: var(--t-13, 0.78rem);
   font-weight: 600;
   cursor: pointer;
 }
@@ -196,10 +196,10 @@
 .lv-call-nudge-dismiss {
   border: none;
   background: transparent;
-  color: var(--muted-foreground, #64748b);
+  color: var(--texte-2, var(--muted-foreground));
   cursor: pointer;
   padding: 0 3px;
-  font-size: 0.78rem;
+  font-size: var(--t-13, 0.78rem);
 }
 
 /* ── Mobile (≤768px) : la table globale passe en cartes ; on garde la
@@ -224,7 +224,7 @@
 @media (hover: hover) {
   .lv-row-selected,
   .lv-table tbody tr.lv-row-selected:hover {
-    background: color-mix(in srgb, var(--primary, #0f172a) 10%, transparent);
+    background: color-mix(in srgb, var(--nuit, var(--primary)) 10%, transparent);
   }
 }
 
@@ -259,10 +259,10 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1;
-  box-shadow: inset 0 0 0 1px rgba(12, 19, 53, 0.06);
+  box-shadow: inset 0 0 0 1px var(--filet);
 }
 .sg-rond-moi { background: var(--nuit); color: var(--or); }
-.sg-rond-autre { background: #eceef5; color: #3f4a6e; }
+.sg-rond-autre { background: var(--surface-2); color: var(--texte-2); }
 .sg-resp {
   display: inline-flex;
   align-items: center;
@@ -303,7 +303,7 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   font-family: var(--police);
   font-size: var(--t-13);
   font-weight: 400;
-  box-shadow: 0 12px 32px rgba(12, 19, 53, 0.24);
+  box-shadow: var(--ombre-menu, var(--shadow-lg));
 }
 .sg-annule [data-icon] { display: none; }
 [data-sonner-toaster] .sg-annule [data-button] {
@@ -313,7 +313,7 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   padding: 0 11px;
   border: 0;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--nuit-texte, var(--primary-foreground)) 12%, transparent);
   color: var(--nuit-texte);
   font: 600 var(--t-13) var(--police);
   cursor: pointer;
