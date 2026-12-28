@@ -303,12 +303,12 @@
 @media (min-width: 769px) and (max-width: 1600px) {
   .lv-wrap .lv-table.lv-avec-actions thead th:not(.lv-check-col),
   .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td:not(.lv-check-col) { padding: 0 6px; }
-  .lv-table.lv-avec-actions col[data-col='lead'] { width: 158px !important; }
+  .lv-table.lv-avec-actions col[data-col='lead'] { width: 154px !important; }
   .lv-table.lv-avec-actions col[data-col='ville'] { width: 72px !important; }
   .lv-table.lv-avec-actions col[data-col='stage'] { width: 132px !important; }
-  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 168px !important; }
-  .lv-table.lv-avec-actions col[data-col='telephone'] { width: 136px !important; }
-  .lv-table.lv-avec-actions col[data-col='owner'] { width: 64px !important; }
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 162px !important; }
+  .lv-table.lv-avec-actions col[data-col='telephone'] { width: 130px !important; }
+  .lv-table.lv-avec-actions col[data-col='owner'] { width: 80px !important; }
   .lv-table.lv-avec-actions col[data-col='facture'] { width: 76px !important; }
   .lv-table.lv-avec-actions col[data-col='dernier_contact'] { width: 98px !important; }
   .lv-table.lv-avec-actions td .sg-resp-nom {
