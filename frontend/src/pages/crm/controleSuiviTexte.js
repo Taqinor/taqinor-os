@@ -14,7 +14,8 @@
 // étape » n'a aucun nom d'étape écrit à la main.
 import { PARCOURS, reponsesDeLEtape } from '../../features/crm/relances/parcours'
 import { formatNumber, formatPercent } from '../../lib/format'
-import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../lib/dateLocale'
+import { fuseauMaroc, todayLocalIso } from '../../lib/dateLocale'
+import { heureCasa } from '../../features/crm/relances/datesSuivi'
 
 /** Français : 0 et 1 restent au singulier (« 0 étape », « 1 étape »). */
 export const pl = (n, un, plusieurs) => (Number(n) >= 2 ? plusieurs : un)
@@ -154,11 +155,8 @@ export function jjmm(date) {
   return dateValide(date) ? `${date.slice(8, 10)}/${date.slice(5, 7)}` : '—'
 }
 
-/** Instant ISO → « HH:MM » à l'heure de Casablanca (jamais celle du navigateur). */
-export function heureCasa(iso) {
-  if (!iso) return null
-  return heureMaroc(iso) || null
-}
+// Instant ISO → « HH:MM » Casablanca : écrite dans `datesSuivi`, ré-exportée ici.
+export { heureCasa }
 
 // Le JOUR de Casablanca d'un instant, comparable à une
 // date de calendrier servie (`due_date`) par simple égalité de chaînes.
