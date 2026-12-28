@@ -1809,3 +1809,24 @@ describe('L94 (V3, ACAL935) — une quantité tapée à la main se corrige dans 
     expect(screen.getByTestId('cal-devis-resync-regler')).toHaveAttribute('href', '/ventes/devis/nouveau?edit=42')
   })
 })
+
+describe('L94 (W4, L93G-24) — en Expert, le toit se cadre entre les boutons des deux bords de la carte', () => {
+  // Boîtes relevées à 1440 × 900 : carte 108-1024, boussole 120-168, « Plein écran » 120-164, zoom 962-1008.
+  const monter = (expert, largeur = 916) => {
+    document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><div id="rp9-map"></div><div id="rp9-compass"></div>`
+      + '<button class="cal-carte-plein-ecran"></button><div class="maplibregl-ctrl-top-right"></div></div>'
+    const poser = (sel, left, top, width, height) => { document.querySelector(sel).getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height }) }
+    poser('#rp9-map', 108, 316, largeur, 516)
+    poser('#rp9-compass', 120, 329, 48, 48)
+    poser('.cal-carte-plein-ecran', 120, 389, 44, 44)
+    poser('.maplibregl-ctrl-top-right', 962, 333, 46, 196)
+    const { gauche, droite } = margesCouvertes(document)
+    return { gauche, droite }
+  }
+  afterEach(() => { document.body.innerHTML = '' })
+  it('marge gauche au-delà de la boussole, marge droite avant le zoom ; en Guidé et au téléphone, rien ne change', () => {
+    expect(monter('1')).toEqual({ gauche: 168 - 108 + 8, droite: 1024 - 962 + 8 })
+    expect(monter('0')).toEqual({ gauche: 0, droite: 0 })
+    expect(monter('1', 390)).toEqual({ gauche: 0, droite: 0 })
+  })
+})
