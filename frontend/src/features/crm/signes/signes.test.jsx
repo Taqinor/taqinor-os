@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react'
 import PastilleRetard, { SEUIL_RETARD_FORT } from './PastilleRetard'
 import RondPersonne, { Responsable } from './RondPersonne'
 describe('PastilleRetard', () => {
-  it.each([0, null, undefined])('ne montre rien à %s', (jours) => {
+  it.each([0, null, undefined, 1.5, 4.5, NaN, '3'])('ne montre rien à %s', (jours) => {
     const { container } = render(<PastilleRetard jours={jours} />)
     expect(container).toBeEmptyDOMElement()
   })
