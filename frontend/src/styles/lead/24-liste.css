@@ -218,6 +218,10 @@
   }
   .lv-table tbody tr.lv-row { transition: background-color 0.12s; }
 }
+/* La préférence « compacte » garde des lignes plus serrées à la souris. */
+@media (min-width: 769px) and (pointer: fine) {
+  [data-density='compact'] .lv-wrap .lv-table tbody tr.lv-row td { height: 34px; }
+}
 @media (min-width: 769px) and (pointer: coarse) {
   .lv-wrap .lv-table tbody td { height: 44px; }
   .lv-wrap .lv-table tbody td > * { vertical-align: middle; }
