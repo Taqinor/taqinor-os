@@ -104,8 +104,13 @@ function useSaisonReelle(saison, date) {
 /** L'instant que `useEteAMidi` va poser, tel que la barre le montre en attendant (l'année n'est pas affichée). */
 const OUVERTURE_ETE = { heure: 12, date: '2027-06-21', saison: 'summer' }
 /** L'instant enregistré (`sunDay` : jour d'une année sans 29 février, 172 = 21 juin, 355 = 21 décembre), tel que la barre le montre. */
+/** Le jour n° `sunDay` de 2027 en `AAAA-MM-JJ`, lu en UTC des deux côtés : un jour de l'année, jamais « aujourd'hui ». */
+const jourDeLAnnee = (sunDay) => {
+  const j = new Date(Date.UTC(2027, 0, Number(sunDay)))
+  return [j.getUTCFullYear(), j.getUTCMonth() + 1, j.getUTCDate()].map((n) => String(n).padStart(2, '0')).join('-')
+}
 const instantEnregistre = ({ sunDay, sunHour }) => ({
-  heure: Number(sunHour), date: new Date(Date.UTC(2027, 0, Number(sunDay))).toISOString().slice(0, 10),
+  heure: Number(sunHour), date: jourDeLAnnee(sunDay),
   saison: { 172: 'summer', 355: 'winter' }[Number(sunDay)] ?? null,
 })
 
