@@ -223,7 +223,7 @@ function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}
   racine.id = 'faux-constructeur'
   racine.innerHTML = `
     <input id="rp9-need-input" value="${besoin}"${lePlus ? ' data-le-plus="1"' : ''}><p id="rp9-need-note"${tiennent}>${panneaux} posés — tout ce qui tient.</p>
-    <p id="rp9-reco-panels">${panneaux} × 710 W</p><p id="rp9-reco-kwc">${kwc}</p>
+    <p id="rp9-reco-panels">${panneaux === '—' ? '—' : `${panneaux} × 710 W`}</p><p id="rp9-reco-kwc">${kwc}</p>
     <p id="rp9-reco-prod">${prod}</p><p id="rp9-reco-cover">${cover}</p>
     ${['auto', 'portrait', 'landscape'].map((v) => `<button data-orient="${v}" aria-pressed="${v === 'auto'}">${v}</button>`).join('')}
     <select id="rp9-pan-module-select"><option value="">Module par défaut</option></select>
