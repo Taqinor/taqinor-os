@@ -95,6 +95,7 @@
   align-items: center;
   gap: 6px;
 }
+.lv-nom-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-lead-societe {
   font-size: var(--t-12, 0.75rem);
   color: var(--texte-2, var(--muted-foreground));
@@ -291,7 +292,7 @@
 }
 .lv-check-col button::after { content: ''; position: absolute; inset: -4px; }
 @media (pointer: coarse) { .lv-check-col button::after { inset: -14px; } }
-.lv-wrap .lv-table .lv-lead-name { min-height: 24px; color: var(--texte-1); font-weight: 600; }
+.lv-wrap .lv-table .lv-lead-name { min-height: 24px; min-width: 0; max-width: 100%; color: var(--texte-1); font-weight: 600; }
 .lv-tel > a:first-child { display: inline-flex; align-items: center; min-height: 24px; }
 .lv-wrap .lv-table td.lv-dte .ie-cell { font-weight: 600; }
 .lv-wrap .lv-table td.lv-dte .ie-cell:has(.ie-placeholder) { font-weight: 400; }
@@ -307,13 +308,16 @@
   .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td:not(.lv-check-col) { padding: 0 6px; }
   .lv-table.lv-avec-actions col[data-col='lead'] { width: 154px !important; }
   .lv-table.lv-avec-actions col[data-col='ville'] { width: 72px !important; }
-  .lv-table.lv-avec-actions col[data-col='stage'] { width: 132px !important; }
-  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 172px !important; }
+  .lv-table.lv-avec-actions col[data-col='stage'] { width: 120px !important; }
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 180px !important; }
   .lv-table.lv-avec-actions col[data-col='telephone'] { width: 160px !important; }
   .lv-table.lv-avec-actions .lv-tel { gap: 2px; }
-  .lv-table.lv-avec-actions col[data-col='owner'] { width: 80px !important; }
-  .lv-table.lv-avec-actions col[data-col='facture'] { width: 76px !important; }
+  .lv-table.lv-avec-actions col[data-col='owner'] { width: 64px !important; }
+  .lv-table.lv-avec-actions col[data-col='facture'] { width: 74px !important; }
   .lv-table.lv-avec-actions col[data-col='dernier_contact'] { width: 98px !important; }
+  /* « Actions » : ses quatre boutons, sans vide. */
+  .lv-table.lv-avec-actions col[data-col='actions'] { width: 110px !important; }
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td[data-label='Actions'] { padding: 0 4px; }
   .lv-table.lv-avec-actions td .sg-resp-nom {
     position: absolute;
     width: 1px;
@@ -323,10 +327,17 @@
   }
 }
 /* Sous 1440 px la place manque pour l'icône d'appel : le numéro, lui, appelle. */
+/* Le nom prend toute la place que les colonnes à largeur fixe laissent. Au
+   doigt, sa largeur propre (plus bas) reste. */
+@media (min-width: 769px) and (pointer: fine) {
+  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='lead'] { width: auto !important; }
+}
 @media (min-width: 769px) and (max-width: 1439px) {
-  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 162px !important; }
-  .lv-table.lv-avec-actions col[data-col='telephone'] { width: 130px !important; }
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 168px !important; }
+  .lv-table.lv-avec-actions col[data-col='telephone'] { width: 132px !important; }
   .lv-table.lv-avec-actions .lv-tel-bouton { display: none; }
+  /* Sous cette largeur le nom garde ses 180 px et le tableau défile. */
+  .lv-table.lv-avec-actions.lv-nom-elastique { min-width: 1054px; }
 }
 
 /* ── Priorité (2 étoiles) ── */

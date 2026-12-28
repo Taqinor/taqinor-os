@@ -78,10 +78,11 @@ function LiensContact({ lead, armCallNudgeFor, taille = 'size-3.5', iconeAppel =
 
 // Le nom est un vrai lien vers la fiche : clic du milieu ou Ctrl + clic
 // l'ouvrent dans un onglet ; un clic simple l'ouvre par-dessus la liste.
-function NomLead({ lead, onOpenLead, children }) {
+function NomLead({ lead, onOpenLead, titre, children }) {
   return (
     <a
       className="lv-lead-name"
+      title={titre || undefined}
       href={`/crm/leads/${lead.id}`}
       draggable={false}
       onClick={(e) => {
@@ -112,8 +113,8 @@ export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
       <div className="lv-nom">
       <RondPersonne nom={fullName(lead)} taille={26} muet />
       <div className="lv-lead-cell">
-        <NomLead lead={lead} onOpenLead={onOpenLead}>
-          {fullName(lead) || '—'}
+        <NomLead lead={lead} onOpenLead={onOpenLead} titre={fullName(lead)}>
+          <span className="lv-nom-texte">{fullName(lead) || '—'}</span>
           {perdu && <span className="lv-badge-perdu">Perdu</span>}
         </NomLead>
         <MarqueOppose lead={lead} />
@@ -531,8 +532,8 @@ function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
         )}
       </span>
       <div className="lv-tl-texte">
-        <NomLead lead={lead} onOpenLead={onOpenLead}>
-          {nom || '—'}
+        <NomLead lead={lead} onOpenLead={onOpenLead} titre={nom}>
+          <span className="lv-nom-texte">{nom || '—'}</span>
           {perdu && <span className="lv-badge-perdu">Perdu</span>}
           {lead.is_archived && <span className="lv-lead-archived-by">Archivé</span>}
         </NomLead>

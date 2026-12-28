@@ -427,6 +427,24 @@ describe('ListView — structure du tableau', () => {
   })
 })
 
+describe('ListView — le nom prend la place', () => {
+  it('le nom complet est en infobulle et son texte peut se couper seul', () => {
+    rendre([lead(1, { nom: 'Omar Démonstration' })])
+    const lien = lignes()[0].querySelector('.lv-lead-name')
+    expect(lien).toHaveAttribute('title', 'Omar Démonstration')
+    expect(lien.querySelector('.lv-nom-texte')).toHaveTextContent('Omar Démonstration')
+  })
+
+  it('la colonne « Nom » est élastique, sauf quand des colonnes ajoutées la serreraient', () => {
+    rendre()
+    expect(screen.getByRole('table')).toHaveClass('lv-nom-elastique')
+    cleanup()
+    toutMontrer()
+    rendre()
+    expect(screen.getByRole('table')).not.toHaveClass('lv-nom-elastique')
+  })
+})
+
 describe('ListView — cellule Lead sur une rangée', () => {
   it('nom, société, pastille d’archive et contacts dans un même conteneur', () => {
     rendre([lead(1, {

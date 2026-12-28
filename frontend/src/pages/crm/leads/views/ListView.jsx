@@ -402,12 +402,17 @@ export default function ListView({
     />
   )
 
+  // La place libre va au nom tant qu'aucune colonne ajoutée ne la lui dispute
+  // (masquées au départ) et que « Actions » est là (largeurs resserrées).
+  const avecActions = visibleColumns.some((c) => c.id === 'actions')
+  const nomElastique = avecActions && !visibleColumns.some((c) => c.masqueeParDefaut)
+
   return (
     <div className="lv-view">
       {piedHote ? createPortal(outils, piedHote) : !isMobile && outils}
       <div className="lv-wrap" ref={wrapRef}>
         {/* VX7 — calm color : séparateurs adoucis + actions révélées au survol. */}
-        <table className={`data-table lv-table calm-list${visibleColumns.some((c) => c.id === 'actions') ? ' lv-avec-actions' : ''}`}>
+        <table className={`data-table lv-table calm-list${avecActions ? ' lv-avec-actions' : ''}${nomElastique ? ' lv-nom-elastique' : ''}`}>
         {/* LB18 — largeurs fixes (table-layout:fixed, index.css) : ouvrir un
             <select> d'édition en place ne fait plus danser les colonnes
             voisines (P3 #14). LB19 — filtré par colonne CACHÉE : le nombre
