@@ -294,7 +294,7 @@
 
 /* Lot 91 (P2) — les huit écrans v2 à 1 440 px ont la flèche seule, puis un filet ; le mot reste lu et en info-bulle. */
 @media (min-width: 1280px) {
-  .cal-coque .cal-retour { position: relative; width: 44px; justify-content: center; margin-right: 12px; }
+  .cal-coque .cal-retour { position: relative; width: 44px; flex: none; justify-content: center; margin-right: 12px; }
   .cal-coque .cal-retour::after { content: ''; position: absolute; right: -10px; top: 10px; width: 1px; height: 24px; background: var(--cal-filet); }
   .cal-coque .cal-retour-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
