@@ -1880,6 +1880,10 @@ class SchemaDuControleTests(_Base):
         self.assertEqual(self._statut(owner=mini - 2), 400)
         self.assertEqual(self._statut(owner=self.acteur.pk), 200)
         self.assertGreaterEqual(self.acteur.pk, mini)
+        # La borne haute : tout entier publié est 200 ou 404, jamais un 400.
+        maxi = self._parametres()['owner'].get('maximum', 10 ** 19)
+        self.assertEqual(self._statut(owner=maxi), 404)
+        self.assertEqual(self._statut(owner=maxi + 1), 400)
 
     def test_les_listes_publiees_sont_celles_que_la_route_ouvre(self):
         """Les candidates viennent des NOMBRES servis, pas du schéma seul."""
