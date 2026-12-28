@@ -934,7 +934,7 @@ etape('PA2.3-ACAL431-ciel', ['ACAL431'], async ({ page, context, suivi }) => {
     expect(bs, '12 h : ciel bleu').toBeGreaterThan(rs)
     const [r12, , b12] = rgb(midi.dernier['horizon-color'])
     expect(b12, '12 h : horizon clair (bleu ≥ rouge)').toBeGreaterThanOrEqual(r12)
-    expect(await page.evaluate(() => window.__carteAtelier().isMoving()), 'aucune animation').toBe(false)
+    await attendreCarteImmobile(page) // aucune animation du ciel : la carte se pose (le cadrage d'ouverture, lui, peut finir ici)
     await capture(page.locator('#rp9-map'), 'PA2.3-ACAL431', '12h')
     // 7 h (été) : soleil bas ⇒ teinte chaude près de l'horizon.
     const matin = await cielA(page, cal.id, ETE, 7)
