@@ -383,6 +383,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   const solSeul = solPose != null
   const sansFacture = solSeul || pompage // P99-05 — un pompage n'a pas de facture d'électricité
   const { besoin, figures, memoire } = etat
+  // Lot 93 — d'autres pans portent des panneaux : ce que l'outil compte (pan ouvert) le dit, du mot de la bande (« ce pan »).
+  const portee = etat.pan?.autres?.length ? 'ce pan' : null
   const cible = cibleDuModule(servi.cible, etat.module, servi.entrees, servi, figures.watt)
   // La carte choisie est celle de la cible ACTUELLE ; ni l'une ni l'autre → « Pose actuelle : N panneaux · kWc ».
   // Lot 69 — la carte n'est choisie que si la POSE suit la facture (sa taille, ou tout ce qui tient) : besoin resté à 12 mais
@@ -406,7 +408,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
     cause ? `${rienNeTient(etat.pan)} : ${cause}` : `${rienNeTient(etat.pan)} avec les réglages actuels (retraits, obstacles, taille du module)`,
     `${cible.panneaux} cible (${sourceCible})`, etat.pan?.ailleurs || null,
   ].filter(Boolean).join(' · ') : [
-    compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null,
+    compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null, portee,
     `${cible.panneaux} cible (${sourceCible})`, `${cible.panneaux - tient} de moins que la cible`,
   ].filter(Boolean).join(' · ')
   // ACAL1917 / ACAL1514 — LA part de la consommation de chaque carte, SERVIE à SA taille par une seule fonction serveur (part
@@ -487,7 +489,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   ].filter(Boolean).join(' · ')))
   const posee = factureChoisie && cible && figures.panneaux > 0 && figures.kwc
     && (figures.panneaux !== cible.panneaux || (cible.kwc != null && figures.kwc !== fmtKwc(cible.kwc)))
-    ? ['Posé : ' + compte(figures.panneaux), figures.kwc].join(' · ') : null
+    ? ['Posé : ' + compte(figures.panneaux), figures.kwc, portee].filter(Boolean).join(' · ') : null
   // « Le plus de panneaux » : ses chiffres dès l'ouverture — ce que le constructeur dit tenir × la puissance du module
   // qu'il pose (`figures.watt`), jamais une seconde formule ; la mémoire prime quand la carte a été posée.
   const parTenue = besoin?.tiennent ? {
@@ -510,7 +512,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   const partMax = partSelonLaSimulation(simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
     ?? partNonLue(lueMax, kwcMax), servi.resultat)
   // ACAL1298 — maquette v2 : la mention de la consommation se lit à droite du titre de la carte, les chiffres seuls dessous.
-  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc].filter(Boolean).join(' · ') : ''
+  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, poseServie ? null : portee].filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   // Tant qu'une source peut encore répondre (`resultat/`, ou le calcul de l'outil de pose), la carte dit « calcul en cours » :
   // la phrase de repli ne s'affiche que lorsque toutes ont répondu sans chiffre.
@@ -548,7 +550,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
         <h2 className="cal-pan-titre">Combien de panneaux ?</h2>
         {!factureChoisie && !max && figures.panneaux > 0 && (
           <p className="cal-pan-note" data-zone="pose-actuelle">
-            {'Pose actuelle : ' + compte(figures.panneaux)}
+            {['Pose actuelle : ' + compte(figures.panneaux), portee].filter(Boolean).join(' · ')}
             {/* ACAL1298 — la puissance posée est déjà dans la puce de la carte ; ici elle repoussait la mention sous le titre. */}
             {figures.kwc && <span className={KWC_CHIFFRE.test(figures.kwc) ? 'sr-only' : undefined}>{` · ${figures.kwc}`}</span>}
           </p>
