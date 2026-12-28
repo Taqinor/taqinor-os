@@ -24,7 +24,9 @@ function Quand({ etape }) {
     const a = heureTraite(etape.traite_le)
     return (
       <span className="cs-ligne__quand">
-        {[etape.statut_libelle, a && `à ${a}`, etape.traite_par_nom].filter(Boolean).join(' ')}
+        {etape.statut_libelle}
+        {a && <> à <bdi dir="ltr">{a}</bdi></>}
+        {etape.traite_par_nom && <> <bdi>{etape.traite_par_nom}</bdi></>}
       </span>
     )
   }

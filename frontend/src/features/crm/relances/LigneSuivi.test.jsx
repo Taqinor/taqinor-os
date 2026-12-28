@@ -143,3 +143,14 @@ describe('LigneSuivi — la ligne dépliée', () => {
     expect(bloc).toHaveTextContent('Ne plus contacter')
   })
 })
+
+describe('LigneSuivi — l’arabe reste isolé', () => {
+  it('un nom en arabe, un numéro et une date gardent chacun leur sens de lecture', () => {
+    const nom = 'فاطمة الزهراء العلوي'
+    monter({ lead_nom: nom, rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z', nb_reports: 1, due_initial_at: '2026-01-12T09:00:00Z' })
+    expect(within(ligne()).getByText(nom).tagName).toBe('BDI')
+    expect(ligne().querySelector('.cs-ligne__quand bdi')).toHaveAttribute('dir', 'ltr')
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    expect(within(screen.getByTestId('ligne-depliee')).getByRole('link')).toHaveAttribute('dir', 'ltr')
+  })
+})
