@@ -453,6 +453,22 @@ def retard_ouvre_des_fiches(leads, company, today, *, memo=None):
     return retards
 
 
+def jours_ouvres_retard_par_lead(leads):
+    """L5S-262 — ``{id de fiche: jours ouvrés de retard}`` d'une page de
+    fiches, au jour du Maroc : ``retard_ouvre_des_fiches``, société par
+    société. Requêtes par société, aucune par fiche."""
+    from core.dates import aujourd_hui_local
+
+    par_societe = {}
+    for lead in leads:
+        par_societe.setdefault(lead.company_id, []).append(lead)
+    today = aujourd_hui_local()
+    retards = {}
+    for company_id, fiches in par_societe.items():
+        retards.update(retard_ouvre_des_fiches(fiches, company_id, today))
+    return retards
+
+
 def _compteurs():
     return {'du': 0, A_TEMPS: 0, EN_RETARD: 0, SAUTEES: 0, OUVERT: 0}
 

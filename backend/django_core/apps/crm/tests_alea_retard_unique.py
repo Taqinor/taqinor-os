@@ -27,7 +27,8 @@ from apps.crm import horaires, stages
 from apps.crm.cadence_selectors import retard_max_par_lead
 from apps.crm.cockpit_equipe import _relances_en_retard
 from apps.crm.controle_suivi import (
-    compter_en_retard, controle_suivi, retard_ouvre_des_fiches, seuil_retard)
+    compter_en_retard, controle_suivi, jours_ouvres_retard_par_lead,
+    retard_ouvre_des_fiches, seuil_retard)
 from apps.crm.delegation import apercu_delegation
 from apps.crm.management.commands.notifier_relances_dues import (
     _ligne_dossier)
@@ -518,3 +519,74 @@ class JoursOuvresRetardFicheTests(JoursRetardServiTests):
             return len(ctx.captured_queries)
 
         self.assertEqual(mesurer(2), mesurer(18))
+
+
+class JoursOuvresRetardParLeadTests(TestCase):
+    """L5S-262(b) — ``jours_ouvres_retard_par_lead(leads)`` : le retard de
+    chaque fiche d'une page, en lot."""
+
+    def setUp(self):
+        gel = frozen(MERCREDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.company = Company.objects.create(
+            nom='Retard Par Fiche', slug='l5s262-fiche')
+        self.resp = User.objects.create_user(
+            username='l5s262-resp', password='x', company=self.company)
+
+    def _fiche(self, *, etape=None, company=None, **champs):
+        company = company or self.company
+        champs.setdefault('stage', stages.CONTACTED)
+        lead = Lead.objects.create(
+            company=company, nom='Essai suivi 004', owner=self.resp, **champs)
+        if etape:
+            RelanceEtape.objects.create(
+                company=company, lead=lead, cadence='generique', ordre=1,
+                canal=RelanceEtape.Canal.APPEL, libelle='Appel',
+                due_date=etape)
+        return lead
+
+    def test_etape_date_manuelle_les_deux_conge_et_week_end(self):
+        PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.resp,
+            date_debut=datetime.date(2026, 10, 8),
+            date_fin=datetime.date(2026, 10, 8))
+        etape = self._fiche(etape=LUNDI_5)
+        date_seule = self._fiche(relance_date=LUNDI_5)
+        les_deux = self._fiche(etape=MARDI.date(), relance_date=LUNDI_5)
+        # Vendredi 9 → mercredi 14 : le week-end ne compte pas.
+        week_end = self._fiche(etape=VENDREDI)
+        rien = self._fiche(etape=MERCREDI.date())
+        self.assertEqual(
+            jours_ouvres_retard_par_lead(
+                [etape, date_seule, les_deux, week_end, rien]),
+            {etape.pk: 6, date_seule.pk: 6, les_deux.pk: 6,
+             week_end.pk: 3, rien.pk: 0})
+
+    def test_perdu_signe_froid_oppose_valent_zero(self):
+        fiches = [
+            self._fiche(etape=LUNDI_5, relance_date=LUNDI_5, **champs)
+            for champs in ({'perdu': True}, {'ne_plus_contacter': True},
+                           {'stage': stages.SIGNED}, {'stage': stages.COLD})]
+        self.assertEqual(jours_ouvres_retard_par_lead(fiches),
+                         {lead.pk: 0 for lead in fiches})
+
+    def test_chaque_fiche_est_jugee_dans_sa_societe(self):
+        autre = Company.objects.create(nom='Voisine', slug='l5s262-b')
+        # Une étape d'une autre société sur la fiche n'est pas lue.
+        lead = self._fiche()
+        RelanceEtape.objects.create(
+            company=autre, lead=lead, cadence='generique', ordre=1,
+            canal=RelanceEtape.Canal.APPEL, libelle='Appel', due_date=LUNDI_5)
+        voisin = self._fiche(etape=MARDI.date(), company=autre)
+        self.assertEqual(jours_ouvres_retard_par_lead([lead, voisin]),
+                         {lead.pk: 0, voisin.pk: 1})
+
+    def test_budget_d_une_page_de_50_fiches(self):
+        fiches = [self._fiche(etape=LUNDI_5, relance_date=LUNDI_5)
+                  for _ in range(50)]
+        # Étapes échues, réglages et fériés de la société, absences.
+        with self.assertNumQueries(4):
+            jours_ouvres_retard_par_lead(fiches[:1])
+        with self.assertNumQueries(4):
+            jours_ouvres_retard_par_lead(fiches)
