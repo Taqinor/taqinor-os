@@ -558,17 +558,17 @@ span.cs-action__forme::before { content: none; }
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }
 }
 @container zone (max-width: 639px) {
-  .cs-ligne__rang { display: block; position: relative; padding: 7px 0; }
-  .cs-ligne__tete { padding-right: 40px; }
-  .cs-ligne__gestes { grid-template-columns: 106px repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .cs-ligne__rang { display: block; position: relative; padding: 2px 0; }
   .cs-geste { min-height: var(--cible); padding: 0; }
   .cs-plus { position: absolute; right: -4px; top: 2px; }
-  /* Deux rangées : nom, phrase (elle déplie) et heure sur la première, gestes compacts sur la seconde. */
-  .cs-ligne__texte { display: flex; min-height: var(--cible); align-items: center; gap: 8px; padding-right: 40px; }
-  .cs-ligne__tete { display: contents; }
-  .cs-ligne__nom { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cs-ligne__phrase { order: 1; flex: 1 1 0; width: auto; min-width: 32px; min-height: var(--cible); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cs-ligne__quand { order: 2; flex: 0 1 auto; min-width: 0; float: none; margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Nom et heure, puis la phrase ENTIÈRE, puis les gestes : rien n'est coupé par « … » (L5S-138).
+     Tout le bloc de texte déplie la ligne : la cible reste haute sans allonger la phrase. */
+  .cs-ligne__texte { position: relative; min-height: var(--cible); }
+  .cs-ligne__tete { display: flex; align-items: baseline; gap: 8px; padding-right: 40px; }
+  .cs-ligne__nom { flex: 0 1 auto; min-width: 0; }
+  .cs-ligne__quand { flex: 0 0 auto; max-width: 60%; float: none; margin-left: auto; white-space: normal; text-align: right; }
+  .cs-ligne__phrase { width: 100%; min-height: 0; line-height: 18px; }
+  .cs-ligne__phrase::after { content: ''; position: absolute; inset: 0; }
   .cs-ligne__gestes { grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
   .cs-geste { justify-content: center; text-align: center; font-size: var(--t-12); line-height: 14px; }
   .cs-geste--un { margin-right: 0; }
