@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, ReferenceLine,
 } from 'recharts'
@@ -13,6 +13,7 @@ import {
 import { formatPercent } from '../../lib/format'
 import { cn } from '../../lib/cn'
 import { PERIODES_SUIVI } from '../../features/crm/relances/libellesSuivi'
+import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
 
 /* ============================================================================
    SUIVI-ÉQUIPE (fondateur, 29/10/2026) — bloc « Vue d'équipe » de l'écran
@@ -232,7 +233,9 @@ function ChroniqueJours({ jours, periode }) {
   )
 }
 
-export default function RelancesEquipePanel({ owner = '', onChoisirOwner }) {
+export default function RelancesEquipePanel({ owner = '', onChoisirOwner, onEffectif }) {
+  // Repliée sous la barre « Équipe » : un seul titre à l'écran, celui-ci reste lu.
+  const repliee = useContext(PieceRepliee)
   const [jours, setJours] = useState(PERIODE_DEFAUT)
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(false)
@@ -260,6 +263,8 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner }) {
   const verdict = donnees?.verdict
   const exceptions = donnees?.exceptions
   const parCommercial = donnees?.par_commercial ?? []
+  const effectif = donnees ? parCommercial.length : null
+  useEffect(() => { onEffectif?.(effectif) }, [effectif, onEffectif])
   const vide = !donnees || verdict?.niveau === 'vide'
   const retardTotal = exceptions?.en_retard?.total
   const attenteTotal = exceptions?.taches_en_attente?.total
@@ -268,7 +273,7 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner }) {
     <Card data-testid="relances-equipe-panel" className="mb-3">
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
         <div>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className={repliee ? 'sr-only' : 'flex items-center gap-2'}>
             <Users className="h-4 w-4" aria-hidden="true" /> Vue d&apos;équipe
           </CardTitle>
           <CardDescription>
