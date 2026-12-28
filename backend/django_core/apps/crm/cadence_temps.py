@@ -460,7 +460,7 @@ CANAL_EMAIL = 'email'
 #: Les deux causes servies par ``canal_adapte`` (contrat CIQ10,
 #: ``relance_etape_v2.json``) — des phrases d'écran, jamais un comportement
 #: caché.
-CAUSE_FIXE_EMAIL = ('Numéro fixe : touche envoyée par e-mail '
+CAUSE_FIXE_EMAIL = ('Numéro fixe : étape envoyée par e-mail '
                     '(texte prêt, PDF à joindre).')
 CAUSE_FIXE_APPEL = ('Numéro fixe sans e-mail : appel — le texte du message '
                     'sert de fil de conversation.')

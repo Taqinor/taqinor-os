@@ -13,7 +13,7 @@ import datetime
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from authentication.models import Company
 from testkit.time import frozen
@@ -238,6 +238,32 @@ class CanalAdapteTests(_Base):
                   cadence_temps.CAUSE_FIXE_APPEL}
         self.assertTrue(causes <= set(
             json.dumps(contrat, ensure_ascii=False).split('"')))
+
+
+class MotsDEcranTests(SimpleTestCase):
+    """L5S-259 — aucune phrase que ``cadence_temps`` tient en constante ne dit
+    « touche » ni « cadence » : l'écran dit « étape » et « suivi »."""
+
+    @staticmethod
+    def _phrases(valeur):
+        """Les textes d'une constante du module, conteneurs compris."""
+        if isinstance(valeur, str):
+            return [valeur] if ' ' in valeur.strip() else []
+        if isinstance(valeur, dict):
+            valeur = list(valeur.values())
+        if isinstance(valeur, (list, tuple, set, frozenset)):
+            return [p for v in valeur for p in MotsDEcranTests._phrases(v)]
+        return []
+
+    def test_aucune_phrase_servie_ne_dit_touche_ni_cadence(self):
+        phrases = [
+            phrase for nom, valeur in vars(cadence_temps).items()
+            if nom.isupper() for phrase in self._phrases(valeur)]
+        self.assertIn(cadence_temps.CAUSE_FIXE_EMAIL, phrases)
+        self.assertIn(cadence_temps.CAUSE_FIXE_APPEL, phrases)
+        self.assertEqual(
+            [p for p in phrases
+             if 'touche' in p.lower() or 'cadence' in p.lower()], [])
 
 
 class DarijaTests(_Base):
