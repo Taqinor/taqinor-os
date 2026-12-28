@@ -1042,6 +1042,12 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
     const [k, v, t] = [c, c.querySelector('.cdoc-vignette'), c.querySelector('.cdoc-icone')].map((n) => n.getBoundingClientRect())
     return { vignette: [Math.round(v.width), Math.round(v.height)], decentrage: Math.round(Math.abs((t.top + t.bottom) - (k.top + k.bottom)) / 2) }
   }))
+  // L93 (ACAL1307, ACAL1726) — aucun point bloquant : la pièce dit « Prêt · PDF », en vert ; les titres de groupe ont la police du texte.
+  await expect(page.getByTestId('cal-docs-pastille-plan_pose')).toHaveText('Prêt · PDF')
+  await expect(page.getByTestId('cal-docs-pastille-plan_pose')).toHaveAttribute('data-ton', 'pret')
+  await expect(page.locator('.cdoc-cartes').getByText(/À régler avant l’envoi/)).toHaveCount(0)
+  expect(await page.locator('.cdoc-groupe-titre').first().evaluate((n) => getComputedStyle(n).fontFamily)).toContain('Hanken Grotesk')
+  expect(await page.locator('.cdoc-groupe-titre').first().evaluate((n) => getComputedStyle(n).fontFamily)).not.toContain('Archivo')
   // … et la phrase du pied garde la hauteur de son texte (1 041 px : elle repoussait la question du matériel hors de l'écran).
   expect(await page.locator('.cdoc-pied-texte > .cdoc-note').evaluate((n) => n.getBoundingClientRect().height)).toBeLessThanOrEqual(60)
   for (const b of boites) expect(b, JSON.stringify(boites)).toEqual({ vignette: [66, 89], decentrage: 0 })
