@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { apiCamera, cadrerToit, sceneDessinee, sceneReprise, type CarteCadrable } from './cadrageToit';
+import { apiCamera, cadrageTourne, cadrerToit, sceneDessinee, sceneReprise, type CarteCadrable } from './cadrageToit';
 import { DELAI_RESTAURATION_GL_MS, noterSceneDessinee } from './repriseContexteGl';
 import { zoomToFitRing, type LngLat } from '../../lib/roof';
 import { PITCH_VIEW } from './constants';
@@ -185,6 +185,18 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
       return v.y1;
     });
     expect(pieds[1]).toBeLessThan(pieds[0]);
+  });
+  it('L94 (ACAL1314) — tournée au doigt, la maison se montre ENTIÈRE : son pied ne passe plus sous la feuille', () => {
+    const pan = rect(-7.62, 33.59, 10, 8.6);
+    const src = { ...sources([pan]), volume: () => pan.map(([lng, lat]) => [lng, lat, 7] as const) };
+    const pied = (largeurMin: number) => {
+      const { map, boite } = carteInclinee(390, 450);
+      cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin, largeurMax: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas: 60 } });
+      return boite(pan, 7).y1;
+    };
+    expect(pied(0.82)).toBeGreaterThan(390); // la largeur tenue à l'ouverture
+    expect(cadrageTourne({ largeurMin: 0.82, largeurMax: 0.84 })).toMatchObject({ largeurMin: 0, largeurMax: 0.84 });
+    expect(pied(0)).toBeLessThanOrEqual(390);
   });
   it.each([[1440, 900, 400, 0.66], [390, 450, 0, 0.84]])('L93 (ACAL1838) — `largeurMax` : un bâtiment long à %i × %i ne dépasse pas sa part de la largeur libre', (l, h, droite, max) => {
     const { map, boite } = carteInclinee(l, h);

@@ -1931,17 +1931,17 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       const skirtGeo = geometrieJupe(ring, deckRiseAt);
       // Murs de pignon = même teinte que le bâtiment (continuité du volume), double face.
       const skirtMat = new THREE.MeshStandardMaterial({
-        color: dim ? 0x9aa3b4 : teintes?.pignon ?? 0xe2e7f2,
+        color: dim ? 0x9aa3b4 : teintes?.mur ?? 0xe2e7f2,
         roughness: 0.85,
         metalness: 0,
         side: THREE.DoubleSide,
-        ...eclatPresentation(dim ? undefined : teintes?.pignon), // ACAL1839
+        ...eclatPresentation(dim ? undefined : teintes?.mur), // ACAL1839
         transparent: dim,
         opacity: dim ? 0.55 : 1,
       });
       const toitClient = dim ? null : avantToit(ring, { azimutDeg: pack.azimuthDeg, penteDeg: tiltDeg, dessus: dessusDalle }, autresPansENU(ctx.areas, ring, pack.origin, offX, offY), teintes); // ACAL1314
       if (toitClient) sceneRoot!.add(toitClient);
-      const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+      const skirt = new THREE.Mesh(skirtGeo, skirtMat); if (teintes && !dim) nuancer(skirt, nuanceDesMurs(pack.azimuthDeg, teintes));
       skirt.position.z = wallH; // base posée sur le toit plat du bâtiment
       skirt.receiveShadow = true;
       poserOmbreDeLaJupe(skirt, ring, deckRiseAt); // ACAL2069
@@ -2271,7 +2271,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       const toitClient = avantToit(ring, { azimutDeg: pente.azimuthDeg, penteDeg: pente.tiltDeg, dessus: (x, y) => wallH + 0.02 + monte(x, y) }, autresPansENU(ctx.areas, ring, activeOrigin, 0, 0), teintes); // ACAL1314
       if (toitClient) sceneRoot!.add(toitClient);
       const jupe = new THREE.Mesh(geometrieJupe(ring, dessous), new THREE.MeshStandardMaterial({
-        color: teintes?.pignon ?? 0x9aa3b4, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, transparent: !teintes, opacity: teintes ? 1 : 0.55, ...eclatPresentation(teintes?.pignon) }));
+        color: teintes?.mur ?? 0x9aa3b4, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, transparent: !teintes, opacity: teintes ? 1 : 0.55, ...eclatPresentation(teintes?.mur) })); if (teintes) nuancer(jupe, nuanceDesMurs(pente.azimuthDeg, teintes));
       jupe.position.z = wallH;
       poserOmbreDeLaJupe(jupe, ring, dessous); // ACAL2069
       sceneRoot!.add(jupe);
