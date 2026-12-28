@@ -27,7 +27,8 @@ vi.mock('../../../api/crmApi', async (importOriginal) =>
     getCanaux: vi.fn(() => Promise.resolve({ data: [] })),
     getObjectifsAttainment: vi.fn(() => Promise.resolve({ data: [] })),
     getRoiSources: vi.fn(() => Promise.resolve({ data: [] })),
-    getSlaBreach: vi.fn(() => Promise.resolve({ data: [] })),
+    getSlaBreach: vi.fn(async () => (await import('../../../test/fixtures/contractSamples')).reponseContrat(
+      'crm', 'lead_sla_resume', 'exemple_vide')),
   }))
 
 import FilterBar from './FilterBar'

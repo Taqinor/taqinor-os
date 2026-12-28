@@ -244,7 +244,9 @@ export default function CrmInsightsPanel() {
     return () => { alive = false }
   }, [companyId])
 
-  const slaResults = sla?.results ?? []
+  // Le résumé ne sert que les premières lignes : le reste se lit sur `count`.
+  const slaResults = (sla?.results ?? []).slice(0, 10)
+  const slaAutres = (sla?.count ?? 0) - slaResults.length
 
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-3" data-testid="crm-insights">
@@ -351,7 +353,7 @@ export default function CrmInsightsPanel() {
                           ? 'SLA désactivé (0 h) — configurable dans Paramètres → Leads.'
                           : 'Aucun lead en retard de premier contact.'}>
             <ul className="flex flex-col gap-1.5">
-              {slaResults.slice(0, 10).map((l) => (
+              {slaResults.map((l) => (
                 <li key={l.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-sm">
                   <span className="font-medium">{l.nom}</span>
                   <span className="text-xs text-muted-foreground">
@@ -360,9 +362,9 @@ export default function CrmInsightsPanel() {
                   </span>
                 </li>
               ))}
-              {slaResults.length > 10 && (
+              {slaAutres > 0 && (
                 <li className="text-xs text-muted-foreground">
-                  … et {slaResults.length - 10} autre(s).
+                  … et {slaAutres} autre(s).
                 </li>
               )}
             </ul>

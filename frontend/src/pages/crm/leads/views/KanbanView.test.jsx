@@ -16,6 +16,7 @@ import crmApi from '../../../../api/crmApi'
 import { resetProbabilitesEtape } from '../useProbabilitesEtape'
 import { mockMatchMedia } from '../../../../test/matchMedia'
 import paquet from '../../../../../package.json'
+import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 // Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
 import contratProbas from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
 
@@ -136,6 +137,43 @@ describe('LeadCard — minuteur premier contact, colonne NEW seulement (QX31)', 
 
   it("aucun minuteur hors de l'étape NEW", () => {
     const { container } = monter(lead({ stage: QUOTE_SENT, date_creation: ilYa(12) }))
+    expect(container.querySelector('.kb-sla')).toBeNull()
+  })
+})
+
+describe('Kanban — liseré des retards lu dans le résumé', () => {
+  it('marque les 30 leads de `ids`, pas seulement les 10 lignes servies', () => {
+    const creation = new Date(Date.now() - 48 * 3600000).toISOString()
+    const leads = Array.from({ length: 31 }, (_, i) => lead(
+      { id: i + 1, nom: `Prospect ${i + 1}`, stage: NEW_STAGE, date_creation: creation }))
+    const ids = leads.slice(0, 30).map((l) => l.id)
+    const sla = {
+      ...exempleContrat('crm', 'lead_sla_resume'),
+      count: ids.length,
+      ids,
+      results: leads.slice(0, 10).map(({ id, nom, date_creation }) => ({ id, nom, date_creation })),
+    }
+    const { container } = render(<KanbanView leads={leads} users={[]} sla={sla} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 26 suivantes' }))
+    expect(container.querySelectorAll('.kb-sla')).toHaveLength(31)
+    expect(container.querySelectorAll('.kb-sla.kb-actionline-danger')).toHaveLength(30)
+  })
+
+  it('serveur ancien (pas de `ids`) : les leads de `results` sont marqués', () => {
+    const creation = new Date(Date.now() - 48 * 3600000).toISOString()
+    const leads = Array.from({ length: 26 }, (_, i) => lead(
+      { id: i + 1, nom: `Prospect ${i + 1}`, stage: NEW_STAGE, date_creation: creation }))
+    const sla = { count: 25, sla_hours: 24, results: leads.slice(0, 25) }
+    const { container } = render(<KanbanView leads={leads} users={[]} sla={sla} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 21 suivantes' }))
+    expect(container.querySelectorAll('.kb-sla.kb-actionline-danger')).toHaveLength(25)
+  })
+
+  it('délai désactivé (contrat vide) : aucune carte marquée', () => {
+    const { container } = render(<KanbanView
+      leads={[lead({ stage: NEW_STAGE, date_creation: new Date(Date.now() - 48 * 3600000).toISOString() })]}
+      users={[]} sla={exempleContrat('crm', 'lead_sla_resume', 'exemple_vide')} />)
+    expect(container.querySelector('.kb-card')).not.toBeNull()
     expect(container.querySelector('.kb-sla')).toBeNull()
   })
 })
@@ -368,7 +406,17 @@ describe('KanbanView — colonnes et compteurs', () => {
 // page, on donne donc un rectangle à chaque colonne (300 px par étape).
 describe('KanbanView — glisser à la souris', () => {
   const rectOrigine = Element.prototype.getBoundingClientRect
-  afterEach(() => {
+  // Après un glisser, dnd-kit avale encore les clics du document pendant 50 ms :
+  // on attend qu'un clic témoin arrive, sinon le test d'après perd le sien.
+  async function clicsRendus() {
+    const temoin = document.body.appendChild(document.createElement('button'))
+    const recu = vi.fn()
+    temoin.addEventListener('click', recu)
+    await waitFor(() => { fireEvent.click(temoin); expect(recu).toHaveBeenCalled() })
+    temoin.remove()
+  }
+  afterEach(async () => {
+    await clicsRendus()
     Element.prototype.getBoundingClientRect = rectOrigine
     localStorage.clear()
   })
@@ -399,7 +447,7 @@ describe('KanbanView — glisser à la souris', () => {
     fireEvent.mouseMove(document, arrivee)
     await souffle()
     fireEvent.mouseUp(document, arrivee)
-    await souffle()
+    await clicsRendus()
   }
 
   function monterBoard(stage) {
@@ -438,9 +486,6 @@ describe('KanbanView — glisser à la souris', () => {
     const { onChangeStage, fiche } = monterBoard(PIPELINE_STAGES[2])
     await glisser('Delta', 1, { depuisIndex: 2 })
     const dialogue = await screen.findByRole('alertdialog')
-    // dnd-kit avale les clics pendant 50 ms après un glisser : deux souffles de 30 ms.
-    await souffle()
-    await souffle()
     fireEvent.click(within(dialogue).getByRole('button', { name: 'Ramener' }))
     await waitFor(() => expect(onChangeStage).toHaveBeenCalledWith(
       fiche, PIPELINE_STAGES[1], { confirmeRecul: true, parcRaison: undefined }))
