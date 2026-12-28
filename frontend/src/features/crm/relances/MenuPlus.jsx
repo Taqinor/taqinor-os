@@ -42,7 +42,8 @@ export default function MenuPlus({ nom, entrees = [], children }) {
               {e.libelle}
             </button>
           ) : <hr key={`trait-${i}`} />))}
-          {children}
+          {/* Le pied de ligne rend ses propres <li> : il lui faut sa liste (le menu vit déjà dans un <li>). */}
+          {children && <ul>{children}</ul>}
         </div>
       )}
     </div>

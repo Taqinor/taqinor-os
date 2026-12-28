@@ -534,6 +534,11 @@ span.cs-action__forme::before { content: none; }
 .cs-plus__menu > button { min-height: 36px; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); text-align: left; }
 .cs-plus__menu > button:hover { background: var(--surface-3); }
 .cs-plus__menu hr { border: 0; border-top: 1px solid var(--filet); }
+/* « Arrêter le suivi », dernière entrée : même alignement et même texte que les autres, en couleur de danger. */
+.cs-plus__menu ul { margin: 0; padding: 0; list-style: none; }
+.cs-file .cs-plus__menu [data-testid^='cad50-'] { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; }
+.cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child { justify-content: flex-start; min-height: 36px; height: auto; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); font-weight: 400; color: var(--retard-texte); }
+.cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); }
 .cs-ligne__annonce { font-size: var(--t-12); color: var(--texte-2); text-align: right; }
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }

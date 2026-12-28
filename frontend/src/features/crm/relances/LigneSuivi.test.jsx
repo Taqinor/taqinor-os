@@ -237,6 +237,21 @@ describe('LigneSuivi — le geste cliqué ouvre son propre panneau', () => {
   })
 })
 
+describe('LigneSuivi — le menu « ⋯ »', () => {
+  it('s’ouvre sans avertissement React, « Arrêter le suivi » en dernier', () => {
+    const erreurs = vi.spyOn(console, 'error')
+    monter({ id: 43 }, {
+      pied: <AnnulerArreterControl etape={{ ...ETAPE, id: 43 }} busyId={null} onAnnuler={vi.fn()} onArreter={vi.fn()} />,
+    })
+    fireEvent.click(bouton(`Plus de gestes pour ${ETAPE.lead_nom}`))
+    const menu = screen.getByRole('group', { name: 'Plus de gestes' })
+    const entrees = within(menu).getAllByRole('button')
+    expect(entrees.at(-1)).toHaveTextContent('Arrêter le suivi')
+    expect(erreurs).not.toHaveBeenCalled()
+    erreurs.mockRestore()
+  })
+})
+
 describe('LigneSuivi — le focus', () => {
   const plus = () => bouton(`Plus de gestes pour ${ETAPE.lead_nom}`)
   const menu = () => screen.queryByRole('group', { name: 'Plus de gestes' })
