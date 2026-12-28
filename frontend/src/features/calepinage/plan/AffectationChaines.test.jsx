@@ -406,6 +406,22 @@ describe('AffectationChaines (CAL234) — le verdict SERVEUR', () => {
     expect(calepinageApi.calepinages.enregistrerEntreeElectrique).not.toHaveBeenCalled()
   })
 
+  it('L94 (V5, ACAL853) — un module remis dans sa propre chaîne : la proposition porte la chaîne entière, inchangée', async () => {
+    const table = [1, 2, 3, 4, 5, 6].map((n) => ({ module: `P#${n}`, pan: 'P', chaine: n > 4 ? 2 : 1, mppt: 1, onduleur: 1, source: 'chaînage' }))
+    const donnees = JSON.parse(JSON.stringify(contratResultat().data))
+    donnees.electrique.affectation = table
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    glisserSur(['P#2'])
+    ;[['chaine', '1'], ['mppt', '1'], ['onduleur', '1']].forEach(([c, v]) => saisir(c, v))
+    fireEvent.click(screen.getByTestId('cal234-affecter'))
+    await waitFor(() => expect(appelsProposition()).not.toHaveLength(0))
+    const parModule = (a, b) => a.module.localeCompare(b.module)
+    expect([...appelsProposition().at(-1)[1].entree_electrique.affectation_manuelle].sort(parModule))
+      .toEqual([1, 2, 3, 4].map((n) => ({ module: `P#${n}`, chaine: 1, mppt: 1, onduleur: 1 })))
+  })
+
   // R3 (visuel lot 7) — numéros stables ≠ rang (pose dont le compteur a grandi) : l'écran renvoie
   // les clés SERVIES telles quelles, jamais un rang recalculé.
   it('modules servis `<pan>#2236…` : la proposition et l’enregistrement portent ces mêmes clés', async () => {
@@ -610,9 +626,11 @@ describe('AffectationChaines (CAL234) — enregistrer et revenir à l’auto', (
     expect(await screen.findByTestId('cal234-enregistre'))
       .toHaveTextContent('Affectation manuelle enregistrée.')
     const [, corps] = calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls.at(-1)
-    expect(corps).toEqual({
-      affectation_manuelle: [{ module: B1, chaine: 2, mppt: 2, onduleur: 1 }],
-    })
+    // L94 (V5) — les chaînes touchées partent ENTIÈRES : la chaîne 2 garde ses autres modules, tels que servis.
+    const touchees = contratResultat().data.electrique.affectation.filter((l) => l.chaine === 2 || l.module === B1)
+    expect(touchees.length).toBeGreaterThan(1)
+    expect(corps.affectation_manuelle.map((l) => l.module)).toEqual(touchees.map((l) => l.module))
+    expect(corps.affectation_manuelle.find((l) => l.module === B1)).toEqual({ module: B1, chaine: 2, mppt: 2, onduleur: 1 })
     expect(screen.getByTestId(`cal234-module-${B1}`))
       .toHaveAttribute('data-source', 'affectation manuelle')
   })

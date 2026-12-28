@@ -1057,7 +1057,7 @@ def _verdicts_tension(chaines, onduleur, fenetre, alertes, verdicts=None):
     if not chaines:
         return []
     plus_longue = max(chaines, key=lambda c: c.nb_modules)
-    plus_courte = min(chaines, key=lambda c: c.nb_modules)
+    plus_courte = min(chaines, key=lambda c: c.vmp_chaud_v)  # à chaud : la tension la plus basse (deux poses)
 
     # Chaque contrôle ne s'évalue QUE si sa borne est publiée : comparer une
     # tension de chaîne à un « 0 V » de fiche muette rendrait un verdict

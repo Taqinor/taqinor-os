@@ -169,6 +169,15 @@ export function jupePorteOmbre(opts: OptsPresentation, jeu: JeuPanneau): boolean
   return jeu !== 'presentation' || presentationClient(opts);
 }
 
+/** L94 (Q2, L93G-27) — un arbre ou un immeuble voisin, volume de travail à demi transparent, flottait dans le ciel de la vue client de
+ *  l'ERP : son pied est au sol, que le décor ne montre pas. Il n'y est plus dessiné (le décor a ses arbres), mais son ombre reste sur le
+ *  toit. Atelier et lien de confiance (qui a un sol) : inchangés. */
+export function voisinDansLeDecor(mesh: THREE.Mesh, opts: OptsPresentation, jeu: JeuPanneau): void {
+  if (jupePorteOmbre(opts, jeu)) return;
+  Object.assign(mesh.material as THREE.Material, { colorWrite: false, depthWrite: false });
+  mesh.name = 'voisin-ombre-seule';
+}
+
 /** ACAL1837 — la crête du SOL du décor (`DecorClient.jsx::SolDecor`), en pixels depuis le bas du dessin de la scène : au-dessus, c'est le
  *  ciel, et l'ombre ne s'y peint pas. Le point le plus bas de la colline du fond est à 20/160 de son cadre. Sans décor : aucune borne. */
 export function creteDuSolPx(toile: { bottom: number; height: number }, sol: { top: number; height: number } | null | undefined, hauteurPx: number): number {

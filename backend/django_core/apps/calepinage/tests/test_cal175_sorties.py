@@ -81,6 +81,18 @@ class FormeDuContratTest(SimpleTestCase):
                         return_value=({}, [module])):
             self.assertIs(vue_sorties.inventaire_des_sorties(FauxCalepinage())['dxf_porte_les_chaines'], True)
 
+    def test_acal1834_la_liste_dit_quand_le_plan_de_pose_n_a_que_des_points(self):
+        """Cotes de module inconnues : le plan existe, ses panneaux n'y sont que des points."""
+        import copy
+
+        sans_cotes = copy.deepcopy(LAYOUT)
+        sans_cotes.pop('modules', None)
+        sans_cotes['panelWatt'] = 123
+        self.assertIs(self.reponse['plan_pose_en_points'], False)
+        self.assertIs(vue_sorties.inventaire_des_sorties(
+            FauxCalepinage(roof_layout=sans_cotes))['plan_pose_en_points'], True)
+        self.assertIs(vue_sorties.inventaire_des_sorties(FauxCalepinage(roof_layout={}))['plan_pose_en_points'], False)
+
     def test_lot70_acal2154_la_liste_dit_pourquoi_le_dxf_ne_porte_pas_les_chaines(self):
         self.assertEqual(self.reponse['dxf_sans_chaines_cause'], 'sans_affectation')  # enregistré, aucune affectation
         module = {'module': 'P1#1', 'chaine': 'S1'}
@@ -149,6 +161,10 @@ class FormeDuContratTest(SimpleTestCase):
         attendues = [s['endpoint'] for s in CONTRAT['exemple']['sorties']]
         self.assertEqual([s['endpoint'] for s in self.reponse['sorties']],
                          attendues)
+
+    def test_acal1307_seul_le_dxf_sert_une_image_d_apercu_celle_du_contrat(self):
+        self.assertEqual([s['apercu'] for s in self.reponse['sorties']],
+                         [s['apercu'] for s in CONTRAT['exemple']['sorties']])
 
     def test_le_png_est_produit_par_le_navigateur(self):
         png = [s for s in self.reponse['sorties']

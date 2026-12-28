@@ -167,18 +167,8 @@ def _bloc_horaire_deja_a_jour(devis, kwc, cle='etude_horaire'):
     if not isinstance(bloc, dict) or not kwc:
         return False
     try:
-        from apps.ventes.quote_engine.pricing import _HORAIRE_TOLERANCE_KWC
-        kwc_bloc = float(bloc.get('kwc') or 0)
-        if kwc_bloc <= 0:
-            return False
-        if abs(kwc_bloc - float(kwc)) / float(kwc) > _HORAIRE_TOLERANCE_KWC:
-            return False
-        from apps.ventes.horaire.batterie_lignes import capacite_batterie_du_devis
-        actuelle = capacite_batterie_du_devis(devis)
-        rangee = bloc.get('batterie_kwh_utile')
-        if (actuelle is None) != (rangee is None):
-            return False
-        if actuelle is not None and abs(float(actuelle) - float(rangee)) > 0.05:
+        from apps.ventes.horaire.etude_du_rendu import bloc_de_cette_composition
+        if not bloc_de_cette_composition(devis, bloc, kwc):
             return False
         from apps.ventes.domain.entrees import empreinte_entrees_du_devis
         empreinte = empreinte_entrees_du_devis(devis)

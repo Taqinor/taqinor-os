@@ -382,12 +382,12 @@ describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)',
     const { publierLecturePret, perimerLecturePret } = await import('../../commun/lecturePretAEnvoyer')
     const controle = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'exemple_points').controle
     const onDevis = vi.fn()
-    const monter = (permissions) => render(
+    const monter = (permissions, expert = false) => render(
       <Provider store={configureStore({ reducer: { auth: (s = { role: 'commercial', permissions }) => s } })}>
         <MemoryRouter initialEntries={['/calepinage/7']}>
           <Routes>
             <Route path="/calepinage/:id" element={(
-              <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} onDevis={onDevis} />
+              <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" expert={expert} onExpert={() => {}} onDevis={onDevis} />
             )} />
           </Routes>
         </MemoryRouter>
@@ -405,11 +405,13 @@ describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)',
       monter(['calepinage_voir', 'calepinage_gerer', 'calepinage_approuver'])
       expect(screen.getByTestId('cal-generer-devis-haut').disabled).toBe(false)
       const raison = screen.getByTestId('cal-devis-bloque-avant-haut') // Q1 — la raison reste dite, avec le lien vers le point
-      expect([raison.textContent, Boolean(raison.compareDocumentPosition(screen.getByRole('button', { name: 'Guidé' })) & 4)]).toEqual([`Devis bloqué : ${controle.libelle}.`, true]) // ACAL2181 — à gauche de la bascule, qui ne bouge plus
-      expect(within(raison).getByRole('link', { name: controle.libelle }).getAttribute('href')).toContain(`onglet=${controle.points[0].cible.onglet}`)
-      // L93 (ACAL1835, ACAL1312) — tablette : deux mots, le même lien, la phrase entière pour un lecteur d'écran.
+      expect([raison.textContent, raison.previousElementSibling.className]).toEqual([`Devis bloqué : ${controle.libelle}.`, 'cal-barre-espace']) // ACAL2181, L94 (W3) — dans l'espace libre, à gauche de TOUS les boutons : aucun ne bouge
+      // L94 (Y1, ACAL1286) — guidé, au bureau : aucune commande de plus que la maquette (35) ; l'étape est dans le rail. En Expert, le lien.
+      expect(within(raison).queryByRole('link')).toBeNull(); cleanup(); monter(['calepinage_voir', 'calepinage_gerer', 'calepinage_approuver'], true)
+      expect(within(screen.getByTestId('cal-devis-bloque-avant-haut')).getByRole('link', { name: controle.libelle }).getAttribute('href')).toContain(`onglet=${controle.points[0].cible.onglet}`)
+      // L93K (ACAL1835, ACAL1312) — tablette : deux mots, un TEXTE (22 commandes au plus) ; le lien vers le réglage est dans « Plus ».
       cleanup(); vi.stubGlobal('matchMedia', (q) => ({ matches: q.includes('coarse'), media: q, addEventListener: () => {}, removeEventListener: () => {} })); monter(['calepinage_voir', 'calepinage_gerer'])
-      expect([screen.getByTestId('cal-devis-bloque-avant-haut').textContent, screen.getByRole('link', { name: `Devis bloqué : ${controle.libelle}.` }).textContent]).toEqual(['Devis bloqué', 'Devis bloqué']); vi.unstubAllGlobals()
+      expect([screen.getByTestId('cal-devis-bloque-avant-haut').textContent, screen.getByTestId('cal-devis-bloque-avant-haut').querySelector('a'), screen.getByRole('link', { name: `À régler : ${controle.libelle}` }).closest('.cal-barre-plus') !== null]).toEqual(['Devis bloqué', null, true]); vi.unstubAllGlobals()
     } finally {
       perimerLecturePret('7', Number.MAX_SAFE_INTEGER)
     }
@@ -749,6 +751,7 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: true }))).toEqual({ id: 3, reference: 'DEV-1' })
     expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: false }))).toBeNull()
     expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: null }))).toBeNull()
+    expect(['brouillon', 'envoye'].map((statut) => devisAJourDuContexte(ctx({ id: 3, statut, a_jour: false }), true)?.id)).toEqual([3, 3]) // L93J-3, L93F-13
     expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'envoye', a_jour: true }))).toBeNull()
     expect(devisAJourDuContexte(ctx(null))).toBeNull()
   })

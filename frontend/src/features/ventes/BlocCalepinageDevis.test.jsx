@@ -110,6 +110,12 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
     expect(screen.queryByTestId('cal-badge-a-rejouer')).toBeNull()
   })
 
+  it('ACAL2148 — l’éditeur dit que l’option avec batterie vient du calcul du devis', async () => {
+    servirContrat('exemple_partiel')
+    rendre()
+    expect((await screen.findByTestId('cal-devis-origine-batterie')).textContent).toBe(bloc('exemple_partiel').origine_batterie)
+  })
+
   it('devis SANS calepinage : AUCUN bloc (pas un bloc vide)', async () => {
     servirContrat('exemple_vide')
 

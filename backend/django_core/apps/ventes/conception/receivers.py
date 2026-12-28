@@ -254,18 +254,20 @@ def _pose_servie(company, lead_id, calepinage_id, empreinte_pose, lead=None):
 
 
 def _bilan_a_suivre(conception, company, calepinage_id):
-    """D-ACAL-324 — l'étude SANS batterie de cette conception résidentielle a-t-elle lu un autre
-    bilan que celui de la simulation à jour du calepinage ? Lecture seule."""
-    from apps.ventes.horaire.bilan_sans_batterie import trace_a_jour
-    from apps.ventes.selectors_calepinage import bilan_sans_batterie_de_la_pose
+    """D-ACAL-324, L93F-22 — l'étude de cette conception résidentielle, sans ou avec batterie, a-t-elle
+    lu un autre bilan que celui de la simulation à jour du calepinage ? Lecture seule."""
+    from apps.ventes.horaire import batterie_servie, bilan_sans_batterie
+    from apps.ventes.selectors_calepinage import bilan_de_la_pose
 
     blocs = getattr(conception, 'blocs', None)
     bloc = blocs.get('etude_horaire') if isinstance(blocs, dict) else None
     if not calepinage_id or getattr(conception, 'marche', None) != 'residentiel' or not isinstance(bloc, dict) \
-            or not isinstance(bloc.get('annuel'), dict) or bloc.get('batterie_kwh_utile'):
+            or not isinstance(bloc.get('annuel'), dict):
         return False
-    servi = bilan_sans_batterie_de_la_pose(calepinage_id, company)
-    return servi is not None and not servi.get('perime') and not trace_a_jour(bloc, servi)
+    batterie = bool(bloc.get('batterie_kwh_utile'))
+    servi = bilan_de_la_pose(calepinage_id, company, batterie=batterie)
+    a_jour = (batterie_servie if batterie else bilan_sans_batterie).trace_a_jour
+    return servi is not None and not servi.get('perime') and not a_jour(bloc, servi)
 
 
 def _suivre_le_bilan_de_la_pose(relance, lead, company, toit, calepinage_id):

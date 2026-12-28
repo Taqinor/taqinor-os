@@ -31,6 +31,15 @@ Vu : la répartition ne bouge pas (chaîne 1 : 7 modules, chaîne 2 : 5), mais l
 Attendu : verdict inchangé, « À compléter : 4 points (électrique) », et aucune chaîne à 1 module. L'utilisateur croit avoir cassé un câblage qui est bon.
 Deux passages, captures `L93F-935-un-module-p1.png`, `L93F-935-un-module-p2.png`.
 
+### L93F-13 — important — un devis tout juste généré est déclaré « ne suit plus la conception », et « Resynchroniser le devis » répond « Rien à changer »
+
+Dossiers 1256 (devis 1023) et 1257 (devis 1024), à moi, front `index-dxBHPzCq.js`. Pose inchangée depuis la génération, simulation à jour, facture d'hiver renseignée (800 MAD).
+Gestes : « Générer le devis », étape Documents, « Resynchroniser le devis ».
+Vu : « 4 points à régler », dont « Devis à jour de la conception — Le devis ne suit plus la conception ». Après le clic : « Rien à changer : le devis porte déjà cette conception. Rien n'a été écrit. » Le point reste, le bouton aussi. Les deux phrases se contredisent sur le même écran et aucun geste ne règle le point.
+Cause lue à l'API (`pret-a-envoyer/`) : « L'économie annuelle n'est pas la même : 5 814 MAD par an au devis, 5 550 pour la conception du calepinage. » L'écran ne montre pas ces deux nombres.
+Attendu : la même économie au devis et au calepinage dès la génération ; sinon, un bouton qui corrige l'écart, et les deux nombres écrits.
+Trois lectures, deux dossiers. Captures `L93F-13-1256-p1-apres.png`, `L93F-13-1257-p2-apres.png`, `L93F-13-1256-p2-apres.png`.
+
 ## Témoin : un brouillon dont la ligne suit la pose se met à jour normalement (dossier 1225, devis 1016)
 
 | Passage | En-tête avant | Aperçu | Après confirmation (200) |
@@ -61,6 +70,20 @@ Captures `L93F-935-temoin-p1-confirme`, `L93F-935-temoin-p2-avant`.
 | 3. Jamais « indéterminé » ni « conforme » | TENUE | Aucun des deux mots au cadre ni au résumé, quatre lectures. |
 | 4. Mot « Bloquant : N » | NON JOUÉE au cadre | Au résumé, « Bloquant » s'affiche sans nombre (L93F-8). Le « fini quand » ne porte que sur « À compléter ». |
 
-Joué sur mon dossier 1225 ; le calepinage 1 de REV-F1, nommé par la tâche, n'a pas été rejoué.
+## Second passage : la « Preuve en direct » (front `index-dxBHPzCq.js`, tête `ec0893716c`, 28/12/2026, de 09:30 à 10:20 UTC)
 
-COCHABLE : OUI
+REV-F1 n'existe pas dans la copie d'essai (« REV-F1 », « REV F1 », « REV-F », « REVF1 » : 0 résultat).
+Équivalent à moi, même description : 1253, 8 modules, sans matériel choisi, et ses copies 1255, 1256, 1257. PVGIS en panne : simulation faite sur un fichier météo synthétique déposé au calepinage.
+
+| Clause | Verdict | Mesure |
+|---|---|---|
+| 5. Après « Générer le devis », le cadre et le résumé de l'affectation disent la même phrase | NON TENUE à la lettre | Cadre : « À compléter : 3 points (toutes les étapes) » (1256, devis 1023 ; 1257, devis 1024). Résumé : « Verdict du serveur : À compléter : 2 points (électrique) » (1256, 1257). Mêmes mots, deux nombres, chacun avec ce qu'il compte : c'est ce que D-ACAL-378 a voulu. |
+| 6. Jamais « indéterminé » ni « conforme » | TENUE | Aucun des deux mots au cadre ni au résumé, 1256 et 1257. |
+| 4 (reprise). « Bloquant : N » | TENUE | 1253, mise à la terre non justifiée, « Générer le devis » refusé. Écran : « Bloquant : 1 point du dossier ». Résumé : « Verdict du serveur : Bloquant : 1 point du dossier (électrique) ». Deux passages. |
+
+Captures `L93F-935-copie1256-cadre`, `-resume`, `L93F-935-copie1257-cadre`, `-resume`, `L93F-935-revf1-bloque-p1-resume`, `-p2-resume`.
+À vérifier : au premier affichage, le résumé de 1256 et de 1257 a dit « Le compte des points à régler n'a pas pu être lu — Réessayer » ; un clic sur « Réessayer » a donné le compte. Serveur lent à ce moment-là.
+
+Texte de preuve proposé : « Preuve en direct : un calepinage de 8 modules sans matériel choisi : après « Générer le devis », le cadre dit « À compléter : N points (toutes les étapes) » et le résumé de l'affectation « À compléter : M points (électrique) » ; mêmes mots, chaque nombre nomme ce qu'il compte (D-ACAL-378). » Joué tel quel : tenu.
+
+COCHABLE : NON — BLOQUÉE HORS CODE : la preuve demande « la même phrase », D-ACAL-378 veut deux comptes nommés ; texte ci-dessus à faire trancher, aucun code à changer.

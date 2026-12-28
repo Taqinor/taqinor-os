@@ -6,7 +6,7 @@ import ventesApi from '../../api/ventesApi'
 import { devisInsere, devisPatched } from './store/ventesSlice'
 import { Button, Card, EmptyState, Spinner, StatusPill } from '../../ui'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
-import { formatDate, formatMAD } from '../../lib/format'
+import { formatDate, formatMAD, formatNumber } from '../../lib/format'
 import { libelleStatutDevis } from './devisStatuts'
 import EnteteVentes from './EnteteVentes'
 import BandeauExemple from '../onboarding/priseEnMain/BandeauExemple'
@@ -35,6 +35,10 @@ function LigneTotal({ libelle, valeur, fort = false, figure }) {
     </div>
   )
 }
+
+const phraseProductions = ({ unique, sans, avec }) => (unique != null
+  ? `${formatNumber(unique, { decimals: 0 })} kWh par an`
+  : `${formatNumber(sans, { decimals: 0 })} kWh par an sans batterie, ${formatNumber(avec, { decimals: 0 })} avec`)
 
 function LignesDuDevis({ lignes }) {
   if (!lignes.length) {
@@ -121,6 +125,16 @@ function FicheContenu({ d }) {
         </div>
         {calepinage?.non_reprise && (
           <p className="mt-2 text-sm text-warning-text" data-testid="calepinage-non-reprise">{calepinage.non_reprise}</p>
+        )}
+        {/* L93F-16 — Résultats envoie ici « pour voir sa production » : celle du PDF, servie telle quelle. */}
+        {calepinage?.productions && (
+          <p className="mt-2 text-sm text-foreground" data-testid="devis-production">
+            Production estimée : {phraseProductions(calepinage.productions)}
+          </p>
+        )}
+        {/* ACAL2148 — l'option « avec » garde le calcul du devis : dit à l'équipe, jamais au client. */}
+        {calepinage?.origine_batterie && (
+          <p className="mt-2 text-sm text-muted-foreground" data-testid="calepinage-origine-batterie">{calepinage.origine_batterie}</p>
         )}
       </EnteteVentes>
 

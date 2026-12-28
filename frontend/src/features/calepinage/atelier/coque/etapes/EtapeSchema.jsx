@@ -11,7 +11,7 @@ import { phraseRaccordement } from '../../../electrique/resumeRaccordement'
 import { lienManque } from '../../../production/lienManque'
 import { MotifsSchema, PlancheSchema, SchemaEnBlocs } from '../../../SchemaUnifilairePanel'
 import {
-  avecTensionsFroides, lignesCartouche, lignesLegende, motifDuRefusDxf, nomFichierSchema, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
+  avecRoles, avecTensionsFroides, lignesCartouche, lignesLegende, motifDuRefusDxf, nomFichierSchema, phraseCoteReseau, planDepuisDocument, planSchemaEnBlocs,
 } from '../../../SchemaUnifilairePanel.helpers'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
@@ -176,7 +176,7 @@ export default function EtapeSchema({ calepinageId: id }) {
   // sert ; sinon (serveur plus ancien) le plan composé des deux réponses, comme avant.
   const doc = schema?.schema_electrique ?? null
   const planDoc = planDepuisDocument(doc, schema?.edition?.libelles)
-  const plan = avecTensionsFroides(planDoc ?? (balisage ? planSchemaEnBlocs(schema, resultat) : null),
+  const plan = avecTensionsFroides(avecRoles(planDoc ?? (balisage ? planSchemaEnBlocs(schema, resultat) : null)),
     evaluation?.chaines, planDoc ? 'chaine_affichee' : 'chaine')
   const motifCoteReseau = doc?.cote_reseau?.etat === 'a_calculer' ? doc.cote_reseau.motif : null
   const enBlocs = Boolean(plan) && !detaille

@@ -27,7 +27,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 vi.mock('../documents/premierePagePdf', () => ({ default: async () => 'data:image/png;base64,CCCC' }))
 import calepinageApi from '../../../api/calepinageApi'
 import { phraseSansTrou } from './phraseServie'
-import { insecable } from '../atelier/contexteAtelier'
+import { cleVerrouDevis, insecable, poserIssueDevis } from '../atelier/contexteAtelier'
 import PretAEnvoyer from './PretAEnvoyer'
 import GroupesPretAEnvoyer, { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
@@ -35,6 +35,7 @@ import RailGuide from './RailGuide'
 import { ContexteDevisSigne } from './devisSigne'
 import ApercuMaterielDevis from './ApercuMaterielDevis'
 import ColonneDocuments from '../documents/ColonneDocuments'
+import { cartesGuide } from '../documents/cartesGuide'
 import { LIBELLE_LECTURE_PRET, publierLecturePret, signalerPoseDifferente } from './lecturePretAEnvoyer'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
@@ -893,6 +894,14 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     expect(bouton).not.toHaveTextContent(/Régler dans/)
     await userEvent.click(bouton)
     expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/205?onglet=documents')
+    // L94 (L93F-6) — le bouton du devis est verrouillé : la ligne dit la même raison ; verrou levé, elle se tait.
+    const ligne = screen.getByTestId('cal-pret-ligne-un_seul_chiffre')
+    const MOTIF = 'Choisissez d’abord une variante retenue.'
+    expect(ligne).not.toHaveTextContent(MOTIF)
+    act(() => poserIssueDevis(cleVerrouDevis(205), { motif: MOTIF }))
+    expect(ligne).toHaveTextContent(MOTIF)
+    act(() => poserIssueDevis(cleVerrouDevis(205), null))
+    expect(ligne).not.toHaveTextContent(MOTIF)
   })
 
   it('ACAL864 (20/12) — « Poser les panneaux » servi avec l’étape seule : le bouton est là et ouvre l’étape Panneaux', async () => {
@@ -1741,6 +1750,30 @@ describe('L93 (ACAL1834) — la première page arrive tard ; la ligne à régler
       expect(container.querySelector('.cdoc-carte svg [fill="var(--cal-vignette-chaine-2)"]'), vignette).not.toBeNull()
       unmount()
     }
+  })
+  const monterCartes = (cartes) => render(<MemoryRouter><ColonneDocuments calepinageId={9204} cartes={cartes} enCoursDe={() => false} erreursDe={() => []} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+  it('plan de pose dont les panneaux ne sont que des points : jamais « Prêt », la raison dans l’aperçu', () => {
+    const { plan_pose_en_points: enPoints, sorties } = exempleContrat('calepinage', 'calepinage_sorties', 'exemple')
+    expect(enPoints).toBe(false)
+    monterCartes(cartesGuide([], sorties, { planEnPoints: true }))
+    const pastille = screen.getByTestId('cal-docs-pastille-plan_pose')
+    expect([pastille.textContent, pastille.dataset.ton]).toEqual(['Panneaux non dessinés · PDF', 'manque'])
+    expect(screen.getByTestId('cal-docs-telecharger-plan_pose')).toBeEnabled()
+    expect(screen.getByTestId('cal-docs-colonne-apercu')).toHaveTextContent('leurs dimensions ne sont pas enregistrées')
+  })
+  it('ACAL1726 : l’inventaire du plan de pose pas encore lu, l’aperçu attend le plan de pose, jamais le schéma à sa place', () => {
+    const schema = { code: 'plan_cablage', format: 'pdf', disponible: true }
+    monterCartes(cartesGuide([schema], undefined, { sortiesEnLecture: true }))
+    expect(screen.getByTestId('cal-docs-colonne-apercu').dataset.document).toBe('plan_pose')
+    expect(screen.getByTestId('cal-docs-pastille-plan_pose')).toHaveTextContent('Lecture en cours')
+    expect(screen.getByTestId('cal-docs-telecharger-plan_pose')).toBeDisabled()
+    expect(screen.getByTestId('cal-docs-telecharger-schema')).toBeEnabled()
+  })
+  it('ACAL1726 : les vignettes ont les deux couleurs de chaîne du plan imprimé (bleu, orange)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/49-jetons-v2.css`, 'utf8')
+    const jetons = [...css.matchAll(/--cal-vignette-chaine-\d: rgb\(([^)]*)\)/g)].map((m) => m[1].split(/[ ,]+/).join(' '))
+    expect(jetons.slice(0, 2)).toEqual(['36 130 214', '232 125 33']) // les deux premières du schéma imprimé
   })
   it('N5 : le guillemet fermant ne passe jamais seul à la ligne', () => {
     expect(insecable('Le devis passe en « avec batterie » : à relire')).toBe('Le devis passe en «\u00a0avec batterie\u00a0»\u00a0: à relire')

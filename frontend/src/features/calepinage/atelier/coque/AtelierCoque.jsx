@@ -4,6 +4,7 @@ import BuilderOutils from '../BuilderOutils'
 import BuilderPose from '../BuilderPose'
 import BuilderToit from '../BuilderToit'
 import InspecteurBuilder from '../InspecteurBuilder'
+import { useRienAResynchroniser } from '../../commun/lecturePretAEnvoyer'
 import { estAtelierPompage } from '../contexteAtelier'
 import { StatutCarte } from './BandeauxCoque'
 import CoqueAtelier from './CoqueAtelier'
@@ -26,6 +27,7 @@ export default function AtelierCoque({
   const devisLie = contexte?.calepinage?.devis_lie ?? null
   // ACAL351 S-H — devis lié figé (accepté…) : le haut le DIT, et n'offre plus de le resynchroniser (même au Directeur).
   const devisFige = phraseDevisFige(contexte)
+  const rienAResynchroniser = useRienAResynchroniser(calepinageId)
   return (
     <CoqueAtelier
       calepinageId={calepinageId}
@@ -36,7 +38,7 @@ export default function AtelierCoque({
       enregistrement={enregistrement}
       libelleDevis={devisLie ? 'Resynchroniser le devis' : 'Générer le devis'}
       // R41-8 — le brouillon lié porte déjà la pose enregistrée (dit par le serveur) : le haut DIT l'état, sans inviter.
-      devisAJour={lectureSeule ? null : devisAJourDuContexte(contexte)}
+      devisAJour={lectureSeule ? null : devisAJourDuContexte(contexte, rienAResynchroniser)}
       // Lot 69 — un lead agricole : pas de « Générer le devis » en haut (refusé, 409) ; le devis agricole est le bouton de l'atelier.
       devisPossible={!lectureSeule && !devisFige && !estAtelierPompage(contexte)}
       devisFige={devisFige}

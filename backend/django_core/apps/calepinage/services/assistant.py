@@ -777,6 +777,7 @@ def _simulation_stockee(calepinage):
         CLE_SIMULATION, _est_un_nombre, _fiches_modules_du_document, entree_stockee,
         parametres_societe, resoudre_materiel,
     )
+    from .production import avec_noms_distincts
     from .simulation import empreinte_simulation, motif_resultat_a_relancer
 
     stocke = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
@@ -786,7 +787,7 @@ def _simulation_stockee(calepinage):
         return {'simule': False, 'simulation_perimee': False}
     company = getattr(calepinage, 'company', None)
     donnees = dict(entree_stockee(calepinage))
-    document = calepinage.roof_layout
+    document = avec_noms_distincts(calepinage.roof_layout)
     materiel = resoudre_materiel(company, donnees, calepinage=calepinage)
     fiches = (materiel.get('fiches_modules') if 'fiches_modules' in materiel
               else _fiches_modules_du_document(company, document, materiel))

@@ -103,7 +103,8 @@ def _inventaire_des_sorties(calepinage):
     La forme est celle de ``contract_samples/calepinage_sorties.json`` (PACT10).
     """
     from ..services.export_dxf import dxf_porte_les_chaines
-    from ..services.planche import geometrie_de_planche, PlancheRefusee
+    from ..services.planche import coins_du_module, geometrie_de_planche, PlancheRefusee
+    from ..services.planche_mentions import legende_au_centre
 
     base = _base(calepinage)
     motif_dessin = motif_geometrie = None
@@ -126,7 +127,7 @@ def _inventaire_des_sorties(calepinage):
     note_sans_objet = motif_note == MOTIF_POMPAGE_SANS_NOTE
 
     def entree(code, libelle, extension, chemin, disponible, motif,
-               produit_par='serveur', sans_objet=False):
+               produit_par='serveur', sans_objet=False, apercu=None):
         return {
             'code': code,
             'libelle': libelle,
@@ -136,6 +137,8 @@ def _inventaire_des_sorties(calepinage):
             'disponible': bool(disponible),
             'motif_indisponible': None if disponible else motif,
             'sans_objet': bool(sans_objet and not disponible),
+            # ACAL1307 — l'image d'une pièce que le navigateur n'ouvre pas (le DXF), rendue depuis le fichier.
+            'apercu': base + apercu if apercu else None,
         }
 
     dessinable = geometrie is not None
@@ -164,16 +167,16 @@ def _inventaire_des_sorties(calepinage):
                sans_objet=note_sans_objet),
         entree('dxf',
                'Export DXF (calques TOITURE / OBSTACLES / MODULES / COTES)',
-               'dxf', 'export.dxf/', dessinable, motif_geometrie),
+               'dxf', 'export.dxf/', dessinable, motif_geometrie,
+               apercu='export.dxf/apercu.svg/'),
         entree('tableur_xlsx',
                'Modules, chaînes et nomenclature (classeur)', 'xlsx',
                'export.xlsx/', dessinable, motif_geometrie),
         entree('tableur_csv', 'Modules, chaînes et nomenclature (CSV)', 'csv',
                'export.csv/', dessinable, motif_geometrie),
-        # Le rendu 3D n'a pas d'endpoint propre : son URL PRÉSIGNÉE voyage
-        # dans l'agrégat de détail (clé ``image``). Annoncer ici une route
-        # ``image/`` qui n'existe pas serait l'incident PACT10 reproduit.
-        entree('image_3d', 'Rendu 3D de la toiture', 'png', '',
+        # L93K-1834-3 — le rendu 3D se télécharge par la route qui sert ses octets (ACAL200) : sans elle, la ligne
+        # n'avait ni bouton ni raison.
+        entree('image_3d', 'Rendu 3D de la toiture', 'png', 'roof-image/fichier/',
                bool(calepinage.roof_image), SANS_IMAGE),
         entree('pack_technique', 'Dossier technique (pièces fusionnées)',
                'pdf', 'pack-technique/', dessinable and a_resultat,
@@ -196,6 +199,8 @@ def _inventaire_des_sorties(calepinage):
         # Lot 73 (E) — ``chaines_non_calculables`` : la cause nommée et le geste qui la lève, ceux des lignes de
         # chaîne de l'étape Électrique ; ``None`` pour toute autre cause.
         'dxf_sans_chaines_motif': motif_sans_chaines,
+        # ACAL1834 — des modules du plan de pose n'y sont que des points (ni pose ni pas mesurable, ou cotes inconnues).
+        'plan_pose_en_points': legende_au_centre((geometrie or {}).get('pans') or (), coins_du_module)[0],
         'sorties': _selon_la_porte(calepinage, _selon_la_surface(calepinage, sorties)),
     }
 
@@ -441,6 +446,21 @@ class SortiesMixin:
             url_name='export-dxf', permission_classes=[PeutVoirCalepinage])
     def export_dxf(self, request, pk=None):
         """CAL178 — le DXF, pour le bureau d'études."""
+        return self._reponse_dxf(MIME_DXF, 'dxf', lambda octets: octets)
+
+    @extend_schema(responses={(200, MIME_SVG): OpenApiTypes.BINARY,
+                              409: REPONSE_REFUS_ETAT})
+    # headless: appelée via la clé ``apercu`` servie par sorties/ (ACAL1307)
+    @action(detail=True, methods=['get'], url_path=r'export\.dxf/apercu\.svg',
+            url_name='export-dxf-apercu', permission_classes=[PeutVoirCalepinage])
+    def export_dxf_apercu(self, request, pk=None):
+        """ACAL1307 — l'image du MÊME fichier DXF (ses octets relus), sous la même porte."""
+        from ..services.apercu_dxf import svg_du_dxf
+
+        return self._reponse_dxf(MIME_SVG, 'svg', svg_du_dxf)
+
+    def _reponse_dxf(self, mime, extension, rendre):
+        """Le fichier DXF du calepinage, tel quel ou passé à ``rendre`` : une seule porte et une seule écriture."""
         from ..services.export_dxf import affectation_pour_dxf, exporter_dxf
         from ..services.planche import PlancheRefusee, nom_de_fichier
 
@@ -453,8 +473,8 @@ class SortiesMixin:
             return Response({refus.champ or 'roof_layout': str(refus)},
                             status=status.HTTP_409_CONFLICT)
         return reponse_de_fichier(
-            octets, mime=MIME_DXF,
-            nom_fichier=nom_de_fichier(calepinage, 'dxf'))
+            rendre(octets), mime=mime,
+            nom_fichier=nom_de_fichier(calepinage, extension))
 
     @extend_schema(responses={(200, MIME_KML): OpenApiTypes.BINARY,
                               409: REPONSE_REFUS_ETAT})

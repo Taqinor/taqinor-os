@@ -341,6 +341,10 @@ export function estPanTrace(zone) {
   return !(Array.isArray(zone?.vertices) && zone.vertices.length < 3)
 }
 
+/** L93F-11 — une somme de puissances au watt, comme le serveur (`geometrie.py`, trois décimales) : 21,45 + 6,435 donnait
+    27,884999… et « 27,88 » à côté du « 27,89 » de l'en-tête. */
+const auWatt = (kwc) => (kwc === null ? null : Math.round(kwc * 1000) / 1000)
+
 /** `{ panneaux, kwc, toit: {panneaux, kwc}, surfaces: [{kind, id, libelle, modules, kwc}] }`, ou `null` sans document. */
 export function totalPose(layout) {
   if (!layout || typeof layout !== 'object') return null
@@ -357,6 +361,7 @@ export function totalPose(layout) {
     const kwc = posees == null || posees === declare ? Number(zone.geometry.kwc) : NaN
     toit.kwc = toit.kwc === null || !Number.isFinite(kwc) ? null : toit.kwc + kwc
   }
+  toit.kwc = auWatt(toit.kwc)
   const surfaces = (Array.isArray(layout.poseSurfaces) ? layout.poseSurfaces : [])
     .map((s) => {
       const modules = Number(s?.engine?.modules)
@@ -373,7 +378,7 @@ export function totalPose(layout) {
   const kwcs = [toit.kwc, ...surfaces.map((s) => s.kwc)]
   return {
     panneaux: toit.panneaux + surfaces.reduce((n, s) => n + s.modules, 0),
-    kwc: kwcs.some((k) => k === null) ? null : kwcs.reduce((a, k) => a + k, 0),
+    kwc: kwcs.some((k) => k === null) ? null : auWatt(kwcs.reduce((a, k) => a + k, 0)),
     toit,
     surfaces,
   }
