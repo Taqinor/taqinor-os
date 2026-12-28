@@ -5,7 +5,7 @@ Deux lectures la servent sous la même clé, ``production_nature`` :
 * ``GET resultat/`` (:func:`avec_nature`) recompose les entrées du dossier et juge l'empreinte ENTIÈRE à
   l'instant : ``simulation_a_jour`` ou ``simulation_perimee`` ;
 * la LISTE (``lecture_liste.production_servie``) ne recompose rien : ``simulation_perimee`` quand ce qui est
-  rangé contredit la simulation (ou que la dernière ouverture du dossier l'a dite périmée), sinon
+  rangé contredit la simulation (ou que le dernier verdict rangé, ``jugement_simulation``, la dit périmée), sinon
   ``simulation_non_verifiee``. Elle ne dit jamais « à jour ».
 
 Un P50 rangé SANS ``hash_entree`` (ancien format) n'a pas d'empreinte à juger : ``resultat/`` sert alors la

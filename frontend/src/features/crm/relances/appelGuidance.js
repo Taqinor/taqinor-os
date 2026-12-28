@@ -467,7 +467,7 @@ export const OBJECTIONS = Object.freeze([
 // structure QUAND/RÉPONSE/JAMAIS, servies à la famille agricole EN PLUS des
 // trois objections communes. Aucun chiffre au téléphone. Source :
 // `docs/crm/messages_meryem.md` (`#### objection_…`), re-dérivée par le test.
-// ✎ À valider par Reda ; darija à relire (tâche manuelle).
+// ✎ À valider par le fondateur ; darija à relire (tâche manuelle).
 export const OBJECTION_VOL = Object.freeze({
   cle: 'objection_vol',
   titre: 'Le client craint le vol des panneaux',

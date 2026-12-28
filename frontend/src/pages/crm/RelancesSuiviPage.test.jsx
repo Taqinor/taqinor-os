@@ -1125,3 +1125,76 @@ describe('la ligne dans le suivi — la réponse du geste remplace la ligne', ()
     expect(lecturesPeriode()).toBe(avant)
   })
 })
+
+// ── Le « aujourd'hui » du suivi autour de minuit (Casablanca) ───────────────
+describe('RelancesSuiviPage — le jour lu autour de minuit à Casablanca', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([
+    ['hiver, 23 h 30', '2026-01-14T22:30:00Z', '2026-01-14', '2026-01-15'],
+    ['hiver, 0 h 30', '2026-01-14T23:30:00Z', '2026-01-15', '2026-01-16'],
+    ['été, 23 h 30', '2026-08-03T22:30:00Z', '2026-08-03', '2026-08-04'],
+    ['été, 0 h 30', '2026-08-03T23:30:00Z', '2026-08-04', '2026-08-05'],
+  ])('%s : les bornes envoyées partent de ce jour-là', async (_, instant, jour, lendemain) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    mount()
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledWith(
+      expect.objectContaining({ date_fin: jour })))
+    activerOnglet('Demain')
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledWith(
+      expect.objectContaining({ date_debut: lendemain, date_fin: lendemain })))
+  })
+})
+
+// ── Le titre d'un jour, lu juste avant et juste après minuit ────────────────
+describe('RelancesSuiviPage — le titre du jour autour de minuit à Casablanca', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([
+    ['hiver, 23 h 30', '2026-01-14T22:30:00Z', '2026-01-14', 'mercredi 14 janvier'],
+    ['hiver, 0 h 30', '2026-01-14T23:30:00Z', '2026-01-15', 'jeudi 15 janvier'],
+    ['été, 23 h 30', '2026-07-14T22:30:00Z', '2026-07-14', 'mardi 14 juillet'],
+    ['été, 0 h 30', '2026-07-14T23:30:00Z', '2026-07-15', 'mercredi 15 juillet'],
+  ])('%s : le groupe du jour s’intitule comme ce jour', async (_, instant, jour, titre) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: {
+        results: [{ ...ETAPES[0], id: 993, due_date: jour, statut: 'a_faire', overdue: false }],
+        resume: { a_faire: 1, en_retard: 0, fait: 0, sautee: 0, annulee: 0 },
+      },
+    })
+    mount()
+    expect(await screen.findByRole('heading', { level: 3, name: titre })).toBeInTheDocument()
+  })
+})
+
+// ── Les libellés de canal de la mesure et les périodes de l'équipe ──────────
+describe('RelancesSuiviPage — libellés de canal et de période', () => {
+  afterEach(() => { delete crmApi.getMesureCadence })
+
+  it('le tableau « Taux de joint » nomme chaque canal, et garde la clé inconnue telle quelle', async () => {
+    const reponse = reponseContrat('crm', 'mesure_cadence')
+    const base = reponse.data.taux_joint_par_creneau[0]
+    crmApi.getMesureCadence = vi.fn().mockResolvedValue({
+      data: {
+        ...reponse.data,
+        taux_joint_par_creneau: ['appel', 'whatsapp', 'email', 'visite', 'pigeon']
+          .map((canal, i) => ({ ...base, ordre: i + 1, canal })),
+      },
+    })
+    mount()
+    const tableau = await screen.findByTestId('mesure-taux-joint')
+    const colonne = within(tableau).getAllByRole('row').slice(1)
+      .map((rangeeLue) => within(rangeeLue).getAllByRole('cell')[1].textContent)
+    expect(colonne).toEqual(['Appel', 'WhatsApp', 'E-mail', 'Visite', 'pigeon'])
+  })
+
+  it('la vue d’équipe propose 7, 14 et 30 jours, dans cet ordre', async () => {
+    render(<RelancesEquipePanel owner="" />)
+    const periode = await screen.findByRole('radiogroup', { name: 'Période de la vue d\'équipe' })
+    expect(within(periode).getAllByRole('radio').map((r) => r.textContent))
+      .toEqual(['7 jours', '14 jours', '30 jours'])
+  })
+})

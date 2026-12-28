@@ -77,7 +77,7 @@ function Heros({ total, data, nom }) {
   }
   const moyenne = total?.portee === 'annee_moyenne'
   const parKwc = nombre(total?.specific_yield_kwh_kwc)
-    ? `${formatNumber(total.specific_yield_kwh_kwc, { decimals: 0 })} kWh par kWc${moyenne ? ' · année moyenne (P50)' : ''}`
+    ? `${formatNumber(total.specific_yield_kwh_kwc, { decimals: 0 })} kWh par kWc${moyenne ? ' · année moyenne' : ''}`
     : null
   return (
     <div className="cal-res-tuile cal-res-heros" data-tuile="heros">

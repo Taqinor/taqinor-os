@@ -247,8 +247,10 @@
   /* Le téléchargement reste en haut à droite et le texte coule SOUS lui (un vide flottant de 44 px lui garde sa place) : la colonne
      de 44 px réservée sur toute la hauteur coupait chaque phrase à 262 px. Compté avec les avis les plus longs (facteur CO₂ non
      renseigné, chaînes non calculables, simulation absente) : c'est l'avis CO₂ qui coupait la 5ᵉ carte sur une société neuve. */
-  .cdoc-ecran .cdoc-carte { position: relative; gap: 10px; min-height: 0; padding: 5px 8px 5px 8px; }
-  .cdoc-ecran .cdoc-carte .cdoc-vignette { width: 42px; height: auto; aspect-ratio: 66 / 89; }
+  .cdoc-ecran .cdoc-carte { position: relative; gap: 14px; min-height: 0; padding: 5px 8px 5px 13px; }
+  /* Lot 92 — vignette de 66 px (maquette v2) tant que les cartes sont courtes ; un avis servi les allonge : vignette de 42 px, sinon la 5e carte sort du cadre. */
+  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-carte { gap: 10px; padding-left: 8px; }
+  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-vignette { width: 42px; height: auto; aspect-ratio: 66 / 89; }
   .cdoc-ecran .cdoc-carte-texte { display: flow-root; }
   .cdoc-ecran .cdoc-carte-texte::before { content: ''; float: right; padding: 20px; }
   .cdoc-ecran .cdoc-carte > .cdoc-icone { position: absolute; top: 2px; right: 4px; }
@@ -267,6 +269,13 @@
    (aucun autre bloc ne règle ces propriétés sur ces éléments : la cascade ne change pas). */
 /* ACAL2093 — la poignée du BORD GAUCHE du panneau flottant n'existe qu'à la taille tablette (bloc 640 à 1 279 px). */
 .cal-coque .cal-tiroir-poignee[data-bord='gauche'] { display: none; }
+
+/* Lot 91 (P2) — les huit écrans v2 à 1 440 px ont la flèche seule, puis un filet ; le mot reste lu et en info-bulle. */
+@media (min-width: 1280px) {
+  .cal-coque .cal-retour { position: relative; width: 44px; justify-content: center; margin-right: 12px; }
+  .cal-coque .cal-retour::after { content: ''; position: absolute; right: -10px; top: 10px; width: 1px; height: 24px; background: var(--cal-filet); }
+  .cal-coque .cal-retour-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 
 @media (hover: hover) {
   .cal-coque .cal-retour:hover { color: var(--foreground); }
@@ -784,8 +793,8 @@
   .cal-coque .cal-panneau-etape-pied { padding: 12px 20px 18px; }
   /* Tablette.dc.html : le bouton du pied fait 56 px, rayon 15, 16 px graisse 700 (le 52 / 14 / 15 est celui de Main à 1440). */
   .cal-coque .cal-panneau-etape-pied .cal-bouton-or-plein { height: 56px; border-radius: 15px; font-size: 1rem; }
-  .cal-coque .cal-pan-legende { width: 238px; }
-  .cal-coque .cal-pan-lecteur { left: calc(16px + 238px + 12px); gap: 12px; }
+  .cal-coque .cal-pan-legende { width: 238px; } .cal-coque.cal-coque[data-expert='0'][data-etape='panneaux'] .cal-coque-statut #rp9-jeu-reglages { display: none; } /* lot 91 : il se dit au Toit, où l'on dessine un pan */
+  .cal-coque .cal-pan-lecteur { left: calc(16px + 238px + 12px); gap: 12px; } @media (min-width: 1180px) and (min-height: 600px) { .cal-coque[data-avance='0'] .cal-carte-soleil > * { bottom: 24px; } }
   .cal-coque .cal-pan-curseur { width: 190px; }
 
   /* ACAL2093 — Tablette.dc.html : poignée de 28 × 64 px collée au bord gauche du panneau (à 280 px de son haut), rayon
@@ -1834,7 +1843,7 @@
 /* Électrique : la barre de connexion flotte sur la carte (la carte la réserve, cadrageZoneLibre.js) ; le corps du panneau garde en fin de
    défilement la hauteur du pied collé (12 + 56 + 18 + 1 de filet + 12 d'air) : « Comparer avec 1 autre onduleur » n'y reste jamais dessous. */
 @media (min-width: 1024px) and (max-width: 1279px) and (min-height: 600px) {
-  .cal-coque .cal-panneau-etape-corps { padding-bottom: 99px; }
+  .cal-coque .cal-panneau-etape-corps { padding-bottom: 99px; } .cal-coque[data-avance='0'] .cal-carte-soleil > .cal-pan-legende { min-height: 60px; padding: 0 14px; } .cal-coque[data-avance='0'] .cal-carte-soleil > .cal-pan-lecteur { height: 60px; } .cal-coque[data-avance='0'] .cal-pan-lecture { width: 48px; height: 48px; border-radius: 13px; } .cal-coque[data-avance='0'] .cal-pan-curseur { gap: 8px; } .cal-coque[data-avance='0'] .cal-pan-curseur-tete > span { display: none; } .cal-coque[data-avance='0'] .cal-pan-lecteur .cal-segmente { border-radius: 13px; } .cal-coque[data-avance='0'] .cal-pan-lecteur .cal-segmente > button { height: 44px; border-radius: 10px; font-size: 0.875rem; } .cal-coque[data-avance='0'] .cal-pan-heure::-webkit-slider-thumb { width: 18px; height: 18px; } .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { right: calc(var(--cal-libre-droite) + 8px); } .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right .maplibregl-ctrl-group button { width: 46px; height: 48px; }
   /* Panneaux : la puce rend la place du zoom (16 + 74 + 16) ; en sombre « 9 609 kWh » l'allongeait sous lui — elle revient à la ligne. */
   .cal-coque .cal-coque-sur-carte .cal-pan-puce { max-width: calc(100% - 106px); height: auto; min-height: 62px; white-space: normal; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
   .cal-coque .cal-coque-sur-carte .cal-pan-puce > * { flex: 0 1 auto; min-width: 0; } .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur { padding: 0 8px; }
@@ -1941,9 +1950,11 @@
 /* Lot 69 (déplacé de 54-etape-resultats.css : les requêtes de largeur sont ici, garde ACAL1312) — la zone qui défile devient le
    conteneur de hauteur du milieu de Résultats (`100cqh`, voir 54). Cette feuille se charge après la 54 : même cascade. */
 @media (min-width: 1280px) and (min-height: 760px) {
-  .cal-coque[data-expert='0'] .cal-coque-plein:has(> .cal-coque-ecran-hote > .cal-res) { container-type: size; } }
+  .cal-coque[data-expert='0'] .cal-coque-plein:has(> .cal-coque-ecran-hote > .cal-res) { container-type: size; }
+  /* Lot 92 (maquette v2) — la rangée du bas est posée sur le fond, au ras des cartes : ni filet ni marge de côté. */
+  .cal-coque[data-expert='0'] .cal-coque-plein-pied:has(> .cal-res-pied > .cal-res-pied-suppose) { padding: 16px 0 0; border-top: 0; max-height: none; overflow: visible; } }
 /* Lot 90 (B78) — fenêtre basse (1280 × 720) : hors conteneur, `100cqh` valait toute la FENÊTRE (milieu à 434 px) ; tuiles serrées (54), milieu à la hauteur visible. */
-@media (min-width: 1280px) and (max-height: 759px) { .cal-coque[data-expert='0'] .cal-res { gap: 12px; } .cal-coque[data-expert='0'] .cal-res-tuiles { min-height: 0; } .cal-coque[data-expert='0'] .cal-res-tuile { gap: 2px; padding: 10px 18px; } .cal-coque[data-expert='0'] .cal-res-tuile-corps { gap: 8px; } .cal-coque[data-expert='0'] .cal-res-tuile-valeur { font-size: 32px; } .cal-coque[data-expert='0'] .cal-res-heros .cal-res-tuile-valeur { font-size: 42px; } .cal-coque[data-expert='0'] .cal-res-heros-pastilles { padding-top: 4px; } .cal-coque[data-expert='0'] .cal-res-minibarres { bottom: 38px; } .cal-coque[data-expert='0'] .cal-res-milieu.cal-res-milieu { min-height: 232px; grid-template-rows: minmax(clamp(232px, calc(100dvh - 452px), 448px), auto); } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte-mois.cal-res-carte-mois { gap: 4px; padding: 10px 20px 8px; } }
+@media (min-width: 1280px) and (max-height: 759px) { .cal-coque[data-expert='0'] .cal-res { gap: 12px; } .cal-coque[data-expert='0'] .cal-res-tuiles { min-height: 0; } .cal-coque[data-expert='0'] .cal-res-tuile { gap: 2px; padding: 10px 18px; } .cal-coque[data-expert='0'] .cal-res-tuile-corps { gap: 8px; } .cal-coque[data-expert='0'] .cal-res-tuile-valeur { font-size: 32px; } .cal-coque[data-expert='0'] .cal-res-heros .cal-res-tuile-valeur { font-size: 42px; } .cal-coque[data-expert='0'] .cal-res-heros-pastilles { padding-top: 4px; } .cal-coque[data-expert='0'] .cal-res-minibarres { bottom: 38px; } .cal-coque[data-expert='0'] .cal-res-milieu.cal-res-milieu.cal-res-milieu.cal-res-milieu { min-height: 232px; grid-template-rows: minmax(clamp(232px, calc(100dvh - 452px), 448px), auto); } .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte-mois.cal-res-carte-mois { gap: 4px; padding: 10px 20px 8px; } }
 
 /* P101-08 — tablette en hauteur : « Modifications non enregistrées » sur une ligne ne laissait que ~65 px au nom, coupé au milieu
    d'un mot (« Calepina / ge 876 ») ; l'état passe sur deux lignes et rend la place au nom. */
@@ -2835,7 +2846,7 @@
 .cal-client-decor-soleil {
   position: absolute;
   left: 78%;
-  top: 21%;
+  top: max(21%, 118px); /* téléphone : à 118 px, sous la carte du nom, comme la maquette */
   width: clamp(164px, 42%, 300px);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);

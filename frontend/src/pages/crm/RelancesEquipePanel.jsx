@@ -12,6 +12,7 @@ import {
 } from '../../ui/charts'
 import { formatPercent } from '../../lib/format'
 import { cn } from '../../lib/cn'
+import { PERIODES_SUIVI } from '../../features/crm/relances/libellesSuivi'
 
 /* ============================================================================
    SUIVI-ÉQUIPE (fondateur, 29/10/2026) — bloc « Vue d'équipe » de l'écran
@@ -40,11 +41,6 @@ import { cn } from '../../lib/cn'
    un tableau équivalent sous le graphique).
    ========================================================================== */
 
-const PERIODES = [
-  { value: 7, label: '7 jours' },
-  { value: 14, label: '14 jours' },
-  { value: 30, label: '30 jours' },
-]
 const PERIODE_DEFAUT = 14
 
 // Les séries de la barre par commercial, dans l'ORDRE depuis la base. Les
@@ -281,7 +277,7 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner }) {
           </CardDescription>
         </div>
         <Segmented
-          size="sm" options={PERIODES} value={jours} onChange={setJours}
+          size="sm" options={PERIODES_SUIVI} value={jours} onChange={setJours}
           aria-label="Période de la vue d'équipe"
         />
       </CardHeader>

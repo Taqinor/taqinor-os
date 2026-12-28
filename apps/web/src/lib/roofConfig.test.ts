@@ -29,6 +29,9 @@ import {
   styleSansImagerie,
   brancherRepliImagerie,
   STATUT_IMAGERIE_INDISPONIBLE,
+  DUREE_REFUS_IMAGERIE_MS,
+  imagerieDejaRefusee,
+  styleDeDepart,
   themeSombreActif,
   FOND_SANS_IMAGERIE_CLAIR,
   FOND_SANS_IMAGERIE_SOMBRE,
@@ -296,9 +299,9 @@ describe('ACAL508 — d’où vient l’image', () => {
 describe('ACAL2004 — le fond neutre de la carte suit le thème', () => {
   const fond = (s: object) => (s as { layers: { paint: Record<string, string> }[] }).layers[0].paint['background-color'];
   it('clair : le papier chaud d’avant ; sombre : le fond de scène nuit', () => {
-    expect(fond(styleSansImagerie('K'))).toBe(FOND_SANS_IMAGERIE_CLAIR);
-    expect(fond(styleSansImagerie('K', false))).toBe('#e7e5df');
-    expect(fond(styleSansImagerie('K', true))).toBe(FOND_SANS_IMAGERIE_SOMBRE);
+    expect(fond(styleSansImagerie())).toBe(FOND_SANS_IMAGERIE_CLAIR);
+    expect(fond(styleSansImagerie(false))).toBe('#e7e5df');
+    expect(fond(styleSansImagerie(true))).toBe(FOND_SANS_IMAGERIE_SOMBRE);
     expect(FOND_SANS_IMAGERIE_SOMBRE).toBe('#0a0f2a');
   });
   it('la bascule de repli lit le thème au moment où le style est refusé', () => {
@@ -348,6 +351,40 @@ describe('ACAL2004 — le fond neutre de la carte suit le thème', () => {
       observe!();
       expect(peints.at(-1)).toEqual(['fond-sans-imagerie', 'background-color', FOND_SANS_IMAGERIE_CLAIR]);
     } finally { vi.unstubAllGlobals(); }
+  });
+  // L92K-5 (V4) — « une réponse 403 en console à chaque ouverture de l'atelier ».
+  describe('V4 — un refus de clé est retenu une heure', () => {
+    const ouvrir = (status?: number) => {
+      const j = { depart: styleDeDepart({ maptilerKey: 'SECRET' }), statuts: [] as string[], poses: 0 };
+      brancherRepliImagerie<object>({
+        on: (_ev, h) => { if (status && !j.depart.refusee) h({ error: { status, message: `Forbidden (${status}): https://api.maptiler.com/maps/hybrid/style.json?key=SECRET` } }); },
+        once: (_ev, h) => h(), isStyleLoaded: () => false, setStyle: () => { j.poses += 1; },
+      }, (m) => { j.statuts.push(m); }, 'SECRET', j.depart.refusee);
+      return j;
+    };
+    const monter = () => {
+      const range = new Map<string, string>();
+      vi.stubGlobal('localStorage', { getItem: (k: string) => range.get(k) ?? null, setItem: (k: string, v: string) => { range.set(k, v); } });
+      return { range, warn: vi.spyOn(console, 'warn').mockImplementation(() => undefined) };
+    };
+    it('403 : la 1re ouverture demande le style, la 2e part du fond neutre et le dit ; ni polices distantes ni clé écrite', () => {
+      const { range, warn } = monter();
+      try {
+        expect(ouvrir(403).depart).toEqual({ style: maptilerHybridStyleUrl('SECRET'), refusee: false });
+        const seconde = ouvrir();
+        expect(seconde.depart).toEqual({ style: styleSansImagerie(), refusee: true });
+        expect(new Set(seconde.statuts)).toEqual(new Set([STATUT_IMAGERIE_INDISPONIBLE]));
+        expect(JSON.stringify(seconde.depart.style)).not.toMatch(/https?:/);
+        expect(JSON.stringify([...range, warn.mock.calls])).not.toContain('SECRET');
+        // Une autre clé, ou une heure plus tard : l'imagerie est redemandée.
+        expect(imagerieDejaRefusee('AUTRE')).toBe(false);
+        expect(imagerieDejaRefusee('SECRET', Date.now() + DUREE_REFUS_IMAGERIE_MS + 1)).toBe(false);
+      } finally { warn.mockRestore(); vi.unstubAllGlobals(); }
+    });
+    it('une panne (500) n’est pas un refus : rien n’est retenu', () => {
+      const { warn } = monter();
+      try { ouvrir(500); expect(imagerieDejaRefusee('SECRET')).toBe(false); } finally { warn.mockRestore(); vi.unstubAllGlobals(); }
+    });
   });
   // ACAL2107 — clé de tuiles refusée (401 / 403) : la source est retirée au PREMIER refus (plus aucune tuile redemandée
   // aux vues suivantes), le fond neutre la remplace sans `setStyle` (le tracé reste), l'état est dit une seule fois.

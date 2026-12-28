@@ -66,7 +66,9 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-heros::before, .cal-resinc-plafond::before { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(circle at 88% 6%, color-mix(in oklch, var(--cal-action) 36%, transparent), transparent 70%); }
 .cal-res-heros > *, .cal-resinc-plafond > * { position: relative; }
-.cal-res-heros > .cal-res-heros-corps { position: static; justify-content: flex-start; margin-top: 4px; }
+/* Lot 92 (maquette v2) — le chiffre, puis sa phrase 10 px dessous ; les pastilles restent au pied de la carte. */
+.cal-res-heros > .cal-res-heros-corps { position: static; flex: none; justify-content: flex-start; }
+.cal-res-heros .cal-res-heros-corps + .cal-res-tuile-note { margin-top: 4px; }
 .cal-res-heros .cal-res-tuile-label, .cal-res-heros .cal-res-tuile-note,
 .cal-resinc-plafond .cal-res-tuile-label, .cal-resinc-plafond .cal-res-tuile-note { color: var(--color-lune); }
 .cal-res-heros .cal-res-tuile-valeur, .cal-resinc-plafond .cal-res-tuile-valeur {
@@ -89,6 +91,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 /* R41-2 — la colonne de droite garde une rangée de poste (282) + marges (48) + barre de défilement (15) : à 1180 × 820 elle était coupée. */
 .cal-res-milieu { display: grid; grid-template-columns: minmax(0, 760px) minmax(348px, 1fr); gap: 16px; min-height: 448px; }
 .cal-res-milieu .cal-res-carte { padding: 22px 24px 16px; }
+.cal-res-milieu .cal-res-entete > .cal-res-lien { margin-block: -13px; }
 .cal-res-carte-mois { gap: 10px; }
 /* Lot 90 (ACAL2170) — les alertes du résultat (conception refusée, points électriques, rendement…) se lisent à droite du graphique :
    au-dessus, elles poussaient les noms des mois sous le pied. Sans alerte, la colonne n'existe pas (la carte est dans la grille). */
@@ -122,7 +125,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
   background: linear-gradient(180deg, color-mix(in oklch, var(--cal-production) 88%, var(--cal-surface)), var(--cal-production)); }
 .cal-res-mois-paire[aria-pressed='true'] .cal-res-barre { box-shadow: 0 0 0 2px var(--cal-texte-1); border-radius: 7px; }
 .cal-res-point { position: absolute; left: 50%; width: 8px; height: 8px; margin: 0 0 -4px -4px; box-sizing: border-box;
-  border-radius: 50%; background: var(--cal-surface); border: 2px solid var(--cal-consommation); }
+  border-radius: 50%; background: var(--cal-surface); border: 2px solid var(--cal-consommation); z-index: 1; }
 .cal-res-mois-paire[aria-pressed='true'] .cal-res-point { width: 11px; height: 11px; margin: 0 0 -5.5px -5.5px; }
 .cal-res-courbe { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .cal-res-courbe polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -160,15 +163,21 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
      rangées, « Consommation non tracée »…), qui rognait sinon ses propres noms de mois. La colonne de droite ne compte pas dans la
      rangée (`contain: size`) : elle en prend la hauteur et défile. */
   .cal-coque[data-expert='0'] .cal-res-milieu { flex: 0 0 auto; min-height: 260px; max-height: 448px;
+    grid-template-rows: minmax(clamp(260px, calc(100cqh - 228px), 448px), auto); }
+  /* Lot 92 (maquette v2) — 228 px : les tuiles (212) et l'écart (16), le milieu a les 448 px de la maquette à 1440 × 900. Une ligne sur
+     le devis (ce qu'il annonce, l'écart, la version envoyée) garde ses 58 px au-dessus du pied : elle se lit sans défiler. */
+  .cal-coque[data-expert='0'] .cal-res-milieu:has(~ :is([data-zone='production-devis'], [data-testid^='acal1638-'], [data-testid^='acal995-'], [data-testid^='acal2015-'], .cal-res-carte-conception[data-chiffre='deux'])) {
     grid-template-rows: minmax(clamp(260px, calc(100cqh - 286px), 448px), auto); }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte { min-height: 0; overflow-y: auto; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte:not(.cal-res-carte-mois),
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { contain: size; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-alertes:not(:empty) ~ .cal-res-carte { contain: none; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
-  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { min-height: 32px; }
+  /* Lot 92 — 44 px par poste (52 aux deux bouts), la maquette, quand la carte a la place ; jusqu'à 32 px sinon. */
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { flex: 1 0 auto; min-height: 32px; max-height: 44px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste:has(> details[open]) { flex: none; max-height: none; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste[data-poste='soleil'],
-  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste-arrivee { min-height: 36px; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste-arrivee { min-height: 36px; max-height: 52px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-info { padding: 8px 12px; font-size: 12px; }
 }
 /* Lot 90 (B42) — deux bandeaux en haut de l'atelier : la zone tombe à 462 px, et les tuiles (212) plus le plancher du milieu (260)
@@ -195,7 +204,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 
 /* « Du soleil au réseau » : une rangée par poste — nom, piste (restant bleu nuit + cette perte en saumon), pourcentage. */
 .cal-res-postes { display: flex; flex-direction: column; flex: 1; justify-content: center; margin: 0; padding: 0; list-style: none; }
-.cal-res-poste { display: grid; grid-template-columns: 200px minmax(0, 1fr) 58px; align-items: center; gap: 12px;
+.cal-res-poste { display: grid; grid-template-columns: 146px minmax(0, 1fr) 58px; align-items: center; gap: 12px;
   min-height: 44px; color: var(--cal-texte-2); }
 .cal-res-poste[data-poste='soleil'], .cal-res-poste-arrivee { min-height: 52px; color: var(--cal-texte-1); }
 .cal-res-poste[data-poste='soleil'] > span:first-child, .cal-res-poste-arrivee > span:first-child { font-weight: 600; }
@@ -210,6 +219,8 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-poste-nc > summary { cursor: pointer; list-style-position: inside; }
 .cal-res-poste-nc[open] { padding: 6px 0; }
 .cal-res-poste-nc > span { display: block; margin-top: 4px; }
+/* Lot 92 (maquette v2) — le point doré d'un poste dont le réglage est une valeur publiée, pas mesurée. */
+.cal-res-poste-publie { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 4px; vertical-align: middle; background: var(--cal-action); }
 .cal-res-poste-pct { text-align: right; color: var(--cal-texte-2); }
 .cal-res-poste-fort { font-weight: 700; color: var(--cal-texte-1); }
 .cal-res-poste-arrivee { margin-top: 8px; border-top: 1px solid var(--cal-filet); }
@@ -226,14 +237,14 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-pied-ligne:empty { display: none; }
 /* Lot 69 (maquette v2, Resultats.dc.html, pied) — « Ce que ce résultat suppose » : le titre, les pertes servies en pastilles et
    « Voir les sources », sur la carte à gauche du bouton. Pas de pastille pour une perte non servie. */
-.cal-res-pied-suppose { flex: 2 1 0; min-width: 0; min-height: 104px; display: flex; align-items: center; gap: 12px 20px;
-  flex-wrap: wrap; padding: 12px 22px; border-radius: var(--cal-rayon-carte); background: var(--cal-surface);
+.cal-res-pied-suppose { flex: 2 1 0; min-width: 0; min-height: 104px; display: flex; align-items: center; gap: 6px 18px;
+  flex-wrap: wrap; padding: 10px 22px; border-radius: var(--cal-rayon-carte); background: var(--cal-surface);
   box-shadow: var(--cal-ombre-posee); }
 .cal-res-pied-suppose-titres { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.cal-res-pied-suppose-titre { font: 600 16px var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
+.cal-res-pied-suppose-titre { font: 600 15px var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
 .cal-res-pied-suppose-sous { font-size: 13px; color: var(--cal-texte-2); }
 .cal-res-pied-pastilles { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.cal-res-pied-pastille { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 18px;
+.cal-res-pied-pastille { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 17px;
   font-size: 13px; font-weight: 500; color: var(--cal-texte-1); background: var(--cal-surveiller-fond);
   border: 1px solid var(--cal-surveiller-filet); }
 .cal-res-pied-pastille > span { width: 6px; height: 6px; border-radius: 3px; background: var(--cal-action); }
@@ -242,8 +253,16 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
    texte sur une ligne. Avec la phrase de durée voisine (dossiers à durée omise) le bouton valait 330 × 104 (il passait sur deux lignes
    ou s'étirait à la hauteur de la phrase) : il reste 340 × 52, centré dans la rangée ; la phrase garde sa carte et son texte à côté. */
 .cal-res-pied { align-items: center; }
+/* Lot 92 (maquette v2, D-ACAL-233) — résultat complet en Guidé : la carte « Ce que ce résultat suppose » et le bouton de 330 × 104
+   (rayon 22, 16 px) ; les autres états gardent le gabarit 340 × 52 des étapes. La phrase de durée tient dans la carte. */
+.cal-res-pied-suppose > .cal-res-pied-ligne { flex: 1 0 100%; min-height: 0; padding: 0; background: transparent; box-shadow: none; border-radius: 0; font-size: 12px; line-height: 1.4; }
 .cal-res-pied > .cal-res-cta { flex: none; width: 340px; max-width: 100%; height: 52px; min-height: 52px; white-space: nowrap;
   border-radius: var(--cal-rayon-pile); font-size: 15px; box-shadow: var(--cal-action-ombre); }
+@container cal-pied (max-width: 1239px) { .cal-res-pied-suppose-titres { width: 190px; } }
+@container cal-pied (min-width: 1100px) {
+  .cal-res-pied > .cal-res-pied-suppose ~ .cal-res-cta { align-self: stretch; width: 330px; height: auto; min-height: 104px;
+    border-radius: var(--cal-rayon-carte); font-size: 16px; }
+}
 /* L'action suivante : l'UNIQUE aplat doré de l'écran (52 px, rayon 14, 15 px graisse 700, ombre dorée). */
 .cal-res-cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px;
   padding: 0 22px; border: 0; border-radius: var(--cal-rayon-pile); background: var(--cal-action);

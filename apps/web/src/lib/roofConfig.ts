@@ -238,12 +238,12 @@ export function buildSatelliteStyle(opts: {
 export const STATUT_IMAGERIE_INDISPONIBLE =
   'Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement.';
 
-/** ACAL377 — fond de repli LOCAL : aucune source distante (seules les polices des
- *  étiquettes de mesure, `glyphs`, restent chez MapTiler). Jamais écrit dans le document. */
-export function styleSansImagerie(maptilerKey = '', sombre = false): object {
+/** ACAL377 — fond de repli LOCAL : aucune source distante. L92K-5 (V4) — pas de `glyphs` non plus : les polices venaient du
+ *  fournisseur qui venait de refuser la clé (trois « 403 » de plus en console) ; sans adresse, MapLibre dessine les étiquettes
+ *  avec les polices du poste, ce qu'il faisait déjà après chaque refus. Jamais écrit dans le document. */
+export function styleSansImagerie(sombre = false): object {
   return {
     version: 8,
-    glyphs: `https://api.maptiler.com/fonts/{fontstack}/{range}.pbf?key=${encodeURIComponent(maptilerKey)}`,
     sources: {},
     layers: [{ id: 'fond-sans-imagerie', type: 'background', paint: { 'background-color': sombre ? FOND_SANS_IMAGERIE_SOMBRE : FOND_SANS_IMAGERIE_CLAIR } }],
   };
@@ -253,6 +253,34 @@ export function styleSansImagerie(maptilerKey = '', sombre = false): object {
  *  l'atelier (`--cal-papier` sombre, 49-jetons-v2.css, rgb 10 15 42) — une couleur de TOILE (MapLibre ne lit pas le CSS). */
 export const FOND_SANS_IMAGERIE_CLAIR = '#e7e5df';
 export const FOND_SANS_IMAGERIE_SOMBRE = '#0a0f2a';
+
+/** L92K-5 (V4) — un refus de clé (401 / 403) du style MapTiler est retenu une heure par le navigateur :
+ *  l'atelier rouvert part directement du fond neutre et le dit, au lieu de redemander un style refusé à chaque ouverture.
+ *  Le navigateur écrit lui-même la première erreur réseau en console : seule une demande de moins l'évite. Une panne
+ *  (500, réseau coupé) n'est pas retenue. L'empreinte rangée n'est pas la clé. */
+const CLE_REFUS_IMAGERIE = 'taqinor:imagerie-refusee';
+export const DUREE_REFUS_IMAGERIE_MS = 3_600_000;
+const empreinteCle = (cle: string): string => {
+  let h = 5381;
+  for (let i = 0; i < cle.length; i += 1) h = ((h * 33) ^ cle.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+};
+export function retenirRefusImagerie(maptilerKey: string, maintenant = Date.now()): void {
+  try { localStorage.setItem(CLE_REFUS_IMAGERIE, JSON.stringify({ cle: empreinteCle(maptilerKey), le: maintenant })); } catch { /* stockage indisponible : on redemandera */ }
+}
+export function imagerieDejaRefusee(maptilerKey: string, maintenant = Date.now()): boolean {
+  try {
+    const lu = JSON.parse(localStorage.getItem(CLE_REFUS_IMAGERIE) ?? 'null') as { cle?: string; le?: number } | null;
+    return lu?.cle === empreinteCle(maptilerKey) && typeof lu.le === 'number' && maintenant - lu.le < DUREE_REFUS_IMAGERIE_MS;
+  } catch { return false; }
+}
+
+/** Le style de DÉPART de la carte : l'imagerie, ou le fond neutre quand MapTiler vient de refuser cette clé. */
+export function styleDeDepart(opts: Parameters<typeof buildSatelliteStyle>[0]): { style: string | object; refusee: boolean } {
+  const style = buildSatelliteStyle(opts);
+  const refusee = style === maptilerHybridStyleUrl(opts.maptilerKey) && imagerieDejaRefusee(opts.maptilerKey);
+  return { style: refusee ? styleSansImagerie(themeSombreActif()) : style, refusee };
+}
 
 /** ACAL2004 — le thème sombre de l'ERP (`.dark` sur <html>) ; faux hors navigateur. */
 export function themeSombreActif(): boolean {
@@ -284,8 +312,9 @@ export function brancherRepliImagerie<S>(
   },
   setStatus: (msg: string) => void,
   maptilerKey = '',
+  dejaRefusee = false,
 ): void {
-  let bascule = false;
+  let bascule = dejaRefusee;
   const refusees = new Set<string>();
   let suivi = false;
   const suivreTheme = (): void => {
@@ -301,6 +330,11 @@ export function brancherRepliImagerie<S>(
       }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     }
   };
+  if (dejaRefusee) {
+    setStatus(STATUT_IMAGERIE_INDISPONIBLE);
+    map.once('load', () => setStatus(STATUT_IMAGERIE_INDISPONIBLE));
+    suivreTheme();
+  }
   map.on('error', (e: unknown) => {
     const err = e as { error?: { message?: string; status?: number }; sourceId?: string } | undefined;
     const refus = err?.error?.status === 401 || err?.error?.status === 403;
@@ -319,11 +353,13 @@ export function brancherRepliImagerie<S>(
       suivreTheme();
       return;
     }
-    console.warn('[roof-tool-pro6] erreur carte (non bloquante) :', err?.error?.message ?? e);
+    // Sans l'adresse complète : elle porte la clé (`?key=…`).
+    console.warn('[roof-tool-pro6] erreur carte (non bloquante) :', String(err?.error?.message ?? 'cause inconnue').replace(/\?\S+/g, ''));
     if (bascule || err?.sourceId || map.isStyleLoaded()) return;
     bascule = true;
+    if (refus) retenirRefusImagerie(maptilerKey);
     setStatus(STATUT_IMAGERIE_INDISPONIBLE);
-    map.setStyle(styleSansImagerie(maptilerKey, themeSombreActif()) as S);
+    map.setStyle(styleSansImagerie(themeSombreActif()) as S);
     map.once('load', () => setStatus(STATUT_IMAGERIE_INDISPONIBLE));
     suivreTheme();
   });

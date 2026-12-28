@@ -32,6 +32,9 @@ import calepinageApi from '../../../../api/calepinageApi'
 // serveur : toutes les 2 s, pendant ~4 min (une création chargée a pris 100 s).
 const DELAI_REPRISE_EN_COURS_MS = 2000
 const REPRISES_EN_COURS = 120
+// Lot 92 (P5) — au 3e refus, l'attente est dite : un premier envoi coupé (502) laisse la clé réservée plusieurs minutes.
+const REPRISES_AVANT_DE_LE_DIRE = 2
+const ID_ATTENTE_EN_COURS = 'devis-enregistrement-en-cours'
 
 // T4-X4-013 — la même phrase que le refus du serveur (une seule voix).
 const MESSAGE_DATE_PASSEE = "Cette date est déjà passée : choisissez aujourd'hui ou une date à venir."
@@ -472,15 +475,25 @@ export function usePersistanceDevis(ctx) {
   const creerAtomiqueAvecReprise = (corps, idempotencyKey) => avecRepriseEnCours(
     () => ventesApi.createDevisAtomic(corps, { idempotencyKey }))
   const avecRepriseEnCours = async (appel) => {
-    for (let essai = 0; ; essai += 1) {
-      try {
-        return await appel()
-      } catch (err) {
-        const enCours = err?.response?.status === 409
-          && err.response.data?.code === 'idempotency_en_cours'
-        if (!enCours || essai >= REPRISES_EN_COURS) throw err
-        await new Promise((r) => { setTimeout(r, DELAI_REPRISE_EN_COURS_MS) })
+    let dite = false
+    try {
+      for (let essai = 0; ; essai += 1) {
+        try {
+          return await appel()
+        } catch (err) {
+          const enCours = err?.response?.status === 409
+            && err.response.data?.code === 'idempotency_en_cours'
+          if (!enCours || essai >= REPRISES_EN_COURS) throw err
+          if (!dite && essai >= REPRISES_AVANT_DE_LE_DIRE) {
+            dite = true
+            toast.info('Le serveur est encore en train de traiter votre enregistrement précédent : l’écran réessaie tout seul. '
+              + 'Gardez cette page ouverte, vos saisies y sont toujours.', { id: ID_ATTENTE_EN_COURS, duration: Infinity })
+          }
+          await new Promise((r) => { setTimeout(r, DELAI_REPRISE_EN_COURS_MS) })
+        }
       }
+    } finally {
+      if (dite) toast.dismiss(ID_ATTENTE_EN_COURS)
     }
   }
 

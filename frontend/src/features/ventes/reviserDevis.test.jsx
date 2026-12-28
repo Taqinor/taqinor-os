@@ -130,7 +130,8 @@ describe('QJR533 — reviserEtOuvrir', () => {
       lignes_changees: [],
       non_appliquees: [
         { champ: 'composition', raison: 'Coffret parafoudre maison : ligne hors conception, gardée' },
-        { champ: 'quantite', raison: 'Câble : quantité saisie à la main, gardée' }],
+        { champ: 'quantite', raison: 'Câble : quantité saisie à la main, gardée' },
+        { champ: 'composition', raison: "Main d'oeuvre et pose : gardée, à vérifier : peut faire double avec « Installation »" }],
       simulation_a_relancer: true,
       message_simulation: 'La source météo ne répond pas : la nouvelle version est créée avec les valeurs de référence. '
         + 'Simulation à relancer quand la source répondra.' }
@@ -144,7 +145,9 @@ describe('QJR533 — reviserEtOuvrir', () => {
       expect(title).toBe('DEV-202609-0013 : à vérifier')
       const { container } = render(description)
       expect(screen.getAllByRole('listitem').map((l) => l.textContent))
-        .toEqual([...revision.non_appliquees.map((n) => n.raison), revision.message_simulation])
+        .toEqual([...revision.non_appliquees.slice(0, 2).map((n) => n.raison),
+          "Main d'oeuvre et pose : ligne gardéePeut faire double avec « Installation »", revision.message_simulation])
+      expect(screen.getByText("Main d'oeuvre et pose").tagName).toBe('STRONG') // lot 92 (P8) : la ligne nommée d'abord
       expect(container).not.toHaveTextContent(/composition|quantite/)
       expect(container).not.toHaveTextContent(/lignes? du devis/)
       expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')

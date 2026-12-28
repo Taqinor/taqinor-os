@@ -60,6 +60,7 @@ async function montrerLesChangements(nouveau) {
     confirmLabel: 'Ouvrir la nouvelle version',
     cancelLabel: 'Rester ici',
     destructive: false,
+    longue: true,
   })
 }
 

@@ -249,9 +249,10 @@ export function useCompositionEcran(ctx) {
       // marquer le champ « touché » (ce n'est pas une frappe).
       // T4-V2-007 — et le wattage du panneau des LIGNES posées (une seule
       // puissance de champ à l'écran, jamais le défaut 710 W).
-      const taille = tailleAutoRemplirPompage(apercuPompage?.donnees?.champ, generated, produits)
+      const taille = tailleAutoRemplirPompage(kit, generated, produits)
       if (taille) dispatchSizing({ type: 'REOUVERTURE', devis: taille })
-      setPompageAutoFilled(true)
+      // Lot 92 — le message dit ce qui vient d'être posé, jamais le champ de l'ancien devis.
+      setPompageAutoFilled(taille || true)
       return
     }
     // ACAL1212 — `?lead=` attendu mais pas encore appliqué : le marché affiché est celui d'AVANT le lead

@@ -201,7 +201,7 @@ test('lot 40 : « N à régler » du rail sur une ligne, sans pastille devant (m
     .replace(/\/\*[\s\S]*?\*\//g, ''))
   const decl = feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler').map((r) => declarations(r.corps))
   assert.ok(decl.some((d) => d['white-space'] === 'nowrap'), 'white-space: nowrap attendu')
-  assert.equal(feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler::before').length, 0)
+  assert.equal(feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler::before').length, 0); assert.ok(feuille.some((r) => r.sel === ".cal-coque .cal-rail-etape:not([aria-current='step']):has(.cal-rail-a-regler:not([data-lecture]))::after" && r.corps.includes("content: '!'")) || feuille.some((r) => r.sel.endsWith(".cal-rail-etape:not([aria-current='step']):has(.cal-rail-a-regler:not([data-lecture]))::after") && r.corps.includes("content: '!'"))) // lot 91 (P2) : la pastille « ! » de Documents.dc.html
 })
 
 /* ACAL1280 / D-ACAL-233 — la maquette v2 (Main.dc.html, ToitSombre.dc.html) met la tuile du rail en Hanken Grotesk 12 px, pas en
@@ -1198,7 +1198,7 @@ test('R41-2 : la colonne « Du soleil au réseau » ne descend jamais sous la la
   const pistes = poste['grid-template-columns'].split(/\s+(?![^(]*\))/)
   const gap = px(poste.gap)
   const rangee = pistes.reduce((s, p) => s + (px(p) || 0), 0) + gap * (pistes.length - 1)
-  assert.equal(rangee, 282)
+  assert.equal(rangee, 228) // lot 92 : le nom du poste à 146 px, la maquette v2
   const [, droite] = valeursFeuille(src, '.cal-res-milieu')['grid-template-columns'].split(/\s+(?![^(]*\))/)
   const min = px(/^minmax\((\d+px),/.exec(droite)?.[1])
   assert.ok(min >= rangee + 2 * 24 + 15, `colonne de droite : ${droite}`)

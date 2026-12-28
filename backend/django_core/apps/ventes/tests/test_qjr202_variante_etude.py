@@ -13,6 +13,7 @@ Run:
         apps.ventes.tests.test_qjr202_variante_etude -v 2
 """
 from decimal import Decimal
+from unittest import mock
 
 from rest_framework.test import APIClient, APITestCase
 
@@ -130,3 +131,37 @@ class TestQJR202VarianteEtude(APITestCase):
             panneaux_source,
             (panneaux_source * Decimal('1.2')).quantize(Decimal('1')),
         ])
+
+    # ── Lot 92, U2 (L92K-4, L92K-6) — une coupure ne laisse jamais une variante en trop ──────────────────────
+    def _varier(self, cle='geste-1'):
+        api = APIClient(raise_request_exception=False)
+        api.force_authenticate(self.user)
+        return api.post(f'/api/django/ventes/devis/{self.source.pk}/dupliquer-variante/',
+                        {'scales': [0.8, 1.0, 1.5]}, format='json', HTTP_IDEMPOTENCY_KEY=cle)
+
+    def _creees(self):
+        return list(Devis.objects.exclude(pk=self.source.pk).order_by('pk').values_list('pk', flat=True))
+
+    def test_coupure_pendant_les_etudes_le_meme_envoi_reprend_les_memes_variantes(self):
+        """Processus tué (il ne rend rien : ``_liberer`` muet) ou erreur ordinaire : trois variantes, jamais six."""
+        from core import idempotency
+        for nom, liberer in (('tué', lambda _reservation: None), ('erreur', idempotency._liberer)):
+            with self.subTest(nom):
+                avant = set(self._creees())
+                with mock.patch.object(idempotency, '_liberer', side_effect=liberer), mock.patch(
+                        'apps.ventes.domain.etudes.rafraichir_etudes_du_devis', side_effect=[None, RuntimeError()]):
+                    self.assertEqual(self._varier(nom).status_code, 500)
+                creees = [pk for pk in self._creees() if pk not in avant]
+                self.assertEqual(len(creees), 3)
+                reponse = self._varier(nom)
+                self.assertEqual(reponse.status_code, 201, reponse.data)
+                self.assertEqual([ligne['id'] for ligne in reponse.data], creees)
+                self.assertEqual([ligne['id'] for ligne in self._varier(nom).data], creees)  # rejeu
+                self.assertEqual(set(self._creees()) - avant, set(creees))
+
+    def test_coupure_pendant_la_creation_ne_laisse_aucune_variante(self):
+        with mock.patch('apps.ventes.activity.log_devis_note', side_effect=[None, RuntimeError()]):
+            self.assertEqual(self._varier().status_code, 500)
+        self.assertEqual(self._creees(), [])
+        self.assertEqual(self._varier().status_code, 201)
+        self.assertEqual(len(self._creees()), 3)

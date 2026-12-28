@@ -681,7 +681,7 @@ def inventaire_des_sorties(calepinage):
     les lignes des ``@action`` (``scripts/calepinage_actions_allow.txt``) ne
     bougent pas.
     """
-    from ..services.electrique import une_publication_par_lecture
+    from ..services.publication_unique import une_publication_par_lecture
 
     with une_publication_par_lecture():
         return _inventaire_des_sorties(calepinage)
