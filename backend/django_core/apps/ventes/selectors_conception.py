@@ -918,3 +918,11 @@ def champs_entrees(marche):
     surveille (ALEA68)."""
     from .conception.champs import champs_pour
     return champs_pour(marche)
+
+
+def garde_ce_qui_est_signe(devis):
+    """Relais de l'UNIQUE porte « un devis signé ne change jamais » (``horaire.etude_du_rendu``) pour le calepinage :
+    accepté, avec ou sans signature électronique
+    (``selectors_calepinage.devis_est_signe`` n'est que la signature en ligne)."""
+    from apps.ventes.horaire.etude_du_rendu import garde_ce_qui_est_signe as lire
+    return lire(devis)
