@@ -77,6 +77,7 @@ import BuilderToit from './atelier/BuilderToit'
 import BuilderCarte from './atelier/BuilderCarte'
 import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
 import { creerAnnulerAtelier } from '@roofpro/annulerAtelier' // ACAL1442 (lot 52)
+import { publierPoseModifiee } from './atelier/simulationFraiche'
 import BoutonDevis, {
   MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_RIEN_A_CHANGER, MOTIF_FICHE_NON_LUE,
 } from './BoutonDevis'
@@ -1107,7 +1108,7 @@ describe('Lot 50 — « Resynchroniser le devis » sur un devis à jour', () => 
 /* L93J-3 — le verdict lu à l'ouverture (`a_jour: false`) restait au bouton quand la liste, relue après le calcul, ne demandait plus
    rien : le grand bouton invitait à resynchroniser et répondait « Rien à changer ». */
 describe('L93J-3 — rien à resynchroniser : le bouton n’y invite plus', () => {
-  it('la liste relue suffit ; un point à régler, une liste périmée ou un devis envoyé gardent le bouton', () => {
+  it('la liste relue suffit, devis envoyé compris (L93F-13) ; un point à régler ou une liste périmée gardent le bouton', () => {
     mocks.hasPermission.mockReturnValue(true)
     oublierIssuesDevis()
     const lie = (statut) => ({ ...DETAIL, id: 1256, devis: { ...DETAIL.devis, statut, signe: false } })
@@ -1121,10 +1122,41 @@ describe('L93J-3 — rien à resynchroniser : le bouton n’y invite plus', () =
     lire('ok')
     expect(screen.getByTestId('cal-devis-a-jour')).toHaveTextContent('Devis à jour')
     rerender(ecran('envoye'))
+    expect(screen.getByTestId('cal-devis-a-jour')).toHaveTextContent('Devis à jour')
+    // L93K-3 — le numéro est dit une fois, sans la ligne « Devis lié » en double.
+    expect(screen.getByTestId('cal-bouton-devis').textContent.split(DETAIL.devis.reference)).toHaveLength(2)
+    lire('a_regler')
     expect(invite()).toBe(true)
-    rerender(ecran('brouillon'))
+    expect(screen.getByTestId('cal-devis-lie-lien')).toHaveTextContent(DETAIL.devis.reference)
+    lire('ok')
     act(() => { perimerLecturePret(1256, rangDeLecture()) })
     expect(invite()).toBe(true)
+  })
+
+  it('L93K-2 — « Rien à changer » s’efface dès que la pose change : retouchée à l’écran, ou enregistrée étape Documents démontée', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    oublierIssuesDevis()
+    const inchange = { data: exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_inchange') }
+    const ecran = (scene) => (
+      <MemoryRouter><BoutonDevis calepinageId={1355} detail={{ ...DETAIL, id: 1355, layout_hash: scene,
+        devis: { ...DETAIL.devis, statut: 'envoye', signe: false } }} /></MemoryRouter>)
+    const demander = async () => {
+      calepinageApi.calepinages.apercuResync.mockResolvedValueOnce(inchange)
+      fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+      expect(await screen.findByText(MESSAGE_RIEN_A_CHANGER)).toBeInTheDocument()
+    }
+    const premier = render(ecran('scene-1'))
+    await demander()
+    act(() => { publierPoseModifiee(1355, true) })
+    expect(screen.queryByText(MESSAGE_RIEN_A_CHANGER)).toBeNull()
+    // Le geste enregistre la retouche : le verdict porte sur la scène que la fiche servira ensuite.
+    await demander()
+    act(() => { publierPoseModifiee(1355, false) })
+    premier.rerender(ecran('scene-2'))
+    expect(screen.getByText(MESSAGE_RIEN_A_CHANGER)).toBeInTheDocument()
+    premier.unmount() // l'étape Panneaux : 8 → 5 panneaux, enregistré
+    render(ecran('scene-3'))
+    await waitFor(() => expect(screen.queryByText(MESSAGE_RIEN_A_CHANGER)).toBeNull())
   })
 })
 

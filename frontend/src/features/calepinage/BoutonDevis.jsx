@@ -33,7 +33,7 @@ import {
 } from './refusDevis'
 import usePeutGenererDevis from './usePeutGenererDevis'
 import { amenerDansLaVue } from './atelier/ouvrirChamp'
-import { usePoseModifiee, useSimulationPerimee } from './atelier/simulationFraiche'
+import { poseModifiee, usePoseModifiee, useSimulationPerimee } from './atelier/simulationFraiche'
 import useEstDirecteurSansStore from './useEstDirecteurSansStore'
 import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
@@ -473,6 +473,20 @@ function useIssueRetenue(calepinageId, nom, utilisateurId) {
   return [valeur, poser]
 }
 
+/* L93K-2 — « Rien à changer » ne vaut que pour la pose jugée : scène retouchée, ou enregistrée autrement depuis (même si
+   l'étape Documents était démontée), la phrase s'efface. `sceneAvant` : le geste enregistrait une retouche, la scène jugée
+   est la première empreinte différente que la fiche sert. */
+function useOublierRienAChanger(retour, setRetour, scene, retouchee) {
+  const poser = useEffectEvent((v) => setRetour(v))
+  const effacer = useEffectEvent(() => { if (retour?.inchange) setRetour(null) })
+  useEffect(() => { if (retouchee) effacer() }, [retouchee])
+  useEffect(() => {
+    if (!retour?.inchange || scene == null) return
+    if (retour.scene != null) { if (retour.scene !== scene) poser(null) }
+    else if (retour.sceneAvant != null && retour.sceneAvant !== scene) poser({ ...retour, scene })
+  }, [retour, scene])
+}
+
 /* ACAL2141 — fiche (agrégat) en lecture ou non lue : le bouton ne disparaît pas sans rien dire. Il reste, désactivé,
    avec son motif ; aucun geste n'est deviné (générer, resynchroniser ou rien se décide sur la fiche lue). */
 export const MOTIF_FICHE_NON_LUE = 'Fiche du calepinage non chargée : le devis se génère une fois la fiche chargée.'
@@ -679,16 +693,20 @@ function BoutonDevisCalepinageRendu({
   // resynchronisation reste en lien discret. Faux, inconnu, envoyé ou figé : le bouton d'avant, inchangé.
   const sceneRetoucheeVue = usePoseModifiee(calepinageId)
   const rienAResynchroniser = useRienAResynchroniser(calepinageId) && !devisFige // P95-09 — gelé : la liste ne demande rien, le serveur juge
-  const devisAJour = devisLie?.id != null && (devisLie.id === devisAJourId || rienAResynchroniser) && devisLie.statut === 'brouillon'
+  useOublierRienAChanger(retour, setRetour, sceneEnregistree, sceneRetoucheeVue)
+  // L93F-13 — un devis ENVOYÉ dont la liste entière et à jour ne demande rien : l'état se dit aussi (le geste, lui, demande au serveur).
+  const devisEnvoye = devisLie?.statut === 'envoye'
+  const devisAJour = devisLie?.id != null && (devisEnvoye ? rienAResynchroniser
+    : devisLie.statut === 'brouillon' && (devisLie.id === devisAJourId || rienAResynchroniser))
     && !sceneRetoucheeVue && !enCours && !phaseDevis && !apercuResync && devisEnEcart !== devisLie.id
   // Lot 50 (rejeu 18) — « Resynchroniser le devis » sur un devis À JOUR rejouait côté serveur toute la resynchronisation
   // (`apercu-resync` : le pipeline de la génération, joué puis annulé) pour finir, plus d'une minute après, par « Rien à
   // changer ». Quand la liste « Prêt à envoyer ? » lue EN ENTIER, à jour, ne demande de resynchroniser ni la conception ni
   // le chiffre de production (ACAL1709 : brouillon resté aux règles d'avant), la réponse est connue : dite TOUT DE SUITE,
   // sans requête. Liste pas lue, partielle, à relire, ou qui demande le geste : l'aperçu du serveur, comme avant.
-  const resynchroniserAJour = () => (rienAResynchroniser
+  const resynchroniserAJour = () => (rienAResynchroniser && !devisEnvoye
     ? setRetour({ messages: [], manquantes: [], etatTitre: null, lignes: null, inchange: true,
-      texteInchange: MESSAGE_RIEN_A_CHANGER, devisId: null, suite: null })
+      texteInchange: MESSAGE_RIEN_A_CHANGER, devisId: null, suite: null, scene: sceneEnregistree })
     : apercevoir())
   // ACAL915 (D-ACAL-5) — dès deux surfaces posées, ce que le devis additionne, DIT avant le prix ;
   // ACAL968 (D-ACAL-37) — toit ET champ au sol : une case par surface, toutes cochées à l'ouverture.
@@ -1013,6 +1031,8 @@ function BoutonDevisCalepinageRendu({
     setAvisApercu(avis)
     setApercuFerme(false)
     setDemandeChoix(null)
+    // L93K-2 — la scène que ce verdict jugera : celle de la fiche, ou celle que l'enregistrement va y écrire.
+    const jugee = poseModifiee(calepinageId) ? { sceneAvant: sceneEnregistree } : { scene: sceneEnregistree }
     if (!(await enregistrerDabord({ sansDevis: true }))) return
     if (lirePhaseDevis(calepinageId) != null) poserPhaseDevis(calepinageId, 'envoi')
     const params = selection.surfaces_chiffrees ? { surfaces: selection.surfaces_chiffrees.join(',') } : null
@@ -1028,7 +1048,7 @@ function BoutonDevisCalepinageRendu({
     }
     if (data.inchange) {
       setRetour({ messages: messagesDuServeur(data, ['avertissements']), manquantes: [], etatTitre: null, lignes: null,
-        inchange: true, texteInchange: MESSAGE_RIEN_A_CHANGER, devisId: null, suite: null })
+        inchange: true, texteInchange: MESSAGE_RIEN_A_CHANGER, devisId: null, suite: null, ...jugee })
       return
     }
     setApercuResync(data)
@@ -1130,7 +1150,7 @@ function BoutonDevisCalepinageRendu({
     const lignes = libelleLignesAjoutees(data.lignes_ajoutees)
     // ACAL95 — « Aucun changement » se DIT ; rien n'a bougé, rien à recharger.
     if (data.inchange) {
-      setRetour({ messages, manquantes, etatTitre, lignes: null, inchange: true, devisId: null, suite: null })
+      setRetour({ messages, manquantes, etatTitre, lignes: null, inchange: true, devisId: null, suite: null, scene: sceneEnregistree })
       return
     }
     // P98-06 — le succès se dit, avant tout rechargement.
@@ -1358,7 +1378,8 @@ function BoutonDevisCalepinageRendu({
 
       {/* ACAL1705 — le devis lié se rouvre d'un clic après rechargement : le lien est lu sur
           `Calepinage.devis` (agrégat servi), jamais sur l'état de la séance. */}
-      {devisLie?.reference && (
+      {/* L93K-3 — « Devis à jour · DEV-… » et « Ouvrir le devis » le disent déjà : jamais le numéro deux fois, sur cinq lignes. */}
+      {devisLie?.reference && (!devisAJour || questionEnAttente) && (
         <p className="text-xs text-muted-foreground">
           Devis lié :{' '}
           {devisLie.id ? (
