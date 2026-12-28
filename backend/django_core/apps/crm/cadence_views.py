@@ -27,7 +27,7 @@ from .modeles_message_views import MessageTemplateViewSet  # noqa: F401
 from . import schema_docs as sd
 from .cadence_selectors import STATUTS_SUIVI
 from .controle_suivi import SEGMENTS_ADMIS
-from core.exemple_ouverture import lead_ouvert
+from core.exemple_ouverture import fermee, lead_ouvert
 from .exemple_views import ExempleDansLeSuivi
 from .geste_touche import (
     _parse_rappel, appliquer_report, controler_echeance, controler_fait,
@@ -315,7 +315,11 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         ouvertes), et la réponse porte alors le bloc ``file`` (compteurs
         ``maintenant`` / ``demain`` / ``semaine`` / ``traitees_aujourdhui``,
         ``selectors.file_du_cockpit``) — servi SEULEMENT quand ``scope`` est
-        demandé, dans la même portée (et le même ``owner``) que la liste."""
+        demandé, dans la même portée (et le même ``owner``) que la liste.
+
+        L5S-222 — ``?lead=<id>&scope=all`` porte le MÊME bloc ``file`` : celui
+        de toute la file de l'appelant, pas de la seule fiche (``count`` et
+        ``results`` restent ceux de la fiche)."""
         # CI #997 (fuzz) — ``lead`` / ``owner`` sont des entiers publiés : un
         # « null » levait ValueError dans le filtre (500) ou était ignoré.
         lead_id = entier_param(request, 'lead')
@@ -323,10 +327,13 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         exemples, qs = self.touches_listees(lead_id, owner)
         serializer = self.get_serializer(qs, many=True)
         payload = {'count': qs.count(), 'results': exemples + serializer.data}
-        if not lead_id and 'scope' in request.query_params:
+        if 'scope' in request.query_params:
             from .selectors import file_du_cockpit
-            payload['file'] = file_du_cockpit(
-                request.user.company, request.user, owner=owner)
+            # PEM21 — refermée : la fiche d'exemple que ``?lead=`` ouvre ne se
+            # compte jamais dans la file.
+            with fermee():
+                payload['file'] = file_du_cockpit(
+                    request.user.company, request.user, owner=owner)
         return Response(payload)
 
     @extend_schema(parameters=[sd.param('date_debut', OpenApiTypes.DATE, required=True),
