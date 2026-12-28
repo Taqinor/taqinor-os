@@ -51,6 +51,22 @@ describe('Historique du lead — relu sur une fiche ouverte', () => {
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/crm/leads/1/historique/', { suppressErrorToast: true }))
   })
 
+  it('journal pas encore arrivé : « Chargement », jamais « Aucune activité »', async () => {
+    let livrer
+    api.get.mockImplementation((u) => (u === '/crm/leads/1/historique/'
+      ? new Promise((r) => { livrer = r })
+      : Promise.resolve({ data: [] })))
+    const sansChatter = { id: 1, nom: 'Ali', prenom: 'Ben', stage: 'NEW', is_archived: false }
+    crmApi.getLead.mockResolvedValue({ data: sansChatter })
+    renderEdit(sansChatter)
+    await waitFor(() => expect(appelsHistorique()).toBe(1))
+    expect(screen.queryByText('Aucune activité pour le moment.')).not.toBeInTheDocument()
+    expect(screen.getByText('Chargement du journal…')).toBeInTheDocument()
+    await act(async () => { livrer({ data: [] }) })
+    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(screen.queryByText('Chargement du journal…')).not.toBeInTheDocument()
+  })
+
   it('une entrée apparue côté serveur après l’ouverture se voit au retour de la fenêtre, composer intact', async () => {
     api.get.mockImplementation((u) => Promise.resolve({ data: u === '/crm/leads/1/historique/' ? [ancienne] : [] }))
     renderEdit(leadAvecChatter)

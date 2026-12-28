@@ -123,4 +123,10 @@ describe('ArbreHistorique — journal non lu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(onReessayer).toHaveBeenCalledTimes(1)
   })
+
+  it('lecture pas encore arrivée : « Chargement », jamais « Aucun échange »', () => {
+    render(<ArbreHistorique historique={[]} enCours />)
+    expect(screen.getByText('Chargement du journal…')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun échange enregistré/)).not.toBeInTheDocument()
+  })
 })

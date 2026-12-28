@@ -60,7 +60,8 @@ export function identityRailMock(boutons = []) {
 export async function contextRailTimelineMock() {
   const { default: TimelineTab } = await import('../features/crm/workspace/TimelineTab')
   return { default: (p) => (
-    <TimelineTab state={p.state} historique={p.historique} refreshHistorique={p.refreshHistorique}
+    <TimelineTab state={p.state} historique={p.historique} historiqueEnCours={p.historiqueEnCours}
+      refreshHistorique={p.refreshHistorique}
       composer={p.state.composer} setComposer={(patch) => p.dispatch({ type: 'SET_COMPOSER', patch })}
       resetComposer={() => p.dispatch({ type: 'RESET_COMPOSER' })} />
   ) }
