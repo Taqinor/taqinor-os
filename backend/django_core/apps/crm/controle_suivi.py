@@ -898,6 +898,12 @@ def _par_commercial(periode_tous, en_retard, today, absences, proprietaire,
     return lignes
 
 
+#: L5S-049 — LA phrase qui définit ``cadence_plan.ISSUES_CLIENT_JOINT``, servie
+#: à côté du nombre par le contrôle ET par ``kpi_cadences``.
+DEFINITION_JOINT = (
+    'Un client est « joint » quand il a répondu : issue « joint », '
+    '« intéressé » ou « visite acceptée ».')
+
 #: CADV65 — fenêtres de la cohorte hebdomadaire (conception v4 §7.7) : « joint
 #: en 14 jours », « chiffré en 21 jours » après la création du lead.
 COHORTE_JOINT_JOURS = 14
@@ -1004,6 +1010,7 @@ def controle_vide(raison):
         'resultats': {'visites_planifiees': 0, 'devis_envoyes': 0,
                       'devis_acceptes': 0},
         'cohorte_hebdo': [],
+        'definition_joint': DEFINITION_JOINT,
         'raison': raison,
     }
 
@@ -1205,6 +1212,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         'resultats': _resultats(company, portee, owner, debut),
         # CADV65 — additif : la cohorte hebdomadaire (créés → joints → devis).
         'cohorte_hebdo': _cohorte_hebdo(company, portee, owner, debut),
+        'definition_joint': DEFINITION_JOINT,
         # L5S-043 — servi ; seul ``controle_vide`` porte une raison.
         'raison': None,
     }

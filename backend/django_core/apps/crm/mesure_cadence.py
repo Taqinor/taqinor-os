@@ -37,14 +37,13 @@ import re
 
 from core.exemple_ouverture import lead_ouvert
 
+from .cadence_plan import ISSUES_CLIENT_JOINT
+
 logger = logging.getLogger(__name__)
 
-#: Les issues qui valent « on a eu le client au bout du fil ». Reprises à
-#: l'identique de ``kpi_cadences`` (``selectors.py``) et de la définition de
-#: CAD131 (« issue joint ou intéressé ») : deux KPI qui comptent « joint »
-#: autrement seraient impossibles à confronter. ``visite_acceptee`` en est
-#: volontairement absente pour cette seule raison de comparabilité.
-ISSUES_JOINT = ('joint', 'interesse')
+#: « Joint » se lit dans ``cadence_plan.ISSUES_CLIENT_JOINT`` (D-SUIVI-3,
+#: 27/12/2026), visite acceptée comprise : le même nombre au cockpit, au
+#: contrôle et à la mesure.
 
 #: Les statuts de touche CLOSE PAR UN HUMAIN (CKP3, ``_STATUTS_CLOS_HUMAIN``).
 #: Une annulation MOTEUR (`annulee`) n'a jamais été tentée par personne : la
@@ -125,7 +124,7 @@ def taux_joint_par_creneau(company, *, jours=JOURS_MESURE_DEFAUT):
             'heure': local.hour, 'jour_semaine': local.weekday(),
             'closes': 0, 'joints': 0})
         case['closes'] += 1
-        if issues.get(ligne['id'], '') in ISSUES_JOINT:
+        if issues.get(ligne['id'], '') in ISSUES_CLIENT_JOINT:
             case['joints'] += 1
 
     lignes = []
@@ -483,7 +482,7 @@ def par_segment(company, *, jours=JOURS_MESURE_DEFAUT):
     for ligne in touches.values('id', 'lead_id', 'traite_le'):
         bloc = sortie[segment_du_lead[ligne['lead_id']]]
         bloc['_closes'] += 1
-        if issues.get(ligne['id'], '') in ISSUES_JOINT:
+        if issues.get(ligne['id'], '') in ISSUES_CLIENT_JOINT:
             bloc['_joints'] += 1
             # CIQ518 — les joints par CRÉNEAU (compte, jamais un %).
             if ligne['traite_le'] is not None:
@@ -559,8 +558,8 @@ def courbe_premier_joint(company, *, jours=JOURS_MESURE_DEFAUT):
     Population : les leads créés sur la fenêtre (archivés et miroir Odoo
     écartés, comme ``par_segment``) qui ont AU MOINS UNE touche close par un
     humain de la cadence — c'est le dénominateur (``leads``). Pour chaque lead,
-    le RANG (``ordre``) de sa PREMIÈRE touche jointe (``ISSUES_JOINT``, même
-    définition que ``taux_joint_par_creneau``) ; ``cumul`` / ``cumul_pct`` sont
+    le RANG (``ordre``) de sa PREMIÈRE touche jointe (``ISSUES_CLIENT_JOINT``,
+    même définition que ``taux_joint_par_creneau``) ; ``cumul`` / ``cumul_pct`` sont
     la part des leads déjà joints au plus tard à ce rang. Un lead jamais joint
     reste au dénominateur (``jamais_joints``). ``{}`` sans aucune touche close ;
     seuls les segments ayant au moins un lead figurent (aucun 0 % inventé).
@@ -594,7 +593,7 @@ def courbe_premier_joint(company, *, jours=JOURS_MESURE_DEFAUT):
         bloc['leads'] += 1
         jointes = sorted(
             (t for t in entree['touches']
-             if issues.get(t['id'], '') in ISSUES_JOINT),
+             if issues.get(t['id'], '') in ISSUES_CLIENT_JOINT),
             key=lambda t: (t['traite_le'] is None, t['traite_le'],
                            t['ordre']))
         if not jointes:
@@ -658,8 +657,8 @@ def cohorte_hebdomadaire(company, maintenant=None):
     cusum, limite_h, signal, controle, reperes}`` (``reperes`` = ids des
     ``ExperienceCadence`` datées dans la semaine). Population : leads
     comptés (``q_lead_compte``, CADV2), archivés et miroir Odoo écartés.
-    « Joint » = ``ISSUES_JOINT`` (une seule définition). ``[]`` sans lead mûr.
-    Même instant ⇒ même série."""
+    « Joint » = ``ISSUES_CLIENT_JOINT`` (une seule définition). ``[]`` sans lead
+    mûr. Même instant ⇒ même série."""
     import math
 
     from django.utils import timezone
@@ -691,7 +690,7 @@ def cohorte_hebdomadaire(company, maintenant=None):
     for lead_id, instant in (
             LeadActivity.objects
             .filter(company=company, lead_id__in=ids,
-                    outcome__in=ISSUES_JOINT)
+                    outcome__in=ISSUES_CLIENT_JOINT)
             .order_by('created_at', 'pk')
             .values_list('lead_id', 'created_at')):
         joint_le.setdefault(lead_id, instant)
@@ -839,9 +838,9 @@ def _messages_reactivation(company, *, depuis=None, avant=None):
 
 
 def _reactions_reactivation(company, lead_ids):
-    """``{lead_id: [(instant, nature)]}`` : ``conversation`` (``ISSUES_JOINT``, une
-    seule définition), ``reponse`` (autre issue dite par la personne), ``stop``
-    (opposition cochée), ``bloc`` (« A bloqué »), ``signature`` (passage à Signé)."""
+    """``{lead_id: [(instant, nature)]}`` : ``conversation``
+    (``ISSUES_CLIENT_JOINT``), ``reponse`` (autre issue dite par la personne),
+    ``stop`` (opposition cochée), ``bloc`` (« A bloqué »), ``signature`` (passage à Signé)."""
     from django.db.models import Q
 
     from . import activity, stages
@@ -850,13 +849,13 @@ def _reactions_reactivation(company, lead_ids):
     par_lead = {}
     for lead_id, instant, issue, champ in (
             LeadActivity.objects.filter(company=company, lead_id__in=list(lead_ids))
-            .filter(Q(outcome__in=ISSUES_JOINT + ('rappel', 'refuse', 'visite_acceptee'))
+            .filter(Q(outcome__in=ISSUES_CLIENT_JOINT + ('rappel', 'refuse'))
                     | Q(outcome='non_joint', body__contains=NOTE_A_BLOQUE)
                     | Q(field='ne_plus_contacter', new_value=activity._BOOL_LABELS[True])
                     | Q(field='stage', new_value=stages.STAGE_LABELS[stages.SIGNED]))
             .values_list('lead_id', 'created_at', 'outcome', 'field')):
         nature = ({'ne_plus_contacter': 'stop', 'stage': 'signature'}.get(champ)
-                  or ('conversation' if issue in ISSUES_JOINT else None)
+                  or ('conversation' if issue in ISSUES_CLIENT_JOINT else None)
                   or ('bloc' if issue == 'non_joint' else 'reponse'))
         par_lead.setdefault(lead_id, []).append((instant, nature))
     return par_lead

@@ -259,6 +259,7 @@
       "devis_acceptes": 1
     },
     "raison": null,
+    "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": [
       {
         "semaine": "2026-10-12",
@@ -335,6 +336,7 @@
       "devis_acceptes": 0
     },
     "raison": null,
+    "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": []
   },
   "exemple_alerte": {
@@ -612,6 +614,7 @@
       "devis_acceptes": 1
     },
     "raison": null,
+    "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": [
       {
         "semaine": "2026-10-12",
@@ -687,6 +690,7 @@
       "devis_envoyes": 0,
       "devis_acceptes": 0
     },
+    "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": [],
     "raison": "hors_role"
   },
@@ -703,6 +707,7 @@
     "resultats": "Sur la période et la même portée : visites techniques planifiées, devis passés « envoyé », devis passés « accepté » — trois résultats à lire À CÔTÉ de l'effort, jamais un classement.",
     "erreurs": "400 `{\"erreurs\": {champ: message}}` — `jours` (hors 7/14/30), `owner` (non numérique) ; `owner` entier inconnu ou hors portée : 404, même corps. AGR542 — `segment` (valeur inconnue) : « Segment inconnu : « fellah ». Valeurs admises : residentiel, commercial, industriel, agricole, non_renseigne. »",
     "segment": "AGR503/AGR542 — `?segment=` ∈ residentiel, commercial, industriel, agricole, non_renseigne ; absent = tous les segments (comportement actuel, inchangé). `segment` servi = texte ou null — ÉCHO du paramètre reçu (null quand le paramètre est absent). Le filtre porte sur `crm.Lead.type_installation` du lead de chaque étape (`non_renseigne` = vide) : toutes les listes et tous les compteurs se restreignent aux leads de ce segment ; TOUTES les règles de mesure restent IDENTIQUES (jours ouvrés, reports comptés, même page pour tous les rôles), aucun seuil propre à un segment. Exemple : GET /api/django/crm/relance-etapes/controle/?jours=14&owner=7&segment=agricole.",
+    "definition_joint": "La phrase qui définit « joint » (`controle_suivi.DEFINITION_JOINT`), la même que celle de `kpi-cadences` ; servie aussi sur le contrôle vide.",
     "cohorte_hebdo": "CADV65 (conception v4 §7.7) — une ligne par semaine (lundi local, Africa/Casablanca) de CRÉATION des leads de la portée (archivés écartés, filtre `owner`/`segment` appliqué) sur la fenêtre `periode_jours`, du plus ancien au plus récent ; `[]` sans lead. `crees` = leads créés cette semaine ; `premier_contact_median_h` = médiane en heures entre la création et `first_contacted_at` des seuls leads contactés (`null` si aucun) ; `joints_14j` = leads dont une première issue jointe (`joint`, `interesse`, `visite_acceptee`) est tombée dans les 14 jours suivant la création ; `devis_21j` = leads dont le premier devis a été envoyé dans les 21 jours ; `acceptes` = leads portant au moins un devis accepté. Lecture seule, aucun seuil ni verdict. Producteur : `controle_suivi._cohorte_hebdo` ; affichage en vague 2 (2.13)."
   }
 }
