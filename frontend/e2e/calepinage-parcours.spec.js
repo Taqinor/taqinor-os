@@ -1014,7 +1014,7 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
   await page.setViewportSize({ width: 1440, height: 900 })
   const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L90 Lead'), ville: 'Casablanca' } }), 'lead')
   const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L90 Documents') } }), 'calepinage')
-  await poserToitParApi(page.request, id)
+  await poserToitParApi(page.request, id, { pose: 'portrait' }) // sans pose, le plan n'a que des points et la pièce n'est plus « Prête » (ACAL1834)
   const devis = { id: 987654, reference: 'DEV-2026-0412', statut: 'brouillon', signe: false }
   const quatre = new Set(['verdict_electrique', 'materiel_designe', 'chutes_tension', 'ombrage_chiffre'])
   const controles = CONTROLES_R20.map((x) => (quatre.has(x.code) || x.etat === 'ok' ? x : { ...x, etat: 'ok', valeur_texte: 'Réglé' }))

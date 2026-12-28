@@ -561,7 +561,7 @@ export async function lireJson(res, quoi) {
  *  roof_layout_v2, ses sommets en mètres ramenés en lon/lat sur un toit de Casablanca (même procédé qu'ACAL987, la
  *  limite de 10 hectares d'ACAL2167 tenue). Sans toit, la garde « aucun toit tracé » (CoqueAtelier.jsx) ferme en Guidé
  *  les étapes après le Toit dès que l'outil a démarré. À appeler AVANT d'ouvrir (ou de rouvrir) l'atelier. */
-export async function poserToitParApi(request, calepinageId, { simple = false } = {}) {
+export async function poserToitParApi(request, calepinageId, { simple = false, pose = null } = {}) {
   const CAL = `${API_DJANGO}/calepinage`
   const T = { timeout: 120_000 }
   const contrat = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'backend', 'django_core', 'apps',
@@ -570,6 +570,8 @@ export async function poserToitParApi(request, calepinageId, { simple = false } 
   document.zones = document.zones.map((zone) => ({
     ...zone, vertices: zone.vertices.map(([x, y]) => [-7.5899 + x * 1.08e-5, 33.5732 + y * 9e-6]),
   }))
+  // `pose` : l'orientation des modules, que l'atelier enregistre (ACAL608) et que l'exemple du contrat ne porte pas.
+  if (pose) document.zones.forEach((zone) => { zone.geometry.panelOrientation = pose })
   if (simple) document.poseSurfaces = [] // toit seul : un champ au sol ajoute son entrée « Terrain » à l'étape Toit
   const lu = await lireJson(await request.get(`${CAL}/calepinages/${calepinageId}/layout/`, T), 'layout')
   await lireJson(await request.post(`${CAL}/calepinages/${calepinageId}/layout/`, {
