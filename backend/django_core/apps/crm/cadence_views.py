@@ -557,10 +557,10 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         versionnée reste celle de la réponse. ``owner`` ENTIER mais inconnu
         ou hors portée : 404, même corps (ERR-ENF11-FUZZ-CRM).
 
-        L5S-068 — ``?liste=<clé>&page=<n>`` rend à la place les lignes d'un
-        nombre, 50 à la fois (clé inconnue : 400 qui nomme ``liste``)."""
+        L5S-068 — ``?liste=<clé>&page=<n>`` ajoute dans ``liste`` les lignes
+        d'un nombre, 50 à la fois (clé inconnue : 400 qui nomme ``liste``)."""
         from .controle_listes import (
-            liste_ouverte, ouvrir, parametres_liste)
+            bloc_de_liste, parametres_liste)
         from .controle_suivi import (
             a_des_fiches_a_suivre, controle_suivi, controle_vide,
             entier_ascii, parametre_segment, parametres_controle,
@@ -569,9 +569,11 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         if (not DroitDeLaGrille('crm_voir')().has_permission(request, self)
                 and not a_des_fiches_a_suivre(request.user.company,
                                               request.user)):
-            liste, page, _erreurs = parametres_liste(request.query_params)
-            return Response(controle_vide('hors_role') if liste is None else
-                            liste_ouverte(liste, page, raison='hors_role'))
+            vide = controle_vide('hors_role')
+            cle, page, _erreurs = parametres_liste(request.query_params)
+            if cle is not None:
+                vide['liste'] = bloc_de_liste(cle, page)
+            return Response(vide)
         jours, owner, erreurs = parametres_controle(
             request.user.company, request.user,
             request.query_params.get('jours'),
@@ -582,7 +584,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             request.query_params.get('segment'))
         if erreur_segment:
             erreurs = {**erreurs, 'segment': erreur_segment}
-        liste, page, erreurs_liste = parametres_liste(request.query_params)
+        cle, page, erreurs_liste = parametres_liste(request.query_params)
         erreurs = {**erreurs, **erreurs_liste}
         if erreurs:
             if (list(erreurs) == ['owner']
@@ -594,13 +596,9 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
                 # oracle d'existence). Un texte non numérique reste un 400.
                 raise NotFound({'erreurs': erreurs})
             raise DRFValidationError({'erreurs': erreurs})
-        if liste is not None:
-            return Response(ouvrir(
-                request.user.company, request.user, liste, page,
-                jours=jours, owner=owner, segment=segment))
         return Response(controle_suivi(
             request.user.company, request.user, jours=jours, owner=owner,
-            segment=segment))
+            segment=segment, ouverte=cle and (cle, page)))
 
     def _refus(self, refus):
         """Rend un refus des contrôles de ``geste_touche``."""

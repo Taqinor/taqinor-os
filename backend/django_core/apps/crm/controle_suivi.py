@@ -990,6 +990,7 @@ def controle_vide(raison):
         'cohorte_hebdo': [],
         'definition_joint': DEFINITION_JOINT,
         'raison': raison,
+        'liste': None,
     }
 
 
@@ -1004,7 +1005,7 @@ def a_des_fiches_a_suivre(company, user):
 # ── LA lecture ───────────────────────────────────────────────────────────────
 
 def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
-                   maintenant=None, segment=None, collecte=None):
+                   maintenant=None, segment=None, ouverte=None):
     """Le bloc « Contrôle du suivi » — EXACTEMENT la forme de
     ``contract_samples/controle_suivi.json``.
 
@@ -1014,8 +1015,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     PORTÉE aux leads de ce segment : toutes les listes et tous les compteurs
     en découlent ; aucune règle de mesure ne change. Servi en écho.
     ``maintenant`` (instant aware) est injectable pour les tests ; le JOUR est
-    celui d'Africa/Casablanca. ``collecte`` (L5S-068) : un dictionnaire qui
-    reçoit les listes entières, pour ``controle_listes.ouvrir``."""
+    celui d'Africa/Casablanca. ``ouverte`` (L5S-068, ``(clé, page)``) :
+    la liste derrière un nombre, servie dans ``liste`` (sinon ``None``)."""
     from django.db.models import Q
     from django.utils import timezone
 
@@ -1104,8 +1105,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         verdict['comptes'] = controle_listes.comptes(sorts)
         echus = _standby_echus(standby, today, absences, ouvres)
         froids = controle_listes.mises_au_froid(company, portee_ids, today)
-        if collecte is not None:
-            controle_listes.garder_les_listes(collecte, owner, sorts, {
+        liste = ouverte and controle_listes.page_de_liste(
+            company, ouverte, owner, sorts, {
                 'en_retard': en_retard, 'taches_en_attente': taches,
                 'reports': reports, 'sans_prochaine_etape': sans_etape,
                 'premier_contact_hors_delai': hors_delai,
@@ -1219,4 +1220,6 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         'definition_joint': DEFINITION_JOINT,
         # L5S-043 — servi ; seul ``controle_vide`` porte une raison.
         'raison': None,
+        # L5S-068 — la liste ouverte par ``?liste=``.
+        'liste': liste,
     }

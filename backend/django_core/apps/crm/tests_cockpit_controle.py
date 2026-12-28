@@ -1863,10 +1863,11 @@ class ListeDerriereLeNombreTests(_Base):
         while True:
             resp = self.api.get(URL, {**filtre, 'liste': cle, 'page': page})
             self.assertEqual(resp.status_code, 200, resp.data)
-            self.assertLessEqual(len(resp.data['lignes']), cl.PAR_PAGE)
-            lignes += resp.data['lignes']
-            if len(lignes) >= resp.data['total'] or not resp.data['lignes']:
-                return resp.data['total'], lignes
+            self.assertLessEqual(len(resp.data['liste']['lignes']), cl.PAR_PAGE)
+            bloc = resp.data['liste']
+            lignes += bloc['lignes']
+            if len(lignes) >= bloc['total'] or not bloc['lignes']:
+                return bloc['total'], lignes
             page += 1
 
     def test_chaque_liste_a_autant_de_lignes_que_son_nombre(self):
@@ -1882,12 +1883,11 @@ class ListeDerriereLeNombreTests(_Base):
 
     def test_la_forme_servie_est_celle_du_contrat(self):
         self._jeu()
-        resp = self.api.get(URL, {'liste': 'faites'})
+        bloc = self.api.get(URL, {'liste': 'faites'}).data['liste']
         attendu = CONTRAT['exemple_liste']
-        self.assertEqual(set(resp.data), set(attendu))
-        self.assertEqual(set(resp.data['lignes'][0]),
-                         set(attendu['lignes'][0]))
-        self.assertEqual(len(resp.data['lignes']), cl.PAR_PAGE)
+        self.assertEqual(set(bloc), set(attendu))
+        self.assertEqual(set(bloc['lignes'][0]), set(attendu['lignes'][0]))
+        self.assertEqual(len(bloc['lignes']), cl.PAR_PAGE)
 
     def test_cle_ou_page_inconnue_400_qui_la_nomme(self):
         resp = self.api.get(URL, {'liste': 'inventee'})

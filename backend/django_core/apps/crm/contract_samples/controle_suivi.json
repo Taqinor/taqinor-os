@@ -281,6 +281,7 @@
       "devis_acceptes": 1
     },
     "raison": null,
+    "liste": null,
     "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": [
       {
@@ -372,6 +373,7 @@
       "devis_acceptes": 0
     },
     "raison": null,
+    "liste": null,
     "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": []
   },
@@ -672,6 +674,7 @@
       "devis_acceptes": 1
     },
     "raison": null,
+    "liste": null,
     "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": [
       {
@@ -764,10 +767,11 @@
     },
     "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": [],
-    "raison": "hors_role"
+    "raison": "hors_role",
+    "liste": null
   },
   "exemple_liste": {
-    "liste": "faites",
+    "cle": null,
     "total": 31,
     "page": 1,
     "par_page": 50,
@@ -784,11 +788,10 @@
         "due_date": "2026-09-29",
         "nb_reports": 0
       }
-    ],
-    "raison": null
+    ]
   },
   "notes": {
-    "liste": "L5S-068 — `?liste=<clé>&page=<n>` rend les lignes d'un nombre, 50 à la fois (`par_page`), avec les MÊMES `jours`/`owner`/`segment` et la même portée ; `total` égale le nombre servi sans `?liste=`. Clés : en_retard, taches_en_attente, reports, sans_prochaine_etape, premier_contact_hors_delai, standby_echus, mises_au_froid (lignes de la liste `exceptions` du même nom) ; faites, tentees_sans_joindre, reportees, sautees, retirees, ouvertes (`verdict.comptes`, lignes d'étape de `exemple_liste`, par échéance). Clé inconnue : 400 qui nomme `liste` ; `page` non entière ou < 1 : 400 qui nomme `page`. Hors rôle : liste vide, `raison` = hors_role.",
+    "liste": "L5S-068 — `?liste=<clé>&page=<n>` sert dans `liste` (forme `exemple_liste` ; `null` sans `?liste=`) les lignes d'un nombre, 50 à la fois (`par_page`), avec les MÊMES `jours`/`owner`/`segment` et la même portée ; `total` égale le nombre servi sans `?liste=`. Clés : en_retard, taches_en_attente, reports, sans_prochaine_etape, premier_contact_hors_delai, standby_echus, mises_au_froid (lignes de la liste `exceptions` du même nom) ; faites, tentees_sans_joindre, reportees, sautees, retirees, ouvertes (`verdict.comptes`, lignes d'étape de `exemple_liste`, par échéance). Clé inconnue : 400 qui nomme `liste` ; `page` non entière ou < 1 : 400 qui nomme `page`. Hors rôle : bloc vide, `raison` = hors_role.",
     "hors_role": "L5S-043 : qui n'a ni le droit `crm_voir` ni fiche à suivre (aucun lead actif dont il est responsable) reçoit, en 200 et jamais en 403, `exemple_hors_role` : la forme d'`exemple_vide`, aucune ligne, aucun nom, `premier_contact_heures` et `delai_heures` nuls, et `raison: \"hors_role\"`. Les paramètres ne sont pas lus. Toute autre réponse porte `raison: null`.",
     "retard": "LA règle, écrite une fois : un JOUR COMPTÉ est un jour ouvré de la société (`ouvre`) que n'excuse aucune absence déclarée du responsable du lead. Le retard d'une étape OUVERTE = le nombre de jours comptés STRICTEMENT après son échéance courante, aujourd'hui compris (échéance vendredi, lue lundi, samedi et dimanche non ouvrés → 1). À 0 l'étape n'est pas encore en retard : elle n'est ni dans `exceptions.en_retard`, ni dans `verdict`/`par_type` (non jugée, comme une étape d'aujourd'hui), et la case de son jour est `en_cours`. Une étape CLOSE reste jugée sur son jour : « à temps » = close au plus tard le jour de son échéance (ou excusée : née en retard, ou échue un jour d'absence déclarée), « en retard » = close après. L'ancienneté d'une TÂCHE (`ouverte_depuis_jours`) se compte de la même façon depuis le jour où elle a été posée.",
     "verdict": "`du` = `a_temps` + `en_retard` + `sautees` + `ouvert` : les étapes JUGÉES dont l'échéance tombe sur la période. `en_retard` = closes après leur jour ; `ouvert` = encore à faire ET en retard (au moins un jour compté). `reportees` = parmi ces étapes jugées (`du`), celles dont l'échéance a été repoussée au moins une fois par un geste humain (`nb_reports` ≥ 1) — un fait montré à côté du pourcentage, jamais retranché de lui. `comptes` (L5S-067) : six nombres DISJOINTS dont `total` est la somme — `faites` (closes « fait » avec une issue autre que « Non joint »), `tentees_sans_joindre` (closes « fait », « Non joint »), `reportees` (ouvertes repoussées au moins une fois, échéance d'origine OU courante sur la période), `sautees`, `retirees` (retirées, datées sur la période) et `ouvertes` (encore à faire, jamais reportées, échéance sur la période). À ne pas confondre avec `verdict.reportees` ci-dessus, qui compte parmi les étapes jugées. `a_temps_pct` = `a_temps` / `du` ; `precedent_a_temps_pct` = la même mesure sur la période de même longueur juste avant ; `null` dès qu'un dénominateur est nul.",

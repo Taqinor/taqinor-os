@@ -175,20 +175,10 @@ def parametres_liste(parametres):
     return liste, page, erreurs
 
 
-def liste_ouverte(liste, page, total=0, lignes=(), raison=None):
-    """La forme servie d'une liste (contrat, ``exemple_liste``)."""
-    return {'liste': liste, 'total': total, 'page': page,
-            'par_page': PAR_PAGE, 'lignes': list(lignes), 'raison': raison}
-
-
-def garder_les_listes(collecte, owner, sorts, exceptions):
-    """Range dans ``collecte`` les listes ENTIÈRES du contrôle : ``sorts``
-    (ids d'étapes) et ``exceptions`` (``[(owner_id, ligne)]``, filtrées ici sur
-    ``owner`` comme les listes plafonnées)."""
-    collecte.update(sorts)
-    for nom, lignes in exceptions.items():
-        collecte[nom] = [ligne for proprietaire, ligne in lignes
-                         if owner is None or proprietaire == owner]
+def bloc_de_liste(liste, page, total=0, lignes=()):
+    """Le bloc ``liste`` servi (contrat, ``exemple_liste``)."""
+    return {'cle': liste, 'total': total, 'page': page,
+            'par_page': PAR_PAGE, 'lignes': list(lignes)}
 
 
 def _lignes_d_etapes(company, ids, debut):
@@ -202,15 +192,17 @@ def _lignes_d_etapes(company, ids, debut):
             for etape in etapes[debut:debut + PAR_PAGE]]
 
 
-def ouvrir(company, user, liste, page, **parametres):
-    """La page ``page`` de la liste derrière un nombre du contrôle : la MÊME
-    lecture (filtre, portée, ``jours``/``owner``/``segment``), non plafonnée."""
-    from .controle_suivi import controle_suivi
-
-    collecte = {}
-    controle_suivi(company, user, collecte=collecte, **parametres)
-    trouves = collecte[liste]
+def page_de_liste(company, ouverte, owner, sorts, exceptions):
+    """La page ouverte derrière un nombre : ``ouverte`` = ``(clé, page)`` ;
+    ``sorts`` (ids d'étapes) et ``exceptions`` (``[(owner_id, ligne)]``) sont
+    les lectures MÊMES des nombres, non plafonnées."""
+    liste, page = ouverte
     debut = (page - 1) * PAR_PAGE
-    lignes = (_lignes_d_etapes(company, trouves, debut) if liste in SORTS
-              else trouves[debut:debut + PAR_PAGE])
-    return liste_ouverte(liste, page, len(trouves), lignes)
+    if liste in SORTS:
+        ids = sorts[liste]
+        return bloc_de_liste(liste, page, len(ids),
+                             _lignes_d_etapes(company, ids, debut))
+    lignes = [ligne for proprietaire, ligne in exceptions[liste]
+              if owner is None or proprietaire == owner]
+    return bloc_de_liste(liste, page, len(lignes),
+                         lignes[debut:debut + PAR_PAGE])
