@@ -374,6 +374,21 @@ def etapes_echues_des_leads(lead_ids, company, today):
                 .select_related('lead'))
 
 
+def annoter_echeance_echue(qs, today):
+    """``qs`` (des étapes) avec ``echue_depuis`` : la plus ancienne échéance
+    d'une étape ouverte et ÉCHUE de leur fiche (``None`` sinon), la règle de
+    ``etapes_echues_des_leads`` lue DANS la requête de la liste."""
+    from django.db.models import OuterRef, Subquery
+
+    from .models import RelanceEtape
+
+    echues = RelanceEtape.objects.filter(
+        company_id=OuterRef('company_id'), lead_id=OuterRef('lead_id'),
+        statut=RelanceEtape.Statut.A_FAIRE, due_date__lt=today,
+    ).order_by('due_date')
+    return qs.annotate(echue_depuis=Subquery(echues.values('due_date')[:1]))
+
+
 def etape_datee_avant(etape, instant):
     """L5S-045 — l'étape était-elle datée AVANT ``instant`` ? Sert au recalage
     d'un plan après un report, pour garder l'ordre des étapes entre elles ;
@@ -419,12 +434,14 @@ def jours_de_retard_par_etape(etapes, company, today, *, memo=None):
     }
 
 
-def retard_ouvre_des_fiches(leads, company, today, *, memo=None):
+def retard_ouvre_des_fiches(leads, company, today, *, memo=None, echues=None):
     """L5S-262 — ``{id de fiche: jours ouvrés de retard}`` : depuis la plus
     ancienne échéance dépassée de la fiche (étape ouverte OU date de relance
     posée à la main), LA règle ``_jours_comptes``. 0 si rien n'est dépassé,
     pour une fiche perdue, signée, froide, opposée ou d'une autre société.
-    Les mesures du contrôle restent sur les seules étapes."""
+    Les mesures du contrôle restent sur les seules étapes.
+    ``echues`` : ``{id de fiche: plus ancienne échéance dépassée}`` déjà lue
+    par ``annoter_echeance_echue`` ; sans lui, une requête la lit."""
     from . import stages
 
     company_id = getattr(company, 'pk', company)
@@ -439,9 +456,13 @@ def retard_ouvre_des_fiches(leads, company, today, *, memo=None):
         return retards
     origines = {pk: lead.relance_date for pk, lead in suivies.items()
                 if lead.relance_date and lead.relance_date < today}
-    for etape in etapes_echues_des_leads(suivies, company_id, today):
-        origines[etape.lead_id] = min(
-            etape.due_date, origines.get(etape.lead_id, etape.due_date))
+    if echues is None:
+        echues = {}
+        for etape in etapes_echues_des_leads(suivies, company_id, today):
+            echues[etape.lead_id] = min(
+                etape.due_date, echues.get(etape.lead_id, etape.due_date))
+    for pk in suivies.keys() & echues.keys():
+        origines[pk] = min(echues[pk], origines.get(pk, echues[pk]))
     if not origines:
         return retards
     ouvres, absences = _calendrier_compte(

@@ -334,7 +334,8 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
             payload, rangee = file_suivi.lire_la_file(
                 qs, self.get_serializer, request, exemples)
         else:
-            lignes = self.get_serializer(qs, many=True).data
+            lignes = self.get_serializer(
+                file_suivi.annoter_lignes(qs), many=True).data
             payload = {'count': len(lignes), 'results': exemples + lignes}
         if 'scope' in request.query_params:
             from .selectors import file_du_cockpit
@@ -434,7 +435,8 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
                    'owner': owner, 'statut': statut or None}
         etapes, resume = relance_etapes_periode(
             request.user.company, request.user, **filtres)
-        lignes = self.get_serializer(etapes, many=True).data
+        lignes = self.get_serializer(
+            file_suivi.annoter_lignes(etapes), many=True).data
         return Response({
             'count': len(lignes),
             'date_debut': date_debut.isoformat(),

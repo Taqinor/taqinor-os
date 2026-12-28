@@ -26,8 +26,8 @@ from . import cadence_absence, horaires, schema_docs as sd, stages
 from .cadence_filet import NOTE_RELEVE_POINT_EAU
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
-    anciennete, etape_echue, etapes_en_retard, heure_passee,
-    jours_de_retard_par_etape, retard_ouvre_des_fiches,
+    annoter_echeance_echue, anciennete, etape_echue, etapes_en_retard,
+    heure_passee, jours_de_retard_par_etape, retard_ouvre_des_fiches,
 )
 from .models import LeadActivity, RelanceEtape
 from .params_requete import entier_param
@@ -160,6 +160,13 @@ def annoter_reponses(qs):
         reponse_le=Subquery(reponse.values('created_at')[:1]),
         reponse_texte=Subquery(reponse.values('body')[:1]),
     ).annotate(reponse_suivie=Exists(suite))
+
+
+def annoter_lignes(qs):
+    """La liste ``qs`` avec ce que ses lignes servent et que SA requête peut
+    lire : la réponse restée sans suite (phrase) et l'échéance dépassée de la
+    fiche (retard en jours ouvrés)."""
+    return annoter_echeance_echue(annoter_reponses(qs), aujourd_hui_local())
 
 
 def _lectures_des_devis(etapes):
@@ -616,11 +623,15 @@ def jours_retard_par_etape(contexte, etapes):
 
 def jours_ouvres_retard_par_etape(contexte, etapes):
     """L5S-262 — ``{id de fiche: retard de la FICHE}`` pour les lignes
-    ``etapes`` (d'une seule société) : ``retard_ouvre_des_fiches``."""
+    ``etapes`` (d'une seule société) : ``retard_ouvre_des_fiches``. Les
+    échéances lues par ``annoter_lignes`` évitent de les relire."""
+    echues = None
+    if all(hasattr(e, 'echue_depuis') for e in etapes):
+        echues = {e.lead_id: e.echue_depuis for e in etapes if e.echue_depuis}
     return retard_ouvre_des_fiches(
         list({e.lead_id: e.lead for e in etapes}.values()),
         etapes[0].company_id, aujourd_hui_local(),
-        memo=contexte.setdefault('_alea32_retard', {}))
+        memo=contexte.setdefault('_alea32_retard', {}), echues=echues)
 
 
 # ── L5S-072 — le montant du devis, à qui peut le voir ───────────────────────
@@ -729,7 +740,7 @@ def lire_la_file(qs, serialiser, request, exemples):
     sont sérialisées."""
     limite, apres, canal = _coupe_demandee(request)
     company, maintenant = request.user.company, timezone.now()
-    etapes = list(annoter_reponses(qs))
+    etapes = list(annoter_lignes(qs))
     calendrier = _Calendrier(company, maintenant)
     lignes, deja_lu = {}, {}
     if limite is None:
