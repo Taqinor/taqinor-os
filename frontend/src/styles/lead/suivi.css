@@ -5,6 +5,8 @@
   background: var(--fond);
   color: var(--texte-1);
   font-family: var(--police);
+  font-size: var(--t-14);
+  line-height: 20px;
 }
 .cs-coque[data-cadre='plein'] {
   display: grid;
@@ -225,11 +227,15 @@ button.cs-jauge:hover { background: var(--surface-3); }
   font-weight: 700;
   line-height: 1;
 }
+.cs-rond--28 { width: 28px; height: 28px; font-size: var(--t-12); }
 .cs-rond--vide { border: 1.5px dashed var(--contour-champ); background: none; color: var(--texte-2); }
 .cs-rond--arrete { background: var(--surface-2); color: var(--texte-2); }
 
-/* Filtre : 44 px, rayon 22, bleu nuit quand il est choisi. */
+/* Filtre : 44 px, rayon 22, bleu nuit quand il est choisi. La rangée tient sur
+   UNE ligne ; au téléphone elle défile de côté (seuil de useEstTelephone). */
+.cs-filtres { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; }
 .cs-filtre {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -251,3 +257,8 @@ button.cs-jauge:hover { background: var(--surface-3); }
 .cs-filtre__compte { color: var(--texte-3); }
 .cs-filtre[aria-pressed='true'] { background: var(--nuit); color: var(--nuit-texte); box-shadow: var(--actif-ombre); }
 .cs-filtre[aria-pressed='true'] .cs-filtre__compte { color: var(--nuit-detail); }
+
+@media (max-width: 767px) {
+  .cs-filtres { overflow-x: auto; padding-bottom: 12px; }
+  .cs-filtre { padding: 0 14px; }
+}

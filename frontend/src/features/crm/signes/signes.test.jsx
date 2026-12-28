@@ -52,13 +52,21 @@ describe('Signe d’état', () => {
 
 describe('Rond de personne', () => {
   it.each([
-    ['Client Test', 'CT'],
-    ['Client de Test Deux', 'CT'],
-    ['commerciale.test', 'CT'],
+    ['Client Test', 'C'],
+    ['de Test Client', 'T'],
+    ['commerciale.test', 'C'],
     ['زبون', 'ز'],
-  ])('%s : initiales %s, nom lu', (nom, attendu) => {
+  ])('%s : une seule initiale %s, nom entier lu', (nom, attendu) => {
     render(<RondPersonne nom={nom} />)
-    expect(screen.getByRole('img', { name: nom })).toHaveTextContent(attendu)
+    expect(screen.getByRole('img', { name: nom }).textContent).toBe(attendu)
+  })
+
+  it('32 px par défaut, 28 px sur demande (liste d’équipe)', () => {
+    render(<RondPersonne nom="Client Test" />)
+    expect(screen.getByRole('img')).not.toHaveClass('cs-rond--28')
+    cleanup()
+    render(<RondPersonne nom="Client Test" taille={28} />)
+    expect(screen.getByRole('img')).toHaveClass('cs-rond--28')
   })
 
   it('sans nom : « ? » en pointillé ; décoratif : non lu', () => {

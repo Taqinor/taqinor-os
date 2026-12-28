@@ -6,10 +6,9 @@ import { fuseauMaroc, heureMaroc } from '../../../../lib/dateLocale'
    absents, rien n'est écrit. `lueA` = instant de la dernière lecture réussie. */
 const dateDuJour = () => {
   const maintenant = new Date()
-  const texte = maintenant.toLocaleDateString('fr-FR', {
+  return maintenant.toLocaleDateString('fr-FR', {
     weekday: 'long', day: 'numeric', month: 'long', timeZone: fuseauMaroc(maintenant),
   })
-  return texte.charAt(0).toUpperCase() + texte.slice(1)
 }
 
 export default function BandeauSuivi({

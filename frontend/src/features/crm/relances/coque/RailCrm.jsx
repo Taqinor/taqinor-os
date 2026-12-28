@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
-import { Ellipsis, Gauge, ListTodo, Target, Users } from 'lucide-react'
+import { Ellipsis, Gauge, List, SquareMenu, Users } from 'lucide-react'
 import { estAutoriseEntree } from '../../../../router/moduleGating'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
 
@@ -12,11 +12,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
    ici : il chargera cette coque, ce serait un cycle). Droits d'une tuile : ceux de
    la route qui porte son chemin, comme le rail des Chantiers. */
 const TUILES = [
-  { cle: 'relances', libelle: 'Relances', to: '/crm/relances', picto: ListTodo },
+  { cle: 'relances', libelle: 'Relances', to: '/crm/relances', picto: List },
   // Le contrôle du suivi vit aujourd'hui sur le cockpit ; SE19 lui donnera sa propre adresse.
   { cle: 'controle', libelle: 'Contrôle', to: '/crm/cockpit', picto: Gauge },
   { cle: 'equipe', libelle: 'Équipe', to: '/crm/cockpit-equipe', picto: Users },
-  { cle: 'leads', libelle: 'Leads', to: '/crm/leads', picto: Target },
+  { cle: 'leads', libelle: 'Leads', to: '/crm/leads', picto: SquareMenu },
 ]
 
 const couvre = (to, chemin) => chemin === to || chemin.startsWith(`${to}/`)

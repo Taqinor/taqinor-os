@@ -51,6 +51,13 @@ describe('Rail du CRM', () => {
     expect(hrefs(listePlus())).toContain('/apps')
   })
 
+  it('les tuiles portent les icônes de la maquette : liste pour Relances, fiche à lignes pour Leads', () => {
+    rendre()
+    const icone = (nom) => within(rail()).getByRole('link', { name: nom }).querySelector('svg')
+    expect(icone('Relances')).toHaveClass('lucide-list')
+    expect(icone('Leads')).toHaveClass('lucide-square-menu')
+  })
+
   it('les tuiles, dans l’ordre', () => {
     rendre()
     expect(within(rail()).getAllByRole('link').map((a) => a.textContent))
@@ -107,7 +114,7 @@ describe('Coque du suivi', () => {
     rendre({ faites: 4, total: 21, lueA: '2026-12-28T10:42:00Z' })
     const bandeau = screen.getByRole('banner')
     expect(bandeau).toHaveTextContent('Relances')
-    expect(bandeau).toHaveTextContent('Lundi 28 décembre')
+    expect(bandeau).toHaveTextContent('lundi 28 décembre')
     expect(bandeau).toHaveTextContent('4 faites sur 21')
     expect(bandeau).toHaveTextContent('À jour, 10 h 42')
   })
@@ -137,6 +144,20 @@ describe('Coque du suivi', () => {
 })
 
 describe('Feuille du suivi', () => {
+  const feuille = () => readFileSync(resolve(process.cwd(), 'src/styles/lead/suivi.css'), 'utf8')
+
+  it('la coque fixe la taille de base du texte à 14 px par le jeton', () => {
+    expect(feuille()).toMatch(/\.cs-coque \{[^}]*font-size: var\(--t-14\);/)
+  })
+
+  it('les filtres tiennent sur une ligne ; au téléphone la rangée défile et les pastilles se serrent', () => {
+    const css = feuille()
+    expect(css).toMatch(/\.cs-filtres \{[^}]*flex-wrap: nowrap;/)
+    const telephone = css.slice(css.indexOf('@media (max-width: 767px)'))
+    expect(telephone).toMatch(/\.cs-filtres \{[^}]*overflow-x: auto;/)
+    expect(telephone).toMatch(/\.cs-filtre \{[^}]*padding: 0 14px;/)
+  })
+
   it('aucune couleur écrite : seulement des variables', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/suivi.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
