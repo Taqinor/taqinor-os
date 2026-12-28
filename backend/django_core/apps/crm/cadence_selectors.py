@@ -721,10 +721,12 @@ def file_du_cockpit(company, user, *, owner=None, today=None,
     ``week``) : un segment ne peut pas compter autrement que la liste qu'il
     ouvre. ``traitees_aujourdhui`` = les étapes closes « fait » aujourd'hui
     (jour Africa/Casablanca) — un « fait » est toujours un geste humain
-    (CKP1 : le moteur n'écrit que ``annulee``). Quatre requêtes COUNT, trois
-    quand l'appelant donne ``maintenant`` : le nombre de lignes de la file
-    ``all`` qu'il vient de charger."""
+    (CKP1 : le moteur n'écrit que ``annulee``). ``maintenant`` : le nombre de
+    lignes de la file ``all`` quand l'appelant vient de la charger ; sinon une
+    requête COUNT. Les trois autres comptes sont lus en UNE requête."""
     import datetime as _dt
+
+    from django.db.models import Count, Q
 
     from core.dates import aujourd_hui_local
     from . import horaires
@@ -744,15 +746,21 @@ def file_du_cockpit(company, user, *, owner=None, today=None,
     if maintenant is None:
         maintenant = relance_etapes_dues(
             company, user, scope='all', owner=owner, today=today).count()
-    return {
-        'maintenant': maintenant,
-        'demain': relance_etapes_dues(
-            company, user, scope='tomorrow', owner=owner,
-            today=today).count(),
-        'semaine': relance_etapes_dues(
-            company, user, scope='week', owner=owner, today=today).count(),
-        'traitees_aujourdhui': faites.count(),
-    }
+    # « demain » est la part de « semaine » datée de demain (mêmes exclusions).
+    semaine = relance_etapes_dues(
+        company, user, scope='week', owner=owner, today=today)
+    a_faire = Q(statut=RelanceEtape.Statut.A_FAIRE)
+    lus = RelanceEtape.objects.filter(
+        company=company,
+        pk__in=semaine.order_by().values('pk').union(
+            faites.order_by().values('pk'), all=True),
+    ).aggregate(
+        demain=Count('pk', filter=a_faire & Q(
+            due_date=today + _dt.timedelta(days=1))),
+        semaine=Count('pk', filter=a_faire),
+        traitees_aujourdhui=Count(
+            'pk', filter=Q(statut=RelanceEtape.Statut.FAIT)))
+    return {'maintenant': maintenant, **lus}
 
 
 #: MRY30 — le statut VIRTUEL du suivi : « en retard » n'existe pas en base
