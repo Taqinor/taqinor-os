@@ -1419,8 +1419,7 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
             self.assertEqual((nombre(tapee), produit(tapee), tapee['sur_la_pose']), (6, autre.pk, False))
 
     def test_l93f15_sans_facture_la_pose_simulee_donne_la_production_jamais_les_economies(self):
-        """L93F-15 — un lead sans facture dont la pose est simulée : l'aperçu sert la production de la pose (celle que
-        le PDF imprime), et seules les économies et le retour restent à chiffrer."""
+        """L93F-15 — lead sans facture, pose simulée : l'aperçu sert la production de la pose, sans économie."""
         from apps.crm.models import Lead
 
         posees = {}

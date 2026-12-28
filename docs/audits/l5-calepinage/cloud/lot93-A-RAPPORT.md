@@ -26,9 +26,9 @@ docker compose exec django_core python manage.py lister_devis_deux_options_bloc_
 
 ## Z6, D2, D3 et D5
 
-- **L93F-15** (`f6f08dee5f`) : sans facture, l'éditeur montre la production de la pose simulée. L'économie et le retour restent vides. La carte « Conception » du lead la montre aussi.
+- **L93F-15** (`f6f08dee5f`, à prendre avec le commit « tests au mur ») : sans facture, l'éditeur montre la production de la pose simulée. L'économie et le retour restent vides. La carte « Conception » du lead la montre aussi.
 - **L93F-20** (`cc2ad51405`, `df8b07f8ec`) : l'éditeur ne réclame plus une facture que la fiche du lead porte déjà. L'image de référence `i-residentiel-etude-horaire.html` est mise à jour à la main : elle avait figé ce défaut (écran interne, pas un PDF).
-- **D2 et D3 : rien à prendre chez moi.** Cloud B les a livrés dans `939024d87d` (ses points T4 et T5). J'avais écrit un correctif de D2 avant de le voir ; retiré, jamais poussé. Sur les liens « Remplir … » de D3, B garde « Choisir le panneau » : il n'y a pas de champ à remplir. Ses deux branches et la mienne se heurtent sur trois fichiers que je n'ai pas modifiés pour ces points : `affichageErp.kwcSimulation.test.ts`, `cadrageToit.test.ts` et son rapport.
+- **D2 et D3 : rien à prendre chez moi.** Cloud B les a livrés dans `939024d87d` (ses points T4 et T5). J'avais écrit un correctif de D2 avant de le voir ; retiré, jamais poussé. Sur les liens « Remplir … » de D3, B garde « Choisir le panneau » : il n'y a pas de champ à remplir. Sa branche et la mienne se heurtent à la fusion sur trois fichiers : `affichageErp.kwcSimulation.test.ts`, `cadrageToit.test.ts` et son rapport.
 - **D5, L93G-22** (`e3fcc39316`) : le dialogue PDF ne propose pas cette case, c'est donc le serveur qui répond. `generer-pdf` refuse (409) une annexe technique demandée sur un document qui ne la porte jamais, et dit quoi faire : « demandez aussi la page « Étude » ». Même refus au format une page et hors résidentiel. Avant, le PDF sortait sans annexe et sans un mot. Un PDF déjà rendu ou renvoyé au client n'est pas touché.
 
 ## Le test de l'annexe, rejoué seul (ACAL2060) : vert
@@ -105,6 +105,7 @@ La note est dans `etude-ci-parquee.md`. **La branche `lot95/etude-ci-panneau-de-
 ## Tests
 
 - **Signés, Z6 et D5 :** `test_acal_ecart_devis` 74 sur 74, `test_chiffrage_conception` 33 sur 33, `test_calx46_calepinage_du_devis` 30 sur 30, `test_selector_calepinage` 15 sur 15, `test_apdf_options_relayees` 8 sur 8. Chaque test neuf est rouge sans son correctif.
+- `CarteConceptionDuLeadTest` (ACAL2147) passe de `test_acal_ecart_devis.py`, arrivé au mur des 2 000 lignes, à `test_acal_cible_lead.py`, sans changement.
 - `test_conception_lead` (219) et `test_pv78_conception_lead` (76) sont **en cours** pour L93F-15 au moment de cette poussée ; résultat à la prochaine.
 - **Serveur, 2 824 tests liés au devis et au calepinage : 2 822 passent.** Les deux échecs viennent de `test_acal_liste_forme.py`. Le tri par titre échoue aussi sur `main` ici. L'autre attend un numéro à quatre chiffres, et ma base d'essai en est à 12148 ; il passe sur `main` avec une base plus neuve.
 - Cette passe a tourné avant `277a44dbd1` ; les 340 tests les plus proches sont repassés après, tous verts.
