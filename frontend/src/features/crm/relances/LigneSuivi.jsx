@@ -192,7 +192,7 @@ export default function LigneSuivi(props) {
   return (
     <li className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id}>
       <div className="cs-ligne__rang">
-        <span className="cs-ligne__rond"><RondPersonne nom={etape.lead_nom} decoratif /></span>
+        <span className="cs-ligne__rond"><RondPersonne nom={etape.lead_nom} taille={32} lettres={1} muet /></span>
         <div className="cs-ligne__texte">
           <div className="cs-ligne__tete">
             <bdi className="cs-ligne__nom">{etape.lead_nom}</bdi>

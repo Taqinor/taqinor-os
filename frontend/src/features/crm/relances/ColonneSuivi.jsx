@@ -72,7 +72,7 @@ export function EquipeSuivi({ commerciaux, segment = null, perime = false }) {
       <ul>
         {commerciaux.map((c) => (
           <li key={c.id}>
-            <RondPersonne nom={c.nom} taille={28} decoratif />
+            <RondPersonne nom={c.nom} taille={28} lettres={1} muet />
             <bdi>{c.nom}</bdi>
             {typeof c.retards === 'number' && (
               <span className={c.retards ? 'cs-equipe__retards' : 'cs-equipe__retards cs-equipe__retards--aucun'}>

@@ -61,7 +61,7 @@ describe('Prochaine action : le bloc et ses propriétés', () => {
   })
 
   it.each([
-    [{ jours: 7 }, ['7 j', '7 jours ouvrés de retard']],
+    [{ jours: 7 }, ['7 j', 'En retard de 7 jours ouvrés']],
     [{ texte: 'promis au client, 9 h 30', signe: 'regler' }, ['promis au client, 9 h 30']],
     [{ texte: 'rappel annoncé, 11 h 30', signe: 'surveiller' }, ['rappel annoncé, 11 h 30']],
     [{ texte: 'ven. 25, 19 h 12' }, ['ven. 25, 19 h 12']],
