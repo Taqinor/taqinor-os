@@ -5,11 +5,15 @@ Règle du fondateur : rien n'est supprimé. Le retrait pose une marque
 part à la corbeille commune (``apps.trash``) par l'événement
 ``record_soft_deleted``, et en revient par le restaurateur déclaré dans
 ``apps.py``. Aucune corbeille propre au chantier.
+
+D-CHL5-101 — le mémo vocal d'une intervention suit le même chemin : la ligne
+(``core.models.SoftDeleteModel``), le son et la transcription restent.
 """
 from django.db import models, transaction
 from django.utils import timezone
 
 CLE = 'installations.piecechantierretiree'
+CLE_MEMO = 'installations.voicememo'
 
 
 def _marques_en_vigueur():
@@ -17,10 +21,14 @@ def _marques_en_vigueur():
     return PieceChantierRetiree.objects.filter(restauree_le__isnull=True)
 
 
-def sans_pieces_retirees(qs):
+def sans_pieces_retirees(qs, champ='pk'):
     """PUBLIC — un queryset de ``records.Attachment`` sans les pièces retirées
-    de leur chantier."""
-    return qs.exclude(pk__in=_marques_en_vigueur().values('attachment_id'))
+    de leur chantier, ni le son d'un mémo à la corbeille. ``champ`` : celui qui
+    porte la pièce quand ``qs`` est celui d'un autre modèle."""
+    from .models import VoiceMemo
+    sons = VoiceMemo.all_objects.filter(is_deleted=True, audio__isnull=False)
+    return (qs.exclude(**{f'{champ}__in': _marques_en_vigueur().values('attachment_id')})
+            .exclude(**{f'{champ}__in': sons.values('audio_id')}))
 
 
 def avec_marque_retrait(qs):
@@ -35,12 +43,16 @@ def selon_retrait(qs, avec_retirees):
     return avec_marque_retrait(qs) if avec_retirees else sans_pieces_retirees(qs)
 
 
-def _nom_sans_montant(piece):
+def nom_sans_montant(piece):
     """Le nom du fichier, lu ensuite par d'autres comptes (fil, corbeille) :
-    aucun montant écrit n'y passe, quel que soit celui qui retire."""
+    aucun montant écrit n'y passe, quel que soit celui qui retire. Le préfixe
+    technique du créneau d'une photo d'intervention n'est pas un nom."""
     from core import montants_ecrits
     from core.texte_libre import MENTION
+    from .field_services import _SLOT_PREFIX, _SLOT_SEP
     nom = piece.filename or 'fichier sans nom'
+    if nom.startswith(_SLOT_PREFIX) and _SLOT_SEP in nom:
+        nom = nom.split(_SLOT_SEP, 1)[1]
     lisible = nom.replace('_', ' ')
     if not montants_ecrits.portees(lisible):
         return nom
@@ -103,17 +115,32 @@ def _rattacher(marque):
         ).update(checklist_item=etape)
 
 
-def retirer(piece, user):
+def _chantier_de(piece):
+    """Le chantier de la fiche qui porte ``piece`` : le sien, ou celui de son
+    intervention (``object_id`` n'est alors pas un numéro de chantier)."""
+    from .models import Installation, Intervention
+    if piece.content_type.model == 'intervention':
+        interv = Intervention.objects.filter(
+            pk=piece.object_id, company_id=piece.company_id).select_related('installation').first()
+        return interv and interv.installation
+    return Installation.objects.filter(
+        pk=piece.object_id, company_id=piece.company_id).first()
+
+
+def retirer(piece, user, chantier=None):
     """PUBLIC — retire ``piece`` de la fiche de son chantier : marque, ligne au
     fil (qui, quand), entrée de corbeille. Renvoie la marque ; ``None`` si le
-    chantier n'existe plus. Une pièce déjà retirée garde sa marque."""
+    chantier n'existe plus. Une pièce déjà retirée garde sa marque.
+    ``chantier`` : par défaut, celui de la fiche ou de l'intervention qui la
+    porte (``_chantier_de``).
+    D-CHL5-96 : portée par un document signé, 409 sauf passe-outre."""
     from apps.records.models import Attachment
     from core.events import record_soft_deleted
 
     from .activity import log_note
-    from .models import Installation, PieceChantierRetiree
-    chantier = Installation.objects.filter(
-        pk=piece.object_id, company_id=piece.company_id).first()
+    from .models import PieceChantierRetiree
+    from .photos_pv import exiger_retirable
+    chantier = chantier or _chantier_de(piece)
     if chantier is None:
         return None
     auteur = user if getattr(user, 'pk', None) else None
@@ -122,7 +149,8 @@ def retirer(piece, user):
         deja = _marques_en_vigueur().filter(attachment=piece).first()
         if deja is not None:
             return deja
-        nom, (objet, retire, _) = _nom_sans_montant(piece), _mots(piece)
+        exiger_retirable(piece, user=user)
+        nom, (objet, retire, _) = nom_sans_montant(piece), _mots(piece)
         marque = PieceChantierRetiree.objects.create(
             company=chantier.company, installation=chantier, attachment=piece,
             retiree_par=auteur, liens=_detacher(piece))
@@ -142,16 +170,110 @@ def restaurer_piece(element):
               .filter(pk=element.object_id, company=element.company).first())
     if marque is None:
         return None
+    if marque.restauree_le is None and _chantier_de(marque.attachment) is None:
+        # L'intervention qui portait la pièce n'existe plus : rien à quoi la
+        # rendre, la corbeille ne l'annonce pas restaurée.
+        return None
     if marque.restauree_le is None:
+        from .photos_client import garder_le_maximum
         _rattacher(marque)
+        garder_le_maximum(marque.attachment_id)
         marque.restauree_le = timezone.now()
         marque.save(update_fields=['restauree_le', 'updated_at'])
     return marque
 
 
 def noter_restauration(marque, user):
-    """Ligne au fil : qui a remis la pièce sur la fiche."""
+    """Ligne au fil : qui a remis la pièce sur la fiche. Une pièce
+    d'intervention : la ligne aussi au journal de l'intervention, qui dit
+    qu'elle était partie."""
+    from .models import Intervention
+    piece = marque.attachment
+    objet, _, restaure = _mots(piece)
+    interv = (Intervention.objects.filter(pk=piece.object_id, installation_id=marque.installation_id).first()
+              if piece.content_type.model == 'intervention' else None)
+    _noter_partout(marque.installation, interv, user,
+                   f'{objet} {restaure} depuis la corbeille : {nom_sans_montant(piece)}')
+
+
+def _noter_partout(chantier, interv, user, texte):
+    from . import activity, intervention_activity
+    auteur = user if getattr(user, 'pk', None) else None
+    activity.log_note(chantier, auteur, texte)
+    if interv is not None:
+        intervention_activity.log_note(interv, auteur, texte)
+
+
+# ── Mémo vocal (D-CHL5-101) ──────────────────────────────────────────────────
+
+def _nom_du_memo(memo):
+    """D'où vient le mémo, jamais ce qu'il dit (un montant peut y être écrit)."""
+    interv = memo.intervention
+    jour = f" du {interv.date_prevue.strftime('%d/%m/%Y')}" if interv.date_prevue else ''
+    return f'{interv.get_type_intervention_display()}{jour}'
+
+
+def _liens_du_memo():
+    """``(clé, modèle, champ)`` de ce qui cite un mémo sans lui appartenir
+    (réserve, justification d'une ligne de consommation)."""
+    from .models import ConsommationLigne, Reserve
+    return (('installations.consommationligne.justification_memo', ConsommationLigne, 'justification_memo'),
+            ('installations.reserve.memo', Reserve, 'memo'))
+
+
+def retirer_memo(memo, user):
+    """PUBLIC — met le mémo à la corbeille commune, sans rien détruire : il
+    quitte toutes les lectures (``VoiceMemo.objects``), et ce qui le citait en
+    est détaché comme lorsqu'il était effacé."""
+    from core.events import record_soft_deleted
+
     from .activity import log_note
-    objet, _, restaure = _mots(marque.attachment)
-    log_note(marque.installation, user if getattr(user, 'pk', None) else None,
-             f'{objet} {restaure} depuis la corbeille : {_nom_sans_montant(marque.attachment)}')
+    from .models import VoiceMemo
+    auteur = user if getattr(user, 'pk', None) else None
+    chantier = memo.intervention.installation
+    with transaction.atomic():
+        if VoiceMemo.objects.select_for_update().filter(pk=memo.pk).first() is None:
+            return  # déjà à la corbeille
+        liens = {}
+        for cle, modele, champ in _liens_du_memo():
+            lignes = modele._base_manager.filter(**{champ: memo})
+            ids = list(lignes.values_list('pk', flat=True))
+            if ids:
+                liens[cle] = ids
+                lignes.update(**{champ: None})
+        memo.liens_retires = liens
+        memo.save(update_fields=['liens_retires'])
+        # ``record=False`` : une seule corbeille, la commune ; elle seule dit au
+        # fil qui restaure (``record_restored``).
+        memo.soft_delete(auteur, record=False)
+        nom = _nom_du_memo(memo)
+        log_note(chantier, auteur, f'Mémo vocal mis à la corbeille : {nom}')
+        record_soft_deleted.send(
+            sender=VoiceMemo, instance=memo, company=chantier.company, user=auteur,
+            type_libelle='Mémo vocal', libelle=f'{nom} · {chantier.reference}'[:255], donnees={})
+
+
+def restaurer_memo(element):
+    """Restaurateur de la corbeille : le mémo revient à son intervention avec
+    son enregistrement et sa transcription, et à ce qui le citait, sauf où un
+    autre a pris la place."""
+    from .models import VoiceMemo
+    memo = (VoiceMemo.all_objects.select_for_update(of=('self',))
+            .filter(pk=element.object_id, intervention__company=element.company).first())
+    if memo is None or not memo.is_deleted:
+        return memo
+    memo.restore()
+    for cle, modele, champ in _liens_du_memo():
+        if memo.liens_retires.get(cle):
+            modele._base_manager.filter(
+                pk__in=memo.liens_retires[cle], **{f'{champ}__isnull': True},
+            ).update(**{champ: memo})
+    memo.liens_retires = {}
+    memo.save(update_fields=['liens_retires'])
+    return memo
+
+
+def noter_restauration_memo(memo, user):
+    """Ligne au fil du chantier et au journal de l'intervention."""
+    _noter_partout(memo.intervention.installation, memo.intervention, user,
+                   f'Mémo vocal restauré depuis la corbeille : {_nom_du_memo(memo)}')

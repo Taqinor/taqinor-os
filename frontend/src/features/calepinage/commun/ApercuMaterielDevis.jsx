@@ -54,7 +54,8 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
       {donnees.source === 'brouillon_existant' && donnees.reference && (
         <p data-zone="apercu-brouillon-existant">{`Un devis brouillon existe déjà (${donnees.reference}) : le bouton l’ouvre.`}</p>
       )}
-      <p className="font-semibold">Le devis portera :</p>
+      {/* Lot 91 (P2) — sur la ligne du matériel : la rangée du titre seul est rendue à la liste des contrôles. */}
+      <p className="font-semibold float-left mr-1">Le devis portera :</p>
       <ul>
         {options.map((o) => (
           <li key={o.option ?? 'unique'}>

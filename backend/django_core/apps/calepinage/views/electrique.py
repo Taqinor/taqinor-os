@@ -180,8 +180,8 @@ class ElectriqueActionsMixin:
         l'écran recalculerait une partition — donc une AUTRE partition que
         celle qui a été dimensionnée.
 
-        Lecture : rien n'est écrit en base, aucun statut n'est touché. Le verdict servi (R104-3,
-        ``production_nature``) est rangé tel quel pour que la liste le répète (``lecture_liste.ranger_jugement``).
+        Lecture : aucun statut n'est touché. Le verdict servi (R104-3, ``production_nature``) est rangé tel quel
+        pour que la liste le répète (``lecture_liste.ranger_jugement``), jamais en lecture seule.
         """
         from .. import selectors
 
@@ -218,7 +218,8 @@ class ElectriqueActionsMixin:
             with selectors.lignes_lues_une_fois():
                 if variante is None:
                     servi = avec_nature(resultat_calepinage(calepinage), calepinage)
-                    ranger_jugement(calepinage, servi)
+                    if not lecture_seule(self, request, calepinage):  # ACAL2173 — un lecteur n'écrit rien
+                        ranger_jugement(calepinage, servi)
                     servi = avec_consommation_a_renseigner(avec_batterie_du_devis(servi, calepinage), calepinage)
                     servi = avec_phrases_justes(servi, calepinage)  # à la LECTURE : l'empreinte ne bouge pas
                     return Response(_sans_ecart_du_devis(_avec_note_interne(_avec_refus_de_conception(

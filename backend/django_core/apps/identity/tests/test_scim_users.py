@@ -73,6 +73,49 @@ class ScimUsersTests(TestCase):
         self.assertEqual(cible.email, 'dir73@corp.com')
         self.assertNotEqual(cible.first_name, 'Autre')
 
+    def _sorties(self, cible):
+        """Les trois voies SCIM qui désactivent un compte."""
+        url, client = f'{self.base}/{cible.pk}', self._client()
+        corps = {'active': False, 'name': {'givenName': 'Autre', 'familyName': 'Nom'}}
+        return (('patch', lambda: client.patch(url, corps, format='json')),
+                ('put', lambda: client.put(url, corps, format='json')),
+                ('delete', lambda: client.delete(url)))
+
+    def test_l_annuaire_ne_desactive_jamais_le_dernier_directeur(self):
+        """D-CHL5-95 — 409, rien n'est écrit et la session reste ; un Directeur
+        déjà inactif ou celui d'une autre société ne compte pas."""
+        UserFactory(company=self.company, role_legacy=CustomUser.ROLE_ADMIN, is_active=False)
+        UserFactory(company=self.other, role_legacy=CustomUser.ROLE_ADMIN)
+        for champs in ({'role_legacy': CustomUser.ROLE_ADMIN}, {'is_superuser': True}):
+            cible = UserFactory(company=self.company, **champs)
+            session = UserSession.objects.create(
+                company=self.company, user=cible, jti=f'jti-{cible.pk}', revoked=False)
+            for voie, sortir in self._sorties(cible):
+                with self.subTest(voie=voie, champs=champs):
+                    r = sortir()
+                    self.assertEqual(r.status_code, 409, r.content)
+                    self.assertEqual(r['Content-Type'], 'application/scim+json')
+                    self.assertEqual(r.json()['status'], '409')
+                    self.assertIn('dernier Directeur', r.json()['detail'])
+                    cible.refresh_from_db()
+                    session.refresh_from_db()
+                    self.assertTrue(cible.is_active)
+                    self.assertNotEqual(cible.first_name, 'Autre')
+                    self.assertFalse(session.revoked)
+            CustomUser.objects.filter(pk=cible.pk).update(is_active=False)
+
+    def test_l_annuaire_desactive_un_directeur_s_il_en_reste_un(self):
+        """D-CHL5-95 — un Directeur parti de l'entreprise perd son accès."""
+        UserFactory(company=self.company, role_legacy=CustomUser.ROLE_ADMIN)
+        for rang in range(3):
+            cible = UserFactory(company=self.company, role_legacy=CustomUser.ROLE_ADMIN)
+            voie, sortir = self._sorties(cible)[rang]
+            with self.subTest(voie=voie):
+                r = sortir()
+                self.assertEqual(r.status_code, 204 if voie == 'delete' else 200, r.content)
+                cible.refresh_from_db()
+                self.assertFalse(cible.is_active)
+
     def test_compte_scim_recoit_le_role_utilisateur_sans_prix_achat(self):
         """APFS47 (C-APFS-044) — SCIM puis retrait de rôle posent le rôle
         « Utilisateur » de la société (jamais « aucun rôle ») : ni prix

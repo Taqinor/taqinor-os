@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { X, MoreHorizontal, Copy } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { Button } from '../Button'
@@ -63,7 +63,8 @@ export function buildCopyTSVAction({ rows, filteredRows, columns }) {
    moins une ligne est sélectionnée, la barre GLISSE en bas-centre (fixe,
    persistante au défilement) ; ancrée en bas sur mobile, flottante centrée sur
    desktop.
-   `actions` = [{ id, label, icon?, variant?, onClick(selection), destructive? }]
+   `actions` = [{ id, label, icon?, variant?, onClick(selection), destructive?, disabledReason? }]
+   D-CHL5-95 — `disabledReason` éteint l'action et s'écrit dans la barre.
    H132 — au-delà de 3 actions, les suivantes passent dans un menu de débordement
    « Plus », et un bouton « Tout désélectionner » remet la sélection à zéro.
    ========================================================================== */
@@ -80,6 +81,7 @@ const MAX_INLINE = 3
 export function BulkActionBar({ count, actions = [], onClear, className }) {
   const [mounted, setMounted] = useState(count > 0)
   const wasOpen = useRef(count > 0)
+  const raisonId = useId()
 
   useEffect(() => {
     if (count > 0) {
@@ -97,6 +99,9 @@ export function BulkActionBar({ count, actions = [], onClear, className }) {
   const open = count > 0
   const inline = actions.slice(0, MAX_INLINE)
   const overflow = actions.slice(MAX_INLINE)
+  const raisons = [...new Set(actions.map((a) => a.disabledReason).filter(Boolean))]
+  const eteinte = (a) => (a.disabledReason
+    ? { disabled: true, 'aria-describedby': `${raisonId}-${raisons.indexOf(a.disabledReason)}` } : null)
   return (
     <div
       role="region"
@@ -120,6 +125,7 @@ export function BulkActionBar({ count, actions = [], onClear, className }) {
           // sortie déclenche onAnimationEnd → setMounted(false) (voir plus
           // haut), donc requise pour le démontage de la barre.
           open ? 'animate-slide-in-bottom' : 'animate-slide-out-bottom',
+          raisons.length > 0 && 'flex-wrap',
         )}
       >
         <span className="flex items-center gap-2 text-sm font-medium">
@@ -137,6 +143,7 @@ export function BulkActionBar({ count, actions = [], onClear, className }) {
                 size="sm"
                 variant={a.variant ?? (a.destructive ? 'destructive' : 'secondary')}
                 onClick={() => a.onClick?.()}
+                {...eteinte(a)}
               >
                 {Icon && <Icon />}
                 <span className={cn(a.iconOnlyMobile && 'hidden sm:inline')}>{a.label}</span>
@@ -156,7 +163,7 @@ export function BulkActionBar({ count, actions = [], onClear, className }) {
                 {overflow.map((a) => {
                   const Icon = a.icon
                   return (
-                    <DropdownMenuItem key={a.id} destructive={a.destructive} onSelect={() => a.onClick?.()}>
+                    <DropdownMenuItem key={a.id} destructive={a.destructive} onSelect={() => a.onClick?.()} {...eteinte(a)}>
                       {Icon && <Icon />} {a.label}
                     </DropdownMenuItem>
                   )
@@ -169,6 +176,9 @@ export function BulkActionBar({ count, actions = [], onClear, className }) {
             <span className="hidden sm:inline">Tout désélectionner</span>
           </Button>
         </div>
+        {raisons.map((raison, i) => (
+          <p key={raison} id={`${raisonId}-${i}`} className="basis-full text-sm text-muted-foreground">{raison}</p>
+        ))}
       </div>
     </div>
   )

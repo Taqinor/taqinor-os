@@ -151,8 +151,10 @@ class Oracle:
                     else lead.type_installation == segment)}
             vue.proprio = {pk: lead.owner_id for pk, lead in vue.leads.items()}
             vue.etapes = [e for e in self.etapes if e.lead_id in vue.leads]
-            return {**vue._attendu(jours=jours, owner=owner), 'segment': segment}
-        return {**self._attendu(jours=jours, owner=owner), 'segment': None}
+            return {**vue._attendu(jours=jours, owner=owner),
+                    'segment': segment, 'raison': None}
+        return {**self._attendu(jours=jours, owner=owner), 'segment': None,
+                'raison': None}
 
     def _attendu(self, *, jours=14, owner=None):
         today = self.today
@@ -447,6 +449,9 @@ def ecarts(attendu, servi):
 
     for cle in ('periode_jours', 'owner', 'segment', 'seuils'):
         verifier(cle, attendu[cle], servi.get(cle))
+    # L5S-043 — le lecteur de l'oracle voit toute la société : aucune raison,
+    # et la clé est servie (``absente`` si elle manquait).
+    verifier('raison', attendu['raison'], servi.get('raison', 'absente'))
     for cle, valeur in attendu['verdict'].items():
         verifier(f'verdict.{cle}', valeur, servi['verdict'].get(cle))
     verifier('jours : dates', [j['date'] for j in attendu['jours']],

@@ -217,7 +217,9 @@ def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
     from core.electrique.en_mots import redire  # lot 42 (S3-2, S3-3) : les phrases se disent à la lecture
     if isinstance(forme.get('refus'), dict):  # lot 42 (R42-3) : l'objet du refus en mots, jamais le nom du champ
         from .conception.societe import objet_du_refus
-        forme['refus'] = dict(forme['refus'], objet=objet_du_refus(forme['refus'].get('champ')),
+        champ = forme['refus'].get('champ')
+        forme['refus'] = dict(forme['refus'],
+                              objet=objet_du_refus(champ, version.lead if champ == 'facture_hiver' else None),
                               message=redire(forme['refus'].get('message')))
     forme['suppositions'] = [dict(s, message=redire(s['message'])) if isinstance(s, dict) and s.get('message')
                              else s for s in forme.get('suppositions') or []]
@@ -642,6 +644,8 @@ def _perimee(version, lu=_NON_LU):
 
     try:
         actuelle = _empreinte_des_entrees(version, lu)
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — une lecture ne tombe jamais pour le filet (D-ENF22-BLE001)
         logging.getLogger(__name__).warning('ADEV140 : empreinte des entrées illisible (conception #%s)',
                                             version.pk, exc_info=True)

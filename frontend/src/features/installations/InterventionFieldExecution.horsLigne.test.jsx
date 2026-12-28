@@ -782,8 +782,8 @@ describe('Envois, images et gestes refusés', () => {
       api.getPhotos.mockResolvedValue(PHOTOS([slot('rails', 'Rails', lignes.map((l, i) => ({ ...PRISE, id: i, filename: `p${i}.jpg`, ...l })))]))
       render(<MemoryRouter><PhotosPanel intervention={ARRET} /></MemoryRouter>)
       expect(await screen.findByRole('button', { name: 'Voir la photo p0.jpg' })).toBeInTheDocument()
-      expect(screen.getAllByTitle('Supprimer la photo').map((b) => b.getAttribute('aria-label')))
-        .toEqual(['Supprimer la photo p1.jpg', 'Supprimer la photo p2.jpg'])
+      expect(screen.getAllByTitle('Mettre la photo à la corbeille').map((b) => b.getAttribute('aria-label')))
+        .toEqual(['Mettre la photo p1.jpg à la corbeille', 'Mettre la photo p2.jpg à la corbeille'])
     })
     it('T4-TOIT-6 et G8 — chevron dans « Check-list » ; « Arrivée » s’ouvre sur place et mène au détail', async () => {
       const { container } = toit()

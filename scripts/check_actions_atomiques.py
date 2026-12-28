@@ -39,6 +39,10 @@ GOLDEN_SCISSION = CRM / "golden" / "services_split_ast.json"
 def modules_services() -> list:
     """Noms courts des modules d'écriture crm : ``services`` + cibles existantes."""
     noms = ["services"]
+    # L5S-019 — les écritures d'un geste de touche sont descendues des vues
+    # dans ``geste_touche`` : la garde les lit, sinon elles sortent du périmètre.
+    if (CRM / "geste_touche.py").is_file():
+        noms.append("geste_touche")
     if GOLDEN_SCISSION.is_file():
         cibles = {v["cible"] for v in json.loads(
             GOLDEN_SCISSION.read_text(encoding="utf-8"))["noms"].values()}
@@ -81,6 +85,10 @@ ALLOWLIST: dict = {
 }
 
 
+#: Fonctions qui écrivent sans que l'AST le montre (répartition par table).
+ECRITURES_DECLAREES = {"executer_fait", "executer_reponse", "appliquer_report"}
+
+
 def fonctions_d_ecriture(services_source: str) -> set:
     """Fonctions PUBLIQUES de crm.services qui écrivent (clôture transitive)."""
     tree = ast.parse(services_source)
@@ -106,7 +114,11 @@ def fonctions_d_ecriture(services_source: str) -> set:
             if nom not in ecrit and cibles & ecrit:
                 ecrit.add(nom)
                 change = True
-    return {n for n in ecrit if not n.startswith("_")}
+    publics = {n for n in ecrit if not n.startswith("_")}
+    # L5S-019 — ces trois fonctions de ``geste_touche`` jouent leurs écritures
+    # par une table (``BRANCHES_FAIT``) que la clôture par appels ne suit pas :
+    # elles sont déclarées, sinon un geste sans transaction passerait.
+    return publics | (ECRITURES_DECLAREES & set(fonctions))
 
 
 def _noms_importes(tree, ecriture: set) -> set:

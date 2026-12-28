@@ -25,6 +25,7 @@ from rest_framework.test import APIClient
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_visite
 from apps.crm import cadence_reperes
 from apps.crm.models import Client, Lead, RelanceEtape
@@ -33,6 +34,9 @@ from apps.notifications.types_evenements import EventType
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
 from apps.visites.models import VisiteTerrain
+
+(LIB_CONFIRMATION,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_CONFIRMATION)
 
 User = get_user_model()
 
@@ -167,7 +171,7 @@ class ConfirmationAnnuleeAuRetourTests(_Base):
         cadence_visite.appliquer_visite_planifiee(
             self.lead, self.terrain, VISITE_LE, commercial_nom='Youssef')
         confirmation = self.lead.relance_etapes.get(
-            libelle=cadence_reperes.VISITE_CONFIRMATION_LIBELLE, statut=A_FAIRE)
+            libelle=LIB_CONFIRMATION, statut=A_FAIRE)
 
         cadence_visite.appliquer_retour_visite(self.lead, self.terrain, RETOUR)
 
@@ -186,7 +190,7 @@ class ConfirmationAnnuleeAuRetourTests(_Base):
         cadence_visite.appliquer_retour_visite(self.lead, self.terrain, RETOUR)
 
         self.assertFalse(self.lead.relance_etapes.filter(
-            libelle=cadence_reperes.VISITE_CONFIRMATION_LIBELLE,
+            libelle=LIB_CONFIRMATION,
             statut=A_FAIRE).exists())
         # Le débrief, lui, reste la suite.
         self.assertTrue(self.lead.relance_etapes.filter(
@@ -196,7 +200,7 @@ class ConfirmationAnnuleeAuRetourTests(_Base):
         cadence_visite.appliquer_visite_planifiee(
             self.lead, self.terrain, VISITE_LE, commercial_nom='Youssef')
         confirmation = self.lead.relance_etapes.get(
-            libelle=cadence_reperes.VISITE_CONFIRMATION_LIBELLE, statut=A_FAIRE)
+            libelle=LIB_CONFIRMATION, statut=A_FAIRE)
         confirmation.statut = RelanceEtape.Statut.FAIT
         confirmation.save(update_fields=['statut'])
 

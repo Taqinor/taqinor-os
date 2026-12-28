@@ -249,3 +249,13 @@ describe('ShortcutsProvider — AERR50 : boîte ouverte, raccourcis globaux muet
     expect(screen.getByText('Accepter le devis')).toBeInTheDocument()
   })
 })
+
+describe('aide des touches — fiche lead', () => {
+  it('annonce d et n, plus aucun changement d’étape', () => {
+    renderWithProvider()
+    fireEvent.keyDown(document, { key: '?' })
+    expect(screen.getByText('Aller au responsable (déléguer)')).toBeInTheDocument()
+    expect(screen.getByText("Noter (bascule sur l'onglet Historique)")).toBeInTheDocument()
+    expect(screen.queryByText(/^Étape :/)).not.toBeInTheDocument()
+  })
+})

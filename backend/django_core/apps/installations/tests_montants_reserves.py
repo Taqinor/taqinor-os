@@ -10,6 +10,7 @@ ne voit pas les montants de vente (Technicien) ; le Responsable et le
 Directeur lisent le texte entier. Un test par lecteur.
 P45-02 — la liste des équipes se lit par qui ouvre le Planning."""
 import json
+import re
 from types import SimpleNamespace
 from unittest import mock
 
@@ -40,7 +41,22 @@ def _compte(codes):
                            role=SimpleNamespace(permissions=list(codes)))
 
 
+#: Rejeu en direct, F1 : les nombres nus que l'écran masque au Technicien.
+NOMBRES_NUS = {'Karim 12K': '12K', 'onduleur à 18 500': '18 500', 'marge de 20 %': '20 %',
+               'remise 5% accordée': '5%', 'Bennani 4500': '4500', 'Fixation, Karim 7 300': '7 300'}
+
+
 class RegleSansBaseTests(SimpleTestCase):
+    def test_f1_le_compte_rendu_se_rend_pour_celui_qui_l_ouvre(self):
+        from apps.installations import intervention_pdf
+        with mock.patch.object(intervention_pdf, '_rendre_compte_rendu',
+                               side_effect=lambda iv, prenoms: texte_libre.pour_document('Karim 12K')):
+            for demandeur, attendu in ((_compte(TECHNICIEN_PERMISSIONS), 'Karim'),
+                                       (_compte(['ventes_voir', 'prix_vente_voir']), 'Karim 12K')):
+                self.assertEqual(intervention_pdf.compte_rendu_pdf(None, demandeur=demandeur), attendu)
+            # La page publique du client ne nomme personne : inchangée.
+            self.assertEqual(intervention_pdf.compte_rendu_pdf(None, prenoms=True), 'Karim 12K')
+
     def test_l_expression_part_le_reste_de_la_phrase_demeure(self):
         lu = texte_libre.sans_montant(TEXTE, _compte(TECHNICIEN_PERMISSIONS))
         self.assertEqual(
@@ -247,7 +263,7 @@ class AutresLecteursTests(_Socle, TestCase):
             self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
             self.assertFalse(VoiceMemo.objects.filter(pk=memo.pk).exists())
         fil = self._lu(self.directeur, f'{BASE}/interventions/{self.iv.id}/historique/')
-        self.assertEqual(fil.count('Mémo vocal supprimé'), 3)
+        self.assertEqual(fil.count('Mémo vocal mis à la corbeille'), 3)
 
     def test_memo_du_technicien_retouche_par_le_bureau_refus_explique(self):
         """Il l'entend encore, ne peut plus le supprimer : le 403 dit pourquoi
@@ -307,10 +323,10 @@ class AutresLecteursTests(_Socle, TestCase):
     def test_la_suppression_d_un_memo_garde_qui_quand_et_le_texte(self):
         for user, texte in ((self.tech, 'Rail coupé au bon repère.'), (self.resp, TEXTE)):
             memo = self._memo(texte, user)
-            marque = f'voicememo:{memo.pk}:transcript'
+            marque = f'voicememo:{memo.pk}:transcript:corbeille'
             self.assertEqual(self._supprimer_memo(user, memo).status_code, 204)
             ligne, = [x for x in self._lignes(self.directeur) if x['field'] == marque]
-            self.assertIn('Mémo vocal supprimé', ligne['body'])
+            self.assertIn('Mémo vocal mis à la corbeille', ligne['body'])
             self.assertIn(texte, ligne['body'])   # le Directeur lit tout
             self.assertTrue(ligne['user_nom'])
             self.assertTrue(ligne['created_at'])
@@ -697,6 +713,45 @@ class AutresLecteursTests(_Socle, TestCase):
         self._verdicts(self.resp, 'supprimer-serial', 'serial', {reserve: 204, au_parc: 409})
         self._verdicts(self._lecture_seule(), 'supprimer-serial', 'serial', {au_parc: 403})
 
+    def test_supprimer_un_releve_dont_seules_les_caracteristiques_sont_reservees(self):
+        from apps.installations.models import ComponentSerial
+
+        def releve(caracteristiques):
+            return ComponentSerial.objects.create(
+                company=self.company, intervention=self.iv, designation='Onduleur',
+                numero_serie='SN-1', created_by=self.resp,
+                caracteristiques=caracteristiques).pk
+        reserve = releve({'Remarque': f'payé {CHIFFRE} DH'})
+        libre = releve({'Puissance': '5 kW'})
+        r = _api(self.tech).post(f'{BASE}/interventions/{self.iv.id}/supprimer-serial/',
+                                 {'serial': reserve}, format='json')
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+        self.assertIn('caractéristiques', str(r.data['detail']))
+        self.assertNotIn(CHIFFRE, str(r.data))
+        self.assertTrue(ComponentSerial.objects.filter(pk=reserve).exists())
+        self._verdicts(self.tech, 'supprimer-serial', 'serial', {reserve: 403, libre: 204})
+        self._verdicts(self.resp, 'supprimer-serial', 'serial', {reserve: 204})
+
+    def test_supprimer_une_photo_dont_seul_le_dessin_est_reserve(self):
+        from apps.installations.models import PhotoAnnotation
+        from apps.records.models import Attachment
+
+        def photo(texte):
+            piece = self._piece('toit.jpg', 'image/jpeg')
+            PhotoAnnotation.objects.create(
+                company=self.company, attachment=piece, caption='', created_by=self.resp,
+                drawing=[{'type': 'texte', 'x': 1, 'y': 2, 'texte': texte}])
+            return piece.pk
+        reservee, libre = photo(f'payé {CHIFFRE} DH'), photo('fissure ici')
+        r = _api(self.tech).post(f'{BASE}/interventions/{self.iv.id}/supprimer-photo/',
+                                 {'photo': reservee}, format='json')
+        self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+        self.assertIn('dessin', str(r.data['detail']))
+        self.assertNotIn(CHIFFRE, str(r.data))
+        self.assertTrue(Attachment.objects.filter(pk=reservee).exists())
+        self._verdicts(self.tech, 'supprimer-photo', 'photo', {reservee: 403, libre: 204})
+        self._verdicts(self.resp, 'supprimer-photo', 'photo', {reservee: 204})
+
     def test_photo_d_une_reserve_du_chantier_et_non_reservee(self):
         """Par l'intervention et par la fiche : une pièce d'ailleurs ou qui
         n'est pas une image, 409 ; une légende réservée, 403 ; rien n'est écrit."""
@@ -849,6 +904,35 @@ class AutresLecteursTests(_Socle, TestCase):
         # quel que soit le profil qui l'imprime (Directeur compris).
         self.assertEqual(directeur.count('900 DH') + directeur.count('4 500'), 0)
 
+    def test_f1_compte_rendu_ouvert_par_le_technicien_sans_nombre_nu(self):
+        """F1 — ce que l'écran lui masque ne s'imprime pas ; le Directeur et la
+        porte publique du client gardent la détection stricte."""
+        from apps.installations import intervention_pdf
+        Installation.objects.filter(pk=self.inst.pk).update(acces_instructions='\n'.join(NOMBRES_NUS))
+        for texte in NOMBRES_NUS:
+            Reserve.objects.create(company=self.company, installation=self.inst,
+                                   intervention=self.iv, description=texte)
+        rendus = []
+
+        def capter(html):  # sans les images embarquées (« 12K » par hasard)
+            rendus.append(re.sub(r'base64,[A-Za-z0-9+/=]+', '', html))
+            return b'%PDF-test'
+        url = f'{BASE}/interventions/{self.iv.id}/compte-rendu/'
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            for user in (self.tech, self.directeur, self.tech):
+                self.assertEqual(_api(user).get(url).status_code, 200)
+            intervention_pdf.compte_rendu_pdf(self.iv, prenoms=True)
+        technicien, directeur, encore, public = rendus
+        for texte, nombre in NOMBRES_NUS.items():
+            for html in (technicien, encore):
+                self.assertNotIn(texte, html)
+                if '%' not in nombre:  # « 20 % » s'écrit aussi dans la mise en page
+                    self.assertNotIn(nombre, html)
+            for html in (directeur, public):
+                self.assertIn(texte, html)
+        self.assertIn('Bennani', technicien)
+        self.assertNotIn('1 DH', technicien)
+
     def test_b1_compte_rendu_du_bureau_sans_montant_dans_les_designations(self):
         """Garde de fusion B1 — la désignation saisie à la main s'imprime sans
         montant, quel que soit le profil ; celle du catalogue, mot pour mot."""
@@ -987,6 +1071,110 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertNotIn('champs_ignores', r.data)
         reserve.refresh_from_db()
         self.assertEqual(reserve.description, 'Joint à refaire')
+
+    def _geste(self, user, geste, **corps):
+        r = _api(user).post(f'{BASE}/interventions/{self.iv.id}/{geste}/', corps, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.json()
+
+    def test_nom_d_une_photo_a_creneau_lu_comme_un_nom_de_fichier(self):
+        """Sans son préfixe de créneau, le nom reste jugé comme un nom de
+        fichier : une puissance se lit, un montant écrit est masqué."""
+        noms = {'schema 12K.jpg': 'schema 12K.jpg',
+                f'devis {CHIFFRE} DH.jpg': f'devis {texte_libre.MENTION}.jpg'}
+        pieces = {self._piece(f'slot:pose|{nom}', 'image/jpeg').pk: nom for nom in noms}
+        for user in (self.tech, self.resp):
+            r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/photos/')
+            self.assertEqual(r.status_code, 200, r.data)
+            corps = json.loads(r.content)
+            photos = [p for creneau in corps['autres'] for p in creneau['photos']]
+            lus = {pieces[p['id']]: p['filename'] for p in photos if p['id'] in pieces}
+            self.assertEqual(lus, noms if user == self.tech else {n: n for n in noms}, user.username)
+
+    def test_caracteristiques_d_un_releve_lues_masquees_puis_renvoyees(self):
+        """Lues par le Technicien, renvoyées telles quelles : l'original reste."""
+        from apps.installations.models import ComponentSerial
+        original = {'puissance': '5 kW', 'phases': 3, 'note': f'Repris contre {CHIFFRE} DH au client'}
+        serie = ComponentSerial.objects.create(
+            company=self.company, intervention=self.iv, designation='Onduleur', numero_serie='SN-J1',
+            caracteristiques=original, created_by=self.resp)
+        url = f'{BASE}/interventions/{self.iv.id}/serials/'
+
+        def lues(user):
+            return next(x for x in _api(user).get(url).json() if x['id'] == serie.pk)['caracteristiques']
+
+        def envoyer(user, valeur):
+            rendu = self._geste(user, 'modifier-serial', serial=serie.pk, caracteristiques=valeur)
+            serie.refresh_from_db()
+            return rendu
+        lu = lues(self.tech)
+        self.assertEqual(lu['note'], f'Repris contre {texte_libre.MENTION} au client')
+        for envoi in (lu, json.dumps(lu)):   # objet, ou chaîne d'un corps multipart
+            self.assertNotIn('champs_ignores', envoyer(self.tech, envoi))
+            self.assertEqual(serie.caracteristiques, original)
+        self.assertEqual(lues(self.resp), original)   # le bureau lit son texte entier
+        # Le reste s'écrit ; le texte réservé vidé, retiré ou remplacé reste, et la réponse le dit.
+        for note in ({'note': ''}, {}, {'note': 12}):
+            rendu = envoyer(self.tech, {'puissance': '6 kW', 'tension': 400, **note})
+            self.assertEqual(serie.caracteristiques,
+                             {'puissance': '6 kW', 'tension': 400, 'note': original['note']})
+            self.assertEqual(rendu['champs_ignores'],
+                             [{'champ': 'caracteristiques', 'motif': 'montant_reserve_au_bureau'}])
+            self.assertNotIn(CHIFFRE, json.dumps(rendu))
+        envoyer(self.tech, None)
+        self.assertEqual(serie.caracteristiques, {'note': original['note']})
+        # Une ligne ajoutée suit le texte du bureau ; trop longue, le texte du bureau reste entier.
+        envoyer(self.tech, {'note': lu['note'] + '\nVis changées'})
+        self.assertEqual(serie.caracteristiques, {'note': original['note'] + '\nVis changées'})
+        envoyer(self.tech, {'note': 'x' * 250 + '\n' + lu['note']})
+        self.assertIn(original['note'], serie.caracteristiques['note'])
+        # Le bureau écrit tout, sauf la mention d'un écran recopiée.
+        envoyer(self.resp, {'note': f'Devis {texte_libre.MENTION}', 'autre': texte_libre.MENTION})
+        self.assertNotIn(texte_libre.MENTION, json.dumps(serie.caracteristiques, ensure_ascii=False))
+        self.assertNotIn('champs_ignores', envoyer(self.resp, {'phases': 1}))
+        self.assertEqual(serie.caracteristiques, {'phases': 1})
+        envoyer(self.tech, {'puissance': '3 kW'})   # rien de réservé : il écrit librement
+        self.assertEqual(serie.caracteristiques, {'puissance': '3 kW'})
+
+    def test_dessin_d_une_photo_lu_masque_puis_renvoye(self):
+        """Lu par le Technicien, renvoyé tel quel : l'original reste."""
+        from apps.installations.models import PhotoAnnotation
+        trait = {'type': 'trait', 'points': [[0.1, 0.2], [0.3, 0.4]]}
+        texte = {'type': 'texte', 'x': 0.5, 'texte': f'Retenue de {CHIFFRE} DH'}
+        piece = self._piece('toit.jpg', 'image/jpeg')
+        dessin = PhotoAnnotation.objects.create(
+            company=self.company, attachment=piece, drawing=[trait, texte], created_by=self.resp)
+
+        def lu_par(user):
+            # Seule la réponse de ce geste rend le dessin : une annotation sans dessin le relit.
+            return self._geste(user, 'annoter-photo', photo=piece.pk)['drawing']
+
+        def envoyer(user, valeur):
+            rendu = self._geste(user, 'annoter-photo', photo=piece.pk, drawing=valeur)
+            dessin.refresh_from_db()
+            return rendu
+        lu = lu_par(self.tech)
+        self.assertEqual(lu, [trait, {**texte, 'texte': f'Retenue de {texte_libre.MENTION}'}])
+        self.assertNotIn('champs_ignores', envoyer(self.tech, lu))
+        self.assertEqual(dessin.drawing, [trait, texte])
+        self.assertEqual(lu_par(self.resp), [trait, texte])
+        # Texte déplacé, trait ajouté, ordre changé : la saisie s'écrit, le montant reste.
+        cercle = {'type': 'cercle', 'x': 1}
+        envoyer(self.tech, [cercle, {**lu[1], 'x': 0.9}, trait])
+        self.assertEqual(dessin.drawing, [cercle, {**texte, 'x': 0.9}, trait])
+        # Retiré ou réécrit : il est remis, et la réponse le dit.
+        for envoi in ([cercle], [cercle, {**lu[1], 'texte': f'Vu {texte_libre.MENTION}'}]):
+            rendu = envoyer(self.tech, envoi)
+            self.assertEqual(dessin.drawing, [cercle, {**texte, 'x': 0.9}])
+            self.assertEqual(rendu['champs_ignores'],
+                             [{'champ': 'drawing', 'motif': 'montant_reserve_au_bureau'}])
+            self.assertNotIn(CHIFFRE, json.dumps(rendu))
+        # Légende seule : le dessin ne bouge pas. Le bureau efface tout.
+        self._geste(self.tech, 'annoter-photo', photo=piece.pk, caption='Tuile fendue')
+        dessin.refresh_from_db()
+        self.assertEqual(dessin.drawing, [cercle, {**texte, 'x': 0.9}])
+        self.assertNotIn('champs_ignores', envoyer(self.resp, []))
+        self.assertEqual(dessin.drawing, [])
 
 
 class GelMenaceTests(_Socle, TestCase):

@@ -49,6 +49,15 @@ function monthLabel(key) {
   return `${MONTH_LABELS[parseInt(m, 10) - 1]} ${y}`
 }
 
+// Date posée par un changement de mois : le JOUR du lead suit, borné au dernier
+// jour du mois visé (31 mars → 30 avril) ; un lead sans date prend le 1er.
+function dateDansMois(dateStr, key) {
+  const [y, m] = key.split('-').map(Number)
+  const jour = Number(String(dateStr ?? '').slice(8, 10)) || 1
+  const dernierJour = new Date(y, m, 0).getDate()
+  return `${key}-${String(Math.min(jour, dernierJour)).padStart(2, '0')}`
+}
+
 // Un lead est « ouvert » pour la prévision : ni perdu, ni déjà converti
 // (SIGNED = couche funnel, règle #2 — jamais recodé en dur ici).
 const isOpenLead = (lead) => !isPerdu(lead) && lead?.stage !== CONVERSION_STAGE
@@ -313,7 +322,8 @@ export default function ForecastView({
   // état optimiste local).
   const commitDate = useCallback((lead, targetKey) => {
     setSavingId(lead.id)
-    return Promise.resolve(onInlineSave?.(lead, 'date_cloture_prevue', `${targetKey}-01`))
+    const date = dateDansMois(lead.date_cloture_prevue, targetKey)
+    return Promise.resolve(onInlineSave?.(lead, 'date_cloture_prevue', date))
       .finally(() => setSavingId(null))
   }, [onInlineSave])
 

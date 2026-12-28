@@ -17,8 +17,6 @@ import { avecPasseOutre, estRefusFranchissable } from '../../../../lib/passeOutr
 import { toast } from '../../../../ui/confirm'
 import { formatNumber } from '../../../../lib/format'
 import { ecartsAuRegistre } from '../overrides'
-import crmApi from '../../../../api/crmApi'
-import { fetchAllPages } from '../../../../utils/fetchAllPages'
 import { getApiError } from '../../../../lib/apiError'
 import { erreursBaseLegaleServeur, lignesServeurVersEcran, lignesEnvoyees, lignesNonEnvoyees } from '../lignesEcran'
 import { useRef, useState } from 'react'
@@ -32,6 +30,9 @@ import calepinageApi from '../../../../api/calepinageApi'
 // serveur : toutes les 2 s, pendant ~4 min (une création chargée a pris 100 s).
 const DELAI_REPRISE_EN_COURS_MS = 2000
 const REPRISES_EN_COURS = 120
+// Lot 92 (P5) — au 3e refus, l'attente est dite : un premier envoi coupé (502) laisse la clé réservée plusieurs minutes.
+const REPRISES_AVANT_DE_LE_DIRE = 2
+const ID_ATTENTE_EN_COURS = 'devis-enregistrement-en-cours'
 
 // T4-X4-013 — la même phrase que le refus du serveur (une seule voix).
 const MESSAGE_DATE_PASSEE = "Cette date est déjà passée : choisissez aujourd'hui ou une date à venir."
@@ -472,15 +473,25 @@ export function usePersistanceDevis(ctx) {
   const creerAtomiqueAvecReprise = (corps, idempotencyKey) => avecRepriseEnCours(
     () => ventesApi.createDevisAtomic(corps, { idempotencyKey }))
   const avecRepriseEnCours = async (appel) => {
-    for (let essai = 0; ; essai += 1) {
-      try {
-        return await appel()
-      } catch (err) {
-        const enCours = err?.response?.status === 409
-          && err.response.data?.code === 'idempotency_en_cours'
-        if (!enCours || essai >= REPRISES_EN_COURS) throw err
-        await new Promise((r) => { setTimeout(r, DELAI_REPRISE_EN_COURS_MS) })
+    let dite = false
+    try {
+      for (let essai = 0; ; essai += 1) {
+        try {
+          return await appel()
+        } catch (err) {
+          const enCours = err?.response?.status === 409
+            && err.response.data?.code === 'idempotency_en_cours'
+          if (!enCours || essai >= REPRISES_EN_COURS) throw err
+          if (!dite && essai >= REPRISES_AVANT_DE_LE_DIRE) {
+            dite = true
+            toast.info('Le serveur est encore en train de traiter votre enregistrement précédent : l’écran réessaie tout seul. '
+              + 'Gardez cette page ouverte, vos saisies y sont toujours.', { id: ID_ATTENTE_EN_COURS, duration: Infinity })
+          }
+          await new Promise((r) => { setTimeout(r, DELAI_REPRISE_EN_COURS_MS) })
+        }
       }
+    } finally {
+      if (dite) toast.dismiss(ID_ATTENTE_EN_COURS)
     }
   }
 
@@ -665,16 +676,13 @@ export function usePersistanceDevis(ctx) {
       let msg
       if (raw?.lead) {
         msg = 'Ce lead n\'existe plus (supprimé entre-temps ?). '
-          + 'La liste des leads a été rechargée — choisissez-en un autre.'
+          + 'Choisissez-en un autre.'
         setLeadId('')
-        // ALEA40 — rechargée EN ENTIER (pagination DRF), jamais la page 1.
-        fetchAllPages((page) => crmApi.getLeads({ page }).then((r) => r.data))
-          .then((d) => setLeads(d?.results ?? d)).catch(() => {})
+        setLeads(ls => ls.filter(l => String(l.id) !== String(leadId)))
       } else if (raw?.client) {
         msg = 'Ce client n\'existe plus. Choisissez un autre client ou un lead.'
         setClientId('')
-        fetchAllPages((page) => crmApi.getClients({ page }).then((r) => r.data))
-          .then((d) => setClients(d?.results ?? d)).catch(() => {})
+        setClients(cs => cs.filter(c => String(c.id) !== String(clientId)))
       } else if (raw?.code === 'kwh_incoherent_factures') {
         // ERR-QAC-KWH-SAISI-INCOHERENT-FACTURES — refus serveur : sous le champ.
         msg = typeof raw.detail === 'string' ? raw.detail : MESSAGE_KWH_INCOHERENT

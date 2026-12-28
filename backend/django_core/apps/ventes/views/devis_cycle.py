@@ -246,7 +246,7 @@ class DevisCycleActionsMixin:
         câble inhabituelle → 409 ``apercu_a_confirmer`` avec les deux totaux,
         puis le même appel avec ``total_confirme``."""
         from ..domain.cable_dc import ApercuAConfirmer
-        from ..domain.modifiabilite import DevisNonModifiable
+        from ..domain.modifiabilite import DevisNonModifiable, trace_si_change
         from ..domain.pipeline import reappliquer_lead
         from ..utils.corps import valider_corps
         devis = self.get_object()  # borné société
@@ -255,9 +255,10 @@ class DevisCycleActionsMixin:
             return refus
         corps = valider_corps(request, D.TotalConfirmeRequest)
         try:
-            resultat = reappliquer_lead(devis, user=request.user,
-                                        company=request.user.company,
-                                        total_confirme=corps.get('total_confirme'))
+            with trace_si_change(devis, request):
+                resultat = reappliquer_lead(
+                    devis, user=request.user, company=request.user.company,
+                    total_confirme=corps.get('total_confirme'))
         except ApercuAConfirmer as attente:
             return Response(attente.corps, status=status.HTTP_409_CONFLICT)
         except DevisNonModifiable as erreur:
@@ -274,12 +275,14 @@ class DevisCycleActionsMixin:
         """QJR588 — « Garder les valeurs du devis » : l'estampille est
         reposée sur les valeurs COURANTES du lead, rien d'autre (lignes et
         études octet-identiques). Figé → 409 ``devis_fige``."""
+        from ..domain.modifiabilite import trace_si_change
         from ..domain.pipeline import restamper_provenance
         devis = self.get_object()
         refus = self._refus_derive_fige(devis, request)
         if refus is not None:
             return refus
-        restamper_provenance(devis)
+        with trace_si_change(devis, request):
+            restamper_provenance(devis)
         return self._reponse_derive(request, devis, {
             'champs_repris': [], 'corrige_apres_envoi': False,
             'avertissements': []})
@@ -359,25 +362,12 @@ class DevisCycleActionsMixin:
             sign = '+' if pct > 0 else '−'
             return f'{sign}{abs(pct)} %'
 
-        created = []
-        # Une variante se COMPOSE pour un nombre entier de panneaux
-        # (``domain/variantes_taille``, par le cloneur du domaine) : jamais une
-        # règle de trois sur les lignes.
-        from .. import activity
-        from ..domain.variantes_taille import creer_variante_de_taille
+        # Une variante se COMPOSE pour un nombre entier de panneaux : jamais une règle de trois sur les lignes. La
+        # note CLIENT de la source reste telle quelle (ADEV32) ; ce qui est dit au vendeur va au chatter de la copie.
+        from ..domain.variantes_taille import creer_variantes_de_taille
 
-        for scale in scales:
-            # Groupe : version_parent = racine, version incrémentée. La note
-            # CLIENT de la source reste telle quelle (ADEV32) ; ce qui est dit
-            # au vendeur va au chatter de la copie.
-            nd, phrases = creer_variante_de_taille(
-                source, scale, user=request.user,
-                version=source.version + len(created) + 1,
-                version_parent=root)
-            activity.log_devis_note(
-                nd, request.user,
-                '\n'.join([f'Variante {_label_for(scale)}', *phrases]))
-            created.append(nd)
+        created = creer_variantes_de_taille(
+            source, scales, user=request.user, version_parent=root, libelle=_label_for)
 
         return Response(
             [DevisSerializer(v, context={'request': request}).data
@@ -505,6 +495,7 @@ class DevisCycleActionsMixin:
                    responses={201: DevisReviseSerializer, 409: D.ErreurDetail})
     @action(detail=True, methods=['post'], url_path='reviser',
             permission_classes=[IsResponsableOrAdmin])
+    @_rejouable('reviser')  # lot 93, P5 : l'écran resté sans réponse relit ce que la révision a changé
     def reviser(self, request, pk=None):
         """Révise un devis en une NOUVELLE version (v2, v3…). La nouvelle version
         clone les lignes et repart en brouillon ; l'ancienne devient inactive et

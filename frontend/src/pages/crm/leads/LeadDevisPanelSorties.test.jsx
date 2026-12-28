@@ -672,3 +672,12 @@ describe('D-CHL5-61 — client qui ne veut plus être contacté : l’aperçu du
     expect(screen.getByRole('button', { name: /Copier le lien/ })).toBeEnabled()
   })
 })
+
+describe('Devis automatique — la puissance cible traverse le panneau', () => {
+  it('cible « 6.5 » : le serveur reçoit 6,5 kWc tel quel', async () => {
+    ventesApi.creerDevisAuto.mockResolvedValue({ data: { id: 900 } })
+    rendre({ mode: 'auto', existingDevisId: null, targetKwc: '6.5' })
+    await waitFor(() => expect(ventesApi.creerDevisAuto).toHaveBeenCalled())
+    expect(ventesApi.creerDevisAuto.mock.calls[0][0]).toMatchObject({ lead: 77, target_kwc: 6.5 })
+  })
+})

@@ -54,22 +54,9 @@ LISTE_BLANCHE: dict[str, str] = {
     "backend/django_core/apps/automation/actions.py::preparer_whatsapp::wa.me":
         "garde en amont : le handler appelle _refus_opposition avant preparer_whatsapp (partage avec la simulation)",
     "backend/django_core/apps/crm/fiche_bulk.py::_lien_reactivation::wa.me": _LOT_FILTRE,
-    "backend/django_core/apps/crm/cadence_filet.py::_poser_etape_de_filet::touche":
-        "A CORRIGER (LSVC5-5) : pose de filet sans garde propre ; liste blanche « appelants gardes » OU garde a "
-        "ajouter, decision du proprietaire crm",
-    "backend/django_core/apps/crm/cadence_plan.py::initialiser_plan_relance::touche":
-        "A CORRIGER (session crm) : creation en masse du plan de relance, tache interne du vendeur ; garde de contact "
-        "a la pose non verifiee",
-    "backend/django_core/apps/crm/cadence_filet.py::assurer_prochaine_etape_apres_succes::touche":
-        "A CORRIGER (session crm) : touche de suite posee sans garde de contact a la pose",
-    "backend/django_core/apps/crm/cadence_signaux.py::poser_touche_signal::touche":
-        "A CORRIGER (session crm) : touche de signal posee sans garde de contact a la pose",
-    "backend/django_core/apps/crm/cadence_filet.py::_poser_etape_visite::touche":
-        "A CORRIGER (session crm) : touche de visite posee sans garde de contact a la pose",
     "backend/django_core/apps/crm/cadence_signaux.py::_poser_touche_rappel_demande::touche":
-        "A CORRIGER (session crm) : touche de rappel demande posee sans garde de contact a la pose",
-    "backend/django_core/apps/crm/cadence_reponses.py::_poser_etape_passation::touche":
-        "A CORRIGER (session crm) : touche de passation posee sans garde de contact a la pose",
+        "le client vient de demander ce rappel (decision D-APUB-1) : la tache interne reste posee ; "
+        "l'opposition n'est pas levee et la fiche porte la note « opposition active »",
     "backend/django_core/apps/crm/exemple_prise_en_main.py::creer_exemple::touche":
         "etape d'essai de la fiche d'exemple (PEM21) : le numero est celui de l'employe, et peut_contacter y repond "
         "toujours non : aucun envoi n'en part",
@@ -136,7 +123,7 @@ LISTE_BLANCHE_FRONT: dict[str, str] = {f"frontend/src/{k}::wa.me-front": v for k
     "features/adsengine/ConsentScreen.jsx::whatsappLink": "sans numero (wa.me/?text=) : contact choisi a l'envoi",
     "lib/contactLinks.js::buildWaUrl": _PLOMBERIE, "lib/contactLinks.js::waHref": _PLOMBERIE}.items()}
 #: Plafond GELÉ (AMSG64, 11/11/2026) des raisons « A CORRIGER » sans identifiant de tâche : il ne peut que baisser.
-PLAFOND_A_CORRIGER_SANS_TACHE = 7
+PLAFOND_A_CORRIGER_SANS_TACHE = 0
 _TACHE = re.compile(r"A CORRIGER \([A-Z]+[0-9]+\)")
 #: ``waHref``/``buildWaUrl`` à 2e argument non vide (1er argument : un niveau de parenthèses).
 _APPEL_FRONT = re.compile(r"(?<!function )\b(?:waHref|buildWaUrl)\s*\([^,()]*(?:\([^()]*\)[^,()]*)*,"

@@ -92,6 +92,32 @@ class SansBaseTests(SimpleTestCase):
                     (data['filename'], document_reserve_au_bureau(piece, user)),
                     attendu, (nom, mime, user.username))
 
+    def test_nom_de_fichier_juge_sur_un_montant_ecrit(self):
+        """Un nombre nu dans un nom de fichier (numéro, puissance) ne prive pas
+        le technicien du document ; un montant écrit, si."""
+        for nom, refuse in (('Document 1234.pdf', False), ('schema 12K.pdf', False),
+                            ('slot:pose|schema_12K.pdf', False),
+                            (DEVIS, True), ('facture_4500.pdf', True)):
+            piece = Attachment(pk=7, filename=nom, mime='application/pdf', uploaded_by_id=BUREAU.pk)
+            for user, attendu in ((TECH, refuse), (BUREAU, False)):
+                with self.subTest(nom=nom, compte=user.username):
+                    self.assertIs(document_reserve_au_bureau(piece, user), attendu)
+
+    def test_nom_affiche_juge_comme_le_service(self):
+        """Le technicien lit en entier le nom d'un document qui lui est servi,
+        aussi après la relecture que la vue fait de toute la réponse."""
+        for nom, lu in (('schema 12K.pdf', 'schema 12K.pdf'), ('Karim_18 500.pdf', 'Karim_18 500.pdf'),
+                        ('slot:pose|schema_12K.jpg', 'slot:pose|schema_12K.jpg'),
+                        (DEVIS, DEVIS_MASQUE), ('facture_4500.pdf', f'facture {T.MENTION}.pdf')):
+            piece = Attachment(pk=7, filename=nom, mime='application/pdf', uploaded_by_id=BUREAU.pk)
+            piece._state.fields_cache['uploaded_by'] = None
+            for user, attendu in ((TECH, lu), (BUREAU, nom)):
+                with self.subTest(nom=nom, compte=user.username):
+                    data = AttachmentSerializer(piece, context={'request': SimpleNamespace(user=user)}).data
+                    self.assertEqual(data['filename'], attendu)
+                    self.assertEqual(T._lecture(dict(data), user)['filename'], attendu)
+                    self.assertIs(document_reserve_au_bureau(piece, user), attendu != nom)
+
     def test_journal_la_ligne_de_cout_est_retiree(self):
         ligne = SimpleNamespace(kind='modification', field='cout', field_label='Coût',
                                 old_value='1200', new_value='1500')

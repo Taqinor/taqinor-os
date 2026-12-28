@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { initState } from './draftCore'
 import TimelineTab from './TimelineTab'
+import { resolveCss } from '../../../test/readCss.mjs'
 import { matchesTimelineFilter, TIMELINE_FILTERS } from './timelineFiltres'
 
 /* LW20 — `TimelineTab` : en-tête multi-touch (points-contact/, silencieux si
@@ -386,5 +387,105 @@ describe('PACT104 — ajout manuel d’un point de contact (collection racine, a
     await user.click(screen.getAllByRole('button', { name: 'Enregistrer' })[0])
 
     await waitFor(() => expect(toastError).toHaveBeenCalled())
+  })
+})
+
+describe('Zone de note — ordre fondateur : 3 à 8 lignes, pleine largeur, puis défilement', () => {
+  const PLACEHOLDER = 'Écrire une note (appel, commentaire…)'
+
+  it('la feuille de style livrée, appliquée au composer rendu, pose ses bornes', () => {
+    const style = document.createElement('style')
+    style.textContent = resolveCss(`${globalThis.process.cwd()}/src/index.css`)
+    document.head.appendChild(style)
+    try {
+      renderTab()
+      const champ = screen.getByPlaceholderText(PLACEHOLDER)
+      const saisie = getComputedStyle(champ)
+      // Bornes en `em` : elles suivent la police et le zoom.
+      expect(saisie.minHeight).toMatch(/3 \* 1\.45em|4\.35em/)
+      expect(saisie.maxHeight).toMatch(/8 \* 1\.45em|11\.6em/)
+      expect(saisie.overflowY).toBe('auto')
+      expect(saisie.resize).toBe('none')
+      expect(saisie.width).toBe('100%')
+      // La boîte est une colonne : les boutons ne s'étirent pas avec le champ.
+      const boite = getComputedStyle(champ.closest('.chatter-note-box'))
+      expect(boite.flexDirection).toBe('column')
+      expect(boite.alignItems).toBe('stretch')
+      expect(getComputedStyle(document.querySelector('.chatter-note-actions')).display).toBe('flex')
+    } finally {
+      style.remove()
+    }
+  })
+
+  it('la hauteur suit le contenu, mesurée champ remis à « auto », sans borne en JS', () => {
+    let contenu = 5000
+    const mesures = []
+    const espion = vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function mesurer() { mesures.push(this.style.height); return contenu })
+    try {
+      const props = { state: leadState(), historique: [], refreshHistorique: vi.fn(), setComposer: vi.fn(), resetComposer: vi.fn() }
+      const { rerender } = render(<TimelineTab {...props} composer={composerBase({ note: 'long' })} />)
+      const champ = screen.getByPlaceholderText(PLACEHOLDER)
+      expect(champ.style.height).toBe('5000px')
+      contenu = 40
+      rerender(<TimelineTab {...props} composer={composerBase({ note: 'court' })} />)
+      expect(champ.style.height).toBe('40px')
+      expect(mesures).toEqual(['auto', 'auto'])
+    } finally {
+      espion.mockRestore()
+    }
+  })
+})
+
+describe('TimelineTab — une lecture ratée ne ressemble pas à du vide', () => {
+  const panne = () => Promise.reject({ response: { status: 500 } })
+
+  it('journal non lu : « Non chargé » et « Réessayer », jamais « Aucune activité »', () => {
+    const { refreshHistorique } = renderTab({ historiqueNonLu: true })
+    expect(screen.getByRole('status')).toHaveTextContent('Non chargé : journal')
+    expect(screen.queryByText(/Aucune activité/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(refreshHistorique).toHaveBeenCalledTimes(1)
+  })
+
+  it('jalons et points de contact non lus : les deux sont nommés, « Réessayer » les relit', async () => {
+    getLeadJalonsDevis.mockImplementationOnce(panne)
+    getLeadPointsContact.mockImplementationOnce(panne)
+    renderTab()
+    await waitFor(() => expect(screen.getByRole('status'))
+      .toHaveTextContent('Non chargé : jalons des devis, points de contact'))
+    expect(screen.queryByText(/Aucune activité/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
+    expect(getLeadJalonsDevis).toHaveBeenCalledTimes(2)
+    expect(getLeadPointsContact).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+  })
+
+  it('un vrai vide garde son texte, sans « Non chargé »', async () => {
+    renderTab()
+    await waitFor(() => expect(getLeadJalonsDevis).toHaveBeenCalled())
+    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument()
+  })
+})
+
+describe('TimelineTab — rien ne s’insère au-dessus de la note', () => {
+  it('les points de contact arrivent tard : mêmes éléments avant la note, le résumé vient après', async () => {
+    let repondre
+    getLeadPointsContact.mockImplementationOnce(() => new Promise((resolve) => { repondre = resolve }))
+    const { container } = renderTab()
+    const note = container.querySelector('.chatter-note-box')
+    const avantLaNote = () => [...container.querySelectorAll('*')].filter((el) => !el.contains(note)
+      && (note.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING))
+    const avant = avantLaNote()
+
+    await act(async () => repondre({
+      data: { count: 2, timeline: [{ date_contact: '2026-01-01T10:00:00Z' }, { date_contact: '2026-01-10T10:00:00Z' }] },
+    }))
+
+    const resume = screen.getByText(/2 touches/)
+    expect(avantLaNote()).toEqual(avant)
+    expect(note.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

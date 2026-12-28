@@ -19,7 +19,7 @@ from .cadence_plan import (
     nombre_reveils_permis,
     sync_relance_activity,
 )
-from .cadence_reperes import _CLOTURE_TAGS
+from .cadence_reperes import _CLOTURE_TAGS, ordre_prochaine_touche
 from .fiche_funnel import avancer_stage_lead_vers, poser_tag_lead
 from .models import Lead, LeadActivity, RelanceEtape
 from .activity import journal_systeme
@@ -71,7 +71,7 @@ logger = logging.getLogger(__name__)
 PLACEMENT_FENETRE_JOURS = 14
 
 #: Réveils démarrés par JOUR OUVRÉ. Lancer 200 réveils le même matin
-#: saturerait la journée de Meryem et ferait partir 200 messages en rafale
+#: saturerait la journée de la commerciale et ferait partir 200 messages en rafale
 #: depuis le même numéro — le meilleur moyen de se faire signaler comme spam.
 PLACEMENT_REVEILS_PAR_JOUR = 8
 
@@ -521,12 +521,10 @@ def _etaler_reveils(dormants, company, maintenant, *, gabarit=None):
 
 def _placement_touches_creees(lead, cadence, devis=None):
     """Les touches de CETTE cadence, relues triées par échéance."""
-    from django.db.models import F
     qs = lead.relance_etapes.filter(cadence=cadence)
     if devis is not None:
         qs = qs.filter(devis=devis)
-    return list(qs.order_by(F('due_at').asc(nulls_last=True), 'due_date',
-                            'ordre'))
+    return list(qs.order_by(*ordre_prochaine_touche()))
 
 
 def _placer_cadence_positionnee(entree, *, user, maintenant):

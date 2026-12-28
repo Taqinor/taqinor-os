@@ -1730,7 +1730,7 @@ describe('QJR534 — cartes devis : Modifier / Réviser', () => {
     renderTab({ state: leadState({ devis: [carte('exemple_accepte')] }) })
     expect(screen.queryByRole('button', { name: /^Modifier$/ })).toBeNull()
     await user.click(screen.getByRole('button', { name: /Réviser/ }))
-    await waitFor(() => expect(reviserDevis).toHaveBeenCalledWith(414))
+    await waitFor(() => expect(reviserDevis).toHaveBeenCalledWith(414, undefined, expect.objectContaining({ idempotencyKey: expect.any(String) })))
   })
 
   // T4-V2-024 / T4-U4-010 — rien ne bougeait pendant ≥ 4 s après le clic, puis la

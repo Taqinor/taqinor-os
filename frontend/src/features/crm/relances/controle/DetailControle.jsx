@@ -1,0 +1,380 @@
+// Contrôle du suivi, le détail : « À traiter en priorité » (les listes d'exceptions),
+// le détail par étape, le premier contact, les résultats, « comment lire » et les
+// squelettes (`LienLead`, partagé avec la liste du jour, vit ici).
+import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Badge, Skeleton } from '../../../../ui'
+import { useIsAdminOrResponsable } from '../../../../hooks/useHasPermission'
+import { STAGE_LABELS } from '../../stages'
+import {
+  decimal, dureeAttente, jjmm, joursOuvres, libelleReponse, lignesLecture, nomType, nombre,
+  noteJoursOuvres, phrasePremierContact, phraseReportee, phraseResultats, pl, seuil,
+} from '../../../../pages/crm/controleSuiviTexte'
+import TableauDefilant from '../../../../ui/TableauDefilant'
+import { Forme } from './BandeauControle'
+
+/** Lien vers la fiche du lead — même route que la ligne d'étape
+ *  (`/crm/leads?lead=<id>`) ; un vrai lien (clic droit, nouvel onglet) qui
+ *  navigue sans recharger sur un clic simple. */
+export function LienLead({ leadId, nom, navigate }) {
+  const href = `/crm/leads?lead=${leadId}`
+  return (
+    <a
+      href={href}
+      className="font-medium text-primary-text underline-offset-2 hover:underline"
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return
+        e.preventDefault()
+        navigate(href)
+      }}
+    >
+      {nom || `Lead ${leadId}`}
+    </a>
+  )
+}
+
+// ── Exceptions : « À traiter en priorité » ─────────────────────────────────
+// Ordre = celui du contrat. `titre(seuils)` dit CE que la liste contient, avec les
+// seuils servis (`seuils.tache_attente_jours`, `reports_min`, `premier_contact_heures`) ;
+// `detail` dit ce qui rend la ligne exceptionnelle, avec les nombres servis par le
+// serveur (jamais recalculés ici).
+const LISTES = [
+  {
+    cle: 'en_retard',
+    titre: () => 'En retard',
+    tone: 'danger',
+    reportee: true,
+    // `jours_de_retard` = JOURS OUVRÉS (≥ 1), jamais des jours calendaires.
+    detail: (l) => (l.jours_de_retard == null ? ''
+      : `en retard de ${joursOuvres(l.jours_de_retard)}`),
+  },
+  {
+    cle: 'taches_en_attente',
+    titre: (seuils) => {
+      const jours = seuil(seuils, 'tache_attente_jours')
+      return jours === null ? 'Tâches en attente'
+        : `Tâches en attente depuis ${joursOuvres(jours)} ou plus`
+    },
+    tone: 'warning',
+    reportee: true,
+    // `ouverte_depuis_jours` = JOURS OUVRÉS depuis la pose.
+    detail: (l) => (l.ouverte_depuis_jours == null ? ''
+      : `posée il y a ${joursOuvres(l.ouverte_depuis_jours)}`),
+  },
+  {
+    cle: 'reports',
+    // TOUTES les étapes ouvertes dont l'échéance a été repoussée, dès le premier report
+    // (contrat) : une étape en retard qu'on reporte quitte « En retard », elle arrive ici.
+    // Le seuil `reports_min` ne porte plus sur la liste mais sur le NIVEAU (« Comment lire »).
+    titre: () => 'Reportées',
+    tone: 'warning',
+    detail: (l) => (l.nb_reports == null ? ''
+      : `${nombre(l.nb_reports)} ${pl(l.nb_reports, 'report', 'reports')} — prévue à l'origine le ${jjmm(l.due_initial)}, reportée au ${jjmm(l.due_date)}`),
+  },
+  {
+    cle: 'sans_prochaine_etape',
+    titre: () => 'Dossiers sans prochaine étape',
+    tone: 'danger',
+    // Ligne du contrat (`exemple_alerte`) : `stage` est une clé de STAGES.py,
+    // dite avec le libellé FR des constantes du frontend (`features/crm/stages`,
+    // miroir strict de STAGES.py) — jamais une liste écrite ici ; une clé que
+    // ces constantes ne connaissent pas s'affiche telle quelle.
+    etiquette: (l) => (l.stage ? (STAGE_LABELS[l.stage] ?? l.stage) : ''),
+    detail: (l) => {
+      if (l.depuis_jours == null) return ''
+      if (l.depuis_jours === 0) return "sans étape depuis aujourd'hui"
+      return `sans étape depuis ${nombre(l.depuis_jours)} ${pl(l.depuis_jours, 'jour', 'jours')}`
+    },
+    // Sous la liste, pour le responsable / l'admin SEULEMENT : la carte qui sait
+    // remettre ces dossiers dans une cadence ne s'affiche que pour eux (elle se gate
+    // elle-même), une commerciale ne verrait qu'un renvoi vers rien.
+    aideResponsable: 'Pour les remettre dans une cadence : carte « Anciens leads à placer », plus bas.',
+  },
+  {
+    // CADV88 (D-CADV-4) — une veille (Standby) dont la date est dépassée : le retard
+    // est servi en JOURS OUVRÉS (`depuis_jours_ouvres`), jamais recalculé ici.
+    cle: 'standby_echus',
+    titre: () => 'Standby échus',
+    tone: 'warning',
+    detail: (l) => (l.depuis_jours_ouvres == null ? ''
+      : `échu depuis ${joursOuvres(l.depuis_jours_ouvres)}`),
+  },
+  {
+    cle: 'premier_contact_hors_delai',
+    titre: (seuils) => {
+      const heures = seuil(seuils, 'premier_contact_heures')
+      return heures === null ? 'Premier contact hors délai'
+        : `Premier contact hors délai (${decimal(heures)} h)`
+    },
+    tone: 'danger',
+    // Attente sur l'horloge du délai : « 27,5 h » sous 48 h, sinon « 4 jours ouvrés ».
+    detail: (l) => (l.attend_depuis_heures == null ? ''
+      : `attend depuis ${dureeAttente(l.attend_depuis_heures)}`),
+  },
+]
+
+function LigneException({ liste, ligne, navigate }) {
+  const type = ligne.type_etape ? nomType(ligne.type_etape) : ''
+  const etiquette = liste.etiquette ? liste.etiquette(ligne) : ''
+  const meta = [
+    type && type !== ligne.libelle ? type : '',
+    liste.detail(ligne),
+    liste.reportee && ligne.nb_reports >= 1 ? phraseReportee(ligne.nb_reports) : '',
+    ligne.owner_nom ? `Responsable : ${ligne.owner_nom}` : '',
+  ].filter(Boolean).join(' · ')
+  return (
+    <li className="rounded-md border border-border p-2 text-sm" data-testid="controle-exception-ligne">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <LienLead leadId={ligne.lead} nom={ligne.lead_nom} navigate={navigate} />
+        {ligne.libelle && <span>{ligne.libelle}</span>}
+        {etiquette && <Badge tone="outline" data-testid="controle-ligne-etiquette">{etiquette}</Badge>}
+        {ligne.est_tache && liste.cle !== 'taches_en_attente' && <Badge tone="primary">Tâche</Badge>}
+      </div>
+      {meta && <p className="mt-0.5 text-xs text-muted-foreground">{meta}</p>}
+    </li>
+  )
+}
+
+function BlocException({
+  liste, bloc, seuils, ouvert, onBasculer, navigate, aide = null,
+}) {
+  const id = useId()
+  const lignes = bloc.lignes ?? []
+  const reste = bloc.total - lignes.length
+  return (
+    <div data-testid={`controle-exception-${liste.cle}`}>
+      <h5 className="text-sm font-semibold">
+        <button
+          type="button" aria-expanded={ouvert} aria-controls={id} onClick={onBasculer}
+          className="focus-ring flex w-full items-center gap-1.5 rounded-md py-1 text-left"
+        >
+          {ouvert
+            ? <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+            : <ChevronRight className="size-4 shrink-0" aria-hidden="true" />}
+          <span>{liste.titre(seuils)}</span>
+          <Badge tone={liste.tone} data-testid={`controle-total-${liste.cle}`}>{nombre(bloc.total)}</Badge>
+        </button>
+      </h5>
+      {ouvert && (
+        <div id={id} className="mt-1 flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-1.5">
+            {lignes.map((ligne) => (
+              <LigneException
+                key={`${ligne.etape ?? 'lead'}-${ligne.lead}`}
+                liste={liste} ligne={ligne} navigate={navigate}
+              />
+            ))}
+          </ul>
+          {aide && (
+            <p className="text-xs text-muted-foreground" data-testid={`controle-aide-${liste.cle}`}>{aide}</p>
+          )}
+          {reste > 0 && (
+            <p className="text-xs text-muted-foreground" data-testid={`controle-reste-${liste.cle}`}>
+              <Link to="/crm/relances" className="font-medium text-primary-text underline-offset-2 hover:underline">
+                et {nombre(reste)} {pl(reste, 'autre', 'autres')}
+              </Link>
+              {' '}— à retrouver dans le suivi des relances.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Exceptions({ exceptions, seuils, navigate }) {
+  // Ouverture par défaut : ouverte quand il y a des dossiers, masquée à 0 ;
+  // un clic de l'utilisateur prend le pas sur ce défaut.
+  const [surcharge, setSurcharge] = useState({})
+  const estResponsable = useIsAdminOrResponsable()
+  const presentes = LISTES.filter((l) => (exceptions?.[l.cle]?.total ?? 0) > 0)
+  const note = noteJoursOuvres({
+    alerteJours: seuil(seuils, 'retard_alerte_jours'),
+    listesRetard: presentes.some((l) => l.cle === 'en_retard' || l.cle === 'taches_en_attente'),
+  })
+  return (
+    <section data-testid="controle-exceptions" className="flex flex-col gap-1.5">
+      <h4 className="text-sm font-semibold">À traiter en priorité</h4>
+      {presentes.length === 0 ? (
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Forme glyphe="●" className="text-success" />
+          Aucune exception
+        </p>
+      ) : (
+        presentes.map((liste) => (
+          <BlocException
+            key={liste.cle} liste={liste} bloc={exceptions[liste.cle]} seuils={seuils}
+            navigate={navigate}
+            aide={estResponsable ? (liste.aideResponsable ?? null) : null}
+            ouvert={surcharge[liste.cle] ?? true}
+            onBasculer={() => setSurcharge((s) => ({ ...s, [liste.cle]: !(s[liste.cle] ?? true) }))}
+          />
+        ))
+      )}
+      {/* Les seuils des trois autres listes sont dans leurs titres ; celui de
+          l'alerte n'a pas de liste à lui : il se lit ici, avec la règle du retard
+          (jours OUVRÉS) dès qu'une liste de retard ou d'attente est affichée. */}
+      {note && presentes.length > 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="controle-seuils">{note}</p>
+      )}
+    </section>
+  )
+}
+
+// ── Détail par type d'étape ────────────────────────────────────────────────
+export function DetailParEtape({ parType }) {
+  const [ouvert, setOuvert] = useState(false)
+  const id = useId()
+  if (!parType || parType.length === 0) return null
+  return (
+    <section data-testid="controle-detail">
+      <h4 className="text-sm font-semibold">
+        <button
+          type="button" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((o) => !o)}
+          className="focus-ring flex items-center gap-1.5 rounded-md py-1 text-left"
+        >
+          {ouvert
+            ? <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+            : <ChevronRight className="size-4 shrink-0" aria-hidden="true" />}
+          Détail par étape
+        </button>
+      </h4>
+      {ouvert && (
+        <div id={id} className="mt-1 flex flex-col gap-1.5">
+          <TableauDefilant enveloppe="overflow-x-auto" className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border text-muted-foreground">
+                <th scope="col" className="px-1 py-1 text-right font-medium sm:px-2">Dues</th>
+                <th scope="col" className="px-1 py-1 text-right font-medium sm:px-2">À temps</th>
+                <th scope="col" className="px-1 py-1 text-right font-medium sm:px-2">Traitées en retard</th>
+                <th scope="col" className="px-1 py-1 text-right font-medium sm:px-2">Sautées</th>
+                <th scope="col" className="px-1 py-1 text-right font-medium sm:px-2">Toujours en retard</th>
+                <th scope="col" className="px-1 py-1 text-right font-medium sm:px-2">Reportées</th>
+              </tr>
+            </thead>
+            {/* Un <tbody> par type : le nom de l'étape sur sa propre ligne pleine
+                largeur (sept colonnes ne tiennent pas dans 375 px : le nom en
+                colonne poussait le tableau à défiler de côté), puis la ligne des
+                six chiffres, puis la ligne des réponses en pastilles. */}
+            {parType.map((ligne) => {
+              const nom = nomType(ligne.type_etape) || ligne.type_etape
+              return (
+                <tbody
+                  key={ligne.type_etape} data-testid={`controle-type-${ligne.type_etape}`}
+                  className="border-b border-border/50"
+                >
+                  <tr>
+                    <th scope="row" colSpan={6} className="px-1 pb-0.5 pt-2 text-left font-normal sm:px-2">
+                      <span className="font-medium">{nom}</span>
+                      {ligne.est_tache && <Badge tone="primary" className="ml-1.5">Tâche</Badge>}
+                    </th>
+                  </tr>
+                  <tr>
+                    <td className="px-1 pb-1 text-right tabular-nums sm:px-2">{nombre(ligne.du)}</td>
+                    <td className="px-1 pb-1 text-right tabular-nums sm:px-2">{nombre(ligne.a_temps)}</td>
+                    <td className="px-1 pb-1 text-right tabular-nums sm:px-2">{nombre(ligne.en_retard)}</td>
+                    <td className="px-1 pb-1 text-right tabular-nums sm:px-2">{nombre(ligne.sautees)}</td>
+                    <td className="px-1 pb-1 text-right tabular-nums sm:px-2">{nombre(ligne.ouvert)}</td>
+                    <td className="px-1 pb-1 text-right tabular-nums sm:px-2">{nombre(ligne.reportees)}</td>
+                  </tr>
+                  {ligne.reponses?.length > 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-1 pb-1.5 sm:px-2">
+                        <ul className="flex flex-wrap gap-1" aria-label={`Réponses — ${nom}`}>
+                          {ligne.reponses.map((r) => (
+                            <li key={r.cle}>
+                              <Badge tone="outline" className="whitespace-nowrap">
+                                {`${libelleReponse(ligne.type_etape, r.cle)} ${nombre(r.n)}`}
+                              </Badge>
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              )
+            })}
+          </TableauDefilant>
+          <p className="text-xs text-muted-foreground">
+            Traitées en retard : faites après leur jour ; toujours en retard : pas encore faites alors que leur jour est passé ; reportées : décalées au moins une fois.
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+// ── Premier contact et résultats ───────────────────────────────────────────
+export function PremierContactEtResultats({ donnees }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <section className="rounded-lg border border-border p-3" data-testid="controle-premier-contact">
+        <h4 className="text-sm font-semibold">Premier contact</h4>
+        <p className="mt-1 text-sm text-muted-foreground">{phrasePremierContact(donnees.premier_contact)}</p>
+      </section>
+      <section className="rounded-lg border border-border p-3" data-testid="controle-resultats">
+        <h4 className="text-sm font-semibold">Résultats de la période</h4>
+        <p className="mt-1 text-sm text-muted-foreground">{phraseResultats(donnees.resultats)}</p>
+      </section>
+    </div>
+  )
+}
+
+// ── Comment lire ce bloc ───────────────────────────────────────────────────
+/** Un dépliant discret, fermé par défaut, en bas du détail : ce que veulent dire les mots
+ *  du bloc. Les phrases (et les seuils SERVIS qu'elles citent) viennent de `lignesLecture`. */
+export function CommentLire({ seuils }) {
+  const [ouvert, setOuvert] = useState(false)
+  const id = useId()
+  const lignes = lignesLecture(seuils)
+  return (
+    <section data-testid="controle-comment-lire">
+      <h4 className="text-xs font-medium text-muted-foreground">
+        <button
+          type="button" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((o) => !o)}
+          className="focus-ring flex items-center gap-1.5 rounded-md py-1 text-left hover:text-foreground"
+        >
+          {ouvert
+            ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+            : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
+          Comment lire ce bloc
+        </button>
+      </h4>
+      {ouvert && (
+        <ul id={id} className="mt-1 flex flex-col gap-1 text-xs text-muted-foreground">
+          {lignes.map((ligne) => (
+            <li key={ligne.cle} data-testid={`controle-lecture-${ligne.cle}`}>
+              {ligne.terme && <span className="font-medium text-foreground">{ligne.terme} : </span>}
+              {ligne.texte}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** Le bandeau qui arrive : le verdict et la phrase de la période (même hauteur). */
+export function Squelette() {
+  return (
+    <div className="flex flex-col gap-3" aria-busy="true" data-testid="controle-squelette">
+      <span className="sr-only" role="status">Chargement du contrôle du suivi…</span>
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-4 w-2/3" />
+    </div>
+  )
+}
+
+/** Le détail qui arrive (frise et listes) — seulement quand le détail est déplié. */
+export function SqueletteDetail() {
+  return (
+    <div className="flex flex-col gap-3" aria-hidden="true" data-testid="controle-squelette-detail">
+      <div className="grid grid-cols-7 gap-1">
+        {Array.from({ length: 14 }).map((unused, i) => <Skeleton key={i} className="h-14" />)}
+      </div>
+      <Skeleton className="h-16 w-full" />
+    </div>
+  )
+}

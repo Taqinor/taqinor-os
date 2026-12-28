@@ -20,7 +20,7 @@ import { type Obstacle } from '../../lib/obstacles';
 import { pivoterSite } from './siteRotation'; // ACAL514
 import { hasManualEdits } from '../../lib/layoutVariability'; // D-ACAL-250 — la même règle « à la main » que prefill.ts
 import { motifPanVerrouille } from './panVerrouille'; // ACAL520
-import { motPanneaux, peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
+import { motPanneaux, p50DuPan, peindreTotalProduction, phraseTaillesDuChiffrage, texteTotalProduction } from './affichageErp'; import { partRaccordeeTotale } from './chiffresVariante'; // ACAL1418, T4-X9-007, lot 11
 import { kwcDuSite, peindrePhraseTailles } from './tailleConception'; // T4-X9-007, R26-5
 import { poseAfficheeDuPan } from './poseEnregistree'; // T4-X2-010
 import { garderPoseProposee, poseSeulementProposee } from './besoinDuPanVu'; // ACAL2167
@@ -663,6 +663,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
         const active = a.id === activeAreaId;
         const panels = r ? fmt(r.panels) : '—';
         const kwcPan = r ? kwcDeLaPose(a, r).kwc : null; // Lot 22 — même calcul que le total du site, au module du pan
+        const kwhPan = areas.length < 2 ? null : p50DuPan(ctx.opts?.chiffrage, a.id, kwcPan); // lot 93 (ACAL853) — la part servie de ce pan : la somme des zones se lit
         const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? (panTourneAuNord(pansVivants.find((p) => p.id === a.id) ?? a) ? 'aucune pose (face au nord)' : 'non calculé') : 'à tracer';
         const rowClass = active
           ? 'border-brass-400 bg-brass-400/10'
@@ -685,7 +686,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           class="w-24 border border-white/15 bg-nuit-900/60 px-1.5 py-0.5 text-[11px] text-lune-soft focus:border-brass-400 focus:outline-none" />`;
         return `<li class="flex flex-wrap items-center gap-x-3 gap-y-1 border ${rowClass} p-3 text-sm" data-area-row="${a.id}">
           <span class="font-semibold text-white">${esc(areaLabel(i))}${etiquettePanExistant(a)}</span>
-          <span class="text-xs text-lune-faint">${propose ? `Aucune pose enregistrée · proposition de ${fmt(vivante?.panels ?? 0)} ${motPanneaux(vivante?.panels ?? 0)}, non comptée` : `${panels} ${panels === '1' ? 'panneau' : 'panneaux'} · ${kwc}`}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
+          <span class="text-xs text-lune-faint">${propose ? `Aucune pose enregistrée · proposition de ${fmt(vivante?.panels ?? 0)} ${motPanneaux(vivante?.panels ?? 0)}, non comptée` : `${panels} ${panels === '1' ? 'panneau' : 'panneaux'} · ${kwc}${kwhPan == null ? '' : ` · ${fmt(Math.round(kwhPan))} kWh/an`}`}${triParAcces && !(kwc === 'non calculé' && accesDe(a) == null) ? ` · ${mentionAcces(accesDe(a))}` : ''}</span>
           ${buildingInput}
           <span class="ml-auto flex items-center gap-2">${garderBtn}${boutonReporterReglages(a.id, areas.length)}${lockBtn}${viewBtn}${delBtn}</span>
         </li>`;

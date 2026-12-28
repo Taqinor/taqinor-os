@@ -66,7 +66,8 @@ export function filterNavSections(sections, disabled) {
 
    Signal « rôle fin » côté client : la liste de permissions servie est NON
    VIDE. `get_permissions()` ne renvoie des codes QUE pour un compte portant un
-   Role ; un compte légacy reçoit `[]`. Aucun champ supplémentaire n'est donc
+   Role ; un compte légacy reçoit `[]`. Un super-utilisateur, avec ou sans Role,
+   reçoit ceux du Directeur (`MeSerializer.get_permissions`, D-CHL5-95). Aucun champ supplémentaire n'est donc
    nécessaire, et aucune signature d'appelant ne change.
    ══════════════════════════════════════════════════════════════════════════ */
 

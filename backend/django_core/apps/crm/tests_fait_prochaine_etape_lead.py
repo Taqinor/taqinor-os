@@ -22,10 +22,14 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_reperes
 from apps.crm.models import Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
+
+(LIB_PLANIFIER,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_PLANIFIER)
 
 User = get_user_model()
 
@@ -70,7 +74,7 @@ class ProchaineEtapeDuLeadTests(TestCase):
 
         self.assertEqual(resp.status_code, 200, resp.data)
         planifier = self.lead.relance_etapes.get(
-            libelle=cadence_reperes.VISITE_FILET_LIBELLE, statut=A_FAIRE)
+            libelle=LIB_PLANIFIER, statut=A_FAIRE)
         self.assertNotEqual(planifier.cadence, self.appel.cadence)
         prochaine = resp.data['prochaine_touche']
         self.assertIsNotNone(prochaine)

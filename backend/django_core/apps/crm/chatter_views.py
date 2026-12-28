@@ -67,7 +67,9 @@ class LeadChatterMixin:
         activites = (
             lead.activites
             .select_related('user', 'attachment')
-            .order_by('-pinned', '-created_at')
+            # L5F-277 — même instant : l'identifiant départage (le plus récent
+            # d'abord), jamais l'ordre de la base.
+            .order_by('-pinned', '-created_at', '-id')
         )
         return Response(LeadActivitySerializer(
             activites, many=True, context={'request': request}).data)

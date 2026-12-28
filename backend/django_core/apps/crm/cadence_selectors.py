@@ -204,7 +204,7 @@ def kpi_cadences(company, *, jours=30):
 
 # ── CKP3 — ADHÉRENCE AU PROTOCOLE (cockpit CRM « suivre les étapes ») ────────
 #
-# Fondateur 2026-09-10 : « moi et Meryem on ne voit pas assez ce qu'elle fait
+# Fondateur 2026-09-10 : « moi et la commerciale on ne voit pas assez ce qu'elle fait
 # et si elle le fait bien — je parle du suivi des étapes ». TRANSPARENCE
 # TOTALE (décision actée) : les deux agrégats ci-dessous sont lisibles par
 # TOUS les rôles, seule la mise en page diffère à l'écran.
@@ -392,13 +392,13 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
 
     from . import horaires
     from .cadence_config import CLE_DEVIS, q_etape
+    from .cadence_reperes import ordre_prochaine_touche
     from .models import Lead, RelanceEtape
-    from .controle_suivi import etape_en_retard, seuil_retard
+    from .controle_suivi import etape_en_retard, etapes_en_retard
     from .serializers import pii_masquee_pour
 
     today = aujourd_hui_local()
     # ALEA32 — LA définition unique de « en retard » (jours COMPTÉS).
-    seuil = seuil_retard(company, today)
     memo_retard = {}
     masquer = pii_masquee_pour(user)
     visibles = scope_queryset(
@@ -410,17 +410,20 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
     joints = leads_joints_sans_devis(actifs, company)
     prochaines = {}
     if joints:
-        for lead_id, libelle, due_date in (
-                RelanceEtape.objects
-                .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
-                        lead_id__in=[lead.pk for lead in joints])
-                .order_by('lead_id', F('due_at').asc(nulls_last=True),
-                          'due_date', 'ordre')
-                .values_list('lead_id', 'libelle', 'due_date')):
-            prochaines.setdefault(lead_id, (libelle, due_date))
+        par_id = {lead.pk: lead for lead in joints}
+        for etape in (RelanceEtape.objects
+                      .filter(company=company, lead_id__in=par_id,
+                              statut=RelanceEtape.Statut.A_FAIRE)
+                      .order_by('lead_id', *ordre_prochaine_touche())):
+            etape.lead = par_id[etape.lead_id]
+            prochaines.setdefault(etape.lead_id, etape)
+    retards = {e.lead_id for e in etapes_en_retard(
+        prochaines.values(), company, today, memo=memo_retard)}
     lignes_joints = []
     for lead in joints:
-        libelle, prochaine_le = prochaines.get(lead.pk, ('', None))
+        etape = prochaines.get(lead.pk)
+        libelle = etape.libelle if etape else ''
+        prochaine_le = etape.due_date if etape else None
         joint_le = lead.derniere_issue_le
         ligne = _chaine_identite(lead, masquer)
         ligne.update({
@@ -430,9 +433,7 @@ def chaine_commerciale(user, company, *, limite=CHAINE_COMMERCIALE_LIMITE):
                                 if prochaine_le is not None else None),
             'prochaine_le': (prochaine_le.isoformat()
                              if prochaine_le is not None else None),
-            # ALEA32 — le seuil unique (jours COMPTÉS de la société).
-            'en_retard': bool(prochaine_le is not None
-                              and prochaine_le < seuil),
+            'en_retard': lead.pk in retards,
         })
         lignes_joints.append(ligne)
     # Un trou (aucune prochaine étape) d'abord, puis le retard, puis la date.
@@ -637,7 +638,7 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
 
     MRY30 — deux scopes S'AJOUTENT, sans rien changer aux trois précédents :
     ``tomorrow`` (échéance DEMAIN, ce que la file du jour ne montre jamais —
-    Meryem prépare sa journée la veille) et ``week``.
+    la commerciale prépare sa journée la veille) et ``week``.
 
     COCKPIT-CONTRÔLE (fondateur, 30/09/2026) — la file du cockpit SUIT LA
     CADENCE : une TÂCHE (préparer le devis, planifier la visite, décider la
@@ -746,7 +747,7 @@ def file_du_cockpit(company, user, *, owner=None, today=None):
 
 #: MRY30 — le statut VIRTUEL du suivi : « en retard » n'existe pas en base
 #: (c'est un ``a_faire`` dont l'échéance est passée), mais c'est l'onglet que
-#: Meryem ouvre en premier. Le nommer ici évite qu'il soit recalculé — donc
+#: la commerciale ouvre en premier. Le nommer ici évite qu'il soit recalculé — donc
 #: défini autrement — dans la vue puis dans l'écran.
 STATUT_EN_RETARD = 'en_retard'
 
@@ -793,7 +794,7 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
     from django.db.models import Count, F, Q
 
     from core.dates import aujourd_hui_local
-    from .controle_suivi import seuil_retard
+    from .controle_suivi import etapes_en_retard, seuil_retard
     from .models import RelanceEtape
 
     today = today or aujourd_hui_local()
@@ -824,9 +825,13 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
         qs = qs.filter(lead__owner_id=owner)
 
     a_faire = Q(statut=RelanceEtape.Statut.A_FAIRE)
+    # L5S-042 — le seuil ne fait que présélectionner : la règle de la
+    # pastille (absences comprises) juge ensuite, étape par étape.
+    retards = [] if date_debut >= seuil else [
+        e.pk for e in etapes_en_retard(
+            qs.filter(a_faire, due_date__lt=seuil), company, today)]
     resume = qs.aggregate(
         a_faire=Count('pk', filter=a_faire),
-        en_retard=Count('pk', filter=a_faire & Q(due_date__lt=seuil)),
         fait=Count('pk', filter=Q(statut=RelanceEtape.Statut.FAIT)),
         sautee=Count('pk', filter=Q(statut=RelanceEtape.Statut.SAUTEE)),
         # CKP1 — colonne SÉPARÉE, ajoutée À CÔTÉ de `sautee` (jamais fondue
@@ -835,17 +840,21 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
         # (compat : aucune clé retirée).
         annulee=Count('pk', filter=Q(statut=RelanceEtape.Statut.ANNULEE)),
     )
+    resume['en_retard'] = len(retards)
 
     if statut == STATUT_EN_RETARD:
-        qs = qs.filter(a_faire, due_date__lt=seuil)
+        qs = qs.filter(pk__in=retards)
     elif statut:
         qs = qs.filter(statut=statut)
 
     # Tri de LECTURE (le jour d'abord), et non le tri d'urgence de la file du
     # jour : l'écran groupe par journée. `due_at` départage à la minute, les
-    # lignes d'avant MRY5 (sans heure) EN DERNIER de leur journée.
+    # lignes d'avant MRY5 (sans heure) EN DERNIER de leur journée. ``pk`` en
+    # dernier : deux étapes de même jour, même heure et même rang (deux fiches)
+    # sortaient dans un ordre que la base ne garantit pas d'une lecture à
+    # l'autre (L5S-044 : la même liste, relue, changeait d'ordre).
     etapes = qs.order_by(
-        'due_date', F('due_at').asc(nulls_last=True), 'ordre')
+        'due_date', F('due_at').asc(nulls_last=True), 'ordre', 'pk')
     return etapes, resume
 
 
@@ -1143,8 +1152,7 @@ def prochaine_touche_par_lead(company, lead_ids):
     Une seule requête pour N leads (le badge « touche due » de la liste et du
     kanban ne peut pas coûter une requête par carte). Un lead sans touche
     ouverte est simplement ABSENT du dictionnaire — jamais une entrée vide."""
-    from django.db.models import F
-
+    from .cadence_reperes import ordre_prochaine_touche
     from .models import RelanceEtape
 
     if not lead_ids:
@@ -1152,8 +1160,7 @@ def prochaine_touche_par_lead(company, lead_ids):
     lignes = (RelanceEtape.objects
               .filter(company=company, lead_id__in=list(lead_ids),
                       statut=RelanceEtape.Statut.A_FAIRE)
-              .order_by('lead_id', F('due_at').asc(nulls_last=True),
-                        'due_date', 'ordre')
+              .order_by('lead_id', *ordre_prochaine_touche())
               .values_list('lead_id', 'due_at', 'due_date', 'cadence',
                            'canal'))
     out = {}
@@ -1164,11 +1171,61 @@ def prochaine_touche_par_lead(company, lead_ids):
     return out
 
 
+def annoter_prochaine_touche(qs):
+    """L5S-026 — annote un queryset de fiches de ``prochaine_touche_at``,
+    ``prochaine_touche_canal`` et ``plus_ancienne_touche_ouverte``, par
+    sous-requêtes : aucune requête de plus quand le queryset est lu.
+
+    Mêmes annotations que ``LeadViewSet._annoter_prochaine_touche`` (sans
+    ``nb_tentatives``). Une fiche sans touche ouverte reste dans le queryset,
+    avec les trois valeurs à ``None``. La portée (société) est celle de ``qs``."""
+    from django.db.models import DateTimeField, OuterRef, Subquery
+
+    from .cadence_reperes import ordre_prochaine_touche
+    from .models import RelanceEtape
+
+    ouvertes = RelanceEtape.objects.filter(
+        lead=OuterRef('pk'), statut=RelanceEtape.Statut.A_FAIRE)
+    prochaines = ouvertes.order_by(*ordre_prochaine_touche())
+    return qs.annotate(
+        prochaine_touche_at=Subquery(
+            prochaines.values('due_at')[:1], output_field=DateTimeField()),
+        prochaine_touche_canal=Subquery(prochaines.values('canal')[:1]),
+        plus_ancienne_touche_ouverte=Subquery(
+            ouvertes.filter(due_date__isnull=False)
+            .order_by('due_date').values('due_date')[:1]),
+    )
+
+
+def retard_max_par_lead(lead_ids, company, today):
+    """L5S-201 — ``{lead_id: jours}`` : le plus grand retard COMPTÉ parmi les
+    étapes ouvertes et échues de chaque fiche demandée, dans ``company``.
+
+    Le compte est celui de ``controle_suivi.jours_de_retard_par_etape`` (jours
+    ouvrés, hors absence du responsable et fermeture). Une fiche sans retard,
+    ou à 0 jour compté, est ABSENTE du dictionnaire : lire ``.get(id, 0)``.
+    Une requête pour les étapes puis les lectures du calendrier, quel que soit
+    le nombre de fiches ; aucune si ``lead_ids`` est vide."""
+    from .controle_suivi import etapes_echues_des_leads, jours_de_retard_par_etape
+
+    ids = list(lead_ids)
+    if not ids:
+        return {}
+    etapes = etapes_echues_des_leads(ids, company, today)
+    retards = jours_de_retard_par_etape(etapes, company, today)
+    plus_grands = {}
+    for etape in etapes:
+        jours = retards[etape.pk]
+        if jours > plus_grands.get(etape.lead_id, 0):
+            plus_grands[etape.lead_id] = jours
+    return plus_grands
+
+
 def devis_a_cadence_active(devis_id):
     """MRY7 — ce devis porte-t-il une cadence MRY encore À FAIRE ?
 
     Consommé par ``ventes.domain.recouvrement`` pour SUPPRIMER la relance
-    vendeur QJ4 sur un devis déjà suivi par le moteur de Meryem : sans cette
+    vendeur QJ4 sur un devis déjà suivi par le moteur de la commerciale : sans cette
     porte, le client recevrait deux relances pour le même devis, le même jour,
     de deux systèmes différents. Lecture seule ; ``ventes`` l'appelle par ce
     sélecteur, jamais en important ``crm.models``."""
@@ -1493,7 +1550,7 @@ def cadences_echues_a_clore(company, user, *, jours, today=None, limit=200):
 
     lignes = []
     vus = set()
-    for etape in qs.order_by('due_date', 'lead_id', 'ordre')[:limite * 4]:
+    for etape in qs.order_by('due_date', 'lead_id', 'ordre', 'pk')[:limite * 4]:
         # Un lead peut porter plusieurs touches ouvertes (deux plans) : on ne
         # le propose qu'UNE fois, sur son retard le plus ancien.
         if etape.lead_id in vus:
@@ -1597,6 +1654,7 @@ def trier_file_du_jour(qs):
         'cad83_priorite_rang',
         F('lead__score').desc(nulls_last=True),
         'ordre',
+        'pk',  # L5S-240 — départage unique : même ordre à chaque lecture
     )
 
 

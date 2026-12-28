@@ -22,6 +22,7 @@ from django.test import TestCase
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import cadence_reperes
 from apps.crm import stages
 from apps.crm.management.commands.notifier_relances_dues import (
@@ -30,6 +31,9 @@ from apps.crm.models import Lead, RelanceEtape
 from apps.notifications.models import Holiday, Notification
 from apps.notifications.types_evenements import EventType
 from apps.parametres.models import CompanyProfile
+
+(LIB_CONFIRMATION,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_CONFIRMATION)
 
 User = get_user_model()
 
@@ -118,7 +122,7 @@ class EtapesVisiteEtDevisTests(_Base):
 
     def test_les_etapes_de_visite_et_de_devis_sont_comptees(self):
         self._touche(self._lead('Visite A'),
-                     libelle=cadence_reperes.VISITE_CONFIRMATION_LIBELLE,
+                     libelle=LIB_CONFIRMATION,
                      cadence=cadence_reperes.VISITE_CADENCE,
                      ordre=cadence_reperes.VISITE_ORDRE_CONFIRMATION)
         self._touche(self._lead('Visite B'),

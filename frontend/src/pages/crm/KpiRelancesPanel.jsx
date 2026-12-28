@@ -11,6 +11,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { formatPercent } from '../../lib/format'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 
 const PERIODES = [
   { value: '7', label: '7 jours' },
@@ -38,6 +39,8 @@ export default function KpiRelancesPanel() {
   const [erreur, setErreur] = useState(false)
   const [contact, setContact] = useState(null)
   const [cadences, setCadences] = useState(null)
+  // « Réessayer » : incrémenté, il relance les deux lectures.
+  const [tentative, setTentative] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -52,7 +55,7 @@ export default function KpiRelancesPanel() {
     }).catch(() => { if (active) setErreur(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [jours])
+  }, [jours, tentative])
 
   // F6 — jamais un objectif INVENTÉ côté écran : `null` (pendant le
   // chargement, sur erreur, ou si une future réponse omettait ce champ)
@@ -86,7 +89,9 @@ export default function KpiRelancesPanel() {
         {loading ? (
           <Spinner />
         ) : erreur ? (
-          <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+          <BlocPanne onReessayer={() => setTentative((n) => n + 1)}>
+            Les chiffres de premier contact et de cadences n’ont pas pu être chargés.
+          </BlocPanne>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Metric label={`% touchés < ${objectif ?? '—'} min`} value={pct(contact?.pct_sous_objectif)} />

@@ -26,6 +26,7 @@ import {
 } from '../../../ui'
 import crmApi from '../../../api/crmApi'
 import { toastSuccess, toastWarning } from '../../../lib/toast'
+import { aujourdhuiCasa } from './datesSuivi'
 import MicDicteeButton from '../../../components/MicDicteeButton'
 import ChampDecimal from '../workspace/ChampDecimal'
 import VisiteExistanteAvertissement from '../../visites/VisiteExistanteAvertissement'
@@ -76,13 +77,6 @@ function phraseConflits(conflits) {
     return c.debut && c.fin ? `${nom} ${heureDe(c.debut)}–${heureDe(c.fin)}` : nom
   }).join(', ')
   return `Attention : le technicien a déjà une visite sur ce créneau (${noms}). La visite est planifiée quand même.`
-}
-
-// F1 — date du jour ancrée Casablanca (jamais le fuseau du navigateur),
-// même patron que `heureDue`/les tests MRY32 (Intl `en-CA` → YYYY-MM-DD,
-// directement utilisable comme `min`/valeur d'un `<input type="date">`).
-function aujourdhuiCasablanca() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date())
 }
 
 export default function PlanifierVisiteModal({
@@ -238,7 +232,7 @@ export default function PlanifierVisiteModal({
             error={erreurs.date_prevue?.[0]} errorKind="required"
           >
             <Input
-              id="pv-date-prevue" type="date" min={aujourdhuiCasablanca()}
+              id="pv-date-prevue" type="date" min={aujourdhuiCasa()}
               invalid={!!erreurs.date_prevue} value={date}
               onChange={(e) => setDate(e.target.value)}
             />

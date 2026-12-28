@@ -433,11 +433,12 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/stock/models_fiche_technique.py::FicheTechnique.company` | backend/django_core/apps/stock/models_fiche_technique.py:136 | authentication.Company | CASCADE |
 | `backend/django_core/apps/stock/models_fiche_technique.py::FicheTechnique.produit` | backend/django_core/apps/stock/models_fiche_technique.py:140 | stock.Produit | PROTECT |
 | `backend/django_core/apps/stock/models_gestes.py::LigneGeste.produit` | backend/django_core/apps/stock/models_gestes.py:68 | stock.Produit | PROTECT |
-| `backend/django_core/apps/stock/models_gestes.py::PointAVerifier.produit` | backend/django_core/apps/stock/models_gestes.py:130 | stock.Produit | PROTECT |
-| `backend/django_core/apps/stock/models_gestes.py::PreparationChargement.produit` | backend/django_core/apps/stock/models_gestes.py:195 | stock.Produit | CASCADE |
-| `backend/django_core/apps/stock/models_gestes.py::PropositionEcartee.produit` | backend/django_core/apps/stock/models_gestes.py:217 | stock.Produit | CASCADE |
-| `backend/django_core/apps/stock/models_gestes.py::ProfilArticle.produit` | backend/django_core/apps/stock/models_gestes.py:240 | stock.Produit | CASCADE |
-| `backend/django_core/apps/stock/models_gestes.py::ArticleImporte.produit` | backend/django_core/apps/stock/models_gestes.py:315 | stock.Produit | DO_NOTHING |
+| `backend/django_core/apps/stock/models_gestes.py::EchangeNumero.produit` | backend/django_core/apps/stock/models_gestes.py:95 | stock.Produit | PROTECT |
+| `backend/django_core/apps/stock/models_gestes.py::PointAVerifier.produit` | backend/django_core/apps/stock/models_gestes.py:155 | stock.Produit | PROTECT |
+| `backend/django_core/apps/stock/models_gestes.py::PreparationChargement.produit` | backend/django_core/apps/stock/models_gestes.py:220 | stock.Produit | CASCADE |
+| `backend/django_core/apps/stock/models_gestes.py::PropositionEcartee.produit` | backend/django_core/apps/stock/models_gestes.py:242 | stock.Produit | CASCADE |
+| `backend/django_core/apps/stock/models_gestes.py::ProfilArticle.produit` | backend/django_core/apps/stock/models_gestes.py:265 | stock.Produit | CASCADE |
+| `backend/django_core/apps/stock/models_gestes.py::ArticleImporte.produit` | backend/django_core/apps/stock/models_gestes.py:340 | stock.Produit | DO_NOTHING |
 | `backend/django_core/apps/stock/models_incident_fournisseur.py::IncidentQualiteFournisseur.produit` | backend/django_core/apps/stock/models_incident_fournisseur.py:42 | stock.Produit | SET_NULL |
 | `backend/django_core/apps/stock/models_negoce_params.py::ParametresNegoce.company` | backend/django_core/apps/stock/models_negoce_params.py:19 | authentication.Company | CASCADE |
 | `backend/django_core/apps/stock/models_reappro_casier.py::SeuilReapproCasier.produit` | backend/django_core/apps/stock/models_reappro_casier.py:38 | stock.Produit | CASCADE |

@@ -22,6 +22,9 @@ vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn(), toastSuccess: vi.fn()
 import crmApi from '../../../api/crmApi'
 import RelanceEtapeRow from './RelanceEtapeRow'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 // La 2e touche de l'exemple générique est l'étape « Décider la suite » (tâche).
 const [, DECIDER] = exempleContrat('crm', 'relance_etape_v2', 'exemple_generique').results
 const noop = () => {}

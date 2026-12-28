@@ -270,6 +270,7 @@ import { economiesPeriodes } from '../../lib/economiesPeriodes';
 import { ficheSlugPourLigne } from '../../lib/ficheMatcher';
 import { clientIpFromRequest, rateLimit } from '../../lib/rateLimit';
 import { entetePreuve, entetesIpVisiteur, relaisAfficheToiture, relaisPdfProposition, resolveApiBase } from '../api/_apiBase';
+import { modificationApresAcceptation } from '../../lib/modificationAcceptee';
 // QJ-EQUIPE (cookie partagé ERP↔site, T2) — `isPlausibleUuid` filtre le cookie
 // `tq_appareil` avant de le transmettre en en-tête SSR ; `domaineCookiePartage`
 // + `SITE_HOST` posent `tq_equipe` sur le domaine partagé (`taqinor.ma`), lisible
@@ -567,7 +568,9 @@ const seller = ok ? sellerNote(data!) : null;
 // différent du PDF déjà reçu par le client. Le backend pose la date dans
 // `resync_apres_envoi`, la page la dit en une ligne discrète près du total.
 // Clé absente (cas normal) → `null` → rien de rendu.
-const resyncDate = ok ? resyncApresEnvoi(data!) : null;
+// APOD76 — un ACCEPTÉ modifié ensuite : cette phrase REMPLACE la précédente.
+const modifApres = ok ? modificationApresAcceptation(data!) : null;
+const resyncDate = ok && !modifApres ? resyncApresEnvoi(data!) : null;
 
 // ── WJ82 — État explicite de l'offre (live/accepted/refused/expired/withdrawn).
 // Calculé UNE fois côté serveur à partir du même statut backend + de la même
@@ -5046,6 +5049,12 @@ const heroChips: { href: string; fr: string; en: string; ar: string }[] = [
             reçu par le client. On le dit ici, sobrement, plutôt que de laisser
             l'écart se découvrir au moment de signer. Sans la clé backend
             `resync_apres_envoi` — le cas normal — rien n'est rendu. */}
+        {modifApres && (
+          <p class="mt-4 text-xs text-lune-faint" data-i18n
+            data-fr={modifApres.fr} data-en={modifApres.en} data-ar={modifApres.ar}>
+            {modifApres.fr}
+          </p>
+        )}
         {resyncDate && (
           <p class="mt-4 text-xs text-lune-faint" data-i18n
             data-fr={`Document mis à jour le ${resyncDate}`}

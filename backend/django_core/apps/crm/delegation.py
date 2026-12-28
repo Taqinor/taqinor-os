@@ -1,5 +1,5 @@
 """Déléguer ses dossiers (fondateur, 17/11/2026) — « mes leads deviennent ceux
-de Meryem », en un geste.
+de la commerciale », en un geste.
 
 Une touche de relance n'a PAS de responsable propre : l'écran la montre au
 responsable de son lead. Changer le responsable des leads déplace donc leurs
@@ -16,7 +16,7 @@ Les leads Froid suivent, qu'ils aient une touche ouverte ou non : un réveil
 futur leur en créera une. Seul retour possible : déléguer à nouveau.
 """
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q
 
 from . import activity, stages
 from .cadence_plan import sync_relance_activity
@@ -114,23 +114,22 @@ def leads_a_deleguer(user, de):
 
 def apercu_delegation(user, de):
     """Les trois chiffres de la boîte de dialogue : dossiers, touches ouvertes
-    (``a_faire``), dont en retard (le seuil unique du contrôle du suivi)."""
+    (``a_faire``), dont en retard (la règle de la pastille, L5S-042)."""
     from core.dates import aujourd_hui_local
 
-    from .controle_suivi import seuil_retard
+    from .controle_suivi import compter_en_retard, seuil_retard
     from .models import RelanceEtape
 
     leads = leads_a_deleguer(user, de)
-    seuil = seuil_retard(user.company, aujourd_hui_local())
-    chiffres = RelanceEtape.objects.filter(
+    today = aujourd_hui_local()
+    ouvertes = RelanceEtape.objects.filter(
         company=user.company, statut=RelanceEtape.Statut.A_FAIRE,
-        lead_id__in=leads.values('id'),
-    ).aggregate(ouvertes=Count('id'),
-                en_retard=Count('id', filter=Q(due_date__lt=seuil)))
+        lead_id__in=leads.values('id'))
+    echues = ouvertes.filter(due_date__lt=seuil_retard(user.company, today))
     return {
         'dossiers': leads.count(),
-        'etapes_ouvertes': chiffres['ouvertes'],
-        'etapes_en_retard': chiffres['en_retard'],
+        'etapes_ouvertes': ouvertes.count(),
+        'etapes_en_retard': compter_en_retard(echues, user.company, today),
     }
 
 

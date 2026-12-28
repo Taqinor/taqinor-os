@@ -17,6 +17,8 @@ import StructureSelector from '../../../features/stock/StructureSelector'
 import { indicationPanneauDefaut } from '../../../features/ventes/quote/panneauDefautEcran'
 import { GenCardHeader } from './CarteMetrique'
 import ChampDecimal from './ChampDecimal'
+import { useCatalogueNonLu } from '../../../hooks/useCatalogueProduits'
+import { MESSAGE_CATALOGUE_NON_LU } from './hooks/useCompositionEcran'
 
 export default function CarteParametresTechniques({
   kwcCible, onKwcCibleChange, nbPanneaux, onNbPanneauxChange, panelW, dispatchSizing, kwp,
@@ -27,6 +29,7 @@ export default function CarteParametresTechniques({
   setLeadValeursModifiees, clear, setRechargeEdit, onduleursIncomplets, pompageAutoFilled,
   apercuPompage, lines, nbSaisiPourLesDeux = false, panneauDefaut = null,
 }) {
+  const relireCatalogue = useCatalogueNonLu()
   // D-ACAL-169 — le panneau par défaut de la société, dit discrètement sous la puissance.
   const indicationPanneau = indicationPanneauDefaut(panneauDefaut, panelW)
   // T4-V2-018 — ce que les LIGNES chiffrent dans chaque option (même règle que
@@ -283,6 +286,12 @@ export default function CarteParametresTechniques({
         </div>
         {/* ACAL1206 — le refus d'Auto-remplir se lit SOUS le bouton, en texte lisible. */}
         {errors.autofill && <p className="mt-2 text-right text-sm text-destructive" data-testid="autofill-erreur">{errors.autofill}</p>}
+        {errors.autofill === MESSAGE_CATALOGUE_NON_LU && relireCatalogue && (
+          <div className="mt-2 text-right">
+            <Button type="button" size="sm" variant="outline" data-testid="autofill-relire-catalogue"
+                    onClick={relireCatalogue}>Réessayer</Button>
+          </div>
+        )}
         {/* QJR577 (D-QJR5-9) — le dry-run serveur a échoué : AUCUNE
             composition de secours, l'erreur est dite et « Réessayer »
             rejoue le même dry-run. */}
@@ -332,8 +341,9 @@ export default function CarteParametresTechniques({
           <div className="mt-3 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"
                data-testid="pompage-auto-rempli">
             Auto-remplissage effectué (kit calculé par le serveur) —
-            {' '}champ PV <strong>{apercuPompage.donnees.champ?.kwc ?? '—'} kWc</strong>
-            {' '}({apercuPompage.donnees.champ?.nb_panneaux ?? '—'} panneaux).
+            {' '}champ PV <strong>{pompageAutoFilled.panel_watt
+              ? Number((pompageAutoFilled.panneaux * pompageAutoFilled.panel_watt / 1000).toFixed(2)) : '—'} kWc</strong>
+            {' '}({pompageAutoFilled.panneaux ?? '—'} panneaux).
           </div>
         )}
       </CardContent>

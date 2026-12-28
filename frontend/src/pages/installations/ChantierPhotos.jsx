@@ -4,7 +4,8 @@
 // J43 — porté sur le système de design (Button, IconButton, AlertDialog).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useIsAdmin } from '../../hooks/useHasPermission'
+import { useEstDirecteur, useIsAdmin } from '../../hooks/useHasPermission'
+import { frenchError } from '../../lib/frenchError'
 import {
   Plus, X, FileText, ChevronLeft, ChevronRight, Images,
 } from 'lucide-react'
@@ -105,6 +106,7 @@ function BeforeAfterCompare({ before, after, index, label }) {
 
 export default function ChantierPhotos({ installationId, installation, onChange }) {
   const isAdmin = useIsAdmin()
+  const directeur = useEstDirecteur()
   // Droit servi par le serveur : sans lui, ni dépôt ni changement de phase ; les photos restent lisibles.
   const peutJoindre = ecritureOuverte(installation, 'joindre')
   const navigate = useNavigate()
@@ -237,8 +239,13 @@ export default function ChantierPhotos({ installationId, installation, onChange 
       await recordsApi.deleteAttachment(toDelete.id)
       load()
       onChange?.()
-    } catch {
-      setUploadError('Le fichier n’a pas été retiré : il est toujours sur la fiche. Réessayez.')
+    } catch (err) {
+      // « Annuler » du passe-outre (409 marqué) n'est pas un échec. Un refus dit sa raison ; une panne, la phrase générale.
+      const refus = err?.response?.data
+      if (refus?.passe_outre !== 'directeur') {
+        const general = 'Le fichier n’a pas été retiré : il est toujours sur la fiche. Réessayez.'
+        setUploadError(err?.response?.status === 409 ? frenchError(err, general) : general)
+      }
     }
     setToDelete(null)
   }
@@ -408,7 +415,11 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                   {atts.length === 0 && (
                     <span className="text-xs text-muted-foreground">Aucun fichier.</span>
                   )}
-                  {atts.map((a) => (
+                  {atts.map((a) => {
+                    // D-CHL5-96 — portée par un document signé : éteinte pour l'équipe, avec la raison ;
+                    // le Directeur garde le geste (fenêtre commune « Passer outre »).
+                    const figee = !directeur && a.origin !== 'intervention' ? a.photo_figee : null
+                    return (
                     <div key={a.id} className="flex flex-col items-center gap-1">
                       <div className="relative">
                         {isImage(a) ? (
@@ -432,6 +443,8 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                           <IconButton
                             label="Retirer"
                             variant="destructive"
+                            disabled={Boolean(figee)}
+                            aria-describedby={figee ? `photo-figee-${a.id}` : undefined}
                             onClick={() => setToDelete(a)}
                             className="absolute -right-1.5 -top-1.5 size-5 rounded-full p-0 [&_svg]:size-3"
                           >
@@ -439,6 +452,9 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                           </IconButton>
                         )}
                       </div>
+                      {isAdmin && figee && (
+                        <p id={`photo-figee-${a.id}`} className="max-w-40 text-[13px] leading-tight text-muted-foreground">{figee}</p>
+                      )}
                       {/* APX27 — badge d'origine : une photo d'intervention est
                           EN LECTURE ici (pas de re-tag/suppression — elle
                           appartient à SA fiche intervention). */}
@@ -462,7 +478,8 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                         </Select>
                       )}
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )

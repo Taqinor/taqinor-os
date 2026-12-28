@@ -24,7 +24,14 @@ vi.mock('../../ventes/DevisGenerator', () => ({
   },
 }))
 
+// La fenêtre de téléchargement s'ouvre dans le geste : seul l'ordre des appels compte.
+vi.mock('../../../utils/downloadBlob', async (importOriginal) => ({
+  ...(await importOriginal()),
+  downloadBlobInGesture: vi.fn(),
+}))
+
 import ventesApi from '../../../api/ventesApi'
+import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { toast } from '../../../ui/confirm'
 import LeadDevisPanel from './LeadDevisPanel'
 
@@ -63,7 +70,7 @@ describe('QJR534 — LeadDevisPanel : Édition complète ou Réviser selon le se
     // Le bouton ignore un second clic pendant la fenêtre d'un double-tap (ui/Button) : on reclique après.
     await waitFor(async () => {
       await userEvent.click(reviser)
-      expect(ventesApi.reviserDevis).toHaveBeenCalledWith(414)
+      expect(ventesApi.reviserDevis).toHaveBeenCalledWith(414, undefined, expect.objectContaining({ idempotencyKey: expect.any(String) }))
     }, { timeout: 4000 })
   })
 
@@ -281,6 +288,78 @@ describe('T4-U1-029 / T4-U3-016 — panneau devis au téléphone', () => {
       const ref = regle([...style.sheet.cssRules], '.ldp-ref')
       expect(ref.style.whiteSpace).toBe('nowrap')
       expect(ref.style.flexShrink).toBe('0')
+    } finally { style.remove() }
+  })
+})
+
+describe('LeadDevisPanel — télécharger et revoir le PDF depuis l\'aperçu', () => {
+  const envoye = () => ({
+    data: exempleContrat('ventes', 'devis_modifiabilite', 'exemple_envoye'),
+  })
+
+  it('QJR652 — la fenêtre s\'ouvre dans le geste, avant la requête, et reçoit le fichier', async () => {
+    const livrer = vi.fn()
+    downloadBlobInGesture.mockReturnValue({ deliver: livrer, win: null })
+    ventesApi.getDevisById.mockResolvedValue(envoye())
+    rendre({ existingDevisId: 413 })
+    const bouton = await screen.findByRole('button', { name: /Télécharger le PDF/ })
+    ventesApi.getProposalPdf.mockClear()
+    ventesApi.getProposalPdf.mockResolvedValue({ data: 'octets', headers: {} })
+    await userEvent.click(bouton)
+    await waitFor(() => expect(livrer).toHaveBeenCalledTimes(1))
+    expect(downloadBlobInGesture.mock.invocationCallOrder[0])
+      .toBeLessThan(ventesApi.getProposalPdf.mock.invocationCallOrder[0])
+    expect(livrer.mock.calls[0][0]).toBe('octets')
+  })
+
+  it('QJR653 — changer de format interrompt le rendu en vol, fermer le panneau aussi', async () => {
+    ventesApi.getDevisById.mockResolvedValue(envoye())
+    const { unmount } = rendre({ existingDevisId: 413 })
+    await waitFor(() => expect(ventesApi.getProposalPdf).toHaveBeenCalledTimes(1))
+    const signal = (i) => ventesApi.getProposalPdf.mock.calls[i][2].signal
+    await userEvent.click(await screen.findByRole('radio', { name: '1 page' }))
+    await waitFor(() => expect(ventesApi.getProposalPdf).toHaveBeenCalledTimes(2))
+    expect(signal(0).aborted).toBe(true)
+    expect(signal(1).aborted).toBe(false)
+    unmount()
+    expect(signal(1).aborted).toBe(true)
+  })
+
+  it('QJR653 — échec réseau : le repli partagé offre le téléchargement et le nouvel onglet', async () => {
+    ventesApi.getDevisById.mockResolvedValue(envoye())
+    ventesApi.getProposalPdf.mockRejectedValue(new Error('réseau'))
+    rendre({ existingDevisId: 413 })
+    expect(await screen.findByRole('button', { name: /Ouvrir dans un nouvel onglet/ })).toBeInTheDocument()
+  })
+
+  it('QJR589 — dérive lead → devis servie par le détail : la bannière propose les deux gestes', async () => {
+    ventesApi.getDevisById.mockResolvedValue({
+      data: { ...envoye().data, lead_valeurs_modifiees: ['facture_hiver'] },
+    })
+    rendre({ existingDevisId: 413 })
+    expect(await screen.findByRole('button', { name: /Reprendre les valeurs du lead/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Garder les valeurs du devis/ })).toBeInTheDocument()
+  })
+})
+
+// EDC10 — la règle LDPQ1 (980 px) reste intacte et la règle EDC2, qui la neutralise,
+// vient APRÈS dans la cascade. Lu dans la feuille assemblée (jsdom ne met pas en page).
+describe('EDC10 — largeur du générateur embarqué dans le panneau', () => {
+  it('980 px d\'origine intacts, neutralisés plus bas ; .gen-root est le conteneur', async () => {
+    const { resolve } = await import('node:path')
+    const { resolveCss } = await import('../../../test/readCss.mjs')
+    const style = document.createElement('style')
+    const css = resolveCss(resolve(globalThis.process.cwd(), 'src/index.css'))
+    const origine = css.indexOf('.ldp-edit .gen-embedded { max-width: 980px; margin: 0 auto; }')
+    const neutre = css.indexOf('.ldp-body .ldp-edit .gen-embedded {')
+    expect(origine).toBeGreaterThan(-1)
+    expect(neutre).toBeGreaterThan(origine)
+    style.textContent = css.slice(neutre, css.indexOf('@container gen', neutre))
+    document.head.appendChild(style)
+    try {
+      const regle = (selecteur) => [...style.sheet.cssRules].find((r) => r.selectorText === selecteur)
+      expect(regle('.ldp-body .ldp-edit .gen-embedded').style.maxWidth).toBe('none')
+      expect(regle('.gen-root').style.getPropertyValue('container-type')).toBe('inline-size')
     } finally { style.remove() }
   })
 })

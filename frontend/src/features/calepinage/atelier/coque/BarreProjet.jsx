@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import usePeutGenererDevis from '../../usePeutGenererDevis'
+import { destinationManque } from '../../production/lienManque'
 import useDroitMetier from '../../../sav/useDroitMetier'
 import { usePointsBloquantLeDevis } from '../../commun/lecturePretAEnvoyer'
 import {
   EtatDevisAJour, PHRASE_ATTENTE_SIMULATION, libelleDevisOccupe, marquerClicDevisHaut, useAttenteDiteEnHaut, usePhaseDevis,
 } from '../../BoutonDevis'
+import { abonnerIssuesDevis, cleVerrouDevis, lireIssueDevis } from '../contexteAtelier'
 import { BoutonMarine, Icone, Segmente } from './primitives'
 import useTablette from './useTablette'
 
@@ -22,7 +24,7 @@ import useTablette from './useTablette'
 const FENETRE_CLIC_MS = 5000
 // Lot 69 — un clic du haut attend que la fiche soit lue (BoutonDevis::DevisFicheNonLue) : le bouton et un statut le disent.
 const MOTIF_ATTENTE_LECTURE = 'Lecture de la fiche…'
-const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert' }]
+const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert', titre: 'Tous les réglages, et tous les documents classés par destinataire' }]
 // R26-6 — en deçà, le nom du projet ne se lit plus : la pièce suivante passe dans « Plus » (ACAL2139 : il passe à la ligne).
 const TITRE_MIN_PX = 96
 // R26-6 — et la phrase d'attente (deux lignes au plus, `.cal-barre-attente`) garde au moins cette largeur avant tout repli.
@@ -161,6 +163,8 @@ export default function BarreProjet({
   refusDevis = null,
   // ACAL351 S-H — la phrase du devis lié FIGÉ (« Devis accepté : lecture seule », `projet.phraseDevisFige`) ; sinon `null`.
   devisFige = null,
+  // Q1 — pourquoi le dernier clic du haut n'a rien lancé (`CoqueAtelier::cliquerBoutonDevisQuandPret`) ; `null` sinon.
+  motifClic = null,
 }) {
   const calepinageId = useMatch('/calepinage/:id')?.params.id ?? null
   // D-ACAL-106 — le Technicien relève et ne chiffre pas : sans `calepinage_gerer` (garde de `generer-devis`), « Générer le devis » n'est pas proposé (le serveur reste l'autorité).
@@ -195,20 +199,24 @@ export default function BarreProjet({
   // `permissions.peut_deroger`), le bouton du haut se désactive et dit le même motif court. Lecture absente ou périmée : rien.
   const peutDeroger = useDroitMetier('calepinage_approuver')
   const bloquants = usePointsBloquantLeDevis(calepinageId)
-  const motifBloque = !peutDeroger && bloquants?.length > 0
-    ? `Devis bloqué : ${[...new Set(bloquants.map((p) => p.libelle).filter(Boolean))].join(', ') || 'un point à régler'}.`
-    : null
+  // Q1 — la raison se lit aussi pour qui peut déroger (son bouton reste actif) ; le nom du point mène à son réglage.
+  const bloque = bloquants?.length > 0
+    ? { noms: [...new Set(bloquants.map((p) => p.libelle).filter(Boolean))].join(', ') || 'un point à régler',
+      lien: bloquants[0].cible?.onglet ? destinationManque(calepinageId, { cible: bloquants[0].cible }) : null } : null
+  const phraseBloque = bloque && `Devis bloqué : ${bloque.noms}.`
+  // L93 — le bouton de l'étape (Documents), monté et désactivé : celui-ci l'est aussi, avec la même raison.
+  const verrou = useSyncExternalStore(abonnerIssuesDevis, () => lireIssueDevis(cleVerrouDevis(calepinageId)))
+  const motifBloque = peutDeroger ? verrou?.motif ?? null : phraseBloque
   // R26-6 — ce qui ne tient pas passe dans « Plus », dans cet ordre : Guidé | Expert, puis l'entrée de visite (ACAL1809 : elle
   // reste à un toucher tant qu'elle tient). Le titre, le retour, l'enregistrement et le devis restent toujours dans le bandeau.
   const refBandeau = useRef(null)
   const repliables = calepinageId ? ['mode', 'visite'] : ['mode']
   // P89-9 — sur tablette, l'entrée de visite est toujours dans « Plus ».
   const tablette = useTablette()
-  // Lot 90 (B22) — le segmenté Guidé / Expert aussi : avec « Retirer / Garder » de l'avis d'ombre, l'étape Panneaux tient à 22 commandes.
-  const mesures = tablette ? [] : repliables
+  // Lot 91 (P1, D-ACAL-233) — Guidé | Expert reste dans le bandeau, comme sur Tablette.dc.html ; il ne passe dans « Plus » que faute de place.
+  const mesures = tablette ? ['mode'] : repliables
   const nbReplies = useRepli(refBandeau, mesures, !cache)
   const replie = new Set(mesures.slice(0, nbReplies))
-  if (tablette) replie.add('mode')
   if (tablette && calepinageId) replie.add('visite')
   const entree = () => calepinageId && <EntreeVisite id={calepinageId} />
   const segmente = () => (
@@ -220,12 +228,12 @@ export default function BarreProjet({
       {/* « ‹ Calepinages » referme l'atelier comme le geste qui l'a ouvert (`retour.onClick`, qui
           confirme d'abord une conception non enregistrée) ; à défaut, un lien vers la liste. */}
       {retour.onClick ? (
-        <button type="button" onClick={retour.onClick} className="cal-retour" data-testid="cal-retour-liste">
+        <button type="button" onClick={retour.onClick} className="cal-retour" title={`Retour aux ${retour.libelle.toLowerCase()}`} data-testid="cal-retour-liste">
           <Icone nom="retour" taille={18} epaisseur={2} />
           <span className="cal-retour-texte">{retour.libelle}</span>
         </button>
       ) : (
-        <Link to={retour.to} className="cal-retour" data-testid="cal-retour-liste">
+        <Link to={retour.to} className="cal-retour" title={`Retour aux ${retour.libelle.toLowerCase()}`} data-testid="cal-retour-liste">
           <Icone nom="retour" taille={18} epaisseur={2} />
           <span className="cal-retour-texte">{retour.libelle}</span>
         </Link>
@@ -276,8 +284,15 @@ export default function BarreProjet({
       {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
         <p className="cal-barre-attente cal-barre-motif" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
       )}
-      {onDevis && peutDevis && motifBloque && !refusDevis && !occupe && !devisAJour && (
-        <p className="cal-barre-attente cal-barre-motif" role="status" title={motifBloque} data-testid="cal-devis-bloque-avant-haut">{motifBloque}</p>
+      {onDevis && peutDevis && phraseBloque && !refusDevis && !occupe && !devisAJour && (
+        <p className="cal-barre-attente cal-barre-motif" role="status" title={phraseBloque} data-testid="cal-devis-bloque-avant-haut">
+          {/* L93 (ACAL1835, ACAL1312) — tablette : deux mots, qui mènent au réglage ; la phrase prenait la place de la pose et de l'heure. */}
+          {tablette && bloque.lien ? <Link {...bloque.lien} className="font-semibold underline" aria-label={phraseBloque}>Devis bloqué</Link>
+            : <>Devis bloqué : {bloque.lien ? <Link {...bloque.lien} className="font-semibold underline">{bloque.noms}</Link> : bloque.noms}.</>}
+        </p>
+      )}
+      {onDevis && peutDevis && (motifClic || verrou?.motif) && !phraseBloque && !refusDevis && !occupe && (
+        <p className="cal-barre-attente cal-barre-motif" role={motifClic ? 'alert' : 'status'} title={motifClic || verrou.motif}>{motifClic || verrou.motif}</p>
       )}
       {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}
@@ -287,7 +302,7 @@ export default function BarreProjet({
           calepinageId={calepinageId} />
       ) : onDevis && peutDevis && (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
-          data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null || motifBloque != null}
+          data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null || motifBloque != null || verrou != null}
           title={(!occupe && (refusDevis || motifBloque)) || undefined}
           aria-busy={occupe || undefined}>
           {occupe ? libelleOccupe : libelleDevis}
