@@ -16,8 +16,10 @@ lead à cadence active, son PATCH DÉPLACE la touche au lieu d'ouvrir une
 seconde date à côté.
 """
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -27,6 +29,8 @@ from testkit.time import frozen
 
 from apps.crm import horaires
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
+from apps.crm.report_touche import (
+    ReportToucheRefuse, reporter_depuis_la_fiche)
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -308,6 +312,83 @@ class ReporterTests(_Base):
         self.assertEqual(resp.status_code, 404)
 
 
+def _casa(jour, heure, minute=0):
+    """Un instant de septembre 2026 à Casablanca."""
+    return datetime.datetime(2026, 9, jour, heure, minute, tzinfo=CASA)
+
+
+#: Jeudi 10/09/2026, 17 h : une heure avant l'appel de 18 h.
+JEUDI_17H = _casa(10, 17)
+
+#: L5S-010 — (ordre, canal, libellé, échéance AVANT, échéance APRÈS). Le
+#: report de l'appel jeudi 18 h → vendredi 9 h vaut +15 h, appliquées brutes.
+PLAN_REPORTE = (
+    (1, 'appel', 'Appel de 18 h', _casa(10, 18), _casa(11, 9)),
+    # constat : appel à 1 h du matin, un samedi.
+    (2, 'appel', 'Appel suivant', _casa(11, 10), _casa(12, 1)),
+    # constat : message posé un samedi.
+    (3, 'whatsapp', 'Message suivant', _casa(11, 18), _casa(12, 9)),
+    # constat : l'appel du dimanche devient un lundi 7 h 30, avant l'ouverture.
+    (4, 'appel', 'Appel du dimanche', _casa(13, 16, 30), _casa(14, 7, 30)),
+)
+
+#: L'ancre du plan et la même, glissée du même écart (+15 h).
+ANCRE_AVANT = _casa(9, 9)
+ANCRE_APRES = _casa(10, 0)
+
+
+class ReportSurLesSuivantesTests(TestCase):
+    """L5S-010 — ce que « Reporter » fait AUJOURD'HUI aux étapes suivantes,
+    écrit date et heure, y compris la nuit et le week-end (constat)."""
+
+    def setUp(self):
+        gel = frozen(JEUDI_17H)
+        gel.start()
+        self.addCleanup(gel.stop)
+        company = _company('mry10-suivantes')
+        acteur = User.objects.create_user(
+            username='mry10-suivantes-u', password='x',
+            role_legacy='responsable', company=company)
+        lead = Lead.objects.create(
+            company=company, nom='Essai suivi 001', owner=acteur)
+        self.etapes = [
+            RelanceEtape.objects.create(
+                company=company, lead=lead, cadence='contact', ordre=ordre,
+                canal=canal, libelle=libelle, due_at=avant,
+                due_date=avant.date(), cadence_depart=ANCRE_AVANT)
+            for ordre, canal, libelle, avant, _apres in PLAN_REPORTE]
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(acteur)}')
+        resp = api.post(
+            f'/api/django/crm/relance-etapes/{self.etapes[0].pk}/reporter/',
+            {'due_at': _casa(11, 9).isoformat()}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        for etape in self.etapes:
+            etape.refresh_from_db()
+
+    def _lire(self, champ):
+        return [getattr(etape, champ).astimezone(CASA)
+                for etape in self.etapes]
+
+    def test_constat_dates_et_heures_exactes_apres_le_report(self):
+        self.assertEqual(self._lire('due_at'), [p[4] for p in PLAN_REPORTE])
+        self.assertEqual(
+            [e.due_date for e in self.etapes],
+            [datetime.date(2026, 9, jour) for jour in (11, 12, 12, 14)])
+
+    def test_nb_reports_compte_la_seule_etape_reportee(self):
+        self.assertEqual([e.nb_reports for e in self.etapes], [1, 0, 0, 0])
+
+    def test_due_initial_at_reste_pour_la_cible_et_glisse_pour_la_suite(self):
+        self.assertEqual(
+            self._lire('due_initial_at'),
+            [PLAN_REPORTE[0][3]] + [p[4] for p in PLAN_REPORTE[1:]])
+
+    def test_cadence_depart_glisse_du_meme_ecart_partout(self):
+        self.assertEqual(self._lire('cadence_depart'), [ANCRE_APRES] * 4)
+
+
 class RappelDepuisLeJournalTests(_Base):
     slug = 'mry10-journal'
 
@@ -387,3 +468,61 @@ class UnSeulSystemeDeRappelTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         seul.refresh_from_db()
         self.assertEqual(seul.relance_date, datetime.date(2026, 9, 17))
+
+
+class ReporterDepuisLaFicheTests(_Base):
+    """L5S-027 — le service de report que la fiche partage."""
+
+    slug = 'mry10-fiche'
+
+    def setUp(self):
+        gel = frozen(LUNDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        super().setUp()
+
+    def _ecrire_puis_reporter(self, **kwargs):
+        """La transaction de l'appelant : une écriture, puis le report."""
+        with transaction.atomic():
+            LeadActivity.objects.create(
+                company=self.company, lead=self.lead, user=self.acteur,
+                kind=LeadActivity.Kind.APPEL, body='Essai suivi 001')
+            return reporter_depuis_la_fiche(
+                self.lead, self.acteur, datetime.date(2026, 9, 17), **kwargs)
+
+    def _empreinte(self):
+        return (LeadActivity.objects.filter(lead=self.lead).count(),
+                [(e.pk, e.due_at, e.nb_reports) for e in self._rafraichir()])
+
+    def test_panne_releve_et_la_transaction_de_lappelant_necrit_rien(self):
+        avant = self._empreinte()
+        panne = RuntimeError('panne simulée')
+        with mock.patch(
+                'apps.crm.cadence_plan.reporter_prochaine_touche',
+                side_effect=panne):
+            with self.assertLogs('apps.crm.report_touche', 'WARNING') as log:
+                with self.assertRaises(ReportToucheRefuse) as refus:
+                    self._ecrire_puis_reporter(annule='PATCH annulé')
+        self.assertIs(refus.exception.__cause__, panne)
+        self.assertEqual(log.records[0].getMessage(), (
+            f'ALEA30: report de touche échoué sur le lead #{self.lead.pk} — '
+            'PATCH annulé'))
+        self.assertIs(log.records[0].exc_info[1], panne)
+        self.assertEqual(self._empreinte(), avant)
+
+    def test_succes_rend_letape_deplacee(self):
+        cible = self._rafraichir()[0]
+        lignes = LeadActivity.objects.filter(lead=self.lead).count()
+        deplacee = self._ecrire_puis_reporter()
+        self.assertEqual(deplacee.pk, cible.pk)
+        cible.refresh_from_db()
+        self.assertEqual(
+            cible.due_at.astimezone(CASA).date(), datetime.date(2026, 9, 17))
+        self.assertGreater(
+            LeadActivity.objects.filter(lead=self.lead).count(), lignes)
+
+    def test_sans_touche_a_faire_rend_none(self):
+        seul = Lead.objects.create(
+            company=self.company, nom='Essai suivi 002', owner=self.acteur)
+        self.assertIsNone(reporter_depuis_la_fiche(
+            seul, self.acteur, datetime.date(2026, 9, 17)))

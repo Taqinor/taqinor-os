@@ -21,16 +21,21 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_filet
 from apps.crm import cadence_reperes
-from apps.crm import cadence_reponses
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import (
     CLE_DERNIER_APPEL, CLE_DEVIS, CLE_RAPPEL_CONVENU, q_etape)
 from apps.crm.models import Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import (
-    CADENCES_DEFAUT, Cadence, CadenceRelanceEtape)
+    CADENCES_DEFAUT, Cadence, CadenceRelanceEtape, barreau_par_defaut)
+
+(LIB_RAPPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_RAPPEL_CONVENU)
+(LIB_DERNIER_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DERNIER_APPEL)
 
 User = get_user_model()
 
@@ -49,15 +54,26 @@ def _sans_dernier_appel(cle):
     return cle != CLE_DERNIER_APPEL
 
 
+def _palier_par_defaut(libelle, issue):
+    """(libellé, canal, délai) du palier suivant, au gabarit livré — ou
+    ``None``."""
+    cle = cadence_filet.prochain_palier_sans_reponse(
+        cadence_config.cle_de(RelanceEtape(libelle=libelle)), issue,
+        lambda _cle: True)
+    if cle is None:
+        return None
+    defaut = barreau_par_defaut(cadence_config.CADENCE_DE_LA_CLE[cle], cle)
+    return defaut['libelle'], defaut['canal'], defaut['delai_jours']
+
+
 class EscalierTests(SimpleTestCase):
 
     def test_le_rappel_convenu_sans_reponse_monte_au_dernier_essai(self):
         self.assertEqual(cadence_filet.prochain_palier_sans_reponse(
             CLE_RAPPEL_CONVENU, 'non_joint', _tous_actifs), CLE_DERNIER_APPEL)
         self.assertEqual(
-            cadence_reponses._palier_sans_reponse(cadence_reperes.FILET_RAPPEL_LIBELLE,
-                                                  'non_joint'),
-            (cadence_reperes.FILET_DERNIER_APPEL_LIBELLE, RelanceEtape.Canal.APPEL,
+            _palier_par_defaut(LIB_RAPPEL, 'non_joint'),
+            (LIB_DERNIER_APPEL, RelanceEtape.Canal.APPEL,
              cadence_reperes.FILET_JOINT_DELAI_JOURS))
 
     def test_palier_desactive_saute(self):
@@ -72,7 +88,7 @@ class EscalierTests(SimpleTestCase):
         etape = RelanceEtape(cadence='generique', ordre=1,
                              canal=RelanceEtape.Canal.APPEL,
                              cle=CLE_RAPPEL_CONVENU,
-                             libelle=cadence_reperes.FILET_RAPPEL_LIBELLE,
+                             libelle=LIB_RAPPEL,
                              statut=A_FAIRE)
         etape.lead = Lead(nom='témoin', stage=stages.CONTACTED)
         self.assertEqual(
@@ -110,7 +126,7 @@ class RappelConvenuSansReponseTests(TestCase):
         self.rappel = RelanceEtape.objects.create(
             company=self.company, lead=self.lead, cadence='generique',
             ordre=1, canal=RelanceEtape.Canal.APPEL, cle=CLE_RAPPEL_CONVENU,
-            libelle=cadence_reperes.FILET_RAPPEL_LIBELLE, due_at=GEL,
+            libelle=LIB_RAPPEL, due_at=GEL,
             due_date=GEL.date())
 
     def _sans_reponse(self):

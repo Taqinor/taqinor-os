@@ -49,6 +49,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import activity, horaires, stages
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import CLE_DEVIS, q_etape
@@ -58,31 +59,42 @@ from apps.crm.cadence_reperes import (
     CLE_INFOS_DEVIS,
     CLE_PIECES_RECUES,
     LIBELLE_CONFIRMER_SIGNATURE,
-    _LIBELLES_FILET,
     _LIBELLES_VISITE,
-    FILET_APPEL_LIBELLE,
-    FILET_DERNIER_APPEL_LIBELLE,
     FILET_JOINT_LIBELLE,
-    FILET_MESSAGE_CRENEAU_LIBELLE,
-    FILET_RAPPEL_LIBELLE,
-    FILET_REFUS_LIBELLE,
     PASSATION_LIBELLE,
     QUESTION_PRIX_LIBELLE,
-    VISITE_CONFIRMATION_LIBELLE,
     VISITE_DEBRIEF_LIBELLE,
     VISITE_DEVIS_LIBELLE,
-    VISITE_FILET_LIBELLE,
     VISITE_ORDRE_CONFIRMATION,
     VISITE_ORDRE_DEBRIEF,
     VISITE_ORDRE_FILET,
     _lead_porte_tag,
     q_visite,
+    _LIBELLES_FILET_HORS_GABARIT,
 )
 from apps.crm.cadence_reponses import PASSATION_ORDRE, REPONSES_TOUCHE, TAG_DECISION_A_PLUSIEURS
 from apps.crm.fiche_funnel import APPELS_MIN_INJOIGNABLE
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
 from apps.ventes.models import Devis
+
+(LIB_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_APPEL_APRES_REPONSE)
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
+(LIB_RAPPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_RAPPEL_CONVENU)
+(LIB_MESSAGE_CRENEAU,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_MESSAGE_CRENEAU)
+(LIB_DERNIER_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DERNIER_APPEL)
+(LIB_PLANIFIER,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_PLANIFIER)
+(LIB_CONFIRMATION,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_CONFIRMATION)
+LIBELLES_DE_FILET = (
+    cadence_config.libelles_par_defaut(*cadence_config.CLES_APRES_CONTACT)
+    | _LIBELLES_FILET_HORS_GABARIT)
 
 User = get_user_model()
 
@@ -158,7 +170,7 @@ SCENARIOS = (
              stage=stages.QUOTE_SENT),
     # Les gestes de visite (cadence après-devis, hors protocole).
     Scenario('visite_confirmation', 'apres_devis', VISITE_ORDRE_CONFIRMATION,
-             WHATSAPP, VISITE_CONFIRMATION_LIBELLE, devis=True,
+             WHATSAPP, LIB_CONFIRMATION, devis=True,
              stage=stages.QUOTE_SENT, famille=A_COTE),
     Scenario('visite_debrief', 'apres_devis', VISITE_ORDRE_DEBRIEF, APPEL,
              VISITE_DEBRIEF_LIBELLE, devis=True, stage=stages.QUOTE_SENT,
@@ -166,7 +178,7 @@ SCENARIOS = (
     # SUIVI-PARCOURS — « Planifier la visite technique convenue », une TÂCHE
     # de la table (aucun « Sauter »).
     Scenario('visite_planifier', 'apres_devis', VISITE_ORDRE_FILET, APPEL,
-             VISITE_FILET_LIBELLE, devis=True, stage=stages.QUOTE_SENT,
+             LIB_PLANIFIER, devis=True, stage=stages.QUOTE_SENT,
              famille=A_COTE),
     # SUIVI E13 — « Préparer le devis modifié », une TÂCHE : « Fait » sans
     # issue vaut « devis modifié envoyé ».
@@ -182,16 +194,16 @@ SCENARIOS = (
     Scenario('generique_barreau', 'generique', 1, APPEL),
     Scenario('generique_dernier', 'generique', 5, APPEL),
     Scenario('filet_envoi_devis', 'generique', 1, APPEL, FILET_JOINT_LIBELLE),
-    Scenario('filet_appeler', 'generique', 1, APPEL, FILET_APPEL_LIBELLE),
+    Scenario('filet_appeler', 'generique', 1, APPEL, LIB_APPEL),
     Scenario('filet_creneau', 'generique', 1, WHATSAPP,
-             FILET_MESSAGE_CRENEAU_LIBELLE),
+             LIB_MESSAGE_CRENEAU),
     # SUIVI-PARCOURS — les deux derniers types d'étape « après l'appel » de
     # la table.
     Scenario('filet_dernier_appel', 'generique', 1, APPEL,
-             FILET_DERNIER_APPEL_LIBELLE),
+             LIB_DERNIER_APPEL),
     Scenario('filet_rappel_convenu', 'generique', 1, APPEL,
-             FILET_RAPPEL_LIBELLE),
-    Scenario('filet_decider', 'generique', 1, APPEL, FILET_REFUS_LIBELLE),
+             LIB_RAPPEL),
+    Scenario('filet_decider', 'generique', 1, APPEL, LIB_REFUS),
     Scenario('filet_question_prix', 'generique', 1, APPEL,
              QUESTION_PRIX_LIBELLE, stage=stages.QUOTE_SENT),
     # ERR-CADV-FILET-SIGNE — les deux appels de CADV36, le dossier est Signé.
@@ -296,7 +308,7 @@ class Constat:
 
     def barreaux(self, qs):
         return (qs.filter(ordre__lt=90)
-                .exclude(libelle__in=tuple(_LIBELLES_FILET | _LIBELLES_VISITE)))
+                .exclude(libelle__in=tuple(LIBELLES_DE_FILET | _LIBELLES_VISITE)))
 
     def vrai(self, condition, message):
         self.test.assertTrue(
@@ -399,7 +411,7 @@ def _relances_arretees(c):
 
 
 def _etape_appeler(c):
-    c.vrai(c.ouvertes(libelle=FILET_APPEL_LIBELLE).exists(),
+    c.vrai(c.ouvertes(libelle=LIB_APPEL).exists(),
            'aucune étape « appeler le client »')
 
 
@@ -416,7 +428,7 @@ def _suivi_repris(c):
 def _etape_appeler_sauf_suivi(c):
     if c.variante == 'devis_ouvert':
         _suivi_repris(c)
-        c.vrai(not c.ouvertes(libelle=FILET_APPEL_LIBELLE).exists(),
+        c.vrai(not c.ouvertes(libelle=LIB_APPEL).exists(),
                'une étape « appeler » est posée malgré le suivi repris')
     else:
         _etape_appeler(c)
@@ -472,13 +484,13 @@ def _etape_devis_a_la_date(c):
 
 
 def _etape_decider_suite(c):
-    c.vrai(c.ouvertes(libelle=FILET_REFUS_LIBELLE).exists(),
+    c.vrai(c.ouvertes(libelle=LIB_REFUS).exists(),
            'aucune étape « décider la suite »')
     # SUIVI E22 — « Décider la suite » EST la suite : jamais « Préparer et
     # envoyer le devis » ni « Appeler le client » posée à côté (sur la
     # dernière touche du suivi de proposition, le devis est déjà parti).
     c.vrai(not c.nouvelles(libelle__in=(FILET_JOINT_LIBELLE,
-                                        FILET_APPEL_LIBELLE)).exists(),
+                                        LIB_APPEL)).exists(),
            'une étape « préparer le devis » ou « appeler » est posée à côté')
 
 
@@ -496,7 +508,7 @@ def _suivi_proposition_demarre(c):
 
 
 def _etape_planifier_visite(c):
-    c.vrai(c.ouvertes(libelle=VISITE_FILET_LIBELLE,
+    c.vrai(c.ouvertes(libelle=LIB_PLANIFIER,
                       due_date=AUJOURDHUI).exists(),
            'aucune étape « planifier la visite » aujourd’hui')
     c.vrai(not c.barreaux(c.nouvelles(cadence='apres_devis')).exists(),
@@ -504,12 +516,12 @@ def _etape_planifier_visite(c):
 
 
 def _etape_message_creneau(c):
-    c.vrai(c.ouvertes(libelle=FILET_MESSAGE_CRENEAU_LIBELLE).exists(),
+    c.vrai(c.ouvertes(libelle=LIB_MESSAGE_CRENEAU).exists(),
            'aucune étape « message pour convenir d’un créneau »')
 
 
 def _etape_dernier_appel(c):
-    c.vrai(c.ouvertes(libelle=FILET_DERNIER_APPEL_LIBELLE,
+    c.vrai(c.ouvertes(libelle=LIB_DERNIER_APPEL,
                       due_date=DEMAIN).exists(),
            'aucun dernier appel demain')
 
@@ -557,7 +569,7 @@ def _etape_rappel_convenu_a_la_date(c):
     # SUIVI E10/E17 — la touche est close, et l'APPEL « rappel convenu » est
     # posé à la date ET à l'heure convenues.
     c.vrai(c.etape.statut == FAIT, 'la touche n’est pas close')
-    rappels = c.ouvertes(libelle=FILET_RAPPEL_LIBELLE, due_date=DATE_CHOISIE,
+    rappels = c.ouvertes(libelle=LIB_RAPPEL, due_date=DATE_CHOISIE,
                          canal=APPEL)
     c.vrai(rappels.exists(),
            'aucun « rappel convenu » à la date choisie')
@@ -576,7 +588,7 @@ def _etape_planifier_demain(c):
     # demain ; jamais « préparer et envoyer le devis » à sa place.
     c.vrai(c.etape.statut == FAIT and c.etape.outcome == 'non_joint',
            'l’appel n’est pas noté « non joint »')
-    c.vrai(c.nouvelles(libelle=VISITE_FILET_LIBELLE, due_date=DEMAIN)
+    c.vrai(c.nouvelles(libelle=LIB_PLANIFIER, due_date=DEMAIN)
            .exists(), 'aucune « planifier la visite » demain')
     c.vrai(not c.ouvertes(libelle=FILET_JOINT_LIBELLE).exists(),
            'une étape « préparer le devis » a été posée')
@@ -637,7 +649,7 @@ def _journal_decider_si_rien_ouvert(c):
     if c.variante == 'base':
         _etape_decider_suite(c)
         return
-    c.vrai(not c.ouvertes(libelle=FILET_REFUS_LIBELLE).exists(),
+    c.vrai(not c.ouvertes(libelle=LIB_REFUS).exists(),
            'une étape « décider la suite » est posée malgré tout')
     if c.variante == 'froid':
         _reste_au_froid(c)

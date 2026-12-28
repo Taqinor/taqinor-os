@@ -1,11 +1,11 @@
 # ADRG79 — routes d'écriture au seul palier (IsResponsableOrAdmin, aucun code de
 # grille), gelées : ne fait que rétrécir. Régénérer : --amorcer.
 backend/django_core/apps/calepinage/views/calepinages.py::CalepinageViewSet.chatter_noter
-backend/django_core/apps/crm/cadence_views.py::LeadCadenceActionsMixin.appliquer_plan
-backend/django_core/apps/crm/cadence_views.py::LeadCadenceActionsMixin.arreter_relance
-backend/django_core/apps/crm/cadence_views.py::LeadCadenceActionsMixin.initialiser_relance
-backend/django_core/apps/crm/cadence_views.py::LeadCadenceActionsMixin.placement_cadences
-backend/django_core/apps/crm/cadence_views.py::LeadCadenceActionsMixin.recontact
+backend/django_core/apps/crm/cadence_lead_views.py::LeadCadenceActionsMixin.appliquer_plan
+backend/django_core/apps/crm/cadence_lead_views.py::LeadCadenceActionsMixin.arreter_relance
+backend/django_core/apps/crm/cadence_lead_views.py::LeadCadenceActionsMixin.initialiser_relance
+backend/django_core/apps/crm/cadence_lead_views.py::LeadCadenceActionsMixin.placement_cadences
+backend/django_core/apps/crm/cadence_lead_views.py::LeadCadenceActionsMixin.recontact
 backend/django_core/apps/crm/cadence_views.py::RelanceEtapeViewSet.annuler
 backend/django_core/apps/crm/cadence_views.py::RelanceEtapeViewSet.appel_compose
 backend/django_core/apps/crm/cadence_views.py::RelanceEtapeViewSet.fait

@@ -206,8 +206,9 @@ def poser_reveils_saisonniers(company, user=None, *, maintenant=None,
                               limite=REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE):
     """Passe la fenêtre sur les dormants d'une société : renvoie les touches
     posées. Best-effort lead par lead — un dormant en échec n'arrête pas les
-    autres. Destinée au crochet planifié (qui n'existe pas encore : voir le
-    rapport de la tâche), jamais déclenchée à l'insu de la commerciale.
+    autres. Appelée chaque jour par la tâche planifiée
+    ``crm.poser_reveils_saisonniers`` (``tasks.py``) ; aucun message n'est
+    envoyé.
     """
     from django.db.models import Exists, OuterRef, Q, Subquery
 
