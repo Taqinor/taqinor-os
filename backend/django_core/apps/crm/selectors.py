@@ -236,6 +236,17 @@ def libelle_champ_lead(champ, lead=None):
     return TRACKED_FIELDS.get(champ)
 
 
+def libelle_raison_froid(code):
+    """L5F-296 — le libellé français d'une raison de mise au Froid
+    (``Lead.ParcRaison``), ou ``None`` pour un code inconnu ou vide : lu par
+    le contrôle du suivi, qui n'importe pas le modèle."""
+    from .models import Lead
+
+    if not isinstance(code, str) or not code:
+        return None
+    return dict(Lead.ParcRaison.choices).get(code)
+
+
 def lead_efface(lead):
     """Relecture E3 B1 — le lead a-t-il été effacé (loi 09-08, DSR ou
     rétention) ? ``anonymiser_lead`` pose ``nom`` AVANT le save du scrub :

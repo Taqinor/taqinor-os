@@ -12,7 +12,7 @@ from .cadence_messages import (
     SEGMENTS_PRO, _nom_affiche_conseiller, _nom_affiche_marque,
     _omettre_phrases_incompletes, _societe_du_lead, langue_relance_du_lead,
 )
-from .cadence_reperes import _CLOTURE_RAISONS
+from .cadence_reperes import _CLOTURE_RAISONS, journaliser_mise_au_froid
 from .leads_premier_contact import marquer_premier_contact
 from .models import Lead, LeadActivity
 from .visites_rdv import resoudre_lien_rdv
@@ -699,7 +699,8 @@ def refus_mise_au_froid(lead, raison):
     return _refus_parcage(lead, raison, True)
 
 
-def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=True):
+def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=True,
+                 ligne_controle=False):
     """CADV21 — LE point d'écriture unique du parcage d'un lead : pose
     ``parc_etat`` (dicté par ``raison``, table ``ETAT_PAR_RAISON``),
     ``parc_raison`` et ``parc_jusqu_au``, range le lead au Froid
@@ -710,7 +711,11 @@ def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=Tr
     ``ValueError`` (``jusqu_au`` est ignorée hors standby). Renvoie ``lead``.
     CADV22 — ``ParcRefuse`` sous min(5, appels du gabarit) tracés (« injoignable »)
     ou à 0 touche, et rien n'est écrit ; ``exiger_touche=False`` : le seul parcage après
-    expiration d'un devis envoyé (CADV84), l'envoi est la touche."""
+    expiration d'un devis envoyé (CADV84), l'envoi est la touche.
+
+    L5F-296 — ``ligne_controle=True`` (geste d'une personne, jamais un import
+    en masse) écrit aussi la ligne lue par « Fiches passées au Froid »
+    (``journaliser_mise_au_froid``). Le moteur écrit déjà la sienne."""
     etat = ETAT_PAR_RAISON.get(raison)
     if etat is None:
         raise ValueError(f'Raison de parcage inconnue : {raison!r}.')
@@ -723,6 +728,10 @@ def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=Tr
     # se range à nouveau : sinon ses réveils partiraient sur un lead hors Froid.
     if ((ancienne, lead.parc_etat, lead.parc_jusqu_au) == (raison, etat, jusqu_au)
             and (etat == 'standby' or lead.stage == stages.COLD)):
+        # Le PATCH (``journal=False``) a déjà posé l'étape avant l'appel : le
+        # parcage d'avant resté sur la fiche ne doit pas taire son geste.
+        if ligne_controle and not journal and etat != 'standby':
+            journaliser_mise_au_froid(lead, raison)
         return lead
     refus = _refus_parcage(lead, raison, exiger_touche)
     if refus:
@@ -735,6 +744,8 @@ def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=Tr
         activity.log_bulk_change(lead, user, 'parc_raison', ancienne, raison)
     if etat != 'standby':
         avancer_stage_lead_vers(lead, user, stages.COLD)
+        if ligne_controle:
+            journaliser_mise_au_froid(lead, raison)
     return lead
 
 

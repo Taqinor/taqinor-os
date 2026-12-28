@@ -371,7 +371,7 @@ def noter_deux_appels_sans_reponse(etape, user):
                 return False
             if not lead.parc_raison:
                 parquer_lead(lead, RAISON_DEUX_APPELS_SANS_REPONSE, None, user,
-                             exiger_touche=False)
+                             exiger_touche=False, ligne_controle=True)
                 return True
             if (lead.parc_raison == RAISON_DEUX_APPELS_SANS_REPONSE
                     or lead.activites.filter(
