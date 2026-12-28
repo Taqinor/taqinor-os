@@ -31,6 +31,15 @@ Vu : la répartition ne bouge pas (chaîne 1 : 7 modules, chaîne 2 : 5), mais l
 Attendu : verdict inchangé, « À compléter : 4 points (électrique) », et aucune chaîne à 1 module. L'utilisateur croit avoir cassé un câblage qui est bon.
 Deux passages, captures `L93F-935-un-module-p1.png`, `L93F-935-un-module-p2.png`.
 
+### L93F-13 — important — un devis tout juste généré est déclaré « ne suit plus la conception », et « Resynchroniser le devis » répond « Rien à changer »
+
+Dossiers 1256 (devis 1023) et 1257 (devis 1024), à moi, front `index-dxBHPzCq.js`. Pose inchangée depuis la génération, simulation à jour, facture d'hiver renseignée (800 MAD).
+Gestes : « Générer le devis », étape Documents, « Resynchroniser le devis ».
+Vu : « 4 points à régler », dont « Devis à jour de la conception — Le devis ne suit plus la conception ». Après le clic : « Rien à changer : le devis porte déjà cette conception. Rien n'a été écrit. » Le point reste, le bouton aussi. Les deux phrases se contredisent sur le même écran et aucun geste ne règle le point.
+Cause lue à l'API (`pret-a-envoyer/`) : « L'économie annuelle n'est pas la même : 5 814 MAD par an au devis, 5 550 pour la conception du calepinage. » L'écran ne montre pas ces deux nombres.
+Attendu : la même économie au devis et au calepinage dès la génération ; sinon, un bouton qui corrige l'écart, et les deux nombres écrits.
+Trois lectures, deux dossiers. Captures `L93F-13-1256-p1-apres.png`, `L93F-13-1257-p2-apres.png`, `L93F-13-1256-p2-apres.png`.
+
 ## Témoin : un brouillon dont la ligne suit la pose se met à jour normalement (dossier 1225, devis 1016)
 
 | Passage | En-tête avant | Aperçu | Après confirmation (200) |
