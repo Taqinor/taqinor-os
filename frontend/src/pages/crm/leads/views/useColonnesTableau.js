@@ -10,7 +10,7 @@ import { useColumnPrefs } from '../../../../ui/datatable/useColumnPrefs'
 import { columnStateReducer, initColumnState } from '../../../../ui/datatable'
 import { LIST_COLUMNS } from './colonnesLeads'
 
-// Nouvelle clé : les neuf colonnes de la maquette. L'ancienne n'est que lue,
+// Nouvelle clé : les colonnes de la maquette et « Actions ». L'ancienne n'est que lue,
 // jamais réécrite.
 const CLE = 'leads.columns.v2'
 const ANCIENNE_CLE = 'leads.columns'
@@ -22,7 +22,7 @@ const parDefaut = (colonnes) => ({
   ),
 })
 
-// « Réinitialiser les colonnes » revient aux neuf colonnes, pas à toutes.
+// « Réinitialiser les colonnes » revient au premier affichage, pas à tout.
 const reducteur = (etat, action) => (
   action.type === 'reset' ? parDefaut(LIST_COLUMNS) : columnStateReducer(etat, action)
 )

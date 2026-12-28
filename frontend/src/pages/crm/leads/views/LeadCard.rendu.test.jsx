@@ -180,6 +180,15 @@ describe('LeadCard — trois lignes, rien de plus', () => {
     expect(carte()).toHaveAttribute('data-rot', 'danger')
   })
 
+  it('le liseré de stagnation dit depuis combien de jours, à la souris et au lecteur d’écran', () => {
+    monter(pleine({ stage_since_days: 60 }))
+    const lisere = screen.getByRole('img', { name: 'Stagne depuis 60 j dans cette étape' })
+    expect(lisere).toHaveAttribute('title', lisere.getAttribute('aria-label'))
+    cleanup()
+    monter(pleine({ stage_since_days: 1 }))
+    expect(screen.queryByRole('img', { name: /Stagne/ })).toBeNull()
+  })
+
   it.each(['Ville Inventée', 'Rappeler'])('un clic sur « %s » ouvre la fiche', async (texte) => {
     const user = userEvent.setup()
     const r = rappels()
@@ -220,6 +229,22 @@ describe('LeadCard — la troisième ligne ne dit qu’une chose, par ordre de p
     monterLe(champs, props)
     expect(quoi()).toHaveLength(1)
     expect(quoi()[0].textContent.startsWith(texte)).toBe(true)
+  })
+
+  it.each([
+    ['activité du jour', { next_activity: { state: 'today', summary: 'Visite inventée', due_date: '2026-06-10' } }],
+    ['en retard', { touche_en_retard: true }],
+    ['lead parqué', { parc_etat: 'au_parc' }],
+    ['rien de prévu', {}],
+  ])('rappel demandé reste écrit, une seule fois : %s', (_cas, champs) => {
+    monterLe({ ...champs, contact_preference: 'phone_ok' })
+    expect(within(carte()).getAllByText('☎ Rappel demandé')).toHaveLength(1)
+    expect(quoi()).toHaveLength(1)
+  })
+
+  it('perdu : aucun rappel demandé', () => {
+    monterLe({ perdu: true, statut: 'perdu', contact_preference: 'phone_ok' })
+    expect(carte()).not.toHaveTextContent('Rappel demandé')
   })
 
   it('premier contact dépassé : le ton vient du serveur', () => {
@@ -270,9 +295,24 @@ describe('LeadCard — où en est le devis', () => {
     ['accepté', [devis('accepte')]],
     ['refusé', [devis('refuse')]],
     ['expiré', [devis('expire')]],
-  ])('%s : rien', (_cas, liste) => {
+  ])('%s : aucun pictogramme', (_cas, liste) => {
     monter(fiche({ devis: liste }))
     expect(pictos()).toHaveLength(0)
+  })
+
+  it('expiré : la carte le dit en toutes lettres', () => {
+    monter(fiche({ devis: [devis('expire')] }))
+    expect(screen.getByText('Devis expiré')).toHaveClass('kb-card-expire')
+  })
+
+  it.each([
+    ['fiche perdue', { perdu: true }],
+    ['relance en retard', { touche_en_retard: true }],
+    ['rappel demandé', { contact_preference: 'phone_ok' }],
+    ['un devis plus récent', { devis: [devis('envoye'), devis('expire')] }],
+  ])('%s : « Devis expiré » ne s’affiche pas', (_cas, over) => {
+    monter(fiche({ devis: [devis('expire')], ...over }))
+    expect(screen.queryByText('Devis expiré')).toBeNull()
   })
 
   it('le devis de la fiche : le plus récent, sauté s’il est refusé ou remplacé', () => {

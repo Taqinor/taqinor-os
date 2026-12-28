@@ -454,7 +454,9 @@ describe('LeadsPage — aucune lecture en trop', () => {
     crmApi.deleteLead.mockResolvedValue({ data: { corbeille_id: 77 } })
     role = 'admin'
     const avant = await liste()
-    await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Supprimer' }))
+    // « Supprimer » est rangé dans le menu « ⋯ » de la ligne.
+    await userEvent.click(within(ligne('Alpha')).getByRole('button', { name: 'Actions du lead' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(lectures()).toBe(avant + 1))
     await annuler('Lead supprimé.')
@@ -486,6 +488,18 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
     await waitFor(() => expect(lectures()).toBe(avant + 1))
     expect(crmApi.getLead).not.toHaveBeenCalled()
+  })
+
+  it('le bouton « ⋯ » fermé porte le nombre de groupes de doublons', async () => {
+    crmApi.getDoublons.mockResolvedValue({
+      data: [{
+        members: [fiche(1, 'Alpha'), fiche(2, 'Bravo')], reasons: ['telephone'], suggested_survivor_id: 1,
+      }],
+    })
+    await liste()
+    const bouton = screen.getByRole('button', { name: 'Autres actions de la liste' })
+    await waitFor(() => expect(within(bouton).getByText('1')).toBeInTheDocument())
+    expect(bouton).toHaveAccessibleDescription('Groupes de doublons détectés : 1')
   })
 
   it('importer un fichier relit la liste', async () => {

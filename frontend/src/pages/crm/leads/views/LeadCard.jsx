@@ -92,7 +92,7 @@ function LeadCard({
   // ALEA63 — « Devis auto » : prêt ET catalogue C&I prêt (motif nommé sinon).
   const devisAutoOk = devisReady && !catalogueCiBloque(lead.devis_auto)
 
-  const { rot } = ancienneteEtape(lead, perdu)
+  const { rot, ageJours } = ancienneteEtape(lead, perdu)
   const rappelDemande = !perdu && lead.contact_preference === 'phone_ok'
 
   const classes = [
@@ -137,7 +137,7 @@ function LeadCard({
       onOpen={onOpen} onAutoQuote={onAutoQuote} onReassign={onReassign}
       onToggleSelect={onToggleSelect} onPlanifierRelance={onPlanifierRelance}
       onMarkPerdu={onMarkPerdu} onArchive={onArchive} onDeplacer={onDeplacer}
-      slaEnRetard={slaEnRetard} classes={classes} rot={rot}
+      slaEnRetard={slaEnRetard} classes={classes} rot={rot} ageJours={ageJours}
       nomComplet={nomComplet} lieu={lieu} tel={tel} wa={wa}
       perdu={perdu} rappelDemande={rappelDemande}
       minutesNouveau={minutesNouveau} factureManquante={factureManquante}

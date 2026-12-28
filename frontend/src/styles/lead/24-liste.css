@@ -299,6 +299,35 @@
 @media (min-width: 769px) and (max-width: 1400px) {
   .lv-table col[data-col='owner'] { width: 80px !important; }
 }
+.lv-wrap .lv-table .actions-cell { gap: 2px; }
+/* Avec « Actions », les neuf colonnes tiennent encore à 1366 sans défiler : les
+   cellules se resserrent et « Suivi par » ne garde que le rond. */
+@media (min-width: 769px) and (max-width: 1600px) {
+  .lv-wrap .lv-table.lv-avec-actions thead th:not(.lv-check-col),
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td:not(.lv-check-col) { padding: 0 6px; }
+  .lv-table.lv-avec-actions col[data-col='lead'] { width: 154px !important; }
+  .lv-table.lv-avec-actions col[data-col='ville'] { width: 72px !important; }
+  .lv-table.lv-avec-actions col[data-col='stage'] { width: 132px !important; }
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 172px !important; }
+  .lv-table.lv-avec-actions col[data-col='telephone'] { width: 160px !important; }
+  .lv-table.lv-avec-actions .lv-tel { gap: 2px; }
+  .lv-table.lv-avec-actions col[data-col='owner'] { width: 80px !important; }
+  .lv-table.lv-avec-actions col[data-col='facture'] { width: 76px !important; }
+  .lv-table.lv-avec-actions col[data-col='dernier_contact'] { width: 98px !important; }
+  .lv-table.lv-avec-actions td .sg-resp-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* Sous 1440 px la place manque pour l'icône d'appel : le numéro, lui, appelle. */
+@media (min-width: 769px) and (max-width: 1439px) {
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 162px !important; }
+  .lv-table.lv-avec-actions col[data-col='telephone'] { width: 130px !important; }
+  .lv-table.lv-avec-actions .lv-tel-bouton { display: none; }
+}
 
 /* ── Priorité (2 étoiles) ── */
 .lv-stars {
@@ -442,9 +471,19 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
 }
 /* Les mots ne prennent jamais la place du nom ni de la ville : dans le tableau
    ils passent sous le nom, sur la ligne du téléphone à la ligne suivante. */
-.lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose) { flex-wrap: wrap; row-gap: 0; }
-.lv-wrap .lv-table .lv-lead-cell > .sg-oppose { order: 9; flex: 0 0 100%; padding: 0; background: none; text-align: left; }
-.lv-wrap .lv-tl .lv-tl-ou:has(> .sg-oppose) { flex-wrap: wrap; }
+.sg-rappel {
+  flex: none;
+  color: var(--texte-2, var(--muted-foreground));
+  font-size: var(--t-12);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose, > .sg-rappel) { flex-wrap: wrap; row-gap: 0; }
+.lv-wrap .lv-table .lv-lead-cell > .sg-oppose,
+.lv-wrap .lv-table .lv-lead-cell > .sg-rappel { order: 9; flex: 0 0 100%; padding: 0; background: none; text-align: left; }
+/* Le nom cède la place : les mots ne font qu'une ligne de plus, pas deux. */
+.lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose, > .sg-rappel) > .lv-lead-name { flex: 1 1 0; min-width: 0; }
+.lv-wrap .lv-tl .lv-tl-ou:has(> .sg-oppose, > .sg-rappel) { flex-wrap: wrap; }
 .sg-rond {
   display: inline-flex;
   flex: none;
@@ -555,6 +594,7 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
     color: var(--nuit-texte);
   }
   .lv-tl-texte { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
+  .lv-tl-gestes { display: flex; flex: none; flex-direction: column; align-items: flex-end; margin-block: -6px; }
   .lv-wrap .lv-table .lv-tl .lv-lead-name {
     display: block;
     max-width: 100%;

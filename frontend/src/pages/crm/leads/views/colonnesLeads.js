@@ -87,7 +87,9 @@ export const LIST_COLUMNS = [
     id: 'tags', header: 'Tags', width: 160, classeEntete: 'm-hide', masqueeParDefaut: true,
     Cellule: CelluleTags,
   },
-  { id: 'actions', header: 'Actions', width: 190, masqueeParDefaut: true, Cellule: CelluleActions },
+  // Décision du fondateur : « Actions » est affichée d'emblée, au téléphone
+  // aussi (la maquette ne la montre pas). « Colonnes » permet de la masquer.
+  { id: 'actions', header: 'Actions', width: 114, Cellule: CelluleActions },
 ]
 
 // Comparateurs ascendants par colonne triable.

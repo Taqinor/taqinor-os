@@ -407,7 +407,7 @@ export default function ListView({
       {piedHote ? createPortal(outils, piedHote) : !isMobile && outils}
       <div className="lv-wrap" ref={wrapRef}>
         {/* VX7 — calm color : séparateurs adoucis + actions révélées au survol. */}
-        <table className="data-table lv-table calm-list">
+        <table className={`data-table lv-table calm-list${visibleColumns.some((c) => c.id === 'actions') ? ' lv-avec-actions' : ''}`}>
         {/* LB18 — largeurs fixes (table-layout:fixed, index.css) : ouvrir un
             <select> d'édition en place ne fait plus danser les colonnes
             voisines (P3 #14). LB19 — filtré par colonne CACHÉE : le nombre

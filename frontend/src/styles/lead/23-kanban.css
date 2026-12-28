@@ -627,8 +627,12 @@
   box-shadow: inset 0 0 0 2px var(--or-trait);
 }
 .lp-page.crm-jetons[data-view] .kb-col-header {
-  background: transparent;
+  /* Fond plein, au-dessus des cartes : elles glissent DESSOUS au défilement. */
+  top: -0.5rem; /* la marge intérieure du board, sinon une bande reste à découvert */
+  z-index: calc(var(--z-base) + 2);
+  background: var(--surface-2);
   border: 0;
+  border-radius: var(--r-panneau) var(--r-panneau) 0 0;
   padding: 14px 16px 6px;
 }
 .lp-page.crm-jetons[data-view] .kb-col-title {
