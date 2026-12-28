@@ -41,7 +41,7 @@ La dernière ligne finit par « M verdict(s) rangé(s) ». La rejouer donne 0 : 
 
 C'est une extrapolation, pas une mesure en production : les vrais résultats pèsent plusieurs Mo et le catalogue est plus grand. Seuls les dossiers simulés comptent. Un dossier qui dépasse 30 s est abandonné, écrit au journal, et le suivant est jugé.
 
-**Si l'essai à blanc dépasse 20 minutes, le dire avant de s'y fier la nuit.** La tâche de nuit s'arrête à 25 minutes et repart chaque fois du premier dossier : les derniers ne seraient jamais rejugés par elle. La commande, elle, n'a pas cette limite.
+**La tâche de nuit s'arrête à 25 minutes et reprend la nuit suivante après le dernier dossier vu** (N1) : si l'essai à blanc dépasse 25 minutes, il lui faut deux nuits ou plus pour tout rejuger. La commande, elle, n'a pas cette limite.
 
 ## Vérifier après
 
