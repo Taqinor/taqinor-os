@@ -516,7 +516,7 @@ Dépend de : SS03, SS07. Partie serveur du lot d'écran SE15. Les cas à rendre 
 
 Dépend de : SS09, SS15, SS20. Partie serveur du lot d'écran SE12. Ajouts seulement : l'ancien écran continue de marcher.
 
-- [ ] **L5S-061** Calculer le groupe de chaque étape. (SS22 · ÉCRAN · EX-01 · EX-18 · EX-60 · EX-76)
+- [x] **L5S-061** Calculer le groupe de chaque étape. (SS22 · ÉCRAN · EX-01 · EX-18 · EX-60 · EX-76)
   Fichiers : `crm/file_suivi.py` (neuf), `crm/tests_cockpit_file.py`.
   À faire : Une fonction pure `groupe_de(etape, faits, maintenant)` : 1 « Le client nous attend » (rappel promis dont l'heure est passée, réponse notée sans suite, devis rouvert), 2 « Arrivées depuis vendredi soir » (lundi seulement), 3 « En retard », 4 « Aujourd'hui », 5 « Dès maintenant ». Les faits sont lus en lot, une fois.
   Fini quand : un test par groupe avec l'heure fixée ; une fiche signée, perdue ou « ne plus contacter » n'est jamais dans le groupe 1 ; une étape reportée avec une réponse notée passe en groupe 1. Preuve : test serveur, `apps.crm.tests_cockpit_file`.
@@ -526,15 +526,15 @@ Dépend de : SS09, SS15, SS20. Partie serveur du lot d'écran SE12. Ajouts seule
   À faire : Dans l'ordre des groupes, puis : le plus ancien d'abord (groupes 1 à 3), l'heure (groupe 4), enfin l'identifiant. `trier_file_du_jour` reste la source du tri à l'intérieur du groupe 4.
   Fini quand : deux lectures de suite rendent la même liste ; traiter une étape ne change l'ordre d'aucune autre. Preuve : test serveur, `apps.crm.tests_cad83_tri_file_du_jour`.
   Attention : les tests qui figent l'ancien ordre changent dans la même PR, et la PR les nomme.
-- [ ] **L5S-063** Servir les groupes, leurs comptes et la phrase de l'ordre. (SS22 · ÉCRAN · EX-01 · EX-04 · EX-60)
+- [x] **L5S-063** Servir les groupes, leurs comptes et la phrase de l'ordre. (SS22 · ÉCRAN · EX-01 · EX-04 · EX-60)
   Fichiers : `crm/cadence_views.py`, `crm/file_suivi.py` (neuf), `crm/contract_samples/relance_etape_v2.json`, `crm/tests_cockpit_file.py`.
   À faire : `GET crm/relance-etapes/?scope=all` ajoute à chaque ligne `groupe`, et au bloc `file` : `groupes` (clé, titre, compte), `canaux` (compte par appel, message, tâche et e-mail), `ordre_phrase` et `jours_ouvres` (les dix prochains jours ouvrés de la société et leur fenêtre d'appel et de message, lus par `horaires.fenetre_du_jour`). La vue ne fait qu'appeler ; elle ne grossit pas.
   Fini quand : la somme des groupes et la somme des canaux égalent chacune `count` ; les titres et la phrase viennent du serveur ; un férié et un congé de la société n'apparaissent pas dans `jours_ouvres` ; budget de requêtes de SS01 tenu à 3 près, écrit dans le test. Preuve : test serveur, `apps.crm.tests_cockpit_file` et `apps.crm.tests_cockpit_touche_servie`.
-- [ ] **L5S-064** Montrer le lundi les demandes du week-end. (SS22 · ÉCRAN · EX-08)
+- [x] **L5S-064** Montrer le lundi les demandes du week-end. (SS22 · ÉCRAN · EX-08)
   Fichiers : `crm/file_suivi.py` (neuf), `crm/tests_cockpit_file.py`.
   À faire : Fiches créées entre la fermeture du vendredi et l'ouverture du lundi (`fenetre_du_jour` de `crm/horaires.py`), la plus ancienne d'abord. Rendre l'heure de rappel annoncée au client quand elle existe.
   Fini quand : date fixée un lundi : le groupe est là, compté ; un mardi : absent ; un lundi férié : il paraît le premier jour ouvré. Preuve : test serveur, `apps.crm.tests_cockpit_file`.
-- [ ] **L5S-065** Dire quand un rappel promis devient dû. (SS22 · ÉCRAN · EX-16 · EX-76)
+- [x] **L5S-065** Dire quand un rappel promis devient dû. (SS22 · ÉCRAN · EX-16 · EX-76)
   Fichiers : `crm/file_suivi.py` (neuf), `crm/cadence_views.py`, `crm/tests_cockpit_file.py`.
   À faire : Champs `promis_le` (rappel fixé avec le client) et `file.prochain_rappel_promis_a`, pour que l'écran sache quand montrer « 1 rappel promis est dû ». Une seule fonction `est_un_rappel_promis(etape)`, que SS28 lira.
   Fini quand : heure fixée une minute avant puis une minute après : le groupe change. Preuve : test serveur, `apps.crm.tests_cockpit_file`.
@@ -544,19 +544,19 @@ Dépend de : SS09, SS15, SS20. Partie serveur du lot d'écran SE12. Ajouts seule
 
 Dépend de : SS19, SS20. Partie serveur des lots d'écran SE12, SE19 et SE20.
 
-- [ ] **L5S-066** Rendre la liste complète des fiches sans suite. (SS26 · ÉCRAN · EX-05)
+- [x] **L5S-066** Rendre la liste complète des fiches sans suite. (SS26 · ÉCRAN · EX-05)
   Fichiers : `crm/controle_listes.py` (neuf), `crm/controle_suivi.py`, `crm/contract_samples/controle_suivi.json`, `crm/cockpit_oracle_outils.py`, `crm/tests_cockpit_controle.py`.
   À faire : `_sans_prochaine_etape` ne voit que les fiches ayant déjà eu une étape. Ajouter celles qui n'en ont jamais eu. Écarter : fiche en retard, « ne plus contacter », restes d'import (`_q_restes_odoo` de `crm/liste_froide.py`), signé, perdu, froid avec raison. Dire `sans_responsable`.
   Fini quand : sur un jeu fixé, le nombre égale celui d'une requête SQL écrite dans le test ; une fiche en retard n'y est pas. Preuve : test serveur, `apps.crm.tests_cockpit_controle`.
-- [ ] **L5S-067** Compter à part : faites, tentées sans joindre, reportées, sautées, retirées. (SS26 · ÉCRAN · EX-24)
+- [x] **L5S-067** Compter à part : faites, tentées sans joindre, reportées, sautées, retirées. (SS26 · ÉCRAN · EX-24)
   Fichiers : `crm/controle_suivi.py`, `crm/controle_listes.py` (neuf), `crm/contract_samples/controle_suivi.json`, `crm/cockpit_oracle_outils.py`, `crm/tests_cockpit_mesure_barreaux.py`.
   À faire : Cinq comptes disjoints dans `verdict`. Le total dû est leur somme plus ce qui reste ouvert.
   Fini quand : la somme égale le total sur un jeu de 40 étapes ; l'outil indépendant `crm/cockpit_oracle_outils.py` donne les mêmes nombres. Preuve : test serveur, `apps.crm.tests_cockpit_mesure_barreaux`.
-- [ ] **L5S-068** Ouvrir la liste derrière chaque nombre. (SS26 · ÉCRAN · EX-24 · EX-52)
+- [x] **L5S-068** Ouvrir la liste derrière chaque nombre. (SS26 · ÉCRAN · EX-24 · EX-52)
   Fichiers : `crm/controle_listes.py` (neuf), `crm/cadence_views.py`, `crm/contract_samples/controle_suivi.json`, `crm/tests_cockpit_controle.py`.
   À faire : `GET crm/relance-etapes/controle/?liste=<clé>` rend les lignes d'un nombre, 50 à la fois : même filtre, même portée. Clé inconnue : 400 qui nomme `liste`.
   Fini quand : pour chaque clé, le nombre de lignes égale le chiffre servi sans `?liste=`. Preuve : test serveur, `apps.crm.tests_cockpit_controle`.
-- [ ] **L5S-069** Servir « 7 faites, 5 restantes ». (SS26 · ÉCRAN · EX-65 · EX-42)
+- [x] **L5S-069** Servir « 7 faites, 5 restantes ». (SS26 · ÉCRAN · EX-65 · EX-42)
   Fichiers : `crm/cadence_selectors.py`, `crm/contract_samples/relance_etape_v2.json`, `crm/tests_cockpit_file.py`.
   À faire : Le bloc `file` porte `faites_aujourdhui`, `restantes` et `suite_demain` (compte de demain). Une note libre n'est pas une étape faite.
   Fini quand : sept étapes faites, une note libre, cinq dues : « 7 » et « 5 ». Preuve : test serveur, `apps.crm.tests_cockpit_file`.
@@ -1894,7 +1894,7 @@ Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport 
 
 ## 28/12 : demande de la session fiche (L5F-282)
 
-- [ ] **L5S-246** (COMPORTEMENT, demandé par la session fiche, L5F-282 / L5F-279). `apps/crm/cadence_visite.py:547`
+- [x] **L5S-246** (COMPORTEMENT, demandé par la session fiche, L5F-282 / L5F-279). `apps/crm/cadence_visite.py:547`
   (`.update(visite_prevue_le=jour)`) et `:556` (`.update(visite_effectuee=True)`) écrivent la fiche par mise à jour
   directe sans faire monter `lock_version`. Effet : après l'une de ces écritures, un enregistrement de la fiche fait
   sur une version périmée passe au lieu d'être refusé. À faire : faire monter `lock_version` dans la même requête
@@ -1912,7 +1912,7 @@ Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport 
 - [ ] **L5S-248** (COMPORTEMENT, PR serveur 3) Une étape close « joint » puis annulée est classée « le client nous
   attend », en tête de file (relecture de SS22). **Fini quand** : après « Annuler » l'étape retrouve le rang qu'elle
   avait avant le geste. Preuve : test serveur rouge d'abord.
-- [ ] **L5S-249** (PR serveur 3) `?liste=…&page=` avec un numéro de page énorme rend une erreur 500. **Fini quand** :
+- [x] **L5S-249** (PR serveur 3) `?liste=…&page=` avec un numéro de page énorme rend une erreur 500. **Fini quand** :
   la route rend la réponse que le reste de l'API rend pour une page hors bornes (404 propre ou page vide), jamais 500.
   Preuve : test serveur.
 - [ ] **L5S-250** (PREUVE, vue sur l'ERP d'essai le 28/12) Charger `/crm/cockpit` a fait tuer le gunicorn de l'ERP
@@ -2068,3 +2068,33 @@ L5S-253 et L5S-259 (→ L5S-272, 273). Jugée par l'orchestrateur sur l'ERP d'es
   pas `exemple_fixe_email` que la ligne affiche (`EnteteEtape.jsx:51-53`) ; le test serveur demandé par L5S-259
   n'existe pas. **Fini quand** : le lexique lit tous les exemples du contrat, et un test serveur parcourt les
   phrases servies (constantes et fonctions).
+
+## 28/12 : PR 1808 fusionnée (6a781f1fb5) et relue
+
+Relecteur neuf (opus) : code et tests de main lus, tests Django NON exécutés (CI verte), 701 tests écran sur 702
+(l'échec est un test de la fiche qui dépend du fuseau du poste). Aucun défaut bloquant, aucun fichier interdit touché,
+le golden de la fiche n'a que son commit 2df4965c10. Cochées : L5S-061, 063, 064 (son « fini quand » est prouvé ; le
+reste de son texte → L5S-276), 065, 066, 067, 068, 069, 246, 249. Restent ouvertes : L5S-062 (→ 274), L5S-248 (→ 275),
+L5S-259 (→ 272, 273). Écart de méthode : le commit 876b850e8d mêle déplacement et changement de règle ; le corps de la
+PR inverse 066 et 067 et annonce « 26/27 requêtes » alors que les tests disent 20/21 (plafond 24).
+
+- [ ] **L5S-274** (COMPORTEMENT, reste de L5S-062) Fiche à deux étapes ouvertes avec une réponse du client notée :
+  traiter l'une fait sortir l'autre de « Le client nous attend » (`file_suivi.py::annoter_reponses`). Le test actuel
+  est aveugle (une étape par fiche, `.update()` en base). **Fini quand** : un test par les routes, avec deux étapes
+  ouvertes sur la même fiche, prouve que la seconde reste classée tant que la réponse n'est pas traitée pour elle
+  (ou la règle voulue est écrite et tenue) ; correction si le test est rouge.
+- [ ] **L5S-275** (test, reste de L5S-248) Le test de l'étape « joint » puis annulée ne vérifie que le GROUPE, avec
+  une seule étape ; le RANG exigé par la tâche n'est pas prouvé. **Fini quand** : le test compare le rang de la ligne
+  avant le geste et après l'annulation, parmi au moins trois étapes.
+- [ ] **L5S-276** (COMPORTEMENT, reste de L5S-064) « Rendre l'heure de rappel annoncée au client » n'a aucun code.
+  **Fini quand** : l'étape d'une arrivée du week-end sert l'heure de rappel annoncée, lue par l'écran, ou la phrase
+  est retirée du cahier par décision écrite.
+- [ ] **L5S-277** (COMPORTEMENT mineur) `cadence_views.py::controle` : pour un compte hors rôle,
+  `?liste=inventee&page=0` répond 200 en renvoyant la clé et la page, alors que le contrat dit « clé inconnue : 400 »
+  (aucune fuite de données). **Fini quand** : même réponse 400 désignant le champ quel que soit le rôle, ou le contrat
+  dit le cas ; test.
+- [ ] **L5S-278** (tests) Listes paginées du contrôle (`?liste=`) : la portée société et utilisateur est correcte à la
+  lecture mais sans test d'isolation ni de budget de requêtes ; le test du schéma ne compare vraiment à la vue que
+  `page` (`jours`, `owner` contre des valeurs écrites, `liste` presque tautologique, `segment` absent).
+  **Fini quand** : un test d'isolation à deux sociétés et deux portées par liste, un budget de requêtes par page, et
+  le test du schéma tire ses bornes de la vue pour les cinq paramètres.
