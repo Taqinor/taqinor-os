@@ -730,6 +730,17 @@ class PhotosPvTest(TestCase):
         self.assertTrue(self.chantier.activites.filter(body=dite).exists())
         self.assertIn(dite, self._lignes_de_l_intervention())
 
+    def test_photo_d_une_intervention_supprimee_n_est_pas_dite_restauree(self):
+        """Critique D-CHL5-101 (C1). ROUGE AVANT : 200 « restaurée » et une
+        ligne au fil, alors que l'intervention n'existe plus."""
+        photo = self._photo(self.iv)
+        self.assertEqual(self._supprimer(self.tech, photo).status_code, 204)
+        Intervention.objects.filter(pk=self.iv.pk).delete()
+        self._restaurer_la_seule_piece()
+        self.assertIsNone(PieceChantierRetiree.objects.get(attachment=photo).restauree_le)
+        self.assertFalse(self.chantier.activites.filter(
+            body__startswith='Photo restaurée depuis la corbeille').exists())
+
     def _memos(self, user):
         r = self._api(user).get(f'{BASE}/{self.iv.pk}/memos/')
         self.assertEqual(r.status_code, 200, r.data)

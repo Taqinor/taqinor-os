@@ -170,6 +170,10 @@ def restaurer_piece(element):
               .filter(pk=element.object_id, company=element.company).first())
     if marque is None:
         return None
+    if marque.restauree_le is None and _chantier_de(marque.attachment) is None:
+        # L'intervention qui portait la pièce n'existe plus : rien à quoi la
+        # rendre, la corbeille ne l'annonce pas restaurée.
+        return None
     if marque.restauree_le is None:
         from .photos_client import garder_le_maximum
         _rattacher(marque)
