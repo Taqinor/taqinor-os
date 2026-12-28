@@ -167,6 +167,25 @@
 .cdoc-devis legend { width: 100%; padding: 0; }
 /* ACAL1943 — le bouton de la maquette Documents : 52 de haut, 24 de marge (188 × 52), à largeur de contenu dans le pied de la carte. */
 .cdoc-devis .cal-bouton-or-grand { padding: 0 24px; }
+/* ACAL1834 — les mêmes cartes en Expert, dans un volet de 384 px : la colonne s'empile (l'aperçu, puis les cartes), sur la largeur
+   du VOLET et non de la fenêtre. Mêmes règles que sous 1 300 px à l'écran guidé (56-coque-responsive.css, T4-X7-009). */
+.cdoc-docs-expert { container-type: inline-size; }
+@container (max-width: 719px) {
+  .cdoc-docs-expert .cdoc-docs-corps { flex-direction: column; flex: none; }
+  .cdoc-docs-expert .cdoc-apercu-col { width: auto; }
+  .cdoc-docs-expert .cdoc-apercu { flex: none; }
+  .cdoc-docs-expert .cdoc-apercu-feuille { container-type: normal; padding-block: 14px; }
+  .cdoc-docs-expert :is(.cdoc-feuille-reelle, .cdoc-feuille-image > img) { max-width: min(304px, calc(100cqw - 16px)); }
+  .cdoc-docs-expert .cdoc-cartes { flex: none; overflow-y: visible; }
+}
+/* À 384 px, « À régler : <point> » passe à la ligne au lieu de sortir de la carte, et chaque carte a la hauteur de son texte. */
+@container (max-width: 460px) {
+  .cdoc-docs-expert .cdoc-cartes:has(> .cdoc-carte) { grid-template-rows: none; grid-auto-rows: min-content; }
+  .cdoc-docs-expert .cdoc-carte { gap: 10px; padding: 12px 8px 12px 12px; }
+  .cdoc-docs-expert .cdoc-pastille[data-point='oui'] { height: auto; padding-block: 2px; }
+  .cdoc-docs-expert .cdoc-pastille[data-point='oui'] > .cdoc-pastille-geste { white-space: normal; }
+}
+
 /* — colonne « Documents du projet » : aperçu (320) puis cartes (386) — */
 .cdoc-docs { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; }
 /* La colonne des documents prend toute la hauteur de l'écran, comme la maquette (les cartes vont jusqu'en bas). */
