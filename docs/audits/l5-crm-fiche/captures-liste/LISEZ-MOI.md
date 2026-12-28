@@ -14,6 +14,10 @@ serveur ni sur un vrai téléphone. Images en double densité.
 | `06-panneau-de-filtres.png` | Le panneau « Filtres » ouvert. | PROCHE |
 | `07-creation-courte.png` | La création courte (« Saisie express »). La maquette n'a pas ce formulaire : à gauche, son menu « ⋯ » qui porte l'entrée. | ÉLOIGNÉ (rien à quoi comparer le formulaire) |
 | `08-effacer-les-filtres.png` | Construit seulement : étape « Contacté » et recherche « Exemple » posées sous « À traiter », puis après « Effacer les filtres » : filtre et recherche effacés, on reste sur « À traiter ». | sans maquette |
+| `09-tableau-1440-sombre.png` | Le tableau à 1440 × 900 avec l'ERP en thème sombre. | sans maquette (elle n'a que le clair) |
+| `10-telephone-390-sombre.png` | La liste au téléphone, 390 × 844, en thème sombre. | sans maquette |
+
+Règle en thème sombre : la liste suit le thème de l'ERP (ses jetons sont reportés sur ceux de l'ERP dans `styles/lead/30-board-lb.css`), et chaque couleur de sens y a sa teinte sombre lisible ; le clair ne change pas.
 
 ## Écarts VOULUS (décisions du fondateur)
 
