@@ -597,6 +597,23 @@ describe('Lot 49 — margesCouvertes lit la zone libre publiée par le placement
     expect(m.haut).toBe(100 + 122 - 144)
     expect(m.bas).toBe(586 - (100 + 318))
   })
+  it('L93G-24 — étape Toit : les coins se cadrent à gauche de « + / − » et à droite de « Plein écran » ; hors de la bande libre ou à une autre étape, rien', () => {
+    // Boîtes relevées à 390 × 844 en Expert : carte 480-780, zoom 328-374, « Plein écran » 12-56.
+    const marges = (etape, hautZoom = 496, xPlein = 12) => {
+      document.body.innerHTML = `<div class="cal-coque" data-pl="1" data-pl-libre="52,581" data-etape="${etape}"><div id="rp9-studio-scene"><div id="rp9-map"></div>
+        <button class="cal-carte-plein-ecran"></button><div class="maplibregl-ctrl-top-right"></div></div></div>`
+      boite(document.getElementById('rp9-studio-scene'), [0, 100, 390, 780])
+      boite(document.getElementById('rp9-map'), [0, 480, 390, 780])
+      boite(document.querySelector('.cal-carte-plein-ecran'), [xPlein, 552, xPlein + 44, 596])
+      boite(document.querySelector('.maplibregl-ctrl-top-right'), [328, hautZoom, 374, hautZoom + 196])
+      const { gauche, droite } = margesCouvertes(document)
+      return { gauche, droite }
+    }
+    expect(marges('panneaux')).toEqual({ gauche: 0, droite: 0 })
+    expect(marges('toit')).toEqual({ gauche: 56 + 8, droite: 390 - 328 + 8 })
+    expect(marges('toit', 690)).toEqual({ gauche: 64, droite: 0 })
+    expect(marges('toit', 496, 334), 'Guidé : tous les boutons à droite, la cote du bord gauche reste entière').toEqual({ gauche: 28, droite: 70 })
+  })
 })
 
 /* ACAL2035 (rejeu 24) — « Réviser le devis » (étape Résultats) ouvre l'atelier du brouillon avec `state.versionCreee` :
