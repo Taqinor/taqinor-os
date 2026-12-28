@@ -340,12 +340,15 @@ test('L94 M1 : un avis se pose au-dessus de la carte, le panneau garde sa place'
   for (const [largeur, hauteur, haut] of [[1180, 820, 92], [1440, 900, 88]]) {
     await page.setViewportSize({ width: largeur, height: hauteur })
     await page.goto(`/calepinage/${id}`)
+    await expect(bande).toBeVisible({ timeout: 30_000 }) // « Conception du lead pas encore calculée » : là AVANT le clic, le rail ne bouge plus sous lui
     await page.getByTestId('cal-etape-panneaux').click()
-    await expect(bande).toBeVisible({ timeout: 30_000 }) // « Conception du lead pas encore calculée »
-    const [avis, panneau, rail] = [await boite(bande), await boite(page.locator('.cal-panneau-etape')), await boite(page.getByTestId('cal-rail-etapes'))]
-    expect([panneau.y, rail.y, avis.y], `${largeur} px`).toEqual([haut, haut, haut])
-    expect(avis.x).toBeGreaterThanOrEqual(rail.d)
-    expect(avis.d).toBeLessThanOrEqual(panneau.x)
+    await expect(page.locator('.cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+    // Les trois boîtes se lisent d'un coup : au second passage l'écran rouvre sur Résultats, des lectures séparées encadraient le changement d'étape.
+    const places = () => page.evaluate(() => {
+      const [avis, panneau, rail] = ['.cal-coque-alertes', '.cal-panneau-etape', '[data-testid="cal-rail-etapes"]'].map((q) => document.querySelector(q).getBoundingClientRect())
+      return { hauts: [panneau, rail, avis].map((b) => Math.round(b.y)), apresLeRail: Math.round(avis.x) >= Math.round(rail.right), avantLePanneau: Math.round(avis.right) <= Math.round(panneau.x) }
+    })
+    await expect.poll(places, `${largeur} px`).toEqual({ hauts: [haut, haut, haut], apresLeRail: true, avantLePanneau: true })
     await page.getByTestId('cal-etape-resultats').click()
     await page.locator('.cal-coque-alertes-contenu').evaluate((c) => {
       const avisModule = document.createElement('div')
