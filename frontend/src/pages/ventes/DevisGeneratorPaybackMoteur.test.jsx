@@ -441,6 +441,26 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     expect(bandeau()).not.toContain('pose simulée')
   }, 20000)
 
+  // L93F-20 — le devis né du calepinage ne range aucune facture : celle de la fiche du lead a servi au calcul.
+  it('L93F-20 — devis rouvert, facture sur la fiche du lead : le graphique, jamais « renseignez la facture »', async () => {
+    const lead = { id: RANGEE.lead, nom: 'Test', type_installation: 'residentiel', facture_hiver: '800',
+      ete_differente: false, ville: 'Casablanca', raccordement: 'monophase', batterie_souhaitee: 'non' }
+    const cas = async (lu, reponse) => {
+      crmApi.getLead.mockResolvedValue({ data: lu })
+      ventesApi.apercuConception.mockResolvedValue({ data: reponse })
+      ventesApi.getConceptionLead.mockResolvedValue({ data: { ...RANGEE, ...reponse } })
+      const { container, unmount } = renderGeneratorPage(DevisGenerator, { crmApi, stockApi, leads: [lu],
+        produits: [PANNEAU, ONDULEUR, HYBRIDE, BATTERIE], route: '/ventes/devis/nouveau?edit=336' })
+      await waitFor(() => expect(container.querySelector('.gen-chart-title')).toBeTruthy(), { timeout: 8000 })
+      const lus = ['chart-no-bills', 'chart-indisponible'].filter((id) => container.querySelector(`[data-testid="${id}"]`))
+      unmount()
+      return lus
+    }
+    expect(await cas(lead, APERCU)).toEqual([])
+    expect(await cas(lead, { ...APERCU, blocs: {} })).toEqual(['chart-indisponible'])
+    expect(await cas({ ...lead, facture_hiver: null }, { ...APERCU, blocs: {} })).toEqual(['chart-no-bills'])
+  }, 30000)
+
   // ACAL1216 — lead à la seule taille souhaitée (kWc) : le serveur sert production et économies `null`.
   it.each([
     ['sans facture', { taille_souhaitee_kwc: '5' }, 'à chiffrer : renseignez la facture hiver / été du lead', null],

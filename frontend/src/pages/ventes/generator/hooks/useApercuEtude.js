@@ -331,8 +331,12 @@ export function useApercuEtude(ctx) {
   const chartData = useMemo(
     () => serieEconomiesMensuelles(etudeHoraireDonnees, etudeHoraireDonneesPourAvec, CHART_MONTHS),
     [etudeHoraireDonnees, etudeHoraireDonneesPourAvec])
+  // L93F-20 — un devis né du calepinage ne range pas la facture : le moteur la lit sur la fiche du lead. L'aperçu ne
+  // réclame une facture que si ni l'écran, ni la fiche, ni l'étude servie n'en portent une.
+  const facturesLues = facturesSaisies || Number(selectedLead?.facture_hiver) > 0 || chartData.some((m) => m.facture > 0)
 
   return {
+    facturesLues,
     capaciteBatterieInconnue, consoAnnuelleReelle, facturesSaisies, moisNonSaisis, leadsListe,
     selectedLead, typeLeadEffectif, marcheSegment, bandeauSegment, rappelIce, rappelIceAcceptation, changerTypeLead, roi,
     villeCalculLead, etudeHoraireCorps, etudeHoraireDonnees, etudeHoraireChargement,

@@ -32,7 +32,7 @@ from unittest import mock
 
 from django.core.management import call_command
 from django.db import connection
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils.timezone import localtime
 
@@ -47,7 +47,6 @@ from apps.calepinage.services.ecart_devis import (
 from apps.calepinage.services.rapport import energie_kwh_fr
 from apps.calepinage.services.rapport.production import html_de_section
 from apps.ventes.models import Devis
-from apps.ventes.tests import test_conception_lead as fabriques
 
 from .test_acal_cible_lead import _valeurs
 from .test_acal_materiel_electrique import LAYOUT as LAYOUT_PAN, BaseMateriel
@@ -457,6 +456,33 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertEqual((sans, avec), (10289, 5581))  # la pose simulée ; cinq panneaux au productible du devis
         self.assertIn('{:,} · {:,}'.format(sans, avec).replace(',', ' '), texte)
         self.assertEqual(lues['saisie'][0], (10289, 10289))
+
+    def test_l93f19_un_devis_signe_reimprime_la_production_unique_qu_il_portait(self):
+        """L93F-19 — règle du fondateur (21/12) : les envoyés se corrigent, les signés jamais. Le même devis, envoyé,
+        dit une production par option ; signé, il réimprime la production unique d'avant, au PDF, dans les données
+        servies et sur la page du client."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            geler_document_engage(devis, self.user, statut=Devis.Statut.ENVOYE)
+            etude = Devis.objects.get(pk=devis.pk).etude_params
+            lues = {}
+            for statut in ('envoye', 'accepte'):
+                Devis.objects.filter(pk=devis.pk).update(
+                    statut=statut,
+                    etude_params=dict(etude, production_annuelle=10289, production_source='calepinage'))
+                servi, donnees, texte, _editeur = lire()
+                page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()['quote']
+                lues[statut] = {(lu['prod_kwh_sans'], lu['prod_kwh_avec']) for lu in (servi, donnees, page)}
+                deux = re.search(r'([\d ]+) · ([\d ]+)\s*kWh', re.sub(r'[\u202f\xa0]', ' ', texte))
+                lues[statut, 'pdf'] = deux and tuple(int(n.replace(' ', '')) for n in deux.groups())
+        self.assertEqual((lues['envoye'], lues['envoye', 'pdf']), ({(10289, 5581)}, (10289, 5581)))
+        self.assertEqual((lues['accepte'], lues['accepte', 'pdf']), ({(5581, 5581)}, None))
 
     def test_l93f18_envoye_avec_l_etude_d_une_autre_puissance_aucune_economie_jamais_un_forfait(self):
         """L93F-18 — un devis ENVOYÉ avant la correction, dont l'étude rangée décrit encore 8 panneaux sans batterie :
@@ -1967,30 +1993,3 @@ class CommandesListerSansRelanceTest(SimpleTestCase):
         self.assertEqual(self._appels_nus(couvert), [])
         en_valeur = couvert + '\ndef handle(c):\n    return list(map(_lire, [c]))\n'
         self.assertEqual(self._appels_nus(en_valeur), ['production_servie_seule() dans _lire'])
-
-
-class CarteConceptionDuLeadTest(
-        fabriques._emprunt(fabriques.PoseReelleTests, 'KWH_KWC', '_servi', '_pose', '_calculer'),
-        fabriques._emprunt(fabriques.FigeageDevisAutoTests, *fabriques._FABRIQUES), TestCase):
-    """ACAL2147 (D-ACAL-310) — la carte « Conception » de la fiche du lead. Fabriques EMPRUNTÉES une à une à
-    ``test_conception_lead`` (au mur, C20), jamais héritées : aucun de ses tests n'est rejoué ici."""
-
-    def test_acal2147_la_carte_du_lead_annonce_la_production_du_rapport_d_etude(self):
-        """``production_annuelle`` de l'option retenue, au kWh : le contrat RÉEL de la pose passe par le vrai
-        moteur, simulation complète ou non. Mutant : arrondir un mois ⇒ rouge."""
-        from apps.calepinage.selectors_devis import contrat_depuis_servi
-        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111 as niveau
-
-        company, lead = self._cas('res_facture_dirhams')
-        temoin, _l, _s = self._calculer(company, lead, niveau=niveau, calepinage_id=None)
-        avant = temoin.valeurs[temoin.option_retenue]
-        kwc, nb = avant['puissance_kwc']['valeur'], avant['nb_panneaux']['valeur']
-        p50 = 8065.3
-        for complete in (True, False):
-            production = {'total': {'kwc': kwc, 'p50_kwh': p50, 'complete': complete},
-                          'mensuel': [{'mois': m, 'p50_kwh': p50 * m / 78} for m in range(1, 13)]}
-            servi = contrat_depuis_servi({'simule': True, 'production': production}, kwc, tolerance_kwc_ratio=0.02)
-            with self.subTest(complete=complete), mock.patch.object(self, '_servi', return_value=servi):
-                resultat, _l, _s = self._calculer(company, lead, niveau=niveau, pose=self._pose(nb))
-                carte = resultat.valeurs[resultat.option_retenue]['production_annuelle']
-                self.assertEqual((round(carte['valeur']), carte['source']), (round(p50), 'pose'))

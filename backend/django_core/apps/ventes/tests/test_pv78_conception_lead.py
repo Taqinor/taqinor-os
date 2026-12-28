@@ -1418,6 +1418,27 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
             tapee = demander(calepinage=nomme, imposes={'nb_panneaux': 6, 'panneau_produit_id': autre.pk})
             self.assertEqual((nombre(tapee), produit(tapee), tapee['sur_la_pose']), (6, autre.pk, False))
 
+    def test_l93f15_sans_facture_la_pose_simulee_donne_la_production_jamais_les_economies(self):
+        """L93F-15 — lead sans facture, pose simulée : l'aperçu sert la production de la pose, sans économie."""
+        from apps.crm.models import Lead
+
+        posees = {}
+        company, lead, calepinage, demander = self._neuf(posees)
+        posees[calepinage.pk] = dict(self._pose(6), module_produit=self._panneau(company).pk)
+
+        def lues(corps):
+            valeurs = next(iter(corps['valeurs'].values()))
+            return [valeurs[cle] for cle in ('production_annuelle', 'production_mensuelle', 'economies_annuelles')]
+        avec_facture = lues(demander())
+        Lead.objects.filter(pk=lead.pk).update(facture_hiver=None, facture_ete=None, conso_mensuelle_kwh=None)
+        sans = demander()
+        self.assertEqual((sans['etat'], sans['sur_la_pose']), ('complet', True), sans['refus'])
+        annuelle, mensuelle, economies = lues(sans)
+        self.assertEqual((annuelle['source'], economies['valeur']), ('pose', None))
+        self.assertEqual(round(annuelle['valeur']), round(avec_facture[0]['valeur']))
+        self.assertEqual(len(mensuelle['valeur']), 12)
+        self.assertAlmostEqual(sum(mensuelle['valeur']), annuelle['valeur'], delta=6)
+
     def test_devis_neuf_jamais_la_pose_d_un_autre_lead_ni_une_impasse(self):
         """Le calepinage d'un autre lead, archivé, ou d'une autre société n'entre jamais ; une pose pas encore
         simulée : le devis neuf se calcule sans elle et le dit, l'écran n'est pas bloqué."""

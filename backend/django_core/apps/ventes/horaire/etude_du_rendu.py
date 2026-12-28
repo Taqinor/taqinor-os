@@ -90,11 +90,18 @@ CLES_ARGENT = {
              'facture_avec_solaire_a')}
 
 
+def garde_ce_qui_est_signe(devis):
+    """Règle du fondateur (21/12/2026) — un devis ENVOYÉ se corrige à la réimpression, un devis SIGNÉ (accepté, avec
+    ou sans signature électronique) redonne exactement ce que le client a signé. L'UNIQUE porte des correctifs du lot
+    93 au rendu : économie d'une étude périmée (L93F-18), production de chaque option (L93F-19)."""
+    return getattr(devis, 'statut', None) == 'accepte'
+
+
 def options_a_etude_perimee(devis, modeles):
     """L93F-18 — les options dont l'économie vient du modèle de repli PARCE QUE l'étude rangée décrit une autre
     puissance (``modeles`` : ``{'sans': …, 'avec': …}``). Aucun chiffre plutôt qu'un chiffre faux ; un devis
     signé garde ce que le client a signé."""
-    if (getattr(devis, 'statut', None) == 'accepte' or not {'estimation', 'factures'} & set(modeles.values())
+    if (garde_ce_qui_est_signe(devis) or not {'estimation', 'factures'} & set(modeles.values())
             or (getattr(devis, 'mode_installation', None) or '').strip().lower() != 'residentiel'
             or not isinstance((getattr(devis, 'etude_params', None) or {}).get(CLE), dict)):
         return ()
