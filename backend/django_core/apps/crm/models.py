@@ -2175,8 +2175,9 @@ class LeadActivity(models.Model):
     # plusieurs leads) — l'Historique l'affiche avec un badge « en masse ».
     bulk = models.BooleanField(default=False)
     # LW28 — note épinglée : mise en avant hors chronologie en tête de
-    # l'Historique (`historique/` trie `(-pinned, -created_at)`). Additif,
-    # défaut False → comportement historique strictement inchangé.
+    # l'Historique (`historique/` trie `(-pinned, -created_at, -id)`).
+    # ``Meta.ordering`` ne départage pas deux lignes de même instant : un
+    # lecteur dont l'ordre compte ajoute ``-id``. Additif, défaut False.
     pinned = models.BooleanField(default=False, verbose_name='Épinglée')
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,

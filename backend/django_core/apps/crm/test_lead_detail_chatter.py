@@ -207,3 +207,24 @@ class LeadDetailChatterRecentTests(AssertQueryBudgetMixin, TestCase):
         self.assertEqual(
             [ligne['id'] for ligne in r.data['chatter_recent']],
             [ligne.pk for ligne in reversed(lignes)])
+
+    def test_enveloppe_departage_le_meme_instant_par_l_identifiant(self):
+        """L5F-283 — même règle pour l'enveloppe uniforme du chatter (lue par
+        ``selectors`` ; aucune route HTTP ne la sert)."""
+        import datetime
+
+        from django.utils import timezone
+
+        from apps.crm.selectors import lead_chatter_envelope
+        instant = timezone.make_aware(datetime.datetime(2026, 12, 27, 9, 0))
+        lignes = [
+            LeadActivity.objects.create(
+                company=self.company, lead=self.lead, user=self.owner,
+                kind=LeadActivity.Kind.NOTE, body=f'Même instant {i}')
+            for i in range(6)]
+        for i in (3, 0, 5, 1, 4, 2):
+            LeadActivity.objects.filter(pk=lignes[i].pk).update(
+                created_at=instant)
+        self.assertEqual(
+            [ligne['id'] for ligne in lead_chatter_envelope(self.lead)],
+            [ligne.pk for ligne in reversed(lignes)])
