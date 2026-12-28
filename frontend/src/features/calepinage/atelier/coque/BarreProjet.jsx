@@ -23,7 +23,7 @@ import useTablette from './useTablette'
 const FENETRE_CLIC_MS = 5000
 // Lot 69 — un clic du haut attend que la fiche soit lue (BoutonDevis::DevisFicheNonLue) : le bouton et un statut le disent.
 const MOTIF_ATTENTE_LECTURE = 'Lecture de la fiche…'
-const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert' }]
+const MODES = [{ valeur: 'guide', libelle: 'Guidé' }, { valeur: 'expert', libelle: 'Expert', titre: 'Tous les réglages, et tous les documents classés par destinataire' }]
 // R26-6 — en deçà, le nom du projet ne se lit plus : la pièce suivante passe dans « Plus » (ACAL2139 : il passe à la ligne).
 const TITRE_MIN_PX = 96
 // R26-6 — et la phrase d'attente (deux lignes au plus, `.cal-barre-attente`) garde au moins cette largeur avant tout repli.
