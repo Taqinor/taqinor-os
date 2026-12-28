@@ -5,7 +5,7 @@ import {
   CONTACTED_STAGE, FOLLOW_UP_STAGE, NEW_STAGE, QUOTE_SENT_STAGE,
 } from '../../../../features/crm/stages'
 import { todayLocalIso } from '../../../../lib/dateLocale'
-import { GROUPES_URGENCE, echeances, estEnRetard } from './groupesUrgence'
+import { GROUPES_URGENCE, echeances, estEnRetard, rappelDepasse } from './groupesUrgence'
 
 const VERBES = {
   [NEW_STAGE]: 'Premier appel',
@@ -24,6 +24,8 @@ const lendemain = (jour) => {
 const jourEnClair = (jour) => {
   const texte = new Intl.DateTimeFormat('fr-FR', {
     weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
+    // Une date d'une année passée dit son année.
+    ...(jour.slice(0, 4) < todayLocalIso().slice(0, 4) && { year: 'numeric' }),
   }).format(new Date(`${jour}T12:00:00Z`))
   return texte.charAt(0).toUpperCase() + texte.slice(1)
 }
@@ -40,7 +42,10 @@ export function prochaineActionListe(lead) {
     : VERBES[lead.stage] ?? null
   if (estEnRetard(lead)) {
     const jours = lead.jours_ouvres_retard
-    return { etat: 'retard', date: 'En retard', action, jours: jours >= 1 ? jours : null }
+    // Sans nombre servi, un rappel manuel dépassé s'écrit avec sa date.
+    const rappel = jours >= 1 ? null : rappelDepasse(lead)
+    const date = rappel ? `En retard · ${jourEnClair(rappel)}` : 'En retard'
+    return { etat: 'retard', date, action, jours: jours >= 1 ? jours : null }
   }
   if (!echeance) return { etat: 'rien', date: 'Rien de prévu', action: null, jours: null }
   const aujourdhui = todayLocalIso()

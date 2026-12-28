@@ -1,10 +1,9 @@
 // L5F-255 — les quatre groupes d'urgence de « À traiter ». Règle PURE, sans JSX :
 // titres, vues et colonnes la lisent ici, nulle part ailleurs.
 //
-// « En retard » est ce que le SERVEUR dit : la touche (`toucheEnRetard`, la
-// fonction que lit la carte) ou l'activité planifiée `next_activity.state`
-// = `overdue`. Une date passée que le serveur ne dit pas en retard va sous
-// « Aujourd'hui ». « Aujourd'hui » est le jour du Maroc.
+// « En retard » : la touche de cadence que le SERVEUR dit en retard
+// (`toucheEnRetard`), l'activité planifiée `next_activity.state` = `overdue`, ou
+// un rappel manuel dont la date est passée. « Aujourd'hui » est le jour du Maroc.
 import { COLD_STAGE, SIGNED_STAGE, isPerdu, sortLeads } from '../../../../features/crm/stages'
 import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../../lib/dateLocale'
 import { toucheEnRetard } from './carteLead'
@@ -24,19 +23,36 @@ export const estATraiter = (lead) => (
   lead.stage !== COLD_STAGE && lead.stage !== SIGNED_STAGE
 )
 
+const jourDuMaroc = (instant) => todayLocalIso(instant, fuseauMaroc(instant))
+
+/** La date du rappel manuel dépassé, ou null. Tombant le jour de la touche
+    ouverte, `relance_date` est la date que le serveur recopie de cette touche :
+    lui seul dit alors le retard (un jour non ouvré ne compte pas). */
+export function rappelDepasse(lead) {
+  const jour = lead.relance_date
+  if (!jour || jour >= todayLocalIso()) return null
+  const touche = new Date(lead.prochaine_touche_at || NaN)
+  return !Number.isNaN(touche.getTime()) && jourDuMaroc(touche) === jour ? null : jour
+}
+
+/** La date `relance_date` s'écrit-elle en retard (colonne, calendrier) ? */
+export const dateRelanceEnRetard = (lead) => (
+  !!rappelDepasse(lead) || (toucheEnRetard(lead) && lead.relance_date < todayLocalIso())
+)
+
 // Échéances du lead en « AAAA-MM-JJ » ou « AAAA-MM-JJ HH:MM » (heure du Maroc),
 // la plus proche d'abord ; un jour sans heure passe avant les heures du même jour.
 export function echeances(lead) {
   const dates = [lead.relance_date, lead.next_activity?.due_date].filter(Boolean)
   const touche = new Date(lead.prochaine_touche_at || NaN)
   if (!Number.isNaN(touche.getTime())) {
-    dates.push(`${todayLocalIso(touche, fuseauMaroc(touche))} ${heureMaroc(touche)}`)
+    dates.push(`${jourDuMaroc(touche)} ${heureMaroc(touche)}`)
   }
   return dates.sort()
 }
 
 export const estEnRetard = (lead) => (
-  toucheEnRetard(lead) || lead.next_activity?.state === 'overdue'
+  toucheEnRetard(lead) || lead.next_activity?.state === 'overdue' || !!rappelDepasse(lead)
 )
 
 /** La clé du groupe du lead, ou null s'il est hors de « À traiter ». */

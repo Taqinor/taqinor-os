@@ -15,6 +15,7 @@ import MonthGrid, { localKey } from '../../../../components/MonthGrid'
 import CelluleCalendrier from '../../../../ui/CelluleCalendrier'
 import { NombresExacts } from '../nombresExacts'
 import AvisListeIncomplete from './AvisListeIncomplete'
+import { dateRelanceEnRetard } from './groupesUrgence'
 
 const MAX_CHIPS_PER_DAY = 3
 const MAX_UNDATED_CHIPS = 20
@@ -26,17 +27,6 @@ function dateKey(raw) {
   const [y, m, d] = raw.split('-').map((p) => parseInt(p, 10))
   if (!y || !m || !d) return null
   return localKey(y, m, d)
-}
-
-// LB29 — une relance « en retard » (comparaison de chaînes locales, jamais
-// `new Date('YYYY-MM-DD')` qui serait interprété en UTC — même motif que
-// `isEnRetard` de LeadCard.jsx, dupliqué ici en pur car les deux fichiers ne
-// s'importent jamais entre eux, cf. règle des lanes file-disjointes).
-function isRelanceEnRetard(iso) {
-  if (!iso) return false
-  const t = new Date()
-  const aujourdhui = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
-  return iso < aujourdhui
 }
 
 // Palette déterministe pour colorer par responsable (owner_nom).
@@ -79,7 +69,7 @@ function LeadChip({ lead, onOpenLead, colorBy, kind = 'relance' }) {
   // porte déjà son propre signal (pastille rouge) — pas de double marquage.
   // Ne concerne QUE la relance (kind='visite' reste hors périmètre de cette
   // tâche, le double-affichage relance+visite étant conservé tel quel).
-  const enRetard = !perdu && kind === 'relance' && isRelanceEnRetard(lead.relance_date)
+  const enRetard = !perdu && kind === 'relance' && dateRelanceEnRetard(lead)
   const titre = perdu
     ? `${name} — Perdu (${dim})`
     : `${name} — ${kind === 'visite' ? 'Visite' : 'Relance'}${enRetard ? ' en retard' : ''} · ${dim}`

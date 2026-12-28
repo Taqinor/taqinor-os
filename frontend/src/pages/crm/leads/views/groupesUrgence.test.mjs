@@ -74,7 +74,7 @@ test('Froid, Signé, perdu et archivé sont hors de « À traiter », même en r
 })
 
 test('date de relance : passée, du jour, à venir, absente', () => {
-  assert.equal(groupeUrgence(lead({ relance_date: '2026-06-11' })), 'jour')
+  assert.equal(groupeUrgence(lead({ relance_date: '2026-06-11' })), 'retard')
   assert.equal(groupeUrgence(lead({ relance_date: '2026-06-12' })), 'jour')
   assert.equal(groupeUrgence(lead({ relance_date: '2026-06-13' })), 'plus')
   assert.equal(groupeUrgence(lead({})), 'rien')
@@ -115,14 +115,14 @@ test('minuit au Maroc : la touche change de jour à minuit marocain, pas UTC', (
   process.env.TZ = 'Africa/Casablanca'
 })
 
-test('minuit : la relance de demain devient celle du jour, sans passer en retard', () => {
+test('minuit : la relance de demain devient celle du jour, puis passe en retard', () => {
   const l = lead({ relance_date: '2026-06-13' })
   figer('2026-06-12T22:59:00Z')
   assert.equal(groupeUrgence(l), 'plus')
   figer('2026-06-12T23:00:00Z')
   assert.equal(groupeUrgence(l), 'jour')
   figer('2026-06-14T12:00:00Z')
-  assert.equal(groupeUrgence(l), 'jour')
+  assert.equal(groupeUrgence(l), 'retard')
 })
 
 test('dans un groupe, la plus urgente d’abord', () => {
@@ -292,3 +292,25 @@ test('« Hors « À traiter » » : Froid, Signé, perdus, archivés ; jamais da
     assert.equal(autres(vue), undefined, vue)
   }
 })
+
+// Un rappel manuel dont la date est passée (jour du Maroc) est un retard. Avec
+// une touche ouverte le même jour, la date est celle de la touche : seul le
+// serveur dit son retard.
+const RAPPELS = [
+  ['rappel d’hier', { relance_date: '2026-12-27' }, 'retard'],
+  ['rappel de trois semaines', { relance_date: '2026-12-07' }, 'retard'],
+  ['rappel du jour', { relance_date: '2026-12-28' }, 'jour'],
+  ['rappel de demain', { relance_date: '2026-12-29' }, 'plus'],
+  ['rappel d’hier, touche à venir', { relance_date: '2026-12-27', prochaine_touche_at: '2027-01-05T10:00:00Z' }, 'retard'],
+  ['rappel de trois semaines, touche du jour', { relance_date: '2026-12-07', prochaine_touche_at: '2026-12-28T15:00:00Z' }, 'retard'],
+  ['touche d’un jour non ouvré que le serveur ne dit pas en retard', { relance_date: '2026-12-26', prochaine_touche_at: '2026-12-26T14:00:00Z' }, 'jour'],
+  ['la même, dite en retard par le serveur', { relance_date: '2026-12-26', prochaine_touche_at: '2026-12-26T14:00:00Z', touche_en_retard: true }, 'retard'],
+  ['rappel à venir, touche à venir', { relance_date: '2027-01-05', prochaine_touche_at: '2027-01-05T10:00:00Z' }, 'plus'],
+]
+for (const [nom, champs, attendu] of RAPPELS) {
+  test(`28/12 : ${nom} → ${attendu}`, () => {
+    figer('2026-12-28T11:00:00Z')
+    assert.equal(groupeUrgence(lead(champs)), attendu)
+    assert.equal(compterVues([lead({ id: 1, ...champs })], EMPTY_FILTERS, { complet: true }).retard, attendu === 'retard' ? 1 : 0)
+  })
+}

@@ -166,7 +166,7 @@ describe('ListView — tri par clic sur l’en-tête', () => {
     expect(noms()).toEqual(['Bravo', 'Charlie', 'Alpha'])
   })
 
-  it('Prochaine action se trie en 1 clic : le retard que dit le serveur d’abord', async () => {
+  it('Prochaine action se trie en 1 clic : les retards d’abord, le plus ancien en tête', async () => {
     const user = userEvent.setup()
     rendre([
       lead(1, { nom: 'Rien' }),
@@ -174,12 +174,11 @@ describe('ListView — tri par clic sur l’en-tête', () => {
       lead(3, { nom: 'Tard', touche_en_retard: true }),
     ])
     await user.click(within(entete('Prochaine action')).getByRole('button'))
-    expect(noms()).toEqual(['Tard', 'Passe', 'Rien'])
+    expect(noms()).toEqual(['Passe', 'Tard', 'Rien'])
     const ligneDe = (nom) => lignes().find((r) => within(r).queryByRole('link', { name: nom }))
     expect(ligneDe('Tard')).toHaveTextContent('En retard')
-    // Une date passée que le serveur ne dit pas en retard n'est pas un retard.
-    expect(ligneDe('Passe')).not.toHaveTextContent('En retard')
-    expect(ligneDe('Passe')).toHaveTextContent('Aujourd\'hui')
+    // Un rappel manuel dépassé est un retard, avec sa date et son année.
+    expect(ligneDe('Passe')).toHaveTextContent('En retard · Jeu. 2 janv. 2020')
     expect(ligneDe('Rien')).toHaveTextContent('Rien de prévu')
   })
 
@@ -1054,7 +1053,7 @@ describe('ListView — la règle de « Prochaine action » (prochaineActionListe
     expect(prochaineActionListe(lead({ touche_en_retard: true, relance_date: '2026-12-01' })).jours).toBeNull()
   })
 
-  it("aujourd'hui, avec l'heure du Maroc ; une date passée non dite en retard s'y range sans heure", () => {
+  it("aujourd'hui, avec l'heure du Maroc ; une touche passée non dite en retard s'y range sans heure", () => {
     expect(prochaineActionListe(lead({ prochaine_touche_at: '2026-12-28T14:00:00Z' })).date)
       .toBe("Aujourd'hui à 14:00")
     expect(prochaineActionListe(lead({ prochaine_touche_at: '2026-12-26T14:00:00Z' })))
@@ -1080,6 +1079,36 @@ describe('ListView — la règle de « Prochaine action » (prochaineActionListe
       lead({ id: 'jour', relance_date: '2026-12-28' }), lead({ id: 'retard', touche_en_retard: true }),
     ]
     expect([...tous].sort(comparerProchaineAction).map((l) => l.id)).toEqual(['retard', 'jour', 'rien', 'plus'])
+  })
+})
+
+describe('ListView — un rappel manuel dépassé est un retard', () => {
+  let avant
+  beforeEach(() => {
+    avant = window.matchMedia
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T11:00:00Z'))
+  })
+  afterEach(() => { window.matchMedia = avant; vi.useRealTimers() })
+  const FICHES = () => [
+    lead(1, { nom: 'Vieux', stage: CONTACTED_STAGE, relance_date: '2026-12-07' }),
+    lead(2, { nom: 'Juin', stage: CONTACTED_STAGE, relance_date: '2026-06-01' }),
+  ]
+  const ligneDe = (nom) => lignes().find((r) => within(r).queryByRole('link', { name: nom }))
+
+  it.each([['au bureau', false], ['au téléphone', true]])('%s : « En retard » avec la date', (_, telephone) => {
+    mockMatchMedia(telephone)
+    rendre(FICHES())
+    expect([...document.querySelectorAll('tr.lv-titre')].map((t) => t.textContent)).toEqual(['En retard · 2'])
+    expect(ligneDe('Vieux')).toHaveTextContent('En retard · Lun. 7 déc.· Rappeler')
+    expect(ligneDe('Juin')).toHaveTextContent('En retard · Lun. 1 juin· Rappeler')
+  })
+
+  it('la colonne « Relance » écrit la date en retard', () => {
+    toutMontrer()
+    rendre(FICHES())
+    const date = within(ligneDe('Vieux')).getByText(formatDate('2026-12-07'))
+    expect(date).toHaveClass('lv-relance-late')
   })
 })
 

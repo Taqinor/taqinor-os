@@ -20,7 +20,7 @@ import MarqueOppose from '../../../../features/crm/signes/MarqueOppose'
 import RondPersonne, { Responsable } from '../../../../features/crm/signes/RondPersonne'
 import TraitsEtape from '../../../../features/crm/signes/TraitsEtape'
 import PastilleRetard from '../../../../features/crm/signes/PastilleRetard'
-import { toucheEnRetard } from './carteLead'
+import { dateRelanceEnRetard } from './groupesUrgence'
 import { prochaineActionListe } from './prochaineActionListe'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import InlineEdit from '../../../../components/InlineEdit'
@@ -307,7 +307,7 @@ export function CelluleRelance({ lead, onInlineSave }) {
         type="date"
         disabled={!onInlineSave}
         display={lead.relance_date ? (
-          <span className={toucheEnRetard(lead) ? 'lv-relance-late' : undefined}>
+          <span className={dateRelanceEnRetard(lead) ? 'lv-relance-late' : undefined}>
             {formatDate(lead.relance_date)}
           </span>
         ) : null}

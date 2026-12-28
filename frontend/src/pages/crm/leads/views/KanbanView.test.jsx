@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -944,5 +944,23 @@ describe('KanbanView — liste lue en partie', () => {
     render(partielle(<KanbanView leads={[]} totalLeads={0} />))
     expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
+  })
+})
+
+describe('KanbanView — un rappel manuel dépassé est un retard', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-28T11:00:00Z')) })
+  afterEach(() => { vi.useRealTimers(); localStorage.clear() })
+
+  it('la carte le dit avec sa date et la colonne le compte', () => {
+    render(
+      <ConfirmProvider>
+        <KanbanView
+          leads={[{ id: 1, nom: 'Vieux', stage: NEW_STAGE, relance_date: '2026-12-07', devis: [] }]}
+          onOpenLead={vi.fn()} onUpdateLead={vi.fn()}
+        />
+      </ConfirmProvider>,
+    )
+    expect(document.querySelector('.kb-quoi-retard')).toHaveTextContent('En retard · Lun. 7 déc.')
+    expect(document.querySelector('.kb-col-retard')).toHaveTextContent('1 en retard')
   })
 })

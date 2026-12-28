@@ -48,6 +48,18 @@ describe('CalendarView — LB29 relance en retard soulignée (destructive)', () 
     expect(chip).toHaveClass('cal-chip-late')
   })
 
+  it('ne souligne PAS la date d’une touche que le serveur ne dit pas en retard', () => {
+    render(
+      <CalendarView
+        leads={[{
+          id: 6, nom: 'Samedi', stage: 'NEW', relance_date: '2026-07-11', prochaine_touche_at: '2026-07-11T10:00:00Z',
+        }]}
+        onOpenLead={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('button', { name: /Samedi/ })).not.toHaveClass('cal-chip-late')
+  })
+
   it('ne souligne PAS une relance future', () => {
     render(
       <CalendarView
