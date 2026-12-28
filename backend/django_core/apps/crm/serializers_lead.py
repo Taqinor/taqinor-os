@@ -631,79 +631,12 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                     'facture dans la même saisie.']})
             for champ in montants:
                 attrs[champ] = facture_au_mois(attrs[champ], periodicite)
-        # MRY22 — MOTIF DE PERTE OBLIGATOIRE. « Perdu sans raison » est la
-        # ligne qui ne sert à personne : elle sort le lead du pipeline sans
-        # rien apprendre, et le KPI « perdus avec motif » (MRY21) ne peut plus
-        # rien dire. Un motif déjà posé sur l'instance suffit (on ne redemande
-        # pas un motif à qui ne fait que re-cocher la case).
-        if attrs.get('perdu') is True:
-            motif = (attrs.get('motif_perte')
-                     or getattr(self.instance, 'motif_perte', None) or '')
-            if not str(motif).strip():
-                # ÉTAT (motif déjà posé sur l'instance ?) : 409, le schéma ne
-                # peut pas le dire. ``useLeadDraft`` lit 400 et 409 pareil.
-                raise ConflitEtat(
-                    {'motif_perte': ['Motif de perte obligatoire.']})
-        # Garde funnel côté serveur (aligné sur la règle bulk _bulk_stage_allowed):
-        # en MISE À JOUR, un lead perdu ne change pas d'étape, et un recul dans
-        # l'entonnoir doit être EXPLICITEMENT assumé (Froid = parking, jamais
-        # une régression : _bulk_stage_allowed l'autorise déjà des deux côtés).
-        if self.instance is not None and 'stage' in attrs:
-            from .fiche_funnel import _bulk_stage_allowed
-            current = self.instance.stage
-            target = attrs['stage']
-            if target != current:
-                # Verrou du lead perdu : il PRÉCÈDE toute échappatoire — ni
-                # ``undo`` ni ``confirme_recul`` ne le déverrouillent.
-                if self.instance.perdu:
-                    raise ConflitEtat(
-                        {'stage': ['Lead perdu — étape non modifiable.']})
-                if not _bulk_stage_allowed(current, target):
-                    # DEUX échappatoires, et deux seulement :
-                    # LB39 — l'annulation, validée serveur, du dernier
-                    # changement d'étape de ce lead (le toast « Annuler » de
-                    # VX95 PATCHait en arrière et se prenait un 400
-                    # systématique — l'undo était mort en production) ;
-                    # ordre fondateur 2026-08-01 — la confirmation humaine
-                    # explicite d'un recul volontaire (le client a montré une
-                    # boîte nommant le lead et les deux étapes). Sans l'un des
-                    # deux, un recul nu reste un 400 : le refus par défaut est
-                    # inchangé, c'est la seule manière d'empêcher un
-                    # glisser-déposer maladroit de défaire un pipeline.
-                    if not (confirme_recul
-                            or (undo and self._undo_of_last_stage_change(current, target))):
-                        raise ConflitEtat(
-                            {'stage': ["On ne recule pas une étape."]})
-                # ACVI9 — le Froid passe par ``parquer_lead`` (voir ``update``),
-                # raison exigée ; annuler un mouvement ne parque pas.
-                from . import stages as stage_mod
-                if target == stage_mod.COLD and not (
-                        undo and self._undo_of_last_stage_change(current, target)):
-                    from .fiche_funnel import refus_mise_au_froid
-                    raison = (self.initial_data or {}).get('parc_raison')
-                    refus = refus_mise_au_froid(self.instance, raison)
-                    if refus:
-                        raise ConflitEtat({'parc_raison': [refus]})
-                    self._parc_raison = raison
-        # ORDRE FONDATEUR (24/08/2026) — le GPS ne doit JAMAIS être écrasé ni
-        # supplanté par l'adresse. Le Lead Workspace (LW9, draftCore.js) ne
-        # PATCH déjà que les clés réellement modifiées (dirty keys) — éditer
-        # l'adresse seule n'envoie donc jamais gps_lat/gps_lng. Ce garde est
-        # une DÉFENSE EN PROFONDEUR pour tout AUTRE appelant (import, script,
-        # futur écran) : une mise à jour qui n'apporte pas de nouvelles
-        # coordonnées EXPLICITES (vide/nulle) ne doit jamais effacer un GPS
-        # déjà posé sur ce lead.
-        # 08/09/2026 (relevé fondateur) — la garde bloquait AUSSI l'humain :
-        # impossible d'EFFACER un GPS depuis le formulaire alors qu'on peut
-        # le MODIFIER. L'écran envoie ``effacer_gps: true`` quand
-        # l'utilisateur vide explicitement les champs : ce geste-là passe ;
-        # tout autre appelant (import, script, webhook) reste protégé.
-        effacer_gps = bool((self.initial_data or {}).get('effacer_gps'))
-        if self.instance is not None and not effacer_gps:
-            for gps_field in ('gps_lat', 'gps_lng'):
-                if (gps_field in attrs and attrs[gps_field] in (None, '')
-                        and getattr(self.instance, gps_field) is not None):
-                    attrs.pop(gps_field)
+        from .fiche_ecritures import (
+            lead_valider_etape, lead_valider_gps, lead_valider_perdu,
+        )
+        lead_valider_perdu(self, attrs)
+        lead_valider_etape(self, attrs, undo=undo, confirme_recul=confirme_recul)
+        lead_valider_gps(self, attrs)
         # Champs personnalisés (T11) : valider/nettoyer contre les définitions
         # du module « lead ». À la création on valide toujours (champs
         # obligatoires) ; en mise à jour, uniquement si custom_data est fourni
