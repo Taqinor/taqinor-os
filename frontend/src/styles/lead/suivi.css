@@ -26,7 +26,9 @@
   border-radius: var(--r-carte);
   box-shadow: var(--ombre-posee);
 }
+/* Une seule colonne bornée : sans elle, la pièce la plus large élargissait tout au-delà de l'écran. */
 .cs-corps {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: var(--marge);
   align-content: start;
@@ -109,9 +111,11 @@ button.cs-jauge:hover { background: var(--surface-3); }
   align-items: center;
   justify-content: center;
   gap: 6px;
+  box-sizing: border-box;
   width: 64px;
-  height: 64px;
-  padding: 0;
+  min-height: 64px;
+  padding: 4px 0;
+  text-align: center;
   border: 0;
   border-radius: var(--r-tuile);
   background: none;
@@ -134,25 +138,6 @@ button.cs-jauge:hover { background: var(--surface-3); }
 .cs-rail__tuile[data-courant='oui'] { color: var(--texte-1); font-weight: 600; text-decoration: underline; }
 .cs-rail__tuile:focus-visible,
 .cs-rail__lien:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
-.cs-rail__compte {
-  position: absolute;
-  top: 3px;
-  right: 4px;
-  box-sizing: border-box;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--r-bouton);
-  background: var(--regler);
-  color: var(--nuit-texte);
-  font-family: var(--police-titre);
-  font-size: var(--t-12);
-  font-weight: 600;
-  line-height: 18px;
-  text-align: center;
-  box-shadow: 0 0 0 2px var(--surface);
-}
-.cs-rail__tuile[aria-current='page'] .cs-rail__compte { box-shadow: 0 0 0 2px var(--nuit); }
 .cs-rail__plus { margin-top: auto; }
 .crm-jetons.cs-rail__liste {
   width: auto;
@@ -457,11 +442,47 @@ span.cs-action__forme::before { content: none; }
 .cs-colonne { display: flex; flex-direction: column; gap: var(--marge); min-width: 0; min-height: 0; overflow: auto; }
 .cs-colonne > * { flex: 0 0 auto; }
 .cs-colonne > :last-child { flex-grow: 1; }
-.cs-replis { display: grid; gap: 8px; min-width: 0; }
-.cs-replis:empty { display: none; }
-.cs-repli > summary { min-height: 44px; padding: 12px 16px; cursor: pointer; font-weight: 600; }
+.cs-autour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.cs-autour:empty { display: none; }
 .cs-equipe { display: grid; gap: 8px; padding: 16px; }
 .cs-equipe__titre { margin: 0; font-size: var(--t-14); font-weight: 600; }
 .cs-equipe ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cs-equipe li { display: flex; align-items: center; gap: 8px; }
 .cs-equipe a { color: var(--texte-2); text-decoration: underline; }
+
+/* La règle tactile de l'ERP (`button { min-height: 44px }`) étirait les cases en rectangles hauts : la case
+   garde sa taille, la cible de 44 px est son libellé. */
+.cs-coque button[role='checkbox'] { min-height: 0; }
+@media (pointer: coarse) {
+  .cs-coque label:has(> button[role='checkbox']) { min-height: 44px; }
+}
+
+/* Dans la colonne de droite (400 px), « Par commercial » : la barre passe sous le nom, sur toute la
+   largeur, et les quatre chiffres de tête vont deux par deux. */
+.cs-colonne [data-testid='equipe-barres'] > li { grid-template-columns: minmax(0, 1fr); }
+.cs-colonne [data-testid='equipe-barres'] > li > * { grid-column: 1 / -1; text-align: left; }
+.cs-colonne [data-testid='equipe-tuiles'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* « Arrêter le suivi » : rattaché à la ligne au-dessus, à droite, sans contour. */
+.cs-file [data-testid='cad50-arreter'],
+.cs-file [data-testid='cad50-controls'] { justify-content: flex-end; margin-top: 0; padding-bottom: 0; }
+.cs-file [data-testid='cad50-arreter'] > button,
+.cs-file [data-testid='cad50-controls'] > button { border-color: transparent; background: transparent; box-shadow: none; color: var(--texte-2); }
+
+.cs-file__filtres { min-width: 0; max-width: 100%; }
+.cs-file__filtres .cs-filtres { margin-bottom: 0; }
+
+.cs-aide {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-3);
+  color: var(--texte-1);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cs-aide[aria-expanded='true'] { background: var(--nuit); color: var(--nuit-texte); }
+.cs-aide:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }

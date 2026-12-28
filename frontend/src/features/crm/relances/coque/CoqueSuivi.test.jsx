@@ -71,12 +71,13 @@ describe('Rail du CRM', () => {
   it('les tuiles, dans l’ordre', () => {
     rendre()
     expect(within(rail()).getAllByRole('link').map((a) => a.textContent))
-      .toEqual(['Relances', 'Contrôle', 'Équipe', 'Leads'])
+      .toEqual(['Relances', 'Suivi des relances', 'Cockpit d’équipe', 'Leads'])
+    expect(hrefs(rail())).toEqual(['/crm/cockpit', '/crm/relances', '/crm/cockpit-equipe', '/crm/leads'])
   })
 
   it('sans droit de lecture CRM, les tuiles gardées par la route disparaissent', () => {
     rendre({ role: 'normal', permissions: ['stock_voir'] })
-    expect(within(rail()).getAllByRole('link').map((a) => a.textContent)).toEqual(['Équipe'])
+    expect(within(rail()).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cockpit d’équipe'])
   })
 
   it('une entrée ajoutée au menu apparaît sous « Plus » (aucune liste recopiée)', () => {
@@ -99,14 +100,6 @@ describe('Rail du CRM', () => {
     expect(within(listePlus()).getByRole('link', { name: 'Forecast' })).toHaveAttribute('aria-current', 'page')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('list', { name: 'Autres écrans' })).toBeNull()
-  })
-
-  it('le compte du contrôle est lu avec ses mots ; zéro n’écrit rien', () => {
-    rendre({ compteControle: 3 })
-    expect(within(rail()).getByRole('link', { name: /Contrôle/ })).toHaveTextContent('Contrôle3 points à voir')
-    cleanup()
-    rendre({ compteControle: 0 })
-    expect(within(rail()).getByRole('link', { name: 'Contrôle' })).toBeInTheDocument()
   })
 })
 

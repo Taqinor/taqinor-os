@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
-import { Ellipsis, Gauge, List, SquareEqual, Users } from 'lucide-react'
+import { CalendarClock, Ellipsis, List, SquareEqual, Users } from 'lucide-react'
 import { estAutoriseEntree } from '../../../../router/moduleGating'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
 
@@ -11,11 +11,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
    garde du menu. `config` est passé par l'appelant (aucun import du module.config
    ici : il chargera cette coque, ce serait un cycle). Droits d'une tuile : ceux de
    la route qui porte son chemin, comme le rail des Chantiers. */
+// Le libellé d'une tuile est le titre du bandeau de sa route. « Relances » = la file du jour. Le contrôle
+// du suivi n'a pas d'adresse à lui (SE19) : pas de tuile qui mènerait à l'écran d'une autre.
 const TUILES = [
-  { cle: 'relances', libelle: 'Relances', to: '/crm/relances', picto: List },
-  // Le contrôle du suivi vit aujourd'hui sur le cockpit ; SE19 lui donnera sa propre adresse.
-  { cle: 'controle', libelle: 'Contrôle', to: '/crm/cockpit', picto: Gauge },
-  { cle: 'equipe', libelle: 'Équipe', to: '/crm/cockpit-equipe', picto: Users },
+  { cle: 'relances', libelle: 'Relances', to: '/crm/cockpit', picto: List },
+  { cle: 'suivi', libelle: 'Suivi des relances', to: '/crm/relances', picto: CalendarClock },
+  { cle: 'equipe', libelle: 'Cockpit d’équipe', to: '/crm/cockpit-equipe', picto: Users },
   { cle: 'leads', libelle: 'Leads', to: '/crm/leads', picto: SquareEqual },
 ]
 
@@ -27,7 +28,7 @@ function peutOuvrir(config, chemin, droits) {
   return !route.roles || estAutoriseEntree(route, ...droits)
 }
 
-export default function RailCrm({ config, compteControle = null }) {
+export default function RailCrm({ config }) {
   const role = useSelector((s) => s.auth?.role) || 'normal'
   const permissions = useSelector((s) => s.auth?.permissions)
   const roleNom = useSelector((s) => s.auth?.role_nom)
@@ -41,7 +42,6 @@ export default function RailCrm({ config, compteControle = null }) {
   const courante = [...tuiles, ...plus]
     .filter((e) => couvre(e.to, pathname))
     .sort((a, b) => b.to.length - a.to.length)[0]?.to ?? null
-  const compte = Number.isInteger(compteControle) && compteControle > 0 ? compteControle : 0
 
   return (
     <nav className="cs-piece cs-rail" aria-label="Menu du CRM">
@@ -51,12 +51,6 @@ export default function RailCrm({ config, compteControle = null }) {
           <Link key={cle} to={to} className="cs-rail__tuile" aria-current={courante === to ? 'page' : undefined}>
             <Picto size={20} strokeWidth={2.2} aria-hidden="true" focusable="false" />
             <span>{libelle}</span>
-            {cle === 'controle' && compte > 0 && (
-              <span className="cs-rail__compte">
-                {compte}
-                <span className="sr-only">{compte > 1 ? ' points à voir' : ' point à voir'}</span>
-              </span>
-            )}
           </Link>
         )
       })}
