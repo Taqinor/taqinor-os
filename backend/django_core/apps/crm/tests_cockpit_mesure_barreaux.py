@@ -257,3 +257,54 @@ class SignaturesParTouchesTests(_Base):
             new_value=stages.STAGE_LABELS[stages.SIGNED])
         self.assertEqual(signatures_par_touches_consommees(self.company),
                          [{'touches': 2, 'signatures': 1}])
+
+
+class ComptesDisjointsDuControleTests(_Base):
+    """L5S-067 — ``verdict.comptes`` : un sort par étape, sur 40 étapes."""
+
+    ANNULEE = RelanceEtape.Statut.ANNULEE
+    OUVERTE = RelanceEtape.Statut.A_FAIRE
+
+    def _poser(self, n, statut, *, echeance=2, outcome='', reports=0,
+               origine=None, retrait=2):
+        for _rang in range(n):
+            quand = GEL - datetime.timedelta(days=echeance)
+            traite = (None if statut == self.OUVERTE
+                      else GEL - datetime.timedelta(days=retrait))
+            etape = RelanceEtape.objects.create(
+                company=self.company, lead=self.lead, cadence='contact',
+                ordre=next(_seq), canal='appel', libelle='Appel',
+                due_at=quand, due_date=quand.date(), statut=statut,
+                traite_le=traite, outcome=outcome, nb_reports=reports)
+            if origine is not None:
+                RelanceEtape.objects.filter(pk=etape.pk).update(
+                    due_initial_at=GEL - datetime.timedelta(days=origine))
+
+    def _jeu_de_quarante(self):
+        self._poser(12, FAIT, outcome='joint')
+        self._poser(3, FAIT)                            # « passer à la suite »
+        self._poser(7, FAIT, outcome='non_joint')
+        # Repoussées dans le futur (origine dans la période) ou du passé vers
+        # la période : une fois chacune.
+        self._poser(4, self.OUVERTE, echeance=-5, reports=1, origine=3)
+        self._poser(2, self.OUVERTE, echeance=1, reports=2, origine=40)
+        self._poser(5, RelanceEtape.Statut.SAUTEE)
+        self._poser(3, self.ANNULEE, echeance=-9, retrait=1)
+        self._poser(4, self.OUVERTE)
+        # Hors période : retrait ancien, report entièrement ailleurs.
+        self._poser(1, self.ANNULEE, retrait=40)
+        self._poser(1, self.OUVERTE, echeance=-5, reports=1, origine=40)
+
+    def test_les_six_comptes_font_le_total_et_l_oracle_dit_pareil(self):
+        from apps.crm.cockpit_oracle_outils import Oracle
+        from apps.crm.controle_suivi import controle_suivi
+
+        self._jeu_de_quarante()
+        comptes = controle_suivi(
+            self.company, self.acteur, maintenant=GEL)['verdict']['comptes']
+        attendus = {'faites': 15, 'tentees_sans_joindre': 7, 'reportees': 6,
+                    'sautees': 5, 'retirees': 3, 'ouvertes': 4}
+        self.assertEqual(comptes, {'total': 40, **attendus})
+        self.assertEqual(sum(attendus.values()), 40)
+        oracle = Oracle(self.company, self.acteur, maintenant=GEL)
+        self.assertEqual(oracle.attendu()['verdict']['comptes'], comptes)
