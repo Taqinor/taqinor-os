@@ -265,7 +265,7 @@ class BudgetsRequetesCalepinageEnBaseTest(
     def test_le_count_de_la_page_vient_des_effectifs_sans_count_de_plus(self):
         self._semer_liste(3)
         Calepinage.objects.filter(pk=Calepinage.objects.order_by('pk').first().pk).update(
-            devis=None, dernier_verdict={'bloquants': 0, 'empreinte': 'a' * 64})
+            devis=None, dernier_verdict={'a_regler': 0, 'bloquants': 0, 'empreinte': 'a' * 64})
         for suffixe, attendu in (('', 3), ('?statut=brouillon', 3), ('?statut=valide', 0),
                                  ('?etape_commerciale=pret_a_envoyer', 1),
                                  ('?statut=brouillon&etape_commerciale=brouillon', 2)):

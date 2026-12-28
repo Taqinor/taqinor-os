@@ -915,10 +915,13 @@ def _verdicts_de_la_conception(calepinage):
     from apps.ventes.selectors_conception import verdicts_pour_le_calepinage
 
     from .devis_retenu import conception_du_calepinage
+    from .equipements import option_que_le_devis_porte
 
     conception = conception_du_calepinage(calepinage)
     if not conception or conception.get('etat') != 'complet':
         return None, '', False
+    # J2 (lot 93) — l'option jugée est celle que l'étape Électrique lit : deux règles donnaient deux comptes.
+    conception = dict(conception, option_retenue=option_que_le_devis_porte(calepinage, conception))
     pose = _pose_jugee(calepinage)
     # Lot 73 (B) — la note est servie entière par ``ventes`` (provenance et nom de l'onduleur jugé lus dans
     # ``pose``) : aucune phrase n'est recoupée ici.
