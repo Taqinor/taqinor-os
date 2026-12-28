@@ -63,8 +63,9 @@ async function attendreListe() {
 }
 
 const scopeRadio = (nom) => screen.getByRole('radio', { name: nom })
-const filtreRadio = (nom) => within(screen.getByRole('radiogroup', { name: 'Filtrer par type' }))
-  .getByRole('radio', { name: nom })
+// L5S-136 — les filtres sont des pastilles (bouton, `aria-pressed`) : « Tout (3) » s'y lit « Tout 3 ».
+const filtreRadio = (nom) => within(screen.getByRole('group', { name: 'Filtrer par type' }))
+  .getByRole('button', { name: new RegExp(`^${nom.replace(/ \((\d+)\)$/, '\\s*$1')}$`) })
 
 describe('« À faire aujourd\'hui » — sélecteur et compteurs du serveur', () => {
   it('le bloc porte le titre « À faire aujourd\'hui » (plus « Ma journée ») et garde son hook de test', async () => {
@@ -127,7 +128,7 @@ describe('« À faire aujourd\'hui » — filtres Tout / Appels / Messages / Tâ
     mount()
     await attendreListe()
     // APPEL (canal appel), MESSAGE (whatsapp), TACHE (`est_tache`, canal appel).
-    expect(filtreRadio('Tout (3)')).toHaveAttribute('aria-checked', 'true')
+    expect(filtreRadio('Tout (3)')).toHaveAttribute('aria-pressed', 'true')
     expect(filtreRadio('Appels (1)')).toBeInTheDocument()
     expect(filtreRadio('Messages (1)')).toBeInTheDocument()
     expect(filtreRadio('Tâches (1)')).toBeInTheDocument()
@@ -185,7 +186,7 @@ describe('« À faire aujourd\'hui » — filtres Tout / Appels / Messages / Tâ
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([]))
     mount()
     await screen.findByTestId('file-vide')
-    expect(screen.queryByRole('radiogroup', { name: 'Filtrer par type' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Filtrer par type' })).not.toBeInTheDocument()
   })
 })
 

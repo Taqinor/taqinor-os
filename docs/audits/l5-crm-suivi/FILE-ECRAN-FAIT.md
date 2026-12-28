@@ -12,3 +12,4 @@ l'ajoute (garde `scripts/check_test_placement.py`). Le cahier des tâches reste 
 - [x] L5S-208 Bloc « Prochaine action » (composant et propriétés). Nouveau fichier car : `frontend/src/features/crm/relances/ProchaineAction.test.jsx` ; composant neuf, aucun test de ce bloc n’existait.
 - [x] L5S-211 Les trois écrans du suivi dans la coque. Nouveau fichier car : `frontend/src/pages/crm/SuiviCoque.test.jsx` ; il couvre les trois pages à la fois.
 - [x] L5S-134 La disposition du suivi (colonne « Prochaine action », replis étroits). Nouveau fichier car : `frontend/src/features/crm/relances/ColonneSuivi.test.jsx` ; il couvre la disposition seule, sans les pages.
+- [x] L5S-136 Filtres à pastilles et tranches de 50. Essais dans le même fichier neuf que L5S-134 : `frontend/src/features/crm/relances/ColonneSuivi.test.jsx`.

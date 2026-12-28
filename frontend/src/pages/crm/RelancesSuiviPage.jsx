@@ -31,6 +31,7 @@ import { getApiError } from '../../lib/apiError'
 import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
 import Piece from '../../features/crm/relances/coque/Piece'
 import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
+import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useEstTelephone from '../../hooks/useEstTelephone'
 
 /* ============================================================================
@@ -490,6 +491,15 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     return [...map.entries()]
   }, [donnees, onglet, today, statutsCoches])
 
+  // L5S-136 — filtre par type et tranche de 50, sur la liste affichée : l'ordre et les jours restent.
+  const { filtre, setFiltre, limite, garde, libelleVide, voirSuite } = useFiltreEtTranche(`${onglet}|${statutsCoches}`)
+  const chargees = groupes.flatMap(([, liste]) => liste)
+  const retenues = chargees.filter(garde)
+  const montrees = new Set(retenues.slice(0, limite))
+  const groupesMontres = groupes
+    .map(([jour, liste]) => [jour, liste.filter((e) => montrees.has(e))])
+    .filter(([, liste]) => liste.length > 0)
+
   const resume = donnees?.resume ?? {
     a_faire: 0, en_retard: 0, fait: 0, sautee: 0, annulee: 0,
   }
@@ -523,7 +533,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   const contenu = (
     <div className="page">
       <DispositionSuivi
-        lignes={loading || erreur ? [] : groupes.flatMap(([, liste]) => liste)}
+        lignes={loading || erreur ? [] : groupesMontres.flatMap(([, liste]) => liste)}
         chargement={loading} onOuvrirMessage={setMessageEtape}
         avant={carte ? (
           <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
@@ -632,7 +642,9 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             <p className="text-sm text-muted-foreground">Aucune touche sur cette période.</p>
           ) : (
             <div className="flex flex-col gap-4" data-aide-tete>
-              {groupes.map(([jour, etapesJour]) => (
+              <FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} />
+              {retenues.length === 0 && <p className="text-sm text-muted-foreground">{libelleVide}</p>}
+              {groupesMontres.map(([jour, etapesJour]) => (
                 <div key={jour}>
                   {jour === 'exemple'
                     ? (
@@ -675,6 +687,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                   </ul>
                 </div>
               ))}
+              <SuiteFile reste={retenues.length - montrees.size} onSuite={voirSuite} />
             </div>
           )}
         </CardContent>

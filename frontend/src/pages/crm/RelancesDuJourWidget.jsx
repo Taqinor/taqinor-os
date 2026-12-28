@@ -1,5 +1,5 @@
 import {
-  Fragment, useEffect, useMemo, useState,
+  Fragment, useEffect, useState,
 } from 'react'
 import { CalendarClock } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -10,7 +10,7 @@ import {
 } from '../../ui'
 import RelanceEtapeRow from '../../features/crm/relances/RelanceEtapeRow'
 import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
-import { familleCanal } from '../../features/crm/relances/parcours'
+import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
@@ -99,23 +99,6 @@ const VIDE_SCOPE = {
   all: 'Tout est traité pour maintenant.',
   tomorrow: 'Rien de prévu pour demain.',
   week: 'Rien de prévu dans les 7 prochains jours.',
-}
-
-// Filtres d'un clic. `libelleVide` : ce que dit la liste quand le filtre est
-// choisi et que rien n'y correspond.
-const FILTRES = [
-  { value: 'tout', label: 'Tout' },
-  { value: 'appels', label: 'Appels', libelleVide: 'Aucun appel dans cette liste.' },
-  { value: 'messages', label: 'Messages', libelleVide: 'Aucun message dans cette liste.' },
-  { value: 'taches', label: 'Tâches', libelleVide: 'Aucune tâche dans cette liste.' },
-]
-
-/** La catégorie d'une touche pour les filtres : une TÂCHE d'abord (`est_tache`,
- *  servi par le serveur), sinon le canal — WhatsApp et e-mail sont des
- *  messages, tout le reste un appel. */
-function categorie(etape) {
-  if (etape.est_tache) return 'taches'
-  return familleCanal(etape.canal) === 'message' ? 'messages' : 'appels'
 }
 
 // Casablanca EXPLICITE (jamais le fuseau du navigateur) — même trick que
@@ -265,7 +248,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
   // cette fenêtre) : on garde ce qui est montré au lieu d'annoncer une panne nue.
   const perimee = error && (etapes.length > 0 || reussite?.scope === scope)
-  const [filtre, setFiltre] = useState('tout')
+  const { filtre, setFiltre, limite, garde, libelleVide, voirSuite } = useFiltreEtTranche(scope)
   const [messageEtape, setMessageEtape] = useState(null)
 
   // L5S-211 — le bandeau de la coque dit l'avancement et l'heure de lecture : ce sont les nombres du bloc
@@ -284,19 +267,8 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
     label: file && Number.isFinite(file[cle]) ? `${label} (${formatNumber(file[cle])})` : label,
   }))
 
-  // Filtres : compteurs calculés sur la liste CHARGÉE (seul calcul écran).
-  // PEM21 (A-13) — la fiche d'exemple reste en tête de la liste, hors de tout compteur.
-  const compteurs = useMemo(() => {
-    const vraies = etapes.filter((e) => !e.exemple)
-    const c = { tout: vraies.length, appels: 0, messages: 0, taches: 0 }
-    vraies.forEach((e) => { c[categorie(e)] += 1 })
-    return c
-  }, [etapes])
-  const optionsFiltres = FILTRES.map(({ value, label }) => ({
-    value, label: `${label} (${formatNumber(compteurs[value])})`,
-  }))
-  const visibles = filtre === 'tout' ? etapes : etapes.filter((e) => categorie(e) === filtre)
-  const filtreCourant = FILTRES.find((f) => f.value === filtre)
+  const toutes = etapes.filter(garde)
+  const visibles = toutes.slice(0, limite)
 
   const carte = (
     <Card data-testid="relances-du-jour-widget">
@@ -379,17 +351,14 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           </div>
         ) : (
           <>
-            <Segmented
-              className="mb-3 max-w-full flex-wrap" size="sm" aria-label="Filtrer par type"
-              options={optionsFiltres} value={filtre} onChange={setFiltre}
-            />
+            <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} />
             {/* A2-17 — listée, jamais comptée (K7) : on le dit. */}
             {etapes.some((e) => e.exemple) && (
               <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
             )}
             {visibles.length === 0 ? (
               <p className="text-sm text-muted-foreground" data-testid="file-filtre-vide">
-                {filtreCourant?.libelleVide}
+                {libelleVide}
               </p>
             ) : (
               <ul className="space-y-2">
@@ -418,6 +387,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
                 ))}
               </ul>
             )}
+            <SuiteFile reste={toutes.length - visibles.length} onSuite={voirSuite} />
           </>
         )}
       </CardContent>

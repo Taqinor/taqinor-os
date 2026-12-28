@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import DispositionSuivi from './ColonneSuivi'
+import { FiltresFile, SuiteFile, useFiltreEtTranche } from './FileSuivi'
 
 /* L5S-134 — la disposition du suivi : large, la colonne « Prochaine action » suit la ligne marquée ;
    étroite, contrôle et équipe tiennent en une ligne au-dessus de la file. */
@@ -78,5 +79,52 @@ describe('DispositionSuivi', () => {
   it('la file dit en pied ce qu’elle sait', () => {
     monter({ large: false })
     expect(screen.getByText('D’après ce que vous notez : l’ERP ne lit pas WhatsApp.')).toBeInTheDocument()
+  })
+})
+
+/* L5S-136 — filtres et tranches : 50 lignes à l'ouverture, les comptes restent ceux de la liste entière. */
+const BEAUCOUP = [
+  ...Array.from({ length: 120 }, (_, i) => ({ id: i + 1, canal: 'appel' })),
+  { id: 201, canal: 'email' }, { id: 202, canal: 'whatsapp' }, { id: 203, canal: 'appel', est_tache: true },
+  { id: 204, canal: 'appel', exemple: true },
+]
+
+function Liste() {
+  const { filtre, setFiltre, limite, garde, voirSuite } = useFiltreEtTranche('jour')
+  const retenues = BEAUCOUP.filter(garde)
+  const montrees = retenues.slice(0, limite)
+  return (
+    <>
+      <FiltresFile lignes={BEAUCOUP} actif={filtre} onChoisir={setFiltre} />
+      <ul>{montrees.map((l) => <li key={l.id}>{l.id}</li>)}</ul>
+      <SuiteFile reste={retenues.length - montrees.length} onSuite={voirSuite} />
+    </>
+  )
+}
+
+describe('FileSuivi — filtres et tranches', () => {
+  const pastilles = () => screen.getByRole('group', { name: 'Filtrer par type' })
+  const textes = () => within(pastilles()).getAllByRole('button').map((b) => b.textContent)
+
+  it('50 lignes, puis les suivantes ; les comptes ne bougent pas', () => {
+    render(<Liste />)
+    const comptes = ['Tout123', 'Appels120', 'Messages1', 'Tâches1', 'E-mails1']
+    expect(textes()).toEqual(comptes)
+    expect(screen.getAllByRole('listitem')).toHaveLength(50)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 50 suivantes' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(100)
+    expect(textes()).toEqual(comptes)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 24 suivantes' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(124)
+    expect(screen.queryByRole('button', { name: /^Voir/ })).not.toBeInTheDocument()
+  })
+
+  it('changer de filtre repart de 50 et ne garde que le type demandé', () => {
+    render(<Liste />)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 50 suivantes' }))
+    fireEvent.click(within(pastilles()).getByRole('button', { name: /^E-mails/ }))
+    expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['201'])
+    fireEvent.click(within(pastilles()).getByRole('button', { name: /^Tout/ }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(50)
   })
 })
