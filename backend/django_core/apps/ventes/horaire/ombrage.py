@@ -50,6 +50,8 @@ def perte_ombrage_du_devis(devis):
     try:
         from apps.calepinage.selectors import ombrage_servi
         servi = ombrage_servi(devis.pk, getattr(devis, 'company', None))
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — lecture cross-app, jamais bloquante (D-ENF22-BLE001)
         logger.warning('ombrage du calepinage illisible (devis %s)',
                        getattr(devis, 'pk', None), exc_info=True)

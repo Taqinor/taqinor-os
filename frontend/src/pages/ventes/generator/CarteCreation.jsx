@@ -15,7 +15,7 @@ import { erreursBloquantes } from '../../../features/ventes/quote/etatDevis'
 import { messagePompeSansPrix } from '../../../features/ventes/etudePompagePreviewPur'
 
 export default function CarteCreation({
-  embedded, clients, saving, errors, warnings, cancel, editDevis, superieurBusy, superieurMsg,
+  embedded, clients, onSearchClient, saving, errors, warnings, cancel, editDevis, superieurBusy, superieurMsg,
   contacterSuperieur, note, setNote, echeancierSaisie, termesEffectifs, conditions, setCondition,
   setEcheancierSaisie, modeInstallation, apercuPompage, kpiTotal, handleReset,
   // EDC7/EDC4 (contrat EDC) — l'écran reste ouvert après l'enregistrement.
@@ -33,7 +33,7 @@ export default function CarteCreation({
           <CarteEcheancier saisie={echeancierSaisie} setSaisie={setEcheancierSaisie}
                            mode={modeInstallation} effectifs={termesEffectifs}
                            conditions={conditions} setCondition={setCondition}
-                           erreursConditions={erreursConditions(conditions)} clients={clients}
+                           erreursConditions={erreursConditions(conditions)} clients={clients} onSearchClient={onSearchClient}
                            totalTtc={kpiTotal} erreurServeur={errors.echeancier} />
         </div>
       )}

@@ -2,6 +2,8 @@
 WSGI config for erp_agentique project.
 """
 
+import gc
+import importlib
 import os
 
 from django.core.wsgi import get_wsgi_application
@@ -39,3 +41,24 @@ def charger_routes():
 
 
 charger_routes()
+
+
+#: Ce qu'un premier PDF importait dans CHAQUE worker (matplotlib, WeasyPrint, PyMuPDF).
+MOTEURS_PDF = ('apps.ventes.quote_engine.generate_devis_premium',
+               'apps.ventes.quote_engine.residential.renderer', 'fitz')
+
+
+def partager_la_memoire():
+    """Lot 93 (W0) — sous ``gunicorn --preload``, ce que le maître a chargé reste PARTAGÉ avec les workers.
+
+    Le ramasse-miettes de Python écrit dans l'en-tête de chaque objet qu'il visite : au premier passage, un worker
+    recopiait pour lui le code du maître (mesuré le 27/12/2026 : 236 Mo propres après la première page de leads,
+    111 Mo avec le gel). ``gc.freeze()`` sort ces objets de ses visites ; les objets des requêtes restent ramassés.
+    """
+    for module in MOTEURS_PDF:
+        importlib.import_module(module)
+    gc.collect()
+    gc.freeze()
+
+
+partager_la_memoire()
