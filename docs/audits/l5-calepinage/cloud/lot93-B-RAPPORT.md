@@ -1,5 +1,49 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## ACAL2181 : le cas « appui, arrivée du motif, relâchement »
+
+Dans le cas « ACAL2181 : le motif ne déplace pas Guidé | Expert » de `calepinage-onglets.spec.js`, en premier, à 1440 et 1280 px, sur le dossier sans panneau : `page.route` retient `GET calepinages/<id>/` (la réponse qui amène le motif) ; « Expert » mesuré ; `mouse.down` ; réponse libérée ; motif attendu ; « Expert » mesuré de nouveau (1 px au plus) ; `mouse.up` ; l'atelier est en Expert. Le relevé à chaque image reste derrière.
+
+Commande, depuis `frontend` : `npx playwright test e2e/calepinage-onglets.spec.js -g "ACAL2181" --project=setup --project=chromium --workers=1 --retries=0 --trace off`.
+
+**ROUGE sur l'ancien placement** : écran construit au commit `2e693b5947` (juste avant `a5847ead7d`, première correction du bandeau), même spec :
+
+```
+Running 2 tests using 1 worker
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.2s)
+  ✘  2 [chromium] › e2e/calepinage-onglets.spec.js:248:1 › ACAL2181 : le motif ne déplace pas Guidé | Expert (3.2s)
+  1) [chromium] › e2e/calepinage-onglets.spec.js:248:1 › ACAL2181 : le motif ne déplace pas Guidé | Expert 
+    Error: « Expert » à 1440 px : 1189 avant le motif, 936 après
+    expect(received).toBeLessThanOrEqual(expected)
+    Expected: <= 1
+    Received:    253.49749755859375
+      275 |     const apres = await expert.boundingBox()
+      276 |     await page.mouse.up()
+    > 277 |     expect(Math.abs(apres.x - avant.x), `« Expert » à ${largeur} px : ${Math.round(avant.x)} avant le motif, ${Math.round(apres.x)} après`).toBeLessThanOrEqual(1)
+          |                                                                                                                                             ^
+      278 |     await expect(page.locator('.cal-coque[data-expert="1"]'), 'le clic commencé avant le motif passe en Expert').toBeVisible()
+      279 |     await barre.getByRole('button', { name: 'Guidé' }).click()
+      280 |     await page.unroute(detail)
+        at /home/user/taqinor-os/frontend/e2e/calepinage-onglets.spec.js:277:141
+    test-results/calepinage-onglets-ACAL218-10f25-ne-déplace-pas-Guidé-Expert-chromium/test-failed-1.png
+  1 failed
+    [chromium] › e2e/calepinage-onglets.spec.js:248:1 › ACAL2181 : le motif ne déplace pas Guidé | Expert 
+  1 passed (8.0s)
+```
+
+**VERT sur ma tête**, `--repeat-each=5` (produit de `e0706d4f0a`, seule la spec change ensuite) :
+
+```
+Running 6 tests using 1 worker
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.3s)
+  ✓  2 [chromium] › e2e/calepinage-onglets.spec.js:248:1 › ACAL2181 : le motif ne déplace pas Guidé | Expert (24.3s)
+  ✓  3 [chromium] › e2e/calepinage-onglets.spec.js:248:1 › ACAL2181 : le motif ne déplace pas Guidé | Expert (25.8s)
+  ✓  4 [chromium] › e2e/calepinage-onglets.spec.js:248:1 › ACAL2181 : le motif ne déplace pas Guidé | Expert (20.4s)
+  ✓  5 [chromium] › e2e/calepinage-onglets.spec.js:248:1 › ACAL2181 : le motif ne déplace pas Guidé | Expert (21.1s)
+  ✓  6 [chromium] › e2e/calepinage-onglets.spec.js:248:1 › ACAL2181 : le motif ne déplace pas Guidé | Expert (21.6s)
+  6 passed (2.0m)
+```
+
 ## ACAL1917 : les deux cartes de l'étape Panneaux
 
 « Fini quand les deux cartes de l'étape Panneaux disent panneaux, kWc et % de la consommation à l'ouverture et après un rechargement. »
@@ -39,7 +83,7 @@ Sha testé : `973545ce8c` (arbre propre, tête poussée). Commande, depuis `fron
 
 117 tests : 117 verts, 0 rouge. **Inchangé** : le bloc « CALX387 : un motif au repos ne chasse pas Guidé | Expert » (36 lignes) est identique à celui de la base commune avec `main` (`diff` vide). Le reste du fichier a changé dans `fc2a5cbf69` et `570ca11416`.
 
-**Fait à cette poussée : ACAL1917, `onglets:341`.** Déjà poussés : Q6 (en entier, `973545ce8c`), Y1, Y2, X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
+**Fait à cette poussée : ACAL2181, le cas demandé à la lettre.** Déjà poussés : ACAL1917 et `onglets:341` (`e0706d4f0a`), Q6 (en entier, `973545ce8c`), Y1, Y2, X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
 
 **À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
 

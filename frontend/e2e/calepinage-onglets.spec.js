@@ -251,6 +251,34 @@ test('ACAL2181 : le motif ne déplace pas Guidé | Expert', async ({ page }) => 
   const dossier = async (nom) => creer(`${API}/calepinages/`,
     { lead: await creer('/api/django/crm/leads/', { nom: uniq(nom), ville: 'Casablanca' }), nom: uniq(nom) })
   const vide = await dossier('ACAL2181 vide')
+  // Le clic commencé AVANT le motif : la lecture du calepinage sans panneau (`GET calepinages/<id>/`, qui amène « devis refusé ») est
+  // retenue ; appui sur « Expert », arrivée du motif, relâchement au même point.
+  for (const largeur of [1440, 1280]) {
+    await page.setViewportSize({ width: largeur, height: 900 })
+    let liberer
+    const retenue = new Promise((fini) => { liberer = fini })
+    let retenues = 0
+    const detail = `**${API}/calepinages/${vide}/`
+    await page.route(detail, async (route) => { retenues += 1; await retenue; await route.continue() })
+    await page.goto(`/calepinage/${vide}`)
+    const barre = page.getByTestId('cal-barre-projet')
+    const expert = barre.getByRole('button', { name: 'Expert' })
+    const motif = barre.getByTestId('cal-devis-refus-connu-haut')
+    await expect(expert).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => retenues, 'lecture du calepinage retenue').toBeGreaterThan(0)
+    await expect(motif).toHaveCount(0)
+    const avant = await expert.boundingBox()
+    await page.mouse.move(avant.x + avant.width / 2, avant.y + avant.height / 2)
+    await page.mouse.down()
+    liberer()
+    await expect(motif).toBeVisible({ timeout: 60_000 })
+    const apres = await expert.boundingBox()
+    await page.mouse.up()
+    expect(Math.abs(apres.x - avant.x), `« Expert » à ${largeur} px : ${Math.round(avant.x)} avant le motif, ${Math.round(apres.x)} après`).toBeLessThanOrEqual(1)
+    await expect(page.locator('.cal-coque[data-expert="1"]'), 'le clic commencé avant le motif passe en Expert').toBeVisible()
+    await barre.getByRole('button', { name: 'Guidé' }).click()
+    await page.unroute(detail)
+  }
   const pose = await dossier('ACAL2181 posé')
   await poserToitParApi(page.request, pose, { simple: true })
   await page.addInitScript(() => {
