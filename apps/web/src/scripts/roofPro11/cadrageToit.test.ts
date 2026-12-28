@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { apiCamera, cadrageTourne, cadrerToit, sceneDessinee, sceneReprise, type CarteCadrable } from './cadrageToit';
-import { DELAI_RESTAURATION_GL_MS, noterSceneDessinee, proteger, sonderMaison, type VuePixels } from './repriseContexteGl';
+import { DELAI_RESTAURATION_GL_MS, garderSurface, noterSceneDessinee, proteger, sonderMaison, type VuePixels } from './repriseContexteGl';
 import { NOM_DALLE, pointsDuToit } from './obstacle3d';
 import { zoomToFitRing, type LngLat } from '../../lib/roof';
 import { PITCH_VIEW } from './constants';
@@ -1044,6 +1044,20 @@ describe('L92M (M1) — le contexte graphique perdu puis rendu : la maison revie
       vi.advanceTimersByTime(3 * DELAI_RESTAURATION_GL_MS);
       expect(a.etats).toEqual(['perdue', 'rendue']);
     } finally { vi.useRealTimers(); }
+  });
+  it('L94 (Q1) — un cadrage à taille égale ne vide plus la toile ; une vraie taille, un autre ratio ou une réparation la réalloue', () => {
+    const toile = { width: 1170, height: 1356, style: { width: '390px' } } as unknown as HTMLCanvasElement;
+    const _resizeCanvas = vi.fn();
+    const map = { _resizeCanvas, getCanvas: () => toile };
+    let force = false;
+    garderSurface(map, () => force);
+    map._resizeCanvas(390, 452, 3);
+    expect(_resizeCanvas).not.toHaveBeenCalled();
+    map._resizeCanvas(390, 451, 3);
+    map._resizeCanvas(585, 678, 2); // mêmes pixels, autre boîte CSS
+    force = true;
+    map._resizeCanvas(390, 452, 3);
+    expect(_resizeCanvas.mock.calls).toEqual([[390, 451, 3], [585, 678, 2], [390, 452, 3]]);
   });
   it('L94 (Q1) — style pas encore revenu : la couche attend le fond ; revenu sans `style.load`, elle est reposée ; jamais revenu, l’échec est dit', () => {
     vi.useFakeTimers();

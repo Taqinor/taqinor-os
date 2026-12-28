@@ -1,5 +1,28 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## Q1, maison absente sous WebKit (L93G-26) : premier suspect corrigé, cause PAS encore prouvée, sonde à jouer
+
+**Ce que j'ai mesuré** (dossier local 1222, téléphone, Chromium) : à l'ouverture de la vue client, la toile de la carte était réaffectée 13 fois À TAILLE ÉGALE, dont 9 fois après la première image de la maison. Chaque cadrage appelle `map.resize()`, et MapLibre réécrit alors `canvas.width/height` même si rien n'a changé : la toile est vidée et sa surface recréée. Ton journal de 751 montre la même suite de « resize », jusqu'à 5 s après « maison vue ».
+
+**Ce que j'ai corrigé** : à taille égale la surface est gardée (`repriseContexteGl.ts::garderSurface`) ; 13 réaffectations deviennent 1, même image à l'écran. C'est un défaut certain ; que ce soit LA cause du pré vide sous WebKit est une hypothèse, que je ne peux pas vérifier ici. « Maison vue » lit toujours la toile : une page ne peut pas lire l'écran.
+
+**Sonde pour le relecteur** (lecture seule), depuis `frontend/`, un seul navigateur à la fois :
+
+```bash
+node ../docs/audits/l5-calepinage/cloud/sonde-webkit-1839.mjs <adresse ERP d'essai> <session.json> 751 20 webkit <dossier de sortie>
+```
+
+```bash
+node ../docs/audits/l5-calepinage/cloud/sonde-webkit-1839.mjs <adresse ERP d'essai> <session.json> 751 20 webkit <dossier de sortie> stable
+```
+
+- Sur un paquet SANS ce commit, la seconde série joue le correctif sans attendre : comparer les deux taux d'absence. Sur un paquet AVEC, la première suffit.
+- Une ligne par ouverture : `toitPct` = part de toit sur la PHOTO de l'écran (≥ 5 = maison là ; < 0,5 = absente), `reallocations` = réaffectations de la toile.
+- À chaque absence, neuf essais, un seul à la fois, chacun photographié : `rien`, `miroir2d` (une copie 2D posée sur la toile), `reinserer`, `sansDecor`, `sansIsolation`, `sansDecoupe`, `fondOpaque`, `coucheAPart`, `tailleCss`. Celui dont le pourcentage remonte désigne la cause.
+- À me renvoyer : les lignes affichées et `sonde-751.json` / `sonde-751stable.json` (éléments au-dessus de la toile, styles des ancêtres, tailles, journal, pour une bonne et une mauvaise ouverture).
+- Script essayé ici sous Chromium seulement (1 ouverture par série, maison présente : 13 % de toit).
+- Si les absences restent avec `stable` et que `miroir2d` ramène la maison, je pose ce miroir dans le produit.
+
 ## URGENCE PR 1801 : les 4 rouges de `apps/web` sont corrigés (commit « site public : les 4 rouges de la PR 1801 »)
 
 Les quatre étaient des défauts du PRODUIT, aucun test existant n'a été ajusté.
