@@ -43,10 +43,6 @@ EXCEPTIONS: dict = {
     "demarrer_cadences_existantes":
         "comparaison d'INSTANT (due_at < maintenant) pour annuler des touches "
         "déjà dépassées à la reprise d'une cadence : pas un affichage de retard",
-    _C + "cadence_temps.py::recaler_suivantes":
-        "comparaison de DEUX ÉTAPES entre elles (l'étape était-elle datée "
-        "avant la touche qu'on reporte ?) pour garder leur ordre au recalage "
-        "(L5S-045) : aucune date du jour, pas un affichage de retard",
     _C + "cadence_selectors.py::_serie_jours_sans_retard":
         "borne de la FENÊTRE de jours écoulés de la série (due_date < "
         "aujourd'hui exclut le jour en cours), la qualification retard par "
