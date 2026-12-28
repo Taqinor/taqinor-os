@@ -1,5 +1,85 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## Liste Q (rejeu de `c787dd2fd`) : Q1 à Q6
+
+| Point | État | Commit | Test nommé et sortie |
+|---|---|---|---|
+| Q1 ACAL1837, pilule « Estimation » | fait | `b837b31ad6` | `VueClient.test.jsx` : 4 cas rouges avant, 105 verts après |
+| Q2 ACAL1806, commandes et libellés des planches | fait ; **« entrée A / B » reste une question** | `94114eace2` | `EtapeSchema.test.jsx` : rouge avant, 200 verts avec ConceptionElectrique |
+| Q3 ACAL1835 / 1312, commandes de la tablette | fait | `1ce0c1fb3c` | `BarreProjet`, `EtapePanneaux`, `EtapeToit.toitVide` : 827 verts dans `atelier/coque` |
+| Q3 ACAL1286, 35 contre 33 contrôles | liste donnée ; **question au fondateur** | aucun | relevé à 1440 × 900 |
+| Q4 ACAL1917, phrases de la bande (L93K-1917-1, -2) | fait | `5cd00f9e9e`, `5807306638` | `ComparerModules.test.jsx` « L93K-1917 … » : rouge sans le code, deux mutants rouges, 24 verts |
+| Q5 ACAL1836, cotes du relevé (L93K-1836-1) | fait | `5d75d03c7f` | `ReleveVisite.test.jsx`, deux cas : mutant rouge, 96 verts |
+| Q5 bandeau de 772 et avis du téléphone | fait, **sans test automatique** (CSS seule) | `77b499cec7` | mesures ci-dessous |
+| Q6 ACAL1833, les deux états | « Voir les valeurs » **obtenu à l'écran** ; « Conforme » **pas obtenu ici**, conditions établies | aucun code | relevé ci-dessous |
+
+### Q1 — mutants rejoués
+
+`VueClient.jsx`, attente remplacée par le plan (repli du Suspense) : `× ACAL1837 — le chunk de l'atelier tarde…`, `Unable to find an element by: [data-testid="client-attente"]`, 1 failed / 102 skipped. Le jumeau de `HabillageClient.jsx` : 1 failed / 2 passed. Code remis, verts. « Simulation partielle » et « Estimation de la pose » (D-ACAL-88) sont gardées.
+
+### Q2 — planches
+
+- 0 libellé manquant : Main, ToitSombre, Panneaux, Resultats, Documents, Liste, Presentation, TelephoneClient, Telephone, Tablette. Ces planches précèdent Q3 à Q5 : **à rejouer sur la tête finale**.
+- Electrique manque « entrée B » ; Schema manque « entrée A », « entrée B », « Chaîne 1 · entrée A », « Chaîne 2 · entrée B ». L'écran, la page client et le schéma écrivent le numéro servi (1, 2). Aucune décision trouvée : je n'ai pas inventé de raison, la planche reste rouge.
+- DemarrageRapide et ResultatsIncomplet : état non atteint par le banc sur ma base (le geste est en Q6).
+- Commandes maquette / réel : Main 35 / 35, Panneaux 26 / 31, Electrique 27 / 27, Schema 21 / 18, Tablette 22 / 21.
+- Organes du schéma : le rôle remplace le calibre brut (« protège de la foudre »), le calibre reste au survol. La fiche devis et la page client gardent leurs calibres.
+
+### Q3 — tablette et ACAL1286
+
+- 1180 × 820 : 23 commandes visibles, 22 hors curseur du soleil. Sur 773, 25 − 3 = 22 est **un calcul** : ce dossier n'existe pas ici.
+- ACAL1286 : 35 contrôles à 1440 × 900, 7 tailles de texte, 7 cibles sous 44 px. La maquette v2 en porte 35 elle aussi : 33 est inatteignable en lui restant fidèle. Liste : calepinages, montrer au client, guidé, expert, générer le devis, toit, panneaux, électrique, résultats, documents, avancé, zoomer, dézoomer, remettre le nord en haut, plein écran, sélectionner, tracer un pan, ajouter un obstacle, mesurer, annuler, rétablir, plan, 3d, longueur, largeur, confirmer, je ne la connais pas, + ajouter, plat, 2 pans, 4 pans, en l, en t, tracé libre, poser les panneaux.
+- Mutant « bouton visible » : ACAL478 rouge, « étape(s) du mode guidé au-dessus de leur base ». Code remis.
+- Specs : `mesures-ecran` vertes (par morceaux), `calepinage-studio` 5 vertes ; `calepinage-parcours` : CAL221, CALX386, ACAL987, CALX130 vertes. **Rouges ou non jouées** :
+  - `calepinage-parcours`, « Lot 90 Documents » (l. ~1075) attend « Prêt · PDF », l'écran dit « Panneaux non dessinés · PDF ». Changement voulu par ACAL1834 (`5065835e53`, `ad979c299d`) : à la session Documents.
+  - `calepinage-perf` ACAL440 : 304 / 296 / 296 ms pour 200 (rendu sans carte graphique ; limite tracée 432).
+  - `atelier-telephone`, `horizon-telephone` : WebKit absent ici, non jouées.
+
+### Q4 — mesuré sur un dossier d'essai, 1440 × 900
+
+Avant : bande de 110,5 px (« — pas pour cette pose » quand la carte dit ≈ 47 %) et 142 px (« — » quand elle dit ≈ 53 %). Après : 63,5 px, « ≈ 47 % » et « ≈ 53 % », comme les cartes. **À jouer** : changer de pose sans enregistrer, comparer la bande à la carte.
+
+### Q5 — mesures
+
+- Relevé à 390 px, toit étroit : cote de droite x 282 → 261, cote du dessus y 88 → 79. Toit de la maquette inchangé.
+- Bandeau à deux lignes (772 reproduit en injectant les lignes) : bas de la seconde ligne 772 → 750 pour un pied à 764 ; 1366 × 768 : 637 → 631 pour 632.
+- Avis du téléphone : 358 → 301 px, bord droit 317, pile « + / − » à x 333.
+
+### Q6 — ACAL1833 : comment créer les deux états
+
+**« Voir les valeurs », bouton or : obtenu ici.**
+1. Avancé, réglages du module, vider « Poussière sur les panneaux ». Convient aussi tout réglage du socle ayant une valeur publiée.
+2. Étape Résultats, « Relancer la simulation », attendre la fin.
+3. L'écran dit alors « Plafond », « 10 étapes sur 11 », « 1 réglage vide », et la carte « Démarrage rapide » porte le bouton. Remettre 3 % après.
+
+Pour le test, j'ai retiré le réglage **en base**, pas par l'écran des réglages : l'étape 1 est à vérifier par le relecteur.
+
+**« Conforme » : il faut un résultat incomplet (ci-dessus) ET zéro point électrique à régler.** Le serveur ne montre qu'un motif à la fois ; je les ai levés un par un :
+
+| Ordre | Ce qui bloque | Où le lever |
+|---|---|---|
+| 1 | rapport panneaux / onduleur sous 1,00 | onduleur plus petit ou plus de panneaux (moi : seuil baissé en base) |
+| 2 | puissance souscrite | Électrique, Raccordement |
+| 3 | cos φ **et sa source** ; sans la source, l'enregistrement ne lève pas le motif | même carte |
+| 4 | tension nominale, 230 V en monophasé, 400 V en triphasé | même carte |
+| 5 | **monophasé : aucune issue**, voir plus bas ; prendre un onduleur triphasé et 3 phases | carte Onduleur |
+| 6 | courant d'entrée de l'onduleur au-dessus de celui du panneau | l'hybride 10 kW triphasé passe, le réseau 10 kW triphasé est refusé (17,6 A pour 13,5 A) |
+| 7 | seuil de déséquilibre entre phases | réglages du module (moi : en base) |
+| 8 | régime de neutre TT, TN ou IT | saisies électriques |
+| 9 | début et pente de réduction à chaud | fiche de l'onduleur (moi : en base) |
+| 10 | température d'air | servie par PVGIS seulement : **impossible ici et tant que PVGIS est en panne** |
+
+Je me suis arrêté au dixième : d'autres motifs peuvent suivre. L'affichage est tenu par `PanneauProduction.test.jsx` (« Raccordement « Conforme » seulement si l'étape électrique est faite »), pas par une capture. Mes réglages et la fiche de l'onduleur sont remis comme avant.
+
+**Pour cloud A.** En monophasé, la phrase « Branchement monophasé : pas de déséquilibre entre phases à vérifier » est servie « non vérifiable » (`raccordement.py`, `_verdict_desequilibre`) et compte comme un point à régler. Observé : une fois les motifs 1 à 4 levés, c'est le motif qui reste. Une maison en monophasé ne peut donc pas atteindre « Conforme ».
+
+### Questions au fondateur
+
+1. Entrées de l'onduleur : lettres A / B comme la maquette, ou numéros 1 / 2 comme partout dans l'ERP ?
+2. ACAL1286 : accepter 35 contrôles, le compte de la maquette v2 elle-même, au lieu de 33 ?
+
+## Poussées précédentes
+
 **Fait à cette poussée : ACAL1347, ACAL890, ACAL1426 (images prêtes, à ranger par toi).** Déjà poussés : ACAL2181 (`678d415492`), ACAL1917 et `onglets:341` (`e0706d4f0a`), Q6 (en entier, `973545ce8c`), Y1, Y2, X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
 
 **À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
