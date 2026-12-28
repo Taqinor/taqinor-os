@@ -47,8 +47,15 @@ test('LB33: le board kanban tient dans l’écran et défile en interne (jamais 
   await setLeadsView(page, 'kanban')
   const board = page.locator('.kb-board')
   await expect(board).toBeVisible()
-  // La colonne « Nouveau » (1re du funnel) porte les 20 leads créés ; on la cible
-  // par un nom créé pour ne dépendre d'AUCUN compteur de seed.
+  // La colonne « Nouveau » (1re du funnel) porte les 20 leads créés. Au repos
+  // elle n'en monte que quelques-uns : on monte le reste, les invariants se
+  // mesurant sur la colonne pleine.
+  const suite = page.getByRole('region', { name: /^Étape Nouveau — / })
+    .getByRole('button', { name: /^Voir les \d+ suivantes$/ })
+  await suite.click()
+  await expect(suite).toHaveCount(0)
+  // On cible ensuite la colonne par un nom créé, pour ne dépendre d'AUCUN
+  // compteur de seed.
   const newBody = page.locator('.kb-col-body').filter({ hasText: names[0] })
   await expect(newBody).toBeVisible()
 
