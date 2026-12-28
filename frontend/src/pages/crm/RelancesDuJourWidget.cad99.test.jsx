@@ -87,7 +87,9 @@ describe('RelancesDuJourWidget — CAD99 « cadences échues à clore »', () =>
     fireEvent.change(screen.getByLabelText('Retard de plus de (jours)'), { target: { value: '14' } })
     const panne = await screen.findByTestId('echues-panne')
     expect(panne).toHaveTextContent(/à jour à \d{2} h \d{2}, en retard de plus de 7 j\./)
-    expect(within(section).getAllByRole('listitem')).toHaveLength(ECHUES.results.length)
+    // Le bloc est relu APRÈS la panne : le nœud saisi avant, détaché, garderait ses lignes.
+    expect(within(screen.getByTestId('cad99-cadences-echues')).getAllByRole('listitem'))
+      .toHaveLength(ECHUES.results.length)
     fireEvent.click(within(panne).getByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(screen.queryByTestId('echues-panne')).not.toBeInTheDocument())
     expect(crmApi.getCadencesEchues).toHaveBeenLastCalledWith({ jours: 14 })
