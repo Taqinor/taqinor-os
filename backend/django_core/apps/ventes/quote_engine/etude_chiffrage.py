@@ -695,7 +695,9 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
         # vaut pour les deux options (comme les économies d'étude juste en
         # dessous). Sans ce réalignement, le une-page aurait pu servir une
         # production dérivée pendant que la page 1 sert celle de l'étude.
-        prod_kwh_sans = prod_kwh_avec = roi["prod_kwh"]
+        # L93F-19 — celle du CALEPINAGE n'est pas une saisie : deux tailles gardent chacune la leur.
+        if not _prod_du_calepinage:
+            prod_kwh_sans = prod_kwh_avec = roi["prod_kwh"]
         # ── QJR410 (a) / S8-F6 — LE CHIFFRE DÉCRIT L'OPTION QUE LE DOCUMENT
         # TITRE ────────────────────────────────────────────────────────────
         # ``_ref_total`` était clavé sur ``sans_ok`` : sur un document dont

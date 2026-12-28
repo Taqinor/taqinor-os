@@ -441,6 +441,23 @@ class EcartDevisTest(BaseApiCalepinage):
             sum(page['quote']['eco_a_monthly']))
         self.assertEqual(lus, dict.fromkeys(lus, 7632))
 
+    def test_l93f19_deux_tailles_la_production_du_calepinage_ne_recouvre_pas_celle_de_l_autre_option(self):
+        """L93F-19 — « 8 · 5 panneaux » : la production venue du calepinage n'est pas une saisie qui vaut pour les
+        deux options ; les données servies et le PDF donnent celle de chacune. Une production SAISIE reste une."""
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lues = {}
+            for source in ('calepinage', 'saisie'):
+                etude = Devis.objects.get(pk=devis.pk).etude_params
+                Devis.objects.filter(pk=devis.pk).update(
+                    etude_params=dict(etude, production_annuelle=10289, production_source=source))
+                servi, _donnees, texte, _editeur = lire()
+                lues[source] = (servi['prod_kwh_sans'], servi['prod_kwh_avec']), texte.replace('\u202f', ' ')
+        (sans, avec), texte = lues['calepinage']
+        self.assertEqual((sans, avec), (10289, 5581))  # la pose simulée ; cinq panneaux au productible du devis
+        self.assertIn('{:,} · {:,}'.format(sans, avec).replace(',', ' '), texte)
+        self.assertEqual(lues['saisie'][0], (10289, 10289))
+
     def test_l93f18_envoye_avec_l_etude_d_une_autre_puissance_aucune_economie_jamais_un_forfait(self):
         """L93F-18 — un devis ENVOYÉ avant la correction, dont l'étude rangée décrit encore 8 panneaux sans batterie :
         ni les données servies, ni le PDF, ni la page du client n'impriment le forfait de repli (4 962 MAD/an).
