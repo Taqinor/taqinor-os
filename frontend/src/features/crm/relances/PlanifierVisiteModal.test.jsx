@@ -16,7 +16,7 @@ import { documentContrat, exempleContrat } from '../../../test/fixtures/contract
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getAssignableUsers: vi.fn(() => Promise.resolve({
-      data: [{ id: 7, username: 'commerciale', first_name: 'Youssef Technicien' }, { id: 9, username: 'karim' }],
+      data: [{ id: 7, username: 'commerciale', first_name: 'Technicien Test' }, { id: 9, username: 'technicien2' }],
     })),
     planifierVisiteLead: vi.fn(),
   },
@@ -90,7 +90,7 @@ describe('PlanifierVisiteModal — durée entière', () => {
 
 describe('AVIS10 PlanifierVisiteModal — créneau', () => {
   const choisirDate = async () => {
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Youssef Technicien' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Technicien Test' })).toBeInTheDocument())
     fireEvent.change(screen.getByLabelText(/Date prévue/), { target: { value: '2026-12-10' } })
   }
 
@@ -133,15 +133,25 @@ describe('AVIS10 PlanifierVisiteModal — créneau', () => {
   })
 })
 
+/** Le refus « visite existante » du contrat, le nom servi remplacé par un nom neutre. */
+function refusNeutre() {
+  const servi = documentContrat('crm', 'lead_visite_planifier').exemple_visite_existante
+  return {
+    ...servi,
+    detail: servi.detail.replace(servi.visite_existante.technicien, 'Technicien Test'),
+    visite_existante: { ...servi.visite_existante, technicien: 'Technicien Test' },
+  }
+}
+
 describe('D-CHL5-74 PlanifierVisiteModal — une visite existe déjà', () => {
   const refus = () => ({
     response: {
       status: 409,
-      data: documentContrat('crm', 'lead_visite_planifier').exemple_visite_existante,
+      data: refusNeutre(),
     },
   })
   const planifier = async () => {
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Youssef Technicien' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Technicien Test' })).toBeInTheDocument())
     fireEvent.change(screen.getByLabelText(/Date prévue/), { target: { value: '2026-12-10' } })
     fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
   }
@@ -152,7 +162,7 @@ describe('D-CHL5-74 PlanifierVisiteModal — une visite existe déjà', () => {
     const { onOpenChange, onPlanifie } = monter({ etapeId: 77, noteEtape: 'ok' })
     await planifier()
     expect(await screen.findByTestId('visite-existante'))
-      .toHaveTextContent('Une visite existe le 24/09/2026 à 9h30, avec Youssef Alami.')
+      .toHaveTextContent('Une visite existe le 24/09/2026 à 9h30, avec Technicien Test.')
     expect(crmApi.planifierVisiteLead).toHaveBeenCalledTimes(1)
     expect(onPlanifie).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Remplacer la visite' }))
@@ -177,7 +187,7 @@ describe('D-CHL5-74 PlanifierVisiteModal — une visite existe déjà', () => {
 describe('AVIS333 PlanifierVisiteModal — formulaire unique', () => {
   it('champ « Technicien » (nom complet), types nommés comme la page, durée 60 / 90', async () => {
     monter()
-    expect(await screen.findByRole('option', { name: 'Youssef Technicien' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: 'Technicien Test' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Commercial assigné')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Technicien')).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Résidentiel · toiture' })).toBeInTheDocument()
@@ -191,17 +201,17 @@ describe('AVIS333 PlanifierVisiteModal — formulaire unique', () => {
   it('4 conflits dont un doublon : un seul avertissement, chaque conflit une fois avec son créneau', async () => {
     const c = (id, nom, d, f) => ({ id, lead_nom: nom, debut: `2026-12-10T${d}:00+01:00`, fin: `2026-12-10T${f}:00+01:00` })
     crmApi.planifierVisiteLead.mockResolvedValue({
-      data: { visite: { id: 2 }, conflits: [c(1, 'Leila Chraibi', '15:00', '16:00'), c(1, 'Leila Chraibi', '15:00', '16:00'), c(2, 'A B', '15:30', '16:30'), c(3, 'C D', '14:30', '15:30')] },
+      data: { visite: { id: 2 }, conflits: [c(1, 'Compte A', '15:00', '16:00'), c(1, 'Compte A', '15:00', '16:00'), c(2, 'A B', '15:30', '16:30'), c(3, 'C D', '14:30', '15:30')] },
     })
     monter()
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Youssef Technicien' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Technicien Test' })).toBeInTheDocument())
     fireEvent.change(screen.getByLabelText(/Date prévue/), { target: { value: '2026-12-10' } })
     fireEvent.change(screen.getByLabelText('Heure de début'), { target: { value: '15:00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
     await waitFor(() => expect(toastWarning).toHaveBeenCalledTimes(1))
     const phrase = toastWarning.mock.calls[0][0]
-    expect(phrase).toContain('Leila Chraibi 15:00–16:00')
-    expect(phrase.match(/Leila Chraibi/g)).toHaveLength(1)
+    expect(phrase).toContain('Compte A 15:00–16:00')
+    expect(phrase.match(/Compte A/g)).toHaveLength(1)
     expect(phrase).toContain('A B 15:30–16:30')
   })
 })
@@ -210,7 +220,7 @@ describe('VISCAD3 PlanifierVisiteModal', () => {
   it('charge les commerciaux assignables à l\'ouverture (même source que le sélecteur Responsable)', async () => {
     monter()
     await waitFor(() => expect(crmApi.getAssignableUsers).toHaveBeenCalled())
-    expect(await screen.findByRole('option', { name: 'Youssef Technicien' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: 'Technicien Test' })).toBeInTheDocument()
   })
 
   it('succès : appelle planifierVisiteLead avec le payload EXACT, toast, ferme, rappelle onPlanifie', async () => {
@@ -222,7 +232,7 @@ describe('VISCAD3 PlanifierVisiteModal', () => {
     // réinitialise à l'ouverture (`queueMicrotask`, voir le composant) : saisir
     // puis attendre effacerait la date au moment même où ce `await` la laisse
     // s'exécuter.
-    await waitFor(() => expect(screen.getByRole('option', { name: 'Youssef Technicien' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Technicien Test' })).toBeInTheDocument())
     fireEvent.change(screen.getByLabelText(/Date prévue/), { target: { value: '2026-09-20' } })
     fireEvent.change(screen.getByLabelText('Technicien'), { target: { value: '7' } })
     fireEvent.change(screen.getByLabelText('Note (optionnelle)'), { target: { value: 'Toit difficile d’accès' } })

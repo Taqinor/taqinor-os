@@ -37,8 +37,8 @@ export default function PanneauReporter({
       </div>
       <p className="text-xs text-muted-foreground" data-testid="suite-report">
         {modeReport === 'veille'
-          ? 'La cadence se tait jusqu’à cette date et reprend à cette même touche — aucune relance ne part d’ici là. Au-delà d’un mois, elle bascule en réveil daté.'
-          : 'Cette touche est déplacée à la date choisie.'}
+          ? 'Le suivi se tait jusqu’à cette date et reprend à cette même étape — aucune relance ne part d’ici là. Au-delà d’un mois, elle bascule en réveil daté.'
+          : 'Cette étape est déplacée à la date choisie.'}
       </p>
       {veilleProposee && !reportMode && (
         <p className="text-xs text-warning" data-testid="veille-proposee">

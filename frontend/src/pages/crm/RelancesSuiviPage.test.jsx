@@ -43,9 +43,15 @@ import api from '../../api/axios'
 import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import { suivreLeJour } from '../../features/crm/relances/datesSuivi'
 
+// L5S-245 — la carte « prise en main » lit `api` en direct, hors du mock de `crmApi` :
+// réponse neutre (non accordée, aucune fiche d'exemple), aucun réseau réel.
 beforeEach(() => {
   isAdminOrResponsableMock.mockReturnValue(false)
   crmApi.getRelanceEtapesSuivi.mockResolvedValue(reponseContrat('crm', 'relance_etapes_suivi'))
+  vi.spyOn(api, 'get').mockImplementation((url) => Promise.resolve({
+    data: url.includes('fiche-exemple')
+      ? { fiche: null } : exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_non_accorde'),
+  }))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
 
@@ -426,7 +432,7 @@ describe('RelancesEquipePanel (SUIVI-ÉQUIPE)', () => {
     // La légende dit le MOT ; la frise a son tableau équivalent (ChartFrame).
     expect(screen.getByTestId('equipe-legende-commercial')).toHaveTextContent('Toujours en retard')
     expect(screen.getByTestId('equipe-legende-jours')).toHaveTextContent('Ouvertes, pas encore en retard')
-    expect(screen.getByText(`Touches dues jour par jour sur ${DONNEES_EQUIPE.periode_jours} jours`))
+    expect(screen.getByText(`Étapes dues jour par jour sur ${DONNEES_EQUIPE.periode_jours} jours`))
       .toBeInTheDocument()
   })
 
@@ -545,9 +551,9 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     expect(await screen.findByTestId('suivi-pas-a-jour'))
       .toHaveTextContent(/Liste non rafraîchie/)
     expect(screen.getByTestId('suivi-pas-a-jour'))
-      .toHaveTextContent(`Les touches affichées sont à jour à ${heureReussie} ;`)
+      .toHaveTextContent(`Les étapes affichées sont à jour à ${heureReussie} ;`)
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
-    expect(screen.queryByText('Les touches de la période n’ont pas pu être chargées.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Les étapes de la période n’ont pas pu être chargées.')).not.toBeInTheDocument()
 
     // « Réessayer » relit la période EN PLACE ; au succès, l'avis disparaît.
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
@@ -562,7 +568,7 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     crmApi.getRelanceEtapesSuivi.mockRejectedValueOnce(new Error('Network Error'))
     mount()
     expect(await screen.findByRole('alert'))
-      .toHaveTextContent('Les touches de la période n’ont pas pu être chargées.')
+      .toHaveTextContent('Les étapes de la période n’ont pas pu être chargées.')
     expect(screen.queryByTestId('suivi-pas-a-jour')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findAllByTestId('relance-etape-row')).not.toHaveLength(0)
@@ -696,7 +702,8 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
   }
   beforeEach(() => { sessionStorage.clear(); crmApi.getRelanceEtapesSuivi.mockResolvedValue(file()) })
-  afterEach(() => { lecture.mockRestore(); post.mockRestore() })
+  // Démonter d'abord : une relecture tardive ne doit pas retomber sur le vrai `api.get` rendu.
+  afterEach(() => { cleanup(); lecture.mockRestore(); post.mockRestore() })
 
   it('ouvrir la file par le menu ou l’adresse coche le geste : une écriture, puis une relecture', async () => {
     window.dispatchEvent(new Event('taqinor:auth-logout')) // une nouvelle session
@@ -729,7 +736,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     crmApi.aToucheExempleAFaire.mockImplementation(({ date_debut }) =>
       Promise.resolve(date_debut > aujourdhui && aVenir))
     mount()
-    await screen.findByText('Aucune touche sur cette période.')
+    await screen.findByText('Aucune étape sur cette période.')
     const detail = { montrer: vi.fn(), sinon: vi.fn() }
     const demande = new CustomEvent('relances:montrer-exemple', { cancelable: true, detail })
     expect(window.dispatchEvent(demande)).toBe(false)
@@ -1005,7 +1012,7 @@ describe('la ligne dans le suivi — ce qui se lit et les gestes offerts', () =>
     await ouvrirSuivi()
     expect(gestes(APPEL_J)).toEqual(
       ['Script d’appel', 'Appeler', 'WhatsApp', 'Reporter', 'Pièce reçue', 'Sauter', 'Fait'])
-    expect(within(controles(APPEL_J)).getByRole('button', { name: 'Arrêter la cadence' })).toBeInTheDocument()
+    expect(within(controles(APPEL_J)).getByRole('button', { name: 'Arrêter le suivi' })).toBeInTheDocument()
   })
 
   it('un message', async () => {
@@ -1024,7 +1031,7 @@ describe('la ligne dans le suivi — ce qui se lit et les gestes offerts', () =>
     expect(gestes(FAITE)).toEqual([])
     const bloc = within(controles(FAITE))
     expect(bloc.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
-    expect(bloc.queryByRole('button', { name: 'Arrêter la cadence' })).toBeNull()
+    expect(bloc.queryByRole('button', { name: 'Arrêter le suivi' })).toBeNull()
   })
 
   it('une étape future : ni « Fait » ni « Sauter »', async () => {
@@ -1105,7 +1112,7 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
   it('« Arrêter la cadence » envoie le lead et le motif', async () => {
     await ouvrirSuivi()
     const bloc = within(controles(APPEL_J))
-    fireEvent.click(bloc.getByRole('button', { name: 'Arrêter la cadence' }))
+    fireEvent.click(bloc.getByRole('button', { name: 'Arrêter le suivi' }))
     fireEvent.change(screen.getByTestId('cad50-arreter-motif'), { target: { value: 'Client injoignable' } })
     fireEvent.click(bloc.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.arreterCadence)
@@ -1405,7 +1412,7 @@ describe('RelancesSuiviPage — une réponse tardive après « Réessayer »', (
   it('la réponse de l’ancienne fenêtre, arrivée après « Demain », est ignorée', async () => {
     crmApi.getRelanceEtapesSuivi.mockRejectedValue(new Error('panne'))
     mount()
-    await screen.findByText('Les touches de la période n’ont pas pu être chargées.')
+    await screen.findByText('Les étapes de la période n’ont pas pu être chargées.')
     let servirAncienne
     crmApi.getRelanceEtapesSuivi.mockReturnValueOnce(
       new Promise((resolve) => { servirAncienne = resolve }))
@@ -1417,5 +1424,43 @@ describe('RelancesSuiviPage — une réponse tardive après « Réessayer »', (
     await act(async () => { servirAncienne({ data: { ...DONNEES, results: [] } }) })
 
     expect(rangee(FUTURE)).toBeDefined()
+  })
+})
+
+describe('RelancesSuiviPage — L5S-228 (date du jour, une seule mention de retard)', () => {
+  it('écrit le jour en minuscules, avec l’année au-delà de 30 jours, et « En retard » une seule fois', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T10:00:00Z'))
+    const ligne = (id, due_date) => ({
+      ...ETAPES[0], id, due_date, due_at: `${due_date}T09:00:00Z`, statut: 'a_faire', overdue: true,
+    })
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: { ...DONNEES, results: [ligne(901, '2026-11-26'), ligne(902, '2026-12-24')] },
+    })
+    mount()
+    activerOnglet('7 derniers jours')
+    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+
+    const jours = screen.getAllByRole('heading', { level: 3, name: /^jeudi /i })
+    expect(jours.map((h) => h.textContent)).toEqual(['jeudi 26 novembre 2026', 'jeudi 24 décembre'])
+    expect(jours[0]).not.toHaveClass('capitalize')
+    for (const row of screen.getAllByTestId('relance-etape-row')) {
+      expect(within(row).getAllByText(/En retard/).map((n) => n.textContent)).toEqual(['En retard'])
+      expect(row).not.toHaveTextContent('maintenant')
+    }
+  })
+})
+
+describe('RelancesSuiviPage — aucun appel réseau réel', () => {
+  it('monter la page et lire ses lignes n’envoie aucune requête', async () => {
+    const envoi = vi.spyOn(XMLHttpRequest.prototype, 'send')
+    try {
+      mount()
+      activerOnglet('7 derniers jours')
+      await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+      // axios n'envoie qu'après ses intercepteurs : on laisse ce tour passer.
+      await act(() => new Promise((resolve) => { setTimeout(resolve, 50) }))
+      expect(envoi).not.toHaveBeenCalled()
+    } finally { envoi.mockRestore() }
   })
 })
