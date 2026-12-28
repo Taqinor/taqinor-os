@@ -11,10 +11,11 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const LIST_VIEW = readFileSync(join(HERE, 'views', 'ListView.jsx'), 'utf8')
+const LIST_VIEW = readFileSync(join(HERE, 'views', 'useGestesTableau.js'), 'utf8')
 // L'écran des leads vit dans la page et les hooks qu'elle assemble.
 const LEADS_PAGE = ['LeadsPage.jsx', 'useActionsMasse.js', 'useGestesLead.js']
-  .map((f) => readFileSync(join(HERE, f), 'utf8')).join('\n')
+  .map((f) => readFileSync(join(HERE, f), 'utf8')).join('
+')
 const STOCK_LIST = readFileSync(
   join(HERE, '..', '..', 'stock', 'StockList.jsx'), 'utf8',
 )
