@@ -1,6 +1,6 @@
 À JUGER : tête de la branche. Suites entières ventes et calepinage finies sur 10591a2fdb : 22 550 tests, 6 rouges, tous propres à mon installation. Les tâches faites depuis (N1, E1, E2) ne sont couvertes que par leurs modules (voir « Contrôle »)
 
-**Pour exclure de l'assemblage la correction des pans de même nom : ne pas prendre `7dd43470e3` ni `369fa48f20`** (sa suite d'une ligne). Tout le reste de la branche s'en passe. Le dernier commit qui les précède est `e3f864c21b` ; après eux, il n'y a que le retrait d'un essai en double (`e5aca9ed46`) et ce rapport.
+**Nouveau depuis votre dernier assemblage (`e3f864c21b`), à prendre** : `e5aca9ed46` (essai en double retiré), `f2f4ca5eb1` (G1), `fdc8acfd76` (G2), `e940cd4f39` (ACAL890) et les commits de ce rapport. **À laisser dehors** : `7dd43470e3` et `369fa48f20`, le correctif des pans de même nom. Rejoués sans eux sur `e3f864c21b`, les quatre premiers s'appliquent sans conflit.
 
 **À jouer en production dès la fusion, avant de décider** : `python manage.py compter_pans_meme_nom --company-id <id> > pans_meme_nom.csv`. Lecture seule. Elle interroge PVGIS pour les seuls dossiers touchés.
 
@@ -16,6 +16,49 @@ Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Au
 - F1, seulement si le correctif est pris : la production d'un dossier à deux pans de même nom change (test : 61,4 devient 107,5 kWh). Sa simulation passe « périmée » et se refait. Un devis envoyé garde ses chiffres rangés, mais je ne l'ai pas prouvé dossier par dossier : c'est ce que la liste doit montrer.
 
 **À faire une fois après la mise en ligne** (détail : `docs/audits/l5-calepinage/lot93/apres-deploiement.md`) : `juger_simulations_rangees --company-id <id>` (à blanc), puis `--appliquer`. Sans elle, la liste garde ses anciens verdicts jusqu'à la passe de nuit de 3 h 40 (P1).
+
+## G1 à G3 (fiches du relecteur à l'écran)
+
+**G1, ACAL2173 : corrigé (f2f4ca5eb1).**
+
+- **Cause des 8 dossiers à jour dits « à refaire »** : la liste compare aussi trois valeurs rangées (nombre de panneaux, kWc, empreinte de pose). Cette comparaison l'emportait sur le verdict complet, pourtant rangé « à jour » à l'ouverture.
+- **Maintenant** : le verdict rangé l'emporte tant que rien n'a été écrit depuis. Une pose redessinée, une saisie, un réglage ou une version du calcul changés après lui rendent toujours la ligne périmée. Aucun calcul de plus à la lecture de la liste.
+- **Test** : `test_calx390_budgets_requetes.py::…test_lot93_liste_et_resultat_rendent_le_meme_verdict`. Six dossiers ouverts puis relus dans la liste : intact, autre kWc, autre nombre de panneaux, autre empreinte de pose, autre version, autre empreinte ; puis deux écritures après le verdict. Rouge d'abord sur deux des trois comparaisons (panneaux, empreinte de pose). Le cas « autre kWc » était déjà vert dans l'essai : il ne prouve pas le défaut.
+- **Limite** : la fiche ne dit pas laquelle des trois valeurs diffère sur vos 8 dossiers, et je n'ai pas ces dossiers. À revoir à l'écran sur 743 et 907.
+
+**Les 67 périmés dits bons : cause non trouvée, une hypothèse.** Ils portent tous un numéro ≤ 515. La commande commence par le plus petit numéro ; interrompue, elle aurait laissé les plus GRANDS. La passe en file, elle, reprend après le dernier dossier vu : c'est ce qu'on verrait si elle en était à 515 du tour précédent et n'avait pas fini le nouveau quand la liste a été lue. Une ligne jamais jugée dit « non vérifiée » avec sa date, jamais « à jour ».
+
+À faire pour trancher, sur la copie : relancer `juger_simulations_rangees --company-id <id>` sans `--appliquer`. Elle doit annoncer 0 verdict à ranger. Si elle en liste, ou si son journal dit « non jugée », envoyez-moi ces numéros.
+
+**G2, ACAL1612 : corrigé (fdc8acfd76).** À plusieurs pans, la bande dit la raison servie : « Production sur la durée : la fiche du module ne porte pas sa dégradation. »
+
+- L'autre point de la fiche est corrigé aussi : « Année 1 : — » devient la production du pan ouvert (« Année 1 ~5 109 kWh/an (simulation) »).
+- Si la fiche du module porte sa dégradation, la projection est celle du site entier ; la phrase le dit : « Dans la durée, tous les pans : Année 25… ». Ce texte est de moi.
+- Test : `affichageErp.kwcSimulation.test.ts`, « G2 (ACAL1612) », rouge sans chacune des deux corrections. Non vu à l'écran.
+
+**G3, ACAL1720** : texte proposé plus bas, dans un commit à part. Le plan n'est pas touché.
+
+## ACAL890 et ACAL1219, clause par clause
+
+**ACAL890 : cochable sur les tests**, sauf la « preuve en direct » de la mention BLOCKED (due à ACAL1031), qui est à vous de lever.
+
+| Clause du plan | Preuve |
+|---|---|
+| « Mesurer UNE fois la fluidité de l'atelier à trois tailles (2 000, 5 000, 10 000 modules) et committer la limite mesurée » | `layoutEditor.test.ts`, « la limite du produit est lue du fichier de mesure daté » : les trois tailles ont leurs passes dans `calepinage-perf.limite.json` (e940cd4f39) |
+| « fini quand la limite est un nombre lu d'un fichier daté » | même test : la limite du produit égale `limite_modules`, le fichier porte une date et un commit |
+| « et non tapé » | même test : la limite est la plus grande taille mesurée sous le seuil de 500 ms (5 000). Un nombre retouché le fait rougir |
+| « hors `CAL_PERF_ECRIRE` la spec échoue si une taille déjà mesurée devient plus lente (INP) que sa trace committée » (« Then ») | `calepinage-perf.spec.js`, « ACAL890: trois tailles » : lu, **pas rejoué** ici |
+
+À savoir : la mesure du 27/12 vient d'un conteneur sans carte graphique, comme le dit le fichier.
+
+**ACAL1219 : cochable sur les tests** ; la mention BLOCKED « sans objet » est à retirer. Mon essai faisait double avec celui du lot 90, je l'ai retiré.
+
+| Clause du plan | Preuve |
+|---|---|
+| « fini quand le recalage de la facture est dit à l'écran du générateur » | `DevisGeneratorPaybackMoteur.test.jsx`, « ACAL1219 » : 900 MAD, la carte dit 831,61 MAD ; hors saut, rien. Rejoué vert |
+| « et que le PDF n'en imprime rien (D-AMOT-12) » | `test_dimensionnement_exemples.py::…test_lot90_acal1219_le_pdf_ne_dit_rien_d_une_facture_recalee` : ni le mot, ni les deux montants. Rejoué vert. Il couvre le document résidentiel complet, pas le format une page |
+
+Le titre et le « Given / Then » de la tâche demandent encore l'inverse (une ligne au PDF) : à réécrire si vous cochez.
 
 ## Critique du lot 93 : C1, C2 et les trois points optionnels
 
@@ -69,8 +112,8 @@ Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Au
 
 | Tâche | Réponse |
 |---|---|
-| ACAL890 | **Oui, écrit** (924be9016f) : `layoutEditor.test.ts`, « la limite du produit est lue du fichier de mesure daté » vérifie aussi la date, le commit, et que 5 000 est la plus grande taille mesurée sous 500 ms |
-| ACAL1219 | **Oui, déjà là.** La tâche est dans `PLAN_AUDIT_MOTEUR.md`. Écran : `DevisGeneratorPaybackMoteur.test.jsx`, « ACAL1219 ». PDF : `test_dimensionnement_exemples.py::…test_lot90_acal1219_le_pdf_ne_dit_rien_d_une_facture_recalee`, rejoué vert |
+| ACAL890 | **Oui, écrit** (924be9016f, e940cd4f39). Clause par clause plus haut |
+| ACAL1219 | **Oui, déjà là** (la tâche est dans `PLAN_AUDIT_MOTEUR.md`). Clause par clause plus haut |
 | ACAL2060 (code) | **Oui, déjà là** : `InstantRetraitCoupuresTests` (posé une seule fois) et `test_annexe_avant_et_apres_la_pose_de_l_instant_reel` (aucune date dans le code), rejoués verts. Le comptage en production reste à montrer |
 | ACAL1426 | Non : il faut les 8 images de référence, faites sur la machine de la CI. Elles n'existent pas dans le dépôt |
 | ACAL384 | Non : mêmes images, à relire à l'œil |
