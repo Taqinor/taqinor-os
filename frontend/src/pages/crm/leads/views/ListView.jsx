@@ -2,7 +2,7 @@
 // Les étapes viennent EXCLUSIVEMENT de features/crm/stages (miroir de
 // STAGES.py) : aucune liste d'étapes n'est déclarée ici.
 import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState, memo } from 'react'
-import { MoreHorizontal, PhoneCall, MessageCircle, MessageCircleOff, List } from 'lucide-react'
+import { List } from 'lucide-react'
 import { useDispatch } from 'react-redux'
 import { EmptyState } from '../../../../ui'
 import { useIsAdmin } from '../../../../hooks/useHasPermission'
@@ -14,55 +14,24 @@ import { useConfirmDialog } from '../../../../ui/confirm'
 // jamais le commit différé qui perd l'écriture au démontage d'un board.
 import { mutateWithUndo } from '../../../../lib/mutateWithUndo'
 import {
-  PIPELINE_STAGES,
-  STAGE_LABELS,
-  PRIORITE_LABELS,
-  PRIORITE_STARS,
-  estOppose,
-  RAISON_WHATSAPP_OPPOSE,
   isPerdu,
-  isSortieSigne,
-  isStageMoveBackward,
-  tagList,
-  tagColor,
   // LB20 — option « Par étape » : MÊME agrégation que le kanban (count +
   // totalDevis par étape) pour que les deux vues affichent toujours les
   // mêmes nombres.
   groupLeadsByStage,
   // Ordre fondateur 2026-09-01 — tri global partagé kanban/liste.
   LEAD_SORTERS,
-  COLD_STAGE,
   CONVERSION_STAGE,
 } from '../../../../features/crm/stages'
 import useCanaux from '../../../../features/crm/useCanaux'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question qu'au board avant un recul.
 import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
 import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
-import { formatDate } from '../../../../lib/format'
-// CRX36 — telHref/waHref étaient recopiés À L'IDENTIQUE ici alors que
-// `lib/contactLinks` (VX108) les porte déjà pour tout écran affichant un
-// numéro : deux copies d'une même règle de nettoyage finissent toujours
-// par diverger.
-import { telHref, waHref } from '../../../../lib/contactLinks'
-import AssigneePicker from '../../../../components/AssigneePicker'
-import InlineEdit from '../../../../components/InlineEdit'
-import ExternalLink from '../../../../ui/ExternalLink'
 import LeadInsightsDialog from '../LeadInsightsDialog'
-// VX24 — ScoreBadge extrait vers features/crm (réutilisé par LeadCard/LeadSummaryBar).
-import ScoreBadge from '../../../../features/crm/ScoreBadge'
 // VX87 — nudge post-appel « Appel terminé — noter le résultat ? ».
 import CallLogPopover, { useCallEndedNudge } from '../../../../features/crm/CallLogPopover'
-import PerduPopover from '../PerduPopover'
-import { isSigneIntercept } from '../signeIntercept'
 import { allVisibleSelected } from '../../../../features/crm/bulk'
-import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
-import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
-import {
-  Button, Checkbox, HelpTip, IconButton, StatusPill, Segmented,
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
-  DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
-  Popover, PopoverTrigger, PopoverContent,
-} from '../../../../ui'
+import { Checkbox, StatusPill, Segmented } from '../../../../ui'
 import { formatMAD } from '../../../../lib/format'
 // LB19 — choix de colonnes persisté : import DIRECT de deux pièces du
 // moteur ui/datatable (blueprint D4, zéro fork) — `useColumnPrefs`
@@ -74,6 +43,9 @@ import { useColumnPrefs } from '../../../../ui/datatable/useColumnPrefs'
 import { ColumnManager, columnStateReducer, initColumnState } from '../../../../ui/datatable'
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 import { ecrireStockage, retirerStockage } from '../../../../lib/stockageBestEffort.js'
+import { LIST_COLUMNS, SORTERS } from './colonnesLeads'
+import { CelluleTexte } from './LigneLead'
+import { fullName } from './outilsLigneLead'
 
 // LB32 — dédup : hook CANONIQUE `useIsMobile` (ui/ResponsiveDialog, déjà
 // adopté par LeadsPage.jsx/LeadWorkspace) au lieu d'une copie locale
@@ -98,55 +70,6 @@ const CHAMPS_UNDO = {
   tags: { kind: 'lead_tags', message: 'Étiquettes modifiées.' },
   relance_date: { kind: 'lead_relance', message: 'Relance modifiée.' },
 }
-
-// Options des sélecteurs d'édition en place (libellés FR depuis stages.js).
-// LB4 — options d'étape calculées PAR LIGNE (dépendent de l'étape courante du
-// lead, pas une liste plate partagée) — le chemin clavier/souris de la liste
-// obtient la MÊME réponse que le drag kanban (bug #8).
-// ORDRE FONDATEUR 2026-08-01 — les options ARRIÈRE ne sont plus grisées :
-// reculer est légitime, sous confirmation (voir `onSave` de la cellule Stade).
-// Reste grisée la seule option qui ne veut rien dire : l'étape COURANTE.
-// L'invariant du bug #8 tient toujours — les trois surfaces (drag, StageMover,
-// liste) composent les deux mêmes prédicats de stages.js, aucune ne redérive
-// un rang de funnel localement.
-const stageOptionsFor = (currentStage) => PIPELINE_STAGES.map((s) => ({
-  value: s,
-  label: STAGE_LABELS[s] ?? s,
-  disabled: s === currentStage,
-}))
-const PRIORITE_OPTIONS = [
-  { value: 'basse', label: PRIORITE_LABELS.basse },
-  { value: 'normale', label: PRIORITE_LABELS.normale },
-  { value: 'haute', label: PRIORITE_LABELS.haute },
-]
-
-// LB18 — modèle de colonnes déclaré UNE fois : alimente le `<colgroup>`
-// (largeurs fixes — l'édition inline ne fait plus danser les colonnes
-// voisines, P3 #14) puis, LB19, `useColumnPrefs`/`ColumnManager` (moteur
-// ui/datatable, import direct — blueprint D4, zéro fork). `hideable: false`
-// = colonnes cœur jamais proposées au choix (Lead/Stade/Relance/Actions) ;
-// les autres reprennent EXACTEMENT l'ensemble qui portait `.m-hide` (repli
-// responsive existant) — la visibilité PAR DÉFAUT du modèle est donc
-// identique au rendu desktop actuel (toutes visibles).
-const LIST_COLUMNS = [
-  { id: 'lead', header: 'Lead', width: 220, hideable: false },
-  { id: 'stage', header: 'Stade', width: 150, hideable: false },
-  { id: 'score', header: 'Score', width: 90 },
-  { id: 'telephone', header: 'Téléphone', width: 150 },
-  { id: 'ville', header: 'Ville', width: 110 },
-  { id: 'facture', header: 'Facture', width: 110 },
-  { id: 'canal', header: 'Canal', width: 140 },
-  { id: 'owner', header: 'Responsable', width: 150 },
-  { id: 'priorite', header: 'Priorité', width: 90 },
-  { id: 'relance', header: 'Relance', width: 120, hideable: false },
-  { id: 'next_activity', header: 'Prochaine activité', width: 190 },
-  { id: 'tags', header: 'Tags', width: 160 },
-  { id: 'actions', header: 'Actions', width: 190, hideable: false },
-]
-
-// Priorité : haute > normale > basse (ordre croissant = haute d'abord).
-const PRIO_RANK = { haute: 0, normale: 1, basse: 2 }
-
 // LB20 — option d'affichage « Plat / Par étape » + repli des groupes :
 // persistés en localStorage, MÊME patron try/catch que VX240(e)
 // (LeadExpressModal.jsx lireLastCanal/ecrireLastCanal) — jamais bloquant si
@@ -191,33 +114,6 @@ const lireTri = () => {
   return tri && (tri.key === null || tri.key in SORTERS) ? tri : { key: null, dir: 'asc' }
 }
 
-const fullName = (l) => `${l.nom ?? ''} ${l.prenom ?? ''}`.trim()
-
-// QX25 — la colonne Téléphone est masquée sur mobile (`m-hide`, ≤768px) sans
-// aucun repli tap-to-call : on pose des icônes compactes tel:/wa.me dans la
-// cellule « Lead » (jamais masquée) pour que le mobile reste appelable.
-
-// Comparateurs ascendants par colonne triable.
-const SORTERS = {
-  lead: (a, b) => fullName(a).localeCompare(fullName(b), 'fr'),
-  stage: (a, b) =>
-    PIPELINE_STAGES.indexOf(a.stage) - PIPELINE_STAGES.indexOf(b.stage),
-  canal: (a, b, canaux) =>
-    (canaux[a.canal] ?? '').localeCompare(canaux[b.canal] ?? '', 'fr'),
-  owner: (a, b) =>
-    (a.owner_nom ?? '').localeCompare(b.owner_nom ?? '', 'fr'),
-  priorite: (a, b) =>
-    (PRIO_RANK[a.priorite] ?? 1) - (PRIO_RANK[b.priorite] ?? 1),
-  relance: (a, b) =>
-    String(a.relance_date).localeCompare(String(b.relance_date)),
-  ville: (a, b) => (a.ville ?? '').localeCompare(b.ville ?? '', 'fr'),
-  telephone: (a, b) =>
-    (a.telephone ?? '').localeCompare(b.telephone ?? '', 'fr'),
-  score: (a, b) => (a.score ?? 0) - (b.score ?? 0),
-}
-
-// VX24 — ScoreBadge (+ SCORE_COLORS) déménagé vers features/crm/ScoreBadge.jsx.
-// VX221 — le tooltip « pourquoi ce score » (score_reasons) y est intégré.
 
 const todayISO = () => {
   const d = new Date()
@@ -258,17 +154,19 @@ function SortableTh({ col, label, sort, onSort, className, help }) {
 const ListRow = memo(function ListRow({
   lead, checked, onToggleSelect, onOpenLead, armCallNudgeFor, onInlineSave,
   users, onReassign, onAutoQuote, canDelete, busy, onRestore, onArchive,
-  onDelete, isMobile, onOpenInsights, today, hiddenCols = {},
+  onDelete, isMobile, onOpenInsights, today, colonnes,
   onMarkPerdu, repere, canalLibelle,
 }) {
   const perdu = isPerdu(lead)
-  const stars = PRIORITE_STARS[lead.priorite] ?? 1
-  const tags = tagList(lead)
   // Ordre fondateur 2026-08-01 — question partagée avec le board avant tout
-  // recul d'étape (cellule Stade plus bas).
+  // recul d'étape (cellule Stade).
   const confirmerRecul = useConfirmerRecul()
   const { demanderRaisonFroid, dialogueRaisonFroid } = useRaisonFroid()
-  const enRetard = lead.relance_date && lead.relance_date < today
+  const ligne = {
+    lead, perdu, onOpenLead, armCallNudgeFor, onInlineSave, users, onReassign, onAutoQuote,
+    canDelete, busy, onRestore, onArchive, onDelete, isMobile, onOpenInsights, today,
+    onMarkPerdu, canalLibelle, confirmerRecul, demanderRaisonFroid, dialogueRaisonFroid,
+  }
   // LB21 — ligne ouvrable au clavier (recon-05 a11y #5 : onClick sur <tr>,
   // aucun tabIndex/role/onKeyDown). Enter/Espace ouvrent la fiche SEULEMENT
   // quand la touche vient de la ligne elle-même — JAMAIS d'un contrôle
@@ -301,353 +199,10 @@ const ListRow = memo(function ListRow({
           />
         </td>
       )}
-      {/* APX5 — LA VUE LA PLUS DENSE : UNE ligne par lead. La cellule Lead
-          empilait jusqu'à 3 lignes (nom / société / icônes de contact, +1 si
-          archivé) → 33-65 px par ligne. Elle devient une rangée : nom · société
-          en clair, icônes tel/WhatsApp poussées à droite, « Archivé » condensé
-          en pastille (le détail « par X le Y » vit dans son infobulle, il n'est
-          pas perdu). La hauteur de ligne, elle, est pilotée par le MÊME système
-          de densité que le reste de l'ERP (`--row-py`, index.css). */}
-      <td data-label="Lead" className="lv-sticky-name">
-        <div className="lv-lead-cell">
-          {/* LB21 — le nom devient un vrai élément interactif sémantique
-              (blueprint D4) : un <button> dédié, découvrable au clavier/AT
-              indépendamment du reste de la ligne (stopPropagation évite le
-              double déclenchement via le onClick de <tr>). */}
-          <button
-            type="button"
-            className="lv-lead-name"
-            onClick={(e) => { e.stopPropagation(); onOpenLead(lead) }}
-          >
-            {fullName(lead) || '—'}
-            {perdu && <span className="lv-badge-perdu">Perdu</span>}
-          </button>
-          {lead.societe ? (
-            <span className="lv-lead-societe" title={lead.societe}>{lead.societe}</span>
-          ) : null}
-          {/* VX243(a) — confiance au niveau du DOSSIER : QUI a archivé et QUAND
-              (archived_by/at étaient capturés serveur mais jamais rendus).
-              APX5 : condensé en pastille, le détail passe dans l'infobulle —
-              l'information reste, elle ne prend plus une ligne entière. */}
-          {lead.is_archived && (lead.archived_by_nom || lead.archived_at) && (
-            <span
-              className="lv-lead-archived-by"
-              title={`Archivé${lead.archived_by_nom ? ` par ${lead.archived_by_nom}` : ''}${lead.archived_at ? ` le ${formatDate(lead.archived_at)}` : ''}`}
-            >
-              Archivé
-            </span>
-          )}
-          {/* QX25 — repli tap-to-call mobile : la colonne Téléphone
-              (m-hide) disparaît sous 768px, ces icônes compactes
-              restent visibles dans la cellule Lead (jamais masquée).
-              APX5 : poussées à DROITE de la cellule (marge auto par la
-              feuille de style), plus empilées sous le nom. */}
-          {(telHref(lead.telephone) || waHref(lead.whatsapp)) && (
-            <span className="lv-lead-contact" onClick={(e) => e.stopPropagation()}>
-              {telHref(lead.telephone) && (
-                <a href={telHref(lead.telephone)} title="Appeler"
-                   aria-label={`Appeler ${fullName(lead) || 'ce lead'}`}
-                   className="text-muted-foreground hover:text-foreground"
-                   onClick={() => armCallNudgeFor(lead)}>
-                  <PhoneCall className="size-3.5" aria-hidden="true" />
-                </a>
-              )}
-              {estOppose(lead) && (
-                <span role="img" className="text-muted-foreground"
-                      title={RAISON_WHATSAPP_OPPOSE} aria-label={RAISON_WHATSAPP_OPPOSE}>
-                  <MessageCircleOff className="size-3.5" aria-hidden="true" />
-                </span>
-              )}
-              {!estOppose(lead) && waHref(lead.whatsapp) && (
-                <ExternalLink href={waHref(lead.whatsapp)}
-                   title="Ouvrir WhatsApp" aria-label={`WhatsApp ${fullName(lead) || 'ce lead'}`}
-                   className="text-muted-foreground hover:text-foreground">
-                  <MessageCircle className="size-3.5" aria-hidden="true" />
-                </ExternalLink>
-              )}
-            </span>
-          )}
-        </div>
-      </td>
-      <td data-label="Stade" onClick={(e) => e.stopPropagation()}>
-        <InlineEdit
-          value={lead.stage}
-          options={stageOptionsFor(lead.stage)}
-          disabled={!onInlineSave}
-          display={(
-            // Pastille d'étape via StatusPill (tons tokenisés depuis
-            // statusTone) — plus aucune palette #hex en dur ici. Le
-            // libellé FR vient de stages.js (miroir STAGES.py).
-            <StatusPill
-              status={lead.stage}
-              label={STAGE_LABELS[lead.stage] ?? lead.stage}
-              className="lv-stage-badge"
-            />
-          )}
-          // Critique Fable LB #2 : « Signé » ouvre SigneDialog via la
-          // sentinelle rejetée (LB3) — l'avaler ICI, sinon InlineEdit peint
-          // un faux « Échec de l'enregistrement » rouge PERSISTANT sur un
-          // chemin de succès (l'affichage suit déjà la prop, rien à annuler).
-          // ORDRE FONDATEUR 2026-08-01 — un recul demande d'abord confirmation
-          // (même question que le board : elle nomme le lead et les deux
-          // étapes), puis emprunte le MÊME chemin d'enregistrement avec le
-          // marqueur. Annulé, aucun PATCH n'est émis et InlineEdit repose la
-          // valeur affichée (elle suit la prop `value`, rien à annuler).
-          onSave={async (v) => {
-            const enArriere = isStageMoveBackward(lead.stage, v)
-            if (enArriere && !(await confirmerRecul(lead, v))) return
-            // Décision fondateur 08/10/2026 — Signé → Froid dés-accepte aussi.
-            if (!enArriere && isSortieSigne(lead.stage, v)
-                && !(await confirmerRecul(lead, v))) return
-            // ACVI9 — le Froid exige une raison : demandée avant le PATCH.
-            const parcRaison = v === COLD_STAGE ? await demanderRaisonFroid(lead) : undefined
-            if (v === COLD_STAGE && !parcRaison) return
-            await onInlineSave(lead, 'stage', v, { confirmeRecul: enArriere, parcRaison })
-              .catch((e) => { if (!isSigneIntercept(e)) throw e })
-          }}
-        />
-        {dialogueRaisonFroid}
-      </td>
-      {!hiddenCols.score && (
-      <td className="m-hide" data-label="Score">
-        <ScoreBadge lead={lead} />
-      </td>
-      )}
-      {!hiddenCols.telephone && (
-      <td className="m-hide" onClick={(e) => e.stopPropagation()}>
-        {lead.telephone ? (
-          <a className="link-blue" href={`tel:${lead.telephone}`}
-             onClick={() => armCallNudgeFor(lead)}>
-            {lead.telephone}
-          </a>
-        ) : '—'}
-      </td>
-      )}
-      {!hiddenCols.ville && <td className="m-hide">{lead.ville || '—'}</td>}
-      {!hiddenCols.facture && (
-      <td className="m-hide" onClick={(e) => e.stopPropagation()}>
-        <InlineEdit
-          value={lead.facture_hiver ?? ''}
-          type="number"
-          disabled={!onInlineSave}
-          placeholder="+ facture"
-          display={lead.facture_hiver != null && lead.facture_hiver !== '' ? (
-            <span>
-              {formatMAD(lead.facture_hiver, { decimals: 0 })}
-            </span>
-          ) : null}
-          onSave={(v) => onInlineSave(lead, 'facture_hiver', v === '' ? null : v)}
-        />
-      </td>
-      )}
-      {!hiddenCols.canal && (
-        <td className="m-hide">{canalLibelle ?? '—'}</td>
-      )}
-      {!hiddenCols.owner && (
-      <td className="m-hide" onClick={(e) => e.stopPropagation()}>
-        <AssigneePicker
-          users={users}
-          value={lead.owner ?? ''}
-          onChange={(id) => onReassign?.(lead, id)}
-          size={22}
-          disabled={!onReassign}
-        />
-      </td>
-      )}
-      {!hiddenCols.priorite && (
-      <td className="m-hide" onClick={(e) => e.stopPropagation()}>
-        <InlineEdit
-          value={lead.priorite ?? 'normale'}
-          options={PRIORITE_OPTIONS}
-          disabled={!onInlineSave}
-          display={(
-            <span
-              className="lv-stars"
-              title={PRIORITE_LABELS[lead.priorite] ?? PRIORITE_LABELS.normale}
-            >
-              <span className={stars >= 1 ? 'lv-star lv-star-on' : 'lv-star'}>★</span>
-              <span className={stars >= 2 ? 'lv-star lv-star-on' : 'lv-star'}>★</span>
-            </span>
-          )}
-          onSave={(v) => onInlineSave(lead, 'priorite', v)}
-        />
-      </td>
-      )}
-      <td data-label="Relance" onClick={(e) => e.stopPropagation()}>
-        <InlineEdit
-          value={lead.relance_date ?? ''}
-          type="date"
-          disabled={!onInlineSave}
-          display={lead.relance_date ? (
-            <span className={enRetard ? 'lv-relance-late' : undefined}>
-              {formatDate(lead.relance_date)}
-            </span>
-          ) : null}
-          onSave={(v) => onInlineSave(lead, 'relance_date', v)}
-        />
-      </td>
-      {!hiddenCols.next_activity && (
-      <td className="m-hide">
-        {lead.next_activity ? (
-          <span
-            className={lead.next_activity.state === 'overdue'
-              ? 'lv-relance-late' : undefined}
-            title={lead.next_activity.summary || undefined}
-          >
-            {formatDate(lead.next_activity.due_date)}
-            {lead.next_activity.summary
-              ? ` · ${lead.next_activity.summary}` : ''}
-          </span>
-        ) : <span className="lv-muted">—</span>}
-      </td>
-      )}
-      {!hiddenCols.tags && (
-      <td className="m-hide" onClick={(e) => e.stopPropagation()}>
-        <InlineEdit
-          value={lead.tags ?? ''}
-          type="text"
-          disabled={!onInlineSave}
-          placeholder="+ tags"
-          display={tags.length ? (
-            <span className="lv-tags">
-              {tags.map((t) => {
-                const c = tagColor(t)
-                return (
-                  <span
-                    key={t}
-                    className="lv-tag"
-                    style={{ background: c.bg, color: c.color }}
-                  >
-                    {t}
-                  </span>
-                )
-              })}
-            </span>
-          ) : null}
-          onSave={(v) => onInlineSave(lead, 'tags', v)}
-        />
-      </td>
-      )}
-      <td data-label="Actions" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        {/* VX223 — « ✗ Perdu » : action à 2 clics toujours visible sur
-            la ligne (pas enfouie dans le menu « ⋯ » mobile — le
-            geste le plus fréquent du quotidien commercial). Absente
-            si déjà perdu. */}
-        {/* LB21(fold) — le mini-flux « Marquer perdu » vit dans le composant
-            PARTAGÉ PerduPopover (LB15) : une seule implémentation carte+liste,
-            état interne (motifs lazy, busy, rejet garde la popover ouverte). */}
-        {!perdu && onMarkPerdu && (
-          <PerduPopover
-            lead={lead}
-            onMarkPerdu={onMarkPerdu}
-            idPrefix="lv"
-            align="start"
-            trigger={(
-              <IconButton label="Marquer perdu" variant="ghost" size="icon" className="size-8">
-                ✗
-              </IconButton>
-            )}
-          />
-        )}
-        {(() => {
-          // Actions de ligne dans l'ordre — partagées entre l'affichage
-          // boutons (desktop) et le menu « ⋯ » (mobile).
-          const releveEau = releveEauRequis(lead.devis_auto) // R11-30 — le moteur refuserait
-          const actions = [
-            {
-              id: 'edit', label: 'Éditer',
-              onClick: () => onOpenLead(lead),
-            },
-            {
-              id: 'parcours', label: 'Parcours',
-              title: 'Points de contact & correspondance client',
-              onClick: () => onOpenInsights(lead),
-            },
-            {
-              id: 'devis', label: '⚡ Devis auto',
-              // ALEA63 — prêt ET catalogue C&I prêt ; motif nommé sinon.
-              disabled: !lead.devis_auto?.pret || Boolean(releveEau) || catalogueCiBloque(lead.devis_auto),
-              title: lead.devis_auto?.pret && !releveEau
-                ? (catalogueCiBloque(lead.devis_auto)
-                  ? raisonCatalogueCi(lead.devis_auto) : 'Devis auto')
-                : (lead.devis_auto?.message ?? releveEau?.message ?? 'Devis auto indisponible'),
-              onClick: () => onAutoQuote(lead),
-            },
-            lead.is_archived
-              ? {
-                id: 'restore', label: 'Restaurer',
-                disabled: busy,
-                onClick: () => onRestore(lead),
-              }
-              : {
-                id: 'archive', label: 'Archiver',
-                disabled: busy,
-                onClick: () => onArchive(lead),
-              },
-          ]
-          if (canDelete) {
-            actions.push({
-              id: 'delete', label: 'Supprimer', destructive: true,
-              disabled: busy,
-              onClick: () => onDelete(lead),
-            })
-          }
-          if (isMobile) {
-            // Mobile : un seul bouton « ⋯ » ouvre le menu d'actions.
-            return (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton
-                    label="Actions du lead"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8"
-                  >
-                    <MoreHorizontal />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                  {actions.map((a) => (
-                    <Fragment key={a.id}>
-                      {a.destructive && <DropdownMenuSeparator />}
-                      <DropdownMenuItem
-                        destructive={a.destructive}
-                        disabled={a.disabled}
-                        onSelect={() => a.onClick()}
-                      >
-                        {a.label}
-                      </DropdownMenuItem>
-                    </Fragment>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )
-          }
-          return (
-            <div className="actions-cell">
-              {actions.map((a) => (
-                <Button
-                  key={a.id}
-                  type="button"
-                  size="sm"
-                  variant={a.destructive
-                    ? 'destructive'
-                    : (a.id === 'devis' ? undefined : 'outline')}
-                  className={a.id === 'devis' ? 'gen-btn-orange' : undefined}
-                  disabled={a.disabled}
-                  title={a.title}
-                  onClick={() => a.onClick()}
-                >
-                  {a.label}
-                </Button>
-              ))}
-            </div>
-          )
-        })()}
-        </div>
-      </td>
+      {colonnes.map((c) => {
+        const Cellule = c.Cellule ?? CelluleTexte
+        return <Cellule key={c.id} {...ligne} texte={c.texte} />
+      })}
     </tr>
   )
 })
@@ -1006,6 +561,11 @@ export default function ListView({
     () => LIST_COLUMNS.filter((c) => !hiddenCols[c.id]),
     [hiddenCols],
   )
+  // Cellules et en-têtes : les colonnes cœur (hideable: false) restent toujours.
+  const colonnesRendues = useMemo(
+    () => LIST_COLUMNS.filter((c) => c.hideable === false || !hiddenCols[c.id]),
+    [hiddenCols],
+  )
   const emptyColSpan = (onToggleSelect ? 1 : 0) + visibleColumns.length
 
   // LB20 — mode « Par étape » : compteur + total MAD via groupLeadsByStage
@@ -1062,7 +622,7 @@ export default function ListView({
         onOpenInsights={setInsightsLead}
         today={today}
         onMarkPerdu={onMarkPerdu}
-        hiddenCols={hiddenCols}
+        colonnes={colonnesRendues}
         canalLibelle={canaux[lead.canal]}
       />
     )
@@ -1108,46 +668,14 @@ export default function ListView({
                 />
               </th>
             )}
-            <SortableTh col="lead" label="Lead" sort={sort} onSort={onSort} className="lv-sticky-name" />
-            <SortableTh col="stage" label="Stade" sort={sort} onSort={onSort} />
-            {!hiddenCols.score && (
-            <SortableTh
-              col="score" label="Score" sort={sort} onSort={onSort} className="m-hide"
-              // VX47 — aide contextuelle : « d'où vient ce chiffre » n'est
-              // expliqué nulle part côté écran (scoring.py reste opaque).
-              help={(
-                <HelpTip label="Aide — score de lead">
-                  Le score (0-100) combine des signaux automatiques : complétude
-                  du profil, montant de facture (budget), canal d'acquisition,
-                  type d'installation, ancienneté du lead et maturité d'achat
-                  déclarée (propriétaire, délai, financement…).
-                  <strong> Chaud</strong> (≥70), <strong>Tiède</strong> (45-69),
-                  <strong> Froid</strong> (&lt;45) — recalculé à chaque mise à
-                  jour du lead.
-                </HelpTip>
-              )}
-            />
-            )}
-            {!hiddenCols.telephone && (
-              <SortableTh col="telephone" label="Téléphone" sort={sort} onSort={onSort} className="m-hide" />
-            )}
-            {!hiddenCols.ville && (
-              <SortableTh col="ville" label="Ville" sort={sort} onSort={onSort} className="m-hide" />
-            )}
-            {!hiddenCols.facture && <th className="m-hide">Facture</th>}
-            {!hiddenCols.canal && (
-              <SortableTh col="canal" label="Canal" sort={sort} onSort={onSort} className="m-hide" />
-            )}
-            {!hiddenCols.owner && (
-              <SortableTh col="owner" label="Responsable" sort={sort} onSort={onSort} className="m-hide" />
-            )}
-            {!hiddenCols.priorite && (
-              <SortableTh col="priorite" label="Priorité" sort={sort} onSort={onSort} className="m-hide" />
-            )}
-            <SortableTh col="relance" label="Relance" sort={sort} onSort={onSort} />
-            {!hiddenCols.next_activity && <th className="m-hide">Prochaine activité</th>}
-            {!hiddenCols.tags && <th className="m-hide">Tags</th>}
-            <th>Actions</th>
+            {colonnesRendues.map((c) => (c.tri ? (
+              <SortableTh
+                key={c.id} col={c.id} label={c.header} sort={sort} onSort={onSort}
+                className={c.classeEntete} help={c.Aide ? <c.Aide /> : undefined}
+              />
+            ) : (
+              <th key={c.id} className={c.classeEntete}>{c.header}</th>
+            )))}
           </tr>
         </thead>
         <tbody>

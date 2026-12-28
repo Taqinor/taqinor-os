@@ -1,0 +1,445 @@
+// Cellules d'une ligne du tableau des leads (colonnes : colonnesLeads.js).
+import { Fragment } from 'react'
+import { MoreHorizontal, PhoneCall, MessageCircle, MessageCircleOff } from 'lucide-react'
+import {
+  STAGE_LABELS,
+  PRIORITE_LABELS,
+  PRIORITE_STARS,
+  estOppose,
+  RAISON_WHATSAPP_OPPOSE,
+  isStageMoveBackward,
+  isSortieSigne,
+  tagList,
+  tagColor,
+  COLD_STAGE,
+} from '../../../../features/crm/stages'
+import { formatDate, formatMAD } from '../../../../lib/format'
+import { telHref, waHref } from '../../../../lib/contactLinks'
+import AssigneePicker from '../../../../components/AssigneePicker'
+import InlineEdit from '../../../../components/InlineEdit'
+import ExternalLink from '../../../../ui/ExternalLink'
+import ScoreBadge from '../../../../features/crm/ScoreBadge'
+import PerduPopover from '../PerduPopover'
+import { isSigneIntercept } from '../signeIntercept'
+import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
+import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
+import {
+  Button, HelpTip, IconButton, StatusPill,
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
+  DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
+} from '../../../../ui'
+import { fullName, stageOptionsFor, PRIORITE_OPTIONS } from './outilsLigneLead'
+
+// APX5 — LA VUE LA PLUS DENSE : UNE ligne par lead. La cellule Lead
+// empilait jusqu'à 3 lignes (nom / société / icônes de contact, +1 si
+// archivé) → 33-65 px par ligne. Elle devient une rangée : nom · société
+// en clair, icônes tel/WhatsApp poussées à droite, « Archivé » condensé
+// en pastille (le détail « par X le Y » vit dans son infobulle, il n'est
+// pas perdu). La hauteur de ligne, elle, est pilotée par le MÊME système
+// de densité que le reste de l'ERP (`--row-py`, index.css).
+// QX25 — la colonne Téléphone est masquée sur mobile (`m-hide`, ≤768px) sans
+// aucun repli tap-to-call : on pose des icônes compactes tel:/wa.me dans la
+// cellule « Lead » (jamais masquée) pour que le mobile reste appelable.
+export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
+  return (
+    <td data-label="Lead" className="lv-sticky-name">
+      <div className="lv-lead-cell">
+        {/* LB21 — le nom devient un vrai élément interactif sémantique
+            (blueprint D4) : un <button> dédié, découvrable au clavier/AT
+            indépendamment du reste de la ligne (stopPropagation évite le
+            double déclenchement via le onClick de <tr>). */}
+        <button
+          type="button"
+          className="lv-lead-name"
+          onClick={(e) => { e.stopPropagation(); onOpenLead(lead) }}
+        >
+          {fullName(lead) || '—'}
+          {perdu && <span className="lv-badge-perdu">Perdu</span>}
+        </button>
+        {lead.societe ? (
+          <span className="lv-lead-societe" title={lead.societe}>{lead.societe}</span>
+        ) : null}
+        {/* VX243(a) — confiance au niveau du DOSSIER : QUI a archivé et QUAND
+            (archived_by/at étaient capturés serveur mais jamais rendus).
+            APX5 : condensé en pastille, le détail passe dans l'infobulle —
+            l'information reste, elle ne prend plus une ligne entière. */}
+        {lead.is_archived && (lead.archived_by_nom || lead.archived_at) && (
+          <span
+            className="lv-lead-archived-by"
+            title={`Archivé${lead.archived_by_nom ? ` par ${lead.archived_by_nom}` : ''}${lead.archived_at ? ` le ${formatDate(lead.archived_at)}` : ''}`}
+          >
+            Archivé
+          </span>
+        )}
+        {/* QX25 — repli tap-to-call mobile : la colonne Téléphone
+            (m-hide) disparaît sous 768px, ces icônes compactes
+            restent visibles dans la cellule Lead (jamais masquée).
+            APX5 : poussées à DROITE de la cellule (marge auto par la
+            feuille de style), plus empilées sous le nom. */}
+        {(telHref(lead.telephone) || waHref(lead.whatsapp)) && (
+          <span className="lv-lead-contact" onClick={(e) => e.stopPropagation()}>
+            {telHref(lead.telephone) && (
+              <a href={telHref(lead.telephone)} title="Appeler"
+                 aria-label={`Appeler ${fullName(lead) || 'ce lead'}`}
+                 className="text-muted-foreground hover:text-foreground"
+                 onClick={() => armCallNudgeFor(lead)}>
+                <PhoneCall className="size-3.5" aria-hidden="true" />
+              </a>
+            )}
+            {estOppose(lead) && (
+              <span role="img" className="text-muted-foreground"
+                    title={RAISON_WHATSAPP_OPPOSE} aria-label={RAISON_WHATSAPP_OPPOSE}>
+                <MessageCircleOff className="size-3.5" aria-hidden="true" />
+              </span>
+            )}
+            {!estOppose(lead) && waHref(lead.whatsapp) && (
+              <ExternalLink href={waHref(lead.whatsapp)}
+                 title="Ouvrir WhatsApp" aria-label={`WhatsApp ${fullName(lead) || 'ce lead'}`}
+                 className="text-muted-foreground hover:text-foreground">
+                <MessageCircle className="size-3.5" aria-hidden="true" />
+              </ExternalLink>
+            )}
+          </span>
+        )}
+      </div>
+    </td>
+  )
+}
+
+export function CelluleStade({ lead, onInlineSave, confirmerRecul, demanderRaisonFroid, dialogueRaisonFroid }) {
+  return (
+    <td data-label="Stade" onClick={(e) => e.stopPropagation()}>
+      <InlineEdit
+        value={lead.stage}
+        options={stageOptionsFor(lead.stage)}
+        disabled={!onInlineSave}
+        display={(
+          // Pastille d'étape via StatusPill (tons tokenisés depuis
+          // statusTone) — plus aucune palette #hex en dur ici. Le
+          // libellé FR vient de stages.js (miroir STAGES.py).
+          <StatusPill
+            status={lead.stage}
+            label={STAGE_LABELS[lead.stage] ?? lead.stage}
+            className="lv-stage-badge"
+          />
+        )}
+        // Critique Fable LB #2 : « Signé » ouvre SigneDialog via la
+        // sentinelle rejetée (LB3) — l'avaler ICI, sinon InlineEdit peint
+        // un faux « Échec de l'enregistrement » rouge PERSISTANT sur un
+        // chemin de succès (l'affichage suit déjà la prop, rien à annuler).
+        // ORDRE FONDATEUR 2026-08-01 — un recul demande d'abord confirmation
+        // (même question que le board : elle nomme le lead et les deux
+        // étapes), puis emprunte le MÊME chemin d'enregistrement avec le
+        // marqueur. Annulé, aucun PATCH n'est émis et InlineEdit repose la
+        // valeur affichée (elle suit la prop `value`, rien à annuler).
+        onSave={async (v) => {
+          const enArriere = isStageMoveBackward(lead.stage, v)
+          if (enArriere && !(await confirmerRecul(lead, v))) return
+          // Décision fondateur 08/10/2026 — Signé → Froid dés-accepte aussi.
+          if (!enArriere && isSortieSigne(lead.stage, v)
+              && !(await confirmerRecul(lead, v))) return
+          // ACVI9 — le Froid exige une raison : demandée avant le PATCH.
+          const parcRaison = v === COLD_STAGE ? await demanderRaisonFroid(lead) : undefined
+          if (v === COLD_STAGE && !parcRaison) return
+          await onInlineSave(lead, 'stage', v, { confirmeRecul: enArriere, parcRaison })
+            .catch((e) => { if (!isSigneIntercept(e)) throw e })
+        }}
+      />
+      {dialogueRaisonFroid}
+    </td>
+  )
+}
+
+// VX24 — ScoreBadge (+ SCORE_COLORS) vit dans features/crm/ScoreBadge.jsx ;
+// VX221 — le tooltip « pourquoi ce score » (score_reasons) y est intégré.
+export function CelluleScore({ lead }) {
+  return (
+    <td className="m-hide" data-label="Score">
+      <ScoreBadge lead={lead} />
+    </td>
+  )
+}
+
+export function AideScore() {
+  return (
+    <HelpTip label="Aide — score de lead">
+      Le score (0-100) combine des signaux automatiques : complétude
+      du profil, montant de facture (budget), canal d'acquisition,
+      type d'installation, ancienneté du lead et maturité d'achat
+      déclarée (propriétaire, délai, financement…).
+      <strong> Chaud</strong> (≥70), <strong>Tiède</strong> (45-69),
+      <strong> Froid</strong> (&lt;45) — recalculé à chaque mise à
+      jour du lead.
+    </HelpTip>
+  )
+}
+
+export function CelluleTelephone({ lead, armCallNudgeFor }) {
+  return (
+    <td className="m-hide" onClick={(e) => e.stopPropagation()}>
+      {lead.telephone ? (
+        <a className="link-blue" href={`tel:${lead.telephone}`}
+           onClick={() => armCallNudgeFor(lead)}>
+          {lead.telephone}
+        </a>
+      ) : '—'}
+    </td>
+  )
+}
+
+// Cellule de texte simple : la colonne fournit `texte` (colonnesLeads.js).
+export function CelluleTexte({ texte, ...ligne }) {
+  return <td className="m-hide">{texte(ligne)}</td>
+}
+
+export function CelluleFacture({ lead, onInlineSave }) {
+  return (
+    <td className="m-hide" onClick={(e) => e.stopPropagation()}>
+      <InlineEdit
+        value={lead.facture_hiver ?? ''}
+        type="number"
+        disabled={!onInlineSave}
+        placeholder="+ facture"
+        display={lead.facture_hiver != null && lead.facture_hiver !== '' ? (
+          <span>
+            {formatMAD(lead.facture_hiver, { decimals: 0 })}
+          </span>
+        ) : null}
+        onSave={(v) => onInlineSave(lead, 'facture_hiver', v === '' ? null : v)}
+      />
+    </td>
+  )
+}
+
+export function CelluleResponsable({ lead, users, onReassign }) {
+  return (
+    <td className="m-hide" onClick={(e) => e.stopPropagation()}>
+      <AssigneePicker
+        users={users}
+        value={lead.owner ?? ''}
+        onChange={(id) => onReassign?.(lead, id)}
+        size={22}
+        disabled={!onReassign}
+      />
+    </td>
+  )
+}
+
+export function CellulePriorite({ lead, onInlineSave }) {
+  const stars = PRIORITE_STARS[lead.priorite] ?? 1
+  return (
+    <td className="m-hide" onClick={(e) => e.stopPropagation()}>
+      <InlineEdit
+        value={lead.priorite ?? 'normale'}
+        options={PRIORITE_OPTIONS}
+        disabled={!onInlineSave}
+        display={(
+          <span
+            className="lv-stars"
+            title={PRIORITE_LABELS[lead.priorite] ?? PRIORITE_LABELS.normale}
+          >
+            <span className={stars >= 1 ? 'lv-star lv-star-on' : 'lv-star'}>★</span>
+            <span className={stars >= 2 ? 'lv-star lv-star-on' : 'lv-star'}>★</span>
+          </span>
+        )}
+        onSave={(v) => onInlineSave(lead, 'priorite', v)}
+      />
+    </td>
+  )
+}
+
+export function CelluleRelance({ lead, onInlineSave, today }) {
+  const enRetard = lead.relance_date && lead.relance_date < today
+  return (
+    <td data-label="Relance" onClick={(e) => e.stopPropagation()}>
+      <InlineEdit
+        value={lead.relance_date ?? ''}
+        type="date"
+        disabled={!onInlineSave}
+        display={lead.relance_date ? (
+          <span className={enRetard ? 'lv-relance-late' : undefined}>
+            {formatDate(lead.relance_date)}
+          </span>
+        ) : null}
+        onSave={(v) => onInlineSave(lead, 'relance_date', v)}
+      />
+    </td>
+  )
+}
+
+export function CelluleProchaineActivite({ lead }) {
+  return (
+    <td className="m-hide">
+      {lead.next_activity ? (
+        <span
+          className={lead.next_activity.state === 'overdue'
+            ? 'lv-relance-late' : undefined}
+          title={lead.next_activity.summary || undefined}
+        >
+          {formatDate(lead.next_activity.due_date)}
+          {lead.next_activity.summary
+            ? ` · ${lead.next_activity.summary}` : ''}
+        </span>
+      ) : <span className="lv-muted">—</span>}
+    </td>
+  )
+}
+
+export function CelluleTags({ lead, onInlineSave }) {
+  const tags = tagList(lead)
+  return (
+    <td className="m-hide" onClick={(e) => e.stopPropagation()}>
+      <InlineEdit
+        value={lead.tags ?? ''}
+        type="text"
+        disabled={!onInlineSave}
+        placeholder="+ tags"
+        display={tags.length ? (
+          <span className="lv-tags">
+            {tags.map((t) => {
+              const c = tagColor(t)
+              return (
+                <span
+                  key={t}
+                  className="lv-tag"
+                  style={{ background: c.bg, color: c.color }}
+                >
+                  {t}
+                </span>
+              )
+            })}
+          </span>
+        ) : null}
+        onSave={(v) => onInlineSave(lead, 'tags', v)}
+      />
+    </td>
+  )
+}
+
+export function CelluleActions({
+  lead, perdu, onMarkPerdu, onOpenLead, onOpenInsights, onAutoQuote, onRestore,
+  onArchive, onDelete, canDelete, busy, isMobile,
+}) {
+  return (
+    <td data-label="Actions" onClick={(e) => e.stopPropagation()}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+      {/* VX223 — « ✗ Perdu » : action à 2 clics toujours visible sur
+          la ligne (pas enfouie dans le menu « ⋯ » mobile — le
+          geste le plus fréquent du quotidien commercial). Absente
+          si déjà perdu. */}
+      {/* LB21(fold) — le mini-flux « Marquer perdu » vit dans le composant
+          PARTAGÉ PerduPopover (LB15) : une seule implémentation carte+liste,
+          état interne (motifs lazy, busy, rejet garde la popover ouverte). */}
+      {!perdu && onMarkPerdu && (
+        <PerduPopover
+          lead={lead}
+          onMarkPerdu={onMarkPerdu}
+          idPrefix="lv"
+          align="start"
+          trigger={(
+            <IconButton label="Marquer perdu" variant="ghost" size="icon" className="size-8">
+              ✗
+            </IconButton>
+          )}
+        />
+      )}
+      {(() => {
+        // Actions de ligne dans l'ordre — partagées entre l'affichage
+        // boutons (desktop) et le menu « ⋯ » (mobile).
+        const releveEau = releveEauRequis(lead.devis_auto) // R11-30 — le moteur refuserait
+        const actions = [
+          {
+            id: 'edit', label: 'Éditer',
+            onClick: () => onOpenLead(lead),
+          },
+          {
+            id: 'parcours', label: 'Parcours',
+            title: 'Points de contact & correspondance client',
+            onClick: () => onOpenInsights(lead),
+          },
+          {
+            id: 'devis', label: '⚡ Devis auto',
+            // ALEA63 — prêt ET catalogue C&I prêt ; motif nommé sinon.
+            disabled: !lead.devis_auto?.pret || Boolean(releveEau) || catalogueCiBloque(lead.devis_auto),
+            title: lead.devis_auto?.pret && !releveEau
+              ? (catalogueCiBloque(lead.devis_auto)
+                ? raisonCatalogueCi(lead.devis_auto) : 'Devis auto')
+              : (lead.devis_auto?.message ?? releveEau?.message ?? 'Devis auto indisponible'),
+            onClick: () => onAutoQuote(lead),
+          },
+          lead.is_archived
+            ? {
+              id: 'restore', label: 'Restaurer',
+              disabled: busy,
+              onClick: () => onRestore(lead),
+            }
+            : {
+              id: 'archive', label: 'Archiver',
+              disabled: busy,
+              onClick: () => onArchive(lead),
+            },
+        ]
+        if (canDelete) {
+          actions.push({
+            id: 'delete', label: 'Supprimer', destructive: true,
+            disabled: busy,
+            onClick: () => onDelete(lead),
+          })
+        }
+        if (isMobile) {
+          // Mobile : un seul bouton « ⋯ » ouvre le menu d'actions.
+          return (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  label="Actions du lead"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                >
+                  <MoreHorizontal />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                {actions.map((a) => (
+                  <Fragment key={a.id}>
+                    {a.destructive && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
+                      destructive={a.destructive}
+                      disabled={a.disabled}
+                      onSelect={() => a.onClick()}
+                    >
+                      {a.label}
+                    </DropdownMenuItem>
+                  </Fragment>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        }
+        return (
+          <div className="actions-cell">
+            {actions.map((a) => (
+              <Button
+                key={a.id}
+                type="button"
+                size="sm"
+                variant={a.destructive
+                  ? 'destructive'
+                  : (a.id === 'devis' ? undefined : 'outline')}
+                className={a.id === 'devis' ? 'gen-btn-orange' : undefined}
+                disabled={a.disabled}
+                title={a.title}
+                onClick={() => a.onClick()}
+              >
+                {a.label}
+              </Button>
+            ))}
+          </div>
+        )
+      })()}
+      </div>
+    </td>
+  )
+}
