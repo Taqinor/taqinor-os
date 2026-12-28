@@ -732,3 +732,20 @@
   .kb-voir-suivantes:hover { text-decoration: underline; }
 }
 .kb-voir-suivantes:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* La colonne grandit avec ses cartes et c'est le board qui défile : le lien
+   reste épinglé au bas de la partie visible, sur le fond de sa colonne. */
+.lp-page.crm-jetons[data-view] .kb-voir-suivantes {
+  position: sticky;
+  bottom: -0.5rem; /* la marge du board : rien ne dépasse sous le lien */
+  z-index: 1;
+  align-self: stretch;
+  min-height: 32px;
+  margin: auto -0.55rem -0.6rem;
+  padding: 0 calc(0.55rem + 8px);
+  border-radius: 0;
+  background: var(--surface-2);
+  color: var(--lien);
+  text-align: left;
+}
+/* Une carte amenée en vue au clavier ne se pose pas sous le lien épinglé. */
+.lp-page.crm-jetons[data-view] .kb-board { scroll-padding-bottom: 40px; }
