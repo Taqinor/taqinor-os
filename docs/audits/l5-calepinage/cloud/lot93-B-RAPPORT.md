@@ -1,27 +1,18 @@
 # Lot 93 — cloud B (écran) — rapport
 
-## Q1, maison absente sous WebKit (L93G-26) : premier suspect corrigé, cause PAS encore prouvée, sonde à jouer
+**Faits à cette poussée : X1, X2, Q2, Q3, M1, M5, T4 et T5. Ne prends pas `8bbe5e813c` seul** : je l'ai poussé avec 3 tests rouges (`usePlanALEntreeDEtape.test.jsx`, ordre des règles de la feuille 56), corrigés par le commit suivant. Suite `apps/web` entière sur `8bbe5e813c` : 366 fichiers, 11 778 verts.
 
-**Ce que j'ai mesuré** (dossier local 1222, téléphone, Chromium) : à l'ouverture de la vue client, la toile de la carte était réaffectée 13 fois À TAILLE ÉGALE, dont 9 fois après la première image de la maison. Chaque cadrage appelle `map.resize()`, et MapLibre réécrit alors `canvas.width/height` même si rien n'a changé : la toile est vidée et sa surface recréée. Ton journal de 751 montre la même suite de « resize », jusqu'à 5 s après « maison vue ».
+**À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
 
-**Ce que j'ai corrigé** : à taille égale la surface est gardée (`repriseContexteGl.ts::garderSurface`) ; 13 réaffectations deviennent 1, même image à l'écran. C'est un défaut certain ; que ce soit LA cause du pré vide sous WebKit est une hypothèse, que je ne peux pas vérifier ici. « Maison vue » lit toujours la toile : une page ne peut pas lire l'écran.
+## X1 et X2, maison absente sous WebKit (L93G-26) : corrigé selon la cause du relecteur, à rejouer sous WebKit
 
-**Sonde pour le relecteur** (lecture seule), depuis `frontend/`, un seul navigateur à la fois :
+Cause établie par le relecteur (`L93G-1839-cause.md`) : la taille interne de la toile change après son premier dessin, et le WebKit d'essai ne l'affiche plus.
 
-```bash
-node ../docs/audits/l5-calepinage/cloud/sonde-webkit-1839.mjs <adresse ERP d'essai> <session.json> 751 20 webkit <dossier de sortie>
-```
-
-```bash
-node ../docs/audits/l5-calepinage/cloud/sonde-webkit-1839.mjs <adresse ERP d'essai> <session.json> 751 20 webkit <dossier de sortie> stable
-```
-
-- Sur un paquet SANS ce commit, la seconde série joue le correctif sans attendre : comparer les deux taux d'absence. Sur un paquet AVEC, la première suffit.
-- Une ligne par ouverture : `toitPct` = part de toit sur la PHOTO de l'écran (≥ 5 = maison là ; < 0,5 = absente), `reallocations` = réaffectations de la toile.
-- À chaque absence, neuf essais, un seul à la fois, chacun photographié : `rien`, `miroir2d` (une copie 2D posée sur la toile), `reinserer`, `sansDecor`, `sansIsolation`, `sansDecoupe`, `fondOpaque`, `coucheAPart`, `tailleCss`. Celui dont le pourcentage remonte désigne la cause.
-- À me renvoyer : les lignes affichées et `sonde-751.json` / `sonde-751stable.json` (éléments au-dessus de la toile, styles des ancêtres, tailles, journal, pour une bonne et une mauvaise ouverture).
-- Script essayé ici sous Chromium seulement (1 ouverture par série, maison présente : 13 % de toit).
-- Si les absences restent avec `stable` et que `miroir2d` ramène la maison, je pose ce miroir dans le produit.
+- **X1, taille constante.** Au téléphone debout, la carte garde une hauteur fixe (464 sur 844, celle de la maquette ; 260 au moins). La feuille remplit le reste et, plus haute, monte PAR-DESSUS la carte. Mesuré ici, Chromium : 780 × 928 de la création à la fin sur 1222, 1710 et 1950 (avant : 904 ou 1062 selon les chiffres). La maison ne saute plus à leur arrivée. Test « L94 X1 » : rouge sans la règle (531 → 359), vert avec.
+- **X1, rotation.** Le changement est inévitable. Une page ne peut pas savoir si l'écran suit : sous WebKit seulement, le contexte est donc refait UNE fois, 0,6 s après la dernière taille, par le chemin de reprise existant. Joué ici dans Chromium avec l'identité d'un iPhone : une reconstruction par rotation, maison revenue en 0,9 s environ, deux rotations de suite. Test « L94 (X1) » dans `cadrageToit.test.ts`.
+- **X2.** Commentaires et rapport corrigés : la lecture des pixels dit que la maison est PEINTE, jamais qu'elle est affichée. Le contrôle reste pour ce qu'il voit.
+- **PAS vérifié** : ni WebKit (absent ici), ni un vrai iPhone. À rejouer : 751, 20 ouvertures, puis une rotation aller et retour (`sonde-webkit-1839.mjs`, `toitPct` lu sur la photo de l'écran).
+- Vu en passant : téléphone couché (844 × 390), le bas de la maison est coupé après la rotation ; la vue garde son cadrage. Pas corrigé.
 
 ## URGENCE PR 1801 : les 4 rouges de `apps/web` sont corrigés (commit « site public : les 4 rouges de la PR 1801 »)
 
@@ -60,7 +51,15 @@ Les quatre étaient des défauts du PRODUIT, aucun test existant n'a été ajust
 | **T3** plan de pose sans panneaux | **cause trouvée, au serveur (cloud A)** : le PDF lui-même est vide de panneaux, l’écran le montre fidèlement. `services/planche.py::coins_du_module` ne dessine un rectangle que si `geometry.panelOrientation` est enregistré ; un calepinage plus ancien ne l’a pas, chaque panneau n’est alors qu’un point. Prouvé ici sur 1222, même symptôme : 0 rectangle sur 12 tel quel, 12 sur 12 avec la clé ajoutée en mémoire (la clé est à contrôler sur 772, 752 et 981, absents ici). La vue 3D, elle, déduit la pose des écarts entre panneaux (`viewerFullModel.ts::inferPanelPose`). À faire par cloud A : la même déduction dans la planche et le DXF, et, quand elle est impossible, le publier sur la pièce `plan_pose` de `documents/` pour que la carte ne dise plus « Prêt · PDF » ; ne plus demander d’« ouvrir et enregistrer » un dossier en lecture seule. L’écran suivra dès que ce champ existe |
 | **T1** carte des contrôles sans défilement | fait : quand elle déborde, la carte se resserre par paliers (groupes repliés sur une rangée, « Le devis portera » sur une ligne, puis détails sur une ligne, entiers en info-bulle). Mesuré ici sur 1222, contrôles servis par le banc : 6 à 9 points dont 2 bloquants, cadre 740 et 796 → 0 px (746 / 740 avant à 6 points) ; 7 points, devis lié, cadre 680 → 0 px. 752, 853 et 981 n'existent pas ici. Limite : 9 points + devis lié + cadre 680 déborde encore de 53 px. Test : « Rejeu 20 » |
 | T4, boutons « Régler » collés | fait : 36 px peints, 9 px entre deux, cible de 44 px gardée. Le bandeau de 981 / 984 reste à faire |
-| Q2, Q3 (N2), T4 (bandeau), T5, T6, Q6, M1 à M3, M5, M6 | à faire |
+| **M1** (ACAL1835, 1312), avis à la tablette | fait : l’avis se pose au-dessus de la carte, entre le rail et le panneau ; rail et panneau gardent y 92 (vus à 160). Mesuré à 1180, 1280 et 1440. Brouillon : une rangée au lieu de 168 px. Pastille « …, dont 1 bloquant » : passe à la ligne, 15 px du bord au moins. Icônes du rail 24, zoom 50 × 99, sélecteur 149 px et 14 px, titre y 146. 23e commande de 853 : le bouton d’un avis ; D-ACAL-285 compte sur un état propre, rien à retirer |
+| **T4** bandeau de 981 et 984 | fait : à Résultats et Documents, l’alerte qui bloque parle seule sur une ligne de 40 px (44 au doigt), les avis simples attendent « En savoir plus ». Mesuré avec les deux alertes reproduites dans la page, tes dossiers n’existent pas ici |
+| **T5** (ACAL1833) | fait : chiffre, « kWh », pilule (28 px) et espace des milliers aux positions de la maquette (92, 61, 137 px du haut de la carte, au pixel). « 1 valeur vide » devient « 1 à régler » quand le geste est « Choisir le panneau ». « Choisir le panneau » et « Déposer un fichier météo » restent : « Remplir » mentirait, il n’y a pas de champ à remplir. À inscrire au registre |
+| **T6** (ACAL1834) | l’avis N2 : voir Q3. Chaîne 2 violette dans la vignette, orange dans le plan : la vignette suit la maquette v2, le plan suit la palette choisie par le fondateur ; je ne touche ni à l’une ni à l’autre, décision à écrire. « Schéma électrique » une seconde avant « Plan de pose » : PAS fait |
+| **Q2** cylindre vert | fait : un voisin (arbre, immeuble) n’est plus dessiné dans la vue client de l’ERP, son ombre reste sur le toit ; atelier et lien de confiance inchangés |
+| **Q3** (N2) avis « Le serveur met plus de temps… » | fait : à Résultats il tient dans la bande du pied, à gauche du bouton or (1280, 1440, 1920) ; à Documents au bas de la feuille d’aperçu (1440, 1920). À 1280 à Documents il peut encore toucher « Aperçu » tant que la feuille n’est pas chargée |
+| **M5** double espace | fait |
+| **X1, X2** maison absente sous WebKit | fait, à rejouer sous WebKit : voir en tête |
+| Q6, M2, M3, M6 | à faire (T6 : autre session) |
 
 ### Q1 — cause
 - **Établi (journal instrumenté).** L'ERP utilise MapLibre 6.4.1. Si une erreur est levée pendant un mouvement de caméra, sa file d'images n'est jamais rouverte : toutes les images suivantes échouent (« Attempting to run(), but is already running »). Le pré et les chiffres restent, la maison ne vient plus, sans message.

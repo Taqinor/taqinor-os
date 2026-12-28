@@ -120,6 +120,7 @@ interface Suivi {
   veille: { vueLe: number; absenteDepuis: number | null; palier: number; rendus: number } | null;
   reposer: (() => void) | null;
   reallouer: boolean;
+  neuf: Minuterie | null;
   journal: JournalScene;
 }
 /** Ce que la scène a vécu, pour établir une cause (`window.__calSceneGl` en vue client) : [ms, fait, détail]. */
@@ -128,7 +129,7 @@ const JOURNAL_MAX = 60;
 const suivis = new WeakMap<object, Suivi>();
 const suiviDe = (map: object): Suivi => {
   let s = suivis.get(map);
-  if (!s) { s = { dessinee: false, etat: null, ecouteurs: new Set(), retablis: 0, toileMax: null, veille: null, reposer: null, reallouer: false, journal: [] }; suivis.set(map, s); }
+  if (!s) { s = { dessinee: false, etat: null, ecouteurs: new Set(), retablis: 0, toileMax: null, veille: null, reposer: null, reallouer: false, neuf: null, journal: [] }; suivis.set(map, s); }
   return s;
 };
 const instant = () => Math.round(typeof performance === 'undefined' ? Date.now() : performance.now());
@@ -164,8 +165,34 @@ export function garderSurface(map: object, forcer: () => boolean = () => suiviDe
   m._resizeCanvas = (l, h, r) => {
     const c = m.getCanvas?.();
     const pareil = c && c.width === Math.round(l * r) && c.height === Math.round(h * r) && Math.abs(parseFloat(c.style.width) - c.width / r) < 0.01;
-    if (!pareil || forcer()) reallouer.call(map, l, h, r);
+    if (pareil && !forcer()) return;
+    reallouer.call(map, l, h, r);
+    if (!pareil) apresTaille(map);
   };
+}
+
+/** Le moteur de rendu de Safari (et de tout navigateur d'iPhone) : Chrome, Edge et Chromium disent « Chrom… » en plus. */
+const estWebKit = () => typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrom|jsdom/.test(navigator.userAgent);
+/** Une rotation produit plusieurs tailles d'affilée : une seule reconstruction, une fois la dernière posée. */
+const ATTENTE_TAILLE_MS = 600;
+
+/** L94 (X1, L93G-26) — WebKit n'AFFICHE plus une toile WebGL dont la taille interne a changé après son premier dessin (26 ouvertures sur 26,
+ *  et une page nue) ; relancer le rendu n'y change rien, et la lecture des pixels ne le voit pas : la surface, elle, est peinte. En vue client,
+ *  après un changement inévitable (rotation), le contexte est rendu à neuf UNE fois : `surveillerContexteGl` repose la scène. */
+export function apresTaille(map: object, webkit = estWebKit()): void {
+  const s = suiviDe(map);
+  if (!webkit || !s.veille || !s.dessinee) return;
+  if (s.neuf !== null) clearTimeout(s.neuf);
+  s.neuf = setTimeout(() => {
+    s.neuf = null;
+    if (!s.veille || !s.dessinee) return;
+    const toile = (map as { getCanvas?: () => HTMLCanvasElement }).getCanvas?.();
+    const perte = (toile?.getContext('webgl2') ?? toile?.getContext('webgl'))?.getExtension('WEBGL_lose_context');
+    if (!perte) return;
+    noter(s, 'contexte refait après un changement de taille');
+    perte.loseContext();
+    setTimeout(() => perte.restoreContext(), 50); // jamais dans le même tour : la perte doit d'abord être dite
+  }, ATTENTE_TAILLE_MS);
 }
 
 /** La couche 3D vient de peindre une image (appelée par `scene3d` à chaque rendu) ; `porteLaMaison` : un toit fermé est dans la scène.
@@ -197,7 +224,8 @@ export type VuePixels = 'vue' | 'absente' | 'hors-champ';
 const etatSurface = (gl?: WebGLRenderingContext | WebGL2RenderingContext) => (gl ? { surface: [gl.drawingBufferWidth, gl.drawingBufferHeight], toile: [gl.canvas?.width, gl.canvas?.height], perdu: gl.isContextLost(), erreur: gl.getError() } : null);
 
 /** L94 (Q1) — la SONDE : en vue client, lit les pixels où tombent `points` (repère de la scène) avant le rendu ; la fonction rendue les
- *  relit après et dit si la maison y est PEINTE. `null` : rien à vérifier (hors vue client, ou vue il y a moins d'une seconde). */
+ *  relit après et dit si la maison y est PEINTE. Ce n'est PAS une preuve d'affichage (X2) :
+ *  elle lit la surface de dessin ; une toile peinte que le navigateur ne montre pas (WebKit, voir `apresTaille`) lui échappe. `null` : rien à vérifier (hors vue client, ou vue il y a moins d'une seconde). */
 export function sonderMaison(map: object, gl: WebGLRenderingContext | WebGL2RenderingContext, m: ArrayLike<number>, points: () => readonly (readonly [number, number, number])[]): (() => VuePixels) | null {
   const v = suiviDe(map).veille;
   if (!v || (v.absenteDepuis === null && v.vueLe && instant() - v.vueLe < 1000)) return null;
@@ -217,7 +245,7 @@ export function sonderMaison(map: object, gl: WebGLRenderingContext | WebGL2Rend
 const PAS_VEILLE_MS = 1_000;
 const PATIENCE_MS = 3_000;
 
-/** L94 (Q1) — la veille de la vue client : la maison doit être VUE (sonde), pas seulement « rendue ». Absente, la surface est rétablie,
+/** L94 (Q1) — la veille de la vue client : la maison doit être PEINTE (sonde), pas seulement « rendue ». Absente, la surface est rétablie,
  *  puis la couche reposée à neuf ; toujours absente, l'échec est dit (« Réessayer »). Rend de quoi l'arrêter. */
 export function veillerSurLaMaison(map: object): () => void {
   const s = suiviDe(map);

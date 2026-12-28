@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { apiCamera, cadrageTourne, cadrerToit, sceneDessinee, sceneReprise, type CarteCadrable } from './cadrageToit';
-import { DELAI_RESTAURATION_GL_MS, garderSurface, noterSceneDessinee, proteger, sonderMaison, type VuePixels } from './repriseContexteGl';
+import { DELAI_RESTAURATION_GL_MS, apresTaille, garderSurface, noterSceneDessinee, proteger, sonderMaison, veillerSurLaMaison, type VuePixels } from './repriseContexteGl';
 import { NOM_DALLE, pointsDuToit } from './obstacle3d';
 import { zoomToFitRing, type LngLat } from '../../lib/roof';
 import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
-import { avantToit, chapeauCheminee, creteDuSolPx, cretesDuSolPx, degradeDuToit, hauteurMurClient, jupePorteOmbre, marquerPoseEnPente, montrerPosesVues, nuanceDesMurs, ombreAuPied, retraitOmbreMurs } from './jeuPresentation';
+import { avantToit, chapeauCheminee, creteDuSolPx, cretesDuSolPx, degradeDuToit, hauteurMurClient, jupePorteOmbre, marquerPoseEnPente, montrerPosesVues, nuanceDesMurs, ombreAuPied, retraitOmbreMurs, voisinDansLeDecor } from './jeuPresentation';
 import { cibleFermetureToit, PART_FERMETURE_ATELIER, ZOOM_MAX_CARTE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
@@ -988,6 +988,17 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     montrerPosesVues(scene, new THREE.Vector3(0, 40, 12)); // vu du nord
     expect(pose.visible).toBe(true);
   });
+  it('L94 (Q2) — un arbre voisin ne flotte plus dans le ciel de la vue client de l’ERP : son ombre seule reste ; atelier et lien de confiance inchangés', () => {
+    const vu = (opts: object, jeu: 'atelier' | 'presentation') => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 6, 12), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.55 }));
+      m.castShadow = true;
+      voisinDansLeDecor(m, opts as never, jeu);
+      return [(m.material as THREE.Material).colorWrite, m.visible && m.castShadow];
+    };
+    expect(vu({}, 'presentation')).toEqual([false, true]);
+    expect(vu({}, 'atelier')).toEqual([true, true]);
+    expect(vu({ presentationClient: true }, 'presentation')).toEqual([true, true]);
+  });
   it('l’avant-toit dépasse à l’égout et aux rampants, jamais au faîtage ni sur une arête partagée ; rien dans l’atelier', () => {
     const pan: [number, number][] = [[0, 0], [10, 0], [10, 6], [0, 6]]; // égout au sud, faîtage au nord
     const plan = { azimutDeg: 180, penteDeg: 20, dessus: (_x: number, y: number) => 3 + y * Math.tan(Math.PI / 9) };
@@ -1058,6 +1069,26 @@ describe('L92M (M1) — le contexte graphique perdu puis rendu : la maison revie
     force = true;
     map._resizeCanvas(390, 452, 3);
     expect(_resizeCanvas.mock.calls).toEqual([[390, 451, 3], [585, 678, 2], [390, 452, 3]]);
+  });
+  it('L94 (X1) — WebKit : après une rotation, le contexte est refait UNE fois ; jamais ailleurs, ni dans l’atelier, ni avant le premier dessin', () => {
+    vi.useFakeTimers();
+    try {
+      const jouer = (webkit: boolean, client: boolean, peinte: boolean) => {
+        const gestes: string[] = [];
+        const perte = { loseContext: () => gestes.push('perdu'), restoreContext: () => gestes.push('rendu') };
+        const map = { getCanvas: () => ({ getContext: () => ({ getExtension: () => perte }) }), triggerRepaint: () => {} };
+        const fin = client ? veillerSurLaMaison(map) : () => {};
+        if (peinte) noterSceneDessinee(map, true);
+        apresTaille(map, webkit);
+        vi.advanceTimersByTime(300);
+        apresTaille(map, webkit);
+        vi.advanceTimersByTime(2_000);
+        fin();
+        return gestes;
+      };
+      expect(jouer(true, true, true)).toEqual(['perdu', 'rendu']);
+      expect([jouer(false, true, true), jouer(true, false, true), jouer(true, true, false)]).toEqual([[], [], []]);
+    } finally { vi.useRealTimers(); }
   });
   it('L94 (Q1) — style pas encore revenu : la couche attend le fond ; revenu sans `style.load`, elle est reposée ; jamais revenu, l’échec est dit', () => {
     vi.useFakeTimers();
