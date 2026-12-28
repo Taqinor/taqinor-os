@@ -1119,28 +1119,31 @@ class ExceptionsTests(_Base):
         return attendues, ecartees
 
     def _sans_suite_en_sql(self):
-        leads = Lead._meta.db_table
-        etapes = RelanceEtape._meta.db_table
-        journal = LeadActivity._meta.db_table
+        # Noms de tables écrits en clair (requête sans texte assemblé) ; la
+        # ligne suivante rougit si un modèle change de table.
+        self.assertEqual(
+            (Lead._meta.db_table, RelanceEtape._meta.db_table,
+             LeadActivity._meta.db_table),
+            ('crm_lead', 'crm_relanceetape', 'crm_leadactivity'))
         with connection.cursor() as curseur:
             curseur.execute(
-                f"""SELECT l.id FROM {leads} l
+                """SELECT l.id FROM crm_lead l
                 WHERE l.company_id = %(societe)s AND NOT l.is_archived
                   AND NOT l.perdu AND NOT l.ne_plus_contacter
                   AND l.stage <> %(signe)s
                   AND NOT (l.stage = %(froid)s AND (
                     COALESCE(l.parc_raison, '') <> '' OR EXISTS (
-                      SELECT 1 FROM {journal} a WHERE a.lead_id = l.id
+                      SELECT 1 FROM crm_leadactivity a WHERE a.lead_id = l.id
                         AND a.field = 'mise_au_froid'
                         AND COALESCE(a.new_value, '') <> '')))
                   AND NOT (COALESCE(l.parc_etat, '') = 'standby'
                     AND COALESCE(l.parc_raison, '') <> '')
                   AND NOT (l.source = %(odoo)s AND (
                     l.owner_id IS NULL OR EXISTS (
-                      SELECT 1 FROM {etapes} p WHERE p.lead_id = l.id
+                      SELECT 1 FROM crm_relanceetape p WHERE p.lead_id = l.id
                         AND p.cle = 'liste_froide')))
                   AND NOT EXISTS (
-                    SELECT 1 FROM {etapes} e WHERE e.lead_id = l.id
+                    SELECT 1 FROM crm_relanceetape e WHERE e.lead_id = l.id
                       AND e.statut = 'a_faire')""",
                 {'societe': self.company.pk, 'signe': stages.SIGNED,
                  'froid': stages.COLD,
