@@ -523,7 +523,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-plus { min-height: 40px; }
 .cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :is([data-testid='cal-a-regler-module'], [data-testid='cal-ecart-module']):not(.sr-only) > p:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* ACAL1302 (M3) — Résultats : une alerte de deux lignes ne touche plus les bords du bandeau ; une seule ligne garde ses 40 px. */
-.cal-coque[data-etape='resultats'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-alerte-entiere:not(.sr-only) { box-sizing: border-box; padding-block: 5px; line-height: 18px; }
+.cal-coque[data-etape='resultats'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-alerte-entiere:not(.sr-only) { box-sizing: border-box; padding: 5px 0; line-height: 18px; }
 .cal-coque .cal-coque-alertes-plus {
   flex: none;
   min-height: 44px;
