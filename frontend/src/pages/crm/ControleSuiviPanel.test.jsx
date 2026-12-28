@@ -1307,18 +1307,36 @@ describe('ControleSuiviPanel — détail repliable (replié par défaut, mémori
   ]
   const bouton = (nom) => screen.getByRole('button', { name: nom })
 
-  it('première visite : replié — le titre, le bandeau du verdict, la phrase de la période et le bouton seulement', async () => {
+  it('première visite : replié — le titre, le verdict en une ligne, les grands chiffres et le bouton seulement', async () => {
     monter({ detail: null })
     const verdict = await attendreVerdict()
     expect(screen.getByRole('heading', { name: /Contrôle du suivi/ })).toBeInTheDocument()
     expect(verdict).toHaveAttribute('data-niveau', 'attention')
     expect(verdict).toHaveTextContent('À surveiller')
-    expect(screen.getByTestId('controle-phrase-periode'))
-      .toHaveTextContent('Sur 14 jours : 36 étapes sur 42 traitées à temps (86 %)')
+    expect(screen.queryByTestId('controle-phrase-periode')).not.toBeInTheDocument()
+    expect(screen.getByTestId('controle-chiffre-retard')).toBeInTheDocument()
     expect(bouton('Voir le détail')).toHaveAttribute('aria-expanded', 'false')
     for (const id of DU_DETAIL) expect(screen.queryByTestId(id)).not.toBeInTheDocument()
     expect(screen.queryByRole('radiogroup', { name: 'Période' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('controle-detail-corps')).not.toBeInTheDocument()
+  })
+
+  it('les grands chiffres sont ceux que le serveur sert : retards et fiches sans suite', async () => {
+    monter({ detail: null })
+    await attendreVerdict()
+    const { en_retard: retard, sans_prochaine_etape: sansSuite } = CONTROLE.exceptions
+    expect(screen.getByTestId('controle-chiffre-retard').textContent)
+      .toMatch(new RegExp(`^${retard.total} étapes? en retard$`))
+    expect(screen.getByTestId('controle-chiffre-sans-suite').textContent)
+      .toMatch(new RegExp(`^${sansSuite.total} fiches? sans suite$`))
+  })
+
+  it('hors de son rôle, aucun grand chiffre : des zéros que rien n\'a comptés ne s\'affichent pas', async () => {
+    crmApi.getControleSuivi.mockResolvedValue(variante({ raison: 'hors_role' }))
+    monter({ detail: null })
+    await attendreVerdict()
+    expect(screen.queryByTestId('controle-chiffre-retard')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('controle-chiffre-sans-suite')).not.toBeInTheDocument()
   })
 
   it('la requête part au montage même replié (période par défaut), et déplier ne la relance pas', async () => {
@@ -1342,10 +1360,11 @@ describe('ControleSuiviPanel — détail repliable (replié par défaut, mémori
     expect(corps.id).not.toBe('')
     expect(masquer.getAttribute('aria-controls')).toBe(corps.id)
     for (const id of DU_DETAIL) expect(within(corps).getByTestId(id)).toBeInTheDocument()
-    // Le bandeau reste AU-DESSUS du bouton : il n'est pas dans le détail.
-    expect(within(corps).queryByTestId('controle-verdict')).not.toBeInTheDocument()
-    expect(within(corps).queryByTestId('controle-phrase-periode')).not.toBeInTheDocument()
-    expect(screen.getByTestId('controle-verdict')).toBeInTheDocument()
+    // Détail ouvert : le bandeau complet et sa phrase y sont, le verdict dit une seule fois.
+    expect(within(corps).getByTestId('controle-verdict')).toBeInTheDocument()
+    expect(within(corps).getByTestId('controle-phrase-periode'))
+      .toHaveTextContent('Sur 14 jours : 36 étapes sur 42 traitées à temps (86 %)')
+    expect(screen.getAllByTestId('controle-verdict')).toHaveLength(1)
 
     fireEvent.click(masquer)
     expect(bouton('Voir le détail')).toHaveAttribute('aria-expanded', 'false')
@@ -1735,7 +1754,7 @@ describe('ControleSuiviPanel — listes figées : ordre, repli et dépli', () =>
     monter()
     await attendreVerdict()
     const ordre = [
-      'controle-verdict', 'controle-bascule-detail', 'controle-selecteurs', 'controle-frise',
+      'controle-bascule-detail', 'controle-verdict', 'controle-selecteurs', 'controle-frise',
       'controle-exceptions', 'controle-detail', 'controle-premier-contact', 'controle-resultats',
       'controle-comment-lire',
     ]

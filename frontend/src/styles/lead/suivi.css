@@ -462,6 +462,15 @@ span.cs-action__forme::before { content: none; }
 .cs-replie__resume { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-13); color: var(--texte-2); }
 .cs-replie > svg { margin-left: auto; flex: none; }
 .cs-replie[aria-expanded="true"] > svg { transform: rotate(180deg); }
+/* L5S-160 — les pièces Contrôle et Équipe de la colonne : titre, lien à droite, puis le contenu. */
+.cs-controle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 24px; }
+.cs-carte__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 24px; }
+.cs-carte__titre { margin: 0; font-family: var(--police-titre); font-size: var(--t-18); font-weight: 700; }
+.cs-carte__lien { margin-left: auto; padding: 0; border: 0; background: none; color: var(--lien); font: inherit; font-size: var(--t-13); font-weight: 600; cursor: pointer; }
+.cs-controle__verdict { font-size: var(--t-13); }
+.cs-controle__chiffres { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cs-controle__nombre { display: block; font-family: var(--police-titre); font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--texte-1); }
+.cs-controle__nom { display: block; font-size: var(--t-13); color: var(--texte-2); }
 .cs-equipe { display: grid; gap: 8px; padding: 16px; }
 .cs-equipe__titre { margin: 0; font-size: var(--t-14); font-weight: 600; }
 .cs-equipe ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
