@@ -43,6 +43,8 @@ from .cadence_reperes import (
     CLE_RAPPEL_FDA,
     LIBELLE_CONFIRMER_SIGNATURE,
     LIBELLE_RELANCE_ACOMPTE,
+    RAISON_FROID_REVEILS,
+    journaliser_mise_au_froid,
     VISITE_CADENCE,
     VISITE_ORDRE_FILET,
     _KINDS_MESSAGE,
@@ -423,8 +425,7 @@ def cloturer_reveils_sans_reponse(lead, user):
                                        demarrer_plan=True) is not None:
         return False
     parquer_lead(lead, RAISON_FIN_DES_REVEILS, None, user, exiger_touche=False)
-    journal_systeme(company=lead.company, lead=lead, kind=LeadActivity.Kind.NOTE,
-                    body=NOTE_FIN_DES_REVEILS)
+    journaliser_mise_au_froid(lead, RAISON_FROID_REVEILS, body=NOTE_FIN_DES_REVEILS)
     return True
 
 
@@ -1017,6 +1018,19 @@ def _q_chaine_ouverte():
              libelle__in=(LIBELLE_CONFIRMER_SIGNATURE, LIBELLE_RELANCE_ACOMPTE))
 
 
+#: L5S-060 — les motifs que le retrait de la chaîne écrit en note.
+_MOTIFS_CHAINE_RETIREE = ('acceptation annulée', 'acompte reçu')
+
+
+def q_chaine_retiree():
+    """Les touches de la chaîne retirées pour l'un de ces motifs : aucun
+    « Annuler » d'une autre touche ne les rouvre."""
+    from django.db.models import Q
+
+    return Q(cadence='generique', cle='', note__in=_MOTIFS_CHAINE_RETIREE,
+             libelle__in=(LIBELLE_CONFIRMER_SIGNATURE, LIBELLE_RELANCE_ACOMPTE))
+
+
 def retirer_chaine_apres_acceptation(lead_id, company, motif='acceptation annulée'):
     """CADV36 — l'acceptation est annulée (CADV112 : l'acompte est reçu) : ses deux
     touches n'ont plus d'objet, la file pointe la suivante."""
@@ -1024,7 +1038,8 @@ def retirer_chaine_apres_acceptation(lead_id, company, motif='acceptation annul�
     if lead is None:
         return 0
     annulees = lead.relance_etapes.filter(_q_chaine_ouverte()).update(
-        statut=RelanceEtape.Statut.ANNULEE, note=motif)
+        statut=RelanceEtape.Statut.ANNULEE, note=motif,
+        traite_le=timezone.now())
     if annulees:
         _recaler_file(lead, None)
     return annulees
@@ -1252,7 +1267,8 @@ def _traiter_alertes_du_matin(maintenant=None):
 
 
 def _poser_etape_de_filet(lead, *, note, cle='', libelle='', canal=None,
-                          vise=None, jours=None, a_la_date=None):
+                          vise=None, jours=None, a_la_date=None,
+                          exemple_admis=False):
     """Pose UNE étape de FILET (cadence ``generique``, hors protocole) au
     prochain créneau de son canal — ou DÉPLACE celle encore ouverte : jamais
     deux fois la même étape dans la file.
@@ -1265,7 +1281,10 @@ def _poser_etape_de_filet(lead, *, note, cle='', libelle='', canal=None,
 
     SUIVI E10 — ``a_la_date`` (un instant AWARE, convenu DEVANT le client) :
     l'étape de clé ``cle`` est posée à CET instant, recalé sur la fenêtre de
-    son canal (jamais née déjà échue), au lieu du délai du barreau."""
+    son canal (jamais née déjà échue), au lieu du délai du barreau.
+
+    L5S-237 — ``exemple_admis`` : la fiche d'exemple montre le vrai parcours
+    (aucun envoi) ; « ne plus contacter » l'emporte toujours."""
     from . import cadence_temps, horaires
 
     if cle:
@@ -1298,7 +1317,8 @@ def _poser_etape_de_filet(lead, *, note, cle='', libelle='', canal=None,
         # COCKPIT-CONTRÔLE — un filet DÉPLACÉ par le moteur : l'origine suit
         # l'échéance, aucun report n'est compté.
         return deplacer_echeance_etape(ouverte, quand)
-    if not peut_contacter(lead, canal):
+    if not peut_contacter(lead, canal) and not (
+            exemple_admis and lead.exemple and not lead.ne_plus_contacter):
         return None
     return RelanceEtape.objects.create(
         company=lead.company, lead=lead, cadence='generique', ordre=1,

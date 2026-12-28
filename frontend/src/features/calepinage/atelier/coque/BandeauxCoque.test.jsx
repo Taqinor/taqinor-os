@@ -136,7 +136,7 @@ describe('ACAL1302 (M3) — Résultats : l’alerte de deux lignes et l’unité
    (50-coque-atelier.css : le corps du panneau est une colonne flex ; 54-etape-resultats.css : la règle d'ordre). jsdom ne
    dispose rien : l'ordre visuel est recalculé comme le ferait un conteneur flex (propriété `order`, puis ordre du DOM). */
 describe('ACAL2076 — Expert, étape Résultats : les onglets de résultat paraissent avant les groupes Toit et Pose', () => {
-  const FEUILLES = ['50-coque-atelier.css', '54-etape-resultats.css']
+  const FEUILLES = ['50-coque-atelier.css', '54-etape-resultats.css', '55-etape-documents.css']
   const styles = []
   afterEach(() => { styles.splice(0).forEach((s) => s.remove()); try { window.localStorage.clear() } catch { /* ignoré */ } })
 
@@ -167,6 +167,22 @@ describe('ACAL2076 — Expert, étape Résultats : les onglets de résultat para
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'resultats')
     expect(getComputedStyle(corps).display).toBe('flex')
     expect(visibles).toEqual(['onglets', 'toit', 'pose'])
+  })
+
+  it('L93K-1834-1 — Expert, « Documents » au rail : le bloc de l’étape passe devant le toit et la pose, et les documents viennent dans la vue', async () => {
+    monterCoque('?mode=expert&onglet=pente')
+    const amenes = []
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function amener() { amenes.push(this.id) }
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /Documents/ }))
+      await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'documents'))
+      expect(getComputedStyle(document.querySelector('.cal-coque-avance')).order).toBe('-1')
+      const titre = document.createElement('h2') // la liste des documents arrive après sa lecture
+      titre.id = 'cdoc-docs-titre'
+      document.querySelector('.cal-coque-avance').appendChild(titre)
+      await waitFor(() => expect(amenes).toContain('cdoc-docs-titre'))
+    } finally { Element.prototype.scrollIntoView = avant }
   })
 
   it('ACAL2076 — jumeau : Expert à l’étape Toit, l’ordre reste Toit, Pose, onglets', () => {

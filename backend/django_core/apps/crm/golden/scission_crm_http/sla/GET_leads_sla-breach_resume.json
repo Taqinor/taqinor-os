@@ -1,0 +1,30 @@
+{
+ "appel": "GET leads sla-breach resume",
+ "corps": {
+  "count": 3,
+  "ids": [
+   "lead#2",
+   "lead#3",
+   "lead#1"
+  ],
+  "results": [
+   {
+    "date_creation": "<masque>",
+    "id": "lead#2",
+    "nom": "Prospect Retard Ancien"
+   },
+   {
+    "date_creation": "<masque>",
+    "id": "lead#3",
+    "nom": "Prospect Retard Moyen"
+   },
+   {
+    "date_creation": "<masque>",
+    "id": "lead#1",
+    "nom": "Prospect Retard Récent"
+   }
+  ],
+  "sla_hours": 48
+ },
+ "statut": 200
+}

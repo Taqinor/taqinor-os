@@ -1,6 +1,11 @@
 {
  "appel": "POST relance-etapes fait",
  "corps": {
+  "annulation": {
+   "jusqu_a": null,
+   "motif": "L'étape programmée par cette touche a déjà été traitée : annuler celle-ci n'est plus possible.",
+   "possible": false
+  },
   "appel_decision": false,
   "cadence": "contact",
   "canal": "appel",

@@ -751,7 +751,7 @@ describe('R41-8 — bandeau : devis lié à jour', () => {
     expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: true }))).toEqual({ id: 3, reference: 'DEV-1' })
     expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: false }))).toBeNull()
     expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'brouillon', a_jour: null }))).toBeNull()
-    expect(['brouillon', 'envoye'].map((statut) => devisAJourDuContexte(ctx({ id: 3, statut, a_jour: false }), true)?.id)).toEqual([3, undefined]) // L93J-3
+    expect(['brouillon', 'envoye'].map((statut) => devisAJourDuContexte(ctx({ id: 3, statut, a_jour: false }), true)?.id)).toEqual([3, 3]) // L93J-3, L93F-13
     expect(devisAJourDuContexte(ctx({ id: 3, reference: 'DEV-1', statut: 'envoye', a_jour: true }))).toBeNull()
     expect(devisAJourDuContexte(ctx(null))).toBeNull()
   })

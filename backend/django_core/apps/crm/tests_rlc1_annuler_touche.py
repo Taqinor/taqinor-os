@@ -14,8 +14,11 @@ pas ». Ce fichier prouve les trois moitiés de la réponse :
 import datetime
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from rest_framework import serializers
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -29,8 +32,14 @@ from apps.crm.cadence_touche import (
     annuler_touche_relance,
     marquer_etape_relance,
 )
+from apps.crm.cadence_filet import retirer_chaine_apres_acceptation
 from apps.crm.cadence_plan import initialiser_plan_relance
-from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE
+from apps.crm.cadence_reperes import (
+    FILET_JOINT_LIBELLE,
+    LIBELLE_CONFIRMER_SIGNATURE,
+    LIBELLE_RELANCE_ACOMPTE,
+)
+from apps.crm.serializers_cadence import RelanceEtapeSerializer
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -69,6 +78,18 @@ class _Base(TestCase):
         api.credentials(HTTP_AUTHORIZATION=(
             f'Bearer {AccessToken.for_user(user or self.acteur)}'))
         return api
+
+    def _ligne(self, etape):
+        """L5S-058 — le champ servi pour cette touche, lu dans la liste de
+        toutes les touches de sa fiche."""
+        lignes = RelanceEtapeSerializer(
+            RelanceEtape.objects.filter(lead_id=etape.lead_id)
+            .select_related('lead'), many=True).data
+        return next(x for x in lignes if x['id'] == etape.pk)['annulation']
+
+    def _assert_ligne_refuse(self, etape, message):
+        self.assertEqual(self._ligne(etape), {
+            'possible': False, 'motif': message, 'jusqu_a': None})
 
     def _ouvertes(self):
         return self.lead.relance_etapes.filter(
@@ -165,6 +186,7 @@ class ToucheNeeDeLIssueTests(_Base):
         self.assertEqual(resp.status_code, 409, resp.data)
         self.assertEqual(list(resp.data['erreurs']), ['statut'])
         self.assertIn('a déjà été traitée', resp.data['erreurs']['statut'])
+        self._assert_ligne_refuse(etape, resp.data['erreurs']['statut'])
         etape.refresh_from_db()
         self.assertEqual(etape.statut, RelanceEtape.Statut.FAIT)
 
@@ -257,6 +279,7 @@ class RefusMotiveTests(_Base):
             format='json')
         self.assertEqual(resp.status_code, 409, resp.data)
         self.assertEqual(resp.data['erreurs'], {champ: message})
+        self._assert_ligne_refuse(etape, message)
 
     def _faite(self, outcome='non_joint'):
         etape = self.etapes[0]
@@ -411,6 +434,204 @@ class RefusMotiveTests(_Base):
         self._assert_409(envoi, 'statut', capture.exception.message)
         envoi.refresh_from_db()
         self.assertEqual(envoi.statut, RelanceEtape.Statut.FAIT)
+
+
+class LigneAnnulationTests(_Base):
+    """L5S-058 — la ligne dit d'avance ce que fera « Annuler »."""
+
+    slug = 'rlc1-ligne'
+
+    def test_la_ligne_annonce_lannulation_possible_et_son_terme(self):
+        etape = self.etapes[0]
+        resp = self._api().post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/fait/',
+            {'outcome': 'joint'}, format='json')
+
+        self.assertEqual(resp.status_code, 200, resp.data)
+        etape.refresh_from_db()
+        attendu = {
+            'possible': True, 'motif': '',
+            'jusqu_a': serializers.DateTimeField().to_representation(
+                etape.traite_le + datetime.timedelta(
+                    hours=ANNULATION_TOUCHE_HEURES))}
+        self.assertEqual(resp.data['annulation'], attendu)
+        self.assertEqual(self._ligne(etape), attendu)
+
+    def _fiches_traitees(self, nombre):
+        for i in range(nombre):
+            lead = Lead.objects.create(
+                company=self.company, nom=f'Essai suivi {i:03d}',
+                owner=self.acteur)
+            etape = initialiser_plan_relance(
+                lead, self.acteur, depart=self.depart, cadence='contact')[0]
+            marquer_etape_relance(
+                etape, self.acteur, RelanceEtape.Statut.FAIT,
+                outcome='non_joint')
+
+    def _requetes(self):
+        etapes = list(RelanceEtape.objects.filter(
+            company=self.company, statut=RelanceEtape.Statut.FAIT,
+        ).select_related('lead', 'lead__owner', 'devis', 'traite_par'))
+        with CaptureQueriesContext(connection) as capture:
+            lignes = RelanceEtapeSerializer(etapes, many=True).data
+        self.assertTrue(all(x['annulation']['possible'] for x in lignes))
+        return len(lignes), len(capture)
+
+    def test_vingt_lignes_traitees_ne_coutent_pas_une_requete_de_plus(self):
+        self._fiches_traitees(1)
+        une, requetes = self._requetes()
+        self._fiches_traitees(19)
+        self.assertEqual((une, *self._requetes()), (1, 20, requetes))
+
+
+class CinqAnnulationsTests(_Base):
+    """L5S-059 — cinq gestes de suite, cinq « Annuler » en sens inverse, puis
+    deux gestes sur la même fiche."""
+
+    slug = 'rlc1-cinq'
+    GESTES = (
+        (RelanceEtape.Statut.FAIT, 'non_joint'),
+        (RelanceEtape.Statut.FAIT, 'joint'),
+        (RelanceEtape.Statut.FAIT, 'interesse'),
+        (RelanceEtape.Statut.SAUTEE, ''),
+        (RelanceEtape.Statut.FAIT, 'visite_acceptee'),
+    )
+
+    def _fiche(self, rang):
+        lead = Lead.objects.create(
+            company=self.company, nom=f'Essai suivi {rang:03d}',
+            owner=self.acteur)
+        initialiser_plan_relance(
+            lead, self.acteur, depart=self.depart, cadence='contact')
+        return lead
+
+    def _photo(self, lead):
+        """Ce qu'une annulation doit rendre : la fiche et toutes ses étapes.
+        Constat : la note n'est pas comparée — le geste écrase la note de pose
+        d'une étape, et « Annuler » la laisse vide."""
+        lead.refresh_from_db()
+        return (lead.stage, lead.relance_date, {
+            e.pk: (e.statut, e.due_at, e.due_date, e.traite_le)
+            for e in lead.relance_etapes.all()})
+
+    def _geste(self, lead, statut, outcome):
+        etape = lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE).order_by('due_at', 'ordre')[0]
+        marquer_etape_relance(etape, self.acteur, statut, outcome=outcome)
+        return etape.pk
+
+    def _annuler(self, pk):
+        annuler_touche_relance(
+            RelanceEtape.objects.select_related('lead').get(pk=pk),
+            self.acteur)
+
+    def test_cinq_gestes_sur_cinq_fiches_se_defont_en_sens_inverse(self):
+        fiches = [self._fiche(i) for i in range(len(self.GESTES))]
+        avant = [self._photo(f) for f in fiches]
+        faites = [self._geste(f, *g) for f, g in zip(fiches, self.GESTES)]
+        apres = [self._photo(f) for f in fiches]
+
+        for rang in reversed(range(len(fiches))):
+            self._annuler(faites[rang])
+            self.assertEqual(self._photo(fiches[rang]), avant[rang], rang)
+            # Les fiches pas encore annulées ne bougent pas.
+            self.assertEqual(
+                [self._photo(f) for f in fiches[:rang]], apres[:rang])
+        self.assertEqual([self._photo(f) for f in fiches], avant)
+
+    def _deux_gestes(self, rang, premier, second):
+        lead = self._fiche(rang)
+        photos = [self._photo(lead)]
+        un = self._geste(lead, *premier)
+        photos.append(self._photo(lead))
+        deux = self._geste(lead, *second)
+        self._annuler(deux)
+        self.assertEqual(self._photo(lead), photos[1], (premier, second))
+        self._annuler(un)
+        self.assertEqual(self._photo(lead), photos[0], (premier, second))
+
+    def test_deux_gestes_sur_la_meme_fiche(self):
+        seconds = self.GESTES[:4]
+        for rang, second in enumerate(seconds):
+            self._deux_gestes(rang, self.GESTES[0], second)
+        self._deux_gestes(len(seconds), self.GESTES[1], self.GESTES[3])
+
+
+class CinqAnnulationsAVenirTests(CinqAnnulationsTests):
+    """Même scénario, départ à venir : chaque geste fait NAÎTRE sa suite."""
+
+    slug = 'rlc1-cinq-nee'
+    depart = ToucheNeeDeLIssueTests.depart
+
+    def test_le_premier_geste_attend_le_second(self):
+        """Le seul refus attendu : « déjà traitée » (un des onze)."""
+        lead = self._fiche(0)
+        un = self._geste(lead, *self.GESTES[0])
+        self._geste(lead, *self.GESTES[0])
+        with self.assertRaises(AnnulationToucheRefusee) as capture:
+            self._annuler(un)
+        self.assertIn('a déjà été traitée', capture.exception.message)
+
+
+class ResteApresAnnulationTests(_Base):
+    """L5S-060 — ni issue sur l'étape rouverte, ni étape retirée sans date."""
+
+    slug = 'rlc1-reste'
+
+    def _chaine(self):
+        return [RelanceEtape.objects.create(
+            company=self.company, lead=self.lead, cadence='generique',
+            ordre=rang, canal='appel', libelle=libelle,
+            due_date=LUNDI_PASSE.date(), due_at=LUNDI_PASSE)
+            for rang, libelle in enumerate(
+                (LIBELLE_CONFIRMER_SIGNATURE, LIBELLE_RELANCE_ACOMPTE), 1)]
+
+    def test_letape_rouverte_ne_garde_pas_son_issue(self):
+        etape = self.etapes[0]
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
+
+        annuler_touche_relance(etape, self.acteur)
+
+        etape.refresh_from_db()
+        self.assertEqual(etape.outcome, '')
+
+    def test_le_controle_ne_compte_plus_le_client_joint(self):
+        """« Joint » puis « Annuler » : la cohorte du contrôle revient à 0."""
+        from apps.crm.controle_suivi import controle_suivi
+
+        def joints():
+            return sum(ligne['joints_14j'] for ligne in controle_suivi(
+                self.company, self.acteur)['cohorte_hebdo'])
+
+        etape = self.etapes[0]
+        avant = joints()
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='joint')
+        self.assertEqual(joints(), avant + 1)
+
+        annuler_touche_relance(etape, self.acteur)
+
+        self.assertEqual(joints(), avant)
+        # La ligne d'historique reste, sans son issue.
+        self.assertEqual(self.lead.activites.filter(outcome='joint').count(), 0)
+
+    def test_les_etapes_retirees_sont_datees_et_restent_retirees(self):
+        chaine = self._chaine()
+        etape = self.etapes[0]
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
+        avant = timezone.now()
+
+        self.assertEqual(
+            retirer_chaine_apres_acceptation(self.lead.pk, self.company), 2)
+        # Annuler un AUTRE geste de la même minute ne les rouvre pas.
+        annuler_touche_relance(etape, self.acteur)
+
+        for retiree in chaine:
+            retiree.refresh_from_db()
+            self.assertEqual(retiree.statut, RelanceEtape.Statut.ANNULEE)
+            self.assertGreaterEqual(retiree.traite_le, avant)
 
 
 class ApiAnnulerTests(_Base):

@@ -2271,7 +2271,7 @@ describe('R41-8 — devis lié à jour : l’état se dit, la resynchronisation 
     expect(screen.queryByTestId('cal-devis-a-jour')).toBeNull()
     expect(screen.getByTestId('cal-resynchroniser-devis')).toHaveTextContent('Resynchroniser le devis')
     cleanup()
-    rendre({ detail: { ...BROUILLON, devis: { ...BROUILLON.devis, statut: 'envoye' } }, devisAJourId: BROUILLON.devis.id })
+    rendre({ calepinageId: 4110, detail: { ...BROUILLON, devis: { ...BROUILLON.devis, statut: 'envoye' } }, devisAJourId: BROUILLON.devis.id }) // liste jamais lue (L93F-13)
     expect(screen.queryByTestId('cal-devis-a-jour')).toBeNull()
     expect(screen.getByTestId('cal-resynchroniser-devis')).toBeTruthy()
   })

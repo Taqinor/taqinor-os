@@ -16,7 +16,6 @@ import { mutateWithUndo } from '../../../../lib/mutateWithUndo'
 import {
   PIPELINE_STAGES,
   STAGE_LABELS,
-  CANAL_LABELS,
   PRIORITE_LABELS,
   PRIORITE_STARS,
   estOppose,
@@ -35,6 +34,7 @@ import {
   COLD_STAGE,
   CONVERSION_STAGE,
 } from '../../../../features/crm/stages'
+import useCanaux from '../../../../features/crm/useCanaux'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question qu'au board avant un recul.
 import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
 import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
@@ -73,7 +73,7 @@ import { formatMAD } from '../../../../lib/format'
 import { useColumnPrefs } from '../../../../ui/datatable/useColumnPrefs'
 import { ColumnManager, columnStateReducer, initColumnState } from '../../../../ui/datatable'
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
-import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
+import { ecrireStockage, retirerStockage } from '../../../../lib/stockageBestEffort.js'
 
 // LB32 — dédup : hook CANONIQUE `useIsMobile` (ui/ResponsiveDialog, déjà
 // adopté par LeadsPage.jsx/LeadWorkspace) au lieu d'une copie locale
@@ -170,6 +170,27 @@ const ecrireGroupesReplies = (setValue) => {
   ecrireStockage('local', LIST_GROUP_COLLAPSED_KEY, JSON.stringify([...setValue]))
 }
 
+// Retour d'une fiche : le tri de colonne et la ligne de départ, pour la session.
+const LIST_SORT_KEY = 'taqinor.leads.listSort'
+const LIST_RETOUR_KEY = 'taqinor.leads.listRetour'
+const REPERE_MS = 2000
+const lireSession = (cle) => {
+  try { return JSON.parse(sessionStorage.getItem(cle)) }
+  catch { return null }
+}
+// Le milieu de la ligne se voit : dans le tableau, sous son en-tête collé, et dans la fenêtre.
+const ligneVisible = (ligne, tableau, entete) => {
+  const { top, bottom } = ligne.getBoundingClientRect()
+  const cadre = tableau.getBoundingClientRect()
+  const milieu = (top + bottom) / 2
+  return milieu >= Math.max(0, cadre.top + entete.getBoundingClientRect().height)
+    && milieu <= Math.min(window.innerHeight, cadre.bottom)
+}
+const lireTri = () => {
+  const tri = lireSession(LIST_SORT_KEY)
+  return tri && (tri.key === null || tri.key in SORTERS) ? tri : { key: null, dir: 'asc' }
+}
+
 const fullName = (l) => `${l.nom ?? ''} ${l.prenom ?? ''}`.trim()
 
 // QX25 — la colonne Téléphone est masquée sur mobile (`m-hide`, ≤768px) sans
@@ -181,8 +202,8 @@ const SORTERS = {
   lead: (a, b) => fullName(a).localeCompare(fullName(b), 'fr'),
   stage: (a, b) =>
     PIPELINE_STAGES.indexOf(a.stage) - PIPELINE_STAGES.indexOf(b.stage),
-  canal: (a, b) =>
-    (CANAL_LABELS[a.canal] ?? '').localeCompare(CANAL_LABELS[b.canal] ?? '', 'fr'),
+  canal: (a, b, canaux) =>
+    (canaux[a.canal] ?? '').localeCompare(canaux[b.canal] ?? '', 'fr'),
   owner: (a, b) =>
     (a.owner_nom ?? '').localeCompare(b.owner_nom ?? '', 'fr'),
   priorite: (a, b) =>
@@ -238,7 +259,7 @@ const ListRow = memo(function ListRow({
   lead, checked, onToggleSelect, onOpenLead, armCallNudgeFor, onInlineSave,
   users, onReassign, onAutoQuote, canDelete, busy, onRestore, onArchive,
   onDelete, isMobile, onOpenInsights, today, hiddenCols = {},
-  onMarkPerdu,
+  onMarkPerdu, repere, canalLibelle,
 }) {
   const perdu = isPerdu(lead)
   const stars = PRIORITE_STARS[lead.priorite] ?? 1
@@ -262,10 +283,11 @@ const ListRow = memo(function ListRow({
   }
   return (
     <tr
-      className={`lv-row${perdu ? ' lv-row-perdu' : ''}${lead.is_archived ? ' lv-row-archived' : ''}${checked ? ' lv-row-selected' : ''}`}
+      className={`lv-row${perdu ? ' lv-row-perdu' : ''}${lead.is_archived ? ' lv-row-archived' : ''}${checked ? ' lv-row-selected' : ''}${repere ? ' lv-row-repere outline outline-2 -outline-offset-2 outline-primary' : ''}`}
       onClick={() => onOpenLead(lead)}
       tabIndex={0}
       onKeyDown={onRowKeyDown}
+      data-lead-id={lead.id}
     >
       {onToggleSelect && (
         <td
@@ -419,7 +441,7 @@ const ListRow = memo(function ListRow({
       </td>
       )}
       {!hiddenCols.canal && (
-        <td className="m-hide">{CANAL_LABELS[lead.canal] ?? '—'}</td>
+        <td className="m-hide">{canalLibelle ?? '—'}</td>
       )}
       {!hiddenCols.owner && (
       <td className="m-hide" onClick={(e) => e.stopPropagation()}>
@@ -645,6 +667,12 @@ export default function ListView({
   selected = new Set(), onToggleSelect, onToggleAll, onInlineSave, onMarkPerdu,
   // Ordre fondateur 2026-09-01 — tri global (FilterBar) ; défaut : récent.
   tri = 'recent',
+  // Filtres de la page : avec le tri et le groupe, eux seuls remettent le plafond.
+  filtres,
+  // La fiche est ouverte par-dessus la liste : le repère attend sa fermeture.
+  ficheOuverte = false,
+  // Toutes les pages sont arrivées : un lead absent n'est plus attendu.
+  listeComplete = true,
 }) {
   const dispatch = useDispatch()
   const { confirm } = useConfirmDialog()
@@ -713,7 +741,20 @@ export default function ListView({
   }, [columnState, onColumnStateChange])
   const hiddenCols = columnState.hidden
   // Par défaut : plus récents d'abord (date_creation desc), aucune colonne active.
-  const [sort, setSort] = useState({ key: null, dir: 'asc' })
+  const [sort, setSort] = useState(lireTri)
+  // Noms des canaux réglés dans Paramètres (cellule et tri « Canal »).
+  const { noms: canaux } = useCanaux()
+  useEffect(() => { ecrireStockage('session', LIST_SORT_KEY, JSON.stringify(sort)) }, [sort])
+  // Toute ouverture depuis la liste (fiche ou devis auto) note la ligne de départ.
+  const noterDepart = (lead) => ecrireStockage('session', LIST_RETOUR_KEY, JSON.stringify(lead.id))
+  const ouvrirDepuisLaListe = useCallback((lead) => {
+    noterDepart(lead)
+    onOpenLead?.(lead)
+  }, [onOpenLead])
+  const devisDepuisLaListe = useCallback((lead) => {
+    noterDepart(lead)
+    onAutoQuote?.(lead)
+  }, [onAutoQuote])
   const [busyId, setBusyId] = useState(null)
   // WR9 — fiche « Parcours » (timeline multi-touch + correspondance client).
   const [insightsLead, setInsightsLead] = useState(null)
@@ -884,9 +925,9 @@ export default function ListView({
         if (!a.relance_date) return 1
         if (!b.relance_date) return -1
       }
-      return dir * cmp(a, b)
+      return dir * cmp(a, b, canaux)
     })
-  }, [leads, sort, tri])
+  }, [leads, sort, tri, canaux])
 
   /* APX9 — PLAFOND DE RENDU (même principe que le kanban, taille adaptée).
      -------------------------------------------------------------------------
@@ -897,22 +938,67 @@ export default function ListView({
      moins qu'une carte, et la Liste EST la vue dense — la faire cliquer tous
      les 40 leads irait contre sa raison d'être. */
   const [limiteRendu, setLimiteRendu] = useState(LIST_RENDER_CAP)
-  const chargerPlus = () => setLimiteRendu((n) => n + LIST_RENDER_CAP)
+  // Un retour commence au montage ou à la fermeture de la fiche, et ne sert qu'une fois.
+  const retourAttendu = useRef(true)
+  const finirRetour = () => {
+    retourAttendu.current = false
+    retirerStockage('session', LIST_RETOUR_KEY)
+  }
+  const chargerPlus = () => {
+    finirRetour()
+    setLimiteRendu((n) => n + LIST_RENDER_CAP)
+  }
   // Un changement de tri/filtre/groupe repart du premier palier (sinon on
   // garderait « 400 lignes montées » sur une liste qui n'en a plus que 12).
+  // Un lead modifié (nouveau tableau `leads`) garde les lignes déjà montées.
   // Remise au 1er palier quand le tri/filtre/groupe change : reinitialisation
   // ponctuelle d'un plafond d'affichage, jamais une cascade (la valeur posee
   // est une constante, elle ne peut pas re-declencher l'effet).
   // eslint-disable-next-line react-hooks/set-state-in-effect -- remise du plafond d'affichage au 1er palier (constante, pas de cascade) (D-ENF22)
-  useEffect(() => { setLimiteRendu(LIST_RENDER_CAP) }, [sort, tri, listGroup, leads])
+  useEffect(() => { setLimiteRendu(LIST_RENDER_CAP) }, [sort, tri, listGroup, filtres])
   const rendus = useMemo(() => sorted.slice(0, limiteRendu), [sorted, limiteRendu])
   const restants = Math.max(0, sorted.length - limiteRendu)
 
-  // La sélection « tout » porte sur les lignes RENDUES (on ne coche jamais ce
-  // qui n'est pas à l'écran — même règle qu'avant, la liste rendue faisait
-  // simplement la totalité).
-  const visibleIds = rendus.map((l) => l.id)
-  const allChecked = allVisibleSelected(selected, visibleIds)
+  // Au retour (fiche fermée, ou liste remontée après une autre page), la ligne
+  // de départ est montée si le palier l'exclut et repérée ; la page ne défile
+  // que si elle ne se voit pas. Lead sorti de la liste, groupe replié, ou liste
+  // changée entre-temps (filtre, tri, groupe, « Charger plus ») : le retour est
+  // abandonné, il ne ferait que déplacer la page plus tard.
+  const [repereId, setRepereId] = useState(null)
+  const affichage = JSON.stringify([sort, tri, listGroup, filtres])
+  const affichageVu = useRef(affichage)
+  useEffect(() => {
+    if (affichageVu.current !== affichage) {
+      affichageVu.current = affichage
+      finirRetour()
+    }
+    if (ficheOuverte) retourAttendu.current = true
+    if (ficheOuverte || !retourAttendu.current) return
+    const id = lireSession(LIST_RETOUR_KEY)
+    const ligne = wrapRef.current?.querySelector(`tr.lv-row[data-lead-id="${id}"]`)
+    if (ligne) {
+      finirRetour()
+      if (!ligneVisible(ligne, wrapRef.current, theadRef.current)) ligne.scrollIntoView?.({ block: 'center' })
+      setRepereId(id)
+      return
+    }
+    const lead = sorted.find((l) => l.id === id)
+    if (!lead) {
+      if (id == null || listeComplete) finirRetour()
+      return
+    }
+    const groupe = listGroup === 'stage' ? sorted.filter((l) => l.stage === lead.stage) : sorted
+    const palier = Math.ceil((groupe.indexOf(lead) + 1) / LIST_RENDER_CAP) * LIST_RENDER_CAP
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- palier élargi une fois, au retour
+    if (palier > limiteRendu) setLimiteRendu(palier)
+    else finirRetour()
+  }, [ficheOuverte, sorted, affichage, listGroup, limiteRendu, listeComplete])
+  useEffect(() => {
+    if (repereId == null) return undefined
+    const t = setTimeout(() => setRepereId(null), REPERE_MS)
+    return () => clearTimeout(t)
+  }, [repereId])
+
   // LB19 — colonnes réellement rendues (modèle moins celles masquées par
   // l'utilisateur) : réutilisé par le <colgroup> ET le colSpan de l'état
   // vide, pour qu'ils restent TOUJOURS en phase.
@@ -939,6 +1025,14 @@ export default function ListView({
     }))
   }, [sorted, listGroup, limiteRendu])
 
+  // La sélection « tout » porte sur les lignes RENDUES : on ne coche jamais ce
+  // qui n'est pas à l'écran, ni au-delà du palier ni dans un groupe replié.
+  const visibleIds = (groupedRows
+    ? groupedRows.filter((g) => !collapsedGroups.has(g.key)).flatMap((g) => g.leads)
+    : rendus
+  ).map((l) => l.id)
+  const allChecked = allVisibleSelected(selected, visibleIds)
+
   // LB20 — extrait pour être partagé entre le mode Plat (sorted.map) et le
   // mode Par étape (groupedRows[i].leads.map) : AUCUNE duplication du JSX
   // de ligne, `tr.lv-row` reste le même sélecteur dans les deux modes.
@@ -952,12 +1046,13 @@ export default function ListView({
         lead={lead}
         checked={selected.has(lead.id)}
         onToggleSelect={onToggleSelect}
-        onOpenLead={onOpenLead}
+        onOpenLead={ouvrirDepuisLaListe}
+        repere={repereId === lead.id}
         armCallNudgeFor={armCallNudgeFor}
         onInlineSave={onInlineSave ? inlineSaveAvecUndo : undefined}
         users={users}
         onReassign={onReassign}
-        onAutoQuote={onAutoQuote}
+        onAutoQuote={devisDepuisLaListe}
         canDelete={canDelete}
         busy={busyId === lead.id}
         onRestore={onRestore}
@@ -968,6 +1063,7 @@ export default function ListView({
         today={today}
         onMarkPerdu={onMarkPerdu}
         hiddenCols={hiddenCols}
+        canalLibelle={canaux[lead.canal]}
       />
     )
   }

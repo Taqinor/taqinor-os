@@ -6,10 +6,22 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from authentication.models import Company
-from apps.crm.models import ForecastEntry, Lead
+from apps.crm.models import Client, ForecastEntry, Lead
+from apps.crm.stages import SIGNED
 from apps.roles.models import Role
+from apps.ventes.models import Devis, LigneDevis
 
 User = get_user_model()
+
+
+def _devis_chiffre(company, lead, reference, statut, ht):
+    client = Client.objects.create(company=company, nom=reference)
+    devis = Devis.objects.create(
+        company=company, lead=lead, client=client, reference=reference,
+        statut=statut, taux_tva=20, remise_globale=0)
+    LigneDevis.objects.create(
+        devis=devis, designation='Kit', quantite=1, prix_unitaire=ht)
+    return devis
 
 
 class ForecastEntryModelTests(TestCase):
@@ -32,6 +44,24 @@ class ForecastEntryModelTests(TestCase):
             company=self.company, nom='Lead repli', montant_estime=Decimal('42000'))
         entry = ForecastEntry.objects.create(company=self.company, lead=lead)
         self.assertEqual(entry.montant_effectif, Decimal('42000'))
+
+    def test_l5f284_montant_du_devis_accepte_pas_du_brouillon_recent(self):
+        """L5F-284 — le devis retenu (accepté) prime sur un brouillon récent."""
+        lead = Lead.objects.create(
+            company=self.company, nom='Lead signé', stage=SIGNED,
+            montant_estime=Decimal('1000'))
+        _devis_chiffre(self.company, lead, 'DEV-NTCRM4-A', 'accepte', 5000)
+        _devis_chiffre(self.company, lead, 'DEV-NTCRM4-B', 'brouillon', 9000)
+        entry = ForecastEntry.objects.create(company=self.company, lead=lead)
+        self.assertEqual(entry.montant_effectif, Decimal('6000'))
+
+    def test_l5f284_devis_refuse_ignore_repli_sur_montant_estime(self):
+        lead = Lead.objects.create(
+            company=self.company, nom='Lead refus',
+            montant_estime=Decimal('1000'))
+        _devis_chiffre(self.company, lead, 'DEV-NTCRM4-R', 'refuse', 5000)
+        entry = ForecastEntry.objects.create(company=self.company, lead=lead)
+        self.assertEqual(entry.montant_effectif, Decimal('1000'))
 
     def test_montant_prevu_explicite_prime(self):
         lead = Lead.objects.create(

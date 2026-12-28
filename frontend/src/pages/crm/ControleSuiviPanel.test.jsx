@@ -15,7 +15,16 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 import { PARCOURS } from '../../features/crm/relances/parcours'
 import { STAGE_LABELS } from '../../features/crm/stages'
 
-const CONTROLE = exempleContrat('crm', 'controle_suivi')
+// Les noms de dossiers servis par l'exemple sont remplacés, après lecture, par des noms neutres.
+const NOMS_NEUTRES = { 1490: 'Compte A', 1502: 'Compte B', 1511: 'Compte C' }
+const neutraliser = (controle) => ({
+  ...controle,
+  exceptions: Object.fromEntries(Object.entries(controle.exceptions).map(([cle, bloc]) => [cle, {
+    ...bloc,
+    lignes: bloc.lignes.map((l) => ({ ...l, lead_nom: NOMS_NEUTRES[l.lead] ?? l.lead_nom })),
+  }])),
+})
+const CONTROLE = neutraliser(exempleContrat('crm', 'controle_suivi'))
 const VIDE = exempleContrat('crm', 'controle_suivi', 'exemple_vide')
 // `exemple_alerte` : le serveur en niveau « alerte », avec la ligne d'un dossier
 // sans prochaine étape (stage, derniere_etape_le, depuis_jours).
@@ -47,7 +56,7 @@ import ControleSuiviPanel from './ControleSuiviPanel'
 
 beforeEach(() => {
   estResponsable.mockReturnValue(true)
-  crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi'))
+  crmApi.getControleSuivi.mockResolvedValue({ data: CONTROLE })
   crmApi.getRelanceEtapesSuivi.mockResolvedValue(reponseContrat('crm', 'relance_etapes_suivi'))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.localStorage.clear() })
@@ -89,6 +98,18 @@ describe('ControleSuiviPanel — en-tête et chargement', () => {
     expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
     expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 14 })
     expect(screen.getByRole('heading', { name: /Contrôle du suivi/ })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['une portée réduite', verdictAvec({ du: 3 })],
+    ['une portée large', verdictAvec({ du: 393 })],
+  ])('l’en-tête ne promet pas les mêmes chiffres à tous : %s', async (_portee, verdict) => {
+    crmApi.getControleSuivi.mockResolvedValue(variante({ verdict }))
+    monter()
+    await attendreVerdict()
+    expect(screen.getByTestId('controle-suivi-panel'))
+      .toHaveTextContent('Les chiffres portent sur les dossiers que votre compte peut voir.')
+    expect(screen.queryByText(/Mêmes chiffres pour tous les rôles/)).not.toBeInTheDocument()
   })
 
   it('`rafraichir` (la file voisine vient d’écrire) relit le serveur, même période, même commercial', async () => {
@@ -148,7 +169,7 @@ describe('ControleSuiviPanel — verdict', () => {
     expect(verdict).toHaveTextContent('À surveiller')
     expect(verdict).toHaveTextContent(
       '2 étapes en retard, 1 tâche en attente depuis 4 jours ouvrés, '
-      + '1 étape reportée plusieurs fois, 1 premier contact hors délai.')
+      + '1 étape reportée plusieurs fois, 1 premier contact hors délai, 1 fiche passée au Froid.')
   })
 
   it('« alerte » (exemple_alerte du contrat) : ▲ rouge, « Action requise », toutes les listes dans la phrase', async () => {
@@ -164,7 +185,7 @@ describe('ControleSuiviPanel — verdict', () => {
     // Le dossier sorti du suivi entre dans la phrase, à sa place (avant le premier contact).
     expect(verdict).toHaveTextContent(
       '2 étapes en retard, 1 tâche en attente depuis 4 jours ouvrés, 1 étape reportée plusieurs fois, '
-      + '1 dossier sans prochaine étape, 1 standby échu, 1 premier contact hors délai.')
+      + '1 dossier sans prochaine étape, 1 standby échu, 1 premier contact hors délai, 1 fiche passée au Froid.')
   })
 
   it('« ok » : ● vert, « Tout est à jour » — la phrase dit que rien n\'est en retard', async () => {
@@ -580,7 +601,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('en_retard')).getByTestId('controle-exception-ligne')
-    expect(within(ligne).getByRole('link', { name: 'Salma Idrissi' }))
+    expect(within(ligne).getByRole('link', { name: 'Compte A' }))
       .toHaveAttribute('href', '/crm/leads?lead=1490')
     expect(ligne).toHaveTextContent('Appel de suivi')
     // Le type vient de la table du parcours (`suivi_appel`), pas du code.
@@ -599,7 +620,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('taches_en_attente')).getByTestId('controle-exception-ligne')
-    expect(within(ligne).getByRole('link', { name: 'Youssef Bennani' }))
+    expect(within(ligne).getByRole('link', { name: 'Compte B' }))
       .toHaveAttribute('href', '/crm/leads?lead=1502')
     expect(ligne).toHaveTextContent('posée il y a 4 jours ouvrés')
     // La tâche a été repoussée deux fois : la ligne le dit (aussi sur les tâches en attente).
@@ -644,7 +665,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('premier_contact_hors_delai')).getByTestId('controle-exception-ligne')
-    expect(within(ligne).getByRole('link', { name: 'Karim El Fassi' }))
+    expect(within(ligne).getByRole('link', { name: 'Compte C' }))
       .toHaveAttribute('href', '/crm/leads?lead=1511')
     expect(ligne).toHaveTextContent('attend depuis 27,5 h')
     expect(ligne).toHaveTextContent('Responsable : commerciale')
@@ -680,6 +701,21 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     await attendreVerdict()
     expect(within(bloc('premier_contact_hors_delai')).getByTestId('controle-exception-ligne'))
       .toHaveTextContent('attend depuis 2 jours ouvrés')
+  })
+
+  describe('« Fiches passées au Froid » (L5S-056, ligne fixée par exemple_alerte)', () => {
+    it('la liste se rend depuis le contrat : lien du lead, date et raison servies, responsable', async () => {
+      const LIGNE = ALERTE.exceptions.mises_au_froid.lignes[0]
+      crmApi.getControleSuivi.mockResolvedValue({ data: ALERTE })
+      monter()
+      await attendreVerdict()
+      expect(screen.getByTestId('controle-total-mises_au_froid')).toHaveTextContent('1')
+      const ligne = within(bloc('mises_au_froid')).getByTestId('controle-exception-ligne')
+      expect(within(ligne).getByRole('link', { name: LIGNE.lead_nom }))
+        .toHaveAttribute('href', `/crm/leads?lead=${LIGNE.lead}`)
+      expect(ligne).toHaveTextContent(`passée au Froid le 28/09 — ${LIGNE.raison}`)
+      expect(ligne).toHaveTextContent(`Responsable : ${LIGNE.owner_nom}`)
+    })
   })
 
   describe('« Standby échus » (CADV88, ligne fixée par exemple_alerte)', () => {
@@ -805,7 +841,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       await attendreVerdict()
       const aide = within(bloc('sans_prochaine_etape')).getByTestId('controle-aide-sans_prochaine_etape')
       expect(aide).toHaveTextContent(
-        'Pour les remettre dans une cadence : carte « Anciens leads à placer », plus bas.')
+        'Pour les remettre en suivi : carte « Anciens leads à placer », plus bas.')
       // Sous la liste des dossiers, jamais avant elle.
       const liste = within(bloc('sans_prochaine_etape')).getByRole('list')
       expect(liste.compareDocumentPosition(aide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

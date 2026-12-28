@@ -1,6 +1,11 @@
 {
  "appel": "POST relance-etapes sauter",
  "corps": {
+  "annulation": {
+   "jusqu_a": "2026-10-01T10:00:00Z",
+   "motif": "",
+   "possible": true
+  },
   "appel_decision": false,
   "cadence": "contact",
   "canal": "appel",

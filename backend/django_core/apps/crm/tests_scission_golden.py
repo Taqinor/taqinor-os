@@ -41,6 +41,24 @@ surface capturée qui DISPARAÎT fait échouer le test.
 
 Capture : `UPDATE_GOLDEN=1 python manage.py test apps.crm.tests_scission_golden`
 (le test d'index échoue tant que les json manquent).
+
+Schéma d'API ENTIER, avant et après chaque lot de rangement
+-----------------------------------------------------------
+Ces goldens ne voient ni les types, ni les descriptions, ni les exemples du
+schéma OpenAPI, et la porte de la CI (`docs/openapi-schema.yml`) n'en garde
+que l'inventaire. Un lot de rangement compare donc le schéma COMPLET, à la
+main, depuis `backend/django_core` :
+
+    git checkout <commit d'avant le lot>
+    python manage.py spectacular --file /tmp/schema_avant.yml
+    git checkout <branche du lot>
+    python manage.py spectacular --file /tmp/schema_apres.yml
+    diff /tmp/schema_avant.yml /tmp/schema_apres.yml
+
+Attendu : aucune ligne. La commande ne lit pas la base ; elle prend environ
+cinq minutes et écrit un fichier d'environ 25 Mo, qui ne se commite pas. Jouée
+deux fois sur le même commit, elle rend deux fichiers identiques (vérifié le
+27/12/2026) : toute ligne du `diff` vient donc du lot.
 """
 import ast
 import copy
@@ -720,8 +738,17 @@ def _ecarts(attendu, obtenu, chemin=''):
     if type(attendu) is not type(obtenu):
         return [f'{chemin}: {attendu!r:.60} -> {obtenu!r:.60}']
     if isinstance(attendu, dict):
-        return [e for k in sorted(set(attendu) | set(obtenu), key=str)
-                for e in _ecarts(attendu.get(k), obtenu.get(k), f'{chemin}.{k}')]
+        # Les ENSEMBLES de clés sont comparés : une clé à valeur nulle retirée
+        # ou renommée est un écart (`.get()` seul la laissait passer).
+        res = []
+        for k in sorted(set(attendu) | set(obtenu), key=str):
+            if k not in obtenu:
+                res.append(f'{chemin}.{k}: clé absente de la réponse')
+            elif k not in attendu:
+                res.append(f'{chemin}.{k}: clé en trop dans la réponse')
+            else:
+                res += _ecarts(attendu[k], obtenu[k], f'{chemin}.{k}')
+        return res
     if isinstance(attendu, list):
         res = [] if len(attendu) == len(obtenu) else [
             f'{chemin}: longueur {len(attendu)} -> {len(obtenu)}']
@@ -818,6 +845,7 @@ class ScissionGoldenHttpTests(TestCase):
              'leads/kpi-premier-contact/', 'lead'),
             ('GET leads visites', f'leads/{l1}/visites/', 'lead'),
             ('GET leads doublons', 'leads/doublons/', 'lead'),
+            ('GET leads sla-breach', 'leads/sla-breach/', 'lead'),
             ('GET relance-etapes', 'relance-etapes/', 'etape'),
             ('GET relance-etapes suivi',
              f'relance-etapes/suivi/?{periode}', 'etape'),
@@ -1047,7 +1075,10 @@ class ScissionGoldenEcrituresTests(TestCase):
 
     def _appeler(self, scene):
         api = self._api(scene.get('compte', 'responsable'))
-        chemin = BASE + scene['chemin']
+        chemin = scene['chemin']
+        if callable(chemin):  # chemin qui dépend de la préparation
+            chemin = chemin()
+        chemin = BASE + chemin
         methode = scene['methode']
         if methode == 'get':
             return api.get(chemin)
@@ -1169,23 +1200,25 @@ class ScissionGoldenEcrituresTests(TestCase):
              'chemin': neuf, 'corps': {'ne_plus_contacter': True}},
         ]
 
-    def _signer(self, avec_facture):
-        """Le lead « suivi » passe à SIGNED par l'acceptation de son devis
-        (chemin réel : l'API des ventes) ; une facture émise bloque la sortie."""
+    def _signer(self, avec_facture, lead=None):
+        """Le lead (par défaut « suivi ») passe à SIGNED par l'acceptation de
+        son devis (chemin réel : l'API des ventes, jouée par le responsable) ;
+        une facture émise bloque la sortie."""
         from decimal import Decimal
 
         from apps.ventes.models import Devis, Facture
+        lead = lead or self.suivi
         devis = Devis.objects.create(
             company=self.company, reference='DEV-202609-8801',
-            client=self.client_, lead=self.suivi,
+            client=self.client_, lead=lead,
             statut=Devis.Statut.ENVOYE, date_envoi=GEL,
             taux_tva=Decimal('20'))
         r = self._api('responsable').post(
             f'/api/django/ventes/devis/{devis.pk}/accepter/',
             {'nom': 'Signataire Inventé'}, format='json')
         self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
-        self.suivi.refresh_from_db()
-        self.assertEqual(self.suivi.stage, stages.SIGNED)
+        lead.refresh_from_db()
+        self.assertEqual(lead.stage, stages.SIGNED)
         if avec_facture:
             Facture.objects.create(
                 company=self.company, reference='FAC-202609-8801',
@@ -1233,8 +1266,50 @@ class ScissionGoldenEcrituresTests(TestCase):
                  'avant': lambda sien=sien: self._changer_telephone(sien)},
                 {'nom': f'ECR role {cle} suppression', 'methode': 'delete',
                  'compte': cle, 'chemin': sien},
-            ]
+            ] + self._scenes_role_suite(cle)
         return scenes
+
+    def _scenes_role_suite(self, cle):
+        """Les autres écritures de la fiche, rejouées par le compte `cle` sur
+        SON lead (étape CONTACTED au départ)."""
+        lead = self.lead_du[cle]
+        sien = f'leads/{lead.pk}/'
+        note = {}
+
+        def poser_note():
+            note['pk'] = activity.log_note(
+                lead, self.resp, 'Note à épingler').pk
+
+        def archiver():
+            r = self._api('responsable').post(BASE + sien + 'archiver/')
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+
+        def scene(geste, methode, chemin, corps=None, **plus):
+            return {'nom': f'ECR role {cle} {geste}', 'methode': methode,
+                    'compte': cle, 'chemin': chemin, 'corps': corps, **plus}
+
+        return [
+            scene('etape avance', 'patch', sien,
+                  {'stage': stages.QUOTE_SENT}),
+            scene('perdu avec motif', 'patch', sien,
+                  {'perdu': True, 'motif_perte': 'Prix trop élevé'}),
+            scene('sortie signe', 'patch', sien,
+                  {'stage': stages.FOLLOW_UP, 'confirme_recul': True},
+                  avant=lambda: self._signer(False, lead)),
+            self._scene_conflit(
+                f'ECR role {cle} conflit de version', lead, cle),
+            scene('archiver', 'post', sien + 'archiver/'),
+            scene('restaurer', 'post', sien + 'restaurer/', avant=archiver),
+            scene('epingler', 'post',
+                  lambda: sien + f'activites/{note["pk"]}/epingler/',
+                  famille='activite', avant=poser_note),
+            scene('journal d appel', 'post', sien + 'log-interaction/',
+                  {'kind': 'appel', 'body': 'Appel du rôle',
+                   'outcome': 'joint'}, famille='activite'),
+            scene('action de masse', 'post', 'leads/bulk/',
+                  {'action': 'set_priorite', 'priorite': 'haute',
+                   'ids': [lead.pk]}),
+        ]
 
     def _changer_telephone(self, chemin):
         r = self._api('responsable').patch(
@@ -1291,12 +1366,13 @@ class ScissionGoldenEcrituresTests(TestCase):
     def test_sortie_de_signe(self):
         self._rejouer(self._scenes_sortie_signe())
 
-    def _scenes_conflit(self):
-        chemin = f'leads/{self.neuf.pk}/'
+    def _scene_conflit(self, nom, lead, compte='responsable'):
+        chemin = f'leads/{lead.pk}/'
+        lue = {}
 
         def avant():
             # Un autre onglet écrit : la version lue au départ est périmée.
-            self.version_lue = Lead.objects.get(pk=self.neuf.pk).lock_version
+            lue['version'] = Lead.objects.get(pk=lead.pk).lock_version
             r = self._api('responsable').patch(
                 BASE + chemin, {'ville': 'Rabat'}, format='json')
             self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
@@ -1304,19 +1380,21 @@ class ScissionGoldenEcrituresTests(TestCase):
         def apres(resp):
             # La version rendue par le 409, renvoyée telle quelle, passe.
             self.assertEqual(resp.status_code, 409, getattr(resp, 'data', resp))
-            r = self._api('responsable').patch(
+            r = self._api(compte).patch(
                 BASE + chemin,
                 {'ville': 'Fès', 'lock_version': resp.data['lock_version']},
                 format='json')
             self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
             self.assertEqual(r.data['ville'], 'Fès')
 
-        scene = {'nom': 'ECR conflit de version', 'methode': 'patch',
-                 'chemin': chemin, 'avant': avant, 'apres': apres}
         # Le corps est construit à l'appel : il porte la version lue AVANT.
-        scene['corps'] = lambda: {
-            'ville': 'Fès', 'lock_version': self.version_lue}
-        return [scene]
+        return {'nom': nom, 'methode': 'patch', 'chemin': chemin,
+                'compte': compte, 'avant': avant, 'apres': apres,
+                'corps': lambda: {'ville': 'Fès',
+                                  'lock_version': lue['version']}}
+
+    def _scenes_conflit(self):
+        return [self._scene_conflit('ECR conflit de version', self.neuf)]
 
     def test_conflit_de_version(self):
         rendus = self._rejouer(self._scenes_conflit())
@@ -1326,7 +1404,7 @@ class ScissionGoldenEcrituresTests(TestCase):
             ['actuel', 'code', 'lock_version'])
 
     def test_roles(self):
-        from apps.crm.serializers import PII_MASQUE
+        from apps.crm.serializers_communs import PII_MASQUE
         rendus = self._rejouer(self._scenes_roles())
 
         def corps(compte, geste):
@@ -1378,3 +1456,422 @@ class ScissionGoldenEcrituresTests(TestCase):
             return
         self.assertEqual(sorted(presents - attendus), [], 'golden orphelin')
         self.assertEqual(sorted(attendus - presents), [], 'golden absent')
+
+
+# ==========================================================================
+# Forme des vues : attributs de `LeadViewSet`, classes parentes, ordre des URL
+# ==========================================================================
+#
+# Les inventaires du haut trient les routes et ne lisent pas les attributs de
+# classe : ranger `LeadViewSet` en mixins pouvait changer le tri par défaut, la
+# recherche ou l'ordre de résolution des méthodes sans rien faire rougir. Les
+# valeurs sont écrites ICI, en clair : les changer est une décision, relue dans
+# le diff de ce fichier.
+
+_PARENTS_LEADVIEWSET = (
+    'LeadViewSet', 'ExempleDuLead', 'OuvreMonExemple',
+    'LeadCadenceActionsMixin', 'LeadIntakeActionsMixin',
+    'LeadClientsActionsMixin', 'LeadVisitesActionsMixin',
+    'LeadDevisActionsMixin',
+    'LeadArchivageMixin',
+    'LeadChatterMixin',
+    'LeadMasseExportMixin',
+    'LeadGeoMixin',
+    'LeadListeMixin',
+    '_RepliIsAdminMixin', 'EntiteScopeMixin',
+    'CompanyScopedModelViewSet', 'TenantMixin', 'ModelViewSet',
+    'CreateModelMixin', 'RetrieveModelMixin', 'UpdateModelMixin',
+    'DestroyModelMixin', 'ListModelMixin', 'GenericViewSet', 'ViewSetMixin',
+    'GenericAPIView', 'APIView', 'View', 'object')
+
+#: `apps.crm.urls.urlpatterns`, dans l'ordre du fichier ('' = le routeur).
+_URL_PREMIER_NIVEAU = (
+    'webhooks/website-leads/', 'webhooks/meta-lead-ads/',
+    'webhooks/demande-rdv/', 'public/lead-ref/<str:idempotency_key>/',
+    'public/lead-affiner/<str:idempotency_key>/', 'fiche-exemple/',
+    'assignable-users/', 'equipes/statistiques/', 'rapports/attribution/',
+    'cockpit-equipe/', 'dispatch/', 'dispatch/<int:lead_id>/attribuer/',
+    'dispatch/permanences/<int:equipe_id>/',
+    'dispatch/reglages/<int:equipe_id>/',
+    'leads/<int:lead_id>/roof-footprint/',
+    'leads/<int:lead_id>/roof-footprint/recherche/',
+    'leads/roof-footprint/recherche/<int:job_id>/',
+    'leads/<int:lead_id>/photo-toit/', 'public/chat/sessions/',
+    'public/chat/sessions/<str:token>/messages/',
+    'public/chat/sessions/<str:token>/', 'public/booking/<str:token>/',
+    'public/booking/<str:token>/reserve/', 'public/visite/',
+    'public/questionnaire/<str:token>/', 'salle-vente/<str:token>/',
+    'apporteur-portail/<str:token>/mes-deals/', 'forecast/rollup/',
+    'forecast/historique/', 'leads/<int:lead_id>/playbook/',
+    'assistant/a-relancer/', 'assistant/digest-matin/',
+    'assistant/collegues/', 'assistant/leads/', 'assistant/leads/creer/',
+    'assistant/leads/<int:lead_id>/whatsapp-devis-apercu/',
+    'assistant/leads/<int:lead_id>/message-visite/',
+    'assistant/touches/<int:touche_id>/', 'leads/<int:lead_id>/resume/',
+    'leads/<int:lead_id>/brouillon-suivi/', '')
+
+#: Les `router.register(...)` de `apps.crm.urls`, dans l'ordre du fichier.
+_ROUTEUR = (
+    ('clients', 'ClientViewSet', 'client'),
+    ('leads', 'LeadViewSet', 'lead'),
+    ('tags', 'LeadTagViewSet', 'leadtag'),
+    ('motifs-perte', 'MotifPerteViewSet', 'motifperte'),
+    ('canaux', 'CanalViewSet', 'canal'),
+    ('parrainages', 'ParrainageViewSet', 'parrainage'),
+    ('message-templates', 'MessageTemplateViewSet', 'messagetemplate'),
+    ('appointments', 'AppointmentViewSet', 'appointment'),
+    ('objectifs', 'ObjectifCommercialViewSet', 'objectifcommercial'),
+    ('concurrents-perte', 'ConcurrentPerteViewSet', 'concurrentperte'),
+    ('points-contact', 'PointContactViewSet', 'pointcontact'),
+    ('site-profiles', 'SiteProfileViewSet', 'siteprofile'),
+    ('plans-activite', 'PlanActiviteViewSet', 'planactivite'),
+    ('relance-etapes', 'RelanceEtapeViewSet', 'relance-etape'),
+    ('equipes', 'EquipeCommercialeViewSet', 'equipecommerciale'),
+    ('website-lead-payloads', 'WebsiteLeadPayloadViewSet',
+     'websiteleadpayload'),
+    ('vues-enregistrees', 'SavedViewViewSet', 'savedview'),
+    ('partenaires', 'PartenaireViewSet', 'partenaire'),
+    ('forecast-entries', 'ForecastEntryViewSet', 'forecastentry'),
+    ('plans-compte', 'PlanCompteViewSet', 'plancompte'),
+    ('revues-compte', 'RevueCompteViewSet', 'revuecompte'),
+    ('playbooks', 'PlaybookViewSet', 'playbook'),
+    ('playbook-etapes', 'PlaybookEtapeViewSet', 'playbooketape'),
+    ('playbook-taches', 'PlaybookTacheViewSet', 'playbooktache'),
+    ('salles-vente', 'SalleVenteViewSet', 'salle-vente'),
+    ('apporteurs', 'ApporteurViewSet', 'crm-apporteur'),
+    ('deals-enregistres', 'DealEnregistreViewSet', 'deal-enregistre'),
+    ('defis', 'DefiViewSet', 'crm-defi'),
+    ('visites-externes', 'VisiteExterneViewSet', 'crm-visite-externe'),
+    ('appareils-equipe', 'AppareilEquipeViewSet', 'crm-appareil-equipe'),
+    ('regles-attribution', 'RegleAttributionViewSet',
+     'crm-regle-attribution'),
+    ('experiences-cadence', 'ExperienceCadenceViewSet',
+     'crm-experience-cadence'))
+
+#: Toutes les routes à plat, dans l'ordre de résolution : nombre et sha256 des
+#: lignes `motif|nom`. Une route d'@action ajoutée ou déplacée change ce
+#: résumé sans toucher les deux listes ci-dessus (les `routes__*.json` triés
+#: disent alors laquelle).
+_URL_A_PLAT = (356, 'f02e11fbc4fc447fa4970641391a24f961f49128a3263d2d8ab8a74c540658d9')
+
+
+def _urls_a_plat():
+    from apps.crm import urls as crm_urls
+    from django.urls import URLResolver
+    lignes = []
+
+    def visite(patterns, prefixe):
+        for p in patterns:
+            motif = prefixe + str(p.pattern)
+            if isinstance(p, URLResolver):
+                visite(p.url_patterns, motif)
+            else:
+                lignes.append(f'{motif}|{p.name}')
+    visite(crm_urls.urlpatterns, '')
+    return lignes
+
+
+class FormeDesVuesTests(TestCase):
+
+    def test_attributs_de_classe_de_leadviewset(self):
+        from apps.crm.views import LeadViewSet
+        requete = LeadViewSet.queryset
+        self.assertEqual({
+            'queryset': {
+                'modele': requete.model._meta.label,
+                'select_related': requete.query.select_related,
+                'prefetch_related': [
+                    getattr(p, 'prefetch_through', p)
+                    for p in requete._prefetch_related_lookups],
+                'filtre': str(requete.query.where),
+                'tri': list(requete.query.order_by),
+                'annotations': list(requete.query.annotations)},
+            'serializer_class': LeadViewSet.serializer_class.__name__,
+            'read_permission': LeadViewSet.read_permission,
+            'filter_backends': [
+                c.__name__ for c in LeadViewSet.filter_backends],
+            'search_fields': LeadViewSet.search_fields,
+            'ordering_fields': LeadViewSet.ordering_fields,
+            'ordering': LeadViewSet.ordering,
+            'parser_classes': [
+                c.__name__ for c in LeadViewSet.parser_classes],
+            'entite_inconnue_404': LeadViewSet.entite_inconnue_404,
+        }, {
+            'queryset': {
+                'modele': 'crm.Lead',
+                'select_related': {'owner': {}, 'client': {},
+                                   'updated_by': {}, 'archived_by': {}},
+                'prefetch_related': ['devis', 'devis__lignes__produit',
+                                     'devis__superseded_by'],
+                'filtre': ('(AND: Exact(Col(crm_lead, crm.Lead.is_deleted), '
+                           'False), Exact(Col(crm_lead, crm.Lead.exemple), '
+                           'False))'),
+                'tri': [],
+                'annotations': []},
+            'serializer_class': 'LeadSerializer',
+            'read_permission': 'crm_voir',
+            'filter_backends': ['_RechercheSansPii', 'OrderingFilter'],
+            'search_fields': ['nom', 'prenom', 'societe', 'email',
+                              'telephone', 'ville', 'client_ref',
+                              'client_ref_provisoire'],
+            'ordering_fields': ['nom', 'date_creation', 'stage', 'score'],
+            'ordering': ['-date_creation', 'id'],
+            'parser_classes': ['JSONParser'],
+            'entite_inconnue_404': True,
+        })
+
+    def test_ordre_des_classes_parentes_de_leadviewset(self):
+        from apps.crm.views import LeadViewSet
+        self.assertEqual(
+            tuple(c.__name__ for c in LeadViewSet.__mro__),
+            _PARENTS_LEADVIEWSET)
+
+    def test_ordre_des_url(self):
+        import hashlib
+
+        from apps.crm import urls as crm_urls
+        self.assertEqual(
+            tuple(str(p.pattern) for p in crm_urls.urlpatterns),
+            _URL_PREMIER_NIVEAU)
+        self.assertEqual(
+            tuple((prefixe, vue.__name__, nom)
+                  for prefixe, vue, nom in crm_urls.router.registry),
+            _ROUTEUR)
+        lignes = _urls_a_plat()
+        self.assertEqual(
+            (len(lignes),
+             hashlib.sha256('\n'.join(lignes).encode('utf-8')).hexdigest()),
+            _URL_A_PLAT)
+
+
+# ==========================================================================
+# L5F-028 — captures NON VIDES des trois routes de doublons
+# ==========================================================================
+#
+# `GET_leads_doublons.json` (plus haut) fige une réponse VIDE : la fixture
+# commune n'a aucun doublon. Cette classe sème les siens, sans toucher à celle
+# des autres captures, et écrit dans le sous-dossier `doublons/` (les
+# recherches d'orphelins du dossier parent ne descendent pas). Les trois routes
+# lisent `leads_doublons.resume_doublon`.
+#
+# Capture : `UPDATE_GOLDEN=1 python manage.py test apps.crm.tests_scission_golden.ScissionGoldenDoublonsTests`.
+
+
+class _NormaliseurDoublons(_Normaliseur):
+
+    def __call__(self, valeur, cle=None, famille_id=None):
+        # Les identifiants de l'atelier sont des leads : sans cela ils seraient
+        # rendus bruts (`suggested_survivor_id`) ou hors famille (`members`).
+        if cle == 'suggested_survivor_id':
+            return self._etiquette('lead', valeur)
+        if cle == 'members' and isinstance(valeur, dict):
+            return {k: self(v, k, 'lead') for k, v in valeur.items()}
+        return super().__call__(valeur, cle, famille_id)
+
+
+class ScissionGoldenDoublonsTests(TestCase):
+
+    def setUp(self):
+        from apps.ventes.models import Devis
+        gel = frozen(GEL)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.fx = _Fixture()
+        self.company = self.fx.noter('company', Company.objects.create(
+            nom='Golden doublons crm', slug='golden-doublons-crm'))
+        autre = self.fx.noter('company', Company.objects.create(
+            nom='Golden doublons autre', slug='golden-doublons-autre'))
+        self.resp = self.fx.noter('user', User.objects.create_user(
+            username='golden-dbl-resp', password='x',
+            role_legacy='responsable', company=self.company))
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.resp)}')
+
+        def lead(age, nom, company=None, **champs):
+            cree = self.fx.noter('lead', Lead.objects.create(
+                company=company or self.company, nom=nom, **champs))
+            # Des dates de création distinctes : l'ordre des membres et le
+            # survivant suggéré ne dépendent pas de la base.
+            Lead.objects.filter(pk=cree.pk).update(
+                date_creation=GEL - datetime.timedelta(days=age))
+            return cree
+
+        tel, email = '+212660000101', 'foyer.invente@example.test'
+        self.pivot = lead(
+            1, 'Prospect Jumeau', prenom='Alpha', societe='Atelier Inventé',
+            telephone=tel, email=email, ville='Casablanca',
+            stage=stages.NEW, owner=self.resp)
+        # Même numéro écrit autrement ET même e-mail : identité forte.
+        self.fort = lead(
+            2, 'Prospect Jumeau Bis', telephone='0660 00 01 01', email=email,
+            ville='Rabat', stage=stages.CONTACTED, owner=self.resp)
+        # E-mail seul, archivé : rapproché sans être une identité forte.
+        self.faible = lead(
+            3, 'Prospect Jumeau Ancien', telephone='+212660000102',
+            email=email, stage=stages.QUOTE_SENT, owner=self.resp,
+            is_archived=True, archived_at=GEL, archived_by=self.resp)
+        # Second groupe de l'atelier, par le nom seulement.
+        lead(4, 'Prospect Homonyme', telephone='+212660000201',
+             stage=stages.NEW, owner=self.resp)
+        lead(5, 'Prospect Homonyme', telephone='+212660000202',
+             stage=stages.FOLLOW_UP, owner=self.resp)
+        # AUTRE société, mêmes coordonnées et même nom : jamais rendu.
+        self.etranger = lead(
+            0, 'Prospect Jumeau', company=autre, prenom='Alpha',
+            societe='Atelier Inventé', telephone=tel, email=email,
+            stage=stages.NEW)
+
+        # De quoi rendre `nb_devis`, `nb_activites` et l'aperçu non nuls.
+        client = self.fx.noter('client', Client.objects.create(
+            company=self.company, nom='Client Doublon'))
+        Devis.objects.create(
+            company=self.company, reference='DEV-202609-8802', client=client,
+            lead=self.fort, statut=Devis.Statut.BROUILLON,
+            taux_tva=decimal.Decimal('20'))
+        activity.log_note(self.fort, self.resp, 'Note du doublon')
+        RelanceEtape.objects.create(
+            company=self.company, lead=self.fort, cadence='contact', ordre=1,
+            canal=RelanceEtape.Canal.APPEL, cle='', libelle='Appel du doublon',
+            due_at=GEL, due_date=GEL.date(), cadence_depart=GEL)
+
+    def test_golden_doublons(self):
+        appels = (
+            ('GET leads doublons', 'leads/doublons/'),
+            ('GET leads duplicates', f'leads/{self.pivot.pk}/duplicates/'),
+            ('GET leads check-duplicates',
+             'leads/check-duplicates/?telephone=%2B212660000101'
+             '&email=foyer.invente@example.test'
+             f'&exclude={self.pivot.pk}'),
+        )
+        noms = {libelle: 'doublons/' + _nom_fichier(libelle)
+                for libelle, _chemin in appels}
+        if _CAPTURE_HTTP:
+            (_GOLDEN_HTTP / 'doublons').mkdir(parents=True, exist_ok=True)
+        for libelle, chemin in appels:
+            with self.subTest(appel=libelle):
+                resp = self.api.get(BASE + chemin)
+                self.assertEqual(resp.status_code, 200, resp.content)
+                brut = json.loads(resp.content.decode('utf-8'))
+                # Une re-capture ne peut pas figer une réponse vide.
+                self.assertTrue(brut, libelle)
+                lignes = ([m for g in brut for m in g['members']]
+                          if 'members' in brut[0] else brut)
+                self.assertNotIn(self.etranger.pk, [x['id'] for x in lignes])
+                obtenu = {
+                    'appel': libelle, 'statut': resp.status_code,
+                    'corps': _NormaliseurDoublons(self.fx, 'lead', [])(brut)}
+                if _CAPTURE_HTTP:
+                    _ecrire(noms[libelle], obtenu)
+                    continue
+                ecarts = _ecarts(_lire(noms[libelle]), obtenu)
+                if ecarts:
+                    self.fail(f'{libelle} : ' + ' ; '.join(ecarts[:15]))
+        self.assertEqual(
+            sorted(f'doublons/{p.name}'
+                   for p in (_GOLDEN_HTTP / 'doublons').glob('*.json')),
+            sorted(noms.values()), 'golden doublons orphelin ou absent')
+
+
+# ==========================================================================
+# Captures NON VIDES de `leads/sla-breach/` (fiches, puis `?resume=1`)
+# ==========================================================================
+#
+# `GET_leads_sla-breach.json` (plus haut) fige le cas « aucun retard » : la
+# fixture commune crée ses leads à l'instant gelé. Cette classe sème les siens
+# et écrit dans le sous-dossier `sla/`, sans toucher aux autres captures. Le
+# délai du profil est à 48 h (et non les 24 h par défaut) : la capture voit
+# donc que le réglage de la société est lu.
+#
+# Capture : `UPDATE_GOLDEN=1 python manage.py test apps.crm.tests_scission_golden.ScissionGoldenSlaTests`.
+
+
+class _NormaliseurSla(_Normaliseur):
+
+    def __call__(self, valeur, cle=None, famille_id=None):
+        # `ids` (résumé) est une liste de leads : sans cela, des pk bruts.
+        if cle == 'ids' and isinstance(valeur, list):
+            return [self._etiquette('lead', v) for v in valeur]
+        return super().__call__(valeur, cle, famille_id)
+
+
+class ScissionGoldenSlaTests(TestCase):
+
+    def setUp(self):
+        gel = frozen(GEL)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.fx = _Fixture()
+        self.company = self.fx.noter('company', Company.objects.create(
+            nom='Golden SLA crm', slug='golden-sla-crm'))
+        autre = self.fx.noter('company', Company.objects.create(
+            nom='Golden SLA autre', slug='golden-sla-autre'))
+        CompanyProfile.objects.update_or_create(
+            company=self.company, defaults={'lead_sla_hours': 48})
+        self.resp = self.fx.noter('user', User.objects.create_user(
+            username='golden-sla-resp', password='x',
+            role_legacy='responsable', company=self.company))
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.resp)}')
+
+        def lead(heures, nom, company=None, **champs):
+            champs.setdefault('stage', stages.NEW)
+            cree = self.fx.noter('lead', Lead.objects.create(
+                company=company or self.company, nom=nom,
+                telephone=f'+212662000{heures:03d}', **champs))
+            Lead.objects.filter(pk=cree.pk).update(
+                date_creation=GEL - datetime.timedelta(hours=heures))
+            return cree
+
+        # En retard, créées dans le DÉSORDRE : l'ordre rendu (la plus ancienne
+        # d'abord) ne peut pas venir des identifiants.
+        recent = lead(72, 'Prospect Retard Récent', owner=self.resp)
+        ancien = lead(216, 'Prospect Retard Ancien', prenom='Alpha',
+                      ville='Casablanca', owner=self.resp)
+        moyen = lead(120, 'Prospect Retard Moyen')
+        self.en_retard = [ancien.pk, moyen.pk, recent.pk]
+
+        # Aussi vieilles, hors règle : une seule raison d'exclusion chacune.
+        lead(200, 'Prospect Déjà Contacté', first_contacted_at=GEL)
+        lead(201, 'Prospect Perdu', perdu=True)
+        lead(202, 'Prospect Opposé', ne_plus_contacter=True)
+        lead(203, 'Prospect Archivé', is_archived=True, archived_at=GEL,
+             archived_by=self.resp)
+        lead(204, 'Prospect Avancé', stage=stages.CONTACTED)
+        # Sous le délai de la société (mais au-delà des 24 h par défaut).
+        lead(30, 'Prospect Dans Les Temps')
+        # AUTRE société, en retard : jamais rendu.
+        lead(205, 'Prospect Voisin', company=autre)
+
+    def test_golden_sla_non_vide(self):
+        appels = (
+            ('GET leads sla-breach', 'leads/sla-breach/'),
+            ('GET leads sla-breach resume', 'leads/sla-breach/?resume=1'),
+        )
+        noms = {libelle: 'sla/' + _nom_fichier(libelle)
+                for libelle, _chemin in appels}
+        if _CAPTURE_HTTP:
+            (_GOLDEN_HTTP / 'sla').mkdir(parents=True, exist_ok=True)
+        for libelle, chemin in appels:
+            with self.subTest(appel=libelle):
+                resp = self.api.get(BASE + chemin)
+                self.assertEqual(resp.status_code, 200, resp.content)
+                brut = json.loads(resp.content.decode('utf-8'))
+                # Une re-capture ne peut pas figer une réponse vide ou fausse.
+                self.assertEqual(
+                    sorted(x['id'] for x in brut['results']),
+                    sorted(self.en_retard))
+                obtenu = {
+                    'appel': libelle, 'statut': resp.status_code,
+                    'corps': _NormaliseurSla(self.fx, 'lead', [])(brut)}
+                if _CAPTURE_HTTP:
+                    _ecrire(noms[libelle], obtenu)
+                    continue
+                ecarts = _ecarts(_lire(noms[libelle]), obtenu)
+                if ecarts:
+                    self.fail(f'{libelle} : ' + ' ; '.join(ecarts[:15]))
+        self.assertEqual(
+            sorted(f'sla/{p.name}'
+                   for p in (_GOLDEN_HTTP / 'sla').glob('*.json')),
+            sorted(noms.values()), 'golden sla orphelin ou absent')

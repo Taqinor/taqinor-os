@@ -20,6 +20,33 @@ export const kanbanScreenReaderInstructions = {
     + 'Entrée pour la déposer, Échap pour annuler.',
 }
 
+/* Kanban et prévision des LEADS : sur la carte, Entrée ouvre la fiche et seul
+   Espace la saisit (une fois saisie, Espace ou Entrée la dépose). Le glisser
+   clavier ne part que de la carte elle-même : la vue donne ce nœud à dnd-kit
+   (`setActivatorNodeRef`), un champ ou un bouton qu'elle contient garde donc
+   ses touches. */
+export const leadKeyboardOptions = {
+  keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] },
+}
+
+export const leadScreenReaderInstructions = {
+  draggable:
+    'Entrée ouvre la fiche. Pour déplacer une carte au clavier : appuyez sur '
+    + 'Espace pour la saisir, les flèches pour la déplacer entre les colonnes, '
+    + 'Espace ou Entrée pour la déposer, Échap pour annuler.',
+}
+
+// `onKeyDown` de la carte : Entrée sur elle (hors glisser) ouvre la fiche,
+// toute autre touche suit son chemin vers dnd-kit.
+export const toucheCarteLead = (listeners, { enGlisser, ouvrir }) => (e) => {
+  if (e.key === 'Enter' && e.target === e.currentTarget && !enGlisser && ouvrir) {
+    e.preventDefault()
+    ouvrir()
+    return
+  }
+  listeners?.onKeyDown?.(e)
+}
+
 /**
  * Construit l'objet `announcements` FR de @dnd-kit à partir d'un traducteur
  * d'id → libellé. `labelFor` reçoit l'id d'un draggable ou d'un droppable et

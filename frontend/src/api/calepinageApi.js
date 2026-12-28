@@ -344,6 +344,7 @@ const calepinageApi = {
     // ACAL223 — l'aperçu HTML EXACT d'une pièce (`apercu-document?code=&langue=`), texte brut.
     // Réponse text/html décrite par contract_samples/calepinage_apercu_document.json (ENF15).
     // L93J (ACAL1726) — `options` : le délai des documents ; la coupure générale à 20 s passait pour une page illisible.
+    // parametres-requete: code, langue (`options` est la config axios, jamais un paramètre de requête)
     apercuDocument: (id, code, params, options) => api.get(`${pivot(id)}apercu-document/`, // ACAL
       { ...options, responseType: 'text', params: { code, ...params } }),
     // ACAL23 — contrat calepinage_layout_section.json (ACAL1/ACAL22). L'écriture COMPLÈTE

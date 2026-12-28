@@ -114,7 +114,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
       signaler()
       return true
     } catch {
-      toastError('Arrêt de la cadence impossible pour le moment.')
+      toastError('Arrêt du suivi impossible pour le moment.')
       return false
     }
   }

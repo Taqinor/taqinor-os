@@ -84,8 +84,11 @@ export default function EnteteEtape({ etape, type, estTacheLibre, compact, showS
             {`Reportée ${etape.nb_reports}×`}
           </Badge>
         )}
+        {/* L5S-228 — UNE seule mention du retard : avec `showStatut`, c'est le
+            badge de statut (plus bas) qui la porte. Aucun nombre de jours : le
+            serveur ne le sert pas sur cette ligne. */}
         {etape.overdue ? (
-          <Badge tone="danger">En retard{heure ? ` · ${heure}` : ''}</Badge>
+          !showStatut && <Badge tone="danger">En retard</Badge>
         ) : (
           <Badge tone="neutral">{heure ?? '—'}</Badge>
         )}

@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5553, operations: 8439, components: 4345}
+counts: {paths: 5555, operations: 8441, components: 4347}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -611,6 +611,7 @@ operations:
 - get /api/django/calepinage/calepinages/{id}/export-projet.json/ -> django_calepinage_calepinages_export_projet.json_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.csv/ -> django_calepinage_calepinages_export.csv_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.dxf/ -> django_calepinage_calepinages_export.dxf_retrieve
+- get /api/django/calepinage/calepinages/{id}/export.dxf/apercu.svg/ -> django_calepinage_calepinages_export.dxf_apercu.svg_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.kml/ -> django_calepinage_calepinages_export.kml_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.xlsx/ -> django_calepinage_calepinages_export.xlsx_retrieve
 - post /api/django/calepinage/calepinages/{id}/fixation/ -> django_calepinage_calepinages_fixation_create
@@ -4877,6 +4878,7 @@ operations:
 - get /api/v1/calepinage/calepinages/{id}/export-projet.json/ -> v1_calepinage_calepinages_export_projet.json_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.csv/ -> v1_calepinage_calepinages_export.csv_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.dxf/ -> v1_calepinage_calepinages_export.dxf_retrieve
+- get /api/v1/calepinage/calepinages/{id}/export.dxf/apercu.svg/ -> v1_calepinage_calepinages_export.dxf_apercu.svg_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.kml/ -> v1_calepinage_calepinages_export.kml_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.xlsx/ -> v1_calepinage_calepinages_export.xlsx_retrieve
 - post /api/v1/calepinage/calepinages/{id}/fixation/ -> v1_calepinage_calepinages_fixation_create
@@ -8675,6 +8677,7 @@ query_params:
   get /api/django/crm/leads/mesure-cadence/: jours
   get /api/django/crm/leads/relances/: scope
   get /api/django/crm/leads/roi-sources/: canal from ordering page page_size search to
+  get /api/django/crm/leads/sla-breach/: limit resume
   post /api/django/crm/leads/{id}/appliquer-plan/: ordering page page_size search
   get /api/django/crm/leads/{id}/client-match/: ordering search
   get /api/django/crm/leads/{id}/duplicates/: ordering page page_size search
@@ -8699,7 +8702,7 @@ query_params:
   get /api/django/crm/regles-attribution/: equipe ordering page page_size search
   get /api/django/crm/relance-etapes/: lead owner scope
   get /api/django/crm/relance-etapes/cadences-echues/: jours
-  get /api/django/crm/relance-etapes/controle/: jours owner segment
+  get /api/django/crm/relance-etapes/controle/: jours liste owner page segment
   get /api/django/crm/relance-etapes/journal/: lead
   get /api/django/crm/relance-etapes/suivi/: date_debut date_fin owner statut
   get /api/django/crm/relance-etapes/{id}/message/: cle langue
@@ -9551,6 +9554,7 @@ query_params:
   get /api/v1/crm/leads/mesure-cadence/: jours
   get /api/v1/crm/leads/relances/: scope
   get /api/v1/crm/leads/roi-sources/: canal from ordering page page_size search to
+  get /api/v1/crm/leads/sla-breach/: limit resume
   post /api/v1/crm/leads/{id}/appliquer-plan/: ordering page page_size search
   get /api/v1/crm/leads/{id}/client-match/: ordering search
   get /api/v1/crm/leads/{id}/duplicates/: ordering page page_size search
@@ -9575,7 +9579,7 @@ query_params:
   get /api/v1/crm/regles-attribution/: equipe ordering page page_size search
   get /api/v1/crm/relance-etapes/: lead owner scope
   get /api/v1/crm/relance-etapes/cadences-echues/: jours
-  get /api/v1/crm/relance-etapes/controle/: jours owner segment
+  get /api/v1/crm/relance-etapes/controle/: jours liste owner page segment
   get /api/v1/crm/relance-etapes/journal/: lead
   get /api/v1/crm/relance-etapes/suivi/: date_debut date_fin owner statut
   get /api/v1/crm/relance-etapes/{id}/message/: cle langue
@@ -11097,6 +11101,7 @@ components:
 - CrmLeadMergeRequestRequest
 - CrmLeadMessageVisite
 - CrmLeadRecontactRequestRequest
+- CrmLeadSlaBreach
 - CrmLeadSupprime
 - CrmLeadVisitePassee
 - CrmLeadVisitePlanifiee
@@ -13476,6 +13481,7 @@ components:
 - ReinitialiserMotDePasseReponse
 - ReinitialiserMotDePasseRequeteRequest
 - RelanceEtape
+- RelanceEtapeAnnulation
 - RelanceEtapeStatutEnum
 - RelanceImpayeLigne
 - RelanceLog

@@ -26,7 +26,7 @@ from django.test import SimpleTestCase, TestCase
 from authentication.models import Company
 
 from .models import Lead
-from .serializers import LeadSerializer
+from .serializers_lead import LeadSerializer
 
 
 class TestRaccordementAucunChoix(SimpleTestCase):

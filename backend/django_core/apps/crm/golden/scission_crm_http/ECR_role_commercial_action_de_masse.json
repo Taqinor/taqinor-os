@@ -1,0 +1,25 @@
+{
+ "appel": "ECR role commercial action de masse",
+ "compte": "commercial",
+ "corps": {
+  "ok": true,
+  "skipped": [],
+  "total": 1,
+  "unchanged": 0,
+  "updated": 1
+ },
+ "journal": [
+  {
+   "body": null,
+   "bulk": true,
+   "field": "priorite",
+   "kind": "modification",
+   "lead": "lead#8",
+   "new_value": "Haute",
+   "old_value": "Normale",
+   "outcome": "",
+   "user": "user#4"
+  }
+ ],
+ "statut": 200
+}

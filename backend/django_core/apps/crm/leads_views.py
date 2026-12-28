@@ -8,13 +8,16 @@ Règle d'import : ce module n'importe JAMAIS ``views.py``.
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import MultiPartParser, JSONParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from core.passe_outre import memoriser_requete
 from core.viewsets import CompanyScopedModelViewSet
 from .models import Lead, PointContact
-from .serializers import LeadSerializer, PointContactSerializer, masquer_pii_dict
+from .serializers_lead import LeadSerializer
+from .serializers import PointContactSerializer
+from .serializers_communs import masquer_pii_dict
 from .actions_crud import READ_ACTIONS, _PorteeEnfantsMixin
 from . import activity
 from . import schema_docs as sd
@@ -45,6 +48,17 @@ def rapport_attribution(request):
     from .selectors import attribution_leads, leads_en_portee
     return Response(attribution_leads(user.company, debut=debut, fin=fin,
                                       leads=leads_en_portee(user)))
+
+
+def _limite_resume_sla(request):
+    """L5F-278 — ``?limit=`` de ``sla-breach`` : 1 à 100, 10 par défaut ; hors
+    bornes, non entier ou répété → 400 nommant le paramètre."""
+    rejeter_param_repete(request, 'limit')
+    limite = entier_param(request, 'limit', 10)
+    if not 1 <= limite <= 100:
+        raise ValidationError(
+            {'limit': 'Un nombre entier entre 1 et 100 est attendu.'})
+    return limite
 
 
 #: Plafond d'une colonne ``PositiveIntegerField`` (int4 Postgres).
@@ -193,7 +207,8 @@ class LeadIntakeActionsMixin:
         client. Depuis que le webhook du site crée SYSTÉMATIQUEMENT un nouveau
         lead (plus aucune fusion silencieuse), c'est ce bandeau qui porte le
         rapprochement, et la fusion reste manuelle."""
-        from .leads_doublons import find_duplicate_leads, is_strong_identity_match
+        from .leads_doublons import (
+            find_duplicate_leads, is_strong_identity_match, resume_doublon)
         valider_pagination(request)
         lead = self.get_object()
         dups = find_duplicate_leads(lead, queryset=self._leads_en_portee())
@@ -201,11 +216,7 @@ class LeadIntakeActionsMixin:
         # (``match_fort`` est calculé AVANT, sur les vraies valeurs).
         return Response([
             masquer_pii_dict({
-                'id': d.id, 'nom': d.nom, 'prenom': d.prenom,
-                'societe': d.societe, 'telephone': d.telephone,
-                'email': d.email, 'stage': d.stage,
-                'is_archived': d.is_archived,
-                'nb_devis': d.devis.count(),
+                **resume_doublon(d),
                 'match_fort': is_strong_identity_match(
                     d, phone=lead.telephone, email=lead.email),
             }, request.user)
@@ -225,7 +236,9 @@ class LeadIntakeActionsMixin:
         ?exclude=<id> retire le lead en cours d'édition de ses propres doublons.
         `match_fort` : même forme de ligne que l'action `duplicates` ci-dessus
         (les deux listes sont fusionnées par le même bandeau côté rail)."""
-        from .leads_doublons import find_duplicates_by_contact, is_strong_identity_match
+        from .leads_doublons import (
+            find_duplicates_by_contact, is_strong_identity_match,
+            resume_doublon)
         valider_pagination(request)
         rejeter_param_repete(request, 'exclude', 'telephone', 'phone', 'email')
         phone = texte_param(request, 'telephone') or texte_param(request, 'phone')
@@ -237,11 +250,7 @@ class LeadIntakeActionsMixin:
         # ACRM4 — PII vidée pour un rôle sans ``client_pii_voir``.
         return Response([
             masquer_pii_dict({
-                'id': d.id, 'nom': d.nom, 'prenom': d.prenom,
-                'societe': d.societe, 'telephone': d.telephone,
-                'email': d.email, 'stage': d.stage,
-                'is_archived': d.is_archived,
-                'nb_devis': d.devis.count(),
+                **resume_doublon(d),
                 'match_fort': is_strong_identity_match(
                     d, phone=phone, email=email),
             }, request.user)
@@ -309,6 +318,7 @@ class LeadIntakeActionsMixin:
             cluster_match_keys,
             _MERGE_FILL_FIELDS,
             _est_vide,
+            resume_doublon,
         )
         from .models import LeadActivity
         valider_pagination(request)
@@ -361,11 +371,7 @@ class LeadIntakeActionsMixin:
                 # ACRM4 — PII vidée pour un rôle sans ``client_pii_voir``.
                 'members': [
                     masquer_pii_dict({
-                        'id': d.id, 'nom': d.nom, 'prenom': d.prenom,
-                        'societe': d.societe, 'telephone': d.telephone,
-                        'email': d.email, 'ville': d.ville, 'stage': d.stage,
-                        'is_archived': d.is_archived,
-                        'nb_devis': d.devis.count(),
+                        **resume_doublon(d, avec_ville=True),
                         'nb_activites': LeadActivity.objects.filter(lead=d).count(),
                         'completeness': _completeness(d),
                         'date_creation': d.date_creation.isoformat(),
@@ -606,28 +612,51 @@ class LeadIntakeActionsMixin:
         return Response(_kpi(request.user.company, jours=jours))
 
     # ── FG28 — Filtre SLA non contactés ──────────────────────────────────────
-    @extend_schema(responses=sd.OBJ)
+    @extend_schema(
+        parameters=[
+            sd.param('resume', description=(
+                '1 = résumé : nombre, tous les ids, premières lignes.')),
+            sd.param_entier_borne(
+                'limit', 1, 100,
+                'Lignes du résumé (défaut 10) ; lu seulement avec resume=1.')],
+        responses=inline_serializer('CrmLeadSlaBreach', {
+            'count': serializers.IntegerField(),
+            'sla_hours': serializers.IntegerField(),
+            'ids': serializers.ListField(
+                child=serializers.IntegerField(), required=False),
+            'results': serializers.ListField(child=serializers.DictField()),
+        }))
     @action(detail=False, methods=['get'], url_path='sla-breach',
             permission_classes=[IsAnyRole])
     def sla_breach(self, request):
         """Leads NEW non contactés depuis plus de lead_sla_hours (filtre SLA).
 
-        Retourne les leads dont first_contacted_at est NULL, stage=NEW,
-        créés il y a plus de lead_sla_hours heures (selon le profil société).
+        L5F-020 — la règle est ``selectors.leads_sla_depasse`` (ni perdu ni
+        « ne plus contacter ») ; ``get_queryset()`` garde la portée du rôle.
+        L5F-278 — ``?resume=1`` (contrat ``contract_samples/
+        lead_sla_resume.json``) : sans les fiches.
         """
-        from django.utils import timezone
-        import datetime
         from .leads_premier_contact import lead_sla_hours as get_sla_hours
-        sla = get_sla_hours(request.user.company)
+        from .leads_selectors import resume_leads_sla
+        from .selectors import leads_sla_depasse
+        company = request.user.company
+        resume = texte_param(request, 'resume') == '1'
+        # ``limit`` n'est lu (et refusé hors bornes) qu'en résumé : l'appel
+        # d'avant L5F-278 l'ignorait, il le reste.
+        limite = _limite_resume_sla(request) if resume else None
+        sla = get_sla_hours(company)
         if sla == 0:
+            if resume:
+                return Response(
+                    {'count': 0, 'sla_hours': 0, 'ids': [], 'results': []})
             return Response({'sla_hours': 0, 'count': 0, 'results': []})
-        cutoff = timezone.now() - datetime.timedelta(hours=sla)
+        en_retard = leads_sla_depasse(company, seuil_heures=sla)
         qs = self.get_queryset().filter(
-            is_archived=False,
-            stage='NEW',
-            first_contacted_at__isnull=True,
-            date_creation__lte=cutoff,
-        ).order_by('date_creation')
+            pk__in=en_retard.values('pk')).order_by('date_creation', 'pk')
+        if resume:
+            ids, lignes = resume_leads_sla(qs, limite)
+            return Response({'count': len(ids), 'sla_hours': sla,
+                             'ids': ids, 'results': lignes})
         # CAD133 (fix CI #713) — les signaux comportement/fraîcheur sont annotés en
         # sous-requêtes, comme dans get_queryset() : sans cela chaque lead relit ses
         # agrégats (16 requêtes par carte sur la file du jour).

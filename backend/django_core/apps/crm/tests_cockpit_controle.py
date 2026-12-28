@@ -46,7 +46,13 @@ from core.test_utils import AssertQueryBudgetMixin
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm.cadence_filet import cloturer_reveils_sans_reponse
+from apps.crm.cadence_reperes import (
+    CLE_LISTE_FROIDE, RAISON_FROID_DORMANT, RAISON_FROID_REVEILS,
+    journaliser_mise_au_froid,
+)
 from apps.crm import cadence_absence
+from apps.crm import controle_listes as cl
 from apps.crm import controle_suivi as cs
 from apps.crm import horaires, stages, cadence_plan
 from apps.crm import suite_touche as st
@@ -614,7 +620,7 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
                 posees += 1
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
-        self.assertEqual(comptes, [26, 26])
+        self.assertEqual(comptes, [27, 27])
 
 
 class FormeTests(_Base):
@@ -652,6 +658,8 @@ class FormeTests(_Base):
         self._lead(stage=stages.NEW, cree_le=_a(_jour(-6)))   # hors délai
         self._lead(parc_etat='standby', parc_raison='plus_tard_date',
                    parc_jusqu_au=_jour(-9))                   # Standby échu
+        journaliser_mise_au_froid(                            # mise au Froid
+            self._lead(stage=stages.COLD), RAISON_FROID_REVEILS)
 
     def test_la_forme_est_celle_du_contrat(self):
         self._scenario()
@@ -1047,21 +1055,23 @@ class ExceptionsTests(_Base):
         self._fait(sorti, _jour(-3), heure=16)
         plus_ancien = self._lead()
         self._fait(plus_ancien, _jour(-8))
-        self._lead()                                   # jamais placé
+        jamais_place = self._lead()
         suivi = self._lead()
         self._fait(suivi, _jour(-3))
         self._suivi(suivi)
         for champs in ({'perdu': True, 'motif_perte': 'Prix'},
                        {'ne_plus_contacter': True},
-                       {'stage': stages.SIGNED}, {'stage': stages.COLD},
+                       {'stage': stages.SIGNED},
+                       {'stage': stages.COLD, 'parc_raison': 'plus_tard_date'},
                        {'is_archived': True}):
             clos = self._lead(**champs)
             self._fait(clos, _jour(-3))
         liste = self._controle()['exceptions']['sans_prochaine_etape']
-        self.assertEqual(liste['total'], 2)
-        # Tri par `depuis_jours` décroissant : le plus ancien d'abord.
+        self.assertEqual(liste['total'], 3)
+        # Tri par `depuis_jours` décroissant : le plus ancien d'abord, la
+        # fiche jamais placée (aucun âge) à la fin.
         self.assertEqual([ligne['lead'] for ligne in liste['lignes']],
-                         [plus_ancien.pk, sorti.pk])
+                         [plus_ancien.pk, sorti.pk, jamais_place.pk])
         ligne = liste['lignes'][1]
         self.assertEqual(ligne['owner_nom'], self.acteur.username)
         self.assertEqual(ligne['stage'], stages.CONTACTED)
@@ -1069,12 +1079,86 @@ class ExceptionsTests(_Base):
         self.assertEqual(ligne['depuis_jours'], 3)
         self.assertEqual(liste['lignes'][0]['depuis_jours'], 8)
 
-    def test_un_lead_jamais_place_n_est_pas_sans_prochaine_etape(self):
-        self._lead()
-        self._lead(stage=stages.NEW)
+    def test_un_lead_jamais_place_est_sans_prochaine_etape(self):
+        sans_personne = self._lead(stage=stages.NEW)
+        Lead.objects.filter(pk=sans_personne.pk).update(owner=None)
+        a_moi = self._lead()
+        liste = self._controle()['exceptions']['sans_prochaine_etape']
+        self.assertEqual((liste['total'], liste['sans_responsable']), (2, 1))
         self.assertEqual(
-            self._controle()['exceptions']['sans_prochaine_etape'],
-            {'total': 0, 'lignes': []})
+            {ligne['lead']: (ligne['derniere_etape_le'], ligne['depuis_jours'])
+             for ligne in liste['lignes']},
+            {sans_personne.pk: (None, None), a_moi.pk: (None, None)})
+        siennes = self._controle(owner=self.acteur.pk)['exceptions'][
+            'sans_prochaine_etape']
+        self.assertEqual(
+            (siennes['total'], siennes['sans_responsable']), (1, 0))
+
+    def _jeu_sans_suite(self):
+        """Le jeu fixé de L5S-066 : ``(attendues, ecartees)``."""
+        importe = {'source': Lead.Source.ODOO_IMPORT_TEST}
+        orphelin = self._lead(**importe)
+        Lead.objects.filter(pk=orphelin.pk).update(owner=None)
+        pris = self._lead(**importe)
+        self._fait(pris, _jour(-3), cle=CLE_LISTE_FROIDE)
+        froid_note = self._lead(stage=stages.COLD)
+        journaliser_mise_au_froid(froid_note, RAISON_FROID_DORMANT)
+        en_retard = self._lead()
+        self._etape(en_retard, _jour(-4))
+        parquee = self._standby(_jour(10))
+        ecartees = [orphelin, pris, froid_note, en_retard, parquee] + [
+            self._lead(**champs) for champs in (
+                {'perdu': True, 'motif_perte': 'Prix'},
+                {'ne_plus_contacter': True}, {'stage': stages.SIGNED},
+                {'stage': stages.COLD, 'parc_raison': 'plus_tard_date'},
+                {'is_archived': True})]
+        clos = self._lead()
+        self._fait(clos, _jour(-3))
+        attendues = [clos, self._lead(), self._lead(stage=stages.COLD),
+                     self._lead(**importe)]     # suivi hors liste froide
+        return attendues, ecartees
+
+    def _sans_suite_en_sql(self):
+        # Noms de tables écrits en clair (requête sans texte assemblé) ; la
+        # ligne suivante rougit si un modèle change de table.
+        self.assertEqual(
+            (Lead._meta.db_table, RelanceEtape._meta.db_table,
+             LeadActivity._meta.db_table),
+            ('crm_lead', 'crm_relanceetape', 'crm_leadactivity'))
+        with connection.cursor() as curseur:
+            curseur.execute(
+                """SELECT l.id FROM crm_lead l
+                WHERE l.company_id = %(societe)s AND NOT l.is_archived
+                  AND NOT l.perdu AND NOT l.ne_plus_contacter
+                  AND l.stage <> %(signe)s
+                  AND NOT (l.stage = %(froid)s AND (
+                    COALESCE(l.parc_raison, '') <> '' OR EXISTS (
+                      SELECT 1 FROM crm_leadactivity a WHERE a.lead_id = l.id
+                        AND a.field = 'mise_au_froid'
+                        AND COALESCE(a.new_value, '') <> '')))
+                  AND NOT (COALESCE(l.parc_etat, '') = 'standby'
+                    AND COALESCE(l.parc_raison, '') <> '')
+                  AND NOT (l.source = %(odoo)s AND (
+                    l.owner_id IS NULL OR EXISTS (
+                      SELECT 1 FROM crm_relanceetape p WHERE p.lead_id = l.id
+                        AND p.cle = 'liste_froide')))
+                  AND NOT EXISTS (
+                    SELECT 1 FROM crm_relanceetape e WHERE e.lead_id = l.id
+                      AND e.statut = 'a_faire')""",
+                {'societe': self.company.pk, 'signe': stages.SIGNED,
+                 'froid': stages.COLD,
+                 'odoo': Lead.Source.ODOO_IMPORT_TEST.value})
+            return {ligne[0] for ligne in curseur.fetchall()}
+
+    def test_la_liste_complete_des_fiches_sans_suite(self):
+        attendues, ecartees = self._jeu_sans_suite()
+        liste = self._controle()['exceptions']['sans_prochaine_etape']
+        en_sql = self._sans_suite_en_sql()
+        self.assertEqual(liste['total'], len(en_sql))
+        servies = {ligne['lead'] for ligne in liste['lignes']}
+        self.assertEqual(servies, en_sql)
+        self.assertEqual(servies, {lead.pk for lead in attendues})
+        self.assertFalse(servies & {lead.pk for lead in ecartees})
 
     def test_premier_contact_hors_delai(self):
         attend = self._lead(stage=stages.NEW, cree_le=_a(_jour(-6)))
@@ -1321,8 +1405,9 @@ class VolumeTests(_Base):
             {nom: liste['total']
              for nom, liste in controle['exceptions'].items()},
             {'en_retard': 12, 'taches_en_attente': 12, 'reports': 24,
-             'sans_prochaine_etape': 12, 'standby_echus': 0,
-             'premier_contact_hors_delai': 12})
+             # L5S-066 — les fiches « Nouveau » jamais placées en sont aussi.
+             'sans_prochaine_etape': 24, 'standby_echus': 0,
+             'premier_contact_hors_delai': 12, 'mises_au_froid': 0})
         self.assertEqual(controle['verdict']['du'], 12 * 4)
         # `par_commercial` est lu sur les mêmes données (aucune requête de
         # plus) et `en_retard_actuel` est le VRAI nombre, non plafonné à 10.
@@ -1331,6 +1416,53 @@ class VolumeTests(_Base):
             (ligne['id'], ligne['du'], ligne['en_retard_actuel'],
              ligne['aujourdhui']), (self.acteur.pk, 12 * 4, 12, 12))
         self.assertEqual(avec_douze, avec_deux)
+
+
+class MisesAuFroidTests(_Base):
+    """L5S-056 — la liste « mises au Froid » des sept derniers jours."""
+
+    def _froid(self, il_y_a, **champs):
+        lead = self._lead(stage=stages.COLD, **champs)
+        note = journaliser_mise_au_froid(lead, RAISON_FROID_REVEILS)
+        LeadActivity.objects.filter(pk=note.pk).update(
+            created_at=_a(_jour(-il_y_a)))
+        return lead
+
+    def _liste(self, **kw):
+        return self._controle(**kw)['exceptions']['mises_au_froid']
+
+    def test_le_dernier_reveil_met_la_fiche_dans_la_liste(self):
+        lead = self._lead()
+        self._fait(lead, _jour(-1), cadence='reveil')
+        self.assertTrue(cloturer_reveils_sans_reponse(lead, self.acteur))
+        liste = self._liste()
+        self.assertEqual(liste['total'], 1)
+        [ligne] = liste['lignes']
+        self.assertEqual(
+            (ligne['lead'], ligne['date'], ligne['raison']),
+            (lead.pk, _jour(0).isoformat(), RAISON_FROID_REVEILS))
+
+    def test_sept_jours_et_pas_huit(self):
+        dedans = self._froid(6)
+        self._froid(7)
+        self._froid(8)
+        self.assertEqual(
+            [ligne['lead'] for ligne in self._liste()['lignes']], [dedans.pk])
+
+    def test_une_fiche_sortie_du_froid_quitte_la_liste(self):
+        lead = self._froid(1)
+        Lead.objects.filter(pk=lead.pk).update(stage=stages.CONTACTED)
+        self.assertEqual(self._liste()['total'], 0)
+
+    def test_une_autre_societe_ne_voit_rien(self):
+        self._froid(1)
+        autre = Company.objects.create(
+            nom=f'Cockpit autre {self.n}', slug=f'cockpit-autre-{self.n}')
+        voisin = User.objects.create_user(
+            username=f'ctl-{self.n}-voisin', password='x',
+            role_legacy='responsable', company=autre)
+        controle = cs.controle_suivi(autre, voisin)
+        self.assertEqual(controle['exceptions']['mises_au_froid']['total'], 0)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1692,3 +1824,135 @@ class RefusTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(resp.data['periode_jours'], 7)
         self.assertEqual(resp.data['owner'], self.acteur.pk)
+
+
+class SchemaDuControleTests(_Base):
+    """Le schéma servi dit exactement ce que la route accepte (api-fuzz)."""
+
+    def _parametres(self):
+        from django.urls import include, path
+        from drf_spectacular.generators import SchemaGenerator
+
+        from apps.crm import urls as crm_urls
+
+        schema = SchemaGenerator(patterns=[
+            path('api/django/crm/', include(crm_urls)),
+        ]).get_schema(request=None, public=True)
+        operation = schema['paths'][URL]['get']
+        return {p['name']: p['schema'] for p in operation['parameters']}
+
+    def test_les_bornes_publiees_sont_celles_de_la_vue(self):
+        from .controle_listes import LISTES
+
+        publies = self._parametres()
+        entier = publies['page']['anyOf'][0]
+        self.assertEqual(
+            (entier['type'], entier['minimum'], entier['maximum']),
+            ('integer', 1, 10 ** 18 - 1))
+        self.assertEqual(sorted(publies['jours']['enum']), [7, 14, 30])
+        self.assertEqual(publies['owner']['minimum'], 1)
+        self.assertEqual(sorted(publies['liste']['enum']), sorted(LISTES))
+
+    def test_la_vue_refuse_ce_que_le_schema_exclut(self):
+        for page in ('0', '-1', str(10 ** 18)):
+            resp = self.api.get(URL, {'liste': 'en_retard', 'page': page})
+            self.assertEqual(resp.status_code, 400, page)
+            self.assertIn('page', resp.data['erreurs'], page)
+        for page in ('1', str(10 ** 18 - 1), ''):
+            resp = self.api.get(URL, {'liste': 'en_retard', 'page': page})
+            self.assertEqual(resp.status_code, 200, page)
+
+
+class ListeDerriereLeNombreTests(_Base):
+    """L5S-068 — ``?liste=<clé>`` rend les lignes d'un nombre, 50 à la fois."""
+
+    def _jeu(self):
+        autre = self._utilisateur('collegue')
+        for proprietaire in (self.acteur, autre):
+            lead = self._lead(owner=proprietaire)
+            self._fait(lead, _jour(-9))
+            self._fait(lead, _jour(-5), outcome='non_joint')
+            self._etape(lead, _jour(-2))
+            self._etape(lead, _jour(-1), nb_reports=2)
+            self._devis(lead, _jour(2), cree_le=_a(_jour(-4)))
+            for statut in (RelanceEtape.Statut.SAUTEE,
+                           RelanceEtape.Statut.ANNULEE):
+                RelanceEtape.objects.filter(pk=self._etape(
+                    lead, _jour(-3), statut=statut).pk).update(
+                        traite_le=_a(_jour(-3)))
+            self._lead(owner=proprietaire, stage=stages.NEW,
+                       cree_le=_a(_jour(-6)))
+            self._lead(owner=proprietaire, parc_etat='standby',
+                       parc_raison='plus_tard_date', parc_jusqu_au=_jour(-9))
+            journaliser_mise_au_froid(
+                self._lead(owner=proprietaire, stage=stages.COLD),
+                RAISON_FROID_REVEILS)
+        lead = self._lead()
+        for _ in range(cl.PAR_PAGE + 5):
+            self._fait(lead, _jour(-4))
+        return autre
+
+    def _nombres(self, controle):
+        return {**{nom: controle['exceptions'][nom]['total']
+                   for nom in cl.EXCEPTIONS},
+                **{nom: controle['verdict']['comptes'][nom]
+                   for nom in cl.SORTS}}
+
+    def _toutes_les_lignes(self, filtre, cle):
+        lignes, page = [], 1
+        while True:
+            resp = self.api.get(URL, {**filtre, 'liste': cle, 'page': page})
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertLessEqual(len(resp.data['liste']['lignes']), cl.PAR_PAGE)
+            bloc = resp.data['liste']
+            lignes += bloc['lignes']
+            if len(lignes) >= bloc['total'] or not bloc['lignes']:
+                return bloc['total'], lignes
+            page += 1
+
+    def test_chaque_liste_a_autant_de_lignes_que_son_nombre(self):
+        autre = self._jeu()
+        for filtre in ({}, {'owner': autre.pk}, {'jours': 7}):
+            nombres = self._nombres(self.api.get(URL, filtre).data)
+            self.assertEqual(set(nombres), set(cl.LISTES))
+            for cle, attendu in nombres.items():
+                with self.subTest(cle=cle, filtre=filtre):
+                    self.assertGreater(attendu, 0)
+                    total, lignes = self._toutes_les_lignes(filtre, cle)
+                    self.assertEqual((total, len(lignes)), (attendu, attendu))
+
+    def test_la_forme_servie_est_celle_du_contrat(self):
+        self._jeu()
+        bloc = self.api.get(URL, {'liste': 'faites'}).data['liste']
+        attendu = CONTRAT['exemple_liste']
+        self.assertEqual(set(bloc), set(attendu))
+        self.assertEqual(set(bloc['lignes'][0]), set(attendu['lignes'][0]))
+        self.assertEqual(len(bloc['lignes']), cl.PAR_PAGE)
+
+    def test_page_enorme_vide_et_page_invalide_400(self):
+        """Au-delà de la dernière page : 200 sans ligne, pour les deux sortes
+        de liste, comme juste après la fin ; une page illisible reste un 400."""
+        lead = self._lead()
+        self._fait(lead, _jour(-4))
+        self._etape(lead, _jour(-2))
+        for cle in ('faites', 'en_retard'):
+            for page in (2, 999999999999999999):
+                with self.subTest(cle=cle, page=page):
+                    resp = self.api.get(URL, {'liste': cle, 'page': page})
+                    self.assertEqual(resp.status_code, 200, resp.data)
+                    self.assertEqual(resp.data['liste']['lignes'], [])
+                    self.assertEqual(resp.data['liste']['total'], 1)
+            for page in ('0', '-1', 'abc', '9' * 19):
+                with self.subTest(cle=cle, page=page):
+                    resp = self.api.get(URL, {'liste': cle, 'page': page})
+                    self.assertEqual(resp.status_code, 400, resp.data)
+                    self.assertEqual(
+                        resp.data['erreurs'], {'page': cl.MESSAGE_PAGE})
+
+    def test_cle_ou_page_inconnue_400_qui_la_nomme(self):
+        resp = self.api.get(URL, {'liste': 'inventee'})
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(resp.data['erreurs'], {'liste': cl.MESSAGE_LISTE})
+        resp = self.api.get(URL, {'liste': 'faites', 'page': '0'})
+        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(resp.data['erreurs'], {'page': cl.MESSAGE_PAGE})

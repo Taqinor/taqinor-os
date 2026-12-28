@@ -81,7 +81,7 @@
         "type": "http",
         "source": "apps/crm/views.py::LeadViewSet.perform_update"
       },
-      "fonction_entree": "apps/crm/serializers.py::LeadSerializer.update",
+      "fonction_entree": "apps/crm/serializers_lead.py::LeadSerializer.update",
       "checkpoint": {
         "persistance": "apps/crm/models.py::Lead",
         "description": "Étape écrite, chatter ancien -> nouveau ; recul confirmé, Froid avec raison."
@@ -100,7 +100,7 @@
         "type": "http",
         "source": "apps/crm/views.py::LeadViewSet.perform_update"
       },
-      "fonction_entree": "apps/crm/serializers.py::LeadSerializer.validate",
+      "fonction_entree": "apps/crm/serializers_lead.py::LeadSerializer.validate",
       "checkpoint": {
         "persistance": "apps/crm/models.py::Lead",
         "description": "Perdu avec motif obligatoire ; la cadence et le SLA ne le touchent plus."
@@ -117,7 +117,7 @@
       "libelle": "Parcage : Froid avec raison, ou attente datée",
       "declencheur": {
         "type": "http",
-        "source": "apps/crm/serializers.py::LeadSerializer.update"
+        "source": "apps/crm/serializers_lead.py::LeadSerializer.update"
       },
       "fonction_entree": "apps/crm/fiche_funnel.py::parquer_lead",
       "checkpoint": {
@@ -136,7 +136,7 @@
       "libelle": "Archivage ou fusion de doublons",
       "declencheur": {
         "type": "http",
-        "source": "apps/crm/views.py::LeadViewSet.archiver"
+        "source": "apps/crm/archivage_views.py::LeadArchivageMixin.archiver"
       },
       "fonction_entree": "apps/crm/leads_fusion.py::merge_leads",
       "checkpoint": {
@@ -146,7 +146,7 @@
       "regles_aval": [
         {
           "regle": "Le lead archivé se restaure à l’identique.",
-          "source": "apps/crm/views.py::LeadViewSet.restaurer"
+          "source": "apps/crm/archivage_views.py::LeadArchivageMixin.restaurer"
         }
       ]
     },

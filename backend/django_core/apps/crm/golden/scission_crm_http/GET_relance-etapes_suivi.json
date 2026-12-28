@@ -6,6 +6,11 @@
   "date_fin": "2026-10-04",
   "results": [
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
@@ -88,6 +93,11 @@
     "visite_retour_disponible": false
    },
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
@@ -170,6 +180,11 @@
     "visite_retour_disponible": false
    },
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
@@ -252,6 +267,11 @@
     "visite_retour_disponible": false
    },
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",
@@ -334,6 +354,11 @@
     "visite_retour_disponible": false
    },
    {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+     "possible": false
+    },
     "appel_decision": false,
     "cadence": "contact",
     "canal": "appel",

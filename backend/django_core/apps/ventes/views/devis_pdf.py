@@ -128,7 +128,8 @@ class DevisPdfActionsMixin:
             return _reponse_refus_devis_final(motif)
         # L93G-22 — une annexe que ce document ne porte jamais : refusée en le disant.
         from ..quote_engine.options_pdf import refus_annexe_technique
-        motif = refus_annexe_technique(devis, pdf_options)
+        from ..quote_engine.residential.renderer import is_residential
+        motif = refus_annexe_technique(devis, pdf_options, is_residential)
         if motif:
             return Response({'detail': motif, 'field': 'include_annexe_technique'},
                             status=status.HTTP_409_CONFLICT)

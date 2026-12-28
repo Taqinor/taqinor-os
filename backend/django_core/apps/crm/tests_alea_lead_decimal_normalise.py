@@ -14,7 +14,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Lead, LeadActivity
-from apps.crm.serializers import LeadSerializer
+from apps.crm.serializers_lead import LeadSerializer
 from authentication.models import Company
 
 User = get_user_model()

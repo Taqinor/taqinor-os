@@ -130,6 +130,27 @@ describe('enregistrement automatique — ce qui part', () => {
     expect(sessionStorage.getItem(CLE_MIROIR(1))).toBeNull()
   })
 
+  it.each([
+    ['refusé (403)', { response: { status: 403, data: { detail: 'Interdit' } } }],
+    ['sans réponse', new Error('Network Error')],
+  ])('enregistrement %s : le parent est prévenu du seul identifiant, pour relire ce lead', async (_, erreur) => {
+    crmApi.updateLead.mockRejectedValue(erreur)
+    const onSaved = vi.fn()
+    const { result } = ouvrir(LEAD, { onSaved })
+    act(() => { result.current.setField('nom', 'Ali B') })
+    await attendre(DELAI_MS)
+    expect(onSaved.mock.calls).toEqual([[undefined, 1]])
+  })
+
+  it('relecture demandée pour un lead que la fiche ne montre plus : rien n’est lu ici, le parent est prévenu', async () => {
+    const onSaved = vi.fn()
+    const { result } = ouvrir(LEAD_B, { onSaved })
+    crmApi.getLead.mockClear()
+    await act(async () => { await result.current.refreshServer(1) })
+    expect(crmApi.getLead).not.toHaveBeenCalled()
+    expect(onSaved.mock.calls).toEqual([[undefined, 1]])
+  })
+
   it('mode création : rien ne part, ni au délai, ni à l’enregistrement demandé, ni à la fermeture', async () => {
     const { result, unmount } = ouvrir(null)
     act(() => { result.current.setField('nom', 'Nouveau') })

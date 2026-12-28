@@ -229,6 +229,10 @@ export function phraseExceptions(exceptions, niveau) {
     parts.push(`${nombre(premier)} ${pl(premier, 'premier contact', 'premiers contacts')} hors délai`)
   }
 
+  // L5S-056 — une fiche passée au Froid faute de réponse est une exception comme les autres.
+  const froid = total('mises_au_froid')
+  if (froid > 0) parts.push(`${nombre(froid)} ${pl(froid, 'fiche passée', 'fiches passées')} au Froid`)
+
   if (parts.length > 0) return `${parts.join(', ')}.`
   if (niveau === 'vide') return "Aucune étape n'était due sur cette période."
   if (niveau === 'ok') return "Rien n'est en retard ni en attente."

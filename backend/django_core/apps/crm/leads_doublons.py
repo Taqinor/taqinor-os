@@ -307,6 +307,24 @@ def is_strong_identity_match(other, *, phone=None, email=None):
             and normalize_email(other.email) == email)
 
 
+def resume_doublon(lead, *, avec_ville=False):
+    """Résumé d'un doublon, commun à ``duplicates/``, ``check-duplicates/`` et
+    aux ``members`` de ``doublons/``. Chaque appelant ajoute ses propres clés
+    (``match_fort``, ou activités/complétude/date) puis masque la PII.
+    ``avec_ville`` : seul l'atelier sert la ville, entre e-mail et étape."""
+    resume = {
+        'id': lead.id, 'nom': lead.nom, 'prenom': lead.prenom,
+        'societe': lead.societe, 'telephone': lead.telephone,
+        'email': lead.email,
+    }
+    if avec_ville:
+        resume['ville'] = lead.ville
+    resume['stage'] = lead.stage
+    resume['is_archived'] = lead.is_archived
+    resume['nb_devis'] = lead.devis.count()
+    return resume
+
+
 # ── CAD-I ── CAD93 — « même foyer » : l'adresse et le point GPS ─────────────
 #
 # Trou signalé par le critique de l'audit L3 du 21/09/2026 (§3) : la garde

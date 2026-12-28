@@ -47,7 +47,7 @@ export function messageProchaineTouche(prochaine) {
   const canal = CANAL_LABELS[prochaine.canal] ?? prochaine.canal
   return canal
     ? `Prochain${canal === 'Appel' ? ' appel' : ` ${canal.toLowerCase()}`} programmé le ${quand}.`
-    : `Prochaine touche programmée le ${quand}.`
+    : `Prochaine étape programmée le ${quand}.`
 }
 
 /** `due_at` (ISO) → « HH:MM » heure Casablanca, ou « maintenant » si déjà
@@ -91,6 +91,8 @@ export function joursEntre(debut, fin) {
 // rechargement, meurt avec l'onglet — et restauré au remontage. Effacé dès
 // que la touche est enregistrée ou que le panneau est annulé. Lecture et
 // écriture best-effort : un stockage indisponible ne bloque jamais le geste.
+// Pas par `lib/safeStorage.js` : il n'écrit que dans `localStorage`, qui
+// garderait la saisie après la fermeture de l'onglet.
 const CLE_BROUILLON = (id) => `taqinor.relance.brouillon.${id}`
 
 export function lireBrouillon(id) {

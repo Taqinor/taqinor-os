@@ -40,6 +40,8 @@ from .cadence_reperes import (
     CLES_ETAPES_MOTEUR,
     FIN_NOTE_REPORT,
     MOTIF_PARQUE_AU_FROID,
+    RAISONS_FROID_CADENCE,
+    journaliser_mise_au_froid,
     OUTCOME_VISITE_ACCEPTEE,
     CHAMP_RAPPEL_POSE,
     PREFIXE_NOTE_REPORT,
@@ -47,6 +49,7 @@ from .cadence_reperes import (
     _CLOTURE_TAGS,
     _LIBELLES_FILET_HORS_GABARIT,
     _canal_effectif,
+    _lead_premier_argument,
     est_etape_de_visite,
     ordre_prochaine_touche,
     q_visite,
@@ -62,10 +65,15 @@ from .fiche_funnel import (
 )
 from .leads_doublons import find_duplicates_by_contact
 from .models import Lead, LeadActivity, RelanceEtape
+from .portee_selectors import peut_contacter
 from .tasks import REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE
 from .activity import creer_activite, journal_systeme
 
 logger = logging.getLogger(__name__)
+
+#: L5S-229 — l'arrêt et la ligne de journal qui date le geste lisent deux
+#: fois l'horloge : ``traite_le`` peut précéder ``depuis`` d'un rien.
+TOLERANCE_REOUVERTURE = datetime.timedelta(seconds=5)
 
 
 def sync_relance_activity(lead, user):
@@ -142,6 +150,10 @@ MESSAGE_RELANCE_PLUSIEURS_DEVIS = (
     'Plusieurs devis envoyés sur ce lead : lequel ce suivi doit-il citer ?')
 
 
+# L5S-234 — reste ICI, pas dans `cadence_initialisation` (L5S-023) : son seul
+# appelant de production y est (`devis_pour_relance`), et
+# `check_services_appeles.py` refuse une fonction publique lue par son seul
+# module. Aucun cycle d'imports n'est en cause.
 def devis_envoyes_pour_relance(lead):
     """CAD55 — les devis ENVOYÉS du lead, toujours en attente de réponse, le
     PLUS RÉCENT d'abord : ceux qu'un suivi « après devis » peut citer.
@@ -466,6 +478,7 @@ def cloturer_cadence(lead, user, cadence):
             lead.refresh_from_db(fields=['stage', 'perdu', 'is_archived',
                                          'parc_etat', 'parc_raison',
                                          'parc_jusqu_au'])
+        deja_froid = lead.stage == stages.COLD
         if lead.stage != stages.COLD and (
                 _rang_funnel(lead.stage) > _rang_funnel(plafond)):
             # Le lead a PROGRESSÉ pendant la cadence (devis envoyé, signé) :
@@ -495,6 +508,8 @@ def cloturer_cadence(lead, user, cadence):
                else _CLOTURE_TAGS.get(cadence))
         if tag:
             poser_tag_lead(lead, user, tag)
+        if lead.stage == stages.COLD and not deja_froid:
+            journaliser_mise_au_froid(lead, RAISONS_FROID_CADENCE[cadence])
         # SUIVI E19 (30/09/2026) — une étape de FILET encore ouverte (cadence
         # ``generique`` : « Appeler le client », « Question de prix »,
         # « Rappeler le client (il l'a demandé) »…) BLOQUAIT les réveils :
@@ -749,14 +764,16 @@ def deplacer_echeance_etape(etape, quand, *, report_humain=False):
 
 
 def reporter_prochaine_touche(lead, user, quand, *, etape=None,
-                              journaliser=True, compter_report=True):
+                              journaliser=True, compter_report=True,
+                              note=''):
     """MRY10 — « Rappelez-moi jeudi » : décale une touche ET sa suite.
 
     Décaler la SEULE touche du jour serait faux : les suivantes se
     téléscoperaient avec elle (« rappelez-moi dans 10 jours » ferait tomber
     trois touches la même semaine). Toutes les touches SUIVANTES de la même
     cadence glissent donc du MÊME delta — jamais réordonnées, jamais
-    recalculées depuis zéro.
+    recalculées depuis zéro —, puis sont recalées dans les heures de travail
+    (``cadence_temps.recaler_suivantes``, SS17).
 
     CKP2 × VISITE-CADENCE (15/09/2026) — L'ANCRE GLISSE AUSSI. Depuis la
     cadence RÉACTIVE, les touches qui restent à venir n'existent pas encore :
@@ -793,7 +810,7 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
     n'ont pas été repoussées une à une) : leur origine glisse du même écart
     (``deplacer_echeance_etape``).
     """
-    from . import horaires
+    from . import cadence_temps, horaires
 
     cible = etape or _prochaine_touche_a_faire(lead)
     if cible is None:
@@ -809,6 +826,9 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
     ancien = cible.due_at
     delta = (nouveau - ancien) if ancien else None
     deplacer_echeance_etape(cible, nouveau, report_humain=compter_report)
+    if note:  # EX-03 — la note écrite au moment du report reste sur la touche.
+        cible.note = note
+        cible.save(update_fields=['note'])
     # CADV11 — seul un geste humain écrit la date convenue ; c'est celle de la
     # touche recalée sur la fenêtre (la date que le client verra tenue).
     if compter_report:
@@ -843,10 +863,12 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
         ).filter(
             Q(ordre__gt=cible.ordre) | Q(due_at__gte=ancien)
         ).exclude(pk=cible.pk)
-        for suivante in suivantes:
-            # Ricochet : jamais un report compté, l'origine glisse du même
+        for suivante, echeance in cadence_temps.recaler_suivantes(
+                suivantes, delta=delta, nouveau=nouveau,
+                company=lead.company):
+            # Ricochet : jamais un report compté, l'origine suit du même
             # écart (COCKPIT-CONTRÔLE).
-            deplacer_echeance_etape(suivante, suivante.due_at + delta)
+            deplacer_echeance_etape(suivante, echeance)
         # CKP2 — l'ANCRE des touches encore ouvertes glisse du même delta,
         # sans quoi le prochain barreau naîtrait à sa date d'origine (voir la
         # docstring). EN UNE REQUÊTE, avec ``F()`` : c'est un incrément pur
@@ -883,6 +905,7 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
             body=(PREFIXE_NOTE_REPORT
                   + f'{quand_local:%d/%m/%Y à %H:%M} — touche « '
                   + f'{(cible.libelle or cible.get_canal_display())} »'
+                  + (f' (note : {note})' if note else '')
                   + FIN_NOTE_REPORT))
 
     # ACRM37 — LE recalage unique de la file (``_recaler_file``).
@@ -951,6 +974,46 @@ def arreter_cadence(lead, *, user, motif, cadences=None, exclure=None, garder=No
     # ACRM37 — LE recalage unique de la file (``_recaler_file``).
     _recaler_file(lead, user)
     return len(pks)
+
+
+@_sous_verrou_du_lead(_lead_premier_argument)
+def rouvrir_touches_arretees(lead, user, *, motif, depuis):
+    """L5S-229 — défait ``arreter_cadence(motif=…)`` : repasse À FAIRE, dates
+    inchangées, les touches ANNULÉES sous ``motif`` depuis ``depuis`` et sans
+    auteur (traitée à la main = laissée). Un barreau déjà ouvert n'est pas
+    doublé. La note écrasée par l'arrêt n'est pas rendue. Rien pour un lead
+    opposé, d'exemple, archivé, supprimé, perdu ou signé. Renvoie les touches."""
+    lead.refresh_from_db(fields=[
+        'stage', 'perdu', 'is_archived', 'is_deleted', 'ne_plus_contacter',
+        'relance_date', 'saisies_humaines'])
+    if (not peut_contacter(lead) or lead.is_archived or lead.is_deleted
+            or lead.perdu or lead.stage == stages.SIGNED):
+        return []
+    touches = RelanceEtape.objects.filter(company=lead.company_id, lead=lead)
+
+    def _barreau(etape):
+        return (etape.cadence, etape.ordre, etape.devis_id, etape.cle)
+
+    pris = {_barreau(e) for e in touches.filter(statut=RelanceEtape.Statut.A_FAIRE)}
+    rouvertes = []
+    for etape in touches.filter(
+            statut=RelanceEtape.Statut.ANNULEE, traite_par__isnull=True,
+            note=(motif or '')[:500],
+            traite_le__gte=depuis - TOLERANCE_REOUVERTURE).order_by('pk'):
+        if _barreau(etape) not in pris:
+            pris.add(_barreau(etape))
+            etape.statut = RelanceEtape.Statut.A_FAIRE
+            etape.note, etape.traite_le = '', None
+            rouvertes.append(etape)
+    if not rouvertes:
+        return []
+    touches.filter(pk__in=[e.pk for e in rouvertes]).update(
+        statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
+    journal_systeme(
+        company=lead.company, lead=lead, kind=LeadActivity.Kind.NOTE,
+        body=f'Arrêt annulé ({motif}) : {len(rouvertes)} touche(s) remise(s) à faire.')
+    _recaler_file(lead, user)
+    return rouvertes
 
 
 def arreter_cadence_du_lead_id(lead_id, *, company=None, user=None, motif='',

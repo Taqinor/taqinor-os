@@ -20,7 +20,7 @@ from apps.crm.management.commands.placer_anciens_leads import (
     _resoudre_company,
 )
 from apps.crm.models import Lead
-from apps.crm.serializers import LeadSerializer
+from apps.crm.serializers_lead import LeadSerializer
 
 CHAMPS = ('telephone', 'whatsapp')
 

@@ -9,6 +9,7 @@ l'inverse).
 """
 import logging
 
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema, extend_schema_field, extend_schema_view, inline_serializer)
@@ -24,13 +25,16 @@ from .models import LeadActivity, RelanceEtape
 from .serializers_cadence import RelanceEtapeSerializer
 # ``urls.py`` importe la classe d'ici : elle reste visible après son déplacement.
 from .modeles_message_views import MessageTemplateViewSet  # noqa: F401
+from . import file_suivi
 from . import schema_docs as sd
 from .cadence_selectors import STATUTS_SUIVI
+from .controle_listes import LISTES, MESSAGE_PAGE
 from .controle_suivi import SEGMENTS_ADMIS
-from core.exemple_ouverture import lead_ouvert
+from core.exemple_ouverture import fermee, lead_ouvert
 from .exemple_views import ExempleDansLeSuivi
 from .geste_touche import (
     _parse_rappel, appliquer_report, controler_echeance, controler_fait,
+    controler_note_report,
     controler_reponse, executer_fait, executer_reponse, refus_deja_traitee,
     refus_mode_report,
 )
@@ -314,18 +318,34 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         ouvertes), et la réponse porte alors le bloc ``file`` (compteurs
         ``maintenant`` / ``demain`` / ``semaine`` / ``traitees_aujourdhui``,
         ``selectors.file_du_cockpit``) — servi SEULEMENT quand ``scope`` est
-        demandé, dans la même portée (et le même ``owner``) que la liste."""
+        demandé, dans la même portée (et le même ``owner``) que la liste.
+
+        L5S-222 — ``?lead=<id>&scope=all`` porte le MÊME bloc ``file`` : celui
+        de toute la file de l'appelant, pas de la seule fiche (``count`` et
+        ``results`` restent ceux de la fiche)."""
         # CI #997 (fuzz) — ``lead`` / ``owner`` sont des entiers publiés : un
         # « null » levait ValueError dans le filtre (500) ou était ignoré.
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
         exemples, qs = self.touches_listees(lead_id, owner)
-        serializer = self.get_serializer(qs, many=True)
-        payload = {'count': qs.count(), 'results': exemples + serializer.data}
-        if not lead_id and 'scope' in request.query_params:
+        complete, rangee = request.query_params.get('scope') == 'all', None
+        if complete and lead_id is None:
+            lignes, rangee = file_suivi.lire_la_file(
+                qs, self.get_serializer, request.user.company, timezone.now())
+        else:
+            lignes = self.get_serializer(qs, many=True).data
+        payload = {'count': len(lignes), 'results': exemples + lignes}
+        if 'scope' in request.query_params:
             from .selectors import file_du_cockpit
-            payload['file'] = file_du_cockpit(
-                request.user.company, request.user, owner=owner)
+            # PEM21 — refermée : la fiche d'exemple que ``?lead=`` ouvre ne se
+            # compte jamais dans la file.
+            with fermee():
+                payload['file'] = file_du_cockpit(
+                    request.user.company, request.user, owner=owner,
+                    maintenant=len(lignes) if rangee else None)
+                if complete:
+                    file_suivi.completer(
+                        payload['file'], rangee, request, owner)
         return Response(payload)
 
     @extend_schema(parameters=[sd.param('date_debut', OpenApiTypes.DATE, required=True),
@@ -512,7 +532,9 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             chaine_commerciale(request.user, request.user.company))
 
     @extend_schema(parameters=[sd.param('jours', OpenApiTypes.INT, enum=[7, 14, 30]), sd.P_OWNER_ID,
-                               sd.param('segment', enum=[*SEGMENTS_ADMIS])],
+                               sd.param('segment', enum=[*SEGMENTS_ADMIS]),
+                               sd.param('liste', enum=[*LISTES]),
+                               sd.param_entier_borne('page', 1, 10 ** 18 - 1, MESSAGE_PAGE)],
                    responses=inline_serializer('CrmControleSuivi', {
                        'periode_jours': serializers.IntegerField(),
                        'owner': serializers.IntegerField(allow_null=True),
@@ -544,7 +566,12 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         message}}`` qui NOMME le champ : ``jours`` hors 7/14/30, ``owner``
         non numérique — levés (``DRFValidationError``) pour que la forme
         versionnée reste celle de la réponse. ``owner`` ENTIER mais inconnu
-        ou hors portée : 404, même corps (ERR-ENF11-FUZZ-CRM)."""
+        ou hors portée : 404, même corps (ERR-ENF11-FUZZ-CRM).
+
+        L5S-068 — ``?liste=<clé>&page=<n>`` ajoute dans ``liste`` les lignes
+        d'un nombre, 50 à la fois (clé inconnue : 400 qui nomme ``liste``)."""
+        from .controle_listes import (
+            bloc_de_liste, parametres_liste)
         from .controle_suivi import (
             a_des_fiches_a_suivre, controle_suivi, controle_vide,
             entier_ascii, parametre_segment, parametres_controle,
@@ -553,7 +580,11 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         if (not DroitDeLaGrille('crm_voir')().has_permission(request, self)
                 and not a_des_fiches_a_suivre(request.user.company,
                                               request.user)):
-            return Response(controle_vide('hors_role'))
+            vide = controle_vide('hors_role')
+            cle, page, _erreurs = parametres_liste(request.query_params)
+            if cle is not None:
+                vide['liste'] = bloc_de_liste(cle, page)
+            return Response(vide)
         jours, owner, erreurs = parametres_controle(
             request.user.company, request.user,
             request.query_params.get('jours'),
@@ -564,6 +595,8 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             request.query_params.get('segment'))
         if erreur_segment:
             erreurs = {**erreurs, 'segment': erreur_segment}
+        cle, page, erreurs_liste = parametres_liste(request.query_params)
+        erreurs = {**erreurs, **erreurs_liste}
         if erreurs:
             if (list(erreurs) == ['owner']
                     and entier_ascii(
@@ -576,7 +609,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             raise DRFValidationError({'erreurs': erreurs})
         return Response(controle_suivi(
             request.user.company, request.user, jours=jours, owner=owner,
-            segment=segment))
+            segment=segment, ouverte=cle and (cle, page)))
 
     def _refus(self, refus):
         """Rend un refus des contrôles de ``geste_touche``."""
@@ -959,13 +992,16 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
                                     mode=serializers.ChoiceField(choices=['decaler', 'veille'], required=False),
                                     due_at=serializers.DateTimeField(required=False),
                                     rappel_le=sd.ChampJour(required=False),
-                                    rappel_heure=serializers.RegexField(sd.MOTIF_HEURE, required=False)),
+                                    rappel_heure=serializers.RegexField(sd.MOTIF_HEURE, required=False),
+                                    note=serializers.CharField(required=False, allow_blank=True,
+                                                               max_length=500)),
                    extensions=sd.REPORTER_ECHEANCE, responses=RelanceEtapeSerializer)
     @action(detail=True, methods=['post'])
     @_geste_atomique
     def reporter(self, request, pk=None):
         """MRY10 — Reporte CETTE touche (et décale les suivantes du même
-        delta). Corps : ``{due_at}`` (ISO) ou ``{rappel_le, rappel_heure?}``.
+        delta). Corps : ``{due_at}`` (ISO) ou ``{rappel_le, rappel_heure?}``,
+        et ``note`` (500 signes au plus), gardée sur l'étape et au journal.
 
         Décaler la seule touche du jour serait faux : les suivantes se
         téléscoperaient avec elle.
@@ -988,6 +1024,9 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         quand, champ, refus = controler_echeance(request.data)
         if refus:
             return self._refus(refus)
+        note, refus = controler_note_report(request.data)
+        if refus:
+            return self._refus(refus)
         # CAD178 — compteur BEST-EFFORT du geste « Reporter », par famille
         # d'appareil (les deux modes, decaler ET veille, comptent). ACRM22 —
         # dans son propre point de sauvegarde.
@@ -995,7 +1034,8 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         _best_effort(
             'mesure CAD178 reporter', enregistrer_geste_appareil,
             etape.company, 'reporter', request.META.get('HTTP_USER_AGENT', ''))
-        etape = appliquer_report(etape, request.user, quand, mode, champ)
+        etape = appliquer_report(
+            etape, request.user, quand, mode, champ, note=note)
         return Response(self.get_serializer(etape).data)
 
 

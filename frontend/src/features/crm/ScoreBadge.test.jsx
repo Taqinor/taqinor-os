@@ -43,3 +43,18 @@ describe('LW17 — ScoreBadge (prop additive asTrigger)', () => {
     expect(tip).toContain('+15 Canal')
   })
 })
+
+// L5F-281 — les libellés sont ceux que le serveur envoie (`scoring.py`) : « Tiède » porte l'accent.
+describe('ScoreBadge — une pastille par score', () => {
+  const fond = (lead) => render(<ScoreBadge lead={lead} />).container.querySelector('.lv-score-badge').style.background
+
+  it.each([
+    ['Chaud', 80, 'var(--score-chaud-bg)'],
+    ['Tiède', 55, 'var(--score-tiede-bg)'],
+    ['Froid', 20, 'var(--score-froid-bg)'],
+  ])('« %s » a sa couleur, avec le libellé du serveur comme sans', (libelle, score, attendu) => {
+    expect(fond({ score, score_label: libelle })).toBe(attendu)
+    cleanup()
+    expect(fond({ score })).toBe(attendu)
+  })
+})

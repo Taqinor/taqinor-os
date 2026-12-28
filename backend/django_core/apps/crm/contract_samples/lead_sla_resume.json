@@ -1,0 +1,37 @@
+{
+  "endpoint": "GET /api/django/crm/leads/sla-breach/?resume=1&limit=10",
+  "forme_serveur": "complete",
+  "pourquoi": "L5F-278 (L5 CRM fiche et liste) — le résumé des leads hors délai de premier contact, lu par le bandeau du cockpit et le liseré rouge du kanban sans charger les fiches. Même société, même portée du rôle et mêmes filtres `stage`, `source` que l'appel sans paramètre (qui reste inchangé). `count` = nombre total ; `ids` = tous les leads hors délai, du plus ancien au plus récent (puis identifiant) ; `results` = les `limit` premiers (1 à 100, 10 par défaut ; hors bornes ou non entier : 400), avec `nom` et `date_creation` exactement comme dans la fiche. « Et N autre(s) » = `count - results.length`. `sla_hours` = seuil société ; 0 = désactivé, tout est alors vide.",
+  "exemple": {
+    "count": 3,
+    "sla_hours": 24,
+    "ids": [
+      1204,
+      1377,
+      1512
+    ],
+    "results": [
+      {
+        "id": 1204,
+        "nom": "Prospect Exemple",
+        "date_creation": "2026-09-28T09:15:00+01:00"
+      },
+      {
+        "id": 1377,
+        "nom": "Client Modèle",
+        "date_creation": "2026-09-29T11:02:31.482913+01:00"
+      },
+      {
+        "id": 1512,
+        "nom": "Société Démonstration",
+        "date_creation": "2026-09-29T17:40:05.120000+01:00"
+      }
+    ]
+  },
+  "exemple_vide": {
+    "count": 0,
+    "sla_hours": 0,
+    "ids": [],
+    "results": []
+  }
+}
