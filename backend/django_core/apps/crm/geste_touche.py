@@ -628,6 +628,21 @@ def refus_mode_report(mode):
         'jusqu’au…).')
 
 
+#: EX-03 — la note écrite au moment d'un report.
+LONGUEUR_NOTE_REPORT = 500
+
+
+def controler_note_report(data):
+    """La ``note`` d'un report : ``(note, None)`` ou ``(None, refus)``."""
+    note = (data.get('note') or '').strip()
+    if len(note) > LONGUEUR_NOTE_REPORT:
+        return None, Refus(
+            status.HTTP_400_BAD_REQUEST, 'note',
+            f'« Note » : {LONGUEUR_NOTE_REPORT} signes au plus '
+            f'({len(note)} saisis).')
+    return note, None
+
+
 def controler_echeance(data):
     """La date d'un report : ``{due_at}`` (ISO) ou ``{rappel_le,
     rappel_heure?}``. Rend ``(quand, champ, None)`` ou ``(None, champ,
@@ -671,12 +686,13 @@ def controler_echeance(data):
     return quand, champ, None
 
 
-def appliquer_report(etape, user, quand, mode, champ):
+def appliquer_report(etape, user, quand, mode, champ, note=''):
     """Écrit le report (ou la mise en veille) et rend la touche qui porte la
     reprise."""
     if mode == 'veille':
         from .cadence_reponses import mettre_en_veille
-        reprise = mettre_en_veille(etape.lead, user, quand, etape=etape)
+        reprise = mettre_en_veille(
+            etape.lead, user, quand, etape=etape, note=note)
         if reprise is None:
             # Bascule sans réveil possible : la touche (arrêtée) est
             # rendue telle quelle, jamais une réponse vide.
@@ -685,7 +701,8 @@ def appliquer_report(etape, user, quand, mode, champ):
         return reprise
     from .cadence_plan import reporter_prochaine_touche
     try:
-        return reporter_prochaine_touche(etape.lead, user, quand, etape=etape)
+        return reporter_prochaine_touche(
+            etape.lead, user, quand, etape=etape, note=note)
     except OverflowError:
         # api-fuzz-full 27/10 (ENF11) — date CONFORME, mais le même écart
         # appliqué aux touches SUIVANTES déjà planifiées (ou à leur

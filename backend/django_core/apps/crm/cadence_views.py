@@ -31,6 +31,7 @@ from core.exemple_ouverture import lead_ouvert
 from .exemple_views import ExempleDansLeSuivi
 from .geste_touche import (
     _parse_rappel, appliquer_report, controler_echeance, controler_fait,
+    controler_note_report,
     controler_reponse, executer_fait, executer_reponse, refus_deja_traitee,
     refus_mode_report,
 )
@@ -959,13 +960,16 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
                                     mode=serializers.ChoiceField(choices=['decaler', 'veille'], required=False),
                                     due_at=serializers.DateTimeField(required=False),
                                     rappel_le=sd.ChampJour(required=False),
-                                    rappel_heure=serializers.RegexField(sd.MOTIF_HEURE, required=False)),
+                                    rappel_heure=serializers.RegexField(sd.MOTIF_HEURE, required=False),
+                                    note=serializers.CharField(required=False, allow_blank=True,
+                                                               max_length=500)),
                    extensions=sd.REPORTER_ECHEANCE, responses=RelanceEtapeSerializer)
     @action(detail=True, methods=['post'])
     @_geste_atomique
     def reporter(self, request, pk=None):
         """MRY10 — Reporte CETTE touche (et décale les suivantes du même
-        delta). Corps : ``{due_at}`` (ISO) ou ``{rappel_le, rappel_heure?}``.
+        delta). Corps : ``{due_at}`` (ISO) ou ``{rappel_le, rappel_heure?}``,
+        et ``note`` (500 signes au plus), gardée sur l'étape et au journal.
 
         Décaler la seule touche du jour serait faux : les suivantes se
         téléscoperaient avec elle.
@@ -988,6 +992,9 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         quand, champ, refus = controler_echeance(request.data)
         if refus:
             return self._refus(refus)
+        note, refus = controler_note_report(request.data)
+        if refus:
+            return self._refus(refus)
         # CAD178 — compteur BEST-EFFORT du geste « Reporter », par famille
         # d'appareil (les deux modes, decaler ET veille, comptent). ACRM22 —
         # dans son propre point de sauvegarde.
@@ -995,7 +1002,8 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         _best_effort(
             'mesure CAD178 reporter', enregistrer_geste_appareil,
             etape.company, 'reporter', request.META.get('HTTP_USER_AGENT', ''))
-        etape = appliquer_report(etape, request.user, quand, mode, champ)
+        etape = appliquer_report(
+            etape, request.user, quand, mode, champ, note=note)
         return Response(self.get_serializer(etape).data)
 
 
