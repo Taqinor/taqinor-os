@@ -1901,3 +1901,21 @@ Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport 
   (`F('lock_version') + 1`), par une fonction de la session fiche si elle en expose une. **Fini quand** : un test
   enregistre la fiche avec la version lue AVANT la planification de visite et reçoit le refus de version périmée ; le
   même test pour « visite faite » ; rouge avant le correctif.
+
+## 28/12 : relecture de la PR serveur 2 avant ouverture
+
+- [ ] **L5S-247** (COMPORTEMENT, DEMANDE à la session fiche) Après « joint » puis « Annuler », la cohorte du contrôle
+  garde `premier_contact_median_h` (0,0) : `apps/crm/leads_premier_contact.py:28` pose `Lead.first_contacted_at`, et
+  `cadence_touche.annuler_touche_relance` ne le remet jamais à vide ; rien ne dit non plus quel geste l'a posé.
+  Fichier de la session fiche. **Fini quand** : annuler le geste qui a posé la date, sans autre contact sur la fiche,
+  la remet à vide et la cohorte ne compte plus ce délai ; un autre contact existant la garde. Preuve : test serveur.
+- [ ] **L5S-248** (COMPORTEMENT, PR serveur 3) Une étape close « joint » puis annulée est classée « le client nous
+  attend », en tête de file (relecture de SS22). **Fini quand** : après « Annuler » l'étape retrouve le rang qu'elle
+  avait avant le geste. Preuve : test serveur rouge d'abord.
+- [ ] **L5S-249** (PR serveur 3) `?liste=…&page=` avec un numéro de page énorme rend une erreur 500. **Fini quand** :
+  la route rend la réponse que le reste de l'API rend pour une page hors bornes (404 propre ou page vide), jamais 500.
+  Preuve : test serveur.
+- [ ] **L5S-250** (PREUVE, vue sur l'ERP d'essai le 28/12) Charger `/crm/cockpit` a fait tuer le gunicorn de l'ERP
+  d'essai pour mémoire (12:12 et 12:13 UTC) ; `leads/sla-breach/` y rend 6,4 Mo en 13 s. Même cause que L5S-225
+  (L5F-278 chez la fiche). **Fini quand** : L5S-225 livrée, le cockpit se charge sur l'ERP d'essai sans tuer de
+  processus (journal du noyau lu après le chargement).
