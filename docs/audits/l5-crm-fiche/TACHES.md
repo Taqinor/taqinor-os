@@ -170,9 +170,9 @@ Un déplacement par commit, chacun annulable seul (S-50). Ce fichier n'est pas t
   Fichiers : `crm/serializers.py`, `scripts/fk_scoping_allow.txt`, `scripts/palier_seul_dette.txt`. Fini quand : `git diff` ne montre aucune ligne changée dans `fk_scoping_allow.txt` ; `python scripts/check_fk_scoping.py` vert.
 
 ### S04. Découper `serializers_lead.py`, second temps : extraire (RANGEMENT)
-- [ ] **L5F-017** Extraire les champs calculés propres à la fiche (servis par `retrieve` seul) dans un mixin de `serializers_lead_fiche.py` (neuf). (S-15, S-16, S-53)
+- [x] **L5F-017** Extraire les champs calculés propres à la fiche (servis par `retrieve` seul) dans un mixin de `serializers_lead_fiche.py` (neuf). (S-15, S-16, S-53)
   Fichiers : `crm/serializers_lead.py` (créé par S03), `crm/serializers_lead_fiche.py` (neuf). Fini quand : contrôle R ; l'ordre des clés JSON de la fiche est identique (golden HTTP) ; la classe `LeadSerializer` garde son nom.
-- [ ] **L5F-018** Extraire les règles de `LeadSerializer.validate` en fonctions nommées (`lead_valider_etape`, `lead_valider_perdu`, `lead_valider_gps`) dans `fiche_ecritures.py`. (S-09, S-10, S-15, S-52)
+- [x] **L5F-018** Extraire les règles de `LeadSerializer.validate` en fonctions nommées (`lead_valider_etape`, `lead_valider_perdu`, `lead_valider_gps`) dans `fiche_ecritures.py`. (S-09, S-10, S-15, S-52)
   Fichiers : `crm/serializers_lead.py` (créé par S03), `crm/fiche_ecritures.py`. Fini quand : contrôle R ; aucune fonction neuve au-dessus de 60 lignes ; les 400 et 409 des captures S01 sont identiques au caractère près.
 
 ### S25. Servir le nombre de jours ouvrés de retard (ÉCRAN, partie serveur)
@@ -209,7 +209,7 @@ Route ajoutée, rien de retiré : `test_routes` gagne une ligne, écrite dans ce
 ### S08. Nettoyer le code mort et triple côté serveur (NETTOYAGE)
 - [x] **L5F-027** Retirer la condition vide jamais relue de `client_match`. (api §6)
   Fichiers : `crm/clients_views.py`. Fini quand : `grep -n "placeholder" clients_views.py` ne rend rien ; tests du lot S07 verts.
-- [ ] **L5F-028** Construire une seule fois le résumé d'un doublon, aujourd'hui écrit trois fois. (api §6, S-15)
+- [x] **L5F-028** Construire une seule fois le résumé d'un doublon, aujourd'hui écrit trois fois. (api §6, S-15)
   Fichiers : `crm/leads_views.py`, `crm/leads_doublons.py`. Fini quand : golden HTTP inchangé pour `doublons/`, `duplicates/` et `check-duplicates/` ; une seule fonction construit ce dictionnaire.
 - [x] **L5F-029** Mettre à jour l'en-tête périmé de `services.py`. (api §6)
   Fichiers : `crm/services.py`. Fini quand : l'en-tête ne cite que des modules qui existent ; aucun changement de code (`git diff` ne montre que du texte).
@@ -268,7 +268,7 @@ Même lot pour D1 et D2, demandé par la session « suivi ». Elle édite `caden
   Fichiers : `crm/views.py`, `crm/chatter_views.py` (créé par S13). Fini quand : contrôle R ; une panne simulée du report rend toujours 500 et annule tout, dans les deux chemins.
 
 ### S15. Alléger les méthodes trop longues de la fiche (RANGEMENT)
-- [ ] **L5F-048** Extraire de `perform_update` (208 lignes) les étapes nommées vers `fiche_ecritures.py`, dans le même ordre et la même transaction. (S-09, S-16, S-22, S-52)
+- [x] **L5F-048** Extraire de `perform_update` (208 lignes) les étapes nommées vers `fiche_ecritures.py`, dans le même ordre et la même transaction. (S-09, S-16, S-22, S-52)
   Fichiers : `crm/views.py`, `crm/fiche_ecritures.py`. Fini quand : contrôle R ; aucune fonction neuve au-dessus de 60 lignes ; captures de modification et de sortie de SIGNED inchangées ; budget PATCH inchangé.
 - [x] **L5F-049** Remplacer les `if` de `get_permissions` (75 lignes) par une table action vers droits. (S-16, S-52)
   Fichiers : `crm/views.py`. Fini quand : contrôle R ; `test_permissions` vert sans golden modifié, action par action.
