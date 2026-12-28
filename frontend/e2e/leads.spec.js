@@ -1,7 +1,7 @@
 // E3 lead lifecycle · E5 inline bill editing · E6 reassignment · E7 stage moves.
 import { test, expect } from '@playwright/test'
 import {
-  gotoLeads, setLeadsView, createLead, openLead, closeLeadModal,
+  gotoLeads, setLeadsView, createLead, chercherLead, openLead, closeLeadModal,
   generateAutoDevis, uniq, ADMIN, SECOND_USER,
   assertNoSeriousA11yViolations, boutonNouveauLead,
 } from './helpers'
@@ -13,7 +13,8 @@ test('E3: create a lead, see it in list + kanban, open it', async ({ page }) => 
   const name = await createLead(page, { nom: uniq('Lifecycle') })
 
   await setLeadsView(page, 'kanban')
-  await expect(page.locator('article.kb-card', { hasText: name })).toBeVisible()
+  const { card } = await chercherLead(page, name)
+  await expect(card).toBeVisible()
 
   await setLeadsView(page, 'liste')
   await expect(page.locator('tr.lv-row', { hasText: name })).toBeVisible()
@@ -69,7 +70,7 @@ test('E6: reassign a lead from a kanban card and from the lead view', async ({ p
   const name = await createLead(page, { nom: uniq('Reassign') })
 
   // ── from the kanban card (immediate PATCH) ──
-  const card = page.locator('article.kb-card', { hasText: name })
+  const { card } = await chercherLead(page, name)
   await expect(card).toBeVisible()
   await card.locator('.ap-trigger').click()
   await page.locator('.ap-menu .ap-item', { hasText: SECOND_USER }).click()
@@ -107,7 +108,11 @@ test('E7: move a lead between stages, including into Signé', async ({ page }) =
 
   // Stage moves happen inline in the list (the canonical control besides kanban).
   await setLeadsView(page, 'liste')
-  const row = page.locator('tr.lv-row', { hasText: name })
+  // Un lead signé sort de la vue d'urgence « À traiter » : on ouvre « Tous les
+  // leads » avant de le chercher, pour le relire après la signature.
+  await page.getByRole('button', { name: /^Autres listes/ }).click()
+  await page.getByRole('menuitem', { name: /^Tous les leads/ }).click()
+  const { row } = await chercherLead(page, name)
 
   // NEW → CONTACTED (a plain transition).
   await row.locator('.ie-cell').filter({ hasText: 'Nouveau' }).click()

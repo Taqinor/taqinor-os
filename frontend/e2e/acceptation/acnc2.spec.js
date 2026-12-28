@@ -707,7 +707,7 @@ etape('PF9.4-ACNC45-ecran', ['ACNC45'], async ({ page, context, suivi }) => {
   await p2.addInitScript(INIT)
   const preparer = async (p) => {
     await p.goto('/crm/leads')
-    await p.getByRole('button', { name: "Plus d'actions", exact: true }).first().click({ timeout: 60_000 })
+    await p.getByRole('button', { name: 'Autres actions de la liste', exact: true }).first().click({ timeout: 60_000 })
     await p.getByRole('menuitem', { name: 'Importer' }).click()
     await p.locator('input[type="file"][accept=".csv,.xlsx"]').setInputFiles({ name: `leads-${m}.csv`, mimeType: 'text/csv', buffer: fichier })
     const b = p.getByRole('button', { name: /^Importer 2 ligne\(s\)$/ })

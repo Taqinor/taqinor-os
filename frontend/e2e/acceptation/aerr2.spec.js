@@ -362,8 +362,8 @@ etapeCR('PF12.5-AERR104', ['AERR104'], async ({ page, suivi, testInfo }) => {
   await compteRole(nom, 'Commercial responsable')
   const p = await ecran(page, suivi, testInfo, nom)
   await p.goto('/crm/leads')
-  await p.getByRole('button', { name: "Plus d'actions" }).first().click({ timeout: 60_000 })
-  await p.getByRole('menuitem', { name: /Express/ }).click()
+  await p.getByRole('button', { name: 'Autres actions de la liste' }).first().click({ timeout: 60_000 })
+  await p.getByRole('menuitem', { name: 'Saisie express' }).click()
   const boite = p.getByRole('dialog').filter({ hasText: 'Nouveau lead express' })
   await expect(boite).toBeVisible({ timeout: 30_000 })
   const nomLead = `AERR104 ${m}`
@@ -391,7 +391,7 @@ etapeCR('PF12.5-AERR104', ['AERR104'], async ({ page, suivi, testInfo }) => {
   expect(await py(`from apps.crm.models import Lead
 sortie(Lead.all_objects.filter(nom=${J(nomLead)}).count())`), 'rien n\'est écrit sur refus').toBe(0)
   await p.reload()
-  await expect(p.getByRole('button', { name: "Plus d'actions" }).first()).toBeVisible({ timeout: 60_000 })
+  await expect(p.getByRole('button', { name: 'Autres actions de la liste' }).first()).toBeVisible({ timeout: 60_000 })
   await expect(p.getByText(nomLead), 'après rechargement : aucun lead créé').toHaveCount(0)
   await auRepos(suivi)
   await montrer(page)

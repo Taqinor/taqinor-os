@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { Provider } from 'react-redux'
 import {
-  MemoryRouter, NavLink, Outlet, RouterProvider, 
+  MemoryRouter, NavLink, Outlet, RouterProvider,
 } from 'react-router-dom'
 import {
   PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS, CANAL_LABELS,

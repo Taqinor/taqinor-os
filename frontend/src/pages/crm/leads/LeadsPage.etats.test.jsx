@@ -182,7 +182,7 @@ describe('LeadsPage — états vides', () => {
     ouvrir('?view=liste&vue=a_traiter&tri=urgence')
     await screen.findByRole('button', { name: 'Tout montrer' }, LONG)
     await waitFor(() => expect(document.querySelector('tr.lv-titre')).toContainElement(
-      screen.getByRole('button', { name: 'Tout montrer' })))
+      screen.getByRole('button', { name: 'Tout montrer' })), LONG)
     // Archivés pas chargés : le nombre n'est pas exact, il n'est pas écrit.
     expect(screen.getByText('Fiches masquées ·')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Tout montrer' }))

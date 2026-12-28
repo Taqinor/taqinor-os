@@ -205,14 +205,31 @@ export async function createLead(page, { nom, facture, ville = 'Casablanca' } = 
   return name
 }
 
-// Open a lead (works from kanban card or list row) into the edit modal.
-export async function openLead(page, name) {
+// La liste ne montre pas tout : une vue d'urgence par défaut, quelques cartes
+// par colonne « Par étape ». La recherche porte sur toute la liste et suspend la
+// vue : on cherche le lead par son nom, puis on rend sa carte et sa ligne (une
+// seule des deux existe selon la vue). Le terme reste dans le champ.
+export async function chercherLead(page, name) {
+  await page.getByRole('searchbox', { name: 'Chercher' }).fill(name)
+  // L'adresse porte `q` une fois la saisie appliquée : cliquer avant laisserait
+  // la liste se redessiner sous le geste suivant.
+  await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe(name)
   const card = page.locator('article.kb-card', { hasText: name }).first()
   const row = page.locator('tr.lv-row', { hasText: name }).first()
-  // Wait for the lead to render in whichever view is active (avoids racing the
-  // post-create refetch), then click its NAME — the row's other cells are
-  // inline-editors that stop propagation and would not open the lead.
-  await expect(card.or(row)).toBeVisible()
+  // Si la colonne ne monte pas encore la carte, « Voir les N suivantes ».
+  const suite = page.locator('.kb-voir-suivantes').first()
+  await expect(async () => {
+    if (!(await card.or(row).isVisible()) && await suite.isVisible()) await suite.click()
+    await expect(card.or(row)).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
+  return { card, row }
+}
+
+// Open a lead (works from kanban card or list row) into the edit modal.
+export async function openLead(page, name) {
+  const { card, row } = await chercherLead(page, name)
+  // Click its NAME — the row's other cells are inline-editors that stop
+  // propagation and would not open the lead.
   if (await card.isVisible()) {
     await card.locator('.kb-card-name').click()
   } else {
