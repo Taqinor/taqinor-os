@@ -974,10 +974,10 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       panLongueurEl.value = dims ? fmtDim(panLongueurEl, dims.longueurM) : '';
       panLongueurEl.disabled = !dims;
     }
-    if (!dims) {
-      direRefusGeometrie(
-        `${nomDuPanActif()} : la saisie largeur/longueur ne s’applique qu’à un pan à 4 côtés. La rotation, elle, reste disponible.`,
-      );
+    // Un état du pan, pas une réponse au geste : dit près des champs, jamais à la place du message du geste (« Sommet inséré… »).
+    if (!dims && panErreurEl) {
+      panErreurEl.textContent = `${nomDuPanActif()} : la saisie largeur/longueur ne s’applique qu’à un pan à 4 côtés. La rotation, elle, reste disponible.`;
+      panErreurEl.hidden = false;
     }
   }
 
