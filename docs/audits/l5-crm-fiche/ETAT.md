@@ -4,6 +4,8 @@
 
 Consigne de Reda (28/12, 21:32 UTC) : plus aucune nouvelle tâche, tout sauvegarder, fusionner le plus possible, une seule et dernière PR par session.
 
+**Mise à jour de 22:40 UTC** : la dernière PR est la **1813** (`l5-crm-fiche/groupe-final-2`, tête 7fee6a6c41 ; la 1812 a été fermée, même contenu). L'essai sur l'ERP d'essai est FAIT : les sept parcours marchent, sombre lisible, mais un défaut bloquant (pendant le chargement, des colonnes pleines se disaient vides et aucun retard n'apparaissait) ; fusion automatique RETIRÉE. La correction est sur `l5-crm-fiche/liste-chargement` (5a376b4b96, sans PR) ; elle sera poussée sur la 1813 avec la tête de la PR 1811 du calepinage, puis ce seul point est à rejuger sur l'ERP d'essai avant de redemander la fusion automatique. Défauts non bloquants de l'essai : tâches L5F-305 à L5F-311.
+
 **Fusionné dans `main`** : 9 PR (1771, 1772, 1773, 1777, 1789, 1803, 1805, 1806, 1809). Les 8 premières sont en ligne (déploiement du 28/12 à 17:51 UTC) ; la 1809 (rangement serveur, rien de visible) attend un déploiement.
 
 **Compteur** : 100 tâches cochées sur 304 (`TACHES.md`).
