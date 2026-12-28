@@ -663,6 +663,7 @@ PARAMETRES = [
     sd.param_enum_ou_vide('canal', CANAUX, 'Un seul type de geste.'),
     sd.param('depuis', description='Instant ISO 8601 de la dernière lecture.'),
     sd.param_entier_ou_vide('compte', '1 : les deux nombres, sans ligne.'),
+    sd.param_entier_ou_vide('ordre', '1 : fiche et étape, dans l’ordre.'),
 ]
 
 
@@ -793,11 +794,25 @@ def reponse_courte(request, lead_id, owner):
     params = request.query_params
     if lead_id is not None or params.get('scope') != 'all':
         return None
-    if params.get('compte') != '1':
+    compte, ordre = params.get('compte') == '1', params.get('ordre') == '1'
+    if not (compte or ordre):
         return None
     from .cadence_selectors import relance_etapes_dues
 
-    depuis = _lire_instant(params.get('depuis'))
-    qs = relance_etapes_dues(
-        request.user.company, request.user, scope='all', owner=owner)
-    return _compter_depuis(qs, depuis, timezone.now())
+    depuis = _lire_instant(params.get('depuis')) if compte else None
+    company = request.user.company
+    qs = relance_etapes_dues(company, request.user, scope='all', owner=owner)
+    if compte:
+        return _compter_depuis(qs, depuis, timezone.now())
+    return ordre_de_la_file(qs, company, timezone.now())
+
+
+# ── L5S-203 — l'ordre de la file, pour la fiche ────────────────────────────
+
+
+def ordre_de_la_file(qs, company, maintenant):
+    """``{count, ordre: [{lead, etape}]}`` de la file ``qs`` ENTIÈRE, dans
+    l'ordre servi à l'écran ; ni nom ni numéro."""
+    rangees, _calendrier = ranger_la_file_entiere(qs, company, maintenant)
+    return {'count': len(rangees), 'ordre': [
+        {'lead': e.lead_id, 'etape': e.pk} for _g, e in rangees]}

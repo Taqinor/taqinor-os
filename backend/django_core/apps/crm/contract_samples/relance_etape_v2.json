@@ -1187,5 +1187,23 @@
       "nouvelles": 2,
       "promis_dus": 1
     }
+  },
+  "ajout_l5s203_ordre_de_la_file": {
+    "pourquoi": "Les flèches précédent et suivant de la fiche suivent l'ordre de la file.",
+    "requete": "GET /api/django/crm/relance-etapes/?scope=all&ordre=1",
+    "regle": "La file ENTIÈRE de l'appelant (même société, même portée, `owner` appliqué), dans l'ordre servi par `?scope=all` ; `limite` et `canal` sont sans effet ; la fiche d'exemple n'y est pas. Ni nom ni numéro. Sans `ordre=1`, la réponse reste celle d'avant.",
+    "exemple": {
+      "count": 2,
+      "ordre": [
+        {
+          "lead": 41,
+          "etape": 903
+        },
+        {
+          "lead": 17,
+          "etape": 881
+        }
+      ]
+    }
   }
 }

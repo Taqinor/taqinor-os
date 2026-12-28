@@ -1222,3 +1222,58 @@ class DemandesDepuisLaDerniereLectureTests(_Base):
         nue = self.api.get(URL, {'scope': 'all'})
         avec = self.api.get(URL, {'scope': 'all', 'depuis': 'hier'})
         self.assertEqual(avec.content, nue.content)
+
+
+class OrdreDeLaFileTests(_Base):
+    """L5S-203 — ``?scope=all&ordre=1`` : la file entière, fiche et étape."""
+
+    def _get(self, **params):
+        resp = self.api.get(URL, {'scope': 'all', **params})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp
+
+    def _attendu(self, **params):
+        data = self._get(**params).data
+        return {'count': data['count'], 'ordre': [
+            {'lead': li['lead'], 'etape': li['id']} for li in data['results']]}
+
+    def test_l_ordre_et_le_nombre_sont_ceux_de_la_file(self):
+        collegue = User.objects.create_user(
+            username=f'cockpit-file-col-{self.n}', password='x',
+            role_legacy='responsable', company=self.company)
+        for rang, quand in enumerate((_a(0, 16), _a(-2), _a(0, 9), _a(-1))):
+            self._etape(quand, lead=self._lead(
+                owner=collegue if rang % 2 else None))
+        self._devis(_a(4))
+        ailleurs = Company.objects.create(
+            nom=f'Ailleurs {self.n}', slug=f'ailleurs-{self.n}')
+        RelanceEtape.objects.create(
+            company=ailleurs, cadence='contact', ordre=1, canal='appel',
+            due_date=GEL.date(), lead=Lead.objects.create(
+                company=ailleurs, nom='Prospect ailleurs'))
+        for params in ({}, {'owner': collegue.pk}):
+            ordre = self._get(ordre=1, **params).data
+            self.assertEqual(ordre, self._attendu(**params), params)
+        self.assertEqual(ordre['count'], 2)
+        # La page et le canal ne coupent jamais l'ordre : la file entière.
+        self.assertEqual(
+            self._get(ordre=1, limite=1, canal='email').data,
+            self._attendu())
+
+    def test_meme_nombre_de_requetes_pour_2_et_393_etapes(self):
+        def mesurer():
+            with CaptureQueriesContext(connection) as ctx:
+                self._get(ordre=1)
+            return len(ctx.captured_queries)
+
+        for _rang in range(2):
+            self._etape(_a(-1))
+        pour_2 = mesurer()
+        for rang in range(391):
+            self._etape(_a(-(rang % 3), 9))
+        self.assertEqual(self._get(ordre=1).data['count'], 393)
+        self.assertEqual(mesurer(), pour_2)
+
+    def test_sans_ordre_la_reponse_est_celle_d_aujourd_hui(self):
+        self._etape(_a(-1))
+        self.assertEqual(self._get(ordre=0).content, self._get().content)
