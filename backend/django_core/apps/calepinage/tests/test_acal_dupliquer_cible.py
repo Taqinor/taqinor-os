@@ -125,6 +125,16 @@ class DupliquerCible(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 409, reponse.data)
         self.assertEqual(reponse.data['calepinage_existant'], existant.pk)
 
+    def test_la_copie_au_meme_endroit_garde_la_regle_de_ses_chaines(self):
+        """D-ACAL-414 (suite) — un dossier d'avant la règle de la pose réelle se copie avec ses chaînes ; vers un
+        autre site, c'est une conception neuve."""
+        marquer_modele(self.source, user=self.user)
+        Calepinage.objects.filter(pk=self.source.pk).update(chaines_a_la_pose=None)
+        cible = Lead.objects.create(company=self.company, nom='Autre toit')
+        meme, autre = self._dupliquer(self.source), self._dupliquer(self.source, {'lead': cible.pk})
+        self.assertEqual([Calepinage.objects.get(pk=r.data['calepinage']).chaines_a_la_pose for r in (meme, autre)],
+                         [None, True])
+
     def test_modele_se_duplique_sans_cible(self):
         marquer_modele(self.source, user=self.user)
         reponse = self._dupliquer(self.source)

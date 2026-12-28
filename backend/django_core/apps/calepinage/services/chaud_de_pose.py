@@ -8,7 +8,7 @@ plus chaud de l'année type du site, plein soleil (1 000 W/m²), sans vent.
 
 « Aligner l'automatique » (fondateur, 28/12/2026) : la composition automatique et le refus « chaîne trop courte »
 d'un câblage à la main lisent la MÊME température. Un calepinage d'avant garde ses chaînes tant qu'on ne les
-recompose pas (``Calepinage.chaines_a_la_pose``, :func:`compose_a_la_pose`).
+recompose pas (``Calepinage.chaines_a_la_pose``, :func:`_compose_a_la_pose`).
 
 Ce qui ne bouge PAS : la tension à froid, la simulation (D-ACAL-415 : « garder le calcul prudent »). Une température
 chaude SAISIE est celle de l'installateur : elle reste telle quelle. Sans année type, rien n'est dérivé. Un devis SIGNÉ
@@ -104,7 +104,7 @@ def fenetre_a_chaud(fenetre, temperatures, chaines):
     return replace(fenetre, temp_chaud_c=chaud_de_la_chaine(temperatures, basse.pan))
 
 
-def saisie_recompose(rangee, saisie):
+def _saisie_recompose(rangee, saisie):
     """``saisie`` (partielle) recompose-t-elle les chaînes ? Un matériel ou une longueur changé, ou « Raccorder
     automatiquement » (``affectation_manuelle`` vidée)."""
     saisie, rangee = saisie or {}, rangee or {}
@@ -112,13 +112,13 @@ def saisie_recompose(rangee, saisie):
         cle in saisie and (saisie[cle] or None) != (rangee.get(cle) or None) for cle in SAISIES_COMPOSANTES)
 
 
-def compose_a_la_pose(calepinage, entree=None):
+def _compose_a_la_pose(calepinage, entree=None):
     """Les chaînes automatiques de ce calepinage se composent-elles à la température de la pose ? Oui s'il est né ou
     a été recomposé sous la règle (``chaines_a_la_pose``), ou si l'``entree`` évaluée à chaud les recompose."""
     if getattr(calepinage, 'chaines_a_la_pose', True):
         return True
     from .electrique import entree_stockee
-    return saisie_recompose(entree_stockee(calepinage), entree)
+    return _saisie_recompose(entree_stockee(calepinage), entree)
 
 
 def pose_recomposee(ancien, nouveau):
@@ -144,7 +144,7 @@ def composer(calepinage, entree, concevoir_par_pan, document, **donnees):
     """``(conception, concevoir)`` : la conception à la température du site et, si ce calepinage compose à la pose,
     de quoi la refaire (``None`` sinon). À donner à :func:`juger_a_la_pose`."""
     concevoir = partial(concevoir_par_pan, document, **donnees)
-    return concevoir(), concevoir if compose_a_la_pose(calepinage, entree) else None
+    return concevoir(), concevoir if _compose_a_la_pose(calepinage, entree) else None
 
 
 def recomposer_a_la_pose(calepinage, avant, saisie):
@@ -152,9 +152,9 @@ def recomposer_a_la_pose(calepinage, avant, saisie):
     automatiquement » quand rien ne change à ses chaînes : non marqué, sa simulation reste à jour."""
     from .electrique import conception_du_calepinage
 
-    if getattr(calepinage, 'chaines_a_la_pose', True) or not saisie_recompose(avant, saisie):
+    if getattr(calepinage, 'chaines_a_la_pose', True) or not _saisie_recompose(avant, saisie):
         return False
-    materiel = saisie_recompose(avant, {cle: saisie[cle] for cle in SAISIES_COMPOSANTES if cle in saisie})
+    materiel = _saisie_recompose(avant, {cle: saisie[cle] for cle in SAISIES_COMPOSANTES if cle in saisie})
     if not materiel and _panneaux_par_chaine(conception_du_calepinage(calepinage)[0]) == _panneaux_par_chaine(
             conception_du_calepinage(calepinage, entree=RACCORDER)[0]):
         return False
