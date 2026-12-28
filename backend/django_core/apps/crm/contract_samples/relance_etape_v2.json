@@ -95,8 +95,7 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Premier contact à établir : appelez le client."
-        },
-        "devis_montant": null
+        }
       },
       {
         "id": 418,
@@ -204,10 +203,6 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Message de suivi du devis."
-        },
-        "devis_montant": {
-          "ttc": "78500.00",
-          "options": null
         }
       }
     ],
@@ -312,8 +307,7 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Appel prévu."
-        },
-        "devis_montant": null
+        }
       },
       {
         "id": 441,
@@ -385,8 +379,7 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Suite du dossier à décider."
-        },
-        "devis_montant": null
+        }
       }
     ]
   },
@@ -492,8 +485,7 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Dossier à reprendre : envoyez un message au client."
-        },
-        "devis_montant": null
+        }
       }
     ]
   },
@@ -591,8 +583,7 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Premier contact à établir : appelez le client."
-        },
-        "devis_montant": null
+        }
       }
     ]
   },
@@ -694,8 +685,7 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Premier contact à établir : envoyez le message."
-        },
-        "devis_montant": null
+        }
       }
     ]
   },
@@ -800,10 +790,6 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Visite faite : recueillez le retour du client."
-        },
-        "devis_montant": {
-          "ttc": "78500.00",
-          "options": null
         }
       }
     ]
@@ -947,8 +933,7 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Premier contact à établir : envoyez le message."
-        },
-        "devis_montant": null
+        }
       }
     ]
   },
@@ -1058,10 +1043,6 @@
         "phrase": {
           "code": "ordinaire",
           "texte": "Appel de suivi du devis."
-        },
-        "devis_montant": {
-          "ttc": "78500.00",
-          "options": null
         }
       }
     ]
