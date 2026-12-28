@@ -73,7 +73,7 @@ function RetirerOngletDuLien() {
 // de secours (D2#6) qui reste inactif tant que `dispatch` n'est pas câblé.
 export default function ContextRail({
   state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
-  kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
+  kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange, noteSlot,
 }) {
   const leadId = state.leadId
   const [tab, setTab] = useState(readTab)
@@ -104,7 +104,8 @@ export default function ContextRail({
         // suivre, sinon le bouton « 📝 Note » du thumbbar ouvre le bon onglet
         // et ne focalise plus rien — un no-op parfaitement silencieux (c'est
         // exactement le bug LW44, sur l'autre composer).
-        document.querySelector('.lw-context-timeline .chatter-note-box textarea.chatter-note-input')?.focus()
+        // Au téléphone la zone vit sous l'identité (`.lw-note-telephone`).
+        document.querySelector(':is(.lw-context-timeline, .lw-note-telephone) textarea.chatter-note-input')?.focus()
       })
     }
     const openWa = () => {
@@ -266,6 +267,7 @@ export default function ContextRail({
             composer={composer}
             setComposer={setComposer}
             resetComposer={resetComposer}
+            noteSlot={noteSlot}
           />
         </TabsContent>
 

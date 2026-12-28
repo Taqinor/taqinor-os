@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { Paperclip } from 'lucide-react'
 import { Button, IconButton, HelpTip } from '../../../ui'
 // EZ15 — dictée INLINE navigateur (bureau).
@@ -43,6 +44,7 @@ const CANAL_OPTIONS = [
 
 export default function TimelineTab({
   state, historique, historiqueNonLu, refreshHistorique, composer, setComposer, resetComposer, onAction,
+  noteSlot,
 }) {
   const leadId = state.leadId
   // MAJEUR2 — un appel journalisé bouge la cadence et peut poser « Relance le » : fiche, frise et historique
@@ -202,7 +204,7 @@ export default function TimelineTab({
     if (!el) return
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
-  }, [composer.note])
+  }, [composer.note, noteSlot])
 
   const postNote = useCallback(() => {
     if (!leadId) return
@@ -244,54 +246,9 @@ export default function TimelineTab({
   // Rien à montrer ET le fil n'a pas été lu en entier : jamais « Aucune activité ».
   const videNonLu = entries.length === 0 && (historiqueNonLu || rate('jalons'))
 
-  return (
-    <div className="lw-context-timeline">
-      <div className="lw-context-touch-add">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setPcOpen((o) => !o)}>
-          {pcOpen ? 'Annuler' : 'Ajouter un point de contact'}
-        </Button>
-        {pcOpen && (
-          <form onSubmit={ajouterPointContact} className="lw-context-touch-form">
-            <select
-              value={pcForm.canal}
-              onChange={(e) => setPcForm({ ...pcForm, canal: e.target.value })}
-              aria-label="Canal du point de contact"
-            >
-              {CANAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-            <input
-              placeholder="Source (ex. campagne Meta)"
-              value={pcForm.source}
-              onChange={(e) => setPcForm({ ...pcForm, source: e.target.value })}
-              aria-label="Source du point de contact"
-            />
-            <input
-              placeholder="Détail"
-              value={pcForm.detail}
-              onChange={(e) => setPcForm({ ...pcForm, detail: e.target.value })}
-              aria-label="Détail du point de contact"
-            />
-            <Button type="submit" disabled={pcSaving}>
-              {pcSaving ? 'Enregistrement…' : 'Enregistrer'}
-            </Button>
-          </form>
-        )}
-      </div>
-
-      <div className="lw-context-filter" role="group" aria-label="Filtrer l'historique">
-        {TIMELINE_FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className={`lw-context-filter-chip${filter === f.key ? ' is-active' : ''}`}
-            aria-pressed={filter === f.key}
-            onClick={() => changeFilter(f.key)}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
+  // Au téléphone (`noteSlot`), la zone de note se pose sous l'identité ; la saisie reste ici.
+  const zoneNote = (
+    <>
       {peutNoter && (
       <div className="chatter-note-box">
         {/* ORDRE FONDATEUR 2026-08-01 — « la zone de NOTE est trop petite ».
@@ -380,6 +337,58 @@ export default function TimelineTab({
           </button>
         </p>
       )}
+    </>
+  )
+
+  return (
+    <div className="lw-context-timeline">
+      <div className="lw-context-touch-add">
+        <Button type="button" variant="ghost" size="sm" onClick={() => setPcOpen((o) => !o)}>
+          {pcOpen ? 'Annuler' : 'Ajouter un point de contact'}
+        </Button>
+        {pcOpen && (
+          <form onSubmit={ajouterPointContact} className="lw-context-touch-form">
+            <select
+              value={pcForm.canal}
+              onChange={(e) => setPcForm({ ...pcForm, canal: e.target.value })}
+              aria-label="Canal du point de contact"
+            >
+              {CANAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <input
+              placeholder="Source (ex. campagne Meta)"
+              value={pcForm.source}
+              onChange={(e) => setPcForm({ ...pcForm, source: e.target.value })}
+              aria-label="Source du point de contact"
+            />
+            <input
+              placeholder="Détail"
+              value={pcForm.detail}
+              onChange={(e) => setPcForm({ ...pcForm, detail: e.target.value })}
+              aria-label="Détail du point de contact"
+            />
+            <Button type="submit" disabled={pcSaving}>
+              {pcSaving ? 'Enregistrement…' : 'Enregistrer'}
+            </Button>
+          </form>
+        )}
+      </div>
+
+      <div className="lw-context-filter" role="group" aria-label="Filtrer l'historique">
+        {TIMELINE_FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            className={`lw-context-filter-chip${filter === f.key ? ' is-active' : ''}`}
+            aria-pressed={filter === f.key}
+            onClick={() => changeFilter(f.key)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {noteSlot ? createPortal(zoneNote, noteSlot) : zoneNote}
 
       {/* Arrive après une lecture réseau : SOUS la zone de note, qui ne descend pas. */}
       {touch && touch.count > 0 && (

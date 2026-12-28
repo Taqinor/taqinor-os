@@ -107,7 +107,7 @@ function demanderALAssistant(leadId) {
   }))
 }
 
-export default function IdentityRail({ state, onAction, users = [], archiveBusy = false }) {
+export default function IdentityRail({ state, onAction, users = [], archiveBusy = false, noteSlotRef }) {
   const server = state.server || {}
 
   // ── Triade (LW15) : responsable · prochaine action · relance ────────────────
@@ -485,7 +485,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       {/* Bannières intelligentes (LW18) — en tête, tones sémantiques (jamais
           de hex : dark-mode par tokens). */}
       {!exemple && allDups.length > 0 && (
-        <div className="lw-banner-card lw-banner-card--warning" role="status">
+        <div className="lw-banner-card lw-banner-card--warning lw-banner-card--tardif" role="status">
           <span>
             {allDups.length} doublon{allDups.length > 1 ? 's' : ''} probable{allDups.length > 1 ? 's' : ''}
             {hasMatchFort ? ' — très probablement le même client' : ''}
@@ -498,7 +498,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
       {/* T4-X9-017 — le client DÉJÀ lié n'est pas une correspondance trouvée : son seul
           encart est « Client lié » plus bas. */}
       {!exemple && autresClients.length > 0 && (
-        <div className="lw-banner-card lw-banner-card--info" role="status">
+        <div className="lw-banner-card lw-banner-card--info lw-banner-card--tardif" role="status">
           <span>Ce contact correspond au client {autresClients[0].nom}</span>
           <a
             className="lw-banner-link"
@@ -517,7 +517,7 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           entre la fiche client IMPRIMÉE sur les devis et le lead. */}
       {alreadyClient && (
         <div
-          className={`lw-banner-card ${clientEcart.length ? 'lw-banner-card--warning' : 'lw-banner-card--info'}`}
+          className={`lw-banner-card lw-banner-card--tardif ${clientEcart.length ? 'lw-banner-card--warning' : 'lw-banner-card--info'}`}
           role="status"
           data-testid="lw-client-lie"
         >
@@ -1019,6 +1019,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
         </DropdownMenu>
       </div>
       {leadId && raisonNumero && <p className="lw-raison-numero lw-raison-numero--rail">{raisonNumero}</p>}
+      {/* Au téléphone, la zone de note se pose ici (portail de TimelineTab) : avant les
+          sections, qui grandissent pendant le chargement. */}
+      {noteSlotRef && <div className="lw-note-telephone" ref={noteSlotRef} />}
     </aside>
 
     {/* CAD152 — le panneau d'appel guidé, portalisé hors du rail (288 px :

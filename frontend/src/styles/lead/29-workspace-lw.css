@@ -355,6 +355,27 @@
     border-left: none;
     border-top: 1px solid var(--border);
   }
+  /* La note suit l'identité ; les bandeaux qui arrivent après une lecture (`--tardif`)
+     passent SOUS elle pour ne pas la pousser. */
+  .lw-rail-identity:not(.lw-skeleton-pane) {
+    display: flex;
+    flex-direction: column;
+  }
+  .lw-rail-identity > .lw-banner-card--tardif {
+    order: 1;
+  }
+  /* Le badge et le bouton posés seuls gardent leur largeur. */
+  .lw-rail-identity > :is(span, button) {
+    align-self: flex-start;
+  }
+  .lw-note-telephone {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .lw-note-telephone:not(:empty) {
+    margin-top: 0.75rem;
+  }
 }
 
 /* ── LW11 : centre (nav-chips sticky, sections repliables, port des champs) ── */

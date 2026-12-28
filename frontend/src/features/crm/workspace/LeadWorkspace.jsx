@@ -165,6 +165,7 @@ export default function LeadWorkspace({
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const isMobile = useIsMobile()
+  const [noteSlot, setNoteSlot] = useState(null) // place de la note au téléphone
   // LW34 — 768-1023 : rail identité + centre en 2 colonnes, rail contexte
   // sorti de la grille (Sheet à la demande, bouton « Contexte » du bandeau).
   // Même famille que `isMobile` ci-dessus (useIsMobile générique, requête
@@ -947,7 +948,10 @@ export default function LeadWorkspace({
         >
           <div className="lw-body lw-body--edit">
             {isMobile && bandeauExemple}
-            <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy} />
+            <IdentityRail
+              state={state} onAction={onAction} users={users} archiveBusy={archiveBusy}
+              noteSlotRef={isMobile ? setNoteSlot : undefined}
+            />
             <SectionsPane
               state={state}
               setField={setField}
@@ -983,6 +987,7 @@ export default function LeadWorkspace({
                 ligne (≥1024), soit dans le Sheet ci-dessous (tablette). */}
             {!isTablet && (
               <ContextRail
+                noteSlot={noteSlot}
                 state={state}
                 users={users}
                 historique={historique}
