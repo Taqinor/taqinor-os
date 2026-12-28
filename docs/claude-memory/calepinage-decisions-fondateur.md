@@ -275,3 +275,11 @@ Détail et options : `docs/audits/decisions.yml`. Ne pas les reposer.
 - Annexe technique (D-ACAL-406) : la liste de matériel compte tous les organes dessinés, ATS compris ; un devis signé garde son annexe d'avant.
 - ACAL2181 (D-ACAL-407) : clause réécrite, « le motif est rendu à gauche des boutons de la barre, sur la zone du nom ; aucun bouton ne bouge à son arrivée ».
 - ACAL700 (D-ACAL-408) : reste ouverte tant que sa comparaison à PVGIS ne peut pas être jouée (PVGIS en panne jusqu'au 4 janvier).
+- Aperçu du DXF (D-ACAL-409) : à construire, image du même tracé que le fichier téléchargé, sans bibliothèque payante ; les cinq pièces de l'étape Documents ont leur aperçu.
+- Documents en mode Expert (D-ACAL-410) : mêmes cartes qu'en Guidé, sans rien perdre de ce que l'Expert permet.
+- « Envoyer le lien » sans devis lié (D-ACAL-411, ACAL1314) : bouton inactif qui dit « Aucun devis lié ».
+- « Lignes nettes attendues ≤ N » (D-ACAL-412) : c'est une estimation, elle ne bloque plus une coche ; le dépassement mesuré est écrit en réserve.
+- « Mesuré des deux côtés » (D-ACAL-413) : mesurer, comme écrit ; le verdict FIDÈLE à l'œil ne suffit pas.
+- Tension des chaînes par forte chaleur (D-ACAL-414) : la règle juge à la température de la pose réelle, comme la simulation ; avant la production, liste en lecture seule des dossiers qui passeraient en alerte, montrée au fondateur ; un devis signé ne change jamais.
+- Heures sous la tension de démarrage (D-ACAL-415) : la simulation garde son calcul prudent (zéro production), aucun changement du moteur.
+- Colonne « sans batterie » du devis à deux options (D-ACAL-416) : heure par heure pour les nouveaux et les brouillons ; envoyés et signés gardent leurs chiffres ; à construire après le lot 95.
