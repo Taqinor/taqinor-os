@@ -25,7 +25,7 @@ Aucun chiffre servi à un client ne change dans ce lot de points (H1, H2, G1 à 
 | Clause | Preuve |
 |---|---|
 | Mêmes cartes | Même composant (`ColonneDocuments`). Le test compare le balisage des cinq cartes en Guidé et en Expert : identique. Rouge avant. |
-| Rien ne disparaît | Tableau ci-dessous ; les tests de l'ancien panneau restent, trois réalignés sur les cartes. |
+| Rien ne disparaît | Tableau ci-dessous ; les tests de l'ancien panneau restent ; six tests sont réalignés sur les cartes (ligne DXF, deux « mode Expert », plan de lestage, délai dépassé, gestes permis sur un dossier archivé). |
 | Tient à l'écran | L'Expert est un volet de 384 px : l'aperçu passe au-dessus des cartes. Vu à 1440, 820 et 390 px, rien ne déborde. Guidé à 1440 : cartes de 146 et 142 px, comme avant. |
 | Cas e2e | Ajouté à `calepinage-parcours.spec.js` : cinq cartes en Expert, image et « Aperçu » du DXF. **Écrit, pas exécuté ici** (il faut la pile). |
 
