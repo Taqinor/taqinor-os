@@ -1,3 +1,17 @@
+**POINT D'ARRÊT, 28/12, 21:45 UTC (consigne : plus rien de neuf).**
+
+1. **Dans cette branche et vert :** L1 à L5 (`9ac2cd5716`), plus la température dans le rapport d'étude : le tableau des contrôles écrit « à 70,0 °C », comme l'écran. `VERSION_RENDU` 18, donc un rapport déjà remis se dira « à refaire ». 177 tests verts autour du rapport, gardes vertes. Ce dernier point est arrivé après l'ouverture de la PR 1811 : il est pour le lot suivant si elle est figée.
+2. **Parqué, ROUGE, à ne pas fusionner :** D-ACAL-421 (chaînes automatiques à la température de la pose), sur `claude/gracious-heisenberg-e3yza6`, la seule autre branche où j'ai le droit de pousser (pas `lot96/chaines-automatiques`). La règle marche sur ses propres tests, mais 31 tests de `calepinage` rougissent par rapport à `9ac2cd5716`, presque tous parce qu'une simulation fraîche se dit « périmée ». Au moins un est corrigé depuis (fonction sans appelant). Suite jouée aux deux tiers.
+3. **Reprise :** dans `simulation.py`, la marque `chaines_a_la_pose` ajoutée à l'empreinte de la simulation (`empreinte_et_parties`, `PARTIES_EMPREINTE`) est ma première piste, non vérifiée. Commencer par `test_acal_export_csv_fraicheur` (`test_le_depart_est_frais`), puis rejouer tout `calepinage`. Deux titres de commits y citent ACAL1253 par erreur : lire D-ACAL-421.
+
+**Tes mesures du relecteur F (`c67cbe339`, avant L1 à L5) :**
+- L93K-1, L93K-4, L93F-13 et L93K-2 sont corrigés dans L1, L2 et L3, à rejouer. Rien ne prouve encore que L93K-1 rend sous 60 s chez toi, surtout serveur chargé : le calcul reste tenu dans la requête.
+- **Hors de ma correction :** le devis 1032, « La simulation de la pose est en cours », encore là à 90 s. PVGIS en panne peut l'expliquer ; je ne l'ai pas vérifié.
+
+**Rouges chez moi sans lien avec mes commits :** 72 échecs dans 25 fichiers de `calepinage`, déjà présents sur `9ac2cd5716`. Beaucoup viennent de ma base d'essai sans stockage de fichiers ni migrations. Je n'ai pas établi la cause de chacun : `test_calx182_module_par_module`, `test_acal_annee_moyenne` et `test_acal_instant_utc` rendent des CHIFFRES différents, à lire dans la CI.
+
+---
+
 À JUGER : tête de la branche. **L1 à L5 traités ; L1, qui retenait ACAL2148, est corrigé à la cause.** L1, L2 et L93F-20 restent à revoir sur tes dossiers : je n'ai ni 1033, ni 1023, ni 1021 ici. J1-a, J1-c et le plan de J3 étaient déjà poussés, plus bas.
 
 **Aucun chiffre servi à un client ne change** (PDF du devis, page client, envoyés ou signés). L2 change ce que l'ÉDITEUR affiche, pour qu'il dise le chiffre du PDF.
