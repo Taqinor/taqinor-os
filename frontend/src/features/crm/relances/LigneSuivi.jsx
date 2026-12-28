@@ -18,7 +18,7 @@ import {
 /* L5S-138 — la ligne de la file : le nom, l'heure promise ou le retard, la phrase du serveur.
    Sous elle s'ouvrent les panneaux de `RelanceEtapeRow`, avec les mêmes gestionnaires. */
 
-// Un seul signal de retard par ligne. Rien n'est calculé ici : `jours_retard` est servi ou absent.
+// Un seul signal de retard par ligne. Rien n'est calculé ici : `jours_ouvres_retard` est servi ou absent.
 function Quand({ etape }) {
   if (etape.statut && etape.statut !== 'a_faire') {
     const a = heureTraite(etape.traite_le)
@@ -33,8 +33,8 @@ function Quand({ etape }) {
   if (etape.overdue) {
     return (
       <span className="cs-ligne__quand">
-        {Number.isInteger(etape.jours_retard) && etape.jours_retard >= 1
-          ? <PastilleRetard jours={etape.jours_retard} />
+        {Number.isInteger(etape.jours_ouvres_retard) && etape.jours_ouvres_retard >= 1
+          ? <PastilleRetard jours={etape.jours_ouvres_retard} />
           : <SigneEtat etat="regler">En retard</SigneEtat>}
       </span>
     )

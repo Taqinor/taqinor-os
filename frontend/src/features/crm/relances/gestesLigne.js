@@ -13,7 +13,7 @@ export function gestesDeLigne(etape, disponible = () => true, type = typeEtape(e
   const ligne = base.map((code) => (code && disponible(code) ? code : null))
   const remplaces = []
   // Très en retard : « Classer » et « Confier » prennent les deux colonnes du milieu.
-  if (etape.overdue && etape.jours_retard >= SEUIL_RETARD_FORT) {
+  if (etape.overdue && etape.jours_ouvres_retard >= SEUIL_RETARD_FORT) {
     ['classer', 'confier'].forEach((code, i) => {
       if (!disponible(code)) return
       if (ligne[i + 1]) remplaces.push(ligne[i + 1])

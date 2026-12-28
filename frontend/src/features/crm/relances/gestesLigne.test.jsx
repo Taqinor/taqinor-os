@@ -8,7 +8,7 @@ import { PARCOURS, typeEtape } from './parcours'
 
 const APPEL = { canal: 'appel', overdue: false }
 const simple = { tache: false }
-const VIEUX = { overdue: true, jours_retard: 5 }
+const VIEUX = { overdue: true, jours_ouvres_retard: 5 }
 const de = (etape, type) => gestesDeLigne(etape, () => true, type)
 
 describe('gestesDeLigne — les colonnes', () => {
@@ -134,7 +134,7 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     const etape = etapeDeType(id, canal)
     expect(typeEtape(etape).id).toBe(id)
     expect(aLEcran(etape)).toEqual({ colonnes, menu })
-    expect(aLEcran({ ...etape, overdue: true, jours_retard: 12 })).toEqual({ colonnes, menu })
+    expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 12 })).toEqual({ colonnes, menu })
   })
 
   it('un appel de décision très en retard : « Classer le dossier » monte sur la ligne', () => {
@@ -143,8 +143,8 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
       colonnes: ['Appeler', 'Pas joint', 'Client joint', 'Reporter'], menu: ['Passer', 'Classer le dossier'],
     })
     // Quatre jours : sous le seuil, rien ne bouge.
-    expect(aLEcran({ ...etape, overdue: true, jours_retard: 4 }).colonnes).toEqual(['Appeler', 'Pas joint', 'Client joint', 'Reporter'])
-    expect(aLEcran({ ...etape, overdue: true, jours_retard: 12 })).toEqual({
+    expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 4 }).colonnes).toEqual(['Appeler', 'Pas joint', 'Client joint', 'Reporter'])
+    expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 12 })).toEqual({
       colonnes: ['Appeler', 'Classer le dossier', 'Client joint', 'Reporter'], menu: ['Pas joint', 'Passer'],
     })
   })

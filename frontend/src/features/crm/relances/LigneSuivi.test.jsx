@@ -36,7 +36,7 @@ describe('LigneSuivi — la ligne au repos', () => {
   })
 
   it('en retard : la pastille quand le serveur sert le nombre de jours, sinon le signe seul', () => {
-    const vue = monter({ overdue: true, jours_retard: 7, rappel_convenu_le: '2026-01-05' })
+    const vue = monter({ overdue: true, jours_ouvres_retard: 7, rappel_convenu_le: '2026-01-05' })
     expect(screen.getByText('7 j')).toBeInTheDocument()
     expect(screen.queryByText('En retard')).not.toBeInTheDocument()
     expect(screen.queryByText(/promis/)).not.toBeInTheDocument()
