@@ -60,6 +60,12 @@ TABLE = json.loads(
 
 _seq = itertools.count(1)
 
+COMPTEURS = ('maintenant', 'demain', 'semaine', 'traitees_aujourdhui')
+
+
+def _compteurs(file):
+    return {cle: file[cle] for cle in COMPTEURS}
+
 
 def _a(jours, heure=10, minute=0):
     jour = GEL.date() + datetime.timedelta(days=jours)
@@ -464,7 +470,7 @@ class BlocFileTests(_Base):
     def test_le_bloc_file_suit_les_segments_de_la_liste(self):
         data = self._get(scope='all')
         self.assertEqual(data['count'], 3)
-        self.assertEqual(data['file'], {
+        self.assertEqual(_compteurs(data['file']), {
             'maintenant': 3, 'demain': 1, 'semaine': 2,
             'traitees_aujourdhui': 1})
         self.assertEqual(self._get(scope='tomorrow')['count'],
@@ -487,8 +493,9 @@ class BlocFileTests(_Base):
         self.assertEqual(seul['file']['maintenant'], 3)
         self.assertEqual(seul['count'], 3)
         chez_lui = self._get(scope='all', owner=collegue.pk)['file']
-        self.assertEqual(chez_lui, {'maintenant': 1, 'demain': 0,
-                                    'semaine': 0, 'traitees_aujourdhui': 0})
+        self.assertEqual(_compteurs(chez_lui), {
+            'maintenant': 1, 'demain': 0, 'semaine': 0,
+            'traitees_aujourdhui': 0})
 
     def test_une_autre_societe_ne_compte_jamais(self):
         autre = Company.objects.create(
@@ -508,7 +515,7 @@ class BlocFileTests(_Base):
         RelanceEtape.objects.create(
             company=autre, lead=autre_lead, cadence='contact', ordre=2,
             canal='appel', due_at=GEL, due_date=GEL.date())
-        self.assertEqual(self._get(scope='all')['file'], {
+        self.assertEqual(_compteurs(self._get(scope='all')['file']), {
             'maintenant': 3, 'demain': 1, 'semaine': 2,
             'traitees_aujourdhui': 1})
 
@@ -680,3 +687,79 @@ class GroupesTests(_Base):
             aujourd_hui=GEL.date(), arrivees=frozenset({etape.pk}),
             en_retard=frozenset({etape.pk}))
         self.assertEqual(fs.groupe_de(etape, faits, GEL), fs.ARRIVEES)
+
+
+class GroupesServisTests(_Base):
+    """L5S-063 — les groupes, leurs comptes et la phrase viennent du serveur."""
+
+    def _get(self, **params):
+        resp = self.api.get(URL, {'scope': 'all', **params})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data
+
+    def test_les_sommes_valent_count_et_chaque_ligne_a_son_groupe(self):
+        self._etape(_a(-1))
+        self._etape(_a(0, 16), canal='whatsapp')
+        self._etape(_a(0, 16), canal='email')
+        self._devis(_a(4))
+        data = self._get()
+        file = data['file']
+        self.assertEqual(data['count'], 4)
+        self.assertEqual(
+            file['canaux'],
+            {'appel': 1, 'message': 1, 'tache': 1, 'email': 1})
+        self.assertEqual(sum(g['compte'] for g in file['groupes']), 4)
+        self.assertEqual(
+            [(g['cle'], g['titre'], g['compte']) for g in file['groupes']],
+            [(fs.EN_RETARD, 'En retard', 1),
+             (fs.AUJOURDHUI, "Aujourd'hui", 2),
+             (fs.DES_MAINTENANT, 'Dès maintenant', 1)])
+        self.assertEqual(
+            [ligne['groupe'] for ligne in data['results']],
+            [fs.EN_RETARD, fs.AUJOURDHUI, fs.AUJOURDHUI, fs.DES_MAINTENANT])
+        self.assertEqual(
+            file['ordre_phrase'],
+            "D'abord le client qui nous attend, puis les retards, puis les "
+            "étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.")
+
+    def test_la_frise_d_une_fiche_porte_les_memes_groupes(self):
+        self._etape(_a(-1))
+        entiere = self._get()
+        fiche = self._get(lead=self.lead.pk)
+        self.assertEqual(fiche['file'], entiere['file'])
+        self.assertNotIn('groupe', fiche['results'][0])
+
+    def test_ni_ferie_ni_fermeture_dans_les_jours_ouvres(self):
+        from apps.crm.models import PeriodeAbsence
+        from apps.notifications.models import Holiday
+
+        Holiday.objects.create(
+            company=self.company, date=datetime.date(2026, 10, 2),
+            nom='Férié essai', recurrent_annuel=False)
+        PeriodeAbsence.objects.create(
+            company=self.company, date_debut=datetime.date(2026, 10, 5),
+            date_fin=datetime.date(2026, 10, 6))
+        jours = self._get()['file']['jours_ouvres']
+        dates = [jour['date'] for jour in jours]
+        self.assertEqual(len(dates), 10)
+        self.assertEqual(dates[:4], [
+            '2026-09-30', '2026-10-01', '2026-10-07', '2026-10-08'])
+        self.assertEqual(jours[0]['appel']['debut'], '09:00')
+        self.assertEqual(jours[0]['message']['debut'], '08:30')
+
+    def test_le_nombre_de_requetes_ne_suit_pas_le_nombre_de_lignes(self):
+        def mesurer(total):
+            while RelanceEtape.objects.filter(
+                    company=self.company).count() < total:
+                self._etape(_a(-1), lead=self._lead())
+            self._get()  # échauffement
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self._get()['count'], total)
+            return len(ctx.captured_queries)
+
+        # 15 puis 40 : la dernière touche du gabarit est déjà dans les 15
+        # (ses lectures en lot sont payées une fois).
+        peu = mesurer(15)
+        self.assertEqual(mesurer(40), peu)
+        # Budget SS01 (L5S-004 : 20 puis 21), tenu à 3 près.
+        self.assertLessEqual(peu, 21 + 3)

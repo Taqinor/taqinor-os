@@ -6,22 +6,24 @@ sont chargés EN LOT, une fois pour toute la file (``annoter_reponses`` puis
 """
 from __future__ import annotations
 
+import contextlib
 import datetime
 from dataclasses import dataclass
 
 from django.db.models import (
     DateTimeField, Exists, ExpressionWrapper, F, OuterRef, Q, Subquery, Value,
 )
+from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
-from . import stages
+from . import cadence_absence, horaires, stages
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
     anciennete, etape_echue, etapes_en_retard, heure_passee,
 )
-from .horaires import CASABLANCA
 from .models import LeadActivity, RelanceEtape
+from .suite_touche import est_tache
 
 CLIENT_ATTEND = 'client_attend'
 ARRIVEES = 'arrivees_week_end'
@@ -42,6 +44,23 @@ TITRES = {
 _MEME_GESTE = datetime.timedelta(minutes=1)
 
 
+#: Le groupe, dit dans la phrase de l'ordre.
+_DANS_LA_PHRASE = {
+    CLIENT_ATTEND: 'le client qui nous attend',
+    ARRIVEES: 'les demandes du week-end',
+    EN_RETARD: 'les retards',
+    AUJOURDHUI: "les étapes d'aujourd'hui",
+    DES_MAINTENANT: 'ce qui peut se faire dès maintenant',
+}
+
+#: Les comptes par nature de geste ; une visite se compte avec les tâches.
+CANAUX = ('appel', 'message', 'tache', 'email')
+
+JOURS_OUVRES_SERVIS = 10
+#: Fenêtre de calendrier lue d'un coup : assez pour dix jours ouvrés.
+_HORIZON = datetime.timedelta(days=60)
+
+
 @dataclass(frozen=True)
 class Faits:
     """Ce que ``groupe_de`` lit en plus de l'étape : des identifiants d'étape."""
@@ -57,7 +76,7 @@ def est_un_rappel_promis(etape):
     est datée (``rappel_convenu_le``, posé par un report humain)."""
     return bool(
         etape.rappel_convenu_le and etape.due_at
-        and etape.due_at.astimezone(CASABLANCA).date()
+        and etape.due_at.astimezone(horaires.CASABLANCA).date()
         == etape.rappel_convenu_le)
 
 
@@ -166,6 +185,103 @@ def ranger(etapes, faits, maintenant):
     return sorted(groupees, key=cle)
 
 
+def _canal(etape):
+    if est_tache(etape) or etape.canal == RelanceEtape.Canal.VISITE:
+        return 'tache'
+    return {RelanceEtape.Canal.WHATSAPP: 'message',
+            RelanceEtape.Canal.EMAIL: 'email'}.get(etape.canal, 'appel')
+
+
+def _ordre_phrase(presents):
+    dits = [texte for cle, texte in _DANS_LA_PHRASE.items()
+            if cle != ARRIVEES or cle in presents]
+    return f"D'abord {', puis '.join(dits)}."
+
+
+@contextlib.contextmanager
+def _calendrier(company, debut, fin):
+    """Les jours ouvrés de ``[debut, fin]`` lus EN UNE FOIS et posés dans le
+    cache de ``horaires`` : ``fenetre_du_jour`` ne relit plus chaque jour."""
+    from apps.notifications.calendar_utils import jours_ouvres_entre
+
+    ouvres = jours_ouvres_entre(company, debut, fin)
+    with horaires.cache_local():
+        cache = horaires._CACHE.get()
+        for rang in range((fin - debut).days + 1):
+            jour = debut + datetime.timedelta(days=rang)
+            cache[('ouvre', company.pk, jour)] = jour in ouvres
+        yield
+
+
+def _heure(valeur):
+    return f'{valeur:%H:%M}'
+
+
+def _fenetre(jour, company, canal):
+    debut, fin, pause = horaires.fenetre_du_jour(jour, company, canal=canal)
+    return {'debut': _heure(debut), 'fin': _heure(fin),
+            'pause': ({'debut': _heure(pause[0]), 'fin': _heure(pause[1])}
+                      if pause else None)}
+
+
+def jours_ouvres(company, maintenant):
+    """Les dix prochains jours ouvrés (aujourd'hui compris) et leurs fenêtres
+    d'appel et de message ; ni férié ni fermeture de la société."""
+    jour = aujourd_hui_local(maintenant)
+    fin = jour + _HORIZON
+    fermetures = cadence_absence.couverture(company, jour, fin,
+                                            utilisateurs=())
+    servis = []
+    with _calendrier(company, jour, fin):
+        while jour <= fin and len(servis) < JOURS_OUVRES_SERVIS:
+            if (not fermetures.couvre(None, jour)
+                    and horaires.fenetre_du_jour(jour, company)):
+                servis.append({
+                    'date': jour.isoformat(),
+                    'appel': _fenetre(jour, company, 'appel'),
+                    'message': _fenetre(jour, company, 'whatsapp')})
+            jour += datetime.timedelta(days=1)
+    return servis
+
+
+def bloc_des_groupes(rangees, company, maintenant):
+    """Ce que le bloc ``file`` ajoute pour les ``rangees`` de la file."""
+    comptes = dict.fromkeys(TITRES, 0)
+    canaux = dict.fromkeys(CANAUX, 0)
+    for groupe, etape in rangees:
+        comptes[groupe] += 1
+        canaux[_canal(etape)] += 1
+    presents = [cle for cle, compte in comptes.items() if compte]
+    return {
+        'groupes': [{'cle': cle, 'titre': TITRES[cle], 'compte': comptes[cle]}
+                    for cle in presents],
+        'canaux': canaux,
+        'ordre_phrase': _ordre_phrase(presents),
+        'jours_ouvres': jours_ouvres(company, maintenant),
+    }
+
+
+def ranger_la_file_entiere(qs, company, maintenant):
+    """``[(groupe, étape)]`` de la file ``qs`` quand ses lignes ne sont pas
+    servies (la frise d'une fiche porte quand même le bloc ``file``)."""
+    etapes = list(annoter_reponses(qs))
+    return ranger(
+        etapes, lire_faits(etapes, company, maintenant), maintenant)
+
+
+def completer(file, rangees, request, owner):
+    """Ajoute au bloc ``file`` les groupes de la file de l'appelant ;
+    ``rangees`` à ``None`` : la liste servie n'était pas la file."""
+    from .cadence_selectors import relance_etapes_dues
+
+    company, maintenant = request.user.company, timezone.now()
+    if rangees is None:
+        rangees = ranger_la_file_entiere(relance_etapes_dues(
+            company, request.user, scope='all', owner=owner),
+            company, maintenant)
+    file.update(bloc_des_groupes(rangees, company, maintenant))
+
+
 def lire_la_file(qs, serialiser, company, maintenant):
     """``(lignes servies, [(groupe, étape)])`` de la file ``qs``, rangées. Le
     retard est celui déjà jugé par le sérialiseur (``overdue``)."""
@@ -176,4 +292,4 @@ def lire_la_file(qs, serialiser, company, maintenant):
         etapes, company, maintenant,
         en_retard=[pk for pk, ligne in lignes.items() if ligne['overdue']])
     rangees = ranger(etapes, faits, maintenant)
-    return [lignes[e.pk] for _, e in rangees], rangees
+    return [{**lignes[e.pk], 'groupe': g} for g, e in rangees], rangees

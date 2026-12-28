@@ -1058,5 +1058,29 @@
         "traitees_aujourdhui": 8
       }
     }
+  },
+  "ajout_l5s063_groupes_de_la_file": {
+    "pourquoi": "L5S-063 — la file servie dit ses groupes, leurs comptes et l'ordre suivi : l'écran ne les recalcule jamais.",
+    "requete": "GET /api/django/crm/relance-etapes/?scope=all",
+    "regle": "Chaque ligne de la file porte `groupe` (les lignes de la fiche d'exemple et la frise `?lead=` ne le portent pas). Les groupes vides ne sont pas servis ; la somme des `compte` et la somme des `canaux` valent chacune `count` (hors fiche d'exemple). Une visite se compte avec les tâches.",
+    "exemple": {
+      "ligne": {"groupe": "en_retard"},
+      "file": {
+        "groupes": [
+          {"cle": "client_attend", "titre": "Le client nous attend", "compte": 1},
+          {"cle": "en_retard", "titre": "En retard", "compte": 4},
+          {"cle": "aujourd_hui", "titre": "Aujourd'hui", "compte": 6}
+        ],
+        "canaux": {"appel": 6, "message": 3, "tache": 2, "email": 0},
+        "ordre_phrase": "D'abord le client qui nous attend, puis les retards, puis les étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.",
+        "jours_ouvres": [
+          {
+            "date": "2026-10-02",
+            "appel": {"debut": "09:00", "fin": "20:00", "pause": {"debut": "11:30", "fin": "15:00"}},
+            "message": {"debut": "08:30", "fin": "20:00", "pause": null}
+          }
+        ]
+      }
+    }
   }
 }
