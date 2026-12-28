@@ -350,7 +350,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     expect([...document.querySelectorAll('[data-lead-id]')].map((c) => c.dataset.leadId).sort())
       .toEqual(['1', '2', '3', '4', '5', '6'])
     expect(compte(PREMIERE)).toBe('6')
-    const total = colonne(PREMIERE).querySelector('.kb-col-money')
+    const total = document.querySelector('.lp-pipeline-total')
     expect(total).toHaveTextContent(/90/)
     expect(total).not.toHaveTextContent(/180/)
   })
@@ -425,16 +425,16 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
       })
       monter({ url })
       await afficher()
-      const avant = document.querySelector('.kb-col-money')?.textContent
+      const avant = document.querySelector('.lp-pipeline-total')?.textContent
       await fusionnerLeGroupe()
       await reposer(200)
       return avant
     }
 
-    it('vue « Tous », kanban : le total de la colonne ne compte pas le devis deux fois', async () => {
+    it('vue « Tous », kanban : le total Pipeline ne compte pas le devis deux fois', async () => {
       const avant = await fusionner('/crm/leads?archived=tous', () => attendreCarte('Alpha'))
       expect(avant).toMatch(/90/)
-      expect(colonne(PREMIERE).querySelector('.kb-col-money')).toHaveProperty('textContent', avant)
+      expect(document.querySelector('.lp-pipeline-total')).toHaveProperty('textContent', avant)
     })
 
     it('vue « Archivés » : l\'absorbé y apparaît', async () => {

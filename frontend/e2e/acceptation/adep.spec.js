@@ -10,8 +10,7 @@ import { groupe } from './_oracles.js'
 import { aujourdHui } from './_enregistrement.js'
 import { uniq, lireJson, listeDe, setLeadsView, telephoneMobileUnique } from '../helpers.js'
 import {
-  PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, CONTACTED_STAGE, QUOTE_SENT_STAGE,
-  FOLLOW_UP_STAGE, SIGNED_STAGE, COLD_STAGE,
+  PIPELINE_STAGES, STAGE_LABELS,
 } from '../../src/features/crm/stages.js'
 
 const etape = groupe('ADEP', [
@@ -343,20 +342,7 @@ etape('P5.5', ['ADEP44', 'ADEP45'], async ({ page, suivi }) => {
   }, 'serials')
 })
 
-// ── P5.6 — ADEP46 : la vue Kanban des leads, colonnes et probabilités inchangées ──
-// Probabilités AFFICHÉES AVANT ADEP46, relevées dans
-// `git show 3f57c26e0:frontend/src/pages/crm/leads/views/KanbanView.jsx`
-// (l.61-68, `STAGE_PROBABILITY` ; 3f57c26e0 = parent du commit ADEP46 1754b429f),
-// en pourcentage, comme le titre de la colonne les montre. Clés = constantes
-// d'étape importées (règle CLAUDE.md #2), jamais des littéraux.
-const PROBA_AVANT_ADEP46 = {
-  [NEW_STAGE]: 10,
-  [CONTACTED_STAGE]: 25,
-  [QUOTE_SENT_STAGE]: 50,
-  [FOLLOW_UP_STAGE]: 70,
-  [SIGNED_STAGE]: 100,
-  [COLD_STAGE]: 5,
-}
+// ── P5.6 — ADEP46 : la vue Kanban des leads, colonnes inchangées ──
 const API_DJ = '/api/django'
 const colonne = (page, cle) => page.getByRole('region', {
   name: new RegExp(`^Étape ${STAGE_LABELS[cle]} — \\d+ leads?$`),
@@ -366,10 +352,6 @@ async function verifierColonnes(page) {
   // Ordre et libellés des colonnes = PIPELINE_STAGES / STAGE_LABELS (miroir de STAGES.py).
   await expect(page.locator('section.kb-col .kb-col-title'))
     .toHaveText(PIPELINE_STAGES.map((cle) => STAGE_LABELS[cle]))
-  for (const cle of PIPELINE_STAGES) {
-    await expect(colonne(page, cle).locator('.kb-col-money')).toHaveAttribute('title',
-      `Prévisionnel pondéré à ${PROBA_AVANT_ADEP46[cle]} % (probabilité de conversion à cette étape)`)
-  }
 }
 
 etape('P5.6', ['ADEP46'], async ({ page }) => {
@@ -383,7 +365,7 @@ etape('P5.6', ['ADEP46'], async ({ page }) => {
       'catalogue')).find((p) => Number(p.prix_vente) > 0)
     expect(produit, 'un produit prix renseigné au catalogue de démonstration').toBeTruthy()
     // Un lead PROPRE par étape, chacun avec un devis chiffré : chaque colonne
-    // affiche alors son « Prév. » et sa probabilité.
+    // porte alors un montant réel.
     for (const cle of PIPELINE_STAGES) {
       const lead = await lireJson(await request.post(`${API_DJ}/crm/leads/`, { data: {
         nom: `${prefixe} ${STAGE_LABELS[cle]}`, ville: 'Casablanca', telephone: telephoneMobileUnique(), stage: cle,
@@ -406,7 +388,7 @@ etape('P5.6', ['ADEP46'], async ({ page }) => {
       await expect(colonne(page, cle).getByText(`${prefixe} ${STAGE_LABELS[cle]}`)).toBeVisible()
     }
     await verifierColonnes(page)
-    await page.reload() // CLAUSE PERSISTANCE : rechargée, mêmes colonnes, mêmes probabilités
+    await page.reload() // CLAUSE PERSISTANCE : rechargée, mêmes colonnes
     await setLeadsView(page, 'kanban')
     await verifierColonnes(page)
   } finally {

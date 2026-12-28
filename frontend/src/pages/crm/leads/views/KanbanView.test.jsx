@@ -569,32 +569,23 @@ describe('KanbanView — en-tête, repli et clavier', () => {
   const avecDevis = () => [lead({ id: 41, nom: 'Golf', devis: [{ total_ttc: '100000' }] })]
   const colonne = (cle) => screen.getByRole('region', { name: new RegExp(`^Étape ${STAGE_LABELS[cle]} `) })
 
-  it("l'en-tête ne porte que le repli, le titre, le compteur et le montant : aucune barre d'activité", () => {
+  it("l'en-tête ne porte que le repli, le titre, le compteur et les retards : aucune barre d'activité", () => {
     render(<KanbanView leads={[lead({ id: 42, nom: 'Hotel', devis: [{ total_ttc: '100000' }],
       next_activity: { due_date: '2020-01-01', summary: 'Relancer' } })]} users={[]} />)
     const entete = colonne(QUOTE_SENT).querySelector('header')
-    expect([...entete.children].map((n) => n.className)).toEqual(['kb-col-title-row', 'kb-col-retard', 'kb-col-money num'])
+    expect([...entete.children].map((n) => n.className)).toEqual(['kb-col-title-row', 'kb-col-retard'])
     expect([...entete.firstElementChild.children].map((n) => n.tagName)).toEqual(['BUTTON', 'SPAN', 'SPAN'])
   })
 
-  it('une seule rangée « total · Prév. pondéré », à la probabilité SERVIE', async () => {
+  it('sous le titre, aucun montant : ni total de devis ni « Prév. », même table servie', async () => {
     resetProbabilitesEtape()
     reportingApi.getProbabilitesEtape.mockResolvedValue({ data: contratProbas.exemple })
     render(<KanbanView leads={avecDevis()} users={[]} />)
-    const attendu = `${formatMAD(100000)} · Prév. ${formatMAD(40000)}`
-    await waitFor(() => expect(within(colonne(QUOTE_SENT)).getByTitle(/Prévisionnel pondéré à 40 %/).textContent)
-      .toBe(attendu))
-    expect(colonne(QUOTE_SENT).querySelectorAll('header .num')).toHaveLength(1)
-    expect(colonne(PIPELINE_STAGES[0]).textContent).not.toContain('Prév.')
-  })
-
-  it('tant que la table manque, « Prév. — » et le dit au survol', async () => {
-    resetProbabilitesEtape()
-    reportingApi.getProbabilitesEtape.mockRejectedValue(new Error('réseau'))
-    render(<KanbanView leads={avecDevis()} users={[]} />)
-    await waitFor(() => expect(reportingApi.getProbabilitesEtape).toHaveBeenCalled())
-    expect(within(colonne(QUOTE_SENT)).getByTitle('Prévisionnel pondéré indisponible').textContent)
-      .toBe(`${formatMAD(100000)} · Prév. —`)
+    await act(async () => {})
+    const entete = colonne(QUOTE_SENT).querySelector('header')
+    expect(entete.textContent).not.toContain(formatMAD(100000))
+    expect(entete.textContent).not.toMatch(/MAD|Prév\./)
+    expect(within(entete).queryByTitle(/Prévisionnel/)).toBeNull()
   })
 
   it('le board se focalise au clavier, pas les corps de colonne ; une colonne vide ne dit pas « Aucun lead »', () => {
@@ -622,7 +613,6 @@ describe('KanbanView — en-tête, repli et clavier', () => {
     expect(rail.querySelector('.kb-col-rail-label').textContent).toBe(libelle)
     expect(rail.querySelector('.kb-col-count').textContent).toBe('1')
     expect(rail.querySelector('article')).toBeNull()
-    expect(rail.querySelector('.kb-col-money')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: `Déplier la colonne ${libelle}` }))
     cleanup()
     render(<KanbanView leads={avecDevis()} users={[]} />)
@@ -718,15 +708,13 @@ describe('KanbanView — plafond d’affichage', () => {
   }))
   const colonneEtape = () => screen.getByRole('region', { name: new RegExp(`^Étape ${STAGE_LABELS[ETAPE]} `) })
   const cartes = () => colonneEtape().querySelectorAll('[data-lead-id]')
-  const totalAffiche = () => colonneEtape().querySelector('.kb-col-money').textContent
 
-  it('cinq cartes montrées, compteur et montant réels, « Voir les N suivantes » montre le reste sans rien relire', () => {
+  it('cinq cartes montrées, compteur réel, « Voir les N suivantes » montre le reste sans rien relire', () => {
     const reseau = vi.spyOn(globalThis, 'fetch')
     render(<KanbanView leads={fiches(31)} users={[]} />)
     expect(cartes()).toHaveLength(5)
     expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('31')
     expect(colonneEtape().getAttribute('aria-label')).toContain('31 leads')
-    expect(totalAffiche().startsWith(formatMAD(31000))).toBe(true)
     // N = le nombre de la colonne moins les cartes montrées.
     fireEvent.click(screen.getByRole('button', { name: 'Voir les 26 suivantes' }))
     expect(cartes()).toHaveLength(31)

@@ -6,7 +6,7 @@ import { memo, useCallback, useEffect, useMemo, useState, useContext } from 'rea
 import { ChevronDown, ChevronRight, LayoutGrid, X } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
-  COLD_STAGE, formatMAD, groupLeadsByStage, SIGNED_STAGE, STAGE_LABELS,
+  COLD_STAGE, groupLeadsByStage, SIGNED_STAGE, STAGE_LABELS,
 } from '../../../../features/crm/stages'
 import {
   buildKanbanAnnouncements,
@@ -25,7 +25,6 @@ import { Button } from '../../../../ui'
 // `(pointer: coarse)` — c'est le POINTEUR qui décide, jamais une largeur.
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 import LeadCard from './LeadCard'
-import { useProbabilitesEtape, ponderer } from '../useProbabilitesEtape'
 import EtatVideVueLeads from './EtatVideVueLeads'
 import { useDeplacementKanban } from './useDeplacementKanban'
 import { groupeUrgence } from './groupesUrgence'
@@ -145,9 +144,6 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   const exact = useContext(NombresExacts)
   const nom = exact
     ? `Étape ${col.label} — ${col.count} lead${col.count === 1 ? '' : 's'}` : `Étape ${col.label}`
-  // Prévisionnel pondéré : total devis × probabilité SERVIE de l'étape (AANA67).
-  const probas = useProbabilitesEtape()
-  const forecast = ponderer(probas, col.key, col.totalDevis)
   const chevronLabel = collapsed
     ? `Déplier la colonne ${col.label}`
     : `Replier la colonne ${col.label}`
@@ -210,21 +206,6 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
           {exact && <span className="kb-col-count">{col.count}</span>}
         </div>
         {!collapsed && enRetard != null && <span className="kb-col-retard">{enRetard} en retard</span>}
-        {/* LB9 — une SEULE rangée « total MAD · Prév. pondéré » (au lieu de
-            deux lignes empilées) ; le tooltip explique la pondération
-            la table SERVIE (useProbabilitesEtape — jamais une table locale).
-            APX6 — la somme porte explicitement `.num` (typographie de données)
-            et s'aligne à DROITE de l'en-tête. */}
-        {exact && !collapsed && col.totalDevis > 0 && (
-          <span
-            className="kb-col-money num"
-            title={probas
-              ? `Prévisionnel pondéré à ${Math.round((probas[col.key] ?? 0) * 100)} % (probabilité de conversion à cette étape)`
-              : 'Prévisionnel pondéré indisponible'}
-          >
-            {formatMAD(col.totalDevis)} · Prév. {forecast == null ? '—' : formatMAD(forecast)}
-          </span>
-        )}
       </header>
       {collapsed ? (
         <div className="kb-col-rail-label">{col.label}</div>
