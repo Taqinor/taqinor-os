@@ -479,6 +479,95 @@ class LigneAnnulationTests(_Base):
         self.assertEqual((une, *self._requetes()), (1, 20, requetes))
 
 
+class CinqAnnulationsTests(_Base):
+    """L5S-059 — cinq gestes de suite, cinq « Annuler » en sens inverse, puis
+    deux gestes sur la même fiche."""
+
+    slug = 'rlc1-cinq'
+    GESTES = (
+        (RelanceEtape.Statut.FAIT, 'non_joint'),
+        (RelanceEtape.Statut.FAIT, 'joint'),
+        (RelanceEtape.Statut.FAIT, 'interesse'),
+        (RelanceEtape.Statut.SAUTEE, ''),
+        (RelanceEtape.Statut.FAIT, 'visite_acceptee'),
+    )
+
+    def _fiche(self, rang):
+        lead = Lead.objects.create(
+            company=self.company, nom=f'Essai suivi {rang:03d}',
+            owner=self.acteur)
+        initialiser_plan_relance(
+            lead, self.acteur, depart=self.depart, cadence='contact')
+        return lead
+
+    def _photo(self, lead):
+        """Ce qu'une annulation doit rendre : la fiche et toutes ses étapes.
+        Constat : la note n'est pas comparée — le geste écrase la note de pose
+        d'une étape, et « Annuler » la laisse vide."""
+        lead.refresh_from_db()
+        return (lead.stage, lead.relance_date, {
+            e.pk: (e.statut, e.due_at, e.due_date, e.traite_le)
+            for e in lead.relance_etapes.all()})
+
+    def _geste(self, lead, statut, outcome):
+        etape = lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE).order_by('due_at', 'ordre')[0]
+        marquer_etape_relance(etape, self.acteur, statut, outcome=outcome)
+        return etape.pk
+
+    def _annuler(self, pk):
+        annuler_touche_relance(
+            RelanceEtape.objects.select_related('lead').get(pk=pk),
+            self.acteur)
+
+    def test_cinq_gestes_sur_cinq_fiches_se_defont_en_sens_inverse(self):
+        fiches = [self._fiche(i) for i in range(len(self.GESTES))]
+        avant = [self._photo(f) for f in fiches]
+        faites = [self._geste(f, *g) for f, g in zip(fiches, self.GESTES)]
+        apres = [self._photo(f) for f in fiches]
+
+        for rang in reversed(range(len(fiches))):
+            self._annuler(faites[rang])
+            self.assertEqual(self._photo(fiches[rang]), avant[rang], rang)
+            # Les fiches pas encore annulées ne bougent pas.
+            self.assertEqual(
+                [self._photo(f) for f in fiches[:rang]], apres[:rang])
+        self.assertEqual([self._photo(f) for f in fiches], avant)
+
+    def _deux_gestes(self, rang, premier, second):
+        lead = self._fiche(rang)
+        photos = [self._photo(lead)]
+        un = self._geste(lead, *premier)
+        photos.append(self._photo(lead))
+        deux = self._geste(lead, *second)
+        self._annuler(deux)
+        self.assertEqual(self._photo(lead), photos[1], (premier, second))
+        self._annuler(un)
+        self.assertEqual(self._photo(lead), photos[0], (premier, second))
+
+    def test_deux_gestes_sur_la_meme_fiche(self):
+        seconds = self.GESTES[:4]
+        for rang, second in enumerate(seconds):
+            self._deux_gestes(rang, self.GESTES[0], second)
+        self._deux_gestes(len(seconds), self.GESTES[1], self.GESTES[3])
+
+
+class CinqAnnulationsAVenirTests(CinqAnnulationsTests):
+    """Même scénario, départ à venir : chaque geste fait NAÎTRE sa suite."""
+
+    slug = 'rlc1-cinq-nee'
+    depart = ToucheNeeDeLIssueTests.depart
+
+    def test_le_premier_geste_attend_le_second(self):
+        """Le seul refus attendu : « déjà traitée » (un des onze)."""
+        lead = self._fiche(0)
+        un = self._geste(lead, *self.GESTES[0])
+        self._geste(lead, *self.GESTES[0])
+        with self.assertRaises(AnnulationToucheRefusee) as capture:
+            self._annuler(un)
+        self.assertIn('a déjà été traitée', capture.exception.message)
+
+
 class ApiAnnulerTests(_Base):
     """La route POST /relance-etapes/<pk>/annuler/."""
 
