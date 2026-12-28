@@ -9,6 +9,8 @@ import { appliquerVue, cibleVue, type NomVue } from './vuesCamera';
 import { PART_FERMETURE_ATELIER, ZOOM_MAX_FERMETURE_ATELIER } from './vueFermetureToit';
 import { borneMarge, cadrageZoneLibre, retenirMargesCarte } from './zoneLibre';
 import { poserEtapeAtelier, poserPresentation, type CartePresentable, type EtapeAtelier } from './presentationCarte';
+import type { EtatScene } from './repriseContexteGl';
+export { sceneDessinee, sceneReprise } from './repriseContexteGl';
 
 /** H1 (tour 3) — `basPx` : hauteur du bas de la carte COUVERTE (tiroir de la tablette) ; le toit est cadré au centre
  *  de la partie VISIBLE, au-dessus. Absent ou 0 : la carte entière, comportement d'avant. */
@@ -58,11 +60,15 @@ export interface SourcesCamera {
   /** ACAL1839 — sommets du VOLUME de la maison `[lng, lat, hauteur m]` (dalle de chaque sommet de pan, haut des
    *  obstacles) ; absent ou vide : le contour seul (d'avant). */
   volume?: () => readonly (readonly [number, number, number])[];
+  /** L92M (M1) — vrai quand la maison a été PEINTE : la vue client ne se dit pas prête sur un pré vide. Absent : non demandé. */
+  dessinee?: () => boolean;
 }
 
 /** ACAL1839 — la part de la zone libre (largeur ET hauteur) que le volume occupe au plus : l'air autour de la maison ; sans
  *  `part` demandée (atelier), un peu moins, ses cartes flottantes n'étant pas toutes comptées dans ses marges. */
 const PART_VOLUME_MAX = 0.8;
+/** ACAL1314 — la vue client au bureau (maquette Presentation : 682 px de maison à 1 440) : un peu moins d'air, sur demande. */
+const PART_VOLUME_CLIENT_MAX = 0.9;
 /** Lot 69 — écran étroit (téléphone, ≈ 390 px) : la zone libre y est déjà réduite à une bande au-dessus du corps ;
  *  le volume y prend jusqu'à cette part (au lieu de 0,80), toujours ENTIER dans la zone libre. Le bureau ne change pas. */
 const PART_VOLUME_MAX_TELEPHONE = 0.92;
@@ -183,7 +189,7 @@ export function cadrerToit(map: CarteCadrable, sources: SourcesCamera, options: 
       const libre = { x0: gauche, y0: Math.max(haut, ciel), x1: clientWidth - droite, y1: clientHeight - bas };
       // B76 — par la LARGEUR seule : une feuille haute laisse au téléphone une carte plus basse que large (390 × 387), qui perdait `largeurMin`.
       const telephone = clientWidth <= LARGEUR_TELEPHONE_MAX;
-      const partVolume = telephone ? PART_VOLUME_MAX_TELEPHONE : Math.min(PART_VOLUME_MAX, options.part ?? PART_VOLUME_ATELIER);
+      const partVolume = telephone ? PART_VOLUME_MAX_TELEPHONE : Math.min((options.cielPx ?? 0) > 0 ? PART_VOLUME_CLIENT_MAX : PART_VOLUME_MAX, options.part ?? PART_VOLUME_ATELIER);
       if (cadrerVolume(map, volume, libre, partVolume, options.zoomMax ?? 19, telephone ? options.largeurMin : 0)) return true;
     }
     map.jumpTo(ciel > 0 ? { ...pose, padding: { top: ciel, bottom: 0, left: 0, right: 0 } } : pose);
@@ -199,7 +205,7 @@ export function cadrerToit(map: CarteCadrable, sources: SourcesCamera, options: 
 }
 
 /** J1 — la vue que la présentation TIENT (`modePresentation(true, { vue, cadrage, surPrete })`). */
-export interface VueClient { vue: NomVue; cadrage?: OptionsCadrage; surPrete?: () => void }
+export interface VueClient { vue: NomVue; cadrage?: OptionsCadrage; surPrete?: () => void; surCap?: (cap: number) => void; surScene?: (etat: EtatScene) => void }
 
 /** T4-V1-010 — le centre (boîte englobante) de tous les pans tracés, ou `null` sans pan : le pivot de la vue client. */
 function centreDesPans(anneaux: readonly LngLat[][]): LngLat | null {
@@ -224,6 +230,11 @@ export function apiCamera(map: CarteCadrable & CartePresentable, sources: Source
       return Math.abs(map.getPitch() - cible.pitch) <= 0.5 && ecartAngle(map.getBearing(), cible.bearing) <= 0.5;
     },
     surPrete: v.surPrete,
+    surCap: v.surCap, // L92L-1
+    dessinee: sources.dessinee, // L92M (M1)
+    surScene: v.surScene,
+    // L92L-2 — par le VOLUME seulement : le cadrage du contour ignore le cap et déplacerait la maison sous une carte.
+    recadrer: () => { if ((sources.volume?.() ?? []).length >= 3) cadrerToit(map, sources, v.cadrage); },
     pivot: () => centreDesPans(sources.anneaux()), // T4-V1-010 — la maison tourne sur elle-même
   });
   // ACAL1839 — changer de vue (Plan ↔ 3D) recadre le VOLUME avec le dernier cadrage demandé par l'hôte : en 3D la maison

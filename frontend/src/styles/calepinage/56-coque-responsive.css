@@ -226,8 +226,8 @@
      devenaient une) ; le lien « Devis lié » garde 24 px de haut utile, le bouton ses 52 px. */
   .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-pied-texte { display: contents; }
   .cdoc-ecran .cdoc-pied-texte > .cdoc-note { flex: 1 0 100%; }
-  .cdoc-ecran .cdoc-pied-texte > .cdoc-legende { flex: 1 1 0; min-width: 0; }
-  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: 60%; }
+  .cdoc-ecran .cdoc-pied-texte > .cdoc-legende { flex: 1 0 auto; flex-wrap: nowrap; white-space: nowrap; } /* M7 : la légende tient sur sa ligne */
+  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: min(60%, calc(100% - 256px)); }
   .cdoc-ecran .cdoc-devis > [data-testid='cal-bouton-devis'] { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; }
   .cdoc-ecran .cdoc-devis a { min-height: 28px; }
   /* Bandeau de carte au-dessus du cadre (728 px au lieu de 796) : la colonne de droite suivait la FENÊTRE (100dvh − 104 px) et gardait
@@ -243,18 +243,13 @@
   .cdoc-ecran > .cdoc-colonne:first-child { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-inline: -2px; padding-inline: 2px; }
   /* Lot 90 (ACAL1307, ACAL1726, B55) — 580 / 320 / 386 de la maquette v2, et les CINQ cartes entières sous le bandeau d'alerte (678 px).
      Le motif coupé à une ligne, quand la pastille dit déjà « Il manque : … », ne se lit que dans l'aperçu, où il est entier. */
-  .cdoc-ecran .cdoc-cartes { gap: 5px; }
-  /* Le téléchargement reste en haut à droite et le texte coule SOUS lui (un vide flottant de 44 px lui garde sa place) : la colonne
-     de 44 px réservée sur toute la hauteur coupait chaque phrase à 262 px. Compté avec les avis les plus longs (facteur CO₂ non
-     renseigné, chaînes non calculables, simulation absente) : c'est l'avis CO₂ qui coupait la 5ᵉ carte sur une société neuve. */
-  .cdoc-ecran .cdoc-carte { position: relative; gap: 14px; min-height: 0; padding: 5px 8px 5px 13px; }
-  /* Lot 92 — vignette de 66 px (maquette v2) tant que les cartes sont courtes ; un avis servi les allonge : vignette de 42 px, sinon la 5e carte sort du cadre. */
-  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-carte { gap: 10px; padding-left: 8px; }
-  .cdoc-ecran .cdoc-cartes:has([data-testid^='cal-docs-avis-']) .cdoc-vignette { width: 42px; height: auto; aspect-ratio: 66 / 89; }
-  .cdoc-ecran .cdoc-carte-texte { display: flow-root; }
-  .cdoc-ecran .cdoc-carte-texte::before { content: ''; float: right; padding: 20px; }
-  .cdoc-ecran .cdoc-carte > .cdoc-icone { position: absolute; top: 2px; right: 4px; }
-  .cdoc-ecran .cdoc-carte-texte > .cdoc-carte-lien { margin-right: 10px; }
+  /* L93 (ACAL1834) — la carte de la maquette v2 : vignette de 66 × 89 à x 1052 (toujours : l'avis long se lit dans la colonne d'aperçu),
+     texte, téléchargement de 44 px centré en hauteur ; le cerne de la carte ouverte est DANS sa boîte (386 px), la première a 4 px de plus. */
+  .cdoc-ecran .cdoc-cartes { padding: 0; }
+  .cdoc-ecran .cdoc-cartes:has(> :nth-child(5)) { grid-template-rows: minmax(min-content, 1.028fr); }
+  .cdoc-ecran .cdoc-carte { min-height: 0; padding: 5px 6px 5px 14px; }
+  .cdoc-ecran .cdoc-carte[data-choisie='oui'] { box-shadow: inset 0 0 0 2px var(--cal-choisi-filet), var(--cal-ombre-posee); }
+  .cdoc-ecran .cdoc-carte-texte { gap: 3px; }
   .cdoc-ecran .cdoc-carte-etat { gap: 0 8px; }
   .cdoc-ecran .cdoc-carte .cdoc-pastille { gap: 5px; padding: 0 7px; line-height: 1.3; }
   .cdoc-ecran .cdoc-carte-motif[data-deja-dit='oui'] { display: none; }
@@ -1094,7 +1089,7 @@
 @media (min-width: 901px) {
   .cdoc-pret > .cdoc-pied {
     position: sticky; bottom: 0; z-index: 1; background: var(--cal-surface);
-    padding-bottom: 20px; margin-bottom: -20px; border-radius: 0 0 var(--cal-rayon-carte) var(--cal-rayon-carte);
+    padding-bottom: 20px; margin-bottom: -20px; border-radius: 0; /* lot 93 : collé, un coin arrondi laissait voir le texte qui défile dessous */
   }
 }
 
@@ -1843,10 +1838,15 @@
 /* Électrique : la barre de connexion flotte sur la carte (la carte la réserve, cadrageZoneLibre.js) ; le corps du panneau garde en fin de
    défilement la hauteur du pied collé (12 + 56 + 18 + 1 de filet + 12 d'air) : « Comparer avec 1 autre onduleur » n'y reste jamais dessous. */
 @media (min-width: 1024px) and (max-width: 1279px) and (min-height: 600px) {
-  .cal-coque .cal-panneau-etape-corps { padding-bottom: 99px; } .cal-coque[data-avance='0'] .cal-carte-soleil > .cal-pan-legende { min-height: 60px; padding: 0 14px; } .cal-coque[data-avance='0'] .cal-carte-soleil > .cal-pan-lecteur { height: 60px; } .cal-coque[data-avance='0'] .cal-pan-lecture { width: 48px; height: 48px; border-radius: 13px; } .cal-coque[data-avance='0'] .cal-pan-curseur { gap: 8px; } .cal-coque[data-avance='0'] .cal-pan-curseur-tete > span { display: none; } .cal-coque[data-avance='0'] .cal-pan-lecteur .cal-segmente { border-radius: 13px; } .cal-coque[data-avance='0'] .cal-pan-lecteur .cal-segmente > button { height: 44px; border-radius: 10px; font-size: 0.875rem; } .cal-coque[data-avance='0'] .cal-pan-heure::-webkit-slider-thumb { width: 18px; height: 18px; } .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { right: calc(var(--cal-libre-droite) + 8px); } .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right .maplibregl-ctrl-group button { width: 46px; height: 48px; }
+  .cal-coque .cal-panneau-etape-corps { padding-bottom: 99px; } .cal-coque .cal-pan { gap: 14px; } .cal-coque[data-avance='0'] .cal-carte-soleil > .cal-pan-legende { min-height: 60px; padding: 0 14px; } .cal-coque[data-avance='0'] .cal-carte-soleil > .cal-pan-lecteur { height: 60px; } .cal-coque[data-avance='0'] .cal-pan-lecture { width: 48px; height: 48px; border-radius: 13px; } .cal-coque[data-avance='0'] .cal-pan-curseur { gap: 8px; } .cal-coque[data-avance='0'] .cal-pan-curseur-tete > span { display: none; } .cal-coque[data-avance='0'] .cal-pan-lecteur .cal-segmente { border-radius: 13px; } .cal-coque[data-avance='0'] .cal-pan-lecteur .cal-segmente > button { height: 44px; border-radius: 10px; font-size: 0.875rem; } .cal-coque[data-avance='0'] .cal-pan-heure::-webkit-slider-thumb { width: 18px; height: 18px; } .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right { right: calc(var(--cal-libre-droite) + 8px); } .cal-coque[data-avance='0'] .maplibregl-ctrl-top-right .maplibregl-ctrl-group button { width: 46px; height: 48px; }
+  /* L93 — à la souris, « Plein écran » et la boussole suivent la pile de 48 × 97 de cette taille (la puce couvrait le bas du « − »). */
+  .rp9-host.cal-coque[data-avance='0'] .rp9-map-wrap:not([data-plein-ecran='1']) .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(var(--cal-libre-haut) + 97px); right: calc(var(--cal-libre-droite) + 8px); width: 48px; }
+  .rp9-host.cal-coque[data-avance='0'][data-etape] .rp9-map-wrap:not([data-plein-ecran='1']) #rp9-compass { top: calc(var(--cal-libre-haut) + 156px); right: calc(var(--cal-libre-droite) + 10px); }
+  .rp9-host.cal-coque[data-avance='0'] .rp9-map-wrap[data-plein-ecran='1'] .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran { top: calc(16px + 97px); width: 48px; }
+  .rp9-host.cal-coque[data-avance='0'][data-etape] .rp9-map-wrap[data-plein-ecran='1'] #rp9-compass { top: calc(16px + 156px); right: 18px; }
   /* Panneaux : la puce rend la place du zoom (16 + 74 + 16) ; en sombre « 9 609 kWh » l'allongeait sous lui — elle revient à la ligne. */
   .cal-coque .cal-coque-sur-carte .cal-pan-puce { max-width: calc(100% - 106px); height: auto; min-height: 62px; white-space: normal; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
-  .cal-coque .cal-coque-sur-carte .cal-pan-puce > * { flex: 0 1 auto; min-width: 0; } .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur { padding: 0 8px; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce > * { flex: 0 1 auto; min-width: 0; } .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur { padding: 0 9px; } .cal-coque .cal-pan-option-pose > * { line-height: 17px; } .cal-coque .cal-pan-option-ligne { row-gap: 8px; } .cal-coque .cal-pan-option-pose > .cal-pan-option-part { line-height: 14px; }
   /* Lot 90 (B77) — une seule rangée, même sans simulation : le libellé et les mots reviennent à la ligne dans leur case, un nombre jamais. */
   .cal-coque .cal-coque-sur-carte .cal-pan-puce:not(:has(> p, > details[open])) { flex-wrap: nowrap; padding-block: 4px; } .cal-coque .cal-coque-sur-carte .cal-pan-puce :is(.cal-indicateur-libelle, .cal-valeur-texte, summary) { white-space: normal; } .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur-valeur { white-space: nowrap; } .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-pan-puce-omise summary { list-style: none; text-decoration: underline; } .cal-coque .cal-coque-sur-carte .cal-pan-puce :is(.cal-pan-puce-ligne, .cal-pan-puce-long) .cal-indicateur-valeur { white-space: normal; font-size: 0.875rem; line-height: 18px; } .cal-coque .cal-coque-sur-carte .cal-pan-puce > .cal-indicateur { min-width: min-content; }
   /* Résultats : « Mois par mois » et « Du soleil au réseau » prennent la hauteur de leur contenu (« Poussière – 3,0 % » n'est plus coupé). */
@@ -1897,6 +1897,8 @@
     padding: 8px 0; margin: 0; background: var(--cal-surface); border-top: 1px solid var(--cal-filet);
   }
   .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) .cal-devis-action > * { flex: none; margin: 0; }
+  /* L93 — pied mis à plat : la carte est une COLONNE, et la base de 100 % de la note (sa rangée entière) devenait 1 041 px de HAUT. */
+  .cdoc-ecran .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) > .cdoc-pied-texte > * { flex: none; }
   .cdoc-pret > .cdoc-pied:has(.cdoc-refus-detail, details[open], [data-testid='cal-ecarts-devis'], [data-testid='cal-bouton-devis'] > :is([data-testid='cal-devis-bloquants'], [data-testid='cal-devis-bloque-avant'], .border)) .cal-devis-action > p { order: -1; flex: 1 1 0; }
 }
 
@@ -2743,7 +2745,9 @@
   box-shadow: var(--cal-action-ombre);
   font: 700 1rem var(--cal-police-texte);
 }
-.cal-tel-pied-or:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
+.cal-tel-pied-or:disabled { background: color-mix(in srgb, var(--cal-action) 55%, var(--cal-surface)); cursor: not-allowed; box-shadow: none; }
+.cal-tel-pied-mots { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.cal-tel-pied-mots small { font-size: 0.75rem; font-weight: 500; white-space: nowrap; }
 /* Lot 40 (ACAL1837) — au téléphone, la raison d'un envoi impossible (« Aucun devis n'est lié… ») fait partie du pied :
    même fond, même marge de 16 px que les boutons, au lieu d'une ligne grise collée au bord gauche (~4 px). Le bureau
    (≥ 1024 px) la garde en carte flottante (règle plus précise plus bas). Rejeu lot 40 : la vue 3D pose le pied dans la
@@ -2814,15 +2818,9 @@
 .cal-client-module { fill: var(--color-encre); stroke: var(--color-lune); stroke-width: 0.05; }
 .cal-client-vide { margin: 0; padding: 0 24px; text-align: center; color: var(--cal-texte-2); font-size: 0.875rem; }
 /* ACAL1837 — l'attente de la 3D : un ciel et la silhouette d'une maison (rien de technique), jamais le plan brut. */
-.cal-client-attente {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--cal-lien) 22%, var(--cal-surface)), color-mix(in srgb, var(--cal-lien) 6%, var(--cal-papier)) 72%);
-}
-.cal-client-attente svg { width: 100%; height: 72%; }
-.cal-client-attente-colline { fill: color-mix(in srgb, var(--cal-ok) 24%, var(--cal-papier)); }
+.cal-client-attente { position: absolute; inset: 0; background: linear-gradient(to bottom, var(--cal-ciel-haut), var(--cal-ciel-milieu) 62%, var(--cal-ciel-bas)); }
+/* La silhouette est posée sur les collines, à la place qu'aura la maison ; la pastille « se prépare… » reste dessous. */
+.cal-client-attente-dessin { position: absolute; left: 12%; width: 76%; bottom: 25%; height: 42%; }
 .cal-client-attente-maison { fill: color-mix(in srgb, var(--cal-texte-3) 30%, var(--cal-papier)); }
 .cal-client-attente-toit { fill: color-mix(in srgb, var(--cal-refus) 42%, var(--cal-papier)); }
 /* « Montrer au client » — le DÉCOR de la maquette TelephoneClient (client/DecorClient.jsx) derrière le toit : ciel en dégradé,
@@ -2842,11 +2840,14 @@
   pointer-events: none;
   background: linear-gradient(to bottom, var(--cal-ciel-haut), var(--cal-ciel-milieu) 62%, var(--cal-ciel-bas));
 }
-/* Le soleil : halo de 164 px sur 390 (jusqu'à 300 px au bureau), disque au centre ; en haut à droite comme sur la maquette. */
+/* Le soleil : halo de 164 px sur 390 (jusqu'à 300 px au bureau), disque au centre. L92L-1 — sa place vient de l'heure et de la
+   saison montrées (`--cal-soleil-x`, `--cal-soleil-bas` : 0 au plus haut, 1 à l'horizon des collines) ; sans elles, celle de la
+   maquette, en haut à droite (téléphone : à 118 px, sous la carte du nom). */
 .cal-client-decor-soleil {
+  --cal-soleil-haut: max(21%, 118px);
   position: absolute;
-  left: 78%;
-  top: max(21%, 118px); /* téléphone : à 118 px, sous la carte du nom, comme la maquette */
+  left: var(--cal-soleil-x, 78%);
+  top: calc(var(--cal-soleil-haut) + (68% - var(--cal-soleil-haut)) * var(--cal-soleil-bas, 0));
   width: clamp(164px, 42%, 300px);
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
@@ -2866,9 +2867,10 @@
 .cal-client-decor-colline { fill: var(--cal-colline); }
 .cal-client-decor-sol-haut { stop-color: var(--cal-sol-haut); }
 .cal-client-decor-sol-bas { stop-color: var(--cal-sol-bas); }
+/* ACAL1314 — au téléphone la maquette n'a qu'UN arbre, à droite (couronne de 60 px sur 390) ; au bureau les deux de `Presentation`. */
 .cal-client-decor-arbre { position: absolute; bottom: 9%; display: block; height: auto; }
-.cal-client-decor-arbre-gauche { left: 3%; width: clamp(76px, 13.7%, 200px); }
-.cal-client-decor-arbre-droit { right: 2%; width: clamp(60px, 9.6%, 140px); }
+.cal-client-decor-arbre-gauche { display: none; left: 2.4%; width: clamp(140px, 13.7%, 200px); }
+.cal-client-decor-arbre-droit { left: 83%; width: 20.5%; }
 .cal-client-decor-arbre-clair { stop-color: var(--cal-arbre-clair); }
 .cal-client-decor-arbre-moyen { stop-color: var(--cal-arbre-moyen); }
 .cal-client-decor-arbre-sombre { stop-color: var(--cal-arbre-sombre); }
@@ -3055,6 +3057,8 @@
   background: var(--cal-surface); border: 1px solid var(--cal-filet); border-radius: var(--cal-rayon-puce);
   font-size: 0.8125rem; line-height: 1.4; color: var(--cal-texte-1);
 }
+/* L92M (M2) — le plan de repli s'arrête au-dessus du message, jamais dessous. */
+.cal-client-repli:has(+ .cal-client-puce ~ .cal-client-repli-retard) .cal-client-plan { height: calc(100% - 72px - 114px); }
 .cal-client-repli-reessayer {
   background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--cal-lien);
   text-decoration: underline; cursor: pointer; min-height: 44px;
@@ -3067,9 +3071,17 @@
    le soleil, la carte héros et les deux boutons FLOTTENT dessus. Mêmes pièces que le téléphone, autre disposition. Valable pour
    l'atelier en présentation et pour son repli 2D (sans WebGL). Aucun prix, aucun bandeau ni rail de l'atelier. */
 @media (min-width: 1024px) {
+  .cal-client-decor-soleil { --cal-soleil-haut: 16.7%; left: var(--cal-soleil-x, 75.7%); }
+  .cal-client-decor-arbre-gauche { display: block; bottom: 16%; }
+  .cal-client-decor-arbre-droit { left: 67.8%; bottom: 19.5%; width: 9.65%; }
   .cal-tel:not(.cal-tel-releve) { position: relative; }
   .cal-tel:not(.cal-tel-releve) .cal-client-scene { position: absolute; inset: 0; height: auto; }
   .cal-client-pastille { bottom: 132px; }
+  /* L92M (M2) — au bureau la barre du soleil flotte sur la scène (104 px du bas) et la carte des chiffres à droite (400 px) : le message
+     et « Réessayer » se posent au-dessus de l'une, à gauche de l'autre ; le plan de repli aussi. */
+  .cal-client-repli-retard { left: 28px; right: 428px; bottom: 120px; width: fit-content; margin-inline: auto; padding-inline: 18px; box-shadow: var(--cal-ombre-flottante); }
+  .cal-client-repli:has(+ .cal-client-puce ~ .cal-client-repli-retard) .cal-client-plan { inset: 116px auto auto 28px; width: calc(100% - 456px); height: calc(100% - 116px - 200px); }
+  .cal-client-attente-dessin { left: 28px; width: calc(100% - 456px); height: 46%; bottom: 21%; }
   .cal-client-nuit {
     padding: 26px 28px;
     border-radius: 24px;

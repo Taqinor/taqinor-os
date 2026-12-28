@@ -15,14 +15,14 @@ import { useFicheObstacleEnVue } from './ficheObstacleEnVue' // M3
    TABLETTE (ACAL2093, maquette v2 Tablette) — hors tiroir, la même poignée (`cal-tiroir-poignee`) se pose sur le BORD
    GAUCHE du panneau flottant (28 × 64 px, visible à la tablette et en Expert au bureau : 56-coque-responsive.css) : un toucher
    replie le panneau (`replie`, tenu par la coque, qui recadre la carte), un second le rouvre. */
-/** ACAL1803 — les cinq traits de progression de la tête d'étape (maquettes v2) : un par étape du parcours, `fait`
-    (lu sur `etats` servis par parcours/), `actif` (l'étape affichée), sinon `a-venir`. Décoratif : « Étape N sur 5 »
+/** ACAL1803 / L93 — les cinq traits de progression de la tête d'étape (maquettes v2) : dorés jusqu'à l'étape affichée, clairs
+    ensuite ; l'état de chaque étape se lit sur le rail, pas ici. Décoratif : « Étape N sur 5 »
     dit la même chose en texte. */
-export function ProgressionEtapes({ numero, etats = {} }) {
+export function ProgressionEtapes({ numero }) {
   return (
     <div className="cal-progression-etapes" data-testid="cal-progression-etapes" aria-hidden="true">
       {ETAPES.map((e, i) => (
-        <span key={e.cle} data-etat={i + 1 === numero ? 'actif' : (etats[e.cle] === 'fait' ? 'fait' : 'a-venir')} />
+        <span key={e.cle} data-etat={i + 1 === numero ? 'actif' : (i + 1 < numero ? 'passe' : 'a-venir')} />
       ))}
     </div>
   )
@@ -109,7 +109,7 @@ function useRefusEnVue() {
 
 export default function PanneauEtape({
   numero = null, total = 5, titre, cache = false, refCorps, refPied, children, pied = null,
-  tiroir = false, deplie = false, onDeplier = null, refControle = null, etats = {}, replie = false, onReplier = null,
+  tiroir = false, deplie = false, onDeplier = null, refControle = null, replie = false, onReplier = null,
   aRegler = 0, resume = null,
 }) {
   const geste = useGesteTiroir({ tiroir, deplie, onDeplier })
@@ -163,7 +163,7 @@ export default function PanneauEtape({
       )}
       {titre && (
         <div className="cal-panneau-etape-tete" {...geste.tete}>
-          {numero && !cache && !tiroir && <ProgressionEtapes numero={numero} etats={etats} />}
+          {numero && !cache && !tiroir && <ProgressionEtapes numero={numero} />}
           {numero && <p className="cal-panneau-etape-rang">{`Étape ${numero} sur ${total}`}</p>}
           <h2 className="cal-panneau-etape-titre" data-testid="cal-panneau-etape-titre">{titre}</h2>
         </div>

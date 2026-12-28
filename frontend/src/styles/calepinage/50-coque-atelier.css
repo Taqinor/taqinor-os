@@ -501,6 +501,9 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p,
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p:first-child { white-space: normal; max-width: none; flex: 1; overflow: visible; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p + p { flex: 1; }
+/* L93 (ACAL1286) — « À régler » suivi de sa phrase : le titre ne prend que sa largeur (il prenait la moitié de la bande, la phrase
+   montait à trois lignes et le bandeau à 71 px). */
+.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p:first-child:has(+ p) { flex: none; }
 /* Le motif de lecture seule se lit en entier, scène courte comprise (la règle d'ACAL1982, feuille 56, coupe les paragraphes
    par « … ») : d'où `:not(…)` répétés, pour la spécificité. Son titre « Lecture seule » ne prend que sa largeur. */
 .cal-coque .cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-alerte-entiere[data-testid='pv20-lecture-seule']:not(.sr-only):not([role='alert']) > p { white-space: normal; max-width: none; overflow: visible; }
@@ -553,8 +556,8 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-panneau-etape-tete { padding: 18px 22px 14px; }
 .cal-coque .cal-progression-etapes { display: flex; gap: 4px; margin-bottom: 14px; }
 .cal-coque .cal-progression-etapes > span { flex: 1; height: 4px; border-radius: 2px; background: var(--cal-progression-a-venir); }
-.cal-coque .cal-progression-etapes > span[data-etat='fait'] { background: var(--cal-progression-faite); }
-.cal-coque .cal-progression-etapes > span[data-etat='actif'] { background: var(--cal-action); }
+/* L93 (ACAL1835) — dorés jusqu'à l'étape affichée, comme les quatre maquettes v2 (remplace « l'étape courante seule » d'ACAL1986) */
+.cal-coque .cal-progression-etapes > span:is([data-etat='passe'], [data-etat='actif']) { background: var(--cal-action); }
 .cal-coque .cal-panneau-etape-rang { margin: 0; font-size: 0.75rem; font-weight: 500; color: var(--cal-texte-3); }
 .cal-coque .cal-panneau-etape-titre {
   margin: 2px 0 0;

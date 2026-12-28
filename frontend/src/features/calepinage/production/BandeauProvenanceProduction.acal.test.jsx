@@ -544,6 +544,13 @@ describe('R104-12 — la consommation qui n’est pas celle du devis est dite', 
     ...structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')), ...plus })
   const note = (data, props = {}) => {
     render(<MemoryRouter><TuilesResultat data={data} {...props} /></MemoryRouter>)
+    // L93 (ACAL1302) — sous l'anneau, un mot le dit et la phrase s'ouvre avec « Pourquoi ce chiffre ? » (tuile de 212 px).
+    const [mot, pourquoi] = [document.querySelector('[data-tuile="devis-different"]'), screen.queryByRole('button', { name: 'Pourquoi ce chiffre ?' })]
+    if (mot) {
+      expect(mot).toHaveTextContent('Consommation autre que celle du devis')
+      expect(document.querySelector('[data-tuile="consommation-du-devis"]')).toBeNull()
+      fireEvent.click(pourquoi)
+    }
     return screen.getByTestId('cal-resultats-tuiles').querySelector('[data-tuile="consommation-du-devis"]')
   }
 

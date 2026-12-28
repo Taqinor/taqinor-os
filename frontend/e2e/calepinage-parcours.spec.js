@@ -916,7 +916,9 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     })
   })
 
-  const mesure = (p) => p.getByTestId('cal-etape-documents-ecran').evaluate((el) => {
+  const mesure = (p) => p.getByTestId('cal-etape-documents-ecran').evaluate(async (el) => {
+    // L93 — l'écran PEINT : une lecture prise entre un rendu et son image voyait une rangée que la mesure de place retire avant de peindre.
+    await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
     const cadre = el.closest('.cal-coque-plein')
     const pied = el.querySelector('.cdoc-pret > .cdoc-pied')
     const lignes = [...el.querySelectorAll('.cdoc-pret [data-testid^="cal-pret-ligne-"]')].filter((l) => l.offsetParent)
@@ -1035,6 +1037,14 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
     .map((s) => el.querySelector(s).getBoundingClientRect().width))
   ;[580, 320, 386].forEach((px, i) => expect(Math.abs(colonnes[i] - px), `colonnes ${colonnes.map(Math.round).join(' / ')}`).toBeLessThanOrEqual(4))
   await expect.poll(async () => (await mesure()).cartesCoupees, { message: 'carte(s) de document coupée(s) par le bas du cadre' }).toEqual([])
+  // L93 (ACAL1834) — vignettes de 66 × 89 même avec un avis, téléchargement centré dans la hauteur de sa carte.
+  const boites = await page.locator('.cdoc-carte').evaluateAll((l) => l.map((c) => {
+    const [k, v, t] = [c, c.querySelector('.cdoc-vignette'), c.querySelector('.cdoc-icone')].map((n) => n.getBoundingClientRect())
+    return { vignette: [Math.round(v.width), Math.round(v.height)], decentrage: Math.round(Math.abs((t.top + t.bottom) - (k.top + k.bottom)) / 2) }
+  }))
+  // … et la phrase du pied garde la hauteur de son texte (1 041 px : elle repoussait la question du matériel hors de l'écran).
+  expect(await page.locator('.cdoc-pied-texte > .cdoc-note').evaluate((n) => n.getBoundingClientRect().height)).toBeLessThanOrEqual(60)
+  for (const b of boites) expect(b, JSON.stringify(boites)).toEqual({ vignette: [66, 89], decentrage: 0 })
   const m = await mesure()
   expect(m.couverts, 'point(s) à régler sous le pied collé').toEqual([])
   expect(m.actionEnVue, 'le bouton du devis reste en vue').toBe(true)
@@ -1129,6 +1139,59 @@ test('Lot 90: vue client — aucune étiquette ni repère d’atelier sur la car
   await expect(page.getByTestId('client-repli-2d')).toHaveCount(0, { timeout: 60_000 }) // la 3D est montrée
   await expect.poll(async () => (await visibles()).restes, { message: 'calque(s) d’atelier visibles par le client' }).toEqual([])
   for (const piece of ['client-ciel', 'client-decor-soleil', 'client-decor-arbre-gauche']) await expect(page.getByTestId(piece)).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+// L92M (M1, M2, M4) — « Montrer au client » quand le navigateur retire puis rend la carte graphique (iPhone) : la maison revient, à toute
+// étape du chargement ; jamais rendue, l'échec est DIT avec « Réessayer », lisible en entier (ni sous la barre du soleil, ni sous les chiffres).
+test('L92M: vue client — contexte graphique perdu : la maison revient, sinon le message est lisible', { tag: '@webkit' }, async ({ page, context }) => {
+  test.setTimeout(240_000)
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L92M'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L92M') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, (route) => repondreEnModifiant(route, (corps) => {
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-l92m', mapboxToken: null }
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}' }))
+  await page.addInitScript(sondeCarte)
+  const toile = page.locator('#rp9-map canvas')
+  const perdre = (rendre) => toile.evaluate(async (c, revient) => {
+    const perte = c.getContext('webgl2').getExtension('WEBGL_lose_context')
+    perte.loseContext()
+    if (revient) { await new Promise((r) => { setTimeout(r, 300) }); perte.restoreContext() }
+  }, rendre)
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const delai of [0, 800, 1050, 4000]) {
+    await page.goto(`/calepinage/${id}/client`)
+    await toile.waitFor({ state: 'attached', timeout: 60_000 })
+    await page.waitForTimeout(delai)
+    await perdre(true)
+    await expect(page.getByTestId('client-aide-geste'), `perte à ${delai} ms`).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => toile.evaluate((c) => {
+      const gl = c.getContext('webgl2')
+      return [Boolean(window.__carte440().getLayer('rp9-3d')), gl.isContextLost(), gl.drawingBufferWidth >= c.clientWidth]
+    }), { message: `perte à ${delai} ms : la maison est peinte à la taille de l’écran`, timeout: 20_000 }).toEqual([true, false, true])
+  }
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/calepinage/${id}/client`)
+    await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 60_000 })
+    await perdre(false)
+    const attente = page.getByTestId('client-attente-sol')
+    await expect(attente).toBeVisible()
+    expect(Math.round((await attente.boundingBox()).width), 'les collines de l’attente vont d’un bord à l’autre').toBe(width)
+    const avis = page.getByTestId('client-3d-retard')
+    await expect(avis).toBeVisible({ timeout: 30_000 })
+    const a = await avis.boundingBox()
+    for (const autre of ['client-soleil', 'client-tuiles', 'client-plan']) {
+      const b = await page.getByTestId(autre).boundingBox()
+      const dehors = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+      expect(dehors, `${width} px : le message ne touche pas ${autre} ${JSON.stringify([a, b])}`).toBe(true)
+    }
+    await avis.getByRole('button', { name: 'Réessayer' }).click()
+    await expect(page.getByTestId('client-aide-geste'), 'Réessayer rend la maison').toBeVisible({ timeout: 60_000 })
+  }
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })

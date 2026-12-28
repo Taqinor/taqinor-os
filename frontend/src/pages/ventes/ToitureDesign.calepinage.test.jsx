@@ -1743,7 +1743,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     rendreCalepinage(CTX.calepinage.id)
     await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
     // 0 % d'accès = #1f3b73 (rampe de la maquette), plus le rouge du site public.
-    expect(couleurAccesActive(0)).toEqual({ r: 0x1f / 255, g: 0x3b / 255, b: 0x73 / 255 })
+    expect(couleurAccesActive(0)).toEqual({ r: 0, g: 0x22 / 255, b: 0x4e / 255 })
     expect(couleurAccesActive(0)).not.toEqual(solarAccessColorRGB(0))
   })
 

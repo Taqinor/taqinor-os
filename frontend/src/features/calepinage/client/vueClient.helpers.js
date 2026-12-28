@@ -115,6 +115,34 @@ export function instantSoleilChoisi(document) {
   return !(Number(s.sunDay) === INSTANT_PAR_DEFAUT.sunDay && Number(s.sunHour) === INSTANT_PAR_DEFAUT.sunHour)
 }
 
+/* L92L-1 — LE SOLEIL DU DÉCOR suit l'heure et la saison. Sa hauteur et son azimut sont ceux que le constructeur donne à la
+   lumière de la maison (`sunDirection`, passée par l'hôte) ; le disque se pose du côté d'où elle vient, vu du cap de la caméra.
+   Repère de la maquette TelephoneClient : à midi, à l'ouverture, il est à 78 % de la largeur ; le 21 juin, tout en haut. */
+const X_MAQUETTE = 0.78
+const X_BORDS = [0.08, 0.93]
+const JOUR_ETE = 172
+/** Le côté d'où vient la lumière à l'écran : -1 à gauche, +1 à droite, 0 au-dessus ou dans l'axe. */
+const cote = ({ elevationDeg, azimuthDeg }, cap) => Math.cos((elevationDeg * Math.PI) / 180) * Math.sin(((azimuthDeg - cap) * Math.PI) / 180)
+
+/** `{ x, bas }` : la part de la largeur (0 à 1) et la descente vers l'horizon (0 au plus haut, 1 à l'horizon), ou `null` quand
+ *  la latitude, la date ou l'heure manque (le disque garde alors sa place de la maquette, aucune position supposée). */
+export function soleilDuDecor({ sunDirection, latitude, date, heure, cap, capOuverture = cap, xMaquette = X_MAQUETTE }) {
+  const [a, m, j] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '')?.slice(1).map(Number) ?? []
+  if (!sunDirection || !Number.isFinite(latitude) || !a || heure == null || !Number.isFinite(cap)) return null
+  const jour = Math.round((Date.UTC(a, m - 1, j) - Date.UTC(a, 0, 1)) / 86400000) + 1
+  const direction = sunDirection(latitude, jour, Number(heure))
+  const [c, c0] = [cote(direction, cap), cote(sunDirection(latitude, jour, 12), capOuverture)]
+  const x = c >= c0 ? xMaquette + ((c - c0) / (1 - c0)) * (X_BORDS[1] - xMaquette) : xMaquette - ((c0 - c) / (1 + c0)) * (xMaquette - X_BORDS[0])
+  const haut = Math.sin((Math.max(0, direction.elevationDeg) * Math.PI) / 180) / Math.sin((sunDirection(latitude, JOUR_ETE, 12).elevationDeg * Math.PI) / 180)
+  return { x, bas: (1 - Math.min(1, haut)) ** 1.5 }
+}
+
+/** La latitude du toit enregistré (premier sommet du premier pan), ou `null`. */
+export const latitudeDuToit = (document) => {
+  const lat = Number(zonesTracees(document)[0]?.vertices?.[0]?.[1] ?? NaN)
+  return Number.isFinite(lat) ? lat : null
+}
+
 /** La puissance installée du toit ENREGISTRÉ, lue par le serveur sur ce document (`resultat.pose.kwc`,
     `services/electrique.py::resultat_calepinage` → `bloc_pose`) — un fait de la pose, pas une estimation ; dite
     seulement quand cette pose compte LES panneaux dessinés (`panneaux`), sinon omise. */

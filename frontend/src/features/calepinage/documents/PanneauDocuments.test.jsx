@@ -1048,7 +1048,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       expect(carte.querySelector('svg[aria-hidden="true"]')).toBeTruthy() // la vignette
       expect(within(carte).getByRole('button', { name: /Télécharger/ })).toBeTruthy()
     }
-    expect(within(cartes[0]).getByTestId('cal-docs-public-plan_pose')).toHaveTextContent('Pour l’équipe de pose') // D107-9
+    expect(within(within(droite).getByTestId('cal-docs-colonne-apercu')).getByTestId('cal-docs-public-plan_pose')).toHaveTextContent('Pour l’équipe de pose') // D107-9, L93 : la colonne d'aperçu
     // ACAL1726 — « Aperçu » et « Télécharger » du document choisi vivent dans la colonne d'aperçu, plus sur la carte
     expect(within(cartes[0]).queryByRole('button', { name: 'Aperçu' })).toBeNull()
     const apercu = within(droite).getByTestId('cal-docs-colonne-apercu')
@@ -1190,7 +1190,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     // `plan_cablage` n'est pas prêt dans l'exemple du contrat : son manque est celui du serveur, mot pour mot
     expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
     expect(documentDe('exemple', 'plan_cablage').manque[0].libelle).toBe('Schéma unifilaire (chaînage électrique)')
-    expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent('Pour le distributeur d’électricité') // DOC-PUBLIC
+    expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent('Pour l’équipe de pose') // DOC-PUBLIC : la pièce ouverte
     expect(await screen.findByText('Le devis DEV-202610-0042 envoyé du lead n’est pas lié à ce calepinage.')).toBeInTheDocument()
   })
 
@@ -1769,7 +1769,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     monter()
     expect(await screen.findByTestId('cal-docs-avis-rapport_etude')).toHaveTextContent(motif)
     // … et mène au réglage qui lève l’omission.
-    expect(screen.getByTestId('cal-docs-avis-lien-rapport_etude')).toHaveAttribute('href', '/calepinage/reglages#facteur-co2')
+    expect(screen.getByTestId('cal-docs-avis-lien-rapport_etude')).toHaveAttribute('href', '/calepinage/reglages#facteur-co2'); fireEvent.click(screen.getByRole('button', { name: 'Rapport d’étude' })); expect(screen.getByTestId('cal-docs-colonne-apercu')).toHaveTextContent(motif) // L93 : entier dans l'aperçu
   })
 
   it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {

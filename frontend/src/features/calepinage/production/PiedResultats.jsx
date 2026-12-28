@@ -20,6 +20,7 @@ export default function PiedResultats({ production, action = null, pastilles = [
   // motif et le même lien que la ligne « sur la durée » de l'onglet Production (jamais « Dans N ans » sans cause).
   const motifDuree = production?.duree_de_vie?.motif_omission || ''
   const cibleMotif = cibleDuMotifDuree(motifDuree)
+  const [phrase, champs = ''] = phraseDuMotifDuree(motifDuree, production?.duree_de_vie?.horizon_annees).split(/ (?=Non renseigné)/)
   const versDocuments = () => {
     const suivants = new URLSearchParams(parametres)
     suivants.set(PARAM_ONGLET, 'documents')
@@ -32,7 +33,8 @@ export default function PiedResultats({ production, action = null, pastilles = [
     <span className="cal-res-pied-ligne">
       {motifDuree && (
         <span data-testid="cal-resultats-pied-motif">
-          {phraseDuMotifDuree(motifDuree, production?.duree_de_vie?.horizon_annees)}
+          {/* L93 (maquette v2) — une seule ligne : les champs à remplir restent lus et en info-bulle, le lien y mène. */}
+          <span title={champs || undefined}>{phrase}</span>{champs && <span className="sr-only"> {champs}</span>}
           {cibleMotif && id && (
             <>{' '}<Link to={lienManque(id, cibleMotif.cible)} className="underline">{cibleMotif.libelle}</Link></>
           )}

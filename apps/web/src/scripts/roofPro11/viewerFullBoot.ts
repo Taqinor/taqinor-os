@@ -42,6 +42,7 @@ import { buildSatelliteStyle } from '../../lib/roofConfig';
 import { PITCH_VIEW } from './constants';
 import { type Ctx } from './context';
 import { createScene3d } from './scene3d';
+import { surveillerContexteGl } from './repriseContexteGl';
 import { type CouleurDe } from './canalTeinte';
 import { type EnvironmentObject } from './environment';
 import { type InitOptions } from './types';
@@ -120,7 +121,7 @@ export interface ViewerFullHandle {
 }
 
 /** Lot 8 (B0) — délai laissé au navigateur pour restaurer un contexte WebGL perdu avant de déclarer la scène morte. */
-export const DELAI_RESTAURATION_GL_MS = 5_000;
+export { DELAI_RESTAURATION_GL_MS } from './repriseContexteGl';
 
 /**
  * Lot 8 (B0) — une erreur MapLibre rend-elle la scène INUTILISABLE ? Non pour ce qui touche une source ou une
@@ -312,41 +313,6 @@ export function bootViewerFull(
     if (hasRenderedOnce ? erreurCarteFatale(e) : erreurCarteFatale(e) || erreurDeStyle(e, typeof style === 'string' ? style : null)) panneCarte(e);
   };
   map.on('error', onError);
-  // Contexte WebGL perdu : MapLibre détruit son style, couche 3D comprise, et à la restauration ne remet qu'un style
-  // SANS elle (une couche personnalisée ne se restaure pas seule ; le W89 de scene3d ne refait que le renderer Three).
-  // Jamais restauré = scène morte → repli. Restauré = style revenu, couche reposée, scène rejouée (instant et teinte
-  // courants) ; si la couche ne revient pas, repli (visionneuse simplifiée ou photo, barre débranchée).
-  let perteGl: ReturnType<typeof setTimeout> | null = null;
-  const surPerteGl = () => {
-    if (perteGl === null) perteGl = setTimeout(() => panneCarte('contexte WebGL jamais restauré'), DELAI_RESTAURATION_GL_MS);
-  };
-  const annulerPerteGl = () => {
-    if (perteGl !== null) clearTimeout(perteGl);
-    perteGl = null;
-  };
-  const surRestaurationGl = () => {
-    annulerPerteGl();
-    if (destroyed || !charge) return; // pas encore chargée : `load` posera la couche
-    const garde = setTimeout(() => panneCarte('style non revenu après la restauration du contexte'), DELAI_RESTAURATION_GL_MS);
-    const reprendre = () => {
-      clearTimeout(garde);
-      if (destroyed) return;
-      try {
-        const id = scene3d.customLayer.id;
-        if (!map.getLayer(id)) map.addLayer(scene3d.customLayer);
-        if (!map.getLayer(id)) throw new Error('couche 3D non reposée après la restauration du contexte');
-        rendre();
-        map.triggerRepaint();
-      } catch (e) {
-        echouer(e);
-      }
-    };
-    if (map.isStyleLoaded()) reprendre();
-    else map.once('style.load', reprendre);
-  };
-  map.on('webglcontextlost', surPerteGl);
-  map.on('webglcontextrestored', surRestaurationGl);
-
   // — Scène 3D : le module de l'ERP, en lecture seule —
   const scene3d = createScene3d(ctx, { map, lowEnd, shadowSize, readOnly: true });
 
@@ -394,6 +360,13 @@ export function bootViewerFull(
     }
   };
 
+  // Contexte WebGL perdu (repriseContexteGl.ts) : couche reposée et scène rejouée (instant et teinte courants) ; sinon repli
+  // (visionneuse simplifiée ou photo, barre débranchée).
+  const finGl = surveillerContexteGl(map, {
+    couche: scene3d.customLayer, prete: () => charge && !destroyed, rejouer: () => rendre(),
+    echec: (raison) => (typeof raison === 'string' ? panneCarte(raison) : echouer(raison)),
+  });
+
   map.on('load', () => {
     if (destroyed) return; // démontée avant son chargement (panne de style, délai) : plus rien à rendre
     try {
@@ -431,10 +404,8 @@ export function bootViewerFull(
       if (destroyed) return;
       destroyed = true;
       clearLoadTimer();
-      annulerPerteGl();
+      finGl();
       map.off('error', onError);
-      map.off('webglcontextlost', surPerteGl);
-      map.off('webglcontextrestored', surRestaurationGl);
       try {
         // `remove()` retire les couches → `onRemove` de scene3d libère meshes,
         // matériaux, textures partagées et le WebGLRenderer (garde W70).

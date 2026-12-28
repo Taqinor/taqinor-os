@@ -1382,7 +1382,7 @@ describe('étape Panneaux — sur la carte', () => {
     rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { panels: [{}, {}], solarAccess: { values: [0.2, 0.4] } } }] }) } })
     const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
     expect(bloc).toHaveTextContent(texte)
-    expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(31, 59, 115) 0%')).toBe(rampeEntiere); vi.unstubAllGlobals()
+    expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(0, 34, 78) 0%')).toBe(rampeEntiere); vi.unstubAllGlobals()
   })
 
   it('ACAL1501 — puce : la production servie avant simulation se dit « estimation, hors ombres proches », celle d’une simulation complète « simulation »', async () => {
@@ -1828,8 +1828,8 @@ describe('étape Panneaux — sur la carte', () => {
     for (const mot of ['Ombragé', 'Plein soleil']) expect(bloc).toHaveTextContent(mot)
     // la rampe de la maquette (palette « atelier » posée par l'écran), lue de la MÊME fonction que la carte
     const fond = bloc.querySelector('.cal-pan-degrade').style.background
-    expect(fond).toContain('rgb(31, 59, 115) 0%')
-    expect(fond).toContain('rgb(245, 158, 11) 100%')
+    expect(fond).toContain('rgb(0, 34, 78) 0%')
+    expect(fond).toContain('rgb(254, 232, 56) 100%')
     expect(bloc).not.toHaveTextContent('Touchez le titre')
     fireEvent.click(titre)
     expect(carte).toHaveBeenCalledTimes(1)

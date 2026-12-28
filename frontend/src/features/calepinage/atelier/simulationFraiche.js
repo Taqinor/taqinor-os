@@ -121,6 +121,20 @@ export function consommationFraiche(resultat) {
   return total != null && total > 0 ? total : null
 }
 
+/** Lot 93 (ACAL853) — le P50 de CHAQUE pan, servi par la simulation FRAÎCHE (`production.par_pan`), rangé sous la clé stable du
+    pan (`pose.pans[].cle`, l'identifiant de la zone dessinée) et sa puissance posée. Le serveur nomme la ligne par le libellé du
+    pan : un libellé porté par deux pans ne désigne personne, sa ligne n'est pas relayée. Aucun calcul ; rien à dire : `null`. */
+export function pansFrais(resultat) {
+  if (p50Frais(resultat) == null) return null
+  const poses = Array.isArray(resultat?.pose?.pans) ? resultat.pose.pans : []
+  const servis = Array.isArray(resultat?.production?.par_pan) ? resultat.production.par_pan : []
+  const seul = (liste, nom) => { const l = liste.filter((p) => p?.pan === nom); return l.length === 1 ? l[0] : null }
+  const pans = poses.filter((p) => p?.cle && seul(poses, p.pan))
+    .map((p) => ({ cle: String(p.cle), kwc: nombre(p.kwc), p50_kwh: nombre(seul(servis, p.pan)?.p50_kwh) }))
+    .filter((p) => p.kwc != null && p.p50_kwh != null)
+  return pans.length ? pans : null
+}
+
 /** Le bloc `chiffrage` servi, complété de la simulation fraîche de la pose (`simulation: {p50_kwh, a_jour: true}` et, quand
     elles sont connues, `duree`, `kwc`, la puissance simulée, `ombres_proches_pct`, le taux d'ombres proches servi, et — lot 69 —
     `taux_couverture`, la part de la consommation servie, et `consommation_kwh`, la consommation servie), lue par
@@ -135,7 +149,7 @@ export function consommationFraiche(resultat) {
 // `affichageErp.ts::productionServie`), la production de la conception devient le P50 (`source: 'simulation'`) et l'économie
 // servie — calculée sur l'AUTRE production — est retirée (« économie : à la mise à jour du devis »). Rien n'est calculé ici.
 export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null, ombres = null,
-  { couverture = null, consommation = null, conceptionDite = false, repondu = false, productionDuRapport = false } = {}) {
+  { couverture = null, consommation = null, conceptionDite = false, repondu = false, productionDuRapport = false, pans = null } = {}) {
   const dite = conceptionDite ? { conception_dite: true } : {}
   if (p50 == null) return chiffrage && repondu ? { ...chiffrage, simulation: { a_jour: false, ...dite } } : chiffrage ?? null
   const kwcConception = chiffrage?.kwc?.etat === 'servi' ? nombre(chiffrage.kwc.valeur) : null
@@ -145,7 +159,7 @@ export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null
   } : {}
   return { ...(chiffrage ?? {}), ...duRapport, simulation: { p50_kwh: p50, a_jour: true, ...(duree ? { duree } : {}), ...(kwc != null ? { kwc } : {}),
     ...(ombres != null ? { ombres_proches_pct: ombres } : {}), ...(couverture != null ? { taux_couverture: couverture } : {}),
-    ...(consommation != null ? { consommation_kwh: consommation } : {}), ...dite } }
+    ...(consommation != null ? { consommation_kwh: consommation } : {}), ...(pans ? { pans } : {}), ...dite } }
 }
 
 // ACAL1353 — le résultat partagé vit dans `resultatPartage.js` (sans moteur du toit) ; réexporté ici tel quel.

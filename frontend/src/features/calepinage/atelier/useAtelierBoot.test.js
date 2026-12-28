@@ -680,7 +680,15 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     expect(dureeFraiche(horizonNul)).not.toHaveProperty('horizon_annees')
     expect(chiffrageAvecSimulation(sansLead, 27197, dureeFraiche(frais)).simulation.duree.projection).toHaveLength(2)
     // ACAL2034 — le taux d'ombres proches SERVI accompagne la simulation fraîche ; non compté ou simulation périmée : rien.
-    const { ombresFraiches } = await import('./simulationFraiche')
+    const { ombresFraiches, pansFrais, chiffrageAvecSimulation: avecSim } = await import('./simulationFraiche')
+    // Lot 93 (ACAL853) — le P50 servi par pan, rangé sous l'identifiant de la zone ; libellé en double, simulation périmée : rien.
+    const deuxPans = { simule: true, simulation_perimee: false, pose: { pans: [{ cle: 'z1', pan: 'Sud', kwc: 5.68 }, { cle: 'z2', pan: 'Est', kwc: 2.84 }] },
+      production: { total: { p50_kwh: 12100 }, par_pan: [{ pan: 'Sud', p50_kwh: 8300 }, { pan: 'Est', p50_kwh: 3800 }] } }
+    const servis = [{ cle: 'z1', kwc: 5.68, p50_kwh: 8300 }, { cle: 'z2', kwc: 2.84, p50_kwh: 3800 }]
+    expect(pansFrais(deuxPans)).toEqual(servis)
+    expect(avecSim({}, 12100, null, 8.52, null, { pans: servis }).simulation.pans).toEqual(servis)
+    expect(pansFrais({ ...deuxPans, simulation_perimee: true })).toBeNull()
+    expect(pansFrais({ ...deuxPans, pose: { pans: deuxPans.pose.pans.map((p) => ({ ...p, pan: 'Sud' })) } })).toBeNull()
     const avec = (p) => ({ ...frais, cascade: { postes_lisibles: { postes: [{ poste: 'chaleur', statut: 'compte', perte_pct: 3 }, p] } } })
     expect(ombresFraiches(avec({ poste: 'ombres_proches', statut: 'compte', perte_pct: 4.7 }))).toBe(4.7)
     // Rejeu 25 : une vraie simulation sert ce poste « partiel » (un de ses étages n'est pas compté), avec le taux que Résultats montre.
