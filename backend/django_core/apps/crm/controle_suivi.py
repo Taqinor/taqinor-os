@@ -292,6 +292,24 @@ def seuil_retard(company, aujourd_hui):
     return datetime.date.min
 
 
+def _calendrier_compte(company_id, debut, today, memo):
+    """``(jours ouvrés, absences)`` de ``company_id`` couvrant au moins
+    [``debut``, ``today``], lus une fois et gardés dans ``memo``."""
+    from apps.notifications.calendar_utils import jours_ouvres_entre
+
+    from . import cadence_absence
+
+    cle = ('alea32', company_id, today)
+    lu = memo.get(cle)
+    if lu is None or lu[0] > debut:
+        borne = debut if lu is None else min(debut, lu[0])
+        lu = (borne,
+              jours_ouvres_entre(company_id, borne, today),
+              cadence_absence.couverture(company_id, borne, today))
+        memo[cle] = lu
+    return lu[1], lu[2]
+
+
 def etape_en_retard(etape, maintenant=None, *, memo=None, aujourd_hui=None):
     """ALEA32 — vrai ssi l'étape est OUVERTE (``a_faire``) et qu'au moins un
     jour COMPTÉ (``_jours_comptes`` : jour ouvré de la société, hors absence
@@ -304,9 +322,6 @@ def etape_en_retard(etape, maintenant=None, *, memo=None, aujourd_hui=None):
     étapes ne relit pas N fois les mêmes jours ouvrés."""
     from core.dates import aujourd_hui_local
 
-    from apps.notifications.calendar_utils import jours_ouvres_entre
-
-    from . import cadence_absence
     from .models import RelanceEtape
 
     if etape.statut != RelanceEtape.Statut.A_FAIRE or etape.due_date is None:
@@ -315,17 +330,9 @@ def etape_en_retard(etape, maintenant=None, *, memo=None, aujourd_hui=None):
              else aujourd_hui_local(maintenant))
     if etape.due_date >= today:
         return False
-    memo = {} if memo is None else memo
-    cle = ('alea32', etape.company_id, today)
-    lu = memo.get(cle)
-    debut = etape.due_date + datetime.timedelta(days=1)
-    if lu is None or lu[0] > debut:
-        borne = debut if lu is None else min(debut, lu[0])
-        lu = (borne,
-              jours_ouvres_entre(etape.company_id, borne, today),
-              cadence_absence.couverture(etape.company_id, borne, today))
-        memo[cle] = lu
-    _, ouvres, absences = lu
+    ouvres, absences = _calendrier_compte(
+        etape.company_id, etape.due_date + datetime.timedelta(days=1), today,
+        {} if memo is None else memo)
     return _jours_comptes(etape.due_date, today, etape.lead.owner_id,
                           ouvres, absences) >= 1
 
