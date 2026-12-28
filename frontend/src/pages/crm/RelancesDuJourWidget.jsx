@@ -302,7 +302,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
     : "À faire aujourd'hui"
   const porte = (
     <>
-      <Link to="/crm/relances" className="text-xs font-medium text-primary hover:underline">
+      <Link to="/crm/relances" className="text-xs font-medium text-primary-text hover:underline">
         Voir le suivi
       </Link>
       {/* 17/11/2026 — confier ses dossiers (et leurs touches) à un collègue. */}

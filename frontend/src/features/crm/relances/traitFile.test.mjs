@@ -172,3 +172,21 @@ test('en sombre, noms et textes secondaires de la coque gardent 4,5 de contraste
   }
   assert.deepEqual(faibles, [])
 })
+
+// Les écritures d'accent de la coque : « Voir le suivi » et les pourcentages du cockpit d'équipe.
+test('les textes d’accent gardent 4,5 de contraste sur la carte, en clair et dans la coque en sombre', () => {
+  const themes = {
+    clair: { ...PRIMITIVES, ...CLAIR },
+    sombre: { ...PRIMITIVES, ...CLAIR, ...SOMBRE, ...COQUE, ...jetons('sombre') },
+  }
+  const faibles = []
+  for (const [theme, vus] of Object.entries(themes)) {
+    for (const texte of ['--primary-text', '--success', '--warning-text', '--destructive']) {
+      for (const fond of ['--card', '--surface']) {
+        const mesure = contraste(couleur(vus, texte), couleur(vus, fond))
+        if (mesure < 4.5) faibles.push(`${theme} : ${texte} sur ${fond} : ${mesure.toFixed(2)}`)
+      }
+    }
+  }
+  assert.deepEqual(faibles, [])
+})
