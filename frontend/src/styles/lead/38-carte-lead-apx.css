@@ -140,6 +140,15 @@
   display: inline-flex;
   flex: 0 0 auto;
 }
+/* Le devis de la fiche : brouillon (feuille) ou envoyé (avion). */
+.kb-card-devis {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  color: var(--texte-2, var(--muted-foreground));
+}
 /* Le rond seul : le nom du responsable se lit au survol. */
 .kb-card--lead .kb-card-assignee .sg-resp-nom { display: none; }
 .kb-card-sans-resp {

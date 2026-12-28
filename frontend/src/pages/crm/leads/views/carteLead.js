@@ -6,6 +6,7 @@ import {
   NEW_STAGE,
   PIPELINE_STAGES,
   QUOTE_SENT_STAGE,
+  devisRetenu,
 } from '../../../../features/crm/stages'
 // LB14 — rampe « rotting » réutilisée TELLE QUELLE (module pur, testable node).
 // Les seuils sont indexés sur l'ORDRE de PIPELINE_STAGES (jamais une clé
@@ -72,4 +73,13 @@ export function ancienneteEtape(lead, perdu) {
     ? 'ok'
     : rottingLevel(lead.stage_since_days, thresholdsForIndex(PIPELINE_STAGES.indexOf(lead.stage)))
   return { ageJours, rot }
+}
+
+// Où en est le devis de la fiche (`devisRetenu` : le plus récent qui n'est ni
+// refusé ni remplacé). Un pictogramme pour le brouillon et l'envoyé seulement :
+// accepté, expiré, ou aucun devis, la carte ne dit rien.
+const MOTS_DEVIS = { brouillon: 'Devis en brouillon', envoye: 'Devis envoyé' }
+export const etatDevisCarte = (lead) => {
+  const statut = devisRetenu(lead)?.statut
+  return MOTS_DEVIS[statut] ? { statut, mots: MOTS_DEVIS[statut] } : null
 }

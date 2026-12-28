@@ -1,7 +1,7 @@
 // Corps commun de la carte lead, à la souris comme au doigt : `article.kb-card`,
 // ses trois lignes et le nudge post-appel. `actionEnPlus` = ce que la variante ajoute à
 // la rangée d'actions rapides.
-import { Lock, MessageCircleOff } from 'lucide-react'
+import { FileText, Lock, MessageCircleOff, Send } from 'lucide-react'
 import { RAISON_WHATSAPP_OPPOSE, estOppose } from '../../../../features/crm/stages'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import ExternalLink from '../../../../ui/ExternalLink'
@@ -10,6 +10,7 @@ import { Responsable } from '../../../../features/crm/signes/RondPersonne'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import LeadCardTete from './LeadCardTete'
 import LeadCardQuoi from './LeadCardQuoi'
+import { etatDevisCarte } from './carteLead'
 
 export default function LeadCardArticle({ actionEnPlus, ...vue }) {
   const {
@@ -18,6 +19,7 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
   } = vue
   const responsable = users.find((u) => String(u.id) === String(lead.owner))?.username
     ?? lead.owner_nom
+  const devis = etatDevisCarte(lead)
   return (
     <>
       <article
@@ -90,6 +92,14 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
         {/* L3 — la prochaine action à gauche, le responsable à droite. */}
         <div className="kb-card-foot">
           <LeadCardQuoi {...vue} />
+          {devis && (
+            <span className="kb-card-devis" title={devis.mots}>
+              <span className="sr-only">{devis.mots}</span>
+              {devis.statut === 'envoye'
+                ? <Send size={16} aria-hidden="true" />
+                : <FileText size={16} aria-hidden="true" />}
+            </span>
+          )}
           <span
             className="kb-card-assignee"
             onClick={(e) => e.stopPropagation()}

@@ -251,6 +251,36 @@ describe('LeadCard — la troisième ligne ne dit qu’une chose, par ordre de p
   })
 })
 
+describe('LeadCard — où en est le devis', () => {
+  const devis = (statut, over = {}) => ({ id: 1, statut, is_active: true, total_ttc: '1000', ...over })
+  const pictos = () => carte().querySelectorAll('.kb-card-devis')
+
+  it.each([
+    ['brouillon', 'Devis en brouillon'],
+    ['envoye', 'Devis envoyé'],
+  ])('%s : un pictogramme, les mots au survol et au lecteur d’écran', (statut, mots) => {
+    monter(fiche({ devis: [devis(statut)] }))
+    expect(pictos()).toHaveLength(1)
+    expect(pictos()[0].getAttribute('title')).toBe(mots)
+    expect(pictos()[0].textContent).toBe(mots)
+  })
+
+  it.each([
+    ['aucun devis', []],
+    ['accepté', [devis('accepte')]],
+    ['refusé', [devis('refuse')]],
+    ['expiré', [devis('expire')]],
+  ])('%s : rien', (_cas, liste) => {
+    monter(fiche({ devis: liste }))
+    expect(pictos()).toHaveLength(0)
+  })
+
+  it('le devis de la fiche : le plus récent, sauté s’il est refusé ou remplacé', () => {
+    monter(fiche({ devis: [devis('refuse'), devis('brouillon', { is_active: false }), devis('envoye')] }))
+    expect(pictos()[0].getAttribute('title')).toBe('Devis envoyé')
+  })
+})
+
 describe('LeadCard — menu : devis auto et motif de perte partagé', () => {
   it('devis non prêt : pas de « Devis auto » dans le menu', async () => {
     const user = userEvent.setup()
