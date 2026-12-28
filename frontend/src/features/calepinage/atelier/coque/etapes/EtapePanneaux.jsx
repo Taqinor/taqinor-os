@@ -512,7 +512,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   const partMax = partSelonLaSimulation(simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
     ?? partNonLue(lueMax, kwcMax), servi.resultat)
   // ACAL1298 — maquette v2 : la mention de la consommation se lit à droite du titre de la carte, les chiffres seuls dessous.
-  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, poseServie ? null : portee].filter(Boolean).join(' · ') : ''
+  // ACAL1917 — « dépasse la consommation » (maquette) ne prend pas la place du pourcentage : il se lit alors avec les chiffres.
+  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc, poseServie ? null : portee, partMax?.depasse ? partMax.texte : null].filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   // Tant qu'une source peut encore répondre (`resultat/`, ou le calcul de l'outil de pose), la carte dit « calcul en cours » :
   // la phrase de repli ne s'affiche que lorsque toutes ont répondu sans chiffre.
@@ -633,7 +634,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
           <span className="cal-pan-option-nom">Le plus de panneaux</span>
           {ligneMax && partMax?.texte && !tablette && <span className="cal-pan-option-part">{mentionDuPlus(partMax)}</span>}
         </span>
-        {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
+        {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} entier={tablette} /></span>}
         {/* Tablette.dc.html : la mention sous les chiffres (à 1 440, à droite du titre). */}
         {ligneMax && partMax?.texte && tablette && <span className="cal-pan-option-part">{mentionDuPlus(partMax)}</span>}
         {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}

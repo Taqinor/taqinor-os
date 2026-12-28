@@ -19,13 +19,13 @@ import { test, expect } from '@playwright/test'
 import { groupe } from './_oracles.js'
 import { py, fermerDjangoApresTout } from './_django.js'
 import { RACINE, aujourdHui } from './_enregistrement.js'
-import { designerMateriel, reglerMeteo, resterDansLErp, restaurerMeteo, simulationServeur } from './_calepinage.js'
+import { calculerConception, designerMateriel, reglerMeteo, resterDansLErp, restaurerMeteo, simulationServeur } from './_calepinage.js'
 import { API_DJANGO, assurerSessionPage, lireJson } from '../helpers.js'
 
 // Rejeu ciblé (`--grep`) : `ACAL10_TACHES` (ids séparés par des virgules) restreint ce que l'enregistrement COUVRE aux
 // tâches des étapes rejouées ; chaque id couvert exige toujours son étape PASS (`_enregistrement.js::composer`).
 const etape = groupe('ACAL', process.env.ACAL10_TACHES ? process.env.ACAL10_TACHES.split(',') : ['ACAL401', 'ACAL402',
-  'ACAL411', 'ACAL418', 'ACAL421', 'ACAL424', 'ACAL425', 'ACAL431', 'ACAL433', 'ACAL459', 'ACAL460', 'ACAL472'])
+  'ACAL411', 'ACAL418', 'ACAL421', 'ACAL424', 'ACAL425', 'ACAL431', 'ACAL433', 'ACAL459', 'ACAL460', 'ACAL472', 'ACAL1917'])
 fermerDjangoApresTout()
 test.describe.configure({ timeout: 900_000 })
 test.use({ viewport: { width: 1440, height: 900 }, actionTimeout: 60_000 })
@@ -1160,6 +1160,73 @@ etape('PA2.5-ACAL472-trace-propose', ['ACAL472'], async ({ page, context, suivi 
     expect(t.longueur_origine).toBe('plan')
   } finally {
     await figerLectures(page)
+    await nettoyer(cal)
+  }
+})
+
+// ───────────────────── PA2.3 — ACAL1917 : deux cartes chiffrées ─────────────────────
+// Le scénario de la tâche : toit plat de 12 × 8 m ; ouvrir, choisir « Le plus de panneaux », enregistrer, recharger. À chaque étape simulée,
+// panneaux, kWc et % sur LES DEUX cartes. Juste après l'enregistrement, « en attente de la simulation » est admis (D-ACAL-393).
+const PLAT_12x8 = [[0, 0], [12, 0], [12, 8], [0, 8]].map(([x, y]) => versLngLat(ORIGINE, x, y))
+const CARTES = ['cal-panneaux-option-facture', 'cal-panneaux-option-max']
+
+/** Les trois chiffres d'une carte ; `null` pour celui qu'elle ne dit pas. */
+async function chiffresDeLaCarte(page, carte) {
+  const texte = (await page.getByTestId(carte).textContent()).replace(/[\s\u00a0\u202f]+/g, ' ') // le mot « consommation » s'abrège à l'œil
+  const lu = (re) => re.exec(texte)?.[1] ?? null
+  return { panneaux: lu(/(\d+) panneaux?\b/), kwc: lu(/([\d ]*\d,\d+) kWc/), part: lu(/≈ ([\d,]+) % de la consommation/) }
+}
+
+async function ouvrirPanneaux(page, id) {
+  await ouvrirAtelier(page, id)
+  await page.getByTestId('cal-etape-panneaux').click()
+  await expect(page.getByTestId(CARTES[1])).toBeVisible(T)
+}
+
+/** Attend les trois chiffres des deux cartes et les rend. */
+async function deuxCartesChiffrees(page, quand) {
+  let lues
+  await expect.poll(async () => {
+    lues = await Promise.all(CARTES.map((c) => chiffresDeLaCarte(page, c)))
+    return lues.flatMap((c, i) => Object.entries(c).filter(([, v]) => v === null).map(([k]) => `${CARTES[i]} : ${k}`))
+  }, { ...T, message: `${quand} : panneaux, kWc et % sur les deux cartes` }).toEqual([])
+  console.log(`[ACAL1917] ${quand} : ${JSON.stringify(lues)}`)
+  return lues
+}
+
+etape('PA2.3-ACAL1917-deux-cartes', ['ACAL1917'], async ({ page, context, suivi }) => {
+  await carteRefusee(context, suivi)
+  simulationAutoAttendue(page, suivi)
+  const meteo = await reglerMeteo()
+  const cal = await calepinageAvec('ACAL1917', { version: 2, pin: PIN, activeAreaId: 'z1',
+    zones: [{ id: 'z1', label: 'Terrasse', vertices: PLAT_12x8, roofType: 'flat' }] }, { roofPoint: PIN })
+  try {
+    await designerMateriel(cal.id)
+    expect(await calculerConception(cal.lead), 'conception du lead rangée').toMatchObject({ rangee: true })
+    await ouvrirPanneaux(page, cal.id)
+    await page.getByTestId(CARTES[0]).click(T)
+    await enregistrer(page, cal.id, page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }))
+    await simulationServeur(cal.id)
+
+    await ouvrirPanneaux(page, cal.id)
+    const [factureAvant, plusAvant] = await deuxCartesChiffrees(page, 'à l’ouverture')
+    await page.reload()
+    expect(await deuxCartesChiffrees(page, 'après un rechargement'), 'un rechargement ne change rien').toEqual([factureAvant, plusAvant])
+
+    await page.getByTestId(CARTES[1]).click()
+    await expect(page.getByTestId(CARTES[1])).toHaveAttribute('aria-pressed', 'true')
+    await deuxCartesChiffrees(page, '« Le plus » choisi')
+    await enregistrer(page, cal.id, page.getByTestId('cal-enregistrer-calepinage').getByRole('button', { name: /Enregistrer le calepinage/ }))
+    await simulationServeur(cal.id)
+    await page.reload()
+    const [factureApres, plusApres] = await deuxCartesChiffrees(page, '« Le plus » enregistré, simulé, rechargé')
+    await expect(page.getByTestId(CARTES[1])).toHaveAttribute('aria-pressed', 'true')
+    await capture(page.locator('.cal-panneau-etape'), 'PA2.3-ACAL1917', 'le-plus-recharge')
+    expect(plusApres.panneaux, '« Le plus » dit le même nombre').toBe(plusAvant.panneaux)
+    expect(factureApres.panneaux, '« Couvrir la facture » dit le même nombre').toBe(factureAvant.panneaux)
+    await figerLectures(page)
+  } finally {
+    await restaurerMeteo(meteo)
     await nettoyer(cal)
   }
 })

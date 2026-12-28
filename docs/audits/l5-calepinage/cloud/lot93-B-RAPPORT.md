@@ -1,5 +1,27 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## ACAL1917 : les deux cartes de l'étape Panneaux
+
+« Fini quand les deux cartes de l'étape Panneaux disent panneaux, kWc et % de la consommation à l'ouverture et après un rechargement. »
+
+**Cause.** Une pose « Le plus » enregistrée, simulée et rechargée produit plus que la consommation de l'année : la carte écrivait alors « dépasse la consommation » À LA PLACE de « ≈ 52 % ». La mention de la maquette reste à droite du titre, le pourcentage se lit maintenant avec les chiffres.
+
+| Moment (toit plat 12 × 8 m, module 710 W, facture au lead) | Couvrir la facture | Le plus de panneaux |
+|---|---|---|
+| à l'ouverture, dossier simulé | 16 · 11,36 kWc · 48 % | 27 · 19,17 kWc · 52 % |
+| après un rechargement | 16 · 11,36 kWc · 48 % | 27 · 19,17 kWc · 52 % |
+| « Le plus » choisi | 16 · 11,36 kWc · 48 % | 27 · 19,17 kWc · 52 % |
+| enregistré, simulé, rechargé | 16 · 11,36 kWc · 48 % | 27 · 19,17 kWc · **52 %** (absent avant) |
+
+- Lignes imprimées par le cas e2e `PA2.3-ACAL1917-deux-cartes` (`acal10.spec.js`), rouge avant (« cal-panneaux-option-max : part »), PASS après. Commande : `ACAL10_TACHES=ACAL1917 E2E_ACCEPTATION=1 E2E_PROXY=1 E2E_DJANGO_EXEC="…" npx playwright test e2e/acceptation/acal10.spec.js -g ACAL1917 --project=setup --project=acceptation --workers=1 --trace off`.
+- Test unitaire : `EtapePanneaux.test.jsx`, « puce : production PUBLIÉE fraîche et complète », rouge puis vert ; dossier `coque/etapes` : 571 verts.
+- Tant que la simulation d'une pose n'existe pas, la carte dit ce qu'elle attend, sans % (D-ACAL-393). La météo est la série 2020 du dépôt : aucun appel à PVGIS. Dossier neuf jetable, pas le 2049.
+- **À jouer par le relecteur** : un dossier avec facture ; choisir « Le plus de panneaux », enregistrer, attendre la simulation, recharger. Les deux cartes portent leurs trois chiffres.
+
+## ACAL1839 : `calepinage-onglets.spec.js:341`, c'est le test, pas le produit
+
+Mesuré ici : la feuille réserve 320 px. Ce qui n'est pas rempli absorbe une partie des 160 px que le test ajoute : la feuille monte de 105 px ici, de 39 chez le relecteur, selon la hauteur de ses chiffres. La carte ne change pas de taille dans les deux cas. Je n'ai pas baissé le seuil à 20, il resterait lié aux données : le test ajoute 400 px, ce qui mène toujours la feuille à sa hauteur la plus grande (y 438 → 94). Vert 3 fois sur 3 ici ; **pas rejoué chez le relecteur**.
+
 ## ACAL2181 : `BarreProjet.test.jsx`, bloc « CALX387 … », inchangé et vert
 
 Sha testé : `973545ce8c` (arbre propre, tête poussée). Commande, depuis `frontend` :
@@ -17,7 +39,7 @@ Sha testé : `973545ce8c` (arbre propre, tête poussée). Commande, depuis `fron
 
 117 tests : 117 verts, 0 rouge. **Inchangé** : le bloc « CALX387 : un motif au repos ne chasse pas Guidé | Expert » (36 lignes) est identique à celui de la base commune avec `main` (`diff` vide). Le reste du fichier a changé dans `fc2a5cbf69` et `570ca11416`.
 
-**Fait à cette poussée : Q6 (en entier).** Déjà poussés : Y1, Y2, X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
+**Fait à cette poussée : ACAL1917, `onglets:341`.** Déjà poussés : Q6 (en entier, `973545ce8c`), Y1, Y2, X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
 
 **À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
 
