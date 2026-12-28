@@ -237,7 +237,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   // Heure de la dernière lecture réussie de la période, dite par l'avis ci-dessus.
   const [lueA, setLueA] = useState(null)
   const [donnees, setDonnees] = useState(null)
-  // La pièce Contrôle relit après un geste (relecture en place), jamais au montage.
+  // La pièce Contrôle relit après tout geste réussi et après une relecture en
+  // place de la file, jamais une seconde fois au montage.
   const [versionControle, setVersionControle] = useState(0)
   const [resumeControle, setResumeControle] = useState(null)
   const [busyId, setBusyId] = useState(null)
@@ -424,6 +425,13 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
       .catch(() => setPasAJour(true))
   }
 
+  // Un geste réussi a changé une étape : le lead est relu, et la pièce Contrôle
+  // aussi (ses comptes viennent de changer).
+  const apresEtapeChangee = (leadId) => {
+    setVersionControle((v) => v + 1)
+    return rafraichirLead(leadId)
+  }
+
   // CKP4 / SUIVI-REFUS — voir `traiterGesteTouche` (`features/crm/relances/
   // refusGeste.js`) : un refus NOMMÉ (400/409 `erreurs`/`detail`, 403 rôle)
   // s'affiche sous le geste, le toast ne reste que pour réseau/5xx.
@@ -435,7 +443,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
       // sans attendre le réseau), puis les touches sœurs du lead.
       surSucces: (res) => {
         fusionnerUneLigne(res?.data)
-        rafraichirLead(leadId)
+        apresEtapeChangee(leadId)
       },
     })
   }
@@ -447,7 +455,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     try {
       const res = await crmApi.annulerRelanceEtape(id)
       fusionnerUneLigne(res?.data)
-      await rafraichirLead(leadId)
+      await apresEtapeChangee(leadId)
     } catch {
       toastError('Annulation impossible pour le moment.')
     }
@@ -460,7 +468,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     try {
       await crmApi.arreterCadence(leadId, { motif })
       // Un arrêt annule PLUSIEURS touches du lead : c'est le lead qu'on relit.
-      await rafraichirLead(leadId)
+      await apresEtapeChangee(leadId)
       return true
     } catch {
       toastError('Arrêt du suivi impossible pour le moment.')
@@ -695,9 +703,9 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                           // SUIVI-BLOCAGE — visite planifiée / déplacée / abandonnée,
                           // pièce reçue, réponse écrite sur la fiche : les touches du
                           // LEAD sont relues (SUIVI-RELOAD), jamais toute la période.
-                          onVisiteChanged={() => rafraichirLead(etape.lead)}
-                          onPieceRecue={() => rafraichirLead(etape.lead)}
-                          onLeadEcrit={() => rafraichirLead(etape.lead)}
+                          onVisiteChanged={() => apresEtapeChangee(etape.lead)}
+                          onPieceRecue={() => apresEtapeChangee(etape.lead)}
+                          onLeadEcrit={() => apresEtapeChangee(etape.lead)}
                           // L5S-139 — sur une étape à faire, « Arrêter » est rangé sous « ⋯ ».
                           pied={!etape.exemple && etape.statut === 'a_faire' ? (
                             <AnnulerArreterControl

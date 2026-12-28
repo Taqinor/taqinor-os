@@ -1144,6 +1144,37 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
   })
 })
 
+describe('la ligne dans le suivi — la pièce Contrôle se relit après un geste', () => {
+  async function ouvrirEnRoleNormal() {
+    isAdminOrResponsableMock.mockReturnValue(false)
+    await ouvrirSuivi()
+    await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1))
+  }
+
+  it.each([
+    ['« Fait »', () => { cliquer(APPEL_J, 'Fait'); choisir('Client joint'); choisir('Confirmer') }],
+    ['« Sauter »', () => { cliquer(APPEL_J, 'Sauter'); choisir('Confirmer') }],
+    ['« Reporter »', () => {
+      cliquer(APPEL_J, 'Reporter')
+      fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
+      choisir('Confirmer')
+    }],
+    ['« Annuler »', () => {
+      fireEvent.click(within(controles(FAITE)).getByRole('button', { name: 'Annuler' }))
+    }],
+    ['« Arrêter »', () => {
+      const bloc = within(controles(APPEL_J))
+      fireEvent.click(bloc.getByRole('button', { name: 'Arrêter le suivi' }))
+      fireEvent.change(screen.getByTestId('cad50-arreter-motif'), { target: { value: 'Client injoignable' } })
+      fireEvent.click(bloc.getByRole('button', { name: 'Confirmer' }))
+    }],
+  ])('après %s réussi, le contrôle est relu', async (_, geste) => {
+    await ouvrirEnRoleNormal()
+    geste()
+    await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(2))
+  })
+})
+
 describe('la ligne dans le suivi — la réponse du geste remplace la ligne', () => {
   const faite = (etape) => ({
     ...etape, statut: 'fait', statut_libelle: 'Fait',
