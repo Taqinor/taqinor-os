@@ -153,6 +153,23 @@ export function avantToit(ring: readonly Pt[], plan: { azimutDeg: number; penteD
   return mesh;
 }
 
+/** L92M (ACAL1838) — l'ombre douce au pied des murs (maquette Presentation) : sans elle la maison flotte sur l'herbe. Décor de la
+ *  vue client : une bande fondue de 1,8 m, jamais l'ombre du soleil (elle ne dit ni heure ni saison, aucun chiffre n'en dépend). */
+export function ombreAuPied(jeu: JeuPanneau, rings: readonly (readonly Pt[])[]): THREE.Mesh[] {
+  if (jeu !== 'presentation') return [];
+  return rings.filter((r) => r.length >= 3).map((ring) => {
+    const [pied, bord] = [contourDeborde(ring, () => 0), contourDeborde(ring, () => 1.8)];
+    const [n, geo] = [pied.length, new THREE.BufferGeometry()];
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([...pied, ...bord].flatMap(([x, y]) => [x, y, 0.02]), 3));
+    // Couleur + opacité par sommet : pleine au mur, nulle au bord ; le fondu est celui du triangle, sans texture.
+    geo.setAttribute('color', new THREE.Float32BufferAttribute([...pied, ...bord].flatMap((_, i) => [0.012, 0.024, 0.008, i < n ? 0.42 : 0]), 4));
+    geo.setIndex(pied.flatMap((_, i) => [i, (i + 1) % n, n + i, (i + 1) % n, n + ((i + 1) % n), n + i]));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.name = 'ombre-au-pied';
+    return mesh;
+  });
+}
+
 /** Les contours des AUTRES pans (sommets lng/lat) dans le repère de `ring` : celui qui contient son centre est le sien. */
 export function autresPansENU(pans: readonly { vertices: readonly Pt[] }[], ring: readonly Pt[], origine: Pt, offX: number, offY: number): [number, number][][] {
   const cos = Math.cos(origine[1] * DEG2RAD);
