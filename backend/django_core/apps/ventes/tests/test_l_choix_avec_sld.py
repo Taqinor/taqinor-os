@@ -529,7 +529,7 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
         devis = _devis_deux_options_servables()
         es.build_electrical_design(devis)
         svg = annexe_schema.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
-                                                   hauteur_max_px=400)
+                                                              hauteur_max_px=400)
         self.assertIn('data-dessin="blocs"', svg)
         self.assertIn('data-schema="electrique"', svg)
         largeur, hauteur = (float(v) for v in re.search(
@@ -549,7 +549,7 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
         doc = es.schema_electrique_du_devis(devis)["options"]["avec_batterie"]
         attendu = rendre_schema_electrique_svg(doc, "fr", 680)
         svg = annexe_schema.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
-                                                   hauteur_max_px=400)
+                                                              hauteur_max_px=400)
         self.assertEqual(svg, attendu)
         self.assertNotIn("data-dessin", svg)
         # Non signé (D-ACAL-194) : le même envoi reçoit le schéma en blocs.
