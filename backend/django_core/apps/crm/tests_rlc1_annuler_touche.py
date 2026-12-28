@@ -695,6 +695,24 @@ class ApiAnnulerTests(_Base):
         self.assertIn('statut', resp.data['erreurs'])
         self.assertTrue(resp.data['erreurs']['statut'].strip())
 
+    def test_un_collegue_annule_le_geste_et_la_note_le_nomme(self):
+        """L5S-268 — choix figé : un collègue de la même société, avec la
+        portée et le rôle, annule le geste d'un autre ; la note le nomme."""
+        etape = self.etapes[0]
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
+        collegue = User.objects.create_user(
+            username=f'{self.slug}-collegue', password='x',
+            role_legacy='responsable', company=self.company)
+
+        resp = self._api(collegue).post(self._url(etape), {}, format='json')
+
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['statut'], RelanceEtape.Statut.A_FAIRE)
+        note = self.lead.activites.order_by('-created_at', '-pk').first()
+        self.assertIn(f'Annulation par {collegue.username} :', note.body)
+        self.assertNotIn(self.acteur.username, note.body)
+
     def test_isolation_societe(self):
         etape = self.etapes[0]
         marquer_etape_relance(
