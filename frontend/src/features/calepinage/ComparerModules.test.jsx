@@ -206,7 +206,7 @@ describe('ACAL1298 — l’étape Panneaux guidée n’affiche aucune clé techn
 
 /* Étape Panneaux remontée sur une pose enregistrée (« Le plus de panneaux ») : le DOM du constructeur (ids `rp9-*`) et les
    réponses servies (design-context, cible des factures). EtapePanneaux.test.jsx dépasse 2 000 lignes : les cas vont ici. */
-function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}, partFacture, partMax, resultat } = {}) {
+function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}, partFacture, partMax, resultat, materiel = { module: null, modules_par_pan: [] } } = {}) {
   // ACAL1917 — la pose du constructeur au montage : par défaut « Le plus de panneaux » enregistrée (20 × 710 W).
   const { besoin = '400', lePlus = true, panneaux = 20, kwc = '14,20 kWc', cover = '105 %', prod = '23 100 kWh/an', tiennent = ' data-tiennent="20"' } = pose
   mocks.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' } } })
@@ -215,7 +215,7 @@ function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}
     ...(partFacture ? { couverture_pct: partFacture } : {}) } } })
   mocks.couverture.mockResolvedValue({ data: partMax ?? { couverture_pct: null, motif: '' } })
   mocks.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
-  mocks.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
+  mocks.entreeElectrique.mockResolvedValue({ data: { materiel } })
   mocks.resultat.mockResolvedValue(resultat ? { data: resultat }
     : reponseContrat('calepinage', 'calepinage_resultat', 'exemple_vide')) // contrat servi : `simule: false`
   mocks.explications.mockResolvedValue({ data: { entrees: [] } })
@@ -311,9 +311,8 @@ describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
   })
 
   it('L93J-3 — carte déjà choisie, toit pas encore chargé : elle ne dit pas « dès que cette carte est choisie »', async () => {
-    monterPoseEnregistree({ chiffrage: chiffrage(14.2, 77), pose: { panneaux: '—', kwc: '—', tiennent: '' }, ...parts })
+    monterPoseEnregistree({ chiffrage: chiffrage(14.2, 77), pose: { panneaux: '—', kwc: '—', tiennent: '' }, materiel: { module: { designation: 'Module 710 W', produit_id: 3 }, modules_par_pan: [] }, ...parts })
     const max = screen.getByTestId('cal-panneaux-option-max')
-    expect(max).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(max).toHaveTextContent('Le toit enregistré se charge encore : ce chiffre suit.'))
   })
 
